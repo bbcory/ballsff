@@ -13798,7 +13798,7 @@ export type Database = {
       submit_stream_question: { Args: { payload: Json }; Returns: Json }
     }
     Enums: {
-      app_role: "commish" | "member" | "admin" | "creator"
+      app_role: "commish" | "member" | "admin" | "creator" | "beta"
       live_activity_sport:
         | "nfl"
         | "nba"
@@ -13936,7 +13936,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["commish", "member", "admin", "creator"],
+      app_role: ["commish", "member", "admin", "creator", "beta"],
       live_activity_sport: [
         "nfl",
         "nba",

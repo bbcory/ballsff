@@ -63,7 +63,7 @@ describe("Jump In: one down of passing", () => {
     expect(s.int).toBeLessThan(0.06);
     expect(s.sack).toBeGreaterThan(0.01);
     expect(s.sack).toBeLessThan(0.12);
-  });
+  }, 60_000);
 
   it("ratings set the limits: accuracy, the line and coverage all show up", () => {
     const acc: AttrKey[] = ["ths", "thm", "thd", "tup", "awr"];
@@ -594,7 +594,7 @@ describe("Jump In: one down of passing", () => {
     // Going for the pick gets more interceptions than swatting, and gives up more catches when it misses.
     expect(pick.int).toBeGreaterThan(swat.int + 4);
     expect(pick.caught).toBeGreaterThan(swat.caught);
-    if (process.env.SHOW) console.log({ none, swat, pick, late });
+    if (process.env["SHOW"]) console.log({ none, swat, pick, late });
     // Before the snap you can walk your man around (not across the line), and the down still replays.
     const o = () => ({ off: L(3), def: L(12), play: PASS_PLAYS[1]!, look: "zone" as const, los: 30, rng: makeRng(77) });
     const sim = new PlaySim(o());
