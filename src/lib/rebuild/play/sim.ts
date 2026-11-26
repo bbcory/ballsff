@@ -55,6 +55,8 @@ export interface Ent {
   mark?: string;
   winAt?: number;
   free?: boolean;
+  /** A rusher whose block came apart because the quarterback left the pocket (set once). */
+  bailed?: boolean;
   // coverage
   man?: string;
   react: number;
@@ -1060,11 +1062,22 @@ export class PlaySim {
       }
       if (e.pose === "rush") {
         const b = e.mark ? this.byId.get(e.mark) : undefined;
+        // The quarterback has left the pocket: a lineman can't hold a block on a man who is now chasing sideways,
+        // so every rusher comes free within a beat (better rushers a little sooner). Bailing out buys a moment, not the down.
+        if (!e.free && !e.bailed && (Math.abs(qb.x - MID) > 4.5 || qb.y > -1.5)) {
+          e.bailed = true;
+          e.winAt = Math.min(e.winAt ?? 3, this.t + clamp(0.95 - (Math.max(A(e.p, "prf"), A(e.p, "prp")) - 75) * 0.015 + (this.o.rng.next() - 0.5) * 0.4, 0.35, 1.5));
+        }
         if (!e.free && this.t >= (e.winAt ?? 3)) {
           e.free = true;
           this.events.push("free");
         }
-        if (e.free || !b) this.go(e, qb.x, qb.y, e.top * 0.92, dt);
+        if (e.free || !b) {
+          // Free: run to where the quarterback is going, not where he is, at full speed.
+          let lead = dist(e.x, e.y, qb.x, qb.y) / e.top;
+          for (let i = 0; i < 2; i++) lead = Math.min(1.2, dist(e.x, e.y, qb.x + qb.vx * lead, qb.y + qb.vy * lead) / e.top);
+          this.go(e, qb.x + qb.vx * lead, qb.y + qb.vy * lead, e.top * (e.bailed ? 0.97 : 0.92), dt);
+        }
         else {
           const engaged = dist(e.x, e.y, b.x, b.y) < 1.3;
           // Engaged: the pocket slowly collapses.

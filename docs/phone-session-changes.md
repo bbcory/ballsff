@@ -2627,3 +2627,6 @@ Cory: three drives is fine "but make it editable with a decent bit of settings a
 - How to play: six short cards (throwing, running, calling plays, defense set-up, defense during the play, kicks and stars). Shows once the first time someone opens the start screen; "How to play" row on the start screen after that.
 - Balance: measured, not changed. Bot games: 29 points for the played team, 18 for the computer's; 57% completions; 4.8 yards a carry.
 
+
+## Nov 25 — Jump In: pass rush chases a quarterback who leaves the pocket
+- `play/sim.ts`: rushers come free within a beat once the QB leaves the pocket (`bailed`), and free rushers take an intercept angle. Pocket play unchanged. Rollout sack rate when holding 3.5 s went from 15% to 44% league-wide (3% to 27% behind the Bengals line). Bot game numbers unchanged (29.4 ppg, 3.1 sacks).
