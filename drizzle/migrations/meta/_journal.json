@@ -1996,6 +1996,13 @@
       "when": 1795629981650,
       "tag": "0283_apply_pending_0282",
       "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1795633581650,
+      "tag": "0284_beta_role",
+      "breakpoints": true
     }
   ]
 }

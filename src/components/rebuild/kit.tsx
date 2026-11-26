@@ -13,7 +13,8 @@ import type { Player, Team } from "@/lib/rebuild/types";
 export function RebuildShell({ title, subtitle, back = true, children, bottom }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode }) {
   const router = useRouter();
   const navigate = useNavigate();
-  const { isSiteAdmin, ready, user, profile } = useAuth();
+  // Rebuild is open to the site admin and to the beta testers he has let in.
+  const { isBeta: allowed, ready, user, profile } = useAuth();
   // Roles arrive together with the profile; wait for it before deciding.
   const loading = !ready || (user != null && profile == null);
   const goBack = () => smartBack(router, () => void navigate({ to: "/rebuild" }));
@@ -23,9 +24,9 @@ export function RebuildShell({ title, subtitle, back = true, children, bottom }:
         <AppTopBar title={title} subtitle={subtitle} onBack={back ? goBack : undefined} settingsTo="/live/settings" />
       </div>
       <main className="mx-auto box-border w-full max-w-xl flex-1 px-3 pb-[calc(5rem+var(--safe-bottom,0px))] pt-3 desk:max-w-4xl">
-        {loading ? <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div> : isSiteAdmin ? children : <TestingOnly />}
+        {loading ? <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div> : allowed ? children : <TestingOnly />}
       </main>
-      {isSiteAdmin && bottom}
+      {allowed && bottom}
     </div>
   );
 }

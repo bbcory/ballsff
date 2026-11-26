@@ -11,8 +11,8 @@ import { ladderAfter } from "@/lib/rebuild/play/match";
  * themselves go phone to phone over a realtime broadcast channel
  * (`jump-live-<id>`) and are never stored.
  *
- * Who can do what while Rebuild is admin-only: only the site admin can make a
- * room or use Play now. Anyone signed in can join a room with its code (the
+ * Who can do what while Rebuild is in testing: the site admin and beta testers
+ * (role `beta`, lib/rebuild-beta.functions.ts) can make a room or use Play now. Anyone signed in can join a room with its code (the
  * invite is the permission) and plays only that match.
  *
  * Results: each phone reports the final score. Two matching reports settle
@@ -61,8 +61,10 @@ const teamZ = z.number().int().min(0).max(31);
 async function ctx(userId: string) {
   const gs = await import("./games.server");
   const db = await gs.gamesAdmin();
-  const { data } = await db.rpc("has_role", { _user_id: userId, _role: "admin" });
-  return { gs, db, admin: Boolean(data) };
+  // Who may make rooms and use Play now: the site admin and the beta testers he has let in. (Before the beta role's
+  // migration has run, asking about it just comes back empty.)
+  const [{ data }, { data: beta }] = await Promise.all([db.rpc("has_role", { _user_id: userId, _role: "admin" }), db.rpc("has_role", { _user_id: userId, _role: "beta" })]);
+  return { gs, db, admin: Boolean(data) || Boolean(beta), owner: Boolean(data) };
 }
 
 async function ratingsFor(db: any, ids: string[]): Promise<Map<string, any>> {
@@ -160,7 +162,7 @@ export const jumpCreate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ team: teamZ, quick: z.boolean().default(false) }).parse(d))
   .handler(async ({ data, context }): Promise<JumpMatchView> => {
-    const { gs, db, admin } = await ctx(context.userId);
+    const { gs, db, admin, owner } = await ctx(context.userId);
     if (!admin) throw new Error("Online play is being tested. You can join a friend's game with their code.");
     const { takeRate } = await import("./rate-limit.server");
     if (!(await takeRate(`jump-room:${context.userId}`, 3600, 40))) throw new Error("That's a lot of games. Try again later.");
@@ -187,8 +189,8 @@ export const jumpCreate = createServerFn({ method: "POST" })
       const { data: made, error } = await db.from("jump_matches").insert({ code: newCode(), host: context.userId, host_team: data.team, open_match: data.quick, ranked: data.quick, seed }).select("*");
       if (made?.length) return viewOf(gs, db, made[0], context.userId);
       if (missingTable(error)) throw new Error(NOT_SET_UP);
-      // The site admin is the only one who gets here, so the real reason is more use than a polite one.
-      if (error && !String(error.message ?? "").includes("duplicate")) throw new Error(`Couldn't make the room: ${String(error.message ?? error.code ?? "unknown error").slice(0, 160)}`);
+      // The site admin gets the real reason; a tester gets the polite one.
+      if (error && !String(error.message ?? "").includes("duplicate")) throw new Error(owner ? `Couldn't make the room: ${String(error.message ?? error.code ?? "unknown error").slice(0, 160)}` : "Couldn't make the room. Try again.");
     }
     throw new Error("Couldn't make the room. Try again.");
   });

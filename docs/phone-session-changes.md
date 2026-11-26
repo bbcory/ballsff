@@ -2602,3 +2602,11 @@ Cory: his screen said "That game is over" and the friend's said "the game alread
 - Fixes: making a room when you already have one waiting now gives you the same room back (same code); the start-screen action is removed from the address once it has run and only runs on fresh lobby data; a status check for an old room can't replace the room you're in; and an invite to a closed room now puts the friend into the host's newer waiting room if there is one.
 - Messages are clearer: "That room was closed" (host), "That room was closed. Ask them to invite you again." or "Someone else already joined that game." (friend).
 
+## Rebuild — beta testers (Nov 25, 2026)
+Cory: "i wanna add a way to give people access to the beta/current version of rebuild".
+- New role `beta` (migration 0284, **needs Publish in Lovable**). Only the site admin can give or remove it. It carries no admin powers.
+- Rebuild start screen → "Beta testers" (only Cory sees it): search any account by name or username, Give access or Remove, and a list of who's in now.
+- A tester gets the app's pop-up ("You're in the Rebuild beta", opens Rebuild), sees "Rebuild · beta" in their profile menu, and can use everything in it: practice, franchise saves, and hosting online games (Play now, Invite a friend).
+- Testers don't see the admin-only Realism check or the Beta testers list.
+- Everyone else still sees "Rebuild is coming".
+

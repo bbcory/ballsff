@@ -49,6 +49,8 @@ type AuthValue = {
   isSiteAdmin: boolean;
   /** Has the creator role (read from the account's own role rows). */
   isCreator: boolean;
+  /** Let into features still being tested (Rebuild) by the site admin. The site admin always counts. */
+  isBeta: boolean;
   /** Signed in, but the server isn't answering; the login is being restored in the background. */
   reconnecting: boolean;
   refresh: () => Promise<void>;
@@ -83,6 +85,8 @@ async function loadProfile(userId: string) {
     isCommish: (roles ?? []).some((r) => r.role === "commish"),
     isSiteAdmin: (roles ?? []).some((r) => r.role === "admin"),
     isCreator: (roles ?? []).some((r) => r.role === "creator"),
+    // Compared as text: the generated role list doesn't know "beta" until the migration that adds it has run.
+    isBeta: (roles ?? []).some((r) => (r.role as string) === "beta" || r.role === "admin"),
   };
 }
 
@@ -93,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isCommish, setIsCommish] = useState(false);
   const [isSiteAdmin, setIsSiteAdmin] = useState(false);
   const [isCreator, setIsCreator] = useState(false);
+  const [isBeta, setIsBeta] = useState(false);
 
   const userIdRef = useRef<string | null>(null);
   const qc = useQueryClient();
@@ -111,6 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsCommish(false);
       setIsSiteAdmin(false);
       setIsCreator(false);
+      setIsBeta(false);
       return;
     }
     // A stalled backend must not hold the splash: cap the read, show the app
@@ -121,6 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsCommish(result.isCommish);
       setIsSiteAdmin(result.isSiteAdmin);
       setIsCreator(result.isCreator);
+      setIsBeta(result.isBeta);
       if (result.profile?.espn_team_id != null) setMyTeamId(result.profile.espn_team_id);
     };
     try {
@@ -299,8 +306,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [hydrate]);
 
   const value = useMemo(
-    () => ({ ready, user, profile, isCommish, isSiteAdmin, isCreator, reconnecting, refresh, signIn, signOut }),
-    [ready, user, profile, isCommish, isSiteAdmin, isCreator, reconnecting, refresh, signIn, signOut],
+    () => ({ ready, user, profile, isCommish, isSiteAdmin, isCreator, isBeta, reconnecting, refresh, signIn, signOut }),
+    [ready, user, profile, isCommish, isSiteAdmin, isCreator, isBeta, reconnecting, refresh, signIn, signOut],
   );
 
   return (

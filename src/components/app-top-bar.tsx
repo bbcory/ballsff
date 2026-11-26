@@ -131,12 +131,12 @@ export function sectionHome(path: string): string | null {
  * nothing on the left gets covered, while those tools stay one tap away.
  */
 function ProfileMenu({ avatar, unseen, settingsTo }: { avatar: ReactNode; unseen: number; settingsTo: string }) {
-  const { isSiteAdmin } = useAuth();
+  const { isSiteAdmin, isBeta } = useAuth();
   const inbox = useInboxCount();
   const creator = useCreatorAllowed();
   const [open, setOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
-  const extra = creator || isSiteAdmin;
+  const extra = creator || isSiteAdmin || isBeta;
   const row = "flex h-12 w-full items-center gap-3 rounded-xl border border-border bg-surface-2 px-3 text-left text-sm font-semibold active:bg-surface-1";
   return (
     <>
@@ -166,9 +166,9 @@ function ProfileMenu({ avatar, unseen, settingsTo }: { avatar: ReactNode; unseen
                 <Radio className="h-4 w-4" /><span className="flex-1">Creator Center</span><ChevronRight className="h-4 w-4 opacity-60" />
               </Link>
             )}
-            {isSiteAdmin && (
+            {isBeta && (
               <Link to="/rebuild" onClick={() => setOpen(false)} className={row}>
-                <Hammer className="h-4 w-4 text-primary" /><span className="flex-1">Rebuild <span className="text-xs font-normal text-muted-foreground">· testing</span></span><ChevronRight className="h-4 w-4 opacity-60" />
+                <Hammer className="h-4 w-4 text-primary" /><span className="flex-1">Rebuild <span className="text-xs font-normal text-muted-foreground">· {isSiteAdmin ? "testing" : "beta"}</span></span><ChevronRight className="h-4 w-4 opacity-60" />
               </Link>
             )}
             {isSiteAdmin && (

@@ -5,6 +5,7 @@ import { APP_NAME } from "@/lib/app-config";
 import { askConfirm } from "@/components/confirm-host";
 import { Ovr, Panel, RebuildShell, TeamMark, recordText } from "@/components/rebuild/kit";
 import { StartScreen } from "@/components/rebuild/start-screen";
+import { useAuth } from "@/lib/auth";
 import { Difficulty, TeamPreview } from "@/components/rebuild/team-preview";
 import { recordOf } from "@/components/rebuild/use-save";
 import type { RebuildPack } from "@/lib/rebuild/pack";
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/rebuild/")({
 type Step = { kind: "home" } | { kind: "start"; slot: number } | { kind: "team"; slot: number; at: "today" | "offseason" };
 
 function RebuildHome() {
+  const { isSiteAdmin } = useAuth();
   const [saves, setSaves] = useState<(SaveMeta | null)[] | null>(null);
   const [step, setStep] = useState<Step>({ kind: "home" });
   const reload = () => void listSaves().then(setSaves).catch(() => setSaves([null, null, null]));
@@ -47,9 +49,9 @@ function RebuildHome() {
             return m ? <SaveCard key={slot} meta={m} onDeleted={reload} /> : <EmptySlot key={slot} slot={slot} onNew={() => setStep({ kind: "start", slot })} />;
           })}
         </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">Pick any team and run it: cap, trades, free agency, scouting, the draft. Saves live on this device. Admin test.</p>
+        <p className="mt-2 text-[11px] text-muted-foreground">Pick any team and run it: cap, trades, free agency, scouting, the draft. Saves live on this device. Still in testing.</p>
       </StartScreen>
-      <RealismCheck />
+      {isSiteAdmin && <RealismCheck />}
     </RebuildShell>
   );
 }

@@ -11,6 +11,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronRight, Dumbbell, Settings2, Swords, Users } from "lucide-react";
 
+import { BetaTesters } from "@/components/rebuild/beta-testers";
 import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpSettings, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { TeamGrid } from "@/components/rebuild/gameday/team-grid";
@@ -32,9 +33,9 @@ type After = "quick" | "invite" | "practice" | null;
 
 export function StartScreen({ pack, children }: { pack: RebuildPack | null; children: ReactNode }) {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isSiteAdmin } = useAuth();
   const [prefs, setPrefs] = useJumpPrefs();
-  const [sheet, setSheet] = useState<"team" | "controls" | null>(null);
+  const [sheet, setSheet] = useState<"team" | "controls" | "testers" | null>(null);
   /** What you were trying to do when we had to ask for a team first. */
   const [after, setAfter] = useState<After>(null);
   const [practice, setPractice] = useState(false);
@@ -139,6 +140,20 @@ export function StartScreen({ pack, children }: { pack: RebuildPack | null; chil
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </button>
 
+      {/* Who else can get in: the site admin's call, one person at a time. */}
+      {isSiteAdmin && (
+        <button type="button" onClick={() => setSheet("testers")} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-dashed border-border p-3 text-left active:bg-surface">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-2">
+            <Users className="h-5 w-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">Beta testers</span>
+            <span className="block text-xs text-muted-foreground">Give people access to Rebuild, or take it away. Only you see this.</span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+        </button>
+      )}
+
       {/* Franchise */}
       <div className={`mb-1.5 mt-4 ${label}`}>Franchise · run a team year after year</div>
       {children}
@@ -163,6 +178,8 @@ export function StartScreen({ pack, children }: { pack: RebuildPack | null; chil
                   }}
                 />
               </>
+            ) : sheet === "testers" ? (
+              <BetaTesters onClose={() => setSheet(null)} />
             ) : sheet === "controls" ? (
               <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSheet(null)} />
             ) : (
