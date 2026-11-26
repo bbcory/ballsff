@@ -161,10 +161,12 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   const answer = (a: Answer | null, shown: { r: PlayResult | null; who?: string | undefined; def?: boolean; mine?: boolean } | null, wholeDrive = false) => {
     const from = game.plays.length;
     const driveSide = game.off;
+    const wasDef = game.waiting?.kind === "def";
     update((s) => {
       let over = answerCall(s, sess, a);
-      // "Sim the drive": the coordinator keeps calling until the ball changes hands.
-      for (let i = 0; wholeDrive && !over && i < 40 && game.waiting && !game.plays.slice(from).some((p) => p.o !== driveSide || p.td || p.k === "punt" || p.k === "fg" || p.k === "fgx"); i++) over = answerCall(s, sess, null);
+      // "Sim the drive": the coordinator keeps calling until the ball changes hands (a turnover counts: the next
+      // thing asked is for the other unit, and that one is yours to play).
+      for (let i = 0; wholeDrive && !over && i < 40 && game.waiting && (game.waiting.kind === "def") === wasDef && !game.plays.slice(from).some((p) => p.o !== driveSide || p.td || p.k === "punt" || p.k === "fg" || p.k === "fgx"); i++) over = answerCall(s, sess, null);
       if (over) {
         completeCall(s, sess);
         finished.current = true;
@@ -275,13 +277,18 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   }
 
   const r = after?.r ?? null;
+  const fieldDef = sim ? sim.userDef !== null : onDefense;
   const shown = w?.look ? lookOf(w.look) : null;
   return (
     <div className="fixed inset-0 z-50 flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       <PlayField
         sim={sim}
-        kit={(after ? after.def : onDefense) ? kitD : kit}
-        side={(after ? after.def : onDefense) ? "d" : "o"}
+        // Which side you are comes from the play on the field, not the result card: after a simmed defensive down the
+        // field still holds their un-snapped play, and it must never be handed to you as the offense.
+        kit={fieldDef ? kitD : kit}
+        side={fieldDef ? "d" : "o"}
+        // Between plays (a result or sim summary is up) the field is look-only until you tap Next.
+        locked={!!after && !sim?.result}
         ready={dReady}
         toGo={after ? 0 : (w?.togo ?? 0)}
         onPhase={setPhase}

@@ -2644,3 +2644,6 @@ Cory: three drives is fine "but make it editable with a decent bit of settings a
 - `gameday/play-field.tsx`: on defense the right half of the field is the action button (tap, or swipe up for a pick), a left-side tap switches.
 - `live.ts`, `gameday/prefs.tsx`, `hub-extra.tsx`: Both / Offense / Defense switch for franchise Jump In games (`jumpoff`, `jumpdef` modes).
 - Tests: 127 pass. No database change, nothing to Publish.
+
+## Nov 26 — Jump In: simming on defense could hand you the other team's offense
+- `gameday/game.tsx`: after a simmed defensive down the result card showed over their un-snapped play and the field treated you as the offense, so a tap snapped it with you controlling their quarterback. The field's side now comes from the play on it (`sim.userDef`), the field is locked while a result card is up, and "Sim this drive" stops at a turnover instead of also simming one of your own snaps.
