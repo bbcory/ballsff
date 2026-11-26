@@ -1957,14 +1957,13 @@ async function assertOwnsTeam(leagueId: string, userId: string, teamId: string) 
 }
 
 export async function saveHoopsLineup(leagueId: string, userId: string, teamId: string, day: string, slots: { slot: string; index: number; playerId: string | null }[]) {
-  const conn = await assertOwnsTeam(leagueId, userId, teamId);
-  const b = await leagueBundle(leagueId);
   const today = easternDayKey();
   if (day < today) throw new Error("That day is over.");
-  await (await import("./knockout.server")).assertNotEliminated(leagueId, teamId);
-  const pool = new Map((await loadPool(conn, b.weights, b.sport)).map((p) => [p.id, p]));
-  const ros = new Set((await activeRosters(conn, leagueId)).get(teamId) ?? []);
-  const lockAt = await lockClock(b, day);
+  // The lookups don't depend on each other, so they run together.
+  const [conn, b] = await Promise.all([assertOwnsTeam(leagueId, userId, teamId), leagueBundle(leagueId), import("./knockout.server").then((k) => k.assertNotEliminated(leagueId, teamId))]);
+  const [poolRows, rosters, lockAt] = await Promise.all([loadPool(conn, b.weights, b.sport), activeRosters(conn, leagueId), lockClock(b, day)]);
+  const pool = new Map(poolRows.map((p) => [p.id, p]));
+  const ros = new Set(rosters.get(teamId) ?? []);
   const isLocked = (pid: string | null) => {
     const at = lockAt(pid ? pool.get(pid)?.team : null);
     return at != null && at <= Date.now();
@@ -1998,11 +1997,18 @@ export async function saveHoopsLineup(leagueId: string, userId: string, teamId: 
     saveDay = wk[0]! < today ? today : wk[0]!;
     await conn.from("daily_lineups").delete().eq("team_id", teamId).gte("lineup_date", saveDay).lte("lineup_date", wk[6]!);
   }
-  await conn.from("daily_lineups").delete().eq("team_id", teamId).eq("lineup_date", saveDay);
+  // The day's lineup is replaced as a set. Keep what was there so a failed write can be put back: a save must
+  // never leave the day with no lineup, and it must never say "saved" when it wasn't.
+  const { data: before } = await conn.from("daily_lineups").select("league_id, team_id, lineup_date, slot, slot_index, player_id").eq("team_id", teamId).eq("lineup_date", saveDay);
+  const cleared = await conn.from("daily_lineups").delete().eq("team_id", teamId).eq("lineup_date", saveDay);
+  if (cleared.error) throw new Error("Your lineup didn't save. Try again.");
   const rows = slots.filter((s) => s.playerId).map((s) => ({ league_id: leagueId, team_id: teamId, lineup_date: saveDay, slot: s.slot, slot_index: s.index, player_id: s.playerId }));
   if (rows.length) {
     const { error } = await conn.from("daily_lineups").insert(rows);
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (before?.length) await conn.from("daily_lineups").insert(before).then(() => null, () => null);
+      throw new Error("Your lineup didn't save. Try again.");
+    }
   }
   return { ok: true };
 }

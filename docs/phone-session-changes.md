@@ -2647,3 +2647,11 @@ Cory: three drives is fine "but make it editable with a decent bit of settings a
 
 ## Nov 26 — Jump In: simming on defense could hand you the other team's offense
 - `gameday/game.tsx`: after a simmed defensive down the result card showed over their un-snapped play and the field treated you as the offense, so a tap snapped it with you controlling their quarterback. The field's side now comes from the play on it (`sim.userDef`), the field is locked while a result card is up, and "Sim this drive" stops at a turnover instead of also simming one of your own snaps.
+
+## Nov 26 — Fantasy: lineup saves are faster and can't silently fail or snap back
+- `lineup.server.ts` `saveLineup`: checks in parallel; one all-or-nothing write of only the changed spots (was one database round trip per roster spot, with errors ignored); a failed write now says so.
+- `hoops.server.ts` `saveHoopsLineup`: lookups in parallel; a failed write restores the day's previous lineup and reports the failure.
+- `fantasy-copy.server.ts` `rebuildCopy`: a read after a save no longer receives a copy whose build started before the save.
+- `routes/_league/roster.tsx`: saves a snapshot (moves made while saving stay unsaved instead of being dropped); the saved lineup holds on screen until the server's copy matches.
+- `engine.functions.ts` `saveTeamLineup`: membership and sport lookups in parallel.
+- Not run against the live database from this session; no database change, nothing to Publish.

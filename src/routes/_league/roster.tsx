@@ -225,15 +225,33 @@ function MyTeamPage() {
   }
 
   const data = teamWeek.data;
-  const original = useMemo(
+  const viewKey = `${teamId ?? ""}:${week ?? ""}`;
+  const serverOriginal = useMemo(
     () => Object.fromEntries((data?.slots ?? []).map((s) => [s.slotId, s.player?.id ?? null])) as Record<string, string | null>,
     [data],
   );
+  // A lineup you just saved is the truth until the server's copy catches up. Without this, a copy of the team
+  // that was built a moment before the save could arrive after it and snap the screen back to the old lineup,
+  // which looked exactly like the save not working.
+  const [saved, setSaved] = useState<{ key: string; slots: Record<string, string | null>; until: number } | null>(null);
+  const holding = Boolean(saved && saved.key === viewKey && Date.now() < saved.until && sameSpots(saved.slots, serverOriginal) === false);
+  const original = holding && saved ? saved.slots : serverOriginal;
+  useEffect(() => {
+    if (!saved) return;
+    const state = saved.key !== viewKey || Date.now() >= saved.until ? null : sameSpots(saved.slots, serverOriginal);
+    // Caught up, a different screen, a different set of spots, or it has been long enough: back to the server's copy.
+    if (state !== false) return setSaved(null);
+    const t = setTimeout(() => {
+      void teamWeek.refetch();
+      setSaved((cur) => (cur ? { ...cur } : cur));
+    }, 2500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved, serverOriginal, viewKey]);
   // Live games refetch this screen every 10 s. Keep the moves you've made but
   // haven't saved; take the server's copy for every slot you didn't touch.
   // A different team or week starts clean.
   const lastOriginal = useRef<{ key: string; slots: Record<string, string | null> } | null>(null);
-  const viewKey = `${teamId ?? ""}:${week ?? ""}`;
   useEffect(() => {
     const prev = lastOriginal.current;
     lastOriginal.current = { key: viewKey, slots: original };
@@ -282,24 +300,32 @@ function MyTeamPage() {
   const playerById = useMemo(() => new Map(roster.map((player) => [player.id, player])), [roster]);
 
   const save = useMutation({
-    mutationFn: () =>
-      saveTeamLineup({
+    mutationFn: async () => {
+      // Exactly what was sent, and for which screen: a move made while the save is in flight is NOT part of it and
+      // stays unsaved (it used to be counted as saved and then quietly dropped).
+      const sent = { key: viewKey, slots: { ...draft } };
+      await saveTeamLineup({
         data: {
           leagueId: activeLeagueId!,
           teamId: teamId!,
           week: week!,
           override: isCommish && override,
-          assignments: Object.entries(draft).map(([slotId, playerId]) => ({ slotId, playerId })),
+          assignments: Object.entries(sent.slots).map(([slotId, playerId]) => ({ slotId, playerId })),
         },
-      }),
-    onSuccess: () => {
+      });
+      return sent;
+    },
+    onSuccess: (sent) => {
       logAction("Lineup saved", { week });
       haptic("success"); toast.success("Lineup saved.");
-      // Saved: the draft now matches what the server will send back.
-      lastOriginal.current = { key: viewKey, slots: draft };
+      // Saved: what was sent is now the lineup, whatever copy of the team arrives next.
+      if (sent.key === viewKey) {
+        lastOriginal.current = sent;
+        setSaved({ ...sent, until: Date.now() + 20_000 });
+      }
       void invalidateLineup(qc, activeLeagueId);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(e.message || "Your lineup didn't save. Try again."),
   });
 
   const fillWeekFn = useServerFn(startActiveHoopsWeekFn);
@@ -946,4 +972,11 @@ function TeamFlipper({ teams, teamId, myTeamId, onPick }: { teams: { id: string;
       <button type="button" aria-label="Next team" onClick={() => go(1)} className="flex h-8 w-7 items-center justify-center"><ChevronRight className="h-3.5 w-3.5" /></button>
     </div>
   );
+}
+
+/** Do two lineups seat the same players in the same spots? null = they don't even have the same spots (the roster changed). */
+function sameSpots(a: Record<string, string | null>, b: Record<string, string | null>): boolean | null {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length || keys.some((k) => !(k in b))) return null;
+  return keys.every((k) => (a[k] ?? null) === (b[k] ?? null));
 }

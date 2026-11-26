@@ -73,17 +73,31 @@ export async function signalLeague(leagueId: string) {
 
 /* ---------- builds ---------- */
 
-const builds = new Map<string, Promise<unknown>>();
+const builds = new Map<string, { job: Promise<unknown>; version: Promise<number | null> }>();
 
-/** Build one copy and store it. One build per key per server at a time. */
-export function rebuildCopy<T>(spec: CopySpec<T>, opts: { fromRead: boolean }): Promise<T> {
+/**
+ * Build one copy and store it. One build per key per server at a time.
+ *
+ * `want` is the league's data version the caller just read. A build already running that started from an OLDER
+ * version is not good enough for that caller: it may have read the lineup before (or halfway through) the save the
+ * caller is asking about. The caller waits for it and builds again. This is what made a just-saved lineup snap back
+ * to the old one on screen now and then.
+ */
+export async function rebuildCopy<T>(spec: CopySpec<T>, opts: { fromRead: boolean; want?: number | undefined }): Promise<T> {
   const key = copyKey(spec.kind, spec.leagueId, spec.teamId, spec.week);
-  const running = builds.get(key) as Promise<T> | undefined;
-  if (running) return running;
+  for (let i = 0; i < 3; i++) {
+    const running = builds.get(key);
+    if (!running) break;
+    if (opts.want === undefined) return running.job as Promise<T>;
+    const v = await running.version.catch(() => null);
+    if (v !== null && v >= opts.want) return running.job as Promise<T>;
+    await running.job.catch(() => null);
+  }
+  // The version is read BEFORE building: a change that lands mid-build leaves
+  // this copy tagged older, so the next read builds again.
+  const versionP = currentVersion(spec.leagueId).catch(() => null);
   const job = (async () => {
-    // The version is read BEFORE building: a change that lands mid-build leaves
-    // this copy tagged older, so the next read builds again.
-    const version = await currentVersion(spec.leagueId).catch(() => null);
+    const version = await versionP;
     const data = await spec.build();
     if (version !== null) {
       const clean = storable(data);
@@ -112,8 +126,10 @@ export function rebuildCopy<T>(spec: CopySpec<T>, opts: { fromRead: boolean }): 
       void signalLeague(spec.leagueId).catch(() => null);
     }
     return data;
-  })().finally(() => builds.delete(key));
-  builds.set(key, job);
+  })();
+  const entry = { job, version: versionP };
+  builds.set(key, entry);
+  void job.then(() => null, () => null).finally(() => { if (builds.get(key) === entry) builds.delete(key); });
   return job;
 }
 
@@ -163,7 +179,7 @@ export async function sharedCopy<T>(spec: CopySpec<T>): Promise<T & { refreshing
     return { ...(state.copy.data as object), refreshing } as T & { refreshing: boolean };
   }
   const tb = Date.now();
-  const data = await rebuildCopy(spec, { fromRead: true });
+  const data = await rebuildCopy(spec, { fromRead: true, want: state.version });
   recordPerf({ source: "server", screen: spec.screen, path: "miss", ms: Date.now() - t0, buildMs: Date.now() - tb, leagueId: spec.leagueId });
   return { ...(data as object), refreshing: false } as T & { refreshing: boolean };
 }

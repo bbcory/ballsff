@@ -820,11 +820,11 @@ export const saveTeamLineup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; teamId: string; week: number; override?: boolean; assignments: { slotId: string; playerId: string | null }[] }) => d)
   .handler(async ({ data, context }) => {
-    const role = await assertMember(data.leagueId, context.userId);
+    const [role, sport] = await Promise.all([assertMember(data.leagueId, context.userId), leagueSport(data.leagueId)]);
     await assertTeamOwner(data.leagueId, data.teamId, context.userId, role);
     const isCommish = role === "commissioner" || role === "co_commissioner";
     if (data.override && !isCommish) throw new Error("Commissioner only.");
-    if (isDailySport(await leagueSport(data.leagueId))) {
+    if (isDailySport(sport)) {
       const h = await import("./hoops.server");
       const current = await h.getHoopsTeamWeek(data.leagueId, data.teamId, data.week);
       const day = current.lineupId.split(":").at(-1) ?? "";

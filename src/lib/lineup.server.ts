@@ -876,26 +876,31 @@ export async function saveLineup(
   opts: { override?: boolean; userId?: string } = {},
 ) {
   const db = await admin();
-  if (await isBestBall(leagueId)) throw new Error("This is a best ball league — your highest scorers start automatically.");
-  if (!opts.override) await (await import("./knockout.server")).assertNotEliminated(leagueId, teamId);
-  const { lineupId } = await ensureLineup(leagueId, teamId, week);
+  // The checks don't depend on each other, so they run together: a save is a handful of lookups and ONE write.
+  const [bestBall, , { lineupId }, { season }, taxi] = await Promise.all([
+    isBestBall(leagueId),
+    opts.override ? Promise.resolve() : import("./knockout.server").then((k) => k.assertNotEliminated(leagueId, teamId)),
+    ensureLineup(leagueId, teamId, week),
+    currentWeek(),
+    taxiPlayerIds(leagueId).catch(() => new Set<string>()),
+  ]);
+  if (bestBall) throw new Error("This is a best ball league — your highest scorers start automatically.");
 
-  const { data: lineup } = await db.from("lineups").select("status").eq("id", lineupId).maybeSingle();
+  const [{ data: lineup }, { data: slotRows, error: slotErr }, { data: spots, error: spotErr }, games] = await Promise.all([
+    db.from("lineups").select("status").eq("id", lineupId).maybeSingle(),
+    db.from("lineup_slots").select("id, slot_type, slot_index, player_id").eq("lineup_id", lineupId),
+    db.from("roster_spots").select("player_id, nfl_players(position, nfl_team, injury_status)").eq("league_id", leagueId).eq("team_id", teamId),
+    gameStateByTeam(season, week).catch(() => new Map()),
+  ]);
   if (!opts.override && (lineup?.status === "locked" || lineup?.status === "final")) {
     throw new Error("This week's lineup is locked.");
   }
-
-  const [{ data: slotRows }, { data: spots }, { season }] = await Promise.all([
-    db.from("lineup_slots").select("id, slot_type, player_id").eq("lineup_id", lineupId),
-    db.from("roster_spots").select("player_id, nfl_players(position, nfl_team, injury_status)").eq("league_id", leagueId).eq("team_id", teamId),
-    currentWeek(),
-  ]);
+  // Without the current lineup and roster the checks below would pass or fail for the wrong reason.
+  if (slotErr || spotErr || !slotRows?.length) throw new Error("Couldn't load your lineup to save it. Try again.");
   const slotType = new Map((slotRows ?? []).map((r) => [r.id, r.slot_type]));
-  const taxi = await taxiPlayerIds(leagueId).catch(() => new Set<string>());
   const seatedNow = new Map((slotRows ?? []).map((r) => [r.id, r.player_id]));
   const position = new Map((spots ?? []).filter((r) => !taxi.has(r.player_id)).map((r) => [r.player_id, r.nfl_players?.position ?? ""]));
   const playerInfo = new Map((spots ?? []).map((r) => [r.player_id, r.nfl_players]));
-  const games = await gameStateByTeam(season, week).catch(() => new Map());
 
   const seen = new Set<string>();
   for (const a of assignments) {
@@ -931,14 +936,23 @@ export async function saveLineup(
     }
   }
 
-  for (const a of assignments) {
-    await db.from("lineup_slots").update({ player_id: a.playerId }).eq("id", a.slotId).eq("lineup_id", lineupId);
+  // Only the spots that changed are written, all in one statement: it either all lands or none of it does (a
+  // spot-by-spot loop was slow and could stop halfway, leaving a player in two spots or in none).
+  const slotIndex = new Map((slotRows ?? []).map((r) => [r.id, r.slot_index]));
+  const changed = assignments.filter((a) => (seatedNow.get(a.slotId) ?? null) !== (a.playerId ?? null));
+  if (changed.length) {
+    const { error } = await db
+      .from("lineup_slots")
+      .upsert(
+        changed.map((a) => ({ id: a.slotId, lineup_id: lineupId, league_id: leagueId, slot_type: slotType.get(a.slotId) as string, slot_index: slotIndex.get(a.slotId) as number, player_id: a.playerId })),
+        { onConflict: "id" },
+      );
+    if (error) throw new Error("Your lineup didn't save. Try again.");
   }
-  await db.from("lineups").update({ updated_at: new Date().toISOString() }).eq("id", lineupId);
   // Who saved it (0267): a person's save marks the lineup as set; commissioner auto-sets pass no userId.
-  if (opts.userId) {
-    await db.from("lineups").update({ edited_by: opts.userId, edited_at: new Date().toISOString() } as never).eq("id", lineupId).then(() => null, () => null);
-  }
+  const now = new Date().toISOString();
+  const stamped = opts.userId ? await db.from("lineups").update({ updated_at: now, edited_by: opts.userId, edited_at: now } as never).eq("id", lineupId).then((r) => !r.error, () => false) : false;
+  if (!stamped) await db.from("lineups").update({ updated_at: now }).eq("id", lineupId);
 
   // IR sticks: carry IR moves into this team's later lineups that already exist (weeks not
   // created yet copy IR from the latest lineup when they're made, in ensureLineup).
