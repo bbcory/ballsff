@@ -170,12 +170,13 @@ function TeamProfilePage() {
       ) : (
         <>
           <section
-            className="-mx-3 flex items-center gap-3 border-b border-border/70 px-4 py-3.5"
+            className="-mx-3 flex items-start gap-3 border-b border-border/70 px-4 py-3.5"
             style={teamColor ? { background: `linear-gradient(135deg, ${teamColor}55 0%, ${teamColor}14 55%, transparent 100%)` } : undefined}
           >
             {profile.logo && <img src={profile.logo} alt="" className="h-16 w-16 shrink-0 object-contain drop-shadow" />}
             <div className="min-w-0 flex-1">
-              <h2 className="truncate font-display text-2xl uppercase leading-tight">{profile.name}</h2>
+              {/* Full name, wrapping to two lines if needed (the follow buttons sit below now). */}
+              <h2 className={`line-clamp-2 break-words font-display uppercase leading-[1.05] ${profile.name.length > 22 ? "text-xl" : "text-2xl"}`}>{profile.name}</h2>
               <p className="mt-0.5 flex items-baseline gap-2">
                 <span className="font-display text-2xl leading-none tabular-nums">{profile.record || "0-0"}</span>
                 <span className="text-[12px] text-muted-foreground">{profile.streak || (profile.record ? "" : "Season starting soon")}</span>
@@ -189,8 +190,7 @@ function TeamProfilePage() {
                 <p className="text-[11px] text-muted-foreground">{profile.standingSummary}</p>
               ) : null}
               <InPersonRecord sport={sport} code={profile.code || teamCode} />
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
+              <div className="mt-2 flex items-center gap-1.5">
               <FollowButton
                 kind="team"
                 sport={sport}
@@ -200,6 +200,7 @@ function TeamProfilePage() {
                 logo={profile.logo}
               />
               <FavoriteButton sport={sport} code={teamCode} name={profile.name} />
+              </div>
             </div>
           </section>
 
