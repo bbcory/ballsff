@@ -9,11 +9,11 @@ import {
 import type { SportKey } from "./sports-config";
 
 /** Team profile: record, schedule, injuries and news. */
-export const teamPageQuery = (sport: SportKey, teamId: string, competition = "") =>
+export const teamPageQuery = (sport: SportKey, teamId: string, competition = "", season?: number) =>
   queryOptions({
-    queryKey: ["team-page", sport, competition, teamId],
+    queryKey: ["team-page", sport, competition, teamId, season ?? "current"],
     queryFn: async () => {
-      const res = await getTeamPage({ data: { sport, teamId, competition } });
+      const res = await getTeamPage({ data: { sport, teamId, competition, ...(season ? { season } : {}) } });
       // A missing profile is usually a brief feed hiccup — throw so it retries.
       if (!res.profile && sport !== "ufc") throw new Error("Team profile unavailable");
       return res;

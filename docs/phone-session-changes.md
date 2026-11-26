@@ -2630,3 +2630,9 @@ Cory: three drives is fine "but make it editable with a decent bit of settings a
 
 ## Nov 25 — Jump In: pass rush chases a quarterback who leaves the pocket
 - `play/sim.ts`: rushers come free within a beat once the QB leaves the pocket (`bailed`), and free rushers take an intercept angle. Pocket play unchanged. Rollout sack rate when holding 3.5 s went from 15% to 44% league-wide (3% to 27% behind the Bengals line). Bot game numbers unchanged (29.4 ppg, 3.1 sacks).
+
+## Pro standings: division / conference / league, past seasons; team page spots and seasons (Nov 26, 2026)
+- `standings-views.ts` (+ test): `standingsView` (division = feed order; conference/league sorted by win % then wins; NHL by points; soccer by points), `teamSpots`, `ordinal`, `seasonLabel` ("2025-26" for winter sports), `seasonOptions` (now + 9 back), `conferenceWord` ("League" for MLB).
+- `listStandings(sport, competition, season?)` now returns ONE season (it mixed every stored season before) plus `season`; past seasons are fetched once from ESPN (`standings?level=3&season=YYYY`) and kept. `getStandings`/`standingsQuery` take `season`.
+- Scores → Standings: Division / Conference / League switch (sports with divisions), Season picker; rows link to that season's team page.
+- Team page: "2nd in AFC North · 5th in AFC" under the record (computed from standings), and a Division / Conference / League spot row on Overview. Season picker (`?season=`): past seasons load that season's schedule (`teams/{id}/schedule?season=`), with record, home/away, streak and points worked out from it (`seasonRecordFrom`); only Overview and Schedule tabs then (roster/stats/news are current).

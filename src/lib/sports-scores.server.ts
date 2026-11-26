@@ -1934,15 +1934,16 @@ async function collegeRanks(sport: SportKey = "ncaaf"): Promise<Map<string, numb
 }
 
 /** Pull and store one league's standings. Run nightly, or on demand when stale. */
-export async function syncStandings(sport: SportKey, competition = "") {
+export async function syncStandings(sport: SportKey, competition = "", forSeason?: number) {
   if (sport === "ufc") return { ok: true, rows: 0 };
-  const json = await getJsonAny<StandingsNode & { season?: { year?: number } }>([
-    `https://site.api.espn.com/apis/v2/sports/${feedPath(sport, competition)}/standings?level=3`,
-    `https://site.web.api.espn.com/apis/v2/sports/${feedPath(sport, competition)}/standings?level=3`,
+  const q = forSeason ? `level=3&season=${forSeason}` : "level=3";
+  const json = await getJsonAny<StandingsNode & { season?: number | { year?: number } }>([
+    `https://site.api.espn.com/apis/v2/sports/${feedPath(sport, competition)}/standings?${q}`,
+    `https://site.web.api.espn.com/apis/v2/sports/${feedPath(sport, competition)}/standings?${q}`,
   ]);
   if (!json) return { ok: false, rows: 0 };
 
-  const season = json.season?.year ?? new Date().getFullYear();
+  const season = forSeason ?? (typeof json.season === "number" ? json.season : json.season?.year) ?? new Date().getFullYear();
   const ranks = isCollege(sport) ? await collegeRanks(sport).catch(() => new Map<string, number>()) : new Map<string, number>();
   const groups = flattenStandings(json, "", []);
 
@@ -1995,26 +1996,32 @@ export async function syncStandings(sport: SportKey, competition = "") {
 
 const STANDINGS_FRESH_MS = 6 * 60 * 60 * 1000;
 
-export async function listStandings(sport: SportKey, competition = "") {
-  if (sport === "ufc") return { groups: [], ranked: [] };
+/**
+ * Standings for one season (the latest stored one when `season` is left out). Past seasons
+ * are fetched once and kept: they don't change. Rows are always narrowed to ONE season
+ * (before, every stored season was mixed into the groups).
+ */
+export async function listStandings(sport: SportKey, competition = "", season?: number) {
+  if (sport === "ufc") return { groups: [], ranked: [], season: null as number | null };
   const db = await publicDb();
+  const scope = scopeCompetition(sport, competition);
   const read = async () => {
-    const { data } = await db
-      .from("sport_standings")
-      .select("*")
-      .eq("sport", sport)
-      .eq("competition", scopeCompetition(sport, competition))
-      .order("group_name")
-      .order("position");
-    return data ?? [];
+    let q = db.from("sport_standings").select("*").eq("sport", sport).eq("competition", scope);
+    if (season) q = q.eq("season", season);
+    const { data } = await q.order("group_name").order("position");
+    const rows = data ?? [];
+    const latest = rows.reduce((m, r) => Math.max(m, Number(r.season ?? 0)), 0);
+    return season ? rows : rows.filter((r) => Number(r.season ?? 0) === latest);
   };
 
   let data = await read();
   const newest = data.reduce((max, r) => Math.max(max, new Date(r.updated_at as string).getTime()), 0);
-  if (data.length === 0 || Date.now() - newest > STANDINGS_FRESH_MS) {
-    await syncStandings(sport, competition).catch(() => null);
+  const past = Boolean(season && data.length && Number(data[0]!.season) < new Date().getFullYear() - 1);
+  if (data.length === 0 || (!past && Date.now() - newest > STANDINGS_FRESH_MS)) {
+    await syncStandings(sport, competition, season).catch(() => null);
     data = await read();
   }
+  const shownSeason = data.length ? Number(data[0]!.season) : season ?? null;
 
   const byGroup = new Map<string, { group: string; parent: string; teams: StandingsRow[] }>();
   for (const r of data) {
@@ -2055,7 +2062,7 @@ export async function listStandings(sport: SportKey, competition = "") {
     }))
     .sort((a, b) => a.rank - b.rank);
 
-  return { groups, ranked };
+  return { groups, ranked, season: shownSeason };
 }
 
 /* ----------------------------------------------------------- game preview */

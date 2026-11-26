@@ -158,7 +158,11 @@ function ScoreboardPage() {
     [liveCountsData],
   );
 
-  const standings = useQuery({ ...standingsQuery(sport, leagueCompetition), enabled: tab === "standings" });
+  // Past seasons' standings: picked on the Standings tab (kept per sport while you're here).
+  const [standingsSeason, setStandingsSeason] = useState<number | undefined>(undefined);
+  useEffect(() => setStandingsSeason(undefined), [sport]);
+  const standings = useQuery({ ...standingsQuery(sport, leagueCompetition, standingsSeason), enabled: tab === "standings" });
+  const currentStandingsSeason = useQuery({ ...standingsQuery(sport, leagueCompetition), enabled: tab === "standings" && standingsSeason != null }).data?.season ?? null;
 
   const games = useMemo(() => {
     let list = data?.games ?? [];
@@ -415,6 +419,9 @@ function ScoreboardPage() {
             sport={sport}
             groups={standings.data?.groups ?? []}
             ranked={standings.data?.ranked ?? []}
+            season={standings.data?.season ?? null}
+            currentSeason={standingsSeason == null ? standings.data?.season ?? null : currentStandingsSeason}
+            onSeason={(y) => setStandingsSeason(y ?? undefined)}
             favorites={favorites}
             onToggleFavorite={user ? (code) => void starTeam(code) : undefined}
           />

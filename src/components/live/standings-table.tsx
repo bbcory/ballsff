@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { Star } from "lucide-react";
 
 import type { SportKey } from "@/lib/sports-config";
+import { conferenceWord, hasViews, seasonLabel, seasonOptions, standingsView, type StandingsView } from "@/lib/standings-views";
 
 interface StandingsTeam {
   code: string;
@@ -43,7 +44,14 @@ export function StandingsTable({
   ranked,
   favorites,
   onToggleFavorite,
+  season = null,
+  currentSeason = null,
+  onSeason,
 }: {
+  /** The season shown, the current one, and a way to switch (past seasons). */
+  season?: number | null | undefined;
+  currentSeason?: number | null | undefined;
+  onSeason?: ((season: number | null) => void) | undefined;
   sport: SportKey;
   groups: StandingsGroup[];
   ranked: Array<{ code: string; name: string; logo: string; rank: number; record: string }>;
@@ -52,17 +60,39 @@ export function StandingsTable({
 }) {
   const names = useMemo(() => groups.map((g) => g.group).filter(Boolean), [groups]);
   const [picked, setPicked] = useState<string>(names[0] ?? "");
+  // Division / conference / whole league (sports whose standings come in divisions).
+  const [view, setView] = useState<StandingsView>("division");
+  const viewsOn = hasViews(groups) && !isCollege(sport) && sport !== "soccer";
+  const leagueName = sport.toUpperCase();
+  const seasonPicker = onSeason && currentSeason ? (
+    <label className="flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
+      Season
+      <select
+        aria-label="Standings season"
+        value={season ?? currentSeason}
+        onChange={(e) => { const y = Number(e.target.value); onSeason(y === currentSeason ? null : y); }}
+        className="h-8 rounded-md border border-border bg-surface-2 px-2 text-xs text-foreground"
+      >
+        {seasonOptions(currentSeason).map((y) => <option key={y} value={y}>{seasonLabel(sport, y)}{y === currentSeason ? " (now)" : ""}</option>)}
+      </select>
+    </label>
+  ) : null;
 
   if (groups.length === 0) {
     return (
-      <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-        Standings for this league are not published yet.
-      </p>
+      <div className="space-y-2">
+        {seasonPicker}
+        <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
+          {season && currentSeason && season !== currentSeason ? `No standings found for ${seasonLabel(sport, season)}.` : "Standings for this league are not published yet."}
+        </p>
+      </div>
     );
   }
 
   const showPicker = isCollege(sport) || (sport === "soccer" && groups.length > 1);
-  const shown = showPicker ? groups.filter((g) => g.group === (picked || names[0])) : groups;
+  const shown = showPicker
+    ? groups.filter((g) => g.group === (picked || names[0]))
+    : viewsOn ? standingsView(groups, view, sport, leagueName) : groups;
 
   const Row = ({ t, index }: { t: StandingsTeam; index: number }) => (
     <li className="flex min-h-10 items-center gap-1.5 border-t border-border/50 px-2 py-1.5 first:border-t-0 active:bg-surface-2">
@@ -70,7 +100,7 @@ export function StandingsTable({
       <Link
         to="/live/team/$sport/$teamId"
         params={{ sport, teamId: t.code }}
-        search={{ date: undefined }}
+        search={{ date: undefined, ...(season && currentSeason && season !== currentSeason ? { season } : {}) }}
         className="flex min-w-0 flex-1 items-center gap-2"
       >
         {t.logo ? (
@@ -101,6 +131,21 @@ export function StandingsTable({
 
   return (
     <div className="space-y-2">
+      {seasonPicker || viewsOn ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {viewsOn ? (
+            <div role="tablist" aria-label="Standings view" className="flex rounded-lg border border-border bg-surface-2/60 p-0.5">
+              {([["division", "Division"], ["conference", conferenceWord(sport)], ["league", "League"]] as const).map(([key, label]) => (
+                <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}
+                  className={`h-7 rounded-md px-2.5 text-[11px] font-semibold ${view === key ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : <span />}
+          {seasonPicker}
+        </div>
+      ) : null}
       {(isCollege(sport)) && ranked.length > 0 && (
         <section className="rounded-md border border-border bg-surface-2/50">
           <h3 className="px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">

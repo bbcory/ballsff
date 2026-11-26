@@ -13,6 +13,8 @@ import { toggleFavoriteTeam } from "@/lib/sports-scores.functions";
 import { getNotifyPrefs, saveNotifyPrefs, type NotifyPrefs } from "@/lib/notify.functions";
 import { isSportKey, sportHasTeamProfiles, type SportKey } from "@/lib/sports-config";
 import { teamPageQuery, teamRosterQuery, playerStatsQuery } from "@/lib/sports-teams-queries";
+import { standingsQuery } from "@/lib/sports-scores-queries";
+import { conferenceWord, ordinal, seasonLabel, seasonOptions, teamSpots } from "@/lib/standings-views";
 import { LiveShell } from "@/components/live/live-shell";
 import { StatTable } from "@/components/live/stat-table";
 import { FollowButton } from "@/components/live/follow-button";
@@ -31,7 +33,8 @@ const ROSTER_SORTS: { key: RosterSort; label: string }[] = [
 
 
 export const Route = createFileRoute("/live/team/$sport/$teamId")({
-  validateSearch: (search: { date?: string; competition?: string; tab?: string }) => ({
+  validateSearch: (search: { date?: string; competition?: string; tab?: string; season?: number }) => ({
+    ...(Number.isInteger(Number(search["season"])) && Number(search["season"]) > 1990 && Number(search["season"]) < 2100 ? { season: Number(search["season"]) } : {}),
     ...(typeof search["tab"] === "string" && (TABS as readonly string[]).includes(search["tab"]) ? { tab: search["tab"] as Tab } : {}),
     date:
       typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
@@ -39,11 +42,11 @@ export const Route = createFileRoute("/live/team/$sport/$teamId")({
         : undefined,
     ...(isScopedCompetition(search.competition) ? { competition: search.competition } : {}),
   }),
-  loaderDeps: ({ search }) => ({ competition: search.competition }),
+  loaderDeps: ({ search }) => ({ competition: search.competition, season: search.season }),
   // Begin loading the team page when a team link is touched, in parallel with the screen's code.
   loader: ({ context, params, deps }) => {
     const sport: SportKey = isSportKey(params.sport) ? params.sport : "nfl";
-    const opts = teamPageQuery(sport, params.teamId, normalizeCompetition(sport, deps.competition));
+    const opts = teamPageQuery(sport, params.teamId, normalizeCompetition(sport, deps.competition), deps.season);
     // Shared links (server render) wait for the team so the title says who it is.
     if (typeof window === "undefined") return context.queryClient.ensureQueryData(opts).catch(() => undefined);
     void context.queryClient.prefetchQuery(opts);
@@ -74,7 +77,7 @@ type Tab = (typeof TABS)[number];
 
 function TeamProfilePage() {
   const params = Route.useParams();
-  const { date, competition, tab: tabParam } = Route.useSearch();
+  const { date, competition, tab: tabParam, season } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const sport: SportKey = isSportKey(params.sport) ? params.sport : "nfl";
   const teamId = params.teamId;
@@ -83,7 +86,15 @@ function TeamProfilePage() {
   const teamCode = teamId;
 
   const hasTeamProfiles = sportHasTeamProfiles(sport);
-  const page = useQuery(teamPageQuery(sport, teamId, activeCompetition));
+  const page = useQuery(teamPageQuery(sport, teamId, activeCompetition, season));
+  // Standings for the season shown: the team's spot in its division, conference and league.
+  const standingsNow = useQuery({ ...standingsQuery(sport, activeCompetition), enabled: hasTeamProfiles });
+  const currentSeason = standingsNow.data?.season ?? null;
+  const pastSeason = season != null && currentSeason != null && season !== currentSeason ? season : undefined;
+  const standingsThen = useQuery({ ...standingsQuery(sport, activeCompetition, pastSeason), enabled: hasTeamProfiles && pastSeason != null });
+  const shownStandings = pastSeason != null ? standingsThen.data : standingsNow.data;
+  const spots = useMemo(() => teamSpots(shownStandings?.groups ?? [], page.data?.profile?.code || teamId, sport), [shownStandings, page.data?.profile?.code, teamId, sport]);
+  const setSeason = (y: number | null) => void navigate({ search: (prev) => { const { season: _s, ...rest } = prev; return y == null || y === currentSeason ? rest : { ...rest, season: y }; }, replace: true });
   const profile = page.data?.profile ?? null;
   const deep = page.data?.deep ?? false;
 
@@ -97,7 +108,8 @@ function TeamProfilePage() {
   useEffect(() => {
     if (tab === "schedule") nextRow.current?.scrollIntoView({ block: "center" });
   }, [tab, page.data?.schedule]);
-  const tabs = TABS.filter((t) => deep || (t !== "roster" && t !== "stats"));
+  // A past season has its schedule and record only (roster, stats and news are today's).
+  const tabs = TABS.filter((t) => (deep || (t !== "roster" && t !== "stats")) && (pastSeason == null || t === "overview" || t === "schedule"));
 
   const roster = useQuery(teamRosterQuery(sport, teamId, deep && tab === "roster"));
   const [rosterTerm, setRosterTerm] = useState("");
@@ -168,9 +180,14 @@ function TeamProfilePage() {
                 <span className="font-display text-2xl leading-none tabular-nums">{profile.record || "0-0"}</span>
                 <span className="text-[12px] text-muted-foreground">{profile.streak || (profile.record ? "" : "Season starting soon")}</span>
               </p>
-              {profile.standingSummary && (
+              {spots.division ? (
+                <p className="text-[11px] font-semibold text-foreground/85">
+                  {ordinal(spots.division.rank)} in {spots.division.name}
+                  {spots.conference ? <span className="font-normal text-muted-foreground"> · {ordinal(spots.conference.rank)} in {spots.conference.name}</span> : null}
+                </p>
+              ) : profile.standingSummary ? (
                 <p className="text-[11px] text-muted-foreground">{profile.standingSummary}</p>
-              )}
+              ) : null}
               <InPersonRecord sport={sport} code={profile.code || teamCode} />
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -186,6 +203,21 @@ function TeamProfilePage() {
             </div>
           </section>
 
+
+          {currentSeason ? (
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <p className="text-[11px] text-muted-foreground">
+                {pastSeason != null ? <>Showing the <span className="font-semibold text-foreground">{seasonLabel(sport, pastSeason)}</span> season</> : "This season"}
+              </p>
+              <label className="flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
+                Season
+                <select aria-label="Team season" value={pastSeason ?? currentSeason} onChange={(e) => setSeason(Number(e.target.value))}
+                  className="h-8 rounded-md border border-border bg-surface-2 px-2 text-xs text-foreground">
+                  {seasonOptions(currentSeason).map((y) => <option key={y} value={y}>{seasonLabel(sport, y)}{y === currentSeason ? " (now)" : ""}</option>)}
+                </select>
+              </label>
+            </div>
+          ) : null}
 
           <div className="mt-2 flex gap-1 overflow-x-auto border-y border-border/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {tabs.map((t) => (
@@ -215,6 +247,21 @@ function TeamProfilePage() {
                       {nextGame.date ? new Date(nextGame.date).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "TBD"}
                     </span>
                   </Link>
+                ) : null}
+                {spots.division ? (
+                  <section className="grid grid-cols-3 gap-1.5 text-center">
+                    {([
+                      ["Division", spots.division],
+                      [conferenceWord(sport), spots.conference],
+                      ["League", spots.league],
+                    ] as const).filter(([, sp]) => sp).map(([label, sp]) => (
+                      <div key={label} className="rounded-lg border border-border bg-surface-2/50 px-1 py-2">
+                        <p className="font-display text-xl leading-none tabular-nums">{ordinal(sp!.rank)}</p>
+                        <p className="mt-0.5 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{label} · of {sp!.of}</p>
+                        <p className="truncate px-1 text-[10px] text-muted-foreground">{sp!.name}</p>
+                      </div>
+                    ))}
+                  </section>
                 ) : null}
                 <section className="grid grid-cols-2 border-y border-border/60">
                   {[

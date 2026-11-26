@@ -207,11 +207,14 @@ export const getLiveCounts = createServerFn({ method: "GET" }).handler(async () 
 
 /** One league's standings table. Public. */
 export const getStandings = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string; competition?: string }) => clean(input ?? {}))
+  .inputValidator((input: { sport?: string; competition?: string; season?: number }) => ({
+    ...clean(input ?? {}),
+    season: Number.isInteger(input?.season) && input!.season! > 1990 && input!.season! < 2100 ? input!.season : undefined,
+  }))
   .handler(async ({ data }) => {
     const { listStandings } = await import("@/lib/sports-scores.server");
-    const { groups, ranked } = await listStandings(data.sport, data.competition);
-    return { sport: data.sport, competition: data.competition, groups, ranked };
+    const { groups, ranked, season } = await listStandings(data.sport, data.competition, data.season);
+    return { sport: data.sport, competition: data.competition, groups, ranked, season };
   });
 
 /** A signed-in user's favourite teams and league order. */

@@ -236,7 +236,7 @@ export type TeamScheduleGame = {
 };
 
 /** The team's full season, played and upcoming. */
-export async function getTeamSchedule(sport: SportKey, teamId: string, competition = ""): Promise<TeamScheduleGame[]> {
+export async function getTeamSchedule(sport: SportKey, teamId: string, competition = "", season?: number): Promise<TeamScheduleGame[]> {
   const cfg = sportConfig(sport);
   const json = await getJsonAny<{
     team?: { id?: string };
@@ -256,7 +256,7 @@ export async function getTeamSchedule(sport: SportKey, teamId: string, competiti
         }>;
       }>;
     }>;
-  }>(site(`${cfg.path}/teams/${encodeURIComponent(teamId)}/schedule`));
+  }>(site(`${cfg.path}/teams/${encodeURIComponent(teamId)}/schedule`, season ? `season=${season}` : ""));
 
   const selfId = json?.team?.id ?? "";
   return (json?.events ?? []).flatMap((e) => {
@@ -285,6 +285,35 @@ export async function getTeamSchedule(sport: SportKey, teamId: string, competiti
       },
     ];
   });
+}
+
+/** A past season's record, worked out from that season's games (regular season). */
+export function seasonRecordFrom(games: TeamScheduleGame[]) {
+  const done = games.filter((g) => g.status === "post");
+  const count = (list: TeamScheduleGame[]) => {
+    const w = list.filter((g) => g.result === "W").length, l = list.filter((g) => g.result === "L").length, t = list.filter((g) => g.result === "T").length;
+    return t ? `${w}-${l}-${t}` : `${w}-${l}`;
+  };
+  let pf = 0, pa = 0;
+  for (const g of done) {
+    const [a, b] = g.score.split("-").map((n) => Number(n));
+    if (Number.isFinite(a) && Number.isFinite(b)) { pf += a!; pa += b!; }
+  }
+  let streak = "";
+  const last = done.at(-1)?.result;
+  if (last && last !== "T") {
+    let n = 0;
+    for (let i = done.length - 1; i >= 0 && done[i]!.result === last; i -= 1) n += 1;
+    streak = `${last}${n}`;
+  }
+  return {
+    record: count(done),
+    homeRecord: count(done.filter((g) => g.home)),
+    awayRecord: count(done.filter((g) => !g.home)),
+    streak,
+    pointsFor: done.length ? String(pf) : "",
+    pointsAgainst: done.length ? String(pa) : "",
+  };
 }
 
 export type TeamNewsItem = { headline: string; description: string; link: string; published: string };

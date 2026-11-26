@@ -85,10 +85,10 @@ export const gameDaysQuery = (sport: SportKey, month: string, competition = "") 
   });
 
 /** One league's standings, rebuilt nightly on the server. */
-export const standingsQuery = (sport: SportKey, competition = "") =>
+export const standingsQuery = (sport: SportKey, competition = "", season?: number) =>
   queryOptions({
-    queryKey: ["standings", sport, competition],
-    queryFn: () => getStandings({ data: { sport, competition } }),
+    queryKey: ["standings", sport, competition, season ?? "current"],
+    queryFn: () => getStandings({ data: { sport, competition, ...(season ? { season } : {}) } }),
     staleTime: 30 * 60_000,
     gcTime: 60 * 60_000,
     placeholderData: () => undefined,
