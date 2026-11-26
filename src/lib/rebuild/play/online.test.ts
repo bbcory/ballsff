@@ -6,7 +6,8 @@ import type { RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import { dealHand, pickOffPlay } from "./ai";
 import { DEF_LOOKS, PASS_PLAYS } from "./design";
-import { applyDown, applyFourth, downSeed, driveLabel, fieldGoal, ladderAfter, matchOutcome, MATCH_OT_ROUNDS, newMatch } from "./match";
+import { fgGood, fgNeed, fgWindow, puntNet } from "./kick";
+import { applyDown, applyFourth, cleanRules, DEFAULT_RULES, downSeed, driveLabel, fieldGoal, ladderAfter, matchOutcome, MATCH_KICKER, MATCH_OT_ROUNDS, newMatch, rulesLine, styleEase } from "./match";
 import { acceptInput, applySnapshot, EventTap, makeMirror, snapshotOf, type NetInput } from "./net";
 import { botStep, PlaySim, type PlayResult } from "./sim";
 
@@ -61,34 +62,68 @@ describe("Jump In online: match rules", () => {
     expect(m.score[d]).toBe(2);
   });
 
-  it("fourth down: punts flip the field, kicks are seeded and get harder with distance", () => {
+  it("fourth down by hand: the meter decides it, a longer kick needs more leg and a straighter needle, punts flip the field", () => {
+    // A chip shot forgives a lot; a 55-yarder needs nearly everything.
+    expect(fgGood(25, 86, 86, { power: 0.3, aim: 0.4 }).good).toBe(true);
+    expect(fgGood(55, 86, 86, { power: 0.8, aim: 0 })).toEqual({ good: false, why: "short" });
+    expect(fgGood(55, 86, 86, { power: 0.97, aim: 0.3 })).toEqual({ good: false, why: "wide right" });
+    expect(fgGood(55, 86, 86, { power: 0.97, aim: -0.3 }).why).toBe("wide left");
+    expect(fgGood(55, 86, 86, { power: 0.97, aim: 0.1 }).good).toBe(true);
+    expect(fgGood(70, 86, 86, { power: 1, aim: 0 }).good).toBe(false);
+    // A better kicker has more room.
+    expect(fgWindow(45, 95)).toBeGreaterThan(fgWindow(45, 75) + 0.08);
+    expect(fgNeed(50, 95)).toBeLessThan(fgNeed(50, 75));
+    expect(puntNet(86, { power: 1, aim: 0 })).toBeGreaterThan(puntNet(86, { power: 0.5, aim: 0 }) + 10);
+    expect(puntNet(86, { power: 1, aim: 0.9 })).toBeLessThan(puntNet(86, { power: 1, aim: 0 }) - 12);
+    // In a match: the same two numbers give the same result on any phone.
+    const kick = (k?: { power: number; aim: number }) => {
+      const m = newMatch(11);
+      m.down = 4;
+      m.yl = 70; // a 47-yarder
+      const p = m.poss;
+      applyFourth(m, "fg", k);
+      return { pts: m.score[p], flipped: m.poss !== p, yl: m.yl };
+    };
+    expect(kick({ power: 0.95, aim: 0.05 })).toEqual({ pts: 3, flipped: true, yl: 25 });
+    expect(kick({ power: 0.95, aim: 0.9 })).toEqual({ pts: 0, flipped: true, yl: 30 });
+    expect(kick({ power: Number.NaN, aim: 0 })).toEqual(kick()); // junk from the other phone = the automatic kick
+    expect(kick()).toEqual(kick());
     const m = newMatch(11);
     m.down = 4;
     m.yl = 30;
     const o = m.poss;
-    applyFourth(m, "punt");
+    applyFourth(m, "punt", { power: 1, aim: 0 });
     expect(m.poss).not.toBe(o);
-    expect(m.yl).toBeGreaterThan(15);
-    expect(m.yl).toBeLessThan(50);
-    expect(fieldGoal(80).p).toBeGreaterThan(0.9);
-    expect(fieldGoal(50).p).toBeLessThan(fieldGoal(70).p);
+    expect(m.yl).toBe(100 - 30 - puntNet(MATCH_KICKER.kpw, { power: 1, aim: 0 }));
     expect(fieldGoal(40).dist).toBe(77);
-    let good = 0;
-    for (let s = 0; s < 400; s++) {
-      const k = newMatch(s);
-      k.down = 4;
-      k.yl = 62; // a 55-yarder
-      const p = k.poss;
-      applyFourth(k, "fg");
-      if (k.score[p] === 3) good++;
-      // Same seed, same kick.
-      const again = newMatch(s);
-      again.down = 4;
-      again.yl = 62;
-      expect(applyFourth(again, "fg").score).toEqual(k.score);
+  });
+
+  it("match settings: cleaned on the way in, and they change the game the way they say", () => {
+    expect(cleanRules(null)).toEqual(DEFAULT_RULES);
+    expect(cleanRules({ drives: 99, pick: 1, start: "moon", style: "shootout", turbo: 1, overtime: false })).toEqual({ ...DEFAULT_RULES, drives: 6, pick: 10, style: "shootout", overtime: false });
+    expect(rulesLine(DEFAULT_RULES)).toBe("");
+    expect(rulesLine(cleanRules({ drives: 1, start: "redzone", fourth: "go", turbo: true }))).toBe("1 drive each · start in the red zone · no kicking · turbo speed");
+    const rz = newMatch(4, cleanRules({ start: "redzone", drives: 1, overtime: false }));
+    expect([rz.yl, rz.togo, rz.drives]).toEqual([80, 10, 1]);
+    // After a score the next drive starts in the red zone too; a turnover still starts where it happened.
+    applyDown(rz, R("pass", 20, { td: true }));
+    expect(rz.yl).toBe(80);
+    applyDown(rz, R("int", 0, { air: 5, ret: 0 }));
+    // One drive each, no overtime: it's over, whoever is ahead wins.
+    expect(rz.over).toBe(true);
+    const tie = newMatch(4, cleanRules({ drives: 1, overtime: false }));
+    for (let i = 0; i < 2; i++) {
+      tie.down = 4;
+      applyFourth(tie, "punt", { power: 1, aim: 0 });
     }
-    expect(good / 400).toBeGreaterThan(fieldGoal(62).p - 0.08);
-    expect(good / 400).toBeLessThan(fieldGoal(62).p + 0.08);
+    expect(tie.over).toBe(true);
+    expect(matchOutcome(tie)).toBe(0.5);
+    expect(styleEase(cleanRules({ style: "shootout" }))).toBeGreaterThan(0);
+    expect(styleEase(cleanRules({ style: "defense" }))).toBeLessThan(0);
+    // Turbo: everyone is faster by the same share, so nobody's matchup changes.
+    const mk = (speed?: number) => new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[2]!, look: "zone", los: 30, rng: makeRng(5), speed });
+    const [a, b] = [mk(), mk(1.12)];
+    a.ents.forEach((e, i) => expect(b.ents[i]!.top / e.top).toBeCloseTo(1.12, 5));
   });
 
   it("each side gets the same number of drives; ties go to overtime rounds and can end in a draw", () => {

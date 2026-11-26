@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { TeamMark } from "@/components/rebuild/kit";
 import { useAuth } from "@/lib/auth";
 import { listOpponents } from "@/lib/games-duel.functions";
-import { jumpCreate, jumpGet, jumpInvite, jumpJoin, jumpLeave, jumpLobby, jumpReport, type JumpMatchView } from "@/lib/jump-online.functions";
+import { jumpCreate, jumpGet, jumpInvite, jumpJoin, jumpLeave, jumpLobby, jumpReport, jumpRules, type JumpMatchView } from "@/lib/jump-online.functions";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { newMatch } from "@/lib/rebuild/play/match";
@@ -20,6 +20,7 @@ import { loadPack } from "@/lib/rebuild/store";
 
 import { OnlineMatch, type Transport } from "./online-match";
 import { useJumpPrefs } from "./prefs";
+import { RulesEditor } from "./rules-editor";
 import { TeamGrid } from "./team-grid";
 
 /** The app's transport: a realtime broadcast channel named for the match. Nothing sent on it is stored. */
@@ -50,6 +51,9 @@ export function JumpOnline({ code, auto, onAutoDone }: { code?: string | undefin
   const leaveFn = useServerFn(jumpLeave);
   const reportFn = useServerFn(jumpReport);
   const inviteFn = useServerFn(jumpInvite);
+  const rulesFn = useServerFn(jumpRules);
+  const [rulesBusy, setRulesBusy] = useState(false);
+  const [rulesErr, setRulesErr] = useState<string | null>(null);
   const peopleFn = useServerFn(listOpponents);
   /** Who you've sent the pop-up to for this room: id → sent, or the reason it didn't go. */
   const [sent, setSent] = useState<Record<string, string>>({});
@@ -141,7 +145,7 @@ export function JumpOnline({ code, auto, onAutoDone }: { code?: string | undefin
         key={room.id}
         matchId={room.id}
         seat={room.seat}
-        start={newMatch(room.seed)}
+        start={newMatch(room.seed, room.rules)}
         teams={[base.teams[t[0]], base.teams[t[1]]]}
         lineups={[L(t[0]), L(t[1])]}
         names={[room.names[0], room.names[1] ?? "Player"]}
@@ -177,6 +181,26 @@ export function JumpOnline({ code, auto, onAutoDone }: { code?: string | undefin
               Share the link
             </button>
             <p className="mt-2 text-xs text-muted-foreground">They open the link (or type the code under Rebuild → Jump In online), pick a team, and the game starts on both phones.</p>
+            {room.seat === 0 && (
+              <div className="mt-4 rounded-xl border border-border bg-background p-3">
+                <RulesEditor
+                  rules={room.rules}
+                  busy={rulesBusy}
+                  onChange={(next) => {
+                    // Shown at once; put back if the server says no.
+                    const before = room;
+                    setRulesBusy(true);
+                    setRulesErr(null);
+                    setRoom({ ...room, rules: next });
+                    void rulesFn({ data: { id: room.id, rules: next as unknown as Record<string, unknown> } })
+                      .then((v) => setRoom((cur) => (cur && cur.id === v.id && cur.status === "lobby" ? { ...cur, rules: v.rules } : cur)))
+                      .catch((e: Error) => (setRulesErr(e.message), setRoom((cur) => (cur && cur.id === before.id ? { ...cur, rules: before.rules } : cur))))
+                      .finally(() => setRulesBusy(false));
+                  }}
+                />
+                {rulesErr && <p className="mt-2 text-xs text-destructive">{rulesErr}</p>}
+              </div>
+            )}
             <div className="mt-4 text-left">
               <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Or send it in the app</div>
               <p className="mt-0.5 text-[11px] text-muted-foreground">They get a pop-up wherever they are in the app. Tapping it drops them into this game.</p>
@@ -292,7 +316,8 @@ export function JumpOnline({ code, auto, onAutoDone }: { code?: string | undefin
           <li>Both phones at once. One of you is on offense, the other on defense, then you swap.</li>
           <li>Three drives each. Tied after that: overtime drives from the 35 until someone leads.</li>
           <li>You get 20 seconds to pick a play (three to choose from) or a coverage and a defender.</li>
-          <li>Play now counts on the ladder. Invites don't.</li>
+          <li>Play now counts on the ladder. Invites don't, and you can change their settings (drives, red-zone starts, shootout, turbo and more).</li>
+          <li>BB Points: 10 for finishing a match, 10 more for winning, for your first three matches a day.</li>
         </ul>
       </div>
       {d && d.top.length > 0 && (

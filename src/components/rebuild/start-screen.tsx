@@ -9,9 +9,10 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronRight, Dumbbell, Settings2, Swords, Users } from "lucide-react";
+import { BookOpen, ChevronRight, Dumbbell, Settings2, Swords, Users } from "lucide-react";
 
 import { BetaTesters } from "@/components/rebuild/beta-testers";
+import { HowToPlay } from "@/components/rebuild/gameday/how-to-play";
 import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpSettings, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { TeamGrid } from "@/components/rebuild/gameday/team-grid";
@@ -39,6 +40,10 @@ export function StartScreen({ pack, children }: { pack: RebuildPack | null; chil
   /** What you were trying to do when we had to ask for a team first. */
   const [after, setAfter] = useState<After>(null);
   const [practice, setPractice] = useState(false);
+  /** The how-to-play cards: by themselves the first time, and from the button after. */
+  const [guide, setGuide] = useState(false);
+  const showGuide = guide || !prefs.guide;
+  const closeGuide = () => (setGuide(false), setPrefs({ guide: true }));
   const lobbyFn = useServerFn(jumpLobby);
   const lobby = useQuery({ queryKey: ["jump-lobby"], queryFn: () => lobbyFn(), enabled: !!user, staleTime: 30_000 });
   const base = useMemo(() => (pack ? newSave(pack, 0, 0, 1) : null), [pack]);
@@ -140,6 +145,17 @@ export function StartScreen({ pack, children }: { pack: RebuildPack | null; chil
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </button>
 
+      <button type="button" onClick={() => setGuide(true)} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-left active:bg-surface-2">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-2">
+          <BookOpen className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">How to play</span>
+          <span className="block text-xs text-muted-foreground">Throwing, running, defense and kicks in six short cards.</span>
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+      </button>
+
       {/* Who else can get in: the site admin's call, one person at a time. */}
       {isSiteAdmin && (
         <button type="button" onClick={() => setSheet("testers")} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-dashed border-border p-3 text-left active:bg-surface">
@@ -158,6 +174,7 @@ export function StartScreen({ pack, children }: { pack: RebuildPack | null; chil
       <div className={`mb-1.5 mt-4 ${label}`}>Franchise · run a team year after year</div>
       {children}
 
+      {showGuide && !sheet && <HowToPlay onClose={closeGuide} onPractice={() => (closeGuide(), run("practice"))} />}
       {sheet && (
         <div className="fixed inset-0 z-50 flex items-end bg-background/70" onClick={() => setSheet(null)}>
           <div className="max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border-t border-border bg-background p-3 pb-[calc(0.75rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>

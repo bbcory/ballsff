@@ -126,6 +126,8 @@ export interface PlayOptions {
   hot?: Partial<Record<Slot, Route | null>> | undefined;
   /** Slower rush and more forgiving windows (assists / difficulty). */
   ease?: number;
+  /** Everyone's speed and burst times this (online "turbo"). Both sides, so nothing about the matchups changes. */
+  speed?: number | undefined;
 }
 
 export class PlaySim {
@@ -206,6 +208,11 @@ export class PlaySim {
         sx: x, sy: y, wp: 0, slow: 0, done: false, react: 0, stun: 0, shedAt: 0, immune: 0, readAt: 0, rest: 0,
       };
       if (e.ab === "burner") e.top *= 1.035;
+      // A match setting: everybody faster by the same amount.
+      if (o.speed && o.speed !== 1) {
+        e.top *= o.speed;
+        e.accel *= o.speed;
+      }
       this.ents.push(e);
       this.byId.set(e.id, e);
       return e;

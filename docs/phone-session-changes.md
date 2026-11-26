@@ -2619,3 +2619,11 @@ Cory: "i wanna add a way to give people access to the beta/current version of re
 - Testers don't see the admin-only Realism check or the Beta testers list.
 - Everyone else still sees "Rebuild is coming".
 
+## Rebuild — Jump In step 8: kicks by hand, match settings, BB Points, how to play (Nov 25, 2026 night)
+Cory: three drives is fine "but make it editable with a decent bit of settings and maybe even some fun settings", then "now go ahead" on the last phase.
+- Kicking by hand: field goals and punts are two taps on a meter (stop the needle in the middle, stop the bar past the line). Longer kicks need more power and a straighter needle; better kickers get more room. In franchise games and online. If you don't tap in time the kicker does it himself.
+- Online game settings (friendly games only; ranked stays standard). Whoever made the room changes them in the waiting room: drives each (1–6), where drives start (own 25, midfield, red zone), style (normal, shootout, defense wins), fourth down (punts and kicks, or no kicking), turbo speed, overtime or draws, and time to pick a play (10–45 s). The other player sees "House rules: …" when the match starts. **Needs Publish in Lovable** (migration 0286 adds the settings column).
+- BB Points: 10 for finishing an online match, 10 more for winning, first three matches a day, only when both phones agree on the score. Franchise and practice games pay nothing.
+- How to play: six short cards (throwing, running, calling plays, defense set-up, defense during the play, kicks and stars). Shows once the first time someone opens the start screen; "How to play" row on the start screen after that.
+- Balance: measured, not changed. Bot games: 29 points for the played team, 18 for the computer's; 57% completions; 4.8 yards a carry.
+

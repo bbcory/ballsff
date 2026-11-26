@@ -17,12 +17,14 @@ import { lineupFrom } from "@/lib/rebuild/depth";
 import { answerCall, completeCall, drives, finishCall, startCall, type CallSession } from "@/lib/rebuild/live";
 import { LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import { dealHand, pickOffPlay } from "@/lib/rebuild/play/ai";
+import { fgGood, puntNet } from "@/lib/rebuild/play/kick";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
 import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
 import { JumpSettings, starsIn, useJumpPrefs } from "./prefs";
+import { KickMeter } from "./kick-meter";
 import { ScoreBug } from "./hud";
 import { CycleButton, defJob, DefenseSheet, firstCall, motionOf, nextDefRole, PlayPicker, takeRole, type Call } from "./play-picker";
 import { bannerTone, headlineOf } from "./practice";
@@ -65,6 +67,8 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   const lastHand = useRef<string[]>([]);
   const [picked, setPicked] = useState<{ slot: Slot; name: string } | null>(null);
   const [sheet, setSheet] = useState(true);
+  /** Fourth down: the kick you're taking on the meter. */
+  const [kicking, setKicking] = useState<"fg" | "punt" | null>(null);
   /** On defense: the coverage you called, and whether you've said you're ready. */
   const [dLook, setDLook] = useState<DefLook>("zone");
   const [dReady, setDReady] = useState(false);
@@ -223,8 +227,26 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   // ---- fourth down, or the sideline report with no field to show yet
   if ((w?.kind === "fourth" && !after) || (!sim && !after)) {
     const fg = w ? 100 - w.yl + 17 : 0;
+    const [kpw, kac] = kicking === "punt" ? [off.P?.a?.["kpw"] ?? 80, 80] : [off.K?.a?.["kpw"] ?? 80, off.K?.a?.["kac"] ?? 80];
     return (
       <div className="fixed inset-0 z-50 flex flex-col bg-background">
+        {kicking && w?.kind === "fourth" && (
+          <KickMeter
+            kind={kicking}
+            dist={fg}
+            kpw={Number(kpw)}
+            kac={Number(kac)}
+            onCancel={() => setKicking(null)}
+            onDone={(k) => {
+              const kind = kicking;
+              setKicking(null);
+              // No taps in time: the kicker does it himself (the engine's own roll).
+              if (!k) return answer(kind, null);
+              if (kind === "fg") answer(fgGood(fg, Number(kpw), Number(kac), k).good ? "fg+" : "fg-", null);
+              else answer(`punt:${Math.max(5, Math.min(75, puntNet(Number(kpw), k) + 5))}`, null);
+            }}
+          />
+        )}
         {header}
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
           {w?.kind === "fourth" ? (
@@ -235,10 +257,10 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
                 <button type="button" onClick={() => answer("go", null)} className="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
                   Go for it
                 </button>
-                <button type="button" disabled={fg > 66} onClick={() => answer("fg", null)} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold disabled:opacity-40">
+                <button type="button" disabled={fg > 66} onClick={() => setKicking("fg")} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold disabled:opacity-40">
                   Field goal · {fg} yards
                 </button>
-                <button type="button" onClick={() => answer("punt", null)} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
+                <button type="button" onClick={() => setKicking("punt")} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
                   Punt
                 </button>
               </div>

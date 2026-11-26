@@ -1,0 +1,118 @@
+/**
+ * Jump In — how to play, in six short cards. Shown once the first time
+ * someone opens the start screen, and from the "How to play" button after.
+ */
+import { useState, type ReactNode } from "react";
+
+const dot = (cx: number, cy: number, fill: string, r = 7) => <circle cx={cx} cy={cy} r={r} className={fill} />;
+
+/** Small diagrams: field green from the app's own colors, players as dots. */
+const ART: ReactNode[] = [
+  // Throwing: pull back, ball goes forward.
+  <svg key="a" viewBox="0 0 200 110" className="h-full w-full">
+    {dot(100, 62, "fill-primary")}
+    <path d="M100 62 L100 100" className="stroke-foreground" strokeWidth="3" strokeDasharray="5 4" />
+    <circle cx="100" cy="100" r="9" className="fill-none stroke-foreground" strokeWidth="2" />
+    <path d="M100 56 Q112 30 140 14" className="fill-none stroke-primary" strokeWidth="3" />
+    {dot(140, 14, "fill-foreground", 5)}
+    <text x="112" y="104" className="fill-muted-foreground text-[9px]">pull back</text>
+  </svg>,
+  // Running: stick and moves.
+  <svg key="b" viewBox="0 0 200 110" className="h-full w-full">
+    <path d="M60 95 Q80 60 70 40 Q62 22 96 12" className="fill-none stroke-primary" strokeWidth="3" />
+    {dot(60, 95, "fill-primary")}
+    {dot(84, 50, "fill-muted-foreground")}
+    {dot(58, 30, "fill-muted-foreground")}
+    <circle cx="150" cy="72" r="24" className="fill-none stroke-foreground/50" strokeWidth="2" />
+    {dot(158, 62, "fill-foreground", 9)}
+  </svg>,
+  // Play call: three cards.
+  <svg key="c" viewBox="0 0 200 110" className="h-full w-full">
+    {[18, 76, 134].map((x, i) => (
+      <g key={x}>
+        <rect x={x} y="26" width="48" height="60" rx="8" className={i === 1 ? "fill-primary/25 stroke-primary" : "fill-none stroke-foreground/40"} strokeWidth="2" />
+        <path d={i === 0 ? `M${x + 24} 74 L${x + 24} 44` : i === 1 ? `M${x + 14} 74 L${x + 14} 52 L${x + 34} 44` : `M${x + 34} 74 L${x + 34} 36`} className="fill-none stroke-foreground" strokeWidth="2" />
+      </g>
+    ))}
+  </svg>,
+  // Defense before the snap.
+  <svg key="d" viewBox="0 0 200 110" className="h-full w-full">
+    {[50, 80, 110, 140].map((x) => dot(x, 22, "fill-muted-foreground", 6))}
+    {[65, 100, 135].map((x) => dot(x, 48, "fill-foreground/70", 6))}
+    <circle cx="100" cy="86" r="13" className="fill-none stroke-primary" strokeWidth="2.5" />
+    {dot(100, 86, "fill-primary")}
+    <path d="M100 72 L100 58" className="stroke-primary" strokeWidth="2.5" strokeDasharray="4 3" />
+  </svg>,
+  // Defense during the play: ring and buttons.
+  <svg key="e" viewBox="0 0 200 110" className="h-full w-full">
+    <circle cx="70" cy="44" r="20" className="fill-primary/20 stroke-primary" strokeWidth="2.5" />
+    {dot(96, 76, "fill-primary")}
+    <path d="M92 70 L78 54" className="stroke-primary" strokeWidth="2.5" strokeDasharray="4 3" />
+    <circle cx="150" cy="70" r="18" className="fill-foreground" />
+    <text x="150" y="73" textAnchor="middle" className="fill-background text-[9px] font-bold">SWAT</text>
+    <circle cx="118" cy="88" r="12" className="fill-none stroke-primary" strokeWidth="2" />
+    <text x="118" y="91" textAnchor="middle" className="fill-primary text-[7px] font-bold">PICK</text>
+  </svg>,
+  // Kicking and stars.
+  <svg key="f" viewBox="0 0 200 110" className="h-full w-full">
+    <rect x="20" y="24" width="160" height="16" rx="5" className="fill-none stroke-foreground/50" strokeWidth="2" />
+    <rect x="84" y="24" width="32" height="16" className="fill-success/40" />
+    <rect x="103" y="22" width="4" height="20" className="fill-foreground" />
+    <rect x="20" y="52" width="160" height="16" rx="5" className="fill-none stroke-foreground/50" strokeWidth="2" />
+    <rect x="20" y="52" width="112" height="16" rx="5" className="fill-primary" />
+    <ellipse cx="100" cy="94" rx="15" ry="9" className="fill-none stroke-primary" strokeWidth="2" />
+    {dot(100, 90, "fill-foreground", 6)}
+  </svg>,
+];
+
+const CARDS: { title: string; lines: string[] }[] = [
+  { title: "Throwing", lines: ["Put your thumb down anywhere, pull back and let go. The ball flies the opposite way, like a slingshot.", "A longer pull throws it farther. It starts as a lob; tap the button to switch to a bullet.", "Screens and short stuff: you can just tap the receiver."] },
+  { title: "Running", lines: ["Drag forward (toward the defense) and your quarterback takes off.", "With the ball, the stick steers. JUKE fakes a tackler, TRUCK runs through him, DIVE gets the extra yard (a quarterback slides)."] },
+  { title: "Calling plays", lines: ["Every down you get three plays: usually a run, a quick throw and a deep one. The last ones you called sit out, so mix it up.", "Motion sends a player across before the snap. Tap a receiver to change his route."] },
+  { title: "Defense: set up", lines: ["Pick a coverage, then who you are: a safety, an edge rusher, a linebacker or a corner. Tap any defender to take him.", "Drag on the field to walk him where you want before the snap. Then Ready."] },
+  { title: "Defense: make the play", lines: ["Let go of the stick and your man does his job on his own. Take over when it matters.", "Ball in the air: SWAT knocks it down, PICK goes for the interception (miss and he catches it).", "Ball carrier: HIT. Blocked: tap SHED in rhythm. SWITCH jumps to the man nearest the ball."] },
+  { title: "Kicks and stars", lines: ["Field goals and punts are two taps: stop the needle in the middle, then stop the bar past the line.", "A gold ring marks a star (90 or better). Each has one ability, like Burner or Ball hawk. Tap the gear to see who has what."] },
+];
+
+export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPractice?: (() => void) | undefined }) {
+  const [i, setI] = useState(0);
+  const card = CARDS[i] ?? CARDS[0];
+  const last = i === CARDS.length - 1;
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end bg-background/75 desk:items-center desk:justify-center" onClick={onClose}>
+      <div className="w-full rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:max-w-md desk:rounded-2xl desk:border" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+            How to play · {i + 1} of {CARDS.length}
+          </div>
+          <button type="button" onClick={onClose} className="text-sm font-semibold text-muted-foreground">
+            Skip
+          </button>
+        </div>
+        <div className="mt-3 h-36 rounded-xl border border-border bg-surface-2 p-2">{ART[i]}</div>
+        <div className="mt-3 font-display text-2xl">{card?.title}</div>
+        <div className="mt-1 min-h-[7.5rem] space-y-1.5">
+          {card?.lines.map((l) => (
+            <p key={l} className="text-sm leading-5 text-muted-foreground">
+              {l}
+            </p>
+          ))}
+        </div>
+        <div className="mt-3 flex items-center gap-2">
+          <button type="button" disabled={i === 0} onClick={() => setI(i - 1)} className="h-12 rounded-xl border border-border px-5 text-sm font-semibold disabled:opacity-30">
+            Back
+          </button>
+          {last && onPractice ? (
+            <button type="button" onClick={onPractice} className="h-12 flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+              Try it on the practice field
+            </button>
+          ) : (
+            <button type="button" onClick={() => (last ? onClose() : setI(i + 1))} className="h-12 flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+              {last ? "Done" : "Next"}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

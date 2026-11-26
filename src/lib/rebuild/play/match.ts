@@ -11,10 +11,63 @@
  * functions on the same inputs and get the same state.
  */
 import { makeRng, mixSeed } from "../../games/rng";
+import { autoKick, fgGood, puntNet, type KickInput } from "./kick";
 import type { PlayResult } from "./sim";
 
 export const MATCH_DRIVES = 3;
 export const MATCH_OT_ROUNDS = 3;
+
+/**
+ * What the two players agreed to play. Ranked games always use the defaults; a game you invite a friend to can
+ * change any of it. `clean()` is the only way in, so a made-up value from another phone can't break a match.
+ */
+export interface MatchRules {
+  /** Drives per side in regulation (1–6). */
+  drives: number;
+  /** Seconds to pick a play or a coverage (10–45). */
+  pick: number;
+  /** Where a fresh drive starts: your own 25, midfield, or already in the red zone. */
+  start: "own25" | "midfield" | "redzone";
+  /** Fourth down: normal, or no kicking at all (always go for it). */
+  fourth: "normal" | "go";
+  /** Who the game leans toward. */
+  style: "normal" | "shootout" | "defense";
+  /** Everyone runs faster. */
+  turbo: boolean;
+  /** Tied after regulation: overtime drives, or call it a draw. */
+  overtime: boolean;
+}
+export const DEFAULT_RULES: MatchRules = { drives: MATCH_DRIVES, pick: 20, start: "own25", fourth: "normal", style: "normal", turbo: false, overtime: true };
+export function cleanRules(r: unknown): MatchRules {
+  const x = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
+  const pickOf = <T extends string>(v: unknown, all: readonly T[], d: T): T => (all.includes(v as T) ? (v as T) : d);
+  const n = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d);
+  return {
+    drives: n(x["drives"], 1, 6, DEFAULT_RULES.drives),
+    pick: n(x["pick"], 10, 45, DEFAULT_RULES.pick),
+    start: pickOf(x["start"], ["own25", "midfield", "redzone"] as const, "own25"),
+    fourth: pickOf(x["fourth"], ["normal", "go"] as const, "normal"),
+    style: pickOf(x["style"], ["normal", "shootout", "defense"] as const, "normal"),
+    turbo: x["turbo"] === true,
+    overtime: x["overtime"] !== false,
+  };
+}
+/** The yard line a fresh drive starts on. */
+export const startYl = (r: MatchRules) => (r.start === "midfield" ? 50 : r.start === "redzone" ? 80 : 25);
+/** How a style leans each down (added to the down's `ease`): + helps the offense. */
+export const styleEase = (r: MatchRules) => (r.style === "shootout" ? 0.9 : r.style === "defense" ? -0.7 : 0);
+/** One line describing anything that isn't standard ("" for a standard game). */
+export function rulesLine(r: MatchRules): string {
+  const out: string[] = [];
+  if (r.drives !== DEFAULT_RULES.drives) out.push(`${r.drives} ${r.drives === 1 ? "drive" : "drives"} each`);
+  if (r.start !== "own25") out.push(r.start === "midfield" ? "start at midfield" : "start in the red zone");
+  if (r.fourth === "go") out.push("no kicking");
+  if (r.style !== "normal") out.push(r.style === "shootout" ? "shootout" : "defense wins");
+  if (r.turbo) out.push("turbo speed");
+  if (!r.overtime) out.push("no overtime");
+  if (r.pick !== DEFAULT_RULES.pick) out.push(`${r.pick}s to pick`);
+  return out.join(" · ");
+}
 
 export interface MatchState {
   seed: number;
@@ -37,14 +90,20 @@ export interface MatchState {
   log: string[];
   /** The last two plays each seat called (they can't be dealt again). */
   recent: [string[], string[]];
+  /** The settings this match is played under (older saved matches have none: defaults). */
+  rules?: MatchRules;
 }
+
+const rulesOf = (m: MatchState): MatchRules => m.rules ?? { ...DEFAULT_RULES, drives: m.drives };
 
 export type FourthChoice = "go" | "punt" | "fg";
 
 const other = (s: 0 | 1): 0 | 1 => (s === 0 ? 1 : 0);
 
-export function newMatch(seed: number, drives = MATCH_DRIVES): MatchState {
-  return { seed, score: [0, 0], poss: (seed & 1) as 0 | 1, yl: 25, down: 1, togo: 10, drive: 0, snap: 0, drives, over: false, log: [], recent: [[], []] };
+export function newMatch(seed: number, drivesOrRules: number | MatchRules = MATCH_DRIVES): MatchState {
+  const rules = typeof drivesOrRules === "number" ? { ...DEFAULT_RULES, drives: drivesOrRules } : cleanRules(drivesOrRules);
+  const yl = startYl(rules);
+  return { seed, score: [0, 0], poss: (seed & 1) as 0 | 1, yl, down: 1, togo: Math.min(10, 100 - yl), drive: 0, snap: 0, drives: rules.drives, over: false, log: [], recent: [[], []], rules };
 }
 
 /** Overtime round (0 in regulation). */
@@ -58,14 +117,14 @@ function nextDrive(m: MatchState, yl: number | null) {
   const reg = m.drives * 2;
   const pairDone = m.drive % 2 === 0;
   if (m.drive >= reg && pairDone) {
-    if (m.score[0] !== m.score[1] || m.drive >= reg + MATCH_OT_ROUNDS * 2) {
+    if (m.score[0] !== m.score[1] || !rulesOf(m).overtime || m.drive >= reg + MATCH_OT_ROUNDS * 2) {
       m.over = true;
       return;
     }
   }
   // In overtime the trailing side's drive is pointless once it can't matter: handled by the pair rule above.
   m.poss = other(m.poss);
-  m.yl = m.drive >= reg ? 65 : yl == null ? 25 : Math.max(1, Math.min(99, Math.round(yl)));
+  m.yl = m.drive >= reg ? Math.max(65, startYl(rulesOf(m))) : yl == null ? startYl(rulesOf(m)) : Math.max(1, Math.min(99, Math.round(yl)));
   m.down = 1;
   m.togo = Math.min(10, 100 - m.yl);
 }
@@ -135,25 +194,34 @@ export function fieldGoal(yl: number): { dist: number; p: number } {
   return { dist, p: Math.max(0.03, Math.min(0.99, 0.99 - Math.max(0, dist - 30) * 0.012 - Math.max(0, dist - 50) * 0.03)) };
 }
 
-/** Fourth down without snapping it: punt or kick. ("go" is just the next snap.) */
-export function applyFourth(m: MatchState, choice: Exclude<FourthChoice, "go">): MatchState {
+/** Every online kicker is the same solid leg, so a kick is about the meter and not which team you picked. */
+export const MATCH_KICKER = { kpw: 86, kac: 86 };
+
+/**
+ * Fourth down without snapping it: punt or kick. `kick` is the meter the kicking player stopped (power, aim);
+ * what it does is plain arithmetic (play/kick.ts), so the host works it out from the other phone's two numbers
+ * and never takes its word for the result. With no meter (time ran out) the kick is a decent seeded one.
+ */
+export function applyFourth(m: MatchState, choice: Exclude<FourthChoice, "go">, kick?: KickInput): MatchState {
   if (m.over || m.down !== 4) return m;
   const rng = makeRng(mixSeed(m.seed, `fourth:${m.snap}:${m.drive}`));
+  const k: KickInput = kick && Number.isFinite(kick.power) && Number.isFinite(kick.aim) ? { power: Math.max(0, Math.min(1, kick.power)), aim: Math.max(-1, Math.min(1, kick.aim)) } : autoKick(rng.next(), rng.next());
   m.snap++;
   if (choice === "punt") {
-    const net = Math.round(38 + rng.normal() * 5);
+    const net = puntNet(MATCH_KICKER.kpw, k);
     const land = m.yl + net;
     say(m, land >= 100 ? "Punt, touchback" : `Punt, ${net} yards`);
     nextDrive(m, land >= 100 ? 20 : 100 - land);
     return m;
   }
-  const { dist, p } = fieldGoal(m.yl);
-  if (rng.next() < p) {
+  const { dist } = fieldGoal(m.yl);
+  const res = fgGood(dist, MATCH_KICKER.kpw, MATCH_KICKER.kac, k);
+  if (res.good) {
     m.score[m.poss] += 3;
     say(m, `${dist}-yard field goal is good`);
     nextDrive(m, null);
   } else {
-    say(m, `${dist}-yard field goal is no good`);
+    say(m, `${dist}-yard field goal is no good (${res.why})`);
     nextDrive(m, Math.max(20, 100 - m.yl));
   }
   return m;

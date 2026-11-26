@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { ladderAfter } from "@/lib/rebuild/play/match";
+import { cleanRules, DEFAULT_RULES, ladderAfter, type MatchRules } from "@/lib/rebuild/play/match";
 
 /**
  * Jump In online (Rebuild, admin testing): rooms and the ladder. Tables
@@ -38,6 +38,8 @@ export interface JumpMatchView {
   score: [number, number] | null;
   /** How your ladder points moved (ranked matches that were settled). */
   rated: boolean;
+  /** The settings this match is played under (ranked games: always the standard ones). */
+  rules: MatchRules;
 }
 
 export interface JumpLobbyView {
@@ -49,6 +51,9 @@ export interface JumpLobbyView {
   /** A room of yours that's still waiting or being played. */
   current: JumpMatchView | null;
 }
+
+/** BB Points for online matches (see settle). */
+export const JUMP_POINTS = { play: 10, win: 10, perDay: 3 } as const;
 
 /** The tables aren't there yet (the migration hasn't been applied). */
 const missingTable = (e: any) => !!e && (e.code === "42P01" || e.code === "PGRST205" || /does not exist|schema cache|could not find the table/i.test(String(e.message ?? "")));
@@ -91,6 +96,7 @@ async function viewOf(gs: any, db: any, row: any, userId: string): Promise<JumpM
     open: Boolean(row.open_match),
     score: Array.isArray(row.score) && row.score.length === 2 ? [Number(row.score[0]), Number(row.score[1])] : null,
     rated: Boolean(row.rated),
+    rules: row.ranked ? DEFAULT_RULES : cleanRules(row.settings),
   };
 }
 
@@ -105,6 +111,23 @@ async function settle(db: any, row: any, score: [number, number] | null): Promis
     .eq("status", "active")
     .select("*");
   if (!done?.length) return row;
+  // BB Points for a finished match both phones agreed on: a little for playing, a little more for winning,
+  // for your first three matches of the day (so it can't be farmed by replaying a friend all night).
+  if (score && row.guest) {
+    try {
+      const { awardOnce } = await import("./points.server");
+      const dayStart = new Date();
+      dayStart.setUTCHours(0, 0, 0, 0);
+      for (const uid of [String(row.host), String(row.guest)]) {
+        const { count } = await db.from("jump_matches").select("id", { count: "exact", head: true }).eq("status", "done").not("score", "is", null).gte("updated_at", dayStart.toISOString()).or(`host.eq.${uid},guest.eq.${uid}`);
+        if ((count ?? 0) > JUMP_POINTS.perDay) continue;
+        const won = winner != null && String(winner) === uid;
+        await awardOnce(db, uid, JUMP_POINTS.play + (won ? JUMP_POINTS.win : 0), won ? "Won a football match" : "Played a football match", "jump_match", String(row.id));
+      }
+    } catch {
+      /* points are a bonus: never fail the result over them */
+    }
+  }
   if (rate && score) {
     const ladder = await ratingsFor(db, [String(row.host), String(row.guest)]);
     const h = ladder.get(String(row.host)) ?? { rating: 1000, wins: 0, losses: 0, draws: 0 };
@@ -286,5 +309,22 @@ export const jumpInvite = createServerFn({ method: "POST" })
     const { notify } = await import("./notify.server");
     await notify([data.user], "games", { title: "Football challenge", body: `${names.get(context.userId)?.name ?? "A friend"} wants to play you head to head. Tap to join.`, path: `/rebuild/online?code=${row.code}` });
     return { ok: true };
+  });
+
+/** The host changes the settings of a friendly room while it's still waiting. */
+export const jumpRules = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), rules: z.record(z.string(), z.unknown()) }).parse(d))
+  .handler(async ({ data, context }): Promise<JumpMatchView> => {
+    const { gs, db } = await ctx(context.userId);
+    const { data: row } = await db.from("jump_matches").select("*").eq("id", data.id).maybeSingle();
+    if (!row || String(row.host) !== context.userId) throw new Error("That room isn't yours.");
+    if (row.status !== "lobby") throw new Error("The game already started.");
+    if (row.ranked) throw new Error("Ranked games use the standard settings.");
+    const settings = cleanRules(data.rules);
+    const { data: saved, error } = await db.from("jump_matches").update({ settings, updated_at: new Date().toISOString() }).eq("id", row.id).eq("status", "lobby").select("*");
+    if (error && /settings|column|schema cache/i.test(String(error.message ?? ""))) throw new Error("Game settings aren't set up yet. Publish in Lovable so the new database change runs, then try again.");
+    if (!saved?.length) throw new Error("Couldn't save the settings. The game may have just started.");
+    return viewOf(gs, db, saved[0], context.userId);
   });
 

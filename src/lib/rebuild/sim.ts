@@ -717,7 +717,15 @@ class Game {
     if (this.down === 4) {
       const a = this.ask("fourth", this.off);
       if (a === "wait") return;
-      fourth = a === "go" || a === "fg" || a === "punt" ? a : null;
+      // A kick taken by hand (Jump In) arrives with its result: "fg+" made, "fg-" missed, "punt:41" = 41 gross yards.
+      this.handKick = null;
+      if (a === "fg+" || a === "fg-") {
+        fourth = "fg";
+        this.handKick = { good: a === "fg+" };
+      } else if (typeof a === "string" && /^punt:\d{1,2}$/.test(a)) {
+        fourth = "punt";
+        this.handKick = { gross: Number(a.slice(5)) };
+      } else fourth = a === "go" || a === "fg" || a === "punt" ? a : null;
     }
     const oa = fourth === "punt" || fourth === "fg" ? null : this.ask("off", this.off);
     if (oa === "wait") return;
@@ -1458,13 +1466,18 @@ class Game {
     qs[qi] = (qs[qi] ?? 0) + n;
   }
 
+  /** A kick the person took on the meter this down: its result replaces the engine's roll (the roll is still drawn, so the rest of the game's dice don't shift). */
+  private handKick: { good?: boolean; gross?: number } | null = null;
+
   fieldGoal() {
     const side = this.off;
     const K = this.L[side].K;
     const dist = this.fgDistance();
     const center = TUNE.fgCenter + (A(K, "kac") - 80) * 0.22 + (A(K, "kpw") - 80) * 0.18;
     const p = sigmoid((center - dist) / TUNE.fgScale);
-    const ok = this.rng.next() < p;
+    const rolled = this.rng.next() < p;
+    const ok = this.handKick?.good ?? rolled;
+    this.handKick = null;
     this.stat(K, side, "fga");
     if (ok) {
       this.stat(K, side, "fgm");
@@ -1485,7 +1498,9 @@ class Game {
   punt() {
     const side = this.off;
     const P = this.L[side].P;
-    const gross = Math.round(45 + (A(P, "kpw") - 80) * 0.25 + this.rng.normal() * 6);
+    const rolledGross = Math.round(45 + (A(P, "kpw") - 80) * 0.25 + this.rng.normal() * 6);
+    const gross = this.handKick?.gross ?? rolledGross;
+    this.handKick = null;
     let land = this.yl + gross;
     let txt: string;
     this.stat(P, side, "pn");
