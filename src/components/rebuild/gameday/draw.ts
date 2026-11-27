@@ -363,7 +363,9 @@ interface Bit {
 export class Fx {
   bits: Bit[] = [];
   /** Words that float up from a player (a star's ability showing up). */
-  tags: { id: string; text: string; life: number }[] = [];
+  tags: { id: string; text: string; life: number; plain?: boolean }[] = [];
+  /** A player mid-move the engine reported (a leaping, diving or one-handed catch): drawn for a beat. */
+  acts = new Map<string, { kind: string; life: number; max: number }>();
   trail: [number, number, number][] = [];
   private n = 0;
   /** A cheap repeating sequence (looks random; no need for real randomness in effects). */
@@ -393,6 +395,18 @@ export class Fx {
         this.burst("spark", e.x, e.y, 12, ["#ffd21f", "#fff3b0"], 7, 0.5, 0.15);
         this.tags.push({ id: e.id, text: ABILITY[e.ab].name.toUpperCase(), life: 1.5 });
       }
+    } else if (event.startsWith("catch:")) {
+      const [, kind = "", id = ""] = event.split(":");
+      const e = sim.byId.get(id);
+      const text = CATCH_TEXT[kind];
+      if (e && text) {
+        const life = kind === "dive" ? 0.7 : 0.5;
+        this.acts.set(id, { kind, life, max: life });
+        if (text[0]) this.tags.push({ id, text: text[0], life: 1.2, plain: true });
+        if (kind === "dive") this.burst("turf", e.x, e.y, 12, turf, 6, 0.5);
+        if (kind === "jump" || kind === "traffic") this.burst("spark", e.x, e.y, 8, ["#ffffff", "#ffe27a"], 6, 0.3, 0.14);
+        if (kind === "toe") this.ring(e.x, e.y, "#ffffff", 0.6);
+      }
     } else if (event === "catch") this.ring(b.x, b.y, "#ffffff");
     else if (event === "juke" || event === "ankles") this.burst("turf", b.x, b.y, 7, turf, 5, 0.4);
     else if (event === "truck" || event === "broken") this.burst("spark", b.x, b.y, 10, ["#ffffff", "#ffe27a"], 8, 0.35, 0.16);
@@ -414,6 +428,10 @@ export class Fx {
       p.vy = p.vy * 0.9 - (p.kind === "confetti" ? 2.2 * dt : 0);
     }
     this.bits = this.bits.filter((p) => p.life > 0);
+    for (const [id, a] of this.acts) {
+      a.life -= dt;
+      if (a.life <= 0) this.acts.delete(id);
+    }
     for (const t of this.tags) t.life -= dt;
     this.tags = this.tags.filter((t) => t.life > 0);
     if (sim.ball.air) {
@@ -539,9 +557,15 @@ const GLOVE = "#f1f2f4";
 /** The direction each player is drawn facing: it eases toward where he's really facing so nobody snaps around. */
 const facing = new WeakMap<Ent, number>();
 
-function figure(c: CanvasRenderingContext2D, v: View, e: Ent, kit: Kit, clock: number, hasBall: boolean, cele = false) {
+/** What the screen says for each kind of catch ("" = the move is drawn but needs no words). */
+const CATCH_TEXT: Record<string, [string]> = { dive: ["DIVING CATCH"], jump: ["GOES UP AND GETS IT"], onehand: ["ONE HAND"], toe: ["TOES IN"], traffic: ["IN TRAFFIC"], stride: [""] };
+
+function figure(c: CanvasRenderingContext2D, v: View, e: Ent, kit: Kit, clock: number, hasBall: boolean, cele = false, act?: { kind: string; life: number; max: number }) {
   const [px0, py0] = toScreen(v, e.x, e.y);
-  const hop = cele ? Math.abs(Math.sin(clock * 9 + e.sx)) * v.s * 0.5 : 0;
+  // 0 → 1 through the move.
+  const at = act ? 1 - act.life / act.max : 0;
+  const leap = act && (act.kind === "jump" || act.kind === "traffic" || act.kind === "onehand") ? Math.sin(at * Math.PI) * v.s * (act.kind === "jump" ? 1.1 : 0.6) : 0;
+  const hop = cele ? Math.abs(Math.sin(clock * 9 + e.sx)) * v.s * 0.5 : leap;
   const px = px0;
   const py = py0 - hop;
   let face = facing.get(e) ?? e.dir;
@@ -567,6 +591,12 @@ function figure(c: CanvasRenderingContext2D, v: View, e: Ent, kit: Kit, clock: n
   c.save();
   c.translate(px, py);
   c.rotate(down ? face + 1.3 : face);
+  // Laid out: the body stretches along the ground toward the ball, then gathers.
+  if (act?.kind === "dive") {
+    const k = Math.sin(Math.min(1, at * 1.4) * Math.PI);
+    c.translate(0, -R * 0.9 * k);
+    c.scale(1 - 0.12 * k, 1 + 0.45 * k);
+  } else if (leap > 0) c.scale(1 + leap / (v.s * 6), 1 + leap / (v.s * 6));
   // Legs and cleats, trading places as he runs.
   for (const side of [-1, 1]) {
     const f = stride * side * R * 0.42;
@@ -596,7 +626,22 @@ function figure(c: CanvasRenderingContext2D, v: View, e: Ent, kit: Kit, clock: n
     c.fill();
     c.stroke();
   };
-  if (cele) {
+  if (act?.kind === "dive") {
+    arm(-1, -R * 0.3, -R * 1.7);
+    arm(1, R * 0.3, -R * 1.7);
+  } else if (act?.kind === "onehand") {
+    arm(-1, -R * 0.9, -R * 0.2);
+    arm(1, R * 1.25, -R * 1.45);
+  } else if (act?.kind === "jump" || act?.kind === "traffic") {
+    arm(-1, -R * 0.4, -R * 1.5);
+    arm(1, R * 0.4, -R * 1.5);
+  } else if (act?.kind === "stride") {
+    arm(-1, -R * 0.3, -R * 1.3);
+    arm(1, R * 0.55, -R * 1.2);
+  } else if (act?.kind === "toe") {
+    arm(-1, -R * 0.5, -R * 1.2);
+    arm(1, R * 0.5, -R * 1.2);
+  } else if (cele) {
     // Arms up.
     arm(-1, -R * 1.0, -R * 0.95);
     arm(1, R * 1.0, -R * 0.95);
@@ -862,7 +907,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     }
   }
   const party = !!sim.result?.td;
-  for (const e of order) figure(c, v, e, kit, o.clock, sim.ball.held === e.id && !sim.ball.air, party && e.side === "o");
+  for (const e of order) figure(c, v, e, kit, o.clock, sim.ball.held === e.id && !sim.ball.air, party && e.side === "o", o.fx?.acts.get(e.id));
 
   // Numbers and names.
   for (const e of order) {
@@ -924,7 +969,8 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     if (!e) continue;
     const [tx, ty] = toScreen(v, e.x, e.y);
     c.globalAlpha = Math.min(1, t.life * 2.5);
-    label(c, `★ ${t.text}`, clampN(tx, 60, v.w - 60), ty + (FLIP ? 1 : -1) * v.s * (2.4 + (1.5 - t.life) * 1.4), 12, "rgba(20,16,4,0.88)", GOLD);
+    if (t.plain) label(c, t.text, clampN(tx, 70, v.w - 70), ty + (FLIP ? 1 : -1) * v.s * (2.2 + (1.2 - t.life) * 1.2), 11, "rgba(8,10,14,0.85)", "#ffffff");
+    else label(c, `★ ${t.text}`, clampN(tx, 60, v.w - 60), ty + (FLIP ? 1 : -1) * v.s * (2.4 + (1.5 - t.life) * 1.4), 12, "rgba(20,16,4,0.88)", GOLD);
     c.globalAlpha = 1;
   }
   // The ball in the air: a fading trail, its shadow on the ground, the ball above it, bigger the higher it is.

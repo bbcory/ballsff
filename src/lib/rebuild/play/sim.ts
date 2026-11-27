@@ -51,6 +51,10 @@ export interface Ent {
   wp: number;
   slow: number;
   done: boolean;
+  /** Seconds since his route ended (he starts working open after a beat). */
+  doneT?: number;
+  /** Man defender: the release against his receiver's vertical stem has been decided (once a play). */
+  stemmed?: boolean;
   // rush / block
   mark?: string;
   winAt?: number;
@@ -708,6 +712,62 @@ export class PlaySim {
     s.y = Math.min(s.y + ((ty - s.y) / d) * step, 109 - this.o.los);
   }
 
+  /**
+   * A receiver makes his cut. The man covering him was running with the stem, so a sharp break costs him a
+   * beat to plant and redirect: the sharper the cut and the better the route runner against that corner, the
+   * longer. This is where separation comes from underneath (a go route has no break and gets none).
+   */
+  private onBreak(e: Ent, route: Route, at: number) {
+    const n = route.pts.length;
+    const a = at > 0 ? this.wpAt(e, route, at - 1) : ([e.sx, e.sy] as [number, number]);
+    const b = this.wpAt(e, route, at);
+    const last = at >= n - 1;
+    // Stopping (a curl, a hitch, a comeback's final step) is the sharpest break there is.
+    let turn = 1;
+    if (!last) {
+      const c = this.wpAt(e, route, at + 1);
+      const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], c[0] - b[0], c[1] - b[1]];
+      const cos = (ux * vx + uy * vy) / ((Math.hypot(ux, uy) || 1) * (Math.hypot(vx, vy) || 1));
+      turn = clamp((1 - cos) / 1.2, 0, 1);
+    } else if (route.end !== "sit") return;
+    if (turn < 0.15) return;
+    for (const d of this.ents) {
+      if (d.side !== "d" || d.man !== e.id || d.id === this.userDef || dist(d.x, d.y, e.x, e.y) > 4.5) continue;
+      const edge = A(e.p, "rte", 65) - A(d.p, "man", 65);
+      const beat = clamp((0.16 + edge * 0.007 + (this.o.rng.next() - 0.5) * 0.12 + this.ease * 0.05) * turn * (e.ab === "route" ? 1.3 : 1) * (d.ab === "lockdown" ? 0.6 : 1), 0, 0.5);
+      if (beat > 0.05) d.stun = Math.max(d.stun, beat);
+      if (e.ab === "route" && beat > 0.3) this.star(e);
+    }
+  }
+
+  /**
+   * A receiver whose route is over doesn't stand and wait to be covered: after a beat he slides to whichever
+   * side (or back toward the quarterback) puts the most grass between him and the nearest defender. Better
+   * route runners find it faster.
+   */
+  private workOpen(e: Ent, dt: number) {
+    e.doneT = (e.doneT ?? 0) + dt;
+    if (e.doneT < 0.45) return;
+    const sep = (x: number, y: number) => {
+      let best = 99;
+      for (const d of this.ents) if (d.side === "d" && d.pose !== "rush") best = Math.min(best, dist(d.x, d.y, x, y));
+      return best;
+    };
+    const qb = this.qb;
+    const toQb = Math.hypot(qb.x - e.x, qb.y - e.y) || 1;
+    const opts: [number, number][] = [[e.x - 3, e.y], [e.x + 3, e.y], [e.x + ((qb.x - e.x) / toQb) * 2.5, e.y + ((qb.y - e.y) / toQb) * 2.5], [e.x - 2.2, e.y + 2], [e.x + 2.2, e.y + 2]];
+    let pick: [number, number] | null = null;
+    let top = sep(e.x, e.y) + 0.6;
+    for (const o of opts) {
+      // Stay on the field, past the line, and out of a teammate's lap.
+      if (o[0] < 2.5 || o[0] > FIELD_W - 2.5 || o[1] < 1.5) continue;
+      if (this.targets.some((r) => r !== e && dist(r.x, r.y, o[0], o[1]) < 3)) continue;
+      const v = sep(o[0], o[1]);
+      if (v > top) [top, pick] = [v, o];
+    }
+    if (pick) this.go(e, pick[0], pick[1], e.top * (0.5 + (A(e.p, "rte", 65) - 60) * 0.004), dt);
+  }
+
   /** Where a receiver will be `T` seconds from now if he keeps running his route. */
   future(e: Ent, T: number): [number, number] {
     const route = this.routeOf(e);
@@ -987,7 +1047,10 @@ export class PlaySim {
       if (route) {
         const px = e.x;
         const py = e.y;
+        const wp0 = e.wp;
         this.runRoute(e, route, dt);
+        if (e.wp > wp0) this.onBreak(e, route, wp0);
+        if (e.done && this.phase === "live") this.workOpen(e, dt);
         e.vx = (e.x - px) / dt;
         e.vy = (e.y - py) / dt;
         if (Math.hypot(e.vx, e.vy) > 0.6) e.dir = Math.atan2(e.vx, e.vy);
@@ -1129,8 +1192,22 @@ export class PlaySim {
           // (which used to leave him turning to chase from a dead stop, yards behind every deep ball).
           const was = this.hist.find((x) => x.t >= this.t - 0.25)?.pos[r.id];
           const up = was ? (r.y - was[1]) / Math.max(0.05, Math.min(0.25, this.t)) : 0;
-          if (up > 3 && e.y - r.y >= 2.5) this.go(e, h[0], e.y, e.top * 0.6, dt);
-          else this.go(e, h[0], h[1] + cushion, e.top, dt);
+          const gap = e.y - r.y;
+          if (up > 3 && gap >= 3.2) this.go(e, h[0], e.y, e.top * 0.6, dt);
+          else if (up > 4.5 && gap > -2.5) {
+            // He's on him and still climbing: turn and run, staying on top. This is what takes the go ball away, and
+            // it's why a route that breaks off underneath comes open. Once a play, as the receiver reaches him, the
+            // release is decided: a better, faster receiver sometimes stacks him clean and the deep ball is on.
+            if (!e.stemmed) {
+              e.stemmed = true;
+              const edge = (A(r.p, "rte", 65) + A(r.p, "spd", 80)) / 2 - (A(e.p, "man", 65) + A(e.p, "spd", 80)) / 2;
+              if (this.o.rng.next() < clamp(0.3 + edge * 0.02 + (r.ab === "burner" ? 0.15 : 0) - (e.ab === "lockdown" ? 0.12 : 0) + this.ease * 0.08, 0.08, 0.7)) {
+                e.stun = Math.max(e.stun, 0.35 + this.o.rng.next() * 0.3);
+                if (r.ab === "burner") this.star(r);
+              }
+            }
+            this.go(e, h[0], r.y + 0.9 + up * 0.08, e.top, dt);
+          } else this.go(e, h[0], h[1] + cushion, e.top, dt);
           e.pose = "cover";
         }
         continue;
@@ -1153,7 +1230,7 @@ export class PlaySim {
             zy = zy * 0.5 + (close.y + 1) * 0.5;
           }
         }
-        this.go(e, zx, zy, e.top * 0.82, dt);
+        this.go(e, zx, zy, e.top * (z[2] && zy - e.y > 1 ? 0.98 : 0.82), dt);
         e.pose = "cover";
         continue;
       }
@@ -1302,7 +1379,7 @@ export class PlaySim {
       this.ball.z = 0;
       // He falls forward: more with a head of steam, more still with the shoulder down.
       // A handoff is a back running downhill: he finishes forward.
-      const gain = () => Math.round(carrier.y + (this.truckT > 0 ? 1.4 : (run ? 0.5 : 0) + (run ? 0.9 : 0.7) * clamp(Math.hypot(carrier.vx, carrier.vy) / carrier.top, 0, 1)));
+      const gain = () => Math.round(carrier.y + (this.truckT > 0 ? 1.4 : (run ? 0.3 : 0) + (run ? 0.8 : 0.7) * clamp(Math.hypot(carrier.vx, carrier.vy) / carrier.top, 0, 1)));
       const air = kind === "pass" ? Math.round(this.catchY) : 0;
       if (this.o.los + carrier.y >= 100) return this.finish({ kind, yards: 100 - this.o.los, air, target: carrier.id, td: true, note: "Touchdown" });
       if (carrier.x <= 0.6 || carrier.x >= FIELD_W - 0.6) return this.finish({ kind, yards: gain(), air, target: carrier.id, td: false, note: "Out of bounds" });
@@ -1447,8 +1524,13 @@ export class PlaySim {
       // A contested ball: his coverage against the receiver's hands in traffic, and on a ball with air under it, who's taller.
       const jump = air.kind === "bullet" ? 0 : ((r.p.ht || 73) - (d.p.ht || 72)) * 0.012 + (r.ab === "jump" ? 0.1 : 0);
       // A defender trailing the receiver has to come through him: when the receiver has the spot, tight coverage costs less.
+      // A second defender arriving at a deep ball: bracketed.
+      const help = air.y1 >= 18 ? this.ents.filter((x) => x.side === "d" && x !== d && x.stun <= 0 && dist(x.x, x.y, air.x1, air.y1) < 3).length : 0;
+      p -= help * 0.13;
       const tight = (reach - dD) * (short ? 0.19 : air.y1 < 18 ? 0.23 : 0.27) * (mine || air.y1 >= 18 ? 1 : 1 - clamp((dD - dR) * 0.45, 0, 0.4));
-      p -= tight + (mine === "swat" ? 0.22 + first * 0.34 : 0) + (air.y1 > 18 ? 0.1 : 0) + (cov - 78) * 0.013 - (A(r.p, "cit", 68) - 78) * 0.015 - jump;
+      p -= tight + (mine === "swat" ? 0.22 + first * 0.34 : 0) + (air.y1 > 18 ? 0.1 : 0) + (cov - 78) * 0.013 - (A(r.p, "cit", 68) - 78) * (air.y1 > 18 ? 0.008 : 0.015) - jump
+        // Deep, with the defender on top of the route instead of chasing it: the receiver is throwing a jump ball into his chest.
+        + (air.y1 > 18 && d.y >= r.y - 1 ? 0.14 : 0);
       // The defender got there first.
       if (mine === "pick") {
         // Going for it: beat him to the spot and it's usually yours. Miss, and you're on the ground while he catches it.
@@ -1458,6 +1540,9 @@ export class PlaySim {
       } else if (mine === "swat") {
         // Hands on it to knock it down; once in a while it sticks.
         if (rng.next() < 0.04 * first) return this.pickedOff(d, base);
+      } else if (air.y1 >= 18 && d.y >= r.y - 1 && rng.next() < clamp((0.045 + (A(d.p, "bsk", 62) - 70) * 0.005 + (d.ab === "hawk" ? 0.05 : 0) + help * 0.035) * (dD < dR + 0.6 ? 1 : 0.45) - ease * 0.03, 0.015, 0.3)) {
+        // Deep ball, and the defender is on top of the route, not chasing it: he plays it like a receiver.
+        return this.pickedOff(d, base);
       } else if (dD < dR - 0.35 && rng.next() < clamp(((short ? 0.03 : 0.04) + (A(d.p, "bsk", 62) - 70) * 0.004) * (d.ab === "hawk" ? 1.5 : 1) - ease * 0.03, 0.015, 0.3)) return this.pickedOff(d, base);
     }
     if (rng.next() >= clamp(p, 0.03, 0.985)) {
@@ -1482,6 +1567,19 @@ export class PlaySim {
     // The rushers a screen let through have to stop, turn and chase.
     if (this.o.play.kind === "screen") for (const e of this.ents) if (e.side === "d" && e.pose === "rush") e.readAt = this.t + 0.7;
     this.events.push("catch");
+    // How he caught it, for the screen: laid out for it, up over a defender, one hand, toes in, or in stride.
+    const reachY = dR;
+    const style =
+      reachY > 1.7 ? "dive"
+      : contested && air.kind !== "bullet" ? "jump"
+      : reachY > 1.15 && A(r.p, "cth", 70) >= 86 ? "onehand"
+      : air.x1 < 3.2 || air.x1 > FIELD_W - 3.2 ? "toe"
+      : contested ? "traffic"
+      : air.y1 >= 20 ? "stride"
+      : "";
+    if (style) this.events.push(`catch:${style}:${r.id}`);
+    // Laying out for it ends the run before it starts.
+    if (style === "dive") { r.vx *= 0.3; r.vy *= 0.3; r.stun = Math.max(r.stun, 0.3); }
     if (contested && r.ab === "jump" && air.kind !== "bullet") this.star(r);
     if (this.o.los + r.y >= 100) return this.finish({ kind: "pass", yards: 100 - this.o.los, air: airYds, target: r.id, td: true, note: "Touchdown" });
   }
@@ -1610,10 +1708,16 @@ export function botStep(sim: PlaySim) {
   if (!look) return;
   const ring = sim.rings[look.id];
   const hot = sim.pressure > 0.7;
-  if (ring === 2 || (ring === 1 && (sim.t > (quick ? 1.8 : 3.0) || hot))) {
+  // A half-open man is worth a throw underneath, never a deep one: that's the ball that gets picked.
+  if (ring === 2 || (ring === 1 && look.y < 16 && (sim.t > (quick ? 1.8 : 3.0) || hot))) {
     const d = look.y;
     sim.throwTo(look.id, d > 16 ? 0.5 : d > 8 ? 0.25 : 0.05);
-  } else if (sim.t > 5 || (sim.t > 3.6 && sim.pressure > 0.85)) sim.throwAway();
+  } else if (hot || sim.t > 3.2) {
+    // Nothing there and time's running out: take the open man underneath if there is one, else get rid of it.
+    const safe = sim.targets.filter((r) => r.y < 12 && sim.rings[r.id] === 2).sort((a, b) => b.y - a.y)[0];
+    if (safe) sim.throwTo(safe.id, safe.y > 8 ? 0.25 : 0.05);
+    else if (sim.t > 5 || (sim.t > 3.6 && sim.pressure > 0.85)) sim.throwAway();
+  }
 }
 
 /** The bot with the ball: follow the play, cut away from the nearest free defender in front, juke when he's close. */

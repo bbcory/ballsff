@@ -70,9 +70,19 @@ describe("Jump In: one down of passing", () => {
     const good = line(sample((t) => tweak(L(t), (l) => [l.QB], acc, 97), L));
     const bad = line(sample((t) => tweak(L(t), (l) => [l.QB], acc, 55), L));
     expect(good.cmp).toBeGreaterThan(bad.cmp + 0.04);
-    const wall = line(sample((t) => tweak(L(t), (l) => [...l.OT, ...l.IOL], ["pbk"], 97), L));
-    const sieve = line(sample((t) => tweak(L(t), (l) => [...l.OT, ...l.IOL], ["pbk"], 50), L));
-    expect(sieve.sack).toBeGreaterThan(wall.sack + 0.01);
+    // The line: a quarterback who holds the ball 2.6 seconds behind a wall, and behind a sieve. (The bot gets the
+    // ball out when it's hot, so its own sack rate hides the line; a held ball doesn't.)
+    const held = (pbk: number) => {
+      let sacks = 0;
+      for (let k = 0; k < 96; k++) {
+        const sim = new PlaySim({ off: tweak(L(k % 32), (l) => [...l.OT, ...l.IOL], ["pbk"], pbk), def: L((k + 7) % 32), play: PASS_PLAYS[k % 4]!, look: DEF_LOOKS[k % 4]!, los: 30, rng: makeRng(700 + k) });
+        sim.snap();
+        for (let i = 0; i < 156 && !sim.result; i++) sim.step();
+        if (sim.result?.kind === "sack") sacks++;
+      }
+      return sacks;
+    };
+    expect(held(50)).toBeGreaterThan(held(97) + 10);
     const lock = line(sample(L, (t) => tweak(L(t), (l) => [...l.CB, ...l.S, ...l.LB], ["man", "zon"], 97)));
     const soft = line(sample(L, (t) => tweak(L(t), (l) => [...l.CB, ...l.S, ...l.LB], ["man", "zon"], 50)));
     expect(soft.cmp).toBeGreaterThan(lock.cmp + 0.03);
@@ -462,13 +472,14 @@ describe("Jump In: one down of passing", () => {
     const contest = (press: "none" | "timed") => {
       let caught = 0;
       for (let k = 0; k < 60; k++) {
-        const sim = new PlaySim({ off: L(k % 32), def: L((k + 9) % 32), play: PASS_PLAYS[2]!, look: "deep", los: 30, rng: makeRng(5000 + k), ease: 4 });
+        // A quick throw underneath (a deep ball into a parked safety is already a bad idea without any help).
+        const sim = new PlaySim({ off: L(k % 32), def: L((k + 9) % 32), play: PASS_PLAYS[0]!, look: "deep", los: 30, rng: makeRng(5000 + k), ease: 4 });
         const me = sim.ents.find((e) => e.role === "S1")!;
         sim.control(me.id);
         sim.snap();
-        for (let i = 0; i < 110; i++) sim.step();
+        for (let i = 0; i < 70; i++) sim.step();
         const wr = sim.targets.find((e) => e.role === "WR1")!;
-        if (!sim.throwTo(wr.id, 0.5)) continue;
+        if (!sim.throwTo(wr.id, 0.3)) continue;
         for (let i = 0; i < 400 && sim.ball.air; i++) {
           const a = sim.ball.air;
           me.x = a.x1 + 0.4;
