@@ -2690,3 +2690,10 @@ Cory: three drives is fine "but make it editable with a decent bit of settings a
 ## Nov 26 — Race to the 1.01: chance at the first pick
 - `pick-race.ts` `simulatePickRace` (+ tests): 3,000 play-outs of the rest of the regular season using players left this week, the remaining schedule and each roster's current projection. `dynasty.server.ts` `pickRace` runs it; `lineup.server.ts` `getScoreboard` totals carry `bestLive` / `bestPre`.
 - `components/dynasty/pick-race.tsx`: each row shows the chance at the 1.01, players left this week, and for playoff-spot teams the chance to miss the playoffs.
+
+## GOAT Ladder new formula: site-admin preview (Nov 26, 2026 night)
+Cory asked for the audit fixes as a preview on the Big Balls league before anything changes. `goat-ladder-v2.ts` (pure, tested in goat-ladder-v2.test.ts) next to the unchanged `goat-ladder.ts`:
+- `seasonResult`: winners'-bracket tracing (losers knocked out, consolation/3rd-place ignored, best-seeded pair when the last week has more than one live game; an unfinished app season needs a single game left). Only finished seasons count for longevity, Sacko, playoff trips, regular-season #1.
+- Hardware scaled by difficulty (teams ÷ playoff spots ÷ 2, 0.75–1.5); title-game win not also a playoff win. Winning = win % with half the all-play luck removed (17) + margin (8). Scoring vs each season's average (12) + top-5% weeks (3). IQ only from parts with data, scaled to 25 (no fake neutral; app-season trades graded via tradeRows). Longevity 1/finished season + 1.5/good season. Short careers shrink toward the league average. Tiers by place (top 10% Pantheon …). Prime = best 3 straight finished seasons.
+- `goatCompare` → per-manager rank/score change and plain-words reasons. `getLore` returns `goatPreview` (lore cache key v13). History → GOAT Ladder shows a Current / New formula switch to the site admin only (`goat-preview.tsx`: what's different, movers with arrows, "was X (#N)", why it changed, record vs whole league, best 3 seasons, full new breakdown).
+- Not in this pass: multi-season dynasty trade/draft value (audit L) and following owners instead of franchises (M).

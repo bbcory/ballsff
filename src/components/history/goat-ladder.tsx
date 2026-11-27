@@ -3,6 +3,8 @@ import { useMemo, useState } from "react";
 import { ChevronDown, Crown, Maximize2, Medal, Minimize2, Skull, Star } from "lucide-react";
 
 import { useLore, LoreState } from "./lore";
+import { GoatPreview } from "./goat-preview";
+import { useAuth } from "@/lib/auth";
 import { GOAT_WEIGHTS } from "@/lib/goat-ladder";
 import type { Lore } from "@/lib/league-lore.functions";
 
@@ -30,6 +32,10 @@ export function GoatLadder() {
   const [open, setOpen] = useState<string | null>(null);
   const [how, setHow] = useState(false);
   const [full, setFull] = useState(false);
+  // Site admin: compare the current formula with the new one on this league.
+  const { isSiteAdmin } = useAuth();
+  const [formula, setFormula] = useState<"current" | "new">("current");
+  const preview = isSiteAdmin ? q.data?.goatPreview ?? null : null;
   const list = useMemo(() => {
     const s = SORTS.find((x) => x.key === sort)!;
     return [...(q.data?.goat ?? [])].sort((a, b) => s.v(b) - s.v(a));
@@ -87,6 +93,15 @@ export function GoatLadder() {
         )}
       </section>
 
+      {preview ? (
+        <div role="tablist" aria-label="Formula" className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface-2/50 p-1">
+          {([["current", "Current formula"], ["new", "New formula · preview"]] as const).map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={formula === k} onClick={() => setFormula(k)}
+              className={`h-9 rounded-lg text-[12px] font-semibold ${formula === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{label}</button>
+          ))}
+        </div>
+      ) : null}
+      {preview && formula === "new" ? <GoatPreview preview={preview} name={(id) => q.name(id)} /> : (<>
       <div className="-mx-1 no-scrollbar mb-3 flex gap-2 overflow-x-auto px-1">
         {SORTS.map((s) => (
           <button key={s.key} onClick={() => setSort(s.key)} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${sort === s.key ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`}>{s.label}</button>
@@ -141,6 +156,7 @@ export function GoatLadder() {
           );
         })}
       </ol>
+      </>)}
     </LoreState>
   );
 }
