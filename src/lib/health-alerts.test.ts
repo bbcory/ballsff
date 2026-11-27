@@ -36,10 +36,10 @@ describe("findIssues", () => {
 });
 
 describe("dueIssues", () => {
-  const issue = { key: "live-stale", title: "t", body: "b" };
+  const issue = { key: "job-silent:draft-clock", title: "t", body: "b" };
   it("holds repeats for an hour", () => {
-    expect(dueIssues([issue], { "live-stale": ago(20) }, now)).toEqual([]);
-    expect(dueIssues([issue], { "live-stale": ago(61) }, now)).toEqual([issue]);
+    expect(dueIssues([issue], { "job-silent:draft-clock": ago(20) }, now)).toEqual([]);
+    expect(dueIssues([issue], { "job-silent:draft-clock": ago(61) }, now)).toEqual([issue]);
     expect(dueIssues([issue], {}, now)).toEqual([issue]);
   });
 });
@@ -61,5 +61,25 @@ describe("event feed health", () => {
     expect(issues).toHaveLength(1);
     expect(issues[0]!.key).toBe("event-feeds-stale:F1");
     expect(findIssues({ now: Date.now(), jobs: [], liveGames: 0, staleLiveGames: 0 })).toHaveLength(0);
+  });
+});
+
+describe("live-data alerts wait to see if they last", () => {
+  const issue = { key: "live-stale", title: "t", body: "b" };
+  it("holds a stale-scores push until it has lasted 12 minutes", async () => {
+    const { seenMarks } = await import("./health-alerts");
+    const first = seenMarks([issue], {}, now);
+    expect(dueIssues([issue], first, now)).toEqual([]);
+    expect(dueIssues([issue], first, now + 13 * 60_000)).toEqual([issue]);
+  });
+  it("forgets the sighting once it clears", async () => {
+    const { seenMarks } = await import("./health-alerts");
+    const marks = seenMarks([], { "seen:live-stale": ago(30), "live-stale": ago(90) }, now);
+    expect(marks["seen:live-stale"]).toBeUndefined();
+    expect(marks["live-stale"]).toBe(ago(90));
+  });
+  it("job failures still push right away", () => {
+    const job = { key: "job-failed:x", title: "t", body: "b" };
+    expect(dueIssues([job], {}, now)).toEqual([job]);
   });
 });

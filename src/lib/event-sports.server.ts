@@ -25,6 +25,7 @@ import type {
 } from "./event-sports-types";
 import { f1Points, golfCutRule, golfLeaderLine, nascarBehind, nascarFinishPoints, nascarGap, nascarStageCountdown, nascarStageEnds, nascarStagePoints, pickSession, projectStandings, projectedCut, cutStatus, tennisChampionLine, toPar } from "./event-math";
 import { englishSportsUrl } from "./sports-language";
+import { settleBoard } from "./event-feed-health";
 import { durableEvent } from "./event-snapshots.server";
 
 export type EventSport = "nascar" | "f1" | "golf" | "tennis";
@@ -1215,10 +1216,13 @@ export async function getEventBoard(sport: EventSport, competition: string) {
       : await tennisBoard(competition);
     if (!list || list.length === 0) return null;
     if (sport === "tennis") list.push(...(await finishedTennis(competition, list)));
-    const live = list.filter((e) => e.state === "in").length;
-    return { value: list, meta: { sport, kind: "board", competition, state: live > 0 ? "in" : "", liveCount: live, rows: list.length } };
+    const settled = settleBoard(list, Date.now());
+    const live = settled.filter((e) => e.state === "in").length;
+    return { value: settled, meta: { sport, kind: "board", competition, state: live > 0 ? "in" : "", liveCount: live, rows: settled.length } };
   });
-  return { events: events ?? [], updatedAt: new Date().toISOString() };
+  // A stored copy is kept when the feed goes empty (tennis between seasons): an event in it
+  // that ended days ago must not keep reading as live, or every job keeps polling it.
+  return { events: settleBoard(events ?? [], Date.now()), updatedAt: new Date().toISOString() };
 }
 
 /**

@@ -143,9 +143,27 @@ export async function staleFeeds(staleMs = 3 * 60_000) {
     .limit(200)
     .then((r: { data: unknown }) => r, () => ({ data: [] }));
   const now = Date.now();
-  return ((data ?? []) as Array<{ key: string; sport: string; kind: string; ok_at: string | null; fetched_at: string }>).filter((r) => {
+  const stalled = ((data ?? []) as Array<{ key: string; sport: string; kind: string; ok_at: string | null; fetched_at: string }>).filter((r) => {
     const ok = r.ok_at ? new Date(r.ok_at).getTime() : 0;
     const asked = new Date(r.fetched_at).getTime();
     return now - asked < 5 * 60_000 && asked - ok > staleMs;
   });
+  if (!stalled.length) return stalled;
+  // A detail whose event finished or left its board isn't a broken feed: the event just
+  // stopped being live. Mark it finished so nothing keeps counting it.
+  const { detailParts, isRealStall } = await import("./event-feed-health");
+  const boardKeys = [...new Set(stalled.map((r) => detailParts(r.key)?.board).filter((k): k is string => Boolean(k)))];
+  const boards = new Map<string, Array<{ id: string; state: string; start?: string; end?: string }>>();
+  if (boardKeys.length) {
+    const { data: rows } = await conn
+      .from("event_snapshots")
+      .select("key, payload")
+      .in("key", boardKeys)
+      .then((r: { data: unknown }) => r, () => ({ data: [] }));
+    for (const b of (rows ?? []) as Array<{ key: string; payload: unknown }>) if (Array.isArray(b.payload)) boards.set(b.key, b.payload as never);
+  }
+  const real = stalled.filter((r) => isRealStall(r.key, boards, now));
+  const ended = stalled.filter((r) => !real.includes(r)).map((r) => r.key);
+  if (ended.length) await conn.from("event_snapshots").update({ state: "post", live_count: 0 }).in("key", ended).then(() => null, () => null);
+  return real;
 }

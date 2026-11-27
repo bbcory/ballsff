@@ -185,6 +185,12 @@ export async function getSportGameRow(sport: SportKey, externalId: string, compe
 
 /** Resolve a game directly by event id when it is outside the locally cached schedule. */
 export async function getGameById(sport: SportKey, externalId: string, competition = ""): Promise<SportGame | null> {
+  const row = await gameRowById(sport, externalId, competition);
+  return row ? toGame({ ...(row as Row), updated_at: new Date().toISOString() }) : null;
+}
+
+/** One game's row straight from its summary (status, score, clock), ready to write. */
+async function gameRowById(sport: SportKey, externalId: string, competition = "") {
   if (sport === "ufc") return null;
   const selected = normalizeCompetition(sport, competition);
   const json = await getJsonAny<{ header?: EspnEvent }>(
@@ -194,8 +200,7 @@ export async function getGameById(sport: SportKey, externalId: string, competiti
   const event = json?.header;
   if (!event?.id || !event.competitions?.length) return null;
   const gameDate = localDateKey(event.date ?? event.competitions[0]?.date, easternDayKey());
-  const row = eventRows(sport, [event], gameDate, selected)[0];
-  return row ? toGame({ ...(row as Row), updated_at: new Date().toISOString() }) : null;
+  return eventRows(sport, [event], gameDate, selected)[0] ?? null;
 }
 
 /* ------------------------------------------------------------------ feed */
@@ -1842,6 +1847,23 @@ export async function sweepStaleLive(now = Date.now(), maxBoards = 6) {
   });
   const readOk = new Set(read.filter((k): k is string => k !== null));
 
+  // Games their board didn't refresh (left off that board, or the board read failed): ask
+  // each game's own summary. Cory got "2 of 8 live games haven't updated" pushes on busy
+  // nights from games like these; a game that really ended gets its final score here.
+  const fresh = new Date(now - 60_000).toISOString();
+  const { data: left } = await db
+    .from("sport_games")
+    .select("sport, competition, game_date, external_id")
+    .eq("status", "in")
+    .lt("updated_at", fresh)
+    .gte("game_date", easternDayKey(new Date(now), -1))
+    .limit(8);
+  const direct = await pooled(((left ?? []) as typeof rows).filter((r) => !isEventSport(r.sport)), 3, async (r) => {
+    const row = await gameRowById(r.sport as SportKey, r.external_id, r.competition ?? "").catch(() => null);
+    if (!row) return 0;
+    return writeGames([row]).then(() => 1, () => 0);
+  });
+
   // Only close out games whose board answered and still left them "in".
   const { data: still } = await db
     .from("sport_games")
@@ -1861,7 +1883,7 @@ export async function sweepStaleLive(now = Date.now(), maxBoards = 6) {
       .eq("external_id", r.external_id)
       .eq("status", "in");
   }
-  return { stale: live.length, boards: readOk.size, closed: old.length };
+  return { stale: live.length, boards: readOk.size, direct: direct.reduce((a: number, n) => a + n, 0), closed: old.length };
 }
 
 /* -------------------------------------------------------------- standings */

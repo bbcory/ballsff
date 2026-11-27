@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { dueIssues, findIssues, type JobRow } from "./health-alerts";
+import { dueIssues, findIssues, seenMarks, type JobRow } from "./health-alerts";
 
 const SENT_KEY = "health_alerts_sent";
 const STALE_MS = 5 * 60_000;
@@ -30,6 +30,17 @@ export async function runHealthAlerts(now = Date.now()) {
     return { behindWeeks, hoursIntoWeek: (now - periodStarts(now).week) / 3_600_000 };
   })().catch(() => undefined);
 
+  // Which games, by name (a handful is enough to look them up).
+  const staleNames = (stale ?? 0) + (nflStale ?? 0) > 0
+    ? await Promise.all([
+        supabaseAdmin.from("sport_games").select("sport, home_name, away_name").eq("status", "in").lt("updated_at", staleBefore).limit(3),
+        supabaseAdmin.from("nfl_games").select("home_team, away_team").eq("status", "in").lt("updated_at", staleBefore).limit(3),
+      ]).then(([a, b]) => [
+        ...((b.data ?? []) as Array<{ home_team: string; away_team: string }>).map((g) => `NFL ${g.away_team} at ${g.home_team}`),
+        ...((a.data ?? []) as Array<{ sport: string; home_name: string | null; away_name: string | null }>).map((g) => `${g.sport.toUpperCase()} ${g.away_name ?? "?"} at ${g.home_name ?? "?"}`),
+      ]).catch(() => [] as string[])
+    : [];
+
   const { staleFeeds } = await import("./event-snapshots.server");
   const staleEventFeeds = await staleFeeds().catch(() => []);
 
@@ -38,6 +49,7 @@ export async function runHealthAlerts(now = Date.now()) {
     jobs: (jobs ?? []) as JobRow[],
     liveGames: (live ?? 0) + (nflLive ?? 0),
     staleLiveGames: (stale ?? 0) + (nflStale ?? 0),
+    staleNames,
     rollover,
     staleEventFeeds,
   });
@@ -45,7 +57,13 @@ export async function runHealthAlerts(now = Date.now()) {
   const { data: sentRow } = await supabaseAdmin.from("site_settings").select("value").eq("key", SENT_KEY).maybeSingle();
   const lastSent = (sentRow?.value ?? {}) as Record<string, string>;
   const due = dueIssues(issues, lastSent, now);
-  if (!due.length) return { issues: issues.length, sent: 0 };
+  const marks = seenMarks(issues, lastSent, now);
+  if (!due.length) {
+    if (JSON.stringify(marks) !== JSON.stringify(lastSent)) {
+      await supabaseAdmin.from("site_settings").upsert({ key: SENT_KEY, value: marks as never, updated_at: new Date(now).toISOString() });
+    }
+    return { issues: issues.length, sent: 0 };
+  }
 
   const { data: admins } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
   const adminIds = (admins ?? []).map((a) => a.user_id as string);
@@ -59,7 +77,7 @@ export async function runHealthAlerts(now = Date.now()) {
   }
   for (const i of due) console.error("[health-alerts]", i.title, i.body);
 
-  const next = { ...lastSent };
+  const next = { ...marks };
   for (const i of due) next[i.key] = new Date(now).toISOString();
   await supabaseAdmin.from("site_settings").upsert({ key: SENT_KEY, value: next as never, updated_at: new Date(now).toISOString() });
   return { issues: issues.length, sent: due.length };

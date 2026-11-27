@@ -32,10 +32,12 @@ export function findIssues(opts: {
   jobs: JobRow[];
   staleLiveGames: number;
   liveGames: number;
+  /** A few of the stale games by name ("Duke vs Kansas"), so the alert says which. */
+  staleNames?: string[] | undefined;
   /** NFL week switchover: weeks the last completed run is behind the app's week, and hours since this week's Tuesday 12 AM ET. */
   rollover?: { behindWeeks: number; hoursIntoWeek: number } | undefined;
   /** Live NASCAR/F1/golf/tennis/UFC feeds that kept answering with nothing usable. */
-  staleEventFeeds?: Array<{ key: string; sport: string }> | undefined;
+  staleEventFeeds?: Array<{ key: string; sport: string; name?: string }> | undefined;
 }): Issue[] {
   const issues: Issue[] = [];
   const byJob = new Map(opts.jobs.map((j) => [j.job, j]));
@@ -76,7 +78,7 @@ export function findIssues(opts: {
     issues.push({
       key: "live-stale",
       title: "Live scores are stale",
-      body: `${opts.staleLiveGames} of ${opts.liveGames} live games haven't updated in over 5 minutes.`,
+      body: `${opts.staleLiveGames} of ${opts.liveGames} live games haven't updated in over 5 minutes${opts.staleNames?.length ? `: ${opts.staleNames.slice(0, 3).join(", ")}` : ""}.`,
     });
   }
   if (opts.staleEventFeeds?.length) {
@@ -84,13 +86,36 @@ export function findIssues(opts: {
     issues.push({
       key: `event-feeds-stale:${sports.join(",")}`,
       title: "Event feed stopped updating",
-      body: `${sports.join(", ")}: ${opts.staleEventFeeds.length} live feed${opts.staleEventFeeds.length === 1 ? "" : "s"} returned nothing new for over 3 minutes; screens are showing the last good copy.`,
+      body: `${sports.join(", ")}: ${opts.staleEventFeeds.length} live feed${opts.staleEventFeeds.length === 1 ? "" : "s"} returned nothing new for over 3 minutes (${opts.staleEventFeeds.slice(0, 2).map((f) => f.name || f.key).join(", ")}); screens are showing the last good copy.`,
     });
   }
   return issues;
 }
 
-/** Issues not already sent within `repeatMs`. */
+/**
+ * Live-data problems must last this long before a push: the sweeps fix most stuck games
+ * and feeds within a few minutes, and a push for something already fixed is just noise.
+ */
+export const SETTLE_MS = 12 * 60_000;
+const SETTLING = (key: string) => key === "live-stale" || key.startsWith("event-feeds-stale");
+
+/**
+ * Issues not already sent within `repeatMs`. Live-data issues also need to have been seen
+ * for SETTLE_MS (first sighting kept in `lastSent` under "seen:<key>").
+ */
 export function dueIssues(issues: Issue[], lastSent: Record<string, string>, now: number, repeatMs = 60 * 60_000) {
-  return issues.filter((i) => !lastSent[i.key] || now - Date.parse(lastSent[i.key]!) >= repeatMs);
+  return issues.filter((i) => {
+    if (lastSent[i.key] && now - Date.parse(lastSent[i.key]!) < repeatMs) return false;
+    if (!SETTLING(i.key)) return true;
+    const seen = lastSent[`seen:${i.key}`];
+    return Boolean(seen) && now - Date.parse(seen!) >= SETTLE_MS;
+  });
+}
+
+/** First-sighting marks: kept while an issue lasts, dropped once it clears (so it must last again). */
+export function seenMarks(issues: Issue[], lastSent: Record<string, string>, now: number): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(lastSent)) if (!k.startsWith("seen:")) out[k] = v;
+  for (const i of issues) if (SETTLING(i.key)) out[`seen:${i.key}`] = lastSent[`seen:${i.key}`] ?? new Date(now).toISOString();
+  return out;
 }
