@@ -127,12 +127,13 @@ function FootballDashboard() {
       {!activeLeague?.isKnockout && !activeLeague?.isPlayoff && <PlayoffModeHero leagueId={activeLeagueId} myTeamId={activeLeague?.myTeamId ?? null} />}
       {!activeLeague?.isKnockout && <EngineHero />}
       {activeLeague?.isPlayoff && <PlayoffBracket leagueId={activeLeagueId} />}
+      {/* Race to the 1.01 sits right under the matchup so it's found without scrolling far. */}
+      {activeLeague?.isDynasty && !isDailySport(sport) && <PickRace leagueId={activeLeagueId} myTeamId={activeLeague?.myTeamId ?? null} compact />}
       {!isDailySport(sport) && !activeLeague?.isPlayoff && <ProjectionMovesHomeCard leagueId={activeLeagueId} />}
       <MyDayEntry earned={earned} />
       {isDailySport(sport) && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
       {activeLeague?.isDynasty && activeLeagueId && <DraftDeskCard leagueId={activeLeagueId} sport={sport} />}
       {activeLeague?.isDynasty && !isDailySport(sport) && <DynastyHomeCard leagueId={activeLeagueId} />}
-      {activeLeague?.isDynasty && !isDailySport(sport) && <PickRace leagueId={activeLeagueId} myTeamId={activeLeague?.myTeamId ?? null} compact />}
       {activeLeague?.isDynasty && isDailySport(sport) && <DailyDynastyHomeCard leagueId={activeLeagueId} />}
       <MyInjuriesCard sport={sport} />
       <TradeOffersStrip leagueId={activeLeagueId} />

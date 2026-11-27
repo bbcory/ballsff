@@ -2670,3 +2670,6 @@ Cory: three drives is fine "but make it editable with a decent bit of settings a
 ## Nov 26 — Race to the 1.01: opens in place from league home
 - `components/dynasty/pick-race.tsx`: "Full race, every team" on the home card opens the full race in a sheet on the same screen (it used to send you to Dynasty HQ → Rookies and wait for that whole screen). The full card shows "Adding up the season…" while loading and a Try again line on failure instead of a blank spot.
 - `dynasty.server.ts` `pickRace`: if the live read fails, the race still shows through the last finished week.
+
+## Nov 26 — Race to the 1.01: easier to find
+- New screen `routes/_league/pick-race.tsx` (/pick-race); League menu → Dynasty → "Race to the 1.01" (`league-menu.ts`, icon in `_league/route.tsx`); link row at the top of Standings; home card moved to right under the matchup hero and shows a one-line bar while loading or on error instead of nothing.

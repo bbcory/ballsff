@@ -112,6 +112,12 @@ function StandingsPage() {
             }
           : {})}
       />
+      {activeLeague?.isDynasty && !roto && (activeLeague?.sport ?? "nfl") === "nfl" ? (
+        <Link to={"/pick-race" as never} className="flex items-center justify-between rounded-xl border border-dynasty/30 bg-card px-3 py-2.5 text-xs font-semibold active:bg-surface-2">
+          <span>Race to the 1.01: who's in line for the first rookie pick</span>
+          <span className="text-dynasty">Open ›</span>
+        </Link>
+      ) : null}
 
       {standings.isLoading ? (
         <div className="panel h-80 animate-pulse" aria-hidden />

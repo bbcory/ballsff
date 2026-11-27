@@ -48,6 +48,7 @@ export function leagueMenu(i: MenuInput): MenuSection[] {
   const league = i.leagueId ?? "";
   const dynasty: MenuItem[] = i.isDynasty ? [
     { key: "dynasty", to: "/dynasty", label: "Dynasty HQ", hint: "Now vs future ranks, 5-year outlook, rookie picks, rookie class, your squad" },
+    ...(football ? [{ key: "pick-race", to: "/pick-race", label: "Race to the 1.01", hint: "Who's in line for next year's first rookie pick, live" }] : []),
     { key: "dynasty-rankings", to: "/dynasty-rankings", label: "Dynasty Ranks", hint: "Long-term player values" },
     { key: "scouting", to: "/scouting", label: "Scouting", hint: "Rookie mock for your league, monthly mock, class rating", search: { league } },
     { key: "draft-desk", to: "/draft-desk", label: "Draft Desk", hint: "The real draft through your league", search: { league } },

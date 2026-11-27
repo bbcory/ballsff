@@ -78,6 +78,17 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
       </section>
     );
   }
+  // League home while it loads (or if it failed): a one-line bar that still opens the race screen, never a gap.
+  if (compact && !data) {
+    return (
+      <Link to={"/pick-race" as never} className="flex items-center gap-2 rounded-2xl border border-dynasty/30 bg-card px-3 py-2.5 active:bg-surface-2">
+        <Flag className="h-4 w-4 shrink-0 text-dynasty" />
+        <span className="flex-1 text-sm font-bold">Race to the 1.01</span>
+        <span className="text-[11px] text-muted-foreground">{query.isError ? "Tap to open" : "Loading…"}</span>
+        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+      </Link>
+    );
+  }
   if (!data?.enabled || data.race.length + data.playoff.length === 0) return null;
   const all = [...data.race, ...data.playoff];
   const mine = all.find((r) => r.teamId === myTeamId) ?? null;
