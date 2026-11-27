@@ -2666,3 +2666,7 @@ Cory: three drives is fine "but make it editable with a decent bit of settings a
 - New `lib/pick-race.ts` (+ test) and `components/dynasty/pick-race.tsx`; `dynasty.server.ts` `pickRace`, `dynasty.functions.ts` `getPickRace`, `dynasty-queries.ts` `pickRaceQuery`; `rookie-order.server.ts` `computeRookieBases` returns season totals.
 - Shown on Dynasty HQ → Rookies (every team) and compact on league home. Counts the week in progress from live scores; refreshes every 30 s while games are on.
 - `whats-new.ts` line added. No database change, nothing to Publish. Not run against the live database from this session.
+
+## Nov 26 — Race to the 1.01: opens in place from league home
+- `components/dynasty/pick-race.tsx`: "Full race, every team" on the home card opens the full race in a sheet on the same screen (it used to send you to Dynasty HQ → Rookies and wait for that whole screen). The full card shows "Adding up the season…" while loading and a Try again line on failure instead of a blank spot.
+- `dynasty.server.ts` `pickRace`: if the live read fails, the race still shows through the last finished week.

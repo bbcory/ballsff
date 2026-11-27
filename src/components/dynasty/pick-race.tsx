@@ -9,6 +9,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, ChevronRight, Flag } from "lucide-react";
 
 import { TeamLogo } from "@/components/league/identity";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { pickRaceQuery } from "@/lib/dynasty-queries";
 import type { PickRaceRow } from "@/lib/pick-race";
 
@@ -57,8 +58,26 @@ function Row({ r, mine, lead }: { r: PickRaceRow; mine: boolean; lead: boolean }
 }
 
 export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: string | null; myTeamId: string | null; compact?: boolean }) {
-  const { data } = useQuery(pickRaceQuery(leagueId));
+  const query = useQuery(pickRaceQuery(leagueId));
+  const { data } = query;
   const [how, setHow] = useState(false);
+  // League home: the full race opens right here in a sheet, so it never waits on another screen loading.
+  const [full, setFull] = useState(false);
+  // The full card says what it's doing instead of leaving a blank spot. (The home card stays out of the way.)
+  if (!compact && !data) {
+    return (
+      <section className="rounded-2xl border border-dynasty/30 bg-card px-3 py-3">
+        <h2 className="flex items-center gap-2 text-sm font-bold"><Flag className="h-4 w-4 text-dynasty" />Race to the 1.01</h2>
+        {query.isError ? (
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Couldn't load the race. <button type="button" className="font-semibold text-dynasty underline" onClick={() => void query.refetch()}>Try again</button>
+          </p>
+        ) : (
+          <p className="mt-1.5 text-xs text-muted-foreground">Adding up the season…</p>
+        )}
+      </section>
+    );
+  }
   if (!data?.enabled || data.race.length + data.playoff.length === 0) return null;
   const all = [...data.race, ...data.playoff];
   const mine = all.find((r) => r.teamId === myTeamId) ?? null;
@@ -88,9 +107,21 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
       )}
 
       {compact ? (
-        <Link to="/dynasty" search={{ tab: "rookies" } as never} className="flex items-center justify-between border-t border-border px-3 py-2.5 text-xs font-semibold text-dynasty active:bg-surface-2">
-          Full race, every team <ChevronRight className="h-4 w-4" />
-        </Link>
+        <>
+          <button type="button" onClick={() => setFull(true)} className="flex w-full items-center justify-between border-t border-border px-3 py-2.5 text-left text-xs font-semibold text-dynasty active:bg-surface-2">
+            Full race, every team <ChevronRight className="h-4 w-4" />
+          </button>
+          <Sheet open={full} onOpenChange={setFull}>
+            <SheetContent side="bottom" className="max-h-[90vh] overflow-y-auto rounded-t-3xl border-border bg-card px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+              <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-border" />
+              <SheetHeader className="sr-only">
+                <SheetTitle>Race to the 1.01</SheetTitle>
+                <SheetDescription>Every team's standing for next year's first rookie pick.</SheetDescription>
+              </SheetHeader>
+              {full ? <PickRace leagueId={leagueId} myTeamId={myTeamId} /> : null}
+            </SheetContent>
+          </Sheet>
+        </>
       ) : (
         <>
           {data.playoff.length > 0 && (

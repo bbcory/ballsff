@@ -1104,7 +1104,7 @@ export async function pickRace(leagueId: string) {
   let liveGames: { home: string; away: string }[] = [];
   let liveNow = false;
   let syncedAt: string | null = null;
-  if (weekOpen && settled.teams.length) {
+  if (weekOpen && settled.teams.length) try {
     const db = await admin();
     const teamIds = settled.teams.map((t) => t.id);
     // Pull the newest stats first (the same step the scoreboard takes), then read every roster's points.
@@ -1141,6 +1141,11 @@ export async function pickRace(leagueId: string) {
       live[id] = { pf: Math.round(pf * 100) / 100, best: Math.round(best * 100) / 100 };
     }
     liveGames = (games ?? []).filter((g) => !g.is_playoff).map((g) => ({ home: g.home_team_id, away: g.away_team_id }));
+  } catch {
+    // The live read failed: show the race through the last finished week rather than nothing.
+    live = null;
+    liveGames = [];
+    liveNow = false;
   }
 
   const race = buildPickRace({
