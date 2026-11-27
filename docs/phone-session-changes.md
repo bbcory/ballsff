@@ -2,6 +2,11 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-26 — Nightly check: 11-26 changes not logged below
+
+- All of the 11-26 feature work (Jump In rebalance and defense-sim fix, pro standings and team page, faster lineup saves, taxi squad with Taxi Grades, every Race to the 1.01 round) is already logged below.
+- Not logged elsewhere (made by Lovable, not a phone session): `8abd14c` applies the Jump In match settings change (0286) through 0287 — nothing left to Publish. `057fcad` bumps Lovable's build tool to 2.28.0. `b64974d` regenerates the route list for the new /pick-race screen. `32cc25a` fixes a type error in the Race to the 1.01 test that had made CI fail on the earlier Race commits; CI is green again.
+
 ## 2026-11-25 — Nightly check: 11-25 changes not logged below
 
 - All of the 11-25 feature work (Rebuild phases 1–4, Assistant GM, play calling 2.0, ratings packs v5–v7, Jump In steps 1–7 and every control/defense round, Jump In online + reconnect + in-app invites + room fixes, designed start screen, beta testers; Trades ESPN-style processing, stuck-trade recovery, picks in grades, Received/Sent, taxi swap; room grades; Trade Alert picks and dynasty grading) is logged in its own entries at the bottom of this file.
