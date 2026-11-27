@@ -197,3 +197,4 @@
 - Bot numbers after: 11 games 27.4 ppg vs 17.3, 67% completions, 6.9 YPA, 5.0 YPC, 3.2 sacks, 1.5 INT. By section (yards a play): short 7.6, medium 7.5, deep 8.6 (was 7.2 / 8.5 / 9.9), inside 6.3 (was 4.8), outside 7.4.
 
 Jump In stays behind the same gate as the rest of Rebuild; the mode's name in the app is "Jump In".
+- Feed health (Nov 27, 2026): event boards pass through event-feed-health.ts settleBoard (an event still "in" 36 h past its end is finished — stored copies survive empty feeds, so without this an ended tennis event stayed live forever); staleFeeds only counts details still live on their board (isRealStall). Live-data health pushes (live-stale, event-feeds-stale) must last SETTLE_MS (12 min) before sending; job failures push at once.
