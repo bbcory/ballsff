@@ -63,7 +63,7 @@ export async function computeRookieBases(leagueId: string, opts?: { championId?:
     import("./playoffs.server"),
   ]);
   const [built, { standings }, cfg, po] = await Promise.all([
-    buildSuperlativesInput(leagueId),
+    buildSuperlativesInput(leagueId, { lean: true }),
     getStandings(leagueId),
     playoffs.playoffConfig(leagueId),
     playoffs.getPlayoffs(leagueId).catch(() => null),

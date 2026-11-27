@@ -2673,3 +2673,8 @@ Cory: three drives is fine "but make it editable with a decent bit of settings a
 
 ## Nov 26 — Race to the 1.01: easier to find
 - New screen `routes/_league/pick-race.tsx` (/pick-race); League menu → Dynasty → "Race to the 1.01" (`league-menu.ts`, icon in `_league/route.tsx`); link row at the top of Standings; home card moved to right under the matchup hero and shows a one-line bar while loading or on error instead of nothing.
+
+## Nov 26 — Race to the 1.01 would not load: lighter server read
+- `superlatives.server.ts` `buildSuperlativesInput(leagueId, { lean })`: the rookie order and the race skip trade history, the draft what-if, pickups/drops and draft results. `rookie-order.server.ts` uses it (also speeds up Dynasty HQ's projected order and the commissioner Lineup watch).
+- `lineup.server.ts` `getScoreboard`: each team total now carries `best` (best possible lineup so far).
+- `dynasty.server.ts` `pickRace`: the live week is one read of the scoreboard's saved copy instead of pricing every roster in the same request. Cache key bumped to v2.

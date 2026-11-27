@@ -52,7 +52,13 @@ async function buildSuperlatives(leagueId: string): Promise<LeagueSuperlatives> 
  * Everything the season engines read, for every finished week (regular season
  * and playoffs). Shared by superlatives, Season Wrapped and Awards Night.
  */
-export async function buildSuperlativesInput(leagueId: string) {
+/**
+ * `lean` skips everything the awards need but season totals don't (trade history, the draft what-if, pickups and
+ * drops, draft results): the rookie order and the race tracker only read scores, lineups and player points, and
+ * the full build was slow enough to time out a cold request.
+ */
+export async function buildSuperlativesInput(leagueId: string, opts?: { lean?: boolean }) {
+  const lean = Boolean(opts?.lean);
   const db = await admin();
   const { season, week } = await currentWeek();
   const { leagueWeeks } = await import("./lineup.server");
@@ -60,13 +66,17 @@ export async function buildSuperlativesInput(leagueId: string) {
   const lastFinal = Math.min(await lastFinalWeek(leagueId, week), 18);
   const weeks = Array.from({ length: Math.max(0, lastFinal) }, (_, i) => i + 1);
   const settings = await getLeagueSettings(leagueId);
+  const leanTeams = async () => {
+    const { data } = await db.from("teams_v2").select("id, name, logo_url").eq("league_id", leagueId);
+    return { teams: (data ?? []).map((t) => ({ id: t.id, name: String(t.name ?? "").trim(), logo: (t as { logo_url?: string | null }).logo_url ?? null })), trades: [] } as unknown as Awaited<ReturnType<typeof buildTradeHistory>>;
+  };
   const [history, whatIf, { data: games }, { data: scores }, { data: lineups }, { data: picks }] = await Promise.all([
-    buildTradeHistory(leagueId),
-    buildDraftWhatIf(leagueId),
+    lean ? leanTeams() : buildTradeHistory(leagueId),
+    lean ? Promise.resolve({ results: [] } as unknown as Awaited<ReturnType<typeof buildDraftWhatIf>>) : buildDraftWhatIf(leagueId),
     db.from("schedule_matchups").select("week, home_team_id, away_team_id, is_playoff").eq("league_id", leagueId),
     db.from("team_week_scores").select("team_id, week, actual, projected").eq("league_id", leagueId),
     db.from("lineups").select("id, team_id, week").eq("league_id", leagueId).lte("week", lastFinal),
-    db.from("league_draft_results").select("team_id, player_id, round, overall_pick, player_name").eq("league_id", leagueId).eq("season", season),
+    lean ? Promise.resolve({ data: [] as { team_id: string; player_id: string; round: number; overall_pick: number; player_name: string }[] }) : db.from("league_draft_results").select("team_id, player_id, round, overall_pick, player_name").eq("league_id", leagueId).eq("season", season),
   ]);
   const slotRows: { lineup_id: string; player_id: string | null; slot_type: string }[] = [];
   for (const part of chunks((lineups ?? []).map((l) => l.id), 40)) {
@@ -83,7 +93,7 @@ export async function buildSuperlativesInput(leagueId: string) {
     (s.slot_type === "BN" ? e.bench : s.slot_type === "IR" ? e.ir : e.starters).push(s.player_id);
     lu.set(k, e);
   }
-  const { acq: acquisitions, drops } = await loadAcquisitions(leagueId, lastFinal, history.trades);
+  const { acq: acquisitions, drops } = lean ? { acq: [] as Acq[], drops: [] as Drop[] } : await loadAcquisitions(leagueId, lastFinal, history.trades);
   const ids = new Set<string>(slotRows.map((s) => s.player_id).filter((x): x is string => !!x));
   for (const d of drops) ids.add(d.playerId);
   for (const p of picks ?? []) if (p.player_id) ids.add(p.player_id);

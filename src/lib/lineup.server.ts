@@ -1183,8 +1183,11 @@ export async function getScoreboard(leagueId: string, week: number) {
     top: TopStarter[];
     lineup?: LineupMark[];
     bench?: number;
+    /** The most this roster could have scored so far this week (best lineup from starters + bench). Race to the 1.01 reads it. */
+    best?: number;
   }
   const totals = new Map<string, Total>();
+  const [leagueSlots, { optimalPoints }] = await Promise.all([loadLeagueSlots(leagueId).catch(() => [] as SlotDef[]), import("./superlatives")]);
   // Every started player, kept around so the board can rank the week's best.
   const performers: TopStarter[] = [];
   for (const t of teams ?? []) {
@@ -1199,17 +1202,23 @@ export async function getScoreboard(leagueId: string, week: number) {
     let inPlay = 0;
     const liveNow: { period: number; clock: string }[] = [];
     let bench = 0;
+    const pool: { position: string; pts: number }[] = [];
     const sideStarters: TopStarter[] = [];
     const marks: LineupMark[] = [];
     if (lineup) {
       for (const s of slotRows ?? []) {
         if (s.lineup_id !== lineup.id || !s.player_id) continue;
         if (s.slot_type === "BN" || s.slot_type === "IR") {
-          if (s.slot_type === "BN") bench += byId.get(s.player_id)?.points ?? 0;
+          const b = byId.get(s.player_id);
+          if (s.slot_type === "BN") {
+            bench += b?.points ?? 0;
+            if (b) pool.push({ position: b.position, pts: b.points });
+          }
           continue;
         }
         const p = byId.get(s.player_id);
         if (!p) continue;
+        pool.push({ position: p.position, pts: p.points });
         started = true;
         projected += p.projected;
         liveProjected += p.liveProjected;
@@ -1245,6 +1254,7 @@ export async function getScoreboard(leagueId: string, week: number) {
       top: sideStarters.slice(0, 3),
       lineup: marks,
       bench: round(bench),
+      best: round(Math.max(actual, leagueSlots.length ? optimalPoints(pool, leagueSlots) : actual)),
     });
   }
 

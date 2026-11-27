@@ -1095,7 +1095,7 @@ export async function pickRace(leagueId: string) {
   if ((await getSeasonStage(leagueId).catch(() => "in_season")) !== "in_season") return { enabled: false as const };
   const lineup = await import("./lineup.server");
   const [{ week, season }, { durableLab }, { buildPickRace }] = await Promise.all([lineup.leagueNow(leagueId), import("./lab-cache.server"), import("./pick-race")]);
-  const settled = await durableLab(`pickrace:v1:${leagueId}:${season}:${week}`, 20 * 60_000, 8 * 86_400_000, () => raceSettled(leagueId));
+  const settled = await durableLab(`pickrace:v2:${leagueId}:${season}:${week}`, 20 * 60_000, 8 * 86_400_000, () => raceSettled(leagueId));
 
   // Once the regular season is over (or the playoff field is seeded) the order comes from the finished results.
   const decided = settled.seeded || week > settled.regular || settled.playoffWeeks.includes(week);
@@ -1105,42 +1105,23 @@ export async function pickRace(leagueId: string) {
   let liveNow = false;
   let syncedAt: string | null = null;
   if (weekOpen && settled.teams.length) try {
-    const db = await admin();
-    const teamIds = settled.teams.map((t) => t.id);
-    // Pull the newest stats first (the same step the scoreboard takes), then read every roster's points.
-    const feed = await lineup.ensureWeekData(season, week).catch(() => null);
-    liveNow = Boolean(feed?.live);
-    syncedAt = feed?.lastSyncedAt ?? null;
-    const [rosters, { data: lineups }, { data: games }, settings, { optimalPoints }] = await Promise.all([
-      lineup.rosterWithPoints(leagueId, teamIds, season, week),
-      db.from("lineups").select("id, team_id").eq("league_id", leagueId).eq("week", week),
-      db.from("schedule_matchups").select("home_team_id, away_team_id, is_playoff").eq("league_id", leagueId).eq("week", week),
-      import("./engine.server").then((m) => m.getLeagueSettings(leagueId)),
-      import("./superlatives"),
-    ]);
-    const lineupTeam = new Map((lineups ?? []).map((l) => [l.id, l.team_id]));
-    const { data: seats } = lineupTeam.size ? await db.from("lineup_slots").select("lineup_id, player_id, slot_type").in("lineup_id", [...lineupTeam.keys()]) : { data: [] as { lineup_id: string; player_id: string | null; slot_type: string }[] };
-    const seated = new Map<string, { starters: string[]; pool: string[] }>();
-    for (const s of seats ?? []) {
-      const team = lineupTeam.get(s.lineup_id);
-      if (!team || !s.player_id || s.slot_type === "IR") continue;
-      const e = seated.get(team) ?? { starters: [], pool: [] };
-      e.pool.push(s.player_id);
-      if (s.slot_type !== "BN") e.starters.push(s.player_id);
-      seated.set(team, e);
-    }
+    // The week in progress comes from the league scoreboard's saved copy: the same numbers Scores shows, already
+    // kept current by the copy system, and one cheap read here. (Pricing every roster inside this request, on
+    // top of the season build, was too much for one call.)
+    const [{ sharedCopy }, { boardCopy }] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server")]);
+    const board = (await sharedCopy(await boardCopy(leagueId, week))) as unknown as {
+      live?: boolean; liveSyncedAt?: string | null;
+      teamTotals?: { id: string; actual?: number; best?: number }[];
+      games?: { isPlayoff?: boolean | null; home: { id: string }; away: { id: string } }[];
+    };
+    liveNow = Boolean(board.live);
+    syncedAt = board.liveSyncedAt ?? null;
     live = {};
-    for (const id of teamIds) {
-      const rows = rosters.get(id) ?? [];
-      const byId = new Map(rows.map((r) => [r.id, r]));
-      const seat = seated.get(id);
-      const pts = (pid: string) => Number(byId.get(pid)?.points ?? 0);
-      const pool = (seat?.pool ?? rows.map((r) => r.id)).filter((pid) => byId.has(pid));
-      const pf = (seat?.starters ?? []).reduce((sum, pid) => sum + pts(pid), 0);
-      const best = optimalPoints(pool.map((pid) => ({ position: byId.get(pid)?.position ?? "", pts: pts(pid) })), settings.slots);
-      live[id] = { pf: Math.round(pf * 100) / 100, best: Math.round(best * 100) / 100 };
+    for (const t of board.teamTotals ?? []) {
+      const pf = Number(t.actual ?? 0);
+      live[t.id] = { pf, best: Math.max(pf, Number(t.best ?? pf)) };
     }
-    liveGames = (games ?? []).filter((g) => !g.is_playoff).map((g) => ({ home: g.home_team_id, away: g.away_team_id }));
+    liveGames = (board.games ?? []).filter((g) => !g.isPlayoff).map((g) => ({ home: g.home.id, away: g.away.id }));
   } catch {
     // The live read failed: show the race through the last finished week rather than nothing.
     live = null;
