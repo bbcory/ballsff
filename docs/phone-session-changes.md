@@ -2678,3 +2678,6 @@ Cory: three drives is fine "but make it editable with a decent bit of settings a
 - `superlatives.server.ts` `buildSuperlativesInput(leagueId, { lean })`: the rookie order and the race skip trade history, the draft what-if, pickups/drops and draft results. `rookie-order.server.ts` uses it (also speeds up Dynasty HQ's projected order and the commissioner Lineup watch).
 - `lineup.server.ts` `getScoreboard`: each team total now carries `best` (best possible lineup so far).
 - `dynasty.server.ts` `pickRace`: the live week is one read of the scoreboard's saved copy instead of pricing every roster in the same request. Cache key bumped to v2.
+
+## Nov 26 — Race to the 1.01: no more waiting on "Adding up the season"
+- `dynasty.server.ts` `pickRace`: the exact season numbers build after the reply and are saved; until they exist the screen gets a quick version from the standings (`raceQuick`, `building: true`) and re-asks every 6 s. `rookie-order.server.ts`: waiver-level points (three weeks of every player's projections) are cached a day.

@@ -1084,6 +1084,34 @@ async function raceSettled(leagueId: string) {
   };
 }
 
+/** Builds of the exact numbers under way on this server (key → when it started), so one screen can't start ten. */
+const raceBuilds = new Map<string, number>();
+
+/**
+ * The race from numbers that are cheap to read: the standings and points scored in finished weeks. Shown only
+ * until the exact build exists. Records are exact; max potential points is stood in for by points scored.
+ */
+async function raceQuick(leagueId: string, rules: DynastyRules, week: number): Promise<Awaited<ReturnType<typeof raceSettled>>> {
+  const [{ getStandings, leagueWeeks }, playoffs] = await Promise.all([import("./lineup.server"), import("./playoffs.server")]);
+  const [{ standings }, cfg, regular] = await Promise.all([getStandings(leagueId), playoffs.playoffConfig(leagueId), leagueWeeks(leagueId)]);
+  const teams = (standings as { id: string; name: string; logo_url: string | null; wins: number; losses: number; ties: number; pointsFor: number }[]).map((t) => ({ id: t.id, name: t.name, logo: t.logo_url ?? null, wins: t.wins, losses: t.losses, ties: t.ties, pointsFor: t.pointsFor }));
+  const ids = teams.map((t) => t.id);
+  const playoffIds = ids.slice(0, cfg.teams);
+  return {
+    rule: rules.orderRule,
+    lotteryWeight: rules.lotteryWeight,
+    teams,
+    totals: Object.fromEntries(teams.map((t) => [t.id, { pf: t.pointsFor, maxPf: t.pointsFor, adjustedPf: t.pointsFor }])),
+    playoffIds,
+    order: rookieOrderBasis({ standings: ids, playoffTeamIds: playoffIds }),
+    lastFinal: Math.max(0, week - 1),
+    regular,
+    playoffWeeks: cfg.weeks,
+    seeded: false,
+    fromWeek: 1,
+  };
+}
+
 /**
  * Race to the first pick (pick-race.ts) for a football dynasty league: season numbers from finished weeks plus
  * what every roster has done so far this week, so the order is right as of the game on now.
@@ -1094,8 +1122,30 @@ export async function pickRace(leagueId: string) {
   // Nothing to race for between seasons: the order is already set from last season's finish.
   if ((await getSeasonStage(leagueId).catch(() => "in_season")) !== "in_season") return { enabled: false as const };
   const lineup = await import("./lineup.server");
-  const [{ week, season }, { durableLab }, { buildPickRace }] = await Promise.all([lineup.leagueNow(leagueId), import("./lab-cache.server"), import("./pick-race")]);
-  const settled = await durableLab(`pickrace:v2:${leagueId}:${season}:${week}`, 20 * 60_000, 8 * 86_400_000, () => raceSettled(leagueId));
+  const [{ week, season }, { buildPickRace }] = await Promise.all([lineup.leagueNow(leagueId), import("./pick-race")]);
+
+  // The exact season numbers (best possible lineup for every team, every week) take a while to add up the first
+  // time, so they are never built while someone waits. A saved build is used as is; when there is none (or it is
+  // old) it builds after the reply, and until it lands the screen gets the quick version below.
+  const key = `pickrace:v3:${leagueId}:${season}:${week}`;
+  const db0 = await admin();
+  const { data: saved } = await db0.from("lab_cache").select("payload, built_at").eq("key", key).maybeSingle();
+  const age = saved?.built_at ? Date.now() - new Date(saved.built_at).getTime() : Infinity;
+  const exact = (saved?.payload ?? null) as Awaited<ReturnType<typeof raceSettled>> | null;
+  if (!exact || age > 3 * 3_600_000) {
+    const startedAt = raceBuilds.get(key) ?? 0;
+    if (Date.now() - startedAt > 90_000) {
+      raceBuilds.set(key, Date.now());
+      const work = async () => {
+        const built = await raceSettled(leagueId);
+        await db0.from("lab_cache").upsert({ key, payload: built as never, built_at: new Date().toISOString() }, { onConflict: "key" });
+      };
+      const { runInBackground } = await import("./background.server");
+      if (!runInBackground(() => work().catch(() => raceBuilds.delete(key)))) void work().catch(() => raceBuilds.delete(key));
+    }
+  }
+  const building = !exact;
+  const settled = exact ?? (await raceQuick(leagueId, meta.rules, week));
 
   // Once the regular season is over (or the playoff field is seeded) the order comes from the finished results.
   const decided = settled.seeded || week > settled.regular || settled.playoffWeeks.includes(week);
@@ -1140,7 +1190,7 @@ export async function pickRace(leagueId: string) {
     fixedOrder: decided ? settled.order : null,
     fixedPlayoffIds: decided ? settled.playoffIds : null,
   });
-  return { enabled: true as const, ...race, week, decided, liveNow, syncedAt, classSeason: nextDraftClass(season, "in_season") };
+  return { enabled: true as const, ...race, week, decided, liveNow, syncedAt, building, classSeason: nextDraftClass(season, "in_season") };
 }
 
 export interface TaxiBoardPlayer {

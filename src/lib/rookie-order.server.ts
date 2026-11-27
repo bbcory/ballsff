@@ -86,7 +86,11 @@ export async function computeRookieBases(leagueId: string, opts?: { championId?:
   const lastWeek = regularWeeks.length ? Math.max(...regularWeeks) : 1;
   // Anti-tank safeguards: waiver level for spots nobody could fill, and the schedule for "didn't play".
   const [replacement, gameWeeks, { canonicalTeamCode }] = await Promise.all([
-    import("./trade-history.server").then((m) => m.leagueReplacement(leagueId, season, lastWeek)).catch(() => undefined),
+    // Waiver-level points per position scan three weeks of every player's projections: slow, and the answer only
+    // moves when a week finishes, so it is kept a day per league and week.
+    Promise.all([import("./trade-history.server"), import("./lab-cache.server")])
+      .then(([m, c]) => c.durableFeed(`replacement:v1:${leagueId}:${season}:${lastWeek}`, 24 * 3_600_000, 30 * 86_400_000, () => m.leagueReplacement(leagueId, season, lastWeek)))
+      .catch(() => undefined),
     teamGameWeeks(season).catch(() => new Set<string>()),
     import("./nfl-team-codes"),
   ]);

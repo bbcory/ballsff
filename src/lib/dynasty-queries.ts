@@ -90,6 +90,10 @@ export const pickRaceQuery = (leagueId: string | null) =>
     queryFn: () => getPickRace({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 20_000,
-    refetchInterval: (q) => ((q.state.data as { liveNow?: boolean } | undefined)?.liveNow ? 30_000 : 5 * 60_000),
+    // While the exact season numbers are still being added up on the server, check back every few seconds.
+    refetchInterval: (q) => {
+      const d = q.state.data as { liveNow?: boolean; building?: boolean } | undefined;
+      return d?.building ? 6_000 : d?.liveNow ? 30_000 : 5 * 60_000;
+    },
     refetchOnWindowFocus: true,
   });

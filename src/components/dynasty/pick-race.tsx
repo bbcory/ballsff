@@ -73,7 +73,7 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
             Couldn't load the race. <button type="button" className="font-semibold text-dynasty underline" onClick={() => void query.refetch()}>Try again</button>
           </p>
         ) : (
-          <p className="mt-1.5 text-xs text-muted-foreground">Adding up the season…</p>
+          <p className="mt-1.5 text-xs text-muted-foreground">Loading…</p>
         )}
       </section>
     );
@@ -109,6 +109,11 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
         </span>
       </header>
 
+      {data.building && (data.rule === "max_pf" || data.rule === "points") ? (
+        <p className="border-b border-border bg-surface-2 px-3 py-1.5 text-[11px] text-muted-foreground">
+          Quick view by points scored. {data.rule === "max_pf" ? "The exact max potential numbers are" : "The exact numbers are"} still adding up and will swap in on their own.
+        </p>
+      ) : null}
       {data.race.length === 0 ? (
         <p className="px-3 py-3 text-xs text-muted-foreground">Every team is in a playoff spot.</p>
       ) : (
