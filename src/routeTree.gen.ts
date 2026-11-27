@@ -66,6 +66,7 @@ import { Route as LeagueMockDraftRouteImport } from './routes/_league/mock-draft
 import { Route as LeagueMockRoomRouteImport } from './routes/_league/mock-room'
 import { Route as LeagueMyWeekRouteImport } from './routes/_league/my-week'
 import { Route as LeagueNbaRankBoardRouteImport } from './routes/_league/nba-rank-board'
+import { Route as LeaguePickRaceRouteImport } from './routes/_league/pick-race'
 import { Route as LeaguePlayersRouteImport } from './routes/_league/players'
 import { Route as LeaguePlayoffsRouteImport } from './routes/_league/playoffs'
 import { Route as LeaguePositionRanksRouteImport } from './routes/_league/position-ranks'
@@ -538,6 +539,11 @@ const LeagueMyWeekRoute = LeagueMyWeekRouteImport.update({
 const LeagueNbaRankBoardRoute = LeagueNbaRankBoardRouteImport.update({
   id: '/nba-rank-board',
   path: '/nba-rank-board',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeaguePickRaceRoute = LeaguePickRaceRouteImport.update({
+  id: '/pick-race',
+  path: '/pick-race',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeaguePlayersRoute = LeaguePlayersRouteImport.update({
@@ -1591,6 +1597,7 @@ export interface FileRoutesByFullPath {
   '/mock-room': typeof LeagueMockRoomRoute
   '/my-week': typeof LeagueMyWeekRoute
   '/nba-rank-board': typeof LeagueNbaRankBoardRoute
+  '/pick-race': typeof LeaguePickRaceRoute
   '/players': typeof LeaguePlayersRouteWithChildren
   '/playoffs': typeof LeaguePlayoffsRoute
   '/position-ranks': typeof LeaguePositionRanksRoute
@@ -1833,6 +1840,7 @@ export interface FileRoutesByTo {
   '/mock-room': typeof LeagueMockRoomRoute
   '/my-week': typeof LeagueMyWeekRoute
   '/nba-rank-board': typeof LeagueNbaRankBoardRoute
+  '/pick-race': typeof LeaguePickRaceRoute
   '/players': typeof LeaguePlayersRouteWithChildren
   '/playoffs': typeof LeaguePlayoffsRoute
   '/position-ranks': typeof LeaguePositionRanksRoute
@@ -2080,6 +2088,7 @@ export interface FileRoutesById {
   '/_league/mock-room': typeof LeagueMockRoomRoute
   '/_league/my-week': typeof LeagueMyWeekRoute
   '/_league/nba-rank-board': typeof LeagueNbaRankBoardRoute
+  '/_league/pick-race': typeof LeaguePickRaceRoute
   '/_league/players': typeof LeaguePlayersRouteWithChildren
   '/_league/playoffs': typeof LeaguePlayoffsRoute
   '/_league/position-ranks': typeof LeaguePositionRanksRoute
@@ -2330,6 +2339,7 @@ export interface FileRouteTypes {
     | '/mock-room'
     | '/my-week'
     | '/nba-rank-board'
+    | '/pick-race'
     | '/players'
     | '/playoffs'
     | '/position-ranks'
@@ -2572,6 +2582,7 @@ export interface FileRouteTypes {
     | '/mock-room'
     | '/my-week'
     | '/nba-rank-board'
+    | '/pick-race'
     | '/players'
     | '/playoffs'
     | '/position-ranks'
@@ -2818,6 +2829,7 @@ export interface FileRouteTypes {
     | '/_league/mock-room'
     | '/_league/my-week'
     | '/_league/nba-rank-board'
+    | '/_league/pick-race'
     | '/_league/players'
     | '/_league/playoffs'
     | '/_league/position-ranks'
@@ -3515,6 +3527,13 @@ declare module '@tanstack/react-router' {
       path: '/nba-rank-board'
       fullPath: '/nba-rank-board'
       preLoaderRoute: typeof LeagueNbaRankBoardRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/pick-race': {
+      id: '/_league/pick-race'
+      path: '/pick-race'
+      fullPath: '/pick-race'
+      preLoaderRoute: typeof LeaguePickRaceRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/players': {
@@ -4897,6 +4916,7 @@ interface LeagueRouteRouteChildren {
   LeagueMockRoomRoute: typeof LeagueMockRoomRoute
   LeagueMyWeekRoute: typeof LeagueMyWeekRoute
   LeagueNbaRankBoardRoute: typeof LeagueNbaRankBoardRoute
+  LeaguePickRaceRoute: typeof LeaguePickRaceRoute
   LeaguePlayersRoute: typeof LeaguePlayersRouteWithChildren
   LeaguePlayoffsRoute: typeof LeaguePlayoffsRoute
   LeaguePositionRanksRoute: typeof LeaguePositionRanksRoute
@@ -4987,6 +5007,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueMockRoomRoute: LeagueMockRoomRoute,
   LeagueMyWeekRoute: LeagueMyWeekRoute,
   LeagueNbaRankBoardRoute: LeagueNbaRankBoardRoute,
+  LeaguePickRaceRoute: LeaguePickRaceRoute,
   LeaguePlayersRoute: LeaguePlayersRouteWithChildren,
   LeaguePlayoffsRoute: LeaguePlayoffsRoute,
   LeaguePositionRanksRoute: LeaguePositionRanksRoute,
