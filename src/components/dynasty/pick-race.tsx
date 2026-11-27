@@ -1,0 +1,126 @@
+/**
+ * Race to the first pick (football dynasty): every team's standing for next year's rookie draft under the
+ * league's own order rule, updated as this week's scores come in. Logic is lib/pick-race.ts; this only draws it.
+ * `compact` is the league-home version: the top three, your team, and a link to the full race.
+ */
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { ArrowDown, ArrowUp, ChevronRight, Flag } from "lucide-react";
+
+import { TeamLogo } from "@/components/league/identity";
+import { pickRaceQuery } from "@/lib/dynasty-queries";
+import type { PickRaceRow } from "@/lib/pick-race";
+
+const slot = (pick: number) => `1.${String(pick).padStart(2, "0")}`;
+
+function Move({ n }: { n: number }) {
+  if (!n) return null;
+  const up = n > 0;
+  return (
+    <span className={`inline-flex items-center text-[10px] font-bold ${up ? "text-success" : "text-destructive"}`} aria-label={up ? `Up ${n} this week` : `Down ${-n} this week`}>
+      {up ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
+      {Math.abs(n)}
+    </span>
+  );
+}
+
+function Row({ r, mine, lead }: { r: PickRaceRow; mine: boolean; lead: boolean }) {
+  return (
+    <li>
+      <Link
+        to="/roster"
+        search={{ team: r.teamId } as never}
+        className={`grid grid-cols-[2.5rem_1.75rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 active:bg-surface-2 ${mine ? "bg-primary/10" : ""}`}
+      >
+        <span className={`num text-[13px] font-bold ${lead ? "text-dynasty" : "text-muted-foreground"}`}>{slot(r.pick)}</span>
+        <TeamLogo name={r.name} path={r.logo} size={28} />
+        <span className="min-w-0">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-[13px] font-semibold">{r.name}</span>
+            {mine ? <span className="shrink-0 rounded bg-primary/20 px-1 text-[9px] font-bold uppercase text-primary">You</span> : null}
+            <Move n={r.move} />
+          </span>
+          <span className="block truncate text-[11px] text-muted-foreground">
+            {r.inPlayoffSpot
+              ? `${r.record} · would pick ${r.ifOut ? slot(r.ifOut) : "earlier"} if they miss`
+              : [r.value === r.record ? null : r.record, r.liveAdd !== null ? `+${r.liveAdd.toFixed(1)} this week` : null, r.odds !== null ? `${r.odds}% at the first pick` : null].filter(Boolean).join(" · ") || " "}
+          </span>
+        </span>
+        <span className="text-right">
+          <span className="num block text-[13px] font-bold">{r.value}</span>
+          <span className="num block text-[10px] text-muted-foreground">{r.inPlayoffSpot ? "" : lead ? "leads" : r.gap}</span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: string | null; myTeamId: string | null; compact?: boolean }) {
+  const { data } = useQuery(pickRaceQuery(leagueId));
+  const [how, setHow] = useState(false);
+  if (!data?.enabled || data.race.length + data.playoff.length === 0) return null;
+  const all = [...data.race, ...data.playoff];
+  const mine = all.find((r) => r.teamId === myTeamId) ?? null;
+  const shown = compact ? [...data.race.slice(0, 3), ...(mine && !data.race.slice(0, 3).includes(mine) ? [mine] : [])] : data.race;
+  const status = data.decided ? "Regular season is over" : data.liveNow ? "Live" : data.live ? `Through Week ${data.week} so far` : `Through Week ${Math.max(0, data.week - 1)}`;
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-dynasty/30 bg-card">
+      <header className="flex items-center gap-2 border-b border-border px-3 py-2.5">
+        <Flag className="h-4 w-4 shrink-0 text-dynasty" />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-sm font-bold">Race to the 1.01</h2>
+          <p className="truncate text-[11px] text-muted-foreground">{data.classSeason} rookie draft · {data.basis}</p>
+        </div>
+        <span className={`flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${data.liveNow ? "border-destructive/50 text-destructive" : "border-border text-muted-foreground"}`}>
+          {data.liveNow ? <span className="bb-pulse h-1.5 w-1.5 rounded-full bg-destructive" /> : null}
+          {status}
+        </span>
+      </header>
+
+      {data.race.length === 0 ? (
+        <p className="px-3 py-3 text-xs text-muted-foreground">Every team is in a playoff spot.</p>
+      ) : (
+        <ul className="divide-y divide-border/60">
+          {shown.map((r) => <Row key={r.teamId} r={r} mine={r.teamId === myTeamId} lead={r.pick === 1} />)}
+        </ul>
+      )}
+
+      {compact ? (
+        <Link to="/dynasty" search={{ tab: "rookies" } as never} className="flex items-center justify-between border-t border-border px-3 py-2.5 text-xs font-semibold text-dynasty active:bg-surface-2">
+          Full race, every team <ChevronRight className="h-4 w-4" />
+        </Link>
+      ) : (
+        <>
+          {data.playoff.length > 0 && (
+            <>
+              <h3 className="border-y border-border bg-surface-2 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                {data.decided ? "Playoff teams · pick by how they finish" : "In a playoff spot right now · they pick after the race"}
+              </h3>
+              <ul className="divide-y divide-border/60">
+                {data.playoff.map((r) => <Row key={r.teamId} r={r} mine={r.teamId === myTeamId} lead={false} />)}
+              </ul>
+            </>
+          )}
+          <button type="button" onClick={() => setHow(!how)} className="flex w-full items-center justify-between border-t border-border px-3 py-2.5 text-left text-xs font-semibold active:bg-surface-2" aria-expanded={how}>
+            How it's decided <ChevronRight className={`h-4 w-4 transition-transform ${how ? "rotate-90" : ""}`} />
+          </button>
+          {how && (
+            <div className="space-y-1.5 px-3 pb-3 text-[11px] leading-4 text-muted-foreground">
+              <p>{data.how}</p>
+              {data.decided ? (
+                <p>The regular season is over, so the teams that missed the playoffs are locked in this order.</p>
+              ) : (
+                <>
+                  <p>Teams outside the playoff spots pick first, in this order. Teams in a playoff spot pick after them by how they finish, and each one shows the pick it would hold if it dropped out today.</p>
+                  <p>This week's scores count as they stand right now and the list refreshes on its own while games are on. Arrows show spots gained or lost since the week began.</p>
+                </>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

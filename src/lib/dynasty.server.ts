@@ -1061,6 +1061,102 @@ export async function listTaxi(leagueId: string) {
   });
 }
 
+/* ---------------- Race to the first pick ---------------- */
+
+/** Everything about the race that only changes when a week finishes. Cached; the live week is added on every read. */
+async function raceSettled(leagueId: string) {
+  const { rules } = await leagueMeta(leagueId);
+  const [{ computeRookieBases }, { getStandings }] = await Promise.all([import("./rookie-order.server"), import("./lineup.server")]);
+  const [bases, { standings }] = await Promise.all([computeRookieBases(leagueId), getStandings(leagueId)]);
+  const byRule = rules.orderRule === "max_pf" ? bases.maxPfBasis : rules.orderRule === "points" ? bases.pointsBasis : rules.orderRule === "toilet_bowl" ? bases.toiletBasis : bases.standingsBasis;
+  return {
+    rule: rules.orderRule,
+    lotteryWeight: rules.lotteryWeight,
+    teams: (standings as { id: string; name: string; logo_url: string | null; wins: number; losses: number; ties: number; pointsFor: number }[]).map((t) => ({ id: t.id, name: t.name, logo: t.logo_url ?? null, wins: t.wins, losses: t.losses, ties: t.ties, pointsFor: t.pointsFor })),
+    totals: bases.totals,
+    playoffIds: bases.playoffIds,
+    order: byRule,
+    lastFinal: bases.lastFinal,
+    regular: bases.regular,
+    playoffWeeks: bases.playoffWeeks,
+    seeded: bases.seeded,
+    fromWeek: bases.fromWeek,
+  };
+}
+
+/**
+ * Race to the first pick (pick-race.ts) for a football dynasty league: season numbers from finished weeks plus
+ * what every roster has done so far this week, so the order is right as of the game on now.
+ */
+export async function pickRace(leagueId: string) {
+  const meta = await leagueMeta(leagueId);
+  if (!isDynastyFormat(meta.format)) return { enabled: false as const };
+  // Nothing to race for between seasons: the order is already set from last season's finish.
+  if ((await getSeasonStage(leagueId).catch(() => "in_season")) !== "in_season") return { enabled: false as const };
+  const lineup = await import("./lineup.server");
+  const [{ week, season }, { durableLab }, { buildPickRace }] = await Promise.all([lineup.leagueNow(leagueId), import("./lab-cache.server"), import("./pick-race")]);
+  const settled = await durableLab(`pickrace:v1:${leagueId}:${season}:${week}`, 20 * 60_000, 8 * 86_400_000, () => raceSettled(leagueId));
+
+  // Once the regular season is over (or the playoff field is seeded) the order comes from the finished results.
+  const decided = settled.seeded || week > settled.regular || settled.playoffWeeks.includes(week);
+  const weekOpen = !decided && week > settled.lastFinal && week >= settled.fromWeek;
+  let live: Record<string, { pf: number; best: number }> | null = null;
+  let liveGames: { home: string; away: string }[] = [];
+  let liveNow = false;
+  let syncedAt: string | null = null;
+  if (weekOpen && settled.teams.length) {
+    const db = await admin();
+    const teamIds = settled.teams.map((t) => t.id);
+    // Pull the newest stats first (the same step the scoreboard takes), then read every roster's points.
+    const feed = await lineup.ensureWeekData(season, week).catch(() => null);
+    liveNow = Boolean(feed?.live);
+    syncedAt = feed?.lastSyncedAt ?? null;
+    const [rosters, { data: lineups }, { data: games }, settings, { optimalPoints }] = await Promise.all([
+      lineup.rosterWithPoints(leagueId, teamIds, season, week),
+      db.from("lineups").select("id, team_id").eq("league_id", leagueId).eq("week", week),
+      db.from("schedule_matchups").select("home_team_id, away_team_id, is_playoff").eq("league_id", leagueId).eq("week", week),
+      import("./engine.server").then((m) => m.getLeagueSettings(leagueId)),
+      import("./superlatives"),
+    ]);
+    const lineupTeam = new Map((lineups ?? []).map((l) => [l.id, l.team_id]));
+    const { data: seats } = lineupTeam.size ? await db.from("lineup_slots").select("lineup_id, player_id, slot_type").in("lineup_id", [...lineupTeam.keys()]) : { data: [] as { lineup_id: string; player_id: string | null; slot_type: string }[] };
+    const seated = new Map<string, { starters: string[]; pool: string[] }>();
+    for (const s of seats ?? []) {
+      const team = lineupTeam.get(s.lineup_id);
+      if (!team || !s.player_id || s.slot_type === "IR") continue;
+      const e = seated.get(team) ?? { starters: [], pool: [] };
+      e.pool.push(s.player_id);
+      if (s.slot_type !== "BN") e.starters.push(s.player_id);
+      seated.set(team, e);
+    }
+    live = {};
+    for (const id of teamIds) {
+      const rows = rosters.get(id) ?? [];
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      const seat = seated.get(id);
+      const pts = (pid: string) => Number(byId.get(pid)?.points ?? 0);
+      const pool = (seat?.pool ?? rows.map((r) => r.id)).filter((pid) => byId.has(pid));
+      const pf = (seat?.starters ?? []).reduce((sum, pid) => sum + pts(pid), 0);
+      const best = optimalPoints(pool.map((pid) => ({ position: byId.get(pid)?.position ?? "", pts: pts(pid) })), settings.slots);
+      live[id] = { pf: Math.round(pf * 100) / 100, best: Math.round(best * 100) / 100 };
+    }
+    liveGames = (games ?? []).filter((g) => !g.is_playoff).map((g) => ({ home: g.home_team_id, away: g.away_team_id }));
+  }
+
+  const race = buildPickRace({
+    rule: settled.rule,
+    teams: settled.teams,
+    playoffTeams: settled.playoffIds.length,
+    totals: settled.totals,
+    live,
+    liveGames,
+    lotteryWeight: settled.lotteryWeight,
+    fixedOrder: decided ? settled.order : null,
+    fixedPlayoffIds: decided ? settled.playoffIds : null,
+  });
+  return { enabled: true as const, ...race, week, decided, liveNow, syncedAt, classSeason: nextDraftClass(season, "in_season") };
+}
+
 export interface TaxiBoardPlayer {
   playerId: string;
   name: string;

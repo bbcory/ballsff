@@ -23,6 +23,13 @@ export interface RookieBases {
   flags: Record<string, LineupFlag[]>;
   /** Names of the players in `flags`. */
   flagNames: Record<string, string>;
+  /** Each team's season numbers over the finished regular-season weeks (the race tracker shows them). */
+  totals: Record<string, { pf: number; maxPf: number; adjustedPf: number }>;
+  /** Last finished week, last regular-season week, the playoff weeks, and whether the playoff field is seeded yet. */
+  lastFinal: number;
+  regular: number;
+  playoffWeeks: number[];
+  seeded: boolean;
 }
 
 /** NFL team + week pairs that had a game this season (codes canonical). Empty when the schedule isn't stored. */
@@ -61,7 +68,7 @@ export async function computeRookieBases(leagueId: string, opts?: { championId?:
     playoffs.playoffConfig(leagueId),
     playoffs.getPlayoffs(leagueId).catch(() => null),
   ]);
-  const { input, season, regular } = built;
+  const { input, season, regular, lastFinal } = built;
   const ids = (standings as { id: string }[]).map((t) => t.id);
   const champSeeds = (po?.seeds ?? []).filter((s) => s.bracket === "championship").sort((a, b) => a.seed - b.seed).map((s) => s.teamId);
   const playoffIds = champSeeds.length ? champSeeds : ids.slice(0, cfg.teams);
@@ -119,6 +126,11 @@ export async function computeRookieBases(leagueId: string, opts?: { championId?:
     fromWeek,
     flags: Object.fromEntries([...totals].map(([id, t]) => [id, t.flags])),
     flagNames: Object.fromEntries([...totals.values()].flatMap((t) => t.flags).flatMap((f) => ("playerId" in f ? [[f.playerId, input.facts.get(f.playerId)?.name ?? "Unknown player"]] : []))),
+    totals: Object.fromEntries([...totals].map(([id, t]) => [id, { pf: t.pf, maxPf: t.maxPf, adjustedPf: t.adjustedPf }])),
+    lastFinal,
+    regular,
+    playoffWeeks: cfg.weeks,
+    seeded: champSeeds.length > 0,
   };
 }
 

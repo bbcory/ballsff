@@ -2661,3 +2661,8 @@ Cory: three drives is fine "but make it editable with a decent bit of settings a
 - `dynasty.server.ts` `taxiBoard`, `dynasty.functions.ts` `getTaxiBoard`, `dynasty-queries.ts` `taxiBoardQuery`.
 - `components/league/my-team/taxi-squad.tsx` rewritten: section under the bench, Taxi button in the action row, graded sheet. `move-sheet.tsx`: Send to taxi squad / Swap with a taxi player from any lineup player. `routes/_league/roster.tsx` wiring; works on other teams (view only).
 - `whats-new.ts` line added. No database change, nothing to Publish. Not run against the live database from this session.
+
+## Nov 26 — Dynasty: Race to the 1.01 tracker (live)
+- New `lib/pick-race.ts` (+ test) and `components/dynasty/pick-race.tsx`; `dynasty.server.ts` `pickRace`, `dynasty.functions.ts` `getPickRace`, `dynasty-queries.ts` `pickRaceQuery`; `rookie-order.server.ts` `computeRookieBases` returns season totals.
+- Shown on Dynasty HQ → Rookies (every team) and compact on league home. Counts the week in progress from live scores; refreshes every 30 s while games are on.
+- `whats-new.ts` line added. No database change, nothing to Publish. Not run against the live database from this session.

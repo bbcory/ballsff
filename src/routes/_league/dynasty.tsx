@@ -1,4 +1,5 @@
 import { DynastyRankingsTab, DynastyReportCard, ProjectedRookieOrder } from "@/components/dynasty/dynasty-rankings";
+import { PickRace } from "@/components/dynasty/pick-race";
 import { DynastyForecastTab } from "@/components/dynasty/dynasty-forecast";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
@@ -268,6 +269,7 @@ function FootballDynastyPage() {
       {tab === "Picks" && <PicksTab picks={data.picks} teamName={teamName} teamAbbr={teamAbbr} season={nextClass} />}
       {tab === "Rookies" && (
         <div className="space-y-3">
+          <PickRace leagueId={leagueId} myTeamId={data.myTeamId} />
           <ProjectedRookieOrder picks={data.picks} season={nextClass} teamName={teamName} teamAbbr={teamAbbr} myTeamId={data.myTeamId} teamCount={Math.max(2, teams.length)} />
           <RookiesTab leagueId={leagueId} season={nextClass} teamName={teamName} myTeamId={data.myTeamId} />
         </div>

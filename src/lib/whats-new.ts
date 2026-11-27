@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Race to the 1.01 (dynasty football): see who leads the race for next year's first rookie pick under your league's own rule, with every team listed. It counts this week's scores as they come in, shows the gap to the leader and who moved, and tells you where each playoff team would pick if it dropped out | /dynasty?tab=rookies",
   "Taxi squad on My Team (dynasty football): it now sits right under your bench with a Taxi button up top. Every stashed player gets a Taxi Grade for how good a stash he is (upside, time left, and whether he'd already start for you). Tap any player in your lineup to send him to the taxi squad or swap him with someone on it, and open any other team to see theirs | /roster",
   "Make room in one move (football): when you add or claim a player, drop players, move injured players to IR and stash young players on the taxi squad all at once, and send a rookie straight to your taxi squad. The app checks your roster as it ends up, not each step | /players",
   "Matchups now fit every starter on the first screen, and player cards open faster with a new game log (chart, stat lines, results) and a fuller schedule | /scores",

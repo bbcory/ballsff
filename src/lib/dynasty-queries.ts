@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getTaxiBoard } from "./dynasty.functions";
+import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getTaxiBoard } from "./dynasty.functions";
 
 export const dynastyOverviewQuery = (leagueId: string | null) =>
   queryOptions({
@@ -81,4 +81,15 @@ export const taxiBoardQuery = (leagueId: string | null, teamId: string | null, e
     queryFn: () => getTaxiBoard({ data: { leagueId: leagueId!, teamId: teamId! } }),
     enabled: enabled && Boolean(leagueId) && Boolean(teamId),
     staleTime: 60_000,
+  });
+
+/** Race to the first pick. Asks again every 30 s while games are on, every 5 min otherwise. */
+export const pickRaceQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "pick-race", leagueId],
+    queryFn: () => getPickRace({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 20_000,
+    refetchInterval: (q) => ((q.state.data as { liveNow?: boolean } | undefined)?.liveNow ? 30_000 : 5 * 60_000),
+    refetchOnWindowFocus: true,
   });

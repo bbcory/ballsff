@@ -11,6 +11,7 @@ import { claimFantasyRewards } from "@/lib/points.functions";
 import { OffseasonCard } from "@/components/league/home/offseason-card";
 import { MyInjuriesCard } from "@/components/status/my-injuries-card";
 import { DynastyHomeCard } from "@/components/dynasty/dynasty-rankings";
+import { PickRace } from "@/components/dynasty/pick-race";
 import { ProjectionMovesHomeCard, ProjectionMovesSheet } from "@/components/league/projection-moves";
 import { PlayoffLeagueCard } from "@/components/league/playoff-league-card";
 import { PlayoffBracket } from "@/components/league/playoff-bracket";
@@ -131,6 +132,7 @@ function FootballDashboard() {
       {isDailySport(sport) && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
       {activeLeague?.isDynasty && activeLeagueId && <DraftDeskCard leagueId={activeLeagueId} sport={sport} />}
       {activeLeague?.isDynasty && !isDailySport(sport) && <DynastyHomeCard leagueId={activeLeagueId} />}
+      {activeLeague?.isDynasty && !isDailySport(sport) && <PickRace leagueId={activeLeagueId} myTeamId={activeLeague?.myTeamId ?? null} compact />}
       {activeLeague?.isDynasty && isDailySport(sport) && <DailyDynastyHomeCard leagueId={activeLeagueId} />}
       <MyInjuriesCard sport={sport} />
       <TradeOffersStrip leagueId={activeLeagueId} />

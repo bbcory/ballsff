@@ -184,6 +184,15 @@ export const movePickAsset = createServerFn({ method: "POST" })
     return assignPick(data.leagueId, data.pickId, data.toTeamId);
   });
 
+/** Race to the first pick: every team's standing for next year's rookie draft, live. Any league member. */
+export const getPickRace = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    return (await import("./dynasty.server")).pickRace(data.leagueId);
+  });
+
 /** A team's taxi squad with Taxi Grades (football). Any league member can look at any team's; only its manager gets `mine`. */
 export const getTaxiBoard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
