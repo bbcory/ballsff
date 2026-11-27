@@ -14,6 +14,8 @@ import { pickRaceQuery } from "@/lib/dynasty-queries";
 import type { PickRaceRow } from "@/lib/pick-race";
 
 const slot = (pick: number) => `1.${String(pick).padStart(2, "0")}`;
+/** A chance as text: never "0%" for something that can still happen, never "100%" for something that isn't locked. */
+const pct = (v: number) => (v <= 0 ? "0%" : v < 1 ? "<1%" : v > 99 && v < 100 ? ">99%" : `${Math.round(v)}%`);
 
 function Move({ n }: { n: number }) {
   if (!n) return null;
@@ -44,13 +46,22 @@ function Row({ r, mine, lead }: { r: PickRaceRow; mine: boolean; lead: boolean }
           </span>
           <span className="block truncate text-[11px] text-muted-foreground">
             {r.inPlayoffSpot
-              ? `${r.record} · would pick ${r.ifOut ? slot(r.ifOut) : "earlier"} if they miss`
-              : [r.value === r.record ? null : r.record, r.liveAdd !== null ? `+${r.liveAdd.toFixed(1)} this week` : null, r.odds !== null ? `${r.odds}% at the first pick` : null].filter(Boolean).join(" · ") || " "}
+              ? [r.record, r.miss !== null && r.miss >= 0.5 ? `${pct(r.miss)} to miss the playoffs` : `would pick ${r.ifOut ? slot(r.ifOut) : "earlier"} if they miss`].join(" · ")
+              : [r.value === r.record || r.liveAdd !== null ? null : r.record, r.liveAdd !== null ? `+${r.liveAdd.toFixed(1)} this week` : null, r.left !== null ? (r.left > 0 ? `${r.left} left` : "week done") : null].filter(Boolean).join(" · ") || "\u00a0"}
           </span>
         </span>
         <span className="text-right">
-          <span className="num block text-[13px] font-bold">{r.value}</span>
-          <span className="num block text-[10px] text-muted-foreground">{r.inPlayoffSpot ? "" : lead ? "leads" : r.gap}</span>
+          {r.first !== null ? (
+            <>
+              <span className={`num block text-[15px] font-bold leading-5 ${r.first >= 25 ? "text-dynasty" : ""}`}>{pct(r.first)}</span>
+              <span className="num block text-[10px] text-muted-foreground">{r.value}</span>
+            </>
+          ) : (
+            <>
+              <span className="num block text-[13px] font-bold">{r.value}</span>
+              <span className="num block text-[10px] text-muted-foreground">{r.inPlayoffSpot ? "" : lead ? "leads" : r.gap}</span>
+            </>
+          )}
         </span>
       </Link>
     </li>
@@ -93,6 +104,7 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
   const all = [...data.race, ...data.playoff];
   const mine = all.find((r) => r.teamId === myTeamId) ?? null;
   const shown = compact ? [...data.race.slice(0, 3), ...(mine && !data.race.slice(0, 3).includes(mine) ? [mine] : [])] : data.race;
+  const hasOdds = all.some((r) => r.first !== null);
   const status = data.decided ? "Regular season is over" : data.liveNow ? "Live" : data.live ? `Through Week ${data.week} so far` : `Through Week ${Math.max(0, data.week - 1)}`;
 
   return (
@@ -113,6 +125,12 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
         <p className="border-b border-border bg-surface-2 px-3 py-1.5 text-[11px] text-muted-foreground">
           Quick view by points scored. {data.rule === "max_pf" ? "The exact max potential numbers are" : "The exact numbers are"} still adding up and will swap in on their own.
         </p>
+      ) : null}
+      {hasOdds ? (
+        <div className="flex items-center justify-between border-b border-border px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <span>Standing right now</span>
+          <span>Chance at the 1.01</span>
+        </div>
       ) : null}
       {data.race.length === 0 ? (
         <p className="px-3 py-3 text-xs text-muted-foreground">Every team is in a playoff spot.</p>
@@ -162,6 +180,7 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
                 <>
                   <p>Teams outside the playoff spots pick first, in this order. Teams in a playoff spot pick after them by how they finish, and each one shows the pick it would hold if it dropped out today.</p>
                   <p>This week's scores count as they stand right now and the list refreshes on its own while games are on. Arrows show spots gained or lost since the week began.</p>
+                  <p><span className="font-semibold text-foreground">Chance at the 1.01.</span> The standing only counts what's been scored, so a team whose players are done looks further along than one with six still to play. The chance fixes that: the rest of the season is played out 3,000 times. Each run finishes this week from every roster's projections for the players still to play, then plays every remaining week on the real schedule. A roster's expected week is half its season average and half what today's roster projects, so injuries and players coming back count. Each run settles who makes the playoffs and orders the rest by your league's rule.</p>
                 </>
               )}
             </div>

@@ -1150,7 +1150,9 @@ export async function pickRace(leagueId: string) {
   // Once the regular season is over (or the playoff field is seeded) the order comes from the finished results.
   const decided = settled.seeded || week > settled.regular || settled.playoffWeeks.includes(week);
   const weekOpen = !decided && week > settled.lastFinal && week >= settled.fromWeek;
-  let live: Record<string, { pf: number; best: number }> | null = null;
+  let live: Record<string, { pf: number; best: number; projPf?: number; projBest?: number; left?: number }> | null = null;
+  // What each roster is projected at this week before anything is played: today's roster, injuries included.
+  const pre: Record<string, { pf: number; best: number }> = {};
   let liveGames: { home: string; away: string }[] = [];
   let liveNow = false;
   let syncedAt: string | null = null;
@@ -1161,7 +1163,7 @@ export async function pickRace(leagueId: string) {
     const [{ sharedCopy }, { boardCopy }] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server")]);
     const board = (await sharedCopy(await boardCopy(leagueId, week))) as unknown as {
       live?: boolean; liveSyncedAt?: string | null;
-      teamTotals?: { id: string; actual?: number; best?: number }[];
+      teamTotals?: { id: string; actual?: number; best?: number; liveProjected?: number; projected?: number; bestLive?: number; bestPre?: number; yetToPlay?: number; inPlay?: number }[];
       games?: { isPlayoff?: boolean | null; home: { id: string }; away: { id: string } }[];
     };
     liveNow = Boolean(board.live);
@@ -1169,7 +1171,11 @@ export async function pickRace(leagueId: string) {
     live = {};
     for (const t of board.teamTotals ?? []) {
       const pf = Number(t.actual ?? 0);
-      live[t.id] = { pf, best: Math.max(pf, Number(t.best ?? pf)) };
+      const best = Math.max(pf, Number(t.best ?? pf));
+      const projPf = Math.max(pf, Number(t.liveProjected ?? pf));
+      live[t.id] = { pf, best, projPf, projBest: Math.max(best, projPf, Number(t.bestLive ?? projPf)), left: Number(t.yetToPlay ?? 0) + Number(t.inPlay ?? 0) };
+      const prePf = Number(t.projected ?? 0);
+      if (prePf > 0) pre[t.id] = { pf: prePf, best: Math.max(prePf, Number(t.bestPre ?? prePf)) };
     }
     liveGames = (board.games ?? []).filter((g) => !g.isPlayoff).map((g) => ({ home: g.home.id, away: g.away.id }));
   } catch {
@@ -1177,6 +1183,44 @@ export async function pickRace(leagueId: string) {
     live = null;
     liveGames = [];
     liveNow = false;
+  }
+
+  // Odds: play the rest of the regular season out. Skipped once the order is decided.
+  let sim: Record<string, { first: number; top3: number; miss: number; avgPick: number }> | null = null;
+  if (!decided && settled.teams.length) try {
+    const { simulatePickRace, seedFrom } = await import("./pick-race");
+    const db = await admin();
+    const { data: ahead } = await db.from("schedule_matchups").select("week, home_team_id, away_team_id, is_playoff").eq("league_id", leagueId).gt("week", live ? week : week - 1).lte("week", settled.regular);
+    const byWeek = new Map<number, { home: string; away: string }[]>();
+    for (const g of ahead ?? []) {
+      if (g.is_playoff || settled.playoffWeeks.includes(g.week)) continue;
+      (byWeek.get(g.week) ?? byWeek.set(g.week, []).get(g.week)!).push({ home: g.home_team_id, away: g.away_team_id });
+    }
+    // A roster's expected week from here on: half what it has averaged this season, half what today's roster is
+    // projected at (so a team that just lost its quarterback, or just got one back, is judged on who it has now).
+    const played = Math.max(1, settled.lastFinal - Math.max(1, settled.fromWeek) + 1);
+    const mu: Record<string, { pf: number; best: number }> = {};
+    for (const t of settled.teams) {
+      const tot = settled.totals[t.id] ?? { pf: t.pointsFor, maxPf: t.pointsFor, adjustedPf: t.pointsFor };
+      const avg = { pf: tot.pf / played, best: Math.max(tot.maxPf, tot.pf) / played };
+      const now = pre[t.id];
+      mu[t.id] = now && avg.pf > 0 ? { pf: (avg.pf + now.pf) / 2, best: (avg.best + now.best) / 2 } : now ?? (avg.pf > 0 ? avg : { pf: 100, best: 115 });
+    }
+    sim = simulatePickRace({
+      rule: settled.rule,
+      teams: settled.teams,
+      playoffTeams: settled.playoffIds.length,
+      totals: settled.totals,
+      live,
+      liveGames,
+      futureWeeks: [...byWeek.keys()].sort((a, b) => a - b).map((w) => byWeek.get(w)!),
+      mu,
+      lotteryWeight: settled.lotteryWeight,
+      playoffRounds: settled.playoffWeeks.length,
+      seed: seedFrom(`${leagueId}:${season}:${week}`),
+    });
+  } catch {
+    sim = null;
   }
 
   const race = buildPickRace({
@@ -1189,6 +1233,7 @@ export async function pickRace(leagueId: string) {
     lotteryWeight: settled.lotteryWeight,
     fixedOrder: decided ? settled.order : null,
     fixedPlayoffIds: decided ? settled.playoffIds : null,
+    sim,
   });
   return { enabled: true as const, ...race, week, decided, liveNow, syncedAt, building, classSeason: nextDraftClass(season, "in_season") };
 }

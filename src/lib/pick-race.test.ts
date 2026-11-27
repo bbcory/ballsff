@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildPickRace, provisionalStandings, type PickRaceInput, type RaceTeam } from "./pick-race";
+import { buildPickRace, provisionalStandings, seedFrom, simulatePickRace, type PickRaceInput, type RaceOddsInput, type RaceTeam } from "./pick-race";
 
 const team = (id: string, wins: number, losses: number, pointsFor: number): RaceTeam => ({ id, name: `Team ${id}`, logo: null, wins, losses, ties: 0, pointsFor });
 // Best first. A–D hold the four playoff spots.
@@ -83,5 +83,56 @@ describe("race to the first pick", () => {
   it("provisional standings ignore games nobody has played in", () => {
     const same = provisionalStandings(teams, Object.fromEntries(teams.map((t) => [t.id, { pf: 0, best: 0 }])), [{ home: "A", away: "H" }]);
     expect(same.map((t) => `${t.id}${t.wins}`)).toEqual(teams.map((t) => `${t.id}${t.wins}`));
+  });
+});
+describe("odds for the first pick", () => {
+  const mu = Object.fromEntries(teams.map((t, i) => [t.id, { pf: 130 - i * 6, best: 150 - i * 6 }]));
+  const games = [{ home: "A", away: "H" }, { home: "B", away: "G" }, { home: "C", away: "F" }, { home: "D", away: "E" }];
+  const sim: RaceOddsInput = { rule: "max_pf", teams, playoffTeams: 4, totals, live: null, liveGames: [], futureWeeks: [games, games], mu, lotteryWeight: 3, playoffRounds: 2, seed: seedFrom("league:12"), sims: 2000 };
+
+  it("chances add up and the current leader with the weakest roster is the favorite", () => {
+    const o = simulatePickRace(sim);
+    expect(Object.values(o).reduce((s, x) => s + x.first, 0)).toBeCloseTo(100, 0);
+    const fav = Object.entries(o).sort((a, b) => b[1].first - a[1].first)[0]![0];
+    expect(fav).toBe("H");
+    expect(o.H!.first).toBeGreaterThan(50);
+    // A team with a playoff spot locked up has no shot.
+    expect(o.A!.first).toBe(0);
+    expect(o.A!.miss).toBe(0);
+    expect(o.H!.avgPick).toBeLessThan(o.E!.avgPick);
+    // Same inputs, same odds.
+    expect(simulatePickRace(sim)).toEqual(o);
+  });
+
+  it("players left to play count: the same total is worth less when your week is done and the other team's isn't", () => {
+    // Season over except this week. H and F are level on max PF if you only look at totals so far (H 1260+80, F 1340+0)...
+    const base2 = { ...sim, futureWeeks: [], liveGames: games };
+    const done = { pf: 60, best: 80, projPf: 60, projBest: 80, left: 0 };
+    const quiet = Object.fromEntries(teams.map((t) => [t.id, { pf: 60, best: 70, projPf: 60, projBest: 70, left: 0 }]));
+    // ...but F has nobody left while H's roster still projects 90 more: H will finish well above F.
+    const o = simulatePickRace({ ...base2, live: { ...quiet, H: { pf: 60, best: 80, projPf: 130, projBest: 170, left: 6 }, F: { ...done, best: 0, pf: 0, projPf: 0, projBest: 0 } } });
+    expect(o.F!.first).toBeGreaterThan(o.H!.first);
+    // With H's week finished at those same numbers, H keeps the lead.
+    const o2 = simulatePickRace({ ...base2, live: { ...quiet, H: done, F: { ...done, best: 0, pf: 0, projPf: 0, projBest: 0 } } });
+    expect(o2.H!.first).toBeGreaterThan(o2.F!.first);
+  });
+
+  it("the schedule matters under record rules, and a lottery spreads the chance by its weights", () => {
+    const rev = simulatePickRace({ ...sim, rule: "reverse" });
+    expect(Object.values(rev).reduce((s, x) => s + x.first, 0)).toBeCloseTo(100, 0);
+    expect(rev.H!.first).toBeGreaterThan(rev.G!.first);
+    const lot = simulatePickRace({ ...sim, rule: "lottery" });
+    expect(lot.H!.first).toBeGreaterThan(lot.E!.first);
+    expect(lot.H!.first).toBeLessThan(60);
+    const toilet = simulatePickRace({ ...sim, rule: "toilet_bowl" });
+    expect(Object.values(toilet).reduce((s, x) => s + x.first, 0)).toBeCloseTo(100, 0);
+  });
+
+  it("the rows carry the odds and how many starters are left", () => {
+    const o = simulatePickRace(sim);
+    const live = Object.fromEntries(teams.map((t) => [t.id, { pf: 10, best: 12, projPf: 100, projBest: 120, left: 7 }]));
+    const r = buildPickRace({ ...base, live, sim: o });
+    expect(r.race[0]).toMatchObject({ first: o[r.race[0]!.teamId]!.first, left: 7 });
+    expect(buildPickRace(base).race[0]!.first).toBeNull();
   });
 });

@@ -2681,3 +2681,7 @@ Cory: three drives is fine "but make it editable with a decent bit of settings a
 
 ## Nov 26 — Race to the 1.01: no more waiting on "Adding up the season"
 - `dynasty.server.ts` `pickRace`: the exact season numbers build after the reply and are saved; until they exist the screen gets a quick version from the standings (`raceQuick`, `building: true`) and re-asks every 6 s. `rookie-order.server.ts`: waiver-level points (three weeks of every player's projections) are cached a day.
+
+## Nov 26 — Race to the 1.01: chance at the first pick
+- `pick-race.ts` `simulatePickRace` (+ tests): 3,000 play-outs of the rest of the regular season using players left this week, the remaining schedule and each roster's current projection. `dynasty.server.ts` `pickRace` runs it; `lineup.server.ts` `getScoreboard` totals carry `bestLive` / `bestPre`.
+- `components/dynasty/pick-race.tsx`: each row shows the chance at the 1.01, players left this week, and for playoff-spot teams the chance to miss the playoffs.

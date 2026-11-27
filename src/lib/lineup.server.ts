@@ -1185,6 +1185,9 @@ export async function getScoreboard(leagueId: string, week: number) {
     bench?: number;
     /** The most this roster could have scored so far this week (best lineup from starters + bench). Race to the 1.01 reads it. */
     best?: number;
+    /** Where that best possible score is projected to end the week, and what it was projected at before kickoff (the race's odds read both). */
+    bestLive?: number;
+    bestPre?: number;
   }
   const totals = new Map<string, Total>();
   const [leagueSlots, { optimalPoints }] = await Promise.all([loadLeagueSlots(leagueId).catch(() => [] as SlotDef[]), import("./superlatives")]);
@@ -1202,7 +1205,7 @@ export async function getScoreboard(leagueId: string, week: number) {
     let inPlay = 0;
     const liveNow: { period: number; clock: string }[] = [];
     let bench = 0;
-    const pool: { position: string; pts: number }[] = [];
+    const pool: { position: string; pts: number; live: number; pre: number }[] = [];
     const sideStarters: TopStarter[] = [];
     const marks: LineupMark[] = [];
     if (lineup) {
@@ -1212,13 +1215,13 @@ export async function getScoreboard(leagueId: string, week: number) {
           const b = byId.get(s.player_id);
           if (s.slot_type === "BN") {
             bench += b?.points ?? 0;
-            if (b) pool.push({ position: b.position, pts: b.points });
+            if (b) pool.push({ position: b.position, pts: b.points, live: b.liveProjected, pre: b.projected });
           }
           continue;
         }
         const p = byId.get(s.player_id);
         if (!p) continue;
-        pool.push({ position: p.position, pts: p.points });
+        pool.push({ position: p.position, pts: p.points, live: p.liveProjected, pre: p.projected });
         started = true;
         projected += p.projected;
         liveProjected += p.liveProjected;
@@ -1255,6 +1258,8 @@ export async function getScoreboard(leagueId: string, week: number) {
       lineup: marks,
       bench: round(bench),
       best: round(Math.max(actual, leagueSlots.length ? optimalPoints(pool, leagueSlots) : actual)),
+      bestLive: round(Math.max(liveProjected, leagueSlots.length ? optimalPoints(pool.map((x) => ({ position: x.position, pts: x.live })), leagueSlots) : liveProjected)),
+      bestPre: round(Math.max(projected, leagueSlots.length ? optimalPoints(pool.map((x) => ({ position: x.position, pts: x.pre })), leagueSlots) : projected)),
     });
   }
 

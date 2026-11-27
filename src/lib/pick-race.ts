@@ -8,12 +8,16 @@
  * would land in the race if they dropped out.
  */
 import { lotteryWeights, type RookieOrderRule } from "./dynasty";
-import { rookieOrder, type TeamTotals } from "./rookie-order";
+import { rookieOrder, toiletBowlFinish, type TeamTotals } from "./rookie-order";
 
 export interface RaceTeam { id: string; name: string; logo: string | null; wins: number; losses: number; ties: number; pointsFor: number }
 export interface RaceNumbers { pf: number; maxPf: number; adjustedPf: number }
-/** One team's current week so far. `best` = the most its roster could have scored so far. */
-export interface RaceLive { pf: number; best: number }
+/**
+ * One team's current week so far. `best` = the most its roster could have scored so far. The rest feeds the odds:
+ * where the week is projected to end (`projPf` for the lineup, `projBest` for the best possible lineup) and how
+ * many starters still have to play or are playing (`left`).
+ */
+export interface RaceLive { pf: number; best: number; projPf?: number; projBest?: number; left?: number }
 
 export interface PickRaceInput {
   rule: RookieOrderRule;
@@ -30,6 +34,8 @@ export interface PickRaceInput {
   /** Order already decided by something else (playoff seeds set, toilet bowl finish, offseason): used as is. */
   fixedOrder?: string[] | null;
   fixedPlayoffIds?: string[] | null;
+  /** Simulated finish for each team (simulatePickRace); left out once the order is decided. */
+  sim?: Record<string, RaceOdds> | null;
 }
 
 export interface PickRaceRow {
@@ -48,8 +54,16 @@ export interface PickRaceRow {
   /** Picks moved since the week started: positive = moved toward the first pick. */
   move: number;
   inPlayoffSpot: boolean;
-  /** Lottery leagues: his chance at the first pick, 0–100. */
+  /** Lottery leagues: his chance at the first pick if the season ended now, 0–100. */
   odds: number | null;
+  /** From the simulation, 0–100: chance to end up with the first pick, with a top-three pick, and to miss the playoffs. */
+  first: number | null;
+  top3: number | null;
+  miss: number | null;
+  /** Average finishing pick across the simulations. */
+  avgPick: number | null;
+  /** Starters still to play or playing this week; null when no week is in progress. */
+  left: number | null;
   /** Playoff-spot teams: the pick they'd hold if they dropped out of the playoffs today. */
   ifOut: number | null;
 }
@@ -177,9 +191,160 @@ export function buildPickRace(input: PickRaceInput): PickRace {
       move: input.fixedOrder?.length ? 0 : (beforeAt.get(id) ?? i) - i,
       inPlayoffSpot: inPlayoffs.has(id),
       odds: odds.get(id) ?? null,
+      first: input.sim?.[id]?.first ?? null,
+      top3: input.sim?.[id]?.top3 ?? null,
+      miss: input.sim?.[id]?.miss ?? null,
+      avgPick: input.sim?.[id]?.avgPick ?? null,
+      left: l?.left ?? null,
       ifOut: inPlayoffs.has(id) ? ifOut(id) : null,
     };
   };
   const rows = cur.order.map(row).filter((x): x is PickRaceRow => x !== null);
   return { rule, basis: BASIS[rule][0], how: BASIS[rule][1], live: Boolean(live), race: rows.filter((x) => !x.inPlayoffSpot), playoff: rows.filter((x) => x.inPlayoffSpot) };
+}
+
+/* ---------------- Odds: play the rest of the season out many times ---------------- */
+
+export interface RaceOdds { first: number; top3: number; miss: number; avgPick: number }
+
+export interface RaceOddsInput {
+  rule: RookieOrderRule;
+  /** Standings from finished weeks, best first. */
+  teams: RaceTeam[];
+  playoffTeams: number;
+  totals: Record<string, RaceNumbers>;
+  /** The week in progress (with its projections), or null between weeks. */
+  live: Record<string, RaceLive> | null;
+  liveGames: { home: string; away: string }[];
+  /** Regular-season weeks still to come after the one in progress: each week's matchups. */
+  futureWeeks: { home: string; away: string }[][];
+  /** What each team's roster is expected to score in a week from here on: its lineup and its best possible lineup. */
+  mu: Record<string, { pf: number; best: number }>;
+  lotteryWeight: number;
+  /** Rounds the consolation bracket will play (toilet bowl leagues). */
+  playoffRounds: number;
+  /** Fixed seed so the odds only move when the inputs do. */
+  seed: number;
+  sims?: number;
+}
+
+/** Week-to-week swing of a fantasy team's score, as a share of its expected score. */
+const SWING = 0.2;
+
+function rng(seed: number) {
+  let a = seed >>> 0 || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Chance of every finish, by playing out the rest of the regular season `sims` times.
+ *
+ * Each run finishes the week in progress from where it stands (what's scored is locked in; the players still to
+ * play are worth their projection, give or take), then plays every remaining week from the schedule with each
+ * roster scoring around its expected week. The playoff field is the top of that run's standings; everyone else
+ * is ordered by the league's rule with the season totals that run produced. A lottery adds each missed team's
+ * draw odds instead of one random draw, and a toilet bowl plays its bracket.
+ */
+export function simulatePickRace(input: RaceOddsInput): Record<string, RaceOdds> {
+  const sims = Math.max(200, input.sims ?? 3000);
+  const rand = rng(input.seed);
+  const normal = () => {
+    const u = Math.max(1e-9, rand()), v = rand();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  };
+  const ids = input.teams.map((t) => t.id);
+  const n = ids.length;
+  const idx = new Map(ids.map((id, i) => [id, i]));
+  const out = ids.map(() => ({ first: 0, top3: 0, miss: 0, pick: 0 }));
+  const mu = ids.map((id) => ({ pf: Math.max(1, input.mu[id]?.pf ?? 100), best: Math.max(1, input.mu[id]?.best ?? input.mu[id]?.pf ?? 115) }));
+  const live = input.live;
+  const points = input.rule === "max_pf" || input.rule === "points";
+
+  for (let s = 0; s < sims; s++) {
+    const wins = input.teams.map((t) => t.wins + t.ties / 2);
+    const games = input.teams.map((t) => t.wins + t.losses + t.ties);
+    const pf = ids.map((id) => input.totals[id]?.pf ?? input.teams[idx.get(id)!]!.pointsFor);
+    const maxPf = ids.map((id) => input.totals[id]?.maxPf ?? 0);
+    const adj = ids.map((id) => input.totals[id]?.adjustedPf ?? 0);
+    const playWeek = (matchups: { home: string; away: string }[], score: number[], best: number[]) => {
+      for (let i = 0; i < n; i++) { pf[i]! += score[i]!; maxPf[i]! += Math.max(best[i]!, score[i]!); adj[i]! += score[i]!; }
+      for (const g of matchups) {
+        const h = idx.get(g.home), a = idx.get(g.away);
+        if (h === undefined || a === undefined) continue;
+        games[h]!++; games[a]!++;
+        if (score[h]! > score[a]!) wins[h]!++; else if (score[a]! > score[h]!) wins[a]!++; else { wins[h]! += 0.5; wins[a]! += 0.5; }
+      }
+    };
+    if (live) {
+      const score: number[] = [], best: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const l = live[ids[i]!] ?? { pf: 0, best: 0 };
+        const projPf = Math.max(l.pf, l.projPf ?? l.pf), projBest = Math.max(l.best, l.projBest ?? projPf);
+        // Only what's left to play can still move.
+        const z = normal();
+        const leftPf = projPf - l.pf, leftBest = projBest - l.best;
+        const f = l.pf + Math.max(0, leftPf + SWING * Math.sqrt(mu[i]!.pf * Math.max(0, leftPf)) * z);
+        const b = l.best + Math.max(0, leftBest + SWING * Math.sqrt(mu[i]!.best * Math.max(0, leftBest)) * (0.85 * z + 0.53 * normal()));
+        score.push(f); best.push(Math.max(f, b));
+      }
+      playWeek(input.liveGames, score, best);
+    }
+    for (const week of input.futureWeeks) {
+      const score: number[] = [], best: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const z = normal();
+        const f = Math.max(0, mu[i]!.pf * (1 + SWING * z));
+        const b = Math.max(f, mu[i]!.best * (1 + SWING * (0.85 * z + 0.53 * normal())));
+        score.push(f); best.push(b);
+      }
+      playWeek(week, score, best);
+    }
+    // Final standings of this run, best first: win rate, then points.
+    const pct = (i: number) => (games[i]! ? wins[i]! / games[i]! : 0);
+    const order = ids.map((_, i) => i).sort((x, y) => pct(y) - pct(x) || pf[y]! - pf[x]! || x - y);
+    const made = new Set(order.slice(0, Math.max(0, input.playoffTeams)));
+    let missed = order.filter((i) => !made.has(i)).reverse(); // worst record first
+    if (points) {
+      const key = input.rule === "max_pf" ? maxPf : adj;
+      const rec = new Map(missed.map((i, r) => [i, r]));
+      missed = [...missed].sort((x, y) => key[x]! - key[y]! || rec.get(x)! - rec.get(y)!);
+    } else if (input.rule === "toilet_bowl" && missed.length > 1) {
+      const field = [...missed].reverse().map((i) => ids[i]!); // best record first
+      const round = new Map<string, number>();
+      const finish = toiletBowlFinish({
+        fieldBestFirst: field,
+        weeks: Array.from({ length: Math.max(1, input.playoffRounds) }, (_, r) => r),
+        score: (teamId, r) => {
+          const k = `${teamId}:${r}`;
+          if (!round.has(k)) round.set(k, Math.max(0, mu[idx.get(teamId)!]!.pf * (1 + SWING * normal())));
+          return round.get(k)!;
+        },
+      });
+      missed = finish.map((id) => idx.get(id)!);
+    }
+    if (input.rule === "lottery" && missed.length) {
+      // The draw decides the first pick: credit each missed team with its odds instead of drawing once.
+      const w = lotteryWeights(missed.map((i) => ids[i]!), Math.max(1, input.lotteryWeight));
+      const sum = w.reduce((a, x) => a + x.weight, 0) || 1;
+      for (const x of w) out[idx.get(x.teamId)!]!.first += x.weight / sum;
+    } else if (missed.length) out[missed[0]!]!.first += 1;
+    missed.forEach((i, r) => { out[i]!.miss += 1; out[i]!.pick += r + 1; if (r < 3) out[i]!.top3 += 1; });
+    // Playoff teams pick after the race, worst record first.
+    [...made].sort((x, y) => order.indexOf(y) - order.indexOf(x)).forEach((i, r) => { out[i]!.pick += missed.length + r + 1; });
+  }
+  const pc = (v: number) => Math.round((v / sims) * 1000) / 10;
+  return Object.fromEntries(ids.map((id, i) => [id, { first: pc(out[i]!.first), top3: pc(out[i]!.top3), miss: pc(out[i]!.miss), avgPick: Math.round((out[i]!.pick / sims) * 10) / 10 }]));
+}
+
+/** A stable seed from text (league id + week), so the same inputs always give the same odds. */
+export function seedFrom(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
 }
