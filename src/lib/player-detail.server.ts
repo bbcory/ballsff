@@ -202,7 +202,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   const settingsP = import("./engine.server").then((m) => m.getLeagueSettings(leagueId)).catch(() => null);
   // Expected return for an injured player, shown at the top of the card (Nov 29, 2026, Cory).
   const injuryP = player.injury_status && player.espn_id
-    ? capped(injuryReturnFor(String(player.espn_id), player.injury_status), 1_500, null)
+    ? capped(injuryReturnFor(String(player.espn_id), player.injury_status, newsP), 1_800, null)
     : Promise.resolve(null);
 
   const [{ data: spot }, { data: myTeam }, { data: waiver }, { data: statRows }, { data: projRow }, games, { data: draftRow }, appProj] =
@@ -300,9 +300,9 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
     .sort((a, b) => a[0] - b[0]);
   const injuryReturn = injuryRaw
     ? (() => {
-        const backWeek = injuryRaw.earliest
+        const backWeek = injuryRaw.newsWeek ?? (injuryRaw.earliest
           ? teamGames.find(([w, g]) => w >= week && g.kickoff!.slice(0, 10) >= injuryRaw.earliest!)?.[0] ?? null
-          : null;
+          : null);
         // NFL injured reserve: a player must miss at least four games. When nobody has given a
         // timeline, the first week he's allowed back is still a real fact.
         let irWeek: number | null = null;
@@ -316,7 +316,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
           week: backWeek ?? (noTimeline ? irWeek : null),
           irWeek,
           label: noTimeline && irWeek ? (irWeek <= week ? "Allowed back from IR now; no return date given" : `Allowed back from IR in Week ${irWeek} at the earliest`) : injuryRaw.label,
-          source: noTimeline && irWeek ? "NFL rule: four games minimum on IR (counted from when he went on the report)" : injuryRaw.source,
+          source: noTimeline && irWeek ? "No timeline reported. NFL rule: four games minimum on IR, counted from when he went on IR." : injuryRaw.source,
         };
       })()
     : null;
@@ -475,7 +475,7 @@ async function capped<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
 }
 
 /** The expected-return read for an injured player: the team's date when given, else a typical range. */
-async function injuryReturnFor(espnId: string, status: string) {
+async function injuryReturnFor(espnId: string, status: string, newsP: Promise<NewsItem[]>) {
   const [{ getStatusBoard }, { injuryOutlook }, { matchInjury }, { statusLevel }] = await Promise.all([
     import("./status-board.server"),
     import("./injury-outlook"),
@@ -500,8 +500,26 @@ async function injuryReturnFor(espnId: string, status: string) {
     since: (stint as { started_on?: string } | null)?.started_on ?? null,
     returnDate: row?.returnDate || null,
   });
-  const since = (stint as { started_on?: string } | null)?.started_on ?? null;
-  const ir = /injured reserve|^ir$/i.test(row?.status ?? status);
+  const ir = /injured reserve|^ir$|\bir\b/i.test(row?.status ?? status);
+  // News: a timeline reported by the team or reporters, and when he went on IR (Nov 29, 2026).
+  const news = await Promise.race([newsP, new Promise<NewsItem[]>((r) => setTimeout(() => r([]), 900))]).catch(() => [] as NewsItem[]);
+  const { timelineFromNews, irPlacedOn } = await import("./injury-timeline");
+  const since = (stint as { started_on?: string } | null)?.started_on ?? (ir ? irPlacedOn(news) : null);
+  const base = { label: o.label, short: o.short, source: o.source, earliest: o.earliest, latest: o.latest, seasonOver: o.seasonOver, injury: row?.reason ?? "", basis: o.basis as string, ir, since, newsWeek: null as number | null };
+  if (o.basis !== "team") {
+    const t = timelineFromNews(news);
+    if (t) {
+      const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+      const reported = `Reported ${day(t.published.slice(0, 10))}: "${t.quote}"`;
+      if (t.seasonOver) return { ...base, seasonOver: true, label: "Out for the season", short: "Season", source: reported, basis: "news" };
+      if (t.week) return { ...base, label: `Targeting Week ${t.week}`, short: `Wk ${t.week}`, source: reported, basis: "news", newsWeek: t.week, earliest: null, latest: null };
+      if (t.earliest) {
+        const label = t.latest ? `Back between ${day(t.earliest)} and ${day(t.latest)}` : `Back ${day(t.earliest)} at the earliest`;
+        return { ...base, label, short: day(t.earliest), source: reported, basis: "news", earliest: t.earliest, latest: t.latest };
+      }
+      if (t.soon) return { ...base, label: "Practicing again; could be back within a week or two", short: "Soon", source: reported, basis: "news" };
+    }
+  }
   if (!o.label && !o.seasonOver && !ir) return null;
-  return { label: o.label, short: o.short, source: o.source, earliest: o.earliest, latest: o.latest, seasonOver: o.seasonOver, injury: row?.reason ?? "", basis: o.basis, ir, since };
+  return base;
 }
