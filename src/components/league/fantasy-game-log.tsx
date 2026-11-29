@@ -194,7 +194,7 @@ export function FantasySchedule({ games }: { games: ScheduleGame[] }) {
           </li>
         ))}
       </ul>
-      {avg != null && projs.length > 1 ? <p className="mt-1.5 text-center text-[10px] text-muted-foreground">Averages {f1(avg)} projected over these {projs.length} games. Tap a grade for rank and trend.</p> : null}
+      {avg != null && projs.length > 1 ? <p className="mt-1.5 text-center text-[10px] text-muted-foreground">Averages {f1(avg)} projected over these {projs.length} games. This week matches My Team; later weeks are an early outside projection with your league's scoring and will update. Tap a grade for rank and trend.</p> : null}
     </div>
   );
 }

@@ -407,7 +407,10 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
 
     seasonPoints,
     log,
-    schedule: outlook.filter((g) => g.week >= week),
+    // This week uses the league's own projection, the same number My Team and matchups show
+    // (Nov 29, 2026, Cory: Keenan Allen 7.6 on My Team, 5.6 here). Later weeks only exist in
+    // the outside week-by-week feed, scored with the league's rules.
+    schedule: outlook.filter((g) => g.week >= week).map((g) => (g.week === week && !g.bye ? { ...g, projected } : g)),
     news,
     availability,
     waiverUntil,
