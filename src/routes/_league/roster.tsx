@@ -900,12 +900,12 @@ function MyTeamPage() {
       {/* ---- Depth + news ---- */}
       {roster.length > 0 && (
         <section className="rounded-2xl border border-border bg-card px-3 py-2.5">
-          <h2 className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Depth</h2>
+          <h2 className="mb-2 flex items-baseline justify-between text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Depth<span className="font-normal normal-case tracking-normal">healthy / on your roster · not a limit</span></h2>
           <div className="grid grid-cols-4 gap-1.5">
             {depth.map((d) => (
               <div key={d.position} className={`rounded-xl border px-2 py-1.5 text-center ${d.thin ? "border-warning/40 bg-warning/10" : "border-border bg-surface-2/50"}`}>
                 <div className="text-[10px] font-bold text-muted-foreground">{d.position}</div>
-                <div className={`font-display text-lg leading-none tabular-nums ${d.thin ? "text-warning" : ""}`}>{d.healthy}<span className="text-xs text-muted-foreground">/{d.count}</span></div>
+                <div className={`font-display text-lg leading-none tabular-nums ${d.thin ? "text-warning" : ""}`}>{d.healthy}<span className="text-xs text-muted-foreground"> of {d.count}</span></div>
               </div>
             ))}
           </div>

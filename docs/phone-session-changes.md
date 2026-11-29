@@ -2713,3 +2713,7 @@ Cory kept getting "Event feed stopped updating: TENNIS" every hour or two overni
 - Card speed: membership/sport, week/player reads start together; the Sleeper week outlook (2.5 s), app projection (2 s), news (1.5 s) and the return read (1.5 s) are capped (`capped`: past the cap the card answers with a fallback and the work finishes in the background, filling the shared caches for the next open).
 - Played already: `isDone` / `FinalTag` in live-player-meta. Rows whose game is over get a gray background, a gray edge and a solid "✓ Final" pill where the projection was (My Team rows, full roster, bench tiles, matchup cells).
 - Lineup edits: My Team's projected total, the "+/−" change and the win odds move as soon as you make a move (`projShift` = draft starters' live projection − server copy's), not after save + reload.
+
+## Player card showed the last player first; Depth card read as a limit (Nov 29, 2026)
+- `playerDetailQuery` overrides the app-wide same-league placeholder: a card only keeps its own player's data while refreshing, never the previously opened player's.
+- My Team → Depth: "1/1" was healthy players / players at that position on the roster (taxi and IR aside), which Cory read as a 1-TE roster limit. Now "1 of 1" with "healthy / on your roster · not a limit". There is no per-position roster limit in the app outside drafts.

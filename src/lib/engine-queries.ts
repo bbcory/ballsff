@@ -303,6 +303,9 @@ export const playerDetailQuery = (leagueId: string | null, playerId: string | nu
     queryKey: ["engine", "player", leagueId, playerId],
     queryFn: () => playerDetail({ data: { leagueId: leagueId!, playerId: playerId! } }),
     enabled: Boolean(leagueId && playerId),
+    // Never show the last player opened while this one loads (the app-wide default keeps the
+    // previous screen's data within a league; for a player card that is the wrong player).
+    placeholderData: (prev: unknown, prevQuery: { queryKey: readonly unknown[] } | undefined) => (prevQuery?.queryKey[3] === playerId ? prev : undefined) as never,
     staleTime: 10_000,
     refetchInterval: (q) => {
       const d = q.state.data as { live?: { gameStatus?: string } } | undefined;
