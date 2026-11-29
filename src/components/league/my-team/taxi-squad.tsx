@@ -113,8 +113,12 @@ export function TaxiSquadSection({ board, onOpen }: { board: Board | undefined; 
                   <span className="block truncate text-[11px] text-muted-foreground">
                     {p.position} · {p.nflTeam || "FA"} · <span className={VERDICT[p.grade.verdict].tone}>{VERDICT[p.grade.verdict].label}</span>
                   </span>
+                  <WeekLine live={p.live} />
                 </span>
-                <TaxiGradeBadge grade={p.grade} size="sm" />
+                <span className="flex items-center gap-2">
+                  <WeekPoints live={p.live} />
+                  <TaxiGradeBadge grade={p.grade} size="sm" />
+                </span>
               </button>
             </li>
           ))}
@@ -143,9 +147,13 @@ function PlayerCard({ p, children, open, onToggle }: { p: BoardPlayer; children?
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">{p.name}</span>
           <span className="block truncate text-[11px] text-muted-foreground">{[p.position, p.nflTeam || "FA", years, p.age ? `age ${p.age}` : ""].filter(Boolean).join(" · ")}</span>
+          <WeekLine live={p.live} />
           <span className={`block text-[11px] font-semibold leading-4 ${VERDICT[p.grade.verdict].tone}`}>{p.grade.note}</span>
         </span>
-        <TaxiGradeBadge grade={p.grade} />
+        <span className="flex items-center gap-2">
+          <WeekPoints live={p.live} />
+          <TaxiGradeBadge grade={p.grade} />
+        </span>
       </button>
       {open && (
         <div className="space-y-1.5 px-3 pb-3">
@@ -260,5 +268,32 @@ export function TaxiSheet({
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+
+type WeekLive = BoardPlayer["live"];
+
+/** This week's game for a taxi player: score / clock / kickoff, then his stat line. */
+function WeekLine({ live }: { live: WeekLive }) {
+  if (!live || !live.gameLabel) return null;
+  const on = live.gameStatus === "in";
+  const played = on || live.gameStatus === "post";
+  return (
+    <span className={`block truncate text-[11px] leading-4 ${on ? "text-success" : "text-muted-foreground"}`}>
+      {live.gameLabel}{played && live.statLine ? <span className="text-foreground/80"> · {live.statLine}</span> : null}
+    </span>
+  );
+}
+
+/** His points this week (or projection before his game). Taxi points never count for your team. */
+function WeekPoints({ live }: { live: WeekLive }) {
+  if (!live || live.gameStatus === "bye") return null;
+  const played = live.gameStatus === "in" || live.gameStatus === "post";
+  return (
+    <span className="text-right">
+      <span className={`block font-display text-[15px] leading-none tabular-nums ${live.gameStatus === "in" ? "text-success" : played ? "" : "text-muted-foreground"}`}>{(played ? live.points : live.projected).toFixed(1)}</span>
+      <span className="block text-[8px] font-bold uppercase tracking-wide text-muted-foreground">{live.gameStatus === "post" ? "Final" : live.gameStatus === "in" ? "Live" : "Proj"}</span>
+    </span>
   );
 }

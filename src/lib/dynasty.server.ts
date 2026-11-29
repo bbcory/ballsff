@@ -1248,6 +1248,8 @@ export interface TaxiBoardPlayer {
   yearsExp: number | null;
   value: number | null;
   grade: TaxiGrade;
+  /** This week's game: points, stat line and game state (Nov 29, 2026, Cory). */
+  live: { points: number; projected: number; statLine: string; gameStatus: "pre" | "in" | "post" | "bye"; opponent: string; kickoff: string | null; gameLabel: string } | null;
 }
 
 /**
@@ -1271,10 +1273,13 @@ export async function taxiBoard(leagueId: string, teamId: string) {
   const ids = rows.map((r) => r.player_id);
   const onTaxi = new Set((taxiRows ?? []).map((t) => t.player_id).filter((id) => ids.includes(id)));
 
-  const [{ data: values }, { data: lineups }] = await Promise.all([
+  const [{ data: values }, { data: lineups }, weekRows] = await Promise.all([
     ids.length ? db.from("dynasty_values").select("player_id, value, sf_value").in("player_id", ids) : Promise.resolve({ data: [] as { player_id: string; value: number; sf_value: number }[] }),
     db.from("lineups").select("id").eq("league_id", leagueId).eq("team_id", teamId).eq("week", now.week),
+    // This week's points, stat lines and league projections for the whole roster, taxi included.
+    now.week ? lineup.rosterWithPoints(leagueId, [teamId], now.season, now.week).then((m) => m.get(teamId) ?? []).catch(() => []) : Promise.resolve([]),
   ]);
+  const weekOf = new Map(weekRows.map((r) => [r.id, r]));
   // Same 0–10,000 scale as rookie picks (dynastyTradeValue), which taxi-grade.ts measures
   // against a mid 1st. Raw market values sit lower on that scale, so every stash graded too
   // low (Nov 29, 2026, Cory: a top-8 rookie WR read as a B-).
@@ -1283,10 +1288,16 @@ export async function taxiBoard(leagueId: string, teamId: string) {
 
   // The bar to start for this team: the weakest current starter in each spot.
   const { data: seats } = lineups?.length ? await db.from("lineup_slots").select("slot_type, player_id").in("lineup_id", lineups.map((l) => l.id)) : { data: [] as { slot_type: string; player_id: string | null }[] };
-  const projOf = new Map(rows.map((r) => [r.player_id, Number(r.nfl_players?.proj_ppr ?? 0)]));
+  // League projection for this week (pre-game, same as My Team); the season-long feed number
+  // only when there's none. A starter projected for nothing (out, bye, already cut) is not the
+  // bar: every rookie beat a 0 and read "He'd start for you now" (Nov 29, 2026).
+  const projOf = new Map(rows.map((r) => [r.player_id, weekOf.get(r.player_id)?.projected ?? Number(r.nfl_players?.proj_ppr ?? 0)]));
   const starters = (seats ?? []).filter((x) => x.player_id && x.slot_type !== "BN" && x.slot_type !== "IR" && x.slot_type !== "TAXI");
   const startBar = (position: string): number | null => {
-    const fits = starters.filter((x) => lineup.slotAccepts(x.slot_type, position)).map((x) => projOf.get(x.player_id as string) ?? 0);
+    const fits = starters
+      .filter((x) => lineup.slotAccepts(x.slot_type, position))
+      .map((x) => projOf.get(x.player_id as string) ?? 0)
+      .filter((v) => v > 1);
     return fits.length ? Math.min(...fits) : null;
   };
 
@@ -1302,7 +1313,14 @@ export async function taxiBoard(leagueId: string, teamId: string) {
       age: p.age ?? null,
       yearsExp: p.years_exp ?? null,
       value,
-      grade: taxiGrade({ position: p.position ?? "", age: p.age ?? null, yearsExp: p.years_exp ?? null, value, proj: Number(p.proj_ppr ?? 0), startBar: startBar(p.position ?? ""), taxiMaxYears: rules.taxiMaxYears }),
+      live: (() => {
+        const w = weekOf.get(r.player_id);
+        if (!w) return null;
+        const clock = `${(w.period ?? 1) > 4 ? "OT" : `Q${w.period || 1}`}${w.clock ? ` ${w.clock}` : ""}`;
+        const label = w.gameStatus === "bye" ? "Bye" : w.gameStatus === "post" ? `Final${w.gameScore ? ` ${w.gameScore}` : ""}` : w.gameStatus === "in" ? (w.gameScore ? `${w.gameScore} · ${clock}` : clock) : w.opponent ? `${w.opponent}${w.kickoff ? ` · ${new Date(w.kickoff).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })}` : ""}` : "";
+        return { points: w.points, projected: w.liveProjected ?? w.projected, statLine: w.statLine, gameStatus: w.gameStatus, opponent: w.opponent, kickoff: w.kickoff, gameLabel: label };
+      })(),
+      grade: taxiGrade({ position: p.position ?? "", age: p.age ?? null, yearsExp: p.years_exp ?? null, value, proj: projOf.get(r.player_id) ?? Number(p.proj_ppr ?? 0), startBar: startBar(p.position ?? ""), taxiMaxYears: rules.taxiMaxYears }),
     };
   };
   const byGrade = (a: TaxiBoardPlayer, b: TaxiBoardPlayer) => b.grade.score - a.grade.score;

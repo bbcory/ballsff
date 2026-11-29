@@ -80,7 +80,9 @@ export const taxiBoardQuery = (leagueId: string | null, teamId: string | null, e
     queryKey: ["engine", "rosters", leagueId, "taxi-board", teamId],
     queryFn: () => getTaxiBoard({ data: { leagueId: leagueId!, teamId: teamId! } }),
     enabled: enabled && Boolean(leagueId) && Boolean(teamId),
-    staleTime: 60_000,
+    staleTime: 20_000,
+    // Taxi players' live stat lines: every 30 s while one of them is playing.
+    refetchInterval: (q) => ((q.state.data as { taxi?: Array<{ live?: { gameStatus?: string } | null }> } | undefined)?.taxi?.some((t) => t.live?.gameStatus === "in") ? 30_000 : false),
   });
 
 /** Race to the first pick. Asks again every 30 s while games are on, every 5 min otherwise. */
