@@ -4,6 +4,7 @@
  * the ball inside the 20, and a position-aware stat line.
  */
 import { useState } from "react";
+import { Check } from "lucide-react";
 
 import type { PlayerRow } from "@/lib/lineup.server";
 import { LiveGameSheet } from "./live-game-sheet";
@@ -15,7 +16,22 @@ export function liveRowTone(player: PlayerRow | null | undefined) {
   if (player.isStale) return "";
   if (player.isRedZone) return "border-destructive/60 bg-destructive/10";
   if (player.gameStatus === "in") return "border-success/40 bg-success/5";
+  if (player.gameStatus === "post") return "bg-muted/50";
   return "";
+}
+
+/** His game is over: the points are final. */
+export function isDone(player: PlayerRow | null | undefined) {
+  return player?.gameStatus === "post";
+}
+
+/** Solid "✓ Final" pill shown where the projection was once a player's game has ended. */
+export function FinalTag({ className = "" }: { className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-0.5 rounded bg-foreground/15 px-1 text-[9px] font-bold uppercase leading-4 tracking-wide text-foreground/80 ${className}`}>
+      <Check className="h-2.5 w-2.5" strokeWidth={3} />Final
+    </span>
+  );
 }
 
 function kickoffLabel(iso: string | null) {

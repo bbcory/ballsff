@@ -1472,9 +1472,8 @@ export const playerDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; playerId: string }) => d)
   .handler(async ({ data, context }) => {
-    await assertMember(data.leagueId, context.userId);
     // Basketball, hockey, baseball and college players live in fantasy_players.
-    const sport = await leagueSport(data.leagueId);
+    const [, sport] = await Promise.all([assertMember(data.leagueId, context.userId), leagueSport(data.leagueId)]);
     if (isDailySport(sport)) {
       const { getDailyPlayerDetail } = await import("./player-detail-daily.server");
       return getDailyPlayerDetail(data.leagueId, data.playerId, context.userId, sport);

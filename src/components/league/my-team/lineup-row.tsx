@@ -5,7 +5,7 @@ import { ChevronDown, LockKeyhole, X } from "lucide-react";
 import { DynastyRankChip } from "@/components/dynasty/dynasty-rank-chip";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
-import { gameContextLabel } from "@/components/league/live-player-meta";
+import { FinalTag, gameContextLabel, isDone } from "@/components/league/live-player-meta";
 import type { PlayerRow } from "@/lib/lineup.server";
 import { PointsBreakdownButton, notPlayingLabel } from "@/components/league/points-breakdown";
 
@@ -21,6 +21,7 @@ function edgeTone(player: PlayerRow | null, starter: boolean) {
   if (player.gameStatus === "in" && !player.isStale) return "bg-success";
   if (starter && (player.eliminated || player.gameStatus === "bye" || OUT.test(player.injury))) return "bg-destructive";
   if (/^(Q|QUESTIONABLE)$/i.test(player.injury)) return "bg-warning";
+  if (player.gameStatus === "post") return "bg-muted-foreground/50";
   return "bg-transparent";
 }
 
@@ -56,7 +57,7 @@ export function LineupRow({
     <button
       type="button"
       onClick={onTap}
-      className="relative grid h-[46px] w-full grid-cols-[2.4rem_2.1rem_minmax(0,1fr)_auto] items-center gap-2 pl-2.5 pr-3 text-left transition-colors active:bg-surface-2"
+      className={`relative grid h-[46px] w-full grid-cols-[2.4rem_2.1rem_minmax(0,1fr)_auto] items-center gap-2 pl-2.5 pr-3 text-left transition-colors active:bg-surface-2 ${isDone(player) ? "bg-muted/50" : ""}`}
     >
       <span className={`absolute inset-y-1.5 left-0 w-[3px] rounded-r ${edgeTone(player, starter)}`} />
       {progress !== null && (
@@ -106,6 +107,8 @@ export function LineupRow({
         <span className="mt-0.5 flex items-center gap-1 text-[10px] tabular-nums text-muted-foreground">
           {notPlayingLabel(player) ? (
             <span className="font-bold uppercase text-destructive">{notPlayingLabel(player)}</span>
+          ) : isDone(player) ? (
+            <FinalTag />
           ) : (
             <>
               {player?.matchupDetail && <MatchupGradeChip detail={player.matchupDetail} interactive={false} />}
@@ -186,7 +189,7 @@ function BenchTile({ it }: { it: CompactItem }) {
   const played = p ? p.gameStatus === "in" || p.gameStatus === "post" : false;
   const injury = p?.injury && !/^(ACTIVE|A)$/i.test(p.injury) ? p.injury : "";
   return (
-    <button type="button" onClick={it.onTap} className={`relative flex h-full min-h-10 w-full items-center gap-1.5 pl-2.5 pr-2 text-left active:bg-surface-2 ${it.changed ? "ring-1 ring-inset ring-primary" : ""}`}>
+    <button type="button" onClick={it.onTap} className={`relative flex h-full min-h-10 w-full items-center gap-1.5 pl-2.5 pr-2 text-left active:bg-surface-2 ${it.changed ? "ring-1 ring-inset ring-primary" : ""} ${isDone(p) ? "bg-muted/50" : ""}`}>
       <span className={`absolute inset-y-2 left-0 w-[3px] rounded-r ${edgeTone(p, false)}`} />
       {p ? (
         <>
@@ -194,7 +197,7 @@ function BenchTile({ it }: { it: CompactItem }) {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[12px] font-semibold leading-tight">{shortName(p.name)}</span>
             <span className="block truncate text-[10px] leading-tight text-muted-foreground">
-              {it.slot === "IR" ? `${p.position.split("/")[0]} · ` : ""}{p.nflTeam || "FA"}{injury ? <span className="ml-1 font-bold text-destructive">{injury.slice(0, 3).toUpperCase()}</span> : null}{p.gameStatus === "bye" ? " · bye" : ""}
+              {it.slot === "IR" ? `${p.position.split("/")[0]} · ` : ""}{p.nflTeam || "FA"}{injury ? <span className="ml-1 font-bold text-destructive">{injury.slice(0, 3).toUpperCase()}</span> : null}{p.gameStatus === "bye" ? " · bye" : ""}{isDone(p) ? <FinalTag className="ml-1 align-middle" /> : null}
             </span>
           </span>
           {it.locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}
@@ -267,7 +270,7 @@ export function FullRoster({ open, onClose, title, sub, points, projected, start
               const out = notPlayingLabel(p);
               return (
                 <li key={it.key} className="min-h-0">
-                  <button type="button" onClick={it.onTap} className="relative grid h-full w-full grid-cols-[2.2rem_1.75rem_minmax(0,1fr)_auto] items-center gap-2 pl-2.5 pr-3 text-left active:bg-surface-2">
+                  <button type="button" onClick={it.onTap} className={`relative grid h-full w-full grid-cols-[2.2rem_1.75rem_minmax(0,1fr)_auto] items-center gap-2 pl-2.5 pr-3 text-left active:bg-surface-2 ${isDone(p) ? "bg-muted/50" : ""}`}>
                     <span className={`absolute inset-y-1 left-0 w-[3px] rounded-r ${edgeTone(p, true)}`} />
                     <span className={`flex h-5 items-center justify-center rounded bg-primary/15 text-[9px] font-bold uppercase text-primary ${it.changed ? "ring-1 ring-primary" : ""}`}>{SLOT_LABEL[it.slot] ?? it.slot}</span>
                     {p ? <PlayerAvatar playerId={p.id} headshot={p.headshot} name={p.name} position={p.position} proTeam={p.nflTeam} size={28} /> : <span className="h-7 w-7 rounded-full border border-dashed border-border" />}
@@ -283,7 +286,7 @@ export function FullRoster({ open, onClose, title, sub, points, projected, start
                     <span className="flex flex-col items-end">
                       <span className={`font-display text-[15px] leading-none tabular-nums ${p && p.points > 0 ? "" : "text-muted-foreground"}`}>{p ? p.points.toFixed(1) : "—"}</span>
                       <span className="mt-0.5 flex items-center gap-1 text-[10px] tabular-nums text-muted-foreground">
-                        {out ? <span className="font-bold uppercase text-destructive">{out}</span> : <>{p?.matchupDetail && <MatchupGradeChip detail={p.matchupDetail} interactive={false} />}{p ? p.liveProjected.toFixed(1) : ""}</>}
+                        {out ? <span className="font-bold uppercase text-destructive">{out}</span> : isDone(p) ? <FinalTag /> : <>{p?.matchupDetail && <MatchupGradeChip detail={p.matchupDetail} interactive={false} />}{p ? p.liveProjected.toFixed(1) : ""}</>}
                       </span>
                     </span>
                   </button>

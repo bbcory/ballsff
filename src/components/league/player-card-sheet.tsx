@@ -213,6 +213,8 @@ export function PlayerCardSheet({
               )}
             </div>
 
+            <ReturnLine r={(d as { injuryReturn?: InjuryReturn | null }).injuryReturn ?? null} week={d.week} />
+
             {d.player.injury && d.player.espnId && (
               <div className="mt-3">
                 <InjuryDetail sport={sport} athleteId={d.player.espnId} status={d.player.injury} />
@@ -576,3 +578,24 @@ function LeagueLens({ d, leagueId }: { d: NflDetail; leagueId: string | null }) 
   );
 }
 
+
+
+type InjuryReturn = { label: string; short: string; source: string; seasonOver: boolean; week: number | null; injury: string; basis: string };
+
+/** Expected return, right under the name: the team's date, a typical range, or the IR minimum. */
+function ReturnLine({ r, week }: { r: InjuryReturn | null; week: number }) {
+  if (!r || (!r.label && !r.seasonOver)) return null;
+  const big = r.seasonOver ? "Out for the season" : r.week ? (r.week <= week ? "This week" : `Week ${r.week}`) : r.short || "No date yet";
+  return (
+    <div className="mt-3 flex items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2.5">
+      <div className="shrink-0 text-center">
+        <p className="text-[9px] font-bold uppercase tracking-wider text-destructive">Expected back</p>
+        <p className="font-display text-lg leading-tight">{big}</p>
+      </div>
+      <div className="min-w-0 border-l border-destructive/30 pl-3">
+        <p className="text-[13px] font-semibold leading-snug">{r.seasonOver ? "Done for the season" : r.label}{r.injury ? ` · ${r.injury}` : ""}</p>
+        <p className="text-[10px] leading-snug text-muted-foreground">{r.source}</p>
+      </div>
+    </div>
+  );
+}

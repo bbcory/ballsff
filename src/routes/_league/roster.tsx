@@ -549,7 +549,18 @@ function MyTeamPage() {
   const game = matchup.data?.game ?? null;
   const mySide = game ? (game.home.id === teamId ? game.home : game.away.id === teamId ? game.away : null) : null;
   const oppSide = game && mySide ? (mySide === game.home ? game.away : game.home) : null;
-  const chance = mySide && oppSide ? winChance(mySide, oppSide) : null;
+  // Moves show in the totals and win odds the moment you make them, not after the save and
+  // reload (Nov 29, 2026, Cory: "doesn't update the visual side fast enough"). The change is
+  // the projection of who's starting now minus who the server's copy starts.
+  const starterProj = (lineup: Record<string, string | null>) =>
+    slots.reduce((t, sl) => {
+      if (!isStarterSlot(sl.slot)) return t;
+      const id = lineup[sl.slotId];
+      return t + (id ? playerById.get(id)?.liveProjected ?? 0 : 0);
+    }, 0);
+  const projShift = slots.length ? Math.round((starterProj(draft) - starterProj(serverOriginal)) * 10) / 10 : 0;
+  const myProj = (data?.liveProjected ?? data?.projected ?? 0) + projShift;
+  const chance = mySide && oppSide ? winChance(projShift ? { ...mySide, liveProjected: mySide.liveProjected + projShift } : mySide, oppSide) : null;
   const teamName = data?.team?.name ?? editableTeam?.name ?? "My team";
   const logo = (data?.team?.logo_url as string | null | undefined) ?? editableTeam?.logo_url ?? null;
   const loadingFirst = !data && (teamWeek.isPending || open.isPending);
@@ -642,7 +653,7 @@ function MyTeamPage() {
                   subtitle: editableTeam?.slogan || null,
                   stats: [
                     { label: "Points", value: f1(data.actual ?? 0) },
-                    { label: "Proj", value: f1(data.liveProjected ?? data.projected ?? 0) },
+                    { label: "Proj", value: f1(myProj) },
                     ...(chance ? [{ label: "Win odds", value: `${Math.round(chance.mine)}%` }] : benchLeft ? [{ label: "Left on bench", value: f1(benchLeft.left) }] : []),
                   ],
                   rows: top.map((pl) => ({ label: pl.name, sub: [pl.position, pl.nflTeam].filter(Boolean).join(" · ") || null, image: pl.headshot || null, value: f1(pl.points) })),
@@ -698,7 +709,7 @@ function MyTeamPage() {
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
             <div>
               <div className="font-display text-3xl leading-none tabular-nums [html[data-design=premium]_&]:text-[42px]">{loadingFirst ? "—" : <CountUp value={data?.actual ?? mySide?.actual ?? 0} decimals={1} />}</div>
-              <div className="text-[10px] tabular-nums text-muted-foreground">proj {loadingFirst ? "—" : (data?.liveProjected ?? data?.projected ?? 0).toFixed(1)}</div>
+              <div className="text-[10px] tabular-nums text-muted-foreground">proj {loadingFirst ? "—" : myProj.toFixed(1)}{projShift ? <span className={projShift > 0 ? "text-success" : "text-destructive"}> ({projShift > 0 ? "+" : ""}{projShift.toFixed(1)})</span> : null}</div>
             </div>
             {chance && oppSide ? (
               <Link to="/scores" className="min-w-0">
@@ -824,7 +835,7 @@ function MyTeamPage() {
             title={teamName}
             sub={viewOnly ? `${week ? `Week ${week} · ` : ""}viewing only, tap a player for his card` : week ? `Week ${week} · tap a player to move him` : "Tap a player to move him"}
             points={data?.actual ?? 0}
-            projected={data?.liveProjected ?? data?.projected ?? 0}
+            projected={myProj}
             starters={starters.map(tile)}
             bench={bench.map(tile)}
             ir={ir.map(tile)}

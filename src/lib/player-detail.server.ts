@@ -178,9 +178,8 @@ export type Availability = "rostered" | "free_agent" | "waivers" | "locked";
 
 export async function getPlayerDetail(leagueId: string, playerId: string, userId: string) {
   const db = await admin();
-  const { season, week } = await currentWeek();
-
-  const [{ data: player }, scoring] = await Promise.all([
+  const [{ season, week }, { data: player }, scoring] = await Promise.all([
+    currentWeek(),
     db
       .from("nfl_players")
       .select("id, full_name, position, nfl_team, injury_status, status, headshot_url, ppr_rank, proj_ppr, adp_ppr, age, years_exp, number, external_id, external_source, espn_id")
@@ -199,6 +198,10 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   const newsP = playerNews(player.id, player.full_name).catch(() => [] as NewsItem[]);
   const lockP = player.nfl_team ? import("./waivers.server").then((w) => w.gameLockedUntil("nfl", playerId, leagueId)).catch(() => null) : Promise.resolve(null);
   const settingsP = import("./engine.server").then((m) => m.getLeagueSettings(leagueId)).catch(() => null);
+  // Expected return for an injured player, shown at the top of the card (Nov 29, 2026, Cory).
+  const injuryP = player.injury_status && player.espn_id
+    ? capped(injuryReturnFor(String(player.espn_id), player.injury_status), 1_500, null)
+    : Promise.resolve(null);
 
   const [{ data: spot }, { data: myTeam }, { data: waiver }, { data: statRows }, { data: projRow }, games, { data: draftRow }, appProj] =
     await Promise.all([
@@ -239,7 +242,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
         .limit(1)
         .maybeSingle(),
       // Same engine and rules the league's matchups use, so numbers match everywhere.
-      import("./projection.server").then((m) => m.appProjections(season, week, scoring, [playerId])).catch(() => new Map()),
+      capped(import("./projection.server").then((m) => m.appProjections(season, week, scoring, [playerId])), 2_000, new Map()).catch(() => new Map()),
     ]);
 
   const game = (games as Map<string, TeamGameState>).get(player.nfl_team) ?? null;
@@ -262,17 +265,44 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
     }
     for (const [w, n] of perWeek) if (n >= 10 && !known.has(w)) known.set(w, "bye");
   }
-  const [news, outlook] = await Promise.all([
-    newsP,
-    playerOutlook(
+  const [news, outlook, injuryRaw] = await Promise.all([
+    capped(newsP, 1_500, [] as NewsItem[]),
+    capped(playerOutlook(
       player.external_source === "sleeper" ? player.external_id : "",
       player.position,
       season,
       scoring,
       grades,
       known,
-    ),
+    ), 2_500, [] as OutlookWeek[]),
+    injuryP,
   ]);
+  // Which NFL week he'd be back for: his team's first game on or after the return date.
+  const teamGames = [...known.entries()]
+    .filter((e): e is [number, { opponent: string; away: boolean; kickoff?: string | null }] => e[1] !== "bye" && Boolean(e[1].kickoff))
+    .sort((a, b) => a[0] - b[0]);
+  const injuryReturn = injuryRaw
+    ? (() => {
+        const backWeek = injuryRaw.earliest
+          ? teamGames.find(([w, g]) => w >= week && g.kickoff!.slice(0, 10) >= injuryRaw.earliest!)?.[0] ?? null
+          : null;
+        // NFL injured reserve: a player must miss at least four games. When nobody has given a
+        // timeline, the first week he's allowed back is still a real fact.
+        let irWeek: number | null = null;
+        if (injuryRaw.ir && injuryRaw.since) {
+          const missed = teamGames.filter(([, g]) => g.kickoff!.slice(0, 10) >= injuryRaw.since!);
+          irWeek = missed[4]?.[0] ?? null;
+        }
+        const noTimeline = injuryRaw.basis === "none" && !injuryRaw.seasonOver;
+        return {
+          ...injuryRaw,
+          week: backWeek ?? (noTimeline ? irWeek : null),
+          irWeek,
+          label: noTimeline && irWeek ? (irWeek <= week ? "Allowed back from IR now; no return date given" : `Allowed back from IR in Week ${irWeek} at the earliest`) : injuryRaw.label,
+          source: noTimeline && irWeek ? "NFL rule: four games minimum on IR (counted from when he went on the report)" : injuryRaw.source,
+        };
+      })()
+    : null;
   const matchupGrade =
     (game ? grades.grade(game.opponent, player.position, game.isHome) : null) ??
     outlook.find((row) => row.week === week)?.grade ??
@@ -337,6 +367,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   }
 
   return {
+    injuryReturn,
     season,
     week,
     player: {
@@ -400,3 +431,52 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
 }
 
 export type PlayerDetail = Awaited<ReturnType<typeof getPlayerDetail>>;
+
+
+/**
+ * A promise that answers within `ms`: past that the fallback is used and the work keeps
+ * running after the reply (it fills the shared caches, so the next open has it).
+ */
+async function capped<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((resolve) => { timer = setTimeout(() => resolve(fallback), ms); });
+  const safe = p.catch(() => fallback);
+  const out = await Promise.race([safe, late]);
+  if (timer) clearTimeout(timer);
+  if (out === fallback) {
+    void import("./background.server").then(({ runInBackground }) => runInBackground(() => safe)).catch(() => null);
+  }
+  return out;
+}
+
+/** The expected-return read for an injured player: the team's date when given, else a typical range. */
+async function injuryReturnFor(espnId: string, status: string) {
+  const [{ getStatusBoard }, { injuryOutlook }, { matchInjury }, { statusLevel }] = await Promise.all([
+    import("./status-board.server"),
+    import("./injury-outlook"),
+    import("./injury-library"),
+    import("./status-board"),
+  ]);
+  const db = await admin();
+  const [board, { data: stint }] = await Promise.all([
+    getStatusBoard("nfl").catch(() => []),
+    db.from("injury_stints").select("started_on").eq("sport", "nfl").eq("athlete_id", espnId).is("returned_on", null).order("started_on", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const row = board.find((r) => r.athleteId === espnId) ?? null;
+  const level = row?.level ?? statusLevel(status);
+  if (!level || level === "probable") return null;
+  const text = row ? `${row.status} ${row.reason} ${row.detail}` : status;
+  const o = injuryOutlook({
+    key: row ? matchInjury(row.reason, row.detail)?.key ?? null : null,
+    sport: "nfl",
+    level,
+    status: row?.status ?? status,
+    text,
+    since: (stint as { started_on?: string } | null)?.started_on ?? null,
+    returnDate: row?.returnDate || null,
+  });
+  const since = (stint as { started_on?: string } | null)?.started_on ?? null;
+  const ir = /injured reserve|^ir$/i.test(row?.status ?? status);
+  if (!o.label && !o.seasonOver && !ir) return null;
+  return { label: o.label, short: o.short, source: o.source, earliest: o.earliest, latest: o.latest, seasonOver: o.seasonOver, injury: row?.reason ?? "", basis: o.basis, ir, since };
+}

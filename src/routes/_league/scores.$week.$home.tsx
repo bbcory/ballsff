@@ -15,7 +15,7 @@ import { toast } from "sonner";
 
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { PlayerAvatar } from "@/components/league/player-avatar";
-import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
+import { FinalTag, LivePlayerMeta, isDone, liveRowTone } from "@/components/league/live-player-meta";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, matchupOpponentQuery, scoreboardQuery, teamWeekQuery } from "@/lib/engine-queries";
 import type { PlayerRow } from "@/lib/lineup.server";
@@ -725,6 +725,8 @@ function PlayerCell({ entry, align, compact = false }: { entry: Entry; align: "l
           <span className="flex items-center gap-0.5 text-[9px] text-muted-foreground">
             {notPlayingLabel(p) ? (
               <span className="font-bold uppercase text-destructive">{notPlayingLabel(p)}</span>
+            ) : isDone(p) ? (
+              <FinalTag />
             ) : (
               <>
                 {p.matchupDetail && (
