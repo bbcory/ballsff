@@ -839,6 +839,11 @@ function MyTeamPage() {
             starters={starters.map(tile)}
             bench={bench.map(tile)}
             ir={ir.map(tile)}
+            taxi={taxiBoard?.enabled ? {
+              size: taxiBoard.size,
+              players: taxiBoard.taxi.map((t) => ({ playerId: t.playerId, name: t.name, position: t.position, nflTeam: t.nflTeam, headshot: t.headshot, letter: t.grade.letter })),
+              onOpen: () => setTaxiOpen(true),
+            } : null}
             dirty={dirty && teamId === myTeamId}
             saving={save.isPending}
             onSave={() => save.mutate()}
