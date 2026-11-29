@@ -15,7 +15,9 @@ export const Route = createFileRoute("/api/public/hooks/refresh-news")({
             // Sleeper's player list (statuses, teams) every 3 hours; ESPN's report is re-applied on top.
             const { syncNflPlayers } = await import("@/lib/sleeper.server");
             const sync = await syncNflPlayers(false).catch((e) => ({ synced: 0, skipped: true, error: String(e) }));
-            return { ...news, playerSync: sync };
+            // Site-admin alerts (who opened the app, sign-ups, new leagues, daily summary): quick reads.
+            const adminAlerts = await import("@/lib/admin-alerts.server").then((m) => m.adminAlertsTick()).catch((e) => ({ error: String(e) }));
+            return { ...news, playerSync: sync, adminAlerts };
           });
           return Response.json({ ok: true, ...result });
         } catch (error) {

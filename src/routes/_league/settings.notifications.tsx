@@ -15,6 +15,9 @@ import { PushToggle } from "@/components/league/push-toggle";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { usePredictEnabled } from "@/lib/predict-flag";
+import { useAuth } from "@/lib/auth";
+import { getAdminAlerts, saveAdminAlerts } from "@/lib/admin-alerts.functions";
+import { ADMIN_ALERTS, type AdminAlertKey, type AdminAlertPrefs } from "@/lib/admin-alerts";
 import {
   getNotifyPrefs,
   myPushDevices,
@@ -378,6 +381,8 @@ export function NotificationSettingsPage({ scoresMode = false }: { scoresMode?: 
         </section>
       ))}
 
+      {!scoresMode && <AdminAlertsSection />}
+
       <section className="panel mt-4 space-y-3 p-4">
         <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-widest text-muted-foreground">
           <Moon className="h-4 w-4 text-primary" /> Quiet hours
@@ -526,6 +531,43 @@ function FollowingSection() {
           </div>
         ))
       )}
+    </section>
+  );
+}
+
+
+/** Site admin only: alerts about the app itself. Hidden for everyone else (and refused on the server). */
+function AdminAlertsSection() {
+  const { isSiteAdmin } = useAuth();
+  const load = useServerFn(getAdminAlerts);
+  const save = useServerFn(saveAdminAlerts);
+  const [prefs, setPrefs] = useState<AdminAlertPrefs | null>(null);
+  useEffect(() => {
+    if (!isSiteAdmin) return;
+    let alive = true;
+    void load({}).then((r) => alive && setPrefs(r.prefs)).catch(() => {});
+    return () => { alive = false; };
+  }, [isSiteAdmin, load]);
+  if (!isSiteAdmin) return null;
+  const set = (key: AdminAlertKey, v: boolean) => {
+    if (!prefs) return;
+    const before = prefs;
+    setPrefs({ ...prefs, [key]: v });
+    void save({ data: { prefs: { [key]: v } } }).then((r) => setPrefs(r.prefs)).catch(() => { setPrefs(before); toast.error("Couldn't save that."); });
+  };
+  return (
+    <section className="panel mt-4 space-y-1 border-primary/40 p-4">
+      <h2 className="mb-0.5 text-sm font-bold uppercase tracking-widest text-primary">Admin only</h2>
+      <p className="mb-2 text-[11px] text-muted-foreground">Only you see these. They go to your Activity and, with push on, your phone. Quiet hours apply.</p>
+      {ADMIN_ALERTS.map((item) => (
+        <div key={item.key} className="flex min-h-[52px] items-center justify-between gap-3 border-b border-border/60 py-2 last:border-0">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">{item.label}</p>
+            <p className="text-[11px] text-muted-foreground">{item.hint}</p>
+          </div>
+          <Switch checked={prefs ? prefs[item.key] : false} disabled={!prefs} onCheckedChange={(v) => set(item.key, v)} />
+        </div>
+      ))}
     </section>
   );
 }

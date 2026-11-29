@@ -65,8 +65,11 @@ export async function runHealthAlerts(now = Date.now()) {
     return { issues: issues.length, sent: 0 };
   }
 
-  const { data: admins } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
-  const adminIds = (admins ?? []).map((a) => a.user_id as string);
+  // Admins who kept "App health" on (Notifications → Admin only; on by default).
+  const adminIds = await import("./admin-alerts.server").then((m) => m.adminsWanting("health")).catch(async () => {
+    const { data: admins } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
+    return (admins ?? []).map((a) => a.user_id as string);
+  });
   if (adminIds.length) {
     const { notify } = await import("./notify.server");
     const title = due.length === 1 ? due[0]!.title : `${due.length} problems need a look`;
