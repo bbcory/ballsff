@@ -180,6 +180,8 @@ export interface WeekInputs {
     dome: boolean;
     bye: boolean;
     observed: ObservedWeek[];
+    /** Games he has logged this season (all of them, not just the recent window). */
+    seasonGames?: number;
     /** Observed usage style (mobile QB, deep WR…), null when unclear. */
     style: PlayerStyle | null;
     /** Opponent's edge vs this style beyond its overall position matchup. */
@@ -487,6 +489,7 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
       bye: !game,
       // Games he left early are judged against his whole season, then dropped.
       observed: dropPartialGames(observed.get(player.id) ?? [], player.position).filter((w) => w.week >= lookbackFrom),
+      seasonGames: (observed.get(player.id) ?? []).length,
       style,
       styleEdge: edge && edge.games >= 2 ? edge.edge : null,
     });
@@ -1091,6 +1094,26 @@ async function rebuildCore(
       await applyQbSwitch(inputs, projected, new Map());
     } catch (err) {
       console.error("[projections] QB switch skipped", err);
+    }
+  }
+
+  // No sign he'll play (Nov 29, 2026, Cory: Brandon Aiyuk projected after signing mid-season):
+  // a player who hasn't logged a game all season, once his team has played a few, gets a
+  // projection only when the outside weekly projection expects him to play. Without a game
+  // there's no role, target share or snap count for the model to work from, and its fallback
+  // (preseason value) would hand him points for a game he probably sits.
+  if (dataWeek >= 4) {
+    const byId = new Map(inputs.players.map((p) => [p.id, p]));
+    for (const row of projected) {
+      const p = byId.get(row.playerId);
+      if (!p || p.position === "DEF" || p.position === "K" || row.points <= 0) continue;
+      if ((p.seasonGames ?? p.observed.length) > 0) continue;
+      if (p.anchorPoints != null && p.anchorPoints > 0.5) continue;
+      const zero: Record<string, number> = {};
+      for (const [k, v] of Object.entries(row.stats as Record<string, number>)) zero[k] = k === "gp" ? 0 : typeof v === "number" ? 0 : v;
+      row.stats = zero as never;
+      (row.contributions as unknown as Record<string, unknown>)["noRole"] = -Math.round(row.points * 100) / 100;
+      row.points = 0;
     }
   }
 
