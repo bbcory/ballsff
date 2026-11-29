@@ -64,7 +64,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
           // Card Pay morning alert: once a day from 7 AM Eastern (does nothing before then or once sent).
           const { sendCardPayDigest } = await import("@/lib/cards.server");
           const cardPay = await sendCardPayDigest().catch(() => null);
-          return { season: state.season, week: state.week, stats, projections, nextProjections, lineups, tradesExpiring, publicLab, cardPay, playoff, triviaSets, projectionMoves };
+          return { season: state.season, week: state.week, stats, projections, nextProjections, lineups, tradesExpiring, publicLab, cardPay, playoff, triviaSets, projectionMoves, lookAhead };
         });
 
         if (outcome.skipped) {
