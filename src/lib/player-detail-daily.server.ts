@@ -151,6 +151,7 @@ export async function getDailyPlayerDetail(leagueId: string, playerId: string, u
   const seasonPoints = r1(games.reduce((t, g) => t + g.points, 0));
 
   const detail: PlayerDetail = {
+    injuryReturn: null,
     season: Number(today.slice(0, 4)),
     week: 0,
     player: {
