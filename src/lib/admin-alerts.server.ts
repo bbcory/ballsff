@@ -71,7 +71,7 @@ type State = { lastRun?: string; announced?: Record<string, string>; dailyKey?: 
 function easternParts(now: Date) {
   const f = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false });
   const parts = Object.fromEntries(f.formatToParts(now).map((p) => [p.type, p.value]));
-  return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) % 24 };
+  return { day: `${parts["year"]}-${parts["month"]}-${parts["day"]}`, hour: Number(parts["hour"]) % 24 };
 }
 
 /** One minute's check. Returns what went out. */
@@ -115,7 +115,7 @@ export async function adminAlertsTick(now = new Date()) {
         // Forget entries older than a day.
         for (const [k, v] of Object.entries(announced)) if (now.getTime() - Date.parse(v) > 86_400_000) delete announced[k];
         state.announced = announced;
-        out.active = back.length;
+        out["active"] = back.length;
       }
     }
   }
@@ -127,7 +127,7 @@ export async function adminAlertsTick(now = new Date()) {
     if (rows.length) {
       const list = rows.map((p) => (p.display_name || p.username || "Someone").trim());
       await send(signupTo, rows.length === 1 ? "New sign-up" : `${rows.length} new sign-ups`, `${namesLine(list, rows.length === 1 ? "just made an account." : "just made accounts.")}`, "/admin/people");
-      out.signups = rows.length;
+      out["signups"] = rows.length;
     }
   }
 
@@ -142,7 +142,7 @@ export async function adminAlertsTick(now = new Date()) {
         const kind = [String(l.sport ?? "nfl").toUpperCase(), l.league_format && l.league_format !== "redraft" ? l.league_format : "redraft"].join(" ");
         await send(leagueTo, "New league", `${by} created ${l.name} (${kind}).`, "/admin/leagues");
       }
-      out.leagues = rows.length;
+      out["leagues"] = rows.length;
     }
   }
 
@@ -157,7 +157,7 @@ export async function adminAlertsTick(now = new Date()) {
         const line = (r.message ?? "").replace(/\s+/g, " ").trim();
         await send(feedbackTo, `Feedback from ${who}${r.category ? ` · ${r.category}` : ""}`, line.length > 110 ? `${line.slice(0, 107)}…` : line || "Open it to read.", "/admin/feedback");
       }
-      out.feedback = rows.length;
+      out["feedback"] = rows.length;
     }
   }
 
@@ -176,7 +176,7 @@ export async function adminAlertsTick(now = new Date()) {
     const active = new Set(((sessions.data ?? []) as Array<{ user_id: string }>).map((r) => r.user_id).filter((u) => !skip.has(u))).size;
     await send(dailyTo, "Yesterday on BB Sports", `${active} ${active === 1 ? "person" : "people"} used the app · ${signups.count ?? 0} new sign-up${signups.count === 1 ? "" : "s"} · ${leagues.count ?? 0} new league${leagues.count === 1 ? "" : "s"}.`, "/admin/people");
     state.dailyKey = day;
-    out.daily = 1;
+    out["daily"] = 1;
   }
 
   state.lastRun = nowIso;
