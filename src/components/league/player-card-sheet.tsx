@@ -401,7 +401,7 @@ export function PlayerCardSheet({
                   )
                 ) : (
                   <FantasySchedule
-                    games={d.schedule.map((g) => ({ key: String(g.week), label: `Week ${g.week}`, opponent: g.opponent, bye: g.bye, startsAt: g.kickoff ?? null, projected: g.projected, grade: g.grade, gradeDetail: g.gradeDetail, current: g.week === d.week }))}
+                    games={d.schedule.map((g) => ({ key: String(g.week), label: `Week ${g.week}`, opponent: g.opponent, bye: g.bye, startsAt: g.kickoff ?? null, projected: g.projected, grade: g.grade, gradeDetail: g.gradeDetail, current: g.week === d.week, source: g.source }))}
                   />
                 )}
               </TabsContent>

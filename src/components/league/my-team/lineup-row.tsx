@@ -221,7 +221,7 @@ function FullTile({ it, tone }: { it: CompactItem; tone: "bench" | "ir" }) {
   const p = it.player;
   if (!p) {
     return (
-      <button type="button" onClick={it.onTap} className="flex h-full min-h-10 w-full items-center justify-center rounded-xl border border-dashed border-border text-[11px] text-muted-foreground active:bg-surface-2">
+      <button type="button" onClick={it.onTap} className="flex h-full min-h-8 w-full items-center justify-center rounded-lg border border-dashed border-border text-[11px] text-muted-foreground active:bg-surface-2">
         Open {tone === "ir" ? "IR" : "bench"} spot
       </button>
     );
@@ -234,10 +234,10 @@ function FullTile({ it, tone }: { it: CompactItem; tone: "bench" | "ir" }) {
     <button
       type="button"
       onClick={it.onTap}
-      className={`relative flex h-full min-h-10 w-full items-center gap-2 overflow-hidden rounded-xl border pl-3 pr-2 text-left active:bg-surface-2 ${it.changed ? "border-primary" : live ? "border-success/50" : tone === "ir" ? "border-destructive/30" : "border-border"} ${isDone(p) ? "bg-muted/50" : "bg-card"}`}
+      className={`relative flex h-full min-h-8 w-full items-center gap-1.5 overflow-hidden rounded-lg border pl-2.5 pr-1.5 text-left active:bg-surface-2 ${it.changed ? "border-primary" : live ? "border-success/50" : tone === "ir" ? "border-destructive/30" : "border-border"} ${isDone(p) ? "bg-muted/50" : "bg-card"}`}
     >
       <span className={`absolute inset-y-0 left-0 w-1 ${tone === "ir" ? "bg-destructive/70" : POS_BAR[pos] ?? "bg-border"}`} />
-      <PlayerAvatar playerId={p.id} headshot={p.headshot} name={p.name} position={p.position} proTeam={p.nflTeam} size={26} />
+      <PlayerAvatar playerId={p.id} headshot={p.headshot} name={p.name} position={p.position} proTeam={p.nflTeam} size={22} />
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1">
           <span className="truncate text-[12px] font-semibold leading-tight">{shortName(p.name)}</span>
@@ -289,7 +289,7 @@ export function FullRoster({ open, onClose, title, sub, points, projected, start
   }, [open]);
   if (!open || typeof document === "undefined") return null;
   const head = (text: string, count: string, dot: string, right?: ReactNode) => (
-    <div className="flex h-6 shrink-0 items-center gap-1.5 px-1">
+    <div className="flex h-5 shrink-0 items-center gap-1.5 px-1">
       <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
       <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-foreground/80">{text}</span>
       <span className="text-[10px] tabular-nums text-muted-foreground">{count}</span>
@@ -297,7 +297,7 @@ export function FullRoster({ open, onClose, title, sub, points, projected, start
     </div>
   );
   const tiles = (items: CompactItem[], tone: "bench" | "ir") => (
-    <ul className="grid shrink-0 grid-cols-2 gap-1.5" style={{ flexGrow: Math.ceil(items.length / 2), gridAutoRows: "minmax(40px, 1fr)" }}>
+    <ul className="grid shrink-0 grid-cols-2 gap-1" style={{ flexGrow: Math.ceil(items.length / 2), gridAutoRows: "minmax(32px, 1fr)" }}>
       {items.map((it) => <li key={it.key} className="min-h-0"><FullTile it={it} tone={tone} /></li>)}
     </ul>
   );
@@ -317,9 +317,9 @@ export function FullRoster({ open, onClose, title, sub, points, projected, start
         <button type="button" onClick={onClose} aria-label="Close full roster" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-muted-foreground"><X className="h-4 w-4" /></button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-none">
-        <div className="flex min-h-full flex-col gap-1 px-2 pb-2 pt-1">
+        <div className="flex min-h-full flex-col gap-0.5 px-2 pb-1.5 pt-1">
           {head("Starters", `${starters.filter((x) => x.player).length}/${starters.length}`, "bg-primary")}
-          <ul className="grid shrink-0 divide-y divide-border/60 overflow-hidden rounded-xl border border-border bg-card" style={{ flexGrow: starters.length * 1.25, gridAutoRows: "minmax(38px, 1fr)" }}>
+          <ul className="grid shrink-0 divide-y divide-border/60 overflow-hidden rounded-xl border border-border bg-card" style={{ flexGrow: starters.length * 1.15, gridAutoRows: "minmax(31px, 1fr)" }}>
             {starters.map((it) => {
               const p = it.player;
               const live = p?.gameStatus === "in" && !p.isStale;
@@ -330,7 +330,7 @@ export function FullRoster({ open, onClose, title, sub, points, projected, start
                   <button type="button" onClick={it.onTap} className={`relative grid h-full w-full grid-cols-[2.2rem_1.75rem_minmax(0,1fr)_auto] items-center gap-2 pl-2.5 pr-3 text-left active:bg-surface-2 ${isDone(p) ? "bg-muted/50" : ""}`}>
                     <span className={`absolute inset-y-1 left-0 w-[3px] rounded-r ${edgeTone(p, true)}`} />
                     <span className={`flex h-5 items-center justify-center rounded bg-primary/15 text-[9px] font-bold uppercase text-primary ${it.changed ? "ring-1 ring-primary" : ""}`}>{SLOT_LABEL[it.slot] ?? it.slot}</span>
-                    {p ? <PlayerAvatar playerId={p.id} headshot={p.headshot} name={p.name} position={p.position} proTeam={p.nflTeam} size={28} /> : <span className="h-7 w-7 rounded-full border border-dashed border-border" />}
+                    {p ? <PlayerAvatar playerId={p.id} headshot={p.headshot} name={p.name} position={p.position} proTeam={p.nflTeam} size={24} /> : <span className="h-6 w-6 rounded-full border border-dashed border-border" />}
                     <span className="min-w-0">
                       <span className="flex min-w-0 items-center gap-1">
                         <span className={`truncate text-[13px] font-semibold leading-tight ${p ? "" : "text-muted-foreground"}`}>{p?.name ?? "Empty"}</span>
@@ -352,37 +352,39 @@ export function FullRoster({ open, onClose, title, sub, points, projected, start
             })}
           </ul>
           {bench.length > 0 && <>{head("Bench", `${benchFilled}/${bench.length}`, "bg-muted-foreground")}{tiles(bench, "bench")}</>}
-          {ir.length > 0 && <>{head("Injured reserve", `${ir.filter((b) => b.player).length}/${ir.length}`, "bg-destructive")}{tiles(ir, "ir")}</>}
-          {taxi ? (
+          {ir.length > 0 || taxi ? (
             <>
-              {head("Taxi squad", `${taxi.players.length}/${taxi.size}`, "bg-dynasty", (
-                <button type="button" onClick={taxi.onOpen} className="flex items-center text-[10px] font-semibold text-dynasty">Grades and moves<ChevronRight className="h-3 w-3" /></button>
-              ))}
-              {taxi.players.length === 0 ? (
-                <button type="button" onClick={taxi.onOpen} className="h-10 shrink-0 rounded-xl border border-dashed border-dynasty/40 text-[11px] text-muted-foreground active:bg-surface-2">Nobody stashed. Tap to open the taxi squad.</button>
-              ) : (
-                <ul className="grid shrink-0 grid-cols-2 gap-1.5" style={{ flexGrow: Math.ceil(taxi.players.length / 2), gridAutoRows: "minmax(40px, 1fr)" }}>
-                  {taxi.players.map((t) => {
-                    const pos = t.position.split("/")[0] ?? "";
-                    return (
-                      <li key={t.playerId} className="min-h-0">
-                        <button type="button" onClick={taxi.onOpen} className="relative flex h-full min-h-10 w-full items-center gap-2 overflow-hidden rounded-xl border border-dynasty/35 bg-card pl-3 pr-2 text-left active:bg-surface-2">
-                          <span className="absolute inset-y-0 left-0 w-1 bg-dynasty/80" />
-                          <PlayerAvatar playerId={t.playerId} headshot={t.headshot} name={t.name} position={t.position} proTeam={t.nflTeam} size={26} />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[12px] font-semibold leading-tight">{shortName(t.name)}</span>
-                            <span className="block truncate text-[10px] leading-tight text-muted-foreground"><span className={`font-bold ${POS_TEXT[pos] ?? ""}`}>{pos}</span> · {t.nflTeam || "FA"}</span>
-                          </span>
-                          <span className="flex shrink-0 flex-col items-center">
-                            <span className="flex items-center gap-0.5 font-display text-[14px] leading-none text-dynasty"><Crown className="h-2.5 w-2.5" fill="currentColor" />{t.letter}</span>
-                            <span className="mt-0.5 text-[8px] font-bold uppercase leading-none tracking-wide text-muted-foreground">Taxi grade</span>
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
+              {head(
+                [ir.length > 0 ? "IR" : "", taxi ? "Taxi squad" : ""].filter(Boolean).join(" · "),
+                [ir.length > 0 ? `${ir.filter((b) => b.player).length}/${ir.length}` : "", taxi ? `${taxi.players.length}/${taxi.size}` : ""].filter(Boolean).join(" · "),
+                "bg-destructive",
+                taxi ? <button type="button" onClick={taxi.onOpen} className="flex items-center text-[10px] font-semibold text-dynasty">Taxi grades<ChevronRight className="h-3 w-3" /></button> : undefined,
               )}
+              <ul className="grid shrink-0 grid-cols-2 gap-1" style={{ flexGrow: Math.ceil((ir.length + (taxi ? Math.max(1, taxi.players.length) : 0)) / 2), gridAutoRows: "minmax(32px, 1fr)" }}>
+                {ir.map((it) => <li key={it.key} className="min-h-0"><FullTile it={it} tone="ir" /></li>)}
+                {taxi && taxi.players.length === 0 ? (
+                  <li className="min-h-0"><button type="button" onClick={taxi.onOpen} className="h-full min-h-8 w-full rounded-lg border border-dashed border-dynasty/40 text-[11px] text-muted-foreground active:bg-surface-2">Taxi: nobody stashed</button></li>
+                ) : null}
+                {taxi?.players.map((t) => {
+                  const pos = t.position.split("/")[0] ?? "";
+                  return (
+                    <li key={t.playerId} className="min-h-0">
+                      <button type="button" onClick={taxi.onOpen} className="relative flex h-full min-h-8 w-full items-center gap-1.5 overflow-hidden rounded-lg border border-dynasty/35 bg-card pl-2.5 pr-1.5 text-left active:bg-surface-2">
+                        <span className="absolute inset-y-0 left-0 w-1 bg-dynasty/80" />
+                        <PlayerAvatar playerId={t.playerId} headshot={t.headshot} name={t.name} position={t.position} proTeam={t.nflTeam} size={22} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[12px] font-semibold leading-tight">{shortName(t.name)}</span>
+                          <span className="block truncate text-[10px] leading-tight text-muted-foreground"><span className={`font-bold ${POS_TEXT[pos] ?? ""}`}>{pos}</span> · {t.nflTeam || "FA"} · <span className="font-bold text-dynasty">Taxi</span></span>
+                        </span>
+                        <span className="flex shrink-0 flex-col items-center">
+                          <span className="flex items-center gap-0.5 font-display text-[14px] leading-none text-dynasty"><Crown className="h-2.5 w-2.5" fill="currentColor" />{t.letter}</span>
+                          <span className="mt-0.5 text-[8px] font-bold uppercase leading-none tracking-wide text-muted-foreground">Grade</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </>
           ) : null}
         </div>

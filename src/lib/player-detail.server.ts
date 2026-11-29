@@ -102,6 +102,8 @@ export interface OutlookWeek {
   gradeDetail: MatchupGradeDetail | null;
   /** Kickoff time when the game is on the stored schedule. */
   kickoff?: string | null;
+  /** "bb" = our model (this week, next week, the nightly look-ahead); "feed" = the outside week feed. */
+  source?: "bb" | "feed";
 }
 
 interface WeekProjection {
@@ -265,7 +267,21 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
     }
     for (const [w, n] of perWeek) if (n >= 10 && !known.has(w)) known.set(w, "bye");
   }
-  const [news, outlook, injuryRaw] = await Promise.all([
+  // Our own numbers for the weeks ahead: next week's saved run and the nightly look-ahead.
+  const bbAheadP: Promise<Map<number, number>> = capped((async () => {
+    const out = new Map<number, number>();
+    if (week >= 18) return out;
+    const later = Array.from({ length: Math.max(0, 18 - (week + 1)) }, (_, i) => week + 2 + i);
+    const [nextRun, ahead] = await Promise.all([
+      import("./projection.server").then((m) => m.appProjections(season, week + 1, scoring, [playerId])).catch(() => new Map()),
+      import("./projection-ahead.server").then((m) => m.aheadForPlayer(season, later, playerId)).catch(() => new Map()),
+    ]);
+    const n = (nextRun as Map<string, { points: number }>).get(playerId);
+    if (n) out.set(week + 1, Math.round(n.points * 100) / 100);
+    for (const [w, row] of ahead as Map<number, { s: Record<string, number> }>) out.set(w, Math.round(scoreStatLine(row.s as StatLine, player.position, scoring) * 100) / 100);
+    return out;
+  })(), 1_500, new Map<number, number>());
+  const [news, outlook, injuryRaw, bbAhead] = await Promise.all([
     capped(newsP, 1_500, [] as NewsItem[]),
     capped(playerOutlook(
       player.external_source === "sleeper" ? player.external_id : "",
@@ -276,6 +292,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
       known,
     ), 2_500, [] as OutlookWeek[]),
     injuryP,
+    bbAheadP,
   ]);
   // Which NFL week he'd be back for: his team's first game on or after the return date.
   const teamGames = [...known.entries()]
@@ -407,10 +424,15 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
 
     seasonPoints,
     log,
-    // This week uses the league's own projection, the same number My Team and matchups show
-    // (Nov 29, 2026, Cory: Keenan Allen 7.6 on My Team, 5.6 here). Later weeks only exist in
-    // the outside week-by-week feed, scored with the league's rules.
-    schedule: outlook.filter((g) => g.week >= week).map((g) => (g.week === week && !g.bye ? { ...g, projected } : g)),
+    // This week = the league's own projection (same as My Team); next week = our saved model
+    // run; weeks after that = the nightly look-ahead (projection-ahead.server). The outside
+    // week feed only fills a week we haven't built.
+    schedule: outlook.filter((g) => g.week >= week).map((g): OutlookWeek => {
+      if (g.bye) return g;
+      if (g.week === week) return { ...g, projected, source: "bb" };
+      const bb = bbAhead.get(g.week);
+      return bb != null ? { ...g, projected: bb, source: "bb" } : { ...g, source: "feed" };
+    }),
     news,
     availability,
     waiverUntil,

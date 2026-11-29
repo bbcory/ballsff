@@ -132,6 +132,8 @@ export interface ScheduleGame {
   grade?: number | null | undefined;
   gradeDetail?: MatchupGradeDetail | null | undefined;
   current?: boolean | undefined;
+  /** "feed" marks a week our model hasn't built yet (outside projection). */
+  source?: "bb" | "feed" | undefined;
 }
 
 function when(iso: string | null | undefined) {
@@ -185,7 +187,7 @@ export function FantasySchedule({ games }: { games: ScheduleGame[] }) {
                 {typeof g.projected === "number" ? (
                   <span className="text-right">
                     <span className="block font-display text-lg leading-none tabular-nums">{f1(g.projected)}</span>
-                    <span className="text-[9px] font-bold uppercase text-muted-foreground">Proj</span>
+                    <span className="text-[9px] font-bold uppercase text-muted-foreground">{g.source === "feed" ? "Est." : "Proj"}</span>
                   </span>
                 ) : null}
                 {g.gradeDetail ? <MatchupGradeChip detail={g.gradeDetail} /> : null}
@@ -194,7 +196,7 @@ export function FantasySchedule({ games }: { games: ScheduleGame[] }) {
           </li>
         ))}
       </ul>
-      {avg != null && projs.length > 1 ? <p className="mt-1.5 text-center text-[10px] text-muted-foreground">Averages {f1(avg)} projected over these {projs.length} games. This week matches My Team; later weeks are an early outside projection with your league's scoring and will update. Tap a grade for rank and trend.</p> : null}
+      {avg != null && projs.length > 1 ? <p className="mt-1.5 text-center text-[10px] text-muted-foreground">Averages {f1(avg)} projected over these {projs.length} games. BB projections, rebuilt every night after midnight from each player's role, targets, volume and matchup.{games.some((g) => g.source === "feed") ? " Est. = not built yet, an outside projection with your scoring." : ""} Tap a grade for rank and trend.</p> : null}
     </div>
   );
 }

@@ -251,7 +251,7 @@ export type HistoricalOverride = { games: Array<{ week: number; home: string; aw
  * (schedule, odds, weather stay `week`'s). Projection moves use it to rebuild a missed
  * "before" copy: next week's projection as it stood before this week's games.
  */
-export async function gatherWeekInputs(season: number, week: number, hist?: HistoricalOverride, asOf?: number): Promise<WeekInputs> {
+export async function gatherWeekInputs(season: number, week: number, hist?: HistoricalOverride, asOf?: number, ahead = 0): Promise<WeekInputs> {
   const db = await admin();
   const dataWeek = asOf && asOf < week ? asOf : week;
   const histSchedule = hist
@@ -282,11 +282,11 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
     if (values.length) averageAllowed.set(position, values.reduce((a, b) => a + b, 0) / values.length);
   }
 
-  const players: Array<{ id: string; position: string; nfl_team: string; injury_status: string; proj_ppr: number }> = [];
+  const players: Array<{ id: string; position: string; nfl_team: string; injury_status: string; proj_ppr: number; espn_id?: string | null }> = [];
   for (let page = 0; page < 20; page += 1) {
     const { data } = await db
       .from("nfl_players")
-      .select("id, position, nfl_team, injury_status, proj_ppr")
+      .select("id, position, nfl_team, injury_status, proj_ppr, espn_id")
       .eq("is_fantasy", true)
       .eq("is_active", true)
       .range(page * 1000, page * 1000 + 999);
@@ -298,10 +298,29 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
         nfl_team: hist?.teamOf.get(row.id) ?? canonicalTeamCode(row.nfl_team ?? "") ?? "",
         injury_status: row.injury_status ?? "",
         proj_ppr: Number(row.proj_ppr ?? 0),
+        espn_id: row.espn_id ?? null,
       });
     }
     if (batch.length < 1000) break;
   }
+  // Weeks after next (projection-ahead.ts): today's injury tag fades with distance, IR counts
+  // its four-game minimum from when he went on the report.
+  if (ahead > 0) {
+    const { futureStatus } = await import("./projection-ahead");
+    const hurt = players.filter((p) => p.injury_status && p.espn_id);
+    const served = new Map<string, number>();
+    if (hurt.length) {
+      const { data: stints } = await db.from("injury_stints").select("athlete_id, started_on").eq("sport", "nfl").is("returned_on", null).limit(3000);
+      for (const st of (stints ?? []) as Array<{ athlete_id: string; started_on: string }>) {
+        const weeks = Math.floor((Date.now() - Date.parse(st.started_on)) / (7 * 86_400_000));
+        if (Number.isFinite(weeks)) served.set(String(st.athlete_id), Math.max(served.get(String(st.athlete_id)) ?? 0, weeks));
+      }
+    }
+    for (const p of players) {
+      if (p.injury_status) p.injury_status = futureStatus(p.injury_status, ahead, p.espn_id ? served.get(String(p.espn_id)) ?? null : null);
+    }
+  }
+
 
   // How much of a role each player really has. Depth position inside his own
   // team decides most of it; how recently he actually played adjusts it.
@@ -998,15 +1017,23 @@ export async function projectWeekRows(season: number, week: number, asOf: number
   return (await rebuildCore(season, week, { asOf, write: false })).rows ?? [];
 }
 
+/**
+ * A week after next, with today's data (games through `asOf − 1`): same model, that week's
+ * opponent, injury tags faded by distance (projection-ahead.ts). Nothing is saved here.
+ */
+export async function projectAheadRows(season: number, week: number, asOf: number): Promise<RebuiltRow[]> {
+  return (await rebuildCore(season, week, { asOf, write: false, ahead: Math.max(1, week - asOf) })).rows ?? [];
+}
+
 async function rebuildCore(
   season: number,
   week: number,
-  opts: { asOf?: number | undefined; write?: boolean | undefined },
+  opts: { asOf?: number | undefined; write?: boolean | undefined; ahead?: number | undefined },
 ): Promise<RebuildResult & { rows?: RebuiltRow[] }> {
   const db = await admin();
   const { loadParams } = await import("./projection-params.server");
   const dataWeek = opts.asOf && opts.asOf < week ? opts.asOf : week;
-  const [inputs, params] = await Promise.all([gatherWeekInputs(season, week, undefined, opts.asOf), loadParams(season, week)]);
+  const [inputs, params] = await Promise.all([gatherWeekInputs(season, week, undefined, opts.asOf, opts.ahead ?? 0), loadParams(season, week)]);
   const flags = await loadFactorFlags();
   const projected = projectFromInputs(inputs, params, { style: flags.style, layers: flags });
 

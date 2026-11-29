@@ -1275,7 +1275,11 @@ export async function taxiBoard(leagueId: string, teamId: string) {
     ids.length ? db.from("dynasty_values").select("player_id, value, sf_value").in("player_id", ids) : Promise.resolve({ data: [] as { player_id: string; value: number; sf_value: number }[] }),
     db.from("lineups").select("id").eq("league_id", leagueId).eq("team_id", teamId).eq("week", now.week),
   ]);
-  const market = new Map((values ?? []).map((v) => [v.player_id, Math.round(Number(superflex ? v.sf_value : v.value))]));
+  // Same 0–10,000 scale as rookie picks (dynastyTradeValue), which taxi-grade.ts measures
+  // against a mid 1st. Raw market values sit lower on that scale, so every stash graded too
+  // low (Nov 29, 2026, Cory: a top-8 rookie WR read as a B-).
+  const { toTradePoints } = await import("./trade-scale");
+  const market = new Map((values ?? []).map((v) => [v.player_id, toTradePoints(Number(superflex ? v.sf_value : v.value), 10000)]));
 
   // The bar to start for this team: the weakest current starter in each spot.
   const { data: seats } = lineups?.length ? await db.from("lineup_slots").select("slot_type, player_id").in("lineup_id", lineups.map((l) => l.id)) : { data: [] as { slot_type: string; player_id: string | null }[] };

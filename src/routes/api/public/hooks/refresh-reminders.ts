@@ -34,6 +34,10 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
           // Projection moves: keep the "before" copy of next week current until kickoff,
           // and run Monday's 12 AM update once Sunday's games are final (stats synced just above).
           const projectionMoves = await import("@/lib/projection-moves.server").then((m) => m.projectionMovesTick()).catch((e) => ({ error: String(e) }));
+          // BB projections for the weeks after next, rebuilt each night after midnight ET, one
+          // week per run (skipped on a run that already did a heavy projection rebuild).
+          const heavy = projectionMoves && typeof projectionMoves === "object" && ("after" in projectionMoves || "catchUp" in projectionMoves);
+          const lookAhead = heavy ? { skipped: "projection moves ran" } : await import("@/lib/projection-ahead.server").then((m) => m.lookAheadTick()).catch((e) => ({ error: String(e) }));
           const { refreshPublicLab } = await import("@/lib/public-lab.server");
           const publicLab = await refreshPublicLab().catch(() => null);
           // Nightly trivia: draft tonight's and tomorrow's question sets for the admin to check.
