@@ -80,6 +80,9 @@ export const taxiBoardQuery = (leagueId: string | null, teamId: string | null, e
     queryKey: ["engine", "rosters", leagueId, "taxi-board", teamId],
     queryFn: () => getTaxiBoard({ data: { leagueId: leagueId!, teamId: teamId! } }),
     enabled: enabled && Boolean(leagueId) && Boolean(teamId),
+    // Never show another team's taxi squad while this one loads (the app-wide default keeps
+    // the previous screen's data within a league; Cory saw his own taxi on a rival's team).
+    placeholderData: (prev: unknown, prevQuery: { queryKey: readonly unknown[] } | undefined) => (prevQuery?.queryKey[4] === teamId ? prev : undefined) as never,
     staleTime: 20_000,
     // Taxi players' live stat lines: every 30 s while one of them is playing.
     refetchInterval: (q) => ((q.state.data as { taxi?: Array<{ live?: { gameStatus?: string } | null }> } | undefined)?.taxi?.some((t) => t.live?.gameStatus === "in") ? 30_000 : false),
