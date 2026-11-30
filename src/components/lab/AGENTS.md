@@ -6,3 +6,9 @@
 - Lab look = the data desk (desk.tsx + `.desk-*` in styles.css). Build new Lab screens from DeskHead / Desk / DeskTable / StatStrip / Spark / Delta. Numbers right-aligned and mono; --lab only for selected/leading; success/destructive only for good/bad. No glows, no tinted boxes, no extra colors.
 - Player taps inside the Lab open /lab/player/$id (LabPlayerCards passes `route` to PlayerSheetProvider; daily-sport players fall back to the pop-up card). Use useOpenPlayerCard when you specifically need the pop-up (add/drop, news).
 - Big Baller is the Lab's front door: ask bars link to /baller?q=…&go=1. Hide them when useBallerOn() is false; /lab/ask keeps the old instant answers only for that case.
+
+## Depth Charts (`/lab/depth-charts`, Nov 30 2026)
+- Rules live in `src/lib/lab-depth.ts` (pure, `tests/lab-depth.test.ts`). Built client-side from `useLab()` + `useLabIntel()`; no server job, no table.
+- Order = share of the team's work over a player's last three games **with his current team**, newest counting most. This is deliberately faster than `depthChart` in `player-context.ts` (season-weighted, used by Handcuffs and the boards). Don't swap one for the other without Cory asking.
+- QBs: whoever threw in the team's latest game and can play. IR players come off the chart and list last. A lead who is out this week keeps his spot; the next man is flagged as a fill-in.
+- It is a read of usage only. It does not feed projections (that is "step 3" of the no-Sleeper work, still waiting on v2 grades).

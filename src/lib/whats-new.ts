@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Depth Charts (Lab): every NFL team's order at QB, RB, WR and TE from who has actually been playing — snaps, carries and targets over each player's last three games. See who moved up or down after the latest week, and where your own players stand | /lab/depth-charts",
   "League Snapshot: one tap copies your whole league — rules, standings, every roster with values and stats, picks, the draft, trades and adds — as one block of text to paste into any AI chat and ask about your league | /snapshot",
   "Race to the 1.01 (dynasty football): see who leads the race for next year's first rookie pick under your league's own rule, with every team listed. It counts this week's scores as they come in, shows the gap to the leader and who moved, and tells you where each playoff team would pick if it dropped out | /dynasty?tab=rookies",
   "Taxi squad on My Team (dynasty football): it now sits right under your bench with a Taxi button up top. Every stashed player gets a Taxi Grade for how good a stash he is (upside, time left, and whether he'd already start for you). Tap any player in your lineup to send him to the taxi squad or swap him with someone on it, and open any other team to see theirs | /roster",

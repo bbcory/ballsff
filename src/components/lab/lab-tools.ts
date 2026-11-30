@@ -1,6 +1,6 @@
 import {
   Activity, ArrowLeftRight, BarChart3, CalendarDays, CalendarRange, CloudRain, Crosshair, Gauge, Layers, LifeBuoy, Rocket,
-  ListOrdered, Repeat, Scale, Shield, Shuffle, Sparkles, Target, TrendingUp, Trophy, Users, Waves,
+  ClipboardList, ListOrdered, Repeat, Scale, Shield, Shuffle, Sparkles, Target, TrendingUp, Trophy, Users, Waves,
 } from "lucide-react";
 
 export type ToolGroup = "Key" | "Find players" | "Rankings" | "Matchups" | "Schedule";
@@ -28,6 +28,7 @@ export const LAB_TOOLS: LabTool[] = [
   { key: "breakouts", to: "/lab/breakouts", label: "Breakouts", blurb: "Bold calls, tiered", group: "Find players", icon: Rocket, keywords: ["breakout", "sleeper", "bold", "upside", "long shot"] },
   { key: "risers", to: "/lab/risers", label: "Risers", blurb: "Usage jumps", group: "Find players", icon: TrendingUp, keywords: ["riser", "rising", "usage", "snap", "jump"] },
   { key: "qb-splits", to: "/lab/qb-splits", label: "QB splits", blurb: "Stats with each QB", group: "Find players", icon: Shuffle, keywords: ["qb", "quarterback", "backup", "splits", "with", "injury", "replacement", "starter", "flacco"] },
+  { key: "depth-charts", to: "/lab/depth-charts", label: "Depth Charts", blurb: "Who is playing, by team", group: "Find players", icon: ClipboardList, keywords: ["depth", "depth chart", "starter", "backup", "rb1", "wr1", "role", "snaps", "moved"] },
   { key: "handcuffs", to: "/lab/handcuffs", label: "Handcuffs", blurb: "RB backups ranked", group: "Find players", icon: LifeBuoy, keywords: ["handcuff", "backup", "cuff", "rb2"] },
   { key: "trade-targets", to: "/lab/trade-targets", label: "Buy / Sell", blurb: "Buy-low, sell-high", group: "Find players", icon: Scale, keywords: ["buy low", "sell high", "targets", "trade targets"] },
   { key: "over-under", to: "/lab/over-under", label: "Over/Under", blurb: "Misjudged players", group: "Schedule", icon: Layers, keywords: ["overstarted", "understarted", "owned", "sleeper"] },

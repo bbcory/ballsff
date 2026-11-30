@@ -12,7 +12,7 @@ export const LAB_WORKSPACES = [
   { key: "trades", label: "Trades", short: "Trades", to: "/lab/trade", icon: ArrowLeftRight, tools: ["trade", "trade-targets", "td-luck", "qb-splits"], detail: "Grade a deal, buy-low and sell-high, luck and QB changes" },
   { key: "longterm", label: "Long term", short: "Long term", to: "/lab/ros", icon: CalendarRange, tools: ["ros", "breakouts", "playoffs", "sos", "byes"], detail: "Rest of season, breakouts, playoff schedules and byes" },
   { key: "matchups", label: "Matchups", short: "Matchups", to: "/lab/totals", icon: CloudRain, tools: ["totals", "points-allowed", "weather"], detail: "Team scoring, soft defenses and weather" },
-  { key: "stats", label: "Stats", short: "Stats", to: "/lab/leaders", icon: BarChart3, tools: ["leaders", "trends", "graphs", "compare"], detail: "Leaders, usage trends, graphs and side-by-side" },
+  { key: "stats", label: "Stats", short: "Stats", to: "/lab/leaders", icon: BarChart3, tools: ["leaders", "depth-charts", "trends", "graphs", "compare"], detail: "Leaders, depth charts, usage trends, graphs and side-by-side" },
 ] as const;
 
 export type LabWorkspace = (typeof LAB_WORKSPACES)[number];
