@@ -17,6 +17,9 @@ const INJURY_FEED = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/
 const HEADLINE_FEED = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=50";
 const GOOGLE_FEED =
   "https://news.google.com/rss/search?q=NFL+(injury+OR+injured+OR+out+OR+questionable+OR+doubtful+OR+activated+OR+%22ruled+out%22)+when:1d&hl=en-US&gl=US&ceid=US:en";
+/** Game-day inactive lists (posted about 90 minutes before kickoff): the first query rarely caught them. */
+const INACTIVES_FEED =
+  "https://news.google.com/rss/search?q=NFL+(inactive+OR+inactives+OR+%22won%27t+play%22+OR+%22will+not+play%22+OR+%22is+active%22)+when:1d&hl=en-US&gl=US&ceid=US:en";
 
 /** How stale the feed may be before a read triggers a refresh. */
 const FRESH_MS = 25_000;
@@ -264,21 +267,25 @@ async function saveNewsStatuses(db: Db, ids: NewsStatusMap) {
  * "ruled out", "placed on IR", "listed doubtful", "will play". See injury-news.ts.
  */
 async function applyNewsStatuses(db: Db, items: IncomingItem[]) {
-  const { statusFromHeadline, newsStatusApplies } = await import("./injury-news");
+  const { statusForPlayer, newsStatusApplies } = await import("./injury-news");
   const index = await getNameIndex();
   const since = Date.now() - 6 * 3600_000;
   const found = new Map<string, { code: string; at: string; headline: string }>();
+  // Items about one player, and inactive lists naming several: each named player's own clause.
   for (const item of items) {
-    if (item.source === "espn_injury" || item.playerIds.length !== 1) continue;
-    const id = item.playerIds[0]!;
-    const name = index.uniqueName.get(id);
-    if (!name || !normalize(item.headline).includes(name)) continue;
+    if (item.source === "espn_injury" || item.playerIds.length === 0 || item.playerIds.length > 12) continue;
     const at = Date.parse(item.publishedAt);
     if (!Number.isFinite(at) || at < since) continue;
-    const code = statusFromHeadline(item.headline);
-    if (code === null) continue;
-    const prev = found.get(id);
-    if (!prev || Date.parse(prev.at) < at) found.set(id, { code, at: new Date(at).toISOString(), headline: item.headline });
+    const only = item.playerIds.length === 1;
+    const text = normalize(`${item.headline} ${item.summary ?? ""}`);
+    for (const id of item.playerIds) {
+      const name = index.uniqueName.get(id);
+      if (!name || !text.includes(name)) continue;
+      const code = statusForPlayer(item.headline, item.summary ?? "", name, only);
+      if (code === null) continue;
+      const prev = found.get(id);
+      if (!prev || Date.parse(prev.at) < at) found.set(id, { code, at: new Date(at).toISOString(), headline: item.headline });
+    }
   }
   if (!found.size) return 0;
   const stored = await loadNewsStatuses(db);
@@ -408,16 +415,18 @@ function decodeEntities(value: string) {
 }
 
 async function googleItems(): Promise<IncomingItem[]> {
-  let xml = "";
-  try {
-    const res = await fetchWithTimeout(GOOGLE_FEED, { headers: { accept: "application/rss+xml" } });
-    if (!res.ok) return [];
-    xml = await res.text();
-  } catch {
-    return [];
-  }
+  const read = async (url: string) => {
+    try {
+      const res = await fetchWithTimeout(url, { headers: { accept: "application/rss+xml" } });
+      return res.ok ? await res.text() : "";
+    } catch {
+      return "";
+    }
+  };
+  const [main, inactives] = await Promise.all([read(GOOGLE_FEED), read(INACTIVES_FEED)]);
+  if (!main && !inactives) return [];
   const out: IncomingItem[] = [];
-  const blocks = xml.split("<item>").slice(1, 41);
+  const blocks = [...main.split("<item>").slice(1, 41), ...inactives.split("<item>").slice(1, 31)];
   for (const block of blocks) {
     const title = decodeEntities(/<title>([\s\S]*?)<\/title>/.exec(block)?.[1] ?? "");
     const link = decodeEntities(/<link>([\s\S]*?)<\/link>/.exec(block)?.[1] ?? "");

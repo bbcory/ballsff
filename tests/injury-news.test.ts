@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newsStatusApplies, statusFromHeadline } from "@/lib/injury-news";
+import { newsStatusApplies, statusForPlayer, statusFromHeadline } from "@/lib/injury-news";
 
 describe("status from a headline", () => {
   it.each([
@@ -51,5 +51,22 @@ describe("does the news status apply", () => {
   });
   it("never downgrades IR to questionable/doubtful", () => {
     expect(newsStatusApplies("IR", "Questionable", "")).toBe(false);
+  });
+});
+
+
+describe("one player's status from an item naming several", () => {
+  it("inactive lists", () => {
+    expect(statusForPlayer("Ladd McConkey active, Brock Bowers inactive for Chargers-Raiders", "", "Brock Bowers", false)).toBe("Out");
+    expect(statusForPlayer("Ladd McConkey active, Brock Bowers inactive for Chargers-Raiders", "", "Ladd McConkey", false)).toBe("");
+    expect(statusForPlayer("Raiders' Meyers, Bowers inactive, Crosby hurt in loss", "Jakobi Meyers (knee/toe) and tight end Brock Bowers (knee) were inactive for Sunday's loss.", "Jakobi Meyers", false)).toBe("Out");
+  });
+  it("the status is in the summary", () => {
+    expect(statusForPlayer("Raiders' Brock Bowers: Missing first game of career", "Bowers (knee) is inactive for Sunday's game against the Colts.", "Brock Bowers", true)).toBe("Out");
+    expect(statusForPlayer("Raiders will not have Brock Bowers on Sunday", "", "Brock Bowers", true)).toBe("Out");
+    expect(statusForPlayer("Browns' Denzel Boston: Inactive Sunday night", "", "Denzel Boston", true)).toBe("Out");
+  });
+  it("leaves other players alone", () => {
+    expect(statusForPlayer("Ladd McConkey active, Brock Bowers inactive", "", "Justin Herbert", false)).toBeNull();
   });
 });
