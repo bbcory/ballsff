@@ -5,7 +5,8 @@
  * all three on the same players) so the members' accuracy page, which reads app / sleeper / espn,
  * never shows them. Site admin only.
  */
-import { gradeSides, mergeShadow, shadowStreak, SHADOW_SIDES, type Grade, type ShadowSide, type ShadowWeek } from "./projection-shadow";
+import { biggestMisses, fitTdCalibration, gradeByPosition, gradeSides, mergeShadow, shadowStreak, SHADOW_SIDES, type Grade, type Miss, type ShadowSide, type ShadowWeek, type TdCalibration } from "./projection-shadow";
+import { TOPDOWN_VERSION } from "./projection-topdown";
 import { applyCeiling, dataGate, jumpCheck, marketGap, trimFlags, type GuardFlag } from "./projection-guards";
 
 type Db = any;
@@ -17,6 +18,13 @@ async function admin(): Promise<Db> {
 
 const KEY = (season: number, week: number) => `proj-shadow:v1:${season}:${week}`;
 const KEY2 = (season: number, week: number) => `proj-shadow2:v1:${season}:${week}`;
+/** Per-week breakdown (by position, biggest misses) written when a week is graded. */
+const DIAG = (season: number, week: number) => `proj-shadow-diag:v1:${season}:${week}`;
+/** What happened to each week on the last comparison run (rebuilt, waiting, failed and why). */
+const STATUS = (season: number) => `proj-shadow-status:v1:${season}`;
+/** Weeks before this have too few games behind them to say anything about a model. */
+export const SHADOW_FROM_WEEK = 4;
+const SKILL_POS = ["QB", "RB", "WR", "TE"];
 /** All four graded on the same players. (The first build wrote three-way "shadow:*" rows; those are no longer read.) */
 const SOURCE: Record<ShadowSide, string> = { v2: "cmp:v2", shadow: "cmp:v1", app: "cmp:app", sleeper: "cmp:sleeper" };
 
@@ -26,6 +34,13 @@ export interface TopDownWeek extends ShadowWeek {
   flags: GuardFlag[];
   /** Why the last rebuild was refused, when it was. */
   gate: string | null;
+  /** Model version that built it (TOPDOWN_VERSION); a replay from an older one is rebuilt before grading. */
+  version: string | null;
+  /** Each player's number before the learned correction, and his position (for the next fit and the breakdown). */
+  raw: Record<string, number>;
+  pos: Record<string, string>;
+  /** The correction that was applied, by position. */
+  cal: Record<string, TdCalibration>;
 }
 /** Finished weeks rebuilt per comparison run when no saved copy exists (each is a full read of the week). */
 const REPLAYS_PER_RUN = 3;
@@ -60,11 +75,13 @@ export async function readTopDown(season: number, week: number): Promise<TopDown
   const db = await admin();
   const { data } = await db.from("lab_cache").select("payload").eq("key", KEY2(season, week)).maybeSingle();
   const p = data?.payload as TopDownWeek | undefined;
-  return p && p.rows && p.teams ? { ...p, sigs: p.sigs ?? {}, flags: p.flags ?? [], gate: p.gate ?? null } : null;
+  return p && p.rows && p.teams ? { ...p, sigs: p.sigs ?? {}, flags: p.flags ?? [], gate: p.gate ?? null, version: p.version ?? null, raw: p.raw ?? {}, pos: p.pos ?? {}, cal: p.cal ?? {} } : null;
 }
 
 export interface TopDownSave {
-  rows: Array<{ playerId: string; team: string; position: string; points: number; sig: string; shareScale: number }>;
+  rows: Array<{ playerId: string; team: string; position: string; points: number; raw: number; sig: string; shareScale: number }>;
+  /** The learned correction applied to these rows. */
+  cal: Record<string, TdCalibration>;
   /** Each player's game-by-game points this season, for the ceiling. */
   gamePoints: Map<string, number[]>;
   /** The outside weekly number, for the tripwire only. */
@@ -120,19 +137,63 @@ export async function saveTopDown(season: number, week: number, input: TopDownSa
   for (const r of guarded) if (merged.teams[r.playerId] === r.team) sigs[r.playerId] = input.started.has(r.team) && saved?.sigs[r.playerId] !== undefined ? saved.sigs[r.playerId]! : r.sig;
   // A started team's flags are part of its frozen numbers.
   const kept = (saved?.flags ?? []).filter((f) => f.id && input.started.has(saved!.teams[f.id] ?? ""));
-  const payload: TopDownWeek = { ...merged, sigs, flags: trimFlags([...flags, ...kept]), gate: gate.ok ? null : gate.reason };
+  const raw: Record<string, number> = {};
+  const pos: Record<string, string> = {};
+  for (const r of guarded) {
+    if (merged.teams[r.playerId] !== r.team) continue;
+    const frozen = input.started.has(r.team) && saved?.raw[r.playerId] !== undefined;
+    raw[r.playerId] = frozen ? saved!.raw[r.playerId]! : Math.round(r.raw * 100) / 100;
+    pos[r.playerId] = r.position;
+  }
+  const payload: TopDownWeek = { ...merged, sigs, flags: trimFlags([...flags, ...kept]), gate: gate.ok ? null : gate.reason, version: TOPDOWN_VERSION, raw, pos, cal: input.cal };
   const { error } = await db.from("lab_cache").upsert({ key: KEY2(season, week), payload, built_at: now }, { onConflict: "key" });
   if (error) throw new Error(error.message);
 }
 
 /** A finished week's version 2, rebuilt after the fact (no safeguards: there is nothing saved to compare with). */
-async function saveTopDownReplay(season: number, week: number, rows: Array<{ playerId: string; team: string; points: number }>): Promise<void> {
+async function saveTopDownReplay(season: number, week: number, rows: Array<{ playerId: string; team: string; position: string; points: number; raw: number }>, cal: Record<string, TdCalibration>): Promise<void> {
   const db = await admin();
   const saved = await readTopDown(season, week);
   if (saved && !saved.replay) return;
   const now = new Date().toISOString();
-  const payload: TopDownWeek = { ...mergeShadow(null, rows, new Set(), { season, week, builtAt: now, replay: true }), sigs: {}, flags: [], gate: null };
-  await db.from("lab_cache").upsert({ key: KEY2(season, week), payload, built_at: now }, { onConflict: "key" });
+  const raw: Record<string, number> = {};
+  const pos: Record<string, string> = {};
+  for (const r of rows) { raw[r.playerId] = Math.round(r.raw * 100) / 100; pos[r.playerId] = r.position; }
+  const payload: TopDownWeek = { ...mergeShadow(null, rows, new Set(), { season, week, builtAt: now, replay: true }), sigs: {}, flags: [], gate: null, version: TOPDOWN_VERSION, raw, pos, cal };
+  const { error } = await db.from("lab_cache").upsert({ key: KEY2(season, week), payload, built_at: now }, { onConflict: "key" });
+  if (error) throw new Error(error.message);
+}
+
+/** A saved week of version 2 that was built by an older version of the maths. Live-saved weeks are never rebuilt. */
+const staleReplay = (w: TopDownWeek | null) => Boolean(w && w.replay && w.version !== TOPDOWN_VERSION);
+
+/**
+ * Version 2's learned correction for `week`, by position: fitted on up to the six finished weeks
+ * before it that this version built, from its raw numbers to what players scored. Never looks at
+ * `week` itself.
+ */
+export async function topDownCalibration(season: number, week: number): Promise<Record<string, TdCalibration>> {
+  const db = await admin();
+  const from = Math.max(SHADOW_FROM_WEEK, week - 6);
+  if (from >= week) return {};
+  const { data: games } = await db.from("nfl_games").select("week, status").eq("season", season).gte("week", from).lt("week", week);
+  const open = new Set(((games ?? []) as Array<{ week: number; status: string }>).filter((g) => String(g.status) !== "post").map((g) => Number(g.week)));
+  const pairs: Record<string, Array<{ projected: number; actual: number }>> = {};
+  for (let w = from; w < week; w += 1) {
+    if (open.has(w)) continue;
+    const saved = await readTopDown(season, w);
+    if (!saved || saved.version !== TOPDOWN_VERSION || !Object.keys(saved.raw).length) continue;
+    const { actual } = await weekNumbers(db, season, w);
+    for (const [id, raw] of Object.entries(saved.raw)) {
+      const pos = saved.pos[id];
+      const real = actual.get(id);
+      if (!pos || !SKILL_POS.includes(pos) || real === undefined) continue;
+      (pairs[pos] ??= []).push({ projected: raw, actual: real });
+    }
+  }
+  const out: Record<string, TdCalibration> = {};
+  for (const pos of SKILL_POS) out[pos] = fitTdCalibration(pairs[pos] ?? []);
+  return out;
 }
 
 async function paged<T>(run: (from: number, to: number) => PromiseLike<{ data: T[] | null }>): Promise<T[]> {
@@ -159,31 +220,47 @@ async function weekNumbers(db: Db, season: number, week: number) {
  * Grade the shadow for every given week (finished or in progress). Weeks with no saved copy are
  * rebuilt after the fact, a few per run, newest first, and marked as replays.
  */
+export interface WeekStatus { state: "graded" | "waiting" | "failed"; detail?: string; at: string }
+
 export async function gradeShadow(season: number, weeks: number[], unfinished: Set<number>): Promise<{ graded: number[]; replayed: number[] }> {
   const db = await admin();
   const graded: number[] = [];
   const replayed: number[] = [];
   let replaysLeft = REPLAYS_PER_RUN;
   const out: Array<Record<string, unknown>> = [];
-  for (const week of [...weeks].sort((a, b) => b - a)) {
+  const status: Record<string, WeekStatus> = {};
+  const now = () => new Date().toISOString();
+  // Oldest first: each rebuilt week's learned correction is fitted on the weeks before it.
+  for (const week of [...weeks].filter((w) => w >= SHADOW_FROM_WEEK).sort((a, b) => a - b)) {
     let [shadow, v2] = await Promise.all([readShadow(season, week), readTopDown(season, week)]);
-    if ((!shadow || !v2) && replaysLeft > 0 && !unfinished.has(week)) {
+    const needs = !shadow || !v2 || staleReplay(v2);
+    if (needs && !unfinished.has(week)) {
+      if (replaysLeft <= 0) { status[week] = { state: "waiting", at: now() }; continue; }
       replaysLeft -= 1;
       try {
-        const rows = await (await import("./projection.server")).replayShadowRows(season, week);
+        const cal = await topDownCalibration(season, week);
+        const rows = await (await import("./projection.server")).replayShadowRows(season, week, cal);
         await saveShadow(season, week, rows.v1, new Set(), true);
-        await saveTopDownReplay(season, week, rows.v2);
+        await saveTopDownReplay(season, week, rows.v2, cal);
         [shadow, v2] = await Promise.all([readShadow(season, week), readTopDown(season, week)]);
         if (shadow && v2) replayed.push(week);
       } catch (err) {
         console.error("[shadow] replay failed", week, err);
+        status[week] = { state: "failed", detail: err instanceof Error ? err.message.slice(0, 160) : "Rebuild failed", at: now() };
+        continue;
       }
     }
-    if (!shadow || !v2) continue;
+    if (!shadow || !v2 || staleReplay(v2)) { status[week] ??= { state: "waiting", at: now() }; continue; }
     const { app, sleeper, actual } = await weekNumbers(db, season, week);
-    const grades = gradeSides({ v2: new Map(Object.entries(v2.rows)), shadow: new Map(Object.entries(shadow.rows)), app, sleeper }, actual);
-    if (!grades) continue;
+    const sides = { v2: new Map(Object.entries(v2.rows)), shadow: new Map(Object.entries(shadow.rows)), app, sleeper };
+    const grades = gradeSides(sides, actual);
+    if (!grades) {
+      const missing = (Object.entries(sides) as Array<[string, Map<string, number>]>).filter(([, m]) => !m.size).map(([k]) => k);
+      status[week] = { state: "failed", detail: missing.length ? `No numbers saved for: ${missing.join(", ")}` : "No players to grade", at: now() };
+      continue;
+    }
     graded.push(week);
+    status[week] = { state: "graded", at: now() };
     for (const side of SHADOW_SIDES) {
       const g = grades[side];
       out.push({
@@ -191,11 +268,16 @@ export async function gradeShadow(season: number, weeks: number[], unfinished: S
         hit_rate_3: g.hitRate3, avg_bias: g.avgBias, partial: unfinished.has(week), computed_at: new Date().toISOString(),
       });
     }
+    // Where it misses: by position, and its biggest misses beside Sleeper's number.
+    const positionOf = new Map(Object.entries(v2.pos));
+    const diag = { week, partial: unfinished.has(week), byPosition: gradeByPosition(sides, actual, positionOf), misses: biggestMisses(sides.v2, actual, sleeper), cal: v2.cal };
+    await db.from("lab_cache").upsert({ key: DIAG(season, week), payload: diag, built_at: now() }, { onConflict: "key" });
   }
   if (out.length) {
     const { error } = await db.from("projection_accuracy_runs").upsert(out, { onConflict: "season,week,source" });
     if (error) throw new Error(error.message);
   }
+  await db.from("lab_cache").upsert({ key: STATUS(season), payload: status, built_at: now() }, { onConflict: "key" });
   return { graded, replayed };
 }
 
@@ -208,6 +290,16 @@ export interface ShadowSummary {
   streak: number;
   /** Weeks in a row needed before turning the outside number down. */
   need: number;
+  /** Version 2 against the others by position, over the same weeks as the season line. */
+  byPosition: Array<{ position: string; sampleSize: number } & Record<ShadowSide, { mae: number; avgBias: number }>>;
+  /** Version 2's biggest misses in the newest graded week. */
+  misses: { week: number; rows: Array<Miss & { name: string; position: string; team: string }> } | null;
+  /** The learned correction on the newest saved week, by position. */
+  cal: Record<string, TdCalibration>;
+  /** Model version now running, and what the last run left undone. */
+  version: string;
+  waiting: number[];
+  failed: Array<{ week: number; detail: string }>;
   /** Safeguards that fired on the newest saved week of version 2. */
   watch: { week: number; builtAt: string; gate: string | null; flags: Array<GuardFlag & { name: string; position: string; team: string }> } | null;
 }
@@ -233,10 +325,18 @@ export async function readShadowSummary(season: number): Promise<ShadowSummary> 
     byWeek.set(Number(r["week"]), w);
   }
   const replayOf = new Map<number, boolean>();
-  for (const week of byWeek.keys()) replayOf.set(week, Boolean((await readTopDown(season, week))?.replay));
+  const staleWeek = new Set<number>();
+  let newestCal: Record<string, TdCalibration> = {};
+  for (const week of [...byWeek.keys()].sort((a, b) => a - b)) {
+    const saved = await readTopDown(season, week);
+    replayOf.set(week, Boolean(saved?.replay));
+    // Graded on older maths and not rebuilt yet: left out so the line is one version.
+    if (staleReplay(saved)) staleWeek.add(week);
+    else if (saved && Object.keys(saved.cal).length) newestCal = saved.cal;
+  }
   const weeks: ShadowSummary["weeks"] = [];
   for (const [week, w] of [...byWeek.entries()].sort((a, b) => a[0] - b[0])) {
-    if (!w.v2 || !w.shadow || !w.app || !w.sleeper) continue;
+    if (!w.v2 || !w.shadow || !w.app || !w.sleeper || week < SHADOW_FROM_WEEK || staleWeek.has(week)) continue;
     weeks.push({ week, replay: replayOf.get(week) ?? false, partial: Boolean(w.partial), sampleSize: w.v2.sampleSize, v2: w.v2, shadow: w.shadow, app: w.app, sleeper: w.sleeper });
   }
   const done = weeks.filter((w) => !w.partial);
@@ -251,6 +351,45 @@ export async function readShadowSummary(season: number): Promise<ShadowSummary> 
     };
     totals = { v2: line("v2"), shadow: line("shadow"), app: line("app"), sleeper: line("sleeper"), weeks: pool.length, liveOnly: liveWeeks.length > 0 };
   }
+  // By position over the same weeks as the season line.
+  const byPosition: ShadowSummary["byPosition"] = [];
+  let misses: ShadowSummary["misses"] = null;
+  {
+    const acc = new Map<string, { n: number } & Record<ShadowSide, { mae: number; bias: number }>>();
+    for (const w of pool) {
+      const { data: d } = await db.from("lab_cache").select("payload").eq("key", DIAG(season, w.week)).maybeSingle();
+      const diag = d?.payload as { byPosition?: Record<string, Record<ShadowSide, Grade>> } | undefined;
+      for (const [pos, g] of Object.entries(diag?.byPosition ?? {})) {
+        const n = g.v2?.sampleSize ?? 0;
+        if (!n) continue;
+        const a = acc.get(pos) ?? { n: 0, v2: { mae: 0, bias: 0 }, shadow: { mae: 0, bias: 0 }, app: { mae: 0, bias: 0 }, sleeper: { mae: 0, bias: 0 } };
+        a.n += n;
+        for (const side of SHADOW_SIDES) { a[side].mae += (g[side]?.mae ?? 0) * n; a[side].bias += (g[side]?.avgBias ?? 0) * n; }
+        acc.set(pos, a);
+      }
+    }
+    const order = ["QB", "RB", "WR", "TE", "K", "DEF"];
+    for (const [pos, a] of [...acc.entries()].sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0]))) {
+      const line = (side: ShadowSide) => ({ mae: Math.round((a[side].mae / a.n) * 100) / 100, avgBias: Math.round((a[side].bias / a.n) * 100) / 100 });
+      byPosition.push({ position: pos, sampleSize: a.n, v2: line("v2"), shadow: line("shadow"), app: line("app"), sleeper: line("sleeper") });
+    }
+    const newest = [...weeks].reverse().find((w) => !w.partial) ?? weeks[weeks.length - 1];
+    if (newest) {
+      const { data: d } = await db.from("lab_cache").select("payload").eq("key", DIAG(season, newest.week)).maybeSingle();
+      const list = ((d?.payload as { misses?: Miss[] } | undefined)?.misses ?? []);
+      const who = new Map<string, { name: string; position: string; team: string }>();
+      if (list.length) {
+        const { data: ps } = await db.from("nfl_players").select("id, full_name, position, nfl_team").in("id", list.map((m) => m.id));
+        for (const p of (ps ?? []) as Array<{ id: string; full_name: string | null; position: string | null; nfl_team: string | null }>) who.set(p.id, { name: p.full_name ?? "Player", position: p.position ?? "", team: p.nfl_team ?? "" });
+      }
+      misses = { week: newest.week, rows: list.map((m) => ({ ...m, ...(who.get(m.id) ?? { name: "Player", position: "", team: "" }) })) };
+    }
+  }
+  const { data: st } = await db.from("lab_cache").select("payload").eq("key", STATUS(season)).maybeSingle();
+  const status = (st?.payload ?? {}) as Record<string, WeekStatus>;
+  const waiting = Object.entries(status).filter(([, v]) => v.state === "waiting").map(([w]) => Number(w)).sort((a, b) => a - b);
+  const failed = Object.entries(status).filter(([, v]) => v.state === "failed").map(([w, v]) => ({ week: Number(w), detail: v.detail ?? "Failed" })).sort((a, b) => a.week - b.week);
+
   const streak = shadowStreak(weeks.map((w) => ({ week: w.week, replay: w.replay, partial: w.partial, shadow: w.v2.mae, app: w.app.mae })));
 
   // Watch list: the newest live-saved week of version 2 (this week or next).
@@ -271,5 +410,5 @@ export async function readShadowSummary(season: number): Promise<ShadowSummary> 
       break;
     }
   }
-  return { season, weeks, totals, streak, need: SHADOW_WEEKS_NEEDED, watch };
+  return { season, weeks, totals, streak, need: SHADOW_WEEKS_NEEDED, watch, byPosition, misses, cal: newestCal, version: TOPDOWN_VERSION, waiting, failed };
 }

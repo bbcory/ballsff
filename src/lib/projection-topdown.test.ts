@@ -42,8 +42,8 @@ describe("team-down model", () => {
     const t = teamTotals(rows).get("CLE")!;
     expect(t.targets).toBeLessThanOrEqual(t.passAtt);
     expect(t.targets).toBeGreaterThan(t.passAtt * 0.8);
-    expect(Math.abs(t.passYd - t.recYd / 0.97)).toBeLessThan(1);
-    expect(Math.abs(t.passTd - t.recTd / 0.97)).toBeLessThan(0.05);
+    expect(Math.abs(t.passYd - t.recYd / 0.99)).toBeLessThan(1);
+    expect(Math.abs(t.passTd - t.recTd / 0.99)).toBeLessThan(0.05);
   });
 
   it("hands an absent receiver's targets to the others, within a limit", () => {
@@ -51,7 +51,8 @@ describe("team-down model", () => {
     const out = run(offense({ wr1: { injuryStatus: "Out" } }));
     expect(out.get("wr1")!.points).toBe(0);
     expect(out.get("wr2")!.stats["rec_tgt"]).toBeGreaterThan(all.get("wr2")!.stats["rec_tgt"]! * 1.15);
-    expect(out.get("wr2")!.stats["rec_tgt"]).toBeLessThan(all.get("wr2")!.stats["rec_tgt"]! * 1.36);
+    // Share scale is capped at 1.35; the QB/receiver agreement step can nudge it a little more.
+    expect(out.get("wr2")!.stats["rec_tgt"]).toBeLessThan(all.get("wr2")!.stats["rec_tgt"]! * 1.4);
     expect(out.get("wr2")!.notes).toContain("Bigger share with teammates out");
   });
 
@@ -109,5 +110,31 @@ describe("team-down model", () => {
       expect(r.points).toBeGreaterThanOrEqual(0);
       for (const v of Object.values(r.stats)) expect(Number.isFinite(v as number)).toBe(true);
     }
+  });
+});
+
+describe("team-down model, td-2 share fixes", () => {
+  // Week 5: four games in, with the depth players who show up on a real roster.
+  const W = [1, 2, 3, 4];
+  const deep = (): TdPlayer[] => [
+    player("qb", "QB", games(W, () => qbGame()), { qbStarter: true }),
+    player("rb1", "RB", games(W, () => rbGame(17, 4))), player("rb2", "RB", games(W, () => rbGame(6, 2))), player("rb3", "RB", games([2], () => rbGame(1, 0))),
+    player("wr1", "WR", games(W, () => wrGame(9))), player("wr2", "WR", games(W, () => wrGame(7))), player("wr3", "WR", games(W, () => wrGame(5))),
+    player("wr4", "WR", games([1, 3], () => wrGame(1, 0))), player("wr5", "WR", games([4], () => wrGame(1, 0))),
+    player("te1", "TE", games(W, () => wrGame(5))), player("te2", "TE", games([1, 2, 3], () => wrGame(1, 0))),
+  ];
+  const out = new Map(projectTopDown({ week: 5, players: deep(), teams: new Map([["CLE", team({ weeks: W })]]) }).map((r) => [r.playerId, r]));
+
+  it("keeps the starters' work: a 9-target receiver and a 17-carry back stay close to it", () => {
+    // td-1 had them at 7.1 targets and 14.1 carries.
+    expect(out.get("wr1")!.stats["rec_tgt"]).toBeGreaterThan(8.2);
+    expect(out.get("rb1")!.stats["rush_att"]).toBeGreaterThan(15.8);
+  });
+
+  it("never lifts a depth player toward a typical share", () => {
+    // td-1 gave a one-target WR5 1.7 targets.
+    expect(out.get("wr5")!.stats["rec_tgt"] ?? 0).toBeLessThan(0.5);
+    expect(out.get("wr4")!.stats["rec_tgt"] ?? 0).toBeLessThan(0.8);
+    expect(out.get("rb3")!.points).toBeLessThan(1);
   });
 });

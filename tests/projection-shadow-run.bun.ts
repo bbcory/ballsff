@@ -153,6 +153,31 @@ describe("projection rebuild with news calls and the shadow model", async () => 
     expect(summary.weeks).toHaveLength(1);
     expect(summary.weeks[0]!.sampleSize).toBe(3);
     expect(summary.totals?.weeks).toBe(1);
+    // Where it misses: a by-position line, its biggest misses with names, and the version running.
+    expect(summary.byPosition.map((p) => p.position).sort()).toEqual(["QB", "WR"]);
+    expect(summary.misses?.rows[0]?.name).toBeTruthy();
+    expect(summary.version).toBe("td-2");
+    // The saved week keeps each player's number before the correction, and his position.
+    expect(v2(db)!.raw["wr1"]).toBeGreaterThan(0);
+    expect(v2(db)!.pos["wr1"]).toBe("WR");
+  });
+
+  it("rebuilds a replay made by older maths before grading it, and leaves it out until then", async () => {
+    const db = setup();
+    await (await import("../src/lib/news-calls.server")).loadNewsCalls(true);
+    const sh = await import("../src/lib/projection-shadow.server");
+    // A replay saved by td-1, with no rebuilds left this run: not graded, listed as waiting.
+    const key = `proj-shadow2:v1:${S}:${W}`;
+    db.seed("lab_cache", [
+      { key, payload: { season: S, week: W, builtAt: "2026-11-01T00:00:00Z", replay: true, rows: { wr1: 1 }, teams: { wr1: "CLE" }, version: "td-1" }, built_at: "2026-11-01T00:00:00Z" },
+      { key: `proj-shadow:v1:${S}:${W}`, payload: { season: S, week: W, builtAt: "2026-11-01T00:00:00Z", replay: true, rows: { wr1: 1 }, teams: { wr1: "CLE" } }, built_at: "2026-11-01T00:00:00Z" },
+    ]);
+    db.seed("player_stats", [{ player_id: "wr1", season: S, week: W, season_type: "regular", stats_json: wrGame, pts_ppr: 18 }]);
+    expect((await sh.readTopDown(S, W))!.version).toBe("td-1");
+    // gradeShadow rebuilds it (oldest first, within the per-run limit) with the current version.
+    const out = await sh.gradeShadow(S, [W], new Set());
+    expect(out.replayed).toEqual([W]);
+    expect((await sh.readTopDown(S, W))!.version).toBe("td-2");
   });
 
   it("version 2: the team adds up, the named starter starts, a held player is out, numbers freeze at kickoff", async () => {

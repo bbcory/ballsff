@@ -5,6 +5,7 @@ import { Target } from "lucide-react";
 import { toast } from "sonner";
 
 import { accuracyPublishedQuery, projectionAccuracyQuery, shadowAccuracyQuery, SOURCE_LABELS } from "@/lib/projection-accuracy-queries";
+import type { getShadowAccuracy } from "@/lib/projection-accuracy.functions";
 import { runProjectionAccuracy, setAccuracyPublished } from "@/lib/projection-accuracy.functions";
 import { Button } from "@/components/ui/button";
 
@@ -123,6 +124,94 @@ export function ProjectionAccuracyPanel() {
  * Our model with Sleeper's weekly number switched off, graded on the same players as the live
  * model and Sleeper. The measuring stick for getting off Sleeper; never shown to members.
  */
+type ShadowData = Awaited<ReturnType<typeof getShadowAccuracy>>;
+
+const sign = (v: number) => `${v > 0 ? "+" : ""}${v}`;
+
+/** Which version of v2 is graded, and what the last run left undone. */
+function ShadowStatus({ data }: { data: ShadowData | null }) {
+  if (!data) return null;
+  return (
+    <div className="space-y-1 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs">
+      <div>
+        <span className="font-semibold">Version {data.version}</span>
+        <span className="text-muted-foreground"> · when the maths changes, replayed weeks are rebuilt before they count, so the season line is always one version.</span>
+      </div>
+      {data.waiting.length > 0 && (
+        <div className="text-warning">Waiting to rebuild: Week {data.waiting.join(", ")}. Tap Run comparison again ({Math.ceil(data.waiting.length / 3)} more).</div>
+      )}
+      {data.failed.map((f) => (
+        <div key={f.week} className="text-destructive">Week {f.week} not graded: {f.detail}</div>
+      ))}
+      {Object.keys(data.cal).length > 0 && (
+        <div className="text-muted-foreground">
+          Learned correction (from earlier weeks only):{" "}
+          {(Object.entries(data.cal) as Array<[string, { stretch: number; bias: number; n: number }]>).filter(([, c]) => c.n >= 30).map(([pos, c]) => `${pos} ×${c.stretch} ${sign(c.bias)}`).join(" · ") || "not enough weeks yet"}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Average miss and lean by position, same players and weeks as the season line. */
+function ShadowByPosition({ data }: { data: ShadowData | null }) {
+  const rows = data?.byPosition ?? [];
+  if (!rows.length) return null;
+  return (
+    <div className="space-y-1">
+      <h4 className="pt-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">By position · average miss (runs)</h4>
+      <div className="overflow-x-auto rounded-lg border border-border">
+        <table className="w-full text-xs">
+          <thead className="text-[10px] uppercase text-muted-foreground">
+            <tr className="border-b border-border">
+              <th className="px-2 py-1.5 text-left">Pos</th>
+              <th className="px-2 py-1.5 text-right">v2</th>
+              <th className="px-2 py-1.5 text-right">Live</th>
+              <th className="px-2 py-1.5 text-right">Sleeper</th>
+            </tr>
+          </thead>
+          <tbody className="num">
+            {rows.map((r) => {
+              const best = Math.min(r.v2.mae, r.app.mae, r.sleeper.mae);
+              const cell = (g: { mae: number; avgBias: number }) => (
+                <td className={`px-2 py-1.5 text-right ${g.mae === best ? "font-bold text-primary" : ""}`}>
+                  {g.mae} <span className="text-muted-foreground">({sign(g.avgBias)})</span>
+                </td>
+              );
+              return (
+                <tr key={r.position} className="border-b border-border last:border-0">
+                  <td className="px-2 py-1.5 font-semibold">{r.position} <span className="font-normal text-muted-foreground">{r.sampleSize}</span></td>
+                  {cell(r.v2)}{cell(r.app)}{cell(r.sleeper)}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-muted-foreground">Runs = how far high (+) or low (−) the model sits on average. Kickers and defenses in v2 are version 1's numbers.</p>
+    </div>
+  );
+}
+
+/** Version 2's biggest misses in the newest graded week, with Sleeper's number beside it. */
+function ShadowMisses({ data }: { data: ShadowData | null }) {
+  const m = data?.misses;
+  if (!m || !m.rows.length) return null;
+  return (
+    <div className="space-y-1">
+      <h4 className="pt-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">Biggest v2 misses · Week {m.week}</h4>
+      <div className="divide-y divide-border rounded-lg border border-border">
+        {m.rows.map((r) => (
+          <div key={r.id} className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs">
+            <span className="min-w-0 truncate"><span className="font-semibold">{r.name}</span> <span className="text-muted-foreground">{[r.position, r.team].filter(Boolean).join(" · ")}</span></span>
+            <span className="num shrink-0 text-right text-muted-foreground">v2 <span className="text-foreground">{r.projected}</span> · scored <span className="text-foreground">{r.actual}</span>{r.other !== null ? ` · Sleeper ${r.other}` : ""}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ShadowModel() {
   const { data } = useQuery(shadowAccuracyQuery);
   const weeks = data?.weeks ?? [];
@@ -183,12 +272,15 @@ function ShadowModel() {
           </div>
           <p className="text-[11px] text-muted-foreground">
             Replay = a week from before this was being saved, rebuilt afterwards. Rougher: it assumes everyone who played was
-            expected to, and runs without the safeguards. Each run rebuilds up to three more past weeks.
+            expected to, and runs without the safeguards. Each run rebuilds up to three more past weeks, oldest first.
           </p>
         </>
       ) : (
         <p className="text-xs text-muted-foreground">Nothing graded yet. Tap Run comparison.</p>
       )}
+      <ShadowStatus data={data ?? null} />
+      <ShadowByPosition data={data ?? null} />
+      <ShadowMisses data={data ?? null} />
 
       <h3 className="pt-1 text-sm font-bold">Safeguards{watch ? ` · Week ${watch.week}` : ""}</h3>
       {watch ? (

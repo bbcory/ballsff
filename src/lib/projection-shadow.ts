@@ -182,3 +182,73 @@ export function shadowStreak(weeks: Array<{ week: number; replay: boolean; parti
   }
   return streak;
 }
+
+/* ------------------------------------------------- version 2 diagnostics */
+
+/** The same players gradeSides uses, graded per position, for finding where a model misses. */
+export function gradeByPosition<K extends string>(
+  sources: Record<K, Map<string, number>>,
+  actual: Map<string, number>,
+  positionOf: Map<string, string>,
+  floor = 5,
+): Record<string, Record<K, Grade>> {
+  const keys = Object.keys(sources) as K[];
+  const byPos = new Map<string, Record<K, Array<{ projected: number; actual: number }>>>();
+  for (const [id, real] of actual) {
+    const vals = keys.map((k) => sources[k].get(id));
+    if (vals.some((v) => v === undefined)) continue;
+    if (Math.max(...(vals as number[])) < floor) continue;
+    const pos = positionOf.get(id);
+    if (!pos) continue;
+    const bucket = byPos.get(pos) ?? byPos.set(pos, Object.fromEntries(keys.map((k) => [k, []])) as unknown as Record<K, Array<{ projected: number; actual: number }>>).get(pos)!;
+    keys.forEach((k, i) => bucket[k].push({ projected: vals[i] as number, actual: real }));
+  }
+  const out: Record<string, Record<K, Grade>> = {};
+  for (const [pos, bucket] of byPos) {
+    const g = Object.fromEntries(keys.map((k) => [k, grade(bucket[k])])) as Record<K, Grade | null>;
+    if (keys.every((k) => g[k])) out[pos] = g as Record<K, Grade>;
+  }
+  return out;
+}
+
+export interface Miss { id: string; projected: number; actual: number; other: number | null }
+
+/** One model's biggest misses on the graded players, with another source's number beside it. */
+export function biggestMisses(proj: Map<string, number>, actual: Map<string, number>, other: Map<string, number>, count = 8, floor = 5): Miss[] {
+  const out: Miss[] = [];
+  for (const [id, real] of actual) {
+    const p = proj.get(id);
+    if (p === undefined) continue;
+    const o = other.get(id) ?? null;
+    if (Math.max(p, o ?? 0) < floor) continue;
+    out.push({ id, projected: round(p), actual: round(real), other: o === null ? null : round(o) });
+  }
+  return out.sort((a, b) => Math.abs(b.projected - b.actual) - Math.abs(a.projected - a.actual)).slice(0, count);
+}
+
+export interface TdCalibration { stretch: number; bias: number; n: number }
+/** Graded pairs a position needs before its correction counts in full (fewer: shrunk toward none). */
+export const TD_CAL_FULL = 150;
+
+/**
+ * Version 2's learned correction for one position, fitted on EARLIER finished weeks only (never the
+ * week it is applied to): the straight line from its raw number to what players actually scored,
+ * the same stretch-and-shift the live model learns. Kept in a narrow band and shrunk toward no
+ * correction on a small sample, so a few odd weeks can't swing it.
+ */
+export function fitTdCalibration(pairs: Array<{ projected: number; actual: number }>, pivot = 8): TdCalibration {
+  const use = pairs.filter((p) => p.projected >= 3 && Number.isFinite(p.actual));
+  const n = use.length;
+  if (n < 30) return { stretch: 1, bias: 0, n };
+  const mx = use.reduce((s, p) => s + p.projected, 0) / n;
+  const my = use.reduce((s, p) => s + p.actual, 0) / n;
+  let num = 0, den = 0;
+  for (const p of use) { num += (p.projected - mx) * (p.actual - my); den += (p.projected - mx) ** 2; }
+  const slope = den > 0 ? num / den : 1;
+  const trust = n / (n + TD_CAL_FULL);
+  const stretch = 1 + (Math.min(1.3, Math.max(0.85, slope)) - 1) * trust;
+  // Shift at the pivot so that, with this stretch, the average comes out right.
+  const shift = my - (pivot + stretch * (mx - pivot));
+  const bias = Math.min(3, Math.max(-3, shift * trust));
+  return { stretch: round(stretch), bias: round(bias), n };
+}

@@ -23,11 +23,12 @@ import {
   type UnitMember,
   type UsageGame,
 } from "./projection-context";
-import { availabilityMultiplier, dropPartialGames, neutralPoints } from "./projection-model";
+import { availabilityMultiplier, calibratePoints, dropPartialGames, neutralPoints } from "./projection-model";
 import { newStarterPrior, pickQbStarter } from "./qb-starter";
 import { OWN_PRIOR_GAMES, ownPrior, ownRole, shadowPlayers, usageRanks, type OwnInputs } from "./projection-shadow";
 import { starterCallCovers } from "./injury-news";
 import { projectTopDown, type TdRow, type TdTeam } from "./projection-topdown";
+import type { TdCalibration } from "./projection-shadow";
 import { LAYER_KEYS, layerEffects, leagueBaselines, type LayerKey, type PbpContext } from "./projection-layers";
 import { loadPbpContext } from "./pbp-context.server";
 import { unitGrades } from "./pff-model";
@@ -1293,13 +1294,15 @@ async function rebuildCore(
     const store = await import("./projection-shadow.server");
     await store.saveShadow(season, week, shadow.map((r) => ({ playerId: r.playerId, team: r.team, points: r.points })), started);
     // Version 2, built from the team down, with its safeguards. Kickers and defenses keep version 1.
-    const v2 = topDownRows(inputs);
+    const cal = await store.topDownCalibration(season, week).catch(() => ({}));
+    const v2 = topDownRows(inputs, cal);
     const skill = new Set(v2.map((r) => r.playerId));
     await store.saveTopDown(season, week, {
       rows: [
-        ...v2.map((r) => ({ playerId: r.playerId, team: r.team, position: r.position, points: r.points, sig: r.sig, shareScale: r.shareScale })),
-        ...shadow.filter((r) => !skill.has(r.playerId)).map((r) => ({ playerId: r.playerId, team: r.team, position: r.position, points: r.points, sig: "", shareScale: 1 })),
+        ...v2.map((r) => ({ playerId: r.playerId, team: r.team, position: r.position, points: r.points, raw: r.raw, sig: r.sig, shareScale: r.shareScale })),
+        ...shadow.filter((r) => !skill.has(r.playerId)).map((r) => ({ playerId: r.playerId, team: r.team, position: r.position, points: r.points, raw: r.points, sig: "", shareScale: 1 })),
       ],
+      cal,
       gamePoints: new Map(inputs.players.map((p) => [p.id, (inputs.seasonObserved.get(p.id) ?? []).map((w) => neutralPoints(w.stats, p.position))])),
       market: new Map(inputs.players.filter((p) => p.anchorPoints != null).map((p) => [p.id, p.anchorPoints as number])),
       teamsWithStats: new Set(inputs.players.filter((p) => (inputs.seasonObserved.get(p.id) ?? []).some((w) => w.week === dataWeek - 1)).map((p) => p.team)),
@@ -1467,18 +1470,32 @@ export async function backtestWeek(season: number, week: number) {
  * saved. Rougher than a saved week: it assumes everyone who has a result was available, and uses
  * the quarterback who threw last for each team. Core model only (no hand-off or QB-change steps).
  */
-export async function replayShadowRows(season: number, week: number): Promise<{ v1: Array<{ playerId: string; team: string; points: number }>; v2: Array<{ playerId: string; team: string; points: number }> }> {
+export type ReplayRow = { playerId: string; team: string; position: string; points: number; raw: number };
+export async function replayShadowRows(season: number, week: number, cal: Record<string, TdCalibration> = {}): Promise<{ v1: ReplayRow[]; v2: ReplayRow[] }> {
   const { loadParams } = await import("./projection-params.server");
   const [inputs, params, flags] = await Promise.all([gatherWeekInputs(season, week, undefined, undefined, 0, { replay: true }), loadParams(season, week), loadFactorFlags()]);
   const rows = projectFromInputs({ ...inputs, players: shadowPlayers(inputs.players) }, params, { style: flags.style, layers: flags });
-  const v1 = rows.map((r) => ({ playerId: r.playerId, team: r.team, points: r.points }));
-  const td = topDownRows(inputs);
+  const v1 = rows.map((r) => ({ playerId: r.playerId, team: r.team, position: r.position, points: r.points, raw: r.points }));
+  const td = topDownRows(inputs, cal);
   const skill = new Set(td.map((r) => r.playerId));
-  return { v1, v2: [...td.map((r) => ({ playerId: r.playerId, team: r.team, points: r.points })), ...v1.filter((r) => !skill.has(r.playerId))] };
+  return { v1, v2: [...td.map((r) => ({ playerId: r.playerId, team: r.team, position: r.position, points: r.points, raw: r.raw })), ...v1.filter((r) => !skill.has(r.playerId))] };
 }
 
-/** Version 2 of the no-Sleeper model for a gathered week (projection-topdown.ts). */
-function topDownRows(inputs: WeekInputs): TdRow[] {
+/**
+ * Version 2 of the no-Sleeper model for a gathered week (projection-topdown.ts), with its learned
+ * per-position correction (fitted on earlier weeks only) applied on top. `raw` is the number
+ * before the correction, kept so the next fit learns from the model itself, not from its last fix.
+ */
+function topDownRows(inputs: WeekInputs, cal: Record<string, TdCalibration> = {}): Array<TdRow & { raw: number }> {
+  const rows = topDownRaw(inputs);
+  return rows.map((r) => {
+    const c = cal[r.position];
+    const points = c && (c.stretch !== 1 || c.bias !== 0) ? Math.round(calibratePoints(r.points, c.stretch, c.bias) * 100) / 100 : r.points;
+    return { ...r, raw: r.points, points };
+  });
+}
+
+function topDownRaw(inputs: WeekInputs): TdRow[] {
   const teams = new Map<string, TdTeam>();
   for (const p of inputs.players) {
     if (!p.team || teams.has(p.team)) continue;

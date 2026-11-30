@@ -25,7 +25,8 @@
 import type { StatLine } from "./scoring";
 import { availabilityMultiplier, neutralPoints, type ObservedWeek } from "./projection-model";
 
-export const TOPDOWN_VERSION = "td-1";
+/** Bump when the maths changes: replayed weeks from an older version are rebuilt before they're graded. */
+export const TOPDOWN_VERSION = "td-2";
 
 export interface TdPlayer {
   id: string;
@@ -74,8 +75,12 @@ const SKILL = new Set(["QB", "RB", "WR", "TE"]);
 const NEUTRAL_TOTAL = 22.5;
 /** League fallbacks, used only until the season's own games give real numbers. */
 const FALLBACK = { plays: 62, passRate: 0.58, tgtPerAtt: 0.93 };
-/** Share of a team's targets / carries that goes to players outside this list (deep backups, trick plays). */
-const OTHERS = 0.03;
+/**
+ * Share of a team's targets / carries that goes to players outside this list (deep backups, trick
+ * plays). Small: the shares are already measured against the listed players' own totals, so a
+ * bigger number counts the same missing players twice (td-1 used 0.03).
+ */
+const OTHERS = 0.01;
 /** How far the available players' shares may be scaled up or down to fill the team's budget. */
 const SCALE_MIN = 0.6;
 const SCALE_MAX = 1.35;
@@ -89,8 +94,16 @@ const STALE = [1, 0.95, 0.85, 0.7];
 const WITHOUT_WEIGHT = 0.25;
 /** A teammate matters for that rule once his usual share is this big: [targets, carries]. */
 const KEY_SHARE: [number, number] = [0.12, 0.25];
-/** Starting share for a player with almost no games, by position: [targets, carries]. */
+/**
+ * Starting share for a player with almost no games, by position: [targets, carries]. It can only
+ * pull a short, big sample DOWN (a one-game fill-in), never lift a depth player up: lifting every
+ * WR5 toward a typical receiver's share and then making the team add up took about a fifth of the
+ * starters' work away (td-1 projected a 9-target WR1 for 7, Nov 30, 2026).
+ */
 const ROLE_PRIOR: Record<string, [number, number]> = { QB: [0, 0.08], RB: [0.05, 0.15], WR: [0.08, 0.005], TE: [0.06, 0] };
+/** A depth player's share is scaled by how many of the team's last N games he played. */
+const PARTICIPATION_GAMES = 4;
+const MIN_PARTICIPATION = 0.25;
 /** Volume a rate needs before it counts as much as the league's (targets, carries or attempts). */
 const TRUST = { catch: 25, ypt: 40, recTd: 90, ypc: 50, rushTd: 90, cmp: 120, ypa: 180, passTd: 300, int: 350 };
 
@@ -236,12 +249,19 @@ export function projectTopDown(input: TdInput): TdRow[] {
       const t2 = rawShare(p, (w) => (missing(keyT, w) ? WITHOUT_WEIGHT : 1));
       const r2nd = rawShare(p, (w) => (missing(keyR, w) ? WITHOUT_WEIGHT : 1));
       const prior = ROLE_PRIOR[p.position] ?? [0.03, 0.03];
-      const k = t2.counted / (t2.counted + 1.5);
+      // Shares are made to add up across the team below, so an established player's own share needs
+      // no pulling; only a one- or two-game sample does.
+      const k = t2.counted >= 3 ? 1 : t2.counted / (t2.counted + 1.5);
       const missed = lastThree.filter((w) => !playedIn.get(p.id)!.has(w)).length;
-      const stale = p.id === starter?.id ? 1 : STALE[Math.min(missed, STALE.length - 1)]!;
+      // A key player who sat was most likely hurt: his share waits for him (STALE fades it).
+      // A depth player who sat was most likely not needed: his share counts the games he sat as zero.
+      const key = (first.get(p.id)?.tgt ?? 0) >= KEY_SHARE[0] || (first.get(p.id)?.rush ?? 0) >= KEY_SHARE[1];
+      const recent = [...(ctx.weeks ?? [])].sort((a, b) => b - a).slice(0, PARTICIPATION_GAMES);
+      const participation = recent.length ? recent.filter((w) => playedIn.get(p.id)!.has(w)).length / recent.length : 1;
+      const stale = p.id === starter?.id ? 1 : key ? STALE[Math.min(missed, STALE.length - 1)]! : Math.max(MIN_PARTICIPATION, participation);
       share.set(p.id, {
-        tgt: (t2.tgt * k + prior[0] * (1 - k)) * stale * avail,
-        rush: (r2nd.rush * k + prior[1] * (1 - k)) * stale * avail,
+        tgt: (t2.tgt * k + Math.min(prior[0], t2.tgt) * (1 - k)) * stale * avail,
+        rush: (r2nd.rush * k + Math.min(prior[1], r2nd.rush) * (1 - k)) * stale * avail,
         avail,
       });
     }
