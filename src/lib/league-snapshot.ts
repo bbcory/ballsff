@@ -135,7 +135,7 @@ export function playerLine(p: SnapPlayer): string {
 function teamBlock(t: SnapTeam): string[] {
   const head = [
     `${t.seed != null ? `${t.seed}. ` : ""}${t.name}${t.mine ? " (YOU)" : ""}`,
-    t.manager ? `manager ${t.manager}` : "no manager",
+    t.manager ? `manager ${t.manager}` : "",
     t.record,
     t.pointsFor != null ? `PF ${num(t.pointsFor)}` : "",
     t.pointsAgainst != null ? `PA ${num(t.pointsAgainst)}` : "",

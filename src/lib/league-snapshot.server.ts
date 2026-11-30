@@ -76,8 +76,8 @@ export async function leagueSnapshot(leagueId: string, userId: string, note?: st
   if (!league) throw new Error("League not found.");
   const teams = (teamRows ?? []) as J[];
   const owners = [...new Set(teams.map((t) => t.owner_user_id).filter(Boolean))] as string[];
-  const { data: profs } = owners.length ? await db.from("profiles").select("id, display_name").in("id", owners) : { data: [] };
-  const managerOf = new Map<string, string>(((profs ?? []) as J[]).map((p) => [String(p.id), String(p.display_name ?? "")]));
+  const { data: profs } = owners.length ? await db.from("profiles").select("user_id, display_name, username").in("user_id", owners) : { data: [] };
+  const managerOf = new Map<string, string>(((profs ?? []) as J[]).map((p) => [String(p.user_id), String(p.display_name || p.username || "")]));
   const teamName = new Map<string, string>(teams.map((t) => [String(t.id), String(t.name)]));
 
   const sport = String(league.sport ?? "nfl");
@@ -90,7 +90,7 @@ export async function leagueSnapshot(leagueId: string, userId: string, note?: st
   const base: SnapTeam[] = teams.map((t) => ({
     id: String(t.id),
     name: String(t.name),
-    manager: t.owner_user_id ? managerOf.get(String(t.owner_user_id)) || "manager" : null,
+    manager: t.owner_user_id ? managerOf.get(String(t.owner_user_id)) || null : null,
     mine: mine?.id === t.id,
     seed: null,
     record: "0-0",
@@ -376,7 +376,7 @@ export async function leagueSnapshot(leagueId: string, userId: string, note?: st
       return { date: dateET(tr.resolvedAt ?? tr.createdAt), text: `${sides.join("; ")}${tr.status === "in_review" ? " (in review)" : ""}` };
     });
   moves = ((moveList.rows ?? []) as J[])
-    .filter((r) => r.kind !== "trade" && (r.added || r.dropped || r.summary))
+    .filter((r) => r.kind !== "trade" && r.kind !== "commissioner" && !/trade accepted|lineup/i.test(String(r.summary ?? "")) && (r.added || r.dropped || r.summary))
     .slice(0, 30)
     .map((r) => {
       const who = teamName.get(String(r.teamId)) ?? "";
