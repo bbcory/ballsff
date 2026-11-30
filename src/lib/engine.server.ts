@@ -1,3 +1,4 @@
+import type { RowGame } from "./player-game";
 import { canonicalTeamCode } from "./nfl-team-codes";
 import { isUnsigned } from "./projection-selection";
 import { FANTASY_SPORTS, isFantasySport, type FantasySport, type ScoringFormat } from "./fantasy-sports";
@@ -786,9 +787,17 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
     target
       ? wr.leagueProjectionMap(target.season, target.week, ids, leagueId).catch(() => new Map<string, number>())
       : Promise.resolve(new Map<string, number>()),
-    ids.length
-      ? db.from("player_stats").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids)
-      : Promise.resolve({ data: [] as { player_id: string; stats_json: unknown }[] }),
+    // In chunks: 800 ids in one filter overflows the request URL, and the failed read left every
+    // finished player showing his projection instead of his points (Nov 30, 2026).
+    (async () => {
+      const rows: { player_id: string; stats_json: unknown }[] = [];
+      const parts = await Promise.all(
+        Array.from({ length: Math.ceil(ids.length / 200) }, (_, i) =>
+          db.from("player_stats").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids.slice(i * 200, i * 200 + 200))),
+      );
+      for (const part of parts) rows.push(...((part.data ?? []) as { player_id: string; stats_json: unknown }[]));
+      return { data: rows };
+    })(),
     gameStateByTeam(season, week).catch(() => new Map()),
   ]);
   const scoring = { ...DEFAULT_SCORING, ...((settings?.scoring ?? {}) as object) };
@@ -802,6 +811,13 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
   const playedTeam = new Map(
     [...games.entries()].map(([team, g]) => [team, g.status === "in" || g.status === "post"] as const),
   );
+
+  // This week's game for the row's matchup tag (null = bye or no team).
+  const gameOf = (team: string | null | undefined): RowGame | null => {
+    const g = team ? games.get(team) : null;
+    if (!g || !g.opponent) return null;
+    return { opp: g.opponent, home: Boolean(g.isHome), status: g.status, kickoff: g.kickoff ?? null, period: g.period ?? null, clock: g.clock ?? null, teamScore: Number(g.teamScore ?? 0), oppScore: Number(g.oppScore ?? 0) };
+  };
 
   return {
     week,
@@ -821,6 +837,7 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
         : Math.round(Number(weekly.get(p.id) ?? 0) * 10) / 10,
       scored: scoredByPlayer.get(p.id) ?? null,
       played: playedTeam.get(p.nfl_team) ?? false,
+      game: gameOf(p.nfl_team),
       rank: p.ppr_rank ?? 9999,
       order: i + 1,
       ownedByTeamId: ownerByPlayer.get(p.id) ?? null,

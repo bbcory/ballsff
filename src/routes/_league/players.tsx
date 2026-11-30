@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, RefreshCw, Search, Star, SlidersHorizontal, TrendingUp, ArrowUp, ArrowDown, Clock3, Users, X } from 'lucide-react';
+import { Plus, RefreshCw, Search, Star, SlidersHorizontal, TrendingUp, ArrowUp, ArrowDown, Clock3, Lock, Users, X } from 'lucide-react';
 import { ClaimSheet, clearsLabel, type ClaimTarget } from '@/components/league/claim-sheet';
 import { SwipeActions } from '@/components/league/swipe-actions';
 import { useServerFn } from '@tanstack/react-start';
@@ -24,6 +24,7 @@ import { LoadingLine } from "@/components/loading";
 import { useAddPlayer, dropChoicesQuery } from "@/components/league/add-player-flow";
 import { LeagueWireStrip, LeagueWireSheet } from "@/components/league/league-wire";
 import { haptic } from "@/lib/haptics";
+import { gameTag, splitByPlayed } from "@/lib/player-game";
 
 export const Route = createFileRoute('/_league/players')({
   validateSearch: (s: Record<string, unknown>): { q?: string; wire?: number; find?: number } => ({
@@ -166,7 +167,11 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
   function row(p: Player) {
     const entry = ownership[p.id];
     const change = entry?.change;
-    const canAct = !p.ownedByTeamId && !p.played && Boolean(bundle.data?.myTeamId);
+    // A free agent whose game started can't be added, but once he's on waivers he can be claimed (same as his player card).
+    const claimable = Boolean(p.waiverUntil);
+    const canAct = !p.ownedByTeamId && (!p.played || claimable) && Boolean(bundle.data?.myTeamId);
+    const tag = sport === 'nfl' && p.game !== undefined ? gameTag(p.game) : null;
+    const done = tag?.state === 'final';
     const watched = watchedIds.has(p.id);
     return <SwipeActions key={p.id}
       right={canAct ? { label: p.waiverUntil ? 'Claim' : 'Add', icon: <Plus className="h-4 w-4" />, tone: 'bg-success/20 text-success', run: () => void addPlayer(p.id, p.name) } : null}
@@ -174,18 +179,17 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     <div className="flex items-center gap-3 border-b border-border/50 py-2.5 last:border-0">
       <button type="button" onClick={() => openPlayer(p.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <span data-headshot className={`relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-surface-2 ${POS_RING[p.position] ?? 'border-border'}`}>
-          {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="text-[10px] font-bold text-muted-foreground">{p.position === 'DEF' ? (p.nflTeam || 'DEF') : p.position}</span>}
+          {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className={`h-full w-full object-cover ${done ? 'opacity-60 grayscale' : ''}`} /> : <span className="text-[10px] font-bold text-muted-foreground">{p.position === 'DEF' ? (p.nflTeam || 'DEF') : p.position}</span>}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            <span className="truncate text-[15px] font-semibold leading-tight">{p.name}</span>
+            <span className={`truncate text-[15px] font-semibold leading-tight ${done ? 'text-foreground/70' : ''}`}>{p.name}</span>
             <InjuryTag status={p.injury} />
-            {p.waiverUntil && !p.ownedByTeamId && <WaiverBadge until={p.waiverUntil} />}
           </span>
-          <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-muted-foreground">
             <span className={`font-bold ${POS_TEXT[p.position] ?? ''}`}>{p.position === 'DEF' ? 'D/ST' : p.position}</span>
             <span>{p.nflTeam || 'FA'}</span>
-            {p.rank && p.rank < 9999 ? <span className="tabular-nums">· #{p.rank}</span> : null}
+            {tag && p.nflTeam ? <MatchupTag tag={tag} /> : p.rank && p.rank < 9999 ? <span className="tabular-nums">· #{p.rank}</span> : null}
             {p.ownedByTeamId && !searching && <span className="truncate">· {teamNames.get(p.ownedByTeamId) ?? 'Rostered'}</span>}
           </span>
           {searching && <span className="mt-1 flex items-center gap-1 text-[11px] font-bold">
@@ -193,7 +197,10 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
               ? <span className={`inline-flex max-w-full items-center gap-1 truncate rounded-full px-2 py-0.5 ${p.ownedByTeamId === myTeamId ? 'bg-primary/15 text-primary' : 'bg-surface-2 text-foreground'}`}><Users className="!h-3 !w-3 shrink-0" /><span className="truncate">{p.ownedByTeamId === myTeamId ? 'On your team' : teamNames.get(p.ownedByTeamId) ?? 'Rostered'}</span></span>
               : <span className="inline-flex items-center rounded-full bg-success/15 px-2 py-0.5 text-success">{p.waiverUntil ? 'On waivers' : 'Free agent'}</span>}
           </span>}
-          {(entry || (change != null && change !== 0)) && <span className="mt-0.5 flex items-center gap-1.5 text-[10px] tabular-nums text-muted-foreground">
+          {/* Waiver time sits on the bottom line so it never squeezes the name. */}
+          {(entry || (change != null && change !== 0) || (tag && p.rank && p.rank < 9999) || (p.waiverUntil && !p.ownedByTeamId)) && <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] tabular-nums text-muted-foreground">
+            {p.waiverUntil && !p.ownedByTeamId && <WaiverBadge until={p.waiverUntil} />}
+            {tag && p.nflTeam && p.rank && p.rank < 9999 ? <span>#{p.rank}{entry ? ' ·' : ''}</span> : null}
             {entry && <span>{entry.rostered.toFixed(0)}% rostered</span>}
             {change != null && change !== 0 && <span className={`inline-flex items-center rounded px-1 font-bold ${change > 0 ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive'}`}>{change > 0 ? <ArrowUp className="!h-2.5 !w-2.5" /> : <ArrowDown className="!h-2.5 !w-2.5" />}{Math.abs(change).toFixed(1)}</span>}
           </span>}
@@ -204,14 +211,16 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
         <button type="button" onClick={() => toggleWatch(p.id)} aria-label={`${watched ? 'Unwatch' : 'Watch'} ${p.name}`} className="grid h-8 w-6 place-items-center">
           <Star className={`h-4 w-4 ${watched ? 'fill-primary text-primary' : 'text-muted-foreground/50'}`} />
         </button>
-        <div className="w-11 text-right">
-          <div className="text-[17px] font-bold leading-none tabular-nums text-foreground [html[data-design=premium]_&]:font-display [html[data-design=premium]_&]:text-[20px] [html[data-design=premium]_&]:font-normal">{Number(p.projected ?? 0).toFixed(1)}</div>
-          <div className="mt-0.5 text-[9px] uppercase tracking-wide text-muted-foreground">{p.played && p.scored != null ? `${Number(p.scored).toFixed(1)} pts` : 'proj'}</div>
+        {/* Game started: the big number is what he scored; the projection drops to the small line. */}
+        <div className="w-12 text-right">
+          <div className={`text-[17px] font-bold leading-none tabular-nums [html[data-design=premium]_&]:font-display [html[data-design=premium]_&]:text-[20px] [html[data-design=premium]_&]:font-normal ${p.played ? (done ? 'text-foreground/80' : 'text-success') : 'text-foreground'}`}>{p.played ? (p.scored != null ? Number(p.scored).toFixed(1) : '—') : Number(p.projected ?? 0).toFixed(1)}</div>
+          <div className={`mt-0.5 text-[9px] font-bold uppercase tracking-wide ${p.played ? (done ? 'text-muted-foreground' : 'text-success') : 'text-muted-foreground'}`}>{p.played ? 'pts' : 'proj'}</div>
+          {p.played && <div className="mt-0.5 whitespace-nowrap text-[9px] tabular-nums text-muted-foreground/80">proj {Number(p.projected ?? 0).toFixed(1)}</div>}
         </div>
         <div className="w-9">
           {p.ownedByTeamId && searching && <Link to="/roster" search={{ team: p.ownedByTeamId } as never} aria-label={`Open ${teamNames.get(p.ownedByTeamId) ?? 'that team'}'s roster`} title="Open that team" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface-2 text-muted-foreground"><Users className="h-4 w-4" /></Link>}
-          {!p.ownedByTeamId && (p.played
-            ? <span className="grid h-9 w-9 place-items-center text-[8px] font-bold uppercase text-muted-foreground" title={`${p.name} already played this week`}>Done</span>
+          {!p.ownedByTeamId && (p.played && !claimable
+            ? <span className="grid h-9 w-9 place-items-center rounded-full border border-border/60 text-muted-foreground/70" title={`${p.name}'s game has started. He can't be added this week.`} aria-label="Locked: his game has started"><Lock className="h-3.5 w-3.5" /></span>
             : <Button size="icon" className={`h-9 w-9 rounded-full ${p.waiverUntil ? 'bg-warning text-background hover:bg-warning/90' : 'bg-primary text-primary-foreground'}`} title={p.waiverUntil ? `Claim ${p.name}` : `Add ${p.name}`} aria-label={p.waiverUntil ? `Claim ${p.name}` : `Add ${p.name}`} disabled={addingId === p.id || !bundle.data?.myTeamId} onClick={() => addPlayer(p.id, p.name)}><Plus className="h-4 w-4" /></Button>)}
         </div>
       </div>
@@ -267,7 +276,20 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
       <span className="text-right text-[10px] leading-tight text-muted-foreground">Sorted by {({ projection: 'projection', rank: 'rank', roster: 'roster %', rising: 'rising', scored: 'points this week', team: 'team', name: 'name' } as Record<string, string>)[sort]}{market.data?.updatedAt ? <><br />ESPN roster % · {new Date(market.data.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</> : null}</span>
     </div>
     {pool.data?.feedError && <p className="py-2 text-xs text-muted-foreground">Player feed is stale — last saved data shown.</p>}
-    {pool.isLoading ? <LoadingLine className="py-12 text-center text-sm text-muted-foreground">Loading players…</LoadingLine> : pool.isError ? <div className="py-10 text-center"><p className="mb-3 text-sm text-muted-foreground">Could not load players.</p><Button variant="outline" onClick={() => pool.refetch()}>Retry</Button></div> : !players.length ? <div className="mx-auto max-w-xs py-10 text-center">{!all.length ? <><p className="text-sm font-semibold">No player list yet</p><p className="mb-3 mt-1 text-xs text-muted-foreground">The player feed for this league hasn't loaded. Try again in a minute, or ask your commissioner to refresh players.</p><Button variant="outline" onClick={() => pool.refetch()}>Try again</Button></> : (activeCount > 0 || query.trim()) ? <><p className="text-sm font-semibold">No players match your search or filters</p><p className="mb-3 mt-1 text-xs text-muted-foreground">Clear them to see the full list.</p><Button variant="outline" onClick={() => { reset(); setQuery(''); }}>Clear filters</Button></> : <><p className="text-sm font-semibold">Every player is on a team</p><p className="mb-3 mt-1 text-xs text-muted-foreground">This league has no free agents right now. Check Waivers for players being released, or ask your commissioner about roster sizes.</p><div className="flex justify-center gap-2"><Button variant="outline" asChild><Link to="/waivers">Waivers</Link></Button><Button variant="ghost" onClick={() => setStatus('all')}>Show all players</Button></div></>}</div> : players.slice(0, visibleCount).map(p => row(p))}
+    {pool.isLoading ? <LoadingLine className="py-12 text-center text-sm text-muted-foreground">Loading players…</LoadingLine> : pool.isError ? <div className="py-10 text-center"><p className="mb-3 text-sm text-muted-foreground">Could not load players.</p><Button variant="outline" onClick={() => pool.refetch()}>Retry</Button></div> : !players.length ? <div className="mx-auto max-w-xs py-10 text-center">{!all.length ? <><p className="text-sm font-semibold">No player list yet</p><p className="mb-3 mt-1 text-xs text-muted-foreground">The player feed for this league hasn't loaded. Try again in a minute, or ask your commissioner to refresh players.</p><Button variant="outline" onClick={() => pool.refetch()}>Try again</Button></> : (activeCount > 0 || query.trim()) ? <><p className="text-sm font-semibold">No players match your search or filters</p><p className="mb-3 mt-1 text-xs text-muted-foreground">Clear them to see the full list.</p><Button variant="outline" onClick={() => { reset(); setQuery(''); }}>Clear filters</Button></> : <><p className="text-sm font-semibold">Every player is on a team</p><p className="mb-3 mt-1 text-xs text-muted-foreground">This league has no free agents right now. Check Waivers for players being released, or ask your commissioner about roster sizes.</p><div className="flex justify-center gap-2"><Button variant="outline" asChild><Link to="/waivers">Waivers</Link></Button><Button variant="ghost" onClick={() => setStatus('all')}>Show all players</Button></div></>}</div> : (() => {
+      // Still-to-play players first, then everyone whose game started, each group in the chosen order.
+      const split = splitByPlayed(players);
+      const grouped = sport === 'nfl' && !searching && sort !== 'scored' && split.upcoming.length > 0 && split.played.length > 0;
+      if (!grouped) return players.slice(0, visibleCount).map(p => row(p));
+      const shown = [...split.upcoming, ...split.played].slice(0, visibleCount);
+      const firstPlayed = shown.findIndex(p => p.played);
+      return <>
+        <GroupLabel tone="next" count={split.upcoming.length}>Still to play</GroupLabel>
+        {shown.map((p, i) => i === firstPlayed
+          ? [<GroupLabel key="played-label" tone="done" count={split.played.length}>Game started or final</GroupLabel>, row(p)]
+          : row(p))}
+      </>;
+    })()}
     {players.length > visibleCount && <Button variant="outline" className="my-4 w-full" onClick={() => setVisibleCount(n => n + 50)}>Show more players</Button>}
     <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}><SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto pb-10"><SheetHeader><SheetTitle>Player filters</SheetTitle><SheetDescription>{leagueAbbr(sport)} · {players.length} matching players</SheetDescription></SheetHeader>
       <div className="mt-5 space-y-5">
@@ -294,6 +316,21 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
 /** Position colors (same families as the draft board). */
 const POS_RING: Record<string, string> = { QB: 'border-violet-500/70', RB: 'border-success/70', WR: 'border-sky-500/70', TE: 'border-warning/70', K: 'border-border', DEF: 'border-border' };
 const POS_TEXT: Record<string, string> = { QB: 'text-violet-300', RB: 'text-success', WR: 'text-sky-300', TE: 'text-warning' };
+
+/** The player's game this week: who, when, and whether it's over. */
+function MatchupTag({ tag }: { tag: ReturnType<typeof gameTag> }) {
+  if (tag.state === 'bye') return <span className="rounded border border-border px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Bye</span>;
+  if (tag.state === 'final') return <span className="inline-flex items-center gap-1 rounded bg-surface-2 px-1.5 py-px text-[10px] font-semibold tabular-nums text-muted-foreground"><span className="font-bold uppercase tracking-wide">Final</span><span>{tag.matchup}</span><span>{tag.detail}</span></span>;
+  if (tag.state === 'live') return <span className="inline-flex items-center gap-1 rounded border border-success/50 bg-success/15 px-1.5 py-px text-[10px] font-bold tabular-nums text-success"><span className="h-1.5 w-1.5 rounded-full bg-success" /><span className="text-foreground">{tag.matchup}</span><span>{tag.detail}</span></span>;
+  return <span className="inline-flex items-center gap-1 rounded border border-primary/45 bg-primary/10 px-1.5 py-px text-[10px] tabular-nums"><span className="font-bold text-foreground">{tag.matchup}</span>{tag.detail && <span className="font-semibold text-primary">{tag.detail}</span>}</span>;
+}
+
+function GroupLabel({ tone, count, children }: { tone: 'next' | 'done'; count: number; children: string }) {
+  return <div className={`flex items-center gap-2 pb-1 ${tone === 'done' ? 'mt-3 border-t border-border pt-3' : 'pt-1'}`}>
+    <span className={`text-[11px] font-bold uppercase tracking-wide ${tone === 'done' ? 'text-muted-foreground' : 'text-primary'}`}>{children}</span>
+    <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">{count}</span>
+  </div>;
+}
 
 function WaiverBadge({ until }: { until: string }) {
   return <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-warning/15 px-1 text-[9px] font-bold uppercase leading-4 text-warning" title={`On waivers until ${clearsLabel(until)}`}><Clock3 className="!h-2.5 !w-2.5" />W · {clearsLabel(until)}</span>;

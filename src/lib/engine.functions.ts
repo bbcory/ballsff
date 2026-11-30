@@ -1,3 +1,4 @@
+import type { RowGame } from "./player-game";
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -155,7 +156,7 @@ export const playerPool = createServerFn({ method: "POST" })
         season: new Date().getFullYear(),
         feedUpdatedAt: null,
         feedError: null,
-        players: players.filter((player) => !position || player.positions.includes(position)).filter((player) => !search || player.name.toLowerCase().includes(search)).slice(0, Math.min(data.limit ?? 300, POOL_CAP)).map((player, index) => ({ id: player.id, name: player.name, position: player.positions.join("/"), nflTeam: player.team ?? "", injury: player.injury ?? "", headshot: player.headshot, projected: /^(out|o|ir|injured|sus|doubt|d$)/i.test((player.injury ?? "").trim()) ? 0 : player.proj, scored: null as number | null, played: false, rank: player.rank ?? index + 1, order: index + 1, ownedByTeamId: ownerByPlayer.get(player.id) ?? null, waiverUntil: waiverUntil.get(player.id) ?? null, yearsExp: null as number | null })),
+        players: players.filter((player) => !position || player.positions.includes(position)).filter((player) => !search || player.name.toLowerCase().includes(search)).slice(0, Math.min(data.limit ?? 300, POOL_CAP)).map((player, index) => ({ id: player.id, name: player.name, position: player.positions.join("/"), nflTeam: player.team ?? "", injury: player.injury ?? "", headshot: player.headshot, projected: /^(out|o|ir|injured|sus|doubt|d$)/i.test((player.injury ?? "").trim()) ? 0 : player.proj, scored: null as number | null, played: false, game: null as RowGame | null, rank: player.rank ?? index + 1, order: index + 1, ownedByTeamId: ownerByPlayer.get(player.id) ?? null, waiverUntil: waiverUntil.get(player.id) ?? null, yearsExp: null as number | null })),
       };
     }
     const e = await engine();
