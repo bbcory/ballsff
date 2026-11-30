@@ -68,7 +68,7 @@ export function usageRanks(players: Array<{ id: string; unit: string; usage: num
   return out;
 }
 
-export interface OwnInputs { prior: number; role: number }
+export interface OwnInputs { prior: number; role: number; /** The shadow's starting quarterback for his team. */ starter?: boolean }
 
 /** The same week's inputs with the outside weekly number taken out. Players without `own` are left as they are. */
 export function shadowPlayers<T extends { priorPoints: number; anchorPoints: number | null; role: number; own?: OwnInputs | undefined }>(players: T[]): T[] {
@@ -120,7 +120,8 @@ export function mergeShadow(
 /* ----------------------------------------------------------------- grading */
 
 export interface Grade { sampleSize: number; mae: number; rmse: number; hitRate3: number; avgBias: number }
-export type ShadowSide = "shadow" | "app" | "sleeper";
+export type ShadowSide = "v2" | "shadow" | "app" | "sleeper";
+export const SHADOW_SIDES: ShadowSide[] = ["v2", "shadow", "app", "sleeper"];
 
 const round = (n: number, places = 2) => Math.round(n * 10 ** places) / 10 ** places;
 
@@ -139,28 +140,31 @@ function grade(pairs: Array<{ projected: number; actual: number }>): Grade | nul
 }
 
 /**
- * Grade the shadow, the live model and Sleeper on exactly the same players: everyone all three
- * projected, who has a real result, and whom at least one of them saw as startable (5+).
+ * Grade every source on exactly the same players: everyone all of them projected, who has a real
+ * result, and whom at least one saw as startable (5+). Sources: version 2 (team-down), version 1
+ * (the first shadow), the live model and Sleeper.
  */
-export function gradeThree(
-  shadow: Map<string, number>,
-  app: Map<string, number>,
-  sleeper: Map<string, number>,
-  actual: Map<string, number>,
-  floor = 5,
-): Record<ShadowSide, Grade> | null {
-  const pairs: Record<ShadowSide, Array<{ projected: number; actual: number }>> = { shadow: [], app: [], sleeper: [] };
+export function gradeSides<K extends string>(sources: Record<K, Map<string, number>>, actual: Map<string, number>, floor = 5): Record<K, Grade> | null {
+  const keys = Object.keys(sources) as K[];
+  const pairs = Object.fromEntries(keys.map((k) => [k, [] as Array<{ projected: number; actual: number }>])) as Record<K, Array<{ projected: number; actual: number }>>;
   for (const [id, real] of actual) {
-    const s = shadow.get(id), a = app.get(id), m = sleeper.get(id);
-    if (s === undefined || a === undefined || m === undefined) continue;
-    if (Math.max(s, a, m) < floor) continue;
-    pairs.shadow.push({ projected: s, actual: real });
-    pairs.app.push({ projected: a, actual: real });
-    pairs.sleeper.push({ projected: m, actual: real });
+    const vals = keys.map((k) => sources[k].get(id));
+    if (vals.some((v) => v === undefined)) continue;
+    if (Math.max(...(vals as number[])) < floor) continue;
+    keys.forEach((k, i) => pairs[k].push({ projected: vals[i] as number, actual: real }));
   }
-  const out = { shadow: grade(pairs.shadow), app: grade(pairs.app), sleeper: grade(pairs.sleeper) };
-  if (!out.shadow || !out.app || !out.sleeper) return null;
-  return out as Record<ShadowSide, Grade>;
+  const out = {} as Record<K, Grade>;
+  for (const k of keys) {
+    const g = grade(pairs[k]);
+    if (!g) return null;
+    out[k] = g;
+  }
+  return out;
+}
+
+/** The first shadow, the live model and Sleeper on the same players (kept for the three-way view). */
+export function gradeThree(shadow: Map<string, number>, app: Map<string, number>, sleeper: Map<string, number>, actual: Map<string, number>, floor = 5) {
+  return gradeSides({ shadow, app, sleeper }, actual, floor);
 }
 
 /**

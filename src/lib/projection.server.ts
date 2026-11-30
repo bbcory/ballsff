@@ -27,6 +27,7 @@ import { availabilityMultiplier, dropPartialGames, neutralPoints } from "./proje
 import { newStarterPrior, pickQbStarter } from "./qb-starter";
 import { OWN_PRIOR_GAMES, ownPrior, ownRole, shadowPlayers, usageRanks, type OwnInputs } from "./projection-shadow";
 import { starterCallCovers } from "./injury-news";
+import { projectTopDown, type TdRow, type TdTeam } from "./projection-topdown";
 import { LAYER_KEYS, layerEffects, leagueBaselines, type LayerKey, type PbpContext } from "./projection-layers";
 import { loadPbpContext } from "./pbp-context.server";
 import { unitGrades } from "./pff-model";
@@ -534,6 +535,7 @@ export async function gatherWeekInputs(
     const starter = ownQbStarters.has(p.id);
     const base = ownPriorOf(p);
     return {
+      starter,
       // A starter with a backup's history starts from a typical starter, like the live model does.
       prior: starter && (observed.get(p.id) ?? []).length < OWN_PRIOR_GAMES ? newStarterPrior(base, ownStarterLevels) : base,
       role: ownRole({
@@ -1288,7 +1290,21 @@ async function rebuildCore(
   // one for the accuracy check. Never shown to members; a failure here never fails the rebuild.
   try {
     const shadow = await runModel({ ...inputs, players: shadowPlayers(inputs.players) }, params, flags, season, dataWeek, memo);
-    await (await import("./projection-shadow.server")).saveShadow(season, week, shadow.map((r) => ({ playerId: r.playerId, team: r.team, points: r.points })), started);
+    const store = await import("./projection-shadow.server");
+    await store.saveShadow(season, week, shadow.map((r) => ({ playerId: r.playerId, team: r.team, points: r.points })), started);
+    // Version 2, built from the team down, with its safeguards. Kickers and defenses keep version 1.
+    const v2 = topDownRows(inputs);
+    const skill = new Set(v2.map((r) => r.playerId));
+    await store.saveTopDown(season, week, {
+      rows: [
+        ...v2.map((r) => ({ playerId: r.playerId, team: r.team, position: r.position, points: r.points, sig: r.sig, shareScale: r.shareScale })),
+        ...shadow.filter((r) => !skill.has(r.playerId)).map((r) => ({ playerId: r.playerId, team: r.team, position: r.position, points: r.points, sig: "", shareScale: 1 })),
+      ],
+      gamePoints: new Map(inputs.players.map((p) => [p.id, (inputs.seasonObserved.get(p.id) ?? []).map((w) => neutralPoints(w.stats, p.position))])),
+      market: new Map(inputs.players.filter((p) => p.anchorPoints != null).map((p) => [p.id, p.anchorPoints as number])),
+      teamsWithStats: new Set(inputs.players.filter((p) => (inputs.seasonObserved.get(p.id) ?? []).some((w) => w.week === dataWeek - 1)).map((p) => p.team)),
+      started,
+    });
   } catch (err) {
     console.error("[projections] shadow run skipped", err);
   }
@@ -1451,9 +1467,34 @@ export async function backtestWeek(season: number, week: number) {
  * saved. Rougher than a saved week: it assumes everyone who has a result was available, and uses
  * the quarterback who threw last for each team. Core model only (no hand-off or QB-change steps).
  */
-export async function replayShadowRows(season: number, week: number): Promise<Array<{ playerId: string; team: string; points: number }>> {
+export async function replayShadowRows(season: number, week: number): Promise<{ v1: Array<{ playerId: string; team: string; points: number }>; v2: Array<{ playerId: string; team: string; points: number }> }> {
   const { loadParams } = await import("./projection-params.server");
   const [inputs, params, flags] = await Promise.all([gatherWeekInputs(season, week, undefined, undefined, 0, { replay: true }), loadParams(season, week), loadFactorFlags()]);
   const rows = projectFromInputs({ ...inputs, players: shadowPlayers(inputs.players) }, params, { style: flags.style, layers: flags });
-  return rows.map((r) => ({ playerId: r.playerId, team: r.team, points: r.points }));
+  const v1 = rows.map((r) => ({ playerId: r.playerId, team: r.team, points: r.points }));
+  const td = topDownRows(inputs);
+  const skill = new Set(td.map((r) => r.playerId));
+  return { v1, v2: [...td.map((r) => ({ playerId: r.playerId, team: r.team, points: r.points })), ...v1.filter((r) => !skill.has(r.playerId))] };
+}
+
+/** Version 2 of the no-Sleeper model for a gathered week (projection-topdown.ts). */
+function topDownRows(inputs: WeekInputs): TdRow[] {
+  const teams = new Map<string, TdTeam>();
+  for (const p of inputs.players) {
+    if (!p.team || teams.has(p.team)) continue;
+    teams.set(p.team, {
+      weeks: inputs.teamWeeks.get(p.team) ?? [],
+      impliedTotal: p.impliedTotal, spread: p.spread, windMph: p.windMph, precipPct: p.precipPct, dome: p.dome, bye: p.bye,
+    });
+  }
+  return projectTopDown({
+    week: inputs.week,
+    teams,
+    players: inputs.players.map((p) => ({
+      id: p.id, position: p.position, team: p.team, injuryStatus: p.injuryStatus,
+      qbStarter: Boolean(p.own?.starter),
+      games: dropPartialGames(inputs.seasonObserved.get(p.id) ?? [], p.position),
+      matchupRatio: p.matchupRatio,
+    })),
+  });
 }

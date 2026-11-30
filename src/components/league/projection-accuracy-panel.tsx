@@ -127,18 +127,21 @@ function ShadowModel() {
   const { data } = useQuery(shadowAccuracyQuery);
   const weeks = data?.weeks ?? [];
   const totals = data?.totals ?? null;
+  const watch = data?.watch ?? null;
   const sides = [
-    { key: "shadow" as const, label: "Our model, no Sleeper" },
+    { key: "v2" as const, label: "Ours v2, built from the team down" },
+    { key: "shadow" as const, label: "Ours v1, player by player" },
     { key: "app" as const, label: "Live model (uses Sleeper)" },
     { key: "sleeper" as const, label: "Sleeper" },
   ];
   const best = totals ? Math.min(...sides.map((s) => totals[s.key].mae)) : null;
+  const KIND: Record<string, string> = { gate: "Rebuild refused", jump: "Unexplained move", ceiling: "Capped", market: "Far from Sleeper" };
   return (
     <div className="space-y-2 border-t border-border pt-3">
       <h3 className="text-sm font-bold">Without Sleeper</h3>
       <p className="text-xs text-muted-foreground">
-        Every projection update also runs our model with Sleeper's weekly number switched off and saves it. Run comparison grades
-        it here on the same players. Only you see this.
+        Every projection update also runs two versions of our model with Sleeper's weekly number switched off and saves them. Run
+        comparison grades all four here on the same players. Only you see this.
       </p>
       {totals ? (
         <>
@@ -160,30 +163,60 @@ function ShadowModel() {
             {totals.liveOnly
               ? `Season line over ${totals.weeks} finished week${totals.weeks === 1 ? "" : "s"} saved before kickoff.`
               : `Season line over ${totals.weeks} replayed week${totals.weeks === 1 ? "" : "s"}. No week has been saved before kickoff yet, so this is a rough first read.`}{" "}
-            Ready to turn Sleeper down: {data?.streak ?? 0} of {data?.need ?? 4} weeks in a row where our own model missed by no more than
-            the live one.
+            Ready to turn Sleeper down: {data?.streak ?? 0} of {data?.need ?? 4} weeks in a row where v2 missed by no more than the
+            live model.
           </p>
           <div className="divide-y divide-border rounded-lg border border-border">
             {weeks.map((w) => (
-              <div key={w.week} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
-                <span className="font-semibold">
+              <div key={w.week} className="px-3 py-2 text-xs">
+                <div className="font-semibold">
                   Week {w.week}
                   {w.partial && <span className="ml-1.5 text-[10px] uppercase text-warning">in progress</span>}
                   {w.replay && <span className="ml-1.5 text-[10px] uppercase text-muted-foreground">replay</span>}
-                </span>
-                <span className="num text-right text-muted-foreground">
-                  ours {w.shadow.mae} · live {w.app.mae} · Sleeper {w.sleeper.mae} · {w.sampleSize} players
-                </span>
+                  <span className="ml-1.5 font-normal text-muted-foreground">{w.sampleSize} players</span>
+                </div>
+                <div className="num text-muted-foreground">
+                  v2 {w.v2.mae} · v1 {w.shadow.mae} · live {w.app.mae} · Sleeper {w.sleeper.mae}
+                </div>
               </div>
             ))}
           </div>
           <p className="text-[11px] text-muted-foreground">
             Replay = a week from before this was being saved, rebuilt afterwards. Rougher: it assumes everyone who played was
-            expected to, and skips the hand-off and quarterback-change steps. Each run rebuilds up to three more past weeks.
+            expected to, and runs without the safeguards. Each run rebuilds up to three more past weeks.
           </p>
         </>
       ) : (
         <p className="text-xs text-muted-foreground">Nothing graded yet. Tap Run comparison.</p>
+      )}
+
+      <h3 className="pt-1 text-sm font-bold">Safeguards{watch ? ` · Week ${watch.week}` : ""}</h3>
+      {watch ? (
+        <>
+          {watch.gate && <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs">Last rebuild refused: {watch.gate}. The earlier numbers were kept.</p>}
+          {watch.flags.filter((f) => f.id).length ? (
+            <div className="divide-y divide-border rounded-lg border border-border">
+              {watch.flags.filter((f) => f.id).map((f, i) => (
+                <div key={`${f.id}-${f.kind}-${i}`} className="px-3 py-2 text-xs">
+                  <div className="font-semibold">
+                    {f.name} <span className="font-normal text-muted-foreground">{[f.position, f.team].filter(Boolean).join(" · ")}</span>
+                    <span className="ml-1.5 text-[10px] uppercase text-primary">{KIND[f.kind] ?? f.kind}</span>
+                  </div>
+                  <div className="text-muted-foreground">{f.detail}</div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">Nothing fired on v2's last run.</p>
+          )}
+          <p className="text-[11px] text-muted-foreground">
+            Capped = projected well above anything he has done. Unexplained move = the number jumped with no new game, injury or
+            lineup change behind it, so it was held halfway. Far from Sleeper = a big disagreement worth a look; our number is not
+            changed to match.
+          </p>
+        </>
+      ) : (
+        <p className="text-xs text-muted-foreground">Shows after the next projection update.</p>
       )}
     </div>
   );

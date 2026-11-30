@@ -42,6 +42,7 @@ function setup() {
     { season: S, week: W, home_team: "CLE", away_team: "SF", status: "pre", kickoff: hours(100) },
     { season: S, week: W, home_team: "WAS", away_team: "DEN", status: "pre", kickoff: hours(104) },
   ]);
+  db.seed("nfl_games", [9, 10, 11, 12].map((week) => ({ season: S, week, home_team: "CLE", away_team: "WAS", status: "post", kickoff: hours(-24 * 7 * (W - week)) })));
   const stats: any[] = [];
   for (const week of [9, 10, 11, 12]) {
     stats.push({ player_id: "watson", season: S, week, season_type: "regular", stats_json: qbGame, pts_ppr: 16 });
@@ -74,6 +75,7 @@ function setup() {
 }
 const app = (db: FakeDb, id: string) => Number(db.t("player_projections_app").find((r) => r.player_id === id && r.week === W)?.points_ppr ?? -1);
 const shadow = (db: FakeDb) => db.t("lab_cache").find((r) => r.key === `proj-shadow:v1:${S}:${W}`)?.payload as { rows: Record<string, number>; replay: boolean } | undefined;
+const v2 = (db: FakeDb) => db.t("lab_cache").find((r) => r.key === `proj-shadow2:v1:${S}:${W}`)?.payload as { rows: Record<string, number>; replay: boolean; flags: Array<{ id: string; kind: string }>; gate: string | null; sigs: Record<string, string> } | undefined;
 
 describe("projection rebuild with news calls and the shadow model", async () => {
   const proj = await import("../src/lib/projection.server");
@@ -146,11 +148,47 @@ describe("projection rebuild with news calls and the shadow model", async () => 
     const out = await sh.gradeShadow(S, [W], new Set());
     expect(out.graded).toEqual([W]);
     const sources = db.t("projection_accuracy_runs").map((r) => r.source).sort();
-    expect(sources).toEqual(["shadow:app", "shadow:own", "shadow:sleeper"]);
+    expect(sources).toEqual(["cmp:app", "cmp:sleeper", "cmp:v1", "cmp:v2"]);
     const summary = await sh.readShadowSummary(S);
     expect(summary.weeks).toHaveLength(1);
     expect(summary.weeks[0]!.sampleSize).toBe(3);
     expect(summary.totals?.weeks).toBe(1);
+  });
+
+  it("version 2: the team adds up, the named starter starts, a held player is out, numbers freeze at kickoff", async () => {
+    const db = setup();
+    await (await import("../src/lib/news-calls.server")).loadNewsCalls(true);
+    await proj.rebuildProjections(S, W);
+    const a = v2(db)!;
+    expect(a.replay).toBe(false);
+    expect(a.gate).toBeNull();
+    expect(a.rows["sanders"]).toBeGreaterThan(9);
+    expect(a.rows["watson"]).toBe(0);
+    expect(a.rows["aiyuk"]).toBe(0);
+    expect(a.rows["wr1"]).toBeGreaterThan(9);
+    expect(a.rows["wr1"]).toBeLessThan(26);
+    expect(a.sigs["wr1"]).toBeTruthy();
+    const before = a.rows["wr1"];
+    db.t("nfl_games").find((g) => g.home_team === "CLE" && g.week === W)!.status = "in";
+    db.t("nfl_players").find((p) => p.id === "wr1")!.injury_status = "Out";
+    await proj.rebuildProjections(S, W);
+    expect(v2(db)!.rows["wr1"]).toBe(before);
+  });
+
+  it("version 2 refuses a rebuild when last week's stats are missing and keeps the numbers it had", async () => {
+    const db = setup();
+    await (await import("../src/lib/news-calls.server")).loadNewsCalls(true);
+    await proj.rebuildProjections(S, W);
+    const before = { ...v2(db)!.rows };
+    // The stats feed loses last week for everyone.
+    db.tables["player_stats"] = db.t("player_stats").filter((r) => r.week !== 12);
+    // Enough teams for the gate to judge: four more finished games last week.
+    db.seed("nfl_games", ["A", "C", "E", "G"].map((t, i) => ({ season: S, week: 12, home_team: t, away_team: ["B", "D", "F", "H"][i], status: "post", kickoff: hours(-200) })));
+    await proj.rebuildProjections(S, W);
+    const after = v2(db)!;
+    expect(after.gate).toContain("stats are missing");
+    expect(after.rows).toEqual(before);
+    expect(after.flags[0]!.kind).toBe("gate");
   });
 
   it("reads return weeks and named starters out of the news, old items included the first time", async () => {
