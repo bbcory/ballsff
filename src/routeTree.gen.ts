@@ -87,6 +87,7 @@ import { Route as LeagueRulesRouteImport } from './routes/_league/rules'
 import { Route as LeagueSafetyRouteImport } from './routes/_league/safety'
 import { Route as LeagueScheduleRouteImport } from './routes/_league/schedule'
 import { Route as LeagueScoresRouteImport } from './routes/_league/scores'
+import { Route as LeagueSnapshotRouteImport } from './routes/_league/snapshot'
 import { Route as LeagueStandingsRouteImport } from './routes/_league/standings'
 import { Route as LeagueSuperlativesRouteImport } from './routes/_league/superlatives'
 import { Route as LeagueTodayRouteImport } from './routes/_league/today'
@@ -114,6 +115,7 @@ import { Route as LabBreakoutsRouteImport } from './routes/lab.breakouts'
 import { Route as LabByesRouteImport } from './routes/lab.byes'
 import { Route as LabCompareRouteImport } from './routes/lab.compare'
 import { Route as LabDefensesRouteImport } from './routes/lab.defenses'
+import { Route as LabDepthChartsRouteImport } from './routes/lab.depth-charts'
 import { Route as LabGraphsRouteImport } from './routes/lab.graphs'
 import { Route as LabHandcuffsRouteImport } from './routes/lab.handcuffs'
 import { Route as LabKickersRouteImport } from './routes/lab.kickers'
@@ -647,6 +649,11 @@ const LeagueScoresRoute = LeagueScoresRouteImport.update({
   path: '/scores',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueSnapshotRoute = LeagueSnapshotRouteImport.update({
+  id: '/snapshot',
+  path: '/snapshot',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueStandingsRoute = LeagueStandingsRouteImport.update({
   id: '/standings',
   path: '/standings',
@@ -780,6 +787,11 @@ const LabCompareRoute = LabCompareRouteImport.update({
 const LabDefensesRoute = LabDefensesRouteImport.update({
   id: '/defenses',
   path: '/defenses',
+  getParentRoute: () => LabRoute,
+} as any)
+const LabDepthChartsRoute = LabDepthChartsRouteImport.update({
+  id: '/depth-charts',
+  path: '/depth-charts',
   getParentRoute: () => LabRoute,
 } as any)
 const LabGraphsRoute = LabGraphsRouteImport.update({
@@ -1618,6 +1630,7 @@ export interface FileRoutesByFullPath {
   '/safety': typeof LeagueSafetyRoute
   '/schedule': typeof LeagueScheduleRoute
   '/scores': typeof LeagueScoresRouteWithChildren
+  '/snapshot': typeof LeagueSnapshotRoute
   '/standings': typeof LeagueStandingsRoute
   '/superlatives': typeof LeagueSuperlativesRoute
   '/today': typeof LeagueTodayRoute
@@ -1643,6 +1656,7 @@ export interface FileRoutesByFullPath {
   '/lab/byes': typeof LabByesRoute
   '/lab/compare': typeof LabCompareRoute
   '/lab/defenses': typeof LabDefensesRoute
+  '/lab/depth-charts': typeof LabDepthChartsRoute
   '/lab/graphs': typeof LabGraphsRoute
   '/lab/handcuffs': typeof LabHandcuffsRoute
   '/lab/kickers': typeof LabKickersRoute
@@ -1860,6 +1874,7 @@ export interface FileRoutesByTo {
   '/rules': typeof LeagueRulesRoute
   '/safety': typeof LeagueSafetyRoute
   '/schedule': typeof LeagueScheduleRoute
+  '/snapshot': typeof LeagueSnapshotRoute
   '/standings': typeof LeagueStandingsRoute
   '/superlatives': typeof LeagueSuperlativesRoute
   '/today': typeof LeagueTodayRoute
@@ -1885,6 +1900,7 @@ export interface FileRoutesByTo {
   '/lab/byes': typeof LabByesRoute
   '/lab/compare': typeof LabCompareRoute
   '/lab/defenses': typeof LabDefensesRoute
+  '/lab/depth-charts': typeof LabDepthChartsRoute
   '/lab/graphs': typeof LabGraphsRoute
   '/lab/handcuffs': typeof LabHandcuffsRoute
   '/lab/kickers': typeof LabKickersRoute
@@ -2109,6 +2125,7 @@ export interface FileRoutesById {
   '/_league/safety': typeof LeagueSafetyRoute
   '/_league/schedule': typeof LeagueScheduleRoute
   '/_league/scores': typeof LeagueScoresRouteWithChildren
+  '/_league/snapshot': typeof LeagueSnapshotRoute
   '/_league/standings': typeof LeagueStandingsRoute
   '/_league/superlatives': typeof LeagueSuperlativesRoute
   '/_league/today': typeof LeagueTodayRoute
@@ -2134,6 +2151,7 @@ export interface FileRoutesById {
   '/lab/byes': typeof LabByesRoute
   '/lab/compare': typeof LabCompareRoute
   '/lab/defenses': typeof LabDefensesRoute
+  '/lab/depth-charts': typeof LabDepthChartsRoute
   '/lab/graphs': typeof LabGraphsRoute
   '/lab/handcuffs': typeof LabHandcuffsRoute
   '/lab/kickers': typeof LabKickersRoute
@@ -2360,6 +2378,7 @@ export interface FileRouteTypes {
     | '/safety'
     | '/schedule'
     | '/scores'
+    | '/snapshot'
     | '/standings'
     | '/superlatives'
     | '/today'
@@ -2385,6 +2404,7 @@ export interface FileRouteTypes {
     | '/lab/byes'
     | '/lab/compare'
     | '/lab/defenses'
+    | '/lab/depth-charts'
     | '/lab/graphs'
     | '/lab/handcuffs'
     | '/lab/kickers'
@@ -2602,6 +2622,7 @@ export interface FileRouteTypes {
     | '/rules'
     | '/safety'
     | '/schedule'
+    | '/snapshot'
     | '/standings'
     | '/superlatives'
     | '/today'
@@ -2627,6 +2648,7 @@ export interface FileRouteTypes {
     | '/lab/byes'
     | '/lab/compare'
     | '/lab/defenses'
+    | '/lab/depth-charts'
     | '/lab/graphs'
     | '/lab/handcuffs'
     | '/lab/kickers'
@@ -2850,6 +2872,7 @@ export interface FileRouteTypes {
     | '/_league/safety'
     | '/_league/schedule'
     | '/_league/scores'
+    | '/_league/snapshot'
     | '/_league/standings'
     | '/_league/superlatives'
     | '/_league/today'
@@ -2875,6 +2898,7 @@ export interface FileRouteTypes {
     | '/lab/byes'
     | '/lab/compare'
     | '/lab/defenses'
+    | '/lab/depth-charts'
     | '/lab/graphs'
     | '/lab/handcuffs'
     | '/lab/kickers'
@@ -3676,6 +3700,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueScoresRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/snapshot': {
+      id: '/_league/snapshot'
+      path: '/snapshot'
+      fullPath: '/snapshot'
+      preLoaderRoute: typeof LeagueSnapshotRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/standings': {
       id: '/_league/standings'
       path: '/standings'
@@ -3863,6 +3894,13 @@ declare module '@tanstack/react-router' {
       path: '/defenses'
       fullPath: '/lab/defenses'
       preLoaderRoute: typeof LabDefensesRouteImport
+      parentRoute: typeof LabRoute
+    }
+    '/lab/depth-charts': {
+      id: '/lab/depth-charts'
+      path: '/depth-charts'
+      fullPath: '/lab/depth-charts'
+      preLoaderRoute: typeof LabDepthChartsRouteImport
       parentRoute: typeof LabRoute
     }
     '/lab/graphs': {
@@ -4937,6 +4975,7 @@ interface LeagueRouteRouteChildren {
   LeagueSafetyRoute: typeof LeagueSafetyRoute
   LeagueScheduleRoute: typeof LeagueScheduleRoute
   LeagueScoresRoute: typeof LeagueScoresRouteWithChildren
+  LeagueSnapshotRoute: typeof LeagueSnapshotRoute
   LeagueStandingsRoute: typeof LeagueStandingsRoute
   LeagueSuperlativesRoute: typeof LeagueSuperlativesRoute
   LeagueTodayRoute: typeof LeagueTodayRoute
@@ -5028,6 +5067,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueSafetyRoute: LeagueSafetyRoute,
   LeagueScheduleRoute: LeagueScheduleRoute,
   LeagueScoresRoute: LeagueScoresRouteWithChildren,
+  LeagueSnapshotRoute: LeagueSnapshotRoute,
   LeagueStandingsRoute: LeagueStandingsRoute,
   LeagueSuperlativesRoute: LeagueSuperlativesRoute,
   LeagueTodayRoute: LeagueTodayRoute,
@@ -5109,6 +5149,7 @@ interface LabRouteChildren {
   LabByesRoute: typeof LabByesRoute
   LabCompareRoute: typeof LabCompareRoute
   LabDefensesRoute: typeof LabDefensesRoute
+  LabDepthChartsRoute: typeof LabDepthChartsRoute
   LabGraphsRoute: typeof LabGraphsRoute
   LabHandcuffsRoute: typeof LabHandcuffsRoute
   LabKickersRoute: typeof LabKickersRoute
@@ -5145,6 +5186,7 @@ const LabRouteChildren: LabRouteChildren = {
   LabByesRoute: LabByesRoute,
   LabCompareRoute: LabCompareRoute,
   LabDefensesRoute: LabDefensesRoute,
+  LabDepthChartsRoute: LabDepthChartsRoute,
   LabGraphsRoute: LabGraphsRoute,
   LabHandcuffsRoute: LabHandcuffsRoute,
   LabKickersRoute: LabKickersRoute,
