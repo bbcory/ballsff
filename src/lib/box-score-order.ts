@@ -71,7 +71,36 @@ export function boxScoreFallbackColumn(sport: SportKey, title: string, columns: 
   return columns.length > 0 ? 0 : -1;
 }
 
-/** BB Score first; missing grades use a sport-aware stat and stable feed-order ties. */
+/**
+ * The columns a category is sorted by, the way ESPN and other box scores do it (Nov 29, 2026,
+ * Cory): football by the category's main stat (passing / rushing / receiving / return yards,
+ * tackles, interceptions, kicking points, punts), basketball by minutes, everything else by its
+ * main counting stat. An empty list keeps the feed's own order: baseball's batting order and
+ * pitchers in order of appearance, hockey lines and soccer lineups.
+ */
+export function boxScoreSortColumns(sport: SportKey, title: string, columns: string[]): number[] {
+  const s = String(sport);
+  if (s === "mlb" || s === "ncaabsb" || s === "nhl" || s === "soccer") return [];
+  if (isHoops(sport)) {
+    return [columnIndex(columns, [/^(min|minutes)$/i]), columnIndex(columns, [/^(pts|points)$/i])].filter((i) => i >= 0);
+  }
+  const section = title.toLowerCase();
+  const pick = (...sets: RegExp[][]) => sets.map((p) => columnIndex(columns, p)).filter((i, n, all) => i >= 0 && all.indexOf(i) === n);
+  if (section.includes("pass")) return pick([/^(yds|yards|passingyards)$/i], [/^(td|touchdowns|passingtouchdowns)$/i]);
+  if (section.includes("rush") || section.includes("receiv") || section.includes("return")) return pick([/^(yds|yards|rushingyards|receivingyards|returnyards)$/i], [/^(td|touchdowns)$/i], [/^(rec|receptions|car|carries|no)$/i]);
+  if (section.includes("interc")) return pick([/^(int|interceptions)$/i], [/^(yds|yards)$/i]);
+  if (section.includes("fumbl")) return pick([/^(fum|fumbles)$/i], [/^(lost)$/i]);
+  if (section.includes("defen")) return pick([/^(tot|total|totaltackles|tackles)$/i], [/^(sacks|sack)$/i], [/^(solo)$/i]);
+  if (section.includes("kick")) return pick([/^(pts|points)$/i], [/^(fg)$/i]);
+  if (section.includes("punt")) return pick([/^(no|punts)$/i], [/^(yds|yards)$/i]);
+  const fallback = boxScoreFallbackColumn(sport, title, columns);
+  return fallback >= 0 ? [fallback] : [];
+}
+
+/**
+ * Stat order like other box scores (boxScoreSortColumns), then BB Score, then the feed's order.
+ * Categories that keep the feed order (baseball, hockey, soccer) are returned as they came.
+ */
 export function orderBoxScoreRows<T extends OrderableBoxScoreRow>(
   rows: T[],
   columns: string[],
@@ -79,24 +108,26 @@ export function orderBoxScoreRows<T extends OrderableBoxScoreRow>(
   sport: SportKey,
   grades: BoxScoreGrade[],
 ): T[] {
+  const keys = boxScoreSortColumns(sport, title, columns);
+  if (!keys.length) return rows;
   const scores = new Map(grades.map((grade) => [grade.athleteId, grade.score]));
-  const fallbackIndex = boxScoreFallbackColumn(sport, title, columns);
-
   return rows
     .map((row, index) => ({ row, index }))
     .sort((a, b) => {
-      const aScore = scores.get(a.row.athleteId);
-      const bScore = scores.get(b.row.athleteId);
-      if (aScore != null || bScore != null) {
-        if (aScore == null) return 1;
-        if (bScore == null) return -1;
-        if (aScore !== bScore) return bScore - aScore;
+      for (const k of keys) {
+        const av = numericValue(a.row.values[k]);
+        const bv = numericValue(b.row.values[k]);
+        if (av !== bv) {
+          if (av === Number.NEGATIVE_INFINITY) return 1;
+          if (bv === Number.NEGATIVE_INFINITY) return -1;
+          return bv - av;
+        }
       }
-
-      if (fallbackIndex >= 0) {
-        const statDifference = numericValue(b.row.values[fallbackIndex]) - numericValue(a.row.values[fallbackIndex]);
-        if (Number.isFinite(statDifference) && statDifference !== 0) return statDifference;
-      }
+      const as = scores.get(a.row.athleteId);
+      const bs = scores.get(b.row.athleteId);
+      if (as != null && bs != null && as !== bs) return bs - as;
+      if (as != null && bs == null) return -1;
+      if (bs != null && as == null) return 1;
       return a.index - b.index;
     })
     .map(({ row }) => row);

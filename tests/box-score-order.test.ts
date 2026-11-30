@@ -6,29 +6,44 @@ import { graphicFilename, playerForGraphic, statHasValue } from "../src/lib/box-
 const row = (athleteId: string, values: string[]) => ({ athleteId, values });
 
 describe("box score player order", () => {
-  it("puts graded players in descending BB Score order", () => {
-    const rows = [row("a", ["18"]), row("b", ["35"]), row("c", ["28"])];
-    const ordered = orderBoxScoreRows(rows, ["PTS"], "Game", "nba", [
-      { athleteId: "a", score: 71.2 },
-      { athleteId: "b", score: 65 },
-      { athleteId: "c", score: 89.4 },
+  it("football categories sort by their main stat, not BB Score", () => {
+    const rows = [row("a", ["5", "48", "0"]), row("b", ["7", "112", "1"]), row("c", ["3", "61", "0"])];
+    const ordered = orderBoxScoreRows(rows, ["REC", "YDS", "TD"], "Receiving", "nfl", [
+      { athleteId: "a", score: 95 },
+      { athleteId: "b", score: 60 },
+      { athleteId: "c", score: 70 },
     ]);
-    expect(ordered.map((item) => item.athleteId)).toEqual(["c", "a", "b"]);
+    expect(ordered.map((item) => item.athleteId)).toEqual(["b", "c", "a"]);
+    const rush = [row("a", ["12", "40", "1"]), row("b", ["18", "95", "0"])];
+    expect(orderBoxScoreRows(rush, ["CAR", "YDS", "TD"], "Rushing", "nfl", []).map((r) => r.athleteId)).toEqual(["b", "a"]);
+    const def = [row("a", ["4", "3", "1"]), row("b", ["9", "6", "0"])];
+    expect(orderBoxScoreRows(def, ["TOT", "SOLO", "SACKS"], "Defensive", "nfl", []).map((r) => r.athleteId)).toEqual(["b", "a"]);
   });
 
-  it("keeps missing grades below graded players and sorts them by minutes", () => {
-    const rows = [row("a", ["22", "30"]), row("b", ["38", "12"]), row("c", ["31:30", "8"])];
-    const ordered = orderBoxScoreRows(rows, ["MIN", "PTS"], "Game", "nba", [{ athleteId: "a", score: 50 }]);
-    expect(ordered.map((item) => item.athleteId)).toEqual(["a", "b", "c"]);
+  it("ties on yards fall to touchdowns, then BB Score", () => {
+    const rows = [row("a", ["4", "60", "0"]), row("b", ["4", "60", "1"]), row("c", ["4", "60", "0"])];
+    const ordered = orderBoxScoreRows(rows, ["REC", "YDS", "TD"], "Receiving", "nfl", [{ athleteId: "c", score: 80 }, { athleteId: "a", score: 50 }]);
+    expect(ordered.map((item) => item.athleteId)).toEqual(["b", "c", "a"]);
   });
 
-  it("uses a section's primary production stat outside minute sports", () => {
+  it("basketball sorts by minutes, then points", () => {
+    const rows = [row("a", ["22", "30"]), row("b", ["38", "12"]), row("c", ["31:30", "8"]), row("d", ["22", "31"])];
+    expect(orderBoxScoreRows(rows, ["MIN", "PTS"], "Game", "nba", []).map((item) => item.athleteId)).toEqual(["b", "c", "d", "a"]);
+  });
+
+  it("baseball and hockey keep the feed order (batting order, lines)", () => {
+    const rows = [row("a", ["0"]), row("b", ["3"]), row("c", ["1"])];
+    expect(orderBoxScoreRows(rows, ["H"], "Batting", "mlb", [{ athleteId: "b", score: 99 }]).map((r) => r.athleteId)).toEqual(["a", "b", "c"]);
+    expect(orderBoxScoreRows(rows, ["G"], "Skaters", "nhl", []).map((r) => r.athleteId)).toEqual(["a", "b", "c"]);
+  });
+
+  it("uses a section's primary production stat", () => {
     expect(boxScoreFallbackColumn("nfl", "Passing", ["C/ATT", "YDS", "TD"])).toBe(1);
     const rows = [row("a", ["14/20", "180"]), row("b", ["18/25", "265"])];
     expect(orderBoxScoreRows(rows, ["C/ATT", "YDS"], "Passing", "nfl", []).map((item) => item.athleteId)).toEqual(["b", "a"]);
   });
 
-  it("preserves feed order when scores and fallback values tie", () => {
+  it("preserves feed order when everything ties", () => {
     const rows = [row("a", ["12"]), row("b", ["12"]), row("c", ["12"])];
     expect(orderBoxScoreRows(rows, ["PTS"], "Game", "nba", []).map((item) => item.athleteId)).toEqual(["a", "b", "c"]);
   });
