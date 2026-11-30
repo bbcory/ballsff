@@ -8,7 +8,7 @@
  * a bad step can be rolled straight back.
  */
 
-import { DEFAULT_MODEL_PARAMS, type ModelParams } from "./projection-model";
+import { DEFAULT_MODEL_PARAMS, calibratePoints, type ModelParams } from "./projection-model";
 import { gatherWeekInputs, projectFromInputs, type WeekInputs } from "./projection.server";
 import { loadParams, saveParams, type StoredParams } from "./projection-params.server";
 
@@ -222,7 +222,7 @@ export async function learnFromWeeks(season: number, throughWeek: number): Promi
     const existing = current.get(position) ?? DEFAULT_MODEL_PARAMS;
 
     const apply = (pairs: Pair[], cal: { stretch: number; bias: number }) =>
-      pairs.map((p) => ({ projected: p.projected > 0 ? Math.max(0, PIVOT + cal.stretch * (p.projected - PIVOT) + cal.bias) : 0, actual: p.actual }));
+      pairs.map((p) => ({ projected: calibratePoints(p.projected, cal.stretch, cal.bias), actual: p.actual }));
     let best: { params: ModelParams; score: number; holdout: Pair[] } | null = null;
     for (const candidate of byCandidate) {
       const pairs = candidate.pairs.get(position) ?? [];

@@ -513,6 +513,8 @@ function scaleStats(stats: StatLine, mult: number, keys?: string[]): StatLine {
 const OPPONENT_LAYERS = new Set<string>(["slot", "pace", "pressure", "trench"]);
 /** Largest combined move the style and opponent layers may make, either way. */
 export const OPPONENT_CAP = 0.12;
+/** A player with no game all season is projected only when the outside weekly number is at least this. */
+export const NO_GAMES_MARKET_FLOOR = 3;
 
 /** Pure replay: run the model over gathered inputs with a given set of dials. */
 export function projectFromInputs(
@@ -1108,7 +1110,9 @@ async function rebuildCore(
       const p = byId.get(row.playerId);
       if (!p || p.position === "DEF" || p.position === "K" || row.points <= 0) continue;
       if ((p.seasonGames ?? p.observed.length) > 0) continue;
-      if (p.anchorPoints != null && p.anchorPoints > 0.5) continue;
+      // "Expects him to play" means a real part (3+), not a token number: a 0.6 kept Aiyuk on the board
+      // after the Commanders said he'd sit until at least Week 14 (Nov 30, 2026).
+      if (p.anchorPoints != null && p.anchorPoints >= NO_GAMES_MARKET_FLOOR) continue;
       const zero: Record<string, number> = {};
       for (const [k, v] of Object.entries(row.stats as Record<string, number>)) zero[k] = k === "gp" ? 0 : typeof v === "number" ? 0 : v;
       row.stats = zero as never;

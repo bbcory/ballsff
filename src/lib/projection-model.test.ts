@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availabilityMultiplier, blendLines, observedLine, priorLine, projectPlayerWeek } from "./projection-model";
+import { availabilityMultiplier, blendLines, calibratePoints, observedLine, priorLine, projectPlayerWeek } from "./projection-model";
 import { DEFAULT_SCORING } from "./league-settings";
 import { scoreStatLine } from "./scoring";
 
@@ -116,5 +116,26 @@ describe("breakout cap", () => {
     const spike = { rec: 6, rec_yd: 110, rec_td: 1, tgt: 8 };
     const r = projectPlayerWeek({ position: "WR", priorPoints: 6, observed: [{ week: 6, stats: spike }, { week: 7, stats: spike }], throughWeek: 7, context: neutralContext });
     expect(r.contributions.base).toBeLessThanOrEqual(6 + 4 + 0.05);
+  });
+});
+
+describe("calibratePoints", () => {
+  it("never gives a near-zero projection a floor", () => {
+    // The old straight line turned 0.1 into 8 × 0.1 + 1.5 + 0.09 = 2.39.
+    expect(calibratePoints(0.1, 0.9, 1.5)).toBeLessThan(0.3);
+    expect(calibratePoints(0.5, 0.9, 1.5)).toBeLessThan(1);
+    expect(calibratePoints(0, 0.9, 1.5)).toBe(0);
+  });
+  it("is the fitted line from 3 points up", () => {
+    expect(calibratePoints(3, 0.9, 1.5)).toBeCloseTo(8 + 0.9 * (3 - 8) + 1.5, 6);
+    expect(calibratePoints(15, 1.1, -1)).toBeCloseTo(8 + 1.1 * (15 - 8) - 1, 6);
+  });
+  it("keeps the order of players", () => {
+    let last = -1;
+    for (let raw = 0; raw <= 30; raw += 0.1) {
+      const v = calibratePoints(raw, 0.9, 1.5);
+      expect(v).toBeGreaterThanOrEqual(last);
+      last = v;
+    }
   });
 });

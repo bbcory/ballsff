@@ -56,6 +56,23 @@ export const DEFAULT_MODEL_PARAMS: ModelParams = {
 
 /** Calibration turns around this score, so quiet weeks aren't dragged negative. */
 const CALIBRATION_PIVOT = 8;
+/** Below this the weekly fit has never been checked (learning only scores projections of 3+). */
+const CALIBRATION_FULL_FROM = 3;
+
+/**
+ * The learned correction for one projection. At 3 points and up it is the fitted line. Below that it
+ * fades out, reaching nothing at zero: the straight line gave every near-zero player a floor of
+ * 8 × (1 − stretch) + bias, up to 2.3, so a backup QB and a receiver who hadn't played all year both
+ * showed "2.3" (Cory, Nov 30, 2026).
+ */
+export function calibratePoints(raw: number, stretch: number, bias: number): number {
+  if (!(raw > 0)) return 0;
+  const s = clamp(stretch, 0.6, 1.6);
+  const b = clamp(bias, -6, 6);
+  const fitted = CALIBRATION_PIVOT + s * (raw - CALIBRATION_PIVOT) + b;
+  const share = Math.min(1, raw / CALIBRATION_FULL_FROM);
+  return Math.max(0, raw + (fitted - raw) * share);
+}
 
 /** Recency half-life, in games, for observed rates. */
 const RECENCY_HALF_LIFE = 3;
@@ -431,10 +448,7 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   // whole line is nudged by what actually happened, not by a hand-picked guess.
   let finalPoints = rawPoints;
   if (rawPoints > 0 && (params.stretch !== 1 || params.bias !== 0)) {
-    const stretch = clamp(params.stretch, 0.6, 1.6);
-    const bias = clamp(params.bias, -6, 6);
-    const calibrated = CALIBRATION_PIVOT + stretch * (rawPoints - CALIBRATION_PIVOT) + bias;
-    finalPoints = Math.max(0, calibrated);
+    finalPoints = calibratePoints(rawPoints, params.stretch, params.bias);
     const fixed = allowedPoints(line);
     const ratio = rawPoints - fixed > 0 ? Math.max(0, finalPoints - fixed) / (rawPoints - fixed) : 1;
     if (Number.isFinite(ratio) && ratio >= 0 && Math.abs(ratio - 1) > 0.001) {
