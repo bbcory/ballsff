@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-29 — Nightly check: 11-29 changes not logged below
+
+- All of the 11-29 feature work (player card return dates + faster load + Final rows, whole roster redesign with taxi squad, BB look-ahead projections, no-role rule, news return timelines, admin-only alerts, taxi live lines, game-day inactives, box-score sorting) is logged in its own entries at the bottom of this file.
+- Not logged elsewhere: `e26bc5d` keeps the daily-sports player card from showing the new "Expected back" box (football only for now). `1c086d2` makes the nightly reminders job report the look-ahead projection step in its run log, plus a note in `src/lib/AGENTS.md`. `016a10d` is a type-only fix in admin alerts.
+- CI failed on `cd4ec78`, `9dafc0f` and `abb5158`; each was fixed by the next commit and the latest run (`b97f213`) is green.
+- Review: no migrations, no edits to generated files; admin alerts check `has_role` admin and send through `notify()`; news status matching stays tied to player IDs. Nothing risky found.
+
 ## 2026-11-26 — Nightly check: 11-26 changes not logged below
 
 - All of the 11-26 feature work (Jump In rebalance and defense-sim fix, pro standings and team page, faster lineup saves, taxi squad with Taxi Grades, every Race to the 1.01 round) is already logged below.
