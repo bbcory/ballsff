@@ -113,6 +113,10 @@ function opFilter(col: string, op: string, val: any): Filter {
       const list = Array.isArray(val) ? val : String(val).replace(/^\(|\)$/g, "").split(",").map((x) => x.trim().replace(/^"|"$/g, ""));
       return (r) => list.map(String).includes(String(r[col]));
     }
+    case "ilike": {
+      const re = new RegExp(`^${String(val).replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/[%*]/g, ".*")}$`, "i");
+      return (r) => re.test(String(r[col] ?? ""));
+    }
     default: throw new Error(`fake-supabase: op ${op}`);
   }
 }

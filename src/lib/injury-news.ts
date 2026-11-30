@@ -94,3 +94,93 @@ export function statusForPlayer(headline: string, summary: string, name: string,
   }
   return read(summary, only, 3);
 }
+
+
+/* ------------------------------------------------------------------------------------------
+ * Two more things a headline can settle before the official sources do (Nov 30, 2026, Cory:
+ * Aiyuk was projected after the team said he wouldn't play until at least Week 14, and a newly
+ * named starting quarterback should be projected as one before other apps catch up).
+ * Same rule as above: only unmistakable wording, about one player.
+ * ---------------------------------------------------------------------------------------- */
+
+const WEEK_UNTIL = /\b(?:out|sidelined|shelved|won't (?:play|return|be back|debut|suit up)|will not (?:play|return|be back|debut|suit up)|not expected (?:back|to play|to return|to debut)|isn't expected (?:back|to play|to return)|won't be (?:back|available|activated)|will miss|to miss|remain(?:s)? out)\b[^.;!?]{0,60}?\b(?:until|till|before)\s+(?:at least\s+)?week\s+(\d{1,2})\b/i;
+const WEEK_TARGET = /\b(?:target(?:s|ing|ed)|eye(?:s|ing|d)|aim(?:s|ing|ed) for|expected (?:back|to return|to play|to debut)|slated to return|set to return|on track (?:to return|for))\b[^.;!?]{0,40}?\bweek\s+(\d{1,2})\b/i;
+const MISS_AT_LEAST = /\b(?:miss|out|sidelined)\b[^.;!?]{0,20}?\b(?:at least|a minimum of)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight)\s+(?:more\s+)?(?:games?|weeks?)\b/i;
+const WORD_NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+
+/**
+ * The first week a player may be back, when the text says so plainly ("won't play until at least
+ * Week 14" → 14; "will miss at least three games" in Week 12 → 15). Null when it doesn't, or when
+ * the week isn't after `currentWeek`. Byes aren't counted, so a "games" count can be a week short;
+ * it is a floor on his absence, never a promise he returns.
+ */
+export function returnWeekFromText(text: string, currentWeek: number): number | null {
+  const t = ` ${text.replace(/\s+/g, " ").trim()} `;
+  if (!t.trim()) return null;
+  let week: number | null = null;
+  const until = WEEK_UNTIL.exec(t);
+  if (until) week = Number(until[1]);
+  if (week == null) {
+    const target = WEEK_TARGET.exec(t);
+    if (target) week = Number(target[1]);
+  }
+  if (week == null) {
+    const miss = MISS_AT_LEAST.exec(t);
+    if (miss) {
+      const n = WORD_NUM[miss[1]!.toLowerCase()] ?? Number(miss[1]);
+      if (Number.isFinite(n) && n > 0) week = currentWeek + n;
+    }
+  }
+  if (week == null || !Number.isFinite(week)) return null;
+  return week > currentWeek && week <= 22 ? week : null;
+}
+
+const NOT_STARTING = /\b(?:won't|will not|not expected to|isn't expected to|unlikely to|doesn't|does not|not)\s+(?:start|be the starter|get the start)\b|\bbenched\b|\b(?:loses|lost|losing) (?:the |his )?starting job\b|\bas the backup\b|\bback(?:ing)? up\b/i;
+const UNSURE = /\b(?:if|could|may|might|possibl[ey]|potential(?:ly)?|competition|compet(?:e|es|ing)|whether|undecided|hasn't (?:named|decided)|haven't (?:named|decided)|has not (?:named|decided)|have not (?:named|decided)|yet to (?:name|decide)|consider(?:s|ing|ed)?|mull(?:s|ing)?|open to)\b/i;
+const STARTING = new RegExp(
+  [
+    "\\bnamed (?:the |their |its |his team's )?(?:week \\d+ |new |starting )?(?:starter|starting quarterback|starting qb|qb1)\\b",
+    "\\bnam(?:e|es|ed|ing)\\b[^.;!?]{0,50}?\\b(?:starter|starting quarterback|starting qb|qb1)\\b",
+    "\\b(?:will|set to|slated to|expected to|in line to|going to|tabbed to|tapped to)\\s+(?:start|make (?:his|the) (?:first )?(?:nfl |career |pro )?start|get the start|be the starter|take over as (?:the )?(?:starter|starting quarterback|starting qb))\\b(?!\\s+(?:the\\s+)?(?:season|year|camp|training|practic|throwing|running|rehab|on the bench))",
+    "\\bto start\\s+(?:sunday|monday|thursday|saturday|week \\d+|vs\\.?|against|at quarterback|at qb|for the)\\b",
+    "\\b(?:gets|getting|draws|drawing|earns|earning|lands|landing) the start\\b",
+    "\\btak(?:es|ing) over as (?:the )?(?:starter|starting quarterback|starting qb)\\b",
+    "\\bstarting (?:sunday|monday|thursday|saturday|week \\d+|vs\\.?|against)\\b",
+    "\\bis (?:now )?the (?:new )?(?:starter|starting quarterback|starting qb|qb1)\\b",
+  ].join("|"),
+  "i",
+);
+
+/**
+ * True when the text plainly says this player is starting ("named the starter", "will start
+ * Sunday", "gets the start"). Anything hedged ("could start", "if Watson can't go"), negated or
+ * about a competition is not an announcement. Callers use it for quarterbacks only, on items
+ * about one player.
+ */
+export function namedStarterFromText(text: string): boolean {
+  const sentences = text.replace(/\s+/g, " ").split(/(?<=[.!?;])\s+/).slice(0, 3).map((x) => ` ${x.trim()} `);
+  // One item, one player: "Sanders benched; Watson named the starter" is not Sanders starting.
+  if (sentences.some((s) => NOT_STARTING.test(s))) return false;
+  for (const s of sentences) {
+    if (!STARTING.test(s)) continue;
+    return !UNSURE.test(s);
+  }
+  return false;
+}
+
+/** A week-by-week absence read from the news: he is out for every week before `until`. */
+export interface ReturnHold { until: number; season: number; at: string; headline: string }
+/** A quarterback a team named its starter. */
+export interface StarterCall { id: string; at: string; headline: string }
+
+/** Days a "named the starter" call stands on its own before the depth chart and the market must agree. */
+export const STARTER_CALL_DAYS = 10;
+
+/** Does a starter call made at `at` cover a game kicking off at `kickoff`? Only the next game or two after the news. */
+export function starterCallCovers(at: string, kickoff: string | null | undefined, now = Date.now()): boolean {
+  const made = Date.parse(at);
+  if (!Number.isFinite(made)) return false;
+  const game = kickoff ? Date.parse(kickoff) : NaN;
+  if (!Number.isFinite(game)) return now - made <= STARTER_CALL_DAYS * 86_400_000;
+  return made < game && game - made <= STARTER_CALL_DAYS * 86_400_000;
+}

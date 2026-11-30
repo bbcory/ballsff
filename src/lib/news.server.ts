@@ -352,6 +352,21 @@ async function applyOfficialStatuses(db: Db) {
   return updated;
 }
 
+/** A call usually changes next week as much as this one: this week now, next week after the reply. */
+async function rebuildAfterCalls() {
+  await rebuildThisWeek();
+  try {
+    const { currentWeek } = await import("./lineup.server");
+    const { runInBackground } = await import("./background.server");
+    const { season, week } = await currentWeek();
+    if (week >= 18) return;
+    const next = async () => { await (await import("./projection.server")).rebuildProjections(season, week + 1); };
+    if (!runInBackground(next)) await next();
+  } catch {
+    // The calls are saved; the next scheduled rebuild picks them up.
+  }
+}
+
 async function rebuildThisWeek() {
   try {
     const { currentWeek } = await import("./lineup.server");
@@ -538,6 +553,11 @@ export async function refreshNews() {
   const groups = await Promise.all([injuryItems(), headlineItems(), googleItems()]);
   const items = groups.flat().filter((item) => item.playerIds.length > 0);
   const statusesUpdated = (await applyOfficialStatuses(db).catch(() => 0)) + (await applyNewsStatuses(db, items).catch(() => 0));
+  // Return weeks ("won't play until at least Week 14") and quarterbacks named the starter.
+  const callsChanged = await getNameIndex()
+    .then(async (index) => (await import("./news-calls.server")).applyNewsCalls(db, items, index.uniqueName, normalize))
+    .catch((err) => { console.error("[news] calls skipped", err); return 0; });
+  if (callsChanged > 0) await rebuildAfterCalls();
 
   let stored = 0;
   const fresh: { headline: string; summary: string; playerIds: string[]; severity: string }[] = [];

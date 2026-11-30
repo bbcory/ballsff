@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
-import { getDailyAccuracy, getProjectionAccuracy } from "./projection-accuracy.functions";
+import { getDailyAccuracy, getProjectionAccuracy, getShadowAccuracy } from "./projection-accuracy.functions";
 
 export const dailyAccuracyQuery = (sport: "nba" | "nhl" | "mlb" | "ncaaf") =>
   queryOptions({
@@ -36,3 +36,10 @@ export const SOURCE_LABELS: Record<string, string> = {
   sleeper: "Sleeper",
   espn: "ESPN",
 };
+
+/** Site admin only: our model with Sleeper's weekly number switched off, graded beside the live one. */
+export const shadowAccuracyQuery = queryOptions({
+  queryKey: ["projection-accuracy", "shadow"],
+  queryFn: () => getShadowAccuracy({ data: {} }),
+  staleTime: 5 * 60_000,
+});

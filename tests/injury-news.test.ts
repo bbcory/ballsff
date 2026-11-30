@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newsStatusApplies, statusForPlayer, statusFromHeadline } from "@/lib/injury-news";
+import { namedStarterFromText, newsStatusApplies, returnWeekFromText, starterCallCovers, statusForPlayer, statusFromHeadline } from "@/lib/injury-news";
 
 describe("status from a headline", () => {
   it.each([
@@ -68,5 +68,64 @@ describe("one player's status from an item naming several", () => {
   });
   it("leaves other players alone", () => {
     expect(statusForPlayer("Ladd McConkey active, Brock Bowers inactive", "", "Justin Herbert", false)).toBeNull();
+  });
+});
+
+
+describe("a return week from the news", () => {
+  it.each([
+    ["Commanders' Brandon Aiyuk won't play until at least Week 14", 12, 14],
+    ["Brandon Aiyuk (knee) not expected to play before Week 14, coach says", 12, 14],
+    ["Aiyuk out until Week 15", 12, 15],
+    ["49ers targeting a Week 14 return for Ricky Pearsall", 12, 14],
+    ["Josh Jacobs expected to return in Week 15", 13, 15],
+    ["Puka Nacua will miss at least three games", 12, 15],
+    ["Jacobs to miss at least 2 more weeks", 12, 14],
+  ])("%s", (text, now, want) => {
+    expect(returnWeekFromText(text, now)).toBe(want);
+  });
+  it.each([
+    ["Brandon Aiyuk had 80 yards in Week 14", 12],
+    ["Aiyuk won't play until at least Week 10", 12], // already past
+    ["Commanders hope Aiyuk plays this season", 12],
+    ["Justin Jefferson breaks out in Week 13 win", 12],
+    ["", 12],
+  ])("ignores: %s", (text, now) => {
+    expect(returnWeekFromText(text, now)).toBeNull();
+  });
+});
+
+describe("a quarterback named the starter", () => {
+  it.each([
+    "Browns name Shedeur Sanders starter for Week 13",
+    "Shedeur Sanders named the starting quarterback",
+    "Shedeur Sanders will start Sunday against the 49ers",
+    "Colts' Anthony Richardson: Gets the start in Week 12",
+    "Anthony Richardson to start vs. Texans",
+    "Sanders taking over as the starter in Cleveland",
+    "Browns' Shedeur Sanders: Starting Sunday",
+    "Richardson is the new starter in Indianapolis",
+    "Sanders set to make his first NFL start",
+  ])("%s", (text) => {
+    expect(namedStarterFromText(text)).toBe(true);
+  });
+  it.each([
+    "Shedeur Sanders could start if Deshaun Watson can't go",
+    "Shedeur Sanders won't start Sunday",
+    "Browns haven't named a starter; Sanders in the competition",
+    "Sanders will start the season as the backup",
+    "Sanders will start throwing next week",
+    "Stefanski may start Sanders on Sunday",
+    "Shedeur Sanders throws two touchdowns in relief",
+    "Browns considering Sanders to start Sunday",
+    "Sanders benched; Watson named the starter",
+  ])("not an announcement: %s", (text) => {
+    expect(namedStarterFromText(text)).toBe(false);
+  });
+  it("covers only the next game or two after the news", () => {
+    const at = "2026-11-30T15:00:00Z";
+    expect(starterCallCovers(at, "2026-12-06T18:00:00Z")).toBe(true);
+    expect(starterCallCovers(at, "2026-12-13T18:00:00Z")).toBe(false);
+    expect(starterCallCovers(at, "2026-11-29T18:00:00Z")).toBe(false); // that game was already played
   });
 });

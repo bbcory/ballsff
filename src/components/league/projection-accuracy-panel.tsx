@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Target } from "lucide-react";
 import { toast } from "sonner";
 
-import { accuracyPublishedQuery, projectionAccuracyQuery, SOURCE_LABELS } from "@/lib/projection-accuracy-queries";
+import { accuracyPublishedQuery, projectionAccuracyQuery, shadowAccuracyQuery, SOURCE_LABELS } from "@/lib/projection-accuracy-queries";
 import { runProjectionAccuracy, setAccuracyPublished } from "@/lib/projection-accuracy.functions";
 import { Button } from "@/components/ui/button";
 
@@ -112,6 +112,78 @@ export function ProjectionAccuracyPanel() {
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">No comparison yet — run one to see the numbers.</p>
+      )}
+
+      <ShadowModel />
+    </div>
+  );
+}
+
+/**
+ * Our model with Sleeper's weekly number switched off, graded on the same players as the live
+ * model and Sleeper. The measuring stick for getting off Sleeper; never shown to members.
+ */
+function ShadowModel() {
+  const { data } = useQuery(shadowAccuracyQuery);
+  const weeks = data?.weeks ?? [];
+  const totals = data?.totals ?? null;
+  const sides = [
+    { key: "shadow" as const, label: "Our model, no Sleeper" },
+    { key: "app" as const, label: "Live model (uses Sleeper)" },
+    { key: "sleeper" as const, label: "Sleeper" },
+  ];
+  const best = totals ? Math.min(...sides.map((s) => totals[s.key].mae)) : null;
+  return (
+    <div className="space-y-2 border-t border-border pt-3">
+      <h3 className="text-sm font-bold">Without Sleeper</h3>
+      <p className="text-xs text-muted-foreground">
+        Every projection update also runs our model with Sleeper's weekly number switched off and saves it. Run comparison grades
+        it here on the same players. Only you see this.
+      </p>
+      {totals ? (
+        <>
+          {sides.map((s) => (
+            <div
+              key={s.key}
+              className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 ${
+                totals[s.key].mae === best ? "border-primary/50 bg-primary/5" : "border-border bg-surface-2"
+              }`}
+            >
+              <span className="text-sm font-semibold">{s.label}</span>
+              <span className="num text-right text-xs text-muted-foreground">
+                miss {totals[s.key].mae} pts · within 3 {totals[s.key].hitRate3}% · runs {totals[s.key].avgBias > 0 ? "+" : ""}
+                {totals[s.key].avgBias}
+              </span>
+            </div>
+          ))}
+          <p className="text-[11px] text-muted-foreground">
+            {totals.liveOnly
+              ? `Season line over ${totals.weeks} finished week${totals.weeks === 1 ? "" : "s"} saved before kickoff.`
+              : `Season line over ${totals.weeks} replayed week${totals.weeks === 1 ? "" : "s"}. No week has been saved before kickoff yet, so this is a rough first read.`}{" "}
+            Ready to turn Sleeper down: {data?.streak ?? 0} of {data?.need ?? 4} weeks in a row where our own model missed by no more than
+            the live one.
+          </p>
+          <div className="divide-y divide-border rounded-lg border border-border">
+            {weeks.map((w) => (
+              <div key={w.week} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
+                <span className="font-semibold">
+                  Week {w.week}
+                  {w.partial && <span className="ml-1.5 text-[10px] uppercase text-warning">in progress</span>}
+                  {w.replay && <span className="ml-1.5 text-[10px] uppercase text-muted-foreground">replay</span>}
+                </span>
+                <span className="num text-right text-muted-foreground">
+                  ours {w.shadow.mae} · live {w.app.mae} · Sleeper {w.sleeper.mae} · {w.sampleSize} players
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Replay = a week from before this was being saved, rebuilt afterwards. Rougher: it assumes everyone who played was
+            expected to, and skips the hand-off and quarterback-change steps. Each run rebuilds up to three more past weeks.
+          </p>
+        </>
+      ) : (
+        <p className="text-xs text-muted-foreground">Nothing graded yet. Tap Run comparison.</p>
       )}
     </div>
   );

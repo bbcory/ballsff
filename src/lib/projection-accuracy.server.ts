@@ -315,6 +315,9 @@ export async function runAccuracyComparison(season: number): Promise<{
     if (error) throw new Error(error.message);
   }
 
+  // The no-Sleeper shadow model, graded on its own sample next to the live model and Sleeper.
+  await import("./projection-shadow.server").then((m) => m.gradeShadow(season, weeks, unfinished)).catch((err) => console.error("[accuracy] shadow grade skipped", err));
+
   return { season, weeks, rows, espnAvailable: rows.some((r) => r.source === "espn") };
 }
 
@@ -333,6 +336,8 @@ export async function readAccuracy(season: number): Promise<AccuracySummary> {
     .from("projection_accuracy_runs")
     .select("season, week, source, sample_size, mae, rmse, hit_rate_3, avg_bias, partial, computed_at")
     .eq("season", season)
+    // The shadow model's grades share this table under their own sources; they are admin-only.
+    .in("source", ["app", "sleeper", "espn"])
     .order("week", { ascending: true });
 
   const rows: AccuracyRow[] = (data ?? []).map((r) => ({

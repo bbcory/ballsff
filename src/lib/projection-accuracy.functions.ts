@@ -85,3 +85,13 @@ export const getDailyAccuracy = createServerFn({ method: "POST" })
     const { readDailyAccuracy } = await import("./hoops.server");
     return { published: true, sport: data.sport, summary: await readDailyAccuracy(data.sport) } as const;
   });
+
+/** Site admin only: the no-Sleeper shadow model graded next to the live model and Sleeper. */
+export const getShadowAccuracy = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { season?: number }) => input ?? {})
+  .handler(async ({ data, context }) => {
+    if (!(await isSiteAdmin(context as never))) throw new Error("Site admin only.");
+    const { readShadowSummary } = await import("./projection-shadow.server");
+    return readShadowSummary(data.season ?? (await seasonNow()));
+  });

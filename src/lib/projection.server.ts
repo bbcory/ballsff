@@ -25,6 +25,8 @@ import {
 } from "./projection-context";
 import { availabilityMultiplier, dropPartialGames, neutralPoints } from "./projection-model";
 import { newStarterPrior, pickQbStarter } from "./qb-starter";
+import { OWN_PRIOR_GAMES, ownPrior, ownRole, shadowPlayers, usageRanks, type OwnInputs } from "./projection-shadow";
+import { starterCallCovers } from "./injury-news";
 import { LAYER_KEYS, layerEffects, leagueBaselines, type LayerKey, type PbpContext } from "./projection-layers";
 import { loadPbpContext } from "./pbp-context.server";
 import { unitGrades } from "./pff-model";
@@ -67,11 +69,13 @@ const LOOKBACK_WEEKS = 6;
 /** Opponent for every team in a week, from the cached NFL schedule. */
 async function scheduleFor(season: number, week: number) {
   const db = await admin();
-  const { data } = await db.from("nfl_games").select("home_team, away_team").eq("season", season).eq("week", week);
-  const opponents = new Map<string, { opponent: string; home: boolean }>();
+  const { data } = await db.from("nfl_games").select("home_team, away_team, kickoff, status").eq("season", season).eq("week", week);
+  const opponents = new Map<string, { opponent: string; home: boolean; kickoff?: string | null; started?: boolean }>();
   for (const game of data ?? []) {
-    opponents.set(game.home_team, { opponent: game.away_team, home: true });
-    opponents.set(game.away_team, { opponent: game.home_team, home: false });
+    // Kicked off = the feed says so, or the clock is past kickoff (the feed can lag a minute).
+    const started = String(game.status ?? "pre") !== "pre" || (game.kickoff ? Date.parse(game.kickoff) <= Date.now() : false);
+    opponents.set(game.home_team, { opponent: game.away_team, home: true, kickoff: game.kickoff, started });
+    opponents.set(game.away_team, { opponent: game.home_team, home: false, kickoff: game.kickoff, started });
   }
   return opponents;
 }
@@ -186,7 +190,11 @@ export interface WeekInputs {
     style: PlayerStyle | null;
     /** Opponent's edge vs this style beyond its overall position matchup. */
     styleEdge: number | null;
+    /** The same player with the outside weekly number switched off (projection-shadow.ts). */
+    own?: OwnInputs;
   }>;
+  /** Teams whose game this week has kicked off: their saved numbers are final. */
+  started?: Set<string>;
   /** Every game this season before `week`, for hand-off history. */
   seasonObserved: Map<string, ObservedWeek[]>;
   /** team → weeks it played before `week`. */
@@ -253,11 +261,19 @@ export type HistoricalOverride = { games: Array<{ week: number; home: string; aw
  * (schedule, odds, weather stay `week`'s). Projection moves use it to rebuild a missed
  * "before" copy: next week's projection as it stood before this week's games.
  */
-export async function gatherWeekInputs(season: number, week: number, hist?: HistoricalOverride, asOf?: number, ahead = 0): Promise<WeekInputs> {
+export async function gatherWeekInputs(
+  season: number,
+  week: number,
+  hist?: HistoricalOverride,
+  asOf?: number,
+  ahead = 0,
+  /** replay: a finished week rebuilt after the fact. Today's injury tags, depth chart and news don't apply to it. */
+  opts: { replay?: boolean } = {},
+): Promise<WeekInputs> {
   const db = await admin();
   const dataWeek = asOf && asOf < week ? asOf : week;
   const histSchedule = hist
-    ? new Map<string, { opponent: string; home: boolean }>(hist.games.filter((g) => g.week === week).flatMap((g): Array<[string, { opponent: string; home: boolean }]> => [[g.home, { opponent: g.away, home: true }], [g.away, { opponent: g.home, home: false }]]))
+    ? new Map<string, { opponent: string; home: boolean; kickoff?: string | null; started?: boolean }>(hist.games.filter((g) => g.week === week).flatMap((g): Array<[string, { opponent: string; home: boolean }]> => [[g.home, { opponent: g.away, home: true }], [g.away, { opponent: g.home, home: false }]]))
     : null;
   const [schedule, odds, weather, grades, prior, observed] = await Promise.all([
     histSchedule ?? scheduleFor(season, week),
@@ -304,6 +320,18 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
       });
     }
     if (batch.length < 1000) break;
+  }
+  // A finished week rebuilt later: today's tags say nothing about who was healthy then.
+  if (opts.replay) for (const p of players) p.injury_status = "";
+  // News the report hasn't caught up with: "won't play until at least Week 14" keeps him out of every
+  // week before that one, and a quarterback a team named its starter is the starter.
+  const live = !hist && !opts.replay;
+  const calls = live ? await import("./news-calls.server").then((m) => m.loadNewsCalls()).catch(() => null) : null;
+  if (calls) {
+    for (const p of players) {
+      const hold = calls.holds[p.id];
+      if (hold && hold.season === season && hold.until > week && availabilityMultiplier(p.injury_status) > 0) p.injury_status = "OUT";
+    }
   }
   // Weeks after next (projection-ahead.ts): today's injury tag fades with distance, IR counts
   // its four-game minimum from when he went on the report.
@@ -355,17 +383,60 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
   // only then season projections (pickQbStarter). Backtests keep the old season ranking.
   const qbStarters = new Set<string>();
   const promoted = new Set<string>();
+  /** Quarterbacks the market still prices as the starter after their team named someone else. */
+  const demoted = new Set<string>();
+  /** The starter with the outside weekly number switched off (the shadow model's pick). */
+  const ownQbStarters = new Set<string>();
+  const ownQbOrder = new Map<string, number>();
+  const lastPasser = (list: Array<(typeof players)[number]>) => {
+    let best: { id: string; week: number; att: number } | null = null;
+    for (const q of list) {
+      for (const w of observed.get(q.id) ?? []) {
+        const att = Number(w.stats["pass_att"] ?? 0);
+        if (att <= 0) continue;
+        if (!best || w.week > best.week || (w.week === best.week && att > best.att)) best = { id: q.id, week: w.week, att };
+      }
+    }
+    return best?.id ?? null;
+  };
+  {
+    const depth = live ? await qbDepthOrder().catch(() => new Map<string, string[]>()) : new Map<string, string[]>();
+    for (const [unit, list] of byUnit) {
+      if (!unit.endsWith("|QB")) continue;
+      const team = unit.slice(0, -3);
+      const healthy = (id: string | null | undefined) => {
+        const q = list.find((x) => x.id === id);
+        return q && availabilityMultiplier(q.injury_status) >= 0.5 ? q : null;
+      };
+      const call = calls?.starters[team];
+      const named = call && starterCallCovers(call.at, schedule.get(team)?.kickoff) ? healthy(call.id) : null;
+      const espn = (depth.get(team) ?? []).map((id) => healthy(id)).find(Boolean) ?? null;
+      const bySeason = [...list].filter((q) => healthy(q.id)).sort((a, b) => seasonPrior(b) - seasonPrior(a))[0] ?? null;
+      const own = named ?? espn ?? healthy(lastPasser(list)) ?? bySeason;
+      if (own) {
+        ownQbStarters.add(own.id);
+        [own, ...list.filter((q) => q.id !== own.id).sort((a, b) => rankScore(b) - rankScore(a))].forEach((q, i) => ownQbOrder.set(q.id, i + 1));
+      }
+    }
+  }
   if (!hist) {
     const depth = await qbDepthOrder().catch(() => new Map<string, string[]>());
     const marketStarters: number[] = [];
     for (const [unit, list] of byUnit) {
       if (!unit.endsWith("|QB")) continue;
       const team = unit.slice(0, -3);
-      const pick = pickQbStarter(
+      let pick = pickQbStarter(
         list.map((p) => ({ id: p.id, available: availabilityMultiplier(p.injury_status), market: prior.get(p.id) ?? null, seasonPerGame: seasonPrior(p) })),
         depth.get(team) ?? [],
         STARTER_MARKET_FLOOR,
       );
+      // The team said who starts: that beats a market number posted before the announcement.
+      const call = calls?.starters[team];
+      const named = call && starterCallCovers(call.at, schedule.get(team)?.kickoff) ? list.find((q) => q.id === call.id && availabilityMultiplier(q.injury_status) >= 0.5) : undefined;
+      if (named && pick.starter !== named.id) {
+        for (const q of list) if (q.id !== named.id && (prior.get(q.id) ?? 0) >= STARTER_MARKET_FLOOR) demoted.add(q.id);
+        pick = { starter: named.id, order: [named.id, ...pick.order.filter((id) => id !== named.id)], source: "depth" };
+      }
       if (!pick.starter) continue;
       pick.order.forEach((id, i) => depthRank.set(id, i + 1));
       qbStarters.add(pick.starter);
@@ -453,6 +524,28 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
   }
   for (const list of teamWeeks.values()) list.sort((a, b) => a - b);
 
+  // The shadow model's view of each player (projection-shadow.ts): recent work decides the role.
+  const work = (p: (typeof players)[number]) =>
+    (observed.get(p.id) ?? []).filter((w) => w.week >= recentFrom).reduce((n, w) => n + Number(w.stats["rush_att"] ?? 0) + Number(w.stats["rec_tgt"] ?? 0) + Number(w.stats["pass_att"] ?? 0) + Number(w.stats["fga"] ?? 0) + Number(w.stats["xpa"] ?? 0), 0);
+  const workRank = usageRanks(players.filter((p) => p.nfl_team && p.position).map((p) => ({ id: p.id, unit: `${p.nfl_team}|${p.position}`, usage: work(p), tiebreak: rankScore(p) })));
+  const ownPriorOf = (p: (typeof players)[number]) => ownPrior(seasonPrior(p), (observed.get(p.id) ?? []).map((w) => neutralPoints(w.stats, p.position)));
+  const ownStarterLevels = players.filter((p) => ownQbStarters.has(p.id) && (observed.get(p.id) ?? []).length >= OWN_PRIOR_GAMES).map(ownPriorOf);
+  const ownFor = (p: (typeof players)[number]): OwnInputs => {
+    const starter = ownQbStarters.has(p.id);
+    const base = ownPriorOf(p);
+    return {
+      // A starter with a backup's history starts from a typical starter, like the live model does.
+      prior: starter && (observed.get(p.id) ?? []).length < OWN_PRIOR_GAMES ? newStarterPrior(base, ownStarterLevels) : base,
+      role: ownRole({
+        position: p.position,
+        usageRank: p.position === "QB" ? ownQbOrder.get(p.id) ?? 3 : workRank.get(p.id) ?? 9,
+        playedRecent: playedRecently.get(p.id) ?? 0,
+        recentWeeks,
+        qbStarter: starter,
+      }),
+    };
+  };
+
   const lookbackFrom = Math.max(1, dataWeek - LOOKBACK_WEEKS);
   const out: WeekInputs["players"] = [];
   for (const player of players) {
@@ -475,10 +568,11 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
       injuryStatus: player.injury_status,
       priorPoints: priorFor(player),
       // A promoted starter's number is our baseline, not the market's, so it never anchors.
-      anchorPoints: promoted.has(player.id) ? null : prior.get(player.id) ?? null,
+      anchorPoints: promoted.has(player.id) || demoted.has(player.id) ? null : prior.get(player.id) ?? null,
       // Sleeper's weekly number already prices in depth chart and role; only
       // players it doesn't project fall back to our own depth-chart guess.
-      role: prior.has(player.id) && !promoted.has(player.id) ? 1 : roleFactor(player),
+      role: prior.has(player.id) && !promoted.has(player.id) && !demoted.has(player.id) ? 1 : roleFactor(player),
+      own: ownFor(player),
       matchupRatio: allowed && average ? allowed / average : null,
       impliedTotal: teamOdds?.implied ?? null,
       spread: teamOdds?.spread ?? null,
@@ -495,7 +589,9 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
     });
   }
 
-  return { season, week, players: out, seasonObserved: observed, teamWeeks, pbp };
+  const started = new Set<string>();
+  for (const [team, g] of schedule) if (g.started) started.add(team);
+  return { season, week, players: out, seasonObserved: observed, teamWeeks, pbp, started };
 }
 
 /** Scale every counting stat in a line (pts_allow and gp untouched). */
@@ -1030,16 +1126,21 @@ export async function projectAheadRows(season: number, week: number, asOf: numbe
   return (await rebuildCore(season, week, { asOf, write: false, ahead: Math.max(1, week - asOf) })).rows ?? [];
 }
 
-async function rebuildCore(
+/**
+ * Everything between the week's inputs and finished rows: the core model, the season-in-context
+ * step, hand-offs, quarterback changes and the no-games rule. Run once for the live projection and
+ * once for the shadow (same steps, inputs without the outside weekly number).
+ */
+async function runModel(
+  inputs: WeekInputs,
+  params: Map<string, ModelParams> | null,
+  flags: FactorFlags,
   season: number,
-  week: number,
-  opts: { asOf?: number | undefined; write?: boolean | undefined; ahead?: number | undefined },
-): Promise<RebuildResult & { rows?: RebuiltRow[] }> {
+  dataWeek: number,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  memo: { rates?: Promise<any> },
+): Promise<ProjectedRow[]> {
   const db = await admin();
-  const { loadParams } = await import("./projection-params.server");
-  const dataWeek = opts.asOf && opts.asOf < week ? opts.asOf : week;
-  const [inputs, params] = await Promise.all([gatherWeekInputs(season, week, undefined, opts.asOf, opts.ahead ?? 0), loadParams(season, week)]);
-  const flags = await loadFactorFlags();
   const projected = projectFromInputs(inputs, params, { style: flags.style, layers: flags });
 
   // Season-in-context outlook (cut-short games, TD regression, usage, NGS)
@@ -1050,7 +1151,7 @@ async function rebuildCore(
       import("./league-settings"),
       import("./ros-context"),
     ]);
-    const rates = await seasonContextRates(DEFAULT_SETTINGS, season, dataWeek);
+    const rates = await (memo.rates ??= seasonContextRates(DEFAULT_SETTINGS, season, dataWeek));
     for (const row of projected) {
       const ctx = rates.get(row.playerId);
       if (!ctx || row.points <= 0) continue;
@@ -1110,6 +1211,9 @@ async function rebuildCore(
       const p = byId.get(row.playerId);
       if (!p || p.position === "DEF" || p.position === "K" || row.points <= 0) continue;
       if ((p.seasonGames ?? p.observed.length) > 0) continue;
+      // The named starting quarterback plays, games this season or not (a third-stringer promoted
+      // by injury, a rookie getting his first start). Only a starter has a full QB role.
+      if (p.position === "QB" && p.role >= 1) continue;
       // "Expects him to play" means a real part (3+), not a token number: a 0.6 kept Aiyuk on the board
       // after the Commanders said he'd sit until at least Week 14 (Nov 30, 2026).
       if (p.anchorPoints != null && p.anchorPoints >= NO_GAMES_MARKET_FLOOR) continue;
@@ -1120,6 +1224,22 @@ async function rebuildCore(
       row.points = 0;
     }
   }
+
+  return projected;
+}
+
+async function rebuildCore(
+  season: number,
+  week: number,
+  opts: { asOf?: number | undefined; write?: boolean | undefined; ahead?: number | undefined },
+): Promise<RebuildResult & { rows?: RebuiltRow[] }> {
+  const db = await admin();
+  const { loadParams } = await import("./projection-params.server");
+  const dataWeek = opts.asOf && opts.asOf < week ? opts.asOf : week;
+  const [inputs, params] = await Promise.all([gatherWeekInputs(season, week, undefined, opts.asOf, opts.ahead ?? 0), loadParams(season, week)]);
+  const flags = await loadFactorFlags();
+  const memo: Parameters<typeof runModel>[5] = {};
+  const projected = await runModel(inputs, params, flags, season, dataWeek, memo);
 
   if (opts.write === false) {
     return {
@@ -1144,10 +1264,33 @@ async function rebuildCore(
     updated_at: now,
   }));
 
-  for (let i = 0; i < rows.length; i += 500) {
+  // A game that has kicked off keeps the numbers it had at kickoff (Nov 30, 2026). Rebuilds kept
+  // running through the week, so a player hurt in his game was re-projected at zero for that same
+  // game afterwards: not a projection any more, and it made our accuracy grade look better than it was.
+  const started = inputs.started ?? new Set<string>();
+  const frozen = new Set<string>();
+  if (started.size) {
+    for (let page = 0; page < 10; page += 1) {
+      const { data } = await db.from("player_projections_app").select("player_id").eq("season", season).eq("week", week).in("team", [...started]).range(page * 1000, page * 1000 + 999);
+      for (const r of data ?? []) frozen.add(r.player_id);
+      if ((data ?? []).length < 1000) break;
+    }
+  }
+  const writable = rows.filter((r) => !(started.has(r.team) && frozen.has(r.player_id)));
+
+  for (let i = 0; i < writable.length; i += 500) {
     await db
       .from("player_projections_app")
-      .upsert(rows.slice(i, i + 500) as never, { onConflict: "player_id,season,week" });
+      .upsert(writable.slice(i, i + 500) as never, { onConflict: "player_id,season,week" });
+  }
+
+  // The shadow: the same run with the outside weekly number switched off, saved beside the real
+  // one for the accuracy check. Never shown to members; a failure here never fails the rebuild.
+  try {
+    const shadow = await runModel({ ...inputs, players: shadowPlayers(inputs.players) }, params, flags, season, dataWeek, memo);
+    await (await import("./projection-shadow.server")).saveShadow(season, week, shadow.map((r) => ({ playerId: r.playerId, team: r.team, points: r.points })), started);
+  } catch (err) {
+    console.error("[projections] shadow run skipped", err);
   }
 
   return { season, week, players: rows.length, modelVersion: PROJECTION_MODEL_VERSION };
@@ -1300,4 +1443,17 @@ export async function backtestWeek(season: number, week: number) {
       bias: Math.round((b.bias / b.n) * 100) / 100,
     })),
   };
+}
+
+
+/**
+ * A finished week's shadow, rebuilt after the fact for weeks from before the shadow was being
+ * saved. Rougher than a saved week: it assumes everyone who has a result was available, and uses
+ * the quarterback who threw last for each team. Core model only (no hand-off or QB-change steps).
+ */
+export async function replayShadowRows(season: number, week: number): Promise<Array<{ playerId: string; team: string; points: number }>> {
+  const { loadParams } = await import("./projection-params.server");
+  const [inputs, params, flags] = await Promise.all([gatherWeekInputs(season, week, undefined, undefined, 0, { replay: true }), loadParams(season, week), loadFactorFlags()]);
+  const rows = projectFromInputs({ ...inputs, players: shadowPlayers(inputs.players) }, params, { style: flags.style, layers: flags });
+  return rows.map((r) => ({ playerId: r.playerId, team: r.team, points: r.points }));
 }

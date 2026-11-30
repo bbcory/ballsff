@@ -1,0 +1,180 @@
+/**
+ * The shadow model: our projection with Sleeper's weekly number switched off (pure, tested).
+ *
+ * Why (Nov 30, 2026, Cory: "get off using Sleeper as a crutch"): the live projection is 70–95%
+ * Sleeper's weekly number when it has one. Before turning that down we need to know how good the
+ * model is on its own, so every rebuild also runs this version, saves it beside the real one and
+ * the accuracy check grades both on the same players. It never reaches a screen a member sees.
+ *
+ * What changes against the live model:
+ *  - no weekly anchor (anchorPoints = null), so matchup, script, weather and usage carry the number;
+ *  - the starting point is the player's own season average once he has four games (before that the
+ *    preseason season-long number, the one outside input left);
+ *  - the role comes from who has actually been getting the work, not from "Sleeper projected him".
+ */
+
+/** Games a player needs before his own average replaces the preseason number as the starting point. */
+export const OWN_PRIOR_GAMES = 4;
+
+export function ownPrior(preseasonPerGame: number, gamePoints: number[]): number {
+  const games = gamePoints.filter((n) => Number.isFinite(n));
+  if (games.length < OWN_PRIOR_GAMES) return Math.max(0, preseasonPerGame);
+  return Math.max(0, games.reduce((a, b) => a + b, 0) / games.length);
+}
+
+/** Share of a position's work by rank on the team, for players who haven't been on the field lately. */
+const LADDER: Record<string, number[]> = {
+  QB: [1, 0.06, 0.02],
+  RB: [1, 0.85, 0.5, 0.25, 0.12],
+  WR: [1, 0.95, 0.85, 0.55, 0.3, 0.15],
+  TE: [1, 0.55, 0.25, 0.12],
+  K: [1, 0.05],
+  DEF: [1, 0.05],
+};
+
+/**
+ * How much of his usual game to expect, 0–1. A player who has been playing keeps his own recent
+ * stat line (it already is his role); one who hasn't is placed by where he ranks in his team's
+ * recent work. Quarterbacks: the starter plays, everyone else barely does.
+ */
+export function ownRole(input: {
+  position: string;
+  /** 1 = most recent work at his position on his team. */
+  usageRank: number;
+  /** Games he played in the recent window. */
+  playedRecent: number;
+  /** Weeks in the recent window (0 early in the season). */
+  recentWeeks: number;
+  qbStarter?: boolean;
+}): number {
+  if (input.qbStarter) return 1;
+  const ladder = LADDER[input.position] ?? [1, 0.6, 0.3, 0.15];
+  const depth = ladder[Math.min(Math.max(1, input.usageRank), ladder.length) - 1] ?? 0.08;
+  if (input.recentWeeks <= 0) return depth;
+  const rate = Math.min(1, Math.max(0, input.playedRecent / input.recentWeeks));
+  const seen = 0.35 + 0.65 * rate;
+  if (input.position === "QB") return depth * seen;
+  return rate >= 0.66 ? seen : depth * seen;
+}
+
+/** Rank players inside each team + position by recent work (ties: the larger tiebreak first). */
+export function usageRanks(players: Array<{ id: string; unit: string; usage: number; tiebreak: number }>): Map<string, number> {
+  const byUnit = new Map<string, typeof players>();
+  for (const p of players) (byUnit.get(p.unit) ?? byUnit.set(p.unit, []).get(p.unit)!).push(p);
+  const out = new Map<string, number>();
+  for (const list of byUnit.values()) {
+    [...list].sort((a, b) => b.usage - a.usage || b.tiebreak - a.tiebreak).forEach((p, i) => out.set(p.id, i + 1));
+  }
+  return out;
+}
+
+export interface OwnInputs { prior: number; role: number }
+
+/** The same week's inputs with the outside weekly number taken out. Players without `own` are left as they are. */
+export function shadowPlayers<T extends { priorPoints: number; anchorPoints: number | null; role: number; own?: OwnInputs | undefined }>(players: T[]): T[] {
+  return players.map((p) => (p.own ? { ...p, priorPoints: p.own.prior, anchorPoints: null, role: p.own.role } : { ...p, anchorPoints: null }));
+}
+
+/* ------------------------------------------------------------------ saving */
+
+export interface ShadowWeek {
+  season: number;
+  week: number;
+  builtAt: string;
+  /** True when the week was rebuilt after the fact (rougher: it knows who ended up playing). */
+  replay: boolean;
+  /** player id → PPR points. */
+  rows: Record<string, number>;
+  /** player id → team, so a started game's numbers can be kept as they were at kickoff. */
+  teams: Record<string, string>;
+}
+
+/**
+ * Fold a fresh run into the saved week. A team whose game has kicked off keeps the numbers it had
+ * at kickoff: a projection changed after the game started isn't a projection any more.
+ */
+export function mergeShadow(
+  saved: ShadowWeek | null,
+  fresh: Array<{ playerId: string; team: string; points: number }>,
+  started: Set<string>,
+  meta: { season: number; week: number; builtAt: string; replay?: boolean },
+): ShadowWeek {
+  const rows: Record<string, number> = {};
+  const teams: Record<string, string> = {};
+  const savedTeams = new Set(saved ? Object.values(saved.teams) : []);
+  if (saved) {
+    for (const [id, team] of Object.entries(saved.teams)) {
+      if (!started.has(team)) continue;
+      rows[id] = saved.rows[id] ?? 0;
+      teams[id] = team;
+    }
+  }
+  for (const r of fresh) {
+    if (started.has(r.team) && savedTeams.has(r.team)) continue;
+    rows[r.playerId] = Math.round(r.points * 100) / 100;
+    teams[r.playerId] = r.team;
+  }
+  return { season: meta.season, week: meta.week, builtAt: meta.builtAt, replay: Boolean(meta.replay), rows, teams };
+}
+
+/* ----------------------------------------------------------------- grading */
+
+export interface Grade { sampleSize: number; mae: number; rmse: number; hitRate3: number; avgBias: number }
+export type ShadowSide = "shadow" | "app" | "sleeper";
+
+const round = (n: number, places = 2) => Math.round(n * 10 ** places) / 10 ** places;
+
+function grade(pairs: Array<{ projected: number; actual: number }>): Grade | null {
+  if (!pairs.length) return null;
+  let abs = 0, sq = 0, hit = 0, bias = 0;
+  for (const p of pairs) {
+    const d = p.projected - p.actual;
+    abs += Math.abs(d);
+    sq += d * d;
+    bias += d;
+    if (Math.abs(d) <= 3) hit += 1;
+  }
+  const n = pairs.length;
+  return { sampleSize: n, mae: round(abs / n), rmse: round(Math.sqrt(sq / n)), hitRate3: round((hit / n) * 100, 1), avgBias: round(bias / n) };
+}
+
+/**
+ * Grade the shadow, the live model and Sleeper on exactly the same players: everyone all three
+ * projected, who has a real result, and whom at least one of them saw as startable (5+).
+ */
+export function gradeThree(
+  shadow: Map<string, number>,
+  app: Map<string, number>,
+  sleeper: Map<string, number>,
+  actual: Map<string, number>,
+  floor = 5,
+): Record<ShadowSide, Grade> | null {
+  const pairs: Record<ShadowSide, Array<{ projected: number; actual: number }>> = { shadow: [], app: [], sleeper: [] };
+  for (const [id, real] of actual) {
+    const s = shadow.get(id), a = app.get(id), m = sleeper.get(id);
+    if (s === undefined || a === undefined || m === undefined) continue;
+    if (Math.max(s, a, m) < floor) continue;
+    pairs.shadow.push({ projected: s, actual: real });
+    pairs.app.push({ projected: a, actual: real });
+    pairs.sleeper.push({ projected: m, actual: real });
+  }
+  const out = { shadow: grade(pairs.shadow), app: grade(pairs.app), sleeper: grade(pairs.sleeper) };
+  if (!out.shadow || !out.app || !out.sleeper) return null;
+  return out as Record<ShadowSide, Grade>;
+}
+
+/**
+ * Is the shadow ready to take over from Sleeper at this position group? Ready = at least `need`
+ * finished, live-saved weeks in a row (newest first) where its average miss was no worse than the
+ * live model's plus `slack` points.
+ */
+export function shadowStreak(weeks: Array<{ week: number; replay: boolean; partial: boolean; shadow: number; app: number }>, slack = 0.1): number {
+  let streak = 0;
+  for (const w of [...weeks].sort((a, b) => b.week - a.week)) {
+    if (w.partial) continue;
+    if (w.replay) break;
+    if (w.shadow <= w.app + slack) streak += 1;
+    else break;
+  }
+  return streak;
+}
