@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { ArrowRight, Dice5, RefreshCw, Sparkles, Undo2 } from "lucide-react";
 
 import { PageHeader } from "@/components/league/page-header";
+import { LeagueSnapshotButton } from "@/components/league/league-snapshot";
 import { DynastyGuideButton } from "@/components/league/dynasty-guide";
 import { ExpansionPanel } from "@/components/league/expansion-panel";
 import { Button } from "@/components/ui/button";
@@ -157,6 +158,7 @@ function FootballDynastyPage() {
         description={`${season} season · ${data.picks.filter((p) => !p.used).length} live picks on the board`}
         action={<DynastyGuideButton />}
       />
+      <SnapshotRow leagueId={leagueId} />
 
       {/* Offseason calendar */}
       <div className="panel space-y-3 p-4">
@@ -743,6 +745,7 @@ function DailyDynastyPage() {
   return (
     <div className="space-y-3">
       <PageHeader title="Dynasty HQ" description={`${sportLabel} · ${data.season} season · ${data.picks.filter((p) => !p.used).length} live picks`} action={<DynastyGuideButton />} />
+      <SnapshotRow leagueId={leagueId} />
 
       <div className="panel space-y-2 p-4">
         <p className="text-[10px] font-bold uppercase text-muted-foreground">Right now</p>
@@ -881,6 +884,19 @@ function DailyRookies({ leagueId, teamName, myTeamId }: { leagueId: string; team
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** One-tap copy of the whole league for an AI chat (League Snapshot). */
+function SnapshotRow({ leagueId }: { leagueId: string | null }) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-card px-3 py-2">
+      <Link to="/snapshot" className="min-w-0 text-xs">
+        <span className="font-semibold">Ask an AI about your league</span>
+        <span className="block text-[11px] text-muted-foreground">Copies every roster, value, pick and trade in one tap</span>
+      </Link>
+      <LeagueSnapshotButton leagueId={leagueId} className="shrink-0" />
     </div>
   );
 }

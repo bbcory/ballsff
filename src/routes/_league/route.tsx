@@ -62,7 +62,7 @@ import { UsernameGate } from "@/components/league/username-gate";
 import { BadgeReveal } from "@/components/badges/badge-bits";
 import { DynastyGuideAuto } from "@/components/league/dynasty-guide";
 import { KnockoutGuideAuto } from "@/components/league/knockout-guide";
-import { Axe, Flag, Skull, Telescope, Tv } from "lucide-react";
+import { Axe, ClipboardCopy, Flag, Skull, Telescope, Tv } from "lucide-react";
 import { DraftRevealAuto } from "@/components/draft/order-reveal";
 import { DraftTimePopup } from "@/components/draft/draft-time-popup";
 import { PublicWelcome } from "@/components/public-welcome";
@@ -87,7 +87,7 @@ export const Route = createFileRoute("/_league")({
 /** Icons for the League menu. What shows, and in what order, is decided in lib/league-menu.ts. */
 const MENU_ICON: Record<string, typeof Users> = {
   knockout: Axe, standings: ListOrdered, schedule: CalendarDays, playoffs: Trophy, rankings: TrendingUp,
-  rosters: Users, "position-ranks": ListOrdered, rivalries: Swords, "war-room": Radio,
+  rosters: Users, snapshot: ClipboardCopy, "position-ranks": ListOrdered, rivalries: Swords, "war-room": Radio,
   waivers: Repeat, "trade-calc": Calculator, watchlist: Star,
   dynasty: Crown, "pick-race": Flag, "dynasty-rankings": TrendingUp, scouting: Telescope, "draft-desk": Tv,
   draft: Radio, "draft-order": ListOrdered, "draft-recap": Medal, "mock-draft": Swords, "live-draft": Radio, "dynasty-mock": Crown,

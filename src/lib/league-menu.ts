@@ -36,6 +36,7 @@ export function leagueMenu(i: MenuInput): MenuSection[] {
   ];
   const teams: MenuItem[] = [
     { key: "rosters", to: "/rosters", label: "League Rosters", hint: "Every team's players" },
+    { key: "snapshot", to: "/snapshot", label: "League Snapshot", hint: "Copy the whole league in one tap to paste into an AI chat" },
     { key: "position-ranks", to: "/position-ranks", label: "Pos Ranks", hint: "Best group by position" },
     ...(i.isKnockout ? [] : [{ key: "rivalries", to: "/rivalries", label: "Rivalries", hint: "Head-to-head records and streaks" }]),
     ...(football ? [{ key: "war-room", to: "/war-room", label: "War Room", hint: "Live plays from your matchup's starters" }] : []),

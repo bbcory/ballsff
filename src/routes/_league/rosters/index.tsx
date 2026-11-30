@@ -7,6 +7,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, leagueRostersQuery } from "@/lib/engine-queries";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { PageHeader } from "@/components/league/page-header";
+import { LeagueSnapshotButton } from "@/components/league/league-snapshot";
 import { Input } from "@/components/ui/input";
 import { LoadingLine } from "@/components/loading";
 
@@ -46,6 +47,7 @@ function RostersPage() {
         eyebrow="Teams"
         title="Rosters"
         description="Tap a team to see its full roster. Search by team or player."
+        action={<LeagueSnapshotButton leagueId={activeLeagueId} />}
       />
 
       <div className="relative mb-5">
