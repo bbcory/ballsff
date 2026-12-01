@@ -193,6 +193,15 @@ export const getPickRace = createServerFn({ method: "POST" })
     return (await import("./dynasty.server")).pickRace(data.leagueId);
   });
 
+/** One team's max potential points, week by week: best possible lineup spot by spot. Any league member. */
+export const getPickRaceTeam = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamId: string }) => ({ leagueId: String(d.leagueId), teamId: String(d.teamId) }))
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    return (await import("./dynasty.server")).pickRaceTeam(data.leagueId, data.teamId);
+  });
+
 /** A team's taxi squad with Taxi Grades (football). Any league member can look at any team's; only its manager gets `mine`. */
 export const getTaxiBoard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

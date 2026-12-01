@@ -70,7 +70,7 @@ export type LineupFlag =
   /** The roster had nobody who played at this starting spot (counted as a waiver-level player). */
   | { week: number; kind: "no_player"; slot: string };
 
-export interface TeamTotals { pf: number; maxPf: number; adjustedPf: number; shortWeeks: number[]; flags: LineupFlag[] }
+export interface TeamTotals { pf: number; maxPf: number; adjustedPf: number; shortWeeks: number[]; flags: LineupFlag[]; weeks?: WeekBreakdown[] }
 
 const ELIGIBLE: Record<string, string[]> = {
   QB: ["QB"], RB: ["RB"], WR: ["WR"], TE: ["TE"], K: ["K"], DEF: ["DEF"],
@@ -96,28 +96,54 @@ export function lineupFlagText(f: LineupFlag, names: Record<string, string>): st
  * eligible position) when `replacement` is given. Returns the total and the
  * spots that had to be filled that way.
  */
-export function bestWithReplacement(
-  players: { position: string; pts: number | undefined }[],
+/** One spot of a best possible lineup: who fills it, or waiver level when nobody on the roster who played can. */
+export interface BestPick { slot: string; playerId: string | null; pts: number; waiver: boolean }
+
+/**
+ * The best lineup a roster could have set that week, spot by spot (strictest spots first, best
+ * scorer that fits). Players with no stat line that week (`pts` undefined) can't fill a spot;
+ * a spot nobody can fill gets waiver level when `replacement` is given.
+ */
+export function bestLineupDetail(
+  players: { id?: string; position: string; pts: number | undefined }[],
   slots: SlotDef[],
   replacement?: Record<string, number>,
-): { total: number; filled: string[] } {
+): { total: number; filled: string[]; picks: BestPick[] } {
   const pool = players.filter((p) => p.pts !== undefined).sort((a, b) => b.pts! - a.pts!);
   const used = new Set<number>();
   let total = 0;
   const filled: string[] = [];
+  const picks: BestPick[] = [];
   for (const slot of FILL_ORDER) {
     const count = slots.find((s) => s.slot === slot)?.count ?? 0;
     const elig = ELIGIBLE[slot] ?? [];
     for (let i = 0; i < count; i++) {
       const idx = pool.findIndex((p, j) => !used.has(j) && elig.includes(p.position));
-      if (idx >= 0) { used.add(idx); total += pool[idx]!.pts!; continue; }
-      if (!replacement) continue;
-      const fill = Math.max(0, ...elig.map((pos) => replacement[pos] ?? 0));
+      if (idx >= 0) {
+        used.add(idx);
+        total += pool[idx]!.pts!;
+        picks.push({ slot, playerId: pool[idx]!.id ?? null, pts: r1(pool[idx]!.pts!), waiver: false });
+        continue;
+      }
+      const fill = replacement ? Math.max(0, ...elig.map((pos) => replacement[pos] ?? 0)) : 0;
       if (fill > 0) { total += fill; filled.push(slot); }
+      picks.push({ slot, playerId: null, pts: r1(fill), waiver: fill > 0 });
     }
   }
-  return { total: r1(total), filled };
+  return { total: r1(total), filled, picks };
 }
+
+export function bestWithReplacement(
+  players: { position: string; pts: number | undefined }[],
+  slots: SlotDef[],
+  replacement?: Record<string, number>,
+): { total: number; filled: string[] } {
+  const r = bestLineupDetail(players, slots, replacement);
+  return { total: r.total, filled: r.filled };
+}
+
+/** One finished week in a team's max potential points: the best lineup and what was really scored. */
+export interface WeekBreakdown { week: number; actual: number; best: number; picks: BestPick[]; started: string[] }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -138,7 +164,7 @@ export function seasonTotals(input: SeasonTotalsInput): Map<string, TeamTotals> 
   const starterSlots = input.slots.filter((s) => s.slot !== "BN" && s.slot !== "IR").reduce((n, s) => n + s.count, 0);
   const out = new Map<string, TeamTotals>();
   for (const t of input.teams) {
-    const tot: TeamTotals = { pf: 0, maxPf: 0, adjustedPf: 0, shortWeeks: [], flags: [] };
+    const tot: TeamTotals = { pf: 0, maxPf: 0, adjustedPf: 0, shortWeeks: [], flags: [], weeks: [] };
     for (const w of input.weeks) {
       if (w < input.fromWeek) continue;
       const actual = input.actual(t, w);
@@ -147,14 +173,18 @@ export function seasonTotals(input: SeasonTotalsInput): Map<string, TeamTotals> 
       const pts = (id: string) => input.facts(id)?.pts[w] ?? 0;
       let best = actual ?? 0;
       let full = true;
+      let picks: BestPick[] = [];
       if (lu) {
         const roster = [...lu.starters.filter((x): x is string => Boolean(x)), ...lu.bench];
         if (input.replacement) {
-          const r = bestWithReplacement(roster.map((id) => ({ position: input.facts(id)?.position ?? "", pts: input.facts(id)?.pts[w] })), input.slots, input.replacement);
+          const r = bestLineupDetail(roster.map((id) => ({ id, position: input.facts(id)?.position ?? "", pts: input.facts(id)?.pts[w] })), input.slots, input.replacement);
           best = Math.max(best, r.total);
+          picks = r.picks;
           for (const slot of r.filled) tot.flags.push({ week: w, kind: "no_player", slot });
         } else {
+          const r = bestLineupDetail(roster.map((id) => ({ id, position: input.facts(id)?.position ?? "", pts: pts(id) })), input.slots);
           best = Math.max(best, optimalPoints(roster.map((id) => ({ position: input.facts(id)?.position ?? "", pts: pts(id) })), input.slots));
+          picks = r.picks;
         }
         const filled = lu.starters.filter((x): x is string => Boolean(x));
         if (filled.length < starterSlots) tot.flags.push({ week: w, kind: "empty", count: starterSlots - filled.length });
@@ -167,12 +197,13 @@ export function seasonTotals(input: SeasonTotalsInput): Map<string, TeamTotals> 
         full = filled.length >= starterSlots && !tot.flags.some((f) => f.week === w && (f.kind === "sat" || f.kind === "bye"));
       }
       const a = actual ?? 0;
+      tot.weeks!.push({ week: w, actual: r1(a), best: r1(best), picks, started: lu ? lu.starters.filter((x): x is string => Boolean(x)) : [] });
       tot.pf += a;
       tot.maxPf += best;
       tot.adjustedPf += full ? a : best;
       if (!full) tot.shortWeeks.push(w);
     }
-    out.set(t, { pf: r1(tot.pf), maxPf: r1(tot.maxPf), adjustedPf: r1(tot.adjustedPf), shortWeeks: tot.shortWeeks, flags: tot.flags });
+    out.set(t, { pf: r1(tot.pf), maxPf: r1(tot.maxPf), adjustedPf: r1(tot.adjustedPf), shortWeeks: tot.shortWeeks, flags: tot.flags, weeks: tot.weeks });
   }
   return out;
 }

@@ -101,6 +101,11 @@ async function priorStatRows(season: number, week: number, ids: string[]): Promi
   return ids.flatMap((id) => entry!.rows.get(id) ?? []);
 }
 
+/** The league's lineup spots (QB 1, RB 2, …), cached like everything else in settings. */
+export function leagueSlotDefs(leagueId: string): Promise<SlotDef[]> {
+  return leagueSlots(leagueId);
+}
+
 function leagueSlots(leagueId: string): Promise<SlotDef[]> {
   return cachedFor(slotsMemo, leagueId, SETTINGS_TTL_MS, () => loadLeagueSlots(leagueId));
 }

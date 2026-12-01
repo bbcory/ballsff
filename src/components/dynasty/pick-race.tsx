@@ -10,7 +10,8 @@ import { ArrowDown, ArrowUp, ChevronRight, Flag } from "lucide-react";
 
 import { TeamLogo } from "@/components/league/identity";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { pickRaceQuery } from "@/lib/dynasty-queries";
+import { pickRaceQuery, pickRaceTeamQuery } from "@/lib/dynasty-queries";
+import { PlayerAvatar } from "@/components/league/player-avatar";
 import type { PickRaceRow } from "@/lib/pick-race";
 
 const slot = (pick: number) => `1.${String(pick).padStart(2, "0")}`;
@@ -28,13 +29,13 @@ function Move({ n }: { n: number }) {
   );
 }
 
-function Row({ r, mine, lead }: { r: PickRaceRow; mine: boolean; lead: boolean }) {
+function Row({ r, mine, lead, onOpen }: { r: PickRaceRow; mine: boolean; lead: boolean; onOpen: (teamId: string) => void }) {
   return (
     <li>
-      <Link
-        to="/roster"
-        search={{ team: r.teamId } as never}
-        className={`grid grid-cols-[2.5rem_1.75rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 active:bg-surface-2 ${mine ? "bg-primary/10" : ""}`}
+      <button
+        type="button"
+        onClick={() => onOpen(r.teamId)}
+        className={`grid w-full grid-cols-[2.5rem_1.75rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 text-left active:bg-surface-2 ${mine ? "bg-primary/10" : ""}`}
       >
         <span className={`num text-[13px] font-bold ${lead ? "text-dynasty" : "text-muted-foreground"}`}>{slot(r.pick)}</span>
         <TeamLogo name={r.name} path={r.logo} size={28} />
@@ -63,7 +64,7 @@ function Row({ r, mine, lead }: { r: PickRaceRow; mine: boolean; lead: boolean }
             </>
           )}
         </span>
-      </Link>
+      </button>
     </li>
   );
 }
@@ -74,6 +75,8 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
   const [how, setHow] = useState(false);
   // League home: the full race opens right here in a sheet, so it never waits on another screen loading.
   const [full, setFull] = useState(false);
+  // Tap a team: its best possible lineup, week by week.
+  const [openTeam, setOpenTeam] = useState<string | null>(null);
   // The full card says what it's doing instead of leaving a blank spot. (The home card stays out of the way.)
   if (!compact && !data) {
     return (
@@ -136,7 +139,7 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
         <p className="px-3 py-3 text-xs text-muted-foreground">Every team is in a playoff spot.</p>
       ) : (
         <ul className="divide-y divide-border/60">
-          {shown.map((r) => <Row key={r.teamId} r={r} mine={r.teamId === myTeamId} lead={r.pick === 1} />)}
+          {shown.map((r) => <Row key={r.teamId} r={r} mine={r.teamId === myTeamId} lead={r.pick === 1} onOpen={setOpenTeam} />)}
         </ul>
       )}
 
@@ -164,7 +167,7 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
                 {data.decided ? "Playoff teams · pick by how they finish" : "In a playoff spot right now · they pick after the race"}
               </h3>
               <ul className="divide-y divide-border/60">
-                {data.playoff.map((r) => <Row key={r.teamId} r={r} mine={r.teamId === myTeamId} lead={false} />)}
+                {data.playoff.map((r) => <Row key={r.teamId} r={r} mine={r.teamId === myTeamId} lead={false} onOpen={setOpenTeam} />)}
               </ul>
             </>
           )}
@@ -187,6 +190,95 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
           )}
         </>
       )}
+      <TeamBreakdownSheet leagueId={leagueId} teamId={openTeam} onClose={() => setOpenTeam(null)} />
     </section>
+  );
+}
+
+
+const SLOT_NAME: Record<string, string> = { SUPERFLEX: "SF", WRRB: "W/R", WRTE: "W/T", FLEX: "FLEX" };
+
+/**
+ * One team's max potential points, week by week: the best lineup its roster could have set
+ * (starters + bench; IR and taxi never count), spot by spot, next to what it really scored.
+ * Spots nobody on the roster could fill show the waiver-level points the race counts there.
+ */
+function TeamBreakdownSheet({ leagueId, teamId, onClose }: { leagueId: string | null; teamId: string | null; onClose: () => void }) {
+  const q = useQuery(pickRaceTeamQuery(leagueId, teamId));
+  const d = q.data;
+  const name = (id: string | null) => (id && d?.players[id]) || null;
+  const weeks = d ? [...(d.current ? [d.current] : []), ...d.weeks] : [];
+  return (
+    <Sheet open={Boolean(teamId)} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <SheetContent side="bottom" className="max-h-[88vh] overflow-y-auto rounded-t-2xl">
+        <SheetHeader className="text-left">
+          <SheetTitle>{d?.team?.name ?? "Best possible lineups"}</SheetTitle>
+          <SheetDescription>
+            {d?.rule === "max_pf"
+              ? "Max potential points: the best lineup this roster could have set each week. This is what the race counts."
+              : "The best lineup this roster could have set each week, next to what it really scored."}
+          </SheetDescription>
+        </SheetHeader>
+        {!d ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">{q.isError ? "Couldn't load this team." : "Loading…"}</p>
+        ) : d.building ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">The exact numbers are still adding up. Check back in a minute.</p>
+        ) : (
+          <div className="space-y-3 pb-4 pt-2">
+            {d.totals ? (
+              <div className="grid grid-cols-3 gap-2 text-center">
+                {[["Max potential", d.totals.maxPf], ["Points scored", d.totals.pf], ["Left on bench", Math.round((d.totals.maxPf - d.totals.pf) * 10) / 10]].map(([label, v]) => (
+                  <div key={label as string} className="rounded-xl border border-border bg-surface-2 px-2 py-2">
+                    <p className="num font-display text-lg leading-none">{Number(v).toFixed(1)}</p>
+                    <p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {d.totals ? <p className="text-[11px] text-muted-foreground">Season totals count finished weeks only.</p> : null}
+            {weeks.length === 0 ? <p className="text-sm text-muted-foreground">No finished weeks yet.</p> : null}
+            {weeks.map((w) => {
+              const started = new Set(w.started);
+              const live = "live" in w && w.live;
+              return (
+                <section key={w.week} className="overflow-hidden rounded-xl border border-border">
+                  <header className="flex items-center justify-between bg-surface-2 px-3 py-2">
+                    <span className="text-xs font-bold uppercase tracking-wide">Week {w.week}{live ? " · so far" : ""}</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      Best <span className="num font-bold text-foreground">{w.best.toFixed(1)}</span> · scored <span className="num font-bold text-foreground">{w.actual.toFixed(1)}</span>
+                    </span>
+                  </header>
+                  <ul className="divide-y divide-border/60">
+                    {w.picks.map((p, i) => {
+                      const pl = name(p.playerId);
+                      const was = p.playerId ? started.has(p.playerId) : false;
+                      return (
+                        <li key={`${p.slot}-${i}`} className="grid grid-cols-[2.6rem_1.75rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-1.5">
+                          <span className="rounded bg-primary/15 py-0.5 text-center text-[9px] font-bold uppercase text-primary">{SLOT_NAME[p.slot] ?? p.slot}</span>
+                          {p.playerId && pl ? <PlayerAvatar playerId={p.playerId} headshot={(pl as { headshot?: string | null }).headshot ?? null} name={pl.name} position={pl.position} proTeam={pl.team} size={26} /> : <span className="h-[26px] w-[26px] rounded-full border border-dashed border-border" />}
+                          <span className="min-w-0">
+                            <span className="block truncate text-[13px] font-semibold">{p.waiver ? "Waiver-level player" : pl?.name ?? "Nobody"}</span>
+                            <span className="block truncate text-[10px] text-muted-foreground">
+                              {p.waiver
+                                ? "Nobody on the roster played here, so the race counts a waiver pickup's points"
+                                : pl
+                                  ? `${pl.position} · ${pl.team || "FA"} · ${was ? "started" : "was on the bench"}`
+                                  : "Nobody on the roster could fill this spot"}
+                            </span>
+                          </span>
+                          <span className={`num text-[14px] font-bold ${p.playerId && !was ? "text-dynasty" : ""}`}>{p.pts.toFixed(1)}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              );
+            })}
+            <p className="text-[11px] text-muted-foreground">Gold numbers are bench points the best lineup would have used. Only players who logged a game that week can fill a spot.</p>
+            {teamId ? <Link to="/roster" search={{ team: teamId } as never} onClick={onClose} className="block text-center text-xs font-semibold text-dynasty">Open this team's roster</Link> : null}
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }

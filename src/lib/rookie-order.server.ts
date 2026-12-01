@@ -30,6 +30,10 @@ export interface RookieBases {
   regular: number;
   playoffWeeks: number[];
   seeded: boolean;
+  /** Per team: each finished week's best possible lineup (Race to the 1.01 breakdown). */
+  weeks: Record<string, import("./rookie-order").WeekBreakdown[]>;
+  /** Names for the players in `weeks`. */
+  players: Record<string, { name: string; position: string; team: string }>;
 }
 
 /** NFL team + week pairs that had a game this season (codes canonical). Empty when the schedule isn't stored. */
@@ -131,6 +135,16 @@ export async function computeRookieBases(leagueId: string, opts?: { championId?:
     flags: Object.fromEntries([...totals].map(([id, t]) => [id, t.flags])),
     flagNames: Object.fromEntries([...totals.values()].flatMap((t) => t.flags).flatMap((f) => ("playerId" in f ? [[f.playerId, input.facts.get(f.playerId)?.name ?? "Unknown player"]] : []))),
     totals: Object.fromEntries([...totals].map(([id, t]) => [id, { pf: t.pf, maxPf: t.maxPf, adjustedPf: t.adjustedPf }])),
+    // Per team, per finished week: the best possible lineup spot by spot (Race to the 1.01 breakdown).
+    weeks: Object.fromEntries([...totals].map(([id, t]) => [id, t.weeks ?? []])),
+    players: (() => {
+      const ids = new Set<string>();
+      for (const t of totals.values()) for (const w of t.weeks ?? []) { for (const p of w.picks) if (p.playerId) ids.add(p.playerId); for (const s of w.started) ids.add(s); }
+      return Object.fromEntries([...ids].map((id) => {
+        const f = input.facts.get(id);
+        return [id, { name: f?.name ?? "Unknown player", position: f?.position ?? "", team: f?.nflTeam ?? "" }];
+      }));
+    })(),
     lastFinal,
     regular,
     playoffWeeks: cfg.weeks,

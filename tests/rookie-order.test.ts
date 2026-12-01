@@ -104,3 +104,24 @@ describe("rookieOrder", () => {
     expect(playoffFinishOrder({ playoffIdsBestFirst: playoffIds, games, championId: "p1", runnerUpId: "p3" })).toEqual(["p4", "p2", "p3", "p1"]);
   });
 });
+
+describe("best lineup, spot by spot", () => {
+  it("names who fills each spot and marks waiver fills", async () => {
+    const { bestLineupDetail } = await import("../src/lib/rookie-order");
+    const r = bestLineupDetail(
+      [
+        { id: "qb", position: "QB", pts: 20 },
+        { id: "rb1", position: "RB", pts: 15 },
+        { id: "wr1", position: "WR", pts: 9 },
+        { id: "wr2", position: "WR", pts: 12 },
+        { id: "te", position: "TE", pts: undefined },
+      ],
+      [{ slot: "QB", count: 1 }, { slot: "RB", count: 1 }, { slot: "WR", count: 1 }, { slot: "TE", count: 1 }, { slot: "FLEX", count: 1 }],
+      { TE: 6.5, RB: 8, WR: 8, QB: 12 },
+    );
+    expect(r.picks.find((p) => p.slot === "TE")).toMatchObject({ playerId: null, waiver: true, pts: 6.5 });
+    expect(r.picks.find((p) => p.slot === "WR")?.playerId).toBe("wr2");
+    expect(r.picks.find((p) => p.slot === "FLEX")?.playerId).toBe("wr1");
+    expect(r.total).toBe(62.5);
+  });
+});

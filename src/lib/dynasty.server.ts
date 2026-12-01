@@ -1081,6 +1081,52 @@ async function raceSettled(leagueId: string) {
     playoffWeeks: bases.playoffWeeks,
     seeded: bases.seeded,
     fromWeek: bases.fromWeek,
+    // Per team, each finished week's best possible lineup (the breakdown sheet reads these).
+    weeks: bases.weeks,
+    players: bases.players,
+  };
+}
+
+const raceKey = (leagueId: string, season: number, week: number) => `pickrace:v4:${leagueId}:${season}:${week}`;
+
+/**
+ * One team's max potential points, week by week (Nov 30, 2026, Cory: "tap something and see
+ * their best possible lineup and where the points came from"). Finished weeks come from the
+ * saved race build (the same numbers the race uses); the week in progress is this team's best
+ * lineup so far from its saved lineup (starters + bench; IR and taxi never count).
+ */
+export async function pickRaceTeam(leagueId: string, teamId: string) {
+  const lineup = await import("./lineup.server");
+  const { week, season } = await lineup.leagueNow(leagueId);
+  const db = await admin();
+  const { data: saved } = await db.from("lab_cache").select("payload").eq("key", raceKey(leagueId, season, week)).maybeSingle();
+  const exact = (saved?.payload ?? null) as (Awaited<ReturnType<typeof raceSettled>> & { weeks?: Record<string, import("./rookie-order").WeekBreakdown[]>; players?: Record<string, { name: string; position: string; team: string }> }) | null;
+  const team = exact?.teams.find((t) => t.id === teamId) ?? null;
+  const weeks = (exact?.weeks?.[teamId] ?? []).filter((w) => w.week <= (exact?.regular ?? 18));
+  const players: Record<string, { name: string; position: string; team: string; headshot?: string | null }> = { ...(exact?.players ?? {}) };
+
+  let current: { week: number; actual: number; best: number; picks: import("./rookie-order").BestPick[]; started: string[]; live: true } | null = null;
+  if (exact && week > exact.lastFinal && week <= exact.regular && week >= exact.fromWeek) {
+    try {
+      const [tw, slots, { bestLineupDetail }] = await Promise.all([lineup.getTeamWeek(leagueId, teamId, week), lineup.leagueSlotDefs(leagueId), import("./rookie-order")]);
+      const seats = (tw.slots as Array<{ slot: string; player: { id: string; name: string; position: string; nflTeam: string; headshot?: string | null; points: number; gameStatus: string } | null }>).filter((x) => x.player && x.slot !== "IR" && x.slot !== "TAXI");
+      for (const x of seats) players[x.player!.id] = { name: x.player!.name, position: x.player!.position, team: x.player!.nflTeam, headshot: x.player!.headshot ?? null };
+      const r = bestLineupDetail(seats.map((x) => ({ id: x.player!.id, position: x.player!.position.split("/")[0] ?? "", pts: x.player!.points })), slots);
+      const started = seats.filter((x) => x.slot !== "BN").map((x) => x.player!.id);
+      const actual = seats.filter((x) => x.slot !== "BN").reduce((t, x) => t + x.player!.points, 0);
+      current = { week, actual: Math.round(actual * 10) / 10, best: Math.max(r.total, Math.round(actual * 10) / 10), picks: r.picks, started, live: true };
+    } catch {
+      current = null;
+    }
+  }
+  return {
+    building: !exact,
+    rule: exact?.rule ?? null,
+    team: team ? { id: team.id, name: team.name, logo: team.logo } : null,
+    totals: exact?.totals?.[teamId] ?? null,
+    weeks: [...weeks].sort((a, b) => b.week - a.week),
+    current,
+    players,
   };
 }
 
@@ -1127,7 +1173,7 @@ export async function pickRace(leagueId: string) {
   // The exact season numbers (best possible lineup for every team, every week) take a while to add up the first
   // time, so they are never built while someone waits. A saved build is used as is; when there is none (or it is
   // old) it builds after the reply, and until it lands the screen gets the quick version below.
-  const key = `pickrace:v3:${leagueId}:${season}:${week}`;
+  const key = raceKey(leagueId, season, week);
   const db0 = await admin();
   const { data: saved } = await db0.from("lab_cache").select("payload, built_at").eq("key", key).maybeSingle();
   const age = saved?.built_at ? Date.now() - new Date(saved.built_at).getTime() : Infinity;

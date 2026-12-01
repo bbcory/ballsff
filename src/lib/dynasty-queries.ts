@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getTaxiBoard } from "./dynasty.functions";
+import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getPickRaceTeam, getTaxiBoard } from "./dynasty.functions";
 
 export const dynastyOverviewQuery = (leagueId: string | null) =>
   queryOptions({
@@ -89,6 +89,15 @@ export const taxiBoardQuery = (leagueId: string | null, teamId: string | null, e
   });
 
 /** Race to the first pick. Asks again every 30 s while games are on, every 5 min otherwise. */
+export const pickRaceTeamQuery = (leagueId: string | null, teamId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "pick-race", leagueId, "team", teamId],
+    queryFn: () => getPickRaceTeam({ data: { leagueId: leagueId!, teamId: teamId! } }),
+    enabled: Boolean(leagueId && teamId),
+    staleTime: 30_000,
+    placeholderData: undefined,
+  });
+
 export const pickRaceQuery = (leagueId: string | null) =>
   queryOptions({
     queryKey: ["engine", "pick-race", leagueId],
