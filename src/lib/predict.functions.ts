@@ -426,16 +426,16 @@ export const getPredictLeaders = createServerFn({ method: "GET" })
       userIds = [...new Set([...(back ?? []).map((r) => r.follower_id), context.userId])];
     }
 
-    let q = pagedQuery(db
+    let q = db
       .from("predict_picks")
       .select("user_id, result, pts_delta")
       .eq("status", "graded")
-      .gte("created_at", since), 5000);
+      .gte("created_at", since);
     if (userIds) {
       if (!userIds.length) return [];
       q = q.in("user_id", userIds);
     }
-    const { data: picks } = await q;
+    const { data: picks } = await pagedQuery(q, 5000);
 
     const tally = new Map<string, { points: number; wins: number; graded: number }>();
     for (const p of picks ?? []) {
