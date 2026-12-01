@@ -203,7 +203,7 @@ export function seasonTotals(input: SeasonTotalsInput): Map<string, TeamTotals> 
       tot.adjustedPf += full ? a : best;
       if (!full) tot.shortWeeks.push(w);
     }
-    out.set(t, { pf: r1(tot.pf), maxPf: r1(tot.maxPf), adjustedPf: r1(tot.adjustedPf), shortWeeks: tot.shortWeeks, flags: tot.flags, weeks: tot.weeks });
+    out.set(t, { pf: r1(tot.pf), maxPf: r1(tot.maxPf), adjustedPf: r1(tot.adjustedPf), shortWeeks: tot.shortWeeks, flags: tot.flags, weeks: tot.weeks ?? [] });
   }
   return out;
 }

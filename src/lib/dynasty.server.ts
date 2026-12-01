@@ -1155,6 +1155,8 @@ async function raceQuick(leagueId: string, rules: DynastyRules, week: number): P
     playoffWeeks: cfg.weeks,
     seeded: false,
     fromWeek: 1,
+    weeks: {},
+    players: {},
   };
 }
 
