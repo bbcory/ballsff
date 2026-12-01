@@ -15,13 +15,13 @@ function nyOffsetMinutes(at: Date) {
 }
 
 /** New York calendar date + weekday for an instant. */
-function nyParts(at: Date) {
+export function nyParts(at: Date) {
   const shifted = new Date(at.getTime() + nyOffsetMinutes(at) * 60000);
   return { y: shifted.getUTCFullYear(), m: shifted.getUTCMonth(), d: shifted.getUTCDate(), dow: shifted.getUTCDay() };
 }
 
 /** The UTC instant for a New York wall-clock time. */
-function nyInstant(y: number, m: number, d: number, hh: number, mm: number) {
+export function nyInstant(y: number, m: number, d: number, hh: number, mm: number) {
   const guess = new Date(Date.UTC(y, m, d, hh, mm));
   return new Date(guess.getTime() - nyOffsetMinutes(guess) * 60000);
 }
@@ -126,4 +126,15 @@ export function waiverRound<T extends RankedClaim>(open: T[]): Map<string, T[]> 
   const byPlayer = new Map<string, T[]>();
   for (const c of top.values()) byPlayer.set(c.player_key, [...(byPlayer.get(c.player_key) ?? []), c]);
   return byPlayer;
+}
+
+/**
+ * When the next fantasy week starts: Tuesday 12:00 AM ET. (The app holds the old week a little
+ * longer if Monday night isn't final; the 15-minute trade job checks again until it is.)
+ */
+export function nextFantasyWeekStart(now: Date): Date {
+  const p = nyParts(now);
+  const ahead = (2 - p.dow + 7) % 7;
+  const at = nyInstant(p.y, p.m, p.d + ahead, 0, 0);
+  return at.getTime() > now.getTime() ? at : nyInstant(p.y, p.m, p.d + ahead + 7, 0, 0);
 }

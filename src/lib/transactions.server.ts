@@ -1018,9 +1018,12 @@ export async function respondToTrade(opts: {
 }
 
 /**
- * When an accepted trade may go through (ESPN-style): no earlier than `base`, and never
- * while a player in it has already played this week. Then it waits for the weekly clear
- * (the same day and time played players leave waivers: Wednesday 6 AM by default).
+ * When an accepted trade may go through: no earlier than `base`, and never while a player in it
+ * has already played in the CURRENT fantasy week (his points would count for both teams). That
+ * hold ends when the next fantasy week starts (Tuesday 12 AM ET, after Monday night is final),
+ * not at the Wednesday waiver clear: the waiver wait is about free agents, and a finished week's
+ * games can't be double-counted. (Dec 1, 2026, Cory: a trade made during MNF was held until
+ * Wednesday 6 AM.)
  */
 export async function tradeProcessAt(leagueId: string, tradeId: string, base: Date): Promise<{ at: Date; waitingOnGames: boolean }> {
   const sport = await leagueSport(leagueId);
@@ -1029,78 +1032,23 @@ export async function tradeProcessAt(leagueId: string, tradeId: string, base: Da
   const { data: items } = await db.from("league_trade_items").select("player_id, player_key").eq("trade_id", tradeId);
   const ids = [...new Set((items ?? []).flatMap((i) => (i.player_key ?? i.player_id ? [String(i.player_key ?? i.player_id)] : [])))];
   if (!ids.length) return { at: base, waitingOnGames: false };
-  const w = await import("./waivers.server");
-  const [locks, { data: players }, { canonicalTeamCode }] = await Promise.all([
-    w.nflGameLocks(new Date(), await w.leagueClearDay(leagueId)),
+  const now = new Date();
+  const { season, week } = await currentWeek();
+  const [{ data: games }, { data: players }, { canonicalTeamCode }, { nextFantasyWeekStart }] = await Promise.all([
+    db.from("nfl_games").select("home_team, away_team").eq("season", season).eq("week", week).lte("kickoff", now.toISOString()),
     db.from("nfl_players").select("id, nfl_team").in("id", ids),
     import("./nfl-team-codes"),
+    import("./waiver-rules"),
   ]);
+  const playedTeams = new Set<string>();
+  for (const g of games ?? []) for (const t of [g.home_team, g.away_team]) if (t) playedTeams.add(canonicalTeamCode(String(t)) ?? String(t));
   const played = (players ?? []).some((p) => {
     const t = canonicalTeamCode(String(p.nfl_team ?? "")) ?? String(p.nfl_team ?? "");
-    return Boolean(t) && locks.teams.has(t);
+    return Boolean(t) && playedTeams.has(t);
   });
   if (!played) return { at: base, waitingOnGames: false };
-  const until = new Date(locks.until);
+  const until = nextFantasyWeekStart(now);
   return { at: until > base ? until : base, waitingOnGames: true };
-}
-
-/** A league member votes to veto a trade that is in review. */
-export async function voteOnTrade(opts: {
-  leagueId: string;
-  tradeId: string;
-  userId: string;
-  vote: "veto" | "allow";
-}) {
-  const db = await admin();
-  const settings = await getLeagueSettings(opts.leagueId);
-  if (settings.trades.review !== "league_vote") throw new Error("This league does not vote on trades.");
-
-  const { data: trade } = await db
-    .from("league_trades")
-    .select("id, league_id, status, from_team_id, to_team_id")
-    .eq("id", opts.tradeId)
-    .maybeSingle();
-  if (!trade || trade.league_id !== opts.leagueId) throw new Error("That trade does not exist.");
-  if (trade.status !== "in_review") throw new Error("That trade is not open for voting.");
-
-  // Teams in the deal don't get a say in vetoing it.
-  const parties = await tradeParties(trade.id, trade);
-  const owned = await (await import("./team-access.server")).managedTeamIds(opts.userId, opts.leagueId);
-  if (owned.some((id) => parties.some((p) => p.teamId === id))) {
-    throw new Error("Teams in this trade can't vote on it.");
-  }
-
-  await db.from("league_trade_votes").upsert(
-    { league_id: opts.leagueId, trade_id: opts.tradeId, user_id: opts.userId, vote: opts.vote },
-    { onConflict: "trade_id,user_id" },
-  );
-
-  const { count } = await db
-    .from("league_trade_votes")
-    .select("id", { count: "exact", head: true })
-    .eq("trade_id", opts.tradeId)
-    .eq("vote", "veto");
-  const vetoes = count ?? 0;
-  const needed = Math.max(1, Math.floor(settings.trades.votes_to_veto ?? 4));
-
-  if (vetoes >= needed) {
-    await db
-      .from("league_trades")
-      .update({ status: "vetoed", resolved_at: new Date().toISOString() })
-      .eq("id", opts.tradeId)
-      .eq("status", "in_review");
-    await log({
-      leagueId: opts.leagueId,
-      kind: "trade_veto",
-      teamId: trade.from_team_id,
-      otherTeamId: trade.to_team_id,
-      summary: `League vote overturned a trade (${vetoes} of ${needed} vetoes)`,
-      detail: { tradeId: opts.tradeId, vetoes, needed },
-      userId: opts.userId,
-    });
-    return { status: "vetoed" as const, vetoes, needed };
-  }
-  return { status: "in_review" as const, vetoes, needed };
 }
 
 /**
@@ -1125,13 +1073,33 @@ export async function settleDueTrades(leagueId: string) {
     return !Number.isFinite(at) || at <= now - 3 * 60_000 || at > now + 60_000;
   });
   for (const t of stuck ?? []) await recoverTrade(leagueId, t.id).catch(() => null);
-  const { data: due } = await db
+  const { data: dueNow } = await db
     .from("league_trades")
     .select("id")
     .eq("league_id", leagueId)
     .eq("status", "in_review")
     .not("review_until", "is", null)
     .lte("review_until", new Date().toISOString());
+  // Also a trade held for games whose review time itself is over: once its players' week is done
+  // it goes now, instead of waiting out a later time stamped by the old rule (or a past hold).
+  const due = [...(dueNow ?? [])];
+  {
+    const { data: later } = await db
+      .from("league_trades")
+      .select("id")
+      .eq("league_id", leagueId)
+      .eq("status", "in_review")
+      .gt("review_until", new Date().toISOString());
+    if (later?.length) {
+      const hours = settings.trades.review === "none" ? 0 : Math.max(1, Math.floor(settings.trades.review_hours ?? 24));
+      const { data: parties } = await db.from("league_trade_parties").select("trade_id, accepted_at").in("trade_id", later.map((t) => t.id));
+      for (const t of later) {
+        const times = (parties ?? []).filter((p) => p.trade_id === t.id).map((p) => (p.accepted_at ? Date.parse(p.accepted_at) : NaN));
+        if (!times.length || times.some((x) => !Number.isFinite(x))) continue;
+        if (Math.max(...times) + hours * 3_600_000 <= now) due.push(t);
+      }
+    }
+  }
 
   let settled = 0;
   for (const t of due ?? []) {

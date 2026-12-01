@@ -227,3 +227,7 @@ Jump In stays behind the same gate as the rest of Rebuild; the mode's name in th
 - Diagnostics: `proj-shadow-diag:v1:<season>:<week>` (by-position grades for all four sides + v2's biggest misses), `proj-shadow-status:v1:<season>` (graded / waiting / failed + reason). Shadow grading starts at Week 4 (`SHADOW_FROM_WEEK`).
 - Any read that can pass 1,000 rows must page (paged-read.ts pageAll, stable order). loadFacts and team-strength were silently cut off before Dec 1, 2026.
 - Never write .limit(N) with N > 1000 on a Supabase read: it silently returns 1,000. Use pagedQuery(query, N) or pageAll (paged-read.ts).
+
+## Trade hold for players who played (Dec 1 2026)
+- `tradeProcessAt` holds an accepted trade only while a player in it has played in the CURRENT fantasy week (`currentWeek()`, which rolls at Tue 12 AM ET once MNF is final). The hold ends at `nextFantasyWeekStart` (Tue 12 AM ET), not the Wednesday waiver clear. Waivers still clear on their own day; that's for free agents only.
+- `settleDueTrades` also releases an in-review trade stamped with a later time once its own review hours (from the last acceptance) are over and no player in it has played this week.
