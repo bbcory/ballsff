@@ -1054,6 +1054,65 @@ export async function tradeProcessAt(leagueId: string, tradeId: string, base: Da
   return { at: until > base ? until : base, waitingOnGames: true };
 }
 
+/** A league member votes to veto a trade that is in review. */
+export async function voteOnTrade(opts: {
+  leagueId: string;
+  tradeId: string;
+  userId: string;
+  vote: "veto" | "allow";
+}) {
+  const db = await admin();
+  const settings = await getLeagueSettings(opts.leagueId);
+  if (settings.trades.review !== "league_vote") throw new Error("This league does not vote on trades.");
+
+  const { data: trade } = await db
+    .from("league_trades")
+    .select("id, league_id, status, from_team_id, to_team_id")
+    .eq("id", opts.tradeId)
+    .maybeSingle();
+  if (!trade || trade.league_id !== opts.leagueId) throw new Error("That trade does not exist.");
+  if (trade.status !== "in_review") throw new Error("That trade is not open for voting.");
+
+  // Teams in the deal don't get a say in vetoing it.
+  const parties = await tradeParties(trade.id, trade);
+  const owned = await (await import("./team-access.server")).managedTeamIds(opts.userId, opts.leagueId);
+  if (owned.some((id) => parties.some((p) => p.teamId === id))) {
+    throw new Error("Teams in this trade can't vote on it.");
+  }
+
+  await db.from("league_trade_votes").upsert(
+    { league_id: opts.leagueId, trade_id: opts.tradeId, user_id: opts.userId, vote: opts.vote },
+    { onConflict: "trade_id,user_id" },
+  );
+
+  const { count } = await db
+    .from("league_trade_votes")
+    .select("id", { count: "exact", head: true })
+    .eq("trade_id", opts.tradeId)
+    .eq("vote", "veto");
+  const vetoes = count ?? 0;
+  const needed = Math.max(1, Math.floor(settings.trades.votes_to_veto ?? 4));
+
+  if (vetoes >= needed) {
+    await db
+      .from("league_trades")
+      .update({ status: "vetoed", resolved_at: new Date().toISOString() })
+      .eq("id", opts.tradeId)
+      .eq("status", "in_review");
+    await log({
+      leagueId: opts.leagueId,
+      kind: "trade_veto",
+      teamId: trade.from_team_id,
+      otherTeamId: trade.to_team_id,
+      summary: `League vote overturned a trade (${vetoes} of ${needed} vetoes)`,
+      detail: { tradeId: opts.tradeId, vetoes, needed },
+      userId: opts.userId,
+    });
+    return { status: "vetoed" as const, vetoes, needed };
+  }
+  return { status: "in_review" as const, vetoes, needed };
+}
+
 /**
  * Executes any trade whose review window has run out without enough vetoes.
  * Run from the scheduled job and whenever the trades screen loads.
