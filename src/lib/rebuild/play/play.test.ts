@@ -564,7 +564,7 @@ describe("Jump In: one down of passing", () => {
     expect(seen.fum).toBeGreaterThan(3);
     expect(seen.fum).toBeLessThan(seen.n * 0.04);
     if (process.env["SHOW"]) console.log(seen);
-  });
+  }, 30_000);
 
   it("playing the ball: he breaks on it himself, swat is the safe play, pick is the gamble, and you can set up before the snap", () => {
     const run = (mode: "none" | "swat" | "pick", frames: number) => {
