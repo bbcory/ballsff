@@ -95,7 +95,8 @@ export const pickRaceTeamQuery = (leagueId: string | null, teamId: string | null
     queryFn: () => getPickRaceTeam({ data: { leagueId: leagueId!, teamId: teamId! } }),
     enabled: Boolean(leagueId && teamId),
     staleTime: 30_000,
-    placeholderData: undefined,
+    // Never show another team's lineups while this one loads.
+    placeholderData: (prev: unknown, prevQuery: { queryKey: readonly unknown[] } | undefined) => (prevQuery?.queryKey[4] === teamId ? prev : undefined) as never,
   });
 
 export const pickRaceQuery = (leagueId: string | null) =>
