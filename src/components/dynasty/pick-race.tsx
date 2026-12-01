@@ -12,6 +12,7 @@ import { TeamLogo } from "@/components/league/identity";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { pickRaceQuery, pickRaceTeamQuery } from "@/lib/dynasty-queries";
 import { PlayerAvatar } from "@/components/league/player-avatar";
+import { HomeTile } from "@/components/league/home/home-tile";
 import type { PickRaceRow } from "@/lib/pick-race";
 
 const slot = (pick: number) => `1.${String(pick).padStart(2, "0")}`;
@@ -67,6 +68,21 @@ function Row({ r, mine, lead, onOpen }: { r: PickRaceRow; mine: boolean; lead: b
       </button>
     </li>
   );
+}
+
+/** Home tile: where you'd pick right now and your chance at the 1.01. Opens the full race. */
+export function PickRaceTile({ leagueId, myTeamId }: { leagueId: string | null; myTeamId: string | null }) {
+  const { data } = useQuery(pickRaceQuery(leagueId));
+  if (!data?.enabled) return null;
+  const all = [...data.race, ...data.playoff];
+  if (!all.length) return null;
+  const mine = all.find((r) => r.teamId === myTeamId) ?? null;
+  const lead = data.race[0] ?? null;
+  const value = mine && !mine.inPlayoffSpot ? slot(mine.pick) : lead ? slot(1) : "—";
+  const sub = mine && !mine.inPlayoffSpot
+    ? (mine.first !== null ? `${pct(mine.first)} at the first pick` : "Your pick right now")
+    : lead ? `${lead.name} leads` : "Every team is in a playoff spot";
+  return <HomeTile to="/pick-race" label="Race to the 1.01" value={value} tone="text-dynasty" sub={sub} />;
 }
 
 export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: string | null; myTeamId: string | null; compact?: boolean }) {

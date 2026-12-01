@@ -4,6 +4,7 @@
  * line → out or champion), the matchup-screen banner, and the one-time
  * moments when you advance or win it all.
  */
+import { HomeTile } from "@/components/league/home/home-tile";
 import { useEffect, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -133,10 +134,29 @@ function BracketCell({ g, names, myTeamId, final }: { g: BracketGameView; names:
 
 /* ------------------------------------------------------------ league home hero */
 
-export function PlayoffModeHero({ leagueId, myTeamId }: { leagueId: string | null; myTeamId: string | null }) {
+/** Home tile for the weeks before the playoffs: your seed, or that you're outside the field. */
+export function PlayoffRaceTile({ leagueId, myTeamId }: { leagueId: string | null; myTeamId: string | null }) {
+  const pm = usePlayoffMode(leagueId, myTeamId);
+  if (!pm || pm.situation.phase !== "race" || !myTeamId) return null;
+  const s = pm.situation;
+  const mine = pm.projectedMode ? pm.view.rounds[0]?.games.flatMap((g) => [g.a, g.b]).find((x) => x.teamId === myTeamId) : null;
+  const left = `${s.weeksLeftInRegular} week${s.weeksLeftInRegular === 1 ? "" : "s"} left`;
+  return (
+    <HomeTile
+      to="/playoffs"
+      label="Playoff race"
+      value={mine?.seed ? `#${mine.seed} seed` : "Out"}
+      tone={mine?.seed ? "text-success" : ""}
+      sub={mine?.seed ? `Top ${pm.fieldSize} get in · ${left}` : `Outside the top ${pm.fieldSize} · ${left}`}
+    />
+  );
+}
+
+export function PlayoffModeHero({ leagueId, myTeamId, skipRace = false }: { leagueId: string | null; myTeamId: string | null; /** The race banner is shown as a home tile instead. */ skipRace?: boolean }) {
   const pm = usePlayoffMode(leagueId, myTeamId);
   useAdvanceMoments(leagueId, pm);
   if (!pm) return null;
+  if (skipRace && pm.situation.phase === "race" && myTeamId) return null;
   const { situation: s, names, view, data } = pm;
   const nm = (id: string | null | undefined) => (id ? names.get(id) ?? "Team" : "TBD");
 

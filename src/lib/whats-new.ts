@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "New Fantasy home: your matchup up top, small tiles for the playoff race, the Race to the 1.01, projection moves and your free pack, and one block with tabs for Standings, Activity, News and More. A lot less scrolling | /",
   "Depth Charts (Lab): every NFL team's order at QB, RB, WR and TE from who has actually been playing — snaps, carries and targets over each player's last three games. See who moved up or down after the latest week, and where your own players stand | /lab/depth-charts",
   "League Snapshot: one tap copies your whole league — rules, standings, every roster with values and stats, picks, the draft, trades and adds — as one block of text to paste into any AI chat and ask about your league | /snapshot",
   "Race to the 1.01 (dynasty football): see who leads the race for next year's first rookie pick under your league's own rule, with every team listed. It counts this week's scores as they come in, shows the gap to the leader and who moved, and tells you where each playoff team would pick if it dropped out | /dynasty?tab=rookies",

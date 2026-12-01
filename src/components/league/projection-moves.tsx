@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { projectionMovesQuery } from "@/lib/engine-queries";
+import { HomeTile } from "@/components/league/home/home-tile";
 import type { MovePlayer } from "@/lib/projection-moves";
 
 const f1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
@@ -151,6 +152,27 @@ export function ProjectionMovesHomeCard({ leagueId }: { leagueId: string | null 
         ))}
       </div>
     </Link>
+  );
+}
+
+/** Home tile: the net change and the biggest mover. */
+export function ProjectionMovesTile({ leagueId }: { leagueId: string | null }) {
+  const q = useQuery(projectionMovesQuery(leagueId));
+  const d = q.data;
+  if (!d?.ready || !d.fresh || !d.players?.length) return null;
+  const top = d.players.filter((p) => p.before !== null && !p.pending && !p.bye)[0];
+  if (!top) return null;
+  const net = d.net ?? 0;
+  const move = (top.after ?? 0) - (top.before ?? 0);
+  return (
+    <HomeTile
+      to="/"
+      search={{ moves: 1 }}
+      label="Projection moves"
+      value={`${net > 0 ? "+" : net < 0 ? "−" : ""}${f1(Math.abs(net))}`}
+      tone={net > 0 ? "text-success" : net < 0 ? "text-destructive" : ""}
+      sub={`${top.name.split(" ").slice(-1)[0]} ${move >= 0 ? "up" : "down"} ${f1(Math.abs(move))}`}
+    />
   );
 }
 

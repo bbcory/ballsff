@@ -1,7 +1,8 @@
 import { TapTimer } from "@/components/tap-timer";
 import { KnockoutHomeCard } from "@/components/league/knockout-panels";
 import { RivalryOfWeekStrip } from "@/components/league/series-record";
-import { PackReadyStrip } from "@/components/cards/pack-ready-strip";
+import { PackReadyTile } from "@/components/cards/pack-ready-strip";
+import { HomeTabs, HomeTiles } from "@/components/league/home/home-tile";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -11,8 +12,8 @@ import { claimFantasyRewards } from "@/lib/points.functions";
 import { OffseasonCard } from "@/components/league/home/offseason-card";
 import { MyInjuriesCard } from "@/components/status/my-injuries-card";
 import { DynastyHomeCard } from "@/components/dynasty/dynasty-rankings";
-import { PickRace } from "@/components/dynasty/pick-race";
-import { ProjectionMovesHomeCard, ProjectionMovesSheet } from "@/components/league/projection-moves";
+import { PickRaceTile } from "@/components/dynasty/pick-race";
+import { ProjectionMovesTile, ProjectionMovesSheet } from "@/components/league/projection-moves";
 import { PlayoffLeagueCard } from "@/components/league/playoff-league-card";
 import { PlayoffBracket } from "@/components/league/playoff-bracket";
 import { ArrowRight, ChevronRight, Megaphone, Newspaper, Plus, Star, Sun, Trash2 } from "lucide-react";
@@ -33,7 +34,7 @@ import { TradeOffersStrip } from "@/components/league/home/trade-offers-strip";
 import { ExpansionLiveBanner } from "@/components/league/expansion-panel";
 import { ChampionBanner } from "@/components/history/champion-banner";
 import { SeasonFinaleCard } from "@/components/finale/finale-banner";
-import { PlayoffModeHero } from "@/components/league/playoff-mode";
+import { PlayoffModeHero, PlayoffRaceTile } from "@/components/league/playoff-mode";
 import { WeekAwardsStrip } from "@/components/superlatives/superlative-wins";
 import { useActiveLeague } from "@/lib/active-league";
 import { ProjectionAccuracyCard } from "@/components/league/projection-accuracy-card";
@@ -45,7 +46,6 @@ import { BreakingNews } from "@/components/league/breaking-news";
 import { TradeNewsArchive } from "@/components/league/trade-news-archive";
 import {
   EngineHero,
-  EngineMyTeam,
   EngineLeaguePulse,
   EngineStandings,
   EngineComposite,
@@ -113,81 +113,31 @@ function FootballDashboard() {
   const earned = useFantasyRewards(activeLeagueId);
   if (preDraft) return <DraftHub />;
 
-  // Order: your matchup, what needs you, standings — then everything else.
-  // On a computer (desk:) the page splits into two columns at the same point in that
-  // order, so the phone's single column is exactly the same as before.
-  return (
-    <div className="desk:grid desk:grid-cols-[minmax(0,1fr)_minmax(0,400px)] desk:items-start desk:gap-5">
-      <div className="min-w-0">
-      {/* Your matchup leads. Promos and shortcuts come after it, never above it. */}
-      <TapTimer screen="home" options={myMatchupQuery(activeLeagueId)} leagueId={activeLeagueId} />
-      <PinnedNote />
-      <OffseasonCard />
-      <KnockoutHomeCard />
-      {!activeLeague?.isKnockout && !activeLeague?.isPlayoff && <PlayoffModeHero leagueId={activeLeagueId} myTeamId={activeLeague?.myTeamId ?? null} />}
-      {!activeLeague?.isKnockout && <EngineHero />}
-      {activeLeague?.isPlayoff && <PlayoffBracket leagueId={activeLeagueId} />}
-      {/* Race to the 1.01 sits right under the matchup so it's found without scrolling far. */}
-      {activeLeague?.isDynasty && !isDailySport(sport) && <PickRace leagueId={activeLeagueId} myTeamId={activeLeague?.myTeamId ?? null} compact />}
-      {!isDailySport(sport) && !activeLeague?.isPlayoff && <ProjectionMovesHomeCard leagueId={activeLeagueId} />}
-      <MyDayEntry earned={earned} />
-      {isDailySport(sport) && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
-      {activeLeague?.isDynasty && activeLeagueId && <DraftDeskCard leagueId={activeLeagueId} sport={sport} />}
-      {activeLeague?.isDynasty && !isDailySport(sport) && <DynastyHomeCard leagueId={activeLeagueId} />}
-      {activeLeague?.isDynasty && isDailySport(sport) && <DailyDynastyHomeCard leagueId={activeLeagueId} />}
-      <MyInjuriesCard sport={sport} />
-      <TradeOffersStrip leagueId={activeLeagueId} />
-      <SeasonFinaleCard />
-      <ChampionBanner />
-      <ExpansionLiveBanner leagueId={activeLeagueId} />
-
-      {!activeLeague?.isPlayoff && (
-        <Deferred ready={ready}>
-          <EngineStandings />
-        </Deferred>
-      )}
-
-      <PlayoffLeagueCard leagueId={activeLeagueId} />
-      <PackReadyStrip className="mb-3" />
+  // Dec 2026 layout: your matchup, what needs you, four small tiles, then ONE tabbed block
+  // for the league (Standings / Activity / News / More). Nothing was removed from the app:
+  // cards that used to stack down the page now live behind a tab or a tile.
+  const myTeamId = activeLeague?.myTeamId ?? null;
+  const football = !isDailySport(sport);
+  const standingsTab = !activeLeague?.isPlayoff ? (
+    <Deferred ready={ready}>
+      <EngineStandings />
+      {football ? <RivalryOfWeekStrip leagueId={activeLeagueId} /> : null}
+    </Deferred>
+  ) : null;
+  const activityTab = (
+    <Deferred ready={ready} minHeight={200}>
+      <ActivityFeed />
+      <TradeNewsArchive mode="archive" limit={5} />
+    </Deferred>
+  );
+  const newsTab = (
+    <Deferred ready={ready} minHeight={200}>
+      <TradeAlertCard mode="promoted" />
       <WeekAwardsStrip leagueId={activeLeagueId} />
-
-      <Deferred ready={ready} minHeight={300}>
-        {!isDailySport(sport) ? <RivalryOfWeekStrip leagueId={activeLeagueId} /> : null}
-        <RecapCard />
-
-        <TradeAlertCard mode="promoted" />
-
-        {sport !== "ncaaf" && <BreakingNews sport={sport} />}
-      </Deferred>
-      </div>
-
-      <div className="min-w-0">
-      <Deferred ready={ready}>
-        <EngineLeaguePulse />
-      </Deferred>
-
-      <Deferred ready={ready}>
-        <EngineComposite />
-
-        {isNba ? <HoopsRankingsPanel leagueId={activeLeagueId} sport={sport} /> : <PositionRankingsPanel />}
-
-        {!isNba && <ProjectionAccuracyCard />}
-      </Deferred>
-
-      <Deferred ready={ready}>
-        <EngineMyTeam />
-      </Deferred>
-
-      <Deferred ready={ready}>
-        <ActivityFeed />
-
-        <TradeNewsArchive mode="archive" limit={5} />
-      </Deferred>
-
-
-
+      <RecapCard />
+      {sport !== "ncaaf" && <BreakingNews sport={sport} />}
       {data.news.length > 0 && (
-        <SectionCard title="League news" icon={Newspaper} collapsible defaultOpen={false} weight="quiet">
+        <SectionCard title="League news" icon={Newspaper} weight="quiet">
           <ul className="space-y-3">
             {data.news.slice(0, 4).map((n) => (
               <li key={n.id} className="rounded-lg border border-border bg-surface-2 p-3">
@@ -204,9 +154,55 @@ function FootballDashboard() {
           </ul>
         </SectionCard>
       )}
-
       <AnnouncementsPanel isCommish={isCommish} />
-      </div>
+    </Deferred>
+  );
+  const moreTab = (
+    <Deferred ready={ready} minHeight={200}>
+      <MyDayEntry earned={earned} />
+      <PlayoffLeagueCard leagueId={activeLeagueId} />
+      {activeLeague?.isDynasty && football && <DynastyHomeCard leagueId={activeLeagueId} />}
+      {activeLeague?.isDynasty && !football && <DailyDynastyHomeCard leagueId={activeLeagueId} />}
+      <EngineLeaguePulse />
+      <EngineComposite />
+      {isNba ? <HoopsRankingsPanel leagueId={activeLeagueId} sport={sport} /> : <PositionRankingsPanel />}
+      {!isNba && <ProjectionAccuracyCard />}
+    </Deferred>
+  );
+  return (
+    <div className="mx-auto w-full desk:max-w-2xl">
+      <TapTimer screen="home" options={myMatchupQuery(activeLeagueId)} leagueId={activeLeagueId} />
+      <PinnedNote />
+      <OffseasonCard />
+      <KnockoutHomeCard />
+      {!activeLeague?.isKnockout && !activeLeague?.isPlayoff && <PlayoffModeHero leagueId={activeLeagueId} myTeamId={myTeamId} skipRace />}
+      {!activeLeague?.isKnockout && <EngineHero />}
+      {activeLeague?.isPlayoff && <PlayoffBracket leagueId={activeLeagueId} />}
+
+      {/* Things that need you: only on screen when there is something. */}
+      <TradeOffersStrip leagueId={activeLeagueId} />
+      <MyInjuriesCard sport={sport} />
+      {!football && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
+      {activeLeague?.isDynasty && activeLeagueId && <DraftDeskCard leagueId={activeLeagueId} sport={sport} />}
+      <SeasonFinaleCard />
+      <ChampionBanner />
+      <ExpansionLiveBanner leagueId={activeLeagueId} />
+
+      <HomeTiles>
+        {!activeLeague?.isKnockout && !activeLeague?.isPlayoff && <PlayoffRaceTile leagueId={activeLeagueId} myTeamId={myTeamId} />}
+        {activeLeague?.isDynasty && football && <PickRaceTile leagueId={activeLeagueId} myTeamId={myTeamId} />}
+        {football && !activeLeague?.isPlayoff && <ProjectionMovesTile leagueId={activeLeagueId} />}
+        <PackReadyTile />
+      </HomeTiles>
+
+      <HomeTabs
+        tabs={[
+          ...(standingsTab ? [{ id: "standings", label: "Standings", content: standingsTab }] : []),
+          { id: "activity", label: "Activity", content: activityTab },
+          { id: "news", label: "News", content: newsTab },
+          { id: "more", label: "More", content: moreTab },
+        ]}
+      />
     </div>
   );
 }
