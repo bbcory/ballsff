@@ -9,6 +9,7 @@
  *    pitcher/goalie who isn't the listed starter, or a benched one who is
  * Owners and co-managers of the player's team get them.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import type { DailySport } from "./fantasy-sports";
 import { startWord } from "./fantasy-sports";
 import { availabilityOf, minutesShift, type Availability } from "./hoops-model";
@@ -105,7 +106,7 @@ export async function sendMinutesAlerts() {
   const since = shiftDate(easternDayKey(), -30);
   const mins = new Map<string, { d: string; m: number }[]>();
   for (let i = 0; i < ids.length; i += 150) {
-    const { data } = await conn.from("fantasy_player_games").select("player_id, game_date, stats").eq("sport", "nba").eq("final", true).gte("game_date", since).in("player_id", ids.slice(i, i + 150)).limit(5000);
+    const { data } = await pagedQuery(conn.from("fantasy_player_games").select("player_id, game_date, stats").eq("sport", "nba").eq("final", true).gte("game_date", since).in("player_id", ids.slice(i, i + 150)), 5000);
     for (const g of (data ?? []) as { player_id: string; game_date: string; stats: Record<string, number> }[]) (mins.get(g.player_id) ?? mins.set(g.player_id, []).get(g.player_id)!).push({ d: g.game_date, m: Number(g.stats?.["min"] ?? 0) });
   }
   const shifts = new Map<string, NonNullable<ReturnType<typeof minutesShift>>>();

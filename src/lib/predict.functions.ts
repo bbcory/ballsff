@@ -5,6 +5,7 @@
  * the database engine. Points are never adjusted anywhere else.
  */
 
+import { pagedQuery } from "@/lib/paged-read";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SportKey } from "./sports-config";
@@ -425,12 +426,11 @@ export const getPredictLeaders = createServerFn({ method: "GET" })
       userIds = [...new Set([...(back ?? []).map((r) => r.follower_id), context.userId])];
     }
 
-    let q = db
+    let q = pagedQuery(db
       .from("predict_picks")
       .select("user_id, result, pts_delta")
       .eq("status", "graded")
-      .gte("created_at", since)
-      .limit(5000);
+      .gte("created_at", since), 5000);
     if (userIds) {
       if (!userIds.length) return [];
       q = q.in("user_id", userIds);

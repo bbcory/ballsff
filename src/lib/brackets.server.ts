@@ -4,6 +4,7 @@
  * rank is written back so leaderboards are one read. Refreshed nightly and,
  * at most every 5 minutes per event, when someone opens it.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import {
   bracketTemplate, cleanPicks, mergeResults, rankEntries, resultsFromFeed, scoreBracket, scorePickem, structureReady, totalRounds,
   BRACKET_NAMES, type BracketResults, type BracketSport, type BracketStructure, type BracketTeam, type PickemStructure,
@@ -104,7 +105,7 @@ async function leagueMateIds(userId: string): Promise<string[]> {
   const { data: mine } = await conn.from("league_members").select("league_id").eq("user_id", userId).eq("status", "active");
   const ids = ((mine ?? []) as any[]).map((r) => r.league_id);
   if (!ids.length) return [userId];
-  const { data: mates } = await conn.from("league_members").select("user_id").in("league_id", ids).eq("status", "active").limit(2000);
+  const { data: mates } = await pagedQuery(conn.from("league_members").select("user_id").in("league_id", ids).eq("status", "active"), 2000);
   return [...new Set([userId, ...((mates ?? []) as any[]).map((r) => r.user_id as string)])];
 }
 
@@ -243,7 +244,7 @@ async function lockReminders() {
   const { data } = await conn.from("bracket_events").select("id, slug, name, lock_at").eq("status", "open").eq("kind", "bracket").lte("lock_at", soon).gte("lock_at", new Date().toISOString());
   const n = await import("./notify.server");
   for (const ev of (data ?? []) as any[]) {
-    const { data: rows } = await conn.from("bracket_entries").select("user_id").eq("event_id", ev.id).eq("complete", false).limit(5000);
+    const { data: rows } = await pagedQuery(conn.from("bracket_entries").select("user_id").eq("event_id", ev.id).eq("complete", false), 5000);
     const ids: string[] = [];
     for (const r of (rows ?? []) as any[]) if (await n.once(`bracket-remind:${ev.id}:${r.user_id}`)) ids.push(r.user_id);
     if (ids.length) await n.notify(ids, "brackets", { title: `${ev.name}: finish your bracket`, body: "Picks lock at the first game. Anything left empty can't score.", path: `/brackets/${ev.slug}` });
@@ -310,7 +311,7 @@ async function announceEvent(id: string) {
   if (!(await n.once(`bracket-open:${id}`))) return;
   const conn = await db();
   // Fans of the sport (favorite teams set) hear about it; everyone sees it in Scores.
-  const { data } = await conn.from("user_sport_prefs").select("user_id, favorite_teams").limit(20000);
+  const { data } = await pagedQuery(conn.from("user_sport_prefs").select("user_id, favorite_teams"), 20000);
   const ids = ((data ?? []) as any[]).filter((r) => ((r.favorite_teams ?? {})[ev.sport] ?? []).length > 0).map((r) => r.user_id as string);
   if (!ids.length) return;
   await n.notify(ids, "brackets", {

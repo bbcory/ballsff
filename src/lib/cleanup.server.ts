@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 /**
  * Nightly cleanup (hooks/cleanup-nightly, 4:17 AM Eastern). Keeps the busiest
  * tables from growing forever. Every step is bounded, independent, and logs
@@ -40,7 +41,7 @@ export async function runNightlyCleanup() {
       // Follows for games that finished more than a day ago: the alert job reads every follow on every run.
       name: "game_alert_prefs",
       run: async () => {
-        const { data: prefs } = await db.from("game_alert_prefs").select("sport, competition, external_game_id").limit(5000);
+        const { data: prefs } = await pagedQuery(db.from("game_alert_prefs").select("sport, competition, external_game_id"), 5000);
         const games = [...new Map((prefs ?? []).map((p: any) => [`${p.sport}|${p.competition}|${p.external_game_id}`, p])).values()] as any[];
         let removed = 0;
         for (let i = 0; i < games.length; i += 100) {

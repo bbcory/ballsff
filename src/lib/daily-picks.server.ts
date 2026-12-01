@@ -6,6 +6,7 @@
  * day's score is the sum of the five BB Scores.
  */
 
+import { pagedQuery } from "@/lib/paged-read";
 import { hasBBScore } from "./bb-score";
 import { sportConfig, type SportKey } from "./sports-config";
 import { listGames, type SportGame } from "./sports-scores.server";
@@ -602,7 +603,7 @@ export async function getBoard(
     from.setUTCDate(from.getUTCDate() - 6);
     query = query.gte("game_date", from.toISOString().slice(0, 10)).lte("game_date", date);
   }
-  const { data } = await query.limit(5000);
+  const { data } = await pagedQuery(query, 5000);
 
   const totals = new Map<string, { total: number; days: number; best: number }>();
   for (const row of data ?? []) {

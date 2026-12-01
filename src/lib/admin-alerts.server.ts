@@ -4,6 +4,7 @@
  * Checked every minute from the refresh-news job: cheap reads only. Delivered through
  * notify() (Activity + push, quiet hours apply), path /admin.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import { ADMIN_ALERT_DEFAULTS, cameBack, cleanAdminPrefs, namesLine, type AdminAlertKey, type AdminAlertPrefs } from "./admin-alerts";
 
 const PREFS_KEY = "admin_alerts";
@@ -94,12 +95,11 @@ export async function adminAlertsTick(now = new Date()) {
     const users = [...new Set(sessions.map((s) => s.user_id))].filter((u) => !skip.has(u));
     if (users.length) {
       const freshIds = new Set(sessions.map((s) => s.id));
-      const { data: older } = await conn
+      const { data: older } = await pagedQuery(conn
         .from("user_sessions")
         .select("id, user_id, last_seen_at")
         .in("user_id", users.slice(0, 200))
-        .gte("last_seen_at", new Date(now.getTime() - 3 * 86_400_000).toISOString())
-        .limit(2000);
+        .gte("last_seen_at", new Date(now.getTime() - 3 * 86_400_000).toISOString()), 2000);
       const prev = new Map<string, number>();
       for (const o of (older ?? []) as Array<{ id: string; user_id: string; last_seen_at: string }>) {
         if (freshIds.has(o.id)) continue;
@@ -169,7 +169,7 @@ export async function adminAlertsTick(now = new Date()) {
     const start = new Date(end.getTime() - 86_400_000);
     const range = [start.toISOString(), end.toISOString()] as const;
     const [sessions, signups, leagues] = await Promise.all([
-      conn.from("user_sessions").select("user_id").gte("last_seen_at", range[0]).lt("started_at", range[1]).limit(20000),
+      pagedQuery(conn.from("user_sessions").select("user_id").gte("last_seen_at", range[0]).lt("started_at", range[1]), 20000),
       conn.from("profiles").select("user_id", { count: "exact", head: true }).gte("created_at", range[0]).lt("created_at", range[1]),
       conn.from("leagues").select("id", { count: "exact", head: true }).gte("created_at", range[0]).lt("created_at", range[1]).eq("is_test_league", false),
     ]);

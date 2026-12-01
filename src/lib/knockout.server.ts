@@ -5,6 +5,7 @@
  * Rules are pure in knockout.ts; this file only reads/writes. Football reads
  * the NFL week engine; daily sports read the daily engine (hoops.server.ts).
  */
+import { pagedQuery } from "@/lib/paged-read";
 import { isDailySport, type DailySport } from "./fantasy-sports";
 import { chopPlan, chopZones, pickEliminated, rankForChop, type KnockoutRules } from "./knockout";
 
@@ -325,7 +326,7 @@ async function releaseDailyRoster(leagueId: string, teamId: string, sport: Daily
   const weights = sj && Object.keys(FANTASY_SPORTS[sport].defaultPoints).some((k) => k in sj) ? sj : (FANTASY_SPORTS[sport].defaultPoints as Record<string, number>);
   const start = (hl as { season_start?: string } | null)?.season_start ?? "2000-01-01";
   const pts = new Map<string, number>();
-  const { data: games } = await db.from("fantasy_player_games").select("player_id, stats").eq("sport", sport).gte("game_date", start).in("player_id", ids).limit(10000);
+  const { data: games } = await pagedQuery(db.from("fantasy_player_games").select("player_id, stats").eq("sport", sport).gte("game_date", start).in("player_id", ids), 10000);
   for (const g of (games ?? []) as { player_id: string; stats: Record<string, number> }[]) pts.set(g.player_id, (pts.get(g.player_id) ?? 0) + fantasyPoints(g.stats ?? {}, weights));
   const info = new Map(((ps ?? []) as { id: string; full_name: string; positions: string[] | null; team_code: string | null }[]).map((p) => [p.id, p]));
   const released = ids.map((id) => ({ id, name: info.get(id)?.full_name ?? "Player", position: (info.get(id)?.positions ?? []).join("/"), team: info.get(id)?.team_code ?? "", points: Math.round((pts.get(id) ?? 0) * 10) / 10 })).sort((a, b) => b.points - a.points);

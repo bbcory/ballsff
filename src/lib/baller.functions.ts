@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 import { createServerFn } from "@tanstack/react-start";
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
@@ -332,7 +333,7 @@ export const getBallerAdmin = createServerFn({ method: "GET" })
     const [spend, settings] = await Promise.all([s.monthSpend(db, month), s.ballerSettings(db)]);
     const start = `${month}-01T05:00:00Z`;
     // Counts and costs only — message text is never read here.
-    const { data: rows } = await db.from("baller_messages").select("user_id, mode, rating, cost_micros").eq("role", "assistant").gte("created_at", start).limit(20000);
+    const { data: rows } = await pagedQuery(db.from("baller_messages").select("user_id, mode, rating, cost_micros").eq("role", "assistant").gte("created_at", start), 20000);
     const list = (rows ?? []) as Array<{ user_id: string; mode: string; rating: number | null; cost_micros: number }>;
     const rated = list.filter((r) => r.rating != null);
     const mine = list.filter((r) => r.user_id === context.userId);

@@ -5,6 +5,7 @@
  * can always be replayed exactly as it was, and a bad step can be rolled back.
  */
 
+import { pagedQuery } from "@/lib/paged-read";
 import { DEFAULT_MODEL_PARAMS, type ModelParams } from "./projection-model";
 
 async function admin() {
@@ -51,14 +52,13 @@ function toParams(row: Record<string, unknown>): StoredParams {
  */
 export async function loadParams(season: number, week: number): Promise<Map<string, ModelParams>> {
   const db = await admin();
-  const { data } = await db
+  const { data } = await pagedQuery(db
     .from("projection_model_params")
     .select("*")
     .lte("season", season)
     .eq("accepted", true)
     .order("season", { ascending: true })
-    .order("week", { ascending: true })
-    .limit(2000);
+    .order("week", { ascending: true }), 2000);
 
   const out = new Map<string, ModelParams>();
   for (const raw of data ?? []) {

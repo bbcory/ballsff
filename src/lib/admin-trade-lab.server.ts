@@ -5,6 +5,7 @@
  * blends our projection engine, the public market and real production, all in
  * Big Balls scoring. ranking_board_entries is read ONLY by the gap report.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import { getLeagueSettings } from "./engine.server";
 import { loadPlayerValues, marketValuesByPlayer, normalizeGroup } from "./player-value.server";
 import { qbTradeMultiplier, replacementLevels, starterLines } from "./player-value";
@@ -149,7 +150,7 @@ export async function buildLabBoard(forLeagueId?: string): Promise<LabBoard> {
     marketValuesByPlayer(),
     getStandings(leagueId).catch(() => null),
     db.from("dynasty_pick_assets").select("id, current_team_id, original_team_id, season, round, slot").eq("league_id", leagueId).eq("voided", false).is("used_player_id", null),
-    db.from("weekly_player_rankings").select("player_id, pos_rank, matchup_grade, week").order("week", { ascending: false }).limit(2000),
+    pagedQuery(db.from("weekly_player_rankings").select("player_id, pos_rank, matchup_grade, week").order("week", { ascending: false }), 2000),
   ]);
 
   const ctx = values.context;

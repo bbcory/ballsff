@@ -11,6 +11,7 @@
  * Basketball has no trusted public dynasty feed, so it is our model only:
  * projected per-game fantasy value on the NBA age curve.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import { availability, clampAdjust, regularSeasons, durabilityMultiplier, dynastyAgeMultiplier, dynastyModelValue, dynastyNotes, nbaCurveKey, type DynastyRankRow, type SeasonGames } from "./dynasty-rank";
 import type { LeagueSettings } from "./league-settings";
 import type { PlayerValueInputs } from "./player-value.server";
@@ -134,7 +135,7 @@ export async function nflDynastyBoard(input: { superflex?: boolean; settings?: L
       .in("position", ["QB", "RB", "WR", "TE", "K", "DEF"])
       .order("proj_ppr", { ascending: false, nullsFirst: false })
       .limit(1200),
-    conn.from("dynasty_values").select("player_id, value, sf_value").limit(3000),
+    pagedQuery(conn.from("dynasty_values").select("player_id, value, sf_value"), 3000),
     dynastyAdjustments().catch(() => ({}) as Record<string, number>),
   ]);
   const mkt = new Map<string, number>(

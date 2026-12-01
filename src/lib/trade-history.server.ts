@@ -2,6 +2,7 @@
  * Trade history, retro grades, draft what-if and the one-click ESPN import.
  * Math lives in ./trade-retro.ts; this file only loads facts and writes rows.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import { ESPN_LEAGUE_ID, ESPN_SEASON, PRO_TEAMS } from "./espn.server";
 import { mapEspnTeams } from "./espn-import.server";
 import { getLeagueSettings } from "./engine.server";
@@ -192,7 +193,7 @@ export async function leagueReplacement(leagueId: string, season: number, week: 
 export async function currentRosters(leagueId: string) {
   const db = await admin();
   const out = new Map<string, Set<string>>();
-  const { data } = await db.from("roster_spots").select("team_id, player_id").eq("league_id", leagueId).limit(2000);
+  const { data } = await pagedQuery(db.from("roster_spots").select("team_id, player_id").eq("league_id", leagueId), 2000);
   for (const r of data ?? []) if (r.team_id && r.player_id) (out.get(r.team_id) ?? (out.set(r.team_id, new Set()), out.get(r.team_id)!)).add(r.player_id);
   return out;
 }

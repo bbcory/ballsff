@@ -4,6 +4,7 @@
  * Recycle (spares → Set Points), Moment locks, and the site-admin trade log.
  * Every write runs here with the service role after the caller's id is checked.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import {
   DEFAULT_TRADE_SETTINGS,
   cardsPerSide,
@@ -523,10 +524,10 @@ export async function tradeCenter(db: any, userId: string) {
   for (const sport of ["nfl", "nba"]) {
     const ath = [...new Set(wishes.filter((w) => w.sport === sport).map((w) => w.athlete_id))];
     for (const part of chunks(ath, 100)) {
-      const { data: ps } = await db.from("set_prints").select("id, athlete_id").eq("sport", sport).in("athlete_id", part).limit(5000);
+      const { data: ps } = await pagedQuery(db.from("set_prints").select("id, athlete_id").eq("sport", sport).in("athlete_id", part), 5000);
       const printAth = new Map(((ps ?? []) as any[]).map((p) => [p.id, p.athlete_id]));
       for (const ids of chunks([...printAth.keys()], 200)) {
-        const { data: owned } = await db.from("user_set_cards").select("user_id, print_id, on_block").in("print_id", ids).neq("user_id", userId).limit(10000);
+        const { data: owned } = await pagedQuery(db.from("user_set_cards").select("user_id, print_id, on_block").in("print_id", ids).neq("user_id", userId), 10000);
         for (const o of (owned ?? []) as any[]) {
           for (const w of wishes) {
             if (w.sport !== sport) continue;
@@ -558,7 +559,7 @@ export async function tradeCenter(db: any, userId: string) {
   for (const sport of ["nfl", "nba"]) {
     const ath = myAthletes.filter((k) => k.startsWith(`${sport}:`)).map((k) => k.slice(sport.length + 1));
     for (const part of chunks(ath, 100)) {
-      const { data } = await db.from("card_wishlist").select("user_id, sport, athlete_id, print_id").eq("sport", sport).in("athlete_id", part).neq("user_id", userId).limit(2000);
+      const { data } = await pagedQuery(db.from("card_wishlist").select("user_id, sport, athlete_id, print_id").eq("sport", sport).in("athlete_id", part).neq("user_id", userId), 2000);
       for (const w of (data ?? []) as any[]) othersWants.push({ userId: w.user_id, sport: w.sport, athleteId: String(w.athlete_id), printId: w.print_id ?? null });
     }
   }

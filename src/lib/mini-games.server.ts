@@ -5,6 +5,7 @@
  * graded right/wrong and tracked as accuracy and streaks.
  */
 
+import { pagedQuery } from "@/lib/paged-read";
 import { hasBBScore } from "./bb-score";
 import { listCandidates } from "./daily-picks.server";
 import type { SportKey } from "./sports-config";
@@ -230,7 +231,7 @@ export async function getMiniBoard(sport: SportKey | null): Promise<MiniBoardRow
     .not("result", "eq", "")
     .order("game_date", { ascending: false });
   if (sport) query = query.eq("sport", sport);
-  const { data } = await query.limit(5000);
+  const { data } = await pagedQuery(query, 5000);
 
   const stats = new Map<string, { wins: number; played: number; streak: number; live: boolean }>();
   for (const row of data ?? []) {

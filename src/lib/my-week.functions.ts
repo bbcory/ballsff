@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 import { createServerFn } from "@tanstack/react-start";
 import { queryOptions } from "@tanstack/react-query";
 
@@ -46,7 +47,7 @@ export const getMyWeek = createServerFn({ method: "GET" })
 
     const [prefsR, ledgerR, opensR, stubsR] = await Promise.all([
       context.supabase.from("user_sport_prefs").select("favorite_teams").eq("user_id", userId).maybeSingle(),
-      db.from("predict_ledger").select("amount, ref_type").eq("user_id", userId).gte("created_at", from).lt("created_at", to).limit(5000),
+      pagedQuery(db.from("predict_ledger").select("amount, ref_type").eq("user_id", userId).gte("created_at", from).lt("created_at", to), 5000),
       db.from("pack_opens").select("results").eq("user_id", userId).gte("created_at", from).lt("created_at", to).limit(1000),
       db.from("attendance").select("*").eq("user_id", userId).gte("game_date", window.start).lte("game_date", window.end).order("game_date"),
     ]);
@@ -55,7 +56,7 @@ export const getMyWeek = createServerFn({ method: "GET" })
     const favorites = ((prefsR.data?.favorite_teams ?? {}) as Record<string, string[]>);
     const favSports = Object.keys(favorites).filter((s) => isSportKey(s) && !isEventSport(s) && (favorites[s]?.length ?? 0) > 0);
     const { data: gameRows } = favSports.length
-      ? await db.from("sport_games").select("*").in("sport", favSports).gte("game_date", window.start).lte("game_date", window.end).eq("status", "post").limit(2000)
+      ? await pagedQuery(db.from("sport_games").select("*").in("sport", favSports).gte("game_date", window.start).lte("game_date", window.end).eq("status", "post"), 2000)
       : { data: [] };
     const teams = mw.favoriteResults(((gameRows ?? []) as Record<string, unknown>[]).map((r) => toGame(r)), favorites);
 

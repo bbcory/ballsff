@@ -3,6 +3,7 @@
  * Multiplier Cards and Set Studio. Rolls and writes happen server-side only
  * (packs.server.ts + the 0179 SQL functions). BB Points have no cash value.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -121,7 +122,7 @@ async function openAndScore(context: any, kind: PackKind, open: (hold: Promise<u
     // The "before" XP is read while the pack is being rolled; the pack waits for it only
     // at the very end, right before it's committed, so the two never race.
     const beforeP = (async () => {
-      const { data: owned } = await db.from("user_cards").select("athlete_id").eq("user_id", context.userId).eq("sport", sport).limit(2000);
+      const { data: owned } = await pagedQuery(db.from("user_cards").select("athlete_id").eq("user_id", context.userId).eq("sport", sport), 2000);
       const ownedIds = ((owned ?? []) as any[]).map((r) => String(r.athlete_id));
       return cardXpFor(db, context.userId, sport, ownedIds);
     })();

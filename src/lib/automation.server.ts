@@ -5,6 +5,7 @@
  * win-chance bar is calibrated, and send the admin a daily digest of app errors.
  * Each job is idempotent and works inside a time budget so repeat runs are safe.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { mergeBaseline, projectionDrops } from "./projection-watch";
@@ -71,7 +72,7 @@ export async function runProjectionWatch() {
   const { season, week } = await currentWeek();
 
   const [{ data: rows }, { data: games }, { data: saved }] = await Promise.all([
-    db.from("player_projections_app").select("player_id, points_ppr, team").eq("season", season).eq("week", week).limit(5000),
+    pagedQuery(db.from("player_projections_app").select("player_id, points_ppr, team").eq("season", season).eq("week", week), 5000),
     db.from("nfl_games").select("home_team, away_team, kickoff, status").eq("season", season).eq("week", week),
     raw.from("lab_cache").select("payload").eq("key", WATCH_KEY(season, week)).maybeSingle(),
   ]);
@@ -253,7 +254,7 @@ async function gradeSeason(season: number, week: number): Promise<CallTrackRecor
   const raw = await untyped();
   const { admin: labAdmin, pageAll } = await import("./lab.server");
   const { gradeForecastCall, rateSince, summarizeCalls } = await import("./call-grades");
-  const { data } = await raw.from("forecast_calls").select("call, week, player_id, name, pos, rate_at_call").eq("season", season).lt("week", week).limit(5000);
+  const { data } = await pagedQuery(raw.from("forecast_calls").select("call, week, player_id, name, pos, rate_at_call").eq("season", season).lt("week", week), 5000);
   const calls = (data ?? []) as Array<{ call: "breakout" | "buy_low" | "sell_high"; week: number; player_id: string; name: string; pos: string; rate_at_call: number }>;
   const weekly = await actualPprByWeek(season, [...new Set(calls.map((c) => c.player_id))], labAdmin, pageAll);
   const graded = calls.map((c) => {

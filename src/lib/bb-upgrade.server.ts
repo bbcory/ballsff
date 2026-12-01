@@ -13,6 +13,7 @@
  * State lives in site_settings (bb_upgrade_v2). Runs from the owner's BB Score
  * page and a small slice on every refresh-grading run until it's done.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import {
   BB_SPORTS,
   BB_VERSION,
@@ -249,7 +250,7 @@ async function propagate(db: any, sport: BBSport, next: Map<string, number>, row
     }
     // Card XP.
     if (sport === "nba" || sport === "nfl") {
-      const { data: logs } = await db.from("card_xp_log").select("card_id, external_game_id, bb_score, xp, boosts").eq("sport", sport).in("external_game_id", part).limit(20000);
+      const { data: logs } = await pagedQuery(db.from("card_xp_log").select("card_id, external_game_id, bb_score, xp, boosts").eq("sport", sport).in("external_game_id", part), 20000);
       const list = (logs ?? []) as any[];
       if (list.length) {
         const cardAthlete = new Map<string, string>();

@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 import type { SportKey } from "@/lib/sports-config";
 import type { StatusEntry } from "@/lib/status-board";
 import { injuryByKey, matchInjury } from "@/lib/injury-library";
@@ -14,12 +15,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 export async function recordStints(sport: SportKey, rows: StatusEntry[]) {
   if (!rows.length) return;
   const db = await admin();
-  const { data: open } = await db
+  const { data: open } = await pagedQuery(db
     .from("injury_stints")
     .select("athlete_id, started_on, worst_level")
     .eq("sport", sport)
-    .is("returned_on", null)
-    .limit(3000);
+    .is("returned_on", null), 3000);
   const openBy = new Map((open ?? []).map((o) => [o.athlete_id, o]));
   const seen = new Set<string>();
   const now = new Date().toISOString();
@@ -82,13 +82,12 @@ export async function getInjuryDetail(sport: SportKey, athleteId: string) {
   let stints: Stint[] = [];
   if (entry) {
     const keys = [entry.key, ...(entry.related ?? [])];
-    const { data } = await db
+    const { data } = await pagedQuery(db
       .from("injury_stints")
       .select("*")
       .eq("sport", sport)
       .or(`injury_key.in.(${keys.join(",")}),region.eq.${entry.region}`)
-      .gte("started_on", new Date(Date.now() - 5 * 365 * 86_400_000).toISOString().slice(0, 10))
-      .limit(3000);
+      .gte("started_on", new Date(Date.now() - 5 * 365 * 86_400_000).toISOString().slice(0, 10)), 3000);
     stints = (data ?? []).map((r) => toStint(r as Record<string, unknown>));
   }
   const similar = entry
@@ -159,7 +158,7 @@ async function dailyProduction(db: Awaited<ReturnType<typeof admin>>, sport: "nb
   const { FANTASY_SPORTS, fantasyPoints } = await import("@/lib/fantasy-sports");
   const w = FANTASY_SPORTS[sport].defaultPoints;
   const ids = [...new Set(stints.map((s) => s.athleteId))];
-  const { data } = await db.from("fantasy_player_games").select("player_id, game_date, stats").eq("sport", sport).in("player_id", ids).limit(5000);
+  const { data } = await pagedQuery(db.from("fantasy_player_games").select("player_id, game_date, stats").eq("sport", sport).in("player_id", ids), 5000);
   const by = new Map<string, { d: string; pts: number }[]>();
   for (const r of data ?? []) {
     const list = by.get(String(r.player_id)) ?? [];

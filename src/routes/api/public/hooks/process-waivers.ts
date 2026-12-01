@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
@@ -22,17 +23,15 @@ export const Route = createFileRoute("/api/public/hooks/process-waivers")({
           const started = Date.now();
 
           const ids = new Set<string>();
-          const { data: claims } = await supabaseAdmin
+          const { data: claims } = await pagedQuery(supabaseAdmin
             .from("league_waiver_claims")
             .select("league_id")
-            .eq("status", "pending")
-            .limit(5000);
+            .eq("status", "pending"), 5000);
           for (const c of claims ?? []) ids.add(c.league_id as string);
-          const { data: assets } = await supabaseAdmin
+          const { data: assets } = await pagedQuery(supabaseAdmin
             .from("league_waiver_assets")
             .select("league_id")
-            .lte("waiver_until", new Date().toISOString())
-            .limit(5000);
+            .lte("waiver_until", new Date().toISOString()), 5000);
           for (const a of assets ?? []) ids.add(a.league_id as string);
 
           // Longest since its last run goes first, so no league is starved as the count grows.

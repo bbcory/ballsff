@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 /** Owner-only reads over the user directory and activity log. */
 
 async function db() {
@@ -43,15 +44,14 @@ export async function adminUserList(opts: { search?: string; sort?: string }) {
 
   const [{ data: profiles }, { data: roles }, { data: members }, { data: leagues }, { data: sessions }, { data: events }] =
     await Promise.all([
-      supabase
+      pagedQuery(supabase
         .from("profiles")
-        .select("user_id, username, display_name, avatar_path, created_at, last_seen_at")
-        .limit(2000),
+        .select("user_id, username, display_name, avatar_path, created_at, last_seen_at"), 2000),
       supabase.from("user_roles").select("user_id, role"),
       supabase.from("league_members").select("user_id, league_id, role, status"),
       supabase.from("leagues").select("id, name"),
-      supabase.from("user_sessions").select("user_id, last_seen_at").gte("last_seen_at", daysAgo(30)).limit(20000),
-      supabase.from("user_activity_events").select("user_id").gte("created_at", daysAgo(30)).limit(50000),
+      pagedQuery(supabase.from("user_sessions").select("user_id, last_seen_at").gte("last_seen_at", daysAgo(30)), 20000),
+      pagedQuery(supabase.from("user_activity_events").select("user_id").gte("created_at", daysAgo(30)), 50000),
     ]);
 
   const leagueName = new Map((leagues ?? []).map((l) => [l.id, l.name]));
@@ -195,8 +195,8 @@ export async function adminUserActivity(opts: { userId: string; kind?: string; b
 export async function adminSitePulse() {
   const supabase = await db();
   const [{ data: events }, { data: sessions }, { data: profiles }] = await Promise.all([
-    supabase.from("user_activity_events").select("user_id, name, kind, created_at").gte("created_at", daysAgo(7)).limit(50000),
-    supabase.from("user_sessions").select("user_id, last_seen_at").gte("last_seen_at", daysAgo(7)).limit(20000),
+    pagedQuery(supabase.from("user_activity_events").select("user_id, name, kind, created_at").gte("created_at", daysAgo(7)), 50000),
+    pagedQuery(supabase.from("user_sessions").select("user_id, last_seen_at").gte("last_seen_at", daysAgo(7)), 20000),
     supabase.from("profiles").select("user_id, created_at").gte("created_at", daysAgo(7)),
   ]);
 

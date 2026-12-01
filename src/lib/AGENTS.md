@@ -226,3 +226,4 @@ Jump In stays behind the same gate as the rest of Rebuild; the mode's name in th
 - Learned correction: `topDownCalibration(season, week)` fits stretch/bias per position (`fitTdCalibration`, shrunk by n/(n+150), band 0.85–1.3, ±3) from this version's RAW numbers on up to six finished weeks BEFORE the week. Never fit on the week itself. Payload keeps `raw`, `pos`, `cal`.
 - Diagnostics: `proj-shadow-diag:v1:<season>:<week>` (by-position grades for all four sides + v2's biggest misses), `proj-shadow-status:v1:<season>` (graded / waiting / failed + reason). Shadow grading starts at Week 4 (`SHADOW_FROM_WEEK`).
 - Any read that can pass 1,000 rows must page (paged-read.ts pageAll, stable order). loadFacts and team-strength were silently cut off before Dec 1, 2026.
+- Never write .limit(N) with N > 1000 on a Supabase read: it silently returns 1,000. Use pagedQuery(query, N) or pageAll (paged-read.ts).

@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-college")({
           .select("game_id,kickoff").eq("sport", "ncaaf").lt("kickoff", new Date(now).toISOString())
           .order("kickoff", { ascending: false }).limit(1000);
         if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
-        const { data: done } = await supabaseAdmin.from("weekly_fantasy_stats").select("game_id").eq("sport", "ncaaf").limit(20000);
+        const { data: done } = await pagedQuery(supabaseAdmin.from("weekly_fantasy_stats").select("game_id").eq("sport", "ncaaf"), 20000);
         const have = new Set((done ?? []).map((d) => d.game_id));
         const recent = (games ?? []).filter((g) => g.kickoff && now - Date.parse(g.kickoff) < 36 * 3600e3);
         const missing = (games ?? []).filter((g) => !have.has(g.game_id) && !recent.includes(g));

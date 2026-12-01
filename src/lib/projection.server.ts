@@ -6,6 +6,7 @@
  * the older cached-feed behaviour untouched.
  */
 
+import { pagedQuery } from "@/lib/paged-read";
 import { GRADE_POSITIONS, getGradeTable } from "./matchup-grade.server";
 import {
   STYLE_LABEL,
@@ -342,7 +343,7 @@ export async function gatherWeekInputs(
     const hurt = players.filter((p) => p.injury_status && p.espn_id);
     const served = new Map<string, number>();
     if (hurt.length) {
-      const { data: stints } = await db.from("injury_stints").select("athlete_id, started_on").eq("sport", "nfl").is("returned_on", null).limit(3000);
+      const { data: stints } = await pagedQuery(db.from("injury_stints").select("athlete_id, started_on").eq("sport", "nfl").is("returned_on", null), 3000);
       for (const st of (stints ?? []) as Array<{ athlete_id: string; started_on: string }>) {
         const weeks = Math.floor((Date.now() - Date.parse(st.started_on)) / (7 * 86_400_000));
         if (Number.isFinite(weeks)) served.set(String(st.athlete_id), Math.max(served.get(String(st.athlete_id)) ?? 0, weeks));
@@ -1063,12 +1064,11 @@ export async function checkFactors(season: number, throughWeek: number): Promise
         if (d) replayed[k].push({ actual: real, withFactor: row.points, withoutFactor: row.points - d });
       }
     }
-    const { data: past } = await db
+    const { data: past } = await pagedQuery(db
       .from("player_projections_app")
       .select("player_id, points_ppr, contributions")
       .eq("season", season)
-      .eq("week", week)
-      .limit(5000);
+      .eq("week", week), 5000);
     for (const r of past ?? []) {
       const real = actual.get(r.player_id);
       if (real === undefined) continue;

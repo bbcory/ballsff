@@ -4,6 +4,7 @@
  * and every team's Season Wrapped into league_seasons, pays the finale awards
  * once, and tells the league. Site admins can preview a season in progress.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import { ceremonyOrder, finaleAwards, playoffOutcomes, type CeremonyEntry, type PlayoffGameIn, type SeedIn, type StandingIn } from "./season-finale";
 import { buildSeasonWraps, type FinaleView, type LeagueWrap, type TeamWrap } from "./season-wrap";
 export type { FinaleView };
@@ -201,7 +202,7 @@ export async function finalizeSeasonIfDone(leagueId: string, opts?: { force?: bo
 export async function sweepSeasonFinales(budgetMs = 40_000) {
   const started = Date.now();
   const db = await admin();
-  const { data: leagues } = await db.from("leagues").select("id, league_format").or("league_format.is.null,and(league_format.neq.knockout,league_format.neq.playoff)").limit(2000);
+  const { data: leagues } = await pagedQuery(db.from("leagues").select("id, league_format").or("league_format.is.null,and(league_format.neq.knockout,league_format.neq.playoff)"), 2000);
   const { data: done } = await db.from("league_seasons").select("league_id, season").gte("season", new Date().getUTCFullYear() - 1);
   const have = new Set(((done ?? []) as any[]).map((r) => r.league_id));
   let finalized = 0, checked = 0;

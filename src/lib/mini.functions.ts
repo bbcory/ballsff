@@ -5,6 +5,7 @@
  * the database engine. Entry fees and payouts always write a ledger row.
  */
 
+import { pagedQuery } from "@/lib/paged-read";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SportKey } from "./sports-config";
@@ -306,13 +307,12 @@ export const getMiniBoard = createServerFn({ method: "GET" })
     if (!ids.includes(context.userId)) ids.push(context.userId);
 
     const since = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
-    const { data: runs } = await db
+    const { data: runs } = await pagedQuery(db
       .from("predict_mini_runs")
       .select("user_id, pts_delta, status")
       .in("user_id", ids)
       .gte("run_date", since)
-      .eq("status", "graded")
-      .limit(2000);
+      .eq("status", "graded"), 2000);
 
     const tally = new Map<string, { net: number; entries: number }>();
     for (const r of runs ?? []) {

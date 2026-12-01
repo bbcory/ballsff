@@ -3,6 +3,7 @@
  * snake draft, daily lineups with tip-off locks, weekly points/category
  * matchups, standings, free agency and trades.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import type { TopStarter } from "./lineup.server";
 import { winChance } from "./win-probability";
 import { espnJson } from "./espn-http.server";
@@ -3027,7 +3028,7 @@ export async function logDailyProjections(sport: DailySport) {
     saved += Math.min(500, rows.length - i);
   }
   // Grade: logged days before today (and today's finished games) against final box scores.
-  const { data: open } = await conn.from("daily_projection_log").select("game_date,player_id,pos_group,proj,base").eq("sport", sport).is("played", null).lte("game_date", today).limit(5000);
+  const { data: open } = await pagedQuery(conn.from("daily_projection_log").select("game_date,player_id,pos_group,proj,base").eq("sport", sport).is("played", null).lte("game_date", today), 5000);
   const pending = (open ?? []) as { game_date: string; player_id: string; pos_group: string; proj: number; base: number | null }[];
   const byDay = new Map<string, typeof pending>();
   for (const r of pending) (byDay.get(r.game_date) ?? byDay.set(r.game_date, []).get(r.game_date)!).push(r);

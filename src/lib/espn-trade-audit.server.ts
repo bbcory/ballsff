@@ -6,6 +6,7 @@
  * earlier seasons into league_history_trades. Hand-entered trades go the same
  * way. Every write clears the lore cache.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import { activityFilter, auditTrades, mergeTrades, pairsOf, parseActivity, parseTransactions, rosterTrades, TRANSACTION_FILTER, type AppTrade, type EspnTrade, type Move } from "./espn-trade-audit";
 import { historyJson, historySource } from "./espn-history.server";
 import { historyUrl, type HistorySource } from "./espn-history";
@@ -108,7 +109,7 @@ async function playerNames(a: Db, leagueId: string, ids: string[]) {
     for (const p of data ?? []) out.set(String(p.espn_id), { name: p.full_name, pos: p.position ?? "" });
     const missing = part.filter((id) => !out.has(id));
     if (missing.length) {
-      const { data: h } = await a.from("league_history_rosters").select("player_espn_id, player_name, position").eq("league_id", leagueId).in("player_espn_id", missing).limit(2000);
+      const { data: h } = await pagedQuery(a.from("league_history_rosters").select("player_espn_id, player_name, position").eq("league_id", leagueId).in("player_espn_id", missing), 2000);
       for (const r of h ?? []) if (!out.has(String(r.player_espn_id))) out.set(String(r.player_espn_id), { name: r.player_name || `Player ${r.player_espn_id}`, pos: r.position ?? "" });
     }
   }

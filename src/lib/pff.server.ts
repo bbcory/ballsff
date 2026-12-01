@@ -6,6 +6,7 @@
  * through the nflverse player map, never by name. Budget: 100 reads/min per
  * account, so only the background job calls PFF — never a page view.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import { canonicalTeamCode } from "./nfl-team-codes";
 import type { Json } from "@/integrations/supabase/types";
 import type { PffSeason, PffWeek, PffTeamWeek } from "./pff-model";
@@ -171,7 +172,7 @@ export async function rebuildPffCache(league: "nfl" | "ncaa", season: number): P
     }
     if ((data ?? []).length < 1000) break;
   }
-  const { data: tw } = await db.from("pff_team_weekly").select("week, team, stats").eq("league", league).eq("season", season).limit(5000);
+  const { data: tw } = await pagedQuery(db.from("pff_team_weekly").select("week, team, stats").eq("league", league).eq("season", season), 5000);
   for (const r of tw ?? []) (out.teams[r.team] ??= {})[String(r.week)] = r.stats as unknown as PffTeamWeek;
   await db.from("pff_season_cache").upsert({ league, season, data: out as unknown as Json, updated_at: new Date().toISOString() }, { onConflict: "league,season" });
   return Object.keys(out.players).length;
@@ -189,7 +190,7 @@ export async function readPffSeason(league: "nfl" | "ncaa", season: number): Pro
  */
 export async function syncPff(league: "nfl" | "ncaa", season: number, lastFinished: number, maxWeeks = 3) {
   const db = await admin();
-  const { data } = await db.from("pff_team_weekly").select("week").eq("league", league).eq("season", season).limit(5000);
+  const { data } = await pagedQuery(db.from("pff_team_weekly").select("week").eq("league", league).eq("season", season), 5000);
   const have = new Set((data ?? []).map((r) => r.week));
   const todo = [lastFinished, ...Array.from({ length: lastFinished }, (_, i) => i + 1).filter((w) => !have.has(w))]
     .filter((w, i, a) => w >= 1 && a.indexOf(w) === i).slice(0, maxWeeks);

@@ -4,6 +4,7 @@
  * moment_claim) so prices, mint numbers and copy numbers are decided in one
  * locked transaction. BB Points have no cash value; nothing here is random.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -335,8 +336,8 @@ async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[
 async function loadCardPay(db: any, userId: string): Promise<{ last: Map<string, { amount: number; at: string }>; summary: LockerPay }> {
   const { etDay, dayBefore, normalizeCardPay } = await import("./card-pay");
   const [{ data }, { data: cfg }] = await Promise.all([
-    db.from("predict_ledger").select("amount, ref_id, created_at").eq("user_id", userId).eq("reason", "card_pay")
-      .gte("created_at", new Date(Date.now() - 8 * 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(2000),
+    pagedQuery(db.from("predict_ledger").select("amount, ref_id, created_at").eq("user_id", userId).eq("reason", "card_pay")
+      .gte("created_at", new Date(Date.now() - 8 * 86_400_000).toISOString()).order("created_at", { ascending: false }), 2000),
     db.from("site_settings").select("value").eq("key", "card_pay").maybeSingle(),
   ]);
   const settings = normalizeCardPay(cfg?.value);

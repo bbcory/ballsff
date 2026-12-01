@@ -6,6 +6,7 @@
  * every market we offer is one we can settle without guesswork.
  */
 
+import { pagedQuery } from "@/lib/paged-read";
 import { sportConfig, type SportKey } from "./sports-config";
 import { getSportGameRow, type SportGame } from "./sports-scores.server";
 
@@ -252,12 +253,11 @@ function overUnderResult(actual: number, line: number, selection: string) {
 /** Settle every pending pick on games that have finished. */
 export async function gradePredictions(limitGames = 40) {
   const db = await admin();
-  const { data: pending } = await db
+  const { data: pending } = await pagedQuery(db
     .from("game_predictions")
     .select("id, sport, external_game_id, kind, prop_key, selection, line")
     .eq("result", "pending")
-    .neq("kind", "live")
-    .limit(2000);
+    .neq("kind", "live"), 2000);
   if (!pending?.length) return { graded: 0 };
 
   const keys = Array.from(new Set(pending.map((p) => `${p.sport}|${p.external_game_id}`))).slice(0, limitGames);
@@ -379,7 +379,7 @@ export async function getLeaderboard(sport: string | null, limit = 50): Promise<
   const db = await admin();
   let q = db.from("game_predictions").select("user_id, result").neq("result", "pending").neq("result", "push");
   if (sport) q = q.eq("sport", sport);
-  const { data } = await q.limit(20000);
+  const { data } = await pagedQuery(q, 20000);
 
   const by = new Map<string, { correct: number; decided: number }>();
   for (const row of (data ?? []) as Array<{ user_id: string; result: string }>) {

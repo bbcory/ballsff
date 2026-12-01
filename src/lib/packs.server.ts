@@ -6,6 +6,7 @@
  * Rolls use crypto randomness from the same odds table the app shows. Players
  * are matched by athlete ID, never names.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import {
   BOUGHT_PACKS_PER_DAY,
   CRAFT_COST,
@@ -266,7 +267,7 @@ export async function poolFor(db: any, kind: PackKind, _set: CardSetInfo, day: s
   if (target && target.type !== "regular") {
     let q = base().gte("game_date", from).lte("game_date", day).gte("bb_score", FINISH_POOL_MIN.base);
     q = target.type === "team" ? q.eq("team_code", target.value.toUpperCase()) : q.eq("athlete_id", target.value);
-    const { data } = await q.order("game_date", { ascending: false }).limit(2000);
+    const { data } = await pagedQuery(q.order("game_date", { ascending: false }), 2000);
     const games = ((data ?? []) as any[]).map(toRow).filter((g) => (allowed.size === 0 || allowed.has(g.gameId)) && positionInPack(kind, g.position));
     let mq = db.from("card_moments")
       .select("id, athlete_id, athlete_name, team_code, position, external_game_id, game_date, bb_score, stat_line, pack_copies, pack_pulled")
@@ -501,7 +502,7 @@ async function opensToday(db: any, userId: string, day: string): Promise<OpenCou
 async function soldOutNumbered(db: any, setId: string, sport: CardSport, ready: boolean) {
   let q = db.from("set_prints").select("finish, external_game_id, athlete_id, pulled, print_run").eq("set_id", setId).eq("sport", sport).in("finish", ["ice", "glass", "nebula", "goldfoil", "molten", "super", "black"]);
   if (ready) q = q.eq("card_type", "base");
-  const { data } = await q.limit(5000);
+  const { data } = await pagedQuery(q, 5000);
   return new Set(((data ?? []) as any[]).filter((r) => Number(r.pulled) >= Number(r.print_run ?? PRINT_RUN[r.finish as Finish] ?? 50)).map((r) => `${r.finish}:${r.external_game_id}:${r.athlete_id}`));
 }
 
@@ -783,12 +784,11 @@ export function toSetCard(
 /** Every Set Card one person owns, newest first. */
 export async function loadSetCards(db: any, userId: string, sets?: CardSetInfo[]): Promise<SetCardView[]> {
   const trading = await tradingReady(db);
-  const { data: owned } = await db
+  const { data: owned } = await pagedQuery(db
     .from("user_set_cards")
     .select(trading ? "id, print_id, serial, source, acquired_at, locked_at, on_block, trades, origin_user_id" : "id, print_id, serial, source, acquired_at")
     .eq("user_id", userId)
-    .order("acquired_at", { ascending: false })
-    .limit(5000);
+    .order("acquired_at", { ascending: false }), 5000);
   const rows = (owned ?? []) as any[];
   if (!rows.length) return [];
   const prints = new Map<string, any>();
@@ -853,7 +853,7 @@ export async function collectionXpFor(db: any, sport: CardSport, pairs: Array<{ 
   const athletes = new Set(pairs.map((p) => p.athlete_id));
   for (const part of chunks(users, 100)) {
     const trading = await tradingReady(db);
-    const { data: owned } = await db.from("user_set_cards").select(trading ? "user_id, print_id, locked_at" : "user_id, print_id").in("user_id", part).limit(50000);
+    const { data: owned } = await pagedQuery(db.from("user_set_cards").select(trading ? "user_id, print_id, locked_at" : "user_id, print_id").in("user_id", part), 50000);
     // Each card counts once per person (spares don't stack); a Moment only once it's locked in.
     const seen = new Map<string, any>();
     for (const r of (owned ?? []) as any[]) {
@@ -1593,7 +1593,7 @@ export async function markMultipliersUsed(db: any, entries: string[]) {
 
 /** Pull rates over recent packs vs the published odds (Site Admin check). */
 export async function packAudit(db: any) {
-  const { data } = await db.from("pack_opens").select("results, created_at").order("created_at", { ascending: false }).limit(5000);
+  const { data } = await pagedQuery(db.from("pack_opens").select("results, created_at").order("created_at", { ascending: false }), 5000);
   const zero = () => Object.fromEntries(FINISHES.map((f) => [f, 0])) as Record<Finish, number>;
   const counts = zero();
   const rolled = zero();

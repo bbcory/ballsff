@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 import { sportConfig, type SportKey } from "@/lib/sports-config";
 import { matchInjury } from "@/lib/injury-library";
 import { recoveryRange, type Stint } from "@/lib/injury-cases";
@@ -44,9 +45,9 @@ async function build(sport: SportKey, rows: StatusEntry[]) {
   const [market, games, openRes, histRes, backRes] = await Promise.all([
     readMarketRoster(sport).catch(() => null),
     nextGames(sport).catch(() => ({})),
-    db.from("injury_stints").select("athlete_id, started_on").eq("sport", sport).is("returned_on", null).limit(4000),
+    pagedQuery(db.from("injury_stints").select("athlete_id, started_on").eq("sport", sport).is("returned_on", null), 4000),
     keys.length
-      ? db.from("injury_stints").select("*").eq("sport", sport).in("injury_key", keys).gte("started_on", since5).limit(8000)
+      ? pagedQuery(db.from("injury_stints").select("*").eq("sport", sport).in("injury_key", keys).gte("started_on", since5), 8000)
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
     db.from("injury_stints").select("athlete_id, name, position, team_code, started_on, returned_on, worst_level").eq("sport", sport).gte("returned_on", recent).eq("worst_level", "out").limit(400),
   ]);
@@ -67,7 +68,7 @@ async function build(sport: SportKey, rows: StatusEntry[]) {
     }
     const teams = [...new Set([...proj.values()].map((p) => p.team))];
     if (teams.length) {
-      const { data } = await db.from("nfl_players").select("full_name, proj_ppr, nfl_team, position, espn_id, injury_status").in("nfl_team", teams).eq("is_active", true).in("position", ["QB", "RB", "WR", "TE"]).gt("proj_ppr", 0).limit(3000);
+      const { data } = await pagedQuery(db.from("nfl_players").select("full_name, proj_ppr, nfl_team, position, espn_id, injury_status").in("nfl_team", teams).eq("is_active", true).in("position", ["QB", "RB", "WR", "TE"]).gt("proj_ppr", 0), 3000);
       const hurt = new Set(ids);
       for (const p of (data ?? []).sort((a, b) => b.proj_ppr - a.proj_ppr)) {
         if (p.espn_id && hurt.has(p.espn_id)) continue;

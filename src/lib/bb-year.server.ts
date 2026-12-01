@@ -3,6 +3,7 @@
  * BB Level, packs and the best pull, games you went to, Live Picks, brackets
  * and fantasy titles for one calendar year. Read-only over existing tables.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import { summarizePacks, summarizePoints } from "./my-week";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -49,7 +50,7 @@ export async function getBbYear(userId: string, year: number): Promise<BbYear> {
   const [ledger, opens, stubsR, picks, lvl, teams] = await Promise.all([
     pageAll((a, b) => db.from("predict_ledger").select("amount, ref_type, created_at").eq("user_id", userId).gte("created_at", from).lt("created_at", to).order("created_at").range(a, b)),
     pageAll((a, b) => db.from("pack_opens").select("results").eq("user_id", userId).gte("created_at", from).lt("created_at", to).range(a, b), 5000),
-    db.from("attendance").select("sport, home_team, away_team, home_score, away_score, side, game_date, status").eq("user_id", userId).gte("game_date", `${year}-01-01`).lte("game_date", `${year}-12-31`).order("game_date").limit(2000),
+    pagedQuery(db.from("attendance").select("sport, home_team, away_team, home_score, away_score, side, game_date, status").eq("user_id", userId).gte("game_date", `${year}-01-01`).lte("game_date", `${year}-12-31`).order("game_date"), 2000),
     pageAll((a, b) => db.from("live_picks").select("status").eq("user_id", userId).gte("created_at", from).lt("created_at", to).range(a, b), 10000),
     import("./points.server").then((p) => p.levelInfoFor(db, userId)).catch(() => null),
     db.from("teams_v2").select("id, league_id").eq("owner_user_id", userId),

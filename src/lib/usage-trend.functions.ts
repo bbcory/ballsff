@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 import { createServerFn } from "@tanstack/react-start";
 
 export interface UsagePoint {
@@ -33,7 +34,7 @@ export const getUsageTrend = createServerFn({ method: "GET" })
     const teams = [...new Set(rows.map((r) => r.team).filter((t): t is string => !!t))];
     const carries = new Map<string, number>();
     if (teams.length) {
-      const { data: team } = await db.from("nfl_advanced_weekly").select("team, week, carries").eq("season", season).in("team", teams).limit(5000);
+      const { data: team } = await pagedQuery(db.from("nfl_advanced_weekly").select("team, week, carries").eq("season", season).in("team", teams), 5000);
       for (const r of team ?? []) carries.set(`${r.team}|${r.week}`, (carries.get(`${r.team}|${r.week}`) ?? 0) + Number(r.carries ?? 0));
     }
     const { data: extra } = await db.from("lab_usage_extra").select(`p:players->${data.espnId}`).eq("season", season).maybeSingle();

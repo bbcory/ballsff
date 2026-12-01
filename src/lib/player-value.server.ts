@@ -4,6 +4,7 @@
  * level, and the cached public market values used only as a sanity check.
  */
 
+import { pagedQuery } from "@/lib/paged-read";
 import type { LeagueSettings } from "./league-settings";
 import { scoreStatLine, type StatLine, scoreProjection } from "./scoring";
 import { db } from "./session.server";
@@ -445,11 +446,10 @@ export async function refreshMarketValues(): Promise<{ saved: number; error?: st
 /** Cached market position ranks by player id. Empty when never fetched. */
 export async function marketPositionRanks(): Promise<Map<string, number>> {
   const supabase = await db();
-  const { data } = await supabase
+  const { data } = await pagedQuery(supabase
     .from("market_values")
     .select("player_id, position_rank")
-    .not("player_id", "is", null)
-    .limit(2000);
+    .not("player_id", "is", null), 2000);
   const out = new Map<string, number>();
   for (const row of (data ?? []) as { player_id: string | null; position_rank: number | null }[]) {
     if (row.player_id && row.position_rank) out.set(row.player_id, row.position_rank);

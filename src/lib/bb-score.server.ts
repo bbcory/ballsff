@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 import { isHoops, isBaseball } from "@/lib/sports-config";
 /**
  * BB Score harvesting.
@@ -511,13 +512,12 @@ export async function harvestSlate(sport: SportKey, date: string, limit = 12) {
 
   // Live games and finals without final grades go first, so a 15-game night never leaves
   // the same few games ungraded; already-final games refresh with whatever room is left.
-  const { data: done } = await db
+  const { data: done } = await pagedQuery(db
     .from("player_game_scores")
     .select("external_game_id")
     .eq("sport", sport)
     .eq("game_date", date)
-    .eq("is_final", true)
-    .limit(5000);
+    .eq("is_final", true), 5000);
   const finalGraded = new Set((done ?? []).map((r) => String(r.external_game_id)));
   // Finals that already have final grades are done — re-grading them every run
   // rewrote the same rows all night. (BB Score upgrades re-grade history separately.)

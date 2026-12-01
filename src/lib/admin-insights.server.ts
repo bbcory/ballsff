@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 /** Site-admin insight rollups: totals and trends only, never message contents. */
 
 async function db() {
@@ -92,8 +93,8 @@ export async function adminOverview() {
     pageAll<{ user_id: string; last_seen_at: string }>((f) =>
       s.from("user_sessions").select("user_id, last_seen_at").gte("last_seen_at", daysAgo(30)).range(f, f + 999),
     ),
-    s.from("profiles").select("user_id, created_at, last_seen_at").limit(5000),
-    s.from("game_alert_log").select("status").gte("created_at", daysAgo(7)).limit(20000),
+    pagedQuery(s.from("profiles").select("user_id, created_at, last_seen_at"), 5000),
+    pagedQuery(s.from("game_alert_log").select("status").gte("created_at", daysAgo(7)), 20000),
     s.from("job_locks").select("job, last_run_at, last_result, locked_until"),
     s.from("content_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
   ]);
@@ -164,7 +165,7 @@ export async function adminEngagement() {
         .gte("created_at", daysAgo(30))
         .range(f, f + 999),
     ),
-    s.from("profiles").select("user_id, created_at, last_seen_at").limit(5000),
+    pagedQuery(s.from("profiles").select("user_id, created_at, last_seen_at"), 5000),
     s.from("leagues").select("id, sport"),
   ]);
 
@@ -230,10 +231,10 @@ type PrefRow = Record<string, unknown> & { user_id: string };
 export async function adminNotifications() {
   const s = await db();
   const [prefs, tokens, profiles, alertLog] = await Promise.all([
-    s.from("notification_preferences").select("*").limit(5000),
+    pagedQuery(s.from("notification_preferences").select("*"), 5000),
     s.from("push_device_tokens").select("user_id, platform"),
-    s.from("profiles").select("user_id").limit(5000),
-    s.from("game_alert_log").select("kind, sport, status, sent_count").gte("created_at", daysAgo(7)).limit(20000),
+    pagedQuery(s.from("profiles").select("user_id"), 5000),
+    pagedQuery(s.from("game_alert_log").select("kind, sport, status, sent_count").gte("created_at", daysAgo(7)), 20000),
   ]);
   const rows = (prefs.data ?? []) as unknown as PrefRow[];
   const types = NOTIFICATION_TYPES.map((t) => {
@@ -290,12 +291,12 @@ export async function adminNotificationUsers(key: string, on: boolean) {
 export async function adminPeopleExtras() {
   const s = await db();
   const [profiles, sessions, tokens, prefs, events, sportPrefs] = await Promise.all([
-    s.from("profiles").select("user_id, last_seen_at, preferred_sports").limit(5000),
+    pagedQuery(s.from("profiles").select("user_id, last_seen_at, preferred_sports"), 5000),
     pageAll<{ user_id: string; platform: string | null; user_agent: string | null; last_seen_at: string }>((f) =>
       s.from("user_sessions").select("user_id, platform, user_agent, last_seen_at").gte("last_seen_at", daysAgo(60)).order("last_seen_at", { ascending: false }).range(f, f + 999),
     ),
     s.from("push_device_tokens").select("user_id"),
-    s.from("notification_preferences").select("user_id, push_enabled").limit(5000),
+    pagedQuery(s.from("notification_preferences").select("user_id, push_enabled"), 5000),
     pageAll<{ user_id: string }>((f) => s.from("user_activity_events").select("user_id").gte("created_at", daysAgo(7)).range(f, f + 999)),
     s.from("user_sport_prefs").select("user_id, sport_order"),
   ]);
@@ -347,10 +348,10 @@ export async function adminLeagueActivity() {
   const [leagues, members, tx, chat, drafts, profiles] = await Promise.all([
     s.from("leagues").select("id, name, sport, status, is_test_league, created_by, created_at"),
     s.from("league_members").select("league_id, user_id, role, status"),
-    s.from("league_transactions").select("league_id, kind").gte("created_at", since).limit(20000),
+    pagedQuery(s.from("league_transactions").select("league_id, kind").gte("created_at", since), 20000),
     pageAll<{ league_id: string | null }>((f) => s.from("chat_messages").select("league_id").gte("created_at", since).range(f, f + 999)),
     s.from("drafts").select("league_id, status"),
-    s.from("profiles").select("user_id, display_name, username").limit(5000),
+    pagedQuery(s.from("profiles").select("user_id, display_name, username"), 5000),
   ]);
   const name = new Map((profiles.data ?? []).map((p) => [p.user_id, p.display_name || p.username || "Member"]));
   const count = <T,>(rows: T[], key: (r: T) => string | null) => {
@@ -460,7 +461,7 @@ export async function adminDataHealth() {
   // Missing values in the Lab pool (PPR), top players only.
   const { buildPool } = await import("./lab.server");
   const pool = await buildPool({});
-  const { data: usageRows } = await s.from("nfl_advanced_weekly").select("player_id").eq("season", pool.season).limit(20000);
+  const { data: usageRows } = await pagedQuery(s.from("nfl_advanced_weekly").select("player_id").eq("season", pool.season), 20000);
   const withUsage = new Set((usageRows ?? []).map((r) => r.player_id));
   const top = pool.players.filter((p) => ["QB", "RB", "WR", "TE"].includes(p.pos)).slice(0, 300);
   const missing = top.flatMap((p) => {

@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 import type { LabDaily, LabDailyPlayer, LabDailySport } from "./lab-daily";
 
 const cache = new Map<string, { at: number; data: LabDaily }>();
@@ -64,7 +65,7 @@ export async function getLabDaily(sport: LabDailySport, leagueId: string | null 
     const chunk = ids.slice(i, i + 200);
     const [tp, lg] = await Promise.all([
       db.from("fantasy_players").select("id, team_id").eq("sport", sport).in("id", chunk),
-      db.from("fantasy_player_games").select("player_id, game_date, stats").eq("sport", sport).in("player_id", chunk).gte("game_date", since).limit(10000),
+      pagedQuery(db.from("fantasy_player_games").select("player_id, game_date, stats").eq("sport", sport).in("player_id", chunk).gte("game_date", since), 10000),
     ]);
     for (const t of tp.data ?? []) if (t.team_id) teamIds.set(String(t.id), String(t.team_id));
     for (const g of lg.data ?? []) {
@@ -159,7 +160,7 @@ async function appRosteredShare(db: any, sport: LabDailySport) {
   const ids = ((leagues ?? []) as { id: string }[]).map((l) => l.id);
   const out = new Map<string, number>();
   if (!ids.length) return out;
-  const { data } = await db.from("fantasy_rosters").select("player_id, league_id").in("league_id", ids).limit(20000);
+  const { data } = await pagedQuery(db.from("fantasy_rosters").select("player_id, league_id").in("league_id", ids), 20000);
   const count = new Map<string, Set<string>>();
   for (const r of (data ?? []) as { player_id: string; league_id: string }[]) (count.get(r.player_id) ?? count.set(r.player_id, new Set()).get(r.player_id)!).add(r.league_id);
   for (const [id, set] of count) out.set(id, Math.round((set.size / ids.length) * 1000) / 10);
@@ -251,7 +252,7 @@ async function scheduleExtras(db: any, pool: import("./hoops.server").HoopsPlaye
   }
   const poByTeam: Record<string, number> = {};
   if (pFrom && pTo) {
-    const { data: pg } = await db.from("hoops_game_times").select("home_code, away_code").eq("sport", sport).gte("game_date", pFrom).lte("game_date", pTo).limit(3000);
+    const { data: pg } = await pagedQuery(db.from("hoops_game_times").select("home_code, away_code").eq("sport", sport).gte("game_date", pFrom).lte("game_date", pTo), 3000);
     for (const g of (pg ?? []) as any[]) { poByTeam[g.home_code] = (poByTeam[g.home_code] ?? 0) + 1; poByTeam[g.away_code] = (poByTeam[g.away_code] ?? 0) + 1; }
   }
   return { schedule, dvp, outByTeam, today, playoffs: { from: pFrom || null, to: pTo || null, label, byTeam: poByTeam } };

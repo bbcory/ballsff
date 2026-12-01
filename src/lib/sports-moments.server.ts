@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 import { scopeCompetition } from "@/lib/college-divisions";
 import type { SportKey } from "./sports-config";
 import {
@@ -132,7 +133,7 @@ export async function detectSportMoments(sport: SportKey, dates: string[], compe
   const gameMap = new Map(games.map((g) => [String(g.external_id), g]));
   const [{ data: plays }, { data: scores }] = await Promise.all([
     db.from("game_plays").select("*").eq("sport", sport).eq("competition", scopeCompetition(sport, competition)).in("external_game_id", gameIds).order("sequence", { ascending: false }).limit(1500),
-    db.from("player_game_scores").select("*").eq("sport", sport).in("external_game_id", gameIds).limit(5000),
+    pagedQuery(db.from("player_game_scores").select("*").eq("sport", sport).in("external_game_id", gameIds), 5000),
   ]);
   const candidates: MomentCandidate[] = [];
   const playSnapshots = [] as Parameters<typeof evaluatePlaySequenceMoments>[0];

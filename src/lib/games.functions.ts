@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 import { createServerFn } from "@tanstack/react-start";
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
@@ -247,7 +248,7 @@ export const getLeaderboard = createServerFn({ method: "GET" })
     if (data.period === "today") q = q.eq("mode", "daily").eq("day", day);
     else if (data.period === "week") q = q.eq("mode", "daily").gte("day", gs.easternToday(Date.now() - 6 * 86_400_000));
     if (members) q = q.in("user_id", members.slice(0, 200));
-    const { data: rows } = await q.order("score", { ascending: false }).limit(2000);
+    const { data: rows } = await pagedQuery(q.order("score", { ascending: false }), 2000);
     const best = new Map<string, { score: number; line: string }>();
     for (const r of (rows ?? []) as any[]) {
       const id = String(r.user_id);
@@ -281,7 +282,7 @@ export const getGridRarity = createServerFn({ method: "GET" })
     const gs = await import("./games.server");
     const db = await gs.gamesAdmin();
     const { PACK_VERSION } = await import("./games/pack");
-    const { data: rows } = await db.from("games_grid_answers").select("cell, player, n").eq("day", data.day).eq("sport", data.sport).eq("pack_version", PACK_VERSION).limit(5000);
+    const { data: rows } = await pagedQuery(db.from("games_grid_answers").select("cell, player, n").eq("day", data.day).eq("sport", data.sport).eq("pack_version", PACK_VERSION), 5000);
     const cells: Record<string, Record<string, number>> = {};
     const totals: Record<string, number> = {};
     for (const r of (rows ?? []) as any[]) {

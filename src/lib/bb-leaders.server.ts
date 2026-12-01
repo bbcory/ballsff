@@ -3,6 +3,7 @@
  * averages, over a season, a rolling window, or everything we have stored.
  */
 
+import { pagedQuery } from "@/lib/paged-read";
 import { hasBBScore, type BBSport } from "./bb-score";
 import { easternDayKey, type SportKey } from "./sports-config";
 import { minGamesFor, type LeaderMode, type LeaderRange, type LeaderRow } from "./bb-leaders";
@@ -129,7 +130,7 @@ export async function listLeaders(q: LeaderQuery) {
   // Position chips come from a light sample of the same window.
   let posQuery = db.from("player_game_scores").select("position").eq("sport", sport);
   if (from) posQuery = posQuery.gte("game_date", from);
-  const { data: posRows } = await posQuery.order("game_date", { ascending: false }).limit(2000);
+  const { data: posRows } = await pagedQuery(posQuery.order("game_date", { ascending: false }), 2000);
   const positions = [...new Set((posRows ?? []).map((r) => String(r.position ?? "")).filter(Boolean))].sort();
 
   return { rows, positions, minGames };

@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 import type { DailySport } from "./fantasy-sports";
 
 /**
@@ -118,7 +119,7 @@ export async function myLeagueOwners(userId: string, sport: "nfl" | DailySport =
     const { week } = await currentWeek();
     const [{ data: games }, { data: spots }] = await Promise.all([
       db.from("schedule_matchups").select("home_team_id, away_team_id").in("league_id", ids).eq("week", week),
-      db.from("roster_spots").select("team_id, nfl_players(espn_id)").in("league_id", ids).limit(5000),
+      pagedQuery(db.from("roster_spots").select("team_id, nfl_players(espn_id)").in("league_id", ids), 5000),
     ]);
     for (const g of games ?? []) pair(g.home_team_id as string | null, g.away_team_id as string | null);
     for (const r of spots ?? []) {
@@ -138,7 +139,7 @@ export async function myLeagueOwners(userId: string, sport: "nfl" | DailySport =
   }));
   const allTeams = [...teamName.keys()];
   for (let i = 0; i < allTeams.length; i += 300) {
-    const { data: rows } = await db.from("fantasy_rosters").select("team_id, player_id").in("team_id", allTeams.slice(i, i + 300)).limit(5000);
+    const { data: rows } = await pagedQuery(db.from("fantasy_rosters").select("team_id, player_id").in("team_id", allTeams.slice(i, i + 300)), 5000);
     // College Team Offense entries ("T…") aren't athletes.
     for (const r of rows ?? []) if (!String(r.player_id).startsWith("T")) push(String(r.player_id), r.team_id as string);
   }

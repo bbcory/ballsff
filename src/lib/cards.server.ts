@@ -10,6 +10,7 @@
  * - Multiplier Cards placed on a card add bonus XP to its next logged game.
  * Both run from the refresh-grading hook right after BB Scores are harvested.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import {
   CARD_SPORTS,
   MOMENT_CAP,
@@ -74,13 +75,12 @@ export async function awardCardXp(dates: string[]) {
   const db = await admin();
   const out: Record<string, number> = {};
   for (const sport of CARD_SPORTS) {
-    const { data: scoreData } = await db
+    const { data: scoreData } = await pagedQuery(db
       .from("player_game_scores")
       .select("athlete_id, external_game_id, game_date, bb_score, stat_line")
       .eq("sport", sport)
       .eq("is_final", true)
-      .in("game_date", dates)
-      .limit(4000);
+      .in("game_date", dates), 4000);
     const scores = (scoreData ?? []) as ScoreRow[];
     if (!scores.length) continue;
 
@@ -414,7 +414,7 @@ export async function dropMoments(dates: string[], now = new Date()) {
       const finals = new Map(games.filter((g) => g.status === "post").map((g) => [g.external_id, g]));
       // Wait until every final game has its BB Scores stored, so no big night is missed.
       if (finals.size) {
-        const { data: graded } = await db.from("player_game_scores").select("external_game_id").eq("sport", sport).eq("game_date", date).eq("is_final", true).limit(5000);
+        const { data: graded } = await pagedQuery(db.from("player_game_scores").select("external_game_id").eq("sport", sport).eq("game_date", date).eq("is_final", true), 5000);
         const gradedGames = new Set(((graded ?? []) as Array<{ external_game_id: string }>).map((r) => r.external_game_id));
         const missing = [...finals.keys()].some((id) => !gradedGames.has(id));
         const overdue = now.getTime() > Date.parse(`${date}T12:00:00Z`) + 36 * 3_600_000;
@@ -527,7 +527,7 @@ async function notifyDrops(db: any, sport: CardSport, created: Array<{ id: strin
   if (!created.length) return;
   const { notify } = await import("./notify.server");
   for (const m of created) {
-    const { data: owners } = await db.from("user_cards").select("user_id").eq("sport", sport).eq("athlete_id", m.athlete_id).limit(5000);
+    const { data: owners } = await pagedQuery(db.from("user_cards").select("user_id").eq("sport", sport).eq("athlete_id", m.athlete_id), 5000);
     const users = [...new Set(((owners ?? []) as Array<{ user_id: string }>).map((o) => o.user_id))];
     if (!users.length) continue;
     await notify(users, "cards", {

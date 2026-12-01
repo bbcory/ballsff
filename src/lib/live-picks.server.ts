@@ -3,6 +3,7 @@
  * every minute) and pays BB Points for correct calls and streaks. Free to
  * play: nothing is staked, nothing is deducted. Fails soft before 0199.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import { picksPackDue } from "./pack-rewards";
 import { easternDay } from "./points";
 import { currentStreak, PICK_POINTS, settlePick, streakBonusAt, type OpenPick, type PickKind, type PickStatus } from "./live-picks";
@@ -25,12 +26,11 @@ interface PickRow extends OpenPick {
 
 export async function settleLivePicks(now: Date = new Date()) {
   const db = await admin();
-  const { data, error } = await db
+  const { data, error } = await pagedQuery(db
     .from("live_picks")
     .select("id, user_id, sport, competition, external_game_id, kind, side, base_home, base_away, created_at, label")
     .eq("status", "open")
-    .order("created_at")
-    .limit(3000);
+    .order("created_at"), 3000);
   if (error || !data?.length) return { settled: 0, paid: 0 };
   const picks = data as PickRow[];
 

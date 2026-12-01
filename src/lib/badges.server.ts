@@ -1,3 +1,4 @@
+import { pagedQuery } from "@/lib/paged-read";
 /**
  * Badge engine.
  *
@@ -35,11 +36,10 @@ export async function evaluateBadges(userId: string): Promise<string[]> {
   };
 
   /* ---------------------------------------------------------- predict */
-  const { data: picks } = await db
+  const { data: picks } = await pagedQuery(db
     .from("predict_picks")
     .select("mode, result, status, created_at")
-    .eq("user_id", userId)
-    .limit(2000);
+    .eq("user_id", userId), 2000);
   const allPicks = picks ?? [];
   const graded = allPicks.filter((p: any) => p.status === "graded");
   if (allPicks.length) await add("pr_first");
@@ -144,12 +144,11 @@ export async function evaluateBadges(userId: string): Promise<string[]> {
       .or(`home_team_id.in.(${teamIds.join(",")}),away_team_id.in.(${teamIds.join(",")})`)
       .limit(400);
     const { data: leagueScores } = leagueIds.length
-      ? await db
+      ? await pagedQuery(db
           .from("team_week_scores")
           .select("team_id, league_id, week, actual, is_final")
           .in("league_id", leagueIds)
-          .eq("is_final", true)
-          .limit(4000)
+          .eq("is_final", true), 4000)
       : { data: [] as any[] };
     const scoreAt = new Map<string, number>();
     for (const s of leagueScores ?? []) {
@@ -203,8 +202,8 @@ export async function evaluateBadges(userId: string): Promise<string[]> {
     if (mineWeeks.length) {
       const hLeagues = [...new Set(mineWeeks.map((w) => w.league_id))];
       const [{ data: allWeeks }, { data: hGames }] = await Promise.all([
-        (db as any).from("hoops_team_weeks").select("league_id, team_id, week, points").in("league_id", hLeagues).limit(5000),
-        (db as any).from("hoops_matchups").select("league_id, week, team_a, team_b").in("league_id", hLeagues).limit(2000),
+        pagedQuery((db as any).from("hoops_team_weeks").select("league_id, team_id, week, points").in("league_id", hLeagues), 5000),
+        pagedQuery((db as any).from("hoops_matchups").select("league_id, week, team_a, team_b").in("league_id", hLeagues), 2000),
       ]);
       const pts = new Map<string, number>();
       for (const w of (allWeeks ?? []) as any[]) pts.set(`${w.league_id}|${w.week}|${w.team_id}`, Number(w.points));
@@ -232,11 +231,10 @@ export async function evaluateBadges(userId: string): Promise<string[]> {
   }
 
   /* ------------------------------------------------------------ stubs */
-  const { data: stubs } = await db
+  const { data: stubs } = await pagedQuery(db
     .from("attendance")
     .select("sport, venue, stage, status, side, home_score, away_score, created_at, game_date")
-    .eq("user_id", userId)
-    .limit(2000);
+    .eq("user_id", userId), 2000);
   const all = (stubs ?? []) as any[];
   if (all.length) await add("st_first");
   for (const [slug, need] of [["st_10", 10], ["st_25", 25], ["st_50", 50], ["st_100", 100]] as const) {

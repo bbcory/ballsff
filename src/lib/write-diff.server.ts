@@ -3,6 +3,7 @@
  * to write, and return only the ones that changed. A per-instance memo skips
  * the read entirely when this server just wrote the same thing.
  */
+import { pagedQuery } from "@/lib/paged-read";
 import { changedRows, fingerprint, WriteMemo, type DiffOptions } from "./write-diff";
 
 type Row = Record<string, unknown>;
@@ -51,7 +52,7 @@ export async function onlyChanged<T extends Row>(client: unknown, table: string,
       let q = db.from(table).select(columns.join(","));
       for (const [k, v] of Object.entries(opts.scope ?? {})) q = q.eq(k, v);
       if (inKey) q = q.in(inKey, values.slice(i, i + 300));
-      const { data, error } = await q.limit(5000);
+      const { data, error } = await pagedQuery(q, 5000);
       if (error) return rows;
       for (const r of (data ?? []) as Row[]) stored.set(keyOf(r), r);
     }
