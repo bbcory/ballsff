@@ -1087,7 +1087,7 @@ async function raceSettled(leagueId: string) {
   };
 }
 
-const raceKey = (leagueId: string, season: number, week: number) => `pickrace:v4:${leagueId}:${season}:${week}`;
+const raceKey = (leagueId: string, season: number, week: number) => `pickrace:v5:${leagueId}:${season}:${week}`;
 
 /**
  * One team's max potential points, week by week (Nov 30, 2026, Cory: "tap something and see
@@ -1111,6 +1111,8 @@ export async function pickRaceTeam(leagueId: string, teamId: string) {
       const [tw, slots, { bestLineupDetail }] = await Promise.all([lineup.getTeamWeek(leagueId, teamId, week), lineup.leagueSlotDefs(leagueId), import("./rookie-order")]);
       const seats = (tw.slots as Array<{ slot: string; player: { id: string; name: string; position: string; nflTeam: string; headshot?: string | null; points: number; gameStatus: string } | null }>).filter((x) => x.player && x.slot !== "IR" && x.slot !== "TAXI");
       for (const x of seats) players[x.player!.id] = { name: x.player!.name, position: x.player!.position, team: x.player!.nflTeam, headshot: x.player!.headshot ?? null };
+      // Nothing to show until a game in the week has started.
+      if (!seats.some((x) => x.player!.gameStatus === "in" || x.player!.gameStatus === "post")) throw new Error("not started");
       const r = bestLineupDetail(seats.map((x) => ({ id: x.player!.id, position: x.player!.position.split("/")[0] ?? "", pts: x.player!.points })), slots);
       const started = seats.filter((x) => x.slot !== "BN").map((x) => x.player!.id);
       const actual = seats.filter((x) => x.slot !== "BN").reduce((t, x) => t + x.player!.points, 0);

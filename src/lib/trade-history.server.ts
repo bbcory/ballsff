@@ -80,10 +80,27 @@ export async function loadFacts(ids: string[], season: number, cols: { pts: PtsC
     return Number.isFinite(v) ? Math.round(v * 100) / 100 : null;
   };
   for (const part of chunks([...new Set(ids)])) {
-    const [{ data: players }, { data: proj }, { data: stats }] = await Promise.all([
+    // Supabase answers at most 1,000 rows however large .limit() is, and 150 players × every
+    // week (live + official rows) is several thousand: page through them, in a fixed order.
+    // (Before Dec 1, 2026 most weeks were cut off, so the Race to the 1.01, trade grades and
+    // superlatives saw players as not having played and filled their spots at waiver level.)
+    const paged = async (table: "player_projections" | "player_stats", columns: string) => {
+      const rows: Record<string, unknown>[] = [];
+      for (let from = 0; from < 40_000; from += 1000) {
+        let q = db.from(table).select(columns).eq("season", season).eq("season_type", "regular").in("player_id", part)
+          .order("player_id", { ascending: true }).order("week", { ascending: true });
+        if (table === "player_stats") q = q.order("source", { ascending: true });
+        const { data, error } = await q.range(from, from + 999);
+        if (error) break;
+        rows.push(...((data ?? []) as unknown as Record<string, unknown>[]));
+        if (!data || data.length < 1000) break;
+      }
+      return rows;
+    };
+    const [{ data: players }, proj, stats] = await Promise.all([
       db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url, injury_status").in("id", part),
-      db.from("player_projections").select(`player_id, week, ${cols.proj}${scoring ? ", stats_json" : ""}`).eq("season", season).eq("season_type", "regular").in("player_id", part).limit(10000),
-      db.from("player_stats").select(`player_id, week, source, ${cols.pts}${scoring ? ", stats_json" : ""}`).eq("season", season).eq("season_type", "regular").in("player_id", part).limit(10000),
+      paged("player_projections", `player_id, week, ${cols.proj}${scoring ? ", stats_json" : ""}`),
+      paged("player_stats", `player_id, week, source, ${cols.pts}${scoring ? ", stats_json" : ""}`),
     ]);
     for (const p of players ?? []) {
       facts.set(p.id, {

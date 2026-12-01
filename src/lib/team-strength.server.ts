@@ -55,8 +55,9 @@ export async function computeLeagueStrength(leagueId: string): Promise<LeagueStr
   const season = values.context.season;
   const [{ data: players }, { data: stats }] = await Promise.all([
     ids.length ? db.from("nfl_players").select("id, full_name, position, nfl_team, injury_status").in("id", ids) : Promise.resolve({ data: [] as never[] }),
+    // Every rostered player × every week is thousands of rows: read them all in pages (1,000-row cap).
     ids.length
-      ? db.from("player_stats").select("player_id, week, pts_ppr, source").eq("season", season).eq("season_type", "regular").in("player_id", ids).limit(10000)
+      ? import("./paged-read").then(({ pageAll }) => pageAll((from, to) => db.from("player_stats").select("player_id, week, pts_ppr, source").eq("season", season).eq("season_type", "regular").in("player_id", ids).order("player_id", { ascending: true }).order("week", { ascending: true }).order("source", { ascending: true }).range(from, to))).then((data) => ({ data }))
       : Promise.resolve({ data: [] as never[] }),
   ]);
 
