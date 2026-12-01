@@ -158,7 +158,9 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
           ? "Trade completed — rosters updated"
           : res.status === "in_review"
             ? (res as { waitingOnGames?: boolean }).waitingOnGames
-              ? `A player in it already played this week, so it goes through ${clearsLabel((res as { reviewUntil?: string }).reviewUntil)}`
+              ? Date.parse((res as { reviewUntil?: string }).reviewUntil ?? "") <= Date.now()
+                ? "A player in it played this week and Monday night isn't marked final yet. It goes through on its own as soon as the new week starts."
+                : `A player in it already played this week, so it goes through when the new week starts (${clearsLabel((res as { reviewUntil?: string }).reviewUntil)})`
               : `Accepted. It goes through ${clearsLabel((res as { reviewUntil?: string }).reviewUntil)} unless the commissioner vetoes it`
             : res.status === "pending"
               ? "You're in — waiting on the other teams"
@@ -471,7 +473,9 @@ function TradeCard({
           {trade.status === "executing"
             ? "Processing now"
             : trade.status === "in_review" && trade.reviewUntil
-            ? `Goes through ${new Date(trade.reviewUntil).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`
+            ? Date.parse(trade.reviewUntil) <= Date.now()
+              ? "Going through shortly"
+              : `Goes through ${new Date(trade.reviewUntil).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`
             : null}
         </span>
       </div>

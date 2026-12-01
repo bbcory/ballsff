@@ -1047,7 +1047,10 @@ export async function tradeProcessAt(leagueId: string, tradeId: string, base: Da
     return Boolean(t) && playedTeams.has(t);
   });
   if (!played) return { at: base, waitingOnGames: false };
-  const until = nextFantasyWeekStart(now);
+  // The Tuesday that ends THIS fantasy week. Counted from two days back so that, if it's already
+  // Tuesday and the week is still held because Monday night isn't marked final yet, the time is
+  // in the past and the 15-minute job keeps checking, instead of the trade waiting a whole week.
+  const until = nextFantasyWeekStart(new Date(now.getTime() - 2 * 86_400_000));
   return { at: until > base ? until : base, waitingOnGames: true };
 }
 
