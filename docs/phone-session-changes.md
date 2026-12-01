@@ -2,6 +2,19 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-30 — Nightly check: 11-30 changes not logged below
+
+- `1e9810f` / `9e30790` League Snapshot: new /snapshot screen (League menu, Dynasty HQ, League Rosters) copies the whole league — rules, standings, Race to the 1.01, every roster with values/stats/projections, picks, latest draft, trades and adds/drops — as one block of text to paste into an AI chat. Shows real manager names; commissioner lineup rows are left out of the moves list. League members only.
+- `330c3cb` Projections: players who aren't playing no longer get a 2.3-point floor from the learned correction (it fades out below 3 points); a player with no game all season needs a real outside number (3+) to be projected.
+- `ebe8a93` Projections: a "no-Sleeper" shadow model now runs with every projection update and is graded beside the live model and Sleeper in admin. News now sets return weeks ("out until at least Week 14") and named starting QBs. A game's projections no longer change after kickoff; a promoted QB with no games this season is no longer zeroed.
+- `daf03de` Projections: shadow model v2 built from the team down (team play budget, target/carry shares among available players, efficiency pulled toward league rate), with safeguards (refuse rebuilds on missing stats, cap far-above-history numbers, hold unexplained jumps, flag big gaps to Sleeper). Admin only; members see nothing new.
+- `78bbbe9` Projections v2 (td-2): starters keep their own share instead of being pulled toward a position average (v2 had run about 1.4 points low); learned per-position correction from earlier weeks; admin by-position table and biggest misses.
+- `920a009` Lab: new Depth Charts screen (/lab/depth-charts) — each NFL team's QB/RB/WR/TE order from the last three games' snaps, carries and targets, who moved, and where your players stand. Doesn't touch projections.
+- `9f43a89` Players list: each row shows opponent and kickoff, live clock/score or final; players still to play list first, started/finished games below with points scored as the big number; this week's points read in chunks.
+- Lovable: `5a60376` hardened its preview login storage (`previewAuthStorage.ts`) so blocked or full browser storage doesn't throw — no sign-out added. `87c23cd` regenerated `src/routeTree.gen.ts` for /snapshot and /lab/depth-charts.
+- Review: no migrations, no new tables, no edits to `.env` or the protected Supabase client files. News calls are tied to player IDs (a name check is only a second confirmation). New server functions check league membership (snapshot) or site admin (shadow accuracy). No secrets, Node-only code, hardcoded colors, notifications outside `notify()`, auto sign-out or betting wording.
+- CI: red on `1e9810f`, `9e30790`, `ebe8a93` and the latest `78bbbe9`, every time from the same Jump In test ("turnovers are live" in `src/lib/rebuild/play/play.test.ts`) running past the 5-second limit — not from today's code. Because tests stopped first, the type check did not run on `78bbbe9`. Proposed fix (test timeout 30s, test-only) on branch `nightly-fix/2026-11-30`; CI on that branch passes all tests and the type check, so today's code itself is fine.
+
 ## 2026-11-29 — Nightly check: 11-29 changes not logged below
 
 - All of the 11-29 feature work (player card return dates + faster load + Final rows, whole roster redesign with taxi squad, BB look-ahead projections, no-role rule, news return timelines, admin-only alerts, taxi live lines, game-day inactives, box-score sorting) is logged in its own entries at the bottom of this file.
