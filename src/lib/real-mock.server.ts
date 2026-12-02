@@ -63,7 +63,7 @@ export async function importFromEspn(sport: MockSport, year: number): Promise<{ 
   const have = new Map<string, ImportRow>();
   try {
     const { data } = await conn.from("lab_cache").select("payload, built_at").eq("key", key).maybeSingle();
-    const fresh = data?.built_at && Date.now() - new Date(data.built_at as string).getTime() < 3 * 86_400_000;
+    const fresh = data?.built_at && Date.now() - new Date(data.built_at as string).getTime() < 4 * 86_400_000;
     if (fresh) for (const [ref, row] of Object.entries((data!.payload ?? {}) as Record<string, ImportRow>)) have.set(ref, row);
   } catch {
     /* no saved progress: start from nothing */

@@ -1,7 +1,8 @@
 /**
- * Scouting (pure): the BB monthly mock draft, the class rating and the tank read.
+ * Scouting (pure): the BB weekly mock draft, the class rating and the tank read.
  *
- * - buildMock: one mock per sport per month. Order = today's standings, worst
+ * - buildMock: one mock per sport per week (new every Tuesday, Eastern; editions
+ *   before Dec 2026 were monthly). Order = today's standings, worst
  *   first. Each team takes the best player left, leaning toward what its roster
  *   lacks (the same dynasty value ranks the rest of the app uses). No random
  *   numbers: an edition changes only when the board, the standings or the
@@ -62,21 +63,41 @@ export function prospectGrade(score: number, best: number): ProspectGrade | null
 }
 
 export interface MockRookie { id: string; name: string; pos: string; school: string; overall: number; team: string; score: number; scoreSf: number; grade: LandingGrade | null; label: string }
-export interface MockMove { id: string; name: string; pos: string; from: number; to: number }
+export interface MockMove {
+  id: string; name: string; pos: string; from: number; to: number;
+  /** Team taking him now and in the edition before (names). Absent on editions built before Dec 2026. */
+  team?: string; fromTeam?: string;
+  /** His board rank then and now. */
+  boardFrom?: number; boardTo?: number;
+  /** Why he moved, most important first. Every line comes from the two editions. */
+  why?: string[];
+}
+/** A rookie's place in rookie-draft order (1 = first), last edition and this one, in both formats. */
+export interface RookieMove { id: string; name: string; pos: string; from: number; to: number; fromSf: number; toSf: number; why: string[] }
+export interface EditionSummary { headline: string; lines: string[] }
 
 export interface MockEdition {
   sport: ScoutSport;
   year: number;
-  /** "2026-11" */
+  /** The edition's key: the Tuesday its week starts ("2026-12-01"). Editions before Dec 2026 were monthly ("2026-11"). */
   month: string;
   builtAt: string;
   picks: MockEditionPick[];
   /** Fantasy-relevant picks in rookie-draft order (1QB order; scoreSf re-sorts for superflex). */
   rookies: MockRookie[];
-  /** Biggest changes from last month's edition. */
+  /** Biggest changes from the edition before. */
   risers: MockMove[];
   fallers: MockMove[];
   rating: ClassRating | null;
+  /** Key of the edition this one is compared with (absent on editions built before Dec 2026). */
+  prev?: string | null;
+  /** In the mock now and not before / in it before and not now. */
+  entered?: { id: string; name: string; pos: string; to: number; team: string }[];
+  dropped?: { id: string; name: string; pos: string; from: number }[];
+  /** Rookie-draft order changes, biggest first. */
+  rookieMoves?: RookieMove[];
+  /** What changed, in a few lines. */
+  summary?: EditionSummary;
 }
 
 const SPECIALISTS = new Set(["K", "PK", "P", "LS"]);
@@ -199,17 +220,156 @@ export function buildMock(input: {
     if (score <= 0) return [];
     return [{ id: p.prospect.id, name: p.prospect.name, pos: p.prospect.pos, school: p.prospect.school, overall: p.overall, team: p.team.code, score, scoreSf: rookieScore(sport, p.prospect.pos, p.overall, p.read.grade, true, p.prospect.rank), grade: p.read.grade, label: p.read.label }];
   }).sort((a, b) => b.score - a.score);
-  const before = new Map((input.previous?.picks ?? []).map((p) => [p.prospect.id, p.overall]));
-  const moves: MockMove[] = picks.flatMap((p) => {
-    const from = before.get(p.prospect.id);
-    return from != null && Math.abs(from - p.overall) >= 3 ? [{ id: p.prospect.id, name: p.prospect.name, pos: p.prospect.pos, from, to: p.overall }] : [];
+  const base: MockEdition = { sport, year: input.year, month: input.month, builtAt: input.builtAt, picks, rookies, risers: [], fallers: [], rating: input.rating ?? null };
+  return { ...base, ...compareEditions(base, input.previous ?? null) };
+}
+
+/* ---------------- What changed since the edition before ---------------- */
+
+const MOVERS = 6;
+const names = (list: string[]) => (list.length <= 1 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`);
+/** A move counts once it is bigger than noise at that depth: two spots at the top, more further down. */
+const movedEnough = (from: number, to: number) => Math.abs(from - to) >= Math.max(2, Math.round(Math.min(from, to) * 0.12));
+
+/** Why one player sits where he does now and not where he did. Facts from the two editions only. */
+function moveWhy(was: MockEditionPick, now: MockEditionPick, prev: MockEdition, cur: MockEdition): string[] {
+  const lines: string[] = [];
+  const bf = Math.round(was.prospect.rank), bt = Math.round(now.prospect.rank);
+  if (bf !== bt) lines.push(`The board moved him from No. ${bf} to No. ${bt}.`);
+  const up = now.overall < was.overall;
+  if (was.team.code === now.team.code) {
+    lines.push(`${now.team.name} still take him, but they pick ${now.overall} now, not ${was.overall}: the standings moved the order.`);
+  } else {
+    const theirs = cur.picks.find((p) => p.team.code === was.team.code && p.round === was.round);
+    const instead = theirs ? (theirs.overall < now.overall ? ` ${was.team.name} had him at ${was.overall}; they pick ${theirs.overall} now and take ${theirs.prospect.name} (${theirs.prospect.pos}).` : ` ${was.team.name} had him at ${was.overall}; he is gone before they pick at ${theirs.overall}.`) : "";
+    lines.push(`${now.team.name} take him at ${now.overall}${now.need ? `, a need at ${now.prospect.pos}` : ""}.${instead}`);
+    const slotBefore = prev.picks.find((p) => p.team.code === now.team.code && p.round === now.round)?.overall;
+    if (slotBefore != null && Math.abs(slotBefore - now.overall) >= 2) lines.push(`${now.team.name} moved from pick ${slotBefore} to pick ${now.overall} in the order.`);
+  }
+  const then = new Map(prev.picks.map((p) => [p.prospect.id, p.overall]));
+  const passed = cur.picks
+    .filter((p) => { const o = then.get(p.prospect.id); return o != null && (up ? o < was.overall && p.overall > now.overall : o > was.overall && p.overall < now.overall); })
+    .sort((a, b) => a.overall - b.overall).slice(0, 2).map((p) => p.prospect.name);
+  if (passed.length) lines.push(up ? `Jumps ${names(passed)}, who went ahead of him before.` : `${names(passed)} now go ahead of him.`);
+  return lines.slice(0, 3);
+}
+
+function rookieWhy(was: MockRookie, now: MockRookie, prev: MockEdition, cur: MockEdition): string[] {
+  const lines: string[] = [];
+  const bf = prev.picks.find((p) => p.prospect.id === now.id)?.prospect.rank, bt = cur.picks.find((p) => p.prospect.id === now.id)?.prospect.rank;
+  if (bf != null && bt != null && Math.round(bf) !== Math.round(bt)) lines.push(`Board rank ${Math.round(bf)} to ${Math.round(bt)}.`);
+  if (was.team !== now.team) lines.push(`Mocked to ${now.team} at ${now.overall} now (${was.team} at ${was.overall} before)${now.grade && now.label ? `: ${now.label.toLowerCase()}` : ""}.`);
+  else if (Math.abs(was.overall - now.overall) >= 3) lines.push(`Still mocked to ${now.team}, at pick ${now.overall} now (${was.overall} before).`);
+  if (was.grade && now.grade && was.grade !== now.grade) lines.push(`Landing grade ${was.grade} to ${now.grade}.`);
+  if (!lines.length) lines.push("His own mock didn't change. Players around him moved.");
+  return lines;
+}
+
+/**
+ * Everything an edition says about the one before it: movers with reasons, who entered
+ * and left the mock, rookie-order changes and the short summary. With no earlier edition
+ * of the same class there is nothing to compare, and the summary says so.
+ */
+export function compareEditions(cur: MockEdition, previous: MockEdition | null): Pick<MockEdition, "risers" | "fallers" | "prev" | "entered" | "dropped" | "rookieMoves" | "summary"> {
+  const prev = previous && previous.year === cur.year && previous.sport === cur.sport ? previous : null;
+  const top = cur.picks[0]!;
+  const lines: string[] = [];
+  const value = cur.picks.map((p) => ({ p, v: pickValue(p.overall, p.prospect.rank) })).filter((x) => x.v.units >= 0.8).sort((a, b) => b.v.units - a.v.units || a.p.overall - b.p.overall)[0];
+  const round1 = (e: MockEdition, pos: string) => e.picks.filter((p) => p.round === 1 && p.prospect.pos === pos).length;
+  const fantasy = FANTASY_POS[cur.sport] ?? [];
+  const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
+  const WORDS: Record<string, [string, string]> = { QB: ["quarterback", "quarterbacks"], RB: ["running back", "running backs"], WR: ["receiver", "receivers"], TE: ["tight end", "tight ends"] };
+  const roundLine = fantasy.length ? `Round 1 has ${names(fantasy.map((pos) => many(round1(cur, pos), WORDS[pos]?.[0] ?? pos, WORDS[pos]?.[1] ?? pos)))}.` : "";
+  if (!prev) {
+    lines.push(`${top.team.name} pick first and take ${top.prospect.name} (${top.prospect.pos}, ${top.prospect.school}).`);
+    if (roundLine) lines.push(roundLine);
+    if (value) lines.push(`Best value: ${value.p.prospect.name} at ${value.p.overall} (No. ${Math.round(value.p.prospect.rank)} on the board).`);
+    lines.push("First edition for this class, so there is nothing to compare yet. Movement shows from the next one.");
+    return { risers: [], fallers: [], prev: null, entered: [], dropped: [], rookieMoves: [], summary: { headline: `${top.prospect.name} goes first`, lines } };
+  }
+  const was = new Map(prev.picks.map((p) => [p.prospect.id, p]));
+  const here = new Set(cur.picks.map((p) => p.prospect.id));
+  const moves: MockMove[] = cur.picks.flatMap((p) => {
+    const b = was.get(p.prospect.id);
+    if (!b || !movedEnough(b.overall, p.overall)) return [];
+    return [{ id: p.prospect.id, name: p.prospect.name, pos: p.prospect.pos, from: b.overall, to: p.overall, team: p.team.name, fromTeam: b.team.name, boardFrom: Math.round(b.prospect.rank), boardTo: Math.round(p.prospect.rank), why: moveWhy(b, p, prev, cur) }];
   });
-  return {
-    sport, year: input.year, month: input.month, builtAt: input.builtAt, picks, rookies,
-    risers: moves.filter((m) => m.to < m.from).sort((a, b) => (b.from - b.to) - (a.from - a.to)).slice(0, 5),
-    fallers: moves.filter((m) => m.to > m.from).sort((a, b) => (b.to - b.from) - (a.to - a.from)).slice(0, 5),
-    rating: input.rating ?? null,
-  };
+  const risers = moves.filter((m) => m.to < m.from).sort((a, b) => (b.from - b.to) - (a.from - a.to) || a.to - b.to).slice(0, MOVERS);
+  const fallers = moves.filter((m) => m.to > m.from).sort((a, b) => (b.to - b.from) - (a.to - a.from) || a.to - b.to).slice(0, MOVERS);
+  const entered = cur.picks.filter((p) => !was.has(p.prospect.id)).map((p) => ({ id: p.prospect.id, name: p.prospect.name, pos: p.prospect.pos, to: p.overall, team: p.team.name }));
+  const dropped = prev.picks.filter((p) => !here.has(p.prospect.id)).map((p) => ({ id: p.prospect.id, name: p.prospect.name, pos: p.prospect.pos, from: p.overall }));
+
+  // Rookie-draft order, both formats.
+  const rank = (e: MockEdition, sf: boolean) => new Map([...e.rookies].sort((a, b) => (sf ? b.scoreSf - a.scoreSf : b.score - a.score)).map((r, i) => [r.id, i + 1]));
+  const r0 = rank(prev, false), r1 = rank(cur, false), s0 = rank(prev, true), s1 = rank(cur, true);
+  const prevRookie = new Map(prev.rookies.map((r) => [r.id, r]));
+  const rookieMoves: RookieMove[] = cur.rookies.flatMap((r) => {
+    const b = prevRookie.get(r.id);
+    const from = r0.get(r.id), to = r1.get(r.id)!, fromSf = s0.get(r.id), toSf = s1.get(r.id)!;
+    if (!b || from == null || fromSf == null) return [];
+    if (Math.min(from, to, fromSf, toSf) > 36 || (Math.abs(from - to) < 2 && Math.abs(fromSf - toSf) < 2)) return [];
+    return [{ id: r.id, name: r.name, pos: r.pos, from, to, fromSf, toSf, why: rookieWhy(b, r, prev, cur) }];
+  }).sort((a, b) => Math.max(Math.abs(b.from - b.to), Math.abs(b.fromSf - b.toSf)) - Math.max(Math.abs(a.from - a.to), Math.abs(a.fromSf - a.toSf)) || a.to - b.to).slice(0, 16);
+
+  const before = prev.picks[0]!;
+  const sameTop = before.prospect.id === top.prospect.id;
+  lines.push(sameTop
+    ? `${top.prospect.name} (${top.prospect.pos}, ${top.prospect.school}) is still the first pick${before.team.code === top.team.code ? `, to ${top.team.name}` : `, now to ${top.team.name}`}.`
+    : `New first pick: ${top.team.name} take ${top.prospect.name} (${top.prospect.pos}). Before it was ${before.prospect.name} to ${before.team.name}.`);
+  if (before.team.code !== top.team.code) lines.push(`${top.team.name} hold the first pick now. ${before.team.name} had it and pick ${cur.picks.find((p) => p.team.code === before.team.code)?.overall ?? "later"} now.`);
+  else {
+    const five = (e: MockEdition) => e.picks.slice(0, 5).map((p) => p.team);
+    const fresh = five(cur).filter((t) => !five(prev).some((o) => o.code === t.code)).map((t) => t.name);
+    if (fresh.length) lines.push(`New in the top five of the order: ${names(fresh)}.`);
+  }
+  if (risers[0]) lines.push(`Biggest riser: ${risers[0].name} (${risers[0].pos}), ${risers[0].from} to ${risers[0].to}. ${risers[0].why?.[0] ?? ""}`.trim());
+  if (fallers[0]) lines.push(`Biggest faller: ${fallers[0].name} (${fallers[0].pos}), ${fallers[0].from} to ${fallers[0].to}. ${fallers[0].why?.[0] ?? ""}`.trim());
+  if (!risers.length && !fallers.length) lines.push("Nobody moved more than a spot or two: the order and the board held.");
+  if (roundLine) {
+    const swing = fantasy.map((pos) => ({ pos, d: round1(cur, pos) - round1(prev, pos) })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
+    lines.push(swing && swing.d !== 0 ? `${roundLine} That is ${many(Math.abs(swing.d), WORDS[swing.pos]?.[0] ?? swing.pos, WORDS[swing.pos]?.[1] ?? swing.pos)} ${swing.d > 0 ? "more" : "fewer"} than before.` : roundLine);
+  }
+  if (value) lines.push(`Best value: ${value.p.prospect.name} at ${value.p.overall} (No. ${Math.round(value.p.prospect.rank)} on the board).`);
+  if (entered.length || dropped.length) lines.push([entered.length ? `New to the mock: ${names(entered.slice(0, 3).map((x) => x.name))}${entered.length > 3 ? ` and ${entered.length - 3} more` : ""}.` : "", dropped.length ? `Out: ${names(dropped.slice(0, 3).map((x) => x.name))}${dropped.length > 3 ? ` and ${dropped.length - 3} more` : ""}.` : ""].filter(Boolean).join(" "));
+  const headline = !sameTop ? `New No. 1: ${top.prospect.name}` : risers[0] ? `${risers[0].name} climbs ${risers[0].from - risers[0].to} spots` : fallers[0] ? `${fallers[0].name} slides ${fallers[0].to - fallers[0].from} spots` : `${top.prospect.name} holds at No. 1`;
+  return { risers, fallers, prev: prev.month, entered, dropped, rookieMoves, summary: { headline, lines } };
+}
+
+/* ---------------- The class for fantasy, from one edition ---------------- */
+
+export interface RookieDigest {
+  /** Rookie-draft order for the format, with the slot label in a league of this size. */
+  top: (MockRookie & { slot: string })[];
+  up: (RookieMove & { spots: number })[];
+  down: (RookieMove & { spots: number })[];
+  best: MockRookie[];
+  tough: MockRookie[];
+  lines: string[];
+}
+
+/** What a dynasty manager needs from an edition, in the league's format and size. */
+export function rookieDigest(e: MockEdition, superflex: boolean, teams: number): RookieDigest {
+  const n = Math.max(2, teams);
+  const order = [...e.rookies].sort((a, b) => (superflex ? b.scoreSf - a.scoreSf : b.score - a.score));
+  const slot = (i: number) => `${Math.floor(i / n) + 1}.${String((i % n) + 1).padStart(2, "0")}`;
+  const top = order.slice(0, 6).map((r, i) => ({ ...r, slot: slot(i) }));
+  const moved = (e.rookieMoves ?? []).map((m) => ({ ...m, spots: superflex ? m.fromSf - m.toSf : m.from - m.to })).filter((m) => Math.abs(m.spots) >= 2);
+  const up = moved.filter((m) => m.spots > 0).sort((a, b) => b.spots - a.spots).slice(0, 5);
+  const down = moved.filter((m) => m.spots < 0).sort((a, b) => a.spots - b.spots).slice(0, 5);
+  const early = order.slice(0, n * 2);
+  const best = early.filter((r) => r.grade === "A").slice(0, 4);
+  const tough = early.filter((r) => r.grade === "D").slice(0, 4);
+  const lines: string[] = [];
+  const first = order[0];
+  if (first) lines.push(`${first.name} (${first.pos}) is the 1.01 ${superflex ? "in superflex" : "in one-quarterback leagues"}. The mock sends him to ${first.team} at pick ${first.overall}.`);
+  const count = new Map<string, number>();
+  for (const r of order.slice(0, n)) count.set(r.pos, (count.get(r.pos) ?? 0) + 1);
+  if (order.length >= n) lines.push(`Round 1 of a ${n}-team rookie draft: ${[...count.entries()].sort((a, b) => b[1] - a[1]).map(([pos, c]) => `${c} ${pos}`).join(", ")}.`);
+  if (best.length) lines.push(`Best landing spots in the first two rounds: ${names(best.map((r) => `${r.name} (${r.team})`))}.`);
+  if (tough.length) lines.push(`Toughest landing spots: ${names(tough.map((r) => `${r.name} (${r.team})`))}.`);
+  if (up[0]) lines.push(`Biggest rookie riser: ${up[0].name} (${up[0].pos}), up ${up[0].spots} to ${slot((superflex ? up[0].toSf : up[0].to) - 1)}. ${up[0].why[0] ?? ""}`.trim());
+  if (down[0]) lines.push(`Biggest rookie faller: ${down[0].name} (${down[0].pos}), down ${-down[0].spots} to ${slot((superflex ? down[0].toSf : down[0].to) - 1)}. ${down[0].why[0] ?? ""}`.trim());
+  return { top, up, down, best, tough, lines };
 }
 
 /* ---------------- Grading the mock itself ---------------- */
@@ -339,7 +499,7 @@ export interface TankInput {
   ownsFirst: boolean;
   /** Projected slot of that pick (1 = first), when known. */
   slot: number | null;
-  /** Who would be there at that slot in this month's mock. */
+  /** Who would be there at that slot in this week's mock. */
   target: string | null;
 }
 export interface TankRead { verdict: TankVerdict; /** 0–100: how much losing helps this team this year. */ heat: number; lines: string[] }
@@ -351,7 +511,7 @@ export function tankRead(i: TankInput): TankRead {
   const top = i.nowRank <= third, bottom = i.nowRank > i.teams - third;
   const tier = i.tier ?? "Average";
   const classLine = i.tier ? `This class rates ${i.tier.toLowerCase()}.` : "No class rating yet, so this assumes a normal class.";
-  const pickLine = i.ownsFirst ? (i.slot ? `Your first projects at ${i.slot} of ${i.teams}${i.target ? `, where ${i.target} is the pick this month` : ""}.` : "You hold your own first.") : "You don't hold your own first, so a worse finish helps another team.";
+  const pickLine = i.ownsFirst ? (i.slot ? `Your first projects at ${i.slot} of ${i.teams}${i.target ? `, where ${i.target} is the pick this week` : ""}.` : "You hold your own first.") : "You don't hold your own first, so a worse finish helps another team.";
   const heat = Math.round(TIER_HEAT[tier] * (bottom ? 1 : top ? 0.15 : 0.6) * (i.ownsFirst ? 1 : 0.1));
   if (!i.ownsFirst && !top) return { verdict: "Nothing to gain", heat, lines: [pickLine, "Play to win every week. If the roster can't, sell veterans for picks instead of losing on purpose."] };
   if (top) return { verdict: "Push to win", heat, lines: [`You're ${ord(i.nowRank)} of ${i.teams} right now.`, classLine, "Contenders pick late whatever the class. Use your picks as trade chips for help now."] };
@@ -447,7 +607,7 @@ export interface LeagueMockPick {
     school: string; headshot: string | null; size: string;
     /** Overall board rank and rank at his position among mocked players; null when unknown. */
     boardRank: number | null; posRank: number | null;
-    /** Where this month's mock sends him in the real draft. */
+    /** Where this week's mock sends him in the real draft. */
     nflPick: number | null; nflTeam: string | null;
     /** One line on the landing spot from the mock. */
     landing: string;
@@ -469,6 +629,42 @@ export interface LeagueRookieMock {
   picks: LeagueMockPick[];
   /** When no players are attached: the reason (shown to the site admin). */
   why?: string | undefined;
+  /** Key of the edition the changes are measured against, when there is one. */
+  since?: string | null;
+  /** Picks whose player changed since that edition (same pick order, last edition's players). */
+  changes?: LeagueMockChange[];
+  /** The league's mock in a few lines. */
+  digest?: string[];
+}
+export interface LeagueMockChange {
+  label: string; teamName: string; mine: boolean;
+  now: { name: string; pos: string };
+  was: { name: string; pos: string };
+  /** Where the player who was here goes now ("1.07"), or null when he is out of the league's draft. */
+  wasNow: string | null;
+}
+
+/**
+ * A league's rookie mock in a few lines: the first pick, the manager's own picks, how many
+ * fill a thin spot, and how much changed since the edition before.
+ */
+export function leagueMockDigest(picks: LeagueMockPick[], changes: LeagueMockChange[], since: string | null): string[] {
+  const lines: string[] = [];
+  const first = picks.find((p) => p.rookie && p.slot != null);
+  if (first?.rookie) lines.push(`${first.label}: ${first.mine ? "you take" : `${first.teamName} take`} ${first.rookie.name} (${first.rookie.pos}${first.rookie.nflTeam ? `, mocked to ${first.rookie.nflTeam}` : ""}).`);
+  const mine = picks.filter((p) => p.mine);
+  const withPlayer = mine.filter((p) => p.rookie);
+  if (!mine.length) lines.push("You hold no pick in this class.");
+  else if (withPlayer.length) {
+    lines.push(`Your picks: ${withPlayer.slice(0, 4).map((p) => `${p.label} ${p.rookie!.name} (${p.rookie!.pos})`).join(", ")}${withPlayer.length > 4 ? `, plus ${withPlayer.length - 4} more` : ""}.`);
+    const fits = withPlayer.filter((p) => p.fillsNeed).length;
+    if (fits) lines.push(`${fits} of your ${withPlayer.length} ${withPlayer.length === 1 ? "pick fills" : "picks fill"} a thin spot on your roster.`);
+  } else lines.push(`You hold ${mine.length} ${mine.length === 1 ? "pick" : "picks"}. Players attach once the slots are known.`);
+  if (since) {
+    const yours = changes.filter((c) => c.mine);
+    lines.push(changes.length ? `Since ${editionLabel(since)}: ${changes.length} ${changes.length === 1 ? "pick has" : "picks have"} a different player${yours.length ? `, ${yours.length} of them yours` : ", none of them yours"}.` : `Since ${editionLabel(since)}: no pick in the first two rounds changed.`);
+  }
+  return lines;
 }
 
 /* ---------------- Notes on each pick of a league's rookie mock ---------------- */
@@ -596,8 +792,8 @@ export function rookieMockNotes(picks: RookieNoteIn[], ctx: { superflex: boolean
       lines.push(choose("land", [
         `The mock sends him to ${r.nflTeam} at pick ${r.nflPick}. ${r.landingLine}`,
         `Mocked to ${r.nflTeam} at ${r.nflPick}: ${r.landing.toLowerCase()}. ${r.landingLine}`,
-        `${r.nflTeam} at pick ${r.nflPick} in this month's mock. ${r.landingLine}`,
-        `Pick ${r.nflPick} to ${r.nflTeam} this month. ${r.landingLine}`,
+        `${r.nflTeam} at pick ${r.nflPick} in this week's mock. ${r.landingLine}`,
+        `Pick ${r.nflPick} to ${r.nflTeam} this week. ${r.landingLine}`,
       ], i));
     }
     if (r && p.needOver) {
@@ -622,6 +818,28 @@ export const monthKey = (now = new Date()) => {
   const et = new Date(now.getTime() - 5 * 3600_000);
   return `${et.getUTCFullYear()}-${String(et.getUTCMonth() + 1).padStart(2, "0")}`;
 };
+/** The Tuesday (Eastern) that starts the mock's week: "2026-12-01". A new edition is built for each one. */
+export const weekKey = (now = new Date()) => {
+  const et = new Date(now.getTime() - 5 * 3600_000);
+  const back = (et.getUTCDay() + 5) % 7;
+  return new Date(Date.UTC(et.getUTCFullYear(), et.getUTCMonth(), et.getUTCDate() - back)).toISOString().slice(0, 10);
+};
+export const isEditionKey = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}(-\d{2})?$/.test(s);
+const editionDay = (key: string) => Date.parse(`${key.length === 7 ? `${key}-01` : key}T00:00:00Z`);
+/** "Week of Dec 1" for weekly editions, "November 2026" for the older monthly ones. */
+export function editionLabel(key: string) {
+  if (key.length === 7) return monthLabel(key);
+  const d = new Date(editionDay(key));
+  return `Week of ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()] ?? ""} ${d.getUTCDate()}`;
+}
+/**
+ * The edition a new one is compared with: the newest one at least six days older, so a
+ * weekly edition is never measured against a monthly one published the day before.
+ */
+export function previousEdition(keys: string[], key: string): string | null {
+  const older = keys.filter((k) => k < key).sort().reverse();
+  return older.find((k) => editionDay(k) <= editionDay(key) - 6 * 86_400_000) ?? older[0] ?? null;
+}
 export function monthLabel(key: string) {
   const [y, m] = key.split("-").map(Number);
   return `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][(m ?? 1) - 1] ?? ""} ${y}`;

@@ -1,7 +1,7 @@
 /**
  * Where a rookie pick projects in the league's draft ("~1.04"), shown small next
  * to a pick. Tap it for why: the order rule, the team's record, who holds it and
- * the player this month's mock puts there. Only next-class picks in dynasty
+ * the player this week's mock puts there. Only next-class picks in dynasty
  * leagues have one; every chip in a league shares one cached read.
  */
 import { useState } from "react";
@@ -46,7 +46,7 @@ export function PickSlotChip({ leagueId, pickId, className }: { leagueId: string
           <p className="-mt-2 text-xs text-muted-foreground">Round {pick.round} · held by {pick.teamName}{pick.traded ? ` (from ${pick.originalTeamName})` : ""}</p>
           {pick.rookie && (
             <div className="rounded-lg border border-border bg-surface-2 px-3 py-2">
-              <p className="text-[10px] font-bold uppercase text-muted-foreground">Who goes here this month</p>
+              <p className="text-[10px] font-bold uppercase text-muted-foreground">Who goes here this week</p>
               <p className="text-sm font-semibold">{pick.rookie.name} <span className="font-normal text-muted-foreground">{pick.rookie.pos} · {pick.rookie.team}</span></p>
             </div>
           )}

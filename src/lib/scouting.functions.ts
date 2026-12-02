@@ -2,13 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { queryOptions } from "@tanstack/react-query";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-import { isScoutSport, type ScoutSport } from "./scouting";
+import { isEditionKey, isScoutSport, type ScoutSport } from "./scouting";
 
 const sportOf = (s: unknown): ScoutSport => (isScoutSport(s) ? s : "nfl");
 
-/** The monthly BB mock, the class rating and the prospect board. Public. */
+/** The weekly BB mock, the class rating and the prospect board. Public. */
 export const getScoutingHub = createServerFn({ method: "GET" })
-  .inputValidator((d: { sport?: string; month?: string }) => ({ sport: sportOf(d?.sport), month: typeof d?.month === "string" && /^\d{4}-\d{2}$/.test(d.month) ? d.month : undefined }))
+  .inputValidator((d: { sport?: string; month?: string }) => ({ sport: sportOf(d?.sport), month: isEditionKey(d?.month) ? d.month : undefined }))
   .handler(async ({ data }) => (await import("./scouting.server")).scoutingHub(data.sport, data.month));
 
 /** A prospect's college numbers. Public. */
@@ -50,14 +50,14 @@ export const prospectProfileQuery = (sport: ScoutSport, athleteId: string) =>
 export const scoutingLeagueQuery = (leagueId: string) =>
   queryOptions({ queryKey: ["scouting-league", leagueId], queryFn: () => getScoutingLeague({ data: { leagueId } }), staleTime: 10 * 60_000 });
 
-/** Site admin: rebuild this month's mock now and report what happened. */
+/** Site admin: build this week's mock now (force = replace the one that's out) and report what happened. */
 export const retryScoutingMock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { sport: ScoutSport }) => d)
+  .inputValidator((d: { sport: ScoutSport; force?: boolean }) => ({ sport: d?.sport, force: d?.force === true }))
   .handler(async ({ data, context }) => {
     const { isSiteAdmin, admin } = await import("./baller.server");
     if (!(await isSiteAdmin(await admin(), context.userId))) throw new Error("Site admin only.");
     const { isScoutSport } = await import("./scouting");
     if (!isScoutSport(data.sport)) throw new Error("Unknown sport.");
-    return (await import("./scouting.server")).retryMock(data.sport);
+    return (await import("./scouting.server")).retryMock(data.sport, data.force);
   });

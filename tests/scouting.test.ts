@@ -228,3 +228,94 @@ describe("needs remember recent early picks", () => {
     expect(teamNeeds("nfl", [{ id: "q", name: "Old", pos: "QB", posRank: 8, age: 37 }])["QB"]).toBe(0.6);
   });
 });
+
+describe("weekly editions", () => {
+  it("a week starts Tuesday, Eastern", async () => {
+    const { weekKey, editionLabel, previousEdition, isEditionKey } = await import("../src/lib/scouting");
+    expect(weekKey(new Date("2026-12-02T06:34:00Z"))).toBe("2026-12-01"); // Wednesday
+    expect(weekKey(new Date("2026-12-01T05:00:00Z"))).toBe("2026-12-01"); // Tuesday 12 AM ET
+    expect(weekKey(new Date("2026-12-01T04:59:00Z"))).toBe("2026-11-24"); // still Monday night ET
+    expect(weekKey(new Date("2026-12-08T12:00:00Z"))).toBe("2026-12-08");
+    expect(editionLabel("2026-12-01")).toBe("Week of Dec 1");
+    expect(editionLabel("2026-11")).toBe("November 2026");
+    expect(isEditionKey("2026-12-01") && isEditionKey("2026-11") && !isEditionKey("2026-1")).toBe(true);
+    // The first weekly edition skips the monthly one published the same day.
+    expect(previousEdition(["2026-12", "2026-11"], "2026-12-01")).toBe("2026-11");
+    expect(previousEdition(["2026-12-01", "2026-12", "2026-11"], "2026-12-08")).toBe("2026-12-01");
+    expect(previousEdition(["2026-12"], "2026-12-01")).toBe("2026-12");
+    expect(previousEdition([], "2026-12-01")).toBeNull();
+  });
+  it("says why a riser rose, from the two editions", () => {
+    const a = buildMock({ sport: "nfl", year: 2027, month: "2026-11-24", builtAt: "x", teams, prospects: prospects(), rosters: new Map() })!;
+    expect(a.summary!.lines.join(" ")).toContain("First edition");
+    expect(a.risers).toEqual([]);
+    const moved = prospects().map((p) => (p.id === "p20" ? { ...p, rank: 2.5 } : p));
+    const b = buildMock({ sport: "nfl", year: 2027, month: "2026-12-01", builtAt: "x", teams, prospects: moved, rosters: new Map(), previous: a })!;
+    expect(b.prev).toBe("2026-11-24");
+    const r = b.risers[0]!;
+    expect(r.id).toBe("p20");
+    expect(r.boardFrom).toBe(21);
+    expect(r.why![0]).toBe("The board moved him from No. 21 to No. 3.");
+    expect(r.why!.join(" ")).toContain(r.team!);
+    expect(b.summary!.lines.some((l) => l.startsWith("Biggest riser: Prospect 21"))).toBe(true);
+    expect(b.fallers.every((m) => m.why!.length > 0)).toBe(true);
+  });
+  it("a change in the order moves players and the summary names the new first pick", () => {
+    const a = buildMock({ sport: "nfl", year: 2027, month: "2026-11-24", builtAt: "x", teams, prospects: prospects(), rosters: new Map([["T3", inc([["QB", 2]])]]) })!;
+    const flipped = teams.map((t) => (t.code === "T3" ? { ...t, winPct: -1 } : t));
+    const b = buildMock({ sport: "nfl", year: 2027, month: "2026-12-01", builtAt: "x", teams: flipped, prospects: prospects(), rosters: new Map([["T3", inc([["QB", 2]])]]), previous: a })!;
+    expect(b.picks[0]!.team.code).toBe("T3");
+    expect(b.picks[0]!.prospect.pos).not.toBe("QB");
+    expect(b.summary!.headline).toContain("New No. 1");
+    expect(b.summary!.lines.join(" ")).toContain("Team 3 hold the first pick now");
+    // Same inputs, same edition: nothing is random.
+    const again = buildMock({ sport: "nfl", year: 2027, month: "2026-12-01", builtAt: "x", teams: flipped, prospects: prospects(), rosters: new Map([["T3", inc([["QB", 2]])]]), previous: a })!;
+    expect(again.summary).toEqual(b.summary);
+    expect(again.risers).toEqual(b.risers);
+  });
+  it("no change means no movers, and a different class is never compared", () => {
+    const a = buildMock({ sport: "nfl", year: 2027, month: "2026-11-24", builtAt: "x", teams, prospects: prospects(), rosters: new Map() })!;
+    const b = buildMock({ sport: "nfl", year: 2027, month: "2026-12-01", builtAt: "x", teams, prospects: prospects(), rosters: new Map(), previous: a })!;
+    expect(b.risers.length + b.fallers.length).toBe(0);
+    expect(b.summary!.lines.join(" ")).toContain("Nobody moved");
+    expect(b.rookieMoves).toEqual([]);
+    const other = buildMock({ sport: "nfl", year: 2028, month: "2026-12-01", builtAt: "x", teams, prospects: prospects(), rosters: new Map(), previous: a })!;
+    expect(other.prev).toBeNull();
+  });
+  it("tracks who entered and left the mock, and rookie-order moves with reasons", async () => {
+    const { rookieDigest } = await import("../src/lib/scouting");
+    const a = buildMock({ sport: "nfl", year: 2027, month: "2026-11-24", builtAt: "x", teams, prospects: prospects(), rosters: new Map() })!;
+    // A receiver from outside the mock jumps to No. 2 on the board.
+    // ...and a receiver already in it climbs from No. 23 to No. 5.
+    const moved = prospects().map((p) => (p.id === "p37" ? { ...p, rank: 1.5 } : p.id === "p22" ? { ...p, rank: 4.5 } : p));
+    const b = buildMock({ sport: "nfl", year: 2027, month: "2026-12-01", builtAt: "x", teams, prospects: moved, rosters: new Map(), previous: a })!;
+    expect(a.picks.some((p) => p.prospect.id === "p37")).toBe(false);
+    expect(b.rookieMoves![0]).toMatchObject({ id: "p22" });
+    expect(b.rookieMoves![0]!.why[0]).toContain("Board rank 23 to");
+    expect(b.entered!.map((x) => x.id)).toContain("p37");
+    expect(b.dropped!.length).toBe(b.entered!.length);
+    expect(b.rookieMoves!.length).toBeGreaterThan(0);
+    expect(b.rookieMoves!.every((m) => m.why.length > 0)).toBe(true);
+    const d = rookieDigest(b, false, 12);
+    expect(d.top[0]!.slot).toBe("1.01");
+    expect(d.lines[0]).toContain("is the 1.01");
+    expect(d.lines[1]).toContain("Round 1 of a 12-team rookie draft");
+    expect(rookieDigest(b, true, 10).top).toHaveLength(6);
+  });
+  it("league digest names the first pick, your picks and what changed", async () => {
+    const { leagueMockDigest } = await import("../src/lib/scouting");
+    const pick = (label: string, mine: boolean, name: string | null, fillsNeed = false) => ({
+      pickId: label, round: 1, slot: Number(label.split(".")[1]), label, final: false, teamId: mine ? "me" : "t", teamName: mine ? "Mine" : "Rivals", originalTeamName: "x", traded: false, mine,
+      rookie: name ? { name, pos: "WR", team: "CIN", grade: null, label: "", prospectGrade: null, school: "", headshot: null, size: "", boardRank: 1, posRank: 1, nflPick: 3, nflTeam: "Bengals", landing: "" } : null,
+      needs: [], fillsNeed, record: null, why: [],
+    });
+    const picks = [pick("1.01", false, "Ace"), pick("1.04", true, "Bolt", true)];
+    const changes = [{ label: "1.04", teamName: "Mine", mine: true, now: { name: "Bolt", pos: "WR" }, was: { name: "Cole", pos: "RB" }, wasNow: "1.06" }];
+    const lines = leagueMockDigest(picks, changes, "2026-11-24");
+    expect(lines[0]).toBe("1.01: Rivals take Ace (WR, mocked to Bengals).");
+    expect(lines[1]).toBe("Your picks: 1.04 Bolt (WR).");
+    expect(lines[2]).toBe("1 of your 1 pick fills a thin spot on your roster.");
+    expect(lines[3]).toBe("Since Week of Nov 24: 1 pick has a different player, 1 of them yours.");
+    expect(leagueMockDigest([pick("1.01", false, "Ace")], [], "2026-11")).toEqual(["1.01: Rivals take Ace (WR, mocked to Bengals).", "You hold no pick in this class.", "Since November 2026: no pick in the first two rounds changed."]);
+  });
+});

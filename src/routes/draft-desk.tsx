@@ -165,7 +165,7 @@ function Room({ ctx, data }: { ctx: DraftLeagueContext; data: ProDraftPayload })
       {tab === "Every pick" && <LogTab data={data} fresh={fresh} />}
 
       <div className="grid grid-cols-2 gap-2">
-        <Link to={"/scouting" as never} search={{ league: ctx.leagueId } as never} className="col-span-2 rounded-xl border border-primary/50 bg-primary/10 px-3 py-3 text-center text-[12px] font-bold text-primary">Scouting: monthly mock, class rating, your team</Link>
+        <Link to={"/scouting" as never} search={{ league: ctx.leagueId } as never} className="col-span-2 rounded-xl border border-primary/50 bg-primary/10 px-3 py-3 text-center text-[12px] font-bold text-primary">Scouting: weekly mock, risers, class rating, your team</Link>
         <Link to="/dynasty" search={{ tab: "rookies" } as never} className="rounded-xl border border-border bg-surface px-3 py-3 text-center text-[12px] font-bold">Rookie Class in HQ</Link>
         <Link to={"/draft-night" as never} search={{ sport: d.sport } as never} className="flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-3 text-[12px] font-bold"><Tv className="h-4 w-4" /> Full Draft Night</Link>
       </div>

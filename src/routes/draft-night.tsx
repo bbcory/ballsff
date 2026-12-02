@@ -82,7 +82,7 @@ function DraftNightPage() {
           {tab === "Teams" && <TeamsTab data={data} />}
           <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
             Picks come from ESPN's draft feed and update on their own. The percentages are our projection from the board order, each team's listed needs and the feed's best fit. They move only when a pick is made.{" "}
-            {sport !== "wnba" && <><Link to={"/mock-draft-monthly" as never} search={{ sport } as never} className="font-semibold text-primary">This month's BB mock draft</Link>{" · "}<Link to={"/real-mock" as never} search={{ sport } as never} className="font-semibold text-primary">Run your own mock</Link></>}
+            {sport !== "wnba" && <><Link to={"/mock-draft-monthly" as never} search={{ sport } as never} className="font-semibold text-primary">This week's BB mock draft</Link>{" · "}<Link to={"/real-mock" as never} search={{ sport } as never} className="font-semibold text-primary">Run your own mock</Link></>}
           </p>
         </>
       )}

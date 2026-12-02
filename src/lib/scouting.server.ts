@@ -1,15 +1,18 @@
 /**
- * Scouting I/O: the monthly BB mock (one stored edition per sport per month),
+ * Scouting I/O: the weekly BB mock (one stored edition per sport per week),
  * past classes for the class rating, a league's side of it, and a prospect's
  * college numbers.
  *
- * Editions live in lab_cache (`bbmock:v1:<sport>:<YYYY-MM>`). An edition is
- * built once, the first time it's asked for that month (or by the nightly job),
- * and then never changes, so everyone sees the same mock all month.
+ * Editions live in lab_cache (`bbmock:v5:<sport>:<key>`; key = the Tuesday the
+ * week starts, "2026-12-01"; editions before Dec 2026 were monthly, "2026-11",
+ * and stay readable as history). An edition is built once, the first time it's
+ * asked for that week (or by the nightly job), and then stays as published, so
+ * everyone sees the same mock all week. Only the site admin can rebuild one.
  */
 import type { Incumbent } from "./pro-draft";
 import {
-  buildMock, COLLEGE_SPORT, monthKey, rateClass, rosterNeeds, tankRead,
+  buildMock, COLLEGE_SPORT, isEditionKey, leagueMockDigest, previousEdition, rateClass, rosterNeeds, tankRead, weekKey,
+  type LeagueMockChange,
   type ClassPick, type LeagueRookieMock, type MockEdition, type ProspectProfile, type ScoutingHub, type ScoutingLeague, type ScoutProspect, type ScoutSport, type TankRead,
   type RecentPick,
 } from "./scouting";
@@ -107,7 +110,7 @@ async function readEdition(sport: ScoutSport, month: string): Promise<MockEditio
   return e?.picks?.length ? e : null;
 }
 
-/** Months that have an edition for this sport, newest first. */
+/** Editions this sport has (week keys, and month keys from before Dec 2026), newest first. */
 export async function listEditions(sport: ScoutSport): Promise<string[]> {
   const { data } = await (await db()).from("lab_cache").select("key").like("key", `bbmock:v5:${sport}:%`).order("key", { ascending: false }).limit(24);
   return ((data ?? []) as { key: string }[]).map((r) => r.key.split(":")[3] ?? "").filter(Boolean);
@@ -172,7 +175,7 @@ async function buildEdition(sport: ScoutSport, month: string): Promise<MockEditi
   if ((sport === "nfl" || sport === "nba") && rosterMap.size < setup.teams.length * 0.8) return stop(`Only ${rosterMap.size} of ${setup.teams.length} teams' current players loaded, so landing reads would be wrong. Try again in a minute.`);
   const canonical = sport === "nfl" ? (await import("./nfl-team-codes")).canonicalTeamCode : (c: string) => c.toUpperCase();
   const teams = setup.teams.map((t) => ({ ...t, code: canonical(t.code) }));
-  const prevMonth = months.find((m) => m < month) ?? null;
+  const prevMonth = previousEdition(months, month);
   const previous = prevMonth ? await readEdition(sport, prevMonth).catch(() => null) : null;
   // Team needs for every position, when the draft feed already lists them for this class.
   const feedNeeds = new Map<string, string[]>();
@@ -195,10 +198,10 @@ async function buildEdition(sport: ScoutSport, month: string): Promise<MockEditi
   return edition;
 }
 
-/** This month's edition (built on first ask), or an earlier month's as it was published. */
+/** This week's edition (built on first ask), or an earlier one as it was published. */
 export async function getMockEdition(sport: ScoutSport, month?: string): Promise<MockEdition | null> {
-  const now = monthKey();
-  const want = month && /^\d{4}-\d{2}$/.test(month) && month <= now ? month : now;
+  const now = weekKey();
+  const want = month && isEditionKey(month) && month <= now ? month : now;
   const have = await readEdition(sport, want).catch(() => null);
   if (have || want !== now) return have;
   const key = editionKey(sport, want);
@@ -206,6 +209,8 @@ export async function getMockEdition(sport: ScoutSport, month?: string): Promise
   if (running) return running;
   const run = buildEdition(sport, want)
     .catch(async (e: unknown) => { await saveWhy(sport, `The build stopped with an error: ${e instanceof Error ? e.message : String(e)}`).catch(() => undefined); console.error("[scouting] mock build failed", sport, e instanceof Error ? e.message : e); return null; })
+    // A week whose build didn't go through shows the last edition that did, never an empty screen.
+    .then(async (built) => built ?? (await listEditions(sport).then((keys) => (keys[0] ? readEdition(sport, keys[0]) : null)).catch(() => null)))
     .finally(() => building.delete(key));
   building.set(key, run);
   return run;
@@ -259,7 +264,7 @@ export async function scoutingLeague(leagueId: string, userId: string): Promise<
 
 /**
  * The league's rookie draft as it projects today: each next-class pick in order,
- * the team holding it and the rookie this month's mock puts there. Caller checks membership.
+ * the team holding it and the rookie this week's mock puts there. Caller checks membership.
  */
 export async function leagueRookieMock(leagueId: string, userId: string): Promise<LeagueRookieMock> {
   const { draftLeagueContext } = await import("./pro-draft.server");
@@ -355,15 +360,31 @@ export async function leagueRookieMock(leagueId: string, userId: string): Promis
     fillsNeed: Boolean(r && (needsByTeam.get(p.teamId) ?? []).includes(r.pos)),
     record: record.get(p.originalTeamId) ?? null,
     why: [
-      ...(r && beyond.has(r.id) ? [`${r.name} (${r.pos}, ${r.school}) is No. ${beyond.get(r.id)} on the board and goes after this month's mock ends, so he has no landing spot yet.`] : []),
+      ...(r && beyond.has(r.id) ? [`${r.name} (${r.pos}, ${r.school}) is No. ${beyond.get(r.id)} on the board and goes after this week's mock ends, so he has no landing spot yet.`] : []),
       ...(notes[i] ?? []),
       ...(!r && p.slot != null && !same ? [`The ${ctx.nextClass ?? "next"} class doesn't have a mock yet, so no player is attached.`] : []),
     ],
   }));
   const why = same || !isScoutSport(ctx.sport) ? undefined
-    : edition ? `This month's mock is for the ${edition.year} class and your league's next rookie class is ${ctx.nextClass ?? "not set"}.`
+    : edition ? `This week's mock is for the ${edition.year} class and your league's next rookie class is ${ctx.nextClass ?? "not set"}.`
     : (await mockWhyNot(ctx.sport)) ?? "No reason recorded yet.";
-  return { leagueId, nextClass: ctx.nextClass, month: same ? edition!.month : null, rule, picks, ...(why ? { why } : {}) };
+  // What the new edition changed for this league: the same picks and rosters, run with the
+  // players as the edition before had them. Only the mock differs, so every change is the mock's.
+  const since = same ? edition!.prev ?? null : null;
+  const changes: LeagueMockChange[] = [];
+  const before = since && isScoutSport(ctx.sport) ? await readEdition(ctx.sport, since).catch(() => null) : null;
+  if (before && before.year === edition!.year) {
+    const prevOrder = [...before.rookies].sort((a, b) => (ctx.superflex ? b.scoreSf - a.scoreSf : b.score - a.score));
+    const prevSim = simulateRookieDraft(prevOrder, slotted.map((p) => ({ needs: needsByTeam.get(p.teamId) ?? [] })), (r) => (ctx.superflex ? r.scoreSf : r.score));
+    const nowAt = new Map(slotted.flatMap((p, i) => (sim[i]?.chosen ? [[sim[i]!.chosen!.id, `${p.round}.${String(p.slot).padStart(2, "0")}`] as const] : [])));
+    slotted.forEach((p, i) => {
+      const now = sim[i]?.chosen, was = prevSim[i]?.chosen;
+      if (p.round > 2 || !now || !was || now.id === was.id) return;
+      changes.push({ label: `${p.round}.${String(p.slot).padStart(2, "0")}`, teamName: name(p.teamId), mine: p.teamId === ctx.myTeamId, now: { name: now.name, pos: now.pos }, was: { name: was.name, pos: was.pos }, wasNow: nowAt.get(was.id) ?? null });
+    });
+  }
+  const digest = same ? leagueMockDigest(picks, changes, before ? since : null) : [];
+  return { leagueId, nextClass: ctx.nextClass, month: same ? edition!.month : null, rule, picks, since: before ? since : null, changes, digest, ...(why ? { why } : {}) };
 }
 
 /* ---------------- A prospect's college numbers ---------------- */
@@ -387,31 +408,51 @@ export async function prospectProfile(sport: ScoutSport, athleteId: string): Pro
 /* ---------------- Nightly upkeep ---------------- */
 
 /**
- * Called from the nightly cleanup: refreshes one sport's board a night (only
- * boards that came from the import, never one the site admin pasted, and only
- * when it's over six days old), then makes sure this month's editions exist.
+ * Called from the nightly cleanup. Two jobs:
+ * 1. Keep the boards fresh. Boards that came from the import (never one the site admin
+ *    pasted) are refreshed once they are over four days old, stalest first. An import is
+ *    resumable and reads 60 prospects a call, so a night gives one sport two calls; a big
+ *    board finishes over two or three nights and stays the stalest (so it is picked again)
+ *    until it is saved. A sport whose list won't load is skipped so it can't hold up the rest.
+ * 2. Make sure this week's editions exist (the week turns over Tuesday, Eastern).
  */
 export async function scoutingNightly(): Promise<string> {
   const { SCOUT_SPORTS } = await import("./scouting");
   const { draftYear } = await import("./real-mock");
-  const sport = SCOUT_SPORTS[new Date().getUTCDate() % SCOUT_SPORTS.length]!;
-  const year = draftYear(sport);
-  const { data } = await (await db()).from("draft_prospects").select("source, updated_at").eq("sport", sport).eq("draft_year", year).order("rank").limit(1).maybeSingle();
-  let imported = "kept";
-  const imported2 = data?.source === "espn-v2";
-  if (!data || data.source === "espn" || (imported2 && Date.now() - new Date(data.updated_at as string).getTime() > 6 * 86_400_000)) {
-    const r = await (await import("./real-mock.server")).importFromEspn(sport, year).catch(() => ({ imported: 0, listed: 0, read: 0 }));
-    imported = `imported ${r.imported}`;
+  const conn = await db();
+  const heads = await Promise.all(SCOUT_SPORTS.map(async (sport) => {
+    const year = draftYear(sport);
+    const { data } = await conn.from("draft_prospects").select("source, updated_at").eq("sport", sport).eq("draft_year", year).order("rank").limit(1).maybeSingle();
+    const age = data?.updated_at ? Date.now() - new Date(data.updated_at as string).getTime() : Infinity;
+    const ours = !data || data.source === "espn" || data.source === "espn-v2";
+    return { sport, year, age, due: ours && (!data || data.source === "espn" || age > 4 * 86_400_000) };
+  }));
+  let imported = "boards kept";
+  for (const h of heads.filter((x) => x.due).sort((a, b) => b.age - a.age)) {
+    const real = await import("./real-mock.server");
+    const first = await real.importFromEspn(h.sport, h.year).catch(() => ({ imported: 0, listed: 0, read: 0 }));
+    if (!first.listed) continue;
+    const last = first.imported ? first : await real.importFromEspn(h.sport, h.year).catch(() => first);
+    imported = last.imported ? `${h.sport} board refreshed (${last.imported})` : `${h.sport} board ${last.read} of ${last.listed} read`;
+    break;
   }
   let built = 0;
   for (const s of SCOUT_SPORTS) if (await getMockEdition(s).catch(() => null)) built++;
-  return `${sport} board ${imported}; ${built} editions ready`;
+  return `${imported}; ${built} editions ready for ${weekKey()}`;
 }
 
-/** Site admin: try the build again right now and say what happened. */
-export async function retryMock(sport: ScoutSport): Promise<{ ok: boolean; message: string }> {
-  building.delete(editionKey(sport, monthKey()));
-  const edition = await getMockEdition(sport);
-  if (edition) return { ok: true, message: `Built: ${edition.picks.length} picks for the ${edition.year} class.` };
+/**
+ * Site admin: build this week's mock now and say what happened. With `force` an edition
+ * that is already out is built again from today's order, board and rosters and replaced
+ * (the build is deterministic, so it only changes if those did).
+ */
+export async function retryMock(sport: ScoutSport, force = false): Promise<{ ok: boolean; message: string }> {
+  const key = editionKey(sport, weekKey());
+  building.delete(key);
+  if (force) memory.delete(key);
+  const edition = force
+    ? await buildEdition(sport, weekKey()).catch(async (e: unknown) => { await saveWhy(sport, `The build stopped with an error: ${e instanceof Error ? e.message : String(e)}`).catch(() => undefined); return null; })
+    : await getMockEdition(sport);
+  if (edition) return { ok: true, message: `Built: ${edition.picks.length} picks for the ${edition.year} class${edition.summary ? `. ${edition.summary.headline}.` : "."}` };
   return { ok: false, message: (await mockWhyNot(sport)) ?? "It didn't build and no reason was recorded." };
 }
