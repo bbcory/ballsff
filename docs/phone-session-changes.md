@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-01 — Nightly check: 12-01 changes not logged below
+
+- Already logged at the bottom of this file: Race to the 1.01 tap-a-team breakdown (`1c01157`), the 1,000-row cap fix and paging audit (`c5da413` / `089a8a7`), restored trade veto voting (`a5007f7`), the Fantasy home redesign (`e99e812`) and the reworked Matchup timeline (`abdcc68`).
+- Not logged elsewhere: `03170f8` a trade held because a player already played now goes through when the new fantasy week starts (Tuesday 12 AM ET after Monday night is final) instead of Wednesday 6 AM; trades already stamped for Wednesday go through on the next 15-minute run. `a82c902` follow-up: if Monday night isn't marked final by Tuesday, the trade keeps getting checked every 15 minutes instead of waiting a whole extra week; the Offers tab wording matches. `9f8507d` the predictions leaderboard reads all finished picks (paged past the 1,000-row cap). `ad9eb56` gives the slow Jump In "turnovers are live" test 30 seconds (same fix as the `nightly-fix/2026-11-30` branch). `c825228` / `2d3a7e6` type-only fixes for the Race breakdown.
+- Review: no migrations, no new tables, no edits to `src/routeTree.gen.ts`, `.env` or the protected Supabase client files. Paging changes keep the same queries (players still matched by ESPN id). Fantasy week timing uses the fantasy-week helper, not `nfl_state.week`. No secrets, Node-only code, hardcoded colors, notifications outside `notify()`, auto sign-out or betting wording.
+- CI: red on `9f8507d` / `ad9eb56` (the trades commit had dropped `voteOnTrade`, failing the type check) and fixed by `a5007f7`; every run since, including the latest `abdcc68`, passes tests and the type check.
+
 ## 2026-11-30 — Nightly check: 11-30 changes not logged below
 
 - `1e9810f` / `9e30790` League Snapshot: new /snapshot screen (League menu, Dynasty HQ, League Rosters) copies the whole league — rules, standings, Race to the 1.01, every roster with values/stats/projections, picks, latest draft, trades and adds/drops — as one block of text to paste into an AI chat. Shows real manager names; commissioner lineup rows are left out of the moves list. League members only.
