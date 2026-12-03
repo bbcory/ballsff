@@ -67,6 +67,30 @@ export function deadlineClock(w: DeadlineWindow | null | undefined, now: number)
   return { state, msLeft, left, when, line: `Trades close ${when}.` };
 }
 
+/** Choices for how long an offer stays open (league setting, hours). 0 = never. */
+export const OFFER_HOURS = [
+  { hours: 24, label: "1 day" },
+  { hours: 48, label: "2 days" },
+  { hours: 72, label: "3 days" },
+  { hours: 168, label: "1 week" },
+  { hours: 0, label: "Never" },
+] as const;
+
+/** When an offer made now closes on its own, or null when the league lets offers stand. */
+export function offerExpiry(offerHours: number, now: number): string | null {
+  return offerHours > 0 ? new Date(now + offerHours * HOUR).toISOString() : null;
+}
+
+/**
+ * Offers sent before offers had a clock: they get the league's window from when they were
+ * sent, but never less than a day from now, so nobody loses an offer the moment this ships.
+ */
+export function backfillExpiry(createdAt: string, offerHours: number, now: number): string | null {
+  if (!(offerHours > 0)) return null;
+  const made = Date.parse(createdAt);
+  return new Date(Math.max((Number.isFinite(made) ? made : now) + offerHours * HOUR, now + DAY)).toISOString();
+}
+
 /** Reminder marks, widest first. Each goes out once per league per deadline. */
 export const DEADLINE_MARKS = [
   { key: "3d", ms: 3 * DAY },

@@ -199,6 +199,7 @@ export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
   s.draft.auto_start = Boolean(s.draft.auto_start && s.draft.scheduled_at);
   s.waivers.faab_budget = Math.min(1000, Math.max(0, Math.floor(s.waivers.faab_budget) || 0));
   s.trades.review_hours = Math.min(168, Math.max(0, Math.floor(s.trades.review_hours) || 0));
+  s.trades.offer_hours = Math.min(336, Math.max(0, Math.floor(Number(s.trades.offer_hours ?? 48)) || 0));
   s.schedule.regular_season_weeks = Math.min(17, Math.max(4, Math.floor(s.schedule.regular_season_weeks) || 14));
   if (s.schedule.first_week != null) s.schedule.first_week = Math.min(s.schedule.regular_season_weeks, Math.max(1, Math.floor(Number(s.schedule.first_week)) || 1));
   s.schedule.playoff_teams = Math.min(s.teamCount, Math.max(2, Math.floor(s.schedule.playoff_teams) || 6));
@@ -262,6 +263,7 @@ function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): L
   s.draft.scheduled_at = cleanDraftTime(s.draft.scheduled_at);
   s.draft.auto_start = false;
   s.trades.review_hours = Math.min(168, Math.max(0, Math.floor(s.trades.review_hours) || 0));
+  s.trades.offer_hours = Math.min(336, Math.max(0, Math.floor(Number(s.trades.offer_hours ?? 48)) || 0));
   s.schedule.regular_season_weeks = Math.min(24, Math.max(4, Math.floor(s.schedule.regular_season_weeks) || 19));
   s.schedule.playoff_teams = Math.min(s.teamCount, Math.max(2, Math.floor(s.schedule.playoff_teams) || 6));
   s.schedule.rivalry.week = Math.min(s.schedule.regular_season_weeks, Math.max(1, Math.floor(s.schedule.rivalry.week) || 1));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closesLabel, deadlineClock, leftLabel, reminderDue, reminderText } from "../src/lib/trade-deadline";
+import { backfillExpiry, closesLabel, deadlineClock, leftLabel, offerExpiry, OFFER_HOURS, reminderDue, reminderText } from "../src/lib/trade-deadline";
 
 const at = "2026-12-08T05:00:00.000Z"; // Tue Dec 8, 12:00 AM ET
 const H = 3_600_000, D = 24 * H;
@@ -39,5 +39,22 @@ describe("trade deadline clock", () => {
     expect(reminderDue(2 * H)).toBe("3h");
     expect(reminderDue(0)).toBeNull();
     expect(reminderText("1d", 20 * H, "Tue, Dec 8 at 12:00 AM ET", "Big Balls Dynasty")).toEqual({ title: "Trade deadline in a day", body: "Big Balls Dynasty: trades close in 20h 0m (Tue, Dec 8 at 12:00 AM ET). Offers still open then can't be accepted." });
+  });
+});
+
+describe("offers that close on their own", () => {
+  const now = Date.parse("2026-12-03T07:00:00.000Z");
+  it("a new offer gets the league's window; never = no clock", () => {
+    expect(offerExpiry(48, now)).toBe("2026-12-05T07:00:00.000Z");
+    expect(offerExpiry(24, now)).toBe("2026-12-04T07:00:00.000Z");
+    expect(offerExpiry(0, now)).toBeNull();
+    expect(OFFER_HOURS.map((o) => o.hours)).toEqual([24, 48, 72, 168, 0]);
+  });
+  it("an old offer keeps at least a day once clocks start", () => {
+    // Sent two weeks ago: would already be past 48 hours, so it gets a day from now.
+    expect(backfillExpiry("2026-11-19T07:00:00.000Z", 48, now)).toBe("2026-12-04T07:00:00.000Z");
+    // Sent an hour ago: the normal window from when it was sent.
+    expect(backfillExpiry("2026-12-03T06:00:00.000Z", 48, now)).toBe("2026-12-05T06:00:00.000Z");
+    expect(backfillExpiry("2026-11-19T07:00:00.000Z", 0, now)).toBeNull();
   });
 });

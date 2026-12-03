@@ -27,6 +27,7 @@ import { Link } from "@tanstack/react-router";
 import { Input } from "@/components/ui/input";
 import { FANTASY_SPORTS, isDailySport, sportNoun, startWord, type FantasySport, type ScoringFormat } from "@/lib/fantasy-sports";
 import { Switch } from "@/components/ui/switch";
+import { OFFER_HOURS } from "@/lib/trade-deadline";
 import { collegeSlots, COLLEGE_SLOTS, COLLEGE_TEAM_POINTS, normalizeCollegeRules } from "@/lib/college-fantasy";
 
 /** A settings group: gold icon chip, title, one-line explainer. `id` is the jump-bar target. */
@@ -745,6 +746,12 @@ export function LeagueSettingsForm({
             />
           </Row>
         )}
+        <Row label="Offers expire after" hint="An offer nobody answers closes on its own after this long.">
+          <select aria-label="Offers expire after" value={String(value.trades.offer_hours ?? 48)} onChange={(e) => set({ trades: { ...value.trades, offer_hours: Number(e.target.value) } })} className="h-10 rounded-lg border border-border bg-surface px-2 text-sm text-foreground">
+            {OFFER_HOURS.map((o) => <option key={o.hours} value={o.hours}>{o.label}</option>)}
+            {!OFFER_HOURS.some((o) => o.hours === (value.trades.offer_hours ?? 48)) && <option value={value.trades.offer_hours}>{value.trades.offer_hours} hours</option>}
+          </select>
+        </Row>
         <Row label="Trade deadline (week)">
           <NumberField value={value.trades.deadline_week}
             onChange={(e) => set({ trades: { ...value.trades, deadline_week: num(e.target.value) } })}

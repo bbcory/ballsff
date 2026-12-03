@@ -1048,6 +1048,7 @@ export const leagueTrades = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
     const t = await tx();
+    await t.expireStaleOffers(data.leagueId).catch(() => null);
     const settled = await t.settleDueTrades(data.leagueId).catch(() => null);
     if (settled?.settled) (await engine()).forgetPlayerPool(data.leagueId);
     const [trades, window, mine] = await Promise.all([

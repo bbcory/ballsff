@@ -18,7 +18,7 @@ import { respondLeagueTrade, voteLeagueTrade } from "@/lib/engine.functions";
 import { logAction } from "@/lib/activity";
 import type { TradeHubData } from "@/lib/trade-block-types";
 import { groupDeals } from "@/lib/trade-groups";
-import { closesLabel } from "@/lib/trade-deadline";
+import { closesLabel, leftLabel } from "@/lib/trade-deadline";
 import { clearsLabel } from "@/components/league/claim-sheet";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -29,6 +29,7 @@ const STATUS_LABEL: Record<string, string> = {
   rejected: "Rejected",
   cancelled: "Cancelled",
   vetoed: "Vetoed",
+  expired: "Expired",
 };
 
 function StatusPill({ status }: { status: string }) {
@@ -275,6 +276,7 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
               ? `Trading is open through Week ${tradeWindow.deadlineWeek}${tradeWindow.closesAt && Date.parse(tradeWindow.closesAt) > Date.now() ? ` (closes ${closesLabel(tradeWindow.closesAt)})` : ""}.`
               : `The trade deadline passed in Week ${tradeWindow.deadlineWeek}.`
             : "No trade deadline in this league."}
+          {(tradeWindow.offerHours ?? 0) > 0 && ` An offer nobody answers closes on its own after ${tradeWindow.offerHours % 24 === 0 ? `${tradeWindow.offerHours / 24} ${tradeWindow.offerHours === 24 ? "day" : "days"}` : `${tradeWindow.offerHours} hours`}.`}
           {tradeWindow.review === "commissioner" && ` Accepted trades go through after ${tradeWindow.reviewHours}h unless the commissioner vetoes them (or pushes them through sooner).`}
           {tradeWindow.review !== "none" && " If a player in one already played that week, it waits until played players clear waivers."}
           {tradeWindow.review === "league_vote" &&
@@ -444,7 +446,7 @@ function TradeCard({
             size="sm"
             className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border text-muted-foreground"
             share={() => {
-              const statusTag: Record<string, string> = { pending: "Pending", in_review: "Accepted", executing: "Processing", accepted: "Done", completed: "Done", rejected: "Declined", cancelled: "Cancelled", vetoed: "Vetoed" };
+              const statusTag: Record<string, string> = { pending: "Pending", in_review: "Accepted", executing: "Processing", accepted: "Done", completed: "Done", rejected: "Declined", cancelled: "Cancelled", vetoed: "Vetoed", expired: "Expired" };
               return {
                 kind: "trade",
                 path: "/trades",
@@ -471,7 +473,9 @@ function TradeCard({
               };
             }}
           />
-          {trade.status === "executing"
+          {trade.status === "pending" && trade.reviewUntil && Date.parse(trade.reviewUntil) > Date.now()
+            ? `Expires in ${leftLabel(Date.parse(trade.reviewUntil) - Date.now())}`
+            : trade.status === "executing"
             ? "Processing now"
             : trade.status === "in_review" && trade.reviewUntil
             ? Date.parse(trade.reviewUntil) <= Date.now()

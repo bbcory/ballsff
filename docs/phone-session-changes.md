@@ -2787,3 +2787,9 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - `src/lib/transactions.server.ts`: `tradeWindow` returns `closesAt`; daily-sport leagues use their own week; `tradeDeadlineReminders` (called from `refresh-reminders`).
 - `src/lib/engine.functions.ts` `leagueTradeDeadline`, `src/lib/engine-queries.ts` `tradeDeadlineQuery`.
 - `src/components/league/trade-deadline.tsx`: home tile + Trades banner (`routes/_league/index.tsx`, `routes/_league/trades.tsx`).
+
+## Dec 3, 2026 — Trade offers expire on their own
+- Setting `trades.offer_hours` (default 48): `src/lib/league-settings.ts`, `src/lib/engine.server.ts`, `src/components/league/settings-form.tsx` ("Offers expire after"), rules image row.
+- `src/lib/transactions.server.ts`: offers stamped with their closing time, `expireStaleOffers`, late accepts refused; `src/lib/notify.server.ts` `notifyTradeExpired`.
+- `src/components/trade/offers-tab.tsx`: "Expires in …" on open offers, Expired label.
+- `src/lib/trade-deadline.ts`: `OFFER_HOURS`, `offerExpiry`, `backfillExpiry` (tested).

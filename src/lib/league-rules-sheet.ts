@@ -388,6 +388,7 @@ export function buildRulesSheet(input: RulesInput): RulesSheet {
             note: t.review === "league_vote" ? `${t.review_hours} hours to vote` : undefined,
           },
           { label: "Trade deadline", value: t.deadline_week ? `After Week ${t.deadline_week}` : "None" },
+          { label: "Offers expire", value: (t.offer_hours ?? 48) > 0 ? ((t.offer_hours ?? 48) % 24 === 0 ? `After ${(t.offer_hours ?? 48) / 24} ${(t.offer_hours ?? 48) === 24 ? "day" : "days"}` : `After ${t.offer_hours} hours`) : "Never" },
           ...(format === "dynasty" ? [{ label: "Offseason", value: "Trading stays open" }] : []),
         ],
   });

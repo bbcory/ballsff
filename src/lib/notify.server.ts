@@ -491,6 +491,17 @@ export async function notifyTradeExpiring(opts: {
   });
 }
 
+/** An offer nobody answered in time closed on its own: both sides hear about it, once. */
+export async function notifyTradeExpired(opts: { tradeId: string; fromTeamId: string; teamIds: string[] }) {
+  if (!(await once(`trade-expired:${opts.tradeId}`))) return;
+  const owners = await Promise.all(opts.teamIds.map((id) => teamOwner(id).then((o) => ({ id, ...o }))));
+  const from = owners.find((o) => o.id === opts.fromTeamId);
+  const others = owners.filter((o) => o.id !== opts.fromTeamId);
+  if (from?.userIds.length) await notify(from.userIds, "trades", { title: "Your trade offer expired", body: `${others.map((o) => o.name).join(" and ") || "The other team"} didn't answer in time. Send it again if you still want it.`, path: "/trades?tab=deals" });
+  const rest = [...new Set(others.flatMap((o) => o.userIds))].filter((id) => !from?.userIds.includes(id));
+  if (rest.length) await notify(rest, "trades", { title: `Trade offer from ${from?.name ?? "a team"} expired`, body: "It closed without an answer. Nothing changed on your roster.", path: "/trades?tab=deals" });
+}
+
 /* ---------- Waivers ---------- */
 
 /** Waiver results: winners and losers both get told, with the detail that matters. */

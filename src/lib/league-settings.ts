@@ -242,6 +242,8 @@ export interface TradeRules {
   review_hours: number;
   votes_to_veto: number;
   deadline_week: number;
+  /** Hours an offer stays open before it closes on its own. 0 = offers never expire. Older leagues without it get the default. */
+  offer_hours: number;
 }
 
 export const DEFAULT_TRADES: TradeRules = {
@@ -249,6 +251,7 @@ export const DEFAULT_TRADES: TradeRules = {
   review_hours: 24,
   votes_to_veto: 4,
   deadline_week: 11,
+  offer_hours: 48,
 };
 
 export interface ScheduleRules {

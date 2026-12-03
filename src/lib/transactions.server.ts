@@ -506,6 +506,7 @@ export async function tradeWindow(leagueId: string) {
     review: settings.trades.review,
     reviewHours: settings.trades.review_hours,
     votesToVeto: settings.trades.votes_to_veto,
+    offerHours: settings.trades.offer_hours ?? 48,
   };
 }
 
@@ -545,6 +546,52 @@ export async function tradeDeadlineReminders() {
     }
   }
   return { sent };
+}
+
+/** When an offer sent now closes on its own, from the league's "Offers expire after" setting. */
+async function offerExpiresAt(leagueId: string) {
+  const { offerExpiry } = await import("./trade-deadline");
+  return offerExpiry((await getLeagueSettings(leagueId)).trades.offer_hours ?? 48, Date.now());
+}
+
+/**
+ * Closes offers nobody answered in time (status "expired") and tells the teams in them.
+ * One league (the Trades screen calls it on load) or every league (the scheduled job).
+ * Offers from before offers had a clock are given one here first, never under a day.
+ * Only pending offers are touched: an accepted trade in review keeps its own clock.
+ */
+export async function expireStaleOffers(leagueId?: string) {
+  const db = await admin();
+  const now = Date.now();
+  let open = db.from("league_trades").select("id, league_id, from_team_id, to_team_id, created_at, review_until").eq("status", "pending").limit(500);
+  if (leagueId) open = open.eq("league_id", leagueId);
+  const { data } = await open;
+  const { backfillExpiry } = await import("./trade-deadline");
+  let expired = 0;
+  for (const t of (data ?? []) as { id: string; league_id: string; from_team_id: string; to_team_id: string; created_at: string; review_until: string | null }[]) {
+    try {
+      if (!t.review_until) {
+        const at = backfillExpiry(t.created_at, (await getLeagueSettings(t.league_id)).trades.offer_hours ?? 48, now);
+        if (at) await db.from("league_trades").update({ review_until: at }).eq("id", t.id).eq("status", "pending").is("review_until", null);
+        continue;
+      }
+      if (Date.parse(t.review_until) > now) continue;
+      // The league may have switched expiry off since the offer was sent: then it stands.
+      if (!((await getLeagueSettings(t.league_id)).trades.offer_hours > 0)) {
+        await db.from("league_trades").update({ review_until: null }).eq("id", t.id).eq("status", "pending");
+        continue;
+      }
+      const { data: rows } = await db.from("league_trades").update({ status: "expired", resolved_at: new Date().toISOString() }).eq("id", t.id).eq("status", "pending").select("id");
+      if (!rows?.length) continue;
+      expired++;
+      const parties = await tradeParties(t.id, t).catch(() => []);
+      const teams = [...new Set([t.from_team_id, t.to_team_id, ...parties.map((p) => p.teamId)])];
+      await (await import("./notify.server")).notifyTradeExpired({ tradeId: t.id, fromTeamId: t.from_team_id, teamIds: teams }).catch(() => null);
+    } catch {
+      /* one offer's failure never stops the rest */
+    }
+  }
+  return { expired };
 }
 
 async function assertTradesOpen(leagueId: string) {
@@ -606,6 +653,8 @@ export async function proposeTrade(opts: {
       note: opts.note,
       proposed_by: opts.userId,
       status: "pending",
+      // While an offer is pending, review_until is when it closes on its own (null = never).
+      review_until: await offerExpiresAt(opts.leagueId),
     })
     .select("id")
     .single();
@@ -687,6 +736,8 @@ export async function proposeMultiTrade(opts: {
       note: opts.note,
       proposed_by: opts.userId,
       status: "pending",
+      // While an offer is pending, review_until is when it closes on its own (null = never).
+      review_until: await offerExpiresAt(opts.leagueId),
     })
     .select("id")
     .single();
@@ -747,6 +798,8 @@ export async function commishExecuteTrade(opts: {
       note: opts.note,
       proposed_by: opts.userId,
       status: "pending",
+      // While an offer is pending, review_until is when it closes on its own (null = never).
+      review_until: await offerExpiresAt(opts.leagueId),
     })
     .select("id")
     .single();
@@ -974,11 +1027,17 @@ export async function respondToTrade(opts: {
   const db = await admin();
   const { data: trade } = await db
     .from("league_trades")
-    .select("id, league_id, status, from_team_id, to_team_id, proposed_by")
+    .select("id, league_id, status, from_team_id, to_team_id, proposed_by, review_until")
     .eq("id", opts.tradeId)
     .maybeSingle();
   if (!trade || trade.league_id !== opts.leagueId) throw new Error("That trade does not exist.");
   if (trade.status === "executed" || trade.status === "executing") throw new Error("That trade is already done.");
+  if (trade.status === "expired") throw new Error("That offer expired. Send a new one to pick it back up.");
+  // An offer past its time can't be accepted even if the sweep hasn't reached it yet.
+  if (trade.status === "pending" && opts.action === "accept" && trade.review_until && Date.parse(trade.review_until) <= Date.now()) {
+    await expireStaleOffers(opts.leagueId).catch(() => null);
+    throw new Error("That offer expired. Send a new one to pick it back up.");
+  }
 
   const mine = (id: string) => opts.myTeamIds.includes(id);
   const parties = await tradeParties(trade.id, trade);

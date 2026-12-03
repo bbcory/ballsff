@@ -23,7 +23,7 @@ const META: Record<DealGroupKey, { title: string; hint: string }> = {
   review: { title: "Accepted", hint: "Goes through at the time shown unless the commissioner vetoes it." },
   league: { title: "Around the league", hint: "Offers between other teams. What's in them stays private unless they accept." },
   done: { title: "Completed", hint: "Trades that went through, newest first." },
-  closed: { title: "Declined & cancelled", hint: "Rejected, cancelled or vetoed." },
+  closed: { title: "Declined & cancelled", hint: "Rejected, cancelled, expired or vetoed." },
 };
 const ORDER: DealGroupKey[] = ["answer", "ruling", "waiting", "review", "league", "done", "closed"];
 
