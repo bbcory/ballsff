@@ -15,6 +15,7 @@ import { NeedsTab } from "@/components/trade/needs-tab";
 import { TeamsTab } from "@/components/trade/teams-tab";
 import { MyBlockTab } from "@/components/trade/my-block-tab";
 import { OffersTab } from "@/components/trade/offers-tab";
+import { TradeDeadlineBanner } from "@/components/league/trade-deadline";
 import { OfferBuilder, emptyDraft, type OfferDraft } from "@/components/trade/offer-builder";
 import { TradeNewsArchive } from "@/components/league/trade-news-archive";
 import { HistoryTab } from "@/components/trade/history-tab";
@@ -223,6 +224,8 @@ function TradeHqPage() {
           ))}
         </div>
       </header>
+
+      <TradeDeadlineBanner leagueId={leagueId} />
 
       <nav className="grid grid-cols-5 gap-1 rounded-xl border border-border bg-surface-2 p-1 [html[data-design=premium]_&]:rounded-2xl [html[data-design=premium]_&]:bg-surface-2/50" aria-label="Trade HQ sections">
         {TABS.map((t) => {

@@ -2781,3 +2781,9 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - Screen: `src/components/draft-night/scouting-screen.tsx` (What changed, For your rookie draft, Movers, Your league this week, admin "Rebuild this week's mock").
 - Nightly: board refresh picks the stalest board over four days old; `real-mock.server.ts` keeps import progress four days.
 - Tests: `tests/scouting.test.ts` "weekly editions".
+
+## Dec 3, 2026 — Trade deadline countdown
+- `src/lib/trade-deadline.ts` (+ `tests/trade-deadline.test.ts`): states, time-left label, reminder marks.
+- `src/lib/transactions.server.ts`: `tradeWindow` returns `closesAt`; daily-sport leagues use their own week; `tradeDeadlineReminders` (called from `refresh-reminders`).
+- `src/lib/engine.functions.ts` `leagueTradeDeadline`, `src/lib/engine-queries.ts` `tradeDeadlineQuery`.
+- `src/components/league/trade-deadline.tsx`: home tile + Trades banner (`routes/_league/index.tsx`, `routes/_league/trades.tsx`).

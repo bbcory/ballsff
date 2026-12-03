@@ -3,6 +3,7 @@ import { KnockoutHomeCard } from "@/components/league/knockout-panels";
 import { RivalryOfWeekStrip } from "@/components/league/series-record";
 import { PackReadyTile } from "@/components/cards/pack-ready-strip";
 import { HomeTabs, HomeTiles } from "@/components/league/home/home-tile";
+import { TradeDeadlineTile } from "@/components/league/trade-deadline";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -189,6 +190,7 @@ function FootballDashboard() {
       <ExpansionLiveBanner leagueId={activeLeagueId} />
 
       <HomeTiles>
+        <TradeDeadlineTile leagueId={activeLeagueId} />
         {!activeLeague?.isKnockout && !activeLeague?.isPlayoff && <PlayoffRaceTile leagueId={activeLeagueId} myTeamId={myTeamId} />}
         {activeLeague?.isDynasty && football && <PickRaceTile leagueId={activeLeagueId} myTeamId={myTeamId} />}
         {football && !activeLeague?.isPlayoff && <ProjectionMovesTile leagueId={activeLeagueId} />}

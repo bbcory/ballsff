@@ -457,11 +457,34 @@ function tradeItemRows(tradeId: string, leagueId: string, from: TradeSide, to: T
   return [...side(from, to), ...side(to, from)];
 }
 
-/** Trades stop at the league's deadline week. */
+/**
+ * Trades stop at the league's deadline week: open through that week, shut when the next one
+ * starts. The week is the league's own: the NFL week for football, the league's week for
+ * daily sports (they used to be judged on the NFL week, which shut a basketball league's
+ * trading in November). `closesAt` is the moment it shuts, for the countdown and reminders.
+ */
 export async function tradeWindow(leagueId: string) {
   const settings = await getLeagueSettings(leagueId);
-  const { week } = await currentWeek();
   const deadline = Math.floor(settings.trades.deadline_week ?? 0);
+  const sport = await leagueSport(leagueId);
+  let week: number;
+  let closesAt: string | null = null;
+  if (isDailySport(sport)) {
+    const [{ getHoopsWeekInfo }, db] = await Promise.all([import("./hoops.server"), admin()]);
+    const [info, { data: hl }] = await Promise.all([getHoopsWeekInfo(leagueId), db.from("hoops_leagues").select("season_start").eq("league_id", leagueId).maybeSingle()]);
+    week = info.week;
+    const start = typeof hl?.season_start === "string" ? hl.season_start.slice(0, 10) : null;
+    if (deadline > 0 && start) {
+      const { seasonAnchor } = await import("./season-week");
+      const first = new Date(`${start}T00:00:00Z`);
+      first.setUTCDate(first.getUTCDate() + deadline * 7);
+      closesAt = seasonAnchor(first.getUTCFullYear(), first.toISOString().slice(0, 10)).toISOString();
+    }
+  } else {
+    const now = await currentWeek();
+    week = now.week;
+    if (deadline > 0) closesAt = (await import("./season-week")).weekStart(now.season, deadline + 1).toISOString();
+  }
   // The deadline only applies while a season is being played: before and
   // during a startup draft, and through a dynasty offseason, trades stay open.
   let offseason = false;
@@ -479,10 +502,49 @@ export async function tradeWindow(leagueId: string) {
     week,
     deadlineWeek: deadline > 0 ? deadline : null,
     open: deadline <= 0 || week <= deadline || offseason,
+    closesAt,
     review: settings.trades.review,
     reviewHours: settings.trades.review_hours,
     votesToVeto: settings.trades.votes_to_veto,
   };
+}
+
+/**
+ * Deadline reminders for every league whose deadline is near (three days, one day, three
+ * hours): one alert to every member, once per league per mark per deadline. Runs from the
+ * reminders job; leagues with no deadline or one further out cost one settings read.
+ */
+export async function tradeDeadlineReminders() {
+  const db = await admin();
+  // Only leagues with a season under way; two reads cover every league before any per-league work.
+  const { data: live } = await db.from("leagues").select("id, name, league_format").in("status", ["in_season", "active"]).limit(1000);
+  const leagues = new Map(((live ?? []) as { id: string; name: string | null; league_format: string | null }[]).filter((l) => l.league_format !== "playoff").map((l) => [l.id, l]));
+  if (!leagues.size) return { sent: 0 };
+  const { data } = await db.from("league_settings").select("league_id, trade_json").in("league_id", [...leagues.keys()]);
+  const { deadlineClock, reminderDue, reminderText } = await import("./trade-deadline");
+  let sent = 0;
+  for (const row of (data ?? []) as { league_id: string; trade_json: { deadline_week?: number } | null }[]) {
+    // Unset means the default deadline, so only an explicit 0 can be skipped without a look.
+    if (row.trade_json && Number(row.trade_json.deadline_week) === 0) continue;
+    try {
+      const lg = leagues.get(row.league_id);
+      if (!lg) continue;
+      const w = await tradeWindow(row.league_id);
+      const clock = deadlineClock(w, Date.now());
+      const due = clock.state === "none" || clock.state === "closed" ? null : reminderDue(clock.msLeft);
+      if (!due) continue;
+      const n = await import("./notify.server");
+      if (!(await n.once(`trade-deadline:${row.league_id}:${w.closesAt}:${due}`))) continue;
+      const { data: members } = await db.from("league_members").select("user_id").eq("league_id", row.league_id).eq("status", "active").eq("hidden", false);
+      const ids = [...new Set(((members ?? []) as { user_id: string | null }[]).map((m) => m.user_id).filter((id): id is string => Boolean(id)))];
+      if (!ids.length) continue;
+      await n.notify(ids, "trades", { ...reminderText(due, clock.msLeft, clock.when, String(lg.name ?? "Your league")), path: "/trades?tab=deals" });
+      sent++;
+    } catch {
+      /* one league's failure never stops the rest */
+    }
+  }
+  return { sent };
 }
 
 async function assertTradesOpen(leagueId: string) {

@@ -1032,6 +1032,16 @@ async function myTeamIds(leagueId: string, userId: string) {
   return (await import("./team-access.server")).managedTeamIds(userId, leagueId);
 }
 
+/** The league's trade deadline for the countdown: light, no trade rows. Members only. */
+export const leagueTradeDeadline = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d?.leagueId ?? "").slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const w = await (await tx()).tradeWindow(data.leagueId);
+    return { deadlineWeek: w.deadlineWeek, open: w.open, closesAt: w.closesAt, now: Date.now() };
+  });
+
 export const leagueTrades = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string }) => d)

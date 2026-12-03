@@ -18,6 +18,7 @@ import { respondLeagueTrade, voteLeagueTrade } from "@/lib/engine.functions";
 import { logAction } from "@/lib/activity";
 import type { TradeHubData } from "@/lib/trade-block-types";
 import { groupDeals } from "@/lib/trade-groups";
+import { closesLabel } from "@/lib/trade-deadline";
 import { clearsLabel } from "@/components/league/claim-sheet";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -271,7 +272,7 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
         <p className="rounded-xl border border-border bg-surface-2 px-3 py-2 text-[12px] text-muted-foreground">
           {tradeWindow.deadlineWeek
             ? tradeWindow.open
-              ? `Trading is open through Week ${tradeWindow.deadlineWeek}.`
+              ? `Trading is open through Week ${tradeWindow.deadlineWeek}${tradeWindow.closesAt && Date.parse(tradeWindow.closesAt) > Date.now() ? ` (closes ${closesLabel(tradeWindow.closesAt)})` : ""}.`
               : `The trade deadline passed in Week ${tradeWindow.deadlineWeek}.`
             : "No trade deadline in this league."}
           {tradeWindow.review === "commissioner" && ` Accepted trades go through after ${tradeWindow.reviewHours}h unless the commissioner vetoes them (or pushes them through sooner).`}

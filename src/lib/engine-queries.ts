@@ -3,7 +3,7 @@ import { matchupWinHistory, myMatchup } from "./engine.functions";
 import { lastMatchup, rememberMatchup } from "./matchup-cache";
 import { rememberMyTeam } from "./my-team-cache";
 import { sameLeaguePlaceholder } from "./league-scope";
-import { getGameOfWeek, featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leaguePlayoffOdds, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard, myTeamOpen, matchupOpponent } from "./engine.functions";
+import { getGameOfWeek, featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTradeDeadline, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leaguePlayoffOdds, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard, myTeamOpen, matchupOpponent } from "./engine.functions";
 
 
 import { getTradeNews } from "./trade.functions";
@@ -273,6 +273,15 @@ export const projectedBracketQuery = (leagueId: string | null) =>
     queryFn: () => leagueProjectedBracket({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 60_000,
+  });
+
+/** Trade deadline for the countdown (home tile, Trades banner). The clock itself ticks on the phone. */
+export const tradeDeadlineQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "trade-deadline", leagueId],
+    queryFn: () => leagueTradeDeadline({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 10 * 60_000,
   });
 
 export const leagueTradesQuery = (leagueId: string | null) =>

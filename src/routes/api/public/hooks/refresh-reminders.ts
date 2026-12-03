@@ -31,6 +31,8 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
             // Accepted trades go through when their time comes, even if nobody opens Trades.
             import("@/lib/transactions.server").then((m) => m.settleAllDueTrades()).catch(() => null),
           ]);
+          // Trade deadline reminders (three days, one day, three hours before), once each per league.
+          await import("@/lib/transactions.server").then((m) => m.tradeDeadlineReminders()).catch(() => null);
           // Projection moves: keep the "before" copy of next week current until kickoff,
           // and run Monday's 12 AM update once Sunday's games are final (stats synced just above).
           const projectionMoves = await import("@/lib/projection-moves.server").then((m) => m.projectionMovesTick()).catch((e) => ({ error: String(e) }));
