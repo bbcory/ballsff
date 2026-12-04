@@ -13,6 +13,49 @@ async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin as any;
 }
 
+/* ---------------- Where reads and research are kept ---------------- */
+
+// Their own tables (0290, 0291) when those exist; until then the shared cache table, under
+// `prospect-report:<id>` / `prospect-research:<id>`, so reads work before the database
+// updates are applied (Cory, Dec 4, 2026: no Lovable credits to apply them yet). Rows saved
+// in the cache are still read after the tables arrive, so nothing is written twice.
+const noTable = (e: { message?: string; code?: string } | null | undefined) => Boolean(e && (e.code === "42P01" || e.code === "PGRST205" || /does not exist|schema cache/i.test(String(e.message ?? ""))));
+interface StoredReport { prospect_id: string; body: any; facts_hash: string; written_at: string }
+
+async function listReports(conn: any): Promise<Map<string, { facts_hash: string; written_at: string; headline: string }>> {
+  const out = new Map<string, { facts_hash: string; written_at: string; headline: string }>();
+  const cached = await conn.from("lab_cache").select("key, built_at, hash:payload->>facts_hash, headline:payload->body->>headline").like("key", "prospect-report:%").limit(2000);
+  for (const r of (cached.data ?? []) as any[]) out.set(String(r.key).slice("prospect-report:".length), { facts_hash: String(r.hash ?? ""), written_at: r.built_at, headline: String(r.headline ?? "") });
+  const t = await conn.from("prospect_reports").select("prospect_id, facts_hash, written_at, headline:body->>headline").limit(2000);
+  for (const r of (t.data ?? []) as any[]) out.set(r.prospect_id, { facts_hash: r.facts_hash, written_at: r.written_at, headline: String(r.headline ?? "") });
+  return out;
+}
+async function getReport(conn: any, id: string): Promise<StoredReport | null> {
+  const t = await conn.from("prospect_reports").select("prospect_id, body, facts_hash, written_at").eq("prospect_id", id).maybeSingle();
+  if (t.data?.body) return t.data as StoredReport;
+  const c = await conn.from("lab_cache").select("payload, built_at").eq("key", `prospect-report:${id}`).maybeSingle();
+  return c.data?.payload?.body ? { prospect_id: id, body: c.data.payload.body, facts_hash: String(c.data.payload.facts_hash ?? ""), written_at: c.data.built_at } : null;
+}
+async function saveReport(conn: any, id: string, body: unknown, hash: string): Promise<boolean> {
+  const now = new Date().toISOString();
+  const t = await conn.from("prospect_reports").upsert({ prospect_id: id, body, facts_hash: hash, model: MODEL, written_at: now }, { onConflict: "prospect_id" });
+  if (!t.error) return true;
+  if (!noTable(t.error)) return false;
+  const c = await conn.from("lab_cache").upsert({ key: `prospect-report:${id}`, payload: { body, facts_hash: hash }, built_at: now }, { onConflict: "key" });
+  return !c.error;
+}
+async function getResearch(conn: any, id: string): Promise<{ body: unknown; researched_at: string } | null> {
+  const t = await conn.from("prospect_research").select("body, researched_at").eq("prospect_id", id).maybeSingle();
+  if (t.data?.body) return t.data;
+  const c = await conn.from("lab_cache").select("payload, built_at").eq("key", `prospect-research:${id}`).maybeSingle();
+  return c.data?.payload ? { body: c.data.payload, researched_at: c.data.built_at } : null;
+}
+async function saveResearch(conn: any, id: string, body: unknown) {
+  const now = new Date().toISOString();
+  const t = await conn.from("prospect_research").upsert({ prospect_id: id, body, researched_at: now }, { onConflict: "prospect_id" });
+  if (t.error && noTable(t.error)) await conn.from("lab_cache").upsert({ key: `prospect-research:${id}`, payload: body, built_at: now }, { onConflict: "key" }).then(() => null, () => null);
+}
+
 const MODEL = "claude-sonnet-5-5";
 /** Reports get their own ceiling inside the shared cap. */
 export const REPORTS_MONTHLY_USD = 30;
@@ -244,9 +287,7 @@ export async function writeReports(limit = 1): Promise<{ wrote: number; failed: 
   const ctx = await peerContext("nfl", year);
   const { data: rows } = await conn.from("prospects").select("id, espn_id, name, position, school, board_rank, info, bio, stats, game_log, stats_at").eq("sport", "nfl").eq("draft_year", year).eq("on_board", true).not("stats_at", "is", null).limit(1000);
   const all = (rows ?? []) as any[];
-  const { data: have, error } = await conn.from("prospect_reports").select("prospect_id, facts_hash, written_at").limit(2000);
-  if (error) return { wrote: 0, failed: 0, due: 0, note: "The database update (0290) isn't applied yet." };
-  const reports = new Map(((have ?? []) as { prospect_id: string; facts_hash: string; written_at: string }[]).map((r) => [r.prospect_id, r]));
+  const reports = await listReports(conn);
   const order = (r: any) => r.board_rank ?? 1000 + (Number(r.info?.poolOrder) || 999);
   const top = all.filter((r) => r.stats?.season?.labels?.length).sort((a, b) => order(a) - order(b)).slice(0, REPORT_TOP);
   const mock = await import("./scouting.server").then((m) => m.latestStoredEdition("nfl")).catch(() => null);
@@ -260,19 +301,18 @@ export async function writeReports(limit = 1): Promise<{ wrote: number; failed: 
   let wrote = 0, failed = 0, researched = 0;
   for (const x of due.slice(0, limit)) {
     // Who he is, from public coverage: looked up once, then again after 45 days.
-    const { data: saved } = await conn.from("prospect_research").select("body, researched_at").eq("prospect_id", x.r.id).maybeSingle();
+    const saved = await getResearch(conn, x.r.id);
     let found = saved?.body && Date.now() - Date.parse(saved.researched_at as string) < RESEARCH_AFTER_MS ? cleanResearch(saved.body, x.r.board_rank ?? null) : null;
     if (!found) {
       found = await research({ name: x.r.name, position: x.r.position, school: x.r.school, draft_year: year, board_rank: x.r.board_rank ?? null });
-      if (found) { researched++; await conn.from("prospect_research").upsert({ prospect_id: x.r.id, body: found, researched_at: new Date().toISOString() }, { onConflict: "prospect_id" }).then(() => null, () => null); }
+      if (found) { researched++; await saveResearch(conn, x.r.id, found); }
       else if (saved?.body) found = cleanResearch(saved.body, x.r.board_rank ?? null);
     }
     let read = await write(x.facts, found);
     let problems = read ? checkReport(read, x.facts, found) : ["nothing came back"];
     if (read && problems.length) { const again = await write(x.facts, found, { previous: read, problems }); if (again) { read = again; problems = checkReport(again, x.facts, found); } }
     if (!read || problems.length) { failed++; console.error("[prospect-report] not saved", x.r.name, problems.slice(0, 3).join(" | ")); continue; }
-    const { error: e } = await conn.from("prospect_reports").upsert({ prospect_id: x.r.id, body: { ...read, tier: found?.tier ?? "unknown", sources: found?.sources ?? [] }, facts_hash: x.hash, model: MODEL, written_at: new Date().toISOString() }, { onConflict: "prospect_id" });
-    if (e) failed++; else wrote++;
+    if (await saveReport(conn, x.r.id, { ...read, tier: found?.tier ?? "unknown", sources: found?.sources ?? [] }, x.hash)) wrote++; else failed++;
   }
   if (due.length) return { wrote, failed, due: due.length, researched };
   return { wrote, failed, due: due.length };
@@ -283,12 +323,12 @@ export async function readFor(r: any, extra?: { mockPick?: number | null; mockTe
   const conn = await db();
   const ctx = await peerContext(r.sport, r.draft_year);
   const facts = buildFacts(profileInput(r, ctx, extra));
-  const { data } = await conn.from("prospect_reports").select("body, written_at").eq("prospect_id", r.id).maybeSingle();
+  const data = await getReport(conn, r.id);
   const saved = data?.body ? clean(data.body) : null;
   const body = (data?.body ?? {}) as { tier?: string; sources?: { title: string; url: string }[] };
   const tier = (TIERS as readonly string[]).includes(String(body.tier)) ? (body.tier as Tier) : "unknown";
   const sources = (Array.isArray(body.sources) ? body.sources : []).filter((x) => /^https:\/\//.test(String(x?.url)) && x?.title).slice(0, 5);
-  if (saved) return { read: saved, ai: true, writtenAt: data.written_at as string, facts, tier, sources };
+  if (saved) return { read: saved, ai: true, writtenAt: data!.written_at, facts, tier, sources };
   return { read: quickRead(facts, poolGroup(r.position) ?? String(r.position).toUpperCase()), ai: false, writtenAt: null, facts, tier: "unknown", sources: [] };
 }
 
@@ -296,8 +336,7 @@ export async function readFor(r: any, extra?: { mockPick?: number | null; mockTe
 export async function boardTags(sport: string, year: number, rows: any[]): Promise<Map<string, string>> {
   const conn = await db();
   const ctx = await peerContext(sport, year);
-  const { data } = await conn.from("prospect_reports").select("prospect_id, headline:body->>headline").limit(2000);
-  const ai = new Map(((data ?? []) as { prospect_id: string; headline: string | null }[]).filter((r) => r.headline).map((r) => [r.prospect_id, r.headline!]));
+  const ai = new Map([...(await listReports(conn)).entries()].filter(([, r]) => r.headline).map(([id, r]) => [id, r.headline]));
   const out = new Map<string, string>();
   for (const r of rows) {
     const tag = ai.get(r.id) ?? quickRead(buildFacts(profileInput(r, ctx)), poolGroup(r.position) ?? String(r.position).toUpperCase()).headline;
@@ -309,9 +348,9 @@ export async function boardTags(sport: string, year: number, rows: any[]): Promi
 /** Reports saved and this month's spend on them, for the admin check. */
 export async function reportStatus() {
   const conn = await db();
-  const [{ count }, { data }] = await Promise.all([
-    conn.from("prospect_reports").select("prospect_id", { count: "exact", head: true }),
+  const [all, { data }] = await Promise.all([
+    listReports(conn),
     conn.from("lab_cache").select("payload").eq("key", spendKey()).maybeSingle(),
   ]);
-  return { reports: Number(count ?? 0), spentUsd: Math.round(Number((data?.payload as { micros?: number } | null)?.micros ?? 0) / 10_000) / 100, limitUsd: REPORTS_MONTHLY_USD };
+  return { reports: all.size, spentUsd: Math.round(Number((data?.payload as { micros?: number } | null)?.micros ?? 0) / 10_000) / 100, limitUsd: REPORTS_MONTHLY_USD };
 }
