@@ -184,12 +184,13 @@ function BoardTab({ sport, year, pos, setYear, setPos, open }: { sport: Prospect
 function BoardLine({ r, statLabel, onOpen }: { r: BoardRow; statLabel: string | null; onOpen: () => void }) {
   const i = statLabel && r.stat ? r.stat.labels.indexOf(statLabel) : -1;
   return (
-    <button type="button" onClick={onOpen} className="flex w-full items-center gap-2.5 px-3 py-2 text-left">
+    <button type="button" onClick={onOpen} className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left">
       <span className="num w-7 shrink-0 text-center text-sm font-extrabold text-muted-foreground">{r.rank ?? "·"}</span>
       <Headshot src={r.headshot} name={r.name} className="h-9 w-9 text-xs" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5"><span className="truncate text-sm font-bold">{r.name}</span><Trend n={r.trend} /></span>
         <span className="block truncate text-[11px] text-muted-foreground">{[r.pos + (r.posRank ? ` #${r.posRank}` : ""), r.school, r.size].filter(Boolean).join(" · ")}</span>
+        {r.tag && <span className="mt-0.5 block text-[12px] leading-snug text-foreground/85">{r.tag}</span>}
       </span>
       <span className="shrink-0 text-right">
         {statLabel ? (
@@ -250,6 +251,33 @@ function ProspectPage({ id, onBack }: { id: string; onBack: () => void }) {
         )}
       </section>
 
+      {p.read && (p.read.summary || p.read.headline) && (
+        <section className="panel p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-primary">The read</p>
+          {p.read.headline && <p className="mt-1 font-display text-2xl uppercase leading-[1.05]">{p.read.headline}</p>}
+          <p className="mt-2 text-[14px] leading-relaxed">{p.read.summary}</p>
+          {p.read.wins.length > 0 && <ReadList title="How he wins" items={p.read.wins} tone="text-success" />}
+          {p.read.concerns.length > 0 && <ReadList title="The worry" items={p.read.concerns} tone="text-warning" />}
+          {p.read.projection && <div className="mt-3"><p className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">What he becomes</p><p className="mt-1 text-[13px] leading-relaxed">{p.read.projection}</p></div>}
+          {p.read.watch && <div className="mt-3"><p className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Watch for</p><p className="mt-1 text-[13px] leading-relaxed">{p.read.watch}</p></div>}
+          <p className="mt-3 border-t border-border pt-2 text-[11px] text-muted-foreground">{p.read.ai ? `Written by BB Sports AI from his numbers and how he is used${p.read.writtenAt ? ` · ${when(p.read.writtenAt)}` : ""}.` : "Built from his numbers. A fuller written read is added for the top of the class."}</p>
+        </section>
+      )}
+
+      {p.inClass.some((f) => f.rank) && (
+        <Section title={`Against the class's ${p.pos}s`}>
+          <div className="space-y-2.5">
+            {p.inClass.filter((f) => f.rank).map((f) => (
+              <div key={f.name}>
+                <div className="flex items-baseline justify-between gap-2 text-[13px]"><span><span className="num font-extrabold">{f.value}</span> <span className="text-muted-foreground">{f.name}</span></span><span className="num text-xs text-muted-foreground">#{f.rank} of {f.of}</span></div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(4, Math.round((1 - (f.rank! - 1) / Math.max(1, f.of)) * 100))}%` }} /></div>
+              </div>
+            ))}
+          </div>
+          {(p.trajectory.length > 0 || p.bigGames.length > 0) && <ul className="mt-3 space-y-1 border-t border-border pt-2 text-[13px] leading-snug text-muted-foreground">{[...p.trajectory, ...p.bigGames].map((t) => <li key={t}>{t}</li>)}</ul>}
+        </Section>
+      )}
+
       {p.stat ? (
         <Section title={`${p.stat.seasonLabel ? `${p.stat.seasonLabel} season` : "This season"}`}>
           <div className="grid grid-cols-4 gap-1.5">
@@ -287,6 +315,14 @@ function ProspectPage({ id, onBack }: { id: string; onBack: () => void }) {
   );
 }
 
+function ReadList({ title, items, tone }: { title: string; items: string[]; tone: string }) {
+  return (
+    <div className="mt-3">
+      <p className={cn("text-[10px] font-bold uppercase tracking-[0.08em]", tone)}>{title}</p>
+      <ul className="mt-1 space-y-1.5 text-[13px] leading-relaxed">{items.map((t) => <li key={t} className="flex gap-2"><span className={cn("mt-[8px] h-1 w-1 shrink-0 rounded-full bg-current", tone)} /><span>{t}</span></li>)}</ul>
+    </div>
+  );
+}
 function Tile({ label, value, sub, extra }: { label: string; value: string; sub?: string | undefined; extra?: ReactNode }) {
   return (
     <div className="rounded-lg bg-surface-2 px-2 py-2 text-center">

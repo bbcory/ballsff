@@ -231,6 +231,8 @@ export interface BoardRow {
   /** Board spots gained over about a week (positive = rising); null until there is a week of history. */
   trend: number | null;
   stat: StatLine | null;
+  /** One line that says something about him (the read's headline). */
+  tag?: string | undefined;
 }
 export interface ProspectBoard { sport: ProspectSport; year: number; years: number[]; rows: BoardRow[]; updatedAt: string | null }
 export interface RankPoint { day: string; rank: number | null; pick: number | null }
@@ -242,6 +244,11 @@ export interface ProspectDetail extends BoardRow {
   history: RankPoint[];
   news: NewsItem[];
   statsAt: string | null;
+  /** The written read, and the facts under it that are shown on their own. */
+  read: { headline: string; summary: string; wins: string[]; concerns: string[]; projection: string; watch: string; ai: boolean; writtenAt: string | null } | null;
+  inClass: { name: string; value: string; rank: number | null; of: number }[];
+  trajectory: string[];
+  bigGames: string[];
 }
 export interface HomeNews extends NewsItem { prospectId: string; name: string; pos: string }
 

@@ -2822,3 +2822,7 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 ## Dec 4, 2026 — Prospects phase 2 + board fetch job
 - `.github/workflows/prospect-board.yml`, `scripts/prospect-board/fetch.mjs`, `src/lib/prospect-data/*`; `real-mock.server.ts` `importFromFile`.
 - `src/routes/prospects.tsx`, `src/components/prospects/prospects-screen.tsx`; reads in `prospects.server.ts` / `prospects.functions.ts`; view rules in `prospects.ts`.
+
+## Dec 4, 2026 — Prospects: wider pool + written reads
+- Pool: `scripts/prospect-board/rosters.mjs`, `src/lib/prospect-data/cfb-rosters.ts`, `prospects.server.ts` `widenPool` / `reloadCollegeCharting`.
+- Reads: `src/lib/prospect-profile.ts` (+ test), `src/lib/prospect-report.server.ts`, migration `0290_prospect_reports.sql`; shown on the prospect page ("The read", "Against the class") and as a line on each board row.

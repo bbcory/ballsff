@@ -19,13 +19,19 @@ export const getProspectCoverage = createServerFn({ method: "GET" })
 /** Run one step now: the daily steps (boards, ranks, charting link) or one batch of college pages. */
 export const runProspectStep = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { step: "daily" | "enrich" | "pool" | "reload" }) => ({ step: (["enrich", "pool", "reload"] as const).find((x) => x === d?.step) ?? ("daily" as const) }))
+  .inputValidator((d: { step: "daily" | "enrich" | "pool" | "reload" | "reads" }) => ({ step: (["enrich", "pool", "reload", "reads"] as const).find((x) => x === d?.step) ?? ("daily" as const) }))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
     const m = await import("./prospects.server");
     if (data.step === "enrich") {
       const r = await m.enrich(12);
       return { message: r.tried ? `Read ${r.tried} college pages, saved ${r.saved}.` : "Nobody is due for a refresh right now." };
+    }
+    if (data.step === "reads") {
+      const rm = await import("./prospect-report.server");
+      const r = await rm.writeReports(3);
+      const st = await rm.reportStatus().catch(() => null);
+      return { message: r.note ?? `Wrote ${r.wrote}${r.failed ? `, ${r.failed} didn't pass the check` : ""}. ${Math.max(0, r.due - r.wrote)} still to write.${st ? ` ${st.reports} saved; $${st.spentUsd.toFixed(2)} of $${st.limitUsd} used this month.` : ""}` };
     }
     if (data.step === "pool") {
       const r = await m.widenPool();

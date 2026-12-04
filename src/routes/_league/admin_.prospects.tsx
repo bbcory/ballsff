@@ -48,7 +48,7 @@ function ProspectDataPage() {
   const q = useQuery({ ...prospectCoverageQuery, enabled: ready && isSiteAdmin });
   const [said, setSaid] = useState<string | null>(null);
   const run = useMutation({
-    mutationFn: (step: "daily" | "enrich" | "pool" | "reload") => runProspectStep({ data: { step } }),
+    mutationFn: (step: "daily" | "enrich" | "pool" | "reload" | "reads") => runProspectStep({ data: { step } }),
     onSuccess: (r) => { setSaid(r.message); void qc.invalidateQueries({ queryKey: prospectCoverageQuery.queryKey }); },
     onError: (e: Error) => setSaid(e.message),
   });
@@ -76,6 +76,7 @@ function ProspectDataPage() {
               <Button variant="outline" disabled={run.isPending} onClick={() => run.mutate("enrich")}>Read 12 college pages</Button>
               <Button variant="outline" disabled={run.isPending} onClick={() => run.mutate("reload")}>Reload charting (3 weeks)</Button>
               <Button variant="outline" disabled={run.isPending} onClick={() => run.mutate("pool")}>Widen the NFL pool</Button>
+              <Button variant="outline" className="col-span-2" disabled={run.isPending} onClick={() => run.mutate("reads")}>Write 3 player reads</Button>
             </div>
             <p className="text-[11px] leading-snug text-muted-foreground">Both also run on their own: the sync once a day, college pages a few every 10 minutes. {run.isPending ? "Working… this can take up to a minute." : said ?? ""}</p>
           </section>

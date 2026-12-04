@@ -274,7 +274,10 @@ export async function prospectsTick() {
     const pool = await widenPool().catch(why);
     return { ready: true, daily, pool, pff: await linkCollegePff().catch(why) };
   }
-  return { ready: true, daily, enrich: await enrich() };
+  const enriched = await enrich();
+  // A couple of written reads per run, once there are stats to write from.
+  const reads = await import("./prospect-report.server").then((m) => m.writeReports(2)).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
+  return { ready: true, daily, enrich: enriched, reads };
 }
 
 /** Admin data check: how complete each class is, how fresh each source is, and what the board file holds. */
@@ -339,7 +342,7 @@ export async function prospectBoard(sport: ProspectSport, wantYear?: number): Pr
   const { draftYear } = await import("./real-mock");
   const { durableLab } = await import("./lab-cache.server");
   const year = wantYear ?? draftYear(sport);
-  return durableLab<ProspectBoard>(`prospects:board:v1:${sport}:${year}`, 5 * 60_000, 6 * 3_600_000, async () => {
+  return durableLab<ProspectBoard>(`prospects:board:v2:${sport}:${year}`, 5 * 60_000, 6 * 3_600_000, async () => {
     const conn = await db();
     const current = year === draftYear(sport);
     let q = conn.from("prospects").select("id, espn_id, name, position, school, board_rank, info, bio, stats, updated_at").eq("sport", sport).eq("draft_year", year).order("board_rank", { ascending: true, nullsFirst: false }).limit(1000);
@@ -361,7 +364,8 @@ export async function prospectBoard(sport: ProspectSport, wantYear?: number): Pr
     const today = rankDay();
     const years = [...new Set([year, ...((yrs ?? []) as { draft_year: number }[]).map((y) => y.draft_year)])].sort((a, b) => b - a);
     const updatedAt = rows.reduce((m: string | null, r) => (!m || r.updated_at > m ? r.updated_at : m), null as string | null);
-    return { sport, year, years, rows: rows.map((r) => toRow(r, mock.map, weekTrend(hist.get(r.id) ?? [], today))).sort((a, b) => a.order - b.order), updatedAt };
+    const tags = await import("./prospect-report.server").then((m) => m.boardTags(sport, year, rows)).catch(() => new Map<string, string>());
+    return { sport, year, years, rows: rows.map((r) => ({ ...toRow(r, mock.map, weekTrend(hist.get(r.id) ?? [], today)), tag: tags.get(r.id) })).sort((a, b) => a.order - b.order), updatedAt };
   });
 }
 
@@ -378,8 +382,14 @@ export async function prospectDetail(id: string): Promise<ProspectDetail | null>
   const bio = (r.bio ?? {}) as Record<string, unknown>;
   const log = (r.game_log ?? {}) as { labels?: string[]; rows?: any[] };
   const news = (Array.isArray(bio["news"]) ? bio["news"] : []) as NewsItem[];
+  const row = toRow(r, mock.map, weekTrend(history, rankDay()));
+  const written = await import("./prospect-report.server").then((m) => m.readFor(r, { mockPick: row.mockPick, mockTeam: row.mockTeam, trend: row.trend })).catch(() => null);
   return {
-    ...toRow(r, mock.map, weekTrend(history, rankDay())),
+    ...row,
+    read: written ? { ...written.read, ai: written.ai, writtenAt: written.writtenAt } : null,
+    inClass: (written?.facts.production ?? []).map((f) => ({ name: f.name, value: f.value, rank: f.rank, of: f.of })),
+    trajectory: written?.facts.trend ?? [],
+    bigGames: written?.facts.games ?? [],
     sport: r.sport, year: r.draft_year, birthPlace: str(bio["birthPlace"]),
     career: (r.stats?.career ?? null) as ProspectDetail["career"],
     gameLog: { labels: log.labels ?? [], rows: (log.rows ?? []).map((g) => ({ date: str(g.date), opponent: str(g.opponent), homeAway: str(g.homeAway), result: str(g.result), score: str(g.score), values: (g.values ?? []) as string[] })) },
