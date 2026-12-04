@@ -10,7 +10,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, Eye, Loader2, Pencil, UserX, 
 import { Button } from "@/components/ui/button";
 import { askConfirm } from "@/components/confirm-host";
 import { commishSetBestLineups, getCommishLineups, getLineupWatch } from "@/lib/engine.functions";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useActiveLeague } from "@/lib/active-league";
 import { invalidateLineup } from "@/lib/engine-queries";
 
@@ -30,21 +30,34 @@ export function CommishLineupsPanel() {
     queryFn: () => getCommishLineups({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 30_000,
-    refetchInterval: (query) => ((query.state.data as { rebuilding?: boolean } | undefined)?.rebuilding ? 5_000 : false),
+    // A run in progress is checked every 1.5 s; an older copy being rebuilt every 5 s.
+    refetchInterval: (query) => {
+      const d = query.state.data as { rebuilding?: boolean; job?: { state: string } | null } | undefined;
+      return d?.job?.state === "running" ? 1_500 : d?.rebuilding ? 5_000 : false;
+    },
   });
+  // The run happens on the server. This only starts it; the board says when it's done, so
+  // leaving this screen (or the app) and coming back picks the result up.
   const run = useMutation({
     mutationFn: (input: { teamIds?: string[]; untouched?: boolean }) => commishSetBestLineups({ data: { leagueId: leagueId!, ...input } }),
-    onSuccess: (r) => {
-      const done = r.results.filter((x) => x.changed > 0);
-      const failed = r.results.filter((x) => x.error);
-      if (done.length) toast.success(done.length === 1 ? `${done[0]!.name}: best lineup set (+${done[0]!.gain} pts)` : `Best lineup set for ${done.length} teams.`);
-      else if (!failed.length) toast.message("Those lineups were already the best they can be.");
-      for (const f of failed.slice(0, 3)) toast.error(`${f.name}: ${f.error}`);
-      void qc.invalidateQueries({ queryKey: key });
-      if (leagueId) void invalidateLineup(qc, leagueId);
-    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: key }),
     onError: (e: Error) => toast.error(e.message),
   });
+  const job = q.data && !q.data.unsupported ? q.data.job ?? null : null;
+  const running = run.isPending || job?.state === "running";
+  // Say what a finished run did, once per run on this device.
+  useEffect(() => {
+    if (!job || job.state === "running" || !leagueId) return;
+    const seenKey = `bb-commish-job:${leagueId}`;
+    try { if (localStorage.getItem(seenKey) === job.id) return; localStorage.setItem(seenKey, job.id); } catch { /* storage off: may repeat */ }
+    if (job.state === "failed") { toast.error(job.error ?? "That run didn't finish."); return; }
+    const done = job.results.filter((x) => x.changed > 0);
+    const failed = job.results.filter((x) => x.error);
+    if (done.length) toast.success(done.length === 1 ? `${done[0]!.name}: best lineup set (+${done[0]!.gain} pts)` : `Best lineup set for ${done.length} teams.`);
+    else if (!failed.length) toast.message("Those lineups were already the best they can be.");
+    for (const f of failed.slice(0, 3)) toast.error(`${f.name}: ${f.error}`);
+    void invalidateLineup(qc, leagueId);
+  }, [job, leagueId, qc]);
 
   if (!leagueId) return null;
   if (q.isLoading) return <div className="panel flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading every lineup…</div>;
@@ -77,10 +90,11 @@ export function CommishLineupsPanel() {
             </p>
           </div>
         </div>
-        <Button className="w-full" disabled={!data.tracked || !untouched.length || run.isPending} onClick={() => void setAllUntouched()}>
-          {run.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Wand2 className="mr-1.5 h-4 w-4" />}
-          Set best lineup for everyone who hasn't
+        <Button className="w-full" disabled={!data.tracked || !untouched.length || running} onClick={() => void setAllUntouched()}>
+          {running ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Wand2 className="mr-1.5 h-4 w-4" />}
+          {running ? "Setting lineups…" : "Set best lineup for everyone who hasn't"}
         </Button>
+        {running && <p className="text-center text-[11px] text-muted-foreground">This keeps going if you leave the screen.</p>}
       </section>
 
       <div className="panel divide-y divide-border/60 overflow-hidden">
@@ -112,7 +126,7 @@ export function CommishLineupsPanel() {
                 </p>
               )}
               <div className="grid grid-cols-2 gap-2">
-                <Button size="sm" variant="outline" className="h-8 text-xs" disabled={run.isPending || r.lineupStatus !== "open" || gain <= 0.05} onClick={() => run.mutate({ teamIds: [r.teamId] })}>
+                <Button size="sm" variant="outline" className="h-8 text-xs" disabled={running || r.lineupStatus !== "open" || gain <= 0.05} onClick={() => run.mutate({ teamIds: [r.teamId] })}>
                   <Wand2 className="mr-1 h-3.5 w-3.5" /> Best lineup
                 </Button>
                 <Button size="sm" variant="outline" className="h-8 text-xs" asChild>

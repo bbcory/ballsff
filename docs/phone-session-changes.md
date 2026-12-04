@@ -2801,3 +2801,7 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 
 ## Dec 3, 2026 — Sent trade stayed in the builder
 - `src/routes/_league/trades.tsx`, `src/components/trade/offer-builder.tsx`: draft changes build on the newest draft; cleared after sending and on Reset; saved drafts expire after 12 hours.
+
+## Dec 3, 2026 — Commissioner "set best lineups" speed
+- `src/lib/lineup-commish.server.ts`: run on the server after the reply (`startBestLineups`), reuse loaded teams, four teams at a time, no board rebuild in the run; board returns `job`.
+- `src/lib/engine.functions.ts` `commishSetBestLineups` returns the run ticket; `src/components/league/commish-lineups.tsx` follows it.

@@ -1810,5 +1810,6 @@ export const commishSetBestLineups = createServerFn({ method: "POST" })
     await assertCommish(data.leagueId, context.userId, context.supabase);
     if (isDailySport(await leagueSport(data.leagueId))) throw new Error("Bulk best lineups are football only for now.");
     const m = await import("./lineup-commish.server");
-    return m.setBestLineups(data.leagueId, data.untouched ? { untouched: true } : { teamIds: data.teamIds }, context.userId);
+    // Starts the run and returns its ticket; the work finishes on the server whatever the phone does.
+    return m.startBestLineups(data.leagueId, data.untouched ? { untouched: true } : { teamIds: data.teamIds }, context.userId);
   });
