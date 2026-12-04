@@ -1,0 +1,38 @@
+# Refreshes the draft prospect boards from outside the app's servers (the provider refuses
+# the list to our server). Writes src/lib/prospect-data/*.json and commits when a board
+# changed; the app reads the files after the next Publish in Lovable.
+name: Prospect boards
+
+on:
+  schedule:
+    - cron: "40 8 * * 1,4" # Mondays and Thursdays, 3:40 AM Eastern
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prospect-boards
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fetch boards
+        run: node scripts/prospect-board/fetch.mjs
+      - name: Commit changed boards
+        run: |
+          if [ -n "$(git status --porcelain src/lib/prospect-data)" ]; then
+            git config user.name "prospect-boards"
+            git config user.email "actions@users.noreply.github.com"
+            git add src/lib/prospect-data
+            git commit -m "Prospect boards refreshed"
+            git pull --rebase
+            git push
+          fi
