@@ -175,7 +175,7 @@ function BoardTab({ sport, year, pos, setYear, setPos, open }: { sport: Prospect
         <span className="ml-auto text-muted-foreground">{view.length} shown</span>
       </div>
       {!pos && <p className="text-[11px] text-muted-foreground">Pick a position to sort by a stat.</p>}
-      {graded && <p className="text-[11px] leading-snug text-muted-foreground">BB grade is our own: outside opinion 40%, production 25%, how he played 25%, age 10%, each against the class at his position. First version; the weights get tested against past drafts next.</p>}
+      {graded && <p className="text-[11px] leading-snug text-muted-foreground">BB grade is our own: outside opinion 50%, how he played 20%, age 20%, production 10% (20% for RBs and LBs, where it predicted pro careers best), each against the class at his position. The weights were set by testing against the 2019 to 2023 drafts.</p>}
       <div className="panel divide-y divide-border overflow-hidden">
         {view.map((r) => <BoardLine key={r.id} r={r} statLabel={statLabel} byGrade={active.by === "bb"} onOpen={() => open(r.id)} />)}
         {view.length === 0 && <p className="p-3 text-sm text-muted-foreground">Nobody matches that.</p>}
