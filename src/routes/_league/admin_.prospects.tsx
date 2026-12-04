@@ -26,7 +26,7 @@ const SPORT: Record<string, string> = { nfl: "NFL", nba: "NBA", nhl: "NHL", mlb:
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "0%");
 
 /** One count with a bar, so a gap is visible at a glance. */
-function Fill({ label, n, of, note }: { label: string; n: number; of: number; note?: string }) {
+function Fill({ label, n, of, note }: { label: string; n: number; of: number; note?: string | undefined }) {
   const share = of ? n / of : 0;
   return (
     <div>

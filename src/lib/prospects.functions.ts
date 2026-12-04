@@ -28,9 +28,8 @@ export const runProspectStep = createServerFn({ method: "POST" })
     }
     const r = await m.prospectsDaily();
     if (!r.ready) return { message: "The database update (0289) isn't applied yet. Publish in Lovable and apply it." };
-    const sync = r["sync"] as { rows: number; offBoard: number };
-    const pff = r["pff"] as { linked?: number; candidates?: number } | string;
-    return { message: `Boards: ${sync.rows} prospects synced${sync.offBoard ? `, ${sync.offBoard} left a board` : ""}. Rank rows today: ${String(r["ranks"])}. Charting: ${typeof pff === "string" ? pff : `${pff.linked ?? 0} linked of ${pff.candidates ?? 0} name matches`}.` };
+    const { sync, pff, ranks } = r;
+    return { message: `Boards: ${sync.rows} prospects synced${sync.offBoard ? `, ${sync.offBoard} left a board` : ""}. Rank rows today: ${String(ranks)}. Charting: ${typeof pff === "string" ? pff : `${pff.linked} linked of ${pff.candidates} name matches`}.` };
   });
 
 export const prospectCoverageQuery = queryOptions({ queryKey: ["admin", "prospect-coverage"], queryFn: () => getProspectCoverage(), staleTime: 30_000 });

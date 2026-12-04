@@ -157,13 +157,12 @@ export async function linkCollegePff(): Promise<{ linked: number; candidates: nu
 
 /** The daily steps, in order. Each one fails on its own. */
 export async function prospectsDaily() {
-  const out: Record<string, unknown> = {};
-  const sync = await syncBoards().catch((e: unknown) => ({ ready: true, rows: 0, offBoard: 0, error: e instanceof Error ? e.message : String(e) }));
-  out["sync"] = sync;
-  if (!sync.ready) return { ready: false as const, ...out };
-  out["ranks"] = await snapshotRanks().catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
-  out["pff"] = await linkCollegePff().catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
-  return { ready: true as const, ...out };
+  const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  const sync = await syncBoards().catch(() => ({ ready: true, rows: 0, offBoard: 0 }));
+  if (!sync.ready) return { ready: false as const };
+  const ranks: number | string = await snapshotRanks().catch(why);
+  const pff: { linked: number; candidates: number; season: number } | string = await linkCollegePff().catch(why);
+  return { ready: true as const, sync, ranks, pff };
 }
 
 /** Every 10 minutes: the daily steps once per Eastern day, then one batch of college pages. */
