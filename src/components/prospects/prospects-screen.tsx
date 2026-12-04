@@ -12,7 +12,8 @@ import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Search, Star } from "lucid
 import { DraftScene, Headshot } from "@/components/draft-night/parts";
 import { LoadingLine } from "@/components/loading";
 import { boardView, PROSPECT_SPORTS, sortableStats, statGroups, type BoardRow, type BoardSort, type ProspectDetail, type ProspectSport } from "@/lib/prospects";
-import { myProspectsQuery, pastClassQuery, prospectBoardQuery, prospectDetailQuery, prospectsHomeQuery } from "@/lib/prospects.functions";
+import { useAuth } from "@/lib/auth";
+import { myProspectsQuery, pastClassQuery, prospectBoardQuery, prospectDetailQuery, prospectsHomeQuery, prospectsSignedIn } from "@/lib/prospects.functions";
 import { editionLabel } from "@/lib/scouting";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +27,11 @@ const TABS = [["home", "Home"], ["board", "Board"], ["stock", "Stock"], ["mine",
 export function ProspectsScreen() {
   const search = useSearch({ strict: false }) as ProspectsSearch;
   const navigate = useNavigate();
-  const sport: ProspectSport = search.sport ?? "nfl";
+  const { ready, user, isSiteAdmin } = useAuth();
+  // Tell the queries which door to use (signed in or public) before any of them run.
+  prospectsSignedIn(Boolean(user));
+  // Everyone gets the NFL; the other sports stay with the site admin until their classes have data.
+  const sport: ProspectSport = isSiteAdmin ? search.sport ?? "nfl" : "nfl";
   const tab = search.tab ?? "home";
   const go = (patch: { [K in keyof ProspectsSearch]?: ProspectsSearch[K] | undefined }) => void navigate({ to: "/prospects" as never, search: ((s: ProspectsSearch) => { const next = { ...s, ...patch } as Record<string, unknown>; for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k]; return next; }) as never, replace: !("p" in patch) });
   const open = (id: string) => go({ p: id });
@@ -34,17 +39,17 @@ export function ProspectsScreen() {
 
   return (
     <DraftScene scene="app" title="Prospects" subtitle={`${SPORT_LABEL[sport]} draft research`} fallback="/live">
-      {search.p ? (
+      {!ready ? <LoadingLine>Loading…</LoadingLine> : search.p ? (
         search.vs && search.vs !== search.p
           ? <ComparePage id={search.p} vs={search.vs} onBack={() => go({ vs: undefined })} onChange={() => { setPicking(true); go({ vs: undefined }); }} open={(id) => go({ p: id, vs: undefined })} />
           : <ProspectPage id={search.p} onBack={() => { setPicking(false); go({ p: undefined, vs: undefined }); }} picking={picking} setPicking={setPicking} onVs={(vs) => go({ vs })} />
       ) : (
         <>
-          <div className="flex gap-1.5">
+          {isSiteAdmin && <div className="flex gap-1.5">
             {PROSPECT_SPORTS.map((s) => (
               <button key={s} type="button" onClick={() => go({ sport: s === "nfl" ? undefined : s, year: undefined, pos: undefined })} className={cn("h-9 flex-1 rounded-lg border text-xs font-bold", sport === s ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{SPORT_LABEL[s]}</button>
             ))}
-          </div>
+          </div>}
           <nav className="grid grid-cols-6 gap-1 rounded-xl border border-border bg-surface-2 p-1">
             {TABS.map(([k, label]) => (
               <button key={k} type="button" onClick={() => go({ tab: k === "home" ? undefined : k, year: undefined, pos: undefined })} className={cn("h-9 rounded-lg text-[11px] font-bold", tab === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}>{label}</button>
@@ -131,7 +136,8 @@ function BoardTab({ sport, year, pos, setYear, setPos, open }: { sport: Prospect
   const [text, setText] = useState("");
   const [sort, setSort] = useState<BoardSort>({ by: "bb" });
   const [watching, setWatching] = useState(false);
-  const mine = useQuery({ ...myProspectsQuery(sport, q.data?.year ?? 0), enabled: Boolean(q.data?.year) });
+  const { user } = useAuth();
+  const mine = useQuery({ ...myProspectsQuery(sport, q.data?.year ?? 0), enabled: Boolean(user && q.data?.year) });
   const watchSet = useMemo(() => new Set(mine.data?.watch ?? []), [mine.data]);
   const all = q.data?.rows ?? [];
   const rows = useMemo(() => (watching ? all.filter((r) => watchSet.has(r.id)) : all), [all, watching, watchSet]);
@@ -220,7 +226,7 @@ function MockTab({ sport }: { sport: ProspectSport }) {
       {e?.headline ? <p className="font-display text-2xl uppercase leading-none">{e.headline}</p> : <p className="text-sm text-muted-foreground">No mock for this class yet.</p>}
       {e && <ul className="space-y-1 text-[13px] leading-snug text-muted-foreground">{e.lines.map((l) => <li key={l}>{l}</li>)}</ul>}
       <Link to={"/mock-draft-monthly" as never} search={{ sport } as never} className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">Open the full mock</Link>
-      <p className="text-[11px] text-muted-foreground">The full mock moves onto this tab before Prospects opens to everyone.</p>
+      <p className="text-[11px] text-muted-foreground">Every pick with a value tag, a grade for each team, and how the class rates. New every Tuesday.</p>
     </section>
   );
 }

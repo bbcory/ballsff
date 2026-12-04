@@ -11,7 +11,7 @@ import { reloadForNewBuild } from "@/lib/stale-build";
 const AWAY_KEY = "bb-last-hidden";
 const SEEN_KEY = "bb-launch-seen";
 const AWAY_MS = 15 * 60_000;
-const SKIP = ["/login", "/start", "/draft", "/mock-room", "/dynasty-mock", "/mock-draft", "/privacy", "/terms", "/support", "/reset-password", "/auth", "/live", "/lab", "/explore", "/join", "/ask", "/admin/creator"];
+const SKIP = ["/login", "/start", "/draft", "/mock-room", "/dynasty-mock", "/mock-draft", "/prospects", "/privacy", "/terms", "/support", "/reset-password", "/auth", "/live", "/lab", "/explore", "/join", "/ask", "/admin/creator"];
 
 /** Short trips away still refresh what's on screen, if it's older than its own freshness window. */
 const REFRESH_AFTER_MS = 60_000;

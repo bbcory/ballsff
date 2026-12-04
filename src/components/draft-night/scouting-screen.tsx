@@ -71,6 +71,12 @@ export function ScoutingScreen({ mode }: { mode: ScoutingMode }) {
           </span>
         </Link>
       )}
+      {sport === "nfl" && (
+        <Link to={"/prospects" as never} className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3">
+          <span className="min-w-0 flex-1"><span className="block text-sm font-bold">Prospects</span><span className="block truncate text-[12px] text-muted-foreground">Every player in the class: grade, stats, players like him, compare.</span></span>
+          <span className="shrink-0 text-xs font-bold text-primary">Open</span>
+        </Link>
+      )}
       <SceneTabs<Tab> tabs={pub ? PUBLIC_TABS : DYNASTY_TABS} value={tab} onChange={setTab} />
 
       {hubQ.isLoading && <LoadingLine className="text-sm text-muted-foreground">Opening the scouting files…</LoadingLine>}

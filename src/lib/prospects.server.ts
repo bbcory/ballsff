@@ -481,7 +481,22 @@ export async function prospectsHome(sport: ProspectSport, prime = false) {
 export async function prospectsLive(): Promise<boolean> {
   const conn = await db();
   const { data } = await conn.from("site_settings").select("value").eq("key", "prospects_live").maybeSingle();
-  return Boolean((data?.value as { live?: boolean } | null)?.live);
+  // Open by default since the Dec 4, 2026 launch; the admin switch can close it again.
+  return (data?.value as { live?: boolean } | null)?.live !== false;
+}
+export async function setProspectsLive(live: boolean) {
+  const conn = await db();
+  const { error } = await conn.from("site_settings").upsert({ key: "prospects_live", value: { live }, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  if (error) throw new Error(`Couldn't save: ${error.message}`);
+  return { live };
+}
+/** Sports open to everyone. The rest stay admin-only until their classes have real data. */
+export const PUBLIC_PROSPECT_SPORTS: readonly ProspectSport[] = ["nfl"];
+/** A prospect's page from a saved copy (10 min), so public traffic never rebuilds it per view. */
+export async function prospectDetailCopy(id: string): Promise<ProspectDetail | null> {
+  const { durableLab } = await import("./lab-cache.server");
+  const v = await durableLab<{ d: ProspectDetail | null }>(`prospects:detail:v1:${id}`, 10 * 60_000, 6 * 3_600_000, async () => ({ d: await prospectDetail(id) }));
+  return v.d;
 }
 
 /**

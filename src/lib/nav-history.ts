@@ -20,7 +20,7 @@ export const SECTION_HOME: Record<Section, string> = {
 };
 
 const SECTION_PREFIX: Array<[RegExp, Section]> = [
-  [/^\/(live|brackets|real-mock|draft-night|awards-night|mock-draft-monthly|picks)(\/|$)/, "scores"],
+  [/^\/(live|brackets|real-mock|draft-night|awards-night|mock-draft-monthly|prospects|picks)(\/|$)/, "scores"],
   [/^\/cards(\/|$)/, "cards"],
   [/^\/games(\/|$)/, "games"],
   [/^\/lab(\/|$)/, "lab"],

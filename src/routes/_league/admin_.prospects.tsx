@@ -6,7 +6,7 @@ import { AdminShell, timeAgo } from "@/components/admin/admin-shell";
 import { LoadingLine } from "@/components/loading";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
-import { prospectCoverageQuery, runProspectStep } from "@/lib/prospects.functions";
+import { prospectCoverageQuery, prospectsLiveQuery, runProspectStep, setProspectsLive } from "@/lib/prospects.functions";
 
 export const Route = createFileRoute("/_league/admin_/prospects")({
   head: () => ({
@@ -52,9 +52,15 @@ function ProspectDataPage() {
     onSuccess: (r) => { setSaid(r.message); void qc.invalidateQueries({ queryKey: prospectCoverageQuery.queryKey }); },
     onError: (e: Error) => setSaid(e.message),
   });
+  const liveQ = useQuery(prospectsLiveQuery);
+  const flip = useMutation({
+    mutationFn: (live: boolean) => setProspectsLive({ data: { live } }),
+    onSuccess: (r) => { qc.setQueryData(prospectsLiveQuery.queryKey, r); setSaid(r.live ? "Prospects is open to everyone." : "Prospects is closed. Only you can see it."); },
+    onError: (e: Error) => setSaid(e.message),
+  });
   const d = q.data;
   return (
-    <AdminShell title="Prospect data" description="Phase 1 of the Rookie Research Center: what is stored for each draft class. No member sees this yet.">
+    <AdminShell title="Prospect data" description="The data behind Prospects: what is stored for each draft class, the steps that fill it, and the switch that opens or closes it.">
       {q.isLoading && <LoadingLine>Checking the prospect data…</LoadingLine>}
       {q.error && <p className="panel p-3 text-sm text-destructive">{(q.error as Error).message}</p>}
       {d && !d.ready && (
@@ -66,9 +72,13 @@ function ProspectDataPage() {
       {d?.ready && (
         <>
           <Link to={"/prospects" as never} className="panel flex items-center justify-between p-3 text-sm font-bold">
-            <span>Open Prospects <span className="font-normal text-muted-foreground">(only you can see it for now)</span></span>
+            <span>Open Prospects <span className="font-normal text-muted-foreground">({liveQ.data?.live === false ? "closed: only you can see it" : "NFL is open to everyone"})</span></span>
             <span className="text-primary">Open</span>
           </Link>
+          <section className="panel flex items-center justify-between gap-3 p-3">
+            <span className="min-w-0 text-sm"><span className="block font-bold">{liveQ.data?.live === false ? "Closed" : "Open to everyone"}</span><span className="block text-[11px] text-muted-foreground">NFL only. The other sports stay with you until their classes have data. Signed-out visitors can read; watchlists and boards need an account.</span></span>
+            <Button variant="outline" disabled={flip.isPending || !liveQ.data} onClick={() => flip.mutate(liveQ.data?.live === false)}>{liveQ.data?.live === false ? "Open it" : "Close it"}</Button>
+          </section>
           <section className="panel space-y-2 p-3">
             <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Run now</p>
             <div className="grid grid-cols-2 gap-2">

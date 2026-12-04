@@ -57,69 +57,99 @@ async function runStep(step: "daily" | "enrich" | "pool" | "reload" | "reads", m
   }
 }
 
-/* ---------------- Prospects screens (phase 2) ---------------- */
+/* ---------------- Prospects screens ---------------- */
 
-// Until Cory opens it (site_settings prospects_live), only the site admin can read these.
-// At launch the screens are public: drop the sign-in requirement here then, not before.
-async function assertOpen(userId: string) {
+// Open to everyone since Dec 4, 2026 for the sports in PUBLIC_PROSPECT_SPORTS (NFL), signed in
+// or not. Everything else (other sports, or all of it while the admin switch is off) is for the
+// site admin only. Each read has two doors: one for signed-in people (knows who is asking, so
+// the admin gets through) and a public one that only opens what is public. The screens pick the
+// door with prospectsSignedIn(); a person's own lists (watchlist, My board) always need sign-in.
+async function isOpen(sport: string) {
   const m = await import("./prospects.server");
-  if (await m.prospectsLive()) return;
+  return (m.PUBLIC_PROSPECT_SPORTS as readonly string[]).includes(sport) && (await m.prospectsLive());
+}
+async function assertOpen(userId: string | null, sport: string = "nfl") {
+  if (await isOpen(sport)) return;
+  if (!userId) throw new Error("Site admin only.");
   await assertAdmin(userId);
 }
 const sportOf = (v: unknown): ProspectSport => (PROSPECT_SPORTS as readonly string[]).includes(String(v)) ? (v as ProspectSport) : "nfl";
+const boardYear = (v: unknown) => (Number(v) >= 2015 && Number(v) <= 2100 ? Math.round(Number(v)) : undefined);
+const idOf = (v: unknown) => String(v ?? "").slice(0, 40);
 
-export const getProspectsHome = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+async function homeFor(userId: string | null, sport: ProspectSport) { await assertOpen(userId, sport); return (await import("./prospects.server")).prospectsHome(sport); }
+async function boardFor(userId: string | null, sport: ProspectSport, year?: number) { await assertOpen(userId, sport); return (await import("./prospects.server")).prospectBoard(sport, year); }
+async function detailFor(userId: string | null, id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const d = await (await import("./prospects.server")).prospectDetailCopy(id);
+  if (!d) return null;
+  await assertOpen(userId, d.sport);
+  return d;
+}
+async function pastFor(userId: string | null, year?: number) { await assertOpen(userId, "nfl"); return (await import("./prospects.server")).pastClass(year); }
+async function stockFor(userId: string | null, sport: ProspectSport) { await assertOpen(userId, sport); return (await import("./prospect-tools.server")).prospectStock(sport); }
+
+export const getProspectsHome = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((d: { sport: string }) => ({ sport: sportOf(d?.sport) }))
-  .handler(async ({ data, context }) => {
-    await assertOpen(context.userId);
-    return (await import("./prospects.server")).prospectsHome(data.sport);
-  });
+  .handler(({ data, context }) => homeFor(context.userId, data.sport));
+export const getProspectsHomePublic = createServerFn({ method: "GET" })
+  .inputValidator((d: { sport: string }) => ({ sport: sportOf(d?.sport) }))
+  .handler(({ data }) => homeFor(null, data.sport));
 
-export const getProspectBoard = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { sport: string; year?: number | undefined }) => ({ sport: sportOf(d?.sport), year: Number(d?.year) >= 2015 && Number(d?.year) <= 2100 ? Math.round(Number(d.year)) : undefined }))
-  .handler(async ({ data, context }) => {
-    await assertOpen(context.userId);
-    return (await import("./prospects.server")).prospectBoard(data.sport, data.year);
-  });
+export const getProspectBoard = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; year?: number | undefined }) => ({ sport: sportOf(d?.sport), year: boardYear(d?.year) }))
+  .handler(({ data, context }) => boardFor(context.userId, data.sport, data.year));
+export const getProspectBoardPublic = createServerFn({ method: "GET" })
+  .inputValidator((d: { sport: string; year?: number | undefined }) => ({ sport: sportOf(d?.sport), year: boardYear(d?.year) }))
+  .handler(({ data }) => boardFor(null, data.sport, data.year));
 
-export const getProspectDetail = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string }) => ({ id: String(d?.id ?? "").slice(0, 40) }))
-  .handler(async ({ data, context }) => {
-    await assertOpen(context.userId);
-    if (!/^[0-9a-f-]{36}$/i.test(data.id)) return null;
-    return (await import("./prospects.server")).prospectDetail(data.id);
-  });
+export const getProspectDetail = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => ({ id: idOf(d?.id) }))
+  .handler(({ data, context }) => detailFor(context.userId, data.id));
+export const getProspectDetailPublic = createServerFn({ method: "GET" })
+  .inputValidator((d: { id: string }) => ({ id: idOf(d?.id) }))
+  .handler(({ data }) => detailFor(null, data.id));
 
-export const getPastClass = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { year?: number | undefined }) => ({ year: Number(d?.year) >= 2015 && Number(d?.year) <= 2100 ? Math.round(Number(d.year)) : undefined }))
-  .handler(async ({ data, context }) => {
-    await assertOpen(context.userId);
-    return (await import("./prospects.server")).pastClass(data.year);
-  });
-export const pastClassQuery = (year?: number) => queryOptions({ queryKey: ["prospects", "past", year ?? null], queryFn: () => getPastClass({ data: { year } }), staleTime: 60 * 60_000 });
+export const getPastClass = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: { year?: number | undefined }) => ({ year: boardYear(d?.year) }))
+  .handler(({ data, context }) => pastFor(context.userId, data.year));
+export const getPastClassPublic = createServerFn({ method: "GET" })
+  .inputValidator((d: { year?: number | undefined }) => ({ year: boardYear(d?.year) }))
+  .handler(({ data }) => pastFor(null, data.year));
+
+export const getProspectStock = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string }) => ({ sport: sportOf(d?.sport) }))
+  .handler(({ data, context }) => stockFor(context.userId, data.sport));
+export const getProspectStockPublic = createServerFn({ method: "GET" })
+  .inputValidator((d: { sport: string }) => ({ sport: sportOf(d?.sport) }))
+  .handler(({ data }) => stockFor(null, data.sport));
+
+/** The on/off switch. Anyone can read it; only the site admin can change it. */
+export const getProspectsLive = createServerFn({ method: "GET" }).handler(async () => ({ live: await (await import("./prospects.server")).prospectsLive() }));
+export const setProspectsLive = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: { live: boolean }) => ({ live: d?.live === true }))
+  .handler(async ({ data, context }) => { await assertAdmin(context.userId); return (await import("./prospects.server")).setProspectsLive(data.live); });
+export const prospectsLiveQuery = queryOptions({ queryKey: ["prospects", "live"], queryFn: () => getProspectsLive(), staleTime: 5 * 60_000 });
+
+/** Set by the Prospects screen from the session, before any of its queries run. */
+let signedIn = false;
+export function prospectsSignedIn(v: boolean) { signedIn = v; }
+export const pastClassQuery = (year?: number) => queryOptions({ queryKey: ["prospects", "past", year ?? null, signedIn], queryFn: () => (signedIn ? getPastClass({ data: { year } }) : getPastClassPublic({ data: { year } })), staleTime: 60 * 60_000 });
+export const prospectsHomeQuery = (sport: ProspectSport) => queryOptions({ queryKey: ["prospects", "home", sport, signedIn], queryFn: () => (signedIn ? getProspectsHome({ data: { sport } }) : getProspectsHomePublic({ data: { sport } })), staleTime: 5 * 60_000 });
+export const prospectBoardQuery = (sport: ProspectSport, year?: number) => queryOptions({ queryKey: ["prospects", "board", sport, year ?? null, signedIn], queryFn: () => (signedIn ? getProspectBoard({ data: { sport, year } }) : getProspectBoardPublic({ data: { sport, year } })), staleTime: 5 * 60_000 });
+export const prospectDetailQuery = (id: string) => queryOptions({ queryKey: ["prospects", "detail", id, signedIn], queryFn: () => (signedIn ? getProspectDetail({ data: { id } }) : getProspectDetailPublic({ data: { id } })), staleTime: 5 * 60_000 });
+export const prospectStockQuery = (sport: ProspectSport) => queryOptions({ queryKey: ["prospects", "stock", sport, signedIn], queryFn: () => (signedIn ? getProspectStock({ data: { sport } }) : getProspectStockPublic({ data: { sport } })), staleTime: 10 * 60_000 });
 
 /* ---------------- Phase 4: stock, watchlist, my board ---------------- */
 const uuid = (v: unknown) => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v)) ? String(v) : "");
 const yearOf = (v: unknown) => (Number(v) >= 2015 && Number(v) <= 2100 ? Math.round(Number(v)) : 0);
-
-export const getProspectStock = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { sport: string }) => ({ sport: sportOf(d?.sport) }))
-  .handler(async ({ data, context }) => {
-    await assertOpen(context.userId);
-    return (await import("./prospect-tools.server")).prospectStock(data.sport);
-  });
 
 /** The signed-in person's watchlist and own board. Always his own: the id comes from the session. */
 export const getMyProspects = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { sport: string; year: number }) => ({ sport: sportOf(d?.sport), year: yearOf(d?.year) }))
   .handler(async ({ data, context }) => {
-    await assertOpen(context.userId);
+    await assertOpen(context.userId, data.sport);
     return (await import("./prospect-tools.server")).myProspects(context.userId, data.sport, data.year);
   });
 
@@ -136,16 +166,12 @@ export const saveProspectBoard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { sport: string; year: number; ids: string[] }) => ({ sport: sportOf(d?.sport), year: yearOf(d?.year), ids: (Array.isArray(d?.ids) ? d.ids : []).slice(0, 200).map(uuid).filter(Boolean) }))
   .handler(async ({ data, context }) => {
-    await assertOpen(context.userId);
+    await assertOpen(context.userId, data.sport);
     if (!data.year) throw new Error("Pick a class first.");
     return (await import("./prospect-tools.server")).saveMyBoard(context.userId, data.sport, data.year, data.ids);
   });
 
-export const prospectStockQuery = (sport: ProspectSport) => queryOptions({ queryKey: ["prospects", "stock", sport], queryFn: () => getProspectStock({ data: { sport } }), staleTime: 10 * 60_000 });
 export const myProspectsQuery = (sport: ProspectSport, year: number) => queryOptions({ queryKey: ["prospects", "mine", sport, year], queryFn: () => getMyProspects({ data: { sport, year } }), staleTime: 60_000 });
 
-export const prospectsHomeQuery = (sport: ProspectSport) => queryOptions({ queryKey: ["prospects", "home", sport], queryFn: () => getProspectsHome({ data: { sport } }), staleTime: 5 * 60_000 });
-export const prospectBoardQuery = (sport: ProspectSport, year?: number) => queryOptions({ queryKey: ["prospects", "board", sport, year ?? null], queryFn: () => getProspectBoard({ data: { sport, year } }), staleTime: 5 * 60_000 });
-export const prospectDetailQuery = (id: string) => queryOptions({ queryKey: ["prospects", "detail", id], queryFn: () => getProspectDetail({ data: { id } }), staleTime: 5 * 60_000 });
 
 export const prospectCoverageQuery = queryOptions({ queryKey: ["admin", "prospect-coverage"], queryFn: () => getProspectCoverage(), staleTime: 30_000 });

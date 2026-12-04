@@ -6,6 +6,7 @@
  */
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -15,6 +16,7 @@ import { toast } from "sonner";
 import { askConfirm } from "@/components/confirm-host";
 import { Headshot } from "@/components/draft-night/parts";
 import { LoadingLine } from "@/components/loading";
+import { useAuth } from "@/lib/auth";
 import { compareStats, lowerBest, myBoardRows, seedBoard, BOARD_MAX, type StockMove, type StockWindow } from "@/lib/prospect-tools";
 import { boardView, type BoardRow, type ProspectDetail, type ProspectSport } from "@/lib/prospects";
 import { myProspectsQuery, prospectBoardQuery, prospectDetailQuery, prospectStockQuery, saveProspectBoard, setProspectWatch } from "@/lib/prospects.functions";
@@ -27,7 +29,8 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : "That didn't s
 /* ---------------- Watch + My board buttons ---------------- */
 
 function useMine(sport: ProspectSport, year: number | undefined) {
-  return useQuery({ ...myProspectsQuery(sport, year ?? 0), enabled: Boolean(year) });
+  const { user } = useAuth();
+  return useQuery({ ...myProspectsQuery(sport, year ?? 0), enabled: Boolean(user && year) });
 }
 function useWatch() {
   const qc = useQueryClient();
@@ -55,6 +58,14 @@ export function ProspectActions({ p, onCompare }: { p: ProspectDetail; onCompare
   const board = mine.data?.board ?? [];
   const at = board.indexOf(p.id);
   const btn = "inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-bold";
+  const { user } = useAuth();
+  // Signed out: the lists need an account, comparing doesn't.
+  if (!user) return (
+    <div className="mt-3 flex gap-2">
+      <Link to="/login" className={cn(btn, "border-border text-foreground")}><Star className="h-4 w-4" />Sign in to watch</Link>
+      <button type="button" onClick={onCompare} className={cn(btn, "border-border text-foreground")}><GitCompareArrows className="h-4 w-4" />Compare</button>
+    </div>
+  );
   return (
     <div className="mt-3 flex gap-2">
       <button type="button" disabled={!mine.data || watch.isPending} onClick={() => watch.mutate({ id: p.id, on: !watching }, { onSuccess: () => toast.success(watching ? "Off your watchlist." : "Watching. You get an alert when he moves.") })} className={cn(btn, watching ? "border-primary bg-primary/10 text-primary" : "border-border text-foreground")}>
@@ -140,6 +151,7 @@ function MyRow({ id, mine, r, vsBb, onOpen, onRemove }: { id: string; mine: numb
 }
 
 export function MineTab({ sport, open }: { sport: ProspectSport; open: (id: string) => void }) {
+  const { user } = useAuth();
   const board = useQuery(prospectBoardQuery(sport));
   const year = board.data?.year;
   const mine = useMine(sport, year);
@@ -152,6 +164,13 @@ export function MineTab({ sport, open }: { sport: ProspectSport; open: (id: stri
   const order = local ?? mine.data?.board ?? [];
   const view = useMemo(() => myBoardRows(order, rows), [order, rows]);
   const found = useMemo(() => (text.trim().length < 2 ? [] : boardView(rows, { q: text, sort: { by: "bb" } }).filter((r) => !order.includes(r.id)).slice(0, 6)), [rows, text, order]);
+  if (!user) return (
+    <div className="panel space-y-2 p-4">
+      <p className="text-sm font-bold">Your watchlist and your own board</p>
+      <p className="text-[13px] leading-relaxed text-muted-foreground">Watch prospects and get an alert when they move on the board or in the mock. Rank the class your own way and see where you differ from the BB grade. Both are saved to your account.</p>
+      <Link to="/login" className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">Sign in</Link>
+    </div>
+  );
   if (board.isLoading || mine.isLoading) return <LoadingLine>Loading your lists…</LoadingLine>;
   if (board.error || mine.error) return <Problem error={board.error ?? mine.error} />;
   if (!rows.length || !year) return <p className="panel p-4 text-sm text-muted-foreground">No prospects are listed for this class yet.</p>;

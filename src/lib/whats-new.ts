@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Prospects: a research center for the NFL draft class. Every prospect gets a BB grade, a read on who he is, college stats and game log, the past picks most like him and what they became, and a stock chart. Compare two players side by side, keep a watchlist with alerts, build your own board, and look back at every draft class since 2019 | /prospects",
   "Rookie pick values rebuilt for dynasty trades: each class is priced on its own from real dynasty trades, so a strong class costs more than a weak one. Inside a class the value follows the rookie order, so picks after a talent drop-off are worth much less, and the first picks of a round separate from the rest | /dynasty?tab=picks",
   "Trade offers now close on their own: an offer nobody answers expires after 2 days (commissioners can pick 1 day, 2 days, 3 days, 1 week or never in League settings). Each open offer shows the time left, and both teams are told when one expires | /trades",
   "Trade deadline countdown: league home and the Trades screen now show how long is left until the deadline, with the exact day and time. Everyone in the league also gets a reminder three days, one day and three hours before it | /trades",
