@@ -424,6 +424,7 @@ function PicksTab({
   teamName,
   teamAbbr,
   season,
+  notes,
 }: {
   picks: { id: string; season: number; round: number; slot: number | null; currentTeamId: string; originalTeamId: string; used: boolean; traded: boolean; value: number; projectedSlot?: number | null }[];
   teamName: (id: string | null) => string;
