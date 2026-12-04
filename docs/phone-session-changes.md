@@ -2838,3 +2838,10 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - Screens: `src/components/prospects/prospect-tools.tsx`, `prospect-bits.tsx`; tabs and buttons in `prospects-screen.tsx`; `vs` + new tabs in `src/routes/prospects.tsx`.
 - No migration: lists live in `lab_cache` rows `prospect-user:<id>`.
 
+## Dec 4, 2026 — Prospects public (NFL), mock fixes, dynasty layer, past-charting test
+- Public: `prospects.functions.ts` (public reads, `prospectsSignedIn`, live switch), `prospects.server.ts` (`prospectsLive` default on, `prospectDetailCopy`), screens, `launch-reset.tsx`, `nav-history.ts`, `live.index.tsx` tile, link on the mock screen, `whats-new.ts`.
+- Mock: `scouting-screen.tsx` (app theme), `scouting.ts` `teamHauls` order, `pro-draft.ts` receiver wording.
+- Reads: `prospect-report.server.ts` (reasons, research from memory), `prospect-profile.ts` (`cleanResearch` fromMemory, verdict-first `quickRead`).
+- Dynasty: `scouting.ts` / `scouting.server.ts` rookie id, `prospects.ts` `espnId`, `prospect-tools.ts` `leagueFit` / `myLeaguePicks`, `prospect-tools.tsx` `LeagueCard` / `LeagueHome`.
+- Grade test: `pff.server.ts` `fetchCollegeWeek`, `prospect-backtest.ts` (+ test), `prospect-backtest.server.ts`, admin page section.
+
