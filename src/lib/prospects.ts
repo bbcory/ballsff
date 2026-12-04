@@ -233,6 +233,8 @@ export interface BoardRow {
   stat: StatLine | null;
   /** One line that says something about him (the read's headline). */
   tag?: string | undefined;
+  /** The BB Prospect Grade: letter, our rank in the class and at his position. */
+  grade?: { letter: string; rank: number; posRank: number; of: number } | undefined;
 }
 export interface ProspectBoard { sport: ProspectSport; year: number; years: number[]; rows: BoardRow[]; updatedAt: string | null }
 export interface RankPoint { day: string; rank: number | null; pick: number | null }
@@ -246,6 +248,8 @@ export interface ProspectDetail extends BoardRow {
   statsAt: string | null;
   /** The written read, and the facts under it that are shown on their own. */
   read: { headline: string; summary: string; wins: string[]; concerns: string[]; projection: string; watch: string; ai: boolean; writtenAt: string | null; tierLabel: string; sources: { title: string; url: string }[] } | null;
+  /** The four parts of his grade, each 0–100 against the class (null = not enough to judge). */
+  gradeParts: { outlook: number; production: number | null; onField: number | null; age: number } | null;
   inClass: { name: string; value: string; rank: number | null; of: number }[];
   trajectory: string[];
   bigGames: string[];
@@ -267,7 +271,7 @@ export function statNumber(v: string | undefined): number | null {
   return /^-?\d+(\.\d+)?%?$/.test(t) ? Number(t.replace("%", "")) : null;
 }
 
-export type BoardSort = { by: "rank" } | { by: "name" } | { by: "stat"; label: string };
+export type BoardSort = { by: "bb" } | { by: "rank" } | { by: "name" } | { by: "stat"; label: string };
 /**
  * The board, filtered and sorted. A stat sort puts the highest first and players without
  * that number last, in rank order; stat columns differ by position, so it is offered per position.
@@ -277,6 +281,8 @@ export function boardView(rows: BoardRow[], f: { pos?: string | undefined; q?: s
   const byRank = (a: BoardRow, b: BoardRow) => a.order - b.order || a.name.localeCompare(b.name);
   const out = rows.filter((r) => (!f.pos || r.pos === f.pos) && (!q || normName(r.name).includes(q) || schoolKey(r.school).includes(q)));
   if (f.sort.by === "name") return out.sort((a, b) => a.name.localeCompare(b.name));
+  // Our own order; players we couldn't grade follow in list order.
+  if (f.sort.by === "bb") return out.sort((a, b) => (a.grade?.rank ?? 99_999) - (b.grade?.rank ?? 99_999) || byRank(a, b));
   if (f.sort.by === "stat") {
     const label = f.sort.label;
     const val = (r: BoardRow) => { const i = r.stat?.labels.indexOf(label) ?? -1; return i < 0 ? null : statNumber(r.stat!.values[i]); };

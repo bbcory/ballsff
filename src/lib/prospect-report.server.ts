@@ -7,6 +7,7 @@
  */
 import { buildFacts, CHARTING_KEYS, checkReport, cleanResearch, factsHash, quickRead, type Facts, type ProfileInput, type Read, type Research, type Tier, TIERS } from "./prospect-profile";
 import { poolGroup, type StatLine } from "./prospects";
+import { GRADE_CHARTING_KEYS, GRADE_VERSION, gradeClass, type Grade, type GradeInput } from "./prospect-grade";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 async function db() {
@@ -353,4 +354,52 @@ export async function reportStatus() {
     conn.from("lab_cache").select("payload").eq("key", spendKey()).maybeSingle(),
   ]);
   return { reports: all.size, spentUsd: Math.round(Number((data?.payload as { micros?: number } | null)?.micros ?? 0) / 10_000) / 100, limitUsd: REPORTS_MONTHLY_USD };
+}
+
+/** Every researched prospect's tier (tables or cache), for the grade. */
+export async function researchTiers(): Promise<Map<string, Tier>> {
+  const conn = await db();
+  const out = new Map<string, Tier>();
+  const ok = (v: unknown): v is Tier => (TIERS as readonly string[]).includes(String(v));
+  const c = await conn.from("lab_cache").select("key, tier:payload->>tier").like("key", "prospect-research:%").limit(2000);
+  for (const r of (c.data ?? []) as { key: string; tier: string | null }[]) if (ok(r.tier)) out.set(r.key.slice("prospect-research:".length), r.tier);
+  const t = await conn.from("prospect_research").select("prospect_id, tier:body->>tier").limit(2000);
+  for (const r of (t.data ?? []) as { prospect_id: string; tier: string | null }[]) if (ok(r.tier)) out.set(r.prospect_id, r.tier);
+  return out;
+}
+
+/**
+ * The class graded (prospect-grade.ts): one read of the class and its charting, saved 15 min.
+ * Only the grade leaves here: score, letter, ranks and the four part scores.
+ */
+export async function classGrades(sport: string, year: number, prime = false): Promise<Map<string, Grade>> {
+  const { durableLab, primeLab } = await import("./lab-cache.server");
+  const KEY = `prospects:grades:v${GRADE_VERSION}:${sport}:${year}`;
+  const build = async () => {
+    const conn = await db();
+    const [{ data: rows }, { data: pff }, tiers] = await Promise.all([
+      conn.from("prospects").select("id, position, board_rank, info, age:bio->>age, cls:bio->>classYear, season:stats->season").eq("sport", sport).eq("draft_year", year).eq("on_board", true).limit(1000),
+      conn.from("prospect_pff").select("prospect_id, stats").eq("season", year - 1).limit(1000),
+      researchTiers().catch(() => new Map<string, Tier>()),
+    ]);
+    const chart = new Map<string, Record<string, number>>();
+    for (const r of (pff ?? []) as { prospect_id: string; stats: Record<string, number> }[]) {
+      const keep: Record<string, number> = {};
+      for (const k of GRADE_CHARTING_KEYS) if (typeof r.stats?.[k] === "number") keep[k] = r.stats[k]!;
+      chart.set(r.prospect_id, keep);
+    }
+    const inputs: GradeInput[] = ((rows ?? []) as any[]).flatMap((r) => {
+      const group = poolGroup(r.position);
+      if (!group) return [];
+      const s = r.season;
+      return [{
+        id: r.id, group, season: s?.labels?.length ? { title: "", seasonLabel: "", labels: s.labels, values: s.values ?? [] } : null,
+        charting: chart.get(r.id) ?? null, classYear: String(r.cls ?? "") || String(r.info?.classYear ?? ""), age: String(r.age ?? ""),
+        boardRank: r.board_rank ?? null, tier: tiers.get(r.id) ?? null,
+      }];
+    });
+    return Object.fromEntries(gradeClass(inputs));
+  };
+  if (prime) await primeLab(KEY, build).catch(() => undefined);
+  return new Map(Object.entries(await durableLab(KEY, 15 * 60_000, 6 * 3_600_000, build)));
 }

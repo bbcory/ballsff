@@ -132,12 +132,13 @@ function Empty({ sport }: { sport: ProspectSport }) {
 function BoardTab({ sport, year, pos, setYear, setPos, open }: { sport: ProspectSport; year: number | undefined; pos: string | undefined; setYear: (y: number | undefined) => void; setPos: (p: string | undefined) => void; open: (id: string) => void }) {
   const q = useQuery(prospectBoardQuery(sport, year));
   const [text, setText] = useState("");
-  const [sort, setSort] = useState<BoardSort>({ by: "rank" });
+  const [sort, setSort] = useState<BoardSort>({ by: "bb" });
   const rows = q.data?.rows ?? [];
   const positions = useMemo(() => [...new Set(rows.map((r) => r.pos).filter(Boolean))], [rows]);
   const inPos = useMemo(() => rows.filter((r) => !pos || r.pos === pos), [rows, pos]);
   const stats = useMemo(() => (pos ? sortableStats(inPos) : []), [inPos, pos]);
-  const active: BoardSort = sort.by === "stat" && !stats.includes(sort.label) ? { by: "rank" } : sort;
+  const graded = rows.some((r) => r.grade);
+  const active: BoardSort = sort.by === "stat" && !stats.includes(sort.label) ? { by: "bb" } : sort.by === "bb" && !graded ? { by: "rank" } : sort;
   const view = useMemo(() => boardView(rows, { pos, q: text, sort: active }), [rows, pos, text, active]);
   if (q.isLoading) return <LoadingLine>Loading the board…</LoadingLine>;
   if (q.error) return <Problem error={q.error} />;
@@ -159,33 +160,39 @@ function BoardTab({ sport, year, pos, setYear, setPos, open }: { sport: Prospect
       </div>
       <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-0.5" data-no-pull>
         {[undefined, ...positions].map((p) => (
-          <button key={p ?? "all"} type="button" onClick={() => { setPos(p); setSort({ by: "rank" }); }} className={cn("h-8 shrink-0 rounded-full border px-3 text-xs font-bold", pos === p ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{p ?? "All"}</button>
+          <button key={p ?? "all"} type="button" onClick={() => { setPos(p); setSort({ by: "bb" }); }} className={cn("h-8 shrink-0 rounded-full border px-3 text-xs font-bold", pos === p ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{p ?? "All"}</button>
         ))}
       </div>
       <div className="flex items-center gap-2 text-xs">
         <span className="text-muted-foreground">Sort</span>
-        <select aria-label="Sort by" value={active.by === "stat" ? `stat:${active.label}` : active.by} onChange={(e) => { const v = e.target.value; setSort(v.startsWith("stat:") ? { by: "stat", label: v.slice(5) } : v === "name" ? { by: "name" } : { by: "rank" }); }} className="h-8 rounded-lg border border-border bg-surface px-2 text-xs font-semibold text-foreground">
-          <option value="rank">Board rank</option>
+        <select aria-label="Sort by" value={active.by === "stat" ? `stat:${active.label}` : active.by} onChange={(e) => { const v = e.target.value; setSort(v.startsWith("stat:") ? { by: "stat", label: v.slice(5) } : v === "name" ? { by: "name" } : v === "rank" ? { by: "rank" } : { by: "bb" }); }} className="h-8 rounded-lg border border-border bg-surface px-2 text-xs font-semibold text-foreground">
+          {graded && <option value="bb">BB grade</option>}
+          <option value="rank">Outside board</option>
           <option value="name">Name</option>
           {stats.map((l) => <option key={l} value={`stat:${l}`}>{l} (this season)</option>)}
         </select>
         <span className="ml-auto text-muted-foreground">{view.length} shown</span>
       </div>
       {!pos && <p className="text-[11px] text-muted-foreground">Pick a position to sort by a stat.</p>}
-      {view.some((r) => r.rank == null) && <p className="text-[11px] text-muted-foreground">Players with a number are on the outside board. The rest are draft-eligible players we added; they get a rank when our own grade arrives.</p>}
+      {graded && <p className="text-[11px] leading-snug text-muted-foreground">BB grade is our own: outside opinion 40%, production 25%, how he played 25%, age 10%, each against the class at his position. First version; the weights get tested against past drafts next.</p>}
       <div className="panel divide-y divide-border overflow-hidden">
-        {view.map((r) => <BoardLine key={r.id} r={r} statLabel={statLabel} onOpen={() => open(r.id)} />)}
+        {view.map((r) => <BoardLine key={r.id} r={r} statLabel={statLabel} byGrade={active.by === "bb"} onOpen={() => open(r.id)} />)}
         {view.length === 0 && <p className="p-3 text-sm text-muted-foreground">Nobody matches that.</p>}
       </div>
     </div>
   );
 }
 
-function BoardLine({ r, statLabel, onOpen }: { r: BoardRow; statLabel: string | null; onOpen: () => void }) {
+const LETTER_TONE = (l: string) => (l.startsWith("A") ? "border-success/60 bg-success/15 text-success" : l.startsWith("B") ? "border-primary/50 bg-primary/10 text-primary" : l.startsWith("C") ? "border-border bg-surface-2 text-foreground" : "border-border bg-surface-2 text-muted-foreground");
+function GradeBadge({ letter, className }: { letter: string; className?: string }) {
+  return <span className={cn("grid shrink-0 place-items-center rounded-lg border font-display leading-none", LETTER_TONE(letter), className)}>{letter}</span>;
+}
+
+function BoardLine({ r, statLabel, byGrade, onOpen }: { r: BoardRow; statLabel: string | null; byGrade: boolean; onOpen: () => void }) {
   const i = statLabel && r.stat ? r.stat.labels.indexOf(statLabel) : -1;
   return (
     <button type="button" onClick={onOpen} className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left">
-      <span className="num w-7 shrink-0 text-center text-sm font-extrabold text-muted-foreground">{r.rank ?? "·"}</span>
+      <span className="num w-7 shrink-0 pt-1 text-center text-sm font-extrabold text-muted-foreground">{byGrade ? r.grade?.rank ?? "·" : r.rank ?? "·"}</span>
       <Headshot src={r.headshot} name={r.name} className="h-9 w-9 text-xs" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5"><span className="truncate text-sm font-bold">{r.name}</span><Trend n={r.trend} /></span>
@@ -195,6 +202,8 @@ function BoardLine({ r, statLabel, onOpen }: { r: BoardRow; statLabel: string | 
       <span className="shrink-0 text-right">
         {statLabel ? (
           <><span className="num block text-sm font-extrabold">{i >= 0 ? r.stat!.values[i] : "–"}</span><span className="block text-[10px] text-muted-foreground">{statLabel}</span></>
+        ) : r.grade ? (
+          <><GradeBadge letter={r.grade.letter} className="ml-auto h-8 w-9 text-lg" /><span className="mt-0.5 block text-[10px] text-muted-foreground">{byGrade ? (r.rank ? `board #${r.rank}` : "") : `BB #${r.grade.rank}`}</span></>
         ) : r.mockPick ? (
           <><span className="num block text-sm font-extrabold">#{r.mockPick}</span><span className="block max-w-[5.5rem] truncate text-[10px] text-muted-foreground">{r.mockTeam}</span></>
         ) : null}
@@ -239,8 +248,27 @@ function ProspectPage({ id, onBack }: { id: string; onBack: () => void }) {
             <p className="mt-1 truncate text-sm text-muted-foreground">{[p.pos, p.school].filter(Boolean).join(" · ")}</p>
           </div>
         </div>
+        {p.grade && (
+          <div className="mt-3 flex items-center gap-3 rounded-xl border border-border bg-surface-2 p-3">
+            <GradeBadge letter={p.grade.letter} className="h-14 w-14 text-3xl" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold">BB grade · #{p.grade.rank} of {p.grade.of}</p>
+              <p className="text-[11px] text-muted-foreground">#{p.grade.posRank} at his position</p>
+              {p.gradeParts && (
+                <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
+                  {([["Outside view", p.gradeParts.outlook], ["Production", p.gradeParts.production], ["On the field", p.gradeParts.onField], ["Age", p.gradeParts.age]] as const).map(([label, v]) => (
+                    <div key={label}>
+                      <p className="flex justify-between text-[10px] text-muted-foreground"><span>{label}</span><span>{v == null ? "not enough yet" : ""}</span></p>
+                      <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-background"><div className="h-full rounded-full bg-primary" style={{ width: `${v == null ? 0 : Math.max(4, Math.round(v))}%` }} /></div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
         <div className="mt-3 grid grid-cols-3 gap-2">
-          <Tile label="Board rank" value={p.rank ? `#${p.rank}` : "–"} extra={<Trend n={p.trend} />} />
+          <Tile label="Outside board" value={p.rank ? `#${p.rank}` : "–"} extra={<Trend n={p.trend} />} />
           <Tile label={`${p.pos} rank`} value={p.posRank ? `#${p.posRank}` : "–"} />
           <Tile label="Mocked" value={p.mockPick ? `#${p.mockPick}` : "–"} sub={p.mockTeam ?? undefined} />
         </div>

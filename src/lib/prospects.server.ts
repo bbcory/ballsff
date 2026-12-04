@@ -346,7 +346,7 @@ export async function prospectBoard(sport: ProspectSport, wantYear?: number, pri
   const { draftYear } = await import("./real-mock");
   const { durableLab } = await import("./lab-cache.server");
   const year = wantYear ?? draftYear(sport);
-  const KEY = `prospects:board:v2:${sport}:${year}`;
+  const KEY = `prospects:board:v3:${sport}:${year}`;
   const { primeLab } = await import("./lab-cache.server");
   const build = async (): Promise<ProspectBoard> => {
     const conn = await db();
@@ -370,8 +370,10 @@ export async function prospectBoard(sport: ProspectSport, wantYear?: number, pri
     const today = rankDay();
     const years = [...new Set([year, ...((yrs ?? []) as { draft_year: number }[]).map((y) => y.draft_year)])].sort((a, b) => b - a);
     const updatedAt = rows.reduce((m: string | null, r) => (!m || r.updated_at > m ? r.updated_at : m), null as string | null);
-    const tags = await import("./prospect-report.server").then((m) => m.boardTags(sport, year, rows)).catch(() => new Map<string, string>());
-    return { sport, year, years, rows: rows.map((r) => ({ ...toRow(r, mock.map, weekTrend(hist.get(r.id) ?? [], today)), tag: tags.get(r.id) })).sort((a, b) => a.order - b.order), updatedAt };
+    const rm = await import("./prospect-report.server");
+    const [tags, grades] = await Promise.all([rm.boardTags(sport, year, rows).catch(() => new Map<string, string>()), rm.classGrades(sport, year, prime).catch(() => new Map<string, import("./prospect-grade").Grade>())]);
+    const gradeOf = (id: string) => { const g = grades.get(id); return g ? { letter: g.letter, rank: g.rank, posRank: g.posRank, of: g.of } : undefined; };
+    return { sport, year, years, rows: rows.map((r) => ({ ...toRow(r, mock.map, weekTrend(hist.get(r.id) ?? [], today)), tag: tags.get(r.id), grade: gradeOf(r.id) })).sort((a, b) => a.order - b.order), updatedAt };
   };
   if (prime) await primeLab(KEY, build).catch(() => undefined);
   return durableLab(KEY, 5 * 60_000, 6 * 3_600_000, build);
@@ -392,8 +394,11 @@ export async function prospectDetail(id: string): Promise<ProspectDetail | null>
   const news = (Array.isArray(bio["news"]) ? bio["news"] : []) as NewsItem[];
   const row = toRow(r, mock.map, weekTrend(history, rankDay()));
   const written = await import("./prospect-report.server").then((m) => m.readFor(r, { mockPick: row.mockPick, mockTeam: row.mockTeam, trend: row.trend })).catch(() => null);
+  const g = await import("./prospect-report.server").then((m) => m.classGrades(r.sport, r.draft_year)).then((all) => all.get(r.id) ?? null).catch(() => null);
   return {
     ...row,
+    grade: g ? { letter: g.letter, rank: g.rank, posRank: g.posRank, of: g.of } : undefined,
+    gradeParts: g?.parts ?? null,
     read: written ? { ...written.read, ai: written.ai, writtenAt: written.writtenAt, tierLabel: TIER_LABEL[written.tier] ?? "", sources: written.sources } : null,
     inClass: (written?.facts.production ?? []).map((f) => ({ name: f.name, value: f.value, rank: f.rank, of: f.of })),
     trajectory: written?.facts.trend ?? [],
@@ -454,6 +459,7 @@ export async function prospectsLive(): Promise<boolean> {
 export async function refreshProspectCopies(sport: ProspectSport = "nfl") {
   const { draftYear } = await import("./real-mock");
   await import("./prospect-report.server").then((m) => m.peerContext(sport, draftYear(sport), true)).catch(() => undefined);
+  await import("./prospect-report.server").then((m) => m.classGrades(sport, draftYear(sport), true)).catch(() => undefined);
   await prospectBoard(sport, undefined, true).catch(() => undefined);
   await prospectsHome(sport, true).catch(() => undefined);
 }
