@@ -251,6 +251,8 @@ export interface ProspectDetail extends BoardRow {
   /** The four parts of his grade, each 0–100 against the class (null = not enough to judge). */
   gradeParts: { outlook: number; production: number | null; onField: number | null; age: number } | null;
   inClass: { name: string; value: string; rank: number | null; of: number }[];
+  /** Past draft picks most like him on paper, and what they became. Null when there isn't enough to compare. */
+  comps: { summary: string; ranked: boolean; rows: { name: string; pos: string; school: string; year: number; pick: number; similarity: number; tier: string; label: string; line: string }[] } | null;
   trajectory: string[];
   bigGames: string[];
 }

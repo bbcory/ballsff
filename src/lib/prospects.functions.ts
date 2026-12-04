@@ -93,6 +93,15 @@ export const getProspectDetail = createServerFn({ method: "GET" })
     return (await import("./prospects.server")).prospectDetail(data.id);
   });
 
+export const getPastClass = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { year?: number | undefined }) => ({ year: Number(d?.year) >= 2015 && Number(d?.year) <= 2100 ? Math.round(Number(d.year)) : undefined }))
+  .handler(async ({ data, context }) => {
+    await assertOpen(context.userId);
+    return (await import("./prospects.server")).pastClass(data.year);
+  });
+export const pastClassQuery = (year?: number) => queryOptions({ queryKey: ["prospects", "past", year ?? null], queryFn: () => getPastClass({ data: { year } }), staleTime: 60 * 60_000 });
+
 export const prospectsHomeQuery = (sport: ProspectSport) => queryOptions({ queryKey: ["prospects", "home", sport], queryFn: () => getProspectsHome({ data: { sport } }), staleTime: 5 * 60_000 });
 export const prospectBoardQuery = (sport: ProspectSport, year?: number) => queryOptions({ queryKey: ["prospects", "board", sport, year ?? null], queryFn: () => getProspectBoard({ data: { sport, year } }), staleTime: 5 * 60_000 });
 export const prospectDetailQuery = (id: string) => queryOptions({ queryKey: ["prospects", "detail", id], queryFn: () => getProspectDetail({ data: { id } }), staleTime: 5 * 60_000 });

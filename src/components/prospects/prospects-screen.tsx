@@ -11,13 +11,13 @@ import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Search } from "lucide-reac
 import { DraftScene, Headshot } from "@/components/draft-night/parts";
 import { LoadingLine } from "@/components/loading";
 import { boardView, PROSPECT_SPORTS, sortableStats, statGroups, type BoardRow, type BoardSort, type ProspectDetail, type ProspectSport } from "@/lib/prospects";
-import { prospectBoardQuery, prospectDetailQuery, prospectsHomeQuery } from "@/lib/prospects.functions";
+import { pastClassQuery, prospectBoardQuery, prospectDetailQuery, prospectsHomeQuery } from "@/lib/prospects.functions";
 import { editionLabel } from "@/lib/scouting";
 import { cn } from "@/lib/utils";
 
-export type ProspectsSearch = { sport?: ProspectSport; tab?: "board" | "mock"; p?: string; year?: number; pos?: string };
+export type ProspectsSearch = { sport?: ProspectSport; tab?: "board" | "mock" | "past"; p?: string; year?: number; pos?: string };
 const SPORT_LABEL: Record<ProspectSport, string> = { nfl: "NFL", nba: "NBA", nhl: "NHL", mlb: "MLB" };
-const TABS = [["home", "Home"], ["board", "Board"], ["mock", "Mock"]] as const;
+const TABS = [["home", "Home"], ["board", "Board"], ["mock", "Mock"], ["past", "Past"]] as const;
 
 function Trend({ n }: { n: number | null }) {
   if (!n) return null;
@@ -46,14 +46,15 @@ export function ProspectsScreen() {
               <button key={s} type="button" onClick={() => go({ sport: s === "nfl" ? undefined : s, year: undefined, pos: undefined })} className={cn("h-9 flex-1 rounded-lg border text-xs font-bold", sport === s ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{SPORT_LABEL[s]}</button>
             ))}
           </div>
-          <nav className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-surface-2 p-1">
+          <nav className="grid grid-cols-4 gap-1 rounded-xl border border-border bg-surface-2 p-1">
             {TABS.map(([k, label]) => (
-              <button key={k} type="button" onClick={() => go({ tab: k === "home" ? undefined : k })} className={cn("h-9 rounded-lg text-xs font-bold", tab === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}>{label}</button>
+              <button key={k} type="button" onClick={() => go({ tab: k === "home" ? undefined : k, year: undefined, pos: undefined })} className={cn("h-9 rounded-lg text-xs font-bold", tab === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}>{label}</button>
             ))}
           </nav>
           {tab === "home" && <HomeTab sport={sport} open={open} toBoard={() => go({ tab: "board" })} />}
           {tab === "board" && <BoardTab sport={sport} year={search.year} pos={search.pos} setYear={(y) => go({ year: y, pos: undefined })} setPos={(p) => go({ pos: p })} open={open} />}
           {tab === "mock" && <MockTab sport={sport} />}
+          {tab === "past" && <PastTab sport={sport} year={search.year} pos={search.pos} setYear={(y) => go({ year: y })} setPos={(p) => go({ pos: p })} />}
         </>
       )}
     </DraftScene>
@@ -230,6 +231,54 @@ function MockTab({ sport }: { sport: ProspectSport }) {
 
 /* ---------------- Prospect page ---------------- */
 
+const OUTCOME_TONE: Record<string, string> = { star: "text-success", starter: "text-primary", contributor: "text-foreground", backup: "text-muted-foreground" };
+const PAST_GROUPS = ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "DB"] as const;
+const PAST_POS: Record<string, string[]> = { OL: ["OT", "OG", "G", "C", "OL", "T"], DL: ["DE", "DT", "DL", "EDGE", "NT"], LB: ["LB", "OLB", "ILB", "MLB"], DB: ["CB", "S", "FS", "SS", "DB"] };
+/** Past draft classes: where each pick was ranked going in and what he became. */
+function PastTab({ sport, year, pos, setYear, setPos }: { sport: ProspectSport; year: number | undefined; pos: string | undefined; setYear: (y: number) => void; setPos: (p: string | undefined) => void }) {
+  const q = useQuery({ ...pastClassQuery(year), enabled: sport === "nfl" });
+  const [all, setAll] = useState(false);
+  if (sport !== "nfl") return <div className="panel p-4 text-sm text-muted-foreground">Past classes are loaded for the NFL so far.</div>;
+  if (q.isLoading) return <LoadingLine>Loading the class…</LoadingLine>;
+  if (q.error) return <Problem error={q.error} />;
+  const d = q.data;
+  if (!d || d.rows.length === 0) return <div className="panel p-4 text-sm text-muted-foreground">Past classes haven't been loaded yet.</div>;
+  const match = (p: string) => !pos || p === pos || (PAST_POS[pos] ?? []).includes(p);
+  const rows = d.rows.filter((r) => match(r.pos));
+  const shown = all ? rows : rows.slice(0, 64);
+  return (
+    <div className="space-y-3">
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1" data-no-pull>
+        {d.years.map((y) => <button key={y} type="button" onClick={() => { setAll(false); setYear(y); }} className={cn("h-8 shrink-0 rounded-full border px-3 text-xs font-bold", d.year === y ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{y}</button>)}
+      </div>
+      <section className="panel p-3">
+        <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-primary">How the {d.year} class turned out</p>
+        <ul className="mt-1.5 space-y-1 text-[13px] leading-snug">{d.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      </section>
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1" data-no-pull>
+        <button type="button" onClick={() => setPos(undefined)} className={cn("h-8 shrink-0 rounded-full border px-3 text-xs font-bold", !pos ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>All</button>
+        {PAST_GROUPS.map((g) => <button key={g} type="button" onClick={() => setPos(g)} className={cn("h-8 shrink-0 rounded-full border px-3 text-xs font-bold", pos === g ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{g}</button>)}
+      </div>
+      <section className="panel divide-y divide-border">
+        {shown.map((r) => (
+          <div key={r.pick} className="flex items-center gap-3 px-3 py-2">
+            <span className="num w-8 shrink-0 text-center text-sm font-extrabold">{r.pick}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-bold">{r.name}</span>
+              <span className="block truncate text-[11px] text-muted-foreground">{[r.pos, r.school, r.preRank ? `ranked #${r.preRank} before the draft` : ""].filter(Boolean).join(" · ")}</span>
+              {r.line && <span className="block truncate text-[11px] text-muted-foreground">{r.line}</span>}
+            </span>
+            {r.label && <span className={cn("max-w-[5.5rem] shrink-0 text-right text-[11px] font-bold leading-tight", OUTCOME_TONE[r.tier ?? ""] ?? "text-muted-foreground")}>{r.label}</span>}
+          </div>
+        ))}
+        {rows.length === 0 && <p className="p-3 text-[13px] text-muted-foreground">No {pos} picks in this class.</p>}
+      </section>
+      {rows.length > 64 && <button type="button" onClick={() => setAll(!all)} className="w-full text-center text-[12px] font-bold text-primary">{all ? "Show the first two rounds" : `Show all ${rows.length} picks`}</button>}
+      <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">Star: All-Pro or two Pro Bowls. Starter: a Pro Bowl, or a starter in more than half his seasons. Contributor: plays about half the games. Results are through the current season.</p>
+    </div>
+  );
+}
+
 function ProspectPage({ id, onBack }: { id: string; onBack: () => void }) {
   const q = useQuery(prospectDetailQuery(id));
   if (q.isLoading) return <LoadingLine>Loading the prospect…</LoadingLine>;
@@ -253,7 +302,7 @@ function ProspectPage({ id, onBack }: { id: string; onBack: () => void }) {
             <GradeBadge letter={p.grade.letter} className="h-14 w-14 text-3xl" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold">BB grade · #{p.grade.rank} of {p.grade.of}</p>
-              <p className="text-[11px] text-muted-foreground">#{p.grade.posRank} at his position</p>
+              <p className="text-[11px] text-muted-foreground">#{p.grade.posRank} at his position · weights checked against the 2019 to 2023 drafts</p>
               {p.gradeParts && (
                 <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
                   {([["Outside view", p.gradeParts.outlook], ["Production", p.gradeParts.production], ["On the field", p.gradeParts.onField], ["Age", p.gradeParts.age]] as const).map(([label, v]) => (
@@ -309,6 +358,28 @@ function ProspectPage({ id, onBack }: { id: string; onBack: () => void }) {
             ))}
           </div>
           {(p.trajectory.length > 0 || p.bigGames.length > 0) && <ul className="mt-3 space-y-1 border-t border-border pt-2 text-[13px] leading-snug text-muted-foreground">{[...p.trajectory, ...p.bigGames].map((t) => <li key={t}>{t}</li>)}</ul>}
+        </Section>
+      )}
+
+      {p.comps && (
+        <Section title="Players like him">
+          {p.comps.summary && <p className="mb-2 text-[13px] leading-snug">{p.comps.summary}</p>}
+          <div className="divide-y divide-border">
+            {p.comps.rows.map((c) => (
+              <div key={`${c.year}-${c.pick}`} className="flex items-center gap-3 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-bold">{c.name}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{[c.pos, c.school, `${c.year} pick ${c.pick}`].filter(Boolean).join(" · ")}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{c.line}</span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className={cn("block max-w-[5.5rem] text-[11px] font-bold leading-tight", OUTCOME_TONE[c.tier] ?? "text-muted-foreground")}>{c.label}</span>
+                  <span className="num block text-[10px] text-muted-foreground">{c.similarity}% alike</span>
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 border-t border-border pt-2 text-[11px] leading-relaxed text-muted-foreground">Matched on size, last college season{p.comps.ranked ? " and how highly each was ranked before his draft" : ""}, against every pick since 2019. It shows what that profile has become, not how he plays.</p>
         </Section>
       )}
 

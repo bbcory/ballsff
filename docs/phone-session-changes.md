@@ -2826,3 +2826,10 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 ## Dec 4, 2026 — Prospects: wider pool + written reads
 - Pool: `scripts/prospect-board/rosters.mjs`, `src/lib/prospect-data/cfb-rosters.ts`, `prospects.server.ts` `widenPool` / `reloadCollegeCharting`.
 - Reads: `src/lib/prospect-profile.ts` (+ test), `src/lib/prospect-report.server.ts`, migration `0290_prospect_reports.sql`; shown on the prospect page ("The read", "Against the class") and as a line on each board row.
+
+## Dec 4, 2026 — Prospects: past classes, players like him, grade v2
+- `scripts/prospect-board/past-classes.mjs` + `task: past` in `.github/workflows/prospect-board.yml`; data in `src/lib/prospect-data/past-classes.ts` (2,023 picks, 2019–2026).
+- `src/lib/prospect-comps.ts` (+ `tests/prospect-comps.test.ts`); `prospects.server.ts` `pastPlayers` / `compsFor` / `pastClass`; `prospects.functions.ts` `getPastClass`.
+- `src/lib/prospect-grade.ts` v2 weights (tested against 2019–2023 drafts).
+- Screen: "Players like him" on the prospect page, new Past tab.
+

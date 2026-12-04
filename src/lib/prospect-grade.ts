@@ -1,14 +1,22 @@
 /**
- * The BB Prospect Grade (pure), version 1. One score per prospect from four parts, each
+ * The BB Prospect Grade (pure), version 2. One score per prospect from four parts, each
  * 0–100 against the class at his position group:
- *   Outlook 40%     where the outside board has him, else the research tier, else a neutral 55
- *   Production 25%  his season numbers against the class (the columns that matter for the position)
- *   On-field 25%    how well he played snap for snap (from charting, behind the scenes; shown as a bar only)
- *   Age 10%         younger and earlier in his career is better
- * Outlook leads on purpose: Cory's plan is to lean on outside opinion first and shift weight to
- * our own parts as the formula proves itself against real drafts. WEIGHTS is the one place to
- * change that. The weights are reasoned, NOT yet tested on past classes (those aren't loaded);
- * say so wherever the grade is explained until they are.
+ *   Outlook     where the outside board has him, else the research tier, else a neutral 55
+ *   Production  his season numbers against the class (the columns that matter for the position)
+ *   On-field    how well he played snap for snap (from charting, behind the scenes; shown as a bar only)
+ *   Age         younger and earlier in his career is better
+ *
+ * Version 2 weights come from a test on the 2019–2023 draft classes (1,263 drafted players,
+ * src/lib/prospect-data/past-classes.ts; how each part alone lined up with what the player
+ * became, as a rank correlation where 1 is perfect and 0 is no link):
+ *   pre-draft outside rank 0.54 · age 0.29 · last-season production 0.20
+ *   production by position: RB 0.43, TE 0.32, LB 0.29, QB 0.18, DL 0.15, WR 0.15, DB 0.11
+ * The best blend was about 70–80% outlook, 20% age and little production, except at RB and
+ * LB where production earned its place. So v2 moved weight from production to outlook and
+ * age everywhere but RB and LB. On-field (charting) could not be tested: college charting
+ * for past classes is not loaded, so it keeps a moderate, reasoned weight. Limits of the
+ * test: only drafted players, and the past "outside rank" is the final pre-draft one, which
+ * knows more than a board does months out. Re-run when another class has played two seasons.
  *
  * Letters are relative to the class (the top 1.5% are A+, and so on), so a letter means the
  * same thing every year. BB rank is simply the order by score.
@@ -16,8 +24,15 @@
 import { percentile, type Tier } from "./prospect-profile";
 import { statNumber, type StatLine } from "./prospects";
 
-export const GRADE_VERSION = 1;
-export const WEIGHTS = { outlook: 0.4, production: 0.25, onField: 0.25, age: 0.1 } as const;
+export const GRADE_VERSION = 2;
+export type Weights = { outlook: number; production: number; onField: number; age: number };
+export const WEIGHTS: Weights = { outlook: 0.5, production: 0.1, onField: 0.2, age: 0.2 };
+/** Positions where last-season production predicted the pro career well enough to count for more. */
+const GROUP_WEIGHTS: Record<string, Weights> = {
+  RB: { outlook: 0.5, production: 0.2, onField: 0.2, age: 0.1 },
+  LB: { outlook: 0.5, production: 0.2, onField: 0.2, age: 0.1 },
+};
+export const weightsFor = (group: string): Weights => GROUP_WEIGHTS[group] ?? WEIGHTS;
 
 export interface GradeInput {
   id: string; group: string;
@@ -89,7 +104,8 @@ export function gradeClass(inputs: GradeInput[]): Map<string, Grade> {
       if (production == null && onField == null && p.boardRank == null && (!p.tier || p.tier === "unknown")) continue;
       // A missing part of our own leans on the other, then on the outlook: it is never counted as zero.
       const own = production != null && onField != null ? null : production ?? onField ?? outlook;
-      const score = WEIGHTS.outlook * outlook + WEIGHTS.production * (production ?? own!) + WEIGHTS.onField * (onField ?? own!) + WEIGHTS.age * age;
+      const w = weightsFor(group);
+      const score = w.outlook * outlook + w.production * (production ?? own!) + w.onField * (onField ?? own!) + w.age * age;
       scored.push({ p, score: Math.round(score * 10) / 10, parts: { outlook, production, onField, age } });
     }
   }

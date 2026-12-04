@@ -395,8 +395,10 @@ export async function prospectDetail(id: string): Promise<ProspectDetail | null>
   const row = toRow(r, mock.map, weekTrend(history, rankDay()));
   const written = await import("./prospect-report.server").then((m) => m.readFor(r, { mockPick: row.mockPick, mockTeam: row.mockTeam, trend: row.trend })).catch(() => null);
   const g = await import("./prospect-report.server").then((m) => m.classGrades(r.sport, r.draft_year)).then((all) => all.get(r.id) ?? null).catch(() => null);
+  const comps = r.sport === "nfl" ? await compsFor(r, row).catch(() => null) : null;
   return {
     ...row,
+    comps,
     grade: g ? { letter: g.letter, rank: g.rank, posRank: g.posRank, of: g.of } : undefined,
     gradeParts: g?.parts ?? null,
     read: written ? { ...written.read, ai: written.ai, writtenAt: written.writtenAt, tierLabel: TIER_LABEL[written.tier] ?? "", sources: written.sources } : null,
@@ -410,6 +412,35 @@ export async function prospectDetail(id: string): Promise<ProspectDetail | null>
     news: news.filter((n) => n?.headline && /^https:\/\//.test(str(n.link))).map((n) => ({ headline: str(n.headline), description: str(n.description), link: str(n.link), published: str(n.published) })),
     statsAt: r.stats_at ?? null,
   };
+}
+
+/** Past NFL draft classes (public feeds, committed by the GitHub job). Loaded only when asked for. */
+let pastPool: Promise<import("./prospect-comps").PastPlayer[]> | null = null;
+export function pastPlayers() {
+  return (pastPool ??= Promise.all([import("./prospect-data/past-classes"), import("./prospect-comps")]).then(([f, c]) => c.fromPastFile(f.default)));
+}
+async function compsFor(r: any, row: BoardRow): Promise<ProspectDetail["comps"]> {
+  const group = poolGroup(r.position);
+  if (!group || !row.stat) return null;
+  const c = await import("./prospect-comps");
+  const info = (r.info ?? {}) as Record<string, unknown>, bio = (r.bio ?? {}) as Record<string, unknown>;
+  const parsed = c.parseSize(str(bio["height"]), str(bio["weight"]));
+  const now = new Date().getUTCFullYear();
+  const found = c.findComps({
+    group, rank: r.board_rank ?? null,
+    heightIn: parsed.heightIn ?? (Number(info["heightIn"]) || null), weightLb: parsed.weightLb ?? (Number(info["weightLb"]) || null),
+    season: c.categorize(row.stat.labels, row.stat.values),
+  }, await pastPlayers(), now);
+  if (found.length < 3) return null;
+  return {
+    summary: c.compSummary(found, now), ranked: r.board_rank != null,
+    rows: found.map((f) => { const o = c.outcomeOf(f.player, now); return { name: f.player.name, pos: f.player.pos, school: f.player.school, year: f.player.year, pick: f.player.pick, similarity: f.similarity, tier: o.tier, label: o.label, line: o.line }; }),
+  };
+}
+/** One past class for the Past tab. */
+export async function pastClass(year?: number) {
+  const c = await import("./prospect-comps");
+  return c.pastClassView(await pastPlayers(), year, new Date().getUTCFullYear());
 }
 
 /** Home: this week's mock headline, its movers, and the newest prospect news across the class. Saved copy, 10 min. */
