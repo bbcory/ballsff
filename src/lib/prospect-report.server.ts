@@ -109,9 +109,10 @@ type Ctx = { chart: Map<string, Record<string, number>>; peers: Map<string, Stat
  * (reduced to the columns the profile reads) charting seasons. Saved copy, 15 min, so a page
  * view never reads the whole class.
  */
-export async function peerContext(sport: string, year: number): Promise<Ctx> {
-  const { durableLab } = await import("./lab-cache.server");
-  const plain = await durableLab(`prospects:peers:v1:${sport}:${year}`, 15 * 60_000, 6 * 3_600_000, async () => {
+export async function peerContext(sport: string, year: number, prime = false): Promise<Ctx> {
+  const { durableLab, primeLab } = await import("./lab-cache.server");
+  const KEY = `prospects:peers:v1:${sport}:${year}`;
+  const build = async () => {
     const conn = await db();
     const [{ data: rows }, { data: pff }] = await Promise.all([
       conn.from("prospects").select("id, position, season:stats->season").eq("sport", sport).eq("draft_year", year).eq("on_board", true).limit(1000),
@@ -130,7 +131,9 @@ export async function peerContext(sport: string, year: number): Promise<Ctx> {
       if (chart[r.id]) (peerChart[g] ??= []).push(chart[r.id]!);
     }
     return { chart, peers, peerChart };
-  });
+  };
+  if (prime) await primeLab(KEY, build).catch(() => undefined);
+  const plain = await durableLab(KEY, 15 * 60_000, 6 * 3_600_000, build);
   return { chart: new Map(Object.entries(plain.chart)), peers: new Map(Object.entries(plain.peers)), peerChart: new Map(Object.entries(plain.peerChart)) };
 }
 

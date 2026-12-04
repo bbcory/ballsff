@@ -143,3 +143,14 @@ describe("prospects: the wider pool", () => {
     expect(got.slice(0, 2).map((x) => x.athleteId).sort()).toEqual(["q2", "w1"]);
   });
 });
+
+describe("prospects: stat groups", () => {
+  it("splits a flat season line into receiving, rushing and fumbles", async () => {
+    const { statGroups } = await import("../src/lib/prospects");
+    const g = statGroups(["REC", "YDS", "AVG", "TD", "LNG", "CAR", "YDS", "AVG", "TD", "LNG", "FUM", "LST"], ["94", "1,572", "16.7", "20", "72", "2", "7", "3.5", "0", "5", "0", "0"]);
+    expect(g.map((x) => x.title)).toEqual(["Receiving", "Rushing", "Fumbles"]);
+    expect(g[1]!.cells[1]).toEqual({ label: "YDS", value: "7" });
+    expect(statGroups(["CMP", "ATT", "YDS"], ["1", "2", "3"])).toEqual([{ title: "", cells: [{ label: "CMP", value: "1" }, { label: "ATT", value: "2" }, { label: "YDS", value: "3" }] }]);
+    expect(statGroups(["TOT", "SOLO", "SACK", "TFL", "INT"], ["1", "1", "1", "1", "1"]).map((x) => x.title)).toEqual(["Tackles", "Pass rush", "Interceptions"]);
+  });
+});

@@ -292,3 +292,21 @@ export function sortableStats(rows: BoardRow[]): string[] {
   for (const r of withStats) r.stat!.labels.forEach((l, i) => { if (statNumber(r.stat!.values[i]) != null) count.set(l, (count.get(l) ?? 0) + 1); });
   return [...count.entries()].filter(([, n]) => n >= Math.max(2, withStats.length * 0.6)).map(([l]) => l);
 }
+
+const GROUP_START: Record<string, string> = { CMP: "Passing", REC: "Receiving", CAR: "Rushing", FUM: "Fumbles", TOT: "Tackles", SOLO: "Tackles", SACK: "Pass rush", SACKS: "Pass rush", INT: "Interceptions", FGM: "Kicking", PUNTS: "Punting", KR: "Returns", PR: "Returns" };
+/**
+ * A season line split into its parts. The feed sends one flat row where receiving, rushing
+ * and fumbles follow each other with the same column names (YDS, AVG, TD twice); a new part
+ * starts at a column that opens one (REC, CAR, CMP, FUM, TOT...) or when a name repeats.
+ */
+export function statGroups(labels: string[], values: string[]): { title: string; cells: { label: string; value: string }[] }[] {
+  const out: { title: string; cells: { label: string; value: string }[] }[] = [];
+  labels.forEach((label, i) => {
+    const up = label.toUpperCase();
+    const cur = out[out.length - 1];
+    const opens = GROUP_START[up];
+    if (!cur || (opens && cur.cells.length > 0 && opens !== cur.title) || cur.cells.some((c) => c.label.toUpperCase() === up)) out.push({ title: opens ?? "", cells: [] });
+    out[out.length - 1]!.cells.push({ label, value: values[i] ?? "" });
+  });
+  return out.length === 1 ? [{ title: "", cells: out[0]!.cells }] : out;
+}

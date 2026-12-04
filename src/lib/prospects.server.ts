@@ -272,11 +272,14 @@ export async function prospectsTick() {
     const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
     if (nextHeavy === "reload") return { ready: true, daily, reload: await reloadCollegeCharting(2).catch(why) };
     const pool = await widenPool().catch(why);
-    return { ready: true, daily, pool, pff: await linkCollegePff().catch(why) };
+    const pff = await linkCollegePff().catch(why);
+    await refreshProspectCopies().catch(() => undefined);
+    return { ready: true, daily, pool, pff };
   }
   const enriched = await enrich();
   // A couple of written reads per run, once there are stats to write from.
   const reads = await import("./prospect-report.server").then((m) => m.writeReports(2)).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
+  if (enriched.saved || (typeof reads !== "string" && reads.wrote)) await refreshProspectCopies().catch(() => undefined);
   return { ready: true, daily, enrich: enriched, reads };
 }
 
@@ -338,11 +341,13 @@ async function mockMap(sport: ProspectSport, year: number) {
 }
 
 /** A class's board: every stored prospect with his saved season line, mock slot and week trend. Saved copy, 5 min. */
-export async function prospectBoard(sport: ProspectSport, wantYear?: number): Promise<ProspectBoard> {
+export async function prospectBoard(sport: ProspectSport, wantYear?: number, prime = false): Promise<ProspectBoard> {
   const { draftYear } = await import("./real-mock");
   const { durableLab } = await import("./lab-cache.server");
   const year = wantYear ?? draftYear(sport);
-  return durableLab<ProspectBoard>(`prospects:board:v2:${sport}:${year}`, 5 * 60_000, 6 * 3_600_000, async () => {
+  const KEY = `prospects:board:v2:${sport}:${year}`;
+  const { primeLab } = await import("./lab-cache.server");
+  const build = async (): Promise<ProspectBoard> => {
     const conn = await db();
     const current = year === draftYear(sport);
     let q = conn.from("prospects").select("id, espn_id, name, position, school, board_rank, info, bio, stats, updated_at").eq("sport", sport).eq("draft_year", year).order("board_rank", { ascending: true, nullsFirst: false }).limit(1000);
@@ -366,7 +371,9 @@ export async function prospectBoard(sport: ProspectSport, wantYear?: number): Pr
     const updatedAt = rows.reduce((m: string | null, r) => (!m || r.updated_at > m ? r.updated_at : m), null as string | null);
     const tags = await import("./prospect-report.server").then((m) => m.boardTags(sport, year, rows)).catch(() => new Map<string, string>());
     return { sport, year, years, rows: rows.map((r) => ({ ...toRow(r, mock.map, weekTrend(hist.get(r.id) ?? [], today)), tag: tags.get(r.id) })).sort((a, b) => a.order - b.order), updatedAt };
-  });
+  };
+  if (prime) await primeLab(KEY, build).catch(() => undefined);
+  return durableLab(KEY, 5 * 60_000, 6 * 3_600_000, build);
 }
 
 /** One prospect in full: profile, season and career tables, game log, rank history, news. Never charting numbers. */
@@ -400,11 +407,13 @@ export async function prospectDetail(id: string): Promise<ProspectDetail | null>
 }
 
 /** Home: this week's mock headline, its movers, and the newest prospect news across the class. Saved copy, 10 min. */
-export async function prospectsHome(sport: ProspectSport) {
+export async function prospectsHome(sport: ProspectSport, prime = false) {
   const { draftYear } = await import("./real-mock");
   const { durableLab } = await import("./lab-cache.server");
   const year = draftYear(sport);
-  return durableLab(`prospects:home:v1:${sport}:${year}`, 10 * 60_000, 6 * 3_600_000, async () => {
+  const KEY = `prospects:home:v1:${sport}:${year}`;
+  const { primeLab } = await import("./lab-cache.server");
+  const build = async () => {
     const conn = await db();
     const [{ data }, mock] = await Promise.all([
       conn.from("prospects").select("id, espn_id, name, position, bio->news").eq("sport", sport).eq("draft_year", year).eq("on_board", true).limit(1000),
@@ -424,7 +433,9 @@ export async function prospectsHome(sport: ProspectSport) {
       risers: (e?.risers ?? []).slice(0, 3).map(mover), fallers: (e?.fallers ?? []).slice(0, 3).map(mover),
       news,
     };
-  });
+  };
+  if (prime) await primeLab(KEY, build).catch(() => undefined);
+  return durableLab(KEY, 10 * 60_000, 6 * 3_600_000, build);
 }
 
 /** Whether the Prospects screens are open to everyone yet (site_settings `prospects_live`). */
@@ -432,4 +443,16 @@ export async function prospectsLive(): Promise<boolean> {
   const conn = await db();
   const { data } = await conn.from("site_settings").select("value").eq("key", "prospects_live").maybeSingle();
   return Boolean((data?.value as { live?: boolean } | null)?.live);
+}
+
+/**
+ * Rebuild the saved copies the screens read (peers, board, home) right after the data under
+ * them changed, so a sync, a pool run, new stats or new reads show on the next open instead
+ * of after the copy ages out.
+ */
+export async function refreshProspectCopies(sport: ProspectSport = "nfl") {
+  const { draftYear } = await import("./real-mock");
+  await import("./prospect-report.server").then((m) => m.peerContext(sport, draftYear(sport), true)).catch(() => undefined);
+  await prospectBoard(sport, undefined, true).catch(() => undefined);
+  await prospectsHome(sport, true).catch(() => undefined);
 }

@@ -23,6 +23,15 @@ export const runProspectStep = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
     const m = await import("./prospects.server");
+    const out = await runStep(data.step, m);
+    // Whatever ran, the screens should show it on the next open.
+    await m.refreshProspectCopies().catch(() => undefined);
+    return out;
+  });
+
+async function runStep(step: "daily" | "enrich" | "pool" | "reload" | "reads", m: typeof import("./prospects.server")): Promise<{ message: string }> {
+  const data = { step };
+  {
     if (data.step === "enrich") {
       const r = await m.enrich(12);
       return { message: r.tried ? `Read ${r.tried} college pages, saved ${r.saved}.` : "Nobody is due for a refresh right now." };
@@ -45,7 +54,8 @@ export const runProspectStep = createServerFn({ method: "POST" })
     if (!r.ready) return { message: "The database update (0289) isn't applied yet. Publish in Lovable and apply it." };
     const { sync, pff, ranks } = r;
     return { message: `Boards: ${sync.rows} prospects synced${sync.offBoard ? `, ${sync.offBoard} left a board` : ""}. Rank rows today: ${String(ranks)}. Charting: ${typeof pff === "string" ? pff : `${pff.linked} linked of ${pff.candidates} name matches`}.` };
-  });
+  }
+}
 
 /* ---------------- Prospects screens (phase 2) ---------------- */
 

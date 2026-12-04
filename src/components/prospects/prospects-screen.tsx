@@ -10,7 +10,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Search } from "lucide-reac
 
 import { DraftScene, Headshot } from "@/components/draft-night/parts";
 import { LoadingLine } from "@/components/loading";
-import { boardView, PROSPECT_SPORTS, sortableStats, type BoardRow, type BoardSort, type ProspectDetail, type ProspectSport } from "@/lib/prospects";
+import { boardView, PROSPECT_SPORTS, sortableStats, statGroups, type BoardRow, type BoardSort, type ProspectDetail, type ProspectSport } from "@/lib/prospects";
 import { prospectBoardQuery, prospectDetailQuery, prospectsHomeQuery } from "@/lib/prospects.functions";
 import { editionLabel } from "@/lib/scouting";
 import { cn } from "@/lib/utils";
@@ -280,8 +280,15 @@ function ProspectPage({ id, onBack }: { id: string; onBack: () => void }) {
 
       {p.stat ? (
         <Section title={`${p.stat.seasonLabel ? `${p.stat.seasonLabel} season` : "This season"}`}>
-          <div className="grid grid-cols-4 gap-1.5">
-            {p.stat.labels.map((l, i) => <div key={l} className="rounded-lg bg-surface-2 px-1 py-1.5 text-center"><p className="num text-sm font-extrabold">{p.stat!.values[i] ?? "–"}</p><p className="text-[10px] uppercase text-muted-foreground">{l}</p></div>)}
+          <div className="space-y-3">
+            {statGroups(p.stat.labels, p.stat.values).map((g) => (
+              <div key={g.title + g.cells[0]?.label}>
+                {g.title && <p className="mb-1 text-[11px] font-bold text-muted-foreground">{g.title}</p>}
+                <div className="grid grid-cols-4 gap-1.5">
+                  {g.cells.map((c, i) => <div key={`${c.label}${i}`} className="rounded-lg bg-surface-2 px-1 py-1.5 text-center"><p className="num text-sm font-extrabold">{c.value || "–"}</p><p className="text-[10px] uppercase text-muted-foreground">{c.label}</p></div>)}
+                </div>
+              </div>
+            ))}
           </div>
         </Section>
       ) : (
@@ -328,7 +335,7 @@ function Tile({ label, value, sub, extra }: { label: string; value: string; sub?
     <div className="rounded-lg bg-surface-2 px-2 py-2 text-center">
       <p className="num flex items-center justify-center gap-1 text-lg font-extrabold">{value}{extra}</p>
       <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      {sub && <p className="truncate text-[10px] text-muted-foreground">{sub}</p>}
+      {sub && <p className="text-[10px] leading-tight text-muted-foreground">{sub}</p>}
     </div>
   );
 }
