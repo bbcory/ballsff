@@ -32,7 +32,7 @@ export function ProspectsScreen() {
   const navigate = useNavigate();
   const sport: ProspectSport = search.sport ?? "nfl";
   const tab = search.tab ?? "home";
-  const go = (patch: Partial<ProspectsSearch>) => void navigate({ to: "/prospects" as never, search: ((s: ProspectsSearch) => { const next = { ...s, ...patch }; for (const k of Object.keys(next) as (keyof ProspectsSearch)[]) if (next[k] === undefined) delete next[k]; return next; }) as never, replace: !("p" in patch) });
+  const go = (patch: { [K in keyof ProspectsSearch]?: ProspectsSearch[K] | undefined }) => void navigate({ to: "/prospects" as never, search: ((s: ProspectsSearch) => { const next = { ...s, ...patch } as Record<string, unknown>; for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k]; return next; }) as never, replace: !("p" in patch) });
   const open = (id: string) => go({ p: id });
 
   return (
