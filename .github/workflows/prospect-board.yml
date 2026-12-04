@@ -26,6 +26,8 @@ jobs:
           node-version: 20
       - name: Fetch boards
         run: node scripts/prospect-board/fetch.mjs
+      - name: Fetch college rosters
+        run: node scripts/prospect-board/rosters.mjs
       - name: Commit changed boards
         run: |
           if [ -n "$(git status --porcelain src/lib/prospect-data)" ]; then
