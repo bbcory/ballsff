@@ -17,9 +17,11 @@ import { askConfirm } from "@/components/confirm-host";
 import { Headshot } from "@/components/draft-night/parts";
 import { LoadingLine } from "@/components/loading";
 import { useAuth } from "@/lib/auth";
-import { compareStats, lowerBest, myBoardRows, seedBoard, BOARD_MAX, type StockMove, type StockWindow } from "@/lib/prospect-tools";
+import { useActiveLeague } from "@/lib/active-league";
+import { compareStats, leagueFit, lowerBest, myBoardRows, myLeaguePicks, seedBoard, BOARD_MAX, type StockMove, type StockWindow } from "@/lib/prospect-tools";
 import { boardView, type BoardRow, type ProspectDetail, type ProspectSport } from "@/lib/prospects";
 import { myProspectsQuery, prospectBoardQuery, prospectDetailQuery, prospectStockQuery, saveProspectBoard, setProspectWatch } from "@/lib/prospects.functions";
+import { leagueRookieMockQuery, scoutingLeagueQuery } from "@/lib/scouting.functions";
 import { cn } from "@/lib/utils";
 
 import { GradeBadge, Problem, Section, Trend, when } from "./prospect-bits";
@@ -356,5 +358,63 @@ export function ComparePage({ id, vs, onBack, onChange, open }: { id: string; vs
         </Section>
       )}
     </div>
+  );
+}
+
+/* ---------------- Your dynasty league ---------------- */
+
+/** The signed-in person's dynasty league for this sport (the active one first), with its rookie mock. */
+function useLeagueMock(sport: ProspectSport, year: number | undefined) {
+  const { user } = useAuth();
+  const { activeLeagueId, leagues } = useActiveLeague();
+  const league = !user ? null : leagues.find((l) => l.id === activeLeagueId && l.isDynasty && l.sport === sport) ?? leagues.find((l) => l.isDynasty && l.sport === sport) ?? null;
+  const mock = useQuery(leagueRookieMockQuery(league?.id ?? null));
+  const side = useQuery({ ...scoutingLeagueQuery(league?.id ?? ""), enabled: Boolean(league) });
+  const ok = Boolean(league && mock.data && year && mock.data.nextClass === year && mock.data.picks.some((p) => p.rookie));
+  return { league, picks: ok ? mock.data!.picks : [], needs: side.data?.needs ?? [] };
+}
+
+/** On a prospect's page: where your league's rookie mock takes him and whether he reaches you. */
+export function LeagueCard({ p }: { p: ProspectDetail }) {
+  const { league, picks, needs } = useLeagueMock(p.sport, p.year);
+  const fit = useMemo(() => leagueFit(picks, p.espnId, p.pos, needs), [picks, p.espnId, p.pos, needs]);
+  if (!league || !fit) return null;
+  return (
+    <section className={cn("panel p-3", fit.mine && "border-primary/60")}>
+      <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-primary">In {league.name}</p>
+      <ul className="space-y-1 text-[13px] leading-snug">{fit.lines.map((l, i) => <li key={l} className={i === 0 ? "font-semibold" : "text-muted-foreground"}>{l}</li>)}</ul>
+      <Link to={"/scouting" as never} search={{ league: league.id, tab: "rookie-mock" } as never} className="mt-2 inline-block text-[12px] font-bold text-primary">Open your league's rookie mock</Link>
+    </section>
+  );
+}
+
+/** On Home: your rookie picks and who your league's mock gives you at each. */
+export function LeagueHome({ sport, open }: { sport: ProspectSport; open: (id: string) => void }) {
+  const board = useQuery(prospectBoardQuery(sport));
+  const { league, picks } = useLeagueMock(sport, board.data?.year);
+  const mine = useMemo(() => myLeaguePicks(picks), [picks]);
+  const byEspn = useMemo(() => new Map((board.data?.rows ?? []).flatMap((r) => (r.espnId ? [[r.espnId, r] as const] : []))), [board.data]);
+  if (!league || !picks.length) return null;
+  return (
+    <section className="panel p-3">
+      <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-primary">Your picks in {league.name}</p>
+      {mine.length === 0 && <p className="mt-1 text-[13px] text-muted-foreground">You don't hold a pick in the {board.data?.year} rookie draft.</p>}
+      <div className="mt-1 divide-y divide-border">
+        {mine.map((m) => {
+          const row = m.espnId ? byEspn.get(m.espnId) : undefined;
+          return (
+            <button key={m.label} type="button" disabled={!row} onClick={() => row && open(row.id)} className="flex w-full items-center gap-3 py-2 text-left">
+              <span className="num w-10 shrink-0 text-sm font-extrabold">{m.label}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold">{m.name ?? "Past the mock"} {m.name && <span className="font-normal text-muted-foreground">{m.pos}</span>}</span>
+                <span className="block truncate text-[11px] text-muted-foreground">{m.name ? (m.fillsNeed ? "Fills a need on your roster" : "Best player there in the mock") : "The mock doesn't reach this pick yet"}</span>
+              </span>
+              {row?.grade && <GradeBadge letter={row.grade.letter} className="h-8 w-9 text-lg" />}
+            </button>
+          );
+        })}
+      </div>
+      <Link to={"/scouting" as never} search={{ league: league.id, tab: "rookie-mock" } as never} className="mt-1 inline-block text-[12px] font-bold text-primary">Open the full rookie mock</Link>
+    </section>
   );
 }

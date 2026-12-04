@@ -329,6 +329,7 @@ function toRow(r: any, mock: Map<string, { overall: number; team: string }>, tre
   const size = str(info["size"]) || [str(bio["height"]), str(bio["weight"])].filter(Boolean).join(" · ");
   return {
     id: r.id, name: r.name, pos: r.position, school: r.school, rank: r.board_rank ?? null,
+    espnId: r.espn_id && !String(r.espn_id).startsWith("c:") ? String(r.espn_id) : undefined,
     order: r.board_rank ?? 1000 + (Number(info["poolOrder"]) || 999),
     posRank: Number(info["posRank"]) > 0 ? Number(info["posRank"]) : null,
     size, headshot: str(bio["headshot"]) || str(info["headshot"]) || null, age: str(bio["age"]), classYear: str(bio["classYear"]) || str(info["classYear"]),
@@ -348,7 +349,7 @@ export async function prospectBoard(sport: ProspectSport, wantYear?: number, pri
   const { draftYear } = await import("./real-mock");
   const { durableLab } = await import("./lab-cache.server");
   const year = wantYear ?? draftYear(sport);
-  const KEY = `prospects:board:v3:${sport}:${year}`;
+  const KEY = `prospects:board:v4:${sport}:${year}`;
   const { primeLab } = await import("./lab-cache.server");
   const build = async (): Promise<ProspectBoard> => {
     const conn = await db();
@@ -495,7 +496,7 @@ export const PUBLIC_PROSPECT_SPORTS: readonly ProspectSport[] = ["nfl"];
 /** A prospect's page from a saved copy (10 min), so public traffic never rebuilds it per view. */
 export async function prospectDetailCopy(id: string): Promise<ProspectDetail | null> {
   const { durableLab } = await import("./lab-cache.server");
-  const v = await durableLab<{ d: ProspectDetail | null }>(`prospects:detail:v1:${id}`, 10 * 60_000, 6 * 3_600_000, async () => ({ d: await prospectDetail(id) }));
+  const v = await durableLab<{ d: ProspectDetail | null }>(`prospects:detail:v2:${id}`, 10 * 60_000, 6 * 3_600_000, async () => ({ d: await prospectDetail(id) }));
   return v.d;
 }
 

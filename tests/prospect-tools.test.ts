@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertMessage, changeOver, cleanUser, compareStats, lowerBest, myBoardRows, seedBoard, setBoard, setWatch, stockView, watchAlerts, type Standing } from "../src/lib/prospect-tools";
+import { leagueFit, myLeaguePicks, alertMessage, changeOver, cleanUser, compareStats, lowerBest, myBoardRows, seedBoard, setBoard, setWatch, stockView, watchAlerts, type Standing } from "../src/lib/prospect-tools";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -83,5 +83,20 @@ describe("prospect tools", () => {
     expect(lowerBest([4, 9])).toBe(0);
     expect(lowerBest([null, 9])).toBeNull();
     expect(lowerBest([3, 3])).toBeNull();
+  });
+
+  it("your league: where its rookie mock takes him and whether he reaches you", () => {
+    const pk = (label: string, team: string, mine: boolean, id: string | null, pos = "WR") => ({ label, round: Number(label[0]), teamName: team, mine, final: true, fillsNeed: mine, rookie: id ? { id, name: `P${id}`, pos } : null });
+    const picks = [pk("1.01", "A", false, "10"), pk("1.02", "Me", true, "11", "RB"), pk("1.03", "B", false, "12"), pk("1.04", "C", false, "13"), pk("2.02", "Me", true, "14", "TE")];
+    expect(leagueFit(picks, "11", "RB", [])!.lines).toEqual(["Your league's rookie mock has him going 1.02, and that is your pick."]);
+    expect(leagueFit(picks, "10", "WR", ["WR"])!.lines).toEqual(["Your league's rookie mock has him going 1.01 to A.", "Your next pick is 1.02, 1 pick too late. You would have to move up.", "You are thin at WR, so he fills a need."]);
+    expect(leagueFit(picks, "13", "WR", [])!.lines).toEqual(["Your league's rookie mock has him going 1.04 to C.", "You pick before that at 1.02, so he is there if you want him."]);
+    expect(leagueFit(picks, "99", "WR", [])).toEqual({ slot: null, mine: false, lines: ["He isn't in your league's 2-round rookie mock right now."] });
+    expect(leagueFit(picks, "99", "EDGE", [])!.lines[0]).toMatch(/covers quarterbacks/);
+    expect(leagueFit(picks, undefined, "WR", [])!.slot).toBeNull();
+    expect(leagueFit([], "10", "WR", [])).toBeNull();
+    expect(leagueFit(picks.filter((p) => !p.mine), "12", "WR", [])!.lines[1]).toBe("You don't hold a pick in this rookie draft, so it would take a trade.");
+    expect(leagueFit([{ ...picks[0]!, final: false }], "10", "WR", [])!.lines.pop()).toMatch(/projected/);
+    expect(myLeaguePicks(picks)).toEqual([{ label: "1.02", name: "P11", pos: "RB", espnId: "11", fillsNeed: true }, { label: "2.02", name: "P14", pos: "TE", espnId: "14", fillsNeed: true }]);
   });
 });

@@ -18,7 +18,7 @@ import { editionLabel } from "@/lib/scouting";
 import { cn } from "@/lib/utils";
 
 import { GradeBadge, Problem, Section, Trend, when } from "./prospect-bits";
-import { ComparePage, ComparePicker, MineTab, ProspectActions, StockTab } from "./prospect-tools";
+import { ComparePage, ComparePicker, LeagueCard, LeagueHome, MineTab, ProspectActions, StockTab } from "./prospect-tools";
 
 export type ProspectsSearch = { sport?: ProspectSport; tab?: "board" | "mock" | "past" | "stock" | "mine"; p?: string; vs?: string; year?: number; pos?: string };
 const SPORT_LABEL: Record<ProspectSport, string> = { nfl: "NFL", nba: "NBA", nhl: "NHL", mlb: "MLB" };
@@ -85,6 +85,7 @@ function HomeTab({ sport, open, toBoard }: { sport: ProspectSport; open: (id: st
           <ul className="mt-2 space-y-1 text-[13px] leading-snug text-muted-foreground">{d.edition.lines.slice(0, 3).map((l) => <li key={l}>{l}</li>)}</ul>
         </section>
       )}
+      <LeagueHome sport={sport} open={open} />
       <button type="button" onClick={toBoard} className="panel flex w-full items-center gap-3 p-3 text-left">
         <Search className="h-5 w-5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 text-sm"><span className="font-bold">{d.count} prospects</span> <span className="text-muted-foreground">in the {d.year} class. Search, filter and sort the board.</span></span>
@@ -330,6 +331,8 @@ function ProspectPage({ id, onBack, onVs, picking, setPicking }: { id: string; o
           </dl>
         )}
       </section>
+
+      <LeagueCard p={p} />
 
       {picking && <ComparePicker p={p} onPick={(vs) => { setPicking(false); onVs(vs); }} onClose={() => setPicking(false)} />}
 

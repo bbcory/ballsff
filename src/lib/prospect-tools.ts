@@ -183,3 +183,42 @@ export function lowerBest(values: (number | null)[]): number | null {
   const have = values.map((x, i) => [x, i] as const).filter((x): x is readonly [number, number] => x[0] != null).sort((a, b) => a[0] - b[0]);
   return have.length >= 2 && have[0]![0] !== have[1]![0] ? have[0]![1] : null;
 }
+
+/* ---------------- Your dynasty league (phase 7) ---------------- */
+
+/** The parts of a league rookie-mock pick this needs (scouting.ts LeagueMockPick). */
+export interface LeaguePickLite { label: string; round: number; teamName: string; mine: boolean; final: boolean; fillsNeed?: boolean; rookie: { id?: string | undefined; name: string; pos: string } | null }
+export interface LeagueFit { slot: string | null; mine: boolean; lines: string[] }
+const FANTASY_POS = new Set(["QB", "RB", "WR", "TE"]);
+/**
+ * One prospect through the eyes of your dynasty league: where its rookie mock takes him,
+ * whether he reaches your pick, and whether you need the position. Matched by the draft
+ * feed's id, never by name. `picks` is the league's rookie mock in draft order.
+ */
+export function leagueFit(picks: LeaguePickLite[], espnId: string | undefined, pos: string, needs: string[]): LeagueFit | null {
+  if (!picks.length) return null;
+  const mine = picks.map((p, i) => ({ p, i })).filter((x) => x.p.mine);
+  const at = espnId ? picks.findIndex((p) => p.rookie?.id === espnId) : -1;
+  const lines: string[] = [];
+  const rounds = Math.max(...picks.map((p) => p.round));
+  if (at < 0) {
+    lines.push(FANTASY_POS.has(pos.toUpperCase()) ? `He isn't in your league's ${rounds}-round rookie mock right now.` : "Your league's rookie mock covers quarterbacks, backs, receivers and tight ends, so he isn't in it.");
+    return { slot: null, mine: false, lines };
+  }
+  const his = picks[at]!;
+  lines.push(his.mine ? `Your league's rookie mock has him going ${his.label}, and that is your pick.` : `Your league's rookie mock has him going ${his.label} to ${his.teamName}.`);
+  if (!his.mine) {
+    const before = mine.filter((x) => x.i < at).pop(), after = mine.find((x) => x.i > at);
+    if (before) lines.push(`You pick before that at ${before.p.label}, so he is there if you want him.`);
+    else if (after) lines.push(`Your next pick is ${after.p.label}, ${after.i - at} ${after.i - at === 1 ? "pick" : "picks"} too late. You would have to move up.`);
+    else if (!mine.length) lines.push("You don't hold a pick in this rookie draft, so it would take a trade.");
+  }
+  const need = needs.map((n) => n.toUpperCase()).includes(pos.toUpperCase());
+  if (need) lines.push(`You are thin at ${pos}, so he fills a need.`);
+  if (picks.some((p) => !p.final)) lines.push("Slots are projected from the standings until the order is set.");
+  return { slot: his.label, mine: his.mine, lines };
+}
+/** Your picks and who the league's rookie mock gives you at each. */
+export function myLeaguePicks(picks: LeaguePickLite[]): { label: string; name: string | null; pos: string; espnId: string | null; fillsNeed: boolean }[] {
+  return picks.filter((p) => p.mine).map((p) => ({ label: p.label, name: p.rookie?.name ?? null, pos: p.rookie?.pos ?? "", espnId: p.rookie?.id ?? null, fillsNeed: Boolean(p.fillsNeed && p.rookie) }));
+}

@@ -222,6 +222,8 @@ export function coverage(rows: CoverageRow[]): Coverage[] {
 export interface StatLine { title: string; seasonLabel: string; labels: string[]; values: string[] }
 export interface BoardRow {
   id: string; name: string; pos: string; school: string;
+  /** The draft feed's id for him, when he is on the outside board (what mocks key players by). */
+  espnId?: string | undefined;
   rank: number | null; posRank: number | null;
   /** Place in the list: the outside board's rank, then the wider pool in our order. */
   order: number;

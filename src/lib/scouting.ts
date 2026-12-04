@@ -599,6 +599,8 @@ export interface LeagueMockPick {
   traded: boolean;
   mine: boolean;
   rookie: {
+    /** The draft feed's id for him (the same id Prospects stores), for matching without names. Absent on copies saved before Dec 4, 2026. */
+    id?: string | undefined;
     name: string; pos: string; team: string;
     /** How good his NFL landing spot is for fantasy (A–D). NOT a grade of the player. */
     grade: LandingGrade | null; label: string;

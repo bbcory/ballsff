@@ -354,7 +354,7 @@ export async function leagueRookieMock(leagueId: string, userId: string): Promis
       const b = boardById.get(r.id);
       const at = mp ? (byPos.get(mp.prospect.pos) ?? []).findIndex((x) => x.id === r.id) : -1;
       return {
-        name: r.name, pos: r.pos, team: r.team, grade: r.grade, label: r.label,
+        id: String(r.id), name: r.name, pos: r.pos, team: r.team, grade: r.grade, label: r.label,
         prospectGrade: prospectGrade(ctx.superflex ? r.scoreSf : r.score, bestScore),
         school: r.school || b?.school || "", headshot: mp?.prospect.headshot ?? b?.headshot ?? null, size: mp?.prospect.size ?? b?.size ?? "",
         boardRank: mp?.prospect.rank ?? b?.rank ?? null, posRank: at >= 0 ? at + 1 : null,
