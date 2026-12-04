@@ -4,3 +4,6 @@ export interface BoardFile { sport: string; year: number; fetchedAt: string; row
 /** [college athlete id, name, position, school, class, height in, weight lb] */
 export type RosterRow = [string, string, string, string, string, number, number];
 export interface RosterFile { fetchedAt: string; rows: RosterRow[] }
+/** [year, pick, round, name, position, school, height in, weight lb, college athlete id, pre-draft grade, pre-draft overall rank, college seasons, last college season by category, outcome] */
+export type PastRow = [number, number, number, string, string, string, number, number, string, number, number, number, Record<string, string[]>, [number, number, number, number, number, number] | null];
+export interface PastFile { fetchedAt: string; labels: Record<string, string[]>; rows: PastRow[] }

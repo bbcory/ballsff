@@ -23,7 +23,7 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,6 +38,9 @@ jobs:
       - name: Fetch college rosters
         if: ${{ github.event.inputs.task != 'probe' && github.event.inputs.task != 'past' }}
         run: node scripts/prospect-board/rosters.mjs
+      - name: Fetch past draft classes
+        if: ${{ github.event.inputs.task == 'past' }}
+        run: node scripts/prospect-board/past-classes.mjs
       - name: Commit changed boards
         run: |
           if [ -n "$(git status --porcelain src/lib/prospect-data)" ]; then
