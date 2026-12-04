@@ -176,6 +176,7 @@ import { Route as LeagueAdminLeagueHistoryRouteImport } from './routes/_league/a
 import { Route as LeagueAdminLeaguesRouteImport } from './routes/_league/admin_.leagues'
 import { Route as LeagueAdminNotificationsRouteImport } from './routes/_league/admin_.notifications'
 import { Route as LeagueAdminPeopleRouteImport } from './routes/_league/admin_.people'
+import { Route as LeagueAdminProspectsRouteImport } from './routes/_league/admin_.prospects'
 import { Route as LeagueAdminRankGapsRouteImport } from './routes/_league/admin_.rank-gaps'
 import { Route as LeagueAdminStoreRouteImport } from './routes/_league/admin_.store'
 import { Route as LeagueAdminTradeLabRouteImport } from './routes/_league/admin_.trade-lab'
@@ -241,6 +242,7 @@ import { Route as ApiPublicHooksRefreshNbaProjectionsRouteImport } from './route
 import { Route as ApiPublicHooksRefreshNewsRouteImport } from './routes/api/public/hooks/refresh-news'
 import { Route as ApiPublicHooksRefreshOddsWeatherRouteImport } from './routes/api/public/hooks/refresh-odds-weather'
 import { Route as ApiPublicHooksRefreshPffRouteImport } from './routes/api/public/hooks/refresh-pff'
+import { Route as ApiPublicHooksRefreshProspectsRouteImport } from './routes/api/public/hooks/refresh-prospects'
 import { Route as ApiPublicHooksRefreshPublicLabRouteImport } from './routes/api/public/hooks/refresh-public-lab'
 import { Route as ApiPublicHooksRefreshQbSplitsRouteImport } from './routes/api/public/hooks/refresh-qb-splits'
 import { Route as ApiPublicHooksRefreshRemindersRouteImport } from './routes/api/public/hooks/refresh-reminders'
@@ -1096,6 +1098,11 @@ const LeagueAdminPeopleRoute = LeagueAdminPeopleRouteImport.update({
   path: '/admin/people',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueAdminProspectsRoute = LeagueAdminProspectsRouteImport.update({
+  id: '/admin_/prospects',
+  path: '/admin/prospects',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueAdminRankGapsRoute = LeagueAdminRankGapsRouteImport.update({
   id: '/admin_/rank-gaps',
   path: '/admin/rank-gaps',
@@ -1453,6 +1460,12 @@ const ApiPublicHooksRefreshPffRoute =
     path: '/api/public/hooks/refresh-pff',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRefreshProspectsRoute =
+  ApiPublicHooksRefreshProspectsRouteImport.update({
+    id: '/api/public/hooks/refresh-prospects',
+    path: '/api/public/hooks/refresh-prospects',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRefreshPublicLabRoute =
   ApiPublicHooksRefreshPublicLabRouteImport.update({
     id: '/api/public/hooks/refresh-public-lab',
@@ -1719,6 +1732,7 @@ export interface FileRoutesByFullPath {
   '/admin/leagues': typeof LeagueAdminLeaguesRoute
   '/admin/notifications': typeof LeagueAdminNotificationsRoute
   '/admin/people': typeof LeagueAdminPeopleRoute
+  '/admin/prospects': typeof LeagueAdminProspectsRoute
   '/admin/rank-gaps': typeof LeagueAdminRankGapsRoute
   '/admin/store': typeof LeagueAdminStoreRoute
   '/admin/trade-lab': typeof LeagueAdminTradeLabRoute
@@ -1784,6 +1798,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
+  '/api/public/hooks/refresh-prospects': typeof ApiPublicHooksRefreshProspectsRoute
   '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
   '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
@@ -1963,6 +1978,7 @@ export interface FileRoutesByTo {
   '/admin/leagues': typeof LeagueAdminLeaguesRoute
   '/admin/notifications': typeof LeagueAdminNotificationsRoute
   '/admin/people': typeof LeagueAdminPeopleRoute
+  '/admin/prospects': typeof LeagueAdminProspectsRoute
   '/admin/rank-gaps': typeof LeagueAdminRankGapsRoute
   '/admin/store': typeof LeagueAdminStoreRoute
   '/admin/trade-lab': typeof LeagueAdminTradeLabRoute
@@ -2028,6 +2044,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
+  '/api/public/hooks/refresh-prospects': typeof ApiPublicHooksRefreshProspectsRoute
   '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
   '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
@@ -2215,6 +2232,7 @@ export interface FileRoutesById {
   '/_league/admin_/leagues': typeof LeagueAdminLeaguesRoute
   '/_league/admin_/notifications': typeof LeagueAdminNotificationsRoute
   '/_league/admin_/people': typeof LeagueAdminPeopleRoute
+  '/_league/admin_/prospects': typeof LeagueAdminProspectsRoute
   '/_league/admin_/rank-gaps': typeof LeagueAdminRankGapsRoute
   '/_league/admin_/store': typeof LeagueAdminStoreRoute
   '/_league/admin_/trade-lab': typeof LeagueAdminTradeLabRoute
@@ -2280,6 +2298,7 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
+  '/api/public/hooks/refresh-prospects': typeof ApiPublicHooksRefreshProspectsRoute
   '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
   '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
@@ -2467,6 +2486,7 @@ export interface FileRouteTypes {
     | '/admin/leagues'
     | '/admin/notifications'
     | '/admin/people'
+    | '/admin/prospects'
     | '/admin/rank-gaps'
     | '/admin/store'
     | '/admin/trade-lab'
@@ -2532,6 +2552,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
+    | '/api/public/hooks/refresh-prospects'
     | '/api/public/hooks/refresh-public-lab'
     | '/api/public/hooks/refresh-qb-splits'
     | '/api/public/hooks/refresh-reminders'
@@ -2711,6 +2732,7 @@ export interface FileRouteTypes {
     | '/admin/leagues'
     | '/admin/notifications'
     | '/admin/people'
+    | '/admin/prospects'
     | '/admin/rank-gaps'
     | '/admin/store'
     | '/admin/trade-lab'
@@ -2776,6 +2798,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
+    | '/api/public/hooks/refresh-prospects'
     | '/api/public/hooks/refresh-public-lab'
     | '/api/public/hooks/refresh-qb-splits'
     | '/api/public/hooks/refresh-reminders'
@@ -2962,6 +2985,7 @@ export interface FileRouteTypes {
     | '/_league/admin_/leagues'
     | '/_league/admin_/notifications'
     | '/_league/admin_/people'
+    | '/_league/admin_/prospects'
     | '/_league/admin_/rank-gaps'
     | '/_league/admin_/store'
     | '/_league/admin_/trade-lab'
@@ -3027,6 +3051,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
+    | '/api/public/hooks/refresh-prospects'
     | '/api/public/hooks/refresh-public-lab'
     | '/api/public/hooks/refresh-qb-splits'
     | '/api/public/hooks/refresh-reminders'
@@ -3133,6 +3158,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshNewsRoute: typeof ApiPublicHooksRefreshNewsRoute
   ApiPublicHooksRefreshOddsWeatherRoute: typeof ApiPublicHooksRefreshOddsWeatherRoute
   ApiPublicHooksRefreshPffRoute: typeof ApiPublicHooksRefreshPffRoute
+  ApiPublicHooksRefreshProspectsRoute: typeof ApiPublicHooksRefreshProspectsRoute
   ApiPublicHooksRefreshPublicLabRoute: typeof ApiPublicHooksRefreshPublicLabRoute
   ApiPublicHooksRefreshQbSplitsRoute: typeof ApiPublicHooksRefreshQbSplitsRoute
   ApiPublicHooksRefreshRemindersRoute: typeof ApiPublicHooksRefreshRemindersRoute
@@ -4323,6 +4349,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueAdminPeopleRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/admin_/prospects': {
+      id: '/_league/admin_/prospects'
+      path: '/admin/prospects'
+      fullPath: '/admin/prospects'
+      preLoaderRoute: typeof LeagueAdminProspectsRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/admin_/rank-gaps': {
       id: '/_league/admin_/rank-gaps'
       path: '/admin/rank-gaps'
@@ -4778,6 +4811,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRefreshPffRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/refresh-prospects': {
+      id: '/api/public/hooks/refresh-prospects'
+      path: '/api/public/hooks/refresh-prospects'
+      fullPath: '/api/public/hooks/refresh-prospects'
+      preLoaderRoute: typeof ApiPublicHooksRefreshProspectsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/refresh-public-lab': {
       id: '/api/public/hooks/refresh-public-lab'
       path: '/api/public/hooks/refresh-public-lab'
@@ -4999,6 +5039,7 @@ interface LeagueRouteRouteChildren {
   LeagueAdminLeaguesRoute: typeof LeagueAdminLeaguesRoute
   LeagueAdminNotificationsRoute: typeof LeagueAdminNotificationsRoute
   LeagueAdminPeopleRoute: typeof LeagueAdminPeopleRoute
+  LeagueAdminProspectsRoute: typeof LeagueAdminProspectsRoute
   LeagueAdminRankGapsRoute: typeof LeagueAdminRankGapsRoute
   LeagueAdminStoreRoute: typeof LeagueAdminStoreRoute
   LeagueAdminTradeLabRoute: typeof LeagueAdminTradeLabRoute
@@ -5091,6 +5132,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueAdminLeaguesRoute: LeagueAdminLeaguesRoute,
   LeagueAdminNotificationsRoute: LeagueAdminNotificationsRoute,
   LeagueAdminPeopleRoute: LeagueAdminPeopleRoute,
+  LeagueAdminProspectsRoute: LeagueAdminProspectsRoute,
   LeagueAdminRankGapsRoute: LeagueAdminRankGapsRoute,
   LeagueAdminStoreRoute: LeagueAdminStoreRoute,
   LeagueAdminTradeLabRoute: LeagueAdminTradeLabRoute,
@@ -5363,6 +5405,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshNewsRoute: ApiPublicHooksRefreshNewsRoute,
   ApiPublicHooksRefreshOddsWeatherRoute: ApiPublicHooksRefreshOddsWeatherRoute,
   ApiPublicHooksRefreshPffRoute: ApiPublicHooksRefreshPffRoute,
+  ApiPublicHooksRefreshProspectsRoute: ApiPublicHooksRefreshProspectsRoute,
   ApiPublicHooksRefreshPublicLabRoute: ApiPublicHooksRefreshPublicLabRoute,
   ApiPublicHooksRefreshQbSplitsRoute: ApiPublicHooksRefreshQbSplitsRoute,
   ApiPublicHooksRefreshRemindersRoute: ApiPublicHooksRefreshRemindersRoute,
