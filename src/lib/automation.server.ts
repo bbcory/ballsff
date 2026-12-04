@@ -154,7 +154,7 @@ export async function runWaiverDigest() {
       ]);
       const waiverType = (settings?.waiver_json as { type?: string } | null)?.type;
       if (waiverType === "none") continue;
-      const pool = await buildPool(league.scoring, { rules: settings?.scoring_json as import("./league-settings").ScoringRules | null, useApp: settings?.projection_source !== "feed" });
+      const pool = await buildPool(league.scoring, { rules: settings?.scoring_json as unknown as import("./league-settings").ScoringRules | null, useApp: settings?.projection_source !== "feed" });
       const intel = await buildIntel(league.scoring).catch(() => null);
       const roles = depthChart(pool.players, intel?.usage);
       const ranks = positionRanks(pool.players);

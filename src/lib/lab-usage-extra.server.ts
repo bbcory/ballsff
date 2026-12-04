@@ -200,7 +200,7 @@ export async function readUsageExtra(season: number): Promise<Record<string, Usa
     const r = await runJob(`lab-usage-extra-${season}`, 120_000, async () => {
       const players = await buildUsageExtra(season);
       if (Object.keys(players).length < 100) throw new Error("Incomplete nflverse data");
-      await db.from("lab_usage_extra").upsert({ season, players: players as unknown as Json, fetched_at: new Date().toISOString() });
+      await db.from("lab_usage_extra").upsert({ season, players: players as unknown as NonNullable<Json>, fetched_at: new Date().toISOString() });
       return players;
     });
     if (!r.skipped) return r.result;

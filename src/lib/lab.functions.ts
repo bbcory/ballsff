@@ -20,7 +20,7 @@ export const getLabPool = createServerFn({ method: "POST" })
       const league = await fetchAppLeague(context.userId, id);
       const { data: settings, error } = await context.supabase.from("league_settings").select("scoring_json, projection_source").eq("league_id", id).maybeSingle();
       if (error) throw new Error("Unable to load your league's scoring rules.");
-      return buildPool(league.scoring, { rules: settings?.scoring_json as import("./league-settings").ScoringRules | null, useApp: settings?.projection_source !== "feed", playoffWeeks: league.playoffWeeks ?? null });
+      return buildPool(league.scoring, { rules: settings?.scoring_json as unknown as import("./league-settings").ScoringRules | null, useApp: settings?.projection_source !== "feed", playoffWeeks: league.playoffWeeks ?? null });
     }
     return buildPool(data.scoring, { playoffWeeks: data.playoffWeeks });
   });

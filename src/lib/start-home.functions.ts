@@ -261,7 +261,7 @@ export const getStartPickup = createServerFn({ method: "POST" })
         const { depthChart, positionRanks } = await import("@/lib/player-context");
         const league = await appLeagueCore(l.id);
         const pool = await buildPool(league.scoring, {
-          rules: settings?.scoring_json as import("@/lib/league-settings").ScoringRules | null,
+          rules: settings?.scoring_json as unknown as import("@/lib/league-settings").ScoringRules | null,
           useApp: settings?.projection_source !== "feed",
         });
         const intel = await buildIntel(league.scoring).catch(() => null);

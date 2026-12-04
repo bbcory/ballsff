@@ -113,7 +113,7 @@ function leagueSlots(leagueId: string): Promise<SlotDef[]> {
 async function loadLeagueSlots(leagueId: string): Promise<SlotDef[]> {
   const db = await admin();
   const { data } = await db.from("league_settings").select("roster_slots_json, schedule_json").eq("league_id", leagueId).maybeSingle();
-  const raw = data?.roster_slots_json as SlotDef[] | null;
+  const raw = data?.roster_slots_json as unknown as SlotDef[] | null;
   return Array.isArray(raw) && raw.length > 0 ? raw : DEFAULT_SLOTS;
 }
 

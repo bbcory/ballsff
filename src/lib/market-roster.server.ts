@@ -21,7 +21,7 @@ export async function readMarketRoster(sport: string): Promise<MarketRosterResul
       const players = parseMarketRoster(await response.json());
       if (Object.keys(players).length < 100) throw new Error('Incomplete market feed');
       const updatedAt = now.toISOString();
-      const { error } = await db.from('fantasy_market_roster_cache').upsert({ sport, source: 'ESPN', players: players as unknown as Json, fetched_at: updatedAt, retry_after: new Date(now.getTime() + SIX_HOURS).toISOString() });
+      const { error } = await db.from('fantasy_market_roster_cache').upsert({ sport, source: 'ESPN', players: players as unknown as NonNullable<Json>, fetched_at: updatedAt, retry_after: new Date(now.getTime() + SIX_HOURS).toISOString() });
       if (error) throw error;
       return { source: 'ESPN', updatedAt, stale: false, players };
     });

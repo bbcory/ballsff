@@ -78,9 +78,9 @@ export async function sampleEspnFresh(endpoint: FreshEndpoint, url: string, coun
     if (!sample) return;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin.from("site_settings").select("value").eq("key", ESPN_FRESH_TEST_KEY).maybeSingle();
-    const current = (data?.value as FreshTest | null) ?? emptyFreshTest(new Date().toISOString());
+    const current = (data?.value as unknown as FreshTest | null) ?? emptyFreshTest(new Date().toISOString());
     await supabaseAdmin.from("site_settings").upsert(
-      { key: ESPN_FRESH_TEST_KEY, value: recordSample(current, endpoint, sample, new Date().toISOString()) as unknown as Json, updated_at: new Date().toISOString() },
+      { key: ESPN_FRESH_TEST_KEY, value: recordSample(current, endpoint, sample, new Date().toISOString()) as unknown as NonNullable<Json>, updated_at: new Date().toISOString() },
       { onConflict: "key" },
     );
   } catch (err) {

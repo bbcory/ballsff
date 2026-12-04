@@ -113,13 +113,13 @@ export async function importPffWeek(league: "nfl" | "ncaa", season: number, week
   const at = new Date().toISOString();
   const rows = [...players.entries()].map(([id, p]) => ({
     league, season, week, pff_id: id, espn_id: espnByPff?.get(String(id)) ?? null,
-    player_name: p.name, position: p.pos, team: p.team, stats: p.stats as unknown as Json, updated_at: at,
+    player_name: p.name, position: p.pos, team: p.team, stats: p.stats as unknown as NonNullable<Json>, updated_at: at,
   }));
   for (let i = 0; i < rows.length; i += 500) {
     const { error } = await db.from("pff_weekly").upsert(rows.slice(i, i + 500), { onConflict: "league,season,week,pff_id" });
     if (error) throw new Error(error.message);
   }
-  const trows = [...teams.entries()].map(([t, s]) => ({ league, season, week, team: t, stats: s as unknown as Json, updated_at: at }));
+  const trows = [...teams.entries()].map(([t, s]) => ({ league, season, week, team: t, stats: s as unknown as NonNullable<Json>, updated_at: at }));
   if (trows.length) {
     const { error } = await db.from("pff_team_weekly").upsert(trows, { onConflict: "league,season,week,team" });
     if (error) throw new Error(error.message);
@@ -177,7 +177,7 @@ export async function rebuildPffCache(league: "nfl" | "ncaa", season: number): P
   }
   const { data: tw } = await pagedQuery(db.from("pff_team_weekly").select("week, team, stats").eq("league", league).eq("season", season), 5000);
   for (const r of tw ?? []) (out.teams[r.team] ??= {})[String(r.week)] = r.stats as unknown as PffTeamWeek;
-  await db.from("pff_season_cache").upsert({ league, season, data: out as unknown as Json, updated_at: new Date().toISOString() }, { onConflict: "league,season" });
+  await db.from("pff_season_cache").upsert({ league, season, data: out as unknown as NonNullable<Json>, updated_at: new Date().toISOString() }, { onConflict: "league,season" });
   return Object.keys(out.players).length;
 }
 
