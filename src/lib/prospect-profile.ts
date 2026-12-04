@@ -35,6 +35,39 @@ export interface Facts {
 }
 export interface Read { headline: string; summary: string; wins: string[]; concerns: string[]; projection: string; watch: string }
 
+/** How the people who cover the draft see him, from the research pass. */
+export const TIERS = ["generational", "blue_chip", "first_round", "day_two", "day_three", "unknown"] as const;
+export type Tier = (typeof TIERS)[number];
+export const TIER_LABEL: Record<Tier, string> = { generational: "Generational talent", blue_chip: "Blue-chip prospect", first_round: "First-round talent", day_two: "Day 2 prospect", day_three: "Day 3 prospect", unknown: "" };
+export interface Research {
+  tier: Tier;
+  /** One or two sentences: where he stands and why people say so. */
+  standing: string;
+  strengths: string[];
+  concerns: string[];
+  /** Awards, records, injuries, transfers, role, anything that frames him. */
+  context: string[];
+  sources: { title: string; url: string }[];
+}
+
+/**
+ * Research as it came back, made safe to store and use: known tier only, short lists, https
+ * sources. "Generational" is the rarest label there is, so it only stands for a player the
+ * outside board has in its top three; anyone else is brought down to blue-chip.
+ */
+export function cleanResearch(raw: unknown, boardRank: number | null): Research | null {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const s = (v: unknown, max = 400) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+  const list = (v: unknown, n: number) => (Array.isArray(v) ? v.map((x) => s(x, 260)).filter(Boolean).slice(0, n) : []);
+  let tier: Tier = (TIERS as readonly string[]).includes(String(r["tier"])) ? (r["tier"] as Tier) : "unknown";
+  if (tier === "generational" && !(boardRank != null && boardRank <= 3)) tier = "blue_chip";
+  const sources = (Array.isArray(r["sources"]) ? r["sources"] : []).map((x) => ({ title: s((x as Record<string, unknown>)?.["title"], 120), url: s((x as Record<string, unknown>)?.["url"], 300) })).filter((x) => /^https:\/\//.test(x.url) && x.title).slice(0, 5);
+  const out: Research = { tier, standing: s(r["standing"], 500), strengths: list(r["strengths"], 5), concerns: list(r["concerns"], 4), context: list(r["context"], 5), sources };
+  // Research with nothing in it, or nothing it can point to, is no research.
+  if (!out.standing || (!out.strengths.length && !out.context.length) || !out.sources.length) return null;
+  return out;
+}
+
 const GROUP_WORD: Record<string, string> = { QB: "quarterbacks", RB: "running backs", WR: "receivers", TE: "tight ends", OL: "offensive linemen", DL: "defensive linemen", EDGE: "edge rushers", LB: "linebackers", DB: "defensive backs" };
 const ONE: Record<string, string> = { QB: "quarterback", RB: "running back", WR: "receiver", TE: "tight end", OL: "offensive lineman", DL: "defensive lineman", EDGE: "edge rusher", LB: "linebacker", DB: "defensive back" };
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
@@ -243,15 +276,19 @@ export function quickRead(f: Facts, group: string): Read {
 
 /* ---------------- Checking a written read ---------------- */
 
-const BANNED = /\b(boasts?|showcas\w+|poised|testament|dynamic playmaker|high motor|game[- ]changer|elite upside|sky is the limit|x[- ]factor|pff|charting|percentile|grades?\b|graded|it'?s worth noting|in conclusion|overall,|needless to say|at the end of the day)\b/i;
+const BANNED = /\b(boasts?|showcas\w+|poised|testament|dynamic playmaker|high motor|game[- ]changer|sky is the limit|x[- ]factor|pff|charting|percentile|it'?s worth noting|in conclusion|overall,|needless to say|at the end of the day|according to|reports? (say|suggest)|analysts? (say|believe)|scouts? (say|believe))\b/i;
 
-/** Problems with a written read, empty when it can be published. Numbers must come from the facts. */
-export function checkReport(r: Read, f: Facts): string[] {
+/**
+ * Problems with a written read, empty when it can be published. Numbers must come from the
+ * facts or from the research it was given.
+ */
+export function checkReport(r: Read, f: Facts, research?: Research | null): string[] {
   const problems: string[] = [];
   const allowed = factNumbers(f);
+  if (research) for (const n of [research.standing, ...research.strengths, ...research.concerns, ...research.context].join(" ").match(/\d[\d,]*(?:\.\d+)?/g) ?? []) allowed.add(n.replace(/,/g, ""));
   const parts: [string, string][] = [["headline", r.headline], ["summary", r.summary], ["projection", r.projection], ["watch", r.watch], ...r.wins.map((w, i) => [`wins[${i}]`, w] as [string, string]), ...r.concerns.map((w, i) => [`concerns[${i}]`, w] as [string, string])];
   for (const [where, text] of parts) {
-    for (const n of text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []) if (!allowed.has(n.replace(/,/g, ""))) problems.push(`${where}: the number ${n} is not in the facts.`);
+    for (const n of text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []) if (!allowed.has(n.replace(/,/g, ""))) problems.push(`${where}: the number ${n} is not in the facts or the research.`);
     const bad = BANNED.exec(text);
     if (bad) problems.push(`${where}: don't use "${bad[0]}".`);
   }

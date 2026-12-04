@@ -2052,6 +2052,13 @@
       "when": 1796377283739,
       "tag": "0290_prospect_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 291,
+      "version": "7",
+      "when": 1796379421767,
+      "tag": "0291_prospect_research",
+      "breakpoints": true
     }
   ]
 }

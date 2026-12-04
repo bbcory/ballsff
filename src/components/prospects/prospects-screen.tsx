@@ -253,14 +253,20 @@ function ProspectPage({ id, onBack }: { id: string; onBack: () => void }) {
 
       {p.read && (p.read.summary || p.read.headline) && (
         <section className="panel p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-primary">The read</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-primary">The read</p>
+            {p.read.tierLabel && <span className="rounded-full border border-primary/50 bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold text-primary">{p.read.tierLabel}</span>}
+          </div>
           {p.read.headline && <p className="mt-1 font-display text-2xl uppercase leading-[1.05]">{p.read.headline}</p>}
           <p className="mt-2 text-[14px] leading-relaxed">{p.read.summary}</p>
           {p.read.wins.length > 0 && <ReadList title="How he wins" items={p.read.wins} tone="text-success" />}
           {p.read.concerns.length > 0 && <ReadList title="The worry" items={p.read.concerns} tone="text-warning" />}
           {p.read.projection && <div className="mt-3"><p className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">What he becomes</p><p className="mt-1 text-[13px] leading-relaxed">{p.read.projection}</p></div>}
           {p.read.watch && <div className="mt-3"><p className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Watch for</p><p className="mt-1 text-[13px] leading-relaxed">{p.read.watch}</p></div>}
-          <p className="mt-3 border-t border-border pt-2 text-[11px] text-muted-foreground">{p.read.ai ? `Written by BB Sports AI from his numbers and how he is used${p.read.writtenAt ? ` · ${when(p.read.writtenAt)}` : ""}.` : "Built from his numbers. A fuller written read is added for the top of the class."}</p>
+          <p className="mt-3 border-t border-border pt-2 text-[11px] text-muted-foreground">{p.read.ai ? `Written by BB Sports AI from public coverage and our own numbers${p.read.writtenAt ? ` · ${when(p.read.writtenAt)}` : ""}.` : "Built from his numbers. A fuller written read is added for the top of the class."}</p>
+          {p.read.sources.length > 0 && (
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Read for this: {p.read.sources.map((s, i) => <span key={s.url}>{i > 0 && " · "}<a href={s.url} target="_blank" rel="noopener noreferrer" className="underline">{s.title}</a></span>)}</p>
+          )}
         </section>
       )}
 

@@ -13,6 +13,7 @@
  * prospectsTick (hook refresh-prospects, every 10 min) runs the daily steps once per day
  * and an enrich batch every time. Before migration 0289 every step returns "not ready".
  */
+import { TIER_LABEL } from "./prospect-profile";
 import { coverage, linkPff, nameVariants, pickPool, poolGroup, poolScore, PROSPECT_SPORTS, rankDay, refreshOrder, seasonFromWeeks, weekTrend, type BoardRow, type HomeNews, type LightWeek, type NewsItem, type ProspectBoard, type ProspectDetail, type ProspectSport, type RankPoint } from "./prospects";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -278,7 +279,7 @@ export async function prospectsTick() {
   }
   const enriched = await enrich();
   // A couple of written reads per run, once there are stats to write from.
-  const reads = await import("./prospect-report.server").then((m) => m.writeReports(2)).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
+  const reads = await import("./prospect-report.server").then((m) => m.writeReports(1)).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
   if (enriched.saved || (typeof reads !== "string" && reads.wrote)) await refreshProspectCopies().catch(() => undefined);
   return { ready: true, daily, enrich: enriched, reads };
 }
@@ -393,7 +394,7 @@ export async function prospectDetail(id: string): Promise<ProspectDetail | null>
   const written = await import("./prospect-report.server").then((m) => m.readFor(r, { mockPick: row.mockPick, mockTeam: row.mockTeam, trend: row.trend })).catch(() => null);
   return {
     ...row,
-    read: written ? { ...written.read, ai: written.ai, writtenAt: written.writtenAt } : null,
+    read: written ? { ...written.read, ai: written.ai, writtenAt: written.writtenAt, tierLabel: TIER_LABEL[written.tier] ?? "", sources: written.sources } : null,
     inClass: (written?.facts.production ?? []).map((f) => ({ name: f.name, value: f.value, rank: f.rank, of: f.of })),
     trajectory: written?.facts.trend ?? [],
     bigGames: written?.facts.games ?? [],

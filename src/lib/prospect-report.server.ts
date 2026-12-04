@@ -5,7 +5,7 @@
  * fails is not saved (the page then shows the no-AI quick read). Spend goes through the
  * Big Baller monthly cap and its own smaller limit (REPORTS_MONTHLY_USD).
  */
-import { buildFacts, CHARTING_KEYS, checkReport, factsHash, quickRead, type Facts, type ProfileInput, type Read } from "./prospect-profile";
+import { buildFacts, CHARTING_KEYS, checkReport, cleanResearch, factsHash, quickRead, type Facts, type ProfileInput, type Read, type Research, type Tier, TIERS } from "./prospect-profile";
 import { poolGroup, type StatLine } from "./prospects";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -15,26 +15,102 @@ async function db() {
 
 const MODEL = "claude-sonnet-5-5";
 /** Reports get their own ceiling inside the shared cap. */
-export const REPORTS_MONTHLY_USD = 20;
+export const REPORTS_MONTHLY_USD = 30;
 const REPORT_TOP = 150;
 const REWRITE_AFTER_MS = 30 * 86_400_000;
 const spendKey = () => `prospect-reports:spend:${new Date().toISOString().slice(0, 7)}`;
 
-const SYSTEM = `You write the scouting read on a draft prospect for BB Sports. A reader should finish it knowing who this player is, what he does that matters, what could hold him back, and what he likely becomes.
+const SYSTEM = `You write the scouting read on a draft prospect for BB Sports. The reader should finish it knowing who this player IS: how good, what kind of player, why people believe it, what could go wrong, what he becomes.
+
+You get two things: RESEARCH (how the people who cover the draft see him, with context) and FACTS (our own numbers and usage reads). The research tells you who he is. The facts are your evidence. Do not narrate the stat table; the reader can see it.
+
+Start from the verdict. Decide what the true, simple thing about this player is, and say it first, flat.
+- If he is the best player in the class or a generational talent, say exactly that and don't bury it under qualifiers. A read on that kind of player is short and sure. Don't invent a worry to look balanced; if the only real question is health or how high he goes, say that.
+- If he is a good player with one defining trait, lead with the trait.
+- If he is a projection, a one-year wonder, undersized, raw or a specialist, say which and what it hinges on.
+- If opinions on him split, say what the split is about and where our numbers come down.
+Every player's read should have its own shape. Two reads should never feel like the same template.
 
 Voice:
-- Write like a sharp scout talking to a friend who knows football. Plain words, short sentences, a point of view.
-- Open with the thing that defines him, not with his name and school. Make a claim, then back it with one fact.
-- Connect facts into meaning. "1,204 yards" is a number; "he was the offense: no receiver in this class produced more" is a read. Say what a fact tells you about the player.
-- Be honest about the worry. If the facts show a weak spot, a quiet stretch or a step back, say it plainly.
-- No filler, no hype words, no hedging stacks, no "prospect who", no lists of adjectives. Never start two lines the same way.
+- A sharp scout talking to a friend who knows football. Plain words, short sentences, a point of view, some life in it.
+- One fact per claim, picked because it proves the claim. Turn numbers into meaning: not "1,572 yards and 20 touchdowns" but what that says about him.
+- State things as true. No "according to", "scouts say", "is considered", "reportedly". No hype words, no hedging stacks, no adjective lists. Never start two lines the same way.
 
 Hard rules:
-- Use ONLY the facts given. Every number you write must appear in the facts exactly. If a fact isn't there, you don't know it.
-- Never describe film, technique, character, injuries, scheme or coaching unless the facts say so. Never name a comparison player.
-- The "how he is used" lines are our own read of his usage. State them as things he does. Never mention grades, charting, percentiles or where they came from.
-- "projection" says what kind of pro role the facts point to and how sure the facts let you be. "watch" is the one thing that would change the read.
-- headline: under 60 characters, a statement about him, no name. summary: 2 to 4 sentences. wins: 2 to 4 lines, each one thing he does well with its proof. concerns: 0 to 3 lines, only real ones from the facts.`;
+- Every number you write must appear in the FACTS or the RESEARCH. Nothing about him that is in neither.
+- Write in your own words. Never quote or closely follow the wording of the research.
+- Never mention PFF, charting, percentiles, or where any information came from. Never name a comparison player unless the research does.
+- headline: under 60 characters, the verdict, no name. summary: 2 to 4 sentences. wins: 2 to 4 lines, each one thing he does with its proof. concerns: 0 to 3 real ones (an empty list is right for some players). projection: the pro role and how sure. watch: the one thing that would change the read.`;
+
+const RESEARCH_SYSTEM = `You research one NFL draft prospect so a writer can say who he really is. Search the web for how evaluators and reporters see him right now, then call save_research once.
+
+Find: where he stands in his draft class and why; what he is known for as a player; real concerns (injuries, size, level of competition, one-year production, off-field only if widely reported); context that frames him (awards, records, titles, transfers, role changes, recruiting pedigree).
+
+Rules:
+- Use at most three searches. Prefer established outlets and school or league sites.
+- Report only what the pages you read support. If coverage is thin, say less; never fill gaps from guesswork. If you can't find him, use tier "unknown".
+- Paraphrase everything in your own words. No quotations.
+- tier: "generational" only for a player widely described as one of the best prospects at his position in many years; "blue_chip" for a consensus top-10 type; "first_round"; "day_two"; "day_three"; "unknown".
+- sources: the pages you actually used, title and url.`;
+
+const RESEARCH_TOOL = {
+  name: "save_research",
+  description: "Save what you found about the prospect.",
+  input_schema: {
+    type: "object",
+    properties: {
+      tier: { type: "string", enum: ["generational", "blue_chip", "first_round", "day_two", "day_three", "unknown"] },
+      standing: { type: "string" }, strengths: { type: "array", items: { type: "string" } }, concerns: { type: "array", items: { type: "string" } },
+      context: { type: "array", items: { type: "string" } },
+      sources: { type: "array", items: { type: "object", properties: { title: { type: "string" }, url: { type: "string" } }, required: ["title", "url"] } },
+    },
+    required: ["tier", "standing", "strengths", "concerns", "context", "sources"],
+  },
+};
+const RESEARCH_MODEL = "claude-haiku-5-5";
+const RESEARCH_AFTER_MS = 45 * 86_400_000;
+/** The search tool's own fee per search, on top of tokens. */
+const SEARCH_MICROS = 10_000;
+
+/**
+ * Look a prospect up in public coverage. Returns null when the key is missing, the budget
+ * is spent, web search isn't enabled on the account, or nothing usable came back; the read
+ * is then written from our own facts alone.
+ */
+async function research(r: { name: string; position: string; school: string; draft_year: number; board_rank: number | null }): Promise<Research | null> {
+  const key = process.env["ANTHROPIC_API_KEY"];
+  if (!key) return null;
+  const { canSpend, recordSpend, admin: ballerDb } = await import("./baller.server");
+  const { costMicros } = await import("./baller");
+  const bdb = await ballerDb();
+  const conn = await db();
+  if (!(await canSpend(bdb, "deep")) || !(await underOwnLimit(conn))) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60_000);
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({
+        model: RESEARCH_MODEL, max_tokens: 1500,
+        system: [{ type: "text", text: RESEARCH_SYSTEM, cache_control: { type: "ephemeral" } }],
+        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }, RESEARCH_TOOL],
+        messages: [{ role: "user", content: `Prospect: ${r.name}, ${r.position}, ${r.school || "college unknown"}. Draft class: ${r.draft_year} NFL Draft. Research him, then call save_research.` }],
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) { console.error("[prospect-research] failed", res.status, (await res.text().catch(() => "")).slice(0, 200)); return null; }
+    const j = (await res.json()) as { usage?: Record<string, number> & { server_tool_use?: { web_search_requests?: number } }; content?: { type: string; name?: string; input?: unknown }[] };
+    const micros = costMicros("quick", j.usage ?? {}) + Number(j.usage?.server_tool_use?.web_search_requests ?? 0) * SEARCH_MICROS;
+    await Promise.all([recordSpend(bdb, "quick", micros).catch(() => {}), addOwnSpend(conn, micros).catch(() => {})]);
+    return cleanResearch(j.content?.find((c) => c.type === "tool_use" && c.name === RESEARCH_TOOL.name)?.input, r.board_rank);
+  } catch (e) {
+    console.error("[prospect-research] error", e instanceof Error ? e.message : e);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const TOOL = {
   name: "publish_read",
@@ -67,7 +143,7 @@ const clean = (r: any): Read | null => {
   return out.headline && out.summary ? out : null;
 };
 
-async function write(facts: Facts, retry?: { previous: Read; problems: string[] }): Promise<Read | null> {
+async function write(facts: Facts, found: Research | null, retry?: { previous: Read; problems: string[] }): Promise<Read | null> {
   const key = process.env["ANTHROPIC_API_KEY"];
   if (!key) return null;
   const { canSpend, recordSpend, admin: ballerDb } = await import("./baller.server");
@@ -75,7 +151,7 @@ async function write(facts: Facts, retry?: { previous: Read; problems: string[] 
   const bdb = await ballerDb();
   const conn = await db();
   if (!(await canSpend(bdb, "deep")) || !(await underOwnLimit(conn))) return null;
-  const messages: { role: "user" | "assistant"; content: unknown }[] = [{ role: "user", content: `Facts about the player:\n${JSON.stringify(facts, null, 1)}\n\nCall publish_read.` }];
+  const messages: { role: "user" | "assistant"; content: unknown }[] = [{ role: "user", content: `RESEARCH (how he is seen):\n${found ? JSON.stringify({ tier: found.tier, standing: found.standing, strengths: found.strengths, concerns: found.concerns, context: found.context }, null, 1) : "None found. Write from the facts alone, and don't claim a reputation you weren't given."}\n\nFACTS (our numbers and usage):\n${JSON.stringify(facts, null, 1)}\n\nCall publish_read.` }];
   if (retry) {
     messages.push({ role: "assistant", content: [{ type: "tool_use", id: "prev", name: TOOL.name, input: retry.previous }] });
     messages.push({ role: "user", content: [{ type: "tool_result", tool_use_id: "prev", content: `That read broke the rules. Fix these and publish again:\n${retry.problems.join("\n")}` }] });
@@ -159,7 +235,7 @@ export function profileInput(r: any, ctx: Ctx, extra?: { mockPick?: number | nul
  * saved, with no report, a report over a month old, or facts that changed (and a report over a
  * week old, so a weekly stat line doesn't trigger a rewrite every Saturday).
  */
-export async function writeReports(limit = 2): Promise<{ wrote: number; failed: number; due: number; note?: string }> {
+export async function writeReports(limit = 1): Promise<{ wrote: number; failed: number; due: number; researched?: number; note?: string }> {
   if (!process.env["ANTHROPIC_API_KEY"]) return { wrote: 0, failed: 0, due: 0, note: "No AI key is set." };
   const conn = await db();
   const { draftYear } = await import("./real-mock");
@@ -180,27 +256,39 @@ export async function writeReports(limit = 2): Promise<{ wrote: number; failed: 
     const age = cur ? Date.now() - Date.parse(cur.written_at) : Infinity;
     return { r, facts, hash, need: !cur || age > REWRITE_AFTER_MS || (cur.facts_hash !== hash && age > 7 * 86_400_000) };
   }).filter((x) => x.need);
-  let wrote = 0, failed = 0;
+  let wrote = 0, failed = 0, researched = 0;
   for (const x of due.slice(0, limit)) {
-    let read = await write(x.facts);
-    let problems = read ? checkReport(read, x.facts) : ["nothing came back"];
-    if (read && problems.length) { const again = await write(x.facts, { previous: read, problems }); if (again) { read = again; problems = checkReport(again, x.facts); } }
+    // Who he is, from public coverage: looked up once, then again after 45 days.
+    const { data: saved } = await conn.from("prospect_research").select("body, researched_at").eq("prospect_id", x.r.id).maybeSingle();
+    let found = saved?.body && Date.now() - Date.parse(saved.researched_at as string) < RESEARCH_AFTER_MS ? cleanResearch(saved.body, x.r.board_rank ?? null) : null;
+    if (!found) {
+      found = await research({ name: x.r.name, position: x.r.position, school: x.r.school, draft_year: year, board_rank: x.r.board_rank ?? null });
+      if (found) { researched++; await conn.from("prospect_research").upsert({ prospect_id: x.r.id, body: found, researched_at: new Date().toISOString() }, { onConflict: "prospect_id" }).then(() => null, () => null); }
+      else if (saved?.body) found = cleanResearch(saved.body, x.r.board_rank ?? null);
+    }
+    let read = await write(x.facts, found);
+    let problems = read ? checkReport(read, x.facts, found) : ["nothing came back"];
+    if (read && problems.length) { const again = await write(x.facts, found, { previous: read, problems }); if (again) { read = again; problems = checkReport(again, x.facts, found); } }
     if (!read || problems.length) { failed++; console.error("[prospect-report] not saved", x.r.name, problems.slice(0, 3).join(" | ")); continue; }
-    const { error: e } = await conn.from("prospect_reports").upsert({ prospect_id: x.r.id, body: read, facts_hash: x.hash, model: MODEL, written_at: new Date().toISOString() }, { onConflict: "prospect_id" });
+    const { error: e } = await conn.from("prospect_reports").upsert({ prospect_id: x.r.id, body: { ...read, tier: found?.tier ?? "unknown", sources: found?.sources ?? [] }, facts_hash: x.hash, model: MODEL, written_at: new Date().toISOString() }, { onConflict: "prospect_id" });
     if (e) failed++; else wrote++;
   }
+  if (due.length) return { wrote, failed, due: due.length, researched };
   return { wrote, failed, due: due.length };
 }
 
 /** The read shown on a prospect's page: the saved report, or the quick read from the same facts. */
-export async function readFor(r: any, extra?: { mockPick?: number | null; mockTeam?: string | null; trend?: number | null }): Promise<{ read: Read; ai: boolean; writtenAt: string | null; facts: Facts }> {
+export async function readFor(r: any, extra?: { mockPick?: number | null; mockTeam?: string | null; trend?: number | null }): Promise<{ read: Read; ai: boolean; writtenAt: string | null; facts: Facts; tier: Tier; sources: { title: string; url: string }[] }> {
   const conn = await db();
   const ctx = await peerContext(r.sport, r.draft_year);
   const facts = buildFacts(profileInput(r, ctx, extra));
   const { data } = await conn.from("prospect_reports").select("body, written_at").eq("prospect_id", r.id).maybeSingle();
   const saved = data?.body ? clean(data.body) : null;
-  if (saved) return { read: saved, ai: true, writtenAt: data.written_at as string, facts };
-  return { read: quickRead(facts, poolGroup(r.position) ?? String(r.position).toUpperCase()), ai: false, writtenAt: null, facts };
+  const body = (data?.body ?? {}) as { tier?: string; sources?: { title: string; url: string }[] };
+  const tier = (TIERS as readonly string[]).includes(String(body.tier)) ? (body.tier as Tier) : "unknown";
+  const sources = (Array.isArray(body.sources) ? body.sources : []).filter((x) => /^https:\/\//.test(String(x?.url)) && x?.title).slice(0, 5);
+  if (saved) return { read: saved, ai: true, writtenAt: data.written_at as string, facts, tier, sources };
+  return { read: quickRead(facts, poolGroup(r.position) ?? String(r.position).toUpperCase()), ai: false, writtenAt: null, facts, tier: "unknown", sources: [] };
 }
 
 /** One line per prospect for the board: the saved report's headline, else the quick read's. */

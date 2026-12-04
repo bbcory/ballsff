@@ -245,7 +245,7 @@ export interface ProspectDetail extends BoardRow {
   news: NewsItem[];
   statsAt: string | null;
   /** The written read, and the facts under it that are shown on their own. */
-  read: { headline: string; summary: string; wins: string[]; concerns: string[]; projection: string; watch: string; ai: boolean; writtenAt: string | null } | null;
+  read: { headline: string; summary: string; wins: string[]; concerns: string[]; projection: string; watch: string; ai: boolean; writtenAt: string | null; tierLabel: string; sources: { title: string; url: string }[] } | null;
   inClass: { name: string; value: string; rank: number | null; of: number }[];
   trajectory: string[];
   bigGames: string[];
