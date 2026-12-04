@@ -2,6 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { queryOptions } from "@tanstack/react-query";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { PROSPECT_SPORTS, type ProspectSport } from "./prospects";
 
 async function assertAdmin(userId: string) {
   const { isSiteAdmin, admin } = await import("./baller.server");
@@ -31,5 +32,45 @@ export const runProspectStep = createServerFn({ method: "POST" })
     const { sync, pff, ranks } = r;
     return { message: `Boards: ${sync.rows} prospects synced${sync.offBoard ? `, ${sync.offBoard} left a board` : ""}. Rank rows today: ${String(ranks)}. Charting: ${typeof pff === "string" ? pff : `${pff.linked} linked of ${pff.candidates} name matches`}.` };
   });
+
+/* ---------------- Prospects screens (phase 2) ---------------- */
+
+// Until Cory opens it (site_settings prospects_live), only the site admin can read these.
+// At launch the screens are public: drop the sign-in requirement here then, not before.
+async function assertOpen(userId: string) {
+  const m = await import("./prospects.server");
+  if (await m.prospectsLive()) return;
+  await assertAdmin(userId);
+}
+const sportOf = (v: unknown): ProspectSport => (PROSPECT_SPORTS as readonly string[]).includes(String(v)) ? (v as ProspectSport) : "nfl";
+
+export const getProspectsHome = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string }) => ({ sport: sportOf(d?.sport) }))
+  .handler(async ({ data, context }) => {
+    await assertOpen(context.userId);
+    return (await import("./prospects.server")).prospectsHome(data.sport);
+  });
+
+export const getProspectBoard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; year?: number | undefined }) => ({ sport: sportOf(d?.sport), year: Number(d?.year) >= 2015 && Number(d?.year) <= 2100 ? Math.round(Number(d.year)) : undefined }))
+  .handler(async ({ data, context }) => {
+    await assertOpen(context.userId);
+    return (await import("./prospects.server")).prospectBoard(data.sport, data.year);
+  });
+
+export const getProspectDetail = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => ({ id: String(d?.id ?? "").slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    await assertOpen(context.userId);
+    if (!/^[0-9a-f-]{36}$/i.test(data.id)) return null;
+    return (await import("./prospects.server")).prospectDetail(data.id);
+  });
+
+export const prospectsHomeQuery = (sport: ProspectSport) => queryOptions({ queryKey: ["prospects", "home", sport], queryFn: () => getProspectsHome({ data: { sport } }), staleTime: 5 * 60_000 });
+export const prospectBoardQuery = (sport: ProspectSport, year?: number) => queryOptions({ queryKey: ["prospects", "board", sport, year ?? null], queryFn: () => getProspectBoard({ data: { sport, year } }), staleTime: 5 * 60_000 });
+export const prospectDetailQuery = (id: string) => queryOptions({ queryKey: ["prospects", "detail", id], queryFn: () => getProspectDetail({ data: { id } }), staleTime: 5 * 60_000 });
 
 export const prospectCoverageQuery = queryOptions({ queryKey: ["admin", "prospect-coverage"], queryFn: () => getProspectCoverage(), staleTime: 30_000 });

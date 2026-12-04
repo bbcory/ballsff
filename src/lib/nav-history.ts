@@ -30,7 +30,7 @@ const SECTION_PREFIX: Array<[RegExp, Section]> = [
   [/^\/rebuild(\/|$)/, "rebuild"],
 ];
 /** Screens you can open from any section; they are nobody's "spot". */
-const GLOBAL = /^\/(baller|points|shop|login|unlock|start|privacy|terms|support|feedback|ask|explore|stream|wrapped|admin\/creator|settings|profile[a-z-]*|safety|whats-new|chat|friends|people|badges|trophy-room|join|leagues|open-leagues|league)(\/|$)/;
+const GLOBAL = /^\/(prospects|baller|points|shop|login|unlock|start|privacy|terms|support|feedback|ask|explore|stream|wrapped|admin\/creator|settings|profile[a-z-]*|safety|whats-new|chat|friends|people|badges|trophy-room|join|leagues|open-leagues|league)(\/|$)/;
 /** Live rooms are never a remembered spot: coming back to a section must not drop you into one. */
 const NO_SPOT = /^\/(draft|mock-room|live-draft)(\/|$)/;
 

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -65,6 +65,10 @@ function ProspectDataPage() {
       )}
       {d?.ready && (
         <>
+          <Link to={"/prospects" as never} className="panel flex items-center justify-between p-3 text-sm font-bold">
+            <span>Open Prospects <span className="font-normal text-muted-foreground">(only you can see it for now)</span></span>
+            <span className="text-primary">Open</span>
+          </Link>
           <section className="panel space-y-2 p-3">
             <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Run now</p>
             <div className="grid grid-cols-2 gap-2">

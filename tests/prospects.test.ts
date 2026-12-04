@@ -88,3 +88,31 @@ describe("prospects: season line and upkeep", () => {
     expect(c[1]!.sport).toBe("nba");
   });
 });
+
+describe("prospects: board view", () => {
+  const row = (id: string, name: string, pos: string, rank: number, yds?: string): import("../src/lib/prospects").BoardRow => ({
+    id, name, pos, school: "Ohio State", rank, posRank: null, size: "", headshot: null, age: "", classYear: "", mockPick: null, mockTeam: null, trend: null,
+    stat: yds === undefined ? null : { title: "Receiving", seasonLabel: "2026", labels: ["REC", "YDS", "LNG"], values: ["50", yds, "70-yd"] },
+  });
+  it("filters by position and search, sorts by rank, name or a stat", async () => {
+    const { boardView, sortableStats, statNumber } = await import("../src/lib/prospects");
+    const rows = [row("a", "Zed Alpha", "WR", 1, "900"), row("b", "Amy Beta", "WR", 2, "1,204"), row("c", "Cal Gamma", "QB", 3), row("d", "Dee Delta", "WR", 4)];
+    expect(boardView(rows, { sort: { by: "rank" } }).map((r) => r.id)).toEqual(["a", "b", "c", "d"]);
+    expect(boardView(rows, { pos: "WR", sort: { by: "name" } }).map((r) => r.id)).toEqual(["b", "d", "a"]);
+    expect(boardView(rows, { q: "gam", sort: { by: "rank" } }).map((r) => r.id)).toEqual(["c"]);
+    expect(boardView(rows, { q: "ohio st", sort: { by: "rank" } })).toHaveLength(4);
+    // Highest first; players without the number go last in rank order.
+    expect(boardView(rows, { sort: { by: "stat", label: "YDS" } }).map((r) => r.id)).toEqual(["b", "a", "c", "d"]);
+    expect(sortableStats(rows.filter((r) => r.pos === "WR"))).toEqual(["REC", "YDS"]);
+    expect(statNumber("1,204")).toBe(1204);
+    expect(statNumber("64.5%")).toBe(64.5);
+    expect(statNumber("12-3")).toBeNull();
+  });
+  it("week trend needs a snapshot about a week back", async () => {
+    const { weekTrend } = await import("../src/lib/prospects");
+    const h = [{ day: "2026-11-27", rank: 12, pick: null }, { day: "2026-12-03", rank: 9, pick: null }, { day: "2026-12-04", rank: 8, pick: null }];
+    expect(weekTrend(h, "2026-12-04")).toBe(4);
+    expect(weekTrend(h.slice(1), "2026-12-04")).toBeNull();
+    expect(weekTrend([], "2026-12-04")).toBeNull();
+  });
+});

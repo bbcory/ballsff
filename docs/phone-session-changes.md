@@ -2818,3 +2818,7 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - Hook `src/routes/api/public/hooks/refresh-prospects.ts`; migration `0289_prospects.sql` (tables + two schedules, college charting included).
 - `src/lib/pff.server.ts`: college linemen/defenders stored per player.
 - Admin: `src/routes/_league/admin_.prospects.tsx` (Admin → App health → Prospect data).
+
+## Dec 4, 2026 — Prospects phase 2 + board fetch job
+- `.github/workflows/prospect-board.yml`, `scripts/prospect-board/fetch.mjs`, `src/lib/prospect-data/*`; `real-mock.server.ts` `importFromFile`.
+- `src/routes/prospects.tsx`, `src/components/prospects/prospects-screen.tsx`; reads in `prospects.server.ts` / `prospects.functions.ts`; view rules in `prospects.ts`.

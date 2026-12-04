@@ -13,7 +13,7 @@
  * prospectsTick (hook refresh-prospects, every 10 min) runs the daily steps once per day
  * and an enrich batch every time. Before migration 0289 every step returns "not ready".
  */
-import { coverage, linkPff, nameVariants, PROSPECT_SPORTS, rankDay, refreshOrder, seasonFromWeeks, type ProspectSport } from "./prospects";
+import { coverage, linkPff, nameVariants, PROSPECT_SPORTS, rankDay, refreshOrder, seasonFromWeeks, weekTrend, type BoardRow, type HomeNews, type NewsItem, type ProspectBoard, type ProspectDetail, type ProspectSport, type RankPoint } from "./prospects";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 async function db() {
@@ -107,7 +107,7 @@ export async function enrich(limit = 8): Promise<{ tried: number; saved: number 
       const page = await getPlayerPage(COLLEGE_SPORT[p.sport as keyof typeof COLLEGE_SPORT] as never, p.athleteId!).catch(() => null);
       // A failed read keeps what was saved before; only the try is recorded, so he goes to the back of the line.
       if (!page) { await conn.from("prospects").update({ tried_at: now }).eq("id", p.id); return; }
-      const bio = { headshot: page.profile.headshot, height: page.profile.height, weight: page.profile.weight, age: page.profile.age, classYear: page.profile.experience, birthPlace: (page.profile as any).birthPlace ?? "", jersey: page.profile.jersey };
+      const bio = { headshot: page.profile.headshot, height: page.profile.height, weight: page.profile.weight, age: page.profile.age, classYear: page.profile.experience, birthPlace: (page.profile as any).birthPlace ?? "", jersey: page.profile.jersey, news: (page.news ?? []).slice(0, 6) };
       const stats = {
         season: page.season ? { title: page.season.title, seasonLabel: page.season.seasonLabel, labels: page.season.labels, values: page.season.values } : null,
         career: page.career ? { title: page.career.title, labels: page.career.labels, rows: page.career.rows } : null,
@@ -212,4 +212,118 @@ export async function prospectCoverage() {
     lastRankDay: ((histDays ?? [])[0]?.day as string | undefined) ?? null,
     collegeCharting: (ncaaWeeks ?? [])[0] ? { season: Number(ncaaWeeks[0].season), week: Number(ncaaWeeks[0].week) } : null,
   };
+}
+
+/* ---------------- Reads for the Prospects screens (phase 2) ---------------- */
+
+const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
+
+function toRow(r: any, mock: Map<string, { overall: number; team: string }>, trend: number | null): BoardRow {
+  const info = (r.info ?? {}) as Record<string, unknown>, bio = (r.bio ?? {}) as Record<string, unknown>;
+  const season = (r.stats?.season ?? null) as { title?: string; seasonLabel?: string; labels?: string[]; values?: string[] } | null;
+  const m = mock.get(String(r.espn_id));
+  const size = str(info["size"]) || [str(bio["height"]), str(bio["weight"])].filter(Boolean).join(" · ");
+  return {
+    id: r.id, name: r.name, pos: r.position, school: r.school, rank: r.board_rank ?? null,
+    posRank: Number(info["posRank"]) > 0 ? Number(info["posRank"]) : null,
+    size, headshot: str(bio["headshot"]) || str(info["headshot"]) || null, age: str(bio["age"]), classYear: str(bio["classYear"]),
+    mockPick: m?.overall ?? null, mockTeam: m?.team ?? null, trend,
+    stat: season?.labels?.length ? { title: str(season.title), seasonLabel: str(season.seasonLabel), labels: season.labels, values: season.values ?? [] } : null,
+  };
+}
+
+async function mockMap(sport: ProspectSport, year: number) {
+  const { isScoutSport } = await import("./scouting");
+  const edition = isScoutSport(sport) ? await import("./scouting.server").then((m) => m.latestStoredEdition(sport)).catch(() => null) : null;
+  return { edition, map: new Map((edition && edition.year === year ? edition.picks : []).map((p) => [p.prospect.id, { overall: p.overall, team: p.team.name }])) };
+}
+
+/** A class's board: every stored prospect with his saved season line, mock slot and week trend. Saved copy, 5 min. */
+export async function prospectBoard(sport: ProspectSport, wantYear?: number): Promise<ProspectBoard> {
+  const { draftYear } = await import("./real-mock");
+  const { durableLab } = await import("./lab-cache.server");
+  const year = wantYear ?? draftYear(sport);
+  return durableLab<ProspectBoard>(`prospects:board:v1:${sport}:${year}`, 5 * 60_000, 6 * 3_600_000, async () => {
+    const conn = await db();
+    const current = year === draftYear(sport);
+    let q = conn.from("prospects").select("id, espn_id, name, position, school, board_rank, info, bio, stats, updated_at").eq("sport", sport).eq("draft_year", year).order("board_rank", { ascending: true, nullsFirst: false }).limit(1000);
+    if (current) q = q.eq("on_board", true);
+    const [{ data, error }, { data: yrs }, mock] = await Promise.all([q, conn.from("prospects").select("draft_year").eq("sport", sport).eq("board_rank", 1), mockMap(sport, year)]);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as any[];
+    // One read of the last ten days of ranks for the whole class.
+    const since = new Date(Date.now() - 11 * 86_400_000).toISOString().slice(0, 10);
+    const hist = new Map<string, RankPoint[]>();
+    if (current && rows.length) {
+      const { pageAll } = await import("./paged-read");
+      const ids = rows.map((r) => r.id as string);
+      for (let i = 0; i < ids.length; i += 200) {
+        const part = await pageAll<any>((from, to) => conn.from("prospect_rank_history").select("prospect_id, day, board_rank, mock_pick").in("prospect_id", ids.slice(i, i + 200)).gte("day", since).order("prospect_id").order("day").range(from, to)).catch(() => [] as any[]);
+        for (const h of part) (hist.get(h.prospect_id) ?? hist.set(h.prospect_id, []).get(h.prospect_id)!).push({ day: h.day, rank: h.board_rank, pick: h.mock_pick });
+      }
+    }
+    const today = rankDay();
+    const years = [...new Set([year, ...((yrs ?? []) as { draft_year: number }[]).map((y) => y.draft_year)])].sort((a, b) => b - a);
+    const updatedAt = rows.reduce((m: string | null, r) => (!m || r.updated_at > m ? r.updated_at : m), null as string | null);
+    return { sport, year, years, rows: rows.map((r) => toRow(r, mock.map, weekTrend(hist.get(r.id) ?? [], today))), updatedAt };
+  });
+}
+
+/** One prospect in full: profile, season and career tables, game log, rank history, news. Never charting numbers. */
+export async function prospectDetail(id: string): Promise<ProspectDetail | null> {
+  const conn = await db();
+  const { data: r } = await conn.from("prospects").select("id, sport, draft_year, espn_id, name, position, school, board_rank, info, bio, stats, game_log, stats_at").eq("id", id).maybeSingle();
+  if (!r) return null;
+  const [{ data: hist }, mock] = await Promise.all([
+    conn.from("prospect_rank_history").select("day, board_rank, mock_pick").eq("prospect_id", id).order("day").limit(400),
+    mockMap(r.sport, r.draft_year),
+  ]);
+  const history: RankPoint[] = ((hist ?? []) as any[]).map((h) => ({ day: h.day, rank: h.board_rank, pick: h.mock_pick }));
+  const bio = (r.bio ?? {}) as Record<string, unknown>;
+  const log = (r.game_log ?? {}) as { labels?: string[]; rows?: any[] };
+  const news = (Array.isArray(bio["news"]) ? bio["news"] : []) as NewsItem[];
+  return {
+    ...toRow(r, mock.map, weekTrend(history, rankDay())),
+    sport: r.sport, year: r.draft_year, birthPlace: str(bio["birthPlace"]),
+    career: (r.stats?.career ?? null) as ProspectDetail["career"],
+    gameLog: { labels: log.labels ?? [], rows: (log.rows ?? []).map((g) => ({ date: str(g.date), opponent: str(g.opponent), homeAway: str(g.homeAway), result: str(g.result), score: str(g.score), values: (g.values ?? []) as string[] })) },
+    history,
+    news: news.filter((n) => n?.headline && /^https:\/\//.test(str(n.link))).map((n) => ({ headline: str(n.headline), description: str(n.description), link: str(n.link), published: str(n.published) })),
+    statsAt: r.stats_at ?? null,
+  };
+}
+
+/** Home: this week's mock headline, its movers, and the newest prospect news across the class. Saved copy, 10 min. */
+export async function prospectsHome(sport: ProspectSport) {
+  const { draftYear } = await import("./real-mock");
+  const { durableLab } = await import("./lab-cache.server");
+  const year = draftYear(sport);
+  return durableLab(`prospects:home:v1:${sport}:${year}`, 10 * 60_000, 6 * 3_600_000, async () => {
+    const conn = await db();
+    const [{ data }, mock] = await Promise.all([
+      conn.from("prospects").select("id, espn_id, name, position, bio->news").eq("sport", sport).eq("draft_year", year).eq("on_board", true).limit(1000),
+      mockMap(sport, year),
+    ]);
+    const rows = (data ?? []) as { id: string; espn_id: string; name: string; position: string; news: NewsItem[] | null }[];
+    const byEspn = new Map(rows.map((r) => [String(r.espn_id), r.id]));
+    const seen = new Set<string>();
+    const news: HomeNews[] = rows.flatMap((r) => (Array.isArray(r.news) ? r.news : []).filter((n) => n?.headline && /^https:\/\//.test(str(n.link))).map((n) => ({ headline: str(n.headline), description: str(n.description), link: str(n.link), published: str(n.published), prospectId: r.id, name: r.name, pos: r.position })))
+      .sort((a, b) => Date.parse(b.published || "1970-01-01") - Date.parse(a.published || "1970-01-01"))
+      .filter((n) => (seen.has(n.link) ? false : (seen.add(n.link), true))).slice(0, 12);
+    const e = mock.edition && mock.edition.year === year ? mock.edition : null;
+    const mover = (m: { id: string; name: string; pos: string; from: number; to: number; team?: string; why?: string[] }) => ({ prospectId: byEspn.get(m.id) ?? null, name: m.name, pos: m.pos, from: m.from, to: m.to, team: m.team ?? "", why: m.why?.[0] ?? "" });
+    return {
+      sport, year, count: rows.length,
+      edition: e ? { key: e.month, prev: e.prev ?? null, headline: e.summary?.headline ?? null, lines: e.summary?.lines ?? [] } : null,
+      risers: (e?.risers ?? []).slice(0, 3).map(mover), fallers: (e?.fallers ?? []).slice(0, 3).map(mover),
+      news,
+    };
+  });
+}
+
+/** Whether the Prospects screens are open to everyone yet (site_settings `prospects_live`). */
+export async function prospectsLive(): Promise<boolean> {
+  const conn = await db();
+  const { data } = await conn.from("site_settings").select("value").eq("key", "prospects_live").maybeSingle();
+  return Boolean((data?.value as { live?: boolean } | null)?.live);
 }

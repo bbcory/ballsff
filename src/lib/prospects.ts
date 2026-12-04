@@ -165,3 +165,70 @@ export function coverage(rows: CoverageRow[]): Coverage[] {
   const order = (s: string) => PROSPECT_SPORTS.indexOf(s as ProspectSport);
   return [...out.values()].sort((a, b) => order(a.sport) - order(b.sport) || b.draftYear - a.draftYear);
 }
+
+/* ---------------- What the Prospects screens read (phase 2) ---------------- */
+
+export interface StatLine { title: string; seasonLabel: string; labels: string[]; values: string[] }
+export interface BoardRow {
+  id: string; name: string; pos: string; school: string;
+  rank: number | null; posRank: number | null;
+  size: string; headshot: string | null; age: string; classYear: string;
+  /** Where the newest weekly mock sends him. */
+  mockPick: number | null; mockTeam: string | null;
+  /** Board spots gained over about a week (positive = rising); null until there is a week of history. */
+  trend: number | null;
+  stat: StatLine | null;
+}
+export interface ProspectBoard { sport: ProspectSport; year: number; years: number[]; rows: BoardRow[]; updatedAt: string | null }
+export interface RankPoint { day: string; rank: number | null; pick: number | null }
+export interface NewsItem { headline: string; description: string; link: string; published: string }
+export interface ProspectDetail extends BoardRow {
+  sport: ProspectSport; year: number; birthPlace: string;
+  career: { title: string; labels: string[]; rows: { season: string; team: string; values: string[] }[] } | null;
+  gameLog: { labels: string[]; rows: { date: string; opponent: string; homeAway: string; result: string; score: string; values: string[] }[] };
+  history: RankPoint[];
+  news: NewsItem[];
+  statsAt: string | null;
+}
+export interface HomeNews extends NewsItem { prospectId: string; name: string; pos: string }
+
+/** Rank change against the snapshot closest to a week back (5 to 10 days). Null without one. */
+export function weekTrend(history: RankPoint[], today: string): number | null {
+  const now = [...history].reverse().find((h) => h.rank != null);
+  if (!now) return null;
+  const age = (d: string) => (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 86_400_000;
+  const back = history.filter((h) => h.rank != null && age(h.day) >= 5 && age(h.day) <= 10).sort((a, b) => Math.abs(age(a.day) - 7) - Math.abs(age(b.day) - 7))[0];
+  return back ? back.rank! - now.rank! : null;
+}
+
+/** A stat cell as a number for sorting: "1,204" → 1204, "64.5" → 64.5, "12-3" and "" → null. */
+export function statNumber(v: string | undefined): number | null {
+  const t = String(v ?? "").replace(/,/g, "").trim();
+  return /^-?\d+(\.\d+)?%?$/.test(t) ? Number(t.replace("%", "")) : null;
+}
+
+export type BoardSort = { by: "rank" } | { by: "name" } | { by: "stat"; label: string };
+/**
+ * The board, filtered and sorted. A stat sort puts the highest first and players without
+ * that number last, in rank order; stat columns differ by position, so it is offered per position.
+ */
+export function boardView(rows: BoardRow[], f: { pos?: string | undefined; q?: string | undefined; sort: BoardSort }): BoardRow[] {
+  const q = normName(f.q ?? "");
+  const byRank = (a: BoardRow, b: BoardRow) => (a.rank ?? 9999) - (b.rank ?? 9999) || a.name.localeCompare(b.name);
+  const out = rows.filter((r) => (!f.pos || r.pos === f.pos) && (!q || normName(r.name).includes(q) || schoolKey(r.school).includes(q)));
+  if (f.sort.by === "name") return out.sort((a, b) => a.name.localeCompare(b.name));
+  if (f.sort.by === "stat") {
+    const label = f.sort.label;
+    const val = (r: BoardRow) => { const i = r.stat?.labels.indexOf(label) ?? -1; return i < 0 ? null : statNumber(r.stat!.values[i]); };
+    return out.sort((a, b) => { const x = val(a), y = val(b); return x == null && y == null ? byRank(a, b) : x == null ? 1 : y == null ? -1 : y - x || byRank(a, b); });
+  }
+  return out.sort(byRank);
+}
+/** Stat columns that can be sorted for a set of rows: labels most of the rows that have stats share, numeric only. */
+export function sortableStats(rows: BoardRow[]): string[] {
+  const withStats = rows.filter((r) => r.stat);
+  if (withStats.length < 2) return [];
+  const count = new Map<string, number>();
+  for (const r of withStats) r.stat!.labels.forEach((l, i) => { if (statNumber(r.stat!.values[i]) != null) count.set(l, (count.get(l) ?? 0) + 1); });
+  return [...count.entries()].filter(([, n]) => n >= Math.max(2, withStats.length * 0.6)).map(([l]) => l);
+}

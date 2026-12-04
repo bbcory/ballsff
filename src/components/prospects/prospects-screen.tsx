@@ -1,0 +1,338 @@
+/**
+ * Prospects (Rookie Research Center, phase 2): Home, Board and the prospect page.
+ * App theme. Everything on screen comes from prospects.functions; filtering and sorting
+ * are pure in lib/prospects.ts. Charting (PFF) numbers are never shown here.
+ */
+import { useMemo, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Search } from "lucide-react";
+
+import { DraftScene, Headshot } from "@/components/draft-night/parts";
+import { LoadingLine } from "@/components/loading";
+import { boardView, PROSPECT_SPORTS, sortableStats, type BoardRow, type BoardSort, type ProspectDetail, type ProspectSport } from "@/lib/prospects";
+import { prospectBoardQuery, prospectDetailQuery, prospectsHomeQuery } from "@/lib/prospects.functions";
+import { editionLabel } from "@/lib/scouting";
+import { cn } from "@/lib/utils";
+
+export type ProspectsSearch = { sport?: ProspectSport; tab?: "board" | "mock"; p?: string; year?: number; pos?: string };
+const SPORT_LABEL: Record<ProspectSport, string> = { nfl: "NFL", nba: "NBA", nhl: "NHL", mlb: "MLB" };
+const TABS = [["home", "Home"], ["board", "Board"], ["mock", "Mock"]] as const;
+
+function Trend({ n }: { n: number | null }) {
+  if (!n) return null;
+  return n > 0
+    ? <span className="inline-flex items-center text-[11px] font-bold text-success"><ArrowUp className="h-3 w-3" />{n}</span>
+    : <span className="inline-flex items-center text-[11px] font-bold text-destructive"><ArrowDown className="h-3 w-3" />{-n}</span>;
+}
+const when = (iso: string) => { const t = Date.parse(iso); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : ""; };
+
+export function ProspectsScreen() {
+  const search = useSearch({ strict: false }) as ProspectsSearch;
+  const navigate = useNavigate();
+  const sport: ProspectSport = search.sport ?? "nfl";
+  const tab = search.tab ?? "home";
+  const go = (patch: Partial<ProspectsSearch>) => void navigate({ to: "/prospects" as never, search: ((s: ProspectsSearch) => { const next = { ...s, ...patch }; for (const k of Object.keys(next) as (keyof ProspectsSearch)[]) if (next[k] === undefined) delete next[k]; return next; }) as never, replace: !("p" in patch) });
+  const open = (id: string) => go({ p: id });
+
+  return (
+    <DraftScene scene="app" title="Prospects" subtitle={`${SPORT_LABEL[sport]} draft research`} fallback="/live">
+      {search.p ? (
+        <ProspectPage id={search.p} onBack={() => go({ p: undefined })} />
+      ) : (
+        <>
+          <div className="flex gap-1.5">
+            {PROSPECT_SPORTS.map((s) => (
+              <button key={s} type="button" onClick={() => go({ sport: s === "nfl" ? undefined : s, year: undefined, pos: undefined })} className={cn("h-9 flex-1 rounded-lg border text-xs font-bold", sport === s ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{SPORT_LABEL[s]}</button>
+            ))}
+          </div>
+          <nav className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-surface-2 p-1">
+            {TABS.map(([k, label]) => (
+              <button key={k} type="button" onClick={() => go({ tab: k === "home" ? undefined : k })} className={cn("h-9 rounded-lg text-xs font-bold", tab === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}>{label}</button>
+            ))}
+          </nav>
+          {tab === "home" && <HomeTab sport={sport} open={open} toBoard={() => go({ tab: "board" })} />}
+          {tab === "board" && <BoardTab sport={sport} year={search.year} pos={search.pos} setYear={(y) => go({ year: y, pos: undefined })} setPos={(p) => go({ pos: p })} open={open} />}
+          {tab === "mock" && <MockTab sport={sport} />}
+        </>
+      )}
+    </DraftScene>
+  );
+}
+
+function Problem({ error }: { error: unknown }) {
+  const msg = error instanceof Error ? error.message : "Couldn't load this.";
+  return <p className="panel p-4 text-sm text-muted-foreground">{/admin only/i.test(msg) ? "Prospects isn't open yet. It is being built and tested first." : msg}</p>;
+}
+
+/* ---------------- Home ---------------- */
+
+function HomeTab({ sport, open, toBoard }: { sport: ProspectSport; open: (id: string) => void; toBoard: () => void }) {
+  const q = useQuery(prospectsHomeQuery(sport));
+  if (q.isLoading) return <LoadingLine>Loading the class…</LoadingLine>;
+  if (q.error) return <Problem error={q.error} />;
+  const d = q.data!;
+  if (!d.count) return <Empty sport={sport} />;
+  const movers = [...d.risers.map((m) => ({ ...m, up: true })), ...d.fallers.map((m) => ({ ...m, up: false }))];
+  return (
+    <div className="space-y-3">
+      {d.edition?.headline && (
+        <section className="panel p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-primary">This week's mock · {editionLabel(d.edition.key)}</p>
+          <p className="mt-1 font-display text-2xl uppercase leading-none">{d.edition.headline}</p>
+          <ul className="mt-2 space-y-1 text-[13px] leading-snug text-muted-foreground">{d.edition.lines.slice(0, 3).map((l) => <li key={l}>{l}</li>)}</ul>
+        </section>
+      )}
+      <button type="button" onClick={toBoard} className="panel flex w-full items-center gap-3 p-3 text-left">
+        <Search className="h-5 w-5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 text-sm"><span className="font-bold">{d.count} prospects</span> <span className="text-muted-foreground">in the {d.year} class. Search, filter and sort the board.</span></span>
+      </button>
+      {movers.length > 0 && (
+        <section className="panel p-3">
+          <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Movers{d.edition?.prev ? ` since ${editionLabel(d.edition.prev)}` : ""}</p>
+          <div className="mt-1 divide-y divide-border">
+            {movers.map((m) => (
+              <button key={`${m.name}${m.up}`} type="button" disabled={!m.prospectId} onClick={() => m.prospectId && open(m.prospectId)} className="block w-full py-2 text-left">
+                <span className="flex items-center gap-2">
+                  {m.up ? <ArrowUp className="h-4 w-4 shrink-0 text-success" /> : <ArrowDown className="h-4 w-4 shrink-0 text-destructive" />}
+                  <span className="min-w-0 flex-1 truncate text-sm font-bold">{m.name} <span className="font-normal text-muted-foreground">{m.pos}</span></span>
+                  <span className="num shrink-0 text-xs text-muted-foreground">pick {m.from} → <span className="font-bold text-foreground">{m.to}</span></span>
+                </span>
+                {m.why && <span className="mt-0.5 block pl-6 text-[12px] leading-snug text-muted-foreground">{m.why}</span>}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      <section className="panel p-3">
+        <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Latest news</p>
+        {d.news.length === 0 && <p className="mt-1 text-[13px] text-muted-foreground">No news saved yet. It fills in as each prospect's page is read.</p>}
+        <div className="mt-1 divide-y divide-border">
+          {d.news.map((n) => (
+            <div key={n.link} className="py-2">
+              <button type="button" onClick={() => open(n.prospectId)} className="text-[11px] font-bold text-primary">{n.name} · {n.pos}</button>
+              <a href={n.link} target="_blank" rel="noopener noreferrer" className="mt-0.5 flex items-start gap-1.5 text-[13px] font-semibold leading-snug">
+                <span className="min-w-0 flex-1">{n.headline}</span><ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              </a>
+              <p className="text-[11px] text-muted-foreground">{when(n.published)}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Empty({ sport }: { sport: ProspectSport }) {
+  return <p className="panel p-4 text-sm text-muted-foreground">No {SPORT_LABEL[sport]} prospects are listed for the next draft yet. This fills in when the class is posted.</p>;
+}
+
+/* ---------------- Board ---------------- */
+
+function BoardTab({ sport, year, pos, setYear, setPos, open }: { sport: ProspectSport; year: number | undefined; pos: string | undefined; setYear: (y: number | undefined) => void; setPos: (p: string | undefined) => void; open: (id: string) => void }) {
+  const q = useQuery(prospectBoardQuery(sport, year));
+  const [text, setText] = useState("");
+  const [sort, setSort] = useState<BoardSort>({ by: "rank" });
+  const rows = q.data?.rows ?? [];
+  const positions = useMemo(() => [...new Set(rows.map((r) => r.pos).filter(Boolean))], [rows]);
+  const inPos = useMemo(() => rows.filter((r) => !pos || r.pos === pos), [rows, pos]);
+  const stats = useMemo(() => (pos ? sortableStats(inPos) : []), [inPos, pos]);
+  const active: BoardSort = sort.by === "stat" && !stats.includes(sort.label) ? { by: "rank" } : sort;
+  const view = useMemo(() => boardView(rows, { pos, q: text, sort: active }), [rows, pos, text, active]);
+  if (q.isLoading) return <LoadingLine>Loading the board…</LoadingLine>;
+  if (q.error) return <Problem error={q.error} />;
+  const d = q.data!;
+  if (!d.rows.length) return <Empty sport={sport} />;
+  const statLabel = active.by === "stat" ? active.label : null;
+  return (
+    <div className="space-y-2.5">
+      <div className="flex gap-2">
+        <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-3">
+          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Player or school" className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground" />
+        </label>
+        {d.years.length > 1 && (
+          <select aria-label="Draft class" value={d.year} onChange={(e) => setYear(Number(e.target.value) === d.years[0] ? undefined : Number(e.target.value))} className="h-10 shrink-0 rounded-lg border border-border bg-surface px-2 text-xs font-semibold text-foreground">
+            {d.years.map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+        )}
+      </div>
+      <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-0.5" data-no-pull>
+        {[undefined, ...positions].map((p) => (
+          <button key={p ?? "all"} type="button" onClick={() => { setPos(p); setSort({ by: "rank" }); }} className={cn("h-8 shrink-0 rounded-full border px-3 text-xs font-bold", pos === p ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{p ?? "All"}</button>
+        ))}
+      </div>
+      <div className="flex items-center gap-2 text-xs">
+        <span className="text-muted-foreground">Sort</span>
+        <select aria-label="Sort by" value={active.by === "stat" ? `stat:${active.label}` : active.by} onChange={(e) => { const v = e.target.value; setSort(v.startsWith("stat:") ? { by: "stat", label: v.slice(5) } : v === "name" ? { by: "name" } : { by: "rank" }); }} className="h-8 rounded-lg border border-border bg-surface px-2 text-xs font-semibold text-foreground">
+          <option value="rank">Board rank</option>
+          <option value="name">Name</option>
+          {stats.map((l) => <option key={l} value={`stat:${l}`}>{l} (this season)</option>)}
+        </select>
+        <span className="ml-auto text-muted-foreground">{view.length} shown</span>
+      </div>
+      {!pos && <p className="text-[11px] text-muted-foreground">Pick a position to sort by a stat.</p>}
+      <div className="panel divide-y divide-border overflow-hidden">
+        {view.map((r) => <BoardLine key={r.id} r={r} statLabel={statLabel} onOpen={() => open(r.id)} />)}
+        {view.length === 0 && <p className="p-3 text-sm text-muted-foreground">Nobody matches that.</p>}
+      </div>
+    </div>
+  );
+}
+
+function BoardLine({ r, statLabel, onOpen }: { r: BoardRow; statLabel: string | null; onOpen: () => void }) {
+  const i = statLabel && r.stat ? r.stat.labels.indexOf(statLabel) : -1;
+  return (
+    <button type="button" onClick={onOpen} className="flex w-full items-center gap-2.5 px-3 py-2 text-left">
+      <span className="num w-7 shrink-0 text-center text-sm font-extrabold text-muted-foreground">{r.rank ?? "–"}</span>
+      <Headshot src={r.headshot} name={r.name} className="h-9 w-9 text-xs" />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5"><span className="truncate text-sm font-bold">{r.name}</span><Trend n={r.trend} /></span>
+        <span className="block truncate text-[11px] text-muted-foreground">{[r.pos + (r.posRank ? ` #${r.posRank}` : ""), r.school, r.size].filter(Boolean).join(" · ")}</span>
+      </span>
+      <span className="shrink-0 text-right">
+        {statLabel ? (
+          <><span className="num block text-sm font-extrabold">{i >= 0 ? r.stat!.values[i] : "–"}</span><span className="block text-[10px] text-muted-foreground">{statLabel}</span></>
+        ) : r.mockPick ? (
+          <><span className="num block text-sm font-extrabold">#{r.mockPick}</span><span className="block max-w-[5.5rem] truncate text-[10px] text-muted-foreground">{r.mockTeam}</span></>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+/* ---------------- Mock ---------------- */
+
+function MockTab({ sport }: { sport: ProspectSport }) {
+  const q = useQuery(prospectsHomeQuery(sport));
+  const e = q.data?.edition;
+  return (
+    <section className="panel space-y-2 p-4">
+      <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-primary">Weekly mock draft</p>
+      {e?.headline ? <p className="font-display text-2xl uppercase leading-none">{e.headline}</p> : <p className="text-sm text-muted-foreground">No mock for this class yet.</p>}
+      {e && <ul className="space-y-1 text-[13px] leading-snug text-muted-foreground">{e.lines.map((l) => <li key={l}>{l}</li>)}</ul>}
+      <Link to={"/mock-draft-monthly" as never} search={{ sport } as never} className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">Open the full mock</Link>
+      <p className="text-[11px] text-muted-foreground">The full mock moves onto this tab before Prospects opens to everyone.</p>
+    </section>
+  );
+}
+
+/* ---------------- Prospect page ---------------- */
+
+function ProspectPage({ id, onBack }: { id: string; onBack: () => void }) {
+  const q = useQuery(prospectDetailQuery(id));
+  if (q.isLoading) return <LoadingLine>Loading the prospect…</LoadingLine>;
+  if (q.error) return <Problem error={q.error} />;
+  const p = q.data;
+  if (!p) return <div className="panel space-y-2 p-4 text-sm"><p>That prospect isn't in the class.</p><button type="button" onClick={onBack} className="font-bold text-primary">Back to the board</button></div>;
+  const facts = [["Height / weight", p.size], ["Age", p.age], ["Class", p.classYear], ["From", p.birthPlace]].filter(([, v]) => v);
+  return (
+    <div className="space-y-3">
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground"><ArrowLeft className="h-4 w-4" /> {p.year} board</button>
+      <section className="panel p-4">
+        <div className="flex items-center gap-3">
+          <Headshot src={p.headshot} name={p.name} className="h-16 w-16 text-lg" />
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-3xl uppercase leading-none">{p.name}</h1>
+            <p className="mt-1 truncate text-sm text-muted-foreground">{[p.pos, p.school].filter(Boolean).join(" · ")}</p>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <Tile label="Board rank" value={p.rank ? `#${p.rank}` : "–"} extra={<Trend n={p.trend} />} />
+          <Tile label={`${p.pos} rank`} value={p.posRank ? `#${p.posRank}` : "–"} />
+          <Tile label="Mocked" value={p.mockPick ? `#${p.mockPick}` : "–"} sub={p.mockTeam ?? undefined} />
+        </div>
+        {facts.length > 0 && (
+          <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+            {facts.map(([k, v]) => <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-semibold">{v}</dd></div>)}
+          </dl>
+        )}
+      </section>
+
+      {p.stat ? (
+        <Section title={`${p.stat.seasonLabel ? `${p.stat.seasonLabel} season` : "This season"}`}>
+          <div className="grid grid-cols-4 gap-1.5">
+            {p.stat.labels.map((l, i) => <div key={l} className="rounded-lg bg-surface-2 px-1 py-1.5 text-center"><p className="num text-sm font-extrabold">{p.stat!.values[i] ?? "–"}</p><p className="text-[10px] uppercase text-muted-foreground">{l}</p></div>)}
+          </div>
+        </Section>
+      ) : (
+        <Section title="Stats"><p className="text-[13px] text-muted-foreground">{p.statsAt ? "No college stats are listed for him." : "His college stats haven't been read yet. They load in the background, top-ranked players first."}</p></Section>
+      )}
+
+      {p.career && p.career.rows.length > 0 && (
+        <Section title="Career by season">
+          <Table head={["Season", "Team", ...p.career.labels]} rows={p.career.rows.map((r) => [r.season, r.team, ...r.values])} />
+        </Section>
+      )}
+
+      {p.gameLog.rows.length > 0 && <GameLog p={p} />}
+
+      <Section title="Stock">
+        <Stock p={p} />
+      </Section>
+
+      <Section title="News">
+        {p.news.length === 0 && <p className="text-[13px] text-muted-foreground">No recent news about him.</p>}
+        <div className="divide-y divide-border">
+          {p.news.map((n) => (
+            <a key={n.link} href={n.link} target="_blank" rel="noopener noreferrer" className="flex items-start gap-1.5 py-2">
+              <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold leading-snug">{n.headline}</span><span className="text-[11px] text-muted-foreground">{when(n.published)}</span></span>
+              <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            </a>
+          ))}
+        </div>
+      </Section>
+    </div>
+  );
+}
+
+function Tile({ label, value, sub, extra }: { label: string; value: string; sub?: string | undefined; extra?: ReactNode }) {
+  return (
+    <div className="rounded-lg bg-surface-2 px-2 py-2 text-center">
+      <p className="num flex items-center justify-center gap-1 text-lg font-extrabold">{value}{extra}</p>
+      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      {sub && <p className="truncate text-[10px] text-muted-foreground">{sub}</p>}
+    </div>
+  );
+}
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="panel p-3"><p className="mb-2 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{title}</p>{children}</section>;
+}
+/** A wide table that scrolls sideways inside its own box; the first column stays put. */
+function Table({ head, rows }: { head: string[]; rows: string[][] }) {
+  return (
+    <div className="-mx-3 overflow-x-auto px-3" data-no-pull>
+      <table className="w-max min-w-full border-collapse text-xs">
+        <thead><tr>{head.map((h, i) => <th key={`${h}${i}`} className={cn("whitespace-nowrap px-2 py-1 text-[10px] font-bold uppercase text-muted-foreground", i === 0 ? "sticky left-0 bg-card text-left" : "text-right")}>{h}</th>)}</tr></thead>
+        <tbody>{rows.map((r, k) => <tr key={k} className="border-t border-border">{r.map((c, i) => <td key={i} className={cn("num whitespace-nowrap px-2 py-1.5", i === 0 ? "sticky left-0 bg-card text-left font-semibold" : "text-right")}>{c}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+function GameLog({ p }: { p: ProspectDetail }) {
+  const [all, setAll] = useState(false);
+  const rows = all ? p.gameLog.rows : p.gameLog.rows.slice(0, 6);
+  return (
+    <Section title="Game log">
+      <Table head={["Game", "Result", ...p.gameLog.labels]} rows={rows.map((g) => [`${when(g.date)} ${g.homeAway === "@" || /away/i.test(g.homeAway) ? "@" : "vs"} ${g.opponent}`.trim(), [g.result, g.score].filter(Boolean).join(" "), ...g.values])} />
+      {p.gameLog.rows.length > 6 && <button type="button" onClick={() => setAll(!all)} className="mt-2 text-[12px] font-bold text-primary">{all ? "Show fewer" : `Show all ${p.gameLog.rows.length} games`}</button>}
+    </Section>
+  );
+}
+/** Board rank over time. Lower is better, so the line rises as he climbs. */
+function Stock({ p }: { p: ProspectDetail }) {
+  const pts = p.history.filter((h) => h.rank != null);
+  if (pts.length < 2) return <p className="text-[13px] text-muted-foreground">His rank is saved every day{pts[0] ? ` starting ${when(pts[0].day)}` : ""}. The chart appears once there are a few days to show.</p>;
+  const lo = Math.min(...pts.map((h) => h.rank!)), hi = Math.max(...pts.map((h) => h.rank!));
+  const W = 320, H = 80, span = Math.max(1, hi - lo);
+  const xy = pts.map((h, i) => `${(i / (pts.length - 1)) * W},${6 + ((h.rank! - lo) / span) * (H - 12)}`).join(" ");
+  const first = pts[0]!, last = pts[pts.length - 1]!;
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-20 w-full" preserveAspectRatio="none" role="img" aria-label={`Board rank from ${first.rank} to ${last.rank}`}>
+        <polyline points={xy} fill="none" className="stroke-primary" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <p className="mt-1 flex justify-between text-[11px] text-muted-foreground"><span>{when(first.day)} · #{first.rank}</span><span>best #{lo} · low #{hi}</span><span>{when(last.day)} · #{last.rank}</span></p>
+    </div>
+  );
+}
