@@ -92,6 +92,57 @@ export function linkPff(prospects: LinkProspect[], candidates: LinkCandidate[]):
   return links.filter((l) => count.get(l.pffId) === 1);
 }
 
+/* ---------------- The wider pool: who beyond the outside board gets a page ---------------- */
+
+/** One player-week of charting, reduced to what picks the pool: how much he played and how well. */
+export interface LightWeek { offGrade?: number | null; routes?: number | null; carries?: number | null; dropbacks?: number | null; pbSnaps?: number | null; pbGrade?: number | null; prSnaps?: number | null; prGrade?: number | null; rdSnaps?: number | null; rdGrade?: number | null; cvSnaps?: number | null; cvGrade?: number | null }
+
+/** The position group a pool quota is counted in. Null = not a position the pool carries (kickers, unknown). */
+export function poolGroup(position: string): string | null {
+  const g = GROUPS[String(position ?? "").toUpperCase()]?.[0] ?? null;
+  return g && !["K", "P", "LS"].includes(g) ? g : null;
+}
+
+/**
+ * A season's volume and volume-weighted grade from light weeks, and one number to order by:
+ * (grade − 50) × log10(1 + volume). Used only to choose and order the pool behind the
+ * scenes; neither the grade nor the volume is ever shown.
+ */
+export function poolScore(weeks: LightWeek[]): { volume: number; grade: number | null; score: number } {
+  let vol = 0, top = 0, graded = 0;
+  const n = (x: number | null | undefined) => (typeof x === "number" && Number.isFinite(x) && x > 0 ? x : 0);
+  for (const w of weeks) {
+    const parts: [number, number | null | undefined][] = [
+      [n(w.routes) + n(w.carries) + n(w.dropbacks), w.offGrade], [n(w.pbSnaps), w.pbGrade],
+      [n(w.prSnaps), w.prGrade], [n(w.rdSnaps), w.rdGrade], [n(w.cvSnaps), w.cvGrade],
+    ];
+    for (const [v, g] of parts) {
+      vol += v;
+      if (v > 0 && typeof g === "number" && Number.isFinite(g)) { top += g * v; graded += v; }
+    }
+  }
+  const grade = graded > 0 ? Math.round((top / graded) * 10) / 10 : null;
+  return { volume: Math.round(vol), grade, score: grade == null ? -999 : Math.round((grade - 50) * Math.log10(1 + vol) * 10) / 10 };
+}
+
+export const POOL_QUOTA: Record<string, number> = { QB: 30, RB: 45, WR: 75, TE: 30, OL: 70, DL: 50, EDGE: 40, LB: 45, DB: 80 };
+export interface PoolCandidate { athleteId: string; group: string; score: number; volume: number }
+/**
+ * The pool: the best-scoring players of each position group up to its quota, among those who
+ * played enough to judge (150 graded snaps or plays). Returned best first across groups, so the
+ * list has an order before our grade exists.
+ */
+export function pickPool(cands: PoolCandidate[], skip: Set<string>, quota: Record<string, number> = POOL_QUOTA): PoolCandidate[] {
+  const out: PoolCandidate[] = [];
+  for (const [group, n] of Object.entries(quota)) {
+    out.push(...cands.filter((c) => c.group === group && c.volume >= 150 && c.score > 0 && !skip.has(c.athleteId)).sort((a, b) => b.score - a.score).slice(0, n));
+  }
+  // Across groups the raw score isn't comparable (a lineman logs more snaps than a back has plays): order by place within the group.
+  const place = new Map<string, number>();
+  for (const group of Object.keys(quota)) out.filter((c) => c.group === group).forEach((c, i) => place.set(c.athleteId, i / Math.max(1, quota[group]!)));
+  return out.sort((a, b) => place.get(a.athleteId)! - place.get(b.athleteId)! || b.score - a.score);
+}
+
 /* ---------------- A season from weekly charting rows ---------------- */
 
 /** What each report's rates and grades are weighted by when weeks are combined. */
@@ -172,6 +223,8 @@ export interface StatLine { title: string; seasonLabel: string; labels: string[]
 export interface BoardRow {
   id: string; name: string; pos: string; school: string;
   rank: number | null; posRank: number | null;
+  /** Place in the list: the outside board's rank, then the wider pool in our order. */
+  order: number;
   size: string; headshot: string | null; age: string; classYear: string;
   /** Where the newest weekly mock sends him. */
   mockPick: number | null; mockTeam: string | null;
@@ -214,7 +267,7 @@ export type BoardSort = { by: "rank" } | { by: "name" } | { by: "stat"; label: s
  */
 export function boardView(rows: BoardRow[], f: { pos?: string | undefined; q?: string | undefined; sort: BoardSort }): BoardRow[] {
   const q = normName(f.q ?? "");
-  const byRank = (a: BoardRow, b: BoardRow) => (a.rank ?? 9999) - (b.rank ?? 9999) || a.name.localeCompare(b.name);
+  const byRank = (a: BoardRow, b: BoardRow) => a.order - b.order || a.name.localeCompare(b.name);
   const out = rows.filter((r) => (!f.pos || r.pos === f.pos) && (!q || normName(r.name).includes(q) || schoolKey(r.school).includes(q)));
   if (f.sort.by === "name") return out.sort((a, b) => a.name.localeCompare(b.name));
   if (f.sort.by === "stat") {

@@ -91,7 +91,7 @@ describe("prospects: season line and upkeep", () => {
 
 describe("prospects: board view", () => {
   const row = (id: string, name: string, pos: string, rank: number, yds?: string): import("../src/lib/prospects").BoardRow => ({
-    id, name, pos, school: "Ohio State", rank, posRank: null, size: "", headshot: null, age: "", classYear: "", mockPick: null, mockTeam: null, trend: null,
+    id, name, pos, school: "Ohio State", rank, order: rank, posRank: null, size: "", headshot: null, age: "", classYear: "", mockPick: null, mockTeam: null, trend: null,
     stat: yds === undefined ? null : { title: "Receiving", seasonLabel: "2026", labels: ["REC", "YDS", "LNG"], values: ["50", yds, "70-yd"] },
   });
   it("filters by position and search, sorts by rank, name or a stat", async () => {
@@ -114,5 +114,32 @@ describe("prospects: board view", () => {
     expect(weekTrend(h, "2026-12-04")).toBe(4);
     expect(weekTrend(h.slice(1), "2026-12-04")).toBeNull();
     expect(weekTrend([], "2026-12-04")).toBeNull();
+  });
+});
+
+describe("prospects: the wider pool", () => {
+  it("scores a season by grade and volume, and never without a grade", async () => {
+    const { poolScore, poolGroup } = await import("../src/lib/prospects");
+    const good = poolScore([{ offGrade: 85, routes: 30, carries: 2 }, { offGrade: 75, routes: 10 }]);
+    expect(good.volume).toBe(42);
+    expect(good.grade).toBe(82.6);
+    expect(good.score).toBeGreaterThan(0);
+    expect(poolScore([{ offGrade: 40, routes: 300 }]).score).toBeLessThan(0);
+    expect(poolScore([{ routes: 300 }])).toEqual({ volume: 300, grade: null, score: -999 });
+    const d = poolScore([{ prSnaps: 20, prGrade: 90, rdSnaps: 20, rdGrade: 70, cvSnaps: 0, cvGrade: 60 }]);
+    expect(d.grade).toBe(80);
+    expect(poolGroup("HB")).toBe("RB");
+    expect(poolGroup("ED")).toBe("EDGE");
+    expect(poolGroup("PK")).toBeNull();
+    expect(poolGroup("P")).toBeNull();
+  });
+  it("fills each position's quota with players who played enough, skipping the board", async () => {
+    const { pickPool } = await import("../src/lib/prospects");
+    const c = (athleteId: string, group: string, score: number, volume = 400) => ({ athleteId, group, score, volume });
+    const cands = [c("q1", "QB", 90), c("q2", "QB", 80), c("q3", "QB", 70), c("w1", "WR", 60), c("w2", "WR", 95, 40), c("w3", "WR", -5), c("k", "K", 99)];
+    const got = pickPool(cands, new Set(["q1"]), { QB: 2, WR: 4 });
+    expect(got.map((x) => x.athleteId).sort()).toEqual(["q2", "q3", "w1"]);
+    // Best of each group first.
+    expect(got.slice(0, 2).map((x) => x.athleteId).sort()).toEqual(["q2", "w1"]);
   });
 });

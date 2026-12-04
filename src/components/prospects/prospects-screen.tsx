@@ -172,6 +172,7 @@ function BoardTab({ sport, year, pos, setYear, setPos, open }: { sport: Prospect
         <span className="ml-auto text-muted-foreground">{view.length} shown</span>
       </div>
       {!pos && <p className="text-[11px] text-muted-foreground">Pick a position to sort by a stat.</p>}
+      {view.some((r) => r.rank == null) && <p className="text-[11px] text-muted-foreground">Players with a number are on the outside board. The rest are draft-eligible players we added; they get a rank when our own grade arrives.</p>}
       <div className="panel divide-y divide-border overflow-hidden">
         {view.map((r) => <BoardLine key={r.id} r={r} statLabel={statLabel} onOpen={() => open(r.id)} />)}
         {view.length === 0 && <p className="p-3 text-sm text-muted-foreground">Nobody matches that.</p>}
@@ -184,7 +185,7 @@ function BoardLine({ r, statLabel, onOpen }: { r: BoardRow; statLabel: string | 
   const i = statLabel && r.stat ? r.stat.labels.indexOf(statLabel) : -1;
   return (
     <button type="button" onClick={onOpen} className="flex w-full items-center gap-2.5 px-3 py-2 text-left">
-      <span className="num w-7 shrink-0 text-center text-sm font-extrabold text-muted-foreground">{r.rank ?? "–"}</span>
+      <span className="num w-7 shrink-0 text-center text-sm font-extrabold text-muted-foreground">{r.rank ?? "·"}</span>
       <Headshot src={r.headshot} name={r.name} className="h-9 w-9 text-xs" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5"><span className="truncate text-sm font-bold">{r.name}</span><Trend n={r.trend} /></span>
