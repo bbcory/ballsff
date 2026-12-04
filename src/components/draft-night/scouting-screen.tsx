@@ -50,7 +50,7 @@ export function ScoutingScreen({ mode }: { mode: ScoutingMode }) {
   const mine = leagueQ.data ?? null;
 
   return (
-    <DraftScene scene={pub ? "night" : "app"} title={pub ? "Mock Draft" : "Scouting"} subtitle={pub ? "A new edition every Tuesday" : lens?.name} fallback={pub ? "/live" : "/dynasty"}>
+    <DraftScene scene="app" title={pub ? "Mock Draft" : "Scouting"} subtitle={pub ? "A new edition every Tuesday" : lens?.name} fallback={pub ? "/live" : "/dynasty"}>
       <div className="flex gap-1.5 overflow-x-auto" data-no-pull>
         {SCOUT_SPORTS.map((s) => (
           <button key={s} type="button" onClick={() => { setMonth(undefined); void navigate({ to: path as never, search: { sport: s } as never, replace: true }); }} className={cn("h-9 shrink-0 rounded-full border px-4 text-xs font-bold tracking-wide", s === sport ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-muted-foreground")}>

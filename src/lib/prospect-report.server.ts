@@ -121,6 +121,14 @@ const SEARCH_MICROS = 10_000;
  * is spent, web search isn't enabled on the account, or nothing usable came back; the read
  * is then written from our own facts alone.
  */
+/** Plain reasons the last run's AI steps didn't produce something, for the admin button's message. Never holds a key. */
+let why: string[] = [];
+const noteWhy = (t: string) => { if (why.length < 6 && !why.includes(t)) why.push(t.replace(/sk-[A-Za-z0-9_-]+/g, "[key]").slice(0, 220)); };
+
+const KNOWLEDGE_RULES = `
+
+You have NO web access for this one. Use only what you already know about this exact player, and only if you clearly know who he is: his recruiting pedigree, awards, records, how he has been talked about as a prospect. If you are not sure you know him, or you might be mixing him up with someone else, use tier "unknown" and leave the lists empty. Never invent a detail. Leave sources empty.`;
+
 async function research(r: { name: string; position: string; school: string; draft_year: number; board_rank: number | null }): Promise<Research | null> {
   const key = process.env["ANTHROPIC_API_KEY"];
   if (!key) return null;
@@ -128,33 +136,53 @@ async function research(r: { name: string; position: string; school: string; dra
   const { costMicros } = await import("./baller");
   const bdb = await ballerDb();
   const conn = await db();
-  if (!(await canSpend(bdb, "deep")) || !(await underOwnLimit(conn))) return null;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 60_000);
-  try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({
-        model: RESEARCH_MODEL, max_tokens: 1500,
-        system: [{ type: "text", text: RESEARCH_SYSTEM, cache_control: { type: "ephemeral" } }],
-        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }, RESEARCH_TOOL],
-        messages: [{ role: "user", content: `Prospect: ${r.name}, ${r.position}, ${r.school || "college unknown"}. Draft class: ${r.draft_year} NFL Draft. Research him, then call save_research.` }],
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) { console.error("[prospect-research] failed", res.status, (await res.text().catch(() => "")).slice(0, 200)); return null; }
-    const j = (await res.json()) as { usage?: Record<string, unknown>; content?: { type: string; name?: string; input?: unknown }[] };
-    const searches = Number((j.usage?.["server_tool_use"] as { web_search_requests?: number } | undefined)?.web_search_requests ?? 0);
-    const micros = costMicros("quick", (j.usage ?? {}) as Record<string, number>) + searches * SEARCH_MICROS;
-    await Promise.all([recordSpend(bdb, "quick", micros).catch(() => {}), addOwnSpend(conn, micros).catch(() => {})]);
-    return cleanResearch(j.content?.find((c) => c.type === "tool_use" && c.name === RESEARCH_TOOL.name)?.input, r.board_rank);
-  } catch (e) {
-    console.error("[prospect-research] error", e instanceof Error ? e.message : e);
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+  if (!(await canSpend(bdb, "deep"))) { noteWhy("The AI spend cap for the month (shared with Big Baller) is reached."); return null; }
+  if (!(await underOwnLimit(conn))) { noteWhy(`Prospect reads hit their own $${REPORTS_MONTHLY_USD} monthly limit.`); return null; }
+  const ask = async (search: boolean): Promise<Research | null> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), search ? 75_000 : 40_000);
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({
+          model: search ? RESEARCH_MODEL : MODEL, max_tokens: search ? 3000 : 1200,
+          system: [{ type: "text", text: search ? RESEARCH_SYSTEM : RESEARCH_SYSTEM + KNOWLEDGE_RULES, cache_control: { type: "ephemeral" } }],
+          tools: search ? [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }, RESEARCH_TOOL] : [RESEARCH_TOOL],
+          ...(search ? {} : { tool_choice: { type: "tool", name: RESEARCH_TOOL.name } }),
+          messages: [{ role: "user", content: `Prospect: ${r.name}, ${r.position}, ${r.school || "college unknown"}. Draft class: ${r.draft_year} NFL Draft. ${search ? "Research him, then call save_research." : "Call save_research with what you know."}` }],
+        }),
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        const body = (await res.text().catch(() => "")).replace(/\s+/g, " ");
+        const msg = /"message"\s*:\s*"([^"]{0,160})/.exec(body)?.[1] ?? body.slice(0, 160);
+        console.error("[prospect-research] failed", res.status, body.slice(0, 200));
+        noteWhy(`${search ? "Web research" : "Research from memory"} was refused by the AI service (${res.status}): ${msg}`);
+        return null;
+      }
+      const j = (await res.json()) as { stop_reason?: string; usage?: Record<string, unknown>; content?: { type: string; name?: string; input?: unknown }[] };
+      const searches = Number((j.usage?.["server_tool_use"] as { web_search_requests?: number } | undefined)?.web_search_requests ?? 0);
+      const kind = search ? "quick" : "deep";
+      const micros = costMicros(kind, (j.usage ?? {}) as Record<string, number>) + searches * SEARCH_MICROS;
+      await Promise.all([recordSpend(bdb, kind, micros).catch(() => {}), addOwnSpend(conn, micros).catch(() => {})]);
+      const input = j.content?.find((c) => c.type === "tool_use" && c.name === RESEARCH_TOOL.name)?.input;
+      if (!input) { noteWhy(`${search ? "Web research" : "Research from memory"} came back without a result (stopped: ${j.stop_reason ?? "unknown"}${search ? `, ${searches} searches` : ""}).`); return null; }
+      const out = cleanResearch(input, r.board_rank, !search);
+      if (!out && search) noteWhy(`Web research for ${r.name} found too little to use (${searches} searches).`);
+      return out;
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      console.error("[prospect-research] error", m);
+      noteWhy(/abort/i.test(m) ? `${search ? "Web research" : "Research from memory"} took too long and was stopped.` : `${search ? "Web research" : "Research from memory"} failed: ${m}`);
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  // Public coverage first. Without it (web search off for the account, or nothing usable),
+  // fall back to what the stronger model already knows about him, under stricter rules.
+  return (await ask(true)) ?? (await ask(false));
 }
 
 const TOOL = {
@@ -195,7 +223,8 @@ async function write(facts: Facts, found: Research | null, retry?: { previous: R
   const { costMicros } = await import("./baller");
   const bdb = await ballerDb();
   const conn = await db();
-  if (!(await canSpend(bdb, "deep")) || !(await underOwnLimit(conn))) return null;
+  if (!(await canSpend(bdb, "deep"))) { noteWhy("The AI spend cap for the month (shared with Big Baller) is reached."); return null; }
+  if (!(await underOwnLimit(conn))) { noteWhy(`Prospect reads hit their own $${REPORTS_MONTHLY_USD} monthly limit.`); return null; }
   const messages: { role: "user" | "assistant"; content: unknown }[] = [{ role: "user", content: `RESEARCH (how he is seen):\n${found ? JSON.stringify({ tier: found.tier, standing: found.standing, strengths: found.strengths, concerns: found.concerns, context: found.context }, null, 1) : "None found. Write from the facts alone, and don't claim a reputation you weren't given."}\n\nFACTS (our numbers and usage):\n${JSON.stringify(facts, null, 1)}\n\nCall publish_read.` }];
   if (retry) {
     messages.push({ role: "assistant", content: [{ type: "tool_use", id: "prev", name: TOOL.name, input: retry.previous }] });
@@ -210,13 +239,20 @@ async function write(facts: Facts, found: Research | null, retry?: { previous: R
       body: JSON.stringify({ model: MODEL, max_tokens: 900, system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }], tools: [TOOL], tool_choice: { type: "tool", name: TOOL.name }, messages }),
       signal: controller.signal,
     });
-    if (!res.ok) { console.error("[prospect-report] claude failed", res.status, (await res.text().catch(() => "")).slice(0, 200)); return null; }
+    if (!res.ok) {
+      const body = (await res.text().catch(() => "")).replace(/\s+/g, " ");
+      console.error("[prospect-report] claude failed", res.status, body.slice(0, 200));
+      noteWhy(`Writing was refused by the AI service (${res.status}): ${/"message"\s*:\s*"([^"]{0,160})/.exec(body)?.[1] ?? body.slice(0, 160)}`);
+      return null;
+    }
     const j = (await res.json()) as { usage?: Record<string, number>; content?: { type: string; name?: string; input?: unknown }[] };
     const micros = costMicros("deep", j.usage ?? {});
     await Promise.all([recordSpend(bdb, "deep", micros).catch(() => {}), addOwnSpend(conn, micros).catch(() => {})]);
     return clean(j.content?.find((c) => c.type === "tool_use" && c.name === TOOL.name)?.input);
   } catch (e) {
-    console.error("[prospect-report] claude error", e instanceof Error ? e.message : e);
+    const m = e instanceof Error ? e.message : String(e);
+    console.error("[prospect-report] claude error", m);
+    noteWhy(/abort/i.test(m) ? "Writing took too long and was stopped." : `Writing failed: ${m}`);
     return null;
   } finally {
     clearTimeout(timer);
@@ -280,7 +316,8 @@ export function profileInput(r: any, ctx: Ctx, extra?: { mockPick?: number | nul
  * saved, with no report, a report over a month old, or facts that changed (and a report over a
  * week old, so a weekly stat line doesn't trigger a rewrite every Saturday).
  */
-export async function writeReports(limit = 1): Promise<{ wrote: number; failed: number; due: number; researched?: number; note?: string }> {
+export async function writeReports(limit = 1): Promise<{ wrote: number; failed: number; due: number; researched?: number; note?: string; why?: string[] }> {
+  why = [];
   if (!process.env["ANTHROPIC_API_KEY"]) return { wrote: 0, failed: 0, due: 0, note: "No AI key is set." };
   const conn = await db();
   const { draftYear } = await import("./real-mock");
@@ -312,10 +349,10 @@ export async function writeReports(limit = 1): Promise<{ wrote: number; failed: 
     let read = await write(x.facts, found);
     let problems = read ? checkReport(read, x.facts, found) : ["nothing came back"];
     if (read && problems.length) { const again = await write(x.facts, found, { previous: read, problems }); if (again) { read = again; problems = checkReport(again, x.facts, found); } }
-    if (!read || problems.length) { failed++; console.error("[prospect-report] not saved", x.r.name, problems.slice(0, 3).join(" | ")); continue; }
+    if (!read || problems.length) { failed++; console.error("[prospect-report] not saved", x.r.name, problems.slice(0, 3).join(" | ")); if (read) noteWhy(`${x.r.name}'s read broke our writing rules twice: ${problems.slice(0, 2).join("; ")}`); continue; }
     if (await saveReport(conn, x.r.id, { ...read, tier: found?.tier ?? "unknown", sources: found?.sources ?? [] }, x.hash)) wrote++; else failed++;
   }
-  if (due.length) return { wrote, failed, due: due.length, researched };
+  if (due.length) return { wrote, failed, due: due.length, researched, ...(why.length ? { why: [...why] } : {}) };
   return { wrote, failed, due: due.length };
 }
 

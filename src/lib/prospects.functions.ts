@@ -40,7 +40,7 @@ async function runStep(step: "daily" | "enrich" | "pool" | "reload" | "reads", m
       const rm = await import("./prospect-report.server");
       const r = await rm.writeReports(2);
       const st = await rm.reportStatus().catch(() => null);
-      return { message: r.note ?? `Researched ${r.researched ?? 0}, wrote ${r.wrote}${r.failed ? `, ${r.failed} didn't pass the check` : ""}. ${Math.max(0, r.due - r.wrote)} still to write.${st ? ` ${st.reports} saved; $${st.spentUsd.toFixed(2)} of $${st.limitUsd} used this month.` : ""}` };
+      return { message: r.note ?? `Researched ${r.researched ?? 0}, wrote ${r.wrote}${r.failed ? `, ${r.failed} didn't pass the check` : ""}. ${Math.max(0, r.due - r.wrote)} still to write.${r.why?.length ? ` What went wrong: ${r.why.join(" ")}` : ""}${st ? ` ${st.reports} saved; $${st.spentUsd.toFixed(2)} of $${st.limitUsd} used this month.` : ""}` };
     }
     if (data.step === "pool") {
       const r = await m.widenPool();

@@ -55,7 +55,7 @@ export interface Research {
  * sources. "Generational" is the rarest label there is, so it only stands for a player the
  * outside board has in its top three; anyone else is brought down to blue-chip.
  */
-export function cleanResearch(raw: unknown, boardRank: number | null): Research | null {
+export function cleanResearch(raw: unknown, boardRank: number | null, fromMemory = false): Research | null {
   const r = (raw ?? {}) as Record<string, unknown>;
   const s = (v: unknown, max = 400) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
   const list = (v: unknown, n: number) => (Array.isArray(v) ? v.map((x) => s(x, 260)).filter(Boolean).slice(0, n) : []);
@@ -64,7 +64,9 @@ export function cleanResearch(raw: unknown, boardRank: number | null): Research 
   const sources = (Array.isArray(r["sources"]) ? r["sources"] : []).map((x) => ({ title: s((x as Record<string, unknown>)?.["title"], 120), url: s((x as Record<string, unknown>)?.["url"], 300) })).filter((x) => /^https:\/\//.test(x.url) && x.title).slice(0, 5);
   const out: Research = { tier, standing: s(r["standing"], 500), strengths: list(r["strengths"], 5), concerns: list(r["concerns"], 4), context: list(r["context"], 5), sources };
   // Research with nothing in it, or nothing it can point to, is no research.
-  if (!out.standing || (!out.strengths.length && !out.context.length) || !out.sources.length) return null;
+  // (Research from the model's own memory has no pages to point to; an unknown tier there means it didn't know him.)
+  if (!out.standing || (!out.strengths.length && !out.context.length)) return null;
+  if (fromMemory ? out.tier === "unknown" : !out.sources.length) return null;
   return out;
 }
 
@@ -262,10 +264,19 @@ export function quickRead(f: Facts, group: string): Read {
   const top = [...f.production].filter((x) => x.rank).sort((a, b) => a.rank! / a.of - b.rank! / b.of)[0] ?? f.production[0];
   const prod = top ? (top.rank ? `${top.value} ${top.name}, ${ordinal(top.rank)} of ${top.of} ${many} we track in this class` : `${top.value} ${top.name} this season`) : "";
   const trait = f.traits[0]?.replace(/^He /, "").replace(/\.$/, "");
-  const headline = trait && top?.rank && top.rank <= Math.max(3, top.of * 0.1) ? `${top.value} ${top.name}, and he ${trait.split(" ").slice(0, 7).join(" ")}` : prod ? prod.split(",")[0]! : f.standing[0] ?? "";
-  const summary = [f.who, prod ? `${prod[0]!.toUpperCase()}${prod.slice(1)}.` : "", f.trend[1] ?? f.trend[0] ?? ""].filter(Boolean).join(" ");
+  // Who he is comes first: a player the outside board has near the top is that before he is any stat.
+  const m = /^No\. (\d+) on the outside board(?:, No\. (\d+) at his position)?/.exec(f.standing[0] ?? "");
+  const rank = m ? Number(m[1]) : null, posRank = m?.[2] ? Number(m[2]) : null;
+  const one = ONE[group] ?? "player";
+  const verdict = rank == null ? "" : rank === 1 ? "The top prospect in the class" : rank <= 10 ? `The No. ${rank} prospect in the class${posRank === 1 ? `, and the top ${one}` : ""}` : posRank === 1 ? `The top ${one} in the class` : rank <= 32 ? `A first-round ${one}, No. ${rank} on the board` : "";
+  const statHead = trait && top?.rank && top.rank <= Math.max(3, top.of * 0.1) ? `${top.value} ${top.name}, and he ${trait}` : prod ? prod.split(",")[0]! : f.standing[0] ?? "";
+  const headline = verdict || statHead;
+  const lead = verdict && top?.rank === 1 ? `${verdict}, and the numbers back it: ${prod}.` : verdict ? `${verdict}.${prod ? ` ${prod[0]!.toUpperCase()}${prod.slice(1)}.` : ""}` : prod ? `${prod[0]!.toUpperCase()}${prod.slice(1)}.` : "";
+  const summary = [f.who, lead, f.trend[1] ?? f.trend[0] ?? ""].filter(Boolean).join(" ");
+  // Cut at a word, never mid-word.
+  const short = (t: string) => { if (t.length <= 64) return t; const cut = t.slice(0, 62); return `${cut.slice(0, Math.max(30, cut.lastIndexOf(" "))).replace(/[,;:]$/, "")}…`; };
   return {
-    headline: headline.length > 64 ? `${headline.slice(0, 61).trimEnd()}…` : headline,
+    headline: short(headline),
     summary,
     wins: [...f.traits.slice(0, 3), ...f.games.slice(0, 2)].slice(0, 4),
     concerns: f.concerns.slice(0, 3),

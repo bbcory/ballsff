@@ -383,7 +383,7 @@ function capitalLine(round: number) {
   return "Day 3 pick: a long shot to matter in year one.";
 }
 
-function nflRead(pick: { pos: string; round: number }, team: string, roster: Incumbent[]): LandingRead {
+function nflRead(pick: { pos: string; round: number; overall?: number }, team: string, roster: Incumbent[]): LandingRead {
   const at = (pos: string) => roster.filter((r) => r.pos === pos && r.posRank != null).sort((a, b) => a.posRank! - b.posRank!);
   const qb = at("QB")[0] ?? null;
   const round = pick.round;
@@ -417,13 +417,24 @@ function nflRead(pick: { pos: string; round: number }, team: string, roster: Inc
     const deep = starters.length >= 3 || room.length >= 4;
     const named = (list: Incumbent[]) => list.map((r) => `${r.name} (${tag(r)})`).join(", ").replace(/, ([^,]*)$/, " and $1");
     let grade: LandingGrade = deep ? "D" : starters.length === 0 ? (room.length <= 2 ? "A" : "B") : starters.length === 1 ? "B" : "C";
-    const label = deep ? "Deep room" : starters.length === 0 ? "Clear path" : starters.length === 1 ? "No. 2 role open" : "Crowded";
+    // A receiver taken this high is drafted to be the top target, whoever is already there:
+    // never describe him as the second option or as buried.
+    const elite = (pick.overall ?? 99) <= 12;
+    const label = elite
+      ? (deep ? "Starts in a full room" : starters.length === 0 ? "Clear path" : starters.length === 1 ? "Day-one starter" : "Drafted to start")
+      : deep ? "Deep room" : starters.length === 0 ? "Clear path" : starters.length === 1 ? "Starting spot open" : "Crowded";
     const lines = [
-      deep ? `Joins a full room: ${named(room.slice(0, 3))} are already there. He starts behind all of them.`
+      elite
+        ? (deep ? `${named(room.slice(0, 3))} are already there, so targets get split early. A pick this high is drafted to start over them.`
+          : starters.length === 0 ? `No top-36 receiver in ${team}. He is the top target from day one.`
+          : starters.length === 1 ? `Starts across from ${starters[0]!.name} (${tag(starters[0]!)}) right away. A pick this high is drafted to become the top target.`
+          : `${named(starters.slice(0, 2))} are there, but a pick this high starts right away.`)
+        : deep ? `Joins a full room: ${named(room.slice(0, 3))} are already there. He starts behind all of them.`
         : starters.length === 0 ? `No top-36 receiver in ${team}. Targets are there to take.`
-        : starters.length === 1 ? `Lines up next to ${starters[0]!.name} (${tag(starters[0]!)}).`
+        : starters.length === 1 ? `A starting spot is open across from ${starters[0]!.name} (${tag(starters[0]!)}).`
         : `Has to pass ${named(starters.slice(0, 2))} for targets.`,
     ];
+    if (elite && starters.length > 0) grade = up(grade);
     if (round >= 4) grade = down(grade);
     if (qb && qb.posRank! <= 10) { if (!deep) grade = up(grade); lines.push(`Catches passes from ${qb.name} (${tag(qb)}).`); }
     else if (!qb || qb.posRank! > 26) { grade = down(grade); lines.push(qb ? `Quarterback is a question: ${qb.name} (${tag(qb)}).` : "No settled quarterback to throw him the ball."); }

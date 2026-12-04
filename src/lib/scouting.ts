@@ -397,7 +397,7 @@ export interface TeamHaul {
   line: string;
 }
 
-/** Each team's mock haul: value against the board plus needs filled. Best haul first. */
+/** Each team's mock haul: value against the board plus needs filled. In draft order (each team's first pick). */
 export function teamHauls(e: MockEdition): TeamHaul[] {
   const by = new Map<string, MockEditionPick[]>();
   for (const p of e.picks) (by.get(p.team.code) ?? (by.set(p.team.code, []), by.get(p.team.code)!)).push(p);
@@ -415,7 +415,7 @@ export function teamHauls(e: MockEdition): TeamHaul[] {
     const t = picks[0]!.team;
     const grade: LandingGrade = score >= 0.7 ? "A" : score >= 0.2 ? "B" : score >= -0.4 ? "C" : "D";
     return { code: t.code, name: t.name, logo: t.logo, picks, grade, needsFilled, line: `${bits.join("; ")}.`, score };
-  }).sort((a, b) => b.score - a.score).map(({ score: _score, ...rest }) => rest);
+  }).sort((a, b) => Math.min(...a.picks.map((p) => p.overall)) - Math.min(...b.picks.map((p) => p.overall))).map(({ score: _score, ...rest }) => rest);
 }
 
 /* ---------------- Class rating ---------------- */
