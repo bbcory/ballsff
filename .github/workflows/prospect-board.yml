@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: "40 8 * * 1,4" # Mondays and Thursdays, 3:40 AM Eastern
   workflow_dispatch:
+    inputs:
+      task:
+        description: "boards (default), probe, or past"
+        required: false
+        default: "boards"
 
 permissions:
   contents: write
@@ -24,9 +29,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Probe feeds
+        if: ${{ github.event.inputs.task == 'probe' }}
+        run: node scripts/prospect-board/probe.mjs
       - name: Fetch boards
+        if: ${{ github.event.inputs.task != 'probe' && github.event.inputs.task != 'past' }}
         run: node scripts/prospect-board/fetch.mjs
       - name: Fetch college rosters
+        if: ${{ github.event.inputs.task != 'probe' && github.event.inputs.task != 'past' }}
         run: node scripts/prospect-board/rosters.mjs
       - name: Commit changed boards
         run: |
