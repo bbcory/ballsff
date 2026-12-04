@@ -150,6 +150,24 @@ async function saveBoard(sport: MockSport, year: number, rows: { rank: number; n
 }
 
 /**
+ * Load the board that ships with the app (src/lib/prospect-data, refreshed twice a week by
+ * the GitHub job, which reads the provider from outside our servers). Used when the file is
+ * for this class and is newer than the stored board, or the stored board has no college ids.
+ * A board the site admin pasted is never replaced.
+ */
+export async function importFromFile(sport: MockSport, year: number): Promise<number> {
+  const file = (sport === "nfl" ? await import("./prospect-data/nfl") : sport === "nba" ? await import("./prospect-data/nba") : sport === "nhl" ? await import("./prospect-data/nhl") : await import("./prospect-data/mlb")).default;
+  if (file.year !== year || file.rows.length < 20) return 0;
+  const conn = await db();
+  const { data: head } = await conn.from("draft_prospects").select("*").eq("sport", sport).eq("draft_year", year).order("rank").limit(1).maybeSingle();
+  if (head && head.source !== "espn" && head.source !== BOARD_SOURCE) return 0;
+  const hasIds = Boolean((head?.info as Record<string, unknown> | undefined)?.["athleteId"]);
+  if (head && hasIds && new Date(head.updated_at as string).getTime() >= Date.parse(file.fetchedAt)) return 0;
+  await saveBoard(sport, year, file.rows.map((r, i) => ({ rank: i + 1, name: r.name, position: r.position, school: r.school, espn_id: r.espnId || null, info: r.info })), BOARD_SOURCE);
+  return file.rows.length;
+}
+
+/**
  * Re-order the saved board from the order kept with the app (prospect-seed.ts),
  * with no network read. For when the provider's feed can't be reached from the server.
  */

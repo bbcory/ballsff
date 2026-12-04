@@ -1,6 +1,6 @@
 // Fetches each sport's draft prospect board from outside the app's servers (the provider
 // refuses the list to our server; see src/lib/AGENTS.md "Prospect seed") and writes
-// src/lib/prospect-data/<sport>.json. Run by .github/workflows/prospect-board.yml; the app
+// src/lib/prospect-data/<sport>.ts. Run by .github/workflows/prospect-board.yml; the app
 // picks the file up on the next Publish. Reads only: ids, name, position, school, rank,
 // size, grade, photo. Plain Node 20, no dependencies.
 import { writeFileSync, readFileSync, existsSync } from "node:fs";
@@ -27,6 +27,17 @@ async function get(url, tries = 3) {
     await new Promise((r) => setTimeout(r, 1500 * (t + 1)));
   }
   return null;
+}
+
+// A prospect's school comes as a link; each school is read once.
+const schools = new Map();
+async function schoolName(a) {
+  const direct = String(a.college?.shortName ?? a.college?.name ?? a.team?.shortDisplayName ?? a.team?.location ?? "");
+  if (direct) return direct;
+  const ref = String(a.college?.$ref ?? a.team?.$ref ?? "").replace(/^http:/, "https:");
+  if (!ref) return "";
+  if (!schools.has(ref)) schools.set(ref, get(ref, 2).then((c) => String(c?.shortName ?? c?.name ?? c?.shortDisplayName ?? c?.location ?? c?.displayName ?? "")));
+  return schools.get(ref);
 }
 
 const num = (x) => Number(x?.value ?? x?.displayValue ?? NaN);
@@ -56,6 +67,7 @@ async function board(sport) {
   let sample = null;
   for (let i = 0; i < use.length; i += 8) {
     const part = await Promise.all(use.slice(i, i + 8).map((u) => get(u, 2)));
+    const names = await Promise.all(part.map((a) => (a ? schoolName(a) : "")));
     part.forEach((a, k) => {
       const name = String(a?.displayName ?? a?.fullName ?? "").trim();
       if (!a || !name) return;
@@ -81,7 +93,7 @@ async function board(sport) {
       rows.push({
         order: i + k, espnId: String(a.id ?? ""), name,
         position: String(a.position?.abbreviation ?? a.position?.name ?? "").toUpperCase().slice(0, 6),
-        school: String(a.college?.shortName ?? a.college?.name ?? a.team?.shortDisplayName ?? a.team?.location ?? ""),
+        school: names[k] ?? "",
         rank: overallRank(a, attrs), info,
       });
     });
@@ -95,16 +107,18 @@ const only = process.argv.slice(2).filter((s) => s in PATHS);
 let wrote = 0;
 for (const sport of only.length ? only : Object.keys(PATHS)) {
   const b = await board(sport);
-  const file = `src/lib/prospect-data/${sport}.json`;
+  const file = `src/lib/prospect-data/${sport}.ts`;
   const enough = b.rows.length >= 20 && b.rows.length >= Math.ceil((b.listed ?? 0) * 0.9);
   const withId = b.rows.filter((r) => r.info.athleteId).length;
   console.log(`${sport} ${b.year}: provider lists ${b.total ?? 0}, read ${b.rows.length}, college ids ${withId}${b.note ? ` (${b.note})` : ""}${enough ? "" : " - kept the old file"}`);
-  if (b.sample) console.log(`  sample: ${JSON.stringify(b.sample).slice(0, 900)}`);
+  console.log(`  with a school: ${b.rows.filter((r) => r.school).length}`);
   if (!enough) continue;
   // Only the date changing is not a change: keep the old file so there is no empty commit.
-  const prev = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
-  if (prev && prev.year === b.year && JSON.stringify(prev.rows) === JSON.stringify(b.rows)) continue;
-  writeFileSync(file, JSON.stringify({ sport, year: b.year, fetchedAt: new Date().toISOString(), rows: b.rows }) + "\n");
+  const head = `// Written by scripts/prospect-board/fetch.mjs. Do not edit by hand.\nimport type { BoardFile } from "./types";\nconst data: BoardFile = `;
+  const prev = existsSync(file) ? readFileSync(file, "utf8") : "";
+  const rowsJson = JSON.stringify(b.rows);
+  if (prev.includes(`"year":${b.year},`) && prev.includes(rowsJson)) continue;
+  writeFileSync(file, `${head}${JSON.stringify({ sport, year: b.year, fetchedAt: new Date().toISOString(), rows: b.rows })};\nexport default data;\n`);
   wrote++;
 }
 console.log(`files changed: ${wrote}`);

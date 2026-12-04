@@ -31,6 +31,8 @@ export async function syncBoards(): Promise<{ ready: boolean; rows: number; offB
   let rows = 0, offBoard = 0;
   for (const sport of PROSPECT_SPORTS) {
     const year = draftYear(sport);
+    // The board file that ships with the app, when it is newer than what is stored.
+    await import("./real-mock.server").then((m) => m.importFromFile(sport, year)).catch(() => 0);
     const { data: board, error } = await conn.from("draft_prospects").select("*").eq("sport", sport).gte("draft_year", year - 3).order("draft_year").order("rank").limit(1000);
     if (error) continue;
     const byYear = new Map<number, any[]>();
