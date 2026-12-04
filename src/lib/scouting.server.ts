@@ -110,6 +110,12 @@ async function readEdition(sport: ScoutSport, month: string): Promise<MockEditio
   return e?.picks?.length ? e : null;
 }
 
+/** The newest edition already stored, without building one. For readers that must never wait on a build. */
+export async function latestStoredEdition(sport: ScoutSport): Promise<MockEdition | null> {
+  const keys = await listEditions(sport).catch(() => [] as string[]);
+  return keys[0] ? readEdition(sport, keys[0]).catch(() => null) : null;
+}
+
 /** Editions this sport has (week keys, and month keys from before Dec 2026), newest first. */
 export async function listEditions(sport: ScoutSport): Promise<string[]> {
   const { data } = await (await db()).from("lab_cache").select("key").like("key", `bbmock:v5:${sport}:%`).order("key", { ascending: false }).limit(24);

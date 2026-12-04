@@ -215,9 +215,10 @@ export function pickLabel(pick: { season: number; round: number; slot?: number |
 }
 
 /**
- * Value of a draft pick on the same 0–10,000 scale as dynasty player values.
- * An early first is elite, value decays fast through round one and slowly
- * after that. `slotPct` is 0 (first pick of the round) to 1 (last).
+ * The old fixed chart: every class the same, a straight line inside a round, 14% off per
+ * year out. Live pick values no longer come from here (Dec 2026): they come from
+ * pick-values.ts class curves through dynasty.server listPickAssets. This stays for the
+ * taxi grade's reference scale, past-trade records and the no-market fallback.
  */
 export function pickValue(round: number, slotPct: number | null, seasonsOut: number) {
   const pct = slotPct === null ? 0.5 : Math.min(1, Math.max(0, slotPct));

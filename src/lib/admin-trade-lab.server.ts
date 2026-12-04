@@ -129,7 +129,7 @@ export function dynastyTradeValue(v: number) {
 export async function valueBoardKey(leagueId: string) {
   const { upcomingNflWeek } = await import("./weekly-rankings.server");
   const { season, week } = await upcomingNflWeek().catch(() => ({ season: 0, week: 0 }));
-  return `value-board:v2:${leagueId}:${season}:${week}`;
+  return `value-board:v3:${leagueId}:${season}:${week}`;
 }
 
 export async function buildLabBoard(forLeagueId?: string): Promise<LabBoard> {

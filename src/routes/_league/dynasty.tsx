@@ -268,7 +268,7 @@ function FootballDynastyPage() {
       {tab === "Rankings" && <DynastyRankingsTab leagueId={leagueId} />}
       {tab === "Outlook" && <DynastyForecastTab leagueId={leagueId} />}
       {tab === "Teams" && <TeamsTab profiles={data.profiles} myTeamId={data.myTeamId} />}
-      {tab === "Picks" && <PicksTab picks={data.picks} teamName={teamName} teamAbbr={teamAbbr} season={nextClass} />}
+      {tab === "Picks" && <PicksTab picks={data.picks} teamName={teamName} teamAbbr={teamAbbr} season={nextClass} notes={data.pickNotes} />}
       {tab === "Rookies" && (
         <div className="space-y-3">
           <PickRace leagueId={leagueId} myTeamId={data.myTeamId} />
@@ -429,6 +429,8 @@ function PicksTab({
   teamName: (id: string | null) => string;
   teamAbbr: (id: string | null) => string;
   season: number;
+  /** How each class's picks are priced, by year (football). */
+  notes?: Record<number, string>;
 }) {
   const years = [...new Set(picks.map((p) => p.season))].sort();
   const [year, setYear] = useState(season);
@@ -449,6 +451,7 @@ function PicksTab({
           </button>
         ))}
       </div>
+      {notes?.[year] && <p className="px-1 text-[12px] leading-snug text-muted-foreground">{notes[year]}</p>}
       <div className="panel divide-y divide-border overflow-hidden">
         {rows.map((p) => (
           <div key={p.id} className="flex items-center gap-2 px-3 py-2 text-xs">

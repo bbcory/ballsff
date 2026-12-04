@@ -12,7 +12,6 @@ import {
   lotteryWeights,
   nextDraftClass,
   openPickSeasons,
-  pickRange,
   pickValue,
   rookieOrderBasis,
   teamWindow,
@@ -25,6 +24,7 @@ import {
   type Window,
 } from "./dynasty";
 import { taxiGrade, type TaxiGrade } from "./taxi-grade";
+import { buildClassCurve, curveNote, curveRange, curveValue, parseMarketPick, type ClassCurve, type MarketPick } from "./pick-values";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -187,6 +187,51 @@ async function projectedSlots(leagueId: string, stage: OffseasonStage): Promise<
   return out;
 }
 
+/* ---------------- Pick values: market per class, shaped by the class ---------------- */
+
+export const PICK_MARKET_KEY = "pick-market:v1";
+const curveMemo = new Map<string, { at: number; v: { curves: Map<number, ClassCurve>; nextClass: number } }>();
+let marketAskedAt = 0;
+
+/**
+ * A curve for every class a league holds picks in (pick-values.ts). Market pick prices are
+ * saved by refreshDynastyValues; the next class is shaped by the newest stored weekly mock's
+ * rookie order in the league's format. Football only: daily sports price picks their own way.
+ * Never waits on a feed or a mock build; with nothing saved yet it uses the old chart and
+ * asks for the market in the background.
+ */
+export async function pickCurves(leagueId: string, seasons: number[], nextClass: number, teamCount: number) {
+  const key = `${leagueId}:${nextClass}:${teamCount}:${[...new Set(seasons)].sort().join(",")}`;
+  const hit = curveMemo.get(key);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.v;
+  const db = await admin();
+  const { rules } = await leagueMeta(leagueId);
+  const [{ data: lg }, superflex, { data: saved }] = await Promise.all([
+    db.from("leagues").select("sport").eq("id", leagueId).maybeSingle(),
+    usesSuperflex(leagueId).catch(() => false),
+    db.from("lab_cache").select("payload").eq("key", PICK_MARKET_KEY).maybeSingle(),
+  ]);
+  const football = !lg?.sport || lg.sport === "nfl";
+  const market = football ? (((saved?.payload as { picks?: MarketPick[] } | null)?.picks ?? []) as MarketPick[]) : [];
+  if (football && !market.length && Date.now() - marketAskedAt > 10 * 60_000) {
+    marketAskedAt = Date.now();
+    const { runInBackground } = await import("./background.server");
+    runInBackground(() => refreshDynastyValues().then(() => undefined, () => undefined));
+  }
+  let classScores: number[] | null = null;
+  if (football && market.length) {
+    const edition = await import("./scouting.server").then((m) => m.latestStoredEdition("nfl")).catch(() => null);
+    if (edition && edition.year === nextClass) classScores = edition.rookies.map((r) => (superflex ? r.scoreSf : r.score)).filter((x) => x > 0).sort((a, b) => b - a);
+  }
+  const curves = new Map<number, ClassCurve>();
+  for (const season of new Set(seasons)) {
+    curves.set(season, buildClassCurve({ season, nextClass, teams: teamCount, rounds: Math.max(1, rules.rookieRounds), superflex, market, classScores: season === nextClass ? classScores : null }));
+  }
+  const v = { curves, nextClass };
+  curveMemo.set(key, { at: Date.now(), v });
+  return v;
+}
+
 export async function listPickAssets(leagueId: string): Promise<PickAsset[]> {
   const db = await admin();
   const { season } = await leagueMeta(leagueId);
@@ -204,15 +249,16 @@ export async function listPickAssets(leagueId: string): Promise<PickAsset[]> {
 
   const { data: teams } = await db.from("teams_v2").select("id").eq("league_id", leagueId);
   const teamCount = Math.max(1, (teams ?? []).length);
+  const { curves } = await pickCurves(leagueId, (data ?? []).map((p) => p.season), nextClass, teamCount);
 
   return (data ?? []).map((p) => {
     const g = !p.slot && p.season === nextClass ? projected.get(p.original_team_id) ?? null : null;
     const guess = g?.pct ?? null;
     const slotPct = p.slot ? (p.slot - 1) / Math.max(1, teamCount - 1) : null;
-    const out = Math.max(0, p.season - nextClass);
-    const range = pickRange(p.round, slotPct, out);
+    const curve = curves.get(p.season)!;
+    const range = curveRange(curve, p.round, slotPct);
     // A projected slot moves the middle of the range, never its ends.
-    const mid = guess !== null ? pickValue(p.round, guess, out) : range.mid;
+    const mid = guess !== null ? curveValue(curve, p.round, guess) : range.mid;
     return {
       id: p.id,
       season: p.season,
@@ -783,6 +829,16 @@ export async function refreshDynastyValues() {
 
     for (let i = 0; i < rows.length; i += 500) {
       await db.from("dynasty_values").upsert(rows.slice(i, i + 500), { onConflict: "player_id" });
+    }
+    // The same feed prices rookie picks by class and by early / mid / late: keep them for pick values.
+    const sfByName = new Map(sf.filter((r) => r.player?.name).map((r) => [r.player!.name!, Number(r.value ?? 0)]));
+    const picks = base
+      .filter((r) => r.player?.position === "PICK" && r.player?.name)
+      .map((r) => parseMarketPick(r.player!.name!, Number(r.value ?? 0), sfByName.get(r.player!.name!) ?? 0))
+      .filter((p): p is MarketPick => p !== null);
+    if (picks.length >= 3) {
+      await db.from("lab_cache").upsert({ key: PICK_MARKET_KEY, payload: { at: new Date().toISOString(), picks } as never, built_at: new Date().toISOString() }, { onConflict: "key" }).then(() => null, () => null);
+      curveMemo.clear();
     }
     // Daily copy for the weekly dynasty report's risers and fallers (0259; skipped until it exists).
     const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
@@ -1489,6 +1545,11 @@ export async function dynastyOverview(leagueId: string, userId: string) {
   ]);
 
   const { data: lg } = await db.from("leagues").select("is_test_league, invite_code, name").eq("id", leagueId).maybeSingle();
+  // One line per class on how its picks are priced (the memo makes this a second read of the same curves).
+  const teamCount = new Set(picks.map((p) => p.originalTeamId)).size || 1;
+  const priced = await pickCurves(leagueId, picks.map((p) => p.season), nextDraftClass(season, stage), teamCount).catch(() => null);
+  const pickNotes: Record<number, string> = {};
+  for (const [year, curve] of priced?.curves ?? []) pickNotes[year] = curveNote(curve);
   return {
     enabled: true as const,
     format,
@@ -1502,6 +1563,7 @@ export async function dynastyOverview(leagueId: string, userId: string) {
     stage,
     myTeamId: myTeam?.id ?? null,
     picks,
+    pickNotes,
     profiles,
     taxi,
     contracts,

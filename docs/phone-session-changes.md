@@ -2793,3 +2793,8 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - `src/lib/transactions.server.ts`: offers stamped with their closing time, `expireStaleOffers`, late accepts refused; `src/lib/notify.server.ts` `notifyTradeExpired`.
 - `src/components/trade/offers-tab.tsx`: "Expires in …" on open offers, Expired label.
 - `src/lib/trade-deadline.ts`: `OFFER_HOURS`, `offerExpiry`, `backfillExpiry` (tested).
+
+## Dec 3, 2026 — Rookie pick values by class
+- `src/lib/pick-values.ts` (+ `tests/pick-values.test.ts`): market pick prices per class, class shape from the weekly mock, non-linear curve.
+- `src/lib/dynasty.server.ts`: `refreshDynastyValues` saves market pick prices; `pickCurves`; `listPickAssets` prices from the curves; overview returns `pickNotes`.
+- `src/lib/scouting.server.ts` `latestStoredEdition`; `src/routes/_league/dynasty.tsx` Picks tab note; value board cache key v3.
