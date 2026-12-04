@@ -2798,3 +2798,6 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - `src/lib/pick-values.ts` (+ `tests/pick-values.test.ts`): market pick prices per class, class shape from the weekly mock, non-linear curve.
 - `src/lib/dynasty.server.ts`: `refreshDynastyValues` saves market pick prices; `pickCurves`; `listPickAssets` prices from the curves; overview returns `pickNotes`.
 - `src/lib/scouting.server.ts` `latestStoredEdition`; `src/routes/_league/dynasty.tsx` Picks tab note; value board cache key v3.
+
+## Dec 3, 2026 — Sent trade stayed in the builder
+- `src/routes/_league/trades.tsx`, `src/components/trade/offer-builder.tsx`: draft changes build on the newest draft; cleared after sending and on Reset; saved drafts expire after 12 hours.

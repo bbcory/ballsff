@@ -1002,13 +1002,14 @@ export function OfferBuilder({
   myTeamId: string;
   hub: TradeHubData | undefined;
   draft: OfferDraft;
-  setDraft: (next: OfferDraft) => void;
+  /** Takes a draft or a change to the newest one. Always pass a change: several can run in one go (reset, send). */
+  setDraft: (next: OfferDraft | ((prev: OfferDraft) => OfferDraft)) => void;
   onSent: () => void;
 }) {
   useEffect(() => {
     if (!draft.otherTeam && hub?.teams.length) {
       const opponent = hub.teams.find((team) => team.id !== myTeamId);
-      if (opponent) setDraft({ ...draft, otherTeam: opponent.id });
+      if (opponent) setDraft((d) => ({ ...d, otherTeam: opponent.id }));
     }
   }, [draft, hub?.teams, myTeamId, setDraft]);
   if (!hub || !draft.otherTeam)
@@ -1029,12 +1030,12 @@ export function OfferBuilder({
       picksB={draft.receivePicks}
       lockTeamA
       onTeamBChange={(teamId) =>
-        setDraft({ ...draft, otherTeam: teamId, receive: [], receivePicks: [] })
+        setDraft((d) => ({ ...d, otherTeam: teamId, receive: [], receivePicks: [] }))
       }
-      onSideAChange={(ids) => setDraft({ ...draft, send: ids })}
-      onSideBChange={(ids) => setDraft({ ...draft, receive: ids })}
-      onPicksAChange={(ids) => setDraft({ ...draft, sendPicks: ids })}
-      onPicksBChange={(ids) => setDraft({ ...draft, receivePicks: ids })}
+      onSideAChange={(ids) => setDraft((d) => ({ ...d, send: ids }))}
+      onSideBChange={(ids) => setDraft((d) => ({ ...d, receive: ids }))}
+      onPicksAChange={(ids) => setDraft((d) => ({ ...d, sendPicks: ids }))}
+      onPicksBChange={(ids) => setDraft((d) => ({ ...d, receivePicks: ids }))}
       onSent={onSent}
     />
   );

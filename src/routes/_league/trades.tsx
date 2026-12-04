@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, Bell, Clock, Handshake, History, Search, Store, Users } from "lucide-react";
 import { toast } from "sonner";
 
@@ -114,22 +114,33 @@ function TradeHqPage() {
   const [buildMode, setBuildMode] = useState<"two" | "multi">("two");
   // A deal opened from the Lab ("Offer this trade") starts filled in.
   // An unsent offer is kept on this device (per league) so flipping to Scores and back, or a
-  // reload, doesn't lose it. Cleared when it is sent or reset.
+  // reload, doesn't lose it. Cleared when it is sent or reset, and dropped after 12 hours so
+  // an offer started yesterday doesn't come back as if it were today's.
   const draftKey = `bb-trade-draft:${leagueId}`;
   const [draft, setDraftState] = useState<OfferDraft>(() => {
     const ids = (v?: string) => (v ?? "").split(",").filter(Boolean).slice(0, 8);
     if (search.with || search.send || search.receive) return { ...emptyDraft, otherTeam: search.with ?? "", send: ids(search.send), receive: ids(search.receive) };
     try {
-      const saved = JSON.parse(sessionStorage.getItem(draftKey) ?? "null") as OfferDraft | null;
-      if (saved && typeof saved.otherTeam === "string" && Array.isArray(saved.send) && Array.isArray(saved.receive)) return { ...emptyDraft, ...saved };
+      const saved = JSON.parse(sessionStorage.getItem(draftKey) ?? "null") as (OfferDraft & { at?: number }) | null;
+      const fresh = !saved?.at || Date.now() - saved.at < 12 * 3_600_000;
+      if (saved && fresh && typeof saved.otherTeam === "string" && Array.isArray(saved.send) && Array.isArray(saved.receive)) {
+        return { otherTeam: saved.otherTeam, send: saved.send, receive: saved.receive, sendPicks: saved.sendPicks ?? [], receivePicks: saved.receivePicks ?? [] };
+      }
+      if (saved && !fresh) sessionStorage.removeItem(draftKey);
     } catch { /* no saved draft */ }
     return emptyDraft;
   });
-  const setDraft = (next: OfferDraft) => {
-    setDraftState(next);
+  // The newest draft, kept outside render: clearing an offer changes four fields one after
+  // another, and each change has to build on the one before it. They used to all start from
+  // the same old copy, so only the last one stuck and a sent offer stayed in the builder.
+  const draftNow = useRef(draft);
+  const setDraft = (next: OfferDraft | ((prev: OfferDraft) => OfferDraft)) => {
+    const value = typeof next === "function" ? next(draftNow.current) : next;
+    draftNow.current = value;
+    setDraftState(value);
     try {
-      const empty = !next.send.length && !next.receive.length && !next.sendPicks.length && !next.receivePicks.length;
-      if (empty) sessionStorage.removeItem(draftKey); else sessionStorage.setItem(draftKey, JSON.stringify(next));
+      const empty = !value.send.length && !value.receive.length && !value.sendPicks.length && !value.receivePicks.length;
+      if (empty) sessionStorage.removeItem(draftKey); else sessionStorage.setItem(draftKey, JSON.stringify({ ...value, at: Date.now() }));
     } catch { /* storage off: in-memory only */ }
   };
 
@@ -278,7 +289,7 @@ function TradeHqPage() {
               <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">Multi-team deals need your own team and at least three teams in the league.</p>
             )
           ) : hub.myTeamId ? (
-            <OfferBuilder leagueId={leagueId} myTeamId={hub.myTeamId} hub={hub} draft={draft} setDraft={setDraft} onSent={() => setTab("deals")} />
+            <OfferBuilder leagueId={leagueId} myTeamId={hub.myTeamId} hub={hub} draft={draft} setDraft={setDraft} onSent={() => { setDraft((d) => ({ ...emptyDraft, otherTeam: d.otherTeam })); setTab("deals"); }} />
           ) : (
             <TradeCalculator showHeader={false} onSent={() => setTab("deals")} />
           )}
