@@ -27,6 +27,7 @@ import { Route as OpenLeaguesRouteImport } from './routes/open-leagues'
 import { Route as PicksRouteImport } from './routes/picks'
 import { Route as PointsRouteImport } from './routes/points'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ProspectsRouteImport } from './routes/prospects'
 import { Route as RealMockRouteImport } from './routes/real-mock'
 import { Route as RebuildRouteImport } from './routes/rebuild'
 import { Route as ScoutingRouteImport } from './routes/scouting'
@@ -348,6 +349,11 @@ const PointsRoute = PointsRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProspectsRoute = ProspectsRouteImport.update({
+  id: '/prospects',
+  path: '/prospects',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RealMockRoute = RealMockRouteImport.update({
@@ -1584,6 +1590,7 @@ export interface FileRoutesByFullPath {
   '/picks': typeof PicksRoute
   '/points': typeof PointsRoute
   '/privacy': typeof PrivacyRoute
+  '/prospects': typeof ProspectsRoute
   '/real-mock': typeof RealMockRoute
   '/rebuild': typeof RebuildRouteWithChildren
   '/scouting': typeof ScoutingRoute
@@ -1833,6 +1840,7 @@ export interface FileRoutesByTo {
   '/picks': typeof PicksRoute
   '/points': typeof PointsRoute
   '/privacy': typeof PrivacyRoute
+  '/prospects': typeof ProspectsRoute
   '/real-mock': typeof RealMockRoute
   '/scouting': typeof ScoutingRoute
   '/shop': typeof ShopRoute
@@ -2083,6 +2091,7 @@ export interface FileRoutesById {
   '/picks': typeof PicksRoute
   '/points': typeof PointsRoute
   '/privacy': typeof PrivacyRoute
+  '/prospects': typeof ProspectsRoute
   '/real-mock': typeof RealMockRoute
   '/rebuild': typeof RebuildRouteWithChildren
   '/scouting': typeof ScoutingRoute
@@ -2338,6 +2347,7 @@ export interface FileRouteTypes {
     | '/picks'
     | '/points'
     | '/privacy'
+    | '/prospects'
     | '/real-mock'
     | '/rebuild'
     | '/scouting'
@@ -2587,6 +2597,7 @@ export interface FileRouteTypes {
     | '/picks'
     | '/points'
     | '/privacy'
+    | '/prospects'
     | '/real-mock'
     | '/scouting'
     | '/shop'
@@ -2836,6 +2847,7 @@ export interface FileRouteTypes {
     | '/picks'
     | '/points'
     | '/privacy'
+    | '/prospects'
     | '/real-mock'
     | '/rebuild'
     | '/scouting'
@@ -3090,6 +3102,7 @@ export interface RootRouteChildren {
   PicksRoute: typeof PicksRoute
   PointsRoute: typeof PointsRoute
   PrivacyRoute: typeof PrivacyRoute
+  ProspectsRoute: typeof ProspectsRoute
   RealMockRoute: typeof RealMockRoute
   RebuildRoute: typeof RebuildRouteWithChildren
   ScoutingRoute: typeof ScoutingRoute
@@ -3304,6 +3317,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prospects': {
+      id: '/prospects'
+      path: '/prospects'
+      fullPath: '/prospects'
+      preLoaderRoute: typeof ProspectsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/real-mock': {
@@ -5336,6 +5356,7 @@ const rootRouteChildren: RootRouteChildren = {
   PicksRoute: PicksRoute,
   PointsRoute: PointsRoute,
   PrivacyRoute: PrivacyRoute,
+  ProspectsRoute: ProspectsRoute,
   RealMockRoute: RealMockRoute,
   RebuildRoute: RebuildRouteWithChildren,
   ScoutingRoute: ScoutingRoute,
