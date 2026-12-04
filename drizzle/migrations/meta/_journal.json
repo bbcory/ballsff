@@ -2024,6 +2024,13 @@
       "when": 1795720224667,
       "tag": "0287_apply_pending_0286",
       "breakpoints": true
+    },
+    {
+      "idx": 288,
+      "version": "7",
+      "when": 1796359568828,
+      "tag": "0288_dynasty_data_version",
+      "breakpoints": true
     }
   ]
 }

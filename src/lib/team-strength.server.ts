@@ -37,6 +37,16 @@ export interface LeagueStrength {
   teams: RankedStrength[];
 }
 
+/**
+ * computeLeagueStrength from a saved copy (league-copy.server): same league data and under an
+ * hour old = no rebuild. For screens. Weekly jobs (power rankings, snapshots) call
+ * computeLeagueStrength directly so they always price today's numbers.
+ */
+export async function leagueStrength(leagueId: string): Promise<LeagueStrength> {
+  const { leagueCopy } = await import("./league-copy.server");
+  return (await leagueCopy({ key: `strength:v1:${leagueId}`, leagueId, maxAgeMs: 3_600_000, build: () => computeLeagueStrength(leagueId) })).value;
+}
+
 export async function computeLeagueStrength(leagueId: string): Promise<LeagueStrength> {
   const db = await admin();
   const { getLeagueSettings } = await import("./engine.server");

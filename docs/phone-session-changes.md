@@ -2805,3 +2805,9 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 ## Dec 3, 2026 — Commissioner "set best lineups" speed
 - `src/lib/lineup-commish.server.ts`: run on the server after the reply (`startBestLineups`), reuse loaded teams, four teams at a time, no board rebuild in the run; board returns `job`.
 - `src/lib/engine.functions.ts` `commishSetBestLineups` returns the run ticket; `src/components/league/commish-lineups.tsx` follows it.
+
+## Dec 3, 2026 — Dynasty HQ loads from saved copies
+- `src/lib/league-copy.ts` (+ `tests/league-copy.test.ts`), `src/lib/league-copy.server.ts`: version-tied saved copies.
+- `src/lib/dynasty.server.ts` (overview split), `src/lib/dynasty.functions.ts` (rankings, forecast, report, rookies through copies), `src/lib/team-strength.server.ts` `leagueStrength`.
+- Phone: `src/lib/dynasty-queries.ts` (5 min, re-ask while refreshing), `src/lib/persist-cache.ts` (Dynasty HQ kept on the device), `src/lib/engine-queries.ts` (roster moves refresh Dynasty HQ).
+- Migration `0288_dynasty_data_version.sql`.

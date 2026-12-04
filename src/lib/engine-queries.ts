@@ -51,7 +51,7 @@ export function invalidateRosterMove(qc: QueryClient, leagueId: string | null | 
   if (!leagueId) return Promise.resolve();
   return Promise.all([
     invalidateLineup(qc, leagueId),
-    ...(["pool", "rosters", "waivers", "watchlist", "transactions", "trade-hub", "player", "league"] as const).map((k) =>
+    ...(["pool", "rosters", "waivers", "watchlist", "transactions", "trade-hub", "player", "league", "dynasty", "dynasty-rankings", "dynasty-report", "dynasty-forecast"] as const).map((k) =>
       qc.invalidateQueries({ queryKey: ["engine", k, leagueId] }),
     ),
   ]);

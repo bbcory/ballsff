@@ -6,7 +6,9 @@ export const dynastyOverviewQuery = (leagueId: string | null) =>
     queryKey: ["engine", "dynasty", leagueId],
     queryFn: () => getDynastyOverview({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
+    // An older saved copy was served while the server builds a new one: ask again shortly.
+    refetchInterval: (q) => ((q.state.data as { refreshing?: boolean } | null | undefined)?.refreshing ? 4_000 : false),
   });
 
 export const rookieBoardQuery = (season: number) =>
@@ -30,6 +32,8 @@ export const dynastyRankingsQuery = (leagueId: string | null) =>
     queryFn: () => getDynastyRankings({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 5 * 60_000,
+    // An older saved copy was served while the server builds a new one: ask again shortly.
+    refetchInterval: (q) => ((q.state.data as { refreshing?: boolean } | null | undefined)?.refreshing ? 4_000 : false),
   });
 
 export const dynastyReportQuery = (leagueId: string | null) =>
@@ -72,6 +76,8 @@ export const dynastyForecastQuery = (leagueId: string | null) =>
     queryFn: () => getDynastyForecast({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 10 * 60_000,
+    // An older saved copy was served while the server builds a new one: ask again shortly.
+    refetchInterval: (q) => ((q.state.data as { refreshing?: boolean } | null | undefined)?.refreshing ? 4_000 : false),
   });
 
 /** One team's graded taxi squad. Under ["engine","rosters",league] so every roster move refreshes it. */

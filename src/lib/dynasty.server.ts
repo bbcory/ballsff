@@ -172,7 +172,7 @@ async function projectedSlots(leagueId: string, stage: OffseasonStage): Promise<
     worstFirst = byRule?.length ? byRule : [...list].reverse().map((t) => t.id);
     sure = Math.min(1, played / weeks);
   } else {
-    const strength = await import("./team-strength.server").then((m) => m.computeLeagueStrength(leagueId)).catch(() => null);
+    const strength = await import("./team-strength.server").then((m) => m.leagueStrength(leagueId)).catch(() => null);
     if (strength?.teams.length) worstFirst = [...strength.teams].sort((a, b) => a.starters - b.starters).map((t) => t.team_id);
     sure = 0.25;
   }
@@ -1528,15 +1528,31 @@ export async function listContracts(leagueId: string) {
 
 /* ---------------- Overview for the hub ---------------- */
 
+/**
+ * Dynasty HQ's main read. The league-wide part comes from a saved copy (league-copy.server)
+ * that is only rebuilt when the league's data changed or it is a few hours old; the signed-in
+ * manager's team goes on after. `refreshing` = an older copy was served while a new one builds.
+ */
 export async function dynastyOverview(leagueId: string, userId: string) {
+  const { format, rules, season } = await leagueMeta(leagueId);
+  if (!isDynastyFormat(format)) return { format, rules, season, enabled: false as const };
+  const { leagueCopy } = await import("./league-copy.server");
+  const [{ value, refreshing }, myTeam] = await Promise.all([
+    leagueCopy({ key: `dyn-overview:v1:${leagueId}`, leagueId, build: () => dynastyOverviewShared(leagueId) }),
+    import("./team-access.server").then((m) => m.myTeamInLeague<{ id: string; name: string }>(leagueId, userId, "id, name")).catch(() => null),
+  ]);
+  if (!value.enabled) return value;
+  return { ...value, myTeamId: myTeam?.id ?? null, refreshing };
+}
+
+async function dynastyOverviewShared(leagueId: string) {
   const db = await admin();
   const { format, rules, season } = await leagueMeta(leagueId);
   if (!isDynastyFormat(format)) return { format, rules, season, enabled: false as const };
   // Older leagues may have no future picks yet; create any missing ones.
   await ensurePickAssets(leagueId).catch(() => null);
 
-  const [{ data: myTeam }, stage, picks, profiles, taxi, contracts] = await Promise.all([
-    (await import("./team-access.server")).myTeamInLeague<{ id: string; name: string }>(leagueId, userId, "id, name").then((t) => ({ data: t })),
+  const [stage, picks, profiles, taxi, contracts] = await Promise.all([
     getSeasonStage(leagueId),
     listPickAssets(leagueId),
     teamAssetProfiles(leagueId),
@@ -1561,7 +1577,7 @@ export async function dynastyOverview(leagueId: string, userId: string) {
     inviteCode: (lg?.invite_code as string | null) ?? null,
     leagueName: (lg?.name as string | null) ?? "",
     stage,
-    myTeamId: myTeam?.id ?? null,
+    myTeamId: null as string | null,
     picks,
     pickNotes,
     profiles,

@@ -38,6 +38,16 @@ export const getDynastyOverview = createServerFn({ method: "GET" })
     return dynastyOverview(data.leagueId, context.userId);
   });
 
+/** A saved league-wide copy (league-copy.server): rebuilt only when the league changed or it's a few hours old. */
+async function copy<T>(key: string, leagueId: string, build: () => Promise<T>) {
+  const { leagueCopy } = await import("./league-copy.server");
+  return leagueCopy({ key, leagueId, build });
+}
+async function myTeamId(leagueId: string, userId: string): Promise<string | null> {
+  const { myTeamInLeague } = await import("./team-access.server");
+  return (await myTeamInLeague<{ id: string }>(leagueId, userId, "id").catch(() => null))?.id ?? null;
+}
+
 /** Now vs Future rankings, windows and age/value profiles for every team (dynasty-outlook.server). */
 /** Basketball, hockey, baseball and college leagues run dynasty on the daily tables. */
 async function isDailyLeague(leagueId: string) {
@@ -56,7 +66,11 @@ export const getDynastyRankings = createServerFn({ method: "GET" })
       return dailyDynastyRankings(data.leagueId, context.userId);
     }
     const { dynastyRankings } = await import("./dynasty-outlook.server");
-    return dynastyRankings(data.leagueId, context.userId);
+    const [{ value, refreshing }, mine] = await Promise.all([
+      copy(`dyn-ranks:v1:${data.leagueId}`, data.leagueId, () => dynastyRankings(data.leagueId, null)),
+      myTeamId(data.leagueId, context.userId),
+    ]);
+    return { ...value, teams: value.teams.map((t) => ({ ...t, mine: t.teamId === mine })), refreshing };
   });
 
 /** Season-by-season forecast for every team (football dynasty leagues). Null for daily sports. */
@@ -67,7 +81,11 @@ export const getDynastyForecast = createServerFn({ method: "GET" })
     await requireMember(data.leagueId, context.userId);
     if (await isDailyLeague(data.leagueId)) return null;
     const { dynastyForecast } = await import("./dynasty-outlook.server");
-    return dynastyForecast(data.leagueId, context.userId);
+    const [{ value, refreshing }, mine] = await Promise.all([
+      copy(`dyn-forecast:v1:${data.leagueId}`, data.leagueId, () => dynastyForecast(data.leagueId, null)),
+      myTeamId(data.leagueId, context.userId),
+    ]);
+    return { ...value, myTeamId: mine, refreshing };
   });
 
 /** This week's dynasty report for the signed-in manager's team. */
@@ -81,7 +99,10 @@ export const getDynastyReport = createServerFn({ method: "GET" })
       return dailyDynastyReport(data.leagueId, context.userId);
     }
     const { dynastyReport } = await import("./dynasty-outlook.server");
-    return dynastyReport(data.leagueId, context.userId);
+    // The report is about one team, so the copy is per team (anyone who manages it shares it).
+    const team = await myTeamId(data.leagueId, context.userId);
+    if (!team) return dynastyReport(data.leagueId, context.userId);
+    return (await copy(`dyn-report:v1:${data.leagueId}:${team}`, data.leagueId, () => dynastyReport(data.leagueId, context.userId))).value;
   });
 
 export const getRookieBoard = createServerFn({ method: "GET" })
@@ -98,7 +119,7 @@ export const getRookieScouting = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     await requireMember(data.leagueId, context.userId);
     const { rookieScouting } = await import("./dynasty.server");
-    return rookieScouting(data.leagueId, data.season);
+    return (await copy(`dyn-rookies:v1:${data.leagueId}:${data.season}`, data.leagueId, () => rookieScouting(data.leagueId, data.season))).value;
   });
 
 export const syncRookieClass = createServerFn({ method: "POST" })

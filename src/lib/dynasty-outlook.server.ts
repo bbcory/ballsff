@@ -73,7 +73,7 @@ async function loadRosters(leagueId: string) {
 export async function dynastyRankings(leagueId: string, userId: string | null, loaded?: Awaited<ReturnType<typeof loadRosters>>): Promise<{ nextClass: number; teams: DynastyRankRow[] }> {
   const { settings, nextClass, byTeam, picksBy, profiles } = loaded ?? (await loadRosters(leagueId));
   const [strength, myTeam] = await Promise.all([
-    import("./team-strength.server").then((m) => m.computeLeagueStrength(leagueId)).catch(() => null),
+    import("./team-strength.server").then((m) => m.leagueStrength(leagueId)).catch(() => null),
     userId ? import("./team-access.server").then((m) => m.myTeamInLeague<{ id: string }>(leagueId, userId, "id")).catch(() => null) : Promise.resolve(null),
   ]);
   const perWeek = new Map((strength?.teams ?? []).map((t) => [t.team_id, t.starters]));
