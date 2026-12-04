@@ -100,8 +100,9 @@ async function research(r: { name: string; position: string; school: string; dra
       signal: controller.signal,
     });
     if (!res.ok) { console.error("[prospect-research] failed", res.status, (await res.text().catch(() => "")).slice(0, 200)); return null; }
-    const j = (await res.json()) as { usage?: Record<string, number> & { server_tool_use?: { web_search_requests?: number } }; content?: { type: string; name?: string; input?: unknown }[] };
-    const micros = costMicros("quick", j.usage ?? {}) + Number(j.usage?.server_tool_use?.web_search_requests ?? 0) * SEARCH_MICROS;
+    const j = (await res.json()) as { usage?: Record<string, unknown>; content?: { type: string; name?: string; input?: unknown }[] };
+    const searches = Number((j.usage?.["server_tool_use"] as { web_search_requests?: number } | undefined)?.web_search_requests ?? 0);
+    const micros = costMicros("quick", (j.usage ?? {}) as Record<string, number>) + searches * SEARCH_MICROS;
     await Promise.all([recordSpend(bdb, "quick", micros).catch(() => {}), addOwnSpend(conn, micros).catch(() => {})]);
     return cleanResearch(j.content?.find((c) => c.type === "tool_use" && c.name === RESEARCH_TOOL.name)?.input, r.board_rank);
   } catch (e) {
