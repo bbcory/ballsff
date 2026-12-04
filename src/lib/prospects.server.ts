@@ -261,6 +261,8 @@ export async function prospectsTick() {
     if (!r.ready) return { ready: false, note: "Migration 0289 isn't applied yet." };
     await conn.from("lab_cache").upsert({ key: DAILY_KEY, payload: { day, result: r }, built_at: new Date().toISOString() }, { onConflict: "key" });
     daily = r;
+    // Ranks for today are saved: tell people what moved on their watchlists.
+    await import("./prospect-tools.server").then((m) => m.runWatchAlerts()).catch(() => undefined);
   }
   // The slow steps get a run of their own, one per tick, once a day each: a charting reload
   // (two weeks) and then the wider pool with a fresh charting link. Marked before running, so a
@@ -335,7 +337,7 @@ function toRow(r: any, mock: Map<string, { overall: number; team: string }>, tre
   };
 }
 
-async function mockMap(sport: ProspectSport, year: number) {
+export async function mockMap(sport: ProspectSport, year: number) {
   const { isScoutSport } = await import("./scouting");
   const edition = isScoutSport(sport) ? await import("./scouting.server").then((m) => m.latestStoredEdition(sport)).catch(() => null) : null;
   return { edition, map: new Map((edition && edition.year === year ? edition.picks : []).map((p) => [p.prospect.id, { overall: p.overall, team: p.team.name }])) };

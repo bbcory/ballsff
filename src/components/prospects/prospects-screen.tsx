@@ -1,31 +1,27 @@
 /**
- * Prospects (Rookie Research Center, phase 2): Home, Board and the prospect page.
+ * Prospects (Rookie Research Center): Home, Board, Mock, Past and the prospect page.
+ * Stock, Mine (watchlist + your own board) and Compare live in prospect-tools.tsx.
  * App theme. Everything on screen comes from prospects.functions; filtering and sorting
  * are pure in lib/prospects.ts. Charting (PFF) numbers are never shown here.
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Search } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Search, Star } from "lucide-react";
 
 import { DraftScene, Headshot } from "@/components/draft-night/parts";
 import { LoadingLine } from "@/components/loading";
 import { boardView, PROSPECT_SPORTS, sortableStats, statGroups, type BoardRow, type BoardSort, type ProspectDetail, type ProspectSport } from "@/lib/prospects";
-import { pastClassQuery, prospectBoardQuery, prospectDetailQuery, prospectsHomeQuery } from "@/lib/prospects.functions";
+import { myProspectsQuery, pastClassQuery, prospectBoardQuery, prospectDetailQuery, prospectsHomeQuery } from "@/lib/prospects.functions";
 import { editionLabel } from "@/lib/scouting";
 import { cn } from "@/lib/utils";
 
-export type ProspectsSearch = { sport?: ProspectSport; tab?: "board" | "mock" | "past"; p?: string; year?: number; pos?: string };
-const SPORT_LABEL: Record<ProspectSport, string> = { nfl: "NFL", nba: "NBA", nhl: "NHL", mlb: "MLB" };
-const TABS = [["home", "Home"], ["board", "Board"], ["mock", "Mock"], ["past", "Past"]] as const;
+import { GradeBadge, Problem, Section, Trend, when } from "./prospect-bits";
+import { ComparePage, ComparePicker, MineTab, ProspectActions, StockTab } from "./prospect-tools";
 
-function Trend({ n }: { n: number | null }) {
-  if (!n) return null;
-  return n > 0
-    ? <span className="inline-flex items-center text-[11px] font-bold text-success"><ArrowUp className="h-3 w-3" />{n}</span>
-    : <span className="inline-flex items-center text-[11px] font-bold text-destructive"><ArrowDown className="h-3 w-3" />{-n}</span>;
-}
-const when = (iso: string) => { const t = Date.parse(iso); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : ""; };
+export type ProspectsSearch = { sport?: ProspectSport; tab?: "board" | "mock" | "past" | "stock" | "mine"; p?: string; vs?: string; year?: number; pos?: string };
+const SPORT_LABEL: Record<ProspectSport, string> = { nfl: "NFL", nba: "NBA", nhl: "NHL", mlb: "MLB" };
+const TABS = [["home", "Home"], ["board", "Board"], ["stock", "Stock"], ["mine", "Mine"], ["mock", "Mock"], ["past", "Past"]] as const;
 
 export function ProspectsScreen() {
   const search = useSearch({ strict: false }) as ProspectsSearch;
@@ -34,11 +30,14 @@ export function ProspectsScreen() {
   const tab = search.tab ?? "home";
   const go = (patch: { [K in keyof ProspectsSearch]?: ProspectsSearch[K] | undefined }) => void navigate({ to: "/prospects" as never, search: ((s: ProspectsSearch) => { const next = { ...s, ...patch } as Record<string, unknown>; for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k]; return next; }) as never, replace: !("p" in patch) });
   const open = (id: string) => go({ p: id });
+  const [picking, setPicking] = useState(false);
 
   return (
     <DraftScene scene="app" title="Prospects" subtitle={`${SPORT_LABEL[sport]} draft research`} fallback="/live">
       {search.p ? (
-        <ProspectPage id={search.p} onBack={() => go({ p: undefined })} />
+        search.vs && search.vs !== search.p
+          ? <ComparePage id={search.p} vs={search.vs} onBack={() => go({ vs: undefined })} onChange={() => { setPicking(true); go({ vs: undefined }); }} open={(id) => go({ p: id, vs: undefined })} />
+          : <ProspectPage id={search.p} onBack={() => { setPicking(false); go({ p: undefined, vs: undefined }); }} picking={picking} setPicking={setPicking} onVs={(vs) => go({ vs })} />
       ) : (
         <>
           <div className="flex gap-1.5">
@@ -46,24 +45,21 @@ export function ProspectsScreen() {
               <button key={s} type="button" onClick={() => go({ sport: s === "nfl" ? undefined : s, year: undefined, pos: undefined })} className={cn("h-9 flex-1 rounded-lg border text-xs font-bold", sport === s ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{SPORT_LABEL[s]}</button>
             ))}
           </div>
-          <nav className="grid grid-cols-4 gap-1 rounded-xl border border-border bg-surface-2 p-1">
+          <nav className="grid grid-cols-6 gap-1 rounded-xl border border-border bg-surface-2 p-1">
             {TABS.map(([k, label]) => (
-              <button key={k} type="button" onClick={() => go({ tab: k === "home" ? undefined : k, year: undefined, pos: undefined })} className={cn("h-9 rounded-lg text-xs font-bold", tab === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}>{label}</button>
+              <button key={k} type="button" onClick={() => go({ tab: k === "home" ? undefined : k, year: undefined, pos: undefined })} className={cn("h-9 rounded-lg text-[11px] font-bold", tab === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}>{label}</button>
             ))}
           </nav>
           {tab === "home" && <HomeTab sport={sport} open={open} toBoard={() => go({ tab: "board" })} />}
           {tab === "board" && <BoardTab sport={sport} year={search.year} pos={search.pos} setYear={(y) => go({ year: y, pos: undefined })} setPos={(p) => go({ pos: p })} open={open} />}
+          {tab === "stock" && <StockTab sport={sport} open={open} />}
+          {tab === "mine" && <MineTab sport={sport} open={open} />}
           {tab === "mock" && <MockTab sport={sport} />}
           {tab === "past" && <PastTab sport={sport} year={search.year} pos={search.pos} setYear={(y) => go({ year: y })} setPos={(p) => go({ pos: p })} />}
         </>
       )}
     </DraftScene>
   );
-}
-
-function Problem({ error }: { error: unknown }) {
-  const msg = error instanceof Error ? error.message : "Couldn't load this.";
-  return <p className="panel p-4 text-sm text-muted-foreground">{/admin only/i.test(msg) ? "Prospects isn't open yet. It is being built and tested first." : msg}</p>;
 }
 
 /* ---------------- Home ---------------- */
@@ -134,7 +130,11 @@ function BoardTab({ sport, year, pos, setYear, setPos, open }: { sport: Prospect
   const q = useQuery(prospectBoardQuery(sport, year));
   const [text, setText] = useState("");
   const [sort, setSort] = useState<BoardSort>({ by: "bb" });
-  const rows = q.data?.rows ?? [];
+  const [watching, setWatching] = useState(false);
+  const mine = useQuery({ ...myProspectsQuery(sport, q.data?.year ?? 0), enabled: Boolean(q.data?.year) });
+  const watchSet = useMemo(() => new Set(mine.data?.watch ?? []), [mine.data]);
+  const all = q.data?.rows ?? [];
+  const rows = useMemo(() => (watching ? all.filter((r) => watchSet.has(r.id)) : all), [all, watching, watchSet]);
   const positions = useMemo(() => [...new Set(rows.map((r) => r.pos).filter(Boolean))], [rows]);
   const inPos = useMemo(() => rows.filter((r) => !pos || r.pos === pos), [rows, pos]);
   const stats = useMemo(() => (pos ? sortableStats(inPos) : []), [inPos, pos]);
@@ -160,6 +160,7 @@ function BoardTab({ sport, year, pos, setYear, setPos, open }: { sport: Prospect
         )}
       </div>
       <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-0.5" data-no-pull>
+        {watchSet.size > 0 && <button type="button" onClick={() => setWatching(!watching)} className={cn("inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-bold", watching ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}><Star className={cn("h-3.5 w-3.5", watching && "fill-current")} />Watching</button>}
         {[undefined, ...positions].map((p) => (
           <button key={p ?? "all"} type="button" onClick={() => { setPos(p); setSort({ by: "bb" }); }} className={cn("h-8 shrink-0 rounded-full border px-3 text-xs font-bold", pos === p ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{p ?? "All"}</button>
         ))}
@@ -182,11 +183,6 @@ function BoardTab({ sport, year, pos, setYear, setPos, open }: { sport: Prospect
       </div>
     </div>
   );
-}
-
-const LETTER_TONE = (l: string) => (l.startsWith("A") ? "border-success/60 bg-success/15 text-success" : l.startsWith("B") ? "border-primary/50 bg-primary/10 text-primary" : l.startsWith("C") ? "border-border bg-surface-2 text-foreground" : "border-border bg-surface-2 text-muted-foreground");
-function GradeBadge({ letter, className }: { letter: string; className?: string }) {
-  return <span className={cn("grid shrink-0 place-items-center rounded-lg border font-display leading-none", LETTER_TONE(letter), className)}>{letter}</span>;
 }
 
 function BoardLine({ r, statLabel, byGrade, onOpen }: { r: BoardRow; statLabel: string | null; byGrade: boolean; onOpen: () => void }) {
@@ -279,7 +275,7 @@ function PastTab({ sport, year, pos, setYear, setPos }: { sport: ProspectSport; 
   );
 }
 
-function ProspectPage({ id, onBack }: { id: string; onBack: () => void }) {
+function ProspectPage({ id, onBack, onVs, picking, setPicking }: { id: string; onBack: () => void; onVs: (vs: string) => void; picking: boolean; setPicking: (v: boolean) => void }) {
   const q = useQuery(prospectDetailQuery(id));
   if (q.isLoading) return <LoadingLine>Loading the prospect…</LoadingLine>;
   if (q.error) return <Problem error={q.error} />;
@@ -297,6 +293,7 @@ function ProspectPage({ id, onBack }: { id: string; onBack: () => void }) {
             <p className="mt-1 truncate text-sm text-muted-foreground">{[p.pos, p.school].filter(Boolean).join(" · ")}</p>
           </div>
         </div>
+        <ProspectActions p={p} onCompare={() => setPicking(true)} />
         {p.grade && (
           <div className="mt-3 flex items-center gap-3 rounded-xl border border-border bg-surface-2 p-3">
             <GradeBadge letter={p.grade.letter} className="h-14 w-14 text-3xl" />
@@ -327,6 +324,8 @@ function ProspectPage({ id, onBack }: { id: string; onBack: () => void }) {
           </dl>
         )}
       </section>
+
+      {picking && <ComparePicker p={p} onPick={(vs) => { setPicking(false); onVs(vs); }} onClose={() => setPicking(false)} />}
 
       {p.read && (p.read.summary || p.read.headline) && (
         <section className="panel p-4">
@@ -443,9 +442,6 @@ function Tile({ label, value, sub, extra }: { label: string; value: string; sub?
       {sub && <p className="text-[10px] leading-tight text-muted-foreground">{sub}</p>}
     </div>
   );
-}
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="panel p-3"><p className="mb-2 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{title}</p>{children}</section>;
 }
 /** A wide table that scrolls sideways inside its own box; the first column stays put. */
 function Table({ head, rows }: { head: string[]; rows: string[][] }) {

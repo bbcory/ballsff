@@ -102,6 +102,48 @@ export const getPastClass = createServerFn({ method: "GET" })
   });
 export const pastClassQuery = (year?: number) => queryOptions({ queryKey: ["prospects", "past", year ?? null], queryFn: () => getPastClass({ data: { year } }), staleTime: 60 * 60_000 });
 
+/* ---------------- Phase 4: stock, watchlist, my board ---------------- */
+const uuid = (v: unknown) => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v)) ? String(v) : "");
+const yearOf = (v: unknown) => (Number(v) >= 2015 && Number(v) <= 2100 ? Math.round(Number(v)) : 0);
+
+export const getProspectStock = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string }) => ({ sport: sportOf(d?.sport) }))
+  .handler(async ({ data, context }) => {
+    await assertOpen(context.userId);
+    return (await import("./prospect-tools.server")).prospectStock(data.sport);
+  });
+
+/** The signed-in person's watchlist and own board. Always his own: the id comes from the session. */
+export const getMyProspects = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; year: number }) => ({ sport: sportOf(d?.sport), year: yearOf(d?.year) }))
+  .handler(async ({ data, context }) => {
+    await assertOpen(context.userId);
+    return (await import("./prospect-tools.server")).myProspects(context.userId, data.sport, data.year);
+  });
+
+export const setProspectWatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; on: boolean }) => ({ id: uuid(d?.id), on: d?.on === true }))
+  .handler(async ({ data, context }) => {
+    await assertOpen(context.userId);
+    if (!data.id) throw new Error("That prospect isn't in a class.");
+    return (await import("./prospect-tools.server")).watchProspect(context.userId, data.id, data.on);
+  });
+
+export const saveProspectBoard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; year: number; ids: string[] }) => ({ sport: sportOf(d?.sport), year: yearOf(d?.year), ids: (Array.isArray(d?.ids) ? d.ids : []).slice(0, 200).map(uuid).filter(Boolean) }))
+  .handler(async ({ data, context }) => {
+    await assertOpen(context.userId);
+    if (!data.year) throw new Error("Pick a class first.");
+    return (await import("./prospect-tools.server")).saveMyBoard(context.userId, data.sport, data.year, data.ids);
+  });
+
+export const prospectStockQuery = (sport: ProspectSport) => queryOptions({ queryKey: ["prospects", "stock", sport], queryFn: () => getProspectStock({ data: { sport } }), staleTime: 10 * 60_000 });
+export const myProspectsQuery = (sport: ProspectSport, year: number) => queryOptions({ queryKey: ["prospects", "mine", sport, year], queryFn: () => getMyProspects({ data: { sport, year } }), staleTime: 60_000 });
+
 export const prospectsHomeQuery = (sport: ProspectSport) => queryOptions({ queryKey: ["prospects", "home", sport], queryFn: () => getProspectsHome({ data: { sport } }), staleTime: 5 * 60_000 });
 export const prospectBoardQuery = (sport: ProspectSport, year?: number) => queryOptions({ queryKey: ["prospects", "board", sport, year ?? null], queryFn: () => getProspectBoard({ data: { sport, year } }), staleTime: 5 * 60_000 });
 export const prospectDetailQuery = (id: string) => queryOptions({ queryKey: ["prospects", "detail", id], queryFn: () => getProspectDetail({ data: { id } }), staleTime: 5 * 60_000 });

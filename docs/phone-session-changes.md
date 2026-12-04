@@ -2833,3 +2833,8 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - `src/lib/prospect-grade.ts` v2 weights (tested against 2019–2023 drafts).
 - Screen: "Players like him" on the prospect page, new Past tab.
 
+## Dec 4, 2026 — Prospects phase 4: compare, stock, watchlist + alerts, My board
+- `src/lib/prospect-tools.ts` (+ `tests/prospect-tools.test.ts`), `src/lib/prospect-tools.server.ts`; functions in `prospects.functions.ts`; daily alert step in `prospects.server.ts` `prospectsTick`.
+- Screens: `src/components/prospects/prospect-tools.tsx`, `prospect-bits.tsx`; tabs and buttons in `prospects-screen.tsx`; `vs` + new tabs in `src/routes/prospects.tsx`.
+- No migration: lists live in `lab_cache` rows `prospect-user:<id>`.
+
