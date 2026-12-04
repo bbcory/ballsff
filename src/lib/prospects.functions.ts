@@ -16,10 +16,11 @@ export const getProspectCoverage = createServerFn({ method: "GET" })
     return (await import("./prospects.server")).prospectCoverage();
   });
 
+export type Step = "daily" | "enrich" | "pool" | "reload" | "reads" | "past" | "test";
 /** Run one step now: the daily steps (boards, ranks, charting link) or one batch of college pages. */
 export const runProspectStep = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { step: "daily" | "enrich" | "pool" | "reload" | "reads" }) => ({ step: (["enrich", "pool", "reload", "reads"] as const).find((x) => x === d?.step) ?? ("daily" as const) }))
+  .inputValidator((d: { step: Step }) => ({ step: (["enrich", "pool", "reload", "reads", "past", "test"] as const).find((x) => x === d?.step) ?? ("daily" as const) }))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
     const m = await import("./prospects.server");
@@ -29,9 +30,11 @@ export const runProspectStep = createServerFn({ method: "POST" })
     return out;
   });
 
-async function runStep(step: "daily" | "enrich" | "pool" | "reload" | "reads", m: typeof import("./prospects.server")): Promise<{ message: string }> {
+async function runStep(step: Step, m: typeof import("./prospects.server")): Promise<{ message: string }> {
   const data = { step };
   {
+    if (data.step === "past") return { message: (await (await import("./prospect-backtest.server")).pastChartingStep(2)).message };
+    if (data.step === "test") return (await import("./prospect-backtest.server")).runBacktest();
     if (data.step === "enrich") {
       const r = await m.enrich(12);
       return { message: r.tried ? `Read ${r.tried} college pages, saved ${r.saved}.` : "Nobody is due for a refresh right now." };
@@ -173,5 +176,9 @@ export const saveProspectBoard = createServerFn({ method: "POST" })
 
 export const myProspectsQuery = (sport: ProspectSport, year: number) => queryOptions({ queryKey: ["prospects", "mine", sport, year], queryFn: () => getMyProspects({ data: { sport, year } }), staleTime: 60_000 });
 
+
+export const getPastCharting = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => { await assertAdmin(context.userId); return (await import("./prospect-backtest.server")).pastChartingStatus(); });
+export const pastChartingQuery = queryOptions({ queryKey: ["admin", "prospect-pastchart"], queryFn: () => getPastCharting(), staleTime: 15_000 });
 
 export const prospectCoverageQuery = queryOptions({ queryKey: ["admin", "prospect-coverage"], queryFn: () => getProspectCoverage(), staleTime: 30_000 });

@@ -6,7 +6,7 @@ import { AdminShell, timeAgo } from "@/components/admin/admin-shell";
 import { LoadingLine } from "@/components/loading";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
-import { prospectCoverageQuery, prospectsLiveQuery, runProspectStep, setProspectsLive } from "@/lib/prospects.functions";
+import { pastChartingQuery, prospectCoverageQuery, prospectsLiveQuery, runProspectStep, setProspectsLive, type Step } from "@/lib/prospects.functions";
 
 export const Route = createFileRoute("/_league/admin_/prospects")({
   head: () => ({
@@ -48,10 +48,11 @@ function ProspectDataPage() {
   const q = useQuery({ ...prospectCoverageQuery, enabled: ready && isSiteAdmin });
   const [said, setSaid] = useState<string | null>(null);
   const run = useMutation({
-    mutationFn: (step: "daily" | "enrich" | "pool" | "reload" | "reads") => runProspectStep({ data: { step } }),
-    onSuccess: (r) => { setSaid(r.message); void qc.invalidateQueries({ queryKey: prospectCoverageQuery.queryKey }); },
+    mutationFn: (step: Step) => runProspectStep({ data: { step } }),
+    onSuccess: (r) => { setSaid(r.message); void qc.invalidateQueries({ queryKey: prospectCoverageQuery.queryKey }); void qc.invalidateQueries({ queryKey: pastChartingQuery.queryKey }); },
     onError: (e: Error) => setSaid(e.message),
   });
+  const pastQ = useQuery({ ...pastChartingQuery, enabled: ready && isSiteAdmin });
   const liveQ = useQuery(prospectsLiveQuery);
   const flip = useMutation({
     mutationFn: (live: boolean) => setProspectsLive({ data: { live } }),
@@ -89,6 +90,23 @@ function ProspectDataPage() {
               <Button variant="outline" className="col-span-2" disabled={run.isPending} onClick={() => run.mutate("reads")}>Research and write 2 player reads</Button>
             </div>
             <p className="text-[11px] leading-snug text-muted-foreground">Both also run on their own: the sync once a day, college pages a few every 10 minutes. {run.isPending ? "Working… this can take up to a minute." : said ?? ""}</p>
+          </section>
+
+          <section className="panel space-y-2 p-3">
+            <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Grade test: past charting</p>
+            <p className="text-[11px] leading-snug text-muted-foreground">Loads college charting for 2018 to 2022 so the "how he played" part of the BB grade can be checked against real careers. It runs by itself, one week every 10 minutes (about 13 hours in all). Nothing from it is shown to members.</p>
+            {pastQ.data && (
+              <p className="text-xs">
+                {pastQ.data.seasons.some((x) => x.blocked)
+                  ? <span className="text-destructive">Not available: {pastQ.data.seasons.find((x) => x.blocked)!.blocked}</span>
+                  : pastQ.data.seasons.map((x) => `${x.season}: ${x.done ? "done" : `${x.weeks} wk`}`).join(" · ")}
+              </p>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="outline" disabled={run.isPending} onClick={() => run.mutate("past")}>Load 2 weeks now</Button>
+              <Button variant="outline" disabled={run.isPending} onClick={() => run.mutate("test")}>Run the test</Button>
+            </div>
+            {pastQ.data?.result && <ul className="space-y-1 border-t border-border pt-2 text-[12px] leading-snug">{pastQ.data.result.lines.map((l) => <li key={l}>{l}</li>)}</ul>}
           </section>
 
           <section className="panel grid grid-cols-2 gap-x-3 gap-y-2 p-3 text-xs">

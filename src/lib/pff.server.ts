@@ -67,6 +67,32 @@ async function pffEspnMap(): Promise<Map<string, string>> {
 }
 
 /** Import one league-week from every fantasy-relevant PFF report. */
+/**
+ * One college week's players read and returned, nothing stored: for the prospect grade's
+ * back-test on past seasons, which only needs a few columns and would otherwise fill
+ * pff_weekly with hundreds of thousands of rows. `keep` limits the columns returned.
+ */
+export async function fetchCollegeWeek(season: number, week: number, keep: Set<string>): Promise<{ pffId: number; name: string; position: string; team: string; stats: Record<string, number> }[]> {
+  const q = { league: "ncaa", season, week };
+  const [rec, rush, pass, pblk, rblk, prush, rdef, cov] = await Promise.all([
+    pff("/v1/facet/receiving/summary", q), pff("/v1/facet/rushing/summary", q), pff("/v1/facet/passing/summary", q),
+    pff("/v1/facet/offense/pass_blocking", q), pff("/v1/facet/offense/run_blocking", q),
+    pff("/v1/facet/defense/pass_rush", q), pff("/v1/facet/defense/run", q), pff("/v1/facet/defense/coverage", q),
+  ]);
+  const players = new Map<number, { pffId: number; name: string; position: string; team: string; stats: Record<string, number> }>();
+  const add = (rows: Row[], prefix: string) => {
+    for (const r of rows) {
+      const id = n(r["player_id"]);
+      if (id == null) continue;
+      const cur = players.get(id) ?? { pffId: id, name: String(r["player"] ?? ""), position: String(r["position"] ?? ""), team: String(r["team_name"] ?? ""), stats: {} };
+      for (const [k, v] of Object.entries(numeric(prefix, r))) if (keep.has(k)) cur.stats[k] = v;
+      players.set(id, cur);
+    }
+  };
+  add(rec, "rec_"); add(rush, "rush_"); add(pass, "pass_"); add(prush, "prsh_"); add(rdef, "rdef_"); add(cov, "cov_"); add(pblk, "pblk_"); add(rblk, "rblk_");
+  return [...players.values()].filter((p) => Object.keys(p.stats).length > 0);
+}
+
 export async function importPffWeek(league: "nfl" | "ncaa", season: number, week: number, espnByPff?: Map<string, string>) {
   const q = { league, season, week };
   const [rec, rush, pass, press, pblk, rblk, prush, rdef, cov] = await Promise.all([

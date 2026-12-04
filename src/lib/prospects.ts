@@ -151,6 +151,8 @@ const VOLUME: Record<string, string[]> = {
   prsh_: ["prsh_snap_counts_pass_rush"], rdef_: ["rdef_snap_counts_run"], cov_: ["cov_snap_counts_coverage"],
   pblk_: ["pblk_snap_counts_pass_block"], rblk_: ["rblk_snap_counts_run_block"],
 };
+/** Every column a season grade is weighted by. */
+export const VOLUME_KEYS = [...new Set(Object.values(VOLUME).flat())];
 const isRate = (key: string) => /grades_|_rate$|_percent$|_pct$|yprr|^.*avg_|_per_|rating$|yco_attempt|ypa$|yards_per/.test(key);
 
 /**

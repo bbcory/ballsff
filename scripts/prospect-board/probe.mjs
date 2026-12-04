@@ -1,24 +1,15 @@
-// Prints the shape of a few public feed answers so the past-classes script can be written
-// against what is really there. Run by hand from the workflow (task: probe). Writes nothing.
-const AGENT = "curl/8.5.0";
-async function get(url) {
-  try { const r = await fetch(url, { headers: { accept: "application/json", "user-agent": AGENT }, signal: AbortSignal.timeout(15000) }); return r.ok ? await r.json() : { __status: r.status }; } catch (e) { return { __error: String(e) }; }
+// One-off look at what the public feeds return (task: probe). Prints shapes only.
+const get = async (u) => { try { const r = await fetch(u, { headers: { accept: "application/json", "user-agent": "curl/8.5.0" }, signal: AbortSignal.timeout(15000) }); return r.ok ? await r.json() : { status: r.status }; } catch (e) { return { error: String(e) }; } };
+const show = (label, v) => console.log(`PROBE ${label}: ${JSON.stringify(v).slice(0, 700)}`);
+for (const y of [2026, 2027]) {
+  const a = await get(`https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/${y}/draft/athletes?limit=5`);
+  show(`nba ${y} draft athletes`, { count: a.count, first: a.items?.[0], status: a.status });
 }
-const show = (label, v, n = 1500) => console.log(`\n## ${label}\n${JSON.stringify(v)?.slice(0, n)}`);
-const core = "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2025/draft";
-const rounds = await get(`${core}/rounds?limit=10`);
-show("rounds keys", { keys: Object.keys(rounds), count: rounds.count, first: rounds.items?.[0] && Object.keys(rounds.items[0]) });
-const pick = rounds.items?.[0]?.picks?.[0];
-show("first pick", pick);
-const athRef = String(pick?.athlete?.$ref ?? "").replace(/^http:/, "https:");
-const ath = athRef ? await get(athRef) : null;
-show("draft athlete", ath && { keys: Object.keys(ath), id: ath.id, name: ath.displayName, height: ath.height, weight: ath.weight, position: ath.position?.abbreviation, athlete: ath.athlete, college: ath.college, attributes: ath.attributes });
-const collegeId = /athletes\/(\d+)/.exec(String(ath?.athlete?.$ref ?? ""))?.[1];
-console.log(`college athlete id: ${collegeId}`);
-if (collegeId) {
-  const stats = await get(`https://site.web.api.espn.com/apis/common/v3/sports/football/college-football/athletes/${collegeId}/stats`);
-  show("college stats", { keys: Object.keys(stats), categories: (stats.categories ?? []).map((c) => ({ name: c.name, labels: c.labels, rows: (c.statistics ?? []).map((s) => ({ y: s.season?.year, stats: s.stats })) })) }, 3000);
-}
-const csv = await fetch("https://github.com/nflverse/nflverse-data/releases/download/draft_picks/draft_picks.csv", { headers: { "user-agent": AGENT } }).then((r) => (r.ok ? r.text() : `status ${r.status}`)).catch((e) => String(e));
-const lines = csv.split("\n");
-console.log(`\n## nflverse draft_picks: ${lines.length} lines\n${lines[0]}\n${lines.find((l) => l.startsWith("2022,1,1,")) ?? lines[lines.length - 2]}`);
+const d = await get("https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2026/draft/athletes?limit=1");
+if (d.items?.[0]?.$ref) { const one = await get(d.items[0].$ref.replace(/^http:/, "https:")); show("nba draft athlete keys", { keys: Object.keys(one), name: one.displayName, pos: one.position?.abbreviation, athlete: one.athlete?.$ref, college: one.college?.$ref, attributes: one.attributes }); }
+const lead = await get("https://site.web.api.espn.com/apis/common/v3/sports/basketball/mens-college-basketball/statistics/byathlete?region=us&lang=en&contentorigin=espn&isqualified=true&page=1&limit=3&sort=offensive.avgPoints%3Adesc");
+show("cbb stats byathlete", { keys: Object.keys(lead), pagination: lead.pagination, cats: lead.categories?.map((c) => ({ name: c.name, labels: c.labels })), first: lead.athletes?.[0] && { athlete: { id: lead.athletes[0].athlete?.id, name: lead.athletes[0].athlete?.displayName, pos: lead.athletes[0].athlete?.position?.abbreviation, team: lead.athletes[0].athlete?.teamShortName, exp: lead.athletes[0].athlete?.experience, keys: Object.keys(lead.athletes[0].athlete ?? {}) }, categories: lead.athletes[0].categories?.map((c) => ({ name: c.name, totals: c.totals })) } });
+const teams = await get("https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams?limit=500&groups=50");
+const list = teams.sports?.[0]?.leagues?.[0]?.teams ?? [];
+show("cbb teams", { count: list.length, first: list[0]?.team && { id: list[0].team.id, name: list[0].team.displayName } });
+if (list[0]?.team?.id) { const r = await get(`https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams/${list[0].team.id}/roster`); show("cbb roster", { n: r.athletes?.length, first: r.athletes?.[0] && { id: r.athletes[0].id, name: r.athletes[0].displayName, pos: r.athletes[0].position?.abbreviation, exp: r.athletes[0].experience, h: r.athletes[0].height, w: r.athletes[0].weight, age: r.athletes[0].age, dob: r.athletes[0].dateOfBirth } }); }

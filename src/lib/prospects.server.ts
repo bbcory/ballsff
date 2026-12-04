@@ -283,6 +283,9 @@ export async function prospectsTick() {
   // A couple of written reads per run, once there are stats to write from.
   const reads = await import("./prospect-report.server").then((m) => m.writeReports(1)).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
   if (enriched.saved || (typeof reads !== "string" && reads.wrote)) await refreshProspectCopies().catch(() => undefined);
+  // Past college charting for the grade's back-test: one week per run until five seasons are in,
+  // then the test runs once. Stops by itself if the plan doesn't include past seasons.
+  await import("./prospect-backtest.server").then(async (b) => { const r = await b.pastChartingStep(1); if (r.allDone) { const st = await b.pastChartingStatus(); if (!st.result) await b.runBacktest(); } }).catch(() => undefined);
   return { ready: true, daily, enrich: enriched, reads };
 }
 
