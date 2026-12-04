@@ -2031,6 +2031,13 @@
       "when": 1796359568828,
       "tag": "0288_dynasty_data_version",
       "breakpoints": true
+    },
+    {
+      "idx": 289,
+      "version": "7",
+      "when": 1796369990030,
+      "tag": "0289_prospects",
+      "breakpoints": true
     }
   ]
 }

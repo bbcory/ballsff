@@ -1,0 +1,214 @@
+/**
+ * Prospects I/O (Rookie Research Center, phase 1: storage). Rules in prospects.ts.
+ *
+ *  - syncBoards: draft_prospects (the boards the mock already uses) → one `prospects` row
+ *    per player, keyed by the draft-board id. Players who leave a board are kept, off-board.
+ *  - snapshotRanks: one rank-history row per prospect per Eastern day (board rank + where
+ *    the newest stored weekly mock sends him). History starts the day this first runs.
+ *  - enrich: a few prospects' college pages per run (stats, career, game log), stalest
+ *    first, saved on the row so lists never fetch while someone waits.
+ *  - linkCollegePff: football prospects ↔ college charting players (prospects.ts linkPff),
+ *    season line saved in prospect_pff. Service-role only; never sent to a screen.
+ *
+ * prospectsTick (hook refresh-prospects, every 10 min) runs the daily steps once per day
+ * and an enrich batch every time. Before migration 0289 every step returns "not ready".
+ */
+import { coverage, linkPff, nameVariants, PROSPECT_SPORTS, rankDay, refreshOrder, seasonFromWeeks, type ProspectSport } from "./prospects";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+async function db() {
+  return (await import("@/integrations/supabase/client.server")).supabaseAdmin as any;
+}
+const missing = (e: { message?: string; code?: string } | null | undefined) => Boolean(e && (e.code === "42P01" || e.code === "PGRST205" || /does not exist|schema cache/i.test(String(e.message ?? ""))));
+
+const ENRICH_EVERY_MS = 6 * 86_400_000;
+const DAILY_KEY = "prospects:daily";
+
+/** Boards → prospect rows, for the current class and the three before it (whatever is stored). */
+export async function syncBoards(): Promise<{ ready: boolean; rows: number; offBoard: number }> {
+  const conn = await db();
+  const { draftYear } = await import("./real-mock");
+  let rows = 0, offBoard = 0;
+  for (const sport of PROSPECT_SPORTS) {
+    const year = draftYear(sport);
+    const { data: board, error } = await conn.from("draft_prospects").select("*").eq("sport", sport).gte("draft_year", year - 3).order("draft_year").order("rank").limit(1000);
+    if (error) continue;
+    const byYear = new Map<number, any[]>();
+    for (const r of (board ?? []) as any[]) if (r.espn_id) (byYear.get(r.draft_year) ?? byYear.set(r.draft_year, []).get(r.draft_year)!).push(r);
+    for (const [y, list] of byYear) {
+      // A half-loaded board (an import cut short) must not push a class off the board.
+      if (list.length < 20) continue;
+      const now = new Date().toISOString();
+      const up = list.map((r) => ({
+        sport, draft_year: y, espn_id: String(r.espn_id), name: String(r.name), position: String(r.position ?? ""), school: String(r.school ?? ""),
+        board_rank: Number(r.rank), on_board: true, info: (r.info ?? {}) as Record<string, unknown>,
+        athlete_id: /^\d+$/.test(String(r.info?.athleteId ?? "")) ? String(r.info.athleteId) : null, updated_at: now,
+      }));
+      for (let i = 0; i < up.length; i += 200) {
+        const { error: e } = await conn.from("prospects").upsert(up.slice(i, i + 200), { onConflict: "sport,draft_year,espn_id" });
+        if (missing(e)) return { ready: false, rows: 0, offBoard: 0 };
+        if (!e) rows += Math.min(200, up.length - i);
+      }
+      const keep = new Set(up.map((r) => r.espn_id));
+      const { data: have } = await conn.from("prospects").select("id, espn_id").eq("sport", sport).eq("draft_year", y).eq("on_board", true).limit(1000);
+      const gone = ((have ?? []) as { id: string; espn_id: string }[]).filter((r) => !keep.has(r.espn_id)).map((r) => r.id);
+      if (gone.length) { await conn.from("prospects").update({ on_board: false, board_rank: null, updated_at: now }).in("id", gone); offBoard += gone.length; }
+    }
+  }
+  return { ready: true, rows, offBoard };
+}
+
+/** Today's rank row for every prospect on a current board. Safe to run more than once a day. */
+export async function snapshotRanks(): Promise<number> {
+  const conn = await db();
+  const { draftYear } = await import("./real-mock");
+  const { isScoutSport } = await import("./scouting");
+  const day = rankDay();
+  let wrote = 0;
+  for (const sport of PROSPECT_SPORTS) {
+    const year = draftYear(sport);
+    const { data, error } = await conn.from("prospects").select("id, espn_id, board_rank").eq("sport", sport).eq("draft_year", year).eq("on_board", true).limit(1000);
+    if (error || !data?.length) continue;
+    const edition = isScoutSport(sport) ? await import("./scouting.server").then((m) => m.latestStoredEdition(sport)).catch(() => null) : null;
+    const mock = new Map((edition && edition.year === year ? edition.picks : []).map((p) => [p.prospect.id, p]));
+    const rows = (data as { id: string; espn_id: string; board_rank: number | null }[]).map((r) => {
+      const m = mock.get(r.espn_id);
+      return { prospect_id: r.id, day, board_rank: r.board_rank, mock_pick: m?.overall ?? null, mock_team: m?.team.code ?? null };
+    });
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error: e } = await conn.from("prospect_rank_history").upsert(rows.slice(i, i + 500), { onConflict: "prospect_id,day" });
+      if (!e) wrote += Math.min(500, rows.length - i);
+    }
+  }
+  return wrote;
+}
+
+/** Read and save the college page of the next few prospects due for it. */
+export async function enrich(limit = 8): Promise<{ tried: number; saved: number }> {
+  const conn = await db();
+  const { draftYear } = await import("./real-mock");
+  const { COLLEGE_SPORT } = await import("./scouting");
+  const pool: { id: string; sport: ProspectSport; athleteId: string | null; triedAt: string | null; statsAt: string | null; boardRank: number | null }[] = [];
+  for (const sport of PROSPECT_SPORTS) {
+    if (!COLLEGE_SPORT[sport as keyof typeof COLLEGE_SPORT]) continue;
+    const { data, error } = await conn.from("prospects").select("id, athlete_id, tried_at, stats_at, board_rank").eq("sport", sport).eq("draft_year", draftYear(sport)).eq("on_board", true).not("athlete_id", "is", null).order("tried_at", { ascending: true, nullsFirst: true }).limit(200);
+    if (error) continue;
+    for (const r of (data ?? []) as any[]) pool.push({ id: r.id, sport, athleteId: r.athlete_id, triedAt: r.tried_at, statsAt: r.stats_at, boardRank: r.board_rank });
+  }
+  const ids = refreshOrder(pool, Date.now(), ENRICH_EVERY_MS, limit);
+  const pick = ids.map((id) => pool.find((p) => p.id === id)!);
+  const { getPlayerPage } = await import("./sports-players.server");
+  let saved = 0;
+  for (let i = 0; i < pick.length; i += 4) {
+    await Promise.all(pick.slice(i, i + 4).map(async (p) => {
+      const now = new Date().toISOString();
+      const page = await getPlayerPage(COLLEGE_SPORT[p.sport as keyof typeof COLLEGE_SPORT] as never, p.athleteId!).catch(() => null);
+      // A failed read keeps what was saved before; only the try is recorded, so he goes to the back of the line.
+      if (!page) { await conn.from("prospects").update({ tried_at: now }).eq("id", p.id); return; }
+      const bio = { headshot: page.profile.headshot, height: page.profile.height, weight: page.profile.weight, age: page.profile.age, classYear: page.profile.experience, birthPlace: (page.profile as any).birthPlace ?? "", jersey: page.profile.jersey };
+      const stats = {
+        season: page.season ? { title: page.season.title, seasonLabel: page.season.seasonLabel, labels: page.season.labels, values: page.season.values } : null,
+        career: page.career ? { title: page.career.title, labels: page.career.labels, rows: page.career.rows } : null,
+      };
+      const game_log = { labels: page.gameLog.labels, rows: page.gameLog.rows.slice(0, 40) };
+      const { error } = await conn.from("prospects").update({ bio, stats, game_log, stats_at: now, tried_at: now, updated_at: now }).eq("id", p.id);
+      if (!error) saved++;
+    }));
+  }
+  return { tried: pick.length, saved };
+}
+
+/**
+ * Football: tie prospects to their college charting season. Only rows whose name matches a
+ * prospect are read (the season holds every college player), then linkPff decides.
+ * `season` = the fall the class last played (draft year − 1).
+ */
+export async function linkCollegePff(): Promise<{ linked: number; candidates: number; season: number }> {
+  const conn = await db();
+  const { draftYear } = await import("./real-mock");
+  const year = draftYear("nfl");
+  const season = year - 1;
+  const { data: ps, error } = await conn.from("prospects").select("id, name, position, school").eq("sport", "nfl").eq("draft_year", year).eq("on_board", true).limit(1000);
+  if (error || !ps?.length) return { linked: 0, candidates: 0, season };
+  const names = [...new Set((ps as { name: string }[]).flatMap((p) => nameVariants(p.name)))];
+  const weeks = new Map<number, { name: string; position: string; team: string; rows: Record<string, number>[] }>();
+  for (let i = 0; i < names.length; i += 80) {
+    const { pageAll } = await import("./paged-read");
+    const part = await pageAll<any>((from, to) => conn.from("pff_weekly").select("pff_id, week, player_name, position, team, stats").eq("league", "ncaa").eq("season", season).in("player_name", names.slice(i, i + 80)).order("pff_id").order("week").range(from, to)).catch(() => [] as any[]);
+    for (const r of part) {
+      const cur = weeks.get(Number(r.pff_id)) ?? weeks.set(Number(r.pff_id), { name: String(r.player_name ?? ""), position: String(r.position ?? ""), team: String(r.team ?? ""), rows: [] }).get(Number(r.pff_id))!;
+      cur.team = String(r.team ?? cur.team);
+      cur.rows.push((r.stats ?? {}) as Record<string, number>);
+    }
+  }
+  const links = linkPff(ps as { id: string; name: string; position: string; school: string }[], [...weeks.entries()].map(([pffId, w]) => ({ pffId, name: w.name, position: w.position, team: w.team })));
+  const now = new Date().toISOString();
+  const rows = links.map((l) => {
+    const s = seasonFromWeeks(weeks.get(l.pffId)!.rows);
+    return { prospect_id: l.prospectId, season, pff_id: l.pffId, matched_by: l.by, games: s.games, stats: s.stats, updated_at: now };
+  });
+  let linked = 0;
+  for (let i = 0; i < rows.length; i += 100) {
+    const { error: e } = await conn.from("prospect_pff").upsert(rows.slice(i, i + 100), { onConflict: "prospect_id,season" });
+    if (!e) linked += Math.min(100, rows.length - i);
+  }
+  return { linked, candidates: weeks.size, season };
+}
+
+/** The daily steps, in order. Each one fails on its own. */
+export async function prospectsDaily() {
+  const out: Record<string, unknown> = {};
+  const sync = await syncBoards().catch((e: unknown) => ({ ready: true, rows: 0, offBoard: 0, error: e instanceof Error ? e.message : String(e) }));
+  out["sync"] = sync;
+  if (!sync.ready) return { ready: false as const, ...out };
+  out["ranks"] = await snapshotRanks().catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
+  out["pff"] = await linkCollegePff().catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
+  return { ready: true as const, ...out };
+}
+
+/** Every 10 minutes: the daily steps once per Eastern day, then one batch of college pages. */
+export async function prospectsTick() {
+  const conn = await db();
+  const day = rankDay();
+  const { data } = await conn.from("lab_cache").select("payload").eq("key", DAILY_KEY).maybeSingle();
+  let daily: unknown = "done earlier today";
+  if ((data?.payload as { day?: string } | null)?.day !== day) {
+    const r = await prospectsDaily();
+    if (!r.ready) return { ready: false, note: "Migration 0289 isn't applied yet." };
+    await conn.from("lab_cache").upsert({ key: DAILY_KEY, payload: { day, result: r }, built_at: new Date().toISOString() }, { onConflict: "key" });
+    daily = r;
+  }
+  return { ready: true, daily, enrich: await enrich() };
+}
+
+/** Admin data check: how complete each class is, how fresh each source is, and what the board file holds. */
+export async function prospectCoverage() {
+  const conn = await db();
+  const { pageAll } = await import("./paged-read");
+  let ready = true;
+  const rows = await pageAll<any>(async (from, to) => {
+    const r = await conn.from("prospects").select("id, sport, draft_year, on_board, athlete_id, stats_at, tried_at, log_game:game_log->rows->0->>gameId").order("id").range(from, to);
+    if (missing(r.error)) ready = false;
+    return r;
+  }).catch(() => [] as any[]);
+  if (!ready) return { ready: false as const };
+  const [{ data: pffRows }, { data: boards }, { data: daily }, { data: histDays }, { data: ncaaWeeks }] = await Promise.all([
+    conn.from("prospect_pff").select("prospect_id").limit(1000),
+    conn.from("draft_prospects").select("sport, draft_year, source, updated_at").eq("rank", 1),
+    conn.from("lab_cache").select("payload, built_at").eq("key", DAILY_KEY).maybeSingle(),
+    conn.from("prospect_rank_history").select("day").order("day", { ascending: false }).limit(1),
+    conn.from("pff_team_weekly").select("week, season").eq("league", "ncaa").order("season", { ascending: false }).order("week", { ascending: false }).limit(1),
+  ]);
+  const hasPff = new Set(((pffRows ?? []) as { prospect_id: string }[]).map((r) => r.prospect_id));
+  const classes = coverage(rows.map((r) => ({ sport: r.sport, draftYear: r.draft_year, onBoard: r.on_board, athleteId: r.athlete_id, hasStats: Boolean(r.stats_at), hasLog: Boolean(r.log_game), hasPff: hasPff.has(r.id), triedAt: r.tried_at })));
+  const lastSaved = rows.reduce((m: string | null, r) => (r.stats_at && (!m || r.stats_at > m) ? r.stats_at : m), null as string | null);
+  return {
+    ready: true as const,
+    classes,
+    boards: ((boards ?? []) as { sport: string; draft_year: number; source: string; updated_at: string }[]).sort((a, b) => b.draft_year - a.draft_year || a.sport.localeCompare(b.sport)).slice(0, 12),
+    lastDaily: (daily?.built_at as string | null) ?? null,
+    lastStatsSaved: lastSaved,
+    lastRankDay: ((histDays ?? [])[0]?.day as string | undefined) ?? null,
+    collegeCharting: (ncaaWeeks ?? [])[0] ? { season: Number(ncaaWeeks[0].season), week: Number(ncaaWeeks[0].week) } : null,
+  };
+}

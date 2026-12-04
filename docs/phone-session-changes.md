@@ -2811,3 +2811,10 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - `src/lib/dynasty.server.ts` (overview split), `src/lib/dynasty.functions.ts` (rankings, forecast, report, rookies through copies), `src/lib/team-strength.server.ts` `leagueStrength`.
 - Phone: `src/lib/dynasty-queries.ts` (5 min, re-ask while refreshing), `src/lib/persist-cache.ts` (Dynasty HQ kept on the device), `src/lib/engine-queries.ts` (roster moves refresh Dynasty HQ).
 - Migration `0288_dynasty_data_version.sql`.
+
+## Dec 4, 2026 — Rookie Research Center, phase 1 (storage)
+- Plan: Claude doc "BB Sports — Rookie Research Center Plan".
+- `src/lib/prospects.ts` (+ `tests/prospects.test.ts`), `src/lib/prospects.server.ts`, `src/lib/prospects.functions.ts`.
+- Hook `src/routes/api/public/hooks/refresh-prospects.ts`; migration `0289_prospects.sql` (tables + two schedules, college charting included).
+- `src/lib/pff.server.ts`: college linemen/defenders stored per player.
+- Admin: `src/routes/_league/admin_.prospects.tsx` (Admin → App health → Prospect data).

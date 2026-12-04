@@ -85,6 +85,9 @@ export async function importPffWeek(league: "nfl" | "ncaa", season: number, week
     }
   };
   add(rec, "rec_"); add(rush, "rush_"); add(pass, "pass_"); add(press, "pres_", PRESSURE_KEEP);
+  // College only: linemen and defenders as players too (the prospect grade reads them, behind
+  // the scenes). The NFL side keeps units only, so its season cache stays the size it was.
+  if (league === "ncaa") { add(prush, "prsh_"); add(rdef, "rdef_"); add(cov, "cov_"); add(pblk, "pblk_"); add(rblk, "rblk_"); }
 
   // Unit grades: snap-weighted sums so later weeks can be combined exactly.
   const teams = new Map<string, Record<string, number>>();

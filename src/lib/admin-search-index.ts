@@ -101,6 +101,7 @@ export const ADMIN_SEARCH_INDEX: AdminSearchEntry[] = [
   { id: "trade-list-import", title: "Import a trade list", area: "Leagues › League History", description: "Paste a list of trades to back-fill.", keywords: ["import trades", "paste trades", "backfill trades"], to: "/admin/league-history", find: "Import a trade list" },
 
   /* ------------------------------------------------- App health */
+  { id: "prospect-data", title: "Prospect data check", area: "App health", description: "Rookie Research Center storage: how many prospects have college stats, game logs and charting, and buttons to run the sync now.", keywords: ["prospects", "rookie research", "college stats", "draft board", "pff college", "rank history", "scouting data"], to: "/admin/prospects" },
   { id: "health", title: "Health", area: "App health", description: "Data feeds, background jobs, app errors and checks.", keywords: ["status", "is it broken", "jobs", "errors", "uptime"], to: "/admin/health" },
   { id: "scores-vs-espn", title: "Scores vs ESPN (featured league)", area: "App health › Health", description: "Nightly check that league scores match ESPN; sync ESPN scoring rules.", keywords: ["score mismatch", "scores dont match espn", "scoring rules", "scoring check"], to: "/admin/health", find: "Scores vs ESPN" },
   { id: "week-switchover", title: "Football week switchover", area: "App health › Health", description: "When the NFL fantasy week rolled over.", keywords: ["week rollover", "tuesday rollover", "current week"], to: "/admin/health", find: "Football week switchover" },
