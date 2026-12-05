@@ -12,7 +12,7 @@
 export type NewsStatus = "Out" | "IR" | "Doubtful" | "Questionable" | "";
 
 const NEGATED = /\b(not|n't|never|avoid(?:s|ed)?|escape(?:s|d)?|dodge(?:s|d)?|won't need|no longer)\b[^.;:!?]{0,24}\b(ruled out|miss(?:es|ing)?|out|ir|injured reserve|doubtful|questionable)\b/i;
-const IR = /\b(placed on|moved to|lands? on|landed on|goes on|going on|heads? to|headed to|sent to|to)\s+(the\s+)?(injured reserve|ir)\b|\bseason[- ]ending\b|\bout for the (rest of the )?season\b/i;
+const IR = /\bplac(?:e|es|ing)\b[^.;,:]{0,40}\bon\s+(the\s+)?(injured reserve|ir)\b|\b(placed on|moved to|lands? on|landed on|goes on|going on|heads? to|headed to|sent to|to)\s+(the\s+)?(injured reserve|ir)\b|\bseason[- ]ending\b|\bout for the (rest of the )?season\b/i;
 const OUT = /\bruled out\b|\b(will not|won't|will miss|to miss|is set to miss|expected to miss|out)\s+(play|suit up|dress|sunday|monday|thursday|saturday|week \d+|vs\.?|against|this week|tonight|the game)\b|\bis out (for|vs\.?|against|this|indefinitely)\b|\bdeclared inactive\b|\binactive\b|\bout indefinitely\b|\b(will not|won't) have\b|\bwill (sit|sit out|be sidelined)\b|\bsitting out\b|\bmissing (his |their )?(first |second |third |fourth |fifth |\d+(st|nd|rd|th) )?(straight |consecutive )?games?\b|\bout (sunday|monday|thursday|saturday) night\b/i;
 const DOUBTFUL = /\b(listed|is|as|now)\s+doubtful\b|\bdoubtful (for|vs\.?|against|to play|sunday|monday|thursday)\b/i;
 const QUESTIONABLE = /\b(listed|is|as|now)\s+questionable\b|\bquestionable (for|vs\.?|against|to play|sunday|monday|thursday)\b/i;
