@@ -87,7 +87,7 @@ export function TaxiButton({ board, onOpen }: { board: Board | undefined; onOpen
 }
 
 /** The taxi squad as a section of the team, right under the bench and IR. */
-export function TaxiSquadSection({ board, onOpen }: { board: Board | undefined; onOpen: () => void }) {
+export function TaxiSquadSection({ board, onOpen, weekLive }: { board: Board | undefined; onOpen: () => void; /** Each taxi player's numbers for the week on screen (from the team's week); the board's own are this week's. */ weekLive?: Record<string, NonNullable<WeekLive>> | undefined }) {
   if (!board?.enabled) return null;
   return (
     <section className="overflow-hidden rounded-2xl border border-dynasty/30 bg-card">
@@ -113,10 +113,10 @@ export function TaxiSquadSection({ board, onOpen }: { board: Board | undefined; 
                   <span className="block truncate text-[11px] text-muted-foreground">
                     {p.position} · {p.nflTeam || "FA"} · <span className={VERDICT[p.grade.verdict].tone}>{VERDICT[p.grade.verdict].label}</span>
                   </span>
-                  <WeekLine live={p.live} />
+                  <WeekLine live={weekLive?.[p.playerId] ?? p.live} />
                 </span>
                 <span className="flex items-center gap-2">
-                  <WeekPoints live={p.live} />
+                  <WeekPoints live={weekLive?.[p.playerId] ?? p.live} />
                   <TaxiGradeBadge grade={p.grade} size="sm" />
                 </span>
               </button>

@@ -2859,3 +2859,7 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 ## Dec 4, 2026 — Trade offer card: gets and sends per team
 - `src/components/trade/offers-tab.tsx` `TradeCard`: one block per team, yours first, "get" and "send" columns, wrapped names, waiting-on line for 3/4-team deals.
 
+## Dec 5, 2026 — My Team: playoff weeks, taxi projections by week, faster team switching
+- `src/lib/lineup.server.ts` (`leagueLastWeek`, `getTeamMatchup` clamp, `taxiWeek` in `getTeamWeek`), `src/lib/engine.functions.ts` (week info through the playoffs).
+- `src/components/league/my-team/taxi-squad.tsx` (`weekLive`), `src/routes/_league/roster.tsx` (taxi week numbers, background preload of other teams).
+

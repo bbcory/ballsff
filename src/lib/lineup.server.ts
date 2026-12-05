@@ -126,6 +126,22 @@ export async function leagueWeeks(leagueId: string) {
   return Math.min(17, Math.max(4, sched.regular_season_weeks ?? 14));
 }
 
+/**
+ * The last week a league plays, playoffs included (leagueWeeks is the regular season only).
+ * This is how far My Team, Scores and the home matchup can go: before Dec 5, 2026 they
+ * stopped at the last regular-season week, so nobody could open a playoff week.
+ */
+export async function leagueLastWeek(leagueId: string) {
+  const regular = await leagueWeeks(leagueId);
+  if (regular >= 19) return regular;
+  const db = await admin();
+  const { data } = await db.from("league_settings").select("schedule_json").eq("league_id", leagueId).maybeSingle();
+  const sched = (data?.schedule_json ?? {}) as { playoff_weeks?: number[] };
+  // Same default as playoffs.server playoffConfig: three weeks after the regular season.
+  const playoff = Array.isArray(sched.playoff_weeks) && sched.playoff_weeks.length ? sched.playoff_weeks.map(Number).filter((w) => Number.isFinite(w)) : [regular + 1, regular + 2, regular + 3];
+  return Math.min(18, Math.max(regular, ...playoff));
+}
+
 const formatMemo = new Map<string, { at: number; value: Promise<string> }>();
 /** A league's format, cached a minute (it never changes for a league, except at creation). */
 export function leagueFormatOf(leagueId: string): Promise<string> {
@@ -775,10 +791,20 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
 
   const starters = filled.filter((s) => s.slot !== "BN" && s.slot !== "IR");
   const assigned = new Set(filled.map((s) => s.player?.id).filter(Boolean) as string[]);
+  // Taxi players aren't in the lineup, but their numbers for THIS week (the one on screen, past
+  // or future) ride along so the taxi section shows the same week as everyone else.
+  const taxiWeek: Record<string, { points: number; projected: number; statLine: string; gameStatus: "pre" | "in" | "post" | "bye"; opponent: string; kickoff: string | null; gameLabel: string }> = {};
+  for (const w of everyone) {
+    if (!taxi.has(w.id) || w.departed) continue;
+    const clock = `${(w.period ?? 1) > 4 ? "OT" : `Q${w.period || 1}`}${w.clock ? ` ${w.clock}` : ""}`;
+    const gameLabel = w.gameStatus === "bye" ? "Bye" : w.gameStatus === "post" ? `Final${w.gameScore ? ` ${w.gameScore}` : ""}` : w.gameStatus === "in" ? (w.gameScore ? `${w.gameScore} · ${clock}` : clock) : w.opponent ? `${w.opponent}${w.kickoff ? ` · ${new Date(w.kickoff).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })}` : ""}` : "";
+    taxiWeek[w.id] = { points: w.points, projected: w.liveProjected ?? w.projected, statLine: w.statLine, gameStatus: w.gameStatus, opponent: w.opponent, kickoff: w.kickoff, gameLabel };
+  }
 
   return {
     week,
     season,
+    taxiWeek,
     live: live.live,
     gameWindow: live.window,
     liveStale: live.stale,
@@ -1361,7 +1387,8 @@ export async function getTeamMatchup(leagueId: string, myTeamId: string | null, 
   const db = await admin();
   const { season, week: nowWeek } = await leagueNow(leagueId);
   const weeks = await leagueWeeks(leagueId);
-  const week = Math.min(weekArg ?? nowWeek, weeks);
+  // Through the playoffs: a playoff week shows its own game, not the last regular-season one.
+  const week = Math.min(weekArg ?? nowWeek, await leagueLastWeek(leagueId));
 
   const myTeam = myTeamId ? { id: myTeamId } : null;
 

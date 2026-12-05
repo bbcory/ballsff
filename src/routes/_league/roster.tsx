@@ -48,6 +48,7 @@ import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
 import { MyPlayoffOddsCard } from "@/components/league/playoff-odds";
 import { TaxiButton, TaxiSheet, TaxiSquadSection, useTaxiBoard, useTaxiMoves } from "@/components/league/my-team/taxi-squad";
+import { taxiBoardQuery } from "@/lib/dynasty-queries";
 import {
   leagueBundleQuery,
   leagueSettingsQuery,
@@ -194,6 +195,31 @@ function MyTeamPage() {
       void qc.prefetchQuery({ ...teamWeekQuery(activeLeagueId, teamId, w), staleTime: 60_000 });
     }
   }, [teamWeekReady, activeLeagueId, teamId, week, firstWeek, totalWeeks, qc]);
+  // Load the other teams for this week in the background, so flipping between teams doesn't wait:
+  // the two next to this one first, then the rest a beat apart. Once per league + week + starting team.
+  const teamIdsKey = leagueTeams.map((t) => t.id).join(",");
+  const warmedTeams = useRef("");
+  useEffect(() => {
+    if (!teamWeekReady || !activeLeagueId || !teamId || !week || leagueTeams.length < 2 || leagueTeams.length > 16) return;
+    const key = `${activeLeagueId}:${week}`;
+    if (warmedTeams.current === key) return;
+    warmedTeams.current = key;
+    const at = Math.max(0, leagueTeams.findIndex((t) => t.id === teamId));
+    // Nearest first, alternating right and left.
+    const order: string[] = [];
+    for (let d = 1; d < leagueTeams.length; d++) {
+      const id = leagueTeams[(at + (d % 2 ? (d + 1) / 2 : -d / 2) + leagueTeams.length * 2) % leagueTeams.length]!.id;
+      if (id !== teamId && !order.includes(id)) order.push(id);
+    }
+    const dynastyTaxi = sport === "nfl" && activeLeague?.isDynasty !== false;
+    const timers = order.map((id, i) => window.setTimeout(() => {
+      if (document.visibilityState !== "visible") return;
+      void qc.prefetchQuery({ ...teamWeekQuery(activeLeagueId, id, week), staleTime: 60_000 });
+      if (dynastyTaxi && i < 2) { const tq = taxiBoardQuery(activeLeagueId, id, true); void qc.prefetchQuery({ queryKey: tq.queryKey, queryFn: tq.queryFn!, staleTime: 60_000 }); }
+    }, i < 2 ? 150 : 600 + i * 350));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teamWeekReady, activeLeagueId, week, teamIdsKey, qc]);
   const rosterNews = useQuery(breakingNewsQuery(30, sport));
   const watch = useQuery(leagueWatchlistQuery(activeLeagueId));
   const leagueRules = useQuery(leagueSettingsQuery(activeLeagueId));
@@ -868,7 +894,7 @@ function MyTeamPage() {
       )}
 
       {/* Taxi squad sits with the roster, right under the bench and IR, for any team you look at. */}
-      <TaxiSquadSection board={taxiBoard} onOpen={() => setTaxiOpen(true)} />
+      <TaxiSquadSection board={taxiBoard} onOpen={() => setTaxiOpen(true)} weekLive={(data as { taxiWeek?: Record<string, { points: number; projected: number; statLine: string; gameStatus: "pre" | "in" | "post" | "bye"; opponent: string; kickoff: string | null; gameLabel: string }> } | undefined)?.taxiWeek} />
 
       {sport !== "nfl" && !weeklyLock && teamId === myTeamId && activeLeagueId && myTeamId && week === currentWeek ? <HoopsStreams leagueId={activeLeagueId} teamId={myTeamId} sport={sport} canEdit /> : null}
 
