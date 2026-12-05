@@ -751,6 +751,7 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
     const changed = after.filter((a, i) => a.playerId !== before[i]!.playerId);
     if (changed.length) {
       await Promise.all(changed.map((c) => db.from("lineup_slots").update({ player_id: c.playerId }).eq("id", c.id)));
+      await import("./lineup-log.server").then((m) => m.logLineupChange({ leagueId, teamId, week, by: null, source: "auto", before: before.map((b) => ({ slot: b.slot, playerId: b.playerId })), after: after.map((b) => ({ slot: b.slot, playerId: b.playerId })) })).catch(() => undefined);
       for (const c of changed) {
         const s = filled.find((f) => f.slotId === c.id)!;
         s.player = c.playerId ? byId.get(c.playerId) ?? null : null;
@@ -878,7 +879,7 @@ export async function saveLineup(
   teamId: string,
   week: number,
   assignments: { slotId: string; playerId: string | null }[],
-  opts: { override?: boolean; userId?: string } = {},
+  opts: { override?: boolean; userId?: string; /** How this save came about, for the commissioner's change log. */ source?: import("./lineup-log").LineupSource; /** Who to name in the log when the save itself isn't stamped as theirs (a commissioner's best-lineup run). */ actorId?: string } = {},
 ) {
   const db = await admin();
   // The checks don't depend on each other, so they run together: a save is a handful of lookups and ONE write.
@@ -953,6 +954,14 @@ export async function saveLineup(
         { onConflict: "id" },
       );
     if (error) throw new Error("Your lineup didn't save. Try again.");
+    // The commissioner's change log: who moved whom, and how (lineup-log.ts). Never blocks the save.
+    const next = new Map(assignments.map((a) => [a.slotId, a.playerId ?? null]));
+    await import("./lineup-log.server").then((m) => m.logLineupChange({
+      leagueId, teamId, week, by: opts.userId ?? opts.actorId ?? null,
+      source: opts.source ?? (opts.override ? "commissioner" : opts.userId ? "manager" : "best"),
+      before: (slotRows ?? []).map((r) => ({ slot: r.slot_type, playerId: r.player_id })),
+      after: (slotRows ?? []).map((r) => ({ slot: r.slot_type, playerId: next.has(r.id) ? next.get(r.id)! : r.player_id })),
+    })).catch(() => undefined);
   }
   // Who saved it (0267): a person's save marks the lineup as set; commissioner auto-sets pass no userId.
   const now = new Date().toISOString();

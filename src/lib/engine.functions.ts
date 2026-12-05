@@ -1778,6 +1778,19 @@ async function playoffWeekMeta(leagueId: string): Promise<{ first?: number; labe
   return { first: 19, labels: { ...PLAYOFF_WEEK_NAME } };
 }
 
+/** Commissioner or site admin: every lineup change in the league (who moved whom, and how). Football. */
+export const getLineupLog = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; week?: number | undefined; teamId?: string | undefined }) => ({
+    leagueId: String(d?.leagueId ?? "").slice(0, 40),
+    week: Number(d?.week) >= 1 && Number(d?.week) <= 30 ? Math.round(Number(d.week)) : undefined,
+    teamId: d?.teamId ? String(d.teamId).slice(0, 40) : undefined,
+  }))
+  .handler(async ({ data, context }) => {
+    await assertCommish(data.leagueId, context.userId, context.supabase);
+    return (await import("./lineup-log.server")).lineupLog(data.leagueId, { week: data.week, teamId: data.teamId });
+  });
+
 /** Commissioner: every team's lineup this week (who set it, projected vs best, problems). Football. */
 export const getCommishLineups = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

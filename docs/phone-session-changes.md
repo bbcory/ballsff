@@ -2845,3 +2845,7 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - Dynasty: `scouting.ts` / `scouting.server.ts` rookie id, `prospects.ts` `espnId`, `prospect-tools.ts` `leagueFit` / `myLeaguePicks`, `prospect-tools.tsx` `LeagueCard` / `LeagueHome`.
 - Grade test: `pff.server.ts` `fetchCollegeWeek`, `prospect-backtest.ts` (+ test), `prospect-backtest.server.ts`, admin page section.
 
+## Dec 4, 2026 — Lineup change log (commissioner)
+- `src/lib/lineup-log.ts` (+ `tests/lineup-log.test.ts`), `src/lib/lineup-log.server.ts`; logging in `lineup.server.ts` `saveLineup` and the empty-starter fill; sources passed from `lineup-commish.server.ts`, `espn-roster-sync.server.ts`, `baller.functions.ts`; `engine.functions.ts` `getLineupLog`.
+- Screen: "Lineup changes" in `src/components/league/commish-lineups.tsx`. No migration.
+

@@ -389,7 +389,7 @@ export async function mirrorEspnLineups(leagueId: string, plan: RosterSyncPlan) 
         team.teamId,
         week,
         slots.map((s) => ({ slotId: s.id, playerId: s.player })),
-        { override: true },
+        { override: true, source: "espn" },
       );
       updated += 1;
     } catch {

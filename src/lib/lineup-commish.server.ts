@@ -190,7 +190,7 @@ export async function setBestLineups(leagueId: string, target: { teamIds: string
     if (!plan.changed) return { teamId, name, changed: 0, gain: 0 };
     try {
       // No userId: a commissioner auto-set never counts as the manager setting the lineup.
-      await lu.saveLineup(leagueId, teamId, week, plan.after.map((a) => ({ slotId: a.id, playerId: a.playerId })), {});
+      await lu.saveLineup(leagueId, teamId, week, plan.after.map((a) => ({ slotId: a.id, playerId: a.playerId })), { source: "best", actorId });
       return { teamId, name, changed: plan.changed, gain: Math.round((plan.best - plan.projected) * 10) / 10 };
     } catch (e) {
       return { teamId, name, changed: 0, gain: 0, error: e instanceof Error ? e.message : "Couldn't save." };

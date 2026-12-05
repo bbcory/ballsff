@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, ChevronDown, Eye, Loader2, Pencil, UserX, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { askConfirm } from "@/components/confirm-host";
-import { commishSetBestLineups, getCommishLineups, getLineupWatch } from "@/lib/engine.functions";
+import { commishSetBestLineups, getCommishLineups, getLineupLog, getLineupWatch } from "@/lib/engine.functions";
 import { useEffect, useState } from "react";
 import { useActiveLeague } from "@/lib/active-league";
 import { invalidateLineup } from "@/lib/engine-queries";
@@ -137,6 +137,7 @@ export function CommishLineupsPanel() {
           );
         })}
       </div>
+      <LineupChanges leagueId={leagueId} week={data.week} />
       <LineupWatch leagueId={leagueId} />
       <p className="px-1 text-[10px] text-muted-foreground">"Best lineup" uses the same rules as the button on My Team: highest projections start, players who are out, doubtful or on bye sit, and anyone whose game started or who's on IR stays put. It doesn't count as the manager setting the lineup.</p>
     </div>
@@ -189,3 +190,58 @@ function LineupWatch({ leagueId }: { leagueId: string }) {
     </section>
   );
 }
+
+const SOURCE_CLS: Record<string, string> = { manager: "text-success", baller: "text-success", commissioner: "text-primary", best: "text-primary", espn: "text-warning", auto: "text-muted-foreground" };
+const logTime = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+/**
+ * Every lineup change in the league: who moved whom, when, and how (a manager, a
+ * commissioner edit, the best-lineup button, the ESPN sync, or an automatic fill).
+ * Commissioners and the site admin only. Starts with this week; any team, any week.
+ */
+function LineupChanges({ leagueId, week }: { leagueId: string; week: number }) {
+  const [teamId, setTeamId] = useState<string | undefined>(undefined);
+  const [allWeeks, setAllWeeks] = useState(false);
+  const q = useQuery({
+    queryKey: ["engine", "lineup-log", leagueId, allWeeks ? "all" : week, teamId ?? "all"],
+    queryFn: () => getLineupLog({ data: { leagueId, week: allWeeks ? undefined : week, teamId } }),
+    staleTime: 20_000,
+  });
+  const chip = (on: boolean) => `h-8 shrink-0 rounded-full border px-3 text-xs font-bold ${on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`;
+  const rows = q.data?.rows ?? [];
+  return (
+    <section className="panel space-y-3 p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl">Lineup changes</h2>
+          <p className="text-xs text-muted-foreground">Every time a lineup changed: who did it, when, and which players moved. Only commissioners see this.</p>
+        </div>
+        <Button variant="outline" size="sm" disabled={q.isFetching} onClick={() => void q.refetch()}>{q.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : "Refresh"}</Button>
+      </div>
+      <div className="flex gap-1.5">
+        <button type="button" className={chip(!allWeeks)} onClick={() => setAllWeeks(false)}>Week {week}</button>
+        <button type="button" className={chip(allWeeks)} onClick={() => setAllWeeks(true)}>All weeks</button>
+      </div>
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1" data-no-pull>
+        <button type="button" className={chip(!teamId)} onClick={() => setTeamId(undefined)}>Every team</button>
+        {(q.data?.teams ?? []).map((t) => <button key={t.id} type="button" className={chip(teamId === t.id)} onClick={() => setTeamId(t.id)}>{t.name}</button>)}
+      </div>
+      {q.isLoading && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading changes…</p>}
+      {q.error && <p className="text-sm text-destructive">{(q.error as Error).message}</p>}
+      {!q.isLoading && !q.error && rows.length === 0 && <p className="text-sm text-muted-foreground">No changes recorded {allWeeks ? "yet" : `for week ${week} yet`}. Changes are recorded from Dec 4, 2026 on; anything before that isn't here.</p>}
+      <div className="divide-y divide-border/60">
+        {rows.map((r, i) => (
+          <div key={`${r.at}-${r.teamId}-${i}`} className="py-2.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="min-w-0 truncate text-sm font-bold">{r.team}{allWeeks ? <span className="font-normal text-muted-foreground"> · week {r.week}</span> : null}</p>
+              <p className="num shrink-0 text-[11px] text-muted-foreground">{logTime(r.at)}</p>
+            </div>
+            <p className={`text-[11px] font-bold ${SOURCE_CLS[r.source] ?? "text-muted-foreground"}`}>{r.who} · {r.label}</p>
+            <ul className="mt-1 space-y-0.5 text-[13px] leading-snug">{r.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+          </div>
+        ))}
+      </div>
+      {rows.length >= 300 && <p className="text-[11px] text-muted-foreground">Showing the newest 300. Pick a team or a week to narrow it.</p>}
+    </section>
+  );
+}
+

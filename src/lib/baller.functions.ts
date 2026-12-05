@@ -299,7 +299,7 @@ export const runBallerAction = createServerFn({ method: "POST" })
           slotId: String(sl.slotId),
           playerId: sl.slotId === starter.slotId ? benchP.id : sl.slotId === benchP.slotId ? starter.id : sl.player?.id ?? null,
         }));
-        await l.saveLineup(leagueId, ctx.teamId, ctx.week, assignments, { userId: context.userId });
+        await l.saveLineup(leagueId, ctx.teamId, ctx.week, assignments, { userId: context.userId, source: "baller" });
       }
     } catch (e) {
       await db.from("baller_messages").update({ action_status: "failed" }).eq("id", msg.id);
