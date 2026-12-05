@@ -2863,3 +2863,6 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - `src/lib/lineup.server.ts` (`leagueLastWeek`, `getTeamMatchup` clamp, `taxiWeek` in `getTeamWeek`), `src/lib/engine.functions.ts` (week info through the playoffs).
 - `src/components/league/my-team/taxi-squad.tsx` (`weekLive`), `src/routes/_league/roster.tsx` (taxi week numbers, background preload of other teams).
 
+## Dec 5, 2026 — Wrong IR tag from a teammate's news
+- `src/lib/injury-news.ts` (`statusForPlayer` IR rule, `namesSomeoneElse`; tests in `tests/injury-news.test.ts`), `src/lib/news.server.ts` (`applyOfficialStatuses` clears stale headline-set tags).
+

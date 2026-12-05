@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { namedStarterFromText, newsStatusApplies, returnWeekFromText, starterCallCovers, statusForPlayer, statusFromHeadline } from "@/lib/injury-news";
+import { namesSomeoneElse, namedStarterFromText, newsStatusApplies, returnWeekFromText, starterCallCovers, statusForPlayer, statusFromHeadline } from "@/lib/injury-news";
 
 describe("status from a headline", () => {
   it.each([
@@ -65,6 +65,21 @@ describe("one player's status from an item naming several", () => {
     expect(statusForPlayer("Raiders' Brock Bowers: Missing first game of career", "Bowers (knee) is inactive for Sunday's game against the Colts.", "Brock Bowers", true)).toBe("Out");
     expect(statusForPlayer("Raiders will not have Brock Bowers on Sunday", "", "Brock Bowers", true)).toBe("Out");
     expect(statusForPlayer("Browns' Denzel Boston: Inactive Sunday night", "", "Denzel Boston", true)).toBe("Out");
+  });
+  it("another player's IR never lands on the teammate named with him", () => {
+    // Dec 5, 2026: Gainwell went on IR; the stories named Bucky Irving as the next man up.
+    expect(statusForPlayer("Buccaneers place Kenny Gainwell on injured reserve", "His absence puts more responsibility on running backs Bucky Irving and Sean Tucker.", "Bucky Irving", true)).toBeNull();
+    expect(statusForPlayer("Buccaneers Place Kenneth Gainwell on Injured Reserve", "Gainwell's shoulder injury forces a depth reshuffle behind emerging starter Bucky Irving.", "Bucky Irving", true)).toBeNull();
+    expect(statusForPlayer("Kenny Gainwell placed on IR, Bucky Irving to start", "", "Bucky Irving", true)).toBeNull();
+    expect(statusForPlayer("Bucky Irving to carry the load, Kenny Gainwell placed on IR", "", "Bucky Irving", false)).toBeNull();
+    expect(statusForPlayer("Bucky Irving to start with Kenny Gainwell placed on IR", "", "Bucky Irving", true)).toBeNull();
+    // Said about him, it still counts.
+    expect(statusForPlayer("Buccaneers' Kenny Gainwell: Placed on IR", "", "Kenny Gainwell", true)).toBe("IR");
+    expect(statusForPlayer("Buccaneers place Kenny Gainwell on injured reserve", "", "Kenny Gainwell", true)).toBe("IR");
+    expect(statusForPlayer("Kenny Gainwell placed on IR, Bucky Irving to start", "", "Kenny Gainwell", false)).toBe("IR");
+    expect(namesSomeoneElse("Raiders will not have Brock Bowers on Sunday", "Brock Bowers")).toBe(false);
+    expect(namesSomeoneElse("Tampa Bay rules out Bucky Irving", "Bucky Irving")).toBe(false);
+    expect(namesSomeoneElse("Todd Bowles said Bucky Irving will play", "Bucky Irving")).toBe(true);
   });
   it("leaves other players alone", () => {
     expect(statusForPlayer("Ladd McConkey active, Brock Bowers inactive", "", "Justin Herbert", false)).toBeNull();

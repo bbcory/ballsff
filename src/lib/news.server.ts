@@ -331,6 +331,23 @@ async function applyOfficialStatuses(db: Db) {
     if (n) { delete news[id]; newsChanged = true; }
     writes.set(id, s.code);
   }
+  if (complete) {
+    // A tag we set from a headline, a day or more ago, for a player the full official report
+    // doesn't list: the headline was wrong or he is fine again. Clear it (only if nobody changed
+    // it since) and stop holding it. Before Dec 5, 2026 nothing ever undid a wrong headline read
+    // for a healthy player; it was put back after every player sync for four days.
+    const stale = Object.entries(news).filter(([id, n]) => !statuses.has(id) && Date.now() - Date.parse(n.at) > 24 * 3600_000);
+    for (let i = 0; i < stale.length; i += 300) {
+      const part = stale.slice(i, i + 300);
+      const { data } = await db.from("nfl_players").select("id, injury_status").in("id", part.map(([id]) => id));
+      const cur = new Map((data ?? []).map((r) => [r.id, r.injury_status ?? ""]));
+      for (const [id, n] of part) {
+        if (cur.get(id) === n.code && n.code !== "") writes.set(id, "");
+        delete news[id];
+        newsChanged = true;
+      }
+    }
+  }
   if (newsChanged) await saveNewsStatuses(db, news);
   if (complete) {
     const gone = Object.keys(previous).filter((id) => !statuses.has(id) && previous[id] && !news[id]);

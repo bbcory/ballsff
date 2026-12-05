@@ -61,6 +61,29 @@ const SUFFIX = /^(jr|sr|ii|iii|iv|v)$/;
  * status from there to the end of that sentence. `only` = the item is about him alone, so his
  * last name is enough in the summary and the whole headline still counts.
  */
+/** Capitalized pairs that aren't a person. */
+const NOT_A_NAME = new Set(["injured", "reserve", "tampa", "bay", "green", "new", "york", "england", "orleans", "los", "angeles", "las", "vegas", "san", "francisco", "kansas", "city", "week", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "night", "football", "super", "bowl", "pro", "head", "coach", "the"]);
+/**
+ * Does this text name a person other than him? Two capitalized words in a row that aren't
+ * part of his name or a place/day. A headline in Title Case can't be read this way, so it
+ * answers no (the stricter IR rule below still protects that case).
+ */
+export function namesSomeoneElse(text: string, name: string): boolean {
+  const own = new Set(plain(name).split(" "));
+  const words = text.replace(/[^A-Za-z'’\s-]/g, " ").split(/\s+/).filter(Boolean).map((w) => w.replace(/['’]s?$/, ""));
+  const cap = (w: string) => /^[A-Z][a-z'’-]+$/.test(w);
+  const long = words.filter((w) => w.length > 3);
+  if (long.length >= 4 && long.filter(cap).length / long.length > 0.7) return false;
+  for (let i = 0; i + 1 < words.length; i++) {
+    const a = words[i]!, b = words[i + 1]!;
+    if (!cap(a) || !cap(b)) continue;
+    const la = plain(a), lb = plain(b);
+    if (own.has(la) || own.has(lb) || NOT_A_NAME.has(la) || NOT_A_NAME.has(lb)) continue;
+    return true;
+  }
+  return false;
+}
+
 export function statusForPlayer(headline: string, summary: string, name: string, only: boolean): NewsStatus | null {
   const full = plain(name);
   if (!full) return null;
@@ -78,19 +101,28 @@ export function statusForPlayer(headline: string, summary: string, name: string,
       const clauses = sentence.split(/,\s+|:\s+|\s+(?:and|but|while|as)\s+/i);
       const at = clauses.findIndex((c) => names(c, allowLast));
       if (at < 0) continue;
-      for (const c of clauses.slice(at)) {
-        // Stop at the next named player who isn't him (his own status ended at the clause before).
+      for (const [k, c] of clauses.slice(at).entries()) {
         const st = statusFromHeadline(c);
-        if (st !== null) return st;
+        if (st === null) continue;
+        // IR is a season-level tag and sticks, so it has to be said about HIM: in the clause that
+        // names him, with nobody else named in it. Dec 5, 2026: Bucky Irving showed IR after the
+        // Buccaneers put Kenneth Gainwell on IR and the stories named Irving as the next man up.
+        // ("Buccaneers' Kenny Gainwell: Placed on IR" is his own report: what follows his colon is about him.)
+        const colon = sentence.indexOf(": ");
+        const hisReport = colon > 0 && names(sentence.slice(0, colon), allowLast) && sentence.indexOf(c) > colon;
+        if (st === "IR" && ((k > 0 && !hisReport) || namesSomeoneElse(c, name))) return null;
+        return st;
       }
     }
     return null;
   };
   const fromHeadline = read(headline, only, 2);
   if (fromHeadline !== null) return fromHeadline;
-  if (only) {
+  // The whole headline counts for an item about him alone, but never for IR (see above), and
+  // not when the headline is about someone else by name.
+  if (only && !namesSomeoneElse(headline, name)) {
     const whole = statusFromHeadline(headline);
-    if (whole !== null) return whole;
+    if (whole !== null && whole !== "IR") return whole;
   }
   return read(summary, only, 3);
 }
