@@ -2849,3 +2849,6 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - `src/lib/lineup-log.ts` (+ `tests/lineup-log.test.ts`), `src/lib/lineup-log.server.ts`; logging in `lineup.server.ts` `saveLineup` and the empty-starter fill; sources passed from `lineup-commish.server.ts`, `espn-roster-sync.server.ts`, `baller.functions.ts`; `engine.functions.ts` `getLineupLog`.
 - Screen: "Lineup changes" in `src/components/league/commish-lineups.tsx`. No migration.
 
+## Dec 4, 2026 — Trade offer card: gets and sends per team
+- `src/components/trade/offers-tab.tsx` `TradeCard`: one block per team, yours first, "get" and "send" columns, wrapped names, waiting-on line for 3/4-team deals.
+

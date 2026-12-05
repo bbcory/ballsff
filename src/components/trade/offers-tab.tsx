@@ -144,7 +144,7 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
     if ((action === "veto" || action === "reject") && trade) {
       const ok = await askConfirm({
         title: action === "veto" ? "Veto this trade?" : "Reject this offer?",
-        description: action === "veto" ? "Every team in the deal is told it was vetoed." : "The other team is told you turned it down.",
+        description: action === "veto" ? "Every team in the deal is told it was vetoed." : trade.parties.length > 2 ? "The whole offer is off for every team in it, and they are told you turned it down." : "The other team is told you turned it down.",
         confirmLabel: action === "veto" ? "Veto" : "Reject",
         destructive: true,
       });
@@ -197,7 +197,7 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
 
   const openCard = (t: TradeRow) => {
               if (t.hidden) return <HiddenOffer key={t.id} trade={t} teamName={teamName} />;
-              const iSent = t.fromTeamId === myTeamId;
+              const iSent = proposer(t) === myTeamId;
               const iReceived = needsMe(t);
               const inDeal = t.parties.some((p) => p.teamId === myTeamId);
               const commishInDeal = isCommish && inDeal;
@@ -213,7 +213,7 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
                 });
               };
               return (
-                <TradeCard key={t.id} leagueId={leagueId} trade={t} teamName={teamName} teamAbbr={teamAbbr} highlight={iReceived} byPlayer={byPlayer} maxValue={maxValue}>
+                <TradeCard key={t.id} leagueId={leagueId} trade={t} teamName={teamName} teamAbbr={teamAbbr} myTeamId={myTeamId} highlight={iReceived} byPlayer={byPlayer} maxValue={maxValue}>
                   <div className="flex flex-wrap gap-2">
                     {t.status === "pending" && iReceived && (
                       <>
@@ -229,6 +229,9 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
                           <X className="mr-1 h-3.5 w-3.5" /> Reject
                         </Button>
                       </>
+                    )}
+                    {t.status === "pending" && inDeal && !iSent && !iReceived && (
+                      <span className="self-center text-[11px] text-muted-foreground">You accepted. It goes ahead when every team has.</span>
                     )}
                     {t.status === "pending" && iSent && (
                       <Button size="sm" variant="outline" disabled={busy} onClick={() => act(t.id, "cancel")}>
@@ -325,7 +328,7 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
             {g.deals.map((t) => (t.hidden
               ? <HiddenOffer key={t.id} trade={t} teamName={teamName} />
               : g.key === "done" || g.key === "closed"
-              ? <TradeCard key={t.id} leagueId={leagueId} trade={t} teamName={teamName} teamAbbr={teamAbbr} byPlayer={byPlayer} maxValue={maxValue} />
+              ? <TradeCard key={t.id} leagueId={leagueId} trade={t} teamName={teamName} teamAbbr={teamAbbr} myTeamId={myTeamId} byPlayer={byPlayer} maxValue={maxValue} />
               : openCard(t)))}
           </div>
         );
@@ -410,8 +413,11 @@ function TradeCard({
   byPlayer,
   maxValue,
   leagueId,
+  myTeamId,
 }: {
   leagueId?: string | undefined;
+  /** The viewer's team, so the card can lead with "You get / You send". */
+  myTeamId?: string | null | undefined;
   trade: TradeRow;
   teamName: (id: string | null) => string;
   teamAbbr: (id: string | null) => string;
@@ -422,6 +428,9 @@ function TradeCard({
 }) {
   const teamIds = trade.parties.length ? trade.parties.map((p) => p.teamId) : [trade.fromTeamId, trade.toTeamId];
   const multi = teamIds.length > 2;
+  const inDeal = Boolean(myTeamId) && teamIds.includes(myTeamId!);
+  // Your own team first, then the rest in the deal's order.
+  const order = inDeal ? [myTeamId!, ...teamIds.filter((t) => t !== myTeamId)] : teamIds;
   // Each side's haul as one league-relative Value Grade (current values; settled trades show today's values).
   // Players at today's board value; picks at their pick value (same units), so picks count too.
   const itemValue = (i: TradeRow["items"][number]) => (i.playerId ? byPlayer.get(i.playerId)?.value ?? 0 : i.pickValue ?? 0);
@@ -436,8 +445,8 @@ function TradeCard({
   return (
     <article className={`panel p-4 ${highlight ? "ring-2 ring-primary" : ""}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-bold">{teamIds.map(teamAbbr).join(" ↔ ")}</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className={multi ? "min-w-0 break-words font-bold leading-tight" : "truncate font-bold"}>{teamIds.map(teamAbbr).join(" ↔ ")}</span>
           {multi && <span className="rounded-full bg-dynasty/15 px-2 py-0.5 text-[10px] font-bold uppercase text-dynasty">{teamIds.length}-team</span>}
           <StatusPill status={trade.status} />
         </div>
@@ -489,48 +498,68 @@ function TradeCard({
         {trade.resolvedAt && !["pending", "in_review", "executing"].includes(trade.status) ? ` · ${trade.status === "executed" ? "completed" : "closed"} ${sentAt(trade.resolvedAt)}` : ""}
       </p>
       {highlight && <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-primary">Waiting on your answer</p>}
-      <div className={`grid gap-2 ${multi ? "grid-cols-2" : "sm:grid-cols-2"}`}>
-        {teamIds.map((teamId) => {
-          const received = trade.items.filter((i) => i.toTeamId === teamId);
+      {multi && trade.status === "pending" && (() => {
+        const waiting = trade.parties.filter((p) => !p.acceptedAt).map((p) => (p.teamId === myTeamId ? "you" : teamName(p.teamId)));
+        return <p className="mb-2 text-[12px] text-muted-foreground">{waiting.length ? <>Every team has to accept. Waiting on <span className="font-semibold text-foreground">{waiting.join(", ")}</span>.</> : "Every team has accepted."}</p>;
+      })()}
+      {/* One block per team, your own first, each with what it gets and what it sends. Names wrap, never cut off. */}
+      <div className="space-y-2">
+        {order.map((teamId) => {
+          const mine = teamId === myTeamId;
           const party = trade.parties.find((p) => p.teamId === teamId);
-          return (
-            <div key={teamId} className="rounded-lg border border-border bg-surface-2 p-2.5">
-              <div className="mb-1 flex items-center justify-between gap-1">
-                <p className="truncate text-[11px] font-semibold uppercase tracking-widest text-primary">{teamName(teamId)} gets</p>
-                {showValues && (() => {
-                  const v = sideValue(teamId);
-                  const g = tradeValueGrade(v, maxValue);
-                  return v > 0 ? (
-                    <span className={`num shrink-0 rounded border px-1 text-[10px] font-black ${valueGradeTone(g)}`} title="Combined Value Grade of what this side gets">
-                      {g}{v === best && values.filter((x) => x === best).length === 1 ? " ▲" : ""}
+          // In a two-team deal the other side is the mirror of yours: its name, grade and answer are enough.
+          const headerOnly = !multi && inDeal && !mine;
+          const gets = trade.items.filter((i) => i.toTeamId === teamId), sends = trade.items.filter((i) => i.fromTeamId === teamId);
+          const list = (items: TradeRow["items"], dir: "from" | "to") => items.length === 0 ? <p className="text-[13px] text-muted-foreground">Nothing</p> : (
+            <ul className="space-y-1.5">
+              {items.map((i) => {
+                const hp = i.playerId ? byPlayer.get(i.playerId) : undefined;
+                const other = dir === "from" ? i.fromTeamId : i.toTeamId;
+                const sub = [i.position, i.playerId ? i.nflTeam : null, multi ? `${dir} ${other === myTeamId ? "you" : teamAbbr(other)}` : null].filter(Boolean).join(" · ");
+                return (
+                  <li key={i.id} className="flex min-w-0 items-start gap-1.5">
+                    {i.playerId ? <PlayerHead name={i.name} headshot={hp?.headshot ?? null} position={i.position} nflTeam={i.nflTeam} size={22} round /> : null}
+                    <span className="min-w-0">
+                      <span className="block break-words text-[13px] font-semibold leading-tight">{i.name}</span>
+                      {sub && <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">{sub}</span>}
                     </span>
-                  ) : null;
-                })()}
-                {trade.status === "pending" && party && (
-                  <span className={`shrink-0 text-[9px] font-bold uppercase ${party.acceptedAt ? "text-success" : "text-muted-foreground"}`}>
-                    {party.acceptedAt ? (party.isProposer ? "Proposed" : "Accepted") : "Deciding"}
-                  </span>
-                )}
+                  </li>
+                );
+              })}
+            </ul>
+          );
+          return (
+            <div key={teamId} className={`rounded-lg border p-2.5 ${mine ? "border-primary/60 bg-primary/5" : "border-border bg-surface-2"}`}>
+              <div className={`flex items-start justify-between gap-2 ${headerOnly ? "" : "mb-2"}`}>
+                <p className="min-w-0 break-words text-[13px] font-bold leading-tight">{mine ? <><span className="text-primary">You</span> <span className="font-normal text-muted-foreground">· {teamName(teamId)}</span></> : teamName(teamId)}</p>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {showValues && (() => {
+                    const v = sideValue(teamId);
+                    const g = tradeValueGrade(v, maxValue);
+                    return v > 0 ? (
+                      <span className={`num rounded border px-1 text-[10px] font-black ${valueGradeTone(g)}`} title="Combined Value Grade of what this side gets">
+                        {g}{v === best && values.filter((x) => x === best).length === 1 ? " ▲" : ""}
+                      </span>
+                    ) : null;
+                  })()}
+                  {trade.status === "pending" && party && (
+                    <span className={`text-[10px] font-bold uppercase ${party.acceptedAt ? "text-success" : "text-warning"}`}>
+                      {party.acceptedAt ? (party.isProposer ? "Proposed" : "Accepted") : "Deciding"}
+                    </span>
+                  )}
+                </span>
               </div>
-              {received.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Nothing</p>
-              ) : (
-                <ul className="space-y-1 text-[13px]">
-                  {received.map((i) => {
-                    const hp = i.playerId ? byPlayer.get(i.playerId) : undefined;
-                    return (
-                      <li key={i.id} className="flex min-w-0 items-center gap-1.5">
-                        {i.playerId ? <PlayerHead name={i.name} headshot={hp?.headshot ?? null} position={i.position} nflTeam={i.nflTeam} size={22} round /> : null}
-                        <span className="min-w-0 truncate">
-                          {i.name}{" "}
-                          <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                            {i.position}{multi ? ` · from ${teamAbbr(i.fromTeamId)}` : i.nflTeam ? ` · ${i.nflTeam}` : ""}
-                          </span>
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
+              {!headerOnly && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="min-w-0">
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-success">{mine ? "You get" : "Gets"}</p>
+                    {list(gets, "from")}
+                  </div>
+                  <div className="min-w-0 border-l border-border pl-3">
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-destructive">{mine ? "You send" : "Sends"}</p>
+                    {list(sends, "to")}
+                  </div>
+                </div>
               )}
             </div>
           );
