@@ -10379,6 +10379,66 @@ export type Database = {
           },
         ]
       }
+      prospect_reports: {
+        Row: {
+          body: NonNullable<Json>
+          facts_hash: string
+          model: string
+          prospect_id: string
+          written_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: NonNullable<Json>
+          facts_hash: string
+          model?: string
+          prospect_id: string
+          written_at?: string
+        }
+        Update: {
+          body?: NonNullable<Json>
+          facts_hash?: string
+          model?: string
+          prospect_id?: string
+          written_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospect_reports_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: true
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prospect_research: {
+        Row: {
+          body: NonNullable<Json>
+          prospect_id: string
+          researched_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: NonNullable<Json>
+          prospect_id: string
+          researched_at?: string
+        }
+        Update: {
+          body?: NonNullable<Json>
+          prospect_id?: string
+          researched_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospect_research_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: true
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prospects: {
         Row: {
           athlete_id: string | null
