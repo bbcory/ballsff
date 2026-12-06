@@ -212,7 +212,9 @@ function MyTeamPage() {
       if (id !== teamId && !order.includes(id)) order.push(id);
     }
     const dynastyTaxi = sport === "nfl" && activeLeague?.isDynasty !== false;
-    const timers = order.map((id, i) => window.setTimeout(() => {
+    // Only the team on each side. Loading every team on every visit (Dec 5) was a lot of extra
+    // server work for the whole league on a Sunday morning; don't widen this again without measuring.
+    const timers = order.slice(0, 2).map((id, i) => window.setTimeout(() => {
       if (document.visibilityState !== "visible") return;
       void qc.prefetchQuery({ ...teamWeekQuery(activeLeagueId, id, week), staleTime: 60_000 });
       if (dynastyTaxi && i < 2) { const tq = taxiBoardQuery(activeLeagueId, id, true); void qc.prefetchQuery({ queryKey: tq.queryKey, queryFn: tq.queryFn!, staleTime: 60_000 }); }

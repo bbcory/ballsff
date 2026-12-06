@@ -250,7 +250,7 @@ async function writeStatuses(db: Db, statuses: Map<string, string>, source: Stat
 
 const NEWS_KEY = "news_injury_status";
 const NEWS_TTL_MS = 4 * 86400_000;
-type NewsStatusMap = Record<string, { code: string; at: string; headline: string }>;
+type NewsStatusMap = Record<string, { code: string; at: string; headline: string; /** 2 = set under the strict IR rule (Dec 6, 2026). The undo below only looks at holds without it. */ v?: number }>;
 
 async function loadNewsStatuses(db: Db): Promise<NewsStatusMap> {
   const { data } = await db.from("site_settings").select("value").eq("key", NEWS_KEY).maybeSingle();
@@ -277,13 +277,19 @@ async function applyNewsStatuses(db: Db, items: IncomingItem[]) {
     const held = await loadNewsStatuses(db);
     const wrong = Object.entries(held).filter(([id, n]) => {
       const name = index.uniqueName.get(id);
-      return n.code === "IR" && Boolean(name) && statusFromHeadline(n.headline) === "IR" && statusForPlayer(n.headline, "", name!, true) !== "IR";
+      // ONLY holds from before the strict rule (no `v`). A hold the strict rule set itself must never
+      // be undone here: its IR may come from the summary, which isn't kept, so this check (headline
+      // only) would clear it, the next run would set it again, and every flip rebuilt the whole
+      // week's projections. That loop, once a minute, took the app down on Dec 6, 2026.
+      return !n.v && n.code === "IR" && Boolean(name) && statusFromHeadline(n.headline) === "IR" && statusForPlayer(n.headline, "", name!, true) !== "IR";
     });
     if (!wrong.length) return 0;
     const { data } = await db.from("nfl_players").select("id, injury_status").in("id", wrong.map(([id]) => id).slice(0, 300));
     const clear = new Map<string, string>();
     for (const r of data ?? []) if ((r.injury_status ?? "") === "IR") clear.set(r.id, "");
     for (const [id] of wrong) delete held[id];
+    // Everything left has now been checked once: mark it so it is never looked at again.
+    for (const n of Object.values(held)) n.v = 2;
     await saveNewsStatuses(db, held);
     const n = clear.size ? await writeStatuses(db, clear, "news") : 0;
     if (n > 0) await rebuildThisWeek();
@@ -319,7 +325,7 @@ async function applyNewsStatuses(db: Db, items: IncomingItem[]) {
     if (!newsStatusApplies(row.injury_status ?? "", f.code as never, f.headline)) continue;
     writes.set(row.id, f.code);
     heads.set(row.id, f.headline);
-    stored[row.id] = f;
+    stored[row.id] = { ...f, v: 2 };
   }
   if (!writes.size) return undone;
   await saveNewsStatuses(db, stored);
@@ -404,8 +410,25 @@ async function rebuildAfterCalls() {
   }
 }
 
-async function rebuildThisWeek() {
+const REBUILD_GAP_MS = 180_000;
+/**
+ * At most one news-triggered rebuild every three minutes, whatever asked for it. A rebuild
+ * redoes the whole week's projections; the news job runs every minute, so anything that keeps
+ * finding "changes" would otherwise stack rebuilds until the database stops answering. A
+ * skipped one is remembered and run by the next news job once the gap has passed.
+ */
+async function rebuildThisWeek(fromPending = false) {
   try {
+    const db = await admin();
+    const { data } = await db.from("site_settings").select("value").eq("key", "news_rebuild").maybeSingle();
+    const v = (data?.value ?? {}) as { at?: string; pending?: boolean };
+    const last = Date.parse(v.at ?? "") || 0;
+    if (fromPending && !v.pending) return;
+    if (Date.now() - last < REBUILD_GAP_MS) {
+      if (!v.pending) await db.from("site_settings").upsert({ key: "news_rebuild", value: { at: v.at ?? new Date().toISOString(), pending: true }, updated_at: new Date().toISOString() }, { onConflict: "key" });
+      return;
+    }
+    await db.from("site_settings").upsert({ key: "news_rebuild", value: { at: new Date().toISOString(), pending: false }, updated_at: new Date().toISOString() }, { onConflict: "key" });
     const { currentWeek } = await import("./lineup.server");
     const { rebuildProjections } = await import("./projection.server");
     const { season, week } = await currentWeek();
@@ -589,6 +612,8 @@ export async function refreshNews() {
   const db = await admin();
   const groups = await Promise.all([injuryItems(), headlineItems(), googleItems()]);
   const items = groups.flat().filter((item) => item.playerIds.length > 0);
+  // A rebuild that was held back by the three-minute gap runs now, if the gap has passed.
+  await rebuildThisWeek(true).catch(() => undefined);
   const statusesUpdated = (await applyOfficialStatuses(db).catch(() => 0)) + (await applyNewsStatuses(db, items).catch(() => 0));
   // Return weeks ("won't play until at least Week 14") and quarterbacks named the starter.
   const callsChanged = await getNameIndex()

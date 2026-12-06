@@ -94,7 +94,7 @@ function ProspectDataPage() {
 
           <section className="panel space-y-2 p-3">
             <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Grade test: past charting</p>
-            <p className="text-[11px] leading-snug text-muted-foreground">Loads college charting for 2018 to 2022 so the "how he played" part of the BB grade can be checked against real careers. It runs by itself, one week every 10 minutes (about 13 hours in all). Nothing from it is shown to members.</p>
+            <p className="text-[11px] leading-snug text-muted-foreground">Loads college charting for 2018 to 2022 so the "how he played" part of the BB grade can be checked against real careers. It only runs when you tap the button, two weeks per tap (about 40 taps in all). Nothing from it is shown to members.</p>
             {pastQ.data && (
               <p className="text-xs">
                 {pastQ.data.seasons.some((x) => x.blocked)
