@@ -252,6 +252,8 @@ export async function prospectsDaily() {
 
 /** Every 10 minutes: the daily steps once per Eastern day, then one batch of college pages. */
 export async function prospectsTick() {
+  // Nothing here is urgent: stay out of the way while NFL games are on and the app is busiest.
+  if ((await import("./busy-window")).nflBusyWindow()) return { skipped: "NFL games are on; prospect work waits." };
   const conn = await db();
   const day = rankDay();
   const { data } = await conn.from("lab_cache").select("payload").eq("key", DAILY_KEY).maybeSingle();

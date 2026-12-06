@@ -424,7 +424,9 @@ async function rebuildThisWeek(fromPending = false) {
     const v = (data?.value ?? {}) as { at?: string; pending?: boolean };
     const last = Date.parse(v.at ?? "") || 0;
     if (fromPending && !v.pending) return;
-    if (Date.now() - last < REBUILD_GAP_MS) {
+    // While games are on, a rebuild at most every ten minutes: teams that have kicked off are final anyway.
+    const gap = (await import("./busy-window")).nflBusyWindow() ? 600_000 : REBUILD_GAP_MS;
+    if (Date.now() - last < gap) {
       if (!v.pending) await db.from("site_settings").upsert({ key: "news_rebuild", value: { at: v.at ?? new Date().toISOString(), pending: true }, updated_at: new Date().toISOString() }, { onConflict: "key" });
       return;
     }
