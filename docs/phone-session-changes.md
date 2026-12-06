@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-05 — Nightly check: 12-05 changes not logged below
+
+- Already logged at the bottom of this file: My Team playoff weeks / taxi numbers by week / preloading other teams (`df47d5f`) and the wrong-IR-from-a-teammate's-news fix (`3711858`).
+- Not logged elsewhere: `1e67927` follow-up to the IR fix — headlines worded "place/places/placing X on injured reserve" are read as IR again (the first fix had broken this and failed a test). Lovable bot: `7028582` applied the pending prospect reads tables with migration `0292_apply_pending_prospect_reports_research.sql` (journal entry and `0292_snapshot.json` added, `types.ts` refreshed).
+- Review: `prospect_reports` and `prospect_research` have RLS on and are service-role only (no access for signed-in or signed-out users), like other server-only tables. Generated files were changed only by the Lovable bot; no edits to `src/routeTree.gen.ts` or `.env`. Injury headline reading still only tags the player the news item is linked to by ID; names are used only to read who a headline is about. No secrets, Node-only code, hardcoded colors, notifications outside `notify()`, auto sign-out or betting wording.
+- CI: red on `3711858` (an injury-news test for "place X on injured reserve" wording) and fixed by `1e67927` five minutes later; the latest run passes tests and the type check.
+
 ## 2026-12-04 — Nightly check: 12-04 changes not logged below
 
 - Already logged at the bottom of this file: Dynasty HQ saved copies (`8763535`), Rookie Research Center phases 1, 2 and 4 (`f22604f`, `f0e9bb9`, `2c34b35`), wider pool + written reads (`40e98d6` / `23856a7`), past classes and grade v2 (`d281a5b`), Prospects public / mock fixes / dynasty layer / grade test (`76365cc`, `c0aff11`, `af39d9a`, `35d15d5`), the commissioner lineup change log (`38a8578`) and the trade offer card (`f1506d4`).
