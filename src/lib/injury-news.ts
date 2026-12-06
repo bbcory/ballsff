@@ -226,12 +226,18 @@ export interface StarterCall { id: string; at: string; headline: string }
 
 /** Days a "named the starter" call stands on its own before the depth chart and the market must agree. */
 export const STARTER_CALL_DAYS = 10;
+/** How long before a kickoff a starter call can have been made and still be about THAT game. */
+export const STARTER_GAME_DAYS = 7;
 
-/** Does a starter call made at `at` cover a game kicking off at `kickoff`? Only the next game or two after the news. */
+/** Does a starter call made at `at` cover a game kicking off at `kickoff`? Only the next game after the news. */
 export function starterCallCovers(at: string, kickoff: string | null | undefined, now = Date.now()): boolean {
   const made = Date.parse(at);
   if (!Number.isFinite(made)) return false;
   const game = kickoff ? Date.parse(kickoff) : NaN;
   if (!Number.isFinite(game)) return now - made <= STARTER_CALL_DAYS * 86_400_000;
-  return made < game && game - made <= STARTER_CALL_DAYS * 86_400_000;
+  // One game only: the next one after the news. A call made before LAST week's game ("Mac Jones
+  // will start Sunday") is seven or more days old by this week's kickoff and no longer counts; by
+  // then the market and the depth chart say who the starter is. (Dec 6, 2026: Brock Purdy sat at a
+  // backup's 1.5 for the game he started, because the call for his one-week fill-in still stood.)
+  return made < game && game - made <= STARTER_GAME_DAYS * 86_400_000;
 }

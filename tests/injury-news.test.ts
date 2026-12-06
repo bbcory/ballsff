@@ -146,10 +146,16 @@ describe("a quarterback named the starter", () => {
   ])("not an announcement: %s", (text) => {
     expect(namedStarterFromText(text)).toBe(false);
   });
-  it("covers only the next game or two after the news", () => {
+  it("covers only the next game after the news", () => {
     const at = "2026-11-30T15:00:00Z";
     expect(starterCallCovers(at, "2026-12-06T18:00:00Z")).toBe(true);
     expect(starterCallCovers(at, "2026-12-13T18:00:00Z")).toBe(false);
     expect(starterCallCovers(at, "2026-11-29T18:00:00Z")).toBe(false); // that game was already played
+    // A fill-in named for last week's game doesn't carry over to this week's (Mac Jones, then Brock Purdy back).
+    expect(starterCallCovers("2026-11-27T20:00:00Z", "2026-11-29T21:25:00Z")).toBe(true);
+    expect(starterCallCovers("2026-11-27T20:00:00Z", "2026-12-06T18:00:00Z")).toBe(false);
+    expect(starterCallCovers("2026-11-29T14:00:00Z", "2026-12-06T18:00:00Z")).toBe(false);
+    // Named after last week's game, for this week's: still counts.
+    expect(starterCallCovers("2026-11-30T01:00:00Z", "2026-12-06T18:00:00Z")).toBe(true);
   });
 });
