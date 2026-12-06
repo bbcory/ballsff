@@ -84,6 +84,25 @@ export function namesSomeoneElse(text: string, name: string): boolean {
   return false;
 }
 
+const TEAM_WORDS = new Set(["cardinals", "falcons", "ravens", "bills", "panthers", "bears", "bengals", "browns", "cowboys", "broncos", "lions", "packers", "texans", "colts", "jaguars", "chiefs", "raiders", "chargers", "rams", "dolphins", "vikings", "patriots", "saints", "giants", "jets", "eagles", "steelers", "niners", "seahawks", "buccaneers", "bucs", "titans", "commanders", "arizona", "atlanta", "baltimore", "buffalo", "carolina", "chicago", "cincinnati", "cleveland", "dallas", "denver", "detroit", "houston", "indianapolis", "jacksonville", "miami", "minnesota", "philadelphia", "pittsburgh", "seattle", "tennessee", "washington", "nfl"]);
+/**
+ * The strict test, used for IR only: is ANY capitalized word in this clause something other
+ * than his name, a team, a place or day, or the clause's first word? Then the clause may be
+ * about someone else ("How is Bucky Irving affected by Kenny Gainwell heading to IR?", or a
+ * last name alone: "Irving to start with Gainwell placed on IR"). A Title Case headline fails
+ * this too, on purpose: a missed IR is picked up by the official report within hours, a wrong
+ * one benches a healthy player.
+ */
+export function clauseMayBeAboutSomeoneElse(clause: string, name: string): boolean {
+  const own = new Set(plain(name).split(" "));
+  const words = clause.replace(/[^A-Za-z'’\s-]/g, " ").split(/\s+/).filter(Boolean).map((w) => w.replace(/['’]s?$/, ""));
+  return words.some((w, i) => {
+    if (i === 0 || !/^[A-Z][a-z'’-]+$/.test(w)) return false;
+    const l = plain(w);
+    return !own.has(l) && !NOT_A_NAME.has(l) && !TEAM_WORDS.has(l);
+  });
+}
+
 export function statusForPlayer(headline: string, summary: string, name: string, only: boolean): NewsStatus | null {
   const full = plain(name);
   if (!full) return null;
@@ -110,7 +129,7 @@ export function statusForPlayer(headline: string, summary: string, name: string,
         // ("Buccaneers' Kenny Gainwell: Placed on IR" is his own report: what follows his colon is about him.)
         const colon = sentence.indexOf(": ");
         const hisReport = colon > 0 && names(sentence.slice(0, colon), allowLast) && sentence.indexOf(c) > colon;
-        if (st === "IR" && ((k > 0 && !hisReport) || namesSomeoneElse(c, name))) return null;
+        if (st === "IR" && ((k > 0 && !hisReport) || clauseMayBeAboutSomeoneElse(c, name))) return null;
         return st;
       }
     }

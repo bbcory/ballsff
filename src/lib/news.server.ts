@@ -267,8 +267,28 @@ async function saveNewsStatuses(db: Db, ids: NewsStatusMap) {
  * "ruled out", "placed on IR", "listed doubtful", "will play". See injury-news.ts.
  */
 async function applyNewsStatuses(db: Db, items: IncomingItem[]) {
-  const { statusForPlayer, newsStatusApplies } = await import("./injury-news");
+  const { statusForPlayer, newsStatusApplies, statusFromHeadline } = await import("./injury-news");
   const index = await getNameIndex();
+  // Undo IR tags an older, looser reading took from a headline about someone else (Dec 6, 2026:
+  // "How is Bucky Irving affected by Kenny Gainwell heading to IR?" put Irving on IR). A held IR
+  // whose headline says IR, but not about him by today's rule, is cleared now and no longer held.
+  // Runs every time, new items or not.
+  const undone = await (async () => {
+    const held = await loadNewsStatuses(db);
+    const wrong = Object.entries(held).filter(([id, n]) => {
+      const name = index.uniqueName.get(id);
+      return n.code === "IR" && Boolean(name) && statusFromHeadline(n.headline) === "IR" && statusForPlayer(n.headline, "", name!, true) !== "IR";
+    });
+    if (!wrong.length) return 0;
+    const { data } = await db.from("nfl_players").select("id, injury_status").in("id", wrong.map(([id]) => id).slice(0, 300));
+    const clear = new Map<string, string>();
+    for (const r of data ?? []) if ((r.injury_status ?? "") === "IR") clear.set(r.id, "");
+    for (const [id] of wrong) delete held[id];
+    await saveNewsStatuses(db, held);
+    const n = clear.size ? await writeStatuses(db, clear, "news") : 0;
+    if (n > 0) await rebuildThisWeek();
+    return n;
+  })().catch(() => 0);
   const since = Date.now() - 6 * 3600_000;
   const found = new Map<string, { code: string; at: string; headline: string }>();
   // Items about one player, and inactive lists naming several: each named player's own clause.
@@ -287,7 +307,7 @@ async function applyNewsStatuses(db: Db, items: IncomingItem[]) {
       if (!prev || Date.parse(prev.at) < at) found.set(id, { code, at: new Date(at).toISOString(), headline: item.headline });
     }
   }
-  if (!found.size) return 0;
+  if (!found.size) return undone;
   const stored = await loadNewsStatuses(db);
   const { data: rows } = await db.from("nfl_players").select("id, injury_status").in("id", [...found.keys()]);
   const writes = new Map<string, string>();
@@ -301,11 +321,11 @@ async function applyNewsStatuses(db: Db, items: IncomingItem[]) {
     heads.set(row.id, f.headline);
     stored[row.id] = f;
   }
-  if (!writes.size) return 0;
+  if (!writes.size) return undone;
   await saveNewsStatuses(db, stored);
   const n = await writeStatuses(db, writes, "news", heads);
   if (n > 0) await rebuildThisWeek();
-  return n;
+  return n + undone;
 }
 
 /**

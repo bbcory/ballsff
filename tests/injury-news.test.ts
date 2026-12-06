@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { namesSomeoneElse, namedStarterFromText, newsStatusApplies, returnWeekFromText, starterCallCovers, statusForPlayer, statusFromHeadline } from "@/lib/injury-news";
+import { clauseMayBeAboutSomeoneElse, namesSomeoneElse, namedStarterFromText, newsStatusApplies, returnWeekFromText, starterCallCovers, statusForPlayer, statusFromHeadline } from "@/lib/injury-news";
 
 describe("status from a headline", () => {
   it.each([
@@ -73,6 +73,15 @@ describe("one player's status from an item naming several", () => {
     expect(statusForPlayer("Kenny Gainwell placed on IR, Bucky Irving to start", "", "Bucky Irving", true)).toBeNull();
     expect(statusForPlayer("Bucky Irving to carry the load, Kenny Gainwell placed on IR", "", "Bucky Irving", false)).toBeNull();
     expect(statusForPlayer("Bucky Irving to start with Kenny Gainwell placed on IR", "", "Bucky Irving", true)).toBeNull();
+    // The headline that did it (from Cory's screenshot, Dec 6, 2026).
+    expect(statusForPlayer("How is Bucky Irving affected by Kenny Gainwell heading to IR?", "", "Bucky Irving", true)).toBeNull();
+    expect(statusForPlayer("How is Bucky Irving affected by Kenny Gainwell heading to IR?", "", "Bucky Irving", false)).toBeNull();
+    // A last name alone, and a headline short enough to look like Title Case.
+    expect(statusForPlayer("Irving to start with Gainwell placed on IR", "", "Bucky Irving", true)).toBeNull();
+    expect(statusForPlayer("Bucky Irving replaces Kenny Gainwell, who heads to IR", "", "Bucky Irving", true)).toBeNull();
+    expect(clauseMayBeAboutSomeoneElse("Tampa Bay Buccaneers place Bucky Irving on IR", "Bucky Irving")).toBe(false);
+    expect(statusForPlayer("Tampa Bay Buccaneers place Bucky Irving on IR", "", "Bucky Irving", true)).toBe("IR");
+    expect(statusForPlayer("Bucs RB Bucky Irving (shoulder) placed on injured reserve Tuesday", "", "Bucky Irving", true)).toBe("IR");
     // Said about him, it still counts.
     expect(statusForPlayer("Buccaneers' Kenny Gainwell: Placed on IR", "", "Kenny Gainwell", true)).toBe("IR");
     expect(statusForPlayer("Buccaneers place Kenny Gainwell on injured reserve", "", "Kenny Gainwell", true)).toBe("IR");
