@@ -26,6 +26,22 @@ export function selectWeeklyProjection(input: {
   return projectionFallback(input.position, input.prior ?? []).points;
 }
 
+/**
+ * A quarterback our model had down as the backup who is in fact playing the game.
+ *
+ * Saved projections are final once a team's game kicks off, so a wrong call on the starter
+ * can't be corrected by a rebuild after that (Dec 6, 2026: Brock Purdy stayed at 1.5 for a
+ * game he started; the fix shipped two minutes before kickoff). Once he has thrown five
+ * passes in this week's game he is the quarterback, so he gets a starter's number: the feed's
+ * if it has one, never below a typical starter's floor. Display only, nothing is saved; every
+ * screen that shows a weekly projection must run it (My Team, matchups, the player card).
+ */
+export const QB_BACKUP_MAX = 8, QB_PLAYING_ATTEMPTS = 5, QB_STARTER_FLOOR = 14.5;
+export function playingQbProjection(input: { position: string; projected: number; feedPoints: number; passAttempts: number }): number {
+  if (input.position !== "QB" || input.projected >= QB_BACKUP_MAX || !(input.passAttempts >= QB_PLAYING_ATTEMPTS)) return input.projected;
+  return Math.round(Math.max(input.feedPoints, QB_STARTER_FLOOR) * 100) / 100;
+}
+
 /** No NFL team (released, unsigned): nothing to project until he signs somewhere. */
 export function isUnsigned(team: string | null | undefined) {
   const t = String(team ?? "").trim().toUpperCase();

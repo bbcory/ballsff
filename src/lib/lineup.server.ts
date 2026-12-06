@@ -10,7 +10,7 @@ import { syncNflState, syncWeekProjections, syncWeekStats } from "./sleeper.serv
 import { anyGameLive, gameStateByTeam, liveHealth, LIVE_STALE_MS } from "./nfl-live.server";
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreBreakdown, scoreStatLine, type PointPart, type StatLine } from "./scoring";
-import { projectionFallback, selectWeeklyProjection } from "./projection-selection";
+import { playingQbProjection, projectionFallback, selectWeeklyProjection } from "./projection-selection";
 import { ensureDvp, getGradeTable, type MatchupGradeDetail } from "./matchup-grade.server";
 import { formatStatLine } from "./stat-line";
 import { gameStillPending, resolveFantasyWeek, seasonForDate, weekForDate } from "./season-week";
@@ -430,7 +430,9 @@ export async function rosterWithPoints(leagueId: string, teamIds: string[], seas
     const game = games.get(p.nfl_team) ?? null;
     // On bye: no game this week means zero. Only trusted when the schedule loaded at all.
     const onBye = !game && games.size > 0;
-    const projected = selectWeeklyProjection({ position: p.position, team: p.nfl_team ?? "", injury: p.injury_status, onBye, appPoints, appKnown: appProj.has(p.id), feedStats: feedProjection?.stats, scoring, prior: priorByPlayer.get(p.id) });
+    const picked = selectWeeklyProjection({ position: p.position, team: p.nfl_team ?? "", injury: p.injury_status, onBye, appPoints, appKnown: appProj.has(p.id), feedStats: feedProjection?.stats, scoring, prior: priorByPlayer.get(p.id) });
+    // A quarterback the model had as the backup who is actually playing gets a starter's number.
+    const projected = playingQbProjection({ position: p.position, projected: picked, feedPoints, passAttempts: Number((statLine.get(p.id) as Record<string, number> | undefined)?.["pass_att"] ?? 0) });
     const status: PlayerRow["gameStatus"] = game ? game.status : "bye";
     // A game we cannot currently see (stale feed) is treated as finished, so a
     // frozen scoreboard can never inflate anyone's projection.

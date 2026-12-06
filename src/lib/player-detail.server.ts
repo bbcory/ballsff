@@ -348,9 +348,13 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
 
   const thisWeek = log.find((r) => r.week === week)?.points ?? 0;
   const app = (appProj as Map<string, { points: number }>).get(playerId);
-  const projected = app
-    ? Math.round(app.points * 100) / 100
-    : Math.round(scoreProjection((projRow?.stats_json ?? {}) as StatLine, player.position, scoring) * 100) / 100;
+  const feedPoints = Math.round(scoreProjection((projRow?.stats_json ?? {}) as StatLine, player.position, scoring) * 100) / 100;
+  // Same rule as My Team and matchups (lineup.server rosterWithPoints): a quarterback the model
+  // had as the backup who is actually playing gets a starter's number.
+  const projected = (await import("./projection-selection")).playingQbProjection({
+    position: player.position, projected: app ? Math.round(app.points * 100) / 100 : feedPoints, feedPoints,
+    passAttempts: Number((((statRows ?? []).find((r) => r.week === week)?.stats_json ?? {}) as Record<string, number>)["pass_att"] ?? 0),
+  });
   // Same situational engine as My Team / matchups so every screen agrees.
   const liveProjected =
     game?.status === "post" ? thisWeek : game?.status === "in" ? situationalLiveProjection({ points: thisWeek, projected, position: player.position, game, liveInjury: liveInjuryCode(((statRows ?? []).find((r) => r.week === week)?.stats_json ?? undefined) as Record<string, number> | undefined) }).liveProjected : projected;
