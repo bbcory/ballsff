@@ -75,10 +75,12 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
   const [wire, setWire] = useState<'any' | 'free' | 'waivers'>('any');
   const [exp, setExp] = useState<'any' | 'rookie' | 'young' | 'vet'>('any');
   const [playingOnly, setPlayingOnly] = useState(false);
+  // Which part of the week's slate to list: everyone, players whose game hasn't started, or players whose game has.
+  const [slate, setSlate] = useState<'all' | 'upcoming' | 'played'>('all');
   const [minProj, setMinProj] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(50);
-  useEffect(() => setVisibleCount(50), [position, query, status, sort, health, watchOnly, proTeam, owner, wire, exp, playingOnly, minProj]);
+  useEffect(() => setVisibleCount(50), [position, query, status, sort, health, watchOnly, proTeam, owner, wire, exp, playingOnly, minProj, slate]);
   const { addPlayer: runAdd, busyId: addingId } = useAddPlayer();
   const [claimTarget, setClaimTarget] = useState<ClaimTarget | null>(null);
   // Typing searches the whole player list on the server, not just the loaded top 800.
@@ -278,19 +280,35 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     {pool.data?.feedError && <p className="py-2 text-xs text-muted-foreground">Player feed is stale — last saved data shown.</p>}
     {pool.isLoading ? <LoadingLine className="py-12 text-center text-sm text-muted-foreground">Loading players…</LoadingLine> : pool.isError ? <div className="py-10 text-center"><p className="mb-3 text-sm text-muted-foreground">Could not load players.</p><Button variant="outline" onClick={() => pool.refetch()}>Retry</Button></div> : !players.length ? <div className="mx-auto max-w-xs py-10 text-center">{!all.length ? <><p className="text-sm font-semibold">No player list yet</p><p className="mb-3 mt-1 text-xs text-muted-foreground">The player feed for this league hasn't loaded. Try again in a minute, or ask your commissioner to refresh players.</p><Button variant="outline" onClick={() => pool.refetch()}>Try again</Button></> : (activeCount > 0 || query.trim()) ? <><p className="text-sm font-semibold">No players match your search or filters</p><p className="mb-3 mt-1 text-xs text-muted-foreground">Clear them to see the full list.</p><Button variant="outline" onClick={() => { reset(); setQuery(''); }}>Clear filters</Button></> : <><p className="text-sm font-semibold">Every player is on a team</p><p className="mb-3 mt-1 text-xs text-muted-foreground">This league has no free agents right now. Check Waivers for players being released, or ask your commissioner about roster sizes.</p><div className="flex justify-center gap-2"><Button variant="outline" asChild><Link to="/waivers">Waivers</Link></Button><Button variant="ghost" onClick={() => setStatus('all')}>Show all players</Button></div></>}</div> : (() => {
       // Still-to-play players first, then everyone whose game started, each group in the chosen order.
+      // The switch above the list jumps straight to either group (Dec 7, 2026: the played group sat
+      // under hundreds of upcoming players, so there was no real way to get to it).
       const split = splitByPlayed(players);
-      const grouped = sport === 'nfl' && !searching && sort !== 'scored' && split.upcoming.length > 0 && split.played.length > 0;
-      if (!grouped) return players.slice(0, visibleCount).map(p => row(p));
+      const canSwitch = sport === 'nfl' && !searching && split.upcoming.length > 0 && split.played.length > 0;
+      if (!canSwitch) return players.slice(0, visibleCount).map(p => row(p));
+      const seg = (v: 'all' | 'upcoming' | 'played', label: string, count: number) => (
+        <button key={v} type="button" role="tab" aria-selected={slate === v} onClick={() => setSlate(v)} className={`h-8 min-w-0 flex-1 rounded-lg px-1 text-[11px] font-bold ${slate === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>
+          {label} <span className="font-semibold tabular-nums text-muted-foreground">{count}</span>
+        </button>
+      );
+      const tabs = <div role="tablist" aria-label="Game status" className="mb-1 flex gap-1 rounded-xl border border-border bg-surface-2 p-1">
+        {seg('all', 'All', players.length)}{seg('upcoming', 'Still to play', split.upcoming.length)}{seg('played', 'Started or final', split.played.length)}
+      </div>;
+      if (slate !== 'all') {
+        const list = slate === 'upcoming' ? split.upcoming : split.played;
+        return <>{tabs}{list.slice(0, visibleCount).map(p => row(p))}</>;
+      }
+      if (sort === 'scored') return <>{tabs}{players.slice(0, visibleCount).map(p => row(p))}</>;
       const shown = [...split.upcoming, ...split.played].slice(0, visibleCount);
       const firstPlayed = shown.findIndex(p => p.played);
       return <>
+        {tabs}
         <GroupLabel tone="next" count={split.upcoming.length}>Still to play</GroupLabel>
         {shown.map((p, i) => i === firstPlayed
           ? [<GroupLabel key="played-label" tone="done" count={split.played.length}>Game started or final</GroupLabel>, row(p)]
           : row(p))}
       </>;
     })()}
-    {players.length > visibleCount && <Button variant="outline" className="my-4 w-full" onClick={() => setVisibleCount(n => n + 50)}>Show more players</Button>}
+    {(slate === 'all' || sport !== 'nfl' || searching ? players.length : players.filter(p => (slate === 'played') === Boolean(p.played)).length) > visibleCount && <Button variant="outline" className="my-4 w-full" onClick={() => setVisibleCount(n => n + 50)}>Show more players</Button>}
     <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}><SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto pb-10"><SheetHeader><SheetTitle>Player filters</SheetTitle><SheetDescription>{leagueAbbr(sport)} · {players.length} matching players</SheetDescription></SheetHeader>
       <div className="mt-5 space-y-5">
         <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Roster status</legend><div className="flex flex-wrap gap-2">{([['available', 'Available'], ['all', 'All'], ['rostered', 'Rostered']] as const).map(([v, label]) => <Button key={v} size="sm" variant={status === v ? 'default' : 'outline'} onClick={() => { setStatus(v); if (v === 'available') setOwner('ALL'); if (v === 'rostered') setWire('any'); }}>{label}</Button>)}</div></fieldset>
