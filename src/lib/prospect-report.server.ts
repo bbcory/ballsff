@@ -59,7 +59,11 @@ async function saveResearch(conn: any, id: string, body: unknown) {
 
 const MODEL = "claude-sonnet-5-5";
 /** Reports get their own ceiling inside the shared cap. */
-export const REPORTS_MONTHLY_USD = 30;
+/** The most prospect reads may spend in a month. Lowered from $30 on Dec 7, 2026 after they emptied the AI balance. */
+export const REPORTS_MONTHLY_USD = 10;
+/** A player whose research or read failed isn't tried again for this long: a retry costs the same as the first try. */
+const RETRY_AFTER_MS = 7 * 86_400_000;
+const failKey = (id: string) => `prospect-report-failed:${id}`;
 const REPORT_TOP = 150;
 const REWRITE_AFTER_MS = 30 * 86_400_000;
 const spendKey = () => `prospect-reports:spend:${new Date().toISOString().slice(0, 7)}`;
@@ -337,7 +341,12 @@ export async function writeReports(limit = 1): Promise<{ wrote: number; failed: 
     return { r, facts, hash, need: !cur || age > REWRITE_AFTER_MS || (cur.facts_hash !== hash && age > 7 * 86_400_000) };
   }).filter((x) => x.need);
   let wrote = 0, failed = 0, researched = 0;
-  for (const x of due.slice(0, limit)) {
+  // Leave out anyone who failed in the last week, so the same player can't be paid for over and over.
+  const { data: failedRows } = await conn.from("lab_cache").select("key").like("key", "prospect-report-failed:%").gte("built_at", new Date(Date.now() - RETRY_AFTER_MS).toISOString()).limit(1000);
+  const recentlyFailed = new Set(((failedRows ?? []) as { key: string }[]).map((f) => f.key.slice("prospect-report-failed:".length)));
+  const tryNow = due.filter((x) => !recentlyFailed.has(x.r.id));
+  const markFailed = (id: string, reason: string) => conn.from("lab_cache").upsert({ key: failKey(id), payload: { reason: reason.slice(0, 200) }, built_at: new Date().toISOString() }, { onConflict: "key" });
+  for (const x of tryNow.slice(0, limit)) {
     // Who he is, from public coverage: looked up once, then again after 45 days.
     const saved = await getResearch(conn, x.r.id);
     let found = saved?.body && Date.now() - Date.parse(saved.researched_at as string) < RESEARCH_AFTER_MS ? cleanResearch(saved.body, x.r.board_rank ?? null) : null;
@@ -349,9 +358,10 @@ export async function writeReports(limit = 1): Promise<{ wrote: number; failed: 
     let read = await write(x.facts, found);
     let problems = read ? checkReport(read, x.facts, found) : ["nothing came back"];
     if (read && problems.length) { const again = await write(x.facts, found, { previous: read, problems }); if (again) { read = again; problems = checkReport(again, x.facts, found); } }
-    if (!read || problems.length) { failed++; console.error("[prospect-report] not saved", x.r.name, problems.slice(0, 3).join(" | ")); if (read) noteWhy(`${x.r.name}'s read broke our writing rules twice: ${problems.slice(0, 2).join("; ")}`); continue; }
+    if (!read || problems.length) { failed++; await markFailed(x.r.id, problems.slice(0, 2).join("; ")).then(() => null, () => null); console.error("[prospect-report] not saved", x.r.name, problems.slice(0, 3).join(" | ")); if (read) noteWhy(`${x.r.name}'s read broke our writing rules twice: ${problems.slice(0, 2).join("; ")}`); continue; }
     if (await saveReport(conn, x.r.id, { ...read, tier: found?.tier ?? "unknown", sources: found?.sources ?? [] }, x.hash)) wrote++; else failed++;
   }
+  if (due.length && !tryNow.length) noteWhy(`${due.length} players are waiting, but each failed in the last week and won't be retried yet.`);
   if (due.length) return { wrote, failed, due: due.length, researched, ...(why.length ? { why: [...why] } : {}) };
   return { wrote, failed, due: due.length };
 }

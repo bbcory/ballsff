@@ -282,9 +282,11 @@ export async function prospectsTick() {
     return { ready: true, daily, pool, pff };
   }
   const enriched = await enrich();
-  // A couple of written reads per run, once there are stats to write from.
-  const reads = await import("./prospect-report.server").then((m) => m.writeReports(1)).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
-  if (enriched.saved || (typeof reads !== "string" && reads.wrote)) await refreshProspectCopies().catch(() => undefined);
+  // Written reads cost AI credits, so they are NEVER written by this automatic job: only when the
+  // site admin taps the button on Admin → Prospect data. (Until Dec 7, 2026 this wrote one every
+  // ten minutes, retrying a failed player forever, and used up Cory's AI credits.)
+  const reads = "Reads are written from the admin button only.";
+  if (enriched.saved) await refreshProspectCopies().catch(() => undefined);
   // (Past college charting for the grade's back-test is run from the admin button only: it was taken
   // off this automatic job on Dec 6, 2026 to keep background load down.)
   return { ready: true, daily, enrich: enriched, reads };
