@@ -2885,3 +2885,6 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 ## Dec 5, 2026 — Wrong IR tag from a teammate's news
 - `src/lib/injury-news.ts` (`statusForPlayer` IR rule, `namesSomeoneElse`; tests in `tests/injury-news.test.ts`), `src/lib/news.server.ts` (`applyOfficialStatuses` clears stale headline-set tags).
 
+## Dec 7, 2026 — Whole roster screen reworked as a position team sheet with picks
+- `src/components/league/my-team/lineup-row.tsx` (`FullRoster` view switch, `TeamSheet`, `SheetLine`, `PickLines`, `FullPick`), `src/routes/_league/roster.tsx` (`fullPicks` from the dynasty overview).
+

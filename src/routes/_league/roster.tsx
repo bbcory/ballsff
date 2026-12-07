@@ -18,7 +18,7 @@ import { lineupAlerts } from "@/components/league/lineup-alerts";
 import { bestLineup } from "@/lib/lineup-fill";
 import { benchPointsLeft } from "@/lib/bench-left";
 import { DraftGradePopup } from "@/components/draft/draft-grade-popup";
-import { CompactGroup, FullRoster, LineupRow, RowGroup, type CompactItem } from "@/components/league/my-team/lineup-row";
+import { CompactGroup, FullRoster, LineupRow, RowGroup, type CompactItem, type FullPick } from "@/components/league/my-team/lineup-row";
 import { MoveSheet, type MoveOption } from "@/components/league/my-team/move-sheet";
 
 import {
@@ -48,7 +48,7 @@ import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
 import { MyPlayoffOddsCard } from "@/components/league/playoff-odds";
 import { TaxiButton, TaxiSheet, TaxiSquadSection, useTaxiBoard, useTaxiMoves } from "@/components/league/my-team/taxi-squad";
-import { taxiBoardQuery } from "@/lib/dynasty-queries";
+import { dynastyOverviewQuery, taxiBoardQuery } from "@/lib/dynasty-queries";
 import {
   leagueBundleQuery,
   leagueSettingsQuery,
@@ -240,6 +240,22 @@ function MyTeamPage() {
   const [sheet, setSheet] = useState<{ kind: "slot" | "free"; id: string } | null>(null);
   const [dropPlayer, setDropPlayer] = useState<PlayerRow | null>(null);
   const [fullOpen, setFullOpen] = useState(false);
+  // The team's draft picks for the whole-roster screen (dynasty and keeper leagues): what it
+  // holds, and its own picks that now belong to someone else. Loaded when that screen opens.
+  const overview = useQuery({ ...dynastyOverviewQuery(activeLeagueId), enabled: fullOpen && sport === "nfl" && activeLeague?.isDynasty !== false });
+  const fullPicks = useMemo((): FullPick[] | null => {
+    const d = overview.data as unknown as { enabled?: boolean; picks?: { id: string; season: number; round: number; slot: number | null; projectedSlot?: number | null; originalTeamId: string; currentTeamId: string; used: boolean }[] } | undefined;
+    if (!d?.enabled || !d.picks || !teamId) return null;
+    const abbr = (id: string) => (leagueTeams.find((t) => t.id === id) as { abbr?: string; name?: string } | undefined)?.abbr ?? "?";
+    const ord = (r: number) => (r === 1 ? "1st" : r === 2 ? "2nd" : r === 3 ? "3rd" : `${r}th`);
+    const label = (k: { round: number; slot: number | null; projectedSlot?: number | null }) => (k.slot ? `${k.round}.${String(k.slot).padStart(2, "0")}` : k.projectedSlot ? `${ord(k.round)} ~${k.round}.${String(k.projectedSlot).padStart(2, "0")}` : ord(k.round));
+    return d.picks
+      .filter((k) => !k.used && (k.currentTeamId === teamId || k.originalTeamId === teamId))
+      .sort((a, b) => a.season - b.season || a.round - b.round || (a.slot ?? a.projectedSlot ?? 99) - (b.slot ?? b.projectedSlot ?? 99))
+      .map((k) => ({ id: k.id, season: k.season, label: label(k), from: k.currentTeamId === teamId && k.originalTeamId !== teamId ? abbr(k.originalTeamId) : undefined, away: k.currentTeamId !== teamId ? abbr(k.currentTeamId) : undefined }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overview.data, teamId, teamIdsKey]);
+
   const blockToggle = useServerFn(setPlayerTradeBlock);
   const blockedIds = useMemo(
     () => new Set((watch.data?.tradeBlock ?? []).filter((b) => b.teamId === teamId).map((b) => b.playerId)),
@@ -872,6 +888,7 @@ function MyTeamPage() {
               players: taxiBoard.taxi.map((t) => ({ playerId: t.playerId, name: t.name, position: t.position, nflTeam: t.nflTeam, headshot: t.headshot, letter: t.grade.letter })),
               onOpen: () => setTaxiOpen(true),
             } : null}
+            picks={fullPicks}
             dirty={dirty && teamId === myTeamId}
             saving={save.isPending}
             onSave={() => save.mutate()}

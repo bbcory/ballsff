@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronRight, Crown, LockKeyhole, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Crown, LayoutGrid, ListOrdered, LockKeyhole, X } from "lucide-react";
 
 import { DynastyRankChip } from "@/components/dynasty/dynasty-rank-chip";
 import { PlayerAvatar } from "@/components/league/player-avatar";
@@ -265,7 +265,7 @@ function FullTile({ it, tone }: { it: CompactItem; tone: "bench" | "ir" }) {
  * scrolls. Players are still tappable to move them (the move sheet opens on
  * top); a taxi player opens the taxi sheet.
  */
-export function FullRoster({ open, onClose, title, sub, points, projected, starters, bench, ir, taxi, dirty, saving, onSave }: {
+export function FullRoster({ open, onClose, title, sub, points, projected, starters, bench, ir, taxi, picks, dirty, saving, onSave }: {
   open: boolean;
   onClose: () => void;
   title: string;
@@ -277,10 +277,18 @@ export function FullRoster({ open, onClose, title, sub, points, projected, start
   ir: CompactItem[];
   /** Dynasty leagues with a taxi squad. */
   taxi?: { players: FullTaxiPlayer[]; size: number; onOpen: () => void } | null | undefined;
+  /** Dynasty / keeper leagues: the team's draft picks (held, and its own that it traded away). */
+  picks?: FullPick[] | null | undefined;
   dirty: boolean;
   saving: boolean;
   onSave: () => void;
 }) {
+  // Two ways to read the roster: by position (the team sheet, the default for football) or in
+  // lineup order (the older layout, better while setting a lineup). Remembered on the device.
+  const byPositionFits = [...starters, ...bench, ...ir].some((it) => SHEET_ORDER.includes((it.player?.position ?? "").split("/")[0] ?? ""));
+  const [view, setView] = useState<"position" | "lineup">(() => { try { return localStorage.getItem("bb-fullroster-view") === "lineup" ? "lineup" : "position"; } catch { return "position"; } });
+  const pickView = (v: "position" | "lineup") => { setView(v); try { localStorage.setItem("bb-fullroster-view", v); } catch { /* private mode */ } };
+  const sheet = byPositionFits && view === "position";
   useEffect(() => {
     if (!open) return;
     const { overflow } = document.body.style;
@@ -313,9 +321,15 @@ export function FullRoster({ open, onClose, title, sub, points, projected, start
           <span className="block font-display text-xl leading-none tabular-nums text-primary">{points.toFixed(1)}</span>
           <span className="block text-[9px] tabular-nums text-muted-foreground">{projected.toFixed(1)} proj</span>
         </span>
+        {byPositionFits && (
+          <button type="button" onClick={() => pickView(sheet ? "lineup" : "position")} aria-label={sheet ? "Show in lineup order" : "Show by position"} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-muted-foreground">
+            {sheet ? <ListOrdered className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}
+          </button>
+        )}
         {dirty && <button type="button" onClick={onSave} disabled={saving} className="h-9 shrink-0 rounded-lg bg-primary px-3 text-[12px] font-bold text-primary-foreground disabled:opacity-60">{saving ? "Saving…" : "Save"}</button>}
         <button type="button" onClick={onClose} aria-label="Close full roster" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-muted-foreground"><X className="h-4 w-4" /></button>
       </header>
+      {sheet ? <TeamSheet starters={starters} bench={bench} ir={ir} taxi={taxi} picks={picks} /> : (
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-none">
         <div className="flex min-h-full flex-col gap-0.5 px-2 pb-1.5 pt-1">
           {head("Starters", `${starters.filter((x) => x.player).length}/${starters.length}`, "bg-primary")}
@@ -387,9 +401,161 @@ export function FullRoster({ open, onClose, title, sub, points, projected, start
               </ul>
             </>
           ) : null}
+          {picks && picks.length > 0 ? <>{head("Picks", String(picks.filter((k) => !k.away).length), "bg-dynasty")}<div className="shrink-0 rounded-xl border border-border bg-card px-2 py-1.5"><PickLines picks={picks} /></div></> : null}
         </div>
       </div>
+      )}
     </div>,
     document.body,
+  );
+}
+
+/* ---------------- The team sheet: the whole roster by position ---------------- */
+
+export interface FullPick { id: string; season: number; label: string; /** Whose pick it was, when it came in a trade. */ from?: string | undefined; /** His own pick, now with someone else. */ away?: string | undefined }
+
+/** Position panels in reading order; anything else (K, D/ST, other sports) follows as it appears. */
+const SHEET_ORDER = ["QB", "RB", "WR", "TE"];
+const SHEET_TEXT: Record<string, string> = { ...POS_TEXT, K: "text-muted-foreground", DEF: "text-muted-foreground" };
+type SheetRow = { key: string; kind: "start" | "bench" | "ir" | "taxi"; it?: CompactItem; taxi?: FullTaxiPlayer };
+
+/** A team's picks, one line per draft year: what it holds, then its own picks that are gone (struck through). */
+function PickLines({ picks }: { picks: FullPick[] }) {
+  const years = [...new Set(picks.map((k) => k.season))].sort((a, b) => a - b).slice(0, 4);
+  return (
+    <div className="space-y-1">
+      {years.map((y) => {
+        const list = picks.filter((k) => k.season === y);
+        const held = list.filter((k) => !k.away), gone = list.filter((k) => k.away);
+        return (
+          <div key={y} className="flex items-start gap-1.5">
+            <span className="num w-8 shrink-0 pt-0.5 text-[10px] font-bold text-muted-foreground">{y}</span>
+            <span className="flex min-w-0 flex-1 flex-wrap gap-1">
+              {held.map((k) => (
+                <span key={k.id} className={`rounded border px-1 text-[10px] font-bold leading-[18px] ${k.from ? "border-dynasty/50 text-dynasty" : "border-border text-foreground"}`}>
+                  {k.label}{k.from ? <span className="font-normal text-muted-foreground"> {k.from}</span> : null}
+                </span>
+              ))}
+              {gone.map((k) => (
+                <span key={k.id} className="rounded border border-dashed border-border px-1 text-[10px] leading-[18px] text-muted-foreground">
+                  <span className="line-through">{k.label}</span> → {k.away}
+                </span>
+              ))}
+              {held.length === 0 && gone.length === 0 ? <span className="text-[10px] text-muted-foreground">None</span> : null}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SheetLine({ row, onTaxi }: { row: SheetRow; onTaxi?: (() => void) | undefined }) {
+  const p = row.it?.player ?? null;
+  const t = row.taxi;
+  const name = p?.name ?? t?.name ?? "";
+  const team = p?.nflTeam ?? t?.nflTeam ?? "";
+  const starter = row.kind === "start";
+  const played = p ? p.gameStatus === "in" || p.gameStatus === "post" : false;
+  const live = p?.gameStatus === "in" && !p.isStale;
+  const injury = p?.injury && !/^(ACTIVE|A)$/i.test(p.injury) ? p.injury.slice(0, 3).toUpperCase() : "";
+  const pos = (p?.position ?? t?.position ?? "").split("/")[0] ?? "";
+  // A starter in a flex-type spot says which one; a starter in his own position needs no tag.
+  const slot = starter && row.it ? (SLOT_LABEL[row.it.slot] ?? row.it.slot) : "";
+  const tag = row.kind === "ir" ? "IR" : row.kind === "taxi" ? "TAXI" : slot && slot !== pos ? (slot === "FLEX" ? "FLX" : slot) : "";
+  const bar = row.kind === "ir" ? "bg-destructive/80" : row.kind === "taxi" ? "bg-dynasty/80" : starter ? "bg-primary" : "bg-transparent";
+  return (
+    <button
+      type="button"
+      onClick={row.kind === "taxi" ? onTaxi : row.it?.onTap}
+      className={`relative flex h-full w-full items-center gap-1.5 pl-2 pr-1.5 text-left active:bg-surface-2 ${row.it?.changed ? "ring-1 ring-inset ring-primary" : ""} ${starter ? "" : "bg-surface-2/40"}`}
+    >
+      <span className={`absolute inset-y-1 left-0 w-[3px] rounded-r ${bar}`} />
+      <PlayerAvatar playerId={p?.id ?? t?.playerId ?? ""} headshot={p?.headshot ?? t?.headshot ?? null} name={name} position={p?.position ?? t?.position ?? ""} proTeam={team} size={24} />
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-1">
+          <span className={`truncate text-[13px] leading-tight ${starter ? "font-bold text-foreground" : "font-medium text-foreground/85"}`}>{shortName(name)}</span>
+          {tag && <span className={`shrink-0 rounded px-1 text-[8px] font-black leading-[13px] ${row.kind === "ir" ? "bg-destructive/15 text-destructive" : row.kind === "taxi" ? "bg-dynasty/15 text-dynasty" : "bg-primary/15 text-primary"}`}>{tag}</span>}
+          {injury && row.kind !== "ir" && <span className="shrink-0 text-[8px] font-black text-destructive">{injury}</span>}
+          {row.it?.locked && !isDone(p) && <LockKeyhole className="h-2.5 w-2.5 shrink-0 text-muted-foreground" />}
+        </span>
+        <span className={`block truncate text-[10px] leading-tight ${live ? "text-success" : "text-muted-foreground"}`}>
+          {team || "FA"}{p ? (p.gameStatus === "bye" ? " · bye" : ` · ${gameContextLabel(p)}`) : ""}
+        </span>
+      </span>
+      {t ? (
+        <span className="flex shrink-0 flex-col items-center">
+          <span className="flex items-center gap-0.5 font-display text-[14px] leading-none text-dynasty"><Crown className="h-2.5 w-2.5" fill="currentColor" />{t.letter}</span>
+          <span className="mt-0.5 text-[7px] font-bold uppercase leading-none tracking-wide text-muted-foreground">Grade</span>
+        </span>
+      ) : p ? (
+        <span className="shrink-0 text-right">
+          <span className={`block font-display text-[14px] leading-none tabular-nums ${played ? (live ? "text-success" : "text-foreground") : "text-muted-foreground"}`}>{(played ? p.points : p.projected).toFixed(1)}</span>
+          <span className="mt-0.5 block text-[7px] font-bold uppercase leading-none tracking-wide text-muted-foreground">{isDone(p) ? "Final" : live ? "Live" : "Proj"}</span>
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+/**
+ * The whole team on one phone screen, grouped by position: each panel lists that position's
+ * starters (gold bar, bold), then bench, then IR and taxi players, so depth at a position is
+ * one glance. Panels fill two columns, shortest column first, and the picks panel takes the
+ * last gap. Rows stretch to fill the screen; only a very deep roster scrolls. Dec 7, 2026,
+ * Cory: "in one screenshot cleanly see a team's full roster including IR, taxi and picks".
+ */
+function TeamSheet({ starters, bench, ir, taxi, picks }: { starters: CompactItem[]; bench: CompactItem[]; ir: CompactItem[]; taxi?: { players: FullTaxiPlayer[]; size: number; onOpen: () => void } | null | undefined; picks?: FullPick[] | null | undefined }) {
+  const groups = new Map<string, SheetRow[]>();
+  const add = (pos: string, row: SheetRow) => { const k = pos || "Other"; (groups.get(k) ?? groups.set(k, []).get(k)!).push(row); };
+  for (const p of SHEET_ORDER) groups.set(p, []);
+  for (const [kind, list] of [["start", starters], ["bench", bench], ["ir", ir]] as const) for (const it of list) if (it.player) add(it.player.position.split("/")[0] ?? "", { key: it.key, kind, it });
+  for (const t of taxi?.players ?? []) add(t.position.split("/")[0] ?? "", { key: `taxi-${t.playerId}`, kind: "taxi", taxi: t });
+  const panels = [...groups.entries()].filter(([, rows]) => rows.length > 0);
+  const open = [...starters.filter((x) => !x.player).map((x) => SLOT_LABEL[x.slot] ?? x.slot)];
+  const total = panels.reduce((n, [, rows]) => n + rows.length, 0);
+  const held = (picks ?? []).filter((k) => !k.away).length;
+  // Two columns, each panel into the shorter one; a panel's weight is its rows plus its header.
+  const cols: { weight: number; items: ({ pos: string; rows: SheetRow[] } | "picks")[] }[] = [{ weight: 0, items: [] }, { weight: 0, items: [] }];
+  for (const [pos, rows] of panels) { const c = cols[0]!.weight <= cols[1]!.weight ? cols[0]! : cols[1]!; c.items.push({ pos, rows }); c.weight += rows.length + 1; }
+  const pickYears = new Set((picks ?? []).map((k) => k.season)).size;
+  if (picks && picks.length) { const c = cols[0]!.weight <= cols[1]!.weight ? cols[0]! : cols[1]!; c.items.push("picks"); c.weight += pickYears + 1.5; }
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 px-3 py-1.5 text-[10px]">
+        <span className="font-bold uppercase tracking-[0.14em] text-foreground/80">{total} players</span>
+        {panels.map(([pos, rows]) => <span key={pos} className="tabular-nums text-muted-foreground"><span className={`font-black ${SHEET_TEXT[pos] ?? "text-foreground"}`}>{pos}</span> {rows.length}</span>)}
+        {picks && picks.length > 0 && <span className="tabular-nums text-muted-foreground"><span className="font-black text-dynasty">PICKS</span> {held}</span>}
+        {open.length > 0 && <span className="font-bold text-warning">Empty: {open.join(", ")}</span>}
+      </div>
+      <div className="flex min-h-0 flex-1 items-stretch gap-1.5 px-2 pb-2">
+        {cols.map((c, ci) => (
+          <div key={ci} className="flex min-w-0 flex-1 flex-col gap-1.5">
+            {c.items.map((item) => item === "picks" ? (
+              <section key="picks" className="shrink-0 overflow-hidden rounded-xl border border-dynasty/35 bg-card" style={{ flexGrow: pickYears + 0.5 }}>
+                <header className="flex h-6 items-center gap-1.5 border-b border-border/60 px-2">
+                  <span className="text-[11px] font-black uppercase tracking-wide text-dynasty">Picks</span>
+                  <span className="text-[10px] tabular-nums text-muted-foreground">{held} held</span>
+                </header>
+                <div className="px-2 py-1.5"><PickLines picks={picks ?? []} /></div>
+              </section>
+            ) : (
+              <section key={item.pos} className="flex min-h-0 shrink-0 flex-col overflow-hidden rounded-xl border border-border bg-card" style={{ flexGrow: item.rows.length }}>
+                <header className="flex h-6 shrink-0 items-center gap-1.5 border-b border-border/60 px-2">
+                  <span className={`h-2.5 w-1 rounded-full ${POS_BAR[item.pos] ?? "bg-muted-foreground"}`} />
+                  <span className={`text-[11px] font-black uppercase tracking-wide ${SHEET_TEXT[item.pos] ?? "text-foreground"}`}>{item.pos}</span>
+                  <span className="text-[10px] tabular-nums text-muted-foreground">{item.rows.length}</span>
+                  <span className="ml-auto text-[9px] tabular-nums text-muted-foreground">{item.rows.filter((r) => r.kind === "start").length} starting</span>
+                </header>
+                <ul className="grid flex-1 divide-y divide-border/50" style={{ gridAutoRows: "minmax(34px, 1fr)" }}>
+                  {item.rows.map((row) => <li key={row.key} className="min-h-0"><SheetLine row={row} onTaxi={taxi?.onOpen} /></li>)}
+                </ul>
+              </section>
+            ))}
+          </div>
+        ))}
+      </div>
+      <p className="shrink-0 px-3 pb-1.5 text-center text-[9px] text-muted-foreground">Gold bar = starting · red bar = IR · crown = taxi grade</p>
+    </div>
   );
 }
