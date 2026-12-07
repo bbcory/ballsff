@@ -2,6 +2,18 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-06 — Nightly check: 12-06 changes not logged below
+
+- None of today's changes were logged in this file (they are written up in `src/lib/AGENTS.md`). In order:
+- `feb6d17` Injuries: IR is read from a headline only when no other capitalized name is in his part of it ("How is Bucky Irving affected by Kenny Gainwell heading to IR?" no longer puts Irving on IR). Wrong IR tags set by the older rule are undone automatically.
+- `4bdad29` URGENT outage fix (about 6:05–6:40 AM ET, nothing loaded): the new "undo wrong IR" step and the step that sets tags read different text, so one player's IR flipped on and off every minute and each flip rebuilt the whole week's projections. Fixed so the undo runs only once on old tags; news-triggered rebuilds capped at one every 3 minutes; My Team preloads only the two neighbouring teams; past college charting removed from the automatic prospect job (admin button only).
+- `6100f33` Projections: a "named the starter" news call now covers only the next game (Brock Purdy was stuck at a backup's 1.5 because last week's fill-in call still stood).
+- `c7ba17d` Projections: a QB projected under 8 who has thrown 5+ passes in this week's game shows at least 14.5 (or the feed's number if higher) on My Team, matchups, scoreboard and the player card. Display only; nothing saved.
+- `7c966f2` Second outage (about 3:54 PM ET, cause not known): prospect background work is skipped entirely, and news rebuilds are spaced 10 minutes apart, while NFL games are on (Sunday from noon, Monday and Thursday nights). New helper `busy-window.ts` with tests.
+- Review: no migrations, no new tables, no edits to `src/routeTree.gen.ts`, `.env` or the protected Supabase client files. Injury tags still go only to the player the news item is linked to by ID; names are used only to read who a headline is about. No secrets, Node-only code, hardcoded colors, notifications outside `notify()`, auto sign-out or betting wording.
+- Small gap (not urgent): the busy window does not count Monday 12–1 AM ET (a Sunday night game in overtime) or Saturday games late in the season, so background work would still run then.
+- CI: all five commits pass tests and the type check.
+
 ## 2026-12-05 — Nightly check: 12-05 changes not logged below
 
 - Already logged at the bottom of this file: My Team playoff weeks / taxi numbers by week / preloading other teams (`df47d5f`) and the wrong-IR-from-a-teammate's-news fix (`3711858`).
