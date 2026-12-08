@@ -323,11 +323,31 @@ describe("weekly editions", () => {
 describe("tight end need in the NFL mock", () => {
   const te = (rank: number, age: number) => [{ id: "t", name: "T", pos: "TE", posRank: rank, age }];
   it("a top-12 tight end, or a young top-20 one, closes the job", () => {
-    expect(teamNeeds("nfl", te(10, 29))["TE"]).toBe(0.35);
-    expect(teamNeeds("nfl", te(17, 23))["TE"]).toBe(0.35);
+    expect(teamNeeds("nfl", te(10, 29))["TE"]).toBe(0.2);
+    expect(teamNeeds("nfl", te(17, 23))["TE"]).toBe(0.2);
   });
   it("an older starter in the teens leaves it ajar, and no starter is a need", () => {
     expect(teamNeeds("nfl", te(17, 30))["TE"]).toBe(0.7);
     expect(teamNeeds("nfl", te(30, 24))["TE"]).toBe(1.3);
+  });
+});
+
+describe("the mock keeps itself in check", () => {
+  // Every team has a top tight end; the feed also lists needs that leave tight end off.
+  const stars = new Map<string, Incumbent[]>(teams.map((t) => [t.code, [{ id: `te-${t.code}`, name: "Star TE", pos: "TE", posRank: 5, age: 24 }]]));
+  it("a team with a top tight end doesn't take one early", () => {
+    const open = buildMock({ sport: "nfl", year: 2027, month: "2026-12", builtAt: "x", teams, prospects: prospects(), rosters: new Map() })!;
+    const full = buildMock({ sport: "nfl", year: 2027, month: "2026-12", builtAt: "x", teams, prospects: prospects(), rosters: stars })!;
+    const firstTe = (m: typeof open) => m.picks.find((p) => p.prospect.pos === "TE")?.overall ?? 999;
+    expect(firstTe(full)).toBeGreaterThan(firstTe(open));
+  });
+  it("a position the draft feed leaves off a team's needs goes later", () => {
+    const feed = new Map(teams.map((t) => [t.code, ["OT", "CB", "EDGE"]]));
+    const plain = buildMock({ sport: "nfl", year: 2027, month: "2026-12", builtAt: "x", teams, prospects: prospects(), rosters: new Map() })!;
+    const checked = buildMock({ sport: "nfl", year: 2027, month: "2026-12", builtAt: "x", teams, prospects: prospects(), rosters: new Map(), feedNeeds: feed })!;
+    const firstTe = (m: typeof plain) => m.picks.find((p) => p.prospect.pos === "TE")?.overall ?? 999;
+    expect(firstTe(checked)).toBeGreaterThanOrEqual(firstTe(plain));
+    const early = (m: typeof plain) => m.picks.slice(0, 8).filter((p) => ["OT", "CB", "EDGE"].includes(p.prospect.pos)).length;
+    expect(early(checked)).toBeGreaterThanOrEqual(early(plain));
   });
 });

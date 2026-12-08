@@ -91,6 +91,8 @@ export interface MockEdition {
   rating: ClassRating | null;
   /** Key of the edition this one is compared with (absent on editions built before Dec 2026). */
   prev?: string | null;
+  /** Which version of the mock's rules built it (MOCK_RULES); absent = 1. */
+  rules?: number;
   /** In the mock now and not before / in it before and not now. */
   entered?: { id: string; name: string; pos: string; to: number; team: string }[];
   dropped?: { id: string; name: string; pos: string; from: number }[];
@@ -137,7 +139,7 @@ export function teamNeeds(sport: ScoutSport, roster: Incumbent[], recent: Recent
     // One tight end starts. A top-12 one, or a young one already in the top 20, means the job is
     // taken: the mock had Cleveland spending a second-round pick on a tight end while its best
     // offensive player was one (Dec 8, 2026). An older starter in the teens leaves the door ajar.
-    TE: te <= 12 || (te <= 20 && (te1?.age ?? 99) <= 25) ? 0.35 : te <= 20 ? 0.7 : 1.3,
+    TE: te <= 12 || (te <= 20 && (te1?.age ?? 99) <= 25) ? 0.2 : te <= 20 ? 0.7 : 1.3,
   };
   for (const p of recent) {
     if (p.round > 2 || p.back > 2) continue;
@@ -160,6 +162,11 @@ export function mockOrder(teams: MockTeam[], rounds: number) {
 }
 
 const LOOK = 8;
+
+/** How much a position counts when the draft feed lists a team's needs and leaves it off. */
+export const OFF_LIST = 0.7;
+/** Bumped whenever the mock's rules change, so the saved edition for the week is rebuilt once. */
+export const MOCK_RULES = 2;
 
 export function buildMock(input: {
   sport: ScoutSport;
@@ -190,6 +197,11 @@ export function buildMock(input: {
     const needs = teamNeeds(sport, roster, spent);
     // Listed needs cover every position; a roster that is already strong there still wins the argument.
     for (const raw of input.feedNeeds?.get(slot.team.code) ?? []) { const pos = posGroup(raw); if ((needs[pos] ?? 1) >= 0.8) needs[pos] = Math.max(needs[pos] ?? 1, 1.6); }
+    // The outside check: when the draft feed lists this team's open needs and a position is not
+    // among them, the feed is saying the job is filled. Our own read of the roster can be wrong
+    // (a missing player, a stale value), so the feed gets a vote: that position counts for less.
+    const listed = new Set((input.feedNeeds?.get(slot.team.code) ?? []).map(posGroup));
+    if (listed.size >= 2) for (const pos of Object.keys(needs)) if (!listed.has(pos)) needs[pos] = (needs[pos] ?? 1) * OFF_LIST;
     // A need this team already drafted for in this mock is no longer one.
     for (const pos of filled.get(slot.team.code) ?? []) needs[pos] = Math.min(needs[pos] ?? 1, 0.8);
     const tau = 1.6 + slot.overall * 0.04;

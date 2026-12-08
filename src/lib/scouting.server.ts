@@ -11,7 +11,7 @@
  */
 import type { Incumbent } from "./pro-draft";
 import {
-  buildMock, COLLEGE_SPORT, isEditionKey, leagueMockDigest, previousEdition, rateClass, rosterNeeds, tankRead, weekKey,
+  buildMock, MOCK_RULES, COLLEGE_SPORT, isEditionKey, leagueMockDigest, previousEdition, rateClass, rosterNeeds, tankRead, weekKey,
   type LeagueMockChange,
   type ClassPick, type LeagueRookieMock, type MockEdition, type ProspectProfile, type ScoutingHub, type ScoutingLeague, type ScoutProspect, type ScoutSport, type TankRead,
   type RecentPick,
@@ -198,7 +198,7 @@ async function buildEdition(sport: ScoutSport, month: string): Promise<MockEditi
   // Rate the class on where this mock sends everyone, with board grades where the import has them.
   const current: ClassPick[] = first.picks.map((p) => ({ pos: p.prospect.pos, overall: p.overall, grade: p.prospect.grade }));
   const rating = rateClass(sport, current, past.filter((p): p is { year: number; picks: ClassPick[] } => Array.isArray(p.picks)));
-  const edition: MockEdition = { ...first, rating };
+  const edition: MockEdition = { ...first, rating, rules: MOCK_RULES };
   await (await db()).from("lab_cache").upsert({ key: editionKey(sport, month), payload: edition, built_at: edition.builtAt }, { onConflict: "key" }).then(() => null, () => null);
   memory.set(editionKey(sport, month), edition);
   return edition;
@@ -209,14 +209,16 @@ export async function getMockEdition(sport: ScoutSport, month?: string): Promise
   const now = weekKey();
   const want = month && isEditionKey(month) && month <= now ? month : now;
   const have = await readEdition(sport, want).catch(() => null);
-  if (have || want !== now) return have;
+  // This week's edition built under older rules is rebuilt once (a fixed rule should not wait a week to show).
+  const stale = have != null && want === now && (have.rules ?? 1) < MOCK_RULES;
+  if ((have && !stale) || want !== now) return have;
   const key = editionKey(sport, want);
   const running = building.get(key);
   if (running) return running;
   const run = buildEdition(sport, want)
     .catch(async (e: unknown) => { await saveWhy(sport, `The build stopped with an error: ${e instanceof Error ? e.message : String(e)}`).catch(() => undefined); console.error("[scouting] mock build failed", sport, e instanceof Error ? e.message : e); return null; })
     // A week whose build didn't go through shows the last edition that did, never an empty screen.
-    .then(async (built) => built ?? (await listEditions(sport).then((keys) => (keys[0] ? readEdition(sport, keys[0]) : null)).catch(() => null)))
+    .then(async (built) => built ?? have ?? (await listEditions(sport).then((keys) => (keys[0] ? readEdition(sport, keys[0]) : null)).catch(() => null)))
     .finally(() => building.delete(key));
   building.set(key, run);
   return run;
