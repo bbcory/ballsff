@@ -184,7 +184,7 @@ function TradeHqPage() {
   const tab = resolveTab(search.tab);
   const setTab = (t: TabKey) => {
     if (t === tab) return;
-    void navigate({ to: "/trades", search: (prev) => ({ ...prev, tab: t }) });
+    void navigate({ to: "/trades", search: ((prev: Record<string, unknown>) => ({ ...prev, tab: t })) as never });
   };
   const [market, setMarket] = useState<MarketView>(
     search.tab === "teams" || search.tab === "mine" || search.tab === "needs" ? search.tab : "block",
