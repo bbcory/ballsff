@@ -511,8 +511,14 @@ export async function startRookieDraft(leagueId: string, secondsPerPick?: number
   if (running && running.kind === "rookie" && running.season === season && running.status !== "complete") return running as { id: string };
 
   const cls = await refreshRookieClass(season);
-  const picks = (await listPickAssets(leagueId)).filter((p) => p.season === season && !p.used && p.slot !== null);
+  const open = (await listPickAssets(leagueId)).filter((p) => p.season === season && !p.used);
+  const picks = open.filter((p) => p.slot !== null);
   if (picks.length === 0) throw new Error("Set the rookie draft order before starting.");
+  // Every pick needs its slot: a pick without one used to be left out of the draft without a word.
+  if (picks.length < open.length) throw new Error(`${open.length - picks.length} of this draft's ${open.length} picks have no slot yet. Set the rookie draft order again, then start.`);
+  // Two picks on one slot would collide when the pick is burned.
+  const seen = new Set<string>();
+  for (const p of picks) { const k = `${p.round}.${p.slot}`; if (seen.has(k)) throw new Error(`Two picks share slot ${p.round}.${String(p.slot).padStart(2, "0")}. Set the rookie draft order again, then start.`); seen.add(k); }
   if (cls.saved < picks.length) {
     throw new Error(`Only ${cls.saved} rookies are in the player pool so far and the draft has ${picks.length} picks. The class fills in after the NFL draft in late April — try again then.`);
   }
@@ -670,7 +676,11 @@ export async function refreshRookieClass(season?: number) {
   // year's rookies as next year's, so nothing is saved until it has.
   const { currentWeek } = await import("./lineup.server");
   const feedSeason = (await currentWeek().catch(() => null))?.season ?? year;
-  if (feedSeason < year) return { saved: 0, season: year };
+  // The feed's season label can lag the calendar through the spring. Once the NFL draft has
+  // happened (rookieClassOpen), build the class anyway; the filters below keep last year's
+  // rookies out of it either way.
+  const { rookieClassOpen, newRookies } = await import("./rookie-class");
+  if (feedSeason < year && !rookieClassOpen(year, new Date())) return { saved: 0, season: year };
   const [{ data: players }, market] = await Promise.all([
     db
       .from("nfl_players")
@@ -680,10 +690,19 @@ export async function refreshRookieClass(season?: number) {
       .limit(500),
     dynastyValueMap().catch(() => new Map<string, { value: number; sf: number }>()),
   ]);
+  // Not a new rookie: anyone in last year's saved class, and anyone with a game in an earlier season.
+  const candidates = ((players ?? []) as { id: string; position: string | null }[]).filter((p) => ["QB", "RB", "WR", "TE"].includes(p.position ?? "")).map((p) => p.id);
+  const { data: lastClass } = await db.from("rookie_class").select("player_id").eq("season", year - 1).limit(1000);
+  const played = new Set<string>();
+  for (let i = 0; i < candidates.length; i += 25) {
+    const { data: rows } = await db.from("player_stats").select("player_id").eq("season", year - 1).in("player_id", candidates.slice(i, i + 25)).limit(1000);
+    for (const r of rows ?? []) played.add(String(r.player_id));
+  }
+  const fresh = new Set(newRookies(candidates, new Set((lastClass ?? []).map((r) => String(r.player_id))), played));
   const worth = (id: string) => { const m = market.get(id); return m ? (Number(m.value) + Number(m.sf)) / 2 : 0; };
 
   const ranked = (players ?? [])
-    .filter((p) => ["QB", "RB", "WR", "TE"].includes(p.position ?? ""))
+    .filter((p) => ["QB", "RB", "WR", "TE"].includes(p.position ?? "") && fresh.has(p.id))
     .sort((a, b) => worth(b.id) - worth(a.id) || (a.search_rank ?? 9999) - (b.search_rank ?? 9999));
 
   const rows = ranked.map((p, i) => ({
@@ -1598,3 +1617,20 @@ export function pickChart(rounds: number, teamCount: number, seasonsOut: number)
 }
 
 export type { DynastyRules, LeagueFormat };
+
+/**
+ * A rookie pick changed hands while this year's rookie draft is running: the draft's own row
+ * for that pick follows it, and so does the clock if that pick is up. Without this the old
+ * owner kept making the pick. Does nothing when no rookie draft is live or the pick is made.
+ */
+export async function followTradedPick(leagueId: string, pickId: string, toTeamId: string) {
+  const db = await admin();
+  const [{ data: asset }, { data: draft }] = await Promise.all([
+    db.from("dynasty_pick_assets").select("season, round, slot, used_player_id").eq("id", pickId).maybeSingle(),
+    db.from("drafts").select("id, kind, season, status, current_overall_pick").eq("league_id", leagueId).maybeSingle(),
+  ]);
+  if (!asset || !draft || draft.kind !== "rookie" || draft.status === "complete" || asset.used_player_id || asset.slot == null || asset.season !== draft.season) return;
+  const { data: rows } = await db.from("draft_picks_v2").update({ team_id: toTeamId }).eq("draft_id", draft.id).eq("round", asset.round).eq("pick_in_round", asset.slot).is("player_id", null).select("overall_pick");
+  if ((rows ?? []).some((r) => r.overall_pick === draft.current_overall_pick)) await db.from("drafts").update({ current_team_id: toTeamId }).eq("id", draft.id);
+}
+

@@ -2951,3 +2951,9 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - This week's saved mock rebuilds once after a rules change instead of waiting for Tuesday.
 - The draft feed's list of each team's open needs now lowers positions it leaves off.
 - The mock reads who actually holds each job (the depth chart idea: recent share of the work) and each player's health. An injured star keeps his job; a healthy name who isn't playing counts for less; a plain starter carrying the work fills the spot.
+
+## Dec 8, 2026 — Rookie draft checks, draft room intel, back-test, menu
+- Rookie draft: won't start with a pick that has no slot; only this class's rookies can be picked; a pick traded during the draft goes to its new owner on the clock; the class builds after the NFL draft even if the feed's season label lags, and leaves out last year's rookies.
+- Draft room: each rookie shows college, class year, size, BB grade, board rank and a one-line read, in the list and on the confirm sheet.
+- Back-test of the rookie value curve against 2019-2023 classes: holds through round three, slightly low on day three; left as is (it also prices picks in trades).
+- League menu's Scouting entry opens the hub in football dynasty leagues.

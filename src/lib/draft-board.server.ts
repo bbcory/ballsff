@@ -18,6 +18,8 @@ async function db() {
   return supabaseAdmin;
 }
 
+export interface RookieIntel { prospectId: string; college: string; grade: string | null; boardRank: number | null; nflPick: number | null; size: string; classYear: string; note: string | null }
+
 export interface DraftBoardPlayer {
   id: string;
   name: string;
@@ -40,6 +42,8 @@ export interface DraftBoardPlayer {
   form: number[];
   /** Rookie class tier, e.g. "Round 1" — only on rookie boards. */
   rookieLabel: string | null;
+  /** Rookie drafts only: quick facts from Prospects (college, our grade, board rank, NFL pick, one-line read). */
+  intel?: RookieIntel;
   age?: number | null;
   dynastyValue?: number | null;
   ageMult?: number | null;
@@ -182,6 +186,9 @@ export async function getEnrichedBoard(leagueId: string, limit = 400, includeRos
 
   const weeksLeft = values.context.weeksLeft || 1;
 
+  // Rookie drafts: quick facts from Prospects for each rookie, matched by the feed's athlete id.
+  const intel = isRookieBoard ? await rookieIntel(leagueId, ids).catch(() => new Map<string, RookieIntel>()) : new Map<string, RookieIntel>();
+
   return base.map((p) => {
     const pos = normalizeGroup(p.position);
     const ros = values.ros.get(p.id) ?? 0;
@@ -220,6 +227,7 @@ export async function getEnrichedBoard(leagueId: string, limit = 400, includeRos
       bye: bye.get(team) ?? null,
       form: form.get(p.id) ?? [],
       rookieLabel: isRookieBoard ? p.tier ?? null : null,
+      ...(intel.has(p.id) ? { intel: intel.get(p.id)! } : {}),
       age: p.age ?? null,
       dynastyValue: p.dynastyValue ?? null,
       ageMult: p.ageMult ?? null,
@@ -355,5 +363,29 @@ async function basicBoard(limit: number): Promise<DraftBoardPlayer[]> {
     rookieLabel: null,
     age: (p.age as number | null) ?? null,
   }));
+}
+
+/**
+ * Player id → Prospects facts for a league's rookie draft class. The link is the draft feed's
+ * athlete id (nfl_players.espn_id = the prospect's espnId), never a name. A rookie the link
+ * doesn't find simply has no intel line.
+ */
+async function rookieIntel(leagueId: string, playerIds: string[]): Promise<Map<string, RookieIntel>> {
+  const out = new Map<string, RookieIntel>();
+  if (!playerIds.length) return out;
+  const conn = await db();
+  const { data: dr } = await conn.from("drafts").select("season").eq("league_id", leagueId).maybeSingle();
+  const year = Number(dr?.season) || new Date().getFullYear();
+  const board = await (await import("./prospects.server")).prospectBoard("nfl", year);
+  const byEspn = new Map(board.rows.flatMap((r) => (r.espnId ? [[String(r.espnId).replace(/^c:/, ""), r] as const] : [])));
+  if (!byEspn.size) return out;
+  for (let i = 0; i < playerIds.length; i += 200) {
+    const { data } = await conn.from("nfl_players").select("id, espn_id").in("id", playerIds.slice(i, i + 200)).limit(200);
+    for (const r of (data ?? []) as { id: string; espn_id: string | null }[]) {
+      const row = r.espn_id ? byEspn.get(String(r.espn_id)) : undefined;
+      if (row) out.set(String(r.id), { prospectId: row.id, college: row.school, grade: row.grade?.letter ?? null, boardRank: row.rank, nflPick: row.mockPick, size: row.size, classYear: row.classYear, note: row.tag ?? null });
+    }
+  }
+  return out;
 }
 

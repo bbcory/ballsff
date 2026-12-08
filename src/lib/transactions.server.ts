@@ -962,6 +962,8 @@ async function executeTrade(
         lineage: [...lineage, { from: item.from_team_id, to: item.to_team_id, tradeId, at: new Date().toISOString() }] as never,
       })
       .eq("id", item.pick_id);
+    // If this year's rookie draft is running, the pick's new owner is the one on the clock for it.
+    await (await import("./dynasty.server")).followTradedPick(leagueId, item.pick_id, item.to_team_id).catch(() => null);
   }
 
 

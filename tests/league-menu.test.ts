@@ -16,7 +16,9 @@ describe("league menu", () => {
   it("shows dynasty links only in dynasty leagues", () => {
     expect(keys({}).some((k) => k.startsWith("dynasty") || k === "scouting")).toBe(false);
     expect(keys({ isDynasty: true })).toEqual(expect.arrayContaining(["dynasty", "dynasty-rankings", "scouting", "draft-desk", "dynasty-mock"]));
-    expect(leagueMenu({ ...base, isDynasty: true }).flatMap((s) => s.items).find((x) => x.key === "scouting")?.search).toEqual({ league: "L1" });
+    // Football dynasty leagues open the Scouting hub; other sports keep the older screen.
+    expect(leagueMenu({ ...base, isDynasty: true }).flatMap((s) => s.items).find((x) => x.key === "scouting")).toMatchObject({ to: "/trades", search: { hub: "home" } });
+    expect(leagueMenu({ ...base, sport: "nba", isDynasty: true }).flatMap((s) => s.items).find((x) => x.key === "scouting")).toMatchObject({ to: "/scouting", search: { league: "L1" } });
   });
   it("fits Knockout and other sports", () => {
     const ko = keys({ isKnockout: true });

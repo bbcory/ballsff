@@ -51,7 +51,11 @@ export function leagueMenu(i: MenuInput): MenuSection[] {
     { key: "dynasty", to: "/dynasty", label: "Dynasty HQ", hint: "Now vs future ranks, 5-year outlook, rookie picks, rookie class, your squad" },
     ...(football ? [{ key: "pick-race", to: "/pick-race", label: "Race to the 1.01", hint: "Who's in line for next year's first rookie pick, live" }] : []),
     { key: "dynasty-rankings", to: "/dynasty-rankings", label: "Dynasty Ranks", hint: "Long-term player values" },
-    { key: "scouting", to: "/scouting", label: "Scouting", hint: "Rookie mock for your league, weekly mock, risers, class rating", search: { league } },
+    // Football dynasty leagues have the Scouting hub (it lives on the Trades tab's address and is
+    // open all year from here); other sports keep the older Scouting screen.
+    football
+      ? { key: "scouting", to: "/trades", label: "Scouting", hint: "Your picks, the rookie board for this league, mock drafts, your own board", search: { hub: "home" } }
+      : { key: "scouting", to: "/scouting", label: "Scouting", hint: "Rookie mock for your league, weekly mock, risers, class rating", search: { league } },
     { key: "draft-desk", to: "/draft-desk", label: "Draft Desk", hint: "The real draft through your league", search: { league } },
   ] : [];
   const draft: MenuItem[] = [

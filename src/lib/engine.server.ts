@@ -1171,6 +1171,12 @@ export async function makePick(opts: {
   }
   if (already) throw new Error("That player is already rostered.");
   if (!player) throw new Error("Unknown player.");
+  // A rookie draft only takes this class's rookies, whatever sent the pick (the board, a queue
+  // or the clock). Without this a veteran left in someone's queue could be drafted.
+  if (draft.kind === "rookie") {
+    const { data: inClass } = await db.from("rookie_class").select("player_id").eq("season", draft.season ?? new Date().getFullYear()).eq("player_id", opts.playerId).maybeSingle();
+    if (!inClass) throw new Error("Only this year's rookies can be taken in the rookie draft.");
+  }
   if (pickedBefore?.length) throw new Error("That player was already drafted.");
   const cap = rules.caps[player.position] ?? 99;
   if (cap === 0) throw new Error(`This league doesn't start a ${player.position === "DEF" ? "defense" : player.position === "K" ? "kicker" : player.position}, so you can't draft one.`);

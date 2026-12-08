@@ -821,6 +821,14 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
                   <PosChip position={confirming.position} />
                   <TierChip tier={confirming.tier} label={confirming.rookieLabel ?? confirming.tierLabel} />
                 </p>
+                {confirming.intel && (
+                  <p className="mt-1.5 text-[12px] leading-snug text-foreground/85">
+                    <span className="font-semibold">{[confirming.intel.college, confirming.intel.classYear, confirming.intel.size].filter(Boolean).join(" · ")}</span>
+                    {confirming.intel.grade ? <span className="text-primary"> · BB grade {confirming.intel.grade}</span> : null}
+                    {confirming.intel.boardRank ? <span className="text-muted-foreground"> · board #{confirming.intel.boardRank}</span> : null}
+                    {confirming.intel.note ? <span className="block text-muted-foreground">{confirming.intel.note}</span> : null}
+                  </p>
+                )}
               </div>
             </div>
             <div className="num grid grid-cols-3 gap-2 text-center">

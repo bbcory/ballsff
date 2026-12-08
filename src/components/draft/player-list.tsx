@@ -164,6 +164,14 @@ export function PlayerCard({
             </span>
           )}
         </p>
+        {player.intel && (
+          <p className="mt-1 text-[11px] leading-snug text-foreground/85">
+            <span className="font-semibold">{[player.intel.college, player.intel.classYear, player.intel.size].filter(Boolean).join(" · ")}</span>
+            {player.intel.grade ? <span className="text-primary"> · BB grade {player.intel.grade}</span> : null}
+            {player.intel.boardRank ? <span className="text-muted-foreground"> · board #{player.intel.boardRank}</span> : null}
+            {player.intel.note ? <span className="block text-muted-foreground">{player.intel.note}</span> : null}
+          </p>
+        )}
         <div className="mt-1.5 flex flex-wrap items-center gap-1">
           <TierChip tier={player.tier} label={player.rookieLabel ?? player.tierLabel} />
           {player.basis === "dynasty" && (
