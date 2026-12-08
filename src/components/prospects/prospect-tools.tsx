@@ -397,7 +397,7 @@ export function LeagueCard({ p }: { p: ProspectDetail }) {
         </div>
       )}
       <ul className="space-y-1 text-[13px] leading-snug">{(fit?.lines ?? []).map((l, i) => <li key={l} className={i === 0 ? "font-semibold" : "text-muted-foreground"}>{l}</li>)}</ul>
-      <Link to={"/scouting" as never} search={{ league: league.id, tab: "rookie-mock" } as never} className="mt-2 inline-block text-[12px] font-bold text-primary">Open your league's rookie mock</Link>
+      <Link to={"/trades" as never} search={{ hub: "mock" } as never} className="mt-2 inline-block text-[12px] font-bold text-primary">Open your league's rookie mock</Link>
     </section>
   );
 }
@@ -428,7 +428,7 @@ export function LeagueHome({ sport, open }: { sport: ProspectSport; open: (id: s
           );
         })}
       </div>
-      <Link to={"/scouting" as never} search={{ league: league.id, tab: "rookie-mock" } as never} className="mt-1 inline-block text-[12px] font-bold text-primary">Open the full rookie mock</Link>
+      <Link to={"/trades" as never} search={{ hub: "mock" } as never} className="mt-1 inline-block text-[12px] font-bold text-primary">Open the full rookie mock</Link>
     </section>
   );
 }

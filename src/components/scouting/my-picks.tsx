@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowLeftRight, ChevronDown } from "lucide-react";
 
+import { Headshot } from "@/components/draft-night/parts";
 import { LoadingLine } from "@/components/loading";
 import { GradeBadge, Problem } from "@/components/prospects/prospect-bits";
 import { useActiveLeague } from "@/lib/active-league";
@@ -20,7 +21,7 @@ const TAG_TONE: Record<string, string> = { Need: "bg-success/15 text-success", F
 const ROOM_TONE: Record<string, string> = { thin: "border-destructive/50 bg-destructive/10 text-destructive", set: "border-border bg-surface-2 text-foreground/80", full: "border-success/40 bg-success/10 text-success" };
 const ROOM_WORD: Record<string, string> = { thin: "Short", set: "Set", full: "Deep" };
 
-function Top({ title, sub, onBack }: { title: string; sub: string; onBack: () => void }) {
+export function Top({ title, sub, onBack }: { title: string; sub: string; onBack: () => void }) {
   return (
     <div className="flex items-center gap-2">
       <button type="button" onClick={onBack} aria-label="Back to Scouting" className="-ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-surface-2"><ArrowLeft className="h-5 w-5" /></button>
@@ -61,8 +62,17 @@ export function MyPicks({ onBack, canTrade }: { onBack: () => void; canTrade: bo
                 <div>
                   <Label>The mock has you taking</Label>
                   {p.mock ? (
-                    <PlayerLink id={p.mock.prospectId} className="mt-1 block text-sm"><span className="font-bold">{p.mock.name}</span> <span className="text-muted-foreground">{p.mock.pos}{p.mock.fillsNeed ? " · fills a need" : ""}</span></PlayerLink>
+                    <PlayerLink id={p.mock.prospectId} className="mt-1.5 flex items-center gap-2.5">
+                      <Headshot src={p.mock.headshot} name={p.mock.name} className="h-11 w-11 text-sm" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold">{p.mock.name} <span className="font-normal text-muted-foreground">{p.mock.pos}</span></span>
+                        <span className="block truncate text-[11px] text-muted-foreground">{[p.mock.school, p.mock.nflPick ? `NFL mock: pick ${p.mock.nflPick}${p.mock.nflTeam ? `, ${p.mock.nflTeam}` : ""}` : null].filter(Boolean).join(" · ")}</span>
+                        {p.mock.fillsNeed && <span className="mt-0.5 inline-block rounded bg-success/15 px-1.5 text-[9px] font-black uppercase leading-4 tracking-wide text-success">Fills a need</span>}
+                      </span>
+                      {p.mock.letter && <GradeBadge letter={p.mock.letter} className="h-9 w-10 text-xl" />}
+                    </PlayerLink>
                   ) : <p className="mt-1 text-[12px] text-muted-foreground">The mock doesn't reach this pick yet.</p>}
+                  {p.mock?.landing && <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{p.mock.landing}</p>}
                 </div>
                 {p.targets.length > 0 && (
                   <div>
@@ -72,7 +82,8 @@ export function MyPicks({ onBack, canTrade }: { onBack: () => void; canTrade: bo
                         <li key={t.id}>
                           <PlayerLink id={t.id} className="flex items-center gap-2 py-1.5">
                             <span className="num flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-2 text-[11px] font-extrabold">{t.rank}</span>
-                            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{t.name}</span><span className="block truncate text-[11px] text-muted-foreground">{t.pos} · {t.school}</span></span>
+                            <Headshot src={t.headshot} name={t.name} className="h-9 w-9 text-xs" />
+                            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{t.name}</span><span className="block truncate text-[11px] text-muted-foreground">{[t.pos, t.school, t.mockPick ? `mock pick ${t.mockPick}` : null].filter(Boolean).join(" · ")}</span>{t.why && <span className="block truncate text-[11px] text-foreground/75">{t.why}</span>}</span>
                             <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide ${TAG_TONE[t.tag]}`}>{t.tag}</span>
                             {t.letter && <GradeBadge letter={t.letter} className="h-7 w-8 text-base" />}
                           </PlayerLink>
@@ -101,7 +112,7 @@ export function MyPicks({ onBack, canTrade }: { onBack: () => void; canTrade: bo
 
 function PlayerLink({ id, className, children }: { id: string | null; className?: string; children: ReactNode }) {
   if (!id) return <span className={className}>{children}</span>;
-  return <Link to={"/prospects" as never} search={{ p: id } as never} className={className}>{children}</Link>;
+  return <Link to="/trades" search={{ hub: "player", p: id } as never} className={className}>{children}</Link>;
 }
 
 export function HubTeams({ onBack }: { onBack: () => void }) {

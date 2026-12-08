@@ -6,7 +6,7 @@
 import type { Incumbent } from "./pro-draft";
 import type { FitPos, RoomRead, FitTag } from "./rookie-fit";
 
-export interface HubTarget { id: string; name: string; pos: string; school: string; rank: number; tag: FitTag; letter: string | null }
+export interface HubTarget { id: string; name: string; pos: string; school: string; rank: number; tag: FitTag; letter: string | null; headshot: string | null; mockPick: number | null; mockTeam: string | null; why: string | null }
 export interface HubMyPick {
   pickId: string; label: string; final: boolean; round: number;
   /** Team the pick came from, when it was traded for. */
@@ -14,7 +14,7 @@ export interface HubMyPick {
   /** Place among every pick of this class by value (1 = most valuable). */
   value: { place: number; of: number } | null;
   /** Who the league mock has going here. `prospectId` opens his page when he is in Prospects. */
-  mock: { name: string; pos: string; prospectId: string | null; fillsNeed: boolean } | null;
+  mock: { name: string; pos: string; prospectId: string | null; fillsNeed: boolean; headshot: string | null; school: string; nflTeam: string | null; nflPick: number | null; landing: string; letter: string | null } | null;
   targets: HubTarget[];
 }
 export interface HubTeam {
@@ -47,9 +47,9 @@ export async function hubLeague(leagueId: string, userId: string): Promise<HubLe
     pickId: p.pickId, label: p.label, final: p.final, round: p.round,
     from: p.traded ? p.originalTeamName : null,
     value: valuePlace(classValues, p.pickId),
-    mock: p.rookie ? { name: p.rookie.name, pos: p.rookie.pos, prospectId: (p.rookie.id ? byEspn.get(p.rookie.id)?.id : null) ?? null, fillsNeed: p.fillsNeed } : null,
+    mock: p.rookie ? { name: p.rookie.name, pos: p.rookie.pos, prospectId: (p.rookie.id ? byEspn.get(p.rookie.id)?.id : null) ?? null, fillsNeed: p.fillsNeed, headshot: p.rookie.headshot, school: p.rookie.school, nflTeam: p.rookie.nflTeam, nflPick: p.rookie.nflPick, landing: p.rookie.landing, letter: (p.rookie.id ? byEspn.get(p.rookie.id)?.letter : null) ?? null } : null,
     // Targets need a slot (the mock only reaches picks whose slot is known or projected).
-    targets: p.slot != null ? pickTargets(order, p.pickId, fit.rows).map((r) => ({ id: r.id, name: r.name, pos: r.pos, school: r.school, rank: r.rank.mine, tag: r.tag, letter: r.letter })) : [],
+    targets: p.slot != null ? pickTargets(order, p.pickId, fit.rows).map((r) => ({ id: r.id, name: r.name, pos: r.pos, school: r.school, rank: r.rank.mine, tag: r.tag, letter: r.letter, headshot: r.headshot, mockPick: r.mockPick, mockTeam: r.mockTeam, why: r.why.mine[0]?.text ?? r.why.league[0]?.text ?? null })) : [],
   }));
   const away = ctx.myTeamId
     ? ctx.picks.filter((p) => p.originalTeamId === ctx.myTeamId && p.teamId !== ctx.myTeamId).map((p) => ({ label: p.slot != null ? `${p.round}.${String(p.slot).padStart(2, "0")}` : `Round ${p.round}`, to: name(p.teamId) }))

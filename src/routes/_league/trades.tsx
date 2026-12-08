@@ -26,6 +26,7 @@ import { LoadingLine } from "@/components/loading";
 import { ScoutingHubHome } from "@/components/scouting/hub-home";
 import { RookieBoard } from "@/components/scouting/rookie-board";
 import { HubTeams, MyPicks } from "@/components/scouting/my-picks";
+import { HUB_KEYS, HubSection, type HubGo, type HubKey } from "@/components/scouting/hub-sections";
 import { scoutingHubQuery } from "@/lib/dynasty-queries";
 import { hubSide, type HubSide } from "@/lib/scouting-hub";
 
@@ -71,9 +72,11 @@ export const Route = createFileRoute("/_league/trades")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { tab?: TabKey | LegacyTab; team?: string; with?: string; send?: string; receive?: string; hub?: "board" | "picks" | "teams"; pick?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: TabKey | LegacyTab; team?: string; with?: string; send?: string; receive?: string; hub?: HubKey; pick?: string; p?: string; vs?: string } => ({
     // A section of the Scouting hub (dynasty leagues while the tab is Scouting).
-    ...(s["hub"] === "board" || s["hub"] === "picks" || s["hub"] === "teams" ? { hub: s["hub"] } : {}),
+    ...((HUB_KEYS as string[]).includes(String(s["hub"])) ? { hub: s["hub"] as HubKey } : {}),
+    ...(typeof s["p"] === "string" && /^[0-9a-f-]{36}$/i.test(s["p"]) ? { p: s["p"] } : {}),
+    ...(typeof s["vs"] === "string" && /^[0-9a-f-]{36}$/i.test(s["vs"]) ? { vs: s["vs"] } : {}),
     // "Shop this pick" from the hub: a rookie pick to start an offer with.
     ...(typeof s["pick"] === "string" && /^[0-9a-f-]{36}$/i.test(s["pick"]) ? { pick: s["pick"] } : {}),
     ...(typeof s["tab"] === "string" && ALL_TABS.includes(s["tab"]) ? { tab: s["tab"] as TabKey } : {}),
@@ -117,24 +120,31 @@ function TradesTab() {
   const tradeHub = useQuery({ ...tradeHubQuery(activeLeagueId), enabled: Boolean(activeLeagueId) && scouting });
   const [, bump] = useState(0);
   const sideKey = `bb-hub-side:${activeLeagueId}`;
+  const hasTradeLink = Boolean(search.tab || search.team || search.with || search.send || search.receive || search.pick);
   if (eligible && hub.isLoading) return <LoadingLine>Loading…</LoadingLine>;
+  // Hub sections open in any football dynasty league (the League menu reaches them all year);
+  // only the tab's default screen depends on the time of year.
+  const home = () => void navigate({ to: "/trades", search: scouting ? {} : { hub: "home" } });
+  const go: HubGo = (next) => void navigate({ to: "/trades", search: next });
+  const tradesOpen = hub.data?.tradesOpen === true;
+  if (eligible && search.hub && !hasTradeLink) {
+    if (search.hub === "board") return <RookieBoard onBack={home} />;
+    if (search.hub === "picks") return <MyPicks onBack={home} canTrade={tradesOpen} />;
+    if (search.hub === "teams") return <HubTeams onBack={home} />;
+    if (search.hub !== "home") return <HubSection hub={search.hub} p={search.p} vs={search.vs} go={go} back={home} />;
+    if (!scouting) return <ScoutingHubHome incomingOffers={0} onTrades={() => void navigate({ to: "/trades", search: { tab: "deals" } })} standalone />;
+  }
   if (!scouting) return <TradeHqPage />;
 
   const stored = readSide(sideKey);
-  const hasTradeLink = Boolean(search.tab || search.team || search.with || search.send || search.receive || search.pick);
   const side = hubSide({ hasTradeLink, stored, now: Date.now() });
   const pick = (next: HubSide) => {
     try { sessionStorage.setItem(sideKey, JSON.stringify({ side: next, at: Date.now() })); } catch { /* storage unavailable */ }
     if (next === "scouting" && hasTradeLink) void navigate({ to: "/trades", search: {}, replace: true });
     bump((n) => n + 1);
   };
-  const home = () => void navigate({ to: "/trades", search: {} });
-  if (search.hub === "board" && !hasTradeLink) return <RookieBoard onBack={home} />;
-  if (search.hub === "picks" && !hasTradeLink) return <MyPicks onBack={home} canTrade={hub.data?.tradesOpen === true} />;
-  if (search.hub === "teams" && !hasTradeLink) return <HubTeams onBack={home} />;
   const me = tradeHub.data?.myTeamId;
   const incoming = me ? (trades.data?.trades ?? []).filter((t) => t.status === "pending" && t.toTeamId === me).length : 0;
-  const tradesOpen = hub.data?.tradesOpen === true;
   const showSwitch = tradesOpen || side === "trades";
   return (
     <div className="space-y-3">

@@ -378,7 +378,7 @@ function HaulsTab({ hub }: { hub: ScoutingHub }) {
 
 /* ---------------- The league's own rookie draft, projected ---------------- */
 
-function RookieMockTab({ leagueId, leagueName, sport }: { leagueId: string; leagueName: string; sport: ScoutSport }) {
+export function RookieMockTab({ leagueId, leagueName, sport }: { leagueId: string; leagueName: string; sport: ScoutSport }) {
   const q = useQuery(leagueRookieMockQuery(leagueId));
   const [open, setOpen] = useState<string | null>(null);
   const data = q.data ?? null;

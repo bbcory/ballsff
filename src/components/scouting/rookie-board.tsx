@@ -77,11 +77,12 @@ export function RookieBoard({ onBack }: { onBack: () => void }) {
                   )}
                   <div className="flex items-center gap-2 px-2 py-2">
                     <button type="button" onClick={() => setOpenWhy(open ? null : r.id)} aria-label={`Why ${r.name} is ranked here`} className={`num flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold ${open ? "bg-primary text-primary-foreground" : r.rank[shown] <= 3 ? "bg-primary/15 text-primary" : "bg-surface-2 text-foreground/80"}`}>{r.rank[shown]}</button>
-                    <Link to={"/prospects" as never} search={{ p: r.id } as never} className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <Link to="/trades" search={{ hub: "player", p: r.id } as never} className="flex min-w-0 flex-1 items-center gap-2.5">
                       <Headshot src={r.headshot} name={r.name} className="h-9 w-9 text-xs" />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5"><span className="truncate text-sm font-bold">{r.name}</span><Trend n={r.trend} /></span>
-                        <span className="block truncate text-[11px] text-muted-foreground">{[r.pos, r.school, r.mockPick ? `mock pick ${r.mockPick}` : null].filter(Boolean).join(" · ")}</span>
+                        <span className="block truncate text-[11px] text-muted-foreground">{[r.pos, r.school, r.classYear, r.size].filter(Boolean).join(" · ")}</span>
+                        <span className="block truncate text-[11px] text-foreground/75">{r.mockPick ? `Mock: pick ${r.mockPick}${r.mockTeam ? `, ${r.mockTeam}` : ""}` : r.boardRank ? `Outside board #${r.boardRank}` : "Outside the mock"}</span>
                       </span>
                       {shown === "mine" && <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide ${TAG_TONE[r.tag]}`}>{r.tag}</span>}
                       {shown !== "overall" && r.rank[shown] !== r.rank.overall && <Moved from={r.rank.overall} to={r.rank[shown]} />}
@@ -90,6 +91,12 @@ export function RookieBoard({ onBack }: { onBack: () => void }) {
                   </div>
                   {open && (
                     <ul className="space-y-1 border-t border-border bg-surface-2/60 px-3 py-2 text-[12px] leading-snug">
+                      {r.note && <li className="pb-1 text-[12px] font-semibold text-foreground">{r.note}</li>}
+                      {r.stat && r.stat.labels.length > 0 && (
+                        <li className="grid grid-cols-4 gap-1 pb-1.5">
+                          {r.stat.labels.map((l, k) => <span key={l} className="rounded-md border border-border bg-card py-1 text-center"><span className="num block text-[13px] font-extrabold">{r.stat!.values[k]}</span><span className="block text-[8px] font-bold uppercase tracking-wide text-muted-foreground">{l}</span></span>)}
+                        </li>
+                      )}
                       {why.map((w) => (
                         <li key={w.text} className="flex items-start gap-2">
                           <span className={`num w-10 shrink-0 text-right font-bold ${w.pct > 0 ? "text-success" : w.pct < 0 ? "text-destructive" : "text-muted-foreground"}`}>{w.pct ? `${w.pct > 0 ? "+" : ""}${w.pct}%` : "·"}</span>

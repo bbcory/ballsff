@@ -238,7 +238,7 @@ const OUTCOME_TONE: Record<string, string> = { star: "text-success", starter: "t
 const PAST_GROUPS = ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "DB"] as const;
 const PAST_POS: Record<string, string[]> = { OL: ["OT", "OG", "G", "C", "OL", "T"], DL: ["DE", "DT", "DL", "EDGE", "NT"], LB: ["LB", "OLB", "ILB", "MLB"], DB: ["CB", "S", "FS", "SS", "DB"] };
 /** Past draft classes: where each pick was ranked going in and what he became. */
-function PastTab({ sport, year, pos, setYear, setPos }: { sport: ProspectSport; year: number | undefined; pos: string | undefined; setYear: (y: number) => void; setPos: (p: string | undefined) => void }) {
+export function PastTab({ sport, year, pos, setYear, setPos }: { sport: ProspectSport; year: number | undefined; pos: string | undefined; setYear: (y: number) => void; setPos: (p: string | undefined) => void }) {
   const q = useQuery({ ...pastClassQuery(year), enabled: sport === "nfl" });
   const [all, setAll] = useState(false);
   if (sport !== "nfl") return <div className="panel p-4 text-sm text-muted-foreground">Past classes are loaded for the NFL so far.</div>;
@@ -282,7 +282,7 @@ function PastTab({ sport, year, pos, setYear, setPos }: { sport: ProspectSport; 
   );
 }
 
-function ProspectPage({ id, onBack, onVs, picking, setPicking }: { id: string; onBack: () => void; onVs: (vs: string) => void; picking: boolean; setPicking: (v: boolean) => void }) {
+export function ProspectPage({ id, onBack, onVs, picking, setPicking }: { id: string; onBack: () => void; onVs: (vs: string) => void; picking: boolean; setPicking: (v: boolean) => void }) {
   const q = useQuery(prospectDetailQuery(id));
   if (q.isLoading) return <LoadingLine>Loading the prospect…</LoadingLine>;
   if (q.error) return <Problem error={q.error} />;

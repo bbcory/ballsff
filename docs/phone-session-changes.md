@@ -2923,3 +2923,9 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - My Picks: one card per rookie pick you hold with the mock's player there, your three best targets who should still be available, where the pick ranks in value among the draft's picks, and a Shop button (when trading is open) that starts a trade offer with the pick in it. Traded-away picks listed below.
 - Teams: every team in draft order with its picks and short positions; tap a team for a read of each position (Short / Set / Deep, count, age) and who the mock gives it.
 - Gold menu: My Picks and Rookie Board rows open the hub's own screens, a Teams row was added, and pick chips show "via" correctly.
+
+## Dec 8, 2026 — Scouting hub: everything on its own screens, more detail
+- Every row and player link in the hub now opens inside the hub (Mock Draft, This Week, My Board, Class History and the player page), with the hub's own top bar. No more jumps to the older screens with the sport tabs.
+- Hub home: your four position rooms (Short / Set / Deep), the league's rules line, a "Top of your board" strip of eight players with photos, and the week's movers under the menu.
+- Rookie Board rows show class year, size and mock team; the "why" drawer adds his one-line read and four season stats.
+- My Picks: photo, school, NFL mock slot, landing note and grade for the mocked player; photos and a reason line on each target.
