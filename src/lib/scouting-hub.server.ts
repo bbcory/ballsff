@@ -78,6 +78,6 @@ export async function hubLeague(leagueId: string, userId: string): Promise<HubLe
   }).sort((a, b) => (firstPick.get(a.teamId) ?? 999) - (firstPick.get(b.teamId) ?? 999) || a.name.localeCompare(b.name));
   const lean: Record<string, Record<string, number>> = {};
   for (const t of teams) { const m = teamMults(t.rooms); lean[t.teamId] = { QB: m.QB.mult, RB: m.RB.mult, WR: m.WR.mult, TE: m.TE.mult }; }
-  const order = mock.picks.map((p) => ({ pickId: p.pickId, label: p.label, round: p.round, teamId: p.teamId, teamName: p.teamName, mine: p.mine }));
-  return { year: ctx.nextClass, mine, away, teams, order, lean };
+  const draft = mock.picks.map((p) => ({ pickId: p.pickId, label: p.label, round: p.round, teamId: p.teamId, teamName: p.teamName, mine: p.mine }));
+  return { year: ctx.nextClass, mine, away, teams, order: draft, lean };
 }
