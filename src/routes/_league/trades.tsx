@@ -24,6 +24,7 @@ import { MultiTeamBuilder } from "@/components/trade/multi-team-builder";
 import { FinderTab } from "@/components/trade/finder-tab";
 import { LoadingLine } from "@/components/loading";
 import { ScoutingHubHome } from "@/components/scouting/hub-home";
+import { RookieBoard } from "@/components/scouting/rookie-board";
 import { scoutingHubQuery } from "@/lib/dynasty-queries";
 import { hubSide, type HubSide } from "@/lib/scouting-hub";
 
@@ -69,7 +70,9 @@ export const Route = createFileRoute("/_league/trades")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { tab?: TabKey | LegacyTab; team?: string; with?: string; send?: string; receive?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: TabKey | LegacyTab; team?: string; with?: string; send?: string; receive?: string; hub?: "board" } => ({
+    // A section of the Scouting hub (dynasty leagues while the tab is Scouting).
+    ...(s["hub"] === "board" ? { hub: "board" as const } : {}),
     ...(typeof s["tab"] === "string" && ALL_TABS.includes(s["tab"]) ? { tab: s["tab"] as TabKey } : {}),
     ...(typeof s["team"] === "string" ? { team: s["team"] } : {}),
     // A deal sent over from the Lab: the other team plus player ids each way.
@@ -122,6 +125,7 @@ function TradesTab() {
     if (next === "scouting" && hasTradeLink) void navigate({ to: "/trades", search: {}, replace: true });
     bump((n) => n + 1);
   };
+  if (search.hub === "board" && !hasTradeLink) return <RookieBoard onBack={() => void navigate({ to: "/trades", search: {} })} />;
   const me = tradeHub.data?.myTeamId;
   const incoming = me ? (trades.data?.trades ?? []).filter((t) => t.status === "pending" && t.toTeamId === me).length : 0;
   const tradesOpen = hub.data?.tradesOpen === true;

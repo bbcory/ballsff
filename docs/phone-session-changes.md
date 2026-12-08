@@ -2913,3 +2913,8 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 
 ## Dec 8, 2026 — Whole roster sheet sorted by points
 - Each position on the team sheet now lists players by points scored (once their game has started) or projection, highest first. Taxi players stay last; the gold bar still marks starters.
+
+## Dec 8, 2026 — Scouting hub, Phase 2 (Rookie Board)
+- New screen from the hub's Rookie Board row: the class ranked three ways (This league, My team, Overall), gold tier lines, position filter, and a "why" list when a rank is tapped. Math: src/lib/rookie-fit.ts (tests/rookie-fit.test.ts).
+- A prospect's page now shows his three ranks for your dynasty league.
+- Not back-tested against past classes yet (the plan calls for it before trusting the league adjustments).

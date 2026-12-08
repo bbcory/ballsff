@@ -404,3 +404,12 @@ export const getScoutingHub = createServerFn({ method: "GET" })
     const sport = typeof lg?.sport === "string" && lg.sport ? lg.sport : "nfl";
     return hubState({ format: settings.format, sport, stage, week: window.week, deadlineWeek: window.deadlineWeek, regularWeeks, tradesOpen: window.open, prospectsLive: live });
   });
+
+/** Scouting hub Rookie Board: the class ranked overall, for this league's rules and for the caller's roster. */
+export const getRookieFit = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d?.leagueId ?? "").slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    return (await import("./rookie-fit.server")).rookieFit(data.leagueId, context.userId);
+  });

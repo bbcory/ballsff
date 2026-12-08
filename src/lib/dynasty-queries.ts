@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getPickRaceTeam, getTaxiBoard, getScoutingHub } from "./dynasty.functions";
+import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getPickRaceTeam, getTaxiBoard, getScoutingHub, getRookieFit } from "./dynasty.functions";
 
 export const dynastyOverviewQuery = (leagueId: string | null) =>
   queryOptions({
@@ -125,6 +125,15 @@ export const scoutingHubQuery = (leagueId: string | null, enabled: boolean) =>
     queryKey: ["engine", "scouting-hub", leagueId],
     queryFn: () => getScoutingHub({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId) && enabled,
+    staleTime: 5 * 60_000,
+  });
+
+/** Scouting hub Rookie Board for one league (the "My team" view is the signed-in manager's). */
+export const rookieFitQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "rookie-fit", leagueId],
+    queryFn: () => getRookieFit({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
     staleTime: 5 * 60_000,
   });
 

@@ -2,8 +2,9 @@
  * Scouting hub home: the gold menu (plan: Claude doc "BB Sports — Dynasty Scouting Hub Plan",
  * Phase 1). Shown on the Trades tab of a football dynasty league while lib/scouting-hub
  * hubState says scouting. One phone screen: your picks, then one row per section, each with a
- * live line so the menu says something before it is tapped. Rows open the existing Prospects
- * and league mock screens until their own hub sections are built (Phases 2 to 6).
+ * live line so the menu says something before it is tapped. Rookie Board is the hub's own
+ * screen (rookie-board.tsx); the other rows open the existing Prospects and league mock screens
+ * until their sections are built (Phases 3 to 6).
  */
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +12,7 @@ import { useMemo, useState } from "react";
 import { ArrowLeftRight, CalendarDays, ChevronRight, ClipboardList, Flag, History, ListOrdered, Swords, X, type LucideIcon } from "lucide-react";
 
 import { useActiveLeague } from "@/lib/active-league";
-import { dynastyOverviewQuery } from "@/lib/dynasty-queries";
+import { dynastyOverviewQuery, rookieFitQuery } from "@/lib/dynasty-queries";
 import { myProspectsQuery, prospectBoardQuery, prospectsHomeQuery } from "@/lib/prospects.functions";
 import { pickChip } from "@/lib/scouting-hub";
 
@@ -24,6 +25,7 @@ export function ScoutingHubHome({ incomingOffers, onTrades }: { incomingOffers: 
   const home = useQuery(prospectsHomeQuery("nfl"));
   const board = useQuery(prospectBoardQuery("nfl"));
   const overview = useQuery(dynastyOverviewQuery(activeLeagueId));
+  const fit = useQuery(rookieFitQuery(activeLeagueId));
   const year = home.data?.year ?? board.data?.year ?? 0;
   const mine = useQuery({ ...myProspectsQuery("nfl", year), enabled: year > 0 });
   const [note, setNote] = useState(() => { try { return !localStorage.getItem(NOTE_KEY); } catch { return false; } });
@@ -45,6 +47,7 @@ export function ScoutingHubHome({ incomingOffers, onTrades }: { incomingOffers: 
     const rows = (board.data?.rows ?? []) as { name: string; pos: string; rank?: number | null; grade?: { rank: number } | null }[];
     return rows.find((r) => r.grade?.rank === 1) ?? rows.find((r) => r.rank === 1) ?? null;
   }, [board.data]);
+  const fitTop = fit.data?.rows.find((r) => r.rank.league === 1) ?? null;
   const riser = home.data?.risers?.[0] ?? null;
   const faller = home.data?.fallers?.[0] ?? null;
   const ranked = mine.data?.board.length ?? 0;
@@ -52,7 +55,7 @@ export function ScoutingHubHome({ incomingOffers, onTrades }: { incomingOffers: 
 
   const rows: { key: string; icon: LucideIcon; title: string; line: string; to: string; search: Record<string, string> }[] = [
     { key: "picks", icon: Flag, title: "My Picks", line: picks.length ? `${picks[0]!.label} is your next pick. See who the mock has there.` : "Where you pick and who should be there", to: "/prospects", search: {} },
-    { key: "board", icon: ListOrdered, title: "Rookie Board", line: top ? `Top of the class: ${top.name}, ${top.pos}` : home.data?.count ? `${home.data.count} prospects in the ${year} class` : "Every prospect, ranked and graded", to: "/prospects", search: { tab: "board" } },
+    { key: "board", icon: ListOrdered, title: "Rookie Board", line: fitTop ? `Top for this league: ${fitTop.name}, ${fitTop.pos}` : top ? `Top of the class: ${top.name}, ${top.pos}` : "The class ranked for this league and your team", to: "/trades", search: { hub: "board" } },
     { key: "mock", icon: Swords, title: "Mock Draft", line: "Your league's rookie draft and the NFL mock", to: "/scouting", search: { ...(activeLeagueId ? { league: activeLeagueId } : {}), tab: "rookie-mock" } },
     { key: "week", icon: CalendarDays, title: "This Week", line: riser || faller ? [riser && `Up: ${riser.name}`, faller && `Down: ${faller.name}`].filter(Boolean).join(" · ") : "Who moved up and down the board", to: "/prospects", search: { tab: "stock" } },
     { key: "mine", icon: ClipboardList, title: "My Board", line: ranked || starred ? [ranked && `${ranked} ranked`, starred && `${starred} starred`].filter(Boolean).join(" · ") : "Start your own ranking", to: "/prospects", search: { tab: "mine" } },
