@@ -29,6 +29,7 @@ import { HubTeams, MyPicks } from "@/components/scouting/my-picks";
 import { HUB_KEYS, HubSection, type HubGo, type HubKey } from "@/components/scouting/hub-sections";
 import { scoutingHubQuery } from "@/lib/dynasty-queries";
 import { hubSide, type HubSide } from "@/lib/scouting-hub";
+import { rememberedHub } from "@/lib/hub-memory";
 
 type TabKey = "deals" | "build" | "finder" | "market" | "history";
 type LegacyTab = "block" | "needs" | "teams" | "mine" | "offers" | "calc" | "grades";
@@ -121,7 +122,7 @@ function TradesTab() {
   const [, bump] = useState(0);
   const sideKey = `bb-hub-side:${activeLeagueId}`;
   const hasTradeLink = Boolean(search.tab || search.team || search.with || search.send || search.receive || search.pick);
-  if (eligible && hub.isLoading) return <LoadingLine>Loading…</LoadingLine>;
+  if (eligible && hub.isLoading && rememberedHub(activeLeagueId) !== false) return <LoadingLine>Loading…</LoadingLine>;
   // Hub sections open in any football dynasty league (the League menu reaches them all year);
   // only the tab's default screen depends on the time of year.
   const home = () => void navigate({ to: "/trades", search: scouting ? {} : { hub: "home" } });

@@ -65,6 +65,8 @@ import { KnockoutGuideAuto } from "@/components/league/knockout-guide";
 import { Axe, ClipboardCopy, Flag, Skull, Telescope, Tv } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { scoutingHubQuery } from "@/lib/dynasty-queries";
+import { rememberHub, rememberedHub } from "@/lib/hub-memory";
+import { storedActiveLeagueId } from "@/lib/my-team-cache";
 import { DraftRevealAuto } from "@/components/draft/order-reveal";
 import { DraftTimePopup } from "@/components/draft/draft-time-popup";
 import { PublicWelcome } from "@/components/public-welcome";
@@ -465,7 +467,11 @@ function TradesTabFace() {
   const { activeLeagueId, activeLeague } = useActiveLeague();
   const eligible = Boolean(activeLeague?.isDynasty) && (activeLeague?.sport ?? "nfl") === "nfl";
   const hub = useQuery(scoutingHubQuery(activeLeagueId, eligible));
-  const scouting = eligible && hub.data?.scouting === true;
+  // Until the leagues list and the server's answer are in, go by what this phone saw last time.
+  const leagueId = activeLeagueId ?? storedActiveLeagueId();
+  const known = activeLeague ? (eligible ? hub.data?.scouting : false) : undefined;
+  useEffect(() => { if (known !== undefined && activeLeagueId) rememberHub(activeLeagueId, known === true); }, [known, activeLeagueId]);
+  const scouting = known ?? rememberedHub(leagueId) ?? false;
   const Icon = scouting ? Telescope : ArrowLeftRight;
   return (
     <>
