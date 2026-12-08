@@ -13,6 +13,7 @@
  * - tankRead: what the class means for one dynasty team, from where it stands
  *   now, where it's headed and whether it still owns its first.
  */
+import { byRole } from "./job-holder";
 import { FANTASY_POS, landingRead, rookieScore, type Incumbent, type LandingGrade, type LandingRead } from "./pro-draft";
 
 export type ScoutSport = "nfl" | "nba" | "nhl" | "mlb";
@@ -166,7 +167,7 @@ const LOOK = 8;
 /** How much a position counts when the draft feed lists a team's needs and leaves it off. */
 export const OFF_LIST = 0.7;
 /** Bumped whenever the mock's rules change, so the saved edition for the week is rebuilt once. */
-export const MOCK_RULES = 2;
+export const MOCK_RULES = 3;
 
 export function buildMock(input: {
   sport: ScoutSport;
@@ -192,7 +193,9 @@ export function buildMock(input: {
   const picks: MockEditionPick[] = [];
   for (const slot of mockOrder(teams, MOCK_ROUNDS[sport])) {
     if (!left.length) break;
-    const roster = input.rosters.get(slot.team.code) ?? [];
+    // Who holds each job: an injured star keeps his, a healthy name with no role counts for less,
+    // and a plain starter carrying the work fills the spot (job-holder.ts).
+    const roster = sport === "nfl" ? byRole(input.rosters.get(slot.team.code) ?? []).roster : input.rosters.get(slot.team.code) ?? [];
     const spent = input.recent?.get(slot.team.code) ?? [];
     const needs = teamNeeds(sport, roster, spent);
     // Listed needs cover every position; a roster that is already strong there still wins the argument.

@@ -246,3 +246,47 @@ export async function draftLeagueContext(leagueId: string, userId: string): Prom
     rookieDraftLive,
   };
 }
+
+/**
+ * NFL rosters with each player's health and recent share of his team's work added, for the
+ * mock draft (job-holder.ts byRole). Health comes from the player table; shares from the same
+ * usage read the Lab's depth charts use. Either read failing leaves that field off, and the
+ * mock then judges that player on value alone, as it did before. Used only by the weekly mock
+ * build, so the usage read never rides along with ordinary screens.
+ */
+export async function teamRostersWithRoles(): Promise<Map<string, Incumbent[]>> {
+  const base = await teamRosters("nfl");
+  const ids = [...base.values()].flat().map((p) => p.id);
+  if (!ids.length) return base;
+  const [{ availability }, { recentShare }, { canonicalTeamCode }] = await Promise.all([import("./player-context"), import("./job-holder"), import("./nfl-team-codes")]);
+  const statusOf = new Map<string, string>();
+  try {
+    const conn = await db();
+    const pages = await Promise.all(
+      Array.from({ length: Math.ceil(ids.length / 300) }, (_, i) => ids.slice(i * 300, i * 300 + 300)).map((part) =>
+        conn.from("nfl_players").select("id, injury_status").in("id", part).limit(300).then((r: { data: unknown[] | null }) => r.data ?? []),
+      ),
+    );
+    for (const r of pages.flat() as { id: string; injury_status: string | null }[]) statusOf.set(String(r.id), String(r.injury_status ?? ""));
+  } catch { /* no health read: leave status off */ }
+  let usage: Record<string, { w: number; team?: string; carShare: number | null; tgtShare: number | null; att?: number | null }[]> = {};
+  let lastWeek = 0;
+  try {
+    const intel = await (await import("./lab-intel.server")).buildIntel(null);
+    usage = intel.usage ?? {};
+    lastWeek = intel.lastWeek ?? 0;
+  } catch { /* no usage read: leave shares off */ }
+  const same = (a: string, b: string) => canonicalTeamCode(a) === canonicalTeamCode(b);
+  const out = new Map<string, Incumbent[]>();
+  for (const [team, list] of base) {
+    out.set(team, list.map((p) => {
+      const next: Incumbent = { ...p };
+      if (statusOf.has(p.id)) next.status = availability(statusOf.get(p.id));
+      const weeks = usage[p.id];
+      // A player with usage rows but none lately has a share of zero; one with no rows at all has no read.
+      if (lastWeek > 0 && weeks) next.share = recentShare(p.pos, weeks, team, lastWeek, same) ?? 0;
+      return next;
+    }));
+  }
+  return out;
+}

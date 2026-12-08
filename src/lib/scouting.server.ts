@@ -171,7 +171,10 @@ async function buildEdition(sport: ScoutSport, month: string): Promise<MockEditi
   }
   if (setup.teams.length < 4) return stop(`Standings came back with ${setup.teams.length} teams.`);
   const [rosterMap, months, past] = await Promise.all([
-    within((await import("./pro-draft.server")).teamRosters(sport), 8_000, new Map<string, Incumbent[]>()),
+    within(sport === "nfl"
+      // The mock reads who holds each job (health + recent work), not value alone; if that longer read is slow, value-only rosters stand in.
+      ? (await import("./pro-draft.server")).teamRostersWithRoles().catch(async () => (await import("./pro-draft.server")).teamRosters(sport))
+      : (await import("./pro-draft.server")).teamRosters(sport), 20_000, new Map<string, Incumbent[]>()),
     listEditions(sport).catch(() => [] as string[]),
     // Past classes only feed the class rating; a slow read just means "no rating yet".
     Promise.all([1, 2, 3, 4].map(async (back) => ({ year: setup.year - back, picks: await within(pastClass(sport, setup.year - back), 6_000, null) }))),

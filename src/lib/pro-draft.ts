@@ -358,6 +358,10 @@ export interface Incumbent {
   posRank: number | null;
   /** Age in years, when the player table has it. */
   age?: number | null;
+  /** Health right now (player-context availability), when known. An injured player keeps his job. */
+  status?: "healthy" | "questionable" | "out" | "long";
+  /** Share of his team's recent work at his position, 0 to 1 (job-holder recentShare); null or absent = no read. */
+  share?: number | null;
 }
 
 export type LandingGrade = "A" | "B" | "C" | "D";

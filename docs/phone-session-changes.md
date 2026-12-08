@@ -2946,3 +2946,8 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - My Board is now the hub's own screen: start from My team or This league, drag to reorder, tap a player for New tier / Note / Don't draft / His page / Remove, star from the same drawer, add a player by search.
 - Load into draft queue: puts your board into your rookie draft queue in your order, skipping don't-draft players. It only finds players once rookies are in the player pool (after the NFL draft); until then it tells you there's nothing to load.
 - Not built: the after-the-NFL-draft landing-spot re-rank and risers/fallers (needs April's results).
+
+## Dec 8, 2026 — NFL mock: outside needs check, depth chart roles, injuries
+- This week's saved mock rebuilds once after a rules change instead of waiting for Tuesday.
+- The draft feed's list of each team's open needs now lowers positions it leaves off.
+- The mock reads who actually holds each job (the depth chart idea: recent share of the work) and each player's health. An injured star keeps his job; a healthy name who isn't playing counts for less; a plain starter carrying the work fills the spot.
