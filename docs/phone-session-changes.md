@@ -2929,3 +2929,8 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - Hub home: your four position rooms (Short / Set / Deep), the league's rules line, a "Top of your board" strip of eight players with photos, and the week's movers under the menu.
 - Rookie Board rows show class year, size and mock team; the "why" drawer adds his one-line read and four season stats.
 - My Picks: photo, school, NFL mock slot, landing note and grade for the mocked player; photos and a reason line on each target.
+
+## Dec 8, 2026 — Scouting hub, Phase 4 (league mock)
+- Mock Draft screen: Run it (Quick run, You pick) and Projected (the written mock that existed). Results by round with Value / Reach tags, your haul graded, Again / You pick / Share (text).
+- 200 mock runs on the phone feed "still there" percents: My Picks targets and mocked player, and "usually goes between 1.02 and 1.04" plus your chances at each pick on a player's page.
+- Math: src/lib/rookie-mock-sim.ts (tests/rookie-mock-sim.test.ts).

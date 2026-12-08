@@ -15,6 +15,8 @@ import { GradeBadge, Problem } from "@/components/prospects/prospect-bits";
 import { useActiveLeague } from "@/lib/active-league";
 import { hubLeagueQuery } from "@/lib/dynasty-queries";
 import { FIT_POS } from "@/lib/rookie-fit";
+import { simTargets } from "@/lib/rookie-mock-sim";
+import { useLeagueSims } from "./use-mock";
 
 const ord = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
 const TAG_TONE: Record<string, string> = { Need: "bg-success/15 text-success", Fit: "bg-surface-2 text-muted-foreground", Luxury: "bg-destructive/10 text-destructive" };
@@ -37,6 +39,7 @@ const Label = ({ children }: { children: ReactNode }) => <p className="text-[9px
 export function MyPicks({ onBack, canTrade }: { onBack: () => void; canTrade: boolean }) {
   const { activeLeagueId, activeLeague } = useActiveLeague();
   const q = useQuery(hubLeagueQuery(activeLeagueId));
+  const { sims } = useLeagueSims();
   const d = q.data;
   return (
     <div className="space-y-3">
@@ -46,7 +49,16 @@ export function MyPicks({ onBack, canTrade }: { onBack: () => void; canTrade: bo
       ) : (
         <>
           {d.mine.length === 0 && <p className="panel p-4 text-sm text-muted-foreground">You don't hold a pick in the next rookie draft.</p>}
-          {d.mine.map((p) => (
+          {d.mine.map((p) => {
+            // With the 200 mock runs in hand, targets are the players you want most who are
+            // still there in at least 35% of runs; before that, the single league mock's list.
+            const at = sims ? sims.order.findIndex((o) => o.pickId === p.pickId) : -1;
+            const fromRuns = sims && at >= 0
+              ? simTargets(sims.sum, at, sims.rows.map((r) => ({ id: r.id, rank: r.rank.mine }))).map((t) => { const r = sims.byId.get(t.id)!; return { id: r.id, name: r.name, pos: r.pos, school: r.school, rank: t.rank, tag: r.tag, letter: r.letter, headshot: r.headshot, mockPick: r.mockPick, mockTeam: r.mockTeam, why: r.why.mine[0]?.text ?? r.why.league[0]?.text ?? null, pct: t.pct as number | null }; })
+              : [];
+            const targets = fromRuns.length ? fromRuns : p.targets.map((t) => ({ ...t, pct: null as number | null }));
+            const mockPct = sims && at >= 0 && p.mock?.prospectId ? sims.sum.there.get(p.mock.prospectId)?.[at] ?? null : null;
+            return (
             <section key={p.pickId} className="overflow-hidden rounded-2xl border border-border bg-card">
               <header className="flex items-center gap-3 border-b border-border bg-primary/5 px-3 py-2.5">
                 <span className="font-display text-3xl leading-none tabular-nums text-primary">{p.label}</span>
@@ -72,30 +84,32 @@ export function MyPicks({ onBack, canTrade }: { onBack: () => void; canTrade: bo
                       {p.mock.letter && <GradeBadge letter={p.mock.letter} className="h-9 w-10 text-xl" />}
                     </PlayerLink>
                   ) : <p className="mt-1 text-[12px] text-muted-foreground">The mock doesn't reach this pick yet.</p>}
+                  {mockPct != null && <p className="mt-1.5 text-[11px] font-semibold text-foreground/85">Still there at this pick in {Math.round(mockPct * 100)}% of 200 mock runs.</p>}
                   {p.mock?.landing && <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{p.mock.landing}</p>}
                 </div>
-                {p.targets.length > 0 && (
+                {targets.length > 0 && (
                   <div>
                     <Label>Your best targets who should be there</Label>
                     <ul className="mt-1 divide-y divide-border">
-                      {p.targets.map((t) => (
+                      {targets.map((t) => (
                         <li key={t.id}>
                           <PlayerLink id={t.id} className="flex items-center gap-2 py-1.5">
                             <span className="num flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-2 text-[11px] font-extrabold">{t.rank}</span>
                             <Headshot src={t.headshot} name={t.name} className="h-9 w-9 text-xs" />
                             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{t.name}</span><span className="block truncate text-[11px] text-muted-foreground">{[t.pos, t.school, t.mockPick ? `mock pick ${t.mockPick}` : null].filter(Boolean).join(" · ")}</span>{t.why && <span className="block truncate text-[11px] text-foreground/75">{t.why}</span>}</span>
                             <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide ${TAG_TONE[t.tag]}`}>{t.tag}</span>
-                            {t.letter && <GradeBadge letter={t.letter} className="h-7 w-8 text-base" />}
+                            {t.pct != null ? <span className="shrink-0 text-right"><span className="num block font-display text-lg leading-none text-primary">{Math.round(t.pct * 100)}%</span><span className="block text-[8px] font-bold uppercase tracking-wide text-muted-foreground">there</span></span> : t.letter && <GradeBadge letter={t.letter} className="h-7 w-8 text-base" />}
                           </PlayerLink>
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-1 text-[10px] text-muted-foreground">Numbers are each player's rank on your My team board. Players the mock takes before this pick are left out.</p>
+                    <p className="mt-1 text-[10px] text-muted-foreground">{targets[0]?.pct != null ? "The number on the left is his rank on your My team board. The percent is how often he is still there at this pick across 200 runs of your league's mock." : "Numbers are each player's rank on your My team board. Players the mock takes before this pick are left out."}</p>
                   </div>
                 )}
               </div>
             </section>
-          ))}
+            );
+          })}
           {d.away.length > 0 && (
             <section className="panel p-3">
               <Label>Picks you traded away</Label>

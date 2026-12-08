@@ -5,6 +5,8 @@
  * id from the session).
  */
 import { rookieFitQuery } from "@/lib/dynasty-queries";
+import { usualRange } from "@/lib/rookie-mock-sim";
+import { useLeagueSims } from "@/components/scouting/use-mock";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -382,6 +384,16 @@ export function LeagueCard({ p }: { p: ProspectDetail }) {
   // Scouting hub Phase 2: where he ranks for this league's rules and for your roster (lib/rookie-fit).
   const board = useQuery({ ...rookieFitQuery(league?.id ?? null), enabled: Boolean(league) && p.sport === "nfl" });
   const fr = board.data?.year === p.year ? board.data.rows.find((r) => r.id === p.id) ?? null : null;
+  // Scouting hub Phase 4: where 200 runs of the league's mock take him, and your chances at each pick.
+  const { sims } = useLeagueSims();
+  const runs = useMemo(() => {
+    if (!sims || !league || sims.leagueId !== league.id || !fr) return null;
+    const u = usualRange(sims.sum, p.id);
+    const label = (i: number) => sims.order[i]?.label ?? "";
+    const range = u ? (u.from === u.to ? `Usually goes at pick ${label(u.from)} in your league's mock` : `Usually goes between ${label(u.from)} and ${label(u.to)} in your league's mock`) : "Usually goes undrafted in your league's mock";
+    const mine = sims.order.map((o, i) => ({ o, i })).filter(({ o }) => o.mine).slice(0, 4).map(({ o, i }) => ({ label: o.label, pct: Math.round((sims.sum.there.get(p.id)?.[i] ?? 0) * 100) }));
+    return { range, mine };
+  }, [sims, league, fr, p.id]);
   if (!league || (!fit && !fr)) return null;
   return (
     <section className={cn("panel p-3", fit?.mine && "border-primary/60")}>
@@ -395,6 +407,12 @@ export function LeagueCard({ p }: { p: ProspectDetail }) {
             </div>
           ))}
         </div>
+      )}
+      {runs && (
+        <ul className="mb-2 space-y-1 text-[13px] leading-snug">
+          <li className="font-semibold">{runs.range}</li>
+          {runs.mine.map((m) => <li key={m.label} className="text-muted-foreground">Still there at your {m.label} in <span className="font-bold text-foreground">{m.pct}%</span> of runs</li>)}
+        </ul>
       )}
       <ul className="space-y-1 text-[13px] leading-snug">{(fit?.lines ?? []).map((l, i) => <li key={l} className={i === 0 ? "font-semibold" : "text-muted-foreground"}>{l}</li>)}</ul>
       <Link to={"/trades" as never} search={{ hub: "mock" } as never} className="mt-2 inline-block text-[12px] font-bold text-primary">Open your league's rookie mock</Link>

@@ -25,10 +25,17 @@ export interface HubTeam {
   /** Average age of the starting-level players the rooms count. */
   age: number | null;
 }
-export interface HubLeague { year: number | null; mine: HubMyPick[]; away: { label: string; to: string }[]; teams: HubTeam[] }
+export interface HubOrderPick { pickId: string; label: string; round: number; teamId: string; teamName: string; mine: boolean }
+export interface HubLeague {
+  year: number | null; mine: HubMyPick[]; away: { label: string; to: string }[]; teams: HubTeam[];
+  /** The whole rookie draft in pick order, for the mock runs on the phone (rookie-mock-sim). */
+  order: HubOrderPick[];
+  /** Team id → position → how much that team leans toward it (rookie-fit teamMults). */
+  lean: Record<string, Record<string, number>>;
+}
 
 export async function hubLeague(leagueId: string, userId: string): Promise<HubLeague> {
-  const [{ draftLeagueContext, teamRosters }, { leagueRookieMock }, { rookieFit }, { listPickAssets }, { rosterRooms }, { pickTargets, valuePlace }] = await Promise.all([
+  const [{ draftLeagueContext, teamRosters }, { leagueRookieMock }, { rookieFit }, { listPickAssets }, { rosterRooms, teamMults }, { pickTargets, valuePlace }] = await Promise.all([
     import("./pro-draft.server"), import("./scouting.server"), import("./rookie-fit.server"), import("./dynasty.server"), import("./rookie-fit"), import("./scouting-hub"),
   ]);
   const [ctx, mock, fit, assets, rosters] = await Promise.all([
@@ -69,5 +76,8 @@ export async function hubLeague(leagueId: string, userId: string): Promise<HubLe
       age: ages.length ? Math.round((ages.reduce((s, a) => s + a, 0) / ages.length) * 10) / 10 : null,
     };
   }).sort((a, b) => (firstPick.get(a.teamId) ?? 999) - (firstPick.get(b.teamId) ?? 999) || a.name.localeCompare(b.name));
-  return { year: ctx.nextClass, mine, away, teams };
+  const lean: Record<string, Record<string, number>> = {};
+  for (const t of teams) { const m = teamMults(t.rooms); lean[t.teamId] = { QB: m.QB.mult, RB: m.RB.mult, WR: m.WR.mult, TE: m.TE.mult }; }
+  const order = mock.picks.map((p) => ({ pickId: p.pickId, label: p.label, round: p.round, teamId: p.teamId, teamName: p.teamName, mine: p.mine }));
+  return { year: ctx.nextClass, mine, away, teams, order, lean };
 }
