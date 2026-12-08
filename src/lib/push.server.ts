@@ -26,6 +26,8 @@ export interface PushMessage {
 }
 
 /** Android: the new BB logo as the notification's large icon, and the gold accent. iOS always uses the installed app's icon. */
+/** Where the native app loads its screens from; notification links are built on it. */
+const APP_ORIGIN = "https://bbsports.app";
 const ANDROID_LARGE_ICON = "https://bbsports.app/brand/icon-192.png";
 const ANDROID_ACCENT = "FFF5B301";
 
@@ -75,8 +77,11 @@ async function sendOneSignal(
     ...(message.subtitle ? { subtitle: { en: message.subtitle } } : {}),
     large_icon: ANDROID_LARGE_ICON,
     android_accent_color: ANDROID_ACCENT,
+    // The native app (Median) opens the screen named by `targetUrl` in the notification's data
+    // when it is tapped; with no targetUrl it just opens the app's first screen. Until Dec 7, 2026
+    // only `path` and a custom-scheme app_url were sent, so every tap landed on the start screen.
     ...(message.path
-      ? { data: { path: message.path }, app_url: `bbsports:/${message.path}` }
+      ? { data: { path: message.path, targetUrl: `${APP_ORIGIN}${message.path.startsWith("/") ? "" : "/"}${message.path}` } }
       : {}),
     ...(message.ttlSeconds ? { ttl: message.ttlSeconds } : {}),
     ...(message.group ? { thread_id: message.group, android_group: message.group } : {}),

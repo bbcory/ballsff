@@ -18,3 +18,15 @@ describe("NFL busy window (Eastern)", () => {
     expect(at("2026-12-08T07:00:00Z")).toBe(false); // Tue 2:00 AM ET
   });
 });
+
+import { inLeague } from "../src/lib/notify-burst";
+describe("notification links that name their league", () => {
+  it("adds the league marker without breaking the link", () => {
+    const id = "11111111-2222-4333-8444-555555555555";
+    expect(inLeague("/war-room", id)).toBe(`/war-room?pl=${id}`);
+    expect(inLeague("/trades?tab=deals", id)).toBe(`/trades?tab=deals&pl=${id}`);
+    expect(inLeague(`/draft?league=${id}`, id)).toBe(`/draft?league=${id}`);
+    expect(inLeague(`/scores?pl=${id}`, id)).toBe(`/scores?pl=${id}`);
+    expect(inLeague("/playoffs", null)).toBe("/playoffs");
+  });
+});

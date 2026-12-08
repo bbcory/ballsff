@@ -2888,3 +2888,11 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 ## Dec 7, 2026 — Whole roster screen reworked as a position team sheet with picks
 - `src/components/league/my-team/lineup-row.tsx` (`FullRoster` view switch, `TeamSheet`, `SheetLine`, `PickLines`, `FullPick`), `src/routes/_league/roster.tsx` (`fullPicks` from the dynasty overview).
 
+
+## Dec 7, 2026 — Notifications open what they're about
+- Cause: the phone app only opens a notification's screen when the notification carries a field named `targetUrl`. We were sending the link under a different name, so every tap just opened the app.
+- push.server.ts now sends `targetUrl` (full bbsports.app address) built from each notification's existing link.
+- League notifications (trades, record watch, playoffs, recap, rivalries, rule votes, scores, announcements, trophy room, draft order, roster moves) now also carry their league; the app switches to that league when the link opens (launch-reset.tsx LinkLeague, notification-style.ts splitPath for taps inside the app).
+- The "away 15 minutes, back to the start screen" reset no longer runs after a fresh page load.
+- Tests: inLeague (busy-window.test.ts), splitPath (notification-style.test.ts).
+- Needs a device check: tap a notification with the app in the background, and again with the app fully closed.

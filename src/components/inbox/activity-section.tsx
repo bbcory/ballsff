@@ -5,6 +5,7 @@ import { Bell } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { useActiveLeague } from "@/lib/active-league";
 import { LoadingLine } from "@/components/loading";
 import { NotifIcon, TONE_CLASS } from "@/components/notifications/notif-icon";
 import { notifStyle, shortAgo, splitPath } from "@/lib/notification-style";
@@ -53,6 +54,7 @@ export function ActivitySection() {
   const q = useActivity();
   const qc = useQueryClient();
   const { user } = useAuth();
+  const { activeLeagueId, leagues, switchLeague } = useActiveLeague();
   const all = q.data ?? [];
   const unread = all.filter((r) => !r.read_at).length;
   const [filter, setFilter] = useState<ActivityFilter>("all");
@@ -100,9 +102,9 @@ export function ActivitySection() {
             <li key={r.id}>
               {(() => {
                 const st = notifStyle(r.category, r.title);
-                const { to, search } = splitPath(r.path);
+                const { to, search, league } = splitPath(r.path);
                 return (
-                  <Link to={to} search={search as never} onClick={() => { if (!r.read_at) void markOne(r.id); }} className={`flex gap-3 px-4 py-3 transition-colors ${r.read_at ? "" : "bg-primary/[0.04]"}`}>
+                  <Link to={to} search={search as never} onClick={() => { if (league && league !== activeLeagueId && leagues.some((l) => l.id === league)) switchLeague(league); if (!r.read_at) void markOne(r.id); }} className={`flex gap-3 px-4 py-3 transition-colors ${r.read_at ? "" : "bg-primary/[0.04]"}`}>
                     <span className={r.read_at ? "opacity-60" : ""}><NotifIcon icon={st.icon} tone={st.tone} size={34} pulse={!r.read_at} /></span>
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em]">

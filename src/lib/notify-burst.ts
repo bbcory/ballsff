@@ -121,3 +121,16 @@ export function deliveryFor(category: string, path?: string): DeliveryOptions {
       return { group };
   }
 }
+
+/**
+ * A notification link that also says which league it is about: `pl=<league id>` is read when the
+ * link opens (components/launch-reset LinkLeague), the app switches to that league if the person
+ * is in it, and the marker is removed. Without it a tap opens the right screen in whatever
+ * league was last open.
+ */
+export function inLeague(path: string, leagueId: string | null | undefined): string {
+  if (!leagueId || /[?&]pl=/.test(path) || /[?&]league=/.test(path)) return path;
+  const [base, hash = ""] = path.split("#");
+  return `${base}${base!.includes("?") ? "&" : "?"}pl=${leagueId}${hash ? `#${hash}` : ""}`;
+}
+

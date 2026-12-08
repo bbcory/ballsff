@@ -12,6 +12,7 @@ import { X } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { useActiveLeague } from "@/lib/active-league";
 import { haptic } from "@/lib/haptics";
 import { notifStyle, splitPath } from "@/lib/notification-style";
 import { NotifIcon, TONE_CLASS } from "./notif-icon";
@@ -22,6 +23,7 @@ const SHOW_MS = 6000;
 
 export function NotificationBanner() {
   const { user } = useAuth();
+  const { activeLeagueId, leagues, switchLeague } = useActiveLeague();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -68,7 +70,8 @@ export function NotificationBanner() {
     });
     setQueue((q) => q.slice(1));
     if (n.path) {
-      const { to, search } = splitPath(n.path);
+      const { to, search, league } = splitPath(n.path);
+      if (league && league !== activeLeagueId && leagues.some((l) => l.id === league)) switchLeague(league);
       void navigate({ to, search: search as never });
     }
   }

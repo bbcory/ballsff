@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
+import { useActiveLeague } from "@/lib/active-league";
 import { reloadForNewBuild } from "@/lib/stale-build";
 
 /**
@@ -36,12 +37,13 @@ export function LaunchReset() {
       void qc.refetchQueries({ type: "active", stale: true });
       return true;
     };
-    // Cold start that restored an old screen.
-    if (!sessionStorage.getItem(SEEN_KEY)) {
-      sessionStorage.setItem(SEEN_KEY, "1");
-      // A cold navigation may be an explicit shared link. Never consume it.
-      localStorage.removeItem(AWAY_KEY);
-    }
+    // This runs once per full page load. A full load is always somebody opening a specific screen:
+    // a cold start, a shared link, or a tapped notification (the native app loads the notification's
+    // screen as a fresh page). Never follow it with the "been away, back to the start screen" reset.
+    // Before Dec 7, 2026 only the very first load of a session was protected, so a notification
+    // tapped after 15 minutes away loaded its screen and was then sent straight to the start screen.
+    sessionStorage.setItem(SEEN_KEY, "1");
+    localStorage.removeItem(AWAY_KEY);
     const onVis = () => {
       if (document.visibilityState === "hidden") {
         localStorage.setItem(AWAY_KEY, String(Date.now()));
@@ -67,5 +69,34 @@ export function LaunchReset() {
       window.removeEventListener("vite:preloadError", onPreloadError);
     };
   }, [router, qc]);
+  return null;
+}
+
+const LEAGUE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/**
+ * A link that names its league (`?pl=<league id>`, added to notification links by
+ * lib/notify-burst inLeague): switch to that league if the person is in it, then drop the
+ * marker from the address. So a tap on "League record in jeopardy" opens that league's screen,
+ * not the same screen in whichever league was open last. This covers push taps (a fresh page load); taps inside the app
+ * switch league themselves through notification-style splitPath.
+ */
+/** Read as soon as the code loads, before the router can tidy the address. */
+const OPENED_WITH = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("pl");
+
+export function LinkLeague() {
+  const router = useRouter();
+  const { activeLeagueId, leagues, switchLeague } = useActiveLeague();
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || !OPENED_WITH || !LEAGUE_ID.test(OPENED_WITH)) return;
+    // Wait for the person's leagues; signed out, nothing happens.
+    if (!leagues.length) return;
+    done.current = true;
+    if (OPENED_WITH !== activeLeagueId && leagues.some((l) => l.id === OPENED_WITH)) switchLeague(OPENED_WITH);
+    if (new URLSearchParams(window.location.search).has("pl")) {
+      void router.navigate({ to: ".", search: ((prev: Record<string, unknown>) => { const { pl: _drop, ...rest } = prev; return rest; }) as never, replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leagues.length, activeLeagueId]);
   return null;
 }

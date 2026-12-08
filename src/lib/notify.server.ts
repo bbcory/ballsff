@@ -8,7 +8,7 @@
  */
 import { sendPushToUsers, type PushMessage } from "./push.server";
 import { notifStyle } from "./notification-style";
-import { BURST_WINDOW_MS, QUIET_HOURS_BYPASS, URGENT_CATEGORIES, allowPush, deliveryFor, digestMessage, groupByUser, inQuietWindow, localHour } from "./notify-burst";
+import { inLeague, BURST_WINDOW_MS, QUIET_HOURS_BYPASS, URGENT_CATEGORIES, allowPush, deliveryFor, digestMessage, groupByUser, inQuietWindow, localHour } from "./notify-burst";
 
 export type NotifyCategory =
   | "chat_all"
@@ -405,7 +405,7 @@ export async function notifyTradeProposed(opts: {
       body: getN.length || sendN.length
         ? `You get ${nameList(getN) || "nothing"} for ${nameList(sendN) || "nothing"}.${multi ? " Every team has to accept." : ""}`
         : `${from.name} wants to make a deal — open it to see the pieces.`,
-      path: "/trades?tab=deals",
+      path: inLeague("/trades?tab=deals", leagueId),
     });
   }
 }
@@ -458,7 +458,7 @@ export async function notifyTradeResolved(opts: {
     body = `Rosters are unchanged.${pieces}`;
   }
 
-  if (parties.length) await notify(parties, "trades", { title, body: body.trim(), path: "/trades?tab=deals" });
+  if (parties.length) await notify(parties, "trades", { title, body: body.trim(), path: inLeague("/trades?tab=deals", opts.leagueId) });
 
   if ((opts.action === "accept" || opts.action === "approve") && status === "executed") {
     const league = await leagueMemberIds(opts.leagueId);
@@ -467,7 +467,7 @@ export async function notifyTradeResolved(opts: {
       await notify(rest, "trades", {
         title: `${label}: ${names.join(" ↔ ")}`,
         body: pieces.trim() || `${names.join(" and ")} completed a trade.`,
-        path: "/trades?tab=history",
+        path: inLeague("/trades?tab=history", opts.leagueId),
       });
     }
   }
@@ -487,7 +487,7 @@ export async function notifyTradeExpiring(opts: {
   await notify(to.userIds, "trades", {
     title: `Trade from ${from.name} expires soon`,
     body: `About ${Math.max(1, Math.round(opts.hoursLeft))}h left to accept or reject it.`,
-    path: "/trades",
+    path: inLeague("/trades", leagueId),
   });
 }
 
@@ -556,7 +556,7 @@ export async function notifyRosterMove(opts: {
       body: added
         ? `${opts.teamName} added him in ${league} — he's off your watchlist board.`
         : `He's a free agent in ${league}. Add him before someone else does.`,
-      path: added ? "/watchlist" : "/players",
+      path: inLeague(added ? "/watchlist" : "/players", opts.leagueId),
     });
   }
 }
@@ -742,7 +742,7 @@ export async function notifyDraftOrderDrawn(opts: { leagueId: string; actorId: s
   await notify(ids, "draft_reminders", {
     title: `${league}: the ${opts.kind === "rookie" ? "rookie draft" : "draft"} order is set`,
     body: "Open the app to watch the live lottery reveal and see where you pick.",
-    path: "/draft-order",
+    path: inLeague("/draft-order", opts.leagueId),
   });
 }
 
@@ -774,7 +774,7 @@ export async function notifyWatchedDrop(opts: {
   await notify(users, "waivers", {
     title: `${opts.playerName} was dropped`,
     body: when ? `He's on waivers until ${when} ET — put in a claim.` : "He's a free agent now — add him before someone else does.",
-    path: when ? "/waivers" : `/players?q=${encodeURIComponent(opts.playerName)}`,
+    path: inLeague(when ? "/waivers" : `/players?q=${encodeURIComponent(opts.playerName)}`, opts.leagueId),
   }).catch(() => null);
 }
 
@@ -822,7 +822,7 @@ export async function notifyMatchupResult(opts: {
   await notify(owner.userIds, "matchup_results", {
     title,
     body: `Week ${opts.week} vs ${opts.opponentName}.${top}`.trim(),
-    path: "/scores",
+    path: inLeague("/scores", opts.leagueId),
   });
 }
 
@@ -838,7 +838,7 @@ export async function notifyRecapPosted(opts: {
   await notify(ids, "weekly_recap", {
     title: `Week ${opts.week} recap is up`,
     body: opts.headline.slice(0, 140),
-    path: "/recap",
+    path: inLeague("/recap", opts.leagueId),
   });
 }
 
@@ -857,7 +857,7 @@ export async function notifyPlayoffSeeding(opts: {
     await notify(owner.userIds, "playoffs", {
       title: `You're in the ${league} playoffs`,
       body: `${owner.name} locked the ${s.seed} seed. Bracket is set — check your first matchup.`,
-      path: "/playoffs",
+      path: inLeague("/playoffs", opts.leagueId),
     });
   }
   for (const teamId of opts.missed) {
@@ -866,7 +866,7 @@ export async function notifyPlayoffSeeding(opts: {
     await notify(owner.userIds, "playoffs", {
       title: "Season's over for you",
       body: `${owner.name} missed the ${league} playoffs. Draft picks and keepers are next.`,
-      path: "/playoffs",
+      path: inLeague("/playoffs", opts.leagueId),
     });
   }
 }
@@ -880,7 +880,7 @@ export async function notifyRivalryWeek(opts: { leagueId: string; week: number; 
     await notify(me.userIds, "rivalry", {
       title: `Rivalry week: ${me.name} vs ${them.name}`,
       body: `Rivalry of the Week in your league (score ${opts.score}).${opts.reason ? ` ${opts.reason.replace(/[.!]$/, "")}.` : ""}`,
-      path: "/rivalries",
+      path: inLeague("/rivalries", opts.leagueId),
     });
   }
 }
@@ -893,7 +893,7 @@ export async function notifyPlayoffRound(opts: { leagueId: string; week: number;
   await notify(owner.userIds, "playoffs", {
     title: `${opts.label}: ${owner.name} vs ${opp.name}`,
     body: opts.stakes,
-    path: "/playoffs",
+    path: inLeague("/playoffs", opts.leagueId),
   });
 }
 
@@ -905,7 +905,7 @@ export async function notifyEliminated(opts: { leagueId: string; teamId: string;
   await notify(owner.userIds, "playoffs", {
     title: "Your playoff run is over",
     body: `${owner.name} fell to ${by.name} in the ${opts.label}. Awards Night and your Season Wrapped open after the title game.`,
-    path: "/playoffs",
+    path: inLeague("/playoffs", opts.leagueId),
   });
 }
 
@@ -920,7 +920,7 @@ export async function notifyChampion(opts: { leagueId: string; teamId: string; s
   await notify(ids, "playoffs", {
     title: `${owner.name} wins ${league}`,
     body: opts.score ? `Final: ${opts.score}. Trophy room updated.` : "Trophy room updated.",
-    path: "/trophy-room",
+    path: inLeague("/trophy-room", opts.leagueId),
   });
 }
 
@@ -937,7 +937,7 @@ export async function notifyAnnouncement(opts: {
   await notify(ids, "league_announcements", {
     title: `${await leagueName(opts.leagueId)} — commissioner update`,
     body: opts.body.slice(0, 140),
-    path: "/",
+    path: inLeague("/", opts.leagueId),
   });
 }
 
@@ -960,7 +960,7 @@ export async function notifyGameOfWeek(opts: {
     body: opts.awayTeamName
       ? `${opts.awayTeamName} at ${home.name} is the one to watch.`
       : `${home.name} is in the spotlight this week.`,
-    path: "/",
+    path: inLeague("/", opts.leagueId),
   });
 }
 
@@ -978,7 +978,7 @@ export async function notifyMemberJoined(opts: {
   await notify(ids, "league_announcements", {
     title: `${opts.newUserName} joined ${league}`,
     body: "Say hello in league chat.",
-    path: "/chat",
+    path: inLeague("/chat", opts.leagueId),
   });
 }
 
@@ -1040,7 +1040,7 @@ export async function notifyRecordWatch(opts: {
   const users = opts.teamIds.length
     ? ((await Promise.all(opts.teamIds.map(teamOwner))).flatMap((o) => o.userIds))
     : await leagueMemberIds(opts.leagueId);
-  if (users.length) await notify(users, "matchup_results", { title: opts.title, body: opts.body, path: "/war-room" });
+  if (users.length) await notify(users, "matchup_results", { title: opts.title, body: opts.body, path: inLeague("/war-room", opts.leagueId) });
 }
 
 /** League rule votes: a new vote opened, or one was decided. */
@@ -1061,7 +1061,7 @@ export async function notifyRuleVote(opts: {
     opts.kind === "open"
       ? { title: `${league}: new rule vote`, body: `"${opts.title}" — cast your vote.` }
       : { title: `${league}: rule ${opts.kind}`, body: `"${opts.title}" ${opts.kind}, ${opts.yes ?? 0}–${opts.no ?? 0}.${opts.kind === "passed" ? " It's now in the rulebook." : ""}` };
-  await notify(ids, "league_announcements", { ...message, path: "/rules" });
+  await notify(ids, "league_announcements", { ...message, path: inLeague("/rules", opts.leagueId) });
 }
 
 /** Trade re-grade check-in for one team in a deal (four weeks later, season end). */
@@ -1076,5 +1076,5 @@ export async function notifyTradeRegrade(opts: {
   if (!(await once(`trade-regrade:${opts.tradeId}:${opts.milestone}:${opts.teamId}`))) return;
   const owner = await teamOwner(opts.teamId);
   if (!owner.userIds.length) return;
-  await notify(owner.userIds, "trades", { title: opts.title, body: opts.body, path: "/trades?tab=history" });
+  await notify(owner.userIds, "trades", { title: opts.title, body: opts.body, path: inLeague("/trades?tab=history", leagueId) });
 }

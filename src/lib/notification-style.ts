@@ -56,7 +56,12 @@ export function shortAgo(iso: string, now = Date.now()): string {
 }
 
 /** Split an app path like "/draft?league=x" into what the router wants. */
-export function splitPath(path: string | null | undefined): { to: string; search: Record<string, string> } {
+export function splitPath(path: string | null | undefined): { to: string; search: Record<string, string>; league: string | null } {
   const [p, qs] = String(path || "/").split("?");
-  return { to: p || "/", search: qs ? Object.fromEntries(new URLSearchParams(qs)) : {} };
+  const search: Record<string, string> = qs ? Object.fromEntries(new URLSearchParams(qs)) : {};
+  // `pl` names the league the notification is about (lib/notify-burst inLeague). It is taken out of
+  // the address here and handed back, so whoever opens the link switches league first.
+  const league = search["pl"] ?? null;
+  delete search["pl"];
+  return { to: p || "/", search, league };
 }

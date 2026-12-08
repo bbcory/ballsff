@@ -22,7 +22,7 @@ import { AppError } from "@/components/app-error";
 import { ProfileAppearance } from "@/components/profile-appearance";
 import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance";
 import { SwipeBackNavigator } from "@/components/swipe-back";
-import { LaunchReset } from "@/components/launch-reset";
+import { LaunchReset, LinkLeague } from "@/components/launch-reset";
 import { WhatsNewPopup } from "@/components/whats-new/whats-new-popup";
 import { CardsIntroGate } from "@/components/cards/cards-intro-gate";
 import { DesignMode } from "@/components/design-mode";
@@ -151,6 +151,7 @@ function RootComponent() {
         <SwipeBackNavigator />
         <ActivityTracker />
         <LaunchReset />
+        <LinkLeague />
         <StaleAppReload />
         <DraftJoinWatcher />
         <DraftNightPrompt />

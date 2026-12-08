@@ -16,7 +16,8 @@ describe("notification styling", () => {
     expect(shortAgo("2026-11-12T12:00:00Z", now)).toBe("3d");
   });
   it("splits paths with a query", () => {
-    expect(splitPath("/draft?league=abc")).toEqual({ to: "/draft", search: { league: "abc" } });
-    expect(splitPath(null)).toEqual({ to: "/", search: {} });
+    expect(splitPath("/draft?league=abc")).toEqual({ to: "/draft", search: { league: "abc" }, league: null });
+    expect(splitPath("/trades?tab=deals&pl=abc")).toEqual({ to: "/trades", search: { tab: "deals" }, league: "abc" });
+    expect(splitPath(null)).toEqual({ to: "/", search: {}, league: null });
   });
 });
