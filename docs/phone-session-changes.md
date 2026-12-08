@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-07 — Nightly check: 12-07 changes not logged below
+
+- Already logged at the bottom of this file: the whole-roster team sheet (`38c49db`) and notifications opening the right screen and league (`5795282`).
+- Not logged elsewhere: `c4dbb34` prospect written reads are no longer written by the automatic job at all (admin button only), the monthly cap drops from $30 to $10, and a player whose read failed isn't tried again for a week (the old job retried every 10 minutes and used up the AI credits). `dd76b51` Players list: a three-way switch above the list (All / Still to play / Started or final, with counts) so the played group can actually be reached. `de65d86` fixes three trade notification links (proposed, expiring, re-grade) that pointed at a league variable that didn't exist, which had failed the type check on `5795282`. `2feb7dd` is the GitHub job's automatic prospect board refresh. Lovable bot: `92581bd` widened its preview-host check in `previewAuthStorage.ts` (its own file; no app change).
+- Review: no migrations, no new tables, no edits to `src/routeTree.gen.ts`, `.env` or the protected Supabase client files. Every changed notification still goes through `notify()`; the league marker (`?pl=`) only switches league when the person is a member. No secrets, Node-only code, hardcoded colors, auto sign-out or betting wording.
+- CI: red on `5795282` (type check) and fixed by `de65d86` half an hour later; the latest run (`92581bd`) passes tests and the type check.
+- Still to do: the notification change needs a real phone check — tap a notification with the app in the background, and again with it fully closed.
+
 ## 2026-12-06 — Nightly check: 12-06 changes not logged below
 
 - None of today's changes were logged in this file (they are written up in `src/lib/AGENTS.md`). In order:
