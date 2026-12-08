@@ -114,10 +114,9 @@ function TradesTab() {
   if (eligible && hub.isLoading) return <LoadingLine>Loading…</LoadingLine>;
   if (!scouting) return <TradeHqPage />;
 
-  let stored: { side: HubSide; at: number } | null = null;
-  try { stored = JSON.parse(sessionStorage.getItem(sideKey) ?? "null") as typeof stored; } catch { /* nothing saved */ }
+  const stored = readSide(sideKey);
   const hasTradeLink = Boolean(search.tab || search.team || search.with || search.send || search.receive);
-  const side = hubSide({ hasTradeLink, stored: stored && (stored.side === "trades" || stored.side === "scouting") && Number.isFinite(stored.at) ? stored : null, now: Date.now() });
+  const side = hubSide({ hasTradeLink, stored, now: Date.now() });
   const pick = (next: HubSide) => {
     try { sessionStorage.setItem(sideKey, JSON.stringify({ side: next, at: Date.now() })); } catch { /* storage unavailable */ }
     if (next === "scouting" && hasTradeLink) void navigate({ to: "/trades", search: {}, replace: true });
@@ -142,6 +141,14 @@ function TradesTab() {
       {side === "scouting" ? <ScoutingHubHome incomingOffers={incoming} onTrades={tradesOpen ? () => pick("trades") : null} /> : <TradeHqPage />}
     </div>
   );
+}
+
+function readSide(key: string): { side: HubSide; at: number } | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(key) ?? "null") as { side?: unknown; at?: unknown } | null;
+    if (v && (v.side === "trades" || v.side === "scouting") && typeof v.at === "number" && Number.isFinite(v.at)) return { side: v.side, at: v.at };
+  } catch { /* nothing saved */ }
+  return null;
 }
 
 function TradeHqPage() {
