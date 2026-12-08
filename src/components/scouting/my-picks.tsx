@@ -64,8 +64,14 @@ export function MyPicks({ onBack, canTrade }: { onBack: () => void; canTrade: bo
                 <span className="font-display text-3xl leading-none tabular-nums text-primary">{p.label}</span>
                 <span className="min-w-0 flex-1 text-[11px] leading-snug text-muted-foreground">
                   <span className="block">{p.final ? "Slot is set" : "Projected from the standings"}{p.from ? ` · from ${p.from}` : ""}</span>
-                  {p.value && <span className="block text-foreground/85">{ord(p.value.place)} most valuable of {p.value.of} picks in this draft</span>}
+                  {p.value && <span className="block text-foreground/85">{ord(p.value.place)} most valuable of {p.value.of} picks{p.grade ? ` · ${p.grade.tier.toLowerCase()} level` : ""}</span>}
                 </span>
+                {p.grade && (
+                  <span className="shrink-0 text-center">
+                    <span className="num block rounded-lg border border-primary/50 bg-primary/10 px-2 py-1 font-display text-xl leading-none text-primary">{p.grade.n}</span>
+                    <span className="mt-0.5 block text-[8px] font-bold uppercase tracking-wide text-muted-foreground">Value</span>
+                  </span>
+                )}
                 {canTrade && (
                   <Link to="/trades" search={{ tab: "build", pick: p.pickId } as never} className="flex shrink-0 items-center gap-1 rounded-lg border border-primary/50 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide text-primary"><ArrowLeftRight className="h-3 w-3" />Shop</Link>
                 )}

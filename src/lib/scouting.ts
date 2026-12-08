@@ -134,7 +134,10 @@ export function teamNeeds(sport: ScoutSport, roster: Incumbent[], recent: Recent
     QB: qb <= 10 ? (oldQb ? 0.6 : 0.15) : qb <= 20 ? (oldQb ? 1.2 : 0.7) : 1.6,
     RB: rb <= 8 ? 0.4 : rb <= 16 ? 0.7 : rb <= 30 ? 1 : 1.5,
     WR: wrPts >= 4 && wrs.length >= 3 ? 0.35 : wrPts >= 3 && wrs.length >= 2 ? 0.7 : wrPts >= 2 ? 1 : 1.4,
-    TE: te <= 8 ? 0.35 : te <= 20 ? 1 : 1.3,
+    // One tight end starts. A top-12 one, or a young one already in the top 20, means the job is
+    // taken: the mock had Cleveland spending a second-round pick on a tight end while its best
+    // offensive player was one (Dec 8, 2026). An older starter in the teens leaves the door ajar.
+    TE: te <= 12 || (te <= 20 && (te1?.age ?? 99) <= 25) ? 0.35 : te <= 20 ? 0.7 : 1.3,
   };
   for (const p of recent) {
     if (p.round > 2 || p.back > 2) continue;

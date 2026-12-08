@@ -15,6 +15,7 @@ import { LoadingLine } from "@/components/loading";
 import { GradeBadge } from "@/components/prospects/prospect-bits";
 import { useActiveLeague } from "@/lib/active-league";
 import { haulGrade, rng, runMock } from "@/lib/rookie-mock-sim";
+import { shareHaul } from "./haul-image";
 import { Top } from "./my-picks";
 import { useLeagueSims, type LeagueSims } from "./use-mock";
 
@@ -35,12 +36,12 @@ export function LeagueMock({ onBack }: { onBack: () => void }) {
       {tab === "projected" ? (activeLeagueId ? <RookieMockTab leagueId={activeLeagueId} leagueName={activeLeague?.name ?? ""} sport="nfl" /> : null)
         : loading ? <LoadingLine>Setting up the draft…</LoadingLine>
         : !sims ? <p className="panel p-4 text-sm text-muted-foreground">This league has no rookie picks to mock yet, or the class isn't loaded.</p>
-        : <Runner sims={sims} leagueName={activeLeague?.name ?? "Rookie draft"} />}
+        : <Runner sims={sims} leagueName={activeLeague?.name ?? "Rookie draft"} year={sims.year} />}
     </div>
   );
 }
 
-function Runner({ sims, leagueName }: { sims: LeagueSims; leagueName: string }) {
+function Runner({ sims, leagueName, year }: { sims: LeagueSims; leagueName: string; year: number | null }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [seed, setSeed] = useState(() => (Date.now() % 2147483647) | 1);
   const [forced, setForced] = useState<Record<number, string>>({});
@@ -79,10 +80,9 @@ function Runner({ sims, leagueName }: { sims: LeagueSims; leagueName: string }) 
   const rounds = [...new Set(sims.order.map((o) => o.round))];
   const share = async () => {
     const text = [`${leagueName} rookie mock${grade ? `: my haul graded ${grade.letter}` : ""}`, ...mine.map((m) => `${sims.order[m.pickIndex]!.label} ${m.row.name}, ${m.row.pos}`)].join("\n");
-    try {
-      if (navigator.share) await navigator.share({ text });
-      else { await navigator.clipboard.writeText(text); toast.success("Copied"); }
-    } catch { /* closed the share sheet */ }
+    const how = await shareHaul({ league: leagueName, year, grade: grade?.letter ?? null, ratio: grade?.ratio ?? null, picks: mine.map((m) => ({ label: sims.order[m.pickIndex]!.label, name: m.row.name, pos: m.row.pos, school: m.row.school, rank: m.row.rank.league })) }, text);
+    if (how === "saved") toast.success("Image saved");
+    else if (how === "text") toast.success("Shared as text");
   };
 
   return (

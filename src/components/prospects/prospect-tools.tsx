@@ -54,6 +54,27 @@ function useSaveBoard(sport: ProspectSport, year: number) {
   });
 }
 
+/** Star and add-to-my-board as two small icon buttons, for a row in a list (Scouting hub Rookie Board). */
+export function RowActions({ id, sport, year }: { id: string; sport: ProspectSport; year: number }) {
+  const mine = useMine(sport, year);
+  const watch = useWatch();
+  const save = useSaveBoard(sport, year);
+  const watching = mine.data?.watch.includes(id) ?? false;
+  const board = mine.data?.board ?? [];
+  const at = board.indexOf(id);
+  const btn = "flex h-8 w-8 items-center justify-center rounded-lg border";
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      <button type="button" aria-label={watching ? "Stop watching" : "Watch"} disabled={!mine.data || watch.isPending} onClick={() => watch.mutate({ id, on: !watching }, { onSuccess: () => toast.success(watching ? "Off your watchlist." : "Watching. You get an alert when he moves.") })} className={cn(btn, watching ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>
+        <Star className={cn("h-4 w-4", watching && "fill-current")} />
+      </button>
+      <button type="button" aria-label={at >= 0 ? `On your board at ${at + 1}` : "Add to my board"} disabled={!mine.data || save.isPending || at >= 0 || board.length >= BOARD_MAX} onClick={() => save.mutate([...board, id], { onSuccess: () => toast.success(`Added to your board at #${board.length + 1}.`) })} className={cn(btn, at >= 0 ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>
+        {at >= 0 ? <span className="num text-[11px] font-extrabold">{at + 1}</span> : <ListPlus className="h-4 w-4" />}
+      </button>
+    </span>
+  );
+}
+
 /** Watch, My board and Compare, under a prospect's name. */
 export function ProspectActions({ p, onCompare }: { p: ProspectDetail; onCompare: () => void }) {
   const mine = useMine(p.sport, p.year);

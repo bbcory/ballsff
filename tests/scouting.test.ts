@@ -319,3 +319,15 @@ describe("weekly editions", () => {
     expect(leagueMockDigest([pick("1.01", false, "Ace")], [], "2026-11")).toEqual(["1.01: Rivals take Ace (WR, mocked to Bengals).", "You hold no pick in this class.", "Since November 2026: no pick in the first two rounds changed."]);
   });
 });
+
+describe("tight end need in the NFL mock", () => {
+  const te = (rank: number, age: number) => [{ id: "t", name: "T", pos: "TE", posRank: rank, age }];
+  it("a top-12 tight end, or a young top-20 one, closes the job", () => {
+    expect(teamNeeds("nfl", te(10, 29))["TE"]).toBe(0.35);
+    expect(teamNeeds("nfl", te(17, 23))["TE"]).toBe(0.35);
+  });
+  it("an older starter in the teens leaves it ajar, and no starter is a need", () => {
+    expect(teamNeeds("nfl", te(17, 30))["TE"]).toBe(0.7);
+    expect(teamNeeds("nfl", te(30, 24))["TE"]).toBe(1.3);
+  });
+});

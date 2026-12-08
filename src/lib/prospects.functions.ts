@@ -123,6 +123,10 @@ export const getPastClassPublic = createServerFn({ method: "GET" })
 export const getProspectStock = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((d: { sport: string }) => ({ sport: sportOf(d?.sport) }))
   .handler(({ data, context }) => stockFor(context.userId, data.sport));
+/** Scouting hub "This Week": coming college games and last-game lines for the class's fantasy positions. */
+export const getProspectWeek = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => { await assertOpen(context.userId, "nfl"); return (await import("./prospect-week.server")).prospectWeek(); });
+export const prospectWeekQuery = queryOptions({ queryKey: ["prospects", "week", "nfl"], queryFn: () => getProspectWeek(), staleTime: 15 * 60_000 });
 export const getProspectStockPublic = createServerFn({ method: "GET" })
   .inputValidator((d: { sport: string }) => ({ sport: sportOf(d?.sport) }))
   .handler(({ data }) => stockFor(null, data.sport));

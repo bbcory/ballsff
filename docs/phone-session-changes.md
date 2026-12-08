@@ -2934,3 +2934,10 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - Mock Draft screen: Run it (Quick run, You pick) and Projected (the written mock that existed). Results by round with Value / Reach tags, your haul graded, Again / You pick / Share (text).
 - 200 mock runs on the phone feed "still there" percents: My Picks targets and mocked player, and "usually goes between 1.02 and 1.04" plus your chances at each pick on a player's page.
 - Math: src/lib/rookie-mock-sim.ts (tests/rookie-mock-sim.test.ts).
+
+## Dec 8, 2026 — Scouting hub review fixes and Phase 5 (This Week)
+- NFL mock: a team with a top tight end no longer spends an early pick on one (the Browns / Jamari Johnson case). Shows from the next weekly mock.
+- Rookie Board: star and add-to-my-board buttons on every row.
+- My Picks: each pick shows its 1 to 99 Value Grade.
+- Mock Draft: Share sends an image of your haul (saves the image, then falls back to text, where the phone can't share files).
+- This Week: coming college games with the prospects in them (time, TV, bowl name), each prospect's last game line, a Starred filter, then board movement.

@@ -14,6 +14,7 @@ import type { HubOrderPick } from "@/lib/scouting-hub.server";
 
 export interface LeagueSims {
   leagueId: string;
+  year: number | null;
   order: HubOrderPick[];
   players: SimPlayer[];
   lean: Record<string, Record<string, number>>;
@@ -36,7 +37,7 @@ export function useLeagueSims(): { sims: LeagueSims | null; loading: boolean } {
     const players = rows.map((r) => ({ id: r.id, pos: r.pos, score: r.league })).sort((a, b) => b.score - a.score);
     const seed = seedOf(`${activeLeagueId}:${players.slice(0, 12).map((p) => p.id).join(",")}:${order.length}`);
     const lean = league.data!.lean;
-    return { leagueId: activeLeagueId, order, players, lean, rows, byId: new Map(rows.map((r) => [r.id, r] as const)), sum: simulate(order, players, lean, seed, 200), seed };
+    return { leagueId: activeLeagueId, year: fit.data?.year ?? null, order, players, lean, rows, byId: new Map(rows.map((r) => [r.id, r] as const)), sum: simulate(order, players, lean, seed, 200), seed };
   }, [activeLeagueId, league.data, fit.data]);
   return { sims, loading: on && (league.isLoading || fit.isLoading) };
 }

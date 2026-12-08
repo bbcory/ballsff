@@ -6,10 +6,11 @@
  */
 import { useState } from "react";
 
-import { ComparePage, MineTab, StockTab } from "@/components/prospects/prospect-tools";
+import { ComparePage, MineTab } from "@/components/prospects/prospect-tools";
 import { PastTab, ProspectPage } from "@/components/prospects/prospects-screen";
 import { prospectsSignedIn } from "@/lib/prospects.functions";
 import { LeagueMock } from "./league-mock";
+import { ThisWeek } from "./this-week";
 import { Top } from "./my-picks";
 
 export type HubKey = "home" | "board" | "picks" | "teams" | "mock" | "week" | "mine" | "past" | "player";
@@ -31,9 +32,9 @@ export function HubSection({ hub, p, vs, go, back }: { hub: "mock" | "week" | "m
       : <ProspectPage id={p} onBack={() => { setPicking(false); if (window.history.length > 1) window.history.back(); else back(); }} picking={picking} setPicking={setPicking} onVs={(v) => go({ hub: "player", p, vs: v })} />;
   }
   if (hub === "mock") return <LeagueMock onBack={back} />;
+  if (hub === "week") return <ThisWeek onBack={back} open={open} />;
   return (
     <div className="space-y-3">
-      {hub === "week" && <><Top title="This Week" sub="Who moved up and down the board" onBack={back} /><StockTab sport="nfl" open={open} /></>}
       {hub === "mine" && <><Top title="My Board" sub="Your own ranking and starred players. Only you see it." onBack={back} /><MineTab sport="nfl" open={open} /></>}
       {hub === "past" && <><Top title="Class History" sub="Past classes and what they became" onBack={back} /><PastTab sport="nfl" year={year} pos={pos} setYear={setYear} setPos={setPos} /></>}
     </div>

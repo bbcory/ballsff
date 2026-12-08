@@ -12,6 +12,7 @@ import { ArrowLeft } from "lucide-react";
 import { Headshot } from "@/components/draft-night/parts";
 import { LoadingLine } from "@/components/loading";
 import { GradeBadge, Problem, Trend } from "@/components/prospects/prospect-bits";
+import { RowActions } from "@/components/prospects/prospect-tools";
 import { useActiveLeague } from "@/lib/active-league";
 import { rookieFitQuery } from "@/lib/dynasty-queries";
 import { FIT_POS, type FitPos, type Why } from "@/lib/rookie-fit";
@@ -86,8 +87,9 @@ export function RookieBoard({ onBack }: { onBack: () => void }) {
                       </span>
                       {shown === "mine" && <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide ${TAG_TONE[r.tag]}`}>{r.tag}</span>}
                       {shown !== "overall" && r.rank[shown] !== r.rank.overall && <Moved from={r.rank.overall} to={r.rank[shown]} />}
-                      {r.letter && <GradeBadge letter={r.letter} className="h-8 w-9 text-lg" />}
+                      {r.letter && <GradeBadge letter={r.letter} className="h-8 w-8 text-base" />}
                     </Link>
+                    {d && <RowActions id={r.id} sport="nfl" year={d.year} />}
                   </div>
                   {open && (
                     <ul className="space-y-1 border-t border-border bg-surface-2/60 px-3 py-2 text-[12px] leading-snug">
