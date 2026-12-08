@@ -19,7 +19,14 @@ export interface ProspectUser {
   boards: Record<string, string[]>;
   /** Where each watched player stood at the last alert check. */
   seen: Record<string, Seen>;
+  /** Scouting hub My Board (Dec 2026). A short private note per prospect. */
+  notes?: Record<string, string>;
+  /** Prospects marked "do not draft": left out when the board loads into a draft queue. */
+  avoid?: string[];
+  /** By "sport:year": the board rows that START a new tier (never the first row). */
+  tiers?: Record<string, string[]>;
 }
+export const NOTE_MAX = 140, AVOID_MAX = 80;
 const ids = (v: unknown, max: number) => [...new Set((Array.isArray(v) ? v : []).map(String).filter((x) => UUID.test(x)))].slice(0, max);
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : null);
 export function cleanUser(raw: unknown): ProspectUser {
@@ -31,7 +38,19 @@ export function cleanUser(raw: unknown): ProspectUser {
   const watch = ids(r["watch"], WATCH_MAX);
   const seen: Record<string, Seen> = {};
   for (const [k, v] of Object.entries((r["seen"] && typeof r["seen"] === "object" ? r["seen"] : {}) as Record<string, any>)) if (watch.includes(k)) seen[k] = { rank: num(v?.rank), pick: num(v?.pick) };
-  return { watch, boards, seen };
+  const notes: Record<string, string> = {};
+  for (const [k, v] of Object.entries((r["notes"] && typeof r["notes"] === "object" ? r["notes"] : {}) as Record<string, unknown>)) {
+    const text = typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, NOTE_MAX) : "";
+    if (UUID.test(k) && text && Object.keys(notes).length < BOARD_MAX) notes[k] = text;
+  }
+  const avoid = ids(r["avoid"], AVOID_MAX);
+  const tiers: Record<string, string[]> = {};
+  for (const [k, v] of Object.entries((r["tiers"] && typeof r["tiers"] === "object" ? r["tiers"] : {}) as Record<string, unknown>)) {
+    const list = ids(v, BOARD_MAX).filter((id) => boards[k]?.includes(id) && boards[k]![0] !== id);
+    if (list.length) tiers[k] = list;
+  }
+  // The newer fields are left off when empty, so a person who never used them saves the same shape as before.
+  return { watch, boards, seen, ...(Object.keys(notes).length ? { notes } : {}), ...(avoid.length ? { avoid } : {}), ...(Object.keys(tiers).length ? { tiers } : {}) };
 }
 export function setWatch(u: ProspectUser, id: string, on: boolean): ProspectUser {
   if (!UUID.test(id)) return u;
@@ -44,7 +63,41 @@ export function setBoard(u: ProspectUser, key: string, list: string[]): Prospect
   const boards = { ...u.boards };
   const clean = ids(list, BOARD_MAX);
   if (clean.length) boards[key] = clean; else delete boards[key];
-  return { ...u, boards };
+  // A tier break only means something on a player who is still on the board and not first.
+  const tiers = { ...(u.tiers ?? {}) };
+  const kept = (tiers[key] ?? []).filter((id) => clean.includes(id) && clean[0] !== id);
+  if (kept.length) tiers[key] = kept; else delete tiers[key];
+  const { tiers: _old, ...rest } = u;
+  return { ...rest, boards, ...(Object.keys(tiers).length ? { tiers } : {}) };
+}
+export function setNote(u: ProspectUser, id: string, text: string): ProspectUser {
+  if (!UUID.test(id)) return u;
+  const notes = { ...(u.notes ?? {}) };
+  const clean = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, NOTE_MAX);
+  if (clean) { if (!(id in notes) && Object.keys(notes).length >= BOARD_MAX) return u; notes[id] = clean; } else delete notes[id];
+  return { ...u, notes };
+}
+export function setAvoid(u: ProspectUser, id: string, on: boolean): ProspectUser {
+  if (!UUID.test(id)) return u;
+  const was = u.avoid ?? [];
+  return { ...u, avoid: on ? [id, ...was.filter((x) => x !== id)].slice(0, AVOID_MAX) : was.filter((x) => x !== id) };
+}
+export function setTiers(u: ProspectUser, key: string, starts: string[]): ProspectUser {
+  const board = u.boards[key] ?? [];
+  const tiers = { ...(u.tiers ?? {}) };
+  const clean = ids(starts, BOARD_MAX).filter((id) => board.includes(id) && board[0] !== id);
+  if (clean.length) tiers[key] = clean; else delete tiers[key];
+  return { ...u, tiers };
+}
+/** Tier number (1 = top) for each row of a board, given the rows that start a new tier. */
+export function boardTiers(order: string[], starts: string[]): number[] {
+  const set = new Set(starts); let tier = 1;
+  return order.map((id, i) => { if (i > 0 && set.has(id)) tier += 1; return tier; });
+}
+/** The board as a draft queue: his order, without the players he marked "do not draft". */
+export function queueOrder(order: string[], avoid: string[]): string[] {
+  const no = new Set(avoid);
+  return order.filter((id) => !no.has(id));
 }
 
 /* ---------------- Watchlist alerts ---------------- */

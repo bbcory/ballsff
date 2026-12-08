@@ -100,3 +100,42 @@ describe("prospect tools", () => {
     expect(myLeaguePicks(picks)).toEqual([{ label: "1.02", name: "P11", pos: "RB", espnId: "11", fillsNeed: true }, { label: "2.02", name: "P14", pos: "TE", espnId: "14", fillsNeed: true }]);
   });
 });
+
+import { boardTiers, cleanUser as clean2, queueOrder, setAvoid, setBoard as setBoard2, setNote, setTiers, NOTE_MAX } from "../src/lib/prospect-tools";
+describe("my board: notes, do not draft, tiers", () => {
+  const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-222222222222", C = "33333333-3333-4333-8333-333333333333";
+  const base = setBoard2(clean2({}), "nfl:2027", [A, B, C]);
+  it("keeps a trimmed note and removes an empty one", () => {
+    const u = setNote(base, A, `  fast   but small ${"x".repeat(300)}`);
+    expect(u.notes![A]!.startsWith("fast but small")).toBe(true);
+    expect(u.notes![A]!.length).toBe(NOTE_MAX);
+    expect(setNote(u, A, "  ").notes![A]).toBeUndefined();
+    expect(setNote(base, "nope", "x")).toBe(base);
+  });
+  it("marks and unmarks do not draft", () => {
+    const u = setAvoid(base, B, true);
+    expect(u.avoid).toEqual([B]);
+    expect(setAvoid(u, B, false).avoid ?? []).toEqual([]);
+  });
+  it("tier breaks only stick to board players other than the first", () => {
+    const u = setTiers(base, "nfl:2027", [A, C, "nope"]);
+    expect(u.tiers!["nfl:2027"]).toEqual([C]);
+    expect(boardTiers([A, B, C], [C])).toEqual([1, 1, 2]);
+  });
+  it("a break follows its player and goes when he leaves or becomes first", () => {
+    const u = setTiers(base, "nfl:2027", [B, C]);
+    expect(setBoard2(u, "nfl:2027", [A, C]).tiers!["nfl:2027"]).toEqual([C]);
+    expect(setBoard2(u, "nfl:2027", [B, A, C]).tiers!["nfl:2027"]).toEqual([C]);
+    expect(setBoard2(u, "nfl:2027", []).tiers?.["nfl:2027"]).toBeUndefined();
+  });
+  it("survives a save and a read", () => {
+    const u = setTiers(setAvoid(setNote(base, A, "note"), B, true), "nfl:2027", [C]);
+    const back = clean2(JSON.parse(JSON.stringify(u)));
+    expect(back.notes).toEqual({ [A]: "note" });
+    expect(back.avoid).toEqual([B]);
+    expect(back.tiers).toEqual({ "nfl:2027": [C] });
+  });
+  it("the draft queue skips do-not-draft players", () => {
+    expect(queueOrder([A, B, C], [B])).toEqual([A, C]);
+  });
+});

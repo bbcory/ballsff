@@ -422,3 +422,24 @@ export const getHubLeague = createServerFn({ method: "GET" })
     await requireMember(data.leagueId, context.userId);
     return (await import("./scouting-hub.server")).hubLeague(data.leagueId, context.userId);
   });
+
+/**
+ * Scouting hub: load the caller's own rookie board into his draft queue for this league, in
+ * his order and without "do not draft" players. Rookies only exist as players after the NFL
+ * draft; before that nothing matches and nothing is changed.
+ */
+export const loadBoardToQueue = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; year: number }) => ({ leagueId: String(d?.leagueId ?? "").slice(0, 40), year: Math.round(Number(d?.year) || 0) }))
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    const team = await (await import("./team-access.server")).myTeamInLeague(data.leagueId, context.userId);
+    if (!team) throw new Error("Claim a team in this league first.");
+    const { boardAsPlayers } = await import("./prospect-tools.server");
+    const { onBoard, playerIds } = await boardAsPlayers(context.userId, "nfl", data.year);
+    if (!onBoard) throw new Error("Your board is empty.");
+    if (!playerIds.length) return { loaded: 0, onBoard };
+    const { setDraftQueue } = await import("./engine.server");
+    await setDraftQueue(data.leagueId, (team as { id: string }).id, playerIds);
+    return { loaded: playerIds.length, onBoard };
+  });

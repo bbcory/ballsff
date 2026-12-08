@@ -49,7 +49,7 @@ function useSaveBoard(sport: ProspectSport, year: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (ids: string[]) => saveProspectBoard({ data: { sport, year, ids } }),
-    onSuccess: (res) => { qc.setQueryData(myProspectsQuery(sport, year).queryKey, (old) => ({ watch: old?.watch ?? [], board: res.board })); },
+    onSuccess: (res) => { qc.setQueryData(myProspectsQuery(sport, year).queryKey, (old) => (old ? { ...old, board: res.board } : old)); },
     onError: (e) => toast.error(errText(e)),
   });
 }

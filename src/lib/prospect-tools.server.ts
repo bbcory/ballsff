@@ -5,7 +5,7 @@
  * A person's list is one lab_cache row, `prospect-user:<user id>` (service role only, never
  * trimmed by cleanup), so this works without a table. Only the owner's id ever reads it.
  */
-import { alertMessage, boardKey, cleanUser, setBoard, setWatch, stockView, watchAlerts, type ProspectUser, type Standing, type StockItem, type StockView } from "./prospect-tools";
+import { alertMessage, boardKey, cleanUser, setAvoid, setBoard, setNote, setTiers, setWatch, stockView, watchAlerts, type ProspectUser, type Standing, type StockItem, type StockView } from "./prospect-tools";
 import { PROSPECT_SPORTS, rankDay, type ProspectSport, type RankPoint } from "./prospects";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -26,7 +26,55 @@ async function saveUser(conn: any, userId: string, u: ProspectUser) {
 /** His watchlist (every sport) and his own order for one class. */
 export async function myProspects(userId: string, sport: ProspectSport, year: number) {
   const u = await getUser(await db(), userId);
-  return { watch: u.watch, board: u.boards[boardKey(sport, year)] ?? [] };
+  return { watch: u.watch, board: u.boards[boardKey(sport, year)] ?? [], ...extras(u, sport, year) };
+}
+/** Scouting hub My Board extras for one class: notes, "do not draft" marks and tier breaks. */
+const extras = (u: ProspectUser, sport: ProspectSport, year: number) => ({ notes: u.notes ?? {}, avoid: u.avoid ?? [], tiers: (u.tiers ?? {})[boardKey(sport, year)] ?? [] });
+export async function saveMyNote(userId: string, id: string, text: string) {
+  const conn = await db();
+  const u = setNote(await getUser(conn, userId), id, text);
+  await saveUser(conn, userId, u);
+  return { notes: u.notes ?? {} };
+}
+export async function saveMyAvoid(userId: string, id: string, on: boolean) {
+  const conn = await db();
+  const u = setAvoid(await getUser(conn, userId), id, on);
+  await saveUser(conn, userId, u);
+  return { avoid: u.avoid ?? [] };
+}
+export async function saveMyTiers(userId: string, sport: ProspectSport, year: number, starts: string[]) {
+  const conn = await db();
+  const u = setTiers(await getUser(conn, userId), boardKey(sport, year), starts);
+  await saveUser(conn, userId, u);
+  return { tiers: (u.tiers ?? {})[boardKey(sport, year)] ?? [] };
+}
+/**
+ * His board as real players, in his order and without "do not draft" marks: the app's player
+ * ids for the board's prospects, matched by the draft feed's athlete id (prospects.espn_id =
+ * nfl_players.espn_id), never by name. Before the NFL draft no rookie is in the player table
+ * yet, so this returns nobody.
+ */
+export async function boardAsPlayers(userId: string, sport: ProspectSport, year: number): Promise<{ onBoard: number; playerIds: string[] }> {
+  const conn = await db();
+  const u = await getUser(conn, userId);
+  const { queueOrder } = await import("./prospect-tools");
+  const order = queueOrder(u.boards[boardKey(sport, year)] ?? [], u.avoid ?? []);
+  if (!order.length) return { onBoard: 0, playerIds: [] };
+  const espnOf = new Map<string, string>();
+  for (let i = 0; i < order.length; i += 100) {
+    const { data } = await conn.from("prospects").select("id, espn_id, athlete_id").in("id", order.slice(i, i + 100)).limit(100);
+    for (const r of (data ?? []) as { id: string; espn_id: string | null; athlete_id: string | null }[]) {
+      const e = String(r.espn_id ?? "").replace(/^c:/, "") || String(r.athlete_id ?? "");
+      if (/^\d+$/.test(e)) espnOf.set(r.id, e);
+    }
+  }
+  const want = [...new Set(espnOf.values())];
+  const playerOf = new Map<string, string>();
+  for (let i = 0; i < want.length; i += 100) {
+    const { data } = await conn.from("nfl_players").select("id, espn_id").in("espn_id", want.slice(i, i + 100)).limit(100);
+    for (const r of (data ?? []) as { id: string; espn_id: string | null }[]) if (r.espn_id) playerOf.set(String(r.espn_id), String(r.id));
+  }
+  return { onBoard: order.length, playerIds: order.flatMap((id) => { const pid = playerOf.get(espnOf.get(id) ?? ""); return pid ? [pid] : []; }) };
 }
 export async function watchProspect(userId: string, id: string, on: boolean) {
   const conn = await db();

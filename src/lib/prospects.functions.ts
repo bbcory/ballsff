@@ -178,6 +178,32 @@ export const saveProspectBoard = createServerFn({ method: "POST" })
     return (await import("./prospect-tools.server")).saveMyBoard(context.userId, data.sport, data.year, data.ids);
   });
 
+/* Scouting hub My Board: private note, "do not draft" mark and tier breaks. Always the caller's own. */
+export const saveProspectNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; text: string }) => ({ id: uuid(d?.id), text: String(d?.text ?? "").slice(0, 200) }))
+  .handler(async ({ data, context }) => {
+    await assertOpen(context.userId);
+    if (!data.id) throw new Error("That prospect isn't in a class.");
+    return (await import("./prospect-tools.server")).saveMyNote(context.userId, data.id, data.text);
+  });
+export const setProspectAvoid = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; on: boolean }) => ({ id: uuid(d?.id), on: d?.on === true }))
+  .handler(async ({ data, context }) => {
+    await assertOpen(context.userId);
+    if (!data.id) throw new Error("That prospect isn't in a class.");
+    return (await import("./prospect-tools.server")).saveMyAvoid(context.userId, data.id, data.on);
+  });
+export const saveProspectTiers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; year: number; ids: string[] }) => ({ sport: sportOf(d?.sport), year: yearOf(d?.year), ids: (Array.isArray(d?.ids) ? d.ids : []).slice(0, 200).map(uuid).filter(Boolean) }))
+  .handler(async ({ data, context }) => {
+    await assertOpen(context.userId, data.sport);
+    if (!data.year) throw new Error("Pick a class first.");
+    return (await import("./prospect-tools.server")).saveMyTiers(context.userId, data.sport, data.year, data.ids);
+  });
+
 export const myProspectsQuery = (sport: ProspectSport, year: number) => queryOptions({ queryKey: ["prospects", "mine", sport, year], queryFn: () => getMyProspects({ data: { sport, year } }), staleTime: 60_000 });
 
 

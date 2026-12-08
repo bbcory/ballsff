@@ -2941,3 +2941,8 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - My Picks: each pick shows its 1 to 99 Value Grade.
 - Mock Draft: Share sends an image of your haul (saves the image, then falls back to text, where the phone can't share files).
 - This Week: coming college games with the prospects in them (time, TV, bowl name), each prospect's last game line, a Starred filter, then board movement.
+
+## Dec 8, 2026 — Scouting hub, Phase 6 (My Board)
+- My Board is now the hub's own screen: start from My team or This league, drag to reorder, tap a player for New tier / Note / Don't draft / His page / Remove, star from the same drawer, add a player by search.
+- Load into draft queue: puts your board into your rookie draft queue in your order, skipping don't-draft players. It only finds players once rookies are in the player pool (after the NFL draft); until then it tells you there's nothing to load.
+- Not built: the after-the-NFL-draft landing-spot re-rank and risers/fallers (needs April's results).
