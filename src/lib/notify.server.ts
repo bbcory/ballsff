@@ -405,7 +405,7 @@ export async function notifyTradeProposed(opts: {
       body: getN.length || sendN.length
         ? `You get ${nameList(getN) || "nothing"} for ${nameList(sendN) || "nothing"}.${multi ? " Every team has to accept." : ""}`
         : `${from.name} wants to make a deal — open it to see the pieces.`,
-      path: inLeague("/trades?tab=deals", leagueId),
+      path: inLeague("/trades?tab=deals", opts.leagueId),
     });
   }
 }
@@ -487,7 +487,7 @@ export async function notifyTradeExpiring(opts: {
   await notify(to.userIds, "trades", {
     title: `Trade from ${from.name} expires soon`,
     body: `About ${Math.max(1, Math.round(opts.hoursLeft))}h left to accept or reject it.`,
-    path: inLeague("/trades", leagueId),
+    path: inLeague("/trades", opts.leagueId),
   });
 }
 
@@ -1076,5 +1076,5 @@ export async function notifyTradeRegrade(opts: {
   if (!(await once(`trade-regrade:${opts.tradeId}:${opts.milestone}:${opts.teamId}`))) return;
   const owner = await teamOwner(opts.teamId);
   if (!owner.userIds.length) return;
-  await notify(owner.userIds, "trades", { title: opts.title, body: opts.body, path: inLeague("/trades?tab=history", leagueId) });
+  await notify(owner.userIds, "trades", { title: opts.title, body: opts.body, path: inLeague("/trades?tab=history", opts.leagueId) });
 }
