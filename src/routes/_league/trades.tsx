@@ -23,6 +23,9 @@ import { TradeCalculator } from "@/components/trade/calc-tab";
 import { MultiTeamBuilder } from "@/components/trade/multi-team-builder";
 import { FinderTab } from "@/components/trade/finder-tab";
 import { LoadingLine } from "@/components/loading";
+import { ScoutingHubHome } from "@/components/scouting/hub-home";
+import { scoutingHubQuery } from "@/lib/dynasty-queries";
+import { hubSide, type HubSide } from "@/lib/scouting-hub";
 
 type TabKey = "deals" | "build" | "finder" | "market" | "history";
 type LegacyTab = "block" | "needs" | "teams" | "mine" | "offers" | "calc" | "grades";
@@ -74,7 +77,7 @@ export const Route = createFileRoute("/_league/trades")({
     ...(typeof s["send"] === "string" && s["send"].length <= 400 ? { send: s["send"] } : {}),
     ...(typeof s["receive"] === "string" && s["receive"].length <= 400 ? { receive: s["receive"] } : {}),
   }),
-  component: TradeHqPage,
+  component: TradesTab,
 });
 
 const TABS: { key: TabKey; label: string; icon: typeof Handshake }[] = [
@@ -88,6 +91,57 @@ const TABS: { key: TabKey; label: string; icon: typeof Handshake }[] = [
 function resolveTab(t: TabKey | LegacyTab | undefined): TabKey {
   if (!t) return "deals";
   return (LEGACY as Record<string, TabKey>)[t] ?? (t as TabKey);
+}
+
+/**
+ * The tab itself. In a football dynasty league, from the trade deadline until the rookie draft
+ * is finished, this tab is the Scouting hub (lib/scouting-hub hubState) with Trade HQ behind a
+ * Scouting / Trades switch. Everywhere else it is Trade HQ, unchanged. A link that names a
+ * Trades tab (trade notifications, the offers strip) always lands on Trade HQ. The switch is
+ * hidden while trading is locked, unless you arrived on the Trades side by such a link.
+ */
+function TradesTab() {
+  const { activeLeagueId, activeLeague } = useActiveLeague();
+  const search = Route.useSearch();
+  const navigate = useNavigate();
+  const eligible = Boolean(activeLeague?.isDynasty) && (activeLeague?.sport ?? "nfl") === "nfl";
+  const hub = useQuery(scoutingHubQuery(activeLeagueId, eligible));
+  const scouting = eligible && hub.data?.scouting === true;
+  const trades = useQuery({ ...leagueTradesQuery(activeLeagueId), enabled: Boolean(activeLeagueId) && scouting });
+  const tradeHub = useQuery({ ...tradeHubQuery(activeLeagueId), enabled: Boolean(activeLeagueId) && scouting });
+  const [, bump] = useState(0);
+  const sideKey = `bb-hub-side:${activeLeagueId}`;
+  if (eligible && hub.isLoading) return <LoadingLine>Loading…</LoadingLine>;
+  if (!scouting) return <TradeHqPage />;
+
+  let stored: { side: HubSide; at: number } | null = null;
+  try { stored = JSON.parse(sessionStorage.getItem(sideKey) ?? "null") as typeof stored; } catch { /* nothing saved */ }
+  const hasTradeLink = Boolean(search.tab || search.team || search.with || search.send || search.receive);
+  const side = hubSide({ hasTradeLink, stored: stored && (stored.side === "trades" || stored.side === "scouting") && Number.isFinite(stored.at) ? stored : null, now: Date.now() });
+  const pick = (next: HubSide) => {
+    try { sessionStorage.setItem(sideKey, JSON.stringify({ side: next, at: Date.now() })); } catch { /* storage unavailable */ }
+    if (next === "scouting" && hasTradeLink) void navigate({ to: "/trades", search: {}, replace: true });
+    bump((n) => n + 1);
+  };
+  const me = tradeHub.data?.myTeamId;
+  const incoming = me ? (trades.data?.trades ?? []).filter((t) => t.status === "pending" && t.toTeamId === me).length : 0;
+  const tradesOpen = hub.data?.tradesOpen === true;
+  const showSwitch = tradesOpen || side === "trades";
+  return (
+    <div className="space-y-3">
+      {showSwitch && (
+        <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface-2 p-1">
+          {(["scouting", "trades"] as const).map((k) => (
+            <button key={k} type="button" onClick={() => pick(k)} className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-bold uppercase tracking-wide ${side === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+              {k === "scouting" ? "Scouting" : "Trades"}
+              {k === "trades" && incoming > 0 && <span className={`rounded-full px-1.5 text-[10px] leading-4 ${side === k ? "bg-primary-foreground/20" : "bg-primary text-primary-foreground"}`}>{incoming}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {side === "scouting" ? <ScoutingHubHome incomingOffers={incoming} onTrades={tradesOpen ? () => pick("trades") : null} /> : <TradeHqPage />}
+    </div>
+  );
 }
 
 function TradeHqPage() {

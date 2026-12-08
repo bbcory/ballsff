@@ -63,6 +63,8 @@ import { BadgeReveal } from "@/components/badges/badge-bits";
 import { DynastyGuideAuto } from "@/components/league/dynasty-guide";
 import { KnockoutGuideAuto } from "@/components/league/knockout-guide";
 import { Axe, ClipboardCopy, Flag, Skull, Telescope, Tv } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { scoutingHubQuery } from "@/lib/dynasty-queries";
 import { DraftRevealAuto } from "@/components/draft/order-reveal";
 import { DraftTimePopup } from "@/components/draft/draft-time-popup";
 import { PublicWelcome } from "@/components/public-welcome";
@@ -423,10 +425,14 @@ function LeagueLayout() {
                 className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[9px] font-semibold uppercase text-muted-foreground desk-hover desk:min-h-9 desk:flex-row desk:gap-2 desk:rounded-lg desk:px-3 desk:py-1.5 desk:text-[12px] desk:normal-case"
                 activeProps={{ className: "text-primary desk:bg-primary/10" }}
               >
-                <span className="relative">
-                  <tab.icon className="h-5 w-5 desk:h-4 desk:w-4" />
-                </span>
-                {tab.label}
+                {tab.to === "/trades" ? <TradesTabFace /> : (
+                  <>
+                    <span className="relative">
+                      <tab.icon className="h-5 w-5 desk:h-4 desk:w-4" />
+                    </span>
+                    {tab.label}
+                  </>
+                )}
               </Link>
             </li>
           ))}
@@ -450,6 +456,27 @@ function LeagueLayout() {
 }
 
 /** Open fantasy screens refresh the moment the server has fresh numbers for this league. */
+/**
+ * The Trades tab's icon and name. In a football dynasty league it reads Scouting from the trade
+ * deadline until the rookie draft is finished (lib/scouting-hub hubState); the tab's address
+ * stays /trades either way, so every existing link keeps working.
+ */
+function TradesTabFace() {
+  const { activeLeagueId, activeLeague } = useActiveLeague();
+  const eligible = Boolean(activeLeague?.isDynasty) && (activeLeague?.sport ?? "nfl") === "nfl";
+  const hub = useQuery(scoutingHubQuery(activeLeagueId, eligible));
+  const scouting = eligible && hub.data?.scouting === true;
+  const Icon = scouting ? Telescope : ArrowLeftRight;
+  return (
+    <>
+      <span className="relative">
+        <Icon className="h-5 w-5 desk:h-4 desk:w-4" />
+      </span>
+      {scouting ? "Scouting" : "Trades"}
+    </>
+  );
+}
+
 function FantasyLiveSignal() {
   const { activeLeagueId } = useActiveLeague();
   useFantasyLiveSignal(activeLeagueId);

@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Dynasty leagues: after the trade deadline the Trades tab becomes Scouting until your rookie draft is done. One screen shows your rookie picks and opens the rookie board, your league's mock draft, weekly movers, your own board and past classes. Trades is on a switch at the top of the same tab whenever trading is open | /trades",
   "Prospects: a research center for the NFL draft class. Every prospect gets a BB grade, a read on who he is, college stats and game log, the past picks most like him and what they became, and a stock chart. Compare two players side by side, keep a watchlist with alerts, build your own board, and look back at every draft class since 2019 | /prospects",
   "Rookie pick values rebuilt for dynasty trades: each class is priced on its own from real dynasty trades, so a strong class costs more than a weak one. Inside a class the value follows the rookie order, so picks after a talent drop-off are worth much less, and the first picks of a round separate from the rest | /dynasty?tab=picks",
   "Trade offers now close on their own: an offer nobody answers expires after 2 days (commissioners can pick 1 day, 2 days, 3 days, 1 week or never in League settings). Each open offer shows the time left, and both teams are told when one expires | /trades",

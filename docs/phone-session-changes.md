@@ -2904,3 +2904,12 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - The "away 15 minutes, back to the start screen" reset no longer runs after a fresh page load.
 - Tests: inLeague (busy-window.test.ts), splitPath (notification-style.test.ts).
 - Needs a device check: tap a notification with the app in the background, and again with the app fully closed.
+
+## Dec 8, 2026 — Scouting hub, Phase 1 (tab swap, switch, gold menu)
+- Football dynasty leagues: the Trades tab reads Scouting from the week after the trade deadline (or after the regular season if there is no deadline) until the rookie draft is finished. Rule: src/lib/scouting-hub.ts (tests/scouting-hub.test.ts).
+- New home screen: src/components/scouting/hub-home.tsx. Your rookie picks as gold chips, then six rows (My Picks, Rookie Board, Mock Draft, This Week, My Board, Class History). Rows open the existing Prospects screens and the league rookie mock for now.
+- Scouting / Trades switch at the top of the tab when trading is open; trade links and notifications always open the Trades side; offer count shown on the switch and as a line on the hub.
+- Not built yet: league-fit rankings, My Picks cards, Teams, the new league mock, This Week games, draft queue loading, class grades (Phases 2 to 7 of the plan doc).
+
+## Dec 8, 2026 — Whole roster sheet sorted by points
+- Each position on the team sheet now lists players by points scored (once their game has started) or projection, highest first. Taxi players stay last; the gold bar still marks starters.

@@ -378,3 +378,29 @@ export const getLeagueDynastyRanks = createServerFn({ method: "GET" })
     }
     return out;
   });
+
+/**
+ * Whether this league's Trades tab is currently the Scouting hub (scouting-hub.ts hubState),
+ * and whether trades can be made right now. Cheap reads only; the client keeps it 5 minutes.
+ */
+export const getScoutingHub = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d?.leagueId ?? "").slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    const [{ getLeagueSettings }, tx, { getSeasonStage }, lineup, { prospectsLive }, { supabaseAdmin }, { hubState }] = await Promise.all([
+      import("./engine.server"), import("./transactions.server"), import("./dynasty.server"), import("./lineup.server"),
+      import("./prospects.server"), import("@/integrations/supabase/client.server"), import("./scouting-hub"),
+    ]);
+    const settings = await getLeagueSettings(data.leagueId);
+    if (settings.format !== "dynasty") return { scouting: false, tradesOpen: true };
+    const [window, stage, regularWeeks, live, { data: lg }] = await Promise.all([
+      tx.tradeWindow(data.leagueId),
+      getSeasonStage(data.leagueId).catch(() => "in_season" as OffseasonStage),
+      lineup.leagueWeeks(data.leagueId),
+      prospectsLive().catch(() => false),
+      supabaseAdmin.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle(),
+    ]);
+    const sport = typeof lg?.sport === "string" && lg.sport ? lg.sport : "nfl";
+    return hubState({ format: settings.format, sport, stage, week: window.week, deadlineWeek: window.deadlineWeek, regularWeeks, tradesOpen: window.open, prospectsLive: live });
+  });

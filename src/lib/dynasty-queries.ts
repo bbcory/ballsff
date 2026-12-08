@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getPickRaceTeam, getTaxiBoard } from "./dynasty.functions";
+import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getPickRaceTeam, getTaxiBoard, getScoutingHub } from "./dynasty.functions";
 
 export const dynastyOverviewQuery = (leagueId: string | null) =>
   queryOptions({
@@ -118,3 +118,13 @@ export const pickRaceQuery = (leagueId: string | null) =>
     },
     refetchOnWindowFocus: true,
   });
+
+/** Is this league's Trades tab the Scouting hub right now? Only asked for football dynasty leagues. */
+export const scoutingHubQuery = (leagueId: string | null, enabled: boolean) =>
+  queryOptions({
+    queryKey: ["engine", "scouting-hub", leagueId],
+    queryFn: () => getScoutingHub({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId) && enabled,
+    staleTime: 5 * 60_000,
+  });
+

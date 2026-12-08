@@ -500,8 +500,8 @@ function SheetLine({ row, onTaxi }: { row: SheetRow; onTaxi?: (() => void) | und
 
 /**
  * The whole team on one phone screen, grouped by position: each panel lists that position's
- * starters (gold bar, bold), then bench, then IR and taxi players, so depth at a position is
- * one glance. Panels fill two columns, shortest column first, and the picks panel takes the
+ * players by points (or projection before kickoff), highest first, starters marked with a gold
+ * bar, taxi players last, so depth at a position is one glance. Panels fill two columns, shortest column first, and the picks panel takes the
  * last gap. Rows stretch to fill the screen; only a very deep roster scrolls. Dec 7, 2026,
  * Cory: "in one screenshot cleanly see a team's full roster including IR, taxi and picks".
  */
@@ -511,6 +511,11 @@ function TeamSheet({ starters, bench, ir, taxi, picks }: { starters: CompactItem
   for (const p of SHEET_ORDER) groups.set(p, []);
   for (const [kind, list] of [["start", starters], ["bench", bench], ["ir", ir]] as const) for (const it of list) if (it.player) add(it.player.position.split("/")[0] ?? "", { key: it.key, kind, it });
   for (const t of taxi?.players ?? []) add(t.position.split("/")[0] ?? "", { key: `taxi-${t.playerId}`, kind: "taxi", taxi: t });
+  // Within a position: highest number first, where a player's number is what the row shows
+  // (points once his game has started, his projection before). Taxi players show a grade, not a
+  // number, so they stay last. The gold bar still marks who is starting. Dec 8, 2026, Cory.
+  const sheetValue = (r: SheetRow) => { const pl = r.it?.player; if (!pl) return -1; return pl.gameStatus === "in" || pl.gameStatus === "post" ? pl.points : pl.projected; };
+  for (const rows of groups.values()) rows.sort((x, y) => sheetValue(y) - sheetValue(x));
   const panels = [...groups.entries()].filter(([, rows]) => rows.length > 0);
   const open = [...starters.filter((x) => !x.player).map((x) => SLOT_LABEL[x.slot] ?? x.slot)];
   const total = panels.reduce((n, [, rows]) => n + rows.length, 0);
