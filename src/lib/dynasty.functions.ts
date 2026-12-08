@@ -413,3 +413,12 @@ export const getRookieFit = createServerFn({ method: "GET" })
     await requireMember(data.leagueId, context.userId);
     return (await import("./rookie-fit.server")).rookieFit(data.leagueId, context.userId);
   });
+
+/** Scouting hub My Picks and Teams: the caller's picks with targets, and every team's picks and needs. */
+export const getHubLeague = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d?.leagueId ?? "").slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    return (await import("./scouting-hub.server")).hubLeague(data.leagueId, context.userId);
+  });

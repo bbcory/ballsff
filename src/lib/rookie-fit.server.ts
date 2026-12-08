@@ -6,7 +6,7 @@
 import type { Incumbent } from "./pro-draft";
 import type { FitProspect, FitRow, LeagueRules, RoomRead, FitPos } from "./rookie-fit";
 
-export interface RookieFitRow extends FitRow { letter: string | null; trend: number | null; headshot: string | null; mockTeam: string | null; mockPick: number | null }
+export interface RookieFitRow extends FitRow { espnId: string | null; letter: string | null; trend: number | null; headshot: string | null; mockTeam: string | null; mockPick: number | null }
 export interface RookieFit {
   leagueId: string; leagueName: string; year: number; rules: LeagueRules;
   /** False when the manager has no team here: the "My team" view then equals the league view. */
@@ -42,7 +42,7 @@ export async function rookieFit(leagueId: string, userId: string): Promise<Rooki
     // The rookie draft never reaches past a few rounds; 100 players covers every league size.
     rows: rows.filter((r) => Math.min(r.rank.league, r.rank.mine, r.rank.overall) <= 100).map((r) => {
       const b = byId.get(r.id);
-      return { ...r, letter: b?.grade?.letter ?? null, trend: b?.trend ?? null, headshot: b?.headshot ?? null, mockTeam: b?.mockTeam ?? null, mockPick: b?.mockPick ?? null };
+      return { ...r, espnId: b?.espnId ?? null, letter: b?.grade?.letter ?? null, trend: b?.trend ?? null, headshot: b?.headshot ?? null, mockTeam: b?.mockTeam ?? null, mockPick: b?.mockPick ?? null };
     }),
   };
 }

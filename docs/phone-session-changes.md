@@ -2918,3 +2918,8 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - New screen from the hub's Rookie Board row: the class ranked three ways (This league, My team, Overall), gold tier lines, position filter, and a "why" list when a rank is tapped. Math: src/lib/rookie-fit.ts (tests/rookie-fit.test.ts).
 - A prospect's page now shows his three ranks for your dynasty league.
 - Not back-tested against past classes yet (the plan calls for it before trusting the league adjustments).
+
+## Dec 8, 2026 — Scouting hub, Phase 3 (My Picks, Teams)
+- My Picks: one card per rookie pick you hold with the mock's player there, your three best targets who should still be available, where the pick ranks in value among the draft's picks, and a Shop button (when trading is open) that starts a trade offer with the pick in it. Traded-away picks listed below.
+- Teams: every team in draft order with its picks and short positions; tap a team for a read of each position (Short / Set / Deep, count, age) and who the mock gives it.
+- Gold menu: My Picks and Rookie Board rows open the hub's own screens, a Teams row was added, and pick chips show "via" correctly.

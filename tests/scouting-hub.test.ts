@@ -45,3 +45,25 @@ describe("pick chips", () => {
     expect(pickChip({ round: 4, slot: null })).toBe("4th");
   });
 });
+
+import { commonNeed, pickTargets, valuePlace } from "../src/lib/scouting-hub";
+describe("targets at a pick", () => {
+  const rows = [{ id: "a", espnId: "e1", rank: { mine: 1 } }, { id: "b", espnId: "e2", rank: { mine: 2 } }, { id: "c", espnId: "e3", rank: { mine: 3 } }, { id: "d", espnId: undefined, rank: { mine: 4 } }, { id: "e", espnId: "e5", rank: { mine: 5 } }];
+  const order = [{ pickId: "p1", rookieId: "e1" }, { pickId: "p2", rookieId: "e3" }, { pickId: "p3", rookieId: "e2" }, { pickId: "p4", rookieId: null }];
+  it("everyone is there at the first pick", () => expect(pickTargets(order, "p1", rows).map((r) => r.id)).toEqual(["a", "b", "c"]));
+  it("players the mock takes earlier are out", () => expect(pickTargets(order, "p3", rows).map((r) => r.id)).toEqual(["b", "d", "e"]));
+  it("the player mocked at your own pick is still a target", () => expect(pickTargets(order, "p2", rows).map((r) => r.id)).toContain("c"));
+  it("an unknown pick has no targets", () => expect(pickTargets(order, "zz", rows)).toEqual([]));
+});
+describe("pick value place and common need", () => {
+  it("places a pick among the class", () => {
+    const v = [{ id: "a", value: 900 }, { id: "b", value: 700 }, { id: "c", value: 700 }, { id: "d", value: 0 }];
+    expect(valuePlace(v, "a")).toEqual({ place: 1, of: 4 });
+    expect(valuePlace(v, "c")).toEqual({ place: 2, of: 4 });
+    expect(valuePlace(v, "d")).toBeNull();
+  });
+  it("finds the position most teams need", () => {
+    expect(commonNeed([{ needs: ["RB", "TE"] }, { needs: ["RB"] }, { needs: [] }])).toEqual({ pos: "RB", teams: 2 });
+    expect(commonNeed([{ needs: [] }])).toBeNull();
+  });
+});

@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getPickRaceTeam, getTaxiBoard, getScoutingHub, getRookieFit } from "./dynasty.functions";
+import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getPickRaceTeam, getTaxiBoard, getScoutingHub, getRookieFit, getHubLeague } from "./dynasty.functions";
 
 export const dynastyOverviewQuery = (leagueId: string | null) =>
   queryOptions({
@@ -133,6 +133,15 @@ export const rookieFitQuery = (leagueId: string | null) =>
   queryOptions({
     queryKey: ["engine", "rookie-fit", leagueId],
     queryFn: () => getRookieFit({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 5 * 60_000,
+  });
+
+/** Scouting hub My Picks and Teams for one league. */
+export const hubLeagueQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "hub-league", leagueId],
+    queryFn: () => getHubLeague({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 5 * 60_000,
   });

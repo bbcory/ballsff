@@ -1,0 +1,73 @@
+/**
+ * Scouting hub Phase 3: one read for the My Picks and Teams screens. It joins things that
+ * already exist and are cached by their owners: the league's rookie mock (who goes where),
+ * the Rookie Board (rookie-fit: who suits this manager), pick values, and each roster's rooms.
+ */
+import type { Incumbent } from "./pro-draft";
+import type { FitPos, RoomRead, FitTag } from "./rookie-fit";
+
+export interface HubTarget { id: string; name: string; pos: string; school: string; rank: number; tag: FitTag; letter: string | null }
+export interface HubMyPick {
+  pickId: string; label: string; final: boolean; round: number;
+  /** Team the pick came from, when it was traded for. */
+  from: string | null;
+  /** Place among every pick of this class by value (1 = most valuable). */
+  value: { place: number; of: number } | null;
+  /** Who the league mock has going here. `prospectId` opens his page when he is in Prospects. */
+  mock: { name: string; pos: string; prospectId: string | null; fillsNeed: boolean } | null;
+  targets: HubTarget[];
+}
+export interface HubTeam {
+  teamId: string; name: string; mine: boolean;
+  picks: { label: string; mock: string | null }[];
+  needs: string[];
+  rooms: Record<FitPos, RoomRead>;
+  /** Average age of the starting-level players the rooms count. */
+  age: number | null;
+}
+export interface HubLeague { year: number | null; mine: HubMyPick[]; away: { label: string; to: string }[]; teams: HubTeam[] }
+
+export async function hubLeague(leagueId: string, userId: string): Promise<HubLeague> {
+  const [{ draftLeagueContext, teamRosters }, { leagueRookieMock }, { rookieFit }, { listPickAssets }, { rosterRooms }, { pickTargets, valuePlace }] = await Promise.all([
+    import("./pro-draft.server"), import("./scouting.server"), import("./rookie-fit.server"), import("./dynasty.server"), import("./rookie-fit"), import("./scouting-hub"),
+  ]);
+  const [ctx, mock, fit, assets, rosters] = await Promise.all([
+    draftLeagueContext(leagueId, userId),
+    leagueRookieMock(leagueId, userId),
+    rookieFit(leagueId, userId),
+    listPickAssets(leagueId).catch(() => []),
+    teamRosters("nfl").catch(() => new Map<string, Incumbent[]>()),
+  ]);
+  const name = (id: string) => ctx.teams.find((t) => t.id === id)?.name ?? "Another team";
+  const classValues = (assets as { id: string; season: number; used: boolean; value: number }[]).filter((a) => !a.used && a.season === ctx.nextClass).map((a) => ({ id: a.id, value: Number(a.value) || 0 }));
+  const order = mock.picks.map((p) => ({ pickId: p.pickId, rookieId: p.rookie?.id ?? null }));
+  const byEspn = new Map(fit.rows.flatMap((r) => (r.espnId ? [[r.espnId, r] as const] : [])));
+
+  const mine: HubMyPick[] = mock.picks.filter((p) => p.mine).map((p) => ({
+    pickId: p.pickId, label: p.label, final: p.final, round: p.round,
+    from: p.traded ? p.originalTeamName : null,
+    value: valuePlace(classValues, p.pickId),
+    mock: p.rookie ? { name: p.rookie.name, pos: p.rookie.pos, prospectId: (p.rookie.id ? byEspn.get(p.rookie.id)?.id : null) ?? null, fillsNeed: p.fillsNeed } : null,
+    // Targets need a slot (the mock only reaches picks whose slot is known or projected).
+    targets: p.slot != null ? pickTargets(order, p.pickId, fit.rows).map((r) => ({ id: r.id, name: r.name, pos: r.pos, school: r.school, rank: r.rank.mine, tag: r.tag, letter: r.letter })) : [],
+  }));
+  const away = ctx.myTeamId
+    ? ctx.picks.filter((p) => p.originalTeamId === ctx.myTeamId && p.teamId !== ctx.myTeamId).map((p) => ({ label: p.slot != null ? `${p.round}.${String(p.slot).padStart(2, "0")}` : `Round ${p.round}`, to: name(p.teamId) }))
+    : [];
+
+  const all = [...rosters.values()].flat();
+  const firstPick = new Map<string, number>();
+  mock.picks.forEach((p, i) => { if (!firstPick.has(p.teamId)) firstPick.set(p.teamId, i); });
+  const teams: HubTeam[] = ctx.teams.map((t) => {
+    const rooms = rosterRooms(all.filter((pl) => ctx.owners[pl.id] === t.id), fit.rules);
+    const ages = Object.values(rooms).map((r) => r.age).filter((a): a is number => a != null);
+    return {
+      teamId: t.id, name: t.name, mine: t.id === ctx.myTeamId,
+      picks: mock.picks.filter((p) => p.teamId === t.id).map((p) => ({ label: p.label, mock: p.rookie ? `${p.rookie.name}, ${p.rookie.pos}` : null })),
+      needs: Object.values(rooms).filter((r) => r.state === "thin").map((r) => r.pos),
+      rooms,
+      age: ages.length ? Math.round((ages.reduce((s, a) => s + a, 0) / ages.length) * 10) / 10 : null,
+    };
+  }).sort((a, b) => (firstPick.get(a.teamId) ?? 999) - (firstPick.get(b.teamId) ?? 999) || a.name.localeCompare(b.name));
+  return { year: ctx.nextClass, mine, away, teams };
+}

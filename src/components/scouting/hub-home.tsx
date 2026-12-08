@@ -2,19 +2,19 @@
  * Scouting hub home: the gold menu (plan: Claude doc "BB Sports — Dynasty Scouting Hub Plan",
  * Phase 1). Shown on the Trades tab of a football dynasty league while lib/scouting-hub
  * hubState says scouting. One phone screen: your picks, then one row per section, each with a
- * live line so the menu says something before it is tapped. Rookie Board is the hub's own
- * screen (rookie-board.tsx); the other rows open the existing Prospects and league mock screens
+ * live line so the menu says something before it is tapped. Rookie Board, My Picks and
+ * Teams are the hub's own screens (rookie-board.tsx, my-picks.tsx); the other rows open the existing Prospects and league mock screens
  * until their sections are built (Phases 3 to 6).
  */
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { ArrowLeftRight, CalendarDays, ChevronRight, ClipboardList, Flag, History, ListOrdered, Swords, X, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, ChevronRight, ClipboardList, Flag, History, ListOrdered, Swords, Users, X, type LucideIcon } from "lucide-react";
 
 import { useActiveLeague } from "@/lib/active-league";
-import { dynastyOverviewQuery, rookieFitQuery } from "@/lib/dynasty-queries";
+import { dynastyOverviewQuery, hubLeagueQuery, rookieFitQuery } from "@/lib/dynasty-queries";
 import { myProspectsQuery, prospectBoardQuery, prospectsHomeQuery } from "@/lib/prospects.functions";
-import { pickChip } from "@/lib/scouting-hub";
+import { commonNeed, pickChip } from "@/lib/scouting-hub";
 
 type OverviewPick = { id: string; season: number; round: number; slot: number | null; projectedSlot?: number | null; originalTeamId: string; currentTeamId: string; used: boolean };
 const NOTE_KEY = "bb-hub-note-seen";
@@ -26,27 +26,31 @@ export function ScoutingHubHome({ incomingOffers, onTrades }: { incomingOffers: 
   const board = useQuery(prospectBoardQuery("nfl"));
   const overview = useQuery(dynastyOverviewQuery(activeLeagueId));
   const fit = useQuery(rookieFitQuery(activeLeagueId));
+  const league = useQuery(hubLeagueQuery(activeLeagueId));
   const year = home.data?.year ?? board.data?.year ?? 0;
   const mine = useQuery({ ...myProspectsQuery("nfl", year), enabled: year > 0 });
   const [note, setNote] = useState(() => { try { return !localStorage.getItem(NOTE_KEY); } catch { return false; } });
   const dismiss = () => { setNote(false); try { localStorage.setItem(NOTE_KEY, "1"); } catch { /* storage unavailable */ } };
 
+  const viaOf = useMemo(() => new Map((league.data?.mine ?? []).flatMap((m) => (m.from ? [[m.pickId, m.from] as const] : []))), [league.data]);
   // This class's picks that you hold, in draft order; a pick from another team names it.
   const picks = useMemo(() => {
-    const d = overview.data as unknown as { enabled?: boolean; picks?: OverviewPick[]; teams?: { id: string; name: string; abbr?: string }[] } | undefined;
+    const d = overview.data as unknown as { enabled?: boolean; picks?: OverviewPick[] } | undefined;
     if (!d?.enabled || !d.picks || !myTeamId) return [];
     const open = d.picks.filter((k) => !k.used && k.currentTeamId === myTeamId);
     const first = open.length ? Math.min(...open.map((k) => k.season)) : 0;
     return open
       .filter((k) => k.season === first)
       .sort((a, b) => a.round - b.round || (a.slot ?? a.projectedSlot ?? 99) - (b.slot ?? b.projectedSlot ?? 99))
-      .map((k) => ({ id: k.id, season: k.season, label: pickChip(k), from: k.originalTeamId !== myTeamId ? (d.teams?.find((t) => t.id === k.originalTeamId)?.abbr ?? d.teams?.find((t) => t.id === k.originalTeamId)?.name?.slice(0, 10) ?? null) : null }));
-  }, [overview.data, myTeamId]);
+      .map((k) => ({ id: k.id, season: k.season, label: pickChip(k), from: viaOf.get(k.id) ?? null }));
+  }, [overview.data, myTeamId, viaOf]);
 
   const top = useMemo(() => {
     const rows = (board.data?.rows ?? []) as { name: string; pos: string; rank?: number | null; grade?: { rank: number } | null }[];
     return rows.find((r) => r.grade?.rank === 1) ?? rows.find((r) => r.rank === 1) ?? null;
   }, [board.data]);
+  const nextPick = league.data?.mine[0] ?? null;
+  const need = league.data ? commonNeed(league.data.teams) : null;
   const fitTop = fit.data?.rows.find((r) => r.rank.league === 1) ?? null;
   const riser = home.data?.risers?.[0] ?? null;
   const faller = home.data?.fallers?.[0] ?? null;
@@ -54,10 +58,11 @@ export function ScoutingHubHome({ incomingOffers, onTrades }: { incomingOffers: 
   const starred = mine.data?.watch.length ?? 0;
 
   const rows: { key: string; icon: LucideIcon; title: string; line: string; to: string; search: Record<string, string> }[] = [
-    { key: "picks", icon: Flag, title: "My Picks", line: picks.length ? `${picks[0]!.label} is your next pick. See who the mock has there.` : "Where you pick and who should be there", to: "/prospects", search: {} },
+    { key: "picks", icon: Flag, title: "My Picks", line: nextPick ? (nextPick.targets[0] ? `${nextPick.label} next. ${nextPick.targets[0].name} should be there.` : `${nextPick.label} is your next pick`) : picks.length ? `${picks[0]!.label} is your next pick` : "Where you pick and who should be there", to: "/trades", search: { hub: "picks" } },
     { key: "board", icon: ListOrdered, title: "Rookie Board", line: fitTop ? `Top for this league: ${fitTop.name}, ${fitTop.pos}` : top ? `Top of the class: ${top.name}, ${top.pos}` : "The class ranked for this league and your team", to: "/trades", search: { hub: "board" } },
     { key: "mock", icon: Swords, title: "Mock Draft", line: "Your league's rookie draft and the NFL mock", to: "/scouting", search: { ...(activeLeagueId ? { league: activeLeagueId } : {}), tab: "rookie-mock" } },
     { key: "week", icon: CalendarDays, title: "This Week", line: riser || faller ? [riser && `Up: ${riser.name}`, faller && `Down: ${faller.name}`].filter(Boolean).join(" · ") : "Who moved up and down the board", to: "/prospects", search: { tab: "stock" } },
+    { key: "teams", icon: Users, title: "Teams", line: need ? `${need.teams} of ${league.data!.teams.length} teams are short at ${need.pos}` : "Every team's picks and needs", to: "/trades", search: { hub: "teams" } },
     { key: "mine", icon: ClipboardList, title: "My Board", line: ranked || starred ? [ranked && `${ranked} ranked`, starred && `${starred} starred`].filter(Boolean).join(" · ") : "Start your own ranking", to: "/prospects", search: { tab: "mine" } },
     { key: "past", icon: History, title: "Class History", line: "How past classes like this one turned out", to: "/prospects", search: { tab: "past" } },
   ];

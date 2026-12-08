@@ -25,6 +25,7 @@ import { FinderTab } from "@/components/trade/finder-tab";
 import { LoadingLine } from "@/components/loading";
 import { ScoutingHubHome } from "@/components/scouting/hub-home";
 import { RookieBoard } from "@/components/scouting/rookie-board";
+import { HubTeams, MyPicks } from "@/components/scouting/my-picks";
 import { scoutingHubQuery } from "@/lib/dynasty-queries";
 import { hubSide, type HubSide } from "@/lib/scouting-hub";
 
@@ -70,9 +71,11 @@ export const Route = createFileRoute("/_league/trades")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { tab?: TabKey | LegacyTab; team?: string; with?: string; send?: string; receive?: string; hub?: "board" } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: TabKey | LegacyTab; team?: string; with?: string; send?: string; receive?: string; hub?: "board" | "picks" | "teams"; pick?: string } => ({
     // A section of the Scouting hub (dynasty leagues while the tab is Scouting).
-    ...(s["hub"] === "board" ? { hub: "board" as const } : {}),
+    ...(s["hub"] === "board" || s["hub"] === "picks" || s["hub"] === "teams" ? { hub: s["hub"] } : {}),
+    // "Shop this pick" from the hub: a rookie pick to start an offer with.
+    ...(typeof s["pick"] === "string" && /^[0-9a-f-]{36}$/i.test(s["pick"]) ? { pick: s["pick"] } : {}),
     ...(typeof s["tab"] === "string" && ALL_TABS.includes(s["tab"]) ? { tab: s["tab"] as TabKey } : {}),
     ...(typeof s["team"] === "string" ? { team: s["team"] } : {}),
     // A deal sent over from the Lab: the other team plus player ids each way.
@@ -118,14 +121,17 @@ function TradesTab() {
   if (!scouting) return <TradeHqPage />;
 
   const stored = readSide(sideKey);
-  const hasTradeLink = Boolean(search.tab || search.team || search.with || search.send || search.receive);
+  const hasTradeLink = Boolean(search.tab || search.team || search.with || search.send || search.receive || search.pick);
   const side = hubSide({ hasTradeLink, stored, now: Date.now() });
   const pick = (next: HubSide) => {
     try { sessionStorage.setItem(sideKey, JSON.stringify({ side: next, at: Date.now() })); } catch { /* storage unavailable */ }
     if (next === "scouting" && hasTradeLink) void navigate({ to: "/trades", search: {}, replace: true });
     bump((n) => n + 1);
   };
-  if (search.hub === "board" && !hasTradeLink) return <RookieBoard onBack={() => void navigate({ to: "/trades", search: {} })} />;
+  const home = () => void navigate({ to: "/trades", search: {} });
+  if (search.hub === "board" && !hasTradeLink) return <RookieBoard onBack={home} />;
+  if (search.hub === "picks" && !hasTradeLink) return <MyPicks onBack={home} canTrade={hub.data?.tradesOpen === true} />;
+  if (search.hub === "teams" && !hasTradeLink) return <HubTeams onBack={home} />;
   const me = tradeHub.data?.myTeamId;
   const incoming = me ? (trades.data?.trades ?? []).filter((t) => t.status === "pending" && t.toTeamId === me).length : 0;
   const tradesOpen = hub.data?.tradesOpen === true;
@@ -184,7 +190,7 @@ function TradeHqPage() {
   const draftKey = `bb-trade-draft:${leagueId}`;
   const [draft, setDraftState] = useState<OfferDraft>(() => {
     const ids = (v?: string) => (v ?? "").split(",").filter(Boolean).slice(0, 8);
-    if (search.with || search.send || search.receive) return { ...emptyDraft, otherTeam: search.with ?? "", send: ids(search.send), receive: ids(search.receive) };
+    if (search.with || search.send || search.receive || search.pick) return { ...emptyDraft, otherTeam: search.with ?? "", send: ids(search.send), receive: ids(search.receive), sendPicks: search.pick ? [search.pick] : [] };
     try {
       const saved = JSON.parse(sessionStorage.getItem(draftKey) ?? "null") as (OfferDraft & { at?: number }) | null;
       const fresh = !saved?.at || Date.now() - saved.at < 12 * 3_600_000;

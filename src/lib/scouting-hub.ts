@@ -59,3 +59,35 @@ export function pickChip(k: { round: number; slot: number | null; projectedSlot?
   if (k.projectedSlot) return `~${k.round}.${String(k.projectedSlot).padStart(2, "0")}`;
   return ord;
 }
+
+/* ---------------- Phase 3: My Picks and Teams ---------------- */
+
+/**
+ * The best players for a manager who should still be there at one of his picks: everyone the
+ * league mock has gone before that pick is out, the rest are ordered by his "My team" rank.
+ * `order` is the rookie draft in pick order with the mock's player at each pick (by the draft
+ * feed's id, the same id rookie-fit rows carry as espnId).
+ */
+export function pickTargets<T extends { espnId?: string | null | undefined; rank: { mine: number } }>(
+  order: { pickId: string; rookieId: string | null }[], pickId: string, rows: T[], n = 3,
+): T[] {
+  const at = order.findIndex((o) => o.pickId === pickId);
+  if (at < 0) return [];
+  const gone = new Set(order.slice(0, at).map((o) => o.rookieId).filter((x): x is string => Boolean(x)));
+  return rows.filter((r) => !(r.espnId && gone.has(r.espnId))).sort((a, b) => a.rank.mine - b.rank.mine).slice(0, n);
+}
+
+/** 1 = the most valuable pick in the class. Ties share the better place. */
+export function valuePlace(values: { id: string; value: number }[], id: string): { place: number; of: number } | null {
+  const mine = values.find((v) => v.id === id);
+  if (!mine || !(mine.value > 0)) return null;
+  return { place: values.filter((v) => v.value > mine.value).length + 1, of: values.length };
+}
+
+/** The position most teams are short at, for the hub menu's live line. */
+export function commonNeed(teams: { needs: string[] }[]): { pos: string; teams: number } | null {
+  const n = new Map<string, number>();
+  for (const t of teams) for (const p of new Set(t.needs)) n.set(p, (n.get(p) ?? 0) + 1);
+  const top = [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  return top ? { pos: top[0], teams: top[1] } : null;
+}
