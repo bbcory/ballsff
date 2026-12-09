@@ -250,6 +250,8 @@ async function writeStatuses(db: Db, statuses: Map<string, string>, source: Stat
 
 const NEWS_KEY = "news_injury_status";
 const NEWS_TTL_MS = 4 * 86400_000;
+/** How long a headline-set tag (other than IR) can overrule the official report that lists the player. */
+const NEWS_HOLD_MS = 18 * 3600_000;
 type NewsStatusMap = Record<string, { code: string; at: string; headline: string; /** 2 = set under the strict IR rule (Dec 6, 2026). The undo below only looks at holds without it. */ v?: number }>;
 
 async function loadNewsStatuses(db: Db): Promise<NewsStatusMap> {
@@ -353,7 +355,12 @@ async function applyOfficialStatuses(db: Db) {
   const writes = new Map<string, string>();
   for (const [id, s] of statuses) {
     const n = news[id];
-    if (n && Date.parse(n.at) > Date.parse(s.at) && n.code !== s.code) continue;
+    // News beats the report because the report trails it by minutes or hours. Past 18 hours the
+    // report has had its chance: if it still says something different, the report is right
+    // (Dec 9, 2026: an in-game "ruled out" kept Gibbs at Out against an official Questionable).
+    // IR holds are left alone: the report can list an old game status for days after an IR move.
+    const fresh = n ? Date.now() - Date.parse(n.at) < NEWS_HOLD_MS || n.code === "IR" : false;
+    if (n && fresh && Date.parse(n.at) > Date.parse(s.at) && n.code !== s.code) continue;
     if (n) { delete news[id]; newsChanged = true; }
     writes.set(id, s.code);
   }

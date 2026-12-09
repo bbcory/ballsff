@@ -159,3 +159,21 @@ describe("a quarterback named the starter", () => {
     expect(starterCallCovers("2026-11-30T01:00:00Z", "2026-12-06T18:00:00Z")).toBe(true);
   });
 });
+
+describe("leaving a game says nothing about next week", () => {
+  const gibbs = (h: string, s = "") => statusForPlayer(h, s, "Jahmyr Gibbs", true);
+  it("in-game reports set no status", () => {
+    expect(gibbs("Lions' Jahmyr Gibbs: Ruled out for rest of game")).toBeNull();
+    expect(gibbs("Lions rule out Jahmyr Gibbs for the remainder of Sunday's game")).toBeNull();
+    expect(gibbs("Lions' Jahmyr Gibbs: Won't return Sunday")).toBeNull();
+    expect(gibbs("Lions' Jahmyr Gibbs: Injures ankle, iffy to return Sunday", "Gibbs is questionable to return to Sunday's game against the Falcons due to an ankle injury.")).toBeNull();
+    expect(gibbs("Jahmyr Gibbs carted to locker room, ruled out")).toBeNull();
+    expect(gibbs("Jahmyr Gibbs exits game with ankle injury, out for the night")).toBeNull();
+  });
+  it("a real ruling for the coming game still counts", () => {
+    expect(gibbs("Lions' Jahmyr Gibbs: Ruled out for Week 14")).toBe("Out");
+    expect(gibbs("Lions rule out Jahmyr Gibbs vs. Titans", "Jahmyr Gibbs has been ruled out for Sunday's game.")).toBe("Out");
+    expect(gibbs("Lions' Jahmyr Gibbs: Listed as questionable")).toBe("Questionable");
+    expect(gibbs("Lions' Jahmyr Gibbs: Won't play Sunday")).toBe("Out");
+  });
+});

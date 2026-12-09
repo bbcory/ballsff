@@ -12,6 +12,13 @@
 export type NewsStatus = "Out" | "IR" | "Doubtful" | "Questionable" | "";
 
 const NEGATED = /\b(not|n't|never|avoid(?:s|ed)?|escape(?:s|d)?|dodge(?:s|d)?|won't need|no longer)\b[^.;:!?]{0,24}\b(ruled out|miss(?:es|ing)?|out|ir|injured reserve|doubtful|questionable)\b/i;
+/**
+ * Wording about leaving a game in progress ("ruled out for the rest of the game", "won't
+ * return", "questionable to return"). It describes that game only. Dec 9, 2026: Jahmyr Gibbs
+ * left a game with an ankle sprain, was day-to-day and officially questionable for the next
+ * one, but showed Out at 0 points for days off the in-game report.
+ */
+const IN_GAME = /\b(?:rest|remainder|balance) of (?:the |sunday's |monday's |thursday's |saturday's |tonight's |today's |this )?(?:game|contest|night|half|week \d+ game)\b|\b(?:won't|will not|not expected to|unlikely to|doubtful to|questionable to|probable to) return\b|\breturn to (?:the|sunday's|monday's|thursday's|saturday's|tonight's|today's) (?:game|contest)\b|\bfor the (?:rest|remainder) of (?:the )?(?:day|night|afternoon|evening)\b|\b(?:exits?|exited|leaves?|left|carted off|carted to)\b[^.;!?]{0,40}\b(?:game|contest|locker room)\b/i;
 const IR = /\bplac(?:e|es|ing)\b[^.;,:]{0,40}\bon\s+(the\s+)?(injured reserve|ir)\b|\b(placed on|moved to|lands? on|landed on|goes on|going on|heads? to|headed to|sent to|to)\s+(the\s+)?(injured reserve|ir)\b|\bseason[- ]ending\b|\bout for the (rest of the )?season\b/i;
 const OUT = /\bruled out\b|\b(will not|won't|will miss|to miss|is set to miss|expected to miss|out)\s+(play|suit up|dress|sunday|monday|thursday|saturday|week \d+|vs\.?|against|this week|tonight|the game)\b|\bis out (for|vs\.?|against|this|indefinitely)\b|\bdeclared inactive\b|\binactive\b|\bout indefinitely\b|\b(will not|won't) have\b|\bwill (sit|sit out|be sidelined)\b|\bsitting out\b|\bmissing (his |their )?(first |second |third |fourth |fifth |\d+(st|nd|rd|th) )?(straight |consecutive )?games?\b|\bout (sunday|monday|thursday|saturday) night\b/i;
 const DOUBTFUL = /\b(listed|is|as|now)\s+doubtful\b|\bdoubtful (for|vs\.?|against|to play|sunday|monday|thursday)\b/i;
@@ -23,6 +30,8 @@ export function statusFromHeadline(text: string): NewsStatus | null {
   const t = ` ${text.replace(/\s+/g, " ").trim()} `;
   if (!t.trim()) return null;
   if (NEGATED.test(t)) return null;
+  // About the game being played, not the next one: says nothing about his status for the week.
+  if (IN_GAME.test(t)) return null;
   if (IR.test(t)) return "IR";
   if (OUT.test(t)) return "Out";
   if (DOUBTFUL.test(t)) return "Doubtful";
@@ -115,7 +124,8 @@ export function statusForPlayer(headline: string, summary: string, name: string,
   const sentencesOf = (text: string) => text.split(/(?<=[.!?;])\s+/).map((x) => x.trim()).filter(Boolean);
   const read = (text: string, allowLast: boolean, maxSentences: number) => {
     for (const sentence of sentencesOf(text).slice(0, maxSentences)) {
-      if (NEGATED.test(` ${sentence} `)) continue;
+      // A sentence about leaving the game in progress is skipped whole, whichever clause holds the ruling.
+      if (NEGATED.test(` ${sentence} `) || IN_GAME.test(sentence)) continue;
       // A colon starts the report itself ("Raiders' Brock Bowers: Inactive Sunday").
       const clauses = sentence.split(/,\s+|:\s+|\s+(?:and|but|while|as)\s+/i);
       const at = clauses.findIndex((c) => names(c, allowLast));
