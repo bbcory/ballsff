@@ -4,7 +4,10 @@
 // year + pick number, never by name). Writes src/lib/prospect-data/past-classes.ts.
 import { writeFileSync } from "node:fs";
 
-const FIRST = 2019, LAST = new Date().getUTCFullYear();
+// Every class the public feeds reach (Cory, Dec 8, 2026: comparisons should draw on every
+// class, not the last few). Classes before RICH keep only players with something to compare
+// (a college stat line or a pre-draft rank), which keeps the saved file small.
+const FIRST = 2000, RICH = 2019, LAST = new Date().getUTCFullYear();
 const AGENTS = ["curl/8.5.0", "Mozilla/5.0 (compatible; BBFantasy/1.0)"];
 async function get(url, tries = 3) {
   for (let t = 0; t < tries; t++) {
@@ -46,7 +49,7 @@ for (let year = FIRST; year <= LAST; year++) {
   const base = `https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/${year}/draft`;
   const rounds = await get(`${base}/rounds?limit=10`);
   const picks = (rounds?.items ?? []).flatMap((r) => r.picks ?? []).filter((p) => p?.athlete?.$ref);
-  let ok = 0;
+  let ok = 0, thin = 0;
   for (let i = 0; i < picks.length; i += 8) {
     const part = picks.slice(i, i + 8);
     const aths = await Promise.all(part.map((p) => get(https(p.athlete.$ref), 2)));
@@ -69,12 +72,13 @@ for (let year = FIRST; year <= LAST; year++) {
         const last = all[all.length - 1];
         if (last && JSON.stringify(c.labels) === JSON.stringify(labels[c.name])) season[c.name] = last.stats;
       }
+      if (year < RICH && !Object.keys(season).length && !(attr("overall") > 0)) { thin++; return; }
       rows.push([year, Number(p.overall), Number(p.round), String(a.displayName ?? a.fullName ?? ""), pos, sch, Math.round(Number(a.height) * 10) / 10 || 0, Number(a.weight) || 0, collegeId, attr("grade"), attr("overall"), seasons, season, outcome.get(`${year}:${p.overall}`) ?? null]);
       ok++;
     }));
     await new Promise((r) => setTimeout(r, 150));
   }
-  console.log(`${year}: ${picks.length} picks, ${ok} read, with stats ${rows.filter((r) => r[0] === year && Object.keys(r[12]).length).length}, with outcome ${rows.filter((r) => r[0] === year && r[13]).length}`);
+  console.log(`${year}: ${picks.length} picks, ${ok} read, ${thin} left out (nothing to compare), ranked ${rows.filter((r) => r[0] === year && r[10] > 0).length}, with stats ${rows.filter((r) => r[0] === year && Object.keys(r[12]).length).length}, with outcome ${rows.filter((r) => r[0] === year && r[13]).length}`);
 }
 rows.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 if (rows.length >= 1200) {
