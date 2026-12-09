@@ -1634,3 +1634,27 @@ export async function followTradedPick(leagueId: string, pickId: string, toTeamI
   if ((rows ?? []).some((r) => r.overall_pick === draft.current_overall_pick)) await db.from("drafts").update({ current_team_id: toTeamId }).eq("id", draft.id);
 }
 
+
+/**
+ * "Race for the 1.01" card on a matchup: where each team's max-potential week should land,
+ * including the waiver-level points that are only added to the season total when the week is
+ * final (rookie-order liveWeekEstimate). Read live; nothing is saved.
+ */
+export async function pickRaceDuel(leagueId: string, teamIds: string[]) {
+  const lineup = await import("./lineup.server");
+  const { week, season } = await lineup.leagueNow(leagueId);
+  const [slots, { liveWeekEstimate }, replacement] = await Promise.all([
+    lineup.leagueSlotDefs(leagueId),
+    import("./rookie-order"),
+    Promise.all([import("./trade-history.server"), import("./lab-cache.server")])
+      .then(([m, c]) => c.durableFeed(`replacement:v1:${leagueId}:${season}:${Math.max(1, week - 1)}`, 24 * 3_600_000, 30 * 86_400_000, () => m.leagueReplacement(leagueId, season, Math.max(1, week - 1))))
+      .catch(() => undefined),
+  ]);
+  const teams: Record<string, import("./rookie-order").LiveWeekEstimate> = {};
+  await Promise.all(teamIds.slice(0, 2).map(async (teamId) => {
+    const tw = await lineup.getTeamWeek(leagueId, teamId, week);
+    const seats = (tw.slots as Array<{ slot: string; player: { id: string; position: string; points: number; projected: number; gameStatus: string; injury?: string } | null }>).filter((x) => x.player && x.slot !== "IR" && x.slot !== "TAXI");
+    teams[teamId] = liveWeekEstimate(seats.map((x) => ({ id: x.player!.id, position: x.player!.position.split("/")[0] ?? "", points: Number(x.player!.points) || 0, projected: Number(x.player!.projected) || 0, gameStatus: x.player!.gameStatus, injury: String(x.player!.injury ?? "") })), slots, replacement);
+  }));
+  return { week, teams, replacement: replacement ?? null };
+}

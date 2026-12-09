@@ -125,3 +125,33 @@ describe("best lineup, spot by spot", () => {
     expect(r.total).toBe(62.5);
   });
 });
+
+import { liveWeekEstimate, type LiveSeat } from "../src/lib/rookie-order";
+describe("live week estimate for the first-pick race", () => {
+  const slots = [{ slot: "QB", count: 1 }, { slot: "RB", count: 2 }, { slot: "WR", count: 2 }, { slot: "TE", count: 1 }] as never;
+  const rep = { QB: 15, RB: 8, WR: 8, TE: 6, K: 7, DEF: 6 };
+  const s = (id: string, position: string, points: number, projected: number, gameStatus: string, injury = ""): LiveSeat => ({ id, position, points, projected, gameStatus, injury });
+  it("adds waiver level for spots nobody can fill, before the week is final", () => {
+    const seats = [s("qb", "QB", 18, 16, "post"), s("rb1", "RB", 0, 0, "pre", "IR"), s("wr1", "WR", 6, 12, "in"), s("wr2", "WR", 0, 9, "pre"), s("te", "TE", 0, 0, "bye")];
+    const e = liveWeekEstimate(seats, slots, rep);
+    expect(e.now).toBe(24); // 18 + 6 scored so far
+    expect(e.fill).toBe(8 + 8 + 6); // two RB spots and the TE spot
+    expect(e.fillSpots.sort()).toEqual(["RB", "RB", "TE"]);
+    expect(e.final).toBe(18 + 12 + 9 + 22);
+  });
+  it("a healthy bench player fills the spot instead of waiver level", () => {
+    const seats = [s("rb1", "RB", 0, 0, "pre", "Out"), s("rb2", "RB", 0, 11, "pre"), s("rb3", "RB", 4, 4, "post")];
+    const e = liveWeekEstimate(seats, [{ slot: "RB", count: 2 }] as never, rep);
+    expect(e.fill).toBe(0);
+    expect(e.final).toBe(15);
+  });
+  it("a player who played and scored nothing counts as having played", () => {
+    const e = liveWeekEstimate([s("rb1", "RB", 0, 9, "post")], [{ slot: "RB", count: 1 }] as never, rep);
+    expect(e.fill).toBe(0);
+    expect(e.final).toBe(0);
+  });
+  it("an injured starter whose game ended with nothing is filled", () => {
+    const e = liveWeekEstimate([s("rb1", "RB", 0, 0, "post", "Out")], [{ slot: "RB", count: 1 }] as never, rep);
+    expect(e.fill).toBe(8);
+  });
+});

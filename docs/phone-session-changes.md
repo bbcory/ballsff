@@ -2965,3 +2965,7 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - Draft room: each rookie shows college, class year, size, BB grade, board rank and a one-line read, in the list and on the confirm sheet.
 - Back-test of the rookie value curve against 2019-2023 classes: holds through round three, slightly low on day three; left as is (it also prices picks in trades).
 - League menu's Scouting entry opens the hub in football dynasty leagues.
+
+## Dec 9, 2026 — Gibbs "Out" fix, Race for the 1.01 card
+- Injury tags: a headline about leaving a game no longer marks a player Out for the next one, and the official report overrules a headline-set tag after 18 hours (IR excepted).
+- Matchup screen: when the two teams playing each other are first and second in the race for the first rookie pick, a "Race for the 1.01" card shows both season totals, the gap, what this week has added, who is on pace to hold the pick at week's end, and the waiver-level points still to be added for spots nobody can fill.

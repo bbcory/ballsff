@@ -443,3 +443,12 @@ export const loadBoardToQueue = createServerFn({ method: "POST" })
     await setDraftQueue(data.leagueId, (team as { id: string }).id, playerIds);
     return { loaded: playerIds.length, onBoard };
   });
+
+/** Matchup screen "Race for the 1.01": each team's live max-potential week with waiver-level fills. */
+export const getPickRaceDuel = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamIds: string[] }) => ({ leagueId: String(d?.leagueId ?? "").slice(0, 40), teamIds: (Array.isArray(d?.teamIds) ? d.teamIds : []).slice(0, 2).map((x) => String(x).slice(0, 40)) }))
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    return (await import("./dynasty.server")).pickRaceDuel(data.leagueId, data.teamIds);
+  });

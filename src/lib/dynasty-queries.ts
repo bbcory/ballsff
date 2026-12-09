@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getPickRaceTeam, getTaxiBoard, getScoutingHub, getRookieFit, getHubLeague } from "./dynasty.functions";
+import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getPickRaceTeam, getTaxiBoard, getScoutingHub, getRookieFit, getHubLeague, getPickRaceDuel } from "./dynasty.functions";
 
 export const dynastyOverviewQuery = (leagueId: string | null) =>
   queryOptions({
@@ -144,5 +144,15 @@ export const hubLeagueQuery = (leagueId: string | null) =>
     queryFn: () => getHubLeague({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 5 * 60_000,
+  });
+
+/** Matchup screen "Race for the 1.01": both teams' live week estimate. Asked every 30 s while shown. */
+export const pickRaceDuelQuery = (leagueId: string | null, a: string | null, b: string | null, on: boolean) =>
+  queryOptions({
+    queryKey: ["engine", "pick-race", leagueId, "duel", a, b],
+    queryFn: () => getPickRaceDuel({ data: { leagueId: leagueId!, teamIds: [a!, b!] } }),
+    enabled: Boolean(leagueId && a && b) && on,
+    staleTime: 20_000,
+    refetchInterval: 30_000,
   });
 

@@ -293,3 +293,36 @@ export function rookieOrder(mode: RookieOrderMode, opts: {
   const made = playoffFinishOrder({ playoffIdsBestFirst: playoffBestFirst, games: opts.games ?? [], championId: opts.championId, runnerUpId: opts.runnerUpId });
   return [...missed, ...made];
 }
+
+/* ---------------- Live week estimate for the "Race for the 1.01" card ---------------- */
+
+export interface LiveSeat { id: string; position: string; points: number; projected: number; gameStatus: string; injury: string }
+export interface LiveWeekEstimate {
+  /** Best possible lineup from points already scored. */
+  now: number;
+  /** Where the week should finish: scored points, projections for players still to play, and waiver level for spots nobody can fill. */
+  final: number;
+  /** The part of `final` that is waiver-level points, added when the week is final. */
+  fill: number;
+  fillSpots: string[];
+}
+
+const CANT_PLAY = /^(out|o|ir|injured reserve|pup|nfi|sus|suspended|inactive|doubtful|d)$/i;
+
+/**
+ * A team's max-potential week while it is still being played. The season total only gets the
+ * waiver-level points for unfillable spots once the week is final (seasonTotals), so a roster
+ * full of players who won't play looks lower all week than it will end up. This shows the
+ * landing spot now (Dec 9, 2026, Cory: one team in the race had starters who wouldn't play and
+ * no real bench). A player can't fill a spot when he is on bye, ruled out or on IR before
+ * his game, or finished his game with nothing while carrying one of those tags.
+ */
+export function liveWeekEstimate(seats: LiveSeat[], slots: SlotDef[], replacement?: Record<string, number>): LiveWeekEstimate {
+  const cant = (s: LiveSeat) => s.gameStatus === "bye" || (CANT_PLAY.test(s.injury.trim()) && (s.gameStatus === "pre" || (s.gameStatus === "post" && !(s.points !== 0))));
+  const scored = seats.map((s) => ({ id: s.id, position: s.position, pts: (s.gameStatus === "in" || s.gameStatus === "post") && !cant(s) ? s.points : undefined }));
+  const landing = seats.map((s) => ({ id: s.id, position: s.position, pts: cant(s) ? undefined : s.gameStatus === "post" ? s.points : Math.max(s.points, s.projected) }));
+  const now = bestLineupDetail(scored, slots).total;
+  const bare = bestLineupDetail(landing, slots).total;
+  const full = bestLineupDetail(landing, slots, replacement);
+  return { now, final: full.total, fill: r1(full.total - bare), fillSpots: full.filled };
+}
