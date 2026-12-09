@@ -4,10 +4,10 @@
 // year + pick number, never by name). Writes src/lib/prospect-data/past-classes.ts.
 import { writeFileSync } from "node:fs";
 
-// Every class the public feeds reach (Cory, Dec 8, 2026: comparisons should draw on every
+// Every class the public feeds reach (2004 on; a run from 2000 found nothing before that) (Cory, Dec 8, 2026: comparisons should draw on every
 // class, not the last few). Classes before RICH keep only players with something to compare
 // (a college stat line or a pre-draft rank), which keeps the saved file small.
-const FIRST = 2000, RICH = 2019, LAST = new Date().getUTCFullYear();
+const FIRST = 2004, RICH = 2019, LAST = new Date().getUTCFullYear();
 const AGENTS = ["curl/8.5.0", "Mozilla/5.0 (compatible; BBFantasy/1.0)"];
 async function get(url, tries = 3) {
   for (let t = 0; t < tries; t++) {
