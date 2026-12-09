@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-08 — Nightly check: 12-08 changes not logged below
+
+- Already logged at the bottom of this file: Scouting hub phases 1–6 (`9e6d00a`, `24439a7`, `1279bd8`, `874a6e0`, `bc669ed`, `ef2a0ef`, `cdcaafe`), the team sheet sorted by points, the NFL mock job-holder / needs / injury changes (`9b8aa84`, `9969f17`) and the rookie draft checks + draft room intel (`b5e5bfa`).
+- Not logged elsewhere: `ea2d41a` and `d048d18` small fixes inside the hub (a type error reading the saved hub side, a duplicate name in the league read); `e800d13` typing in the Trade HQ search box no longer breaks when the tab switches; `9b9341d` the tab shows "Scouting" right away when the app opens (remembered on the phone, then replaced by the server's answer).
+- Past classes: `aa805cf` / `0c8f461` the comparison data now reaches back to the 2004 draft (older classes keep only players with stats or a pre-draft rank); `0b0f2f7` the rows are saved as one JSON string because 5,566 rows written plainly made the type check fail. `2de9dec` is the prospect-boards bot refreshing that data.
+- Review: no migrations, no new tables, no edits to `src/routeTree.gen.ts`, `.env` or the protected Supabase client files. Rookie and prospect links use ESPN ids, not names. Fixed hex colors appear only in the share-image canvas (`haul-image.ts`), which CLAUDE.md requires. The new `scouting-hub` entry in the phone cache is scouting data, not live/draft/trades. No sign-outs, no new notifications, no betting wording.
+- CI: red on `0c8f461` (type check choked on the bot's 5,566-row refresh) and fixed by `0b0f2f7` nine minutes later; the latest run passes tests and the type check.
+
 ## 2026-12-07 — Nightly check: 12-07 changes not logged below
 
 - Already logged at the bottom of this file: the whole-roster team sheet (`38c49db`) and notifications opening the right screen and league (`5795282`).
