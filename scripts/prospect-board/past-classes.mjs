@@ -82,6 +82,8 @@ for (let year = FIRST; year <= LAST; year++) {
 }
 rows.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 if (rows.length >= 1200) {
-  writeFileSync("src/lib/prospect-data/past-classes.ts", `// Written by scripts/prospect-board/past-classes.mjs. Do not edit by hand.\n// [year, pick, round, name, position, school, height in, weight lb, college athlete id, pre-draft grade, pre-draft overall rank, college seasons, last college season by category, [weighted career value, games, seasons started, pro bowls, all-pro, age at draft] | null]\nimport type { PastFile } from "./types";\nconst data: PastFile = { fetchedAt: ${JSON.stringify(new Date().toISOString())}, labels: ${JSON.stringify(labels)}, rows: ${JSON.stringify(rows)} };\nexport default data;\n`);
+  // The rows are written as one JSON string parsed at load. Written as a plain literal, 5,000+
+  // rows made the type check fail ("union type too complex").
+  writeFileSync("src/lib/prospect-data/past-classes.ts", `// Written by scripts/prospect-board/past-classes.mjs. Do not edit by hand.\n// [year, pick, round, name, position, school, height in, weight lb, college athlete id, pre-draft grade, pre-draft overall rank, college seasons, last college season by category, [weighted career value, games, seasons started, pro bowls, all-pro, age at draft] | null]\nimport type { PastFile } from "./types";\nconst data: PastFile = { fetchedAt: ${JSON.stringify(new Date().toISOString())}, labels: ${JSON.stringify(labels)}, rows: JSON.parse(${JSON.stringify(JSON.stringify(rows))}) as PastFile["rows"] };\nexport default data;\n`);
   console.log(`past classes written: ${rows.length} players`);
 } else console.log(`only ${rows.length} players read: kept the old file`);
