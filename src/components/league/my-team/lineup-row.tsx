@@ -480,7 +480,7 @@ function SheetLine({ row, onTaxi }: { row: SheetRow; onTaxi?: (() => void) | und
           {row.it?.locked && !isDone(p) && <LockKeyhole className="h-2.5 w-2.5 shrink-0 text-muted-foreground" />}
         </span>
         <span className={`block truncate text-[10px] leading-tight ${live ? "text-success" : "text-muted-foreground"}`}>
-          {team || "FA"}{p?.seasonAvg != null ? ` · ${p.seasonAvg.toFixed(1)} avg` : ""}{p ? (p.gameStatus === "bye" ? " · bye" : ` · ${gameContextLabel(p)}`) : ""}
+          {team || "FA"}{p ? (p.gameStatus === "bye" ? " · bye" : ` · ${gameContextLabel(p)}`) : ""}
         </span>
       </span>
       {t ? (
@@ -500,7 +500,7 @@ function SheetLine({ row, onTaxi }: { row: SheetRow; onTaxi?: (() => void) | und
 
 /**
  * The whole team on one phone screen, grouped by position: each panel lists that position's
- * players by season average, highest first, starters marked with a gold
+ * starters first, then bench, IR and taxi, each by season average, starters marked with a gold
  * bar, taxi players last, so depth at a position is one glance. Panels fill two columns, shortest column first, and the picks panel takes the
  * last gap. Rows stretch to fill the screen; only a very deep roster scrolls. Dec 7, 2026,
  * Cory: "in one screenshot cleanly see a team's full roster including IR, taxi and picks".
@@ -511,13 +511,15 @@ function TeamSheet({ starters, bench, ir, taxi, picks }: { starters: CompactItem
   for (const p of SHEET_ORDER) groups.set(p, []);
   for (const [kind, list] of [["start", starters], ["bench", bench], ["ir", ir]] as const) for (const it of list) if (it.player) add(it.player.position.split("/")[0] ?? "", { key: it.key, kind, it });
   for (const t of taxi?.players ?? []) add(t.position.split("/")[0] ?? "", { key: `taxi-${t.playerId}`, kind: "taxi", taxi: t });
-  // Within a position: best season average first (points per game in this league's scoring), so
-  // the order reads as the depth chart and doesn't reshuffle with one week's score or a bye.
-  // Players with no games yet follow by this week's projection; taxi players show a grade, not a
-  // number, so they stay last. The gold bar still marks who is starting. Dec 10, 2026, Cory:
-  // "it should be off average" (the Dec 8 order by this week's number put Zay over Jefferson).
+  // Within a position: starters first, then bench, then IR, then taxi (the layout Cory likes),
+  // and inside each of those the best season average first (points per game in this league's
+  // scoring; this week's projection breaks ties and orders players with no games yet). Dec 10,
+  // 2026, Cory: keep the layout, only change the order. Two earlier tries were wrong: ordering by
+  // this week's number put Zay over Jefferson, and ordering the whole position by average mixed
+  // starters with bench and IR and added an average to every row, which he did not want.
+  const KIND_ORDER: Record<SheetRow["kind"], number> = { start: 0, bench: 1, ir: 2, taxi: 3 };
   const sheetValue = (r: SheetRow) => { const pl = r.it?.player; if (!pl) return -1; return (pl.seasonAvg ?? 0) * 1000 + Math.max(0, pl.projected); };
-  for (const rows of groups.values()) rows.sort((x, y) => sheetValue(y) - sheetValue(x));
+  for (const rows of groups.values()) rows.sort((x, y) => KIND_ORDER[x.kind] - KIND_ORDER[y.kind] || sheetValue(y) - sheetValue(x));
   const panels = [...groups.entries()].filter(([, rows]) => rows.length > 0);
   const open = [...starters.filter((x) => !x.player).map((x) => SLOT_LABEL[x.slot] ?? x.slot)];
   const total = panels.reduce((n, [, rows]) => n + rows.length, 0);
@@ -562,7 +564,7 @@ function TeamSheet({ starters, bench, ir, taxi, picks }: { starters: CompactItem
           </div>
         ))}
       </div>
-      <p className="shrink-0 px-3 pb-1.5 text-center text-[9px] text-muted-foreground">Sorted by season average · gold bar = starting · red bar = IR · crown = taxi grade</p>
+      <p className="shrink-0 px-3 pb-1.5 text-center text-[9px] text-muted-foreground">Gold bar = starting · red bar = IR · crown = taxi grade</p>
     </div>
   );
 }

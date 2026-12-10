@@ -2990,3 +2990,4 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 
 ## Dec 10, 2026 — Whole-roster sheet sorted by season average
 - Each position now lists players by points per game this season (league scoring), not this week's score or projection. The average shows on each row. PlayerRow gained optional seasonAvg (lineup.server.ts, from the earlier weeks already loaded).
+- Later the same day (Cory: "this layout is good, just change the order"): rows look as before (no average text, old footer). Order inside a position is starters, bench, IR, taxi, each by season average.
