@@ -141,6 +141,11 @@ function PrivacyPage() {
           invited you so we can give you both the invite reward.
         </li>
         <li>
+          <strong>How you found us</strong> — if the link you first opened carried a short source
+          tag (for example the name of the site it was posted on), we keep that tag with your account
+          when you sign up, so we can count how many people each place sends. It is not shared with anyone.
+        </li>
+        <li>
           <strong>Brackets and pick'em</strong> — your picks, tiebreaker and bracket name. After picks
           lock, your bracket name, score and picks can be seen by other players on the leaderboard.
         </li>

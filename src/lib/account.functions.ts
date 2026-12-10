@@ -47,6 +47,8 @@ type RegisterInput = {
   acceptedTerms?: boolean;
   /** Username of the friend whose invite link brought them here. */
   ref?: string | null;
+  /** The source tag of the link that first brought this device (?src=). */
+  src?: string | null;
 };
 
 export const registerAccount = createServerFn({ method: "POST" })
@@ -101,6 +103,8 @@ export const registerAccount = createServerFn({ method: "POST" })
 
     await supabaseAdmin.from("user_roles").insert({ user_id: userId, role: "member" });
     if (data.ref) await (await import("./growth.server")).recordReferral(userId, String(data.ref).slice(0, 40)).catch(() => null);
+    // Which link brought them (?src= on the link they first opened), for the admin's sign-up counts.
+    if (data.src) await (await import("./growth.server")).recordSource(userId, String(data.src).slice(0, 24)).catch(() => null);
 
     return { ok: true as const };
   });
@@ -192,6 +196,8 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     // Release any teams so a commissioner can reassign them.
     await supabaseAdmin.from("teams_v2").update({ owner_user_id: null }).eq("owner_user_id", userId);
     await supabaseAdmin.from("team_branding").delete().eq("owner_user_id", userId);
+    // The "how you found us" tag kept with the account (growth.server recordSource).
+    await supabaseAdmin.from("lab_cache").delete().eq("key", `growth-src:${userId}`).then(() => null, () => null);
 
     // Keep the conversation readable, drop the identity.
     await supabaseAdmin

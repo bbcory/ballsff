@@ -114,3 +114,38 @@ export async function joinOpenLeague(leagueId: string, userId: string) {
   const { joinLeagueByCode } = await import("./engine.server");
   return joinLeagueByCode(userId, l.invite_code as string);
 }
+
+/* ---------- Where sign-ups come from ---------- */
+
+/** Remember the link tag a new account arrived with (`?src=`). One small row per account; never changed afterwards. */
+export async function recordSource(newUserId: string, source: string) {
+  const { cleanSource } = await import("./growth-source");
+  const src = cleanSource(source);
+  if (!src) return { recorded: false };
+  const conn = await db();
+  const at = new Date().toISOString();
+  const { error } = await conn.from("lab_cache").upsert({ key: `growth-src:${newUserId}`, payload: { src, at }, built_at: at }, { onConflict: "key", ignoreDuplicates: true });
+  return { recorded: !error };
+}
+
+/** Site admin: sign-ups for the last 8 weeks, split by where they came from. */
+export async function growthSummary() {
+  const { growthWeeks } = await import("./growth-source");
+  const conn = await db();
+  const since = new Date(Date.now() - 63 * 86_400_000).toISOString();
+  const page = async <T,>(q: (from: number, to: number) => PromiseLike<{ data: T[] | null }>) => {
+    const out: T[] = [];
+    for (let from = 0; from < 20_000; from += 1000) { const { data } = await q(from, from + 999); out.push(...(data ?? [])); if ((data ?? []).length < 1000) break; }
+    return out;
+  };
+  const [profiles, tags, refs, total] = await Promise.all([
+    page<{ user_id: string; created_at: string }>((a, b) => conn.from("profiles").select("user_id, created_at").gte("created_at", since).order("created_at").range(a, b)),
+    page<{ key: string; payload: { src?: string } | null }>((a, b) => conn.from("lab_cache").select("key, payload").like("key", "growth-src:%").gte("built_at", since).order("key").range(a, b)),
+    page<{ referred_user_id: string }>((a, b) => conn.from("referrals").select("referred_user_id").order("referred_user_id").range(a, b)),
+    conn.from("profiles").select("user_id", { count: "exact", head: true }).then((r: { count: number | null }) => r.count ?? 0, () => 0),
+  ]);
+  const sources = new Map(tags.flatMap((t) => (t.payload?.src ? [[t.key.slice("growth-src:".length), String(t.payload.src)] as const] : [])));
+  const weeks = growthWeeks({ signups: profiles.map((p) => ({ userId: p.user_id, createdAt: p.created_at })), sources, invited: new Set(refs.map((r) => r.referred_user_id)), now: Date.now() });
+  return { weeks, totalAccounts: total as number };
+}
+

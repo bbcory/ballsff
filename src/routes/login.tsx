@@ -164,6 +164,7 @@ function LoginPage() {
             espnTeamId: null,
             acceptedTerms: true,
             ref: (() => { try { return localStorage.getItem("bb-ref"); } catch { return null; } })(),
+            src: (() => { try { return localStorage.getItem("bb-src"); } catch { return null; } })(),
           },
         });
       }

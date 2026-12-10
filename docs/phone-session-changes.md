@@ -2969,3 +2969,8 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 ## Dec 9, 2026 — Gibbs "Out" fix, Race for the 1.01 card
 - Injury tags: a headline about leaving a game no longer marks a player Out for the next one, and the official report overrules a headline-set tag after 18 hours (IR excepted).
 - Matchup screen: when the two teams playing each other are first and second in the race for the first rookie pick, a "Race for the 1.01" card shows both season totals, the gap, what this week has added, who is on pace to hold the pick at week's end, and the waiver-level points still to be added for spots nobody can fill.
+
+## Dec 10, 2026 — Growth: see where sign-ups come from
+- Links into the app can carry a tag, e.g. bbsports.app/prospects?src=reddit. The tag is kept with the account at sign-up.
+- Admin → People: "New sign-ups by week" for the last 8 weeks, split by tag, invite, or unknown.
+- Privacy page updated (new "How you found us" line, date bumped).

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
 import { useLeaguePresence } from "@/lib/presence";
-import { addUserToLeague, adminPulseQuery, adminUsersQuery } from "@/lib/admin-activity.functions";
+import { addUserToLeague, adminGrowthQuery, adminPulseQuery, adminUsersQuery } from "@/lib/admin-activity.functions";
 import { useActiveLeague } from "@/lib/active-league";
 import { PageHeader } from "@/components/league/page-header";
 import { UserAvatar } from "@/components/league/identity";
@@ -64,6 +64,7 @@ function PeoplePage() {
     enabled: ready && isSiteAdmin,
   });
   const { data: pulse } = useQuery({ ...adminPulseQuery, enabled: ready && isSiteAdmin });
+  const growth = useQuery({ ...adminGrowthQuery, enabled: ready && isSiteAdmin });
   const { data: extras } = useQuery({ ...adminPeopleExtrasQuery, enabled: ready && isSiteAdmin });
   const [tag, setTag] = useState<string>("all");
   const users = (data?.users ?? []).filter((u) => tag === "all" || extras?.[u.userId]?.tag === tag);
@@ -99,6 +100,27 @@ function PeoplePage() {
         </p>
       </div>
 
+
+      {growth.data && (
+        <div className="panel space-y-2 p-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">New sign-ups by week</p>
+            <p className="text-[11px] text-muted-foreground">{growth.data.totalAccounts} accounts in all</p>
+          </div>
+          <ul className="space-y-1.5">
+            {growth.data.weeks.map((w) => (
+              <li key={w.start} className="flex items-center gap-2 text-sm">
+                <span className="w-16 shrink-0 text-[11px] tabular-nums text-muted-foreground">{new Date(`${w.start}T12:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
+                <span className="w-7 shrink-0 text-right font-display text-lg tabular-nums leading-none">{w.signups}</span>
+                <span className="flex min-w-0 flex-1 flex-wrap gap-1">
+                  {w.bySource.map((b) => <span key={b.source} className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${b.source === "unknown" ? "bg-surface-2 text-muted-foreground" : "bg-primary/15 text-primary"}`}>{b.source} {b.count}</span>)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-[11px] leading-snug text-muted-foreground">Weeks start Monday. A tag is the <span className="font-mono">?src=</span> on the link someone first opened (for example bbsports.app/prospects?src=reddit). "invite" is a friend's invite link. "unknown" is everyone who came with no tag.</p>
+        </div>
+      )}
 
       {pulse && (
         <div className="panel space-y-3 p-4">

@@ -34,6 +34,15 @@ export const getAdminSitePulse = createServerFn({ method: "GET" })
     return adminSitePulse();
   });
 
+/** Site admin: sign-ups per week for the last 8 weeks, split by where each person came from. */
+export const getAdminGrowth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertOwner(context.userId, context.supabase as never);
+    return (await import("./growth.server")).growthSummary();
+  });
+export const adminGrowthQuery = queryOptions({ queryKey: ["admin", "growth"], queryFn: () => getAdminGrowth(), staleTime: 5 * 60_000 });
+
 export const addUserToLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { userId: string; leagueId: string; teamId?: string | null }) => ({ userId: String(input.userId).slice(0, 40), leagueId: String(input.leagueId).slice(0, 40), teamId: input.teamId ? String(input.teamId).slice(0, 40) : null }))
