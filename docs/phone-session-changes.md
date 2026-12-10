@@ -2974,3 +2974,6 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - Links into the app can carry a tag, e.g. bbsports.app/prospects?src=reddit. The tag is kept with the account at sign-up.
 - Admin → People: "New sign-ups by week" for the last 8 weeks, split by tag, invite, or unknown.
 - Privacy page updated (new "How you found us" line, date bumped).
+
+## Dec 10, 2026 — Approve the week
+- Creator Studio, content calendar: a second button, "Approve the week", fills in, draws and approves every X post for the next 7 days in one go. Each then posts by itself at its own time. Posts about one day's games (last night, tonight, live, top pulls) are only done for today.

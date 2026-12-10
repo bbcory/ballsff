@@ -102,6 +102,9 @@ export default function ContentCalendar({ openPost, startReview, startSession }:
   // The approval queue always covers today through two days out, whatever week is on screen.
   const queueRange = useMemo(() => ({ from: today, to: addDays(today, 2) }), [today]);
   const qq = useQuery({ queryKey: ["creator", "calendar", "queue", queueRange.from, queueRange.to], queryFn: () => load({ data: queueRange }), staleTime: 20_000, refetchInterval: 60_000 });
+  // The next seven days, for "Approve the week" (kept apart from the queue so Review still shows three days).
+  const weekRange = useMemo(() => ({ from: today, to: addDays(today, 6) }), [today]);
+  const wq = useQuery({ queryKey: ["creator", "calendar", "week-ahead", weekRange.from, weekRange.to], queryFn: () => load({ data: weekRange }), staleTime: 20_000, refetchInterval: 60_000 });
   const queue = qq.data?.admin ? needsApproval(qq.data.rows) : [];
   // Review mode walks the queue in the editor: approve or skip, and the next post opens by itself.
   const [review, setReview] = useState<{ ids: string[]; at: number; auto?: boolean; pack?: boolean } | null>(null);
@@ -158,6 +161,38 @@ export default function ContentCalendar({ openPost, startReview, startSession }:
     if (!ids.length) { finishAuto(); return; }
     setReview({ ids, at: 0, auto: true });
   }
+  // Approve the week (Dec 10, 2026, Cory: "I hit the button once and it handles it for that week,
+  // I always forget"): every X post for today and the next six days is filled in, its graphic is
+  // made on this phone, and it is approved to post at its own time. Posts about a single day's
+  // games or pulls (last night, tonight, live, top pulls, the sport result posts) can't be made
+  // days early, so only today's are included; the rest still need that day's tap or are skipped.
+  const dayOf = (kind: string) => isFanKind(kind) || (isAppKind(kind) && kind !== "app_feature" && kind !== "app_games");
+  const weekX = (rows: Row[]) => rows.filter((r) => r.platform === "x" && r.day >= today && r.day <= addDays(today, 6) && ["planned", "ready", "submitted"].includes(r.status) && Date.parse(r.post_at) >= Date.now() - 60 * 60_000 && (r.day === today || !dayOf(r.kind))).sort((a, b) => a.post_at.localeCompare(b.post_at));
+  const queueWeek = wq.data?.admin ? weekX(wq.data.rows) : [];
+  const laterDayOf = wq.data?.admin ? wq.data.rows.filter((r) => r.platform === "x" && r.day > today && r.day <= addDays(today, 6) && ["planned", "ready", "submitted"].includes(r.status) && dayOf(r.kind)).length : 0;
+  async function approveWeek() {
+    const n = queueWeek.length;
+    if (!n) return;
+    const ok = await askConfirm({
+      title: `Approve ${n} X post${n === 1 ? "" : "s"} for the next 7 days?`,
+      description: `Each one is filled in with today's numbers, its graphic is made and it's approved as it stands. Each posts on X by itself at its own day and time.${laterDayOf ? ` ${laterDayOf} post${laterDayOf === 1 ? "" : "s"} about a single day's games can't be made early and ${laterDayOf === 1 ? "is" : "are"} left out.` : ""} This takes a few minutes: keep this screen open until it finishes.`,
+      confirmLabel: "Approve the week",
+    });
+    if (!ok) return;
+    autoLog.current = { ok: 0, failed: [] };
+    const unfilled = queueWeek.filter((r) => r.status === "planned");
+    if (unfilled.length) {
+      const t = toast.loading(`Filling in ${unfilled.length} post${unfilled.length === 1 ? "" : "s"}…`);
+      for (const r of unfilled) await refreshPost({ data: { id: r.id } }).catch(() => null);
+      toast.dismiss(t);
+    }
+    const fresh = unfilled.length ? (await wq.refetch()).data?.rows ?? wq.data?.rows ?? [] : wq.data?.rows ?? [];
+    const ready = weekX(fresh);
+    for (const r of ready.filter((x) => x.status === "planned")) autoLog.current.failed.push({ title: `${r.day.slice(5)} ${r.title}`, reason: r.error ?? "Couldn't fill it in. Open it and pick what goes on it." });
+    const ids = ready.filter((x) => x.status !== "planned").map((x) => x.id);
+    if (!ids.length) { finishAuto(); return; }
+    setReview({ ids, at: 0, auto: true });
+  }
   const sessionInfo = useMemo(() => qq.data ? sessionTodo(qq.data.rows, qq.data.me ?? null) : null, [qq.data]);
   async function runSession(extra: boolean) {
     if (!sessionInfo) return;
@@ -188,7 +223,7 @@ export default function ContentCalendar({ openPost, startReview, startSession }:
       setOpen(openPost);
     }
   }, [qq.data, q.data, openPost, startReview, startSession]);
-  const reviewRow = review ? [...(qq.data?.rows ?? []), ...(q.data?.rows ?? [])].find((r) => r.id === review.ids[review.at]) ?? null : null;
+  const reviewRow = review ? [...(qq.data?.rows ?? []), ...(wq.data?.rows ?? []), ...(q.data?.rows ?? [])].find((r) => r.id === review.ids[review.at]) ?? null : null;
   function nextInReview() {
     if (!review) return;
     const at = review.at + 1;
@@ -225,6 +260,7 @@ export default function ContentCalendar({ openPost, startReview, startSession }:
       <span className="flex w-full shrink-0 gap-2 sm:w-auto">
         {queue.length > 0 && <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => setReview({ ids: queue.map((r) => r.id), at: 0 })}><Check className="h-4 w-4" />Review</Button>}
         {queueX.length > 0 && <Button className="flex-1 sm:flex-none" onClick={() => void approveAll()}><CheckCheck className="h-4 w-4" />Approve today's X ({queueX.length})</Button>}
+        {queueWeek.length > queueX.length && <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => void approveWeek()}><CheckCheck className="h-4 w-4" />Approve the week ({queueWeek.length})</Button>}
       </span>
     </div>}
 
