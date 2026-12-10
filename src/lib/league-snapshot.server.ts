@@ -115,7 +115,7 @@ export async function leagueSnapshot(leagueId: string, userId: string, note?: st
     if (dynasty) {
       const d = settings.dynasty;
       rules.push(`Rookie draft: ${d.rookieRounds} rounds; order = ${ORDER_RULE[d.orderRule] ?? d.orderRule}. Teams that miss the playoffs always pick before playoff teams.`);
-      if (d.taxiEnabled) rules.push(`Taxi squad: ${d.taxiSize} spots, players with ${d.taxiMaxYears} or fewer NFL seasons${d.taxiDeadlineWeek ? `, no new stashes after week ${d.taxiDeadlineWeek}` : ""}; taxi players don't count toward the roster limit or the rookie order`);
+      if (d.taxiEnabled) rules.push(`Taxi squad: ${d.taxiSize} spots, players with ${d.taxiMaxYears} or fewer NFL seasons${d.taxiDeadlineWeek ? `, no new stashes after week ${d.taxiDeadlineWeek}` : ""}${d.taxiLocksInSeason ? ", locked during the season" : d.taxiMovesPerSeason > 0 ? `, ${d.taxiMovesPerSeason} taxi moves per team during the season (a swap is one)` : ""}${d.taxiNoReturn ? ", a player moved up can't go back to that team's taxi" : ""}; taxi players don't count toward the roster limit or the rookie order`);
     }
     if (format === "keeper" && settings.dynasty.keeperCount) rules.push(`Keepers: ${settings.dynasty.keeperCount} per team`);
     rules.push(`Trades: ${settings.trades.deadline_week ? `deadline week ${settings.trades.deadline_week}` : "no deadline"}, review ${settings.trades.review.replace(/_/g, " ")}`);

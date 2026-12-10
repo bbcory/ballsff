@@ -362,7 +362,7 @@ export async function dailyPickValues(leagueId: string) {
  * still yours but can't be in a lineup and doesn't use a roster spot. Same league
  * rules as football: taxi on/off, size, first N seasons, in-season lock, deadline week.
  */
-export async function setDailyTaxi(leagueId: string, teamId: string, playerId: string, on: boolean) {
+export async function setDailyTaxi(leagueId: string, teamId: string, playerId: string, on: boolean, opts: { /** Second half of a swap: the promote already used the move. */ uncounted?: boolean } = {}) {
   const db = await admin();
   const h = await import("./hoops.server");
   const b = await h.hoopsLeagueBundle(leagueId);
@@ -378,11 +378,17 @@ export async function setDailyTaxi(leagueId: string, teamId: string, playerId: s
   const inSeason = ctx.stage === "in_season";
   if (rules.taxiLocksInSeason && inSeason) throw new Error("Taxi squads are locked during the season.");
   const { rosterCap, weekOf } = await import("./daily-engine");
+  // Taxi move limit and no-return (taxi-moves.ts), the same rules football uses. The count is kept per league year.
+  const moves = await import("./taxi-moves.server");
+  const { data: lgYear } = await db.from("leagues").select("season_year").eq("id", leagueId).maybeSingle();
+  const asMove = (stash: string[], promote: string[]) => ({ season: Number(lgYear?.season_year) || new Date().getFullYear(), teamId, inSeason: inSeason && !opts.uncounted, stash, promote });
   if (!on) {
     if (!row.taxi) return { on: false };
     const active = mine.filter((r) => !r.taxi).length;
     if (active >= rosterCap(b.slots)) throw new Error("Your roster is full. Drop or trade someone before promoting him.");
+    await moves.taxiGate(leagueId, rules, asMove([], [playerId]));
     await db.from("fantasy_rosters").update({ taxi: false }).eq("league_id", leagueId).eq("player_id", playerId);
+    await moves.taxiRecord(leagueId, rules, asMove([], [playerId]));
     return { on: false };
   }
   if (row.taxi) return { on: true };
@@ -397,8 +403,10 @@ export async function setDailyTaxi(leagueId: string, teamId: string, playerId: s
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   const { data: seat } = await db.from("daily_lineups").select("slot").eq("team_id", teamId).eq("lineup_date", today).eq("player_id", playerId).maybeSingle();
   if (seat && seat.slot !== "BN" && seat.slot !== "IR") throw new Error("He's in today's lineup. Bench him first, then stash him.");
+  await moves.taxiGate(leagueId, rules, asMove([playerId], []));
   await db.from("fantasy_rosters").update({ taxi: true }).eq("league_id", leagueId).eq("player_id", playerId);
   await db.from("daily_lineups").delete().eq("team_id", teamId).gte("lineup_date", today).eq("player_id", playerId);
+  await moves.taxiRecord(leagueId, rules, asMove([playerId], []));
   return { on: true };
 }
 

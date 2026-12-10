@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Dynasty settings: commissioners can now limit taxi moves during the season (each team gets a set number, a swap counts as one), stop promoted players going back to taxi, and let players stay on taxi through their third year",
   "Player cards: Value this season. Open any QB, RB, WR or TE to see his value on the 1 to 99 scale for every week of the season, with a Dynasty line and a Redraft line, his high and low, and what changed each week",
   "Dynasty leagues: after the trade deadline the Trades tab becomes Scouting until your rookie draft is done. One screen shows your rookie picks and opens the rookie board, your league's mock draft, weekly movers, your own board and past classes. Trades is on a switch at the top of the same tab whenever trading is open | /trades",
   "Prospects: a research center for the NFL draft class. Every prospect gets a BB grade, a read on who he is, college stats and game log, the past picks most like him and what they became, and a stock chart. Compare two players side by side, keep a watchlist with alerts, build your own board, and look back at every draft class since 2019 | /prospects",

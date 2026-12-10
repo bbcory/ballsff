@@ -11,6 +11,7 @@ import {
 } from "@/lib/league-settings";
 import { isDynastyFormat } from "@/lib/dynasty";
 import { ROOKIE_ORDER_OPTIONS } from "@/lib/rookie-order";
+import { taxiSeasonMode, withTaxiSeasonMode } from "@/lib/taxi-moves";
 import { ClockPicker, RoundsStepper } from "@/components/league/clock-picker";
 import { fromLocalInput, toLocalInput } from "@/lib/draft-schedule";
 import { clockPlanLabel, lateClockOf } from "@/lib/draft-rules";
@@ -569,17 +570,48 @@ export function LeagueSettingsForm({
               <Row label="Taxi spots" hint="On top of your roster: they don't count as starters, bench or IR.">
                 <NumberField min={1} max={10} value={value.dynasty.taxiSize} onChange={(e) => set({ dynasty: { ...value.dynasty, taxiSize: num(e.target.value) || 1 } })} />
               </Row>
-              <Row label="Who can go on taxi">
-                <Segmented value={String(Math.min(2, value.dynasty.taxiMaxYears))} options={[["1", "Rookies"], ["2", "1st & 2nd yr"]]} onChange={(v) => set({ dynasty: { ...value.dynasty, taxiMaxYears: Number(v) } })} />
+              <Row label="Who can go on taxi" hint="How long a player can be stashed before he has to come up or be dropped.">
+                <Segmented value={String(Math.min(3, value.dynasty.taxiMaxYears))} options={[["1", "Rookies"], ["2", "1st & 2nd yr"], ["3", "First 3 yrs"]]} onChange={(v) => set({ dynasty: { ...value.dynasty, taxiMaxYears: Number(v) } })} />
               </Row>
-              <Row label="Stash deadline" hint="Last week a player can be moved onto taxi. Moving him up is always allowed.">
-                <select className={selectClass} value={value.dynasty.taxiDeadlineWeek ?? 0} onChange={(e) => set({ dynasty: { ...value.dynasty, taxiDeadlineWeek: Number(e.target.value) } })}>
-                  <option value={0}>None</option>
-                  {Array.from({ length: 17 }, (_, i) => i + 1).map((w) => <option key={w} value={w}>After Week {w}</option>)}
-                </select>
-              </Row>
-              <Row label="Lock taxi during season" hint="No moves on or off taxi until the season ends.">
-                <Switch aria-label="Lock taxi during season" checked={value.dynasty.taxiLocksInSeason} onCheckedChange={(on) => set({ dynasty: { ...value.dynasty, taxiLocksInSeason: on } })} />
+              <div className="space-y-2 py-1">
+                <div>
+                  <p className="text-sm text-foreground">Taxi moves during the season</p>
+                  <p className="text-[11px] text-muted-foreground">The offseason is always open. This is what teams can do once games start.</p>
+                </div>
+                <div className="space-y-1.5">
+                  {([
+                    ["open", "Open", "Stash and promote as often as you want."],
+                    ["limited", "Limited", "Each team gets a set number of taxi moves for the season. One player going on or coming off is a move; a swap is one move."],
+                    ["locked", "Locked", "No moves on or off taxi until the season ends. Set your squad before Week 1."],
+                  ] as const).map(([mode, label, hint]) => {
+                    const on = taxiSeasonMode(value.dynasty) === mode;
+                    return (
+                      <button key={mode} type="button" disabled={disabled} aria-pressed={on} onClick={() => set({ dynasty: withTaxiSeasonMode(value.dynasty, mode) })} className={`flex w-full items-start gap-2.5 rounded-xl border p-3 text-left transition-colors ${on ? "border-dynasty bg-dynasty/10" : "border-border bg-surface-2/60"}`}>
+                        <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${on ? "border-dynasty" : "border-border"}`}>{on && <span className="h-2 w-2 rounded-full bg-dynasty" />}</span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold">{label}</span>
+                          <span className="block text-[11px] leading-snug text-muted-foreground">{hint}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {taxiSeasonMode(value.dynasty) === "limited" && (
+                <Row label="Moves per team, per season" hint="Counting starts when you save this, so moves already made this season are not charged.">
+                  <NumberField min={1} max={20} value={value.dynasty.taxiMovesPerSeason} onChange={(e) => set({ dynasty: { ...value.dynasty, taxiMovesPerSeason: Math.min(20, Math.max(1, num(e.target.value) || 1)) } })} />
+                </Row>
+              )}
+              {taxiSeasonMode(value.dynasty) !== "locked" && (
+                <Row label="Stash deadline" hint="Last week a player can be moved onto taxi. Moving him up is still allowed after it.">
+                  <select className={selectClass} value={value.dynasty.taxiDeadlineWeek ?? 0} onChange={(e) => set({ dynasty: { ...value.dynasty, taxiDeadlineWeek: Number(e.target.value) } })}>
+                    <option value={0}>None</option>
+                    {Array.from({ length: 17 }, (_, i) => i + 1).map((w) => <option key={w} value={w}>After Week {w}</option>)}
+                  </select>
+                </Row>
+              )}
+              <Row label="No going back to taxi" hint="Once a team moves a player up from taxi, he can't go back on that team's taxi squad. Applies to players moved up after you turn this on.">
+                <Switch aria-label="No going back to taxi" checked={Boolean(value.dynasty.taxiNoReturn)} onCheckedChange={(on) => set({ dynasty: { ...value.dynasty, taxiNoReturn: on } })} />
               </Row>
               <p className="rounded-lg bg-surface-2/70 px-3 py-2 text-[11px] text-muted-foreground">Taxi players can't be started. Move one up to your active roster first.</p>
             </>

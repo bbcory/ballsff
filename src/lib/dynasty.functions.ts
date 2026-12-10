@@ -272,7 +272,8 @@ export const swapTaxiSpot = createServerFn({ method: "POST" })
       // Daily sports: stash first is blocked by a full squad, so promote, then stash.
       const { setDailyTaxi } = await import("./hoops-dynasty.server");
       await setDailyTaxi(data.leagueId, data.teamId, data.promoteId, false);
-      return setDailyTaxi(data.leagueId, data.teamId, data.stashId, true);
+      // One swap is one taxi move: the promote is counted, the stash is not.
+      return setDailyTaxi(data.leagueId, data.teamId, data.stashId, true, { uncounted: true });
     }
     const { swapTaxi } = await import("./dynasty.server");
     return swapTaxi(data.leagueId, data.teamId, data.promoteId, data.stashId);

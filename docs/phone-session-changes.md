@@ -2991,3 +2991,9 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 ## Dec 10, 2026 — Whole-roster sheet sorted by season average
 - Each position now lists players by points per game this season (league scoring), not this week's score or projection. The average shows on each row. PlayerRow gained optional seasonAvg (lineup.server.ts, from the earlier weeks already loaded).
 - Later the same day (Cory: "this layout is good, just change the order"): rows look as before (no average text, old footer). Order inside a position is starters, bench, IR, taxi, each by season average.
+
+## Dec 10, 2026 — More dynasty taxi settings
+- League settings > Dynasty & taxi: "Taxi moves during the season" is now Open / Limited / Locked. Limited gives each team a set number of moves (1 to 20); a swap is one move; the offseason is free.
+- New switch "No going back to taxi": a player a team moves up can't go back on that team's taxi.
+- Taxi eligibility adds "First 3 yrs".
+- The taxi screen shows moves left, turns Promote off at zero, and says why a player can't go back. Rules page, dynasty guide and the AI league snapshot list the new rules.

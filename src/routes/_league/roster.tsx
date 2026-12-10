@@ -999,7 +999,7 @@ function MyTeamPage() {
           sheetPlayer && taxiBoard?.enabled && taxiBoard.mine
             ? {
                 eligible: taxiBoard.candidates.some((c) => c.playerId === sheetPlayer.id),
-                closed: taxiBoard.closed,
+                closed: (taxiBoard.cantReturn ?? []).includes(sheetPlayer.id) ? "He already came off your taxi squad. In this league he can't go back on it." : taxiBoard.closed,
                 full: taxiBoard.taxi.length >= taxiBoard.size,
                 squad: taxiBoard.taxi.map((t) => ({ playerId: t.playerId, name: t.name, position: t.position, letter: t.grade.letter })),
                 busy: taxiMoves.busy,

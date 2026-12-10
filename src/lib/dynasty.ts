@@ -142,6 +142,10 @@ export interface DynastyRules {
   taxiLocksInSeason: boolean;
   /** Last week players can be stashed on the taxi squad (0 = no deadline). Promoting is always allowed. */
   taxiDeadlineWeek: number;
+  /** Taxi moves each team gets during the season (0 = no limit). A swap is one move; the offseason is free. See taxi-moves.ts. */
+  taxiMovesPerSeason: number;
+  /** A player a team moved up from taxi can't go back on that team's taxi. See taxi-moves.ts. */
+  taxiNoReturn: boolean;
   contractsEnabled: boolean;
   capTotal: number;
   maxContractYears: number;
@@ -164,6 +168,8 @@ export const DEFAULT_DYNASTY: DynastyRules = {
   taxiMaxYears: 1,
   taxiLocksInSeason: false,
   taxiDeadlineWeek: 0,
+  taxiMovesPerSeason: 0,
+  taxiNoReturn: false,
   contractsEnabled: false,
   capTotal: 200,
   maxContractYears: 4,
@@ -194,6 +200,8 @@ export function clampDynasty(rules: DynastyRules): DynastyRules {
     taxiSize: int(rules.taxiSize, 0, 10, 4),
     taxiMaxYears: int(rules.taxiMaxYears, 1, 3, 1),
     taxiDeadlineWeek: Math.min(18, Math.max(0, Math.floor(Number(rules.taxiDeadlineWeek)) || 0)),
+    taxiMovesPerSeason: Math.min(20, Math.max(0, Math.floor(Number(rules.taxiMovesPerSeason)) || 0)),
+    taxiNoReturn: Boolean(rules.taxiNoReturn),
     capTotal: int(rules.capTotal, 0, 10000, 200),
     maxContractYears: int(rules.maxContractYears, 1, 10, 4),
     deadCapPct: int(rules.deadCapPct, 0, 100, 50),

@@ -1033,12 +1033,13 @@ export async function clearTaxi(leagueId: string, playerIds: string[]) {
  */
 export async function setTaxi(leagueId: string, teamId: string, playerId: string, on: boolean, opts: { replacing?: string | undefined } = {}) {
   const db = await admin();
-  const { rules } = await assertDynasty(leagueId);
+  const { rules, league: lgRow, season: lgSeason } = await assertDynasty(leagueId);
   if (!rules.taxiEnabled) throw new Error("Taxi squads are off in this league.");
-  if (rules.taxiLocksInSeason) {
-    const { data: lg } = await db.from("leagues").select("status").eq("id", leagueId).maybeSingle();
-    if (lg?.status === "in_season") throw new Error("Taxi squads are locked during the season.");
-  }
+  const inSeasonNow = lgRow?.status === "in_season";
+  if (rules.taxiLocksInSeason && inSeasonNow) throw new Error("Taxi squads are locked during the season.");
+  // The move limit and the no-return rule (taxi-moves.ts): checked before anything changes, saved after it goes through.
+  const moves = await import("./taxi-moves.server");
+  const asMove = (stash: string[], promote: string[]) => ({ season: lgSeason, teamId, inSeason: inSeasonNow, stash, promote });
   const lineup = await import("./lineup.server");
   const [{ data: roster }, { data: taxiRows }] = await Promise.all([
     db.from("roster_spots").select("player_id").eq("league_id", leagueId).eq("team_id", teamId),
@@ -1059,8 +1060,11 @@ export async function setTaxi(leagueId: string, teamId: string, playerId: string
       const active = owned.size - taxi.length;
       if (active >= limit) throw new Error("Your roster is full — drop or trade someone before promoting him.");
     }
+    const promoting = taxi.some((t) => t.player_id === playerId);
+    if (promoting) await moves.taxiGate(leagueId, rules, asMove([], [playerId]));
     await db.from("taxi_spots").delete().eq("league_id", leagueId).eq("player_id", playerId);
     lineup.forgetTaxi(leagueId);
+    if (promoting) await moves.taxiRecord(leagueId, rules, asMove([], [playerId]));
     await lineup.seatNewPlayers(leagueId, [teamId]).catch(() => null);
     return { on: false };
   }
@@ -1091,9 +1095,12 @@ export async function setTaxi(leagueId: string, teamId: string, playerId: string
     }
   }
 
+  const thisMove = asMove([playerId], swapping ? [opts.replacing!] : []);
+  await moves.taxiGate(leagueId, rules, thisMove);
   await db.from("taxi_spots").insert({ league_id: leagueId, team_id: teamId, player_id: playerId });
   if (swapping) await db.from("taxi_spots").delete().eq("league_id", leagueId).eq("team_id", teamId).eq("player_id", opts.replacing!);
   lineup.forgetTaxi(leagueId);
+  await moves.taxiRecord(leagueId, rules, thisMove);
   await lineup.releaseFromLineups(leagueId, [playerId], teamId);
   // The promoted player takes the freed roster spot on the bench.
   if (swapping) await lineup.seatNewPlayers(leagueId, [teamId]).catch(() => null);
@@ -1384,7 +1391,7 @@ export interface TaxiBoardPlayer {
 export async function taxiBoard(leagueId: string, teamId: string) {
   const db = await admin();
   const meta = await leagueMeta(leagueId);
-  const off = { enabled: false as const, size: 0, maxYears: 0, taxi: [] as TaxiBoardPlayer[], candidates: [] as TaxiBoardPlayer[], closed: null as string | null };
+  const off = { enabled: false as const, size: 0, maxYears: 0, taxi: [] as TaxiBoardPlayer[], candidates: [] as TaxiBoardPlayer[], closed: null as string | null, movesNote: null as string | null, outOfMoves: false, cantReturn: [] as string[] };
   if (!isDynastyFormat(meta.format) || !meta.rules.taxiEnabled) return off;
   const rules = meta.rules;
   const lineup = await import("./lineup.server");
@@ -1462,7 +1469,21 @@ export async function taxiBoard(leagueId: string, teamId: string) {
   else if (rules.taxiDeadlineWeek > 0 && inSeason && now.week > rules.taxiDeadlineWeek && (await getSeasonStage(leagueId).catch(() => "in_season")) === "in_season") {
     closed = `The deadline to stash players was Week ${rules.taxiDeadlineWeek}. You can still promote.`;
   }
-  return { enabled: true as const, size: rules.taxiSize, maxYears: rules.taxiMaxYears, taxi, candidates, closed };
+  // Move limit and no-return (taxi-moves.ts). Out of moves closes the squad both ways (the
+  // screen also turns Promote off); players who already came off this team's taxi are listed
+  // so the screens can say why they can't go back.
+  const status = await (await import("./taxi-moves.server")).taxiMoveStatus(leagueId, rules, meta.season, teamId, inSeason).catch(() => ({ line: null as string | null, left: null as number | null, blocked: [] as string[] }));
+  const outOfMoves = !closed && status.left === 0;
+  return {
+    enabled: true as const, size: rules.taxiSize, maxYears: rules.taxiMaxYears, taxi, candidates,
+    closed: outOfMoves ? status.line : closed,
+    /** "2 of 3 taxi moves left this season", or null when there is no limit or the squad is closed. */
+    movesNote: closed || outOfMoves ? null : status.line,
+    /** True when the team has no in-season taxi moves left: nothing can go on or come off. */
+    outOfMoves,
+    /** Player ids that came off this team's taxi and can't go back (no-return rule). */
+    cantReturn: status.blocked,
+  };
 }
 
 export async function saveContract(opts: {

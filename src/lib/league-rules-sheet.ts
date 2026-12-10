@@ -318,7 +318,8 @@ export function buildRulesSheet(input: RulesInput): RulesSheet {
               { label: "Taxi squad", value: `${d.taxiSize} spot${d.taxiSize === 1 ? "" : "s"}`, note: "Don't count toward the roster; taxi players can't start" },
               { label: "Taxi eligibility", value: d.taxiMaxYears <= 1 ? "Rookies only" : d.taxiMaxYears === 2 ? "1st & 2nd-year players" : `First ${d.taxiMaxYears} seasons` },
               ...(d.taxiDeadlineWeek ? [{ label: "Taxi stash deadline", value: `After Week ${d.taxiDeadlineWeek}` }] : []),
-              ...(d.taxiLocksInSeason ? [{ label: "Taxi in season", value: "Locked until the season ends" }] : []),
+              ...(d.taxiLocksInSeason ? [{ label: "Taxi in season", value: "Locked until the season ends" }] : d.taxiMovesPerSeason > 0 ? [{ label: "Taxi in season", value: `${d.taxiMovesPerSeason} move${d.taxiMovesPerSeason === 1 ? "" : "s"} per team`, note: "A swap counts as one; the offseason is free" }] : []),
+              ...(d.taxiNoReturn ? [{ label: "Back to taxi", value: "Not allowed", note: "A player moved up can't go back on that team's taxi" }] : []),
             ]
           : [{ label: "Taxi squad", value: "Off" }]),
         ...(d.contractsEnabled

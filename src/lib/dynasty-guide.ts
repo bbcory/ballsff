@@ -20,7 +20,7 @@ const ORDER: Record<string, string> = {
   manual: "The commissioner sets the order.",
 };
 
-export function dynastyGuide(r: Pick<DynastyRules, "rookieRounds" | "rookieSecondsPerPick" | "orderRule" | "pickYears" | "taxiEnabled" | "taxiSize" | "taxiMaxYears" | "taxiLocksInSeason"> & { taxiDeadlineWeek?: number }): GuidePage[] {
+export function dynastyGuide(r: Pick<DynastyRules, "rookieRounds" | "rookieSecondsPerPick" | "orderRule" | "pickYears" | "taxiEnabled" | "taxiSize" | "taxiMaxYears" | "taxiLocksInSeason"> & { taxiDeadlineWeek?: number; taxiMovesPerSeason?: number; taxiNoReturn?: boolean }): GuidePage[] {
   const yearsWord = r.taxiMaxYears <= 1 ? "rookies" : `players in their first ${r.taxiMaxYears} seasons`;
   return [
     {
@@ -73,6 +73,8 @@ export function dynastyGuide(r: Pick<DynastyRules, "rookieRounds" | "rookieSecon
               : r.taxiDeadlineWeek
                 ? `You can stash players through Week ${r.taxiDeadlineWeek}; promoting is allowed anytime.`
                 : "You can stash or promote anytime.",
+            ...(!r.taxiLocksInSeason && (r.taxiMovesPerSeason ?? 0) > 0 ? [`Each team gets ${r.taxiMovesPerSeason} taxi move${r.taxiMovesPerSeason === 1 ? "" : "s"} during the season. One player going on or coming off is a move, and a swap counts as one. The offseason is free.`] : []),
+            ...(r.taxiNoReturn ? ["A player you move up from taxi can't go back on your taxi squad."] : []),
           ],
         }
       : {

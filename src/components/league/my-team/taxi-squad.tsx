@@ -209,6 +209,7 @@ export function TaxiSheet({
         </SheetHeader>
 
         {mine && board.closed ? <p className="mx-4 mt-3 rounded-xl bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">{board.closed}</p> : null}
+        {mine && board.movesNote ? <p className="mx-4 mt-3 rounded-xl border border-dynasty/40 bg-dynasty/10 px-3 py-2 text-[11px] font-semibold text-foreground">{board.movesNote}</p> : null}
 
         <div className="mt-3 px-4">
           {board.taxi.length === 0 ? (
@@ -219,7 +220,7 @@ export function TaxiSheet({
                 <PlayerCard key={p.playerId} p={p} open={detail === p.playerId} onToggle={() => setDetail(detail === p.playerId ? null : p.playerId)}>
                   {mine ? (
                     <div className="grid grid-cols-2 gap-2">
-                      <Button size="sm" variant="outline" className="h-9 text-xs" disabled={moves.busy} onClick={() => void moves.promote(p.playerId, p.name)}><ArrowUp className="mr-1 h-3.5 w-3.5" />Promote</Button>
+                      <Button size="sm" variant="outline" className="h-9 text-xs" disabled={moves.busy || board.outOfMoves} onClick={() => void moves.promote(p.playerId, p.name)}><ArrowUp className="mr-1 h-3.5 w-3.5" />Promote</Button>
                       <Button size="sm" variant={swapFor === p.playerId ? "default" : "outline"} className="h-9 text-xs" disabled={moves.busy || Boolean(board.closed) || board.candidates.length === 0} onClick={() => setSwapFor(swapFor === p.playerId ? null : p.playerId)}>
                         <ArrowLeftRight className="mr-1 h-3.5 w-3.5" />{swapFor === p.playerId ? "Cancel swap" : "Swap"}
                       </Button>
@@ -239,7 +240,9 @@ export function TaxiSheet({
             <ul className="overflow-hidden rounded-xl border border-border">
               {board.candidates.map((p) => (
                 <PlayerCard key={p.playerId} p={p} open={detail === p.playerId} onToggle={() => setDetail(detail === p.playerId ? null : p.playerId)}>
-                  {up ? (
+                  {(board.cantReturn ?? []).includes(p.playerId) ? (
+                    <p className="rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">He already came off your taxi squad. In this league he can't go back on it.</p>
+                  ) : up ? (
                     <Button size="sm" className="h-9 w-full text-xs" disabled={moves.busy} onClick={async () => { if (await moves.swap(up.playerId, up.name, p.playerId, p.name)) setSwapFor(null); }}>
                       <ArrowLeftRight className="mr-1 h-3.5 w-3.5" />Swap: {p.name} down, {up.name} up
                     </Button>

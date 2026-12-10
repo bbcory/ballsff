@@ -84,6 +84,11 @@ async function loadTeam(leagueId: string, teamId: string, extraIds: string[]) {
     else if (r.taxiDeadlineWeek > 0 && inSeason && (await dyn.getSeasonStage(leagueId)) === "in_season" && week > r.taxiDeadlineWeek) {
       closedReason = `The taxi squad deadline was Week ${r.taxiDeadlineWeek} — new players can't be stashed until the offseason.`;
     }
+    // Out of in-season taxi moves (taxi-moves.ts): the sheet says so up front instead of failing at the end.
+    if (!closedReason && r.taxiEnabled && r.taxiMovesPerSeason > 0 && inSeason) {
+      const st = await (await import("./taxi-moves.server")).taxiMoveStatus(leagueId, r, dynMeta.season, teamId, true).catch(() => null);
+      if (st?.left === 0) closedReason = st.line;
+    }
     taxi = { enabled: r.taxiEnabled, size: r.taxiSize, maxYears: r.taxiMaxYears, closedReason };
   }
 
@@ -138,6 +143,19 @@ async function assertFootball(leagueId: string) {
   if (isDailySport(data?.sport)) throw new Error("Bundled moves are football-only for now.");
 }
 
+/**
+ * The league's taxi move limit and no-return rule (taxi-moves.ts) for the stashes in a bundle.
+ * `check` throws the manager-facing reason; `record` saves the moves once they went through.
+ */
+async function taxiRules(leagueId: string, teamId: string, moves: BundleMoves) {
+  const stash = [...moves.toTaxi, ...(moves.add?.to === "taxi" ? [moves.add.playerId] : [])];
+  if (!stash.length) return { check: async () => {}, record: async () => {} };
+  const [dyn, tm] = await Promise.all([import("./dynasty.server"), import("./taxi-moves.server")]);
+  const meta = await dyn.assertDynasty(leagueId);
+  const move = { season: meta.season, teamId, inSeason: meta.league?.status === "in_season", stash, promote: [] as string[] };
+  return { check: () => tm.taxiGate(leagueId, meta.rules, move), record: () => tm.taxiRecord(leagueId, meta.rules, move) };
+}
+
 /** The phone's sheet data: the roster with spots, the rules, and the player being added. */
 export async function rosterMoveOptions(leagueId: string, teamId: string, addPlayerId?: string | null) {
   await assertFootball(leagueId);
@@ -170,6 +188,7 @@ export async function checkRosterBundle(req: BundleRequest) {
   // Claims run after games, so today's game locks don't count yet (they're checked again when the claim runs).
   const plan = planBundle(loaded.roster.map((p) => ({ ...p, locked: false })), loaded.rules, moves);
   if (!plan.ok) throw new Error(plan.error);
+  await (await taxiRules(req.leagueId, req.teamId, moves)).check();
   return plan;
 }
 
@@ -189,6 +208,9 @@ export async function runRosterBundle(req: BundleRequest & { viaWaiver?: boolean
 
   if (moves.toIr.length && (loaded.lineupStatus === "locked" || loaded.lineupStatus === "final")) throw new Error("This week's lineup is locked, so nobody can move to IR right now.");
   if (moves.add) await tx.assertCanAdd({ leagueId: req.leagueId, teamId: req.teamId, playerId: moves.add.playerId, week: loaded.week, viaWaiver: req.viaWaiver });
+  // Taxi move limit / no-return: refused before anything is written.
+  const taxiRule = await taxiRules(req.leagueId, req.teamId, moves);
+  await taxiRule.check();
 
   const nameOf = new Map(loaded.roster.map((p) => [p.id, p.name]));
   const addId = moves.add?.playerId ?? null;
@@ -227,6 +249,7 @@ export async function runRosterBundle(req: BundleRequest & { viaWaiver?: boolean
       if (error) throw new Error("Couldn't update your taxi squad.");
       taxiInserted.push(pid);
     }
+    if (taxiInserted.length) await taxiRule.record();
   } catch (err) {
     if (taxiInserted.length) await db.from("taxi_spots").delete().eq("league_id", req.leagueId).in("player_id", taxiInserted).then(() => null, () => null);
     if (addId) await db.from("roster_spots").delete().eq("league_id", req.leagueId).eq("team_id", req.teamId).eq("player_id", addId).then(() => null, () => null);
