@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dynastyTimeline, formScore, gradeFor, readTimeline, redraftTimelines, type WeekPoints } from "../src/lib/value-timeline";
+import { dynastyLine, dynastyTimeline, formScore, gradeFor, packRedraft, readTimeline, redraftTier, redraftTimelines, unpackRedraft, type WeekPoints } from "../src/lib/value-timeline";
 
 describe("form score", () => {
   it("is empty before his first game", () => expect(formScore([{ week: 3, pts: 20 }], 2)).toBeNull());
@@ -20,12 +20,15 @@ describe("form score", () => {
 });
 
 describe("grade", () => {
-  it("25 at the last startable player, 99 at the top, 1 at nothing", () => {
-    expect(gradeFor(10, 10, 12)).toBe(25);
+  it("55 at the last startable player, 99 at the top, 1 at nothing", () => {
+    expect(gradeFor(10, 10, 12)).toBe(55);
     expect(gradeFor(22, 10, 12)).toBe(99);
     expect(gradeFor(0, 10, 12)).toBe(1);
-    expect(gradeFor(16, 10, 12)).toBeGreaterThan(50);
-    expect(gradeFor(5, 10, 12)).toBe(13);
+    expect(gradeFor(16, 10, 12)).toBe(84);
+    expect(gradeFor(5, 10, 12)).toBe(24);
+    expect(redraftTier(84)).toBe("Every-week starter");
+    expect(redraftTier(55)).toBe("Fringe starter");
+    expect(redraftTier(24)).toBe("Waiver wire");
   });
 });
 
@@ -64,5 +67,43 @@ describe("dynasty timeline and the headline read", () => {
     expect(r).toEqual({ now: 75, start: 70, change: 5, high: { week: 3, grade: 80 }, low: { week: 5, grade: 60 }, last4: 3 });
     expect(readTimeline([])).toBeNull();
     expect(readTimeline([{ week: 1, grade: 50 }])!.last4).toBeNull();
+  });
+});
+
+describe("dynasty line", () => {
+  const market = [{ week: 11, grade: 80 }, { week: 12, grade: 80 }, { week: 13, grade: 81 }, { week: 14, grade: 81 }];
+  it("covers the whole season and marks the weeks before the market was saved", () => {
+    const line = dynastyLine(market, [], 14);
+    expect(line.map((p) => p.week)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    expect(line.filter((p) => p.est).map((p) => p.week)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(line[0]!.grade).toBe(80);
+  });
+  it("a breakout moves a flat market, within the cap", () => {
+    const flat = market.map((p) => ({ ...p, grade: 80 }));
+    const redraft = [9, 10, 11, 12, 13, 14].map((week, i) => ({ week, grade: [50, 50, 52, 62, 72, 95][i]! }));
+    const line = dynastyLine(flat, redraft, 14);
+    const at = (w: number) => line.find((p) => p.week === w)!;
+    expect(at(11).grade).toBe(80);
+    expect(at(12).grade).toBe(83);
+    expect(at(13).grade).toBe(86);
+    expect(at(14)).toEqual({ week: 14, grade: 88, market: 80, play: 8, est: false });
+    expect(at(9).play).toBe(-1);
+  });
+  it("a player who has not played just follows the market, and no market means no line", () => {
+    expect(dynastyLine(market, [], 14).every((p) => p.play === 0)).toBe(true);
+    expect(dynastyLine([], [{ week: 1, grade: 60 }], 14)).toEqual([]);
+  });
+  it("ignores the first two weeks of play when the market covers the full season", () => {
+    const full = Array.from({ length: 6 }, (_, i) => ({ week: i, grade: 70 }));
+    const line = dynastyLine(full, [{ week: 1, grade: 20 }, { week: 2, grade: 40 }, { week: 3, grade: 60 }, { week: 4, grade: 60 }, { week: 5, grade: 80 }], 5);
+    expect(line.map((p) => p.play)).toEqual([0, 0, 0, 0, 0, 6]);
+  });
+});
+
+describe("saved form", () => {
+  it("round-trips, including a week he did not play", () => {
+    const weeks = [{ week: 1, grade: 70, posRank: 9, pts: 18.4, games: 1, avg: 18.4 }, { week: 2, grade: 66, posRank: 12, pts: null, games: 1, avg: 18.4 }];
+    expect(unpackRedraft(packRedraft(weeks))).toEqual(weeks);
+    expect(unpackRedraft(undefined)).toEqual([]);
   });
 });

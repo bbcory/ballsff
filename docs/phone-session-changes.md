@@ -2981,3 +2981,9 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 ## Dec 10, 2026 — Player card: Value this season
 - A new card on every NFL skill player's card: value now (1 to 99), change since week 1 and over the last four weeks, season high and low, a line chart you can tap week by week, and an "Every week" table.
 - Dynasty | Redraft switch (Dynasty first in a dynasty league). Dynasty has a 1 QB / Superflex switch. Redraft shows his position rank and that week's points.
+
+## Dec 10, 2026 — Value this season, second pass (Cory's review)
+- Faster: finished weeks only, built once a week, saved per position, kept on the phone; a placeholder shows while it loads.
+- New scale: 55 = last startable player at the position, with a tier word and position rank beside the number.
+- Dynasty line now covers the whole season (weeks before Nov 17 are dashed estimates) and moves up to 8 points for how he is playing.
+- Controls: full-width Dynasty | Redraft switch, 1 QB / Superflex under it, drag across the chart or use arrows to read a week, "What the number means" and "Every week" buttons.

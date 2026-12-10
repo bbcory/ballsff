@@ -37,7 +37,7 @@ const ALLOW: string[][] = [
   ["engine", "recap-list"], ["engine", "draft-recap"], ["engine", "trade-news"], ["engine", "game-of-week"],
   ["engine", "scoreboard"], ["engine", "teamweek"], ["engine", "my-team-open"], ["engine", "my-matchup"], ["engine", "projection-moves"],
   // Dynasty HQ: shown from the phone at once on open, then checked with the server.
-  ["engine", "dynasty"], ["engine", "dynasty-rankings"], ["engine", "dynasty-report"], ["engine", "dynasty-forecast"], ["engine", "rookie-scouting"], ["engine", "scouting-hub"],
+  ["engine", "dynasty"], ["engine", "dynasty-rankings"], ["engine", "dynasty-report"], ["engine", "dynasty-forecast"], ["engine", "rookie-scouting"], ["engine", "scouting-hub"], ["engine", "value-timeline"],
   ["lab", "intel"], ["lab", "pool"], ["lab", "trending"], ["lab", "breakout-calls"], ["lab", "daily"],
   ["lab", "leagues"], ["lab", "league"],
   ["awards"], ["badges"], ["standings"], ["team-page"], ["team-roster"], ["team-stats"], ["player-page"],

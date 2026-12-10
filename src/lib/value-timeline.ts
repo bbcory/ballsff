@@ -6,11 +6,19 @@
  *            had done up to then: recent games count a little more than the season average,
  *            missed games pull it down, and it is measured against the last startable player
  *            at his position that week (so a QB and a WR can be compared).
- *   Dynasty  his long-term trade value: the dynasty market's number at the end of each week.
+ *   Dynasty  his long-term trade value: the dynasty market's number at the end of each week,
+ *            moved a few points by how he is playing (dynastyLine). The market alone barely
+ *            moves in-season, so a breakout showed as a flat line. Weeks from before the app
+ *            started saving the market (Nov 17, 2026) are an estimate and are marked as one.
+ *
+ * Scale (v2, Dec 10: "the value needs to make more sense"): 55 is the last startable player at
+ * his position, so the number reads like the rest of the app's 1-99 grades and the tier words
+ * (redraftTier) are true: 90+ elite, 78+ every-week starter, 65+ solid starter, 55+ fringe
+ * starter, 35+ bench, below that waiver wire.
  */
 
 export interface WeekPoints { playerId: string; week: number; pts: number }
-export interface RedraftWeek { week: number; grade: number; posRank: number; pts: number | null; games: number }
+export interface RedraftWeek { week: number; grade: number; posRank: number; pts: number | null; games: number; /** His points per game through this week. */ avg: number }
 
 /** Startable players per position in a standard 12-team league: the "replacement" line. */
 export const STARTABLE: Record<string, number> = { QB: 12, RB: 30, WR: 36, TE: 12 };
@@ -32,11 +40,24 @@ export function formScore(games: { week: number; pts: number }[], w: number): nu
   return score;
 }
 
-/** Score to the 1-99 scale: 25 is the last startable player, 99 the most valuable player that week. */
+/** The grade of the last startable player at a position. */
+export const REPLACEMENT_GRADE = 55;
+
+/** Score to the 1-99 scale: 55 is the last startable player, 99 the most valuable player that week. */
 export function gradeFor(score: number, replacement: number, topEdge: number): number {
   const edge = score - replacement;
-  if (edge <= 0) return Math.max(1, Math.round(1 + 24 * Math.max(0, score) / Math.max(1, replacement)));
-  return Math.min(99, Math.round(25 + 74 * Math.pow(Math.min(1, edge / Math.max(0.1, topEdge)), 0.7)));
+  if (edge <= 0) return Math.max(1, Math.round(REPLACEMENT_GRADE * Math.pow(Math.max(0, score) / Math.max(1, replacement), 1.2)));
+  return Math.min(99, Math.round(REPLACEMENT_GRADE + (99 - REPLACEMENT_GRADE) * Math.pow(Math.min(1, edge / Math.max(0.1, topEdge)), 0.6)));
+}
+
+/** Plain words for a redraft grade. */
+export function redraftTier(grade: number): string {
+  if (grade >= 90) return "Elite";
+  if (grade >= 78) return "Every-week starter";
+  if (grade >= 65) return "Solid starter";
+  if (grade >= REPLACEMENT_GRADE) return "Fringe starter";
+  if (grade >= 35) return "Bench";
+  return "Waiver wire";
 }
 
 /** Every player's redraft value for every week that has games. `pos` gives each player's position. */
@@ -50,20 +71,21 @@ export function redraftTimelines(rows: WeekPoints[], pos: Map<string, string>): 
   }
   const out = new Map<string, RedraftWeek[]>();
   for (let w = 1; w <= lastWeek; w++) {
-    const scored: { id: string; pos: string; score: number; games: number; pts: number | null }[] = [];
+    const scored: { id: string; pos: string; score: number; games: number; pts: number | null; avg: number }[] = [];
     for (const [id, games] of byPlayer) {
       const score = formScore(games, w);
       if (score == null) continue;
-      scored.push({ id, pos: pos.get(id)!, score, games: games.filter((g) => g.week <= w).length, pts: games.find((g) => g.week === w)?.pts ?? null });
+      const sofar = games.filter((g) => g.week <= w);
+      scored.push({ id, pos: pos.get(id)!, score, games: sofar.length, pts: games.find((g) => g.week === w)?.pts ?? null, avg: sofar.reduce((t, g) => t + g.pts, 0) / sofar.length });
     }
-    const edges: { id: string; score: number; repl: number; rank: number; games: number; pts: number | null }[] = [];
+    const edges: { id: string; score: number; repl: number; rank: number; games: number; pts: number | null; avg: number }[] = [];
     let topEdge = 0.1;
     for (const p of Object.keys(STARTABLE)) {
       const group = scored.filter((s) => s.pos === p).sort((a, b) => b.score - a.score);
       const repl = group[Math.min(group.length - 1, STARTABLE[p]!)]?.score ?? 0;
-      group.forEach((s, i) => { edges.push({ id: s.id, score: s.score, repl, rank: i + 1, games: s.games, pts: s.pts }); topEdge = Math.max(topEdge, s.score - repl); });
+      group.forEach((s, i) => { edges.push({ id: s.id, score: s.score, repl, rank: i + 1, games: s.games, pts: s.pts, avg: s.avg }); topEdge = Math.max(topEdge, s.score - repl); });
     }
-    for (const e of edges) (out.get(e.id) ?? out.set(e.id, []).get(e.id)!).push({ week: w, grade: gradeFor(e.score, e.repl, topEdge), posRank: e.rank, pts: e.pts == null ? null : r1(e.pts), games: e.games });
+    for (const e of edges) (out.get(e.id) ?? out.set(e.id, []).get(e.id)!).push({ week: w, grade: gradeFor(e.score, e.repl, topEdge), posRank: e.rank, pts: e.pts == null ? null : r1(e.pts), games: e.games, avg: r1(e.avg) });
   }
   return out;
 }
@@ -76,6 +98,38 @@ export function dynastyTimeline(days: { day: string; value: number; sf: number }
   for (const d of days) { const w = weekOf(d.day); const had = last.get(w); if (!had || d.day > had.day) last.set(w, d); }
   return [...last.entries()].sort((a, b) => a[0] - b[0]).map(([week, d]) => ({ week, grade: grade(d.value, false), sfGrade: grade(d.sf, true) }));
 }
+
+export interface DynastyPoint { week: number; grade: number; /** The market's grade that week (carried back for estimated weeks). */ market: number; /** Points added or taken for how he was playing. */ play: number; /** From before the app saved the market: an estimate. */ est: boolean }
+
+/** How much of a redraft-grade swing reaches the dynasty line, and the most it can move it. */
+export const PLAY_WEIGHT = 0.3, PLAY_CAP = 8;
+
+/**
+ * The dynasty line for the whole season: the market's grade each week plus a small move for how
+ * he is playing, measured from where his play stood when the market reading starts (never before
+ * week 3: one or two games is noise). Weeks before the first market reading carry that first
+ * reading back and are marked `est`.
+ */
+export function dynastyLine(market: { week: number; grade: number }[], redraft: { week: number; grade: number }[], lastWeek: number): DynastyPoint[] {
+  if (!market.length) return [];
+  const m = [...market].sort((a, b) => a.week - b.week), r = [...redraft].sort((a, b) => a.week - b.week);
+  const anchor = m[0]!.week, end = Math.max(lastWeek, m[m.length - 1]!.week);
+  const rAt = (w: number) => { let hit: number | null = null; for (const p of r) { if (p.week <= w) hit = p.grade; else break; } return hit; };
+  const baseWeek = Math.max(anchor, 3), base = rAt(baseWeek);
+  const out: DynastyPoint[] = [];
+  for (let w = Math.min(anchor, 1); w <= end; w++) {
+    let mk = m[0]!.grade; for (const p of m) { if (p.week <= w) mk = p.grade; else break; }
+    const now = rAt(w);
+    const play = base == null || now == null || w < 3 ? 0 : Math.max(-PLAY_CAP, Math.min(PLAY_CAP, Math.round(PLAY_WEIGHT * (now - base))));
+    out.push({ week: w, grade: Math.max(1, Math.min(99, mk + play)), market: mk, play, est: w < anchor });
+  }
+  return out;
+}
+
+/** Compact saved form of one position's redraft lines: player id to [week, grade, rank, points or -1, games, average] rows. */
+export type PackedRedraft = Record<string, number[][]>;
+export const packRedraft = (weeks: RedraftWeek[]): number[][] => weeks.map((p) => [p.week, p.grade, p.posRank, p.pts ?? -1, p.games, p.avg]);
+export const unpackRedraft = (rows: number[][] | undefined): RedraftWeek[] => (rows ?? []).map((a) => ({ week: a[0]!, grade: a[1]!, posRank: a[2]!, pts: a[3]! < 0 ? null : a[3]!, games: a[4]!, avg: a[5]! }));
 
 export interface TimelineRead { now: number; start: number; change: number; high: { week: number; grade: number }; low: { week: number; grade: number }; last4: number | null }
 
