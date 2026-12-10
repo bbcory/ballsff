@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { DynastyRankChip } from "@/components/dynasty/dynasty-rank-chip";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ValueTimelineCard } from "@/components/league/value-timeline";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { invalidateRosterMove, leagueBundleQuery, playerDetailQuery, removePlayerFromTeamWeekCache } from "@/lib/engine-queries";
@@ -359,6 +360,8 @@ export function PlayerCardSheet({
               ) : null}
 
             </div>
+
+            {sport === "nfl" && <ValueTimelineCard playerId={playerId} leagueId={leagueId} position={d.player.position} />}
 
             <Tabs defaultValue="news" className="mt-4">
               <TabsList className={`grid w-full ${qbTab ? "grid-cols-4" : "grid-cols-3"}`}>

@@ -2977,3 +2977,7 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 
 ## Dec 10, 2026 — Approve the week
 - Creator Studio, content calendar: a second button, "Approve the week", fills in, draws and approves every X post for the next 7 days in one go. Each then posts by itself at its own time. Posts about one day's games (last night, tonight, live, top pulls) are only done for today.
+
+## Dec 10, 2026 — Player card: Value this season
+- A new card on every NFL skill player's card: value now (1 to 99), change since week 1 and over the last four weeks, season high and low, a line chart you can tap week by week, and an "Every week" table.
+- Dynasty | Redraft switch (Dynasty first in a dynasty league). Dynasty has a 1 QB / Superflex switch. Redraft shows his position rank and that week's points.
