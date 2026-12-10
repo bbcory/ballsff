@@ -272,6 +272,8 @@ export interface PlayerRow {
   injury: string;
   headshot: string | null;
   rank: number;
+  /** His points per game in earlier weeks this season under this league's scoring (weeks he scored nothing are not counted as games). Absent before he has one. */
+  seasonAvg?: number;
   points: number;
   projected: number;
   /** Points already scored plus what is still expected from an unfinished game. */
@@ -445,6 +447,7 @@ export async function rosterWithPoints(leagueId: string, teamIds: string[], seas
           ? situational.liveProjected
           : projected;
 
+    const avgGames = (priorByPlayer.get(p.id) ?? []).filter((v) => v !== 0);
     const row: PlayerRow = {
       id: p.id,
       name: p.full_name,
@@ -453,6 +456,7 @@ export async function rosterWithPoints(leagueId: string, teamIds: string[], seas
       injury: p.injury_status ?? "",
       headshot: p.headshot_url,
       rank: p.ppr_rank ?? 9999,
+      ...(avgGames.length ? { seasonAvg: Math.round((avgGames.reduce((t, v) => t + v, 0) / avgGames.length) * 10) / 10 } : {}),
       points,
       projected,
       liveProjected,
