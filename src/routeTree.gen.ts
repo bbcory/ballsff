@@ -84,6 +84,7 @@ import { Route as LeagueRankingsRouteImport } from './routes/_league/rankings'
 import { Route as LeagueRecapRouteImport } from './routes/_league/recap'
 import { Route as LeagueRivalriesRouteImport } from './routes/_league/rivalries'
 import { Route as LeagueRosterRouteImport } from './routes/_league/roster'
+import { Route as LeagueRosterValueRouteImport } from './routes/_league/roster-value'
 import { Route as LeagueRulesRouteImport } from './routes/_league/rules'
 import { Route as LeagueSafetyRouteImport } from './routes/_league/safety'
 import { Route as LeagueScheduleRouteImport } from './routes/_league/schedule'
@@ -636,6 +637,11 @@ const LeagueRivalriesRoute = LeagueRivalriesRouteImport.update({
 const LeagueRosterRoute = LeagueRosterRouteImport.update({
   id: '/roster',
   path: '/roster',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueRosterValueRoute = LeagueRosterValueRouteImport.update({
+  id: '/roster-value',
+  path: '/roster-value',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueRulesRoute = LeagueRulesRouteImport.update({
@@ -1652,6 +1658,7 @@ export interface FileRoutesByFullPath {
   '/recap': typeof LeagueRecapRoute
   '/rivalries': typeof LeagueRivalriesRoute
   '/roster': typeof LeagueRosterRoute
+  '/roster-value': typeof LeagueRosterValueRoute
   '/rules': typeof LeagueRulesRoute
   '/safety': typeof LeagueSafetyRoute
   '/schedule': typeof LeagueScheduleRoute
@@ -1901,6 +1908,7 @@ export interface FileRoutesByTo {
   '/recap': typeof LeagueRecapRoute
   '/rivalries': typeof LeagueRivalriesRoute
   '/roster': typeof LeagueRosterRoute
+  '/roster-value': typeof LeagueRosterValueRoute
   '/rules': typeof LeagueRulesRoute
   '/safety': typeof LeagueSafetyRoute
   '/schedule': typeof LeagueScheduleRoute
@@ -2155,6 +2163,7 @@ export interface FileRoutesById {
   '/_league/recap': typeof LeagueRecapRoute
   '/_league/rivalries': typeof LeagueRivalriesRoute
   '/_league/roster': typeof LeagueRosterRoute
+  '/_league/roster-value': typeof LeagueRosterValueRoute
   '/_league/rules': typeof LeagueRulesRoute
   '/_league/safety': typeof LeagueSafetyRoute
   '/_league/schedule': typeof LeagueScheduleRoute
@@ -2412,6 +2421,7 @@ export interface FileRouteTypes {
     | '/recap'
     | '/rivalries'
     | '/roster'
+    | '/roster-value'
     | '/rules'
     | '/safety'
     | '/schedule'
@@ -2661,6 +2671,7 @@ export interface FileRouteTypes {
     | '/recap'
     | '/rivalries'
     | '/roster'
+    | '/roster-value'
     | '/rules'
     | '/safety'
     | '/schedule'
@@ -2914,6 +2925,7 @@ export interface FileRouteTypes {
     | '/_league/recap'
     | '/_league/rivalries'
     | '/_league/roster'
+    | '/_league/roster-value'
     | '/_league/rules'
     | '/_league/safety'
     | '/_league/schedule'
@@ -3729,6 +3741,13 @@ declare module '@tanstack/react-router' {
       path: '/roster'
       fullPath: '/roster'
       preLoaderRoute: typeof LeagueRosterRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/roster-value': {
+      id: '/_league/roster-value'
+      path: '/roster-value'
+      fullPath: '/roster-value'
+      preLoaderRoute: typeof LeagueRosterValueRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/rules': {
@@ -5051,6 +5070,7 @@ interface LeagueRouteRouteChildren {
   LeagueRecapRoute: typeof LeagueRecapRoute
   LeagueRivalriesRoute: typeof LeagueRivalriesRoute
   LeagueRosterRoute: typeof LeagueRosterRoute
+  LeagueRosterValueRoute: typeof LeagueRosterValueRoute
   LeagueRulesRoute: typeof LeagueRulesRoute
   LeagueSafetyRoute: typeof LeagueSafetyRoute
   LeagueScheduleRoute: typeof LeagueScheduleRoute
@@ -5144,6 +5164,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueRecapRoute: LeagueRecapRoute,
   LeagueRivalriesRoute: LeagueRivalriesRoute,
   LeagueRosterRoute: LeagueRosterRoute,
+  LeagueRosterValueRoute: LeagueRosterValueRoute,
   LeagueRulesRoute: LeagueRulesRoute,
   LeagueSafetyRoute: LeagueSafetyRoute,
   LeagueScheduleRoute: LeagueScheduleRoute,
