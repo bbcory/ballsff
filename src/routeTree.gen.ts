@@ -109,6 +109,7 @@ import { Route as GamesCareerRouteImport } from './routes/games.career'
 import { Route as GamesPlayRouteImport } from './routes/games.play'
 import { Route as GamesSpinRouteImport } from './routes/games.spin'
 import { Route as GamesTriviaRouteImport } from './routes/games.trivia'
+import { Route as LLeagueIdRouteImport } from './routes/l.$leagueId'
 import { Route as LabIndexRouteImport } from './routes/lab.index'
 import { Route as LabAskRouteImport } from './routes/lab.ask'
 import { Route as LabBoomBustRouteImport } from './routes/lab.boom-bust'
@@ -761,6 +762,11 @@ const GamesTriviaRoute = GamesTriviaRouteImport.update({
   id: '/trivia',
   path: '/trivia',
   getParentRoute: () => GamesRoute,
+} as any)
+const LLeagueIdRoute = LLeagueIdRouteImport.update({
+  id: '/l/$leagueId',
+  path: '/l/$leagueId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const LabIndexRoute = LabIndexRouteImport.update({
   id: '/',
@@ -1670,6 +1676,7 @@ export interface FileRoutesByFullPath {
   '/games/play': typeof GamesPlayRoute
   '/games/spin': typeof GamesSpinRoute
   '/games/trivia': typeof GamesTriviaRoute
+  '/l/$leagueId': typeof LLeagueIdRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -1917,6 +1924,7 @@ export interface FileRoutesByTo {
   '/games/play': typeof GamesPlayRoute
   '/games/spin': typeof GamesSpinRoute
   '/games/trivia': typeof GamesTriviaRoute
+  '/l/$leagueId': typeof LLeagueIdRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -2171,6 +2179,7 @@ export interface FileRoutesById {
   '/games/play': typeof GamesPlayRoute
   '/games/spin': typeof GamesSpinRoute
   '/games/trivia': typeof GamesTriviaRoute
+  '/l/$leagueId': typeof LLeagueIdRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -2427,6 +2436,7 @@ export interface FileRouteTypes {
     | '/games/play'
     | '/games/spin'
     | '/games/trivia'
+    | '/l/$leagueId'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -2674,6 +2684,7 @@ export interface FileRouteTypes {
     | '/games/play'
     | '/games/spin'
     | '/games/trivia'
+    | '/l/$leagueId'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -2927,6 +2938,7 @@ export interface FileRouteTypes {
     | '/games/play'
     | '/games/spin'
     | '/games/trivia'
+    | '/l/$leagueId'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -3117,6 +3129,7 @@ export interface RootRouteChildren {
   AdminCreatorRoute: typeof AdminCreatorRoute
   AwardsNightLeagueIdRoute: typeof AwardsNightLeagueIdRoute
   BracketsSlugRoute: typeof BracketsSlugRoute
+  LLeagueIdRoute: typeof LLeagueIdRoute
   LiveGameIdRoute: typeof LiveGameIdRoute
   LiveBbLeadersRoute: typeof LiveBbLeadersRoute
   LiveCompareRoute: typeof LiveCompareRoute
@@ -3892,6 +3905,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/games/trivia'
       preLoaderRoute: typeof GamesTriviaRouteImport
       parentRoute: typeof GamesRoute
+    }
+    '/l/$leagueId': {
+      id: '/l/$leagueId'
+      path: '/l/$leagueId'
+      fullPath: '/l/$leagueId'
+      preLoaderRoute: typeof LLeagueIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/lab/': {
       id: '/lab/'
@@ -5371,6 +5391,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminCreatorRoute: AdminCreatorRoute,
   AwardsNightLeagueIdRoute: AwardsNightLeagueIdRoute,
   BracketsSlugRoute: BracketsSlugRoute,
+  LLeagueIdRoute: LLeagueIdRoute,
   LiveGameIdRoute: LiveGameIdRoute,
   LiveBbLeadersRoute: LiveBbLeadersRoute,
   LiveCompareRoute: LiveCompareRoute,
