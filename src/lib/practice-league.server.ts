@@ -10,17 +10,18 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Db = { from: (t: string) => any };
+type Row = any;
 
-async function pages(db: Db, table: string, cols: string, leagueId: string): Promise<Record<string, any>[]> {
-  const out: Record<string, any>[] = [];
+async function pages(db: Db, table: string, cols: string, leagueId: string): Promise<Row[]> {
+  const out: Row[] = [];
   for (let from = 0; from < 20_000; from += 1000) {
     const { data } = await db.from(table).select(cols).eq("league_id", leagueId).range(from, from + 999);
-    out.push(...((data ?? []) as Record<string, any>[]));
+    out.push(...((data ?? []) as Row[]));
     if ((data ?? []).length < 1000) break;
   }
   return out;
 }
-async function insertAll(db: Db, table: string, rows: Record<string, any>[]) {
+async function insertAll(db: Db, table: string, rows: Row[]) {
   for (let i = 0; i < rows.length; i += 300) {
     const { error } = await db.from(table).insert(rows.slice(i, i + 300));
     if (error) throw new Error(`Couldn't copy ${table.replace(/_/g, " ")}.`);
@@ -52,7 +53,7 @@ export async function makePracticeLeague(leagueId: string, userId: string) {
     await db.from("league_members").insert({ league_id: newId, user_id: userId, role: "commissioner", status: "active" });
     const { data: settings } = await db.from("league_settings").select("*").eq("league_id", leagueId).maybeSingle();
     if (settings) {
-      const { id: _i, league_id: _l, updated_at: _u, created_at: _c, ...rest } = settings as Record<string, any>;
+      const { id: _i, league_id: _l, updated_at: _u, created_at: _c, ...rest } = settings as Row;
       await db.from("league_settings").insert({ league_id: newId, ...rest });
     }
 
@@ -64,8 +65,8 @@ export async function makePracticeLeague(leagueId: string, userId: string) {
     const team = new Map(teams.map((t) => [t.id as string, bySlot.get(t.draft_slot)!]));
     const T = (id: string | null | undefined) => (id ? team.get(id) ?? null : null);
 
-    const copy = async (table: string, cols: string, shape: (r: Record<string, any>) => Record<string, any> | null) => {
-      const rows = (await pages(db, table, cols, leagueId)).map(shape).filter(Boolean) as Record<string, any>[];
+    const copy = async (table: string, cols: string, shape: (r: Row) => Row | null) => {
+      const rows = (await pages(db, table, cols, leagueId)).map(shape).filter(Boolean) as Row[];
       if (rows.length) await insertAll(db, table, rows.map((r) => ({ league_id: newId, ...r })));
       return rows.length;
     };

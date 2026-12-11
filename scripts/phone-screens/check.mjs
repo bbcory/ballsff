@@ -23,6 +23,8 @@ for (const s of SCREENS) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e.message ?? e)));
+  const consoleErrors = [];
+  page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(m.text().slice(0, 200)); });
   let status = 0;
   try {
     const res = await page.goto(BASE + s.path, { waitUntil: "domcontentloaded", timeout: 45_000 });
@@ -36,7 +38,11 @@ for (const s of SCREENS) {
   const info = await page.evaluate(() => ({ text: document.body?.innerText?.trim().length ?? 0, wide: document.scrollingElement?.scrollWidth ?? 0 })).catch(() => ({ text: 0, wide: 0 }));
   await page.screenshot({ path: `phone-screens/${s.name}.png`, fullPage: true }).catch(() => null);
   if (status >= 400 || status === 0) problems.push(`${s.name}: the page answered ${status || "nothing"}`);
-  if (info.text < 20) problems.push(`${s.name}: the screen is blank`);
+  if (info.text < 20) {
+    problems.push(`${s.name}: the screen is blank`);
+    const html = await page.evaluate(() => document.body?.innerHTML?.slice(0, 600) ?? "").catch(() => "");
+    console.log(`  ended at ${page.url()}\n  console errors: ${consoleErrors.slice(0, 5).join(" | ") || "none"}\n  page starts: ${html.replace(/\s+/g, " ")}`);
+  }
   if (info.wide > WIDTH + 2) problems.push(`${s.name}: ${info.wide}px wide on a ${WIDTH}px phone (it scrolls sideways)`);
   for (const e of errors) problems.push(`${s.name}: error on the page: ${e.slice(0, 300)}`);
   console.log(`${s.name}: status ${status}, ${info.text} characters, ${info.wide}px wide, ${errors.length} errors`);
