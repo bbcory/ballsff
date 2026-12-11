@@ -40,6 +40,8 @@ export function leagueMenu(i: MenuInput): MenuSection[] {
     { key: "position-ranks", to: "/position-ranks", label: "Pos Ranks", hint: "Best group by position" },
     ...(i.isKnockout ? [] : [{ key: "rivalries", to: "/rivalries", label: "Rivalries", hint: "Head-to-head records and streaks" }]),
     ...(football ? [{ key: "war-room", to: "/war-room", label: "War Room", hint: "Live plays from your matchup's starters" }] : []),
+    // Dec 11, 2026: Cory looked for the roster value chart here, under Teams, so it has its own screen and entry.
+    ...(football && i.isDynasty ? [{ key: "roster-value", to: "/roster-value", label: "Roster Value", hint: "Every team's roster value by week, on one chart" }] : []),
   ];
   const moves: MenuItem[] = [
     { key: "waivers", to: "/waivers", label: "Waivers", hint: "Claims and players on waivers" },
