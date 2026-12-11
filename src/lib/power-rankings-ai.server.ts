@@ -635,7 +635,12 @@ async function writeWithGateway(prompt: string, retry?: { previous: Written; pro
 }
 
 async function writeOnce(prompt: string, retry?: { previous: Written; problems: string }) {
-  return (await writeWithClaude(prompt, retry)) ?? (await writeWithGateway(prompt, retry));
+  // Dec 11, 2026: no silent fallback to the Lovable AI gateway. When the Claude key is missing or over its
+  // monthly cap the write-up is skipped (the rankings themselves still post) instead of spending Lovable
+  // credits. Set AI_GATEWAY_FALLBACK=on in the secrets to bring the fallback back.
+  const claude = await writeWithClaude(prompt, retry);
+  if (claude || process.env["AI_GATEWAY_FALLBACK"] !== "on") return claude;
+  return writeWithGateway(prompt, retry);
 }
 
 function introProblems(intro: string, facts: NoteFacts[], league: unknown): string[] {

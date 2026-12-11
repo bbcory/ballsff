@@ -81,7 +81,8 @@ function buildAll(season: number, week: number, v: Variant): Promise<Record<Pos,
 async function redraftFor(season: number, week: number, pos: Pos, v: Variant): Promise<Saved> {
   const { durableFeed } = await import("./lab-cache.server");
   // Finished weeks don't change, and the key carries the week, so a copy is good for a day.
-  return durableFeed(keyOf(season, week, pos, v.key), 24 * 3_600_000, 8 * 86_400_000, async () => {
+  // The key carries the week and only finished weeks are read, so a copy never goes out of date: build it once (it reads a season of stats).
+  return durableFeed(keyOf(season, week, pos, v.key), 8 * 86_400_000, 9 * 86_400_000, async () => {
     const all = await buildAll(season, week, v);
     // The build covered every position: save the other three too so their first open is a quick read.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -141,7 +142,7 @@ export async function teamValueTimeline(leagueId: string) {
     import("./lineup.server"), import("@/integrations/supabase/client.server"), import("./value-timeline"), import("./season-week"), import("./league-settings"), import("./lab-cache.server"), import("./engine.server"),
   ]);
   const { season, week } = await currentWeek();
-  return durableFeed(`team-values:v4:${leagueId}:${season}:${week}`, 6 * 3_600_000, 3 * 86_400_000, async () => {
+  return durableFeed(`team-values:v5:${leagueId}:${season}:${week}`, 6 * 3_600_000, 3 * 86_400_000, async () => {
     const db = supabaseAdmin as unknown as { from: (t: string) => any };
     const [settings, { data: teams }, { data: spots }] = await Promise.all([
       getLeagueSettings(leagueId).catch(() => null),
@@ -154,10 +155,17 @@ export async function teamValueTimeline(leagueId: string) {
     const anchor = seasonAnchor(season).getTime();
     const since = new Date(anchor - 7 * 86_400_000).toISOString().slice(0, 10);
     // One value per player per week is all the chart needs: read each week's last few days, not every day.
+    // Only the days the chart draws: the first day values were saved, the last day of each week and today.
+    // (Reading every day for every rostered player was seven times the rows for the same picture.)
+    const { data: firstRow } = await db.from("dynasty_value_history").select("day").gte("day", since).order("day").limit(1);
+    const firstDay = String(firstRow?.[0]?.day ?? since);
+    const days = new Set<string>([firstDay, new Date().toISOString().slice(0, 10), new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)]);
+    for (let t = anchor + 7 * 86_400_000 - 86_400_000; t < Date.now(); t += 7 * 86_400_000) days.add(new Date(t).toISOString().slice(0, 10));
+    const dayList = [...days].filter((d) => d >= firstDay);
     const history: { playerId: string; week: number; value: number }[] = [];
     for (let i = 0; i < ids.length; i += 100) {
       for (let from = 0; from < 20_000; from += 1000) {
-        const { data } = await db.from("dynasty_value_history").select("player_id, day, value, sf_value").in("player_id", ids.slice(i, i + 100)).gte("day", since).order("day").range(from, from + 999);
+        const { data } = await db.from("dynasty_value_history").select("player_id, day, value, sf_value").in("player_id", ids.slice(i, i + 100)).in("day", dayList).order("day").range(from, from + 999);
         for (const h of (data ?? []) as { player_id: string; day: string; value: number; sf_value: number }[]) {
           const t = Date.parse(`${h.day}T17:00:00Z`);
           history.push({ playerId: h.player_id, week: t < anchor ? 0 : weekForDate(season, new Date(t)), value: Number(sf ? h.sf_value || h.value : h.value) || 0 });

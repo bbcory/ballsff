@@ -23,6 +23,9 @@ async function db() {
 const missing = (e: { message?: string; code?: string } | null | undefined) => Boolean(e && (e.code === "42P01" || e.code === "PGRST205" || /does not exist|schema cache/i.test(String(e.message ?? ""))));
 
 const ENRICH_EVERY_MS = 6 * 86_400_000;
+/** The college-page batch runs at most this often, whatever the job's own schedule is. */
+const ENRICH_FLOOR_MS = 3 * 3_600_000;
+const ENRICH_AT_KEY = "prospects:enrich-at";
 const DAILY_KEY = "prospects:daily";
 const HEAVY_KEY = "prospects:heavy";
 
@@ -97,9 +100,9 @@ export async function enrich(limit = 8): Promise<{ tried: number; saved: number 
   const pool: { id: string; sport: ProspectSport; athleteId: string | null; triedAt: string | null; statsAt: string | null; boardRank: number | null }[] = [];
   for (const sport of PROSPECT_SPORTS) {
     if (!COLLEGE_SPORT[sport as keyof typeof COLLEGE_SPORT]) continue;
-    const { data, error } = await conn.from("prospects").select("id, athlete_id, tried_at, stats_at, board_rank, info").eq("sport", sport).eq("draft_year", draftYear(sport)).eq("on_board", true).not("athlete_id", "is", null).order("tried_at", { ascending: true, nullsFirst: true }).limit(700);
+    const { data, error } = await conn.from("prospects").select("id, athlete_id, tried_at, stats_at, board_rank, pool_order:info->poolOrder").eq("sport", sport).eq("draft_year", draftYear(sport)).eq("on_board", true).not("athlete_id", "is", null).order("tried_at", { ascending: true, nullsFirst: true }).limit(700);
     if (error) continue;
-    for (const r of (data ?? []) as any[]) pool.push({ id: r.id, sport, athleteId: r.athlete_id, triedAt: r.tried_at, statsAt: r.stats_at, boardRank: r.board_rank ?? 1000 + (Number(r.info?.poolOrder) || 999) });
+    for (const r of (data ?? []) as any[]) pool.push({ id: r.id, sport, athleteId: r.athlete_id, triedAt: r.tried_at, statsAt: r.stats_at, boardRank: r.board_rank ?? 1000 + (Number(r.pool_order) || 999) });
   }
   const ids = refreshOrder(pool, Date.now(), ENRICH_EVERY_MS, limit);
   const pick = ids.map((id) => pool.find((p) => p.id === id)!);
@@ -281,7 +284,15 @@ export async function prospectsTick() {
     await refreshProspectCopies().catch(() => undefined);
     return { ready: true, daily, pool, pff };
   }
-  const enriched = await enrich();
+  // Dec 11, 2026 (database traffic was using up Cory's Lovable credits): this job is called every ten
+  // minutes around the clock, and each college-page batch read the whole board and then rebuilt every
+  // saved prospect copy. A player's page is only re-read every six days, so the batch now runs at most
+  // once every three hours with a batch twice the size: the same players stay just as fresh on about
+  // a tenth of the reads. Every other call returns after the two small checks above.
+  const { data: last } = await conn.from("lab_cache").select("built_at").eq("key", ENRICH_AT_KEY).maybeSingle();
+  if (last?.built_at && Date.now() - new Date(last.built_at).getTime() < ENRICH_FLOOR_MS) return { ready: true, daily, enrich: "waiting: runs every three hours" };
+  await conn.from("lab_cache").upsert({ key: ENRICH_AT_KEY, payload: {}, built_at: new Date().toISOString() }, { onConflict: "key" });
+  const enriched = await enrich(16);
   // Written reads cost AI credits, so they are NEVER written by this automatic job: only when the
   // site admin taps the button on Admin → Prospect data. (Until Dec 7, 2026 this wrote one every
   // ten minutes, retrying a failed player forever, and used up Cory's AI credits.)
