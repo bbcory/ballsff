@@ -3024,3 +3024,5 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 ## Dec 11, 2026 — Batch: votes that change settings, public league page
 - Rules > League votes: "Change a setting if it passes" picker; a passed vote changes the setting by itself.
 - Leagues > commissioner tools: "Public standings page" switch with a copyable link (bbsports.app/l/<league id>).
+- Leagues > commissioner tools: "Practice copy" (football dynasty/keeper).
+- GitHub: "Phone screens" check with pictures of the signed-out screens after every push.

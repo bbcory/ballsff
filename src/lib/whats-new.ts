@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Commissioners: league votes can now change a setting by themselves when they pass, you can turn on a public standings page to share, and dynasty leagues can make a private practice copy to rehearse the offseason",
   "Move your league over from Sleeper: in Create a league, enter your Sleeper username and pick the league. Settings, rosters, taxi squads and traded picks come with it",
   "Auto-sub: if your commissioner allows it, turn it on in My Team and a starter who is ruled out before kickoff is replaced by your best healthy bench player",
   "Dynasty contracts and a salary cap: turn it on in league settings. Every player gets a salary priced from his value, rookies get rookie deals, waiver bids become salaries, and in the offseason you re-sign, franchise-tag or let go of expiring players on the new Cap tab",

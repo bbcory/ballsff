@@ -27,7 +27,9 @@ for (const s of SCREENS) {
   try {
     const res = await page.goto(BASE + s.path, { waitUntil: "domcontentloaded", timeout: 45_000 });
     status = res?.status() ?? 0;
-    await page.waitForTimeout(3500);
+    // Wait for the screen to draw (the first screen opened is slow while the app starts up), then let it settle.
+    await page.waitForFunction(() => (document.body?.innerText?.trim().length ?? 0) >= 20, null, { timeout: 30_000 }).catch(() => null);
+    await page.waitForTimeout(2000);
   } catch (e) {
     errors.push(`did not load: ${e.message}`);
   }

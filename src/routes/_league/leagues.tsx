@@ -8,7 +8,7 @@ import { Plus, LogIn, Users, Shield, Settings2, Copy, Pencil, UserMinus, UserPlu
 import { ConfirmButton } from "@/components/league/confirm-button";
 import { myLeaguesQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import { useActiveLeague } from "@/lib/active-league";
-import { addBackRemovedMember, allowRemovedMember, assignTeamOwner, claimTeam, createLeague, deleteLeague, joinLeague, listRemovedMembers, removeLeagueMember, resetInviteCode, transferCommissioner } from "@/lib/engine.functions";
+import { addBackRemovedMember, allowRemovedMember, assignTeamOwner, claimTeam, createLeague, makePracticeLeague, deleteLeague, joinLeague, listRemovedMembers, removeLeagueMember, resetInviteCode, transferCommissioner } from "@/lib/engine.functions";
 import { useAuth } from "@/lib/auth";
 import { DEFAULT_SETTINGS, settingsForSport, scoringLabel, starterCount, withKnockoutDefaults, type LeagueSettings } from "@/lib/league-settings";
 import { FORMAT_LABELS } from "@/lib/dynasty";
@@ -323,7 +323,7 @@ function LeaguesPage() {
 
 /** Claim an open team, or (as commissioner) hand teams out to members. */
 function TeamsPanel() {
-  const { activeLeagueId, activeLeague, isCommish } = useActiveLeague();
+  const { activeLeagueId, activeLeague, isCommish, switchLeague } = useActiveLeague();
   const { user } = useAuth();
   const [editTeam, setEditTeam] = useState<EditableTeam | null>(null);
   const queryClient = useQueryClient();
@@ -414,6 +414,7 @@ function TeamsPanel() {
       {isCommish && <InviteAccessTools leagueId={activeLeagueId} inviteCode={activeLeague?.inviteCode} openTeams={teams.filter((t) => !t.ownerId).map((t) => ({ id: t.id, name: t.name }))} />}
       {isCommish && activeLeagueId && <OpenListingToggle leagueId={activeLeagueId} />}
       {isCommish && activeLeagueId && (activeLeague?.sport ?? "nfl") === "nfl" && <PublicPageToggle leagueId={activeLeagueId} />}
+      {isCommish && activeLeagueId && activeLeague?.isDynasty && (activeLeague?.sport ?? "nfl") === "nfl" && !activeLeague?.isTest && <PracticeCopy leagueId={activeLeagueId} onOpen={(id) => switchLeague(id)} />}
       {editTeam && activeLeagueId && (
         <TeamEditDialog
           leagueId={activeLeagueId}
@@ -717,6 +718,33 @@ function OpenListingToggle({ leagueId }: { leagueId: string }) {
       <p className="text-[11px] text-muted-foreground">List this league on Open leagues so people without a code can take an empty team. It only shows while you have empty teams.</p>
       <Input value={note ?? row.data.note} onChange={(e) => setNote(e.target.value.slice(0, 140))} placeholder="Short note (draft night, vibe, rules)" className="h-9" />
       <Button size="sm" variant={row.data.open ? "outline" : "default"} disabled={busy} onClick={() => void save(!row.data!.open)}>{row.data.open ? "Make private" : "List it"}</Button>
+    </section>
+  );
+}
+
+/** Commissioner: a private practice copy of the league to rehearse the offseason in (practice-league.server). */
+function PracticeCopy({ leagueId, onOpen }: { leagueId: string; onOpen: (id: string) => void }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const make = async () => {
+    if (!(await askConfirm({ title: "Make a practice copy?", description: "You get a private copy of this league as it stands now. You're the only one in it. End the season, run the rookie draft and roll over there to see what will happen, without touching the real league. A copy you made before is replaced.", confirmLabel: "Make the copy" }))) return;
+    setBusy(true);
+    try {
+      const r = await makePracticeLeague({ data: { leagueId } });
+      await qc.invalidateQueries({ queryKey: ["engine"] });
+      toast.success(`${r.name} is ready: ${r.teams} teams, ${r.players} players, ${r.picks} picks.`);
+      onOpen(r.leagueId);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't make the copy."); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="panel space-y-2 p-3">
+      <div className="flex items-center gap-2">
+        <Settings2 className="h-4 w-4 text-primary" />
+        <p className="flex-1 text-[13px] font-bold">Practice copy</p>
+      </div>
+      <p className="text-[11px] text-muted-foreground">Rehearse the offseason before it counts. A private copy of this league where you can end the season, run the rookie draft (empty teams pick on their own) and start the next season. Your league never sees it. Delete it like any league when you're done.</p>
+      <Button size="sm" disabled={busy} onClick={() => void make()}>{busy ? "Copying…" : "Make a practice copy"}</Button>
     </section>
   );
 }

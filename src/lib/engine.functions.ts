@@ -34,6 +34,16 @@ export const createLeague = createServerFn({ method: "POST" })
     return e.createLeague(context.userId, data.name, data.settings, { teamName: data.teamName ?? "", sport, scoringFormat });
   });
 
+/** Commissioner: a private practice copy of this league for rehearsing the offseason (practice-league.server). */
+export const makePracticeLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d?.leagueId ?? "").slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    if (role !== "commissioner") throw new Error("Only the commissioner can make a practice copy.");
+    return (await import("./practice-league.server")).makePracticeLeague(data.leagueId, context.userId);
+  });
+
 /** Move a whole league in from Sleeper (sleeper-import.server): settings, teams, rosters, taxi, FAAB and traded picks. */
 export const importSleeperLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
