@@ -133,7 +133,7 @@ export async function acquisitionsLeft(leagueId: string, teamId: string, week: n
  * Every check a football add has to pass (shared by addDropPlayer and bundled moves).
  * A waiver award or a waiver-claim preview (viaWaiver) skips the "on waivers" and game-lock checks.
  */
-export async function assertCanAdd(opts: { leagueId: string; teamId: string; playerId: string; week: number; byCommish?: boolean | undefined; viaWaiver?: boolean | undefined }) {
+export async function assertCanAdd(opts: { leagueId: string; teamId: string; playerId: string; week: number; byCommish?: boolean | undefined; viaWaiver?: boolean | undefined; /** Players leaving the team in the same move (for the healthy-IR lock). */ leaving?: (string | null | undefined)[] | undefined }) {
   const add = opts.playerId;
   const [w, eng, dyn] = await Promise.all([import("./waivers.server"), import("./engine.server"), import("./dynasty.server")]);
   const fa = opts.viaWaiver || opts.byCommish;
@@ -149,6 +149,7 @@ export async function assertCanAdd(opts: { leagueId: string; teamId: string; pla
         if (left !== null && left <= 0) throw new Error("You have used all of your adds for this week.");
       }),
       dyn.assertNotLockedRookie(opts.leagueId, add),
+      import("./ir-rules.server").then((m) => m.assertIrClear(opts.leagueId, opts.teamId, opts.leaving ?? [])),
     );
   }
   if (!fa) {
@@ -194,7 +195,7 @@ export async function addDropPlayer(opts: {
   if (drop && !dropRow) throw new Error("That player is no longer on your roster.");
 
   if (add) {
-    await assertCanAdd({ leagueId: opts.leagueId, teamId: opts.teamId, playerId: add, week, byCommish: opts.byCommish, viaWaiver: opts.viaWaiver });
+    await assertCanAdd({ leagueId: opts.leagueId, teamId: opts.teamId, playerId: add, week, byCommish: opts.byCommish, viaWaiver: opts.viaWaiver, leaving: [drop] });
     const limit = settings.slots.reduce((sum, sl) => sum + sl.count, 0);
     // Taxi-squad players don't use a roster spot.
     const active = (mineRes.data ?? []).filter((r) => !taxi.has(r.player_id) && r.player_id !== drop).length;

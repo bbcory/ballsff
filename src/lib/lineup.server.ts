@@ -940,6 +940,9 @@ export async function saveLineup(
   const position = new Map((spots ?? []).filter((r) => !taxi.has(r.player_id)).map((r) => [r.player_id, r.nfl_players?.position ?? ""]));
   const playerInfo = new Map((spots ?? []).map((r) => [r.player_id, r.nfl_players]));
 
+  // Who can go on IR is the league's choice (ir-rules.ts).
+  const [irRules, irSettings] = await Promise.all([import("./ir-rules"), import("./engine.server").then((m) => m.getLeagueSettings(leagueId)).catch(() => null)]);
+  const irRule = irSettings?.waivers.ir_rule;
   const seen = new Set<string>();
   for (const a of assignments) {
     const slot = slotType.get(a.slotId);
@@ -952,8 +955,9 @@ export async function saveLineup(
     if (!pos) throw new Error("You can only start players on your roster.");
     if (!slotAccepts(slot, pos)) throw new Error(`A ${pos} cannot start at ${slot}.`);
     const info = playerInfo.get(a.playerId);
-    if (slot === "IR" && !/^(IR|O|OUT|PUP|SUS|SUSPENDED)$/i.test(info?.injury_status ?? "")) {
-      throw new Error(`${info ? "That player" : "A healthy player"} is not eligible for IR.`);
+    // A player already on IR who got healthier may stay put; only moving someone onto IR is checked.
+    if (slot === "IR" && seatedNow.get(a.slotId) !== a.playerId && !irRules.irEligible(info?.injury_status, irRule)) {
+      throw new Error(`${info ? "That player" : "A healthy player"} isn't eligible for IR. In this league he has to be listed ${irRules.irRuleWords(irRule)}.`);
     }
     if (seen.has(a.playerId)) throw new Error("A player can only fill one spot.");
     seen.add(a.playerId);
@@ -1564,7 +1568,7 @@ export async function getStandings(leagueId: string) {
     db.from("schedule_matchups").select("week, home_team_id, away_team_id").eq("league_id", leagueId).lt("week", nowWeek).not("is_playoff", "is", true),
   ]);
   const rows = new Map(
-    (teams ?? []).map((t) => [t.id, { ...t, wins: 0, losses: 0, ties: 0, pointsFor: 0, pointsAgainst: 0 }]),
+    (teams ?? []).map((t) => [t.id, { ...t, wins: 0, losses: 0, ties: 0, pointsFor: 0, pointsAgainst: 0, medianWins: 0, medianLosses: 0, medianTies: 0 }]),
   );
 
   const { data: scores } = await db.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId);
@@ -1575,6 +1579,8 @@ export async function getStandings(leagueId: string) {
   const h2h = new Map<string, number>();
   const h2hKey = (a: string, b: string) => `${a}>${b}`;
 
+  // League median (standings-rules.ts): the scores of every team that played in a counted game, by week.
+  const playedByWeek = new Map<number, { id: string; pts: number }[]>();
   for (const g of games ?? []) {
     const h = rows.get(g.home_team_id);
     const a = rows.get(g.away_team_id);
@@ -1582,6 +1588,7 @@ export async function getStandings(leagueId: string) {
     const hs = scoreMap.get(scoreKey(g.home_team_id, g.week)) ?? 0;
     const as = scoreMap.get(scoreKey(g.away_team_id, g.week)) ?? 0;
     if (hs === 0 && as === 0) continue;
+    playedByWeek.set(g.week, [...(playedByWeek.get(g.week) ?? []), { id: h.id, pts: hs }, { id: a.id, pts: as }]);
     h.pointsFor += hs;
     h.pointsAgainst += as;
     a.pointsFor += as;
@@ -1605,8 +1612,18 @@ export async function getStandings(leagueId: string) {
     .select("schedule_json")
     .eq("league_id", leagueId)
     .maybeSingle();
-  const sched = (settingsRow?.schedule_json ?? {}) as { tiebreaker?: "points_for" | "head_to_head" | "points_against" };
+  const sched = (settingsRow?.schedule_json ?? {}) as { tiebreaker?: "points_for" | "head_to_head" | "points_against"; median_game?: boolean; points_wildcards?: number; playoff_teams?: number };
   const tiebreaker = sched.tiebreaker ?? "points_for";
+  const { medianResults, wildcardOrder, wildcardCount } = await import("./standings-rules");
+  const median = Boolean(sched.median_game);
+  if (median) {
+    for (const played of playedByWeek.values()) {
+      for (const [id, res] of medianResults(played)) {
+        const r = rows.get(id)!;
+        if (res === 1) { r.wins++; r.medianWins++; } else if (res === -1) { r.losses++; r.medianLosses++; } else { r.ties++; r.medianTies++; }
+      }
+    }
+  }
 
   const winPct = (r: { wins: number; losses: number; ties: number }) => {
     const played = r.wins + r.losses + r.ties;
@@ -1628,7 +1645,7 @@ export async function getStandings(leagueId: string) {
     }
   }
 
-  const standings = [...rows.values()]
+  const sorted = [...rows.values()]
     .map((r) => ({ ...r, pointsFor: round(r.pointsFor), pointsAgainst: round(r.pointsAgainst) }))
     .sort((x, y) => {
       const byRecord = winPct(y) - winPct(x);
@@ -1642,10 +1659,14 @@ export async function getStandings(leagueId: string) {
       }
       if (y.pointsFor !== x.pointsFor) return y.pointsFor - x.pointsFor;
       return x.name.localeCompare(y.name);
-    })
-    .map((r, i) => ({ ...r, seed: i + 1 }));
+    });
+  // Points wildcard (standings-rules.ts): the last playoff spots by points among teams that missed on record.
+  const field = Math.max(2, Math.floor(Number(sched.playoff_teams ?? 6)) || 6);
+  const wildcards = wildcardCount(sched.points_wildcards, field, sorted.length);
+  const { order, wildcardIds } = wildcardOrder(sorted, field, wildcards, (r) => r.pointsFor);
+  const standings = order.map((r, i) => ({ ...r, seed: i + 1, wildcard: wildcardIds.has(r.id) }));
 
-  return { season, week: nowWeek, tiebreaker, standings };
+  return { season, week: nowWeek, tiebreaker, standings, median, wildcards, field };
 }
 
 

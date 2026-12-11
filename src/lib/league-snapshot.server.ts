@@ -111,6 +111,9 @@ export async function leagueSnapshot(leagueId: string, userId: string, note?: st
       rules.push(`Scoring: ${scoringLabel(sc)} — ${sc.rec} per catch${sc.rec_te_bonus ? ` (+${sc.rec_te_bonus} for tight ends)` : ""}, passing TD ${sc.pass_td}, interception ${sc.pass_int}, rushing/receiving TD ${sc.rush_td}`);
       const weeks = regularWeeks(settings.schedule);
       rules.push(`Season: regular season weeks ${weeks[0]}–${weeks[weeks.length - 1]}, ${settings.schedule.playoff_teams} of ${settings.teamCount} make the playoffs${settings.schedule.playoff_weeks?.length ? ` (weeks ${settings.schedule.playoff_weeks.join(", ")})` : ""}, tiebreaker ${settings.schedule.tiebreaker.replace(/_/g, " ")}`);
+      { const { irRuleWords } = await import("./ir-rules"); rules.push(`IR: players have to be listed ${irRuleWords(settings.waivers.ir_rule)}${settings.waivers.ir_healthy_lock ? "; a team with a player on IR who no longer qualifies can't add players until he moves off" : ""}`); }
+      if (settings.schedule.median_game) rules.push("League median game: every week each team also plays the league median score (top half gets an extra win, bottom half an extra loss); records include it");
+      if ((settings.schedule.points_wildcards ?? 0) > 0) rules.push(`Points wildcard: the last ${settings.schedule.points_wildcards} playoff spot(s) go to the most points among teams that missed on record`);
     }
     if (dynasty) {
       const d = settings.dynasty;

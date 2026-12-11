@@ -116,8 +116,11 @@ function finish(opts: {
   regularWeeks: number;
   fieldSize: number;
   roto: boolean;
+  /** League median game and points wildcards (standings-rules.ts). */
+  median?: boolean;
+  wildcards?: number;
 }) {
-  const { base, games, scoreOf, last, week, regularWeeks, fieldSize, roto } = opts;
+  const { base, games, scoreOf, last, week, regularWeeks, fieldSize, roto, median, wildcards } = opts;
   const finished = Math.min(last, week - 1);
   const oddsTeams: OddsTeam[] = base.map((b) => {
     const weekly = new Map<number, number>();
@@ -128,7 +131,7 @@ function finish(opts: {
   const sched = scheduleMetrics({ ids: base.map((b) => b.id), games, scoreOf, ratingOf: (id) => models.get(id) ?? leagueAvg, last, week, regularWeeks });
   const proj = new Map<string, number>();
   if (!roto && games.length && week <= regularWeeks) {
-    const sim = simulateOdds({ teams: oddsTeams, games, currentWeek: finished + 1, regularWeeks, fieldSize, sims: 3000, seed: 20261111 });
+    const sim = simulateOdds({ teams: oddsTeams, games, currentWeek: finished + 1, regularWeeks, fieldSize, sims: 3000, seed: 20261111, median: Boolean(median), wildcards: wildcards ?? 0 });
     for (const t of sim.teams) proj.set(t.id, t.projWins + t.projLosses > 0 ? t.projWins / (t.projWins + t.projLosses) : 0.5);
   }
   const inputs: RankInput[] = base.map((b) => {
@@ -277,8 +280,9 @@ export async function gather(leagueId: string) {
   const allGames = (games ?? []).filter((g) => g.week >= firstWeek).map((g) => ({ week: g.week, a: g.home_team_id, b: g.away_team_id }));
   const regularWeeks = settings.schedule.regular_season_weeks;
   const fieldSize = settings.schedule.playoff_teams;
-  const { inputs, leagueAvg } = finish({ base, games: allGames, scoreOf, last, week, regularWeeks, fieldSize, roto: false });
-  return { season, week, last, inputs, leagueAvg, sportWord: "football", unit: "week", perUnit: "/wk", games: allGames, scoreOf, regularWeeks, fieldSize };
+  const median = Boolean(settings.schedule.median_game), wildcards = Number(settings.schedule.points_wildcards ?? 0) || 0;
+  const { inputs, leagueAvg } = finish({ base, games: allGames, scoreOf, last, week, regularWeeks, fieldSize, roto: false, median, wildcards });
+  return { season, week, last, inputs, leagueAvg, sportWord: "football", unit: "week", perUnit: "/wk", games: allGames, scoreOf, regularWeeks, fieldSize, median, wildcards };
 }
 
 /** Daily sports (basketball, hockey, baseball…): same model from the daily engine. */
@@ -330,8 +334,9 @@ async function gatherDaily(leagueId: string, sport: string) {
   const ds = await dailySettings(leagueId).catch(() => null);
   const { weeks: regularWeeks } = await h.getHoopsWeekInfo(leagueId);
   const fieldSize = ds?.schedule.playoff_teams ?? 6;
-  const { inputs, leagueAvg } = finish({ base, games, scoreOf, last, week, regularWeeks, fieldSize, roto });
-  return { season, week, last, inputs, leagueAvg, sportWord: word[sport] ?? sport, unit: "week", perUnit: "/wk", games, scoreOf, regularWeeks, fieldSize, roto };
+  const median = Boolean(ds?.schedule.median_game), wildcards = Number(ds?.schedule.points_wildcards ?? 0) || 0;
+  const { inputs, leagueAvg } = finish({ base, games, scoreOf, last, week, regularWeeks, fieldSize, roto, median, wildcards });
+  return { season, week, last, inputs, leagueAvg, sportWord: word[sport] ?? sport, unit: "week", perUnit: "/wk", games, scoreOf, regularWeeks, fieldSize, roto, median, wildcards };
 }
 
 type Gathered = Awaited<ReturnType<typeof gather>>;

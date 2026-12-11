@@ -3004,3 +3004,7 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - New switch "No going back to taxi": a player a team moves up can't go back on that team's taxi.
 - Taxi eligibility adds "First 3 yrs".
 - The taxi screen shows moves left, turns Promote off at zero, and says why a player can't go back. Rules page, dynasty guide and the AI league snapshot list the new rules.
+
+## Dec 11, 2026 — League median, points wildcard, IR rules
+- Season & playoffs: "League median game" switch and "Points wildcard" (last 1 or 2 playoff spots by points). Standings show combined records, "vs median" records and a WC badge; playoff odds, the bracket, the 1.01 race and the rookie order all follow. Matchup screen shows a live "League median" card.
+- Roster: "Who can go on IR" (IR only / Out or worse / Doubtful or worse / Any injury tag) and "Healthy players must leave IR" (blocks adds and claims until fixed). My Team warns when a player on IR no longer qualifies.

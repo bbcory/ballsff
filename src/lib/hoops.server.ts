@@ -1973,6 +1973,9 @@ export async function saveHoopsLineup(leagueId: string, userId: string, teamId: 
   // Previous lineup for lock checks.
   const roster = [...ros].map((id) => pool.get(id)).filter(Boolean) as HoopsPlayer[];
   const prev = (await lineupFor(conn, leagueId, teamId, day, b.slots, roster, null, b.sport)).lineup;
+  // The league's IR rule (ir-rules.ts), stored with the waiver settings.
+  const [{ irEligible }, { data: wRow }] = await Promise.all([import("./ir-rules"), conn.from("league_settings").select("waiver_json").eq("league_id", leagueId).maybeSingle()]);
+  const irRule = (wRow?.waiver_json as { ir_rule?: string } | null)?.ir_rule ?? "out";
   const seen = new Set<string>();
   for (const s of slots) {
     if (!s.playerId) continue;
@@ -1981,7 +1984,10 @@ export async function saveHoopsLineup(leagueId: string, userId: string, teamId: 
     seen.add(s.playerId);
     const p = pool.get(s.playerId);
     if (!p || !canFill(b.sport, s.slot, p.positions)) throw new Error(`${p?.name ?? "Player"} can't play ${s.slot}.`);
-    if (s.slot === "IR" && availabilityOf(p.injury) !== "out") throw new Error(`${p.name} isn't listed ${b.sport === "mlb" ? "on the IL" : "Out"} — only injured players can go on IR.`);
+    // The league's IR rule (ir-rules.ts). Daily sports have no separate IR list, so "IR only" means Out here.
+    if (s.slot === "IR" && !(prev.some((x) => x.playerId === s.playerId && x.slot === "IR")) && availabilityOf(p.injury) !== "out" && !irEligible(p.injury, irRule === "ir_only" ? "out" : irRule)) {
+      throw new Error(`${p.name} isn't listed ${b.sport === "mlb" ? "on the IL" : irRule === "doubtful" ? "Doubtful or Out" : irRule === "questionable" ? "with an injury" : "Out"} — only injured players can go on IR.`);
+    }
     const before = prev.find((x) => x.playerId === s.playerId);
     if (isLocked(s.playerId) && before && (before.slot !== s.slot)) throw new Error(lockedMsg(p.name));
   }

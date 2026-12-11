@@ -7,6 +7,7 @@ import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { askConfirm } from "@/components/confirm-host";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { irEligible } from "@/lib/ir-rules";
 import { AlertTriangle, ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Maximize2, Newspaper, Pencil, Plus, Settings, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -113,9 +114,6 @@ function slotAccepts(slot: string, position: string, sport: "nfl" | DailySport) 
   return nflSlotAccepts(slot, position);
 }
 
-function irEligible(injury: string) {
-  return /^(IR|O|OUT|PUP|SUS|SUSPENDED)$/i.test(injury);
-}
 
 function compactTime(iso: string) {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
@@ -435,7 +433,9 @@ function MyTeamPage() {
     if (!player) return true;
     if (playerLocked(player)) return false;
     if (!slotAccepts(destination, player.position, sport)) return false;
-    return destination !== "IR" || irEligible(player.injury);
+    // The league's IR rule (ir-rules.ts); basketball has no separate IR list, so "IR only" means Out there.
+    const rule = leagueRules.data?.settings?.waivers?.ir_rule;
+    return destination !== "IR" || irEligible(player.injury, sport !== "nfl" && sport !== "ncaaf" && rule === "ir_only" ? "out" : rule);
   }
 
   function applyBestLineup() {
@@ -569,6 +569,17 @@ function MyTeamPage() {
       return p ? [p] : [];
     }),
   ).filter((a) => a.tone !== "info").slice(0, 2);
+  // Players sitting on IR who no longer qualify under the league's rule (ir-rules.ts). With the
+  // healthy-IR lock on, the team can't add anyone until they move; without it this is just a heads-up.
+  const irRuleNow = leagueRules.data?.settings?.waivers?.ir_rule;
+  const irLock = Boolean(leagueRules.data?.settings?.waivers?.ir_healthy_lock) && sport === "nfl";
+  const healthyOnIrNow = sport === "nfl" ? ir.flatMap((s) => { const p = occupant(s.slotId); return p && !irEligible(p.injury, irRuleNow) ? [p] : []; }) : [];
+  if (healthyOnIrNow.length && teamId === myTeamId) {
+    const names = healthyOnIrNow.map((p) => p.name).join(", ");
+    alerts.unshift(irLock
+      ? { tone: "bad" as const, text: `${names} no longer ${healthyOnIrNow.length === 1 ? "qualifies" : "qualify"} for IR. Move ${healthyOnIrNow.length === 1 ? "him" : "them"} off IR before you can add players.` }
+      : { tone: "warn" as const, text: `${names} no longer ${healthyOnIrNow.length === 1 ? "qualifies" : "qualify"} for IR. ${healthyOnIrNow.length === 1 ? "He" : "They"} can stay, but can't be moved back on once moved off.` });
+  }
 
   const depthPositions = sport === "nba" ? ["G", "F", "C"] : sport === "nhl" ? ["F", "D", "G"] : sport === "mlb" ? ["IF", "OF", "SP", "RP"] : ["QB", "RB", "WR", "TE"];
   const depth = depthPositions.map((position) => {

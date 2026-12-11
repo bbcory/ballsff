@@ -6,7 +6,7 @@ export type WhatIfPick = { week: number; winner: string; loser: string };
 const cache = new Map<string, { at: number; value: Promise<unknown> }>();
 const baseCache = new Map<string, { at: number; value: Promise<OddsBase> }>();
 
-type OddsBase = { season: number; week: number; teams: OddsTeam[]; games: { week: number; a: string; b: string }[]; regularWeeks: number; fieldSize: number };
+type OddsBase = { season: number; week: number; teams: OddsTeam[]; games: { week: number; a: string; b: string }[]; regularWeeks: number; fieldSize: number; median: boolean; wildcards: number };
 
 async function loadBase(leagueId: string): Promise<OddsBase> {
   const { gather } = await import("./power-rankings-ai.server");
@@ -23,7 +23,7 @@ async function loadBase(leagueId: string): Promise<OddsBase> {
     }
     return { id: i.id, name: String(i.facts["team"] ?? "Team"), weekly, strength: i.strength };
   });
-  return { season: g.season, week: g.week, teams, games: g.games, regularWeeks: g.regularWeeks, fieldSize: g.fieldSize };
+  return { season: g.season, week: g.week, teams, games: g.games, regularWeeks: g.regularWeeks, fieldSize: g.fieldSize, median: Boolean(g.median), wildcards: Number(g.wildcards ?? 0) };
 }
 
 /** Inputs for the simulator, shared by the odds page and what-if runs (10 min per league). */
@@ -38,7 +38,7 @@ function oddsBase(leagueId: string): Promise<OddsBase> {
 
 async function build(leagueId: string) {
   const g = await oddsBase(leagueId);
-  const base = { teams: g.teams, games: g.games, regularWeeks: g.regularWeeks, fieldSize: g.fieldSize };
+  const base = { teams: g.teams, games: g.games, regularWeeks: g.regularWeeks, fieldSize: g.fieldSize, median: g.median, wildcards: g.wildcards };
   const now = simulateOdds({ ...base, currentWeek: g.week });
   // Last week's odds (same team levels, one fewer week of results) for the swing column.
   const prev = g.week > 1 ? simulateOdds({ ...base, currentWeek: g.week - 1, sims: 4000 }) : null;
@@ -71,7 +71,7 @@ export async function getWhatIfOdds(leagueId: string, picks: WhatIfPick[]) {
   const g = await oddsBase(leagueId);
   const real = new Set(g.games.filter((x) => x.week >= g.week && x.week <= g.regularWeeks).map((x) => `${x.week}|${[x.a, x.b].sort().join("|")}`));
   const forced = picks.filter((p) => real.has(`${p.week}|${[p.winner, p.loser].sort().join("|")}`));
-  const res = simulateOdds({ teams: g.teams, games: g.games, regularWeeks: g.regularWeeks, fieldSize: g.fieldSize, currentWeek: g.week, sims: 5000, forced });
+  const res = simulateOdds({ teams: g.teams, games: g.games, regularWeeks: g.regularWeeks, fieldSize: g.fieldSize, currentWeek: g.week, sims: 5000, forced, median: g.median, wildcards: g.wildcards });
   return { week: g.week, applied: forced.length, fieldSize: res.fieldSize, byes: res.byes, teams: res.teams.map(({ id, name, record, playoffPct, byePct, champPct, avgSeed, status, projWins, projLosses }) => ({ id, name, record, playoffPct, byePct, champPct, avgSeed, status, projWins, projLosses })) };
 }
 

@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/league/page-header";
 import { TeamLogo } from "@/components/league/identity";
 import { ManagerTag } from "@/components/account/manager-link";
 import { OddsChip } from "@/components/league/playoff-odds";
+import { standingsRulesLine } from "@/lib/standings-rules";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, leagueSettingsQuery, playoffOddsQuery, scheduleQuery, standingsQuery, weekInfoQuery } from "@/lib/engine-queries";
 import { gamesBack, teamForms, type Result } from "@/lib/standings-form";
@@ -45,6 +46,12 @@ type Row = {
   pointsFor: number;
   pointsAgainst?: number;
   roto?: { points: number };
+  /** League median results (standings-rules.ts); already inside wins/losses/ties. */
+  medianWins?: number;
+  medianLosses?: number;
+  medianTies?: number;
+  /** In the playoff field on points (points wildcard). */
+  wildcard?: boolean;
 };
 
 function FormDots({ results }: { results: Result[] }) {
@@ -78,13 +85,18 @@ function StandingsPage() {
   const back = useMemo(() => gamesBack(rows, roto ? 0 : field), [rows, field, roto]);
   const oddsById = new Map((odds.data?.teams ?? []).map((t) => [t.id, t.playoffPct]));
   const hasPa = rows.some((r) => typeof r.pointsAgainst === "number");
+  const sd = standings.data as { median?: boolean; wildcards?: number } | undefined;
+  const median = Boolean(sd?.median);
+  const wildcards = Number(sd?.wildcards ?? 0);
+  const rulesLine = standingsRulesLine(median, wildcards);
+  const rec = (w: number, l: number, t: number) => `${w}-${l}${t ? `-${t}` : ""}`;
 
   return (
     <div className="space-y-3">
       <PageHeader
         eyebrow={`Season${standings.data?.season ? ` ${standings.data.season}` : ""}`}
         title="Standings"
-        {...(roto ? { description: "Ranked by roto points across every category." } : field ? { description: `Top ${field} make the playoffs. Tiebreaker: ${String(standings.data?.tiebreaker ?? "points for").replace(/_/g, " ")}.` } : {})}
+        {...(roto ? { description: "Ranked by roto points across every category." } : field ? { description: `${wildcards > 0 ? `${field} make the playoffs: top ${field - wildcards} on record, then ${wildcards === 1 ? "1 wildcard" : `${wildcards} wildcards`} on points.` : `Top ${field} make the playoffs.`} Tiebreaker: ${String(standings.data?.tiebreaker ?? "points for").replace(/_/g, " ")}.${median ? " Records include a game against the league median every week." : ""}` } : {})}
         {...(rows.length
           ? {
               action: (
@@ -153,12 +165,13 @@ function StandingsPage() {
                     <span className="flex min-w-0 items-center gap-2">
                       <TeamLogo name={r.name} path={r.logo_url} size={28} />
                       <span className="min-w-0">
-                        <span className="block truncate text-[13px] font-semibold">{r.name}{mine ? <span className="ml-1 text-[10px] font-bold uppercase text-primary">You</span> : null}</span>
+                        <span className="block truncate text-[13px] font-semibold">{r.name}{r.wildcard ? <span className="ml-1 rounded bg-primary/15 px-1 py-px text-[9px] font-bold uppercase tracking-wide text-primary">WC</span> : null}{mine ? <span className="ml-1 text-[10px] font-bold uppercase text-primary">You</span> : null}</span>
                         <ManagerTag teamId={r.id} link={false} className="!text-[10px] !font-normal" />
                         <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                           {form?.streak ? <span className={form.streak.startsWith("W") ? "font-bold text-success" : form.streak.startsWith("L") ? "font-bold text-destructive" : ""}>{form.streak}</span> : null}
                           <FormDots results={form?.last5 ?? []} />
                           {hasPa && typeof r.pointsAgainst === "number" ? <span className="tabular-nums">PA {r.pointsAgainst.toFixed(1)}</span> : null}
+                          {median && typeof r.medianWins === "number" ? <span className="tabular-nums">vs median {rec(r.medianWins, r.medianLosses ?? 0, r.medianTies ?? 0)}</span> : null}
                         </span>
                       </span>
                     </span>
@@ -180,6 +193,12 @@ function StandingsPage() {
           </ol>
         </section>
       )}
+
+      {rulesLine && rows.length > 0 && !roto ? (
+        <p className="rounded-xl border border-border bg-surface-2/60 px-3 py-2 text-[11px] leading-snug text-muted-foreground">
+          {rulesLine}{wildcards > 0 ? " WC marks a team that's in on points." : ""}
+        </p>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-2">
         <Link to="/playoffs" className="panel flex min-h-12 items-center justify-center gap-1.5 text-xs font-semibold"><Trophy className="h-3.5 w-3.5 text-primary" />Playoff picture</Link>

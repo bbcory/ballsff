@@ -8,6 +8,7 @@
 import { FORMAT_LABELS, ORDER_RULE_LABELS, type LeagueFormat, type RookieOrderRule } from "./dynasty";
 import { draftTimeLabel } from "./draft-schedule";
 import { lateClockOf } from "./draft-rules";
+import { IR_RULE_OPTIONS, irRuleWords, normalizeIrRule } from "./ir-rules";
 import { isSuperflexSlots, minDraftRounds, type LeagueSettings, type ScoringRules, type SlotDef } from "./league-settings";
 
 export interface RulesRow {
@@ -189,6 +190,8 @@ export function buildRulesSheet(input: RulesInput): RulesSheet {
       { label: "Regular season", value: `Weeks ${Math.min(s.schedule.regular_season_weeks, Math.max(1, s.schedule.first_week ?? 1))}–${s.schedule.regular_season_weeks}`, ...((s.schedule.first_week ?? 1) > 1 ? { note: "Started mid-season: earlier weeks don't count" } : {}) },
       { label: "Playoffs", value: `${s.schedule.playoff_teams} teams · ${weeks(s.schedule.playoff_weeks)}` },
       ...(byes > 0 && s.schedule.playoff_teams > 1 ? [{ label: "First-round byes", value: `Top ${byes} seed${byes === 1 ? "" : "s"}` }] : []),
+      ...((s.schedule.points_wildcards ?? 0) > 0 ? [{ label: "Points wildcard", value: `Last ${s.schedule.points_wildcards === 1 ? "spot" : `${s.schedule.points_wildcards} spots`} by points`, note: "Most points among teams that missed on record; wildcards take the lowest seeds" }] : []),
+      ...(s.schedule.median_game ? [{ label: "League median game", value: "On", note: "Every week each team also plays the median score: top half wins, bottom half loses" }] : []),
       { label: "Tiebreaker", value: s.schedule.tiebreaker === "points_for" ? "Points scored" : s.schedule.tiebreaker === "head_to_head" ? "Head-to-head" : "Points against" },
       { label: "Lineups lock", value: s.schedule.best_ball ? "Best ball: top scorers start automatically" : lock },
       ...(s.schedule.rivalry?.enabled ? [{ label: "Rivalry week", value: `Week ${s.schedule.rivalry.week}` }] : []),
@@ -370,6 +373,8 @@ export function buildRulesSheet(input: RulesInput): RulesSheet {
       ...(w.type !== "none" ? [{ label: "Claims run", value: `Daily at ${time12(w.process_time || "06:00")}` }] : []),
       ...(w.type !== "none" ? [{ label: "Played players clear", value: `${DAY[w.clear_day ?? "wed"] ?? "Wed"} 6:00 AM` }] : []),
       { label: "Pickup limit", value: w.max_acquisitions_per_week ? `${w.max_acquisitions_per_week} a week` : "No limit" },
+      ...(ir > 0 ? [{ label: "IR eligibility", value: IR_RULE_OPTIONS.find((o) => o.value === normalizeIrRule(w.ir_rule))?.label ?? "Out or worse", note: `Players have to be listed ${irRuleWords(w.ir_rule)}` }] : []),
+      ...(ir > 0 && w.ir_healthy_lock ? [{ label: "Healthy players on IR", value: "Must move off", note: "No adds or claims until a player who no longer qualifies leaves IR" }] : []),
     ],
   });
 

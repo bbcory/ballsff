@@ -12,6 +12,7 @@ import {
 import { isDynastyFormat } from "@/lib/dynasty";
 import { ROOKIE_ORDER_OPTIONS } from "@/lib/rookie-order";
 import { taxiSeasonMode, withTaxiSeasonMode } from "@/lib/taxi-moves";
+import { IR_RULE_OPTIONS, normalizeIrRule } from "@/lib/ir-rules";
 import { ClockPicker, RoundsStepper } from "@/components/league/clock-picker";
 import { fromLocalInput, toLocalInput } from "@/lib/draft-schedule";
 import { clockPlanLabel, lateClockOf } from "@/lib/draft-rules";
@@ -305,6 +306,33 @@ export function LeagueSettingsForm({
             />
           </Row>
         ))}
+        {slotCount("IR") > 0 && (
+          <div className="mt-2 space-y-2 border-t border-border pt-3">
+            <div>
+              <p className="text-sm text-foreground">Who can go on IR</p>
+              <p className="text-[11px] text-muted-foreground">Players on IR don't use a bench spot. A player already on IR can stay there if his tag gets better.</p>
+            </div>
+            <div className="space-y-1.5">
+              {IR_RULE_OPTIONS.filter((o) => !basketball || o.value !== "ir_only").map((o) => {
+                const on = normalizeIrRule(value.waivers.ir_rule) === o.value || (basketball && o.value === "out" && value.waivers.ir_rule === "ir_only");
+                return (
+                  <button key={o.value} type="button" disabled={disabled} aria-pressed={on} onClick={() => set({ waivers: { ...value.waivers, ir_rule: o.value } })} className={`flex w-full items-start gap-2.5 rounded-xl border p-3 text-left transition-colors ${on ? "border-primary bg-primary/10" : "border-border bg-surface-2/60"}`}>
+                    <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${on ? "border-primary" : "border-border"}`}>{on && <span className="h-2 w-2 rounded-full bg-primary" />}</span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold">{o.label}</span>
+                      <span className="block text-[11px] leading-snug text-muted-foreground">{basketball && o.value === "out" ? "Players listed Out." : o.hint}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {!basketball && (
+              <Row label="Healthy players must leave IR" hint="When a player on IR no longer qualifies, his team can't add players or place claims until he's moved off IR or dropped. Trades and lineup moves still work.">
+                <Switch aria-label="Healthy players must leave IR" checked={Boolean(value.waivers.ir_healthy_lock)} onCheckedChange={(on) => set({ waivers: { ...value.waivers, ir_healthy_lock: on } })} />
+              </Row>
+            )}
+          </div>
+        )}
       </Section>
 
       {college ? <Section id="scoring" icon="🎯" title="College scoring">
@@ -640,6 +668,19 @@ export function LeagueSettingsForm({
             onChange={(e) => set({ schedule: { ...value.schedule, playoff_teams: num(e.target.value) } })}
           />
         </Row>
+        {!basketball && value.format !== "knockout" && (
+          <>
+            <Row label="Points wildcard" hint={(value.schedule.points_wildcards ?? 0) > 0 ? `The top ${Math.max(1, value.schedule.playoff_teams - (value.schedule.points_wildcards ?? 0))} on record make it, then the last ${(value.schedule.points_wildcards ?? 0) === 1 ? "spot goes" : `${value.schedule.points_wildcards} spots go`} to the most points among everyone else. Wildcards take the lowest seeds.` : "Every playoff spot is earned on record."}>
+              <select className={selectClass} aria-label="Points wildcard" value={Math.min(value.schedule.points_wildcards ?? 0, Math.max(0, value.schedule.playoff_teams - 1))} onChange={(e) => set({ schedule: { ...value.schedule, points_wildcards: Number(e.target.value) } })}>
+                <option value={0}>Off</option>
+                {[1, 2].filter((n) => n < value.schedule.playoff_teams).map((n) => <option key={n} value={n}>Last {n === 1 ? "spot" : `${n} spots`} by points</option>)}
+              </select>
+            </Row>
+            <Row label="League median game" hint="Every week each team also plays the league median: score in the top half for an extra win, bottom half for an extra loss. Rewards scoring, not just your matchup.">
+              <Switch aria-label="League median game" checked={Boolean(value.schedule.median_game)} onCheckedChange={(on) => set({ schedule: { ...value.schedule, median_game: on } })} />
+            </Row>
+          </>
+        )}
         <Row label="Standings tiebreaker">
           <select
             className={selectClass}

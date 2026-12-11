@@ -1254,7 +1254,9 @@ export async function pickRace(leagueId: string) {
   // Nothing to race for between seasons: the order is already set from last season's finish.
   if ((await getSeasonStage(leagueId).catch(() => "in_season")) !== "in_season") return { enabled: false as const };
   const lineup = await import("./lineup.server");
-  const [{ week, season }, { buildPickRace }] = await Promise.all([lineup.leagueNow(leagueId), import("./pick-race")]);
+  const [{ week, season }, { buildPickRace }, raceSettings] = await Promise.all([lineup.leagueNow(leagueId), import("./pick-race"), import("./engine.server").then((m) => m.getLeagueSettings(leagueId)).catch(() => null)]);
+  // League median and points wildcards, so the race's live record and playoff field match the standings.
+  const standingsRules = { median: Boolean(raceSettings?.schedule.median_game), wildcards: Number(raceSettings?.schedule.points_wildcards ?? 0) || 0 };
 
   // The exact season numbers (best possible lineup for every team, every week) take a while to add up the first
   // time, so they are never built while someone waits. A saved build is used as is; when there is none (or it is
@@ -1350,6 +1352,7 @@ export async function pickRace(leagueId: string) {
       lotteryWeight: settled.lotteryWeight,
       playoffRounds: settled.playoffWeeks.length,
       seed: seedFrom(`${leagueId}:${season}:${week}`),
+      ...standingsRules,
     });
   } catch {
     sim = null;
@@ -1366,6 +1369,7 @@ export async function pickRace(leagueId: string) {
     fixedOrder: decided ? settled.order : null,
     fixedPlayoffIds: decided ? settled.playoffIds : null,
     sim,
+    ...standingsRules,
   });
   return { enabled: true as const, ...race, week, decided, liveNow, syncedAt, building, classSeason: nextDraftClass(season, "in_season") };
 }

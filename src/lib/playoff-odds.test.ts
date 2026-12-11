@@ -44,3 +44,27 @@ describe("playoff odds", () => {
     expect(out.teams.filter((t) => t.playoffPct === 100).length).toBe(2);
   });
 });
+
+describe("league median and points wildcards", () => {
+  // Four teams, two weeks played. a beats b twice with tiny scores; c and d score big but d always loses to c.
+  const teams: OddsTeam[] = [
+    { id: "a", name: "A", weekly: new Map([[1, 60], [2, 60]]), strength: 60 },
+    { id: "b", name: "B", weekly: new Map([[1, 50], [2, 50]]), strength: 50 },
+    { id: "c", name: "C", weekly: new Map([[1, 140], [2, 140]]), strength: 140 },
+    { id: "d", name: "D", weekly: new Map([[1, 130], [2, 130]]), strength: 130 },
+  ];
+  const games = [1, 2].flatMap((week) => [{ week, a: "a", b: "b" }, { week, a: "c", b: "d" }]);
+  const run = (extra: { median?: boolean; wildcards?: number }) => simulateOdds({ teams, games, currentWeek: 3, regularWeeks: 2, fieldSize: 2, sims: 200, ...extra });
+  it("the median game adds a result every week to the record", () => {
+    const rec = (o: ReturnType<typeof run>, id: string) => o.teams.find((t) => t.id === id)!.record;
+    expect(rec(run({}), "a")).toBe("2-0");
+    expect(rec(run({ median: true }), "a")).toBe("2-2");
+    expect(rec(run({ median: true }), "d")).toBe("2-2");
+    expect(rec(run({ median: true }), "c")).toBe("4-0");
+  });
+  it("on record alone a and c get in; with a points wildcard d takes the last spot", () => {
+    const made = (o: ReturnType<typeof run>) => o.teams.filter((t) => t.playoffPct === 100).map((t) => t.id).sort();
+    expect(made(run({}))).toEqual(["a", "c"]);
+    expect(made(run({ wildcards: 1 }))).toEqual(["c", "d"]);
+  });
+});

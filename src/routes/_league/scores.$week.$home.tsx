@@ -23,6 +23,7 @@ import { useOpenPlayer } from "@/lib/player-sheet";
 import { TeamLogo } from "@/components/league/identity";
 import { WinBar } from "@/components/league/win-bar";
 import { PickRaceDuel } from "@/components/league/pick-race-duel";
+import { MedianLine } from "@/components/league/median-line";
 import { WinNeedStrip } from "@/components/league/win-need-strip";
 import { winChance } from "@/lib/win-probability";
 // The chart library only loads when someone opens the win history.
@@ -348,6 +349,7 @@ function MatchupDetail() {
         <PlayoffMatchBanner leagueId={activeLeagueId} week={week} homeId={home} myTeamId={myTeamId} />
       )}
       <PickRaceDuel leagueId={activeLeagueId} week={week} homeId={home} awayId={awayId} />
+      {!activeLeague?.isPlayoff ? <MedianLine leagueId={activeLeagueId} week={week} homeId={home} awayId={awayId} /> : null}
       <GamePager
         index={pager.index}
         total={pager.total}

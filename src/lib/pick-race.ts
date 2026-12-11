@@ -7,6 +7,7 @@
  * added so far, how the order moved since the week started, and (for teams holding a playoff spot) where they
  * would land in the race if they dropped out.
  */
+import { medianResults, wildcardOrder } from "./standings-rules";
 import { lotteryWeights, type RookieOrderRule } from "./dynasty";
 import { rookieOrder, toiletBowlFinish, type TeamTotals } from "./rookie-order";
 
@@ -20,6 +21,9 @@ export interface RaceNumbers { pf: number; maxPf: number; adjustedPf: number }
 export interface RaceLive { pf: number; best: number; projPf?: number; projBest?: number; left?: number }
 
 export interface PickRaceInput {
+  /** League median game and points wildcards (standings-rules.ts), so the live record and the field match the standings. */
+  median?: boolean;
+  wildcards?: number;
   rule: RookieOrderRule;
   /** Standings from finished weeks, best team first. */
   teams: RaceTeam[];
@@ -98,9 +102,18 @@ const BASIS: Record<RookieOrderRule, [string, string]> = {
 };
 
 /** Standings with this week's games counted as they stand right now, best team first. */
-export function provisionalStandings(teams: RaceTeam[], live: Record<string, RaceLive> | null, games: { home: string; away: string }[]): RaceTeam[] {
+export function provisionalStandings(teams: RaceTeam[], live: Record<string, RaceLive> | null, games: { home: string; away: string }[], opts: { median?: boolean | undefined } = {}): RaceTeam[] {
   if (!live) return teams;
   const rows = new Map(teams.map((t) => [t.id, { ...t }]));
+  // League median: this week's scores so far against this week's median so far.
+  if (opts.median) {
+    const played = games.flatMap((g) => ((live[g.home]?.pf ?? 0) === 0 && (live[g.away]?.pf ?? 0) === 0 ? [] : [{ id: g.home, pts: live[g.home]?.pf ?? 0 }, { id: g.away, pts: live[g.away]?.pf ?? 0 }]));
+    for (const [id, res] of medianResults(played)) {
+      const r = rows.get(id);
+      if (!r) continue;
+      if (res === 1) r.wins++; else if (res === -1) r.losses++; else r.ties++;
+    }
+  }
   for (const g of games) {
     const h = rows.get(g.home), a = rows.get(g.away);
     if (!h || !a) continue;
@@ -115,7 +128,8 @@ export function provisionalStandings(teams: RaceTeam[], live: Record<string, Rac
   return [...rows.values()].sort((x, y) => pct(y) - pct(x) || y.pointsFor - x.pointsFor || before.get(x.id)! - before.get(y.id)!);
 }
 
-function orderFor(rule: RookieOrderRule, standings: RaceTeam[], playoffTeams: number, totals: Record<string, RaceNumbers>, fixedPlayoffIds?: string[] | null) {
+function orderFor(rule: RookieOrderRule, standings0: RaceTeam[], playoffTeams: number, totals: Record<string, RaceNumbers>, fixedPlayoffIds?: string[] | null, wildcards = 0) {
+  const standings = wildcardOrder(standings0, playoffTeams, wildcards, (t) => t.pointsFor).order;
   const ids = standings.map((t) => t.id);
   const playoffIds = fixedPlayoffIds?.length ? fixedPlayoffIds : ids.slice(0, Math.max(0, playoffTeams));
   const map = new Map<string, TeamTotals>(Object.entries(totals).map(([id, t]) => [id, { ...t, shortWeeks: [], flags: [] }]));
@@ -138,11 +152,11 @@ export function buildPickRace(input: PickRaceInput): PickRace {
     const l = live?.[t.id];
     now[t.id] = l ? { pf: r1(f.pf + l.pf), maxPf: r1(f.maxPf + Math.max(l.best, l.pf)), adjustedPf: r1(f.adjustedPf + l.pf) } : f;
   }
-  const standingsNow = provisionalStandings(input.teams, live, input.liveGames);
-  const before = orderFor(rule, input.teams, input.playoffTeams, input.totals, input.fixedPlayoffIds);
+  const standingsNow = provisionalStandings(input.teams, live, input.liveGames, { median: input.median });
+  const before = orderFor(rule, input.teams, input.playoffTeams, input.totals, input.fixedPlayoffIds, input.wildcards ?? 0);
   const cur = input.fixedOrder?.length
     ? { order: input.fixedOrder, playoffIds: input.fixedPlayoffIds ?? [] }
-    : orderFor(rule, standingsNow, input.playoffTeams, now, input.fixedPlayoffIds);
+    : orderFor(rule, standingsNow, input.playoffTeams, now, input.fixedPlayoffIds, input.wildcards ?? 0);
   const beforeAt = new Map(before.order.map((id, i) => [id, i]));
   const byId = new Map(standingsNow.map((t) => [t.id, t]));
   const settledById = new Map(input.teams.map((t) => [t.id, t]));
@@ -208,6 +222,9 @@ export function buildPickRace(input: PickRaceInput): PickRace {
 export interface RaceOdds { first: number; top3: number; miss: number; avgPick: number }
 
 export interface RaceOddsInput {
+  /** League median game and points wildcards (standings-rules.ts), so the live record and the field match the standings. */
+  median?: boolean;
+  wildcards?: number;
   rule: RookieOrderRule;
   /** Standings from finished weeks, best first. */
   teams: RaceTeam[];
@@ -274,11 +291,19 @@ export function simulatePickRace(input: RaceOddsInput): Record<string, RaceOdds>
     const adj = ids.map((id) => input.totals[id]?.adjustedPf ?? 0);
     const playWeek = (matchups: { home: string; away: string }[], score: number[], best: number[]) => {
       for (let i = 0; i < n; i++) { pf[i]! += score[i]!; maxPf[i]! += Math.max(best[i]!, score[i]!); adj[i]! += score[i]!; }
+      const inWeek: { id: string; pts: number }[] = [];
       for (const g of matchups) {
         const h = idx.get(g.home), a = idx.get(g.away);
         if (h === undefined || a === undefined) continue;
         games[h]!++; games[a]!++;
         if (score[h]! > score[a]!) wins[h]!++; else if (score[a]! > score[h]!) wins[a]!++; else { wins[h]! += 0.5; wins[a]! += 0.5; }
+        if (input.median) inWeek.push({ id: g.home, pts: score[h]! }, { id: g.away, pts: score[a]! });
+      }
+      // League median: one more game for each team against the week's median.
+      for (const [id, res] of input.median ? medianResults(inWeek) : []) {
+        const i = idx.get(id)!;
+        games[i]!++;
+        wins[i]! += res === 1 ? 1 : res === 0 ? 0.5 : 0;
       }
     };
     if (live) {
@@ -307,7 +332,7 @@ export function simulatePickRace(input: RaceOddsInput): Record<string, RaceOdds>
     }
     // Final standings of this run, best first: win rate, then points.
     const pct = (i: number) => (games[i]! ? wins[i]! / games[i]! : 0);
-    const order = ids.map((_, i) => i).sort((x, y) => pct(y) - pct(x) || pf[y]! - pf[x]! || x - y);
+    const order = wildcardOrder(ids.map((_, i) => ({ id: String(i), i })).sort((x, y) => pct(y.i) - pct(x.i) || pf[y.i]! - pf[x.i]! || x.i - y.i), Math.max(0, input.playoffTeams), input.wildcards ?? 0, (t) => pf[t.i]!).order.map((t) => t.i);
     const made = new Set(order.slice(0, Math.max(0, input.playoffTeams)));
     let missed = order.filter((i) => !made.has(i)).reverse(); // worst record first
     if (points) {

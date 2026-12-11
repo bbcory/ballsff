@@ -7,6 +7,8 @@
  * bracket simulated (higher seed hosts, byes to top seeds).
  */
 
+import { medianResults, wildcardCount } from "./standings-rules";
+
 export interface OddsTeam {
   id: string;
   name: string;
@@ -31,6 +33,10 @@ export interface OddsInput {
    * result disagrees with the pick.
    */
   forced?: { week: number; winner: string; loser: string }[];
+  /** League median game: every team also plays the week's median (standings-rules.ts). */
+  median?: boolean;
+  /** Points wildcards: the last N playoff spots go to the most points among teams that missed on record. */
+  wildcards?: number;
 }
 
 /** Stable key for a game regardless of home/away order. */
@@ -170,6 +176,30 @@ export function simulateOdds(input: OddsInput): OddsResult {
       if (sa > sb) { w0[a] = w0[a]! + 1; l0[b] = l0[b]! + 1; } else if (sb > sa) { w0[b] = w0[b]! + 1; l0[a] = l0[a]! + 1; } else { t0[a] = t0[a]! + 1; t0[b] = t0[b]! + 1; }
     } else left.push({ week: g.week, a, b });
   }
+  // League median for finished weeks: every team that played a counted game that week.
+  const median = Boolean(input.median);
+  if (median) {
+    const byWeek = new Map<number, { id: string; pts: number }[]>();
+    for (const g of regular) {
+      if (g.week >= input.currentWeek) continue;
+      const sa = input.teams[idx.get(g.a)!]!.weekly.get(g.week) ?? 0, sb = input.teams[idx.get(g.b)!]!.weekly.get(g.week) ?? 0;
+      if (!(sa > 0) && !(sb > 0)) continue;
+      byWeek.set(g.week, [...(byWeek.get(g.week) ?? []), { id: g.a, pts: sa }, { id: g.b, pts: sb }]);
+    }
+    for (const played of byWeek.values()) {
+      for (const [id, res] of medianResults(played)) {
+        const i = idx.get(id)!;
+        if (res === 1) w0[i] = w0[i]! + 1; else if (res === -1) l0[i] = l0[i]! + 1; else t0[i] = t0[i]! + 1;
+      }
+    }
+  }
+  const wcN = wildcardCount(input.wildcards, field, N);
+  // Remaining games grouped by week, for the simulated median results.
+  const leftByWeek = new Map<number, number[]>();
+  left.forEach((g, k) => leftByWeek.set(g.week, [...(leftByWeek.get(g.week) ?? []), k]));
+  const weekGroups = [...leftByWeek.values()];
+  const drawA = new Float64Array(left.length), drawB = new Float64Array(left.length);
+  const scratch: number[] = [];
   const weeksLeft = new Set(left.map((g) => g.week)).size;
   // Forced winners by game (only games still to play, both teams in the league).
   const forcedWinner = new Map<string, number>();
@@ -207,8 +237,25 @@ export function simulateOdds(input: OddsInput): OddsResult {
       const fw = leftForced[k]!;
       if ((fw === g.a && sa <= sb) || (fw === g.b && sb < sa)) { const tmp = sa; sa = sb; sb = tmp; if (fw === g.a && sa === sb) sa += 0.01; }
       pf[g.a] = pf[g.a]! + sa; pf[g.b] = pf[g.b]! + sb;
+      drawA[k] = sa; drawB[k] = sb;
       if (sa > sb) { w[g.a] = w[g.a]! + 1; l[g.b] = l[g.b]! + 1; } else { w[g.b] = w[g.b]! + 1; l[g.a] = l[g.a]! + 1; }
       if (g.week === input.currentWeek) { nowResult[g.a] = sa > sb ? 1 : -1; nowResult[g.b] = sb > sa ? 1 : -1; }
+    }
+    if (median) {
+      for (const ks of weekGroups) {
+        scratch.length = 0;
+        for (const k of ks) scratch.push(drawA[k]!, drawB[k]!);
+        if (scratch.length < 2) continue;
+        scratch.sort((x, y) => x - y);
+        const m = scratch.length >> 1;
+        const med = scratch.length % 2 ? scratch[m]! : (scratch[m - 1]! + scratch[m]!) / 2;
+        for (const k of ks) {
+          const g = left[k]!;
+          for (const [team, pts] of [[g.a, drawA[k]!], [g.b, drawB[k]!]] as const) {
+            if (pts > med) w[team] = w[team]! + 1; else if (pts < med) l[team] = l[team]! + 1; else t[team] = t[team]! + 1;
+          }
+        }
+      }
     }
     for (let gi = 0; gi < G; gi++) { const g = left[nowIdx[gi]!]!; sideWon[gi] = nowResult[g.a] === 1 ? 0 : 1; condRuns[gi * 2 + sideWon[gi]!] = condRuns[gi * 2 + sideWon[gi]!]! + 1; }
     order.sort((x, y) => {
@@ -216,6 +263,13 @@ export function simulateOdds(input: OddsInput): OddsResult {
       const py = (w[y]! + 0.5 * t[y]!) / Math.max(1, w[y]! + l[y]! + t[y]!);
       return py - px || pf[y]! - pf[x]!;
     });
+    if (wcN > 0 && N > field - wcN) {
+      const rest = order.slice(field - wcN);
+      const byPf = [...rest].sort((x, y) => pf[y]! - pf[x]!).slice(0, wcN);
+      const picked = new Set(byPf);
+      const next = [...order.slice(0, field - wcN), ...byPf, ...rest.filter((x) => !picked.has(x))];
+      for (let i = 0; i < N; i++) order[i] = next[i]!;
+    }
     for (let i = 0; i < N; i++) { wins[i] = wins[i]! + w[i]! - w0[i]!; losses[i] = losses[i]! + l[i]! - l0[i]!; }
     for (let p = 0; p < N; p++) {
       const team = order[p]!;

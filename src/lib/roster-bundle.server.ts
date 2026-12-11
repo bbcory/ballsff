@@ -8,6 +8,7 @@
  * moves follow, and drops always come last.
  */
 import { isDailySport } from "./fantasy-sports";
+import { irRuleWords } from "./ir-rules";
 import { irEligibleStatus, planBundle, type BundleMoves, type BundlePlayer, type BundleRules } from "./roster-bundle";
 
 async function admin() {
@@ -106,7 +107,7 @@ async function loadTeam(leagueId: string, teamId: string, extraIds: string[]) {
       id,
       name: p?.full_name ?? "Player",
       spot,
-      irEligible: irEligibleStatus(p?.injury_status),
+      irEligible: irEligibleStatus(p?.injury_status, settings.waivers.ir_rule),
       yearsExp: p?.years_exp ?? null,
       locked: kickedOff(p?.nfl_team ?? ""),
       position: p?.position ?? "",
@@ -121,6 +122,7 @@ async function loadTeam(leagueId: string, teamId: string, extraIds: string[]) {
     limit: slots.reduce((sum, s) => sum + s.count, 0),
     irSlots: slots.filter((s) => s.slot === "IR").reduce((sum, s) => sum + s.count, 0),
     taxi,
+    irWords: irRuleWords(settings.waivers.ir_rule),
   };
   const extra = new Map((extraRes.data ?? []).map((p) => [p.id, { name: p.full_name, position: p.position ?? "", yearsExp: p.years_exp ?? null }]));
   return { team: team.data, week, season, roster, rules, lineupId, lineupStatus: luRow?.status ?? "open", slotRows: slotRows ?? [], extra };
@@ -207,7 +209,7 @@ export async function runRosterBundle(req: BundleRequest & { viaWaiver?: boolean
   }
 
   if (moves.toIr.length && (loaded.lineupStatus === "locked" || loaded.lineupStatus === "final")) throw new Error("This week's lineup is locked, so nobody can move to IR right now.");
-  if (moves.add) await tx.assertCanAdd({ leagueId: req.leagueId, teamId: req.teamId, playerId: moves.add.playerId, week: loaded.week, viaWaiver: req.viaWaiver });
+  if (moves.add) await tx.assertCanAdd({ leagueId: req.leagueId, teamId: req.teamId, playerId: moves.add.playerId, week: loaded.week, viaWaiver: req.viaWaiver, leaving: moves.drop });
   // Taxi move limit / no-return: refused before anything is written.
   const taxiRule = await taxiRules(req.leagueId, req.teamId, moves);
   await taxiRule.check();

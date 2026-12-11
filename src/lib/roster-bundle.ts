@@ -9,6 +9,8 @@
  * check; the server re-runs it with fresh data before anything is written.
  */
 
+import { irEligible } from "./ir-rules";
+
 export type BundleSpot = "start" | "bench" | "ir" | "taxi";
 
 export interface BundlePlayer {
@@ -33,6 +35,8 @@ export interface BundleRules {
     /** Why new stashes aren't allowed right now (season lock, deadline), or null. */
     closedReason: string | null;
   };
+  /** The league's IR rule in words (ir-rules.ts irRuleWords), for the error message. */
+  irWords?: string | undefined;
 }
 
 export interface BundleMoves {
@@ -53,9 +57,8 @@ export type BundlePlan =
   | { ok: true; before: BundleCounts; after: BundleCounts; steps: string[]; simple: boolean }
   | { ok: false; error: string; before: BundleCounts; after: BundleCounts };
 
-/** The same IR rule the lineup screen uses. */
-export const IR_STATUS = /^(IR|O|OUT|PUP|SUS|SUSPENDED)$/i;
-export const irEligibleStatus = (status: string | null | undefined) => IR_STATUS.test(String(status ?? "").trim());
+/** The same IR rule the lineup screen uses: the league's choice, read through ir-rules.ts (default Out or worse). */
+export const irEligibleStatus = (status: string | null | undefined, rule?: unknown) => irEligible(status, rule);
 
 /** Mirrors setTaxi: years_exp up to the league's max (unknown = not eligible). */
 export const taxiEligibleYears = (yearsExp: number | null | undefined, maxYears: number) => (yearsExp ?? 99) <= maxYears;
@@ -113,7 +116,7 @@ export function planBundle(roster: BundlePlayer[], rules: BundleRules, moves: Bu
     const p = byId.get(id)!;
     if (p.spot === "ir") return fail(`${p.name} is already on IR.`);
     if (p.spot === "taxi") return fail(`${p.name} is on your taxi squad — promote him before moving him to IR.`);
-    if (!p.irEligible) return fail(`${p.name} isn't eligible for IR (he has to be listed Out, IR, PUP or suspended).`);
+    if (!p.irEligible) return fail(`${p.name} isn't eligible for IR (he has to be listed ${rules.irWords ?? "Out, IR, PUP or suspended"}).`);
     if (p.locked) return fail(`${p.name}'s game has started — he can't move until next week.`);
     if (rules.irSlots <= 0) return fail("This league has no IR spots.");
   }

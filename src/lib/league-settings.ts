@@ -224,6 +224,10 @@ export interface WaiverRules {
   max_acquisitions_per_week: number | null;
   /** Football: players whose game kicked off stay on waivers until this day, 6:00 AM ET (default Wednesday, like Sleeper/ESPN). */
   clear_day: "tue" | "wed";
+  /** Who can go on IR (ir-rules.ts). Missing = "out", the rule before this setting existed. */
+  ir_rule?: "ir_only" | "out" | "doubtful" | "questionable" | undefined;
+  /** A team with a no-longer-eligible player on IR can't add players until he's moved off (ir-rules.ts). */
+  ir_healthy_lock?: boolean | undefined;
 }
 
 export const DEFAULT_WAIVERS: WaiverRules = {
@@ -268,6 +272,10 @@ export interface ScheduleRules {
    * it never count as games (they'd show up as 0-0 ties).
    */
   first_week?: number | undefined;
+  /** League median game: every team also plays the week's median score (standings-rules.ts). */
+  median_game?: boolean | undefined;
+  /** Points wildcards: the last N playoff spots go to the most points among teams that missed on record (0 = off). */
+  points_wildcards?: number | undefined;
 }
 
 /** The regular-season weeks a league plays: first_week through regular_season_weeks. */

@@ -153,6 +153,11 @@ export async function placeClaim(opts: {
   await ko.assertNotEliminated(opts.leagueId, team.id);
   await (await import("./playoff-league.server")).assertPlayoffAddable(opts.leagueId, opts.playerId);
   await (await import("./engine.server")).assertPositionStartable(opts.leagueId, opts.playerId);
+  // Healthy-IR lock (ir-rules.ts), football only. The player dropped by this claim, or by its bundled moves, counts as leaving.
+  if (sport === "nfl") {
+    const bundled = (opts.moves && typeof opts.moves === "object" ? (opts.moves as { drop?: unknown }).drop : null);
+    await (await import("./ir-rules.server")).assertIrClear(opts.leagueId, team.id, [opts.dropPlayerId, ...(Array.isArray(bundled) ? bundled.map(String) : [])]);
+  }
   if (settings.format === "knockout" && settings.waivers.type === "faab" && !settings.knockout.zeroBids && Math.round(opts.bid ?? 0) < 1) {
     throw new Error("This knockout league doesn't allow $0 bids.");
   }
