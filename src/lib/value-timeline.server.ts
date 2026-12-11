@@ -160,7 +160,7 @@ export async function teamValueTimeline(leagueId: string) {
     const { data: firstRow } = await db.from("dynasty_value_history").select("day").gte("day", since).order("day").limit(1);
     const firstDay = String(firstRow?.[0]?.day ?? since);
     const days = new Set<string>([firstDay, new Date().toISOString().slice(0, 10), new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)]);
-    for (let t = anchor + 7 * 86_400_000 - 86_400_000; t < Date.now(); t += 7 * 86_400_000) days.add(new Date(t).toISOString().slice(0, 10));
+    for (let t = anchor + 7 * 86_400_000 - 86_400_000; t < Date.now(); t += 7 * 86_400_000) { days.add(new Date(t).toISOString().slice(0, 10)); days.add(new Date(t - 86_400_000).toISOString().slice(0, 10)); } // two days per week, so one missed save never blanks a week
     const dayList = [...days].filter((d) => d >= firstDay);
     const history: { playerId: string; week: number; value: number }[] = [];
     for (let i = 0; i < ids.length; i += 100) {
