@@ -1,3 +1,4 @@
+import { ShortcutChips } from "@/components/league/league-pulse";
 import { useTapTiming } from "@/lib/perf-client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -138,6 +139,7 @@ function ScoresPage() {
 
   return (
     <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <ShortcutChips keys={["standings", "schedule", "playoffs", "rankings", "rivalries"]} className="mb-3" />
       <section className="panel mb-4 shadow-[var(--shadow-glow)]">
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">

@@ -10,6 +10,7 @@ import { toast } from "sonner";
 
 import { pinnedItems, searchMenu } from "@/lib/league-pins";
 import { useLeaguePins } from "@/components/league/league-menu-shared";
+import { ThisWeekTiles } from "@/components/league/league-pulse";
 
 type Item = ReturnType<typeof useLeaguePins>["sections"][number]["items"][number];
 const linkProps = (item: Item) => (item.search ? { search: item.search as never, activeOptions: { includeSearch: true } } : {});
@@ -79,6 +80,8 @@ export function LeagueMenuBody() {
               </div>
             )}
           </div>
+
+          <ThisWeekTiles />
 
           {sections.map((section) => {
             const closed = section.collapsed || section.label === "Your account";

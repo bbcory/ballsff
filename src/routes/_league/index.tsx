@@ -33,6 +33,7 @@ import { InjuryTag } from "@/components/league/injury-tag";
 import { DraftHub } from "@/components/league/home/draft-hub";
 import { TradeOffersStrip } from "@/components/league/home/trade-offers-strip";
 import { PinsRow } from "@/components/league/home/pins-row";
+import { CapTile, StandingTile, WaiversTile } from "@/components/league/league-pulse";
 import { ExpansionLiveBanner } from "@/components/league/expansion-panel";
 import { ChampionBanner } from "@/components/history/champion-banner";
 import { SeasonFinaleCard } from "@/components/finale/finale-banner";
@@ -193,6 +194,9 @@ function FootballDashboard() {
       <ExpansionLiveBanner leagueId={activeLeagueId} />
 
       <HomeTiles>
+        <StandingTile leagueId={activeLeagueId} myTeamId={myTeamId} />
+        <WaiversTile leagueId={activeLeagueId} myTeamId={myTeamId} />
+        <CapTile leagueId={activeLeagueId} />
         <TradeDeadlineTile leagueId={activeLeagueId} />
         {!activeLeague?.isKnockout && !activeLeague?.isPlayoff && <PlayoffRaceTile leagueId={activeLeagueId} myTeamId={myTeamId} />}
         {activeLeague?.isDynasty && football && <PickRaceTile leagueId={activeLeagueId} myTeamId={myTeamId} />}

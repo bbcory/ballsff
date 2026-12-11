@@ -3031,3 +3031,7 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - League menu: search box, Your pins (gold tiles, Reorder), a star on every row, shorter rows, Your account starts closed.
 - Home: a row of your pinned screens under the matchup card, ending in "All".
 - Roster value chart: tap a team for its breakdown.
+
+## Dec 11, 2026 — League menu rework, phases 3-5 (first pass) + matchup fixes
+- League menu: "This week" live tiles. Home: Standings, Waivers and Cap tiles. Shortcut chips on Players, Scores and My Team.
+- Matchup: team records under names; "what you need" waits until 40% of starters have kicked off.

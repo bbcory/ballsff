@@ -7,6 +7,7 @@ import { SwipeActions } from '@/components/league/swipe-actions';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/league/page-header';
+import { ShortcutChips } from '@/components/league/league-pulse';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
@@ -258,6 +259,8 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
   }
   return <div>
     <PageHeader eyebrow={`${leagueAbbr(sport)} · Pickup board`} title="Players" action={isCommish && sport === 'nfl' ? <Button variant="ghost" size="icon" title="Refresh players" aria-label="Refresh players" disabled={refresh.isPending} onClick={() => refresh.mutate()}><RefreshCw className={refresh.isPending ? 'animate-spin' : ''} /></Button> : null} />
+
+    <ShortcutChips keys={['waivers', 'trade-calc', 'watchlist', 'dynasty-rankings']} className="mt-1" />
 
     <div className="sticky top-0 z-20 flex gap-2 bg-background py-3">
       <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} aria-label="Search any player" onChange={e => setQuery(e.target.value)} placeholder="Search any player: see who has him" autoFocus={Boolean(search.find)} className="h-11 bg-surface-2 pl-9 pr-9" />{query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center text-muted-foreground"><X className="h-4 w-4" /></button>}</div>

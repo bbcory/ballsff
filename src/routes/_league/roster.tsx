@@ -8,6 +8,7 @@ import { askConfirm } from "@/components/confirm-host";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { irEligible } from "@/lib/ir-rules";
+import { ShortcutChips } from "@/components/league/league-pulse";
 import { AutoSubRow } from "@/components/league/my-team/auto-sub-row";
 import { AlertTriangle, ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Maximize2, Newspaper, Pencil, Plus, Settings, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
 import { toast } from "sonner";
@@ -832,6 +833,8 @@ function MyTeamPage() {
         ) : teamId === myTeamId && <p className="px-3 pb-1 text-[10px] text-muted-foreground">Tap any player to move or swap them. Best lineup fills your starters — then tap Save.</p>}
         <div className="px-2 pb-1"><LiveStatusBar live={data?.live} stale={data?.liveStale} syncedAt={data?.liveSyncedAt} refreshing={teamWeek.isFetching} onRefresh={() => teamWeek.refetch()} /></div>
       </section>
+
+      {teamId === myTeamId && <ShortcutChips keys={["roster-value", "rosters", "schedule", "position-ranks", "dynasty"]} className="mb-3" />}
 
       {/* ---- Needs attention ---- */}
       {pending && teamId === myTeamId && (
