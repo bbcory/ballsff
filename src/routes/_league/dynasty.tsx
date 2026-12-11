@@ -7,7 +7,8 @@ import { CapPanel } from "@/components/dynasty/cap-panel";
 import { TeamValueChart } from "@/components/dynasty/team-value-chart";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowRight, Dice5, RefreshCw, Sparkles, Undo2 } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronLeft, Crown, Dice5, ListOrdered, Plus, RefreshCw, Sparkles, Sprout, Ticket, TrendingUp, Undo2, UserSquare2, Users, Wallet } from "lucide-react";
+import { ShortcutChips } from "@/components/league/league-pulse";
 
 import { PageHeader } from "@/components/league/page-header";
 import { LeagueSnapshotButton } from "@/components/league/league-snapshot";
@@ -63,6 +64,17 @@ export const Route = createFileRoute("/_league/dynasty")({
 
 const TABS = ["Rankings", "Outlook", "Teams", "Picks", "Rookies", "My squad", "Cap", "Expansion"] as const;
 type Tab = (typeof TABS)[number];
+/** The rooms of Dynasty HQ, in the order their tiles show. */
+const HQ_ROOMS: { tab: Tab; icon: typeof Crown; hint: string }[] = [
+  { tab: "Rankings", icon: ListOrdered, hint: "Who's strongest now and who's built for later" },
+  { tab: "Outlook", icon: TrendingUp, hint: "Where every team is headed over five years" },
+  { tab: "Teams", icon: Users, hint: "Each team's window, value chart and buy or sell plan" },
+  { tab: "Picks", icon: Ticket, hint: "Every pick, valued" },
+  { tab: "Rookies", icon: Sprout, hint: "The next class and the draft order" },
+  { tab: "My squad", icon: UserSquare2, hint: "Your taxi squad" },
+  { tab: "Cap", icon: Wallet, hint: "Contracts, cap room and expiring deals" },
+  { tab: "Expansion", icon: Plus, hint: "Add teams to the league" },
+];
 const TAB_FROM_URL: Record<string, Tab> = { rankings: "Rankings", outlook: "Outlook", teams: "Teams", picks: "Picks", rookies: "Rookies", squad: "My squad", cap: "Cap", expansion: "Expansion" };
 
 function DynastyPage() {
@@ -76,7 +88,8 @@ function FootballDynastyPage() {
   const bundle = useQuery(leagueBundleQuery(leagueId));
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>("Rankings");
+  // null = the HQ home; a tab = that room open on its own with a way back.
+  const [tab, setTab] = useState<Tab | null>(null);
   // ?tab= picks the tab (menu links, notifications); follows changes while the screen is open.
   const urlTab = useRouterState({ select: (s) => new URLSearchParams(s.location.searchStr).get("tab") });
   useEffect(() => {
@@ -151,15 +164,104 @@ function FootballDynastyPage() {
 
   const stage = (data.stage ?? "in_season") as OffseasonStage;
   const nextClass = data.nextClass ?? season;
+  const mine = data.profiles.find((t) => t.teamId === data.myTeamId) ?? null;
+  const valueRank = mine ? 1 + data.profiles.filter((t) => t.totalValue > mine.totalValue).length : 0;
 
   return (
     <div className="space-y-3">
-      <PageHeader
-        title="Dynasty HQ"
-        description={`${season} season · ${data.picks.filter((p) => !p.used).length} live picks on the board`}
-        action={<DynastyGuideButton />}
-      />
-      <SnapshotRow leagueId={leagueId} />
+      {tab !== null ? (
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => setTab(null)} className="flex h-10 items-center gap-1 rounded-xl border border-primary/40 bg-primary/10 pl-2 pr-3 text-[12px] font-bold uppercase tracking-wide text-primary active:bg-primary/20"><ChevronLeft className="h-4 w-4" />Dynasty HQ</button>
+          <h1 className="min-w-0 flex-1 truncate font-display text-xl uppercase">{tab}</h1>
+          <DynastyGuideButton />
+        </div>
+      ) : (
+        <>
+          {/* HQ home (Dec 11, 2026 rework, Cory: "needs to feel more like an hq"): your team's standing up top,
+              one gold tile per room, then this week's report and your picks. Commissioner tools are in a drawer. */}
+          <section className="overflow-hidden rounded-2xl border border-primary/40 bg-card">
+            <div className="bg-primary/5 px-4 pb-3 pt-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Dynasty HQ · {season}</p>
+                  <h1 className="mt-0.5 truncate font-display text-2xl uppercase leading-tight">{mine?.name ?? activeLeague?.name ?? "Your team"}</h1>
+                </div>
+                <DynastyGuideButton />
+              </div>
+              {mine && (
+                <>
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-primary/50 bg-primary/10 px-3 py-1 font-display text-sm uppercase text-primary"><Crown className="h-3.5 w-3.5" fill="currentColor" />{mine.window}</p>
+                  {mine.advice && <p className="mt-2 text-[12px] leading-snug text-muted-foreground">{mine.advice}</p>}
+                </>
+              )}
+            </div>
+            {mine && (
+              <div className="grid grid-cols-3 divide-x divide-border border-t border-border text-center">
+                {[
+                  { label: "Value rank", value: valueRank ? `${valueRank}${["th", "st", "nd", "rd"][valueRank % 100 >= 11 && valueRank % 100 <= 13 ? 0 : valueRank % 10] ?? "th"}` : "–", sub: `of ${data.profiles.length}` },
+                  { label: "Average age", value: mine.avgAge != null ? mine.avgAge.toFixed(1) : "–", sub: `${Math.round(mine.youngValuePct)}% of value is young` },
+                  { label: "Picks", value: String(myPicks.length), sub: `${myPicks.filter((p) => p.round === 1).length} first${myPicks.filter((p) => p.round === 1).length === 1 ? "" : "s"}` },
+                ].map((c) => (
+                  <div key={c.label} className="px-2 py-3">
+                    <p className="num font-display text-2xl leading-none">{c.value}</p>
+                    <p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{c.label}</p>
+                    <p className="truncate text-[10px] text-muted-foreground">{c.sub}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <div className="grid grid-cols-2 gap-2">
+            {HQ_ROOMS.filter((r) => r.tab !== "Cap" || data.rules.contractsEnabled).map((r) => (
+              <button key={r.tab} type="button" onClick={() => { setTab(r.tab); window.scrollTo({ top: 0 }); }} className="flex min-h-[76px] flex-col justify-between rounded-2xl border border-primary/30 bg-card p-3 text-left active:bg-surface-2">
+                <span className="flex items-center gap-2"><r.icon className="h-4 w-4 text-primary" /><span className="font-display text-base uppercase leading-none">{r.tab}</span></span>
+                <span className="text-[11px] leading-snug text-muted-foreground">{
+                  r.tab === "Picks" ? `${data.picks.filter((p) => !p.used).length} picks on the board, every one valued`
+                  : r.tab === "Rookies" ? `The ${nextClass} class and the draft order`
+                  : r.tab === "My squad" ? (data.rules.taxiEnabled ? `Taxi squad ${data.taxi.filter((t) => t.teamId === data.myTeamId).length}/${data.rules.taxiSize}` : "Your taxi squad")
+                  : r.hint
+                }</span>
+              </button>
+            ))}
+          </div>
+
+          <ShortcutChips keys={["pick-race", "roster-value", "dynasty-rankings", "scouting", "draft-desk"]} />
+
+          <DynastyReportCard leagueId={leagueId} />
+
+      {/* My picks */}
+      <div className="panel p-4">
+        <p className="mb-2 text-[10px] font-bold uppercase text-muted-foreground">Your picks ({myPicks.length})</p>
+        {myPicks.length === 0 ? (
+          <p className="text-xs text-muted-foreground">You don't own any future picks right now.</p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {myPicks.map((p) => (
+              <span
+                key={p.id}
+                className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs"
+                title={`Worth about ${p.value.toLocaleString()}`}
+              >
+                <span className="font-semibold">{pickLabel(p)}</span>
+                {p.traded && <span className="ml-1 text-muted-foreground">via {teamAbbr(p.originalTeamId)}</span>}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {data.profiles.some((t) => t.open) && (
+        <OpenTeams profiles={data.profiles} picks={data.picks} nextClass={nextClass} pickYears={data.rules.pickYears} inviteCode={data.inviteCode ?? null} leagueName={data.leagueName ?? ""} />
+      )}
+
+      {isCommish && data.rules.orderRule === "manual" && (stage === "rollover" || stage === "cut_resign" || stage === "order_set") && (
+        <ManualOrder
+          teams={teams.map((t) => ({ id: t.id, name: t.name }))}
+          start={data.picks.filter((p) => p.season === nextClass && p.round === 1 && p.slot).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0)).map((p) => p.originalTeamId)}
+          onSave={(order) => run(() => runRookieOrder({ data: { leagueId, manualOrder: order } }), "Rookie order saved")}
+        />
+      )}
 
       {/* Offseason calendar */}
       <div className="panel space-y-3 p-4">
@@ -175,8 +277,9 @@ function FootballDynastyPage() {
         </ol>
 
         {isCommish && (
-          <div className="space-y-2 border-t border-border pt-3">
-            <p className="text-[10px] font-bold uppercase text-muted-foreground">Commissioner</p>
+          <details className="group border-t border-border pt-3" open={stage !== "in_season"}>
+            <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between text-[11px] font-bold uppercase tracking-wide text-muted-foreground [&::-webkit-details-marker]:hidden">Commissioner tools<ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" /></summary>
+            <div className="mt-2 space-y-2">
             <div className="flex flex-wrap gap-1.5">
               <Button size="sm" onClick={() => void goNext(stage)} disabled={stageMove.isPending}>
                 {stageMove.isPending ? "Working…" : STAGE_NEXT[stage].label} <ArrowRight className="ml-1 h-3.5 w-3.5" />
@@ -213,58 +316,14 @@ function FootballDynastyPage() {
                 </Button>
               )}
             </div>
-          </div>
+            </div>
+          </details>
         )}
       </div>
 
-      {isCommish && data.rules.orderRule === "manual" && (stage === "rollover" || stage === "cut_resign" || stage === "order_set") && (
-        <ManualOrder
-          teams={teams.map((t) => ({ id: t.id, name: t.name }))}
-          start={data.picks.filter((p) => p.season === nextClass && p.round === 1 && p.slot).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0)).map((p) => p.originalTeamId)}
-          onSave={(order) => run(() => runRookieOrder({ data: { leagueId, manualOrder: order } }), "Rookie order saved")}
-        />
+          <SnapshotRow leagueId={leagueId} />
+        </>
       )}
-
-      {data.profiles.some((t) => t.open) && (
-        <OpenTeams profiles={data.profiles} picks={data.picks} nextClass={nextClass} pickYears={data.rules.pickYears} inviteCode={data.inviteCode ?? null} leagueName={data.leagueName ?? ""} />
-      )}
-
-      <DynastyReportCard leagueId={leagueId} />
-
-      {/* My picks */}
-      <div className="panel p-4">
-        <p className="mb-2 text-[10px] font-bold uppercase text-muted-foreground">Your picks ({myPicks.length})</p>
-        {myPicks.length === 0 ? (
-          <p className="text-xs text-muted-foreground">You don't own any future picks right now.</p>
-        ) : (
-          <div className="flex flex-wrap gap-1.5">
-            {myPicks.map((p) => (
-              <span
-                key={p.id}
-                className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs"
-                title={`Worth about ${p.value.toLocaleString()}`}
-              >
-                <span className="font-semibold">{pickLabel(p)}</span>
-                {p.traded && <span className="ml-1 text-muted-foreground">via {teamAbbr(p.originalTeamId)}</span>}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="flex gap-1.5 overflow-x-auto">
-        {TABS.filter((t) => t !== "Cap" || data?.rules?.contractsEnabled).map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`min-h-9 shrink-0 rounded-lg border px-3 text-xs font-semibold uppercase transition-colors ${
-              tab === t ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"
-            }`}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
 
       {tab === "Rankings" && <DynastyRankingsTab leagueId={leagueId} />}
       {tab === "Outlook" && <DynastyForecastTab leagueId={leagueId} />}

@@ -19,7 +19,7 @@ export function TradeOffersStrip({ leagueId }: { leagueId: string | null }) {
     return (
       <Link
         to="/trade-calc"
-        className="panel relative flex items-center gap-3 overflow-hidden p-3 transition-colors hover:bg-surface-2"
+        className="panel relative mb-3 flex items-center gap-3 overflow-hidden p-3 transition-colors hover:bg-surface-2"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
           <ArrowLeftRight className="h-5 w-5" />
@@ -36,7 +36,7 @@ export function TradeOffersStrip({ leagueId }: { leagueId: string | null }) {
     <Link
       to="/trades"
       search={{ tab: "offers" }}
-      className="panel flex items-center gap-3 p-3 transition-colors hover:bg-surface-2"
+      className="panel mb-3 flex items-center gap-3 p-3 transition-colors hover:bg-surface-2"
     >
       <ArrowLeftRight className="h-4 w-4 shrink-0 text-primary" />
       <div className="min-w-0 flex-1">
