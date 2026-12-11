@@ -16,6 +16,13 @@ const WIDTH = 390;
 
 mkdirSync("phone-screens", { recursive: true });
 const browser = await chromium.launch();
+{
+  // Warm the test server up so the first real screen isn't judged while it is still starting.
+  const warm = await browser.newPage();
+  await warm.goto(BASE + "/login", { waitUntil: "load", timeout: 60_000 }).catch(() => null);
+  await warm.waitForTimeout(12_000);
+  await warm.close();
+}
 const context = await browser.newContext({ ...devices["iPhone 13"], viewport: { width: WIDTH, height: 844 } });
 const problems = [];
 
@@ -30,7 +37,9 @@ for (const s of SCREENS) {
     const res = await page.goto(BASE + s.path, { waitUntil: "domcontentloaded", timeout: 45_000 });
     status = res?.status() ?? 0;
     // Wait for the screen to draw (the first screen opened is slow while the app starts up), then let it settle.
-    await page.waitForFunction(() => (document.body?.innerText?.trim().length ?? 0) >= 20, null, { timeout: 30_000 }).catch(() => null);
+    const drawn = () => page.waitForFunction(() => (document.body?.innerText?.trim().length ?? 0) >= 20, null, { timeout: 25_000 }).then(() => true, () => false);
+    // The test server restarts the page once while it warms up, which can leave the first try blank: try again before calling it broken.
+    if (!(await drawn())) { await page.reload({ waitUntil: "domcontentloaded", timeout: 45_000 }).catch(() => null); await drawn(); }
     await page.waitForTimeout(2000);
   } catch (e) {
     errors.push(`did not load: ${e.message}`);
