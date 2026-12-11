@@ -141,7 +141,7 @@ export async function teamValueTimeline(leagueId: string) {
     import("./lineup.server"), import("@/integrations/supabase/client.server"), import("./value-timeline"), import("./season-week"), import("./league-settings"), import("./lab-cache.server"), import("./engine.server"),
   ]);
   const { season, week } = await currentWeek();
-  return durableFeed(`team-values:v3:${leagueId}:${season}:${week}`, 6 * 3_600_000, 3 * 86_400_000, async () => {
+  return durableFeed(`team-values:v4:${leagueId}:${season}:${week}`, 6 * 3_600_000, 3 * 86_400_000, async () => {
     const db = supabaseAdmin as unknown as { from: (t: string) => any };
     const [settings, { data: teams }, { data: spots }] = await Promise.all([
       getLeagueSettings(leagueId).catch(() => null),
@@ -176,6 +176,28 @@ export async function teamValueTimeline(leagueId: string) {
     const est = vt.backfillValues(history, redraft);
     const lines = vt.teamValueLines(rosters, [...est.rows, ...history.filter((h) => h.week >= 1)]);
     const counts = { players: ids.length, withValues: new Set(history.map((h) => h.playerId)).size };
-    return { week, superflex: sf, /** First week with real saved values; earlier weeks are estimates. */ realFrom: est.realFrom, counts, teams: ((teams ?? []) as { id: string; name: string; logo_url: string | null }[]).map((t) => ({ teamId: t.id, name: t.name, logo: t.logo_url, points: lines.find((l) => l.teamId === t.id)?.points ?? [] })) };
+    // Breakdown for a tapped team: every player's Value Grade now (the public 1-99 scale, never the raw
+    // market number) and how it moved since values were first saved, plus where the roster's value sits by position.
+    const { tradeValueGrade } = await import("./trade-scale");
+    const { data: topRow } = await db.from("dynasty_values").select(sf ? "sf_value" : "value").order(sf ? "sf_value" : "value", { ascending: false }).limit(1);
+    const top = Number((topRow?.[0] as Record<string, number> | undefined)?.[sf ? "sf_value" : "value"]) || 0;
+    const info = new Map<string, { name: string; pos: string }>();
+    for (let i = 0; i < ids.length; i += 300) {
+      const { data: ps } = await db.from("nfl_players").select("id, full_name, position").in("id", ids.slice(i, i + 300)).limit(300);
+      for (const pl of (ps ?? []) as { id: string; full_name: string | null; position: string | null }[]) info.set(String(pl.id), { name: pl.full_name ?? "Player", pos: String(pl.position ?? "").split("/")[0] ?? "" });
+    }
+    const firstVal = new Map<string, number>(), lastVal = new Map<string, number>();
+    for (const h of history) { if (!(h.week >= 1) || !(h.value > 0)) continue; if (h.week === (est.realFrom ?? h.week) || !firstVal.has(h.playerId)) firstVal.set(h.playerId, h.value); lastVal.set(h.playerId, h.value); }
+    const breakdown = (playerIds: string[]) => {
+      const players = playerIds.map((id) => {
+        const now = lastVal.get(id) ?? 0, start = firstVal.get(id) ?? now;
+        const grade = top > 0 && now > 0 ? tradeValueGrade(now, top) : 0;
+        return { id, name: info.get(id)?.name ?? "Player", pos: info.get(id)?.pos ?? "", grade, change: top > 0 && now > 0 && start > 0 ? grade - tradeValueGrade(start, top) : 0, raw: now };
+      }).sort((a, b) => b.raw - a.raw);
+      const total = players.reduce((t, p) => t + p.raw, 0);
+      const share = (["QB", "RB", "WR", "TE"] as const).map((pos) => ({ pos, pct: total > 0 ? Math.round((players.filter((p) => p.pos === pos).reduce((t, p) => t + p.raw, 0) / total) * 100) : 0 }));
+      return { players: players.map(({ raw: _r, ...p }) => p), share };
+    };
+    return { week, superflex: sf, /** First week with real saved values; earlier weeks are estimates. */ realFrom: est.realFrom, counts, teams: ((teams ?? []) as { id: string; name: string; logo_url: string | null }[]).map((t) => ({ teamId: t.id, name: t.name, logo: t.logo_url, points: lines.find((l) => l.teamId === t.id)?.points ?? [], ...breakdown(rosters.find((r) => r.teamId === t.id)?.playerIds ?? []) })) };
   });
 }
