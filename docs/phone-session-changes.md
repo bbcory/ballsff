@@ -3026,3 +3026,8 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - Leagues > commissioner tools: "Public standings page" switch with a copyable link (bbsports.app/l/<league id>).
 - Leagues > commissioner tools: "Practice copy" (football dynasty/keeper).
 - GitHub: "Phone screens" check with pictures of the signed-out screens after every push.
+
+## Dec 11, 2026 — League menu rework, phases 1-2
+- League menu: search box, Your pins (gold tiles, Reorder), a star on every row, shorter rows, Your account starts closed.
+- Home: a row of your pinned screens under the matchup card, ending in "All".
+- Roster value chart: tap a team for its breakdown.

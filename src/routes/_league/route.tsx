@@ -58,6 +58,7 @@ import { SportTabs } from "@/components/league/sport-tabs";
 import { AppError } from "@/components/app-error";
 import { launchNeedsChooser, markLaunchAsked } from "@/lib/entry-preference";
 import { OPEN_MENU_EVENT } from "@/components/league/walkthrough";
+import { LeagueMenuBody } from "@/components/league/league-menu-body";
 import { UsernameGate } from "@/components/league/username-gate";
 import { BadgeReveal } from "@/components/badges/badge-bits";
 import { DynastyGuideAuto } from "@/components/league/dynasty-guide";
@@ -88,17 +89,6 @@ export const Route = createFileRoute("/_league")({
   ),
 });
 
-/** Icons for the League menu. What shows, and in what order, is decided in lib/league-menu.ts. */
-const MENU_ICON: Record<string, typeof Users> = {
-  knockout: Axe, standings: ListOrdered, schedule: CalendarDays, playoffs: Trophy, rankings: TrendingUp,
-  rosters: Users, snapshot: ClipboardCopy, "position-ranks": ListOrdered, rivalries: Swords, "war-room": Radio, "roster-value": TrendingUp,
-  waivers: Repeat, "trade-calc": Calculator, watchlist: Star,
-  dynasty: Crown, "pick-race": Flag, "dynasty-rankings": TrendingUp, scouting: Telescope, "draft-desk": Tv,
-  draft: Radio, "draft-order": ListOrdered, "draft-recap": Medal, "mock-draft": Swords, "live-draft": Radio, "dynasty-mock": Crown,
-  history: BookOpen, superlatives: Medal, punishment: Skull,
-  commish: ShieldCheck, "league-settings": Settings2, rules: ScrollText, formulas: Sigma,
-  leagues: Plus, notifications: Bell, safety: ShieldCheck,
-};
 
 const TABS = [
   { to: "/", label: "Home", icon: LayoutDashboard, exact: true },
@@ -182,19 +172,6 @@ function MenuContext() {
  * active league (Knockout's Chopping Block, commissioner links, folded Draft).
  */
 function LeagueMenuSheet({ open, onOpenChange, onSignOut }: { open: boolean; onOpenChange: (open: boolean) => void; onSignOut: () => void }) {
-  const formulasPublished = useFormulasPublished();
-  const commissioner = useCommish();
-  const { activeLeague } = useActiveLeague();
-  const sections = leagueMenu({
-    leagueId: activeLeague?.id ?? null,
-    sport: activeLeague?.sport ?? "nfl",
-    isDynasty: Boolean(activeLeague?.isDynasty),
-    isKnockout: Boolean(activeLeague?.isKnockout),
-    drafted: Boolean(activeLeague && activeLeague.status !== "setup" && activeLeague.status !== "drafting"),
-    commissioner,
-    formulasPublished,
-  }).map((sec) => ({ ...sec, items: sec.items.map((item) => ({ ...item, icon: MENU_ICON[item.key] ?? Users })) }));
-
   return (
         <Sheet open={open} onOpenChange={onOpenChange}>
           <SheetContent
@@ -205,46 +182,8 @@ function LeagueMenuSheet({ open, onOpenChange, onSignOut }: { open: boolean; onO
               <SheetTitle className="uppercase tracking-tight">League</SheetTitle>
             </SheetHeader>
             <MenuContext />
+            <LeagueMenuBody />
             <div className="mt-4 space-y-5">
-              {sections.map((section) => {
-                const links = section.items.map((item) => (
-                      <Link
-                        key={`${item.to}-${item.label}`}
-                        to={item.to}
-                        {...(item.search ? { search: item.search as never, activeOptions: { includeSearch: true } } : {})}
-                        className="flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-2 transition-colors active:bg-surface-2"
-                        activeProps={{ className: "bg-surface-2 ring-1 ring-primary/30" }}
-                      >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2"><item.icon className="h-4 w-4 text-primary" /></span>
-                        <span className="min-w-0">
-                          <span className="block text-sm font-medium text-foreground">
-                            {item.label}
-                          </span>
-                          {item.hint && (
-                            <span className="block text-[11px] text-muted-foreground">
-                              {item.hint}
-                            </span>
-                          )}
-                        </span>
-                      </Link>
-                    ));
-                return section.collapsed ? (
-                  <details key={section.label} className="group">
-                    <summary className="mb-1.5 flex cursor-pointer list-none items-center justify-between text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground [&::-webkit-details-marker]:hidden">
-                      {section.label}
-                      <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
-                    </summary>
-                    <div className="space-y-0.5">{links}</div>
-                  </details>
-                ) : (
-                  <div key={section.label}>
-                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                      {section.label}
-                    </p>
-                    <div className="space-y-0.5">{links}</div>
-                  </div>
-                );
-              })}
               <button
                 type="button"
                 onClick={onSignOut}

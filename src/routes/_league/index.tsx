@@ -32,6 +32,7 @@ import { Movement } from "@/components/league/movement";
 import { InjuryTag } from "@/components/league/injury-tag";
 import { DraftHub } from "@/components/league/home/draft-hub";
 import { TradeOffersStrip } from "@/components/league/home/trade-offers-strip";
+import { PinsRow } from "@/components/league/home/pins-row";
 import { ExpansionLiveBanner } from "@/components/league/expansion-panel";
 import { ChampionBanner } from "@/components/history/champion-banner";
 import { SeasonFinaleCard } from "@/components/finale/finale-banner";
@@ -179,6 +180,8 @@ function FootballDashboard() {
       {!activeLeague?.isKnockout && !activeLeague?.isPlayoff && <PlayoffModeHero leagueId={activeLeagueId} myTeamId={myTeamId} skipRace />}
       {!activeLeague?.isKnockout && <EngineHero />}
       {activeLeague?.isPlayoff && <PlayoffBracket leagueId={activeLeagueId} />}
+
+      <PinsRow />
 
       {/* Things that need you: only on screen when there is something. */}
       <TradeOffersStrip leagueId={activeLeagueId} />
