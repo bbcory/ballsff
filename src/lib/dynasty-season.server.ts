@@ -236,6 +236,8 @@ export async function startOffseason(leagueId: string, opts?: { force?: boolean 
   }
   await db.from("league_waiver_claims").update({ status: "cancelled" }).eq("league_id", leagueId).eq("status", "pending").then(() => null, () => null);
 
+  // Settle contracts against this season's rosters first, so any dead money lands on the season it belongs to.
+  if (rules.contractsEnabled) await (await import("./contracts.server")).syncContracts(leagueId).catch(() => null);
   const rolledAt = new Date().toISOString();
   await db.from("leagues").update({ season_year: season + 1, status: "complete" }).eq("id", leagueId);
   await db.from("dynasty_seasons").upsert(
@@ -249,6 +251,8 @@ export async function startOffseason(leagueId: string, opts?: { force?: boolean 
       const years = Math.max(0, c.years_remaining - 1);
       await db.from("player_contracts").update({ years_remaining: years, status: years === 0 ? "expiring" : "active" }).eq("id", c.id);
     }
+    // Tell each manager what's expiring (re-sign, tag or let go before the rookie draft).
+    await (await import("./contracts.server")).notifyExpiring(leagueId).catch(() => null);
   }
   // A new year of picks, and waivers start over: worst team gets first priority, FAAB refills.
   await d.ensurePickAssets(leagueId);

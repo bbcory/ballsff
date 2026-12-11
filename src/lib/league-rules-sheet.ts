@@ -327,9 +327,11 @@ export function buildRulesSheet(input: RulesInput): RulesSheet {
           : [{ label: "Taxi squad", value: "Off" }]),
         ...(d.contractsEnabled
           ? [
-              { label: "Salary cap", value: `$${d.capTotal}` },
-              { label: "Max contract", value: `${d.maxContractYears} years` },
-              { label: "Dead cap on cuts", value: `${d.deadCapPct}% of what's left` },
+              { label: "Salary cap", value: `$${d.capTotal} hard cap`, note: "Adds, claims, trades, re-signs and tags that would go over are refused" },
+              { label: "Contracts", value: `Up to ${d.maxContractYears} seasons · $${d.minSalary ?? 1} minimum`, note: "Waiver pickups cost the winning bid for 1 season; free agents the minimum" },
+              { label: "Rookie deals", value: `${d.rookieContractYears ?? 3} seasons by draft slot` },
+              { label: "Dead money on cuts", value: `${d.deadCapPct}% of what's left` },
+              { label: "Expiring deals", value: `Re-sign at value${(d.resignPremiumPct ?? 10) ? ` +${d.resignPremiumPct ?? 10}%` : ""}${d.franchiseTag !== false ? ", tag one a year" : ""}, or let go`, note: "Undecided players walk when the rookie draft starts" },
             ]
           : []),
       ],

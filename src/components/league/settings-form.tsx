@@ -644,6 +644,45 @@ export function LeagueSettingsForm({
               <p className="rounded-lg bg-surface-2/70 px-3 py-2 text-[11px] text-muted-foreground">Taxi players can't be started. Move one up to your active roster first.</p>
             </>
           )}
+
+          {!basketball && (
+            <>
+              <div className="mt-2 border-t border-border pt-3">
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-dynasty">Contracts & salary cap</p>
+              </div>
+              <Row label="Contracts" hint="Every player has a salary and a number of seasons, under a hard cap. Off by default.">
+                <Switch aria-label="Contracts" checked={value.dynasty.contractsEnabled} onCheckedChange={(on) => set({ dynasty: { ...value.dynasty, contractsEnabled: on } })} />
+              </Row>
+              {value.dynasty.contractsEnabled && (
+                <>
+                  <p className="rounded-lg border border-dynasty/40 bg-dynasty/10 px-3 py-2 text-[11px] leading-snug text-foreground">
+                    When contracts first turn on, every rostered player gets a contract priced from his dynasty value (younger players get longer deals). After that, rookies get a rookie deal by draft slot, a waiver pickup costs his winning bid for 1 season and a free agent costs the minimum. Teams that start over the cap can't add anyone until they're under.
+                  </p>
+                  <Row label="Salary cap" hint="Hard cap: adds, claims, trades, re-signs and tags that would put a team over are refused.">
+                    <NumberField min={50} max={10000} value={value.dynasty.capTotal} onChange={(e) => set({ dynasty: { ...value.dynasty, capTotal: Math.max(50, num(e.target.value) || 200) } })} />
+                  </Row>
+                  <Row label="Minimum salary" hint="The cheapest contract, and what a free agent costs.">
+                    <NumberField min={0} max={Math.round(value.dynasty.capTotal / 20)} value={value.dynasty.minSalary ?? 1} onChange={(e) => set({ dynasty: { ...value.dynasty, minSalary: Math.max(0, num(e.target.value)) } })} />
+                  </Row>
+                  <Row label="Longest contract" hint="The most seasons a deal or re-sign can run.">
+                    <Segmented value={String(Math.min(5, value.dynasty.maxContractYears))} options={[["2", "2 yrs"], ["3", "3 yrs"], ["4", "4 yrs"], ["5", "5 yrs"]]} onChange={(v) => set({ dynasty: { ...value.dynasty, maxContractYears: Number(v) } })} />
+                  </Row>
+                  <Row label="Rookie deals" hint="Seasons on a rookie contract. Priced by draft slot: the 1.01 costs 5% of the cap, sliding to the minimum after round 2.">
+                    <Segmented value={String(value.dynasty.rookieContractYears ?? 3)} options={[["2", "2 yrs"], ["3", "3 yrs"], ["4", "4 yrs"]]} onChange={(v) => set({ dynasty: { ...value.dynasty, rookieContractYears: Number(v) } })} />
+                  </Row>
+                  <Row label="Dead money when you cut" hint="Share of what's left on a deal that stays on your cap this season when you cut him.">
+                    <Segmented value={String(value.dynasty.deadCapPct)} options={[["0", "0%"], ["25", "25%"], ["50", "50%"], ["100", "100%"]]} onChange={(v) => set({ dynasty: { ...value.dynasty, deadCapPct: Number(v) } })} />
+                  </Row>
+                  <Row label="Re-sign premium" hint="Re-signing costs what he's worth now plus this. A player who slipped or got older re-signs for less.">
+                    <Segmented value={String(value.dynasty.resignPremiumPct ?? 10)} options={[["0", "0%"], ["10", "10%"], ["20", "20%"], ["30", "30%"]]} onChange={(v) => set({ dynasty: { ...value.dynasty, resignPremiumPct: Number(v) } })} />
+                  </Row>
+                  <Row label="Franchise tag" hint="One a year: keep an expiring player for 1 season at the average of the top 5 prices at his position.">
+                    <Switch aria-label="Franchise tag" checked={value.dynasty.franchiseTag !== false} onCheckedChange={(on) => set({ dynasty: { ...value.dynasty, franchiseTag: on } })} />
+                  </Row>
+                </>
+              )}
+            </>
+          )}
         </Section>
       )}
 

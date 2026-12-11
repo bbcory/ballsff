@@ -151,6 +151,11 @@ export interface DynastyRules {
   maxContractYears: number;
   /** Percent of remaining salary that sticks to you when you cut a player. */
   deadCapPct: number;
+  /** Contracts (contracts.ts): the cheapest contract, rookie deal length, the premium on re-signing, and the franchise tag. */
+  minSalary?: number;
+  rookieContractYears?: number;
+  resignPremiumPct?: number;
+  franchiseTag?: boolean;
   /** Keeper leagues only — how many players carry over. */
   keeperCount: number;
   /** Keeper leagues only — what a keeper costs (see keepers.ts). Defaults to the round he was drafted. */
@@ -205,6 +210,10 @@ export function clampDynasty(rules: DynastyRules): DynastyRules {
     capTotal: int(rules.capTotal, 0, 10000, 200),
     maxContractYears: int(rules.maxContractYears, 1, 10, 4),
     deadCapPct: int(rules.deadCapPct, 0, 100, 50),
+    minSalary: int(rules.minSalary ?? 1, 0, 500, 1),
+    rookieContractYears: int(rules.rookieContractYears ?? 3, 1, 5, 3),
+    resignPremiumPct: int(rules.resignPremiumPct ?? 10, 0, 100, 10),
+    franchiseTag: rules.franchiseTag !== false,
     keeperCount: int(rules.keeperCount, 0, 20, 3),
   };
 }

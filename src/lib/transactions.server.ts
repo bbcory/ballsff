@@ -133,7 +133,7 @@ export async function acquisitionsLeft(leagueId: string, teamId: string, week: n
  * Every check a football add has to pass (shared by addDropPlayer and bundled moves).
  * A waiver award or a waiver-claim preview (viaWaiver) skips the "on waivers" and game-lock checks.
  */
-export async function assertCanAdd(opts: { leagueId: string; teamId: string; playerId: string; week: number; byCommish?: boolean | undefined; viaWaiver?: boolean | undefined; /** Players leaving the team in the same move (for the healthy-IR lock). */ leaving?: (string | null | undefined)[] | undefined }) {
+export async function assertCanAdd(opts: { leagueId: string; teamId: string; playerId: string; week: number; byCommish?: boolean | undefined; viaWaiver?: boolean | undefined; /** Players leaving the team in the same move (for the healthy-IR lock and the cap). */ leaving?: (string | null | undefined)[] | undefined; /** Winning waiver bid: the new player's salary in contract leagues. */ bid?: number | null | undefined }) {
   const add = opts.playerId;
   const [w, eng, dyn] = await Promise.all([import("./waivers.server"), import("./engine.server"), import("./dynasty.server")]);
   const fa = opts.viaWaiver || opts.byCommish;
@@ -150,6 +150,8 @@ export async function assertCanAdd(opts: { leagueId: string; teamId: string; pla
       }),
       dyn.assertNotLockedRookie(opts.leagueId, add),
       import("./ir-rules.server").then((m) => m.assertIrClear(opts.leagueId, opts.teamId, opts.leaving ?? [])),
+      // Hard salary cap (contracts.server): a claim costs its bid, a free agent the minimum.
+      import("./contracts.server").then((m) => m.assertAddFits(opts.leagueId, opts.teamId, opts.viaWaiver ? opts.bid ?? null : null, opts.leaving ?? [])),
     );
   }
   if (!fa) {
@@ -171,6 +173,8 @@ export async function addDropPlayer(opts: {
   byCommish?: boolean;
   /** Set when this add is the result of a settled waiver claim. */
   viaWaiver?: boolean;
+  /** The winning bid of that claim (his salary in contract leagues). */
+  bid?: number | null;
 }) {
   const db = await admin();
   const add = opts.addPlayerId ?? null;
@@ -195,7 +199,7 @@ export async function addDropPlayer(opts: {
   if (drop && !dropRow) throw new Error("That player is no longer on your roster.");
 
   if (add) {
-    await assertCanAdd({ leagueId: opts.leagueId, teamId: opts.teamId, playerId: add, week, byCommish: opts.byCommish, viaWaiver: opts.viaWaiver, leaving: [drop] });
+    await assertCanAdd({ leagueId: opts.leagueId, teamId: opts.teamId, playerId: add, week, byCommish: opts.byCommish, viaWaiver: opts.viaWaiver, leaving: [drop], bid: opts.bid ?? null });
     const limit = settings.slots.reduce((sum, sl) => sum + sl.count, 0);
     // Taxi-squad players don't use a roster spot.
     const active = (mineRes.data ?? []).filter((r) => !taxi.has(r.player_id) && r.player_id !== drop).length;
@@ -643,6 +647,7 @@ export async function proposeTrade(opts: {
   await assertOwnsPicks(opts.leagueId, opts.from.teamId, opts.from.pickIds ?? []);
   await assertOwnsPicks(opts.leagueId, opts.to.teamId, opts.to.pickIds ?? []);
   await (await import("./startup-picks.server")).assertStartupBalance(opts.leagueId, sideMoves(opts.from, opts.to));
+  await (await import("./contracts.server")).assertTradeCap(opts.leagueId, sideMoves(opts.from, opts.to));
   const sport = await leagueSport(opts.leagueId);
 
   const { data: trade, error } = await db
@@ -726,6 +731,7 @@ export async function proposeMultiTrade(opts: {
     await assertOwnsPicks(opts.leagueId, t, picks);
   }
   await (await import("./startup-picks.server")).assertStartupBalance(opts.leagueId, opts.items.map((i) => ({ kind: i.kind, id: i.id, from: i.from, to: i.to })));
+  await (await import("./contracts.server")).assertTradeCap(opts.leagueId, opts.items.map((i) => ({ kind: i.kind, id: i.id, from: i.from, to: i.to })));
   const sport = await leagueSport(opts.leagueId);
   const db = await admin();
   const { data: trade, error } = await db
@@ -788,6 +794,7 @@ export async function commishExecuteTrade(opts: {
   await assertOwnsPicks(opts.leagueId, opts.from.teamId, opts.from.pickIds ?? []);
   await assertOwnsPicks(opts.leagueId, opts.to.teamId, opts.to.pickIds ?? []);
   await (await import("./startup-picks.server")).assertStartupBalance(opts.leagueId, sideMoves(opts.from, opts.to));
+  await (await import("./contracts.server")).assertTradeCap(opts.leagueId, sideMoves(opts.from, opts.to));
   const sport = await leagueSport(opts.leagueId);
 
   const { data: trade, error } = await db
@@ -892,6 +899,10 @@ async function executeTrade(
 
   try {
     await (await import("./startup-picks.server")).assertStartupBalance(leagueId, [
+      ...playerItems.map((i) => ({ kind: "player" as const, id: i.player_id, from: i.from_team_id, to: i.to_team_id })),
+      ...pickItems.map((i) => ({ kind: "pick" as const, id: i.pick_id, from: i.from_team_id, to: i.to_team_id })),
+    ]);
+    await (await import("./contracts.server")).assertTradeCap(leagueId, [
       ...playerItems.map((i) => ({ kind: "player" as const, id: i.player_id, from: i.from_team_id, to: i.to_team_id })),
       ...pickItems.map((i) => ({ kind: "pick" as const, id: i.pick_id, from: i.from_team_id, to: i.to_team_id })),
     ]);

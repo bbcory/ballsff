@@ -118,6 +118,7 @@ export async function leagueSnapshot(leagueId: string, userId: string, note?: st
     if (dynasty) {
       const d = settings.dynasty;
       rules.push(`Rookie draft: ${d.rookieRounds} rounds; order = ${ORDER_RULE[d.orderRule] ?? d.orderRule}. Teams that miss the playoffs always pick before playoff teams.`);
+      if (d.contractsEnabled) rules.push(`Contracts: $${d.capTotal} hard salary cap; contracts up to ${d.maxContractYears} seasons; rookie deals ${d.rookieContractYears ?? 3} seasons by draft slot; waiver pickups cost the winning bid for 1 season, free agents $${d.minSalary ?? 1}; cutting a player leaves ${d.deadCapPct}% of what's left as dead money this season; expiring deals re-sign at current value${d.franchiseTag !== false ? " or take the franchise tag (one a year)" : ""}`);
       if (d.taxiEnabled) rules.push(`Taxi squad: ${d.taxiSize} spots, players with ${d.taxiMaxYears} or fewer NFL seasons${d.taxiDeadlineWeek ? `, no new stashes after week ${d.taxiDeadlineWeek}` : ""}${d.taxiLocksInSeason ? ", locked during the season" : d.taxiMovesPerSeason > 0 ? `, ${d.taxiMovesPerSeason} taxi moves per team during the season (a swap is one)` : ""}${d.taxiNoReturn ? ", a player moved up can't go back to that team's taxi" : ""}; taxi players don't count toward the roster limit or the rookie order`);
     }
     if (format === "keeper" && settings.dynasty.keeperCount) rules.push(`Keepers: ${settings.dynasty.keeperCount} per team`);

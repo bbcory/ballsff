@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getPickRaceTeam, getTaxiBoard, getScoutingHub, getRookieFit, getHubLeague, getPickRaceDuel } from "./dynasty.functions";
+import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getPickRaceTeam, getTaxiBoard, getScoutingHub, getRookieFit, getHubLeague, getPickRaceDuel, getCapSheet } from "./dynasty.functions";
 
 export const dynastyOverviewQuery = (leagueId: string | null) =>
   queryOptions({
@@ -156,3 +156,12 @@ export const pickRaceDuelQuery = (leagueId: string | null, a: string | null, b: 
     refetchInterval: 30_000,
   });
 
+
+/** Contracts & cap (contracts.server capSheet): every team's room and one team's books. */
+export const capSheetQuery = (leagueId: string | null, teamId: string | null, enabled = true) =>
+  queryOptions({
+    queryKey: ["engine", "cap-sheet", leagueId, teamId],
+    queryFn: () => getCapSheet({ data: { leagueId: leagueId!, teamId } }),
+    enabled: Boolean(leagueId) && enabled,
+    staleTime: 60_000,
+  });

@@ -510,6 +510,8 @@ export async function startRookieDraft(leagueId: string, secondsPerPick?: number
   const { data: running } = await db.from("drafts").select("id, kind, season, status").eq("league_id", leagueId).maybeSingle();
   if (running && running.kind === "rookie" && running.season === season && running.status !== "complete") return running as { id: string };
 
+  // Contracts: any expiring player nobody re-signed, tagged or let go walks now (contracts.server).
+  await (await import("./contracts.server")).expireUndecided(leagueId).catch(() => null);
   const cls = await refreshRookieClass(season);
   const open = (await listPickAssets(leagueId)).filter((p) => p.season === season && !p.used);
   const picks = open.filter((p) => p.slot !== null);
@@ -1488,63 +1490,6 @@ export async function taxiBoard(leagueId: string, teamId: string) {
     /** Player ids that came off this team's taxi and can't go back (no-return rule). */
     cantReturn: status.blocked,
   };
-}
-
-export async function saveContract(opts: {
-  leagueId: string;
-  teamId: string;
-  playerId: string;
-  years: number;
-  salary: number;
-}) {
-  const db = await admin();
-  const { rules, season } = await assertDynasty(opts.leagueId);
-  if (!rules.contractsEnabled) throw new Error("Contracts are off in this league.");
-  const years = Math.min(rules.maxContractYears, Math.max(1, Math.floor(opts.years) || 1));
-  const salary = Math.max(0, Math.round(Number(opts.salary) || 0));
-
-  const { data: used } = await db
-    .from("player_contracts")
-    .select("salary, player_id")
-    .eq("league_id", opts.leagueId)
-    .eq("team_id", opts.teamId)
-    .eq("status", "active");
-  const spend = (used ?? [])
-    .filter((c) => c.player_id !== opts.playerId)
-    .reduce((n, c) => n + Number(c.salary), 0);
-  if (rules.capTotal > 0 && spend + salary > rules.capTotal) {
-    throw new Error(`That puts you ${spend + salary - rules.capTotal} over the cap.`);
-  }
-
-  await db.from("player_contracts").upsert(
-    {
-      league_id: opts.leagueId,
-      team_id: opts.teamId,
-      player_id: opts.playerId,
-      years_remaining: years,
-      salary,
-      signed_season: season,
-      status: "active",
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "league_id,player_id" },
-  );
-  return { ok: true };
-}
-
-export async function releaseContract(leagueId: string, playerId: string) {
-  const db = await admin();
-  const { rules } = await assertDynasty(leagueId);
-  const { data: contract } = await db
-    .from("player_contracts")
-    .select("id, salary, years_remaining")
-    .eq("league_id", leagueId)
-    .eq("player_id", playerId)
-    .maybeSingle();
-  if (!contract) return { dead: 0 };
-  const dead = Math.round((Number(contract.salary) * contract.years_remaining * rules.deadCapPct) / 100);
-  await db.from("player_contracts").update({ status: "released", dead_cap: dead, years_remaining: 0 }).eq("id", contract.id);
-  return { dead };
 }
 
 export async function listContracts(leagueId: string) {

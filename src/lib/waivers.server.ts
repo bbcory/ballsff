@@ -157,6 +157,8 @@ export async function placeClaim(opts: {
   if (sport === "nfl") {
     const bundled = (opts.moves && typeof opts.moves === "object" ? (opts.moves as { drop?: unknown }).drop : null);
     await (await import("./ir-rules.server")).assertIrClear(opts.leagueId, team.id, [opts.dropPlayerId, ...(Array.isArray(bundled) ? bundled.map(String) : [])]);
+    // Hard salary cap (contracts.server): the bid becomes his salary. Checked again when claims run.
+    await (await import("./contracts.server")).assertAddFits(opts.leagueId, team.id, settings.waivers.type === "faab" ? Math.round(opts.bid ?? 0) : null, [opts.dropPlayerId, ...(Array.isArray(bundled) ? bundled.map(String) : [])]);
   }
   if (settings.format === "knockout" && settings.waivers.type === "faab" && !settings.knockout.zeroBids && Math.round(opts.bid ?? 0) < 1) {
     throw new Error("This knockout league doesn't allow $0 bids.");
@@ -489,12 +491,12 @@ export async function processWaivers(leagueId: string, opts: { force?: boolean }
         try {
           if (bundle) {
             const { runRosterBundle } = await import("./roster-bundle.server");
-            await runRosterBundle({ leagueId, teamId: claim.team_id, userId: claim.created_by, addPlayerId: claim.player_key, addTo: bundle.addTo, drop: bundle.drop, toIr: bundle.toIr, toTaxi: bundle.toTaxi, viaWaiver: true });
+            await runRosterBundle({ leagueId, teamId: claim.team_id, userId: claim.created_by, addPlayerId: claim.player_key, addTo: bundle.addTo, drop: bundle.drop, toIr: bundle.toIr, toTaxi: bundle.toTaxi, viaWaiver: true, bid: Number(claim.bid ?? 0) });
           } else if (isDailySport(sport)) {
             const { hoopsAddDrop } = await import("./hoops.server");
             await hoopsAddDrop(leagueId, claim.created_by, claim.team_id, claim.player_key, claim.drop_player_key, true);
           } else {
-            await addDropPlayer({ leagueId, teamId: claim.team_id, userId: claim.created_by, addPlayerId: claim.player_key, dropPlayerId: claim.drop_player_key, viaWaiver: true });
+            await addDropPlayer({ leagueId, teamId: claim.team_id, userId: claim.created_by, addPlayerId: claim.player_key, dropPlayerId: claim.drop_player_key, viaWaiver: true, bid: Number(claim.bid ?? 0) });
           }
           winner = claim;
           for (const d of claimDrops) usedDrops.add(`${claim.team_id}:${d}`);

@@ -279,25 +279,39 @@ export const swapTaxiSpot = createServerFn({ method: "POST" })
     return swapTaxi(data.leagueId, data.teamId, data.promoteId, data.stashId);
   });
 
+/** Commissioner fix to any contract's salary and years (contracts.server). Managers can't set their own. */
 export const savePlayerContract = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string; teamId: string; playerId: string; years: number; salary: number }) => d)
+  .inputValidator((d: { leagueId: string; playerId: string; years: number; salary: number }) => ({ leagueId: String(d.leagueId), playerId: String(d.playerId), years: Math.floor(Number(d.years) || 0), salary: Math.round(Number(d.salary) || 0) }))
   .handler(async ({ data, context }) => {
-    await requireOwnTeamOrCommish(data.leagueId, data.teamId, context.userId);
-    const { saveContract } = await import("./dynasty.server");
-    return saveContract(data);
+    await requireCommish(data.leagueId, context.userId);
+    return (await import("./contracts.server")).commishSetContract(data.leagueId, data.playerId, data.salary, data.years);
   });
 
-export const releasePlayerContract = createServerFn({ method: "POST" })
+/** The cap screen: every team's room, and one team's contracts with re-sign and tag prices. Any member can look. */
+export const getCapSheet = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string; playerId: string }) => d)
+  .inputValidator((d: { leagueId: string; teamId?: string | null }) => ({ leagueId: String(d.leagueId), teamId: d.teamId ? String(d.teamId) : null }))
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: c } = await supabaseAdmin.from("player_contracts").select("team_id").eq("league_id", data.leagueId).eq("player_id", data.playerId).maybeSingle();
-    if (!c) return { dead: 0 };
-    await requireOwnTeamOrCommish(data.leagueId, c.team_id, context.userId);
-    const { releaseContract } = await import("./dynasty.server");
-    return releaseContract(data.leagueId, data.playerId);
+    await requireMember(data.leagueId, context.userId);
+    const mine = await myTeamId(data.leagueId, context.userId);
+    const sheet = await (await import("./contracts.server")).capSheet(data.leagueId, data.teamId ?? mine);
+    return { ...sheet, myTeamId: mine };
+  });
+
+/** Offseason: re-sign, tag or let go an expiring player on your own team. */
+export const decideContract = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamId: string; playerId: string; action: "resign" | "tag" | "walk"; years?: number }) => ({
+    leagueId: String(d.leagueId), teamId: String(d.teamId), playerId: String(d.playerId),
+    action: d.action === "tag" ? "tag" as const : d.action === "walk" ? "walk" as const : "resign" as const, years: Math.floor(Number(d.years) || 1),
+  }))
+  .handler(async ({ data, context }) => {
+    await requireOwnTeamOrCommish(data.leagueId, data.teamId, context.userId);
+    const c = await import("./contracts.server");
+    if (data.action === "tag") return c.tagPlayer(data.leagueId, data.teamId, data.playerId);
+    if (data.action === "walk") return c.letWalk(data.leagueId, data.teamId, data.playerId, context.userId);
+    return c.resignPlayer(data.leagueId, data.teamId, data.playerId, data.years);
   });
 
 export const startRookieDraftFn = createServerFn({ method: "POST" })

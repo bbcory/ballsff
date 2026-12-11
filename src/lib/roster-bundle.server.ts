@@ -25,6 +25,8 @@ export interface BundleRequest {
   drop?: string[];
   toIr?: string[];
   toTaxi?: string[];
+  /** Winning waiver bid (his salary in contract leagues). */
+  bid?: number | null;
 }
 
 /** Moves saved on a waiver claim: everything except the player being claimed. */
@@ -205,11 +207,11 @@ export async function runRosterBundle(req: BundleRequest & { viaWaiver?: boolean
 
   // A plain add/drop keeps using the long-standing path (same log, undo, alerts).
   if (plan.simple) {
-    return tx.addDropPlayer({ leagueId: req.leagueId, teamId: req.teamId, userId: req.userId, addPlayerId: moves.add?.playerId ?? null, dropPlayerId: moves.drop[0] ?? null, viaWaiver: Boolean(req.viaWaiver) });
+    return tx.addDropPlayer({ leagueId: req.leagueId, teamId: req.teamId, userId: req.userId, addPlayerId: moves.add?.playerId ?? null, dropPlayerId: moves.drop[0] ?? null, viaWaiver: Boolean(req.viaWaiver), bid: req.bid ?? null });
   }
 
   if (moves.toIr.length && (loaded.lineupStatus === "locked" || loaded.lineupStatus === "final")) throw new Error("This week's lineup is locked, so nobody can move to IR right now.");
-  if (moves.add) await tx.assertCanAdd({ leagueId: req.leagueId, teamId: req.teamId, playerId: moves.add.playerId, week: loaded.week, viaWaiver: req.viaWaiver, leaving: moves.drop });
+  if (moves.add) await tx.assertCanAdd({ leagueId: req.leagueId, teamId: req.teamId, playerId: moves.add.playerId, week: loaded.week, viaWaiver: req.viaWaiver, leaving: moves.drop, bid: req.bid ?? null });
   // Taxi move limit / no-return: refused before anything is written.
   const taxiRule = await taxiRules(req.leagueId, req.teamId, moves);
   await taxiRule.check();

@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Dynasty contracts and a salary cap: turn it on in league settings. Every player gets a salary priced from his value, rookies get rookie deals, waiver bids become salaries, and in the offseason you re-sign, franchise-tag or let go of expiring players on the new Cap tab",
   "New league settings: a league median game (an extra win or loss every week against the median score), points wildcard playoff spots, and a choice of who can go on IR with an option that makes healthy players leave IR before a team can add",
   "Dynasty settings: commissioners can now limit taxi moves during the season (each team gets a set number, a swap counts as one), stop promoted players going back to taxi, and let players stay on taxi through their third year",
   "Player cards: Value this season. Open any QB, RB, WR or TE to see his value on the 1 to 99 scale for every week of the season, with a Dynasty line and a Redraft line, his high and low, and what changed each week",

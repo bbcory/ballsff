@@ -3,6 +3,7 @@ import { PickRace } from "@/components/dynasty/pick-race";
 import { DynastyForecastTab } from "@/components/dynasty/dynasty-forecast";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { CapPanel } from "@/components/dynasty/cap-panel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowRight, Dice5, RefreshCw, Sparkles, Undo2 } from "lucide-react";
@@ -22,7 +23,6 @@ import {
   advanceDynastyStage,
   buildPickAssets,
   runRookieOrder,
-  savePlayerContract,
     syncDynastyValues,
   syncRookieClass,
   toggleTaxiSpot,
@@ -60,9 +60,9 @@ export const Route = createFileRoute("/_league/dynasty")({
   component: DynastyPage,
 });
 
-const TABS = ["Rankings", "Outlook", "Teams", "Picks", "Rookies", "My squad", "Expansion"] as const;
+const TABS = ["Rankings", "Outlook", "Teams", "Picks", "Rookies", "My squad", "Cap", "Expansion"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_FROM_URL: Record<string, Tab> = { rankings: "Rankings", outlook: "Outlook", teams: "Teams", picks: "Picks", rookies: "Rookies", squad: "My squad", expansion: "Expansion" };
+const TAB_FROM_URL: Record<string, Tab> = { rankings: "Rankings", outlook: "Outlook", teams: "Teams", picks: "Picks", rookies: "Rookies", squad: "My squad", cap: "Cap", expansion: "Expansion" };
 
 function DynastyPage() {
   const { activeLeague } = useActiveLeague();
@@ -252,7 +252,7 @@ function FootballDynastyPage() {
       </div>
 
       <div className="flex gap-1.5 overflow-x-auto">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t !== "Cap" || data?.rules?.contractsEnabled).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -276,6 +276,7 @@ function FootballDynastyPage() {
           <RookiesTab leagueId={leagueId} season={nextClass} teamName={teamName} myTeamId={data.myTeamId} />
         </div>
       )}
+      {tab === "Cap" && <CapPanel leagueId={leagueId} isCommish={isCommish} />}
       {tab === "Expansion" && <ExpansionPanel leagueId={leagueId} isCommish={isCommish} />}
       {tab === "My squad" && (
         <MySquadTab
@@ -534,8 +535,6 @@ function MySquadTab({
 }) {
   const mine = taxi.filter((t) => t.teamId === myTeamId);
   const [busy, setBusy] = useState<string | null>(null);
-  const myDeals = contracts.filter((c) => c.teamId === myTeamId && c.status === "active");
-  const spend = myDeals.reduce((n, c) => n + c.salary, 0);
 
   return (
     <div className="space-y-3">
@@ -605,87 +604,18 @@ function MySquadTab({
         </div>
       )}
 
-      {roster && rules.contractsEnabled && myTeamId && (
-        <div className="panel p-4">
-          <p className="mb-2 text-[10px] font-bold uppercase text-muted-foreground">Sign a player</p>
-          <div className="space-y-1.5">
-            {roster.filter((p) => !contracts.some((c) => c.playerId === p.playerId && c.status === "active")).slice(0, 25).map((p) => (
-              <ContractRow key={p.playerId} leagueId={leagueId} teamId={myTeamId} contract={{ playerId: p.playerId, name: p.name, position: p.position.split("/")[0] ?? "", years: 1, salary: 1 }} onDone={onDone} />
-            ))}
-          </div>
-        </div>
+      {rules.contractsEnabled && !roster && (
+        <p className="panel p-4 text-xs text-muted-foreground">Contracts and your cap room are on the Cap tab.</p>
       )}
 
-      {rules.contractsEnabled && (
-        <div className="panel p-4">
-          <p className="mb-2 text-[10px] font-bold uppercase text-muted-foreground">
-            Contracts — {spend} of {rules.capTotal} spent
-          </p>
-          <div className="space-y-1.5">
-            {myDeals.map((c) => (
-              <ContractRow key={c.id} leagueId={leagueId} teamId={myTeamId!} contract={c} onDone={onDone} />
-            ))}
-            {myDeals.length === 0 && <p className="text-xs text-muted-foreground">Nobody is signed yet.</p>}
-          </div>
-        </div>
-      )}
-
-      {!rules.taxiEnabled && !rules.contractsEnabled && (
+      {!rules.taxiEnabled && (roster || !rules.contractsEnabled) && (
         <p className="panel p-5 text-center text-sm text-muted-foreground">
-          Taxi squads and contracts are switched off in this league.
+          The taxi squad is switched off in this league.
         </p>
       )}
     </div>
   );
 }
-
-function ContractRow({
-  leagueId,
-  teamId,
-  contract,
-  onDone,
-}: {
-  leagueId: string;
-  teamId: string;
-  contract: { playerId: string; name: string; position: string; years: number; salary: number };
-  onDone: () => void;
-}) {
-  const [years, setYears] = useState(contract.years);
-  const [salary, setSalary] = useState(contract.salary);
-  return (
-    <div className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs">
-      <span className="w-9 font-bold text-primary">{contract.position}</span>
-      <span className="min-w-0 flex-1 truncate">{contract.name}</span>
-      <input
-        type="number"
-        value={years}
-        onChange={(e) => setYears(Number(e.target.value) || 1)}
-        className="h-8 w-12 rounded-md border border-border bg-surface-2 px-1.5 text-right"
-      />
-      <input
-        type="number"
-        value={salary}
-        onChange={(e) => setSalary(Number(e.target.value) || 0)}
-        className="h-8 w-16 rounded-md border border-border bg-surface-2 px-1.5 text-right"
-      />
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() =>
-          savePlayerContract({ data: { leagueId, teamId, playerId: contract.playerId, years, salary } })
-            .then(() => {
-              toast.success("Contract saved");
-              onDone();
-            })
-            .catch((e: Error) => toast.error(e.message))
-        }
-      >
-        Save
-      </Button>
-    </div>
-  );
-}
-
 
 /* ---------------- Daily sports (basketball, hockey, baseball, college) ---------------- */
 

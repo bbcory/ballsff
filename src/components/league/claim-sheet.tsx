@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isDynastyFormat } from "@/lib/dynasty";
 import { toast } from "sonner";
 import { Check, ChevronDown } from "lucide-react";
 
@@ -37,6 +38,8 @@ export function ClaimForm({ leagueId, player, onDone }: { leagueId: string; play
   const settings = useQuery(leagueSettingsQuery(leagueId));
   const myTeamId = bundle.data?.myTeamId ?? null;
   const faab = waivers.data?.type === "faab";
+  // Contract leagues (contracts.ts): the claim becomes a 1-season contract.
+  const contracts = Boolean(settings.data?.settings?.dynasty?.contractsEnabled) && isDynastyFormat(settings.data?.settings?.format);
   const budget = Number(waivers.data?.myTeam?.faab ?? 0);
   const mine = useMemo(
     () => (rosters.data?.rows ?? []).filter((r) => r.teamId === myTeamId).sort((a, b) => a.proj - b.proj),
@@ -133,6 +136,7 @@ export function ClaimForm({ leagueId, player, onDone }: { leagueId: string; play
       <p className="text-center text-[11px] text-muted-foreground">
         {player.waiverUntil ? `Settles ${clearsLabel(player.waiverUntil)}. ` : ""}
         {faab ? "Highest bid wins; ties go to waiver priority." : "Lowest waiver priority number wins."} Only you can see your claim.
+        {contracts ? ` In this league he signs a 1-season contract at ${faab ? "your bid" : `the $${settings.data?.settings?.dynasty?.minSalary ?? 1} minimum`}, and it has to fit under the salary cap.` : ""}
       </p>
     </div>
   );

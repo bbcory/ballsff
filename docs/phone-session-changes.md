@@ -3008,3 +3008,8 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 ## Dec 11, 2026 — League median, points wildcard, IR rules
 - Season & playoffs: "League median game" switch and "Points wildcard" (last 1 or 2 playoff spots by points). Standings show combined records, "vs median" records and a WC badge; playoff odds, the bracket, the 1.01 race and the rookie order all follow. Matchup screen shows a live "League median" card.
 - Roster: "Who can go on IR" (IR only / Out or worse / Doubtful or worse / Any injury tag) and "Healthy players must leave IR" (blocks adds and claims until fixed). My Team warns when a player on IR no longer qualifies.
+
+## Dec 11, 2026 — Contracts & salary cap
+- League settings > Dynasty & taxi > Contracts & salary cap: switch, cap, minimum salary, longest contract, rookie deal length (3 default), dead money %, re-sign premium, franchise tag.
+- Dynasty > Cap tab: your cap room bar, every contract, expiring players with Re-sign (pick seasons, price shown vs the last deal) / Tag / Let go, the league cap table (tap a team for its books), commissioner salary edits, and "How contracts work".
+- Hard cap on adds, claims (when placed and when they run), trades, re-signs and tags. Claim sheet says the bid becomes a 1-season salary.
