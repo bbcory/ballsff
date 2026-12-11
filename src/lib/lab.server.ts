@@ -381,7 +381,7 @@ async function applyMovement(players: LabPlayer[], key: string) {
 
 /* ------------------------------ Player matching ------------------------------ */
 
-async function idMaps() {
+export async function idMaps() {
   const db = await admin();
   const rows = await pageAll<{ id: string; external_source: string | null; external_id: string | null; espn_id: string | null; position: string; nfl_team: string | null }>((a, b) =>
     db.from("nfl_players").select("id, external_source, external_id, espn_id, position, nfl_team").eq("is_fantasy", true).range(a, b),
@@ -399,7 +399,7 @@ async function idMaps() {
 
 /* --------------------------------- Sleeper -------------------------------- */
 
-async function sleeperJson<T>(path: string): Promise<T> {
+export async function sleeperJson<T>(path: string): Promise<T> {
   const res = await fetch(`https://api.sleeper.app/v1${path}`, { headers: UA });
   if (!res.ok) throw new Error(res.status === 404 ? "Sleeper couldn't find that." : `Sleeper is unavailable right now (${res.status}).`);
   const body = (await res.json()) as T | null;

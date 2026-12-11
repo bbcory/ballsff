@@ -18,6 +18,7 @@ import { PageHeader } from "@/components/league/page-header";
 import { InviteMembersButton } from "@/components/league/invite-sheet";
 import { askConfirm } from "@/components/confirm-host";
 import { toast } from "sonner";
+import { SleeperImport } from "@/components/league/sleeper-import";
 import { TeamLogo } from "@/components/league/identity";
 import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit-sheet";
 import { Button } from "@/components/ui/button";
@@ -194,6 +195,9 @@ function LeaguesPage() {
         ))}
       </div>
 
+      {shown === "create" && sport === "nfl" && (
+        <SleeperImport onOpen={(leagueId) => { activeLeagueCtx.switchLeague(leagueId); void navigate({ to: "/" }); }} />
+      )}
       {shown === "create" && <form id="create-league" onSubmit={submitCreate} className="scroll-mt-24 space-y-4">
         <div className="panel space-y-3 p-4">
           <div className="flex items-center gap-2">

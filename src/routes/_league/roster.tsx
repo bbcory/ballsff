@@ -8,6 +8,7 @@ import { askConfirm } from "@/components/confirm-host";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { irEligible } from "@/lib/ir-rules";
+import { AutoSubRow } from "@/components/league/my-team/auto-sub-row";
 import { AlertTriangle, ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Maximize2, Newspaper, Pencil, Plus, Settings, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -842,6 +843,7 @@ function MyTeamPage() {
           <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => { clearPendingAdd(); setPending(null); }}>Cancel</Button>
         </div>
       )}
+      {teamId === myTeamId && sport === "nfl" && <AutoSubRow leagueId={activeLeagueId} teamId={teamId} allowed={Boolean(leagueRules.data?.settings?.schedule?.auto_sub) && !bestBall} />}
       {alerts.length > 0 && (
         <ul className="space-y-1">
           {alerts.map((a) => (

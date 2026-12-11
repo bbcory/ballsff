@@ -194,6 +194,7 @@ export function buildRulesSheet(input: RulesInput): RulesSheet {
       ...(s.schedule.median_game ? [{ label: "League median game", value: "On", note: "Every week each team also plays the median score: top half wins, bottom half loses" }] : []),
       { label: "Tiebreaker", value: s.schedule.tiebreaker === "points_for" ? "Points scored" : s.schedule.tiebreaker === "head_to_head" ? "Head-to-head" : "Points against" },
       { label: "Lineups lock", value: s.schedule.best_ball ? "Best ball: top scorers start automatically" : lock },
+      ...(s.schedule.auto_sub && !s.schedule.best_ball ? [{ label: "Auto-sub", value: "Allowed", note: "A manager can have a ruled-out starter replaced by his best healthy bench player before kickoff" }] : []),
       ...(s.schedule.rivalry?.enabled ? [{ label: "Rivalry week", value: `Week ${s.schedule.rivalry.week}` }] : []),
     ],
   });

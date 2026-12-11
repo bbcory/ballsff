@@ -4,6 +4,7 @@ import { DynastyForecastTab } from "@/components/dynasty/dynasty-forecast";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { CapPanel } from "@/components/dynasty/cap-panel";
+import { TeamValueChart } from "@/components/dynasty/team-value-chart";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowRight, Dice5, RefreshCw, Sparkles, Undo2 } from "lucide-react";
@@ -267,6 +268,7 @@ function FootballDynastyPage() {
 
       {tab === "Rankings" && <DynastyRankingsTab leagueId={leagueId} />}
       {tab === "Outlook" && <DynastyForecastTab leagueId={leagueId} />}
+      {tab === "Teams" && <TeamValueChart leagueId={leagueId} myTeamId={data.myTeamId} />}
       {tab === "Teams" && <TeamsTab profiles={data.profiles} myTeamId={data.myTeamId} />}
       {tab === "Picks" && <PicksTab picks={data.picks} teamName={teamName} teamAbbr={teamAbbr} season={nextClass} notes={data.pickNotes} />}
       {tab === "Rookies" && (

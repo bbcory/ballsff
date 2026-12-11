@@ -3013,3 +3013,10 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - League settings > Dynasty & taxi > Contracts & salary cap: switch, cap, minimum salary, longest contract, rookie deal length (3 default), dead money %, re-sign premium, franchise tag.
 - Dynasty > Cap tab: your cap room bar, every contract, expiring players with Re-sign (pick seasons, price shown vs the last deal) / Tag / Let go, the league cap table (tap a team for its books), commissioner salary edits, and "How contracts work".
 - Hard cap on adds, claims (when placed and when they run), trades, re-signs and tags. Claim sheet says the bid becomes a 1-season salary.
+
+## Dec 11, 2026 — Batch: league-scoring values, Sleeper import, auto-sub, team value chart
+- Value this season: redraft line now uses the league's own scoring (custom scoring is scored from raw stats) and QB24 as the bar in superflex.
+- Basketball/hockey/baseball points leagues get the league median game and points wildcard.
+- League creator: "Move a league from Sleeper".
+- Season & playoffs: "Allow auto-sub"; My Team: Auto-sub switch.
+- Dynasty > Teams: Roster value by week chart.

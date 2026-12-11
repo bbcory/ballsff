@@ -162,3 +162,37 @@ export function readTimeline(points: { week: number; grade: number }[]): Timelin
   const back = points.length > 4 ? points[points.length - 5]! : null;
   return { now: now.grade, start: first.grade, change: now.grade - first.grade, high: { week: high.week, grade: high.grade }, low: { week: low.week, grade: low.grade }, last4: back ? now.grade - back.grade : null };
 }
+
+export interface TeamValueLine { teamId: string; points: { week: number; total: number }[] }
+
+/**
+ * Each team's roster value by week: for every week, the sum of its players' market value at the
+ * end of that week. Uses today's rosters all the way back, so it answers "how has the value of
+ * the players I hold now moved", not "what did my roster look like then". Weeks where the app
+ * has no saved value for any player are left out.
+ */
+export function teamValueLines(rosters: { teamId: string; playerIds: string[] }[], history: { playerId: string; week: number; value: number }[]): TeamValueLine[] {
+  // Last known value per player per week, carried forward to later weeks.
+  const byPlayer = new Map<string, Map<number, number>>();
+  const weeks = new Set<number>();
+  for (const h of history) {
+    if (!(h.value > 0)) continue;
+    weeks.add(h.week);
+    (byPlayer.get(h.playerId) ?? byPlayer.set(h.playerId, new Map()).get(h.playerId)!).set(h.week, h.value);
+  }
+  const order = [...weeks].sort((a, b) => a - b);
+  return rosters.map((r) => ({
+    teamId: r.teamId,
+    points: order.map((week) => {
+      let total = 0;
+      for (const id of r.playerIds) {
+        const m = byPlayer.get(id);
+        if (!m) continue;
+        let v = 0;
+        for (const w of order) { if (w > week) break; if (m.has(w)) v = m.get(w)!; }
+        total += v;
+      }
+      return { week, total: Math.round(total) };
+    }),
+  }));
+}

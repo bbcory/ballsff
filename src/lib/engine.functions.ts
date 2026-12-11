@@ -34,6 +34,12 @@ export const createLeague = createServerFn({ method: "POST" })
     return e.createLeague(context.userId, data.name, data.settings, { teamName: data.teamName ?? "", sport, scoringFormat });
   });
 
+/** Move a whole league in from Sleeper (sleeper-import.server): settings, teams, rosters, taxi, FAAB and traded picks. */
+export const importSleeperLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sleeperLeagueId: string; sleeperUserId?: string | null }) => ({ sleeperLeagueId: String(d?.sleeperLeagueId ?? "").slice(0, 30), sleeperUserId: d?.sleeperUserId ? String(d.sleeperUserId).slice(0, 40) : null }))
+  .handler(async ({ data, context }) => (await import("./sleeper-import.server")).importSleeperLeague(context.userId, data.sleeperLeagueId, data.sleeperUserId));
+
 export const leagueSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string }) => d)

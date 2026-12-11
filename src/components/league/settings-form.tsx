@@ -690,6 +690,11 @@ export function LeagueSettingsForm({
         <Row label={basketball ? "Best ball (best scorers start each day)" : "Best ball (lineups set automatically)"}>
           <Switch aria-label="Best ball" checked={Boolean(value.schedule.best_ball)} onCheckedChange={(on) => set({ schedule: { ...value.schedule, best_ball: on } })} />
         </Row>
+        {sport === "nfl" && !value.schedule.best_ball && (
+          <Row label="Allow auto-sub" hint="Each manager can turn it on for his own team: when a starter is ruled out before his game, his best healthy bench player who fits takes the spot. Questionable and doubtful players are never moved.">
+            <Switch aria-label="Allow auto-sub" checked={Boolean(value.schedule.auto_sub)} onCheckedChange={(on) => set({ schedule: { ...value.schedule, auto_sub: on } })} />
+          </Row>
+        )}
         <Row label="Regular season weeks">
           <NumberField min={4} value={value.schedule.regular_season_weeks}
             onChange={(e) => set({ schedule: { ...value.schedule, regular_season_weeks: num(e.target.value) } })}

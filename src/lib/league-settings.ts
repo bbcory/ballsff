@@ -272,6 +272,8 @@ export interface ScheduleRules {
    * it never count as games (they'd show up as 0-0 ties).
    */
   first_week?: number | undefined;
+  /** Football: managers may turn on auto-sub for their own team (auto-sub.ts). */
+  auto_sub?: boolean | undefined;
   /** League median game: every team also plays the week's median score (standings-rules.ts). */
   median_game?: boolean | undefined;
   /** Points wildcards: the last N playoff spots go to the most points among teams that missed on record (0 = off). */

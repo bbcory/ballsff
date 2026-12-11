@@ -6,6 +6,8 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Move your league over from Sleeper: in Create a league, enter your Sleeper username and pick the league. Settings, rosters, taxi squads and traded picks come with it",
+  "Auto-sub: if your commissioner allows it, turn it on in My Team and a starter who is ruled out before kickoff is replaced by your best healthy bench player",
   "Dynasty contracts and a salary cap: turn it on in league settings. Every player gets a salary priced from his value, rookies get rookie deals, waiver bids become salaries, and in the offseason you re-sign, franchise-tag or let go of expiring players on the new Cap tab",
   "New league settings: a league median game (an extra win or loss every week against the median score), points wildcard playoff spots, and a choice of who can go on IR with an option that makes healthy players leave IR before a team can add",
   "Dynasty settings: commissioners can now limit taxi moves during the season (each team gets a set number, a swap counts as one), stop promoted players going back to taxi, and let players stay on taxi through their third year",

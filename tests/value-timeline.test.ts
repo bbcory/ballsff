@@ -128,3 +128,17 @@ describe("league scoring", () => {
     expect(sf).toBeGreaterThan(55);
   });
 });
+
+describe("team value lines", () => {
+  it("sums today's roster by week and carries a missing week forward", async () => {
+    const { teamValueLines } = await import("../src/lib/value-timeline");
+    const lines = teamValueLines(
+      [{ teamId: "a", playerIds: ["p1", "p2"] }, { teamId: "b", playerIds: ["p3"] }],
+      [{ playerId: "p1", week: 11, value: 100 }, { playerId: "p1", week: 12, value: 120 }, { playerId: "p2", week: 11, value: 50 }, { playerId: "p3", week: 12, value: 70 }],
+    );
+    expect(lines).toEqual([
+      { teamId: "a", points: [{ week: 11, total: 150 }, { week: 12, total: 170 }] },
+      { teamId: "b", points: [{ week: 11, total: 0 }, { week: 12, total: 70 }] },
+    ]);
+  });
+});

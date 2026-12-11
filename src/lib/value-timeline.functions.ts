@@ -16,3 +16,17 @@ export const valueTimelineQuery = (playerId: string | null, leagueId: string | n
     enabled: Boolean(playerId),
     staleTime: 30 * 60_000,
   });
+
+/** Every team's roster value by week, for the Dynasty > Teams chart. Members only. */
+export const getTeamValues = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d?.leagueId ?? "").slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: m } = await supabaseAdmin.from("league_members").select("status").eq("league_id", data.leagueId).eq("user_id", context.userId).maybeSingle();
+    if (!m || m.status !== "active") throw new Error("You're not in this league.");
+    return (await import("./value-timeline.server")).teamValueTimeline(data.leagueId);
+  });
+
+export const teamValuesQuery = (leagueId: string | null) =>
+  queryOptions({ queryKey: ["engine", "team-values", leagueId], queryFn: () => getTeamValues({ data: { leagueId: leagueId! } }), enabled: Boolean(leagueId), staleTime: 30 * 60_000 });

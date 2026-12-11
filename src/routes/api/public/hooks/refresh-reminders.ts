@@ -26,7 +26,8 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
             syncWeekProjections(state.season, state.week).catch(() => null),
             // Next week too: it was pulled once and never again, so news (a new starter) never reached it.
             state.week < 18 ? syncWeekProjections(state.season, state.week + 1).catch(() => null) : Promise.resolve(null),
-            sweepLineupAlerts().catch(() => null),
+            // Auto-sub first (auto-sub.server), so a lineup it fixed doesn't also get a "fix your lineup" alert.
+            import("@/lib/auto-sub.server").then((m) => m.runAutoSubs()).catch(() => null).then(() => sweepLineupAlerts()).catch(() => null),
             sweepTradeExpiry().catch(() => null),
             // Accepted trades go through when their time comes, even if nobody opens Trades.
             import("@/lib/transactions.server").then((m) => m.settleAllDueTrades()).catch(() => null),

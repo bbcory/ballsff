@@ -134,3 +134,38 @@ export async function valueTimeline(playerId: string, leagueId: string | null, p
     marketFrom: market.length ? market[0]!.week : null,
   };
 }
+
+/** Every team's roster value by week (value-timeline.ts teamValueLines), saved six hours per league and week. */
+export async function teamValueTimeline(leagueId: string) {
+  const [{ currentWeek }, { supabaseAdmin }, vt, { weekForDate, seasonAnchor }, { isSuperflexSlots }, { durableFeed }, { getLeagueSettings }] = await Promise.all([
+    import("./lineup.server"), import("@/integrations/supabase/client.server"), import("./value-timeline"), import("./season-week"), import("./league-settings"), import("./lab-cache.server"), import("./engine.server"),
+  ]);
+  const { season, week } = await currentWeek();
+  return durableFeed(`team-values:v1:${leagueId}:${season}:${week}`, 6 * 3_600_000, 3 * 86_400_000, async () => {
+    const db = supabaseAdmin as unknown as { from: (t: string) => any };
+    const [settings, { data: teams }, { data: spots }] = await Promise.all([
+      getLeagueSettings(leagueId).catch(() => null),
+      db.from("teams_v2").select("id, name, logo_url").eq("league_id", leagueId).order("draft_slot"),
+      db.from("roster_spots").select("team_id, player_id").eq("league_id", leagueId).limit(1000),
+    ]);
+    const sf = settings ? isSuperflexSlots(settings.slots) : false;
+    const rosters = ((teams ?? []) as { id: string }[]).map((t) => ({ teamId: t.id, playerIds: ((spots ?? []) as { team_id: string; player_id: string }[]).filter((s) => s.team_id === t.id).map((s) => s.player_id) }));
+    const ids = [...new Set(rosters.flatMap((r) => r.playerIds))];
+    const anchor = seasonAnchor(season).getTime();
+    const since = new Date(anchor - 7 * 86_400_000).toISOString().slice(0, 10);
+    // One value per player per week is all the chart needs: read each week's last few days, not every day.
+    const history: { playerId: string; week: number; value: number }[] = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      for (let from = 0; from < 20_000; from += 1000) {
+        const { data } = await db.from("dynasty_value_history").select("player_id, day, value, sf_value").in("player_id", ids.slice(i, i + 100)).gte("day", since).order("day").range(from, from + 999);
+        for (const h of (data ?? []) as { player_id: string; day: string; value: number; sf_value: number }[]) {
+          const t = Date.parse(`${h.day}T17:00:00Z`);
+          history.push({ playerId: h.player_id, week: t < anchor ? 0 : weekForDate(season, new Date(t)), value: Number(sf ? h.sf_value || h.value : h.value) || 0 });
+        }
+        if ((data ?? []).length < 1000) break;
+      }
+    }
+    const lines = vt.teamValueLines(rosters, history);
+    return { week, superflex: sf, teams: ((teams ?? []) as { id: string; name: string; logo_url: string | null }[]).map((t) => ({ teamId: t.id, name: t.name, logo: t.logo_url, points: lines.find((l) => l.teamId === t.id)?.points ?? [] })) };
+  });
+}
