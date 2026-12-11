@@ -18,6 +18,8 @@ describe("fantasy week math (other-sports Lab)", () => {
     const days = [{ day: "2026-11-07" }, { day: "2026-11-09" }, { day: "2026-11-11" }, { day: "2026-11-16" }];
     expect(gamesLeftThisWeek(days, "2026-11-09", "2026-11-15")).toBe(2);
     expect(weekScore(player(), 2)).toBe(68); // (30*.6 + 40*.4) * 2
+    expect(weekScore(player({ injury: "Doubtful" }), 2)).toBe(34); // doubtful sits the next game, plays the one after
+    expect(weekScore(player({ injury: "Doubtful" }), 1)).toBe(0);
     expect(weekScore(player({ injury: "Questionable" }), 2)).toBe(51);
     expect(weekScore(player({ injury: "Out" }), 3)).toBe(0);
     expect(weekScore(player(), 0)).toBe(0);

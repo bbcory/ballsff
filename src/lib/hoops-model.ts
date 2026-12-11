@@ -106,9 +106,12 @@ export function availabilityOf(injury: string | null | undefined): Availability 
   return "questionable";
 }
 
-/** Share of a game's projection to count for today's lineup. */
+/**
+ * Share of a game's projection to count for today's lineup. Doubtful counts as Out (Dec 11, 2026,
+ * Cory: "a doubtful tag should act like an out tag"), same as football; if the tag lifts, so does this.
+ */
 export function todayFactor(a: Availability): number {
-  return a === "out" ? 0 : a === "doubtful" ? 0.25 : a === "questionable" ? 0.75 : 1;
+  return a === "out" || a === "doubtful" ? 0 : a === "questionable" ? 0.75 : 1;
 }
 
 /**
@@ -234,7 +237,7 @@ export const GAMES_PER_WEEK: Record<string, number> = { nba: 3.5, nhl: 3.5, mlb:
  * covers rest days and injuries), with sidelined value shown separately.
  */
 export function rosterStrength(teamId: string, roster: StrengthPlayer[], slots: SlotDef[], eligibility: Record<string, string[]>): TeamStrength {
-  const healthy = roster.map((p) => ({ ...p, value: p.perGame * (p.availability === "out" ? 0 : todayFactor(p.availability) * 0.4 + 0.6) }));
+  const healthy = roster.map((p) => ({ ...p, value: p.perGame * (p.availability === "out" ? 0 : p.availability === "doubtful" ? 0.7 : todayFactor(p.availability) * 0.4 + 0.6) }));
   const best = bestLineup(slots, healthy, eligibility);
   const byId = new Map(healthy.map((p) => [p.id, p]));
   const starters = best.total * AVG_GAMES_PER_WEEK;

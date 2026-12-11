@@ -853,7 +853,7 @@ export function applyQbChange(inputs: WeekInputs, rows: ProjectedRow[], names: M
       (inputs.seasonObserved.get(backup.id) ?? []).map((w) => w.stats),
     );
     if (factor === null) continue;
-    // Doubtful moves most of the way, Out all of it.
+    // Doubtful counts as Out (availabilityMultiplier is 0 for both), so the whole effect applies.
     const mult = 1 - (1 - factor) * Math.min(1, lost);
     if (Math.abs(mult - 1) < 0.02) continue;
     for (const m of members) {

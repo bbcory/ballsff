@@ -173,6 +173,8 @@ export function usageLabel(sport: LabDailySport, p: { pos: string[] }) {
 }
 
 export const isHurtOut = (s: string) => /^out|injur|suspen|^il|^ir/i.test(s);
+/** Doubtful counts as Out for his next game only (Dec 11, 2026, same as football): in these sports the tag covers one game, not the week. */
+export const isDoubtful = (s: string) => /^doubt|^d$/i.test((s ?? "").trim());
 
 /** Trade fairness: total value each side, with a small consolidation bonus for the best player in the deal. */
 export function tradeScore(side: LabDailyPlayer[], other: LabDailyPlayer[]) {
@@ -209,22 +211,23 @@ export function gamesLeftThisWeek(days: { day: string }[] | undefined, today: st
   return (days ?? []).filter((d) => d.day >= today && d.day <= weekEnd).length;
 }
 
-/** Points expected the rest of this fantasy week: per-game blend × games left, trimmed for doubtful tags. */
+/** Points expected the rest of this fantasy week: per-game blend × games left, trimmed for questionable tags. */
 export function weekScore(p: LabDailyPlayer, games: number) {
+  if (isDoubtful(p.injury)) games -= 1; // sits the next one
   if (isHurtOut(p.injury) || games <= 0) return 0;
   const form = p.last5 ?? p.proj;
-  const doubt = /doubt|day-to-day|dtd|question/i.test(p.injury) ? 0.75 : 1;
+  const doubt = /day-to-day|dtd|question/i.test(p.injury) ? 0.75 : 1;
   return Math.round((p.proj * 0.6 + form * 0.4) * doubt * games * 10) / 10;
 }
 
 /** Next game chance: 0 when ruled out or no game in the next 2 days. */
 export function startScore(p: LabDailyPlayer, now = Date.now()) {
-  if (isHurtOut(p.injury)) return 0;
+  if (isHurtOut(p.injury) || isDoubtful(p.injury)) return 0;
   if (!p.next) return 0;
   const soon = Date.parse(p.next.date) - now < 2 * 86_400_000;
   if (!soon) return 0;
   const form = p.last5 ?? p.proj;
-  const doubt = /doubt|day-to-day|dtd|question/i.test(p.injury) ? 0.75 : 1;
+  const doubt = /day-to-day|dtd|question/i.test(p.injury) ? 0.75 : 1;
   return Math.round((p.proj * 0.6 + form * 0.4) * doubt * 10) / 10;
 }
 

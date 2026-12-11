@@ -46,7 +46,8 @@ function injuryFactor(s: string | null): { mult: number; label: string | null } 
   const t = (s ?? "").toLowerCase();
   if (!t || /active/.test(t)) return { mult: 1, label: null };
   if (/out|injured reserve|suspend/.test(t)) return { mult: 0, label: "Out" };
-  if (/doubt/.test(t)) return { mult: 0.3, label: "Doubtful" };
+  // Doubtful counts as Out for the games it covers (today and tomorrow): no projection, and his minutes go to teammates.
+  if (/doubt/.test(t)) return { mult: 0, label: "Doubtful" };
   if (/quest|game.?time/.test(t)) return { mult: 0.85, label: "Questionable" };
   if (/day/.test(t)) return { mult: 0.9, label: "Day-to-day" };
   return { mult: 0.9, label: s };

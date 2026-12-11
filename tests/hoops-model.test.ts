@@ -65,6 +65,8 @@ describe("availability", () => {
   });
   it("today vs season factors", () => {
     expect(todayFactor("out")).toBe(0);
+    expect(todayFactor("doubtful")).toBe(0);
+    expect(todayFactor("questionable")).toBe(0.75);
     expect(seasonFactor("out")).toBe(0.5);
     expect(seasonFactor("healthy")).toBe(1);
   });

@@ -24,10 +24,10 @@ function easternClock(now = new Date()) {
   return { weekday, hour };
 }
 
-/** Ruled out for this week's game: Out, or a long-term list (IR, PUP, suspended). Doubtful doesn't count. */
+/** Not playing this week: Out, Doubtful (counts as Out since Dec 11, 2026), or a long-term list (IR, PUP, suspended). */
 export function ruledOut(status: string | null | undefined) {
   const s = (status ?? "").trim().toLowerCase();
-  return s === "out" || s === "o" || availability(s) === "long";
+  return s === "out" || s === "o" || s === "doubtful" || s === "d" || availability(s) === "long";
 }
 
 export async function runLabAlerts(now = new Date()) {
