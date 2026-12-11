@@ -506,46 +506,9 @@ export async function importEspnHistory(leagueId: string) {
 
 // ---------------------------------------------------------------- AI narratives
 
-const MODEL = "openai/gpt-6-astra";
-
-async function streamText(prompt: string, schema: Record<string, unknown>) {
-  const key = process.env["LOVABLE_API_KEY"];
-  if (!key) throw new Error("AI key missing");
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Lovable-AIG-SDK": "fetch" },
-    body: JSON.stringify({
-      model: MODEL, stream: true, store: false, reasoning: { effort: "low" }, input: prompt,
-      text: { format: { type: "json_schema", name: "trade_retros", strict: true, schema } },
-    }),
-  });
-  if (!res.ok || !res.body) throw new Error(`AI request failed [${res.status}]: ${(await res.text()).slice(0, 300)}`);
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = "";
-  let text = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i: number;
-    while ((i = buf.indexOf("\n")) >= 0) {
-      const line = buf.slice(0, i).trim();
-      buf = buf.slice(i + 1);
-      if (!line.startsWith("data:")) continue;
-      const payload = line.slice(5).trim();
-      if (payload === "[DONE]") continue;
-      try {
-        const ev = JSON.parse(payload) as { type?: string; delta?: string };
-        if (ev.type === "response.output_text.delta" && ev.delta) text += ev.delta;
-      } catch {
-        /* partial line */
-      }
-    }
-  }
-  if (!text) throw new Error("The writer returned nothing.");
-  return JSON.parse(text);
-}
+// Dec 11, 2026: written by Claude on Cory's own key (claude-write.server), under the Big Baller monthly
+// cap. This used to go through the Lovable AI gateway and spend Lovable credits.
+const STORY_TOOL_NAME = "publish_trade_stories";
 
 const SCHEMA = {
   type: "object",
@@ -614,16 +577,24 @@ export async function writeTradeRetros(leagueId: string, opts?: { force?: boolea
       })),
       drivers: t.sides.flatMap((s) => s.receives.flatMap((p) => p.drivers.map((d) => d.text))),
     }));
-    const prompt = [
+    const system = [
       "Write a short retro verdict for each completed fantasy football trade in a friends' league.",
       "VOICE: a sharp league manager in the group chat — casual, specific, some edge when it's earned, never mean about real people. 2–3 sentences, under ~55 words each.",
       "Say what the deal looked like at the time, what actually happened (use the given numbers: points since, games missed, ppg vs expected, projection changes), and who's winning now and why. If it's too early or even, say so plainly.",
       "Only use the facts given. Never invent stats, injuries, news or quotes. No betting talk, hashtags or emojis. Don't start with a team name. Vary openings across trades.",
-      JSON.stringify(facts),
+      "Return one story for every trade id given.",
     ].join("\n");
     try {
-      const out = (await streamText(prompt, SCHEMA)) as { trades: { id: string; story: string }[] };
-      const valid = out.trades.filter((x) => part.some((t) => t.id === x.id) && x.story.trim());
+      const { claudeWrite } = await import("./claude-write.server");
+      const res = await claudeWrite<{ trades: { id: string; story: string }[] }>({
+        mode: "deep", label: "trade-stories", system, prompt: JSON.stringify(facts), maxTokens: 1500,
+        tool: { name: STORY_TOOL_NAME, description: "Publish the finished trade stories.", input_schema: SCHEMA },
+      });
+      // No key or the monthly cap is reached: stop the whole run. The trade grades still show; only the written story waits.
+      if (!res.ok && res.why !== "failed") break;
+      if (!res.ok) continue;
+      const out = { trades: Array.isArray(res.out.trades) ? res.out.trades : [] };
+      const valid = out.trades.filter((x) => part.some((t) => t.id === x.id) && typeof x.story === "string" && x.story.trim());
       if (valid.length) {
         await db.from("trade_retros").upsert(
           valid.map((x) => ({ trade_id: x.id, league_id: leagueId, week: h.lastFinal, narrative: x.story.trim(), updated_at: new Date().toISOString() })),
@@ -633,7 +604,6 @@ export async function writeTradeRetros(leagueId: string, opts?: { force?: boolea
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      if (/\[(402|403)\]/.test(msg)) throw e; // credits / access: stop the whole run
       console.error("trade retro write failed", msg);
     }
   }

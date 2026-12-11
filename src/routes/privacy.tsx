@@ -205,8 +205,11 @@ function PrivacyPage() {
           league information needed to answer it: your roster and lineup, your league's scoring,
           your matchup and opponent's team, free agents, standings and public player stats and news.
           Your username, password, other chats and direct messages are never sent. Under Anthropic's
-          commercial terms this data is not used to train their models. If you don't use Big
-          Baller, nothing is sent to Anthropic.
+          commercial terms this data is not used to train their models. Claude also writes three
+          short things in the app: the weekly power rankings notes, the stories on your league's
+          past trades, and the written take under a Start/Sit pick. For those we send team names,
+          records, the players involved and their stats. No email, password, chat or direct
+          message is sent.
         </li>
         <li>
           <strong>GIPHY</strong> receives the words you type into the GIF search in chat, so it can
