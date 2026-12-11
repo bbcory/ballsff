@@ -334,7 +334,8 @@ async function gatherDaily(leagueId: string, sport: string) {
   const ds = await dailySettings(leagueId).catch(() => null);
   const { weeks: regularWeeks } = await h.getHoopsWeekInfo(leagueId);
   const fieldSize = ds?.schedule.playoff_teams ?? 6;
-  const median = Boolean(ds?.schedule.median_game), wildcards = Number(ds?.schedule.points_wildcards ?? 0) || 0;
+  const pointsLeague = table.format === "points";
+  const median = pointsLeague && Boolean(ds?.schedule.median_game), wildcards = pointsLeague ? Number(ds?.schedule.points_wildcards ?? 0) || 0 : 0;
   const { inputs, leagueAvg } = finish({ base, games, scoreOf, last, week, regularWeeks, fieldSize, roto, median, wildcards });
   return { season, week, last, inputs, leagueAvg, sportWord: word[sport] ?? sport, unit: "week", perUnit: "/wk", games, scoreOf, regularWeeks, fieldSize, roto, median, wildcards };
 }

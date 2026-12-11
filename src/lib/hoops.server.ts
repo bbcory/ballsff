@@ -523,7 +523,7 @@ async function leagueBundle(leagueId: string) {
   // Dynasty rules (rookie rounds, pick years, order rule) — the same settings football uses.
   const { normalizeDynasty, clampDynasty } = await import("./dynasty");
   const dynasty = clampDynasty(normalizeDynasty(settings?.dynasty_json));
-  return { conn, league, sport, def, teams: (teams ?? []) as Team[], state, slots, weights, categories, format: league.scoring_format as ScoringFormat, isDynasty, eligible, bestBall, lockMode, opp, memo, dynasty, dynastyJson: (settings?.dynasty_json ?? {}) as Record<string, unknown> };
+  return { conn, league, sport, def, teams: (teams ?? []) as Team[], state, slots, weights, categories, format: league.scoring_format as ScoringFormat, isDynasty, eligible, bestBall, lockMode, opp, memo, standingsRules: { median: Boolean((settings?.schedule_json as { median_game?: unknown } | null)?.median_game), wildcards: Number((settings?.schedule_json as { points_wildcards?: unknown } | null)?.points_wildcards ?? 0) || 0 }, dynasty, dynastyJson: (settings?.dynasty_json ?? {}) as Record<string, unknown> };
 }
 
 type Bundle = Awaited<ReturnType<typeof leagueBundle>>;
@@ -1606,12 +1606,14 @@ export async function getHoopsStandings(leagueId: string) {
     week: info.week,
     format: b.format,
     tiebreaker: b.format === "roto" ? "Roto points" : "Points for",
+    median: b.format === "points" && b.standingsRules.median,
+    wildcards: b.format === "points" ? b.standingsRules.wildcards : 0,
     categories: b.format === "roto" ? b.categories.map((k) => ({ key: k, label: defs.find((d) => d.key === k)?.label ?? k })) : [],
     standings: rows.map((row) => {
       const team = b.teams.find((item) => item.id === row.teamId);
       const r = roto?.find((x) => x.teamId === row.teamId);
       return {
-        id: row.teamId, name: team?.name ?? "Team", abbr: team?.abbr ?? "", logo_url: team?.logo_url ?? null, owner_user_id: team?.owner_user_id ?? null, wins: row.w, losses: row.l, ties: row.t, pointsFor: row.pf,
+        id: row.teamId, name: team?.name ?? "Team", abbr: team?.abbr ?? "", logo_url: team?.logo_url ?? null, owner_user_id: team?.owner_user_id ?? null, wins: row.w, losses: row.l, ties: row.t, pointsFor: row.pf, ...(row.mw != null ? { medianWins: row.mw, medianLosses: row.ml ?? 0, medianTies: row.mt ?? 0 } : {}), ...(row.wildcard ? { wildcard: true } : {}),
         ...(r ? { roto: { points: r.points, cats: Object.fromEntries(Object.entries(r.cats).map(([k, c]) => [k, { value: formatCategory(defs.find((d) => d.key === k) ?? {}, c.value), points: c.points, rank: c.rank }])) } } : {}),
       };
     }),
@@ -1663,7 +1665,7 @@ export async function getHoopsProjectedBracket(leagueId: string) {
 
 /* ------------------------------ Standings + playoffs ------------------------------ */
 
-type StandRow = { teamId: string; w: number; l: number; t: number; pf: number; cw: number; cl: number; ct: number };
+type StandRow = { teamId: string; w: number; l: number; t: number; pf: number; cw: number; cl: number; ct: number; /** League median results, already inside w/l/t (standings-rules.ts). */ mw?: number; ml?: number; mt?: number; /** In the playoff field on points. */ wildcard?: boolean };
 
 type ScoredWeek = { points: number; totals: StatLine };
 
@@ -1745,7 +1747,25 @@ async function computeStandings(b: Bundle, poolMap: Map<string, HoopsPlayer>, ro
       if (aWin > 0) { ra.w++; rb.l++; } else if (aWin < 0) { rb.w++; ra.l++; } else { ra.t++; rb.t++; }
     }
   }
-  return [...rec.values()].sort((x, y) => (y.w + y.t / 2) - (x.w + x.t / 2) || (y.cw - x.cw) || y.pf - x.pf).map((r) => ({ ...r, pf: Math.round(r.pf * 10) / 10 }));
+  // League median game and points wildcards (standings-rules.ts), points leagues only: categories and roto have no weekly point total to take a median of.
+  const points = b.format !== "categories";
+  const { medianResults, wildcardOrder } = await import("./standings-rules");
+  const extra = new Map<string, { mw: number; ml: number; mt: number }>();
+  if (points && b.standingsRules.median) {
+    for (let w = 1; w < last; w++) {
+      const played = (games ?? []).filter((x: any) => x.week === w && x.team_b && rec.has(x.team_a) && rec.has(x.team_b)).flatMap((g: any) => [{ id: g.team_a as string, pts: scored.get(`${g.team_a}:${w}`)!.points }, { id: g.team_b as string, pts: scored.get(`${g.team_b}:${w}`)!.points }]);
+      if (played.every((x: { pts: number }) => x.pts === 0)) continue;
+      for (const [id, res] of medianResults(played)) {
+        const r = rec.get(id)!, m = extra.get(id) ?? { mw: 0, ml: 0, mt: 0 };
+        if (res === 1) { r.w++; m.mw++; } else if (res === -1) { r.l++; m.ml++; } else { r.t++; m.mt++; }
+        extra.set(id, m);
+      }
+    }
+  }
+  const sorted = [...rec.values()].sort((x, y) => (y.w + y.t / 2) - (x.w + x.t / 2) || (y.cw - x.cw) || y.pf - x.pf).map((r) => ({ id: r.teamId, ...r, pf: Math.round(r.pf * 10) / 10 }));
+  const field = Math.min(Number(b.state.playoff_teams) || 0, b.teams.length);
+  const wc = points && field >= 2 ? wildcardOrder(sorted, field, b.standingsRules.wildcards, (r) => r.pf) : { order: sorted, wildcardIds: new Set<string>() };
+  return wc.order.map(({ id: _id, ...r }) => ({ ...r, ...(extra.get(r.teamId) ?? {}), ...(wc.wildcardIds.has(r.teamId) ? { wildcard: true } : {}) }));
 }
 
 export interface BracketSide { teamId: string; seed: number; score: number | null }

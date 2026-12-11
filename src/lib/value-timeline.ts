@@ -22,6 +22,26 @@ export interface RedraftWeek { week: number; grade: number; posRank: number; pts
 
 /** Startable players per position in a standard 12-team league: the "replacement" line. */
 export const STARTABLE: Record<string, number> = { QB: 12, RB: 30, WR: 36, TE: 12 };
+/** Superflex leagues start about two quarterbacks a team, so the last startable QB is QB24. */
+export const STARTABLE_SF: Record<string, number> = { ...STARTABLE, QB: 24 };
+
+/**
+ * Which scoring a league's redraft values are built in. The three presets read the saved weekly
+ * totals; anything else (TE premium, bonuses, custom yardage) is scored from the raw stat lines,
+ * so the value matches the points the league actually awards. `key` names the saved copy.
+ */
+export function scoringVariant(scoring: Record<string, unknown> | null | undefined, superflex: boolean): { key: string; column: "pts_ppr" | "pts_half_ppr" | "pts_std" | null } {
+  const sf = superflex ? "sf" : "1qb";
+  const preset = scoring?.["preset"];
+  if (!scoring || preset === "ppr") return { key: `ppr-${sf}`, column: "pts_ppr" };
+  if (preset === "half_ppr") return { key: `half-${sf}`, column: "pts_half_ppr" };
+  if (preset === "standard") return { key: `std-${sf}`, column: "pts_std" };
+  // Custom: a short stable fingerprint of the rules.
+  const text = Object.keys(scoring).sort().map((k) => `${k}:${String(scoring[k])}`).join("|");
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return { key: `c${(h >>> 0).toString(36)}-${sf}`, column: null };
+}
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** His standing after week `w` from the games he had played by then. Null before his first game. */
@@ -61,11 +81,11 @@ export function redraftTier(grade: number): string {
 }
 
 /** Every player's redraft value for every week that has games. `pos` gives each player's position. */
-export function redraftTimelines(rows: WeekPoints[], pos: Map<string, string>): Map<string, RedraftWeek[]> {
+export function redraftTimelines(rows: WeekPoints[], pos: Map<string, string>, startable: Record<string, number> = STARTABLE): Map<string, RedraftWeek[]> {
   const byPlayer = new Map<string, { week: number; pts: number }[]>();
   let lastWeek = 0;
   for (const r of rows) {
-    if (!STARTABLE[pos.get(r.playerId) ?? ""] || !(r.week > 0)) continue;
+    if (!startable[pos.get(r.playerId) ?? ""] || !(r.week > 0)) continue;
     (byPlayer.get(r.playerId) ?? byPlayer.set(r.playerId, []).get(r.playerId)!).push({ week: r.week, pts: r.pts });
     lastWeek = Math.max(lastWeek, r.week);
   }
@@ -80,9 +100,9 @@ export function redraftTimelines(rows: WeekPoints[], pos: Map<string, string>): 
     }
     const edges: { id: string; score: number; repl: number; rank: number; games: number; pts: number | null; avg: number }[] = [];
     let topEdge = 0.1;
-    for (const p of Object.keys(STARTABLE)) {
+    for (const p of Object.keys(startable)) {
       const group = scored.filter((s) => s.pos === p).sort((a, b) => b.score - a.score);
-      const repl = group[Math.min(group.length - 1, STARTABLE[p]!)]?.score ?? 0;
+      const repl = group[Math.min(group.length - 1, startable[p]!)]?.score ?? 0;
       group.forEach((s, i) => { edges.push({ id: s.id, score: s.score, repl, rank: i + 1, games: s.games, pts: s.pts, avg: s.avg }); topEdge = Math.max(topEdge, s.score - repl); });
     }
     for (const e of edges) (out.get(e.id) ?? out.set(e.id, []).get(e.id)!).push({ week: w, grade: gradeFor(e.score, e.repl, topEdge), posRank: e.rank, pts: e.pts == null ? null : r1(e.pts), games: e.games, avg: r1(e.avg) });

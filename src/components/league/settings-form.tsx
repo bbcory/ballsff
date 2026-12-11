@@ -707,7 +707,7 @@ export function LeagueSettingsForm({
             onChange={(e) => set({ schedule: { ...value.schedule, playoff_teams: num(e.target.value) } })}
           />
         </Row>
-        {!basketball && value.format !== "knockout" && (
+        {scoringFormat !== "categories" && scoringFormat !== "roto" && value.format !== "knockout" && (
           <>
             <Row label="Points wildcard" hint={(value.schedule.points_wildcards ?? 0) > 0 ? `The top ${Math.max(1, value.schedule.playoff_teams - (value.schedule.points_wildcards ?? 0))} on record make it, then the last ${(value.schedule.points_wildcards ?? 0) === 1 ? "spot goes" : `${value.schedule.points_wildcards} spots go`} to the most points among everyone else. Wildcards take the lowest seeds.` : "Every playoff spot is earned on record."}>
               <select className={selectClass} aria-label="Points wildcard" value={Math.min(value.schedule.points_wildcards ?? 0, Math.max(0, value.schedule.playoff_teams - 1))} onChange={(e) => set({ schedule: { ...value.schedule, points_wildcards: Number(e.target.value) } })}>

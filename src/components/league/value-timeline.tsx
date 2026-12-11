@@ -196,8 +196,8 @@ export function ValueTimelineCard({ playerId, leagueId, position }: { playerId: 
                 </>
               ) : (
                 <>
-                  <p><span className="font-bold text-foreground">Redraft value</span> is what he's worth for the rest of this season only. It's rebuilt after every week from his games so far (full PPR): his last three games count a little more than his season average, and missing two or more weeks in a row pulls it down.</p>
-                  <p>55 is the last startable {pos} ({pos}{pos === "QB" || pos === "TE" ? 12 : pos === "RB" ? 30 : 36}). 99 is the most valuable player in fantasy that week.</p>
+                  <p><span className="font-bold text-foreground">Redraft value</span> is what he's worth for the rest of this season only. It's rebuilt after every week from his games so far ({d.redraftScoring ?? "full PPR"}): his last three games count a little more than his season average, and missing two or more weeks in a row pulls it down.</p>
+                  <p>55 is the last startable {pos} ({pos}{pos === "QB" ? (d.superflex ? 24 : 12) : pos === "TE" ? 12 : pos === "RB" ? 30 : 36}). 99 is the most valuable player in fantasy that week.</p>
                   <p>90+ elite · 78+ every-week starter · 65+ solid starter · 55+ fringe starter · 35+ bench · under 35 waiver wire.</p>
                   <p>It updates once each week's games are final.</p>
                 </>

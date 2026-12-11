@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dynastyLine, dynastyTimeline, formScore, gradeFor, packRedraft, readTimeline, redraftTier, redraftTimelines, unpackRedraft, type WeekPoints } from "../src/lib/value-timeline";
+import { dynastyLine, dynastyTimeline, formScore, gradeFor, packRedraft, readTimeline, scoringVariant, STARTABLE_SF, redraftTier, redraftTimelines, unpackRedraft, type WeekPoints } from "../src/lib/value-timeline";
 
 describe("form score", () => {
   it("is empty before his first game", () => expect(formScore([{ week: 3, pts: 20 }], 2)).toBeNull());
@@ -105,5 +105,26 @@ describe("saved form", () => {
     const weeks = [{ week: 1, grade: 70, posRank: 9, pts: 18.4, games: 1, avg: 18.4 }, { week: 2, grade: 66, posRank: 12, pts: null, games: 1, avg: 18.4 }];
     expect(unpackRedraft(packRedraft(weeks))).toEqual(weeks);
     expect(unpackRedraft(undefined)).toEqual([]);
+  });
+});
+
+describe("league scoring", () => {
+  it("presets read the saved totals; custom rules get their own build", () => {
+    expect(scoringVariant(null, false)).toEqual({ key: "ppr-1qb", column: "pts_ppr" });
+    expect(scoringVariant({ preset: "half_ppr" }, true)).toEqual({ key: "half-sf", column: "pts_half_ppr" });
+    expect(scoringVariant({ preset: "standard" }, false).column).toBe("pts_std");
+    const te = scoringVariant({ preset: "custom", rec: 1, rec_te_bonus: 0.5 }, false);
+    const te2 = scoringVariant({ rec_te_bonus: 0.5, rec: 1, preset: "custom" }, false);
+    expect(te.column).toBeNull();
+    expect(te.key).toBe(te2.key);
+    expect(scoringVariant({ preset: "custom", rec: 1, rec_te_bonus: 1 }, false).key).not.toBe(te.key);
+  });
+  it("superflex doubles the startable quarterbacks", () => {
+    const rows = Array.from({ length: 30 }, (_, i) => ({ playerId: `q${i}`, week: 1, pts: 30 - i }));
+    const pos = new Map(rows.map((r) => [r.playerId, "QB"]));
+    const one = redraftTimelines(rows, pos).get("q18")![0]!.grade;
+    const sf = redraftTimelines(rows, pos, STARTABLE_SF).get("q18")![0]!.grade;
+    expect(one).toBeLessThan(55);
+    expect(sf).toBeGreaterThan(55);
   });
 });
