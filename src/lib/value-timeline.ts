@@ -196,3 +196,34 @@ export function teamValueLines(rosters: { teamId: string; playerIds: string[] }[
     }),
   }));
 }
+
+/** How far a player's play can move his estimated early-season value, and how much each redraft grade point moves it. */
+export const BACKFILL_PER_POINT = 0.012, BACKFILL_CAP = 0.25;
+
+/**
+ * Estimated market values for the weeks before the app started saving them (same idea as
+ * dynastyLine's estimated weeks): each player's first saved value, moved by how his play then
+ * compared with his play when saving began (1.2% per redraft grade point, at most 25% either way,
+ * and never before week 3). A player with no games is held flat. Returns the estimated rows and
+ * the first week that has real saved values; everything before it is an estimate and must be
+ * shown as one.
+ */
+export function backfillValues(history: { playerId: string; week: number; value: number }[], redraft: Map<string, { week: number; grade: number }[]>): { rows: { playerId: string; week: number; value: number }[]; realFrom: number | null } {
+  const real = history.filter((h) => h.week >= 1 && h.value > 0);
+  if (!real.length) return { rows: [], realFrom: null };
+  const realFrom = Math.min(...real.map((h) => h.week));
+  const first = new Map<string, { week: number; value: number }>();
+  for (const h of real) { const f = first.get(h.playerId); if (!f || h.week < f.week) first.set(h.playerId, { week: h.week, value: h.value }); }
+  const rows: { playerId: string; week: number; value: number }[] = [];
+  for (const [playerId, f] of first) {
+    const line = [...(redraft.get(playerId) ?? [])].sort((a, b) => a.week - b.week);
+    const at = (w: number) => { let g: number | null = null; for (const p of line) { if (p.week <= w) g = p.grade; else break; } return g; };
+    const base = at(Math.max(f.week, 3));
+    for (let w = 1; w < realFrom; w++) {
+      const g = w < 3 ? null : at(w);
+      const factor = base == null || g == null ? 1 : Math.max(1 - BACKFILL_CAP, Math.min(1 + BACKFILL_CAP, 1 + BACKFILL_PER_POINT * (g - base)));
+      rows.push({ playerId, week: w, value: Math.round(f.value * factor) });
+    }
+  }
+  return { rows, realFrom };
+}

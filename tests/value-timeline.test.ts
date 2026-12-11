@@ -142,3 +142,24 @@ describe("team value lines", () => {
     ]);
   });
 });
+
+describe("estimated early weeks for the team chart", () => {
+  it("moves the first saved value by how he was playing then, within the cap, and flags where real values start", async () => {
+    const { backfillValues } = await import("../src/lib/value-timeline");
+    const history = [{ playerId: "star", week: 11, value: 8000 }, { playerId: "star", week: 12, value: 8100 }, { playerId: "rook", week: 11, value: 3000 }];
+    const redraft = new Map([["star", [{ week: 1, grade: 40 }, { week: 3, grade: 50 }, { week: 7, grade: 70 }, { week: 11, grade: 80 }]]]);
+    const { rows, realFrom } = backfillValues(history, redraft);
+    expect(realFrom).toBe(11);
+    const v = (id: string, w: number) => rows.find((r) => r.playerId === id && r.week === w)?.value;
+    expect(v("star", 1)).toBe(8000);   // before week 3: no play read yet
+    expect(v("star", 3)).toBe(6000);   // 30 points worse then: capped at 25% lower
+    expect(v("star", 7)).toBe(7040);   // 10 points worse: 12% lower
+    expect(v("star", 10)).toBe(7040);
+    expect(v("rook", 5)).toBe(3000);   // never played: held flat
+    expect(rows.some((r) => r.week >= 11)).toBe(false);
+  });
+  it("nothing to estimate when nothing is saved", async () => {
+    const { backfillValues } = await import("../src/lib/value-timeline");
+    expect(backfillValues([], new Map())).toEqual({ rows: [], realFrom: null });
+  });
+});

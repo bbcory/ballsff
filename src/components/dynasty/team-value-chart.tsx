@@ -23,7 +23,9 @@ export function TeamValueChart({ leagueId, myTeamId }: { leagueId: string | null
   const lo = Math.min(...all), hi = Math.max(...all);
   const x = (i: number) => L + (i * (W - L - R)) / (weeks.length - 1);
   const y = (v: number) => H - B - ((v - lo) / Math.max(1, hi - lo)) * (H - T - B);
-  const path = (pts: { total: number }[]) => pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.total).toFixed(1)}`).join(" ");
+  const path = (pts: { total: number }[], from = 0, to = pts.length - 1) => pts.slice(from, to + 1).map((p, i) => `${i ? "L" : "M"}${x(from + i).toFixed(1)},${y(p.total).toFixed(1)}`).join(" ");
+  // Weeks before the app saved values are estimates: drawn dashed, up to the first real week.
+  const realIdx = d.realFrom != null ? Math.max(0, weeks.findIndex((w) => w >= d.realFrom!)) : 0;
   const ranked = [...teams].map((t) => ({ ...t, now: t.points[t.points.length - 1]!.total, start: t.points[0]!.total })).sort((a, b) => b.now - a.now);
   const sel = ranked.find((t) => t.teamId === on) ?? ranked[0]!;
   return (
@@ -35,9 +37,11 @@ export function TeamValueChart({ leagueId, myTeamId }: { leagueId: string | null
       <div className="p-3">
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Roster value by week for every team">
           {teams.filter((t) => t.teamId !== sel.teamId).map((t) => <path key={t.teamId} d={path(t.points)} fill="none" className="stroke-muted-foreground" strokeOpacity={0.3} strokeWidth={1.25} />)}
-          <path d={path(sel.points)} fill="none" className="stroke-primary" strokeWidth={2.75} strokeLinejoin="round" strokeLinecap="round" />
-          {sel.points.map((p, i) => <circle key={p.week} cx={x(i)} cy={y(p.total)} r={2.5} className="fill-primary" />)}
-          {weeks.map((w, i) => (i === 0 || i === weeks.length - 1 || i % 2 === 0) && <text key={w} x={x(i)} y={H - 5} textAnchor={i === 0 ? "start" : i === weeks.length - 1 ? "end" : "middle"} className="fill-muted-foreground" fontSize={9}>{w <= 0 ? "Pre" : `Wk ${w}`}</text>)}
+          {realIdx > 0 && <path d={path(sel.points, 0, realIdx)} fill="none" className="stroke-primary" strokeOpacity={0.65} strokeWidth={2.25} strokeDasharray="4 5" strokeLinecap="round" />}
+          <path d={path(sel.points, realIdx)} fill="none" className="stroke-primary" strokeWidth={2.75} strokeLinejoin="round" strokeLinecap="round" />
+          {sel.points.map((p, i) => <circle key={p.week} cx={x(i)} cy={y(p.total)} r={2.5} className="fill-primary" fillOpacity={i < realIdx ? 0.5 : 1} />)}
+          {realIdx > 0 && <line x1={x(realIdx)} x2={x(realIdx)} y1={T} y2={H - B} className="stroke-border" strokeDasharray="2 3" />}
+          {weeks.map((w, i) => (i === 0 || i === weeks.length - 1 || (i % 3 === 0 && weeks.length - 1 - i > 1)) && <text key={w} x={x(i)} y={H - 5} textAnchor={i === 0 ? "start" : i === weeks.length - 1 ? "end" : "middle"} className="fill-muted-foreground" fontSize={9}>{w <= 0 ? "Pre" : `Wk ${w}`}</text>)}
         </svg>
         <ul className="mt-2 divide-y divide-border/60">
           {ranked.map((t, i) => {
@@ -53,7 +57,7 @@ export function TeamValueChart({ leagueId, myTeamId }: { leagueId: string | null
             );
           })}
         </ul>
-        <p className="mt-2 text-[10px] leading-snug text-muted-foreground">Players only: picks aren't counted. The app started saving values in mid-November, so the chart starts there and gets longer every week.</p>
+        <p className="mt-2 text-[10px] leading-snug text-muted-foreground">Players only: picks aren't counted.{realIdx > 0 && d.realFrom != null ? ` The app started saving values in Week ${d.realFrom}. The dashed weeks before it are estimates: each player's first saved value, moved up or down by as much as 25% for how he was playing at the time.` : ""}</p>
       </div>
     </section>
   );
