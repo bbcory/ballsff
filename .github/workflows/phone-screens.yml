@@ -1,0 +1,54 @@
+# Opens the signed-out screens on a phone-sized browser after every push and saves a picture of each.
+# Separate from CI on purpose: a red X here means a screen is broken or doesn't fit a phone,
+# not that the tests failed. Pictures are under "Artifacts" on the run's page.
+name: Phone screens
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: phone-screens-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Browser
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install playwright@1 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+      - name: Start the app
+        run: |
+          nohup bun x vite dev --port 8080 --host 127.0.0.1 > /tmp/app.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:8080/login && break; sleep 2; done
+          curl -fs -o /dev/null http://127.0.0.1:8080/login || (tail -50 /tmp/app.log; exit 1)
+      - name: Check the screens
+        run: |
+          cp scripts/phone-screens/check.mjs /tmp/pw/check.mjs
+          cd /tmp/pw && BASE_URL=http://127.0.0.1:8080 node check.mjs
+          mv /tmp/pw/phone-screens "$GITHUB_WORKSPACE/phone-screens"
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-screens
+          path: |
+            phone-screens
+            /tmp/pw/phone-screens
+          if-no-files-found: ignore
+      - name: App log
+        if: failure()
+        run: tail -80 /tmp/app.log || true
