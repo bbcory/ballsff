@@ -9,7 +9,7 @@ import { useSyncExternalStore } from "react";
 export const DESKTOP_QUERY = "(min-width: 1024px) and (hover: hover) and (pointer: fine)";
 
 /** Screens that never get the left section rail (sign-in, legal, full-width studios). */
-const NO_RAIL = ["/login", "/unlock", "/privacy", "/terms", "/admin/creator", "/awards-night", "/wrapped"];
+const NO_RAIL = ["/login", "/unlock", "/privacy", "/terms", "/admin/creator", "/awards-night", "/wrapped", "/l"];
 
 /** Whether the computer-only left rail shows on this path. Signed-out visitors on the
  *  root (the public welcome) don't get it either. Pure — tested. */

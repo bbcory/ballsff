@@ -32,6 +32,8 @@ export function RuleVotesSection({ leagueId }: { leagueId: string | null }) {
   const [threshold, setThreshold] = useState<RuleThreshold>("majority");
   const [days, setDays] = useState(3);
   const [busy, setBusy] = useState(false);
+  const [changeKey, setChangeKey] = useState("");
+  const [changeValue, setChangeValue] = useState("");
 
   async function run(fn: () => Promise<unknown>, done?: string) {
     setBusy(true);
@@ -75,12 +77,34 @@ export function RuleVotesSection({ leagueId }: { leagueId: string | null }) {
               </select>
             </label>
           </div>
-          <p className="text-[11px] text-muted-foreground">Everyone in the league gets one vote, and you start with a yes. At least half the league has to vote. If it passes, it's added to the rulebook. The commissioner still makes any settings change.</p>
+          {(q.data.menu ?? []).length > 0 && (
+            <div className="space-y-2 rounded-md bg-surface-2 p-2">
+              <label className="block text-[11px] text-muted-foreground">Change a setting if it passes (optional)
+                <select value={changeKey} onChange={(e) => { setChangeKey(e.target.value); setChangeValue(""); }} className="mt-1 h-10 w-full rounded-md border border-border bg-card px-2 text-sm text-foreground">
+                  <option value="">No setting: just add the rule</option>
+                  {(q.data.menu ?? []).map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+                </select>
+              </label>
+              {changeKey && (() => {
+                const m = (q.data.menu ?? []).find((x) => x.key === changeKey);
+                if (!m) return null;
+                return (
+                  <label className="block text-[11px] text-muted-foreground">Change it to (now: {m.options.find((o) => o.value === m.current)?.label ?? m.current})
+                    <select value={changeValue} onChange={(e) => setChangeValue(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-border bg-card px-2 text-sm text-foreground">
+                      <option value="">Pick one</option>
+                      {m.options.filter((o) => o.value !== m.current).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </label>
+                );
+              })()}
+            </div>
+          )}
+          <p className="text-[11px] text-muted-foreground">Everyone in the league gets one vote, and you start with a yes. At least half the league has to vote. If it passes, it's added to the rulebook{changeKey && changeValue ? " and the setting changes by itself right then" : ". If you picked a setting above it changes by itself; anything else the commissioner sets by hand"}.</p>
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button disabled={busy || title.trim().length < 3} onClick={() => void run(async () => {
-              await propose({ data: { leagueId, title, details, threshold, days } });
-              setOpen(false); setTitle(""); setDetails("");
+            <Button disabled={busy || title.trim().length < 3 || Boolean(changeKey && !changeValue)} onClick={() => void run(async () => {
+              await propose({ data: { leagueId, title, details, threshold, days, change: changeKey && changeValue ? { key: changeKey, value: changeValue } : null } });
+              setOpen(false); setTitle(""); setDetails(""); setChangeKey(""); setChangeValue("");
             }, "Vote started")}>Start vote</Button>
           </div>
         </div>
@@ -93,6 +117,7 @@ export function RuleVotesSection({ leagueId }: { leagueId: string | null }) {
           <article key={p.id} className="rounded-md border border-border p-3">
             <p className="text-sm font-bold">{p.title}</p>
             {p.details && <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{p.details}</p>}
+            {p.change && <p className="mt-1.5 rounded-md border border-primary/40 bg-primary/10 px-2 py-1.5 text-[11px] font-semibold text-foreground">If this passes, the setting changes by itself: {p.change}</p>}
             <p className="mt-1 text-[11px] text-muted-foreground">Proposed by {p.proposedBy} · {THRESHOLD_LABEL[p.threshold]} · {timeLeft(p.closesAt)} · {p.yes.length + p.no.length} of {q.data!.eligible} voted</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <Button variant={p.myVote === true ? "default" : "outline"} disabled={busy} onClick={() => void run(() => vote({ data: { proposalId: p.id, vote: true } }))}><Check className="mr-1 h-4 w-4" />Yes ({p.yes.length})</Button>

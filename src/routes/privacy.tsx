@@ -141,6 +141,17 @@ function PrivacyPage() {
           invited you so we can give you both the invite reward.
         </li>
         <li>
+          <strong>Public league pages (optional)</strong> — a league's commissioner can turn on a public
+          page for that league. Anyone with its link can then see the league's name, team names and
+          logos, records, points and that week's scores without signing in. Manager names, rosters,
+          trades, chat and everything else stay private, and the commissioner can turn the page off at any time.
+        </li>
+        <li>
+          <strong>Moving a league from Sleeper (optional)</strong> — if you import a league, we read that
+          league's public details from Sleeper (settings, team names and rosters) using the Sleeper
+          username you type in. We never ask for a Sleeper password and nothing is changed on Sleeper.
+        </li>
+        <li>
           <strong>How you found us</strong> — if the link you first opened carried a short source
           tag (for example the name of the site it was posted on), we keep that tag with your account
           when you sign up, so we can count how many people each place sends. It is not shared with anyone.

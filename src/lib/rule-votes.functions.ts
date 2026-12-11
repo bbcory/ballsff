@@ -37,7 +37,17 @@ export const listRuleVotes = createServerFn({ method: "POST" })
     const { data: profiles } = people.length ? await conn.from("profiles").select("user_id, display_name, username").in("user_id", people) : { data: [] };
     const name = new Map((profiles ?? []).map((p) => [p.user_id as string, (p.display_name || p.username || "Member") as string]));
     const isCommish = role === "commissioner" || role === "co_commissioner";
+    // Setting changes a vote can carry (rule-change.ts), and the one each listed vote carries.
+    const [{ getLeagueSettings }, rc, { data: lg }, { data: changeRows }] = await Promise.all([
+      import("./engine.server"), import("./rule-change"),
+      conn.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle(),
+      ids.length ? conn.from("lab_cache").select("key, payload").in("key", ids.map((id) => `rule-change:${id}`)) : Promise.resolve({ data: [] as { key: string; payload: unknown }[] }),
+    ]);
+    const settingsNow = await getLeagueSettings(data.leagueId).catch(() => null);
+    const sportNow = String(lg?.sport ?? "nfl");
+    const changeOf = new Map(((changeRows ?? []) as { key: string; payload: { key: string; value: string } }[]).map((r) => [r.key.slice("rule-change:".length), r.payload]));
     return {
+      menu: settingsNow ? rc.ruleChangeMenu(settingsNow, sportNow) : [],
       eligible: await eligibleVoters(conn, data.leagueId),
       proposals: list.map((p) => {
         const mine = (votes ?? []).filter((v) => v.proposal_id === p.id);
@@ -53,6 +63,8 @@ export const listRuleVotes = createServerFn({ method: "POST" })
           no: mine.filter((v) => !v.vote).map((v) => name.get(v.user_id) ?? "Member"),
           myVote: mine.find((v) => v.user_id === context.userId)?.vote ?? null,
           canCancel: p.status === "open" && (isCommish || p.proposed_by === context.userId),
+          /** "Trade deadline week: Week 12" when this vote changes a setting if it passes. */
+          change: settingsNow ? rc.ruleChangeLine(settingsNow, sportNow, changeOf.get(p.id)) : null,
         };
       }),
     };
@@ -60,7 +72,8 @@ export const listRuleVotes = createServerFn({ method: "POST" })
 
 export const proposeRule = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string; title: string; details: string; threshold: RuleThreshold; days: number }) => ({
+  .inputValidator((d: { leagueId: string; title: string; details: string; threshold: RuleThreshold; days: number; change?: { key: string; value: string } | null }) => ({
+    change: d.change && typeof d.change.key === "string" && typeof d.change.value === "string" ? { key: d.change.key.slice(0, 40), value: d.change.value.slice(0, 40) } : null,
     leagueId: String(d.leagueId).slice(0, 40),
     title: String(d.title ?? "").trim().slice(0, 120),
     details: String(d.details ?? "").trim().slice(0, 2000),
@@ -75,12 +88,19 @@ export const proposeRule = createServerFn({ method: "POST" })
     await assertNotDemo(context.userId, "propose rules");
     const { count } = await conn.from("league_rule_proposals").select("id", { count: "exact", head: true }).eq("league_id", data.leagueId).eq("status", "open");
     if ((count ?? 0) >= 5) throw new Error("This league already has 5 open votes. Let some finish first.");
+    // A setting change has to be one this league can vote on, and a real change, before the vote opens.
+    if (data.change) {
+      const [{ getLeagueSettings }, { applyRuleChange }, { data: lg }] = await Promise.all([import("./engine.server"), import("./rule-change"), conn.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle()]);
+      const check = applyRuleChange(await getLeagueSettings(data.leagueId), String(lg?.sport ?? "nfl"), data.change);
+      if (!check.ok) throw new Error(check.error);
+    }
     const { data: row, error } = await conn
       .from("league_rule_proposals")
       .insert({ league_id: data.leagueId, proposed_by: context.userId, title: data.title, details: data.details, threshold: data.threshold, closes_at: new Date(Date.now() + data.days * 86_400_000).toISOString() })
       .select("id")
       .single();
     if (error || !row) throw new Error("Couldn't start that vote.");
+    if (data.change) await (await import("./rule-votes.server")).storeChange(conn, row.id as string, data.change);
     // The proposer votes yes.
     await conn.from("league_rule_votes").insert({ proposal_id: row.id, user_id: context.userId, vote: true });
     const { notifyRuleVote } = await import("./notify.server");

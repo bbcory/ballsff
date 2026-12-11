@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { FANTASY_SPORTS, isDailySport, sportNoun, startWord, type DailySport } from "@/lib/fantasy-sports";
 import { supabase } from "@/integrations/supabase/client";
 import { setLeagueOpenListing } from "@/lib/growth.functions";
+import { getPublicPageSwitch, savePublicPageSwitch } from "@/lib/public-league.functions";
 
 export const Route = createFileRoute("/_league/leagues")({
   head: () => ({
@@ -412,6 +413,7 @@ function TeamsPanel() {
       </div>
       {isCommish && <InviteAccessTools leagueId={activeLeagueId} inviteCode={activeLeague?.inviteCode} openTeams={teams.filter((t) => !t.ownerId).map((t) => ({ id: t.id, name: t.name }))} />}
       {isCommish && activeLeagueId && <OpenListingToggle leagueId={activeLeagueId} />}
+      {isCommish && activeLeagueId && (activeLeague?.sport ?? "nfl") === "nfl" && <PublicPageToggle leagueId={activeLeagueId} />}
       {editTeam && activeLeagueId && (
         <TeamEditDialog
           leagueId={activeLeagueId}
@@ -715,6 +717,39 @@ function OpenListingToggle({ leagueId }: { leagueId: string }) {
       <p className="text-[11px] text-muted-foreground">List this league on Open leagues so people without a code can take an empty team. It only shows while you have empty teams.</p>
       <Input value={note ?? row.data.note} onChange={(e) => setNote(e.target.value.slice(0, 140))} placeholder="Short note (draft night, vibe, rules)" className="h-9" />
       <Button size="sm" variant={row.data.open ? "outline" : "default"} disabled={busy} onClick={() => void save(!row.data!.open)}>{row.data.open ? "Make private" : "List it"}</Button>
+    </section>
+  );
+}
+
+/** Commissioner: a public, read-only standings and scores page for this league (public-league.server). */
+function PublicPageToggle({ leagueId }: { leagueId: string }) {
+  const qc = useQueryClient();
+  const key = ["public-page-switch", leagueId];
+  const q = useQuery({ queryKey: key, queryFn: () => getPublicPageSwitch({ data: { leagueId } }) });
+  const [busy, setBusy] = useState(false);
+  if (!q.data) return null;
+  const link = `https://bbsports.app/l/${leagueId}`;
+  const save = async (on: boolean) => {
+    if (on && !(await askConfirm({ title: "Make a public page?", description: "Anyone with the link can see team names, records, points and this week's scores without signing in. Rosters, trades, chat and manager names stay private.", confirmLabel: "Make it public" }))) return;
+    setBusy(true);
+    try { await savePublicPageSwitch({ data: { leagueId, on } }); await qc.invalidateQueries({ queryKey: key }); toast.success(on ? "Public page is on." : "Public page is off."); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't save."); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="panel space-y-2 p-3">
+      <div className="flex items-center gap-2">
+        <Shield className="h-4 w-4 text-primary" />
+        <p className="flex-1 text-[13px] font-bold">Public standings page</p>
+        <span className={`text-[11px] font-semibold ${q.data.on ? "text-success" : "text-muted-foreground"}`}>{q.data.on ? "On" : "Off"}</span>
+      </div>
+      <p className="text-[11px] text-muted-foreground">A link anyone can open without an account: standings and this week's scores, team names only. Good for sharing your league.</p>
+      {q.data.on && (
+        <button type="button" onClick={() => { void navigator.clipboard?.writeText(link).then(() => toast.success("Link copied")); }} className="flex w-full items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-left text-[12px]">
+          <Copy className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{link}</span>
+        </button>
+      )}
+      <Button size="sm" variant={q.data.on ? "outline" : "default"} disabled={busy} onClick={() => void save(!q.data!.on)}>{q.data.on ? "Turn it off" : "Turn it on"}</Button>
     </section>
   );
 }

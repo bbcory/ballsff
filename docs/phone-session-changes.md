@@ -3020,3 +3020,7 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 - League creator: "Move a league from Sleeper".
 - Season & playoffs: "Allow auto-sub"; My Team: Auto-sub switch.
 - Dynasty > Teams: Roster value by week chart.
+
+## Dec 11, 2026 — Batch: votes that change settings, public league page
+- Rules > League votes: "Change a setting if it passes" picker; a passed vote changes the setting by itself.
+- Leagues > commissioner tools: "Public standings page" switch with a copyable link (bbsports.app/l/<league id>).
