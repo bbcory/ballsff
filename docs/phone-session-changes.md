@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-10 — Nightly check: 12-10 changes
+
+- Already logged at the bottom of this file: sign-up source tags (`d0151eb`), Approve the week (`41eab94`), Value this season and its second pass (`1dec93e`, `bb9e9f3`), the whole-roster sheet order (`6e67d7d`, `6691ace`) and the new dynasty taxi settings (`ab67194`).
+- Not logged elsewhere: `21550f0` is the prospect-boards job's automatic college roster refresh (data file only, same format as before). Bot pushes don't start CI, so this one has no test run of its own.
+- Review: no migrations, no new tables (the taxi move log and sign-up tags are saved in the existing `lab_cache` table), no edits to `src/routeTree.gen.ts`, `.env` or the protected Supabase client files. The sign-ups screen is site-admin only; the privacy page and its date were updated for the source tag, and deleting an account removes the tag. No player matching by name, secrets, Node-only code, hardcoded colors, notifications outside `notify()`, auto sign-out or betting wording.
+- CI: all seven app commits pass tests and the type check.
+
 ## 2026-12-08 — Nightly check: 12-08 changes not logged below
 
 - Already logged at the bottom of this file: Scouting hub phases 1–6 (`9e6d00a`, `24439a7`, `1279bd8`, `874a6e0`, `bc669ed`, `ef2a0ef`, `cdcaafe`), the team sheet sorted by points, the NFL mock job-holder / needs / injury changes (`9b8aa84`, `9969f17`) and the rookie draft checks + draft room intel (`b5e5bfa`).
