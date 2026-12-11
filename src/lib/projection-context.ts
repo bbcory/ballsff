@@ -189,6 +189,51 @@ export function vacatedHandoff(
   return out;
 }
 
+/**
+ * Lead backs who are newly out (Dec 11, 2026; Cory: Ollie Gordon doubtful, and the two backs behind him
+ * projected 3.3 and 2). A backup's bump is normally capped at +60% of his own work, which is right
+ * for a small shuffle and badly wrong when the man who had most of the carries is gone: 60% more of
+ * four carries is still nothing, and the team's rushing work simply vanished from the projections.
+ * A back counts as the lead when he has at least 8 carries a game and at least 45% of the unit's.
+ */
+export const LEAD_MIN_CARRIES = 8;
+export const LEAD_MIN_SHARE = 0.45;
+export function leadsGone(rushUnit: UnitMember[]): Set<string> {
+  const total = rushUnit.reduce((n, m) => n + Math.max(0, m.carries), 0);
+  const out = new Set<string>();
+  if (total <= 0) return out;
+  for (const m of rushUnit)
+    if (m.lost >= 0.5 && m.activeRecently && m.carries >= LEAD_MIN_CARRIES && m.carries / total >= LEAD_MIN_SHARE) out.add(m.playerId);
+  return out;
+}
+
+/** The normal ceiling on a bump, and the widest a next-man-up bump can go. */
+export const HANDOFF_CAP = 1.6;
+export const LEAD_HANDOFF_MAX_SCALE = 8;
+/** No back is handed a workload past these, whatever the math says. */
+export const LEAD_HANDOFF_CEILING = { carries: 20, targets: 6 } as const;
+
+/**
+ * How much to multiply a teammate's line by for the work handed to him.
+ *  - `line`: what his projection has now (this already follows the outside weekly number).
+ *  - `recent`: what he actually got over his last three games.
+ *  - `extra`: the work handed to him; `damp` trims it when an outside number is in the line.
+ * Normal case: line + extra, capped at +60%.
+ * Lead back gone: the cap comes off, with two guards. If the outside number has already moved his
+ * line up past his recent work, that part of the news is in already, so he is taken to
+ * recent + extra at most (never counted twice, never lowered). And the workload ceiling applies.
+ */
+export function handoffScale(input: { line: number; recent: number; extra: number; damp: number; leadGone: boolean; kind: "carries" | "targets" }): number {
+  const { line, recent, extra, damp, leadGone, kind } = input;
+  if (!(line > 0) || !(extra > 0)) return 1;
+  const normal = Math.min(HANDOFF_CAP, 1 + (extra * damp) / line);
+  if (!leadGone) return normal;
+  const want = Math.min(line + extra * damp, Math.max(0, recent) + extra, LEAD_HANDOFF_CEILING[kind]);
+  // Never below what the normal rule gives when the outside number hasn't moved; never below 1.
+  const floor = line <= recent * 1.25 ? normal : 1;
+  return Math.min(LEAD_HANDOFF_MAX_SCALE, Math.max(floor, want / line));
+}
+
 /* ---------------------------------------------------------------- styles */
 
 export type PlayerStyle =

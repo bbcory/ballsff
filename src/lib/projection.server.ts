@@ -19,6 +19,8 @@ import {
   type FactorSample,
   playerStyle,
   vacatedHandoff,
+  leadsGone,
+  handoffScale,
   type AllowedGame,
   type PlayerStyle,
   type UnitMember,
@@ -781,6 +783,12 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
     const rushUnit = unitFor(["RB"]).map((m) => ({ ...m, targets: 0 }));
     const recUnit = unitFor(["RB", "WR", "TE"]).map((m) => ({ ...m, carries: 0 }));
     const handoffs = [vacatedHandoff(rushUnit, games, weeks), vacatedHandoff(recUnit, games, weeks)];
+    // Lead back newly out: the backs behind him get his real workload, not a capped nudge (projection-context handoffScale).
+    const gone = leadsGone(rushUnit);
+    const recentOf = (id: string, k: string) => {
+      const last = (inputs.seasonObserved.get(id) ?? []).slice(-3);
+      return last.reduce((n, w) => n + Number(w.stats[k] ?? 0), 0) / Math.max(1, last.length);
+    };
     for (const map of handoffs) {
       for (const [playerId, h] of map) {
         const row = rowById.get(playerId);
@@ -793,8 +801,9 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
         const targets = Number(stats["rec_tgt"] ?? 0);
         // Extra work is capped at +60% of his own volume: a bigger role than that
         // is a new player, not a bump, and the market will move first.
-        if (h.carries > 0 && carries > 0.5) stats = scaleStats(stats, Math.min(1.6, 1 + (h.carries * damp) / carries), RUSH_PREFIX);
-        if (h.targets > 0 && targets > 0.5) stats = scaleStats(stats, Math.min(1.6, 1 + (h.targets * damp) / targets), REC_PREFIX);
+        const leadGone = p.position === "RB" && h.from.some((f) => gone.has(f.playerId));
+        if (h.carries > 0 && carries > 0.5) stats = scaleStats(stats, handoffScale({ line: carries, recent: recentOf(playerId, "rush_att"), extra: h.carries, damp, leadGone, kind: "carries" }), RUSH_PREFIX);
+        if (h.targets > 0 && targets > 0.5) stats = scaleStats(stats, handoffScale({ line: targets, recent: recentOf(playerId, "rec_tgt"), extra: h.targets, damp, leadGone, kind: "targets" }), REC_PREFIX);
         const oldNeutral = neutralPoints(row.stats, row.position);
         const lift = oldNeutral > 0 ? neutralPoints(stats, row.position) / oldNeutral : 1;
         const next = Math.round(before * lift * 100) / 100;
@@ -810,7 +819,9 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
             top.carries >= 0.3 ? `${top.carries.toFixed(1)} carries` : "",
             top.targets >= 0.3 ? `${top.targets.toFixed(1)} targets` : "",
           ].filter(Boolean);
-          c.notes = [...(c.notes ?? []), `+${(next - before).toFixed(1)} from ${names.get(top.playerId) ?? "a teammate"}'s lost work (${parts.join(", ")})`];
+          c.notes = [...(c.notes ?? []), leadGone
+            ? `+${(next - before).toFixed(1)} stepping in for ${names.get(top.playerId) ?? "the lead back"}: he had most of the carries, and this is this back's share of them`
+            : `+${(next - before).toFixed(1)} from ${names.get(top.playerId) ?? "a teammate"}'s lost work (${parts.join(", ")})`];
         }
         touched += 1;
       }

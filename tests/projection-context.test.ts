@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defenseStyleEdges, playerStyle, qbSwitchMultiplier, QB_SWITCH_CAP, vacatedHandoff, type UsageGame } from "@/lib/projection-context";
+import { defenseStyleEdges, playerStyle, qbSwitchMultiplier, QB_SWITCH_CAP, vacatedHandoff, leadsGone, handoffScale, type UsageGame } from "@/lib/projection-context";
 
 const weeks = [1, 2, 3, 4, 5, 6];
 
@@ -148,5 +148,47 @@ describe("qbSwitchMultiplier (new starter arrives)", () => {
     expect(qbSwitchMultiplier({ together: null, recent: wentz, outlookRatio: null, anchored: false })).toBeNull();
     expect(qbSwitchMultiplier({ together: wentz, recent: wentz, outlookRatio: null, anchored: false })).toBeNull();
     expect(qbSwitchMultiplier({ together: cousins, recent: { ...wentz, games: 1 }, outlookRatio: null, anchored: false })).toBeNull();
+  });
+});
+
+describe("lead back newly out", () => {
+  const m = (id: string, carries: number, lost = 0, activeRecently = true) => ({ playerId: id, carries, targets: 0, lost, activeRecently, position: "RB" });
+  it("spots a lead back who is out and ignores a committee back or an old absence", () => {
+    expect([...leadsGone([m("lead", 15, 1), m("b", 4), m("c", 2)])]).toEqual(["lead"]);
+    expect(leadsGone([m("a", 9, 1), m("b", 8), m("c", 7)]).size).toBe(0); // 37% of the work: a committee
+    expect(leadsGone([m("lead", 15, 1, false), m("b", 4)]).size).toBe(0); // already missed the last two
+    expect(leadsGone([m("lead", 15, 0.15), m("b", 4)]).size).toBe(0); // questionable only
+    expect(leadsGone([m("small", 5, 1), m("b", 2)]).size).toBe(0); // not enough carries to be a lead
+  });
+  it("keeps the +60% cap for an ordinary bump", () => {
+    expect(handoffScale({ line: 4, recent: 4, extra: 8, damp: 1, leadGone: false, kind: "carries" })).toBe(1.6);
+    expect(handoffScale({ line: 10, recent: 10, extra: 2, damp: 1, leadGone: false, kind: "carries" })).toBeCloseTo(1.2);
+  });
+  it("gives the next man up the real workload when the lead is gone", () => {
+    // 4 carries a game, handed 8: 12 carries, not 6.4.
+    expect(handoffScale({ line: 4, recent: 4, extra: 8, damp: 1, leadGone: true, kind: "carries" })).toBeCloseTo(3);
+    // With an outside number in the line the hand-off is trimmed by a quarter: 4 + 6 = 10.
+    expect(handoffScale({ line: 4, recent: 4, extra: 8, damp: 0.75, leadGone: true, kind: "carries" })).toBeCloseTo(2.5);
+  });
+  it("never counts the news twice once the outside number has moved", () => {
+    // His line already says 12 (recent 4 + the 8 handed over): nothing to add.
+    expect(handoffScale({ line: 12, recent: 4, extra: 8, damp: 0.75, leadGone: true, kind: "carries" })).toBe(1);
+    // Halfway there (line 8): topped up to 12, not to 14.
+    expect(handoffScale({ line: 8, recent: 4, extra: 8, damp: 0.75, leadGone: true, kind: "carries" })).toBeCloseTo(1.5);
+    // Line above recent + extra: left alone, never lowered.
+    expect(handoffScale({ line: 15, recent: 4, extra: 8, damp: 0.75, leadGone: true, kind: "carries" })).toBe(1);
+  });
+  it("stops at a sane workload and a sane multiple", () => {
+    expect(handoffScale({ line: 10, recent: 10, extra: 18, damp: 1, leadGone: true, kind: "carries" })).toBeCloseTo(2); // 20 carries
+    expect(handoffScale({ line: 0.6, recent: 0.6, extra: 12, damp: 1, leadGone: true, kind: "carries" })).toBe(8);
+    expect(handoffScale({ line: 1, recent: 1, extra: 9, damp: 1, leadGone: true, kind: "targets" })).toBeCloseTo(6);
+    expect(handoffScale({ line: 0, recent: 0, extra: 5, damp: 1, leadGone: true, kind: "carries" })).toBe(1);
+  });
+  it("splits a lead back's carries between the two backs behind him by their own work", () => {
+    const unit = [m("lead", 15, 1), m("b", 4), m("c", 2.5)];
+    const h = vacatedHandoff(unit, [], [11, 12, 13]);
+    const b = h.get("b")!.carries, c = h.get("c")!.carries;
+    expect(b).toBeGreaterThan(c);
+    expect(b + c).toBeCloseTo(15 * 0.85, 1);
   });
 });
