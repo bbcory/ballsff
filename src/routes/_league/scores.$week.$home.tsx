@@ -17,7 +17,7 @@ import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { FinalTag, LivePlayerMeta, isDone, liveRowTone } from "@/components/league/live-player-meta";
 import { useActiveLeague } from "@/lib/active-league";
-import { leagueBundleQuery, matchupOpponentQuery, scoreboardQuery, teamWeekQuery } from "@/lib/engine-queries";
+import { leagueBundleQuery, matchupOpponentQuery, scoreboardQuery, standingsQuery, teamWeekQuery } from "@/lib/engine-queries";
 import type { PlayerRow } from "@/lib/lineup.server";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { TeamLogo } from "@/components/league/identity";
@@ -155,6 +155,13 @@ function MatchupDetail() {
   }, [activeLeagueId, week, neighborTeams, gamesOn, qc]);
 
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
+  // Each team's record and place, shown small under its name (Dec 11, 2026, Cory).
+  const standingsQ = useQuery(standingsQuery(activeLeagueId));
+  const recordOf = useMemo(() => {
+    const rows = ((standingsQ.data as { standings?: { id: string; wins: number; losses: number; ties: number; roto?: unknown }[] } | undefined)?.standings ?? []);
+    const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+    return new Map(rows.filter((r) => !r.roto && r.wins + r.losses + r.ties > 0).map((r) => [r.id, `${r.wins}-${r.losses}${r.ties ? `-${r.ties}` : ""} · ${ord(rows.indexOf(r) + 1)}`]));
+  }, [standingsQ.data]);
   // Until the league info loads, use your team as saved on this device, so your side
   // starts on the left instead of flipping over once it arrives.
   const savedMine = useMemo(() => savedMyTeamId(activeLeagueId), [activeLeagueId]);
@@ -512,6 +519,7 @@ function MatchupDetail() {
                       {side && <ManagerLink teamId={side.id} />}
                     </span>
                     {side && <ManagerTag teamId={side.id} className={`mt-0.5 ${right ? "text-right" : ""}`} />}
+                    {side && recordOf.get(side.id) ? <p className="mt-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground">{recordOf.get(side.id)}</p> : null}
                     <p className={`mt-1 font-display leading-none tabular-nums ${premium ? "text-[44px]" : "text-2xl"}`}>
                       <RollingNumber value={actual.toFixed(1)} />
                     </p>

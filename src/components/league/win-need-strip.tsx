@@ -26,6 +26,9 @@ const asNeed = (slots: Slot[]): NeedPlayer[] =>
 
 const f1 = (n: number) => n.toFixed(1);
 
+/** Share of the matchup's starters that must have kicked off before the strip shows. */
+export const WIN_NEED_MIN_STARTED = 0.4;
+
 /**
  * "What you need to win" (football): one line under the win chance, tap for the
  * detail. Shows the trailing side's need once the week's games have started.
@@ -56,7 +59,12 @@ export function WinNeedStrip({
     () => winNeed({ side: "left", starters: leftPlayers }, { side: "right", starters: rightPlayers }),
     [leftPlayers, rightPlayers],
   );
-  if (!need) return null;
+  // Dec 11, 2026 (Cory): early in the week, at 0-0 or after one Thursday player, "what everyone needs" is just
+  // the projections read back. Wait until a real share of the matchup has kicked off (in practice, the
+  // Sunday early games): at least 40% of both lineups' starters who have a game this week.
+  const all = [...leftPlayers, ...rightPlayers].filter((p) => p.gameStatus !== "bye");
+  const started = all.filter((p) => p.gameStatus === "in" || p.gameStatus === "post").length;
+  if (!need || !all.length || started / all.length < WIN_NEED_MIN_STARTED) return null;
 
   const mine = need.side === "left" ? leftIsMine : rightIsMine;
   const who = mine ? "You need" : `${need.side === "left" ? leftName : rightName} needs`;
