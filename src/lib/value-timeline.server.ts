@@ -141,7 +141,7 @@ export async function teamValueTimeline(leagueId: string) {
     import("./lineup.server"), import("@/integrations/supabase/client.server"), import("./value-timeline"), import("./season-week"), import("./league-settings"), import("./lab-cache.server"), import("./engine.server"),
   ]);
   const { season, week } = await currentWeek();
-  return durableFeed(`team-values:v2:${leagueId}:${season}:${week}`, 6 * 3_600_000, 3 * 86_400_000, async () => {
+  return durableFeed(`team-values:v3:${leagueId}:${season}:${week}`, 6 * 3_600_000, 3 * 86_400_000, async () => {
     const db = supabaseAdmin as unknown as { from: (t: string) => any };
     const [settings, { data: teams }, { data: spots }] = await Promise.all([
       getLeagueSettings(leagueId).catch(() => null),
@@ -167,11 +167,15 @@ export async function teamValueTimeline(leagueId: string) {
     }
     // Weeks before the app saved values: estimated from each player's first saved value and how he was playing then.
     const variant: Variant = { ...vt.scoringVariant((settings?.scoring ?? null) as unknown as Record<string, unknown> | null, sf), scoring: settings?.scoring ?? null, superflex: sf };
-    const saved = await Promise.all(POSITIONS.map((q) => redraftFor(season, week, q, variant).catch(() => null)));
+    // Only saved redraft copies are read here (a quick read). Building them is heavy and belongs to the player card;
+    // without them the early weeks are simply held flat, and the chart still draws.
+    const { data: savedRows } = await db.from("lab_cache").select("key, payload").in("key", POSITIONS.map((q) => keyOf(season, week, q, variant.key)));
+    const saved = ((savedRows ?? []) as { payload: Saved | null }[]).map((r) => r.payload);
     const redraft = new Map<string, { week: number; grade: number }[]>();
     for (const s of saved) for (const [id, packed] of Object.entries(s?.players ?? {})) redraft.set(id, vt.unpackRedraft(packed).map((p) => ({ week: p.week, grade: p.grade })));
     const est = vt.backfillValues(history, redraft);
     const lines = vt.teamValueLines(rosters, [...est.rows, ...history.filter((h) => h.week >= 1)]);
-    return { week, superflex: sf, /** First week with real saved values; earlier weeks are estimates. */ realFrom: est.realFrom, teams: ((teams ?? []) as { id: string; name: string; logo_url: string | null }[]).map((t) => ({ teamId: t.id, name: t.name, logo: t.logo_url, points: lines.find((l) => l.teamId === t.id)?.points ?? [] })) };
+    const counts = { players: ids.length, withValues: new Set(history.map((h) => h.playerId)).size };
+    return { week, superflex: sf, /** First week with real saved values; earlier weeks are estimates. */ realFrom: est.realFrom, counts, teams: ((teams ?? []) as { id: string; name: string; logo_url: string | null }[]).map((t) => ({ teamId: t.id, name: t.name, logo: t.logo_url, points: lines.find((l) => l.teamId === t.id)?.points ?? [] })) };
   });
 }

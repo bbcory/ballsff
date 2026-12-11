@@ -17,7 +17,21 @@ export function TeamValueChart({ leagueId, myTeamId }: { leagueId: string | null
   if (q.isLoading) return <div className="panel h-56 animate-pulse" aria-hidden />;
   const teams = (d?.teams ?? []).filter((t) => t.points.length > 0);
   const weeks = teams[0]?.points.map((p) => p.week) ?? [];
-  if (!d || teams.length < 2 || weeks.length < 2) return null;
+  // Never hide without a word: if it can't draw, say why, so a missing chart can be reported and fixed.
+  if (!d || teams.length < 2 || weeks.length < 2) {
+    const why = q.isError ? `It didn't load: ${q.error instanceof Error ? q.error.message : "unknown error"}.`
+      : !d ? "It didn't load."
+      : (d.counts?.players ?? 0) === 0 ? "No rostered players were found in this league."
+      : (d.counts?.withValues ?? 0) === 0 ? `None of this league's ${d.counts?.players} rostered players has a saved dynasty value yet.`
+      : "There isn't enough saved value history yet to draw a line (it needs at least two weeks).";
+    return (
+      <section className="panel p-3">
+        <p className="font-display text-base uppercase leading-none">Roster value by week</p>
+        <p className="mt-1.5 text-[12px] text-muted-foreground">{why}</p>
+        <button type="button" onClick={() => void q.refetch()} className="mt-2 rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold">Try again</button>
+      </section>
+    );
+  }
   const on = pick ?? myTeamId ?? teams[0]!.teamId;
   const all = teams.flatMap((t) => t.points.map((p) => p.total));
   const lo = Math.min(...all), hi = Math.max(...all);
