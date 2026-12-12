@@ -199,7 +199,12 @@ export function vacatedHandoff(
 export const LEAD_MIN_CARRIES = 8;
 export const LEAD_MIN_SHARE = 0.45;
 export function leadsGone(rushUnit: UnitMember[]): Set<string> {
-  const total = rushUnit.reduce((n, m) => n + Math.max(0, m.carries), 0);
+  // The backfield as it has been lately. A back who was already gone (on IR since September, say)
+  // still carries his old workload in this list, and counting it made the current lead look like a
+  // committee back: with De'Von Achane's September carries in the total, Ollie Gordon fell under the
+  // 45% line and the rule never fired (Dec 12, 2026).
+  const playing = rushUnit.filter((m) => m.activeRecently || m.lost < 0.5);
+  const total = playing.reduce((n, m) => n + Math.max(0, m.carries), 0);
   const out = new Set<string>();
   if (total <= 0) return out;
   for (const m of rushUnit)
@@ -217,7 +222,7 @@ export const LEAD_HANDOFF_CEILING = { carries: 20, targets: 6 } as const;
  * How much to multiply a teammate's line by for the work handed to him.
  *  - `line`: what his projection has now (this already follows the outside weekly number).
  *  - `recent`: what he actually got over his last three games.
- *  - `extra`: the work handed to him; `damp` trims it when an outside number is in the line.
+ *  - `extra`: the work handed to him; `damp` trims it in the normal case when an outside number is in the line.
  * Normal case: line + extra, capped at +60%.
  * Lead back gone: the cap comes off, with two guards. If the outside number has already moved his
  * line up past his recent work, that part of the news is in already, so he is taken to
@@ -228,7 +233,8 @@ export function handoffScale(input: { line: number; recent: number; extra: numbe
   if (!(line > 0) || !(extra > 0)) return 1;
   const normal = Math.min(HANDOFF_CAP, 1 + (extra * damp) / line);
   if (!leadGone) return normal;
-  const want = Math.min(line + extra * damp, Math.max(0, recent) + extra, LEAD_HANDOFF_CEILING[kind]);
+  // No quarter trim here: the recent + extra limit below already stops the news being counted twice.
+  const want = Math.min(line + extra, Math.max(0, recent) + extra, LEAD_HANDOFF_CEILING[kind]);
   // Never below what the normal rule gives when the outside number hasn't moved; never below 1.
   const floor = line <= recent * 1.25 ? normal : 1;
   return Math.min(LEAD_HANDOFF_MAX_SCALE, Math.max(floor, want / line));

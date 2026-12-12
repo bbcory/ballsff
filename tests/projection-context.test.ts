@@ -160,6 +160,15 @@ describe("lead back newly out", () => {
     expect(leadsGone([m("lead", 15, 0.15), m("b", 4)]).size).toBe(0); // questionable only
     expect(leadsGone([m("small", 5, 1), m("b", 2)]).size).toBe(0); // not enough carries to be a lead
   });
+  it("still sees the lead when an earlier starter is sitting on IR with his old workload", () => {
+    // Miami, Dec 2026: the September starter (out since Week 3) is still in the list at 16 carries.
+    const unit = [m("september", 16, 1, false), m("lead", 13, 1), m("b", 3), m("c", 2)];
+    expect([...leadsGone(unit)]).toEqual(["lead"]);
+    const h = vacatedHandoff(unit, [], [11, 12, 13]);
+    const b = h.get("b")!.carries;
+    expect(b).toBeGreaterThan(5); // most of 13 carries, not a nudge
+    expect(handoffScale({ line: 3, recent: 3, extra: b, damp: 0.75, leadGone: true, kind: "carries" }) * 3).toBeGreaterThan(8);
+  });
   it("keeps the +60% cap for an ordinary bump", () => {
     expect(handoffScale({ line: 4, recent: 4, extra: 8, damp: 1, leadGone: false, kind: "carries" })).toBe(1.6);
     expect(handoffScale({ line: 10, recent: 10, extra: 2, damp: 1, leadGone: false, kind: "carries" })).toBeCloseTo(1.2);
@@ -167,8 +176,8 @@ describe("lead back newly out", () => {
   it("gives the next man up the real workload when the lead is gone", () => {
     // 4 carries a game, handed 8: 12 carries, not 6.4.
     expect(handoffScale({ line: 4, recent: 4, extra: 8, damp: 1, leadGone: true, kind: "carries" })).toBeCloseTo(3);
-    // With an outside number in the line the hand-off is trimmed by a quarter: 4 + 6 = 10.
-    expect(handoffScale({ line: 4, recent: 4, extra: 8, damp: 0.75, leadGone: true, kind: "carries" })).toBeCloseTo(2.5);
+    // Same with an outside number in the line: the recent + extra limit is the guard, not a trim.
+    expect(handoffScale({ line: 4, recent: 4, extra: 8, damp: 0.75, leadGone: true, kind: "carries" })).toBeCloseTo(3);
   });
   it("never counts the news twice once the outside number has moved", () => {
     // His line already says 12 (recent 4 + the 8 handed over): nothing to add.

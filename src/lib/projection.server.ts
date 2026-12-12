@@ -769,7 +769,8 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
           const lineCarries = Number(row?.stats["rush_att"] ?? 0) * (healthy ?? 1);
           const lineTargets = Number(row?.stats["rec_tgt"] ?? 0) * (healthy ?? 1);
           // For a ruled-out player the row is zero; fall back to recent usage.
-          const recent = (inputs.seasonObserved.get(m.id) ?? []).slice(-3);
+          // Games he didn't finish are left out, so the game he got hurt in doesn't shrink the work he leaves behind.
+          const recent = dropPartialGames(inputs.seasonObserved.get(m.id) ?? [], m.position).slice(-3);
           const avg = (k: string) => recent.reduce((n, w) => n + Number(w.stats[k] ?? 0), 0) / Math.max(1, recent.length);
           return {
             playerId: m.id,
