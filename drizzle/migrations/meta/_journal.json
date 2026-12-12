@@ -2066,6 +2066,13 @@
       "when": 1796480667109,
       "tag": "0292_apply_pending_prospect_reports_research",
       "breakpoints": true
+    },
+    {
+      "idx": 293,
+      "version": "7",
+      "when": 1797098084553,
+      "tag": "0293_profile_stats_visibility",
+      "breakpoints": true
     }
   ]
 }

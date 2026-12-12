@@ -2,6 +2,17 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-12: Member profile overhaul (the page for other users)
+
+- `src/routes/_league/people.$userId.tsx` is now a thin route; the page lives in `src/components/profile/member-profile.tsx`.
+- Header: banner tinted by the member's trim color (`data-accent`, `.member-banner`), equipped frame (`FrameRing`), BB Level badge on the avatar, title chip, "Since", last seen, Follow / Message / Play, tappable Friends / Followers / Following counts that open a sheet (the inline list is gone).
+- Stat strip (Level, Titles, Cards, Binder rank), "You vs. them" card (shared leagues + all-time head-to-head), tabs: Overview (mutual friends, My Guys with headshots → player page, favorite teams, Games record, Stubs), Fantasy (résumé: titles, runner-ups, all-time record; this season's Fantasy Stats; leagues with team logo + record, shared ones open the league), Collection (Binder rank/value/best card → read-only binder, card showcase, badges).
+- Report now opens a reason sheet; Block asks to confirm; Back goes back in history; real loading skeleton.
+- `src/lib/member-profile.ts` (pure, tested in `tests/member-profile.test.ts`): `headToHead`, `teamRecord`, `mergeHeadToHead`, `mutualIds`, `memberSince`, `lastSeenText`.
+- `public-profile.functions.ts`: `getMemberOverview` (admin client after block check; level, user_showcase, binderRankings, teams/leagues, `loadRivalryData` games per league (max 6, shared first), league_seasons titles, mutual friends, `careerFantasyStats`), plus `getMyStatsVisibility` / `setMyStatsVisibility`. Privacy: leagues follow `leagues_visibility` except leagues the viewer shares; mutual friends follow `social_visibility`; fantasy stats follow the new `stats_visibility`.
+- Migration `0293_profile_stats_visibility.sql` adds `profiles.stats_visibility` (default public). Before it's applied stats read as public and the Privacy row is hidden. `auth.tsx` select is unchanged on purpose.
+- Privacy page: new "Fantasy stats" row (saves on change).
+
 ## 2026-12-11 — Nightly check: 12-11 changes not logged below
 
 - Already logged at the bottom of this file: league median / points wildcard / IR rules (`db960a3`), contracts and salary cap (`1560c0b`), league-scoring values / median for other sports (`925b163`), Sleeper import / auto-sub / roster value chart (`3556e6f`), votes that change settings / public league page / practice copy / phone screens check (`bfafd0c`, `520060a`, `3243394`), league menu rework phases 1–2 and 3–5 (`188d5d5`, `ec076aa`, `cb26620`) and the matchup record / "what you need" fix (`2dba608`).

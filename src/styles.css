@@ -3010,3 +3010,10 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 @keyframes rb-ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .rb-ticker { animation: rb-ticker 40s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .rb-ticker { animation: none; } }
+
+/* Member profile banner: tinted with the member's own trim color when they have no banner image. */
+.member-banner {
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in oklab, var(--primary) 38%, transparent), transparent 60%),
+    linear-gradient(135deg, color-mix(in oklab, var(--primary) 16%, var(--surface-2)), var(--surface-2));
+}

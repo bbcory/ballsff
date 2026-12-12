@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "New member profiles: tap anyone to see their BB Level, title, championships, leagues and records, this season's Fantasy Stats, their Binder rank and best card, mutual friends, and your all-time head-to-head record against them. Choose who sees your fantasy stats in Privacy | /friends",
   "Fantasy Stats: see your start/sit accuracy, points left on the bench, how your gut calls did against the projections, your luck, and league leaders for each. League menu, then Fantasy Stats; your totals across leagues are on your profile",
   "Player cards now show why a projection is what it is: tap \"Why\" under the number to see what each part added or took away and when it was last updated. A Doubtful player now counts as Out everywhere, and the backs behind an injured starter move up with him out",
   "League menu: search it, and pin the screens you use most. Tap the star beside any screen and it stays on top of the menu and on your Home screen",

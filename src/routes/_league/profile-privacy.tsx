@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { updateMyProfile } from "@/lib/profile.functions";
+import { getMyStatsVisibility, setMyStatsVisibility } from "@/lib/public-profile.functions";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { BlockedMembers } from "@/components/account/blocked-members";
@@ -91,8 +92,47 @@ function PrivacyPage() {
           </Button>
         </div>
       </section>
+      <StatsVisibilityRow />
       <StubsShowcaseToggle />
       <BlockedMembers />
     </div>
+  );
+}
+
+/** Who can see your Fantasy Stats on your profile. Saves on change. */
+function StatsVisibilityRow() {
+  const load = useServerFn(getMyStatsVisibility);
+  const save = useServerFn(setMyStatsVisibility);
+  const [value, setValue] = useState<Visibility>("public");
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void load({}).then((r) => { if (alive) { setValue(r.visibility); setReady(r.ready); } }).catch(() => {});
+    return () => { alive = false; };
+  }, [load]);
+  if (!ready) return null;
+  return (
+    <section className="mt-3 overflow-hidden rounded-lg border border-border bg-surface-1">
+      <label className="flex min-h-16 items-center justify-between gap-3 px-3">
+        <span>
+          <span className="block text-sm font-semibold">Fantasy stats</span>
+          <span className="block text-[11px] text-muted-foreground">Start/sit accuracy, luck and record on your profile.</span>
+        </span>
+        <select
+          value={value}
+          onChange={(e) => {
+            const next = e.target.value as Visibility;
+            const previous = value;
+            setValue(next);
+            void save({ data: { visibility: next } }).then(() => toast.success("Privacy saved")).catch(() => { setValue(previous); toast.error("Could not save privacy."); });
+          }}
+          className="h-9 rounded-md border border-input bg-background px-2 text-xs"
+        >
+          <option value="public">Public</option>
+          <option value="friends">Friends</option>
+          <option value="private">Private</option>
+        </select>
+      </label>
+    </section>
   );
 }
