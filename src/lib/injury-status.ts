@@ -22,3 +22,19 @@ export function resolveInjuryStatus(p: {
   if (/^NA$/i.test(tag) && p.team && /^active$/i.test(status)) return "";
   return tag;
 }
+
+/**
+ * Not playing this week: the ONE list every screen, lineup tool and the projection model use
+ * (Dec 12, 2026 projection audit: there were ten hand-written lists and they disagreed, so the
+ * auto-lineup tools would start a player on the Non-Football Injury list, a "Susp" or a
+ * "Did Not Report", while My Team showed him at zero). Doubtful counts as Out.
+ */
+const NOT_PLAYING = new Set([
+  "O", "OUT", "INACTIVE", "D", "DOUBTFUL",
+  "IR", "INJURED RESERVE", "INJURED_RESERVE", "PUP", "NFI",
+  "SUS", "SUSP", "SUSPENDED", "SUSPENSION", "DNR", "DID NOT REPORT", "DID_NOT_REPORT",
+  "NA", "COV",
+]);
+export function notPlaying(status: string | null | undefined): boolean {
+  return NOT_PLAYING.has((status ?? "").trim().toUpperCase());
+}

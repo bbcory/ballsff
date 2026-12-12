@@ -26,7 +26,7 @@ export const runProjectionLearning = createServerFn({ method: "POST" })
     const throughWeek = data.throughWeek ?? Math.max(1, state.week - 1);
 
     const { learnFromWeeks } = await import("./projection-learning.server");
-    const result = await learnFromWeeks(season, throughWeek);
+    const result = await learnFromWeeks(season, throughWeek, { force: true });
 
     let rebuilt = 0;
     if (data.rebuild !== false && result.positions.some((p) => p.accepted)) {

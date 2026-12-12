@@ -32,6 +32,13 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
             // Accepted trades go through when their time comes, even if nobody opens Trades.
             import("@/lib/transactions.server").then((m) => m.settleAllDueTrades()).catch(() => null),
           ]);
+          // The outside weekly number moved a lot for someone (a new starter, a teammate ruled out) with no
+          // injury tag changing on our side: rebuild now, not at the next scheduled run. Before, a
+          // backup could sit at his old number for hours after the news was priced in elsewhere.
+          // Not while games are on: numbers for teams that kicked off are final, and the outside number shifts all day.
+          if (projections && typeof projections === "object" && Number((projections as { moved?: number }).moved ?? 0) > 0 && !(await import("@/lib/busy-window")).nflBusyWindow()) {
+            await import("@/lib/news.server").then((m) => m.requestProjectionRebuild()).catch(() => null);
+          }
           // Trade deadline reminders (three days, one day, three hours before), once each per league.
           await import("@/lib/transactions.server").then((m) => m.tradeDeadlineReminders()).catch(() => null);
           // Offers nobody answered within the league's window close on their own.

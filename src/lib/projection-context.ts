@@ -459,6 +459,8 @@ export const FACTOR_MIN_SAMPLE = 30;
  * out a short slump (see PRIOR_EVIDENCE) but turns off a layer that clearly hurts.
  */
 export const FACTOR_TOLERANCE = 0.01;
+/** Standard errors of the per-player difference a factor must lose by before it is switched off. */
+export const FACTOR_SE = 1.5;
 
 /**
  * Evidence from replaying a full past season (2025, weeks 2-18), pooled with
@@ -481,6 +483,28 @@ export function judgeFactor(samples: FactorSample[], prior?: { n: number; maeWit
   const sum = (k: "withFactor" | "withoutFactor") => samples.reduce((t, s) => t + Math.abs(s[k] - s.actual), 0);
   const maeWith = Math.round(((sum("withFactor") + pn * (prior?.maeWith ?? 0)) / n) * 1000) / 1000;
   const maeWithout = Math.round(((sum("withoutFactor") + pn * (prior?.maeWithout ?? 0)) / n) * 1000) / 1000;
-  const keep = n < FACTOR_MIN_SAMPLE || maeWith <= maeWithout + FACTOR_TOLERANCE;
+  // "Worse" has to be more than luck (Dec 12, 2026 audit). Weekly scores swing by 7+ points a player,
+  // so with 30–100 samples the two averages differ by a tenth of a point or more from chance alone.
+  // The old rule (off when 0.01 worse) switched factors off and on about every other week for no
+  // reason. Now a factor goes off only when its extra miss is clearly beyond chance: more than
+  // FACTOR_SE standard errors of the per-player difference, and more than the tolerance.
+  let noise = 0;
+  if (samples.length >= 2) {
+    const d = samples.map((s) => Math.abs(s.withFactor - s.actual) - Math.abs(s.withoutFactor - s.actual));
+    const mean = d.reduce((a, b) => a + b, 0) / d.length;
+    const variance = d.reduce((t, x) => t + (x - mean) ** 2, 0) / (d.length - 1);
+    noise = Math.sqrt(variance / d.length) * (samples.length / n);
+  }
+  const keep = n < FACTOR_MIN_SAMPLE || maeWith - maeWithout <= Math.max(FACTOR_TOLERANCE, FACTOR_SE * noise);
   return { sample: n, maeWith, maeWithout, keep };
 }
+
+/** The outside weekly number is this far from his season level, either way: a different job. */
+export const ROLE_CHANGE_RATIO = 1.6;
+export function roleChanged(anchor: number | null | undefined, seasonRate: number): boolean {
+  if (anchor == null || !(anchor > 0) || !(seasonRate > 0)) return false;
+  // Small numbers swing by ratio for no reason: both must be a real part of a game.
+  if (Math.max(anchor, seasonRate) < 4) return false;
+  return anchor / seasonRate >= ROLE_CHANGE_RATIO || seasonRate / anchor >= ROLE_CHANGE_RATIO;
+}
+

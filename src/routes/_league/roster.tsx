@@ -1,3 +1,4 @@
+import { notPlaying } from "@/lib/injury-status";
 import { useTapTiming } from "@/lib/perf-client";
 import { nflSlotAccepts, nflSlotBreadth } from "@/lib/nfl-slots";
 import { weekList, weekName } from "@/lib/week-label";
@@ -105,7 +106,6 @@ export const Route = createFileRoute("/_league/roster")({
   component: MyTeamPage,
 });
 
-const OUT = /^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i;
 
 function slotAccepts(slot: string, position: string, sport: "nfl" | DailySport) {
   if (slot === "BN") return true;
@@ -447,7 +447,7 @@ function MyTeamPage() {
         {
           id: p.id,
           projected: p.projected ?? 0,
-          available: p.gameStatus === "pre" && !OUT.test(p.injury ?? ""),
+          available: p.gameStatus === "pre" && !notPlaying(p.injury ?? ""),
           locked: playerLocked(p),
         },
       ]),
@@ -521,10 +521,10 @@ function MyTeamPage() {
     let best: MoveOption | null = null;
     for (const o of out) {
       const proj = o.occupant?.liveProjected ?? 0;
-      const available = o.occupant && o.occupant.gameStatus === "pre" && !OUT.test(o.occupant.injury);
+      const available = o.occupant && o.occupant.gameStatus === "pre" && !notPlaying(o.occupant.injury);
       if (fromStarter || !sheetPlayer) {
-        if (available && proj > (sheetPlayer && !OUT.test(sheetPlayer.injury) ? mineProj : -1) && (!best || proj > (best.occupant?.liveProjected ?? 0))) best = o;
-      } else if (isStarterSlot(o.slot) && proj < mineProj && sheetPlayer.gameStatus === "pre" && !OUT.test(sheetPlayer.injury)) {
+        if (available && proj > (sheetPlayer && !notPlaying(sheetPlayer.injury) ? mineProj : -1) && (!best || proj > (best.occupant?.liveProjected ?? 0))) best = o;
+      } else if (isStarterSlot(o.slot) && proj < mineProj && sheetPlayer.gameStatus === "pre" && !notPlaying(sheetPlayer.injury)) {
         if (!best || proj < (best.occupant?.liveProjected ?? Infinity)) best = o;
       }
     }
@@ -592,7 +592,7 @@ function MyTeamPage() {
       if (sport === "mlb") return position === "OF" ? pos.includes("OF") : position === "SP" ? pos.includes("SP") : position === "RP" ? pos.includes("RP") && !pos.includes("SP") : pos.some((x) => ["C", "1B", "2B", "3B", "SS", "DH"].includes(x));
       return p.position === position;
     });
-    const healthy = players.filter((p) => !OUT.test(p.injury ?? "")).length;
+    const healthy = players.filter((p) => !notPlaying(p.injury ?? "")).length;
     return { position, count: players.length, healthy, thin: healthy < (position === "RB" || position === "WR" ? 2 : 1) };
   });
   // Match by player id only (NFL wire ids, ESPN athlete ids for daily sports) —

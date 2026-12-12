@@ -84,7 +84,7 @@ describe("styles and defense splits", () => {
   });
 });
 
-import { backupQbFactor, judgeFactor, PRIOR_EVIDENCE } from "@/lib/projection-context";
+import { backupQbFactor, judgeFactor, PRIOR_EVIDENCE, roleChanged } from "@/lib/projection-context";
 
 describe("backup QB and factor checks", () => {
   const starter = Array.from({ length: 5 }, () => ({ pass_att: 34, pass_yd: 260, pass_td: 2, pass_int: 0.5 }));
@@ -199,5 +199,33 @@ describe("lead back newly out", () => {
     const b = h.get("b")!.carries, c = h.get("c")!.carries;
     expect(b).toBeGreaterThan(c);
     expect(b + c).toBeCloseTo(15 * 0.85, 1);
+  });
+});
+
+describe("a factor is only switched off on real evidence", () => {
+  it("keeps a factor whose extra miss is within chance", () => {
+    // 60 players, each bumped half a point; results swing 7 points either way around the projection.
+    const noisy = Array.from({ length: 60 }, (_, i) => {
+      const swing = ((i * 37) % 15) - 7 + (i % 2 ? 0.4 : -0.3);
+      return { actual: 10 + swing, withFactor: 10.5, withoutFactor: 10 };
+    });
+    const r = judgeFactor(noisy);
+    expect(r.sample).toBe(60);
+    expect(r.keep).toBe(true);
+  });
+  it("still switches off a factor that is clearly worse", () => {
+    const bad = Array.from({ length: 60 }, (_, i) => ({ actual: 10 + (i % 3) - 1, withFactor: 14, withoutFactor: 10 }));
+    expect(judgeFactor(bad).keep).toBe(false);
+  });
+});
+
+describe("role change (the season-level pull sits out)", () => {
+  it("fires when the weekly number is far from his season level, either way", () => {
+    expect(roleChanged(9, 2)).toBe(true); // backup now starting
+    expect(roleChanged(3, 14)).toBe(true); // starter benched
+    expect(roleChanged(13, 11)).toBe(false);
+    expect(roleChanged(2.5, 1)).toBe(false); // both tiny: ratio means nothing
+    expect(roleChanged(null, 10)).toBe(false);
+    expect(roleChanged(10, 0)).toBe(false);
   });
 });

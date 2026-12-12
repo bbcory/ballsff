@@ -10,6 +10,7 @@
  * "Untouched" = nobody saved this week's lineup (lineups.edited_by is null, 0267). A lineup a
  * commissioner set by hand counts as touched, so the bulk button never overwrites it.
  */
+import { notPlaying } from "@/lib/injury-status";
 import { bestLineup } from "./lineup-fill";
 import { nflSlotAccepts, nflSlotBreadth } from "./nfl-slots";
 
@@ -18,7 +19,6 @@ async function admin() {
   return supabaseAdmin;
 }
 
-const OUT = /^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i;
 
 type TeamWeek = Awaited<ReturnType<typeof import("./lineup.server").getTeamWeek>>;
 
@@ -29,7 +29,7 @@ function planBest(tw: TeamWeek) {
   const meta = new Map(roster.map((p) => [p.id, {
     id: p.id,
     projected: p.projected ?? 0,
-    available: p.gameStatus === "pre" && !OUT.test(p.injury ?? ""),
+    available: p.gameStatus === "pre" && !notPlaying(p.injury ?? ""),
     locked: p.gameStatus === "in" || p.gameStatus === "post",
   }]));
   const before = tw.slots.map((s) => ({ id: s.slotId, slot: s.slot, playerId: s.player?.id ?? null }));
@@ -146,7 +146,7 @@ async function loadBoard(leagueId: string, week: number) {
       .flatMap((s) => {
         const p = s.player!;
         if (p.gameStatus === "bye") return [`${p.name} (bye)`];
-        if (OUT.test(p.injury ?? "")) return [`${p.name} (${p.injury.toUpperCase()})`];
+        if (notPlaying(p.injury ?? "")) return [`${p.name} (${p.injury.toUpperCase()})`];
         return [];
       });
     return [{

@@ -19,6 +19,7 @@ import {
   type FactorSample,
   playerStyle,
   vacatedHandoff,
+  roleChanged,
   leadsGone,
   handoffScale,
   type AllowedGame,
@@ -94,6 +95,7 @@ async function priorPointsByPlayer(season: number, week: number) {
       .select("player_id, proj_ppr")
       .eq("season", season)
       .eq("week", week)
+      .order("player_id")
       .range(page * 1000, page * 1000 + 999);
     const batch = data ?? [];
     for (const row of batch) {
@@ -130,6 +132,9 @@ async function observedByPlayer(season: number, week: number) {
       .eq("season_type", "regular")
       .gte("week", from)
       .lt("week", week)
+      // A fixed order: without one, pages read while live stats are being written can skip or repeat rows.
+      .order("week")
+      .order("player_id")
       .range(page * 1000, page * 1000 + 999);
     const batch = data ?? [];
     for (const row of batch) {
@@ -312,6 +317,7 @@ export async function gatherWeekInputs(
       .select("id, position, nfl_team, injury_status, proj_ppr, espn_id")
       .eq("is_fantasy", true)
       .eq("is_active", true)
+      .order("id")
       .range(page * 1000, page * 1000 + 999);
     const batch = data ?? [];
     for (const row of batch) {
@@ -325,6 +331,12 @@ export async function gatherWeekInputs(
       });
     }
     if (batch.length < 1000) break;
+  }
+  // Refuse to build on a bad read (Dec 12, 2026 audit): a failed or empty read used to pass silently,
+  // and the rebuild then saved a week where nobody had played a game. The previous numbers stand.
+  if (!hist) {
+    if (players.length < 300) throw new Error(`Projection rebuild refused: only ${players.length} players loaded`);
+    if (dataWeek >= 4 && observed.size < 250) throw new Error(`Projection rebuild refused: game stats loaded for only ${observed.size} players`);
   }
   // A finished week rebuilt later: today's tags say nothing about who was healthy then.
   if (opts.replay) for (const p of players) p.injury_status = "";
@@ -735,7 +747,7 @@ const ANCHORED_HANDOFF = 0.75;
  * actually absorbed that work for this team. Carries move among RBs (and the
  * QB, if he runs); targets move among all pass catchers.
  */
-export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: Map<string, string>): number {
+export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: Map<string, string>, opts: { leadOnly?: boolean } = {}): number {
   const rowById = new Map(rows.map((r) => [r.playerId, r]));
   const byTeam = new Map<string, WeekInputs["players"]>();
   for (const p of inputs.players) {
@@ -803,6 +815,8 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
         // Extra work is capped at +60% of his own volume: a bigger role than that
         // is a new player, not a bump, and the market will move first.
         const leadGone = p.position === "RB" && h.from.some((f) => gone.has(f.playerId));
+        // The accuracy check can switch ordinary bumps off; a lead back's job passing to the next man is not one of those.
+        if (opts.leadOnly && !leadGone) continue;
         if (h.carries > 0 && carries > 0.5) stats = scaleStats(stats, handoffScale({ line: carries, recent: recentOf(playerId, "rush_att"), extra: h.carries, damp, leadGone, kind: "carries" }), RUSH_PREFIX);
         if (h.targets > 0 && targets > 0.5) stats = scaleStats(stats, handoffScale({ line: targets, recent: recentOf(playerId, "rec_tgt"), extra: h.targets, damp, leadGone, kind: "targets" }), REC_PREFIX);
         const oldNeutral = neutralPoints(row.stats, row.position);
@@ -1046,8 +1060,14 @@ export interface FactorReport {
  * hand-offs and QB changes are read off what we actually projected then (the
  * injury report of the time can't be replayed). A factor that hurts is off.
  */
-export async function checkFactors(season: number, throughWeek: number): Promise<FactorReport> {
+export async function checkFactors(season: number, throughWeek: number, opts: { force?: boolean } = {}): Promise<FactorReport> {
   const db = await admin();
+  // Once per finished week (re-checked after 20 hours for stat corrections). This used to run in
+  // full on every scheduled rebuild: three whole weeks of inputs re-read each time for the same answer.
+  if (!opts.force) {
+    const last = await factorReport().catch(() => null);
+    if (last && last.throughWeek === throughWeek && (last as FactorReport & { season?: number }).season === season && Date.now() - Date.parse(last.checkedAt) < 20 * 3_600_000) return last;
+  }
   const weeks = [throughWeek - 2, throughWeek - 1, throughWeek].filter((w) => w >= 2);
   const replayed: Record<"style" | LayerKey, FactorSample[]> = { style: [], slot: [], pace: [], volume: [], pressure: [], routes: [], trench: [] };
   const stored: Record<"handoff" | "qb" | "qbSwitch", FactorSample[]> = { handoff: [], qb: [], qbSwitch: [] };
@@ -1056,16 +1076,20 @@ export async function checkFactors(season: number, throughWeek: number): Promise
     for (let page = 0; page < 10; page += 1) {
       const { data } = await db
         .from("player_stats")
-        .select("player_id, pts_ppr")
+        .select("player_id, pts_ppr, stats_json")
         .eq("season", season)
         .eq("week", week)
         .eq("season_type", "regular")
+        .order("player_id")
         .range(page * 1000, page * 1000 + 999);
-      for (const r of data ?? []) actual.set(r.player_id, Number(r.pts_ppr ?? 0));
+      // Only players who took the field: a row for someone who sat is not a projection miss a factor could fix.
+      for (const r of data ?? []) if (playedForReal((r.stats_json ?? {}) as StatLine)) actual.set(r.player_id, Number(r.pts_ppr ?? 0));
       if ((data ?? []).length < 1000) break;
     }
     if (!actual.size) continue;
-    const inputs = await gatherWeekInputs(season, week);
+    // replay: that week as it was, not with today's injury tags (a player hurt since then was being
+    // projected at zero for games he played, and dropped out of the check).
+    const inputs = await gatherWeekInputs(season, week, undefined, undefined, 0, { replay: true });
     const on = projectFromInputs(inputs, null);
     for (const row of on) {
       const real = actual.get(row.playerId);
@@ -1102,7 +1126,7 @@ export async function checkFactors(season: number, throughWeek: number): Promise
   ];
   const flags = { ...ALL_ON };
   for (const f of factors) flags[f.factor] = f.keep;
-  const report: FactorReport = { checkedAt: new Date().toISOString(), throughWeek, flags, factors };
+  const report: FactorReport & { season: number } = { checkedAt: new Date().toISOString(), season, throughWeek, flags, factors };
   await db
     .from("site_settings")
     .upsert({ key: FACTOR_KEY, value: report as never, updated_at: report.checkedAt }, { onConflict: "key" });
@@ -1167,9 +1191,14 @@ async function runModel(
       import("./ros-context"),
     ]);
     const rates = await (memo.rates ??= seasonContextRates(DEFAULT_SETTINGS, season, dataWeek));
+    const anchorOf = new Map(inputs.players.map((p) => [p.id, p.anchorPoints]));
     for (const row of projected) {
       const ctx = rates.get(row.playerId);
       if (!ctx || row.points <= 0) continue;
+      // His job changed (Dec 12, 2026 audit): when the outside weekly number is far from his season
+      // level, a backup is starting or a starter lost his job. Pulling him back toward the season
+      // (up to 20%) was wrong for exactly those players, so this step sits out.
+      if (roleChanged(anchorOf.get(row.playerId), ctx.rate)) continue;
       // Compare healthy level with healthy level: the model's base is before
       // matchup, script and injury, so those cuts survive the context step.
       const next = contextAdjustedWeekly(row.points, ctx.rate, ctx.healthyGames, row.contributions.base);
@@ -1194,7 +1223,7 @@ async function runModel(
       const { data } = await db.from("nfl_players").select("id, full_name").in("id", hurt.slice(i, i + 300));
       for (const r of data ?? []) names.set(r.id, r.full_name ?? "");
     }
-    if (flags.handoff) applyHandoffs(inputs, projected, names);
+    applyHandoffs(inputs, projected, names, { leadOnly: !flags.handoff });
     if (flags.qb) {
       const qbs = inputs.players.filter((p) => p.position === "QB").map((p) => p.id);
       for (let i = 0; i < qbs.length; i += 300) {
@@ -1361,7 +1390,7 @@ export async function appProjections(
       .eq("season", season)
       .eq("week", week);
     if (ids) query = query.in("player_id", ids);
-    const { data, error } = await query.range(page * 1000, page * 1000 + 999);
+    const { data, error } = await query.order("player_id").range(page * 1000, page * 1000 + 999);
     if (error) throw new Error(`Unable to load BB projections: ${error.message}`);
     const batch = data ?? [];
     for (const row of batch) {

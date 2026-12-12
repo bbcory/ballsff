@@ -1,3 +1,4 @@
+import { notPlaying } from "@/lib/injury-status";
 /**
  * Sport-agnostic lineup helpers.
  *
@@ -127,7 +128,6 @@ export interface DraftedPlayer {
   kickoff?: string | null;
 }
 
-const SITS = /^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i;
 
 /**
  * The best lineup right after a draft (tested). Rebuilds the whole lineup: highest value starts
@@ -155,7 +155,7 @@ export function postDraftLineup(
   const players = new Map(roster.map((p) => [p.id, {
     id: p.id,
     projected: value(p),
-    available: joinedBeforeKickoff(p) && p.gameStatus !== "bye" && !SITS.test(p.injury ?? ""),
+    available: joinedBeforeKickoff(p) && p.gameStatus !== "bye" && !notPlaying(p.injury ?? ""),
     locked: false,
   }]));
   // Everyone on the roster is in play, even players not seated anywhere yet.

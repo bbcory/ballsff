@@ -64,7 +64,7 @@ export const projectionFactorReport = createServerFn({ method: "POST" })
     if (data.recheck) {
       const { currentWeek } = await import("./lineup.server");
       const state = await currentWeek();
-      return checkFactors(state.season, Math.max(1, state.week - 1));
+      return checkFactors(state.season, Math.max(1, state.week - 1), { force: true });
     }
     return factorReport();
   });

@@ -16,6 +16,7 @@
 import { DEFAULT_SCORING } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 import { partialGameWeeks } from "./ros-context";
+import { notPlaying } from "./injury-status";
 
 export const PROJECTION_MODEL_VERSION = "proj-v2.4";
 
@@ -284,13 +285,12 @@ export interface ProjectionResult {
   };
 }
 
-const OUT_STATUSES = new Set(["O", "D", "INACTIVE", "SUS", "SUSPENDED", "OUT", "IR", "PUP", "SUSP", "NA", "DNR", "DOUBTFUL", "COV"]);
-
 export function availabilityMultiplier(status: string): number {
   const s = (status ?? "").toUpperCase().trim();
   if (!s || s === "ACTIVE" || s === "HEALTHY") return 1;
-  if (OUT_STATUSES.has(s)) return 0;
-  if (s === "QUESTIONABLE") return 0.85;
+  // One shared list (injury-status.ts): before, NFI and the long spellings fell through to 95%.
+  if (notPlaying(s)) return 0;
+  if (s === "QUESTIONABLE" || s === "Q") return 0.85;
   return 0.95;
 }
 
@@ -425,7 +425,10 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
     const target = w * anchor * edge + (1 - w) * afterWeather;
     const fixed = allowedPoints(line);
     const counting = neutralPoints(line, position) - fixed;
-    const mult = counting > 0 ? clamp((target - fixed) / counting, roleGone ? 0.01 : 0.4, 3) : 1;
+    // Up to 8x (was 3x): a backup stepping into a starter's job has a tiny line of his own, and the
+    // 3x limit held him at three times that however high the outside number went.
+    const mult = counting > 0 ? clamp((target - fixed) / counting, roleGone ? 0.01 : 0.4, 8) : 1;
+    if (mult > 3) notes.push("Bigger role this week than he has had");
     if (roleGone) notes.push("Role change: projected as a backup");
     line = multiplyLine(line, mult, ALLOWED_KEYS);
     afterAnchor = neutralPoints(line, position);

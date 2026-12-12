@@ -1,3 +1,4 @@
+import { notPlaying } from "@/lib/injury-status";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, Crown, LayoutGrid, ListOrdered, LockKeyhole, X } from "lucide-react";
@@ -12,14 +13,13 @@ import { PointsBreakdownButton, notPlayingLabel } from "@/components/league/poin
 // Short labels only: the slot tag is a fixed 2.4rem box.
 export const SLOT_LABEL: Record<string, string> = { DEF: "D/ST", BN: "BE", IR: "IR", SUPERFLEX: "SF", OP: "OP", WRRB: "W/R", RBWR: "W/R", WRTE: "W/T" };
 
-const OUT = /^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i;
 
 /** Tone for the row's left status edge: live, red zone, out, questionable. */
 function edgeTone(player: PlayerRow | null, starter: boolean) {
   if (!player) return starter ? "bg-destructive" : "bg-transparent";
   if (player.isRedZone && !player.isStale) return "bg-destructive";
   if (player.gameStatus === "in" && !player.isStale) return "bg-success";
-  if (starter && (player.eliminated || player.gameStatus === "bye" || OUT.test(player.injury))) return "bg-destructive";
+  if (starter && (player.eliminated || player.gameStatus === "bye" || notPlaying(player.injury))) return "bg-destructive";
   if (/^(Q|QUESTIONABLE)$/i.test(player.injury)) return "bg-warning";
   if (player.gameStatus === "post") return "bg-muted-foreground/50";
   return "bg-transparent";

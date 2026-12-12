@@ -14,6 +14,7 @@
  * roster, every sentence carries a number or a name worked out here, and no
  * betting language.
  */
+import { notPlaying } from "@/lib/injury-status";
 import type { StatLine } from "./scoring";
 
 // ---------------------------------------------------------------------------
@@ -119,7 +120,6 @@ export function lastName(name: string) {
   return /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(tail) && parts.length > 2 ? (parts[parts.length - 2] ?? tail) : tail;
 }
 
-const OUT = /^(O|OUT|INACTIVE|IR|D|DOUBTFUL|PUP|NFI|SUS|SUSP|SUSPENDED|DNR)$/i;
 const tagName = (s: string) => {
   const t = s.trim().toUpperCase();
   if (t === "O" || t === "OUT" || t === "INACTIVE") return "Out";
@@ -325,12 +325,12 @@ export function moveSummary(f: MoveFacts, used: Set<string> = new Set()): string
   const out: string[] = [];
   const was = f.injuryBefore.trim(), now = f.injuryAfter.trim();
   if (was.toUpperCase() !== now.toUpperCase()) {
-    if (OUT.test(now)) out.push(`Now ${tagName(now)}, so he projects 0 for ${next}.`);
-    else if (OUT.test(was) && !now) out.push(`Off the injury report after being ${tagName(was)}, so his full ${next} number is back.`);
+    if (notPlaying(now)) out.push(`Now ${tagName(now)}, so he projects 0 for ${next}.`);
+    else if (notPlaying(was) && !now) out.push(`Off the injury report after being ${tagName(was)}, so his full ${next} number is back.`);
     else if (now) out.push(`Picked up a ${tagName(now)} tag, which trims his ${next} number.`);
     else out.push(`No longer listed ${tagName(was)}, so the injury trim is gone.`);
   }
-  if (!(OUT.test(now) && out.length)) {
+  if (!(notPlaying(now) && out.length)) {
     const game = gameSentence(f, used);
     if (game) out.push(game);
     const model = modelSentence(f, used);

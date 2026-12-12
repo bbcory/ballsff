@@ -1,5 +1,6 @@
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine, scoreProjection } from "./scoring";
+import { notPlaying } from "./injury-status";
 
 /** Keep every NFL weekly display on the same source and fallback policy. */
 export function selectWeeklyProjection(input: {
@@ -16,7 +17,7 @@ export function selectWeeklyProjection(input: {
   team?: string | null | undefined;
 }) {
   if (input.team !== undefined && isUnsigned(input.team)) return 0;
-  if (input.onBye || /^(O|OUT|INACTIVE|IR|D|DOUBTFUL|PUP|NFI|SUS|SUSP|SUSPENDED|DNR)$/i.test((input.injury ?? "").trim())) return 0;
+  if (input.onBye || notPlaying(input.injury)) return 0;
   if ((input.appPoints ?? 0) > 0) return input.appPoints ?? 0;
   // A model row of ~0 is an answer (he isn't playing), not a gap: never swap in recent form,
   // which once gave a backup QB his one big start back as a projection.

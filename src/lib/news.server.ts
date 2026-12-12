@@ -417,6 +417,11 @@ async function rebuildAfterCalls() {
   }
 }
 
+/** Something outside the news job changed what projections rest on (the outside weekly number moved a lot). Same gate as a tag change. */
+export async function requestProjectionRebuild() {
+  await rebuildThisWeek();
+}
+
 const REBUILD_GAP_MS = 180_000;
 /**
  * At most one news-triggered rebuild every three minutes, whatever asked for it. A rebuild

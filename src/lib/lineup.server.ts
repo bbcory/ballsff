@@ -7,6 +7,7 @@ import { footballShareLeft } from "./win-probability";
  * Our database owns all of this; Sleeper only supplies player stats.
  */
 import { syncNflState, syncWeekProjections, syncWeekStats } from "./sleeper.server";
+import { notPlaying } from "./injury-status";
 import { anyGameLive, gameStateByTeam, liveHealth, LIVE_STALE_MS } from "./nfl-live.server";
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreBreakdown, scoreStatLine, type PointPart, type StatLine } from "./scoring";
@@ -428,7 +429,7 @@ export async function rosterWithPoints(leagueId: string, teamIds: string[], seas
     const fallback = projectionFallback(p.position, priorByPlayer.get(p.id) ?? []);
     const appPoints = appProj.get(p.id)?.points ?? 0;
     // Players ruled out (Out, IR, Doubtful, suspended…) project to zero, never a discount.
-    const ruledOut = /^(O|OUT|INACTIVE|IR|D|DOUBTFUL|PUP|NFI|SUS|SUSP|SUSPENDED|DNR)$/i.test((p.injury_status ?? "").trim());
+    const ruledOut = notPlaying(p.injury_status);
     const game = games.get(p.nfl_team) ?? null;
     // On bye: no game this week means zero. Only trusted when the schedule loaded at all.
     const onBye = !game && games.size > 0;
@@ -758,7 +759,7 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
         {
           id: p.id,
           projected: p.projected ?? 0,
-          available: p.gameStatus === "pre" && !/^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i.test(p.injury ?? ""),
+          available: p.gameStatus === "pre" && !notPlaying(p.injury),
           locked: p.gameStatus === "in" || p.gameStatus === "post",
         },
       ]),
@@ -1479,7 +1480,7 @@ export async function getTeamMatchup(leagueId: string, myTeamId: string | null, 
           const q = byId.get(s.player_id);
           if (q?.nflTeam) proTeams.add(q.nflTeam);
           if (q && q.gameStatus === "bye") issues.push({ name: q.name, why: "on bye" });
-          else if (q && q.gameStatus === "pre" && /^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|INACTIVE)$/i.test((q.injury ?? "").trim())) {
+          else if (q && q.gameStatus === "pre" && notPlaying(q.injury)) {
             issues.push({ name: q.name, why: /^d/i.test(q.injury.trim()) ? "doubtful" : "out" });
           }
         }

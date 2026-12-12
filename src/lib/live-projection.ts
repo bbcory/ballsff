@@ -144,7 +144,7 @@ export function situationalLiveProjection(input: {
   const { points, projected, position, game } = input;
   if (!game) return { liveProjected: points, script: "normal" };
   if (game.status === "pre") return { liveProjected: projected, script: "normal" };
-  if (game.status === "post" || game.stale || input.outForGame || input.liveInjury === LIVE_INJURY.out) return { liveProjected: points, script: "normal" };
+  if (game.status === "post" || game.stale || input.outForGame || input.liveInjury === LIVE_INJURY.out || input.liveInjury === LIVE_INJURY.doubtful) return { liveProjected: points, script: "normal" };
   const { share, script } = liveRemainingShare(position, game);
   const live = points + Math.max(0, projected) * share * liveInjuryFactor(input.liveInjury);
   return { liveProjected: Math.round(Math.max(points, live) * 100) / 100, script };
@@ -158,7 +158,8 @@ export const LIVE_INJURY = { out: 1, doubtful: 2, questionable: 3 } as const;
 /** Share of remaining projection kept for an in-game injury. Out = nothing left. */
 export function liveInjuryFactor(code: number | undefined) {
   if (code === LIVE_INJURY.out) return 0;
-  if (code === LIVE_INJURY.doubtful) return 0.15;
+  // Doubtful to return counts as out for the rest of the game (Dec 12, 2026; same rule as the weekly tag). If he comes back the feed clears the code.
+  if (code === LIVE_INJURY.doubtful) return 0;
   if (code === LIVE_INJURY.questionable) return 0.5;
   return 1;
 }

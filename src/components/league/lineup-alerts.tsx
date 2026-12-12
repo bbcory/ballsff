@@ -1,3 +1,4 @@
+import { notPlaying } from "@/lib/injury-status";
 import { nflSlotAccepts } from "@/lib/nfl-slots";
 import { AlertTriangle } from "lucide-react";
 
@@ -8,7 +9,6 @@ export interface LineupSlotView {
   player: PlayerRow | null;
 }
 
-const OUT = /^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i;
 
 function accepts(slot: string, position: string) {
   return nflSlotAccepts(slot, position);
@@ -31,7 +31,7 @@ export function lineupAlerts(slots: LineupSlotView[], bench: PlayerRow[]) {
       alerts.push({ tone: "bad", text: `${s.player.name} is on a bye week.` });
       continue;
     }
-    if (OUT.test(s.player.injury)) {
+    if (notPlaying(s.player.injury)) {
       alerts.push({ tone: "bad", text: `${s.player.name} is listed ${s.player.injury.toUpperCase()}.` });
       continue;
     }
@@ -40,7 +40,7 @@ export function lineupAlerts(slots: LineupSlotView[], bench: PlayerRow[]) {
     }
   }
 
-  const healthyBench = bench.filter((p) => p.gameStatus !== "bye" && !OUT.test(p.injury));
+  const healthyBench = bench.filter((p) => p.gameStatus !== "bye" && !notPlaying(p.injury));
   for (const s of starters) {
     if (!s.player || s.player.gameStatus !== "pre") continue;
     const better = healthyBench

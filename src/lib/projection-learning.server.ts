@@ -9,7 +9,8 @@
  */
 
 import { DEFAULT_MODEL_PARAMS, calibratePoints, type ModelParams } from "./projection-model";
-import { gatherWeekInputs, projectFromInputs, type WeekInputs } from "./projection.server";
+import { gatherWeekInputs, playedForReal, projectFromInputs, type WeekInputs } from "./projection.server";
+import type { StatLine } from "./scoring";
 import { loadParams, saveParams, type StoredParams } from "./projection-params.server";
 
 async function admin() {
@@ -47,12 +48,16 @@ async function actualsFor(season: number, week: number) {
   for (let page = 0; page < 20; page += 1) {
     const { data } = await db
       .from("player_stats")
-      .select("player_id, pts_ppr")
+      .select("player_id, pts_ppr, stats_json")
       .eq("season", season)
       .eq("week", week)
+      .eq("season_type", "regular")
+      .order("player_id")
       .range(page * 1000, page * 1000 + 999);
     const batch = data ?? [];
-    for (const row of batch) out.set(row.player_id, Number(row.pts_ppr ?? 0));
+    // Only players who took the field. A zero for someone who sat out is an availability miss, and
+    // no stretch or weight can learn it; counting those pushed every fit down.
+    for (const row of batch) if (playedForReal((row.stats_json ?? {}) as StatLine)) out.set(row.player_id, Number(row.pts_ppr ?? 0));
     if (batch.length < 1000) break;
   }
   return out;
@@ -144,7 +149,18 @@ export interface LearnResult {
  * Learn from every finished week up to `throughWeek` and store the result
  * against the next week, so the coming rebuild picks it up.
  */
-export async function learnFromWeeks(season: number, throughWeek: number): Promise<LearnResult> {
+export async function learnFromWeeks(season: number, throughWeek: number, opts: { force?: boolean } = {}): Promise<LearnResult> {
+  // Once per finished week (again after 20 hours, for stat corrections). It used to run in full on
+  // every scheduled rebuild: four weeks of inputs and 144 replays each time, for the same answer.
+  const db = await admin();
+  const RUN_KEY = "projection_learning_run";
+  if (!opts.force) {
+    const { data } = await db.from("site_settings").select("value").eq("key", RUN_KEY).maybeSingle();
+    const v = (data?.value ?? {}) as { season?: number; week?: number; at?: string };
+    if (v.season === season && v.week === throughWeek && Date.now() - (Date.parse(v.at ?? "") || 0) < 20 * 3_600_000) {
+      return { season, week: throughWeek + 1, weeksUsed: [], positions: [] };
+    }
+  }
   const weeks = await finishedWeeks(season, throughWeek);
   // Learn on the older weeks, then prove it on the newest one, which the fit
   // never sees. Needs two to learn from plus one to check.
@@ -156,7 +172,9 @@ export async function learnFromWeeks(season: number, throughWeek: number): Promi
   // Gather each week's inputs once, then replay them for every candidate.
   const loaded: Array<{ inputs: WeekInputs; actual: Map<string, number> }> = [];
   for (const week of weeks) {
-    const [inputs, actual] = await Promise.all([gatherWeekInputs(season, week), actualsFor(season, week)]);
+    // replay: each past week as it was. Without it today's injury tags applied to past weeks, so a
+    // player hurt since then was projected at zero for games he played and fell out of the sample.
+    const [inputs, actual] = await Promise.all([gatherWeekInputs(season, week, undefined, undefined, 0, { replay: true }), actualsFor(season, week)]);
     loaded.push({ inputs, actual });
   }
 
@@ -285,5 +303,6 @@ export async function learnFromWeeks(season: number, throughWeek: number): Promi
   }
 
   await saveParams(toSave);
+  await db.from("site_settings").upsert({ key: RUN_KEY, value: { season, week: throughWeek, at: new Date().toISOString() } as never, updated_at: new Date().toISOString() }, { onConflict: "key" });
   return { season, week: nextWeek, weeksUsed: weeks, positions: results };
 }

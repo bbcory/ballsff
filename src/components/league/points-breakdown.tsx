@@ -2,20 +2,20 @@
  * Tap a player's fantasy score to see how he got there — each stat and the
  * points it earned under this league's scoring (like ESPN's score breakdown).
  */
+import { notPlaying } from "@/lib/injury-status";
 import { useState } from "react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PlayerGamePanel } from "@/components/league/player-game-panel";
 import type { PlayerRow } from "@/lib/lineup.server";
 
-const OUT = /^(O|OUT|INACTIVE|IR|D|DOUBTFUL|PUP|NFI|SUS|SUSP|SUSPENDED|DNR|NA)$/i;
 
 /** "BYE" / "OUT" when the player won't play this week, else null. */
 export function notPlayingLabel(p: PlayerRow | null | undefined): string | null {
   if (!p) return null;
   if (p.eliminated) return "OUT";
   if (p.gameStatus === "bye") return "BYE";
-  if (p.gameStatus === "pre" && OUT.test((p.injury ?? "").trim())) return "OUT";
+  if (p.gameStatus === "pre" && notPlaying((p.injury ?? "").trim())) return "OUT";
   return null;
 }
 

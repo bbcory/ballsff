@@ -321,8 +321,13 @@ export async function syncWeekProjections(season: number, week: number) {
   } catch {
     return { synced: 0, error: "Sleeper projections unavailable" };
   }
-  return { synced: await writeGrain(db, raw, season, week, "player_projections"), error: null };
+  const moved: string[] = [];
+  const synced = await writeGrain(db, raw, season, week, "player_projections", moved);
+  return { synced, moved: moved.length, error: null };
 }
+
+/** A weekly projection moving this many PPR points is news (a new starter, a ruled-out teammate): our numbers rebuild. */
+export const PROJECTION_MOVE = 3;
 
 /** Compare every stat: unchanged PPR can still hide custom-scoring corrections. */
 export function statFingerprint(stats: Record<string, number>) {
@@ -335,6 +340,8 @@ async function writeGrain(
   season: number,
   week: number,
   table: "player_stats" | "player_projections",
+  /** Filled with players whose projection moved by PROJECTION_MOVE points or more (projections only). */
+  moved?: string[],
 ) {
   const ids = Object.keys(raw);
   if (ids.length === 0) return 0;
@@ -355,22 +362,35 @@ async function writeGrain(
   // refresh was the single heaviest thing hitting the database.
   const pointsColumn = isProj ? "proj_ppr" : "pts_ppr";
   const existing = new Map<string, string>();
-  const { data: current } = (await db
-    .from(table)
-    .select(`player_id, stats_json, ${pointsColumn}${isProj ? "" : ", source, updated_at"}`)
-    .eq("season", season)
-    .eq("week", week)
-    .eq("season_type", "regular")) as unknown as { data: Array<Record<string, unknown>> | null };
+  const existingPoints = new Map<string, number>();
+  // Read in pages (Dec 12, 2026 audit): one read returns at most 1,000 rows and a week has several
+  // thousand, so everyone past the first thousand looked "new" and was written again on every run.
+  const current: Array<Record<string, unknown>> = [];
+  for (let page = 0; page < 20; page += 1) {
+    const { data, error } = (await db
+      .from(table)
+      .select(`player_id, stats_json, ${pointsColumn}${isProj ? "" : ", source, updated_at"}`)
+      .eq("season", season)
+      .eq("week", week)
+      .eq("season_type", "regular")
+      .order("player_id")
+      .range(page * 1000, page * 1000 + 999)) as unknown as { data: Array<Record<string, unknown>> | null; error: { message: string } | null };
+    // A failed read falls back to the old behaviour (write everything) so a stat sync is never skipped.
+    if (error) { current.length = 0; break; }
+    current.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
   // Live box-score rows written in the last 10 minutes are fresher than this
   // feed; leave them until their game has been quiet for a while.
   const freshLive = new Set<string>();
-  for (const r of current ?? []) {
+  for (const r of current) {
     if (r["source"] === "live" && Date.now() - new Date(String(r["updated_at"])).getTime() < 10 * 60_000) {
       freshLive.add(String(r["player_id"]));
     }
     // Only an official row can be "already up to date"; a live row with the same
     // points must still be replaced so the final stat line and source land.
     if (isProj || r["source"] !== "live") existing.set(String(r["player_id"]), statFingerprint((r["stats_json"] ?? {}) as Record<string, number>));
+    if (isProj) existingPoints.set(String(r["player_id"]), Number(r[pointsColumn] ?? 0));
   }
 
   const now = new Date().toISOString();
@@ -379,6 +399,7 @@ async function writeGrain(
     if (!ourId || freshLive.has(ourId)) return [];
     const s = raw[extId] ?? {};
     if (existing.has(ourId) && existing.get(ourId) === statFingerprint(s)) return [];
+    if (isProj && moved && existing.has(ourId) && Math.abs(Number(s["pts_ppr"] ?? 0) - (existingPoints.get(ourId) ?? 0)) >= PROJECTION_MOVE) moved.push(ourId);
     const base = {
       player_id: ourId,
       season,
