@@ -29,6 +29,7 @@ export async function buildUsageWeek(season: number, week: number): Promise<numb
       .eq("season", season)
       .eq("week", week)
       .eq("season_type", "regular")
+      .order("player_id")
       .range(page * 1000, page * 1000 + 999);
     const batch = data ?? [];
     for (const row of batch) {

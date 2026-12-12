@@ -22,7 +22,18 @@ export const Route = createFileRoute("/api/public/hooks/rebuild-projections")({
         const week = body.week ?? state.week;
 
         let usage = 0;
-        if (!body.skipUsage && week > 1) usage = await buildUsageWeek(season, week - 1).catch(() => 0);
+        // Last week's usage rows, at most every six hours (Dec 12, 2026 audit): this rewrote about two
+        // thousand rows on every scheduled run for a week that is already final.
+        if (!body.skipUsage && week > 1) {
+          const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+          const { data: mark } = await db.from("site_settings").select("value").eq("key", "usage_built").maybeSingle();
+          const v = (mark?.value ?? {}) as { season?: number; week?: number; at?: string };
+          const fresh = v.season === season && v.week === week - 1 && Date.now() - (Date.parse(v.at ?? "") || 0) < 6 * 3_600_000;
+          if (!fresh || body.week != null) {
+            usage = await buildUsageWeek(season, week - 1).catch(() => 0);
+            if (usage > 0) await db.from("site_settings").upsert({ key: "usage_built", value: { season, week: week - 1, at: new Date().toISOString() } as never, updated_at: new Date().toISOString() }, { onConflict: "key" });
+          }
+        }
 
         // Learn from the weeks that have finished before re-projecting, so each
         // rebuild uses the sharpest settings we have.
