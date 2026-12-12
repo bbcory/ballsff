@@ -397,6 +397,8 @@ function MatchupDetail() {
             ) : <span />;
             const subCell = (x: typeof l, play: typeof leftPlay, right: boolean) => x ? (
               <div className={`min-w-0 text-[10px] leading-tight text-muted-foreground ${right ? "text-right" : ""}`}>
+                {/* Record and place (Dec 12, 2026: the first version only went on the older header, which this screen no longer shows). */}
+                {x.side && recordOf.get(x.side.id) ? <p className="mb-0.5 truncate text-[11px] font-semibold tabular-nums text-foreground/80">{recordOf.get(x.side.id)}</p> : null}
                 <p className={`flex min-w-0 items-center gap-1 ${right ? "flex-row-reverse" : ""}`}>
                   {x.side ? <ManagerTag teamId={x.side.id} className="!inline max-w-[45%] shrink !text-[10px]" /> : null}
                   <span className="min-w-0 truncate">
