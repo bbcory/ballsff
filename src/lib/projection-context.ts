@@ -212,6 +212,87 @@ export function leadsGone(rushUnit: UnitMember[]): Set<string> {
   return out;
 }
 
+/**
+ * The backfield blueprint (Dec 12, 2026; Cory: "an offense that uses primarily one back with one
+ * coming in to relieve will probably keep that blueprint", so the top backup should get the lead
+ * job, not a slice shared with the other backups).
+ *
+ * Three layers on top of the plain hand-off:
+ *  1. How this team runs its backfield: each week's top back's share of the running backs' carries,
+ *     averaged over the season (whoever the top back was that week), pulled toward a typical team
+ *     (TYPICAL_TOP_SHARE) while there are few games. A one-back team stays a one-back team.
+ *  2. Who the next man is: the team's own depth chart order when we have it and it agrees with the
+ *     field (he has at least half the recent carries of the busiest backup); otherwise the backup
+ *     with the most recent carries.
+ *  3. A discount for being the backup (SUCCESSOR_KEEP): he gets most of the lead's share, not all.
+ * The other backs split what is left by their own recent work. Returns carries per back, or null
+ * when there isn't exactly one lead back newly out.
+ */
+export const TYPICAL_TOP_SHARE = 0.62;
+export const TOP_SHARE_PRIOR_GAMES = 3;
+export const SUCCESSOR_KEEP = 0.88;
+/** Carries that leave the running back room when the lead is out (quarterback keepers, receivers). */
+export const BACKFIELD_LEAK = 0.03;
+
+/** Average weekly share of RB carries taken by that week's busiest back, shrunk toward a typical team. */
+export function topBackShare(games: UsageGame[], teamWeeks: number[], rbIds: Set<string>): { share: number; weeks: number } {
+  const byWeek = new Map<number, number[]>();
+  for (const g of games) {
+    if (!rbIds.has(g.playerId) || !(g.carries > 0)) continue;
+    (byWeek.get(g.week) ?? byWeek.set(g.week, []).get(g.week)!).push(g.carries);
+  }
+  let sum = 0, n = 0;
+  for (const w of teamWeeks) {
+    const list = byWeek.get(w);
+    if (!list) continue;
+    const total = list.reduce((a, b) => a + b, 0);
+    if (total < 8) continue; // a week with almost no running says nothing about the split
+    sum += Math.max(...list) / total;
+    n += 1;
+  }
+  const share = (sum + TYPICAL_TOP_SHARE * TOP_SHARE_PRIOR_GAMES) / (n + TOP_SHARE_PRIOR_GAMES);
+  return { share: Math.min(0.85, Math.max(0.45, share)), weeks: n };
+}
+
+export interface BackfieldPlan {
+  leadId: string;
+  successorId: string;
+  /** The top back's usual share of this team's RB carries. */
+  topShare: number;
+  /** How the successor was chosen. */
+  by: "depth" | "usage";
+  /** Carries each playing back should expect. */
+  carries: Map<string, number>;
+}
+
+export function backfieldPlan(rushUnit: UnitMember[], games: UsageGame[], teamWeeks: number[], depth: string[] = []): BackfieldPlan | null {
+  const gone = leadsGone(rushUnit);
+  if (gone.size !== 1) return null;
+  const leadId = [...gone][0]!;
+  const lead = rushUnit.find((m) => m.playerId === leadId)!;
+  const playing = rushUnit.filter((m) => m.playerId !== leadId && m.lost < 0.5);
+  if (!playing.length) return null;
+  const byUsage = [...playing].sort((a, b) => b.carries - a.carries);
+  const busiest = byUsage[0]!;
+  const listed = depth.map((id) => playing.find((m) => m.playerId === id)).find((m): m is UnitMember => Boolean(m));
+  const useDepth = Boolean(listed && listed.carries >= busiest.carries * 0.5);
+  const successor = useDepth ? listed! : busiest;
+  const pool = (lead.carries + playing.reduce((n, m) => n + Math.max(0, m.carries), 0)) * (1 - BACKFIELD_LEAK);
+  const { share } = topBackShare(games, teamWeeks, new Set(rushUnit.map((m) => m.playerId)));
+  // Never less than he'd keep of his own work plus the ordinary split; never the whole room.
+  const top = Math.min(pool * 0.85, Math.max(successor.carries, pool * share * SUCCESSOR_KEEP));
+  const others = playing.filter((m) => m.playerId !== successor.playerId);
+  const othersWork = others.reduce((n, m) => n + Math.max(0, m.carries), 0);
+  const carries = new Map<string, number>([[successor.playerId, Math.round(top * 10) / 10]]);
+  for (const m of others) {
+    const part = othersWork > 0 ? Math.max(0, m.carries) / othersWork : 1 / others.length;
+    // The relief share this team normally gives its other backs; what's left over stays unassigned
+    // (a call-up, a fullback), so a third-stringer isn't handed carries just because they exist.
+    carries.set(m.playerId, Math.round(Math.min(pool - top, pool * (1 - share)) * part * 10) / 10);
+  }
+  return { leadId, successorId: successor.playerId, topShare: Math.round(share * 100) / 100, by: useDepth ? "depth" : "usage", carries };
+}
+
 /** The normal ceiling on a bump, and the widest a next-man-up bump can go. */
 export const HANDOFF_CAP = 1.6;
 export const LEAD_HANDOFF_MAX_SCALE = 8;

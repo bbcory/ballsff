@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defenseStyleEdges, playerStyle, qbSwitchMultiplier, QB_SWITCH_CAP, vacatedHandoff, leadsGone, handoffScale, type UsageGame } from "@/lib/projection-context";
+import { defenseStyleEdges, playerStyle, qbSwitchMultiplier, QB_SWITCH_CAP, vacatedHandoff, leadsGone, handoffScale, backfieldPlan, topBackShare, type UsageGame } from "@/lib/projection-context";
 
 const weeks = [1, 2, 3, 4, 5, 6];
 
@@ -235,5 +235,64 @@ describe("role change (the season-level pull sits out)", () => {
     expect(roleChanged(2.5, 1)).toBe(false); // both tiny: ratio means nothing
     expect(roleChanged(null, 10)).toBe(false);
     expect(roleChanged(10, 0)).toBe(false);
+  });
+});
+
+describe("backfield blueprint when the lead back is out", () => {
+  const m = (id: string, carries: number, lost = 0, activeRecently = true) => ({ playerId: id, carries, targets: 0, lost, activeRecently, position: "RB" });
+  const weeks = [8, 9, 10, 11, 12, 13];
+  // A one-back team: the lead takes about 80% every week.
+  const oneBack: UsageGame[] = weeks.flatMap((week) => [
+    { playerId: "lead", week, carries: 16, targets: 0, passAttempts: 0 },
+    { playerId: "b", week, carries: 3, targets: 0, passAttempts: 0 },
+    { playerId: "c", week, carries: 1, targets: 0, passAttempts: 0 },
+  ]);
+  // A committee: the top back takes about 45%.
+  const committee: UsageGame[] = weeks.flatMap((week) => [
+    { playerId: "lead", week, carries: 9, targets: 0, passAttempts: 0 },
+    { playerId: "b", week, carries: 7, targets: 0, passAttempts: 0 },
+    { playerId: "c", week, carries: 4, targets: 0, passAttempts: 0 },
+  ]);
+  it("reads how concentrated a team's backfield is, pulled toward typical on few games", () => {
+    const ids = new Set(["lead", "b", "c"]);
+    expect(topBackShare(oneBack, weeks, ids).share).toBeGreaterThan(0.72);
+    expect(topBackShare(committee, weeks, ids).share).toBeLessThan(0.55);
+    expect(topBackShare(oneBack.filter((g) => g.week === 13), [13], ids).share).toBeCloseTo((0.8 + 0.62 * 3) / 4, 2);
+    expect(topBackShare([], weeks, ids).share).toBeCloseTo(0.62);
+  });
+  it("a one-back team hands the next man most of the job, not a slice", () => {
+    const unit = [m("lead", 16, 1), m("b", 3), m("c", 1)];
+    const plan = backfieldPlan(unit, oneBack, weeks)!;
+    expect(plan.successorId).toBe("b");
+    expect(plan.carries.get("b")!).toBeGreaterThan(12);
+    expect(plan.carries.get("c")!).toBeLessThan(6);
+    // Two backups with similar work behind the lead (Miami, Dec 2026): the plain split treats them
+    // as near equals; the blueprint gives the next man the lead job.
+    const close = [m("lead", 13, 1), m("b", 3), m("c", 2.4)];
+    const plain = 3 + vacatedHandoff(close, [], weeks).get("b")!.carries;
+    const blue = backfieldPlan(close, oneBack, weeks)!.carries.get("b")!;
+    expect(plain).toBeLessThan(10);
+    expect(blue).toBeGreaterThan(11);
+    // Nothing is invented: the room's carries (less a small leak) are all that is handed out.
+    expect([...plan.carries.values()].reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(20);
+  });
+  it("a committee team stays a committee", () => {
+    const one = backfieldPlan([m("lead", 16, 1), m("b", 3), m("c", 1)], oneBack, weeks)!.carries.get("b")!;
+    const com = backfieldPlan([m("lead", 16, 1), m("b", 3), m("c", 1)], committee, weeks)!.carries.get("b")!;
+    expect(com).toBeLessThan(one - 2);
+  });
+  it("uses the team's depth chart for who is next, unless the field clearly disagrees", () => {
+    const unit = [m("lead", 16, 1), m("b", 3), m("c", 2.5)];
+    expect(backfieldPlan(unit, oneBack, weeks, ["lead", "c", "b"])!.successorId).toBe("c");
+    expect(backfieldPlan(unit, oneBack, weeks, ["lead", "c", "b"])!.by).toBe("depth");
+    // Listed second but barely playing: the busiest backup is next.
+    const stale = [m("lead", 16, 1), m("b", 5), m("c", 0.5)];
+    expect(backfieldPlan(stale, oneBack, weeks, ["lead", "c", "b"])!.successorId).toBe("b");
+    expect(backfieldPlan(stale, oneBack, weeks, [])!.by).toBe("usage");
+  });
+  it("does nothing without exactly one lead back newly out", () => {
+    expect(backfieldPlan([m("lead", 16), m("b", 3)], oneBack, weeks)).toBeNull();
+    expect(backfieldPlan([m("lead", 16, 1)], oneBack, weeks)).toBeNull();
+    expect(backfieldPlan([m("a", 9, 1), m("b", 8), m("c", 7)], committee, weeks)).toBeNull();
   });
 });

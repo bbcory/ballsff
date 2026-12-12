@@ -593,5 +593,6 @@ export function projectionWhy(
   }
   const notes = Array.isArray(c["notes"]) ? (c["notes"] as unknown[]).filter((n): n is string => typeof n === "string").slice(0, 8) : [];
   if (opts.notPlaying) notes.unshift("Not expected to play: projected at 0.");
+  else if (opts.feedPoints > 0) notes.push(`The outside feed has him at ${opts.feedPoints.toFixed(1)} this week.`);
   return { source: "bb", builtAt: app.builtAt ?? null, version: app.version ?? null, lines, notes };
 }

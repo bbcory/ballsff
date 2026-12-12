@@ -22,6 +22,7 @@ import {
   roleChanged,
   leadsGone,
   handoffScale,
+  backfieldPlan,
   type AllowedGame,
   type PlayerStyle,
   type UnitMember,
@@ -211,6 +212,8 @@ export interface WeekInputs {
   teamWeeks: Map<string, number[]>;
   /** Season-to-date play-by-play context through week - 1. */
   pbp: PbpContext | null;
+  /** Each team's depth chart order at running back (our player ids), when it could be read. */
+  rbDepth?: Map<string, string[]>;
 }
 
 /** Opponent for every team in every week of the season. */
@@ -231,31 +234,40 @@ async function seasonSchedule(season: number) {
  * ESPN depth chart quarterback order for every team, as our player ids (matched by ESPN id).
  * Saved for 3 hours, usable for a day. Empty map when ESPN can't be reached.
  */
-async function qbDepthOrder(): Promise<Map<string, string[]>> {
+async function depthCharts(): Promise<{ qb: Map<string, string[]>; rb: Map<string, string[]> }> {
   const { durableFeed } = await import("./lab-cache.server");
-  const rows = await durableFeed<Array<[string, string[]]>>("qb-depth:v1", 3 * 3600_000, 24 * 3600_000, async () => {
+  type Row = [string, string[], string[]];
+  const rows = await durableFeed<Row[]>("depth-charts:v2", 3 * 3600_000, 24 * 3600_000, async () => {
     const { espnJson } = await import("./espn-http.server");
     const base = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
     const list = await espnJson<any>(`${base}/teams`, { timeoutMs: 8_000 });
     const teams: Array<{ id: string; abbr: string }> = (list?.sports?.[0]?.leagues?.[0]?.teams ?? [])
       .map((t: any) => ({ id: String(t?.team?.id ?? ""), abbr: String(t?.team?.abbreviation ?? "") }))
       .filter((t: { id: string; abbr: string }) => t.id && t.abbr);
-    const byTeam: Array<[string, string[]]> = [];
+    const byTeam: Row[] = [];
+    const ids = (athletes: unknown) => (Array.isArray(athletes) ? athletes.map((a: any) => String(a?.id ?? "")).filter(Boolean) : []);
     await Promise.all(teams.map(async (t) => {
       const d = await espnJson<any>(`${base}/teams/${t.id}/depthcharts`, { timeoutMs: 8_000 });
       for (const unit of d?.depthchart ?? []) {
-        const qb = unit?.positions?.qb?.athletes;
-        if (Array.isArray(qb) && qb.length) { byTeam.push([canonicalTeamCode(t.abbr) ?? t.abbr, qb.map((a: any) => String(a?.id ?? "")).filter(Boolean)]); break; }
+        const qb = ids(unit?.positions?.qb?.athletes);
+        if (qb.length) { byTeam.push([canonicalTeamCode(t.abbr) ?? t.abbr, qb, ids(unit?.positions?.rb?.athletes)]); break; }
       }
     }));
     if (byTeam.length < 20) throw new Error("depth charts incomplete");
     const db = await admin();
-    const espnIds = [...new Set(byTeam.flatMap(([, ids]) => ids))];
-    const { data } = await db.from("nfl_players").select("id, espn_id").in("espn_id", espnIds);
-    const ours = new Map(((data ?? []) as Array<{ id: string; espn_id: string | null }>).map((r) => [String(r.espn_id), r.id]));
-    return byTeam.map(([team, ids]) => [team, ids.map((e) => ours.get(e)).filter((x): x is string => Boolean(x))]);
+    const espnIds = [...new Set(byTeam.flatMap(([, q, r]) => [...q, ...r]))];
+    const ours = new Map<string, string>();
+    for (let i = 0; i < espnIds.length; i += 300) {
+      const { data } = await db.from("nfl_players").select("id, espn_id").in("espn_id", espnIds.slice(i, i + 300));
+      for (const r of (data ?? []) as Array<{ id: string; espn_id: string | null }>) ours.set(String(r.espn_id), r.id);
+    }
+    const mine = (list: string[]) => list.map((e) => ours.get(e)).filter((x): x is string => Boolean(x));
+    return byTeam.map(([team, q, r]): Row => [team, mine(q), mine(r)]);
   });
-  return new Map(rows);
+  return { qb: new Map(rows.map(([t, q]) => [t, q])), rb: new Map(rows.map(([t, , r]) => [t, r])) };
+}
+async function qbDepthOrder(): Promise<Map<string, string[]>> {
+  return (await depthCharts()).qb;
 }
 
 /**
@@ -609,7 +621,8 @@ export async function gatherWeekInputs(
 
   const started = new Set<string>();
   for (const [team, g] of schedule) if (g.started) started.add(team);
-  return { season, week, players: out, seasonObserved: observed, teamWeeks, pbp, started };
+  const rbDepth = live ? await depthCharts().then((d) => d.rb).catch(() => new Map<string, string[]>()) : new Map<string, string[]>();
+  return { season, week, players: out, seasonObserved: observed, teamWeeks, pbp, started, rbDepth };
 }
 
 /** Scale every counting stat in a line (pts_allow and gp untouched). */
@@ -802,7 +815,9 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
       const last = (inputs.seasonObserved.get(id) ?? []).slice(-3);
       return last.reduce((n, w) => n + Number(w.stats[k] ?? 0), 0) / Math.max(1, last.length);
     };
-    for (const map of handoffs) {
+    // The team's backfield blueprint when its lead back is out (projection-context backfieldPlan).
+    const plan = backfieldPlan(rushUnit, games, weeks, inputs.rbDepth?.get(team) ?? []);
+    for (const [mapIndex, map] of handoffs.entries()) {
       for (const [playerId, h] of map) {
         const row = rowById.get(playerId);
         const p = members.find((m) => m.id === playerId);
@@ -817,7 +832,13 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
         const leadGone = p.position === "RB" && h.from.some((f) => gone.has(f.playerId));
         // The accuracy check can switch ordinary bumps off; a lead back's job passing to the next man is not one of those.
         if (opts.leadOnly && !leadGone) continue;
-        if (h.carries > 0 && carries > 0.5) stats = scaleStats(stats, handoffScale({ line: carries, recent: recentOf(playerId, "rush_att"), extra: h.carries, damp, leadGone, kind: "carries" }), RUSH_PREFIX);
+        if (h.carries > 0 && carries > 0.5) {
+          let scale = handoffScale({ line: carries, recent: recentOf(playerId, "rush_att"), extra: h.carries, damp, leadGone, kind: "carries" });
+          // Blueprint: the carries this back should expect in this team's backfield. Only ever raises him.
+          const want = mapIndex === 0 && leadGone ? plan?.carries.get(playerId) : undefined;
+          if (want != null) scale = Math.min(8, Math.max(scale, Math.min(want, 20) / carries));
+          stats = scaleStats(stats, scale, RUSH_PREFIX);
+        }
         if (h.targets > 0 && targets > 0.5) stats = scaleStats(stats, handoffScale({ line: targets, recent: recentOf(playerId, "rec_tgt"), extra: h.targets, damp, leadGone, kind: "targets" }), REC_PREFIX);
         const oldNeutral = neutralPoints(row.stats, row.position);
         const lift = oldNeutral > 0 ? neutralPoints(stats, row.position) / oldNeutral : 1;
@@ -835,7 +856,7 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
             top.targets >= 0.3 ? `${top.targets.toFixed(1)} targets` : "",
           ].filter(Boolean);
           c.notes = [...(c.notes ?? []), leadGone
-            ? `+${(next - before).toFixed(1)} stepping in for ${names.get(top.playerId) ?? "the lead back"}: about ${Math.round(Number(stats["rush_att"] ?? 0))} carries, up from ${Math.round(carries)}`
+            ? `+${(next - before).toFixed(1)} stepping in for ${names.get(top.playerId) ?? "the lead back"}: about ${Math.round(Number(stats["rush_att"] ?? 0))} carries, up from ${Math.round(carries)}${plan && mapIndex === 0 ? (plan.successorId === playerId ? ` (next man up; this team gives its top back about ${Math.round(plan.topShare * 100)}% of the carries)` : " (relief role behind the next man up)") : ""}`
             : `+${(next - before).toFixed(1)} from ${names.get(top.playerId) ?? "a teammate"}'s lost work (${parts.join(", ")})`];
         }
         touched += 1;
