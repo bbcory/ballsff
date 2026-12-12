@@ -279,17 +279,26 @@ export async function leagueProjectionMap(season: number, week: number, ids: str
     return map;
   }
   const useApp = await leagueUsesAppProjections(leagueId).catch(() => true);
-  const app = useApp ? await appProjections(season, week, scoring, ids).catch(() => new Map()) : new Map();
+  // Our numbers are retried once and never swapped for the feed's when the read fails (Dec 12, 2026
+  // audit): a failed read used to turn every player into the outside feed's number without a word.
+  const app = useApp ? await appProjections(season, week, scoring, ids).catch(() => appProjections(season, week, scoring, ids)) : new Map();
   const [{ data: feed }, { data: meta }] = await Promise.all([
     db.from("player_projections").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids),
-    db.from("nfl_players").select("id, position").in("id", ids),
+    db.from("nfl_players").select("id, position, injury_status, nfl_team").in("id", ids),
   ]);
-  const posBy = new Map((meta ?? []).map((m) => [m.id, m.position as string]));
+  const { notPlaying } = await import("./injury-status");
+  const { isUnsigned } = await import("./projection-selection");
+  const metaBy = new Map((meta ?? []).map((m) => [m.id, m]));
   const feedBy = new Map((feed ?? []).map((r) => [r.player_id, r.stats_json]));
   for (const id of ids) {
+    const m = metaBy.get(id);
+    // The same rule as My Team (projection-selection selectWeeklyProjection), minus its recent-form
+    // guess: not playing or unsigned = nothing; our number when the model has a row for him (even a
+    // zero: that is an answer); the feed only for players our model doesn't cover. Before, a player
+    // ruled out or a backup we had at zero showed the feed's number in the player list and to the Big Baller.
+    if (m && (notPlaying(m.injury_status as string | null) || isUnsigned(m.nfl_team as string | null))) continue;
     const a = app.get(id)?.points ?? 0;
-    const f = scoreProjection((feedBy.get(id) ?? {}) as never, posBy.get(id) ?? "", scoring);
-    const v = a > 0 ? a : f;
+    const v = a > 0 ? a : app.has(id) ? 0 : scoreProjection((feedBy.get(id) ?? {}) as never, (m?.position as string) ?? "", scoring);
     if (v > 0) map.set(id, v);
   }
   return map;

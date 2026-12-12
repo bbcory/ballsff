@@ -389,7 +389,8 @@ export async function rosterWithPoints(leagueId: string, teamIds: string[], seas
   // Our own projection engine, unless this league opted back to the feed.
   const [grades, appProj, { data: stats }, { data: projs }, { data: priorStats }] = await Promise.all([
     import("./matchup-grade.server").then((m) => m.getGradeTableFast(season, scoring, week)),
-    useApp && ids.length ? appProjections(season, week, scoring, ids).catch(() => new Map()) : Promise.resolve(new Map()),
+    // Retried once: a failed read used to switch the whole roster to the outside feed's numbers for that load.
+    useApp && ids.length ? appProjections(season, week, scoring, ids).catch(() => appProjections(season, week, scoring, ids)).catch(() => new Map()) : Promise.resolve(new Map()),
     ids.length
       ? db.from("player_stats").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids)
       : Promise.resolve({ data: [] as { player_id: string; stats_json: unknown }[] }),
