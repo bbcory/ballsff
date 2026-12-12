@@ -179,13 +179,21 @@ describe("lead back newly out", () => {
     // Same with an outside number in the line: the recent + extra limit is the guard, not a trim.
     expect(handoffScale({ line: 4, recent: 4, extra: 8, damp: 0.75, leadGone: true, kind: "carries" })).toBeCloseTo(3);
   });
-  it("never counts the news twice once the outside number has moved", () => {
-    // His line already says 12 (recent 4 + the 8 handed over): nothing to add.
-    expect(handoffScale({ line: 12, recent: 4, extra: 8, damp: 0.75, leadGone: true, kind: "carries" })).toBe(1);
-    // Halfway there (line 8): topped up to 12, not to 14.
-    expect(handoffScale({ line: 8, recent: 4, extra: 8, damp: 0.75, leadGone: true, kind: "carries" })).toBeCloseTo(1.5);
-    // Line above recent + extra: left alone, never lowered.
-    expect(handoffScale({ line: 15, recent: 4, extra: 8, damp: 0.75, leadGone: true, kind: "carries" })).toBe(1);
+  it("is never less than the ordinary bump, whatever the outside number has done", () => {
+    for (const line of [2, 4, 6, 8, 10, 12, 15])
+      for (const recent of [1, 3, 6])
+        for (const extra of [1, 4, 8])
+          for (const damp of [0.75, 1]) {
+            const args = { line, recent, extra, damp, kind: "carries" as const };
+            expect(handoffScale({ ...args, leadGone: true })).toBeGreaterThanOrEqual(handoffScale({ ...args, leadGone: false }));
+          }
+  });
+  it("once the outside number has already moved him, adds only the ordinary bump on top", () => {
+    // Line 8 after the outside number moved (recent 4, handed 8): the ordinary bump, capped at +60%.
+    expect(handoffScale({ line: 8, recent: 4, extra: 8, damp: 0.75, leadGone: true, kind: "carries" })).toBeCloseTo(1.6);
+    // Line already at 12: the ordinary bump (capped at +60%), not the whole workload again.
+    expect(handoffScale({ line: 12, recent: 4, extra: 8, damp: 0.75, leadGone: true, kind: "carries" })).toBeCloseTo(1.5);
+    expect(handoffScale({ line: 15, recent: 4, extra: 8, damp: 0.75, leadGone: true, kind: "carries" })).toBeCloseTo(1.4);
   });
   it("stops at a sane workload and a sane multiple", () => {
     expect(handoffScale({ line: 10, recent: 10, extra: 18, damp: 1, leadGone: true, kind: "carries" })).toBeCloseTo(2); // 20 carries

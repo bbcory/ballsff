@@ -235,9 +235,10 @@ export function handoffScale(input: { line: number; recent: number; extra: numbe
   if (!leadGone) return normal;
   // No quarter trim here: the recent + extra limit below already stops the news being counted twice.
   const want = Math.min(line + extra, Math.max(0, recent) + extra, LEAD_HANDOFF_CEILING[kind]);
-  // Never below what the normal rule gives when the outside number hasn't moved; never below 1.
-  const floor = line <= recent * 1.25 ? normal : 1;
-  return Math.min(LEAD_HANDOFF_MAX_SCALE, Math.max(floor, want / line));
+  // Never less than the ordinary bump (Dec 12, 2026: Jaylen Wright went DOWN when this rule first
+  // fired, because the outside number had already lifted his line, the "recent + extra" limit
+  // came out under the ordinary +60% bump he had before, and nothing held the floor).
+  return Math.min(LEAD_HANDOFF_MAX_SCALE, Math.max(normal, want / line));
 }
 
 /* ---------------------------------------------------------------- styles */
