@@ -7,8 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Axe, Bell, BookOpen, Calculator, CalendarDays, ClipboardCopy, Crown, Flag, ListOrdered, Medal, Plus, Radio, Repeat, ScrollText,
-  Settings2, ShieldCheck, Sigma, Skull, Star, Swords, Telescope, TrendingUp, Trophy, Tv, Users,
-} from "lucide-react";
+  Settings2, ShieldCheck, Sigma, Skull, Star, Swords, Telescope, TrendingUp, Trophy, Tv, Users, BarChart3 } from "lucide-react";
 
 import { useActiveLeague } from "@/lib/active-league";
 import { useCommish } from "@/lib/commish";
@@ -19,7 +18,7 @@ import { useFormulasPublished } from "@/lib/site-settings";
 
 /** Icons for the League menu. What shows, and in what order, is decided in lib/league-menu.ts. */
 export const MENU_ICON: Record<string, typeof Users> = {
-  knockout: Axe, standings: ListOrdered, schedule: CalendarDays, playoffs: Trophy, rankings: TrendingUp,
+  knockout: Axe, standings: ListOrdered, schedule: CalendarDays, playoffs: Trophy, rankings: TrendingUp, "fantasy-stats": BarChart3,
   rosters: Users, snapshot: ClipboardCopy, "position-ranks": ListOrdered, rivalries: Swords, "war-room": Radio, "roster-value": TrendingUp,
   waivers: Repeat, "trade-calc": Calculator, watchlist: Star,
   dynasty: Crown, "pick-race": Flag, "dynasty-rankings": TrendingUp, scouting: Telescope, "draft-desk": Tv,

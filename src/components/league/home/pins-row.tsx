@@ -13,7 +13,7 @@ import { OPEN_MENU_EVENT } from "@/components/league/walkthrough";
 
 /** Short names for the small tiles. Anything not listed uses its menu name. */
 const SHORT: Record<string, string> = {
-  commish: "Commish", "league-settings": "Settings", "dynasty-rankings": "Dyn Ranks", "position-ranks": "Pos Ranks", "roster-value": "Value", "pick-race": "1.01 Race",
+  commish: "Commish", "fantasy-stats": "Stats", "league-settings": "Settings", "dynasty-rankings": "Dyn Ranks", "position-ranks": "Pos Ranks", "roster-value": "Value", "pick-race": "1.01 Race",
   rosters: "Rosters", notifications: "Alerts", superlatives: "Awards", "draft-recap": "Recap", "draft-order": "Order", "dynasty-mock": "Dyn Mock", "mock-draft": "Solo Mock",
   "live-draft": "Live Mock", draft: "Draft", dynasty: "Dynasty HQ", leagues: "Leagues", safety: "Safety", formulas: "Numbers", rankings: "Power", snapshot: "Snapshot",
 };

@@ -47,7 +47,7 @@ export function pinnedItems<T extends MenuItem>(pins: string[], sections: { item
 
 /** Other words people type for a screen, so search finds it by what it does and not only by its name. */
 const ALSO: Record<string, string> = {
-  standings: "record seed wins losses table", schedule: "opponents weeks matchups", playoffs: "bracket seeds postseason", rankings: "power rankings",
+  "fantasy-stats": "stats start sit accuracy bench luck all-play leaders efficiency", standings: "record seed wins losses table", schedule: "opponents weeks matchups", playoffs: "bracket seeds postseason", rankings: "power rankings",
   rosters: "teams players everyone", snapshot: "copy export ai", "position-ranks": "position groups depth", rivalries: "rival head to head h2h", "war-room": "live plays",
   "roster-value": "value chart worth trend", waivers: "claims faab pickups free agents add", "trade-calc": "trade calculator value fair grade", watchlist: "watching trade block star",
   dynasty: "hq outlook window picks cap contracts taxi", "pick-race": "1.01 first pick tank draft order", "dynasty-rankings": "values long term", scouting: "rookies prospects mock board", "draft-desk": "nfl draft",

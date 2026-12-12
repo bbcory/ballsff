@@ -33,6 +33,8 @@ export function leagueMenu(i: MenuInput): MenuSection[] {
       { key: "playoffs", to: "/playoffs", label: "Playoffs", hint: "Seeds and the bracket" },
     ]),
     { key: "rankings", to: "/rankings", label: "Power Ranks", hint: "Weekly power rankings" },
+    // Dec 12, 2026: start/sit accuracy, bench points, luck, scoring, by team and across the league.
+    ...(football && !i.isKnockout ? [{ key: "fantasy-stats", to: "/fantasy-stats", label: "Fantasy Stats", hint: "Start/sit accuracy, points left on the bench, luck and league leaders" }] : []),
   ];
   const teams: MenuItem[] = [
     { key: "rosters", to: "/rosters", label: "League Rosters", hint: "Every team's players" },

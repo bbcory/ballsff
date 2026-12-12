@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Fantasy Stats: see your start/sit accuracy, points left on the bench, how your gut calls did against the projections, your luck, and league leaders for each. League menu, then Fantasy Stats; your totals across leagues are on your profile",
   "Player cards now show why a projection is what it is: tap \"Why\" under the number to see what each part added or took away and when it was last updated. A Doubtful player now counts as Out everywhere, and the backs behind an injured starter move up with him out",
   "League menu: search it, and pin the screens you use most. Tap the star beside any screen and it stays on top of the menu and on your Home screen",
   "Commissioners: league votes can now change a setting by themselves when they pass, you can turn on a public standings page to share, and dynasty leagues can make a private practice copy to rehearse the offseason",
