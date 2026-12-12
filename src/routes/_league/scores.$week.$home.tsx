@@ -113,8 +113,13 @@ function MatchupDetail() {
   const awayId = game?.away.id ?? opponent.data?.opponentId ?? null;
 
   const navigate = useNavigate();
+  // Your own matchup is always first in the list (Dec 12, 2026, Cory), the same order the Scores
+  // screen uses: yours, then the rest as the league has them.
+  const mineForOrder = useQuery(leagueBundleQuery(activeLeagueId)).data?.myTeamId ?? savedMyTeamId(activeLeagueId);
   const pager = useMemo(() => {
-    const ids = (board.data?.games ?? []).map((g) => g.home.id);
+    const games = board.data?.games ?? [];
+    const own = mineForOrder ? games.find((g) => g.home.id === mineForOrder || g.away.id === mineForOrder) : undefined;
+    const ids = (own ? [own, ...games.filter((g) => g !== own)] : games).map((g) => g.home.id);
     const index = ids.indexOf(home);
     return {
       index,
@@ -122,7 +127,7 @@ function MatchupDetail() {
       prevId: index > 0 ? ids[index - 1]! : null,
       nextId: index >= 0 && index < ids.length - 1 ? ids[index + 1]! : null,
     };
-  }, [board.data, home]);
+  }, [board.data, home, mineForOrder]);
   const goTo = (homeId: string) =>
     navigate({
       to: "/scores/$week/$home",
