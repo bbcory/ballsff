@@ -545,7 +545,7 @@ function PlayerTile({ player }: { player: { sport: string; id: string; name: str
   );
   const cls = "flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-surface-2/50 px-2.5 py-2";
   return PLAYER_PAGE_SPORTS.has(player.sport) ? (
-    <Link to="/live/player/$sport/$playerId" params={{ sport: player.sport, playerId: player.id }} search={{}} className={cls}>{body}</Link>
+    <Link to="/live/player/$sport/$playerId" params={{ sport: player.sport, playerId: player.id }} search={{ date: undefined }} className={cls}>{body}</Link>
   ) : (
     <div className={cls}>{body}</div>
   );
