@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defenseStyleEdges, playerStyle, qbSwitchMultiplier, QB_SWITCH_CAP, vacatedHandoff, leadsGone, handoffScale, backfieldPlan, topBackShare, type UsageGame } from "@/lib/projection-context";
+import { defenseStyleEdges, playerStyle, qbSwitchMultiplier, QB_SWITCH_CAP, vacatedHandoff, leadsGone, handoffScale, backfieldPlan, topBackShare, inheritWork, seasonRates, type UsageGame } from "@/lib/projection-context";
 
 const weeks = [1, 2, 3, 4, 5, 6];
 
@@ -294,5 +294,42 @@ describe("backfield blueprint when the lead back is out", () => {
     expect(backfieldPlan([m("lead", 16), m("b", 3)], oneBack, weeks)).toBeNull();
     expect(backfieldPlan([m("lead", 16, 1)], oneBack, weeks)).toBeNull();
     expect(backfieldPlan([m("a", 9, 1), m("b", 8), m("c", 7)], committee, weeks)).toBeNull();
+  });
+});
+
+describe("inherited work is valued at the job's rate, not a mop-up rate", () => {
+  // Wright, Dec 12 2026: six carries at 3 yards with almost no touchdown chance.
+  const line = { rush_att: 6, rush_yd: 18, rush_td: 0.06, rush_fd: 0.9, rec_tgt: 1.5, rec: 1.1, rec_yd: 6, rec_td: 0.02 };
+  const lead = { rush_yd: 4.6, rush_td: 0.05, rush_fd: 0.26 };
+  it("the extra carries are worth more than his own, and his own are untouched", () => {
+    const out = inheritWork(line, "rush_att", 12, lead);
+    expect(out.rush_att).toBe(12);
+    // Own 18 yards + 6 extra at 0.35*3 + 0.35*4.6 + 0.3*4.2 = 3.92 a carry.
+    expect(out.rush_yd).toBeCloseTo(18 + 6 * 3.92, 1);
+    expect(out.rush_td!).toBeGreaterThan(0.06 * 2 + 0.1); // more than doubling his own rate would give
+    expect(out.rec_tgt).toBe(1.5); // receiving untouched by a rushing change
+    // Plain scaling (the old way) gave 36 yards.
+    expect(out.rush_yd!).toBeGreaterThan(36 + 4);
+  });
+  it("falls back to a typical back when the lead's sample is small, and never lowers a line", () => {
+    expect(inheritWork(line, "rush_att", 12, null).rush_yd).toBeCloseTo(18 + 6 * (0.35 * 3 + 0.65 * 4.2), 1);
+    expect(inheritWork(line, "rush_att", 5, lead)).toBe(line);
+    expect(inheritWork({ rec_tgt: 2 }, "rush_att", 10, lead)).toEqual({ rec_tgt: 2 });
+  });
+  it("a backup who is better than typical keeps his own rate on the extra work", () => {
+    const good = { rush_att: 6, rush_yd: 36, rush_td: 0.3 };
+    expect(inheritWork(good, "rush_att", 12, { rush_yd: 3.5, rush_td: 0.02, rush_fd: 0.2 }).rush_yd).toBe(72);
+  });
+  it("targets work the same way", () => {
+    const out = inheritWork(line, "rec_tgt", 3.4, { rec: 0.8, rec_yd: 7, rec_td: 0.04, rec_fd: 0.3 });
+    expect(out.rec_tgt).toBe(3.4);
+    expect(out.rec!).toBeGreaterThan(2.4);
+    expect(out.rush_att).toBe(6);
+  });
+  it("reads a lead back's season rates only from a real sample", () => {
+    const games = Array.from({ length: 10 }, () => ({ rush_att: 15, rush_yd: 69, rush_td: 0.6, rush_fd: 4, rec_tgt: 3, rec: 2.4, rec_yd: 20 }));
+    expect(seasonRates(games, "rush_att")!.rush_yd).toBeCloseTo(4.6);
+    expect(seasonRates(games, "rec_tgt")!.rec).toBeCloseTo(0.8);
+    expect(seasonRates(games.slice(0, 2), "rush_att")).toBeNull();
   });
 });

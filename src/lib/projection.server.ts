@@ -23,6 +23,9 @@ import {
   leadsGone,
   handoffScale,
   backfieldPlan,
+  inheritWork,
+  seasonRates,
+  SUCCESSOR_KEEP,
   type AllowedGame,
   type PlayerStyle,
   type UnitMember,
@@ -817,6 +820,13 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
     };
     // The team's backfield blueprint when its lead back is out (projection-context backfieldPlan).
     const plan = backfieldPlan(rushUnit, games, weeks, inputs.rbDepth?.get(team) ?? []);
+    // The lead back's own production per carry and per target this season, and his usual targets.
+    const leadLines = plan ? dropPartialGames(inputs.seasonObserved.get(plan.leadId) ?? [], "RB").map((w) => w.stats) : [];
+    const leadRates = plan ? { rush: seasonRates(leadLines, "rush_att"), rec: seasonRates(leadLines, "rec_tgt") } : null;
+    const leadTargets = plan ? unitFor(["RB"]).find((m) => m.playerId === plan.leadId)?.targets ?? 0 : 0;
+    // A stand-in is never projected above the man he replaces: 95% of the lead's own average over his last five full games.
+    const leadRecent = leadLines.slice(-5);
+    const leadLevel = leadRecent.length >= 3 ? (leadRecent.reduce((n, l) => n + neutralPoints(l, "RB"), 0) / leadRecent.length) * 0.95 : 0;
     for (const [mapIndex, map] of handoffs.entries()) {
       for (const [playerId, h] of map) {
         const row = rowById.get(playerId);
@@ -832,15 +842,30 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
         const leadGone = p.position === "RB" && h.from.some((f) => gone.has(f.playerId));
         // The accuracy check can switch ordinary bumps off; a lead back's job passing to the next man is not one of those.
         if (opts.leadOnly && !leadGone) continue;
-        if (h.carries > 0 && carries > 0.5) {
-          let scale = handoffScale({ line: carries, recent: recentOf(playerId, "rush_att"), extra: h.carries, damp, leadGone, kind: "carries" });
-          // Blueprint: the carries this back should expect in this team's backfield. Only ever raises him.
-          const want = mapIndex === 0 && leadGone ? plan?.carries.get(playerId) : undefined;
-          if (want != null) scale = Math.min(8, Math.max(scale, Math.min(want, 20) / carries));
-          stats = scaleStats(stats, scale, RUSH_PREFIX);
+        // In this team's blueprint (its lead back is out and this back is in the plan)?
+        const inPlan = leadGone && plan ? plan.carries.get(playerId) : undefined;
+        if (mapIndex === 0 && h.carries > 0 && carries > 0.5) {
+          const scale = handoffScale({ line: carries, recent: recentOf(playerId, "rush_att"), extra: h.carries, damp, leadGone, kind: "carries" });
+          if (inPlan != null) {
+            // The carries this back should expect, never fewer than the plain hand-off gives; the
+            // extra ones are valued at the job's rate, not his mop-up rate (inheritWork).
+            const target = Math.min(20, Math.max(carries * scale, inPlan));
+            stats = inheritWork(stats, "rush_att", target, leadRates?.rush ?? null);
+          } else stats = scaleStats(stats, scale, RUSH_PREFIX);
         }
-        if (h.targets > 0 && targets > 0.5) stats = scaleStats(stats, handoffScale({ line: targets, recent: recentOf(playerId, "rec_tgt"), extra: h.targets, damp, leadGone, kind: "targets" }), REC_PREFIX);
+        if (mapIndex === 1 && h.targets > 0 && targets > 0.5) {
+          const scale = handoffScale({ line: targets, recent: recentOf(playerId, "rec_tgt"), extra: h.targets, damp, leadGone, kind: "targets" });
+          if (plan && leadGone && plan.successorId === playerId) {
+            // The next man also takes most of the lead's passing-game role, by the same blueprint.
+            const target = Math.min(7, Math.max(targets * scale, targets + leadTargets * plan.topShare * SUCCESSOR_KEEP));
+            stats = inheritWork(stats, "rec_tgt", target, leadRates?.rec ?? null);
+          } else stats = scaleStats(stats, scale, REC_PREFIX);
+        }
         const oldNeutral = neutralPoints(row.stats, row.position);
+        if (inPlan != null && leadLevel > 0) {
+          const now = neutralPoints(stats, row.position);
+          if (now > leadLevel && now > oldNeutral) stats = scaleStats(stats, Math.max(oldNeutral, leadLevel) / now);
+        }
         const lift = oldNeutral > 0 ? neutralPoints(stats, row.position) / oldNeutral : 1;
         const next = Math.round(before * lift * 100) / 100;
         if (next - before < 0.1) continue;
@@ -856,7 +881,9 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
             top.targets >= 0.3 ? `${top.targets.toFixed(1)} targets` : "",
           ].filter(Boolean);
           c.notes = [...(c.notes ?? []), leadGone
-            ? `+${(next - before).toFixed(1)} stepping in for ${names.get(top.playerId) ?? "the lead back"}: about ${Math.round(Number(stats["rush_att"] ?? 0))} carries, up from ${Math.round(carries)}${plan && mapIndex === 0 ? (plan.successorId === playerId ? ` (next man up; this team gives its top back about ${Math.round(plan.topShare * 100)}% of the carries)` : " (relief role behind the next man up)") : ""}`
+            ? mapIndex === 0
+              ? `+${(next - before).toFixed(1)} stepping in for ${names.get(top.playerId) ?? "the lead back"}: about ${Math.round(Number(stats["rush_att"] ?? 0))} carries, up from ${Math.round(carries)}${plan ? (plan.successorId === playerId ? ` (next man up; this team gives its top back about ${Math.round(plan.topShare * 100)}% of the carries)` : " (relief role behind the next man up)") : ""}`
+              : `+${(next - before).toFixed(1)} from ${names.get(top.playerId) ?? "the lead back"}'s passing-game work: about ${Number(stats["rec_tgt"] ?? 0).toFixed(1)} targets, up from ${targets.toFixed(1)}`
             : `+${(next - before).toFixed(1)} from ${names.get(top.playerId) ?? "a teammate"}'s lost work (${parts.join(", ")})`];
         }
         touched += 1;

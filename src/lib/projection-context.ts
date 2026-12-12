@@ -293,6 +293,53 @@ export function backfieldPlan(rushUnit: UnitMember[], games: UsageGame[], teamWe
   return { leadId, successorId: successor.playerId, topShare: Math.round(share * 100) / 100, by: useDepth ? "depth" : "usage", carries };
 }
 
+/**
+ * What inherited work is worth (Dec 12, 2026; Jaylen Wright's card showed the blueprint giving him
+ * 12 carries, up from 6, for only +1.8 points). The extra carries were being valued at the
+ * backup's own rate, which comes from a handful of mop-up carries (0.3 points a carry, half of a
+ * normal back's). The job he inherits comes with the lead back's blocking, play calls and goal-line
+ * work, so the EXTRA work is valued at a blend: his own rate, the lead back's rate in this
+ * offense this season, and a typical back's. His own existing work keeps his own rate.
+ */
+export const INHERIT_WEIGHTS = { own: 0.35, lead: 0.35, typical: 0.3 } as const;
+export const TYPICAL_RB_RUSH: Record<string, number> = { rush_yd: 4.2, rush_td: 0.031, rush_fd: 0.23 };
+export const TYPICAL_RB_REC: Record<string, number> = { rec: 0.78, rec_yd: 6.0, rec_td: 0.035, rec_fd: 0.3 };
+/** The lead needs this much volume this season before his own rate is trusted (else the typical rate stands in). */
+export const LEAD_RATE_MIN = { rush_att: 40, rec_tgt: 15 } as const;
+
+/** Per-carry or per-target production from a player's games this season; null when the sample is too small. */
+export function seasonRates(lines: StatLine[], volumeKey: "rush_att" | "rec_tgt"): Record<string, number> | null {
+  const keys = Object.keys(volumeKey === "rush_att" ? TYPICAL_RB_RUSH : TYPICAL_RB_REC);
+  let volume = 0;
+  const sums: Record<string, number> = {};
+  for (const l of lines) {
+    volume += Number(l[volumeKey] ?? 0);
+    for (const k of keys) sums[k] = (sums[k] ?? 0) + Number(l[k] ?? 0);
+  }
+  if (volume < LEAD_RATE_MIN[volumeKey]) return null;
+  return Object.fromEntries(keys.map((k) => [k, (sums[k] ?? 0) / volume]));
+}
+
+/**
+ * Raise a stat line's carries (or targets) from what it has to `target`, valuing only the extra
+ * at the blended rate. Never lowers anything; returns the line untouched when target is not higher.
+ */
+export function inheritWork(stats: StatLine, volumeKey: "rush_att" | "rec_tgt", target: number, leadRates: Record<string, number> | null): StatLine {
+  const own = Number(stats[volumeKey] ?? 0);
+  if (!(own > 0) || !(target > own)) return stats;
+  const typical = volumeKey === "rush_att" ? TYPICAL_RB_RUSH : TYPICAL_RB_REC;
+  const extra = target - own;
+  const out: StatLine = { ...stats, [volumeKey]: Math.round(target * 100) / 100 };
+  for (const [k, typ] of Object.entries(typical)) {
+    const mine = Number(stats[k] ?? 0);
+    const ownRate = mine / own;
+    const rate = INHERIT_WEIGHTS.own * ownRate + INHERIT_WEIGHTS.lead * (leadRates?.[k] ?? typ) + INHERIT_WEIGHTS.typical * typ;
+    // Never value the extra below his own rate: a better-than-typical backup keeps his edge.
+    out[k] = Math.round((mine + extra * Math.max(rate, ownRate)) * 100) / 100;
+  }
+  return out;
+}
+
 /** The normal ceiling on a bump, and the widest a next-man-up bump can go. */
 export const HANDOFF_CAP = 1.6;
 export const LEAD_HANDOFF_MAX_SCALE = 8;
