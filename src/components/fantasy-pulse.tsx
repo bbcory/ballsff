@@ -5,6 +5,8 @@ import { useRouter } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
 import { storedActiveLeagueId } from "@/lib/my-team-cache";
 import { markNavigation } from "@/lib/perf-client";
+import { warmGapMs } from "@/lib/fantasy-push";
+import { sectionOf } from "@/lib/nav-history";
 
 /** While NFL games are on: one ping this often from a visible app. */
 const LIVE_MS = 8_000;
@@ -18,16 +20,16 @@ const ERROR_MS = 60_000;
  * screen shows current numbers at once. They come from shared copies, so this
  * is cheap for the server.
  */
-async function warmMyMatchup(qc: QueryClient) {
+async function warmMyMatchup(qc: QueryClient, staleTime: number) {
   const leagueId = storedActiveLeagueId();
   if (!leagueId) return;
   const { myMatchupQuery, teamWeekQuery } = await import("@/lib/engine-queries");
-  const mm = await qc.fetchQuery({ ...myMatchupQuery(leagueId), staleTime: 5_000 }).catch(() => null);
+  const mm = await qc.fetchQuery({ ...myMatchupQuery(leagueId), staleTime }).catch(() => null);
   const game = (mm as { game?: { home?: { id?: string }; away?: { id?: string } } | null; week?: number } | null)?.game;
   const week = (mm as { week?: number } | null)?.week;
   if (!game || !week) return;
   for (const id of [game.home?.id, game.away?.id]) {
-    if (id) void qc.prefetchQuery({ ...teamWeekQuery(leagueId, id, week), staleTime: 5_000 });
+    if (id) void qc.prefetchQuery({ ...teamWeekQuery(leagueId, id, week), staleTime });
   }
 }
 
@@ -52,6 +54,7 @@ export function FantasyPulse() {
     if (!signedIn) return;
     let stopped = false;
     let first = true;
+    let lastWarm = 0;
     let timer: number | undefined;
     const schedule = (ms: number) => {
       if (stopped) return;
@@ -64,7 +67,15 @@ export function FantasyPulse() {
       try {
         const { pulseFantasy } = await import("@/lib/fantasy-pulse.functions");
         const res = await pulseFantasy();
-        if (res?.active || first) void warmMyMatchup(qc).catch(() => null);
+        // The ping keeps live points updating for everyone and stays at full pace. Re-loading YOUR
+        // matchup in the background is only kept warm on fantasy screens; on Scores, Cards, chat
+        // and the rest it was three requests every 8 seconds for a screen you weren't on, so there
+        // it runs every 90 seconds (the matchup screen's own load takes over the moment you open it).
+        const gap = warmGapMs(sectionOf(window.location.pathname) === "fantasy");
+        if (first || (res?.active && Date.now() - lastWarm >= gap)) {
+          lastWarm = Date.now();
+          void warmMyMatchup(qc, first ? 5_000 : gap - 1_000).catch(() => null);
+        }
         first = false;
         schedule(res?.active ? LIVE_MS : IDLE_MS);
       } catch {

@@ -17,6 +17,28 @@ function clean(input: { sport?: string; date?: string; competition?: string }) {
   return { sport, date, competition };
 }
 
+/**
+ * Shared answers between viewers (Dec 12, 2026, game-day traffic). Every open Scores screen asks
+ * for the same slate every few seconds; each ask re-read the same stored games and the same list
+ * of game days. Viewers that reach the same server within the window now share one read: the
+ * stored games for 1.5 seconds (far inside the 8-second re-check, and realtime still pushes every
+ * score change straight to the screen), the game-day list for a minute (it changes when a schedule
+ * does). Whenever this server pulls fresh scores, the shared copy is replaced with the fresh read.
+ */
+const SLATE_SHARE_MS = 1_500;
+const DAYS_SHARE_MS = 60_000;
+const shared = new Map<string, { at: number; value: Promise<unknown> }>();
+function share<T>(key: string, ms: number, read: () => Promise<T>): Promise<T> {
+  const hit = shared.get(key);
+  if (hit && Date.now() - hit.at < ms) return hit.value as Promise<T>;
+  const value = read();
+  shared.set(key, { at: Date.now(), value });
+  // A failed read is never kept for the next viewer.
+  value.catch(() => { if (shared.get(key)?.value === value) shared.delete(key); });
+  if (shared.size > 200) for (const k of [...shared.keys()].slice(0, 50)) shared.delete(k);
+  return value;
+}
+
 export const getScoreboard = createServerFn({ method: "GET" })
   .inputValidator((input: { sport?: string; date?: string; competition?: string; force?: boolean; quick?: boolean }) => ({
     ...clean(input ?? {}),
@@ -43,7 +65,9 @@ export const getScoreboard = createServerFn({ method: "GET" })
       seasonOver = best.seasonOver;
     }
 
-    let games = await listGames(data.sport, date, data.competition);
+    const slateKey = `slate:${data.sport}:${data.competition}:${date}`;
+    // A forced refresh always reads for itself.
+    let games = data.force ? await listGames(data.sport, date, data.competition) : await share(slateKey, SLATE_SHARE_MS, () => listGames(data.sport, date, data.competition));
     const newest = games.reduce((max, g) => Math.max(max, new Date(g.updatedAt).getTime()), 0);
     const live = games.some((g) => g.status === "in");
     // Live/soon slates stay on the live pace; finished and far-off slates don't make the reader wait on ESPN.
@@ -64,10 +88,13 @@ export const getScoreboard = createServerFn({ method: "GET" })
       // the response (stale-while-refresh). Forced pulls and empty slates still wait for it.
       const { runInBackground } = await import("@/lib/background.server");
       if (!(fast && !force && games.length > 0 && runInBackground(full))) await full();
-      games = await listGames(data.sport, date, data.competition);
+      // Fresh scores were just pulled: read them and make that the shared copy.
+      const fresh = listGames(data.sport, date, data.competition);
+      shared.set(slateKey, { at: Date.now(), value: fresh });
+      games = await fresh;
     }
 
-    const days = await gameDaysAround(data.sport, date, 2, 4, data.competition).catch(() => [date]);
+    const days = await share(`days:${data.sport}:${data.competition}:${date}`, DAYS_SHARE_MS, () => gameDaysAround(data.sport, date, 2, 4, data.competition)).catch(() => [date]);
     return {
       sport: data.sport,
       competition: data.competition,

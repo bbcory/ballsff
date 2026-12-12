@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
 import type { SportKey } from "@/lib/sports-config";
+import { notePush, notePushConnected } from "@/lib/fantasy-push";
 
 /**
  * Push new plays straight into the open screen the moment they land in our
@@ -192,6 +193,8 @@ export function useFantasyLiveSignal(leagueId: string | null | undefined) {
     if (!leagueId) return;
     let timer: number | undefined;
     const refresh = () => {
+      // Proof the push is working: the fallback re-check slows down while these keep arriving (fantasy-push.ts).
+      notePush();
       if (timer !== undefined) return;
       timer = window.setTimeout(() => {
         timer = undefined;
@@ -204,8 +207,9 @@ export function useFantasyLiveSignal(leagueId: string | null | undefined) {
     const channel = supabase
       .channel(`fantasy-live-${leagueId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "fantasy_live_signals", filter: `league_id=eq.${leagueId}` }, refresh)
-      .subscribe();
+      .subscribe((status) => notePushConnected(status === "SUBSCRIBED"));
     return () => {
+      notePushConnected(false);
       if (timer !== undefined) window.clearTimeout(timer);
       void supabase.removeChannel(channel);
     };

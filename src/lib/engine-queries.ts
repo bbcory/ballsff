@@ -1,3 +1,4 @@
+import { livePollMs } from "@/lib/fantasy-push";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { matchupWinHistory, myMatchup } from "./engine.functions";
 import { lastMatchup, rememberMatchup } from "./matchup-cache";
@@ -146,7 +147,7 @@ export const weekInfoQuery = (leagueId: string | null) =>
  * kickoff, between games): every 20 s, so a kickoff shows without a manual refresh.
  * Otherwise every 2 min.
  */
-const livePoll = (data: { live?: boolean; gameWindow?: boolean } | undefined) => (data?.live ? 6_000 : data?.gameWindow ? 20_000 : 120_000);
+const livePoll = (data: { live?: boolean; gameWindow?: boolean } | undefined) => (data?.live ? livePollMs() : data?.gameWindow ? 20_000 : 120_000);
 /** A shared copy came back while a newer one builds (fantasy-copy.server.ts): ask again shortly. */
 const copyPoll = (data: { live?: boolean; gameWindow?: boolean; refreshing?: boolean } | undefined) => (data?.refreshing ? 2_500 : livePoll(data));
 
