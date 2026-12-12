@@ -9,6 +9,7 @@ import { DynastyRankChip } from "@/components/dynasty/dynasty-rank-chip";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ValueTimelineCard } from "@/components/league/value-timeline";
+import { ProjectionWhyCard } from "@/components/league/projection-why";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { invalidateRosterMove, leagueBundleQuery, playerDetailQuery, removePlayerFromTeamWeekCache } from "@/lib/engine-queries";
@@ -236,6 +237,8 @@ export function PlayerCardSheet({
                 <p className="text-base font-semibold">{d.seasonPoints.toFixed(1)}</p>
               </div>
             </div>
+
+            {!daily && d.live.gameStatus !== "post" && <ProjectionWhyCard why={d.why} projected={d.live.projected} />}
 
             {!daily && <LeagueLens d={d} leagueId={leagueId} />}
 

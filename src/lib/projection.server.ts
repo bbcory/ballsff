@@ -835,7 +835,7 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
             top.targets >= 0.3 ? `${top.targets.toFixed(1)} targets` : "",
           ].filter(Boolean);
           c.notes = [...(c.notes ?? []), leadGone
-            ? `+${(next - before).toFixed(1)} stepping in for ${names.get(top.playerId) ?? "the lead back"}: he had most of the carries, and this is this back's share of them`
+            ? `+${(next - before).toFixed(1)} stepping in for ${names.get(top.playerId) ?? "the lead back"}: about ${Math.round(Number(stats["rush_att"] ?? 0))} carries, up from ${Math.round(carries)}`
             : `+${(next - before).toFixed(1)} from ${names.get(top.playerId) ?? "a teammate"}'s lost work (${parts.join(", ")})`];
         }
         touched += 1;
@@ -1366,6 +1366,9 @@ export interface AppProjection {
   contributions: ProjectionResult["contributions"] | null;
   /** Points under the requesting league's own scoring rules. */
   points: number;
+  /** When this number was built, and by which model version. */
+  builtAt?: string | null;
+  version?: string | null;
 }
 
 /**
@@ -1386,7 +1389,7 @@ export async function appProjections(
   for (let page = 0; page < 20; page += 1) {
     let query = db
       .from("player_projections_app")
-      .select("player_id, position, opponent, stats_json, confidence, contributions")
+      .select("player_id, position, opponent, stats_json, confidence, contributions, updated_at, model_version")
       .eq("season", season)
       .eq("week", week);
     if (ids) query = query.in("player_id", ids);
@@ -1403,6 +1406,8 @@ export async function appProjections(
         confidence: (row.confidence as ProjectionResult["confidence"]) ?? "low",
         contributions: (row.contributions as ProjectionResult["contributions"] | null) ?? null,
         points: Math.round(scoreProjection(stats, row.position, scoring) * 100) / 100,
+        builtAt: (row as { updated_at?: string | null }).updated_at ?? null,
+        version: (row as { model_version?: string | null }).model_version ?? null,
       });
     }
     if (batch.length < 1000 || ids) break;

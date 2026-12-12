@@ -244,7 +244,17 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
         .limit(1)
         .maybeSingle(),
       // Same engine and rules the league's matchups use, so numbers match everywhere.
-      capped(import("./projection.server").then((m) => m.appProjections(season, week, scoring, [playerId])), 2_000, new Map()).catch(() => new Map()),
+      // No short time limit and no silent swap to the outside feed (Dec 12, 2026: the card showed 3.2
+      // for a player My Team and the Lab had at 4.7, because this read was cut off at 2 seconds and the
+      // card then showed the feed's raw number). One row by id; a failure is retried once.
+      (async () => {
+        const m = await import("./projection.server");
+        if (!(await m.leagueUsesAppProjections(leagueId).catch(() => true))) return { map: new Map(), known: true, feedLeague: true };
+        for (let i = 0; i < 2; i += 1) {
+          try { return { map: await m.appProjections(season, week, scoring, [playerId]), known: true, feedLeague: false }; } catch { /* retry */ }
+        }
+        return { map: new Map(), known: false, feedLeague: false };
+      })(),
     ]);
 
   const game = (games as Map<string, TeamGameState>).get(player.nfl_team) ?? null;
@@ -347,12 +357,21 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   const seasonPoints = Math.round(log.reduce((t, r) => t + r.points, 0) * 100) / 100;
 
   const thisWeek = log.find((r) => r.week === week)?.points ?? 0;
-  const app = (appProj as Map<string, { points: number }>).get(playerId);
+  const appRead = appProj as { map: Map<string, { points: number; builtAt?: string | null; version?: string | null; contributions: Record<string, unknown> | null }>; known: boolean; feedLeague: boolean };
+  const app = appRead.map.get(playerId);
   const feedPoints = Math.round(scoreProjection((projRow?.stats_json ?? {}) as StatLine, player.position, scoring) * 100) / 100;
   // Same rule as My Team and matchups (lineup.server rosterWithPoints): a quarterback the model
   // had as the backup who is actually playing gets a starter's number.
   const projected = (await import("./projection-selection")).playingQbProjection({
-    position: player.position, projected: app ? Math.round(app.points * 100) / 100 : feedPoints, feedPoints,
+    position: player.position,
+    // The one rule every weekly screen uses (projection-selection): not playing = 0, our number when
+    // we have one, the feed only when our model has no row for him at all.
+    projected: Math.round((await import("./projection-selection")).selectWeeklyProjection({
+      position: player.position, team: player.nfl_team ?? "", injury: player.injury_status, onBye: !game && (games as Map<string, TeamGameState>).size > 0,
+      appPoints: app?.points, appKnown: Boolean(app), feedStats: (projRow?.stats_json ?? null) as StatLine | null, scoring,
+      prior: log.filter((r) => r.week < week).map((r) => r.points),
+    }) * 100) / 100,
+    feedPoints,
     passAttempts: Number((((statRows ?? []).find((r) => r.week === week)?.stats_json ?? {}) as Record<string, number>)["pass_att"] ?? 0),
   });
   // Same situational engine as My Team / matchups so every screen agrees.
@@ -406,6 +425,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
       yearsExp: player.years_exp,
       number: player.number,
     },
+    why: projectionWhy(app ?? null, { feedLeague: appRead.feedLeague, readFailed: !appRead.known, feedPoints, notPlaying: (await import("./injury-status")).notPlaying(player.injury_status) }),
     live: {
       points: thisWeek,
       projected,
@@ -526,4 +546,52 @@ async function injuryReturnFor(espnId: string, status: string, newsP: Promise<Ne
   }
   if (!o.label && !o.seasonOver && !ir) return null;
   return base;
+}
+
+/** What the projection is made of, in plain lines, for the player card ("Why this number"). */
+export interface ProjectionWhy {
+  source: "bb" | "feed" | "none";
+  builtAt: string | null;
+  version: string | null;
+  lines: Array<{ label: string; points: number }>;
+  notes: string[];
+}
+const WHY_LABELS: Array<[string, string]> = [
+  ["base", "His own play this season"],
+  ["market", "Outside weekly projection"],
+  ["matchup", "Opponent"],
+  ["gameScript", "Expected score and game flow"],
+  ["weather", "Weather"],
+  ["style", "How this defense handles his type"],
+  ["slot", "Where he lines up vs this defense"],
+  ["pace", "Game pace"],
+  ["volume", "Red-zone and deep work"],
+  ["pressure", "Pass rush"],
+  ["routes", "Routes run"],
+  ["trench", "Line play"],
+  ["context", "Season level (injuries, touchdown luck)"],
+  ["handoff", "Work from a teammate who is out"],
+  ["qb", "Backup quarterback"],
+  ["qbSwitch", "New quarterback"],
+  ["availability", "Injury tag or part-time role"],
+  ["calibration", "Correction from past weeks"],
+  ["noRole", "No sign he plays"],
+];
+export function projectionWhy(
+  app: { builtAt?: string | null; version?: string | null; contributions: Record<string, unknown> | null } | null,
+  opts: { feedLeague: boolean; readFailed: boolean; feedPoints: number; notPlaying: boolean },
+): ProjectionWhy {
+  if (opts.feedLeague) return { source: "feed", builtAt: null, version: null, lines: [], notes: ["This league is set to use the outside feed's projections."] };
+  if (!app) {
+    return { source: opts.readFailed ? "none" : "feed", builtAt: null, version: null, lines: [], notes: [opts.readFailed ? "Our projection didn't load just now. Pull to refresh." : opts.feedPoints > 0 ? "Our model has no number for him this week, so this is the outside feed's." : "No projection for him this week."] };
+  }
+  const c = (app.contributions ?? {}) as Record<string, unknown>;
+  const lines: ProjectionWhy["lines"] = [];
+  for (const [key, label] of WHY_LABELS) {
+    const v = Number(c[key] ?? 0);
+    if (Number.isFinite(v) && Math.abs(v) >= 0.05) lines.push({ label, points: Math.round(v * 10) / 10 });
+  }
+  const notes = Array.isArray(c["notes"]) ? (c["notes"] as unknown[]).filter((n): n is string => typeof n === "string").slice(0, 8) : [];
+  if (opts.notPlaying) notes.unshift("Not expected to play: projected at 0.");
+  return { source: "bb", builtAt: app.builtAt ?? null, version: app.version ?? null, lines, notes };
 }

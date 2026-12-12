@@ -422,6 +422,42 @@ export async function requestProjectionRebuild() {
   await rebuildThisWeek();
 }
 
+/**
+ * New model code is live (a Publish) but the saved projections were built by the old one: rebuild
+ * this week now and next week after the reply. Before Dec 12, 2026 a published fix did nothing
+ * until the next scheduled rebuild or injury change, so nobody could tell whether it had worked.
+ * One small read a minute; the rebuild itself goes through the usual gate. Not during games.
+ */
+export async function rebuildIfModelChanged(): Promise<boolean> {
+  try {
+    const { PROJECTION_MODEL_VERSION } = await import("./projection-model");
+    const db = await admin();
+    const { data } = await db.from("site_settings").select("value").eq("key", "projection_built_version").maybeSingle();
+    if ((data?.value as { version?: string } | null)?.version === PROJECTION_MODEL_VERSION) return false;
+    if ((await import("./busy-window")).nflBusyWindow()) return false;
+    const { currentWeek } = await import("./lineup.server");
+    const { rebuildProjections } = await import("./projection.server");
+    const { season, week } = await currentWeek();
+    // Claim first so two servers don't both rebuild; a failed rebuild clears the claim and the next minute retries.
+    await db.from("site_settings").upsert({ key: "projection_built_version", value: { version: PROJECTION_MODEL_VERSION, at: new Date().toISOString() } as never, updated_at: new Date().toISOString() }, { onConflict: "key" });
+    try {
+      await rebuildProjections(season, week);
+    } catch (e) {
+      await db.from("site_settings").upsert({ key: "projection_built_version", value: { version: "failed", at: new Date().toISOString() } as never, updated_at: new Date().toISOString() }, { onConflict: "key" });
+      throw e;
+    }
+    if (week < 18) {
+      const next = async () => { await rebuildProjections(season, week + 1).catch(() => null); };
+      const { runInBackground } = await import("./background.server");
+      if (!runInBackground(next)) await next();
+    }
+    return true;
+  } catch (e) {
+    console.error("[projections] rebuild after publish failed", e);
+    return false;
+  }
+}
+
 const REBUILD_GAP_MS = 180_000;
 /**
  * At most one news-triggered rebuild every three minutes, whatever asked for it. A rebuild

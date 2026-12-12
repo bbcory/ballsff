@@ -169,6 +169,7 @@ export async function getDailyPlayerDetail(leagueId: string, playerId: string, u
       yearsExp: p.experience,
       number: null,
     },
+    why: { source: "none", builtAt: null, version: null, lines: [], notes: [] },
     live: {
       points: pointsToday,
       projected: r1(p.proj),
