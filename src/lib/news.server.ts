@@ -433,7 +433,10 @@ export async function rebuildIfModelChanged(): Promise<boolean> {
     const { PROJECTION_MODEL_VERSION } = await import("./projection-model");
     const db = await admin();
     const { data } = await db.from("site_settings").select("value").eq("key", "projection_built_version").maybeSingle();
-    if ((data?.value as { version?: string } | null)?.version === PROJECTION_MODEL_VERSION) return false;
+    const seen = (data?.value ?? {}) as { version?: string; at?: string };
+    if (seen.version === PROJECTION_MODEL_VERSION) return false;
+    // A rebuild that failed is tried again every ten minutes, not every minute.
+    if (seen.version === "failed" && Date.now() - (Date.parse(seen.at ?? "") || 0) < 600_000) return false;
     if ((await import("./busy-window")).nflBusyWindow()) return false;
     const { currentWeek } = await import("./lineup.server");
     const { rebuildProjections } = await import("./projection.server");
