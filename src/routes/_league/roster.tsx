@@ -11,7 +11,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { irEligible } from "@/lib/ir-rules";
 import { ShortcutChips } from "@/components/league/league-pulse";
 import { AutoSubRow } from "@/components/league/my-team/auto-sub-row";
-import { AlertTriangle, ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Maximize2, Newspaper, Pencil, Plus, Settings, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Maximize2, Newspaper, Pencil, Plus, Settings, ShieldCheck, Sparkles, Users, Wand2, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 
 import { TeamLogo } from "@/components/league/identity";
@@ -43,9 +43,6 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useOpenPlayer } from "@/lib/player-sheet";
@@ -165,6 +162,8 @@ function MyTeamPage() {
   const [pickedTeamId, setPickedTeamId] = useState<string | null>(urlTeam);
   // Commissioner editing (from Commissioner tools) vs just looking at another team.
   const [commishEdit, setCommishEdit] = useState(urlEdit);
+  // The team list opens inside the commissioner menu. As a fly-out it opened to the left of the menu and ran off the screen on phones (Dec 12, 2026).
+  const [pickTeamOpen, setPickTeamOpen] = useState(false);
   useEffect(() => { if (urlTeam) { setPickedTeamId(urlTeam); setCommishEdit(urlEdit); } }, [urlTeam, urlEdit]);
   const [override, setOverride] = useState(false);
   const teamId = pickedTeamId ?? myTeamId ?? (isCommish ? leagueTeams[0]?.id ?? null : null);
@@ -719,27 +718,31 @@ function MyTeamPage() {
             />
           )}
           {isCommish && leagueTeams.length > 0 && (
-            <DropdownMenu>
+            <DropdownMenu onOpenChange={(open) => { if (!open) setPickTeamOpen(false); }}>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full" aria-label="Commissioner tools"><ShieldCheck className="h-4 w-4" /></Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuContent align="end" collisionPadding={12} className="max-h-[80dvh] w-72 max-w-[calc(100vw-24px)] overflow-y-auto">
                 <DropdownMenuLabel>Commissioner tools</DropdownMenuLabel>
                 <DropdownMenuItem asChild><Link to="/league-settings"><Settings />League settings</Link></DropdownMenuItem>
                 <DropdownMenuItem asChild><Link to="/commish"><ShieldCheck />Commissioner console</Link></DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger><Users />Edit a roster: <span className="ml-1 truncate font-semibold">{editableTeam?.name ?? "—"}</span></DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="max-h-[60dvh] w-56 overflow-y-auto">
+                <DropdownMenuItem onSelect={(event) => { event.preventDefault(); setPickTeamOpen((v) => !v); }} aria-expanded={pickTeamOpen}>
+                  <Users />
+                  <span className="min-w-0 flex-1 truncate">Edit a roster: <span className="font-semibold">{editableTeam?.name ?? "—"}</span></span>
+                  <ChevronDown className={`ml-auto h-4 w-4 shrink-0 transition-transform ${pickTeamOpen ? "rotate-180" : ""}`} aria-hidden />
+                </DropdownMenuItem>
+                {pickTeamOpen && (
+                  <div className="my-1 max-h-[38dvh] overflow-y-auto rounded-lg bg-surface-2/60 py-1">
                     {leagueTeams.map((t) => (
-                      <DropdownMenuItem key={t.id} onSelect={() => { setPickedTeamId(t.id); setCommishEdit(true); }} className={t.id === teamId ? "font-semibold text-primary" : ""}>
-                        {t.name}{t.id === myTeamId ? " (you)" : ""}
+                      <DropdownMenuItem key={t.id} onSelect={() => { setPickedTeamId(t.id); setCommishEdit(true); setPickTeamOpen(false); }} className={`pl-9 ${t.id === teamId ? "font-semibold text-primary" : ""}`}>
+                        <span className="min-w-0 truncate">{t.name}{t.id === myTeamId ? " (you)" : ""}</span>
                       </DropdownMenuItem>
                     ))}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
+                  </div>
+                )}
                 <DropdownMenuCheckboxItem checked={override} onCheckedChange={(checked) => setOverride(checked === true)} onSelect={(event) => event.preventDefault()}>
-                  <LockKeyhole />Override {startWord(sport)} locks
+                  <LockKeyhole className="h-4 w-4 shrink-0" /><span className="ml-2">Override {startWord(sport)} locks</span>
                 </DropdownMenuCheckboxItem>
                 {editingOther ? <DropdownMenuItem onSelect={() => { setPickedTeamId(myTeamId ?? ""); setCommishEdit(false); }}><Users />Return to my team</DropdownMenuItem> : null}
               </DropdownMenuContent>
