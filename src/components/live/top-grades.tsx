@@ -1,4 +1,3 @@
-import { useHiddenGames } from "@/lib/hidden-games";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { bbTone } from "@/lib/bb-score";
@@ -7,10 +6,10 @@ import type { SportKey } from "@/lib/sports-config";
 import { BBScoreInfo } from "@/components/live/bb-score-info";
 
 /** Compact one-line strip of the day's best graded performances. */
-export function TopGrades({ sport, date }: { sport: SportKey; date: string }) {
+export function TopGrades({ sport, date, hideTeams = [] }: { sport: SportKey; date: string; hideTeams?: string[] }) {
   const grades = useQuery(topGradesQuery(sport, date));
-  const { hidden } = useHiddenGames();
-  const rows = (grades.data?.grades ?? []).filter((r) => !hidden.includes(r.gameId)).slice(0, 5);
+  // Spoiler shield: no grades from a game the viewer hid (rows carry a team, not a game).
+  const rows = (grades.data?.grades ?? []).filter((r) => !hideTeams.includes(r.team)).slice(0, 5);
 
   if (rows.length === 0) return null;
 

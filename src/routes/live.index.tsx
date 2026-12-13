@@ -595,7 +595,7 @@ function ScoreboardPage() {
               </div>
               <PackReadyStrip className="mt-3" />
               <LiveDropsStrip sport={sport} />
-              {hasBBScore(sport) && day ? <TopGrades sport={sport} date={day} /> : null}
+              {hasBBScore(sport) && day ? <TopGrades sport={sport} date={day} hideTeams={games.filter((g) => g.hidden).flatMap((g) => [g.home.code, g.away.code])} /> : null}
               <LiveBoardExtras sport={sport} date={day} games={games} />
               {/* Thin slates leave a lot of open screen, so quietly fill it. */}
               {sport === "ufc" ? <UfcQuietFiller /> : games.length <= 2 && (
