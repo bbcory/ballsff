@@ -1,3 +1,5 @@
+import { fakeKick, playBody } from "./football-play";
+
 /** How a place kick came out, read only from the kick's own words. */
 function kickOutcome(scan: string) {
   if (/block(?:ed)?/i.test(scan)) return "Blocked";
@@ -8,7 +10,10 @@ function kickOutcome(scan: string) {
   return "Result pending";
 }
 
-const TRY_WORDS = /\b(?:extra point|point after|pat|two[- ]point|2[- ]?pt)\b/i;
+// "PAT" only in capitals: a college feed writes first names, and "Pat Bryant pass complete" is not a kick.
+const TRY_WORDS = /\b(?:extra point|point after|two[- ]point|2[- ]?pt)\b/i;
+const EXTRA_POINT = /extra point|point after/i;
+const isExtraPoint = (s: string) => EXTRA_POINT.test(s) || /\bPAT\b/.test(s);
 
 /**
  * A touchdown's text also carries its try ("... TOUCHDOWN. H.Butker extra
@@ -19,7 +24,9 @@ function tryStart(playType: string, text: string) {
   const td = text.search(/touchdown/i);
   if (td < 0 && !/touchdown/i.test(playType)) return -1;
   const from = Math.max(td, 0);
-  const at = text.slice(from).search(TRY_WORDS);
+  const rest = text.slice(from);
+  const found = [rest.search(TRY_WORDS), rest.search(/\bPAT\b/)].filter((n) => n >= 0);
+  const at = found.length ? Math.min(...found) : -1;
   return at < 0 ? -1 : from + at;
 }
 
@@ -40,11 +47,15 @@ export function touchdownTry(playType: string, text: string): { kind: "Extra poi
 export function specialTeamsPlay(playType: string, fullText: string) {
   // The try after a touchdown belongs to the touchdown card (touchdownTry): classify the
   // play on what came before it, so a touchdown pass is never drawn as an extra point.
-  const cut = tryStart(playType, fullText);
-  const text = cut < 0 ? fullText : fullText.slice(0, cut);
+  // A pass or run out of a kick formation is not a kick (football-play.ts fakeKick), and
+  // "(Punt formation)" itself must never be what makes a play a punt.
+  if (fakeKick(fullText)) return null;
+  const cleaned = playBody(fullText);
+  const cut = tryStart(playType, cleaned);
+  const text = cut < 0 ? cleaned : cleaned.slice(0, cut);
   const all = `${playType} ${text}`;
   const kind = /field goal/i.test(all) ? "Field goal"
-    : /extra point|pat\b|point after/i.test(all) ? "Extra point"
+    : isExtraPoint(all) ? "Extra point"
     : /kickoff|kick off|kicks? off/i.test(all) ? "Kickoff"
     : /\bpunt(?:s|ed|ing| return)?\b/i.test(all) ? "Punt" : null;
   if (!kind) return null;

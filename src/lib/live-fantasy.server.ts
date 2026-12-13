@@ -1,4 +1,5 @@
 import { pagedQuery } from "@/lib/paged-read";
+import { liveOwnerLeagues } from "./live-owners";
 import type { DailySport } from "./fantasy-sports";
 
 /**
@@ -26,8 +27,9 @@ export async function myLiveFantasyAthletes(userId: string, sport: "nfl" | Daily
   const { data: teams } = await db.from("teams_v2").select("id, name, league_id").in("id", teamIds);
   const leagueIds = [...new Set((teams ?? []).map((t) => t.league_id as string))];
   if (!leagueIds.length) return {};
-  const { data: leagues } = await db.from("leagues").select("id, name, sport").in("id", leagueIds);
-  const inSport = new Map((leagues ?? []).filter((l) => ((l.sport as string | null) ?? "nfl") === sport).map((l) => [l.id as string, l.name as string]));
+  const { data: leagues } = await db.from("leagues").select("id, name, sport, is_test_league, status, season_year, league_format").in("id", leagueIds);
+  // This season's real leagues only (liveOwnerLeagues): no practice copies, archived or past seasons.
+  const inSport = new Map(liveOwnerLeagues((leagues ?? []) as LeagueRow[], await seasonFor(sport)).filter((l) => (l.sport ?? "nfl") === sport).map((l) => [l.id, l.name]));
   const myTeams = (teams ?? []).filter((t) => inSport.has(t.league_id as string));
   if (!myTeams.length) return {};
   const teamInfo = new Map(myTeams.map((t) => [t.id as string, { leagueId: t.league_id as string, league: inSport.get(t.league_id as string) ?? "", team: t.name as string }]));
@@ -76,7 +78,11 @@ export interface PlayerOwner {
   mine: boolean;
   /** The team the asker plays this week in that league. */
   rival: boolean;
+  /** Football: our player record behind the ESPN id, and his NFL team (to catch two records sharing one id). */
+  playerId?: string | undefined;
+  playerTeam?: string | undefined;
 }
+
 
 /**
  * For each player (keyed by ESPN athlete id) rostered in any of the asker's leagues
@@ -93,8 +99,9 @@ export async function myLeagueOwners(userId: string, sport: "nfl" | DailySport =
   const { data: mine } = await db.from("teams_v2").select("id, league_id").in("id", [...myTeamIds]);
   const leagueIds = [...new Set((mine ?? []).map((t) => t.league_id as string))];
   if (!leagueIds.length) return {};
-  const { data: leagues } = await db.from("leagues").select("id, name, sport").in("id", leagueIds);
-  const inSport = new Map((leagues ?? []).filter((l) => ((l.sport as string | null) ?? "nfl") === sport).map((l) => [l.id as string, l.name as string]));
+  const { data: leagues } = await db.from("leagues").select("id, name, sport, is_test_league, status, season_year, league_format").in("id", leagueIds);
+  // This season's real leagues only (liveOwnerLeagues): no practice copies, archived or past seasons.
+  const inSport = new Map(liveOwnerLeagues((leagues ?? []) as LeagueRow[], await seasonFor(sport)).filter((l) => (l.sport ?? "nfl") === sport).map((l) => [l.id, l.name]));
   if (!inSport.size) return {};
   const ids = [...inSport.keys()];
   const { data: teams } = await db.from("teams_v2").select("id, name, league_id").in("league_id", ids);
@@ -106,12 +113,12 @@ export async function myLeagueOwners(userId: string, sport: "nfl" | DailySport =
     if (a && myTeamIds.has(a) && h) rivals.add(h);
   };
   const out: Record<string, PlayerOwner[]> = {};
-  const push = (espn: string, teamId: string) => {
+  const push = (espn: string, teamId: string, player?: { id: string; team: string }) => {
     const leagueId = teamLeague.get(teamId);
     if (!espn || !leagueId || !inSport.has(leagueId)) return;
     const list = (out[espn] ??= []);
-    if (list.some((o) => o.teamId === teamId)) return;
-    list.push({ leagueId, league: inSport.get(leagueId)!, teamId, team: teamName.get(teamId) ?? "Team", mine: myTeamIds.has(teamId), rival: rivals.has(teamId) });
+    if (list.some((o) => o.teamId === teamId && o.playerId === player?.id)) return;
+    list.push({ leagueId, league: inSport.get(leagueId)!, teamId, team: teamName.get(teamId) ?? "Team", mine: myTeamIds.has(teamId), rival: rivals.has(teamId), playerId: player?.id, playerTeam: player?.team });
   };
 
   if (sport === "nfl") {
@@ -119,13 +126,22 @@ export async function myLeagueOwners(userId: string, sport: "nfl" | DailySport =
     const { week } = await currentWeek();
     const [{ data: games }, { data: spots }] = await Promise.all([
       db.from("schedule_matchups").select("home_team_id, away_team_id").in("league_id", ids).eq("week", week),
-      pagedQuery(db.from("roster_spots").select("team_id, nfl_players(espn_id)").in("league_id", ids), 5000),
+      pagedQuery(db.from("roster_spots").select("id, team_id, player_id, nfl_players(espn_id, nfl_team)").in("league_id", ids).order("id", { ascending: true }), 5000),
     ]);
     for (const g of games ?? []) pair(g.home_team_id as string | null, g.away_team_id as string | null);
+    const recordsPerId = new Map<string, Set<string>>();
     for (const r of spots ?? []) {
-      const espn = (r.nfl_players as { espn_id: string | null } | null)?.espn_id;
-      if (espn) push(String(espn), r.team_id as string);
+      const p = r.nfl_players as { espn_id: string | null; nfl_team: string | null } | null;
+      if (!p?.espn_id) continue;
+      const espn = String(p.espn_id);
+      push(espn, r.team_id as string, { id: r.player_id as string, team: p.nfl_team ?? "" });
+      const set = recordsPerId.get(espn) ?? new Set<string>();
+      set.add(r.player_id as string);
+      recordsPerId.set(espn, set);
     }
+    // Two of our player records carrying one ESPN id is a data error; the card sorts it out by team (ownersForPlay).
+    const shared = [...recordsPerId].filter(([, s]) => s.size > 1).map(([id]) => id);
+    if (shared.length) console.warn("[live-owners] ESPN ids shared by more than one player record:", shared.slice(0, 20));
     return out;
   }
 

@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
 import { computePlayScore } from "@/lib/play-score";
 import { specialTeamsPlay, touchdownTry } from "@/lib/special-teams";
+import { playLabel, type CueIcon } from "@/lib/play-label";
+import { playBody, readFootballPlay } from "@/lib/football-play";
 import type { PlayContext } from "@/lib/play-tags";
 import { PlayScoreBadge } from "./career-moments";
 import { hoopsPlayName, shortName } from "@/lib/hoops-play-name";
@@ -221,90 +223,13 @@ const CUES = {
   },
 } satisfies Record<string, PlayCue>;
 
+const CUE_ICON: Record<CueIcon, LucideIcon> = { trophy: Trophy, shield: Shield, arrow: ArrowRight, alert: TriangleAlert, dot: CircleDot, feet: Footprints, goal: Goal, crosshair: Crosshair, hand: Hand, zap: Zap };
+
+/** The label and color of a play card. Every rule is in lib/play-label.ts (pure, tested). */
 export function playCue(sport: SportKey, play: LivePlay): PlayCue {
-  const words = `${play.playType} ${play.text}`.toLowerCase();
-  const kick = sport === "nfl" || sport === "ncaaf" ? specialTeamsPlay(play.playType, play.text) : null;
-  if (kick) {
-    const base = /touchdown|^Good$/i.test(kick.outcome) ? CUES.score
-      : /blocked|fumble|muffed|no good/i.test(kick.outcome) ? CUES.turnover : CUES.neutral;
-    return { ...base, label: kick.kind, Icon: kick.kind === "Kickoff" || kick.kind === "Punt" ? Footprints : Goal };
-  }
-  if (play.isScoring) {
-    if ((sport === "nfl" || sport === "ncaaf") && /touchdown|\btd\b/.test(words)) {
-      return { ...CUES.score, label: "Touchdown", Icon: Trophy };
-    }
-    if (sport === "soccer") {
-      const label = /own goal/.test(words) ? "Own goal" : /penalty/.test(words) ? "Penalty goal" : /header/.test(words) ? "Header goal" : "Goal";
-      return { ...CUES.score, label, Icon: Goal };
-    }
-    if (sport === "nhl") return { ...CUES.score, label: "Goal", Icon: Goal };
-    if (isBaseball(sport) && /home run|homer/.test(words)) return { ...CUES.score, label: "Home run", Icon: Trophy };
-    if (isHoops(sport)) {
-      return { ...CUES.score, label: play.scoreValue === 3 ? "3-pointer" : "Made shot", Icon: Crosshair };
-    }
-    return CUES.score;
-  }
-  if (sport === "soccer") {
-    if (/second yellow/.test(words)) return { ...CUES.turnover, label: "Second yellow", Icon: TriangleAlert };
-    if (/red card/.test(words)) return { ...CUES.turnover, label: "Red card", Icon: TriangleAlert };
-    if (/yellow card|booking/.test(words)) return { ...CUES.warning, label: "Yellow card", Icon: TriangleAlert };
-    if (/\bvar\b|video assistant/.test(words)) return { ...CUES.neutral, label: "VAR check", Icon: Crosshair };
-    if (/penalty/.test(words) && /(saved|missed|miss|wide|over the bar|hits the)/.test(words)) return { ...CUES.turnover, label: "Penalty missed", Icon: Hand };
-    if (/penalty (conceded|awarded)|wins a penalty/.test(words)) return { ...CUES.warning, label: "Penalty", Icon: TriangleAlert };
-    if (/substitut/.test(words)) return { ...CUES.neutral, label: "Substitution", Icon: ArrowRight };
-    if (/attempt saved|is saved|save/.test(words)) return { ...CUES.positive, label: "Shot saved", Icon: Hand };
-    if (/attempt blocked|is blocked/.test(words)) return { ...CUES.neutral, label: "Shot blocked", Icon: Shield };
-    if (/hits the (bar|post|crossbar)|woodwork/.test(words)) return { ...CUES.warning, label: "Off the woodwork", Icon: Crosshair };
-    if (/attempt missed|misses|is (just )?(too high|wide)|high and wide/.test(words)) return { ...CUES.neutral, label: "Shot off target", Icon: Crosshair };
-    if (/offside/.test(words)) return { ...CUES.warning, label: "Offside", Icon: TriangleAlert };
-    if (/corner/.test(words)) return { ...CUES.neutral, label: "Corner", Icon: CircleDot };
-    if (/foul/.test(words)) return { ...CUES.warning, label: "Foul", Icon: TriangleAlert };
-    if (/half ends|first half ends|second half ends|match ends|full time|halftime/.test(words)) return { ...CUES.neutral, label: /match ends|full time|second half ends/.test(words) ? "Full time" : "Half time", Icon: CircleDot };
-  }
-  if (sport === "nfl" || sport === "ncaaf") {
-    if (/penalt/i.test(words)) return { ...CUES.warning, label: "Penalty", Icon: TriangleAlert };
-    if (/sack/.test(words)) return { ...CUES.turnover, label: "Sack", Icon: Shield };
-    if (/intercept/.test(words)) return { ...CUES.turnover, label: "Interception", Icon: Shield };
-    if (/incomplete/.test(words)) return { ...CUES.neutral, label: "Incomplete", Icon: CircleDot };
-    if (/pass|reception/.test(words)) return { ...CUES.positive, label: "Pass", Icon: ArrowRight };
-    if (/rush|run/.test(words)) return { ...CUES.positive, label: "Rush", Icon: Footprints };
-  }
-  if (isHoops(sport)) {
-    if (play.shootingPlay) {
-      return play.shotMade
-        ? { ...CUES.positive, label: play.scoreValue === 3 ? "3-pointer" : "Made shot", Icon: Crosshair }
-        : { ...CUES.neutral, label: "Miss", Icon: CircleDot };
-    }
-    if (/rebound/.test(words)) return { ...CUES.positive, label: "Rebound", Icon: Hand };
-    if (/block/.test(words)) return { ...CUES.turnover, label: "Block", Icon: Shield };
-    if (/assist/.test(words)) return { ...CUES.positive, label: "Assist", Icon: ArrowRight };
-  }
-  if (isBaseball(sport)) {
-    if (/strikeout|struck out/.test(words)) return { ...CUES.turnover, label: "Strikeout", Icon: Crosshair };
-    if (/hit by pitch/.test(words)) return { ...CUES.positive, label: "On base", Icon: Zap };
-    if (/walk|single|double|triple|hit/.test(words)) return { ...CUES.positive, label: /walk/.test(words) ? "Walk" : "Hit", Icon: Zap };
-    if (/out|flyout|groundout|lineout|popout/.test(words)) return { ...CUES.neutral, label: "Out", Icon: CircleDot };
-    if (/ball|called strike|swinging strike|foul/.test(words)) return { ...CUES.neutral, label: "Pitch", Icon: CircleDot };
-  }
-  if (sport === "nhl") {
-    if (/save/.test(words)) return { ...CUES.positive, label: "Save", Icon: Shield };
-    if (/shot/.test(words)) return { ...CUES.neutral, label: "Shot", Icon: Crosshair };
-    if (/hit/.test(words)) return { ...CUES.warning, label: "Hit", Icon: Zap };
-  }
-  if (sport === "ufc") {
-    if (/^result/.test(play.playType.toLowerCase())) return { ...CUES.score, label: "Result", Icon: Trophy };
-    if (/knockdown/.test(words)) return { ...CUES.score, label: "Knockdown", Icon: Zap };
-    if (/submission attempt/.test(words)) return { ...CUES.warning, label: "Sub attempt", Icon: Hand };
-    if (/round (start|begin)/.test(words)) return { ...CUES.neutral, label: "Round start", Icon: CircleDot };
-    if (/round (end|over)/.test(words)) return { ...CUES.neutral, label: "Round end", Icon: CircleDot };
-    if (/reversal|sweep/.test(words)) return { ...CUES.positive, label: "Reversal", Icon: Footprints };
-    if (/submission|knockout|\bko\b|\btko\b/.test(words)) return { ...CUES.score, label: "Finish", Icon: Trophy };
-    if (/takedown/.test(words)) return { ...CUES.positive, label: "Takedown", Icon: Footprints };
-    if (/strike|punch|kick/.test(words)) return { ...CUES.warning, label: "Strike", Icon: Zap };
-  }
-  if (play.isTurnover || /intercept|fumble|turnover|steal/.test(words)) return CUES.turnover;
-  if (/penalty|foul|violation/.test(words)) return CUES.warning;
-  return play.playType ? { ...CUES.neutral, label: play.playType } : CUES.neutral;
+  const read = playLabel(sport, play);
+  const base = CUES[read.tone];
+  return { ...base, label: read.label ?? base.label, Icon: read.icon ? CUE_ICON[read.icon] : base.Icon };
 }
 
 /** The specific penalty call, who it's on, and the yardage, from the feed's play text. */
@@ -501,8 +426,17 @@ export function playSummary(sport: SportKey, play: LivePlay) {
   if (sport === "nfl" || sport === "ncaaf") {
     const kick = specialTeamsPlay(play.playType, play.text);
     if (kick) return `${kick.kind} · ${kick.summary}`;
-    const pen = penaltyCall(words);
-    if (pen) {
+    const read = readFootballPlay(play);
+    // Named from the final ruling, formation notes out; a flag only leads when it is the result.
+    const words = `${play.playType} ${playBody(play.text)}`;
+    const main = playBody(playMainText(play));
+    const pen = read.penaltyOnly ? penaltyCall(words) : null;
+    if (read.trick) parts.push(read.trick);
+    if (read.kind === "2-pt try") {
+      parts.push("2-pt try", read.tryGood ? "Good" : read.tryGood === false ? "No good" : "");
+    } else if (read.kind === "Kneel" || read.kind === "Spike" || read.kind === "Safety") {
+      parts.push(read.kind);
+    } else if (pen) {
       parts.push(pen.call ?? "Penalty");
       if (pen.on) parts.push(`on ${pen.on}`);
       if (pen.declined) parts.push("Declined");
@@ -525,6 +459,7 @@ export function playSummary(sport: SportKey, play: LivePlay) {
       else if (/first down|1st down/i.test(main)) parts.push("1st down");
       if (/fumble/i.test(words)) parts.push("Fumble");
       if (/field goal/i.test(words)) parts.push(/good/i.test(main) ? "Good" : /no good|missed/i.test(main) ? "No good" : "");
+      if (read.flagged && !read.penaltyOnly) parts.push(/declined/i.test(play.text) ? "Flag declined" : "Flag");
     }
   } else if (isHoops(sport)) {
     if (play.groupedCount) parts.push("Free throws", `${play.groupedMade ?? 0}/${play.groupedCount}`);
@@ -578,7 +513,21 @@ export function passingTouchdownPair(play: LivePlay): { receiver: string; passer
 }
 
 export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCue, "label">) {
-  const text = play.text.trim();
+  const football = sport === "nfl" || sport === "ncaaf";
+  const read = football ? readFootballPlay(play) : null;
+  if (read?.kind === "2-pt try") return `2-pt try${read.tryGood ? " good" : read.tryGood === false ? " no good" : ""}`;
+  if (read?.kind === "Kneel") return "Kneel-down";
+  if (read?.kind === "Spike") return "Spike";
+  if (read?.kind === "Safety") return "Safety";
+  const plain = plainHeadline(sport, play, cue);
+  // A fake says so up front: "Fake punt · 10-yd completion".
+  return read?.trick && !read.penaltyOnly ? `${read.trick} · ${plain}` : plain;
+}
+
+function plainHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCue, "label">) {
+  const football = sport === "nfl" || sport === "ncaaf";
+  // Football is named from the final ruling with formation notes out (lib/football-play.ts).
+  const text = (football ? playBody(play.text) : play.text).trim();
   const kick = sport === "nfl" || sport === "ncaaf" ? specialTeamsPlay(play.playType, text) : null;
   if (kick) return `${kick.kickDistance ? `${kick.kickDistance}-yd ` : ""}${kick.kind.toLowerCase()}${kick.kind === "Field goal" || kick.kind === "Extra point" ? ` — ${kick.outcome.toLowerCase()}` : ""}`;
   const yards = text.match(/(?:for|gain(?:ed)?(?: of)?)\s+(-?\d+)\s+(?:yards?|yds?)/i)?.[1];
@@ -587,7 +536,8 @@ export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCu
   }
   if (sport === "nfl" || sport === "ncaaf") {
     const all = `${play.playType} ${text}`;
-    const pen = penaltyCall(all);
+    // A flag is the headline only when it is the result; a declined one leaves the play's own headline.
+    const pen = readFootballPlay(play).penaltyOnly ? penaltyCall(all) : null;
     if (pen) {
       const call = pen.call ?? "Penalty";
       if (pen.declined) return `${call} — declined`;
