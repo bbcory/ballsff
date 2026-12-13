@@ -344,7 +344,11 @@ export function GamePager({
           <Button variant="ghost" size="icon" aria-label="Next game" disabled={!hasNext} onClick={goNext} className="h-7 w-8 text-muted-foreground disabled:opacity-30 active:bg-surface-2"><ChevronRight className="h-4 w-4" /></Button>
         </div>
       ) : null}
+      {/* Sideways swipes here move between games, so the edge back-swipe is off: a swipe that
+          starts at the screen edge used to leave Scores instead of going to the previous game
+          (Dec 13, 2026). The back arrow still goes back. */}
       <div
+        {...(enabled ? { "data-no-swipe-back": "" } : {})}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={finish}

@@ -226,7 +226,9 @@ function ScoreboardPage() {
   const daySwipe = useRef<{ x: number; y: number } | null>(null);
   const onDayTouchStart = (e: React.TouchEvent) => {
     const t = e.touches[0]!;
-    daySwipe.current = t.clientX < 28 ? null : { x: t.clientX, y: t.clientY };
+    // Edge starts count too: this area turns the back-swipe off (data-no-swipe-back below),
+    // because a swipe meant for the previous day kept leaving Scores altogether (Dec 13, 2026).
+    daySwipe.current = { x: t.clientX, y: t.clientY };
   };
   const onDayTouchEnd = (e: React.TouchEvent) => {
     const st = daySwipe.current;
@@ -532,7 +534,7 @@ function ScoreboardPage() {
             <span className="ml-auto min-w-0 truncate pl-2 [&_*]:mb-0"><Freshness updatedAt={dataUpdatedAt} fetching={refreshing || (isFetching && liveCount === 0)} live={liveCount > 0} /></span>
           </div>
 
-          <div onTouchStart={onDayTouchStart} onTouchEnd={onDayTouchEnd}>
+          <div data-no-swipe-back onTouchStart={onDayTouchStart} onTouchEnd={onDayTouchEnd}>
           {isLoading && !data ? (
             <ScoreboardSkeleton fallback={
             <div className="grid grid-cols-2 gap-1.5">
@@ -595,7 +597,7 @@ function ScoreboardPage() {
               </div>
               <PackReadyStrip className="mt-3" />
               <LiveDropsStrip sport={sport} />
-              {hasBBScore(sport) && day ? <TopGrades sport={sport} date={day} hideTeams={games.filter((g) => g.hidden).flatMap((g) => [g.home.code, g.away.code])} /> : null}
+              {hasBBScore(sport) && day ? <TopGrades sport={sport} date={day} hideTeams={games.filter((g) => hiddenGames.includes(g.externalId)).flatMap((g) => [g.home.code, g.away.code])} /> : null}
               <LiveBoardExtras sport={sport} date={day} games={games} />
               {/* Thin slates leave a lot of open screen, so quietly fill it. */}
               {sport === "ufc" ? <UfcQuietFiller /> : games.length <= 2 && (

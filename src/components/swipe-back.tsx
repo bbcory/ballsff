@@ -63,11 +63,19 @@ export function SwipeBackNavigator() {
       smartBack(router);
     };
 
+    // A row that scrolls sideways and isn't at its start: the finger is pulling the row back,
+    // not asking to leave the screen (sport tabs, day strips, stat tables).
+    const insideScrolledRow = (el: Element) => {
+      for (let node: Element | null = el; node && node !== document.body; node = node.parentElement) {
+        if (node.scrollLeft > 2 && node.scrollWidth > node.clientWidth + 2) return true;
+      }
+      return false;
+    };
     const isExcluded = (target: EventTarget | null) =>
       target instanceof Element &&
-      !!target.closest(
+      (!!target.closest(
         'input, textarea, select, [contenteditable="true"], [data-no-swipe-back]',
-      );
+      ) || insideScrolledRow(target));
 
     // The blocking move listener is only attached while a touch starts at the screen
     // edge. Listening (non-passively) to every finger move on every screen made the
