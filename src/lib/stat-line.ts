@@ -75,6 +75,62 @@ export function statParts(stats: RawStats, position: string): StatPart[] {
   return parts;
 }
 
+/**
+ * The full box for one player's game sheet (Dec 13, 2026; Cory: "I want targets and what not to
+ * show up on here too"). The compact line above leaves out targets, carries for receivers and
+ * zeros; a fan reading one player's game wants all of it: a receiver with 0 catches on 4 targets is
+ * a different day from one who was never thrown to. Once the game has started the position's core
+ * boxes show even at 0 (a player with no stats isn't in the box score yet, so 0 is the truth).
+ * Targets only show where the feed reports them.
+ */
+export function fullStatParts(stats: RawStats, position: string, started: boolean): StatPart[] {
+  const s = stats ?? {};
+  const pos = (position || "").toUpperCase();
+  const has = (k: string) => typeof s[k] === "number";
+  const parts: StatPart[] = [];
+  const add = (value: number, label: string, core = false) => push(parts, value, label, core && started);
+  const twoPt = n(s, "pass_2pt") + n(s, "rush_2pt") + n(s, "rec_2pt");
+  const receiving = (core: boolean) => {
+    const tgt = n(s, "rec_tgt");
+    const rec = n(s, "rec");
+    if (has("rec_tgt") || (core && started)) add(tgt, "targets", core);
+    add(rec, "rec", core);
+    add(n(s, "rec_yd"), "rec yds", core);
+    add(n(s, "rec_td"), "rec TD", core);
+    if (rec > 0) parts.push({ label: "yds / rec", value: (n(s, "rec_yd") / rec).toFixed(1) });
+    if (tgt > 0 && tgt >= rec) parts.push({ label: "catch rate", value: `${Math.round((rec / tgt) * 100)}%` });
+  };
+  const rushing = (core: boolean) => {
+    const car = n(s, "rush_att");
+    add(car, "carries", core);
+    add(n(s, "rush_yd"), "rush yds", core);
+    add(n(s, "rush_td"), "rush TD", core);
+    if (car > 0) parts.push({ label: "yds / carry", value: (n(s, "rush_yd") / car).toFixed(1) });
+  };
+
+  if (pos === "QB") {
+    const att = n(s, "pass_att");
+    if (att || started) parts.push({ label: "cmp / att", value: `${Math.round(n(s, "pass_cmp"))}/${Math.round(att)}` });
+    add(n(s, "pass_yd"), "pass yds", true);
+    add(n(s, "pass_td"), "pass TD", true);
+    add(n(s, "pass_int"), "INT", true);
+    if (att > 0) parts.push({ label: "yds / att", value: (n(s, "pass_yd") / att).toFixed(1) });
+    rushing(false);
+    receiving(false);
+  } else if (pos === "RB") {
+    rushing(true);
+    receiving(true);
+  } else if (pos === "WR" || pos === "TE") {
+    receiving(true);
+    rushing(false);
+  } else {
+    return statParts(stats, position);
+  }
+  add(twoPt, "2-pt");
+  add(n(s, "fum_lost"), "fumbles lost");
+  return parts;
+}
+
 /** One compact line, e.g. "5 rec, 62 rec yds, 1 rec TD". */
 export function formatStatLine(stats: RawStats, position: string): string {
   return statParts(stats, position)
