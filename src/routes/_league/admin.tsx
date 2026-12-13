@@ -179,7 +179,8 @@ function AdminPage() {
 
       {error && <p className="text-sm text-red-400">{error.message}</p>}
 
-      <AdminSection id="leagues" title="Leagues" blurb={`${leagues.length} leagues · edit mode, test leagues, point fixes`} open={openSection} onToggle={toggle}>
+      <AdminSection id="leagues" title="Leagues" blurb={`${leagues.length} leagues · edit mode, test leagues, point fixes, quiet lineup edits`} open={openSection} onToggle={toggle}>
+      <QuietLineupSwitch />
       <div
           className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
             editMode ? "border-amber-500/50 bg-amber-500/10" : "border-border bg-surface-2"
@@ -498,7 +499,6 @@ function OwnerTools() {
       <SpeedReadoutSwitch />
       <PffSwitch />
       <EspnFreshSwitch />
-      <QuietLineupSwitch />
 
 
       <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
