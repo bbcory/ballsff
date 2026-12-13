@@ -5,7 +5,7 @@ import { GameFlowSections } from "@/components/live/game-flow";
 import { GameSocial } from "@/components/live/game-social";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { BookOpen, CalendarPlus, ChevronDown, ChevronRight, MessageCircle, Target, Ticket, Trophy } from "lucide-react";
+import { BookOpen, CalendarPlus, ChevronDown, ChevronRight, Eye, EyeOff, MessageCircle, Target, Ticket, Trophy } from "lucide-react";
 import { myPlayersInGame, useMyLiveFantasy } from "@/components/live/fantasy-mark";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -56,6 +56,7 @@ import { DriveHook } from "@/components/predict/drive-hook";
 import { IfPredict } from "@/components/predict/predict-gate";
 import { useWatchGame } from "@/lib/game-presence";
 import { GamePager } from "@/components/live/game-pager";
+import { maskHidden, useHiddenGames } from "@/lib/hidden-games";
 import { useDesignMode } from "@/components/design-mode";
 import { GameHeader } from "@/components/live/game-header";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
@@ -232,7 +233,11 @@ function GameCenterPage() {
 
   // Swipe between the games of this slate, in scoreboard order.
   const navigate = useNavigate();
-  const { games: slateGames, index, total, prevId, nextId } = useGameNeighbors(sport, date, gameId, activeCompetition);
+  const { games: rawSlateGames, index, total, prevId, nextId } = useGameNeighbors(sport, date, gameId, activeCompetition);
+  // Spoiler shield: hidden games show no score in the strip, and a hidden game opens behind a cover.
+  const { hidden: hiddenGames, isHidden, toggle: toggleHidden } = useHiddenGames();
+  const slateGames = useMemo(() => maskHidden(rawSlateGames ?? [], hiddenGames), [rawSlateGames, hiddenGames]);
+  const hiddenHere = isHidden(gameId);
   const goToGame = (id: string | null) => {
     if (!id) return;
     void navigate({ to: "/live/$gameId", params: { gameId: id }, search: { sport, date, ...(competition ? { competition } : {}) }, replace: true });
@@ -500,7 +505,7 @@ function GameCenterPage() {
                 : game.seasonType === "postseason"
                   ? "Playoffs"
                   : "",
-              statusLine,
+              hiddenHere ? "Scores hidden" : statusLine,
               game.broadcast,
             ]
               .filter(Boolean)
@@ -527,6 +532,15 @@ function GameCenterPage() {
         <div className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
           <p>{gameQuery.isLoading ? "Loading the game…" : "This game is not available right now."}</p>
           {!gameQuery.isLoading ? <button type="button" onClick={() => void gameQuery.refetch()} className="mt-2 rounded-md border border-border px-3 py-1.5 text-[12px] font-semibold uppercase text-primary">Try again</button> : null}
+        </div>
+      ) : hiddenHere ? (
+        <div className="rounded-2xl border border-border bg-surface-1 px-5 py-10 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-surface-2"><EyeOff className="h-6 w-6 text-muted-foreground" aria-hidden /></span>
+          <p className="mt-3 text-base font-extrabold">{game.away.code} {ufc ? "vs" : "@"} {game.home.code}</p>
+          <p className="mt-1 text-sm text-muted-foreground">You hid this game. No score, plays or stats are shown until you bring it back.</p>
+          <button type="button" onClick={() => toggleHidden(gameId)} className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground">
+            <Eye className="h-4 w-4" aria-hidden /> Show this game
+          </button>
         </div>
       ) : (
         <>

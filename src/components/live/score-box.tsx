@@ -2,7 +2,7 @@ import { myPlayersInGame, useMyLiveFantasy } from "@/components/live/fantasy-mar
 import { EspnImg } from "@/components/espn-img";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Pin, Star, Trophy } from "lucide-react";
+import { Eye, EyeOff, Pin, Star, Trophy } from "lucide-react";
 
 import { periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { GameViewers } from "@/components/live/game-viewers";
@@ -43,6 +43,8 @@ export interface ScoreBoxGame {
   competition?: string;
   /** Soccer: goals, cards and shootout kicks. */
   events?: SoccerEvent[];
+  /** Spoiler shield: the viewer hid this game (lib/spoiler-shield.ts). Scores and state are blanked. */
+  hidden?: boolean;
 }
 
 export function timeLabel(iso: string | null) {
@@ -51,7 +53,8 @@ export function timeLabel(iso: string | null) {
 }
 
 /** "Q3 4:12", "Top 6th", "Final" or "7:30 PM" — the one-line state of a game. */
-export function gameStatusText(game: Pick<ScoreBoxGame, "sport" | "status" | "period" | "periodLabel" | "clock" | "statusDetail" | "startTime">) {
+export function gameStatusText(game: Pick<ScoreBoxGame, "sport" | "status" | "period" | "periodLabel" | "clock" | "statusDetail" | "startTime"> & { hidden?: boolean | undefined }) {
+  if (game.hidden) return "Scores hidden";
   if (game.status === "post") return "Final";
   if (game.status === "pre") return `${startEventLabel(game.sport)} ${timeLabel(game.startTime)}`.trim();
   return sportHasClock(game.sport)
@@ -133,6 +136,7 @@ export function ScoreBox({
   competition = "",
   pinned = false,
   onTogglePin,
+  onToggleHide,
   leagueLabel = "",
 }: {
   game: ScoreBoxGame;
@@ -143,6 +147,8 @@ export function ScoreBox({
   competition?: string;
   pinned?: boolean;
   onTogglePin?: () => void;
+  /** Spoiler shield: hide or show this game's score. */
+  onToggleHide?: (() => void) | undefined;
 }) {
   const live = game.status === "in";
   const done = game.status === "post";
@@ -170,7 +176,7 @@ export function ScoreBox({
   const liveStatus = sportHasClock(game.sport)
     ? `${periodText(game.sport, game.period, game.periodLabel)} ${game.clock}`.trim()
     : game.statusDetail || periodText(game.sport, game.period, game.periodLabel);
-  const status = live ? liveStatus : done ? "Final" : `${startLabel} ${timeLabel(game.startTime)}`;
+  const status = game.hidden ? "Scores hidden" : live ? liveStatus : done ? "Final" : `${startLabel} ${timeLabel(game.startTime)}`;
 
   const tie = game.home.score === game.away.score && game.sport !== "ufc";
   const homeWin = game.home.score >= game.away.score;
@@ -224,6 +230,17 @@ export function ScoreBox({
           )}
           <GameViewers gameId={game.externalId} />
           {favorite && <Star className="h-3 w-3 fill-primary text-primary" />}
+          {onToggleHide && (game.hidden || game.status !== "pre") && (
+            <button
+              type="button"
+              aria-label={game.hidden ? "Show this game's score" : "Hide this game's score"}
+              aria-pressed={Boolean(game.hidden)}
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleHide(); }}
+              className="-m-1 flex h-6 w-6 items-center justify-center rounded text-muted-foreground active:bg-background/60"
+            >
+              {game.hidden ? <Eye className="h-3.5 w-3.5 text-primary" /> : <EyeOff className="h-3 w-3" />}
+            </button>
+          )}
           {onTogglePin && (
             <button
               type="button"

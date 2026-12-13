@@ -14,9 +14,12 @@ interface SlateGame {
   clock: string;
   home: { code: string; score: number; logo?: string };
   away: { code: string; score: number; logo?: string };
+  /** Spoiler shield: the viewer hid this game. */
+  hidden?: boolean;
 }
 
 function gameStatus(game: SlateGame, sport: SportKey) {
+  if (game.hidden) return "Hidden";
   if (game.status === "post") return "Final";
   if (game.status === "in") {
     return sportHasClock(sport)

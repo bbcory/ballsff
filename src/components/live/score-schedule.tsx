@@ -2,6 +2,7 @@ import { Radio, CalendarClock, CheckCircle2, Star } from "lucide-react";
 
 import { ScoreBox, type ScoreBoxGame } from "@/components/live/score-box";
 import { usePinnedGames } from "@/lib/pinned-games";
+import { useHiddenGames } from "@/lib/hidden-games";
 import { PremiumGameRow } from "@/components/live/premium-live";
 
 interface Props {
@@ -28,6 +29,7 @@ const GROUPS = [
 export function ScoreSchedule({ games: allGames, date, favorites, competition = "", variant = "grid", excludeId = null, leagueLabel }: Props) {
   const games = excludeId ? allGames.filter((g) => g.externalId !== excludeId) : allGames;
   const { pinned, toggle } = usePinnedGames();
+  const { toggle: toggleHide } = useHiddenGames();
   const isMine = (g: ScoreBoxGame) =>
     pinned.includes(g.externalId) || favorites.includes(g.home.code) || favorites.includes(g.away.code);
   const mine = games.filter(isMine);
@@ -42,6 +44,7 @@ export function ScoreSchedule({ games: allGames, date, favorites, competition = 
       competition={competition}
       pinned={pinned.includes(game.externalId)}
       onTogglePin={() => toggle(game.externalId)}
+      onToggleHide={() => toggleHide(game.externalId)}
       leagueLabel={leagueLabel?.(game) ?? ""}
     />
   );
@@ -55,6 +58,7 @@ export function ScoreSchedule({ games: allGames, date, favorites, competition = 
         favoriteCodes={favorites}
         pinned={pinned.includes(game.externalId)}
         onTogglePin={() => toggle(game.externalId)}
+        onToggleHide={() => toggleHide(game.externalId)}
         leagueLabel={leagueLabel?.(game) ?? ""}
       />
     );

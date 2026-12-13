@@ -39,6 +39,7 @@ import { ScoreSchedule } from "@/components/live/score-schedule";
 import { FeaturedGame, PremiumDayStrip, pickFeatured } from "@/components/live/premium-live";
 import { useDesignMode } from "@/components/design-mode";
 import { usePinnedGames } from "@/lib/pinned-games";
+import { maskHidden, useHiddenGames } from "@/lib/hidden-games";
 import { StandingsTable } from "@/components/live/standings-table";
 import { DateCalendar } from "@/components/live/date-calendar";
 import { LiveBoardExtras, QuietGameCards } from "@/components/live/live-extras";
@@ -122,6 +123,8 @@ function ScoreboardPage() {
   const [slate, setSlate] = useState<"all" | "live" | "mine">("all");
   const premium = useDesignMode() === "premium";
   const { pinned } = usePinnedGames();
+  // Spoiler shield: games this viewer hid are blanked before anything on the page reads them.
+  const { hidden: hiddenGames } = useHiddenGames();
   useEffect(() => setSlate("all"), [sport, date]);
 
   const prefs = useQuery({ ...sportPrefsQuery, enabled: Boolean(user) });
@@ -165,7 +168,7 @@ function ScoreboardPage() {
   const currentStandingsSeason = useQuery({ ...standingsQuery(sport, leagueCompetition), enabled: tab === "standings" && standingsSeason != null }).data?.season ?? null;
 
   const games = useMemo(() => {
-    let list = data?.games ?? [];
+    let list = maskHidden(data?.games ?? [], hiddenGames);
     if (isCollege(sport) && top25Only) {
       list = list.filter((g) => g.home.rank != null || g.away.rank != null);
     }
@@ -180,7 +183,7 @@ function ScoreboardPage() {
       if (so !== 0) return so;
       return (a.startTime ?? "").localeCompare(b.startTime ?? "");
     });
-  }, [data, favorites, sport, top25Only]);
+  }, [data, favorites, sport, top25Only, hiddenGames]);
 
   const days = data?.days?.length ? data.days : day ? [day] : [];
   const liveCount = games.filter((g) => g.status === "in").length;
@@ -588,7 +591,7 @@ function ScoreboardPage() {
               {/* Big plays sit under the slate so scores are the first thing you see. */}
               <div className="mt-3">
                 <TopPlaysRail sport={sport} competition={leagueCompetition} />
-                <MomentRail moments={moments.data?.moments ?? []} />
+                <MomentRail moments={(moments.data?.moments ?? []).filter((m) => !hiddenGames.includes(m.gameId))} />
               </div>
               <PackReadyStrip className="mt-3" />
               <LiveDropsStrip sport={sport} />

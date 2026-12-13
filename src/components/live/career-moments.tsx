@@ -1,3 +1,4 @@
+import { useHiddenGames } from "@/lib/hidden-games";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -144,7 +145,8 @@ function Empty({ building, what }: { building: boolean; what: string }) {
 /** Scores home: best plays for the league you're looking at. */
 export function TopPlaysRail({ sport, competition = "" }: { sport: SportKey; competition?: string }) {
   const { data } = useQuery({ queryKey: ["top-plays-today", sport, competition], queryFn: () => getTopPlaysToday({ data: { sport, competition } }), staleTime: 30_000, refetchInterval: 60_000 });
-  const plays = data?.plays ?? [];
+  const { hidden } = useHiddenGames();
+  const plays = (data?.plays ?? []).filter((p) => !hidden.includes(p.gameId));
   if (!plays.length) return null;
   return (
     <section className="mb-2">

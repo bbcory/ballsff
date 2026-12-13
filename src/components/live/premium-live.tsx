@@ -4,10 +4,11 @@
  * bars. Classic keeps its original components; these only render when the
  * app design is "premium".
  */
+import { useHiddenGames } from "@/lib/hidden-games";
 import { EspnImg } from "@/components/espn-img";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, Pin, RefreshCw, Star } from "lucide-react";
+import { CalendarDays, Pin, RefreshCw, Star, Eye, EyeOff } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { liveSituationQuery } from "@/lib/sports-scores-queries";
@@ -203,6 +204,7 @@ export function pickFeatured(games: ScoreBoxGame[], favorites: string[], pinned:
 
 /** The big live game card at the top of Scores. */
 export function FeaturedGame({ game, date, competition = "" }: { game: ScoreBoxGame; date?: string | undefined; competition?: string }) {
+  const { toggle: toggleHide } = useHiddenGames();
   const situation = useQuery(liveSituationQuery(game.sport, game.externalId, game.status, competition));
   const card = situation.data?.card ?? null;
   const football = card?.kind === "football" ? (card as FootballSituation) : null;
@@ -227,6 +229,14 @@ export function FeaturedGame({ game, date, competition = "" }: { game: ScoreBoxG
         <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <GameViewers gameId={game.externalId} />
           {game.broadcast ? <span>{game.broadcast}</span> : null}
+          <button
+            type="button"
+            aria-label="Hide this game's score"
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleHide(game.externalId); }}
+            className="-m-1 flex h-8 w-8 items-center justify-center rounded text-muted-foreground active:bg-surface-2"
+          >
+            <EyeOff className="h-4 w-4" />
+          </button>
         </span>
       </div>
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
@@ -276,6 +286,7 @@ export function PremiumGameRow({
   favoriteCodes = [],
   pinned = false,
   onTogglePin,
+  onToggleHide,
   leagueLabel = "",
 }: {
   game: ScoreBoxGame;
@@ -284,6 +295,8 @@ export function PremiumGameRow({
   favoriteCodes?: string[];
   pinned?: boolean;
   onTogglePin?: () => void;
+  /** Spoiler shield: hide or show this game's score. */
+  onToggleHide?: (() => void) | undefined;
   leagueLabel?: string;
 }) {
   const live = game.status === "in";
@@ -292,7 +305,9 @@ export function PremiumGameRow({
   const tie = game.home.score === game.away.score;
   const homeWin = game.home.score > game.away.score;
   const ufc = game.sport === "ufc";
-  const sub = live
+  const sub = game.hidden
+    ? "Tap the eye to show"
+    : live
     ? [game.possession ? `${game.possession} ball` : "", game.situation].filter(Boolean).join(" · ")
     : pre
       ? game.broadcast ?? ""
@@ -343,6 +358,17 @@ export function PremiumGameRow({
           className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded text-muted-foreground/70"
         >
           <Pin className={cn("h-3 w-3", pinned && "fill-primary text-primary")} />
+        </button>
+      ) : null}
+      {onToggleHide && (game.hidden || !pre) ? (
+        <button
+          type="button"
+          aria-label={game.hidden ? "Show this game's score" : "Hide this game's score"}
+          aria-pressed={Boolean(game.hidden)}
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleHide(); }}
+          className="absolute bottom-1 right-1 flex h-7 w-7 items-center justify-center rounded text-muted-foreground/70 active:bg-surface-2"
+        >
+          {game.hidden ? <Eye className="h-4 w-4 text-primary" /> : <EyeOff className="h-3.5 w-3.5" />}
         </button>
       ) : null}
     </Link>
