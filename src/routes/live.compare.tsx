@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { PlayerPortrait } from "@/components/live/player-portrait";
 import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
 import { playerPageQuery } from "@/lib/sports-players-queries";
-import { selectedSeasonTeam } from "@/lib/player-season-identity";
+import { allSeasons, playsCollegeIn, type SeasonRow } from "@/lib/college-link";
 import { searchScores, type SearchHit } from "@/lib/scores-search.functions";
 
 type Search = { sport: SportKey; a?: string | undefined; as?: string | undefined; b?: string | undefined; bs?: string | undefined };
@@ -49,37 +49,44 @@ function num(v: string | undefined) {
   return Number(first);
 }
 
-type Career = NonNullable<NonNullable<Awaited<ReturnType<NonNullable<ReturnType<typeof playerPageQuery>["queryFn"]>>>["page"]>["career"]>;
+type Page = NonNullable<Awaited<ReturnType<NonNullable<ReturnType<typeof playerPageQuery>["queryFn"]>>>["page"]>;
 
-/** Key stat used to flag best/worst seasons in the dropdown, by priority. */
+/** Key stat used to flag best/worst seasons in the list, by priority. */
 const KEY_STATS: Array<[string, boolean]> = [["PTS", false], ["YDS", false], ["OPS", false], ["HR", false], ["ERA", true], ["P", false], ["G", false]];
 
-function seasonOptions(career: Career | null) {
-  if (!career) return [];
-  const bySeason = new Map<string, { team: string; values: string[] }>();
-  for (const r of career.rows) {
-    // Last row per season is the combined line; keep listing every team played for.
-    bySeason.set(r.season, { team: selectedSeasonTeam(career.rows, r.season), values: r.values });
+/** Every season to choose from, newest first: pro years, then college years. Best/Low are judged within each level. */
+function seasonOptions(page: Page | null | undefined) {
+  const rows = allSeasons(page);
+  const out: Array<{ season: string; year: string; team: string; stat: string; tag: "best" | "low" | null; college: boolean }> = [];
+  for (const college of [false, true]) {
+    const set = rows.filter((r) => r.college === college);
+    if (!set.length) continue;
+    const labels = set[0]!.labels;
+    const key = KEY_STATS.find(([l]) => labels.includes(l));
+    const ki = key ? labels.indexOf(key[0]) : -1;
+    const gi = labels.findIndex((l) => /^GP$/i.test(l));
+    const list = set.map((r) => ({ r, stat: ki >= 0 ? num(r.values[ki]) : NaN, raw: ki >= 0 ? r.values[ki] ?? "" : "", gp: gi >= 0 ? num(r.values[gi]) : NaN }));
+    const maxGp = Math.max(0, ...list.map((o) => (Number.isFinite(o.gp) ? o.gp : 0)));
+    const eligible = list.filter((o) => Number.isFinite(o.stat) && (!maxGp || !Number.isFinite(o.gp) || o.gp >= maxGp / 2));
+    const better = (x: number, y: number) => (key?.[1] ? x < y : x > y);
+    let best: string | undefined, worst: string | undefined;
+    if (eligible.length >= 3) {
+      best = eligible.reduce((m, o) => (better(o.stat, m.stat) ? o : m)).r.key;
+      worst = eligible.reduce((m, o) => (better(m.stat, o.stat) ? o : m)).r.key;
+    }
+    out.push(...list.reverse().map((o) => ({
+      season: o.r.key, year: seasonYear(o.r.season), team: o.r.team, college,
+      stat: o.raw && key ? `${o.raw} ${key[0]}` : "",
+      tag: o.r.key === best ? ("best" as const) : o.r.key === worst ? ("low" as const) : null,
+    })));
   }
-  const key = KEY_STATS.find(([l]) => career.labels.includes(l));
-  const ki = key ? career.labels.indexOf(key[0]) : -1;
-  const gi = career.labels.findIndex((l) => /^GP$/i.test(l));
-  const list = [...bySeason].map(([season, v]) => ({ season, team: v.team, stat: ki >= 0 ? num(v.values[ki]) : NaN, raw: ki >= 0 ? v.values[ki] : "", gp: gi >= 0 ? num(v.values[gi]) : NaN }));
-  const maxGp = Math.max(0, ...list.map((o) => (Number.isFinite(o.gp) ? o.gp : 0)));
-  const eligible = list.filter((o) => Number.isFinite(o.stat) && (!maxGp || !Number.isFinite(o.gp) || o.gp >= maxGp / 2));
-  const better = (x: number, y: number) => (key?.[1] ? x < y : x > y);
-  let best: string | undefined, worst: string | undefined;
-  if (eligible.length >= 3) {
-    best = eligible.reduce((m, o) => (better(o.stat, m.stat) ? o : m)).season;
-    worst = eligible.reduce((m, o) => (better(m.stat, o.stat) ? o : m)).season;
-  }
-  return list.reverse().map((o) => ({
-    season: o.season,
-    year: seasonYear(o.season),
-    team: o.team,
-    stat: o.raw && key ? `${o.raw} ${key[0]}` : "",
-    tag: o.season === best ? ("best" as const) : o.season === worst ? ("low" as const) : null,
-  }));
+  return out;
+}
+
+/** The chosen season's line for a player (or his newest when nothing valid is chosen). */
+function pickRow(page: Page | null | undefined, key: string | undefined): SeasonRow | undefined {
+  const rows = allSeasons(page);
+  return rows.find((r) => r.key === key) ?? rows.filter((r) => !r.college).at(-1) ?? rows.at(-1);
 }
 
 function ComparePage() {
@@ -117,10 +124,10 @@ function usePlayer(sport: SportKey, id?: string | undefined) {
 function Slot({ sport, id, season, onPick, onSeason, onClear, onOther }: { sport: SportKey; id?: string | undefined; season?: string | undefined; onPick: (id: string) => void; onSeason: (s: string) => void; onClear: () => void; onOther: (sport: SportKey, id: string) => void }) {
   const { data, isLoading } = usePlayer(sport, id);
   const page = data?.page;
-  const opts = useMemo(() => seasonOptions(page?.career ?? null), [page]);
+  const opts = useMemo(() => seasonOptions(page), [page]);
   const seasons = opts.map((o) => o.season);
   const value = season && seasons.includes(season) ? season : seasons[0] ?? "";
-  const teamCode = selectedSeasonTeam(page?.career?.rows ?? [], value);
+  const teamCode = opts.find((o) => o.season === value)?.team ?? "";
 
   if (!id) return <PlayerPicker sport={sport} onPick={onPick} onOther={onOther} />;
   return (
@@ -166,7 +173,7 @@ function SeasonPicker({ name, value, options, onChange }: { name: string; value:
         <button type="button" disabled={!later} onClick={() => later && onChange(later.season)} aria-label="Later season" className="flex w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
       </div>
       <p className="mt-1 flex min-h-[16px] items-center justify-center gap-1 text-center text-[10px] text-muted-foreground">
-        <span className="min-w-0 truncate">{[cur.team, cur.stat].filter(Boolean).join(" · ")}</span>
+        <span className="min-w-0 truncate">{[cur.team, cur.college ? "college" : "", cur.stat].filter(Boolean).join(" · ")}</span>
         {tag(cur)}
       </p>
       <Sheet open={open} onOpenChange={setOpen}>
@@ -178,7 +185,7 @@ function SeasonPicker({ name, value, options, onChange }: { name: string; value:
                 <button type="button" onClick={() => { onChange(o.season); setOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left ${o.season === value ? "border-primary bg-primary/10" : "border-border bg-surface-2/50"}`}>
                   <span className="w-12 shrink-0 font-display text-xl leading-none tabular-nums">{o.year}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{o.team || "—"}</span>
+                    <span className="block truncate text-sm font-semibold">{o.team || "—"}{o.college ? <span className="ml-1.5 rounded-full bg-surface-2 px-1.5 py-0.5 align-middle text-[9px] font-bold uppercase text-muted-foreground">College</span> : null}</span>
                     {o.stat ? <span className="block text-xs tabular-nums text-muted-foreground">{o.stat}</span> : null}
                   </span>
                   {tag(o)}
@@ -204,10 +211,11 @@ function PlayerPicker({ sport, onPick, onOther }: { sport: SportKey; onPick: (id
     staleTime: 5 * 60_000,
   });
   const players = (data?.hits ?? []).filter((h: SearchHit) => h.kind === "player");
-  const hits = players.filter((h) => h.sport === sport).slice(0, 6);
+  // On a college tab a pro from that sport is a normal pick: his college seasons load under the same number.
+  const hits = players.filter((h) => h.sport === sport || playsCollegeIn(h.sport, sport)).slice(0, 6);
   // Found, but in another sport: say so and offer the switch. "No players found" was wrong when
   // the player exists (an NFL player typed on the college tab).
-  const others = hits.length ? [] : players.filter((h) => h.sport !== sport && h.sport !== "ufc" && SPORTS.some((s) => s.key === h.sport)).slice(0, 3);
+  const others = hits.length ? [] : players.filter((h) => h.sport !== sport && !playsCollegeIn(h.sport, sport) && h.sport !== "ufc" && SPORTS.some((s) => s.key === h.sport)).slice(0, 3);
   const label = (k: SportKey) => SPORTS.find((s) => s.key === k)?.label ?? k.toUpperCase();
   const row = (h: SearchHit, onClick: () => void, sub: string) => (
     <button key={`${h.sport}:${h.id}`} type="button" onClick={onClick} className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left active:bg-surface-2">
@@ -219,7 +227,7 @@ function PlayerPicker({ sport, onPick, onOther }: { sport: SportKey; onPick: (id
     <div className="rounded-lg border border-dashed border-border bg-surface-1 p-2">
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="search" className="w-full rounded-md border border-border bg-surface-2 px-2 py-2 text-base outline-none focus:border-primary" />
       <div className="mt-1 space-y-0.5">
-        {hits.map((h) => row(h, () => onPick(h.id), h.subtitle))}
+        {hits.map((h) => row(h, () => onPick(h.id), h.sport === sport ? h.subtitle : [`${label(h.sport)} player`, "his college seasons"].join(" · ")))}
         {others.length > 0 && (
           <>
             <p className="px-1.5 pt-1 text-[10px] leading-snug text-muted-foreground">Not in {label(sport)}. Found in another sport: tap to compare there.</p>
@@ -236,18 +244,16 @@ function PlayerPicker({ sport, onPick, onOther }: { sport: SportKey; onPick: (id
 function Table({ sport, a, as, b, bs }: { sport: SportKey; a?: string | undefined; as?: string | undefined; b?: string | undefined; bs?: string | undefined }) {
   const pa = usePlayer(sport, a).data?.page;
   const pb = usePlayer(sport, b).data?.page;
-  const sa = pa?.career && (as && pa.career.rows.some((r) => r.season === as) ? as : pa.career.rows.at(-1)?.season);
-  const sb = pb?.career && (bs && pb.career.rows.some((r) => r.season === bs) ? bs : pb.career.rows.at(-1)?.season);
-  if (!a || !b || !pa?.career || !pb?.career || !sa || !sb) {
+  // College and pro seasons can be mixed: each side brings its own stat labels and only shared ones are lined up.
+  const rowA = pickRow(pa, as);
+  const rowB = pickRow(pb, bs);
+  if (!a || !b || !pa || !pb || !rowA || !rowB) {
     return <p className="px-1 pt-4 text-center text-[12px] text-muted-foreground">Pick two players and a season for each to compare.</p>;
   }
-  // A traded player can have several rows for one season; the last row is the combined/total line.
-  const rowA = pa.career.rows.filter((r) => r.season === sa).at(-1);
-  const rowB = pb.career.rows.filter((r) => r.season === sb).at(-1);
-  const labelsB = pb.career.labels;
-  const lines = pa.career.labels.flatMap((label, i) => {
+  const labelsB = rowB.labels;
+  const lines = rowA.labels.flatMap((label, i) => {
     const j = labelsB.indexOf(label);
-    return j < 0 ? [] : [{ label, va: rowA?.values[i] ?? "–", vb: rowB?.values[j] ?? "–" }];
+    return j < 0 ? [] : [{ label, va: rowA.values[i] ?? "–", vb: rowB.values[j] ?? "–" }];
   });
   let winsA = 0, winsB = 0;
   const graded = lines.map((l) => {
@@ -262,9 +268,9 @@ function Table({ sport, a, as, b, bs }: { sport: SportKey; a?: string | undefine
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface-1">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-border bg-surface-2 px-3 py-2 text-[11px] font-bold">
-        <span className="truncate">{pa.profile.name.split(" ").at(-1)} '{seasonYear(sa).slice(-2)} <span className="text-muted-foreground">{selectedSeasonTeam(pa.career.rows, sa)}</span></span>
+        <span className="truncate">{pa.profile.name.split(" ").at(-1)} '{seasonYear(rowA.season).slice(-2)} <span className="text-muted-foreground">{rowA.team}</span></span>
         <span className="px-2 text-[10px] tabular-nums text-muted-foreground">{winsA}–{winsB}</span>
-        <span className="truncate text-right">{pb.profile.name.split(" ").at(-1)} '{seasonYear(sb).slice(-2)} <span className="text-muted-foreground">{selectedSeasonTeam(pb.career.rows, sb)}</span></span>
+        <span className="truncate text-right">{pb.profile.name.split(" ").at(-1)} '{seasonYear(rowB.season).slice(-2)} <span className="text-muted-foreground">{rowB.team}</span></span>
       </div>
       {graded.map((l) => (
         <div key={l.label} className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-border/50 px-3 py-1.5 text-[13px] tabular-nums last:border-0">
@@ -273,7 +279,8 @@ function Table({ sport, a, as, b, bs }: { sport: SportKey; a?: string | undefine
           <span className={`text-right ${l.win === "b" ? "font-bold text-primary" : "text-foreground/80"}`}>{l.vb}</span>
         </div>
       ))}
-      <div className="px-3 py-1.5 text-[9px] text-muted-foreground">{pa.career.title}</div>
+      {lines.length === 0 ? <p className="px-3 py-3 text-xs text-muted-foreground">These two seasons don't share any stat columns to line up.</p> : null}
+      <div className="px-3 py-1.5 text-[9px] text-muted-foreground">{rowA.college !== rowB.college ? "One season is college, one is pro. Only the stats both keep are shown." : rowA.college ? "College seasons" : pa.career?.title ?? ""}</div>
     </div>
   );
 }

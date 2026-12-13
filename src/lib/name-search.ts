@@ -45,3 +45,11 @@ export function nameRank(name: string, q: string): number {
   if (full.split(" ").some((w) => w.startsWith(nameTokens(q)[0] ?? ""))) return 1;
   return 2;
 }
+
+const SUFFIX = new Set(["jr", "sr", "ii", "iii", "iv", "v"]);
+/** The same person's name on two records: punctuation, accents and Jr./III endings ignored. */
+export function sameName(a: string, b: string): boolean {
+  const clean = (s: string) => nameTokens(s).filter((t) => !SUFFIX.has(t)).join("");
+  const x = clean(a), y = clean(b);
+  return x.length >= 4 && x === y;
+}

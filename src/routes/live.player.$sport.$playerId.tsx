@@ -337,17 +337,22 @@ function PlayerProfilePage() {
           )}
 
           {tab === "career" && (
-            <section className="overflow-hidden rounded-md border border-border bg-surface-2/50">
-              {!page?.career ? <p className="p-4 text-sm text-muted-foreground">Career statistics are not available for this player.</p> : <>
-                <h3 className="border-b border-border/60 px-3 py-2 text-[11px] font-semibold uppercase text-muted-foreground">{page.career.title}</h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-max text-[11px] tabular-nums">
-                    <thead><tr className="bg-background/25 text-[9px] uppercase text-muted-foreground"><th className="sticky left-0 z-10 bg-surface-2 px-2.5 py-2 text-left">Season</th><th className="px-2 py-2 text-left">Team</th>{page.career.labels.map((label, index) => <th key={`${label}-${index}`} className="px-2 py-2 text-right">{label}</th>)}</tr></thead>
-                    <tbody>{page.career.rows.map((row, rowIndex) => <tr key={`${row.season}-${row.team}-${rowIndex}`} className="border-t border-border/50"><td className="sticky left-0 z-10 bg-surface-2 px-2.5 py-2 font-semibold text-foreground">{row.season}</td><td className="px-2 py-2 text-muted-foreground">{row.team || "—"}</td>{page.career?.labels.map((_, index) => <td key={index} className="px-2 py-2 text-right">{row.values[index] || "—"}</td>)}</tr>)}</tbody>
-                  </table>
-                </div>
-              </>}
-            </section>
+            <>
+              {/* Pro seasons, then (for pros) the college seasons kept under the same athlete number. */}
+              {[page?.career ?? null, page?.college ?? null].map((table, n) => (n === 1 && !table ? null : (
+                <section key={n} className={`overflow-hidden rounded-md border border-border bg-surface-2/50 ${n === 1 ? "mt-3" : ""}`}>
+                  {!table ? <p className="p-4 text-sm text-muted-foreground">Career statistics are not available for this player.</p> : <>
+                    <h3 className="border-b border-border/60 px-3 py-2 text-[11px] font-semibold uppercase text-muted-foreground">{table.title}</h3>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-max text-[11px] tabular-nums">
+                        <thead><tr className="bg-background/25 text-[9px] uppercase text-muted-foreground"><th className="sticky left-0 z-10 bg-surface-2 px-2.5 py-2 text-left">Season</th><th className="px-2 py-2 text-left">Team</th>{table.labels.map((label, index) => <th key={`${label}-${index}`} className="px-2 py-2 text-right">{label}</th>)}</tr></thead>
+                        <tbody>{table.rows.map((row, rowIndex) => <tr key={`${row.season}-${row.team}-${rowIndex}`} className="border-t border-border/50"><td className="sticky left-0 z-10 bg-surface-2 px-2.5 py-2 font-semibold text-foreground">{row.season}</td><td className="px-2 py-2 text-muted-foreground">{row.team || "—"}</td>{table.labels.map((_, index) => <td key={index} className="px-2 py-2 text-right">{row.values[index] || "—"}</td>)}</tr>)}</tbody>
+                      </table>
+                    </div>
+                  </>}
+                </section>
+              )))}
+            </>
           )}
 
           {tab === "gamelog" && page && <div className="mb-2"><GameTrend log={page.gameLog} /></div>}

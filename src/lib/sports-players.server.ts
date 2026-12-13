@@ -75,6 +75,8 @@ export type PlayerPage = {
   nextGame: PlayerNextGame;
   accolades: PlayerAccolade[];
   career: PlayerCareer | null;
+  /** A pro's college seasons, when the college record under the same athlete number is his (college-link.ts). */
+  college: PlayerCareer | null;
 };
 
 type RawAthlete = {
@@ -197,10 +199,11 @@ export async function getPlayerPage(sport: SportKey, playerId: string): Promise<
   const athlete = base?.athlete;
   if (!athlete?.displayName) return null;
 
-  const [overview, log, careerFeed] = await Promise.all([
+  const [overview, log, careerFeed, college] = await Promise.all([
     espnJsonAny<Overview>(athleteUrls(sport, playerId, "/overview")).catch(() => null),
     espnJsonAny<GameLogFeed>(athleteUrls(sport, playerId, "/gamelog")).catch(() => null),
     espnJsonAny<CareerFeed>(athleteUrls(sport, playerId, "/stats")).catch(() => null),
+    collegeCareer(sport, playerId, athlete.displayName).catch(() => null),
   ]);
 
   // ESPN sends this season's line and a career line; pick each by name instead of trusting
@@ -277,15 +280,7 @@ export async function getPlayerPage(sport: SportKey, playerId: string): Promise<
       ? [{ id: award.id ?? award.name, name: award.name, count: award.displayCount ?? "", seasons: (award.seasons ?? []).map(String) }]
       : [],
   );
-  const careerCategory = careerFeed?.categories?.find((category) => category.name === "averages") ?? careerFeed?.categories?.[0];
-  const careerRows = (careerCategory?.statistics ?? []).flatMap((row) =>
-    row.season?.displayName && row.stats
-      ? [{ season: row.season.displayName, team: careerTeamCode(careerFeed?.teams ?? {}, row), values: row.stats }]
-      : [],
-  );
-  const career: PlayerCareer | null = careerRows.length > 0 && (careerCategory?.labels?.length ?? 0) > 0
-    ? { title: careerCategory?.displayName ?? "Career statistics", labels: careerCategory?.labels ?? [], rows: careerRows }
-    : null;
+  const career = careerFromFeed(careerFeed);
 
   return {
     profile: toProfile(athlete),
@@ -297,7 +292,40 @@ export async function getPlayerPage(sport: SportKey, playerId: string): Promise<
       : null,
     accolades,
     career,
+    college,
   };
+}
+
+function careerFromFeed(careerFeed: CareerFeed | null): PlayerCareer | null {
+  const careerCategory = careerFeed?.categories?.find((category) => category.name === "averages") ?? careerFeed?.categories?.[0];
+  const careerRows = (careerCategory?.statistics ?? []).flatMap((row) =>
+    row.season?.displayName && row.stats
+      ? [{ season: row.season.displayName, team: careerTeamCode(careerFeed?.teams ?? {}, row), values: row.stats }]
+      : [],
+  );
+  return careerRows.length > 0 && (careerCategory?.labels?.length ?? 0) > 0
+    ? { title: careerCategory?.displayName ?? "Career statistics", labels: careerCategory?.labels ?? [], rows: careerRows }
+    : null;
+}
+
+/**
+ * A pro's college seasons: the same athlete number asked under the sport's college league.
+ * The college record must carry the same name (punctuation ignored), so a number that means
+ * someone else there is never shown as his. Two small reads, only for pro sports with a college league.
+ */
+async function collegeCareer(sport: SportKey, playerId: string, proName: string): Promise<PlayerCareer | null> {
+  const { collegeOf } = await import("./college-link");
+  const college = collegeOf(sport);
+  if (!college) return null;
+  const { sameName } = await import("./name-search");
+  const [base, feed] = await Promise.all([
+    espnJsonAny<{ athlete?: RawAthlete }>(athleteUrls(college, playerId)).catch(() => null),
+    espnJsonAny<CareerFeed>(athleteUrls(college, playerId, "/stats")).catch(() => null),
+  ]);
+  const name = base?.athlete?.displayName ?? "";
+  if (!name || !sameName(name, proName)) return null;
+  const career = careerFromFeed(feed);
+  return career ? { ...career, title: `College: ${career.title}` } : null;
 }
 
 /** The season in progress, as fans say it: football and baseball by year, winter sports "2026-27". */
