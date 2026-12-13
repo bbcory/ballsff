@@ -1,11 +1,11 @@
-import { ChipPicker } from "@/components/live/chip-picker";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { LiveShell } from "@/components/live/live-shell";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { PlayerPortrait } from "@/components/live/player-portrait";
 import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
 import { playerPageQuery } from "@/lib/sports-players-queries";
@@ -75,7 +75,10 @@ function seasonOptions(career: Career | null) {
   }
   return list.reverse().map((o) => ({
     season: o.season,
-    label: [seasonYear(o.season), o.team, o.raw && key ? `${o.raw} ${key[0]}` : "", o.season === best ? "★ Best" : o.season === worst ? "▼ Low" : ""].filter(Boolean).join(" · "),
+    year: seasonYear(o.season),
+    team: o.team,
+    stat: o.raw && key ? `${o.raw} ${key[0]}` : "",
+    tag: o.season === best ? ("best" as const) : o.season === worst ? ("low" as const) : null,
   }));
 }
 
@@ -98,8 +101,8 @@ function ComparePage() {
         </div>
         <p className="text-[10px] text-muted-foreground">Seasons are labeled by the year they started — "1995" means the 1995-96 season.</p>
         <div className="grid grid-cols-2 gap-2">
-          <Slot sport={search.sport} id={search.a} season={search.as} onPick={(id) => set({ a: id, as: undefined })} onSeason={(as) => set({ as })} onClear={() => set({ a: undefined, as: undefined })} />
-          <Slot sport={search.sport} id={search.b} season={search.bs} onPick={(id) => set({ b: id, bs: undefined })} onSeason={(bs) => set({ bs })} onClear={() => set({ b: undefined, bs: undefined })} />
+          <Slot sport={search.sport} id={search.a} season={search.as} onPick={(id) => set({ a: id, as: undefined })} onSeason={(as) => set({ as })} onClear={() => set({ a: undefined, as: undefined })} onOther={(sport, id) => set({ sport, a: id, as: undefined, b: undefined, bs: undefined })} />
+          <Slot sport={search.sport} id={search.b} season={search.bs} onPick={(id) => set({ b: id, bs: undefined })} onSeason={(bs) => set({ bs })} onClear={() => set({ b: undefined, bs: undefined })} onOther={(sport, id) => set({ sport, a: id, as: undefined, b: undefined, bs: undefined })} />
         </div>
         <Table sport={search.sport} a={search.a} as={search.as} b={search.b} bs={search.bs} />
       </div>
@@ -111,7 +114,7 @@ function usePlayer(sport: SportKey, id?: string | undefined) {
   return useQuery({ ...playerPageQuery(sport, id ?? ""), enabled: Boolean(id) });
 }
 
-function Slot({ sport, id, season, onPick, onSeason, onClear }: { sport: SportKey; id?: string | undefined; season?: string | undefined; onPick: (id: string) => void; onSeason: (s: string) => void; onClear: () => void }) {
+function Slot({ sport, id, season, onPick, onSeason, onClear, onOther }: { sport: SportKey; id?: string | undefined; season?: string | undefined; onPick: (id: string) => void; onSeason: (s: string) => void; onClear: () => void; onOther: (sport: SportKey, id: string) => void }) {
   const { data, isLoading } = usePlayer(sport, id);
   const page = data?.page;
   const opts = useMemo(() => seasonOptions(page?.career ?? null), [page]);
@@ -119,7 +122,7 @@ function Slot({ sport, id, season, onPick, onSeason, onClear }: { sport: SportKe
   const value = season && seasons.includes(season) ? season : seasons[0] ?? "";
   const teamCode = selectedSeasonTeam(page?.career?.rows ?? [], value);
 
-  if (!id) return <PlayerPicker sport={sport} onPick={onPick} />;
+  if (!id) return <PlayerPicker sport={sport} onPick={onPick} onOther={onOther} />;
   return (
     <div className="rounded-lg border border-border bg-surface-1 p-2">
       <div className="flex items-start gap-2">
@@ -131,13 +134,66 @@ function Slot({ sport, id, season, onPick, onSeason, onClear }: { sport: SportKe
         <button type="button" aria-label="Change player" onClick={onClear} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
       </div>
       {seasons.length > 0 ? (
-        <ChipPicker label="Season" className="mt-2" value={value} options={opts.map((o) => ({ value: String(o.season), label: o.label }))} onChange={onSeason} />
+        <SeasonPicker name={page?.profile.name ?? "Player"} value={value} options={opts} onChange={onSeason} />
       ) : !isLoading && <div className="mt-2 text-[10px] text-muted-foreground">No season stats available.</div>}
     </div>
   );
 }
 
-function PlayerPicker({ sport, onPick }: { sport: SportKey; onPick: (id: string) => void }) {
+type SeasonOption = ReturnType<typeof seasonOptions>[number];
+
+/**
+ * Season selector (Dec 12, 2026, Cory: the sideways chips were cut off inside a half-width card).
+ * One clear button with the season, team and headline stat, arrows to step a year at a time, and
+ * a full list in a sheet with the best and lowest seasons marked.
+ */
+function SeasonPicker({ name, value, options, onChange }: { name: string; value: string; options: SeasonOption[]; onChange: (season: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const i = Math.max(0, options.findIndex((o) => o.season === value));
+  const cur = options[i];
+  // Options run newest first: "earlier" is the next one down the list.
+  const earlier = options[i + 1], later = options[i - 1];
+  const tag = (o: SeasonOption) => o.tag === "best" ? <span className="rounded-full bg-success/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-success">Best</span> : o.tag === "low" ? <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-destructive">Low</span> : null;
+  if (!cur) return null;
+  return (
+    <div className="mt-2">
+      <div className="flex items-stretch gap-1">
+        <button type="button" disabled={!earlier} onClick={() => earlier && onChange(earlier.season)} aria-label="Earlier season" className="flex w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
+        <button type="button" onClick={() => setOpen(true)} aria-label={`Season: ${cur.year}. Choose a season`} className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border border-primary/50 bg-primary/10 px-2 py-1.5">
+          <span className="font-display text-lg leading-none tabular-nums">{cur.year}</span>
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+        </button>
+        <button type="button" disabled={!later} onClick={() => later && onChange(later.season)} aria-label="Later season" className="flex w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
+      </div>
+      <p className="mt-1 flex min-h-[16px] items-center justify-center gap-1 text-center text-[10px] text-muted-foreground">
+        <span className="min-w-0 truncate">{[cur.team, cur.stat].filter(Boolean).join(" · ")}</span>
+        {tag(cur)}
+      </p>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="bottom" className="max-h-[75dvh] overflow-y-auto rounded-t-2xl pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <SheetHeader><SheetTitle className="text-left text-base">{name}: pick a season</SheetTitle></SheetHeader>
+          <ul className="mt-2 space-y-1">
+            {options.map((o) => (
+              <li key={o.season}>
+                <button type="button" onClick={() => { onChange(o.season); setOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left ${o.season === value ? "border-primary bg-primary/10" : "border-border bg-surface-2/50"}`}>
+                  <span className="w-12 shrink-0 font-display text-xl leading-none tabular-nums">{o.year}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{o.team || "—"}</span>
+                    {o.stat ? <span className="block text-xs tabular-nums text-muted-foreground">{o.stat}</span> : null}
+                  </span>
+                  {tag(o)}
+                  {o.season === value ? <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden /> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}
+
+function PlayerPicker({ sport, onPick, onOther }: { sport: SportKey; onPick: (id: string) => void; onOther: (sport: SportKey, id: string) => void }) {
   const [q, setQ] = useState("");
   const [deb, setDeb] = useState("");
   useEffect(() => { const t = setTimeout(() => setDeb(q.trim()), 250); return () => clearTimeout(t); }, [q]);
@@ -147,18 +203,31 @@ function PlayerPicker({ sport, onPick }: { sport: SportKey; onPick: (id: string)
     enabled: deb.length >= 2,
     staleTime: 5 * 60_000,
   });
-  const hits = (data?.hits ?? []).filter((h: SearchHit) => h.kind === "player" && h.sport === sport).slice(0, 6);
+  const players = (data?.hits ?? []).filter((h: SearchHit) => h.kind === "player");
+  const hits = players.filter((h) => h.sport === sport).slice(0, 6);
+  // Found, but in another sport: say so and offer the switch. "No players found" was wrong when
+  // the player exists (an NFL player typed on the college tab).
+  const others = hits.length ? [] : players.filter((h) => h.sport !== sport && h.sport !== "ufc" && SPORTS.some((s) => s.key === h.sport)).slice(0, 3);
+  const label = (k: SportKey) => SPORTS.find((s) => s.key === k)?.label ?? k.toUpperCase();
+  const row = (h: SearchHit, onClick: () => void, sub: string) => (
+    <button key={`${h.sport}:${h.id}`} type="button" onClick={onClick} className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left active:bg-surface-2">
+      {h.image ? <img src={h.image} alt="" className="h-8 w-8 shrink-0 rounded-full bg-surface-2 object-cover" /> : <div className="h-8 w-8 shrink-0 rounded-full bg-surface-2" />}
+      <span className="min-w-0"><span className="block truncate text-xs font-semibold">{h.name}</span><span className="block truncate text-[10px] text-muted-foreground">{sub}</span></span>
+    </button>
+  );
   return (
     <div className="rounded-lg border border-dashed border-border bg-surface-1 p-2">
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player" className="w-full rounded-md border border-border bg-surface-2 px-2 py-1.5 text-[12px] outline-none focus:border-primary" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="search" className="w-full rounded-md border border-border bg-surface-2 px-2 py-2 text-base outline-none focus:border-primary" />
       <div className="mt-1 space-y-0.5">
-        {hits.map((h) => (
-          <button key={h.id} type="button" onClick={() => onPick(h.id)} className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-left active:bg-surface-2">
-            {h.image ? <img src={h.image} alt="" className="h-6 w-6 rounded-full bg-surface-2 object-cover" /> : <div className="h-6 w-6 rounded-full bg-surface-2" />}
-            <span className="min-w-0"><span className="block truncate text-[11px] font-semibold">{h.name}</span><span className="block truncate text-[9px] text-muted-foreground">{h.subtitle}</span></span>
-          </button>
-        ))}
-        {deb.length >= 2 && !isFetching && hits.length === 0 && <div className="px-1 py-1 text-[10px] text-muted-foreground">No players found.</div>}
+        {hits.map((h) => row(h, () => onPick(h.id), h.subtitle))}
+        {others.length > 0 && (
+          <>
+            <p className="px-1.5 pt-1 text-[10px] leading-snug text-muted-foreground">Not in {label(sport)}. Found in another sport: tap to compare there.</p>
+            {others.map((h) => row(h, () => onOther(h.sport, h.id), [label(h.sport), h.subtitle].filter(Boolean).join(" · ")))}
+          </>
+        )}
+        {deb.length >= 2 && isFetching && hits.length === 0 && others.length === 0 && <div className="px-1.5 py-1 text-[10px] text-muted-foreground">Searching…</div>}
+        {deb.length >= 2 && !isFetching && hits.length === 0 && others.length === 0 && <div className="px-1.5 py-1 text-[10px] text-muted-foreground">No players found. Try the last name on its own.</div>}
       </div>
     </div>
   );

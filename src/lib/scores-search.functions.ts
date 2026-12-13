@@ -33,8 +33,11 @@ export const searchScores = createServerFn({ method: "GET" })
     const { isSoccerCompetition } = await import("@/lib/soccer-competitions");
     const { espnJsonAny } = await import("@/lib/espn-http.server");
     const qs = `query=${encodeURIComponent(data.q)}&limit=40`;
+    // Our own player lists, matched without punctuation ("jamarr" finds Ja'Marr; the outside
+    // search only matches the name as spelled). Runs beside the outside search and goes first.
+    const own = ownPlayerHits(data.q).catch(() => [] as SearchHit[]);
     // site.web refuses requests from the published app's servers; plain host first.
-    const body = (await espnJsonAny([`https://site.api.espn.com/apis/search/v2?${qs}`, `https://site.web.api.espn.com/apis/search/v2?${qs}`])) as {
+    const body = (await espnJsonAny([`https://site.api.espn.com/apis/search/v2?${qs}`, `https://site.web.api.espn.com/apis/search/v2?${qs}`]).catch(() => null)) as {
       results?: Array<{ type?: string; contents?: Array<{ uid?: string; displayName?: string; subtitle?: string; defaultLeagueSlug?: string; image?: { default?: string; defaultDark?: string } }> }>;
     } | null;
     const hits: SearchHit[] = [];
@@ -57,8 +60,41 @@ export const searchScores = createServerFn({ method: "GET" })
         });
       }
     }
-    return { hits: hits.slice(0, 24) };
+    const mine = await own;
+    const seen = new Set(hits.map((h) => `${h.kind}:${h.sport}:${h.id}`));
+    const extra = mine.filter((h) => !seen.has(`${h.kind}:${h.sport}:${h.id}`));
+    // Ours first only when the outside search found no player at all; otherwise after its matches.
+    const merged = hits.some((h) => h.kind === "player") ? [...hits.slice(0, 24), ...extra] : [...extra, ...hits];
+    return { hits: merged.slice(0, 36) };
   });
+
+/** Players from our own tables whose name matches the typed letters, punctuation ignored. */
+async function ownPlayerHits(q: string): Promise<SearchHit[]> {
+  const { namePattern, nameRank } = await import("@/lib/name-search");
+  const pattern = namePattern(q);
+  if (!pattern) return [];
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const [nfl, daily] = await Promise.all([
+    db.from("nfl_players").select("espn_id, full_name, position, nfl_team, is_active").filter("full_name", "imatch", pattern).not("espn_id", "is", null).order("is_active", { ascending: false }).limit(12),
+    db.from("fantasy_players").select("id, full_name, sport, team_code, positions, headshot_url").filter("full_name", "imatch", pattern).in("sport", ["nba", "nhl", "mlb", "ncaaf"]).limit(16),
+  ]);
+  const out: SearchHit[] = [];
+  for (const p of nfl.data ?? []) {
+    out.push({
+      kind: "player", id: String(p.espn_id), sport: "nfl", competition: "", name: String(p.full_name),
+      subtitle: [p.position, p.nfl_team].filter(Boolean).join(" · "),
+      image: `https://a.espncdn.com/i/headshots/nfl/players/full/${p.espn_id}.png`,
+    });
+  }
+  for (const p of daily.data ?? []) {
+    out.push({
+      kind: "player", id: String(p.id), sport: p.sport as SportKey, competition: "", name: String(p.full_name),
+      subtitle: [((p.positions ?? []) as string[])[0], p.team_code].filter(Boolean).join(" · "),
+      image: String(p.headshot_url ?? ""),
+    });
+  }
+  return out.sort((a, b) => nameRank(a.name, q) - nameRank(b.name, q)).slice(0, 14);
+}
 
 const teamDirCache = new Map<string, { at: number; v: Promise<SearchHit[]> }>();
 const DIV_GROUP: Record<string, string> = { "": "80", fcs: "81", d2: "57", d3: "58" };
