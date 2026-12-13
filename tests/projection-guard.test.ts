@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backfieldSafetyNet, backfieldPlan, leadsGone, vacatedHandoff, ROOM_KEEP, REAL_WORK_CARRIES, type UnitMember } from "@/lib/projection-context";
+import { workBudget, backfieldSafetyNet, backfieldPlan, leadsGone, vacatedHandoff, ROOM_KEEP, REAL_WORK_CARRIES, type UnitMember } from "@/lib/projection-context";
 import { dropFlags, newFlags, roomFlags, seenFrom, type WatchPlayer } from "@/lib/projection-guard";
 
 const m = (id: string, carries: number, lost = 0, activeRecently = true, idle = false): UnitMember => ({ playerId: id, carries, targets: 0, lost, activeRecently, position: "RB", idle });
@@ -102,5 +102,33 @@ describe("projection watchdog", () => {
     expect(first.fresh).toHaveLength(1);
     expect(newFlags([flag], first.alerted, t0 + 3600_000).fresh).toHaveLength(0);
     expect(newFlags([flag], first.alerted, t0 + 13 * 3600_000).fresh).toHaveLength(1);
+  });
+});
+
+describe("the room can't be handed more work than it has (Lions, Dec 13, 2026)", () => {
+  // Gibbs out. The outside feed already moved his work: Vaki's line is 13 carries (he had been
+  // getting 5), Pacheco, just off IR, has a 12-carry line and no recent games, Saylors 2.
+  const lions = [m("gibbs", 20, 1), { ...m("vaki", 13), recent: 5 }, { ...m("pacheco", 12), recent: 0 }, { ...m("saylors", 2), recent: 2 }];
+  it("leaves only a little to add when this week's lines already hold the missing back's carries", () => {
+    // Room: 20 + 5 + 0 + 2 = 27 carries. With 10% slack 29.7; the lines already hold 27.
+    expect(workBudget(lions, "carries")).toBeCloseTo(2.7, 1);
+  });
+  it("still sees Gibbs as the lead (74% of the real room, not 42% of the inflated lines) and sizes the plan from the real room", () => {
+    expect([...leadsGone(lions)]).toEqual(["gibbs"]);
+    const plan = backfieldPlan(lions, [], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])!;
+    expect(plan.successorId).toBe("vaki");
+    expect(plan.carries.get("vaki")!).toBeLessThan(16); // was 20 (capped) off a 47-carry room
+    expect(plan.carries.get("vaki")!).toBeGreaterThanOrEqual(13);
+  });
+  it("leaves the whole job to add when the feed has NOT moved it (Dolphins: Wright still on his backup line)", () => {
+    const dolphins = [m("gordon", 11, 1), { ...m("wright", 6), recent: 5 }, { ...m("allen", 5), recent: 5 }, { ...m("washington", 3), recent: 3 }];
+    expect(workBudget(dolphins, "carries")).toBeGreaterThan(9);
+    expect([...leadsGone(dolphins)]).toEqual(["gordon"]);
+  });
+  it("is zero, never negative, when the lines are already over the room", () => {
+    expect(workBudget([m("lead", 18, 1), { ...m("b", 30), recent: 4 }], "carries")).toBe(0);
+  });
+  it("without recent-usage data it falls back to the lines (first weeks of a season)", () => {
+    expect(workBudget([m("lead", 15, 1), m("b", 6)], "carries")).toBeCloseTo((15 + 6) * 1.1 - 6, 5);
   });
 });

@@ -25,6 +25,7 @@ import {
   dormantBack,
   REAL_WORK_CARRIES,
   backfieldSafetyNet,
+  workBudget,
   topBackShare,
   handoffScale,
   backfieldPlan,
@@ -805,6 +806,9 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
           // Games he didn't finish are left out, so the game he got hurt in doesn't shrink the work he leaves behind.
           const recent = dropPartialGames(inputs.seasonObserved.get(m.id) ?? [], m.position).slice(-3);
           const avg = (k: string) => recent.reduce((n, w) => n + Number(w.stats[k] ?? 0), 0) / Math.max(1, recent.length);
+          const mine = new Map((inputs.seasonObserved.get(m.id) ?? []).map((w) => [w.week, w]));
+          const lastThree = weeks.slice(-3);
+          const teamAvg = (k: string) => (lastThree.length >= 2 ? lastThree.reduce((n, wk) => n + Number(mine.get(wk)?.stats[k] ?? 0), 0) / lastThree.length : null);
           const activeRecently = (inputs.seasonObserved.get(m.id) ?? []).some((w) => lastTwo.includes(w.week));
           // Tagged healthy but not really here (projection-context dormantBack): no workload, old or projected.
           const idle = dormantBack({ lost: raw, activeRecently, anchorPoints: m.anchorPoints, teamGames: weeks.length });
@@ -816,8 +820,10 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
             position: m.position,
             activeRecently,
             idle,
-            recentCarries: idle || !recent.length ? 0 : avg("rush_att"),
-            recentTargets: idle || !recent.length ? 0 : avg("rec_tgt"),
+            // What he has really been getting: the team's last three games, a zero for any he missed.
+            // (His own last three games would call a man just off IR a 15-carry back from September.)
+            recentCarries: idle ? 0 : teamAvg("rush_att") ?? (lineCarries > 0 ? lineCarries : avg("rush_att")),
+            recentTargets: idle ? 0 : teamAvg("rec_tgt") ?? (lineTargets > 0 ? lineTargets : avg("rec_tgt")),
           };
         });
     const rushUnit = unitFor(["RB"]).map((m) => ({ ...m, targets: 0, recent: m.recentCarries }));
@@ -844,10 +850,11 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
     const newlyOut = rushUnit.filter((m) => m.lost >= 0.5 && m.activeRecently && m.carries >= 1);
     if (newlyOut.length) {
       const counted = rushUnit.filter((m) => (m.activeRecently || m.lost < 0.5) && !m.idle);
-      const total = counted.reduce((n, m) => n + Math.max(0, m.carries), 0);
+      const load = (m: (typeof rushUnit)[number]) => Math.max(0, m.lost >= 0.5 ? m.carries : m.recent);
+      const total = counted.reduce((n, m) => n + load(m), 0);
       const who = (id: string) => names.get(id) || "a back";
-      const list = [...counted].sort((a, b) => b.carries - a.carries).filter((m) => m.carries >= 0.5).slice(0, 5)
-        .map((m) => `${who(m.playerId)} ${m.carries.toFixed(0)}${m.lost >= 0.5 ? " (out)" : ""}`).join(", ");
+      const list = [...counted].sort((a, b) => load(b) - load(a)).filter((m) => load(m) >= 0.5).slice(0, 5)
+        .map((m) => `${who(m.playerId)} ${load(m).toFixed(0)}${m.lost >= 0.5 ? " (out)" : ""}`).join(", ");
       const idle = rushUnit.filter((m) => m.idle).map((m) => who(m.playerId));
       const top = [...newlyOut].sort((a, b) => b.carries - a.carries)[0]!;
       const share = total > 0 ? Math.round((top.carries / total) * 100) : 0;
@@ -862,14 +869,20 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
         c.notes = [...(c.notes ?? []), line];
       }
     }
+    // The room can't be handed more work than it has (projection-context workBudget). Zero when
+    // this week's lines already hold the missing player's work, which is the usual case once the
+    // outside feed has caught up with the news. The next man up is served first.
+    const budget = { carries: workBudget(rushUnit, "carries"), targets: workBudget(recUnit, "targets") };
     for (const [mapIndex, map] of handoffs.entries()) {
-      for (const [playerId, h] of map) {
+      const ordered = [...map].sort(([a], [b]) => Number(plan?.successorId === b) - Number(plan?.successorId === a));
+      for (const [playerId, h] of ordered) {
         const row = rowById.get(playerId);
         const p = members.find((m) => m.id === playerId);
         if (!row || !p || row.points <= 0) continue;
         const damp = p.anchorPoints ? ANCHORED_HANDOFF : 1;
         const before = row.points;
         let stats = row.stats;
+        let held = false;
         const carries = Number(stats["rush_att"] ?? 0);
         const targets = Number(stats["rec_tgt"] ?? 0);
         // Extra work is capped at +60% of his own volume: a bigger role than that
@@ -885,20 +898,25 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
         const inPlan = leadGone && plan ? plan.carries.get(playerId) : undefined;
         if (mapIndex === 0 && h.carries > 0 && carries > 0.5) {
           const scale = handoffScale({ line: carries, recent: recentOf(playerId, "rush_att"), extra: h.carries, damp, leadGone, kind: "carries" });
-          if (inPlan != null) {
-            // The carries this back should expect, never fewer than the plain hand-off gives; the
-            // extra ones are valued at the job's rate, not his mop-up rate (inheritWork).
-            const target = Math.min(20, Math.max(carries * scale, inPlan));
-            stats = inheritWork(stats, "rush_att", target, leadRates?.rush ?? null);
-          } else stats = scaleStats(stats, scale, RUSH_PREFIX);
+          // The carries this back should expect, never fewer than the plain hand-off gives.
+          const want = inPlan != null ? Math.min(20, Math.max(carries * scale, inPlan)) : carries * scale;
+          const grant = Math.min(Math.max(0, want - carries), budget.carries);
+          budget.carries -= grant;
+          held = held || want - carries - grant > 0.5;
+          const target = carries + grant;
+          // In the plan, the extra ones are valued at the job's rate, not his mop-up rate (inheritWork).
+          if (grant > 0.05) stats = inPlan != null ? inheritWork(stats, "rush_att", target, leadRates?.rush ?? null) : scaleStats(stats, target / carries, RUSH_PREFIX);
         }
         if (mapIndex === 1 && h.targets > 0 && targets > 0.5) {
           const scale = handoffScale({ line: targets, recent: recentOf(playerId, "rec_tgt"), extra: h.targets, damp, leadGone, kind: "targets" });
-          if (plan && leadGone && plan.successorId === playerId) {
-            // The next man also takes most of the lead's passing-game role, by the same blueprint.
-            const target = Math.min(7, Math.max(targets * scale, targets + leadTargets * plan.topShare * SUCCESSOR_KEEP));
-            stats = inheritWork(stats, "rec_tgt", target, leadRates?.rec ?? null);
-          } else stats = scaleStats(stats, scale, REC_PREFIX);
+          // The next man also takes most of the lead's passing-game role, by the same blueprint.
+          const successor = Boolean(plan && leadGone && plan.successorId === playerId);
+          const want = successor ? Math.min(7, Math.max(targets * scale, targets + leadTargets * plan!.topShare * SUCCESSOR_KEEP)) : targets * scale;
+          const grant = Math.min(Math.max(0, want - targets), budget.targets);
+          budget.targets -= grant;
+          held = held || want - targets - grant > 0.5;
+          const target = targets + grant;
+          if (grant > 0.05) stats = successor ? inheritWork(stats, "rec_tgt", target, leadRates?.rec ?? null) : scaleStats(stats, target / targets, REC_PREFIX);
         }
         const oldNeutral = neutralPoints(row.stats, row.position);
         if (inPlan != null && leadLevel > 0) {
@@ -907,10 +925,13 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
         }
         const lift = oldNeutral > 0 ? neutralPoints(stats, row.position) / oldNeutral : 1;
         const next = Math.round(before * lift * 100) / 100;
+        const c = row.contributions as unknown as Record<string, number> & { notes: string[]; total: number };
+        const absent = [...h.from].sort((a, b) => b.carries + b.targets - (a.carries + a.targets))[0];
+        const heldNote = `His number already includes most of ${absent ? names.get(absent.playerId) ?? "a teammate" : "a teammate"}'s ${mapIndex === 0 ? "carries" : "targets"} (the outside projection moved them), so little or none was added on top`;
+        if (held && !(c.notes ?? []).includes(heldNote)) c.notes = [...(c.notes ?? []), heldNote];
         if (next - before < 0.1) continue;
         row.stats = stats;
         row.points = next;
-        const c = row.contributions as unknown as Record<string, number> & { notes: string[]; total: number };
         c["handoff"] = Math.round(((c["handoff"] ?? 0) + next - before) * 100) / 100;
         c.total = next;
         const top = [...h.from].sort((a, b) => b.carries + b.targets - (a.carries + a.targets))[0];

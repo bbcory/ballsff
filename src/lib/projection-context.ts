@@ -231,17 +231,42 @@ export const LEAD_MIN_CARRIES = 8;
  * already gives a committee's next man less. The share floor only keeps out a room with no lead at all.
  */
 export const LEAD_MIN_SHARE = 0.3;
+/**
+ * How much of the room a back really accounts for. An out back: his healthy workload. A back who
+ * is playing: what he has actually been getting in the team's recent games, NOT this week's line.
+ * Dec 13, 2026 (Cory: Lions with Gibbs out, Sione Vaki projected 24.5 and Isiah Pacheco 15.1): the
+ * outside feed had already moved Gibbs's work onto their lines (13 and 12 carries), and the step
+ * then counted those lines as the room's normal work: a 47-carry backfield for a team that runs
+ * about 27 times, with Gibbs's job handed out a second time on top.
+ */
+const roomLoad = (m: UnitMember, kind: "carries" | "targets" = "carries") => Math.max(0, m.lost >= 0.5 ? m[kind] : (m.recent ?? m[kind]));
+
+/**
+ * Extra work that may still be handed out in a room this week. The room has what it has: the
+ * out players' work plus what the others have really been getting (with ROOM_SLACK on top).
+ * Whatever this week's lines already hold of that has been handed out already, by the outside
+ * feed. When the lines already add up to the room, the answer is zero and nothing more is added.
+ */
+export const ROOM_SLACK = 1.1;
+export function workBudget(unit: UnitMember[], kind: "carries" | "targets"): number {
+  const out = unit.filter((m) => m.lost >= 0.5 && m.activeRecently);
+  const healthy = unit.filter((m) => m.lost < 0.5 && !m.idle);
+  const usual = [...out, ...healthy].reduce((n, m) => n + roomLoad(m, kind), 0);
+  const lines = healthy.reduce((n, m) => n + Math.max(0, m[kind]), 0);
+  return Math.max(0, usual * ROOM_SLACK - lines);
+}
+
 export function leadsGone(rushUnit: UnitMember[]): Set<string> {
   // The backfield as it has been lately. A back who was already gone (on IR since September, say)
   // still carries his old workload in this list, and counting it made the current lead look like a
   // committee back: with De'Von Achane's September carries in the total, Ollie Gordon fell under the
   // 45% line and the rule never fired (Dec 12, 2026).
   const playing = rushUnit.filter((m) => m.activeRecently || m.lost < 0.5);
-  const total = playing.reduce((n, m) => n + Math.max(0, m.carries), 0);
+  const total = playing.reduce((n, m) => n + roomLoad(m), 0);
   const out = new Set<string>();
   if (total <= 0) return out;
   for (const m of rushUnit)
-    if (m.lost >= 0.5 && m.activeRecently && m.carries >= LEAD_MIN_CARRIES && m.carries / total >= LEAD_MIN_SHARE && playing.every((o) => o.carries <= m.carries)) out.add(m.playerId);
+    if (m.lost >= 0.5 && m.activeRecently && m.carries >= LEAD_MIN_CARRIES && m.carries / total >= LEAD_MIN_SHARE && playing.every((o) => roomLoad(o) <= m.carries)) out.add(m.playerId);
   return out;
 }
 
@@ -310,7 +335,8 @@ export function backfieldPlan(rushUnit: UnitMember[], games: UsageGame[], teamWe
   const listed = depth.map((id) => playing.find((m) => m.playerId === id)).find((m): m is UnitMember => Boolean(m));
   const useDepth = Boolean(listed && listed.carries >= busiest.carries * 0.5);
   const successor = useDepth ? listed! : busiest;
-  const pool = (lead.carries + playing.reduce((n, m) => n + Math.max(0, m.carries), 0)) * (1 - BACKFIELD_LEAK);
+  // The room's real work (roomLoad), not this week's lines, which may already hold the lead's carries.
+  const pool = (lead.carries + playing.reduce((n, m) => n + roomLoad(m), 0)) * (1 - BACKFIELD_LEAK);
   const { share } = topBackShare(games, teamWeeks, new Set(rushUnit.map((m) => m.playerId)));
   // Never less than he'd keep of his own work plus the ordinary split; never the whole room.
   const top = Math.min(pool * 0.85, Math.max(successor.carries, pool * share * SUCCESSOR_KEEP));
