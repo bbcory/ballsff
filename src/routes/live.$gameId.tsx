@@ -57,6 +57,7 @@ import { IfPredict } from "@/components/predict/predict-gate";
 import { useWatchGame } from "@/lib/game-presence";
 import { GamePager } from "@/components/live/game-pager";
 import { maskHidden, useHiddenGames } from "@/lib/hidden-games";
+import { ownersForPlay } from "@/lib/live-owners";
 import { useDesignMode } from "@/components/design-mode";
 import { GameHeader } from "@/components/live/game-header";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
@@ -965,7 +966,7 @@ function GameCenterPage() {
                            competition={activeCompetition}
                            review={reviews.get(play.sequence)}
                            compact={v2}
-                           owners={v2 && play.athleteId ? owners[play.athleteId] : undefined}
+                           owners={v2 && play.athleteId ? ownersForPlay(owners[play.athleteId], play.team) : undefined}
                          />
                          </FeedItem>
                          );})}

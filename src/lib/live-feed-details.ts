@@ -1,4 +1,5 @@
 import { isHoops, type SportKey } from "./sports-config";
+import { readFootballPlay } from "./football-play";
 import type { LivePlay } from "@/components/live/play-row";
 
 type AthleteTable = { team: string; title: string; rows: Array<{ athleteId: string; name: string; detail?: string }> };
@@ -11,7 +12,8 @@ const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 export function footballPlayAthletes(sport: SportKey, play: LivePlay, tables: AthleteTable[]): PlayAthlete[] {
   if (sport !== "nfl" && sport !== "ncaaf") return [];
   const text = play.text.replace(/^\([^)]*\)\s*/, "");
-  const penalty = /penalt/i.test(play.playType + text);
+  // Only when the penalty IS the play: a declined flag after a catch still shows the catch's players.
+  const penalty = readFootballPlay(play).penaltyOnly;
   const candidates = tables.flatMap(table => table.rows.map(row => ({ ...row, team: table.team, category: table.title })));
   const match = (snippet: string, role: string, ownTeam: boolean) => {
     const needle = normalize(snippet);

@@ -7,6 +7,7 @@
  * longer the play), field goals and two-point tries a slim strip, and
  * takeaways a red banner of their own (turnoverBanner).
  */
+import { playBody } from "./football-play";
 import { isBaseball, isHoops, type SportKey } from "./sports-config";
 
 export interface BannerPlay {
@@ -70,7 +71,8 @@ function touchdown(play: BannerPlay, points: number): ScoreBanner {
  */
 export function turnoverBanner(sport: SportKey, play: BannerPlay): TurnoverBanner | null {
   if (!FOOTBALL.has(sport)) return null;
-  const words = `${play.playType} ${play.text}`;
+  // Named from the final ruling with formation notes out: "(Punt formation)" on a fake is not a punt.
+  const words = `${play.playType} ${playBody(play.text)}`;
   if (/touchdown|no play|nullified/i.test(words)) return null;
   const picked = /intercept/i.test(words) && (play.isTurnover === true || /intercept/i.test(play.playType));
   if (picked) {
@@ -86,7 +88,7 @@ export function turnoverBanner(sport: SportKey, play: BannerPlay): TurnoverBanne
 
 export function scoreBanner(sport: SportKey, play: BannerPlay): ScoreBanner | null {
   if (!play.isScoring || isHoops(sport) || sport === "ufc") return null;
-  const words = `${play.playType} ${play.text}`.toLowerCase();
+  const words = `${play.playType} ${FOOTBALL.has(sport) ? playBody(play.text) : play.text}`.toLowerCase();
   const sv = typeof play.scoreValue === "number" && play.scoreValue > 0 ? play.scoreValue : null;
 
   if (FOOTBALL.has(sport)) {
@@ -109,7 +111,8 @@ export function scoreBanner(sport: SportKey, play: BannerPlay): ScoreBanner | nu
 
   if (sport === "soccer") {
     if (/own goal/.test(words)) return { label: "Own goal", points: null, tone: "major", ...PLAIN };
-    if (/penalty/.test(words)) return { label: "Penalty goal", points: null, tone: "major", ...PLAIN };
+    // "from the centre of the penalty area" is where the shot came from, not a penalty kick.
+    if (/converts the penalty|penalty (?:kick|goal|scored)|from the penalty spot|\(penalty\)|penalty - scored/.test(words)) return { label: "Penalty goal", points: null, tone: "major", ...PLAIN };
     return { label: "Goal", points: null, tone: "major", ...PLAIN };
   }
 
@@ -129,7 +132,7 @@ export function scoreBanner(sport: SportKey, play: BannerPlay): ScoreBanner | nu
  * "Touchdown" twice.
  */
 export function touchdownHeadline(play: Pick<BannerPlay, "text" | "playType">) {
-  const all = `${play.playType} ${play.text}`;
+  const all = `${play.playType} ${playBody(play.text)}`;
   const yards = touchdownYards(play.text);
   const lead = yards ? `${yards}-yd ` : "";
   if (/interception return|intercept/i.test(all)) return `${lead}interception return TD`;
