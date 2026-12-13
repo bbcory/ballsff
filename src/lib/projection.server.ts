@@ -6,6 +6,7 @@
  * the older cached-feed behaviour untouched.
  */
 
+import { dropFlags, newFlags, roomFlags, seenFrom, type WatchFlag, type WatchPlayer, type WatchRoom, type WatchSeen } from "./projection-watch";
 import { pagedQuery } from "@/lib/paged-read";
 import { GRADE_POSITIONS, getGradeTable } from "./matchup-grade.server";
 import {
@@ -23,6 +24,8 @@ import {
   leadsGone,
   dormantBack,
   REAL_WORK_CARRIES,
+  backfieldSafetyNet,
+  topBackShare,
   handoffScale,
   backfieldPlan,
   inheritWork,
@@ -765,7 +768,7 @@ const ANCHORED_HANDOFF = 0.75;
  * actually absorbed that work for this team. Carries move among RBs (and the
  * QB, if he runs); targets move among all pass catchers.
  */
-export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: Map<string, string>, opts: { leadOnly?: boolean } = {}): number {
+export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: Map<string, string>, opts: { leadOnly?: boolean; rooms?: WatchRoom[] | undefined } = {}): number {
   const rowById = new Map(rows.map((r) => [r.playerId, r]));
   const byTeam = new Map<string, WeekInputs["players"]>();
   for (const p of inputs.players) {
@@ -923,6 +926,47 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
         touched += 1;
       }
     }
+    // The safety net (projection-context backfieldSafetyNet): whatever the steps above did or didn't
+    // do, a newly-out back's carries have to show up on the backs who are playing.
+    const carriesNow = new Map(rushUnit.map((m) => [m.playerId, Number(rowById.get(m.playerId)?.stats["rush_att"] ?? 0)]));
+    const roomShare = plan?.topShare ?? topBackShare(games, weeks, new Set(rushUnit.map((m) => m.playerId))).share;
+    const net = backfieldSafetyNet(rushUnit, carriesNow, roomShare);
+    if (net) {
+      const outTop = rushUnit.filter((m) => m.lost >= 0.5 && m.activeRecently).sort((a, b) => b.carries - a.carries)[0];
+      const outRates = outTop ? seasonRates(dropPartialGames(inputs.seasonObserved.get(outTop.playerId) ?? [], "RB").map((w) => w.stats), "rush_att") : null;
+      for (const [playerId, target] of net) {
+        const row = rowById.get(playerId);
+        if (!row || row.points <= 0) continue;
+        const had = Number(row.stats["rush_att"] ?? 0);
+        const stats = inheritWork(row.stats, "rush_att", target, outRates);
+        const oldNeutral = neutralPoints(row.stats, row.position);
+        const lift = oldNeutral > 0 ? neutralPoints(stats, row.position) / oldNeutral : 1;
+        const before = row.points;
+        const next = Math.round(before * lift * 100) / 100;
+        if (next - before < 0.1) continue;
+        row.stats = stats;
+        row.points = next;
+        const c = row.contributions as unknown as Record<string, number> & { notes: string[]; total: number };
+        c["handoff"] = Math.round(((c["handoff"] ?? 0) + next - before) * 100) / 100;
+        c.total = next;
+        c.notes = [...(c.notes ?? []), `+${(next - before).toFixed(1)} carries check: with ${outTop ? names.get(outTop.playerId) || "a back" : "a back"} out, this backfield was projected short of its usual work, so about ${Math.round(target)} carries, up from ${Math.round(had)}`];
+        carriesNow.set(playerId, target);
+        touched += 1;
+      }
+    }
+    // The finished room, for the watchdog (projection-watch.ts).
+    if (opts.rooms && rushUnit.some((m) => m.carries >= 1))
+      opts.rooms.push({
+        team,
+        backs: rushUnit.map((m) => ({
+          name: names.get(m.playerId) || "A back",
+          usual: m.carries,
+          lost: m.lost,
+          activeRecently: m.activeRecently,
+          idle: Boolean(m.idle),
+          projected: Number(rowById.get(m.playerId)?.stats["rush_att"] ?? 0),
+        })),
+      });
   }
   return touched;
 }
@@ -1259,7 +1303,7 @@ async function runModel(
   season: number,
   dataWeek: number,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  memo: { rates?: Promise<any> },
+  memo: { rates?: Promise<any>; rooms?: WatchRoom[] | undefined },
 ): Promise<ProjectedRow[]> {
   const db = await admin();
   const projected = projectFromInputs(inputs, params, { style: flags.style, layers: flags });
@@ -1306,7 +1350,7 @@ async function runModel(
       const { data } = await db.from("nfl_players").select("id, full_name").in("id", hurt.slice(i, i + 300));
       for (const r of data ?? []) names.set(r.id, r.full_name ?? "");
     }
-    applyHandoffs(inputs, projected, names, { leadOnly: !flags.handoff });
+    applyHandoffs(inputs, projected, names, { leadOnly: !flags.handoff, rooms: memo.rooms });
     if (flags.qb) {
       const qbs = inputs.players.filter((p) => p.position === "QB").map((p) => p.id);
       for (let i = 0; i < qbs.length; i += 300) {
@@ -1365,8 +1409,11 @@ async function rebuildCore(
   const dataWeek = opts.asOf && opts.asOf < week ? opts.asOf : week;
   const [inputs, params] = await Promise.all([gatherWeekInputs(season, week, undefined, opts.asOf, opts.ahead ?? 0), loadParams(season, week)]);
   const flags = await loadFactorFlags();
-  const memo: Parameters<typeof runModel>[5] = {};
+  const memo: Parameters<typeof runModel>[5] = { rooms: [] };
   const projected = await runModel(inputs, params, flags, season, dataWeek, memo);
+  // Only the real run feeds the watchdog; the shadow runs below reuse memo for its cached rates.
+  const rooms = memo.rooms ?? [];
+  memo.rooms = undefined;
 
   if (opts.write === false) {
     return {
@@ -1409,6 +1456,12 @@ async function rebuildCore(
     await db
       .from("player_projections_app")
       .upsert(writable.slice(i, i + 500) as never, { onConflict: "player_id,season,week" });
+  }
+
+  // Watchdog (projection-watch.ts): read the finished numbers for anything broken, whatever broke it.
+  // Never fails a rebuild; weeks further ahead are skipped (their tags are faded on purpose).
+  if (!opts.ahead && !opts.asOf) {
+    await runProjectionWatch(season, week, rooms, projected.filter((r) => !(started.has(r.team) && frozen.has(r.playerId))), inputs).catch((err) => console.error("[projections] watchdog skipped", err));
   }
 
   // The shadow: the same run with the outside weekly number switched off, saved beside the real
@@ -1506,6 +1559,47 @@ export async function leagueUsesAppProjections(leagueId: string | null): Promise
   return (data?.projection_source ?? "app") !== "feed";
 }
 
+const WATCH_KEY = "projection_watch";
+export interface ProjectionWatchReport { at: string; version: string; flags: WatchFlag[] }
+type WatchStore = { weeks?: Record<string, ProjectionWatchReport & { seen: Record<string, WatchSeen> }>; alerted?: Record<string, string> };
+
+/** After a rebuild: flag broken-looking results, keep them for the admin panel, push the admin about new ones. */
+async function runProjectionWatch(season: number, week: number, rooms: WatchRoom[], rows: ProjectedRow[], inputs: WeekInputs) {
+  const db = await admin();
+  const key = `${season}:${week}`;
+  const { data } = await db.from("site_settings").select("value").eq("key", WATCH_KEY).maybeSingle();
+  const store = ((data?.value ?? {}) as WatchStore) ?? {};
+  const byId = new Map(inputs.players.map((p) => [p.id, p]));
+  const now: WatchPlayer[] = rows
+    .filter((r) => ["QB", "RB", "WR", "TE"].includes(r.position))
+    .map((r) => ({ id: r.playerId, name: "", position: r.position, team: r.team, points: r.points, anchor: byId.get(r.playerId)?.anchorPoints ?? null, tag: byId.get(r.playerId)?.injuryStatus ?? "" }));
+  const drops = dropFlags(now, store.weeks?.[key]?.seen ?? {});
+  // Names for the few players flagged (ids only until here).
+  const dropIds = drops.map((f) => f.key.split(":")[1]!).filter(Boolean);
+  if (dropIds.length) {
+    const { data: named } = await db.from("nfl_players").select("id, full_name").in("id", dropIds);
+    const nameOf = new Map(((named ?? []) as Array<{ id: string; full_name: string | null }>).map((r) => [r.id, r.full_name ?? "A player"]));
+    for (const f of drops) f.text = `${nameOf.get(f.key.split(":")[1]!) ?? "A player"}${f.text}`;
+  }
+  const flags = [...roomFlags(rooms), ...drops];
+  const { fresh, alerted } = newFlags(flags, store.alerted ?? {}, Date.now());
+  // Keep this week and the next only.
+  const weeks = Object.fromEntries(Object.entries(store.weeks ?? {}).filter(([k]) => k === `${season}:${week - 1}` || k === `${season}:${week + 1}`));
+  weeks[key] = { at: new Date().toISOString(), version: PROJECTION_MODEL_VERSION, flags, seen: seenFrom(now) };
+  await db.from("site_settings").upsert({ key: WATCH_KEY, value: { weeks, alerted } as never, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  if (fresh.length) {
+    const { adminIds } = await import("./admin-alerts.server");
+    const { notify } = await import("./notify.server");
+    const to = await adminIds();
+    if (to.length)
+      await notify(to, "league_announcements", {
+        title: fresh.length === 1 ? "Projection check: 1 thing looks off" : `Projection check: ${fresh.length} things look off`,
+        body: fresh.slice(0, 3).map((f) => f.text).join(" ") + (fresh.length > 3 ? ` And ${fresh.length - 3} more in Admin.` : ""),
+        path: "/admin",
+      }).catch((e) => console.error("[projections] watchdog alert failed", e));
+  }
+}
+
 export interface ModelHealth {
   season: number;
   week: number;
@@ -1515,12 +1609,14 @@ export interface ModelHealth {
   withWeather: number;
   usageWeeks: number;
   lastBuiltAt: string | null;
+  /** The watchdog's read of the last build of this week (null before the first one). */
+  watch: ProjectionWatchReport | null;
 }
 
 /** Owner-facing snapshot of what the engine currently has to work with. */
 export async function projectionHealth(season: number, week: number): Promise<ModelHealth> {
   const db = await admin();
-  const [projected, odds, weather, usage, latest] = await Promise.all([
+  const [projected, odds, weather, usage, latest, watchRow] = await Promise.all([
     db.from("player_projections_app").select("player_id", { count: "exact", head: true }).eq("season", season).eq("week", week),
     db.from("game_odds").select("home_team", { count: "exact", head: true }).eq("season", season).eq("week", week),
     db.from("game_weather").select("home_team", { count: "exact", head: true }).eq("season", season).eq("week", week),
@@ -1533,11 +1629,14 @@ export async function projectionHealth(season: number, week: number): Promise<Mo
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    db.from("site_settings").select("value").eq("key", WATCH_KEY).maybeSingle(),
   ]);
+  const seenWatch = ((watchRow.data?.value ?? {}) as WatchStore).weeks?.[`${season}:${week}`];
 
   return {
     season,
     week,
+    watch: seenWatch ? { at: seenWatch.at, version: seenWatch.version, flags: seenWatch.flags } : null,
     modelVersion: PROJECTION_MODEL_VERSION,
     projectedPlayers: projected.count ?? 0,
     withOdds: odds.count ?? 0,

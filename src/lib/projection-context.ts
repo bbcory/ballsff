@@ -663,3 +663,45 @@ export function roleChanged(anchor: number | null | undefined, seasonRate: numbe
   return anchor / seasonRate >= ROLE_CHANGE_RATIO || seasonRate / anchor >= ROLE_CHANGE_RATIO;
 }
 
+
+/**
+ * The safety net under the whole next-man-up step (Dec 13, 2026; Cory: "we need to ensure something
+ * like this NEVER happens again"). Jaylen Wright sat at a backup's number three separate times in two
+ * days, each for a different reason upstream (an IR back's old carries in the total, a 45% line missed
+ * by a point, a switch that turned ordinary hand-offs off). Rules upstream will change again. This
+ * check does not care WHY the work went missing. It only looks at the result:
+ *
+ *   when a back with real work is newly out, the backs who are playing must be projected for at
+ *   least ROOM_KEEP of the room's usual carries, and the busiest of them for at least a top back's
+ *   share of it (the team's own share, NET_TOP_KEEP of it).
+ *
+ * `projected` is each playing back's carries AFTER every other step. Returns the carries to raise
+ * each back to (never lowers anyone), or null when the room already adds up.
+ */
+export const ROOM_KEEP = 0.85;
+export const NET_TOP_KEEP = 0.8;
+export const NET_MAX_CARRIES = 20;
+export function backfieldSafetyNet(rushUnit: UnitMember[], projected: Map<string, number>, share: number): Map<string, number> | null {
+  const out = rushUnit.filter((m) => m.lost >= 0.5 && m.activeRecently && m.carries >= REAL_WORK_CARRIES);
+  if (!out.length) return null;
+  const healthy = rushUnit.filter((m) => m.lost < 0.5 && !m.idle);
+  const playing = healthy.filter((m) => (projected.get(m.playerId) ?? 0) > 0.5);
+  if (!playing.length) return null;
+  const usual = [...out, ...healthy].reduce((n, m) => n + Math.max(0, m.carries), 0);
+  const target = new Map(playing.map((m) => [m.playerId, projected.get(m.playerId) ?? 0]));
+  const top = [...playing].sort((a, b) => (projected.get(b.playerId) ?? 0) - (projected.get(a.playerId) ?? 0) || b.carries - a.carries)[0]!;
+  const topFloor = Math.min(NET_MAX_CARRIES, usual * Math.min(0.8, Math.max(0.35, share)) * NET_TOP_KEEP);
+  if ((target.get(top.playerId) ?? 0) < topFloor) target.set(top.playerId, topFloor);
+  // Whatever is still missing is shared in proportion; a back at a full workload passes his part on.
+  for (let pass = 0; pass < 6; pass += 1) {
+    const total = [...target.values()].reduce((n, v) => n + v, 0);
+    const short = usual * ROOM_KEEP - total;
+    const open = [...target].filter(([, v]) => v < NET_MAX_CARRIES);
+    const openTotal = open.reduce((n, [, v]) => n + v, 0);
+    if (short <= 0.01 || !open.length || openTotal <= 0) break;
+    for (const [id, v] of open) target.set(id, Math.min(NET_MAX_CARRIES, v + (short * v) / openTotal));
+  }
+  const raised = new Map<string, number>();
+  for (const [id, v] of target) if (v - (projected.get(id) ?? 0) >= 0.05) raised.set(id, Math.round(v * 100) / 100);
+  return raised.size ? raised : null;
+}

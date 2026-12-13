@@ -95,6 +95,23 @@ export function ProjectionEnginePanel() {
         <LoadingLine className="text-sm text-muted-foreground">Loading…</LoadingLine>
       )}
 
+      {data && (
+        <div className={`rounded-lg border p-3 text-[12px] ${data.watch?.flags.length ? "border-destructive/50 bg-destructive/10" : "border-border bg-surface-2"}`}>
+          <p className="font-semibold">
+            {!data.watch ? "Projection check: runs on the next rebuild" : data.watch.flags.length === 0 ? "Projection check: nothing looks off" : `Projection check: ${data.watch.flags.length} to look at`}
+          </p>
+          {data.watch && data.watch.flags.length > 0 && (
+            <ul className="mt-1 space-y-1 text-foreground">
+              {data.watch.flags.map((f) => <li key={f.key} className="leading-snug">• {f.text}</li>)}
+            </ul>
+          )}
+          <p className="mt-1 text-muted-foreground">
+            Checked after every rebuild: an out back's carries going to nobody, a busy backfield with no lead back, and any player who fell hard with the same injury tag and the same outside number.
+            {data.watch ? ` Last checked ${new Date(data.watch.at).toLocaleString()}.` : ""}
+          </p>
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={busy} onClick={() => run(true)}>
           <RefreshCw className="mr-1 h-3.5 w-3.5" /> Refresh inputs & rebuild
