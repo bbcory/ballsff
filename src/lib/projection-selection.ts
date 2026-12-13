@@ -64,3 +64,21 @@ export function labProjectionRules(scoring: { rec: number; tePrem: number; passT
     ...DEFAULT_SCORING, preset: "custom", rec: scoring.rec, rec_te_bonus: scoring.tePrem, pass_td: scoring.passTd,
   };
 }
+/**
+ * A saved row of OUR model, in a league's scoring (Dec 13, 2026). Screens that look back at a
+ * week (trade grades, draft review, season awards) read the outside feed's projection for it,
+ * while My Team and the matchup showed ours, so a review could call a player a 3-point guy in a
+ * week the app had him at 10. With the league's full rules the stat line is scored; with only a
+ * preset column, PPR points are converted by receptions.
+ */
+export function savedProjectionPoints(row: { points_ppr?: number | null; stats_json?: unknown }, position: string, col: "proj_ppr" | "proj_half_ppr" | "proj_std", scoring?: ScoringRules): number {
+  const line = row.stats_json && typeof row.stats_json === "object" ? (row.stats_json as StatLine) : null;
+  if (scoring && line && Object.keys(line).length) {
+    const v = scoreProjection(line, position, scoring);
+    if (Number.isFinite(v)) return Math.round(v * 100) / 100;
+  }
+  const ppr = Number(row.points_ppr ?? 0);
+  const rec = Number((line as Record<string, unknown> | null)?.["rec"] ?? 0) || 0;
+  const v = col === "proj_std" ? ppr - rec : col === "proj_half_ppr" ? ppr - rec / 2 : ppr;
+  return Math.round(Math.max(0, v) * 100) / 100;
+}

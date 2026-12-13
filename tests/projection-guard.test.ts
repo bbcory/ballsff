@@ -72,6 +72,18 @@ describe("projection watchdog", () => {
     expect(roomFlags([{ team: "MIA", backs: [back("Gordon", 11, 0, 1), back("Wright", 6, 13.2), back("Allen", 5, 5.8), back("Washington", 3, 3.5)] }])).toEqual([]);
     expect(roomFlags([{ team: "DET", backs: [back("A", 14, 13.5), back("B", 11, 10.8)] }])).toEqual([]);
   });
+  it("sizes the room from what backs have really been getting, so a bump the outside feed already made is not asked for twice", () => {
+    // The feed already has Wright at 14 carries this week. His line says 14, his recent games say 5.
+    const unit = [m("gordon", 11, 1), { ...m("wright", 14), recent: 5 }, { ...m("allen", 6), recent: 5 }, { ...m("washington", 3), recent: 3 }];
+    expect(backfieldSafetyNet(unit, new Map([["wright", 14], ["allen", 6], ["washington", 3]]), 0.62)).toBeNull();
+  });
+  it("flags a passing game whose missing targets went nowhere, and is quiet when they were handed on", () => {
+    const pc = (name: string, usual: number, projected: number, lost = 0) => back(name, usual, projected, lost);
+    const lost = roomFlags([{ team: "CIN", kind: "targets", backs: [pc("WR1", 10, 0, 1), pc("WR2", 7, 7), pc("TE", 5, 5), pc("RB", 3, 3)] }]);
+    expect(lost.map((f) => f.kind)).toEqual(["targets-lost"]);
+    expect(roomFlags([{ team: "CIN", kind: "targets", backs: [pc("WR1", 10, 0, 1), pc("WR2", 7, 10.5), pc("TE", 5, 7), pc("RB", 3, 4)] }])).toEqual([]);
+    expect(roomFlags([{ team: "CIN", kind: "targets", backs: [pc("WR5", 2, 0, 1), pc("WR2", 7, 5), pc("TE", 5, 4)] }])).toEqual([]);
+  });
   it("flags a busy room with no back projected for a starter's load", () => {
     const flags = roomFlags([{ team: "XYZ", backs: [back("A", 12, 5), back("B", 8, 6)] }]);
     expect(flags.map((f) => f.kind)).toEqual(["no-lead"]);

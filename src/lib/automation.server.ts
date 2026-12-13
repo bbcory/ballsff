@@ -98,6 +98,11 @@ export async function runProjectionWatch() {
 
   const ids = drops.map((d) => d.id);
   const leagues = new Set((await activeNflLeagues()).map((l) => l.id));
+  // Leagues set to the outside feed don't show our number, so a drop in ours isn't their news (Dec 13, 2026).
+  if (leagues.size) {
+    const { data: feedLeagues } = await db.from("league_settings").select("league_id").eq("projection_source", "feed").in("league_id", [...leagues].slice(0, 1000));
+    for (const l of feedLeagues ?? []) leagues.delete(l.league_id as string);
+  }
   const [{ data: spots }, { data: names }] = await Promise.all([
     db.from("roster_spots").select("player_id, league_id, team_id").in("player_id", ids),
     db.from("nfl_players").select("id, full_name").in("id", ids),
@@ -115,7 +120,7 @@ export async function runProjectionWatch() {
     const users = [...new Set<string>((spots ?? []).filter((s) => s.player_id === d.id && leagues.has(s.league_id)).map((s) => ownerOf.get(s.team_id)).filter((u): u is string => Boolean(u)))];
     if (!users.length) continue;
     const name = nameOf.get(d.id) ?? "A player on your roster";
-    entries.push({ users, item: { title: `${name}'s projection fell ${d.pct}%`, body: `His Week ${week} outlook dropped since the week opened — likely a role or depth chart change. Check your lineup before kickoff.`, path: "/lineup" } });
+    entries.push({ users, item: { title: `${name}'s projection fell ${d.pct}%`, body: `His Week ${week} projection is down from ${d.before} to ${d.after} in PPR scoring since the week opened. Likely a role or depth chart change. Check your lineup before kickoff.`, path: "/lineup" } });
   }
   if (!entries.length) return { season, week, players: now.size, drops: drops.length, sent: 0 };
   const res = await notifyDigest("player_news", entries, "Projection drops");

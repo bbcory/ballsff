@@ -68,12 +68,16 @@ async function byeWeeks(season: number) {
  * grades match the points the league actually played with; the preset column
  * is only the fallback when a row has no stat line.
  */
-export async function loadFacts(ids: string[], season: number, cols: { pts: PtsCol; proj: ProjCol }, scoring?: import("./league-settings").ScoringRules) {
+export async function loadFacts(ids: string[], season: number, cols: { pts: PtsCol; proj: ProjCol }, scoring?: import("./league-settings").ScoringRules, opts: { leagueId?: string | undefined } = {}) {
   const db = await admin();
   const facts = new Map<string, RetroPlayerFacts>();
   if (!ids.length) return facts;
   const bye = await byeWeeks(season);
   const { scoreProjection, scoreStatLine } = await import("./scoring");
+  // Our own saved projection wins over the outside feed for any week we have one, the same order My
+  // Team and matchups use (projection-selection savedProjectionPoints). Leagues set to the feed keep the feed.
+  const { savedProjectionPoints } = await import("./projection-selection");
+  const useOurs = opts.leagueId ? await import("./projection.server").then((m) => m.leagueUsesAppProjections(opts.leagueId!)).catch(() => true) : true;
   const byRules = (r: Record<string, unknown>, position: string, kind: "pts" | "proj") => {
     const line = r["stats_json"] as Record<string, number> | null | undefined;
     if (!scoring || !line || typeof line !== "object" || !Object.keys(line).length) return null;
@@ -98,6 +102,16 @@ export async function loadFacts(ids: string[], season: number, cols: { pts: PtsC
       }
       return rows;
     };
+    const ours: Record<string, unknown>[] = [];
+    if (useOurs) {
+      for (let from = 0; from < 40_000; from += 1000) {
+        const { data, error } = await db.from("player_projections_app").select("player_id, week, points_ppr, stats_json").eq("season", season).in("player_id", part)
+          .order("player_id", { ascending: true }).order("week", { ascending: true }).range(from, from + 999);
+        if (error) break;
+        ours.push(...((data ?? []) as unknown as Record<string, unknown>[]));
+        if (!data || data.length < 1000) break;
+      }
+    }
     const [{ data: players }, proj, stats] = await Promise.all([
       db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url, injury_status").in("id", part),
       paged("player_projections", `player_id, week, ${cols.proj}${scoring ? ", stats_json" : ""}`),
@@ -113,6 +127,10 @@ export async function loadFacts(ids: string[], season: number, cols: { pts: PtsC
     for (const r of (proj ?? []) as unknown as Record<string, number | string>[]) {
       const f = facts.get(String(r["player_id"]));
       if (f) f.proj[Number(r["week"])] = byRules(r, f.position, "proj") ?? Number(r[cols.proj] ?? 0);
+    }
+    for (const r of ours) {
+      const f = facts.get(String(r["player_id"]));
+      if (f) f.proj[Number(r["week"])] = savedProjectionPoints(r as { points_ppr?: number | null; stats_json?: unknown }, f.position, cols.proj, scoring);
     }
     const official = new Set<string>();
     for (const r of (stats ?? []) as unknown as Record<string, number | string>[]) {
@@ -271,7 +289,7 @@ export async function buildTradeHistory(leagueId: string): Promise<TradeHistory>
     dailyCtx = await hoopsTradeFacts(leagueId, ids);
     facts = dailyCtx.facts;
   } else {
-    facts = await loadFacts(ids, season, await scoringCols(leagueId), await leagueRules(leagueId));
+    facts = await loadFacts(ids, season, await scoringCols(leagueId), await leagueRules(leagueId), { leagueId });
   }
   const narrative = new Map((retros ?? []).map((r) => [r.trade_id, r.narrative]));
   // League-specific grading inputs (football): this league's waiver level and
@@ -343,7 +361,7 @@ export async function buildDraftWhatIf(leagueId: string): Promise<DraftWhatIf> {
   const teamList = (teams ?? []).map((t) => ({ id: t.id, name: t.name.trim() }));
   if (!picks?.length) return { season, weeks, hasDraft: false, teams: teamList, board: [], results: [] };
 
-  const facts = await loadFacts(picks.map((p) => p.player_id).filter((x): x is string => !!x), season, await scoringCols(leagueId));
+  const facts = await loadFacts(picks.map((p) => p.player_id).filter((x): x is string => !!x), season, await scoringCols(leagueId), undefined, { leagueId });
   const drafted = new Map<string, RetroPlayerFacts[]>();
   for (const p of picks) {
     const f = p.player_id ? facts.get(p.player_id) : null;

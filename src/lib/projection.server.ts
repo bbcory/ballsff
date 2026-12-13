@@ -791,7 +791,7 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
           targets: Number(w.stats["rec_tgt"] ?? 0),
           passAttempts: Number(w.stats["pass_att"] ?? 0),
         });
-    const unitFor = (positions: string[]): UnitMember[] =>
+    const unitFor = (positions: string[]): Array<UnitMember & { recentCarries: number; recentTargets: number }> =>
       members
         .filter((m) => positions.includes(m.position))
         .map((m) => {
@@ -816,10 +816,12 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
             position: m.position,
             activeRecently,
             idle,
+            recentCarries: idle || !recent.length ? 0 : avg("rush_att"),
+            recentTargets: idle || !recent.length ? 0 : avg("rec_tgt"),
           };
         });
-    const rushUnit = unitFor(["RB"]).map((m) => ({ ...m, targets: 0 }));
-    const recUnit = unitFor(["RB", "WR", "TE"]).map((m) => ({ ...m, carries: 0 }));
+    const rushUnit = unitFor(["RB"]).map((m) => ({ ...m, targets: 0, recent: m.recentCarries }));
+    const recUnit = unitFor(["RB", "WR", "TE"]).map((m) => ({ ...m, carries: 0, recent: m.recentTargets }));
     const handoffs = [vacatedHandoff(rushUnit, games, weeks), vacatedHandoff(recUnit, games, weeks)];
     // Lead back newly out: the backs behind him get his real workload, not a capped nudge (projection-context handoffScale).
     const gone = leadsGone(rushUnit);
@@ -960,11 +962,26 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
         team,
         backs: rushUnit.map((m) => ({
           name: names.get(m.playerId) || "A back",
-          usual: m.carries,
+          usual: m.lost >= 0.5 ? m.carries : m.recent,
           lost: m.lost,
           activeRecently: m.activeRecently,
           idle: Boolean(m.idle),
           projected: Number(rowById.get(m.playerId)?.stats["rush_att"] ?? 0),
+        })),
+      });
+    // The same read for the passing game: flagged for the admin only, no number is changed
+    // (the outside feed usually moves a missing receiver's targets itself).
+    if (opts.rooms && recUnit.some((m) => m.lost >= 0.5 && m.activeRecently && m.targets >= 4))
+      opts.rooms.push({
+        team,
+        kind: "targets",
+        backs: recUnit.map((m) => ({
+          name: names.get(m.playerId) || "A pass catcher",
+          usual: m.lost >= 0.5 ? m.targets : m.recent,
+          lost: m.lost,
+          activeRecently: m.activeRecently,
+          idle: Boolean(m.idle),
+          projected: Number(rowById.get(m.playerId)?.stats["rec_tgt"] ?? 0),
         })),
       });
   }
@@ -1344,7 +1361,7 @@ async function runModel(
   // Downgraded players' work goes to the teammates who really absorb it.
   try {
     // Hurt players and every running back (the backfield note names each back).
-    const hurt = inputs.players.filter((p) => availabilityMultiplier(p.injuryStatus) < 0.95 || p.position === "RB").map((p) => p.id);
+    const hurt = inputs.players.filter((p) => availabilityMultiplier(p.injuryStatus) < 0.95 || ["RB", "WR", "TE"].includes(p.position)).map((p) => p.id);
     const names = new Map<string, string>();
     for (let i = 0; i < hurt.length; i += 300) {
       const { data } = await db.from("nfl_players").select("id, full_name").in("id", hurt.slice(i, i + 300));

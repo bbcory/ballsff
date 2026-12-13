@@ -126,7 +126,7 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>, pff
   // numbers. Same source order as the weekly board: app model, then feed.
   type PRow = { player_id: string; week: number; points_ppr?: number | null; proj_std?: number | null; rec: unknown; ptd: unknown };
   const [appProj, feedProj] = await Promise.all([
-    pageAll<PRow>((a, b) => db.from("player_projections_app").select("player_id, week, points_ppr, rec:stats_json->rec, ptd:stats_json->pass_td").eq("season", season).lte("week", week).gt("points_ppr", 0).range(a, b) as never).catch(() => [] as PRow[]),
+    pageAll<PRow>((a, b) => db.from("player_projections_app").select("player_id, week, points_ppr, rec:stats_json->rec, ptd:stats_json->pass_td").eq("season", season).lte("week", week).range(a, b) as never).catch(() => [] as PRow[]),
     pageAll<PRow>((a, b) => db.from("player_projections").select("player_id, week, proj_std, rec:stats_json->rec, ptd:stats_json->pass_td").eq("season", season).eq("season_type", "regular").lte("week", week).gt("proj_std", 0).range(a, b) as never).catch(() => [] as PRow[]),
   ]);
   const projByWeek: Record<string, Record<string, number>> = {};
@@ -138,8 +138,15 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>, pff
     const pts = pointsFor(std, { rec: num(r.rec) ?? 0, pass_td: num(r.ptd) ?? 0 }, pos, scoring);
     if (pts > 0) slot[String(r.week)] = Math.round(pts * 10) / 10;
   };
-  for (const r of appProj) putProj(r, (r.points_ppr ?? 0) - (num(r.rec) ?? 0));
-  for (const r of feedProj) putProj(r, r.proj_std ?? 0);
+  // A week our model had him at zero (out, doubtful) is an answer, not a gap: the feed's number is
+  // not shown in its place (Dec 13, 2026; the Lab player page listed a feed projection for weeks we
+  // had projected him at 0).
+  const oursKnown = new Set<string>();
+  for (const r of appProj) {
+    oursKnown.add(`${r.player_id}:${r.week}`);
+    putProj(r, (r.points_ppr ?? 0) - (num(r.rec) ?? 0));
+  }
+  for (const r of feedProj) if (!oursKnown.has(`${r.player_id}:${r.week}`)) putProj(r, r.proj_std ?? 0);
 
   // Points allowed by defense and position (PPR), season and last three games.
   const per = new Map<string, Map<number, number>>();

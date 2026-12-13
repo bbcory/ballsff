@@ -36,6 +36,13 @@ export interface UnitMember {
   position?: string;
   /** Tagged healthy but not really in the backfield (dormantBack): his workload is zeroed. */
   idle?: boolean;
+  /**
+   * What he has really been getting a game lately (carries or targets, last three full games).
+   * `carries`/`targets` for a healthy player are THIS week's line, which the outside feed may already
+   * have raised for a teammate's absence; counting the room from those lines would ask for the
+   * missing work twice. The safety net and the watchdog size the room from this.
+   */
+  recent?: number;
 }
 
 /** How naturally a position soaks up another's targets (prior only). */
@@ -687,7 +694,8 @@ export function backfieldSafetyNet(rushUnit: UnitMember[], projected: Map<string
   const healthy = rushUnit.filter((m) => m.lost < 0.5 && !m.idle);
   const playing = healthy.filter((m) => (projected.get(m.playerId) ?? 0) > 0.5);
   if (!playing.length) return null;
-  const usual = [...out, ...healthy].reduce((n, m) => n + Math.max(0, m.carries), 0);
+  // The room as it has really been used (recent games), not this week's lines.
+  const usual = [...out, ...healthy].reduce((n, m) => n + Math.max(0, m.recent ?? m.carries), 0);
   const target = new Map(playing.map((m) => [m.playerId, projected.get(m.playerId) ?? 0]));
   const top = [...playing].sort((a, b) => (projected.get(b.playerId) ?? 0) - (projected.get(a.playerId) ?? 0) || b.carries - a.carries)[0]!;
   const topFloor = Math.min(NET_MAX_CARRIES, usual * Math.min(0.8, Math.max(0.35, share)) * NET_TOP_KEEP);

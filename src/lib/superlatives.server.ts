@@ -97,7 +97,7 @@ export async function buildSuperlativesInput(leagueId: string, opts?: { lean?: b
   const ids = new Set<string>(slotRows.map((s) => s.player_id).filter((x): x is string => !!x));
   for (const d of drops) ids.add(d.playerId);
   for (const p of picks ?? []) if (p.player_id) ids.add(p.player_id);
-  const facts = await loadFacts([...ids], season, await scoringCols(leagueId));
+  const facts = await loadFacts([...ids], season, await scoringCols(leagueId), undefined, { leagueId });
   const sc = new Map((scores ?? []).map((s) => [`${s.team_id}:${s.week}`, { actual: Number(s.actual), projected: Number(s.projected) }]));
 
   const input: SuperlativesInput = {

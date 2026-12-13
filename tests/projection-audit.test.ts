@@ -48,3 +48,21 @@ describe("in-game doubtful to return", () => {
     expect(situationalLiveProjection({ points: 6.2, projected: 15, position: "WR", game, liveInjury: LIVE_INJURY.questionable }).liveProjected).toBeGreaterThan(6.2);
   });
 });
+
+import { savedProjectionPoints } from "@/lib/projection-selection";
+import { DEFAULT_SCORING as RULES } from "@/lib/league-settings";
+describe("a saved model row in a league's scoring (trade reviews use it)", () => {
+  const row = { points_ppr: 14.2, stats_json: { rush_att: 13, rush_yd: 55, rush_td: 0.4, rec: 3, rec_yd: 22, rec_tgt: 4 } };
+  it("converts PPR to the league's preset by receptions when only a column is known", () => {
+    expect(savedProjectionPoints(row, "RB", "proj_ppr")).toBe(14.2);
+    expect(savedProjectionPoints(row, "RB", "proj_half_ppr")).toBe(12.7);
+    expect(savedProjectionPoints(row, "RB", "proj_std")).toBe(11.2);
+  });
+  it("scores the stat line with the league's own rules when it has them", () => {
+    const te = savedProjectionPoints({ points_ppr: 9, stats_json: { rec: 5, rec_yd: 40 } }, "TE", "proj_ppr", { ...RULES, rec: 1, rec_te_bonus: 0.5 });
+    expect(te).toBeCloseTo(4 + 5 + 2.5, 1);
+  });
+  it("a row we had at zero stays zero", () => {
+    expect(savedProjectionPoints({ points_ppr: 0, stats_json: {} }, "RB", "proj_std", RULES)).toBe(0);
+  });
+});

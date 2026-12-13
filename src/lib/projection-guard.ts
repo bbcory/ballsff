@@ -23,10 +23,10 @@ export interface WatchBack {
   /** Carries the finished projection gives him. */
   projected: number;
 }
-export interface WatchRoom { team: string; backs: WatchBack[] }
+export interface WatchRoom { team: string; backs: WatchBack[]; /** "targets" = the team's pass catchers (flag only). Default: running back carries. */ kind?: "carries" | "targets" }
 export interface WatchSeen { points: number; anchor: number | null; tag: string }
 export interface WatchPlayer extends WatchSeen { id: string; name: string; position: string; team: string }
-export interface WatchFlag { kind: "work-lost" | "no-lead" | "drop"; key: string; text: string }
+export interface WatchFlag { kind: "work-lost" | "targets-lost" | "no-lead" | "drop"; key: string; text: string }
 
 export const WATCH = {
   /** A ruled-out back with this many carries a game leaves real work behind. */
@@ -34,6 +34,9 @@ export const WATCH = {
   /** Playing backs under this share of the room's usual carries = work lost. */
   roomFloor: 0.75,
   /** A room this busy should have a back with at least `leadCarries`. */
+  /** Passing game: an out pass catcher with this many targets a game, and the floor for the rest. */
+  realTargets: 5,
+  targetsFloor: 0.75,
   busyRoom: 18,
   leadCarries: 7,
   /** Drop: he was at least this, fell by at least `dropPoints` and to under `dropRatio` of it. */
@@ -49,6 +52,19 @@ const norm = (tag: string) => tag.trim().toUpperCase();
 export function roomFlags(rooms: WatchRoom[]): WatchFlag[] {
   const flags: WatchFlag[] = [];
   for (const room of rooms) {
+    if (room.kind === "targets") {
+      const gone = room.backs.filter((b) => b.lost >= 0.5 && b.activeRecently && b.usual >= WATCH.realTargets);
+      const rest = room.backs.filter((b) => b.lost < 0.5 && !b.idle);
+      const was = [...gone, ...rest].reduce((n, b) => n + Math.max(0, b.usual), 0);
+      const now = rest.reduce((n, b) => n + Math.max(0, b.projected), 0);
+      if (gone.length && was > 0 && now < was * WATCH.targetsFloor)
+        flags.push({
+          kind: "targets-lost",
+          key: `targets-lost:${room.team}`,
+          text: `${room.team}: ${gone.map((b) => b.name).join(" and ")} out, and the pass catchers playing are projected for ${now.toFixed(0)} of the team's usual ${was.toFixed(0)} targets.`,
+        });
+      continue;
+    }
     const out = room.backs.filter((b) => b.lost >= 0.5 && b.activeRecently && b.usual >= WATCH.realWork);
     const healthy = room.backs.filter((b) => b.lost < 0.5 && !b.idle);
     const usual = [...out, ...healthy].reduce((n, b) => n + Math.max(0, b.usual), 0);

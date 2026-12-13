@@ -143,7 +143,7 @@ export async function archiveSeason(leagueId: string, season: number, opts: { si
   }
   const info = await playerInfo(slots.map((s) => s.player_id));
   const th = await import("./trade-history.server");
-  const facts = slots.length ? await th.loadFacts([...new Set(slots.map((s) => s.player_id))], season, await th.scoringCols(leagueId), await th.leagueRules(leagueId)) : new Map();
+  const facts = slots.length ? await th.loadFacts([...new Set(slots.map((s) => s.player_id))], season, await th.scoringCols(leagueId), await th.leagueRules(leagueId), { leagueId }) : new Map();
   const seen = new Set<string>();
   const rosterRows = slots.flatMap((s) => {
     const l = lineupOf.get(s.lineup_id);
