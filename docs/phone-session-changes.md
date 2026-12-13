@@ -2,6 +2,17 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-12 — Nightly check: 12-12 changes not logged below
+
+- Compare (`7d51f605`, `ef56e48b`, `83dd47aa`): finds players typed without punctuation (`name-search.ts`), offers players from other sports, proper season selector; pros now show their college seasons on player pages and in Compare by the same athlete id under the college league (`college-link.ts`, no name matching); bigger player cards with a VS badge, verdict header and stat bars.
+- Fantasy Stats (`10a99fb0`): start/sit accuracy, bench points, gut calls, luck, scoring, position groups and league leaders, in leagues and on the profile (`fantasy-stats.ts`, `.server.ts`, `.functions.ts`, `/fantasy-stats`). `43bb1e26` fixes the player link search type on member profiles.
+- Projections (`f38801fe`, `031c6535`, `a8d54b51`, `30377b3a`, `774f4430`): "next man up" when a lead back is out (skips backs on IR, uses the team's one-back habit and depth chart, values inherited work at the job's rate, never below the ordinary bump); projection audit (one not-playing rule, new-starter caps lifted, factor checks on real evidence, learning once a week).
+- Same number everywhere (`67dfaac1`, `426e4b3e`): player card and league projection map use the My Team projection, no silent swap to the feed; a "Why" section explains the number; a published model change rebuilds on its own. `dc9cd601`: site admin can rebuild from that section (server checks admin).
+- Rebuild jobs (`d8b67e98`, `1ed32d6f`): last week's usage rows rebuilt at most every six hours; a failed rebuild after publish retries every ten minutes.
+- Game-day traffic (`6de408da`): matchup warm-up only stays fast on fantasy screens; the 6-second fallback re-check slows to 20 s while the live push is proven working (`fantasy-push.ts`).
+- Matchup and league menu (`e090ed8c`, `7f761c0c`, `d29d64ff`): record and place under each team on the header actually shown; your own matchup is always first in the pager; commissioner team list opens inside the menu.
+- `bfcbe180`: notes that pushes through Lovable don't cost credits.
+
 ## 2026-12-12: Member profile overhaul (the page for other users)
 
 - `src/routes/_league/people.$userId.tsx` is now a thin route; the page lives in `src/components/profile/member-profile.tsx`.
