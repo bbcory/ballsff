@@ -169,7 +169,7 @@ function InjuryDeskPage() {
       </section>
 
       <p className="px-1 text-[11px] leading-snug text-muted-foreground">
-        A call holds until this week's games are over, then the player goes back to automatic updates. Players you haven't touched keep updating from the injury report and the news like always. Most-rostered players are listed first.
+        A call holds until this week's games are over, then the player goes back to automatic updates. Players you haven't touched keep updating from the injury report and the news like always. The biggest names are listed first.
       </p>
     </AdminShell>
   );
