@@ -1,5 +1,14 @@
 import { pagedQuery } from "@/lib/paged-read";
 import { liveOwnerLeagues } from "./live-owners";
+
+type LeagueRow = { id: string; name: string; sport: string | null; is_test_league: boolean | null; status: string | null; season_year: number | null; league_format: string | null };
+async function seasonFor(sport: string): Promise<number> {
+  if (sport === "nfl") return (await (await import("./lineup.server")).currentWeek()).season;
+  // Daily sports' seasons start in the fall and are labeled by their start year.
+  const now = new Date();
+  return now.getUTCFullYear() - (now.getUTCMonth() < 6 ? 1 : 0);
+}
+
 import type { DailySport } from "./fantasy-sports";
 
 /**

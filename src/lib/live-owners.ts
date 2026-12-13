@@ -25,14 +25,6 @@ export function ownersForPlay<T extends Owner>(owners: T[] | undefined, playTeam
  * league, last season's league or an unstarted playoff spin-off could answer with rosters that
  * aren't the real ones now. Only this season's live leagues count. Pure.
  */
-type LeagueRow = { id: string; name: string; sport: string | null; is_test_league: boolean | null; status: string | null; season_year: number | null; league_format: string | null };
-async function seasonFor(sport: string): Promise<number> {
-  if (sport === "nfl") return (await (await import("./lineup.server")).currentWeek()).season;
-  // Daily sports' seasons start in the fall and are labeled by their start year.
-  const now = new Date();
-  return now.getUTCFullYear() - (now.getUTCMonth() < 6 ? 1 : 0);
-}
-
 export function liveOwnerLeagues<T extends { id: string; is_test_league?: boolean | null; status?: string | null; season_year?: number | null; league_format?: string | null }>(leagues: T[], season: number): T[] {
   return leagues.filter((l) => !l.is_test_league
     && !/^(archived|done|complete|completed|deleted|cancelled)$/i.test(l.status ?? "")
