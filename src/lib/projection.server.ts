@@ -21,6 +21,8 @@ import {
   vacatedHandoff,
   roleChanged,
   leadsGone,
+  dormantBack,
+  LEAD_MIN_SHARE,
   handoffScale,
   backfieldPlan,
   inheritWork,
@@ -800,13 +802,17 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
           // Games he didn't finish are left out, so the game he got hurt in doesn't shrink the work he leaves behind.
           const recent = dropPartialGames(inputs.seasonObserved.get(m.id) ?? [], m.position).slice(-3);
           const avg = (k: string) => recent.reduce((n, w) => n + Number(w.stats[k] ?? 0), 0) / Math.max(1, recent.length);
+          const activeRecently = (inputs.seasonObserved.get(m.id) ?? []).some((w) => lastTwo.includes(w.week));
+          // Tagged healthy but not really here (projection-context dormantBack): no workload, old or projected.
+          const idle = dormantBack({ lost: raw, activeRecently, anchorPoints: m.anchorPoints, teamGames: weeks.length });
           return {
             playerId: m.id,
-            carries: lineCarries > 0 ? lineCarries : avg("rush_att"),
-            targets: lineTargets > 0 ? lineTargets : avg("rec_tgt"),
+            carries: idle ? 0 : lineCarries > 0 ? lineCarries : avg("rush_att"),
+            targets: idle ? 0 : lineTargets > 0 ? lineTargets : avg("rec_tgt"),
             lost: raw,
             position: m.position,
-            activeRecently: (inputs.seasonObserved.get(m.id) ?? []).some((w) => lastTwo.includes(w.week)),
+            activeRecently,
+            idle,
           };
         });
     const rushUnit = unitFor(["RB"]).map((m) => ({ ...m, targets: 0 }));
@@ -827,6 +833,29 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
     // A stand-in is never projected above the man he replaces: 95% of the lead's own average over his last five full games.
     const leadRecent = leadLines.slice(-5);
     const leadLevel = leadRecent.length >= 3 ? (leadRecent.reduce((n, l) => n + neutralPoints(l, "RB"), 0) / leadRecent.length) * 0.95 : 0;
+    // What the model saw in this backfield, written on every back's card when one of them is newly out,
+    // so a missing bump can be read off the card instead of guessed at (Dec 13, 2026).
+    const newlyOut = rushUnit.filter((m) => m.lost >= 0.5 && m.activeRecently && m.carries >= 1);
+    if (newlyOut.length) {
+      const counted = rushUnit.filter((m) => (m.activeRecently || m.lost < 0.5) && !m.idle);
+      const total = counted.reduce((n, m) => n + Math.max(0, m.carries), 0);
+      const who = (id: string) => names.get(id) || "a back";
+      const list = [...counted].sort((a, b) => b.carries - a.carries).filter((m) => m.carries >= 0.5).slice(0, 5)
+        .map((m) => `${who(m.playerId)} ${m.carries.toFixed(0)}${m.lost >= 0.5 ? " (out)" : ""}`).join(", ");
+      const idle = rushUnit.filter((m) => m.idle).map((m) => who(m.playerId));
+      const top = [...newlyOut].sort((a, b) => b.carries - a.carries)[0]!;
+      const share = total > 0 ? Math.round((top.carries / total) * 100) : 0;
+      const verdict = gone.size
+        ? `${who(top.playerId)} had ${share}% of them, so his job goes to the next man up.`
+        : `${who(top.playerId)} had ${share}% of them, under the ${Math.round(LEAD_MIN_SHARE * 100)}% that makes a lead back, so his work is shared out instead.`;
+      const line = `Backfield carries a game lately: ${list}. ${verdict}${idle.length ? ` Not counted (no recent game, not expected back): ${idle.join(", ")}.` : ""}`;
+      for (const m of rushUnit) {
+        const row = rowById.get(m.playerId);
+        if (!row || m.lost >= 0.5 || m.idle) continue;
+        const c = row.contributions as unknown as { notes?: string[] };
+        c.notes = [...(c.notes ?? []), line];
+      }
+    }
     for (const [mapIndex, map] of handoffs.entries()) {
       for (const [playerId, h] of map) {
         const row = rowById.get(playerId);
@@ -1265,7 +1294,8 @@ async function runModel(
 
   // Downgraded players' work goes to the teammates who really absorb it.
   try {
-    const hurt = inputs.players.filter((p) => availabilityMultiplier(p.injuryStatus) < 0.95).map((p) => p.id);
+    // Hurt players and every running back (the backfield note names each back).
+    const hurt = inputs.players.filter((p) => availabilityMultiplier(p.injuryStatus) < 0.95 || p.position === "RB").map((p) => p.id);
     const names = new Map<string, string>();
     for (let i = 0; i < hurt.length; i += 300) {
       const { data } = await db.from("nfl_players").select("id, full_name").in("id", hurt.slice(i, i + 300));

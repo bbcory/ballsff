@@ -196,6 +196,21 @@ export function vacatedHandoff(
  * four carries is still nothing, and the team's rushing work simply vanished from the projections.
  * A back counts as the lead when he has at least 8 carries a game and at least 45% of the unit's.
  */
+/**
+ * A back the tag calls healthy who is not really in the backfield (Dec 13, 2026; Jaylen Wright's
+ * next-man-up bump vanished overnight with Ollie Gordon still doubtful). The step fell back to a
+ * back's old game log whenever he had no line this week, whatever his tag said. So the moment a
+ * long-injured back's tag cleared or changed (De'Von Achane, on IR since September, showing as
+ * day-to-day), his September carries were back in the backfield total: the real lead dropped under
+ * the 45% line, the rule switched off, and the absent man was handed the work.
+ * Dormant = healthy by tag, no game in the team's last two, and the outside weekly projection
+ * doesn't expect him either. A dormant back carries no workload in the hand-off maths. A back who
+ * IS coming back shows up in the weekly projection and counts as normal.
+ */
+export function dormantBack(m: { lost: number; activeRecently: boolean; anchorPoints: number | null | undefined; teamGames: number }): boolean {
+  return m.teamGames >= 3 && m.lost < 0.5 && !m.activeRecently && (m.anchorPoints ?? 0) < 1;
+}
+
 export const LEAD_MIN_CARRIES = 8;
 export const LEAD_MIN_SHARE = 0.45;
 export function leadsGone(rushUnit: UnitMember[]): Set<string> {
