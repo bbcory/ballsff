@@ -6,7 +6,7 @@
  * the older cached-feed behaviour untouched.
  */
 
-import { dropFlags, newFlags, roomFlags, seenFrom, type WatchFlag, type WatchPlayer, type WatchRoom, type WatchSeen } from "./projection-watch";
+import { dropFlags, newFlags, roomFlags, seenFrom, type WatchFlag, type WatchPlayer, type WatchRoom, type WatchSeen } from "./projection-guard";
 import { pagedQuery } from "@/lib/paged-read";
 import { GRADE_POSITIONS, getGradeTable } from "./matchup-grade.server";
 import {
@@ -954,7 +954,7 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
         touched += 1;
       }
     }
-    // The finished room, for the watchdog (projection-watch.ts).
+    // The finished room, for the watchdog (projection-guard.ts).
     if (opts.rooms && rushUnit.some((m) => m.carries >= 1))
       opts.rooms.push({
         team,
@@ -1458,7 +1458,7 @@ async function rebuildCore(
       .upsert(writable.slice(i, i + 500) as never, { onConflict: "player_id,season,week" });
   }
 
-  // Watchdog (projection-watch.ts): read the finished numbers for anything broken, whatever broke it.
+  // Watchdog (projection-guard.ts): read the finished numbers for anything broken, whatever broke it.
   // Never fails a rebuild; weeks further ahead are skipped (their tags are faded on purpose).
   if (!opts.ahead && !opts.asOf) {
     await runProjectionWatch(season, week, rooms, projected.filter((r) => !(started.has(r.team) && frozen.has(r.playerId))), inputs).catch((err) => console.error("[projections] watchdog skipped", err));
@@ -1559,7 +1559,7 @@ export async function leagueUsesAppProjections(leagueId: string | null): Promise
   return (data?.projection_source ?? "app") !== "feed";
 }
 
-const WATCH_KEY = "projection_watch";
+const WATCH_KEY = "projection_guard";
 export interface ProjectionWatchReport { at: string; version: string; flags: WatchFlag[] }
 type WatchStore = { weeks?: Record<string, ProjectionWatchReport & { seen: Record<string, WatchSeen> }>; alerted?: Record<string, string> };
 

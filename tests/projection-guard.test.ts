@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { backfieldSafetyNet, backfieldPlan, leadsGone, vacatedHandoff, ROOM_KEEP, REAL_WORK_CARRIES, type UnitMember } from "@/lib/projection-context";
-import { dropFlags, newFlags, roomFlags, seenFrom, type WatchPlayer } from "@/lib/projection-watch";
+import { dropFlags, newFlags, roomFlags, seenFrom, type WatchPlayer } from "@/lib/projection-guard";
 
 const m = (id: string, carries: number, lost = 0, activeRecently = true, idle = false): UnitMember => ({ playerId: id, carries, targets: 0, lost, activeRecently, position: "RB", idle });
 const sum = (map: Map<string, number>) => [...map.values()].reduce((n, v) => n + v, 0);
