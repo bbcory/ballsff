@@ -5,6 +5,7 @@ A second Claude session (from Cory's phone) pushes to `main` while a terminal se
 ## 2026-12-13: Quiet lineup edits (site admin switch)
 
 - Admin page → "Quiet lineup edits" (`components/admin/quiet-lineup-switch.tsx`, `site_settings` key `quiet_lineup_edits`, fns in `site-settings.functions.ts`).
+- Win-chance timeline: a quiet edit also rewrites that matchup's earlier `matchup_win_history` rows for the week (pure `win-history-rewrite.ts`, tested): players taken out leave the stored lineup, players put in join it with their current numbers, that side's projected/points shift, and the win chance is re-read on each reading's own curve, so 'What moved it' never says 'moved into X's lineup' and the line doesn't jump.
 - When on and the saver is a site admin using the commissioner override, `saveTeamLineup` passes `quiet: true` to `saveLineup`, which skips the `commish_lineup` activity entry, the lineup change log (`lineup-log.server`) and the `edited_by` stamp. Football only; other commissioners are always logged.
 
 ## 2026-12-12 — Nightly check: 12-12 changes not logged below

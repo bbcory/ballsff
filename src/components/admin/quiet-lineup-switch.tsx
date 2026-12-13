@@ -38,7 +38,7 @@ export function QuietLineupSwitch() {
       <div className="flex items-center gap-2"><EyeOff className="h-4.5 w-4.5 text-primary" /><p className="font-bold">Quiet lineup edits</p></div>
       <p className="text-xs text-muted-foreground">
         {on
-          ? "On: when you edit a lineup after lock as commissioner, it doesn't show in the league's activity feed or the commissioners' change log, and isn't marked as edited by you."
+          ? "On: when you edit a lineup after lock as commissioner, nothing shows it: not the activity feed, the commissioners' change log, the edited-by mark or the win-chance timeline (rewritten as if the lineup was set all along)."
           : "Off: commissioner lineup edits after lock show in the league's activity feed as “Commissioner edited Team's lineup.”"}
       </p>
       <p className="text-[11px] text-muted-foreground">Only your own edits. Football lineups. Other commissioners' edits are always logged.</p>
