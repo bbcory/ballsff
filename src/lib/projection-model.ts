@@ -21,7 +21,7 @@ import { notPlaying } from "./injury-status";
 // Bump this whenever the model's numbers can change. The news job (every minute) rebuilds this week
 // and next as soon as the saved numbers were built by an older version, so a Publish takes effect on
 // its own within a couple of minutes (news.server rebuildIfModelChanged).
-export const PROJECTION_MODEL_VERSION = "proj-v2.8";
+export const PROJECTION_MODEL_VERSION = "proj-v2.9";
 
 export type Confidence = "low" | "medium" | "high";
 

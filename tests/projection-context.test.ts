@@ -155,7 +155,10 @@ describe("lead back newly out", () => {
   const m = (id: string, carries: number, lost = 0, activeRecently = true) => ({ playerId: id, carries, targets: 0, lost, activeRecently, position: "RB" });
   it("spots a lead back who is out and ignores a committee back or an old absence", () => {
     expect([...leadsGone([m("lead", 15, 1), m("b", 4), m("c", 2)])]).toEqual(["lead"]);
-    expect(leadsGone([m("a", 9, 1), m("b", 8), m("c", 7)]).size).toBe(0); // 37% of the work: a committee
+    expect([...leadsGone([m("a", 9, 1), m("b", 8), m("c", 7)])]).toEqual(["a"]); // the busiest back is the lead, even in a committee
+    expect(leadsGone([m("a", 8, 1), m("b", 9), m("c", 7)]).size).toBe(0); // out, but not the busiest back
+    // Miami, Dec 13, 2026: Gordon 11 of 25 carries (44%) fell a hair under the old 45% line.
+    expect([...leadsGone([m("gordon", 11, 1), m("wright", 6), m("allen", 5), m("washington", 3)])]).toEqual(["gordon"]);
     expect(leadsGone([m("lead", 15, 1, false), m("b", 4)]).size).toBe(0); // already missed the last two
     expect(leadsGone([m("lead", 15, 0.15), m("b", 4)]).size).toBe(0); // questionable only
     expect(leadsGone([m("small", 5, 1), m("b", 2)]).size).toBe(0); // not enough carries to be a lead
@@ -293,7 +296,12 @@ describe("backfield blueprint when the lead back is out", () => {
   it("does nothing without exactly one lead back newly out", () => {
     expect(backfieldPlan([m("lead", 16), m("b", 3)], oneBack, weeks)).toBeNull();
     expect(backfieldPlan([m("lead", 16, 1)], oneBack, weeks)).toBeNull();
-    expect(backfieldPlan([m("a", 9, 1), m("b", 8), m("c", 7)], committee, weeks)).toBeNull();
+    expect(backfieldPlan([m("a", 8, 1), m("b", 9), m("c", 7)], committee, weeks)).toBeNull(); // out, but not the busiest
+    // A committee's busiest back out: there is a plan, and the next man gets a committee-sized share, not a one-back share.
+    const plan = backfieldPlan([m("a", 9, 1), m("b", 8), m("c", 7)], committee, weeks)!;
+    expect(plan.successorId).toBe("b");
+    expect(plan.carries.get("b")!).toBeLessThan(14);
+    expect(plan.carries.get("b")!).toBeGreaterThanOrEqual(8);
   });
 });
 
@@ -350,7 +358,7 @@ describe("dormantBack (a healthy tag on a back who isn't really back)", () => {
   });
   it("is how the lead rule breaks: his old carries hide the lead, and zeroing them brings it back", () => {
     const withOld = [u("gordon", 17, 1, true), u("wright", 6, 0, true), u("allen", 3, 0, true), u("achane", 16, 0, false)];
-    expect(leadsGone(withOld).has("gordon")).toBe(false);
+    expect(leadsGone([...withOld.slice(0, 3), u("achane", 18, 0, false)]).has("gordon")).toBe(false);
     const fixed = withOld.map((m) => (m.playerId === "achane" ? { ...m, carries: 0 } : m));
     expect(leadsGone(fixed).has("gordon")).toBe(true);
   });

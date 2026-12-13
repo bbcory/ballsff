@@ -213,8 +213,17 @@ export function dormantBack(m: { lost: number; activeRecently: boolean; anchorPo
   return m.teamGames >= 3 && m.lost < 0.5 && !m.activeRecently && (m.anchorPoints ?? 0) < 1;
 }
 
+/** A ruled-out back with at least this many carries a game leaves real work behind: it is always handed on. */
+export const REAL_WORK_CARRIES = 4;
 export const LEAD_MIN_CARRIES = 8;
-export const LEAD_MIN_SHARE = 0.45;
+/**
+ * Dec 13, 2026 (Cory, Wright stuck at 4.7 with the card reading "Ollie Gordon II 11 (out), Wright 6,
+ * Allen 5, Washington 3 ... had 45% of them, under the 45%"): the old line was 45% of the carries,
+ * and Gordon sat at 44%. A hard share line is the wrong test. The lead back is the BUSIEST back in
+ * the room; how much of a one-back team it is belongs to the blueprint (topBackShare), which
+ * already gives a committee's next man less. The share floor only keeps out a room with no lead at all.
+ */
+export const LEAD_MIN_SHARE = 0.3;
 export function leadsGone(rushUnit: UnitMember[]): Set<string> {
   // The backfield as it has been lately. A back who was already gone (on IR since September, say)
   // still carries his old workload in this list, and counting it made the current lead look like a
@@ -225,7 +234,7 @@ export function leadsGone(rushUnit: UnitMember[]): Set<string> {
   const out = new Set<string>();
   if (total <= 0) return out;
   for (const m of rushUnit)
-    if (m.lost >= 0.5 && m.activeRecently && m.carries >= LEAD_MIN_CARRIES && m.carries / total >= LEAD_MIN_SHARE) out.add(m.playerId);
+    if (m.lost >= 0.5 && m.activeRecently && m.carries >= LEAD_MIN_CARRIES && m.carries / total >= LEAD_MIN_SHARE && playing.every((o) => o.carries <= m.carries)) out.add(m.playerId);
   return out;
 }
 

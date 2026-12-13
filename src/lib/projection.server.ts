@@ -22,7 +22,7 @@ import {
   roleChanged,
   leadsGone,
   dormantBack,
-  LEAD_MIN_SHARE,
+  REAL_WORK_CARRIES,
   handoffScale,
   backfieldPlan,
   inheritWork,
@@ -820,6 +820,7 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
     const handoffs = [vacatedHandoff(rushUnit, games, weeks), vacatedHandoff(recUnit, games, weeks)];
     // Lead back newly out: the backs behind him get his real workload, not a capped nudge (projection-context handoffScale).
     const gone = leadsGone(rushUnit);
+    const outBacks = new Set(rushUnit.filter((m) => m.lost >= 0.5 && m.activeRecently && m.carries >= REAL_WORK_CARRIES).map((m) => m.playerId));
     const recentOf = (id: string, k: string) => {
       const last = (inputs.seasonObserved.get(id) ?? []).slice(-3);
       return last.reduce((n, w) => n + Number(w.stats[k] ?? 0), 0) / Math.max(1, last.length);
@@ -847,7 +848,7 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
       const share = total > 0 ? Math.round((top.carries / total) * 100) : 0;
       const verdict = gone.size
         ? `${who(top.playerId)} had ${share}% of them, so his job goes to the next man up.`
-        : `${who(top.playerId)} had ${share}% of them, under the ${Math.round(LEAD_MIN_SHARE * 100)}% that makes a lead back, so his work is shared out instead.`;
+        : `${who(top.playerId)} had ${share}% of them and wasn't the clear lead, so his work is shared out among the others.`;
       const line = `Backfield carries a game lately: ${list}. ${verdict}${idle.length ? ` Not counted (no recent game, not expected back): ${idle.join(", ")}.` : ""}`;
       for (const m of rushUnit) {
         const row = rowById.get(m.playerId);
@@ -869,8 +870,12 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
         // Extra work is capped at +60% of his own volume: a bigger role than that
         // is a new player, not a bump, and the market will move first.
         const leadGone = p.position === "RB" && h.from.some((f) => gone.has(f.playerId));
-        // The accuracy check can switch ordinary bumps off; a lead back's job passing to the next man is not one of those.
-        if (opts.leadOnly && !leadGone) continue;
+        // The accuracy check can switch ordinary bumps off (a questionable tag, a few targets). A back who is
+        // ruled out and was getting real carries is not one of those: his work always goes to the backs
+        // behind him. Dec 13, 2026: with the switch off and the lead rule a hair short, Ollie Gordon's 11
+        // carries a game simply vanished and Jaylen Wright stayed at his backup number.
+        const realWork = p.position === "RB" && h.from.some((f) => outBacks.has(f.playerId));
+        if (opts.leadOnly && !leadGone && !realWork) continue;
         // In this team's blueprint (its lead back is out and this back is in the plan)?
         const inPlan = leadGone && plan ? plan.carries.get(playerId) : undefined;
         if (mapIndex === 0 && h.carries > 0 && carries > 0.5) {
