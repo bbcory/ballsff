@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defenseStyleEdges, playerStyle, qbSwitchMultiplier, QB_SWITCH_CAP, vacatedHandoff, leadsGone, handoffScale, backfieldPlan, topBackShare, inheritWork, seasonRates, type UsageGame } from "@/lib/projection-context";
+import { defenseStyleEdges, playerStyle, qbSwitchMultiplier, QB_SWITCH_CAP, vacatedHandoff, leadsGone, dormantBack, handoffScale, backfieldPlan, topBackShare, inheritWork, seasonRates, type UsageGame } from "@/lib/projection-context";
 
 const weeks = [1, 2, 3, 4, 5, 6];
 
@@ -331,5 +331,27 @@ describe("inherited work is valued at the job's rate, not a mop-up rate", () => 
     expect(seasonRates(games, "rush_att")!.rush_yd).toBeCloseTo(4.6);
     expect(seasonRates(games, "rec_tgt")!.rec).toBeCloseTo(0.8);
     expect(seasonRates(games.slice(0, 2), "rush_att")).toBeNull();
+  });
+});
+
+describe("dormantBack (a healthy tag on a back who isn't really back)", () => {
+  const u = (id: string, carries: number, lost: number, activeRecently: boolean) => ({ playerId: id, carries, targets: 0, lost, activeRecently, position: "RB" });
+  it("is a back tagged healthy with no recent game and nothing in the weekly projection", () => {
+    expect(dormantBack({ lost: 0, activeRecently: false, anchorPoints: null, teamGames: 12 })).toBe(true);
+    expect(dormantBack({ lost: 0.15, activeRecently: false, anchorPoints: 0.4, teamGames: 12 })).toBe(true);
+  });
+  it("is not a back who played lately, is ruled out, or is expected back by the weekly projection", () => {
+    expect(dormantBack({ lost: 0, activeRecently: true, anchorPoints: null, teamGames: 12 })).toBe(false);
+    expect(dormantBack({ lost: 1, activeRecently: false, anchorPoints: null, teamGames: 12 })).toBe(false);
+    expect(dormantBack({ lost: 0, activeRecently: false, anchorPoints: 11.5, teamGames: 12 })).toBe(false);
+  });
+  it("never applies in the first weeks, when nobody has a recent game yet", () => {
+    expect(dormantBack({ lost: 0, activeRecently: false, anchorPoints: null, teamGames: 2 })).toBe(false);
+  });
+  it("is how the lead rule breaks: his old carries hide the lead, and zeroing them brings it back", () => {
+    const withOld = [u("gordon", 17, 1, true), u("wright", 6, 0, true), u("allen", 3, 0, true), u("achane", 16, 0, false)];
+    expect(leadsGone(withOld).has("gordon")).toBe(false);
+    const fixed = withOld.map((m) => (m.playerId === "achane" ? { ...m, carries: 0 } : m));
+    expect(leadsGone(fixed).has("gordon")).toBe(true);
   });
 });
