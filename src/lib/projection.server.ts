@@ -1568,7 +1568,7 @@ async function runProjectionWatch(season: number, week: number, rooms: WatchRoom
   const db = await admin();
   const key = `${season}:${week}`;
   const { data } = await db.from("site_settings").select("value").eq("key", WATCH_KEY).maybeSingle();
-  const store = ((data?.value ?? {}) as WatchStore) ?? {};
+  const store = (data?.value ?? {}) as WatchStore;
   const byId = new Map(inputs.players.map((p) => [p.id, p]));
   const now: WatchPlayer[] = rows
     .filter((r) => ["QB", "RB", "WR", "TE"].includes(r.position))
