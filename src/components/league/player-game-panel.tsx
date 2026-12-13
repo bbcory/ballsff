@@ -12,7 +12,7 @@ import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import type { PlayerRow } from "@/lib/lineup.server";
 import { gradeLabel } from "@/lib/grade-tone";
 import { easternDayOf } from "@/lib/scores-sport";
-import { statParts } from "@/lib/stat-line";
+import { fullStatParts } from "@/lib/stat-line";
 
 /** Wraps anything in a link to the live game when we know which game it is; plain otherwise. */
 export function LiveGameLink({ gameId, kickoff, sport = "nfl", className, onNavigate, children }: {
@@ -43,9 +43,10 @@ export function PlayerGamePanel({ player }: { player: PlayerRow }) {
   const period = player.period || 1;
   const clock = `${period > 4 ? "OT" : `Q${period}`}${player.clock ? ` ${player.clock}` : ""}`;
   const breakdown = player.breakdown ?? [];
-  const stats = statParts(player.stats, player.position);
   const diff = player.points - player.projected;
   const started = live || done;
+  // The whole box (targets, carries, per-touch numbers), with zeros once the game is on.
+  const stats = fullStatParts(player.stats, player.position, started);
   return (
     <div className="space-y-2.5">
       <LiveGameLink gameId={player.gameStatus === "bye" ? null : player.gameId} kickoff={player.kickoff} className="flex items-center gap-3 rounded-lg border border-border bg-surface-2 px-3 py-2.5">
@@ -113,7 +114,7 @@ export function PlayerGamePanel({ player }: { player: PlayerRow }) {
 
       {stats.length > 0 ? (
         <div>
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Full stat line</p>
+          <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{live ? "His game so far" : "Stat line"}</p>
           <dl className="grid grid-cols-3 gap-1.5">
             {stats.map((p) => (
               <div key={p.label} className="rounded-lg border border-border px-2 py-1.5">
