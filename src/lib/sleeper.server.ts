@@ -135,6 +135,8 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
 
   const now = new Date().toISOString();
   const rows: Array<Record<string, unknown>> = [];
+  // Injury desk: a player the site admin has called this week keeps that status through the sync.
+  const called = await import("./injury-calls.server").then((m) => m.activeCallsByExternalId()).catch(() => new Map<string, string>());
 
   for (const p of Object.values(raw)) {
     // Two-way players (e.g. Travis Hunter, listed "DB" with fantasy_positions
@@ -158,7 +160,7 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
       position: pos,
       nfl_team: (p.team ?? "FA").toUpperCase(),
       status: p.status ?? "",
-      injury_status: resolveInjuryStatus(p),
+      injury_status: called.has(String(p.player_id)) ? called.get(String(p.player_id))! : resolveInjuryStatus(p),
       headshot_url: pos === "DEF" ? null : `https://sleepercdn.com/content/nfl/players/${p.player_id}.jpg`,
       number: p.number ?? null,
       years_exp: p.years_exp ?? null,

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Activity, Award, BarChart3, Bell, FlaskConical, GraduationCap, History, Layers, LayoutGrid, ListOrdered, Megaphone, MessageSquareText, Radio, Shield, Smartphone, Sparkles, Trophy, Users } from "lucide-react";
+import { Activity, Award, HeartPulse, BarChart3, Bell, FlaskConical, GraduationCap, History, Layers, LayoutGrid, ListOrdered, Megaphone, MessageSquareText, Radio, Shield, Smartphone, Sparkles, Trophy, Users } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 import { useAuth } from "@/lib/auth";
@@ -28,6 +28,7 @@ export const ADMIN_GROUPS = [
     { to: "/admin/league-history", label: "League History", hint: "Imported seasons", icon: History },
   ] },
   { label: "App health", items: [
+    { to: "/admin/injuries" as never, label: "Injury desk", hint: "Set a player's status yourself", icon: HeartPulse },
     { to: "/admin/health", label: "Health", hint: "Data feeds and jobs", icon: Activity },
     { to: "/admin/prospects" as never, label: "Prospect data", hint: "Rookie research data check", icon: GraduationCap },
     { to: "/admin/engagement", label: "Engagement", hint: "Usage trends", icon: BarChart3 },

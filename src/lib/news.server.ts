@@ -220,10 +220,18 @@ async function loadReport(db: Db): Promise<Record<string, string>> {
   return ((data?.value as { ids?: Record<string, string> } | null)?.ids ?? {}) as Record<string, string>;
 }
 
-export interface StatusChange { playerId: string; from: string; to: string; source: "report" | "news" | "sleeper"; headline?: string | undefined }
+export interface StatusChange { playerId: string; from: string; to: string; source: "report" | "news" | "sleeper" | "admin"; headline?: string | undefined }
 
 /** Write statuses where they differ; returns how many rows changed and what changed (for alerts). */
-async function writeStatuses(db: Db, statuses: Map<string, string>, source: StatusChange["source"] = "report", headlines?: Map<string, string>) {
+async function writeStatuses(db: Db, incoming: Map<string, string>, source: StatusChange["source"] = "report", headlines?: Map<string, string>) {
+  // Injury desk (injury-calls.ts): a player the site admin has called this week is left alone by
+  // every automatic source. The entry is dropped, not rewritten, so nothing counts as a change
+  // and no rebuild is asked for, however many times the job runs. A failed read blocks nothing.
+  let statuses = incoming;
+  if (source !== "admin" && incoming.size) {
+    const calls = await import("./injury-calls.server").then((m) => m.loadActiveCalls(db)).catch(() => ({}));
+    statuses = (await import("./injury-calls")).withoutCalled(incoming, calls);
+  }
   const ids = [...statuses.keys()];
   let updated = 0;
   const changes: StatusChange[] = [];
@@ -461,7 +469,32 @@ export async function rebuildIfModelChanged(): Promise<boolean> {
   }
 }
 
+/** For injury-calls.server.ts: write tags through the same path (alerts included). */
+export async function writeStatusesFor(statuses: Map<string, string>, source: StatusChange["source"]) {
+  return writeStatuses(await admin(), statuses, source);
+}
+/** What the automatic sources currently say: the saved official report and recent headline reads. */
+export async function currentStatusSources(): Promise<{ report: Record<string, string>; headlines: Record<string, string> }> {
+  const db = await admin();
+  const [report, news] = await Promise.all([loadReport(db), loadNewsStatuses(db)]);
+  return { report, headlines: Object.fromEntries(Object.entries(news).map(([id, n]) => [id, n.code])) };
+}
+/**
+ * The site admin changed a status by hand: have the news job rebuild this week on its next run
+ * (within a minute), waiting only 60 seconds after the last rebuild instead of the usual 3 or 10
+ * minutes. Nothing is rebuilt inside the admin's own tap, so several calls in a row cost one rebuild.
+ */
+export async function askForRebuild() {
+  const db = await admin();
+  const { data } = await db.from("site_settings").select("value").eq("key", "news_rebuild").maybeSingle();
+  const v = (data?.value ?? {}) as { at?: string; pending?: boolean; urgent?: boolean };
+  if (v.pending && v.urgent) return;
+  await db.from("site_settings").upsert({ key: "news_rebuild", value: { at: v.at ?? new Date(0).toISOString(), pending: true, urgent: true }, updated_at: new Date().toISOString() }, { onConflict: "key" });
+}
+
 const REBUILD_GAP_MS = 180_000;
+/** A rebuild the admin asked for by hand waits only this long after the last one. */
+const URGENT_GAP_MS = 60_000;
 /**
  * At most one news-triggered rebuild every three minutes, whatever asked for it. A rebuild
  * redoes the whole week's projections; the news job runs every minute, so anything that keeps
@@ -472,11 +505,12 @@ async function rebuildThisWeek(fromPending = false) {
   try {
     const db = await admin();
     const { data } = await db.from("site_settings").select("value").eq("key", "news_rebuild").maybeSingle();
-    const v = (data?.value ?? {}) as { at?: string; pending?: boolean };
+    const v = (data?.value ?? {}) as { at?: string; pending?: boolean; urgent?: boolean };
     const last = Date.parse(v.at ?? "") || 0;
     if (fromPending && !v.pending) return;
     // While games are on, a rebuild at most every ten minutes: teams that have kicked off are final anyway.
-    const gap = (await import("./busy-window")).nflBusyWindow() ? 600_000 : REBUILD_GAP_MS;
+    // One the admin asked for by hand (askForRebuild) only waits a minute.
+    const gap = v.urgent ? URGENT_GAP_MS : (await import("./busy-window")).nflBusyWindow() ? 600_000 : REBUILD_GAP_MS;
     if (Date.now() - last < gap) {
       if (!v.pending) await db.from("site_settings").upsert({ key: "news_rebuild", value: { at: v.at ?? new Date().toISOString(), pending: true }, updated_at: new Date().toISOString() }, { onConflict: "key" });
       return;
@@ -667,6 +701,8 @@ export async function refreshNews() {
   const items = groups.flat().filter((item) => item.playerIds.length > 0);
   // A rebuild that was held back by the three-minute gap runs now, if the gap has passed.
   await rebuildThisWeek(true).catch(() => undefined);
+  // Injury desk calls from an earlier week end here; those players go back to the normal sources.
+  await import("./injury-calls.server").then((m) => m.settleExpiredCalls()).catch((err) => { console.error("[news] injury desk settle skipped", err); return 0; });
   const statusesUpdated = (await applyOfficialStatuses(db).catch(() => 0)) + (await applyNewsStatuses(db, items).catch(() => 0));
   // Return weeks ("won't play until at least Week 14") and quarterbacks named the starter.
   const callsChanged = await getNameIndex()

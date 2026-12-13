@@ -9,7 +9,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useActiveLeague } from "@/lib/active-league";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Archive, ChevronDown, ChevronUp, ListOrdered, Pencil, Shield, ShieldAlert, Gauge, Sigma, Users } from "lucide-react";
+import { Archive, ChevronDown, ChevronRight, ChevronUp, HeartPulse, ListOrdered, Pencil, Shield, ShieldAlert, Gauge, Sigma, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
@@ -148,6 +148,14 @@ function AdminPage() {
     <div className="mx-auto max-w-2xl space-y-4">
       <PageHeader title="Site admin" description="How the app is doing, plus every league and tool." />
       <AdminTabs />
+      <Link to={"/admin/injuries" as never} className="flex items-center gap-3 rounded-2xl border border-primary/50 bg-primary/5 px-4 py-3 active:bg-primary/10">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"><HeartPulse className="h-5 w-5" aria-hidden /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-extrabold">Injury desk</span>
+          <span className="block text-xs text-muted-foreground">Saw the news first? Set a player Out, Doubtful, Questionable or Active yourself.</span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      </Link>
       <OverviewPanel />
       <p className="pt-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Tools</p>
       <nav className="sticky top-0 z-10 -mx-1 flex gap-1.5 overflow-x-auto bg-background/95 px-1 py-1.5 backdrop-blur [scrollbar-width:none]">
