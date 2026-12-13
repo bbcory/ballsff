@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Crown, X } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { LiveShell } from "@/components/live/live-shell";
@@ -89,11 +89,40 @@ function pickRow(page: Page | null | undefined, key: string | undefined): Season
   return rows.find((r) => r.key === key) ?? rows.filter((r) => !r.college).at(-1) ?? rows.at(-1);
 }
 
+/** The two chosen seasons lined up stat by stat, with who wins each and the tally. */
+function gradeSeasons(pa: Page | null | undefined, pb: Page | null | undefined, as: string | undefined, bs: string | undefined) {
+  const rowA = pickRow(pa, as), rowB = pickRow(pb, bs);
+  if (!pa || !pb || !rowA || !rowB) return null;
+  // College and pro seasons can be mixed: each side brings its own stat labels and only shared ones are lined up.
+  const lines = rowA.labels.flatMap((label, i) => {
+    const j = rowB.labels.indexOf(label);
+    return j < 0 ? [] : [{ label, va: rowA.values[i] ?? "–", vb: rowB.values[j] ?? "–" }];
+  });
+  let winsA = 0, winsB = 0;
+  const graded = lines.map((l) => {
+    const x = num(l.va), y = num(l.vb);
+    let win: "a" | "b" | null = null;
+    if (Number.isFinite(x) && Number.isFinite(y) && x !== y && !/^(GP|GS|AGE)$/i.test(l.label)) {
+      win = (LOWER_BETTER.test(l.label) ? x < y : x > y) ? "a" : "b";
+      if (win === "a") winsA++; else winsB++;
+    }
+    // Bar lengths: each side against the bigger of the two (nothing drawn for text values).
+    const top = Math.max(Math.abs(x), Math.abs(y));
+    const bars = Number.isFinite(x) && Number.isFinite(y) && top > 0 ? { a: Math.abs(x) / top, b: Math.abs(y) / top } : null;
+    return { ...l, win, bars };
+  });
+  return { rowA, rowB, graded, winsA, winsB };
+}
+
 function ComparePage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/live/compare" });
   const set = (patch: Partial<Search>) => navigate({ search: (s) => ({ ...s, ...patch }), replace: true });
   const sports = SPORTS.filter((s) => s.key !== "ufc");
+  const pa = usePlayer(search.sport, search.a).data?.page;
+  const pb = usePlayer(search.sport, search.b).data?.page;
+  const result = search.a && search.b ? gradeSeasons(pa, pb, search.as, search.bs) : null;
+  const lead = result && result.winsA !== result.winsB ? (result.winsA > result.winsB ? "a" : "b") : null;
 
   return (
     <LiveShell title="Compare" back>
@@ -101,17 +130,18 @@ function ComparePage() {
         <div className="flex gap-1.5 overflow-x-auto">
           {sports.map((s) => (
             <button key={s.key} type="button" onClick={() => set({ sport: s.key, a: undefined, as: undefined, b: undefined, bs: undefined })}
-              className={`shrink-0 rounded-md border px-2.5 py-1 text-[11px] font-semibold ${search.sport === s.key ? "border-primary bg-primary/15 text-foreground" : "border-border bg-surface-2 text-muted-foreground"}`}>
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold ${search.sport === s.key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-2 text-muted-foreground"}`}>
               {s.label}
             </button>
           ))}
         </div>
-        <p className="text-[10px] text-muted-foreground">Seasons are labeled by the year they started — "1995" means the 1995-96 season.</p>
-        <div className="grid grid-cols-2 gap-2">
-          <Slot sport={search.sport} id={search.a} season={search.as} onPick={(id) => set({ a: id, as: undefined })} onSeason={(as) => set({ as })} onClear={() => set({ a: undefined, as: undefined })} onOther={(sport, id) => set({ sport, a: id, as: undefined, b: undefined, bs: undefined })} />
-          <Slot sport={search.sport} id={search.b} season={search.bs} onPick={(id) => set({ b: id, bs: undefined })} onSeason={(bs) => set({ bs })} onClear={() => set({ b: undefined, bs: undefined })} onOther={(sport, id) => set({ sport, a: id, as: undefined, b: undefined, bs: undefined })} />
+        <div className="relative grid grid-cols-2 gap-2">
+          <Slot sport={search.sport} id={search.a} season={search.as} lead={lead === "a"} onPick={(id) => set({ a: id, as: undefined })} onSeason={(as) => set({ as })} onClear={() => set({ a: undefined, as: undefined })} onOther={(sport, id) => set({ sport, a: id, as: undefined, b: undefined, bs: undefined })} />
+          <Slot sport={search.sport} id={search.b} season={search.bs} lead={lead === "b"} onPick={(id) => set({ b: id, bs: undefined })} onSeason={(bs) => set({ bs })} onClear={() => set({ b: undefined, bs: undefined })} onOther={(sport, id) => set({ sport, a: id, as: undefined, b: undefined, bs: undefined })} />
+          {search.a && search.b ? <span aria-hidden className="pointer-events-none absolute left-1/2 top-[42px] flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border border-primary/60 bg-background font-display text-xs text-primary shadow-[var(--shadow-glow)]">VS</span> : null}
         </div>
-        <Table sport={search.sport} a={search.a} as={search.as} b={search.b} bs={search.bs} />
+        <Table pa={pa} pb={pb} result={result} picked={Boolean(search.a && search.b)} />
+        <p className="px-1 text-[10px] leading-snug text-muted-foreground">Seasons are labeled by the year they started: "1995" means the 1995-96 season.</p>
       </div>
     </LiveShell>
   );
@@ -121,7 +151,7 @@ function usePlayer(sport: SportKey, id?: string | undefined) {
   return useQuery({ ...playerPageQuery(sport, id ?? ""), enabled: Boolean(id) });
 }
 
-function Slot({ sport, id, season, onPick, onSeason, onClear, onOther }: { sport: SportKey; id?: string | undefined; season?: string | undefined; onPick: (id: string) => void; onSeason: (s: string) => void; onClear: () => void; onOther: (sport: SportKey, id: string) => void }) {
+function Slot({ sport, id, season, lead, onPick, onSeason, onClear, onOther }: { sport: SportKey; id?: string | undefined; season?: string | undefined; lead: boolean; onPick: (id: string) => void; onSeason: (s: string) => void; onClear: () => void; onOther: (sport: SportKey, id: string) => void }) {
   const { data, isLoading } = usePlayer(sport, id);
   const page = data?.page;
   const opts = useMemo(() => seasonOptions(page), [page]);
@@ -131,15 +161,14 @@ function Slot({ sport, id, season, onPick, onSeason, onClear, onOther }: { sport
 
   if (!id) return <PlayerPicker sport={sport} onPick={onPick} onOther={onOther} />;
   return (
-    <div className="rounded-lg border border-border bg-surface-1 p-2">
-      <div className="flex items-start gap-2">
-        <PlayerPortrait key={`${sport}:${id}`} sport={sport} id={id} headshot={page?.profile.headshot} name={page?.profile.name ?? ""} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-bold leading-tight">{page?.profile.name ?? (isLoading ? "Loading…" : "Unknown")}</div>
-          <div className="truncate text-[10px] text-muted-foreground">{[page?.profile.position, teamCode].filter(Boolean).join(" · ")}</div>
-        </div>
-        <button type="button" aria-label="Change player" onClick={onClear} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
+    <div className={`relative rounded-2xl border p-2.5 text-center transition-colors ${lead ? "border-primary/70 bg-primary/5 shadow-[var(--shadow-glow)]" : "border-border bg-surface-1"}`}>
+      <button type="button" aria-label="Change player" onClick={onClear} className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground active:bg-surface-2"><X className="h-4 w-4" /></button>
+      {lead ? <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary-foreground"><Crown className="h-3 w-3" aria-hidden />Edge</span> : null}
+      <div className={`mx-auto w-fit rounded-full p-0.5 ${lead ? "bg-primary" : "bg-border"}`}>
+        <PlayerPortrait key={`${sport}:${id}`} sport={sport} id={id} headshot={page?.profile.headshot} name={page?.profile.name ?? ""} size={68} />
       </div>
+      <div className="mt-1.5 line-clamp-2 min-h-[2.2em] text-sm font-extrabold leading-tight">{page?.profile.name ?? (isLoading ? "Loading…" : "Unknown")}</div>
+      <div className="truncate text-[11px] text-muted-foreground">{[page?.profile.position, teamCode].filter(Boolean).join(" · ") || " "}</div>
       {seasons.length > 0 ? (
         <SeasonPicker name={page?.profile.name ?? "Player"} value={value} options={opts} onChange={onSeason} />
       ) : !isLoading && <div className="mt-2 text-[10px] text-muted-foreground">No season stats available.</div>}
@@ -224,7 +253,8 @@ function PlayerPicker({ sport, onPick, onOther }: { sport: SportKey; onPick: (id
     </button>
   );
   return (
-    <div className="rounded-lg border border-dashed border-border bg-surface-1 p-2">
+    <div className="min-h-[168px] rounded-2xl border border-dashed border-border bg-surface-1 p-2.5">
+      <p className="mb-1.5 text-center text-[10px] font-bold uppercase text-muted-foreground">Add a player</p>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="search" className="w-full rounded-md border border-border bg-surface-2 px-2 py-2 text-base outline-none focus:border-primary" />
       <div className="mt-1 space-y-0.5">
         {hits.map((h) => row(h, () => onPick(h.id), h.sport === sport ? h.subtitle : [`${label(h.sport)} player`, "his college seasons"].join(" · ")))}
@@ -241,46 +271,48 @@ function PlayerPicker({ sport, onPick, onOther }: { sport: SportKey; onPick: (id
   );
 }
 
-function Table({ sport, a, as, b, bs }: { sport: SportKey; a?: string | undefined; as?: string | undefined; b?: string | undefined; bs?: string | undefined }) {
-  const pa = usePlayer(sport, a).data?.page;
-  const pb = usePlayer(sport, b).data?.page;
-  // College and pro seasons can be mixed: each side brings its own stat labels and only shared ones are lined up.
-  const rowA = pickRow(pa, as);
-  const rowB = pickRow(pb, bs);
-  if (!a || !b || !pa || !pb || !rowA || !rowB) {
-    return <p className="px-1 pt-4 text-center text-[12px] text-muted-foreground">Pick two players and a season for each to compare.</p>;
+type Result = NonNullable<ReturnType<typeof gradeSeasons>>;
+
+/** The comparison: a verdict up top, then each shared stat with both numbers and a bar toward the bigger one. */
+function Table({ pa, pb, result, picked }: { pa: Page | null | undefined; pb: Page | null | undefined; result: Result | null; picked: boolean }) {
+  if (!picked || !result || !pa || !pb) {
+    return <p className="rounded-2xl border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">{picked ? "Loading both seasons…" : "Pick two players and a season for each to compare."}</p>;
   }
-  const labelsB = rowB.labels;
-  const lines = rowA.labels.flatMap((label, i) => {
-    const j = labelsB.indexOf(label);
-    return j < 0 ? [] : [{ label, va: rowA.values[i] ?? "–", vb: rowB.values[j] ?? "–" }];
-  });
-  let winsA = 0, winsB = 0;
-  const graded = lines.map((l) => {
-    const x = num(l.va), y = num(l.vb);
-    let win: "a" | "b" | null = null;
-    if (Number.isFinite(x) && Number.isFinite(y) && x !== y && !/^(GP|GS|AGE)$/i.test(l.label)) {
-      win = (LOWER_BETTER.test(l.label) ? x < y : x > y) ? "a" : "b";
-      if (win === "a") winsA++; else winsB++;
-    }
-    return { ...l, win };
-  });
+  const { rowA, rowB, graded, winsA, winsB } = result;
+  const last = (n: string) => n.split(" ").filter((w) => !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1) ?? n;
+  const tagA = `${last(pa.profile.name)} '${seasonYear(rowA.season).slice(-2)}`, tagB = `${last(pb.profile.name)} '${seasonYear(rowB.season).slice(-2)}`;
+  const verdict = winsA === winsB ? (winsA ? "Dead even" : "Nothing to separate them") : `${winsA > winsB ? tagA : tagB} takes it`;
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-surface-1">
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-border bg-surface-2 px-3 py-2 text-[11px] font-bold">
-        <span className="truncate">{pa.profile.name.split(" ").at(-1)} '{seasonYear(rowA.season).slice(-2)} <span className="text-muted-foreground">{rowA.team}</span></span>
-        <span className="px-2 text-[10px] tabular-nums text-muted-foreground">{winsA}–{winsB}</span>
-        <span className="truncate text-right">{pb.profile.name.split(" ").at(-1)} '{seasonYear(rowB.season).slice(-2)} <span className="text-muted-foreground">{rowB.team}</span></span>
+    <div className="overflow-hidden rounded-2xl border border-border bg-surface-1">
+      <div className="border-b border-border bg-surface-2/70 px-3 py-3 text-center">
+        <p className="text-[10px] font-bold uppercase text-muted-foreground">{rowA.college && rowB.college ? "College seasons" : rowA.college !== rowB.college ? "College vs pro" : pa.career?.title ?? "Head to head"}</p>
+        <div className="mt-1 flex items-center justify-center gap-3">
+          <span className={`font-display text-4xl leading-none tabular-nums ${winsA > winsB ? "text-primary" : "text-foreground/60"}`}>{winsA}</span>
+          <span className="text-sm font-extrabold uppercase">{verdict}</span>
+          <span className={`font-display text-4xl leading-none tabular-nums ${winsB > winsA ? "text-primary" : "text-foreground/60"}`}>{winsB}</span>
+        </div>
+        <div className="mt-1.5 grid grid-cols-2 gap-2 text-[11px] font-semibold">
+          <span className="truncate text-left">{tagA} <span className="font-normal text-muted-foreground">{rowA.team}</span></span>
+          <span className="truncate text-right">{tagB} <span className="font-normal text-muted-foreground">{rowB.team}</span></span>
+        </div>
       </div>
       {graded.map((l) => (
-        <div key={l.label} className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-border/50 px-3 py-1.5 text-[13px] tabular-nums last:border-0">
-          <span className={l.win === "a" ? "font-bold text-primary" : "text-foreground/80"}>{l.va}</span>
-          <span className="w-16 text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{l.label}</span>
-          <span className={`text-right ${l.win === "b" ? "font-bold text-primary" : "text-foreground/80"}`}>{l.vb}</span>
+        <div key={l.label} className="border-b border-border/50 px-3 py-2 last:border-0">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-2 tabular-nums">
+            <span className={`text-left font-display text-xl leading-none ${l.win === "a" ? "text-primary" : l.win === "b" ? "text-foreground/55" : ""}`}>{l.va}</span>
+            <span className="text-[10px] font-bold uppercase text-muted-foreground">{l.label}</span>
+            <span className={`text-right font-display text-xl leading-none ${l.win === "b" ? "text-primary" : l.win === "a" ? "text-foreground/55" : ""}`}>{l.vb}</span>
+          </div>
+          {l.bars ? (
+            <div className="mt-1.5 grid grid-cols-2 gap-1" aria-hidden>
+              <span className="flex h-1.5 justify-end overflow-hidden rounded-full bg-surface-2"><span className={`h-full rounded-full ${l.win === "a" ? "bg-primary" : "bg-foreground/25"}`} style={{ width: `${Math.max(4, l.bars.a * 100)}%` }} /></span>
+              <span className="flex h-1.5 overflow-hidden rounded-full bg-surface-2"><span className={`h-full rounded-full ${l.win === "b" ? "bg-primary" : "bg-foreground/25"}`} style={{ width: `${Math.max(4, l.bars.b * 100)}%` }} /></span>
+            </div>
+          ) : null}
         </div>
       ))}
-      {lines.length === 0 ? <p className="px-3 py-3 text-xs text-muted-foreground">These two seasons don't share any stat columns to line up.</p> : null}
-      <div className="px-3 py-1.5 text-[9px] text-muted-foreground">{rowA.college !== rowB.college ? "One season is college, one is pro. Only the stats both keep are shown." : rowA.college ? "College seasons" : pa.career?.title ?? ""}</div>
+      {graded.length === 0 ? <p className="px-3 py-3 text-xs text-muted-foreground">These two seasons don't share any stat columns to line up.</p> : null}
+      {rowA.college !== rowB.college ? <p className="border-t border-border/50 px-3 py-2 text-[10px] text-muted-foreground">One season is college, one is pro. Only the stats both keep are shown.</p> : null}
     </div>
   );
 }
