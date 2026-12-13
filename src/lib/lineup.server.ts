@@ -913,7 +913,7 @@ export async function saveLineup(
   teamId: string,
   week: number,
   assignments: { slotId: string; playerId: string | null }[],
-  opts: { override?: boolean; userId?: string; /** How this save came about, for the commissioner's change log. */ source?: import("./lineup-log").LineupSource; /** Who to name in the log when the save itself isn't stamped as theirs (a commissioner's best-lineup run). */ actorId?: string } = {},
+  opts: { override?: boolean; userId?: string; /** Site admin quiet edit: no activity entry, change-log entry or edited-by stamp. */ quiet?: boolean; /** How this save came about, for the commissioner's change log. */ source?: import("./lineup-log").LineupSource; /** Who to name in the log when the save itself isn't stamped as theirs (a commissioner's best-lineup run). */ actorId?: string } = {},
 ) {
   const db = await admin();
   // The checks don't depend on each other, so they run together: a save is a handful of lookups and ONE write.
@@ -994,7 +994,7 @@ export async function saveLineup(
     if (error) throw new Error("Your lineup didn't save. Try again.");
     // The commissioner's change log: who moved whom, and how (lineup-log.ts). Never blocks the save.
     const next = new Map(assignments.map((a) => [a.slotId, a.playerId ?? null]));
-    await import("./lineup-log.server").then((m) => m.logLineupChange({
+    if (!opts.quiet) await import("./lineup-log.server").then((m) => m.logLineupChange({
       leagueId, teamId, week, by: opts.userId ?? opts.actorId ?? null,
       source: opts.source ?? (opts.override ? "commissioner" : opts.userId ? "manager" : "best"),
       before: (slotRows ?? []).map((r) => ({ slot: r.slot_type, playerId: r.player_id })),
@@ -1003,7 +1003,7 @@ export async function saveLineup(
   }
   // Who saved it (0267): a person's save marks the lineup as set; commissioner auto-sets pass no userId.
   const now = new Date().toISOString();
-  const stamped = opts.userId ? await db.from("lineups").update({ updated_at: now, edited_by: opts.userId, edited_at: now } as never).eq("id", lineupId).then((r) => !r.error, () => false) : false;
+  const stamped = opts.userId && !opts.quiet ? await db.from("lineups").update({ updated_at: now, edited_by: opts.userId, edited_at: now } as never).eq("id", lineupId).then((r) => !r.error, () => false) : false;
   if (!stamped) await db.from("lineups").update({ updated_at: now }).eq("id", lineupId);
 
   // IR sticks: carry IR moves into this team's later lineups that already exist (weeks not
@@ -1016,7 +1016,7 @@ export async function saveLineup(
     if (toIr.length || offIr.length) await carryIrForward(leagueId, teamId, week, toIr, offIr).catch(() => null);
   }
 
-  if (opts.override && opts.userId && moved > 0) {
+  if (opts.override && opts.userId && moved > 0 && !opts.quiet) {
     const { data: team } = await db.from("teams_v2").select("name").eq("id", teamId).maybeSingle();
     const { logLineupOverride } = await import("./transactions.server");
     await logLineupOverride({

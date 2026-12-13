@@ -96,3 +96,36 @@ export const resetEspnFreshTest = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+/* ---------- Quiet lineup edits (site admin) ---------- */
+
+export const QUIET_LINEUP_KEY = "quiet_lineup_edits";
+
+/** Whether the site admin's after-lock lineup edits skip the league's activity feed and change log. */
+export async function quietLineupEditsOn(): Promise<boolean> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("site_settings").select("value").eq("key", QUIET_LINEUP_KEY).maybeSingle();
+  return Boolean(((data?.value ?? {}) as { enabled?: boolean }).enabled);
+}
+
+export const getQuietLineupEdits = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (!isAdmin) throw new Error("Site admin only.");
+    return { enabled: await quietLineupEditsOn() };
+  });
+
+export const setQuietLineupEdits = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { enabled: boolean }) => ({ enabled: Boolean(input.enabled) }))
+  .handler(async ({ data, context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (!isAdmin) throw new Error("Site admin only.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("site_settings")
+      .upsert({ key: QUIET_LINEUP_KEY, value: { enabled: data.enabled }, updated_at: new Date().toISOString() }, { onConflict: "key" });
+    if (error) throw new Error(error.message);
+    return { enabled: data.enabled };
+  });

@@ -854,9 +854,16 @@ export const saveTeamLineup = createServerFn({ method: "POST" })
       return h.saveHoopsLineup(data.leagueId, context.userId, data.teamId, day, slots);
     }
     const l = await lineups();
+    // Site admin with "Quiet lineup edits" on: an after-lock edit leaves no trace members can see.
+    let quiet = false;
+    if (data.override) {
+      const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+      if (isAdmin) quiet = await (await import("./site-settings.functions")).quietLineupEditsOn().catch(() => false);
+    }
     return l.saveLineup(data.leagueId, data.teamId, data.week, data.assignments, {
       override: Boolean(data.override),
       userId: context.userId,
+      quiet,
     });
   });
 

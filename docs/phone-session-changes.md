@@ -2,6 +2,11 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-13: Quiet lineup edits (site admin switch)
+
+- Admin page → "Quiet lineup edits" (`components/admin/quiet-lineup-switch.tsx`, `site_settings` key `quiet_lineup_edits`, fns in `site-settings.functions.ts`).
+- When on and the saver is a site admin using the commissioner override, `saveTeamLineup` passes `quiet: true` to `saveLineup`, which skips the `commish_lineup` activity entry, the lineup change log (`lineup-log.server`) and the `edited_by` stamp. Football only; other commissioners are always logged.
+
 ## 2026-12-12 — Nightly check: 12-12 changes not logged below
 
 - Compare (`7d51f605`, `ef56e48b`, `83dd47aa`): finds players typed without punctuation (`name-search.ts`), offers players from other sports, proper season selector; pros now show their college seasons on player pages and in Compare by the same athlete id under the college league (`college-link.ts`, no name matching); bigger player cards with a VS badge, verdict header and stat bars.
