@@ -34,6 +34,8 @@ export interface UnitMember {
   activeRecently: boolean;
   /** Position, so a WR's targets lean to WR/TE and an RB's to RBs. */
   position?: string;
+  /** Tagged healthy but not really in the backfield (dormantBack): his workload is zeroed. */
+  idle?: boolean;
 }
 
 /** How naturally a position soaks up another's targets (prior only). */
