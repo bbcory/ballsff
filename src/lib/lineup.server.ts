@@ -1016,6 +1016,23 @@ export async function saveLineup(
     if (toIr.length || offIr.length) await carryIrForward(leagueId, teamId, week, toIr, offIr).catch(() => null);
   }
 
+  // Quiet edit: rewrite the matchup's win-chance timeline so it reads as if this lineup was set all along.
+  if (opts.quiet && changed.length) {
+    const bench = (slot: string) => slot === "BN" || slot === "IR" || slot === "TAXI";
+    const after = new Map(assignments.map((x) => [x.slotId, x.playerId ?? null]));
+    const before = new Set<string>();
+    const now = new Set<string>();
+    for (const r of slotRows ?? []) {
+      if (bench(r.slot_type)) continue;
+      if (r.player_id) before.add(r.player_id);
+      const pid = after.has(r.id) ? after.get(r.id) : r.player_id;
+      if (pid) now.add(pid);
+    }
+    const removed = [...before].filter((id) => !now.has(id));
+    const added = [...now].filter((id) => !before.has(id));
+    if (removed.length || added.length) await quietHistoryRewrite(leagueId, week, teamId, removed, added).catch((e) => console.error("[quiet-lineup] history rewrite failed", e));
+  }
+
   if (opts.override && opts.userId && moved > 0 && !opts.quiet) {
     const { data: team } = await db.from("teams_v2").select("name").eq("id", teamId).maybeSingle();
     const { logLineupOverride } = await import("./transactions.server");
@@ -1029,6 +1046,31 @@ export async function saveLineup(
     }).catch(() => null);
   }
   return { ok: true, moved };
+}
+
+/** Site admin quiet lineup edit: rewrite the edited team's matchup timeline (win-history-rewrite.ts). */
+async function quietHistoryRewrite(leagueId: string, week: number, teamId: string, removed: string[], addedIds: string[]) {
+  const db = await admin();
+  const board = await getScoreboard(leagueId, week);
+  const game = board.games.find((g) => g.home.id === teamId || g.away.id === teamId);
+  if (!game) return;
+  const side = game.home.id === teamId ? game.home : game.away;
+  const want = new Set(addedIds);
+  const added = (side.lineup ?? []).filter((m) => want.has(m[0]));
+  const { data: rows, error } = await db
+    .from("matchup_win_history")
+    .select("id, home_team_id, away_team_id, home_win_pct, home_actual, away_actual, home_projected, away_projected, lineup")
+    .eq("league_id", leagueId)
+    .eq("week", week)
+    .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`)
+    .order("captured_at")
+    .limit(1000);
+  if (error || !rows?.length) return;
+  const { rewriteForQuietEdit } = await import("./win-history-rewrite");
+  const patches = rewriteForQuietEdit(rows as never, teamId, removed, added);
+  for (let i = 0; i < patches.length; i += 20) {
+    await Promise.all(patches.slice(i, i + 20).map(({ id, ...patch }) => db.from("matchup_win_history").update(patch as never).eq("id", id)));
+  }
 }
 
 /**

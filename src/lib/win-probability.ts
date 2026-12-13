@@ -77,7 +77,7 @@ function sideVariance(side: WinSide) {
 }
 
 /** Standard normal cumulative distribution (Abramowitz & Stegun 7.1.26). */
-function normalCdf(z: number) {
+export function normalCdf(z: number) {
   const sign = z < 0 ? -1 : 1;
   const x = Math.abs(z) / Math.SQRT2;
   const t = 1 / (1 + 0.3275911 * x);
