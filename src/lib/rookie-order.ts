@@ -98,6 +98,12 @@ const ELIGIBLE: Record<string, string[]> = {
   QB: ["QB"], RB: ["RB"], WR: ["WR"], TE: ["TE"], K: ["K"], DEF: ["DEF"],
   FLEX: ["RB", "WR", "TE"], WRRB: ["WR", "RB"], WRTE: ["WR", "TE"], SUPERFLEX: ["QB", "RB", "WR", "TE"], OP: ["QB", "RB", "WR", "TE"],
 };
+/** Positions a league's starting spots can hold (Dec 13, 2026: the race's waiver-level list shows only these). */
+export function startingPositions(slots: { slot: string; count: number }[]): string[] {
+  const out = new Set<string>();
+  for (const s of slots) if (s.count > 0) for (const p of ELIGIBLE[s.slot] ?? []) out.add(p);
+  return [...out];
+}
 const FILL_ORDER = ["QB", "RB", "WR", "TE", "K", "DEF", "WRRB", "WRTE", "FLEX", "SUPERFLEX", "OP"];
 
 const SLOT_WORD: Record<string, string> = { QB: "QB", RB: "RB", WR: "WR", TE: "TE", K: "kicker", DEF: "defense", FLEX: "flex", WRRB: "WR/RB", WRTE: "WR/TE", SUPERFLEX: "superflex", OP: "superflex" };

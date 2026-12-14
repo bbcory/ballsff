@@ -204,3 +204,11 @@ describe("waiver level locked per week", () => {
     expect(totals.get("t")!.maxPf).toBe(27);
   });
 });
+
+import { startingPositions } from "@/lib/rookie-order";
+describe("positions a league starts", () => {
+  it("leaves out kicker and defense when the league has no spot for them, and expands flex spots", () => {
+    expect(startingPositions([{ slot: "QB", count: 1 }, { slot: "RB", count: 2 }, { slot: "WR", count: 2 }, { slot: "TE", count: 1 }, { slot: "FLEX", count: 1 }, { slot: "SUPERFLEX", count: 1 }, { slot: "BN", count: 6 }]).sort()).toEqual(["QB", "RB", "TE", "WR"]);
+    expect(startingPositions([{ slot: "QB", count: 1 }, { slot: "K", count: 1 }, { slot: "DEF", count: 1 }, { slot: "K", count: 0 }]).sort()).toEqual(["DEF", "K", "QB"]);
+  });
+});

@@ -1379,11 +1379,15 @@ export async function pickRace(leagueId: string) {
     sim,
     ...standingsRules,
   });
-  const { statRuleApplies } = await import("./rookie-order");
+  const { statRuleApplies, startingPositions } = await import("./rookie-order");
+  // Only positions the league starts (no kicker or defense list in a league that doesn't play them).
+  const positions = startingPositions(await lineup.leagueSlotDefs(leagueId).catch(() => []));
+  const rawRep = (settled as { replacement?: Record<string, number> | null }).replacement ?? null;
+  const replacement = rawRep && positions.length ? Object.fromEntries(Object.entries(rawRep).filter(([p]) => positions.includes(p))) : rawRep;
   return {
     enabled: true as const, ...race, week, decided, liveNow, syncedAt, building, classSeason: nextDraftClass(season, "in_season"),
     // For "How it's decided": waiver-level points per position, and whether the one-stat rule is in force.
-    replacement: (settled as { replacement?: Record<string, number> | null }).replacement ?? null,
+    replacement,
     statRule: statRuleApplies(season, week),
     lastFinal: settled.lastFinal,
     fromWeek: settled.fromWeek,
