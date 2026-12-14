@@ -1,0 +1,125 @@
+# Move off Lovable: jobs that act on the NEW database only (the Supabase project in your own account).
+# Nothing here can reach the Lovable database: this job is never given its address or keys.
+# Run from GitHub > Actions > "Move: database task" > Run workflow, and pick a task.
+name: "Move: database task"
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "What to do on the NEW database"
+        required: true
+        type: choice
+        options:
+          - check            # can we connect; versions; what is in it
+          - restore          # load the export file (see docs/move/README.md)
+          - after-restore    # sign-in rows second pass, counts, live tables, files
+          - jobs-off         # remove every scheduled job
+          - jobs-night       # game-night test set, calling the address below
+          - jobs-all         # all 47, calling the address below
+      base:
+        description: "Address the scheduled jobs call (jobs-night / jobs-all), e.g. https://bbsports-test.NAME.workers.dev"
+        required: false
+        type: string
+      backup:
+        description: "restore: name of the export file inside the private 'move' bucket of the new project"
+        required: false
+        type: string
+
+concurrency:
+  group: move-db
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      DB_URL: ${{ secrets.NEW_SUPABASE_DB_URL }}
+      NEW_URL: ${{ secrets.NEW_SUPABASE_URL }}
+      NEW_SERVICE_KEY: ${{ secrets.NEW_SUPABASE_SERVICE_ROLE_KEY }}
+      TASK: ${{ inputs.task }}
+      BASE: ${{ inputs.base }}
+      BACKUP: ${{ inputs.backup }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Postgres 18 tools (the export is written by pg_dump 18 with zstd)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -sS -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-18 > /dev/null
+          /usr/lib/postgresql/18/bin/pg_restore --version
+      - name: Guard
+        run: |
+          if [ -z "$DB_URL" ]; then echo "NEW_SUPABASE_DB_URL is not set in GitHub secrets."; exit 1; fi
+          # Refuse anything that is not a Supabase address, and anything that looks like the Lovable project.
+          case "$DB_URL" in *supabase.com*|*supabase.co*) ;; *) echo "That does not look like a Supabase connection string."; exit 1;; esac
+          case "$DB_URL" in *jaxcrbaevbkqdrumhnkc*) echo "That is the LOVABLE database. Refusing."; exit 1;; esac
+          echo "ok"
+      - name: Run
+        run: |
+          set -o pipefail
+          PSQL="/usr/lib/postgresql/18/bin/psql --no-psqlrc -v ON_ERROR_STOP=1 -X -q"
+          RESTORE=/usr/lib/postgresql/18/bin/pg_restore
+          sql() { $PSQL "$DB_URL" -At -c "$1"; }
+          report() {
+            echo "== versions";      sql "select version();"
+            echo "== extensions";    sql "select extname || ' ' || extversion from pg_extension order by 1;"
+            echo "== public tables"; sql "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE';"
+            echo "== database size"; sql "select pg_size_pretty(pg_database_size(current_database()));"
+            echo "== accounts";      sql "select 'users ' || (select count(*) from auth.users) || ' · identities ' || (select count(*) from auth.identities) || ' · with a password ' || (select count(*) from auth.users where encrypted_password is not null and encrypted_password <> '');"
+            echo "== biggest tables"; sql "select relname || ' ' || n_live_tup from pg_stat_user_tables where schemaname='public' order by n_live_tup desc limit 12;" || true
+            echo "== live tables";   sql "select string_agg(tablename, ', ' order by tablename) from pg_publication_tables where pubname='supabase_realtime';" || true
+            echo "== file rows";     sql "select coalesce(string_agg(bucket_id || ':' || n, ', '), 'none') from (select bucket_id, count(*) n from storage.objects group by 1 order by 1) s;" || true
+            echo "== buckets";       sql "select coalesce(string_agg(id, ', ' order by id), 'none') from storage.buckets;" || true
+            echo "== scheduled jobs"; sql "select count(*) || ' jobs, ' || count(*) filter (where active) || ' active' from cron.job;" || echo "pg_cron not enabled"
+            echo "== jobs still calling a Lovable address"; sql "select count(*) from cron.job where command like '%lovable.app%';" || true
+            echo "== job token present"; sql "select case when exists(select 1 from public.job_config where key='job_token' and length(value) > 10) then 'yes' else 'NO' end;" || echo "no job_config table yet"
+          }
+          jobs_off() { sql "select count(cron.unschedule(jobid)) from cron.job;" ; }
+          jobs_on() {
+            if ! echo "$BASE" | grep -Eq '^https://[a-z0-9.-]+$'; then echo "Give the address the jobs should call, like https://bbsports-test.NAME.workers.dev (no trailing slash)."; exit 1; fi
+            case "$BASE" in *lovable.app*) echo "Jobs on the new database must never call a Lovable address."; exit 1;; esac
+            jobs_off
+            if [ "$1" = night ]; then grep -A1 '^-- \[night\]' docs/move/cron-jobs.sql | grep '^select' > /tmp/jobs.sql; else grep '^select' docs/move/cron-jobs.sql > /tmp/jobs.sql; fi
+            sed -i "s#__BASE__#$BASE#g" /tmp/jobs.sql
+            $PSQL "$DB_URL" -f /tmp/jobs.sql > /dev/null
+            sql "select count(*) || ' jobs scheduled, calling $BASE' from cron.job;"
+          }
+          case "$TASK" in
+            check) report ;;
+            jobs-off) jobs_off; report ;;
+            jobs-night) jobs_on night ;;
+            jobs-all) jobs_on all ;;
+            restore)
+              if [ -z "$BACKUP" ] || [ -z "$NEW_URL" ] || [ -z "$NEW_SERVICE_KEY" ]; then echo "restore needs the file name plus NEW_SUPABASE_URL and NEW_SUPABASE_SERVICE_ROLE_KEY secrets."; exit 1; fi
+              echo "Downloading the export from the new project's private 'move' bucket"
+              curl -sS --fail -o /tmp/export.backup -H "apikey: $NEW_SERVICE_KEY" -H "Authorization: Bearer $NEW_SERVICE_KEY" "$NEW_URL/storage/v1/object/move/$BACKUP"
+              ls -la /tmp/export.backup
+              echo "Tables with data in the file: $($RESTORE --list /tmp/export.backup | grep -c 'TABLE DATA')"
+              sql "create extension if not exists pg_cron; create extension if not exists pg_net;" || true
+              jobs_off || true
+              echo "Restoring (errors about things that already exist in a fresh Supabase project are expected; the full list is kept)"
+              $RESTORE --no-owner --no-privileges -d "$DB_URL" /tmp/export.backup 2> /tmp/restore-errors.log || true
+              echo "restore finished with $(grep -c 'error:' /tmp/restore-errors.log || true) error lines; by kind:"
+              grep 'error:' /tmp/restore-errors.log | sed -E 's/"[^"]*"/"…"/g; s/[0-9]+/N/g' | sort | uniq -c | sort -rn | head -25 || true
+              # Sign-in rows: the file can load identities before users, and the link between them rejects them. Second pass.
+              U=$(sql "select count(*) from auth.users;"); I=$(sql "select count(*) from auth.identities;")
+              echo "users $U · identities $I"
+              if [ "$I" -lt "$U" ]; then $RESTORE --data-only -n auth -t identities --no-owner --no-privileges -d "$DB_URL" /tmp/export.backup 2>> /tmp/restore-errors.log || true; fi
+              jobs_off || true
+              rm -f /tmp/export.backup
+              report ;;
+            after-restore)
+              jobs_off || true
+              report ;;
+          esac
+      - name: Keep the restore's error list (no data in it, only messages)
+        if: always() && inputs.task == 'restore'
+        uses: actions/upload-artifact@v4
+        with:
+          name: restore-errors
+          path: /tmp/restore-errors.log
+          if-no-files-found: ignore
+          retention-days: 7

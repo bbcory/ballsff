@@ -6,7 +6,7 @@ name: Deploy test copy
 on:
   workflow_dispatch:
   push:
-    branches: ["staging", "claude/check"]
+    branches: ["staging"]
 
 concurrency:
   group: deploy-test
@@ -16,6 +16,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -29,23 +32,45 @@ jobs:
           NEW_KEY: ${{ secrets.NEW_SUPABASE_PUBLISHABLE_KEY }}
           NEW_ID: ${{ secrets.NEW_SUPABASE_PROJECT_ID }}
         run: |
+          # The project id is the first part of the address; work it out when it was not given.
+          if [ -z "$NEW_ID" ] && [ -n "$NEW_URL" ]; then NEW_ID=$(echo "$NEW_URL" | sed -E 's#^https://([a-z0-9]+)\.supabase\.co/?$#\1#'); fi
+          case "$NEW_URL" in *jaxcrbaevbkqdrumhnkc*) echo "NEW_SUPABASE_URL is the LOVABLE project. Refusing."; exit 1;; esac
           if [ -n "$NEW_URL" ] && [ -n "$NEW_KEY" ] && [ -n "$NEW_ID" ]; then
-            echo "Building against the NEW database"
-            export VITE_SUPABASE_URL="$NEW_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$NEW_KEY" VITE_SUPABASE_PROJECT_ID="$NEW_ID"
-            export SUPABASE_URL="$NEW_URL" SUPABASE_PUBLISHABLE_KEY="$NEW_KEY" SUPABASE_PROJECT_ID="$NEW_ID"
+            echo "Building against the NEW database ($NEW_ID)"
+            export VITE_SUPABASE_URL="${NEW_URL%/}" VITE_SUPABASE_PUBLISHABLE_KEY="$NEW_KEY" VITE_SUPABASE_PROJECT_ID="$NEW_ID"
+            export SUPABASE_URL="${NEW_URL%/}" SUPABASE_PUBLISHABLE_KEY="$NEW_KEY" SUPABASE_PROJECT_ID="$NEW_ID"
+            echo new > /tmp/built-for
           else
-            echo "New database keys not set yet: building with the repo's own settings (inspection only)"
+            echo "New database keys not set yet: building with the repo's own settings (build check only, nothing is deployed)"
+            echo lovable > /tmp/built-for
           fi
           bun x vite build
-      - name: What the build made
+          # Proof of which database the browser code will talk to.
+          if [ "$(cat /tmp/built-for)" = new ]; then
+            grep -rl "$NEW_ID" .output/public/assets | head -1 | grep -q . || { echo "The build does not contain the new project id."; exit 1; }
+            if grep -rl "jaxcrbaevbkqdrumhnkc" .output/public/assets .output/server | head -1 | grep -q .; then echo "The build still contains the LOVABLE project id. Refusing to deploy."; exit 1; fi
+            echo "ok: the build points only at the new database"
+          fi
+      - name: Size check
         run: |
-          echo "== .output"; ls -la .output | head -20
-          echo "== .output/server"; ls -la .output/server | head -30
-          echo "== config files"; find .output -maxdepth 3 \( -name "wrangler*" -o -name "nitro.json" -o -name "_routes.json" -o -name "_headers" -o -name "_redirects" \) | head
-          for f in .output/nitro.json .output/server/wrangler.json .output/server/wrangler.toml; do [ -f "$f" ] && { echo "== $f"; cat "$f"; echo; }; done
-          echo "== sizes"; du -sh .output/server .output/public
-          echo "server files: $(find .output/server -type f | wc -l)"
-          tar -czf /tmp/server.tgz -C .output server && ls -la /tmp/server.tgz
-          echo "== biggest server files"; find .output/server -type f -printf '%s %p\n' | sort -rn | head -12
-          echo "== public top level"; ls .output/public | head -30
-          echo "== wrangler in deps?"; ls node_modules/.bin | grep -i wrangler || echo "no wrangler in node_modules"
+          du -sh .output/server .output/public
+          tar -czf /tmp/server.tgz -C .output server && echo "server, compressed: $(du -h /tmp/server.tgz | cut -f1) (Cloudflare's paid limit is 10 MB)"
+      - name: Deploy to the TEST address
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        env:
+          NEW_URL: ${{ secrets.NEW_SUPABASE_URL }}
+          NEW_KEY: ${{ secrets.NEW_SUPABASE_PUBLISHABLE_KEY }}
+          NEW_ID: ${{ secrets.NEW_SUPABASE_PROJECT_ID }}
+          NEW_SERVICE_KEY: ${{ secrets.NEW_SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ "$(cat /tmp/built-for)" != new ] || [ -z "$NEW_SERVICE_KEY" ]; then echo "New database keys are not all set: not deploying (a test copy must never point at the Lovable database)."; exit 0; fi
+          if [ -z "$NEW_ID" ]; then NEW_ID=$(echo "$NEW_URL" | sed -E 's#^https://([a-z0-9]+)\.supabase\.co/?$#\1#'); fi
+          NEW_URL="${NEW_URL%/}"; export NEW_URL NEW_ID
+          cd .output/server
+          # The test copy is its own Worker with its own name; bbsports.app is never touched from here.
+          npx --yes wrangler@4 deploy --config wrangler.json --name bbsports-test
+          # Only the database keys. No push, Discord, X, PFF, odds or AI keys on the test copy,
+          # so it can never send a notification, post anywhere or spend anything.
+          node -e 'const e=process.env;process.stdout.write(JSON.stringify({SUPABASE_URL:e.NEW_URL,SUPABASE_PUBLISHABLE_KEY:e.NEW_KEY,SUPABASE_ANON_KEY:e.NEW_KEY,SUPABASE_PROJECT_ID:e.NEW_ID||"",SUPABASE_SERVICE_ROLE_KEY:e.NEW_SERVICE_KEY,AI_GATEWAY_FALLBACK:"off",BB_COPY:"test"}))' > /tmp/secrets.json
+          npx --yes wrangler@4 secret bulk /tmp/secrets.json --name bbsports-test
+          rm -f /tmp/secrets.json
