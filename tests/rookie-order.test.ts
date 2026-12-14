@@ -156,7 +156,7 @@ describe("live week estimate for the first-pick race", () => {
   });
 });
 
-import { liveWeekEstimate, recordedStat, statRuleApplies } from "@/lib/rookie-order";
+import { recordedStat, statRuleApplies } from "@/lib/rookie-order";
 
 describe("did he play? (one stat counts, Dec 13, 2026)", () => {
   it("one sneak, one target or one kick is a recorded stat; snaps, games played and point totals are not", () => {
