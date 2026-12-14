@@ -93,6 +93,10 @@ const ALLOW: string[][] = [
   ["stubs"], ["ufc", "rankings"], ["ufc", "fighter"], ["news", "scores"], ["news", "player"],
   ["projection-accuracy"], ["auto-team-ranks"], ["team-branding"], ["sport-prefs"],
   ["cards", "locker"], ["cards", "home"], ["cards", "showcase"], ["cards", "public"], ["cards", "owned"],
+  // Speed pass (Dec 2026): both are on the first screen, so their saved copy shows at once and
+  // is then checked with the server. Left out on purpose: ["league", id] (membership and roles
+  // must come from the server) and ["points", "me"] (a balance must never show an old number).
+  ["cards", "pack-badge"], ["news", "breaking"],
 ];
 
 /** Never saved, even if a prefix above matches (live, private, exact-state data). */

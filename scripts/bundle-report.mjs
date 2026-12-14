@@ -175,7 +175,7 @@ if (maps.length) {
 // The league shell chunk: what source is in it, and what it imports directly.
 for (const x of named(/^_league[-.]/).slice(0, 1)) {
   console.log(`\nLEAGUE SHELL CHUNK ${x.f}: direct imports outside the startup code`);
-  for (const d of staticDeps(x).filter((d) => !ec.has(d)).sort((a, b) => size(closure([b])).raw - size(closure([a])).raw).slice(0, 25)) {
+  for (const d of [...staticDeps(x)].filter((d) => !ec.has(d)).sort((a, b) => size(closure([b])).raw - size(closure([a])).raw).slice(0, 25)) {
     const c = new Set([...closure([d])].filter((f) => !ec.has(f)));
     console.log(`  ${d.padEnd(44)} own ${kb(byName.get(d).raw)} · brings ${c.size} files ${kb(size(c).raw)}`);
   }
