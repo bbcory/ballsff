@@ -97,8 +97,8 @@ export async function buildSuperlativesInput(leagueId: string, opts?: { lean?: b
   const ids = new Set<string>(slotRows.map((s) => s.player_id).filter((x): x is string => !!x));
   for (const d of drops) ids.add(d.playerId);
   for (const p of picks ?? []) if (p.player_id) ids.add(p.player_id);
-  // The league's own scoring (custom rules included), so a best possible lineup is in the same points as
-  // what the team really scored; and the "recorded a stat" rule for who played (Dec 13, 2026).
+  // From Week 14 of 2026 on: the league's own scoring for best possible lineups and the "recorded a stat"
+  // rule for who played. Earlier weeks keep the numbers they were counted with (loadFacts requireStat).
   const facts = await loadFacts([...ids], season, await scoringCols(leagueId), await leagueRules(leagueId), { leagueId, requireStat: true });
   const sc = new Map((scores ?? []).map((s) => [`${s.team_id}:${s.week}`, { actual: Number(s.actual), projected: Number(s.projected) }]));
 

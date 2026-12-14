@@ -148,7 +148,10 @@ export async function loadFacts(ids: string[], season: number, cols: { pts: PtsC
         delete f.pts[wk];
         continue;
       }
-      f.pts[wk] = byRules(r, f.position, "pts") ?? Number(r[cols.pts] ?? 0);
+      // With requireStat (the race): league-rule scoring only from STAT_RULE_FROM on, so weeks already
+      // counted keep exactly the numbers they had (Dec 13, 2026, Cory: don't change the race for weeks past).
+      const ruled = opts.requireStat && !statRuleApplies(season, wk) ? null : byRules(r, f.position, "pts");
+      f.pts[wk] = ruled ?? Number(r[cols.pts] ?? 0);
     }
   }
   return facts;

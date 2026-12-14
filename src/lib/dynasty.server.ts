@@ -1173,7 +1173,7 @@ async function raceSettled(leagueId: string) {
 }
 
 // v6 (Dec 13, 2026): league scoring for best lineups and the "recorded a stat" rule.
-const raceKey = (leagueId: string, season: number, week: number) => `pickrace:v6:${leagueId}:${season}:${week}`;
+const raceKey = (leagueId: string, season: number, week: number) => `pickrace:v7:${leagueId}:${season}:${week}`;
 
 /**
  * One team's max potential points, week by week (Nov 30, 2026, Cory: "tap something and see
