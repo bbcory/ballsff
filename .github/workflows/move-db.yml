@@ -99,7 +99,9 @@ jobs:
             restore)
               if [ -z "$BACKUP" ] || [ -z "$NEW_URL" ] || [ -z "$NEW_SERVICE_KEY" ]; then echo "restore needs the file name plus NEW_SUPABASE_URL and NEW_SUPABASE_SERVICE_ROLE_KEY secrets."; exit 1; fi
               echo "Downloading the export from the new project's private 'move' bucket"
-              curl -sS --fail -o /tmp/export.backup -H "apikey: $NEW_SERVICE_KEY" -H "Authorization: Bearer $NEW_SERVICE_KEY" "$NEW_URL/storage/v1/object/move/$BACKUP"
+              # New-style secret keys (sb_secret_...) are not bearer tokens; older service_role keys are.
+              case "$NEW_SERVICE_KEY" in sb_secret_*) AUTH=();; *) AUTH=(-H "Authorization: Bearer $NEW_SERVICE_KEY");; esac
+              curl -sS --fail -o /tmp/export.backup -H "apikey: $NEW_SERVICE_KEY" "${AUTH[@]}" "${NEW_URL%/}/storage/v1/object/move/$BACKUP"
               ls -la /tmp/export.backup
               $RESTORE --list /tmp/export.backup > /tmp/all.list
               echo "Entries in the file: $(grep -vc '^;' /tmp/all.list) · tables with data: $(grep -c 'TABLE DATA' /tmp/all.list)"
