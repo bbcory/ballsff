@@ -3083,3 +3083,13 @@ Cory approved a mockup (Design canvas "BB Sports Fantasy Home: new layout"): les
 ## Dec 11, 2026 — League menu rework, phases 3-5 (first pass) + matchup fixes
 - League menu: "This week" live tiles. Home: Standings, Waivers and Cap tiles. Shortcut chips on Players, Scores and My Team.
 - Matchup: team records under names; "what you need" waits until 40% of starters have kicked off.
+
+## Dec 14, 2026 — Speed & native-feel pass
+Full log: docs/speed-pass-log.md. Plan for a later move off Median: docs/capacitor-migration-plan.md.
+- Launch: the code a phone must load before anything shows is less than half what it was (927 KB to 423 KB gzipped); League Home needs half as much on top.
+- Site Admin > search "speed": four switches, each Off / Admin only / Everyone, all starting Admin only. Keep saved screens after a Publish · Open from the saved sign-in · Start pop-ups and watchers after the first screen · Keep app code on the phone (app worker).
+- Speed readout (Site Admin switch, as before): now shows cold start or reload, each step of the launch, code on phone, the biggest wait and the middle of the last 10 launches. Tap it for the list.
+- Fonts come from the app itself; nothing is fetched from Google before the first paint.
+- Player card, win-history chart, admin menu, share sheet and card pop-ups load when first opened (the player card is fetched in the background right after the screen is up).
+- Taps: no double-tap wait, no text selection when holding a button, a light tap on bottom tabs in the app, a success tap when a trade offer is sent.
+- App worker reworked so it can never show a page from an older Publish; still does not run in the iPhone app.

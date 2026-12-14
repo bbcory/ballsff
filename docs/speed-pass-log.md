@@ -63,3 +63,131 @@ The order is now **1 → 2 → 3 → 5 → 4 → 6**, and Phase 2 is the main ev
 
 - Phase 2 moved up in weight. The startup code is 270 files and 927 KB gzipped, a third of it for screens nobody has opened, and even when every file comes from the phone's own cache the phone still has to read and run all of it. On top of that the splash waits on two network reads that a saved copy of the profile can replace.
 - Phase 4 (app worker) moved behind Phase 5. `/assets/*` is already served "keep for a year", so the phone's normal cache should already be holding the code; the new readout will confirm that on the real phone. The worker cannot run in the iOS app as it is configured today (see Phase 4), so it only helps the websites.
+
+## Phase 1 — saved screens survive a Publish
+
+Before: every saved screen was tied to the exact build that saved it. Each Publish threw all of them away, so the first open after any Publish was loading screens for everyone.
+
+After (with the switch on):
+
+- A saved screen is kept across a Publish and only dropped when **the shape of its data** changed. Each family of saved screens (`engine`, `lab`, `cards`) has a version number in `SHAPE_VERSIONS` in `src/lib/persist-cache.ts`. The one rule, written at the top of that file and in `src/lib/AGENTS.md`: *if you change what a saved query returns, bump that family's number.*
+- Safety net for a missed bump: every restored copy is marked "unconfirmed" until the server has answered for it. If a screen crashes while it is showing an unconfirmed copy, the error screen drops those copies and loads fresh, on its own, once (`recoverFromSavedCopy`, wired in `components/app-error.tsx`).
+- Restored entries are checked before use (a real key, a real time, real data). Anything half-written is skipped.
+- Kept exactly as before: the owner check (never another account's data), the 3-day maximum age, the never-save list (live, draft, chat, waivers, trades, admin and the rest), the IndexedDB store for big entries, and "restored copies count as old, so the screen always re-checks with the server".
+- The restore now runs before the first screen draws instead of just after, so the saved copy is what the first paint shows.
+- Allowlist review: added the free-pack badge and breaking news (both on the first screen). Left out on purpose: league membership/roles and the Points balance, which must never show an old value.
+
+Switch: **Speed: keep saved screens after a Publish** (starts admin-only). Off = exactly the old behavior.
+
+No bundle-size change from this phase. Its effect is on the phone: after a Publish, My Team and League Home show at once instead of a loading screen. That needs the phone test.
+
+## Phase 2 — a lighter startup
+
+What moved out of the code a phone has to download, read and run before anything can show:
+
+| What | Raw size | How |
+|---|---|---|
+| Charts library + Lab screens + prospects + drag-and-drop | about 700 KB | three route address checks imported a small list from a file that also drew charts; the lists now live in tiny files of their own |
+| Player Cards art, sounds, binder, pack/box opening, shop, trade screens | about 420 KB | the /cards address check imported its list of views from the Cards shell; the launch, gift-box and share pop-ups no longer import card code until they actually open |
+| Pop-ups and watchers (gift box, launch, what's new, notification banner, draft watchers, finale, bracket, celebrations, share sheet, admin find, get-app banner, screen warmer, activity tracker) | about 230 KB | one lazy group (`components/root-late.tsx`) that mounts after the first screen has painted |
+| Site Admin menu and its search list | 40 KB | loads the first time the menu is opened |
+| Injury guide, graph maths, Lab scoring presets | about 50 KB | same "small list in its own file" fix |
+
+And on the first league screen:
+
+| What | Raw size | How |
+|---|---|---|
+| The player card (game log, charts, injury detail, QB splits) | about 480 KB with the chart library | fetched in the background right after the screen is up, instead of before it |
+| Win-history chart sheet | 22 KB + chart library | loads when opened |
+| Card artwork on League Home | about 310 KB | the "free pack ready" tile is text only and now lives in its own file |
+
+Other startup work:
+
+- **Splash wait.** The splash used to wait for the saved login to be restored and then for two database reads (profile and roles). With the switch on, the app opens straight from the login and profile it saved last time, and checks both with the server in the background. If the check says the login is no longer good, the normal sign-in flow takes over. It never signs anyone out by itself.
+- **One request instead of several.** The gift-box, launch pop-up, draft, draft-pulse, cards-intro and speed-switch checks are fetched together in one "launch state" request after the first paint. Each component behaves as before; it just finds its answer already there.
+- **Events are not lost.** A celebration, share, launch or admin-find request that fires before the late group has mounted is held and replayed (`lib/late-events.ts`).
+- **Screen warming waits its turn.** WarmScreens starts only after the first screen's own requests have settled.
+- **The server** already does almost nothing for the first page (no sign-in, no data), so there was nothing to cut there.
+
+Confirmed by the bundle report: the startup code contains **no** three.js, recharts, card rendering, drag-and-drop, Games, Rebuild or Jump In code. Firebase's library is not in it either; only our own 7 KB push helper is.
+
+What is left in the startup code and why: React (525 KB of source), the Supabase client (login), the router and data layer, the top bar and tab shell, and the route table. Those are needed to draw anything.
+
+Switches: **Speed: open from the saved sign-in** and **Speed: start pop-ups and watchers after the first screen** (both start admin-only). The file-splitting itself is not behind a switch: it does not change what runs, only which file the code sits in.
+
+## Phase 3 — fonts
+
+- All five font families are now served by the app itself from `/fonts` (20 small woff2 files, 336 KB in total, only the weights the app uses; a phone downloads only the ones a screen needs, usually 3 or 4).
+- The Google Fonts stylesheet is gone. That was a request to another site that blocked the first paint, followed by font downloads from a third site.
+- The two fonts the first screen uses (Barlow regular and Bebas Neue) are preloaded; everything uses `font-display: swap`, so text shows immediately and the font drops in.
+- Font files are served "keep for a year" (`public/_headers`).
+- Canvas image exports (Creator graphics) now embed the same local font files instead of fetching Google's stylesheet, so exports keep their fonts.
+- `styles.css` (543 KB raw / 78 KB gzipped) was **left as it is**. It is one file because Tailwind builds it that way; cutting section-specific rules out by hand risks a screen losing its look, and the gzipped size is modest. Noted as a possible later job: move the Creator Studio and Rebuild rule blocks into files loaded with those sections (roughly 15 to 20% of the file).
+
+Not behind a switch (a font file is the same wherever it is served from). Check on the phone that headings, numbers and the Creator exports look the same.
+
+## Phase 5 — native feel
+
+Already in place before this pass (checked, left alone): no tap highlight, no page rubber-band, no pinch or double-tap zoom, scroll position restored on back, a splash-to-screen hand-off, press feedback on buttons and rounded links, haptics on lineup moves, adds/drops, claims, draft picks, pull-to-refresh and Cards.
+
+Added:
+
+- Taps answer at once: `touch-action: manipulation` on the page, which removes the wait browsers add to check for a double-tap.
+- Holding a finger on a button, tab or menu row no longer starts a text selection or the iOS link preview. Real text stays selectable.
+- A small dim while pressed for rows that act like buttons but are not buttons.
+- A light haptic tap on bottom tab presses (native app only, not for the tab that is already open) and a success tap when a trade offer or card-trade offer is sent.
+
+Looked at and left alone:
+
+- **Long lists.** The player list already renders in pages; turning it into a virtual list would change how search-in-page, scroll restore and the sticky headers behave. Not safe to do blind.
+- **Re-renders.** The live game screen and matchup screen re-render on every score tick by design. Narrowing that needs a profiler on a real phone, which this session does not have.
+
+## Phase 4 — code on the phone (app worker)
+
+What went wrong on Nov 5: the worker saved pages (HTML). A phone on a slow connection was handed the page from the previous Publish. That page asked for code files and server functions that no longer matched, the app failed to start, and the automatic reload was answered with the same saved page.
+
+What the reworked worker does (`public/sw.js`):
+
+- **Pages are never saved and never answered from the phone.** There is no page cache at all. A page always comes from the network. The only extra is the fixed "you're offline" page when the network cannot be reached.
+- Only files under `/assets/` and `/fonts/` (plus brand images) are kept. Their names change with every Publish, so a kept copy can never be an old version of a file.
+- A reply is only kept if it really is the file: status 200, from our own site, and not an HTML page arriving under a code-file address.
+- Room for about three builds of files, so an app left open across a Publish still finds what its old page asks for.
+- If a screen fails to load its code, the page tells the worker to drop everything it kept and then reloads (`purgeAppCache` in `stale-build.ts`).
+- It does nothing at all until the page says "on". A phone that never hears "on" has a worker that only carries notifications, exactly like today.
+- Three ways off: the admin switch; `KILL = true` in `sw.js` + Publish; `APP_CACHE_ENABLED = false` in `app-worker.ts` + Publish.
+- Push is untouched: same worker address, same handlers.
+
+`tests/app-worker-sw.test.ts` runs the real worker file in a fake worker and checks each rule above, including "a page changes between two Publishes and the second request gets the new one".
+
+**Does it run in the iOS app? No.** iOS only lets a web view run a service worker when the app is built with "App-Bound Domains", and Median's docs say that is not on by default and needs custom work. That is why the readout said "worker off". The readout now says `worker n/a` when the app cannot run one at all. On the iPhone app, code is kept by the phone's ordinary web cache instead: `/assets/*` is served "keep for a year, never changes", and the fixed readout will show whether that is working ("code on phone 240/249" on a second launch means yes).
+
+So this switch helps the website on phones and computers and the Android app. It does nothing for the iPhone app. Whether to ask Median for App-Bound Domains is in the decisions list.
+
+Switch: **Speed: keep app code on the phone (app worker)** (starts admin-only).
+
+## Phase 6 — Capacitor plan
+
+`docs/capacitor-migration-plan.md`. Plan only, no code.
+
+## Final numbers
+
+Build measurements (GitHub "Bundle report", same method throughout):
+
+| What | Before | After | Change |
+|---|---|---|---|
+| Startup code, files | 270 | 154 | -43% |
+| Startup code, raw | 2,959 KB | 1,334 KB | -55% |
+| **Startup code, gzipped** | **927 KB** | **423 KB** | **-54%** |
+| Entry file, gzipped | 221 KB | 166 KB | -25% |
+| League Home on top of the startup code, gzipped | 322 KB (first measured mid-pass) | 157 KB | -51% |
+| Outside requests before first paint | 1 stylesheet from Google + fonts from a third site | none | |
+| All JavaScript, gzipped (the whole app) | 3,082 KB | 3,116 KB | +1% (more, smaller files; nothing was removed) |
+| CSS, gzipped | 77 KB | 78 KB | font rules moved in |
+
+Not measured here, and why:
+
+- **Launch time on the phone.** There is no phone or browser in this session. The before numbers are Cory's (2.07 s / 2.12 s / 0.57 s / 1.88 s on weak LTE); the after numbers have to come from the readout on his phone. Note the old and new readouts do not measure the same thing: the old "launch" stopped when the code started; the new one runs through "signed in" and "data".
+- **Lighthouse.** Needs a browser. Not run.
+- **Server time.** Cannot be timed from here; the page now sends a `Server-Timing` header and the readout shows it.
+
+Every phase passed tests and typecheck on GitHub before the next one started.
