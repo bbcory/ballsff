@@ -2,6 +2,16 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-13 — Nightly check: 12-13 changes not logged below
+
+- Race to the 1.01 (`aa85db76`, `0e473351`, `69c67373`, `d7c5fe67`, `05cec185`, `058e1e63`): from Week 14, one recorded stat counts as playing (never swapped for waiver level); best possible lineups scored with the league's own scoring from Week 14 (earlier weeks unchanged); "How it's decided" rewritten with waiver-level points per position, locked per week, only for positions the league starts.
+- Player game sheet (`425a72cf`, `422da9a1`, `4baec606`): full stat box with targets, carries and per-touch numbers (`stat-line.ts`).
+- Scores (`9c82da56`, `91aea4df`, `6c72239b`): one football play reader (`football-play.ts`) and tested play labels for every sport (`play-label.ts`); fantasy owners on live games come from this season's real leagues only (`live-owners.ts`, season helper kept on the server).
+- Spoiler shield (`e5858ee8`, `075d5d81`, `e3112848`): hide a game's score, clock and plays on Scores, per device, clears after 18 hours; Top BB Scores filtered by team; swiping between games or days no longer fires the back-swipe.
+- Injury desk (`53abc83d`, `d0ebb187`): site admin can set a player's injury status as the final word for the week (`/admin/injuries`, `injury-calls*.ts`, server checks admin).
+- Projections proj-v2.8 → v2.12 (`ae4d6ba7`, `f0bb69d0`, `d0db9d46`, `66fbb984`, `c5d86cc0`, `bd499823`, `f9931f15`, `ed40f7fe`, `145779e9`): long-absent backs leave the backfield maths; the busiest back is the lead back; a ruled-out back's carries are always handed on, and not twice when the outside feed already moved them; backfield safety net and a watchdog after every rebuild (`projection-guard.ts`, admin alert via `notify()`); look-back screens use the saved number; drop alerts skip feed leagues.
+- Quiet lineup edits admin placement and copy (`e92738fc`, `3a367c52`, `0d96b3cf`, `e9039202`): covered in the entry below.
+
 ## 2026-12-13: Quiet lineup edits (site admin switch)
 
 - Admin page → "Quiet lineup edits" (`components/admin/quiet-lineup-switch.tsx`, `site_settings` key `quiet_lineup_edits`, fns in `site-settings.functions.ts`).
