@@ -151,6 +151,7 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
           <span>Chance at the 1.01</span>
         </div>
       ) : null}
+      {!compact ? <WaiverLevel data={data as unknown as RaceData} /> : null}
       {data.race.length === 0 ? (
         <p className="px-3 py-3 text-xs text-muted-foreground">Every team is in a playoff spot.</p>
       ) : (
@@ -361,6 +362,35 @@ function HowItWorks({ data }: { data: RaceData }) {
         </>
       ) : null}
       {pointsRule ? <p className="pt-1 text-[11px]">If two teams are tied, the worse record picks first.</p> : null}
+    </div>
+  );
+}
+
+
+/**
+ * The waiver-level points the race counts at a starting spot nobody on a roster played at, per position,
+ * always in view on the full race (Dec 13, 2026, Cory: "make it where it shows what the replacement level
+ * points would be"). Only for the points rules, where it matters.
+ */
+function WaiverLevel({ data }: { data: RaceData }) {
+  if (data.rule !== "max_pf" && data.rule !== "points") return null;
+  const rep = data.replacement;
+  const list = rep ? POS_ORDER.filter((p) => (rep[p] ?? 0) > 0) : [];
+  if (!list.length) return null;
+  return (
+    <div className="border-b border-border bg-surface-2/60 px-3 py-2">
+      <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Waiver-level points a week</p>
+      <div className="mt-1 grid grid-cols-6 gap-1">
+        {list.map((p) => (
+          <div key={p} className="rounded-lg border border-border bg-background px-1 py-1 text-center">
+            <p className="text-[9px] font-bold uppercase text-muted-foreground">{POS_WORD[p]}</p>
+            <p className="num text-[13px] font-bold leading-4">{rep![p]!.toFixed(1)}</p>
+          </div>
+        ))}
+      </div>
+      <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+        What the race counts at a starting spot when nobody on the roster played there that week. It's what a typical waiver pickup at that position is projected to score in your league.
+      </p>
     </div>
   );
 }
