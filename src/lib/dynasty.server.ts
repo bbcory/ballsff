@@ -1168,10 +1168,12 @@ async function raceSettled(leagueId: string) {
     // Per team, each finished week's best possible lineup (the breakdown sheet reads these).
     weeks: bases.weeks,
     players: bases.players,
+    replacement: bases.replacement,
   };
 }
 
-const raceKey = (leagueId: string, season: number, week: number) => `pickrace:v5:${leagueId}:${season}:${week}`;
+// v6 (Dec 13, 2026): league scoring for best lineups and the "recorded a stat" rule.
+const raceKey = (leagueId: string, season: number, week: number) => `pickrace:v6:${leagueId}:${season}:${week}`;
 
 /**
  * One team's max potential points, week by week (Nov 30, 2026, Cory: "tap something and see
@@ -1193,11 +1195,14 @@ export async function pickRaceTeam(leagueId: string, teamId: string) {
   if (exact && week > exact.lastFinal && week <= exact.regular && week >= exact.fromWeek) {
     try {
       const [tw, slots, { bestLineupDetail }] = await Promise.all([lineup.getTeamWeek(leagueId, teamId, week), lineup.leagueSlotDefs(leagueId), import("./rookie-order")]);
-      const seats = (tw.slots as Array<{ slot: string; player: { id: string; name: string; position: string; nflTeam: string; headshot?: string | null; points: number; gameStatus: string } | null }>).filter((x) => x.player && x.slot !== "IR" && x.slot !== "TAXI");
+      const seats = (tw.slots as Array<{ slot: string; player: { id: string; name: string; position: string; nflTeam: string; headshot?: string | null; points: number; gameStatus: string; stats?: Record<string, number> } | null }>).filter((x) => x.player && x.slot !== "IR" && x.slot !== "TAXI");
       for (const x of seats) players[x.player!.id] = { name: x.player!.name, position: x.player!.position, team: x.player!.nflTeam, headshot: x.player!.headshot ?? null };
       // Nothing to show until a game in the week has started.
       if (!seats.some((x) => x.player!.gameStatus === "in" || x.player!.gameStatus === "post")) throw new Error("not started");
-      const r = bestLineupDetail(seats.map((x) => ({ id: x.player!.id, position: x.player!.position.split("/")[0] ?? "", pts: x.player!.points })), slots);
+      // A player whose game is over with no stat recorded didn't play and can't fill a spot (rookie-order recordedStat).
+      const { recordedStat, statRuleApplies } = await import("./rookie-order");
+      const gone = (p: NonNullable<(typeof seats)[number]["player"]>) => statRuleApplies(season, week) && p.gameStatus === "post" && !p.position.startsWith("DEF") && !recordedStat(p.stats);
+      const r = bestLineupDetail(seats.map((x) => ({ id: x.player!.id, position: x.player!.position.split("/")[0] ?? "", pts: gone(x.player!) ? undefined : x.player!.points })), slots);
       const started = seats.filter((x) => x.slot !== "BN").map((x) => x.player!.id);
       const actual = seats.filter((x) => x.slot !== "BN").reduce((t, x) => t + x.player!.points, 0);
       current = { week, actual: Math.round(actual * 10) / 10, best: Math.max(r.total, Math.round(actual * 10) / 10), picks: r.picks, started, live: true };
@@ -1243,6 +1248,7 @@ async function raceQuick(leagueId: string, rules: DynastyRules, week: number): P
     fromWeek: 1,
     weeks: {},
     players: {},
+    replacement: null,
   };
 }
 
@@ -1373,7 +1379,16 @@ export async function pickRace(leagueId: string) {
     sim,
     ...standingsRules,
   });
-  return { enabled: true as const, ...race, week, decided, liveNow, syncedAt, building, classSeason: nextDraftClass(season, "in_season") };
+  const { statRuleApplies } = await import("./rookie-order");
+  return {
+    enabled: true as const, ...race, week, decided, liveNow, syncedAt, building, classSeason: nextDraftClass(season, "in_season"),
+    // For "How it's decided": waiver-level points per position, and whether the one-stat rule is in force.
+    replacement: (settled as { replacement?: Record<string, number> | null }).replacement ?? null,
+    statRule: statRuleApplies(season, week),
+    lastFinal: settled.lastFinal,
+    fromWeek: settled.fromWeek,
+    playoffTeams: settled.playoffIds.length,
+  };
 }
 
 export interface TaxiBoardPlayer {
@@ -1621,10 +1636,12 @@ export async function pickRaceDuel(leagueId: string, teamIds: string[]) {
       .catch(() => undefined),
   ]);
   const teams: Record<string, import("./rookie-order").LiveWeekEstimate> = {};
+  const { recordedStat, statRuleApplies } = await import("./rookie-order");
+  const statRule = statRuleApplies(season, week);
   await Promise.all(teamIds.slice(0, 2).map(async (teamId) => {
     const tw = await lineup.getTeamWeek(leagueId, teamId, week);
-    const seats = (tw.slots as Array<{ slot: string; player: { id: string; position: string; points: number; projected: number; gameStatus: string; injury?: string } | null }>).filter((x) => x.player && x.slot !== "IR" && x.slot !== "TAXI");
-    teams[teamId] = liveWeekEstimate(seats.map((x) => ({ id: x.player!.id, position: x.player!.position.split("/")[0] ?? "", points: Number(x.player!.points) || 0, projected: Number(x.player!.projected) || 0, gameStatus: x.player!.gameStatus, injury: String(x.player!.injury ?? "") })), slots, replacement);
+    const seats = (tw.slots as Array<{ slot: string; player: { id: string; position: string; points: number; projected: number; gameStatus: string; injury?: string; stats?: Record<string, number> } | null }>).filter((x) => x.player && x.slot !== "IR" && x.slot !== "TAXI");
+    teams[teamId] = liveWeekEstimate(seats.map((x) => ({ id: x.player!.id, position: x.player!.position.split("/")[0] ?? "", points: Number(x.player!.points) || 0, projected: Number(x.player!.projected) || 0, gameStatus: x.player!.gameStatus, recorded: statRule ? recordedStat(x.player!.stats) : undefined, injury: String(x.player!.injury ?? "") })), slots, replacement);
   }));
   return { week, teams, replacement: replacement ?? null };
 }

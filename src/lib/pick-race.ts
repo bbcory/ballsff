@@ -93,8 +93,8 @@ const pct = (t: { wins: number; losses: number; ties: number }) => {
 };
 
 const BASIS: Record<RookieOrderRule, [string, string]> = {
-  max_pf: ["Max potential points", "Fewest max potential points (the best lineup each roster could have set, every week) leads. Benching players can't change it."],
-  points: ["Total points", "Fewest points scored leads. A week with an empty spot or a starter who didn't play counts as that team's best possible score once the week is final."],
+  max_pf: ["Max potential points", "Of the teams that miss the playoffs, the one with the fewest max potential points gets the 1.01. Max potential points is the best lineup a team could have set each week from everyone on its roster, starters and bench, added up for the season. Who a manager actually starts doesn't change it, so benching good players can't help a team tank."],
+  points: ["Total points", "Of the teams that miss the playoffs, the one with the fewest points scored gets the 1.01. Any week a team starts a player who didn't play or leaves a spot empty counts as that team's best possible score instead, so tanking with a bad lineup doesn't work."],
   reverse: ["Record", "Worst record leads. Ties go to fewer points scored."],
   lottery: ["Lottery odds", "Teams that miss the playoffs are drawn. The worse the record, the better the odds."],
   toilet_bowl: ["Consolation bracket", "Teams that miss the playoffs play a bracket in the playoff weeks and the winner gets the first pick. Until then this is the seeding: worst record first."],

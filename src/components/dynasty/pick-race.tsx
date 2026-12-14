@@ -190,20 +190,7 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
           <button type="button" onClick={() => setHow(!how)} className="flex w-full items-center justify-between border-t border-border px-3 py-2.5 text-left text-xs font-semibold active:bg-surface-2" aria-expanded={how}>
             How it's decided <ChevronRight className={`h-4 w-4 transition-transform ${how ? "rotate-90" : ""}`} />
           </button>
-          {how && (
-            <div className="space-y-1.5 px-3 pb-3 text-[11px] leading-4 text-muted-foreground">
-              <p>{data.how}</p>
-              {data.decided ? (
-                <p>The regular season is over, so the teams that missed the playoffs are locked in this order.</p>
-              ) : (
-                <>
-                  <p>Teams outside the playoff spots pick first, in this order. Teams in a playoff spot pick after them by how they finish, and each one shows the pick it would hold if it dropped out today.</p>
-                  <p>This week's scores count as they stand right now and the list refreshes on its own while games are on. Arrows show spots gained or lost since the week began.</p>
-                  <p><span className="font-semibold text-foreground">Chance at the 1.01.</span> The standing only counts what's been scored, so a team whose players are done looks further along than one with six still to play. The chance fixes that: the rest of the season is played out 3,000 times. Each run finishes this week from every roster's projections for the players still to play, then plays every remaining week on the real schedule. A roster's expected week is half its season average and half what today's roster projects, so injuries and players coming back count. Each run settles who makes the playoffs and orders the rest by your league's rule.</p>
-                </>
-              )}
-            </div>
-          )}
+          {how && <HowItWorks data={data as unknown as RaceData} />}
         </>
       )}
       <TeamBreakdownSheet leagueId={leagueId} teamId={openTeam} onClose={() => setOpenTeam(null)} />
@@ -290,11 +277,90 @@ function TeamBreakdownSheet({ leagueId, teamId, onClose }: { leagueId: string | 
                 </section>
               );
             })}
-            <p className="text-[11px] text-muted-foreground">Gold numbers are bench points the best lineup would have used. Only players who logged a game that week can fill a spot.</p>
+            <p className="text-[11px] text-muted-foreground">Gold numbers are bench points the best lineup would have used. A player who recorded at least one stat that week (one carry, one target, one kneel) counts at what he scored, even 0. A spot nobody on the roster played at counts as a waiver-level player once the week is final.</p>
             {teamId ? <Link to="/roster" search={{ team: teamId } as never} onClick={onClose} className="block text-center text-xs font-semibold text-dynasty">Open this team's roster</Link> : null}
           </div>
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+
+const POS_ORDER = ["QB", "RB", "WR", "TE", "K", "DEF"];
+const POS_WORD: Record<string, string> = { QB: "QB", RB: "RB", WR: "WR", TE: "TE", K: "K", DEF: "D/ST" };
+
+interface RaceData {
+  rule: string;
+  how: string;
+  decided: boolean;
+  race: PickRaceRow[];
+  replacement?: Record<string, number> | null | undefined;
+  statRule?: boolean | undefined;
+  fromWeek?: number | undefined;
+  playoffTeams?: number | undefined;
+}
+
+/** "How it's decided": the rule in plain words, what counts, the live week, and what the numbers mean. */
+function HowItWorks({ data }: { data: RaceData }) {
+  const d = data;
+  const hasOdds = d.race.some((r) => r.first !== null);
+  const pointsRule = d.rule === "max_pf" || d.rule === "points";
+  const fill = d.replacement ? POS_ORDER.filter((p) => (d.replacement![p] ?? 0) > 0) : [];
+  const H = ({ children }: { children: string }) => <p className="pt-1 text-[11px] font-bold uppercase tracking-wide text-foreground">{children}</p>;
+  return (
+    <div className="space-y-1.5 px-3 pb-3 text-[12px] leading-[1.45] text-muted-foreground">
+      <H>Who gets the 1.01</H>
+      <p>{d.how}</p>
+      <p>
+        {d.decided
+          ? "The regular season is over, so the teams that missed the playoffs are locked in this order."
+          : `Only teams that miss the playoffs can get it. The ${d.playoffTeams ? `${d.playoffTeams} ` : ""}teams in a playoff spot right now are listed below the race, and each shows the pick it would hold if it fell out today.`}
+      </p>
+
+      {pointsRule ? (
+        <>
+          <H>Which players count</H>
+          <ul className="list-disc space-y-1 pl-4">
+            <li>Starters and bench count. Players on IR or the taxi squad never do.</li>
+            <li>
+              A player counts if he recorded at least one stat that week: one QB sneak, one target, one carry, one kick. He counts at what he scored, even 0, and is never swapped out.
+              {d.statRule === false ? " (This rule starts in Week 14.)" : ""}
+            </li>
+            <li>A player who recorded nothing (inactive, hurt, on bye) can't fill a spot.</li>
+            <li>
+              If nobody on the roster played at a starting spot, the race counts a waiver-level player there instead, so leaving a hole can't help a team tank.
+              {fill.length ? ` In this league that's ${fill.map((p) => `${POS_WORD[p]} ${d.replacement![p]!.toFixed(1)}`).join(", ")} points a week.` : ""}
+            </li>
+            <li>Points use your league's own scoring settings.</li>
+          </ul>
+          <H>This week</H>
+          <p>
+            Numbers update as games are played. "+X this week" is what a team has added so far. Waiver-level points for an empty spot are added once the week is final, so a team can move a little when the week ends.
+            {d.fromWeek && d.fromWeek > 1 ? ` Only Week ${d.fromWeek} on counts, when the startup draft finished.` : ""}
+          </p>
+          <H>Reading a row</H>
+          <p>
+            {hasOdds
+              ? "The percentage is the team's chance at the 1.01. The number under it is its season total."
+              : "The big number is the team's season total. The number under it is how far behind the leader it is."}{" "}
+            Tap a team to see its best lineup every week, player by player.
+          </p>
+        </>
+      ) : (
+        <>
+          <H>This week</H>
+          <p>Games in progress count as they stand right now, and the list refreshes on its own. Arrows show spots gained or lost since the week began.</p>
+        </>
+      )}
+
+      {hasOdds ? (
+        <>
+          <H>Chance at the 1.01</H>
+          <p>We play out the rest of the regular season thousands of times, using how each roster has scored and what it's projected to score, and count how often each team ends up with the first pick. A team whose players are all done this week can look further ahead in the standing than one with players still to play; the chance accounts for that.</p>
+        </>
+      ) : null}
+      {pointsRule ? <p className="pt-1 text-[11px]">If two teams are tied, the worse record picks first.</p> : null}
+    </div>
   );
 }

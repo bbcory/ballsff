@@ -34,6 +34,8 @@ export interface RookieBases {
   weeks: Record<string, import("./rookie-order").WeekBreakdown[]>;
   /** Names for the players in `weeks`. */
   players: Record<string, { name: string; position: string; team: string }>;
+  /** Waiver-level points per position the race counts for a spot nobody on a roster could fill. */
+  replacement: Record<string, number> | null;
 }
 
 /** NFL team + week pairs that had a game this season (codes canonical). Empty when the schedule isn't stored. */
@@ -149,6 +151,7 @@ export async function computeRookieBases(leagueId: string, opts?: { championId?:
     regular,
     playoffWeeks: cfg.weeks,
     seeded: champSeeds.length > 0,
+    replacement: replacement ?? null,
   };
 }
 

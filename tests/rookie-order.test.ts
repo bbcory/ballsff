@@ -155,3 +155,37 @@ describe("live week estimate for the first-pick race", () => {
     expect(e.fill).toBe(8);
   });
 });
+
+import { liveWeekEstimate, recordedStat, statRuleApplies } from "@/lib/rookie-order";
+
+describe("did he play? (one stat counts, Dec 13, 2026)", () => {
+  it("one sneak, one target or one kick is a recorded stat; snaps, games played and point totals are not", () => {
+    expect(recordedStat({ rush_att: 1 })).toBe(true);
+    expect(recordedStat({ rec_tgt: 1 })).toBe(true);
+    expect(recordedStat({ xpa: 1 })).toBe(true);
+    expect(recordedStat({ rush_yd: -2 })).toBe(true);
+    expect(recordedStat({ gp: 1, off_snp: 12, tm_off_snp: 60, pts_ppr: 0, pos_rank_ppr: 88 })).toBe(false);
+    expect(recordedStat({})).toBe(false);
+    expect(recordedStat(null)).toBe(false);
+  });
+  it("starts in Week 14 of 2026 and stays on after", () => {
+    expect(statRuleApplies(2026, 13)).toBe(false);
+    expect(statRuleApplies(2026, 14)).toBe(true);
+    expect(statRuleApplies(2027, 1)).toBe(true);
+  });
+  const slots = [{ slot: "QB", count: 1 }, { slot: "BN", count: 3 }] as never;
+  const qb = (o: Partial<Parameters<typeof liveWeekEstimate>[0][number]>) => ({ id: "qb", position: "QB", points: 0, projected: 15, gameStatus: "post", injury: "", ...o });
+  it("a QB who came in for one sneak counts at his 0 points and is not replaced", () => {
+    const r = liveWeekEstimate([qb({ recorded: true, injury: "D" })], slots, { QB: 14 });
+    expect(r.final).toBe(0);
+    expect(r.fillSpots).toEqual([]);
+  });
+  it("a QB whose game is over with nothing recorded is replaced by a waiver-level QB", () => {
+    const r = liveWeekEstimate([qb({ recorded: false })], slots, { QB: 14 });
+    expect(r.final).toBe(14);
+    expect(r.fillSpots).toEqual(["QB"]);
+  });
+  it("a player still to play is counted at his projection", () => {
+    expect(liveWeekEstimate([qb({ gameStatus: "pre", recorded: false })], slots, { QB: 14 }).final).toBe(15);
+  });
+});

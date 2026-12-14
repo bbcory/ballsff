@@ -31,6 +31,25 @@ import { seedOrder } from "./playoff-mode";
 import { optimalPoints } from "./superlatives";
 import type { SlotDef } from "./league-settings";
 
+/**
+ * Did he play? (Dec 13, 2026, Cory: "if a player records a single stat he doesn't get replaced...
+ * if someone starts a QB and he just comes in and does 1 sneak that counts, or if a WR gets 1 target
+ * that counts".) A player counts as having played a week when his stat line has at least one real
+ * stat: a pass, carry, target, catch, kick, return, fumble, sack taken, anything. Games played,
+ * snaps, ranks and point totals are not stats he recorded. A player who played counts at what he
+ * scored (0 included) and is never swapped for a waiver-level player.
+ * Applies from STAT_RULE_FROM on; earlier weeks keep the rule they were counted under (any stat row).
+ */
+export const STAT_RULE_FROM = { season: 2026, week: 14 } as const;
+const NOT_A_STAT = /^(gp|gs|gms_active|.*snp.*|.*rank.*|pts_.*|tm_.*|.*_pct|cmp_pct)$/i;
+export function recordedStat(line: Record<string, unknown> | null | undefined): boolean {
+  if (!line || typeof line !== "object") return false;
+  return Object.entries(line).some(([k, v]) => typeof v === "number" && v !== 0 && Number.isFinite(v) && !NOT_A_STAT.test(k));
+}
+export function statRuleApplies(season: number, week: number): boolean {
+  return season > STAT_RULE_FROM.season || (season === STAT_RULE_FROM.season && week >= STAT_RULE_FROM.week);
+}
+
 export type RookieOrderMode = "max_pf" | "points" | "toilet_bowl" | "reverse" | "lottery" | "manual";
 
 export const ROOKIE_ORDER_OPTIONS: { value: RookieOrderMode; label: string; hint: string }[] = [
@@ -296,7 +315,11 @@ export function rookieOrder(mode: RookieOrderMode, opts: {
 
 /* ---------------- Live week estimate for the "Race for the 1.01" card ---------------- */
 
-export interface LiveSeat { id: string; position: string; points: number; projected: number; gameStatus: string; injury: string }
+export interface LiveSeat {
+  id: string; position: string; points: number; projected: number; gameStatus: string; injury: string;
+  /** He has recorded at least one stat this week (recordedStat). Unknown = old rule (points). */
+  recorded?: boolean | undefined;
+}
 export interface LiveWeekEstimate {
   /** Best possible lineup from points already scored. */
   now: number;
@@ -318,7 +341,16 @@ const CANT_PLAY = /^(out|o|ir|injured reserve|pup|nfi|sus|suspended|inactive|dou
  * his game, or finished his game with nothing while carrying one of those tags.
  */
 export function liveWeekEstimate(seats: LiveSeat[], slots: SlotDef[], replacement?: Record<string, number>): LiveWeekEstimate {
-  const cant = (s: LiveSeat) => s.gameStatus === "bye" || (CANT_PLAY.test(s.injury.trim()) && (s.gameStatus === "pre" || (s.gameStatus === "post" && !(s.points !== 0))));
+  // Can't fill a spot: on bye; ruled out before his game; or his game is over and he recorded no
+  // stat. A single stat (one sneak, one target) means he played, even for 0 points.
+  const cant = (s: LiveSeat) => {
+    if (s.gameStatus === "bye") return true;
+    const out = CANT_PLAY.test(s.injury.trim());
+    if (s.recorded === true) return false;
+    if (s.gameStatus === "pre") return out;
+    if (s.gameStatus === "post") return s.recorded === false || (out && s.points === 0);
+    return out && s.recorded === false;
+  };
   const scored = seats.map((s) => ({ id: s.id, position: s.position, pts: (s.gameStatus === "in" || s.gameStatus === "post") && !cant(s) ? s.points : undefined }));
   const landing = seats.map((s) => ({ id: s.id, position: s.position, pts: cant(s) ? undefined : s.gameStatus === "post" ? s.points : Math.max(s.points, s.projected) }));
   const now = bestLineupDetail(scored, slots).total;

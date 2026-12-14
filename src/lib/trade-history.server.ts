@@ -2,6 +2,7 @@
  * Trade history, retro grades, draft what-if and the one-click ESPN import.
  * Math lives in ./trade-retro.ts; this file only loads facts and writes rows.
  */
+import { recordedStat, statRuleApplies } from "./rookie-order";
 import { pagedQuery } from "@/lib/paged-read";
 import { ESPN_LEAGUE_ID, ESPN_SEASON, PRO_TEAMS } from "./espn.server";
 import { mapEspnTeams } from "./espn-import.server";
@@ -68,7 +69,7 @@ async function byeWeeks(season: number) {
  * grades match the points the league actually played with; the preset column
  * is only the fallback when a row has no stat line.
  */
-export async function loadFacts(ids: string[], season: number, cols: { pts: PtsCol; proj: ProjCol }, scoring?: import("./league-settings").ScoringRules, opts: { leagueId?: string | undefined } = {}) {
+export async function loadFacts(ids: string[], season: number, cols: { pts: PtsCol; proj: ProjCol }, scoring?: import("./league-settings").ScoringRules, opts: { leagueId?: string | undefined; requireStat?: boolean | undefined } = {}) {
   const db = await admin();
   const facts = new Map<string, RetroPlayerFacts>();
   if (!ids.length) return facts;
@@ -115,7 +116,7 @@ export async function loadFacts(ids: string[], season: number, cols: { pts: PtsC
     const [{ data: players }, proj, stats] = await Promise.all([
       db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url, injury_status").in("id", part),
       paged("player_projections", `player_id, week, ${cols.proj}${scoring ? ", stats_json" : ""}`),
-      paged("player_stats", `player_id, week, source, ${cols.pts}${scoring ? ", stats_json" : ""}`),
+      paged("player_stats", `player_id, week, source, ${cols.pts}${scoring || opts.requireStat ? ", stats_json" : ""}`),
     ]);
     for (const p of players ?? []) {
       facts.set(p.id, {
@@ -140,7 +141,14 @@ export async function loadFacts(ids: string[], season: number, cols: { pts: PtsC
       const isOfficial = r["source"] !== "live";
       if (official.has(key) && !isOfficial) continue;
       if (isOfficial) official.add(key);
-      f.pts[Number(r["week"])] = byRules(r, f.position, "pts") ?? Number(r[cols.pts] ?? 0);
+      const wk = Number(r["week"]);
+      // Race to the 1.01 rule (rookie-order recordedStat): a row with no stat in it means he didn't play.
+      const line = r["stats_json"] as unknown as Record<string, unknown> | null | undefined;
+      if (opts.requireStat && f.position !== "DEF" && line && typeof line === "object" && statRuleApplies(season, wk) && !recordedStat(line)) {
+        delete f.pts[wk];
+        continue;
+      }
+      f.pts[wk] = byRules(r, f.position, "pts") ?? Number(r[cols.pts] ?? 0);
     }
   }
   return facts;

@@ -1,6 +1,6 @@
 import { computeSuperlatives, computeWeekAwards, type Award, type SuperlativesInput } from "./superlatives";
 import { tradeRecord } from "./trade-retro";
-import { admin, buildDraftWhatIf, espnJson, espnPlayerMap, ESPN_BASE, buildTradeHistory, chunks, lastFinalWeek, loadFacts, scoringCols } from "./trade-history.server";
+import { leagueRules, admin, buildDraftWhatIf, espnJson, espnPlayerMap, ESPN_BASE, buildTradeHistory, chunks, lastFinalWeek, loadFacts, scoringCols } from "./trade-history.server";
 import { getLeagueSettings } from "./engine.server";
 import { mapEspnTeams } from "./espn-import.server";
 import type { TradeHistoryRow } from "./trade-history.server";
@@ -97,7 +97,9 @@ export async function buildSuperlativesInput(leagueId: string, opts?: { lean?: b
   const ids = new Set<string>(slotRows.map((s) => s.player_id).filter((x): x is string => !!x));
   for (const d of drops) ids.add(d.playerId);
   for (const p of picks ?? []) if (p.player_id) ids.add(p.player_id);
-  const facts = await loadFacts([...ids], season, await scoringCols(leagueId), undefined, { leagueId });
+  // The league's own scoring (custom rules included), so a best possible lineup is in the same points as
+  // what the team really scored; and the "recorded a stat" rule for who played (Dec 13, 2026).
+  const facts = await loadFacts([...ids], season, await scoringCols(leagueId), await leagueRules(leagueId), { leagueId, requireStat: true });
   const sc = new Map((scores ?? []).map((s) => [`${s.team_id}:${s.week}`, { actual: Number(s.actual), projected: Number(s.projected) }]));
 
   const input: SuperlativesInput = {
