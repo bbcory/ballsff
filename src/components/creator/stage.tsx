@@ -1,3 +1,4 @@
+import { APP_FONT_FACES, fontFaceCss, fontUrl } from "@/lib/app-fonts";
 import { PlayerPhoto } from "./player-photo";
 import { BrandLogo } from "@/components/brand-logo";
 import { GraphicSurface, SocialContent } from "./graphic-surface";
@@ -16,8 +17,10 @@ const FORMAT_CLASS: Record<GraphicFormat, string> = { story: "creator-story", po
 let embeddedFonts: Promise<string> | undefined;
 function creatorFonts() {
   embeddedFonts ??= (async () => {
-    const css = await (await fetch("https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@500;600&display=swap")).text();
-    const urls = [...new Set([...css.matchAll(/url\((https:[^)]+)\)/g)].map((m) => m[1]).filter((u): u is string => Boolean(u)))];
+    // The app's own font files (lib/app-fonts.ts), same families and weights the export always embedded.
+    const wanted = APP_FONT_FACES.filter((f) => (f.family === "Barlow" || f.family === "Bebas Neue" || f.family === "JetBrains Mono"));
+    const css = fontFaceCss(fontUrl, wanted);
+    const urls = [...new Set(wanted.map((f) => fontUrl(f.file)))];
     let result = css;
     for (const url of urls) { const blob = await (await fetch(url)).blob(); const data = await new Promise<string>((resolve,reject) => { const reader=new FileReader(); reader.onload=() => resolve(String(reader.result)); reader.onerror=reject; reader.readAsDataURL(blob); }); result=result.split(url).join(data); }
     return result;

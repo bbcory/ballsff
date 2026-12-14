@@ -11,6 +11,7 @@ import {
 import { lazy, Suspense, type ReactNode, useEffect, useState } from "react";
 
 import { BRAND_APPLE_ICON } from "@/lib/brand";
+import { fontUrl, PRELOAD_FONTS } from "@/lib/app-fonts";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth } from "@/lib/auth";
@@ -76,12 +77,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Bangers&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@500;600&display=swap",
-      },
+      // Fonts are served by the app itself (public/fonts, declared in styles.css): no outside
+      // stylesheet holding up the first paint. The two the first screen always uses start early.
+      ...PRELOAD_FONTS.map((file) => ({ rel: "preload", as: "font", type: "font/woff2", href: fontUrl(file), crossOrigin: "anonymous" as const })),
       { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "apple-touch-icon", href: BRAND_APPLE_ICON },
       { rel: "manifest", href: "/manifest.webmanifest" },

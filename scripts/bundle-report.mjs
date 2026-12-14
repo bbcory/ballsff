@@ -134,6 +134,44 @@ if (maps.length) {
   console.log(`startup app files: ${perFile.size}, total ${(([...perFile.values()].reduce((n, v) => n + v.len, 0)) / 1024).toFixed(0)} KB of source`);
 }
 
+// Which source file inside one startup chunk imports a file that lives in another startup chunk?
+// (Module level: this is what to change to get a chunk out of the startup code.)
+if (maps.length) {
+  const modsOf = new Map(); // chunk -> [{path, text}]
+  for (const m of maps) {
+    const chunk = basename(m, ".map"); if (!ec.has(chunk)) continue;
+    let map; try { map = JSON.parse(readFileSync(join(dir, m), "utf8")); } catch { continue; }
+    modsOf.set(chunk, (map.sources ?? []).map((src, i) => ({ path: src.replace(/^(\.\.\/)+/, "").split("?")[0], q: src.includes("?") ? src.slice(src.indexOf("?")) : "", text: map.sourcesContent?.[i] ?? "" })).filter((x) => !x.path.includes("node_modules/")));
+  }
+  const strip = (p) => p.replace(/\.(tsx?|jsx?)$/, "").replace(/\/index$/, "");
+  const owner = new Map(); for (const [chunk, mods] of modsOf) for (const x of mods) if (!owner.has(strip(x.path))) owner.set(strip(x.path), chunk);
+  const importsOf = (x) => {
+    const out = [];
+    const re = /(?:^|\n)\s*(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s+)?["']([^"']+)["']/g;
+    let m;
+    while ((m = re.exec(x.text))) {
+      const spec = m[1];
+      let target = null;
+      if (spec.startsWith("@/")) target = "src/" + spec.slice(2);
+      else if (spec.startsWith(".")) { const parts = x.path.split("/").slice(0, -1); for (const seg of spec.split("/")) { if (seg === "..") parts.pop(); else if (seg !== ".") parts.push(seg); } target = parts.join("/"); }
+      if (target) out.push(strip(target.split("?")[0]));
+    }
+    return out;
+  };
+  console.log(`\nWHICH FILE PULLS EACH STARTUP CHUNK IN (file in chunk A imports file in chunk B):`);
+  const seenPairs = new Set();
+  const big = [...ec].filter((f) => f !== entry.f).sort((a, b) => byName.get(b).raw - byName.get(a).raw).slice(0, 40);
+  for (const target of big) {
+    const hits = [];
+    for (const [chunk, mods] of modsOf) {
+      if (chunk === target) continue;
+      for (const x of mods) for (const t of importsOf(x)) if (owner.get(t) === target) { const k = `${x.path}${x.q}>${t}`; if (!seenPairs.has(k)) { seenPairs.add(k); hits.push(`${x.path}${x.q} [${chunk.slice(0, 22)}] -> ${t.replace("src/", "")}`); } }
+    }
+    console.log(`  ${(byName.get(target).raw / 1024).toFixed(0).padStart(4)}KB ${target}`);
+    for (const h of hits.slice(0, 7)) console.log(`         ${h}`);
+  }
+}
+
 // Dynamic fan-out from the entry closure (what gets fetched next).
 const dyn = new Set(); for (const f of ec) for (const d of dynDeps(byName.get(f))) if (!ec.has(d)) dyn.add(d);
 console.log(`\nLazy chunks reachable from startup code: ${dyn.size} of ${js.length} files`);
