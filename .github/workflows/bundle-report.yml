@@ -1,0 +1,33 @@
+# Speed pass: builds the app and prints how big the code is and what loads at launch.
+# Read the "Report" step's output. Nothing here is deployed.
+name: Bundle report
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+
+concurrency:
+  group: bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Build with source maps
+        id: maps
+        continue-on-error: true
+        run: bun x vite build --sourcemap
+      - name: Build (plain)
+        if: steps.maps.outcome == 'failure'
+        run: bun x vite build
+      - name: Report
+        run: node scripts/bundle-report.mjs
