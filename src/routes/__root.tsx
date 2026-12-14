@@ -111,6 +111,9 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <ScriptOnce>{APPEARANCE_BOOT_SCRIPT}</ScriptOnce>
+        {/* The browser only remembers timings for 250 files unless told otherwise; the app loads about that many,
+            so the speed readout's counts were being cut off. */}
+        <ScriptOnce>{"try{performance.setResourceTimingBufferSize(3000)}catch(e){}"}</ScriptOnce>
         <HeadContent />
       </head>
       <body>

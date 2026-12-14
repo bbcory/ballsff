@@ -71,6 +71,11 @@ export function rememberedUsername() {
 // Sessions are never dropped on launch: a stored login always restores.
 // "Remember me" only controls whether the username is prefilled next time.
 
+/** For the admin speed readout (components/app-worker.tsx): when the saved login was back and the splash could go. */
+function markAuthReady() {
+  try { if (!performance.getEntriesByName("bb:auth-ready").length) performance.mark("bb:auth-ready"); } catch { /* ignore */ }
+}
+
 async function loadProfile(userId: string) {
   const [{ data: profile }, { data: roles }] = await Promise.all([
     supabase
@@ -229,12 +234,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // A login is saved but couldn't be restored (server down): open the app
         // signed in and keep restoring in the background.
         void restore();
-        if (active) setReady(true);
+        if (active) { setReady(true); markAuthReady(); }
         return;
       }
       userIdRef.current = session?.user?.id ?? null;
       await hydrate(session?.user ?? null);
-      if (active) setReady(true);
+      if (active) { setReady(true); markAuthReady(); }
     })();
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) keep(session);

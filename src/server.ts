@@ -35,6 +35,22 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
+/**
+ * Pages carry how long the server spent before it could start sending them (Server-Timing), so the
+ * admin speed readout can split "waiting on the server" into network and server work. Timing only:
+ * no user data. Any problem leaves the response untouched.
+ */
+function withServerTiming(response: Response, bootMs: number, totalMs: number): Response {
+  try {
+    if (!(response.headers.get("content-type") ?? "").includes("text/html")) return response;
+    const headers = new Headers(response.headers);
+    headers.append("Server-Timing", `render;dur=${Math.max(0, totalMs)}, boot;dur=${Math.max(0, bootMs)}`);
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  } catch {
+    return response;
+  }
+}
+
 function isH3SwallowedErrorBody(body: string): boolean {
   try {
     const payload = JSON.parse(body) as { unhandled?: unknown; message?: unknown };
@@ -47,9 +63,11 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const started = Date.now();
       const handler = await getServerEntry();
+      const loaded = Date.now();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return withServerTiming(await normalizeCatastrophicSsrResponse(response), loaded - started, Date.now() - started);
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

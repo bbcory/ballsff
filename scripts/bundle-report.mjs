@@ -111,6 +111,29 @@ if (maps.length) {
   for (const [k, len] of top(appStartup, 40)) console.log(`  ${k.padEnd(48)} ${kb(len)}`);
 } else console.log("\n(no source maps in this build: dependency sizes not available)");
 
+// Why is a chunk in the startup code? Shortest chain of static imports from the entry.
+const chain = (target) => {
+  const prev = new Map([[entry.f, null]]);
+  const queue = [entry.f];
+  while (queue.length) { const n = queue.shift(); if (n === target) break; for (const d of staticDeps(byName.get(n))) if (!prev.has(d)) { prev.set(d, n); queue.push(d); } }
+  if (!prev.has(target)) return null;
+  const out = []; for (let n = target; n; n = prev.get(n)) out.unshift(n);
+  return out;
+};
+console.log(`\nWHY EACH BIG STARTUP CHUNK LOADS (import chain from the entry):`);
+for (const f of [...ec].filter((f) => f !== entry.f).sort((a, b) => byName.get(b).raw - byName.get(a).raw).slice(0, 30)) console.log(`  ${(byName.get(f).raw / 1024).toFixed(0).padStart(4)}KB ${chain(f)?.join(" > ")}`);
+if (maps.length) {
+  const perFile = new Map();
+  for (const m of maps) {
+    const chunk = basename(m, ".map"); if (!ec.has(chunk)) continue;
+    let map; try { map = JSON.parse(readFileSync(join(dir, m), "utf8")); } catch { continue; }
+    (map.sources ?? []).forEach((src, i) => { if (src.includes("node_modules/")) return; const k = src.replace(/^(\.\.\/)+/, ""); const len = (map.sourcesContent?.[i] ?? "").length; const cur = perFile.get(k) ?? { len: 0, chunks: new Set() }; cur.len += len; cur.chunks.add(chunk); perFile.set(k, cur); });
+  }
+  console.log(`\nAPP FILES IN THE STARTUP CODE (top 90 by original source size · chunk):`);
+  for (const [k, v] of [...perFile].sort((a, b) => b[1].len - a[1].len).slice(0, 90)) console.log(`  ${(v.len / 1024).toFixed(0).padStart(4)}KB ${k.padEnd(60)} ${[...v.chunks].slice(0, 2).join(", ")}`);
+  console.log(`startup app files: ${perFile.size}, total ${(([...perFile.values()].reduce((n, v) => n + v.len, 0)) / 1024).toFixed(0)} KB of source`);
+}
+
 // Dynamic fan-out from the entry closure (what gets fetched next).
 const dyn = new Set(); for (const f of ec) for (const d of dynDeps(byName.get(f))) if (!ec.has(d)) dyn.add(d);
 console.log(`\nLazy chunks reachable from startup code: ${dyn.size} of ${js.length} files`);
