@@ -12,7 +12,7 @@ on:
         type: choice
         options:
           - check            # can we connect; versions; what is in it
-          - restore          # load the export file (see docs/move/README.md)
+          - restore          # load the export file in four passes (see docs/move/README.md)
           - after-restore    # sign-in rows second pass, counts, live tables, files
           - jobs-off         # remove every scheduled job
           - jobs-night       # game-night test set, calling the address below
@@ -73,6 +73,10 @@ jobs:
             echo "== live tables";   sql "select string_agg(tablename, ', ' order by tablename) from pg_publication_tables where pubname='supabase_realtime';" || true
             echo "== file rows";     sql "select coalesce(string_agg(bucket_id || ':' || n, ', '), 'none') from (select bucket_id, count(*) n from storage.objects group by 1 order by 1) s;" || true
             echo "== buckets";       sql "select coalesce(string_agg(id, ', ' order by id), 'none') from storage.buckets;" || true
+            echo "== compare with Lovable's file (expected in brackets)"
+            sql "select 'tables ' || (select count(*) from pg_tables where schemaname='public') || ' [316] · policies ' || (select count(*) from pg_policies where schemaname='public') || ' [375] · functions ' || (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public') || ' [104] · triggers ' || (select count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and not t.tgisinternal) || ' [66] · indexes ' || (select count(*) from pg_indexes where schemaname='public') || ' [289] · RLS off ' || (select count(*) from pg_tables where schemaname='public' and not rowsecurity) || ' [0] · file policies ' || (select count(*) from pg_policies where schemaname='storage') || ' [24]';" || true
+            echo "== narrow access rules kept (each should say none)"
+            sql "select 'account_recovery_codes for signed-in users: ' || case when has_table_privilege('authenticated','public.account_recovery_codes','select') then 'OPEN, WRONG' else 'none' end || ' · profiles select for signed-in users: ' || case when has_table_privilege('authenticated','public.profiles','select') then 'OPEN, WRONG' else 'none' end || ' · lab_espn_credentials for visitors: ' || case when has_table_privilege('anon','public.lab_espn_credentials','select') then 'OPEN, WRONG' else 'none' end;" || true
             echo "== scheduled jobs"; sql "select count(*) || ' jobs, ' || count(*) filter (where active) || ' active' from cron.job;" || echo "pg_cron not enabled"
             echo "== jobs still calling a Lovable address"; sql "select count(*) from cron.job where command like '%lovable.app%';" || true
             echo "== job token present"; sql "select case when exists(select 1 from public.job_config where key='job_token' and length(value) > 10) then 'yes' else 'NO' end;" || echo "no job_config table yet"
@@ -97,19 +101,34 @@ jobs:
               echo "Downloading the export from the new project's private 'move' bucket"
               curl -sS --fail -o /tmp/export.backup -H "apikey: $NEW_SERVICE_KEY" -H "Authorization: Bearer $NEW_SERVICE_KEY" "$NEW_URL/storage/v1/object/move/$BACKUP"
               ls -la /tmp/export.backup
-              echo "Tables with data in the file: $($RESTORE --list /tmp/export.backup | grep -c 'TABLE DATA')"
-              sql "create extension if not exists pg_cron; create extension if not exists pg_net;" || true
+              $RESTORE --list /tmp/export.backup > /tmp/all.list
+              echo "Entries in the file: $(grep -vc '^;' /tmp/all.list) · tables with data: $(grep -c 'TABLE DATA' /tmp/all.list)"
+              # A fresh Supabase project already has its own auth, storage, realtime, vault and cron
+              # schemas, so the file is NOT restored whole. Four passes, in this order:
+              #  1. sign-in accounts (auth.users, auth.identities), data only. First, because public
+              #     tables link to auth.users and those links are checked when they are re-created.
+              #  2. everything in the public schema (tables, data, functions, triggers, policies,
+              #     indexes) WITH its access rules: 56 tables have deliberately narrower grants than
+              #     the default, and dropping them would widen access. Plus the drizzle migration log.
+              #  3. file buckets (data), file access policies, triggers on the accounts table, and
+              #     which tables send live updates.
+              #  4. nothing else: sessions (everyone signs in again), realtime/vault/cron internals.
+              sql "create extension if not exists pg_cron; create extension if not exists pg_net; create extension if not exists pgcrypto with schema extensions; create extension if not exists \"uuid-ossp\" with schema extensions; create extension if not exists pg_stat_statements with schema extensions;" || true
               jobs_off || true
-              echo "Restoring (errors about things that already exist in a fresh Supabase project are expected; the full list is kept)"
-              $RESTORE --no-owner --no-privileges -d "$DB_URL" /tmp/export.backup 2> /tmp/restore-errors.log || true
-              echo "restore finished with $(grep -c 'error:' /tmp/restore-errors.log || true) error lines; by kind:"
-              grep 'error:' /tmp/restore-errors.log | sed -E 's/"[^"]*"/"…"/g; s/[0-9]+/N/g' | sort | uniq -c | sort -rn | head -25 || true
-              # Sign-in rows: the file can load identities before users, and the link between them rejects them. Second pass.
-              U=$(sql "select count(*) from auth.users;"); I=$(sql "select count(*) from auth.identities;")
-              echo "users $U · identities $I"
-              if [ "$I" -lt "$U" ]; then $RESTORE --data-only -n auth -t identities --no-owner --no-privileges -d "$DB_URL" /tmp/export.backup 2>> /tmp/restore-errors.log || true; fi
+              : > /tmp/restore-errors.log
+              grep -E 'TABLE DATA auth (users|identities) ' /tmp/all.list > /tmp/p1.list
+              echo "== pass 1: accounts ($(wc -l < /tmp/p1.list) entries)"
+              $RESTORE --data-only --no-owner -L /tmp/p1.list -d "$DB_URL" /tmp/export.backup 2>> /tmp/restore-errors.log || true
+              echo "users $(sql 'select count(*) from auth.users;') · identities $(sql 'select count(*) from auth.identities;')"
+              echo "== pass 2: public schema and the migration log"
+              $RESTORE --no-owner -n public -n drizzle -d "$DB_URL" /tmp/export.backup 2>> /tmp/restore-errors.log || true
+              grep -E 'TABLE DATA storage buckets | POLICY storage | TRIGGER auth | PUBLICATION TABLE ' /tmp/all.list > /tmp/p3.list || true
+              echo "== pass 3: buckets, file rules, account triggers, live tables ($(wc -l < /tmp/p3.list) entries)"
+              $RESTORE --no-owner -L /tmp/p3.list -d "$DB_URL" /tmp/export.backup 2>> /tmp/restore-errors.log || true
               jobs_off || true
               rm -f /tmp/export.backup
+              echo "== restore messages: $(grep -c 'error:' /tmp/restore-errors.log || true) error lines, by kind"
+              grep 'error:' /tmp/restore-errors.log | sed -E 's/"[^"]*"/"…"/g; s/[0-9]+/N/g' | sort | uniq -c | sort -rn | head -30 || true
               report ;;
             after-restore)
               jobs_off || true

@@ -12,24 +12,22 @@ The plan is the Claude doc "BB Sports: moving off Lovable". This folder holds wh
 
 `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `NEW_SUPABASE_URL`, `NEW_SUPABASE_PROJECT_ID`, `NEW_SUPABASE_PUBLISHABLE_KEY`, `NEW_SUPABASE_SERVICE_ROLE_KEY`, `NEW_SUPABASE_DB_URL` (the Session pooler connection string with the password filled in).
 
-## Restore, two ways
+## Restore
 
-**From the phone (GitHub does it):**
-1. New Supabase project > Storage > New bucket named `move`, private.
-2. Upload the export file from Lovable into it.
+Facts from Lovable's reading of the Dec 14 export (`ballsff_261214.backup`, 336 MB): pg_dump 18.7, zstd, from Postgres 17.6; 3,700 entries; schemas auth, storage, public, realtime, vault, extensions, graphql, pgbouncer, drizzle, supabase_migrations, cron. 32 accounts, all with bcrypt passwords, 32 sign-in identities, so passwords carry. Sessions do not.
+
+A fresh Supabase project already has auth, storage, realtime, vault and cron, so the file is never restored whole. The job runs four passes: accounts (data only) first; then the whole public schema and the drizzle migration log, keeping access rules (56 tables have narrower grants than the default, e.g. profiles has no table SELECT for signed-in users and account_recovery_codes has none at all); then bucket rows, the 24 file policies, triggers on auth.users and the live-update table list; nothing else.
+
+Steps:
+1. New Supabase project > Storage > Settings: raise the upload size limit to 1 GB (the default 50 MB is too small for the 336 MB file).
+2. Storage > New bucket named `move`, private. Upload the export file into it.
 3. GitHub > Actions > "Move: database task" > Run workflow > task `restore`, backup = the file's name.
-4. When it finishes, the last lines list accounts, tables, live tables and jobs. Delete the file from the `move` bucket afterwards: it holds every account's sign-in data.
-
-**From the computer:** needs Postgres 18's `pg_restore` (the export is pg_dump 18 with zstd; older tools cannot read it).
-```
-pg_restore --list export.backup | grep -c "TABLE DATA"
-pg_restore --no-owner --no-privileges -d "<session pooler connection string>" export.backup 2> restore-errors.log
-```
-Then run the `after-restore` task from GitHub.
+4. The last lines compare counts with the file: tables 316, policies 375, functions 104, triggers 66, indexes 289, RLS off 0, file policies 24, and check three narrow access rules stayed narrow.
+5. Delete the file from the `move` bucket afterwards: it holds every account's sign-in data.
 
 ## Rules
 
 - The export file contains every account's sign-in data. Never commit it, never paste any of it in a chat, delete every copy but one after the move.
 - Jobs on the new database must never call a Lovable address (the job refuses).
 - Errors about objects that already exist are expected when restoring into a fresh Supabase project (it ships with its own auth and storage tables). The job prints them grouped by kind.
-- Known traps (from other people's moves): sign-in identities can load before users and be rejected (the job does a second pass); the cron schema does not restore (jobs are re-created from `cron-jobs.sql`); restored file rows point at files that are not there yet (copied separately, through the Storage API, never deleted with SQL).
+- The cron schema is not restored (jobs are re-created from `cron-jobs.sql`). File rows (storage.objects) are not restored either: the 20 files are uploaded through the Storage API, which creates their rows at the same paths.
