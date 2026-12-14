@@ -1,39 +1,44 @@
 /*
  * BB Sports app worker.
  *
- * 1. Keeps the app's own code (hashed /assets files), fonts and brand art on the
- *    phone, so opening the app doesn't re-download them. Those files never change
- *    once published (a new Publish gets new file names), so serving them from the
- *    phone can never show an old version of a file.
- * 2. Pages (HTML) always come from the network first. Only if the network is slow
- *    (over NAV_TIMEOUT_MS) or down does it fall back to the last copy of that page,
- *    then to /offline.html.
- * 3. Never touches data: server functions, /api, Supabase, ESPN feeds all pass
- *    straight through.
- * 4. Web push (Firebase) when the page registered us with its Firebase config in
- *    the query string — same handlers the old firebase-messaging-sw.js had.
+ * What it may do (and only when the "Speed: keep app code on the phone" switch is on for this
+ * person; the page tells it with { type: "on" }):
+ * 1. Keep the app's own code (hashed /assets files), font files and brand art on the phone, so
+ *    opening the app doesn't download them again. A file under /assets never changes once
+ *    published (a new Publish gets new file names), so a kept copy can never be an old version.
+ * 2. Show /offline.html when a page can't be reached at all.
  *
- * Kill switch: the page can send { type: "off" } (see src/components/app-worker.tsx);
- * the worker then clears its caches and passes everything through.
+ * What it must never do (rules from the 2026-11-05 outage; tests/app-worker-sw.test.ts checks them):
+ * - NEVER save a page (HTML) and NEVER answer a page request from a saved copy. On Nov 5 a phone
+ *   on a slow connection was handed the page from the previous Publish; that page asked for code
+ *   that no longer matched the server, and the automatic reload landed on the same saved page.
+ *   Pages now always come straight from the network. There is no pages cache at all.
+ * - NEVER keep a reply for a code file unless it really is one: status 200, same site, and not an
+ *   HTML page (a missing file can come back as the app's HTML page with status 200).
+ * - NEVER touch data: server functions, /api, Supabase and the score feeds pass straight through.
+ * - Do nothing at all until the page says "on". A phone that never hears "on" (switch off, or an
+ *   older page) gets a worker that behaves exactly as if there were none.
  *
- * PASS-THROUGH MODE (2026-11-05): the app stopped loading for users after this
- * worker shipped. A phone on a slow connection got the page saved from the
- * previous Publish, whose code no longer matches the live server, and the
- * stale-app reload could land on the same saved copy again. Until that is
- * reworked, the worker caches nothing: every request goes to the network
- * exactly as if there were no worker, old caches are deleted on activate, and
- * web push keeps working. This file is re-checked on every launch
- * (Cache-Control: no-cache), so stuck phones pick this up on their own.
+ * Ways to turn it off:
+ * - The admin switch (Site Admin, search "speed"): the page sends { type: "off" }, the worker
+ *   deletes what it kept and passes everything through.
+ * - KILL below: set it to true and Publish, and every phone goes back to pass-through on its next
+ *   launch (this file is re-checked every launch: Cache-Control: no-cache). Push keeps working.
+ * - { type: "purge" }: the page sends this when a screen fails to load its code; the kept code is
+ *   dropped so the reload fetches everything fresh.
+ *
+ * Web push (Firebase) rides on this same worker when the page registered it with its Firebase
+ * config in the query string; that part is unchanged and works with caching on or off.
  */
-const PASS_THROUGH = true;
-const ASSETS = "bb-assets-v1";
-const PAGES = "bb-pages-v1";
-const STATIC = "bb-static-v1";
-const FLAGS = "bb-flags-v1";
-const KEEP = [ASSETS, PAGES, STATIC, FLAGS];
-const LIMITS = { [ASSETS]: 450, [PAGES]: 30, [STATIC]: 200 };
-const NAV_TIMEOUT_MS = 2500;
-const OFF_KEY = "/__bb-sw-off";
+const KILL = false;
+const ASSETS = "bb-assets-v2";
+const STATIC = "bb-static-v2";
+const FLAGS = "bb-flags-v2";
+const KEEP = [ASSETS, STATIC, FLAGS];
+/* Enough room for the current build plus the one or two before it, so an app that was left open
+   across a Publish can still find the files its old page asks for. */
+const LIMITS = { [ASSETS]: 1400, [STATIC]: 200 };
+const ON_KEY = "/__bb-sw-on";
 const PRECACHE = ["/offline.html", "/brand/logo-mark-512.png", "/favicon.png"];
 
 /* ---------- Web push (only when configured) ---------- */
@@ -71,59 +76,74 @@ self.addEventListener("notificationclick", (event) => {
 
 /* ---------- Lifecycle ---------- */
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(STATIC)
-      .then((cache) => Promise.all(PRECACHE.map((url) => cache.add(url).catch(() => null))))
-      .then(() => self.skipWaiting()),
-  );
+  // Nothing is fetched or kept at install: a worker that was never told "on" holds nothing.
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter((n) => n.startsWith("bb-") && (PASS_THROUGH || !KEEP.includes(n))).map((n) => caches.delete(n)));
+    // Drops every older cache, including the saved pages from before Nov 5.
+    await Promise.all(names.filter((n) => n.startsWith("bb-") && (KILL || !KEEP.includes(n))).map((n) => caches.delete(n)));
     if (self.registration.navigationPreload) {
-      try {
-        if (PASS_THROUGH) await self.registration.navigationPreload.disable();
-        else await self.registration.navigationPreload.enable();
-      } catch (e) { /* unsupported */ }
+      try { await self.registration.navigationPreload.disable(); } catch (e) { /* unsupported */ }
     }
     await self.clients.claim();
   })());
 });
 
-/* ---------- Kill switch ---------- */
-let offPromise = null;
-function isOff() {
-  if (!offPromise) offPromise = caches.open(FLAGS).then((c) => c.match(OFF_KEY)).then((r) => Boolean(r)).catch(() => false);
-  return offPromise;
+/* ---------- On / off ---------- */
+let onPromise = null;
+/** True only once we KNOW the switch is on. Until then every request is left completely alone. */
+let onNow = false;
+/** Off unless the page said "on" (remembered across worker restarts in the flags cache). */
+function isOn() {
+  if (KILL) return Promise.resolve(false);
+  if (!onPromise) {
+    const mine = caches.open(FLAGS).then((c) => c.match(ON_KEY)).then((r) => Boolean(r)).catch(() => false);
+    onPromise = mine;
+    // Only this read may set the answer; an "on"/"off" message that arrives meanwhile wins.
+    mine.then((v) => { if (onPromise === mine) onNow = v; });
+  }
+  return onPromise;
 }
+// Read the remembered setting as soon as the worker wakes up.
+isOn().catch(() => null);
 
 self.addEventListener("message", (event) => {
   const msg = event.data || {};
   if (msg.type === "off") {
-    offPromise = Promise.resolve(true);
+    onPromise = Promise.resolve(false);
+    onNow = false;
+    event.waitUntil(Promise.all([ASSETS, STATIC, FLAGS].map((n) => caches.delete(n))));
+  } else if (msg.type === "purge") {
+    event.waitUntil(caches.delete(ASSETS));
+  } else if (msg.type === "on" && !KILL) {
+    onPromise = Promise.resolve(true);
+    onNow = true;
     event.waitUntil((async () => {
-      await Promise.all([ASSETS, PAGES, STATIC].map((n) => caches.delete(n)));
       const flags = await caches.open(FLAGS);
-      await flags.put(OFF_KEY, new Response("1"));
+      await flags.put(ON_KEY, new Response("1"));
+      const cache = await caches.open(STATIC);
+      await Promise.all(PRECACHE.map(async (url) => {
+        if (await cache.match(url)) return;
+        // offline.html is the one HTML file kept on purpose: a fixed "you're offline" page, not an app page.
+        try { const res = await fetch(url); if (url === "/offline.html" ? res.status === 200 && res.type === "basic" : keepable(res, url)) await cache.put(url, res); } catch (e) { /* offline */ }
+      }));
     })());
-  } else if (msg.type === "on") {
-    offPromise = Promise.resolve(false);
-    event.waitUntil(caches.open(FLAGS).then((c) => c.delete(OFF_KEY)));
-  } else if (msg.type === "warm" && Array.isArray(msg.urls) && !PASS_THROUGH) {
+  } else if (msg.type === "warm" && Array.isArray(msg.urls)) {
     // The page lists the code files it already loaded; keep them for next launch.
     event.waitUntil((async () => {
-      if (await isOff()) return;
+      if (!(await isOn())) return;
       const cache = await caches.open(ASSETS);
-      for (const raw of msg.urls.slice(0, 200)) {
+      for (const raw of msg.urls.slice(0, 300)) {
         let url;
         try { url = new URL(raw, self.location.origin); } catch (e) { continue; }
         if (url.origin !== self.location.origin || !url.pathname.startsWith("/assets/")) continue;
         if (await cache.match(url.href)) continue;
         try {
           const res = await fetch(url.href, { credentials: "same-origin" });
-          if (res.ok && res.type === "basic") await cache.put(url.href, res);
+          if (keepable(res, url.pathname)) await cache.put(url.href, res);
         } catch (e) { /* offline */ }
       }
       await trim(ASSETS);
@@ -133,110 +153,88 @@ self.addEventListener("message", (event) => {
 
 /* ---------- Fetch ---------- */
 self.addEventListener("fetch", (event) => {
-  // Pass-through: never answer a request; the browser fetches it normally.
-  if (PASS_THROUGH) return;
+  // Not switched on (or not known yet): don't answer anything. The browser does what it always did.
+  if (KILL || !onNow) return;
   const req = event.request;
   if (req.method !== "GET") return;
-  const url = new URL(req.url);
+  let url;
+  try { url = new URL(req.url); } catch (e) { return; }
+  if (url.origin !== self.location.origin) return; // other sites: never ours to answer
 
-  if (url.origin === self.location.origin) {
-    if (url.pathname.startsWith("/assets/")) return event.respondWith(guard(req, () => cacheFirst(req, ASSETS)));
-    if (req.mode === "navigate") {
-      // Keep the worker alive until the fresh page is saved, even after a saved copy was shown.
-      let release = () => {};
-      event.waitUntil(new Promise((resolve) => { release = resolve; setTimeout(resolve, 30_000); }));
-      return event.respondWith(guard(req, () => networkFirstPage(event, release), event).finally(() => setTimeout(release, 10_000)));
-    }
-    if (/^\/(brand|media)\//.test(url.pathname) || url.pathname === "/favicon.png" || url.pathname === "/offline.html") {
-      return event.respondWith(guard(req, () => staleWhileRevalidate(req, STATIC)));
-    }
-    return; // server functions, /api, manifest, sw.js: straight to the network
+  if (req.mode === "navigate") {
+    // A page. Always the network, never a saved copy. The only thing added is the offline page
+    // when the network can't be reached at all.
+    return event.respondWith((async () => {
+      try {
+        return await fetch(req);
+      } catch (e) {
+        if (await isOn().catch(() => false)) {
+          const offline = await caches.match("/offline.html").catch(() => null);
+          if (offline) return offline;
+        }
+        throw e;
+      }
+    })());
   }
-  if (url.hostname === "fonts.gstatic.com") return event.respondWith(guard(req, () => cacheFirst(req, STATIC)));
-  if (url.hostname === "fonts.googleapis.com") return event.respondWith(guard(req, () => staleWhileRevalidate(req, STATIC)));
+  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/fonts/")) {
+    return event.respondWith(guard(req, () => cacheFirst(req, ASSETS, url.pathname)));
+  }
+  if (/^\/(brand|media)\//.test(url.pathname) || url.pathname === "/favicon.png") {
+    return event.respondWith(guard(req, () => staleWhileRevalidate(req, STATIC, url.pathname)));
+  }
+  // Everything else (server functions, /api, manifest, sw.js, offline.html): straight to the network.
 });
 
-/** With the kill switch on (or on any worker error) behave exactly like no worker. */
-async function guard(req, run, navEvent) {
-  const plain = async () => {
-    // Navigations already started via navigation preload: use that instead of asking twice.
-    const pre = navEvent && navEvent.preloadResponse ? await navEvent.preloadResponse.catch(() => null) : null;
-    return pre || fetch(req);
-  };
+/** Switched off, or any worker error: behave exactly like no worker. */
+async function guard(req, run) {
   try {
-    if (await isOff()) return plain();
+    if (!(await isOn())) return fetch(req);
     return await run();
   } catch (e) {
-    return plain();
+    return fetch(req);
   }
 }
 
-function storable(res) {
-  return res && res.ok && (res.type === "basic" || res.type === "cors");
+/**
+ * Only a real file may be kept: status 200 from our own site, and never an HTML page under a
+ * code-file address (a missing file can come back as the app's HTML with status 200; keeping that
+ * would break the screen for good).
+ */
+function keepable(res, pathname) {
+  if (!res || res.status !== 200 || res.type !== "basic") return false;
+  const type = (res.headers.get("content-type") || "").toLowerCase();
+  if (type.includes("text/html")) return false;
+  if (/\.(js|mjs)$/.test(pathname)) return type.includes("javascript");
+  if (/\.css$/.test(pathname)) return type.includes("css");
+  return true;
 }
 
-async function cacheFirst(req, name) {
+async function cacheFirst(req, name, pathname) {
   const cache = await caches.open(name);
   const hit = await cache.match(req);
   if (hit) return hit;
+  // Not kept (new file, or it was trimmed): the network answers, whatever it says. A 404 here
+  // means the page is from an older Publish; the page sees the failed load and reloads itself.
   const res = await fetch(req);
-  if (storable(res)) {
-    await cache.put(req, res.clone());
-    void trim(name);
+  if (keepable(res, pathname)) {
+    const copy = res.clone();
+    cache.put(req, copy).then(() => trim(name)).catch(() => null);
   }
   return res;
 }
 
-async function staleWhileRevalidate(req, name) {
+async function staleWhileRevalidate(req, name, pathname) {
   const cache = await caches.open(name);
   const hit = await cache.match(req);
-  const fresh = fetch(req).then(async (res) => {
-    if (storable(res)) {
-      await cache.put(req, res.clone());
-      void trim(name);
+  const fresh = fetch(req).then((res) => {
+    if (keepable(res, pathname)) {
+      const copy = res.clone();
+      cache.put(req, copy).then(() => trim(name)).catch(() => null);
     }
     return res;
-  }).catch(() => null);
-  if (hit) return hit;
-  return (await fresh) || fetch(req);
-}
-
-async function networkFirstPage(event, release) {
-  const req = event.request;
-  const cache = await caches.open(PAGES);
-  const key = pageKey(req.url);
-  const network = (async () => {
-    const preloaded = event.preloadResponse ? await event.preloadResponse.catch(() => null) : null;
-    const res = preloaded || await fetch(req);
-    const type = res.headers.get("content-type") || "";
-    if (res.ok && res.type === "basic" && type.includes("text/html")) {
-      cache.put(key, res.clone()).then(() => trim(PAGES)).catch(() => null).finally(release);
-    } else {
-      release();
-    }
-    return res;
-  })();
-  network.catch(() => release());
-
-  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), NAV_TIMEOUT_MS));
-  const first = await Promise.race([network.catch(() => null), timeout]);
-  if (first) return first;
-
-  // Slow or failed network: last copy of this page, if we have one.
-  const saved = await cache.match(key);
-  if (saved) return saved;
-  try {
-    return await network; // nothing saved: keep waiting for the network
-  } catch (e) {
-    const offline = await caches.match("/offline.html");
-    return offline || new Response("Offline", { status: 503, headers: { "content-type": "text/plain" } });
-  }
-}
-
-/** One saved copy per path; query strings (tracking, tabs) don't multiply copies. */
-function pageKey(href) {
-  const url = new URL(href);
-  return url.origin + url.pathname;
+  });
+  if (hit) { fresh.catch(() => null); return hit; }
+  return fresh;
 }
 
 async function trim(name) {

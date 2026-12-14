@@ -31,6 +31,7 @@ import { AppWorker } from "@/components/app-worker";
 import { NavProgress, SplashHandoff } from "@/components/loading";
 import { PageTransition } from "@/components/page-transition";
 import { ConfirmHost } from "@/components/confirm-host";
+import { NativeFeel } from "@/components/native-feel";
 import { InviteRefCapture, TimeZoneSync } from "@/components/time-zone-sync";
 import { ActiveLeagueProvider } from "@/lib/active-league";
 import { DesktopRail, RAIL_PAD, useRailShown } from "@/components/desktop-rail";
@@ -175,6 +176,7 @@ function RootComponent() {
         <NavProgress />
         <SplashHandoff />
         <ConfirmHost />
+        <NativeFeel />
         <TimeZoneSync />
         <InviteRefCapture />
         <ErrorReporter />

@@ -1,3 +1,4 @@
+import { haptic } from "@/lib/haptics";
 import { useEffect, useMemo, useState } from "react";
 import { packageValue } from "@/lib/trade-engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -208,6 +209,7 @@ export function TradeWorkspace({
         },
       });
       logAction("Trade proposed");
+      haptic("success");
       toast.success("Offer sent");
       setReview(false);
       reset();

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { codeLabel, countCode, launchKind, medianLaunch, pushLaunch, readHistory, secs, slowestStep, stepsFrom, type CodeCount, type LaunchKind, type LaunchRecord, type LaunchSteps, type NavTiming, type TimingEntry } from "@/lib/launch-speed";
-import { APP_CACHE_ENABLED, appWorkerUrl, loadedAssetUrls, shouldRegisterAppWorker } from "@/lib/app-worker";
+import { APP_CACHE_ENABLED, appCacheMessage, appWorkerUrl, workerStatus, loadedAssetUrls, shouldRegisterAppWorker } from "@/lib/app-worker";
+import { speedOn } from "@/lib/speed-switches";
 import { firebaseConfig } from "@/lib/push";
 
 /**
@@ -26,8 +27,10 @@ export function AppWorker() {
         const reg = await navigator.serviceWorker.register(appWorkerUrl(firebaseConfig), { updateViaCache: "none" });
         const worker = reg.active ?? reg.waiting ?? reg.installing;
         const send = (msg: unknown) => (navigator.serviceWorker.controller ?? worker)?.postMessage(msg);
-        if (!APP_CACHE_ENABLED) { send({ type: "off" }); return; }
-        send({ type: "on" });
+        // The admin speed switch decides (read from this phone's copy, so it takes effect next launch).
+        const mode = appCacheMessage({ enabled: APP_CACHE_ENABLED, switchOn: speedOn("appCache") });
+        send({ type: mode });
+        if (mode === "off") return;
         const warm = () => send({ type: "warm", urls: loadedAssetUrls(performance.getEntriesByType("resource"), location.origin) });
         if (navigator.serviceWorker.controller) warm();
         else navigator.serviceWorker.addEventListener("controllerchange", warm, { once: true });
@@ -69,6 +72,15 @@ const SPEED_EVENT = "bb:speed";
 
 type Speed = { steps: LaunchSteps | null; kind: LaunchKind; screens: Array<{ path: string; ms: number }>; code: CodeCount; launchCode: string; worker: boolean; saved: boolean };
 const speed: Speed = { steps: null, kind: "cold", screens: [], code: { total: 0, phone: 0, network: 0, unknown: 0, estimated: false }, launchCode: "—", worker: false, saved: false };
+
+/**
+ * "n/a" = this app can't run a worker at all (the iPhone app: iOS only allows it for apps set up
+ * with App-Bound Domains). "idle" = a worker is there but only carries notifications.
+ * "on" = it is keeping code files on this device.
+ */
+function workerWord(): string {
+  return workerStatus({ supported: typeof navigator !== "undefined" && "serviceWorker" in navigator, controlled: speed.worker, caching: APP_CACHE_ENABLED && speedOn("appCache") });
+}
 
 function assetEntries(): TimingEntry[] {
   return (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter((e) => {
@@ -192,7 +204,7 @@ function SpeedReadout() {
       className="fixed left-2 z-[90] max-w-[calc(100vw-16px)] rounded-md border border-border bg-background/95 px-2 py-1 font-mono text-[10px] leading-tight text-muted-foreground shadow-md backdrop-blur"
       style={{ bottom: "calc(env(safe-area-inset-bottom) + 84px)" }}
     >
-      <div className="text-foreground">{KIND_WORD[speed.kind]} · app {secs(s?.ready ?? null)} · data {secs(s?.data ?? null)} · worker {speed.worker ? "on" : "off"}</div>
+      <div className="text-foreground">{KIND_WORD[speed.kind]} · app {secs(s?.ready ?? null)} · data {secs(s?.data ?? null)} · worker {workerWord()}</div>
       {s ? <div>{line(s)}</div> : null}
       {s?.serverWork != null ? <div>of the server wait, {secs(s.serverWork)} was the server building the page</div> : null}
       <div>code on phone at launch {speed.launchCode} · now {codeLabel(speed.code)}</div>

@@ -3,6 +3,7 @@
  * meter and what it does to your Player Cards, add a note, send. Also used for
  * counters (prefilled from the offer, sides swapped) and board listings.
  */
+import { haptic } from "@/lib/haptics";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, ChevronLeft, Loader2, Search, Send, X } from "lucide-react";
@@ -139,6 +140,7 @@ function Deal({ req, partner, onBack, onDone }: { req: BuilderOpen; partner: Per
   const send = useMutation({
     mutationFn: () => sendCardTrade({ data: { toUser: partner.userId, give: [...give], get: [...get], note, parentId: req.parentId ?? null, listingId: req.listingId ?? null } }),
     onSuccess: (r) => {
+      haptic("success");
       toast.success(req.parentId ? "Counter sent." : `Offer sent to ${handleOf(partner)}.`);
       void qc.invalidateQueries({ queryKey: ["cards", "trades"] });
       onDone();

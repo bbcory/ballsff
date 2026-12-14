@@ -33,8 +33,8 @@ export type SpeedSwitch = keyof typeof SPEED_SWITCHES;
 export const SPEED_SWITCH_NAMES = Object.keys(SPEED_SWITCHES) as SpeedSwitch[];
 export type SpeedModes = Record<SpeedSwitch, SpeedMode>;
 
-/** Everything starts admin-only. */
-export const DEFAULT_MODES: SpeedModes = { keepScreens: "admin", fastSignIn: "admin", lateStartup: "admin", appCache: "off" };
+/** Everything starts admin-only: Cory sees it first, then turns it on for everyone or off. */
+export const DEFAULT_MODES: SpeedModes = { keepScreens: "admin", fastSignIn: "admin", lateStartup: "admin", appCache: "admin" };
 
 const isMode = (v: unknown): v is SpeedMode => v === "off" || v === "admin" || v === "everyone";
 

@@ -5,10 +5,34 @@
  * a different URL would replace the other's registration.
  */
 
-/** Flip to false and Publish to switch the device cache off everywhere (push keeps working). */
-// Off since 2026-11-05: the device cache could serve a page from an older Publish
-// and the app stopped loading. public/sw.js is in pass-through mode too.
-export const APP_CACHE_ENABLED = false;
+/**
+ * Master switch in code: false + Publish turns the device cache off for everyone, whatever the
+ * admin switch says (push keeps working). Day to day it is controlled by the admin speed switch
+ * "Speed: keep app code on the phone (app worker)" (speed-switches.ts, name appCache).
+ *
+ * History: switched off 2026-11-05 because the worker could hand a phone the page from an older
+ * Publish and the app stopped loading. Reworked 2026-12-14: the worker no longer saves or serves
+ * pages at all, only code files whose names change with every Publish (see public/sw.js and
+ * tests/app-worker-sw.test.ts).
+ */
+export const APP_CACHE_ENABLED = true;
+
+/** What the page tells the worker at launch. */
+export function appCacheMessage(opts: { enabled: boolean; switchOn: boolean }): "on" | "off" {
+  return opts.enabled && opts.switchOn ? "on" : "off";
+}
+
+/** One word for the admin speed readout. */
+export function workerStatus(opts: { supported: boolean; controlled: boolean; caching: boolean }): "n/a" | "off" | "idle" | "on" {
+  if (!opts.supported) return "n/a";
+  if (!opts.controlled) return "off";
+  return opts.caching ? "on" : "idle";
+}
+
+/** Ask the worker (if there is one) to drop the code it kept. Used before a "new build" reload. Never throws. */
+export function purgeAppCache(): void {
+  try { navigator.serviceWorker?.controller?.postMessage({ type: "purge" }); } catch { /* no worker here */ }
+}
 
 export type FirebaseWorkerConfig = Record<string, string | undefined>;
 

@@ -472,6 +472,25 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* --- Native feel (speed pass, Phase 5) ---
+   Taps answer at once: "manipulation" keeps scrolling and pinch but drops the double-tap-zoom
+   wait. It is set on the page root, and a child's own touch-action (charts, the 3D body, the
+   card table) still narrows it further, so those keep working as before. */
+html { touch-action: manipulation; }
+
+@media (pointer: coarse) {
+  /* Holding a finger on a button, tab or menu row must not start a text selection or pop the
+     iOS link preview. Real text (news, chat, names in lists) stays selectable. */
+  button, [role="button"], [role="tab"], [role="menuitem"], [data-app-nav] a, summary {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* Rows that act like buttons but are not <button>: a small dim while the finger is down.
+     Buttons and rounded links already have their own press feedback. */
+  [role="button"]:not([aria-disabled="true"]):active, [role="tab"]:active, [role="menuitem"]:active, summary:active { opacity: .82; }
+}
+
 /* Scoped palettes also power the appearance previews. */
 [data-accent="blue"] { --primary: oklch(0.63 0.185 259); --primary-foreground: oklch(0.99 0.005 250); --ring: var(--primary); --chart-1: var(--primary); --sidebar-primary: var(--primary); --sidebar-primary-foreground: var(--primary-foreground); --sidebar-ring: var(--primary); --accent: color-mix(in oklab, var(--primary) 16%, var(--card)); }
 [data-accent="green"] { --primary: oklch(0.68 0.16 158); --primary-foreground: oklch(0.12 0.012 260); --ring: var(--primary); --chart-1: var(--primary); --sidebar-primary: var(--primary); --sidebar-primary-foreground: var(--primary-foreground); --sidebar-ring: var(--primary); --accent: color-mix(in oklab, var(--primary) 16%, var(--card)); }

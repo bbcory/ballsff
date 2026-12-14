@@ -1,3 +1,5 @@
+import { purgeAppCache } from "./app-worker";
+
 /**
  * After a Publish, an app that was already open still runs the old build. The
  * first time it opens a screen it hasn't loaded yet, it asks for that screen's
@@ -20,6 +22,8 @@ export function reloadForNewBuild(now = Date.now()): boolean {
     if (last && now - last < 60_000) return false;
     sessionStorage.setItem(KEY, String(now));
   } catch { /* storage blocked: still reload once */ }
+  // If the app worker kept code files, drop them first so the reload fetches everything fresh.
+  purgeAppCache();
   window.location.reload();
   return true;
 }
