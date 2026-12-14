@@ -5,6 +5,7 @@
  * than a page inside Scores or Fantasy.
  */
 import type { ReactNode } from "react";
+import { CARD_VIEWS, type CardView } from "./card-views";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, BookOpen, Coins, Gem, Layers, Move3d, Package, Sparkles, Trophy, Users, Volume2, VolumeX } from "lucide-react";
 
@@ -48,8 +49,7 @@ export function CardControls() {
   );
 }
 
-export const CARD_VIEWS = ["packs", "players", "locker", "binder", "trades", "rankings", "drops", "home"] as const;
-export type CardView = (typeof CARD_VIEWS)[number];
+export { CARD_VIEWS, type CardView };
 
 const TABS: Record<CardView, { label: string; icon: typeof Layers }> = {
   packs: { label: "Packs", icon: Package },

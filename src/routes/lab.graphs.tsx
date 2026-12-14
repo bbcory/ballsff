@@ -10,12 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { GRAPH_METRIC_KEYS } from "@/lib/lab-graph-keys";
 import { GRAPH_METRICS, graphPoints, graphSeries, topGraphPoints, type GraphMetric, type GraphPoint } from "@/lib/lab-graphs";
 import { useOpenPlayer } from "@/lib/player-sheet";
 
 export const Route = createFileRoute("/lab/graphs")({
   validateSearch: (s: Record<string, unknown>) => ({
-    metric: typeof s["metric"] === "string" && (GRAPH_METRICS.some((m) => m.key === s["metric"]) || s["metric"] === "defense") ? s["metric"] : "targets",
+    metric: typeof s["metric"] === "string" && (GRAPH_METRIC_KEYS.includes(s["metric"]) || s["metric"] === "defense") ? s["metric"] : "targets",
     pos: typeof s["pos"] === "string" && ["ALL", "QB", "RB", "WR", "TE"].includes(s["pos"]) ? s["pos"] : "ALL",
     window: [0, 3, 5].includes(Number(s["window"])) ? Number(s["window"]) : 0,
     top: [0, 12, 24, 30, 36, 50].includes(Number(s["top"])) ? Number(s["top"]) : 0,

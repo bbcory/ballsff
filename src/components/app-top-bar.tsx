@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { BackButton } from "@/components/spot-link";
 import { BallerTopButton } from "@/components/baller/ask-button";
 import { useBallerOn } from "@/components/baller/use-baller-on";
@@ -14,11 +14,12 @@ import { OnlinePill } from "@/components/league/online-pill";
 import { FollowPopups, useNewFollowers } from "@/lib/new-followers";
 import { InboxButton } from "@/components/inbox/inbox-button";
 import { LeagueInvitePopup } from "@/lib/league-invites";
-import { AdminQuickMenu } from "@/components/admin/admin-shell";
 import { CreatorEntry, useCreatorAllowed } from "@/components/creator/creator-entry";
 import { PointsPill } from "@/components/points-pill";
 import { useInboxCount } from "@/components/inbox/inbox-button";
 import { useRailShown } from "@/components/desktop-rail";
+
+const AdminQuickMenu = lazy(() => import("@/components/admin/admin-shell").then((m) => ({ default: m.AdminQuickMenu })));
 
 /**
  * The one header shared by every section: top row = back, optional picker
@@ -136,6 +137,8 @@ function ProfileMenu({ avatar, unseen, settingsTo }: { avatar: ReactNode; unseen
   const creator = useCreatorAllowed();
   const [open, setOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [adminSeen, setAdminSeen] = useState(false);
+  if (adminOpen && !adminSeen) setAdminSeen(true);
   const extra = creator || isSiteAdmin || isBeta;
   const row = "flex h-12 w-full items-center gap-3 rounded-xl border border-border bg-surface-2 px-3 text-left text-sm font-semibold active:bg-surface-1";
   return (
@@ -188,7 +191,12 @@ function ProfileMenu({ avatar, unseen, settingsTo }: { avatar: ReactNode; unseen
           </div>
         </SheetContent>
       </Sheet>
-      <AdminQuickMenu className="" open={adminOpen} onOpenChange={setAdminOpen} hideTrigger />
+      {/* Site-admin menu: its code (and the admin search list) loads the first time it is opened. */}
+      {adminSeen && (
+        <Suspense fallback={null}>
+          <AdminQuickMenu className="" open={adminOpen} onOpenChange={setAdminOpen} hideTrigger />
+        </Suspense>
+      )}
     </>
   );
 }

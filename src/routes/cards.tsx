@@ -6,7 +6,8 @@ import { toast } from "sonner";
 
 import { APP_NAME } from "@/lib/app-config";
 import { useAuth } from "@/lib/auth";
-import { CardsShell, CARD_VIEWS, type CardView } from "@/components/cards/cards-shell";
+import { CardsShell } from "@/components/cards/cards-shell";
+import { CARD_VIEWS, type CardView } from "@/components/cards/card-views";
 import { CardsShop } from "@/components/cards/cards-shop";
 import { Button } from "@/components/ui/button";
 import { PlayerCardArt, MomentArt, specFromCard, specFromMoment } from "@/components/cards/card-art-view";

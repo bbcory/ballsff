@@ -25,13 +25,7 @@ export interface LabScoring {
   teams: number;
 }
 
-export const SCORING_PRESETS: { key: string; label: string; scoring: Omit<LabScoring, "teams"> }[] = [
-  { key: "ppr", label: "PPR", scoring: { rec: 1, tePrem: 0, passTd: 4, superflex: false } },
-  { key: "half", label: "Half PPR", scoring: { rec: 0.5, tePrem: 0, passTd: 4, superflex: false } },
-  { key: "std", label: "Standard", scoring: { rec: 0, tePrem: 0, passTd: 4, superflex: false } },
-  { key: "sf", label: "Superflex PPR", scoring: { rec: 1, tePrem: 0, passTd: 4, superflex: true } },
-  { key: "tep", label: "TE premium", scoring: { rec: 1, tePrem: 0.5, passTd: 4, superflex: false } },
-];
+export { SCORING_PRESETS } from "./lab-presets";
 
 export const DEFAULT_LAB_SCORING: LabScoring = { rec: 1, tePrem: 0, passTd: 4, superflex: false, teams: 12 };
 export const DEFAULT_SLOTS = ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX", "K", "DEF"];
