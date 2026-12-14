@@ -1,0 +1,51 @@
+# Move off Lovable (docs: Claude doc "BB Sports: moving off Lovable").
+# Builds the app the same way a Publish does and, when the Cloudflare keys are set, deploys it to
+# the TEST address (a separate Worker). It never touches bbsports.app or the Lovable project.
+name: Deploy test copy
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["staging", "claude/check"]
+
+concurrency:
+  group: deploy-test
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Build (against the new database when its keys are set)
+        env:
+          NEW_URL: ${{ secrets.NEW_SUPABASE_URL }}
+          NEW_KEY: ${{ secrets.NEW_SUPABASE_PUBLISHABLE_KEY }}
+          NEW_ID: ${{ secrets.NEW_SUPABASE_PROJECT_ID }}
+        run: |
+          if [ -n "$NEW_URL" ] && [ -n "$NEW_KEY" ] && [ -n "$NEW_ID" ]; then
+            echo "Building against the NEW database"
+            export VITE_SUPABASE_URL="$NEW_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$NEW_KEY" VITE_SUPABASE_PROJECT_ID="$NEW_ID"
+            export SUPABASE_URL="$NEW_URL" SUPABASE_PUBLISHABLE_KEY="$NEW_KEY" SUPABASE_PROJECT_ID="$NEW_ID"
+          else
+            echo "New database keys not set yet: building with the repo's own settings (inspection only)"
+          fi
+          bun x vite build
+      - name: What the build made
+        run: |
+          echo "== .output"; ls -la .output | head -20
+          echo "== .output/server"; ls -la .output/server | head -30
+          echo "== config files"; find .output -maxdepth 3 \( -name "wrangler*" -o -name "nitro.json" -o -name "_routes.json" -o -name "_headers" -o -name "_redirects" \) | head
+          for f in .output/nitro.json .output/server/wrangler.json .output/server/wrangler.toml; do [ -f "$f" ] && { echo "== $f"; cat "$f"; echo; }; done
+          echo "== sizes"; du -sh .output/server .output/public
+          echo "server files: $(find .output/server -type f | wc -l)"
+          tar -czf /tmp/server.tgz -C .output server && ls -la /tmp/server.tgz
+          echo "== biggest server files"; find .output/server -type f -printf '%s %p\n' | sort -rn | head -12
+          echo "== public top level"; ls .output/public | head -30
+          echo "== wrangler in deps?"; ls node_modules/.bin | grep -i wrangler || echo "no wrangler in node_modules"
