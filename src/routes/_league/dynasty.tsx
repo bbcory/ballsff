@@ -58,7 +58,8 @@ export const Route = createFileRoute("/_league/dynasty")({
     const leagues = qc.getQueryData(myLeaguesQuery.queryKey) as Array<{ id: string; sport?: string | null }> | undefined;
     const sport = leagues?.find((l) => l.id === leagueId)?.sport;
     if (!sport) return;
-    void qc.prefetchQuery(isDailySport(sport) ? dailyDynastyOverviewQuery(leagueId) : dynastyOverviewQuery(leagueId));
+    if (isDailySport(sport)) void qc.prefetchQuery(dailyDynastyOverviewQuery(leagueId));
+    else void qc.prefetchQuery(dynastyOverviewQuery(leagueId));
   },
   head: () => ({
     meta: [
