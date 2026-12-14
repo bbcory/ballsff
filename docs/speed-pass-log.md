@@ -89,7 +89,7 @@ What moved out of the code a phone has to download, read and run before anything
 |---|---|---|
 | Charts library + Lab screens + prospects + drag-and-drop | about 700 KB | three route address checks imported a small list from a file that also drew charts; the lists now live in tiny files of their own |
 | Player Cards art, sounds, binder, pack/box opening, shop, trade screens | about 420 KB | the /cards address check imported its list of views from the Cards shell; the launch, gift-box and share pop-ups no longer import card code until they actually open |
-| Pop-ups and watchers (gift box, launch, what's new, notification banner, draft watchers, finale, bracket, celebrations, share sheet, admin find, get-app banner, screen warmer, activity tracker) | about 230 KB | one lazy group (`components/root-late.tsx`) that mounts after the first screen has painted |
+| Pop-ups and watchers (gift box, launch, what's new, notification banner, draft watchers, finale, bracket, celebrations, share sheet, admin find, get-app banner, screen warmer, activity tracker) | not measured on its own | one lazy group (`components/root-late.tsx`) that mounts after the first screen has painted |
 | Site Admin menu and its search list | 40 KB | loads the first time the menu is opened |
 | Injury guide, graph maths, Lab scoring presets | about 50 KB | same "small list in its own file" fix |
 
@@ -109,7 +109,7 @@ Other startup work:
 - **Screen warming waits its turn.** WarmScreens starts only after the first screen's own requests have settled.
 - **The server** already does almost nothing for the first page (no sign-in, no data), so there was nothing to cut there.
 
-Confirmed by the bundle report: the startup code contains **no** three.js, recharts, card rendering, drag-and-drop, Games, Rebuild or Jump In code. Firebase's library is not in it either; only our own 7 KB push helper is.
+Confirmed by the bundle report: the startup code contains **no** three.js, recharts, card rendering, drag-and-drop, Rebuild or Jump In screens, and no Games screens. Firebase's library is not in it either; only our own 7 KB push helper is. One small Games file remains (8 KB, the list of game names the Games routes check their address against), along with each route's title and address check, which the router needs up front.
 
 What is left in the startup code and why: React (525 KB of source), the Supabase client (login), the router and data layer, the top bar and tab shell, and the route table. Those are needed to draw anything.
 
@@ -117,12 +117,12 @@ Switches: **Speed: open from the saved sign-in** and **Speed: start pop-ups and 
 
 ## Phase 3 — fonts
 
-- All five font families are now served by the app itself from `/fonts` (20 small woff2 files, 336 KB in total, only the weights the app uses; a phone downloads only the ones a screen needs, usually 3 or 4).
+- All five font families are now served by the app itself from `/fonts` (20 small woff2 files, 336 KB in total, only the weights the app uses; a phone downloads only the ones a screen actually uses).
 - The Google Fonts stylesheet is gone. That was a request to another site that blocked the first paint, followed by font downloads from a third site.
 - The two fonts the first screen uses (Barlow regular and Bebas Neue) are preloaded; everything uses `font-display: swap`, so text shows immediately and the font drops in.
 - Font files are served "keep for a year" (`public/_headers`).
 - Canvas image exports (Creator graphics) now embed the same local font files instead of fetching Google's stylesheet, so exports keep their fonts.
-- `styles.css` (543 KB raw / 78 KB gzipped) was **left as it is**. It is one file because Tailwind builds it that way; cutting section-specific rules out by hand risks a screen losing its look, and the gzipped size is modest. Noted as a possible later job: move the Creator Studio and Rebuild rule blocks into files loaded with those sections (roughly 15 to 20% of the file).
+- `styles.css` (543 KB raw / 78 KB gzipped) was **left as it is**. It is one file because Tailwind builds it that way; cutting section-specific rules out by hand risks a screen losing its look, and the gzipped size is modest. Noted as a possible later job: move the Creator Studio and Rebuild rule blocks into files loaded with those sections.
 
 Not behind a switch (a font file is the same wherever it is served from). Check on the phone that headings, numbers and the Creator exports look the same.
 
@@ -151,7 +151,7 @@ What the reworked worker does (`public/sw.js`):
 - **Pages are never saved and never answered from the phone.** There is no page cache at all. A page always comes from the network. The only extra is the fixed "you're offline" page when the network cannot be reached.
 - Only files under `/assets/` and `/fonts/` (plus brand images) are kept. Their names change with every Publish, so a kept copy can never be an old version of a file.
 - A reply is only kept if it really is the file: status 200, from our own site, and not an HTML page arriving under a code-file address.
-- Room for about three builds of files, so an app left open across a Publish still finds what its old page asks for.
+- Room for 1,400 files, more than a phone loads from one build, so an app left open across a Publish still finds what its old page asks for.
 - If a screen fails to load its code, the page tells the worker to drop everything it kept and then reloads (`purgeAppCache` in `stale-build.ts`).
 - It does nothing at all until the page says "on". A phone that never hears "on" has a worker that only carries notifications, exactly like today.
 - Three ways off: the admin switch; `KILL = true` in `sw.js` + Publish; `APP_CACHE_ENABLED = false` in `app-worker.ts` + Publish.
