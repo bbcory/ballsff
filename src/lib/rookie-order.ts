@@ -73,8 +73,11 @@ export interface SeasonTotalsInput {
   actual: (teamId: string, week: number) => number | null;
   lineup: (teamId: string, week: number) => WeekLineup | null;
   facts: (playerId: string) => PlayerWeekFacts | undefined;
-  /** Waiver-level weekly points per position (QB, RB, WR, TE, K, DEF) for filling spots nobody could play. */
-  replacement?: Record<string, number> | undefined;
+  /**
+   * Waiver-level weekly points per position (QB, RB, WR, TE, K, DEF) for filling spots nobody could play.
+   * A function gives each week its own locked set (rookie-order.server lockedReplacement).
+   */
+  replacement?: Record<string, number> | ((week: number) => Record<string, number> | undefined) | undefined;
   /** Did this player's NFL team play that week? null = unknown (falls back to the before/after rule). */
   teamPlayed?: ((playerId: string, week: number) => boolean | null) | undefined;
 }
@@ -190,13 +193,14 @@ export function seasonTotals(input: SeasonTotalsInput): Map<string, TeamTotals> 
       const lu = input.lineup(t, w);
       if (actual === null && !lu) continue;
       const pts = (id: string) => input.facts(id)?.pts[w] ?? 0;
+      const replacement = typeof input.replacement === "function" ? input.replacement(w) : input.replacement;
       let best = actual ?? 0;
       let full = true;
       let picks: BestPick[] = [];
       if (lu) {
         const roster = [...lu.starters.filter((x): x is string => Boolean(x)), ...lu.bench];
-        if (input.replacement) {
-          const r = bestLineupDetail(roster.map((id) => ({ id, position: input.facts(id)?.position ?? "", pts: input.facts(id)?.pts[w] })), input.slots, input.replacement);
+        if (replacement) {
+          const r = bestLineupDetail(roster.map((id) => ({ id, position: input.facts(id)?.position ?? "", pts: input.facts(id)?.pts[w] })), input.slots, replacement);
           best = Math.max(best, r.total);
           picks = r.picks;
           for (const slot of r.filled) tot.flags.push({ week: w, kind: "no_player", slot });

@@ -189,3 +189,18 @@ describe("did he play? (one stat counts, Dec 13, 2026)", () => {
     expect(liveWeekEstimate([qb({ gameStatus: "pre", recorded: false })], slots, { QB: 14 }).final).toBe(15);
   });
 });
+
+describe("waiver level locked per week", () => {
+  it("each week fills an empty spot with its own set", () => {
+    const slots = [{ slot: "QB", count: 1 }, { slot: "BN", count: 1 }] as never;
+    const totals = seasonTotals({
+      teams: ["t"], weeks: [13, 14], fromWeek: 1, slots,
+      actual: () => 0,
+      lineup: () => ({ starters: ["qb"], bench: [] }),
+      facts: () => ({ position: "QB", pts: {} }),
+      replacement: (w) => (w === 13 ? { QB: 12 } : { QB: 15 }),
+    });
+    expect(totals.get("t")!.weeks!.map((w) => w.best)).toEqual([12, 15]);
+    expect(totals.get("t")!.maxPf).toBe(27);
+  });
+});

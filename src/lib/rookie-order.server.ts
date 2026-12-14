@@ -38,6 +38,28 @@ export interface RookieBases {
   replacement: Record<string, number> | null;
 }
 
+const TEN_YEARS = 10 * 365 * 86_400_000;
+
+/**
+ * The waiver-level points a week of the race counts, locked once and never moved after (Dec 13, 2026,
+ * Cory: lock each week so past weeks never move). Before this every week used one set, rebuilt after
+ * each finished week, so an old week's fill could drift. Weeks before STAT_RULE_FROM share the set that
+ * was in effect when the lock started (the Week 13 set, the one those weeks were last counted with);
+ * every week from then on gets the set as of that week, saved the first time it is read.
+ */
+export async function lockedReplacement(leagueId: string, season: number, week: number): Promise<Record<string, number> | undefined> {
+  const { STAT_RULE_FROM, statRuleApplies } = await import("./rookie-order");
+  const basis = statRuleApplies(season, week) ? week : season === STAT_RULE_FROM.season ? STAT_RULE_FROM.week - 1 : week;
+  const [{ durableFeed }, th] = await Promise.all([import("./lab-cache.server"), import("./trade-history.server")]);
+  return durableFeed(`replacement-lock:v1:${leagueId}:${season}:${basis}`, TEN_YEARS, TEN_YEARS, async () => {
+    // Seed from the copy the race was already using for that week, so a locked week starts from the exact numbers it had.
+    const db = await admin();
+    const { data } = await db.from("lab_cache").select("payload").eq("key", `replacement:v1:${leagueId}:${season}:${basis}`).maybeSingle();
+    const had = data?.payload as Record<string, number> | null | undefined;
+    return had && typeof had === "object" && Object.keys(had).length ? had : th.leagueReplacement(leagueId, season, basis);
+  }).catch(() => undefined);
+}
+
 /** NFL team + week pairs that had a game this season (codes canonical). Empty when the schedule isn't stored. */
 async function teamGameWeeks(season: number) {
   const db = await admin();
@@ -91,12 +113,10 @@ export async function computeRookieBases(leagueId: string, opts?: { championId?:
   const regularWeeks = input.weeks.filter((w) => w <= regular && !cfg.weeks.includes(w));
   const lastWeek = regularWeeks.length ? Math.max(...regularWeeks) : 1;
   // Anti-tank safeguards: waiver level for spots nobody could fill, and the schedule for "didn't play".
-  const [replacement, gameWeeks, { canonicalTeamCode }] = await Promise.all([
-    // Waiver-level points per position scan three weeks of every player's projections: slow, and the answer only
-    // moves when a week finishes, so it is kept a day per league and week.
-    Promise.all([import("./trade-history.server"), import("./lab-cache.server")])
-      .then(([m, c]) => c.durableFeed(`replacement:v1:${leagueId}:${season}:${lastWeek}`, 24 * 3_600_000, 30 * 86_400_000, () => m.leagueReplacement(leagueId, season, lastWeek)))
-      .catch(() => undefined),
+  // Waiver-level points, locked per week (lockedReplacement): weeks already counted never move.
+  const lockWeeks = [...new Set(regularWeeks.filter((w) => w >= fromWeek))];
+  const [locked, gameWeeks, { canonicalTeamCode }] = await Promise.all([
+    Promise.all(lockWeeks.map(async (w) => [w, await lockedReplacement(leagueId, season, w)] as const)).then((rows) => new Map(rows)),
     teamGameWeeks(season).catch(() => new Set<string>()),
     import("./nfl-team-codes"),
   ]);
@@ -113,7 +133,7 @@ export async function computeRookieBases(leagueId: string, opts?: { championId?:
     actual: (t, w) => input.score(t, w)?.actual ?? null,
     lineup: (t, w) => input.lineup(t, w),
     facts: (id) => input.facts.get(id),
-    replacement,
+    replacement: (w: number) => locked.get(w),
     teamPlayed,
   });
 
@@ -151,7 +171,8 @@ export async function computeRookieBases(leagueId: string, opts?: { championId?:
     regular,
     playoffWeeks: cfg.weeks,
     seeded: champSeeds.length > 0,
-    replacement: replacement ?? null,
+    // The set this week counts with (shown on the race): the newest locked week, else the last finished one.
+    replacement: (await lockedReplacement(leagueId, season, Math.min(regular, Math.max(lastWeek, lastFinal + 1)))) ?? locked.get(lastWeek) ?? null,
   };
 }
 

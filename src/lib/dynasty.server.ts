@@ -1173,7 +1173,7 @@ async function raceSettled(leagueId: string) {
 }
 
 // v6 (Dec 13, 2026): league scoring for best lineups and the "recorded a stat" rule.
-const raceKey = (leagueId: string, season: number, week: number) => `pickrace:v7:${leagueId}:${season}:${week}`;
+const raceKey = (leagueId: string, season: number, week: number) => `pickrace:v8:${leagueId}:${season}:${week}`;
 
 /**
  * One team's max potential points, week by week (Nov 30, 2026, Cory: "tap something and see
@@ -1631,9 +1631,8 @@ export async function pickRaceDuel(leagueId: string, teamIds: string[]) {
   const [slots, { liveWeekEstimate }, replacement] = await Promise.all([
     lineup.leagueSlotDefs(leagueId),
     import("./rookie-order"),
-    Promise.all([import("./trade-history.server"), import("./lab-cache.server")])
-      .then(([m, c]) => c.durableFeed(`replacement:v1:${leagueId}:${season}:${Math.max(1, week - 1)}`, 24 * 3_600_000, 30 * 86_400_000, () => m.leagueReplacement(leagueId, season, Math.max(1, week - 1))))
-      .catch(() => undefined),
+    // This week's locked waiver-level set, the same one the race counts this week with.
+    import("./rookie-order.server").then((m) => m.lockedReplacement(leagueId, season, week)).catch(() => undefined),
   ]);
   const teams: Record<string, import("./rookie-order").LiveWeekEstimate> = {};
   const { recordedStat, statRuleApplies } = await import("./rookie-order");
