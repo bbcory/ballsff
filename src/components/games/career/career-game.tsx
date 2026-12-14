@@ -35,7 +35,7 @@ import {
   type TrainMode,
 } from "@/lib/games/career/career";
 import { askConfirm } from "@/components/confirm-host";
-import { ShareButton } from "@/components/chat/share-sheet";
+import { ShareButton } from "@/components/chat/share-button";
 import { Roll, confetti, sfx } from "@/components/games/kit";
 import { rowLabel } from "@/components/games/stat-lines";
 

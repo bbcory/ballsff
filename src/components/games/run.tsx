@@ -20,7 +20,7 @@ import { GAMES_BADGES } from "@/lib/games/rewards";
 import { GAME_INFO, type GameKey, type GameSport } from "@/lib/games/sports";
 import { renderShareCard, type ShareCardInput } from "@/lib/games/share-card";
 import { shareImage } from "@/lib/story-card";
-import { ShareButton } from "@/components/chat/share-sheet";
+import { ShareButton } from "@/components/chat/share-button";
 import { confetti, sfx } from "./kit";
 
 export type RunMode = "daily" | "unlimited";

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ShareButton } from "@/components/chat/share-sheet";
+import { ShareButton } from "@/components/chat/share-button";
 import { setCardShare } from "./card-share";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

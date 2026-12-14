@@ -7,6 +7,7 @@
  */
 import { useEffect } from "react";
 import { useRouter } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 
 /** Route ids from routeTree.gen.ts, most-used first. */
 const MAIN_SCREENS = [
@@ -49,6 +50,7 @@ function whenIdle(): Promise<void> {
 
 export function WarmScreens() {
   const router = useRouter() as unknown as ChunkRouter;
+  const qc = useQueryClient();
 
   useEffect(() => {
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
@@ -70,13 +72,23 @@ export function WarmScreens() {
       }
     };
 
-    // Let the first screen finish painting and its data arrive before warming the rest.
-    const start = window.setTimeout(() => void whenIdle().then(run), 2_500);
+    // The first screen's own data comes first: wait until nothing is loading (checked twice, so a
+    // gap between two requests isn't mistaken for "done"), 12 s at most, before fetching any code
+    // for other screens. Before, this started on a fixed 2.5 s timer whether or not the first
+    // screen was still loading, and on a weak signal the two competed.
+    const settled = async () => {
+      let quiet = 0;
+      for (let i = 0; i < 48 && !cancelled && quiet < 2; i += 1) {
+        await new Promise((r) => window.setTimeout(r, 250));
+        quiet = qc.isFetching() === 0 ? quiet + 1 : 0;
+      }
+    };
+    const start = window.setTimeout(() => void settled().then(whenIdle).then(run), 1_500);
     return () => {
       cancelled = true;
       window.clearTimeout(start);
     };
-  }, [router]);
+  }, [router, qc]);
 
   return null;
 }

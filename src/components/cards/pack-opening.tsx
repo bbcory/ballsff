@@ -7,7 +7,7 @@
  * of its sleeve in stops before it lands. The summary shows the best card as the
  * hero and what the pack did for you. Skip jumps to the summary.
  */
-import { ShareButton } from "@/components/chat/share-sheet";
+import { ShareButton } from "@/components/chat/share-button";
 import { setCardShare } from "./card-share";
 import { setCardImage } from "@/lib/card-art";
 import { useAuth } from "@/lib/auth";

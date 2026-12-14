@@ -121,8 +121,4 @@ export function GameCover({ game, sport }: { game: GameKey; sport: GameSport }) 
   }
 }
 
-export function gameTitle(game: GameKey, sport: GameSport): string {
-  if (game === "perfect") return SPORT_GAMES[sport].perfectName;
-  if (game === "builder") return SPORT_GAMES[sport].builders[0]?.label ?? GAME_INFO.builder.name;
-  return GAME_INFO[game].name;
-}
+export { gameTitle } from "@/lib/games/titles";

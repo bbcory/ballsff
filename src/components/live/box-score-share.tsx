@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { graphicFilename, playerForGraphic, topPerformers, type GraphicPlayer, type GraphicTable, type TopPerformer, type TopRank } from "@/lib/box-score-graphic";
 import { saveImageToPhotos } from "@/lib/median-native";
 import { sportConfig, type SportKey } from "@/lib/sports-config";
-import { openShare } from "@/components/chat/share-sheet";
+import { openShare } from "@/components/chat/share-button";
 import type { ShareInput } from "@/lib/chat-share";
 
 export type ShareGame = {

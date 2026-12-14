@@ -18,8 +18,9 @@ import { haptic } from "@/lib/haptics";
 import { laterKey, launchShowsOn } from "@/lib/launches";
 import { claimLaunchBoxFn, getMyLaunch } from "@/lib/launches.functions";
 import type { BoxView } from "@/lib/pack-boxes.server";
-import { BoxOpening } from "@/components/cards/box-opening";
 
+// The box opening is the whole card-art engine; it loads only when a box is actually opened.
+const BoxOpening = lazy(() => import("@/components/cards/box-opening").then((m) => ({ default: m.BoxOpening })));
 const LaunchShowcase = lazy(() => import("./launch-showcase").then((m) => ({ default: m.LaunchShowcase })));
 
 const OPEN = "bb-launch-open";
@@ -64,15 +65,17 @@ export function LaunchPopup() {
 
   if (opening && data?.set) {
     return (
-      <BoxOpening
-        box={opening}
-        set={data.set}
-        onClose={() => {
-          setOpening(null);
-          void qc.invalidateQueries({ queryKey: ["cards", "boxes"] });
-          void qc.invalidateQueries({ queryKey: ["launch"] });
-        }}
-      />
+      <Suspense fallback={null}>
+        <BoxOpening
+          box={opening}
+          set={data.set}
+          onClose={() => {
+            setOpening(null);
+            void qc.invalidateQueries({ queryKey: ["cards", "boxes"] });
+            void qc.invalidateQueries({ queryKey: ["launch"] });
+          }}
+        />
+      </Suspense>
     );
   }
   if (!show || !launch || !data || typeof document === "undefined") return null;

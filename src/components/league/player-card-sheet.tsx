@@ -1,6 +1,6 @@
 import { openDropToAdd } from "@/components/league/add-player-flow";
 import { InjuryDetail } from "@/components/status/injury-detail";
-import { ShareButton } from "@/components/chat/share-sheet";
+import { ShareButton } from "@/components/chat/share-button";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";

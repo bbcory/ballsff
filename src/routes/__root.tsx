@@ -8,44 +8,30 @@ import {
   ScriptOnce,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { type ReactNode, useEffect } from "react";
+import { lazy, Suspense, type ReactNode, useEffect, useState } from "react";
 
 import { BRAND_APPLE_ICON } from "@/lib/brand";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
-import { AuthProvider } from "@/lib/auth";
+import { AuthProvider, useAuth } from "@/lib/auth";
+import { holdLateEvents } from "@/lib/late-events";
+import { speedOn } from "@/lib/speed-switches";
 import { ScreenCache } from "@/components/screen-cache";
 import { FantasyPulse, PerfNavStamp } from "@/components/fantasy-pulse";
 import { MedianNative } from "@/components/median-native";
-import { ActivityTracker } from "@/lib/activity";
 import { AppError } from "@/components/app-error";
 import { ProfileAppearance } from "@/components/profile-appearance";
 import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance";
 import { SwipeBackNavigator } from "@/components/swipe-back";
 import { LaunchReset, LinkLeague } from "@/components/launch-reset";
-import { WhatsNewPopup } from "@/components/whats-new/whats-new-popup";
-import { CardsIntroGate } from "@/components/cards/cards-intro-gate";
 import { DesignMode } from "@/components/design-mode";
-import { GetAppBanner } from "@/components/get-app-banner";
 import { StaleAppReload } from "@/components/stale-app-reload";
 import { AppWorker } from "@/components/app-worker";
-import { SpeedSwitchSync } from "@/components/speed-switch-sync";
 import { NavProgress, SplashHandoff } from "@/components/loading";
 import { PageTransition } from "@/components/page-transition";
-import { WarmScreens } from "@/components/warm-screens";
-import { ShareHost } from "@/components/chat/share-sheet";
-import { AdminFindHost } from "@/components/admin/admin-find";
-import { CelebrationHost } from "@/components/celebration";
 import { ConfirmHost } from "@/components/confirm-host";
 import { InviteRefCapture, TimeZoneSync } from "@/components/time-zone-sync";
-import { SeasonFinalePrompt } from "@/components/finale/finale-banner";
-import { BracketPrompt } from "@/components/brackets/brackets-promo";
 import { ActiveLeagueProvider } from "@/lib/active-league";
-import { DraftJoinWatcher } from "@/components/draft/draft-join-watcher";
-import { DraftNightPrompt } from "@/components/draft-night/draft-prompts";
-import { GiftBoxPopup } from "@/components/cards/gift-box-popup";
-import { LaunchPopup } from "@/components/launch/launch-popup";
-import { NotificationBanner } from "@/components/notifications/notification-banner";
 import { DesktopRail, RAIL_PAD, useRailShown } from "@/components/desktop-rail";
 
 function NotFoundComponent() {
@@ -139,6 +125,37 @@ function RailFrame({ children }: { children: ReactNode }) {
   return <div className={rail ? RAIL_PAD : undefined}>{children}</div>;
 }
 
+/**
+ * Pop-ups, watchers and closed hosts (components/root-late.tsx): one separate file, so none of it
+ * is in the code a launch has to download and run before the first screen.
+ * With the `lateStartup` speed switch on it loads once sign-in is back, the first screen has
+ * painted and the phone is idle. With the switch off it loads straight away, as close to the old
+ * timing as a separate file allows. Open-requests fired before it arrives are held and replayed
+ * (lib/late-events.ts).
+ */
+const RootLateParts = lazy(() => import("@/components/root-late"));
+holdLateEvents();
+
+function RootLate() {
+  const { ready } = useAuth();
+  const [go, setGo] = useState(false);
+  useEffect(() => {
+    if (go) return;
+    if (!speedOn("lateStartup")) { setGo(true); return; }
+    if (!ready) return;
+    let cancelled = false;
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    // Two frames = the first screen is on the glass; then wait for a quiet moment (1.2 s at most).
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const start = () => { if (!cancelled) setGo(true); };
+      if (idle) idle(start, { timeout: 1200 });
+      else setTimeout(start, 200);
+    }));
+    return () => { cancelled = true; };
+  }, [ready, go]);
+  return go ? <Suspense fallback={null}><RootLateParts /></Suspense> : null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -153,34 +170,19 @@ function RootComponent() {
         <DesignMode />
         <MedianNative />
         <SwipeBackNavigator />
-        <ActivityTracker />
         <LaunchReset />
         <LinkLeague />
         <StaleAppReload />
-        <DraftJoinWatcher />
-        <DraftNightPrompt />
-        <GiftBoxPopup />
-        <LaunchPopup />
-        <NotificationBanner />
         <AppWorker />
-        <SpeedSwitchSync />
         <NavProgress />
-        <WarmScreens />
         <SplashHandoff />
-        <CelebrationHost />
-        <ShareHost />
-        <AdminFindHost />
         <ConfirmHost />
         <TimeZoneSync />
         <InviteRefCapture />
-        <SeasonFinalePrompt />
-        <BracketPrompt />
-        <GetAppBanner />
         <ErrorReporter />
         <DesktopRail />
         <RailFrame><PageTransition scope="root"><Outlet /></PageTransition></RailFrame>
-        <WhatsNewPopup />
-        <CardsIntroGate />
+        <RootLate />
         {/* Offset below the notch/status bar so native-app toasts are never
             clipped by the top of the screen (Median full-screen WebView). */}
         <Toaster

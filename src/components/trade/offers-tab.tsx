@@ -11,7 +11,7 @@ import { PlayerHead } from "@/components/draft/shared";
 import { valueGradeTone } from "@/components/trade/value-grade";
 import { tradeValueGrade } from "@/lib/trade-scale";
 import { useTradeOfferDisplay } from "@/lib/trade-offer-display";
-import { ShareButton } from "@/components/chat/share-sheet";
+import { ShareButton } from "@/components/chat/share-button";
 import { invalidateRosterMove, leagueTradesQuery, leagueTransactionsQuery } from "@/lib/engine-queries";
 import { useRosterRefreshOnTrade } from "@/lib/use-roster-refresh-on-trade";
 import { respondLeagueTrade, voteLeagueTrade } from "@/lib/engine.functions";

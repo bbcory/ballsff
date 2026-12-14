@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { openShare } from "@/components/chat/share-sheet";
+import { openShare } from "@/components/chat/share-button";
 import type { ShareInput } from "@/lib/chat-share";
 import { Download, ImageIcon, Loader2, Send } from "lucide-react";
 

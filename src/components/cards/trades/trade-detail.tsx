@@ -11,7 +11,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Button } from "@/components/ui/button";
 import { LoadingLine } from "@/components/loading";
 import { askConfirm } from "@/components/confirm-host";
-import { ShareButton } from "@/components/chat/share-sheet";
+import { ShareButton } from "@/components/chat/share-button";
 import { binderQuery } from "@/lib/packs-queries";
 import { myLockerQuery } from "@/lib/cards-queries";
 import { tradeDetailQuery } from "@/lib/card-trades-queries";

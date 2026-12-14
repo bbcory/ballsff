@@ -12,7 +12,7 @@ import { deleteRankingWeek, generateRankingWeek, saveRankingWeek } from "@/lib/l
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { PowerStats, powerStatsOf, type PowerStatsRow } from "@/components/league/power-stats";
 import { PageHeader } from "@/components/league/page-header";
-import { ShareButton } from "@/components/chat/share-sheet";
+import { ShareButton } from "@/components/chat/share-button";
 import type { ShareInput } from "@/lib/chat-share";
 import { Movement } from "./index";
 import { Button } from "@/components/ui/button";

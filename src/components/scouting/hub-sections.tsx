@@ -14,9 +14,8 @@ import { MyBoard } from "./my-board";
 import { ThisWeek } from "./this-week";
 import { Top } from "./my-picks";
 
-export type HubKey = "home" | "board" | "picks" | "teams" | "mock" | "week" | "mine" | "past" | "player";
-export const HUB_KEYS: HubKey[] = ["home", "board", "picks", "teams", "mock", "week", "mine", "past", "player"];
-export type HubGo = (search: { hub?: HubKey; p?: string; vs?: string }) => void;
+import { HUB_KEYS, type HubGo, type HubKey } from "./hub-keys";
+export { HUB_KEYS, type HubGo, type HubKey };
 
 export function HubSection({ hub, p, vs, go, back }: { hub: "mock" | "week" | "mine" | "past" | "player"; p?: string | undefined; vs?: string | undefined; go: HubGo; back: () => void }) {
   // The hub is only reached signed in: use the signed-in door for every Prospects read.

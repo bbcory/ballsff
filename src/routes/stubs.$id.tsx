@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ShareButton } from "@/components/chat/share-sheet";
+import { ShareButton } from "@/components/chat/share-button";
 import { StubPhoto } from "@/components/stubs/stub-photo";
 import { useAuth } from "@/lib/auth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";

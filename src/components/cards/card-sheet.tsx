@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ShareButton } from "@/components/chat/share-sheet";
+import { ShareButton } from "@/components/chat/share-button";
 import { momentShare, playerCardShare } from "./card-share";
 import { useAuth } from "@/lib/auth";
 import { Link } from "@tanstack/react-router";

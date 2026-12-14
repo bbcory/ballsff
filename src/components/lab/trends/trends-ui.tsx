@@ -9,7 +9,8 @@ import {
   ALL_BOARD, POS_BOARDS, TREND_LABEL, fmt, positionLeaders, minQualifyingGames, volumeFloor, MIN_GAME_SNAP, snapStreaks, trendValue, usageMoves, weeksOf, type TrendKey,
 } from "@/lib/trends-board";
 
-export const POSITIONS = ["ALL", "QB", "RB", "WR", "TE"] as const;
+import { POSITIONS } from "./positions";
+export { POSITIONS };
 
 export function Avatar({ p, size = 40 }: { p: LabPlayer; size?: number }) {
   return p.headshot

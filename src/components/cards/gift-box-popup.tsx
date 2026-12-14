@@ -14,7 +14,8 @@ import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptics";
 import { chime } from "@/lib/card-sound";
 import { hitLabel } from "@/lib/pack-boxes";
-import { giftBoxPopupFn, markGiftBoxSeenFn } from "@/lib/packs.functions";
+import { markGiftBoxSeenFn } from "@/lib/packs.functions";
+import { giftBoxQuery } from "@/lib/gift-box-query";
 import { Box3D } from "./live-box";
 import { BoxOpening, JuicedBadge, boxSpec, type OpenBox } from "./box-opening";
 
@@ -24,14 +25,7 @@ export function GiftBoxPopup() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const qc = useQueryClient();
-  const q = useQuery({
-    queryKey: ["gift-box-popup", user?.id ?? null],
-    queryFn: () => giftBoxPopupFn(),
-    enabled: Boolean(user),
-    staleTime: 60_000,
-    refetchInterval: 120_000,
-    refetchOnWindowFocus: true,
-  });
+  const q = useQuery(giftBoxQuery(user?.id ?? null));
   const [opening, setOpening] = useState<OpenBox | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const box = q.data?.box ?? null;

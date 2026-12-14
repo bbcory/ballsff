@@ -3,7 +3,7 @@ import { useTapTiming } from "@/lib/perf-client";
 import { nflSlotAccepts, nflSlotBreadth } from "@/lib/nfl-slots";
 import { weekList, weekName } from "@/lib/week-label";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ShareButton } from "@/components/chat/share-sheet";
+import { ShareButton } from "@/components/chat/share-button";
 import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { askConfirm } from "@/components/confirm-host";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

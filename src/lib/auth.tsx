@@ -16,6 +16,8 @@ import { setMyTeamId } from "./my-team";
 import { usernameToEmail } from "./account.functions";
 import { LAUNCH_LIMITS, signInMessage, signInProblem, withTimeout, type AuthErrorLike } from "./auth-errors";
 import { browserStorage, clearBackup, loginIsDead, readBackup, retryDelay, signOutEverywhereOrLocal, writeBackup } from "./session-keeper";
+import { packProfile, unpackProfile, PROFILE_CACHE_KEY } from "./profile-cache";
+import { speedOn } from "./speed-switches";
 
 export type Profile = {
   user_id: string;
@@ -114,9 +116,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const keep = useCallback((session: Session | null) => {
     if (session?.access_token && session.refresh_token && session.user) writeBackup(browserStorage(), session);
   }, []);
-  const hydrate = useCallback(async (nextUser: User | null) => {
-    setUser(nextUser);
+  const hydrate = useCallback(async (nextUser: User | null, sameSession = false) => {
+    // sameSession: the launch already showed this account from its saved copy; keep the same user
+    // object so nothing that depends on it restarts when the server confirms it.
+    setUser((u) => (sameSession && u && nextUser && u.id === nextUser.id ? u : nextUser));
     if (!nextUser) {
+      try { browserStorage()?.removeItem(PROFILE_CACHE_KEY); } catch { /* fine */ }
       setProfile(null);
       setIsCommish(false);
       setIsSiteAdmin(false);
@@ -134,6 +139,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsCreator(result.isCreator);
       setIsBeta(result.isBeta);
       if (result.profile?.espn_team_id != null) setMyTeamId(result.profile.espn_team_id);
+      // Kept for the next launch (profile-cache.ts): lets the app open before these reads come back.
+      if (result.profile) {
+        try { browserStorage()?.setItem(PROFILE_CACHE_KEY, packProfile(nextUser.id, result.profile, { isCommish: result.isCommish, isSiteAdmin: result.isSiteAdmin, isCreator: result.isCreator, isBeta: result.isBeta })); } catch { /* storage full or off */ }
+      }
     };
     try {
       apply(await withTimeout(loadProfile(nextUser.id), LAUNCH_LIMITS.profileMs, "profile"));
@@ -208,6 +217,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    // Fast launch (`fastSignIn` speed switch): the login saved on this phone plus the saved profile
+    // for the same account are enough to draw the app, so show it now. Everything below still runs
+    // and confirms it with the server: a login the server has ended signs out exactly as before, and
+    // the profile and roles are replaced by the fresh read. Requests made meanwhile carry the real
+    // token (the auth library renews it itself before any request leaves).
+    let shownFromPhone: string | null = null;
+    if (speedOn("fastSignIn")) {
+      const backup = readBackup(browserStorage());
+      let raw: string | null = null;
+      try { raw = browserStorage()?.getItem(PROFILE_CACHE_KEY) ?? null; } catch { raw = null; }
+      const saved = backup ? unpackProfile<Profile>(raw, backup.user.id) : null;
+      if (backup && saved) {
+        shownFromPhone = backup.user.id;
+        userIdRef.current = backup.user.id;
+        setUser(backup.user as unknown as User);
+        setProfile(saved.profile);
+        setIsCommish(saved.roles.isCommish);
+        setIsSiteAdmin(saved.roles.isSiteAdmin);
+        setIsCreator(saved.roles.isCreator);
+        setIsBeta(saved.roles.isBeta);
+        setReady(true);
+        markAuthReady();
+      }
+    }
     void (async () => {
       // A slow backend or flaky phone network can make the first restore fail
       // even though a valid login is stored. Retry instead of showing the
@@ -238,7 +271,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       userIdRef.current = session?.user?.id ?? null;
-      await hydrate(session?.user ?? null);
+      await hydrate(session?.user ?? null, Boolean(session?.user && session.user.id === shownFromPhone));
       if (active) { setReady(true); markAuthReady(); }
     })();
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {

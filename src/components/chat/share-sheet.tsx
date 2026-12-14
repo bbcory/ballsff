@@ -22,61 +22,9 @@ import { UserAvatar } from "@/components/league/identity";
 import { ShareCard } from "@/components/chat/share-card";
 import { SHARE_ORIGIN, shareLink } from "@/lib/app-links";
 
-export type ShareRequest = {
-  share: ShareInput;
-  /** Builds the item's image for "Share outside" (the same art Save uses). */
-  image?: (() => Promise<Blob | null>) | undefined;
-  filename?: string | undefined;
-};
-
-const EVENT = "bb:share-to-chat";
-
-export function openShare(req: ShareRequest) {
-  if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent<ShareRequest>(EVENT, { detail: req }));
-}
-
-/** The paper-plane button used everywhere. `share` can be built lazily at tap time. */
-export function ShareButton({
-  share,
-  image,
-  filename,
-  label,
-  className,
-  size = "md",
-}: {
-  share: ShareInput | (() => ShareInput | null);
-  image?: (() => Promise<Blob | null>) | undefined;
-  filename?: string | undefined;
-  /** Show a text label next to the icon ("Share"). */
-  label?: string | undefined;
-  className?: string | undefined;
-  size?: "sm" | "md";
-}) {
-  const dims = size === "sm" ? "h-8 min-w-8" : "h-9 min-w-9";
-  return (
-    <button
-      type="button"
-      aria-label={label ?? "Share to chat"}
-      title="Share to chat"
-      onClick={(e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        const built = typeof share === "function" ? share() : share;
-        if (!built) return;
-        haptic("light");
-        openShare({ share: built, image, filename });
-      }}
-      className={
-        className ??
-        `inline-flex ${dims} shrink-0 items-center justify-center gap-1.5 rounded-full border border-border bg-surface-1 px-2 text-[12.5px] font-semibold text-foreground active:bg-surface-2`
-      }
-    >
-      <Send className={size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4"} />
-      {label && <span className="pr-0.5">{label}</span>}
-    </button>
-  );
-}
+import { SHARE_EVENT, type ShareRequest } from "./share-button";
+export { openShare, ShareButton, type ShareRequest } from "./share-button";
+const EVENT = SHARE_EVENT;
 
 type Option = { target: ShareTarget; key: string; title: string; sub: string; avatar: ReactNode; recentAt: string | null };
 

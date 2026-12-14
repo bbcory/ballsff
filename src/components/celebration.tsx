@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { haptic } from "@/lib/haptics";
 import { shareImage } from "@/lib/story-card";
 import { useDesignMode } from "@/components/design-mode";
-import { openShare } from "@/components/chat/share-sheet";
+import { openShare } from "@/components/chat/share-button";
 import type { ShareInput } from "@/lib/chat-share";
 
 export interface Celebration {

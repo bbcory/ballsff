@@ -16,7 +16,7 @@ import { PlayScoreBadge } from "./career-moments";
 import { hoopsPlayName, shortName } from "@/lib/hoops-play-name";
 import { injuryLabel, playInjuries } from "@/lib/live-injuries";
 import { isFoulRibbon, playTextPending, unresolvedPlay, type FeedChip, type PlayAthlete } from "@/lib/live-feed-details";
-import { ShareButton } from "@/components/chat/share-sheet";
+import { ShareButton } from "@/components/chat/share-button";
 import { scoreBanner, touchdownHeadline, turnoverBanner } from "@/lib/score-banner";
 import { isReviewStoppage, reviewedPlay, reviewHeadline, reviewOutcome, type ReviewOutcome } from "@/lib/play-review";
 

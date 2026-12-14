@@ -10,7 +10,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { rememberQuery, seedQuery } from "@/lib/matchup-cache";
 import { savedMyTeamId, storedActiveLeagueId } from "@/lib/my-team-cache";
 import { ChevronLeft, ChevronRight, LineChart, RefreshCw, Share2 } from "lucide-react";
-import { ShareButton } from "@/components/chat/share-sheet";
+import { ShareButton } from "@/components/chat/share-button";
 import { toast } from "sonner";
 
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";

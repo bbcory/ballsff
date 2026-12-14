@@ -4,7 +4,7 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { APP_NAME } from "@/lib/app-config";
 import { GAME_INFO, SPORT_GAMES, isGameKey, isGameSport, type GameKey, type GameSport } from "@/lib/games/sports";
 import { GamesShell, GamesSplash, PackGate } from "@/components/games/kit";
-import { gameTitle } from "@/components/games/covers";
+import { gameTitle } from "@/lib/games/titles";
 
 const PerfectSeason = lazy(() => import("@/components/games/perfect-season").then((m) => ({ default: m.PerfectSeason })));
 const BuilderGame = lazy(() => import("@/components/games/builder-game").then((m) => ({ default: m.BuilderGame })));

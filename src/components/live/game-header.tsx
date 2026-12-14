@@ -12,7 +12,7 @@ import { toast } from "sonner";
 
 import { sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { GameViewers } from "@/components/live/game-viewers";
-import { ShareButton } from "@/components/chat/share-sheet";
+import { ShareButton } from "@/components/chat/share-button";
 import type { ShareInput } from "@/lib/chat-share";
 import { GameActions } from "@/components/live/game-actions";
 import { MicroFootballField } from "@/components/live/field-map";
