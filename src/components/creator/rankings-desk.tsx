@@ -16,7 +16,7 @@ import { LoadingLine } from "@/components/loading";
 
 const positions=['ALL','QB','RB','WR','TE','FLEX','K','DEF'];
 type Board=Awaited<ReturnType<typeof getPersonalRankingBoards>>['boards'][number];
-export function RankingPortrait({entry}:{entry:CreatorRankEntry}) { const [failed,setFailed]=useState(false);const src=entry.espnId ? `https://a.espncdn.com/i/headshots/nfl/players/full/${entry.espnId}.png` : entry.headshot;return <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden bg-muted/30 font-display text-xl">{src&&!failed?<img crossOrigin="anonymous" src={src} alt={entry.name} className="h-full w-full object-contain" onError={()=>setFailed(true)}/>:playerInitials(entry.name)}</span>; }
+export function RankingPortrait({entry}:{entry:CreatorRankEntry}) { const [failed,setFailed]=useState(false);const src=entry.espnId ? `https://a.espncdn.com/i/headshots/nfl/players/full/${entry.espnId}.png` : entry.headshot;return <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden bg-muted/30 font-display text-xl">{src&&!failed?<img decoding="async" crossOrigin="anonymous" src={src} alt={entry.name} className="h-full w-full object-contain" onError={()=>setFailed(true)}/>:playerInitials(entry.name)}</span>; }
 export default function RankingsDesk({review=false}:{review?:boolean}) {
  const q=useQuery({queryKey:['creator','personal-boards'],queryFn:()=>getPersonalRankingBoards(),staleTime:0});
  const [selected,setSelected]=useState<string|null>(null);const [creating,setCreating]=useState(false);

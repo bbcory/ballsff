@@ -50,7 +50,7 @@ export function OnAir({ model }: { model: OnAirModel }) {
     {model.format === "portrait" && overlay.showTicker && overlay.ticker.length > 0 && !bare && <Ticker items={overlay.ticker} />}
     <main className="oa-main" key={sceneKey(scene)}><Scene scene={scene} model={model} qr={qr} /></main>
     {(!bare || (scene.kind === "blank" && scene.style === "clear")) && <aside className="oa-rail">
-      {overlay.qr && qr && scene.kind !== "card" && <div className="oa-ask"><img src={qr} alt="" /><div><span>Ask a question</span><b>{ASK_URL}</b></div></div>}
+      {overlay.qr && qr && scene.kind !== "card" && <div className="oa-ask"><img decoding="async" src={qr} alt="" /><div><span>Ask a question</span><b>{ASK_URL}</b></div></div>}
       {overlay.showNext && overlay.nextUp.length > 0 && scene.kind !== "card" && <div className="oa-next"><span>Next up{overlay.waiting > overlay.nextUp.length ? ` · ${overlay.waiting} waiting` : ""}</span>{overlay.nextUp.map((n, i) => <b key={`${n}-${i}`}>{n}</b>)}</div>}
     </aside>}
     {model.format === "landscape" && overlay.showTicker && overlay.ticker.length > 0 && !bare && <Ticker items={overlay.ticker} />}
@@ -62,7 +62,7 @@ const sceneKey = (s: SceneModel) => s.kind === "question" ? `q${s.ticket}` : s.k
 
 function TopBar({ model }: { model: OnAirModel }) {
   return <header className="oa-top">
-    <img src={BRAND_MARK} alt="" className="oa-logo" />
+    <img decoding="async" src={BRAND_MARK} alt="" className="oa-logo" />
     <div className="oa-brand"><b>BB <i>SPORTS</i></b><span>{model.title}</span></div>
     {model.live && <span className="oa-live"><i />LIVE</span>}
   </header>;
@@ -75,20 +75,20 @@ function Ticker({ items }: { items: string[] }) {
 
 function Photo({ p, className }: { p: PlayerLite; className: string }) {
   const [bad, setBad] = useState(false);
-  return <div className={`oa-photo ${className}`}>{p.photo && !bad ? <img src={p.photo} alt="" crossOrigin="anonymous" onError={() => setBad(true)} /> : <span>{(p.first[0] ?? "") + (p.last[0] ?? "")}</span>}</div>;
+  return <div className={`oa-photo ${className}`}>{p.photo && !bad ? <img decoding="async" src={p.photo} alt="" crossOrigin="anonymous" onError={() => setBad(true)} /> : <span>{(p.first[0] ?? "") + (p.last[0] ?? "")}</span>}</div>;
 }
 const meta = (p: PlayerLite) => [p.pos, p.team, p.opp ? `vs ${p.opp}` : ""].filter(Boolean).join(" · ");
 
 function Scene({ scene, model, qr }: { scene: SceneModel; model: OnAirModel; qr: string | null }): ReactNode {
   switch (scene.kind) {
     case "blank":
-      return scene.style === "brand" ? <div className="oa-brandwall"><img src={BRAND_MARK} alt="" /><b>{model.title}</b></div> : null;
+      return scene.style === "brand" ? <div className="oa-brandwall"><img decoding="async" src={BRAND_MARK} alt="" /><b>{model.title}</b></div> : null;
     case "card":
       return <div className={`oa-card oa-card-${scene.tone}`}>
         <span className="oa-card-kicker">{model.live ? "Live now" : "BB Sports"}</span>
         <h1>{scene.title}</h1>
         <p>{scene.sub}</p>
-        {qr && model.overlay.qr && <div className="oa-card-qr"><img src={qr} alt="" /><span>Scan or go to</span><b>{ASK_URL}</b></div>}
+        {qr && model.overlay.qr && <div className="oa-card-qr"><img decoding="async" src={qr} alt="" /><span>Scan or go to</span><b>{ASK_URL}</b></div>}
       </div>;
     case "question": return <Question s={scene} />;
     case "player": return <PlayerScene s={scene} />;
@@ -167,7 +167,7 @@ function Scores({ s }: { s: Extract<SceneModel, { kind: "scores" }> }) {
   return <div className="oa-scores">
     <h2>{s.title}</h2>
     <div className="oa-score-grid">{s.games.slice(0, 8).map((g) => <div key={g.id} className={`oa-game is-${g.status} ${g.red ? "is-red" : ""}`}>
-      {[g.away, g.home].map((t, i) => <div key={i} className={`oa-team ${g.status === "post" && t.score !== null && t.score >= ((i ? g.away : g.home).score ?? 0) ? "is-win" : ""}`}>{t.logo ? <img src={t.logo} alt="" crossOrigin="anonymous" /> : <i />}<b>{t.code}</b>{t.possession && <em>●</em>}<strong>{t.score ?? ""}</strong></div>)}
+      {[g.away, g.home].map((t, i) => <div key={i} className={`oa-team ${g.status === "post" && t.score !== null && t.score >= ((i ? g.away : g.home).score ?? 0) ? "is-win" : ""}`}>{t.logo ? <img decoding="async" src={t.logo} alt="" crossOrigin="anonymous" /> : <i />}<b>{t.code}</b>{t.possession && <em>●</em>}<strong>{t.score ?? ""}</strong></div>)}
       <span className="oa-game-detail">{g.status === "in" && <i className="oa-dot-live" />}{g.detail}</span>
     </div>)}</div>
   </div>;

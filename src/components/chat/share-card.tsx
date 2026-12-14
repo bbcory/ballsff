@@ -106,7 +106,7 @@ function SideRow({ side, score, lead }: { side: ShareSide; score: string | null;
   return (
     <div className="flex items-center gap-2.5">
       {side.logo ? (
-        <img src={side.logo} alt="" className="h-7 w-7 shrink-0 rounded-full object-contain" loading="lazy" />
+        <img decoding="async" src={side.logo} alt="" className="h-7 w-7 shrink-0 rounded-full object-contain" loading="lazy" />
       ) : (
         <span
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[10px] font-bold uppercase text-muted-foreground"
@@ -216,7 +216,7 @@ export function ShareCard({ share, preview = false }: { share: ShareAttachment; 
         {showTitle && (
           <div className="flex items-start gap-3">
             {share.image && !share.art && (
-              <img src={share.image} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-full bg-surface-2 object-cover" />
+              <img decoding="async" src={share.image} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-full bg-surface-2 object-cover" />
             )}
             <div className="min-w-0 flex-1">
               <p className="text-[15.5px] font-semibold leading-snug">{share.title}</p>
@@ -263,7 +263,7 @@ export function ShareCard({ share, preview = false }: { share: ShareAttachment; 
           <div className="divide-y divide-border/60 rounded-xl bg-surface-2 px-2.5">
             {share.rows.map((r, i) => (
               <div key={`${r.label}-${i}`} className={`flex items-center gap-2 py-1.5 ${r.highlight ? "text-primary" : ""}`}>
-                {r.image && <img src={r.image} alt="" loading="lazy" className="h-6 w-6 shrink-0 rounded-full bg-background object-cover" />}
+                {r.image && <img decoding="async" src={r.image} alt="" loading="lazy" className="h-6 w-6 shrink-0 rounded-full bg-background object-cover" />}
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate text-[12.5px] ${r.highlight ? "font-bold" : "font-medium"}`}>{r.label}</span>
                   {r.sub && <span className="block truncate text-[10.5px] text-muted-foreground">{r.sub}</span>}

@@ -53,7 +53,7 @@ export function TradeImageDialog({ open, onOpenChange, options, build, filename 
           ))}
         </div>
         <div className="relative mx-auto w-full max-w-[300px] overflow-hidden rounded-xl border border-border bg-surface-2" style={{ aspectRatio: format === "story" ? "9/16" : "4/5" }}>
-          {url && <img src={url} alt="Trade image preview" className="h-full w-full object-contain" />}
+          {url && <img loading="lazy" decoding="async" src={url} alt="Trade image preview" className="h-full w-full object-contain" />}
           {busy && <div className="absolute inset-0 flex items-center justify-center bg-background/40"><Loader2 className="h-5 w-5 animate-spin" /></div>}
         </div>
         {options.length > 0 && (

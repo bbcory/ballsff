@@ -248,7 +248,7 @@ function PlayerPicker({ sport, onPick, onOther }: { sport: SportKey; onPick: (id
   const label = (k: SportKey) => SPORTS.find((s) => s.key === k)?.label ?? k.toUpperCase();
   const row = (h: SearchHit, onClick: () => void, sub: string) => (
     <button key={`${h.sport}:${h.id}`} type="button" onClick={onClick} className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left active:bg-surface-2">
-      {h.image ? <img src={h.image} alt="" className="h-8 w-8 shrink-0 rounded-full bg-surface-2 object-cover" /> : <div className="h-8 w-8 shrink-0 rounded-full bg-surface-2" />}
+      {h.image ? <img loading="lazy" decoding="async" src={h.image} alt="" className="h-8 w-8 shrink-0 rounded-full bg-surface-2 object-cover" /> : <div className="h-8 w-8 shrink-0 rounded-full bg-surface-2" />}
       <span className="min-w-0"><span className="block truncate text-xs font-semibold">{h.name}</span><span className="block truncate text-[10px] text-muted-foreground">{sub}</span></span>
     </button>
   );

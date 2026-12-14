@@ -992,29 +992,35 @@ export async function saveLineup(
         { onConflict: "id" },
       );
     if (error) throw new Error("Your lineup didn't save. Try again.");
-    // The commissioner's change log: who moved whom, and how (lineup-log.ts). Never blocks the save.
-    const next = new Map(assignments.map((a) => [a.slotId, a.playerId ?? null]));
-    if (!opts.quiet) await import("./lineup-log.server").then((m) => m.logLineupChange({
-      leagueId, teamId, week, by: opts.userId ?? opts.actorId ?? null,
-      source: opts.source ?? (opts.override ? "commissioner" : opts.userId ? "manager" : "best"),
-      before: (slotRows ?? []).map((r) => ({ slot: r.slot_type, playerId: r.player_id })),
-      after: (slotRows ?? []).map((r) => ({ slot: r.slot_type, playerId: next.has(r.id) ? next.get(r.id)! : r.player_id })),
-    })).catch(() => undefined);
   }
-  // Who saved it (0267): a person's save marks the lineup as set; commissioner auto-sets pass no userId.
+  // The lineup is written. The three follow-ups below don't depend on each other, so they run
+  // together instead of one after another (each is its own trip to the database): the change log,
+  // the "who saved it" stamp, and carrying IR moves into later weeks. None of them can fail the save.
   const now = new Date().toISOString();
-  const stamped = opts.userId && !opts.quiet ? await db.from("lineups").update({ updated_at: now, edited_by: opts.userId, edited_at: now } as never).eq("id", lineupId).then((r) => !r.error, () => false) : false;
-  if (!stamped) await db.from("lineups").update({ updated_at: now }).eq("id", lineupId);
-
-  // IR sticks: carry IR moves into this team's later lineups that already exist (weeks not
-  // created yet copy IR from the latest lineup when they're made, in ensureLineup).
-  {
-    const wasIr = new Set((slotRows ?? []).filter((r) => r.slot_type === "IR" && r.player_id).map((r) => r.player_id as string));
-    const nowIr = new Set(assignments.filter((a) => a.playerId && slotType.get(a.slotId) === "IR").map((a) => a.playerId as string));
-    const toIr = [...nowIr].filter((id) => !wasIr.has(id));
-    const offIr = [...wasIr].filter((id) => !nowIr.has(id));
-    if (toIr.length || offIr.length) await carryIrForward(leagueId, teamId, week, toIr, offIr).catch(() => null);
-  }
+  const next = new Map(assignments.map((a) => [a.slotId, a.playerId ?? null]));
+  const wasIr = new Set((slotRows ?? []).filter((r) => r.slot_type === "IR" && r.player_id).map((r) => r.player_id as string));
+  const nowIr = new Set(assignments.filter((a) => a.playerId && slotType.get(a.slotId) === "IR").map((a) => a.playerId as string));
+  const toIr = [...nowIr].filter((id) => !wasIr.has(id));
+  const offIr = [...wasIr].filter((id) => !nowIr.has(id));
+  await Promise.all([
+    // The commissioner's change log: who moved whom, and how (lineup-log.ts).
+    changed.length && !opts.quiet
+      ? import("./lineup-log.server").then((m) => m.logLineupChange({
+          leagueId, teamId, week, by: opts.userId ?? opts.actorId ?? null,
+          source: opts.source ?? (opts.override ? "commissioner" : opts.userId ? "manager" : "best"),
+          before: (slotRows ?? []).map((r) => ({ slot: r.slot_type, playerId: r.player_id })),
+          after: (slotRows ?? []).map((r) => ({ slot: r.slot_type, playerId: next.has(r.id) ? next.get(r.id)! : r.player_id })),
+        })).catch(() => undefined)
+      : Promise.resolve(),
+    // Who saved it (0267): a person's save marks the lineup as set; commissioner auto-sets pass no userId.
+    (async () => {
+      const stamped = opts.userId && !opts.quiet ? await db.from("lineups").update({ updated_at: now, edited_by: opts.userId, edited_at: now } as never).eq("id", lineupId).then((r) => !r.error, () => false) : false;
+      if (!stamped) await db.from("lineups").update({ updated_at: now }).eq("id", lineupId);
+    })(),
+    // IR sticks: carry IR moves into this team's later lineups that already exist (weeks not
+    // created yet copy IR from the latest lineup when they're made, in ensureLineup).
+    toIr.length || offIr.length ? carryIrForward(leagueId, teamId, week, toIr, offIr).catch(() => null) : Promise.resolve(),
+  ]);
 
   // Quiet edit: rewrite the matchup's win-chance timeline so it reads as if this lineup was set all along.
   if (opts.quiet && changed.length) {

@@ -102,7 +102,7 @@ function PunishmentPage() {
           <p className="text-xs font-bold uppercase tracking-widest text-destructive">Last place: {cur.loserName}</p>
           {cur.proofUrl ? (
             <figure className="mt-2">
-              <img src={cur.proofUrl} alt={`Proof from ${cur.loserName}`} className="max-h-96 w-full rounded-md object-contain" />
+              <img loading="lazy" decoding="async" src={cur.proofUrl} alt={`Proof from ${cur.loserName}`} className="max-h-96 w-full rounded-md object-contain" />
               {cur.proofCaption && <figcaption className="mt-1 text-xs text-muted-foreground">{cur.proofCaption}</figcaption>}
             </figure>
           ) : (
@@ -149,7 +149,7 @@ function PunishmentPage() {
               <article key={p.season} className="border-t border-border pt-3 first:border-0 first:pt-0">
                 <p className="text-sm font-bold">{p.season}: {p.loserName}</p>
                 <p className="text-xs text-muted-foreground">{p.description}{p.completedAt ? " · served" : ""}</p>
-                {p.proofUrl && <img src={p.proofUrl} alt={`${p.season} proof`} className="mt-2 max-h-64 rounded-md object-contain" />}
+                {p.proofUrl && <img loading="lazy" decoding="async" src={p.proofUrl} alt={`${p.season} proof`} className="mt-2 max-h-64 rounded-md object-contain" />}
                 {p.proofCaption && <p className="mt-1 text-[11px] text-muted-foreground">{p.proofCaption}</p>}
               </article>
             ))}

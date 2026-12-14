@@ -102,7 +102,7 @@ export function buildSlides(w: TeamWrap, league: LeagueWrap | null): Slide[] {
       body: (
         <>
           <Kicker>Your MVP</Kicker>
-          {mvp.headshot ? <img src={mvp.headshot} alt="" className="bb-wrap-count h-28 w-28 rounded-full border-2 border-primary bg-surface-2 object-cover" /> : null}
+          {mvp.headshot ? <img decoding="async" src={mvp.headshot} alt="" className="bb-wrap-count h-28 w-28 rounded-full border-2 border-primary bg-surface-2 object-cover" /> : null}
           <Big small>{mvp.name}</Big>
           <Lead>{f1(mvp.pts)} points in your lineup over {mvp.starts} starts{w.mvpShare >= 0.15 ? ` — ${Math.round(w.mvpShare * 100)}% of everything you scored.` : "."}</Lead>
           <div className="mt-6 w-full space-y-1.5">

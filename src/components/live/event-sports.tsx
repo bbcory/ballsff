@@ -88,7 +88,7 @@ function NumberPlate({ row, size = "sm" }: { row: { number?: string | undefined;
 }
 
 function Avatar({ row, className = "h-12 w-12" }: { row: { headshot?: string | undefined; name: string; number?: string | undefined; color?: string | undefined }; className?: string }) {
-  if (row.headshot) return <img src={row.headshot} alt="" className={`${className} shrink-0 rounded-full bg-surface-2 object-cover object-top`} loading="lazy" />;
+  if (row.headshot) return <img decoding="async" src={row.headshot} alt="" className={`${className} shrink-0 rounded-full bg-surface-2 object-cover object-top`} loading="lazy" />;
   if (row.number) return <NumberPlate row={row} size="lg" />;
   return <span className={`${className} flex shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-bold`}>{row.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}</span>;
 }
@@ -342,7 +342,7 @@ function RaceTable({ d, onPick }: { d: EventDetail; onPick: (r: FieldRow) => voi
                   <td className="sticky left-10 max-w-[10.5rem] bg-background px-1 py-1.5">
                     <span className="flex items-center gap-1.5">
                       {r.number && <NumberPlate row={r} />}
-                      {!r.number && r.flag && <img src={r.flag} alt="" className="h-2.5 w-3.5 shrink-0 rounded-[1px] object-cover" />}
+                      {!r.number && r.flag && <img loading="lazy" decoding="async" src={r.flag} alt="" className="h-2.5 w-3.5 shrink-0 rounded-[1px] object-cover" />}
                       <span className="truncate font-semibold">{r.name}</span>
                       {(r.cut === "bubble-in" || r.cut === "bubble-out") && <span className="shrink-0 rounded-sm bg-warning/20 px-1 text-[8px] font-black uppercase text-warning">Bubble</span>}
                     </span>
@@ -430,7 +430,7 @@ function MatchCard({ m, onPick }: { m: TennisMatch; onPick: (id: string) => void
       <div className="px-2.5 py-1.5">
         {m.sides.map((s, i) => (
           <button key={i} type="button" disabled={!s.athleteId} onClick={() => s.athleteId && onPick(s.athleteId)} className={`flex w-full items-center gap-2 py-1 text-left ${m.state === "post" && !s.winner ? "text-muted-foreground" : ""}`}>
-            {s.flag && <img src={s.flag} alt="" className="h-3 w-4 rounded-[1px] object-cover" />}
+            {s.flag && <img loading="lazy" decoding="async" src={s.flag} alt="" className="h-3 w-4 rounded-[1px] object-cover" />}
             <span className={`min-w-0 flex-1 truncate text-[13px] ${s.winner ? "font-black" : "font-medium"}`}>
               {s.name}
               {s.seed && <span className="ml-1 text-[10px] text-muted-foreground">({s.seed})</span>}

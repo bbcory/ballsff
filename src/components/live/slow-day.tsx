@@ -194,7 +194,7 @@ export function SlowDaySection({
                   {t.rank}
                 </span>
                 {t.logo ? (
-                  <img src={t.logo} alt="" loading="lazy" className="h-6 w-6 shrink-0 object-contain" />
+                  <img decoding="async" src={t.logo} alt="" loading="lazy" className="h-6 w-6 shrink-0 object-contain" />
                 ) : (
                   <span className="h-6 w-6 shrink-0 rounded-full bg-surface-2" />
                 )}
@@ -214,7 +214,7 @@ export function SlowDaySection({
                   {i + 1}
                 </span>
                 {t.logo ? (
-                  <img src={t.logo} alt="" loading="lazy" className="h-6 w-6 shrink-0 object-contain" />
+                  <img decoding="async" src={t.logo} alt="" loading="lazy" className="h-6 w-6 shrink-0 object-contain" />
                 ) : (
                   <span className="h-6 w-6 shrink-0 rounded-full bg-surface-2" />
                 )}

@@ -99,7 +99,7 @@ export function InviteSheet({ open, onOpenChange, leagueId, leagueName, inviteCo
         {qr && (
           <div className="mt-3 flex items-center gap-3 rounded-lg border border-border bg-surface-2 p-2.5">
             {/* QR codes need black on white to scan, whatever the theme. */}
-            <img src={qr} alt="QR code for the join link" className="h-24 w-24 rounded bg-white p-1" />
+            <img decoding="async" src={qr} alt="QR code for the join link" className="h-24 w-24 rounded bg-white p-1" />
             <p className="text-[12px] text-muted-foreground">Together in person? They can scan this with their phone camera to join.</p>
           </div>
         )}

@@ -144,7 +144,7 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
               <div key={pick?.athleteId ?? `empty-${index}`} className="min-w-0 text-center">
                 <div className={`mx-auto flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border ${pick ? "border-primary/50 bg-primary/10" : "border-border bg-muted/50"}`}>
                   {candidate?.headshot ? (
-                    <img src={candidate.headshot} alt="" className="h-full w-full object-cover" />
+                    <img loading="lazy" decoding="async" src={candidate.headshot} alt="" className="h-full w-full object-cover" />
                   ) : pick ? (
                     <span className="text-[9px] font-semibold">{pick.name.split(" ").map((word) => word[0]).slice(0, 2).join("")}</span>
                   ) : (
@@ -222,7 +222,7 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
                         className={`flex min-h-14 w-full items-center gap-2 px-1 py-2 text-left disabled:opacity-50 ${isPicked ? "bg-primary/10" : ""}`}
                       >
                         <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-muted">
-                          {candidate.headshot ? <img src={candidate.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
+                          {candidate.headshot ? <img decoding="async" src={candidate.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
                         </div>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5">

@@ -159,7 +159,7 @@ export function HoopsStreams({ leagueId, teamId, canEdit, sport }: { leagueId: s
           <ul className="divide-y divide-border/60">
             {d.streams.map((s) => (
               <li key={s.id} className="flex items-center gap-2 py-2">
-                {s.headshot ? <img src={s.headshot} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full object-cover" /> : <span className="h-8 w-8 shrink-0 rounded-full bg-surface-2" />}
+                {s.headshot ? <img decoding="async" src={s.headshot} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full object-cover" /> : <span className="h-8 w-8 shrink-0 rounded-full bg-surface-2" />}
                 <button type="button" onClick={() => openPlayer(s.id)} className="min-w-0 flex-1 text-left">
                   <span className="block truncate text-[13px] font-semibold">{s.name}</span>
                   <span className="block truncate text-[10px] text-muted-foreground">{s.positions.join("/")} · {s.team} · {s.games} game{s.games === 1 ? "" : "s"} · starts {s.days.map(weekday).join(", ")}{s.owned != null ? ` · ${s.owned}% ESPN` : ""}</span>

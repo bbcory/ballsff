@@ -69,7 +69,7 @@ export function AdminCardsTools() {
       </div>
       {show && (
         <div className="mx-auto max-w-xs overflow-hidden rounded-xl border border-border">
-          {url ? <img src={url} alt="Player Cards explainer" className="w-full" /> : <div className="flex h-40 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div>}
+          {url ? <img decoding="async" src={url} alt="Player Cards explainer" className="w-full" /> : <div className="flex h-40 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div>}
         </div>
       )}
     </div>

@@ -205,7 +205,7 @@ function PlayerPicker({ sport, onPick }: { sport: SportKey; onPick: (id: string)
         <div className="mt-1 space-y-0.5">
           {hits.map((h) => (
             <button key={h.id} type="button" onClick={() => onPick(h.id)} className="flex w-full items-center gap-2 rounded-md px-1 py-1 text-left active:bg-surface-2">
-              {h.image ? <img src={h.image} alt="" className="h-7 w-7 rounded-full bg-surface-2 object-cover" /> : <div className="h-7 w-7 rounded-full bg-surface-2" />}
+              {h.image ? <img loading="lazy" decoding="async" src={h.image} alt="" className="h-7 w-7 rounded-full bg-surface-2 object-cover" /> : <div className="h-7 w-7 rounded-full bg-surface-2" />}
               <span className="min-w-0">
                 <span className="block truncate text-[12px] font-semibold">{h.name}</span>
                 <span className="block truncate text-[10px] text-muted-foreground">{h.subtitle}</span>
@@ -368,7 +368,7 @@ function VsTeam({ sport, h, search, onTeam }: { sport: SportKey; h: PlayerHistor
                 <li key={o.id}>
                   <button type="button" onClick={() => onTeam(o.id)} className="flex w-full items-center gap-2.5 border-b border-border/50 px-3 py-2 text-left last:border-0 active:bg-surface-1">
                     <span className="w-4 text-[10px] tabular-nums text-muted-foreground">{i + 1}</span>
-                    {o.logo ? <img src={o.logo} alt="" className="h-6 w-6 object-contain" /> : <span className="h-6 w-6" />}
+                    {o.logo ? <img loading="lazy" decoding="async" src={o.logo} alt="" className="h-6 w-6 object-contain" /> : <span className="h-6 w-6" />}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[12px] font-semibold">{o.name}</span>
                       <span className="block text-[10px] text-muted-foreground">{o.games} {o.games === 1 ? "game" : "games"}</span>
@@ -427,7 +427,7 @@ function SummaryCard({ sport, h, games, allGames, oppId, overall, oppName, oppLo
           <PlayerPortrait sport={sport} id={h.playerId} headshot={h.headshot} name={h.name} />
         </div>
         <span className="text-[10px] font-black uppercase text-muted-foreground">vs</span>
-        {oppLogo ? <img src={oppLogo} alt="" className="h-11 w-11 object-contain" /> : null}
+        {oppLogo ? <img loading="lazy" decoding="async" src={oppLogo} alt="" className="h-11 w-11 object-contain" /> : null}
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-extrabold">{oppName}</p>
           <p className="text-[11px] text-muted-foreground">

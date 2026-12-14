@@ -105,7 +105,7 @@ function StartSitPage() {
         return (
           <section className={`mb-3 overflow-hidden rounded-2xl border p-3 ${toss ? "border-warning/40 bg-gradient-to-br from-warning/10 via-surface-1 to-surface-1" : "border-success/40 bg-gradient-to-br from-success/15 via-surface-1 to-surface-1"}`}>
             <div className="flex items-center gap-3">
-              {first.headshot ? <img src={first.headshot} alt="" className={`h-14 w-14 shrink-0 rounded-full bg-surface-2 object-cover ring-2 ${toss ? "ring-warning/60" : "ring-success/60"}`} /> : <span className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-2 font-bold">{first.pos}</span>}
+              {first.headshot ? <img loading="lazy" decoding="async" src={first.headshot} alt="" className={`h-14 w-14 shrink-0 rounded-full bg-surface-2 object-cover ring-2 ${toss ? "ring-warning/60" : "ring-success/60"}`} /> : <span className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-2 font-bold">{first.pos}</span>}
               <div className="min-w-0 flex-1">
                 <p className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] ${toss ? "text-warning" : "text-success"}`}><Crown className="h-3 w-3" /> {toss ? "Toss-up · slight lean" : "Start"}</p>
                 <p className="truncate font-display text-2xl uppercase leading-none">{first.name}</p>
@@ -172,7 +172,7 @@ function StartSitPage() {
             <div key={p.id} className={`relative rounded-2xl border p-2.5 ${win ? "border-success/50 bg-success/5" : "border-border bg-surface-1"}`}>
               <button type="button" onClick={() => set(picked.filter((x) => x.id !== p.id))} aria-label={`Remove ${p.name}`} className="absolute right-1.5 top-1.5 h-6 w-6 rounded-full text-[13px] text-muted-foreground">×</button>
               <div className="flex items-center gap-2 pr-5">
-                {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[10px] font-bold">{p.pos}</span>}
+                {p.headshot ? <img decoding="async" src={p.headshot} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[10px] font-bold">{p.pos}</span>}
                 <span className="min-w-0">
                   <span className="flex items-center gap-1"><span className="truncate text-[13px] font-bold">{p.name}</span><InjuryTag injury={p.injury} /></span>
                   <span className="block truncate text-[10px] text-muted-foreground">{p.pos} · {p.team} · {p.opp ? `vs ${p.opp}` : "bye"}</span>
@@ -339,7 +339,7 @@ function ShotView({ order, first, conf, take, reasoning, evidence, week, mr, usa
         <section className="relative border-b border-success/30 py-5 [html[data-design=premium]_&]:panel [html[data-design=premium]_&]:mb-3 [html[data-design=premium]_&]:border-success/40 [html[data-design=premium]_&]:px-4">
           <div className="flex items-center gap-4">
             <div className="relative shrink-0">
-              {first.headshot ? <img src={first.headshot} alt={first.name} className="h-20 w-20 rounded-full bg-surface-2 object-cover ring-2 ring-success/60 sm:h-24 sm:w-24" /> : <div className="flex h-20 w-20 items-center justify-center rounded-full bg-surface-2 font-display text-2xl ring-2 ring-success/60">{first.pos}</div>}
+              {first.headshot ? <img loading="lazy" decoding="async" src={first.headshot} alt={first.name} className="h-20 w-20 rounded-full bg-surface-2 object-cover ring-2 ring-success/60 sm:h-24 sm:w-24" /> : <div className="flex h-20 w-20 items-center justify-center rounded-full bg-surface-2 font-display text-2xl ring-2 ring-success/60">{first.pos}</div>}
               <span className="absolute -bottom-1 right-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-success text-success-foreground"><Crown className="h-4 w-4" /></span>
             </div>
             <div className="min-w-0 flex-1">
@@ -367,7 +367,7 @@ function ShotView({ order, first, conf, take, reasoning, evidence, week, mr, usa
                 <div className={`flex items-center justify-between border-b px-3 py-1.5 text-[9px] font-bold uppercase ${i === 0 ? "border-success/20 text-success" : "border-border text-muted-foreground"}`}><span>{i === 0 ? "Start" : `Alternative ${i}`}</span>{i === 0 ? <Crown className="h-3 w-3" /> : <span>#{i + 1}</span>}</div>
                 <div className="p-3">
                   <div className="flex items-center gap-2">
-                    {p.headshot ? <img src={p.headshot} alt="" className="h-9 w-9 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-bold">{p.pos}</span>}
+                    {p.headshot ? <img loading="lazy" decoding="async" src={p.headshot} alt="" className="h-9 w-9 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-bold">{p.pos}</span>}
                     <div className="min-w-0"><p className="break-words text-xs font-bold leading-tight">{p.name}</p><p className="mt-1 text-[10px] text-muted-foreground">{p.pos}{p.posRank ? ` #${p.posRank}` : ""} · {p.team}</p></div>
                   </div>
                   {p.injury && <p className="mt-2 flex items-center gap-1 text-[10px] font-semibold text-warning"><ShieldAlert className="h-3 w-3 shrink-0" />{p.injury}</p>}

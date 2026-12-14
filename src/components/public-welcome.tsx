@@ -53,7 +53,7 @@ export function PublicWelcome() {
     </header>
 
     <section className="relative isolate overflow-hidden">
-      <img src={stadium} width={1200} height={630} alt="Football under stadium lights" className="absolute inset-0 -z-20 h-full w-full object-cover" />
+      <img decoding="async" src={stadium} width={1200} height={630} alt="Football under stadium lights" className="absolute inset-0 -z-20 h-full w-full object-cover" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-background/50 via-background/80 to-background" />
       <div className="mx-auto max-w-6xl px-5 pb-8 pt-16 sm:pb-12 sm:pt-28">
         <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">Scores · Fantasy · The Lab · Cards</p>

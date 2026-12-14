@@ -11,6 +11,7 @@
  *    sheet also opens for a taxi-eligible player, so a rookie can go straight to taxi.
  */
 import { useEffect, useRef, useSyncExternalStore, useState } from "react";
+import { speedOn } from "@/lib/speed-switches";
 import { timeSave } from "@/lib/speed-marks";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -51,6 +52,22 @@ function afterMove(qc: QueryClient, leagueId: string, teamId: string, addId: str
   void invalidateRosterMove(qc, leagueId);
 }
 
+/**
+ * Quick saves: show the player as yours in the player list the moment Add is tapped. Returns the
+ * undo for when the server says no (roster full, on waivers, someone got there first).
+ */
+function showAsMine(qc: QueryClient, leagueId: string, teamId: string, addId: string): () => void {
+  type Row = { id: string; ownedByTeamId?: string | null };
+  let was: string | null | undefined;
+  const put = (owner: string | null | undefined) => qc.setQueriesData({ queryKey: ["engine", "pool", leagueId] }, (old: unknown) => {
+    const o = old as { players?: Row[] } | undefined;
+    if (!o?.players) return old;
+    return { ...o, players: o.players.map((p) => { if (p.id !== addId) return p; if (owner === teamId) was = p.ownedByTeamId; return { ...p, ownedByTeamId: owner }; }) };
+  });
+  put(teamId);
+  return () => { put(was ?? null); };
+}
+
 const isFull = (m: string) => /roster (is )?full/i.test(m);
 
 /** Leagues known to have no open taxi squad (or not football): skip the extra check on add. */
@@ -73,6 +90,7 @@ export function useAddPlayer() {
         noTaxi.add(o.leagueId);
       }
     }
+    const undo = speedOn("quickSaves") ? showAsMine(qc, o.leagueId, o.teamId, o.player.id) : null;
     try {
       await timeSave("Add player", rosterAddDrop({ data: { leagueId: o.leagueId, teamId: o.teamId, addPlayerId: o.player.id } }));
       haptic("success");
@@ -81,9 +99,10 @@ export function useAddPlayer() {
       afterMove(qc, o.leagueId, o.teamId, o.player.id, null);
       o.onDone?.();
     } catch (e) {
+      undo?.();
       const m = e instanceof Error ? e.message : "Could not add that player.";
       if (isFull(m)) set(o);
-      else toast.error(m);
+      else toast.error(undo ? `${m} ${o.player.name} was not added.` : m);
     } finally {
       setBusy(null);
     }
@@ -221,7 +240,7 @@ function DropOnlySheet() {
         className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors ${on ? "border-destructive/60 bg-destructive/10" : "border-border bg-surface-2/50"}`}>
         <span className="w-9 shrink-0 text-center text-[10px] font-bold uppercase text-muted-foreground">{x.slot ?? x.position}</span>
         <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-surface-1">
-          {x.headshot ? <img src={x.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-[9px] font-bold text-muted-foreground">{x.position}</span>}
+          {x.headshot ? <img decoding="async" src={x.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-[9px] font-bold text-muted-foreground">{x.position}</span>}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5"><span className="truncate text-sm font-semibold">{x.name}</span><InjuryTag status={x.injury} /></span>

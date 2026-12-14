@@ -135,7 +135,7 @@ function PanelCard({ index, panel, size, shot, busy, onShot, onSave }: {
     <article className="panel flex gap-3 p-3">
       <div className="w-[34%] shrink-0">
         <div className="relative overflow-hidden rounded-lg border border-border bg-surface-2" style={{ aspectRatio: `${size.w} / ${size.h}` }}>
-          {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : null}
+          {preview ? <img loading="lazy" decoding="async" src={preview} alt="" className="h-full w-full object-cover" /> : null}
           <span className="absolute left-1.5 top-1.5 rounded-md bg-background/80 px-1.5 py-0.5 text-[10px] font-bold">{index + 1}</span>
         </div>
       </div>
@@ -204,7 +204,7 @@ function CreativeCard({ creative, shots, labels }: { creative: StoreCreative; sh
         <Button size="sm" disabled={busy || missing.length > 0} onClick={() => void save()}><Download className="mr-1 h-3.5 w-3.5" />{busy ? "Building…" : "Save"}</Button>
       </div>
       <div className="relative overflow-hidden rounded-lg border border-border bg-surface-2" style={{ aspectRatio: `${creative.w} / ${creative.h}` }}>
-        {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : null}
+        {preview ? <img loading="lazy" decoding="async" src={preview} alt="" className="h-full w-full object-cover" /> : null}
         {/* Apple's safe area: what survives every crop. */}
         <div aria-hidden className="pointer-events-none absolute border border-dashed border-white/50" style={{ left: `${(s.x / creative.w) * 100}%`, top: `${(s.y / creative.h) * 100}%`, width: `${(s.w / creative.w) * 100}%`, height: `${(s.h / creative.h) * 100}%` }} />
       </div>

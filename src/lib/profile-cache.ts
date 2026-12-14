@@ -36,3 +36,12 @@ export function unpackProfile<P extends { user_id?: unknown }>(raw: string | nul
     return null;
   }
 }
+
+/**
+ * Cheap "is somebody signed in on this phone" check for route loaders, which run before the app
+ * knows the session: true when a saved profile exists. Only used to decide whether asking for a
+ * signed-in screen's data ahead of time is worth it; it grants nothing.
+ */
+export function hasSavedSignIn(): boolean {
+  try { return typeof window !== "undefined" && Boolean(window.localStorage.getItem(PROFILE_CACHE_KEY)); } catch { return false; }
+}

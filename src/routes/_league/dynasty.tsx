@@ -1,4 +1,5 @@
 import { DynastyRankingsTab, DynastyReportCard, ProjectedRookieOrder } from "@/components/dynasty/dynasty-rankings";
+import { storedActiveLeagueId } from "@/lib/my-team-cache";
 import { PickRace } from "@/components/dynasty/pick-race";
 import { DynastyForecastTab } from "@/components/dynasty/dynasty-forecast";
 import { useEffect, useMemo, useState } from "react";
@@ -20,7 +21,7 @@ import { dailyDynastyOverviewQuery, dailyRookieBoardQuery, dynastyOverviewQuery,
 import { isDailySport, FANTASY_SPORTS, type DailySport } from "@/lib/fantasy-sports";
 import { startHoopsRookieDraftFn } from "@/lib/hoops.functions";
 import { saveDailyManualOrder } from "@/lib/dynasty.functions";
-import { leagueBundleQuery } from "@/lib/engine-queries";
+import { leagueBundleQuery, myLeaguesQuery } from "@/lib/engine-queries";
 import {
   advanceDynastyStage,
   buildPickAssets,
@@ -46,6 +47,19 @@ import {
 import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/dynasty")({
+  // Dynasty HQ's two reads start when the link is touched. The sport comes from the league list
+  // already in memory, so a basketball league never asks for the football overview.
+  loader: ({ context }) => {
+    if (typeof window === "undefined") return;
+    const leagueId = storedActiveLeagueId();
+    if (!leagueId) return;
+    const qc = context.queryClient;
+    void qc.prefetchQuery(leagueBundleQuery(leagueId));
+    const leagues = qc.getQueryData(myLeaguesQuery.queryKey) as Array<{ id: string; sport?: string | null }> | undefined;
+    const sport = leagues?.find((l) => l.id === leagueId)?.sport;
+    if (!sport) return;
+    void qc.prefetchQuery(isDailySport(sport) ? dailyDynastyOverviewQuery(leagueId) : dynastyOverviewQuery(leagueId));
+  },
   head: () => ({
     meta: [
       { title: "Dynasty HQ — BB Sports" },
@@ -550,7 +564,7 @@ function RookiesTab({ leagueId, season, teamName, myTeamId }: { leagueId: string
         {rows.map((r) => (
           <div key={r.playerId} className="flex items-center gap-2 px-3 py-2 text-xs">
             <span className="num w-6 text-muted-foreground">{r.classRank}</span>
-            <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-surface-2">{r.headshot && <img src={r.headshot} alt="" loading="lazy" className="h-full w-full object-cover" />}</span>
+            <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-surface-2">{r.headshot && <img decoding="async" src={r.headshot} alt="" loading="lazy" className="h-full w-full object-cover" />}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{r.name}{r.injury ? <span className="ml-1 text-destructive">{r.injury}</span> : null}</span>
               <span className="block truncate text-[10px] text-muted-foreground">

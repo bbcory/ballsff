@@ -223,3 +223,67 @@ How to read it:
 Code: `src/lib/interaction-speed.ts` (pure rules, tested in `tests/interaction-speed.test.ts`), `src/components/speed-interactions.tsx` (the watcher; loaded only when the readout is on), `src/lib/speed-marks.ts` (`timeSave`, does nothing unless the readout is on).
 
 No before/after numbers for this phase: it is the tool that produces them. This session has no phone or browser, so the before-times for Phase 8 are read from the code (what each screen waits on) and the after-times have to come from this log on Cory's phone.
+
+## Phase 8 — whole-app speed
+
+### How the audit was done, and what "before / after" means here
+
+There is no phone or browser in this build session, so nobody could tap through the app with a stopwatch. The audit below was done by reading what each screen asks for before it can show, and where a tap has to wait. The **wait** columns say what the person waits on, not a number of seconds. The seconds come from Phase 7's log on Cory's phone: clear the list, use the app with the new switches off, note the slowest 20, turn the switches on, relaunch, and compare. The checklist is at the end of this section.
+
+What was already true before this phase (confirmed, not changed):
+
+- Screens already visited come back from memory for 30 minutes (`gcTime`), with their scroll position (`scrollRestoration` plus the app's own scroll keys). Going back does not reload.
+- Almost every route's loader is "fire and don't wait": the screen switches at once and shows what it has. Only three screens wait inside the route (Live analytics, the live game page's first read, the rankings archive).
+- A link's code and loader already start on touch (`defaultPreload: "intent"`), 30 ms after the finger lands.
+- Loading states are in-place lines inside the shell. The only full-screen splashes left are before sign-in is known and while a brand-new account is sent to "create or join a league". Both are correct.
+- 14 groups of screens are saved on the phone and shown at once on the next open (Phase 1).
+
+### Screen by screen
+
+| Screen | What you waited on before | What changed | Wait now |
+|---|---|---|---|
+| Start | nothing but its own small file | nothing needed | same |
+| Fantasy home | matchup data; plus 322 KB of code that included the chart library and card artwork | code cut to 157 KB (Phase 2); data fetched ahead from other tabs (`warmTabs`) | saved copy at once; fresh numbers behind it |
+| Matchup | both teams' weeks + scoreboard, started on touch | fetched ahead when you are on another tab (`warmTabs`); rows no longer all redraw on each live update (Phase 9) | at once when warmed |
+| My Team | one "open my team" request, started on touch; device copy shown first | fetched ahead (`warmTabs`) | at once |
+| Lineup save | the server: 5 checks, 4 reads, the write, then 3 follow-up writes **one after another**, then the answer. A dropped connection = "didn't save" with no second try | the 3 follow-up writes now run together; a save that never reached the server is re-sent by itself, twice at most; with `quickSaves` the bar clears the moment you tap Save and comes back with your changes if the server says no | tap → done on screen; server confirms behind it |
+| Drop / add player | the server, with a spinner on the row | with `quickSaves` an added player shows as yours at once and is put back with the reason if refused | tap → done on screen |
+| Players | the 800-player pool, started on touch | fetched ahead (`warmTabs`); watchlist star flips at once (was: wait for the server, then re-read the list) | at once when warmed |
+| Waivers | **nothing started until the screen had mounted** | loader added: the claims list starts on touch | starts ~100-300 ms earlier |
+| Trades | offers and the hub, started on touch (never saved on the phone, by rule) | fetched ahead (`warmTabs`); sending an offer is timed | at once when warmed |
+| Standings | standings + schedule, started on touch; saved copy | nothing needed | same |
+| League menu | nothing: it is part of the shell | nothing needed | instant |
+| Dynasty HQ | **nothing started until the screen had mounted**; then two reads | loader added: both reads start on touch, and the right one for the league's sport | starts earlier; saved copy shows first |
+| Scouting | hub data, saved copy | nothing needed | same |
+| Scores list | slate, started on touch; the stored slate shows first, fresh one swaps in | nothing needed | same |
+| Live game / box score | first read (seeded from the slate so the header is instant) | nothing in this phase (see Phase 9) | same |
+| Cards home / Players / Binder / Packs | **nothing started until the screen had mounted** | loader added: the opened view's main read starts on touch | starts earlier |
+| Pack opening | the server deals the pack | timed by name; not made "instant" on purpose: the pack's contents come from the server and must not be guessed | same |
+| Games | **nothing started until mounted** | loader added | starts earlier |
+| My Day | **nothing started until mounted** | loader added | starts earlier |
+| Lab and trade calculator | the Lab pool (saved copy); reads depend on the league and scoring picked inside the Lab | left as is: the reads can't be known from the address | same |
+| Status | board, started on touch; saved copy | nothing needed | same |
+| Stubs | list (saved copy) | left as is: its query lives in a large file that must not join the launch code | same |
+| Chats | messages; your own message already appeared at once, but **the text box stayed full and locked until the server answered** | with `quickSaves` the box clears at once; a failed message goes back in the box | tap → ready for the next message |
+| Profile | nothing heavy | nothing needed | same |
+| Site Admin | admin data is never saved on the phone (by rule); the menu's code loads on first open | nothing more | same |
+| Player card (opens from everywhere) | its code, on the first tap of a session | fetched in the background after the first screen (Phase 2) | at once after the first few seconds |
+
+### The patterns, app-wide
+
+- **Data ahead of time.** Five more screens now start their data on touch (Waivers, Dynasty HQ, Cards, Games, My Day). New switch `warmTabs`: once the screen you are on has finished loading, the other bottom tabs' data is fetched one at a time through each tab's own loader, so the first tap finds it there. Limits: nothing on 2G or when the phone asks to save data, two tabs on 3G, each tab at most once per league per 10 minutes, never while the app is in the background (`src/lib/warm-tabs.ts`, tested).
+- **Back is instant.** Confirmed as above; nothing needed changing.
+- **Saves feel instant** (switch `quickSaves`): lineup save, add player, chat send. The watchlist star is instant for everyone (low risk). Each rolls back with a plain message if the server refuses.
+- **Lineup save reliability.** Two real causes of "it didn't save" were found in the code. (1) A request that never reached the server showed an error and stopped; it now retries by itself after 0.6 s and 1.5 s (`src/lib/save-retry.ts`, tested; only for network failures, never for a refusal like "his game has started"). (2) The earlier fix that stops an older copy of the team snapping the screen back after a save is still in place and now also covers the instant path.
+- **Images.** 68 images that loaded eagerly now load when they come near the screen, and 153 decode off the main thread. Images that are drawn into picture exports (share cards, Creator graphics, box-score share, stub photos, invite card, Lab cards) were left eager on purpose: a lazy image can be missing when the picture is taken. Sizes were already reserved by fixed width and height classes on the avatar and logo components.
+- **Sheets.** Open at once already (they are part of the page or load on first open with a background warm-up). Phase 7 now times every one, so any that isn't will show in the slowest 20.
+- **Heavy screens.** Read through Players, Lab home, Dynasty HQ, Standings, the trade calculator: their heavy lists are already memoized or paged (Players filters 800 rows per keystroke, which is a few milliseconds). Nothing was changed blind. Commissioner "set everyone's lineup" was already reworked on Dec 3. If one of these shows in the slowest 20, that is the one to open up.
+- **Slow server calls.** Without database access from this session, query times can't be measured here. What could be done from the code: the lineup save's follow-up writes (above). The per-screen server timings are already recorded by the app's own Speed panel (`recordPerf`); the slowest 20 on the phone plus that panel point to the next ones.
+
+### Phone checklist for before / after
+
+1. Site Admin, search "speed": set **load the other tabs' data**, **saves show at once** and **faster live updates** to Off. Fully close and reopen the app twice.
+2. Turn on the speed readout. Tap it to "slowest 20" and press Clear.
+3. Do this loop once: Home → My Team → move a player → Save → Scores → your matchup → back → Players → star someone → add a free agent → Trades → Waivers → league menu → Dynasty HQ → Cards → Packs → Games → Lab → Chats → send a message → back to Home.
+4. Screenshot the slowest 20 and the "middle" line. That is the **before**.
+5. Set the three switches to Admin only. Fully close and reopen twice. Clear the list. Repeat the loop. Screenshot. That is the **after**.

@@ -106,7 +106,7 @@ function PlayerLine({ a, right, sub }: { a: LabAsset; right?: ReactNode; sub?: R
   const open = useOpenHqPlayer();
   return (
     <button type="button" onClick={() => open(a.id)} className="flex w-full items-center gap-2 py-1.5 text-left">
-      {a.headshot ? <img src={a.headshot} alt="" className="h-8 w-8 shrink-0 rounded-full bg-surface-2 object-cover" loading="lazy" /> : <div className="h-8 w-8 shrink-0 rounded-full bg-surface-2" />}
+      {a.headshot ? <img decoding="async" src={a.headshot} alt="" className="h-8 w-8 shrink-0 rounded-full bg-surface-2 object-cover" loading="lazy" /> : <div className="h-8 w-8 shrink-0 rounded-full bg-surface-2" />}
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1 truncate text-sm font-semibold">
           {a.name}
@@ -810,7 +810,7 @@ function PlayerDetail({ a, board, extras }: { a: LabAsset; board: LabBoard; extr
     <div className="space-y-3 pb-6">
       <SheetHeader>
         <div className="flex items-center gap-3">
-          {a.headshot && <img src={a.headshot} alt="" className="h-14 w-14 rounded-full bg-surface-2 object-cover" />}
+          {a.headshot && <img loading="lazy" decoding="async" src={a.headshot} alt="" className="h-14 w-14 rounded-full bg-surface-2 object-cover" />}
           <div className="text-left">
             <SheetTitle>{a.name}</SheetTitle>
             <p className="text-xs text-muted-foreground">{a.position} · {a.nflTeam} · {owner}{a.injury ? ` · ${a.injury}` : ""}</p>

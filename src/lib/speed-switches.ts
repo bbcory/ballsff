@@ -27,6 +27,18 @@ export const SPEED_SWITCHES = {
     title: "Speed: keep app code on the phone (app worker)",
     blurb: "The app worker keeps code files on the device (websites and Android; the iPhone app does not run it). Pages are always fetched fresh. Off = the worker only carries notifications, as before.",
   },
+  warmTabs: {
+    title: "Speed: load the other tabs' data ahead of time",
+    blurb: "Once the screen you are on has finished loading, quietly fetches the data for the other bottom tabs (Home, Scores, My Team, Trades, Players), so the first tap on each shows at once. Skipped on very slow connections and when the phone asks to save data. Off = a tab's data loads when you tap it, as before.",
+  },
+  quickSaves: {
+    title: "Speed: saves show at once (lineup, add player, chat)",
+    blurb: "A lineup save, an added player and a sent chat message show as done the moment you tap, then confirm with the server. If the server says no, the change is put back with a message. Off = the screen waits for the server first, as before.",
+  },
+  fastLive: {
+    title: "Speed: faster live updates during games",
+    blurb: "While games are on, live scores, plays and fantasy points on the screen you are watching check for news more often and fantasy totals update the moment the stats do. Off = the earlier timings.",
+  },
 } as const;
 
 export type SpeedSwitch = keyof typeof SPEED_SWITCHES;
@@ -34,7 +46,7 @@ export const SPEED_SWITCH_NAMES = Object.keys(SPEED_SWITCHES) as SpeedSwitch[];
 export type SpeedModes = Record<SpeedSwitch, SpeedMode>;
 
 /** Everything starts admin-only: Cory sees it first, then turns it on for everyone or off. */
-export const DEFAULT_MODES: SpeedModes = { keepScreens: "admin", fastSignIn: "admin", lateStartup: "admin", appCache: "admin" };
+export const DEFAULT_MODES: SpeedModes = { keepScreens: "admin", fastSignIn: "admin", lateStartup: "admin", appCache: "admin", warmTabs: "admin", quickSaves: "admin", fastLive: "admin" };
 
 const isMode = (v: unknown): v is SpeedMode => v === "off" || v === "admin" || v === "everyone";
 

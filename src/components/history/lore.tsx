@@ -310,7 +310,7 @@ function PickPhoto({ id, name, pos, sport }: { id: string; name: string; pos: st
   return (
     <span className={`relative inline-flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 ring-2 ${posTone(pos)}`}>
       {sources[0] && !failed
-        ? <img src={sources[0]} alt="" loading="lazy" className="h-full w-full scale-110 object-cover object-top" onError={() => setFailed(true)} />
+        ? <img decoding="async" src={sources[0]} alt="" loading="lazy" className="h-full w-full scale-110 object-cover object-top" onError={() => setFailed(true)} />
         : <span className="font-display text-base">{initials}</span>}
     </span>
   );

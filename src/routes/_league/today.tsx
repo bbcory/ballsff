@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { hasSavedSignIn } from "@/lib/profile-cache";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import { CalendarClock, CalendarRange, ChevronRight, Flag, Flame, Radio, Star, Target } from "lucide-react";
@@ -20,6 +21,11 @@ import { LoadingLine } from "@/components/loading";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_league/today")({
+  loader: ({ context }) => {
+    if (typeof window === "undefined" || !hasSavedSignIn()) return;
+    void context.queryClient.prefetchQuery(myDayQuery);
+    void context.queryClient.prefetchQuery(myLeaguesQuery);
+  },
   head: () => ({
     meta: [
       { title: `My Day | ${APP_NAME}` },

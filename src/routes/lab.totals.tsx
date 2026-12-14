@@ -99,7 +99,7 @@ function Side({ s, max, showActual, fav, home }: { s: TotalsSide; max: number; s
   const diff = s.actual !== null && s.implied !== null ? Math.round((s.actual - s.implied) * 10) / 10 : null;
   return (
     <div className={`flex items-center gap-2 py-1 ${home ? "" : ""}`}>
-      {s.logo ? <img src={s.logo} alt="" className="h-7 w-7 shrink-0 object-contain" loading="lazy" /> : <span className="h-7 w-7 shrink-0" />}
+      {s.logo ? <img decoding="async" src={s.logo} alt="" className="h-7 w-7 shrink-0 object-contain" loading="lazy" /> : <span className="h-7 w-7 shrink-0" />}
       <div className="w-14 shrink-0">
         <p className="font-display text-base leading-none">{s.team}{fav && <span className="ml-1 text-[9px] text-primary">FAV</span>}</p>
         <p className="text-[9px] text-muted-foreground">{home ? "home" : "away"}{s.record ? ` · ${s.record}` : ""}</p>

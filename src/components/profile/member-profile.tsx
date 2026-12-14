@@ -150,7 +150,7 @@ export function MemberProfile({ userId }: { userId: string }) {
       {/* Header */}
       <section className="overflow-hidden rounded-2xl border border-border bg-surface-1">
         <div className="member-banner h-32 overflow-hidden">
-          {banner ? <img src={banner} alt="" className="h-full w-full object-cover" /> : null}
+          {banner ? <img loading="lazy" decoding="async" src={banner} alt="" className="h-full w-full object-cover" /> : null}
         </div>
         <div className="px-4 pb-4">
           <div className="-mt-10 flex items-end gap-3">
@@ -535,7 +535,7 @@ function PlayerTile({ player }: { player: { sport: string; id: string; name: str
   const body = (
     <>
       <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2 text-xs font-bold text-muted-foreground">
-        {src && !failed ? <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" onError={() => setFailed(true)} /> : player.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}
+        {src && !failed ? <img decoding="async" src={src} alt="" className="h-full w-full object-cover" loading="lazy" onError={() => setFailed(true)} /> : player.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-bold">{player.name}</span>

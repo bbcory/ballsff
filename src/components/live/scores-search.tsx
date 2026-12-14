@@ -138,7 +138,7 @@ function Group({ title, hits, onPick }: { title: string; hits: SearchHit[]; onPi
           const body = (
             <>
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden bg-surface-2 ${h.kind === "player" ? "rounded-full" : "rounded-lg"}`}>
-                {h.image ? <img src={h.image} alt="" loading="lazy" className="h-full w-full object-contain" /> : <User className="h-5 w-5 text-muted-foreground" />}
+                {h.image ? <img decoding="async" src={h.image} alt="" loading="lazy" className="h-full w-full object-contain" /> : <User className="h-5 w-5 text-muted-foreground" />}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{h.name}</span>

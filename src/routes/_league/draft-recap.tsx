@@ -174,7 +174,7 @@ function DraftRecapPage() {
                 {newRound && <p className="bg-muted/50 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Round {p.round}</p>}
                 <div className={`flex items-center gap-2 px-3 py-2 transition-colors ${lit ? "bb-pulse bg-dynasty/20 ring-2 ring-inset ring-dynasty" : ""}`}>
                   <span className="num w-10 shrink-0 text-xs text-muted-foreground">{p.round}.{p.pickInRound}</span>
-                  {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-7 w-7 rounded-full bg-muted object-cover" /> : <span className="h-7 w-7 rounded-full bg-muted" />}
+                  {p.headshot ? <img decoding="async" src={p.headshot} alt="" loading="lazy" className="h-7 w-7 rounded-full bg-muted object-cover" /> : <span className="h-7 w-7 rounded-full bg-muted" />}
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate text-sm ${lit ? "font-bold text-dynasty" : "font-semibold"}`}>{p.name}</span>
                     <span className="block truncate text-[11px] text-muted-foreground">{p.position} · {p.nflTeam ?? "FA"} · {p.team}</span>

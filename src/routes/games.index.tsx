@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { hasSavedSignIn } from "@/lib/profile-cache";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Award, Check, ChevronRight, Clock, Lock, Swords, Trophy } from "lucide-react";
@@ -15,6 +16,10 @@ import { GameCover, gameTitle } from "@/components/games/covers";
 import { useGamesSport } from "@/components/games/sport-pref";
 
 export const Route = createFileRoute("/games/")({
+  loader: ({ context }) => {
+    if (typeof window === "undefined" || !hasSavedSignIn()) return;
+    void context.queryClient.prefetchQuery(gamesHomeQuery());
+  },
   head: () => ({
     meta: [
       { title: `Games — 82-0, 17-0, 162-0, Build-a-Player and daily puzzles | ${APP_NAME}` },

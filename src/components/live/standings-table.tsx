@@ -104,7 +104,7 @@ export function StandingsTable({
         className="flex min-w-0 flex-1 items-center gap-2"
       >
         {t.logo ? (
-          <img src={t.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0 object-contain" />
+          <img decoding="async" src={t.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0 object-contain" />
         ) : (
           <span className="h-7 w-7 shrink-0 rounded-full bg-surface-2" />
         )}
@@ -162,7 +162,7 @@ export function StandingsTable({
                   className="flex min-w-0 flex-1 items-center gap-2 active:opacity-80"
                 >
                   {t.logo ? (
-                     <img src={t.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0 object-contain" />
+                     <img decoding="async" src={t.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0 object-contain" />
                   ) : (
                      <span className="h-7 w-7 shrink-0 rounded-full bg-surface-2" />
                   )}

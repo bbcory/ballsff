@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { storedActiveLeagueId } from "@/lib/my-team-cache";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -15,6 +16,12 @@ import { knockoutBoardQuery } from "@/lib/knockout-queries";
 import { LootDrop } from "@/components/league/knockout-panels";
 
 export const Route = createFileRoute("/_league/waivers")({
+  // Ask for the claims list as soon as the tab is touched, not after the screen has mounted.
+  loader: ({ context }) => {
+    if (typeof window === "undefined") return;
+    const leagueId = storedActiveLeagueId();
+    if (leagueId) void context.queryClient.prefetchQuery(leagueWaiversQuery(leagueId));
+  },
   head: () => ({
     meta: [
       { title: "Waivers — BB Sports" },

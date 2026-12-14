@@ -65,7 +65,7 @@ export function PlayerAvatar({
 export function NflTeamLogo({ abbrev, size = 20 }: { abbrev: string; size?: number }) {
   if (!abbrev) return null;
   return (
-    <img
+    <img decoding="async"
       src={`${TEAM_LOGO}/${abbrev.toLowerCase()}.png`}
       alt={abbrev}
       loading="lazy"

@@ -58,7 +58,7 @@ function ComparePage() {
       <div className="mb-3 flex flex-wrap gap-1.5">
         {players.map((p, i) => (
           <span key={p.id} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface-1 pl-1 pr-1.5 text-[12px] font-semibold">
-            {p.headshot ? <img src={p.headshot} alt="" className="h-7 w-7 rounded-full object-cover" /> : <span className="h-2.5 w-2.5 rounded-full" style={{ background: COLORS[i] }} />}
+            {p.headshot ? <img loading="lazy" decoding="async" src={p.headshot} alt="" className="h-7 w-7 rounded-full object-cover" /> : <span className="h-2.5 w-2.5 rounded-full" style={{ background: COLORS[i] }} />}
             {p.name}
             <button type="button" aria-label={`Remove ${p.name}`} onClick={() => setIds(ids.filter((x) => x !== p.id))} className="share-hide flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
           </span>
@@ -82,7 +82,7 @@ function Header({ players }: { players: LabPlayer[] }) {
       <span />
       {players.map((p, i) => (
         <span key={p.id} className="flex min-w-0 flex-col items-center text-center">
-          {p.headshot ? <img src={p.headshot} alt="" className="h-10 w-10 rounded-full bg-surface-2 object-cover" style={{ boxShadow: `0 0 0 2px ${COLORS[i]}` }} /> : null}
+          {p.headshot ? <img loading="lazy" decoding="async" src={p.headshot} alt="" className="h-10 w-10 rounded-full bg-surface-2 object-cover" style={{ boxShadow: `0 0 0 2px ${COLORS[i]}` }} /> : null}
           <span className="mt-1 w-full truncate text-[11px] font-bold">{last(p.name)}</span>
           <span className="text-[9px] text-muted-foreground">{p.pos} · {p.team || "FA"}</span>
         </span>
@@ -156,7 +156,7 @@ function QbCompare({ players, scoring, picked, onPick }: { players: LabPlayer[];
               return (
                 <div key={p.id} className="grid min-h-12 items-center gap-1 border-b border-border py-1 last:border-0" style={{ gridTemplateColumns: cols }}>
                   <span className="flex min-w-0 items-center gap-1.5">
-                    {p.headshot ? <img src={p.headshot} alt="" className="h-8 w-8 shrink-0 rounded-full bg-surface-2 object-cover" /> : null}
+                    {p.headshot ? <img loading="lazy" decoding="async" src={p.headshot} alt="" className="h-8 w-8 shrink-0 rounded-full bg-surface-2 object-cover" /> : null}
                     <span className="min-w-0 truncate text-[12px] font-semibold">{last(p.name)}</span>
                   </span>
                   {chosen.map((_, qi) => (

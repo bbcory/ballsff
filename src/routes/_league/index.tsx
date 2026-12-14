@@ -303,7 +303,7 @@ function PositionRankingsBody() {
                       >
                         <span className="num w-4 shrink-0 text-xs font-semibold text-muted-foreground">{i + 1}</span>
                         {p.headshot_url ? (
-                          <img
+                          <img decoding="async"
                             src={p.headshot_url}
                             alt=""
                             loading="lazy"
@@ -527,7 +527,7 @@ function HoopsRankingsBody({ leagueId, sport }: { leagueId: string | null; sport
                 <li key={p.id}>
                   <button onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-2 py-1 text-left text-sm">
                     <span className="num w-4 shrink-0 text-xs font-semibold text-muted-foreground">{i + 1}</span>
-                    {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-full border border-border object-cover" /> : <span className="h-7 w-7 shrink-0 rounded-full border border-border bg-card" />}
+                    {p.headshot ? <img decoding="async" src={p.headshot} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-full border border-border object-cover" /> : <span className="h-7 w-7 shrink-0 rounded-full border border-border bg-card" />}
                     <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
                     <InjuryTag status={p.injury} />
                     <span className="shrink-0 text-[11px] uppercase tracking-widest text-muted-foreground">{p.nflTeam}</span>

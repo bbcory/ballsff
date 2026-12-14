@@ -69,7 +69,7 @@ function KeepersPage() {
               return (
                 <button key={a.playerId} type="button" disabled={!d.isKeeperLeague || d.locked} onClick={() => toggle(a.playerId)}
                   className={`flex w-full items-start gap-2 px-3 py-2.5 text-left disabled:cursor-default ${on ? "bg-primary/10" : ""}`}>
-                  {a.headshot ? <img src={a.headshot} alt="" className="h-9 w-9 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="h-9 w-9 shrink-0 rounded-full bg-surface-2" />}
+                  {a.headshot ? <img loading="lazy" decoding="async" src={a.headshot} alt="" className="h-9 w-9 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="h-9 w-9 shrink-0 rounded-full bg-surface-2" />}
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-bold">{a.name}</span><span className="text-[11px] text-muted-foreground">{a.position}{a.team ? ` · ${a.team}` : ""}</span></span>
                     <span className="block text-[11px] leading-snug text-muted-foreground">{a.why}</span>

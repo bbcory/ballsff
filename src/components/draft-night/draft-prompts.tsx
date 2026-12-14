@@ -25,7 +25,7 @@ function Strip({ p, scene, to, search, title }: { p: DraftPulse; scene: "night" 
   return (
     <div className={cn(scene === "night" ? "dn-night" : "dn-war", "rounded-[22px] bg-transparent")}>
       <Link to={to as never} search={search as never} className="dn-stage flex items-center gap-3 px-3.5 py-3" data-live={p.kind === "live" ? "true" : "false"}>
-        {p.next?.logo ? <img src={p.next.logo} alt="" className="h-10 w-10 shrink-0 object-contain" /> : null}
+        {p.next?.logo ? <img loading="lazy" decoding="async" src={p.next.logo} alt="" className="h-10 w-10 shrink-0 object-contain" /> : null}
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             {p.kind === "live" && <span className="dn-live-dot" />}

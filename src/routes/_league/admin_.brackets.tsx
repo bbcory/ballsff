@@ -162,7 +162,7 @@ function SlotPicker({ seed, team, teams, onChange }: { seed: number; team: Brack
     <div className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-2 rounded-md bg-surface-2 px-2 py-1.5 text-left text-[12px]">
         <span className="num w-5 font-bold text-primary">{seed}</span>
-        {team?.logo ? <img src={team.logo} alt="" className="h-4 w-4 object-contain" /> : null}
+        {team?.logo ? <img loading="lazy" decoding="async" src={team.logo} alt="" className="h-4 w-4 object-contain" /> : null}
         <span className={team ? "font-semibold" : "text-muted-foreground"}>{team ? `${team.name} (${team.code})` : "Pick a team"}</span>
       </button>
       {open && (

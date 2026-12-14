@@ -128,7 +128,7 @@ function RulesViewer({ leagueId, leagueName, season, settings, onClose }: { leag
             key={u}
             className="flex h-[100dvh] snap-start snap-always items-center justify-center px-2 pb-[calc(max(env(safe-area-inset-bottom),0.5rem)+4.25rem)] pt-[calc(max(env(safe-area-inset-top),0.5rem)+3.25rem)]"
           >
-            <img src={u} alt={`League rules page ${i + 1}`} className="max-h-full max-w-full rounded-xl object-contain shadow-2xl" draggable={false} />
+            <img loading="lazy" decoding="async" src={u} alt={`League rules page ${i + 1}`} className="max-h-full max-w-full rounded-xl object-contain shadow-2xl" draggable={false} />
           </div>
         ))}
       </div>

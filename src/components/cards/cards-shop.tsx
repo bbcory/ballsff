@@ -55,7 +55,7 @@ export function CollectRow({ sport, athleteId, name, team, position, detail, own
     <li className="flex items-center gap-3 py-2">
       <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: athleteId }} search={{ date: undefined }} className="w-12 shrink-0">
         {image ? (
-          <img src={image} alt="" loading="lazy" className="h-12 w-12 rounded-full border border-border bg-surface-2 object-cover object-top" />
+          <img decoding="async" src={image} alt="" loading="lazy" className="h-12 w-12 rounded-full border border-border bg-surface-2 object-cover object-top" />
         ) : (
           <PlayerCardArt width={48} interactive={false} spec={{ sport, name, position, team, jersey, tier: "base", progress: 0, xp: 0, mint: 1, minted: 1, season: cardSeason(sport, new Date()), games: 0, bestScore: 0, moments: [] }} />
         )}

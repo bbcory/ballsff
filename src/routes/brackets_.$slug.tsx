@@ -251,7 +251,7 @@ function PickemList({ structure, picks, onPick, results }: { structure: PickemSt
                 return (
                   <button key={t.code} type="button" disabled={started} onClick={() => onPick(g.id, t.code)}
                     className={`flex items-center gap-2 px-3 py-2.5 text-left disabled:cursor-default ${i === 1 ? "border-l border-border" : ""} ${right ? "bg-success/15" : wrong ? "bg-destructive/10" : mine ? "bg-primary/15" : ""}`}>
-                    {t.logo ? <img src={t.logo} alt="" className="h-6 w-6 object-contain" loading="lazy" /> : null}
+                    {t.logo ? <img decoding="async" src={t.logo} alt="" className="h-6 w-6 object-contain" loading="lazy" /> : null}
                     <span className={`min-w-0 flex-1 truncate text-[13px] ${mine ? "font-bold" : ""} ${wrong ? "line-through" : ""}`}>{t.name}</span>
                     {winner === t.code && <Trophy className="h-3.5 w-3.5 text-primary" />}
                   </button>

@@ -44,7 +44,7 @@ function PlayerChip({ p, onOpen }: { p: NewsPlayer; onOpen: (id: string) => void
       className="flex min-h-[40px] w-full items-center gap-2 rounded-lg border border-border/60 bg-surface-2 px-2 py-1.5 text-left"
     >
       {p.headshot ? (
-        <img src={p.headshot} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-full object-cover" />
+        <img decoding="async" src={p.headshot} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-full object-cover" />
       ) : (
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-3 text-[10px] font-semibold">
           {p.position}

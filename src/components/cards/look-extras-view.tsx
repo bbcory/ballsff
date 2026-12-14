@@ -75,7 +75,7 @@ export function MomentsMount() {
       <div ref={ref} className="absolute inset-0 select-none" />
       {zoom && (
         <button type="button" onClick={() => setZoom(null)} className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/80 p-5" aria-label="Close Moment">
-          {zoom.url && <img src={zoom.url} alt={`${zoom.spec.name}: ${zoom.spec.headline}`} className="w-full max-w-md rounded-xl shadow-2xl" draggable={false} />}
+          {zoom.url && <img decoding="async" src={zoom.url} alt={`${zoom.spec.name}: ${zoom.spec.headline}`} className="w-full max-w-md rounded-xl shadow-2xl" draggable={false} />}
           <span className="font-display text-2xl uppercase leading-none text-white">{zoom.spec.headline}</span>
           <span className="text-[12px] text-white/70">{zoom.spec.name} · {zoom.spec.milestone} · {zoom.spec.copyNo}/{zoom.spec.copies}</span>
         </button>

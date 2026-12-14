@@ -174,7 +174,7 @@ function WeeklyRankingsPage() {
                 className="grid w-full grid-cols-[1.5rem_1fr_3rem_2.5rem_1rem] items-center gap-2 px-2 py-2 text-left">
                 <span className="num text-xs font-bold text-muted-foreground">{p.pos_rank}</span>
                 <span className="flex min-w-0 items-center gap-2">
-                  {p.headshot_url ? <img src={p.headshot_url} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full border border-border object-cover" />
+                  {p.headshot_url ? <img decoding="async" src={p.headshot_url} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full border border-border object-cover" />
                     : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border bg-card text-[9px] font-bold">{p.nfl_team}</span>}
                   <span className="min-w-0">
                     <span className="flex items-center gap-1"><span className="truncate text-sm font-semibold">{p.full_name}</span>{role.get(p.player_id) && <span className="rounded bg-primary/15 px-1 text-[9px] font-bold uppercase text-foreground">{role.get(p.player_id) === "closer" ? "Closer" : "Next up"}</span>}<InjuryTag status={p.injury_status} /></span>

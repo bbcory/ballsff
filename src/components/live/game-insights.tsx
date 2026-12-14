@@ -53,7 +53,7 @@ export function GameLeaders({
   const side = (l: Leader | null, c: string, right: boolean, gold: boolean) => (
     <div className={`flex min-w-0 items-center gap-2.5 ${right ? "flex-row-reverse text-right" : ""}`}>
       {l?.headshot ? (
-        <img src={l.headshot} alt="" loading="lazy" className="size-10 shrink-0 rounded-full bg-surface-1 object-cover object-top" style={{ boxShadow: `0 0 0 2px ${c}` }} />
+        <img decoding="async" src={l.headshot} alt="" loading="lazy" className="size-10 shrink-0 rounded-full bg-surface-1 object-cover object-top" style={{ boxShadow: `0 0 0 2px ${c}` }} />
       ) : (
         <span className="size-10 shrink-0 rounded-full bg-surface-1" style={{ boxShadow: `0 0 0 2px ${c}` }} />
       )}

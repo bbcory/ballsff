@@ -119,7 +119,7 @@ function AwardStage({ entry, revealed, n, total, winner, logo, mine, runnersUp, 
       ) : (
         <div className="bb-finale-rise mt-5 flex w-full max-w-sm flex-1 flex-col items-center">
           <div className="flex items-center gap-2">
-            {logo ? <img src={logo} alt="" className="h-9 w-9 rounded-full object-cover" /> : null}
+            {logo ? <img decoding="async" src={logo} alt="" className="h-9 w-9 rounded-full object-cover" /> : null}
             <p className={`font-display text-[38px] uppercase leading-none ${entry.tier === "shame" ? "text-foreground" : "text-primary"}`}>{winner}</p>
           </div>
           <p className="num mt-2 text-[22px] font-bold">{entry.display}</p>

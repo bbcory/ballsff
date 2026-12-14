@@ -104,7 +104,7 @@ export function CommishLineupsPanel() {
           return (
             <div key={r.teamId} className="space-y-1.5 px-3 py-3">
               <div className="flex items-center gap-2.5">
-                {r.logoUrl ? <img src={r.logoUrl} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" /> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-2 text-[10px] font-bold">{r.name.slice(0, 2).toUpperCase()}</span>}
+                {r.logoUrl ? <img loading="lazy" decoding="async" src={r.logoUrl} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" /> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-2 text-[10px] font-bold">{r.name.slice(0, 2).toUpperCase()}</span>}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{r.name}</p>
                   <p className={`flex items-center gap-1 text-[11px] font-semibold ${data.tracked ? st.cls : "text-muted-foreground"}`}>

@@ -123,7 +123,7 @@ function Row({ p, sport, right, sub, highlight }: { p: LabDailyPlayer; sport: La
       search={{ date: undefined }}
       className={`flex items-center gap-2.5 px-2.5 py-2 ${highlight ? "bg-lab/15" : ""}`}
     >
-      {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="h-9 w-9 shrink-0 rounded-full bg-surface-2" />}
+      {p.headshot ? <img decoding="async" src={p.headshot} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="h-9 w-9 shrink-0 rounded-full bg-surface-2" />}
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate text-[13px] font-semibold">{p.name}</span>

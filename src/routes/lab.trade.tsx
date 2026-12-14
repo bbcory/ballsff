@@ -289,7 +289,7 @@ function Side({ title, list, roles, total, winning, onRemove, picker }: { title:
             <div key={p.id} className="relative rounded-xl bg-surface-2 p-1.5">
               <button type="button" onClick={() => onRemove(p)} aria-label={`Remove ${p.name}`} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
               <div className="flex items-center gap-1.5 pr-4">
-                {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full bg-background object-cover" /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-background text-[9px] font-bold">{p.pos}</span>}
+                {p.headshot ? <img decoding="async" src={p.headshot} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full bg-background object-cover" /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-background text-[9px] font-bold">{p.pos}</span>}
                 <span className="min-w-0"><span className="block truncate text-[12px] font-semibold">{p.name}</span><span className="block truncate text-[10px] text-muted-foreground">{p.pos} · {p.team} · {p.perWeek}/wk</span></span>
               </div>
               <div className="mt-1 flex items-center justify-between"><GradeChip score={p.value} /><InjuryTag injury={p.injury} /></div>

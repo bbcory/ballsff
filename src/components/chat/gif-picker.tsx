@@ -74,7 +74,7 @@ export function GifPicker({
                   }}
                   className="mb-2 block w-full overflow-hidden rounded-xl border border-border"
                 >
-                  <img src={gif.preview} alt="" loading="lazy" className="w-full" />
+                  <img decoding="async" src={gif.preview} alt="" loading="lazy" className="w-full" />
                 </button>
               ))}
             </div>

@@ -513,7 +513,7 @@ function SortableRow({
       />
 
       {player.headshot_url ? (
-        <img
+        <img decoding="async"
           src={player.headshot_url}
           alt=""
           loading="lazy"

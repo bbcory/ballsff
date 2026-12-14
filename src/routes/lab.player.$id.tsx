@@ -122,7 +122,7 @@ function LabPlayerPage() {
 
       {/* Header */}
       <header className="flex items-center gap-3">
-        {p.headshot ? <img src={p.headshot} alt="" className="h-16 w-16 shrink-0 rounded-lg border border-border bg-surface-2 object-cover" /> : <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 font-mono text-xs font-bold">{p.pos}</span>}
+        {p.headshot ? <img loading="lazy" decoding="async" src={p.headshot} alt="" className="h-16 w-16 shrink-0 rounded-lg border border-border bg-surface-2 object-cover" /> : <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 font-mono text-xs font-bold">{p.pos}</span>}
         <div className="min-w-0 flex-1">
           <h1 className="desk-title truncate">{p.name}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">

@@ -70,7 +70,7 @@ function QbSplitsPage() {
                 <div className="grid grid-cols-2 gap-1.5">
                   {quick.list.map((x) => (
                     <button key={x.id} type="button" onClick={() => pick(x)} className="flex min-h-11 items-center gap-2 rounded-lg bg-surface-2 px-2 text-left">
-                      {x.headshot ? <img src={x.headshot} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-full object-cover" /> : null}
+                      {x.headshot ? <img decoding="async" src={x.headshot} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-full object-cover" /> : null}
                       <span className="min-w-0">
                         <span className="block truncate text-[12px] font-semibold">{x.name}</span>
                         <span className="block text-[10px] text-muted-foreground">{x.pos} · {x.team || "FA"}</span>

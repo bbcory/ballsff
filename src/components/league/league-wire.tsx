@@ -30,7 +30,7 @@ export function ago(iso: string) {
 function Face({ p, tone }: { p: { name: string; position: string; headshot: string | null } | null; tone: "add" | "drop" }) {
   return (
     <span className={`relative h-9 w-9 shrink-0 overflow-hidden rounded-full border-2 bg-surface-2 ${tone === "add" ? "border-success/60" : "border-destructive/50"}`}>
-      {p?.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-[9px] font-bold text-muted-foreground">{p?.position ?? "?"}</span>}
+      {p?.headshot ? <img decoding="async" src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-[9px] font-bold text-muted-foreground">{p?.position ?? "?"}</span>}
     </span>
   );
 }

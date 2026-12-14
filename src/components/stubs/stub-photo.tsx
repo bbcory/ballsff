@@ -49,7 +49,7 @@ export function StubPhoto({ stubId, userId, path, onChange }: { stubId: string; 
       <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void pick(f); e.target.value = ""; }} />
       {url ? (
         <div className="relative">
-          <img src={url} alt="Your photo from the game" className="max-h-96 w-full object-cover" />
+          <img decoding="async" src={url} alt="Your photo from the game" className="max-h-96 w-full object-cover" />
           <div className="absolute right-2 top-2 flex gap-1.5">
             <button type="button" disabled={busy} onClick={() => file.current?.click()} className="flex h-8 items-center gap-1 rounded-full bg-background/80 px-2.5 text-[11px] font-semibold"><Camera className="h-3.5 w-3.5" />Replace</button>
             <button type="button" disabled={busy} onClick={() => void remove()} aria-label="Remove photo" className="flex h-8 w-8 items-center justify-center rounded-full bg-background/80"><Trash2 className="h-3.5 w-3.5" /></button>

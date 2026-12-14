@@ -135,7 +135,7 @@ function PickChip({
   return (
     <>
       {pick.headshot ? (
-        <img
+        <img decoding="async"
           src={pick.headshot}
           alt=""
           loading="lazy"

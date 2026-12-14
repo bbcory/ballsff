@@ -115,7 +115,7 @@ function PlayerProfilePage() {
               <span aria-hidden className="pointer-events-none absolute -right-2 -top-6 hidden font-display text-[150px] leading-none text-foreground/[0.07] [html[data-design=premium]_&]:block">{profile.jersey}</span>
             ) : null}
             {profile.headshot ? (
-              <img src={profile.headshot} alt="" data-headshot className="h-14 w-14 shrink-0 rounded-full object-cover [html[data-design=premium]_&]:h-[84px] [html[data-design=premium]_&]:w-[84px] [html[data-design=premium]_&]:bg-surface-2" />
+              <img loading="lazy" decoding="async" src={profile.headshot} alt="" data-headshot className="h-14 w-14 shrink-0 rounded-full object-cover [html[data-design=premium]_&]:h-[84px] [html[data-design=premium]_&]:w-[84px] [html[data-design=premium]_&]:bg-surface-2" />
             ) : (
               <span className="h-14 w-14 shrink-0 rounded-full bg-surface-2 [html[data-design=premium]_&]:h-[84px] [html[data-design=premium]_&]:w-[84px]" />
             )}
@@ -131,7 +131,7 @@ function PlayerProfilePage() {
                   search={{ date }}
                   className="mt-0.5 flex items-center gap-1.5 text-[12px] text-primary"
                 >
-                  {profile.team.logo && <img src={profile.team.logo} alt="" className="h-4 w-4 object-contain" />}
+                  {profile.team.logo && <img loading="lazy" decoding="async" src={profile.team.logo} alt="" className="h-4 w-4 object-contain" />}
                   {profile.team.name}
                 </Link>
               )}
@@ -386,7 +386,7 @@ function PlayerProfilePage() {
                             >
                               <span className="text-muted-foreground">{row.homeAway}</span>
                                {row.opponentLogo && (
-                                 <img src={row.opponentLogo} alt="" loading="lazy" className="h-6 w-6 object-contain" />
+                                 <img decoding="async" src={row.opponentLogo} alt="" loading="lazy" className="h-6 w-6 object-contain" />
                               )}
                               {row.opponent}
                             </Link>

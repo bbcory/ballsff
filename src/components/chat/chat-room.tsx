@@ -1,4 +1,5 @@
 import { TauntButton } from "@/components/taunt-button";
+import { speedOn } from "@/lib/speed-switches";
 import { timeSave } from "@/lib/speed-marks";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -367,6 +368,31 @@ export function ChatRoomView({
       if (ok) { setEditing(null); setText(""); if (textRef.current) textRef.current.style.height = ""; }
       return;
     }
+    if (speedOn("quickSaves")) {
+      // Quick saves: the message is already in the list as "sending", so the box clears at once
+      // and is ready for the next one. If it fails, the words come back (unless something new was typed).
+      const sentText = text;
+      const sentReply = replyTo;
+      const sentAttachment = gif ?? attachment;
+      const sentMentions = mentionIds;
+      setText("");
+      setReplyTo(null);
+      setAttachment(null);
+      setMentionIds([]);
+      setAtBottom(true);
+      atBottomRef.current = true;
+      requestAnimationFrame(() => scrollToBottom());
+      if (textRef.current) textRef.current.style.height = "";
+      textRef.current?.focus();
+      const sent = await timeSave("Chat send", chat.send({ body: sentText, imagePath: imagePath ?? null, attachment: sentAttachment, replyToId: sentReply?.id ?? null, mentions: sentMentions }));
+      if (!sent) {
+        setText((cur) => (cur ? cur : sentText));
+        setReplyTo((cur) => cur ?? sentReply);
+        setMentionIds((cur) => (cur.length ? cur : sentMentions));
+        toast.error("That message didn't send. It's back in the box.");
+      }
+      return;
+    }
     setSending(true);
     const ok = await timeSave("Chat send", chat.send({
       body: text,
@@ -672,7 +698,7 @@ export function ChatRoomView({
                         } ${selected ? "brightness-110" : ""} ${m.status === "failed" ? "opacity-60" : ""}`}
                       >
                         {m.imagePath && imageUrls[m.imagePath] && (
-                          <img
+                          <img decoding="async"
                             src={imageUrls[m.imagePath]}
                             alt="Shared photo"
                             loading="lazy"
@@ -685,7 +711,7 @@ export function ChatRoomView({
                           />
                         )}
                         {m.attachment?.type === "gif" && (
-                          <img
+                          <img decoding="async"
                             src={m.attachment.url}
                             alt="GIF"
                             loading="lazy"
@@ -878,7 +904,7 @@ export function ChatRoomView({
         {attachment && (
           <div className="mb-2 flex items-center gap-2 rounded-2xl bg-surface-1 p-2">
             {attachment.type === "gif" ? (
-              <img src={attachment.preview ?? attachment.url} alt="" className="h-14 rounded-xl" />
+              <img loading="lazy" decoding="async" src={attachment.preview ?? attachment.url} alt="" className="h-14 rounded-xl" />
             ) : (
               <span className="px-1 text-sm font-medium">{attachment.type === "player" ? attachment.name : attachment.type === "poll" ? attachment.question : ""}</span>
             )}
@@ -978,7 +1004,7 @@ export function ChatRoomView({
           onClick={() => setViewer(null)}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
         >
-          <img src={viewer} alt="" className="max-h-full max-w-full rounded-xl" />
+          <img loading="lazy" decoding="async" src={viewer} alt="" className="max-h-full max-w-full rounded-xl" />
         </button>
       )}
       <ReportDialog

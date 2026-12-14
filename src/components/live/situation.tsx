@@ -87,7 +87,7 @@ function Chip({ player, label }: { player: PlayerChip; label?: string }) {
     <div className="flex min-w-0 items-center gap-1.5">
       <div className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-[9px] font-semibold text-muted-foreground">
         {player.headshot ? (
-          <img
+          <img decoding="async"
             src={player.headshot}
             alt=""
             loading="lazy"

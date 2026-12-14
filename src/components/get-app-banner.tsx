@@ -40,7 +40,7 @@ export function GetAppBanner() {
   return (
     <div className="sticky top-0 z-50 border-b border-border bg-surface/95 backdrop-blur pt-[var(--safe-top)]">
       <div className="flex items-center gap-3 px-3 py-2">
-        <img src={BRAND_ICON} width={34} height={34} alt="" className="rounded-lg" />
+        <img loading="lazy" decoding="async" src={BRAND_ICON} width={34} height={34} alt="" className="rounded-lg" />
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-sm font-semibold">BB Sports — the app</p>
           <p className="truncate text-xs text-muted-foreground">Faster scores, alerts and your leagues in one tap.</p>

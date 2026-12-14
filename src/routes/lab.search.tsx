@@ -117,7 +117,7 @@ function SearchPage() {
         <Section title="Players">
           {players.map((p) => (
             <button key={p.id} type="button" onClick={() => pick(p)} className="flex min-h-14 w-full items-center gap-3 border-b border-border py-2 text-left last:border-0">
-              {p.headshot ? <img src={p.headshot} alt="" className="h-10 w-10 rounded-full bg-surface-2 object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-surface-2 text-[10px] font-bold">{p.pos}</span>}
+              {p.headshot ? <img loading="lazy" decoding="async" src={p.headshot} alt="" className="h-10 w-10 rounded-full bg-surface-2 object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-surface-2 text-[10px] font-bold">{p.pos}</span>}
               <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 text-sm font-semibold">{p.name}<InjuryTag injury={p.injury} /></span><span className="block text-[11px] text-muted-foreground">{p.pos} · {p.team || "FA"} · {p.opp ? `vs ${p.opp}` : "bye"}</span></span>
               <span className="text-right"><span className="block font-display text-lg leading-none tabular-nums">{p.week}</span><span className="text-[9px] uppercase text-muted-foreground">this week</span></span>
             </button>

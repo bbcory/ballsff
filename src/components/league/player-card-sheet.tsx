@@ -122,7 +122,7 @@ export function PlayerCardSheet({
             <SheetHeader className="px-0 text-left">
               <div className="flex items-center gap-3">
                 {d.player.headshot ? (
-                  <img src={d.player.headshot} alt={d.player.name} className="h-14 w-14 rounded-full bg-muted object-cover" />
+                  <img loading="lazy" decoding="async" src={d.player.headshot} alt={d.player.name} className="h-14 w-14 rounded-full bg-muted object-cover" />
                 ) : (
                   <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted text-sm font-semibold">
                     {d.player.position}

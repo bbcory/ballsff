@@ -320,7 +320,7 @@ function MockRow({ p, open, onToggle, mySet, pub }: { p: MockEditionPick; open: 
     <div className={cn("border-b border-border/70 last:border-b-0", touchesMe && "bg-primary/10")}>
       <button type="button" onClick={onToggle} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left">
         <span className="dn-num w-8 shrink-0 text-center text-2xl text-primary">{p.overall}</span>
-        {p.team.logo ? <img src={p.team.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0 object-contain" /> : <span className="w-7 shrink-0 text-center text-[10px] font-bold text-muted-foreground">{p.team.code}</span>}
+        {p.team.logo ? <img decoding="async" src={p.team.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0 object-contain" /> : <span className="w-7 shrink-0 text-center text-[10px] font-bold text-muted-foreground">{p.team.code}</span>}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-bold">{p.prospect.name} <span className="font-normal text-muted-foreground">{p.prospect.pos}</span></span>
           <span className="block truncate text-[11px] text-muted-foreground">{p.team.name} · {p.prospect.school}{touchesMe ? " · touches your roster" : ""}</span>
@@ -357,7 +357,7 @@ function HaulsTab({ hub }: { hub: ScoutingHub }) {
       {hauls.map((t) => (
         <div key={t.code} className="rounded-2xl border border-border bg-surface p-3">
           <div className="flex items-center gap-2.5">
-            {t.logo ? <img src={t.logo} alt="" loading="lazy" className="h-9 w-9 shrink-0 object-contain" /> : null}
+            {t.logo ? <img decoding="async" src={t.logo} alt="" loading="lazy" className="h-9 w-9 shrink-0 object-contain" /> : null}
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{t.name}</span><span className="block text-[11px] text-muted-foreground">{t.line}</span></span>
             <GradeBadge grade={t.grade} className="h-9 w-9 text-2xl" />
           </div>

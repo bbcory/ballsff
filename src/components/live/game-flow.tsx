@@ -10,7 +10,7 @@ type Side = { code: string; name: string; logo: string };
 
 
 function Logo({ side, className = "size-7" }: { side: Side; className?: string }) {
-  return side.logo ? <img src={side.logo} alt={side.code} className={`${className} shrink-0 object-contain`} /> : <span className="font-display text-[12px] uppercase">{side.code}</span>;
+  return side.logo ? <img loading="lazy" decoding="async" src={side.logo} alt={side.code} className={`${className} shrink-0 object-contain`} /> : <span className="font-display text-[12px] uppercase">{side.code}</span>;
 }
 
 function mmss(seconds: number) {

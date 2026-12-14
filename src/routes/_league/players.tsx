@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { timeSave } from '@/lib/speed-marks';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, RefreshCw, Search, Star, SlidersHorizontal, TrendingUp, ArrowUp, ArrowDown, Clock3, Lock, Users, X } from 'lucide-react';
@@ -103,7 +104,10 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     queryFn: () => { if (!leagueId) throw new Error('Choose a league'); return marketFn({ data: { leagueId } }); } });
   const refresh = useMutation({ mutationFn: () => { if (!leagueId) throw new Error('Choose a league'); return refreshPlayerFeed({ data: { leagueId } }); },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['engine', 'pool'] }), onError: () => toast.error('Could not refresh players.') });
+  // The star flips the moment it is tapped (kept here, on this screen only, until the server's list is back).
+  const [starOverride, setStarOverride] = useState<Record<string, boolean>>({});
   const watchedIds = new Set((watch.data?.watchlist ?? []).map(w => w.playerId));
+  for (const [id, on] of Object.entries(starOverride)) { if (on) watchedIds.add(id); else watchedIds.delete(id); }
   const ownership = market.data?.players ?? {};
   const all = useMemo(() => {
     const base = pool.data?.players ?? [];
@@ -153,8 +157,13 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
   }
   async function toggleWatch(id: string) {
     if (!leagueId) return;
-    try { await watchFn({ data: { leagueId, playerId: id } }); haptic('light'); await qc.invalidateQueries({ queryKey: ['engine', 'watchlist', leagueId] }); }
-    catch { toast.error('Could not update your watchlist.'); }
+    const want = !watchedIds.has(id);
+    const clear = () => setStarOverride((cur) => { const next = { ...cur }; delete next[id]; return next; });
+    setStarOverride((cur) => ({ ...cur, [id]: want }));
+    haptic('light');
+    try { await timeSave('Watchlist star', watchFn({ data: { leagueId, playerId: id } })); await qc.invalidateQueries({ queryKey: ['engine', 'watchlist', leagueId] }); }
+    catch { toast.error('Could not update your watchlist. The star was put back.'); }
+    finally { clear(); }
   }
   async function addPlayer(playerId: string, playerName: string) {
     const teamId = bundle.data?.myTeamId;
@@ -182,7 +191,7 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     <div className="flex items-center gap-3 border-b border-border/50 py-2.5 last:border-0">
       <button type="button" onClick={() => openPlayer(p.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <span data-headshot className={`relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-surface-2 ${POS_RING[p.position] ?? 'border-border'}`}>
-          {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className={`h-full w-full object-cover ${done ? 'opacity-60 grayscale' : ''}`} /> : <span className="text-[10px] font-bold text-muted-foreground">{p.position === 'DEF' ? (p.nflTeam || 'DEF') : p.position}</span>}
+          {p.headshot ? <img decoding="async" src={p.headshot} alt="" loading="lazy" className={`h-full w-full object-cover ${done ? 'opacity-60 grayscale' : ''}`} /> : <span className="text-[10px] font-bold text-muted-foreground">{p.position === 'DEF' ? (p.nflTeam || 'DEF') : p.position}</span>}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
@@ -237,7 +246,7 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     return <div key={p.id} className="flex items-center gap-2 border-b border-border/60 py-1.5 last:border-0">
       <Button variant="ghost" onClick={() => openPlayer(p.id)} className="h-auto min-w-0 flex-1 justify-start gap-2 whitespace-normal p-0 text-left hover:bg-transparent">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
-          {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="text-[9px] text-muted-foreground">{p.position}</span>}
+          {p.headshot ? <img decoding="async" src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="text-[9px] text-muted-foreground">{p.position}</span>}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">

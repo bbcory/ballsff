@@ -375,7 +375,7 @@ export function BoxScoreShare({ sport, competition = "", game, linescore, tables
         <Button type="button" size="sm" variant={story ? "default" : "outline"} onClick={() => setStory(true)}>Story 9:16</Button>
       </div>
       <div className={`mx-auto mt-4 w-full overflow-hidden rounded-md border border-border bg-card shadow-[var(--shadow-card)] ${story ? "aspect-[9/16] max-w-[17rem]" : "aspect-square max-w-md"}`}>
-        {busy ? <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Building graphic…</div> : url ? <img src={url} alt="Share graphic preview" className="h-full w-full object-contain" /> : null}
+        {busy ? <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Building graphic…</div> : url ? <img decoding="async" src={url} alt="Share graphic preview" className="h-full w-full object-contain" /> : null}
       </div>
       <div className="mx-auto mt-4 grid w-full max-w-md grid-cols-2 gap-2">
         <Button type="button" variant="outline" disabled={!blob || busy} onClick={() => void save()}><Download />Save image</Button>

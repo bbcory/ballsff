@@ -18,9 +18,9 @@ export function FighterFace({ src, flag, size = 44, won, className = "" }: { src
       style={{ width: size, height: size }}
     >
       {!broken && src ? (
-        <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} className="h-full w-full object-cover object-top" />
+        <img decoding="async" src={src} alt="" loading="lazy" onError={() => setBroken(true)} className="h-full w-full object-cover object-top" />
       ) : flag ? (
-        <img src={flag} alt="" className="h-1/2 w-1/2 self-center object-contain" />
+        <img loading="lazy" decoding="async" src={flag} alt="" className="h-1/2 w-1/2 self-center object-contain" />
       ) : null}
     </span>
   );
@@ -86,7 +86,7 @@ function CardFighter({ f, align, state }: { f: UfcCardFighter; align: "left" | "
       <FighterFace src={f.headshot} flag={f.flag} size={46} won={state === "post" && f.winner} />
       <div className="min-w-0">
         <div className={`flex items-center gap-1 ${align === "right" ? "justify-end" : ""}`}>
-          {f.flag && <img src={f.flag} alt="" className="h-2.5 w-3.5 shrink-0 rounded-[2px] object-cover" />}
+          {f.flag && <img loading="lazy" decoding="async" src={f.flag} alt="" className="h-2.5 w-3.5 shrink-0 rounded-[2px] object-cover" />}
           <RankChip tag={f.rank} />
         </div>
         <p className="truncate text-[12px] font-semibold leading-tight">{f.short || f.name}</p>
@@ -380,7 +380,7 @@ export function UfcFightCenter({ gameId }: { gameId: string }) {
   const side = (f: typeof a, p: UfcFighter | null, align: "left" | "right") => (
     <Link to="/live/ufc/fighter/$id" params={{ id: f.id }} className={`flex min-w-0 flex-1 flex-col items-center gap-1 text-center ${fight.state === "post" && !f.winner ? "opacity-60" : ""}`}>
       <FighterFace src={f.headshot} flag={f.flag} size={76} won={fight.state === "post" && f.winner} />
-      <div className="flex items-center gap-1">{f.flag && <img src={f.flag} alt="" className="h-2.5 w-3.5 rounded-[2px] object-cover" />}<RankChip tag={f.rank} /></div>
+      <div className="flex items-center gap-1">{f.flag && <img loading="lazy" decoding="async" src={f.flag} alt="" className="h-2.5 w-3.5 rounded-[2px] object-cover" />}<RankChip tag={f.rank} /></div>
       <p className="w-full truncate font-display text-sm uppercase leading-tight">{f.name}</p>
       {p?.nickname && <p className="w-full truncate text-[10px] italic text-muted-foreground">"{p.nickname}"</p>}
       <div className={`flex items-center gap-1 ${align}`}><span className="text-[10px] tabular-nums text-muted-foreground">{f.record}</span><StreakChip streak={p?.streak ?? ""} /></div>
@@ -597,7 +597,7 @@ export function UfcFighterProfile({ id }: { id: string }) {
         <FighterFace src={f.headshot} flag={f.flag} size={92} won={Boolean(f.rank?.champion)} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1">
-            {f.flag && <img src={f.flag} alt="" className="h-3 w-4 rounded-[2px] object-cover" />}
+            {f.flag && <img loading="lazy" decoding="async" src={f.flag} alt="" className="h-3 w-4 rounded-[2px] object-cover" />}
             <RankChip tag={f.rank} />
             <StreakChip streak={f.streak} />
           </div>

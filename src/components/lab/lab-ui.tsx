@@ -210,7 +210,7 @@ export function PlayerLine({ p, right, sub, onRemove }: { p: LabPlayer; right?: 
   return (
     <div className="flex min-h-12 items-center gap-2 py-1.5">
       <button type="button" onClick={() => open(p.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-        {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[10px] font-bold">{p.pos}</span>}
+        {p.headshot ? <img decoding="async" src={p.headshot} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[10px] font-bold">{p.pos}</span>}
         <span className="min-w-0">
           <span className="flex items-center gap-1.5"><span className="truncate text-sm font-semibold">{p.name}</span><InjuryTag injury={p.injury} /></span>
           <span className="block truncate text-[11px] text-muted-foreground">{sub ?? `${p.pos} · ${p.team || "FA"}${p.opp ? ` · vs ${p.opp}` : " · bye"}`}</span>

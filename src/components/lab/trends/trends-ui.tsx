@@ -14,7 +14,7 @@ export { POSITIONS };
 
 export function Avatar({ p, size = 40 }: { p: LabPlayer; size?: number }) {
   return p.headshot
-    ? <img src={p.headshot} alt="" style={{ width: size, height: size }} className="shrink-0 rounded-full bg-surface-2 object-cover" />
+    ? <img loading="lazy" decoding="async" src={p.headshot} alt="" style={{ width: size, height: size }} className="shrink-0 rounded-full bg-surface-2 object-cover" />
     : <span style={{ width: size, height: size }} className="flex shrink-0 items-center justify-center rounded-full bg-surface-2 text-[10px] font-bold">{p.pos}</span>;
 }
 

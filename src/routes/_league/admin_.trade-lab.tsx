@@ -616,7 +616,7 @@ function UpdateValues({ onDone }: { onDone: () => void }) {
 function Head({ asset, size }: { asset: LabAsset; size: number }) {
   const style = { width: size, height: size };
   return asset.headshot
-    ? <img src={asset.headshot} alt="" loading="lazy" style={style} className="shrink-0 rounded-full border-2 border-surface-1 bg-surface-3 object-cover" />
+    ? <img decoding="async" src={asset.headshot} alt="" loading="lazy" style={style} className="shrink-0 rounded-full border-2 border-surface-1 bg-surface-3 object-cover" />
     : <span style={style} className="flex shrink-0 items-center justify-center rounded-full border-2 border-surface-1 bg-surface-3 text-[9px] font-bold">{asset.kind === "pick" ? "PK" : asset.position}</span>;
 }
 

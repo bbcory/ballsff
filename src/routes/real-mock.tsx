@@ -131,7 +131,7 @@ function RealMockPage() {
               </div>
             ) : onClock ? (
               <div className="flex items-center gap-2">
-                {onClock.team.logo ? <img src={onClock.team.logo} alt="" className="h-8 w-8 object-contain" /> : null}
+                {onClock.team.logo ? <img loading="lazy" decoding="async" src={onClock.team.logo} alt="" className="h-8 w-8 object-contain" /> : null}
                 <div className="min-w-0 flex-1">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-primary">{myTurn ? "You're on the clock" : "On the clock"}</p>
                   <p className="truncate text-[14px] font-bold">Round {onClock.round}, pick {onClock.pick} (#{onClock.overall}) · {onClock.team.name}</p>
@@ -164,7 +164,7 @@ function RealMockPage() {
             {[...picks].reverse().map((p) => (
               <div key={p.overall} className={`flex items-center gap-2 px-3 py-2 ${p.byUser ? "bg-primary/10" : ""}`}>
                 <span className="num w-10 text-[11px] font-bold text-muted-foreground">{p.round}.{p.pick}</span>
-                {p.team.logo ? <img src={p.team.logo} alt="" className="h-5 w-5 object-contain" /> : null}
+                {p.team.logo ? <img loading="lazy" decoding="async" src={p.team.logo} alt="" className="h-5 w-5 object-contain" /> : null}
                 <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold">{p.prospect.name}</span><span className="block truncate text-[11px] text-muted-foreground">{p.prospect.position}{p.prospect.school ? ` · ${p.prospect.school}` : ""} · board #{p.prospect.rank}</span></span>
                 <span className="text-[11px] text-muted-foreground">{p.team.code}</span>
               </div>

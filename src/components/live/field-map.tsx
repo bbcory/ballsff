@@ -251,7 +251,7 @@ export function MicroFootballField({
         className={cn("absolute top-[10px] flex size-[22px] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full border-2 border-background bg-surface shadow-md ring-1 ring-foreground/20", MOVE)}
         style={{ left: `${x(ball)}%`, borderColor: color || undefined }}
       >
-        {logo ? <img src={logo} alt="" className="size-[16px] object-contain" /> : <span className="text-[7px] font-bold text-foreground">{code}</span>}
+        {logo ? <img loading="lazy" decoding="async" src={logo} alt="" className="size-[16px] object-contain" /> : <span className="text-[7px] font-bold text-foreground">{code}</span>}
       </span>
     </div>
   );

@@ -299,7 +299,7 @@ function DraftStage({ leagueId, isCommish, state, teamName }: { leagueId: string
         <div className="text-xs text-muted-foreground">is on the clock{!canPick ? " · you're watching live" : ""}</div>
         {last && (
           <div className="mt-3 flex items-center gap-3 rounded-xl border border-border bg-background/60 p-2">
-            {last.player.headshot ? <img src={last.player.headshot} alt="" className="size-11 rounded-full bg-muted object-cover" /> : <div className="size-11 rounded-full bg-muted" />}
+            {last.player.headshot ? <img loading="lazy" decoding="async" src={last.player.headshot} alt="" className="size-11 rounded-full bg-muted object-cover" /> : <div className="size-11 rounded-full bg-muted" />}
             <div className="min-w-0">
               <div className="text-[11px] font-semibold uppercase text-muted-foreground">Pick {last.pickNo} · {teamName(last.teamId)}</div>
               <div className="truncate text-sm font-bold">{last.player.name} <span className="font-normal text-muted-foreground">{last.player.position}</span></div>

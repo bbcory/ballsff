@@ -74,8 +74,8 @@ export function PlayerRecentGames({
           <li key={g.id}>
             <Link to="/live/$gameId" params={{ gameId: g.id }} search={{ sport, date: undefined }} className="flex gap-3 py-3">
               <span className="relative h-12 w-12 shrink-0">
-                {headshot ? <img src={headshot} alt="" loading="lazy" className="h-12 w-12 rounded-full bg-surface-2 object-cover" /> : <span className="block h-12 w-12 rounded-full bg-surface-2" />}
-                {teamLogo && <img src={teamLogo} alt={teamCode} loading="lazy" className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full border border-background bg-surface object-contain p-[1px]" />}
+                {headshot ? <img decoding="async" src={headshot} alt="" loading="lazy" className="h-12 w-12 rounded-full bg-surface-2 object-cover" /> : <span className="block h-12 w-12 rounded-full bg-surface-2" />}
+                {teamLogo && <img decoding="async" src={teamLogo} alt={teamCode} loading="lazy" className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full border border-background bg-surface object-contain p-[1px]" />}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
@@ -92,7 +92,7 @@ export function PlayerRecentGames({
                 </span>
                 <span className="mt-1 flex items-center gap-1.5 text-[12px] text-muted-foreground">
                   {when(g.date)} {g.home ? "vs" : "@"} {g.opp}
-                  {g.oppLogo && <img src={g.oppLogo} alt="" loading="lazy" className="h-4 w-4 object-contain" />}
+                  {g.oppLogo && <img decoding="async" src={g.oppLogo} alt="" loading="lazy" className="h-4 w-4 object-contain" />}
                   {g.result && <span className={`font-bold ${g.result === "W" ? "text-success" : g.result === "L" ? "text-destructive" : ""}`}>{g.result}</span>}
                   {g.score && <span className="tabular-nums">{g.score}</span>}
                 </span>

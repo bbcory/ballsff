@@ -137,7 +137,7 @@ function OnboardingFlow({ onDone }: { onDone: () => void }) {
                 return (
                   <button key={t.code} type="button" onClick={() => toggleTeam(t.code)} aria-pressed={on}
                     className={cn("flex h-[72px] flex-col items-center justify-center gap-1 rounded-2xl border transition-colors", on ? "border-primary/60 bg-primary/12" : "border-border bg-surface-2/60")}>
-                    {t.logo ? <img src={t.logo} alt="" loading="lazy" className="h-7 w-7 object-contain" /> : null}
+                    {t.logo ? <img decoding="async" src={t.logo} alt="" loading="lazy" className="h-7 w-7 object-contain" /> : null}
                     <span className={cn("max-w-full truncate px-1 text-[11px] font-bold", bigList ? "" : "uppercase", on ? "text-primary" : "text-foreground")}>{bigList ? t.name : t.code}</span>
                   </button>
                 );

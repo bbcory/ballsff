@@ -173,7 +173,7 @@ function TeamProfilePage() {
             className="-mx-3 flex items-start gap-3 border-b border-border/70 px-4 py-3.5"
             style={teamColor ? { background: `linear-gradient(135deg, ${teamColor}55 0%, ${teamColor}14 55%, transparent 100%)` } : undefined}
           >
-            {profile.logo && <img src={profile.logo} alt="" className="h-16 w-16 shrink-0 object-contain drop-shadow" />}
+            {profile.logo && <img loading="lazy" decoding="async" src={profile.logo} alt="" className="h-16 w-16 shrink-0 object-contain drop-shadow" />}
             <div className="min-w-0 flex-1">
               {/* Full name, wrapping to two lines if needed (the follow buttons sit below now). */}
               <h2 className={`line-clamp-2 break-words font-display uppercase leading-[1.05] ${profile.name.length > 22 ? "text-xl" : "text-2xl"}`}>{profile.name}</h2>
@@ -242,7 +242,7 @@ function TeamProfilePage() {
                   <Link to="/live/$gameId" params={{ gameId: nextGame.id }} search={{ sport, date: easternDayOf(nextGame.date), ...(nextGame.competition ? { competition: nextGame.competition } : {}) }}
                     className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5 active:opacity-80">
                     <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Next</span>
-                    {nextGame.opponentLogo ? <img src={nextGame.opponentLogo} alt="" className="h-8 w-8 shrink-0 object-contain" /> : null}
+                    {nextGame.opponentLogo ? <img loading="lazy" decoding="async" src={nextGame.opponentLogo} alt="" className="h-8 w-8 shrink-0 object-contain" /> : null}
                     <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{nextGame.home ? "vs" : "@"} {nextGame.opponent || nextGame.opponentCode}</span>
                     <span className="shrink-0 text-right text-[11px] text-muted-foreground">
                       {nextGame.date ? new Date(nextGame.date).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "TBD"}
@@ -390,7 +390,7 @@ function TeamProfilePage() {
                               {p.jersey}
                             </span>
                             {p.headshot ? (
-                              <img src={p.headshot} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                              <img decoding="async" src={p.headshot} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-full object-cover" />
                             ) : (
                               <span className="h-9 w-9 shrink-0 rounded-full bg-surface-2" />
                             )}
@@ -472,7 +472,7 @@ function TeamProfilePage() {
                           </span>
                           <span className="w-4 shrink-0 text-[10px] text-muted-foreground">{g.home ? "vs" : "@"}</span>
                           {g.opponentLogo && (
-                             <img src={g.opponentLogo} alt="" loading="lazy" className="h-7 w-7 shrink-0 object-contain" />
+                             <img decoding="async" src={g.opponentLogo} alt="" loading="lazy" className="h-7 w-7 shrink-0 object-contain" />
                           )}
                           <span className="min-w-0 flex-1 truncate text-[13px]">
                             {g.opponentCode || g.opponent}

@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { binderQuery, packStoreQuery } from "@/lib/packs-queries";
+import { hasSavedSignIn } from "@/lib/profile-cache";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, HelpCircle } from "lucide-react";
@@ -39,6 +41,18 @@ export const Route = createFileRoute("/cards")({
     view: (VIEWS as readonly string[]).includes(String(search["view"])) ? (search["view"] as View) : ("packs" as const),
     u: typeof search["u"] === "string" && UUID.test(search["u"]) ? (search["u"] as string) : undefined,
   }),
+  // Start the opened view's main read when the link is touched (signed-in views only when a sign-in is saved).
+  loaderDeps: ({ search }) => ({ view: search.view, u: search.u }),
+  loader: ({ context, deps }) => {
+    if (typeof window === "undefined") return;
+    const qc = context.queryClient;
+    if (deps.u) { void qc.prefetchQuery(publicLockerQuery(deps.u)); return; }
+    if (deps.view === "drops" || deps.view === "home") void qc.prefetchQuery(dropsQuery());
+    if (!hasSavedSignIn()) return;
+    if (deps.view === "packs") void qc.prefetchQuery(packStoreQuery());
+    else if (deps.view === "binder") void qc.prefetchQuery(binderQuery());
+    else if (deps.view === "locker" || deps.view === "players" || deps.view === "home") void qc.prefetchQuery(myLockerQuery());
+  },
   head: () => ({
     meta: [
       { title: `Cards · Packs, Binder and Trades | ${APP_NAME}` },

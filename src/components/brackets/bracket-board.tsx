@@ -85,7 +85,7 @@ function TeamRow({ team, state, picked, disabled, onClick, note, eliminated }: {
     <button type="button" disabled={disabled} onClick={onClick}
       className={`flex w-full items-center gap-1.5 px-2 py-1.5 text-left disabled:cursor-default ${tone} ${eliminated ? "opacity-40" : ""}`}>
       <span className="num w-4 shrink-0 text-[10px] font-bold text-muted-foreground">{team?.seed ?? ""}</span>
-      {team?.logo ? <img src={team.logo} alt="" className="h-4 w-4 shrink-0 object-contain" loading="lazy" /> : <span className="h-4 w-4 shrink-0" />}
+      {team?.logo ? <img decoding="async" src={team.logo} alt="" className="h-4 w-4 shrink-0 object-contain" loading="lazy" /> : <span className="h-4 w-4 shrink-0" />}
       <span className={`min-w-0 flex-1 truncate text-[12px] ${picked ? "font-bold" : team ? "font-medium" : "italic text-muted-foreground"} ${state === "wrong" ? "line-through" : ""}`}>
         {team ? team.name : "—"}
       </span>

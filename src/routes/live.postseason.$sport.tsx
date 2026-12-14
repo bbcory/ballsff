@@ -42,7 +42,7 @@ function TeamLine({ team, game }: { team: PostseasonGame["home"]; game: Postseas
   return (
     <div className="flex min-w-0 items-center gap-1.5">
       {team.logo ? (
-        <img src={team.logo} alt="" loading="lazy" className="size-4 shrink-0 object-contain" />
+        <img decoding="async" src={team.logo} alt="" loading="lazy" className="size-4 shrink-0 object-contain" />
       ) : (
         <span className="size-4 shrink-0 rounded-full bg-muted" />
       )}

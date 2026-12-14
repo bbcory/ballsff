@@ -1,4 +1,6 @@
 import { notPlaying } from "@/lib/injury-status";
+import { retrySafeSave, saveRetryDelay } from "@/lib/save-retry";
+import { speedOn } from "@/lib/speed-switches";
 import { useTapTiming } from "@/lib/perf-client";
 import { nflSlotAccepts, nflSlotBreadth } from "@/lib/nfl-slots";
 import { weekList, weekName } from "@/lib/week-label";
@@ -346,8 +348,23 @@ function MyTeamPage() {
   }, [data]);
   const playerById = useMemo(() => new Map(roster.map((player) => [player.id, player])), [roster]);
 
+  const quickSaves = speedOn("quickSaves");
   const save = useMutation({
     meta: { speedLabel: "Lineup save" },
+    // A save that never reached the server (signal dropped) is sent again by itself, twice at most.
+    // Safe to repeat: it writes the whole lineup. A save the server refused is never retried.
+    retry: retrySafeSave,
+    retryDelay: saveRetryDelay,
+    // Quick saves (speed switch): the lineup counts as saved the moment Save is tapped, so the bar
+    // goes away at once. If the server then says no, onError puts the unsaved changes back.
+    onMutate: () => {
+      const before = lastOriginal.current;
+      if (!quickSaves) return { before, quick: false };
+      const sent = { key: viewKey, slots: { ...draft } };
+      lastOriginal.current = sent;
+      setSaved({ ...sent, until: Date.now() + 60_000 });
+      return { before, quick: true };
+    },
     mutationFn: async () => {
       // Exactly what was sent, and for which screen: a move made while the save is in flight is NOT part of it and
       // stays unsaved (it used to be counted as saved and then quietly dropped).
@@ -373,7 +390,18 @@ function MyTeamPage() {
       }
       void invalidateLineup(qc, activeLeagueId);
     },
-    onError: (e: Error) => toast.error(e.message || "Your lineup didn't save. Try again."),
+    onError: (e: Error, _v, ctx) => {
+      if (ctx?.quick) {
+        // Roll back: the screen compares against the lineup from before the tap again, so every
+        // move made is still there and shows as unsaved.
+        if (ctx.before && ctx.before.key === viewKey) lastOriginal.current = ctx.before;
+        setSaved(null);
+        haptic("warning");
+        toast.error(`${e.message || "Your lineup didn't save."} Your changes are still here: tap Save to try again.`, { duration: 8000 });
+        return;
+      }
+      toast.error(e.message || "Your lineup didn't save. Try again.");
+    },
   });
 
   const fillWeekFn = useServerFn(startActiveHoopsWeekFn);

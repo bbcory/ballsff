@@ -303,10 +303,10 @@ export function GamePager({
                 >
                   <span className="flex items-center justify-between gap-1 text-[10px] font-semibold tabular-nums">
                     <span className="flex min-w-0 items-center gap-1">
-                      {slateGame.away.logo ? <img src={slateGame.away.logo} alt="" className="size-3 shrink-0 object-contain" /> : null}
+                      {slateGame.away.logo ? <img loading="lazy" decoding="async" src={slateGame.away.logo} alt="" className="size-3 shrink-0 object-contain" /> : null}
                       <span>{slateGame.away.code}</span>
                       <span className="text-muted-foreground">{sport === "ufc" ? "vs" : "@"}</span>
-                      {slateGame.home.logo ? <img src={slateGame.home.logo} alt="" className="size-3 shrink-0 object-contain" /> : null}
+                      {slateGame.home.logo ? <img loading="lazy" decoding="async" src={slateGame.home.logo} alt="" className="size-3 shrink-0 object-contain" /> : null}
                       <span>{slateGame.home.code}</span>
                     </span>
                     {live && <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-destructive" />}
@@ -315,9 +315,9 @@ export function GamePager({
                     <span className="truncate font-medium">{gameStatus(slateGame, sport)}</span>
                     {slateGame.status !== "pre" && sport !== "ufc" && (
                       <span className="flex shrink-0 items-center gap-1 font-semibold tabular-nums">
-                        {slateGame.away.logo ? <img src={slateGame.away.logo} alt="" className="size-3 object-contain" /> : null}
+                        {slateGame.away.logo ? <img loading="lazy" decoding="async" src={slateGame.away.logo} alt="" className="size-3 object-contain" /> : null}
                         {slateGame.away.score}–{slateGame.home.score}
-                        {slateGame.home.logo ? <img src={slateGame.home.logo} alt="" className="size-3 object-contain" /> : null}
+                        {slateGame.home.logo ? <img loading="lazy" decoding="async" src={slateGame.home.logo} alt="" className="size-3 object-contain" /> : null}
                       </span>
                     )}
                   </span>

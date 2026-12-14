@@ -166,7 +166,7 @@ function Row({ r, n, overall, showOverall, onUp, onDown, onRemove }: { r: NbaBoa
   return (
     <div className="flex items-center gap-2 px-2 py-1.5">
       <span className="w-7 text-center text-sm font-bold tabular-nums">{n}</span>
-      <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-surface-2">{r.headshot && <img src={r.headshot} alt="" className="h-full w-full object-cover" loading="lazy" />}</div>
+      <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-surface-2">{r.headshot && <img decoding="async" src={r.headshot} alt="" className="h-full w-full object-cover" loading="lazy" />}</div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 truncate text-sm font-semibold">{r.name}{inj && <span className="rounded bg-destructive/15 px-1 text-[10px] font-bold text-destructive">{/out/i.test(inj) ? "O" : /quest/i.test(inj) ? "Q" : /doubt/i.test(inj) ? "D" : "DTD"}</span>}</div>
         <div className="truncate text-[11px] text-muted-foreground">

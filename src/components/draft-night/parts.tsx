@@ -29,14 +29,14 @@ export function DraftScene({ scene, title, subtitle, fallback, children }: { sce
 export function TeamLogo({ team, className }: { team: DraftTeam | undefined; className?: string }) {
   const src = team?.logoDark ?? team?.logo ?? null;
   if (!src) return <span className={cn("grid shrink-0 place-items-center rounded-full bg-surface-2 text-[10px] font-bold text-muted-foreground", className)}>{team?.abbr ?? ""}</span>;
-  return <img src={src} alt="" loading="lazy" className={cn("shrink-0 object-contain", className)} />;
+  return <img decoding="async" src={src} alt="" loading="lazy" className={cn("shrink-0 object-contain", className)} />;
 }
 
 export function Headshot({ src, name, className }: { src: string | null; name: string; className?: string }) {
   const [bad, setBad] = useState(false);
   const initials = name.split(" ").map((w) => w[0]).slice(0, 2).join("");
   if (!src || bad) return <span className={cn("grid shrink-0 place-items-center rounded-full bg-surface-2 font-display text-muted-foreground", className)}>{initials}</span>;
-  return <img src={src} alt="" loading="lazy" onError={() => setBad(true)} className={cn("shrink-0 rounded-full bg-surface-2 object-cover object-top", className)} />;
+  return <img decoding="async" src={src} alt="" loading="lazy" onError={() => setBad(true)} className={cn("shrink-0 rounded-full bg-surface-2 object-cover object-top", className)} />;
 }
 
 export function StatePill({ state, label }: { state: DraftState; label: string }) {

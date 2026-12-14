@@ -9,6 +9,10 @@ import { useEffect } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { storedActiveLeagueId } from "@/lib/my-team-cache";
+import { speedOn } from "@/lib/speed-switches";
+import { tabsToWarm } from "@/lib/warm-tabs";
+
 /** Route ids from routeTree.gen.ts, most-used first. */
 const MAIN_SCREENS = [
   "/live/",
@@ -36,7 +40,12 @@ const MAIN_SCREENS = [
   "/live/event/$sport/$eventId",
 ] as const;
 
+/** Remembered for the life of the app: "leagueId|tab" → when its data was last fetched ahead. */
+const warmedTabs: Record<string, number> = {};
+
 type ChunkRouter = {
+  preloadRoute?: (opts: { to: string }) => Promise<unknown>;
+  subscribe?: (event: "onResolved", fn: () => void) => () => void;
   routesById: Record<string, { options?: { component?: { preload?: () => Promise<unknown> } } } | undefined>;
   loadRouteChunk?: (route: unknown) => Promise<unknown>;
 };
@@ -83,9 +92,34 @@ export function WarmScreens() {
         quiet = qc.isFetching() === 0 ? quiet + 1 : 0;
       }
     };
-    const start = window.setTimeout(() => void settled().then(whenIdle).then(run), 1_500);
+    // Data for the other bottom tabs (speed switch "warmTabs"): after the screen on show has
+    // settled, run each tab's own loader, one at a time. The loader asks for exactly what the tab
+    // asks for when opened, so the first tap finds its data already there. Runs before the code
+    // warm-up above for those tabs' sake, and again after each screen change (rate-limited).
+    let warming = false;
+    const warmTabData = async () => {
+      if (cancelled || warming || !speedOn("warmTabs") || typeof router.preloadRoute !== "function") return;
+      warming = true;
+      try {
+        await settled();
+        const net = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+        const leagueId = storedActiveLeagueId();
+        for (const tab of tabsToWarm({ path: location.pathname, leagueId, net, done: warmedTabs, now: Date.now() })) {
+          if (cancelled || document.visibilityState === "hidden") return;
+          warmedTabs[`${leagueId}|${tab}`] = Date.now();
+          try { await router.preloadRoute({ to: tab }); } catch { /* that tab just loads on tap, as before */ }
+          await settled();
+          await whenIdle();
+        }
+      } finally {
+        warming = false;
+      }
+    };
+    const stopNav = router.subscribe?.("onResolved", () => { void warmTabData(); });
+    const start = window.setTimeout(() => void warmTabData().then(settled).then(whenIdle).then(run), 1_500);
     return () => {
       cancelled = true;
+      stopNav?.();
       window.clearTimeout(start);
     };
   }, [router, qc]);

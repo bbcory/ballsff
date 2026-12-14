@@ -169,7 +169,7 @@ function FeedbackCard({ row: r, name, open, onToggle, onUpdate }: {
           <p className="text-[11px] text-muted-foreground">
             {[r.metadata?.["device"], r.metadata?.["screen"], r.metadata?.["route"]].filter(Boolean).join(" · ") || "No device info"}
           </p>
-          {shot && <a href={shot} target="_blank" rel="noreferrer"><img src={shot} alt="Screenshot" className="max-h-80 rounded-lg border border-border" /></a>}
+          {shot && <a href={shot} target="_blank" rel="noreferrer"><img loading="lazy" decoding="async" src={shot} alt="Screenshot" className="max-h-80 rounded-lg border border-border" /></a>}
           <div className="flex flex-wrap gap-2">
             <select value={r.status} onChange={(e) => { onUpdate({ status: e.target.value }); if (e.target.value === "resolved") void notifyFeedbackResolved({ data: { id: r.id } }); }} className="rounded-md border border-border bg-surface-2 px-2 py-1 text-sm">
               {FEEDBACK_STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}

@@ -117,7 +117,7 @@ export function PullToRefresh({
         style={{ transform: `translateY(${pull - 44}px)`, opacity: Math.min(1, pull / 24), transition: pull === 0 ? "transform .25s ease, opacity .2s ease" : "none" }}
       >
         <span className={cn("bb-ptr-mark flex h-10 w-10 items-center justify-center rounded-full", busy && "bb-ptr-busy")} style={{ transform: busy ? undefined : `rotate(${progress * 300}deg) scale(${0.7 + progress * 0.3})` }}>
-          <img src={BRAND_MARK} alt="" width={40} height={40} className="block rounded-full" draggable={false} />
+          <img loading="lazy" decoding="async" src={BRAND_MARK} alt="" width={40} height={40} className="block rounded-full" draggable={false} />
         </span>
       </div>
       <div style={{ transform: pull ? `translateY(${pull}px)` : undefined, transition: pull === 0 ? "transform .25s ease" : "none" }}>{children}</div>

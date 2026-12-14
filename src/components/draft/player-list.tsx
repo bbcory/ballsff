@@ -134,7 +134,7 @@ export function PlayerCard({
       {/* Left: who he is (wraps freely; never moves the buttons). */}
       <div className="flex shrink-0 flex-col items-center gap-1">
         {player.headshot ? (
-          <img
+          <img decoding="async"
             src={player.headshot}
             alt=""
             loading="lazy"

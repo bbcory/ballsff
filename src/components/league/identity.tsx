@@ -31,7 +31,7 @@ export function UserAvatar({ name, path, size = 36, className = "" }: AvatarProp
       className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2 font-bold text-muted-foreground ${className}`}
     >
       {url && !failed ? (
-        <img src={url} alt={name} className="h-full w-full object-cover" loading="lazy" onError={() => setFailed(true)} />
+        <img decoding="async" src={url} alt={name} className="h-full w-full object-cover" loading="lazy" onError={() => setFailed(true)} />
       ) : (
         initialsOf(name)
       )}
@@ -53,7 +53,7 @@ export function TeamLogo({ name, path, size = 36, className = "" }: AvatarProps)
       className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-surface-2 font-bold uppercase text-muted-foreground ${className}`}
     >
       {src && !failed ? (
-        <img src={src} alt={name} className="h-full w-full object-cover" loading="lazy" onError={() => setFailed(true)} />
+        <img decoding="async" src={src} alt={name} className="h-full w-full object-cover" loading="lazy" onError={() => setFailed(true)} />
       ) : (
         initialsOf(name)
       )}

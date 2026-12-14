@@ -87,7 +87,7 @@ function Daily({ sport, mode, longs }: { sport: LabDailySport; mode: BreakoutMod
         const pl = p.player as LabDailyPlayer;
         return (
           <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: pl.id }} search={{ date: undefined }} className="flex items-center gap-2">
-            {pl.headshot ? <img src={pl.headshot} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="h-9 w-9 shrink-0 rounded-full bg-surface-2" />}
+            {pl.headshot ? <img decoding="async" src={pl.headshot} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="h-9 w-9 shrink-0 rounded-full bg-surface-2" />}
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-semibold">{pl.name}</span>
               <span className="block truncate text-[11px] text-muted-foreground">{[pl.pos.join("/"), pl.team, pl.rostered !== null ? `${Math.round(pl.rostered)}% rostered` : null].filter(Boolean).join(" · ")}</span>

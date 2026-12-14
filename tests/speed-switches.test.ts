@@ -3,7 +3,7 @@ import { cleanModes, DEFAULT_MODES, parseDeviceCopy, SPEED_SWITCH_NAMES, speedOn
 
 describe("speed switches", () => {
   it("start admin-only (the app worker starts off)", () => {
-    expect(DEFAULT_MODES).toEqual({ keepScreens: "admin", fastSignIn: "admin", lateStartup: "admin", appCache: "admin" });
+    expect(DEFAULT_MODES).toEqual({ keepScreens: "admin", fastSignIn: "admin", lateStartup: "admin", appCache: "admin", warmTabs: "admin", quickSaves: "admin", fastLive: "admin" });
   });
   it("off is off for everyone, admin only for the admin, everyone for all", () => {
     expect([switchOn("off", true), switchOn("admin", true), switchOn("admin", false), switchOn("everyone", false)]).toEqual([false, true, false, true]);

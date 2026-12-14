@@ -186,7 +186,7 @@ function Picker({ sport, competition, kind, value, onChange, placeholder, disabl
     return (
       <div className="flex h-10 min-w-0 items-center gap-1.5 rounded-md border border-primary/50 bg-primary/8 px-2">
         <span className={`flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden bg-surface-2 ${kind === "player" ? "rounded-full" : "rounded"}`}>
-          {value.image ? <img src={value.image} alt="" className="h-full w-full object-contain" /> : <User className="h-3.5 w-3.5" />}
+          {value.image ? <img loading="lazy" decoding="async" src={value.image} alt="" className="h-full w-full object-contain" /> : <User className="h-3.5 w-3.5" />}
         </span>
         <span className="min-w-0 flex-1 truncate text-xs font-semibold">{value.name}</span>
         <button type="button" aria-label="Clear" onClick={() => { onChange(null); setText(""); }}><X className="h-3.5 w-3.5 text-muted-foreground" /></button>
@@ -207,7 +207,7 @@ function Picker({ sport, competition, kind, value, onChange, placeholder, disabl
             <button key={`${h.sport}${h.id}`} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange(h); setOpen(false); }}
               className="flex w-full items-center gap-2 border-b border-border/60 px-2.5 py-2 text-left last:border-b-0 active:bg-surface-2">
               <span className={`flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden bg-surface-2 ${kind === "player" ? "rounded-full" : "rounded"}`}>
-                {h.image ? <img src={h.image} alt="" loading="lazy" className="h-full w-full object-contain" /> : <User className="h-4 w-4" />}
+                {h.image ? <img decoding="async" src={h.image} alt="" loading="lazy" className="h-full w-full object-contain" /> : <User className="h-4 w-4" />}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-semibold">{h.name}</span>

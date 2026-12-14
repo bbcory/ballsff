@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 export function LoadingMark({ size = 56, className }: { size?: number; className?: string }) {
   return (
     <span className={cn("bb-load-mark relative inline-flex shrink-0 items-center justify-center rounded-full", className)} style={{ width: size, height: size }}>
-      <img src={BRAND_MARK} alt="" width={size} height={size} className="relative block rounded-full" draggable={false} />
+      <img decoding="async" src={BRAND_MARK} alt="" width={size} height={size} className="relative block rounded-full" draggable={false} />
     </span>
   );
 }
@@ -100,7 +100,7 @@ export function SplashHandoff() {
   if (!premium || !fading) return null;
   return (
     <div aria-hidden className="bb-splash-handoff pointer-events-none fixed inset-0 z-[300] flex items-center justify-center" style={{ background: "#08080A" }}>
-      <img src={BRAND_MARK} alt="" width={112} height={112} className="rounded-full" />
+      <img decoding="async" src={BRAND_MARK} alt="" width={112} height={112} className="rounded-full" />
     </div>
   );
 }

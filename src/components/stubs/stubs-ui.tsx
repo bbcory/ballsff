@@ -68,7 +68,7 @@ export function SideChip({ side }: { side: Stub["side"] }) {
 }
 
 export function TeamMark({ logo, code, name, color, size = 36 }: { logo: string; code: string; name: string; color: string; size?: number }) {
-  if (logo) return <img src={logo} alt={name} loading="lazy" style={{ width: size, height: size }} className="shrink-0 object-contain" />;
+  if (logo) return <img decoding="async" src={logo} alt={name} loading="lazy" style={{ width: size, height: size }} className="shrink-0 object-contain" />;
   return (
     <span
       style={{ width: size, height: size, borderColor: color || undefined }}

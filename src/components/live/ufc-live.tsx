@@ -128,7 +128,7 @@ export function UfcLiveTracker({ fight }: { fight: UfcFight }) {
   });
 
   const face = (src: string) => src
-    ? <img src={src} alt="" className="h-6 w-6 shrink-0 rounded-full border border-border/70 bg-surface-2 object-cover object-top" />
+    ? <img loading="lazy" decoding="async" src={src} alt="" className="h-6 w-6 shrink-0 rounded-full border border-border/70 bg-surface-2 object-cover object-top" />
     : <span className="h-6 w-6 shrink-0 rounded-full bg-surface-2" />;
 
   return (

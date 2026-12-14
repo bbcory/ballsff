@@ -276,7 +276,7 @@ function Pair({ url, onClose, onReset }: { url: string; onClose: () => void; onR
   useEffect(() => { void import("qrcode").then((m) => m.default.toDataURL(url, { width: 360, margin: 1 })).then(setQr).catch(() => setQr(null)); }, [url]);
   return <Modal title="Show it on another device" onClose={onClose}>
     <p className="text-sm text-muted-foreground">Open this on the phone (or computer) you stream from. It shows only the on-air screen and follows this console. Phone: open it, then start your TikTok LIVE screen share.</p>
-    {qr && <img src={qr} alt="Scan to open the on-air screen" className="mx-auto mt-4 h-56 w-56 rounded-md bg-white p-2" />}
+    {qr && <img decoding="async" src={qr} alt="Scan to open the on-air screen" className="mx-auto mt-4 h-56 w-56 rounded-md bg-white p-2" />}
     <div className="mt-4 flex gap-2"><input readOnly value={url} className="h-10 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 font-mono text-xs" /><Button variant="outline" onClick={() => { void navigator.clipboard.writeText(url).then(() => toast.success("Link copied")); }}><Copy className="h-4 w-4" /></Button></div>
     <p className="mt-3 text-xs text-muted-foreground">Anyone with this link can watch your on-air screen (not control it). <button type="button" className="font-semibold text-dynasty" onClick={onReset}>Make a new link</button> to cut off old ones.</p>
   </Modal>;

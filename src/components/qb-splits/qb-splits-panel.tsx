@@ -100,7 +100,7 @@ function QbSearch({ open, onOpenChange, onPick }: { open: boolean; onOpenChange:
           {list.isLoading && <Loading label="Loading quarterbacks…" />}
           {hits.map((o) => (
             <button key={o.id} type="button" onClick={() => onPick(o.id)} className="flex w-full items-center gap-2 py-2 text-left">
-              {o.headshot ? <img src={o.headshot} alt="" loading="lazy" className="h-8 w-8 rounded-full bg-surface-2 object-cover" /> : <span className="h-8 w-8 rounded-full bg-surface-2" />}
+              {o.headshot ? <img decoding="async" src={o.headshot} alt="" loading="lazy" className="h-8 w-8 rounded-full bg-surface-2 object-cover" /> : <span className="h-8 w-8 rounded-full bg-surface-2" />}
               <span className="min-w-0 flex-1 truncate text-sm font-semibold">{o.name}</span>
               <span className="text-[11px] text-muted-foreground">{o.team || "FA"}</span>
             </button>
@@ -122,7 +122,7 @@ function FocusView({ view, c }: { view: QbSplitsView; c: QbChoice }) {
   return (
     <>
       <div className="flex items-center gap-2">
-        {c.headshot ? <img src={c.headshot} alt="" className="h-11 w-11 rounded-full bg-surface-2 object-cover" /> : <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-2 text-[10px] font-bold">QB</span>}
+        {c.headshot ? <img loading="lazy" decoding="async" src={c.headshot} alt="" className="h-11 w-11 rounded-full bg-surface-2 object-cover" /> : <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-2 text-[10px] font-bold">QB</span>}
         <div className="min-w-0">
           <p className="truncate font-display text-lg uppercase leading-tight">{name} with {c.qb.name}</p>
           <p className="truncate text-[11px] text-muted-foreground">{[status, c.injury ? `Listed ${c.injury}` : ""].filter(Boolean).join(" · ") || "Quarterback"}</p>
