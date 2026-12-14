@@ -29,6 +29,7 @@ import { DesignMode } from "@/components/design-mode";
 import { GetAppBanner } from "@/components/get-app-banner";
 import { StaleAppReload } from "@/components/stale-app-reload";
 import { AppWorker } from "@/components/app-worker";
+import { SpeedSwitchSync } from "@/components/speed-switch-sync";
 import { NavProgress, SplashHandoff } from "@/components/loading";
 import { PageTransition } from "@/components/page-transition";
 import { WarmScreens } from "@/components/warm-screens";
@@ -162,6 +163,7 @@ function RootComponent() {
         <LaunchPopup />
         <NotificationBanner />
         <AppWorker />
+        <SpeedSwitchSync />
         <NavProgress />
         <WarmScreens />
         <SplashHandoff />

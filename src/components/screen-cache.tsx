@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { clearPersisted, isPersistable, persistedOwner, restore, startPersisting } from "@/lib/persist-cache";
@@ -9,14 +9,18 @@ export function ScreenCache() {
   const { ready, user } = useAuth();
   const restoredFor = useRef<string | null>(null);
 
-  // Paint right away for the account that used this device last.
-  useEffect(() => {
+  // Paint right away for the account that used this device last. Done while this component first
+  // renders (it sits above every screen), so the copies are in place before any screen asks for data;
+  // as an effect it ran after the screens had already drawn once without them.
+  useState(() => {
+    if (typeof window === "undefined") return null;
     const owner = persistedOwner();
     if (owner) {
       restore(qc, owner);
       restoredFor.current = owner;
     }
-  }, [qc]);
+    return null;
+  });
 
   useEffect(() => {
     if (!ready) return;

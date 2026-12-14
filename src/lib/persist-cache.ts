@@ -2,11 +2,45 @@
  * Device copy of safe, slow-changing screens so they paint instantly on open
  * and refresh quietly behind it. Copies belong to one signed-in account and are
  * always restored as stale, so a fresh fetch runs every time.
+ *
+ * WHEN A COPY IS THROWN AWAY (Dec 14, 2026 speed pass, Phase 1)
+ * Before: every Publish wiped every copy (they were tied to the build), so after each Publish
+ * everyone opened to loading screens. Now, with the `keepScreens` speed switch on, a copy
+ * survives a Publish and is only dropped when its DATA SHAPE changed: each family of saved
+ * screens has a version number in SHAPE_VERSIONS below.
+ *
+ *   >>> If you change what a saved query returns (rename or remove a field, change a type),
+ *   >>> bump that family's number in SHAPE_VERSIONS. That is the whole rule.
+ *
+ * Adding a field needs no bump if the screen copes with it missing on an old copy.
+ * A missed bump is caught by the safety net: if a screen crashes while it is showing a saved copy,
+ * `recoverFromSavedCopy` drops the copies and the screen refetches (components/app-error.tsx).
+ * With the switch off, copies are tied to the build exactly as before.
  */
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
+import { speedOn } from "./speed-switches";
 
 export const PERSIST_KEY = "bb.screen-cache";
-export const PERSIST_VERSION = 1;
+/** The format of the saved blob itself (2 = entries carry their own build and shape version). */
+export const PERSIST_VERSION = 2;
+
+/**
+ * Data-shape version per saved family (longest matching key prefix wins; everything else is 1).
+ * Bump a number when that query's returned data changes shape.
+ */
+export const SHAPE_VERSIONS: Array<[string[], number]> = [
+  [["engine"], 1],
+  [["lab"], 1],
+  [["cards"], 1],
+];
+
+export function shapeVersion(key: QueryKey): number {
+  let best = -1, version = 1;
+  for (const [prefix, v] of SHAPE_VERSIONS) {
+    if (prefix.length > best && prefix.every((p, i) => key[i] === p)) { best = prefix.length; version = v; }
+  }
+  return version;
+}
 
 /**
  * The published build this copy came from (the app's script bundle path). Copies
@@ -23,6 +57,19 @@ export function currentBuild(): string {
   }
 }
 const BUILD = currentBuild();
+/** Fixed for the launch: the `keepScreens` speed switch as this phone last heard it. */
+const KEEP = speedOn("keepScreens");
+
+/** Is this saved copy safe to show to the code that is running now? */
+export function copyFits(e: { key: QueryKey; s?: number; b?: string }, opts: { keep: boolean; build: string } = { keep: KEEP, build: BUILD }): boolean {
+  // Kept across Publishes: only the data shape has to match. Otherwise: the exact build, as before.
+  return opts.keep ? e.s === shapeVersion(e.key) : (e.b ?? "") === opts.build;
+}
+/** A copy must be plain saved data: something real, and not a broken half-write. */
+function looksSound(e: unknown): e is Entry {
+  const x = e as Entry | null;
+  return Boolean(x) && Array.isArray(x!.key) && typeof x!.at === "number" && x!.data !== undefined && x!.data !== null;
+}
 const MAX_AGE = 3 * 24 * 60 * 60_000;
 const MAX_ENTRY_CHARS = 350_000;
 const MAX_TOTAL_CHARS = 3_000_000;
@@ -58,8 +105,9 @@ export function isPersistable(key: QueryKey): boolean {
   return ALLOW.some((prefix) => prefix.every((p, i) => parts[i] === p));
 }
 
-type Entry = { key: QueryKey; at: number; data: unknown };
-export type Blob = { v: number; owner: string; build?: string; entries: Record<string, Entry> };
+/** s = the family's shape version when saved, b = the build that saved it. */
+type Entry = { key: QueryKey; at: number; data: unknown; s?: number; b?: string };
+export type Blob = { v: number; owner: string; entries: Record<string, Entry> };
 
 export function readBlob(): Blob | null {
   if (typeof window === "undefined") return null;
@@ -71,9 +119,9 @@ export function readBlob(): Blob | null {
 }
 
 /** Entries usable for this account right now (version, owner and age checked). */
-export function usableEntries(blob: Blob | null, owner: string, now = Date.now()): Entry[] {
-  if (!blob || blob.v !== PERSIST_VERSION || blob.owner !== owner || (blob.build ?? "") !== BUILD) return [];
-  return Object.values(blob.entries ?? {}).filter((e) => now - e.at < MAX_AGE && isPersistable(e.key));
+export function usableEntries(blob: Blob | null, owner: string, now = Date.now(), opts: { keep: boolean; build: string } = { keep: KEEP, build: BUILD }): Entry[] {
+  if (!blob || blob.v !== PERSIST_VERSION || blob.owner !== owner) return [];
+  return Object.values(blob.entries ?? {}).filter((e) => looksSound(e) && now - e.at < MAX_AGE && isPersistable(e.key) && copyFits(e, opts));
 }
 
 export function clearPersisted() {
@@ -103,13 +151,13 @@ function idb(): Promise<IDBDatabase | null> {
   });
 }
 
-async function bigPut(id: string, value: { owner: string; v: number; build?: string; entry: Entry }) {
+async function bigPut(id: string, value: { owner: string; v: number; entry: Entry }) {
   const db = await idb();
   if (!db) return;
   try { db.transaction("entries", "readwrite").objectStore("entries").put(value, id); } catch { /* ignore */ }
 }
 
-async function bigAll(): Promise<Array<{ owner: string; v: number; build?: string; entry: Entry }>> {
+async function bigAll(): Promise<Array<{ owner: string; v: number; entry: Entry }>> {
   const db = await idb();
   if (!db) return [];
   return new Promise((resolve) => {
@@ -129,19 +177,57 @@ async function bigClear() {
   try { db.transaction("entries", "readwrite").objectStore("entries").clear(); } catch { /* ignore */ }
 }
 
+/**
+ * Saved copies now on screen that the server has not confirmed yet (query hash → key). If a screen
+ * crashes while any of these are showing, the copy is the first suspect (recoverFromSavedCopy).
+ */
+const unconfirmed = new Map<string, QueryKey>();
+let watching = false;
+
+function put(qc: QueryClient, e: Entry) {
+  if (qc.getQueryData(e.key) !== undefined) return;
+  qc.setQueryData(e.key, e.data, { updatedAt: 0 });
+  const q = qc.getQueryCache().find({ queryKey: e.key, exact: true });
+  if (q) unconfirmed.set(q.queryHash, e.key);
+  if (!watching) {
+    watching = true;
+    // A fresh answer from the server replaces the copy: it is no longer a suspect.
+    qc.getQueryCache().subscribe((event) => {
+      if (event.type === "updated" && event.action.type === "success" && event.query.state.dataUpdatedAt > 0) unconfirmed.delete(event.query.queryHash);
+      if (event.type === "removed") unconfirmed.delete(event.query.queryHash);
+    });
+  }
+}
+
 /** Put saved copies into the query cache, marked stale so they refetch. */
 export function restore(qc: QueryClient, owner: string) {
-  for (const e of usableEntries(readBlob(), owner)) {
-    if (qc.getQueryData(e.key) === undefined) qc.setQueryData(e.key, e.data, { updatedAt: 0 });
-  }
+  for (const e of usableEntries(readBlob(), owner)) put(qc, e);
   void bigAll().then((rows) => {
     const now = Date.now();
     for (const r of rows) {
-      if (r.owner !== owner || r.v !== PERSIST_VERSION || (r.build ?? "") !== BUILD || now - r.entry.at >= MAX_AGE) continue;
-      if (qc.getQueryData(r.entry.key) === undefined) qc.setQueryData(r.entry.key, r.entry.data, { updatedAt: 0 });
+      if (r.owner !== owner || r.v !== PERSIST_VERSION || !looksSound(r.entry) || !copyFits(r.entry) || now - r.entry.at >= MAX_AGE) continue;
+      put(qc, r.entry);
     }
   });
 }
+
+/**
+ * A screen crashed. If saved copies that the server hasn't confirmed are on screen, drop them
+ * (from the screen and from the phone) so the screen loads fresh, and say so (true). Returns
+ * false when no saved copy is involved, so a real error still shows. It can only fire once per
+ * batch of copies: after it runs there are none left to blame.
+ */
+export function recoverFromSavedCopy(qc: QueryClient): boolean {
+  if (!unconfirmed.size) return false;
+  const keys = [...unconfirmed.values()];
+  unconfirmed.clear();
+  for (const key of keys) qc.removeQueries({ queryKey: key, exact: true });
+  clearPersisted();
+  return true;
+}
+
+/** For tests. */
+export function unconfirmedCount() { return unconfirmed.size; }
 
 /** Start saving successful allowlisted queries for this account. Returns stop(). */
 export function startPersisting(qc: QueryClient, owner: string): () => void {
@@ -152,13 +238,15 @@ export function startPersisting(qc: QueryClient, owner: string): () => void {
     timer = null;
     if (!pending.size) return;
     const prev = readBlob();
-    const entries = prev && prev.v === PERSIST_VERSION && prev.owner === owner && (prev.build ?? "") === BUILD ? { ...prev.entries } : {};
+    // Carry over what is still usable (same account; this build, or any build when copies are kept).
+    const entries: Record<string, Entry> = {};
+    if (prev && prev.v === PERSIST_VERSION && prev.owner === owner) for (const [id, e] of Object.entries(prev.entries ?? {})) if (looksSound(e) && copyFits(e)) entries[id] = e;
     for (const [id, e] of pending) entries[id] = e;
     pending.clear();
     let list = Object.entries(entries).sort((a, b) => b[1].at - a[1].at).slice(0, MAX_ENTRIES);
     let json = "";
     while (list.length) {
-      json = JSON.stringify({ v: PERSIST_VERSION, owner, build: BUILD, entries: Object.fromEntries(list) } satisfies Blob);
+      json = JSON.stringify({ v: PERSIST_VERSION, owner, entries: Object.fromEntries(list) } satisfies Blob);
       if (json.length <= MAX_TOTAL_CHARS) break;
       list = list.slice(0, Math.floor(list.length * 0.75));
     }
@@ -176,11 +264,11 @@ export function startPersisting(qc: QueryClient, owner: string): () => void {
     let size = 0;
     try { size = JSON.stringify(q.state.data).length; } catch { return; }
     if (isBig(q.queryKey)) {
-      if (size <= BIG_MAX_CHARS) void bigPut(q.queryHash, { owner, v: PERSIST_VERSION, build: BUILD, entry: { key: q.queryKey, at: Date.now(), data: q.state.data } });
+      if (size <= BIG_MAX_CHARS) void bigPut(q.queryHash, { owner, v: PERSIST_VERSION, entry: { key: q.queryKey, at: Date.now(), data: q.state.data, s: shapeVersion(q.queryKey), b: BUILD } });
       return;
     }
     if (size > MAX_ENTRY_CHARS) return;
-    pending.set(q.queryHash, { key: q.queryKey, at: Date.now(), data: q.state.data });
+    pending.set(q.queryHash, { key: q.queryKey, at: Date.now(), data: q.state.data, s: shapeVersion(q.queryKey), b: BUILD });
     if (!timer) timer = setTimeout(flush, 1500);
   });
 

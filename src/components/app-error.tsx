@@ -6,6 +6,8 @@ import { browserStorage, signOutEverywhereOrLocal } from "@/lib/session-keeper";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { reportClientError } from "@/lib/client-error-report";
 import { isStaleBuildError, reloadForNewBuild } from "@/lib/stale-build";
+import { recoverFromSavedCopy } from "@/lib/persist-cache";
+import { useQueryClient } from "@tanstack/react-query";
 
 function errorText(error: unknown): string {
   if (error instanceof Response) return `Request failed (${error.status})`;
@@ -54,6 +56,17 @@ export function AppError({
   useEffect(() => {
     if (staleBuild && reloadForNewBuild()) setReloading(true);
   }, [staleBuild]);
+  // A saved copy from the phone was on screen when this broke: drop it and load the screen fresh,
+  // instead of showing an error for data the server would have replaced a moment later.
+  const qc = useQueryClient();
+  const [recovering, setRecovering] = useState(false);
+  useEffect(() => {
+    if (staleBuild) return;
+    if (!recoverFromSavedCopy(qc)) return;
+    setRecovering(true);
+    reset();
+    void router.invalidate();
+  }, [error, staleBuild, qc, reset, router]);
   const authProblem = looksLikeAuthProblem(error);
   // Brand-new accounts have no league yet: send them to the create/join hub
   // instead of stranding them on an error screen.
@@ -72,6 +85,7 @@ export function AppError({
       </div>
     );
   }
+  if (recovering) return <div className="min-h-[70vh]" />;
   if (needsLeague) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center px-4">

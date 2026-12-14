@@ -1,6 +1,6 @@
 import { askConfirm } from "@/components/confirm-host";
 import { getAutoRankSettings, setAutoRank } from "@/lib/auto-rank.functions";
-import { DesignSwitch, SpeedReadoutSwitch } from "@/components/admin/design-switch";
+import { DesignSwitch, SpeedReadoutSwitch, SpeedSwitches } from "@/components/admin/design-switch";
 import { EspnFreshSwitch } from "@/components/admin/espn-fresh-switch";
 import { QuietLineupSwitch } from "@/components/admin/quiet-lineup-switch";
 import { PffSwitch } from "@/components/admin/pff-switch";
@@ -497,6 +497,7 @@ function OwnerTools() {
 
       <DesignSwitch />
       <SpeedReadoutSwitch />
+      <SpeedSwitches />
       <PffSwitch />
       <EspnFreshSwitch />
 
