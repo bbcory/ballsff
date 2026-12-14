@@ -4,6 +4,7 @@
  * on today's actions: open the free pack now, claim the free Player Card.
  */
 import { useEffect, useState } from "react";
+import { AUTO_OPEN_KEY } from "./card-views";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Gift, Sparkles, X, Zap } from "lucide-react";
@@ -21,7 +22,7 @@ import { MultiplierArt, PackArt, SetCardArt } from "./set-card-art";
 const LOCAL_KEY = "bb-cards-intro-seen-v3";
 const OPEN_EVENT = "bb:cards-intro";
 /** Packs tab opens today's free pack right away when this is set. */
-export const AUTO_OPEN_KEY = "bb-open-free-pack";
+export { AUTO_OPEN_KEY };
 /** Never interrupt drafts, live games, sign-in or admin screens. */
 const QUIET = [/^\/draft/, /^\/live\/[^/]+$/, /^\/login/, /^\/admin/, /^\/start/, /^\/unlock/, /^\/live-draft/, /^\/mock-room/];
 

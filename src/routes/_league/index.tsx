@@ -1,7 +1,7 @@
 import { TapTimer } from "@/components/tap-timer";
 import { KnockoutHomeCard } from "@/components/league/knockout-panels";
 import { RivalryOfWeekStrip } from "@/components/league/series-record";
-import { PackReadyTile } from "@/components/cards/pack-ready-strip";
+import { PackReadyTile } from "@/components/cards/pack-ready-tile";
 import { HomeTabs, HomeTiles } from "@/components/league/home/home-tile";
 import { TradeDeadlineTile } from "@/components/league/trade-deadline";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";

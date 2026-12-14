@@ -7,28 +7,8 @@ import { packBadgeQuery } from "@/lib/packs-queries";
 import type { SetDesign } from "@/lib/packs";
 import { PackArt } from "./set-card-art";
 import { AUTO_OPEN_KEY } from "./cards-intro";
-import { HomeTile } from "@/components/league/home/home-tile";
 
-/** Home tile: today's free pack, while it's unopened. */
-export function PackReadyTile() {
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const q = useQuery({ ...packBadgeQuery(), enabled: Boolean(user) });
-  const set = q.data?.set;
-  if (!user || !q.data?.ready || !set) return null;
-  return (
-    <HomeTile
-      label="Free daily pack"
-      value="Ready"
-      tone="text-primary"
-      sub={`${set.name} · tap to open`}
-      onClick={() => {
-        try { sessionStorage.setItem(AUTO_OPEN_KEY, "1"); } catch { /* private mode */ }
-        void navigate({ to: "/cards", search: { view: "packs", u: undefined } });
-      }}
-    />
-  );
-}
+export { PackReadyTile } from "./pack-ready-tile";
 
 /**
  * "Your free pack is ready" — shown on Fantasy home, Scores home and the Shop

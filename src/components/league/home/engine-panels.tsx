@@ -2,13 +2,12 @@ import { weekName } from "@/lib/week-label";
 import { Link } from "@tanstack/react-router";
 import { AskBallerButton } from "@/components/baller/ask-button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Activity, AlertTriangle, ArrowRight, ChevronRight, Crown, Radio, Star, Trophy } from "lucide-react";
 
 import { Movement } from "@/components/league/movement";
 import { TeamLogo } from "@/components/league/identity";
 import { WinBar } from "@/components/league/win-bar";
-import { WinHistorySheet } from "@/components/league/win-history-sheet";
 import { winChance } from "@/lib/win-probability";
 import { lastKnownWeek, rememberWeek } from "@/lib/week-cache";
 import { SectionCard } from "@/components/league/section-card";
@@ -38,6 +37,8 @@ import { OddsChip, usePlayoffOdds } from "@/components/league/playoff-odds";
 import { PowerStats, powerStatsOf } from "@/components/league/power-stats";
 import { LoadingLine } from "@/components/loading";
 import { RollingNumber } from "@/components/rolling-number";
+
+const WinHistorySheet = lazy(() => import("@/components/league/win-history-sheet").then((m) => ({ default: m.WinHistorySheet })));
 
 function fmt(n: number) {
   return n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -70,6 +71,9 @@ export function EngineHero() {
   // Records are a nice-to-have, so they only load once your game is on screen.
   const standings = useQuery({ ...standingsQuery(activeLeagueId), enabled: Boolean(activeLeagueId && game) });
   const [historyOpen, setHistoryOpen] = useState(false);
+  // The win-history sheet draws a chart; its code loads the first time it is opened.
+  const historySeen = useRef(false);
+  if (historyOpen) historySeen.current = true;
   const premium = useDesignMode() === "premium";
 
   if (!activeLeagueId) {
@@ -172,16 +176,20 @@ export function EngineHero() {
         </div>
         <ReceivedTaunts leagueId={activeLeagueId} />
       </section>
-      <WinHistorySheet
-        open={historyOpen}
-        onOpenChange={setHistoryOpen}
-        leagueId={activeLeagueId}
-        week={game.week}
-        homeTeamId={game.home.id}
-        mineIsHome={game.home.id === myTeamId}
-        mineLabel={mine.name}
-        themLabel={them.name}
-      />
+      {historyOpen || historySeen.current ? (
+        <Suspense fallback={null}>
+          <WinHistorySheet
+            open={historyOpen}
+            onOpenChange={setHistoryOpen}
+            leagueId={activeLeagueId}
+            week={game.week}
+            homeTeamId={game.home.id}
+            mineIsHome={game.home.id === myTeamId}
+            mineLabel={mine.name}
+            themLabel={them.name}
+          />
+        </Suspense>
+      ) : null}
       </>
     );
   }
@@ -233,16 +241,20 @@ export function EngineHero() {
       <ReceivedTaunts leagueId={activeLeagueId} />
     </Link>
 
-    <WinHistorySheet
-      open={historyOpen}
-      onOpenChange={setHistoryOpen}
-      leagueId={activeLeagueId}
-      week={game.week}
-      homeTeamId={game.home.id}
-      mineIsHome={game.home.id === myTeamId}
-      mineLabel={mine.name}
-      themLabel={them.name}
-    />
+    {historyOpen || historySeen.current ? (
+      <Suspense fallback={null}>
+        <WinHistorySheet
+          open={historyOpen}
+          onOpenChange={setHistoryOpen}
+          leagueId={activeLeagueId}
+          week={game.week}
+          homeTeamId={game.home.id}
+          mineIsHome={game.home.id === myTeamId}
+          mineLabel={mine.name}
+          themLabel={them.name}
+        />
+      </Suspense>
+    ) : null}
     </>
   );
 
