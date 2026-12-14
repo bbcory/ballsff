@@ -66,6 +66,7 @@ export function ClaimForm({ leagueId, player, onDone }: { leagueId: string; play
   const plan = options.data && moves.add ? planFor(options.data, moves, true) : null;
 
   const claim = useMutation({
+    meta: { speedLabel: "Waiver claim" },
     mutationFn: () =>
       placeWaiverClaim({
         data: bundleOn && plan?.ok

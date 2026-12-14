@@ -11,6 +11,7 @@
  *    sheet also opens for a taxi-eligible player, so a rookie can go straight to taxi.
  */
 import { useEffect, useRef, useSyncExternalStore, useState } from "react";
+import { timeSave } from "@/lib/speed-marks";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowRight, Loader2, UserMinus, UserPlus } from "lucide-react";
@@ -73,7 +74,7 @@ export function useAddPlayer() {
       }
     }
     try {
-      await rosterAddDrop({ data: { leagueId: o.leagueId, teamId: o.teamId, addPlayerId: o.player.id } });
+      await timeSave("Add player", rosterAddDrop({ data: { leagueId: o.leagueId, teamId: o.teamId, addPlayerId: o.player.id } }));
       haptic("success");
       toast.success(`${o.player.name} added to your team.`);
       logAction("Player added", { player: o.player.name });

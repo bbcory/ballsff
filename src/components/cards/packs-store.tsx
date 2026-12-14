@@ -1,4 +1,5 @@
 import { resetCountdown } from "@/lib/points";
+import { timeSave } from "@/lib/speed-marks";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -257,7 +258,7 @@ export function PacksStore() {
     haptic("success");
     setOpening({ set, sport: g.kind ?? pick, free: true, gift: true, result: null, failed: false });
     try {
-      const result = await openGiftPackFn({ data: { giftId: g.id, kind: g.kind ? null : pick } });
+      const result = await timeSave("Gift pack open", openGiftPackFn({ data: { giftId: g.id, kind: g.kind ? null : pick } }));
       setOpening((o) => (o ? { ...o, result } : o));
     } catch (e) {
       toast.error((e as Error).message);
@@ -302,7 +303,7 @@ export function PacksStore() {
     finishedRef.current = false;
     setOpening({ set, sport, free, ...(target ? { target } : {}), result: null, failed: false });
     try {
-      const result = await openPackFn({ data: { kind: sport, free, type: target?.type ?? "regular", target: target?.target ?? null } });
+      const result = await timeSave("Pack open", openPackFn({ data: { kind: sport, free, type: target?.type ?? "regular", target: target?.target ?? null } }));
       setOpening((o) => (o ? { ...o, result } : o));
     } catch (e) {
       toast.error((e as Error).message);

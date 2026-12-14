@@ -1,9 +1,14 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { codeLabel, countCode, launchKind, medianLaunch, pushLaunch, readHistory, secs, slowestStep, stepsFrom, type CodeCount, type LaunchKind, type LaunchRecord, type LaunchSteps, type NavTiming, type TimingEntry } from "@/lib/launch-speed";
 import { APP_CACHE_ENABLED, appCacheMessage, appWorkerUrl, workerStatus, loadedAssetUrls, shouldRegisterAppWorker } from "@/lib/app-worker";
 import { speedOn } from "@/lib/speed-switches";
+import { INTERACTIONS_KEY, interactionLine, KIND_LABEL, middleByKind, readInteractions } from "@/lib/interaction-speed";
+
+/** The whole-app watcher only loads while the readout is on (site admin, this device). */
+const SpeedInteractions = lazy(() => import("@/components/speed-interactions"));
+const INTERACTION_EVENT = "bb:speed-interaction";
 import { firebaseConfig } from "@/lib/push";
 
 /**
@@ -173,7 +178,7 @@ function SpeedTracker() {
       window.removeEventListener(SPEED_EVENT, read);
     };
   }, [router, qc]);
-  return on ? <SpeedReadout /> : null;
+  return on ? <><Suspense fallback={null}><SpeedInteractions /></Suspense><SpeedReadout /></> : null;
 }
 
 const KIND_WORD: Record<LaunchKind, string> = { cold: "cold start", reload: "reload", back: "back" };
@@ -181,15 +186,21 @@ const line = (s: LaunchSteps) => `server ${secs(s.server)} → code ${secs(s.dow
 
 function SpeedReadout() {
   const [, tick] = useState(0);
-  const [open, setOpen] = useState(false);
+  // closed → launches → slowest 20 → recent → closed
+  const [view, setView] = useState<"closed" | "launches" | "slow" | "recent">("closed");
+  const open = view === "launches";
   useEffect(() => {
     measureCode();
     const on = () => tick((n) => n + 1);
     window.addEventListener(SPEED_EVENT, on);
+    window.addEventListener(INTERACTION_EVENT, on);
     const id = setInterval(() => { measureCode(); on(); }, 3000);
-    return () => { window.removeEventListener(SPEED_EVENT, on); clearInterval(id); };
+    return () => { window.removeEventListener(SPEED_EVENT, on); window.removeEventListener(INTERACTION_EVENT, on); clearInterval(id); };
   }, []);
-  const last = speed.screens[0];
+  let log = readInteractions(null);
+  try { log = readInteractions(localStorage.getItem(INTERACTIONS_KEY)); } catch { /* ignore */ }
+  const lastAct = log.recent[0];
+  const mids = middleByKind(log.recent);
   const s = speed.steps;
   let history: LaunchRecord[] = [];
   try { history = readHistory(localStorage.getItem(SPEED_HISTORY_KEY)); } catch { /* ignore */ }
@@ -199,7 +210,7 @@ function SpeedReadout() {
     <div
       role="button"
       tabIndex={0}
-      onClick={() => setOpen((v) => !v)}
+      onClick={() => setView((v) => (v === "closed" ? "launches" : v === "launches" ? "slow" : v === "slow" ? "recent" : "closed"))}
       data-no-swipe-back
       className="fixed left-2 z-[90] max-w-[calc(100vw-16px)] rounded-md border border-border bg-background/95 px-2 py-1 font-mono text-[10px] leading-tight text-muted-foreground shadow-md backdrop-blur"
       style={{ bottom: "calc(env(safe-area-inset-bottom) + 84px)" }}
@@ -210,7 +221,8 @@ function SpeedReadout() {
       <div>code on phone at launch {speed.launchCode} · now {codeLabel(speed.code)}</div>
       {slow ? <div>biggest wait: {slow}</div> : null}
       {mid.count ? <div className="text-foreground">middle of last {mid.count}{mid.coldOnly ? " cold" : ""}: app {secs(mid.steps.ready)} · signed in {secs(mid.steps.signedIn)} · data {secs(mid.steps.data)}</div> : null}
-      {last ? <div>last screen {secs(last.ms)} {last.path.length > 22 ? `${last.path.slice(0, 22)}…` : last.path}</div> : null}
+      {lastAct ? <div className="text-foreground">last: {interactionLine(lastAct)}</div> : <div>move around the app: every screen, sheet and save is timed</div>}
+      {mids.length ? <div>middle: {mids.map((m) => `${KIND_LABEL[m.kind]} ${secs(m.ms)}`).join(" · ")}</div> : null}
       {open ? (
         <div className="mt-1 max-h-[40vh] overflow-y-auto border-t border-border pt-1">
           {mid.count ? <div>middle: {line(mid.steps)}</div> : null}
@@ -221,9 +233,27 @@ function SpeedReadout() {
               <div>{line(h)}</div>
             </div>
           ))}
-          <div className="mt-1">Times count from the moment the page starts loading (after the app's own splash). Tap to close.</div>
+          <div className="mt-1">Times count from the moment the page starts loading (after the app's own splash).</div>
         </div>
-      ) : <div>tap for the last {Math.max(history.length, 1)} launches</div>}
+      ) : null}
+      {view === "slow" || view === "recent" ? (
+        <div className="mt-1 max-h-[40vh] overflow-y-auto border-t border-border pt-1">
+          <div className="text-foreground">{view === "slow" ? `Slowest ${log.slow.length} on this device (worst time per screen or action)` : `Last ${log.recent.length}, newest first`}</div>
+          {(view === "slow" ? log.slow : log.recent).length === 0 ? <div>Nothing yet. Open some screens.</div> : null}
+          {(view === "slow" ? log.slow : log.recent).map((r, i) => (
+            <div key={`${r.at}-${i}`} className={r.ok === false ? "text-destructive" : r.ms >= 1000 ? "text-foreground" : undefined}>{i + 1}. {interactionLine(r)}</div>
+          ))}
+          <div className="mt-1">Screens are timed until their content is showing. "from memory" = it was there at once.</div>
+          <button
+            type="button"
+            className="mt-1 rounded border border-border px-2 py-0.5 text-foreground"
+            onClick={(e) => { e.stopPropagation(); try { localStorage.removeItem(INTERACTIONS_KEY); } catch { /* ignore */ } tick((n) => n + 1); }}
+          >
+            Clear this list
+          </button>
+        </div>
+      ) : null}
+      {view === "closed" ? <div>tap: launches → slowest 20 → recent</div> : <div>tap for {view === "launches" ? "the slowest 20" : view === "slow" ? "the recent list" : "close"}</div>}
     </div>
   );
 }

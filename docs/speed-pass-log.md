@@ -191,3 +191,35 @@ Not measured here, and why:
 - **Server time.** Cannot be timed from here; the page now sends a `Server-Timing` header and the readout shows it.
 
 Every phase passed tests and typecheck on GitHub before the next one started.
+
+---
+
+# Follow-up pass (Dec 14, 2026): the whole app, not just launch
+
+## Phase 7 — measure the whole app
+
+The readout used to show "last screen 0.01s". That was only the route switch: the address changed, but the screen could still be waiting on its data. Nothing timed going back, tabs, sheets or saves at all.
+
+What the readout measures now (only while the Site Admin speed readout is on, on that device; nothing is sent anywhere):
+
+| What | Clock starts | Clock stops |
+|---|---|---|
+| Opening a screen | the tap (or the navigation, if there was no tap) | the screen's real content is showing: nothing on screen is still on its first load and no loading line or bar is visible, for two frames in a row |
+| Going back | the back gesture or button | same |
+| Bottom tabs, and switching between Fantasy / Live / Lab / Cards and the other areas | the tap | same |
+| Sheets, dialogs, drawers, menus | the tap | the sheet is on screen with its content |
+| Saves | the tap | the server answered (and whether it said yes) |
+
+Saves timed by name: Lineup save, Drop player, Add player, Waiver claim, Trade offer, Chat send, Pack open, Gift pack open. Every other save in the app that goes through the standard save helper is timed too, under its own name or "save".
+
+How to read it:
+
+- The box's new line shows the last thing you did, e.g. `back /roster 0.04s (from memory)` or `open /scores/:n/:id 1.23s (route 0.02s)`. "from memory" means the content was there at once.
+- Under it: the middle time for each kind (open, back, tab, section, sheet, save) over the last 40 things you did.
+- Tap the box to step through: last launches → **slowest 20** → recent 40 → closed.
+- **Slowest 20** keeps one row per screen or action with its worst time, slowest first, so 20 rows are 20 different slow spots. Anything that never settled within 15 s or a save the server refused is shown in red. "Clear this list" starts over (do this after a Publish to compare).
+- Ids are folded out of addresses (`/scores/:n/:id`) so the same screen groups together.
+
+Code: `src/lib/interaction-speed.ts` (pure rules, tested in `tests/interaction-speed.test.ts`), `src/components/speed-interactions.tsx` (the watcher; loaded only when the readout is on), `src/lib/speed-marks.ts` (`timeSave`, does nothing unless the readout is on).
+
+No before/after numbers for this phase: it is the tool that produces them. This session has no phone or browser, so the before-times for Phase 8 are read from the code (what each screen waits on) and the after-times have to come from this log on Cory's phone.

@@ -1,4 +1,5 @@
 import { haptic } from "@/lib/haptics";
+import { timeSave } from "@/lib/speed-marks";
 import { useEffect, useMemo, useState } from "react";
 import { packageValue } from "@/lib/trade-engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -196,7 +197,7 @@ export function TradeWorkspace({
     const fromIsA = teamA === myTeamId;
     setBusy(true);
     try {
-      await propose({
+      await timeSave("Trade offer", propose({
         data: {
           leagueId,
           fromTeamId: myTeamId,
@@ -207,7 +208,7 @@ export function TradeWorkspace({
           receivePickIds: fromIsA ? picksB : picksA,
           note,
         },
-      });
+      }));
       logAction("Trade proposed");
       haptic("success");
       toast.success("Offer sent");

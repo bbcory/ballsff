@@ -1,4 +1,5 @@
 import { TauntButton } from "@/components/taunt-button";
+import { timeSave } from "@/lib/speed-marks";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -367,13 +368,13 @@ export function ChatRoomView({
       return;
     }
     setSending(true);
-    const ok = await chat.send({
+    const ok = await timeSave("Chat send", chat.send({
       body: text,
       imagePath: imagePath ?? null,
       attachment: gif ?? attachment,
       replyToId: replyTo?.id ?? null,
       mentions: mentionIds,
-    });
+    }));
     setSending(false);
     if (ok) {
       setText("");

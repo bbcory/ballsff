@@ -347,6 +347,7 @@ function MyTeamPage() {
   const playerById = useMemo(() => new Map(roster.map((player) => [player.id, player])), [roster]);
 
   const save = useMutation({
+    meta: { speedLabel: "Lineup save" },
     mutationFn: async () => {
       // Exactly what was sent, and for which screen: a move made while the save is in flight is NOT part of it and
       // stays unsaved (it used to be counted as saved and then quietly dropped).
@@ -393,6 +394,7 @@ function MyTeamPage() {
   }, [activeLeagueId]);
 
   const drop = useMutation({
+    meta: { speedLabel: "Drop player" },
     mutationFn: (playerId: string) =>
       rosterAddDrop({
         data: {
