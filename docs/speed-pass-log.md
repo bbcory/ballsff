@@ -341,3 +341,16 @@ Before/after: watch a game with `fastLive` Off for a quarter, screenshot the lin
 - `noteLiveLag` in the realtime handlers; shown in the readout.
 
 Switch: **Speed: faster live updates during games** (starts admin-only).
+
+## Follow-up pass: numbers
+
+| What | After phases 0-6 | After phases 7-9 |
+|---|---|---|
+| Startup code, gzipped | 423 KB (154 files) | 430 KB (156 files) |
+| League Home on top of it, gzipped | 157 KB | 156 KB |
+
+The 7 KB is the new loaders (five screens' "start loading on touch" code has to be in the launch file to work) and the readout's timing hooks. No chart, card, three.js or drag-and-drop code came back into the launch code.
+
+Everything else in this pass is a time on the phone, not a size, and has not been measured: there is no phone or browser in the build session. The Phase 8 and Phase 9 sections each end with the steps to take the before and after readings. Tests and typecheck passed on GitHub after each phase (two type errors were caught there and fixed in follow-up commits: the Phase 7 watcher and the Phase 8 Dynasty loader).
+
+New switches from this pass, all starting Admin only: `warmTabs`, `quickSaves`, `fastLive`.
