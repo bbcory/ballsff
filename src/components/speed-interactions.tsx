@@ -100,7 +100,7 @@ export default function SpeedInteractions() {
       cur.routeMs = Math.round(performance.now() - cur.t0);
       cancelScreen = whenShown(qc, cur.t0, () => document, (ms, instant, ok) => {
         if (nav === cur) nav = null;
-        save({ kind: cur.kind, label: cur.to, ms: Math.max(ms, cur.routeMs ?? 0), routeMs: cur.routeMs ?? undefined, instant, ok, at: new Date().toISOString() });
+        save({ kind: cur.kind, label: cur.to, ms: Math.max(ms, cur.routeMs ?? 0), ...(cur.routeMs != null ? { routeMs: cur.routeMs } : {}), instant, ok, at: new Date().toISOString() });
       });
     });
 
