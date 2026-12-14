@@ -52,6 +52,7 @@ import { Route as LeagueDraftRecapRouteImport } from './routes/_league/draft-rec
 import { Route as LeagueDynastyRouteImport } from './routes/_league/dynasty'
 import { Route as LeagueDynastyMockRouteImport } from './routes/_league/dynasty-mock'
 import { Route as LeagueDynastyRankingsRouteImport } from './routes/_league/dynasty-rankings'
+import { Route as LeagueFantasyStatsRouteImport } from './routes/_league/fantasy-stats'
 import { Route as LeagueFormulasRouteImport } from './routes/_league/formulas'
 import { Route as LeagueFriendsRouteImport } from './routes/_league/friends'
 import { Route as LeagueHistoryRouteImport } from './routes/_league/history'
@@ -175,6 +176,7 @@ import { Route as LeagueAdminEngagementRouteImport } from './routes/_league/admi
 import { Route as LeagueAdminFeedbackRouteImport } from './routes/_league/admin_.feedback'
 import { Route as LeagueAdminHealthRouteImport } from './routes/_league/admin_.health'
 import { Route as LeagueAdminHonorsRouteImport } from './routes/_league/admin_.honors'
+import { Route as LeagueAdminInjuriesRouteImport } from './routes/_league/admin_.injuries'
 import { Route as LeagueAdminLeagueHistoryRouteImport } from './routes/_league/admin_.league-history'
 import { Route as LeagueAdminLeaguesRouteImport } from './routes/_league/admin_.leagues'
 import { Route as LeagueAdminNotificationsRouteImport } from './routes/_league/admin_.notifications'
@@ -476,6 +478,11 @@ const LeagueDynastyMockRoute = LeagueDynastyMockRouteImport.update({
 const LeagueDynastyRankingsRoute = LeagueDynastyRankingsRouteImport.update({
   id: '/dynasty-rankings',
   path: '/dynasty-rankings',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueFantasyStatsRoute = LeagueFantasyStatsRouteImport.update({
+  id: '/fantasy-stats',
+  path: '/fantasy-stats',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueFormulasRoute = LeagueFormulasRouteImport.update({
@@ -1094,6 +1101,11 @@ const LeagueAdminHonorsRoute = LeagueAdminHonorsRouteImport.update({
   path: '/admin/honors',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueAdminInjuriesRoute = LeagueAdminInjuriesRouteImport.update({
+  id: '/admin_/injuries',
+  path: '/admin/injuries',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueAdminLeagueHistoryRoute =
   LeagueAdminLeagueHistoryRouteImport.update({
     id: '/admin_/league-history',
@@ -1626,6 +1638,7 @@ export interface FileRoutesByFullPath {
   '/dynasty': typeof LeagueDynastyRoute
   '/dynasty-mock': typeof LeagueDynastyMockRoute
   '/dynasty-rankings': typeof LeagueDynastyRankingsRoute
+  '/fantasy-stats': typeof LeagueFantasyStatsRoute
   '/formulas': typeof LeagueFormulasRoute
   '/friends': typeof LeagueFriendsRoute
   '/history': typeof LeagueHistoryRoute
@@ -1749,6 +1762,7 @@ export interface FileRoutesByFullPath {
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
   '/admin/health': typeof LeagueAdminHealthRoute
   '/admin/honors': typeof LeagueAdminHonorsRoute
+  '/admin/injuries': typeof LeagueAdminInjuriesRoute
   '/admin/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/admin/leagues': typeof LeagueAdminLeaguesRoute
   '/admin/notifications': typeof LeagueAdminNotificationsRoute
@@ -1876,6 +1890,7 @@ export interface FileRoutesByTo {
   '/dynasty': typeof LeagueDynastyRoute
   '/dynasty-mock': typeof LeagueDynastyMockRoute
   '/dynasty-rankings': typeof LeagueDynastyRankingsRoute
+  '/fantasy-stats': typeof LeagueFantasyStatsRoute
   '/formulas': typeof LeagueFormulasRoute
   '/friends': typeof LeagueFriendsRoute
   '/history': typeof LeagueHistoryRoute
@@ -1998,6 +2013,7 @@ export interface FileRoutesByTo {
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
   '/admin/health': typeof LeagueAdminHealthRoute
   '/admin/honors': typeof LeagueAdminHonorsRoute
+  '/admin/injuries': typeof LeagueAdminInjuriesRoute
   '/admin/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/admin/leagues': typeof LeagueAdminLeaguesRoute
   '/admin/notifications': typeof LeagueAdminNotificationsRoute
@@ -2131,6 +2147,7 @@ export interface FileRoutesById {
   '/_league/dynasty': typeof LeagueDynastyRoute
   '/_league/dynasty-mock': typeof LeagueDynastyMockRoute
   '/_league/dynasty-rankings': typeof LeagueDynastyRankingsRoute
+  '/_league/fantasy-stats': typeof LeagueFantasyStatsRoute
   '/_league/formulas': typeof LeagueFormulasRoute
   '/_league/friends': typeof LeagueFriendsRoute
   '/_league/history': typeof LeagueHistoryRoute
@@ -2255,6 +2272,7 @@ export interface FileRoutesById {
   '/_league/admin_/feedback': typeof LeagueAdminFeedbackRoute
   '/_league/admin_/health': typeof LeagueAdminHealthRoute
   '/_league/admin_/honors': typeof LeagueAdminHonorsRoute
+  '/_league/admin_/injuries': typeof LeagueAdminInjuriesRoute
   '/_league/admin_/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/_league/admin_/leagues': typeof LeagueAdminLeaguesRoute
   '/_league/admin_/notifications': typeof LeagueAdminNotificationsRoute
@@ -2389,6 +2407,7 @@ export interface FileRouteTypes {
     | '/dynasty'
     | '/dynasty-mock'
     | '/dynasty-rankings'
+    | '/fantasy-stats'
     | '/formulas'
     | '/friends'
     | '/history'
@@ -2512,6 +2531,7 @@ export interface FileRouteTypes {
     | '/admin/feedback'
     | '/admin/health'
     | '/admin/honors'
+    | '/admin/injuries'
     | '/admin/league-history'
     | '/admin/leagues'
     | '/admin/notifications'
@@ -2639,6 +2659,7 @@ export interface FileRouteTypes {
     | '/dynasty'
     | '/dynasty-mock'
     | '/dynasty-rankings'
+    | '/fantasy-stats'
     | '/formulas'
     | '/friends'
     | '/history'
@@ -2761,6 +2782,7 @@ export interface FileRouteTypes {
     | '/admin/feedback'
     | '/admin/health'
     | '/admin/honors'
+    | '/admin/injuries'
     | '/admin/league-history'
     | '/admin/leagues'
     | '/admin/notifications'
@@ -2893,6 +2915,7 @@ export interface FileRouteTypes {
     | '/_league/dynasty'
     | '/_league/dynasty-mock'
     | '/_league/dynasty-rankings'
+    | '/_league/fantasy-stats'
     | '/_league/formulas'
     | '/_league/friends'
     | '/_league/history'
@@ -3017,6 +3040,7 @@ export interface FileRouteTypes {
     | '/_league/admin_/feedback'
     | '/_league/admin_/health'
     | '/_league/admin_/honors'
+    | '/_league/admin_/injuries'
     | '/_league/admin_/league-history'
     | '/_league/admin_/leagues'
     | '/_league/admin_/notifications'
@@ -3517,6 +3541,13 @@ declare module '@tanstack/react-router' {
       path: '/dynasty-rankings'
       fullPath: '/dynasty-rankings'
       preLoaderRoute: typeof LeagueDynastyRankingsRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/fantasy-stats': {
+      id: '/_league/fantasy-stats'
+      path: '/fantasy-stats'
+      fullPath: '/fantasy-stats'
+      preLoaderRoute: typeof LeagueFantasyStatsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/formulas': {
@@ -4380,6 +4411,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueAdminHonorsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/admin_/injuries': {
+      id: '/_league/admin_/injuries'
+      path: '/admin/injuries'
+      fullPath: '/admin/injuries'
+      preLoaderRoute: typeof LeagueAdminInjuriesRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/admin_/league-history': {
       id: '/_league/admin_/league-history'
       path: '/admin/league-history'
@@ -5038,6 +5076,7 @@ interface LeagueRouteRouteChildren {
   LeagueDynastyRoute: typeof LeagueDynastyRoute
   LeagueDynastyMockRoute: typeof LeagueDynastyMockRoute
   LeagueDynastyRankingsRoute: typeof LeagueDynastyRankingsRoute
+  LeagueFantasyStatsRoute: typeof LeagueFantasyStatsRoute
   LeagueFormulasRoute: typeof LeagueFormulasRoute
   LeagueFriendsRoute: typeof LeagueFriendsRoute
   LeagueHistoryRoute: typeof LeagueHistoryRoute
@@ -5095,6 +5134,7 @@ interface LeagueRouteRouteChildren {
   LeagueAdminFeedbackRoute: typeof LeagueAdminFeedbackRoute
   LeagueAdminHealthRoute: typeof LeagueAdminHealthRoute
   LeagueAdminHonorsRoute: typeof LeagueAdminHonorsRoute
+  LeagueAdminInjuriesRoute: typeof LeagueAdminInjuriesRoute
   LeagueAdminLeagueHistoryRoute: typeof LeagueAdminLeagueHistoryRoute
   LeagueAdminLeaguesRoute: typeof LeagueAdminLeaguesRoute
   LeagueAdminNotificationsRoute: typeof LeagueAdminNotificationsRoute
@@ -5132,6 +5172,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueDynastyRoute: LeagueDynastyRoute,
   LeagueDynastyMockRoute: LeagueDynastyMockRoute,
   LeagueDynastyRankingsRoute: LeagueDynastyRankingsRoute,
+  LeagueFantasyStatsRoute: LeagueFantasyStatsRoute,
   LeagueFormulasRoute: LeagueFormulasRoute,
   LeagueFriendsRoute: LeagueFriendsRoute,
   LeagueHistoryRoute: LeagueHistoryRoute,
@@ -5189,6 +5230,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueAdminFeedbackRoute: LeagueAdminFeedbackRoute,
   LeagueAdminHealthRoute: LeagueAdminHealthRoute,
   LeagueAdminHonorsRoute: LeagueAdminHonorsRoute,
+  LeagueAdminInjuriesRoute: LeagueAdminInjuriesRoute,
   LeagueAdminLeagueHistoryRoute: LeagueAdminLeagueHistoryRoute,
   LeagueAdminLeaguesRoute: LeagueAdminLeaguesRoute,
   LeagueAdminNotificationsRoute: LeagueAdminNotificationsRoute,
