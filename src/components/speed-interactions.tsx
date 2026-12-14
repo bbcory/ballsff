@@ -2,8 +2,8 @@ import { useEffect } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import { addInteraction, contentShown, INTERACTIONS_KEY, navKind, readInteractions, screenLabel, SETTLE_CAP_MS, type Interaction, type InteractionKind } from "@/lib/interaction-speed";
-import { SAVE_TIMED_EVENT, type SaveTimed } from "@/lib/speed-marks";
+import { addInteraction, addLiveLag, contentShown, INTERACTIONS_KEY, LIVE_LAG_KEY, readLiveLag, navKind, readInteractions, screenLabel, SETTLE_CAP_MS, type Interaction, type InteractionKind } from "@/lib/interaction-speed";
+import { LIVE_LAG_EVENT, SAVE_TIMED_EVENT, type LiveLag, type SaveTimed } from "@/lib/speed-marks";
 
 /**
  * Whole-app speed watcher (speed pass, Phase 7). Loaded and mounted only while the Site Admin
@@ -135,6 +135,17 @@ export default function SpeedInteractions() {
       save({ kind: "save", label: d.label, ms: d.ms, ok: d.ok, on: here(), at: new Date().toISOString() });
     };
     window.addEventListener(SAVE_TIMED_EVENT, onSave);
+    /* ---- Live delay ---- */
+    const onLag = (e: Event) => {
+      const d = (e as CustomEvent<LiveLag>).detail;
+      if (!d) return;
+      try {
+        const log = addLiveLag(readLiveLag(localStorage.getItem(LIVE_LAG_KEY)), d.kind, { sourceMs: d.sourceMs, deliveryMs: d.deliveryMs, at: new Date().toISOString() });
+        localStorage.setItem(LIVE_LAG_KEY, JSON.stringify(log));
+      } catch { /* ignore */ }
+      window.dispatchEvent(new Event(INTERACTION_EVENT));
+    };
+    window.addEventListener(LIVE_LAG_EVENT, onLag);
     const started = new Map<number, number>();
     const stopMut = qc.getMutationCache().subscribe((ev) => {
       if (ev.type !== "updated") return;
@@ -161,6 +172,7 @@ export default function SpeedInteractions() {
       document.removeEventListener("pointerdown", onDown, { capture: true });
       window.removeEventListener("popstate", onPop);
       window.removeEventListener(SAVE_TIMED_EVENT, onSave);
+      window.removeEventListener(LIVE_LAG_EVENT, onLag);
     };
   }, [router, qc]);
   return null;

@@ -63,9 +63,10 @@ const SIGNAL_GAP_MS = 1_000;
 const lastSignal = new Map<string, number>();
 
 /** Tell open screens in this league that fresh copies are ready (at most once a second per server). */
-export async function signalLeague(leagueId: string) {
+export async function signalLeague(leagueId: string, opts: { force?: boolean } = {}) {
   const now = Date.now();
-  if (now - (lastSignal.get(leagueId) ?? 0) < SIGNAL_GAP_MS) return;
+  // force = "this league's whole batch is rebuilt": always sent, so it can't be swallowed by a signal a moment earlier.
+  if (!opts.force && now - (lastSignal.get(leagueId) ?? 0) < SIGNAL_GAP_MS) return;
   lastSignal.set(leagueId, now);
   const db = await conn();
   await db.from("fantasy_live_signals").upsert({ league_id: leagueId, at: new Date(now).toISOString() }, { onConflict: "league_id" }).then(() => null, () => null);
@@ -83,7 +84,7 @@ const builds = new Map<string, { job: Promise<unknown>; version: Promise<number 
  * caller is asking about. The caller waits for it and builds again. This is what made a just-saved lineup snap back
  * to the old one on screen now and then.
  */
-export async function rebuildCopy<T>(spec: CopySpec<T>, opts: { fromRead: boolean; want?: number | undefined }): Promise<T> {
+export async function rebuildCopy<T>(spec: CopySpec<T>, opts: { fromRead: boolean; want?: number | undefined; /** false = the caller signals the league itself once its whole batch is done. */ signal?: boolean | undefined }): Promise<T> {
   const key = copyKey(spec.kind, spec.leagueId, spec.teamId, spec.week);
   for (let i = 0; i < 3; i++) {
     const running = builds.get(key);
@@ -123,7 +124,7 @@ export async function rebuildCopy<T>(spec: CopySpec<T>, opts: { fromRead: boolea
           { onConflict: "key" },
         )
         .then(() => null, () => null);
-      void signalLeague(spec.leagueId).catch(() => null);
+      if (opts.signal !== false) void signalLeague(spec.leagueId).catch(() => null);
     }
     return data;
   })();

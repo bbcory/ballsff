@@ -24,3 +24,28 @@ export function timeSave<T>(label: string, work: Promise<T>): Promise<T> {
   work.then(() => done(true), () => done(false));
   return work;
 }
+
+/**
+ * Live delay (speed pass, Phase 9): how far behind the source a live update was when it reached
+ * the screen. `sourceMs` = now minus the time the source says it happened (a play's own clock
+ * time, a score row's update time, the moment the server said fresh fantasy numbers were ready).
+ * `deliveryMs`, when known, is the part that was ours: from landing in our database to the screen.
+ * Does nothing unless the admin readout is on.
+ */
+export const LIVE_LAG_EVENT = "bb:live-lag";
+export type LiveLagKind = "play" | "score" | "fantasy";
+export interface LiveLag { kind: LiveLagKind; sourceMs: number | null; deliveryMs: number | null }
+
+export function noteLiveLag(kind: LiveLagKind, sourceAt: string | number | null | undefined, landedAt?: string | number | null): void {
+  if (!watching()) return;
+  const now = Date.now();
+  const ms = (v: string | number | null | undefined) => {
+    const t = typeof v === "number" ? v : v ? Date.parse(v) : NaN;
+    const d = now - t;
+    // A clock that disagrees with the phone's by more than a few seconds would make nonsense numbers.
+    return Number.isFinite(d) && d > -2_000 && d < 10 * 60_000 ? Math.max(0, Math.round(d)) : null;
+  };
+  const detail: LiveLag = { kind, sourceMs: ms(sourceAt), deliveryMs: ms(landedAt) };
+  if (detail.sourceMs === null && detail.deliveryMs === null) return;
+  try { window.dispatchEvent(new CustomEvent<LiveLag>(LIVE_LAG_EVENT, { detail })); } catch { /* ignore */ }
+}

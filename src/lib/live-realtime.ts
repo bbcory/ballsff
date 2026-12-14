@@ -3,7 +3,9 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
 import type { SportKey } from "@/lib/sports-config";
-import { notePush, notePushConnected } from "@/lib/fantasy-push";
+import { notePush, notePushConnected, signalWaitMs } from "@/lib/fantasy-push";
+import { noteLiveLag } from "@/lib/speed-marks";
+import { speedOn } from "@/lib/speed-switches";
 
 /**
  * Push new plays straight into the open screen the moment they land in our
@@ -63,7 +65,12 @@ export function useGameFeedRealtime(
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "game_plays", filter: `external_game_id=eq.${gameId}` },
-        (payload) => applyPlay(payload.new as Record<string, unknown>),
+        (payload) => {
+          const row = payload.new as Record<string, unknown>;
+          applyPlay(row);
+          // Readout only: how far behind the play's own clock time it reached this screen.
+          if (row["sport"] === sport) noteLiveLag("play", row["wallclock"] as string | null, payload.commit_timestamp);
+        },
       )
       .on(
         "postgres_changes",
@@ -155,6 +162,7 @@ export function useScoreboardRealtime(
           });
           // A game we have not seen yet on the day we're showing means the slate itself changed.
           if (!seen && resolvedDay) void queryClient.invalidateQueries({ queryKey: key });
+          else if (seen) noteLiveLag("score", null, payload.commit_timestamp);
         },
       )
       .subscribe();
@@ -192,17 +200,21 @@ export function useFantasyLiveSignal(leagueId: string | null | undefined) {
   useEffect(() => {
     if (!leagueId) return;
     let timer: number | undefined;
-    const refresh = () => {
+    // The signal that started the current wait (readout only: signal → numbers on screen).
+    let first: { at: string | null; landed: string | null } | null = null;
+    const refresh = (payload?: { new?: unknown; commit_timestamp?: string }) => {
       // Proof the push is working: the fallback re-check slows down while these keep arriving (fantasy-push.ts).
       notePush();
       if (timer !== undefined) return;
+      first = { at: ((payload?.new as { at?: string } | undefined)?.at) ?? null, landed: payload?.commit_timestamp ?? null };
       timer = window.setTimeout(() => {
         timer = undefined;
+        const started = first;
+        first = null;
         if (document.visibilityState !== "visible") return;
-        for (const k of ["teamweek", "my-matchup", "scoreboard"] as const) {
-          void queryClient.invalidateQueries({ queryKey: ["engine", k, leagueId] });
-        }
-      }, 1_500);
+        void Promise.all((["teamweek", "my-matchup", "scoreboard"] as const).map((k) => queryClient.invalidateQueries({ queryKey: ["engine", k, leagueId] })))
+          .then(() => { if (started) noteLiveLag("fantasy", started.at, started.landed); }, () => undefined);
+      }, signalWaitMs(speedOn("fastLive")));
     };
     const channel = supabase
       .channel(`fantasy-live-${leagueId}`)

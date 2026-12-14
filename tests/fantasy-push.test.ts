@@ -32,3 +32,18 @@ describe("live fantasy fallback re-check", () => {
     expect(warmGapMs(false)).toBe(90_000);
   });
 });
+
+import { pulsePingMs, signalWaitMs } from "@/lib/fantasy-push";
+
+describe("faster live updates (fastLive switch)", () => {
+  it("re-reads sooner after the server's signal only with the switch on", () => {
+    expect(signalWaitMs(false)).toBe(1_500);
+    expect(signalWaitMs(true)).toBe(400);
+  });
+  it("pings faster only on fantasy screens, and never faster than the server's own floor allows a pull", () => {
+    expect(pulsePingMs(false, true)).toBe(8_000);
+    expect(pulsePingMs(true, false)).toBe(8_000);
+    expect(pulsePingMs(true, true)).toBe(6_000);
+  });
+});
+

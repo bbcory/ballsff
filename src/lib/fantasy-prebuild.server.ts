@@ -14,7 +14,7 @@
  */
 import { isDailySport } from "./fantasy-sports";
 import { OPENED_WITHIN_MS, pickCopies, type Row } from "./fantasy-prebuild";
-import { rebuildCopy } from "./fantasy-copy.server";
+import { rebuildCopy, signalLeague } from "./fantasy-copy.server";
 import { leagueSportCached, specFromRow } from "./fantasy-copy-builders.server";
 
 /** Most copies one run will consider. */
@@ -33,6 +33,22 @@ async function weekInProgress(leagueId: string, sport: string): Promise<number |
   } catch {
     return undefined;
   }
+}
+
+/** Is the fastLive speed switch on for everyone? One settings read a minute per server. */
+let fastLiveMemo: { at: number; on: boolean } | null = null;
+async function fastLiveForEveryone(): Promise<boolean> {
+  const now = Date.now();
+  if (fastLiveMemo && now - fastLiveMemo.at < 60_000) return fastLiveMemo.on;
+  let on = false;
+  try {
+    const { readSpeedModes } = await import("./speed-switches.functions");
+    on = (await readSpeedModes()).fastLive === "everyone";
+  } catch {
+    on = false;
+  }
+  fastLiveMemo = { at: now, on };
+  return on;
 }
 
 /**
@@ -67,22 +83,41 @@ export async function refreshCopies(opts: { group: "nfl" | "daily"; changedPlaye
   await Promise.all(leagues.map(async (id) => weeks.set(id, await weekInProgress(id, sports.get(id) ?? "nfl"))));
 
   const picked = pickCopies(rows, { group: opts.group, targeted, now: started, sportOf: (id) => sports.get(id) || undefined, currentWeekOf: (id) => weeks.get(id) });
+  // Faster live updates on for everyone (speed switch fastLive): tell a league's open screens ONCE,
+  // when every one of its copies in this batch is rebuilt, instead of after the first copy. Screens
+  // then re-read straight away (0.4 s, not 1.5 s) and never catch a half-updated matchup.
+  const batchSignal = await fastLiveForEveryone();
+  const left = new Map<string, number>();
+  const touched = new Set<string>();
+  if (batchSignal) for (const r of picked) left.set(r.league_id, (left.get(r.league_id) ?? 0) + 1);
+  const doneOne = (leagueId: string, built: boolean) => {
+    if (!batchSignal) return;
+    if (built) touched.add(leagueId);
+    const n = (left.get(leagueId) ?? 1) - 1;
+    left.set(leagueId, n);
+    if (n <= 0 && touched.has(leagueId)) { touched.delete(leagueId); void signalLeague(leagueId, { force: true }).catch(() => null); }
+  };
   let next = 0;
   let rebuilt = 0;
   const worker = async () => {
     while (next < picked.length && Date.now() - started < budget) {
       const row = picked[next++]!;
+      let built = false;
       try {
         const spec = await specFromRow(row);
         if (spec) {
-          await rebuildCopy(spec, { fromRead: false });
+          await rebuildCopy(spec, { fromRead: false, signal: !batchSignal });
           rebuilt += 1;
+          built = true;
         }
       } catch {
         // One copy failing never stops the rest.
       }
+      doneOne(row.league_id, built);
     }
   };
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+  // Out of time with some of a league's copies still to do: tell its screens about the ones that were rebuilt.
+  if (batchSignal) await Promise.all([...touched].map((id) => signalLeague(id, { force: true }).catch(() => null)));
   return { rebuilt, considered: picked.length };
 }

@@ -6,7 +6,7 @@ import { PlayoffMatchBanner } from "@/components/league/playoff-mode";
 import { PlayoffLeagueMatchBanner } from "@/components/league/playoff-bracket";
 import { PointsBreakdownButton, notPlayingLabel } from "@/components/league/points-breakdown";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useMemo, useState } from "react";
 import { rememberQuery, seedQuery } from "@/lib/matchup-cache";
 import { savedMyTeamId, storedActiveLeagueId } from "@/lib/my-team-cache";
 import { ChevronLeft, ChevronRight, LineChart, RefreshCw, Share2 } from "lucide-react";
@@ -712,7 +712,12 @@ function MatchupSection({
   );
 }
 
-function PlayerCell({ entry, align, compact = false }: { entry: Entry; align: "left" | "right"; compact?: boolean }) {
+/*
+ * memo: during games this screen re-reads every few seconds. A slot whose numbers did not change
+ * keeps the very same object (the data layer shares unchanged parts), so its cell is skipped and
+ * only the players who actually scored redraw.
+ */
+const PlayerCell = memo(function PlayerCell({ entry, align, compact = false }: { entry: Entry; align: "left" | "right"; compact?: boolean }) {
   const premium = useDesignMode() === "premium";
   const p = entry?.player ?? null;
   const openPlayer = useOpenPlayer();
@@ -761,4 +766,4 @@ function PlayerCell({ entry, align, compact = false }: { entry: Entry; align: "l
       )}
     </button>
   );
-}
+});

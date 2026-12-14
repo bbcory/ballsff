@@ -62,3 +62,28 @@ describe("whole-app speed log", () => {
     expect(interactionLine(rec({ kind: "save", label: "Lineup save", ms: 800, ok: false, on: "/roster" }))).toBe("save Lineup save 0.80s (failed, on /roster)");
   });
 });
+
+import { addLiveLag, EMPTY_LIVE, LIVE_LAG_MAX, liveLagLine, liveLagSummary, readLiveLag } from "@/lib/interaction-speed";
+
+describe("live delay log", () => {
+  const at = "2026-12-14T00:00:00Z";
+  it("keeps the newest readings per kind and reads them back safely", () => {
+    let log = EMPTY_LIVE;
+    for (let i = 0; i < LIVE_LAG_MAX + 5; i += 1) log = addLiveLag(log, "play", { sourceMs: 1000 + i, deliveryMs: 300, at });
+    expect(log.play).toHaveLength(LIVE_LAG_MAX);
+    expect(log.play[0]!.sourceMs).toBe(1000 + LIVE_LAG_MAX + 4);
+    expect(readLiveLag(JSON.stringify(log)).play).toHaveLength(LIVE_LAG_MAX);
+    expect(readLiveLag("nope")).toEqual(EMPTY_LIVE);
+    expect(readLiveLag(JSON.stringify({ play: [{ at, sourceMs: "x" }], score: 4 }))).toEqual(EMPTY_LIVE);
+  });
+  it("summarises the middle and the worst", () => {
+    let log = EMPTY_LIVE;
+    for (const ms of [4000, 6000, 14000]) log = addLiveLag(log, "play", { sourceMs: ms, deliveryMs: 400, at });
+    log = addLiveLag(log, "score", { sourceMs: null, deliveryMs: 700, at });
+    const rows = liveLagSummary(log);
+    expect(rows.map((r) => r.kind)).toEqual(["play", "score"]);
+    expect(liveLagLine(rows[0]!)).toBe("plays 6.0s behind (ours 0.4s, worst 14.0s, 3 seen)");
+    expect(liveLagLine(rows[1]!)).toBe("scores 0.7s behind (worst 0.7s, 1 seen)");
+  });
+});
+

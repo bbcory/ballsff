@@ -37,7 +37,7 @@ export const SPEED_SWITCHES = {
   },
   fastLive: {
     title: "Speed: faster live updates during games",
-    blurb: "While games are on, live scores, plays and fantasy points on the screen you are watching check for news more often and fantasy totals update the moment the stats do. Off = the earlier timings.",
+    blurb: "While games are on, fantasy points and matchup totals reach the screen sooner after the stats change (about 2 to 3 seconds sooner), and only the players who scored redraw. Scores and plays already arrive within a second or two. Off = the earlier timings.",
   },
 } as const;
 

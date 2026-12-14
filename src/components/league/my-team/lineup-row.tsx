@@ -1,4 +1,5 @@
 import { notPlaying } from "@/lib/injury-status";
+import { memo, useCallback, useRef } from "react";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, Crown, LayoutGrid, ListOrdered, LockKeyhole, X } from "lucide-react";
@@ -31,16 +32,7 @@ export function gameProgress(player: PlayerRow | null, totalPeriods: number): nu
   return Math.min(0.97, Math.max(0.03, (player.period - 0.5) / totalPeriods));
 }
 
-/** One tight lineup row: slot, headshot, player, game, points and projection. */
-export function LineupRow({
-  slot,
-  player,
-  starter,
-  locked,
-  changed,
-  onTap,
-  totalPeriods = 4,
-}: {
+type LineupRowProps = {
   slot: string;
   player: PlayerRow | null;
   starter: boolean;
@@ -49,7 +41,31 @@ export function LineupRow({
   onTap: () => void;
   /** 4 quarters, 3 hockey periods, 9 innings. */
   totalPeriods?: number;
-}) {
+};
+
+/**
+ * One tight lineup row: slot, headshot, player, game, points and projection.
+ *
+ * During games My Team re-reads every few seconds. The row itself is memoized, and the tap handler
+ * (a new function on every render of the screen) is passed through a stable wrapper that always
+ * calls the newest one, so a row only redraws when its own player's numbers or state changed.
+ */
+export function LineupRow(props: LineupRowProps) {
+  const latest = useRef(props.onTap);
+  latest.current = props.onTap;
+  const tap = useCallback(() => latest.current(), []);
+  return <LineupRowBody {...props} onTap={tap} />;
+}
+
+const LineupRowBody = memo(function LineupRowBody({
+  slot,
+  player,
+  starter,
+  locked,
+  changed,
+  onTap,
+  totalPeriods = 4,
+}: LineupRowProps) {
   const live = player?.gameStatus === "in" && !player.isStale;
   const progress = gameProgress(player, totalPeriods);
   const injury = player?.injury && !/^(ACTIVE|A)$/i.test(player.injury) ? player.injury : "";
@@ -124,7 +140,7 @@ export function LineupRow({
       </span>
     </button>
   );
-}
+});
 
 export function RowGroup({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
   return (

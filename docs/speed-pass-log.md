@@ -236,7 +236,7 @@ What was already true before this phase (confirmed, not changed):
 - Almost every route's loader is "fire and don't wait": the screen switches at once and shows what it has. Only three screens wait inside the route (Live analytics, the live game page's first read, the rankings archive).
 - A link's code and loader already start on touch (`defaultPreload: "intent"`), 30 ms after the finger lands.
 - Loading states are in-place lines inside the shell. The only full-screen splashes left are before sign-in is known and while a brand-new account is sent to "create or join a league". Both are correct.
-- 14 groups of screens are saved on the phone and shown at once on the next open (Phase 1).
+- The screens saved on the phone in Phase 1 (league, team, matchup, standings, players, Lab, Cards and more) show at once on the next open.
 
 ### Screen by screen
 
@@ -275,7 +275,7 @@ What was already true before this phase (confirmed, not changed):
 - **Back is instant.** Confirmed as above; nothing needed changing.
 - **Saves feel instant** (switch `quickSaves`): lineup save, add player, chat send. The watchlist star is instant for everyone (low risk). Each rolls back with a plain message if the server refuses.
 - **Lineup save reliability.** Two real causes of "it didn't save" were found in the code. (1) A request that never reached the server showed an error and stopped; it now retries by itself after 0.6 s and 1.5 s (`src/lib/save-retry.ts`, tested; only for network failures, never for a refusal like "his game has started"). (2) The earlier fix that stops an older copy of the team snapping the screen back after a save is still in place and now also covers the instant path.
-- **Images.** 68 images that loaded eagerly now load when they come near the screen, and 153 decode off the main thread. Images that are drawn into picture exports (share cards, Creator graphics, box-score share, stub photos, invite card, Lab cards) were left eager on purpose: a lazy image can be missing when the picture is taken. Sizes were already reserved by fixed width and height classes on the avatar and logo components.
+- **Images.** About 60 images that loaded eagerly now load when they come near the screen, and about 150 decode off the main thread. Images that are drawn into picture exports (share cards, Creator graphics, box-score share, stub photos, invite card, Lab cards) were left eager on purpose: a lazy image can be missing when the picture is taken. Sizes were already reserved by fixed width and height classes on the avatar and logo components.
 - **Sheets.** Open at once already (they are part of the page or load on first open with a background warm-up). Phase 7 now times every one, so any that isn't will show in the slowest 20.
 - **Heavy screens.** Read through Players, Lab home, Dynasty HQ, Standings, the trade calculator: their heavy lists are already memoized or paged (Players filters 800 rows per keystroke, which is a few milliseconds). Nothing was changed blind. Commissioner "set everyone's lineup" was already reworked on Dec 3. If one of these shows in the slowest 20, that is the one to open up.
 - **Slow server calls.** Without database access from this session, query times can't be measured here. What could be done from the code: the lineup save's follow-up writes (above). The per-screen server timings are already recorded by the app's own Speed panel (`recordPerf`); the slowest 20 on the phone plus that panel point to the next ones.
@@ -287,3 +287,57 @@ What was already true before this phase (confirmed, not changed):
 3. Do this loop once: Home → My Team → move a player → Save → Scores → your matchup → back → Players → star someone → add a free agent → Trades → Waivers → league menu → Dynasty HQ → Cards → Packs → Games → Lab → Chats → send a message → back to Home.
 4. Screenshot the slowest 20 and the "middle" line. That is the **before**.
 5. Set the three switches to Admin only. Fully close and reopen twice. Clear the list. Repeat the loop. Screenshot. That is the **after**.
+
+## Phase 9 — live updates
+
+### Where a live update's time goes (read from the code)
+
+**Scores and plays (Live section).** Already near the floor, from the Nov 7 live-feed work, confirmed here:
+
+| Step | Time |
+|---|---|
+| A game someone is watching is pulled from the source | every 1 s (the game page's heartbeat) |
+| The slate (every game's score) is refreshed when a stored copy is older than | 5 s |
+| New play or score lands in our database → pushed to open screens | realtime push, no polling wait |
+| Fallback if the push is down | 8 s (slate), 10 s (game) |
+| New plays drawn | one card at a time, only the new row redraws |
+
+Nothing here was changed. Pulling the source more often than once a second would be hammering it.
+
+**Fantasy points and matchup totals.** This was the "slower separate cycle":
+
+| Step | Before | After (with `fastLive`) |
+|---|---|---|
+| 1. The app pings the server; the first ping after the 6 s window starts a stats pull | a ping every 8-9 s → a pull every 8.5 s on average for a lone viewer | on fantasy screens, a ping every 6-7 s → a pull every 6.5 s |
+| 2. Pull box scores, work out whose stats changed, rebuild the matchups that show those players | not measurable from here | unchanged |
+| 3. Server signals the league's open screens | after the **first** copy is rebuilt | when on for everyone: once, after **all** of that league's copies are rebuilt |
+| 4. The screen waits before re-reading (so the rest of the copies can finish) | 1.5 s | 0.4 s |
+| 5. Re-read (a ready-made copy: two small lookups) | unchanged | unchanged |
+| 6. Draw | every player cell on the matchup and every row on My Team redrew on each re-read | only the cells whose numbers changed redraw |
+
+From the intervals alone: the average wait at step 1 drops by about 1 s and the worst case by about 2 s; step 4 drops by 1.1 s. **About 2 s sooner on average, about 3 s in the worst case**, plus a cheaper redraw. The stats pull and rebuild in step 2, and the source's own delay before a stat appears in its box score at all, are now the largest parts; neither can be seen from this session.
+
+Why the ping is 6 s and not faster: the server starts at most one pull per 6 s for the whole app, whatever the number of pings. A lone viewer pinging every 5 s would land inside that window every other time and get a pull only every 10-11 s, which is slower than before. `PULSE_PING_FAST_MS` must never go below the server's `PULSE_MS`. The source is asked exactly as often as before per window; no extra load on it.
+
+Database cost: one extra light ping per viewer on a fantasy screen roughly every 28 s (6.5 s instead of 8.5 s spacing), only while games are on and the app is on screen. With the switch on for everyone, the once-per-league signal means each open screen re-reads once per update instead of risking a second read when it caught the copies half-rebuilt.
+
+### Measuring it on the phone
+
+The readout has a new line during games, for example:
+
+`live: plays 6.2s behind (ours 0.4s, worst 14.0s, 23 seen) · scores 0.6s behind (…) · fantasy pts 1.9s behind (…)`
+
+- **plays**: from the play's own clock time at the source to it showing on this screen. "ours" is the part after it landed in our database. The rest is the source's delay plus the pull.
+- **scores**: from the score landing in our database to showing (the source gives no time for a score change).
+- **fantasy pts**: from the server saying "new numbers are ready" to those numbers being on screen (steps 4-5). The steps before the signal can't be timed on the phone.
+
+Before/after: watch a game with `fastLive` Off for a quarter, screenshot the line, set it to Admin only, relaunch twice, press "Clear this list", watch another quarter. The fantasy number should drop by about a second (1.5 s wait → 0.4 s). The ping change shows up as points moving sooner after a play, which the line can't show directly.
+
+### What was changed
+
+- `src/lib/fantasy-push.ts`: `signalWaitMs` (1.5 s → 0.4 s) and `pulsePingMs` (8 s → 6 s on fantasy screens), both only with the switch. Tested.
+- `src/lib/fantasy-prebuild.server.ts` + `fantasy-copy.server.ts`: when the switch is on **for everyone**, a batch rebuild signals each league once at the end. With the switch Off or Admin only the server behaves exactly as before, so nobody else's experience moves while Cory tests.
+- Matchup `PlayerCell` and My Team `LineupRow` are memoized (for everyone: it changes no behavior, only skips redraws of unchanged rows).
+- `noteLiveLag` in the realtime handlers; shown in the readout.
+
+Switch: **Speed: faster live updates during games** (starts admin-only).

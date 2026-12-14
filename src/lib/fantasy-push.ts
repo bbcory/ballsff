@@ -44,3 +44,36 @@ export const WARM_ELSEWHERE_MS = 90_000;
 export function warmGapMs(inFantasy: boolean): number {
   return inFantasy ? WARM_FANTASY_MS : WARM_ELSEWHERE_MS;
 }
+
+/**
+ * How long an open fantasy screen waits after "new numbers are ready" before re-reading
+ * (Dec 14, 2026, speed pass Phase 9; `fastLive` switch).
+ *
+ * The wait folds a burst of signals into one read. It was 1.5 s because the server signalled as
+ * soon as the FIRST of a league's copies was rebuilt, and the rest (the other team, the board)
+ * needed a moment. With fastLive the wait is 0.4 s; when fastLive is on for everyone the server
+ * signals once per league after ALL of that league's copies are rebuilt
+ * (fantasy-prebuild.server.ts), so nothing is read half-updated and nothing is read twice.
+ */
+export const SIGNAL_WAIT_MS = 1_500;
+export const SIGNAL_WAIT_FAST_MS = 400;
+export function signalWaitMs(fast: boolean): number {
+  return fast ? SIGNAL_WAIT_FAST_MS : SIGNAL_WAIT_MS;
+}
+
+/**
+ * How often the app pings the server so live points keep updating (components/fantasy-pulse.tsx).
+ * 8 s everywhere (plus up to 1 s of jitter). With fastLive, 6 s while you are ON a fantasy screen.
+ *
+ * Why 6 and not lower: the server starts at most one stats pull per 6 s for the whole app
+ * (fantasy-pulse.server.ts PULSE_MS). A ping that arrives inside that window does nothing, so a
+ * lone viewer pinging every 5 s would get a pull only every OTHER ping (every 10-11 s, slower
+ * than before). Pinging just after the window reopens gets a pull on every ping: about every
+ * 6.5 s instead of every 8.5 s. Never set this below PULSE_MS. The upstream feed is asked no more
+ * often than the server's own floor allows, whatever this is.
+ */
+export const PULSE_PING_MS = 8_000;
+export const PULSE_PING_FAST_MS = 6_000;
+export function pulsePingMs(fast: boolean, inFantasy: boolean): number {
+  return fast && inFantasy ? PULSE_PING_FAST_MS : PULSE_PING_MS;
+}

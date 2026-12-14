@@ -128,3 +128,50 @@ export function interactionLine(r: Interaction): string {
   if (r.on && r.kind !== "screen") bits.push(`on ${r.on}`);
   return `${KIND_LABEL[r.kind]} ${r.label} ${s}${bits.length ? ` (${bits.join(", ")})` : ""}`;
 }
+
+/* ---------- Live delay (Phase 9) ---------- */
+
+export const LIVE_LAG_KEY = "bb-speed-live";
+export const LIVE_LAG_MAX = 40;
+export type LiveKind = "play" | "score" | "fantasy";
+export interface LiveLagRec { sourceMs: number | null; deliveryMs: number | null; at: string }
+export type LiveLagLog = Record<LiveKind, LiveLagRec[]>;
+export const EMPTY_LIVE: LiveLagLog = { play: [], score: [], fantasy: [] };
+
+export function addLiveLag(log: LiveLagLog, kind: LiveKind, rec: LiveLagRec): LiveLagLog {
+  return { ...log, [kind]: [rec, ...log[kind]].slice(0, LIVE_LAG_MAX) };
+}
+
+export function readLiveLag(raw: string | null | undefined): LiveLagLog {
+  try {
+    const v = JSON.parse(raw ?? "null") as Partial<LiveLagLog> | null;
+    if (!v || typeof v !== "object") return EMPTY_LIVE;
+    const clean = (x: unknown): LiveLagRec[] => (Array.isArray(x) ? x : []).filter((r) => r && typeof r.at === "string" && (typeof r.sourceMs === "number" || typeof r.deliveryMs === "number")).slice(0, LIVE_LAG_MAX);
+    return { play: clean(v.play), score: clean(v.score), fantasy: clean(v.fantasy) };
+  } catch {
+    return EMPTY_LIVE;
+  }
+}
+
+const mid = (xs: number[]): number | null => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length % 2 ? s[(s.length - 1) / 2]! : Math.round((s[s.length / 2 - 1]! + s[s.length / 2]!) / 2);
+};
+
+/** Middle and worst delay per kind, for the readout. */
+export function liveLagSummary(log: LiveLagLog): Array<{ kind: LiveKind; count: number; source: number | null; delivery: number | null; worst: number | null }> {
+  return (["play", "score", "fantasy"] as LiveKind[]).filter((k) => log[k].length).map((kind) => {
+    const src = log[kind].map((r) => r.sourceMs).filter((n): n is number => n !== null);
+    const del = log[kind].map((r) => r.deliveryMs).filter((n): n is number => n !== null);
+    return { kind, count: log[kind].length, source: mid(src), delivery: mid(del), worst: src.length ? Math.max(...src) : del.length ? Math.max(...del) : null };
+  });
+}
+
+export const LIVE_WORD: Record<LiveKind, string> = { play: "plays", score: "scores", fantasy: "fantasy pts" };
+/** "plays 6.2s behind (ours 0.4s, worst 14.0s, 23 seen)" */
+export function liveLagLine(s: { kind: LiveKind; count: number; source: number | null; delivery: number | null; worst: number | null }): string {
+  const sec = (n: number | null) => (n === null ? "?" : `${(n / 1000).toFixed(1)}s`);
+  const bits = [s.delivery !== null && s.source !== null ? `ours ${sec(s.delivery)}` : null, s.worst !== null ? `worst ${sec(s.worst)}` : null, `${s.count} seen`].filter(Boolean);
+  return `${LIVE_WORD[s.kind]} ${sec(s.source ?? s.delivery)} behind (${bits.join(", ")})`;
+}

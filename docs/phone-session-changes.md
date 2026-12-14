@@ -3093,3 +3093,10 @@ Full log: docs/speed-pass-log.md. Plan for a later move off Median: docs/capacit
 - Player card, win-history chart, admin menu, share sheet and card pop-ups load when first opened (the player card is fetched in the background right after the screen is up).
 - Taps: no double-tap wait, no text selection when holding a button, a light tap on bottom tabs in the app, a success tap when a trade offer is sent.
 - App worker reworked so it can never show a page from an older Publish; still does not run in the iPhone app.
+
+## Dec 14, 2026 — Speed follow-up (whole app + live)
+- Speed readout: times every screen (until its content shows), back, tabs, sheets and saves. Tap it: launches → slowest 20 → recent. New "live:" line during games (how far behind plays, scores and fantasy points are).
+- Three more switches (Site Admin, search "speed"), all starting Admin only: load the other tabs' data ahead of time · saves show at once (lineup, add player, chat) · faster live updates during games.
+- Lineup save: re-sends by itself if the signal dropped; the server finishes it in fewer steps.
+- Waivers, Dynasty HQ, Cards, Games and My Day start loading on touch. Watchlist star flips at once.
+- Images load as they come into view.

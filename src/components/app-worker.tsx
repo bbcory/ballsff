@@ -4,7 +4,7 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { codeLabel, countCode, launchKind, medianLaunch, pushLaunch, readHistory, secs, slowestStep, stepsFrom, type CodeCount, type LaunchKind, type LaunchRecord, type LaunchSteps, type NavTiming, type TimingEntry } from "@/lib/launch-speed";
 import { APP_CACHE_ENABLED, appCacheMessage, appWorkerUrl, workerStatus, loadedAssetUrls, shouldRegisterAppWorker } from "@/lib/app-worker";
 import { speedOn } from "@/lib/speed-switches";
-import { INTERACTIONS_KEY, interactionLine, KIND_LABEL, middleByKind, readInteractions } from "@/lib/interaction-speed";
+import { INTERACTIONS_KEY, interactionLine, KIND_LABEL, LIVE_LAG_KEY, liveLagLine, liveLagSummary, middleByKind, readInteractions, readLiveLag } from "@/lib/interaction-speed";
 
 /** The whole-app watcher only loads while the readout is on (site admin, this device). */
 const SpeedInteractions = lazy(() => import("@/components/speed-interactions"));
@@ -199,6 +199,9 @@ function SpeedReadout() {
   }, []);
   let log = readInteractions(null);
   try { log = readInteractions(localStorage.getItem(INTERACTIONS_KEY)); } catch { /* ignore */ }
+  let live = readLiveLag(null);
+  try { live = readLiveLag(localStorage.getItem(LIVE_LAG_KEY)); } catch { /* ignore */ }
+  const liveRows = liveLagSummary(live);
   const lastAct = log.recent[0];
   const mids = middleByKind(log.recent);
   const s = speed.steps;
@@ -223,6 +226,7 @@ function SpeedReadout() {
       {mid.count ? <div className="text-foreground">middle of last {mid.count}{mid.coldOnly ? " cold" : ""}: app {secs(mid.steps.ready)} · signed in {secs(mid.steps.signedIn)} · data {secs(mid.steps.data)}</div> : null}
       {lastAct ? <div className="text-foreground">last: {interactionLine(lastAct)}</div> : <div>move around the app: every screen, sheet and save is timed</div>}
       {mids.length ? <div>middle: {mids.map((m) => `${KIND_LABEL[m.kind]} ${secs(m.ms)}`).join(" · ")}</div> : null}
+      {liveRows.length ? <div className="text-foreground">live: {liveRows.map(liveLagLine).join(" · ")}</div> : null}
       {open ? (
         <div className="mt-1 max-h-[40vh] overflow-y-auto border-t border-border pt-1">
           {mid.count ? <div>middle: {line(mid.steps)}</div> : null}
@@ -244,10 +248,11 @@ function SpeedReadout() {
             <div key={`${r.at}-${i}`} className={r.ok === false ? "text-destructive" : r.ms >= 1000 ? "text-foreground" : undefined}>{i + 1}. {interactionLine(r)}</div>
           ))}
           <div className="mt-1">Screens are timed until their content is showing. "from memory" = it was there at once.</div>
+          <div>Live: "behind" is from when the source says it happened to when it reached this screen; "ours" is the part after it landed in our database. Fantasy points are counted from the moment the server said new numbers were ready.</div>
           <button
             type="button"
             className="mt-1 rounded border border-border px-2 py-0.5 text-foreground"
-            onClick={(e) => { e.stopPropagation(); try { localStorage.removeItem(INTERACTIONS_KEY); } catch { /* ignore */ } tick((n) => n + 1); }}
+            onClick={(e) => { e.stopPropagation(); try { localStorage.removeItem(INTERACTIONS_KEY); localStorage.removeItem(LIVE_LAG_KEY); } catch { /* ignore */ } tick((n) => n + 1); }}
           >
             Clear this list
           </button>

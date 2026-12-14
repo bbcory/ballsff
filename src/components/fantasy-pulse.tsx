@@ -5,11 +5,11 @@ import { useRouter } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
 import { storedActiveLeagueId } from "@/lib/my-team-cache";
 import { markNavigation } from "@/lib/perf-client";
-import { warmGapMs } from "@/lib/fantasy-push";
+import { pulsePingMs, warmGapMs } from "@/lib/fantasy-push";
+import { speedOn } from "@/lib/speed-switches";
 import { sectionOf } from "@/lib/nav-history";
 
-/** While NFL games are on: one ping this often from a visible app. */
-const LIVE_MS = 8_000;
+/* While games are on: one ping every 8 s from a visible app (6 s on fantasy screens with the fastLive switch): fantasy-push.ts pulsePingMs. */
 /** No games on: check back this often (picks up a kickoff). */
 const IDLE_MS = 5 * 60_000;
 const ERROR_MS = 60_000;
@@ -77,7 +77,7 @@ export function FantasyPulse() {
           void warmMyMatchup(qc, first ? 5_000 : gap - 1_000).catch(() => null);
         }
         first = false;
-        schedule(res?.active ? LIVE_MS : IDLE_MS);
+        schedule(res?.active ? pulsePingMs(speedOn("fastLive"), sectionOf(window.location.pathname) === "fantasy") : IDLE_MS);
       } catch {
         schedule(ERROR_MS);
       }
