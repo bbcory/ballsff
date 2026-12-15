@@ -10,9 +10,9 @@ import { markSeasonFinaleSeen, seasonFinaleQuery } from "@/lib/season-finale.fun
 export const Route = createFileRoute("/wrapped_/$leagueId")({
   head: () => ({
     meta: [
-      { title: "Season Wrapped — BB Sports" },
+      { title: "Season recap" },
       { name: "description", content: "Your fantasy season, wrapped: record, MVP, best week, bench regrets, luck, rival and awards." },
-      { property: "og:title", content: "Season Wrapped — BB Sports" },
+      { property: "og:title", content: "Season recap" },
       { property: "og:description", content: "Your fantasy season, wrapped up and ready to share." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

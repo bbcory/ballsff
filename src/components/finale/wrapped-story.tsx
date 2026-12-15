@@ -4,7 +4,7 @@
  * the last one is the summary card.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Share2, Trophy, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -23,19 +23,20 @@ export interface Slide { key: string; tone: "gold" | "cyan" | "muted"; body: Rea
 export function buildSlides(w: TeamWrap, league: LeagueWrap | null): Slide[] {
   const s: Slide[] = [];
   const sub = `${w.teamName} · ${w.leagueName}`;
-  const kick = `${w.season} Wrapped`;
+  // This is the league's own season recap, not an app-wide one: every label names the league and season.
+  const kick = `${w.leagueName} · ${w.season}`;
 
   s.push({
     key: "intro", tone: "gold",
     body: (
       <>
-        <Kicker>{w.leagueName}</Kicker>
-        <Huge>{w.season}<br />Wrapped</Huge>
+        <Kicker>{w.season} season recap</Kicker>
+        <h2 className="bb-wrap-count mt-4 break-words font-display text-[clamp(36px,11vw,56px)] uppercase leading-[0.92]">{w.leagueName}</h2>
         <Lead>{w.teamName}</Lead>
         <Note>Tap to start. Tap the left side to go back.</Note>
       </>
     ),
-    share: { kicker: kick, title: w.teamName, big: `${w.season}`, bigLabel: "Season Wrapped", sub: w.leagueName },
+    share: { kicker: kick, title: w.teamName, big: `${w.season}`, bigLabel: "Season recap", sub: w.leagueName },
   });
 
   const champ = w.outcome.status === "champion";
@@ -306,7 +307,7 @@ export function buildSlides(w: TeamWrap, league: LeagueWrap | null): Slide[] {
         <p className="mt-4 text-[13px] font-bold text-primary">{w.archetype.title}</p>
       </>
     ),
-    share: { kicker: `${w.season} Wrapped`, title: w.teamName, big: rec(w.record), bigLabel: w.headline, lines: [...w.highlights, w.archetype.title], sub: w.leagueName },
+    share: { kicker: kick, title: w.teamName, big: rec(w.record), bigLabel: w.headline, lines: [...w.highlights, w.archetype.title], sub: w.leagueName },
   });
   return s;
 }
@@ -314,7 +315,7 @@ export function buildSlides(w: TeamWrap, league: LeagueWrap | null): Slide[] {
 export function WrappedStory({ wrap, league, leagueId, preview, onDone }: { wrap: TeamWrap; league: LeagueWrap | null; leagueId: string; preview?: boolean; onDone?: () => void }) {
   const slides = useMemo(() => buildSlides(wrap, league), [wrap, league]);
   return (
-    <StoryFrame slides={slides} title={`${wrap.teamName} · ${wrap.season} Wrapped`} preview={preview} onDone={onDone}
+    <StoryFrame slides={slides} title={`${wrap.leagueName} · ${wrap.season} season recap`} preview={preview} onDone={onDone}
       lastAction={<Link to="/awards-night/$leagueId" params={{ leagueId }} className="flex h-12 flex-1 items-center justify-center rounded-xl bg-primary text-[14px] font-bold text-primary-foreground">Awards Night</Link>} />
   );
 }
@@ -326,9 +327,17 @@ export function StoryFrame({ slides, title, preview, onDone, lastAction }: { sli
   const [saving, setSaving] = useState(false);
   const cur = slides[Math.min(i, slides.length - 1)]!;
   const last = i >= slides.length - 1;
+  // X goes back to wherever you were (it used to open the Wrapped hub, which looked like another story you
+  // couldn't get out of). Opened straight from a link with nothing behind it: go home.
+  const router = useRouter();
+  const close = () => {
+    const idx = (window.history.state as { __TSR_index?: number } | null)?.__TSR_index ?? 0;
+    if (idx > 0) router.history.back();
+    else void navigate({ to: "/" });
+  };
   useEffect(() => { if (last) onDone?.(); }, [last, onDone]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "ArrowRight") setI((x) => Math.min(slides.length - 1, x + 1)); if (e.key === "ArrowLeft") setI((x) => Math.max(0, x - 1)); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "ArrowRight") setI((x) => Math.min(slides.length - 1, x + 1)); if (e.key === "ArrowLeft") setI((x) => Math.max(0, x - 1)); if (e.key === "Escape") close(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [slides.length]);
@@ -360,7 +369,7 @@ export function StoryFrame({ slides, title, preview, onDone, lastAction }: { sli
         <div className="mt-2 flex items-center gap-2">
           <p className="min-w-0 flex-1 truncate text-[12px] font-semibold text-muted-foreground">{title}</p>
           {preview && <span className="rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-bold text-warning">PREVIEW</span>}
-          <button type="button" onClick={() => void navigate({ to: "/wrapped" })} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={close} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"><X className="h-4 w-4" /></button>
         </div>
       </header>
       <div role="button" tabIndex={0} aria-label="Next" onClick={tap} className="relative z-10 flex min-h-0 flex-1 cursor-pointer select-none flex-col items-center justify-center overflow-y-auto px-7 text-center">
