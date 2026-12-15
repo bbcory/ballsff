@@ -36,7 +36,7 @@ function AwardsNightPage() {
   if (ready && !user) return <Waiting text="Sign in to watch your league's Awards Night." />;
   if (q.isLoading || !ready) return <Waiting text="Setting the stage…" loading />;
   if (q.isError || !q.data) return <Waiting text="Couldn't load Awards Night. Try again in a minute." />;
-  if (q.data.state === "waiting") return <Waiting text={q.data.waitingNote ?? "Awards Night opens when your championship is decided."} />;
+  if (q.data.state === "waiting" || q.data.state === "early") return <Waiting text={q.data.state === "early" ? "Awards Night opens the moment your championship is decided." : q.data.waitingNote ?? "Awards Night opens when your championship is decided."} />;
   return <AwardsNight view={q.data} onSeen={onSeen} />;
 }
 

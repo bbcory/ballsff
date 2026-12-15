@@ -68,7 +68,8 @@ export interface LeagueWrap {
 /** What the Awards Night / Wrapped screens get for one league. */
 export interface FinaleView {
   leagueId: string;
-  state: "final" | "preview" | "waiting";
+  /** early: the season isn't over, but the viewer's team is out, so his own Wrapped is ready (Dec 14, 2026). */
+  state: "final" | "preview" | "waiting" | "early";
   season: number;
   leagueName: string;
   sport: string;

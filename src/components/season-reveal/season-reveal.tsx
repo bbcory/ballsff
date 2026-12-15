@@ -14,16 +14,16 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Crown, RotateCcw, Trophy, X } from "lucide-react";
+import { Crown, RotateCcw, Sparkles, Trophy, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { TeamLogo } from "@/components/league/identity";
 import { haptic } from "@/lib/haptics";
-import { revealSteps, stepHold, type RevealData, type RevealStep, type RevealTeam } from "@/lib/season-reveal";
+import { revealSteps, stepHold, type MySpot, type RevealData, type RevealStep, type RevealTeam } from "@/lib/season-reveal";
 
 const pickLabel = (pick: number) => `1.${String(pick).padStart(2, "0")}`;
 
-export default function SeasonReveal({ data, onDone }: { data: RevealData; onDone: () => void }) {
+export default function SeasonReveal({ data, onDone, onRecap }: { data: RevealData; onDone: () => void; onRecap?: (() => void) | null }) {
   const steps = useMemo(() => revealSteps(data), [data]);
   const [at, setAt] = useState(0);
   const step = steps[Math.min(at, steps.length - 1)]!;
@@ -52,9 +52,9 @@ export default function SeasonReveal({ data, onDone }: { data: RevealData; onDon
   const field = data.field;
   const lastSeed = field[field.length - 1] ?? null;
   // What has been revealed so far, for the stacks under the stage.
-  const shownPicks = steps.slice(0, at + 1).flatMap((s) => (s.kind === "pick" ? [picks[s.index]!] : s.kind === "pick-one" ? [picks[0]!] : []));
+  const shownPicks = steps.slice(0, at + 1).flatMap((s) => (s.kind === "pick" ? [picks[s.index]!] : s.kind === "pick-one" ? picks.slice(0, 2).reverse() : []));
   const shownSeeds = steps.slice(0, at + 1).flatMap((s) => (s.kind === "seed" ? [field[s.index]!] : s.kind === "last-seed" && lastSeed ? [lastSeed] : []));
-  const inRace = ["race-title", "pick", "pick-drum", "pick-one"].includes(step.kind);
+  const inRace = ["race-title", "pick", "pick-drum"].includes(step.kind);
   const inField = ["field-title", "seed", "last-drum", "last-seed"].includes(step.kind);
 
   const ui = (
@@ -80,14 +80,16 @@ export default function SeasonReveal({ data, onDone }: { data: RevealData; onDon
       )}
 
       {step.kind === "summary" ? (
-        <Summary data={data} onReplay={() => setAt(0)} onDone={onDone} />
+        <Summary data={data} onReplay={() => setAt(0)} onDone={onDone} onRecap={onRecap ?? null} />
+      ) : step.kind === "mine" && data.mine ? (
+        <Mine spot={data.mine} onNext={next} />
       ) : (
         <button type="button" onClick={next} className="relative z-10 flex flex-1 flex-col items-center px-5 text-center outline-none" aria-label="Next">
           <div className="flex min-h-[52vh] w-full flex-col items-center justify-center" key={at}>
             <Stage step={step} data={data} />
           </div>
           {inRace && shownPicks.length > 0 && step.kind !== "pick-one" && (
-            <Stack rows={shownPicks.filter((r) => r.pick !== 1).map((r) => ({ label: pickLabel(r.pick), team: r }))} />
+            <Stack rows={shownPicks.map((r) => ({ label: pickLabel(r.pick), team: r }))} />
           )}
           {inField && shownSeeds.length > 0 && step.kind !== "last-seed" && (
             <Stack rows={shownSeeds.map((r) => ({ label: `#${r.seed}`, team: r }))} />
@@ -131,28 +133,48 @@ function Stage({ step, data }: { step: RevealStep; data: RevealData }) {
       return <Reveal label={`Pick ${pickLabel(r.pick)}`} team={r} detail={`${r.record}${r.value ? ` · ${r.value}` : ""}`} />;
     }
     case "pick-drum": {
+      // The last two left: both on screen, flickering, nobody knows which is which yet.
+      const two = picks.slice(0, 2).sort((a, b) => a.name.localeCompare(b.name));
       return (
         <>
-          <p className="sr-rise text-sm font-bold uppercase tracking-[0.3em] text-muted-foreground">With the first pick</p>
-          <p className="sr-pulse mt-4 text-7xl font-black text-dynasty">1.01</p>
-          <div className="sr-shake mt-6 flex h-24 w-24 items-center justify-center rounded-3xl border-2 border-dynasty bg-surface-2 text-4xl font-black text-dynasty">?</div>
+          <p className="sr-rise text-sm font-bold uppercase tracking-[0.3em] text-muted-foreground">Two teams left</p>
+          <p className="sr-pulse mt-3 text-5xl font-black text-dynasty">1.01 or 1.02</p>
+          <div className="mt-8 flex items-start justify-center gap-6">
+            {two.map((t, i) => (
+              <div key={t.teamId} className="flex w-32 flex-col items-center">
+                <div className="sr-flicker rounded-3xl" style={{ animationDelay: `${i * 210}ms` }}>
+                  <TeamLogo name={t.name} path={t.logo} size={88} className="rounded-3xl" />
+                </div>
+                <p className="mt-3 line-clamp-2 text-sm font-bold">{t.name}</p>
+                <p className="text-xs text-muted-foreground">{t.record}</p>
+              </div>
+            ))}
+          </div>
         </>
       );
     }
     case "pick-one": {
-      const r = picks[0]!;
+      const one = picks[0]!;
+      const two = picks[1];
       const margin = data.race?.margin;
       return (
         <>
           <Burst />
           <p className="sr-slam text-7xl font-black text-dynasty">1.01</p>
           <div className="sr-rise mt-5" style={{ animationDelay: "250ms" }}>
-            <TeamLogo name={r.name} path={r.logo} size={112} className="rounded-3xl border-2 border-dynasty shadow-2xl" />
+            <TeamLogo name={one.name} path={one.logo} size={112} className="rounded-3xl border-2 border-dynasty shadow-2xl" />
           </div>
-          <p className="sr-rise mt-4 text-3xl font-black" style={{ animationDelay: "450ms" }}>{r.name}</p>
+          <p className="sr-rise mt-4 text-3xl font-black" style={{ animationDelay: "450ms" }}>{one.name}</p>
           <p className="sr-rise mt-2 text-sm text-muted-foreground" style={{ animationDelay: "650ms" }}>
-            {r.record}{r.value ? ` · ${r.value}` : ""}{margin && Number(margin) > 0 ? ` · won it by ${margin} pts` : ""}
+            {[one.record, one.value, margin && Number(margin) > 0 ? `won it by ${margin} pts` : null].filter(Boolean).join(" · ")}
           </p>
+          {two ? (
+            <div className="sr-rise mt-6 flex items-center gap-3 rounded-2xl border border-border bg-card/80 px-3 py-2 opacity-80" style={{ animationDelay: "1400ms" }}>
+              <span className="text-sm font-black text-muted-foreground">1.02</span>
+              <TeamLogo name={two.name} path={two.logo} size={32} className="rounded-lg grayscale" />
+              <span className="text-sm font-semibold">{two.name}</span>
+            </div>
+          ) : null}
         </>
       );
     }
@@ -264,7 +286,7 @@ function Stack({ rows }: { rows: { label: string; team: RevealTeam }[] }) {
   );
 }
 
-function Summary({ data, onReplay, onDone }: { data: RevealData; onReplay: () => void; onDone: () => void }) {
+function Summary({ data, onReplay, onDone, onRecap }: { data: RevealData; onReplay: () => void; onDone: () => void; onRecap: (() => void) | null }) {
   const one = data.race?.rows[0];
   return (
     <div className="relative z-10 flex flex-1 flex-col overflow-y-auto px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-4">
@@ -306,10 +328,50 @@ function Summary({ data, onReplay, onDone }: { data: RevealData; onReplay: () =>
           )}
         </div>
       </div>
+      {data.mine ? <MineLine spot={data.mine} /> : null}
+      {onRecap ? (
+        <Button className="mt-4 w-full" variant="outline" onClick={onRecap}><Sparkles className="mr-2 h-4 w-4" /> Your season recap</Button>
+      ) : null}
       <div className="mt-auto flex gap-2 pt-5">
         <Button variant="outline" className="flex-1" onClick={onReplay}><RotateCcw className="mr-2 h-4 w-4" /> Watch again</Button>
         <Button className="flex-1" onClick={onDone}>Done</Button>
       </div>
     </div>
   );
+}
+
+/** The viewer's own spot, full screen, after the field (tap Continue). */
+function Mine({ spot, onNext }: { spot: MySpot; onNext: () => void }) {
+  const head = spot.kind === "field" ? `You're the No. ${spot.seed} seed` : spot.kind === "pick" ? `You pick ${pickLabel(spot.pick)}` : "Your season is over";
+  const sub = spot.kind === "pick" ? `${spot.draftSeason} rookie draft` : spot.kind === "field" ? (spot.bye ? "First-round bye" : spot.week ? `Round 1 · Week ${spot.week}` : "Round 1") : "";
+  return (
+    <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 text-center">
+      <p className="sr-rise text-xs font-bold uppercase tracking-[0.3em] text-muted-foreground">Your spot</p>
+      <div className="sr-rise mt-4" style={{ animationDelay: "150ms" }}>
+        <TeamLogo name={spot.team.name} path={spot.team.logo} size={96} className="rounded-3xl border-2 border-dynasty shadow-xl" />
+      </div>
+      <p className="sr-rise mt-3 text-lg font-bold" style={{ animationDelay: "250ms" }}>{spot.team.name}</p>
+      <h2 className="sr-slam mt-4 text-4xl font-black text-dynasty" style={{ animationDelay: "400ms" }}>{head}</h2>
+      {sub ? <p className="sr-rise mt-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground" style={{ animationDelay: "550ms" }}>{sub}</p> : null}
+      {spot.kind === "field" && spot.opponent ? (
+        <div className="sr-rise mt-6 flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3" style={{ animationDelay: "700ms" }}>
+          <span className="text-xs font-bold uppercase text-muted-foreground">vs</span>
+          <TeamLogo name={spot.opponent.name} path={spot.opponent.logo} size={40} className="rounded-xl" />
+          <span className="text-left">
+            <span className="block text-sm font-bold">#{spot.opponent.seed} {spot.opponent.name}</span>
+            <span className="block text-xs text-muted-foreground">{spot.opponent.record}{spot.opponent.value ? ` · ${spot.opponent.value}` : ""}</span>
+          </span>
+        </div>
+      ) : null}
+      {spot.note ? <p className="sr-rise mt-5 max-w-xs text-sm text-muted-foreground" style={{ animationDelay: "850ms" }}>{spot.note}</p> : null}
+      <Button className="sr-rise mt-8 w-full max-w-xs" style={{ animationDelay: "1000ms" }} onClick={onNext}>Continue</Button>
+    </div>
+  );
+}
+
+function MineLine({ spot }: { spot: MySpot }) {
+  const text = spot.kind === "field"
+    ? `You: No. ${spot.seed} seed${spot.bye ? ", first-round bye" : spot.opponent ? `, vs #${spot.opponent.seed} ${spot.opponent.name}` : ""}`
+    : spot.kind === "pick" ? `You: pick ${pickLabel(spot.pick)} in the ${spot.draftSeason} rookie draft` : "You: season over";
+  return <p className="sr-rise mt-4 rounded-xl border border-dynasty/40 bg-card px-3 py-2 text-sm font-semibold">{text}</p>;
 }

@@ -18,7 +18,16 @@ export interface RevealData {
   /** First team out of the field (for the last-spot reveal). */
   firstOut: RevealTeam | null;
   preview: boolean;
+  /** The viewer's own spot: where he's seeded and who he plays, or where he picks. */
+  mine: MySpot | null;
+  /** The viewer's team is out (missed the field, or lost in the bracket): his season recap is ready. */
+  recap: boolean;
 }
+
+export type MySpot =
+  | { kind: "field"; team: RevealTeam; seed: number; week: number | null; opponent: (RevealTeam & { seed: number }) | null; bye: boolean; note: string }
+  | { kind: "pick"; team: RevealTeam; pick: number; draftSeason: number; note: string }
+  | { kind: "out"; team: RevealTeam; note: string };
 
 /** Shown once per league per season, per device. */
 export const revealKey = (leagueId: string, season: number) => `bb-season-reveal:${leagueId}:${season}`;
@@ -43,18 +52,20 @@ export type RevealStep =
   | { kind: "seed"; index: number }
   | { kind: "last-drum" }
   | { kind: "last-seed" }
+  | { kind: "mine" }
   | { kind: "summary" };
 
 /**
  * The running order. Race: last pick up to 1.02, a drumroll, then the 1.01. Field: seed 1 down to the
  * second-to-last spot, a drumroll with the two teams fighting for the last spot, then the last seed.
  */
-export function revealSteps(d: Pick<RevealData, "race" | "field" | "firstOut">): RevealStep[] {
+export function revealSteps(d: Pick<RevealData, "race" | "field" | "firstOut"> & { mine?: MySpot | null }): RevealStep[] {
   const steps: RevealStep[] = [{ kind: "intro" }];
   const picks = d.race?.rows ?? [];
   if (picks.length >= 1) {
     steps.push({ kind: "race-title" });
-    for (let i = picks.length - 1; i >= 1; i--) steps.push({ kind: "pick", index: i });
+    // Reverse order down to 1.03; the last two are revealed together after a drumroll (1.02 and the 1.01).
+    for (let i = picks.length - 1; i >= 2; i--) steps.push({ kind: "pick", index: i });
     steps.push({ kind: "pick-drum" }, { kind: "pick-one" });
   }
   if (d.field.length >= 1) {
@@ -64,6 +75,7 @@ export function revealSteps(d: Pick<RevealData, "race" | "field" | "firstOut">):
     if (d.firstOut) steps.push({ kind: "last-drum" });
     steps.push({ kind: "last-seed" });
   }
+  if (d.mine) steps.push({ kind: "mine" });
   steps.push({ kind: "summary" });
   return steps;
 }
@@ -75,7 +87,9 @@ export function stepHold(step: RevealStep, fieldSize: number): number {
     case "race-title": case "field-title": return 2200;
     case "pick": return 2000;
     case "pick-drum": case "last-drum": return 3400;
-    case "pick-one": case "last-seed": return 4200;
+    case "pick-one": return 5600;
+    case "last-seed": return 4200;
+    case "mine": return Number.POSITIVE_INFINITY;
     case "seed": return 1500 + Math.round((step.index / Math.max(1, fieldSize - 1)) * 1300);
     case "summary": return Number.POSITIVE_INFINITY;
   }

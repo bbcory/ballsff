@@ -233,6 +233,23 @@ export async function getFinaleView(leagueId: string, userId: string, opts: { pr
       teams, ceremony: row.ceremony ?? [], league: row.league_wrap ?? null, myWrap: myTeamId ? wraps[myTeamId] ?? null : null, myTeamId, waitingNote: null,
     };
   }
+  // Knocked out before the championship is decided (missed the field once the regular season is over, or lost
+  // in the bracket): the team's own Wrapped opens now instead of waiting for the final (Dec 14, 2026, Cory).
+  // Only the team's own story; Awards Night and the league slides still wait for the champion.
+  if (myTeamId && (lg?.sport ?? "nfl") === "nfl" && (await teamIsOut(leagueId, myTeamId).catch(() => false))) {
+    const { durableFeed } = await import("./lab-cache.server");
+    const { currentWeek } = await import("./lineup.server");
+    const { week } = await currentWeek();
+    const f = await durableFeed<SeasonFinale | null>(`finale-early:v1:${leagueId}:${week}`, 30 * 60_000, 24 * 3600_000, () => buildSeasonFinale(leagueId));
+    const wrap = f?.wraps[myTeamId] ?? null;
+    if (f && wrap) {
+      return {
+        leagueId, state: "early", season: f.season, leagueName: f.leagueName, sport: f.sport, championTeamId: null, teams,
+        ceremony: [], league: null, myWrap: wrap, myTeamId,
+        waitingNote: "Awards Night opens the moment your championship is decided. Your own Season Wrapped is ready now.",
+      };
+    }
+  }
   if (opts.preview) {
     const { durableFeed } = await import("./lab-cache.server");
     const f = await durableFeed<SeasonFinale | null>(`finale-preview:v1:${leagueId}`, 30 * 60_000, 24 * 3600_000, () => buildSeasonFinale(leagueId));
@@ -277,4 +294,26 @@ export async function markFinaleSeen(userId: string, leagueId: string, season: n
   const db = await admin();
   const col = what === "awards" ? "awards_seen_at" : "wrapped_seen_at";
   await db.from("season_finale_views").upsert({ user_id: userId, league_id: leagueId, season, [col]: new Date().toISOString() }, { onConflict: "user_id,league_id,season" });
+}
+
+/**
+ * Is this team's season over while the playoffs go on? Football only: the regular season is over (the app's
+ * week is past it) and the team either isn't in the championship field or lost a finished bracket game.
+ * Same rules as the playoff screens (playoff-mode playoffSituation).
+ */
+export async function teamIsOut(leagueId: string, teamId: string): Promise<boolean> {
+  const [{ currentWeek, leagueWeeks }, playoffs, { buildBracketView, playoffSituation }] = await Promise.all([
+    import("./lineup.server"), import("./playoffs.server"), import("./playoff-mode"),
+  ]);
+  const [{ week: nowWeek }, regular] = await Promise.all([currentWeek(), leagueWeeks(leagueId)]);
+  if (nowWeek <= regular) return false;
+  const po = await playoffs.getPlayoffs(leagueId);
+  const seedsIn = po.seeds.map((x) => ({ teamId: x.teamId, seed: x.seed, bracket: x.bracket }));
+  if (!seedsIn.some((x) => x.bracket === "championship")) return false;
+  const view = buildBracketView({
+    seeds: seedsIn, weeks: po.playoffWeeks, nowWeek,
+    games: po.games.map((g) => ({ week: g.week, round: g.round, final: g.final, home: { id: g.home.id, seed: g.home.seed, points: g.home.points }, away: { id: g.away.id, seed: g.away.seed, points: g.away.points } })),
+  });
+  const sit = playoffSituation(view, { myTeamId: teamId, nowWeek, regularWeeks: regular, seeds: seedsIn });
+  return sit.myStatus === "missed" || sit.myStatus === "eliminated";
 }

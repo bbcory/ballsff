@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { RevealData, RevealTeam } from "./season-reveal";
+import type { MySpot, RevealData, RevealTeam } from "./season-reveal";
+
+/** Seeding is started by the first member to check after the week rolls over, at most once a minute per league. */
+const seedNudged = new Map<string, number>();
 
 /**
  * Season reveal data (season-reveal.ts). Returns null until the regular season is final and the
@@ -11,7 +14,7 @@ import type { RevealData, RevealTeam } from "./season-reveal";
 export const getSeasonReveal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; preview?: boolean }) => ({ leagueId: String(d?.leagueId ?? "").slice(0, 40), preview: d?.preview === true }))
-  .handler(async ({ data, context }): Promise<RevealData | null> => {
+  .handler(async ({ data, context }): Promise<RevealData | { pending: true } | null> => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { data: member } = await db.from("league_members").select("role").eq("league_id", data.leagueId).eq("user_id", context.userId).eq("status", "active").maybeSingle();
     if (!member) return null;
@@ -29,11 +32,19 @@ export const getSeasonReveal = createServerFn({ method: "POST" })
     const [{ week: nowWeek }, regular, cfg] = await Promise.all([lineup.currentWeek(), lineup.leagueWeeks(data.leagueId), playoffs.playoffConfig(data.leagueId)]);
     const lastPlayoffWeek = Math.max(regular + 1, ...cfg.weeks);
     if (!preview && (nowWeek <= regular || nowWeek > lastPlayoffWeek)) return null;
-    const po = await playoffs.getPlayoffs(data.leagueId).catch(() => null);
+    let po = await playoffs.getPlayoffs(data.leagueId).catch(() => null);
+    // Right after midnight the seeding job may not have run yet (it runs every 5 minutes). Run it now so the
+    // reveal starts at 12, not up to 5 minutes later. Same function the job runs; it does nothing twice.
+    if (!(po?.seeds ?? []).some((x) => x.bracket === "championship") && nowWeek > regular && Date.now() - (seedNudged.get(data.leagueId) ?? 0) > 60_000) {
+      seedNudged.set(data.leagueId, Date.now());
+      await playoffs.maintainPlayoffs(data.leagueId).catch(() => null);
+      po = await playoffs.getPlayoffs(data.leagueId).catch(() => null);
+    }
     const season = po?.season ?? (await lineup.currentWeek()).season;
     const champ = (po?.seeds ?? []).filter((s) => s.bracket === "championship").sort((a, b) => a.seed - b.seed);
     const seeded = champ.length > 0;
-    if (!preview && !seeded) return null;
+    // Season over but not ready yet (bracket still seeding, race numbers still adding up): ask again soon.
+    if (!preview && !seeded) return { pending: true };
 
     // Dynasty: the Race to the 1.01 (pickRace answers enabled: false for every other kind of league).
     const race = await (await import("./dynasty.server")).pickRace(data.leagueId).catch(() => null);
@@ -42,9 +53,10 @@ export const getSeasonReveal = createServerFn({ method: "POST" })
     const building = raceOn && Boolean((race as { building?: boolean }).building);
 
     const { revealReady } = await import("./season-reveal");
-    if (!preview && !revealReady({ nowWeek, regular, lastPlayoffWeek, seeded, dynasty: raceOn, raceDecided: decided, raceBuilding: building })) return null;
+    if (!preview && !revealReady({ nowWeek, regular, lastPlayoffWeek, seeded, dynasty: raceOn, raceDecided: decided, raceBuilding: building })) return { pending: true };
     const { standings } = await lineup.getStandings(data.leagueId);
 
+    const pickLabel = (n: number) => `1.${String(n).padStart(2, "0")}`;
     type Row = { id: string; name: string; logo_url: string | null; wins: number; losses: number; ties: number; pointsFor: number };
     const rows = standings as unknown as Row[];
     const byId = new Map(rows.map((t) => [t.id, t]));
@@ -72,7 +84,58 @@ export const getSeasonReveal = createServerFn({ method: "POST" })
       const margin = a && b && unit && Number.isFinite(raw(a.teamId)) && Number.isFinite(raw(b.teamId)) ? Math.abs(raw(b.teamId) - raw(a.teamId)).toFixed(1) : null;
       raceOut = rowsR.length ? { basis: r.basis, rows: rowsR, margin, draftSeason: r.classSeason ?? season + 1 } : null;
     }
+    // The viewer's own spot.
+    const managed = await (await import("./team-access.server")).managedTeamIds(context.userId, data.leagueId).catch(() => [] as string[]);
+    const myTeamId = managed.find((id) => byId.has(id)) ?? null;
+    let mine: MySpot | null = null;
+    let recap = false;
+    if (myTeamId) {
+      const me = asTeam(myTeamId);
+      const { buildBracketView, playoffSituation } = await import("./playoff-mode");
+      const seedsIn = (po?.seeds ?? []).map((x) => ({ teamId: x.teamId, seed: x.seed, bracket: x.bracket }));
+      const view = buildBracketView({
+        seeds: seedsIn, weeks: po?.playoffWeeks ?? cfg.weeks, nowWeek,
+        games: (po?.games ?? []).map((g) => ({ week: g.week, round: g.round, final: g.final, home: { id: g.home.id, seed: g.home.seed, points: g.home.points }, away: { id: g.away.id, seed: g.away.seed, points: g.away.points } })),
+      });
+      const sit = seeded ? playoffSituation(view, { myTeamId, nowWeek, regularWeeks: regular, seeds: seedsIn }) : null;
+      const myField = field.find((t) => t.teamId === myTeamId);
+      const myPick = raceOut?.rows.find((r) => r.teamId === myTeamId);
+      if (sit && (sit.myStatus === "eliminated" || sit.myStatus === "missed")) recap = true;
+      if (myField && sit && sit.myStatus !== "eliminated") {
+        const oppId = sit.opponent?.teamId ?? null;
+        const opp = oppId ? field.find((t) => t.teamId === oppId) ?? { ...asTeam(oppId), seed: sit.opponent?.seed ?? 0 } : null;
+        const bye = sit.myStatus === "bye";
+        const oppRow = oppId ? byId.get(oppId) : undefined;
+        const meRow = byId.get(myTeamId);
+        const edge = opp && meRow && oppRow
+          ? (meRow.pointsFor >= oppRow.pointsFor ? `You outscored them by ${(meRow.pointsFor - oppRow.pointsFor).toFixed(1)} on the season.` : `They outscored you by ${(oppRow.pointsFor - meRow.pointsFor).toFixed(1)} on the season.`)
+          : "";
+        mine = {
+          kind: "field", team: me, seed: myField.seed, week: sit.myGame?.week ?? (po?.playoffWeeks ?? cfg.weeks)[0] ?? null,
+          opponent: opp, bye,
+          note: bye ? (sit.stakes ?? "First-round bye.") : [sit.stakes, edge].filter(Boolean).join(" "),
+        };
+      } else if (myPick && raceOut) {
+        const above = raceOut.rows.find((r) => r.pick === myPick.pick - 1);
+        const below = raceOut.rows.find((r) => r.pick === myPick.pick + 1);
+        const raw = (id?: string) => Number(String(race && race.enabled ? (race as unknown as { race: { teamId: string; value: string }[] }).race.find((x) => x.teamId === id)?.value ?? "" : "").replace(/,/g, ""));
+        const gap = (o?: { teamId: string }) => (o && Number.isFinite(raw(o.teamId)) && Number.isFinite(raw(myTeamId)) ? Math.abs(raw(o.teamId) - raw(myTeamId)).toFixed(1) : null);
+        const notes = [
+          myPick.pick === 1 ? "First pick in the rookie draft. The whole class is yours to choose from." : `${myPick.pick - 1} team${myPick.pick === 2 ? "" : "s"} pick before you in round 1.`,
+          above && gap(above) ? `${gap(above)} points from the ${pickLabel(above.pick)}.` : null,
+          below && gap(below) ? `${gap(below)} points ahead of the ${pickLabel(below.pick)}.` : null,
+        ].filter(Boolean);
+        mine = { kind: "pick", team: me, pick: myPick.pick, draftSeason: raceOut.draftSeason, note: notes.join(" ") };
+      } else if (!myField) {
+        mine = { kind: "out", team: me, note: "You missed the playoff field. Your season recap is ready." };
+      } else if (sit?.myStatus === "eliminated") {
+        mine = { kind: "out", team: me, note: `Your run ended in the ${sit.eliminatedIn ?? "playoffs"}. Your season recap is ready.` };
+      }
+    }
+
     return {
+      mine,
+      recap,
       key: `${data.leagueId}:${season}`,
       leagueName: league.name ?? "Your league",
       season,
