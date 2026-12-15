@@ -73,9 +73,9 @@ describe("agent hq: schedules", () => {
 });
 
 describe("agent hq: roster", () => {
-  it("seats all 17 agents once", () => {
-    expect(HQ_AGENTS).toHaveLength(17);
-    expect(new Set(HQ_AGENTS.map((a) => a.id)).size).toBe(17);
+  it("seats all 19 agents once", () => {
+    expect(HQ_AGENTS).toHaveLength(19);
+    expect(new Set(HQ_AGENTS.map((a) => a.id)).size).toBe(19);
   });
 
   it("gives every job a real agent and a unique name", () => {
@@ -184,9 +184,10 @@ describe("agent hq: the whole office", () => {
   it("keeps button-only and unconnected agents honest", () => {
     const s = buildHq(healthy(), NOW);
     expect(agent(s, "bug").state).toBe("oncall");
-    for (const id of ["release", "sec"]) {
+    expect(agent(s, "release").pending).toMatch(/Not connected yet/);
+    for (const id of ["release", "sec", "audit", "economy"]) {
       expect(agent(s, id).state).toBe("idle");
-      expect(agent(s, id).pending).toMatch(/Not connected yet/);
+      expect(agent(s, id).pending).toBeTruthy();
       expect(agent(s, id).jobs).toEqual([]);
     }
   });

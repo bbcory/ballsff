@@ -71,6 +71,9 @@ export async function runNightlyCleanup() {
   steps.push({ name: "hq_projection_fix", run: async () => (await import("./agent-hq-checks.server")).nightlyProjectionFix() });
   steps.push({ name: "hq_speed", run: async () => (await import("./agent-hq-checks.server")).nightlySpeed() });
   steps.push({ name: "hq_security", run: async () => (await import("./agent-hq-checks.server")).nightlySecurity() });
+  steps.push({ name: "hq_league_audit", run: async () => (await import("./agent-hq-checks.server")).nightlyLeagueAudit() });
+  steps.push({ name: "hq_card_economy", run: async () => (await import("./agent-hq-checks.server")).nightlyCardEconomy() });
+  steps.push({ name: "hq_content", run: async () => (await import("./agent-hq-checks.server")).nightlyContentNudge() });
 
   // Last on purpose: a board import can be slow and must never hold up the steps above.
   steps.push({ name: "scouting", run: async () => { await (await import("./scouting.server")).scoutingNightly(); return 1; } });

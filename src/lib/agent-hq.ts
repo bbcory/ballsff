@@ -13,7 +13,7 @@ import type { SpeedRow } from "./perf-summary";
 
 export type AgentId =
   | "gm" | "speed" | "cache" | "errors" | "stat" | "race" | "feed" | "commish" | "release"
-  | "bug" | "injury" | "cards" | "content" | "feedback" | "janitor" | "notes" | "sec";
+  | "bug" | "injury" | "cards" | "content" | "feedback" | "janitor" | "notes" | "sec" | "audit" | "economy";
 
 /** Working = healthy and busy. Flag = something needs a look. Failed = a job's last run errored. Idle = nothing due. On call = button only. */
 export type AgentState = "working" | "flag" | "failed" | "idle" | "oncall";
@@ -152,15 +152,17 @@ export const HQ_AGENTS: AgentDef[] = [
   { id: "race", name: "Race Auditor", what: "Checks every night that My Team and the Lab show the same projection, and watches projections and league records during the week.", links: [{ label: "My Team vs Lab", to: "/admin/health", find: "My Team vs Lab projections" }] },
   { id: "feed", name: "Feed Health", what: "Keeps live scores, events, live fantasy and the other sports' feeds updating.", links: [{ label: "Data sources", to: "/admin/health", find: "Data sources" }] },
   { id: "commish", name: "Commish Assistant", what: "Runs the league upkeep: draft clock, waivers, lineup reminders, weekly league work and the Tuesday switchover.", links: [{ label: "Week switchover", to: "/admin/health", find: "Football week switchover" }] },
-  { id: "release", name: "Release Checker", what: "Will report CI, Phone screens and launch code size after each push.", pending: "Not connected yet. Needs the GitHub reports (step 4).", links: [] },
+  { id: "release", name: "Release Checker", what: "Reports tests, the type check and launch code size after each push to main.", pending: "Not connected yet. Needs the GitHub secrets HQ_URL and HQ_JOB_TOKEN.", links: [] },
   { id: "bug", name: "Bug Detective", what: "Packs up any of the day's errors (message, screen, device, stack, when it started) to paste into a Claude chat that can read the code. Free, and only when you tap it.", onCall: true, links: [{ label: "App errors", to: "/admin/health", find: "App errors" }] },
   { id: "injury", name: "Injury Desk", what: "Pulls news and injury reports every minute. Your own calls are made on the Injury desk screen.", links: [{ label: "Injury desk", to: "/admin/injuries" }] },
   { id: "cards", name: "Card Desk", what: "Settles finished games every 5 minutes: card XP, Moment drops, predictions and BB Score slates.", links: [{ label: "Cards", to: "/admin/cards" }] },
   { id: "content", name: "Content Studio", what: "Keeps the content calendar planned, publishes approved X posts, sends the automatic Discord posts and turns big nights into Big moment drafts.", links: [{ label: "Creator Studio", to: "/admin/creator" }] },
   { id: "feedback", name: "Feedback Desk", what: "Counts the feedback and locked-out requests waiting on you.", links: [{ label: "Feedback", to: "/admin/feedback" }] },
   { id: "janitor", name: "Data Janitor", what: "Runs the nightly cleanup and clears old job logs.", links: [JOBS_LINK] },
-  { id: "notes", name: "Patch Notes", what: "Tracks when you last posted a What's New note.", links: [{ label: "What's New", to: "/admin/whats-new" }] },
-  { id: "sec", name: "Security", what: "Will sweep each night for new admin or creator grants and rate-limit spikes.", pending: "Not connected yet. Needs the nightly sweep (step 3).", links: [] },
+  { id: "notes", name: "Patch Notes", what: "Tracks when you last posted a What's New note and nudges after three weeks without one.", links: [{ label: "What's New", to: "/admin/whats-new" }] },
+  { id: "sec", name: "Security", what: "Sweeps each night for new admin or creator grants and rate-limit spikes. Counts only.", pending: "First sweep runs in the nightly cleanup.", links: [] },
+  { id: "audit", name: "League Auditor", what: "Checks each night that every football league's standings add up: no finished game missing a score, old weeks locked, no team booked twice, no player on two rosters.", pending: "First check runs in the nightly cleanup.", links: [{ label: "Leagues", to: "/admin/leagues" }] },
+  { id: "economy", name: "Card Economist", what: "Watches the BB Points paid out, big single-account days, balances below zero, numbered cards past their print run and pulls against the shown odds.", pending: "First check runs in the nightly cleanup.", links: [{ label: "Cards", to: "/admin/cards" }] },
 ];
 
 export interface JobDef {

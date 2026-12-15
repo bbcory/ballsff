@@ -116,3 +116,185 @@ export function morningBriefing(input: { needs: number; titles: string[]; errors
   if (input.errors > 0) return { title: `${input.errors} app error${input.errors === 1 ? "" : "s"} in the last day`, body: input.topErrors.slice(0, 3).join(" · ").slice(0, 300) };
   return null;
 }
+
+/* ------------------------------------------------------------ league math audit */
+
+/** One season-long football league as the audit reads it (ids only, nothing private). */
+export interface AuditLeague {
+  id: string;
+  name: string;
+  teams: string[];
+  /** The league's real first week (mid-season startups) and the NFL week now; weeks before `nowWeek` are finished. */
+  firstWeek: number;
+  nowWeek: number;
+  /** Regular-season games only. */
+  matchups: Array<{ week: number; home: string; away: string }>;
+  scores: Array<{ team: string; week: number; actual: number; final: boolean }>;
+  /** Players rostered by more than one team in this league. */
+  dupPlayers: number;
+}
+
+const weekList = (ws: number[]) => {
+  const s = [...new Set(ws)].sort((a, b) => a - b);
+  return s.length > 4 ? `${s.slice(0, 3).join(", ")} and ${s.length - 3} more` : s.join(", ");
+};
+
+/**
+ * League Auditor's nightly pass over the numbers the standings are added up from. Standings are
+ * computed from saved weekly scores, so a finished game with a missing or zero score silently drops
+ * out of the records. Flags: games missing a score, finished weeks never locked, a team booked twice
+ * or not at all in a week, and a player on two rosters in one league.
+ */
+export function leagueAudit(leagues: AuditLeague[], at: string): AgentReport {
+  const flags: NonNullable<AgentReport["flags"]> = [];
+  let games = 0;
+  for (const lg of leagues) {
+    const score = new Map(lg.scores.map((s) => [`${s.team}:${s.week}`, s]));
+    const finished = lg.matchups.filter((m) => m.week >= lg.firstWeek && m.week < lg.nowWeek);
+    games += finished.length;
+    const missing: number[] = [];
+    for (const m of finished) {
+      const h = score.get(`${m.home}:${m.week}`);
+      const a = score.get(`${m.away}:${m.week}`);
+      if (!h || !a || h.actual === 0 || a.actual === 0) missing.push(m.week);
+    }
+    if (missing.length) flags.push({ key: `missing:${lg.id}`, title: `${lg.name}: ${missing.length} finished game${missing.length === 1 ? "" : "s"} missing a score`, body: `Week ${weekList(missing)}. A game with a missing or zero team score is left out of the standings or counted as 0.` });
+
+    const open = new Set(lg.scores.filter((s) => s.week >= lg.firstWeek && s.week < lg.nowWeek - 1 && !s.final).map((s) => s.week));
+    if (open.size) flags.push({ key: `unlocked:${lg.id}`, title: `${lg.name}: ${open.size} old week${open.size === 1 ? "" : "s"} never locked`, body: `Week ${weekList([...open])} should have been marked final after the Friday stat corrections, so those scores can still change.` });
+
+    const bad: number[] = [];
+    for (let w = lg.firstWeek; w < lg.nowWeek; w += 1) {
+      const wk = lg.matchups.filter((m) => m.week === w);
+      if (!wk.length) continue;
+      const seen = new Map<string, number>();
+      for (const m of wk) for (const t of [m.home, m.away]) seen.set(t, (seen.get(t) ?? 0) + 1);
+      const twice = [...seen.values()].some((n) => n > 1);
+      const left = lg.teams.length % 2 === 0 && lg.teams.some((t) => !seen.has(t));
+      if (twice || left) bad.push(w);
+    }
+    if (bad.length) flags.push({ key: `schedule:${lg.id}`, title: `${lg.name}: schedule problem in ${bad.length} week${bad.length === 1 ? "" : "s"}`, body: `Week ${weekList(bad)}: a team plays twice or has no game.` });
+
+    if (lg.dupPlayers > 0) flags.push({ key: `dupe:${lg.id}`, title: `${lg.name}: ${lg.dupPlayers} player${lg.dupPlayers === 1 ? " is" : "s are"} on two teams`, body: "The same player is on more than one roster in this league." });
+  }
+  return {
+    at,
+    line: flags.length ? flags[0]!.title : leagues.length ? `${leagues.length} league${leagues.length === 1 ? "" : "s"}, ${games} finished games: everything adds up` : "No football league is in season",
+    stats: [{ label: "Leagues checked", value: String(leagues.length) }, { label: "Finished games", value: String(games) }, { label: "Problems", value: String(flags.length) }],
+    flags,
+  };
+}
+
+/* ------------------------------------------------------------ card economy */
+
+export const ECONOMY_RULES = {
+  /** BB Points paid out in the last day against the median day of the two weeks before. */
+  spikeTimes: 3,
+  spikeMin: 5_000,
+  /** One account earning this much in a day is looked at. */
+  accountDay: 5_000,
+  /** Rare finishes (rarer than Refractor) pulled at this many times the shown odds, with at least `rareMin` pulled. Pity and boosts lift real rates, so the bar is high. */
+  rareTimes: 4,
+  rareMin: 5,
+  /** Fewer cards than this in 30 days is too few to judge the odds. */
+  oddsCards: 300,
+} as const;
+
+export interface EconomyInput {
+  /** Packs opened in 30 days (gifts and boxes left out) and how many cards came out at each finish. */
+  packs: number;
+  finishes: Record<string, number>;
+  /** The shown odds per finish (packs.ts FINISH_ODDS). */
+  odds: Record<string, number>;
+  /** BB Points paid out (positive ledger rows): [last 24 h, the day before, …] up to 15 days. */
+  paidByDay: number[];
+  /** Accounts that earned at least ECONOMY_RULES.accountDay in the last day: amount and top reasons. No names. */
+  bigEarners: Array<{ amount: number; reasons: string[] }>;
+  /** Ledger rows in the last day that left a balance below zero. */
+  negatives: number;
+  /** Numbered cards pulled past their print run. */
+  oversold: number;
+}
+
+const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+
+/** Card Economist's nightly pass: points paid out, single accounts, balances, numbered cards and pull rates. */
+export function cardEconomy(input: EconomyInput, at: string): AgentReport {
+  const flags: NonNullable<AgentReport["flags"]> = [];
+  const [today = 0, ...before] = input.paidByDay;
+  const norm = median(before.filter((x) => x > 0));
+  if (before.length >= 3 && today >= ECONOMY_RULES.spikeMin && today >= norm * ECONOMY_RULES.spikeTimes) {
+    flags.push({ key: `spike:${at.slice(0, 10)}`, title: "BB Points payouts spiked", body: `${fmt(today)} paid in the last day against a usual ${fmt(norm)}.` });
+  }
+  for (const [i, e] of input.bigEarners.slice(0, 3).entries()) {
+    flags.push({ key: `earner:${at.slice(0, 10)}:${i}`, title: `One account earned ${fmt(e.amount)} points in a day`, body: `Mostly: ${e.reasons.slice(0, 3).join(", ") || "unknown"}. Check it is a payout you meant.` });
+  }
+  if (input.negatives > 0) flags.push({ key: `negative:${at.slice(0, 10)}`, title: `${input.negatives} balance${input.negatives === 1 ? "" : "s"} went below zero`, body: "A spend went through without enough BB Points." });
+  if (input.oversold > 0) flags.push({ key: "oversold", title: `${input.oversold} numbered card${input.oversold === 1 ? " was" : "s were"} pulled past the print run`, body: "More copies exist than the number printed on the card." });
+
+  const cards = Object.values(input.finishes).reduce((a, b) => a + b, 0);
+  const rare = Object.keys(input.odds).filter((f) => !["base", "holo", "refractor"].includes(f));
+  if (cards >= ECONOMY_RULES.oddsCards) {
+    for (const f of rare) {
+      const got = input.finishes[f] ?? 0;
+      const expected = cards * (input.odds[f] ?? 0);
+      if (got >= ECONOMY_RULES.rareMin && got >= expected * ECONOMY_RULES.rareTimes) {
+        flags.push({ key: `odds:${f}`, title: `${f} pulls far above the shown odds`, body: `${got} in ${fmt(cards)} cards over 30 days; the shown odds would give about ${expected.toFixed(1)}.` });
+      }
+    }
+  }
+  return {
+    at,
+    line: flags.length ? flags[0]!.title : `${fmt(today)} points paid in the last day; ${input.packs} packs in 30 days${cards < ECONOMY_RULES.oddsCards ? " (too few to judge the odds)" : ", pulls in line with the odds"}`,
+    stats: [{ label: "Points paid, last day", value: fmt(today) }, { label: "Usual day", value: fmt(norm) }, { label: "Packs, 30 days", value: String(input.packs) }],
+    flags,
+  };
+}
+
+/* ------------------------------------------------------------ content nudge */
+
+export const CONTENT_RULES = {
+  /** Days without a What's New note before Patch Notes nudges. */
+  noteDays: 21,
+  /** Days without a post going out on a platform the calendar plans for. */
+  postDays: 7,
+} as const;
+
+export interface ContentInput {
+  lastNoteAt: string | null;
+  /** Per platform on the content calendar: last post that went out, planned posts whose time passed without going out, failures in 30 days. */
+  platforms: Array<{ platform: string; lastPostedAt: string | null; pastDue: number; failed: number; next7: number }>;
+}
+
+const DAY = 86_400_000;
+const daysSince = (iso: string | null, now: number) => (iso ? Math.floor((now - Date.parse(iso)) / DAY) : null);
+const platformName = (p: string) => (p === "x" ? "X" : p === "tiktok" ? "TikTok" : p.charAt(0).toUpperCase() + p.slice(1));
+
+/** Patch Notes and Content Studio nudges: the What's New note and the content calendar going quiet. */
+export function contentNudge(input: ContentInput, now: number): { notes: AgentReport; content: AgentReport } {
+  const at = new Date(now).toISOString();
+  const noteAge = daysSince(input.lastNoteAt, now);
+  const noteFlags: NonNullable<AgentReport["flags"]> = [];
+  if (noteAge === null || noteAge >= CONTENT_RULES.noteDays) {
+    noteFlags.push({ key: `note:${input.lastNoteAt ?? "never"}`, title: noteAge === null ? "No What's New note posted yet" : `No What's New note in ${noteAge} days`, body: "Members see What's New when they open the app. The Sunday What's New draft task sends you ready lines each week." });
+  }
+  const flags: NonNullable<AgentReport["flags"]> = [];
+  for (const p of input.platforms) {
+    const age = daysSince(p.lastPostedAt, now);
+    const quiet = age === null ? p.pastDue > 0 : age >= CONTENT_RULES.postDays;
+    if (quiet && (p.pastDue > 0 || p.next7 > 0)) {
+      flags.push({ key: `quiet:${p.platform}:${p.lastPostedAt ?? "never"}`, title: age === null ? `Nothing has gone out on ${platformName(p.platform)} yet` : `${platformName(p.platform)}: nothing posted in ${age} days`, body: `${p.pastDue} planned post${p.pastDue === 1 ? "" : "s"} passed their time without going out${p.next7 ? `; ${p.next7} more planned this week` : ""}.` });
+    }
+    if (p.failed > 0) flags.push({ key: `failed:${p.platform}:${p.failed}`, title: `${platformName(p.platform)}: ${p.failed} post${p.failed === 1 ? "" : "s"} failed in 30 days`, body: "Open the content calendar to see the error on each." });
+  }
+  const sent = input.platforms.map((p) => ({ p, age: daysSince(p.lastPostedAt, now) }));
+  return {
+    notes: { at, line: noteFlags[0]?.title ?? `Last What's New note ${noteAge} day${noteAge === 1 ? "" : "s"} ago`, stats: [{ label: "Days since a note", value: noteAge === null ? "Never" : String(noteAge) }], flags: noteFlags },
+    content: {
+      at,
+      line: flags[0]?.title ?? (input.platforms.length ? "Posts are going out on schedule" : "Nothing planned on the content calendar"),
+      stats: sent.slice(0, 3).map(({ p, age }) => ({ label: `Last ${platformName(p.platform)} post`, value: age === null ? "Never" : `${age} day${age === 1 ? "" : "s"} ago` })),
+      flags,
+    },
+  };
+}

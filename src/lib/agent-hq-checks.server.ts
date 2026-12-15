@@ -9,7 +9,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { HQ_JOBS, buildHq, errorWatch, jobView, runTarget, type JobRunRow } from "./agent-hq";
-import { addFix, fixTried, morningBriefing, releaseReport, securitySweep, speedSummary, type FixEntry, type ReleaseInput, type ReleaseReport, type SpeedReport } from "./agent-hq-checks";
+import { addFix, cardEconomy, contentNudge, ECONOMY_RULES, fixTried, leagueAudit, morningBriefing, releaseReport, securitySweep, speedSummary, type FixEntry, type ReleaseInput, type ReleaseReport, type SpeedReport } from "./agent-hq-checks";
 import type { SpeedSample } from "./perf-summary";
 
 const HOUR = 3_600_000;
@@ -91,6 +91,114 @@ export async function nightlyProjectionFix(now = Date.now()): Promise<number> {
   const left = again && "total" in again ? again.total : null;
   await logFix({ key, at: new Date(now).toISOString(), agent: "race", ok: left === 0, text: left === null ? `cleared the saved copies of ${leagues.length} league${leagues.length === 1 ? "" : "s"}; could not re-check` : `cleared the saved copies of ${leagues.length} league${leagues.length === 1 ? "" : "s"}: ${left ? `${left} projections still differ` : "My Team and the Lab match again"}` });
   return leagues.length;
+}
+
+/** Nightly: League Auditor's pass over every in-season, season-long football league (leagueAudit). */
+export async function nightlyLeagueAudit(now = Date.now()): Promise<number> {
+  const s = await db();
+  const { currentWeek } = await import("./lineup.server");
+  const { week: nowWeek } = await currentWeek();
+  const { data: leagues, error } = await s.from("leagues").select("id, name, league_format").eq("sport", "nfl").eq("status", "in_season").limit(200);
+  if (error) throw new Error(error.message);
+  const input: import("./agent-hq-checks").AuditLeague[] = [];
+  for (const lg of ((leagues ?? []) as Array<{ id: string; name: string; league_format: string | null }>).filter((l) => l.league_format !== "playoff")) {
+    const [teams, settings, games, scores, roster] = await Promise.all([
+      s.from("teams_v2").select("id").eq("league_id", lg.id),
+      s.from("league_settings").select("schedule_json").eq("league_id", lg.id).maybeSingle(),
+      s.from("schedule_matchups").select("week, home_team_id, away_team_id, is_playoff").eq("league_id", lg.id).lt("week", nowWeek).limit(1000),
+      s.from("team_week_scores").select("team_id, week, actual, is_final").eq("league_id", lg.id).lt("week", nowWeek).limit(1000),
+      s.from("roster_spots").select("team_id, player_id").eq("league_id", lg.id).limit(1000),
+    ]);
+    if (teams.error || games.error || scores.error || roster.error) continue;
+    const first = Number((settings.data?.schedule_json as { first_week?: unknown } | null)?.first_week);
+    const holders = new Map<string, Set<string>>();
+    for (const r of (roster.data ?? []) as Array<{ team_id: string; player_id: string }>) (holders.get(r.player_id) ?? holders.set(r.player_id, new Set()).get(r.player_id)!).add(r.team_id);
+    input.push({
+      id: lg.id,
+      name: lg.name,
+      teams: ((teams.data ?? []) as Array<{ id: string }>).map((t) => t.id),
+      firstWeek: Number.isFinite(first) && first >= 1 ? Math.floor(first) : 1,
+      nowWeek,
+      matchups: ((games.data ?? []) as Array<{ week: number; home_team_id: string; away_team_id: string; is_playoff: boolean | null }>).filter((g) => !g.is_playoff && g.home_team_id && g.away_team_id).map((g) => ({ week: g.week, home: g.home_team_id, away: g.away_team_id })),
+      scores: ((scores.data ?? []) as Array<{ team_id: string; week: number; actual: number; is_final: boolean | null }>).map((r) => ({ team: r.team_id, week: r.week, actual: Number(r.actual) || 0, final: r.is_final === true })),
+      dupPlayers: [...holders.values()].filter((t) => t.size > 1).length,
+    });
+  }
+  const report = leagueAudit(input, new Date(now).toISOString());
+  await writeSetting("agent_report:audit", report);
+  return report.flags?.length ?? 0;
+}
+
+/** Reads every page of a query (Supabase returns at most 1,000 rows a call). */
+async function pages<T>(read: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>, max = 20): Promise<T[]> {
+  const out: T[] = [];
+  for (let page = 0; page < max; page += 1) {
+    const { data, error } = await read(page * 1000, page * 1000 + 999);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as T[];
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+
+/** Nightly: Card Economist's pass over BB Points payouts, balances, numbered cards and 30 days of pulls (cardEconomy). */
+export async function nightlyCardEconomy(now = Date.now()): Promise<number> {
+  const s = await db();
+  const day = 24 * HOUR;
+  const since = new Date(now - 15 * day).toISOString();
+  const paid = await pages<{ user_id: string; amount: number; reason: string | null; created_at: string }>((a, b) => s.from("predict_ledger").select("user_id, amount, reason, created_at").gt("amount", 0).gte("created_at", since).order("created_at", { ascending: false }).range(a, b));
+  const paidByDay = Array.from({ length: 15 }, () => 0);
+  const lastDay = new Map<string, { amount: number; reasons: Map<string, number> }>();
+  for (const r of paid) {
+    const i = Math.floor((now - Date.parse(r.created_at)) / day);
+    if (i < 0 || i >= 15) continue;
+    paidByDay[i]! += Number(r.amount) || 0;
+    if (i === 0) {
+      const e = lastDay.get(r.user_id) ?? lastDay.set(r.user_id, { amount: 0, reasons: new Map() }).get(r.user_id)!;
+      e.amount += Number(r.amount) || 0;
+      const why = (r.reason ?? "other").slice(0, 40);
+      e.reasons.set(why, (e.reasons.get(why) ?? 0) + (Number(r.amount) || 0));
+    }
+  }
+  // Accounts are never named here: only how much and why.
+  const bigEarners = [...lastDay.values()].filter((e) => e.amount >= ECONOMY_RULES.accountDay).sort((a, b) => b.amount - a.amount)
+    .map((e) => ({ amount: e.amount, reasons: [...e.reasons].sort((a, b) => b[1] - a[1]).map(([why]) => why) }));
+  const { count: negatives } = await s.from("predict_ledger").select("id", { count: "exact", head: true }).lt("balance_after", 0).gte("created_at", new Date(now - day).toISOString());
+  const prints = await pages<{ print_run: number | null; pulled: number | null }>((a, b) => s.from("set_prints").select("print_run, pulled").not("print_run", "is", null).range(a, b));
+  const oversold = prints.filter((p) => typeof p.print_run === "number" && typeof p.pulled === "number" && p.pulled > p.print_run).length;
+  const opens = await pages<{ results: { cards?: Array<{ finish?: string }> } | null }>((a, b) => s.from("pack_opens").select("results").is("gift_id", null).gte("created_at", new Date(now - 30 * day).toISOString()).range(a, b), 10);
+  const finishes: Record<string, number> = {};
+  for (const o of opens) for (const c of o.results?.cards ?? []) if (typeof c?.finish === "string") finishes[c.finish] = (finishes[c.finish] ?? 0) + 1;
+  const { FINISH_ODDS } = await import("./packs");
+  const report = cardEconomy({ packs: opens.length, finishes, odds: FINISH_ODDS, paidByDay, bigEarners, negatives: negatives ?? 0, oversold }, new Date(now).toISOString());
+  await writeSetting("agent_report:economy", report);
+  return report.flags?.length ?? 0;
+}
+
+/** Nightly: Patch Notes and Content Studio nudges (contentNudge). Reads the What's New notes and the content calendar only. */
+export async function nightlyContentNudge(now = Date.now()): Promise<number> {
+  const s = await db();
+  const { data: note } = await s.from("app_updates").select("published_at").eq("status", "published").order("published_at", { ascending: false }).limit(1).maybeSingle();
+  const since = new Date(now - 45 * 24 * HOUR).toISOString().slice(0, 10);
+  const rows = await pages<{ platform: string | null; status: string | null; post_at: string | null; posted_at: string | null; day: string | null }>((a, b) => s.from("content_calendar").select("platform, status, post_at, posted_at, day").gte("day", since).range(a, b), 10);
+  const { data: lastPosted } = await s.from("content_calendar").select("platform, posted_at").not("posted_at", "is", null).order("posted_at", { ascending: false }).limit(200);
+  const by = new Map<string, { platform: string; lastPostedAt: string | null; pastDue: number; failed: number; next7: number }>();
+  const get = (p: string) => by.get(p) ?? by.set(p, { platform: p, lastPostedAt: null, pastDue: 0, failed: 0, next7: 0 }).get(p)!;
+  for (const r of (lastPosted ?? []) as Array<{ platform: string | null; posted_at: string }>) { const e = get(r.platform ?? "other"); if (!e.lastPostedAt) e.lastPostedAt = r.posted_at; }
+  const done = new Set(["posted", "skipped", "failed"]);
+  const weekAhead = new Date(now + 7 * 24 * HOUR).toISOString();
+  for (const r of rows) {
+    const e = get(r.platform ?? "other");
+    const when = r.post_at ? Date.parse(r.post_at) : NaN;
+    if (r.status === "failed" && Number.isFinite(when) && now - when < 30 * 24 * HOUR) e.failed += 1;
+    if (!done.has(r.status ?? "") && !r.posted_at && Number.isFinite(when) && when < now - 2 * HOUR) e.pastDue += 1;
+    if (!done.has(r.status ?? "") && r.post_at && r.post_at >= new Date(now).toISOString() && r.post_at < weekAhead) e.next7 += 1;
+  }
+  const out = contentNudge({ lastNoteAt: (note as { published_at?: string } | null)?.published_at ?? null, platforms: [...by.values()].filter((p) => p.platform !== "other").sort((a, b) => a.platform.localeCompare(b.platform)) }, now);
+  await writeSetting("agent_report:notes", out.notes);
+  await writeSetting("agent_report:content", out.content);
+  return (out.notes.flags?.length ?? 0) + (out.content.flags?.length ?? 0);
 }
 
 /** GitHub's report after a push to main (hook release-report). */
