@@ -58,8 +58,9 @@ function liveCard(a,X){
   const own=L.flags.map(f=>`<p><b>${esc(f.title)}</b>${esc(f.body)}<span class="fa">${f.run?`<button data-run="${esc(f.run)}">Run it now</button>`:''}<button data-ack="${esc(f.key)}" data-on="1">Mark handled</button></span></p>`).join('')
     +(L.handled||[]).map(f=>`<p class="hd"><b>Handled: ${esc(f.title)}</b><span class="fa"><button data-ack="${esc(f.key)}" data-on="0">Undo</button></span></p>`).join('');
   const fl=(inbox.length?`<div class="fl">${inbox.map(([id,ti,bo])=>`<button data-ag="${esc(id)}"><b>${esc(ti)}</b>${esc((byId[id]||gm).name)} · ${esc(bo)}</button>`).join('')}</div>`:'')+(own?`<div class="fl">${own}</div>`:'');
-  /* Error Watcher and Bug Detective hand out the day's evidence packs */
-  const packs=(a.id==='errors'||a.id==='bug')&&LIVE.packs.length?`<div class="go">${LIVE.packs.slice(0,3).map((p,i)=>`<button class="more" data-pack="${i}">Copy evidence: ${esc(p.title.slice(0,44))}</button>`).join('')}</div>`:'';
+  /* Evidence packs: app errors go to Error Watcher and Bug Detective; a pack naming an agent goes to that agent (and Bug Detective) */
+  const mine=LIVE.packs.map((p,i)=>[p,i]).filter(([p])=>p.agent?(p.agent===a.id||a.id==='bug'):(a.id==='errors'||a.id==='bug')).slice(0,4);
+  const packs=mine.length?`<div class="go">${mine.map(([p,i])=>`<button class="more" data-pack="${i}">Copy evidence: ${esc(p.title.slice(0,44))}</button>`).join('')}</div>`:'';
   const js=[...L.jobs].sort((x,y)=>JOBW[x.state]-JOBW[y.state]||String(x.next||'9').localeCompare(String(y.next||'9'))),show=cardAll?js:js.slice(0,4);
   const jobs=js.length?`<ul class="jobs">${show.map(j=>`<li class="s-${j.state}"><i></i><span>${esc(j.label)}</span><em>${jobLine(j)}</em>${j.error?`<span class="er">${esc(j.error)}</span>`:''}</li>`).join('')}</ul>`:'';
   cardLinks=[];for(const l of[...L.links,...L.flags.map(f=>f.link).filter(Boolean)])if(!cardLinks.some(k=>k.to===l.to&&(k.find||'')===(l.find||'')))cardLinks.push(l);

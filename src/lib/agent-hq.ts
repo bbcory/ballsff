@@ -7,6 +7,7 @@
  * API; it only describes work the app already does. Every threshold lives in
  * HQ_RULES so it can be tuned in one place.
  */
+import { playerDiffText, type PlayerDiff } from "./scoring-check";
 import { EXPECTED_JOBS } from "./health-alerts";
 import type { SpeedRow } from "./perf-summary";
 
@@ -315,7 +316,11 @@ export interface HqFlag {
   handledAt?: string;
 }
 /** An error with everything a Claude chat needs to look for its cause, as text to copy. */
-export interface HqPack { key: string; title: string; text: string }
+export interface HqPack {
+  key: string; title: string; text: string;
+  /** The agent whose card offers it. None = an app error (Error Watcher and Bug Detective). */
+  agent?: AgentId;
+}
 export interface HqStat { label: string; value: string; /** ISO time the page shows as "3 min ago". */ at?: string }
 
 export interface HqAgent {
@@ -408,7 +413,12 @@ function ago(now: number, at: number): string {
 
 const secs = (n: number) => `${(n / 1000).toFixed(2)}s`;
 
-interface ScoringCheck { week?: number; checkedAt?: string; compared?: number; diffs?: Array<{ teamName?: string }> }
+interface ScoringCheck {
+  week?: number; checkedAt?: string; compared?: number;
+  diffs?: Array<{ teamName?: string; ours?: number; espn?: number; diff?: number }>;
+  /** Player by player for the teams that are off (scoring-check.server scoringPlayers). */
+  players?: Array<{ teamName?: string; error?: string; diffs?: PlayerDiff[] }>;
+}
 interface ProjectionCheck { week?: number; checkedAt?: string; compared?: number; total?: number }
 interface Rollover { week?: number; rolledAt?: string | null; errors?: string[] }
 
@@ -422,6 +432,34 @@ export function runTarget(job: string, now: number): { path: string; body: Recor
   const def = HQ_JOBS.find((d) => d.job === job);
   if (!def || !jobView(def, undefined, now).run) return null;
   return { path: def.hook?.path ?? `/api/public/hooks/${def.job}`, body: def.hook?.body ?? {} };
+}
+
+/**
+ * Stat Checker's player view of an ESPN mismatch: the biggest gaps across the teams that are off,
+ * how many players differ, and an evidence pack (each gap with BB's itemised points) for a code fix.
+ */
+export function scoringPlayerView(sc: ScoringCheck): { top: PlayerDiff[]; players: number; pack: HqPack | null } {
+  const teams = Array.isArray(sc.players) ? sc.players.filter((x) => x && typeof x === "object") : [];
+  const all = teams.flatMap((x) => (Array.isArray(x.diffs) ? x.diffs : []).filter((d) => d && typeof d.name === "string" && typeof d.diff === "number"));
+  const top = [...all].sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+  if (!teams.length) return { top, players: 0, pack: null };
+  const lines: string[] = [
+    `BB Sports: week ${sc.week} fantasy scores in the featured (ESPN-linked) league don't match ESPN. Find which scoring rule differs in the repo bbcory/ballsff and propose a fix.`,
+    "",
+    "Team totals (ours vs ESPN):",
+    ...(sc.diffs ?? []).slice(0, 10).map((d) => `- ${d.teamName ?? "Team"}: ${d.ours ?? "?"} vs ${d.espn ?? "?"} (${typeof d.diff === "number" && d.diff > 0 ? "+" : ""}${d.diff ?? "?"})`),
+    "",
+    "Starters that differ (matched by ESPN id):",
+  ];
+  for (const x of teams) {
+    lines.push(`${x.teamName ?? "Team"}:${x.error ? ` could not compare (${x.error})` : ""}`);
+    for (const d of (x.diffs ?? []).slice(0, 6)) {
+      lines.push(`- ${playerDiffText(d)}`);
+      if (d.parts?.length) lines.push(`  our breakdown: ${d.parts.map((p) => `${p.label} ${p.value} = ${p.points}`).join(", ")}`.slice(0, 400));
+    }
+  }
+  lines.push("", "Scoring lives in src/lib/scoring.ts and the league's rules come from ESPN via src/lib/espn-scoring.ts. Say which stat rule explains each gap, and what you could not verify.");
+  return { top, players: all.length, pack: { key: `scoring:${sc.week}`, title: `Week ${sc.week} vs ESPN`, text: lines.join("\n"), agent: "stat" } };
 }
 
 /** Small stable id for an error (message + screen), so a flag keeps its key from one read to the next. */
@@ -530,11 +568,15 @@ export function buildHq(input: HqInput, now: number): HqState {
 
   // Stat Checker: the nightly ESPN score check.
   const sc = asObj<ScoringCheck>(settings["scoring_check"]);
+  let scoringPack: HqPack | null = null;
   if (sc && typeof sc.week === "number") {
     const off = sc.diffs?.length ?? 0;
     lineOf.set("stat", off ? `Week ${sc.week}: ${plural(off, "team score")} off from ESPN` : `Week ${sc.week}: all ${sc.compared ?? 0} team scores match ESPN`);
     statsOf.set("stat", [{ label: "ESPN check", value: off ? `${off} off` : "All match", ...(sc.checkedAt ? { at: sc.checkedAt } : {}) }, { label: "Teams compared", value: String(sc.compared ?? 0) }]);
-    if (off) flag({ key: `scoring:${sc.week}`, agent: "stat", title: `Week ${sc.week} scores don't match ESPN`, body: `${plural(off, "team")}: ${(sc.diffs ?? []).slice(0, 3).map((d) => d.teamName ?? "Team").join(", ")}.`, link: { label: "Scores vs ESPN", to: "/admin/health", find: "Scores vs ESPN" } });
+    const pl = scoringPlayerView(sc);
+    if (off) flag({ key: `scoring:${sc.week}`, agent: "stat", title: `Week ${sc.week} scores don't match ESPN`, body: pl.top.length ? `${plural(off, "team")}. Biggest player gaps: ${pl.top.slice(0, 3).map(playerDiffText).join("; ")}.` : `${plural(off, "team")}: ${(sc.diffs ?? []).slice(0, 3).map((d) => d.teamName ?? "Team").join(", ")}.`, link: { label: "Scores vs ESPN", to: "/admin/health", find: "Scores vs ESPN" } });
+    if (off && pl.players) statsOf.set("stat", [...(statsOf.get("stat") ?? []), { label: "Players off", value: String(pl.players) }]);
+    if (off && pl.pack) scoringPack = pl.pack;
     if (sc.checkedAt) events.push({ at: sc.checkedAt, agent: "stat", text: off ? `checked ESPN scores: ${off} off` : "checked ESPN scores: all match" });
   } else if (input.settings) lineOf.set("stat", "ESPN score check runs nightly once a week has finished");
 
@@ -695,7 +737,7 @@ export function buildHq(input: HqInput, now: number): HqState {
   gm.stats = [{ label: "Need you", value: String(totals.needs) }, { label: "Agents working", value: `${working} of ${agents.length}` }, { label: "Jobs on time", value: `${totals.jobsOnTime} of ${totals.jobsTracked}` }];
 
   events.sort((a, b) => b.at.localeCompare(a.at));
-  return { at: new Date(now).toISOString(), agents, flags: allFlags, totals, events: events.slice(0, 12), gaps, packs };
+  return { at: new Date(now).toISOString(), agents, flags: allFlags, totals, events: events.slice(0, 12), gaps, packs: scoringPack ? [...packs, scoringPack] : packs };
 }
 
 /**
