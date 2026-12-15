@@ -1199,10 +1199,17 @@ export async function pickRaceTeam(leagueId: string, teamId: string) {
       for (const x of seats) players[x.player!.id] = { name: x.player!.name, position: x.player!.position, team: x.player!.nflTeam, headshot: x.player!.headshot ?? null };
       // Nothing to show until a game in the week has started.
       if (!seats.some((x) => x.player!.gameStatus === "in" || x.player!.gameStatus === "post")) throw new Error("not started");
-      // A player whose game is over with no stat recorded didn't play and can't fill a spot (rookie-order recordedStat).
-      const { recordedStat, statRuleApplies } = await import("./rookie-order");
-      const gone = (p: NonNullable<(typeof seats)[number]["player"]>) => statRuleApplies(season, week) && p.gameStatus === "post" && !p.position.startsWith("DEF") && !recordedStat(p.stats);
-      const r = bestLineupDetail(seats.map((x) => ({ id: x.player!.id, position: x.player!.position.split("/")[0] ?? "", pts: gone(x.player!) ? undefined : x.player!.points })), slots);
+      // Who can't fill a spot is decided exactly as the race decides it (rookie-order cantFill): on bye,
+      // ruled out (IR, Out), or game over with no stat. A spot only such players could take gets the
+      // week's locked waiver level, the same number the race adds at week's end.
+      const { recordedStat, statRuleApplies, cantFill } = await import("./rookie-order");
+      const statRule = statRuleApplies(season, week);
+      const replacement = await import("./rookie-order.server").then((m) => m.lockedReplacement(leagueId, season, week)).catch(() => undefined);
+      const r = bestLineupDetail(seats.map((x) => {
+        const p = x.player! as typeof x.player & { projected?: number; injury?: string };
+        const seat = { id: p.id, position: p.position.split("/")[0] ?? "", points: Number(p.points) || 0, projected: Number(p.projected) || 0, gameStatus: p.gameStatus, recorded: statRule ? recordedStat(p.stats) : undefined, injury: String(p.injury ?? "") };
+        return { id: seat.id, position: seat.position, pts: cantFill(seat) ? undefined : seat.points };
+      }), slots, replacement ?? undefined);
       const started = seats.filter((x) => x.slot !== "BN").map((x) => x.player!.id);
       const actual = seats.filter((x) => x.slot !== "BN").reduce((t, x) => t + x.player!.points, 0);
       current = { week, actual: Math.round(actual * 10) / 10, best: Math.max(r.total, Math.round(actual * 10) / 10), picks: r.picks, started, live: true };

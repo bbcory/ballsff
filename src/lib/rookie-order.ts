@@ -353,17 +353,22 @@ const CANT_PLAY = /^(out|o|ir|injured reserve|pup|nfi|sus|suspended|inactive|dou
  * no real bench). A player can't fill a spot when he is on bye, ruled out or on IR before
  * his game, or finished his game with nothing while carrying one of those tags.
  */
+/**
+ * Can't fill a spot this week: on bye; ruled out (IR, Out…) before his game; or his game is over and he
+ * recorded no stat. A single stat (one sneak, one target) means he played, even for 0 points. The race
+ * and the team sheet both use this, so they always agree on who counts.
+ */
+export function cantFill(s: LiveSeat): boolean {
+  if (s.gameStatus === "bye") return true;
+  const out = CANT_PLAY.test(s.injury.trim());
+  if (s.recorded === true) return false;
+  if (s.gameStatus === "pre") return out;
+  if (s.gameStatus === "post") return s.recorded === false || (out && s.points === 0);
+  return out && s.recorded === false;
+}
+
 export function liveWeekEstimate(seats: LiveSeat[], slots: SlotDef[], replacement?: Record<string, number>): LiveWeekEstimate {
-  // Can't fill a spot: on bye; ruled out before his game; or his game is over and he recorded no
-  // stat. A single stat (one sneak, one target) means he played, even for 0 points.
-  const cant = (s: LiveSeat) => {
-    if (s.gameStatus === "bye") return true;
-    const out = CANT_PLAY.test(s.injury.trim());
-    if (s.recorded === true) return false;
-    if (s.gameStatus === "pre") return out;
-    if (s.gameStatus === "post") return s.recorded === false || (out && s.points === 0);
-    return out && s.recorded === false;
-  };
+  const cant = cantFill;
   const scored = seats.map((s) => ({ id: s.id, position: s.position, pts: (s.gameStatus === "in" || s.gameStatus === "post") && !cant(s) ? s.points : undefined }));
   const landing = seats.map((s) => ({ id: s.id, position: s.position, pts: cant(s) ? undefined : s.gameStatus === "post" ? s.points : Math.max(s.points, s.projected) }));
   const now = bestLineupDetail(scored, slots).total;

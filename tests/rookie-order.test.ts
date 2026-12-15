@@ -215,3 +215,14 @@ describe("positions a league starts", () => {
     expect(startingPositions([{ slot: "QB", count: 1 }, { slot: "K", count: 1 }, { slot: "DEF", count: 1 }, { slot: "K", count: 0 }]).sort()).toEqual(["DEF", "K", "QB"]);
   });
 });
+
+describe("cantFill (Dec 14, 2026: the team sheet put IR players into empty spots)", () => {
+  it("a player ruled out on IR can't fill a spot, so the spot gets waiver level", async () => {
+    const { cantFill, bestLineupDetail } = await import("@/lib/rookie-order");
+    const love = { id: "love", position: "RB", points: 0, projected: 0, gameStatus: "post", recorded: false, injury: "IR" };
+    expect(cantFill(love)).toBe(true);
+    expect(cantFill({ ...love, gameStatus: "pre" })).toBe(true);
+    const r = bestLineupDetail([{ id: "love", position: "RB", pts: cantFill(love) ? undefined : 0 }], [{ slot: "RB", count: 1 }] as never, { RB: 6.4 });
+    expect(r.picks[0]).toMatchObject({ playerId: null, waiver: true, pts: 6.4 });
+  });
+});
