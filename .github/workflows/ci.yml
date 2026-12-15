@@ -26,3 +26,16 @@ jobs:
         run: bun x vitest run
       - name: Type check
         run: bun x --package @typescript/native-preview tsgo --noEmit -p tsconfig.json
+      # Tells the app's Agent HQ (Release Checker) how this push did. Only on main, and only once the two
+      # repository secrets exist: HQ_URL (the app's address, no trailing slash) and HQ_JOB_TOKEN (the job token).
+      - name: Report to the Agent HQ
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          HQ_URL: ${{ secrets.HQ_URL }}
+          HQ_JOB_TOKEN: ${{ secrets.HQ_JOB_TOKEN }}
+          CI_RESULT: ${{ job.status }}
+        run: |
+          if [ -z "$HQ_URL" ] || [ -z "$HQ_JOB_TOKEN" ]; then echo "Agent HQ secrets are not set; nothing sent."; exit 0; fi
+          curl -sS -m 20 -X POST "$HQ_URL/api/public/hooks/release-report" \
+            -H "Content-Type: application/json" -H "x-job-token: $HQ_JOB_TOKEN" \
+            -d "{\"sha\":\"$GITHUB_SHA\",\"ci\":\"$CI_RESULT\"}" || echo "Could not reach the app; the push itself is unaffected."
