@@ -2,6 +2,16 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-14 — Nightly check: 12-14 changes not logged below
+
+- Already logged below: the speed pass, phases 0–9 and follow-ups (`dcc53b1` … `679a503`).
+- Race to the 1.01 (`3c02298`, `bed4ddb`, `2f41a54`): stays live until the last regular-season week is final; the playoff bracket can't be seeded early, and early seeds are redone from final standings (`playoff-timing.ts`); from Week 14, kick and punt returns no longer count as having played; the odds now count waiver-level points still due this week, and each row shows them.
+- Dynasty HQ crash fix (`b716f19`): its preload read the league list in the wrong shape; the new preloads on Dynasty HQ, My Day, Waivers, Cards and Games now fail safe instead of crashing the screen.
+- Move off Lovable (`767889e`, `28ad0b8`, `0db6781`, `5a0ec44`): GitHub jobs to build and deploy a test copy, and to set up and restore the new database in four passes with count checks (`.github/workflows/deploy-test.yml`, `move-db.yml`, `docs/move/`). Keys come only from GitHub secrets; the jobs refuse to touch the Lovable database. Nothing live is changed by these.
+- Lovable bot: `def8614` tightened the preview sign-in helper (`previewAuthStorage.ts`: safer random IDs, only accepts replies from the editor window); `34e0e9f` regenerated `src/routeTree.gen.ts` for the Fantasy Stats and Admin Injuries screens.
+- Review: no migrations or new tables, no edits to `.env` or the protected Supabase client files, `src/routeTree.gen.ts` changed only by the Lovable bot. No player matching by name, secrets in code, Node-only code, hardcoded colors, notifications outside `notify()`, auto sign-out or betting wording.
+- Tests (3,015) and the type check pass.
+
 ## 2026-12-13 — Nightly check: 12-13 changes not logged below
 
 - Race to the 1.01 (`aa85db76`, `0e473351`, `69c67373`, `d7c5fe67`, `05cec185`, `058e1e63`): from Week 14, one recorded stat counts as playing (never swapped for waiver level); best possible lineups scored with the league's own scoring from Week 14 (earlier weeks unchanged); "How it's decided" rewritten with waiver-level points per position, locked per week, only for positions the league starts.
