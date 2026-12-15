@@ -771,3 +771,45 @@ export function nextAcks(acks: Record<string, string>, key: string, on: boolean,
   if (on) out[key] = new Date(now).toISOString();
   return out;
 }
+
+/* ------------------------------------------------------------------ viewers */
+
+/** Who besides the site admin may watch the HQ (site_settings agent_hq_viewers). */
+export interface HqSharing { mode: "off" | "everyone" | "list"; users: string[] }
+export const HQ_SHARING_KEY = "agent_hq_viewers";
+export function readSharing(v: unknown): HqSharing {
+  const o = (v ?? {}) as Partial<HqSharing>;
+  const mode = o.mode === "everyone" || o.mode === "list" ? o.mode : "off";
+  const users = Array.isArray(o.users) ? o.users.filter((x): x is string => typeof x === "string").slice(0, 200) : [];
+  return { mode, users };
+}
+export function mayWatch(sharing: HqSharing, userId: string): boolean {
+  return sharing.mode === "everyone" || (sharing.mode === "list" && sharing.users.includes(userId));
+}
+
+/**
+ * What a viewer (not the site admin) is sent (Dec 15, 2026, Cory: "allow others to LOOK at my agents… but not
+ * be able to edit anything"). Built on the server from the full state, so nothing private ever reaches their
+ * phone: no flag text, error messages, stacks, evidence packs, security or economy numbers, feedback, links,
+ * agent stats or report lines. They keep the room itself: every agent, its light, what it does, its jobs' timing
+ * and the activity feed as "finished a run". No buttons: no flags, no run rights, no links.
+ */
+export function viewerHq(s: HqState): HqState {
+  const lineFor = (a: HqAgent) =>
+    a.pending ? "Not connected yet" : a.flags.length ? "Looking into something" : a.state === "working" ? "Working" : a.state === "oncall" ? "On call" : "All clear";
+  return {
+    at: s.at,
+    agents: s.agents.map((a) => ({
+      id: a.id, name: a.name, what: a.what, state: a.state, line: lineFor(a),
+      ...(a.pending ? { pending: "Not connected yet" } : {}),
+      stats: [],
+      jobs: a.jobs.map((j) => ({ job: j.job, label: j.label, state: j.state, lastRun: j.lastRun, ms: j.ms, next: j.next, report: j.report })),
+      flags: [], handled: [], links: [],
+    })),
+    flags: [],
+    totals: { ...s.totals },
+    packs: [],
+    events: s.events.map((e) => ({ at: e.at, agent: e.agent, text: "finished a run" })),
+    gaps: s.gaps.length ? ["some readings"] : [],
+  };
+}

@@ -454,3 +454,36 @@ describe("agent hq: the live rows of Dec 15, 2026", () => {
     expect(agent(s, "race").line).toBe("Week 15: all 374 projections match");
   });
 });
+
+describe("viewerHq (Dec 15, 2026: others may watch, never edit or see private detail)", () => {
+  it("keeps the room and strips every private detail and every action", async () => {
+    const { viewerHq } = await import("@/lib/agent-hq");
+    const s = {
+      at: "2026-12-15T23:00:00Z",
+      agents: [{ id: "errors", name: "Error Watcher", what: "Counts errors.", state: "alert", line: "TypeError in roster.tsx (12 hits)",
+        stats: [{ label: "Errors today", value: "12" }],
+        jobs: [{ job: "x", label: "X", state: "failed", lastRun: null, ms: 5, next: null, report: true, error: "boom at /secret", run: true }],
+        flags: [{ key: "k", agent: "errors", kind: "flag", title: "TypeError", body: "stack…", link: { label: "Errors", to: "/admin/errors" }, run: "x" }],
+        handled: [], links: [{ label: "Errors", to: "/admin/errors" }] }],
+      flags: [{ key: "k", agent: "errors", kind: "flag", title: "TypeError", body: "stack…" }],
+      totals: { agents: 1, working: 0, flags: 1, failed: 1, needs: 2, jobsTracked: 1, jobsOnTime: 0, jobsNoRecord: 0 },
+      packs: [{ key: "p", title: "TypeError", text: "stack…" }],
+      events: [{ at: "2026-12-15T22:00:00Z", agent: "errors", text: "flagged: TypeError in roster.tsx" }],
+      gaps: ["client_errors: permission denied"],
+    } as never;
+    const v = viewerHq(s);
+    const text = JSON.stringify(v);
+    for (const secret of ["TypeError", "stack", "/secret", "boom", "/admin/errors", "permission denied", "12 hits"]) expect(text).not.toContain(secret);
+    expect(v.flags).toEqual([]); expect(v.packs).toEqual([]);
+    expect(v.agents[0]!.jobs[0]).not.toHaveProperty("run");
+    expect(v.agents[0]!.line).toBe("Looking into something");
+    expect(v.totals.needs).toBe(2);
+  });
+  it("lets in the people the sharing setting names", async () => {
+    const { mayWatch, readSharing } = await import("@/lib/agent-hq");
+    expect(mayWatch(readSharing(null), "u1")).toBe(false);
+    expect(mayWatch(readSharing({ mode: "everyone" }), "u1")).toBe(true);
+    expect(mayWatch(readSharing({ mode: "list", users: ["u1"] }), "u1")).toBe(true);
+    expect(mayWatch(readSharing({ mode: "list", users: ["u2"] }), "u1")).toBe(false);
+  });
+});

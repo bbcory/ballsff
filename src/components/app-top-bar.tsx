@@ -3,7 +3,9 @@ import { BackButton } from "@/components/spot-link";
 import { BallerTopButton } from "@/components/baller/ask-button";
 import { useBallerOn } from "@/components/baller/use-baller-on";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowLeft, ChevronRight, Hammer, House, Layers, MessageCircle, Radio, Settings2, Shield, User as UserIcon } from "lucide-react";
+import { ArrowLeft, Bot, ChevronRight, Hammer, House, Layers, MessageCircle, Radio, Settings2, Shield, User as UserIcon, Users } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { canWatchHq } from "@/lib/agent-hq.functions";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 import { useAuth } from "@/lib/auth";
@@ -19,6 +21,7 @@ import { PointsPill } from "@/components/points-pill";
 import { useInboxCount } from "@/components/inbox/inbox-button";
 import { useRailShown } from "@/components/desktop-rail";
 
+const HqSharingSheet = lazy(() => import("@/components/admin/hq-sharing-sheet"));
 const AdminQuickMenu = lazy(() => import("@/components/admin/admin-shell").then((m) => ({ default: m.AdminQuickMenu })));
 
 /**
@@ -139,6 +142,12 @@ function ProfileMenu({ avatar, unseen, settingsTo }: { avatar: ReactNode; unseen
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminSeen, setAdminSeen] = useState(false);
   if (adminOpen && !adminSeen) setAdminSeen(true);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareSeen, setShareSeen] = useState(false);
+  if (shareOpen && !shareSeen) setShareSeen(true);
+  // Shared Agent HQ (Dec 15, 2026): asked only once the menu opens, never at start-up.
+  const hq = useQuery({ queryKey: ["hq", "can-watch"], queryFn: () => canWatchHq(), enabled: open && !isSiteAdmin, staleTime: 10 * 60_000, retry: false });
+  const hqWatch = Boolean(hq.data?.watch);
   const extra = creator || isSiteAdmin || isBeta;
   const row = "flex h-12 w-full items-center gap-3 rounded-xl border border-border bg-surface-2 px-3 text-left text-sm font-semibold active:bg-surface-1";
   return (
@@ -179,6 +188,19 @@ function ProfileMenu({ avatar, unseen, settingsTo }: { avatar: ReactNode; unseen
                 <Shield className="h-4 w-4 text-primary" /><span className="flex-1">Site admin</span><ChevronRight className="h-4 w-4 opacity-60" />
               </button>
             )}
+            {(isSiteAdmin || hqWatch) && (
+              <div className="flex gap-2">
+                <Link to="/admin/hq" onClick={() => setOpen(false)} className={`${row} flex-1`}>
+                  <Bot className="h-4 w-4 text-primary" /><span className="flex-1">Agent HQ{isSiteAdmin ? "" : " · watching"}</span><ChevronRight className="h-4 w-4 opacity-60" />
+                </Link>
+                {isSiteAdmin && (
+                  <button type="button" aria-label="Who can watch Agent HQ" onClick={() => { setOpen(false); setShareOpen(true); }}
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-2 active:bg-surface-1">
+                    <Users className="h-4 w-4 text-primary" />
+                  </button>
+                )}
+              </div>
+            )}
             <Link to="/profile" onClick={() => setOpen(false)} className={row}>
               <UserIcon className="h-4 w-4 text-primary" /><span className="flex-1">Your profile{unseen > 0 ? ` · ${unseen} new follower${unseen === 1 ? "" : "s"}` : ""}</span><ChevronRight className="h-4 w-4 opacity-60" />
             </Link>
@@ -191,6 +213,11 @@ function ProfileMenu({ avatar, unseen, settingsTo }: { avatar: ReactNode; unseen
           </div>
         </SheetContent>
       </Sheet>
+      {shareSeen && (
+        <Suspense fallback={null}>
+          <HqSharingSheet open={shareOpen} onOpenChange={setShareOpen} />
+        </Suspense>
+      )}
       {/* Site-admin menu: its code (and the admin search list) loads the first time it is opened. */}
       {adminSeen && (
         <Suspense fallback={null}>

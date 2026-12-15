@@ -99,3 +99,51 @@ export async function setAgentAck(key: string, on: boolean): Promise<{ ok: true 
   if (error) throw new Error(error.message);
   return { ok: true };
 }
+
+/* Viewers (Dec 15, 2026): who besides the site admin may watch, and the stripped state they are sent. */
+
+export async function readHqSharing() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const db = supabaseAdmin as unknown as SupabaseClient;
+  const { readSharing, HQ_SHARING_KEY } = await import("./agent-hq");
+  const { data } = await db.from("site_settings").select("value").eq("key", HQ_SHARING_KEY).maybeSingle();
+  return readSharing(data?.value);
+}
+
+/** Saves the sharing setting. `usernames` are looked up here; returns the people it found and any it didn't. */
+export async function saveHqSharing(mode: "off" | "everyone" | "list", usernames: string[]) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const db = supabaseAdmin as unknown as SupabaseClient;
+  const { HQ_SHARING_KEY } = await import("./agent-hq");
+  const wanted = [...new Set(usernames.map((u) => u.trim().replace(/^@/, "").toLowerCase()).filter(Boolean))].slice(0, 100);
+  let found: { id: string; username: string }[] = [];
+  if (wanted.length) {
+    const { data } = await db.from("profiles").select("id, username").in("username", wanted);
+    found = ((data ?? []) as { id: string; username: string | null }[]).filter((p) => p.username).map((p) => ({ id: p.id, username: p.username! }));
+  }
+  const missing = wanted.filter((u) => !found.some((f) => f.username.toLowerCase() === u));
+  const value = { mode, users: found.map((f) => f.id), usernames: found.map((f) => f.username) };
+  const { error } = await db.from("site_settings").upsert({ key: HQ_SHARING_KEY, value, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  if (error) throw new Error(error.message);
+  return { mode, usernames: found.map((f) => f.username), missing };
+}
+
+/** The HQ as a viewer sees it: built here from the full read, then stripped (agent-hq viewerHq). */
+export async function readAgentHqForViewer() {
+  const d = await readAgentHq();
+  const { buildHq, viewerHq } = await import("./agent-hq");
+  let settings: Record<string, unknown> | null = null;
+  try { settings = d.settingsJson ? (JSON.parse(d.settingsJson) as Record<string, unknown>) : null; } catch { settings = null; }
+  const full = buildHq({ jobs: d.jobs, settings, errors: d.errors, speed: undefined, lockedOut: d.lockedOut, feedbackNew: d.feedbackNew, lastNoteAt: d.noteRead ? d.lastNoteAt : undefined }, Date.parse(d.at));
+  return viewerHq(full);
+}
+
+/** For the site admin's sharing sheet: the mode and the usernames saved with it. */
+export async function readHqSharingForAdmin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const db = supabaseAdmin as unknown as SupabaseClient;
+  const { readSharing, HQ_SHARING_KEY } = await import("./agent-hq");
+  const { data } = await db.from("site_settings").select("value").eq("key", HQ_SHARING_KEY).maybeSingle();
+  const v = (data?.value ?? {}) as { usernames?: unknown };
+  return { mode: readSharing(data?.value).mode, usernames: Array.isArray(v.usernames) ? v.usernames.filter((u): u is string => typeof u === "string") : [] };
+}

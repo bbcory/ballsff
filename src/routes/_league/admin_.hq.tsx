@@ -7,7 +7,7 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { AgentHqFrame } from "@/components/admin/agent-hq-frame";
 import { setAdminIntent } from "@/lib/admin-intent";
 import { buildHq } from "@/lib/agent-hq";
-import { ackAgentFlag, agentHqQuery, runAgentJob } from "@/lib/agent-hq.functions";
+import { ackAgentFlag, agentHqQuery, getAgentHqView, runAgentJob } from "@/lib/agent-hq.functions";
 import { useAuth } from "@/lib/auth";
 import { smartBack } from "@/lib/nav-history";
 import { speedReport } from "@/lib/perf.functions";
@@ -18,11 +18,43 @@ export const Route = createFileRoute("/_league/admin_/hq")({
 });
 
 function AgentHqPage() {
-  const { ready, isSiteAdmin } = useAuth();
+  const { ready, isSiteAdmin, user } = useAuth();
   if (!ready) return null;
-  // AdminShell shows the "Site admin only" card to anyone else; nothing of the HQ loads for them.
-  if (!isSiteAdmin) return <AdminShell title="Agent HQ">{null}</AdminShell>;
+  // Not the site admin: the look-only copy, if Cory has shared the HQ with them (the server decides).
+  if (!isSiteAdmin) return user ? <AgentHqViewer /> : <AdminShell title="Agent HQ">{null}</AdminShell>;
   return <AgentHq />;
+}
+
+/**
+ * Look-only HQ for people Cory shares it with (Dec 15, 2026). The server builds and strips the state
+ * (getAgentHqView → agent-hq viewerHq): no flag text, errors, packs, links or buttons ever reach this phone,
+ * and the frame's two actions are ignored here as well.
+ */
+function AgentHqViewer() {
+  const router = useRouter();
+  const navigate = useNavigate();
+  const view = useQuery({ queryKey: ["hq", "view"], queryFn: () => getAgentHqView(), staleTime: 20_000, refetchInterval: 30_000, retry: false });
+  if (view.isError && !view.data) {
+    return (
+      <div className="mx-auto max-w-sm px-4 pt-10">
+        <div className="panel p-6">
+          <h1 className="text-xl font-extrabold">Agent HQ</h1>
+          <p className="mt-1 text-sm text-muted-foreground">The Agent HQ isn't shared with you right now.</p>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <AgentHqFrame
+      state={view.data ?? null}
+      stale={view.isError}
+      note="Watching only"
+      onAck={() => {}}
+      onRun={() => {}}
+      onOpen={() => {}}
+      onBack={() => smartBack(router, () => void navigate({ to: "/" }))}
+    />
+  );
 }
 
 /**

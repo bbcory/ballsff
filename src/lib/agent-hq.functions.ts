@@ -39,4 +39,52 @@ export const runAgentJob = createServerFn({ method: "POST" })
     return (await import("./agent-hq-checks.server")).runJobNow(data.job);
   });
 
+/**
+ * Anyone signed in: may this person watch the HQ? (Site admin always; others when Cory shares it.) Asked only
+ * when the profile menu opens or the HQ screen loads, never at start-up.
+ */
+export const canWatchHq = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isAdmin } = await (context.supabase as unknown as { rpc: (fn: string, args: unknown) => Promise<{ data: unknown }> }).rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (isAdmin) return { watch: true, admin: true };
+    const { mayWatch } = await import("./agent-hq");
+    const sharing = await (await import("./agent-hq.server")).readHqSharing().catch(() => null);
+    return { watch: Boolean(sharing && mayWatch(sharing, context.userId)), admin: false };
+  });
+
+/**
+ * A viewer's copy of the HQ: built and stripped on the server (agent-hq viewerHq), so no flag text, error,
+ * evidence pack, security or economy number, feedback or link ever reaches their phone. Look only: the
+ * actions above stay site-admin only.
+ */
+export const getAgentHqView = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { mayWatch } = await import("./agent-hq");
+    const srv = await import("./agent-hq.server");
+    const { data: isAdmin } = await (context.supabase as unknown as { rpc: (fn: string, args: unknown) => Promise<{ data: unknown }> }).rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (!isAdmin && !mayWatch(await srv.readHqSharing(), context.userId)) throw new Error("The Agent HQ isn't shared with you.");
+    return srv.readAgentHqForViewer();
+  });
+
+/** Site admin: who else may watch the HQ. */
+export const getHqSharing = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    return (await import("./agent-hq.server")).readHqSharingForAdmin();
+  });
+
+export const setHqSharing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { mode: string; usernames?: string[] }) => ({
+    mode: (d?.mode === "everyone" || d?.mode === "list" ? d.mode : "off") as "off" | "everyone" | "list",
+    usernames: Array.isArray(d?.usernames) ? d.usernames.map((u) => String(u).slice(0, 40)).slice(0, 100) : [],
+  }))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    return (await import("./agent-hq.server")).saveHqSharing(data.mode, data.usernames);
+  });
+
 export const agentHqQuery = queryOptions({ queryKey: ["admin", "hq"], queryFn: () => getAgentHq(), staleTime: 20_000 });
