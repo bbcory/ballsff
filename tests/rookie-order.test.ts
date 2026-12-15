@@ -165,6 +165,9 @@ describe("did he play? (one stat counts, Dec 13, 2026)", () => {
     expect(recordedStat({ xpa: 1 })).toBe(true);
     expect(recordedStat({ rush_yd: -2 })).toBe(true);
     expect(recordedStat({ gp: 1, off_snp: 12, tm_off_snp: 60, pts_ppr: 0, pos_rank_ppr: 88 })).toBe(false);
+    // Returns don't count (Dec 14, 2026): Trevor Etienne's Week 14 line, 5 kick returns and 2 punt returns.
+    expect(recordedStat({ gms_active: 1, gp: 1, kr: 5, kr_lng: 25, kr_yd: 109, kr_ypa: 21.8, pr: 2, pr_lng: 8, pr_yd: 8, pr_ypa: 4, st_snp: 10, tm_def_snp: 56, tm_off_snp: 76, tm_st_snp: 35, pos_rank_ppr: 999 })).toBe(false);
+    expect(recordedStat({ kr: 3, rec_tgt: 1 })).toBe(true);
     expect(recordedStat({})).toBe(false);
     expect(recordedStat(null)).toBe(false);
   });

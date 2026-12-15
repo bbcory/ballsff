@@ -35,13 +35,16 @@ import type { SlotDef } from "./league-settings";
  * Did he play? (Dec 13, 2026, Cory: "if a player records a single stat he doesn't get replaced...
  * if someone starts a QB and he just comes in and does 1 sneak that counts, or if a WR gets 1 target
  * that counts".) A player counts as having played a week when his stat line has at least one real
- * stat: a pass, carry, target, catch, kick, return, fumble, sack taken, anything. Games played,
+ * stat: a pass, carry, target, catch, kick, fumble, sack taken, anything. Games played,
  * snaps, ranks and point totals are not stats he recorded. A player who played counts at what he
  * scored (0 included) and is never swapped for a waiver-level player.
+ * Kick and punt returns and other special-teams plays do NOT count (Dec 14, 2026, Cory, after
+ * Trevor Etienne's 5 kick returns and 2 punt returns kept him from counting as "didn't play":
+ * "we're not counting the returned kicks thing"). Same weeks as the rule itself, Week 14 on.
  * Applies from STAT_RULE_FROM on; earlier weeks keep the rule they were counted under (any stat row).
  */
 export const STAT_RULE_FROM = { season: 2026, week: 14 } as const;
-const NOT_A_STAT = /^(gp|gs|gms_active|.*snp.*|.*rank.*|pts_.*|tm_.*|.*_pct|cmp_pct)$/i;
+const NOT_A_STAT = /^(gp|gs|gms_active|.*snp.*|.*rank.*|pts_.*|tm_.*|.*_pct|cmp_pct|kr|kr_.*|pr|pr_.*|st_.*)$/i;
 export function recordedStat(line: Record<string, unknown> | null | undefined): boolean {
   if (!line || typeof line !== "object") return false;
   return Object.entries(line).some(([k, v]) => typeof v === "number" && v !== 0 && Number.isFinite(v) && !NOT_A_STAT.test(k));
