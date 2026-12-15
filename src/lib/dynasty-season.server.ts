@@ -198,7 +198,7 @@ export async function startOffseason(leagueId: string, opts?: { force?: boolean 
   // The season has to be over: the frozen finale row is the proof.
   const finale = await import("./season-finale.server");
   await finale.finalizeSeasonIfDone(leagueId).catch(() => null);
-  const { data: final } = await db.from("league_seasons").select("champion_team_id, runner_up_team_id").eq("league_id", leagueId).eq("season", season).maybeSingle();
+  const { data: final } = await db.from("league_seasons").select("champion_team_id, runner_up_team_id, league_wrap").eq("league_id", leagueId).eq("season", season).maybeSingle();
   if (!final && !force) throw new Error("The season isn't finished yet. The offseason opens after the championship week is final.");
 
   // Final order for the rookie draft, taken before anything is cleared.
@@ -259,8 +259,23 @@ export async function startOffseason(leagueId: string, opts?: { force?: boolean 
   const { getLeagueSettings } = await import("./engine.server");
   const settings = await getLeagueSettings(leagueId);
   const budget = settings.waivers.type === "faab" ? settings.waivers.faab_budget : 0;
+  // Consolation ladder bonus (league setting, Dec 15, 2026): extra FAAB for its champion and runner-up.
+  const cons = ((final?.league_wrap ?? null) as { consolation?: { championId?: string; runnerUpId?: string | null } | null } | null)?.consolation ?? null;
+  const bonus = new Map<string, number>();
+  if (settings.waivers.type === "faab" && cons && settings.waivers.consolation_faab) {
+    if (cons.championId) bonus.set(cons.championId, settings.waivers.consolation_faab.winner || 0);
+    if (cons.runnerUpId) bonus.set(cons.runnerUpId, settings.waivers.consolation_faab.runner_up || 0);
+  }
   for (const [i, teamId] of basis.entries()) {
-    await db.from("teams_v2").update({ waiver_priority: i + 1, faab_balance: budget }).eq("id", teamId);
+    await db.from("teams_v2").update({ waiver_priority: i + 1, faab_balance: budget + (bonus.get(teamId) ?? 0) }).eq("id", teamId);
+  }
+  if ([...bonus.values()].some((v) => v > 0)) {
+    const { data: tn } = await db.from("teams_v2").select("id, name").in("id", [...bonus.keys()]);
+    const nm = new Map((tn ?? []).map((t) => [t.id as string, t.name as string]));
+    const parts = [...bonus.entries()].filter(([, v]) => v > 0).map(([id, v]) => `${nm.get(id) ?? "A team"} +$${v}`);
+    await db.from("league_transactions").insert({
+      league_id: leagueId, kind: "commissioner", summary: `Consolation ladder FAAB bonus for ${season + 1}: ${parts.join(", ")}.`, detail: { season, consolation: cons },
+    }).then(() => null, () => null);
   }
   await db.from("lab_cache").delete().like("key", `lore:%:${leagueId}`).then(() => null, () => null);
   await db.from("league_transactions").insert({

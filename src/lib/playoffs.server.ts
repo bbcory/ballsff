@@ -436,3 +436,14 @@ export async function maintainPlayoffs(leagueId: string) {
   return { skipped: false as const, ...res };
 }
 
+
+/** The consolation ladder's result for the current season (football), or null until its last game is final. */
+export async function consolationResult(leagueId: string) {
+  const [po, { currentWeek }, pm] = await Promise.all([getPlayoffs(leagueId), import("./lineup.server"), import("./playoff-mode")]);
+  const { week: nowWeek } = await currentWeek();
+  const seeds = po.seeds.map((x) => ({ teamId: x.teamId, seed: x.seed, bracket: x.bracket }));
+  if (!seeds.some((x) => x.bracket === "consolation")) return null;
+  const scores = new Map((po.consolationScores ?? []).map((r) => [`${r.teamId}:${r.week}`, r.points]));
+  const cons = pm.consolationView({ seeds, weeks: po.playoffWeeks, nowWeek, score: (t, w) => scores.get(`${t}:${w}`) ?? null });
+  return pm.consolationFinish(cons?.view);
+}

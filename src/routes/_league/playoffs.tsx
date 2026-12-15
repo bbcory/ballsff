@@ -121,7 +121,10 @@ function PlayoffsPage() {
       {pm?.consolation && (
         <>
           <PlayoffBracketView view={pm.consolation.view} names={pm.names} myTeamId={bundle.data?.myTeamId ?? null} title="Consolation ladder" />
-          <p className="-mt-2 mb-4 px-1 text-[11px] text-muted-foreground">Teams that missed the playoffs keep playing for pride. Winners move up; the last game decides {pm.consolation.place}th place.</p>
+          {pm.consolation.view.champion ? (
+            <p className="-mt-2 mb-2 rounded-xl border border-border bg-surface-2 px-3 py-2 text-[13px] font-bold">🏆 Consolation champion: {pm.names.get(pm.consolation.view.champion) ?? "Team"}</p>
+          ) : null}
+          <p className="-mt-2 mb-4 px-1 text-[11px] text-muted-foreground">Teams that missed the playoffs play for the consolation title. Win and you move up; the last game crowns the consolation champion ({pm.consolation.place}th place overall). The title goes on the winner's season recap and league history.</p>
         </>
       )}
 

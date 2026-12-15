@@ -22,6 +22,8 @@ export interface PlayoffOutcome {
   eliminatedBy: string | null;
   eliminatedRound: string | null;
   games: { week: number; round: string; opp: string; pts: number; oppPts: number; won: boolean }[];
+  /** Missed the playoffs and won (or finished second in) the consolation ladder. */
+  consolation?: "champion" | "runner-up" | undefined;
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;

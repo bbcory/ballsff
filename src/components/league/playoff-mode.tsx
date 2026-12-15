@@ -225,7 +225,33 @@ export function PlayoffModeHero({ leagueId, myTeamId, skipRace = false }: { leag
         )}
         {(s.myStatus === "missed" || s.myStatus === "none") && (
           <div className="mt-2">
-            <p className="text-[14px] font-bold">{pm.consolation && myTeamId ? "You're in the consolation ladder." : `${view.rounds.find((r) => r.week === pm.nowWeek)?.games.filter((g) => g.status !== "bye").length ?? 0} games left standing.`}</p>
+            <p className="text-[14px] font-bold">{pm.consolation && myTeamId ? "You're playing for the consolation title." : `${view.rounds.find((r) => r.week === pm.nowWeek)?.games.filter((g) => g.status !== "bye").length ?? 0} games left standing.`}</p>
+            {(() => {
+              // Your consolation game this week (Dec 15, 2026, Cory: it didn't show anywhere for teams that missed).
+              const cv = pm.consolation?.view;
+              if (!cv || !myTeamId) return null;
+              if (cv.champion === myTeamId) return <p className="mt-1 text-[13px] font-semibold text-primary">🏆 You won the consolation title.</p>;
+              const r = cv.rounds.find((x) => x.week === pm.nowWeek);
+              const g = r?.games.find((x) => x.a.teamId === myTeamId || x.b.teamId === myTeamId);
+              if (!r || !g || g.status === "bye") {
+                const out = cv.rounds.some((x) => x.games.some((y) => y.status === "done" && (y.a.teamId === myTeamId || y.b.teamId === myTeamId) && y.winner !== myTeamId));
+                return out ? <p className="mt-1 text-[12px] text-muted-foreground">Your consolation run is over.</p> : null;
+              }
+              const mineA = g.a.teamId === myTeamId;
+              const opp = mineA ? g.b : g.a;
+              const myPts = mineA ? g.aPts : g.bPts, oppPts = mineA ? g.bPts : g.aPts;
+              return (
+                <div className="mt-2 rounded-xl border border-border bg-surface-2 px-3 py-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{r.label} · Week {r.week}</p>
+                  <div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                    <TeamSide name={nm(myTeamId)} seed={null} pts={myPts} mine />
+                    <span className="text-[11px] font-bold text-muted-foreground">vs</span>
+                    <TeamSide name={opp.teamId ? nm(opp.teamId) : opp.placeholder ?? "TBD"} seed={null} pts={oppPts} right />
+                  </div>
+                  <p className="mt-1 text-center text-[11px] text-muted-foreground">Higher score this week moves on. {g.status === "done" ? "Final." : ""}</p>
+                </div>
+              );
+            })()}
             <Link to="/playoffs" className="mt-1 inline-flex text-[12px] font-semibold text-primary">Follow the bracket →</Link>
           </div>
         )}

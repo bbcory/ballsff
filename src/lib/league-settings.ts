@@ -228,6 +228,11 @@ export interface WaiverRules {
   ir_rule?: "ir_only" | "out" | "doubtful" | "questionable" | undefined;
   /** A team with a no-longer-eligible player on IR can't add players until he's moved off (ir-rules.ts). */
   ir_healthy_lock?: boolean | undefined;
+  /**
+   * Dynasty + FAAB: extra budget next season for the consolation ladder's champion and runner-up, added when
+   * the season is closed (dynasty-season.server closeSeason). 0 / missing = no bonus.
+   */
+  consolation_faab?: { winner: number; runner_up: number } | undefined;
 }
 
 export const DEFAULT_WAIVERS: WaiverRules = {

@@ -198,6 +198,10 @@ export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
   s.draft.scheduled_at = cleanDraftTime(s.draft.scheduled_at);
   s.draft.auto_start = Boolean(s.draft.auto_start && s.draft.scheduled_at);
   s.waivers.faab_budget = Math.min(1000, Math.max(0, Math.floor(s.waivers.faab_budget) || 0));
+  if (s.waivers.consolation_faab) {
+    const c = (v: unknown) => Math.min(1000, Math.max(0, Math.floor(Number(v)) || 0));
+    s.waivers.consolation_faab = { winner: c(s.waivers.consolation_faab.winner), runner_up: c(s.waivers.consolation_faab.runner_up) };
+  }
   s.trades.review_hours = Math.min(168, Math.max(0, Math.floor(s.trades.review_hours) || 0));
   s.trades.offer_hours = Math.min(336, Math.max(0, Math.floor(Number(s.trades.offer_hours ?? 48)) || 0));
   s.trades.eliminated_trading = s.trades.eliminated_trading === true;

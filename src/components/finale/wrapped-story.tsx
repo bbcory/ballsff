@@ -40,13 +40,14 @@ export function buildSlides(w: TeamWrap, league: LeagueWrap | null): Slide[] {
   });
 
   const champ = w.outcome.status === "champion";
+  const consChamp = w.outcome.consolation === "champion";
   s.push({
     key: "finish", tone: champ ? "gold" : w.outcome.status === "missed" ? "muted" : "gold",
     body: (
       <>
         <Kicker>How it ended</Kicker>
-        {champ && <Trophy className="bb-wrap-count h-16 w-16 text-primary" />}
-        <Big>{champ ? "Champions" : w.outcome.status === "runner-up" ? "Runner-up" : rec(w.record)}</Big>
+        {(champ || consChamp) && <Trophy className={`bb-wrap-count h-16 w-16 ${consChamp ? "text-muted-foreground" : "text-primary"}`} />}
+        <Big>{champ ? "Champions" : w.outcome.status === "runner-up" ? "Runner-up" : consChamp ? "Consolation champions" : rec(w.record)}</Big>
         <Lead>{w.headline}</Lead>
         <Stats rows={[
           ["Regular season", `${rec(w.record)} · ${ord(w.rank)} of ${w.teams}`],

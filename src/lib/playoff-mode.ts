@@ -222,3 +222,15 @@ export function consolationView(opts: { seeds: SeedIn[]; weeks: number[]; nowWee
   }
   return { view, place };
 }
+
+/**
+ * Who won the consolation ladder (Dec 15, 2026: a title for the teams that missed, on in every league). Null
+ * until its last game is final. `view` from consolationView.
+ */
+export function consolationFinish(view: BracketView | null | undefined): { championId: string; runnerUpId: string | null } | null {
+  if (!view?.champion) return null;
+  const last = view.rounds.at(-1);
+  const g = last?.games.find((x) => x.winner === view.champion);
+  const loser = g ? (g.a.teamId === view.champion ? g.b.teamId : g.a.teamId) : null;
+  return { championId: view.champion, runnerUpId: loser ?? null };
+}

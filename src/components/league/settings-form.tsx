@@ -794,6 +794,20 @@ export function LeagueSettingsForm({
             />
           </Row>
         )}
+        {value.waivers.type === "faab" && isDynastyFormat(value.format) && (
+          <>
+            <Row label="Consolation champion bonus" hint="Extra FAAB next season for the team that wins the consolation ladder (the teams that missed the playoffs). 0 = none.">
+              <NumberField value={value.waivers.consolation_faab?.winner ?? 0}
+                onChange={(e) => set({ waivers: { ...value.waivers, consolation_faab: { winner: num(e.target.value), runner_up: value.waivers.consolation_faab?.runner_up ?? 0 } } })}
+              />
+            </Row>
+            <Row label="Consolation runner-up bonus" hint="Extra FAAB next season for the team that loses the consolation final. 0 = none.">
+              <NumberField value={value.waivers.consolation_faab?.runner_up ?? 0}
+                onChange={(e) => set({ waivers: { ...value.waivers, consolation_faab: { winner: value.waivers.consolation_faab?.winner ?? 0, runner_up: num(e.target.value) } } })}
+              />
+            </Row>
+          </>
+        )}
         {value.waivers.type !== "none" && <Row label="Dropped players wait">
           <select
             className={selectClass}

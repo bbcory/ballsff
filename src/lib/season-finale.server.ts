@@ -125,11 +125,21 @@ export async function buildSeasonFinale(leagueId: string): Promise<SeasonFinale 
     },
   });
   const ceremony = ceremonyOrder(seasonAwards, finale);
+  // Consolation ladder title (every league, Dec 15, 2026): the teams that missed play for it; it shows on the
+  // team's Wrapped, the saved standings and next season's waiver bonus (league setting).
+  let consolation: { championId: string; runnerUpId: string | null } | null = null;
+  if (!daily) consolation = await (await import("./playoffs.server")).consolationResult(leagueId).catch(() => null);
+  if (consolation) {
+    for (const [id, tag] of [[consolation.championId, "champion"], [consolation.runnerUpId, "runner-up"]] as const) {
+      const o = id ? byTeam.get(id) : undefined;
+      if (o && o.status === "missed") { o.consolation = tag; if (tag === "champion") o.label = "Consolation champion"; }
+    }
+  }
   const { teams: wraps, league } = buildSeasonWraps({
     season, leagueName: lg.name, sport, teams: teams.map((t) => ({ id: t.id, name: t.name, logo: t.logo })),
     input, regularWeeks: regular, outcomes: byTeam, awards: seasonAwards, ceremony, standings,
   });
-  return { season, sport, leagueName: lg.name, done: !!champion, championTeamId: champion, runnerUpTeamId: runnerUp, teams, ceremony, league, wraps };
+  return { season, sport, leagueName: lg.name, done: !!champion, championTeamId: champion, runnerUpTeamId: runnerUp, teams, ceremony, league: { ...league, consolation }, wraps };
 }
 
 /** Cheap check before the heavy build: is the last playoff week behind us? */
@@ -169,6 +179,13 @@ export async function finalizeSeasonIfDone(leagueId: string, opts?: { force?: bo
     standings: f.league.standings, ceremony: f.ceremony, league_wrap: f.league, team_wraps: f.wraps, finalized_at: new Date().toISOString(),
   }, { onConflict: "league_id,season" });
   if (error) throw new Error(`league_seasons: ${error.message}`);
+  const cons = (f.league as { consolation?: { championId: string } | null }).consolation;
+  if (cons?.championId && !have) {
+    const champName = f.teams.find((t) => t.id === cons.championId)?.name ?? "A team";
+    await db.from("league_transactions").insert({
+      league_id: leagueId, kind: "commissioner", summary: `${champName} won the ${f.season} consolation title.`, detail: { season: f.season, consolation: cons },
+    }).then(() => null, () => null);
+  }
 
   // Finale awards that pay (Regular Season Champ, Cinderella). Champions are paid by the title reward.
   const owner = new Map(f.teams.map((t) => [t.id, t.ownerUserId]));

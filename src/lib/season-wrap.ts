@@ -52,6 +52,8 @@ export interface TeamWrap {
 }
 
 export interface LeagueWrap {
+  /** Consolation ladder result, when it was played (Dec 15, 2026). */
+  consolation?: { championId: string; runnerUpId: string | null } | null | undefined;
   season: number;
   leagueName: string;
   sport: string;
@@ -349,7 +351,9 @@ export function headlineFor(w: TeamWrap) {
     case "champion": return `Champions. ${rec} and a title.`;
     case "runner-up": return `${rec}, all the way to the final.`;
     case "eliminated": return `${rec}, ${w.outcome.label.toLowerCase()}.`;
-    default: return w.rank === w.teams ? `${rec}. Last place, and next year starts now.` : `${rec}, ${ord(w.rank)} of ${w.teams}.`;
+    default:
+      if (w.outcome.consolation === "champion") return `${rec}. Missed the playoffs, won the consolation ladder.`;
+      return w.rank === w.teams ? `${rec}. Last place, and next year starts now.` : `${rec}, ${ord(w.rank)} of ${w.teams}.`;
   }
 }
 
