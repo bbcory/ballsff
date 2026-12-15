@@ -2053,7 +2053,7 @@ function frame(dt,t){
   }else if(anyHid){anyHid=false;for(const b of AG){const v=AV[b.id];v.hid=false;v.g.visible=true}}
   R.shadowMap.needsUpdate=!(fno++&1)||first;R.render(scene,cam);
   labels();
-  if(first){first=false;$('#load').style.opacity=0}
+  if(first){first=false;const l=$('#load');l.style.opacity=0;setTimeout(()=>{l.style.display='none'},700)}   // fade out, then make sure it is gone even where the fade never runs
 }
 function tourNext(){
   tourT=8;if(Math.random()<.2&&roomSel!==FR){sel=null;roomSel=FR;zoomMul=1;userAz=prefAz(FR,0,.42);tourT=10;syncUI();return}   // sometimes the tour drops in on practice
