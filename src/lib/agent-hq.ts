@@ -169,7 +169,7 @@ export interface JobDef {
   label: string;
   /** pg_cron schedules, UTC (docs/move/cron-jobs.sql). Empty = started by another job, not by the clock. */
   crons: string[];
-  /** False = the endpoint does not record its runs, so there is nothing to judge yet. */
+  /** False = it does not record its runs, so there is nothing to judge (today only the plain-SQL job log purge). */
   recorded: boolean;
   /** Longest normal silence when it is longer than the schedule suggests. */
   quietMs?: number;
@@ -191,7 +191,7 @@ export const HQ_JOBS: JobDef[] = [
   j("cache", "refresh-pff-ncaa", "PFF sync (college)", ["24 10 * * *"]),
   j("cache", "refresh-prospects", "Prospect data", ["6,16,26,36,46,56 * * * *"]),
   j("cache", "pbp-kicking-backfill", "Kicking data backfill", []),
-  j("cache", "rebuild-projections-daily", "Daily projection rebuild", ["30 11 * * *"], NO),
+  j("cache", "rebuild-projections-daily", "Daily projection rebuild", ["30 11 * * *"]),
 
   j("errors", "error-digest", "Daily error push", ["13 13 * * *"]),
 
@@ -199,7 +199,7 @@ export const HQ_JOBS: JobDef[] = [
 
   j("race", "projection-watch", "Projection drop alerts", ["7,37 * * * 0,1,3,4,5,6"], { noRun: true }),
   j("race", "record-watch", "League record watch", ["*/10 * * * *"]),
-  j("race", "win-history-tick", "Win chance readings", ["*/10 * * * *"], NO),
+  j("race", "win-history-tick", "Win chance readings", ["*/10 * * * *"]),
 
   j("feed", "refresh-scores", "Live scores", ["* * * * *"]),
   j("feed", "refresh-events", "NASCAR, F1, golf and tennis", ["* * * * *"]),
@@ -208,15 +208,15 @@ export const HQ_JOBS: JobDef[] = [
   j("feed", "refresh-live", "Live fantasy (NFL)", ["*/2 * * * *"], { quietMs: 20 * MIN }),
   j("feed", "refresh-hoops-intel", "ESPN basketball intel", ["7,27,47 * * * *"]),
   j("feed", "refresh-ufc-rankings", "UFC rankings", ["15 */4 * * *"]),
-  j("feed", "refresh-nba-fantasy", "Basketball fantasy feed", ["*/5 * * * *"], NO),
-  j("feed", "refresh-nba-players", "Basketball player pool", ["15 9 * * *"], NO),
-  j("feed", "refresh-mlb-fantasy", "Baseball fantasy feed", ["3-59/5 * * * *"], NO),
-  j("feed", "refresh-mlb-players", "Baseball player pool", ["35 9 * * *"], NO),
-  j("feed", "refresh-nhl-fantasy", "Hockey fantasy feed", ["1-59/5 * * * *"], NO),
-  j("feed", "refresh-nhl-players", "Hockey player pool", ["25 9 * * *"], NO),
-  j("feed", "refresh-ncaaf-fantasy", "College football feed", ["20 * * * 4,5,6,0"], NO),
-  j("feed", "refresh-ncaaf-players", "College player pool", ["45 9 * * 1"], NO),
-  j("feed", "refresh-standings", "Nightly standings", ["5 5 * * *"], NO),
+  j("feed", "refresh-nba-fantasy", "Basketball fantasy feed", ["*/5 * * * *"]),
+  j("feed", "refresh-nba-players", "Basketball player pool", ["15 9 * * *"]),
+  j("feed", "refresh-mlb-fantasy", "Baseball fantasy feed", ["3-59/5 * * * *"]),
+  j("feed", "refresh-mlb-players", "Baseball player pool", ["35 9 * * *"]),
+  j("feed", "refresh-nhl-fantasy", "Hockey fantasy feed", ["1-59/5 * * * *"]),
+  j("feed", "refresh-nhl-players", "Hockey player pool", ["25 9 * * *"]),
+  j("feed", "refresh-ncaaf-fantasy", "College football feed", ["20 * * * 4,5,6,0"]),
+  j("feed", "refresh-ncaaf-players", "College player pool", ["45 9 * * 1"]),
+  j("feed", "refresh-standings", "Nightly standings", ["5 5 * * *"]),
 
   j("commish", "draft-clock", "Draft clock", ["* * * * *"]),
   j("commish", "league-weekly", "Weekly league work", ["*/5 * * * *"]),

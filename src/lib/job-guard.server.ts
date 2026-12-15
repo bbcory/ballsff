@@ -94,6 +94,16 @@ export async function runJob<T>(job: string, ttlMs: number, fn: () => Promise<T>
 }
 
 /**
+ * Runs a job endpoint's whole reply under a lease named `job`, so every run (even one that finds
+ * nothing to do) leaves a run record for Health and the Agent HQ. A null name runs it unrecorded.
+ */
+export async function recorded(job: string | null, ttlMs: number, work: () => Promise<Response>): Promise<Response> {
+  if (!job) return work();
+  const out = await runJob(job, ttlMs, work);
+  return out.skipped ? new Response(JSON.stringify({ ok: true, skipped: "running" }), { headers: { "Content-Type": "application/json" } }) : out.result;
+}
+
+/**
  * For older job endpoints whose scheduler may not send the token yet: a caller
  * with the token is trusted (and may pass options in the body); anyone else gets
  * a plain default run at most once a minute per endpoint (a lease that's never

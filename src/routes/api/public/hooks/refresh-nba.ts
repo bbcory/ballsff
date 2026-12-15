@@ -8,6 +8,10 @@ export const Route = createFileRoute("/api/public/hooks/refresh-nba")({
         const { requireJobToken } = await import("@/lib/job-guard.server");
         const denied = await requireJobToken(request);
         if (denied) return denied;
+        const jobName = new URL(request.url).searchParams.get("players") === "1" ? "refresh-nba-players" : "refresh-nba-fantasy";
+        // The whole run is recorded (job_locks) so Health and the Agent HQ can see when it last ran.
+        const { recorded } = await import("@/lib/job-guard.server");
+        return recorded(jobName, 4 * 60_000, async () => {
         const url = new URL(request.url);
         const players = url.searchParams.get("players") === "1";
         // Linked ESPN leagues: mirror rosters + daily lineups on the same 5-minute pass.
@@ -25,6 +29,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-nba")({
         const { refreshNba } = await import("@/lib/hoops.server");
         const result = await refreshNba({ players }).catch((e) => ({ error: String(e) }));
         return new Response(JSON.stringify({ ok: true, result }), { headers: { "Content-Type": "application/json" } });
+        });
       },
     },
   },

@@ -153,9 +153,9 @@ describe("agent hq: one job", () => {
 
   it("separates never ran from keeps no record", () => {
     expect(jobView(def("waiver-digest"), undefined, NOW).state).toBe("waiting");
-    const v = jobView(def("refresh-standings"), undefined, NOW);
+    const v = jobView(def("purge-job-logs"), undefined, NOW);
     expect(v.state).toBe("norecord");
-    expect(v.next).toBe("2026-12-16T05:05:00.000Z");
+    expect(v.next).toBe("2026-12-16T04:17:00.000Z");
   });
 
   it("never calls a job without a schedule stopped", () => {
@@ -392,7 +392,7 @@ describe("agent hq: handled flags, hand runs and reports", () => {
   it("lets only frequent, harmless jobs be run by hand, through the scheduler's own endpoint", () => {
     expect(runTarget("espn-sweep", NOW)).toEqual({ path: "/api/public/hooks/espn-sweep", body: {} });
     expect(runTarget("nfl-week-touchup", NOW)).toEqual({ path: "/api/public/hooks/nfl-week-rollover", body: { mode: "touchup" } });
-    for (const job of ["cleanup-nightly", "waiver-digest", "error-digest", "refresh-pff-nfl", "lab-alerts", "projection-watch", "refresh-standings", "weekly-rankings", "nope"]) expect(runTarget(job, NOW)).toBeNull();
+    for (const job of ["cleanup-nightly", "waiver-digest", "error-digest", "refresh-pff-nfl", "lab-alerts", "projection-watch", "refresh-standings", "purge-job-logs", "weekly-rankings", "nope"]) expect(runTarget(job, NOW)).toBeNull();
   });
 
   it("connects an agent once its report exists, and carries the report's flags", () => {

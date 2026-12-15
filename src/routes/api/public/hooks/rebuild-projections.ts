@@ -12,6 +12,11 @@ export const Route = createFileRoute("/api/public/hooks/rebuild-projections")({
         const { requireJobToken } = await import("@/lib/job-guard.server");
         const denied = await requireJobToken(request);
         if (denied) return denied;
+        // Only the scheduled daily run (no week in the body) is recorded; a hand-run for one week is not.
+        const asked = (await request.clone().json().catch(() => ({}))) as { week?: number };
+        // The whole run is recorded (job_locks) so Health and the Agent HQ can see when it last ran.
+        const { recorded } = await import("@/lib/job-guard.server");
+        return recorded(asked.week == null ? "rebuild-projections-daily" : null, 15 * 60_000, async () => {
         const { currentWeek } = await import("@/lib/lineup.server");
         const { buildUsageWeek } = await import("@/lib/usage.server");
         const { rebuildProjections } = await import("@/lib/projection.server");
@@ -60,6 +65,7 @@ export const Route = createFileRoute("/api/public/hooks/rebuild-projections")({
 
         return new Response(JSON.stringify({ ok: true, usage, learned, factors, ...result, next }), {
           headers: { "Content-Type": "application/json" },
+        });
         });
       },
     },
