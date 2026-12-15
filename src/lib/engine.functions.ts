@@ -1144,7 +1144,13 @@ export const rebuildPlayoffBracket = createServerFn({ method: "POST" })
     if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
     if (isDailySport(await leagueSport(data.leagueId))) return (await import("./hoops.server")).getHoopsPlayoffs(data.leagueId);
     const p = await playoffs();
-    await p.seedPlayoffs(data.leagueId, { force: data.reseed === true });
+    // Before the last regular-season week is final, "Update" only refreshes the projected bracket;
+    // seeding waits for the final standings (playoff-timing.ts). "Reseed" says why it can't yet.
+    try {
+      await p.seedPlayoffs(data.leagueId, { force: data.reseed === true });
+    } catch (e) {
+      if (data.reseed === true) throw e;
+    }
     return p.buildPlayoffBracket(data.leagueId);
   });
 

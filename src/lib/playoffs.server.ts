@@ -57,8 +57,12 @@ const PLAYOFF_LEAGUE_MSG = "Playoff Leagues build their bracket automatically.";
 export async function seedPlayoffs(leagueId: string, opts?: { force?: boolean }) {
   if (await isPlayoffLeague(leagueId)) throw new Error(PLAYOFF_LEAGUE_MSG);
   const db = await admin();
-  const { season } = await currentWeek();
+  const { season, week: nowWeek } = await currentWeek();
   const { teams: fieldSize } = await playoffConfig(leagueId);
+  // Never from unfinished standings: not until the last regular-season week is final (playoff-timing.ts).
+  const regular = await leagueWeeks(leagueId);
+  const timing = await import("./playoff-timing");
+  if (!timing.canSeed(nowWeek, regular)) throw new Error(timing.seedWaitMessage(regular));
 
   const { data: existing } = await db
     .from("playoff_seeds")
@@ -348,6 +352,28 @@ export async function getProjectedBracket(leagueId: string) {
   };
 }
 
+async function redoEarlySeeds(leagueId: string, season: number, regular: number) {
+  const db = await admin();
+  const { data } = await db.from("playoff_seeds").select("created_at").eq("league_id", leagueId).eq("season", season).order("created_at", { ascending: true }).limit(1);
+  const first = (data ?? [])[0] as { created_at: string } | undefined;
+  if (!first) return false;
+  const cfg = await playoffConfig(leagueId);
+  const firstWeek = cfg.weeks[0] ?? regular + 1;
+  const { weekStart } = await import("./season-week");
+  const { data: games } = await db.from("nfl_games").select("kickoff").eq("season", season).eq("week", firstWeek).lte("kickoff", new Date().toISOString()).limit(1);
+  const timing = await import("./playoff-timing");
+  const redo = timing.redoEarlySeeds({
+    seededAt: Date.parse(first.created_at),
+    firstPlayoffWeekStart: weekStart(season, regular + 1).getTime(),
+    firstPlayoffKickedOff: (games ?? []).length > 0,
+  });
+  if (!redo) return false;
+  await db.from("playoff_seeds").delete().eq("league_id", leagueId).eq("season", season);
+  // The Race to the 1.01 keeps its season numbers for a few hours; drop them so it rebuilds from the new field.
+  await db.from("lab_cache").delete().like("key", `pickrace:%:${leagueId}:${season}:%`);
+  return true;
+}
+
 /**
  * Called by the scheduled job: once the regular season is over, seed the
  * bracket and keep it moving as each playoff week finishes.
@@ -357,6 +383,9 @@ export async function maintainPlayoffs(leagueId: string) {
   const { week: nowWeek, season } = await currentWeek();
   const regular = await leagueWeeks(leagueId);
   if (nowWeek <= regular) return { skipped: true as const };
+  // Seeds saved before the regular season ended (Dec 14, 2026: the bracket could be seeded mid-week)
+  // are redone once from the final standings, as long as no first-round game has kicked off.
+  await redoEarlySeeds(leagueId, season, regular).catch(() => null);
   await seedPlayoffs(leagueId).catch(() => null);
   const res = await buildPlayoffBracket(leagueId);
 

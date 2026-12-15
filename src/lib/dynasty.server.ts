@@ -1289,8 +1289,10 @@ export async function pickRace(leagueId: string) {
   const building = !exact;
   const settled = exact ?? (await raceQuick(leagueId, meta.rules, week));
 
-  // Once the regular season is over (or the playoff field is seeded) the order comes from the finished results.
-  const decided = settled.seeded || week > settled.regular || settled.playoffWeeks.includes(week);
+  // Once the regular season is over the order comes from the finished results. A seeded bracket alone
+  // does not end it: the last regular-season week must be final too (playoff-timing.ts, Dec 14, 2026).
+  const { raceDecided } = await import("./playoff-timing");
+  const decided = raceDecided({ week, regular: settled.regular, playoffWeeks: settled.playoffWeeks, seeded: settled.seeded, lastFinal: settled.lastFinal });
   const weekOpen = !decided && week > settled.lastFinal && week >= settled.fromWeek;
   let live: Record<string, { pf: number; best: number; projPf?: number; projBest?: number; left?: number }> | null = null;
   // What each roster is projected at this week before anything is played: today's roster, injuries included.
