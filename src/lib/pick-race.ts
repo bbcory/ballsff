@@ -18,7 +18,15 @@ export interface RaceNumbers { pf: number; maxPf: number; adjustedPf: number }
  * where the week is projected to end (`projPf` for the lineup, `projBest` for the best possible lineup) and how
  * many starters still have to play or are playing (`left`).
  */
-export interface RaceLive { pf: number; best: number; projPf?: number; projBest?: number; left?: number }
+export interface RaceLive {
+  pf: number; best: number; projPf?: number; projBest?: number; left?: number;
+  /**
+   * Waiver-level points this week will add when it is final, for starting spots nobody on the roster
+   * can fill (rookie-order liveWeekEstimate). Not in `best` yet; counted by the odds and shown on the row
+   * (Dec 14, 2026: the odds read 100% / 0% while one team had 9.3 and the other 6.4 still to come).
+   */
+  fill?: number;
+}
 
 export interface PickRaceInput {
   /** League median game and points wildcards (standings-rules.ts), so the live record and the field match the standings. */
@@ -68,6 +76,8 @@ export interface PickRaceRow {
   avgPick: number | null;
   /** Starters still to play or playing this week; null when no week is in progress. */
   left: number | null;
+  /** Max potential points only: waiver-level points this week adds when it is final (not in `value` yet). */
+  fillDue: number | null;
   /** Playoff-spot teams: the pick they'd hold if they dropped out of the playoffs today. */
   ifOut: number | null;
 }
@@ -210,6 +220,7 @@ export function buildPickRace(input: PickRaceInput): PickRace {
       miss: input.sim?.[id]?.miss ?? null,
       avgPick: input.sim?.[id]?.avgPick ?? null,
       left: l?.left ?? null,
+      fillDue: rule === "max_pf" && l?.fill ? r1(l.fill) : null,
       ifOut: inPlayoffs.has(id) ? ifOut(id) : null,
     };
   };
@@ -316,7 +327,8 @@ export function simulatePickRace(input: RaceOddsInput): Record<string, RaceOdds>
         const leftPf = projPf - l.pf, leftBest = projBest - l.best;
         const f = l.pf + Math.max(0, leftPf + SWING * Math.sqrt(mu[i]!.pf * Math.max(0, leftPf)) * z);
         const b = l.best + Math.max(0, leftBest + SWING * Math.sqrt(mu[i]!.best * Math.max(0, leftBest)) * (0.85 * z + 0.53 * normal()));
-        score.push(f); best.push(Math.max(f, b));
+        // Waiver-level points due at week's end are certain: added as they are, no swing.
+        score.push(f); best.push(Math.max(f, b) + Math.max(0, l.fill ?? 0));
       }
       playWeek(input.liveGames, score, best);
     }

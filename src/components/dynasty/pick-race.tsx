@@ -49,7 +49,7 @@ function Row({ r, mine, lead, onOpen }: { r: PickRaceRow; mine: boolean; lead: b
           <span className="block truncate text-[11px] text-muted-foreground">
             {r.inPlayoffSpot
               ? [r.record, r.miss !== null && r.miss >= 0.5 ? `${pct(r.miss)} to miss the playoffs` : `would pick ${r.ifOut ? slot(r.ifOut) : "earlier"} if they miss`].join(" · ")
-              : [r.value === r.record || r.liveAdd !== null ? null : r.record, r.liveAdd !== null ? `+${r.liveAdd.toFixed(1)} this week` : null, r.left !== null ? (r.left > 0 ? `${r.left} left` : "week done") : null].filter(Boolean).join(" · ") || "\u00a0"}
+              : [r.value === r.record || r.liveAdd !== null ? null : r.record, r.liveAdd !== null ? `+${r.liveAdd.toFixed(1)} this week` : null, r.fillDue ? `+${r.fillDue.toFixed(1)} waiver level at week's end` : null, r.left !== null ? (r.left > 0 ? `${r.left} left` : "week done") : null].filter(Boolean).join(" · ") || "\u00a0"}
           </span>
         </span>
         <span className="text-right">
