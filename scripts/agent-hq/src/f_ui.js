@@ -109,10 +109,6 @@ function select(id,auto,keep){
 }
 rosterEl.addEventListener('click',e=>{const b=e.target.closest('.ag');if(!b)return;select(b.dataset.id);
   if(sel&&V){const r=stageEl.getBoundingClientRect();if(r.bottom<120||r.top>innerHeight-120)stageEl.scrollIntoView({behavior:REDUCED?'auto':'smooth',block:'start'})}});
-$('#copy').addEventListener('click',async e=>{
-  try{await navigator.clipboard.writeText($('#sql').textContent);e.target.textContent='Copied'}catch(err){e.target.textContent='Select the text above to copy'}
-  setTimeout(()=>e.target.textContent='Copy SQL',1800);
-});
 hooks.push((ty,a,msg)=>{if(ty==='log'){tickEl.textContent=msg;tickEl.parentNode.classList.toggle('flag',/flagged|failed|problem/.test(msg))}});
 
 /* full screen: fills the page it lives in, and the whole display where the browser allows it.

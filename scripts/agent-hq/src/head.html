@@ -159,7 +159,7 @@ body[data-app] header,body[data-app] .side,body[data-app] .hook,body[data-app] .
       </div>
       <div id="load">Building the campus…</div>
     </div>
-    <p class="note">Sample activity: nothing is hooked up to real agents yet. <span id="grow"></span></p>
+    <p class="note">Sample activity: this preview is not connected to the app. <span id="grow"></span></p>
   </div>
 
 <style>
@@ -200,30 +200,11 @@ body[data-app] header,body[data-app] .side,body[data-app] .hook,body[data-app] .
 .hook{margin-top:22px;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:4px 16px}
 .hook summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 .hook p{color:#cfcabd;font-size:15px;max-width:70ch}
-.hook pre{background:#060608;border:1px solid var(--line);border-radius:8px;padding:12px;font-size:13px;line-height:1.45}
-.copy{background:var(--gold);color:#16120a;border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;min-height:44px;margin-bottom:12px}
 </style>
 <details class="hook">
-  <summary>Hooking it up to real agents</summary>
-  <p>Each agent updates its own row in <code>agents</code> when it starts a task, finishes, or finds a problem, and adds a line to <code>agent_log</code>. The page then swaps its sample loop for a Supabase realtime subscription to those two tables. Same stadium, real work.</p>
-<pre id="sql">create table agents (
-  id text primary key,          -- 'speed', 'stat', 'errors' ...
-  name text not null,
-  room text not null,           -- which room they sit in
-  status text not null default 'idle',  -- working | reporting | flag | idle
-  task text,
-  progress real default 0,      -- 0 to 1
-  updated_at timestamptz default now()
-);
-
-create table agent_log (
-  id bigserial primary key,
-  agent_id text references agents(id),
-  kind text,                    -- done | flag | report
-  message text,
-  created_at timestamptz default now()
-);</pre>
-  <button class="copy" id="copy">Copy SQL</button>
+  <summary>How the real one works</summary>
+  <p>The version built into the BB Sports app (Site Admin, Agent HQ) runs this same view on real data. Each agent is tied to background jobs and nightly checks the app already runs, and the view reads their run records every 30 seconds while it is open. It adds no new tables and no new timers.</p>
+  <p>This page is not connected to the app. Everything moving here is sample activity.</p>
 </details>
 </div>
 
