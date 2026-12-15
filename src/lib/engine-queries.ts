@@ -172,13 +172,20 @@ export const myTeamOpenQuery = (qc: QueryClient, leagueId: string | null) =>
     staleTime: 60_000,
   });
 
-export const teamWeekQuery = (leagueId: string | null, teamId: string | null, week: number | null) =>
+/**
+ * `past`: a finished week. Nothing in it changes, so it stays on the phone (no refetch on focus, 30 min fresh).
+ * Never shows another team's or week's lineup while this one loads (Dec 15, 2026: the app-wide placeholder kept
+ * the last team/week on screen under the new label, which looked like the arrows did nothing).
+ */
+export const teamWeekQuery = (leagueId: string | null, teamId: string | null, week: number | null, past = false) =>
   queryOptions({
     queryKey: ["engine", "teamweek", leagueId, teamId, week],
     queryFn: () => teamWeek({ data: { leagueId: leagueId!, teamId: teamId!, week: week! } }),
     enabled: Boolean(leagueId && teamId && week),
-    staleTime: 5_000,
-    refetchOnWindowFocus: true,
+    staleTime: past ? 30 * 60_000 : 5_000,
+    refetchOnWindowFocus: !past,
+    placeholderData: (prev: unknown, prevQuery: { queryKey: readonly unknown[] } | undefined) =>
+      (prevQuery?.queryKey[3] === teamId && prevQuery?.queryKey[4] === week ? prev : undefined) as never,
     refetchInterval: (q) => copyPoll(q.state.data as { live?: boolean; gameWindow?: boolean; refreshing?: boolean } | undefined),
   });
 

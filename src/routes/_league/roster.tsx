@@ -183,19 +183,27 @@ function MyTeamPage() {
   const canEditTeam = Boolean(editableTeam && !viewOnly && (teamId === myTeamId || isCommish));
 
   // The one-trip open request fills the default view; only extra views fetch on their own.
-  const twOptions = teamWeekQuery(activeLeagueId, teamId, week);
+  const isPastWeek = (w: number | null) => Boolean(w && currentWeek && w < currentWeek);
+  const twOptions = teamWeekQuery(activeLeagueId, teamId, week, isPastWeek(week));
   const teamWeek = useQuery({ ...twOptions, enabled: Boolean(twOptions.enabled && (open.isFetched || pickedTeamId || pickedWeek || bundle.data?.myTeamId === null)) });
   useTapTiming("my team", teamWeek.isPlaceholderData ? undefined : teamWeek.dataUpdatedAt, activeLeagueId);
   const matchup = useQuery({ ...myMatchupQuery(activeLeagueId), enabled: Boolean(activeLeagueId && !editingOther && week === currentWeek) });
   // Load the weeks either side once this one is in, so the week arrows switch at once.
   const teamWeekReady = Boolean(teamWeek.data);
+  // Then the rest of this team's season, nearest first, a beat apart (Dec 15, 2026, Cory: flipping weeks was
+  // slow). Finished weeks are served from their saved copy, so each is a quick read, and they stay on the phone.
   useEffect(() => {
     if (!teamWeekReady || !activeLeagueId || !teamId || !week) return;
-    for (const w of [week + 1, week - 1]) {
-      if (w < firstWeek || w > totalWeeks) continue;
-      void qc.prefetchQuery({ ...teamWeekQuery(activeLeagueId, teamId, w), staleTime: 60_000 });
-    }
-  }, [teamWeekReady, activeLeagueId, teamId, week, firstWeek, totalWeeks, qc]);
+    const last = Math.min(totalWeeks, Math.max(currentWeek ?? week, week));
+    const order: number[] = [];
+    for (let d = 1; d <= Math.max(last, totalWeeks); d++) for (const w of [week + d, week - d]) if (w >= firstWeek && w <= last && !order.includes(w)) order.push(w);
+    const timers = order.map((w, i) => window.setTimeout(() => {
+      if (document.visibilityState !== "visible") return;
+      void qc.prefetchQuery({ ...teamWeekQuery(activeLeagueId, teamId, w, isPastWeek(w)), staleTime: isPastWeek(w) ? 30 * 60_000 : 60_000 });
+    }, i < 2 ? 0 : 250 * (i - 1)));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teamWeekReady, activeLeagueId, teamId, week, firstWeek, totalWeeks, currentWeek, qc]);
   // Load the other teams for this week in the background, so flipping between teams doesn't wait:
   // the two next to this one first, then the rest a beat apart. Once per league + week + starting team.
   const teamIdsKey = leagueTeams.map((t) => t.id).join(",");
@@ -217,7 +225,7 @@ function MyTeamPage() {
     // server work for the whole league on a Sunday morning; don't widen this again without measuring.
     const timers = order.slice(0, 2).map((id, i) => window.setTimeout(() => {
       if (document.visibilityState !== "visible") return;
-      void qc.prefetchQuery({ ...teamWeekQuery(activeLeagueId, id, week), staleTime: 60_000 });
+      void qc.prefetchQuery({ ...teamWeekQuery(activeLeagueId, id, week, isPastWeek(week)), staleTime: isPastWeek(week) ? 30 * 60_000 : 60_000 });
       if (dynastyTaxi && i < 2) { const tq = taxiBoardQuery(activeLeagueId, id, true); void qc.prefetchQuery({ queryKey: tq.queryKey, queryFn: tq.queryFn!, staleTime: 60_000 }); }
     }, i < 2 ? 150 : 600 + i * 350));
     return () => timers.forEach((t) => window.clearTimeout(t));
@@ -666,9 +674,9 @@ function MyTeamPage() {
   async function flipTo(id: string, skipAsk = false) {
     // Unsaved lineup changes: ask before flipping away.
     if (!skipAsk && dirty && !(await askConfirm({ title: "Leave without saving?", description: "Your lineup changes haven't been saved.", confirmLabel: "Leave", cancelLabel: "Stay", destructive: true }))) return;
-    setPickedWeek(null);
+    // Stay on the week you're looking at (Dec 15, 2026): flipping teams on Week 12 shows everyone's Week 12.
     if (isCommish && commishEdit) { setPickedTeamId(id); return; }
-    if (id === myTeamId) { setPickedTeamId(myTeamId); setCommishEdit(false); } else lookAt(id);
+    if (id === myTeamId) { setPickedTeamId(myTeamId); setCommishEdit(false); } else { setPickedTeamId(id); setCommishEdit(false); }
   }
   const step = (d: number, skipAsk = false) => flipTo(leagueTeams[(teamIndex + d + leagueTeams.length) % leagueTeams.length]!.id, skipAsk);
   const tile = (s: { slotId: string; slot: string }): CompactItem => {
@@ -1094,15 +1102,15 @@ function TeamFlipper({ teams, teamId, myTeamId, onPick }: { teams: { id: string;
   const i = Math.max(0, teams.findIndex((t) => t.id === teamId));
   const go = (d: number) => void onPick(teams[(i + d + teams.length) % teams.length]!.id);
   return (
-    <div className="flex shrink-0 items-center rounded-full bg-surface-2/70">
-      <button type="button" aria-label="Previous team" onClick={() => go(-1)} className="flex h-8 w-7 items-center justify-center"><ChevronLeft className="h-3.5 w-3.5" /></button>
+    <div className="mr-1 flex shrink-0 items-center rounded-full bg-surface-2/70">
+      <button type="button" aria-label="Previous team" onClick={() => go(-1)} className="flex h-10 w-10 items-center justify-center rounded-full active:bg-surface-2"><ChevronLeft className="h-4 w-4" /></button>
       <label className="relative flex h-8 items-center px-1">
         <Users className="h-3.5 w-3.5 text-primary" />
         <select value={teamId ?? ""} onChange={(e) => void onPick(e.target.value)} aria-label="View a team" className="absolute inset-0 cursor-pointer opacity-0">
           {teams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === myTeamId ? " (you)" : ""}</option>)}
         </select>
       </label>
-      <button type="button" aria-label="Next team" onClick={() => go(1)} className="flex h-8 w-7 items-center justify-center"><ChevronRight className="h-3.5 w-3.5" /></button>
+      <button type="button" aria-label="Next team" onClick={() => go(1)} className="flex h-10 w-10 items-center justify-center rounded-full active:bg-surface-2"><ChevronRight className="h-4 w-4" /></button>
     </div>
   );
 }

@@ -26,6 +26,8 @@ export interface CopySpec<T> {
   build: () => Promise<T>;
   /** Players this answer shows, so a stat change rebuilds only the copies it touches. */
   playerIds: (data: T) => Promise<string[]> | string[];
+  /** A finished week: when it ended (ms). Its copy is served at once and refreshed behind the reply (decideCopy). */
+  finalSince?: number | null | undefined;
 }
 
 async function conn() {
@@ -161,7 +163,7 @@ export async function sharedCopy<T>(spec: CopySpec<T>): Promise<T & { refreshing
     recordPerf({ source: "server", screen: spec.screen, path: "nocache", ms: Date.now() - t0, buildMs: Date.now() - t0, leagueId: spec.leagueId });
     return { ...(data as object), refreshing: false } as T & { refreshing: boolean };
   }
-  const decision = decideCopy(state.copy, state.version, Date.now());
+  const decision = decideCopy(state.copy, state.version, Date.now(), spec.finalSince ?? null);
   if (decision !== "miss" && state.copy) {
     touchRead(key, state.copy.readAt);
     let refreshing = false;

@@ -51,7 +51,14 @@ export async function teamWeekCopy(leagueId: string, teamId: string, week: numbe
       ? (await import("./hoops.server")).getHoopsTeamWeek(leagueId, teamId, week)
       : (await import("./lineup.server")).getTeamWeek(leagueId, teamId, week);
   type T = Awaited<ReturnType<typeof build>>;
-  const spec: CopySpec<T> = { kind: "teamweek", leagueId, teamId, week, screen: daily ? "team week (daily)" : "team week", build, playerIds: (d) => teamWeekPlayerIds(d) };
+  // A finished football week: served from its copy at once (decideCopy finalSince).
+  let finalSince: number | null = null;
+  if (!daily) {
+    const { leagueNow } = await import("./lineup.server");
+    const { week: nowWeek, season } = await leagueNow(leagueId);
+    if (week < nowWeek) finalSince = (await import("./season-week")).weekStart(season, week + 1).getTime();
+  }
+  const spec: CopySpec<T> = { kind: "teamweek", leagueId, teamId, week, screen: daily ? "team week (daily)" : "team week", build, playerIds: (d) => teamWeekPlayerIds(d), finalSince };
   return spec;
 }
 

@@ -57,3 +57,16 @@ describe("copy helpers", () => {
     expect(storable({ week: 3 })).toEqual({ week: 3 });
   });
 });
+
+describe("finished weeks (Dec 15, 2026)", () => {
+  it("serve their copy at once even after the league changed, and refresh it behind the reply", async () => {
+    const { decideCopy, FINAL_FRESH_MS } = await import("@/lib/fantasy-copy");
+    const ended = 1_000_000;
+    const copy = { version: 3, builtAt: ended + 10, readAt: ended + 10, data: { slots: [] } };
+    expect(decideCopy(copy, 3, ended + 20, ended)).toBe("hit");
+    expect(decideCopy(copy, 4, ended + 20, ended)).toBe("stale");
+    expect(decideCopy(copy, 3, ended + 10 + FINAL_FRESH_MS + 1, ended)).toBe("stale");
+    // Built while the week was still being played: not trusted as final.
+    expect(decideCopy({ ...copy, builtAt: ended - 5 }, 4, ended + 20, ended)).toBe("miss");
+  });
+});
