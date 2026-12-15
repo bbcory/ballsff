@@ -51,7 +51,7 @@ describe("agent hq checks: security sweep", () => {
 describe("agent hq checks: release report", () => {
   it("passes a green push and remembers the launch size", () => {
     const r = releaseReport({ sha: "141adb9b52f2ef49", ci: "success", startupBytes: 607022 }, null, AT);
-    expect(r).toMatchObject({ sha: "141adb9", startupBytes: 607022, line: "Push 141adb9 passed tests and type check", flags: [] });
+    expect(r).toMatchObject({ sha: "141adb9", startupBytes: 607022, line: "Push 141adb9 passed tests and type check; launch code 593 KB", flags: [] });
   });
 
   it("flags a red push and launch code that grew 5% or more", () => {
@@ -61,6 +61,19 @@ describe("agent hq checks: release report", () => {
     expect(releaseReport({ sha: "ccccccc", ci: "success", startupBytes: 620000 }, prev, AT).flags).toEqual([]);
     // A report without a size keeps the last known one for the next comparison.
     expect(releaseReport({ sha: "ddddddd", ci: "success" }, prev, AT).startupBytes).toBe(600000);
+  });
+
+  it("merges the test run and the bundle build of the same push, in either order", () => {
+    const prev = releaseReport({ sha: "aaaaaaa", ci: "success", startupBytes: 600000 }, null, AT);
+    expect(releaseReport({ sha: "bbbbbbb", startupBytes: 601000 }, prev, AT).line).toBe("Push bbbbbbb: waiting for the test run; launch code 587 KB");
+    const sized = releaseReport({ sha: "bbbbbbb", startupBytes: 650000 }, prev, AT);
+    expect(sized.stats!.find((s) => s.label === "Tests and types")!.value).toBe("Waiting");
+    const both = releaseReport({ sha: "bbbbbbb", ci: "success" }, sized, AT);
+    expect(both.flags!.map((f) => f.title)).toEqual(["Launch code grew"]);
+    expect(both.startupBytes).toBe(650000);
+    const other = releaseReport({ sha: "ccccccc", ci: "success" }, prev, AT);
+    const then = releaseReport({ sha: "ccccccc", startupBytes: 601000 }, other, AT);
+    expect(then).toMatchObject({ ci: "success", startupBytes: 601000, flags: [], line: "Push ccccccc passed tests and type check; launch code 587 KB" });
   });
 });
 

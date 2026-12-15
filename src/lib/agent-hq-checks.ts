@@ -74,26 +74,43 @@ export function securitySweep(input: { grants: Array<{ role: string; created_at:
   };
 }
 
-export interface ReleaseInput { sha: string; ci: string; startupBytes?: number | undefined; url?: string | undefined }
-export interface ReleaseReport extends AgentReport { sha: string; startupBytes: number | null }
+export interface ReleaseInput { sha: string; ci?: string | undefined; startupBytes?: number | undefined; url?: string | undefined }
+export interface ReleaseReport extends AgentReport {
+  sha: string;
+  /** Tests and type check for this push ("success", "failure"…), null until that run reports. */
+  ci?: string | null;
+  /** Launch code of this push (or the last one measured). */
+  startupBytes: number | null;
+  /** Launch code of the push before this one, the comparison for "grew". */
+  baseBytes?: number | null;
+}
 
-/** Release Checker: what GitHub reported after a push to main, compared with the report before it. */
+/**
+ * Release Checker: what GitHub reported after a push to main. Two runs report on each push (the test
+ * run with `ci`, the bundle build with `startupBytes`), in either order; reports for the same push merge.
+ */
 export function releaseReport(input: ReleaseInput, prev: ReleaseReport | null, at: string): ReleaseReport {
   const sha = input.sha.slice(0, 7);
-  const ok = input.ci === "success";
-  const bytes = typeof input.startupBytes === "number" && input.startupBytes > 0 ? Math.round(input.startupBytes) : null;
-  const before = typeof prev?.startupBytes === "number" ? prev.startupBytes : null;
+  const same = prev?.sha === sha;
+  const ci = typeof input.ci === "string" && input.ci ? input.ci : same && typeof prev?.ci === "string" ? prev.ci : null;
+  const measured = typeof input.startupBytes === "number" && input.startupBytes > 0 ? Math.round(input.startupBytes) : null;
+  const known = (x: unknown) => (typeof x === "number" && x > 0 ? x : null);
+  const base = same ? known(prev?.baseBytes) : known(prev?.startupBytes);
+  const bytes = measured ?? (same ? known(prev?.startupBytes) : null);
   const flags: NonNullable<AgentReport["flags"]> = [];
-  if (!ok) flags.push({ key: `ci:${sha}`, title: "Tests or type check failed on main", body: `Push ${sha} came back "${input.ci.slice(0, 20)}" on GitHub. Don't Publish until it is green.` });
-  if (bytes !== null && before !== null && before > 0 && bytes >= before * (1 + CHECK_RULES.launchGrowth)) {
-    flags.push({ key: `launch:${sha}`, title: "Launch code grew", body: `${Math.round(before / 1024)} KB → ${Math.round(bytes / 1024)} KB since the push before (${Math.round((bytes / before - 1) * 100)}% more).` });
+  if (ci && ci !== "success") flags.push({ key: `ci:${sha}`, title: "Tests or type check failed on main", body: `Push ${sha} came back "${ci.slice(0, 20)}" on GitHub. Don't Publish until it is green.` });
+  if (bytes !== null && base !== null && bytes >= base * (1 + CHECK_RULES.launchGrowth)) {
+    flags.push({ key: `launch:${sha}`, title: "Launch code grew", body: `${Math.round(base / 1024)} KB → ${Math.round(bytes / 1024)} KB since the push before (${Math.round((bytes / base - 1) * 100)}% more).` });
   }
+  const size = bytes !== null ? `${Math.round(bytes / 1024)} KB` : null;
   return {
     at,
     sha,
-    startupBytes: bytes ?? before,
-    line: flags.length ? flags[0]!.title : `Push ${sha} passed tests and type check`,
-    stats: [{ label: "Last push", value: sha, at }, { label: "Tests and types", value: ok ? "Passed" : "Failed" }, ...(bytes !== null ? [{ label: "Launch code", value: `${Math.round(bytes / 1024)} KB` }] : [])],
+    ci,
+    startupBytes: bytes ?? base,
+    baseBytes: base,
+    line: flags.length ? flags[0]!.title : ci === "success" ? `Push ${sha} passed tests and type check${size ? `; launch code ${size}` : ""}` : `Push ${sha}: waiting for the test run${size ? `; launch code ${size}` : ""}`,
+    stats: [{ label: "Last push", value: sha, at }, { label: "Tests and types", value: ci === null ? "Waiting" : ci === "success" ? "Passed" : "Failed" }, ...(size ? [{ label: "Launch code", value: size }] : [])],
     flags,
   };
 }

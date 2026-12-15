@@ -1,7 +1,7 @@
 // Bundle report for the speed pass (docs/speed-pass-log.md). Run after `vite build`.
 // Prints: total JS/CSS (raw + gzip), the startup chunk and everything it statically pulls in,
 // every chunk over 50 KB, and (when source maps exist) the heaviest dependencies and where they land.
-import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
+import { appendFileSync, readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { join, basename } from "node:path";
 import { gzipSync } from "node:zlib";
 
@@ -64,6 +64,8 @@ const ec = closure([entry.f]);
 const es = size(ec);
 console.log(`\nSTARTUP: entry ${entry.f} raw ${kb(entry.raw)} gzip ${kb(entry.gz)}`);
 console.log(`entry + everything it statically imports: ${es.n} files raw ${kb(es.raw)} gzip ${kb(es.gz)}`);
+// For the Agent HQ's Release Checker (bundle-report.yml posts it on main).
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `startup_bytes=${es.raw}\n`);
 for (const f of [...ec].sort((a, b) => byName.get(b).raw - byName.get(a).raw).slice(0, 25)) console.log(`  ${f.padEnd(48)} raw ${kb(byName.get(f).raw)} gzip ${kb(byName.get(f).gz)}`);
 
 // Route chunks: the root route and shells load right after the entry.
