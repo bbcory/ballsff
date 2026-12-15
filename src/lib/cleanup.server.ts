@@ -67,6 +67,11 @@ export async function runNightlyCleanup() {
   steps.push({ name: "projection_check", run: async () => { const r = await (await import("./projection-check.server")).runProjectionCheck(); return "mismatches" in r ? r.mismatches : 0; } });
   steps.push({ name: "scoring_check", run: async () => { const r = await (await import("./scoring-check.server")).runScoringCheck(); return "mismatches" in r ? r.mismatches : 0; } });
 
+  // Agent HQ nightly checks (docs: src/lib/AGENTS.md "Agent HQ"): small reads, one settings row each. After the two checks above on purpose.
+  steps.push({ name: "hq_projection_fix", run: async () => (await import("./agent-hq-checks.server")).nightlyProjectionFix() });
+  steps.push({ name: "hq_speed", run: async () => (await import("./agent-hq-checks.server")).nightlySpeed() });
+  steps.push({ name: "hq_security", run: async () => (await import("./agent-hq-checks.server")).nightlySecurity() });
+
   // Last on purpose: a board import can be slow and must never hold up the steps above.
   steps.push({ name: "scouting", run: async () => { await (await import("./scouting.server")).scoutingNightly(); return 1; } });
 

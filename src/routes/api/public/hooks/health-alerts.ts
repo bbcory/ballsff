@@ -12,6 +12,12 @@ export const Route = createFileRoute("/api/public/hooks/health-alerts")({
           const { runHealthAlerts } = await import("@/lib/health-alerts.server");
           return runHealthAlerts();
         });
+        // Agent HQ safe fix: a frequent job that stopped is called once more, after this reply (never holds up the check).
+        if (!outcome.skipped) {
+          const origin = new URL(request.url).origin;
+          const { runInBackground } = await import("@/lib/background.server");
+          runInBackground(async () => (await import("@/lib/agent-hq-checks.server")).rerunStoppedJobs(origin));
+        }
         return new Response(
           JSON.stringify({ ok: true, ...(outcome.skipped ? { skipped: "already running" } : outcome.result) }),
           { headers: { "Content-Type": "application/json" } },

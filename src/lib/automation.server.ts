@@ -328,18 +328,16 @@ export async function recentClientErrors(hours = 24): Promise<ClientErrorRow[]> 
   return (data ?? []) as ClientErrorRow[];
 }
 
-/** Daily: push the site admin a summary of yesterday's app errors, and clear rows older than 30 days. */
+/**
+ * Daily (8:13 AM ET): clear app-error rows older than 30 days, then send the site admin the Agent HQ
+ * morning briefing: what needs them, or yesterday's errors when nothing else does. Opens /admin/hq.
+ * Nothing to say = no push.
+ */
 export async function runErrorDigest() {
   const raw = await untyped();
   const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
   await raw.from("client_errors").delete().lt("day", cutoff);
-  const rows = await recentClientErrors(24);
-  const total = rows.reduce((s, r) => s + r.count, 0);
-  if (!total) return { errors: 0, sent: 0 };
   const ids = await siteAdminIds();
-  if (!ids.length) return { errors: total, sent: 0 };
-  const { notify } = await import("./notify.server");
-  const top = rows.slice(0, 3).map((r) => `${r.count}× ${r.message.slice(0, 60)} (${r.route})`).join(" · ");
-  const res = await notify(ids, "league_announcements", { title: `${total} app error${total === 1 ? "" : "s"} in the last day`, body: top, path: "/admin/health" });
-  return { errors: total, kinds: rows.length, sent: res.sent };
+  const { sendMorningBriefing } = await import("./agent-hq-checks.server");
+  return sendMorningBriefing(ids);
 }

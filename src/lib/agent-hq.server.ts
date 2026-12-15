@@ -9,10 +9,10 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { ErrorRow, JobRunRow } from "./agent-hq";
+import { HQ_AGENTS, type ErrorRow, type JobRunRow } from "./agent-hq";
 
-/** The site_settings rows the HQ reads (admin-only rows written by existing jobs). */
-const SETTING_KEYS = ["scoring_check", "projection_check", "nfl_week_rollover", "health_alerts_sent"];
+/** The site_settings rows the HQ reads: existing jobs' check rows, the handled list, the fix log and each agent's report. */
+const SETTING_KEYS = ["scoring_check", "projection_check", "nfl_week_rollover", "health_alerts_sent", "agent_acks", "agent_fixes", ...HQ_AGENTS.map((a) => `agent_report:${a.id}`)];
 
 export interface HqRead {
   /** Server time of this read. */
@@ -43,14 +43,15 @@ export async function readAgentHq(): Promise<HqRead> {
   // Untyped on purpose: job_locks and client_errors are read the same way by health-alerts.server and automation.server.
   const db = supabaseAdmin as unknown as SupabaseClient;
   const now = Date.now();
-  const dayAgo = new Date(now - 24 * 3_600_000).toISOString();
+  const dayAgo = now - 24 * 3_600_000;
+  const weekAgo = new Date(now - 8 * 24 * 3_600_000).toISOString();
 
   const [jobs, settings, errors, lockedOut, feedback, note] = await Promise.all([
     // About 45 rows: one per job that records its runs.
     safe<JobRunRow[]>(() => db.from("job_locks").select("job, last_run_at, last_duration_ms, last_result, locked_until").limit(500)),
     safe<Array<{ key: string; value: unknown }>>(() => db.from("site_settings").select("key, value").in("key", SETTING_KEYS)),
-    // The same rows Health → App errors lists (most frequent 50 from the last day), without stacks.
-    safe<ErrorRow[]>(() => db.from("client_errors").select("message, route, count, last_seen").gte("last_seen", dayAgo).order("count", { ascending: false }).limit(50)),
+    // Eight days of app errors (a few hundred rows at most): the last day's are the ones Health → App errors lists.
+    safe<ErrorRow[]>(() => db.from("client_errors").select("message, route, count, last_seen, first_seen, stack, user_agent").gte("last_seen", weekAgo).order("last_seen", { ascending: false }).limit(400)),
     safe<Array<{ created_at: string }>>(() => db.from("support_requests").select("created_at").eq("status", "open").order("created_at", { ascending: true }).limit(50)),
     (async () => {
       try {
@@ -74,10 +75,27 @@ export async function readAgentHq(): Promise<HqRead> {
     at: new Date(now).toISOString(),
     jobs,
     settingsJson: settings ? JSON.stringify(Object.fromEntries(settings.map((r) => [r.key, r.value]))) : null,
-    errors: errors ? errors.map((e) => ({ message: String(e.message ?? "").slice(0, 160), route: String(e.route ?? ""), count: Number(e.count) || 0, last_seen: e.last_seen })) : null,
+    // Stacks and devices travel only for the last day's rows (they feed the evidence packs).
+    errors: errors ? errors.map((e) => {
+      const recent = Date.parse(e.last_seen) >= dayAgo;
+      return { message: String(e.message ?? "").slice(0, 300), route: String(e.route ?? ""), count: Number(e.count) || 0, last_seen: e.last_seen, first_seen: e.first_seen ?? null, stack: recent && e.stack ? String(e.stack).slice(0, 1800) : null, user_agent: recent && e.user_agent ? String(e.user_agent).slice(0, 200) : null };
+    }) : null,
     lockedOut,
     feedbackNew: feedback,
     noteRead: note.ok,
     lastNoteAt: note.at,
   };
+}
+
+/** Site admin marks a flag handled (or takes the mark back). Kept in site_settings agent_acks. */
+export async function setAgentAck(key: string, on: boolean): Promise<{ ok: true }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const db = supabaseAdmin as unknown as SupabaseClient;
+  const { nextAcks } = await import("./agent-hq");
+  const { data } = await db.from("site_settings").select("value").eq("key", "agent_acks").maybeSingle();
+  const now = Date.now();
+  const acks = nextAcks((data?.value ?? {}) as Record<string, string>, key, on, now);
+  const { error } = await db.from("site_settings").upsert({ key: "agent_acks", value: acks, updated_at: new Date(now).toISOString() }, { onConflict: "key" });
+  if (error) throw new Error(error.message);
+  return { ok: true };
 }

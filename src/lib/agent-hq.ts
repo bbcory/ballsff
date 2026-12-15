@@ -20,6 +20,7 @@ export type JobState = "ok" | "running" | "failed" | "late" | "waiting" | "norec
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
+const DAY_MS = 24 * HOUR;
 
 export const HQ_RULES = {
   /** A job is never called stopped before it has been silent this long. */
@@ -36,6 +37,15 @@ export const HQ_RULES = {
   alertOpenMs: 65 * MIN,
   /** Jobs at least this far apart count as a "report" when they finish (the agent walks it to the GM). */
   reportGapMs: 30 * MIN,
+  /** Only jobs the clock runs at least this often may be run by hand or re-run automatically: the scheduler would run them again soon anyway. */
+  runGapMs: 2 * HOUR,
+  /** A run record nobody schedules any more is dropped from view after this long. */
+  retiredMs: 7 * DAY_MS,
+  /** An error that first appeared in the last day is a flag from this many hits. */
+  errorNewHits: 3,
+  /** An older error is a flag at this many hits in a day, when that is also errorSpikeTimes its daily average over the week before. */
+  errorSpikeHits: 10,
+  errorSpikeTimes: 5,
 } as const;
 
 /* ------------------------------------------------------------------ cron */
@@ -142,7 +152,7 @@ export const HQ_AGENTS: AgentDef[] = [
   { id: "feed", name: "Feed Health", what: "Keeps live scores, events, live fantasy and the other sports' feeds updating.", links: [{ label: "Data sources", to: "/admin/health", find: "Data sources" }] },
   { id: "commish", name: "Commish Assistant", what: "Runs the league upkeep: draft clock, waivers, lineup reminders, weekly league work and the Tuesday switchover.", links: [{ label: "Week switchover", to: "/admin/health", find: "Football week switchover" }] },
   { id: "release", name: "Release Checker", what: "Will report CI, Phone screens and launch code size after each push.", pending: "Not connected yet. Needs the GitHub reports (step 4).", links: [] },
-  { id: "bug", name: "Bug Detective", what: "Will build a one-tap evidence pack for any error, ready to paste into a Claude chat. Free, and only when you tap it.", onCall: true, pending: "Not built yet (step 5).", links: [] },
+  { id: "bug", name: "Bug Detective", what: "Packs up any of the day's errors (message, screen, device, stack, when it started) to paste into a Claude chat that can read the code. Free, and only when you tap it.", onCall: true, links: [{ label: "App errors", to: "/admin/health", find: "App errors" }] },
   { id: "injury", name: "Injury Desk", what: "Pulls news and injury reports every minute. Your own calls are made on the Injury desk screen.", links: [{ label: "Injury desk", to: "/admin/injuries" }] },
   { id: "cards", name: "Card Desk", what: "Settles finished games every 5 minutes: card XP, Moment drops, predictions and BB Score slates.", links: [{ label: "Cards", to: "/admin/cards" }] },
   { id: "content", name: "Content Studio", what: "Keeps the content calendar planned, publishes approved X posts, sends the automatic Discord posts and turns big nights into Big moment drafts.", links: [{ label: "Creator Studio", to: "/admin/creator" }] },
@@ -163,9 +173,13 @@ export interface JobDef {
   recorded: boolean;
   /** Longest normal silence when it is longer than the schedule suggests. */
   quietMs?: number;
+  /** Never run by hand or re-run automatically, however often it is scheduled (it pushes members, or spends a paid budget). */
+  noRun?: true;
+  /** The endpoint and body the scheduler calls, when they differ from /api/public/hooks/<job> with an empty body. */
+  hook?: { path: string; body?: Record<string, string> };
 }
 
-const j = (agent: AgentId, job: string, label: string, crons: string[], extra: Partial<Pick<JobDef, "recorded" | "quietMs">> = {}): JobDef => ({ agent, job, label, crons, recorded: true, ...extra });
+const j = (agent: AgentId, job: string, label: string, crons: string[], extra: Partial<Pick<JobDef, "recorded" | "quietMs" | "noRun" | "hook">> = {}): JobDef => ({ agent, job, label, crons, recorded: true, ...extra });
 const NO = { recorded: false } as const;
 
 export const HQ_JOBS: JobDef[] = [
@@ -173,7 +187,7 @@ export const HQ_JOBS: JobDef[] = [
 
   j("cache", "value-board-warm", "Trade value boards", ["17 */2 * * *"]),
   j("cache", "refresh-qb-splits", "QB splits data", ["*/10 * * * *"]),
-  j("cache", "refresh-pff-nfl", "PFF sync (NFL)", ["*/10 11-12 * * 2,3"]),
+  j("cache", "refresh-pff-nfl", "PFF sync (NFL)", ["*/10 11-12 * * 2,3"], { noRun: true }),
   j("cache", "refresh-pff-ncaa", "PFF sync (college)", ["24 10 * * *"]),
   j("cache", "refresh-prospects", "Prospect data", ["6,16,26,36,46,56 * * * *"]),
   j("cache", "pbp-kicking-backfill", "Kicking data backfill", []),
@@ -183,7 +197,7 @@ export const HQ_JOBS: JobDef[] = [
 
   j("stat", "espn-sweep", "ESPN moves into the linked league", ["3,13,23,33,43,53 * * * *"]),
 
-  j("race", "projection-watch", "Projection drop alerts", ["7,37 * * * 0,1,3,4,5,6"]),
+  j("race", "projection-watch", "Projection drop alerts", ["7,37 * * * 0,1,3,4,5,6"], { noRun: true }),
   j("race", "record-watch", "League record watch", ["*/10 * * * *"]),
   j("race", "win-history-tick", "Win chance readings", ["*/10 * * * *"], NO),
 
@@ -209,10 +223,10 @@ export const HQ_JOBS: JobDef[] = [
   j("commish", "process-waivers", "Waivers", ["*/15 * * * *"]),
   j("commish", "waiver-digest", "Tuesday waiver tips", ["41 0,1 * * 3"]),
   j("commish", "refresh-reminders", "Lineup and trade reminders", ["7-52/15 * * * *"]),
-  j("commish", "nfl-week-rollover", "Tuesday week switchover", ["*/10 * * * *"]),
-  j("commish", "nfl-week-touchup", "6 AM touch-up and weekly rankings", ["20 * * * *", "5 10,11 * * 2"]),
+  j("commish", "nfl-week-rollover", "Tuesday week switchover", ["*/10 * * * *"], { hook: { path: "/api/public/hooks/nfl-week-rollover", body: { mode: "rollover" } } }),
+  j("commish", "nfl-week-touchup", "6 AM touch-up and weekly rankings", ["20 * * * *", "5 10,11 * * 2"], { hook: { path: "/api/public/hooks/nfl-week-rollover", body: { mode: "touchup" } } }),
   j("commish", "weekly-rankings", "Weekly player rankings", []),
-  j("commish", "lab-alerts", "Lab alerts for outside teams", ["7,27,47 * * * *"]),
+  j("commish", "lab-alerts", "Lab alerts for outside teams", ["7,27,47 * * * *"], { noRun: true }),
 
   j("injury", "refresh-news", "News and injury reports", ["* * * * *", "* 0-4 * * 1,2,5", "* 21-23 * * 1,4", "* 15-23 * * 0"]),
 
@@ -250,14 +264,17 @@ const IGNORED = /^public-gate:/;
 /* ----------------------------------------------------------------- shapes */
 
 export interface JobRunRow { job: string; last_run_at: string | null; last_duration_ms: number | null; last_result: string | null; locked_until: string | null }
-export interface ErrorRow { message: string; route: string; count: number; last_seen: string }
+/** One row of client_errors: an error on a screen on one day. The extras feed the error rules and the evidence pack. */
+export interface ErrorRow { message: string; route: string; count: number; last_seen: string; first_seen?: string | null; stack?: string | null; user_agent?: string | null }
+/** What a nightly check or an outside report leaves in site_settings as agent_report:<agent>. */
+export interface AgentReport { at?: string; line?: string; stats?: HqStat[]; flags?: Array<{ key: string; title: string; body: string }> }
 
 /** `null` for a part means that read failed; the HQ says so instead of guessing. */
 export interface HqInput {
   jobs: JobRunRow[] | null;
-  /** site_settings rows by key (only the keys the HQ asks for). */
+  /** site_settings rows by key (only the keys the HQ asks for): the nightly checks, agent_acks and agent_report:<agent>. */
   settings: Record<string, unknown> | null;
-  /** App errors seen in the last 24 hours (the same rows the Health screen lists). */
+  /** App errors seen in the last 8 days; the last day's rows are the ones the Health screen lists. */
   errors: ErrorRow[] | null;
   /** The Health screen's Speed rows for the last 24 hours (undefined = not loaded yet, null = could not be read). */
   speed: SpeedRow[] | null | undefined;
@@ -280,9 +297,25 @@ export interface HqJob {
   report: boolean;
   /** The error text of a failed run. */
   error?: string;
+  /** The site admin may run it by hand (under its lease). */
+  run?: true;
 }
 
-export interface HqFlag { key: string; agent: AgentId; title: string; body: string; link?: HqLink }
+export interface HqFlag {
+  key: string;
+  agent: AgentId;
+  /** "failed" = a job's last run errored; it clears by itself on the next good run. */
+  kind: "flag" | "failed";
+  title: string;
+  body: string;
+  link?: HqLink;
+  /** The job it is about, when that job may be run by hand. */
+  run?: string;
+  /** When the admin marked it handled (it then stops counting until it clears or changes). */
+  handledAt?: string;
+}
+/** An error with everything a Claude chat needs to look for its cause, as text to copy. */
+export interface HqPack { key: string; title: string; text: string }
 export interface HqStat { label: string; value: string; /** ISO time the page shows as "3 min ago". */ at?: string }
 
 export interface HqAgent {
@@ -296,7 +329,10 @@ export interface HqAgent {
   pending?: string;
   stats: HqStat[];
   jobs: HqJob[];
+  /** Open flags. */
   flags: HqFlag[];
+  /** Flags marked handled that are still true. */
+  handled: HqFlag[];
   links: HqLink[];
 }
 
@@ -308,7 +344,10 @@ export interface HqState {
   agents: HqAgent[];
   /** Every open flag, newest agent order: the GM's inbox. */
   flags: HqFlag[];
-  totals: { agents: number; working: number; flags: number; failed: number; jobsTracked: number; jobsOnTime: number; jobsNoRecord: number };
+  /** needs = every open flag, failed runs included. */
+  totals: { agents: number; working: number; flags: number; failed: number; needs: number; jobsTracked: number; jobsOnTime: number; jobsNoRecord: number };
+  /** Evidence packs for the day's top errors (Error Watcher and Bug Detective hand these out). */
+  packs: HqPack[];
   /** Latest finished runs and checks, newest first. */
   events: HqEvent[];
   /** Reads that failed this time; the page shows a stale banner when this is not empty. */
@@ -345,7 +384,8 @@ export function jobView(def: JobDef, row: JobRunRow | undefined, now: number): H
   const next = specs.length ? earliest(specs.map((s) => nextFire(s, now))) : null;
   const prev = specs.length ? latest(specs.map((s) => prevFire(s, now))) : null;
   const report = specs.length === 0 || (prev !== null && next !== null && next - prev >= HQ_RULES.reportGapMs);
-  const base = { job: def.job, label: def.label, lastRun: row?.last_run_at ?? null, ms: row?.last_duration_ms ?? null, next: iso(next), report };
+  const canRun = def.recorded && !def.noRun && prev !== null && next !== null && next - prev <= HQ_RULES.runGapMs;
+  const base = { job: def.job, label: def.label, lastRun: row?.last_run_at ?? null, ms: row?.last_duration_ms ?? null, next: iso(next), report, ...(canRun ? { run: true as const } : {}) };
   if (!def.recorded) return { ...base, state: "norecord", lastRun: null, ms: null };
   if (row?.locked_until && ms(row.locked_until) > now) return { ...base, state: "running" };
   if (!row?.last_run_at) return { ...base, state: "waiting" };
@@ -363,7 +403,7 @@ function ago(now: number, at: number): string {
   if (m < 90) return plural(m, "minute");
   const h = Math.round(m / 60);
   if (h < 48) return plural(h, "hour");
-  return plural(Math.round(h / 24), "day");
+  return plural(Math.floor(h / 24), "day");
 }
 
 const secs = (n: number) => `${(n / 1000).toFixed(2)}s`;
@@ -373,6 +413,78 @@ interface ProjectionCheck { week?: number; checkedAt?: string; compared?: number
 interface Rollover { week?: number; rolledAt?: string | null; errors?: string[] }
 
 const asObj = <T>(v: unknown): T | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as T) : null);
+
+/**
+ * Where a hand-run (or an automatic re-run) of a job goes: the same endpoint and body the scheduler uses.
+ * Null for anything the clock doesn't already run at least every two hours, and for jobs marked noRun.
+ */
+export function runTarget(job: string, now: number): { path: string; body: Record<string, string> } | null {
+  const def = HQ_JOBS.find((d) => d.job === job);
+  if (!def || !jobView(def, undefined, now).run) return null;
+  return { path: def.hook?.path ?? `/api/public/hooks/${def.job}`, body: def.hook?.body ?? {} };
+}
+
+/** Small stable id for an error (message + screen), so a flag keeps its key from one read to the next. */
+function errorId(message: string, route: string): string {
+  let h = 5381;
+  for (const ch of `${message}|${route}`) h = ((h << 5) + h + ch.charCodeAt(0)) >>> 0;
+  return h.toString(36);
+}
+
+export interface ErrorWatch { total: number; kinds: number; topRoute: string | null; flags: Array<Omit<HqFlag, "agent" | "kind">>; packs: HqPack[] }
+
+/**
+ * Error Watcher's rules over 8 days of app errors. The day's totals count the same rows Health lists
+ * (last seen within 24 hours). A flag is an error that started today and keeps happening, or an older
+ * one running far above its own week.
+ */
+export function errorWatch(rows: ErrorRow[], now: number): ErrorWatch {
+  const dayAgo = now - DAY_MS;
+  const groups = new Map<string, { message: string; route: string; day: number; week: number; first: number; last: number; stack: string; agent: string }>();
+  for (const r of rows) {
+    const k = `${r.message}\u0000${r.route}`;
+    const g = groups.get(k) ?? groups.set(k, { message: r.message, route: r.route, day: 0, week: 0, first: Infinity, last: 0, stack: "", agent: "" }).get(k)!;
+    const last = ms(r.last_seen);
+    const first = ms(r.first_seen ?? r.last_seen);
+    if (last >= dayAgo) g.day += r.count; else g.week += r.count;
+    if (Number.isFinite(first) && first < g.first) g.first = first;
+    if (Number.isFinite(last) && last > g.last) { g.last = last; if (r.stack) g.stack = r.stack; if (r.user_agent) g.agent = r.user_agent; }
+  }
+  const today = [...groups.values()].filter((g) => g.day > 0).sort((a, b) => b.day - a.day);
+  const byRoute = new Map<string, number>();
+  for (const g of today) byRoute.set(g.route, (byRoute.get(g.route) ?? 0) + g.day);
+  const top = [...byRoute].sort((a, b) => b[1] - a[1])[0];
+  const link: HqLink = { label: "App errors", to: "/admin/health", find: "App errors" };
+  const flags: ErrorWatch["flags"] = [];
+  for (const g of today) {
+    const where = g.route || "an unknown screen";
+    if (g.first >= dayAgo && g.day >= HQ_RULES.errorNewHits) {
+      flags.push({ key: `error-new:${errorId(g.message, g.route)}`, title: `New error on ${where}`, body: `${plural(g.day, "hit")} since it first appeared ${ago(now, g.first)} ago: ${g.message.slice(0, 120)}`, link });
+    } else if (g.first < dayAgo && g.day >= HQ_RULES.errorSpikeHits && g.day >= HQ_RULES.errorSpikeTimes * (g.week / 7)) {
+      flags.push({ key: `error-spike:${errorId(g.message, g.route)}`, title: `Error spiking on ${where}`, body: `${plural(g.day, "hit")} in the last day against ${(g.week / 7).toFixed(1)} a day over the week before: ${g.message.slice(0, 120)}`, link });
+    }
+  }
+  const packs = today.slice(0, 5).map((g) => ({
+    key: errorId(g.message, g.route),
+    title: `${g.message.slice(0, 60)} (${g.route || "unknown screen"})`,
+    text: [
+      "BB Sports app error: find the cause in the repo bbcory/ballsff and propose a fix.",
+      "",
+      `Error: ${g.message}`,
+      `Screen: ${g.route || "unknown"}`,
+      `Hits: ${g.day} in the last 24 hours, ${g.day + g.week} in the last 8 days`,
+      `First seen: ${Number.isFinite(g.first) ? new Date(g.first).toISOString() : "unknown"}`,
+      `Last seen: ${new Date(g.last).toISOString()}`,
+      `Device: ${g.agent || "not recorded"}`,
+      "",
+      "Stack:",
+      g.stack ? g.stack.slice(0, 1800) : "(none recorded)",
+      "",
+      "Start from the screen's route file, check what changed just before the first-seen time in docs/phone-session-changes.md, and say what you could not verify.",
+    ].join("\n"),
+  }));
+  return { total: today.reduce((n, g) => n + g.day, 0), kinds: today.length, topRoute: top ? top[0] : null, flags, packs };
+}
 
 /** Turn everything the HQ read into the state the 3D page draws. */
 export function buildHq(input: HqInput, now: number): HqState {
@@ -393,18 +505,21 @@ export function buildHq(input: HqInput, now: number): HqState {
   for (const row of rows.values()) {
     if (known.has(row.job)) continue;
     const pre = PREFIX_JOBS.find((p) => row.job.startsWith(p.prefix));
+    // A record nobody schedules and nothing has written for a week is a retired job, not a seat.
+    if (!pre && !(now - ms(row.last_run_at) < HQ_RULES.retiredMs)) continue;
     const def: JobDef = { job: row.job, agent: pre?.agent ?? "gm", label: pre ? `${pre.label} (${row.job.slice(pre.prefix.length)})` : `${row.job} (no seat yet)`, crons: [], recorded: true };
     push(def.agent, jobView(def, row, now));
   }
 
   const flagsOf = new Map<AgentId, HqFlag[]>();
-  const flag = (f: HqFlag) => { (flagsOf.get(f.agent) ?? flagsOf.set(f.agent, []).get(f.agent)!).push(f); };
+  const flag = (f: Omit<HqFlag, "kind"> & { kind?: HqFlag["kind"] }) => { (flagsOf.get(f.agent) ?? flagsOf.set(f.agent, []).get(f.agent)!).push({ kind: "flag", ...f }); };
 
-  // A stopped job is a flag on its agent (a failed one already turns the agent red).
+  // A failed run and a stopped job are both flags on their agent. A failure's key carries its run time, so the next failure is a new flag.
   for (const [agent, list] of jobsOf) {
     for (const v of list) {
-      if (v.state !== "late") continue;
-      flag({ key: `job-late:${v.job}`, agent, title: `${v.label} has stopped`, body: `Last finished ${ago(now, ms(v.lastRun))} ago. Its schedule says it should have run since.`, link: JOBS_LINK });
+      const run = v.run ? { run: v.job } : {};
+      if (v.state === "failed") flag({ key: `job-failed:${v.job}:${v.lastRun ?? ""}`, agent, kind: "failed", title: `${v.label} failed`, body: v.error ?? "The last run ended with an error.", link: JOBS_LINK, ...run });
+      else if (v.state === "late") flag({ key: `job-late:${v.job}`, agent, title: `${v.label} has stopped`, body: `Last finished ${ago(now, ms(v.lastRun))} ago. Its schedule says it should have run since.`, link: JOBS_LINK, ...run });
     }
   }
 
@@ -455,15 +570,16 @@ export function buildHq(input: HqInput, now: number): HqState {
     flag({ key: id, agent: "feed", title: live ? "Live scores are stale" : "An event feed stopped updating", body: live ? "Some live games haven't updated in over 5 minutes." : `${key.split(":").pop() ?? "A live feed"} returned nothing new for a few minutes; screens show the last good copy.`, link: { label: "Data sources", to: "/admin/health", find: "Data sources" } });
   }
 
-  // Error Watcher: what the Health screen lists under App errors.
+  // Error Watcher: the day's totals match Health → App errors; the flags are its own rules.
+  let packs: HqPack[] = [];
   if (input.errors) {
-    const total = input.errors.reduce((n, e) => n + e.count, 0);
-    const byRoute = new Map<string, number>();
-    for (const e of input.errors) byRoute.set(e.route, (byRoute.get(e.route) ?? 0) + e.count);
-    const top = [...byRoute].sort((a, b) => b[1] - a[1])[0];
-    lineOf.set("errors", total ? `${plural(total, "error")} in the last day${top ? `, most on ${top[0] || "an unknown screen"}` : ""}` : "No errors on anyone's screen in the last day");
-    statsOf.set("errors", [{ label: "Errors, 24 hours", value: String(total) }, { label: "Different errors", value: String(input.errors.length) }, ...(top ? [{ label: "Most on", value: top[0] || "unknown" }] : [])]);
-    if (total) busyOf.add("errors");
+    const w = errorWatch(input.errors, now);
+    packs = w.packs;
+    lineOf.set("errors", w.total ? `${plural(w.total, "error")} in the last day${w.topRoute !== null ? `, most on ${w.topRoute || "an unknown screen"}` : ""}` : "No errors on anyone's screen in the last day");
+    statsOf.set("errors", [{ label: "Errors, 24 hours", value: String(w.total) }, { label: "Different errors", value: String(w.kinds) }, ...(w.topRoute !== null ? [{ label: "Most on", value: w.topRoute || "unknown" }] : [])]);
+    if (w.total) busyOf.add("errors");
+    for (const f of w.flags) flag({ ...f, agent: "errors" });
+    lineOf.set("bug", packs.length ? `${plural(packs.length, "evidence pack")} ready to copy` : "No errors today, nothing to pack");
   }
 
   // Speed Scout and Cache Warmer: the Health screen's Speed rows.
@@ -510,52 +626,76 @@ export function buildHq(input: HqInput, now: number): HqState {
     }
   }
 
+  // Reports left by the nightly checks and by GitHub (agent_report:<agent>): they connect an agent that has no job of its own.
+  const reported = new Set<AgentId>();
+  for (const def of HQ_AGENTS) {
+    const rep = asObj<AgentReport>(settings[`agent_report:${def.id}`]);
+    if (!rep) continue;
+    reported.add(def.id);
+    if (typeof rep.line === "string" && !lineOf.has(def.id)) lineOf.set(def.id, rep.line.slice(0, 160));
+    const stats = Array.isArray(rep.stats) ? rep.stats.filter((s) => s && typeof s.label === "string" && typeof s.value === "string").slice(0, 3) : [];
+    if (stats.length) statsOf.set(def.id, [...(statsOf.get(def.id) ?? []), ...stats.map((s) => ({ label: s.label, value: s.value, ...(typeof s.at === "string" ? { at: s.at } : {}) }))]);
+    for (const f of Array.isArray(rep.flags) ? rep.flags.slice(0, 6) : []) {
+      if (f && typeof f.key === "string" && typeof f.title === "string") flag({ key: `report:${def.id}:${f.key}`, agent: def.id, title: f.title.slice(0, 120), body: String(f.body ?? "").slice(0, 240), ...(def.links[0] ? { link: def.links[0] } : {}) });
+    }
+    if (typeof rep.at === "string") {
+      if (now - ms(rep.at) < DAY_MS) busyOf.add(def.id);
+      events.push({ at: rep.at, agent: def.id, text: `reported: ${typeof rep.line === "string" ? rep.line.slice(0, 100) : "nightly check done"}` });
+    }
+  }
+
+  // What the HQ fixed on its own (site_settings agent_fixes): shown in the feed, never hidden.
+  const fixes = settings["agent_fixes"];
+  for (const f of Array.isArray(fixes) ? (fixes as Array<{ at?: unknown; agent?: unknown; text?: unknown }>).slice(0, 6) : []) {
+    const who = HQ_AGENTS.find((a) => a.id === f?.agent);
+    if (who && typeof f.at === "string" && typeof f.text === "string") events.push({ at: f.at, agent: who.id, text: f.text.slice(0, 140) });
+  }
+
+  // Flags the admin marked handled stop counting, until they clear or change.
+  const acks = asObj<Record<string, string>>(settings["agent_acks"]) ?? {};
   const allFlags: HqFlag[] = [];
   const agents: HqAgent[] = HQ_AGENTS.map((def) => {
     const jobs = jobsOf.get(def.id) ?? [];
-    const flags = flagsOf.get(def.id) ?? [];
+    const every = flagsOf.get(def.id) ?? [];
+    const flags = every.filter((f) => typeof acks[f.key] !== "string");
+    const handled = every.filter((f) => typeof acks[f.key] === "string").map((f) => ({ ...f, handledAt: acks[f.key]! }));
     allFlags.push(...flags);
-    const failed = jobs.filter((v) => v.state === "failed");
-    const late = jobs.filter((v) => v.state === "late");
     const running = jobs.filter((v) => v.state === "running");
     const tracked = jobs.filter((v) => v.state !== "norecord");
     const fine = tracked.filter((v) => v.state === "ok" || v.state === "running").length;
-    const state: AgentState = def.onCall ? "oncall" : failed.length ? "failed" : flags.length ? "flag" : def.pending ? "idle" : busyOf.has(def.id) ? "working" : "idle";
-    const jobLine = failed.length ? `${failed[0]!.label} failed` + (failed.length > 1 ? ` (and ${failed.length - 1} more)` : "")
-      : late.length ? `${late[0]!.label} has stopped`
-      : flags.length ? flags[0]!.title
-      : def.pending ? def.pending
+    const pending = def.pending && !reported.has(def.id) ? def.pending : undefined;
+    const state: AgentState = def.onCall ? "oncall" : flags.some((f) => f.kind === "failed") ? "failed" : flags.length ? "flag" : pending ? "idle" : busyOf.has(def.id) ? "working" : "idle";
+    const line = flags.length ? flags[0]!.title + (flags.length > 1 ? ` (and ${flags.length - 1} more)` : "")
+      : pending ? pending
       : lineOf.get(def.id) ?? (running.length ? `Running: ${running[0]!.label}` : tracked.length ? `${fine} of ${tracked.length} jobs on time` : "Nothing due");
     const stats = [...(statsOf.get(def.id) ?? [])];
     if (tracked.length && stats.length < 3) stats.push({ label: "Jobs on time", value: `${fine} of ${tracked.length}` });
-    return { id: def.id, name: def.name, what: def.what, state, line: jobLine, ...(def.pending ? { pending: def.pending } : {}), stats: stats.slice(0, 3), jobs, flags, links: def.links };
+    return { id: def.id, name: def.name, what: def.what, state, line, ...(pending ? { pending } : {}), stats: stats.slice(0, 3), jobs, flags, handled, links: def.links };
   });
 
   // The GM holds the inbox and the headline numbers.
   const gm = agents.find((a) => a.id === "gm")!;
-  const others = agents.filter((a) => a.id !== "gm");
   const working = agents.filter((a) => a.state === "working").length;
-  const failedAgents = agents.filter((a) => a.state === "failed").length;
   const all = agents.flatMap((a) => a.jobs);
   const tracked = all.filter((v) => v.state !== "norecord");
   const totals = {
     agents: agents.length,
     working,
-    flags: allFlags.length,
-    failed: failedAgents,
+    flags: allFlags.filter((f) => f.kind === "flag").length,
+    failed: agents.filter((a) => a.state === "failed").length,
+    needs: allFlags.length,
     jobsTracked: tracked.length,
     jobsOnTime: tracked.filter((v) => v.state === "ok" || v.state === "running").length,
     jobsNoRecord: all.length - tracked.length,
   };
-  const needs = allFlags.length + others.filter((a) => a.state === "failed").length;
-  if (gm.state !== "failed" && !(flagsOf.get("gm") ?? []).length) {
+  if (!gm.flags.length) {
     gm.state = "working";
-    gm.line = needs ? `${plural(needs, "thing")} need${needs === 1 ? "s" : ""} you` : "Nothing needs you right now";
+    gm.line = totals.needs ? `${plural(totals.needs, "thing")} need${totals.needs === 1 ? "s" : ""} you` : "Nothing needs you right now";
   }
-  gm.stats = [{ label: "Open flags", value: String(allFlags.length) }, { label: "Agents working", value: `${working} of ${agents.length}` }, { label: "Jobs on time", value: `${totals.jobsOnTime} of ${totals.jobsTracked}` }];
+  gm.stats = [{ label: "Need you", value: String(totals.needs) }, { label: "Agents working", value: `${working} of ${agents.length}` }, { label: "Jobs on time", value: `${totals.jobsOnTime} of ${totals.jobsTracked}` }];
 
   events.sort((a, b) => b.at.localeCompare(a.at));
-  return { at: new Date(now).toISOString(), agents, flags: allFlags, totals, events: events.slice(0, 12), gaps };
+  return { at: new Date(now).toISOString(), agents, flags: allFlags, totals, events: events.slice(0, 12), gaps, packs };
 }
 
 /**
@@ -566,9 +706,24 @@ export function hqLinkFor(state: HqState | null, to: unknown, find: unknown): Hq
   if (!state || typeof to !== "string") return null;
   const want = typeof find === "string" ? find : "";
   for (const a of state.agents) {
-    for (const l of [...a.links, ...a.flags.flatMap((f) => (f.link ? [f.link] : []))]) {
+    for (const l of [...a.links, ...[...a.flags, ...a.handled].flatMap((f) => (f.link ? [f.link] : []))]) {
       if (l.to === to && (l.find ?? "") === want) return l;
     }
   }
   return null;
+}
+
+/** True when `key` is a flag (open or handled) this state holds: the only keys "Mark handled" accepts. */
+export function hqFlagFor(state: HqState | null, key: unknown): HqFlag | null {
+  if (!state || typeof key !== "string") return null;
+  for (const a of state.agents) for (const f of [...a.flags, ...a.handled]) if (f.key === key) return f;
+  return null;
+}
+
+/** The handled list after marking or unmarking a flag, with entries older than 30 days dropped. */
+export function nextAcks(acks: Record<string, string>, key: string, on: boolean, now: number): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(acks)) if (typeof v === "string" && now - Date.parse(v) < 30 * DAY_MS && k !== key) out[k] = v;
+  if (on) out[key] = new Date(now).toISOString();
+  return out;
 }

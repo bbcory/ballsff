@@ -29,7 +29,12 @@ cardEl.addEventListener('click',e=>{
   const r=e.target.closest('[data-room]');if(r&&V){V.pickRoom(RM[r.dataset.room]);return}
   const g=e.target.closest('[data-ag]');if(g){select(g.dataset.ag,false,true);return}
   const go=e.target.closest('[data-go]');if(go){const l=cardLinks[+go.dataset.go];if(l)toApp({type:'hq:open',to:l.to,find:l.find||''});return}
-  if(e.target.closest('[data-more]')){cardAll=!cardAll;cardEl.dataset.k='';renderCard()}
+  if(e.target.closest('[data-more]')){cardAll=!cardAll;cardEl.dataset.k='';renderCard();return}
+  const ak=e.target.closest('[data-ack]');if(ak){ak.disabled=true;ak.textContent='Saving…';toApp({type:'hq:ack',key:ak.dataset.ack,on:ak.dataset.on==='1'});return}
+  const rn=e.target.closest('[data-run]');if(rn){rn.disabled=true;rn.textContent='Starting…';toApp({type:'hq:run',job:rn.dataset.run});return}
+  const pk=e.target.closest('[data-pack]');if(pk){const p=LIVE&&LIVE.packs[+pk.dataset.pack];if(!p)return;
+    const done=ok=>{pk.textContent=ok?'Copied. Paste it into a Claude chat':'Couldn’t copy on this device'};
+    try{navigator.clipboard.writeText(p.text).then(()=>done(true),()=>done(false))}catch(err){done(false)}}
 });
 /* ---- inside the app: a card shows what the agent really did, and links to the screen that fixes it ---- */
 let cardAll=false,cardLinks=[],toApp=()=>{};
@@ -48,15 +53,19 @@ function liveCard(a,X){
   const L=a.live,isGM=a===gm;
   const stats=L.stats.length?`<div class="kv">${L.stats.map(s=>`<span><b>${esc(s.value)}</b>${esc(s.label)}${s.at?' · '+tm(s.at):''}</span>`).join('')}</div>`:'';
   /* the GM holds everyone's flags; anyone else shows their own */
-  const inbox=isGM?[...LIVE.flags.map(f=>[f.agent,f.title,f.body]),...LIVE.agents.filter(x=>x.state==='failed'&&x.id!=='gm').map(x=>[x.id,x.line,'Open '+x.name+' for the error.'])]:[];
-  const fl=isGM?(inbox.length?`<div class="fl">${inbox.map(([id,ti,bo])=>`<button data-ag="${esc(id)}"><b>${esc(ti)}</b>${esc((byId[id]||gm).name)} · ${esc(bo)}</button>`).join('')}</div>`:'')
-    :(L.flags.length?`<div class="fl">${L.flags.map(f=>`<p><b>${esc(f.title)}</b>${esc(f.body)}</p>`).join('')}</div>`:'');
+  const inbox=isGM?LIVE.flags.filter(f=>f.agent!=='gm').map(f=>[f.agent,f.title,f.body]):[];
+  /* an open flag can be marked handled, and a stopped or failed job that is safe to repeat can be run again from here */
+  const own=L.flags.map(f=>`<p><b>${esc(f.title)}</b>${esc(f.body)}<span class="fa">${f.run?`<button data-run="${esc(f.run)}">Run it now</button>`:''}<button data-ack="${esc(f.key)}" data-on="1">Mark handled</button></span></p>`).join('')
+    +(L.handled||[]).map(f=>`<p class="hd"><b>Handled: ${esc(f.title)}</b><span class="fa"><button data-ack="${esc(f.key)}" data-on="0">Undo</button></span></p>`).join('');
+  const fl=(inbox.length?`<div class="fl">${inbox.map(([id,ti,bo])=>`<button data-ag="${esc(id)}"><b>${esc(ti)}</b>${esc((byId[id]||gm).name)} · ${esc(bo)}</button>`).join('')}</div>`:'')+(own?`<div class="fl">${own}</div>`:'');
+  /* Error Watcher and Bug Detective hand out the day's evidence packs */
+  const packs=(a.id==='errors'||a.id==='bug')&&LIVE.packs.length?`<div class="go">${LIVE.packs.slice(0,3).map((p,i)=>`<button class="more" data-pack="${i}">Copy evidence: ${esc(p.title.slice(0,44))}</button>`).join('')}</div>`:'';
   const js=[...L.jobs].sort((x,y)=>JOBW[x.state]-JOBW[y.state]||String(x.next||'9').localeCompare(String(y.next||'9'))),show=cardAll?js:js.slice(0,4);
   const jobs=js.length?`<ul class="jobs">${show.map(j=>`<li class="s-${j.state}"><i></i><span>${esc(j.label)}</span><em>${jobLine(j)}</em>${j.error?`<span class="er">${esc(j.error)}</span>`:''}</li>`).join('')}</ul>`:'';
   cardLinks=[];for(const l of[...L.links,...L.flags.map(f=>f.link).filter(Boolean)])if(!cardLinks.some(k=>k.to===l.to&&(k.find||'')===(l.find||'')))cardLinks.push(l);
   const go=cardLinks.map((l,i)=>`<button data-go="${i}">Open ${esc(l.label)}</button>`).join('')+(js.length>4?`<button class="more" data-more="1">${cardAll?'Show fewer jobs':'All '+js.length+' jobs'}</button>`:'');
   return`<div class="ch">${avatar(a,40)}<div class="who"><b>${esc(a.name)}</b><button class="rm" data-room="${a.room}">${esc(a.r.name)}</button></div><span class="chip"></span>${X}</div>`
-    +`<p class="role">${esc(L.what)}</p><p class="now"></p>${stats}${fl}${jobs}${go?`<div class="go">${go}</div>`:''}`;
+    +`<p class="role">${esc(L.what)}</p><p class="now"></p>${stats}${fl}${packs}${jobs}${go?`<div class="go">${go}</div>`:''}`;
 }
 let relT=0;
 function renderCard(){
@@ -88,7 +97,7 @@ function renderRoster(){
     el.querySelector('.bar i').style.width=(a.state==='work'||a===gm?Math.min(100,a.prog*100):100)+'%';el.classList.toggle('isflag',cls==='flag');
   }
   if(APP){
-    const t=LIVE&&LIVE.totals;$('#nWork').textContent=t?t.working:'–';$('#nDone').textContent=t?t.jobsOnTime+'/'+t.jobsTracked:'–';$('#nFlag').textContent=t?t.flags+t.failed:'–';
+    const t=LIVE&&LIVE.totals;$('#nWork').textContent=t?t.working:'–';$('#nDone').textContent=t?t.jobsOnTime+'/'+t.jobsTracked:'–';$('#nFlag').textContent=t?t.needs:'–';
     const st=$('#stale'),msg=STALE?(LIVE?'Can’t reach the server. Showing the last copy from '+rel(LIVE.at)+'.':'Can’t reach the server yet. Trying again.'):LIVE&&LIVE.gaps.length?'Couldn’t read: '+LIVE.gaps.join(', ')+'.':'';
     if(st.dataset.m!==msg){st.dataset.m=msg;st.hidden=!msg;st.firstChild.textContent=msg;measure()}
   }else{$('#nWork').textContent=working;$('#nDone').textContent=done;$('#nFlag').textContent=flags}
@@ -134,7 +143,8 @@ if('ResizeObserver'in window){const ro=new ResizeObserver(measure);ro.observe($(
 
 /* inside the app: everyone waits at the desk for real data, and the page talks to the screen that frames it.
    It hears "hq:state" (the latest real state, plus how much room the phone's notch and home bar need) and says
-   "hq:ready" once, "hq:open" when a card's Open button is tapped and "hq:back" for the back arrow. Nothing else crosses. */
+   "hq:ready" once, "hq:open" when a card's Open button is tapped, "hq:back" for the back arrow, "hq:ack" to mark a flag handled
+   and "hq:run" to run a job again. The screen checks every one of them against the state it sent. Nothing else crosses. */
 if(APP){
   $('#load').textContent='Opening the front office…';$('#nDone').nextSibling.textContent='jobs ok';
   for(const a of AG)if(a!==gm)liveDesk(a);gm.dur=12;gm.task='';
@@ -145,7 +155,8 @@ if(APP){
       if(e.source!==up||e.origin!==ORI)return;const m=e.data;if(!m||m.type!=='hq:state')return;
       if(m.frame){const s=document.documentElement.style;s.setProperty('--st',(+m.frame.top||0)+'px');s.setProperty('--sb',(+m.frame.bottom||0)+'px')}
       STALE=!!m.stale;
-      if(m.state&&typeof m.state.at==='string'&&Array.isArray(m.state.agents)&&m.state.totals&&(!LIVE||m.state.at!==LIVE.at)){try{applyLive(m.state)}catch(err){console.error(err)}}
+      if(typeof m.note==='string'&&m.note){tickEl.textContent=m.note;tickEl.parentNode.classList.remove('flag')}   // what a tap just did ("Draft clock: ran")
+      if(m.state&&typeof m.state.at==='string'&&Array.isArray(m.state.agents)&&m.state.totals&&(!LIVE||m.state.at!==LIVE.at||m.fresh)){try{applyLive(m.state)}catch(err){console.error(err)}cardEl.dataset.k=''}
       renderRoster();measure();
     });
     $('#bBack').hidden=false;$('#bBack').onclick=()=>toApp({type:'hq:back'});

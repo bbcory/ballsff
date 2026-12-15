@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 
 // The 3D page and its library live outside src (scripts/agent-hq) so the stylesheet build never reads them.
 import threeUrl from "../../../scripts/agent-hq/vendor/three-r128.min.js?url";
-import { hqLinkFor, type HqLink, type HqState } from "@/lib/agent-hq";
+import { hqFlagFor, hqLinkFor, type HqLink, type HqState } from "@/lib/agent-hq";
 import { APP_FONT_FACES, fontFaceCss } from "@/lib/app-fonts";
 
 /** The 3D page with the two things only the app knows filled in: where its library file is, and the app's own fonts. */
@@ -16,16 +16,22 @@ function fillPage(html: string): string {
 /**
  * The Agent HQ's 3D view, full screen. The view itself is a self-contained page (scripts/agent-hq/built/page.html,
  * built by scripts/agent-hq/build.mjs) shown in a frame, so none of its code is in the app's own bundles. This component only
- * hands it the latest state and listens for the two things it may ask for: go back, or open one of the
- * Site Admin links it was given. It never fetches anything and the page never touches the database.
+ * hands it the latest state and listens for the four things it may ask for: go back, open one of the
+ * Site Admin links it was given, mark one of its own flags handled, or run again a job one of its own flags
+ * is about. Each ask is checked against the state it was sent. It never fetches anything and the page never
+ * touches the database.
  */
-export function AgentHqFrame({ state, stale, onBack, onOpen }: {
+export function AgentHqFrame({ state, stale, note, onBack, onOpen, onAck, onRun }: {
   /** Latest state (null until the first read lands). */
   state: HqState | null;
   /** The last refresh failed: the page keeps its last copy and says so. */
   stale: boolean;
+  /** One line about what a tap just did ("Draft clock: ran"), shown in the page's ticker. */
+  note?: string | undefined;
   onBack: () => void;
   onOpen: (link: HqLink) => void;
+  onAck: (key: string, on: boolean) => void;
+  onRun: (job: string) => void;
 }) {
   // The page's text is its own lazy file: it downloads only when this screen opens.
   const [page, setPage] = useState<string | null>(null);
@@ -40,19 +46,27 @@ export function AgentHqFrame({ state, stale, onBack, onOpen }: {
   const probe = useRef<HTMLDivElement>(null);
   const [listening, setListening] = useState(false);
   // Latest props for the message handler, which is attached once.
-  const live = useRef({ state, onBack, onOpen });
-  live.current = { state, onBack, onOpen };
+  const live = useRef({ state, onBack, onOpen, onAck, onRun });
+  live.current = { state, onBack, onOpen, onAck, onRun };
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (!frame.current || e.source !== frame.current.contentWindow || e.origin !== window.location.origin) return;
-      const m = e.data as { type?: unknown; to?: unknown; find?: unknown } | null;
+      const m = e.data as { type?: unknown; to?: unknown; find?: unknown; key?: unknown; on?: unknown; job?: unknown } | null;
       if (!m || typeof m !== "object") return;
       if (m.type === "hq:ready") setListening(true);
       else if (m.type === "hq:back") live.current.onBack();
       else if (m.type === "hq:open") {
         const link = hqLinkFor(live.current.state, m.to, m.find);
         if (link) live.current.onOpen(link);
+      } else if (m.type === "hq:ack") {
+        const flag = hqFlagFor(live.current.state, m.key);
+        if (flag) live.current.onAck(flag.key, m.on === true);
+      } else if (m.type === "hq:run") {
+        // Only a job that one of this state's own open flags says may be run again.
+        const s = live.current.state;
+        const job = typeof m.job === "string" && s?.flags.some((f) => f.run === m.job) ? m.job : null;
+        if (job) live.current.onRun(job);
       }
     };
     window.addEventListener("message", onMessage);
@@ -64,10 +78,10 @@ export function AgentHqFrame({ state, stale, onBack, onOpen }: {
     // How much room the phone's notch and home bar need, in pixels (the frame can't read the app's own spacing).
     const pad = probe.current ? getComputedStyle(probe.current) : null;
     frame.current?.contentWindow?.postMessage(
-      { type: "hq:state", state, stale, frame: { top: pad ? parseFloat(pad.paddingTop) || 0 : 0, bottom: pad ? parseFloat(pad.paddingBottom) || 0 : 0 } },
+      { type: "hq:state", state, stale, note: note ?? "", fresh: true, frame: { top: pad ? parseFloat(pad.paddingTop) || 0 : 0, bottom: pad ? parseFloat(pad.paddingBottom) || 0 : 0 } },
       window.location.origin,
     );
-  }, [listening, state, stale]);
+  }, [listening, state, stale, note]);
 
   // If the page never answers (blocked, or the phone can't run it), say so instead of leaving a blank screen.
   const [slow, setSlow] = useState(false);

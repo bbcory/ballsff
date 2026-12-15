@@ -1,12 +1,13 @@
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useMemo, useState } from "react";
 
 import { AdminShell } from "@/components/admin/admin-shell";
 import { AgentHqFrame } from "@/components/admin/agent-hq-frame";
 import { setAdminIntent } from "@/lib/admin-intent";
 import { buildHq } from "@/lib/agent-hq";
-import { agentHqQuery } from "@/lib/agent-hq.functions";
+import { ackAgentFlag, agentHqQuery, runAgentJob } from "@/lib/agent-hq.functions";
 import { useAuth } from "@/lib/auth";
 import { smartBack } from "@/lib/nav-history";
 import { speedReport } from "@/lib/perf.functions";
@@ -25,13 +26,19 @@ function AgentHqPage() {
 }
 
 /**
- * Agent HQ: the app's background work as a live 3D front office. Read-only. This screen fetches, the rules
+ * Agent HQ: the app's background work as a live 3D front office. Two things can be done from it, both by the
+ * site admin's own tap: mark a flag handled, and run a frequent job again under its lease. This screen fetches, the rules
  * are pure (lib/agent-hq.ts) and the drawing is a framed page (components/admin/agent-hq-frame.tsx).
  * It asks the server every 30 seconds while it is open and visible, and nothing when it is not.
  */
 function AgentHq() {
   const router = useRouter();
   const navigate = useNavigate();
+  const qc = useQueryClient();
+  const ack = useServerFn(ackAgentFlag);
+  const run = useServerFn(runAgentJob);
+  const [note, setNote] = useState("");
+  const refresh = () => void qc.invalidateQueries({ queryKey: agentHqQuery.queryKey });
   const hq = useQuery({ ...agentHqQuery, refetchInterval: 30_000 });
   // The Health screen's Speed panel, shared with it. It is a heavy read, so it is asked for rarely.
   const speed = useQuery({ queryKey: ["admin", "speed"], queryFn: () => speedReport(), staleTime: 5 * 60_000, refetchInterval: 5 * 60_000 });
@@ -49,6 +56,14 @@ function AgentHq() {
     <AgentHqFrame
       state={state}
       stale={hq.isError}
+      note={note}
+      onAck={(key, on) => {
+        void ack({ data: { key, on } }).then(() => setNote(on ? "Marked handled." : "Back in the open flags."), (e: unknown) => setNote(e instanceof Error ? e.message : "Couldn't save that.")).finally(refresh);
+      }}
+      onRun={(job) => {
+        setNote("Starting the job…");
+        void run({ data: { job } }).then((r) => setNote(`Run now: ${r.text}.`), (e: unknown) => setNote(e instanceof Error ? e.message : "Couldn't start the job.")).finally(refresh);
+      }}
       onBack={() => smartBack(router, () => void navigate({ to: "/admin/health" }))}
       onOpen={(link) => {
         // Health scrolls to and outlines the section the flag is about (the same hand-off admin search uses).

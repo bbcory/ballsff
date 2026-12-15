@@ -246,7 +246,7 @@ function drawJumbo(){
   g.fillStyle=fl?'#3a0a07':'#060607';g.fillRect(0,0,W,H);
   g.fillStyle=GOLD;g.fillRect(0,58,W,3);g.font='50px '+FD;g.textBaseline='middle';g.textAlign='left';g.fillText('BB SPORTS HQ',18,32);
   g.textAlign='right';g.font='600 21px '+FB;if(fl){g.fillStyle='#ff6b5e';g.fillText('PROBLEM FOUND',W-18,32)}else{g.fillStyle='#a39f93';g.font='600 14px '+FB;g.fillText('ON THE FIELD',W-18,17);g.fillStyle=GOLD2;g.font='600 '+(V_jumbo.field.length>22?16:21)+'px '+FB;g.fillText(V_jumbo.field.toUpperCase(),W-18,40)}
-  const T=LIVE&&LIVE.totals,cols=APP?[[T?T.working:'–','WORKING','#5ccb9b'],[T?T.jobsOnTime:'–','JOBS ON TIME','#f3f0e8'],[T?T.flags+T.failed:'–','NEED YOU','#ff6b5e']]
+  const T=LIVE&&LIVE.totals,cols=APP?[[T?T.working:'–','WORKING','#5ccb9b'],[T?T.jobsOnTime:'–','JOBS ON TIME','#f3f0e8'],[T?T.needs:'–','NEED YOU','#ff6b5e']]
     :[[AG.filter(a=>status(a)[1]==='work').length,'WORKING','#5ccb9b'],[done,'TASKS DONE','#f3f0e8'],[flags,'FLAGS','#ff6b5e']];
   cols.forEach(([n,l,c],i)=>{const x=W/6+i*W/3;g.textAlign='center';g.fillStyle=c;g.font='128px '+FD;g.fillText(n,x,134);g.fillStyle='#a39f93';g.font='600 21px '+FB;g.fillText(l,x,200)});
   g.fillStyle='#15161a';g.fillRect(0,222,W,50);g.fillStyle=GOLD;g.fillRect(0,222,W,2);

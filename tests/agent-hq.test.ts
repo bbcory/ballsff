@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { CRON_ALIASES, HQ_AGENTS, HQ_JOBS, HQ_RULES, allowedSilenceMs, buildHq, hqLinkFor, jobView, nextFire, parseCron, prevFire, type HqInput, type JobDef, type JobRunRow } from "../src/lib/agent-hq";
+import { CRON_ALIASES, HQ_AGENTS, HQ_JOBS, HQ_RULES, allowedSilenceMs, buildHq, errorWatch, hqFlagFor, hqLinkFor, jobView, nextAcks, runTarget, nextFire, parseCron, prevFire, type HqInput, type JobDef, type JobRunRow } from "../src/lib/agent-hq";
 import { EXPECTED_JOBS } from "../src/lib/health-alerts";
 
 const MIN = 60_000;
@@ -245,7 +245,8 @@ describe("agent hq: the whole office", () => {
   });
 
   it("counts app errors like the Health screen and names the worst screen", () => {
-    const s = buildHq(healthy({ errors: [{ message: "a", route: "/roster", count: 4, last_seen: iso(NOW) }, { message: "b", route: "/matchup", count: 9, last_seen: iso(NOW) }, { message: "c", route: "/roster", count: 1, last_seen: iso(NOW) }] }), NOW);
+    const old = iso(NOW - 5 * 24 * HOUR);
+    const s = buildHq(healthy({ errors: [{ message: "a", route: "/roster", count: 4, last_seen: iso(NOW), first_seen: old }, { message: "b", route: "/matchup", count: 9, last_seen: iso(NOW), first_seen: old }, { message: "c", route: "/roster", count: 1, last_seen: iso(NOW), first_seen: old }, { message: "d", route: "/trades", count: 50, last_seen: iso(NOW - 3 * 24 * HOUR), first_seen: old }] }), NOW);
     expect(agent(s, "errors").line).toBe("14 errors in the last day, most on /matchup");
     expect(agent(s, "errors").stats[0]).toEqual({ label: "Errors, 24 hours", value: "14" });
     expect(agent(s, "errors").state).toBe("working");
@@ -316,5 +317,139 @@ describe("agent hq: what the 3D page may open", () => {
     expect(hqLinkFor(s, "/admin/health", "Something else")).toBeNull();
     expect(hqLinkFor(s, { to: "/admin/health" }, "")).toBeNull();
     expect(hqLinkFor(null, "/admin/health", "")).toBeNull();
+  });
+});
+
+describe("agent hq: error rules", () => {
+  const row = (message: string, route: string, count: number, hoursAgo: number, firstHoursAgo: number) => ({ message, route, count, last_seen: iso(NOW - hoursAgo * HOUR), first_seen: iso(NOW - firstHoursAgo * HOUR), stack: "at x (app.js:1)", user_agent: "iPhone" });
+
+  it("flags an error that started today once it keeps happening", () => {
+    expect(errorWatch([row("boom", "/dynasty", 2, 1, 5)], NOW).flags).toEqual([]);
+    const w = errorWatch([row("boom", "/dynasty", 4, 1, 5)], NOW);
+    expect(w.flags).toHaveLength(1);
+    expect(w.flags[0]).toMatchObject({ title: "New error on /dynasty" });
+    expect(w.flags[0]!.key.startsWith("error-new:")).toBe(true);
+    expect(w.flags[0]!.body).toContain("4 hits");
+  });
+
+  it("flags an older error only when it runs far above its own week", () => {
+    const steady = [row("slow", "/roster", 12, 2, 200), row("slow", "/roster", 70, 60, 200)]; // 10 a day before
+    expect(errorWatch(steady, NOW).flags).toEqual([]);
+    const spike = [row("slow", "/roster", 12, 2, 200), row("slow", "/roster", 7, 60, 200)]; // 1 a day before
+    expect(errorWatch(spike, NOW).flags[0]).toMatchObject({ title: "Error spiking on /roster" });
+    expect(errorWatch([row("slow", "/roster", 9, 2, 200)], NOW).flags).toEqual([]); // under ten hits
+  });
+
+  it("counts the day the way Health does and builds an evidence pack per top error", () => {
+    const w = errorWatch([row("boom", "/dynasty", 4, 1, 5), row("old", "/roster", 30, 100, 150)], NOW);
+    expect(w).toMatchObject({ total: 4, kinds: 1, topRoute: "/dynasty" });
+    expect(w.packs).toHaveLength(1);
+    expect(w.packs[0]!.text).toContain("Error: boom");
+    expect(w.packs[0]!.text).toContain("Screen: /dynasty");
+    expect(w.packs[0]!.text).toContain("Hits: 4 in the last 24 hours");
+    expect(w.packs[0]!.text).toContain("at x (app.js:1)");
+  });
+
+  it("puts the flag on Error Watcher and the packs on the state", () => {
+    const s = buildHq(healthy({ errors: [row("boom", "/dynasty", 4, 1, 5)] }), NOW);
+    expect(agent(s, "errors").state).toBe("flag");
+    expect(s.packs).toHaveLength(1);
+  });
+});
+
+describe("agent hq: handled flags, hand runs and reports", () => {
+  const failing = () => healthyRows().map((r) => (r.job === "espn-sweep" ? { ...r, last_result: "ESPN said no" } : r));
+
+  it("treats a failed run as a flag that can be marked handled", () => {
+    const s = buildHq(healthy({ jobs: failing() }), NOW);
+    const f = agent(s, "stat").flags[0]!;
+    expect(f).toMatchObject({ kind: "failed", title: "ESPN moves into the linked league failed", body: "ESPN said no", run: "espn-sweep" });
+    expect(s.totals).toMatchObject({ needs: 1, failed: 1, flags: 0 });
+    const acked = buildHq(healthy({ jobs: failing(), settings: { agent_acks: { [f.key]: iso(NOW - MIN) } } }), NOW);
+    expect(agent(acked, "stat").state).toBe("working");
+    expect(agent(acked, "stat").handled).toHaveLength(1);
+    expect(acked.totals.needs).toBe(0);
+    expect(agent(acked, "gm").line).toBe("Nothing needs you right now");
+  });
+
+  it("flags the next failure again after an earlier one was handled", () => {
+    const first = agent(buildHq(healthy({ jobs: failing() }), NOW), "stat").flags[0]!;
+    const later = failing().map((r) => (r.job === "espn-sweep" ? { ...r, last_run_at: iso(NOW - 30_000) } : r));
+    const s = buildHq(healthy({ jobs: later, settings: { agent_acks: { [first.key]: iso(NOW - HOUR) } } }), NOW);
+    expect(agent(s, "stat").state).toBe("failed");
+  });
+
+  it("only accepts keys of flags it is holding, and keeps the handled list small", () => {
+    const s = buildHq(healthy({ jobs: failing() }), NOW);
+    expect(hqFlagFor(s, agent(s, "stat").flags[0]!.key)?.agent).toBe("stat");
+    expect(hqFlagFor(s, "made-up")).toBeNull();
+    expect(hqFlagFor(s, 42)).toBeNull();
+    const next = nextAcks({ old: iso(NOW - 40 * 24 * HOUR), keep: iso(NOW - HOUR), drop: iso(NOW - HOUR) }, "new", true, NOW);
+    expect(Object.keys(next).sort()).toEqual(["drop", "keep", "new"]);
+    expect(Object.keys(nextAcks(next, "drop", false, NOW)).sort()).toEqual(["keep", "new"]);
+  });
+
+  it("lets only frequent, harmless jobs be run by hand, through the scheduler's own endpoint", () => {
+    expect(runTarget("espn-sweep", NOW)).toEqual({ path: "/api/public/hooks/espn-sweep", body: {} });
+    expect(runTarget("nfl-week-touchup", NOW)).toEqual({ path: "/api/public/hooks/nfl-week-rollover", body: { mode: "touchup" } });
+    for (const job of ["cleanup-nightly", "waiver-digest", "error-digest", "refresh-pff-nfl", "lab-alerts", "projection-watch", "refresh-standings", "weekly-rankings", "nope"]) expect(runTarget(job, NOW)).toBeNull();
+  });
+
+  it("connects an agent once its report exists, and carries the report's flags", () => {
+    const s = buildHq(healthy({ settings: { "agent_report:sec": { at: iso(NOW - 2 * HOUR), line: "No new admin or creator grants", stats: [{ label: "New grants", value: "0" }], flags: [] }, "agent_report:release": { at: iso(NOW - HOUR), line: "Last push failed CI", flags: [{ key: "ci:abc", title: "CI failed on main", body: "Tests failed on abc1234." }] } } }), NOW);
+    expect(agent(s, "sec").pending).toBeUndefined();
+    expect(agent(s, "sec").line).toBe("No new admin or creator grants");
+    expect(agent(s, "sec").state).toBe("working");
+    expect(agent(s, "release").state).toBe("flag");
+    expect(agent(s, "release").flags[0]).toMatchObject({ key: "report:release:ci:abc", title: "CI failed on main" });
+  });
+});
+
+describe("agent hq: the live rows of Dec 15, 2026", () => {
+  // A cut of the real run records at 4:29 PM UTC that day, with the cases that are easy to misjudge.
+  const at0 = at("2026-12-15T16:29:19Z");
+  const live: JobRunRow[] = [
+    run("refresh-live", at("2026-12-15T16:14:46Z")),             // quiet between games: 14 minutes is normal
+    run("projection-watch", at("2026-12-14T23:37:12Z")),          // never runs on Tuesdays
+    run("waiver-digest", at("2026-12-09T01:41:04Z")),             // Wednesdays only
+    run("refresh-pff-nfl", at("2026-12-15T12:50:11Z")),           // its Tuesday window closed at 12:50
+    run("refresh-events", at("2026-12-15T16:28:43Z"), { locked_until: "2026-12-15T16:29:55Z" }),
+    run("cleanup-nightly", at("2026-12-15T09:17:58Z")),
+    run("market-roster-mlb", at("2026-12-15T06:52:50Z"), { last_result: "Memory limit exceeded before EOF." }),
+    run("sync-espn-hoops", at("2026-10-21T10:14:20Z")),           // retired jobs still have a row
+    run("correct-current-fantasy-stats", at("2026-11-01T23:07:48Z")),
+  ];
+  const s = buildHq(healthy({
+    jobs: live,
+    settings: {
+      scoring_check: { week: 14, checkedAt: "2026-12-15T09:17:53.046Z", compared: 10, diffs: Array.from({ length: 9 }, (_, i) => ({ teamName: `Team ${i}` })) },
+      projection_check: { week: 15, checkedAt: "2026-12-15T09:17:51.891Z", compared: 374, total: 0 },
+      health_alerts_sent: { "job-silent:nfl-week-rollover": "2026-12-15T06:35:12.601Z", "live-stale": "2026-11-29T17:35:46.112Z", "event-feeds-stale:GOLF": "2026-11-22T16:10:42.199Z" },
+    },
+    errors: [{ message: "TypeError: n.getQueryData(gt.queryKey) is not a function", route: "/dynasty", count: 4, last_seen: "2026-12-15T02:47:50Z", first_seen: "2026-12-15T02:24:34Z" }],
+    lockedOut: [{ created_at: "2026-11-14T04:43:42Z" }],
+    lastNoteAt: "2026-10-30T11:19:52Z",
+  }), at0);
+  const state = (job: string) => s.agents.flatMap((a) => a.jobs).find((v) => v.job === job)?.state;
+
+  it("calls none of the quiet jobs stopped", () => {
+    for (const job of ["refresh-live", "projection-watch", "waiver-digest", "refresh-pff-nfl", "cleanup-nightly"]) expect(state(job)).toBe("ok");
+    expect(state("refresh-events")).toBe("running");
+  });
+
+  it("hides retired jobs and keeps the real failure", () => {
+    expect(state("sync-espn-hoops")).toBeUndefined();
+    expect(state("correct-current-fantasy-stats")).toBeUndefined();
+    expect(agent(s, "cache").state).toBe("failed");
+    expect(agent(s, "cache").flags[0]).toMatchObject({ title: "Roster % from ESPN (mlb) failed", body: "Memory limit exceeded before EOF." });
+  });
+
+  it("raises what was really open that afternoon and nothing else", () => {
+    expect(agent(s, "stat").flags.map((f) => f.title)).toEqual(["Week 14 scores don't match ESPN"]);
+    expect(agent(s, "feedback").flags[0]).toMatchObject({ key: "locked-out", body: "Open for 31 days." });
+    expect(agent(s, "errors").flags[0]).toMatchObject({ title: "New error on /dynasty" });
+    expect(agent(s, "feed").flags).toEqual([]);
+    expect(agent(s, "commish").flags).toEqual([]);
+    expect(agent(s, "race").line).toBe("Week 15: all 374 projections match");
   });
 });

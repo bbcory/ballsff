@@ -243,9 +243,8 @@ function applyLive(S){
     const a=byId[L.id];if(!a)continue;const P=a.live;a.live=L;a.name=L.name;a.role=L.what;
     const sp=L.id==='speed'&&L.stats.find(s=>s.label==='Slowest, typical');if(L.id==='speed')a.clock=sp?sp.value.split(' ').pop():'';
     if(a===gm){if(!a.busy)a.task=L.line;continue}
-    const news=[];   // new problems: the agent runs each one to the GM (a failed run is already in the feed)
-    for(const f of L.flags){open.add(f.key);if(!seenFlags.has(f.key)){seenFlags.set(f.key,[a,f.title]);news.push(f.title);log(a,'flag','flagged: '+f.title)}}
-    if(L.state==='failed'){const k='failed:'+L.id;open.add(k);if(!seenFlags.has(k)){seenFlags.set(k,[a,L.line]);news.push(L.line)}}
+    const news=[];   // new problems (a failed run is one too): the agent runs each to the GM; a failed run is already in the feed
+    for(const f of L.flags){open.add(f.key);if(!seenFlags.has(f.key)){seenFlags.set(f.key,[a,f.title]);news.push(f.title);if(f.kind!=='failed')log(a,'flag','flagged: '+f.title)}}
     for(const text of news){if(a.todo.length<3)a.todo.unshift({why:'flag',text,wait});wait+=2.4}
     for(const j of L.jobs){
       const p=P&&P.jobs.find(x=>x.job===j.job),moved=j.lastRun&&(p?p.lastRun!==j.lastRun:now-Date.parse(j.lastRun)<90000);
@@ -326,7 +325,7 @@ function update(dt){
 }
 function status(a){
   if(APP){
-    if(a===gm)return a.busy?['Reading a report','rpt']:LIVE&&LIVE.totals.flags+LIVE.totals.failed?['Flags open','flag']:['Running the office','work'];
+    if(a===gm)return a.busy?['Reading a report','rpt']:LIVE&&LIVE.totals.needs?['Flags open','flag']:['Running the office','work'];
     if(a.state==='work'||a.state==='oncall'){const L=a.live;
       return!L?['Connecting','']:L.state==='failed'?['Job failed','flag']:L.state==='flag'?['Flag open','flag']:L.state==='oncall'?['On call','']:L.pending?['Not connected','']:L.state==='idle'?['Nothing due','']:['Working','work']}
   }
