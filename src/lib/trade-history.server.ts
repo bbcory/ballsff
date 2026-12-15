@@ -69,7 +69,7 @@ async function byeWeeks(season: number) {
  * grades match the points the league actually played with; the preset column
  * is only the fallback when a row has no stat line.
  */
-export async function loadFacts(ids: string[], season: number, cols: { pts: PtsCol; proj: ProjCol }, scoring?: import("./league-settings").ScoringRules, opts: { leagueId?: string | undefined; requireStat?: boolean | undefined } = {}) {
+export async function loadFacts(ids: string[], season: number, cols: { pts: PtsCol; proj: ProjCol }, scoring?: import("./league-settings").ScoringRules, opts: { leagueId?: string | undefined; requireStat?: boolean | undefined; statAllWeeks?: boolean | undefined } = {}) {
   const db = await admin();
   const facts = new Map<string, RetroPlayerFacts>();
   if (!ids.length) return facts;
@@ -144,7 +144,11 @@ export async function loadFacts(ids: string[], season: number, cols: { pts: PtsC
       const wk = Number(r["week"]);
       // Race to the 1.01 rule (rookie-order recordedStat): a row with no stat in it means he didn't play.
       const line = r["stats_json"] as unknown as Record<string, unknown> | null | undefined;
-      if (opts.requireStat && f.position !== "DEF" && line && typeof line === "object" && statRuleApplies(season, wk) && !recordedStat(line)) {
+      // statAllWeeks (race-rule.server.ts): the same rule for every week, not just from STAT_RULE_FROM on. An old
+      // row with no stat line at all counts as played only if it scored something.
+      const statWeek = statRuleApplies(season, wk) || Boolean(opts.statAllWeeks);
+      const noLine = !line || typeof line !== "object";
+      if (opts.requireStat && f.position !== "DEF" && statWeek && (noLine ? Boolean(opts.statAllWeeks) && !Number(r[cols.pts] ?? 0) : !recordedStat(line))) {
         delete f.pts[wk];
         continue;
       }

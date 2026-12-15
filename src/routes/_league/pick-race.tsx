@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
 
 import { PickRace } from "@/components/dynasty/pick-race";
@@ -9,6 +9,8 @@ import { useActiveLeague } from "@/lib/active-league";
 import { isDailySport } from "@/lib/fantasy-sports";
 import { useAuth } from "@/lib/auth";
 import { pickRaceQuery } from "@/lib/dynasty-queries";
+import { getRaceRule, setRaceRule } from "@/lib/dynasty.functions";
+import { askConfirm } from "@/components/confirm-host";
 import { getSeasonReveal } from "@/lib/season-reveal.functions";
 import type { RevealData } from "@/lib/season-reveal";
 
@@ -34,6 +36,7 @@ function PickRacePage() {
       {activeLeague?.isDynasty && football ? (
         <>
           <PickRace leagueId={activeLeagueId} myTeamId={activeLeague?.myTeamId ?? null} />
+          <RaceRuleSwitch />
           <RevealButton leagueId={activeLeagueId} />
         </>
       ) : (
@@ -79,5 +82,48 @@ function RevealButton({ leagueId }: { leagueId: string | null }) {
         </Suspense>
       ) : null}
     </>
+  );
+}
+
+/**
+ * Site admin only: the "recorded a stat" rule for weeks before 14 (race-rule.server.ts). "Only me" shows Cory
+ * the race with the rule on every week while everyone else, the reveal and the draft order keep the old one.
+ */
+function RaceRuleSwitch() {
+  const { isSiteAdmin } = useAuth();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["race-rule"], queryFn: () => getRaceRule(), enabled: isSiteAdmin, staleTime: 30_000 });
+  const [saving, setSaving] = useState(false);
+  if (!isSiteAdmin || !q.data) return null;
+  const mode = q.data.mode;
+  const pick = async (m: "off" | "admin" | "everyone") => {
+    if (m === mode || saving) return;
+    if (m === "everyone" && !(await askConfirm({ title: "Use the new rule for everyone?", description: "Every week is re-added with the new rule. Totals, the 1.01 order, the draft order and the reveal can change for the whole league.", confirmLabel: "Use for everyone" }))) return;
+    setSaving(true);
+    try {
+      await setRaceRule({ data: { mode: m } });
+      await q.refetch();
+      await qc.invalidateQueries({ queryKey: ["engine", "pick-race"] });
+    } finally { setSaving(false); }
+  };
+  const opts: { m: "off" | "admin" | "everyone"; label: string }[] = [
+    { m: "off", label: "Old rule" }, { m: "admin", label: "Only me" }, { m: "everyone", label: "Everyone" },
+  ];
+  return (
+    <section className="rounded-2xl border border-warning/40 bg-card px-3 py-3">
+      <p className="text-xs font-bold">Admin: players who didn't play, every week</p>
+      <p className="mt-1 text-[11px] text-muted-foreground">
+        Weeks before 14 counted a player with an empty stat line (on IR, inactive) as playing 0. With the new rule they never fill a spot, in any week; the spot gets a waiver-level player instead.
+        {" "}<span className="font-semibold text-foreground">Only me</span> lets you see the new totals first (the first load takes about a minute). <span className="font-semibold text-foreground">Everyone</span> changes the race, the draft order and the reveal for the whole league.
+      </p>
+      <div className="mt-2 grid grid-cols-3 gap-1.5">
+        {opts.map((o) => (
+          <button key={o.m} type="button" disabled={saving} onClick={() => void pick(o.m)}
+            className={`rounded-lg border px-2 py-2 text-xs font-bold ${mode === o.m ? "border-dynasty bg-dynasty/15 text-dynasty" : "border-border text-muted-foreground"}`}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }

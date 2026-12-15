@@ -33,7 +33,7 @@ export interface RookieBases {
   /** Per team: each finished week's best possible lineup (Race to the 1.01 breakdown). */
   weeks: Record<string, import("./rookie-order").WeekBreakdown[]>;
   /** Names for the players in `weeks`. */
-  players: Record<string, { name: string; position: string; team: string }>;
+  players: Record<string, { name: string; position: string; team: string; headshot?: string | null }>;
   /** Waiver-level points per position the race counts for a spot nobody on a roster could fill. */
   replacement: Record<string, number> | null;
 }
@@ -83,7 +83,9 @@ async function startupWeek(leagueId: string, season: number) {
   return Math.max(1, Number.isFinite(w) ? w : 1);
 }
 
-export async function computeRookieBases(leagueId: string, opts?: { championId?: string | null; runnerUpId?: string | null }): Promise<RookieBases> {
+export async function computeRookieBases(leagueId: string, opts?: { championId?: string | null; runnerUpId?: string | null; statAllWeeks?: boolean }): Promise<RookieBases> {
+  // Not given: the official setting (race-rule.server.ts), so the draft order follows the switch.
+  const statAllWeeks = opts?.statAllWeeks ?? (await (await import("./race-rule.server")).officialAllWeeks().catch(() => false));
   const db = await admin();
   const [{ buildSuperlativesInput }, { getStandings }, playoffs] = await Promise.all([
     import("./superlatives.server"),
@@ -91,7 +93,7 @@ export async function computeRookieBases(leagueId: string, opts?: { championId?:
     import("./playoffs.server"),
   ]);
   const [built, { standings }, cfg, po] = await Promise.all([
-    buildSuperlativesInput(leagueId, { lean: true }),
+    buildSuperlativesInput(leagueId, { lean: true, statAllWeeks }),
     getStandings(leagueId),
     playoffs.playoffConfig(leagueId),
     playoffs.getPlayoffs(leagueId).catch(() => null),
@@ -164,7 +166,7 @@ export async function computeRookieBases(leagueId: string, opts?: { championId?:
       for (const t of totals.values()) for (const w of t.weeks ?? []) { for (const p of w.picks) if (p.playerId) ids.add(p.playerId); for (const s of w.started) ids.add(s); }
       return Object.fromEntries([...ids].map((id) => {
         const f = input.facts.get(id);
-        return [id, { name: f?.name ?? "Unknown player", position: f?.position ?? "", team: f?.nflTeam ?? "" }];
+        return [id, { name: f?.name ?? "Unknown player", position: f?.position ?? "", team: f?.nflTeam ?? "", headshot: f?.headshot ?? null }];
       }));
     })(),
     lastFinal,

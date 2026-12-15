@@ -57,7 +57,7 @@ async function buildSuperlatives(leagueId: string): Promise<LeagueSuperlatives> 
  * drops, draft results): the rookie order and the race tracker only read scores, lineups and player points, and
  * the full build was slow enough to time out a cold request.
  */
-export async function buildSuperlativesInput(leagueId: string, opts?: { lean?: boolean }) {
+export async function buildSuperlativesInput(leagueId: string, opts?: { lean?: boolean; statAllWeeks?: boolean }) {
   const lean = Boolean(opts?.lean);
   const db = await admin();
   const { season, week } = await currentWeek();
@@ -99,7 +99,7 @@ export async function buildSuperlativesInput(leagueId: string, opts?: { lean?: b
   for (const p of picks ?? []) if (p.player_id) ids.add(p.player_id);
   // From Week 14 of 2026 on: the league's own scoring for best possible lineups and the "recorded a stat"
   // rule for who played. Earlier weeks keep the numbers they were counted with (loadFacts requireStat).
-  const facts = await loadFacts([...ids], season, await scoringCols(leagueId), await leagueRules(leagueId), { leagueId, requireStat: true });
+  const facts = await loadFacts([...ids], season, await scoringCols(leagueId), await leagueRules(leagueId), { leagueId, requireStat: true, statAllWeeks: Boolean(opts?.statAllWeeks) });
   const sc = new Map((scores ?? []).map((s) => [`${s.team_id}:${s.week}`, { actual: Number(s.actual), projected: Number(s.projected) }]));
 
   const input: SuperlativesInput = {

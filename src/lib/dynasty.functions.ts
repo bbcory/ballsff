@@ -15,6 +15,29 @@ async function requireMember(leagueId: string, userId: string) {
   return data.role;
 }
 
+async function isSiteAdminCtx(context: { supabase: unknown; userId: string }) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data } = await (context.supabase as any).rpc("has_role", { _user_id: context.userId, _role: "admin" });
+  return Boolean(data);
+}
+
+/** Race to the 1.01 "recorded a stat" rule on every week: read / set the site switch (race-rule.server.ts). */
+export const getRaceRule = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    if (!(await isSiteAdminCtx(context))) return null;
+    return { mode: await (await import("./race-rule.server")).raceRuleMode() };
+  });
+
+export const setRaceRule = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { mode: string }) => ({ mode: d?.mode === "everyone" || d?.mode === "off" ? d.mode : "admin" }) as { mode: "admin" | "everyone" | "off" })
+  .handler(async ({ data, context }) => {
+    if (!(await isSiteAdminCtx(context))) throw new Error("Site admin only.");
+    await (await import("./race-rule.server")).setRaceRuleMode(data.mode);
+    return { mode: data.mode };
+  });
+
 async function requireCommish(leagueId: string, userId: string) {
   const role = await requireMember(leagueId, userId);
   if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
@@ -211,7 +234,7 @@ export const getPickRace = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
     await requireMember(data.leagueId, context.userId);
-    return (await import("./dynasty.server")).pickRace(data.leagueId);
+    return (await import("./dynasty.server")).pickRace(data.leagueId, { viewerAdmin: await isSiteAdminCtx(context) });
   });
 
 /** One team's max potential points, week by week: best possible lineup spot by spot. Any league member. */
@@ -220,7 +243,7 @@ export const getPickRaceTeam = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string; teamId: string }) => ({ leagueId: String(d.leagueId), teamId: String(d.teamId) }))
   .handler(async ({ data, context }) => {
     await requireMember(data.leagueId, context.userId);
-    return (await import("./dynasty.server")).pickRaceTeam(data.leagueId, data.teamId);
+    return (await import("./dynasty.server")).pickRaceTeam(data.leagueId, data.teamId, { viewerAdmin: await isSiteAdminCtx(context) });
   });
 
 /** A team's taxi squad with Taxi Grades (football). Any league member can look at any team's; only its manager gets `mine`. */
@@ -466,4 +489,42 @@ export const getPickRaceDuel = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await requireMember(data.leagueId, context.userId);
     return (await import("./dynasty.server")).pickRaceDuel(data.leagueId, data.teamIds);
+  });
+
+/**
+ * Race to the 1.01 team sheet: tap a player's score to see where it came from (Dec 15, 2026, Cory). One
+ * player, one week: his stat line itemised with the league's scoring, and whether he counts as having played
+ * (rookie-order recordedStat). Any league member.
+ */
+export const getRacePlayerWeek = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; playerId: string; week: number }) => ({ leagueId: String(d.leagueId).slice(0, 40), playerId: String(d.playerId).slice(0, 40), week: Math.max(1, Math.min(22, Math.round(Number(d.week) || 1))) }))
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const [{ currentWeek }, { leagueRules }, { scoreBreakdown }, { recordedStat }] = await Promise.all([
+      import("./lineup.server"), import("./trade-history.server"), import("./scoring"), import("./rookie-order"),
+    ]);
+    const { season } = await currentWeek();
+    const [{ data: p }, { data: rows }, rules] = await Promise.all([
+      db.from("nfl_players").select("full_name, position, nfl_team, injury_status").eq("id", data.playerId).maybeSingle(),
+      db.from("player_stats").select("source, stats_json").eq("player_id", data.playerId).eq("season", season).eq("week", data.week),
+      leagueRules(data.leagueId),
+    ]);
+    // The official row wins over a live one, the same as the race.
+    const row = (rows ?? []).find((r) => r.source !== "live") ?? (rows ?? [])[0] ?? null;
+    const stats = (row?.stats_json ?? null) as Record<string, number> | null;
+    const position = p?.position === "D/ST" ? "DEF" : p?.position ?? "";
+    const parts = stats ? scoreBreakdown(stats as never, position, rules) : [];
+    return {
+      name: p?.full_name ?? "Player",
+      position,
+      team: p?.nfl_team ?? "",
+      injury: p?.injury_status ?? null,
+      week: data.week,
+      hasLine: Boolean(stats),
+      played: position === "DEF" ? Boolean(stats) : recordedStat(stats),
+      parts,
+      total: Math.round(parts.reduce((t, x) => t + x.points, 0) * 10) / 10,
+    };
   });

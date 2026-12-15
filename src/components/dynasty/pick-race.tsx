@@ -11,6 +11,7 @@ import { ArrowDown, ArrowUp, ChevronRight, Flag } from "lucide-react";
 import { TeamLogo } from "@/components/league/identity";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { pickRaceQuery, pickRaceTeamQuery } from "@/lib/dynasty-queries";
+import { getRacePlayerWeek } from "@/lib/dynasty.functions";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { HomeTile } from "@/components/league/home/home-tile";
 import type { PickRaceRow } from "@/lib/pick-race";
@@ -124,7 +125,8 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
   const mine = all.find((r) => r.teamId === myTeamId) ?? null;
   const shown = compact ? [...data.race.slice(0, 3), ...(mine && !data.race.slice(0, 3).includes(mine) ? [mine] : [])] : data.race;
   const hasOdds = all.some((r) => r.first !== null);
-  const status = data.decided ? "Regular season is over" : data.liveNow ? "Live" : data.live ? `Through Week ${data.week} so far` : `Through Week ${Math.max(0, data.week - 1)}`;
+  const status = (data as { allWeeks?: boolean }).allWeeks && !(compact) ? "New rule on every week · " : "";
+  const statusText = data.decided ? "Regular season is over" : data.liveNow ? "Live" : data.live ? `Through Week ${data.week} so far` : `Through Week ${Math.max(0, data.week - 1)}`;
 
   return (
     <section className="overflow-hidden rounded-2xl border border-dynasty/30 bg-card">
@@ -136,7 +138,7 @@ export function PickRace({ leagueId, myTeamId, compact = false }: { leagueId: st
         </div>
         <span className={`flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${data.liveNow ? "border-destructive/50 text-destructive" : "border-border text-muted-foreground"}`}>
           {data.liveNow ? <span className="bb-pulse h-1.5 w-1.5 rounded-full bg-destructive" /> : null}
-          {status}
+          {status}{statusText}
         </span>
       </header>
 
@@ -212,6 +214,7 @@ function TeamBreakdownSheet({ leagueId, teamId, onClose }: { leagueId: string | 
   const d = q.data;
   const name = (id: string | null) => (id && d?.players[id]) || null;
   const weeks = d ? [...(d.current ? [d.current] : []), ...d.weeks] : [];
+  const [openPick, setOpenPick] = useState<string | null>(null);
   return (
     <Sheet open={Boolean(teamId)} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent side="bottom" className="max-h-[88vh] overflow-y-auto rounded-t-2xl">
@@ -239,7 +242,10 @@ function TeamBreakdownSheet({ leagueId, teamId, onClose }: { leagueId: string | 
                 ))}
               </div>
             ) : null}
-            {d.totals ? <p className="text-[11px] text-muted-foreground">Season totals count finished weeks only.</p> : null}
+            {d.totals && d.rule === "max_pf" ? <AddUp weeks={weeks} /> : d.totals ? <p className="text-[11px] text-muted-foreground">Season totals count finished weeks only.</p> : null}
+            <p className="rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">
+              <span className="font-semibold text-foreground">How to read it:</span> each week the race takes the best lineup this roster could have set. White numbers were starters, <span className="font-semibold text-dynasty">gold numbers</span> were on the bench, and a spot nobody played at gets a <span className="font-semibold text-foreground">waiver-level player</span>. Players on IR or the taxi squad never count. Tap any score to see the stats behind it.
+            </p>
             {weeks.length === 0 ? <p className="text-sm text-muted-foreground">No finished weeks yet.</p> : null}
             {weeks.map((w) => {
               const started = new Set(w.started);
@@ -252,12 +258,13 @@ function TeamBreakdownSheet({ leagueId, teamId, onClose }: { leagueId: string | 
                       Best <span className="num font-bold text-foreground">{w.best.toFixed(1)}</span> · scored <span className="num font-bold text-foreground">{w.actual.toFixed(1)}</span>
                     </span>
                   </header>
+                  <WeekMath picks={w.picks} best={w.best} started={started} />
                   <ul className="divide-y divide-border/60">
                     {w.picks.map((p, i) => {
                       const pl = name(p.playerId);
                       const was = p.playerId ? started.has(p.playerId) : false;
                       return (
-                        <li key={`${p.slot}-${i}`} className="grid grid-cols-[2.6rem_1.75rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-1.5">
+                        <li key={`${p.slot}-${i}`} className="grid grid-cols-[2.6rem_1.75rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-1.5">
                           <span className="rounded bg-primary/15 py-0.5 text-center text-[9px] font-bold uppercase text-primary">{SLOT_NAME[p.slot] ?? p.slot}</span>
                           {p.playerId && pl ? <PlayerAvatar playerId={p.playerId} headshot={(pl as { headshot?: string | null }).headshot ?? null} name={pl.name} position={pl.position} proTeam={pl.team} size={26} /> : <span className="h-[26px] w-[26px] rounded-full border border-dashed border-border" />}
                           <span className="min-w-0">
@@ -270,7 +277,14 @@ function TeamBreakdownSheet({ leagueId, teamId, onClose }: { leagueId: string | 
                                   : "Nobody on the roster could fill this spot"}
                             </span>
                           </span>
-                          <span className={`num text-[14px] font-bold ${p.playerId && !was ? "text-dynasty" : ""}`}>{p.pts.toFixed(1)}</span>
+                          {p.playerId ? (
+                            <button type="button" onClick={() => setOpenPick(openPick === `${w.week}:${i}` ? null : `${w.week}:${i}`)} className={`num rounded-md px-1.5 py-0.5 text-[14px] font-bold underline decoration-dotted underline-offset-4 active:bg-surface-2 ${!was ? "text-dynasty" : ""}`}>
+                              {p.pts.toFixed(1)}
+                            </button>
+                          ) : (
+                            <span className="num text-[14px] font-bold">{p.pts.toFixed(1)}</span>
+                          )}
+                          {p.playerId && openPick === `${w.week}:${i}` ? <PlayerWeekLine leagueId={leagueId} playerId={p.playerId} week={w.week} counted={p.pts} /> : null}
                         </li>
                       );
                     })}
@@ -287,6 +301,95 @@ function TeamBreakdownSheet({ leagueId, teamId, onClose }: { leagueId: string | 
   );
 }
 
+
+type SheetPick = { slot: string; playerId: string | null; pts: number; waiver: boolean };
+
+/** "How 344.0 is added up": every week's best lineup, top to bottom, to the race number. */
+function AddUp({ weeks }: { weeks: { week: number; best: number; picks: SheetPick[]; live?: boolean }[] }) {
+  const [open, setOpen] = useState(false);
+  const asc = [...weeks].sort((a, b) => a.week - b.week);
+  const total = Math.round(asc.reduce((t, w) => t + w.best, 0) * 10) / 10;
+  const waiver = Math.round(asc.reduce((t, w) => t + w.picks.filter((p) => p.waiver).reduce((x, p) => x + p.pts, 0), 0) * 10) / 10;
+  return (
+    <div className="rounded-xl border border-dynasty/40 bg-card px-3 py-2.5">
+      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center justify-between text-left">
+        <span>
+          <span className="block text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Race number</span>
+          <span className="num font-display text-2xl leading-none text-dynasty">{total.toFixed(1)}</span>
+        </span>
+        <span className="text-right text-[11px] text-muted-foreground">
+          {asc.length} week{asc.length === 1 ? "" : "s"} of best lineups{waiver > 0 ? <><br />incl. {waiver.toFixed(1)} waiver level</> : null}
+          <span className="mt-0.5 block font-semibold text-dynasty">{open ? "Hide the math" : "See how it adds up"}</span>
+        </span>
+      </button>
+      {open ? (
+        <div className="mt-2 border-t border-border pt-2">
+          {asc.map((w, i) => {
+            const fill = w.picks.filter((p) => p.waiver).reduce((x, p) => x + p.pts, 0);
+            const running = asc.slice(0, i + 1).reduce((t, x) => t + x.best, 0);
+            return (
+              <div key={w.week} className="grid grid-cols-[4.5rem_minmax(0,1fr)_3.5rem_4rem] items-center gap-2 py-0.5 text-[12px]">
+                <span className="font-semibold">Week {w.week}{w.live ? "*" : ""}</span>
+                <span className="truncate text-[10px] text-muted-foreground">{fill > 0 ? `${(w.best - fill).toFixed(1)} + ${fill.toFixed(1)} waiver` : ""}</span>
+                <span className="num text-right font-bold">+{w.best.toFixed(1)}</span>
+                <span className="num text-right text-muted-foreground">{running.toFixed(1)}</span>
+              </div>
+            );
+          })}
+          <div className="mt-1 flex justify-between border-t border-border pt-1.5 text-[12px] font-bold">
+            <span>Total</span><span className="num text-dynasty">{total.toFixed(1)}</span>
+          </div>
+          {asc.some((w) => w.live) ? <p className="mt-1 text-[10px] text-muted-foreground">* This week so far.</p> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** One line under a week's header: starters + bench + waiver level = best. */
+function WeekMath({ picks, best, started }: { picks: SheetPick[]; best: number; started: Set<string> }) {
+  const sum = (f: (p: SheetPick) => boolean) => Math.round(picks.filter(f).reduce((t, p) => t + p.pts, 0) * 10) / 10;
+  const st = sum((p) => Boolean(p.playerId && started.has(p.playerId)));
+  const bn = sum((p) => Boolean(p.playerId && !started.has(p.playerId)));
+  const wv = sum((p) => p.waiver);
+  const parts = [`${st.toFixed(1)} starters`, bn ? `${bn.toFixed(1)} bench` : null, wv ? `${wv.toFixed(1)} waiver level` : null].filter(Boolean);
+  return <p className="border-b border-border/60 px-3 py-1 text-[10px] text-muted-foreground">{parts.join(" + ")} = <span className="font-bold text-foreground">{best.toFixed(1)}</span></p>;
+}
+
+/** Tap a score: the stats behind it, with this league's scoring. */
+function PlayerWeekLine({ leagueId, playerId, week, counted }: { leagueId: string | null; playerId: string; week: number; counted: number }) {
+  const q = useQuery({
+    queryKey: ["engine", "pick-race", leagueId, "player-week", playerId, week],
+    queryFn: () => getRacePlayerWeek({ data: { leagueId: leagueId!, playerId, week } }),
+    enabled: Boolean(leagueId),
+    staleTime: 5 * 60_000,
+  });
+  const d = q.data;
+  return (
+    <div className="col-span-4 rounded-lg bg-surface-2 px-2.5 py-2 text-[11px]">
+      {!d ? (
+        <p className="text-muted-foreground">{q.isError ? "Couldn't load his stats." : "Loading stats…"}</p>
+      ) : !d.hasLine || !d.played ? (
+        <p className="text-muted-foreground">No stats recorded in Week {week}{d.injury ? ` (${d.injury})` : ""}: he didn't play.</p>
+      ) : (
+        <>
+          {d.parts.map((x) => (
+            <div key={x.label} className="flex justify-between gap-2">
+              <span className="text-muted-foreground">{x.value} {x.label}</span>
+              <span className="num font-semibold">{x.points > 0 ? "+" : ""}{x.points.toFixed(1)}</span>
+            </div>
+          ))}
+          <div className="mt-1 flex justify-between border-t border-border pt-1 font-bold">
+            <span>Week {week} total</span><span className="num">{d.total.toFixed(1)}</span>
+          </div>
+          {Math.abs(d.total - counted) >= 0.1 ? (
+            <p className="mt-1 text-[10px] text-muted-foreground">The race counted {counted.toFixed(1)} for this week{week < 14 ? " (weeks before 14 were counted with standard scoring)" : ""}.</p>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
 
 const POS_ORDER = ["QB", "RB", "WR", "TE", "K", "DEF"];
 const POS_WORD: Record<string, string> = { QB: "QB", RB: "RB", WR: "WR", TE: "TE", K: "K", DEF: "D/ST" };

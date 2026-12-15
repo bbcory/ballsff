@@ -1148,10 +1148,10 @@ export async function listTaxi(leagueId: string) {
 /* ---------------- Race to the first pick ---------------- */
 
 /** Everything about the race that only changes when a week finishes. Cached; the live week is added on every read. */
-async function raceSettled(leagueId: string) {
+async function raceSettled(leagueId: string, allWeeks: boolean) {
   const { rules } = await leagueMeta(leagueId);
   const [{ computeRookieBases }, { getStandings }] = await Promise.all([import("./rookie-order.server"), import("./lineup.server")]);
-  const [bases, { standings }] = await Promise.all([computeRookieBases(leagueId), getStandings(leagueId)]);
+  const [bases, { standings }] = await Promise.all([computeRookieBases(leagueId, { statAllWeeks: allWeeks }), getStandings(leagueId)]);
   const byRule = rules.orderRule === "max_pf" ? bases.maxPfBasis : rules.orderRule === "points" ? bases.pointsBasis : rules.orderRule === "toilet_bowl" ? bases.toiletBasis : bases.standingsBasis;
   return {
     rule: rules.orderRule,
@@ -1173,7 +1173,13 @@ async function raceSettled(leagueId: string) {
 }
 
 // v6 (Dec 13, 2026): league scoring for best lineups and the "recorded a stat" rule.
-const raceKey = (leagueId: string, season: number, week: number) => `pickrace:v8:${leagueId}:${season}:${week}`;
+/** `all`: the "recorded a stat" rule on every week (race-rule.server.ts), saved apart from the official build. */
+const raceKey = (leagueId: string, season: number, week: number, all = false) => `pickrace:v8:${leagueId}:${season}:${week}${all ? ":all" : ""}`;
+/** Which build this viewer sees: the official one, or the all-weeks rule (site admin first, then everyone). */
+async function raceAll(opts?: { viewerAdmin?: boolean }) {
+  const { viewerAllWeeks } = await import("./race-rule.server");
+  return viewerAllWeeks(Boolean(opts?.viewerAdmin)).catch(() => false);
+}
 
 /**
  * One team's max potential points, week by week (Nov 30, 2026, Cory: "tap something and see
@@ -1181,11 +1187,14 @@ const raceKey = (leagueId: string, season: number, week: number) => `pickrace:v8
  * saved race build (the same numbers the race uses); the week in progress is this team's best
  * lineup so far from its saved lineup (starters + bench; IR and taxi never count).
  */
-export async function pickRaceTeam(leagueId: string, teamId: string) {
+export async function pickRaceTeam(leagueId: string, teamId: string, opts?: { viewerAdmin?: boolean }) {
+  const all = await raceAll(opts);
   const lineup = await import("./lineup.server");
   const { week, season } = await lineup.leagueNow(leagueId);
   const db = await admin();
-  const { data: saved } = await db.from("lab_cache").select("payload").eq("key", raceKey(leagueId, season, week)).maybeSingle();
+  let { data: saved } = await db.from("lab_cache").select("payload").eq("key", raceKey(leagueId, season, week, all)).maybeSingle();
+  // Just after the week rolls over, the new build may not be saved yet: use last week's (pickRace does the same).
+  if (!saved && week > 1) ({ data: saved } = await db.from("lab_cache").select("payload").eq("key", raceKey(leagueId, season, week - 1, all)).maybeSingle());
   const exact = (saved?.payload ?? null) as (Awaited<ReturnType<typeof raceSettled>> & { weeks?: Record<string, import("./rookie-order").WeekBreakdown[]>; players?: Record<string, { name: string; position: string; team: string }> }) | null;
   const team = exact?.teams.find((t) => t.id === teamId) ?? null;
   const weeks = (exact?.weeks?.[teamId] ?? []).filter((w) => w.week <= (exact?.regular ?? 18));
@@ -1263,7 +1272,8 @@ async function raceQuick(leagueId: string, rules: DynastyRules, week: number): P
  * Race to the first pick (pick-race.ts) for a football dynasty league: season numbers from finished weeks plus
  * what every roster has done so far this week, so the order is right as of the game on now.
  */
-export async function pickRace(leagueId: string) {
+export async function pickRace(leagueId: string, opts?: { viewerAdmin?: boolean }) {
+  const all = await raceAll(opts);
   const meta = await leagueMeta(leagueId);
   if (!isDynastyFormat(meta.format)) return { enabled: false as const };
   // Nothing to race for between seasons: the order is already set from last season's finish.
@@ -1277,7 +1287,7 @@ export async function pickRace(leagueId: string) {
   // time, so they are never built while someone waits. A saved build is used as is; when there is none (or it is
   // old) it builds after the reply, and until it lands the screen gets the quick version below.
   let week = nowWeek;
-  const key = raceKey(leagueId, season, week);
+  const key = raceKey(leagueId, season, week, all);
   const db0 = await admin();
   const { data: saved } = await db0.from("lab_cache").select("payload, built_at").eq("key", key).maybeSingle();
   const age = saved?.built_at ? Date.now() - new Date(saved.built_at).getTime() : Infinity;
@@ -1287,7 +1297,7 @@ export async function pickRace(leagueId: string) {
     if (Date.now() - startedAt > 90_000) {
       raceBuilds.set(key, Date.now());
       const work = async () => {
-        const built = await raceSettled(leagueId);
+        const built = await raceSettled(leagueId, all);
         await db0.from("lab_cache").upsert({ key, payload: built as never, built_at: new Date().toISOString() }, { onConflict: "key" });
       };
       const { runInBackground } = await import("./background.server");
@@ -1300,7 +1310,7 @@ export async function pickRace(leagueId: string) {
   // points included, are exactly what the new build will write (Dec 14, 2026).
   let prior: Awaited<ReturnType<typeof raceSettled>> | null = null;
   if (!exact && week > 1) {
-    const { data: prev } = await db0.from("lab_cache").select("payload").eq("key", raceKey(leagueId, season, week - 1)).maybeSingle();
+    const { data: prev } = await db0.from("lab_cache").select("payload").eq("key", raceKey(leagueId, season, week - 1, all)).maybeSingle();
     prior = (prev?.payload ?? null) as Awaited<ReturnType<typeof raceSettled>> | null;
     if (prior) week = week - 1;
   }
@@ -1413,7 +1423,7 @@ export async function pickRace(leagueId: string) {
   const rawRep = (settled as { replacement?: Record<string, number> | null }).replacement ?? null;
   const replacement = rawRep && positions.length ? Object.fromEntries(Object.entries(rawRep).filter(([p]) => positions.includes(p))) : rawRep;
   return {
-    enabled: true as const, ...race, week, decided, liveNow, syncedAt, building, classSeason: nextDraftClass(season, "in_season"),
+    enabled: true as const, ...race, week, decided, liveNow, syncedAt, building, allWeeks: all, classSeason: nextDraftClass(season, "in_season"),
     // For "How it's decided": waiver-level points per position, and whether the one-stat rule is in force.
     replacement,
     statRule: statRuleApplies(season, week),
