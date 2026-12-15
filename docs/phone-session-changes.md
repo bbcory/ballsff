@@ -2,6 +2,20 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-15: Agent HQ, step 1 of 5 (read-only wire-up)
+
+Plan: Claude doc "BB Sports Agent HQ: making the agents real". Cory's decisions (Dec 15): site admin only; Speed Scout watches fantasy screens only; Bug Detective is a free evidence pack (no paid button); Recap Writer's seat goes to Injury Desk. Commits `2910053`, `3e3cd11`, `141adb9`.
+
+- New screen `/admin/hq` (Site Admin → App health → Agent HQ; admin search "hq", "agents", "front office"): the app's background work as 17 agents in a live 3D front office. Full screen on its own layer (portal, z-45, like the mock room). Site admin only. Read-only: it runs no job, sends no push and calls no paid API.
+- Rules: pure `src/lib/agent-hq.ts` (tested in `tests/agent-hq.test.ts`). `HQ_JOBS` seats every scheduled job in `docs/move/cron-jobs.sql` under an agent (a test fails if a job is missing or its schedule differs). `jobView` reads a `job_locks` row against the job's own schedule: ok / running / failed / late / no run yet / keeps no record. `buildHq` adds the nightly checks (`scoring_check`, `projection_check`), the switchover marker, the health check's own marks (`health_alerts_sent`), app errors, the Speed panel rows, open locked-out requests, new feedback and the last What's New note. Thresholds in `HQ_RULES`.
+- Data: `getAgentHq` (`agent-hq.functions.ts`, `requireSupabaseAuth` + `has_role` admin) → `readAgentHq` (`agent-hq.server.ts`): six small reads, each null when it fails so the screen says what it could not read. The screen asks every 30 s while open and visible; Speed comes from the existing `speedReport` call every 5 min. No new table, migration or scheduled job.
+- 3D view: `scripts/agent-hq/` holds the page's parts (`src/`), its builder (`build.mjs` → `built/page.html`, never hand-edited) and the three.js r128 build it was written for (`vendor/`, MIT). `components/admin/agent-hq-frame.tsx` shows the page in a frame (`srcDoc`), hands it the state and accepts only "back" and "open one of the links I gave you" (`hqLinkFor`, tested). The page makes no outside request and shows no sample activity in the app (`tests/agent-hq-page.test.ts`).
+- Not connected yet, and labelled so in the view: Release Checker (step 4), Security (step 3), Bug Detective (step 5). 12 scheduled jobs keep no run record (their endpoints don't go through `runJob`); the HQ lists them as "keeps no run record yet", never as healthy.
+- Launch code: the start-up file grew by 494 bytes (the new screen's line in the route list); the shared stylesheet is unchanged. About 230 KB compressed loads only when the HQ is opened.
+- `src/routeTree.gen.ts` is not in these commits. No legal page change and no What's New line (admin-only).
+- Tests (3,065) and the type check pass. Not tested: a real phone, the iPhone app, the live database.
+- Noticed, not changed: Health → Background jobs shows a job green unless its result text contains "error" or "fail"; the HQ and the health pushes treat anything but "ok" as failed.
+
 ## 2026-12-14 — Nightly check: 12-14 changes not logged below
 
 - Already logged below: the speed pass, phases 0–9 and follow-ups (`dcc53b1` … `679a503`).
