@@ -271,7 +271,7 @@ export async function startOffseason(leagueId: string, opts?: { force?: boolean 
   }
   if ([...bonus.values()].some((v) => v > 0)) {
     const { data: tn } = await db.from("teams_v2").select("id, name").in("id", [...bonus.keys()]);
-    const nm = new Map((tn ?? []).map((t) => [t.id as string, t.name as string]));
+    const nm = new Map(((tn ?? []) as { id: string; name: string }[]).map((t) => [t.id, t.name]));
     const parts = [...bonus.entries()].filter(([, v]) => v > 0).map(([id, v]) => `${nm.get(id) ?? "A team"} +$${v}`);
     await db.from("league_transactions").insert({
       league_id: leagueId, kind: "commissioner", summary: `Consolation ladder FAAB bonus for ${season + 1}: ${parts.join(", ")}.`, detail: { season, consolation: cons },
