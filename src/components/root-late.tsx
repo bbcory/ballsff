@@ -29,6 +29,7 @@ import { WarmScreens } from "@/components/warm-screens";
 import { AdminFindHost } from "@/components/admin/admin-find";
 import { CelebrationHost } from "@/components/celebration";
 import { SeasonFinalePrompt } from "@/components/finale/finale-banner";
+import { SeasonRevealGate } from "@/components/season-reveal/season-reveal-gate";
 import { BracketPrompt } from "@/components/brackets/brackets-promo";
 import { DraftJoinWatcher } from "@/components/draft/draft-join-watcher";
 import { DraftNightPrompt } from "@/components/draft-night/draft-prompts";
@@ -102,6 +103,7 @@ function Parts() {
       <OnEvent events={SHARE_EVENTS}><ShareHost /></OnEvent>
       <AdminFindHost />
       <SeasonFinalePrompt />
+      <SeasonRevealGate />
       <BracketPrompt />
       <GetAppBanner />
       <WhatsNewPopup />

@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Season reveal: when the regular season ends, open the app to watch your league's playoff field revealed seed by seed, and in dynasty leagues the Race to the 1.01 counted down to the first pick. Rewatch it any time from Race to the 1.01 | /pick-race",
   "Hide a game's score: watching one game and checking the rest? Tap the crossed-out eye on any live game in Scores and its score, clock and plays stay hidden until you bring it back | /live",
   "New member profiles: tap anyone to see their BB Level, title, championships, leagues and records, this season's Fantasy Stats, their Binder rank and best card, mutual friends, and your all-time head-to-head record against them. Choose who sees your fantasy stats in Privacy | /friends",
   "Fantasy Stats: see your start/sit accuracy, points left on the bench, how your gut calls did against the projections, your luck, and league leaders for each. League menu, then Fantasy Stats; your totals across leagues are on your profile",

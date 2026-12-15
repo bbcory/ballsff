@@ -3059,3 +3059,24 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
     radial-gradient(120% 140% at 100% 0%, color-mix(in oklab, var(--primary) 38%, transparent), transparent 60%),
     linear-gradient(135deg, color-mix(in oklab, var(--primary) 16%, var(--surface-2)), var(--surface-2));
 }
+
+/* Season reveal (components/season-reveal): the 1.01 and playoff-field presentation. */
+@keyframes srRise { 0% { opacity: 0; transform: translateY(28px) scale(0.96); filter: blur(6px); } 100% { opacity: 1; transform: none; filter: none; } }
+@keyframes srSlam { 0% { opacity: 0; transform: scale(2.6); letter-spacing: 0.4em; } 55% { opacity: 1; transform: scale(0.94); } 100% { opacity: 1; transform: scale(1); letter-spacing: 0.02em; } }
+@keyframes srPulse { 0%, 100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes srFlicker { 0%, 49% { opacity: 1; box-shadow: 0 0 0 2px var(--dynasty), 0 0 40px color-mix(in oklab, var(--dynasty) 45%, transparent); } 50%, 100% { opacity: 0.45; box-shadow: none; } }
+@keyframes srGlow { 0%, 100% { opacity: 0.45; transform: translate(-50%, -50%) scale(1); } 50% { opacity: 0.8; transform: translate(-50%, -50%) scale(1.15); } }
+@keyframes srRowIn { 0% { opacity: 0; transform: translateX(-16px); } 100% { opacity: 1; transform: none; } }
+@keyframes srBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes srShake { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-3px, 1px); } 40% { transform: translate(3px, -1px); } 60% { transform: translate(-2px, 1px); } 80% { transform: translate(2px, 0); } }
+.sr-rise { animation: srRise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.sr-slam { animation: srSlam 650ms cubic-bezier(0.2, 0.9, 0.25, 1.2) both; }
+.sr-pulse { animation: srPulse 900ms ease-in-out infinite; }
+.sr-flicker { animation: srFlicker 420ms steps(1) infinite; }
+.sr-glow { animation: srGlow 2.4s ease-in-out infinite; }
+.sr-row { animation: srRowIn 420ms ease-out both; }
+.sr-shake { animation: srShake 380ms ease-in-out infinite; }
+.sr-bar { transform-origin: left; animation-name: srBar; animation-timing-function: linear; animation-fill-mode: both; }
+@media (prefers-reduced-motion: reduce) {
+  .sr-rise, .sr-slam, .sr-pulse, .sr-flicker, .sr-glow, .sr-row, .sr-shake { animation: none !important; }
+}
