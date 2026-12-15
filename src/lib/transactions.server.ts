@@ -503,10 +503,19 @@ export async function tradeWindow(leagueId: string) {
       offseason = lg?.status === "complete";
     }
   }
+  const open = deadline <= 0 || week <= deadline || offseason;
+  // Dynasty setting: after the regular season, teams that are out can trade with each other (assertTradesOpen
+  // checks every team in the deal). Football only: "out" comes from the playoff bracket.
+  let eliminatedOpen = false;
+  if (!open && settings.format === "dynasty" && settings.trades.eliminated_trading === true && !isDailySport(sport)) {
+    const regular = await (await import("./lineup.server")).leagueWeeks(leagueId).catch(() => 99);
+    eliminatedOpen = week > regular;
+  }
   return {
     week,
     deadlineWeek: deadline > 0 ? deadline : null,
-    open: deadline <= 0 || week <= deadline || offseason,
+    open,
+    eliminatedOpen,
     closesAt,
     review: settings.trades.review,
     reviewHours: settings.trades.review_hours,
@@ -599,9 +608,26 @@ export async function expireStaleOffers(leagueId?: string) {
   return { expired };
 }
 
-async function assertTradesOpen(leagueId: string) {
+async function assertTradesOpen(leagueId: string, teamIds: string[]) {
   const w = await tradeWindow(leagueId);
-  if (!w.open) throw new Error(`The trade deadline passed in Week ${w.deadlineWeek}.`);
+  if (w.open) return;
+  if (w.eliminatedOpen && teamIds.length > 0) {
+    const { teamIsOut } = await import("./season-finale.server");
+    const out = await Promise.all([...new Set(teamIds)].map((t) => teamIsOut(leagueId, t).catch(() => false)));
+    if (out.every(Boolean)) return;
+    throw new Error(`The trade deadline passed in Week ${w.deadlineWeek}. Only teams whose season is over can still trade, and only with each other.`);
+  }
+  throw new Error(`The trade deadline passed in Week ${w.deadlineWeek}.`);
+}
+
+/** Can this team trade right now (deadline open, or it's out and the league lets eliminated teams trade)? */
+export async function teamCanTrade(leagueId: string, teamId: string | null) {
+  const w = await tradeWindow(leagueId);
+  if (w.open) return { open: true, onlyOut: false };
+  if (!w.eliminatedOpen || !teamId) return { open: false, onlyOut: false };
+  const { teamIsOut } = await import("./season-finale.server");
+  const out = await teamIsOut(leagueId, teamId).catch(() => false);
+  return { open: out, onlyOut: out };
 }
 
 
@@ -638,7 +664,7 @@ export async function proposeTrade(opts: {
   }
   await (await import("./knockout.server")).assertKnockoutTrades(opts.leagueId, [opts.from.teamId, opts.to.teamId]);
   if ((await (await import("./lineup.server")).leagueFormatOf(opts.leagueId)) === "playoff") throw new Error("Playoff Leagues don't have trades. Use waivers between rounds.");
-  await assertTradesOpen(opts.leagueId);
+  await assertTradesOpen(opts.leagueId, [opts.from.teamId, opts.to.teamId]);
 
   await teamInLeague(opts.leagueId, opts.from.teamId);
   await teamInLeague(opts.leagueId, opts.to.teamId);
@@ -722,7 +748,7 @@ export async function proposeMultiTrade(opts: {
   if (errors.length) throw new Error(errors[0]);
   await (await import("./knockout.server")).assertKnockoutTrades(opts.leagueId, teamIds);
   if ((await (await import("./lineup.server")).leagueFormatOf(opts.leagueId)) === "playoff") throw new Error("Playoff Leagues don't have trades. Use waivers between rounds.");
-  await assertTradesOpen(opts.leagueId);
+  await assertTradesOpen(opts.leagueId, teamIds);
   for (const t of teamIds) {
     await teamInLeague(opts.leagueId, t);
     const players = opts.items.filter((i) => i.from === t && i.kind === "player").map((i) => i.id);
@@ -1115,7 +1141,7 @@ export async function respondToTrade(opts: {
   // accept
   if (!myParty && !opts.isCommish) throw new Error("Only a team in the deal can accept.");
   if (trade.status !== "pending") throw new Error("That trade is not waiting on answers.");
-  await assertTradesOpen(opts.leagueId);
+  await assertTradesOpen(opts.leagueId, parties.map((p) => p.teamId));
   const now = new Date().toISOString();
   const accepting = myParty ? [myParty.teamId] : waitingOn(parties); // commish accepts for everyone
   if (accepting.length) {

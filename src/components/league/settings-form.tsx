@@ -874,6 +874,11 @@ export function LeagueSettingsForm({
             onChange={(e) => set({ trades: { ...value.trades, deadline_week: num(e.target.value) } })}
           />
         </Row>
+        {isDynastyFormat(value.format) && (
+          <Row label="Eliminated teams can trade" hint="After the regular season, teams whose season is over (missed the playoffs, or knocked out) can trade with each other past the deadline. Teams still alive stay locked.">
+            <Switch aria-label="Eliminated teams can trade" checked={value.trades.eliminated_trading === true} onCheckedChange={(on) => set({ trades: { ...value.trades, eliminated_trading: on } })} />
+          </Row>
+        )}
       </Section>
 
     </fieldset>

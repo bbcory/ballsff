@@ -248,6 +248,11 @@ export interface TradeRules {
   deadline_week: number;
   /** Hours an offer stays open before it closes on its own. 0 = offers never expire. Older leagues without it get the default. */
   offer_hours: number;
+  /**
+   * Dynasty only: once the regular season is over, teams whose season is over (missed the playoffs, or knocked
+   * out of the bracket) can trade with each other past the deadline. Teams still alive stay locked. Off by default.
+   */
+  eliminated_trading?: boolean;
 }
 
 export const DEFAULT_TRADES: TradeRules = {

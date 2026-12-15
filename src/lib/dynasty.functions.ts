@@ -440,7 +440,13 @@ export const getScoutingHub = createServerFn({ method: "GET" })
       supabaseAdmin.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle(),
     ]);
     const sport = typeof lg?.sport === "string" && lg.sport ? lg.sport : "nfl";
-    return hubState({ format: settings.format, sport, stage, week: window.week, deadlineWeek: window.deadlineWeek, regularWeeks, tradesOpen: window.open, prospectsLive: live });
+    // Eliminated-team trading (league setting): the deadline stays shut for teams still alive, open for teams that are out.
+    let tradesOpen = window.open;
+    if (!tradesOpen && window.eliminatedOpen) {
+      const mine = await (await import("./team-access.server")).managedTeamIds(context.userId, data.leagueId).catch(() => [] as string[]);
+      tradesOpen = (await tx.teamCanTrade(data.leagueId, mine[0] ?? null)).open;
+    }
+    return hubState({ format: settings.format, sport, stage, week: window.week, deadlineWeek: window.deadlineWeek, regularWeeks, tradesOpen, prospectsLive: live });
   });
 
 /** Scouting hub Rookie Board: the class ranked overall, for this league's rules and for the caller's roster. */

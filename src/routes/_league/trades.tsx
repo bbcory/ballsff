@@ -284,7 +284,9 @@ function TradeHqPage() {
                 ? window.deadlineWeek
                   ? window.open
                     ? `Open through Week ${window.deadlineWeek}`
-                    : `Deadline passed (Week ${window.deadlineWeek})`
+                    : window.eliminatedOpen
+                      ? `Deadline passed · teams that are out can trade with each other`
+                      : `Deadline passed (Week ${window.deadlineWeek})`
                   : "No trade deadline"
                 : "Loading trade window…"}
             </p>

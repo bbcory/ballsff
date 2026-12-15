@@ -277,7 +277,9 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
           {tradeWindow.deadlineWeek
             ? tradeWindow.open
               ? `Trading is open through Week ${tradeWindow.deadlineWeek}${tradeWindow.closesAt && Date.parse(tradeWindow.closesAt) > Date.now() ? ` (closes ${closesLabel(tradeWindow.closesAt)})` : ""}.`
-              : `The trade deadline passed in Week ${tradeWindow.deadlineWeek}.`
+              : tradeWindow.eliminatedOpen
+                ? `The trade deadline passed in Week ${tradeWindow.deadlineWeek}. Teams whose season is over (missed the playoffs or knocked out) can still trade with each other.`
+                : `The trade deadline passed in Week ${tradeWindow.deadlineWeek}.`
             : "No trade deadline in this league."}
           {(tradeWindow.offerHours ?? 0) > 0 && ` An offer nobody answers closes on its own after ${tradeWindow.offerHours % 24 === 0 ? `${tradeWindow.offerHours / 24} ${tradeWindow.offerHours === 24 ? "day" : "days"}` : `${tradeWindow.offerHours} hours`}.`}
           {tradeWindow.review === "commissioner" && ` Accepted trades go through after ${tradeWindow.reviewHours}h unless the commissioner vetoes them (or pushes them through sooner).`}
