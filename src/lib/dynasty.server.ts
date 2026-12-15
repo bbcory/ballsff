@@ -1269,13 +1269,14 @@ export async function pickRace(leagueId: string) {
   // Nothing to race for between seasons: the order is already set from last season's finish.
   if ((await getSeasonStage(leagueId).catch(() => "in_season")) !== "in_season") return { enabled: false as const };
   const lineup = await import("./lineup.server");
-  const [{ week, season }, { buildPickRace }, raceSettings] = await Promise.all([lineup.leagueNow(leagueId), import("./pick-race"), import("./engine.server").then((m) => m.getLeagueSettings(leagueId)).catch(() => null)]);
+  const [{ week: nowWeek, season }, { buildPickRace }, raceSettings] = await Promise.all([lineup.leagueNow(leagueId), import("./pick-race"), import("./engine.server").then((m) => m.getLeagueSettings(leagueId)).catch(() => null)]);
   // League median and points wildcards, so the race's live record and playoff field match the standings.
   const standingsRules = { median: Boolean(raceSettings?.schedule.median_game), wildcards: Number(raceSettings?.schedule.points_wildcards ?? 0) || 0 };
 
   // The exact season numbers (best possible lineup for every team, every week) take a while to add up the first
   // time, so they are never built while someone waits. A saved build is used as is; when there is none (or it is
   // old) it builds after the reply, and until it lands the screen gets the quick version below.
+  let week = nowWeek;
   const key = raceKey(leagueId, season, week);
   const db0 = await admin();
   const { data: saved } = await db0.from("lab_cache").select("payload, built_at").eq("key", key).maybeSingle();
@@ -1293,8 +1294,18 @@ export async function pickRace(leagueId: string) {
       if (!runInBackground(() => work().catch(() => raceBuilds.delete(key)))) void work().catch(() => raceBuilds.delete(key));
     }
   }
-  const building = !exact;
-  const settled = exact ?? (await raceQuick(leagueId, meta.rules, week));
+  // Right after the week rolls over (Tue 12 AM ET) this week's build doesn't exist yet. Rather than the quick
+  // points-scored stand-in (which put the wrong team on top for a minute when the season ended), keep showing
+  // last week's build with last week as the live week: every game in it is final, so its numbers, waiver-level
+  // points included, are exactly what the new build will write (Dec 14, 2026).
+  let prior: Awaited<ReturnType<typeof raceSettled>> | null = null;
+  if (!exact && week > 1) {
+    const { data: prev } = await db0.from("lab_cache").select("payload").eq("key", raceKey(leagueId, season, week - 1)).maybeSingle();
+    prior = (prev?.payload ?? null) as Awaited<ReturnType<typeof raceSettled>> | null;
+    if (prior) week = week - 1;
+  }
+  const building = !exact && !prior;
+  const settled = exact ?? prior ?? (await raceQuick(leagueId, meta.rules, week));
 
   // Once the regular season is over the order comes from the finished results. A seeded bracket alone
   // does not end it: the last regular-season week must be final too (playoff-timing.ts, Dec 14, 2026).

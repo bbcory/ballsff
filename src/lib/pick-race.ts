@@ -156,11 +156,14 @@ export function buildPickRace(input: PickRaceInput): PickRace {
 
   // Totals with this week so far. Under "total points" a live week counts as scored; the short-lineup rule is
   // applied when the week is final (who "didn't play" isn't known until the games are over).
+  // Max potential points counts this week's waiver-level points due straight away (Dec 14, 2026, Cory: "can we
+  // see what the points will be beforehand"), so the number and order already match what the week-end build
+  // will write; the row still says how much of it is waiver level.
   const now: Record<string, RaceNumbers> = {};
   for (const t of input.teams) {
     const f = input.totals[t.id] ?? { pf: 0, maxPf: 0, adjustedPf: 0 };
     const l = live?.[t.id];
-    now[t.id] = l ? { pf: r1(f.pf + l.pf), maxPf: r1(f.maxPf + Math.max(l.best, l.pf)), adjustedPf: r1(f.adjustedPf + l.pf) } : f;
+    now[t.id] = l ? { pf: r1(f.pf + l.pf), maxPf: r1(f.maxPf + Math.max(l.best, l.pf) + Math.max(0, l.fill ?? 0)), adjustedPf: r1(f.adjustedPf + l.pf) } : f;
   }
   const standingsNow = provisionalStandings(input.teams, live, input.liveGames, { median: input.median });
   const before = orderFor(rule, input.teams, input.playoffTeams, input.totals, input.fixedPlayoffIds, input.wildcards ?? 0);

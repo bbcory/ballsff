@@ -49,7 +49,7 @@ function Row({ r, mine, lead, onOpen }: { r: PickRaceRow; mine: boolean; lead: b
           <span className="block truncate text-[11px] text-muted-foreground">
             {r.inPlayoffSpot
               ? [r.record, r.miss !== null && r.miss >= 0.5 ? `${pct(r.miss)} to miss the playoffs` : `would pick ${r.ifOut ? slot(r.ifOut) : "earlier"} if they miss`].join(" · ")
-              : [r.value === r.record || r.liveAdd !== null ? null : r.record, r.liveAdd !== null ? `+${r.liveAdd.toFixed(1)} this week` : null, r.fillDue ? `+${r.fillDue.toFixed(1)} waiver level at week's end` : null, r.left !== null ? (r.left > 0 ? `${r.left} left` : "week done") : null].filter(Boolean).join(" · ") || "\u00a0"}
+              : [r.value === r.record || r.liveAdd !== null ? null : r.record, r.liveAdd !== null ? `+${r.liveAdd.toFixed(1)} this week` : null, r.fillDue ? `+${r.fillDue.toFixed(1)} waiver level (counted)` : null, r.left !== null ? (r.left > 0 ? `${r.left} left` : "week done") : null].filter(Boolean).join(" · ") || "\u00a0"}
           </span>
         </span>
         <span className="text-right">
@@ -278,7 +278,7 @@ function TeamBreakdownSheet({ leagueId, teamId, onClose }: { leagueId: string | 
                 </section>
               );
             })}
-            <p className="text-[11px] text-muted-foreground">Gold numbers are bench points the best lineup would have used. A player who recorded at least one stat that week (one carry, one target, one kneel) counts at what he scored, even 0. A spot nobody on the roster played at counts as a waiver-level player once the week is final.</p>
+            <p className="text-[11px] text-muted-foreground">Gold numbers are bench points the best lineup would have used. A player who recorded at least one stat that week (one carry, one target, one kneel) counts at what he scored, even 0. A spot nobody on the roster can play at counts as a waiver-level player, added to the total as soon as that's certain.</p>
             {teamId ? <Link to="/roster" search={{ team: teamId } as never} onClick={onClose} className="block text-center text-xs font-semibold text-dynasty">Open this team's roster</Link> : null}
           </div>
         )}
