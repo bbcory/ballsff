@@ -50,16 +50,22 @@ export const Route = createFileRoute("/_league/dynasty")({
   // Dynasty HQ's two reads start when the link is touched. The sport comes from the league list
   // already in memory, so a basketball league never asks for the football overview.
   loader: ({ context }) => {
-    if (typeof window === "undefined") return;
-    const leagueId = storedActiveLeagueId();
-    if (!leagueId) return;
-    const qc = context.queryClient;
-    void qc.prefetchQuery(leagueBundleQuery(leagueId));
-    const leagues = qc.getQueryData(myLeaguesQuery.queryKey) as Array<{ id: string; sport?: string | null }> | undefined;
-    const sport = leagues?.find((l) => l.id === leagueId)?.sport;
-    if (!sport) return;
-    if (isDailySport(sport)) void qc.prefetchQuery(dailyDynastyOverviewQuery(leagueId));
-    else void qc.prefetchQuery(dynastyOverviewQuery(leagueId));
+    // A preload only warms data; it must never be able to break the screen (Dec 14, 2026).
+    try {
+      if (typeof window === "undefined") return;
+      const leagueId = storedActiveLeagueId();
+      if (!leagueId) return;
+      const qc = context.queryClient;
+      void qc.prefetchQuery(leagueBundleQuery(leagueId));
+      // The league list is stored as { leagues: [...] }. Read it defensively: this preload must never break the screen.
+      const stored = qc.getQueryData(myLeaguesQuery.queryKey) as { leagues?: Array<{ id: string; sport?: string | null }> } | undefined;
+      const sport = Array.isArray(stored?.leagues) ? stored.leagues.find((l) => l.id === leagueId)?.sport : undefined;
+      if (!sport) return;
+      if (isDailySport(sport)) void qc.prefetchQuery(dailyDynastyOverviewQuery(leagueId));
+      else void qc.prefetchQuery(dynastyOverviewQuery(leagueId));
+    } catch {
+      /* the screen loads its own data as usual */
+    }
   },
   head: () => ({
     meta: [

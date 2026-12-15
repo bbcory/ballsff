@@ -18,9 +18,14 @@ import { LootDrop } from "@/components/league/knockout-panels";
 export const Route = createFileRoute("/_league/waivers")({
   // Ask for the claims list as soon as the tab is touched, not after the screen has mounted.
   loader: ({ context }) => {
-    if (typeof window === "undefined") return;
-    const leagueId = storedActiveLeagueId();
-    if (leagueId) void context.queryClient.prefetchQuery(leagueWaiversQuery(leagueId));
+    // A preload only warms data; it must never be able to break the screen (Dec 14, 2026).
+    try {
+      if (typeof window === "undefined") return;
+      const leagueId = storedActiveLeagueId();
+      if (leagueId) void context.queryClient.prefetchQuery(leagueWaiversQuery(leagueId));
+    } catch {
+      /* the screen loads its own data as usual */
+    }
   },
   head: () => ({
     meta: [

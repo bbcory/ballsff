@@ -44,14 +44,19 @@ export const Route = createFileRoute("/cards")({
   // Start the opened view's main read when the link is touched (signed-in views only when a sign-in is saved).
   loaderDeps: ({ search }) => ({ view: search.view, u: search.u }),
   loader: ({ context, deps }) => {
-    if (typeof window === "undefined") return;
-    const qc = context.queryClient;
-    if (deps.u) { void qc.prefetchQuery(publicLockerQuery(deps.u)); return; }
-    if (deps.view === "drops" || deps.view === "home") void qc.prefetchQuery(dropsQuery());
-    if (!hasSavedSignIn()) return;
-    if (deps.view === "packs") void qc.prefetchQuery(packStoreQuery());
-    else if (deps.view === "binder") void qc.prefetchQuery(binderQuery());
-    else if (deps.view === "locker" || deps.view === "players" || deps.view === "home") void qc.prefetchQuery(myLockerQuery());
+    // A preload only warms data; it must never be able to break the screen (Dec 14, 2026).
+    try {
+      if (typeof window === "undefined") return;
+      const qc = context.queryClient;
+      if (deps.u) { void qc.prefetchQuery(publicLockerQuery(deps.u)); return; }
+      if (deps.view === "drops" || deps.view === "home") void qc.prefetchQuery(dropsQuery());
+      if (!hasSavedSignIn()) return;
+      if (deps.view === "packs") void qc.prefetchQuery(packStoreQuery());
+      else if (deps.view === "binder") void qc.prefetchQuery(binderQuery());
+      else if (deps.view === "locker" || deps.view === "players" || deps.view === "home") void qc.prefetchQuery(myLockerQuery());
+    } catch {
+      /* the screen loads its own data as usual */
+    }
   },
   head: () => ({
     meta: [

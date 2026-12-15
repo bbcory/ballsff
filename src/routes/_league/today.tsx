@@ -22,9 +22,14 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_league/today")({
   loader: ({ context }) => {
-    if (typeof window === "undefined" || !hasSavedSignIn()) return;
-    void context.queryClient.prefetchQuery(myDayQuery);
-    void context.queryClient.prefetchQuery(myLeaguesQuery);
+    // A preload only warms data; it must never be able to break the screen (Dec 14, 2026).
+    try {
+      if (typeof window === "undefined" || !hasSavedSignIn()) return;
+      void context.queryClient.prefetchQuery(myDayQuery);
+      void context.queryClient.prefetchQuery(myLeaguesQuery);
+    } catch {
+      /* the screen loads its own data as usual */
+    }
   },
   head: () => ({
     meta: [

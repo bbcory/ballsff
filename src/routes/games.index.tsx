@@ -17,8 +17,13 @@ import { useGamesSport } from "@/components/games/sport-pref";
 
 export const Route = createFileRoute("/games/")({
   loader: ({ context }) => {
-    if (typeof window === "undefined" || !hasSavedSignIn()) return;
-    void context.queryClient.prefetchQuery(gamesHomeQuery());
+    // A preload only warms data; it must never be able to break the screen (Dec 14, 2026).
+    try {
+      if (typeof window === "undefined" || !hasSavedSignIn()) return;
+      void context.queryClient.prefetchQuery(gamesHomeQuery());
+    } catch {
+      /* the screen loads its own data as usual */
+    }
   },
   head: () => ({
     meta: [
