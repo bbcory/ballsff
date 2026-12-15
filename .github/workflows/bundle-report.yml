@@ -5,7 +5,7 @@ name: Bundle report
 on:
   workflow_dispatch:
   push:
-    branches: ["claude/**"]
+    branches: ["claude/**", "main"]
 
 concurrency:
   group: bundle-${{ github.ref }}
@@ -30,4 +30,18 @@ jobs:
         if: steps.maps.outcome == 'failure'
         run: bun x vite build
       - name: Report
+        id: report
         run: node scripts/bundle-report.mjs
+      # Tells the app's Agent HQ (Release Checker) how big the launch code is. Only on main, and only
+      # once the repository secrets HQ_URL and HQ_JOB_TOKEN exist.
+      - name: Report launch size to the Agent HQ
+        if: github.ref == 'refs/heads/main' && steps.report.outputs.startup_bytes != ''
+        env:
+          HQ_URL: ${{ secrets.HQ_URL }}
+          HQ_JOB_TOKEN: ${{ secrets.HQ_JOB_TOKEN }}
+          BYTES: ${{ steps.report.outputs.startup_bytes }}
+        run: |
+          if [ -z "$HQ_URL" ] || [ -z "$HQ_JOB_TOKEN" ]; then echo "Agent HQ secrets are not set; nothing sent."; exit 0; fi
+          curl -sS -m 20 -X POST "$HQ_URL/api/public/hooks/release-report" \
+            -H "Content-Type: application/json" -H "x-job-token: $HQ_JOB_TOKEN" \
+            -d "{\"sha\":\"$GITHUB_SHA\",\"startupBytes\":$BYTES}" || echo "Could not reach the app; the push itself is unaffected."
