@@ -28,6 +28,7 @@ export const ADMIN_GROUPS = [
     { to: "/admin/league-history", label: "League History", hint: "Imported seasons", icon: History },
   ] },
   { label: "App health", items: [
+    { to: "/admin/hq" as never, label: "Agent HQ", hint: "Background work, live in 3D", icon: LayoutGrid },
     { to: "/admin/injuries" as never, label: "Injury desk", hint: "Set a player's status yourself", icon: HeartPulse },
     { to: "/admin/health", label: "Health", hint: "Data feeds and jobs", icon: Activity },
     { to: "/admin/prospects" as never, label: "Prospect data", hint: "Rookie research data check", icon: GraduationCap },

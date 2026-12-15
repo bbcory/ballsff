@@ -112,6 +112,7 @@ export const ADMIN_SEARCH_INDEX: AdminSearchEntry[] = [
 
   /* ------------------------------------------------- App health */
   { id: "prospect-data", title: "Prospect data check", area: "App health", description: "Rookie Research Center storage: how many prospects have college stats, game logs and charting, and buttons to run the sync now.", keywords: ["prospects", "rookie research", "college stats", "draft board", "pff college", "rank history", "scouting data"], to: "/admin/prospects" },
+  { id: "agent-hq", title: "Agent HQ", area: "App health", description: "Every agent in a live 3D front office: who is working, what failed and what needs you.", keywords: ["hq", "agents", "front office", "3d view", "office", "headquarters"], to: "/admin/hq" },
   { id: "health", title: "Health", area: "App health", description: "Data feeds, background jobs, app errors and checks.", keywords: ["status", "is it broken", "jobs", "errors", "uptime"], to: "/admin/health" },
   { id: "scores-vs-espn", title: "Scores vs ESPN (featured league)", area: "App health › Health", description: "Nightly check that league scores match ESPN; sync ESPN scoring rules.", keywords: ["score mismatch", "scores dont match espn", "scoring rules", "scoring check"], to: "/admin/health", find: "Scores vs ESPN" },
   { id: "week-switchover", title: "Football week switchover", area: "App health › Health", description: "When the NFL fantasy week rolled over.", keywords: ["week rollover", "tuesday rollover", "current week"], to: "/admin/health", find: "Football week switchover" },

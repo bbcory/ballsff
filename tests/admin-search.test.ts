@@ -44,6 +44,9 @@ describe("admin search finds settings by loose wording", () => {
     expect(top("reverse a card trade")).toEqual(["trade-controls"]);
     expect(top("boost odds")).toEqual(["pack-boosts"]);
     expect(top("cron jobs")).toEqual(["background-jobs"]);
+    expect(top("front office")).toEqual(["agent-hq"]);
+    expect(top("agents")).toEqual(["agent-hq"]);
+    expect(top("hq")).toEqual(["agent-hq"]);
   });
   it("returns nothing for unrelated text", () => {
     expect(searchAdmin(P, "zebra pancake", 5)).toEqual([]);
@@ -54,7 +57,7 @@ describe("admin search finds settings by loose wording", () => {
 });
 
 describe("admin search index", () => {
-  const ROUTES = new Set(["/admin", "/admin/health", "/admin/engagement", "/admin/baller", "/admin/people", "/admin/feedback", "/admin/honors", "/admin/notifications",
+  const ROUTES = new Set(["/admin", "/admin/hq", "/admin/health", "/admin/engagement", "/admin/baller", "/admin/people", "/admin/feedback", "/admin/honors", "/admin/notifications",
     "/admin/leagues", "/admin/league-history", "/admin/cards", "/admin/creator", "/admin/trade-lab", "/admin/rank-gaps", "/admin/whats-new", "/admin/brackets", "/admin/store", "/admin/prospects",
     "/cards", "/rank-board", "/nba-rank-board", "/dynasty-rankings", "/archive", "/formulas", "/bb-score", "/projection-accuracy"]);
   const OPENS = /^(admin-section:(leagues|sync|projections|rankings|app)|pack-settings|pack-boosts|pack-gifts|launch-popup|card-pay|trade-controls|creator-tab:(calendar|home|rankings|review|queue|content|intel|history|library))$/;
