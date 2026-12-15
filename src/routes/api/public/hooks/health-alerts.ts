@@ -16,7 +16,9 @@ export const Route = createFileRoute("/api/public/hooks/health-alerts")({
         if (!outcome.skipped) {
           const origin = new URL(request.url).origin;
           const { runInBackground } = await import("@/lib/background.server");
-          runInBackground(async () => (await import("@/lib/agent-hq-checks.server")).rerunStoppedJobs(origin));
+          const rerun = async () => (await import("@/lib/agent-hq-checks.server")).rerunStoppedJobs(origin);
+          // Where the server can't keep working after the reply, the re-run is finished before it (a failure never fails the check).
+          if (!runInBackground(rerun)) await rerun().catch(() => undefined);
         }
         return new Response(
           JSON.stringify({ ok: true, ...(outcome.skipped ? { skipped: "already running" } : outcome.result) }),
