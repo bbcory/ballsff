@@ -12,7 +12,7 @@
  * projected per-game fantasy value on the NBA age curve.
  */
 import { pagedQuery } from "@/lib/paged-read";
-import { availability, clampAdjust, regularSeasons, durabilityMultiplier, dynastyAgeMultiplier, dynastyModelValue, dynastyNotes, nbaCurveKey, type DynastyRankRow, type SeasonGames } from "./dynasty-rank";
+import { availability, clampAdjust, inactivityMultiplier, regularSeasons, durabilityMultiplier, dynastyAgeMultiplier, dynastyModelValue, dynastyNotes, nbaCurveKey, type DynastyRankRow, type SeasonGames } from "./dynasty-rank";
 import type { LeagueSettings } from "./league-settings";
 import type { PlayerValueInputs } from "./player-value.server";
 
@@ -157,14 +157,18 @@ export async function nflDynastyBoard(input: { superflex?: boolean; settings?: L
     const avail = availability(games);
     const durability = pos === "K" || pos === "DEF" ? 1 : durabilityMultiplier(games, p.injury_status);
     const rate = Math.max(0, Number(values.healthyRate.get(p.id) ?? (values.ros.get(p.id) ?? 0) / values.context.weeksLeft));
+    const played: Record<number, number> = {};
+    for (const g of games) played[g.season] = g.played;
+    const idle = inactivityMultiplier({ played, season: values.context.season, week: values.context.week, yearsExp: p.years_exp ?? null, position: pos });
     return {
       p,
       pos,
       mult,
+      idle,
       durability,
       missed: avail.missed,
       games: avail.games,
-      model: dynastyModelValue({ rate, replacement: replacement(pos), ageMult: mult, durability, position: pos }),
+      model: dynastyModelValue({ rate, replacement: replacement(pos), ageMult: mult, durability, position: pos }) * idle,
       market: mkt.get(p.id) ?? null,
     };
   });
@@ -178,7 +182,7 @@ export async function nflDynastyBoard(input: { superflex?: boolean; settings?: L
     const m = r.model / maxModel;
     // The market already prices age; durability is applied to it too, since
     // trade values react slowly to a player who keeps missing time.
-    const k = r.market != null ? (r.market / maxMarket) * (0.5 + 0.5 * r.durability) : null;
+    const k = r.market != null ? (r.market / maxMarket) * (0.5 + 0.5 * r.durability) * (0.5 + 0.5 * r.idle) : null;
     const adj = adjust[r.p.id] ?? 0;
     const score = (k != null ? 0.6 * k + 0.4 * m : 0.9 * m) * (1 + adj / 100);
     return { ...r, score, adj };
@@ -190,7 +194,7 @@ export async function nflDynastyBoard(input: { superflex?: boolean; settings?: L
     .filter((r) => r.score > 0)
     .map((r, i) => {
       const row = {
-        position: r.pos, age: (r.p.age ?? null) as number | null, ageMult: Math.round(r.mult * 100) / 100,
+        position: r.pos, age: (r.p.age ?? null) as number | null, ageMult: Math.round(r.mult * 100) / 100, idle: r.idle,
         durability: Math.round(r.durability * 100) / 100, missed: r.missed, games: r.games,
         marketRank: marketRank.get(r.p.id) ?? null, modelRank: modelRank.get(r.p.id) ?? 999, adjust: r.adj,
       };

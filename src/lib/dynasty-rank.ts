@@ -127,6 +127,29 @@ export function durabilityMultiplier(history: SeasonGames[], injuryStatus?: stri
 }
 
 /**
+ * Long absence (Dec 15, 2026, Cory: Brandon Aiyuk ranked 98th after nearly two seasons without a game). The
+ * model holds a proven player's old baseline, and availability only sees seasons he has game lines in, so a
+ * season he never played didn't count against him. A veteran (not a rookie) who has gone a long time without
+ * playing loses model value; the trade market gets half the cut, since it prices some of this already.
+ *  - no games this season or last (once this season is a few weeks old): ×0.45
+ *  - early in a season (before Week 5), none last season: ×0.6
+ * A player who missed only this season (a benched QB, say) is left alone. No game history at all (no ESPN id
+ * matched) is unknown, not idle. `played` maps a season to games played.
+ */
+export function inactivityMultiplier(o: { played: Record<number, number>; season: number; week: number; yearsExp: number | null; position: string }) {
+  if (o.position === "K" || o.position === "DEF") return 1;
+  if (Object.keys(o.played).length === 0) return 1;
+  if ((o.yearsExp ?? 0) < 1) return 1;
+  const now = o.played[o.season] ?? 0;
+  const last = o.played[o.season - 1] ?? 0;
+  // A second-year player had no "last season" to miss.
+  const lastCounts = (o.yearsExp ?? 0) >= 2;
+  if (o.week < 5) return lastCounts && last === 0 ? 0.6 : 1;
+  if (now === 0 && lastCounts && last === 0) return 0.45;
+  return 1;
+}
+
+/**
  * Our side of the dynasty score, before blending with the trade market:
  * points per game above what a waiver-level starter at the position scores
  * (plus a sliver of raw scoring so young backups aren't all zero), carried
@@ -145,10 +168,11 @@ export function clampAdjust(pct: unknown) {
 }
 
 /** Short reasons shown under a player on the dynasty board. */
-export function dynastyNotes(r: { position: string; age: number | null; ageMult: number; durability: number; missed: number; games: number; marketRank: number | null; modelRank: number; adjust: number }): string[] {
+export function dynastyNotes(r: { idle?: number | undefined; position: string; age: number | null; ageMult: number; durability: number; missed: number; games: number; marketRank: number | null; modelRank: number; adjust: number }): string[] {
   const out: string[] = [];
   if (r.ageMult >= 1.08) out.push("Years of prime ahead");
   else if (r.ageMult <= 0.8 && r.age) out.push(`Age ${r.age}: fewer prime years left`);
+  if (r.idle !== undefined && r.idle < 1) out.push("Hasn't played since before last season");
   if (r.durability <= 0.95 && r.games > 0) out.push(`Missed ${r.missed} of his last ${r.games} games`);
   else if (r.durability >= 1.02 && r.games >= 30) out.push("Rarely misses a game");
   if (r.marketRank !== null && r.modelRank - r.marketRank >= 12) out.push("Trade market is higher on him than our model");
