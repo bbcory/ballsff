@@ -1,20 +1,15 @@
 {
-  "img": "assets/heads/4241416.png",
-  "name": "CHUBA HUBBARD",
-  "meta": "CAR \u00b7 RB \u00b7 303.5 PPR pts, 3rd in fantasy",
-  "color": "#0085ca",
+  "day": 1,
+  "name": "Chuba Hubbard",
+  "team": "CAR",
+  "pos": "RB",
+  "number": 30,
+  "meta": "CAR · RB · 303.5 PPR pts, 3rd in fantasy",
   "clues": [
-    [
-      "2026 so far",
-      "1,254 rush yds \u00b7 15 TD \u00b7 41 rec"
-    ],
-    [
-      "Draft",
-      "4th round, pick #126, 2021"
-    ],
-    [
-      "Giveaway",
-      "Oklahoma State. Wears #30."
-    ]
-  ]
+    ["2026 so far", "1,254 rush yds · 15 TD · 41 rec"],
+    ["Draft", "4th round, pick #126, 2021"],
+    ["Giveaway", "Oklahoma State. Wears #30."]
+  ],
+  "reveal": ["Got him on clue 1? You know ball.", "Comment which clue you got it on."],
+  "footer": "New player every day. Follow so you don't miss it."
 }

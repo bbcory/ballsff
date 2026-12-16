@@ -1,15 +1,16 @@
-"""Blind Rank episode builder (spec-driven)."""
-import json, sys, html, os
-OUT = sys.argv[1]
-SPEC_PATH = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "example.json")
-SPEC_IN = json.load(open(SPEC_PATH))
-D = SPEC_IN["players"]
-COL = {"DAL":"#003594","TEN":"#4b92db","LA":"#003594","NYJ":"#125740","SEA":"#69be28"}
-# reveal order and where the "manager" places each one
-ORDER = SPEC_IN["order"]
+"""Blind Rank: five players, one at a time, each locked into a 1-5 slot blind; then the real order by PPG."""
+import os, sys, json, html
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
+from common import load_spec, write_project, E
+from art import face, accent, FACE_CSS
+OUT, SPEC = load_spec(__file__)
+PICKS = SPEC["picks"]                       # reveal order: {name, team, number, ppg, slot, say}
+assert len(PICKS) == 5 and sorted(p["slot"] for p in PICKS) == [1, 2, 3, 4, 5], "need 5 picks using slots 1-5 once each"
+D = {p["name"]: p for p in PICKS}
+ORDER = [(p["name"], p["slot"], p["say"]) for p in PICKS]
+POS = SPEC.get("pos", "WR"); POSP = SPEC.get("pos_plural", POS + "s")
 truth = sorted(D, key=lambda n: -D[n]["ppg"])
 TRUE = {n: i + 1 for i, n in enumerate(truth)}
-
 T0, PER = 1.6, 4.3
 rev = [T0 + k * PER for k in range(5)]
 T_TRUTH = rev[-1] + PER + 0.6
@@ -18,16 +19,16 @@ T_SCORE = truth_t[-1] + 1.0
 TOTAL = T_SCORE + 4.6
 
 def card(k, n):
-    p = D[n]; c = COL[p["team"]]
+    p = D[n]; c = accent(p["team"])
     return (f'<div class="rc clip" id="rc{k}" data-start="{rev[k]:.3f}" data-duration="{PER - 0.05:.3f}" data-layout-allow-occlusion>'
-            f'<div class="rch" style="border-color:{c}"><img src="{p["img"]}" alt=""></div>'
-            f'<div class="rcn">{html.escape(n)}</div><div class="rct">{p["team"]} · WR</div>'
+            f'<div class="rch" style="border-color:{c}">{face(p["team"], p.get("number"))}</div>'
+            f'<div class="rcn">{html.escape(n)}</div><div class="rct">{E(p["team"])} · {E(POS)}</div>'
             f'<div class="say" id="say{k}">{html.escape(ORDER[k][2])}</div></div>')
 def placed(k, n, slot):
-    p = D[n]; c = COL[p["team"]]
+    p = D[n]; c = accent(p["team"])
     tr = TRUE[n]; ok = tr == slot
     return (f'<div class="pl" id="pl{k}" style="top:{830 + (slot - 1) * 82}px">'
-            f'<div class="plh" style="border-color:{c}"><img src="{p["img"]}" alt=""></div>'
+            f'<div class="plh" style="border-color:{c}">{face(p["team"], p.get("number"))}</div>'
             f'<div class="pln">{html.escape(n)}</div>'
             f'<div class="tru {"ok" if ok else "bad"}" id="tr{slot}"><span class="ppg">{p["ppg"]} PPG</span><span class="mk">{"&#10003;" if ok else "REAL #" + str(tr)}</span></div></div>')
 
@@ -50,7 +51,7 @@ scene = f'''<template>
 #stage {{ position:absolute; left:120px; top:500px; width:660px; height:310px; }}
 .rc {{ position:absolute; left:120px; top:500px; width:660px; height:310px; border-radius:24px; background:#131317; border:3px solid rgba(212,175,55,.7); box-shadow:0 0 60px rgba(212,175,55,.16); display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding-top:16px; }}
 .rch {{ width:140px; height:140px; border-radius:50%; border:6px solid; overflow:hidden; background:#1d1d22; }}
-.rch img {{ width:100%; height:100%; object-fit:cover; object-position:center 12%; }}
+{FACE_CSS}
 .rcn {{ margin-top:6px; font-family:"League Gothic", sans-serif; font-size:58px; line-height:1; }}
 .rct {{ font-size:24px; font-weight:800; color:rgba(255,255,255,.6); }}
 .say {{ position:absolute; left:20px; right:20px; bottom:14px; text-align:center; font-size:30px; font-weight:900; color:#d4af37; opacity:0; }}
@@ -62,7 +63,6 @@ scene = f'''<template>
 .slot.hot {{ border-color:#d4af37; background:#1e1a0e; }}
 .pl {{ position:absolute; left:196px; width:584px; height:74px; display:flex; align-items:center; opacity:0; }}
 .plh {{ width:58px; height:58px; border-radius:50%; overflow:hidden; border:3px solid; background:#1d1d22; flex:none; }}
-.plh img {{ width:100%; height:100%; object-fit:cover; object-position:center 12%; }}
 .pln {{ margin-left:14px; font-size:32px; font-weight:900; flex:1; white-space:nowrap; }}
 .tru {{ display:flex; flex-direction:column; align-items:flex-end; margin-right:14px; opacity:0; }}
 .ppg {{ font-size:22px; font-weight:800; color:rgba(255,255,255,.7); }}
@@ -83,15 +83,15 @@ scene = f'''<template>
 </style>
 <div id="root" data-composition-id="br" data-width="1080" data-height="1920">
   <div id="bg1" data-layout-allow-overflow></div><div id="bg2"></div>
-  <div id="hdr"><div id="eye"><span>BLIND RANK · 2026 WRs</span><span>BB SPORTS</span></div>
-    <div id="title">BLIND RANK <b>5 WRs</b></div>
-    <div id="rules">Place each before seeing the next. No moving.</div></div>
-  <div id="hook" class="clip" data-start="0" data-duration="{T0:.3f}"><div id="hq">{"".join('<div class="q">?</div>' for _ in range(5))}</div><div id="hl">5 WRs. ONE SHOT. NO TAKE-BACKS.</div></div>
+  <div id="hdr"><div id="eye"><span>BLIND RANK · {E(SPEC.get("label", "EPISODE " + str(SPEC.get("episode", 1))))}</span><span>BB SPORTS</span></div>
+    <div id="title">BLIND RANK <b>5 {E(POSP)}</b></div>
+    <div id="rules">{E(SPEC.get("rules", "Place each before seeing the next. No moving."))}</div></div>
+  <div id="hook" class="clip" data-start="0" data-duration="{T0:.3f}"><div id="hq">{"".join('<div class="q">?</div>' for _ in range(5))}</div><div id="hl">5 {E(POSP)}. ONE SHOT. NO TAKE-BACKS.</div></div>
   {slots}
   {cards}
   {pls}
-  <div id="truth" class="clip" data-start="{T_TRUTH:.3f}" data-duration="{T_SCORE - T_TRUTH:.3f}"><div id="t1">THE REAL ORDER</div><div id="t2">BY POINTS PER GAME</div><div id="t3">2026 PPR through Week 14</div></div>
-  <div id="scorebox" class="clip" data-start="{T_SCORE:.3f}" data-duration="{TOTAL - T_SCORE:.3f}"><div id="s1">{score}/5</div><div id="s2">JSN, THE #1 WR, STUCK AT #3</div><div id="s3">How would you rank them? Comment 1-5.</div></div>
+  <div id="truth" class="clip" data-start="{T_TRUTH:.3f}" data-duration="{T_SCORE - T_TRUTH:.3f}"><div id="t1">THE REAL ORDER</div><div id="t2">{E(SPEC.get("truth_label", "BY POINTS PER GAME"))}</div><div id="t3">{E(SPEC.get("truth_note", ""))}</div></div>
+  <div id="scorebox" class="clip" data-start="{T_SCORE:.3f}" data-duration="{TOTAL - T_SCORE:.3f}"><div id="s1">{score}/5</div><div id="s2">{E(SPEC.get("score_line", ""))}</div><div id="s3">{E(SPEC.get("cta", "How would you rank them? Comment 1-5."))}</div></div>
   <div id="redflash"></div><div id="flash"></div>
 </div>
 <script>
@@ -115,7 +115,7 @@ REV.forEach((t0, k) => {{
   tl.to("#sl" + SLOT[k], {{ borderColor: "rgba(212,175,55,.45)", duration: 0.2 }}, lock + 0.25);
   tl.to("#rc" + k, {{ scale: 0.6, y: 300, opacity: 0, duration: 0.3, ease: "power2.in" }}, lock - 0.05);
 }});
-// JSN gut punch
+// last card: no choice left
 tl.fromTo("#say4", {{ scale: 2 }}, {{ scale: 1, duration: 0.25, ease: "power4.in" }}, REV[4] + 0.5);
 tl.fromTo("#redflash", {{ opacity: 0 }}, {{ opacity: 0.25, duration: 0.05 }}, REV[4] + 0.75);
 tl.to("#redflash", {{ opacity: 0, duration: 0.4 }}, REV[4] + 0.8);
@@ -132,21 +132,10 @@ tl.fromTo("#s3", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.3 }}, {T_SCORE + 1
 window.__timelines["br"] = tl;
 </script>
 </template>'''
-os.makedirs(f"{OUT}/compositions", exist_ok=True)
-open(f"{OUT}/compositions/br.html", "w").write(scene)
-open(f"{OUT}/index.html", "w").write(f'''<!doctype html>
-<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=1080, height=1920" />
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
-<style>* {{ margin:0; padding:0; box-sizing:border-box; }} html,body {{ width:1080px; height:1920px; overflow:hidden; background:#08080a; }} #main {{ position:relative; width:100%; height:100%; }}</style></head>
-<body><div id="main" data-composition-id="main" data-start="0" data-duration="{TOTAL:.3f}" data-width="1080" data-height="1920">
-  <div id="br" data-composition-id="br" data-composition-src="compositions/br.html" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
-  <audio id="mix" src="assets/mix.wav" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="2" data-volume="1"></audio>
-</div><script>window.__timelines = window.__timelines || {{}}; window.__timelines["main"] = gsap.timeline({{ paused: true }});</script></body></html>''')
 hops = []; locks = []
 for k, o in enumerate(ORDER):
     openn = [s for s in range(1, 6) if s not in [x[1] for x in ORDER[:k]]]
     for j in range(len(openn) + 1): hops.append(rev[k] + 0.7 + j * 0.28)
     locks.append(rev[k] + 0.75 + (len(openn) + 1) * 0.28 + 0.15)
-json.dump({"total": TOTAL, "rev": rev, "hops": hops, "locks": locks, "gut": rev[4] + 0.75, "truth": T_TRUTH, "truth_t": truth_t,
-           "ok": [TRUE[o[0]] == o[1] for o in sorted(ORDER, key=lambda x: x[1])], "score": T_SCORE}, open(f"{OUT}/cues.json", "w"), indent=1)
-print("total", round(TOTAL, 2), "score", score)
+write_project(OUT, "br", scene, TOTAL, {"rev": rev, "hops": hops, "locks": locks, "gut": rev[4] + 0.75, "truth": T_TRUTH, "truth_t": truth_t,
+              "ok": [TRUE[o[0]] == o[1] for o in sorted(ORDER, key=lambda x: x[1])], "score": T_SCORE})

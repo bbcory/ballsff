@@ -1,19 +1,34 @@
-"""'Can a random roster go 17-0?' episode builder. Writes HyperFrames project + cues.json.
-An episode is a JSON spec, so the same template makes every future episode."""
-import json, sys, html, math, os
-OUT = sys.argv[1]
-SPEC_PATH = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "example.json")
-SPEC_IN = json.load(open(SPEC_PATH))
-H = SPEC_IN["heads"]
-COL = {"BUF":"#00338d","NYG":"#0b2265","SF":"#aa0000","LA":"#003594","CLE":"#ff3c00","ARI":"#97233f","KC":"#e31837","DET":"#0076b6","PHI":"#004c54","DAL":"#003594","MIA":"#008e97","BAL":"#241773","CIN":"#fb4f14","GB":"#203731","MIN":"#4f2683","SEA":"#69be28","NYJ":"#125740","PIT":"#ffb612","LV":"#a5acaf","DEN":"#fb4f14","HOU":"#a71930","JAX":"#006778","TEN":"#4b92db","IND":"#002c5f","NE":"#c60c30","CHI":"#c83803","TB":"#d50a0a","ATL":"#a71930","NO":"#d3bc8d","CAR":"#0085ca","WAS":"#5a1414","LAC":"#0080c6"}
-CITY = {"BUF":"Buffalo","NYG":"New York","SF":"San Francisco","LA":"Los Angeles","CLE":"Cleveland","ARI":"Arizona"}
-DARKTXT = {"PIT","NO","LV"}
-# ---------------- episode spec ----------------
-SPINS = SPEC_IN["spins"]  # [slot, team, player, ovr, ppg, note]  note: bad | respin | stuck | ""
+"""Can a random roster go 17-0? Slot-machine spins build a roster (one re-spin allowed), then a 17-game sim."""
+import os, sys, json, html, math, random
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
+from common import load_spec, write_project, E
+from art import face, accent, team as team_of, TEAMS, FACE_CSS
+OUT, SPEC = load_spec(__file__)
+COL = {k: v[0] for k, v in TEAMS.items()}
 SLOTS = ["QB", "RB", "WR", "WR2", "TE"]
-SLOT_OF = [0, 0, 1, 2, 3, 4]
-GAMES = SPEC_IN["games"]  # [opponent, W|L, score]
-OVR = round(sum(s[3] for s in SPINS if s[5] != "bad") / len([s for s in SPINS if s[5] != "bad"]))
+SP_IN = SPEC["spins"]   # in spin order: {slot, team, name, number, ovr, ppg, note}; note: bad (gets re-spun) | respin | stuck | ""
+SPINS = [(x["slot"], x["team"], x["name"], int(x["ovr"]), x["ppg"], x.get("note", ""), x.get("number")) for x in SP_IN]
+SLOT_OF, ptr = [], 0
+for x in SPINS:
+    SLOT_OF.append(ptr)
+    if x[5] != "bad": ptr += 1
+assert ptr == 5, "spins must fill QB, RB, WR, WR, TE (a 'bad' spin is replaced by the next one)"
+BAD = next((i for i, x in enumerate(SPINS) if x[5] == "bad"), None)
+STUCK = next((i for i, x in enumerate(SPINS) if x[5] == "stuck"), None)
+RESPIN = BAD + 1 if BAD is not None else None
+GAMES = [(g["opp"], g["result"], g["score"]) for g in SPEC["games"]]
+assert len(GAMES) == 17 and all(g[1] in ("W", "L") for g in GAMES), "need 17 games with result W or L"
+OVR = round(sum(s[3] for s in SPINS if s[5] != "bad") / 5)
+W16 = sum(1 for g in GAMES[:16] if g[1] == "W"); WINS = sum(1 for g in GAMES if g[1] == "W"); LOSSES = 17 - WINS
+END = SPEC.get("end", {})
+E2 = END.get("headline") or ("PERFECT SEASON." if WINS == 17 else "ONE GAME AWAY." if WINS == 16 and GAMES[16][1] == "L" else f"{WINS} WINS.")
+SUSP = SPEC.get("suspense") or (f"16-0. ONE GAME FROM HISTORY." if W16 == 16 else f"{W16}-{16 - W16}. ONE GAME LEFT.")
+LABELS = []; n = 0
+for i, x in enumerate(SPINS):
+    pos = "WR" if SLOTS[SLOT_OF[i]] == "WR2" else SLOTS[SLOT_OF[i]]
+    if i == RESPIN: LABELS.append(f"RE-SPIN · {pos}")
+    else: n += 1; LABELS.append(f"SPIN {n} · {pos}")
+LAST_SPIN = len(SPINS) - 1
 # ---------------- timing ----------------
 T_SPIN0, SPIN_LEN, LAND_HOLD = 2.0, 1.75, 1.35
 t = T_SPIN0; spin_t = []
@@ -30,8 +45,8 @@ T_END = game_t[16] + 1.3
 TOTAL = T_END + 6.0
 
 def team_cell(tm, cls=""):
-    c = COL.get(tm, "#333"); txt = "#111" if tm in DARKTXT else "#fff"
-    return f'<div class="cell {cls}" style="background:{c};color:{txt}">{tm}</div>'
+    c, txt, _ = team_of(tm)
+    return f'<div class="cell {cls}" data-layout-allow-occlusion style="background:{c};color:{txt}">{tm}</div>'
 
 import random
 rnd = random.Random(17)
@@ -42,7 +57,7 @@ for k, s in enumerate(SPINS):
     strips.append(f'<div class="strip clip" id="s{k}" data-start="{spin_t[k]:.3f}" data-duration="{(spin_t[k+1] if k+1 < len(SPINS) else T_OVR) - spin_t[k]:.3f}" data-layout-allow-overflow><div class="reel" id="reel{k}" data-layout-allow-occlusion>' + "".join(team_cell(x) for x in cells) + "</div></div>")
 
 def row(k, s):
-    return (f'<div class="pick" id="p{k}"><div class="ph"><img src="{H[s[2]]["img"]}" alt=""></div>'
+    return (f'<div class="pick" id="p{k}"><div class="ph" style="border-color:{accent(s[1])}">{face(s[1], s[6], False)}</div>'
             f'<div class="pn"><div class="pnm">{html.escape(s[2])}</div><div class="pmeta">{s[1]} · {s[4]} PPG</div></div>'
             f'<div class="ovr {"low" if s[3] < 80 else ""}">{s[3]}</div></div>')
 
@@ -50,6 +65,22 @@ slot_rows = "".join(f'<div class="slot" id="slot{i}"><div class="pos">{"WR" if n
 picks = "".join(row(k, s) for k, s in enumerate(SPINS))
 tiles = "".join(f'<div class="tile" id="g{i}"><div class="go">{GAMES[i][0]}</div><div class="gr {GAMES[i][1]}">{GAMES[i][1]} {GAMES[i][2]}</div></div>' for i in range(17))
 
+BAD_JS = "" if BAD is None else f"""// bad pick: shake + red, then the row slides out before the re-spin
+tl.fromTo("#p{BAD}", {{ x: 0 }}, {{ x: 10, duration: 0.05, yoyo: true, repeat: 5, ease: "none", immediateRender: false }}, SP[{BAD}] + LEN + 0.6);
+tl.fromTo("#redflash", {{ opacity: 0 }}, {{ opacity: 0.22, duration: 0.05, immediateRender: false }}, SP[{BAD}] + LEN + 0.9);
+tl.to("#redflash", {{ opacity: 0, duration: 0.35 }}, SP[{BAD}] + LEN + 0.95);
+tl.fromTo("#bad .stampbox", {{ scale: 2.2, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: 0.22, ease: "power4.in" }}, SP[{BAD}] + LEN + 0.9);
+tl.to("#p{BAD}", {{ opacity: 0, x: -120, duration: 0.3, ease: "power2.in" }}, SP[{BAD + 1}] - 0.3);
+"""
+STUCK_JS = "" if STUCK is None else f"""tl.fromTo("#stuck .stampbox", {{ scale: 2.2, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: 0.22, ease: "power4.in" }}, SP[{STUCK}] + LEN + 0.9);
+tl.fromTo("#p{STUCK}", {{ x: 0 }}, {{ x: 10, duration: 0.05, yoyo: true, repeat: 5, ease: "none", immediateRender: false }}, SP[{STUCK}] + LEN + 0.6);
+tl.fromTo("#redflash", {{ opacity: 0 }}, {{ opacity: 0.22, duration: 0.05, immediateRender: false }}, SP[{STUCK}] + LEN + 0.9);
+tl.to("#redflash", {{ opacity: 0, duration: 0.35 }}, SP[{STUCK}] + LEN + 0.95);
+"""
+FINAL_JS = (f"""tl.fromTo("#redflash", {{ opacity: 0 }}, {{ opacity: 0.35, duration: 0.05, immediateRender: false }}, GT[16]);
+tl.to("#redflash", {{ opacity: 0, duration: 0.5 }}, GT[16] + 0.05);""" if GAMES[16][1] == "L" else
+            f"""tl.fromTo("#flash", {{ opacity: 0 }}, {{ opacity: 0.45, duration: 0.05, immediateRender: false }}, GT[16]);
+tl.to("#flash", {{ opacity: 0, duration: 0.6 }}, GT[16] + 0.05);""")
 scene = f'''<template>
 <style>
 #root {{ position:absolute; inset:0; background:#08080a; font-family:Inter, sans-serif; color:#fff; overflow:hidden; }}
@@ -75,7 +106,7 @@ scene = f'''<template>
 .pick {{ position:absolute; left:120px; width:660px; height:66px; display:flex; align-items:center; padding-left:84px; padding-right:12px; opacity:0; }}
 {''.join(f'#p{k} {{ top:{806 + SLOT_OF[k] * 74}px; }} ' for k in range(len(SPINS)))}
 .ph {{ width:56px; height:56px; border-radius:50%; overflow:hidden; background:#202024; flex:none; border:2px solid #d4af37; }}
-.ph img {{ width:100%; height:100%; object-fit:cover; object-position:center 12%; }}
+{FACE_CSS}
 .pn {{ margin-left:14px; flex:1; }}
 .pnm {{ font-size:30px; font-weight:900; line-height:1.05; }}
 .pmeta {{ font-size:22px; font-weight:700; color:rgba(255,255,255,.6); }}
@@ -101,9 +132,9 @@ scene = f'''<template>
 .gr {{ position:absolute; left:0; right:0; bottom:6px; text-align:center; white-space:nowrap; font-size:22px; font-weight:900; opacity:0; }}
 .gr.W {{ color:#7ee787; }} .gr.L {{ color:#ff6b6b; }}
 #susp {{ position:absolute; left:120px; top:1178px; width:660px; height:66px; display:flex; align-items:center; justify-content:center; text-align:center; font-size:36px; font-weight:900; color:#d4af37; background:#08080a; }}
-#end {{ position:absolute; left:120px; top:494px; width:660px; height:300px; border-radius:24px; background:#0e0e11; border:3px solid #e5484d; text-align:center; padding-top:16px; }}
+#end {{ position:absolute; left:120px; top:494px; width:660px; height:300px; border-radius:24px; background:#0e0e11; border:3px solid {'#d4af37' if WINS == 17 else '#e5484d'}; text-align:center; padding-top:16px; }}
 #e1 {{ font-family:"League Gothic", sans-serif; font-size:150px; line-height:.95; color:#fff; }}
-#e2 {{ font-size:36px; font-weight:900; color:#ff6b6b; letter-spacing:.06em; }}
+#e2 {{ font-size:36px; font-weight:900; color:{'#d4af37' if WINS == 17 else '#ff6b6b'}; letter-spacing:.06em; }}
 #e3 {{ font-size:26px; font-weight:700; color:rgba(255,255,255,.7); margin-top:6px; }}
 #cta {{ position:absolute; left:120px; top:1180px; width:660px; height:64px; border-radius:16px; background:linear-gradient(90deg, rgba(212,175,55,.3), rgba(212,175,55,.08)); border:2px solid #d4af37; display:flex; flex-direction:column; justify-content:center; text-align:center; }}
 #cta1 {{ font-size:28px; font-weight:900; }}
@@ -112,7 +143,7 @@ scene = f'''<template>
 </style>
 <div id="root" data-composition-id="ep" data-width="1080" data-height="1920">
   <div id="bg1" data-layout-allow-overflow></div><div id="bg2"></div>
-  <div id="hdr"><div id="eye"><span>EPISODE 1 · 2026 PLAYERS</span><span>BB SPORTS</span></div>
+  <div id="hdr"><div id="eye"><span>{E(SPEC.get("label", "EPISODE " + str(SPEC.get("episode", 1))))}</span><span>BB SPORTS</span></div>
     <div id="title">CAN A RANDOM ROSTER<br>GO <b>17-0</b>?</div></div>
   <div id="spinlbl" class="clip" data-start="0" data-duration="{T_OVR:.3f}"><span id="spinwhat">SPIN 1 · QB</span><span class="r">1 RE-SPIN · NO TAKE-BACKS</span></div>
   <div id="win" class="clip" data-start="0" data-duration="{T_SIM:.3f}" data-layout-allow-overlap data-layout-allow-occlusion>
@@ -122,23 +153,23 @@ scene = f'''<template>
   </div>
   <div id="roster">{slot_rows}</div>
   {picks}
-  <div id="bad" class="clip" data-start="{spin_t[0] + SPIN_LEN + 0.9:.3f}" data-duration="1.2" data-layout-allow-occlusion><div class="stampbox">66 OVR? RE-SPIN.</div></div>
-  <div id="stuck" class="clip" data-start="{spin_t[4] + SPIN_LEN + 0.9:.3f}" data-duration="1.25" data-layout-allow-occlusion><div class="stampbox">NO RE-SPINS LEFT</div></div>
+  {f'<div id="bad" class="clip" data-start="{spin_t[BAD] + SPIN_LEN + 0.9:.3f}" data-duration="1.2" data-layout-allow-occlusion><div class="stampbox">{E(SPEC.get("bad_stamp") or f"{SPINS[BAD][3]} OVR? RE-SPIN.")}</div></div>' if BAD is not None else ""}
+  {f'<div id="stuck" class="clip" data-start="{spin_t[STUCK] + SPIN_LEN + 0.9:.3f}" data-duration="1.25" data-layout-allow-occlusion><div class="stampbox">{E(SPEC.get("stuck_stamp") or "NO RE-SPINS LEFT")}</div></div>' if STUCK is not None else ""}
   <div id="foot" class="clip" data-start="0" data-duration="{T_SUSP:.3f}"><div id="rs">RE-SPINS: <span id="rsn">1</span></div><div id="recbox">RECORD <span id="rec">0-0</span></div><div id="teamovr">TEAM OVR<span id="ovrn">?</span></div></div>
   <div id="sim" class="clip" data-start="{T_SIM:.3f}" data-duration="{T_END - T_SIM:.3f}">
     <div id="simhdr"><span id="simlbl">SIMMING THE SEASON · 17 GAMES</span></div>
     <div id="grid">{tiles}</div>
   </div>
-  <div id="susp" class="clip" data-start="{T_SUSP:.3f}" data-duration="{game_t[16] - T_SUSP:.3f}" data-layout-allow-occlusion>16-0. ONE GAME FROM HISTORY.</div>
+  <div id="susp" class="clip" data-start="{T_SUSP:.3f}" data-duration="{game_t[16] - T_SUSP:.3f}" data-layout-allow-occlusion>{E(SUSP)}</div>
   <div id="end" class="clip" data-start="{T_END:.3f}" data-duration="{TOTAL - T_END:.3f}" data-layout-allow-occlusion>
-    <div id="e1">16-1</div><div id="e2">ONE GAME AWAY.</div><div id="e3">Lost 27-24 at Kansas City in the finale</div><div id="e4">Next: can a random NBA roster go 82-0?</div></div>
-  <div id="cta" class="clip" data-start="{T_END + 1.6:.3f}" data-duration="{TOTAL - T_END - 1.6:.3f}"><div id="cta1">Comment a team. We spin your roster next.</div></div>
+    <div id="e1">{WINS}-{LOSSES}</div><div id="e2">{E(E2)}</div><div id="e3">{E(END.get("detail", ""))}</div><div id="e4">{E(END.get("tease", ""))}</div></div>
+  <div id="cta" class="clip" data-start="{T_END + 1.6:.3f}" data-duration="{TOTAL - T_END - 1.6:.3f}"><div id="cta1">{E(SPEC.get("cta", "Comment a team. We spin your roster next."))}</div></div>
   <div id="redflash"></div><div id="flash"></div>
 </div>
 <script>
 const tl = gsap.timeline({{ paused: true }});
 const SP = {json.dumps(spin_t)}, LEN = {SPIN_LEN}, CELL = {CELL}, NC = {NCELL};
-const labels = ["SPIN 1 · QB", "RE-SPIN · QB", "SPIN 2 · RB", "SPIN 3 · WR", "SPIN 4 · WR", "SPIN 5 · TE"];
+const labels = {json.dumps(LABELS)};
 // idle reel drift during hook
 tl.fromTo("#reel_idle", {{ y: 0 }}, {{ y: -CELL * 9, duration: {T_SPIN0:.2f}, ease: "none" }}, 0);
 tl.fromTo("#title", {{ scale: 1.08 }}, {{ scale: 1, duration: 0.35, ease: "back.out(2)", transformOrigin: "0% 50%" }}, 0);
@@ -154,19 +185,9 @@ const lab = document.getElementById("spinwhat");
 const ctl = {{ v: 0 }};
 tl.fromTo(ctl, {{ v: 0 }}, {{ v: 1, duration: {T_OVR:.3f}, ease: "none", onUpdate: () => {{
   const t = tl.time(); let k = 0; SP.forEach((s, i) => {{ if (t >= s - 0.05) k = i; }}); lab.textContent = labels[k];
-  document.getElementById("rsn").textContent = t >= SP[1] - 0.05 ? "0" : "1";
+  document.getElementById("rsn").textContent = {"t >= SP[%d] - 0.05 ? \"0\" : \"1\"" % RESPIN if RESPIN is not None else "\"1\""};
 }} }}, 0);
-// bad pick: shake + red, then McCarthy row slides out before re-spin
-tl.fromTo("#p0", {{ x: 0 }}, {{ x: 10, duration: 0.05, yoyo: true, repeat: 5, ease: "none", immediateRender: false }}, SP[0] + LEN + 0.6);
-tl.fromTo("#redflash", {{ opacity: 0 }}, {{ opacity: 0.22, duration: 0.05 }}, SP[0] + LEN + 0.9);
-tl.to("#redflash", {{ opacity: 0, duration: 0.35 }}, SP[0] + LEN + 0.95);
-tl.fromTo("#bad .stampbox", {{ scale: 2.2, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: 0.22, ease: "power4.in", stagger: 0 }}, SP[0] + LEN + 0.9);
-tl.to("#p0", {{ opacity: 0, x: -120, duration: 0.3, ease: "power2.in" }}, SP[1] - 0.3);
-tl.fromTo("#stuck .stampbox", {{ scale: 2.2, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: 0.22, ease: "power4.in" }}, SP[4] + LEN + 0.9);
-tl.fromTo("#p4", {{ x: 0 }}, {{ x: 10, duration: 0.05, yoyo: true, repeat: 5, ease: "none", immediateRender: false }}, SP[4] + LEN + 0.6);
-tl.fromTo("#redflash", {{ opacity: 0 }}, {{ opacity: 0.22, duration: 0.05, immediateRender: false }}, SP[4] + LEN + 0.9);
-tl.to("#redflash", {{ opacity: 0, duration: 0.35 }}, SP[4] + LEN + 0.95);
-// team ovr count
+{BAD_JS}{STUCK_JS}// team ovr count
 const ov = {{ v: 0 }};
 tl.fromTo(ov, {{ v: 0 }}, {{ v: {OVR}, duration: 0.9, ease: "power2.out", immediateRender: false, onUpdate: () => document.getElementById("ovrn").textContent = Math.round(ov.v) }}, {T_OVR:.3f});
 tl.fromTo("#teamovr span", {{ scale: 1 }}, {{ scale: 1.25, duration: 0.15, yoyo: true, repeat: 1, ease: "power2.out", transformOrigin: "50% 60%" }}, {T_OVR + 0.9:.3f});
@@ -189,8 +210,7 @@ tl.fromTo(rc, {{ v: 0 }}, {{ v: 1, duration: {T_END - T_SIM:.3f}, ease: "none", 
 tl.fromTo("#susp", {{ opacity: 0, scale: 0.9 }}, {{ opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_SUSP:.3f});
 tl.fromTo("#g16", {{ boxShadow: "0 0 0 0 rgba(212,175,55,0)" }}, {{ boxShadow: "0 0 0 4px rgba(212,175,55,1)", duration: 0.25, yoyo: true, repeat: 7, ease: "sine.inOut" }}, {T_SUSP:.3f});
 
-tl.fromTo("#redflash", {{ opacity: 0 }}, {{ opacity: 0.35, duration: 0.05, immediateRender: false }}, GT[16]);
-tl.to("#redflash", {{ opacity: 0, duration: 0.5 }}, GT[16] + 0.05);
+{FINAL_JS}
 // end
 tl.fromTo("#end", {{ opacity: 0, scale: 1.3 }}, {{ opacity: 1, scale: 1, duration: 0.3, ease: "power4.in" }}, {T_END:.3f});
 tl.fromTo("#e2", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.25 }}, {T_END + 0.5:.3f});
@@ -199,24 +219,12 @@ tl.fromTo("#cta", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.35, 
 window.__timelines["ep"] = tl;
 </script>
 </template>'''
-import os
-os.makedirs(f"{OUT}/compositions", exist_ok=True)
-open(f"{OUT}/compositions/ep.html", "w").write(scene)
-open(f"{OUT}/index.html", "w").write(f'''<!doctype html>
-<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=1080, height=1920" />
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
-<style>* {{ margin:0; padding:0; box-sizing:border-box; }} html,body {{ width:1080px; height:1920px; overflow:hidden; background:#08080a; }} #main {{ position:relative; width:100%; height:100%; }}</style></head>
-<body><div id="main" data-composition-id="main" data-start="0" data-duration="{TOTAL:.3f}" data-width="1080" data-height="1920">
-  <div id="ep" data-composition-id="ep" data-composition-src="compositions/ep.html" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
-  <audio id="mix" src="assets/mix.wav" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="2" data-volume="1"></audio>
-</div><script>window.__timelines = window.__timelines || {{}}; window.__timelines["main"] = gsap.timeline({{ paused: true }});</script></body></html>''')
 # cell-pass ticks for power4.out: p = 1-(1-u)^4 ; cell k passes when p = k/(NC-1)
 ticks = []
 for t0 in spin_t:
     for k in range(1, NCELL):
         u = 1 - (1 - k / (NCELL - 1)) ** 0.25
         ticks.append(round(t0 + u * SPIN_LEN, 4))
-cues = {"total": TOTAL, "spins": spin_t, "len": SPIN_LEN, "ticks": ticks, "bad": [spin_t[0] + SPIN_LEN + 0.9, spin_t[4] + SPIN_LEN + 0.9],
+cues = {"total": TOTAL, "spins": spin_t, "len": SPIN_LEN, "ticks": ticks, "bad": [spin_t[i] + SPIN_LEN + 0.9 for i in (BAD, STUCK) if i is not None],
         "ovr": T_OVR, "sim": T_SIM, "games": game_t, "res": [g_[1] for g_ in GAMES], "susp": T_SUSP, "end": T_END}
-json.dump(cues, open(f"{OUT}/cues.json", "w"), indent=1)
-print("total", round(TOTAL, 2), "sim", round(T_SIM, 2), "susp", round(T_SUSP, 2), "end", round(T_END, 2))
+cues.pop("total"); write_project(OUT, "ep", scene, TOTAL, cues)

@@ -14,28 +14,31 @@ Five episode templates for 9:16 TikTok videos (1080x1920, 30 fps, H.264 + AAC). 
 
 Each folder has:
 
-- `build.py <out_dir> [episode.json]`: writes a HyperFrames project (index.html + compositions/<id>.html + cues.json) from the episode JSON. Timings are worked out from the data, so the length can vary a little per episode.
-- `audio.py <out_dir>/cues.json <out_dir>/assets/mix.wav`: synthesizes the music bed (140 BPM trap beat) and the sound effects locked to the visual cues. No music files or licenses. Shared code: `lib/synthlib.py` (numpy + scipy).
-- `example.json`: the real data from the approved sample episode (NFL 2026, through week 14).
-- `template.json`: what it shows, the fields, and where each field should come from in the app.
+- `build.py <out_dir> [episode.json]`: checks the episode data and writes a HyperFrames project (index.html, compositions/, cues.json). Timings are worked out from the data. Bad data (wrong number of picks, a bracket winner that doesn't match the scores, a roster that doesn't fill QB/RB/WR/WR/TE) stops the build with an error.
+- `audio.py <out_dir>/cues.json <out_dir>/assets/mix.wav`: synthesizes the beat and the sound effects locked to the visual cues. No music files or licenses. Shared code: `lib/synthlib.py` (numpy + scipy).
+- `example.json`: real data from the approved sample episode (NFL 2026, through week 14).
+- `template.json`: what it shows, every field (type + note) and where each should come from in the app.
 
-One command does all of it:
+Shared: `lib/common.py` (read the episode, write the project), `lib/art.py` (32 team color sets and the jersey badge), `lib/gate.py` (quality gate).
+
+One command:
 
 ```bash
 social/templates/render.sh <template-id> [episode.json] [out.mp4]
+CHECK_ONLY=1 social/templates/render.sh <template-id> [episode.json]    # build + gate, no video
 ```
 
-It runs build.py and audio.py, fills missing images with placeholders (`lib/placeholders.py`), then `npx hyperframes@0.10.45 render <dir> --quality delivery --fps 30`. Animation is GSAP 3.15 (loaded from jsDelivr); fonts are HyperFrames' bundled fonts. No app login needed. On a 2-CPU box a 19 s episode takes about 1 minute.
+It builds, makes the audio, runs `hyperframes check --safe-zone tiktok`, and stops with a non-zero exit if any lint, runtime, layout or audio error comes back (broken script, missing audio, text cut off, text under TikTok's buttons or caption). Only then does it run `npx hyperframes@0.10.45 render <dir> --quality delivery --fps 30`. Output: 1080x1920, 30 fps, H.264 + AAC MP4. About 1 minute per 20 s of video on 2 CPUs.
 
-This differs from the Post Agent contract (`index.html` reading `window.__POST__`): HyperFrames timelines are built from the data at build time, so the "fill" step is `build.py` taking the episode JSON. Wrapping that in the contract shape is a thin layer.
+This differs from the Post Agent contract (`index.html` reading `window.__POST__`): HyperFrames timelines are built from the data, so the "fill" step is `build.py` taking the episode JSON. Write the episode JSON, call render.sh.
 
 ## Images
 
-The samples used ESPN headshots. They are NOT in the repo (copyright on a brand account). The templates still have `<img>` slots for them; `lib/placeholders.py` fills them with a plain badge so a render never shows a broken image. Next step: swap those slots for team-color + jersey-number art (nfl_players.number, nfl_team).
+No headshots (copyright on a brand account). Players are drawn as jersey badges: team color, jersey number with team trim, team code (`lib/art.py`). Guess the Player hides the badge behind a drawn silhouette.
 
 ## Known gaps
 
-- Some text in the builders is still per-sample (for example the 17-0 ending line "Lost 27-24 at Kansas City", the "Next: can a random NBA roster go 82-0?" tease, and partial team-color tables in blind-rank and the bracket). These should become fields.
 - Guess the Player clues need draft year/round/pick and college. nfl_players does not have them; the sample used nflverse players.csv.
-- No still (4:5) export yet; these are video only.
-- No safe-zone or data checks are wired into a job yet. Manual checks used: `npx hyperframes check --json --safe-zone tiktok` and `npx hyperframes snapshot`.
+- No still (4:5) export yet; video only.
+- The gate checks layout and the data shape, not whether the numbers are true. The Post Agent must take every number from app data.
+- Craft notes from the check (small type in dense rows, some lines held under the read-time floor) print but do not fail the run.

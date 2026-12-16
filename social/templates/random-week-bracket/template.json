@@ -1,19 +1,53 @@
 {
   "id": "random-week-bracket",
   "title": "Random Week Bracket",
-  "what": "8-player bracket; each matchup pulls a random real week for both players and the higher score advances (byes score 0), down to a champion.",
+  "what": "8-player bracket; each matchup uses one random real week for both players (byes score 0), down to a champion.",
   "formats": [
     "story"
   ],
   "size": "1080x1920",
   "fps": 30,
-  "video_seconds_sample": 31.3,
-  "length_note": "Length is computed from the data (timings are derived in build.py), so it varies a little per episode.",
+  "video_seconds": 31.3,
+  "length_note": "Worked out from the data, so it moves a little per episode.",
   "fields": {
-    "players": "array of 8 {name, team, ppg, img}, seeded by ppg",
-    "log": "array of 7 matches [a_index, b_index, week, a_pts, b_pts, winner_index]; first 4 are round 1, next 2 semis, last is the final",
-    "champ": "index of the champion in players"
+    "episode": {
+      "type": "int",
+      "note": ""
+    },
+    "label": {
+      "type": "string",
+      "note": "Eyebrow, e.g. '2026 RBs \u00b7 EPISODE 1'."
+    },
+    "max_week": {
+      "type": "int",
+      "note": "Last completed week (the week spinner range)."
+    },
+    "players": {
+      "type": "array of 8 {name, team, number, ppg}",
+      "note": "Seeded 1-8 by ppg (index 0 = #1 seed)."
+    },
+    "log": {
+      "type": "array of 7 [a, b, week, a_pts, b_pts, winner]",
+      "note": "Indexes into players. Order: round 1 (0v7, 3v4, 1v6, 2v5), semis, final. winner must match the points (ties go to the higher seed); the build refuses a log that doesn't."
+    },
+    "intro": {
+      "type": "string",
+      "note": ""
+    },
+    "intro_sub": {
+      "type": "string",
+      "note": ""
+    },
+    "champ_line": {
+      "type": "string",
+      "note": "Line under the champion."
+    },
+    "cta": {
+      "type": "string",
+      "note": ""
+    }
   },
-  "data_sources": "players: top 8 at a position by PPG from player_stats. Weekly points per week: player_stats.pts_ppr by week (0 for bye/inactive). Random weeks come from a seeded RNG so an episode can be rebuilt exactly.",
-  "example": "example.json"
+  "data_sources": "Top 8 at a position by PPG from player_stats; week points = player_stats.pts_ppr for that week (0 if no row). Pick weeks with a seeded RNG so an episode can be rebuilt.",
+  "example": "example.json",
+  "images": "None. Players are drawn as team-color jersey badges (lib/art.py)."
 }

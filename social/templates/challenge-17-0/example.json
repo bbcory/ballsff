@@ -1,159 +1,153 @@
 {
+  "episode": 1,
+  "label": "EPISODE 1 \u00b7 2026 PLAYERS",
   "spins": [
-    [
-      "QB",
-      "NYG",
-      "J.J. McCarthy",
-      66,
-      11.6,
-      "bad"
-    ],
-    [
-      "QB",
-      "BUF",
-      "Josh Allen",
-      97,
-      22.7,
-      "respin"
-    ],
-    [
-      "RB",
-      "SF",
-      "Christian McCaffrey",
-      96,
-      21.9,
-      ""
-    ],
-    [
-      "WR",
-      "LA",
-      "Puka Nacua",
-      98,
-      24.8,
-      ""
-    ],
-    [
-      "WR",
-      "CLE",
-      "KC Concepcion",
-      71,
-      11.2,
-      "stuck"
-    ],
-    [
-      "TE",
-      "ARI",
-      "Trey McBride",
-      98,
-      16.8,
-      ""
-    ]
+    {
+      "slot": "QB",
+      "team": "NYG",
+      "name": "J.J. McCarthy",
+      "number": 18,
+      "ovr": 66,
+      "ppg": 11.6,
+      "note": "bad"
+    },
+    {
+      "slot": "QB",
+      "team": "BUF",
+      "name": "Josh Allen",
+      "number": 17,
+      "ovr": 97,
+      "ppg": 22.7,
+      "note": "respin"
+    },
+    {
+      "slot": "RB",
+      "team": "SF",
+      "name": "Christian McCaffrey",
+      "number": 23,
+      "ovr": 96,
+      "ppg": 21.9,
+      "note": ""
+    },
+    {
+      "slot": "WR",
+      "team": "LA",
+      "name": "Puka Nacua",
+      "number": 12,
+      "ovr": 98,
+      "ppg": 24.8,
+      "note": ""
+    },
+    {
+      "slot": "WR",
+      "team": "CLE",
+      "name": "KC Concepcion",
+      "number": 1,
+      "ovr": 71,
+      "ppg": 11.2,
+      "note": "stuck"
+    },
+    {
+      "slot": "TE",
+      "team": "ARI",
+      "name": "Trey McBride",
+      "number": 85,
+      "ovr": 98,
+      "ppg": 16.8,
+      "note": ""
+    }
   ],
   "games": [
-    [
-      "@ MIA",
-      "W",
-      "31-17"
-    ],
-    [
-      "vs NE",
-      "W",
-      "27-10"
-    ],
-    [
-      "@ PIT",
-      "W",
-      "24-20"
-    ],
-    [
-      "vs JAX",
-      "W",
-      "38-14"
-    ],
-    [
-      "@ HOU",
-      "W",
-      "30-23"
-    ],
-    [
-      "vs DEN",
-      "W",
-      "27-24"
-    ],
-    [
-      "@ BAL",
-      "W",
-      "33-30"
-    ],
-    [
-      "vs NYJ",
-      "W",
-      "41-13"
-    ],
-    [
-      "@ CIN",
-      "W",
-      "35-31"
-    ],
-    [
-      "vs LAC",
-      "W",
-      "28-21"
-    ],
-    [
-      "@ DAL",
-      "W",
-      "31-27"
-    ],
-    [
-      "vs MIA",
-      "W",
-      "34-16"
-    ],
-    [
-      "@ DET",
-      "W",
-      "30-27"
-    ],
-    [
-      "vs NE",
-      "W",
-      "23-17"
-    ],
-    [
-      "@ PHI",
-      "W",
-      "27-20"
-    ],
-    [
-      "vs NYJ",
-      "W",
-      "31-10"
-    ],
-    [
-      "@ KC",
-      "L",
-      "24-27"
-    ]
-  ],
-  "heads": {
-    "J.J. McCarthy": {
-      "img": "assets/heads/4433970.png"
+    {
+      "opp": "@ MIA",
+      "result": "W",
+      "score": "31-17"
     },
-    "Josh Allen": {
-      "img": "assets/heads/3918298.png"
+    {
+      "opp": "vs NE",
+      "result": "W",
+      "score": "27-10"
     },
-    "Christian McCaffrey": {
-      "img": "assets/heads/3117251.png"
+    {
+      "opp": "@ PIT",
+      "result": "W",
+      "score": "24-20"
     },
-    "Puka Nacua": {
-      "img": "assets/heads/4426515.png"
+    {
+      "opp": "vs JAX",
+      "result": "W",
+      "score": "38-14"
     },
-    "KC Concepcion": {
-      "img": "assets/heads/4870653.png"
+    {
+      "opp": "@ HOU",
+      "result": "W",
+      "score": "30-23"
     },
-    "Trey McBride": {
-      "img": "assets/heads/4361307.png"
+    {
+      "opp": "vs DEN",
+      "result": "W",
+      "score": "27-24"
+    },
+    {
+      "opp": "@ BAL",
+      "result": "W",
+      "score": "33-30"
+    },
+    {
+      "opp": "vs NYJ",
+      "result": "W",
+      "score": "41-13"
+    },
+    {
+      "opp": "@ CIN",
+      "result": "W",
+      "score": "35-31"
+    },
+    {
+      "opp": "vs LAC",
+      "result": "W",
+      "score": "28-21"
+    },
+    {
+      "opp": "@ DAL",
+      "result": "W",
+      "score": "31-27"
+    },
+    {
+      "opp": "vs MIA",
+      "result": "W",
+      "score": "34-16"
+    },
+    {
+      "opp": "@ DET",
+      "result": "W",
+      "score": "30-27"
+    },
+    {
+      "opp": "vs NE",
+      "result": "W",
+      "score": "23-17"
+    },
+    {
+      "opp": "@ PHI",
+      "result": "W",
+      "score": "27-20"
+    },
+    {
+      "opp": "vs NYJ",
+      "result": "W",
+      "score": "31-10"
+    },
+    {
+      "opp": "@ KC",
+      "result": "L",
+      "score": "24-27"
     }
-  }
+  ],
+  "end": {
+    "headline": "ONE GAME AWAY.",
+    "detail": "Lost 27-24 at Kansas City in the finale",
+    "tease": "Next: can a random NBA roster go 82-0?"
+  },
+  "cta": "Comment a team. We spin your roster next."
 }

@@ -1,9 +1,13 @@
-"""Guess the Player episode builder (spec-driven)."""
-import json, sys, os, html
-OUT = sys.argv[1]
-SPEC_PATH = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "example.json")
-SPEC_IN = json.load(open(SPEC_PATH))
-SPEC = SPEC_IN
+"""Guess the Player: hidden player, three clues on 5-second timers, then the reveal."""
+import os, sys, json
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
+from common import load_spec, write_project, E
+from art import face, accent, FACE_CSS, SILHOUETTE_SVG
+import html
+OUT, SPEC = load_spec(__file__)
+REVEAL = SPEC.get("reveal") or ["Got him on clue 1? You know ball.", "Comment which clue you got it on."]
+FOOT = SPEC.get("footer") or "New player every day. Follow so you don't miss it."
+META = SPEC.get("meta") or f'{SPEC["team"]} · {SPEC["pos"]}'
 T_C = [1.6, 7.2, 12.8]; CL = 5.0
 T_REV = T_C[-1] + CL + 0.4
 T_END = T_REV + 3.6
@@ -21,8 +25,8 @@ scene = f'''<template>
 #title b {{ color:#d4af37; font-weight:400; }}
 #sub {{ margin-top:6px; font-size:26px; font-weight:800; color:rgba(255,255,255,.75); }}
 #face {{ position:absolute; left:340px; top:488px; width:220px; height:220px; border-radius:50%; overflow:hidden; background:#1d1d22; border:6px solid #d4af37; }}
-#face img {{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 12%; }}
-#sil {{ filter:brightness(0); }}
+#real, #sil {{ position:absolute; inset:0; }}
+{FACE_CSS}
 #qm {{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:"League Gothic", sans-serif; font-size:130px; color:#d4af37; }}
 #timer {{ position:absolute; left:610px; top:528px; width:150px; height:150px; }}
 #timer svg {{ position:absolute; inset:0; }}
@@ -44,17 +48,17 @@ scene = f'''<template>
 </style>
 <div id="root" data-composition-id="gp" data-width="1080" data-height="1920">
   <div id="bg1" data-layout-allow-overflow></div><div id="bg2"></div>
-  <div id="hdr"><div id="eye"><span>GUESS THE PLAYER · DAY 1</span><span>BB SPORTS</span></div>
+  <div id="hdr"><div id="eye"><span>GUESS THE PLAYER · DAY {SPEC.get("day", 1)}</span><span>BB SPORTS</span></div>
     <div id="title">WHO IS <b>HE?</b></div><div id="sub">3 clues. 5 seconds each. Earlier = more points.</div></div>
-  <div id="face"><img id="real" src="{SPEC["img"]}" alt=""><img id="sil" src="{SPEC["img"]}" alt=""><div id="qm">?</div></div>
+  <div id="face"><div id="real" data-layout-allow-overlap data-layout-allow-occlusion>{face(SPEC["team"], SPEC.get("number"))}</div><div id="sil">{SILHOUETTE_SVG}</div><div id="qm" data-layout-allow-overlap>?</div></div>
   <div id="timer" class="clip" data-start="{T_C[0]:.3f}" data-duration="{T_REV - T_C[0]:.3f}">
     <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="#141418" stroke="rgba(255,255,255,.12)" stroke-width="10"/><circle id="ring" cx="75" cy="75" r="64" fill="none" stroke="#d4af37" stroke-width="10" stroke-linecap="round" stroke-dasharray="402" stroke-dashoffset="0" transform="rotate(-90 75 75)"/></svg>
     <div id="tnum">5</div></div>
-  {"".join(f'<div class="lock" data-layout-allow-occlusion id="l{i}"><span>CLUE {i+1}</span><span>LOCKED</span></div>' for i in range(3))}
+  {"".join(f'<div class="lock" data-layout-allow-occlusion id="l{i}"><span data-layout-allow-occlusion>CLUE {i+1}</span><span data-layout-allow-occlusion>LOCKED</span></div>' for i in range(3))}
   {clues}
-  <div id="rev" class="clip" data-start="{T_REV:.3f}" data-duration="{TOTAL - T_REV:.3f}" data-layout-allow-occlusion><div id="rn">{SPEC["name"]}</div><div id="rm">{SPEC["meta"]}</div>
-    <div id="rk">Got him on clue 1? You know ball.</div><div id="rk2">Comment which clue you got it on.</div></div>
-  <div id="foot" class="clip" data-start="{T_END:.3f}" data-duration="{TOTAL - T_END:.3f}">New player every day. Follow so you don't miss it.</div>
+  <div id="rev" class="clip" data-start="{T_REV:.3f}" data-duration="{TOTAL - T_REV:.3f}" data-layout-allow-occlusion><div id="rn">{E(SPEC["name"].upper())}</div><div id="rm">{E(META)}</div>
+    <div id="rk">{E(REVEAL[0])}</div><div id="rk2">{E(REVEAL[1] if len(REVEAL) > 1 else "")}</div></div>
+  <div id="foot" class="clip" data-start="{T_END:.3f}" data-duration="{TOTAL - T_END:.3f}">{E(FOOT)}</div>
   <div id="flash"></div>
 </div>
 <script>
@@ -80,7 +84,7 @@ tl.to("#sil", {{ opacity: 0, duration: 0.25 }}, {T_REV:.3f});
 tl.fromTo("#flash", {{ opacity: 0 }}, {{ opacity: 0.5, duration: 0.05 }}, {T_REV:.3f});
 tl.to("#flash", {{ opacity: 0, duration: 0.4 }}, {T_REV + 0.05:.3f});
 tl.fromTo("#face", {{ scale: 1.25 }}, {{ scale: 1, duration: 0.4, ease: "back.out(2)", immediateRender: false }}, {T_REV:.3f});
-tl.to("#face", {{ borderColor: "{SPEC["color"]}", duration: 0.2 }}, {T_REV:.3f});
+tl.to("#face", {{ borderColor: "{accent(SPEC["team"])}", duration: 0.2 }}, {T_REV:.3f});
 tl.fromTo("#rev", {{ opacity: 0, y: 40 }}, {{ opacity: 1, y: 0, duration: 0.3, ease: "back.out(2)" }}, {T_REV + 0.15:.3f});
 tl.fromTo("#rn", {{ scale: 1.4 }}, {{ scale: 1, duration: 0.3, ease: "power4.in" }}, {T_REV + 0.15:.3f});
 tl.fromTo("#rk, #rk2", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.3, stagger: 0.6 }}, {T_REV + 1.4:.3f});
@@ -88,15 +92,4 @@ tl.fromTo("#foot", {{ opacity: 0, y: 20 }}, {{ opacity: 1, y: 0, duration: 0.3 }
 window.__timelines["gp"] = tl;
 </script>
 </template>'''
-os.makedirs(f"{OUT}/compositions", exist_ok=True)
-open(f"{OUT}/compositions/gp.html", "w").write(scene)
-open(f"{OUT}/index.html", "w").write(f'''<!doctype html>
-<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=1080, height=1920" />
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
-<style>* {{ margin:0; padding:0; box-sizing:border-box; }} html,body {{ width:1080px; height:1920px; overflow:hidden; background:#08080a; }} #main {{ position:relative; width:100%; height:100%; }}</style></head>
-<body><div id="main" data-composition-id="main" data-start="0" data-duration="{TOTAL:.3f}" data-width="1080" data-height="1920">
-  <div id="gp" data-composition-id="gp" data-composition-src="compositions/gp.html" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
-  <audio id="mix" src="assets/mix.wav" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="2" data-volume="1"></audio>
-</div><script>window.__timelines = window.__timelines || {{}}; window.__timelines["main"] = gsap.timeline({{ paused: true }});</script></body></html>''')
-json.dump({"total": TOTAL, "clues": T_C, "cl": CL, "rev": T_REV, "end": T_END}, open(f"{OUT}/cues.json", "w"))
-print("total", TOTAL)
+write_project(OUT, "gp", scene, TOTAL, {"clues": T_C, "cl": CL, "rev": T_REV, "end": T_END})

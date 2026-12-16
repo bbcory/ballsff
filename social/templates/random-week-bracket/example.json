@@ -1,52 +1,55 @@
 {
+  "episode": 1,
+  "label": "2026 RBs \u00b7 EPISODE 1",
+  "max_week": 14,
   "players": [
     {
       "name": "Jahmyr Gibbs",
       "team": "DET",
       "ppg": 29.4,
-      "img": "assets/heads/4429795.png"
+      "number": 0
     },
     {
       "name": "Chuba Hubbard",
       "team": "CAR",
       "ppg": 23.3,
-      "img": "assets/heads/4241416.png"
+      "number": 30
     },
     {
       "name": "Kenneth Walker III",
       "team": "KC",
       "ppg": 22.6,
-      "img": "assets/heads/4567048.png"
+      "number": 9
     },
     {
       "name": "Christian McCaffrey",
       "team": "SF",
       "ppg": 21.9,
-      "img": "assets/heads/3117251.png"
+      "number": 23
     },
     {
       "name": "Bijan Robinson",
       "team": "ATL",
       "ppg": 19.5,
-      "img": "assets/heads/4430807.png"
+      "number": 7
     },
     {
       "name": "James Cook",
       "team": "BUF",
       "ppg": 19.1,
-      "img": "assets/heads/4379399.png"
+      "number": 4
     },
     {
       "name": "Bucky Irving",
       "team": "TB",
       "ppg": 18.3,
-      "img": "assets/heads/4596448.png"
+      "number": 7
     },
     {
       "name": "Javonte Williams",
       "team": "DAL",
       "ppg": 17.9,
-      "img": "assets/heads/4361579.png"
+      "number": 33
     }
   ],
   "log": [
@@ -107,5 +110,8 @@
       1
     ]
   ],
-  "champ": 1
+  "intro": "WE SPIN A WEEK.",
+  "intro_sub": "Higher score that week moves on. Byes = 0.",
+  "champ_line": "The #1 seed went out on a bye week.",
+  "cta": "Your champ? Comment. Next: WRs."
 }

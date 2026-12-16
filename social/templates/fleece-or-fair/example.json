@@ -1,20 +1,10 @@
 {
   "case": 1,
-  "get": [
-    "Josh Allen",
-    "QB \u00b7 BUF \u00b7 22.7 PPG",
-    "assets/allen.png",
-    "#00338d",
-    19.7
-  ],
-  "give": [
-    "Jahmyr Gibbs",
-    "RB \u00b7 DET \u00b7 29.4 PPG",
-    "assets/gibbs.png",
-    "#0076b6",
-    70.8
-  ],
+  "get": { "name": "Josh Allen", "team": "BUF", "pos": "QB", "number": 17, "ppg": 22.7, "value": 19.7 },
+  "give": { "name": "Jahmyr Gibbs", "team": "DET", "pos": "RB", "number": 0, "ppg": 29.4, "value": 70.8 },
   "verdict": "FLEECE",
   "call": "DECLINE. Gibbs is worth 3.6x more.",
-  "why": "Waiver QBs score 17.8 a game. Waiver RBs: 11.7."
+  "why": "Waiver QBs score 17.8 a game. Waiver RBs: 11.7.",
+  "math_label": "Points over a waiver-level starter, next 4 weeks",
+  "cta": ["Got a trade? Comment it.", "We judge one every day."]
 }

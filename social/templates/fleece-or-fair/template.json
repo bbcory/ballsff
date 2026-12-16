@@ -1,22 +1,49 @@
 {
   "id": "fleece-or-fair",
   "title": "Fleece or Fair",
-  "what": "Trade offer card (you get / you give), 5-second timer, the math (value over a waiver-level starter, next 4 weeks), a FLEECE / FAIR / STEAL stamp, then the one-line why.",
+  "what": "Trade card (you get / you give), 5-second vote, value bars, a verdict stamp, the call and one line of why. The side worth more glows.",
   "formats": [
     "story"
   ],
   "size": "1080x1920",
   "fps": 30,
-  "video_seconds_sample": 19.3,
-  "length_note": "Length is computed from the data (timings are derived in build.py), so it varies a little per episode.",
+  "video_seconds": 19.3,
+  "length_note": "Worked out from the data, so it moves a little per episode.",
   "fields": {
-    "case": "int episode number",
-    "get": "[name, meta line, img, team hex, value number]",
-    "give": "[name, meta line, img, team hex, value number]",
-    "verdict": "'FLEECE' | 'FAIR' | 'STEAL'",
-    "call": "string, the decision line",
-    "why": "string, one line explaining the math"
+    "case": {
+      "type": "int",
+      "note": "Case number."
+    },
+    "get": {
+      "type": "{name, team, pos, number, ppg, value}",
+      "note": "What you receive. value = points over a waiver-level starter."
+    },
+    "give": {
+      "type": "{name, team, pos, number, ppg, value}",
+      "note": "What you send."
+    },
+    "verdict": {
+      "type": "string",
+      "note": "'FLEECE' | 'FAIR' | 'STEAL'."
+    },
+    "call": {
+      "type": "string",
+      "note": "Decision line."
+    },
+    "why": {
+      "type": "string",
+      "note": "One line of math."
+    },
+    "math_label": {
+      "type": "string",
+      "note": "Subtitle over the bars."
+    },
+    "cta": {
+      "type": "array of 2 strings",
+      "note": ""
+    }
   },
-  "data_sources": "values: next-4-week projected points from player_projections_app minus the replacement level at that position (QB13/RB25/WR25/TE13 projections), which is how the sample was computed. Could instead use trade-scale.ts Value Grade; keep one source so videos match the Trade Calculator.",
-  "example": "example.json"
+  "data_sources": "value: next-4-week projections (player_projections_app) minus the waiver-level starter at that position (QB13/RB25/WR25/TE13), as in the sample. Use one source so videos match the Trade Calculator.",
+  "example": "example.json",
+  "images": "None. Players are drawn as team-color jersey badges (lib/art.py)."
 }

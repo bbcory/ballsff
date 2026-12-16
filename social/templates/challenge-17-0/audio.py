@@ -29,14 +29,14 @@ S.put(S.impact(0.6), c["ovr"] + 0.9, 1.0)
 S.put(S.whoosh(0.5), c["sim"] - 0.2, 1.0)
 for i, (t, r) in enumerate(zip(c["games"], c["res"])):
     if i == 16: break
-    S.put(S.pop(True), t, 0.7, 0.2 if i % 2 else -0.2)
+    S.put(S.pop(True) if r == "W" else S.buzz(), t, 0.7 if r == "W" else 0.5, 0.2 if i % 2 else -0.2)
 # suspense: drop beat, drum roll accelerating + crowd swell + riser
 ts, tf = c["susp"], c["games"][16]
 S.put(S.riser(tf - ts), ts, 0.9); S.put(S.crowd(tf - ts + 0.3, 0.15), ts, 1.0)
 t = ts; gap = 0.16
 while t < tf - 0.05:
     S.put(S.rolltick(), t, 0.9, 0.1); t += gap; gap = max(0.035, gap * 0.9)
-S.put(S.buzz(), tf, 1.3); S.put(S.impact(1.1), tf, 1.0)
+S.put(S.buzz() if c["res"][16] == "L" else S.ding(), tf, 1.3); S.put(S.impact(1.1), tf, 1.0)
 # end: sad half-time tail then beat back under CTA
 pads(c["end"], TOTAL, 0.7)
 t = c["end"] + 1.6; bar = 0

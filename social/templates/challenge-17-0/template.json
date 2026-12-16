@@ -1,19 +1,53 @@
 {
   "id": "challenge-17-0",
   "title": "Can a random roster go 17-0?",
-  "what": "Five slot-machine spins (QB, RB, WR, WR, TE) build a random roster, one re-spin used on a bad pull, team OVR shown, then a 17-game sim ticks through with a suspense pause at 16-0 and a final reveal.",
+  "what": "Slot-machine spins build a roster (QB, RB, WR, WR, TE) with one re-spin allowed, team OVR counts up, then a 17-game sim with a pause before the last game and an end card.",
   "formats": [
     "story"
   ],
   "size": "1080x1920",
   "fps": 30,
-  "video_seconds_sample": 40.8,
-  "length_note": "Length is computed from the data (timings are derived in build.py), so it varies a little per episode.",
+  "video_seconds": 40.8,
+  "length_note": "Worked out from the data, so it moves a little per episode.",
   "fields": {
-    "spins": "array of [slot, team, player, ovr(int 40-99), ppg(number), note]; note is 'bad' (gets re-spun), 'respin' (the replacement), 'stuck' (no re-spins left) or ''. Exactly 6 rows in the sample: 5 slots + 1 re-spin.",
-    "games": "array of 17 [opponent like '@ KC' or 'vs NE', 'W'|'L', score like '24-27']",
-    "heads": "object: player name -> {img: 'assets/heads/<espn_id>.png'} (to be replaced by team-color number art)"
+    "episode": {
+      "type": "int",
+      "note": "Episode number, used if label is missing."
+    },
+    "label": {
+      "type": "string",
+      "note": "Top-left eyebrow, e.g. 'EPISODE 1 \u00b7 2026 PLAYERS'."
+    },
+    "spins": {
+      "type": "array of {slot, team, name, number, ovr, ppg, note}",
+      "note": "In spin order. slot: QB|RB|WR|TE. ovr: int 40-99. note: 'bad' = gets re-spun (the next spin replaces it), 'respin' = the replacement, 'stuck' = bad pick after the re-spin is used, '' = normal. Must end up filling QB, RB, WR, WR, TE."
+    },
+    "games": {
+      "type": "array of 17 {opp, result, score}",
+      "note": "opp like '@ KC' or 'vs NE'; result 'W' or 'L'; score like '24-27' (ours-theirs)."
+    },
+    "end": {
+      "type": "object {headline?, detail?, tease?}",
+      "note": "End card. headline defaults to PERFECT SEASON. / ONE GAME AWAY. / N WINS.; detail and tease are free text."
+    },
+    "suspense": {
+      "type": "string, optional",
+      "note": "Line shown before game 17. Default '16-0. ONE GAME FROM HISTORY.' or 'W-L. ONE GAME LEFT.'"
+    },
+    "bad_stamp": {
+      "type": "string, optional",
+      "note": "Default '<ovr> OVR? RE-SPIN.'"
+    },
+    "stuck_stamp": {
+      "type": "string, optional",
+      "note": "Default 'NO RE-SPINS LEFT'."
+    },
+    "cta": {
+      "type": "string",
+      "note": "Bottom call to action."
+    }
   },
-  "data_sources": "spins/ovr: nfl_players (full_name, nfl_team, position, number) + player_stats pts_ppr for PPG; ovr from the app's player rating (trade-scale 1-99 Value Grade) or the 17-0 Game's own rating. games: the in-app 17-0 Game sim result (Cory wants it to come from the real game), opponents from nfl_games for that team's schedule.",
-  "example": "example.json"
+  "data_sources": "Players: nfl_players (full_name, nfl_team, position, number) + player_stats.pts_ppr for PPG. ovr: the 17-0 Game's own rating or the trade-scale 1-99 Value Grade (pick one). games: the in-app 17-0 Game sim result (Cory's ask), opponents from nfl_games.",
+  "example": "example.json",
+  "images": "None. Players are drawn as team-color jersey badges (lib/art.py)."
 }

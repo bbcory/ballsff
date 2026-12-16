@@ -1,19 +1,25 @@
-"""Fleece or Fair episode builder (spec-driven)."""
-import json, sys, os
-OUT = sys.argv[1]
-SPEC_PATH = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "example.json")
-SPEC_IN = json.load(open(SPEC_PATH))
-S = SPEC_IN
+"""Fleece or Fair: one trade, a 5-second vote, the value math, a verdict stamp."""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
+from common import load_spec, write_project, E
+from art import face, accent, FACE_CSS
+OUT, S = load_spec(__file__)
 T_TIMER, TL = 1.4, 5.0
 T_MATH = T_TIMER + TL + 0.3
 T_STAMP = T_MATH + 3.6
 T_WHY = T_STAMP + 2.6
 T_CTA = T_WHY + 2.4
 TOTAL = T_CTA + 4.0
-MX = max(S["get"][4], S["give"][4])
+G, V = S["get"], S["give"]
+MX = max(G["value"], V["value"], 0.1)
+WIN = "give" if V["value"] > G["value"] else "get"     # the side worth more glows
+LOSE = "get" if WIN == "give" else "give"
+last = lambda n: n.replace(" III", "").replace(" Jr.", "").split(" ")[-1]
 def side(k, lab):
-    n, m, img, c, v = S[k]
-    return f'<div class="side" id="{k}"><div class="lab">{lab}</div><div class="hd" style="border-color:{c}"><img src="{img}" alt=""></div><div class="nm">{n}</div><div class="mt">{m}</div></div>'
+    p = S[k]
+    return (f'<div class="side" id="{k}"><div class="lab">{lab}</div><div class="hd" style="border-color:{accent(p["team"])}">{face(p["team"], p.get("number"))}</div>'
+            f'<div class="nm">{E(p["name"])}</div><div class="mt">{E(p["pos"])} · {E(p["team"])} · {p["ppg"]:.1f} PPG</div></div>')
+CTA = S.get("cta") or ["Got a trade? Comment it.", "We judge one every day."]
 scene = f'''<template>
 <style>
 #root {{ position:absolute; inset:0; background:#08080a; font-family:Inter, sans-serif; color:#fff; overflow:hidden; }}
@@ -29,7 +35,7 @@ scene = f'''<template>
 #get {{ left:10px; }} #give {{ right:10px; }}
 .lab {{ font-size:24px; font-weight:900; letter-spacing:.14em; color:#d4af37; }}
 .hd {{ width:150px; height:150px; margin:10px auto 0; border-radius:50%; border:6px solid; overflow:hidden; background:#1d1d22; }}
-.hd img {{ width:100%; height:100%; object-fit:cover; object-position:center 12%; }}
+{FACE_CSS}
 .nm {{ margin-top:8px; font-family:"League Gothic", sans-serif; font-size:54px; line-height:1; }}
 .mt {{ font-size:22px; font-weight:800; color:rgba(255,255,255,.65); margin-top:4px; }}
 #swap {{ position:absolute; left:290px; top:112px; width:80px; height:80px; border-radius:50%; background:#d4af37; color:#111; display:flex; align-items:center; justify-content:center; font-size:46px; font-weight:900; }}
@@ -61,13 +67,13 @@ scene = f'''<template>
   <div id="card">{side("get", "YOU GET")}<div id="swap">&#8644;</div>{side("give", "YOU GIVE")}</div>
   <div id="ask" class="clip" data-start="0" data-duration="{T_MATH:.3f}"><div id="ask1"><span class="a">ACCEPT</span> OR <span class="d">DECLINE?</span></div>
     <div id="ask2">Lock in your answer before the verdict.</div><div id="tbar"><div id="tfill"></div></div><div id="tnum">5</div></div>
-  <div id="math" class="clip" data-start="{T_MATH:.3f}" data-duration="{TOTAL - T_MATH:.3f}"><div id="mh">THE MATH</div><div id="mh2">Points over a waiver-level starter, next 4 weeks</div>
-    <div class="mrow"><div class="mn">Allen</div><div class="mb"><div class="mf" id="fa" style="width:{max(60, 470 * S["get"][4] / MX):.0f}px; background:{S["get"][3]}"></div><div class="mv" id="va">+0.0</div></div></div>
-    <div class="mrow"><div class="mn">Gibbs</div><div class="mb"><div class="mf" id="fg" style="width:{470 * S["give"][4] / MX:.0f}px; background:{S["give"][3]}"></div><div class="mv" id="vg">+0.0</div></div></div></div>
-  <div id="stamp" class="clip" data-start="{T_STAMP:.3f}" data-duration="{T_CTA - T_STAMP:.3f}" data-layout-allow-occlusion><div>{S["verdict"]}</div></div>
-  <div id="call" class="clip" data-start="{T_STAMP + 0.4:.3f}" data-duration="{T_WHY - T_STAMP - 0.4:.3f}">{S["call"]}</div>
-  <div id="why" class="clip" data-start="{T_WHY:.3f}" data-duration="{T_CTA - T_WHY:.3f}">{S["why"]}</div>
-  <div id="cta" class="clip" data-start="{T_CTA:.3f}" data-duration="{TOTAL - T_CTA:.3f}"><div id="cta1">Got a trade? Comment it.</div><div id="cta2">We judge one every day.</div></div>
+  <div id="math" class="clip" data-start="{T_MATH:.3f}" data-duration="{TOTAL - T_MATH:.3f}"><div id="mh">THE MATH</div><div id="mh2">{E(S.get("math_label", "Points over a waiver-level starter, next 4 weeks"))}</div>
+    <div class="mrow"><div class="mn">{E(last(G["name"]))}</div><div class="mb"><div class="mf" id="fa" style="width:{max(60, 370 * G["value"] / MX):.0f}px; background:{accent(G["team"])}"></div><div class="mv" id="va">+0.0</div></div></div>
+    <div class="mrow"><div class="mn">{E(last(V["name"]))}</div><div class="mb"><div class="mf" id="fg" style="width:{max(60, 370 * V["value"] / MX):.0f}px; background:{accent(V["team"])}"></div><div class="mv" id="vg">+0.0</div></div></div></div>
+  <div id="stamp" class="clip" data-start="{T_STAMP:.3f}" data-duration="{T_CTA - T_STAMP:.3f}" data-layout-allow-occlusion><div>{E(S["verdict"])}</div></div>
+  <div id="call" class="clip" data-start="{T_STAMP + 0.4:.3f}" data-duration="{T_WHY - T_STAMP - 0.4:.3f}">{E(S["call"])}</div>
+  <div id="why" class="clip" data-start="{T_WHY:.3f}" data-duration="{T_CTA - T_WHY:.3f}">{E(S["why"])}</div>
+  <div id="cta" class="clip" data-start="{T_CTA:.3f}" data-duration="{TOTAL - T_CTA:.3f}"><div id="cta1">{E(CTA[0])}</div><div id="cta2">{E(CTA[1] if len(CTA) > 1 else "")}</div></div>
   <div id="flash"></div>
 </div>
 <script>
@@ -87,29 +93,18 @@ tl.fromTo("#math", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.3, 
 tl.fromTo("#fa", {{ scaleX: 0 }}, {{ scaleX: 1, duration: 1.0, ease: "power2.out" }}, {T_MATH + 0.5:.3f});
 tl.fromTo("#fg", {{ scaleX: 0 }}, {{ scaleX: 1, duration: 1.6, ease: "power2.out" }}, {T_MATH + 1.6:.3f});
 const va = {{ v: 0 }}, vg = {{ v: 0 }};
-tl.fromTo(va, {{ v: 0 }}, {{ v: {S["get"][4]}, duration: 1.0, ease: "power2.out", immediateRender: false, onUpdate: () => document.getElementById("va").textContent = "+" + va.v.toFixed(1) }}, {T_MATH + 0.5:.3f});
-tl.fromTo(vg, {{ v: 0 }}, {{ v: {S["give"][4]}, duration: 1.6, ease: "power2.out", immediateRender: false, onUpdate: () => document.getElementById("vg").textContent = "+" + vg.v.toFixed(1) }}, {T_MATH + 1.6:.3f});
+tl.fromTo(va, {{ v: 0 }}, {{ v: {G["value"]}, duration: 1.0, ease: "power2.out", immediateRender: false, onUpdate: () => document.getElementById("va").textContent = "+" + va.v.toFixed(1) }}, {T_MATH + 0.5:.3f});
+tl.fromTo(vg, {{ v: 0 }}, {{ v: {V["value"]}, duration: 1.6, ease: "power2.out", immediateRender: false, onUpdate: () => document.getElementById("vg").textContent = "+" + vg.v.toFixed(1) }}, {T_MATH + 1.6:.3f});
 tl.fromTo("#stamp div", {{ scale: 3, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: 0.22, ease: "power4.in" }}, {T_STAMP:.3f});
 tl.fromTo("#card", {{ x: 0 }}, {{ x: 14, duration: 0.05, yoyo: true, repeat: 7, ease: "none", immediateRender: false }}, {T_STAMP + 0.22:.3f});
 tl.fromTo("#flash", {{ opacity: 0 }}, {{ opacity: 0.25, duration: 0.05 }}, {T_STAMP + 0.22:.3f});
 tl.to("#flash", {{ opacity: 0, duration: 0.4 }}, {T_STAMP + 0.27:.3f});
-tl.to("#get", {{ opacity: 0.35, duration: 0.3 }}, {T_STAMP + 0.25:.3f});
-tl.to("#give .hd", {{ boxShadow: "0 0 0 6px #7ee787, 0 0 40px rgba(126,231,135,.6)", duration: 0.3 }}, {T_STAMP + 0.25:.3f});
+tl.to("#{LOSE}", {{ opacity: 0.35, duration: 0.3 }}, {T_STAMP + 0.25:.3f});
+tl.to("#{WIN} .hd", {{ boxShadow: "0 0 0 6px #7ee787, 0 0 40px rgba(126,231,135,.6)", duration: 0.3 }}, {T_STAMP + 0.25:.3f});
 tl.fromTo("#call", {{ opacity: 0, scale: 1.3 }}, {{ opacity: 1, scale: 1, duration: 0.25, ease: "back.out(2)" }}, {T_STAMP + 0.4:.3f});
 tl.fromTo("#why", {{ opacity: 0, y: 10 }}, {{ opacity: 1, y: 0, duration: 0.3 }}, {T_WHY:.3f});
 tl.fromTo("#cta", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.35, ease: "back.out(2)" }}, {T_CTA:.3f});
 window.__timelines["ff"] = tl;
 </script>
 </template>'''
-os.makedirs(f"{OUT}/compositions", exist_ok=True)
-open(f"{OUT}/compositions/ff.html", "w").write(scene)
-open(f"{OUT}/index.html", "w").write(f'''<!doctype html>
-<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=1080, height=1920" />
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
-<style>* {{ margin:0; padding:0; box-sizing:border-box; }} html,body {{ width:1080px; height:1920px; overflow:hidden; background:#08080a; }} #main {{ position:relative; width:100%; height:100%; }}</style></head>
-<body><div id="main" data-composition-id="main" data-start="0" data-duration="{TOTAL:.3f}" data-width="1080" data-height="1920">
-  <div id="ff" data-composition-id="ff" data-composition-src="compositions/ff.html" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
-  <audio id="mix" src="assets/mix.wav" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="2" data-volume="1"></audio>
-</div><script>window.__timelines = window.__timelines || {{}}; window.__timelines["main"] = gsap.timeline({{ paused: true }});</script></body></html>''')
-json.dump({"total": TOTAL, "timer": T_TIMER, "tl": TL, "math": T_MATH, "stamp": T_STAMP, "why": T_WHY, "cta": T_CTA}, open(f"{OUT}/cues.json", "w"))
-print("total", TOTAL)
+write_project(OUT, "ff", scene, TOTAL, {"timer": T_TIMER, "tl": TL, "math": T_MATH, "stamp": T_STAMP, "why": T_WHY, "cta": T_CTA})

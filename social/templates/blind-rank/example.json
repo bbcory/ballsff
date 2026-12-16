@@ -1,71 +1,58 @@
 {
-  "players": {
-    "CeeDee Lamb": {
+  "episode": 1,
+  "label": "2026 WRs",
+  "pos": "WR",
+  "pos_plural": "WRs",
+  "picks": [
+    {
+      "name": "CeeDee Lamb",
       "team": "DAL",
-      "img": "assets/heads/4241389.png",
+      "number": 88,
       "ppg": 22.6,
-      "pts": 293.5,
-      "gp": 13,
-      "ok": true
+      "games": 13,
+      "slot": 1,
+      "say": "Easy. He's my #1."
     },
-    "Carnell Tate": {
+    {
+      "name": "Carnell Tate",
       "team": "TEN",
-      "img": "assets/heads/4871023.png",
+      "number": 14,
       "ppg": 15.2,
-      "pts": 167.1,
-      "gp": 11,
-      "ok": true
+      "games": 11,
+      "slot": 4,
+      "say": "Rookie. #4 feels right."
     },
-    "Puka Nacua": {
+    {
+      "name": "Puka Nacua",
       "team": "LA",
-      "img": "assets/heads/4426515.png",
+      "number": 12,
       "ppg": 24.8,
-      "pts": 173.6,
-      "gp": 7,
-      "ok": true
+      "games": 7,
+      "slot": 2,
+      "say": "Ok... #2."
     },
-    "Garrett Wilson": {
+    {
+      "name": "Garrett Wilson",
       "team": "NYJ",
-      "img": "assets/heads/4569618.png",
+      "number": 5,
       "ppg": 13.1,
-      "pts": 157.2,
-      "gp": 12,
-      "ok": true
+      "games": 12,
+      "slot": 5,
+      "say": "Bottom spot."
     },
-    "Jaxon Smith-Njigba": {
+    {
+      "name": "Jaxon Smith-Njigba",
       "team": "SEA",
-      "img": "assets/heads/4430878.png",
+      "number": 11,
       "ppg": 25.9,
-      "pts": 337.3,
-      "gp": 13,
-      "ok": true
+      "games": 13,
+      "slot": 3,
+      "say": "ONLY #3 LEFT"
     }
-  },
-  "order": [
-    [
-      "CeeDee Lamb",
-      1,
-      "Easy. He's my #1."
-    ],
-    [
-      "Carnell Tate",
-      4,
-      "Rookie. #4 feels right."
-    ],
-    [
-      "Puka Nacua",
-      2,
-      "Ok... #2."
-    ],
-    [
-      "Garrett Wilson",
-      5,
-      "Bottom spot."
-    ],
-    [
-      "Jaxon Smith-Njigba",
-      3,
-      "ONLY #3 LEFT"
-    ]
-  ]
+  ],
+  "truth_label": "BY POINTS PER GAME",
+  "truth_note": "2026 PPR through Week 14",
+  "score_line": "JSN, THE #1 WR, STUCK AT #3",
+  "cta": "How would you rank them? Comment 1-5.",
+  "rules": "Place each before seeing the next. No moving."
 }

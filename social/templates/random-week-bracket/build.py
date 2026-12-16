@@ -1,11 +1,14 @@
-"""Random-Week Bracket episode builder (spec-driven from sbk_data.json)."""
-import json, sys, os, html
-OUT = sys.argv[1]
-SPEC_PATH = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "example.json")
-SPEC_IN = json.load(open(SPEC_PATH))
-D = SPEC_IN
+"""Random Week Bracket: 8 players, each matchup uses one random real week for both, byes score 0."""
+import os, sys, json, html
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
+from common import load_spec, write_project, E
+from art import face, accent, FACE_CSS
+OUT, D = load_spec(__file__)
 P = D["players"]; LOG = D["log"]
-COL = {"DET":"#0076b6","CAR":"#0085ca","KC":"#e31837","SF":"#aa0000","ATL":"#a71930","BUF":"#00338d","TB":"#d50a0a","DAL":"#003594"}
+assert len(P) == 8 and len(LOG) == 7, "need 8 players and 7 matches"
+for a, b, w, pa, pb, win in LOG:      # every result must follow from the scores (ties go to the higher seed)
+    assert win == (a if (pa > pb or (pa == pb and a < b)) else b), f"match {a} v {b}: winner does not match the scores"
+MAXW = int(D.get("max_week", 14))
 last = lambda n: n.replace(" III", "").split(" ")[-1]
 ORDER1 = [0, 7, 3, 4, 1, 6, 2, 5]          # bracket top-to-bottom
 ROW = 72; Y0 = 670
@@ -24,9 +27,9 @@ winners = [m[5] for m in LOG]
 r2 = winners[:4]; r3 = winners[4:6]; champ = winners[6]
 
 def ent(id_, x, y, w, pi, seed=True):
-    p = P[pi]; c = COL[p["team"]]
+    p = P[pi]; c = accent(p["team"])
     return (f'<div class="en" id="{id_}" style="left:{x}px; top:{y:.0f}px; width:{w}px">' + (f'<span class="sd">{pi + 1}</span>' if seed else '') +
-            f'<div class="eh" style="border-color:{c}"><img src="{p["img"]}" alt=""></div><span class="enm">{html.escape(last(p["name"]))}</span></div>')
+            f'<div class="eh" style="border-color:{c}">{face(p["team"], p.get("number"))}</div><span class="enm">{html.escape(last(p["name"]))}</span></div>')
 col1 = "".join(ent(f"a{p}", 120, y1[p], 250, p) for p in ORDER1)
 col2 = "".join(f'<div class="slotx" style="left:396px; top:{y:.0f}px; width:190px"></div>' + ent(f"b{i}", 396, y, 190, r2[i], False).replace('class="en"', 'class="en sm"') for i, y in enumerate(r2y))
 col3 = "".join(f'<div class="slotx" style="left:606px; top:{y:.0f}px; width:174px"></div>' + ent(f"c{i}", 606, y, 174, r3[i], False).replace('class="en"', 'class="en sm"') for i, y in enumerate(r3y))
@@ -48,9 +51,9 @@ for k, (a, b, w, pa, pb, win) in enumerate(LOG):
     rnd = "FINAL" if k == 6 else ("SEMIFINAL" if k >= 4 else "ROUND 1")
     duels.append(f'''<div class="duel clip" id="d{k}" data-start="{mt[k]:.3f}" data-duration="{DUR[k] - 0.05:.3f}">
 <div class="dr">{rnd}</div>
-<div class="dp l {'win' if win == a else 'lose'}" id="dl{k}"><div class="dh" style="border-color:{COL[A['team']]}"><img src="{A['img']}" alt=""></div><div class="dn">{html.escape(last(A['name']))}</div><div class="ds" id="sa{k}">0.0</div></div>
+<div class="dp l {'win' if win == a else 'lose'}" id="dl{k}"><div class="dh" style="border-color:{accent(A['team'])}">{face(A['team'], A.get('number'))}</div><div class="dn">{html.escape(last(A['name']))}</div><div class="ds" id="sa{k}">0.0</div></div>
 <div class="dw"><div class="dwl">RANDOM WEEK</div><div class="dwn" id="w{k}">WK 1</div></div>
-<div class="dp r {'win' if win == b else 'lose'}" id="dr{k}"><div class="dh" style="border-color:{COL[B['team']]}"><img src="{B['img']}" alt=""></div><div class="dn">{html.escape(last(B['name']))}</div><div class="ds" id="sb{k}">0.0</div></div>
+<div class="dp r {'win' if win == b else 'lose'}" id="dr{k}"><div class="dh" style="border-color:{accent(B['team'])}">{face(B['team'], B.get('number'))}</div><div class="dn">{html.escape(last(B['name']))}</div><div class="ds" id="sb{k}">0.0</div></div>
 <div class="note {'bad' if note else ''}" id="nt{k}">{html.escape(note)}</div></div>''')
 
 ch = P[champ]
@@ -67,7 +70,7 @@ scene = f'''<template>
 .slotx {{ position:absolute; height:60px; border-radius:12px; border:2px dashed rgba(255,255,255,.14); }}
 .sd {{ width:26px; font-family:"League Gothic", sans-serif; font-size:32px; color:#d4af37; }}
 .eh {{ width:44px; height:44px; border-radius:50%; overflow:hidden; border:2px solid; background:#1d1d22; flex:none; }}
-.eh img {{ width:100%; height:100%; object-fit:cover; object-position:center 12%; }}
+{FACE_CSS}
 .enm {{ margin-left:10px; font-size:26px; font-weight:900; white-space:nowrap; }}
 .en.out {{ opacity:.3; }}
 .en.sm .enm {{ font-size:22px; margin-left:8px; }}
@@ -77,7 +80,6 @@ scene = f'''<template>
 .dp {{ position:absolute; top:30px; width:220px; text-align:center; }}
 .dp.l {{ left:10px; }} .dp.r {{ right:10px; }}
 .dh {{ width:78px; height:78px; margin:0 auto; border-radius:50%; overflow:hidden; border:4px solid; background:#1d1d22; }}
-.dh img {{ width:100%; height:100%; object-fit:cover; object-position:center 12%; }}
 .dn {{ font-size:26px; font-weight:900; margin-top:2px; }}
 .ds {{ font-family:"League Gothic", sans-serif; font-size:44px; line-height:1; color:#fff; font-variant-numeric:tabular-nums; }}
 .dw {{ position:absolute; left:240px; top:52px; width:180px; text-align:center; }}
@@ -87,7 +89,6 @@ scene = f'''<template>
 .note.bad {{ color:#ff6b6b; }}
 #champ {{ position:absolute; left:120px; top:452px; width:660px; height:196px; border-radius:20px; background:linear-gradient(90deg, rgba(212,175,55,.3), rgba(212,175,55,.08)); border:3px solid #d4af37; display:flex; align-items:center; padding:0 26px; }}
 #chh {{ width:140px; height:140px; border-radius:50%; overflow:hidden; border:6px solid #d4af37; background:#1d1d22; flex:none; }}
-#chh img {{ width:100%; height:100%; object-fit:cover; object-position:center 12%; }}
 #cht {{ margin-left:24px; }}
 #ch1 {{ font-size:24px; font-weight:900; letter-spacing:.14em; color:#d4af37; }}
 #ch2 {{ font-family:"League Gothic", sans-serif; font-size:76px; line-height:1; }}
@@ -97,13 +98,13 @@ scene = f'''<template>
 </style>
 <div id="root" data-composition-id="bk" data-width="1080" data-height="1920">
   <div id="bg1" data-layout-allow-overflow></div>
-  <div id="hdr"><div id="eye"><span>2026 RBs · EPISODE 1</span><span>BB SPORTS</span></div><div id="title">RANDOM WEEK <b>BRACKET</b></div></div>
+  <div id="hdr"><div id="eye"><span>{E(D.get("label", "EPISODE " + str(D.get("episode", 1))))}</span><span>BB SPORTS</span></div><div id="title">RANDOM WEEK <b>BRACKET</b></div></div>
   {svg}
   {col1}{col2}{col3}
   <div id="intro" class="clip" data-start="0" data-duration="{T0:.3f}" style="position:absolute; left:120px; top:452px; width:660px; height:196px; border-radius:20px; background:#131317; border:3px solid rgba(212,175,55,.75); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;">
-    <div style="font-family:'League Gothic', sans-serif; font-size:64px; line-height:1">WE SPIN A WEEK.</div><div style="font-size:28px; font-weight:800; color:rgba(255,255,255,.75); margin-top:6px">Higher score that week moves on. Byes = 0.</div></div>
+    <div style="font-family:'League Gothic', sans-serif; font-size:64px; line-height:1">{E(D.get('intro', 'WE SPIN A WEEK.'))}</div><div style="font-size:28px; font-weight:800; color:rgba(255,255,255,.75); margin-top:6px">{E(D.get('intro_sub', 'Higher score that week moves on. Byes = 0.'))}</div></div>
   {"".join(duels)}
-  <div id="champ" class="clip" data-start="{T_CHAMP:.3f}" data-duration="{TOTAL - T_CHAMP:.3f}"><div id="chh"><img src="{ch['img']}" alt=""></div><div id="cht"><div id="ch1">CHAMPION · #{champ + 1} SEED</div><div id="ch2">{html.escape(ch['name'].upper())}</div><div id="ch3">The #1 seed went out on a bye week.</div><div id="ch4">Your champ? Comment. Next: WRs.</div></div></div>
+  <div id="champ" class="clip" data-start="{T_CHAMP:.3f}" data-duration="{TOTAL - T_CHAMP:.3f}"><div id="chh">{face(ch['team'], ch.get('number'))}</div><div id="cht"><div id="ch1">CHAMPION · #{champ + 1} SEED</div><div id="ch2">{html.escape(ch['name'].upper())}</div><div id="ch3">{E(D.get('champ_line', ''))}</div><div id="ch4">{E(D.get('cta', 'Your champ? Comment below.'))}</div></div></div>
   <div id="flash"></div>
 </div>
 <script>
@@ -119,7 +120,7 @@ MT.forEach((t0, k) => {{
   tl.fromTo("#d" + k, {{ scale: 0.92, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: 0.22, ease: "back.out(2)" }}, t0);
   const sp = {{ v: 0 }};
   tl.fromTo(sp, {{ v: 0 }}, {{ v: 1, duration: 0.9, ease: "power3.out", immediateRender: false, onUpdate: () => {{
-    const n = Math.floor(sp.v * 31); document.getElementById("w" + k).textContent = "WK " + (sp.v >= 1 ? w : (n % 14) + 1);
+    const n = Math.floor(sp.v * 31); document.getElementById("w" + k).textContent = "WK " + (sp.v >= 1 ? w : (n % {MAXW}) + 1);
   }} }}, t0 + 0.15);
   tl.fromTo("#w" + k, {{ scale: 1.4 }}, {{ scale: 1, duration: 0.25, ease: "back.out(3)", immediateRender: false }}, t0 + 1.05);
   const s = {{ a: 0, b: 0 }};
@@ -141,15 +142,4 @@ tl.fromTo("#ch4", {{ opacity: 0, y: 10 }}, {{ opacity: 1, y: 0, duration: 0.3 }}
 window.__timelines["bk"] = tl;
 </script>
 </template>'''
-os.makedirs(f"{OUT}/compositions", exist_ok=True)
-open(f"{OUT}/compositions/bk.html", "w").write(scene)
-open(f"{OUT}/index.html", "w").write(f'''<!doctype html>
-<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=1080, height=1920" />
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
-<style>* {{ margin:0; padding:0; box-sizing:border-box; }} html,body {{ width:1080px; height:1920px; overflow:hidden; background:#08080a; }} #main {{ position:relative; width:100%; height:100%; }}</style></head>
-<body><div id="main" data-composition-id="main" data-start="0" data-duration="{TOTAL:.3f}" data-width="1080" data-height="1920">
-  <div id="bk" data-composition-id="bk" data-composition-src="compositions/bk.html" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
-  <audio id="mix" src="assets/mix.wav" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="2" data-volume="1"></audio>
-</div><script>window.__timelines = window.__timelines || {{}}; window.__timelines["main"] = gsap.timeline({{ paused: true }});</script></body></html>''')
-json.dump({"total": TOTAL, "mt": mt, "log": LOG, "champ": T_CHAMP}, open(f"{OUT}/cues.json", "w"))
-print("total", round(TOTAL, 2))
+write_project(OUT, "bk", scene, TOTAL, {"mt": mt, "log": LOG, "champ": T_CHAMP})
