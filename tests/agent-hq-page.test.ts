@@ -29,7 +29,7 @@ describe("agent hq: the 3D page the app frames", () => {
 
   it("only listens to the screen that frames it, and only asks for the five things the screen checks", () => {
     expect(built).toContain("if(e.source!==up||e.origin!==ORI)return");
-    const asks = [...built.matchAll(/toApp\(\{type:'(hq:[a-z]+)'/g)].map((m) => m[1]).sort();
+    const asks = [...new Set([...built.matchAll(/toApp\(\{type:'(hq:[a-z]+)'/g)].map((m) => m[1]))].sort();
     expect(asks).toEqual(["hq:ack", "hq:back", "hq:open", "hq:ready", "hq:run"]);
   });
 
