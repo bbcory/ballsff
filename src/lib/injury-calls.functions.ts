@@ -24,6 +24,15 @@ export const searchInjuryDesk = createServerFn({ method: "POST" })
     return (await import("./injury-calls.server")).searchDeskPlayers(data.q);
   });
 
+/** One player's tag and your call on him, for the admin row on the player card. */
+export const getPlayerInjuryCall = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ playerId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    await assertSiteAdmin(context as never);
+    return (await import("./injury-calls.server")).playerCall(data.playerId);
+  });
+
 /** Set a player's status yourself (final word this week), or `auto` to hand him back. */
 export const setInjuryCall = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

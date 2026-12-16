@@ -1,5 +1,6 @@
 import { openDropToAdd } from "@/components/league/add-player-flow";
 import { InjuryDetail } from "@/components/status/injury-detail";
+import { AdminStatusCall } from "@/components/status/admin-status-call";
 import { ShareButton } from "@/components/chat/share-button";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -361,6 +362,7 @@ export function PlayerCardSheet({
                   <p className="mt-1 text-[10px] text-muted-foreground">Recorded in league activity.</p>
                 </div>
               ) : null}
+              {sport === "nfl" && playerId ? <AdminStatusCall playerId={playerId} name={d.player.name} /> : null}
 
             </div>
 

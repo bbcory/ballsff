@@ -119,6 +119,16 @@ export async function searchDeskPlayers(q: string): Promise<DeskPlayer[]> {
   return ((data ?? []) as PlayerRow[]).map((r) => toDesk(r, calls));
 }
 
+/** One player's tag and the admin's call in force on him (player card admin row). */
+export async function playerCall(playerId: string): Promise<{ status: string; call: { code: CallCode; at: string } | null; week: number }> {
+  const db = await admin();
+  const { week } = await thisWeek();
+  const [calls, { data: row }] = await Promise.all([loadActiveCalls(db), db.from("nfl_players").select(COLS).eq("id", playerId).maybeSingle()]);
+  if (!row) throw new Error("Player not found.");
+  const desk = toDesk(row as PlayerRow, calls);
+  return { status: desk.status, call: desk.call, week };
+}
+
 /**
  * Make a call (code) or hand the player back to the automatic sources (null).
  * The tag is written now, so he shows correctly everywhere at once; the projection rebuild
