@@ -19,6 +19,8 @@ export const Route = createFileRoute("/api/public/hooks/health-alerts")({
           const rerun = async () => (await import("@/lib/agent-hq-checks.server")).rerunStoppedJobs(origin);
           // Where the server can't keep working after the reply, the re-run is finished before it (a failure never fails the check).
           if (!runInBackground(rerun)) await rerun().catch(() => undefined);
+          // Agent HQ working desks: at most one due desk a check, under its own lease, finished before the reply.
+          await runJob("agent-desks", 50_000, async () => (await import("@/lib/agent-desks.server")).runDueDesk()).catch(() => undefined);
         }
         return new Response(
           JSON.stringify({ ok: true, ...(outcome.skipped ? { skipped: "already running" } : outcome.result) }),

@@ -73,9 +73,9 @@ describe("agent hq: schedules", () => {
 });
 
 describe("agent hq: roster", () => {
-  it("seats all 19 agents once", () => {
-    expect(HQ_AGENTS).toHaveLength(19);
-    expect(new Set(HQ_AGENTS.map((a) => a.id)).size).toBe(19);
+  it("seats all 34 agents once", () => {
+    expect(HQ_AGENTS).toHaveLength(34);
+    expect(new Set(HQ_AGENTS.map((a) => a.id)).size).toBe(34);
   });
 
   it("gives every job a real agent and a unique name", () => {
@@ -97,8 +97,8 @@ describe("agent hq: roster", () => {
     for (const job of Object.keys(EXPECTED_JOBS)) expect(def(job)?.recorded).toBe(true);
   });
 
-  it("only links to Site Admin screens", () => {
-    for (const a of HQ_AGENTS) for (const l of a.links) expect(l.to.startsWith("/admin")).toBe(true);
+  it("only links to in-app screens (working desks may open the screen their work is for)", () => {
+    for (const a of HQ_AGENTS) for (const l of a.links) expect(l.to).toMatch(/^\/[a-z]/);
   });
 });
 

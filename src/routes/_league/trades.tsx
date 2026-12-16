@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, Bell, Clock, Handshake, History, Search, Store, Users } from "lucide-react";
 import { toast } from "sonner";
 
@@ -74,7 +74,7 @@ export const Route = createFileRoute("/_league/trades")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { tab?: TabKey | LegacyTab; team?: string; with?: string; send?: string; receive?: string; hub?: HubKey; pick?: string; p?: string; vs?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: TabKey | LegacyTab; team?: string; with?: string; send?: string; receive?: string; gp?: string; league?: string; hub?: HubKey; pick?: string; p?: string; vs?: string } => ({
     // A section of the Scouting hub (dynasty leagues while the tab is Scouting).
     ...((HUB_KEYS as string[]).includes(String(s["hub"])) ? { hub: s["hub"] as HubKey } : {}),
     ...(typeof s["p"] === "string" && /^[0-9a-f-]{36}$/i.test(s["p"]) ? { p: s["p"] } : {}),
@@ -87,6 +87,9 @@ export const Route = createFileRoute("/_league/trades")({
     ...(typeof s["with"] === "string" && s["with"].length <= 64 ? { with: s["with"] } : {}),
     ...(typeof s["send"] === "string" && s["send"].length <= 400 ? { send: s["send"] } : {}),
     ...(typeof s["receive"] === "string" && s["receive"].length <= 400 ? { receive: s["receive"] } : {}),
+    // An offer from the Agent HQ's Trade Broker: the picks to ask for, and the league it is in.
+    ...(typeof s["gp"] === "string" && s["gp"].length <= 400 ? { gp: s["gp"] } : {}),
+    ...(typeof s["league"] === "string" && /^[0-9a-f-]{36}$/i.test(s["league"]) ? { league: s["league"] } : {}),
   }),
   component: TradesTab,
 });
@@ -112,8 +115,13 @@ function resolveTab(t: TabKey | LegacyTab | undefined): TabKey {
  * hidden while trading is locked, unless you arrived on the Trades side by such a link.
  */
 function TradesTab() {
-  const { activeLeagueId, activeLeague } = useActiveLeague();
+  const { activeLeagueId, activeLeague, leagues: myLeagues, switchLeague } = useActiveLeague();
   const search = Route.useSearch();
+  // A link that names a league (the Agent HQ's offers) opens in that league.
+  useEffect(() => {
+    const l = search.league;
+    if (l && l !== activeLeagueId && myLeagues.some((x) => x.id === l)) switchLeague(l);
+  }, [search.league, activeLeagueId, myLeagues]); // eslint-disable-line react-hooks/exhaustive-deps
   const navigate = useNavigate();
   const eligible = Boolean(activeLeague?.isDynasty) && (activeLeague?.sport ?? "nfl") === "nfl";
   const hub = useQuery(scoutingHubQuery(activeLeagueId, eligible));
@@ -122,7 +130,7 @@ function TradesTab() {
   const tradeHub = useQuery({ ...tradeHubQuery(activeLeagueId), enabled: Boolean(activeLeagueId) && scouting });
   const [, bump] = useState(0);
   const sideKey = `bb-hub-side:${activeLeagueId}`;
-  const hasTradeLink = Boolean(search.tab || search.team || search.with || search.send || search.receive || search.pick);
+  const hasTradeLink = Boolean(search.tab || search.team || search.with || search.send || search.receive || search.gp || search.pick);
   if (eligible && hub.isLoading && rememberedHub(activeLeagueId) !== false) return <LoadingLine>Loading…</LoadingLine>;
   // Hub sections open in any football dynasty league (the League menu reaches them all year);
   // only the tab's default screen depends on the time of year.
@@ -202,7 +210,7 @@ function TradeHqPage() {
   const draftKey = `bb-trade-draft:${leagueId}`;
   const [draft, setDraftState] = useState<OfferDraft>(() => {
     const ids = (v?: string) => (v ?? "").split(",").filter(Boolean).slice(0, 8);
-    if (search.with || search.send || search.receive || search.pick) return { ...emptyDraft, otherTeam: search.with ?? "", send: ids(search.send), receive: ids(search.receive), sendPicks: search.pick ? [search.pick] : [] };
+    if (search.with || search.send || search.receive || search.gp || search.pick) return { ...emptyDraft, otherTeam: search.with ?? "", send: ids(search.send), receive: ids(search.receive), sendPicks: search.pick ? [search.pick] : [], receivePicks: ids(search.gp) };
     try {
       const saved = JSON.parse(sessionStorage.getItem(draftKey) ?? "null") as (OfferDraft & { at?: number }) | null;
       const fresh = !saved?.at || Date.now() - saved.at < 12 * 3_600_000;

@@ -13,7 +13,8 @@ import type { SpeedRow } from "./perf-summary";
 
 export type AgentId =
   | "gm" | "speed" | "cache" | "errors" | "stat" | "race" | "feed" | "commish" | "release"
-  | "bug" | "injury" | "cards" | "content" | "feedback" | "janitor" | "notes" | "sec" | "audit" | "economy";
+  | "bug" | "injury" | "cards" | "content" | "feedback" | "janitor" | "notes" | "sec" | "audit" | "economy"
+  | "rankings" | "broker" | "pickrace" | "rookies" | "playoffs" | "activity" | "orphan" | "stream" | "posts" | "ratings" | "welcome" | "recap" | "projgrade" | "depth" | "balance";
 
 /** Working = healthy and busy. Flag = something needs a look. Failed = a job's last run errored. Idle = nothing due. On call = button only. */
 export type AgentState = "working" | "flag" | "failed" | "idle" | "oncall";
@@ -167,6 +168,21 @@ export const HQ_AGENTS: AgentDef[] = [
   { id: "sec", name: "Security", what: "Sweeps each night for new admin or creator grants and rate-limit spikes. Counts only.", pending: "First sweep runs in the nightly cleanup.", links: [] },
   { id: "audit", name: "League Auditor", what: "Checks each night that every football league's standings add up: no finished game missing a score, old weeks locked, no team booked twice, no player on two rosters.", pending: "First check runs in the nightly cleanup.", links: [{ label: "Leagues", to: "/admin/leagues" }] },
   { id: "economy", name: "Card Economist", what: "Watches the BB Points paid out, big single-account days, balances below zero, numbered cards past their print run and pulls against the shown odds.", pending: "First check runs in the nightly cleanup.", links: [{ label: "Cards", to: "/admin/cards" }] },
+  { id: "rankings", name: "Rankings Desk", what: "Every Tuesday rebuilds this week's, rest-of-season and dynasty (superflex and 1QB) rankings, compares them with last week and writes a ready post for each board.", pending: "First boards come with Tuesday's weekly run.", links: [{ label: "Rankings", to: "/lab/rankings" }] },
+  { id: "broker", name: "Trade Broker", what: "Every Tuesday scans your dynasty league for trades that fit your window and the other team's, and fills each offer in on Trades for you to send.", pending: "First offers come with Tuesday's weekly run.", links: [{ label: "Trades", to: "/trades" }] },
+  { id: "pickrace", name: "Pick Race Agent", what: "Every night says where your first-round pick projects in the race to the 1.01, how the week moved it and who is around you.", pending: "First update runs in the nightly cleanup.", links: [{ label: "the race", to: "/pick-race" }] },
+  { id: "rookies", name: "Rookie Scout", what: "Every night logs the latest games of the top 60 prospects in the next NFL class and the week's board risers and fallers.", pending: "First report runs in the nightly cleanup.", links: [{ label: "Prospects", to: "/prospects" }] },
+  { id: "playoffs", name: "Playoff Planner", what: "Weeks 15 to 18: reminds each league's commissioner to start a Playoff League, tracks who joined and checks the field and draft are ready.", pending: "First check runs in the nightly cleanup.", links: [] },
+  { id: "activity", name: "Manager Watch", what: "Flags managers who haven't set a lineup or made a move in two weeks, with a friendly check-in ready to send.", pending: "First check runs in the nightly cleanup.", links: [] },
+  { id: "orphan", name: "Orphan Manager", what: "Before each Sunday's games sets the best legal lineup for teams nobody manages, benching anyone ruled out. Every move is logged.", pending: "First run is before Sunday's games.", links: [] },
+  { id: "stream", name: "Stream Producer", what: "Every week builds a run sheet for your TikTok lives: the week's toughest start/sit calls, waiver adds and trade questions, with the numbers to show.", pending: "First run sheet comes with Tuesday's weekly run.", links: [{ label: "the Lab", to: "/lab" }] },
+  { id: "posts", name: "Post Desk", what: "Every morning skips posts whose time passed without going out, and lines up what's waiting for your approval today.", pending: "First pass runs in the nightly cleanup.", links: [{ label: "Content calendar", to: "/admin/creator" }] },
+  { id: "ratings", name: "Ratings Asker", what: "Asks members who are having a good moment (a win, a big pull, a trivia win) to rate the app, never mid-task and at most once every 90 days.", pending: "Counts start once the first member is asked.", links: [] },
+  { id: "welcome", name: "Welcome Agent", what: "Checks each new member joined a league and opened a pack within a day, nudges them if not, and tells you who is new and who stuck.", pending: "First check runs in the nightly cleanup.", links: [] },
+  { id: "recap", name: "Recap Writer", what: "Writes a league's weekly recap from the app's own numbers, ready to post. Free: no AI call.", pending: "First recap comes with Tuesday's weekly run.", links: [] },
+  { id: "projgrade", name: "Projection Grader", what: "Every Tuesday grades last week's projections against what happened, by position, next to Sleeper's, and says where the model won and lost.", pending: "First grade comes with Tuesday's weekly run.", links: [] },
+  { id: "depth", name: "Depth Chart Keeper", what: "Every Tuesday rebuilds each NFL team's depth chart from the last weeks' snaps and touches, and flags new starters.", pending: "First chart comes with Tuesday's weekly run.", links: [] },
+  { id: "balance", name: "Jump In Tester", what: "Plays a batch of bot Jump In games every night and checks scoring, completions, sacks and picks stay in their ranges.", pending: "First batch runs in the nightly cleanup.", links: [{ label: "Rebuild", to: "/rebuild" }] },
 ];
 
 export interface JobDef {
@@ -235,6 +251,7 @@ export const HQ_JOBS: JobDef[] = [
   j("commish", "weekly-rankings", "Weekly player rankings", []),
   j("commish", "lab-alerts", "Lab alerts for outside teams", ["7,27,47 * * * *"], { noRun: true }),
 
+  j("gm", "agent-desks", "Working desks (one desk a turn)", ["*/5 * * * *"], { noRun: true }),
   j("injury", "refresh-news", "News and injury reports", ["* * * * *", "* 0-4 * * 1,2,5", "* 21-23 * * 1,4", "* 15-23 * * 0"]),
 
   j("cards", "refresh-grading", "Game settlement, card XP and Moment drops", ["2-57/5 * * * *"]),

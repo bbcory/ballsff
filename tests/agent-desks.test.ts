@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import { brokerReport, pickRaceReport, rankMovers, rankingsDesk, rookieScout, tradeBroker, type BrokerTeam, type RankBoard } from "../src/lib/agent-desks";
+
+const AT = "2026-12-16T11:00:00.000Z";
+
+describe("Rankings Desk", () => {
+  const board = (key: string, ids: string[]): RankBoard => ({ key, label: key === "weekly" ? "Week 16 rankings" : "Dynasty rankings (superflex)", rows: ids.map((id, i) => ({ id, name: `Player ${id}`, pos: "WR", team: "CIN", rank: i + 1 })) });
+  const ids = Array.from({ length: 30 }, (_, i) => String(i + 1));
+
+  it("builds a post per board and takes a snapshot, with no movers in the first week", () => {
+    const { report, snapshot } = rankingsDesk([board("weekly", ids), board("dyn_sf", ids)], null, 2026, 16, AT);
+    expect(report.packs!.map((p) => p.title)).toEqual(["Week 16 rankings post", "Dynasty rankings (superflex) post"]);
+    expect(report.packs![0]!.text).toContain("1. Player 1, WR CIN");
+    expect(report.stats!.find((s) => s.label === "Big movers")!.value).toBe("From next week");
+    expect(snapshot.boards["weekly"]!["3"]).toBe(3);
+  });
+
+  it("measures movers against last week's snapshot and flags an empty board", () => {
+    const prev = { season: 2026, week: 15, boards: { weekly: Object.fromEntries(ids.map((id, i) => [id, i + 1])) } };
+    const now = [...ids];
+    now.splice(19, 1);
+    now.unshift("20"); // player 20 jumps from 20 to 1
+    const { report } = rankingsDesk([board("weekly", now), board("dyn_sf", [])], prev, 2026, 16, AT);
+    expect(report.packs![0]!.text).toContain("1. Player 20, WR CIN (up 19)");
+    expect(report.packs![0]!.text).toContain("Rising: Player 20 up 19 to 1");
+    expect(report.flags!.map((f) => f.key)).toEqual(["empty:dyn_sf:16"]);
+  });
+
+  it("rankMovers ignores small moves and players outside the depth", () => {
+    const rows = [{ id: "a", name: "A", pos: "RB", team: null, rank: 3 }, { id: "b", name: "B", pos: "RB", team: null, rank: 140 }];
+    expect(rankMovers(rows, { a: 5, b: 20 })).toEqual({ up: [], down: [] });
+  });
+});
+
+describe("Trade Broker", () => {
+  const p = (id: string, pos: string, age: number, value: number) => ({ id, name: id, pos, age, value, kind: "player" as const });
+  const pick = (id: string, round: number, value: number) => ({ id, name: "", pos: "", age: null, value, kind: "pick" as const, round, label: `2027 ${round === 1 ? "1st" : "2nd"}` });
+  const me: BrokerTeam = { teamId: "me", name: "Chasin Flowers", window: "rebuild", open: false, players: [p("Chase", "WR", 26, 9500), p("Jefferson", "WR", 27, 7000), p("Saquon", "RB", 29, 4000), p("Rookie", "RB", 22, 2500), p("Bench", "WR", 30, 300), p("Depth", "TE", 25, 1200)], picks: [] };
+  const contender: BrokerTeam = { teamId: "c1", name: "Contender", window: "contend", open: false, players: [p("Star1", "QB", 27, 9000), p("Star2", "RB", 26, 8800), p("Star3", "WR", 25, 8000), p("Young", "WR", 22, 3000), p("Kid", "RB", 21, 1500)], picks: [pick("c1-1", 1, 4200), pick("c1-2", 2, 1500)] };
+  const rebuilder: BrokerTeam = { ...contender, teamId: "r1", name: "Rebuilder", window: "rebuild" };
+  const orphan: BrokerTeam = { ...contender, teamId: "o1", name: "Open team", open: true };
+
+  it("sells past-prime players to contenders, never the young cornerstone, within a fair value band", () => {
+    const offers = tradeBroker(me, [me, contender, rebuilder, orphan]);
+    expect(offers.length).toBeGreaterThan(0);
+    for (const o of offers) {
+      expect(o.partner.teamId).toBe("c1");
+      expect(o.send[0]!.name).not.toBe("Chase");
+      expect(o.take).toBeGreaterThanOrEqual(o.give * 0.95);
+      expect(o.take).toBeLessThanOrEqual(o.give * 1.25);
+      expect(o.get.some((a) => ["Star1", "Star2", "Star3"].includes(a.name))).toBe(false);
+    }
+    // One offer per partner.
+    expect(new Set(offers.map((o) => o.partner.teamId)).size).toBe(offers.length);
+  });
+
+  it("writes each offer as a message with a link that fills in the trade", () => {
+    const offers = tradeBroker(me, [me, contender]);
+    const r = brokerReport(me, "L1", "Big Balls Dynasty", offers, AT);
+    const pack = r.packs![0]!;
+    expect(pack.text).toContain("Offer to Contender (Big Balls Dynasty)");
+    expect(pack.link).toMatchObject({ to: "/trades", search: { league: "L1", tab: "build", with: "c1" } });
+    expect(pack.link!.search!["send"]).toBe(offers[0]!.send[0]!.id);
+  });
+});
+
+describe("Pick Race Agent", () => {
+  const row = (teamId: string, pick: number, extra: Partial<import("../src/lib/agent-desks").RaceSeat> = {}) => ({ teamId, name: teamId, pick, first: null, top3: null, miss: null, move: 0, inPlayoffSpot: false, gap: "", value: "1,000", ...extra });
+  it("says where my pick projects, how it moved and who is next to me", () => {
+    const r = pickRaceReport(["me"], "Big Balls Dynasty", [row("a", 1), row("me", 2, { move: -2, first: 12, top3: 70, gap: "+30.5" }), row("b", 3)], "max potential points", false, AT);
+    expect(r.line).toBe("Projected 1.02 in Big Balls Dynasty, down 2 this week");
+    expect(r.flags![0]!.title).toBe("Your projected pick slid to 1.02");
+    expect(r.packs![0]!.text).toContain("Next pick up: a at 1.01");
+    expect(r.packs![0]!.text).toContain("12% for the 1.01, 70% top three");
+  });
+  it("is quiet when I'm not in the race", () => {
+    expect(pickRaceReport(["me"], "L", [row("a", 1)], "x", false, AT).line).toBe("Not racing in L");
+  });
+});
+
+describe("Rookie Scout", () => {
+  it("lists risers, fallers and the last games of ranked prospects", () => {
+    const r = rookieScout(2027, [{ name: "Jeremiah Smith", pos: "WR", school: "Ohio State", from: 3, to: 1, change: 2 }], [], [{ name: "Back", pos: "RB", school: "Duke", rank: 9, date: "2026-12-13", opponent: "UNC", result: "W 31-17", stats: [{ label: "YDS", value: "142" }] }], AT);
+    expect(r.line).toBe("1 riser, 0 fallers on the 2027 board");
+    expect(r.packs![0]!.text).toContain("Jeremiah Smith (WR, Ohio State) up 2 to #1");
+    expect(r.packs![0]!.text).toContain("#9 Back (RB, Duke) W 31-17 vs UNC: 142 YDS");
+  });
+});
+
+import { deskDue, etClock } from "../src/lib/agent-desks.server";
+
+describe("desk schedule", () => {
+  // Dec 16, 2026 is a Wednesday. 5 AM Eastern = 10:00 UTC.
+  const at = (iso: string) => Date.parse(iso);
+  it("reads the Eastern clock", () => {
+    expect(etClock(at("2026-12-16T10:00:00Z"))).toEqual({ day: 3, hour: 5 });
+  });
+  it("runs a desk that never ran right away", () => {
+    expect(deskDue("night", null, at("2026-12-16T20:00:00Z"))).toBe(true);
+    expect(deskDue("week", null, at("2026-12-16T20:00:00Z"))).toBe(true);
+  });
+  it("runs nightly desks once a day in the early morning", () => {
+    expect(deskDue("night", "2026-12-15T10:00:00Z", at("2026-12-16T10:00:00Z"))).toBe(true);
+    expect(deskDue("night", "2026-12-15T10:00:00Z", at("2026-12-16T20:00:00Z"))).toBe(false); // 3 PM ET
+    expect(deskDue("night", "2026-12-16T09:00:00Z", at("2026-12-16T10:00:00Z"))).toBe(false); // ran an hour ago
+  });
+  it("runs weekly desks once after each Tuesday 7 AM Eastern", () => {
+    // Last ran Tuesday Dec 8 at 8 AM ET; it's Tuesday Dec 15 at 7:30 AM ET → due.
+    expect(deskDue("week", "2026-12-08T13:00:00Z", at("2026-12-15T12:30:00Z"))).toBe(true);
+    // Same Tuesday at 6:30 AM ET → not yet.
+    expect(deskDue("week", "2026-12-08T13:00:00Z", at("2026-12-15T11:30:00Z"))).toBe(false);
+    // Ran this Tuesday at 7:10 AM ET; it's Friday → not due.
+    expect(deskDue("week", "2026-12-15T12:10:00Z", at("2026-12-18T15:00:00Z"))).toBe(false);
+  });
+});
