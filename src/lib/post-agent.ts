@@ -1,0 +1,311 @@
+/**
+ * Post Agent (Dec 16, 2026) — pure rules, tested in tests/post-agent.test.ts.
+ *
+ * Replaces the content calendar's approve-every-post flow (content-calendar.server.ts). The agent
+ * plans 4 X posts and 3 TikToks a day, builds each from the app's own data, has Claude write it in
+ * the BB Sports voice, fact-checks every number against the data it was given, renders it in the
+ * GitHub "Post render" job, and hands it to Buffer to publish at its time. No approvals: Cory gets
+ * one summary push a day and a Pause switch (site_settings `post_agent`).
+ *
+ * I/O lives in post-agent.server.ts; Buffer calls in buffer.server.ts.
+ */
+
+export type PostPlatform = "x" | "tiktok";
+export type PostFormat = "image" | "video";
+
+/** X still templates (social/stills/<id>/index.html) and TikTok video templates (social/templates/<id>/). */
+export type StillTemplate = "take" | "list" | "trade" | "moment";
+export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket";
+export type PostTemplate = StillTemplate | VideoTemplate;
+
+/** The NFL list topic for each weekday (0 = Sunday), following the fantasy week. Kinds are content-picks GraphicTemplates. */
+export const LIST_TOPIC: Record<number, { kind: string; label: string }> = {
+  0: { kind: "matchup_tiers", label: "Final lineup calls" },
+  1: { kind: "booms", label: "Weekend winners" },
+  2: { kind: "waiver", label: "Waiver priorities" },
+  3: { kind: "buy_low", label: "Buy-low targets" },
+  4: { kind: "smash", label: "Smash spots" },
+  5: { kind: "tough", label: "Sit them this week" },
+  6: { kind: "plays", label: "Sneaky plays" },
+};
+
+export interface PlannedPost {
+  slot: number;
+  platform: PostPlatform;
+  format: PostFormat;
+  template: PostTemplate;
+  /** What the post is about: "take", a list topic kind, "trade", "moment", or the video template id. */
+  kind: string;
+  /** Eastern clock time, HH:MM. Off the hour on purpose (fewer scheduled posts compete). */
+  time: string;
+}
+
+/**
+ * One day's posts: 4 on X, 3 on TikTok. X: morning list, lunch take, afternoon trade, evening take
+ * (the evening take gives way to a Big Moment when one happens). TikTok: one of each video format;
+ * Sunday's afternoon TikTok moves to the evening (games own 1–7 PM).
+ */
+export function planDay(day: string): PlannedPost[] {
+  const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
+  const list = LIST_TOPIC[dow]!;
+  const sunday = dow === 0;
+  return [
+    { slot: 1, platform: "x", format: "image", template: "list", kind: list.kind, time: sunday ? "09:46" : "09:12" },
+    { slot: 2, platform: "x", format: "image", template: "take", kind: "take", time: sunday ? "11:38" : "12:24" },
+    { slot: 3, platform: "x", format: "image", template: "trade", kind: "trade", time: sunday ? "16:44" : "16:38" },
+    { slot: 4, platform: "x", format: "image", template: "take", kind: "take", time: "20:14" },
+    { slot: 11, platform: "tiktok", format: "video", template: "blind-rank", kind: "blind-rank", time: sunday ? "10:52" : "11:46" },
+    { slot: 12, platform: "tiktok", format: "video", template: "fleece-or-fair", kind: "fleece-or-fair", time: sunday ? "19:42" : "16:12" },
+    { slot: 13, platform: "tiktok", format: "video", template: "random-week-bracket", kind: "random-week-bracket", time: sunday ? "21:18" : "20:36" },
+  ];
+}
+
+/* ---------------------------------------------------------------- time */
+
+/** YYYY-MM-DD in Eastern time. */
+export function easternDay(ms = Date.now()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+}
+
+export function addDays(day: string, n: number) {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** An Eastern wall-clock time on a day, as a UTC ISO string (handles daylight saving). */
+export function easternToUtc(day: string, time: string) {
+  const [h, m] = time.split(":").map(Number) as [number, number];
+  const guess = Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)), h, m);
+  for (const offset of [5, 4]) {
+    const t = guess + offset * 3_600_000;
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(t));
+    const hh = Number(parts.find((p) => p.type === "hour")?.value) % 24, mm = Number(parts.find((p) => p.type === "minute")?.value);
+    if (hh === h && mm === m) return new Date(t).toISOString();
+  }
+  return new Date(guess + 5 * 3_600_000).toISOString();
+}
+
+/** How late a post may still go out. Anything later is dropped, never posted stale. */
+export function lateWindowMs(platform: PostPlatform) {
+  return platform === "x" ? 45 * 60_000 : 2 * 3_600_000;
+}
+
+/** Posts are written this far ahead, so the render job (every 20 min, GitHub's timers can run late) has time. */
+export const WRITE_AHEAD_MS = 26 * 3_600_000;
+/** Rendered posts are handed to Buffer up to this far ahead (Buffer free plan: 10 queued per channel). */
+export const QUEUE_AHEAD_MS = 20 * 3_600_000;
+export const BUFFER_QUEUE_CAP = 9;
+
+/* ---------------------------------------------------------------- settings */
+
+export interface PostAgentSettings {
+  /** Off until Cory turns it on (after Buffer has the right accounts and BUFFER_API_KEY is set). */
+  enabled: boolean;
+  /** Buffer channel ids; empty = the first connected channel of that service. */
+  xChannel: string;
+  tiktokChannel: string;
+  /** Platforms the agent may post to. */
+  platforms: PostPlatform[];
+}
+
+export const DEFAULT_SETTINGS: PostAgentSettings = { enabled: false, xChannel: "", tiktokChannel: "", platforms: ["x", "tiktok"] };
+
+export function normalizeSettings(raw: unknown): PostAgentSettings {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Record<keyof PostAgentSettings, unknown>>;
+  const platforms = Array.isArray(r.platforms) ? r.platforms.filter((p): p is PostPlatform => p === "x" || p === "tiktok") : DEFAULT_SETTINGS.platforms;
+  return {
+    enabled: r.enabled === true,
+    xChannel: typeof r.xChannel === "string" ? r.xChannel.trim() : "",
+    tiktokChannel: typeof r.tiktokChannel === "string" ? r.tiktokChannel.trim() : "",
+    platforms: [...new Set(platforms)],
+  };
+}
+
+/* ---------------------------------------------------------------- the voice */
+
+export const VOICE = `You write for BB Sports, a fantasy sports app, on its X and TikTok accounts.
+Voice: confident, funny, a little trash talk. You talk like the loudest guy in the group chat who also happens to be right.
+Short punchy sentences. Strong opinions. Make people want to argue in the replies.
+Trash talk is about fantasy value and on-field production only. Never insult a player's character, looks, family, race, religion, health or personal life, never joke about injuries, and never say a player is lazy or doesn't care.
+Never use betting, gambling or casino words (bet, lock, odds, parlay, spread, Vegas, wager, sportsbook, juice, units).
+Use only numbers that appear in the FACTS. Never invent a stat, a rank or a percentage. Round only to one decimal.
+No links. No em dashes. No emojis except at most one in a caption. Hashtags only at the very end of a caption: at most one on X, at most three on TikTok.
+Never mention AI, models, algorithms or "our data says". Say it like a person who watches every snap.`;
+
+/** Words that never go out, whatever the writer returns. */
+export const BANNED = [
+  "bet", "bets", "betting", "lock", "parlay", "parlays", "wager", "vegas", "sportsbook", "spread", "odds", "juice", "units", "gamble", "gambling", "casino",
+  "slot machine", "jackpot", "algorithm", "our model", "ai ", "as an ai",
+];
+
+/** Every number written in a piece of text ("4-5" gives 4 and 5, "3rd" gives 3, "1,200" gives 1200). */
+export function numbersIn(text: string): number[] {
+  return [...text.replace(/,(?=\d{3}\b)/g, "").matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
+}
+
+/** Numbers a post may use: every number in the facts, with whole and one-decimal roundings, plus 0–5 (counting words like "top 3"). */
+export function allowedNumbers(facts: unknown): Set<string> {
+  const out = new Set<string>();
+  const add = (n: number) => {
+    out.add(String(n));
+    out.add(String(Math.round(n)));
+    out.add(String(Math.round(n * 10) / 10));
+    out.add(String(Math.trunc(n)));
+  };
+  for (const n of numbersIn(JSON.stringify(facts ?? {}))) add(n);
+  for (let i = 0; i <= 5; i++) add(i);
+  return out;
+}
+
+export interface TextLimits { [field: string]: number }
+
+/** Character limits per written field, by template. X captions stay under 270 so nothing gets cut. */
+export const LIMITS: Record<PostTemplate, TextLimits> = {
+  take: { hook: 60, take: 140, stamp: 14, caption: 270 },
+  list: { hook: 60, lines: 70, caption: 270 },
+  trade: { call: 70, why: 110, caption: 270 },
+  moment: { hook: 60, caption: 270 },
+  "fleece-or-fair": { call: 44, why: 60, caption: 300 },
+  "blind-rank": { reactions: 28, caption: 300 },
+  "random-week-bracket": { caption: 300 },
+};
+
+/**
+ * Everything wrong with a written post, in words the writer can act on. Empty = it can go out.
+ * `written` maps field → text (or list of texts).
+ */
+export function checkPost(template: PostTemplate, written: Record<string, unknown>, facts: unknown, maxTags = 1): string[] {
+  const out: string[] = [];
+  const limits = LIMITS[template];
+  const ok = allowedNumbers(facts);
+  for (const [field, max] of Object.entries(limits)) {
+    const v = written[field];
+    const texts = Array.isArray(v) ? v.map(String) : v === undefined || v === null ? [] : [String(v)];
+    if (!texts.length || texts.some((t) => !t.trim())) { out.push(`${field} is missing`); continue; }
+    for (const t of texts) {
+      if (t.length > max) out.push(`${field} is too long (${t.length} characters, max ${max}): "${t.slice(0, 40)}…"`);
+      if (t.includes("—")) out.push(`${field} uses an em dash`);
+      if (/https?:\/\/|www\.|\b[a-z0-9-]+\.(com|app|net|org|io|co|gg|tv|ly|me)\b/i.test(t)) out.push(`${field} has a link`);
+      const lower = ` ${t.toLowerCase()} `;
+      for (const b of BANNED) {
+        const re = new RegExp(`(^|[^a-z])${b.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z]|$)`, "i");
+        if (re.test(lower)) out.push(`${field} uses banned word "${b.trim()}"`);
+      }
+      const bad = numbersIn(t).filter((n) => !ok.has(String(n)));
+      if (bad.length) out.push(`${field} uses numbers not in the facts: ${[...new Set(bad)].join(", ")}`);
+    }
+  }
+  const caption = String(written["caption"] ?? "");
+  if ((caption.match(/#\w+/g) ?? []).length > maxTags) out.push(`caption has more than ${maxTags} hashtag${maxTags === 1 ? "" : "s"}`);
+  return [...new Set(out)];
+}
+
+/* ---------------------------------------------------------------- picking */
+
+/** Small deterministic random numbers (mulberry32), so a day's videos can be rebuilt exactly. */
+export function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function daySeed(day: string, salt = 0) {
+  return Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000) * 31 + salt;
+}
+
+export const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * Random-week bracket: 8 players seeded by PPG; each matchup is played in a random week both have
+ * on record (a week a player didn't play scores 0, like a bye). Ties go to the higher seed.
+ * `weeks` = player index → week → PPR points.
+ */
+export function playBracket(weeks: Array<Map<number, number>>, playedWeeks: number[], rand: () => number) {
+  const log: Array<[number, number, number, number, number, number]> = [];
+  const game = (a: number, b: number) => {
+    const week = playedWeeks[Math.floor(rand() * playedWeeks.length)]!;
+    const pa = round1(weeks[a]?.get(week) ?? 0), pb = round1(weeks[b]?.get(week) ?? 0);
+    const win = pa > pb ? a : pb > pa ? b : Math.min(a, b);
+    log.push([a, b, week, pa, pb, win]);
+    return win;
+  };
+  const r1 = [game(0, 7), game(3, 4), game(1, 6), game(2, 5)];
+  const sf = [game(r1[0]!, r1[1]!), game(r1[2]!, r1[3]!)];
+  const champ = game(sf[0]!, sf[1]!);
+  return { log, champ };
+}
+
+/**
+ * Blind rank: players arrive one at a time and each is locked into a slot before the next is seen.
+ * The "blind" ranker goes by reputation (the Lab's 1–99 Value Grade, which is what most people
+ * remember), the reveal goes by PPG, so the misses are real. Each player takes the slot his grade
+ * suggests among the position's graded players, or the nearest open one.
+ */
+export function blindSlots(grades: number[], poolGrades: number[]): number[] {
+  const sorted = [...poolGrades].sort((a, b) => b - a);
+  const taken = new Set<number>();
+  return grades.map((g) => {
+    const above = sorted.filter((x) => x > g).length;
+    const pct = sorted.length ? above / sorted.length : 0.5;
+    const want = Math.min(5, Math.max(1, 1 + Math.round(pct * 4 * 2.2)));
+    let best = 0, bestGap = Infinity;
+    for (let s = 1; s <= 5; s++) if (!taken.has(s) && Math.abs(s - want) < bestGap) { best = s; bestGap = Math.abs(s - want); }
+    taken.add(best);
+    return best;
+  });
+}
+
+/** Fleece or Fair stamp from the two sides' Trade Calculator values ("get" is what you receive). */
+export function tradeStamp(get: number, give: number): "FLEECE" | "FAIR" | "STEAL" {
+  const total = get + give;
+  if (total <= 0) return "FAIR";
+  const gap = (get - give) / total;
+  return gap <= -0.15 ? "FLEECE" : gap >= 0.15 ? "STEAL" : "FAIR";
+}
+
+/** Initials for badge art ("Ja'Marr Chase" → "JC", "Kenneth Walker III" → "KW"). */
+export function initials(name: string) {
+  const parts = name.replace(/\b(Jr|Sr|II|III|IV|V)\.?$/i, "").trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1]![0] ?? "" : "")).toUpperCase().replace(/[^A-Z]/g, "");
+}
+
+/* ---------------------------------------------------------------- team colors */
+
+/** Primary team colors (NFL), for badges and accents. Fixed so renders never depend on a feed. */
+export const NFL_COLORS: Record<string, string> = {
+  ARI: "#97233f", ATL: "#a71930", BAL: "#241773", BUF: "#00338d", CAR: "#0085ca", CHI: "#0b162a", CIN: "#fb4f14", CLE: "#ff3c00",
+  DAL: "#003594", DEN: "#fb4f14", DET: "#0076b6", GB: "#203731", HOU: "#03202f", IND: "#002c5f", JAX: "#006778", KC: "#e31837",
+  LV: "#a5acaf", LAC: "#0080c6", LAR: "#003594", LA: "#003594", MIA: "#008e97", MIN: "#4f2683", NE: "#002244", NO: "#d3bc8d",
+  NYG: "#0b2265", NYJ: "#125740", PHI: "#004c54", PIT: "#ffb612", SF: "#aa0000", SEA: "#002244", TB: "#d50a0a", TEN: "#4b92db",
+  WAS: "#5a1414", WSH: "#5a1414",
+};
+
+export const teamColor = (team: string) => NFL_COLORS[team.toUpperCase()] ?? "#3a3f4b";
+
+/** Readable on a near-black background: teams whose main color is too dark use their bright secondary (stripes, bars). Mirrors social/templates/lib/teams.py. */
+export const NFL_ACCENT: Record<string, string> = {
+  ...NFL_COLORS,
+  BAL: "#9e7c0c", CHI: "#c83803", GB: "#ffb612", HOU: "#a71930", IND: "#a2aaad", NE: "#c60c30", NYG: "#a71930",
+  SEA: "#69be28", PHI: "#a5acaf", WAS: "#ffb612", WSH: "#ffb612", DAL: "#869397", LAR: "#ffa300", LA: "#ffa300", JAX: "#d7a22a",
+};
+
+export const teamAccent = (team: string) => NFL_ACCENT[team.toUpperCase()] ?? "#8a93a3";
+
+/* ---------------------------------------------------------------- summary */
+
+export interface DayCounts { posted: number; dropped: number; failed: number; queued: number }
+
+/** The one daily push: what went out yesterday, in a line. */
+export function summaryLine(c: DayCounts, links: number) {
+  const bits = [`${c.posted} posted`];
+  if (c.queued) bits.push(`${c.queued} still waiting`);
+  if (c.dropped) bits.push(`${c.dropped} dropped (didn't clear the bar)`);
+  if (c.failed) bits.push(`${c.failed} failed`);
+  return `${bits.join(", ")}.${links ? " Tap to see them." : ""}`;
+}

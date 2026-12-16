@@ -1,0 +1,136 @@
+<!doctype html>
+<!--
+  BB Sports X stills (Post Agent). 1080x1350 (4:5). One page, three designs, picked by POST.template:
+  take | list | trade. Data comes from post.js (window.__POST__), written next to this file by
+  scripts/post-render/run.mjs. Fonts are copied into ./fonts by the same script (from @fontsource).
+  No player photos: team colors, numbers and type only (headshots are a copyright risk on a brand account).
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Anton; src: url(fonts/anton.woff2) format("woff2"); }
+  @font-face { font-family: Inter; src: url(fonts/inter.woff2) format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: Mono; src: url(fonts/mono.woff2) format("woff2"); font-weight: 100 900; }
+  :root { --ink: #f4f1ea; --dim: #9aa0ab; --bg: #0a0c10; --gold: #f5c542; --red: #ff4b3e; --green: #35d07f; --team: #3a3f4b; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1350px; background: var(--bg); overflow: hidden; }
+  body { font-family: Inter, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .frame { position: relative; width: 1080px; height: 1350px; overflow: hidden; background:
+    radial-gradient(1200px 700px at 85% -10%, color-mix(in srgb, var(--team) 55%, transparent), transparent 60%),
+    radial-gradient(900px 600px at -10% 110%, color-mix(in srgb, var(--team) 30%, transparent), transparent 60%), var(--bg); }
+  .grain { position: absolute; inset: 0; opacity: .07; background-image: repeating-linear-gradient(0deg, #fff 0 1px, transparent 1px 3px); mix-blend-mode: overlay; }
+  .pad { position: absolute; inset: 64px 72px 60px; display: flex; flex-direction: column; }
+  .kicker { display: inline-flex; align-self: flex-start; gap: 14px; align-items: center; font: 800 26px/1 Inter; letter-spacing: .18em; text-transform: uppercase;
+    padding: 14px 22px; border-radius: 999px; background: var(--gold); color: #111; }
+  .kicker .wk { opacity: .55; }
+  .hook { font: 400 104px/0.96 Anton; text-transform: uppercase; letter-spacing: .005em; margin-top: 34px; text-wrap: balance; }
+  .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; padding-top: 28px; border-top: 2px solid #ffffff1c; }
+  .brand { font: 400 46px/1 Anton; letter-spacing: .04em; }
+  .brand b { color: var(--gold); font-weight: 400; }
+  .cta { font: 600 24px/1.3 Inter; color: var(--dim); text-align: right; }
+  .mono { font-family: Mono, monospace; font-variant-numeric: tabular-nums; }
+
+  /* ---------- take ---------- */
+  .ghost { position: absolute; right: -60px; top: 330px; font: 400 640px/0.8 Anton; color: transparent; -webkit-text-stroke: 3px color-mix(in srgb, var(--team) 80%, #fff 20%); opacity: .32; letter-spacing: -.02em; }
+  .who { position: relative; margin-top: 56px; }
+  .slab { position: absolute; left: -72px; right: 180px; top: 18px; bottom: -14px; background: var(--team); transform: skewY(-3deg); box-shadow: 0 30px 80px #0008; }
+  .name { position: relative; font: 400 132px/0.92 Anton; text-transform: uppercase; padding: 26px 0 18px; text-shadow: 0 6px 30px #0006; }
+  .meta { position: relative; font: 700 30px/1 Inter; letter-spacing: .14em; text-transform: uppercase; opacity: .9; padding-bottom: 18px; }
+  .stamp { position: absolute; right: -6px; bottom: -84px; transform: rotate(-6deg); border: 7px solid var(--red); color: var(--red); font: 400 64px/1 Anton; padding: 14px 24px 10px;
+    text-transform: uppercase; letter-spacing: .04em; background: #0a0c10cc; box-shadow: 0 0 0 4px #0a0c10cc; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 120px; }
+  .stat { background: #ffffff0d; border: 2px solid #ffffff17; border-radius: 22px; padding: 26px 28px 22px; }
+  .stat .v { font: 700 84px/1 Mono; }
+  .stat .l { font: 700 22px/1 Inter; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); margin-top: 12px; }
+  .take { font: 600 44px/1.28 Inter; margin-top: 48px; text-wrap: pretty; max-width: 900px; }
+
+  /* ---------- list ---------- */
+  .rows { margin-top: 40px; display: flex; flex-direction: column; gap: 18px; }
+  .row { display: grid; grid-template-columns: 86px 1fr auto; align-items: center; gap: 24px; padding: 22px 26px 22px 0; border-radius: 22px; background: #ffffff0b; border: 2px solid #ffffff14; position: relative; overflow: hidden; }
+  .row::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: var(--c); }
+  .rank { font: 400 92px/1 Anton; text-align: right; color: var(--gold); }
+  .rn { font: 400 54px/1 Anton; text-transform: uppercase; }
+  .rm { font: 700 20px/1 Inter; letter-spacing: .16em; color: var(--dim); text-transform: uppercase; margin-top: 8px; }
+  .rl { font: 500 27px/1.28 Inter; margin-top: 12px; color: #e6e3dc; }
+  .rs { text-align: right; }
+  .rs .v { font: 700 58px/1 Mono; }
+  .rs .l { font: 700 18px/1 Inter; letter-spacing: .16em; color: var(--dim); text-transform: uppercase; margin-top: 8px; }
+
+  /* ---------- trade ---------- */
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 46px; }
+  .side { border-radius: 26px; padding: 34px 30px 30px; min-height: 500px; display: flex; flex-direction: column; background: #ffffff0c; border: 2px solid #ffffff17; position: relative; overflow: hidden; }
+  .side h3 { font: 800 24px/1 Inter; letter-spacing: .2em; color: var(--dim); }
+  .side .p { margin-top: 22px; padding-left: 20px; border-left: 10px solid var(--c); }
+  .side .p .n { font: 400 54px/0.98 Anton; text-transform: uppercase; }
+  .side .p .m { font: 700 19px/1 Inter; letter-spacing: .14em; color: var(--dim); margin-top: 8px; text-transform: uppercase; }
+  .side .val { margin-top: auto; padding-top: 30px; display: flex; align-items: baseline; gap: 12px; }
+  .side .val .v { font: 700 96px/1 Mono; }
+  .side .val .l { font: 700 20px/1.1 Inter; letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
+  .bar { margin-top: 30px; height: 28px; border-radius: 99px; overflow: hidden; display: flex; background: #ffffff10; }
+  .bar i { display: block; height: 100%; }
+  .verdict { margin-top: 40px; display: flex; gap: 30px; align-items: center; }
+  .big { font: 400 150px/0.85 Anton; letter-spacing: .01em; padding: 18px 28px 8px; border: 9px solid currentColor; transform: rotate(-4deg); }
+  .callwhy .c { font: 400 52px/1.02 Anton; text-transform: uppercase; }
+  .callwhy .w { font: 600 30px/1.3 Inter; color: #dcd8d0; margin-top: 14px; }
+  .ask { margin-top: 54px; padding: 30px 34px; border-radius: 24px; background: var(--gold); color: #111; font: 400 58px/1 Anton; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; }
+  .ask small { font: 800 22px/1.2 Inter; letter-spacing: .14em; text-align: right; }
+</style>
+</head>
+<body>
+<div class="frame" id="frame"><div class="grain"></div><div class="pad" id="pad"></div></div>
+<script src="post.js"></script>
+<script>
+(function () {
+  const P = window.__POST__ || {}; const d = P.data || {};
+  const pad = document.getElementById("pad"); const frame = document.getElementById("frame");
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const initials = (n) => String(n).replace(/\b(Jr|Sr|II|III|IV)\.?$/i, "").trim().split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 1).concat(String(n).trim().split(/\s+/).slice(-1).map((w) => w[0])).join("").toUpperCase();
+  const foot = `<div class="foot"><div class="brand">BB <b>SPORTS</b></div><div class="cta">Live scores, fantasy and the Lab<br>Free on the App Store</div></div>`;
+  const wk = d.week ? `<span class="wk">· WEEK ${esc(d.week)}</span>` : "";
+  if (P.template === "take") {
+    frame.style.setProperty("--team", d.color || "#3a3f4b");
+    frame.insertAdjacentHTML("afterbegin", `<div class="ghost">${esc(initials(d.name || ""))}</div>`);
+    pad.innerHTML = `
+      <div class="kicker">${esc(d.kicker)} ${wk}</div>
+      <div class="hook">${esc(d.hook)}</div>
+      <div class="who"><div class="slab"></div>
+        <div class="name">${esc(d.name)}</div><div class="meta">${esc(d.pos)} · ${esc(d.team)}</div>
+        <div class="stamp">${esc(d.stamp)}</div></div>
+      <div class="stats">${(d.stats || []).map((s) => `<div class="stat"><div class="v">${esc(s.value)}</div><div class="l">${esc(s.label)}</div></div>`).join("")}</div>
+      <div class="take">${esc(d.take)}</div>${foot}`;
+  } else if (P.template === "list") {
+    const first = (d.rows || [])[0]; frame.style.setProperty("--team", (first && first.color) || "#3a3f4b");
+    pad.innerHTML = `
+      <div class="kicker">${esc(d.kicker)} ${wk}</div>
+      <div class="hook" style="font-size:88px">${esc(d.hook)}</div>
+      <div class="rows">${(d.rows || []).map((r, i) => `<div class="row" style="--c:${esc(r.color)}">
+        <div class="rank">${i + 1}</div>
+        <div><div class="rn">${esc(r.name)}</div><div class="rm">${esc(r.pos)} · ${esc(r.team)}</div><div class="rl">${esc(r.line)}</div></div>
+        <div class="rs"><div class="v">${esc(r.stat && r.stat.value)}</div><div class="l">${esc(r.stat && r.stat.label)}</div></div></div>`).join("")}</div>${foot}`;
+  } else if (P.template === "trade") {
+    const g = d.give || { players: [], value: 0 }, r = d.get || { players: [], value: 0 };
+    frame.style.setProperty("--team", (r.players[0] && r.players[0].color) || "#3a3f4b");
+    const side = (title, s) => `<div class="side"><h3>${title}</h3>${s.players.map((p) => `<div class="p" style="--c:${esc(p.color)}"><div class="n">${esc(p.name)}</div><div class="m">${esc(p.pos)} · ${esc(p.team)} · ${esc(p.ppg)} PPG</div></div>`).join("")}
+      <div class="val"><div class="v">${esc(s.value)}</div><div class="l">Trade<br>value</div></div></div>`;
+    const tot = Math.max(1, (g.value || 0) + (r.value || 0));
+    const color = d.stamp === "FLEECE" ? "var(--red)" : d.stamp === "STEAL" ? "var(--green)" : "var(--gold)";
+    pad.innerHTML = `
+      <div class="kicker">Fleece or fair ${wk}</div>
+      <div class="sides">${side("YOU GIVE", g)}${side("YOU GET", r)}</div>
+      <div class="bar"><i style="width:${(100 * (g.value || 0)) / tot}%;background:#ffffff55"></i><i style="flex:1;background:${color}"></i></div>
+      <div class="verdict"><div class="big" style="color:${color}">${esc(d.stamp)}</div>
+        <div class="callwhy"><div class="c">${esc(d.call)}</div><div class="w">${esc(d.why)}</div></div></div>
+      <div class="ask">Would you hit accept?<small>TELL US<br>IN THE REPLIES</small></div>${foot}`;
+  }
+  // Shrink anything that overflows its box (long names, long hooks) instead of clipping. After the fonts load.
+  const fit = () => { for (const el of document.querySelectorAll(".hook, .name, .rn, .side .n, .callwhy .c")) {
+    let size = parseFloat(getComputedStyle(el).fontSize); const max = el.classList.contains("hook") ? 3 : el.classList.contains("callwhy") ? 3 : 2;
+    const lh = () => parseFloat(getComputedStyle(el).lineHeight) || size;
+    while (size > 24 && (el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().height > lh() * max + 4)) { size -= 3; el.style.fontSize = size + "px"; }
+  } };
+  document.fonts.ready.then(() => { fit(); document.body.dataset.ready = "1"; });
+})();
+</script>
+</body>
+</html>

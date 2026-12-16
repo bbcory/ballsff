@@ -1,0 +1,626 @@
+/**
+ * Post Agent I/O (Dec 16, 2026). Rules in post-agent.ts (pure, tested). Buffer in buffer.server.ts.
+ *
+ * Flow for every post (table post_queue, 0294):
+ *   planned  — ensurePlan lays out today + tomorrow (4 X, 3 TikTok a day).
+ *   ready    — writeDue builds it from the public PPR Lab snapshot, Claude writes it (claudeWrite,
+ *              Sonnet, Big Baller monthly cap), checkPost fact-checks every number; one rewrite,
+ *              then the post is dropped (never posted with a problem).
+ *   rendering/rendered — the GitHub "Post render" job claims ready posts (claimRenders), renders the
+ *              still or video, uploads it with a signed URL and reports back (finishRender).
+ *   queued   — queueDue hands rendered posts to Buffer up to 20 h ahead at their exact time.
+ *   posted   — syncQueued reads Buffer back after the time and saves the link.
+ * A post that misses its window is dropped, never posted stale. Nothing here posts while the
+ * agent is off (site_settings post_agent.enabled) — planning and writing still run so Cory can see
+ * what it would do.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { LabIntel } from "./lab-boards";
+import type { LabPlayer, LabPool } from "./lab";
+import type { Forecast } from "./prediction-engine";
+import {
+  addDays, blindSlots, BUFFER_QUEUE_CAP, checkPost, daySeed, easternDay, easternToUtc, initials, LIST_TOPIC, lateWindowMs, LIMITS,
+  normalizeSettings, planDay, playBracket, QUEUE_AHEAD_MS, round1, seeded, summaryLine, teamAccent, teamColor, tradeStamp, VOICE, WRITE_AHEAD_MS,
+  type PostAgentSettings, type PostPlatform, type PostTemplate,
+} from "./post-agent";
+
+export const MEDIA_BUCKET = "post-media";
+
+export interface QueueRow {
+  id: string; day: string; slot: number; platform: PostPlatform; format: "image" | "video"; template: PostTemplate; kind: string; sport: string;
+  post_at: string; status: string; data: Record<string, unknown> | null; facts: Record<string, unknown> | null; caption: string;
+  checks: Record<string, unknown> | null; media_path: string | null; media_url: string | null; buffer_post_id: string | null;
+  post_url: string | null; error: string | null; attempts: number; claimed_at: string | null; posted_at: string | null; updated_at: string;
+}
+
+async function db() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // post_queue is newer than the generated types.
+  return supabaseAdmin as unknown as SupabaseClient;
+}
+
+const nowIso = () => new Date().toISOString();
+
+export async function readSettings(): Promise<PostAgentSettings> {
+  const conn = await db();
+  const { data } = await conn.from("site_settings").select("value").eq("key", "post_agent").maybeSingle();
+  return normalizeSettings(data?.value);
+}
+
+export async function saveSettings(next: PostAgentSettings) {
+  const conn = await db();
+  const { error } = await conn.from("site_settings").upsert({ key: "post_agent", value: next as never, updated_at: nowIso() });
+  if (error) throw new Error(`Couldn't save: ${error.message}`);
+  return next;
+}
+
+/* --------------------------------------------------------------- planning */
+
+/** Lay out today and tomorrow. Existing rows are never touched. */
+export async function ensurePlan(now = Date.now()) {
+  const conn = await db();
+  const today = easternDay(now);
+  const rows = [today, addDays(today, 1)].flatMap((day) =>
+    planDay(day).map((p) => ({ day, slot: p.slot, platform: p.platform, format: p.format, template: p.template, kind: p.kind, post_at: easternToUtc(day, p.time) })),
+  );
+  const { error } = await conn.from("post_queue").upsert(rows, { onConflict: "day,platform,slot", ignoreDuplicates: true });
+  if (error) throw new Error(`post plan: ${error.message}`);
+  return rows.length;
+}
+
+/* --------------------------------------------------------------- data */
+
+interface Snapshot { pool: LabPool; intel: LabIntel }
+
+async function snapshot(): Promise<Snapshot | null> {
+  const conn = await db();
+  const { data } = await conn.from("public_lab_snapshots").select("pool,intel").eq("preset", "ppr").maybeSingle();
+  return data ? { pool: data.pool as LabPool, intel: data.intel as LabIntel } : null;
+}
+
+const SKILL = new Set(["QB", "RB", "WR", "TE"]);
+const healthy = (p: LabPlayer) => !/^(out|ir|o|pup|sus|doubtful|d)$/i.test((p.injury ?? "").trim());
+
+/** A player's recorded PPR weeks (from the snapshot's usage), week → points. */
+function weekPoints(intel: LabIntel, id: string) {
+  const m = new Map<number, number>();
+  for (const w of intel.usage?.[id] ?? []) if (typeof w.ppr === "number") m.set(w.w, w.ppr);
+  return m;
+}
+
+function lastN(intel: LabIntel, id: string, n: number) {
+  const pts = [...weekPoints(intel, id).entries()].sort((a, b) => a[0] - b[0]).slice(-n).map((x) => x[1]);
+  return pts.length ? round1(pts.reduce((a, b) => a + b, 0) / pts.length) : null;
+}
+
+/** Everything the writer may say about a player. Numbers only from here. */
+function playerFacts(p: LabPlayer, intel: LabIntel) {
+  return {
+    name: p.name, team: p.team, pos: p.pos, posRank: p.posRank ?? null, ppg: round1(p.ppg), games: p.games,
+    last3: lastN(intel, p.id, 3), thisWeekProj: round1(p.week), opponent: p.opp, valueGrade: p.value,
+    seasonPoints: round1(p.ppg * p.games), injury: p.injury || "healthy",
+  };
+}
+
+/** Team badge image path; the render job draws team-color badges for these (social/templates/lib/placeholders.py). */
+const badge = (p: { team: string; name: string }) => `assets/team/${(p.team || "FA").toUpperCase()}-${initials(p.name) || "X"}.png`;
+
+/** Players featured in posts written in the last three days (nobody repeats). */
+async function recentIds(now: number) {
+  const conn = await db();
+  const { data } = await conn.from("post_queue").select("facts").gte("day", addDays(easternDay(now), -3)).not("facts", "is", null);
+  const out = new Set<string>();
+  for (const r of (data ?? []) as Array<{ facts: { ids?: unknown } | null }>) for (const id of Array.isArray(r.facts?.ids) ? r.facts!.ids : []) out.add(String(id));
+  return out;
+}
+
+interface Built { data: Record<string, unknown>; facts: Record<string, unknown>; ask: string; template: PostTemplate }
+type BuildFail = { fail: string };
+
+function buildTake(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>): Built | BuildFail {
+  // Evening take leans sell-high (contrarian), lunch take leans breakout; buy-low fills in.
+  const order: Array<Forecast["call"]> = row.slot === 4 ? ["sell_high", "breakout", "buy_low"] : ["breakout", "buy_low", "sell_high"];
+  for (const call of order) {
+    const pick = forecasts
+      .filter((f) => f.call === call && f.confidence >= 45 && SKILL.has(f.pos) && healthy(f.player) && !recent.has(f.id) && f.player.games >= 4)
+      .sort((a, b) => b.strength * b.confidence - a.strength * a.confidence)[0];
+    if (!pick) continue;
+    const p = pick.player;
+    const facts = {
+      ids: [p.id], call,
+      player: playerFacts(p, snap.intel),
+      week: snap.pool.week,
+      signals: pick.support.slice(0, 4).map((e) => ({ what: e.label, value: e.value, meaning: e.detail })),
+      against: pick.against.slice(0, 2).map((e) => ({ what: e.label, value: e.value })),
+    };
+    const stats = [
+      { label: "PPG", value: String(round1(p.ppg)) },
+      { label: "Last 3", value: facts.player.last3 === null ? "—" : String(facts.player.last3) },
+      { label: `${p.pos} rank`, value: p.posRank ? `#${p.posRank}` : "—" },
+    ];
+    const kicker = call === "breakout" ? "BREAKOUT WATCH" : call === "sell_high" ? "SELL HIGH" : "BUY LOW";
+    return {
+      template: "take",
+      facts,
+      data: { kicker, name: p.name, team: p.team, pos: p.pos, color: teamColor(p.team), stats, week: snap.pool.week },
+      ask: `Write a ${kicker.toLowerCase()} take on ${p.name}. The call is "${call.replace("_", " ")}". Pick a side hard and make people want to argue.
+hook: the headline on the image, max 60 characters, no player name needed (it's printed big).
+take: one or two sentences on the image under the stats, max 140 characters, the real reason with one number.
+stamp: 1 to 2 words stamped on the image (like FRAUD WATCH, SELL NOW, BUY THE DIP, HE'S HIM), max 14 characters.
+caption: the X post, max 270 characters, ends with a question that starts an argument and at most one hashtag.`,
+    };
+  }
+  return { fail: "No take cleared the bar today (no confident breakout, sell-high or buy-low call)." };
+}
+
+async function buildList(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, now: number): Promise<Built | BuildFail> {
+  const picks = await import("./content-picks");
+  const topic = LIST_TOPIC[new Date(`${row.day}T12:00:00Z`).getUTCDay()]!;
+  const kind = row.kind as import("@/components/creator/graphic-model").GraphicTemplate;
+  const recap = kind === "booms";
+  const ctx = { now, recent, week: recap ? snap.intel.lastWeek ?? snap.pool.week : snap.pool.week, format: "portrait" };
+  const slate = picks.pickSlate(kind, snap.pool.players, snap.intel, ctx, forecasts);
+  const byId = new Map(snap.pool.players.map((p) => [p.id, p]));
+  const players = slate.ids.map((id) => byId.get(id)).filter((p): p is LabPlayer => Boolean(p)).slice(0, 4);
+  if (players.length < 3) return { fail: `Only ${players.length} players cleared the bar for "${topic.label}" today.` };
+  const facts = {
+    ids: players.map((p) => p.id), topic: topic.label, week: ctx.week,
+    players: players.map((p) => ({ ...playerFacts(p, snap.intel), lastWeekPoints: recap ? round1(weekPoints(snap.intel, p.id).get(ctx.week) ?? 0) : undefined, note: slate.calls[p.id] ?? slate.whys?.[p.id] ?? null })),
+  };
+  const statFor = (p: LabPlayer) => recap
+    ? { label: `Wk ${ctx.week}`, value: String(round1(weekPoints(snap.intel, p.id).get(ctx.week) ?? 0)) }
+    : { label: "Proj", value: String(round1(p.week)) };
+  return {
+    template: "list",
+    facts,
+    data: { kicker: topic.label.toUpperCase(), week: ctx.week, rows: players.map((p) => ({ name: p.name, team: p.team, pos: p.pos, color: teamAccent(p.team), stat: statFor(p) })) },
+    ask: `Write a "${topic.label}" list post for Week ${ctx.week} featuring these ${players.length} players, in this order.
+hook: headline on the image, max 60 characters.
+lines: exactly ${players.length} lines, one per player in the same order, max 70 characters each, each with a real reason (a number from the facts when there is one). Don't start a line with the player's name (it's printed next to it).
+caption: the X post, max 270 characters, names the players, ends with a question, at most one hashtag.`,
+  };
+}
+
+function buildTrade(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, now: number, picks: typeof import("./content-picks"), packageValue: (v: number[]) => number): Built | BuildFail {
+  const kinds = ["trade_fair", "trade_idea", "trade_trap"] as const;
+  const seed = daySeed(row.day, row.slot);
+  for (let i = 0; i < kinds.length; i++) {
+    const kind = kinds[(seed + i) % kinds.length]!;
+    const t = picks.pickTrade(kind, snap.pool.players, snap.intel, { now, recent, week: snap.pool.week }, seed, forecasts);
+    if (!t) continue;
+    const byId = new Map(snap.pool.players.map((p) => [p.id, p]));
+    const give = t.a.map((id) => byId.get(id)).filter((p): p is LabPlayer => Boolean(p));
+    const get = t.b.map((id) => byId.get(id)).filter((p): p is LabPlayer => Boolean(p));
+    if (!give.length || !get.length) continue;
+    const gv = Math.round(packageValue(give.map((p) => p.value))), rv = Math.round(packageValue(get.map((p) => p.value)));
+    const stamp = tradeStamp(rv, gv);
+    const facts = { ids: [...t.a, ...t.b], youGive: give.map((p) => playerFacts(p, snap.intel)), youGet: get.map((p) => playerFacts(p, snap.intel)), giveValue: gv, getValue: rv, verdict: stamp, week: snap.pool.week };
+    const side = (ps: LabPlayer[], value: number) => ({ value, players: ps.map((p) => ({ name: p.name, team: p.team, pos: p.pos, color: teamAccent(p.team), ppg: round1(p.ppg) })) });
+    return {
+      template: "trade",
+      facts,
+      data: { stamp, give: side(give, gv), get: side(get, rv), week: snap.pool.week },
+      ask: `Write a trade verdict post. Values are the BB Sports Trade Calculator's (higher = more valuable). The verdict for the person receiving "youGet" is ${stamp} (FLEECE = they got robbed, STEAL = they won, FAIR = close).
+call: the verdict line on the image, max 70 characters (like "Hit accept before he changes his mind.").
+why: one line on the image, max 110 characters, the reason with a number.
+caption: the X post, max 270 characters, lays out the deal and asks people if they'd do it, at most one hashtag.`,
+    };
+  }
+  return { fail: "No trade cleared the bar today." };
+}
+
+/* ----- TikTok episodes (shapes match social/templates/<id>/template.json) ----- */
+
+const POS_ROTATION = ["WR", "RB", "QB", "TE"] as const;
+
+function buildFleece(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, now: number, picks: typeof import("./content-picks"), episode: number): Built | BuildFail {
+  const seed = daySeed(row.day, 41);
+  for (const kind of ["trade_trap", "trade_fair", "trade_idea"] as const) {
+    const t = picks.pickTrade(kind, snap.pool.players.filter((p) => !recent.has(p.id)), snap.intel, { now, recent, week: snap.pool.week }, seed, forecasts);
+    if (!t || t.a.length !== 1 || t.b.length !== 1) continue;
+    const byId = new Map(snap.pool.players.map((p) => [p.id, p]));
+    const give = byId.get(t.a[0]!), get = byId.get(t.b[0]!);
+    if (!give || !get) continue;
+    const verdict = tradeStamp(get.value, give.value);
+    const meta = (p: LabPlayer) => `${p.pos} · ${p.team} · ${round1(p.ppg)} PPG`;
+    const facts = { ids: [give.id, get.id], youGet: playerFacts(get, snap.intel), youGive: playerFacts(give, snap.intel), getValue: get.value, giveValue: give.value, verdict, episode };
+    return {
+      template: "fleece-or-fair",
+      facts,
+      data: {
+        case: episode,
+        get: [get.name, meta(get), badge(get), teamAccent(get.team), get.value],
+        give: [give.name, meta(give), badge(give), teamAccent(give.team), give.value],
+        verdict, call: "", why: "", math_label: "BB Sports Trade Calculator value", plus: false,
+      },
+      ask: `This is "Fleece or Fair" episode ${episode}, a TikTok. Someone is offered ${get.name} (you get) for ${give.name} (you give). Trade Calculator values: get ${get.value}, give ${give.value}. Verdict: ${verdict} (FLEECE = decline, STEAL = smash accept, FAIR = coin flip).
+call: the decision line shown big, max 44 characters, starts with ACCEPT, DECLINE or YOUR CALL then a short punch (like "DECLINE. Gibbs is worth way more.").
+why: one line, max 60 characters, the math reason with a number from the facts.
+caption: the TikTok caption, max 300 characters, asks viewers if they'd take it, up to three hashtags at the end.`,
+    };
+  }
+  return { fail: "No clean one-for-one trade cleared the bar today." };
+}
+
+function buildBlindRank(row: QueueRow, snap: Snapshot, recent: Set<string>): Built | BuildFail {
+  const pos = POS_ROTATION[daySeed(row.day) % POS_ROTATION.length]!;
+  const pool = snap.pool.players.filter((p) => p.pos === pos && p.games >= 5 && p.ppg > 0).sort((a, b) => b.ppg - a.ppg).slice(0, pos === "QB" || pos === "TE" ? 18 : 36);
+  if (pool.length < 10) return { fail: `Not enough ${pos}s with 5+ games for Blind Rank.` };
+  const rand = seeded(daySeed(row.day, 77));
+  // One from each fifth of the top group, so the five are spread out and the order isn't obvious.
+  const bands = 5, size = Math.floor(pool.length / bands);
+  const chosen: LabPlayer[] = [];
+  for (let b = 0; b < bands; b++) {
+    const band = pool.slice(b * size, (b + 1) * size).filter((p) => !recent.has(p.id));
+    const p = band[Math.floor(rand() * band.length)];
+    if (p) chosen.push(p);
+  }
+  if (chosen.length < 5) return { fail: "Couldn't find five fresh players for Blind Rank." };
+  for (let i = chosen.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [chosen[i], chosen[j]] = [chosen[j]!, chosen[i]!]; }
+  const slots = blindSlots(chosen.map((p) => p.value), pool.map((p) => p.value));
+  const truth = [...chosen].sort((a, b) => b.ppg - a.ppg).map((p) => p.name);
+  const facts = { ids: chosen.map((p) => p.id), position: pos, players: chosen.map((p) => playerFacts(p, snap.intel)), placed: chosen.map((p, i) => ({ name: p.name, slot: slots[i] })), trueOrderByPpg: truth };
+  return {
+    template: "blind-rank",
+    facts,
+    data: {
+      players: Object.fromEntries(chosen.map((p) => [p.name, { team: p.team, img: badge(p), ppg: round1(p.ppg), pts: round1(p.ppg * p.games), gp: p.games, ok: true }])),
+      order: chosen.map((p, i) => [p.name, slots[i], ""]),
+    },
+    ask: `This is a "Blind Rank" TikTok: ${pos}s appear one at a time and the host locks each into a slot 1-5 before seeing the next. The placements are already decided (in "placed", in order). Then the real order by points per game is revealed.
+reactions: exactly 5 short reactions, one per placement in order, max 28 characters each, in the host's voice as he places them (like "Easy. He's my #1.", "Rookie. #4 feels right."). For the last one, if only one slot was left, say "ONLY #N LEFT" with that slot.
+caption: the TikTok caption, max 300 characters, dares viewers to rank them blind themselves, up to three hashtags at the end.`,
+  };
+}
+
+function buildBracket(row: QueueRow, snap: Snapshot): Built | BuildFail {
+  const pos = (["RB", "WR"] as const)[daySeed(row.day) % 2]!;
+  const players = snap.pool.players.filter((p) => p.pos === pos && p.games >= 6 && healthy(p)).sort((a, b) => b.ppg - a.ppg).slice(0, 8);
+  if (players.length < 8) return { fail: `Not enough ${pos}s with 6+ games for the bracket.` };
+  const last = snap.intel.lastWeek ?? snap.pool.week - 1;
+  const playedWeeks = Array.from({ length: Math.max(0, last) }, (_, i) => i + 1);
+  if (playedWeeks.length < 4) return { fail: "Too few weeks played for a random-week bracket." };
+  const { log, champ } = playBracket(players.map((p) => weekPoints(snap.intel, p.id)), playedWeeks, seeded(daySeed(row.day, 9)));
+  const facts = {
+    ids: players.map((p) => p.id), position: pos, seeds: players.map((p, i) => ({ seed: i + 1, ...playerFacts(p, snap.intel) })),
+    games: log.map(([a, b, week, pa, pb, w]) => ({ week, a: players[a]!.name, aPoints: pa, b: players[b]!.name, bPoints: pb, winner: players[w]!.name })),
+    champion: players[champ]!.name,
+  };
+  return {
+    template: "random-week-bracket",
+    facts,
+    data: { players: players.map((p) => ({ name: p.name, team: p.team, ppg: round1(p.ppg), img: badge(p) })), log, champ },
+    ask: `This is a "Random Week Bracket" TikTok: the top 8 ${pos}s by PPG, and each matchup is decided by a random real week of this season (didn't play = 0). The results are in "games"; ${players[champ]!.name} won it.
+caption: the TikTok caption, max 300 characters, reacts to the champion or the biggest upset (use the real numbers), asks who viewers would have picked, up to three hashtags at the end.`,
+  };
+}
+
+/* --------------------------------------------------------------- writing */
+
+const FIELD_HELP: Record<string, string> = {
+  hook: "Headline printed on the image.", take: "One or two sentences printed on the image.", stamp: "1–2 word stamp on the image.",
+  caption: "The post text.", lines: "One line per player, same order.", call: "The verdict line.", why: "The reason line.", reactions: "One reaction per placement, in order.",
+};
+
+function toolFor(template: PostTemplate) {
+  const fields = Object.keys(LIMITS[template]);
+  const properties: Record<string, unknown> = {};
+  for (const f of fields) properties[f] = f === "lines" || f === "reactions" ? { type: "array", items: { type: "string" }, description: FIELD_HELP[f] } : { type: "string", description: FIELD_HELP[f] };
+  return { name: "post", description: "The finished post.", input_schema: { type: "object", properties, required: fields } };
+}
+
+async function writePost(built: Built, platform: PostPlatform) {
+  const { claudeWrite } = await import("./claude-write.server");
+  const factsText = JSON.stringify(built.facts);
+  const maxTags = platform === "tiktok" ? 3 : 1;
+  let problems: string[] = [];
+  let last: Record<string, unknown> | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const fix: string = attempt && last ? `\n\nYour last version had these problems, fix every one:\n- ${problems.join("\n- ")}\nLast version: ${JSON.stringify(last)}` : "";
+    const r: import("./claude-write.server").ClaudeWrite<Record<string, unknown>> = await claudeWrite<Record<string, unknown>>({
+      mode: "deep", label: `post-agent:${built.template}`, maxTokens: 900, system: VOICE, tool: toolFor(built.template),
+      prompt: `FACTS (the only numbers you may use):\n${factsText}\n\n${built.ask}${fix}`,
+    });
+    if (!r.ok) return { ok: false as const, error: r.why === "cap" ? "Big Baller monthly AI cap reached" : r.why === "key" ? "ANTHROPIC_API_KEY isn't set" : "The writer failed" };
+    last = r.out;
+    problems = checkPost(built.template, r.out, built.facts, maxTags);
+    if (!problems.length) return { ok: true as const, out: r.out, attempts: attempt + 1 };
+  }
+  return { ok: false as const, error: `Didn't clear the fact check: ${problems.slice(0, 4).join("; ")}`, out: last };
+}
+
+/** Put the written words into the template's data. */
+function merge(template: PostTemplate, data: Record<string, unknown>, w: Record<string, unknown>) {
+  const d = { ...data };
+  if (template === "take") Object.assign(d, { hook: w["hook"], take: w["take"], stamp: w["stamp"] });
+  if (template === "list") {
+    const lines = (w["lines"] as string[]) ?? [];
+    Object.assign(d, { hook: w["hook"], rows: (d["rows"] as Array<Record<string, unknown>>).map((r, i) => ({ ...r, line: lines[i] ?? "" })) });
+  }
+  if (template === "trade") Object.assign(d, { call: w["call"], why: w["why"] });
+  if (template === "fleece-or-fair") Object.assign(d, { call: w["call"], why: w["why"] });
+  if (template === "blind-rank") {
+    const reactions = (w["reactions"] as string[]) ?? [];
+    d["order"] = (d["order"] as Array<[string, number, string]>).map(([n, s], i) => [n, s, reactions[i] ?? ""]);
+  }
+  return d;
+}
+
+/** Build and write every planned post that's due within WRITE_AHEAD_MS. A few per run (each is one or two model calls). */
+export async function writeDue(now = Date.now(), max = 4) {
+  const conn = await db();
+  const { data } = await conn.from("post_queue").select("*").eq("status", "planned")
+    .gte("post_at", new Date(now).toISOString()).lte("post_at", new Date(now + WRITE_AHEAD_MS).toISOString()).order("post_at").limit(max);
+  const rows = (data ?? []) as QueueRow[];
+  if (!rows.length) return { written: 0, dropped: 0 };
+  const snap = await snapshot();
+  if (!snap) return { written: 0, dropped: 0, error: "no Lab snapshot" };
+  const recent = await recentIds(now);
+  const picks = await import("./content-picks");
+  const { buildForecasts } = await import("./prediction-engine");
+  const { packageValue } = await import("./trade-engine");
+  const forecasts = buildForecasts(snap.pool.players as LabPlayer[], snap.intel);
+  const { count: fleeceDone } = await conn.from("post_queue").select("id", { count: "exact", head: true }).eq("template", "fleece-or-fair").in("status", ["ready", "rendering", "rendered", "queued", "posted"]);
+  let written = 0, dropped = 0;
+  for (const row of rows) {
+    let built: Built | BuildFail;
+    try {
+      built = row.template === "take" ? buildTake(row, snap, forecasts, recent)
+        : row.template === "list" ? await buildList(row, snap, forecasts, recent, now)
+        : row.template === "trade" ? buildTrade(row, snap, forecasts, recent, now, picks, packageValue)
+        : row.template === "fleece-or-fair" ? buildFleece(row, snap, forecasts, recent, now, picks, (fleeceDone ?? 0) + 1)
+        : row.template === "blind-rank" ? buildBlindRank(row, snap, recent)
+        : row.template === "random-week-bracket" ? buildBracket(row, snap)
+        : { fail: `Unknown template ${row.template}` };
+    } catch (e) {
+      built = { fail: `Couldn't build it: ${e instanceof Error ? e.message : String(e)}` };
+    }
+    if ("fail" in built) {
+      await conn.from("post_queue").update({ status: "dropped", error: built.fail, updated_at: nowIso() }).eq("id", row.id).eq("status", "planned");
+      dropped++;
+      continue;
+    }
+    for (const id of (built.facts["ids"] as string[]) ?? []) recent.add(id);
+    const w = await writePost(built, row.platform);
+    if (!w.ok) {
+      await conn.from("post_queue").update({ status: "dropped", facts: built.facts, data: built.data, error: w.error, updated_at: nowIso() }).eq("id", row.id).eq("status", "planned");
+      dropped++;
+      continue;
+    }
+    await conn.from("post_queue").update({
+      status: "ready", template: built.template, data: merge(built.template, built.data, w.out), facts: built.facts,
+      caption: String(w.out["caption"] ?? ""), checks: { attempts: w.attempts, passed: true, at: nowIso() }, error: null, updated_at: nowIso(),
+    }).eq("id", row.id).eq("status", "planned");
+    written++;
+  }
+  return { written, dropped };
+}
+
+/* --------------------------------------------------------------- rendering (GitHub job) */
+
+/** How many posts the render job would find (ready, or stuck rendering). Cheap: the job skips its setup on 0. */
+export async function waitingRenders(now = Date.now()) {
+  const conn = await db();
+  const { count } = await conn.from("post_queue").select("id", { count: "exact", head: true })
+    .in("status", ["ready", "rendering"]).gte("post_at", new Date(now).toISOString());
+  return { waiting: count ?? 0 };
+}
+
+/** Ready posts for the render job, each with a one-time upload link. Stuck claims (30 min) go back to ready, at most 3 tries. */
+export async function claimRenders(limit = 4, now = Date.now()) {
+  const conn = await db();
+  const { data: stuck } = await conn.from("post_queue").select("id, attempts").eq("status", "rendering").lt("claimed_at", new Date(now - 30 * 60_000).toISOString());
+  for (const r of (stuck ?? []) as Array<{ id: string; attempts: number }>) {
+    await conn.from("post_queue").update(r.attempts >= 3 ? { status: "failed", error: "The render job didn't finish it three times.", updated_at: nowIso() } : { status: "ready", updated_at: nowIso() }).eq("id", r.id).eq("status", "rendering");
+  }
+  const { data } = await conn.from("post_queue").select("*").eq("status", "ready").gte("post_at", new Date(now).toISOString()).order("post_at").limit(limit);
+  const jobs = [];
+  for (const row of (data ?? []) as QueueRow[]) {
+    const { data: claimed } = await conn.from("post_queue").update({ status: "rendering", claimed_at: nowIso(), attempts: row.attempts + 1, updated_at: nowIso() })
+      .eq("id", row.id).eq("status", "ready").select("id").maybeSingle();
+    if (!claimed) continue;
+    const ext = row.format === "video" ? "mp4" : "png";
+    const path = `${row.day}/${row.platform}-${row.slot}-${row.id.slice(0, 8)}-${row.attempts + 1}.${ext}`;
+    const { data: up, error } = await conn.storage.from(MEDIA_BUCKET).createSignedUploadUrl(path);
+    if (error || !up) {
+      await conn.from("post_queue").update({ status: "ready", error: `Upload link failed: ${error?.message ?? "unknown"}`, updated_at: nowIso() }).eq("id", row.id);
+      continue;
+    }
+    jobs.push({ id: row.id, platform: row.platform, format: row.format, template: row.template, data: row.data, path, uploadUrl: up.signedUrl, token: up.token });
+  }
+  return { jobs };
+}
+
+/** The render job's report for one post. */
+export async function finishRender(id: string, ok: boolean, path: string, error?: string) {
+  const conn = await db();
+  const { data: row } = await conn.from("post_queue").select("*").eq("id", id).maybeSingle();
+  if (!row || (row as QueueRow).status !== "rendering") return { ok: false, error: "not rendering" };
+  if (!ok) {
+    const r = row as QueueRow;
+    await conn.from("post_queue").update({ status: r.attempts >= 3 ? "failed" : "ready", error: `Render failed: ${(error ?? "").slice(0, 300)}`, updated_at: nowIso() }).eq("id", id);
+    return { ok: true };
+  }
+  const folder = path.split("/").slice(0, -1).join("/"), file = path.split("/").at(-1)!;
+  const { data: listed } = await conn.storage.from(MEDIA_BUCKET).list(folder, { search: file });
+  if (!listed?.some((f) => f.name === file)) {
+    await conn.from("post_queue").update({ status: "ready", error: "The rendered file never arrived.", updated_at: nowIso() }).eq("id", id);
+    return { ok: false, error: "file missing" };
+  }
+  const { data: pub } = conn.storage.from(MEDIA_BUCKET).getPublicUrl(path);
+  await conn.from("post_queue").update({ status: "rendered", media_path: path, media_url: pub.publicUrl, error: null, updated_at: nowIso() }).eq("id", id);
+  return { ok: true };
+}
+
+/* --------------------------------------------------------------- Buffer */
+
+/** Hand rendered posts to Buffer at their exact time (up to QUEUE_AHEAD_MS ahead). Late ones are dropped. */
+export async function queueDue(now = Date.now(), settings?: PostAgentSettings) {
+  const s = settings ?? (await readSettings());
+  const conn = await db();
+  // Anything whose window has passed without going to Buffer: dropped, never posted stale.
+  const { data: late } = await conn.from("post_queue").select("id, platform, post_at, status").in("status", ["planned", "ready", "rendering", "rendered"]).lt("post_at", new Date(now).toISOString());
+  let missed = 0;
+  for (const r of (late ?? []) as Array<{ id: string; platform: PostPlatform; post_at: string; status: string }>) {
+    if (now - Date.parse(r.post_at) <= lateWindowMs(r.platform)) continue;
+    await conn.from("post_queue").update({ status: "dropped", error: `Missed its time (was ${r.status}).`, updated_at: nowIso() }).eq("id", r.id).eq("status", r.status);
+    missed++;
+  }
+  if (!s.enabled) return { queued: 0, missed, off: true };
+  const { data } = await conn.from("post_queue").select("*").eq("status", "rendered").lte("post_at", new Date(now + QUEUE_AHEAD_MS).toISOString()).order("post_at").limit(10);
+  const rows = ((data ?? []) as QueueRow[]).filter((r) => s.platforms.includes(r.platform));
+  if (!rows.length) return { queued: 0, missed };
+  const { bufferChannels, pickChannel, bufferCreatePost } = await import("./buffer.server");
+  const ch = await bufferChannels();
+  if (!ch.ok) return { queued: 0, missed, error: ch.error };
+  const { data: waiting } = await conn.from("post_queue").select("platform").eq("status", "queued");
+  const inQueue = { x: 0, tiktok: 0 } as Record<PostPlatform, number>;
+  for (const w of (waiting ?? []) as Array<{ platform: PostPlatform }>) inQueue[w.platform]++;
+  let queued = 0;
+  const errors: string[] = [];
+  for (const r of rows) {
+    const channel = pickChannel(ch.data, r.platform, r.platform === "x" ? s.xChannel : s.tiktokChannel);
+    if (!channel) { errors.push(`No connected ${r.platform === "x" ? "X" : "TikTok"} channel in Buffer.`); continue; }
+    if (inQueue[r.platform] >= BUFFER_QUEUE_CAP) continue;
+    const due = Date.parse(r.post_at) > now + 90_000 ? r.post_at : null;
+    const res = await bufferCreatePost({
+      channelId: channel.id, text: r.caption, mediaUrl: r.media_url!, fileName: r.media_path!.split("/").at(-1)!, kind: r.format, dueAt: due,
+      ...(r.platform === "tiktok" ? { tiktokTitle: r.caption.split("\n")[0] ?? "" } : {}),
+    });
+    if (!res.ok) {
+      await conn.from("post_queue").update({ status: "failed", error: res.error, updated_at: nowIso() }).eq("id", r.id).eq("status", "rendered");
+      errors.push(res.error);
+      continue;
+    }
+    await conn.from("post_queue").update({ status: "queued", buffer_post_id: res.data.id, error: null, updated_at: nowIso() }).eq("id", r.id).eq("status", "rendered");
+    inQueue[r.platform]++;
+    queued++;
+  }
+  return { queued, missed, ...(errors.length ? { error: [...new Set(errors)].join(" ") } : {}) };
+}
+
+/** After a queued post's time: ask Buffer whether it went out and save the link. */
+export async function syncQueued(now = Date.now()) {
+  const conn = await db();
+  const { data } = await conn.from("post_queue").select("id, buffer_post_id, post_at").eq("status", "queued").lt("post_at", new Date(now - 4 * 60_000).toISOString()).order("post_at").limit(10);
+  const rows = (data ?? []) as Array<{ id: string; buffer_post_id: string | null; post_at: string }>;
+  if (!rows.length) return { posted: 0, failed: 0 };
+  const { bufferPost } = await import("./buffer.server");
+  let posted = 0, failed = 0;
+  for (const r of rows) {
+    if (!r.buffer_post_id) continue;
+    const p = await bufferPost(r.buffer_post_id);
+    if (!p.ok) continue;
+    if (p.data.status === "sent") {
+      await conn.from("post_queue").update({ status: "posted", post_url: p.data.externalLink, posted_at: p.data.sentAt ?? nowIso(), updated_at: nowIso() }).eq("id", r.id);
+      posted++;
+    } else if (p.data.status === "error" || (p.data.status !== "sending" && now - Date.parse(r.post_at) > 3 * 3_600_000)) {
+      await conn.from("post_queue").update({ status: "failed", error: p.data.status === "error" ? "Buffer couldn't publish it. Open Buffer to see why." : `Buffer still shows it as ${p.data.status}.`, updated_at: nowIso() }).eq("id", r.id);
+      failed++;
+    }
+  }
+  return { posted, failed };
+}
+
+/* --------------------------------------------------------------- daily summary */
+
+async function adminIds() {
+  const conn = await db();
+  const { data } = await conn.from("user_roles").select("user_id").eq("role", "admin");
+  return (data ?? []).map((r) => r.user_id as string);
+}
+
+/** Once a day after 10:30 PM ET: one push with what went out today. */
+export async function dailySummary(now = Date.now()) {
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date(now)));
+  const minute = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", minute: "numeric" }).format(new Date(now)));
+  if (hour < 22 || (hour === 22 && minute < 30)) return { summary: 0 };
+  const day = easternDay(now);
+  const { once, notify } = await import("./notify.server");
+  const conn = await db();
+  const { data } = await conn.from("post_queue").select("status, post_url").eq("day", day);
+  const rows = (data ?? []) as Array<{ status: string; post_url: string | null }>;
+  if (!rows.length) return { summary: 0 };
+  if (!(await once(`post-agent-summary:${day}`))) return { summary: 0 };
+  const c = { posted: 0, dropped: 0, failed: 0, queued: 0 };
+  for (const r of rows) {
+    if (r.status === "posted") c.posted++;
+    else if (r.status === "dropped") c.dropped++;
+    else if (r.status === "failed") c.failed++;
+    else if (r.status === "queued") c.queued++;
+  }
+  await notify(await adminIds(), "league_announcements", { title: "Post Agent: today's posts", body: summaryLine(c, c.posted), path: "/admin/posts" }).catch(() => null);
+  return { summary: 1 };
+}
+
+/* --------------------------------------------------------------- the two timers */
+
+/** Every 30 minutes (the old content-plan schedule): plan, write, hand off, check, summarize. */
+export async function runPostAgent(now = Date.now()) {
+  const s = await readSettings();
+  const planned = await ensurePlan(now);
+  const written = await writeDue(now);
+  const queue = await queueDue(now, s);
+  const sync = await syncQueued(now);
+  const summary = await dailySummary(now).catch(() => ({ summary: 0 }));
+  return { enabled: s.enabled, planned, ...written, ...queue, ...sync, ...summary };
+}
+
+/** Every 2 minutes (the old social-publish schedule): only the cheap hand-off and check. */
+export async function tickPostAgent(now = Date.now()) {
+  const conn = await db();
+  const { count } = await conn.from("post_queue").select("id", { count: "exact", head: true }).in("status", ["rendered", "queued"]);
+  if (!count) return { idle: true };
+  const queue = await queueDue(now);
+  const sync = await syncQueued(now);
+  return { ...queue, ...sync };
+}
+
+/** Nightly cleanup step: rendered files older than 7 days leave the public bucket (Buffer keeps its own copy). */
+export async function cleanOldMedia(now = Date.now()) {
+  const conn = await db();
+  const { data } = await conn.from("post_queue").select("id, media_path").not("media_path", "is", null).lt("post_at", new Date(now - 7 * 86_400_000).toISOString()).limit(200);
+  const rows = (data ?? []) as Array<{ id: string; media_path: string }>;
+  if (!rows.length) return 0;
+  const { error } = await conn.storage.from(MEDIA_BUCKET).remove(rows.map((r) => r.media_path));
+  if (error) throw new Error(`post media cleanup: ${error.message}`);
+  await conn.from("post_queue").update({ media_path: null, media_url: null }).in("id", rows.map((r) => r.id));
+  return rows.length;
+}
+
+/* --------------------------------------------------------------- admin screen */
+
+export async function postAgentView(now = Date.now()) {
+  const conn = await db();
+  const today = easternDay(now);
+  const { data } = await conn.from("post_queue").select("id, day, slot, platform, format, template, kind, post_at, status, caption, media_url, post_url, error")
+    .gte("day", addDays(today, -6)).lte("day", addDays(today, 1)).order("post_at", { ascending: false }).limit(80);
+  const settings = await readSettings();
+  const { bufferKey, bufferChannels } = await import("./buffer.server");
+  const channels = bufferKey() ? await bufferChannels() : { ok: false as const, error: "BUFFER_API_KEY isn't set in Lovable Cloud secrets." };
+  return {
+    settings,
+    today,
+    posts: (data ?? []) as Array<Pick<QueueRow, "id" | "day" | "slot" | "platform" | "format" | "template" | "kind" | "post_at" | "status" | "caption" | "media_url" | "post_url" | "error">>,
+    buffer: channels.ok
+      ? { ok: true as const, channels: channels.data.map((c) => ({ id: c.id, name: c.displayName || c.name, service: c.service, live: !c.isDisconnected && !c.isLocked })) }
+      : { ok: false as const, error: channels.error },
+    keys: { anthropic: Boolean(process.env["ANTHROPIC_API_KEY"]), buffer: Boolean(bufferKey()) },
+  };
+}
+
+/** Drop one post before it goes out (admin). Pulls it from Buffer's queue too when it's already there. */
+export async function dropPost(id: string) {
+  const conn = await db();
+  const { data: row } = await conn.from("post_queue").select("status, buffer_post_id").eq("id", id).maybeSingle();
+  if (!row) throw new Error("Post not found.");
+  const r = row as { status: string; buffer_post_id: string | null };
+  if (r.status === "posted") throw new Error("It already went out. Delete it on X or TikTok.");
+  if (r.status === "queued" && r.buffer_post_id) {
+    const { bufferDeletePost } = await import("./buffer.server");
+    const del = await bufferDeletePost(r.buffer_post_id);
+    if (!del.ok) throw new Error(`Couldn't pull it from Buffer: ${del.error}`);
+  }
+  await conn.from("post_queue").update({ status: "dropped", error: "Dropped by you.", updated_at: nowIso() }).eq("id", id);
+  return { ok: true };
+}

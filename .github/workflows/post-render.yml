@@ -1,0 +1,45 @@
+# Post Agent render job: turns written posts into images (X) and videos (TikTok) and uploads them.
+# Every 3 hours (posts are written up to a day ahead), plus a manual "Run workflow" button.
+# Needs the repository secrets HQ_URL and HQ_JOB_TOKEN (already used by the Agent HQ reports).
+# A run with nothing waiting stops after one quick check, so it costs about a minute.
+name: Post render
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+concurrency:
+  group: post-render
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      HQ_URL: ${{ secrets.HQ_URL }}
+      HQ_JOB_TOKEN: ${{ secrets.HQ_JOB_TOKEN }}
+    steps:
+      - name: Anything to render?
+        id: peek
+        run: |
+          if [ -z "$HQ_URL" ] || [ -z "$HQ_JOB_TOKEN" ]; then echo "HQ_URL / HQ_JOB_TOKEN not set"; echo "n=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          N=$(curl -sS -m 30 -X POST "$HQ_URL/api/public/hooks/post-render" -H "Content-Type: application/json" -H "x-job-token: $HQ_JOB_TOKEN" -d '{"action":"peek"}' | python3 -c "import json,sys; print(json.load(sys.stdin).get('waiting',0))" || echo 0)
+          echo "waiting: $N"; echo "n=$N" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.peek.outputs.n != '0'
+      - uses: actions/setup-node@v4
+        if: steps.peek.outputs.n != '0'
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        if: steps.peek.outputs.n != '0'
+        with:
+          python-version: "3.12"
+      - name: Tools
+        if: steps.peek.outputs.n != '0'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install --quiet numpy scipy pillow
+          cd scripts/post-render && npm ci --silent
+      - name: Render and upload
+        if: steps.peek.outputs.n != '0'
+        run: node scripts/post-render/run.mjs

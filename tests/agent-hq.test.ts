@@ -199,13 +199,13 @@ describe("agent hq: the whole office", () => {
   });
 
   it("turns an agent red when one of its jobs failed, and tells the GM", () => {
-    const jobs = healthyRows().map((r) => (r.job === "social-publish" ? { ...r, last_result: "X refused the post" } : r));
+    const jobs = healthyRows().map((r) => (r.job === "social-publish" ? { ...r, last_result: "Buffer refused the post" } : r));
     const s = buildHq(healthy({ jobs }), NOW);
-    expect(agent(s, "content").state).toBe("failed");
-    expect(agent(s, "content").line).toBe("X posts failed");
+    expect(agent(s, "posts").state).toBe("failed");
+    expect(agent(s, "posts").line).toBe("Post Agent: Buffer hand-off failed");
     expect(s.totals.failed).toBe(1);
     expect(agent(s, "gm").line).toBe("1 thing needs you");
-    expect(s.events[0]).toMatchObject({ agent: "content", text: "failed: X posts" });
+    expect(s.events[0]).toMatchObject({ agent: "posts", text: "failed: Post Agent: Buffer hand-off" });
   });
 
   it("flags a stopped job on its agent", () => {

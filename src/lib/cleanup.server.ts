@@ -68,6 +68,7 @@ export async function runNightlyCleanup() {
   steps.push({ name: "scoring_check", run: async () => { const r = await (await import("./scoring-check.server")).runScoringCheck(); return "mismatches" in r ? r.mismatches : 0; } });
 
   // Agent HQ nightly checks (docs: src/lib/AGENTS.md "Agent HQ"): small reads, one settings row each. After the two checks above on purpose.
+  steps.push({ name: "post_media", run: async () => (await import("./post-agent.server")).cleanOldMedia() });
   steps.push({ name: "hq_projection_fix", run: async () => (await import("./agent-hq-checks.server")).nightlyProjectionFix() });
   steps.push({ name: "hq_speed", run: async () => (await import("./agent-hq-checks.server")).nightlySpeed() });
   steps.push({ name: "hq_security", run: async () => (await import("./agent-hq-checks.server")).nightlySecurity() });

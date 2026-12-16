@@ -1,0 +1,132 @@
+import numpy as np
+from scipy.signal import butter, sosfilt
+SR = 44100
+rng = np.random.default_rng(7)
+N = 0; L = None; R = None
+def init(total):
+    global N, L, R
+    N = int(SR * (total + 0.5)); L = np.zeros(N); R = np.zeros(N)
+
+def bp(x, lo, hi, order=2): return sosfilt(butter(order, [lo, hi], "band", fs=SR, output="sos"), x)
+def hp(x, f, order=2): return sosfilt(butter(order, f, "high", fs=SR, output="sos"), x)
+def lp(x, f, order=2): return sosfilt(butter(order, f, "low", fs=SR, output="sos"), x)
+def env(n, a, d):
+    t = np.arange(n) / SR
+    e = np.minimum(1, t / max(a, 1e-4)) * np.exp(-t / d)
+    return e
+def put(sig, t, gain=1.0, pan=0.0):
+    global L, R
+    i = int(t * SR)
+    if i >= N or i + len(sig) <= 0: return
+    s = sig[: N - i] * gain
+    L[i:i + len(s)] += s * (1 - max(0, pan))
+    R[i:i + len(s)] += s * (1 + min(0, pan))
+def midi(m): return 440 * 2 ** ((m - 69) / 12)
+
+# ---------- instruments ----------
+def kick808(f0, dur=0.9):
+    n = int(SR * dur); t = np.arange(n) / SR
+    f = f0 + (f0 * 3.2) * np.exp(-t / 0.03)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    s = np.sin(ph) * np.exp(-t / (dur * 0.45))
+    click = hp(rng.standard_normal(n), 2000) * np.exp(-t / 0.004) * 0.3
+    return np.tanh(2.2 * (s + click)) * 0.8
+
+def snare():
+    n = int(SR * 0.35); t = np.arange(n) / SR
+    noise = bp(rng.standard_normal(n), 1200, 8000) * np.exp(-t / 0.09)
+    tone = np.sin(2 * np.pi * 190 * t) * np.exp(-t / 0.05)
+    clap = np.zeros(n)
+    for k, off in enumerate([0, 0.011, 0.022]):
+        j = int(off * SR); clap[j:] += bp(rng.standard_normal(n - j), 900, 3500) * np.exp(-np.arange(n - j) / SR / (0.012 if k < 2 else 0.12))
+    return np.tanh(1.5 * (noise * 0.7 + tone * 0.5 + clap * 0.6)) * 0.55
+
+def hat(dec=0.035, amp=0.18):
+    n = int(SR * 0.12); t = np.arange(n) / SR
+    return hp(rng.standard_normal(n), 7000, 4) * np.exp(-t / dec) * amp
+
+def pluck(m, dur=0.5, amp=0.12):
+    n = int(SR * dur); t = np.arange(n) / SR; f = midi(m)
+    s = sum(np.sin(2 * np.pi * f * k * t + k) / k ** 1.3 for k in range(1, 7))
+    s = lp(s, 3200) * env(n, 0.003, dur * 0.3)
+    return s * amp
+
+def bell(m, dur=1.2, amp=0.1):
+    n = int(SR * dur); t = np.arange(n) / SR; f = midi(m)
+    s = np.sin(2 * np.pi * f * t + 1.8 * np.sin(2 * np.pi * f * 3.5 * t) * np.exp(-t / 0.4))
+    return s * env(n, 0.002, dur * 0.35) * amp
+
+def pad(ms, dur, amp=0.05):
+    n = int(SR * dur); t = np.arange(n) / SR
+    s = np.zeros(n)
+    for m in ms:
+        for det in (-0.12, 0.0, 0.12):
+            f = midi(m + det)
+            s += 2 * ((f * t) % 1) - 1
+    s = lp(s, 1400) / (len(ms) * 3)
+    e = np.minimum(1, t / 0.4) * np.minimum(1, (dur - t) / 0.4)
+    return s * e * amp
+
+# ---------- SFX ----------
+def tick():
+    n = int(SR * 0.05); t = np.arange(n) / SR
+    return (np.sin(2 * np.pi * 1700 * t) * 0.6 + bp(rng.standard_normal(n), 2000, 6000) * 0.4) * np.exp(-t / 0.008) * 0.22
+def pop(up=True):
+    n = int(SR * 0.16); t = np.arange(n) / SR
+    f = 500 + (900 if up else -200) * (t / 0.16)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, 0.002, 0.05) * 0.32
+def whoosh(dur=0.5, rev=False):
+    n = int(SR * dur); t = np.arange(n) / SR
+    noise = rng.standard_normal(n)
+    out = np.zeros(n); chunks = 24
+    for c in range(chunks):
+        a, b = c * n // chunks, (c + 1) * n // chunks
+        fc = 400 + 5000 * (c / chunks if not rev else 1 - c / chunks)
+        out[a:b] = bp(noise, fc * 0.7, min(fc * 1.4, 18000))[a:b]
+    e = np.sin(np.pi * np.clip(t / dur, 0, 1)) ** 1.5
+    return out * e * 0.5
+def impact(big=1.0):
+    n = int(SR * 1.6); t = np.arange(n) / SR
+    f = 55 + 140 * np.exp(-t / 0.04)
+    boom = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.5)
+    crash = hp(rng.standard_normal(n), 3000) * np.exp(-t / 0.35) * 0.25
+    return np.tanh(2.5 * (boom + crash)) * 0.75 * big
+def riser(dur):
+    n = int(SR * dur); t = np.arange(n) / SR
+    noise = rng.standard_normal(n); out = np.zeros(n); chunks = 40
+    for c in range(chunks):
+        a, b = c * n // chunks, (c + 1) * n // chunks
+        fc = 300 + 7000 * (c / chunks) ** 2
+        out[a:b] = bp(noise, fc * 0.8, min(fc * 1.3, 18000))[a:b]
+    tone = np.sin(2 * np.pi * np.cumsum(200 + 600 * (t / dur) ** 2) / SR) * 0.25
+    return (out * 0.6 + tone) * (t / dur) ** 2 * 0.6
+def swish():
+    n = int(SR * 0.2); t = np.arange(n) / SR
+    return bp(rng.standard_normal(n), 2500, 9000) * np.sin(np.pi * t / 0.2) * 0.35
+
+
+def master(path, total):
+    from scipy.io import wavfile
+    mix = np.stack([L, R], 1)
+    fade = np.ones(N); fl = int(SR * 1.2); fade[-fl:] = np.linspace(1, 0, fl)
+    mix *= fade[:, None]; mix = np.tanh(mix * 1.1); mix /= np.max(np.abs(mix)) + 1e-9; mix *= 0.89
+    wavfile.write(path, SR, (mix * 32767).astype(np.int16))
+def ding():
+    n = int(SR * 0.9); t = np.arange(n) / SR
+    s = sum(np.sin(2*np.pi*f*t) * a for f, a in [(1318, .5), (1976, .3), (2637, .15)])
+    return s * np.exp(-t / 0.25) * 0.35
+def buzz():
+    n = int(SR * 0.55); t = np.arange(n) / SR
+    s = np.sign(np.sin(2*np.pi*110*t)) * 0.5 + np.sign(np.sin(2*np.pi*116*t)) * 0.5
+    return lp(s, 1800) * np.minimum(1, (0.55 - t) / 0.05) * 0.22
+def stamp():
+    n = int(SR * 0.5); t = np.arange(n) / SR
+    thud = np.sin(2*np.pi*np.cumsum(70 + 120*np.exp(-t/0.02))/SR) * np.exp(-t/0.12)
+    return np.tanh(2 * (thud + lp(rng.standard_normal(n), 2500) * np.exp(-t/0.03) * 0.6)) * 0.6
+def rolltick(dec=0.02):
+    n = int(SR * 0.06); t = np.arange(n) / SR
+    return bp(rng.standard_normal(n), 1500, 5000) * np.exp(-t / dec) * 0.3
+def crowd(dur, amp=0.12):
+    n = int(SR * dur); t = np.arange(n) / SR
+    s = bp(rng.standard_normal(n), 300, 2500)
+    return s * np.sin(np.pi * np.clip(t / dur, 0, 1)) * amp

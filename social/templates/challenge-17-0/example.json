@@ -1,0 +1,159 @@
+{
+  "spins": [
+    [
+      "QB",
+      "NYG",
+      "J.J. McCarthy",
+      66,
+      11.6,
+      "bad"
+    ],
+    [
+      "QB",
+      "BUF",
+      "Josh Allen",
+      97,
+      22.7,
+      "respin"
+    ],
+    [
+      "RB",
+      "SF",
+      "Christian McCaffrey",
+      96,
+      21.9,
+      ""
+    ],
+    [
+      "WR",
+      "LA",
+      "Puka Nacua",
+      98,
+      24.8,
+      ""
+    ],
+    [
+      "WR",
+      "CLE",
+      "KC Concepcion",
+      71,
+      11.2,
+      "stuck"
+    ],
+    [
+      "TE",
+      "ARI",
+      "Trey McBride",
+      98,
+      16.8,
+      ""
+    ]
+  ],
+  "games": [
+    [
+      "@ MIA",
+      "W",
+      "31-17"
+    ],
+    [
+      "vs NE",
+      "W",
+      "27-10"
+    ],
+    [
+      "@ PIT",
+      "W",
+      "24-20"
+    ],
+    [
+      "vs JAX",
+      "W",
+      "38-14"
+    ],
+    [
+      "@ HOU",
+      "W",
+      "30-23"
+    ],
+    [
+      "vs DEN",
+      "W",
+      "27-24"
+    ],
+    [
+      "@ BAL",
+      "W",
+      "33-30"
+    ],
+    [
+      "vs NYJ",
+      "W",
+      "41-13"
+    ],
+    [
+      "@ CIN",
+      "W",
+      "35-31"
+    ],
+    [
+      "vs LAC",
+      "W",
+      "28-21"
+    ],
+    [
+      "@ DAL",
+      "W",
+      "31-27"
+    ],
+    [
+      "vs MIA",
+      "W",
+      "34-16"
+    ],
+    [
+      "@ DET",
+      "W",
+      "30-27"
+    ],
+    [
+      "vs NE",
+      "W",
+      "23-17"
+    ],
+    [
+      "@ PHI",
+      "W",
+      "27-20"
+    ],
+    [
+      "vs NYJ",
+      "W",
+      "31-10"
+    ],
+    [
+      "@ KC",
+      "L",
+      "24-27"
+    ]
+  ],
+  "heads": {
+    "J.J. McCarthy": {
+      "img": "assets/heads/4433970.png"
+    },
+    "Josh Allen": {
+      "img": "assets/heads/3918298.png"
+    },
+    "Christian McCaffrey": {
+      "img": "assets/heads/3117251.png"
+    },
+    "Puka Nacua": {
+      "img": "assets/heads/4426515.png"
+    },
+    "KC Concepcion": {
+      "img": "assets/heads/4870653.png"
+    },
+    "Trey McBride": {
+      "img": "assets/heads/4361307.png"
+    }
+  }
+}

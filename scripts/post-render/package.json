@@ -1,0 +1,11 @@
+{
+  "name": "post-render",
+  "private": true,
+  "type": "module",
+  "description": "Fonts for the Post Agent's X stills (scripts/post-render/run.mjs). Kept apart from the app's packages.",
+  "dependencies": {
+    "@fontsource/anton": "5.2.6",
+    "@fontsource-variable/inter": "5.2.6",
+    "@fontsource-variable/jetbrains-mono": "5.2.6"
+  }
+}

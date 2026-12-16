@@ -1,0 +1,21 @@
+{
+  "id": "guess-the-player",
+  "title": "Guess the Player",
+  "what": "Black silhouette + three clues revealed on 5-second ring timers (3, 2, 1 pts), then the reveal with name and season line.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "video_seconds_sample": 26.0,
+  "length_note": "Length is computed from the data (timings are derived in build.py), so it varies a little per episode.",
+  "fields": {
+    "img": "string path to the player image (silhouette is made with a CSS filter)",
+    "name": "string, uppercase",
+    "meta": "string, e.g. 'CAR \u00b7 RB \u00b7 303.5 PPR pts, 3rd in fantasy'",
+    "color": "hex team color",
+    "clues": "array of 3 [label, value] pairs, hardest first"
+  },
+  "data_sources": "name/team/pos/number: nfl_players. Season line + rank: player_stats (season sums of pts_ppr, stats_json yards/TD/rec). Draft and college: NOT in nfl_players today; the sample used nflverse players.csv. Needs new columns or a lookup.",
+  "example": "example.json"
+}

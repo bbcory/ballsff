@@ -176,7 +176,7 @@ export const HQ_AGENTS: AgentDef[] = [
   { id: "activity", name: "Manager Watch", what: "Flags managers who haven't set a lineup or made a move in two weeks, with a friendly check-in ready to send.", pending: "First check runs in the nightly cleanup.", links: [] },
   { id: "orphan", name: "Orphan Manager", what: "Before each Sunday's games sets the best legal lineup for teams nobody manages, benching anyone ruled out. Every move is logged.", pending: "First run is before Sunday's games.", links: [] },
   { id: "stream", name: "Stream Producer", what: "Every week builds a run sheet for your TikTok lives: the week's toughest start/sit calls, waiver adds and trade questions, with the numbers to show.", pending: "First run sheet comes with Tuesday's weekly run.", links: [{ label: "the Lab", to: "/lab" }] },
-  { id: "posts", name: "Post Desk", what: "Every morning skips posts whose time passed without going out, and lines up what's waiting for your approval today.", pending: "First pass runs in the nightly cleanup.", links: [{ label: "Content calendar", to: "/admin/creator" }] },
+  { id: "posts", name: "Post Desk", what: "The Post Agent: plans 4 X posts and 3 TikToks a day, writes and fact-checks them, renders them on GitHub and posts through Buffer. No approvals; one summary push a night.", pending: "Runs every 30 minutes on the content-plan schedule.", links: [{ label: "Post Agent", to: "/admin/posts" }] },
   { id: "ratings", name: "Ratings Asker", what: "Asks members who are having a good moment (a win, a big pull, a trivia win) to rate the app, never mid-task and at most once every 90 days.", pending: "Counts start once the first member is asked.", links: [] },
   { id: "welcome", name: "Welcome Agent", what: "Checks each new member joined a league and opened a pack within a day, nudges them if not, and tells you who is new and who stuck.", pending: "First check runs in the nightly cleanup.", links: [] },
   { id: "recap", name: "Recap Writer", what: "Writes a league's weekly recap from the app's own numbers, ready to post. Free: no AI call.", pending: "First recap comes with Tuesday's weekly run.", links: [] },
@@ -256,9 +256,9 @@ export const HQ_JOBS: JobDef[] = [
 
   j("cards", "refresh-grading", "Game settlement, card XP and Moment drops", ["2-57/5 * * * *"]),
 
-  j("content", "content-plan", "Content calendar", ["11,41 * * * *"]),
+  j("posts", "content-plan", "Post Agent: plan, write, hand off", ["11,41 * * * *"]),
   j("content", "discord-auto", "Discord posts", ["* * * * *"]),
-  j("content", "social-publish", "X posts", ["*/2 * * * *"]),
+  j("posts", "social-publish", "Post Agent: Buffer hand-off", ["*/2 * * * *"]),
   j("content", "moment-watch", "Big moment drafts", ["3,13,23,33,43,53 * * * *"]),
 
   j("janitor", "cleanup-nightly", "Nightly cleanup", ["17 9 * * *"]),
