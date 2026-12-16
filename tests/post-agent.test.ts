@@ -103,10 +103,16 @@ describe("episodes", () => {
 });
 
 describe("guess the player", () => {
-  it("alternates Blind Rank and Guess the Player day to day", () => {
-    const a = planDay("2026-12-16").find((p) => p.slot === 11)!.template;
-    const b = planDay("2026-12-17").find((p) => p.slot === 11)!.template;
-    expect(new Set([a, b])).toEqual(new Set(["blind-rank", "guess-the-player"]));
+  it("runs every TikTok template at least once a week, three a day, no repeats in a day", () => {
+    const days = ["2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19"];
+    const all = new Set<string>();
+    for (const d of days) {
+      const t = planDay(d).filter((p) => p.platform === "tiktok").map((p) => p.template);
+      expect(t).toHaveLength(3);
+      expect(new Set(t).size).toBe(3);
+      t.forEach((x) => all.add(x));
+    }
+    expect(all.size).toBe(15);
   });
   it("spots a caption that gives the name away", () => {
     expect(spoils("Who is this RB from Oklahoma State?", "Chuba Hubbard")).toBe(false);
@@ -120,10 +126,6 @@ describe("guess the player", () => {
 });
 
 describe("perfect season", () => {
-  it("alternates Random Week Bracket and Perfect Season, on the opposite days to Guess the Player's partner", () => {
-    const day = (d: string) => planDay(d).filter((p) => p.platform === "tiktok").map((p) => p.template);
-    expect(new Set([...day("2026-12-16"), ...day("2026-12-17")])).toEqual(new Set(["guess-the-player", "blind-rank", "fleece-or-fair", "random-week-bracket", "perfect-season"]));
-  });
   it("builds a full episode from the real game engine, the same every time", async () => {
     const { readFileSync } = await import("node:fs");
     const { indexPack } = await import("../src/lib/games/pack");
@@ -174,6 +176,49 @@ describe("no-AI writer", () => {
   it("ends the blind rank with the last open slot", async () => {
     const { writeWithoutAi } = await import("../src/lib/post-agent-writer");
     expect((writeWithoutAi("blind-rank", FACTS["blind-rank"]!.facts, 3)["reactions"] as string[]).at(-1)).toBe("ONLY #3 LEFT");
+  });
+});
+
+describe("TikTok batch 2", () => {
+  it("writes a caption for every new template that passes the fact check and never names a hidden player", async () => {
+    const { VIDEO_BUILDERS } = await import("../src/lib/post-agent-videos");
+    const { input } = await import("./post-agent-videos/fixture");
+    const { writeWithoutAi } = await import("../src/lib/post-agent-writer");
+    for (const mod of VIDEO_BUILDERS) {
+      let built = 0;
+      for (let seed = 1; seed <= 12; seed++) {
+        const r = mod.build(input(seed));
+        if ("fail" in r) continue;
+        built++;
+        for (let w = 1; w <= 8; w++) {
+          const out = writeWithoutAi(mod.id as Parameters<typeof checkPost>[0], r.facts, seed * 31 + w);
+          expect(checkPost(mod.id as Parameters<typeof checkPost>[0], out, r.facts, 3), `${mod.id} ${seed}/${w}: ${JSON.stringify(out)}`).toEqual([]);
+          for (const name of r.forbid ?? []) expect(spoils(String(out["caption"]), name), `${mod.id} names ${name}`).toBe(false);
+        }
+      }
+      expect(built, mod.id).toBeGreaterThan(0);
+    }
+  });
+  it("rebuilds a real game's touches to the exact PPR total (Smith-Njigba, Week 14: 42.1)", async () => {
+    const { replayFromRows, fromOwnGoal, yardsIn } = await import("../src/lib/post-agent-replay");
+    const row = (seq: number, play_type: string, text: string, yard_line: string) => ({ sequence: seq, period: 3, clock: "1:00", team: "SEA", play_type, text, athlete_role: "receiving", yard_line });
+    const plays = replayFromRows([
+      row(1, "Pass Reception", "pass short left to J.Smith-Njigba to NYG 29 for 17 yards", "NYG 46"),
+      row(2, "Pass Incompletion", "pass incomplete short right to J.Smith-Njigba", "NYG 12"),
+      row(3, "Pass Reception", "pass short left to J.Smith-Njigba to SEA 46 for 12 yards", "SEA 34"),
+      row(4, "Pass Reception", "pass to J.Smith-Njigba to NYG 18 for 9 yards", "NYG 27"),
+      row(5, "Passing Touchdown", "pass short right to J.Smith-Njigba for 11 yards, TOUCHDOWN.", "NYG 11"),
+      row(6, "Pass Reception", "pass short left to J.Smith-Njigba pushed ob at NYG 36 for 15 yards", "SEA 49"),
+      row(7, "Passing Touchdown", "pass short left to J.Smith-Njigba for 18 yards, TOUCHDOWN.", "NYG 18"),
+      row(8, "Passing Touchdown", "pass deep left to J.Smith-Njigba for 89 yards, TOUCHDOWN.", "SEA 11"),
+    ], "SEA");
+    expect(plays).toHaveLength(7);
+    expect(Math.round(plays.reduce((a, p) => a + p.pts, 0) * 10) / 10).toBe(42.1);
+    expect(plays.at(-1)).toMatchObject({ from: 11, yards: 89, td: true, kind: "rec" });
+    expect(fromOwnGoal("NYG 46", "SEA")).toBe(54);
+    expect(yardsIn("up the middle for no gain")).toBe(0);
+    expect(yardsIn("right guard for -1 yards")).toBe(-1);
+    expect(replayFromRows([{ ...row(1, "Rush", "run for 40 yards. PENALTY ... NULLIFIED", "SEA 20"), athlete_role: "rushing" }], "SEA")).toEqual([]);
   });
 });
 

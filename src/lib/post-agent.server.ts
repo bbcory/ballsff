@@ -21,8 +21,9 @@ import type { Forecast } from "./prediction-engine";
 import {
   addDays, blindSlots, BUFFER_QUEUE_CAP, checkPost, daySeed, easternDay, easternToUtc, initials, LIST_TOPIC, lateWindowMs, LIMITS,
   normalizeSettings, ordinal, planDay, playBracket, QUEUE_AHEAD_MS, round1, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, VOICE, WRITE_AHEAD_MS,
-  type PostAgentSettings, type PostPlatform, type PostTemplate,
+  type PostAgentSettings, type PostPlatform, type PostTemplate, allowedNumbers, numbersIn,
 } from "./post-agent";
+import type { VideoExtra } from "./post-agent-videos/shared";
 
 /** Private (0201). Buffer and the admin page get short signed links; nothing here is public. */
 export const MEDIA_BUCKET = "social-posts";
@@ -115,7 +116,7 @@ async function recentIds(now: number) {
   return out;
 }
 
-interface Built { data: Record<string, unknown>; facts: Record<string, unknown>; ask: string; template: PostTemplate; /** Names the caption must not give away (Guess the Player). */ forbid?: string[] }
+interface Built { data: Record<string, unknown>; facts: Record<string, unknown>; ask: string; template: PostTemplate; /** Names the caption must not give away (Guess the Player). */ forbid?: string[]; /** Why a different TikTok went out than planned. */ swap?: string }
 type BuildFail = { fail: string };
 
 function buildTake(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>): Built | BuildFail {
@@ -417,11 +418,81 @@ caption: the TikTok caption, max 300 characters, reacts to how it went (name one
   };
 }
 
+/* ----- TikTok batch 2 (src/lib/post-agent-videos, branch tiktok-templates-2) ----- */
+
+/** Data the batch-2 builders need that isn't in the Lab snapshot. Loaded once per run, only what's asked for. */
+async function videoExtra(snap: Snapshot, needPlays: boolean): Promise<VideoExtra> {
+  const extra: VideoExtra = {};
+  const bios = await playerBios().catch(() => null);
+  if (bios) {
+    extra.jerseys = {};
+    extra.bios = {};
+    for (const p of snap.pool.players) {
+      const b = p.espnId ? bios[p.espnId] : undefined;
+      if (!b) continue;
+      if (/^\d{1,2}$/.test(b.jersey)) extra.jerseys[p.id] = b.jersey;
+      extra.bios[p.id] = { college: b.college, year: b.year, round: b.round, pick: b.pick };
+    }
+  }
+  if (needPlays) {
+    const plays = await replayPlays(snap).catch(() => null);
+    if (plays) extra.plays = plays;
+  }
+  return extra;
+}
+
+/** Last week's touches for that week's top 10 non-QB scorers (game_plays, matched by ESPN athlete id). */
+async function replayPlays(snap: Snapshot): Promise<NonNullable<VideoExtra["plays"]>> {
+  const W = snap.intel.lastWeek ?? snap.pool.week - 1;
+  const top = snap.pool.players
+    .filter((p) => ["RB", "WR", "TE"].includes(p.pos) && p.espnId)
+    .map((p) => ({ p, pts: weekPoints(snap.intel, p.id).get(W) ?? 0 }))
+    .filter((x) => x.pts >= 25).sort((a, b) => b.pts - a.pts).slice(0, 10);
+  if (!top.length) return {};
+  const conn = await db();
+  const ids = top.map((x) => x.p.espnId!);
+  const { data, error } = await conn.from("game_plays")
+    .select("external_game_id,athlete_id,sequence,period,clock,team,play_type,text,athlete_role,yard_line")
+    .eq("sport", "nfl").eq("season", snap.pool.season).eq("week", W).in("athlete_id", ids).in("athlete_role", ["rushing", "receiving"]).limit(1000);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as Array<import("./post-agent-replay").PlayRow & { external_game_id: string; athlete_id: string }>;
+  const { data: games } = await conn.from("nfl_games").select("external_id,home_team,away_team").eq("season", snap.pool.season).eq("week", W);
+  const { replayFromRows } = await import("./post-agent-replay");
+  const out: NonNullable<VideoExtra["plays"]> = {};
+  for (const { p } of top) {
+    const mine = rows.filter((r) => r.athlete_id === p.espnId);
+    if (!mine.length) continue;
+    const team = mine[0]!.team || p.team;
+    const g = (games ?? []).find((x) => x.external_id === mine[0]!.external_game_id);
+    const home = g ? g.home_team === team : false;
+    const opp = g ? (home ? g.away_team : g.home_team) : "";
+    out[p.id] = { opp, home, plays: replayFromRows(mine, team) };
+  }
+  return out;
+}
+
+async function buildVideo(row: QueueRow, template: PostTemplate, snap: Snapshot, recent: Set<string>, extra: VideoExtra, episode: number): Promise<Built | BuildFail> {
+  const { videoBuilder } = await import("./post-agent-videos");
+  const mod = videoBuilder(template);
+  if (!mod) return { fail: `No builder for ${template}` };
+  const r = mod.build({ day: row.day, seed: daySeed(row.day, row.slot * 97), episode, pool: snap.pool, intel: snap.intel, recent, extra });
+  if ("fail" in r) return r;
+  // Same number check the tests run: anything printed on the video has to come from the facts.
+  const ok = allowedNumbers(r.facts);
+  const bad = mod.onScreen(r.data).flatMap((t) => numbersIn(t).filter((n) => !ok.has(String(n))));
+  if (bad.length) return { fail: `The video would show numbers that aren't in the facts: ${[...new Set(bad)].slice(0, 5).join(", ")}` };
+  return { template, data: r.data, facts: r.facts, ask: r.ask, ...(r.forbid ? { forbid: r.forbid } : {}) };
+}
+
+/** If today's TikTok can't be built (offseason, thin week, missing data), one of these goes out instead. */
+const VIDEO_BACKUPS: PostTemplate[] = ["fleece-or-fair", "blind-rank", "random-week-bracket", "perfect-season"];
+
 /* --------------------------------------------------------------- writing */
 
 const FIELD_HELP: Record<string, string> = {
   hook: "Headline printed on the image.", take: "One or two sentences printed on the image.", stamp: "1–2 word stamp on the image.",
   caption: "The post text.", lines: "One line per player, same order.", call: "The verdict line.", why: "The reason line.", reactions: "One reaction per placement, in order.",
+  punch: "One short reaction line shown big under the bars (no new numbers).",
 };
 
 function toolFor(template: PostTemplate) {
@@ -487,6 +558,7 @@ function merge(template: PostTemplate, data: Record<string, unknown>, w: Record<
   if (template === "trade") Object.assign(d, { call: w["call"], why: w["why"] });
   if (template === "moment") Object.assign(d, { hook: w["hook"] });
   if (template === "fleece-or-fair") Object.assign(d, { call: w["call"], why: w["why"] });
+  if (template === "stat-shock") Object.assign(d, { punch: w["punch"] });
   if (template === "blind-rank") {
     const reactions = (w["reactions"] as string[]) ?? [];
     d["order"] = (d["order"] as Array<[string, number, string]>).map(([n, s], i) => [n, s, reactions[i] ?? ""]);
@@ -508,25 +580,44 @@ export async function writeDue(now = Date.now(), max = 4) {
   const { buildForecasts } = await import("./prediction-engine");
   const { packageValue } = await import("./trade-engine");
   const forecasts = buildForecasts(snap.pool.players as LabPlayer[], snap.intel);
-  const { count: fleeceDone } = await conn.from("post_queue").select("id", { count: "exact", head: true }).eq("template", "fleece-or-fair").in("status", ["ready", "rendering", "rendered", "queued", "posted"]);
-  const { count: guessDone } = await conn.from("post_queue").select("id", { count: "exact", head: true }).eq("template", "guess-the-player").in("status", ["ready", "rendering", "rendered", "queued", "posted"]);
-  const { count: perfectDone } = await conn.from("post_queue").select("id", { count: "exact", head: true }).eq("template", "perfect-season").in("status", ["ready", "rendering", "rendered", "queued", "posted"]);
+  // Episode numbers: how many of each template have been written before.
+  const done = new Map<string, number>();
+  const episode = async (template: string) => {
+    if (!done.has(template)) {
+      const { count } = await conn.from("post_queue").select("id", { count: "exact", head: true }).eq("template", template).in("status", ["ready", "rendering", "rendered", "queued", "posted"]);
+      done.set(template, count ?? 0);
+    }
+    return done.get(template)! + 1;
+  };
+  const { videoBuilder } = await import("./post-agent-videos");
+  let extra: VideoExtra | null = null;
+  const extraFor = async () => (extra ??= await videoExtra(snap, rows.some((r) => r.template === "points-replay")));
   let written = 0, dropped = 0;
   const ai: { off: boolean; why?: string } = { off: false };
   for (const row of rows) {
     let built: Built | BuildFail;
     try {
       const moment = row.platform === "x" && row.slot === 4 ? await buildMoment(now).catch(() => null) : null;
-      built = moment ? moment
-        : row.template === "take" ? buildTake(row, snap, forecasts, recent)
-        : row.template === "list" ? await buildList(row, snap, forecasts, recent, now)
-        : row.template === "trade" ? buildTrade(row, snap, forecasts, recent, now, picks, packageValue)
-        : row.template === "fleece-or-fair" ? buildFleece(row, snap, forecasts, recent, now, picks, (fleeceDone ?? 0) + 1)
-        : row.template === "blind-rank" ? buildBlindRank(row, snap, recent)
-        : row.template === "random-week-bracket" ? buildBracket(row, snap)
-        : row.template === "guess-the-player" ? await buildGuess(row, snap, recent, (guessDone ?? 0) + 1)
-        : row.template === "perfect-season" ? await buildPerfect(row, (perfectDone ?? 0) + 1)
-        : { fail: `Unknown template ${row.template}` };
+      const one = async (template: PostTemplate): Promise<Built | BuildFail> =>
+        template === "take" ? buildTake(row, snap, forecasts, recent)
+        : template === "list" ? await buildList(row, snap, forecasts, recent, now)
+        : template === "trade" ? buildTrade(row, snap, forecasts, recent, now, picks, packageValue)
+        : template === "fleece-or-fair" ? buildFleece(row, snap, forecasts, recent, now, picks, await episode(template))
+        : template === "blind-rank" ? buildBlindRank(row, snap, recent)
+        : template === "random-week-bracket" ? buildBracket(row, snap)
+        : template === "guess-the-player" ? await buildGuess(row, snap, recent, await episode(template))
+        : template === "perfect-season" ? await buildPerfect(row, await episode(template))
+        : videoBuilder(template) ? await buildVideo(row, template, snap, recent, await extraFor(), await episode(template))
+        : { fail: `Unknown template ${template}` };
+      built = moment ?? await one(row.template);
+      // A TikTok that can't be made today is swapped for one that can; the first reason is kept for the admin page.
+      if ("fail" in built && row.platform === "tiktok") {
+        const why = built.fail;
+        for (const alt of VIDEO_BACKUPS.filter((t) => t !== row.template)) {
+          const b = await one(alt).catch((e) => ({ fail: String(e) }));
+          if (!("fail" in b)) { built = { ...b, swap: `Swapped from ${row.template}: ${why}` }; break; }
+        }
+      }
     } catch (e) {
       built = { fail: `Couldn't build it: ${e instanceof Error ? e.message : String(e)}` };
     }
@@ -544,7 +635,7 @@ export async function writeDue(now = Date.now(), max = 4) {
     }
     await conn.from("post_queue").update({
       status: "ready", template: built.template, data: merge(built.template, built.data, w.out), facts: built.facts,
-      caption: String(w.out["caption"] ?? ""), checks: { writer: w.writer, attempts: w.attempts, passed: true, at: nowIso(), ...(w.writer === "no-ai" && w.note ? { why: w.note } : {}) }, error: null, updated_at: nowIso(),
+      caption: String(w.out["caption"] ?? ""), checks: { writer: w.writer, attempts: w.attempts, passed: true, at: nowIso(), ...(w.writer === "no-ai" && w.note ? { why: w.note } : {}), ...(built.swap ? { swap: built.swap } : {}) }, error: null, updated_at: nowIso(),
     }).eq("id", row.id).eq("status", "planned");
     written++;
   }

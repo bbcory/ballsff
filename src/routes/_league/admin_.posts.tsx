@@ -18,6 +18,9 @@ export const Route = createFileRoute("/_league/admin_/posts")({
 const TEMPLATE: Record<string, string> = {
   take: "Hot take", list: "List", trade: "Trade verdict", moment: "Big moment",
   "fleece-or-fair": "Fleece or Fair", "blind-rank": "Blind Rank", "random-week-bracket": "Random Week Bracket",
+  "guess-the-player": "Guess the Player", "perfect-season": "Perfect Season", "birthday-picks": "Birthday Picks", "stat-shock": "Stat Shock",
+  "sim-10000": "Simmed 10,000 Times", "perfect-lineup": "Perfect Lineup", "stat-by-stat": "Stat by Stat", "points-replay": "Points Replay",
+  "would-you-rather": "Would You Rather", "power-12": "Power List", "go-nuclear": "About to Go Nuclear", "odd-one-out": "Odd One Out",
 };
 const STATUS: Record<string, { label: string; tone: string }> = {
   planned: { label: "Planned", tone: "text-muted-foreground" },

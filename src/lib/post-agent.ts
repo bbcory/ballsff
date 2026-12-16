@@ -15,7 +15,8 @@ export type PostFormat = "image" | "video";
 
 /** X still templates (social/stills/<id>/index.html) and TikTok video templates (social/templates/<id>/). */
 export type StillTemplate = "take" | "list" | "trade" | "moment";
-export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket" | "guess-the-player" | "perfect-season";
+export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket" | "guess-the-player" | "perfect-season"
+  | "birthday-picks" | "stat-shock" | "sim-10000" | "perfect-lineup" | "stat-by-stat" | "points-replay" | "would-you-rather" | "power-12" | "go-nuclear" | "odd-one-out";
 export type PostTemplate = StillTemplate | VideoTemplate;
 
 /** The NFL list topic for each weekday (0 = Sunday), following the fantasy week. Kinds are content-picks GraphicTemplates. */
@@ -41,25 +42,38 @@ export interface PlannedPost {
 }
 
 /**
+ * The TikTok rotation by weekday (Sun = 0): [late morning, afternoon, evening]. Fits the NFL week:
+ * Monday replays Sunday, Tuesday recaps the week, Thursday previews TNF, Sunday morning is pre-kickoff.
+ * Any of them that can't be made on the day (offseason, thin week) is swapped for a backup when written.
+ */
+export const TIKTOK_WEEK: Record<number, [VideoTemplate, VideoTemplate, VideoTemplate]> = {
+  0: ["go-nuclear", "would-you-rather", "perfect-season"],
+  1: ["points-replay", "fleece-or-fair", "stat-shock"],
+  2: ["perfect-lineup", "would-you-rather", "power-12"],
+  3: ["guess-the-player", "fleece-or-fair", "perfect-season"],
+  4: ["stat-by-stat", "odd-one-out", "sim-10000"],
+  5: ["blind-rank", "fleece-or-fair", "random-week-bracket"],
+  6: ["birthday-picks", "stat-shock", "guess-the-player"],
+};
+
+/**
  * One day's posts: 4 on X, 3 on TikTok. X: morning list, lunch take, afternoon trade, evening take
- * (the evening take gives way to a Big Moment when one happens). TikTok: one of each video format;
- * Sunday's afternoon TikTok moves to the evening (games own 1–7 PM).
+ * (the evening take gives way to a Big Moment when one happens). TikTok: TIKTOK_WEEK; Sunday's
+ * afternoon TikTok moves to the evening (games own 1–7 PM).
  */
 export function planDay(day: string): PlannedPost[] {
   const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
   const list = LIST_TOPIC[dow]!;
   const sunday = dow === 0;
-  const guessDay = Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000) % 2 === 1;
+  const [a, b, c] = TIKTOK_WEEK[dow]!;
   return [
     { slot: 1, platform: "x", format: "image", template: "list", kind: list.kind, time: sunday ? "09:46" : "09:12" },
     { slot: 2, platform: "x", format: "image", template: "take", kind: "take", time: sunday ? "11:38" : "12:24" },
     { slot: 3, platform: "x", format: "image", template: "trade", kind: "trade", time: sunday ? "16:44" : "16:38" },
     { slot: 4, platform: "x", format: "image", template: "take", kind: "take", time: "20:14" },
-    // The late-morning TikTok takes turns: Blind Rank one day, Guess the Player the next.
-    { slot: 11, platform: "tiktok", format: "video", ...(guessDay ? { template: "guess-the-player" as const, kind: "guess-the-player" } : { template: "blind-rank" as const, kind: "blind-rank" }), time: sunday ? "10:52" : "11:46" },
-    { slot: 12, platform: "tiktok", format: "video", template: "fleece-or-fair", kind: "fleece-or-fair", time: sunday ? "19:42" : "16:12" },
-    // The evening TikTok takes turns too: Random Week Bracket, then Perfect Season (the in-app 17-0 game).
-    { slot: 13, platform: "tiktok", format: "video", ...(guessDay ? { template: "perfect-season" as const, kind: "perfect-season" } : { template: "random-week-bracket" as const, kind: "random-week-bracket" }), time: sunday ? "21:18" : "20:36" },
+    { slot: 11, platform: "tiktok", format: "video", template: a, kind: a, time: sunday ? "10:52" : "11:46" },
+    { slot: 12, platform: "tiktok", format: "video", template: b, kind: b, time: sunday ? "19:42" : "16:12" },
+    { slot: 13, platform: "tiktok", format: "video", template: c, kind: c, time: sunday ? "21:18" : "20:36" },
   ];
 }
 
@@ -174,6 +188,16 @@ export const LIMITS: Record<PostTemplate, TextLimits> = {
   "random-week-bracket": { caption: 300 },
   "guess-the-player": { caption: 300 },
   "perfect-season": { caption: 300 },
+  "birthday-picks": { caption: 300 },
+  "stat-shock": { punch: 40, caption: 300 },
+  "sim-10000": { caption: 300 },
+  "perfect-lineup": { caption: 300 },
+  "stat-by-stat": { caption: 300 },
+  "points-replay": { caption: 300 },
+  "would-you-rather": { caption: 300 },
+  "power-12": { caption: 300 },
+  "go-nuclear": { caption: 300 },
+  "odd-one-out": { caption: 300 },
 };
 
 /**

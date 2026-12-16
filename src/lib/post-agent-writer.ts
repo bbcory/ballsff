@@ -179,9 +179,111 @@ function perfect(f: Facts, p: Pick) {
   };
 }
 
+/* ----------------------------------------------------- TikTok batch 2 (tiktok-templates-2) */
+
+const cap = (t: PostTemplate, text: string) => fit(text, LIMITS[t]["caption"]!);
+const tail = (p: Pick, xs: readonly string[]) => `${p(xs)} ${TT}`;
+
+function birthdayPicks(f: Facts, p: Pick) {
+  const best = obj(f["best"]), worst = obj(f["worst"]);
+  const what = f["mode"] === "digit" ? "phone's last digit" : f["mode"] === "month" ? "birth month" : "birthday";
+  const nba = f["league"] === "NBA";
+  const pos = nba ? "NBA starter" : String(f["position"] ?? "player");
+  return {
+    caption: cap("birthday-picks", `Your ${what} picks your ${pos}. Best draw: ${best["name"]}. Worst: ${worst["name"]}. ${p(["What did you get?", "Drop your number and who you got.", `Comment your ${what}.`])} ${nba ? "#fantasybasketball #nba #bbsports" : TT}`),
+  };
+}
+
+const SHOCK_PUNCH: Record<string, readonly string[]> = {
+  "player-vs-room": ["One guy. Two whole rooms.", "Read that again.", "Two rooms. Still not close."],
+  "backup-beats-star": ["The backup ate.", "Check the waiver wire.", "Star in name only lately."],
+  "late-vs-early": ["Different player now.", "Late-season glow up.", "Who flipped the switch?"],
+  "te-vs-room": ["The TE is the WR1.", "Whole room. Outscored.", "Tight end did it alone."],
+};
+
+function statShock(f: Facts, p: Pick) {
+  const kind = String(f["kind"] ?? "");
+  const who = String(f["player"] ?? f["backup"] ?? "");
+  const lead = kind === "backup-beats-star" ? `${f["backup"]} outscored ${f["star"]} over the last 4 weeks.`
+    : kind === "late-vs-early" ? `${who}'s last 3 games beat his whole start to the season.`
+    : kind === "te-vs-room" ? `${who} outscored his own team's entire WR room.`
+    : `${who} outscored two entire position rooms by himself.`;
+  return {
+    punch: fit(p(SHOCK_PUNCH[kind] ?? ["Not a typo."]), LIMITS["stat-shock"]["punch"]!),
+    caption: cap("stat-shock", `${lead} ${tail(p, ["Explain this one.", "Somebody explain this.", "How is this real?"])}`),
+  };
+}
+
+function sim10000(f: Facts, p: Pick) {
+  const away = String(f["away"] ?? ""), home = String(f["home"] ?? "");
+  const aw = num(f["awayWinPct"]) ?? 0, hw = num(f["homeWinPct"]) ?? 0;
+  const fav = hw >= aw ? home : away, favPct = Math.max(aw, hw);
+  const star = obj(arr(f["players"])[0]);
+  return {
+    caption: cap("sim-10000", `We played ${away} at ${home} 10,000 times. The ${fav} won ${favPct}% of them.${star["name"] ? ` ${star["name"]} led the way.` : ""} ${tail(p, ["Does the sim have it right?", "Agree or nah?", "Who wins the real one?"])}`),
+  };
+}
+
+function perfectLineup(f: Facts, p: Pick) {
+  const w = num(f["week"]), beaters = arr(f["beaters"]).map((b) => String(b["name"] ?? "")).filter(Boolean);
+  const best = num(f["bestTotal"]), worst = num(f["worstTotal"]);
+  return {
+    caption: cap("perfect-lineup", `Week ${w}'s perfect lineup scored ${best}. The worst lineup of projected starters scored ${worst}. ${beaters.join(" and ")} beat that whole lineup ${beaters.length > 1 ? "together" : "alone"}. ${tail(p, ["How close was yours?", "Did you start any of them?", "Post your score."])}`),
+  };
+}
+
+function statByStat(f: Facts, p: Pick) {
+  const a = obj(f["playerA"]), b = obj(f["playerB"]);
+  const blind = f["kind"] === "blind";
+  return {
+    caption: cap("stat-by-stat", blind
+      ? `Two players, line by line, names hidden. ${tail(p, ["Who would you take before the reveal?", "Pick A or B before the end.", "Guess them both?"])}`
+      : `${a["name"]} vs ${b["name"]}, stat by stat. ${tail(p, ["Who are you taking?", "Is it closer than you thought?", "Pick one."])}`),
+  };
+}
+
+function pointsReplay(f: Facts, p: Pick) {
+  return {
+    caption: cap("points-replay", `${f["player"]}'s Week ${f["week"]} rebuilt touch by touch. ${f["points"]} PPR points against ${f["opponent"]}. ${tail(p, ["Did you start him?", "Where were you when this happened?", "Best game of the week?"])}`),
+  };
+}
+
+function wouldYouRather(f: Facts, p: Pick) {
+  const dyn = f["format"] === "dynasty";
+  return {
+    caption: cap("would-you-rather", `Would you rather, ${dyn ? "dynasty" : "rest of season"} edition. You get 3 seconds a round. ${tail(p, ["Count your right answers.", "How many did you get?", "Which one got you?"])}`),
+  };
+}
+
+function power12(f: Facts, p: Pick) {
+  const riser = obj(f["riser"]), faller = obj(f["faller"]);
+  const top = obj(arr(f["top10"])[0]);
+  const what = f["kind"] === "defense" ? "easiest defenses to score on" : "best fantasy offenses";
+  return {
+    caption: cap("power-12", `The ${what}, last 3 weeks. ${top["team"]} on top. ${riser["team"]} climbed the most, ${faller["team"]} fell the hardest. ${tail(p, ["Who's too high?", "Who did we miss?", "Agree with number 1?"])}`),
+  };
+}
+
+function goNuclear(f: Facts, p: Pick) {
+  const ps = arr(f["players"]);
+  const one = obj(ps.find((x) => x["rank"] === 1) ?? ps.at(-1));
+  return {
+    caption: cap("go-nuclear", `5 mid-tier players set up for a big Week ${f["week"]}. Number 1: ${one["name"]}. ${tail(p, ["Who's your sleeper?", "Who are you starting?", "Who did we miss?"])}`),
+  };
+}
+
+function oddOneOut(f: Facts, p: Pick) {
+  const n = arr(f["rounds"]).length;
+  return {
+    caption: cap("odd-one-out", `${n} rounds. Four players, one doesn't belong. ${tail(p, ["How many did you get?", "Answer before the reveal.", "Comment your score."])}`),
+  };
+}
+
 const WRITERS: Record<PostTemplate, (f: Facts, p: Pick) => Record<string, unknown>> = {
   take, list, trade, moment,
   "fleece-or-fair": fleece, "blind-rank": blindRank, "random-week-bracket": bracket, "guess-the-player": guess, "perfect-season": perfect,
+  "birthday-picks": birthdayPicks, "stat-shock": statShock, "sim-10000": sim10000, "perfect-lineup": perfectLineup, "stat-by-stat": statByStat,
+  "points-replay": pointsReplay, "would-you-rather": wouldYouRather, "power-12": power12, "go-nuclear": goNuclear, "odd-one-out": oddOneOut,
 };
 
 /** Write a post without AI. Same output shape the AI writer returns for that template. */
