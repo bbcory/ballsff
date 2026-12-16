@@ -171,3 +171,49 @@ describe("Playoff Planner", () => {
     expect(playoffPlan(true, 12, [seat], AT).flags).toBeUndefined();
   });
 });
+
+import { injuryPosts, managerWatch, needsNudge, noteBullets, postDesk, ratingsReport, supportDesk, welcomeReport } from "../src/lib/agent-desks";
+
+describe("third batch desks", () => {
+  const now = Date.parse("2026-12-16T12:00:00Z");
+  it("Manager Watch flags managers with no lineup or move in 14 days, with a check-in", () => {
+    const r = managerWatch([
+      { league: "Dyn", leagueId: "L", team: "T1", manager: "Gage F", userId: "u1", lastLineup: "2026-11-20T00:00:00Z", lastMove: null, lastSeen: "2026-12-10T00:00:00Z" },
+      { league: "Dyn", leagueId: "L", team: "T2", manager: "Riley", userId: "u2", lastLineup: "2026-12-14T00:00:00Z", lastMove: null, lastSeen: null },
+    ], now);
+    expect(r.flags!.map((f) => f.title)).toEqual(["Gage F (T1) has gone quiet"]);
+    expect(r.packs![0]!.text).toContain("Hey Gage, just checking in on T1");
+    expect(r.packs![0]!.text).not.toMatch(/take ?over|replace/i);
+  });
+  it("Post Desk lists today's posts waiting for approval", () => {
+    const r = postDesk({ skipped: 400, waiting: [{ platform: "x", at: "2026-12-16T17:00:00Z", title: "Waiver adds" }], approved: 1, failed: 0 }, "2026-12-16T12:00:00Z");
+    expect(r.line).toBe("1 post waiting for approval today");
+    expect(r.stats!.find((s) => s.label === "Cleared")!.value).toBe("400");
+    expect(r.packs![0]!.text).toContain("12:00 PM X: Waiver adds");
+  });
+  it("Welcome Agent nudges once, only a day in with no league", () => {
+    const m = { userId: "u", name: "New", joinedAt: "2026-12-14T00:00:00Z", leagues: 0, packs: 1, nudged: false };
+    expect(needsNudge(m, now)).toBe(true);
+    expect(needsNudge({ ...m, nudged: true }, now)).toBe(false);
+    expect(needsNudge({ ...m, joinedAt: "2026-12-16T06:00:00Z" }, now)).toBe(false);
+    expect(welcomeReport([m], 1, now).line).toBe("1 new member this week, 1 active, 1 nudged today");
+  });
+  it("Ratings Asker reports the App Store count against the goal and flags new ratings", () => {
+    const r = ratingsReport({ count: 4, avg: 5 }, 2, 3, "2026-12-16T12:00:00Z");
+    expect(r.line).toBe("4 App Store ratings (5.0 average), 2 new; goal 25");
+    expect(r.flags![0]!.title).toBe("2 new App Store ratings");
+  });
+  it("What's New lines skip anything a published note already has", () => {
+    expect(noteBullets(["A | /a", "B", "C"], [["A | /x"], ["c"]])).toEqual(["B"]);
+  });
+  it("Support Desk drafts a reply per open request, oldest first", () => {
+    const r = supportDesk([{ id: "1", kind: "locked_out", message: "can't sign in", contact: "a@b.c", username: "joe", at: "2026-11-14T00:00:00Z" }], 2, now);
+    expect(r.line).toBe("1 open request, oldest 32 days");
+    expect(r.packs![0]!.text).toContain("Forgot password");
+  });
+  it("Injury Desk writes posts only for players 50%+ rostered", () => {
+    const r = injuryPosts([{ name: "Kenneth Walker", pos: "RB", team: "SEA", status: "Out", headline: "", rostered: 95, next: "Zach Charbonnet" }, { name: "Deep", pos: "WR", team: "NYJ", status: "Out", headline: "", rostered: 10, next: null }], "2026-12-16T12:00:00Z");
+    expect(r.packs!.map((p) => p.title)).toEqual(["Kenneth Walker Out"]);
+    expect(r.packs![0]!.text).toContain("Next man up: Zach Charbonnet");
+  });
+});

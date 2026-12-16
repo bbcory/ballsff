@@ -39,3 +39,16 @@ jobs:
           curl -sS -m 20 -X POST "$HQ_URL/api/public/hooks/release-report" \
             -H "Content-Type: application/json" -H "x-job-token: $HQ_JOB_TOKEN" \
             -d "{\"sha\":\"$GITHUB_SHA\",\"ci\":\"$CI_RESULT\"}" || echo "Could not reach the app; the push itself is unaffected."
+      # Jump In Tester (Agent HQ): plays a batch of bot downs and reports the balance numbers. Main only,
+      # and only once the two repository secrets exist.
+      - name: Report Jump In balance to the Agent HQ
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          HQ_URL: ${{ secrets.HQ_URL }}
+          HQ_JOB_TOKEN: ${{ secrets.HQ_JOB_TOKEN }}
+        run: |
+          if [ -z "$HQ_URL" ] || [ -z "$HQ_JOB_TOKEN" ]; then echo "Agent HQ secrets are not set; nothing sent."; exit 0; fi
+          REPORT=$(bun scripts/jump-balance/run.ts) || { echo "Balance run failed"; exit 0; }
+          curl -sS -m 20 -X POST "$HQ_URL/api/public/hooks/agent-report" \
+            -H "Content-Type: application/json" -H "x-job-token: $HQ_JOB_TOKEN" \
+            -d "{\"agent\":\"balance\",\"report\":$REPORT}" || echo "Could not reach the app; the push itself is unaffected."

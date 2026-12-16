@@ -5,6 +5,11 @@ import { Check, Eye, Users, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { APP_NAME } from "@/lib/app-config";
+import { maybeAskRating } from "@/lib/rate-prompt";
+
+/** Once per page load: a trivia win is a good moment to ask for an App Store rating (rate-prompt.ts decides if it may). */
+let askedThisLoad = false;
+const askAfterWin = () => { if (!askedThisLoad) { askedThisLoad = true; maybeAskRating("trivia_win"); } };
 import { useAuth } from "@/lib/auth";
 import { answerTriviaFn, joinTriviaFn, triviaStateQuery } from "@/lib/trivia-show.functions";
 import { TRIVIA, fmtPoints, payFor, phaseAt, type TriviaPhase } from "@/lib/trivia-show";
@@ -146,6 +151,7 @@ function TriviaScreen() {
   if (phase.state === "done") {
     const res = data.result;
     const won = data.me.got >= data.rounds;
+    if (won && data.me.joined) askAfterWin();
     const earned = res ? payFor(data.me.got, res, data.rounds) : 0;
     return (
       <GamesShell title="Trivia">

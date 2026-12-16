@@ -430,3 +430,158 @@ export function playoffPlan(enabled: boolean, week: number, leagues: PlayoffSeat
     packs: started.length ? [{ key: `plan:${week}`, title: "Playoff Leagues so far", text: started.map((l) => `${l.name}: ${l.joined} of ${l.members} joined${l.draft ? `, draft ${l.draft}` : ""}`).join("\n") }] : [],
   };
 }
+
+/* ------------------------------------------------------------------ Jump In Tester */
+
+/** The balance ranges Jump In is held to (same as src/lib/rebuild/play/play.test.ts, plus yards a carry). */
+export const BALANCE_RANGES = { cmp: [0.5, 0.75], ypa: [5.5, 13], int: [0, 0.06], sack: [0.01, 0.12], ypc: [3, 7.5] } as const;
+
+/** Jump In Tester: a batch of bot downs measured against the balance ranges. */
+export function balanceReport(n: { cmp: number; ypa: number; int: number; sack: number; ypc: number; downs: number }, at: string): AgentReport {
+  const label: Record<keyof typeof BALANCE_RANGES, string> = { cmp: "Completion rate", ypa: "Yards a throw", int: "Interception rate", sack: "Sack rate", ypc: "Yards a carry" };
+  const pct = (k: string, v: number) => (k === "cmp" || k === "int" || k === "sack" ? `${Math.round(v * 1000) / 10}%` : (Math.round(v * 10) / 10).toFixed(1));
+  const off = (Object.keys(BALANCE_RANGES) as Array<keyof typeof BALANCE_RANGES>).filter((k) => n[k] < BALANCE_RANGES[k][0] || n[k] > BALANCE_RANGES[k][1]);
+  return {
+    at,
+    line: off.length ? `${off.map((k) => label[k]).join(", ")} out of range` : `${n.downs} bot downs: every number in range`,
+    stats: [{ label: "Completions", value: pct("cmp", n.cmp) }, { label: "Yards a throw", value: pct("ypa", n.ypa) }, { label: "Yards a carry", value: pct("ypc", n.ypc) }],
+    flags: off.map((k) => ({ key: `range:${k}:${at.slice(0, 10)}`, title: `Jump In: ${label[k].toLowerCase()} drifted`, body: `${pct(k, n[k])} against a range of ${pct(k, BALANCE_RANGES[k][0])} to ${pct(k, BALANCE_RANGES[k][1])}.` })),
+  };
+}
+
+/* ------------------------------------------------------------------ Manager Watch */
+
+export interface ManagerSeen { league: string; leagueId: string; team: string; manager: string; userId: string; lastLineup: string | null; lastMove: string | null; lastSeen: string | null }
+
+const daysAgo = (iso: string | null, now: number) => (iso ? Math.floor((now - Date.parse(iso)) / 86_400_000) : null);
+
+/**
+ * Manager Watch: managers in your leagues who haven't set a lineup or made a move in `days` days. Each gets a
+ * friendly check-in to send (no takeover talk). Keys stay the same while the manager stays quiet, so "Mark
+ * handled" holds until he is active again.
+ */
+export function managerWatch(rows: ManagerSeen[], now: number, days = 14): AgentReport {
+  const quiet = rows.filter((r) => {
+    const l = daysAgo(r.lastLineup, now), m = daysAgo(r.lastMove, now);
+    return (l === null || l >= days) && (m === null || m >= days);
+  }).sort((a, b) => (daysAgo(a.lastSeen, now) ?? 999) - (daysAgo(b.lastSeen, now) ?? 999));
+  const seen = (r: ManagerSeen) => { const d = daysAgo(r.lastSeen, now); return d === null ? "hasn't opened the app" : d === 0 ? "opened the app today" : `last opened the app ${d} day${d === 1 ? "" : "s"} ago`; };
+  const at = new Date(now).toISOString();
+  return {
+    at,
+    line: quiet.length ? `${plural(quiet.length, "manager")} quiet for ${days}+ days` : `Every manager in your leagues is active`,
+    stats: [{ label: "Managers", value: String(rows.length) }, { label: "Quiet", value: String(quiet.length) }],
+    flags: quiet.slice(0, 6).map((r) => ({ key: `quiet:${r.leagueId}:${r.userId}:${r.lastLineup ?? "never"}:${r.lastMove ?? "never"}`, title: `${r.manager} (${r.team}) has gone quiet`, body: `${r.league}: no lineup set or move in ${days}+ days; ${seen(r)}.` })),
+    packs: quiet.slice(0, 6).map((r) => ({
+      key: `checkin:${r.leagueId}:${r.userId}`,
+      title: `Check in with ${r.manager}`,
+      text: `Hey ${r.manager.split(" ")[0]}, just checking in on ${r.team} in ${r.league}. Lineups lock Sunday, so make sure yours is set. Anything I can help with?`,
+    })),
+  };
+}
+
+/* ------------------------------------------------------------------ Post Desk */
+
+export interface PostDeskInput { skipped: number; waiting: Array<{ platform: string; at: string; title: string }>; approved: number; failed: number }
+
+/** Post Desk: what it cleared, and what's waiting for your approval today. */
+export function postDesk(input: PostDeskInput, at: string): AgentReport {
+  const by = new Map<string, number>();
+  for (const w of input.waiting) by.set(w.platform, (by.get(w.platform) ?? 0) + 1);
+  const name = (p: string) => (p === "x" ? "X" : p === "tiktok" ? "TikTok" : p);
+  const text = [
+    `Today's posts waiting for your approval (${input.waiting.length}):`,
+    ...input.waiting.slice(0, 15).map((w) => `- ${new Date(w.at).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ${name(w.platform)}: ${w.title}`),
+    "",
+    `Already approved: ${input.approved}.`,
+  ].join("\n");
+  return {
+    at,
+    line: input.waiting.length ? `${plural(input.waiting.length, "post")} waiting for approval today` : input.approved ? `${plural(input.approved, "post")} approved for today` : "Nothing planned today",
+    stats: [{ label: "Waiting", value: String(input.waiting.length) }, { label: "Approved", value: String(input.approved) }, { label: "Cleared", value: String(input.skipped) }],
+    flags: input.waiting.length ? [{ key: `waiting:${at.slice(0, 10)}`, title: `${plural(input.waiting.length, "post")} waiting for you today`, body: [...by].map(([p, n]) => `${n} on ${name(p)}`).join(", ") + ". Approve them on the content calendar.", link: { label: "Content calendar", to: "/admin/creator" } }] : [],
+    packs: input.waiting.length ? [{ key: `today:${at.slice(0, 10)}`, title: "Today's posts", text, link: { label: "Content calendar", to: "/admin/creator" } }] : [],
+  };
+}
+
+/* ------------------------------------------------------------------ Welcome Agent */
+
+export interface NewMember { userId: string; name: string; joinedAt: string; leagues: number; packs: number; nudged: boolean }
+
+/** Who signs up a member as "stuck": a day in, still in no league. */
+export const needsNudge = (m: NewMember, now: number) => m.leagues === 0 && !m.nudged && now - Date.parse(m.joinedAt) > 86_400_000;
+
+/** Welcome Agent: the last week's new members, whether they joined a league and opened a pack. */
+export function welcomeReport(members: NewMember[], nudgedNow: number, now: number): AgentReport {
+  const stuck = members.filter((m) => m.leagues === 0 && now - Date.parse(m.joinedAt) > 86_400_000);
+  const active = members.filter((m) => m.leagues > 0 || m.packs > 0);
+  const text = members.length ? [`New members in the last 7 days (${members.length}):`, ...members.map((m) => `- ${m.name}: joined ${daysAgo(m.joinedAt, now) === 0 ? "today" : `${daysAgo(m.joinedAt, now)}d ago`}, ${plural(m.leagues, "league")}, ${plural(m.packs, "pack")} opened${m.nudged ? ", nudged" : ""}`)].join("\n") : "";
+  return {
+    at: new Date(now).toISOString(),
+    line: members.length ? `${plural(members.length, "new member")} this week, ${active.length} active${nudgedNow ? `, ${nudgedNow} nudged today` : ""}` : "No new members this week",
+    stats: [{ label: "New this week", value: String(members.length) }, { label: "Active", value: String(active.length) }, { label: "In no league", value: String(stuck.length) }],
+    packs: text ? [{ key: `new:${new Date(now).toISOString().slice(0, 10)}`, title: "New members", text }] : [],
+  };
+}
+
+/* ------------------------------------------------------------------ Ratings Asker */
+
+/** Ratings Asker: the App Store rating count it is working on, and how many members it asked. */
+export function ratingsReport(store: { count: number; avg: number } | null, prev: number | null, asked: number, at: string): AgentReport {
+  const gained = store && prev !== null ? store.count - prev : 0;
+  return {
+    at,
+    line: store ? `${plural(store.count, "App Store rating")}${store.count ? ` (${store.avg.toFixed(1)} average)` : ""}${gained > 0 ? `, ${gained} new` : ""}; goal 25` : "Couldn't read the App Store count",
+    stats: [{ label: "Ratings", value: store ? String(store.count) : "?" }, { label: "Goal", value: "25" }, { label: "Asked, 7 days", value: String(asked) }],
+    flags: gained > 0 ? [{ key: `new:${store!.count}`, title: `${plural(gained, "new App Store rating")}`, body: `Now ${store!.count}, averaging ${store!.avg.toFixed(1)}.` }] : [],
+  };
+}
+
+/* ------------------------------------------------------------------ What's New Writer (Patch Notes) */
+
+/** The highlights waiting for a note that no published note already carries (same text before any "| link"). */
+export function noteBullets(highlights: string[], published: string[][], n = 8): string[] {
+  const key = (s: string) => s.split("|")[0]!.trim().toLowerCase();
+  const done = new Set(published.flat().map(key));
+  return highlights.filter((h) => !done.has(key(h))).slice(0, n);
+}
+
+/* ------------------------------------------------------------------ Support Desk (Feedback Desk) */
+
+export interface SupportItem { id: string; kind: string; message: string; contact: string | null; username: string | null; at: string }
+
+/** Feedback Desk: open support requests with a reply drafted for each, oldest first. Nothing is sent. */
+export function supportDesk(items: SupportItem[], feedbackNew: number, now: number): AgentReport {
+  const reply = (s: SupportItem) => {
+    const hi = `Hi${s.username ? ` ${s.username}` : ""}, thanks for reaching out about BB Sports.`;
+    if (/lock|sign|log ?in|password/i.test(s.kind + " " + s.message)) return `${hi} To get back in, open the app, tap Sign in, then "Forgot password" and use the email on your account; the link signs you in. If that email is gone, reply with the username you use and I'll sort it out.`;
+    if (/bug|crash|broken|error|load/i.test(s.kind + " " + s.message)) return `${hi} Sorry about that. Which screen was it on, and are you on the iPhone app or the website? A screenshot helps a lot. I'm on it.`;
+    return `${hi} Got your message and I'm looking into it. I'll get back to you soon.`;
+  };
+  const sorted = [...items].sort((a, b) => a.at.localeCompare(b.at));
+  return {
+    at: new Date(now).toISOString(),
+    line: sorted.length ? `${plural(sorted.length, "open request")}, oldest ${daysAgo(sorted[0]!.at, now)} days` : "No open support requests",
+    stats: [{ label: "Open requests", value: String(sorted.length) }, { label: "New feedback", value: String(feedbackNew) }],
+    packs: sorted.slice(0, 5).map((s) => ({ key: `reply:${s.id}`, title: `Reply: ${s.kind || "request"}${s.username ? ` (${s.username})` : ""}`, text: `To: ${s.contact ?? "no contact given"}\nTheir message: ${s.message.slice(0, 300)}\n\nReply:\n${reply(s)}`, link: { label: "Support", to: "/admin/feedback" } })),
+  };
+}
+
+/* ------------------------------------------------------------------ Injury Desk: game-day posts */
+
+export interface InjuryNews { name: string; pos: string; team: string; status: string; headline: string; rostered: number; next: string | null }
+
+/** Injury Desk: a ready X post for each fantasy-relevant player ruled out (50%+ rostered), with who to grab next. */
+export function injuryPosts(news: InjuryNews[], at: string): AgentReport {
+  const big = news.filter((n) => n.rostered >= 50).sort((a, b) => b.rostered - a.rostered).slice(0, 6);
+  return {
+    at,
+    line: big.length ? `${plural(big.length, "post")} ready on players ruled out` : "No fantasy starter ruled out in the last few hours",
+    stats: [{ label: "Ready posts", value: String(big.length) }],
+    packs: big.map((n) => ({
+      key: `out:${n.name}:${n.status}:${at.slice(0, 10)}`,
+      title: `${n.name} ${n.status}`,
+      text: `${n.name} (${n.pos}, ${n.team}) is ${n.status.toLowerCase() === "ir" ? "headed to IR" : "OUT"}.${n.next ? `\n\nNext man up: ${n.next}. Grab him if he's on your wire.` : ""}\n\nInjury reads and who to start: bbsports.app/status`,
+    })),
+  };
+}

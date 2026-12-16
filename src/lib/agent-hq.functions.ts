@@ -88,3 +88,16 @@ export const setHqSharing = createServerFn({ method: "POST" })
   });
 
 export const agentHqQuery = queryOptions({ queryKey: ["admin", "hq"], queryFn: () => getAgentHq(), staleTime: 20_000 });
+
+/**
+ * The Ratings Asker's count: a member was shown the rating prompt. Signed in only; stores a time, never who.
+ * Limited to a few calls a day per account so it can't be used to inflate the count.
+ */
+export const noteRatingAskFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { takeRate } = await import("./rate-limit.server");
+    if (!(await takeRate(`rate-ask:${context.userId}`, 86_400, 3))) return { ok: false };
+    await (await import("./agent-desks.server")).noteRatingAsk();
+    return { ok: true };
+  });

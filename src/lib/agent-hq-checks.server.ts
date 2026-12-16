@@ -196,9 +196,9 @@ export async function nightlyContentNudge(now = Date.now()): Promise<number> {
     if (!done.has(r.status ?? "") && r.post_at && r.post_at >= new Date(now).toISOString() && r.post_at < weekAhead) e.next7 += 1;
   }
   const out = contentNudge({ lastNoteAt: (note as { published_at?: string } | null)?.published_at ?? null, platforms: [...by.values()].filter((p) => p.platform !== "other").sort((a, b) => a.platform.localeCompare(b.platform)) }, now);
-  await writeSetting("agent_report:notes", out.notes);
+  // Patch Notes' own report now comes from the What's New Writer desk (agent-desks.server runWhatsNewWriter).
   await writeSetting("agent_report:content", out.content);
-  return (out.notes.flags?.length ?? 0) + (out.content.flags?.length ?? 0);
+  return out.content.flags?.length ?? 0;
 }
 
 /** GitHub's report after a push to main (hook release-report). */

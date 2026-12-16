@@ -151,7 +151,7 @@ const JOBS_LINK: HqLink = { label: "Background jobs", to: "/admin/health", find:
 export const HQ_AGENTS: AgentDef[] = [
   { id: "gm", name: "The GM", what: "Holds every open flag in one place. Runs the health check that pushes you when a job fails, a job stops or live scores go stale.", links: [{ label: "Health", to: "/admin/health" }] },
   { id: "speed", name: "Speed Scout", what: "Reads the tap-to-numbers timings your fantasy screens send from real phones. Fantasy screens only.", links: [{ label: "Speed", to: "/admin/health", find: "Speed" }] },
-  { id: "cache", name: "Cache Warmer", what: "Builds the heavy stuff before anyone opens it: trade value boards, projections and the Lab's data (PFF, QB splits, prospects).", links: [JOBS_LINK] },
+  { id: "cache", name: "Cache Warmer", what: "Builds the heavy stuff before anyone opens it: trade value boards, projections and the Lab's data, and every fantasy screen right before Sunday, Thursday and Monday kickoffs.", links: [JOBS_LINK] },
   { id: "errors", name: "Error Watcher", what: "Counts the errors real phones hit, by screen, and sends the daily error push.", links: [{ label: "App errors", to: "/admin/health", find: "App errors" }] },
   { id: "stat", name: "Stat Checker", what: "Checks last week's team scores against ESPN every night, and carries ESPN trades, pickups and lineup changes into the linked league.", links: [{ label: "Scores vs ESPN", to: "/admin/health", find: "Scores vs ESPN" }] },
   { id: "race", name: "Race Auditor", what: "Checks every night that My Team and the Lab show the same projection, and watches projections and league records during the week.", links: [{ label: "My Team vs Lab", to: "/admin/health", find: "My Team vs Lab projections" }] },
@@ -159,12 +159,12 @@ export const HQ_AGENTS: AgentDef[] = [
   { id: "commish", name: "Commish Assistant", what: "Runs the league upkeep: draft clock, waivers, lineup reminders, weekly league work and the Tuesday switchover.", links: [{ label: "Week switchover", to: "/admin/health", find: "Football week switchover" }] },
   { id: "release", name: "Release Checker", what: "Reports tests, the type check and launch code size after each push to main.", pending: "Not connected yet. Needs the GitHub secrets HQ_URL and HQ_JOB_TOKEN.", links: [] },
   { id: "bug", name: "Bug Detective", what: "Packs up any of the day's errors (message, screen, device, stack, when it started) to paste into a Claude chat that can read the code. Free, and only when you tap it.", onCall: true, links: [{ label: "App errors", to: "/admin/health", find: "App errors" }] },
-  { id: "injury", name: "Injury Desk", what: "Pulls news and injury reports every minute. Your own calls are made on the Injury desk screen.", links: [{ label: "Injury desk", to: "/admin/injuries" }] },
+  { id: "injury", name: "Injury Desk", what: "Pulls news and injury reports every minute. On game days writes a ready X post for each fantasy starter ruled out, with who to grab next.", links: [{ label: "Injury desk", to: "/admin/injuries" }] },
   { id: "cards", name: "Card Desk", what: "Settles finished games every 5 minutes: card XP, Moment drops, predictions and BB Score slates.", links: [{ label: "Cards", to: "/admin/cards" }] },
   { id: "content", name: "Content Studio", what: "Keeps the content calendar planned, publishes approved X posts, sends the automatic Discord posts and turns big nights into Big moment drafts.", links: [{ label: "Creator Studio", to: "/admin/creator" }] },
-  { id: "feedback", name: "Feedback Desk", what: "Counts the feedback and locked-out requests waiting on you.", links: [{ label: "Feedback", to: "/admin/feedback" }] },
+  { id: "feedback", name: "Feedback Desk", what: "Counts the feedback and support requests waiting on you, and drafts a reply for each open request for you to send.", links: [{ label: "Feedback", to: "/admin/feedback" }] },
   { id: "janitor", name: "Data Janitor", what: "Runs the nightly cleanup and clears old job logs.", links: [JOBS_LINK] },
-  { id: "notes", name: "Patch Notes", what: "Tracks when you last posted a What's New note and nudges after three weeks without one.", links: [{ label: "What's New", to: "/admin/whats-new" }] },
+  { id: "notes", name: "Patch Notes", what: "Every week writes a What's New draft from the newest features no note has covered, for you to read and publish.", links: [{ label: "What's New", to: "/admin/whats-new" }] },
   { id: "sec", name: "Security", what: "Sweeps each night for new admin or creator grants and rate-limit spikes. Counts only.", pending: "First sweep runs in the nightly cleanup.", links: [] },
   { id: "audit", name: "League Auditor", what: "Checks each night that every football league's standings add up: no finished game missing a score, old weeks locked, no team booked twice, no player on two rosters.", pending: "First check runs in the nightly cleanup.", links: [{ label: "Leagues", to: "/admin/leagues" }] },
   { id: "economy", name: "Card Economist", what: "Watches the BB Points paid out, big single-account days, balances below zero, numbered cards past their print run and pulls against the shown odds.", pending: "First check runs in the nightly cleanup.", links: [{ label: "Cards", to: "/admin/cards" }] },
@@ -182,7 +182,7 @@ export const HQ_AGENTS: AgentDef[] = [
   { id: "recap", name: "Recap Writer", what: "Writes a league's weekly recap from the app's own numbers, ready to post. Free: no AI call.", pending: "First recap comes with Tuesday's weekly run.", links: [] },
   { id: "projgrade", name: "Projection Grader", what: "Every Tuesday grades last week's projections against what happened, by position, next to Sleeper's, and says where the model won and lost.", pending: "First grade comes with Tuesday's weekly run.", links: [] },
   { id: "depth", name: "Depth Chart Keeper", what: "Every Tuesday rebuilds each NFL team's depth chart from the last weeks' snaps and touches, and flags new starters.", pending: "First chart comes with Tuesday's weekly run.", links: [] },
-  { id: "balance", name: "Jump In Tester", what: "Plays a batch of bot Jump In games every night and checks scoring, completions, sacks and picks stay in their ranges.", pending: "First batch runs in the nightly cleanup.", links: [{ label: "Rebuild", to: "/rebuild" }] },
+  { id: "balance", name: "Jump In Tester", what: "After each push to main, plays a batch of bot Jump In downs on GitHub and checks completions, yards, sacks and picks stay in their ranges.", pending: "Not connected yet. Needs the GitHub secrets HQ_URL and HQ_JOB_TOKEN.", links: [{ label: "Rebuild", to: "/rebuild" }] },
 ];
 
 export interface JobDef {

@@ -294,9 +294,247 @@ export async function runPlayoffPlanner(now = Date.now()): Promise<number> {
   return seats.length;
 }
 
+/* ------------------------------------------------------------------ Manager Watch */
+
+/** Football leagues the admin commissions, in season, except the ESPN-linked league (its lineups come from ESPN). */
+async function commishLeagues(): Promise<Array<{ id: string; name: string }>> {
+  const s = await db();
+  const ids = await adminIds();
+  if (!ids.length) return [];
+  const { data: mem } = await s.from("league_members").select("league_id, role").in("user_id", ids).eq("status", "active").in("role", ["commissioner", "commish", "co_commissioner"]);
+  const leagueIds = [...new Set(((mem ?? []) as Array<{ league_id: string }>).map((m) => m.league_id))];
+  if (!leagueIds.length) return [];
+  const { data: leagues } = await s.from("leagues").select("id, name, sport, status, league_format").in("id", leagueIds);
+  const espn = await (await import("./admin-trade-lab.server")).bigBallsLeagueId().catch(() => null);
+  return ((leagues ?? []) as Array<{ id: string; name: string; sport: string | null; status: string | null; league_format: string | null }>)
+    .filter((l) => (l.sport ?? "nfl") === "nfl" && l.status === "in_season" && l.league_format !== "playoff" && l.id !== espn)
+    .map((l) => ({ id: l.id, name: l.name }));
+}
+
+export async function runManagerWatch(now = Date.now()): Promise<number> {
+  const { managerWatch } = await import("./agent-desks");
+  const s = await db();
+  const admins = new Set(await adminIds());
+  const rows: import("./agent-desks").ManagerSeen[] = [];
+  for (const lg of await commishLeagues()) {
+    const since = new Date(now - 60 * DAY).toISOString();
+    const [teams, lineups, moves] = await Promise.all([
+      s.from("teams_v2").select("id, name, owner_user_id").eq("league_id", lg.id),
+      s.from("lineups").select("edited_by, edited_at").eq("league_id", lg.id).gte("edited_at", since).limit(1000),
+      s.from("league_transactions").select("created_by, created_at").eq("league_id", lg.id).gte("created_at", since).limit(1000),
+    ]);
+    const owners = ((teams.data ?? []) as Array<{ id: string; name: string; owner_user_id: string | null }>).filter((t) => t.owner_user_id && !admins.has(t.owner_user_id));
+    if (!owners.length) continue;
+    const latest = (list: Array<{ who: string | null; at: string | null }>, uid: string) => list.filter((x) => x.who === uid && x.at).map((x) => x.at!).sort().pop() ?? null;
+    const lu = ((lineups.data ?? []) as Array<{ edited_by: string | null; edited_at: string | null }>).map((x) => ({ who: x.edited_by, at: x.edited_at }));
+    const mv = ((moves.data ?? []) as Array<{ created_by: string | null; created_at: string | null }>).map((x) => ({ who: x.created_by, at: x.created_at }));
+    const { data: prof } = await s.from("profiles").select("user_id, display_name, username, last_seen_at").in("user_id", owners.map((o) => o.owner_user_id!));
+    const pBy = new Map(((prof ?? []) as Array<{ user_id: string; display_name: string | null; username: string | null; last_seen_at: string | null }>).map((p) => [p.user_id, p]));
+    for (const o of owners) {
+      const p = pBy.get(o.owner_user_id!);
+      rows.push({ league: lg.name, leagueId: lg.id, team: o.name, manager: p?.display_name || p?.username || "Manager", userId: o.owner_user_id!, lastLineup: latest(lu, o.owner_user_id!), lastMove: latest(mv, o.owner_user_id!), lastSeen: p?.last_seen_at ?? null });
+    }
+  }
+  const report = managerWatch(rows, now);
+  await saveReport("activity", report);
+  return report.flags?.length ?? 0;
+}
+
+/* ------------------------------------------------------------------ Orphan Manager */
+
+export async function runOrphanManager(now = Date.now()): Promise<number> {
+  const s = await db();
+  const actor = (await adminIds())[0];
+  const at = new Date(now).toISOString();
+  if (!actor) return 0;
+  const { data: leagues } = await s.from("leagues").select("id, name, league_format").eq("sport", "nfl").eq("status", "in_season").limit(100);
+  const lines: string[] = [];
+  let teams = 0, moved = 0;
+  for (const lg of ((leagues ?? []) as Array<{ id: string; name: string; league_format: string | null }>).filter((l) => l.league_format !== "playoff")) {
+    const { data: open } = await s.from("teams_v2").select("id").eq("league_id", lg.id).is("owner_user_id", null);
+    const ids = ((open ?? []) as Array<{ id: string }>).map((t) => t.id);
+    if (!ids.length) continue;
+    teams += ids.length;
+    const r = await (await import("./lineup-commish.server")).setBestLineups(lg.id, { teamIds: ids }, actor).catch((e: unknown) => ({ week: 0, results: [{ teamId: "", name: lg.name, changed: 0, gain: 0, error: e instanceof Error ? e.message : "failed" }] }));
+    for (const x of r.results) {
+      moved += x.changed;
+      lines.push(`${lg.name}, ${x.name}: ${x.error ? `not changed (${x.error})` : x.changed ? `${plural(x.changed, "spot")} changed, +${x.gain} projected` : "already the best lineup"}`);
+    }
+  }
+  await saveReport("orphan", {
+    at,
+    line: teams ? `${plural(teams, "open team")} checked, ${plural(moved, "lineup spot")} changed` : "No open teams in any in-season league",
+    stats: [{ label: "Open teams", value: String(teams) }, { label: "Spots changed", value: String(moved) }],
+    packs: lines.length ? [{ key: `run:${at.slice(0, 13)}`, title: "What it changed", text: lines.join("\n") }] : [],
+  });
+  return moved;
+}
+
+/* ------------------------------------------------------------------ Post Desk */
+
+export async function runPostDesk(now = Date.now()): Promise<number> {
+  const { postDesk } = await import("./agent-desks");
+  const s = await db();
+  const done = ["posted", "skipped", "failed"];
+  // Clear: planned posts whose time passed more than 6 hours ago without going out (never posted ones only).
+  const cut = new Date(now - 6 * HOUR).toISOString();
+  const stale: string[] = [];
+  for (let page = 0; page < 10; page += 1) {
+    const { data, error } = await s.from("content_calendar").select("id").lt("post_at", cut).is("posted_at", null).not("status", "in", `(${done.join(",")})`).order("post_at").range(page * 1000, page * 1000 + 999);
+    if (error) throw new Error(error.message);
+    stale.push(...((data ?? []) as Array<{ id: string }>).map((r) => r.id));
+    if ((data ?? []).length < 1000) break;
+  }
+  for (let i = 0; i < stale.length; i += 200) {
+    const { error } = await s.from("content_calendar").update({ status: "skipped", notes: "Skipped by Post Desk: its time passed without it going out", updated_at: new Date(now).toISOString() } as never).in("id", stale.slice(i, i + 200));
+    if (error) throw new Error(error.message);
+  }
+  // Today (Eastern): what waits for approval and what is already approved.
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(now));
+  const { data: today } = await s.from("content_calendar").select("platform, status, post_at, title, caption").eq("day", day).is("posted_at", null).limit(200);
+  const rows = (today ?? []) as Array<{ platform: string | null; status: string | null; post_at: string | null; title: string | null; caption: string | null }>;
+  const waiting = rows.filter((r) => (r.status === "ready" || r.status === "planned") && r.post_at && Date.parse(r.post_at) > now).map((r) => ({ platform: r.platform ?? "x", at: r.post_at!, title: (r.title || r.caption || "Post").split("\n")[0]!.slice(0, 80) })).sort((a, b) => a.at.localeCompare(b.at));
+  const approved = rows.filter((r) => r.status === "approved").length;
+  await saveReport("posts", postDesk({ skipped: stale.length, waiting, approved, failed: 0 }, new Date(now).toISOString()));
+  return stale.length;
+}
+
+/* ------------------------------------------------------------------ Welcome Agent */
+
+export async function runWelcomeAgent(now = Date.now()): Promise<number> {
+  const { welcomeReport, needsNudge } = await import("./agent-desks");
+  const s = await db();
+  const since = new Date(now - 7 * DAY).toISOString();
+  const { data: prof } = await s.from("profiles").select("user_id, display_name, username, created_at").gte("created_at", since).order("created_at", { ascending: false }).limit(200);
+  const people = (prof ?? []) as Array<{ user_id: string; display_name: string | null; username: string | null; created_at: string }>;
+  const ids = people.map((p) => p.user_id);
+  const [mem, packs] = ids.length ? await Promise.all([
+    s.from("league_members").select("user_id").in("user_id", ids).eq("status", "active").limit(2000),
+    s.from("pack_opens").select("user_id").in("user_id", ids).limit(2000),
+  ]) : [{ data: [] }, { data: [] }];
+  const count = (rows: unknown, id: string) => ((rows ?? []) as Array<{ user_id: string }>).filter((r) => r.user_id === id).length;
+  const prev = await readSetting<{ nudged?: Record<string, string> }>("agent_welcome");
+  const nudged = { ...(prev?.nudged ?? {}) };
+  const members = people.map((p) => ({ userId: p.user_id, name: p.display_name || p.username || "New member", joinedAt: p.created_at, leagues: count(mem.data, p.user_id), packs: count(packs.data, p.user_id), nudged: Boolean(nudged[p.user_id]) }));
+  let sent = 0;
+  const { notify } = await import("./notify.server");
+  for (const m of members.filter((x) => needsNudge(x, now)).slice(0, 10)) {
+    await notify([m.userId], "league_announcements", { title: "Welcome to BB Sports", body: "Join a league or start your own, and open your free pack. It takes a minute.", path: "/start" }).catch(() => undefined);
+    nudged[m.userId] = new Date(now).toISOString();
+    m.nudged = true;
+    sent += 1;
+  }
+  // Forget nudges older than 30 days.
+  for (const [id, at] of Object.entries(nudged)) if (now - Date.parse(at) > 30 * DAY) delete nudged[id];
+  await writeSetting("agent_welcome", { nudged });
+  await saveReport("welcome", welcomeReport(members, sent, now));
+  return sent;
+}
+
+/* ------------------------------------------------------------------ Ratings Asker */
+
+export async function runRatingsCheck(now = Date.now()): Promise<number> {
+  const { ratingsReport } = await import("./agent-desks");
+  let store: { count: number; avg: number } | null = null;
+  try {
+    const res = await fetch("https://itunes.apple.com/lookup?id=6812089479&country=us", { signal: AbortSignal.timeout(10_000) });
+    const json = (await res.json()) as { results?: Array<{ userRatingCount?: number; averageUserRating?: number }> };
+    const r = json.results?.[0];
+    if (r) store = { count: Number(r.userRatingCount ?? 0), avg: Number(r.averageUserRating ?? 0) };
+  } catch { /* the report says it couldn't read the count */ }
+  const prev = await readSetting<{ count?: number; asked?: Array<string> }>("agent_ratings");
+  const asked = (prev?.asked ?? []).filter((at) => now - Date.parse(at) < 7 * DAY);
+  await saveReport("ratings", ratingsReport(store, typeof prev?.count === "number" ? prev.count : null, asked.length, new Date(now).toISOString()));
+  if (store) await writeSetting("agent_ratings", { count: store.count, asked });
+  return store?.count ?? 0;
+}
+
+/** A member was asked to rate the app (called by the app when the prompt shows). Counts only, no names. */
+export async function noteRatingAsk(now = Date.now()): Promise<void> {
+  const prev = await readSetting<{ count?: number; asked?: string[] }>("agent_ratings");
+  const asked = [...(prev?.asked ?? []).filter((at) => now - Date.parse(at) < 7 * DAY), new Date(now).toISOString()].slice(-500);
+  await writeSetting("agent_ratings", { ...(prev ?? {}), asked });
+}
+
+/* ------------------------------------------------------------------ What's New Writer (Patch Notes) */
+
+export async function runWhatsNewWriter(now = Date.now()): Promise<boolean> {
+  const { noteBullets } = await import("./agent-desks");
+  const { RECENT_HIGHLIGHTS } = await import("./whats-new");
+  const s = await db();
+  const { data: notes } = await s.from("app_updates").select("id, bullets, status, published_at, created_at").order("created_at", { ascending: false }).limit(30);
+  const list = (notes ?? []) as Array<{ id: string; bullets: string[] | null; status: string; published_at: string | null; created_at: string }>;
+  const lastPub = list.filter((n) => n.status === "published" && n.published_at).map((n) => n.published_at!).sort().pop() ?? null;
+  const prev = await readSetting<{ draftId?: string }>("agent_whatsnew");
+  const draftOpen = prev?.draftId ? list.some((n) => n.id === prev.draftId && n.status === "draft") : false;
+  const bullets = noteBullets(RECENT_HIGHLIGHTS, list.filter((n) => n.status === "published").map((n) => n.bullets ?? []));
+  const stale = !lastPub || now - Date.parse(lastPub) > 7 * DAY;
+  let made = false;
+  if (stale && !draftOpen && bullets.length) {
+    const admin = (await adminIds())[0] ?? null;
+    const { data, error } = await s.from("app_updates").insert({ title: "What's new", bullets, status: "draft", created_by: admin } as never).select("id").maybeSingle();
+    if (error) throw new Error(error.message);
+    await writeSetting("agent_whatsnew", { draftId: (data as { id?: string } | null)?.id ?? null, at: new Date(now).toISOString() });
+    made = true;
+  }
+  const link = { label: "What's New editor", to: "/admin/whats-new" };
+  await saveReport("notes", {
+    at: new Date(now).toISOString(),
+    line: made ? `Wrote a What's New draft with ${plural(bullets.length, "line")}: read it and publish` : draftOpen ? "A What's New draft is waiting for you to publish" : bullets.length ? "Last note is recent; next draft next week" : "Nothing new waiting for a note",
+    stats: [{ label: "Lines waiting", value: String(bullets.length) }],
+    flags: made || draftOpen ? [{ key: `draft:${prev?.draftId ?? "new"}`, title: "What's New draft ready to publish", body: "Open the editor, read it, tap Publish.", link }] : [],
+  });
+  return made;
+}
+
+/* ------------------------------------------------------------------ Support Desk (Feedback Desk) */
+
+export async function runSupportDesk(now = Date.now()): Promise<number> {
+  const { supportDesk } = await import("./agent-desks");
+  const s = await db();
+  const [{ data: open }, { count: fb }] = await Promise.all([
+    s.from("support_requests").select("id, kind, message, contact, username, created_at").eq("status", "open").order("created_at").limit(50),
+    s.from("feedback_submissions").select("id", { count: "exact", head: true }).eq("status", "new"),
+  ]);
+  const items = ((open ?? []) as Array<{ id: string; kind: string | null; message: string | null; contact: string | null; username: string | null; created_at: string }>).map((r) => ({ id: r.id, kind: r.kind ?? "", message: r.message ?? "", contact: r.contact, username: r.username, at: r.created_at }));
+  await saveReport("feedback", supportDesk(items, fb ?? 0, now));
+  return items.length;
+}
+
+/* ------------------------------------------------------------------ Injury Desk: game-day posts */
+
+export async function runInjuryPosts(now = Date.now()): Promise<number> {
+  const { injuryPosts } = await import("./agent-desks");
+  const news = await readSetting<{ ids?: Record<string, { code: string; at: string; headline: string }> }>("news_injury_status");
+  const recent = Object.entries(news?.ids ?? {}).filter(([, v]) => /^(OUT|IR)$/i.test(v.code) && now - Date.parse(v.at) < 6 * HOUR);
+  const { pool, intel } = recent.length ? await labSnapshot() : { pool: [], intel: null };
+  const byId = new Map(pool.map((p) => [String(p.id), p]));
+  const { handcuffBoard } = await import("./lab-boards");
+  const cuffs = recent.length ? handcuffBoard(pool, intel) : [];
+  const next = new Map(cuffs.map((c) => [String(c.starter.id), c.backup.name]));
+  const items = recent.flatMap(([id, v]) => {
+    const p = byId.get(id);
+    return p ? [{ name: p.name, pos: p.pos, team: p.team, status: v.code.toUpperCase() === "IR" ? "IR" : "Out", headline: v.headline, rostered: intel?.rostered?.[p.id] ?? 0, next: next.get(id) ?? null }] : [];
+  });
+  await saveReport("injury", injuryPosts(items, new Date(now).toISOString()));
+  return items.length;
+}
+
+/* ------------------------------------------------------------------ Cache Warmer: before kickoff */
+
+export async function runKickoffWarmup(now = Date.now()): Promise<number> {
+  const started = Date.now();
+  const { refreshCopies } = await import("./fantasy-prebuild.server");
+  const r = await refreshCopies({ group: "nfl", budgetMs: 30_000 }).catch(() => null);
+  await (await import("./automation.server")).warmValueBoards().catch(() => null);
+  const built = Number((r as { rebuilt?: number } | null)?.rebuilt ?? 0);
+  await saveReport("cache", { at: new Date(now).toISOString(), line: `Warmed fantasy screens before kickoff (${Math.round((Date.now() - started) / 1000)} s)`, stats: [{ label: "Copies rebuilt", value: String(built) }] });
+  return built;
+}
+
 /* ------------------------------------------------------------------ scheduling */
 
-interface Desk { agent: string; every: "night" | "week"; run: () => Promise<unknown> }
+interface Desk { agent: string; every: "night" | "week" | "gameday" | "often"; run: () => Promise<unknown> }
 
 /** Every working desk, in the order they get their turn. */
 export const DESKS: Desk[] = [
@@ -309,6 +547,15 @@ export const DESKS: Desk[] = [
   { agent: "stream", every: "week", run: () => runStreamProducer() },
   { agent: "recap", every: "week", run: () => runRecapWriter() },
   { agent: "playoffs", every: "night", run: () => runPlayoffPlanner() },
+  { agent: "activity", every: "night", run: () => runManagerWatch() },
+  { agent: "posts", every: "night", run: () => runPostDesk() },
+  { agent: "welcome", every: "night", run: () => runWelcomeAgent() },
+  { agent: "ratings", every: "night", run: () => runRatingsCheck() },
+  { agent: "feedback", every: "night", run: () => runSupportDesk() },
+  { agent: "notes", every: "week", run: () => runWhatsNewWriter() },
+  { agent: "orphan", every: "gameday", run: () => runOrphanManager() },
+  { agent: "cache", every: "gameday", run: () => runKickoffWarmup() },
+  { agent: "injury", every: "often", run: () => runInjuryPosts() },
 ];
 
 /** Eastern weekday (0 = Sunday) and hour. */
@@ -328,6 +575,13 @@ export function deskDue(every: Desk["every"], lastAt: string | null, now: number
   if (!Number.isFinite(last)) return true;
   const { day, hour } = etClock(now);
   if (every === "night") return now - last > 20 * HOUR && hour >= 3 && hour < 10;
+  // Before kickoff: Sunday 11 AM–12:55 PM, Thursday and Monday 7–8:10 PM Eastern, once per window.
+  if (every === "gameday") {
+    const win = (day === 0 && hour >= 11 && hour < 13) || ((day === 4 || day === 1) && hour >= 19 && hour < 20);
+    return win && now - last > 3 * HOUR;
+  }
+  // Every 30 minutes on game days (Thu, Sun, Mon), every 2 hours otherwise.
+  if (every === "often") return now - last > (day === 0 || day === 1 || day === 4 ? 30 * 60_000 : 2 * HOUR);
   // Weekly: due once the newest Tuesday 7 AM Eastern has passed since the last run.
   const sinceTue = ((day - 2 + 7) % 7) * DAY + (hour - 7) * HOUR;
   const lastTuesday = sinceTue >= 0 ? now - sinceTue : now - sinceTue - 7 * DAY;

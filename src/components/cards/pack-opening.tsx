@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, ArrowUpCircle, ChevronRight, Layers, Lock, RotateCcw, UserPlus, X } from "lucide-react";
 
+import { maybeAskRating } from "@/lib/rate-prompt";
 import { DUPE_POINTS, FINISH_LABEL, PACK_KIND_LABEL, finishRank, multiplierStat, type CardSetInfo, type Finish, type PackKind } from "@/lib/packs";
 import { CARD_TIERS, TIER_LABEL, TIER_XP, tierFor, tierIndex } from "@/lib/cards";
 import { cardPoints } from "@/lib/binder-value";
@@ -965,6 +966,8 @@ export function PackOpening({
     if (phase !== "summary" || finishedSent.current || !result) return;
     finishedSent.current = true;
     onFinished?.();
+    // A Gold Foil or better pull is a good moment to ask for an App Store rating (rate-prompt.ts decides if it may).
+    if (result.cards.some((c) => finishRank(c.finish) >= finishRank("goldfoil"))) maybeAskRating("big_pull");
   }, [phase, result]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Once the summary is up, each Player Card that tiered up plays its reveal.
