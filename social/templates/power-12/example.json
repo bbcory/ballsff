@@ -1,0 +1,89 @@
+{
+ "episode": 1,
+ "kind": "offense",
+ "eyebrow": "WEEK 15 \u00b7 LAST 3",
+ "title_top": "FANTASY OFFENSE",
+ "title_gold": "POWER RANKINGS",
+ "value_label": "PPR PTS PER GAME, QB+RB+WR+TE",
+ "rows": [
+  {
+   "rank": 1,
+   "team": "CAR",
+   "label": "Panthers",
+   "value": 118.5,
+   "move": 1
+  },
+  {
+   "rank": 2,
+   "team": "TB",
+   "label": "Buccaneers",
+   "value": 103.0,
+   "move": 7
+  },
+  {
+   "rank": 3,
+   "team": "DET",
+   "label": "Lions",
+   "value": 102.5,
+   "move": 0
+  },
+  {
+   "rank": 4,
+   "team": "CHI",
+   "label": "Bears",
+   "value": 99.8,
+   "move": 1
+  },
+  {
+   "rank": 5,
+   "team": "TEN",
+   "label": "Titans",
+   "value": 95.9,
+   "move": 1
+  },
+  {
+   "rank": 6,
+   "team": "SF",
+   "label": "49ers",
+   "value": 94.1,
+   "move": -2
+  },
+  {
+   "rank": 7,
+   "team": "GB",
+   "label": "Packers",
+   "value": 92.9,
+   "move": 8,
+   "note": "Jordan Love: 29.3 in Week 14"
+  },
+  {
+   "rank": 8,
+   "team": "MIN",
+   "label": "Vikings",
+   "value": 89.7,
+   "move": 0
+  },
+  {
+   "rank": 9,
+   "team": "BAL",
+   "label": "Ravens",
+   "value": 89.6,
+   "move": 2
+  },
+  {
+   "rank": 10,
+   "team": "CLE",
+   "label": "Browns",
+   "value": 88.1,
+   "move": 4
+  }
+ ],
+ "riser": 7,
+ "faller": {
+  "team": "DAL",
+  "label": "Cowboys",
+  "move": -15,
+  "note": "Down to 16th, 85.1 a game"
+ },
+ "cta": "Your offense too low? Comment."
+}

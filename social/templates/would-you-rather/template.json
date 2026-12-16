@@ -1,0 +1,21 @@
+{
+  "id": "would-you-rather",
+  "title": "Would You Rather",
+  "what": "3-4 A-or-B rounds with a 3-second clock, then the answer by the numbers. One format per episode: redraft (rest-of-season points) or dynasty (dynasty values, picks, ages), never mixed.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": true,
+  "length_note": "Length comes from the data (timings are derived in build.py); every episode lands between 15 and 40 seconds.",
+  "fields": {
+    "format": "'redraft' | 'dynasty'",
+    "rounds": "3-4 of {tag, value_label, answer a|b|even, a/b {text, sub, value, players[]}, why <=44 chars}"
+  },
+  "builder": "src/lib/post-agent-videos/would-you-rather.ts",
+  "extra_data": "Dynasty rounds need extra.dynasty (Trade Calculator dynasty values by player id and pick label). Without it the episode is redraft, in season only.",
+  "claude_written_on_screen": [],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok: 0 errors, 0 warnings on the example and on test episodes",
+  "example": "example.json"
+}

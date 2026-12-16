@@ -10,6 +10,25 @@ Five episode templates for 9:16 TikTok videos (1080x1920, 30 fps, H.264 + AAC). 
 | fleece-or-fair | Fleece or Fair (trade verdict) | 19.3 s |
 | random-week-bracket | Random Week Bracket | 31.3 s |
 
+### Batch 2 (Dec 16, 2026): ten more, picked from research on ~1,400 breakout fantasy/sports TikToks
+
+Each has `build.py`, `audio.py`, `example.json` (real 2026 data) and `template.json`, plus a data builder in `src/lib/post-agent-videos/<id>.ts` (tested in `tests/post-agent-videos/`). Every example and fixture episode passes `npx hyperframes@0.10.45 check <dir> --safe-zone tiktok` with 0 errors and 0 warnings.
+
+| id | series | offseason | length |
+| --- | --- | --- | --- |
+| birthday-picks | Your birthday picks your RB1 (also month, phone digit, NBA) | yes | ~21 s |
+| stat-shock | Stat Shock | no | ~15 s |
+| sim-10000 | We Simmed It 10,000 Times | no | ~27 s |
+| perfect-lineup | Perfect Lineup / Worst Lineup / who beat it alone | no | ~27 s |
+| stat-by-stat | Stat by Stat (blind or teammates) | no | ~22 s |
+| points-replay | Points Replay (a big game rebuilt play by play) | no | ~24-30 s |
+| would-you-rather | Would You Rather (redraft OR dynasty, never mixed) | yes | ~35 s |
+| power-12 | Power List (fantasy offenses / easiest defenses) | no | ~22 s |
+| go-nuclear | About to Go Nuclear (5-to-1 countdown) | no | ~30 s |
+| odd-one-out | Odd One Out | yes | ~31 s |
+
+Shared pieces for batch 2: `lib/frame.py` (safe-area constants, art paths, the composition wrapper) and `lib/beat.py` (music bed + sound effects from `cues.json`).
+
 ## How a template renders
 
 Each folder has:

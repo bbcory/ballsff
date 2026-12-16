@@ -1,0 +1,17 @@
+{
+  "episode": 1,
+  "kind": "player-vs-room",
+  "eyebrow": "EP 1 · 2026 PPR",
+  "setup": "Weeks 1-14, PPR points:",
+  "headline": "ONE RB vs TWO WHOLE WR ROOMS",
+  "bars": [
+    { "label": "Jahmyr Gibbs", "team": "DET", "value": 352.9, "hero": true, "player": true, "name": "Jahmyr Gibbs", "number": 0 },
+    { "label": "Raiders WRs (6)", "team": "LV", "value": 245.0 },
+    { "label": "Colts WRs (7)", "team": "IND", "value": 170.2 }
+  ],
+  "unit": "PPR points",
+  "stamp": "NOT A TYPO",
+  "punch": "Seven Colts receivers. Still not close.",
+  "cta": "Explain this one. Comments.",
+  "footnote": "2026 regular season, Weeks 1-14"
+}

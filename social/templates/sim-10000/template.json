@@ -1,0 +1,24 @@
+{
+  "id": "sim-10000",
+  "title": "We Simmed It 10,000 Times",
+  "what": "The week's best upcoming game played 10,000 times from this season's scoring: the dot cloud fills in, win share, the most typical final, then each fantasy player's middle score and how often he hit 20+.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "length_note": "Length comes from the data (timings are derived in build.py); every episode lands between 15 and 40 seconds.",
+  "fields": {
+    "away/home": "{team, name}",
+    "dots": "50-600 sampled finals [away, home]",
+    "winPct": "{away, home}",
+    "typical": "{away, home}",
+    "players": "2-6 of {name, team, pos, number, median, p20}"
+  },
+  "builder": "src/lib/post-agent-videos/sim-10000.ts",
+  "extra_data": "None. Team expectations come from Lab usage and points allowed; no odds are used.",
+  "claude_written_on_screen": [],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok: 0 errors, 0 warnings on the example and on test episodes",
+  "example": "example.json"
+}

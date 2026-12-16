@@ -1,0 +1,23 @@
+{
+  "id": "power-12",
+  "title": "Power List",
+  "what": "Top 10 NFL teams by fantasy offense (last 3 weeks) or easiest defenses to score on, with movement arrows; biggest riser and biggest faller called out.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "length_note": "Length comes from the data (timings are derived in build.py); every episode lands between 15 and 40 seconds.",
+  "fields": {
+    "kind": "'offense' | 'defense'",
+    "rows": "exactly 10 of {rank, team, label, value, move}",
+    "riser": "rank",
+    "faller": "{team, label, move, note}"
+  },
+  "builder": "src/lib/post-agent-videos/power-12.ts",
+  "extra_data": "None.",
+  "claude_written_on_screen": [],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok: 0 errors, 0 warnings on the example and on test episodes",
+  "example": "example.json"
+}

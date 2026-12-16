@@ -1,0 +1,21 @@
+{
+  "id": "perfect-lineup",
+  "title": "Perfect Lineup",
+  "what": "Last week's best possible lineup filled spot by spot, flipped to the worst lineup of projected starters, then the one player (or 2-3) who outscored that whole worst lineup.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "length_note": "Length comes from the data (timings are derived in build.py); every episode lands between 15 and 40 seconds.",
+  "fields": {
+    "best/worst": "{label, slots[{slot,name,team,pos,number,pts,note?}], total}",
+    "beater": "{line, players 1-3, total}"
+  },
+  "builder": "src/lib/post-agent-videos/perfect-lineup.ts",
+  "extra_data": "None (Lab usage + saved pre-game projections). Jerseys from extra.jerseys if passed.",
+  "claude_written_on_screen": [],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok: 0 errors, 0 warnings on the example and on test episodes",
+  "example": "example.json"
+}

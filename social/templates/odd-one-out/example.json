@@ -1,0 +1,28 @@
+{
+  "episode": 1,
+  "eyebrow": "EP 1 · 2026",
+  "title_top": "ODD ONE",
+  "title_gold": "OUT",
+  "rounds": [
+    { "prompt": "3 of these scored 20+ in Week 14. Who didn't?", "odd": 3, "reveal": "Mike Evans: 2.8 points",
+      "players": [
+        { "name": "Jaxon Smith-Njigba", "team": "SEA", "pos": "WR", "number": 11, "stat": "42.1" },
+        { "name": "Josh Allen", "team": "BUF", "pos": "QB", "number": 17, "stat": "35.1" },
+        { "name": "Chuba Hubbard", "team": "CAR", "pos": "RB", "number": 30, "stat": "39.5" },
+        { "name": "Mike Evans", "team": "TB", "pos": "WR", "number": 13, "stat": "2.8" } ] },
+    { "prompt": "3 were 1st-round picks. Who wasn't?", "odd": 1, "reveal": "Puka: 5th round, pick 177",
+      "players": [
+        { "name": "Bijan Robinson", "team": "ATL", "pos": "RB", "number": 7, "stat": "RD 1" },
+        { "name": "Puka Nacua", "team": "LA", "pos": "WR", "number": 12, "stat": "RD 5" },
+        { "name": "Jahmyr Gibbs", "team": "DET", "pos": "RB", "number": 0, "stat": "RD 1" },
+        { "name": "Jaxon Smith-Njigba", "team": "SEA", "pos": "WR", "number": 11, "stat": "RD 1" } ] },
+    { "prompt": "3 played college ball at Ohio State. Who didn't?", "odd": 2, "reveal": "CeeDee Lamb: Oklahoma",
+      "players": [
+        { "name": "Garrett Wilson", "team": "NYJ", "pos": "WR", "number": 5, "stat": "OSU" },
+        { "name": "Carnell Tate", "team": "TEN", "pos": "WR", "number": 14, "stat": "OSU" },
+        { "name": "CeeDee Lamb", "team": "DAL", "pos": "WR", "number": 88, "stat": "OKLA" },
+        { "name": "Jaxon Smith-Njigba", "team": "SEA", "pos": "WR", "number": 11, "stat": "OSU" } ] }
+  ],
+  "cta": "How many did you get?",
+  "cta_sub": "Comment your score out of 3."
+}

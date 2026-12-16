@@ -1,0 +1,85 @@
+{
+ "episode": 1,
+ "eyebrow": "WEEK 14 \u00b7 PPR REPLAY",
+ "title_top": "WATCH IT BUILD:",
+ "title_gold": "42.1",
+ "player": {
+  "name": "Jaxon Smith-Njigba",
+  "team": "SEA",
+  "pos": "WR",
+  "number": 11
+ },
+ "matchup": "WR \u00b7 SEA vs NYG",
+ "endzone": "SEA",
+ "plays": [
+  {
+   "q": "Q1",
+   "clock": "00:54",
+   "from": 54,
+   "yards": 17,
+   "td": false,
+   "pts": 2.7,
+   "text": "17-yd catch"
+  },
+  {
+   "q": "Q3",
+   "clock": "14:55",
+   "from": 34,
+   "yards": 12,
+   "td": false,
+   "pts": 2.2,
+   "text": "12-yd catch"
+  },
+  {
+   "q": "Q3",
+   "clock": "12:02",
+   "from": 73,
+   "yards": 9,
+   "td": false,
+   "pts": 1.9,
+   "text": "9-yd catch"
+  },
+  {
+   "q": "Q3",
+   "clock": "10:05",
+   "from": 89,
+   "yards": 11,
+   "td": true,
+   "pts": 8.1,
+   "text": "11-yd catch \u00b7 TOUCHDOWN"
+  },
+  {
+   "q": "Q3",
+   "clock": "04:45",
+   "from": 49,
+   "yards": 15,
+   "td": false,
+   "pts": 2.5,
+   "text": "15-yd catch"
+  },
+  {
+   "q": "Q3",
+   "clock": "00:54",
+   "from": 82,
+   "yards": 18,
+   "td": true,
+   "pts": 8.8,
+   "text": "18-yd catch \u00b7 TOUCHDOWN"
+  },
+  {
+   "q": "Q4",
+   "clock": "12:56",
+   "from": 11,
+   "yards": 89,
+   "td": true,
+   "pts": 15.9,
+   "text": "89-yd catch \u00b7 TOUCHDOWN"
+  }
+ ],
+ "final": {
+  "label": "FINAL",
+  "pts": 42.1,
+  "line": "7 rec \u00b7 171 yds \u00b7 3 TD"
+ },
+ "cta": "Did he win you your week?"
+}

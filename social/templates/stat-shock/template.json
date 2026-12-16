@@ -1,0 +1,26 @@
+{
+  "id": "stat-shock",
+  "title": "Stat Shock",
+  "what": "One ridiculous real stat: 2-4 columns race up from zero, the one that shouldn't win wins, a NOT A TYPO stamp hits, then a one-line punch.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "length_note": "Length comes from the data (timings are derived in build.py); every episode lands between 15 and 40 seconds.",
+  "fields": {
+    "setup": "small line above",
+    "headline": "the claim",
+    "bars": "2-4 of {label, team, value, hero?, player?, name, number}, exactly one hero",
+    "stamp": "default NOT A TYPO",
+    "punch": "Claude-written"
+  },
+  "builder": "src/lib/post-agent-videos/stat-shock.ts",
+  "extra_data": "None (Lab usage rows).",
+  "claude_written_on_screen": [
+    "punch (max 40 characters, no new numbers)"
+  ],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok: 0 errors, 0 warnings on the example and on test episodes",
+  "example": "example.json"
+}
