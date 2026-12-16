@@ -443,7 +443,7 @@ async function writePost(built: Built, platform: PostPlatform) {
       mode: "deep", label: `post-agent:${built.template}`, maxTokens: 900, system: VOICE, tool: toolFor(built.template),
       prompt: `FACTS (the only numbers you may use):\n${factsText}\n\n${built.ask}${fix}`,
     });
-    if (!r.ok) return { ok: false as const, error: r.why === "cap" ? "Big Baller monthly AI cap reached" : r.why === "key" ? "ANTHROPIC_API_KEY isn't set" : "The writer failed" };
+    if (!r.ok) return { ok: false as const, error: r.why === "cap" ? "Big Baller monthly AI cap reached" : r.why === "key" ? "ANTHROPIC_API_KEY isn't set" : `The writer failed: ${r.detail ?? "no reason given"}` };
     last = r.out;
     problems = checkPost(built.template, r.out, built.facts, maxTags);
     for (const name of built.forbid ?? []) if (spoils(String(r.out["caption"] ?? ""), name)) problems.push("the caption gives the player's name away");

@@ -12,7 +12,7 @@
  */
 import type { BallerMode } from "./baller";
 
-export type ClaudeWrite<T> = { ok: true; out: T } | { ok: false; why: "key" | "cap" | "failed" };
+export type ClaudeWrite<T> = { ok: true; out: T } | { ok: false; why: "key" | "cap" | "failed"; /** What went wrong, for logs and admin screens (Anthropic's own message when it answered). */ detail?: string };
 
 interface Ask {
   /** "quick" = Haiku (cheap, short blurbs), "deep" = Sonnet. Priced and capped as that Big Baller mode. */
@@ -50,20 +50,23 @@ export async function claudeWrite<T = string>(ask: Ask): Promise<ClaudeWrite<T>>
       signal: controller.signal,
     });
     if (!res.ok) {
-      console.error(`[${ask.label}] claude failed`, res.status, (await res.text().catch(() => "")).slice(0, 300));
-      return { ok: false, why: "failed" };
+      const body = (await res.text().catch(() => "")).slice(0, 300);
+      console.error(`[${ask.label}] claude failed`, res.status, body);
+      let msg = body;
+      try { msg = (JSON.parse(body) as { error?: { message?: string } }).error?.message ?? body; } catch { /* not JSON */ }
+      return { ok: false, why: "failed", detail: `Anthropic ${res.status}: ${msg}`.slice(0, 240) };
     }
     const j = (await res.json()) as { usage?: Record<string, number>; content?: { type: string; name?: string; text?: string; input?: unknown }[] };
     await recordSpend(db, ask.mode, costMicros(ask.mode, j.usage ?? {})).catch(() => {});
     if (ask.tool) {
       const input = j.content?.find((c) => c.type === "tool_use" && c.name === ask.tool!.name)?.input;
-      return input ? { ok: true, out: input as T } : { ok: false, why: "failed" };
+      return input ? { ok: true, out: input as T } : { ok: false, why: "failed", detail: `No structured answer (stop: ${(j as { stop_reason?: string }).stop_reason ?? "?"})` };
     }
     const text = (j.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("").trim();
     return text ? { ok: true, out: text as T } : { ok: false, why: "failed" };
   } catch (e) {
     console.error(`[${ask.label}] claude error`, e instanceof Error ? e.message : e);
-    return { ok: false, why: "failed" };
+    return { ok: false, why: "failed", detail: (e instanceof Error ? e.message : String(e)).slice(0, 240) };
   } finally {
     clearTimeout(timer);
   }
