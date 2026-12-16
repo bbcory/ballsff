@@ -192,7 +192,7 @@ function buildLife(H){
 
 /* ================= people round the campus: joggers on the track, walkers (and a dog) on the path round the slab,
    fans in the bleachers who cheer now and then and sometimes start a wave. Simple jointed figures, all instanced. ================= */
-function buildPeople(){
+function buildCrowd(){
   const SKN=['#f0c8a0','#c98d5e','#8a5a38','#e5b287','#6f4628','#a9713f'],SHIRT=['#d6b25e','#e5e7eb','#1d4ed8','#b91c1c','#0f766e','#f59e0b','#7c3aed','#0f1115','#ec4899','#22c55e'],PANTS=['#1d1e26','#2c3448','#3a2c20','#4b5563','#0f1115'];
   const P=[];   // {x,z,y,h,kind,ph,...}
   /* the walking path round the slab: gravel, just inside the ring road */

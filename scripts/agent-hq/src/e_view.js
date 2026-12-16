@@ -1,5 +1,5 @@
 /* ================= build, camera, overlay, frame ================= */
-buildWorld();buildRooms();buildLand();buildPeople();
+buildWorld();buildRooms();buildLand();buildCrowd();
 for(const[b,m,sh]of[[S,MAT,1],[F,MAT,2],[E,MATE,0],[L,MATL,0],[GT,MATG,1],[TRB,MATSW,1]]){if(!b.p.length)continue;const me=new T3.Mesh(b.geo(),m);me.castShadow=sh===1;me.receiveShadow=!!sh;scene.add(me)}
 R.shadowMap.autoUpdate=false;   // shadows are redrawn every other frame: nothing moves fast enough to show it
 for(const a of AG)AV[a.id]=makeAgent(a);

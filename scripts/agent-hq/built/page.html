@@ -1810,7 +1810,7 @@ function buildLife(H){
 
 /* ================= people round the campus: joggers on the track, walkers (and a dog) on the path round the slab,
    fans in the bleachers who cheer now and then and sometimes start a wave. Simple jointed figures, all instanced. ================= */
-function buildPeople(){
+function buildCrowd(){
   const SKN=['#f0c8a0','#c98d5e','#8a5a38','#e5b287','#6f4628','#a9713f'],SHIRT=['#d6b25e','#e5e7eb','#1d4ed8','#b91c1c','#0f766e','#f59e0b','#7c3aed','#0f1115','#ec4899','#22c55e'],PANTS=['#1d1e26','#2c3448','#3a2c20','#4b5563','#0f1115'];
   const P=[];   // {x,z,y,h,kind,ph,...}
   /* the walking path round the slab: gravel, just inside the ring road */
@@ -2395,7 +2395,7 @@ function force(a,b){clear();didHud=false;if(b==null){const c=FULL[a][0](PL);cur=
 return{update,focus,force,get label(){return label},get dbg(){return balls.map(b=>b.st).join('')+'|'+PL.map(p=>p.x.toFixed(1)+','+p.z.toFixed(1)).join(' ')}};
 })();
 /* ================= build, camera, overlay, frame ================= */
-buildWorld();buildRooms();buildLand();buildPeople();
+buildWorld();buildRooms();buildLand();buildCrowd();
 for(const[b,m,sh]of[[S,MAT,1],[F,MAT,2],[E,MATE,0],[L,MATL,0],[GT,MATG,1],[TRB,MATSW,1]]){if(!b.p.length)continue;const me=new T3.Mesh(b.geo(),m);me.castShadow=sh===1;me.receiveShadow=!!sh;scene.add(me)}
 R.shadowMap.autoUpdate=false;   // shadows are redrawn every other frame: nothing moves fast enough to show it
 for(const a of AG)AV[a.id]=makeAgent(a);
