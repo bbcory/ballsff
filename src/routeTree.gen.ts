@@ -176,11 +176,13 @@ import { Route as LeagueAdminEngagementRouteImport } from './routes/_league/admi
 import { Route as LeagueAdminFeedbackRouteImport } from './routes/_league/admin_.feedback'
 import { Route as LeagueAdminHealthRouteImport } from './routes/_league/admin_.health'
 import { Route as LeagueAdminHonorsRouteImport } from './routes/_league/admin_.honors'
+import { Route as LeagueAdminHqRouteImport } from './routes/_league/admin_.hq'
 import { Route as LeagueAdminInjuriesRouteImport } from './routes/_league/admin_.injuries'
 import { Route as LeagueAdminLeagueHistoryRouteImport } from './routes/_league/admin_.league-history'
 import { Route as LeagueAdminLeaguesRouteImport } from './routes/_league/admin_.leagues'
 import { Route as LeagueAdminNotificationsRouteImport } from './routes/_league/admin_.notifications'
 import { Route as LeagueAdminPeopleRouteImport } from './routes/_league/admin_.people'
+import { Route as LeagueAdminPostsRouteImport } from './routes/_league/admin_.posts'
 import { Route as LeagueAdminProspectsRouteImport } from './routes/_league/admin_.prospects'
 import { Route as LeagueAdminRankGapsRouteImport } from './routes/_league/admin_.rank-gaps'
 import { Route as LeagueAdminStoreRouteImport } from './routes/_league/admin_.store'
@@ -217,6 +219,7 @@ import { Route as LeagueHistoryManagerFranchiseRouteImport } from './routes/_lea
 import { Route as LeagueHistorySeasonYearRouteImport } from './routes/_league/history_.season.$year'
 import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
 import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/scores.$week.$home'
+import { Route as ApiPublicHooksAgentReportRouteImport } from './routes/api/public/hooks/agent-report'
 import { Route as ApiPublicHooksBackfillGradesRouteImport } from './routes/api/public/hooks/backfill-grades'
 import { Route as ApiPublicHooksBackfillHistoryRouteImport } from './routes/api/public/hooks/backfill-history'
 import { Route as ApiPublicHooksCleanupNightlyRouteImport } from './routes/api/public/hooks/cleanup-nightly'
@@ -230,6 +233,7 @@ import { Route as ApiPublicHooksLabAlertsRouteImport } from './routes/api/public
 import { Route as ApiPublicHooksLeagueWeeklyRouteImport } from './routes/api/public/hooks/league-weekly'
 import { Route as ApiPublicHooksMomentWatchRouteImport } from './routes/api/public/hooks/moment-watch'
 import { Route as ApiPublicHooksNflWeekRolloverRouteImport } from './routes/api/public/hooks/nfl-week-rollover'
+import { Route as ApiPublicHooksPostRenderRouteImport } from './routes/api/public/hooks/post-render'
 import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/public/hooks/process-waivers'
 import { Route as ApiPublicHooksProjectionWatchRouteImport } from './routes/api/public/hooks/projection-watch'
 import { Route as ApiPublicHooksRebuildProjectionsRouteImport } from './routes/api/public/hooks/rebuild-projections'
@@ -254,6 +258,7 @@ import { Route as ApiPublicHooksRefreshRemindersRouteImport } from './routes/api
 import { Route as ApiPublicHooksRefreshScoresRouteImport } from './routes/api/public/hooks/refresh-scores'
 import { Route as ApiPublicHooksRefreshStandingsRouteImport } from './routes/api/public/hooks/refresh-standings'
 import { Route as ApiPublicHooksRefreshUfcRankingsRouteImport } from './routes/api/public/hooks/refresh-ufc-rankings'
+import { Route as ApiPublicHooksReleaseReportRouteImport } from './routes/api/public/hooks/release-report'
 import { Route as ApiPublicHooksSettlePredictRouteImport } from './routes/api/public/hooks/settle-predict'
 import { Route as ApiPublicHooksSocialPublishRouteImport } from './routes/api/public/hooks/social-publish'
 import { Route as ApiPublicHooksSyncEspnHoopsRouteImport } from './routes/api/public/hooks/sync-espn-hoops'
@@ -1101,6 +1106,11 @@ const LeagueAdminHonorsRoute = LeagueAdminHonorsRouteImport.update({
   path: '/admin/honors',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueAdminHqRoute = LeagueAdminHqRouteImport.update({
+  id: '/admin_/hq',
+  path: '/admin/hq',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueAdminInjuriesRoute = LeagueAdminInjuriesRouteImport.update({
   id: '/admin_/injuries',
   path: '/admin/injuries',
@@ -1126,6 +1136,11 @@ const LeagueAdminNotificationsRoute =
 const LeagueAdminPeopleRoute = LeagueAdminPeopleRouteImport.update({
   id: '/admin_/people',
   path: '/admin/people',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueAdminPostsRoute = LeagueAdminPostsRouteImport.update({
+  id: '/admin_/posts',
+  path: '/admin/posts',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueAdminProspectsRoute = LeagueAdminProspectsRouteImport.update({
@@ -1312,6 +1327,12 @@ const LeagueScoresWeekHomeRoute = LeagueScoresWeekHomeRouteImport.update({
   path: '/$week/$home',
   getParentRoute: () => LeagueScoresRoute,
 } as any)
+const ApiPublicHooksAgentReportRoute =
+  ApiPublicHooksAgentReportRouteImport.update({
+    id: '/api/public/hooks/agent-report',
+    path: '/api/public/hooks/agent-report',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksBackfillGradesRoute =
   ApiPublicHooksBackfillGradesRouteImport.update({
     id: '/api/public/hooks/backfill-grades',
@@ -1386,6 +1407,12 @@ const ApiPublicHooksNflWeekRolloverRoute =
   ApiPublicHooksNflWeekRolloverRouteImport.update({
     id: '/api/public/hooks/nfl-week-rollover',
     path: '/api/public/hooks/nfl-week-rollover',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksPostRenderRoute =
+  ApiPublicHooksPostRenderRouteImport.update({
+    id: '/api/public/hooks/post-render',
+    path: '/api/public/hooks/post-render',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksProcessWaiversRoute =
@@ -1530,6 +1557,12 @@ const ApiPublicHooksRefreshUfcRankingsRoute =
   ApiPublicHooksRefreshUfcRankingsRouteImport.update({
     id: '/api/public/hooks/refresh-ufc-rankings',
     path: '/api/public/hooks/refresh-ufc-rankings',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksReleaseReportRoute =
+  ApiPublicHooksReleaseReportRouteImport.update({
+    id: '/api/public/hooks/release-report',
+    path: '/api/public/hooks/release-report',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksSettlePredictRoute =
@@ -1762,11 +1795,13 @@ export interface FileRoutesByFullPath {
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
   '/admin/health': typeof LeagueAdminHealthRoute
   '/admin/honors': typeof LeagueAdminHonorsRoute
+  '/admin/hq': typeof LeagueAdminHqRoute
   '/admin/injuries': typeof LeagueAdminInjuriesRoute
   '/admin/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/admin/leagues': typeof LeagueAdminLeaguesRoute
   '/admin/notifications': typeof LeagueAdminNotificationsRoute
   '/admin/people': typeof LeagueAdminPeopleRoute
+  '/admin/posts': typeof LeagueAdminPostsRoute
   '/admin/prospects': typeof LeagueAdminProspectsRoute
   '/admin/rank-gaps': typeof LeagueAdminRankGapsRoute
   '/admin/store': typeof LeagueAdminStoreRoute
@@ -1803,6 +1838,7 @@ export interface FileRoutesByFullPath {
   '/history/season/$year': typeof LeagueHistorySeasonYearRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/agent-report': typeof ApiPublicHooksAgentReportRoute
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/cleanup-nightly': typeof ApiPublicHooksCleanupNightlyRoute
@@ -1816,6 +1852,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/moment-watch': typeof ApiPublicHooksMomentWatchRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
+  '/api/public/hooks/post-render': typeof ApiPublicHooksPostRenderRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/projection-watch': typeof ApiPublicHooksProjectionWatchRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
@@ -1840,6 +1877,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/refresh-ufc-rankings': typeof ApiPublicHooksRefreshUfcRankingsRoute
+  '/api/public/hooks/release-report': typeof ApiPublicHooksReleaseReportRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
   '/api/public/hooks/social-publish': typeof ApiPublicHooksSocialPublishRoute
   '/api/public/hooks/sync-espn-hoops': typeof ApiPublicHooksSyncEspnHoopsRoute
@@ -2013,11 +2051,13 @@ export interface FileRoutesByTo {
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
   '/admin/health': typeof LeagueAdminHealthRoute
   '/admin/honors': typeof LeagueAdminHonorsRoute
+  '/admin/hq': typeof LeagueAdminHqRoute
   '/admin/injuries': typeof LeagueAdminInjuriesRoute
   '/admin/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/admin/leagues': typeof LeagueAdminLeaguesRoute
   '/admin/notifications': typeof LeagueAdminNotificationsRoute
   '/admin/people': typeof LeagueAdminPeopleRoute
+  '/admin/posts': typeof LeagueAdminPostsRoute
   '/admin/prospects': typeof LeagueAdminProspectsRoute
   '/admin/rank-gaps': typeof LeagueAdminRankGapsRoute
   '/admin/store': typeof LeagueAdminStoreRoute
@@ -2054,6 +2094,7 @@ export interface FileRoutesByTo {
   '/history/season/$year': typeof LeagueHistorySeasonYearRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/agent-report': typeof ApiPublicHooksAgentReportRoute
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/cleanup-nightly': typeof ApiPublicHooksCleanupNightlyRoute
@@ -2067,6 +2108,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/moment-watch': typeof ApiPublicHooksMomentWatchRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
+  '/api/public/hooks/post-render': typeof ApiPublicHooksPostRenderRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/projection-watch': typeof ApiPublicHooksProjectionWatchRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
@@ -2091,6 +2133,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/refresh-ufc-rankings': typeof ApiPublicHooksRefreshUfcRankingsRoute
+  '/api/public/hooks/release-report': typeof ApiPublicHooksReleaseReportRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
   '/api/public/hooks/social-publish': typeof ApiPublicHooksSocialPublishRoute
   '/api/public/hooks/sync-espn-hoops': typeof ApiPublicHooksSyncEspnHoopsRoute
@@ -2272,11 +2315,13 @@ export interface FileRoutesById {
   '/_league/admin_/feedback': typeof LeagueAdminFeedbackRoute
   '/_league/admin_/health': typeof LeagueAdminHealthRoute
   '/_league/admin_/honors': typeof LeagueAdminHonorsRoute
+  '/_league/admin_/hq': typeof LeagueAdminHqRoute
   '/_league/admin_/injuries': typeof LeagueAdminInjuriesRoute
   '/_league/admin_/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/_league/admin_/leagues': typeof LeagueAdminLeaguesRoute
   '/_league/admin_/notifications': typeof LeagueAdminNotificationsRoute
   '/_league/admin_/people': typeof LeagueAdminPeopleRoute
+  '/_league/admin_/posts': typeof LeagueAdminPostsRoute
   '/_league/admin_/prospects': typeof LeagueAdminProspectsRoute
   '/_league/admin_/rank-gaps': typeof LeagueAdminRankGapsRoute
   '/_league/admin_/store': typeof LeagueAdminStoreRoute
@@ -2313,6 +2358,7 @@ export interface FileRoutesById {
   '/_league/history_/season/$year': typeof LeagueHistorySeasonYearRoute
   '/_league/matchups_/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/_league/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/agent-report': typeof ApiPublicHooksAgentReportRoute
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/cleanup-nightly': typeof ApiPublicHooksCleanupNightlyRoute
@@ -2326,6 +2372,7 @@ export interface FileRoutesById {
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/moment-watch': typeof ApiPublicHooksMomentWatchRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
+  '/api/public/hooks/post-render': typeof ApiPublicHooksPostRenderRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/projection-watch': typeof ApiPublicHooksProjectionWatchRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
@@ -2350,6 +2397,7 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/refresh-ufc-rankings': typeof ApiPublicHooksRefreshUfcRankingsRoute
+  '/api/public/hooks/release-report': typeof ApiPublicHooksReleaseReportRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
   '/api/public/hooks/social-publish': typeof ApiPublicHooksSocialPublishRoute
   '/api/public/hooks/sync-espn-hoops': typeof ApiPublicHooksSyncEspnHoopsRoute
@@ -2531,11 +2579,13 @@ export interface FileRouteTypes {
     | '/admin/feedback'
     | '/admin/health'
     | '/admin/honors'
+    | '/admin/hq'
     | '/admin/injuries'
     | '/admin/league-history'
     | '/admin/leagues'
     | '/admin/notifications'
     | '/admin/people'
+    | '/admin/posts'
     | '/admin/prospects'
     | '/admin/rank-gaps'
     | '/admin/store'
@@ -2572,6 +2622,7 @@ export interface FileRouteTypes {
     | '/history/season/$year'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
+    | '/api/public/hooks/agent-report'
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/cleanup-nightly'
@@ -2585,6 +2636,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/moment-watch'
     | '/api/public/hooks/nfl-week-rollover'
+    | '/api/public/hooks/post-render'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/projection-watch'
     | '/api/public/hooks/rebuild-projections'
@@ -2609,6 +2661,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/refresh-ufc-rankings'
+    | '/api/public/hooks/release-report'
     | '/api/public/hooks/settle-predict'
     | '/api/public/hooks/social-publish'
     | '/api/public/hooks/sync-espn-hoops'
@@ -2782,11 +2835,13 @@ export interface FileRouteTypes {
     | '/admin/feedback'
     | '/admin/health'
     | '/admin/honors'
+    | '/admin/hq'
     | '/admin/injuries'
     | '/admin/league-history'
     | '/admin/leagues'
     | '/admin/notifications'
     | '/admin/people'
+    | '/admin/posts'
     | '/admin/prospects'
     | '/admin/rank-gaps'
     | '/admin/store'
@@ -2823,6 +2878,7 @@ export interface FileRouteTypes {
     | '/history/season/$year'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
+    | '/api/public/hooks/agent-report'
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/cleanup-nightly'
@@ -2836,6 +2892,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/moment-watch'
     | '/api/public/hooks/nfl-week-rollover'
+    | '/api/public/hooks/post-render'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/projection-watch'
     | '/api/public/hooks/rebuild-projections'
@@ -2860,6 +2917,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/refresh-ufc-rankings'
+    | '/api/public/hooks/release-report'
     | '/api/public/hooks/settle-predict'
     | '/api/public/hooks/social-publish'
     | '/api/public/hooks/sync-espn-hoops'
@@ -3040,11 +3098,13 @@ export interface FileRouteTypes {
     | '/_league/admin_/feedback'
     | '/_league/admin_/health'
     | '/_league/admin_/honors'
+    | '/_league/admin_/hq'
     | '/_league/admin_/injuries'
     | '/_league/admin_/league-history'
     | '/_league/admin_/leagues'
     | '/_league/admin_/notifications'
     | '/_league/admin_/people'
+    | '/_league/admin_/posts'
     | '/_league/admin_/prospects'
     | '/_league/admin_/rank-gaps'
     | '/_league/admin_/store'
@@ -3081,6 +3141,7 @@ export interface FileRouteTypes {
     | '/_league/history_/season/$year'
     | '/_league/matchups_/$week/$home'
     | '/_league/scores/$week/$home'
+    | '/api/public/hooks/agent-report'
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/cleanup-nightly'
@@ -3094,6 +3155,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/moment-watch'
     | '/api/public/hooks/nfl-week-rollover'
+    | '/api/public/hooks/post-render'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/projection-watch'
     | '/api/public/hooks/rebuild-projections'
@@ -3118,6 +3180,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/refresh-ufc-rankings'
+    | '/api/public/hooks/release-report'
     | '/api/public/hooks/settle-predict'
     | '/api/public/hooks/social-publish'
     | '/api/public/hooks/sync-espn-hoops'
@@ -3190,6 +3253,7 @@ export interface RootRouteChildren {
   LivePostseasonSportRoute: typeof LivePostseasonSportRoute
   LiveStatsSportRoute: typeof LiveStatsSportRoute
   LiveUfcRankingsRoute: typeof LiveUfcRankingsRoute
+  ApiPublicHooksAgentReportRoute: typeof ApiPublicHooksAgentReportRoute
   ApiPublicHooksBackfillGradesRoute: typeof ApiPublicHooksBackfillGradesRoute
   ApiPublicHooksBackfillHistoryRoute: typeof ApiPublicHooksBackfillHistoryRoute
   ApiPublicHooksCleanupNightlyRoute: typeof ApiPublicHooksCleanupNightlyRoute
@@ -3203,6 +3267,7 @@ export interface RootRouteChildren {
   ApiPublicHooksLeagueWeeklyRoute: typeof ApiPublicHooksLeagueWeeklyRoute
   ApiPublicHooksMomentWatchRoute: typeof ApiPublicHooksMomentWatchRoute
   ApiPublicHooksNflWeekRolloverRoute: typeof ApiPublicHooksNflWeekRolloverRoute
+  ApiPublicHooksPostRenderRoute: typeof ApiPublicHooksPostRenderRoute
   ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
   ApiPublicHooksProjectionWatchRoute: typeof ApiPublicHooksProjectionWatchRoute
   ApiPublicHooksRebuildProjectionsRoute: typeof ApiPublicHooksRebuildProjectionsRoute
@@ -3227,6 +3292,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshScoresRoute: typeof ApiPublicHooksRefreshScoresRoute
   ApiPublicHooksRefreshStandingsRoute: typeof ApiPublicHooksRefreshStandingsRoute
   ApiPublicHooksRefreshUfcRankingsRoute: typeof ApiPublicHooksRefreshUfcRankingsRoute
+  ApiPublicHooksReleaseReportRoute: typeof ApiPublicHooksReleaseReportRoute
   ApiPublicHooksSettlePredictRoute: typeof ApiPublicHooksSettlePredictRoute
   ApiPublicHooksSocialPublishRoute: typeof ApiPublicHooksSocialPublishRoute
   ApiPublicHooksSyncEspnHoopsRoute: typeof ApiPublicHooksSyncEspnHoopsRoute
@@ -4411,6 +4477,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueAdminHonorsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/admin_/hq': {
+      id: '/_league/admin_/hq'
+      path: '/admin/hq'
+      fullPath: '/admin/hq'
+      preLoaderRoute: typeof LeagueAdminHqRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/admin_/injuries': {
       id: '/_league/admin_/injuries'
       path: '/admin/injuries'
@@ -4444,6 +4517,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/people'
       fullPath: '/admin/people'
       preLoaderRoute: typeof LeagueAdminPeopleRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/admin_/posts': {
+      id: '/_league/admin_/posts'
+      path: '/admin/posts'
+      fullPath: '/admin/posts'
+      preLoaderRoute: typeof LeagueAdminPostsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/admin_/prospects': {
@@ -4698,6 +4778,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueScoresWeekHomeRouteImport
       parentRoute: typeof LeagueScoresRoute
     }
+    '/api/public/hooks/agent-report': {
+      id: '/api/public/hooks/agent-report'
+      path: '/api/public/hooks/agent-report'
+      fullPath: '/api/public/hooks/agent-report'
+      preLoaderRoute: typeof ApiPublicHooksAgentReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/backfill-grades': {
       id: '/api/public/hooks/backfill-grades'
       path: '/api/public/hooks/backfill-grades'
@@ -4787,6 +4874,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/nfl-week-rollover'
       fullPath: '/api/public/hooks/nfl-week-rollover'
       preLoaderRoute: typeof ApiPublicHooksNflWeekRolloverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/post-render': {
+      id: '/api/public/hooks/post-render'
+      path: '/api/public/hooks/post-render'
+      fullPath: '/api/public/hooks/post-render'
+      preLoaderRoute: typeof ApiPublicHooksPostRenderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/process-waivers': {
@@ -4955,6 +5049,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/refresh-ufc-rankings'
       fullPath: '/api/public/hooks/refresh-ufc-rankings'
       preLoaderRoute: typeof ApiPublicHooksRefreshUfcRankingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/release-report': {
+      id: '/api/public/hooks/release-report'
+      path: '/api/public/hooks/release-report'
+      fullPath: '/api/public/hooks/release-report'
+      preLoaderRoute: typeof ApiPublicHooksReleaseReportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/settle-predict': {
@@ -5134,11 +5235,13 @@ interface LeagueRouteRouteChildren {
   LeagueAdminFeedbackRoute: typeof LeagueAdminFeedbackRoute
   LeagueAdminHealthRoute: typeof LeagueAdminHealthRoute
   LeagueAdminHonorsRoute: typeof LeagueAdminHonorsRoute
+  LeagueAdminHqRoute: typeof LeagueAdminHqRoute
   LeagueAdminInjuriesRoute: typeof LeagueAdminInjuriesRoute
   LeagueAdminLeagueHistoryRoute: typeof LeagueAdminLeagueHistoryRoute
   LeagueAdminLeaguesRoute: typeof LeagueAdminLeaguesRoute
   LeagueAdminNotificationsRoute: typeof LeagueAdminNotificationsRoute
   LeagueAdminPeopleRoute: typeof LeagueAdminPeopleRoute
+  LeagueAdminPostsRoute: typeof LeagueAdminPostsRoute
   LeagueAdminProspectsRoute: typeof LeagueAdminProspectsRoute
   LeagueAdminRankGapsRoute: typeof LeagueAdminRankGapsRoute
   LeagueAdminStoreRoute: typeof LeagueAdminStoreRoute
@@ -5230,11 +5333,13 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueAdminFeedbackRoute: LeagueAdminFeedbackRoute,
   LeagueAdminHealthRoute: LeagueAdminHealthRoute,
   LeagueAdminHonorsRoute: LeagueAdminHonorsRoute,
+  LeagueAdminHqRoute: LeagueAdminHqRoute,
   LeagueAdminInjuriesRoute: LeagueAdminInjuriesRoute,
   LeagueAdminLeagueHistoryRoute: LeagueAdminLeagueHistoryRoute,
   LeagueAdminLeaguesRoute: LeagueAdminLeaguesRoute,
   LeagueAdminNotificationsRoute: LeagueAdminNotificationsRoute,
   LeagueAdminPeopleRoute: LeagueAdminPeopleRoute,
+  LeagueAdminPostsRoute: LeagueAdminPostsRoute,
   LeagueAdminProspectsRoute: LeagueAdminProspectsRoute,
   LeagueAdminRankGapsRoute: LeagueAdminRankGapsRoute,
   LeagueAdminStoreRoute: LeagueAdminStoreRoute,
@@ -5479,6 +5584,7 @@ const rootRouteChildren: RootRouteChildren = {
   LivePostseasonSportRoute: LivePostseasonSportRoute,
   LiveStatsSportRoute: LiveStatsSportRoute,
   LiveUfcRankingsRoute: LiveUfcRankingsRoute,
+  ApiPublicHooksAgentReportRoute: ApiPublicHooksAgentReportRoute,
   ApiPublicHooksBackfillGradesRoute: ApiPublicHooksBackfillGradesRoute,
   ApiPublicHooksBackfillHistoryRoute: ApiPublicHooksBackfillHistoryRoute,
   ApiPublicHooksCleanupNightlyRoute: ApiPublicHooksCleanupNightlyRoute,
@@ -5492,6 +5598,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksLeagueWeeklyRoute: ApiPublicHooksLeagueWeeklyRoute,
   ApiPublicHooksMomentWatchRoute: ApiPublicHooksMomentWatchRoute,
   ApiPublicHooksNflWeekRolloverRoute: ApiPublicHooksNflWeekRolloverRoute,
+  ApiPublicHooksPostRenderRoute: ApiPublicHooksPostRenderRoute,
   ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
   ApiPublicHooksProjectionWatchRoute: ApiPublicHooksProjectionWatchRoute,
   ApiPublicHooksRebuildProjectionsRoute: ApiPublicHooksRebuildProjectionsRoute,
@@ -5517,6 +5624,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshScoresRoute: ApiPublicHooksRefreshScoresRoute,
   ApiPublicHooksRefreshStandingsRoute: ApiPublicHooksRefreshStandingsRoute,
   ApiPublicHooksRefreshUfcRankingsRoute: ApiPublicHooksRefreshUfcRankingsRoute,
+  ApiPublicHooksReleaseReportRoute: ApiPublicHooksReleaseReportRoute,
   ApiPublicHooksSettlePredictRoute: ApiPublicHooksSettlePredictRoute,
   ApiPublicHooksSocialPublishRoute: ApiPublicHooksSocialPublishRoute,
   ApiPublicHooksSyncEspnHoopsRoute: ApiPublicHooksSyncEspnHoopsRoute,
