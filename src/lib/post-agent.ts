@@ -15,7 +15,7 @@ export type PostFormat = "image" | "video";
 
 /** X still templates (social/stills/<id>/index.html) and TikTok video templates (social/templates/<id>/). */
 export type StillTemplate = "take" | "list" | "trade" | "moment";
-export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket" | "guess-the-player";
+export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket" | "guess-the-player" | "perfect-season";
 export type PostTemplate = StillTemplate | VideoTemplate;
 
 /** The NFL list topic for each weekday (0 = Sunday), following the fantasy week. Kinds are content-picks GraphicTemplates. */
@@ -58,7 +58,8 @@ export function planDay(day: string): PlannedPost[] {
     // The late-morning TikTok takes turns: Blind Rank one day, Guess the Player the next.
     { slot: 11, platform: "tiktok", format: "video", ...(guessDay ? { template: "guess-the-player" as const, kind: "guess-the-player" } : { template: "blind-rank" as const, kind: "blind-rank" }), time: sunday ? "10:52" : "11:46" },
     { slot: 12, platform: "tiktok", format: "video", template: "fleece-or-fair", kind: "fleece-or-fair", time: sunday ? "19:42" : "16:12" },
-    { slot: 13, platform: "tiktok", format: "video", template: "random-week-bracket", kind: "random-week-bracket", time: sunday ? "21:18" : "20:36" },
+    // The evening TikTok takes turns too: Random Week Bracket, then Perfect Season (the in-app 17-0 game).
+    { slot: 13, platform: "tiktok", format: "video", ...(guessDay ? { template: "perfect-season" as const, kind: "perfect-season" } : { template: "random-week-bracket" as const, kind: "random-week-bracket" }), time: sunday ? "21:18" : "20:36" },
   ];
 }
 
@@ -172,6 +173,7 @@ export const LIMITS: Record<PostTemplate, TextLimits> = {
   "blind-rank": { reactions: 28, caption: 300 },
   "random-week-bracket": { caption: 300 },
   "guess-the-player": { caption: 300 },
+  "perfect-season": { caption: 300 },
 };
 
 /**

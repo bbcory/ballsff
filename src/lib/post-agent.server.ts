@@ -390,6 +390,32 @@ caption: the TikTok caption, max 300 characters, dares viewers to guess before c
   };
 }
 
+async function buildPerfect(row: QueueRow, episode: number): Promise<Built | BuildFail> {
+  const { serverPack } = await import("./games.server");
+  // The job's own address has refused this file before (403); the public site is the backup.
+  const index = await serverPack("nfl").catch(async () => {
+    const { indexPack, PACK_VERSION } = await import("./games/pack");
+    const r = await fetch(`https://bbsports.app/games-data/nfl.v${PACK_VERSION}.json`, { signal: AbortSignal.timeout(30_000) }).catch(() => null);
+    return r?.ok ? indexPack(await r.json()) : null;
+  });
+  if (!index) return { fail: "The Games data didn't load for Perfect Season." };
+  const { perfectEpisode } = await import("./post-agent-perfect");
+  const ep = perfectEpisode(index, daySeed(row.day, 1700), episode);
+  if (!ep) return { fail: "The Perfect Season bot couldn't finish a run today." };
+  const losses = ep.games.filter((g) => !g.win).length;
+  const facts = {
+    ids: [], goal: "17-0", games: 17, record: ep.record, projected: ep.projected, perfect: ep.perfect, losses, result: ep.endLine,
+    picks: ep.picks.map((p) => ({ slot: p.slot, player: p.name, from: `${p.season} ${p.team}`, line: p.line })),
+  };
+  return {
+    template: "perfect-season",
+    facts,
+    data: ep,
+    ask: `This is "Perfect Season", a TikTok: a roster drafted one pick at a time from random real NFL team-seasons (the in-app Perfect Season game), then a simulated 17-game season. It finished ${ep.record}${ep.perfect ? ", a PERFECT season, which almost never happens" : ""}. Projected was ${ep.projected}.
+caption: the TikTok caption, max 300 characters, reacts to how it went (name one or two of the picks), dares viewers to draft a better roster in the free BB Sports Games app, up to three hashtags at the end.`,
+  };
+}
+
 /* --------------------------------------------------------------- writing */
 
 const FIELD_HELP: Record<string, string> = {
@@ -459,6 +485,7 @@ export async function writeDue(now = Date.now(), max = 4) {
   const forecasts = buildForecasts(snap.pool.players as LabPlayer[], snap.intel);
   const { count: fleeceDone } = await conn.from("post_queue").select("id", { count: "exact", head: true }).eq("template", "fleece-or-fair").in("status", ["ready", "rendering", "rendered", "queued", "posted"]);
   const { count: guessDone } = await conn.from("post_queue").select("id", { count: "exact", head: true }).eq("template", "guess-the-player").in("status", ["ready", "rendering", "rendered", "queued", "posted"]);
+  const { count: perfectDone } = await conn.from("post_queue").select("id", { count: "exact", head: true }).eq("template", "perfect-season").in("status", ["ready", "rendering", "rendered", "queued", "posted"]);
   let written = 0, dropped = 0;
   for (const row of rows) {
     let built: Built | BuildFail;
@@ -472,6 +499,7 @@ export async function writeDue(now = Date.now(), max = 4) {
         : row.template === "blind-rank" ? buildBlindRank(row, snap, recent)
         : row.template === "random-week-bracket" ? buildBracket(row, snap)
         : row.template === "guess-the-player" ? await buildGuess(row, snap, recent, (guessDone ?? 0) + 1)
+        : row.template === "perfect-season" ? await buildPerfect(row, (perfectDone ?? 0) + 1)
         : { fail: `Unknown template ${row.template}` };
     } catch (e) {
       built = { fail: `Couldn't build it: ${e instanceof Error ? e.message : String(e)}` };

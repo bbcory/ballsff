@@ -119,6 +119,25 @@ describe("guess the player", () => {
   });
 });
 
+describe("perfect season", () => {
+  it("alternates Random Week Bracket and Perfect Season, on the opposite days to Guess the Player's partner", () => {
+    const day = (d: string) => planDay(d).filter((p) => p.platform === "tiktok").map((p) => p.template);
+    expect(new Set([...day("2026-12-16"), ...day("2026-12-17")])).toEqual(new Set(["guess-the-player", "blind-rank", "fleece-or-fair", "random-week-bracket", "perfect-season"]));
+  });
+  it("builds a full episode from the real game engine, the same every time", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { indexPack } = await import("../src/lib/games/pack");
+    const { perfectEpisode } = await import("../src/lib/post-agent-perfect");
+    const index = indexPack(JSON.parse(readFileSync("public/games-data/nfl.v1.json", "utf8")));
+    const a = perfectEpisode(index, 9011, 3)!;
+    expect(a).toEqual(perfectEpisode(index, 9011, 3));
+    expect(a.picks).toHaveLength(8);
+    expect(a.games).toHaveLength(17);
+    expect(a.record).toBe(`${a.games.filter((g) => g.win).length}-${a.games.filter((g) => !g.win).length}`);
+    for (const g of a.games) expect(g.win).toBe(g.us > g.them);
+  });
+});
+
 describe("settings and summary", () => {
   it("is off until turned on", () => {
     expect(normalizeSettings(null).enabled).toBe(false);

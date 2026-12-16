@@ -1,0 +1,19 @@
+{
+  "id": "perfect-season",
+  "title": "Perfect Season: can a random roster go 17-0?",
+  "what": "Eight picks, each a real team-season card flipped over and a player drafted from it (the in-app Perfect Season game's own bot run), the projected record, then the 17-game season filling in with a pause at 16-0 and the final record. Replaces challenge-17-0 for the Post Agent: no slot reels (Games rule), no headshots.",
+  "formats": ["story"],
+  "size": "1080x1920",
+  "fps": 30,
+  "fields": {
+    "ep": "int episode number",
+    "picks": "array of {slot, season, team, abbr, color, color2, name, pos, line}",
+    "projected": "string like '13-4'",
+    "games": "array of {opp, home, us, them, win}",
+    "record": "string like '16-1'",
+    "perfect": "bool",
+    "endLine": "string under the final record"
+  },
+  "data_sources": "src/lib/post-agent-perfect.ts perfectEpisode: perfect.ts botRun + finishRun on the NFL games pack, seeded by day.",
+  "example": "example.json"
+}
