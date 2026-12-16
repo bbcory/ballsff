@@ -103,7 +103,7 @@ export function build(input: BuildInput): BuildResult {
     punch: "", cta: "Explain this one. Comments.", footnote: `${pool.season} regular season, through Week ${lw}`,
   };
   return {
-    data, facts: { ids: c.ids, kind: c.kind, season: pool.season, ...c.facts },
+    data, facts: { ids: c.ids, kind: c.kind, season: pool.season, through: lw, ...c.facts },
     ask: `This is "Stat Shock", a short TikTok with one ridiculous real stat: "${c.headline}". The bars are in the facts.
 punch: one line shown big under the bars, max 40 characters, a funny reaction that adds no new number (like "Seven Colts receivers. Still not close.").
 caption: the TikTok caption, max 300 characters, makes people want to argue or explain it, up to three hashtags at the end.`,
