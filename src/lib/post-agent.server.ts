@@ -471,11 +471,16 @@ async function replayPlays(snap: Snapshot): Promise<NonNullable<VideoExtra["play
   return out;
 }
 
+const WEEKLY_RECAPS = new Set<string>(["perfect-lineup", "points-replay"]);
+
 async function buildVideo(row: QueueRow, template: PostTemplate, snap: Snapshot, recent: Set<string>, extra: VideoExtra, episode: number): Promise<Built | BuildFail> {
   const { videoBuilder } = await import("./post-agent-videos");
   const mod = videoBuilder(template);
   if (!mod) return { fail: `No builder for ${template}` };
-  const r = mod.build({ day: row.day, seed: daySeed(row.day, row.slot * 97), episode, pool: snap.pool, intel: snap.intel, recent, extra });
+  // Weekly recaps are about one fixed week and run once a week: the week's stars will have been in other posts,
+  // so the three-day no-repeat rule would stop them almost every time.
+  const fresh = WEEKLY_RECAPS.has(template) ? new Set<string>() : recent;
+  const r = mod.build({ day: row.day, seed: daySeed(row.day, row.slot * 97), episode, pool: snap.pool, intel: snap.intel, recent: fresh, extra });
   if ("fail" in r) return r;
   // Same number check the tests run: anything printed on the video has to come from the facts.
   const ok = allowedNumbers(r.facts);
