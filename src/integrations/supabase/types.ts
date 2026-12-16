@@ -9383,6 +9383,88 @@ export type Database = {
           },
         ]
       }
+      post_queue: {
+        Row: {
+          attempts: number
+          buffer_post_id: string | null
+          caption: string
+          checks: Json | null
+          claimed_at: string | null
+          created_at: string
+          data: Json | null
+          day: string
+          error: string | null
+          facts: Json | null
+          format: string
+          id: string
+          kind: string
+          media_path: string | null
+          media_url: string | null
+          platform: string
+          post_at: string
+          post_url: string | null
+          posted_at: string | null
+          slot: number
+          sport: string
+          status: string
+          template: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          buffer_post_id?: string | null
+          caption?: string
+          checks?: Json | null
+          claimed_at?: string | null
+          created_at?: string
+          data?: Json | null
+          day: string
+          error?: string | null
+          facts?: Json | null
+          format: string
+          id?: string
+          kind: string
+          media_path?: string | null
+          media_url?: string | null
+          platform: string
+          post_at: string
+          post_url?: string | null
+          posted_at?: string | null
+          slot: number
+          sport?: string
+          status?: string
+          template: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          buffer_post_id?: string | null
+          caption?: string
+          checks?: Json | null
+          claimed_at?: string | null
+          created_at?: string
+          data?: Json | null
+          day?: string
+          error?: string | null
+          facts?: Json | null
+          format?: string
+          id?: string
+          kind?: string
+          media_path?: string | null
+          media_url?: string | null
+          platform?: string
+          post_at?: string
+          post_url?: string | null
+          posted_at?: string | null
+          slot?: number
+          sport?: string
+          status?: string
+          template?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       postseason_cache: {
         Row: {
           payload: NonNullable<Json>
@@ -10033,6 +10115,7 @@ export type Database = {
           profile_accent: string
           profile_background: string
           social_visibility: string
+          stats_visibility: string
           stubs_showcase: boolean
           terms_accepted_at: string | null
           updated_at: string
@@ -10065,6 +10148,7 @@ export type Database = {
           profile_accent?: string
           profile_background?: string
           social_visibility?: string
+          stats_visibility?: string
           stubs_showcase?: boolean
           terms_accepted_at?: string | null
           updated_at?: string
@@ -10096,6 +10180,7 @@ export type Database = {
           profile_accent?: string
           profile_background?: string
           social_visibility?: string
+          stats_visibility?: string
           stubs_showcase?: boolean
           terms_accepted_at?: string | null
           updated_at?: string

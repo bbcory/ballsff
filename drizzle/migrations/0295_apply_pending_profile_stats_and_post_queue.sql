@@ -1,0 +1,1 @@
+-- Run the pending 0293_profile_stats_visibility and 0294_post_agent migrations exactly as written.
