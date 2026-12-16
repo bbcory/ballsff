@@ -247,6 +247,10 @@ export default function ContentCalendar({ openPost, startReview, startSession }:
   const heading = view === "week" ? `${niceDay(range.from)} – ${niceDay(range.to)}` : `${MONTHS[dayDate(anchor).getUTCMonth()]} ${dayDate(anchor).getUTCFullYear()}`;
 
   return <div className="space-y-5">
+    {/* Dec 16, 2026: the Post Agent replaced this calendar; its timers now run the agent, so nothing here posts. */}
+    <a href="/admin/posts" className="block rounded-lg border border-primary/50 bg-surface-2 p-3 text-sm">
+      <b>Replaced by the Post Agent.</b> Nothing on this calendar posts anymore. X and TikTok posts are now written, rendered and posted automatically. <span className="font-semibold text-primary underline">Open the Post Agent</span>
+    </a>
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-dynasty">Publishing desk</p><h2 className="mt-1 text-3xl sm:text-4xl">Content calendar</h2><p className="mt-1 text-sm text-muted-foreground">Every post, on every app, at the best time. Tap a post to build, approve or post it.</p></div>
       <Button variant="outline" onClick={() => setResearch(true)}><BookOpen className="h-4 w-4" />Why these times</Button>

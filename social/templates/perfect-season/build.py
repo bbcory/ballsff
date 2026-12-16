@@ -50,37 +50,37 @@ scene = f'''<template>
 #bg2 {{ position:absolute; inset:0; background:repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 2px, transparent 2px 64px); }}
 #hdr {{ position:absolute; left:120px; top:250px; width:660px; }}
 #eye {{ display:flex; justify-content:space-between; font-size:26px; font-weight:800; letter-spacing:.14em; color:#d4af37; }}
-#title {{ font-family:"League Gothic", sans-serif; font-size:96px; line-height:.92; margin-top:6px; }}
+#title {{ font-family:"League Gothic", sans-serif; font-size:78px; line-height:.92; margin-top:6px; }}
 #title b {{ color:#d4af37; font-weight:400; }}
-#stage {{ position:absolute; left:120px; top:470px; width:660px; height:250px; perspective:1400px; }}
+#stage {{ position:absolute; left:120px; top:446px; width:660px; height:200px; perspective:1400px; }}
 .card {{ position:absolute; inset:0; }}
 .cf {{ position:absolute; inset:0; border-radius:26px; border:4px solid rgba(255,255,255,.85); display:flex; flex-direction:column; align-items:center; justify-content:center; box-shadow:0 30px 70px rgba(0,0,0,.6); backface-visibility:hidden; }}
-.cy {{ font-size:34px; font-weight:900; letter-spacing:.2em; opacity:.85; }}
-.ct {{ font-family:"League Gothic", sans-serif; font-size:104px; line-height:.95; text-transform:uppercase; text-shadow:0 6px 24px rgba(0,0,0,.5); }}
-.cr {{ font-size:28px; font-weight:800; opacity:.85; }}
-#lbl {{ position:absolute; left:120px; top:736px; width:660px; display:flex; justify-content:space-between; font-size:26px; font-weight:800; letter-spacing:.1em; }}
+.cy {{ font-size:28px; font-weight:900; letter-spacing:.2em; opacity:.85; }}
+.ct {{ font-family:"League Gothic", sans-serif; font-size:92px; line-height:.95; text-transform:uppercase; text-shadow:0 6px 24px rgba(0,0,0,.5); }}
+.cr {{ font-size:24px; font-weight:800; opacity:.85; }}
+#lbl {{ position:absolute; left:120px; top:656px; width:660px; display:flex; justify-content:space-between; font-size:26px; font-weight:800; letter-spacing:.1em; }}
 #lbl .r {{ color:#d4af37; }}
-#roster {{ position:absolute; left:120px; top:786px; width:660px; }}
-.pr {{ position:relative; height:76px; margin-bottom:8px; display:flex; align-items:center; border-radius:14px; background:#141418; border:2px solid rgba(255,255,255,.08); opacity:.25; }}
+#roster {{ position:absolute; left:120px; top:700px; width:660px; }}
+.pr {{ position:relative; height:58px; margin-bottom:6px; display:flex; align-items:center; border-radius:14px; background:#141418; border:2px solid rgba(255,255,255,.08); opacity:.25; }}
 .ps {{ width:92px; text-align:center; font-size:22px; font-weight:900; color:#d4af37; letter-spacing:.06em; }}
-.pb {{ width:8px; height:52px; border-radius:4px; margin-right:16px; }}
-.nm {{ font-family:"League Gothic", sans-serif; font-size:44px; line-height:1; }}
-.ln {{ font-size:19px; font-weight:700; color:rgba(255,255,255,.62); margin-top:3px; }}
-#proj {{ position:absolute; left:120px; top:470px; width:660px; height:250px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:26px; border:3px solid rgba(212,175,55,.7); background:#131317; }}
+.pb {{ width:8px; height:40px; border-radius:4px; margin-right:16px; }}
+.nm {{ font-family:"League Gothic", sans-serif; font-size:36px; line-height:1; }}
+.ln {{ font-size:17px; font-weight:700; color:rgba(255,255,255,.62); margin-top:3px; }}
+#proj {{ position:absolute; left:120px; top:446px; width:660px; height:200px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:26px; border:3px solid rgba(212,175,55,.7); background:#131317; }}
 #proj .a {{ font-size:28px; font-weight:900; letter-spacing:.14em; color:#d4af37; }}
-#proj .b {{ font-family:"League Gothic", sans-serif; font-size:130px; line-height:1; }}
-#grid {{ position:absolute; left:120px; top:470px; width:660px; display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; }}
-.g {{ height:76px; border-radius:12px; background:#141418; border:2px solid rgba(255,255,255,.1); display:flex; flex-direction:column; align-items:center; justify-content:center; }}
+#proj .b {{ font-family:"League Gothic", sans-serif; font-size:110px; line-height:1; }}
+#grid {{ position:absolute; left:120px; top:446px; width:660px; display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; }}
+.g {{ height:64px; border-radius:12px; background:#141418; border:2px solid rgba(255,255,255,.1); display:flex; flex-direction:column; align-items:center; justify-content:center; }}
 .go {{ font-size:16px; font-weight:800; color:rgba(255,255,255,.7); }}
-.gs {{ font-family:"League Gothic", sans-serif; font-size:32px; line-height:1.05; }}
-#rec {{ position:absolute; left:120px; top:736px; width:660px; display:flex; justify-content:space-between; align-items:baseline; }}
+.gs {{ font-family:"League Gothic", sans-serif; font-size:28px; line-height:1.05; }}
+#rec {{ position:absolute; left:120px; top:650px; width:660px; display:flex; justify-content:space-between; align-items:baseline; }}
 #rec .k {{ font-size:26px; font-weight:900; letter-spacing:.14em; color:#d4af37; }}
-#rec .v {{ font-family:"League Gothic", sans-serif; font-size:64px; }}
-#sus {{ position:absolute; left:120px; top:560px; width:660px; text-align:center; font-family:"League Gothic", sans-serif; font-size:92px; line-height:1; color:#d4af37; text-shadow:0 10px 40px rgba(0,0,0,.8); }}
-#end {{ position:absolute; left:120px; top:470px; width:660px; height:250px; border-radius:26px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:{"#d4af37" if PERFECT else "#131317"}; color:{"#111" if PERFECT else "#fff"}; border:4px solid {"#fff" if PERFECT else "rgba(229,72,77,.8)"}; }}
-#end .a {{ font-family:"League Gothic", sans-serif; font-size:{120 if PERFECT else 150}px; line-height:.95; }}
-#end .b {{ font-size:26px; font-weight:800; margin-top:6px; padding:0 20px; }}
-#cta {{ position:absolute; left:120px; top:1500px; width:660px; text-align:center; padding:18px; border-radius:18px; border:3px solid #d4af37; background:#131317; }}
+#rec .v {{ font-family:"League Gothic", sans-serif; font-size:48px; }}
+#sus {{ position:absolute; left:120px; top:470px; width:660px; text-align:center; font-family:"League Gothic", sans-serif; font-size:92px; line-height:1; color:#d4af37; text-shadow:0 10px 40px rgba(0,0,0,.8); }}
+#end {{ position:absolute; left:120px; top:446px; width:660px; height:200px; border-radius:26px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:{"#d4af37" if PERFECT else "#131317"}; color:{"#111" if PERFECT else "#fff"}; border:4px solid {"#fff" if PERFECT else "rgba(229,72,77,.8)"}; }}
+#end .a {{ font-family:"League Gothic", sans-serif; font-size:{100 if PERFECT else 120}px; line-height:.95; }}
+#end .b {{ font-size:22px; font-weight:800; margin-top:6px; padding:0 20px; }}
+#cta {{ position:absolute; left:120px; top:820px; width:660px; text-align:center; padding:18px; border-radius:18px; border:3px solid #d4af37; background:#131317; }}
 #cta1 {{ font-size:30px; font-weight:900; }}
 #cta2 {{ font-size:22px; font-weight:700; color:rgba(255,255,255,.7); margin-top:4px; }}
 #flash {{ position:absolute; inset:0; background:#d4af37; opacity:0; }}
@@ -107,7 +107,7 @@ for (let k = 0; k < NP; k++) {{
   // Team-season card flips over, then the drafted player lights up in his roster row.
   tl.fromTo("#c" + k + " .cf", {{ rotationY: -90, scale: 0.92 }}, {{ rotationY: 0, scale: 1, duration: 0.42, ease: "back.out(1.6)" }}, PT[k]);
   tl.to("#c" + k + " .cf", {{ y: 40, scale: 0.6, opacity: 0, duration: 0.3, ease: "power2.in" }}, PT[k] + {PICK - 0.35:.3f});
-  tl.fromTo("#p" + k, {{ opacity: 0.25, x: -24 }}, {{ opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }}, PT[k] + 0.62);
+  tl.fromTo("#p" + k, {{ opacity: 0.25, x: 24 }}, {{ opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }}, PT[k] + 0.62);
   tl.fromTo("#p" + k, {{ boxShadow: "0 0 0 0 rgba(212,175,55,0)" }}, {{ boxShadow: "0 0 0 3px rgba(212,175,55,.9)", duration: 0.2, yoyo: true, repeat: 1 }}, PT[k] + 0.62);
   tl.call(() => {{ document.getElementById("lbln").textContent = (k + 1) + "/" + NP; }}, [], PT[k] + 0.62);
 }}
@@ -125,6 +125,7 @@ for (let k = 0; k < GT.length; k++) {{
 tl.fromTo("#end", {{ scale: 2.2, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: 0.28, ease: "power4.in" }}, {T_END:.3f});
 tl.fromTo("#flash", {{ opacity: 0 }}, {{ opacity: {0.35 if PERFECT else 0.12}, duration: 0.05 }}, {T_END + 0.28:.3f});
 tl.to("#flash", {{ opacity: 0, duration: 0.5 }}, {T_END + 0.33:.3f});
+tl.to("#roster", {{ opacity: 0.18, duration: 0.3 }}, {T_END + 1.2:.3f});
 tl.fromTo("#cta", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.35, ease: "back.out(2)" }}, {T_END + 1.4:.3f});
 window.__timelines["ps"] = tl;
 </script>
