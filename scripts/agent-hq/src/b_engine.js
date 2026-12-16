@@ -51,13 +51,27 @@ class Batch{
   geo(){const g=new T3.BufferGeometry();g.setAttribute('position',new T3.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new T3.Float32BufferAttribute(this.n,3));g.setAttribute('color',new T3.Float32BufferAttribute(this.c,3));return g}
 }
 /* S = lit world, F = floors and paving (lit, but too flat to cast a shadow), E = always-glowing (screens, LEDs), L = lamps (dim by day), GT = gold trim */
-const S=new Batch(),F=new Batch(),E=new Batch(),L=new Batch(),GT=new Batch(),ALLB=[S,F,E,L,GT];
+const S=new Batch(),F=new Batch(),E=new Batch(),L=new Batch(),GT=new Batch(),TRB=new Batch(),ALLB=[S,F,E,L,GT,TRB];   // TRB = trees and plants, which sway in the wind
 const pushAll=(x,y,z,ry,rx)=>{for(const b of ALLB)b.push(x,y,z,ry,rx)},popAll=()=>{for(const b of ALLB)b.pop()};
 const MAT=new T3.MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:0});
 const MATE=new T3.MeshBasicMaterial({vertexColors:true,toneMapped:false});
 const MATL=new T3.MeshBasicMaterial({vertexColors:true,toneMapped:false});
 const MATG=new T3.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.35,emissive:C('#8a5a08'),emissiveIntensity:.3});
+/* wind: leaves and grass lean a little, more the higher they are, in slow gusts that roll across the valley */
+const WIND={value:0};
+function sway(m,amp){m.onBeforeCompile=sh=>{sh.uniforms.uWind=WIND;
+  sh.vertexShader='uniform float uWind;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  #ifdef USE_INSTANCING
+    vec4 wS=modelMatrix*instanceMatrix*vec4(transformed,1.0);float hS=max(0.0,transformed.y-0.2);
+  #else
+    vec4 wS=modelMatrix*vec4(transformed,1.0);float hS=max(0.0,wS.y+0.35);
+  #endif
+  float gS=0.65+0.35*sin(uWind*0.23+wS.x*0.013+wS.z*0.009),kS=hS*hS*${amp.toFixed(4)}*gS;
+  transformed.x+=sin(uWind*1.7+wS.x*0.31+wS.z*0.17)*kS;transformed.z+=sin(uWind*1.3+wS.z*0.27+wS.x*0.11)*kS*0.6;`)};
+  m.customProgramCacheKey=()=>'sway'+amp;return m}
+const MATSW=sway(new T3.MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:0}),.006);
 const DYN=[];           // per-frame callbacks (t,dt)
+DYN.push(t=>{WIND.value=t});
 const wp=(x,y,z)=>{const v=new T3.Vector3(x,y,z).applyMatrix4(S.M);if(REC)REC.live.push({v});return v};
 /* put a live mesh/group into the current room transform */
 function place(obj,x,y,z,ry,rx){_o.position.set(x,y,z);_o.rotation.set(rx||0,ry||0,0);_o.scale.set(1,1,1);_o.updateMatrix();obj.matrixAutoUpdate=false;obj.matrix.multiplyMatrices(S.M,_o.matrix);scene.add(obj);if(REC)REC.live.push({obj});return obj}
@@ -107,8 +121,8 @@ const roomLights=[];
 
 /* ---- the campus ---- */
 function tree(x,z,s,pine,y){y=y||0;
-  if(pine){S.cyl(x,y+.03,z,.1*s,.6*s,'#3b2a1c');S.cone(x,y+.45*s,z,.66*s,1.25*s,'#1c5433');S.cone(x,y+1.1*s,z,.5*s,1.05*s,'#21633b');S.cone(x,y+1.7*s,z,.33*s,.85*s,'#287444')}
-  else{S.box(x,y+.03,z,.86,.46,.86,'#121317');GT.box(x,y+.49,z,.9,.045,.9,GOLD);S.sph(x,y+1.05,z,.56,'#1f5f38');S.sph(x+.22,y+1.42,z-.12,.38,'#28774a');S.sph(x-.2,y+1.3,z+.16,.3,'#236a40')}
+  if(pine){TRB.cyl(x,y+.03,z,.1*s,.6*s,'#3b2a1c');TRB.cone(x,y+.45*s,z,.66*s,1.25*s,'#1c5433');TRB.cone(x,y+1.1*s,z,.5*s,1.05*s,'#21633b');TRB.cone(x,y+1.7*s,z,.33*s,.85*s,'#287444')}
+  else{S.box(x,y+.03,z,.86,.46,.86,'#121317');GT.box(x,y+.49,z,.9,.045,.9,GOLD);TRB.sph(x,y+1.05,z,.56,'#1f5f38');TRB.sph(x+.22,y+1.42,z-.12,.38,'#28774a');TRB.sph(x-.2,y+1.3,z+.16,.3,'#236a40')}
 }
 function lampPost(x,y,z,h){S.box(x,y,z,.3,.14,.3,'#101114');S.cyl(x,y,z,.065,h,'#17181d');GT.cyl(x,y+h,z,.1,.05,GOLD);L.sph(x,y+h+.2,z,.18,'#ffe2ad');glow(x,y+h+.2,z,2.3,'#ffcf87',.5)}
 function bench(x,z,ry){pushAll(x,FY,z,ry);S.box(0,.34,0,1.8,.07,.46,'#8a6238');S.box(0,.46,-.22,1.8,.4,.06,'#8a6238');for(const k of[-1,1]){S.box(k*.72,0,0,.08,.34,.42,'#15161a');S.box(k*.72,.34,-.22,.07,.52,.07,'#15161a')}popAll()}

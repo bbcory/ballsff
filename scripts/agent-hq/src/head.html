@@ -51,6 +51,7 @@ body.lock{overflow:hidden}
 #labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #labels>*{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform;transform:translate(-999px,-999px)}
 .rl{font:600 11.5px/1 Barlow,sans-serif;color:#efe9d8;background:rgba(8,8,10,.66);border:1px solid rgba(214,178,94,.38);padding:4px 9px;border-radius:99px;pointer-events:auto;cursor:pointer;transition:opacity .3s}
+@media(max-width:619px){.rl{font-size:10.5px;padding:3px 7px}}
 .nm{font:600 12px/1 Barlow,sans-serif;padding:3px 8px;border-radius:99px;background:rgba(8,8,10,.6);color:#e9e4d6}
 .bub{font:700 12px/1 Barlow,sans-serif;padding:3px 6px;min-width:18px;text-align:center;border-radius:9px;background:#f3f0e8;color:#0b0b0d;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .bub.ok{background:var(--ok)}.bub.bad{background:#ff4d3f;color:#fff}.bub.zz{background:rgba(28,30,38,.9);color:#cfcabd}.bub.go{background:var(--gold);color:#16120a}
@@ -86,7 +87,9 @@ body[data-app] header,body[data-app] .side,body[data-app] .hook,body[data-app] .
 .card .ch{display:flex;gap:9px;align-items:center}
 .card .ch svg{flex:none;border-radius:9px;background:#1c1d23}
 .card .who{flex:1}
-.card .who b{display:block;font-size:17px;line-height:1.15}
+.card .who b{display:block;font-size:17px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .wl{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:2px}
+.card .wl .rm{white-space:nowrap}
 .card .rm{background:none;border:0;padding:2px 0;color:var(--gold2);font-size:13.5px;font-weight:600;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .card .x{flex:none;width:40px;height:40px;border-radius:11px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);font-size:22px;line-height:1;cursor:pointer}
 .card .role{margin:0;font-size:14.5px;line-height:1.35;color:#ece7da}
@@ -113,13 +116,38 @@ body[data-app] header,body[data-app] .side,body[data-app] .hook,body[data-app] .
 .go{display:flex;flex-wrap:wrap;gap:6px}
 .go button{min-height:44px;padding:0 13px;border-radius:11px;border:1px solid rgba(214,178,94,.55);background:rgba(214,178,94,.15);color:var(--gold2);font-weight:600;font-size:14px;cursor:pointer}
 .go .more{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink)}
-.strip{display:flex;gap:4px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none;padding:3px;background:rgba(8,8,10,.62);border-radius:14px;border:1px solid rgba(255,255,255,.1);cursor:default}
+.nav{display:flex;gap:6px;align-items:stretch}
+.pplb{flex:none;min-height:48px;padding:0 12px;border-radius:14px;border:1px solid rgba(214,178,94,.6);background:rgba(20,17,10,.88);color:var(--gold2);font-weight:700;font-size:14px;display:flex;align-items:center;gap:7px;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.pplb svg{flex:none}
+.pplb[aria-expanded=true]{background:var(--gold);color:#16120a;border-color:var(--gold)}
+.strip{flex:1;display:flex;gap:4px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none;padding:3px;background:rgba(8,8,10,.72);border-radius:14px;border:1px solid rgba(255,255,255,.1);cursor:default;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);scroll-padding:0 40px}
 .strip::-webkit-scrollbar{display:none}
-.strip button{flex:none;width:44px;height:44px;border-radius:11px;border:1px solid transparent;background:transparent;padding:0;display:grid;place-items:center;position:relative;cursor:pointer}
-.strip svg{border-radius:8px;background:#1c1d23}
-.strip button.sel{border-color:var(--gold);background:rgba(214,178,94,.2)}
-.strip .all{width:auto;padding:0 13px;font-weight:700;font-size:14px}
-.strip i{position:absolute;right:3px;top:3px;width:10px;height:10px;border-radius:50%;border:2px solid #0b0b0d;background:#9fb0c4}
+.strip button{flex:none;height:40px;border-radius:11px;border:1px solid transparent;background:rgba(255,255,255,.04);padding:0 10px 0 4px;display:flex;align-items:center;gap:6px;position:relative;cursor:pointer;font-size:13px;font-weight:600;color:#ece7da;max-width:150px}
+.strip button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strip svg{flex:none;border-radius:8px;background:#1c1d23}
+.strip button.sel{border-color:var(--gold);background:rgba(214,178,94,.2);color:#fff}
+.strip button.hot{background:rgba(255,77,63,.14);border-color:rgba(255,107,94,.45)}
+.strip .all{padding:0 13px;font-weight:700;font-size:14px}
+.strip i{position:absolute;left:25px;top:3px;width:10px;height:10px;border-radius:50%;border:2px solid #0b0b0d;background:#9fb0c4}
+.ppl{position:absolute;z-index:4;left:8px;right:8px;bottom:calc(64px + var(--sb,0px));max-width:580px;margin:0 auto;max-height:min(66vh,560px);display:grid;grid-template-rows:auto minmax(0,1fr);background:rgba(10,10,13,.95);border:1px solid rgba(214,178,94,.5);border-radius:16px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);overflow:hidden;cursor:default}
+.ppl[hidden]{display:none}
+.ppl .hd{display:flex;gap:8px;align-items:center;padding:10px 10px 8px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
+.ppl .hd b{font:400 24px/1 "Bebas Neue",Impact,sans-serif;letter-spacing:.02em;flex:none}
+.ppl input{flex:1;min-width:0;height:40px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:var(--ink);padding:0 12px;font:500 16px Barlow,system-ui,sans-serif}
+.ppl input::placeholder{color:var(--mute)}
+.ppl .x{flex:none;width:40px;height:40px;border-radius:11px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);font-size:22px;line-height:1;cursor:pointer}
+.ppl .ls{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:4px 8px 10px}
+.ppl h4{margin:10px 6px 4px;font:600 12.5px Barlow,sans-serif;color:var(--mute);display:flex;justify-content:space-between;align-items:center}
+.ppl h4 button{background:none;border:0;color:var(--gold2);font-weight:600;font-size:12.5px;padding:4px 0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.ppl h4.bad{color:#ff8a7e}
+.ppl .pr{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1px 10px;align-items:center;text-align:left;padding:7px 8px;border-radius:11px;border:1px solid transparent;background:transparent;cursor:pointer;min-height:52px}
+.ppl .pr:hover,.ppl .pr:focus-visible{background:rgba(255,255,255,.05)}
+.ppl .pr.sel{border-color:var(--gold);background:rgba(214,178,94,.12)}
+.ppl .pr svg{grid-row:1/3;border-radius:9px;background:#1c1d23}
+.ppl .pr b{font-size:15px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ppl .pr em{grid-column:2/4;font-style:normal;font-size:13px;color:var(--mute);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ppl .none{color:var(--mute);font-size:14px;padding:16px 8px}
+.card .nv{flex:none;width:40px;height:40px;border-radius:11px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);font-size:24px;line-height:1;padding:0 0 3px;cursor:pointer}
 #load{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--mute);font-size:15px;transition:opacity .6s;pointer-events:none}
 .note{color:var(--mute);font-size:13px;margin:8px 4px 0}
 .chip{font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:#22232a;color:var(--mute);white-space:nowrap}
@@ -159,8 +187,9 @@ body[data-app] header,body[data-app] .side,body[data-app] .hook,body[data-app] .
       </div>
       <div class="hud dock" id="dock">
         <div class="card" id="card" hidden></div>
-        <div class="strip" id="strip"></div>
+        <div class="nav"><button class="pplb" id="bPpl" aria-expanded="false" aria-controls="ppl"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="7" cy="6.5" r="3.2" fill="currentColor"/><circle cx="14.2" cy="7.5" r="2.6" fill="currentColor" opacity=".7"/><path d="M1.5 17c.4-3.4 2.6-5.4 5.5-5.4s5.1 2 5.5 5.4z" fill="currentColor"/><path d="M12.6 17c-.2-1.9-.9-3.4-2-4.4.9-.6 2.1-.9 3.6-.9 2.4 0 4.2 1.7 4.5 5.3z" fill="currentColor" opacity=".7"/></svg>People</button><div class="strip" id="strip"></div></div>
       </div>
+      <div class="ppl" id="ppl" hidden role="dialog" aria-label="Everyone in the front office"><div class="hd"><b>People</b><input id="pplQ" type="search" placeholder="Find by name, office or job" autocomplete="off" enterkeyhint="search"><button class="x" id="pplX" aria-label="Close the list">&times;</button></div><div class="ls" id="pplL"></div></div>
       <div id="load">Building the campus…</div>
     </div>
     <p class="note">Sample activity: this preview is not connected to the app. <span id="grow"></span></p>

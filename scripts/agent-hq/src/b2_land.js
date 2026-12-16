@@ -20,6 +20,12 @@ function buildLand(){
     h-=(1-ss(POND.r-3.5,POND.r+3.5,Math.hypot(x-POND.x,z-POND.z)))*1.25;
     return h;
   }
+  /* the highway goes underground in a covered cutting on the flat valley floor, one to the north at the edge of the city
+     and one to the south: that is where traffic comes from and goes to, so no car ever appears or vanishes in the open */
+  const PN=-470,PS=470,TUN=28;LAND.portals=[{x:axisX(PN),z:PN},{x:axisX(PS),z:PS}];
+  /* the railway: alongside the highway down the valley, swinging wide east of the campus and the houses; trees keep off it */
+  const railX=z=>axisX(z)+32+52*(1-ss(90,200,Math.abs(z))),onRail=(x,z)=>Math.abs(z)<PS+16&&Math.abs(x-railX(z))<7,onRailWide=(x,z)=>Math.abs(z)<PS+16&&Math.abs(x-railX(z))<16;
+  const CHIM=[];   // chimney tops, for the smoke
   LAND.ground=ground;
   const LP=[],LC2=[];   // lights that only show at night (see below)
   LAND.clampCam=p=>{const g=ground(p.x,p.z)+2.6;if(p.y<g){p.y=g;return true}return false};
@@ -58,8 +64,8 @@ function buildLand(){
 
   const ringPts=rrPts(RDX,RDZ,8,2).map(p=>({x:p.x,z:p.z})),ring=poly(ringPts,true);
   const north=[],south=[];
-  for(let z=-RDZ;z>=-560;z-=7)north.push({x:axisX(z),z});
-  for(let z=RDZ;z<=520;z+=7)south.push({x:axisX(z),z});
+  for(let z=-RDZ;z>PN-TUN/2;z-=7)north.push({x:axisX(z),z});north.push({x:axisX(PN-TUN/2),z:PN-TUN/2});
+  for(let z=RDZ;z<PS+TUN/2;z+=7)south.push({x:axisX(z),z});south.push({x:axisX(PS+TUN/2),z:PS+TUN/2});
   const hwy=poly(north),sth=poly(south);
   road(ring,4.8,true);road(hwy,4.8,true);road(sth,4.8,true);
   /* paths from the steps to the road, a lay-by for the team bus, crossings */
@@ -91,19 +97,19 @@ function buildLand(){
     const WC=['#d9d5c8','#b9c4cf','#c9b79a','#a8b8a0','#cfc0b8'],RC=['#7a2f2a','#3a4660','#4a3423','#2f5a45'];
     [[36,-16.5,0],[45,-16.8,0],[54,-16.3,0],[36,-1.5,PI],[45,-1.2,PI],[54,-1.6,PI],[63,-9,-PI/2]].forEach(([x,z,ry],i)=>{const w=rr(4.6,5.8),d=rr(4,4.8),hh=rr(2.3,2.8);
       pushAll(x,GY,z,ry);S.box(0,0,0,w,hh,d,WC[i%5],{grad:.25});S.add(pyr,0,hh+.75,0,w*1.1,1.5,d*1.1,RC[i%4],{grad:.3});S.box(w*.22,0,d/2,.75,1.5,.06,'#3a2416');
-        for(const wx of[-w*.28,w*.05])L.box(wx,1.05,d/2+.02,.8,.7,.04,'#ffe0a3');L.box(-w/2-.02,1.05,0,.04,.7,.9,'#ffe0a3');S.box(-w*.25,hh+.5,-d*.15,.5,1.3,.5,'#5a5d66');
+        for(const wx of[-w*.28,w*.05])L.box(wx,1.05,d/2+.02,.8,.7,.04,'#ffe0a3');L.box(-w/2-.02,1.05,0,.04,.7,.9,'#ffe0a3');S.box(-w*.25,hh+.5,-d*.15,.5,1.3,.5,'#5a5d66');CHIM.push(wp(-w*.25,hh+1.85,-d*.15));
         const q=wp(w*.22,2.1,d/2+.5);light(q.x,q.y,q.z,'#ffd9a0',.8);
       popAll()})}
 
   /* ---- trees on the lawn (full detail, they cast shadows) ---- */
   /* faceted, like the woods beyond, and light enough to plant a lot of them */
   const c6=ni(new T3.ConeGeometry(.5,1,6,1,true)),ico0=ni(new T3.IcosahedronGeometry(.5,0));
-  const leafy=(x,z,s)=>{S.box(x,GY,z,.2*s,1.0*s,.2*s,'#4a3423');S.add(ico0,x,GY+1.7*s,z,1.7*s,1.55*s,1.7*s,'#2a7a45',{ry:x,grad:.3});S.add(ico0,x+.4*s,GY+2.2*s,z-.12*s,1.05*s,1*s,1.05*s,'#348c50',{ry:z,grad:.3});S.add(ico0,x-.34*s,GY+2.0*s,z+.28*s,.95*s,.9*s,.95*s,'#2f8249',{ry:x+z,grad:.3})};
-  const pine=(x,z,s)=>{S.box(x,GY,z,.18*s,.6*s,.18*s,'#3b2a1c');S.add(c6,x,GY+1.05*s,z,1.34*s,1.3*s,1.34*s,'#1c5433',{ry:x,grad:.3});S.add(c6,x,GY+1.65*s,z,1.0*s,1.1*s,1.0*s,'#21633b',{ry:z,grad:.3});S.add(c6,x,GY+2.2*s,z,.68*s,.9*s,.68*s,'#287444',{ry:x+z,grad:.3})};
-  {const ok=(x,z)=>{const c=campD(x,z);if(c<1.6)return false;const ro=Math.abs(Math.hypot(Math.max(Math.abs(x)-(RDX-8),0),Math.max(Math.abs(z)-(RDZ-8),0))-8);if(ro<3.6)return false;
+  const leafy=(x,z,s)=>{TRB.box(x,GY,z,.2*s,1.0*s,.2*s,'#4a3423');TRB.add(ico0,x,GY+1.7*s,z,1.7*s,1.55*s,1.7*s,'#2a7a45',{ry:x,grad:.3});TRB.add(ico0,x+.4*s,GY+2.2*s,z-.12*s,1.05*s,1*s,1.05*s,'#348c50',{ry:z,grad:.3});TRB.add(ico0,x-.34*s,GY+2.0*s,z+.28*s,.95*s,.9*s,.95*s,'#2f8249',{ry:x+z,grad:.3})};
+  const pine=(x,z,s)=>{TRB.box(x,GY,z,.18*s,.6*s,.18*s,'#3b2a1c');TRB.add(c6,x,GY+1.05*s,z,1.34*s,1.3*s,1.34*s,'#1c5433',{ry:x,grad:.3});TRB.add(c6,x,GY+1.65*s,z,1.0*s,1.1*s,1.0*s,'#21633b',{ry:z,grad:.3});TRB.add(c6,x,GY+2.2*s,z,.68*s,.9*s,.68*s,'#287444',{ry:x+z,grad:.3})};
+  const okLawn=(x,z)=>{if(onRail(x,z))return false;const c=campD(x,z);if(c<1.6||(c>2.3&&c<4.6))return false;   // keep the walking path round the slab clearconst ro=Math.abs(Math.hypot(Math.max(Math.abs(x)-(RDX-8),0),Math.max(Math.abs(z)-(RDZ-8),0))-8);if(ro<3.6)return false;
       if(Math.abs(x)<9&&z>PLZ&&z<RDZ+3)return false;if(Math.abs(Math.abs(x)-16.5)<12.5&&z>RDZ+2&&z<RDZ+20)return false;if(Math.abs(x-axisX(z))<4.4&&Math.abs(z)>RDZ-3)return false;
       if(x>RDX&&x<68&&Math.abs(z+9)<11.5)return false;if(Math.hypot(x-POND.x,z-POND.z)<POND.r+3.2)return false;if(x<-RDX&&x>-48&&Math.abs(z-POND.z-3)<2)return false;return true};
-    let n=0;for(let i=0;i<900&&n<72;i++){const x=rr(-70,74),z=rr(-76,82);if(!ok(x,z)||campD(x,z)>46)continue;const s=rr(1.5,2.5);if(rng()<.5)pine(x,z,s);else leafy(x,z,s*.72);n++}}
+  {let n=0;for(let i=0;i<900&&n<72;i++){const x=rr(-70,74),z=rr(-76,82);if(!okLawn(x,z)||campD(x,z)>46)continue;const s=rr(1.5,2.5);if(rng()<.5)pine(x,z,s);else leafy(x,z,s*.72);n++}}
 
   /* ---- woods on the hills and clumps down the valley: instanced, far too many to draw one by one ---- */
   {const c5=ni(new T3.ConeGeometry(.5,1,5,1,true)),pb=new Batch(),lb=new Batch();
@@ -111,10 +117,10 @@ function buildLand(){
     lb.add(ico0,0,1.15,0,1.9,1.7,1.9,'#2a7a45',{grad:.35});lb.add(ico0,.45,1.75,-.1,1.15,1.05,1.15,'#369052',{grad:.3});
     const A=[],B=[];
     for(let i=0;i<26000&&A.length+B.length<1050;i++){const a=rng()*PI*2,R=60+Math.pow(rng(),.8)*520,x=Math.cos(a)*R,z=Math.sin(a)*R,h=ground(x,z),ax=Math.abs(x-axisX(z));
-      if(campD(x,z)<44||ax<9||Math.hypot(x-CITY.x,z-CITY.z)<150||Math.hypot(x-POND.x,z-POND.z)<POND.r+5||h>70)continue;
+      if(campD(x,z)<44||ax<9||onRail(x,z)||Math.hypot(x-CITY.x,z-CITY.z)<150||Math.hypot(x-POND.x,z-POND.z)<POND.r+5||h>70)continue;
       const wood=fbm(x*.021+3,z*.021+17),hill=ss(1.5,10,h-GY);if(rng()>(hill>.2?ss(.36,.6,wood)*.95:ss(.55,.7,wood)*.5))continue;
       (rng()<(hill>.5?.72:.4)?A:B).push([x,h-.15,z,rr(2.4,4.6)*(1+hill*.35),rng()*6.28,rr(.78,1.12)])}
-    const mat=new T3.MeshLambertMaterial({vertexColors:true}),c=new T3.Color();
+    const mat=sway(new T3.MeshLambertMaterial({vertexColors:true}),.016),c=new T3.Color();
     for(const[list,b]of[[A,pb],[B,lb]]){const im=new T3.InstancedMesh(b.geo(),mat,list.length);list.forEach((t,i)=>{_o.position.set(t[0],t[1],t[2]);_o.rotation.set(0,t[4],0);_o.scale.set(t[3],t[3]*rr(.9,1.25),t[3]);_o.updateMatrix();im.setMatrixAt(i,_o.matrix);im.setColorAt(i,c.setScalar(t[5]))});im.frustumCulled=false;scene.add(im)}}
 
   /* ---- the city up the road ---- */
@@ -134,7 +140,7 @@ function buildLand(){
       if(rng()<.55||h>50)tower(bx+rr(-2,2),bz+rr(-2,2),rr(15,22),rr(15,22),h);
       else{tower(bx-6.5,bz+rr(-5,5),rr(9,11.5),rr(11,20),h*rr(.6,1));tower(bx+6.5,bz+rr(-5,5),rr(9,11.5),rr(11,20),h*rr(.5,1.1))}}
     for(let i=0;i<46;i++){const a=rng()*PI*2,R=rr(175,285),x=CITY.x+Math.cos(a)*R*1.05,z=CITY.z+Math.sin(a)*R*.8;if(Math.abs(x-axisX(z))<10||ground(x,z)>GY+3)continue;tower(x,z,rr(10,20),rr(10,20),rr(5,13))}
-    const day=ctex(256,256,true),nt=ctex(256,256,true);
+    const day=ctex(256,256,true),nt=ctex(256,256,true);LAND.cityNight=nt;
     {const g=day.g,h=nt.g;g.fillStyle='#d6d9df';g.fillRect(0,0,256,256);h.fillStyle='#000';h.fillRect(0,0,256,256);
       for(let i=0;i<16;i++)for(let j=0;j<16;j++){g.fillStyle=['#3b4a61','#46566f','#33415a','#51627c'][Math.floor(rng()*4)];g.fillRect(i*16+3,j*16+3,10,10);
         if(rng()<.36){h.globalAlpha=rr(.45,1);h.fillStyle=['#ffd98a','#ffe9b8','#fff3d6','#cfe6ff','#ffcf70'][Math.floor(rng()*5)];h.fillRect(i*16+3,j*16+3,10,10)}}
@@ -164,35 +170,161 @@ function buildLand(){
     LAND.clouds=new T3.Mesh(b.geo(),new T3.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.96}));LAND.clouds.frustumCulled=false;scene.add(LAND.clouds);DYN.push((t,dt)=>{LAND.clouds.rotation.y+=dt*.0035})}
   DYN.push(()=>{sky.position.copy(cam.position)});
 
-  /* ---- traffic: cars come down from the city, round the campus and away south, and back ---- */
-  {const cb=new Batch(),w8=ni(new T3.CylinderGeometry(.5,.5,1,8));cb.rbox(0,.3,0,1.5,.62,3.3,.16,'#ffffff');cb.rbox(0,.86,-.18,1.32,.5,1.7,.16,'#2b3648');
-    for(const x of[-.74,.74])for(const z of[-1.05,1.05])cb.add(w8,x,.3,z,.6,.2,.6,'#15161a',{rz:PI/2});
-    cb.box(0,.56,1.64,1.26,.14,.04,'#fff3c4',{grad:0});cb.box(0,.58,-1.64,1.26,.12,.04,'#c81e1e',{grad:0});cb.box(0,.004,0,1.9,.01,3.7,'#08080a',{grad:0});   // the last one is the shadow under the car
+  /* ---- the covered cuttings: concrete mouth, grassed roof and banks, lamps over the way in ---- */
+  for(const[pz,dir]of[[PN,-1],[PS,1]]){const x=axisX(pz),nx=axisX(pz+dir*4),ry=Math.atan2(nx-x,dir*4);
+    pushAll(x,GY,pz,ry);   /* turned to face back down the road: local +z runs into the tunnel */
+      for(const k of[-1,1]){S.box(k*3.2,0,TUN/2,1.2,6.2,TUN,'#8d929a',{grad:.2});                                  // side walls
+        for(let i=0;i<3;i++)S.box(k*(5.2+i*2.2),0,TUN/2,2.4,5.4-i*1.7,TUN+1.5-i*.6,i?'#3f7d3a':'#4a8a40',{grad:.3})}   // banks stepping down to the valley
+      S.box(0,5.6,TUN/2,8.6,.9,TUN,'#4a8a40',{grad:.2});S.box(0,6.5,TUN/2,8,.3,TUN-.6,'#3f7d3a',{grad:0});            // grassed roof
+      S.box(0,0,-.4,9.2,6.9,.8,'#9aa0a8',{grad:.15});S.box(0,6.9,-.4,9.8,.45,1.1,'#7a8088',{grad:0});                 // the face of the portal
+      S.box(0,0,TUN/2,6.4,.02,TUN,'#2b2c33',{grad:0});E.box(0,.02,-.84,5.9,4.7,.06,'#050507',{grad:0});E.box(0,.02,TUN/2,5.9,4.7,TUN-1,'#050507',{grad:0});   // dark inside
+      for(const k of[-1,1]){L.box(k*2.2,5.05,-.9,.7,.14,.12,'#ffe9bf');const q=wp(k*2.2,5,-1.3);light(q.x,q.y,q.z,'#ffd9a0',.9)}
+      L.box(0,5.6,-.9,3.6,.4,.1,'#ffe9bf');
+    popAll()}
+
+  /* ---- traffic: real driving. Every car keeps its distance from the one ahead, slows for bends and for the campus,
+     brakes and pulls away smoothly, and starts and ends its trip inside a tunnel, so nobody pops in or out ---- */
+  {const w8=ni(new T3.CylinderGeometry(.5,.5,1,10)),PAINT=['#d6b25e','#e5e7eb','#0f1115','#b91c1c','#1d4ed8','#64748b','#f59e0b','#0f766e','#f3f0e8','#3f3f46','#7c2d12','#14532d','#c7ccd4','#9d174d'];
+    const GLASS='#1b2433',TYRE='#121317',TRIM='#1c1d22',HL='#fff3c4',TL='#c81e1e';
+    /* each model: paint(b) adds the painted panels, trim(b) everything that keeps its own colour; len/half-width for spacing and lights */
+    const wheels=(b,xs,zs,r)=>{for(const x of xs)for(const z of zs){b.add(w8,x,r,z,r*2,.22,r*2,TYRE,{rz:PI/2,grad:0});b.add(w8,x*1.04,r,z,r*1.1,.06,r*1.1,'#8b9099',{rz:PI/2,grad:0})}};
+    const shadowP=(b,w,l)=>b.box(0,.004,0,w,.01,l,'#060608',{grad:0});
+    const MODELS={
+      sedan:{len:3.4,hw:.72,v:[11,14],paint(b){b.rbox(0,.22,0,1.46,.5,3.4,.18,'#fff',{grad:.2});b.rbox(0,.62,-.1,1.3,.46,1.75,.2,'#fff',{grad:.1})},
+        trim(b){b.rbox(0,.66,-.1,1.33,.36,1.62,.14,GLASS,{grad:0});b.box(0,.6,.72,1.2,.3,.1,GLASS,{grad:0,rx:-.55});b.box(0,.6,-.92,1.2,.28,.1,GLASS,{grad:0,rx:.55});
+          b.box(0,.2,1.69,1.36,.14,.06,TRIM,{grad:0});b.box(0,.2,-1.69,1.36,.14,.06,TRIM,{grad:0});for(const k of[-1,1]){b.box(k*.5,.46,1.7,.32,.11,.04,HL,{grad:0});b.box(k*.52,.5,-1.7,.32,.1,.04,TL,{grad:0});b.box(k*.76,.66,.42,.08,.07,.14,TRIM,{grad:0})}
+          wheels(b,[-.68,.68],[-1.08,1.08],.31);shadowP(b,1.9,3.8)}},
+      suv:{len:3.7,hw:.8,v:[10.5,13],paint(b){b.rbox(0,.3,0,1.62,.62,3.7,.2,'#fff',{grad:.2});b.rbox(0,.88,-.25,1.52,.62,2.55,.18,'#fff',{grad:.1})},
+        trim(b){b.rbox(0,.95,-.25,1.55,.42,2.42,.12,GLASS,{grad:0});b.box(0,.92,1.04,1.38,.38,.1,GLASS,{grad:0,rx:-.32});b.box(0,1.52,-.25,1.3,.06,2.1,'#2a2b30',{grad:0});
+          b.box(0,.26,1.86,1.5,.2,.08,TRIM,{grad:0});b.box(0,.26,-1.86,1.5,.2,.08,TRIM,{grad:0});for(const k of[-1,1]){b.box(k*.56,.62,1.86,.34,.13,.04,HL,{grad:0});b.box(k*.6,.7,-1.86,.24,.24,.04,TL,{grad:0});b.box(k*.84,.98,.78,.09,.09,.16,TRIM,{grad:0})}
+          wheels(b,[-.74,.74],[-1.18,1.18],.36);shadowP(b,2.1,4.1)}},
+      van:{len:4.1,hw:.82,v:[9.5,12],paint(b){b.rbox(0,.3,.1,1.66,1.62,3.9,.16,'#fff',{grad:.2});b.rbox(0,.3,1.75,1.62,.82,.7,.2,'#fff',{grad:.2})},
+        trim(b){b.box(0,1.12,1.86,1.44,.62,.1,GLASS,{grad:0,rx:-.38});for(const k of[-1,1])b.box(k*.835,1.2,1.4,.02,.48,.66,GLASS,{grad:0});b.box(0,.26,2.08,1.56,.18,.08,TRIM,{grad:0});
+          b.box(0,1.55,-1.86,1.4,.04,.02,TRIM,{grad:0});for(const k of[-1,1]){b.box(k*.58,.64,2.08,.3,.12,.04,HL,{grad:0});b.box(k*.72,.8,-1.86,.14,.36,.04,TL,{grad:0})}
+          wheels(b,[-.75,.75],[-1.25,1.35],.36);shadowP(b,2.1,4.5)}},
+      truck:{len:6.1,hw:.86,v:[8.5,10.5],paint(b){b.rbox(0,.42,2.25,1.72,1.55,1.55,.18,'#fff',{grad:.2})},
+        trim(b){b.rbox(0,.5,-.7,1.76,2.32,4.4,.08,'#e9e6dc',{grad:.15});b.box(0,.5,-.7,1.78,.12,4.42,'#9aa1ab',{grad:0});b.box(0,1.45,3.04,1.44,.68,.1,GLASS,{grad:0,rx:-.12});
+          b.box(0,.28,3.04,1.62,.26,.1,TRIM,{grad:0});b.box(0,.12,.6,1.5,.3,5.2,TRIM,{grad:0});for(const k of[-1,1]){b.box(k*.6,.66,3.05,.28,.14,.04,HL,{grad:0});b.box(k*.78,.7,-2.92,.12,.3,.04,TL,{grad:0})}
+          wheels(b,[-.78,.78],[-2.2,-1.35,2.25],.42);shadowP(b,2.1,6.5)}},
+      bus:{len:8.4,hw:.92,v:[8,10],paint(b){b.rbox(0,.38,0,1.84,2.5,8.4,.2,'#fff',{grad:.2})},
+        trim(b){b.box(0,1.45,0,1.86,.95,7.3,GLASS,{grad:0});b.box(0,1.15,4.2,1.64,1.3,.06,GLASS,{grad:0});b.box(0,.62,0,1.86,.12,8.42,'#f2f0ea',{grad:0});b.box(0,2.92,-.6,1.2,.22,2.4,'#9aa1ab',{grad:0});
+          b.box(0,2.45,4.21,1.06,.24,.04,'#ffb020',{grad:0});for(const k of[-1,1]){b.box(k*.64,.62,4.21,.28,.14,.04,HL,{grad:0});b.box(k*.76,.76,-4.21,.14,.36,.04,TL,{grad:0})}
+          wheels(b,[-.82,.82],[-2.7,2.8],.46);shadowP(b,2.3,8.8)}}};
+
+    /* the routes: down from the city, round the campus (one way, like a roundabout) and away south, and back */
     const iN=ringPts.reduce((b,p,i)=>Math.hypot(p.x,p.z+RDZ)<Math.hypot(ringPts[b].x,ringPts[b].z+RDZ)?i:b,0),iS=ringPts.reduce((b,p,i)=>Math.hypot(p.x,p.z-RDZ)<Math.hypot(ringPts[b].x,ringPts[b].z-RDZ)?i:b,0),nR=ringPts.length;
-    const arc=(a,b)=>{const o=[];for(let i=a;;i=(i-1+nR)%nR){o.push(ringPts[i]);if(i===b)break}return o};   // counter-clockwise, like a roundabout
-    const rev=a=>a.slice().reverse(),A=poly([...rev(north),...arc(iN,iS).slice(1,-1),...south]),B=poly([...rev(south),...arc(iS,iN).slice(1,-1),...north]),Cc=poly(rev(ringPts),true);
-    const PAINT=['#d6b25e','#e5e7eb','#0f1115','#b91c1c','#1d4ed8','#64748b','#f59e0b','#0f766e','#f3f0e8','#3f3f46'];
-    const cars=[];for(let i=0;i<7;i++){cars.push({pl:A,s:A.L*(i+rng()*.6)/7,v:rr(9,13)});cars.push({pl:B,s:B.L*(i+rng()*.6)/7,v:rr(9,13)})}
-    for(let i=0;i<3;i++)cars.push({pl:Cc,s:Cc.L*i/3,v:rr(5.5,7)});
-    const parked=LOTS.filter(()=>rng()<.62),nM=cars.length,im=new T3.InstancedMesh(cb.geo(),new T3.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.25}),nM+parked.length),c=new T3.Color();
-    im.frustumCulled=false;scene.add(im);
-    for(let i=0;i<nM+parked.length;i++)im.setColorAt(i,c.copy(C(rpick(PAINT))));
-    parked.forEach((q,i)=>{_o.position.set(q.x+rr(-.08,.08),ROAD,q.z+rr(-.2,.2));_o.rotation.set(0,q.h+rr(-.04,.04),0);_o.scale.set(1,1,1);_o.updateMatrix();im.setMatrixAt(nM+i,_o.matrix)});
-    const hp=new Float32Array(nM*9),hc=new Float32Array(nM*9);for(let i=0;i<nM;i++)hc.set([1,.95,.75,1,.95,.75,1,.1,.08],i*9);
+    const arc=(a,b)=>{const o=[];for(let i=a;;i=(i-1+nR)%nR){o.push(ringPts[i]);if(i===b)break}return o};
+    /* at each junction the way on and the way off meet the loop a few car lengths apart, so turning cars never share a corner */
+    const md=(i,d)=>((i+d)%nR+nR)%nR,J=(z,dx)=>({x:axisX(z)+dx,z});
+    /* each way has its own corner, a little to its own side, and the two ways part a full road point before the loop:
+       the junction mouth flares like a real one, so cars turning in and out never pinch together */
+    const jNin=J(-RDZ-4.5,-2),jNout=J(-RDZ-4.5,2),jSin=J(RDZ+4.5,2),jSout=J(RDZ+4.5,-2);
+    const rev=a=>a.slice().reverse(),len=pts=>pts.reduce((L,p,i)=>i?L+Math.hypot(p.x-pts[i-1].x,p.z-pts[i-1].z):0,0);
+    /* a route that comes in, goes part way round the loop and leaves: where along it the loop starts and ends */
+    const route=(inn,loop,out)=>{const pl=poly([...inn,...loop,...out]);pl.loopFrom=len([...inn,loop[0]]);pl.loopTo=len([...inn,...loop]);return pl};
+    const A=route([...rev(north).slice(0,-2),jNin],arc(md(iN,-3),md(iS,3)),[jSout,...south.slice(2)]),B=route([...rev(south).slice(0,-2),jSin],arc(md(iS,-3),md(iN,3)),[jNout,...north.slice(2)]),Cc=poly(rev(ringPts),true);
+    const LANE=1.28;for(const pl of[A,B])pl.mergeP=pl.at(pl.loopFrom,LANE);
+    /* how sharp the road is a little ahead: the speed a car can take it at without throwing everyone sideways */
+    const bendCap=(pl,s)=>{const a=pl.at(s,LANE),b=pl.at(s+7,LANE),d=Math.abs(Math.atan2(a.ux*b.uz-a.uz*b.ux,a.ux*b.ux+a.uz*b.uz));return d<.01?99:Math.sqrt(2.6*7/d)};
+    const zoneCap=(x,z)=>campD(x,z)<30?7.5:99;   // round the campus everyone takes it easy
+
+    const cars=[],MIX=['sedan','suv','truck','sedan','van','suv','bus','sedan','suv','van'];let mi=0;const pickKind=()=>MIX[mi++%MIX.length];
+    const add=(pl,s,kind)=>{const M=MODELS[kind];cars.push({pl,s,kind,len:M.len,v0:rr(M.v[0],M.v[1]),v:0,acc:0,x:0,z:0,ux:0,uz:1,h:0,pitch:0,roll:0,wait:0,brake:0,ahead:[]})};
+    for(const pl of[A,B]){const n=10;for(let i=0;i<n;i++)add(pl,pl.L*(i+.15+rng()*.5)/n,pickKind())}
+    for(let i=0;i<4;i++)add(Cc,Cc.L*(i+rng()*.4)/4,rng()<.6?'sedan':'suv');
+    for(const c of cars){const q=c.pl.at(c.s,LANE);c.x=q.x;c.z=q.z;c.ux=q.ux;c.uz=q.uz;c.h=Math.atan2(q.ux,q.uz);c.v=Math.min(c.v0,zoneCap(q.x,q.z),bendCap(c.pl,c.s))}
+
+    /* parked cars in the lots, from the same models */
+    const parked=LOTS.filter(()=>rng()<.62).map(q=>({x:q.x+rr(-.08,.08),z:q.z+rr(-.2,.2),h:q.h+rr(-.04,.04),kind:rng()<.6?'sedan':rng()<.7?'suv':'van'}));
+
+    /* one pair of instanced meshes per model: painted (tinted per car) and trim (its own colours) */
+    const paintMat=new T3.MeshStandardMaterial({vertexColors:true,roughness:.35,metalness:.35}),trimMat=new T3.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:.1});
+    const IMS={},col=new T3.Color(),white=new T3.Color(1,1,1);
+    for(const k in MODELS){const pb=new Batch(),tb=new Batch();MODELS[k].paint(pb);MODELS[k].trim(tb);
+      const mine=cars.filter(c=>c.kind===k),still=parked.filter(c=>c.kind===k),n=mine.length+still.length;if(!n)continue;
+      const pm=new T3.InstancedMesh(pb.geo(),paintMat,n),tm=new T3.InstancedMesh(tb.geo(),trimMat,n);
+      for(const m of[pm,tm]){m.frustumCulled=false;m.castShadow=false;m.receiveShadow=true;scene.add(m)}
+      for(let i=0;i<n;i++){pm.setColorAt(i,col.copy(C(k==='bus'?rpick(['#1d4ed8','#b91c1c','#0f766e','#d6b25e']):k==='truck'?rpick(['#f3f0e8','#b91c1c','#1d4ed8','#f59e0b','#0f1115']):rpick(PAINT))));tm.setColorAt(i,white)}
+      mine.forEach((c,i)=>{c.im=[pm,tm];c.ii=i});
+      still.forEach((c,j)=>{const i=mine.length+j;_o.position.set(c.x,ROAD,c.z);_o.rotation.set(0,c.h,0);_o.scale.set(1,1,1);_o.updateMatrix();pm.setMatrixAt(i,_o.matrix);tm.setMatrixAt(i,_o.matrix)});
+      IMS[k]=[pm,tm]}
+
+    /* head and tail lights after dark: two white points in front, two red behind; the red ones flare when braking */
+    const nM=cars.length,hp=new Float32Array(nM*12),hc=new Float32Array(nM*12);
     const hg=new T3.BufferGeometry();hg.setAttribute('position',new T3.BufferAttribute(hp,3));hg.setAttribute('color',new T3.BufferAttribute(hc,3));
-    LAND.beams=new T3.Points(hg,new T3.PointsMaterial({map:glowTex,size:5.5,vertexColors:true,transparent:true,opacity:0,blending:T3.AdditiveBlending,depthWrite:false,fog:false}));LAND.beams.frustumCulled=false;LAND.beams.renderOrder=4;scene.add(LAND.beams);
+    LAND.beams=new T3.Points(hg,new T3.PointsMaterial({map:glowTex,size:4.2,vertexColors:true,transparent:true,opacity:0,blending:T3.AdditiveBlending,depthWrite:false,fog:false}));LAND.beams.frustumCulled=false;LAND.beams.renderOrder=4;scene.add(LAND.beams);
+
+    /* how far down my road (from my nose) another car's body sits, or null if it isn't on it */
+    function covers(o,c){const hl=o.len/2,ax=o.x-o.ux*hl,az=o.z-o.uz*hl,bx=o.ux*o.len,bz=o.uz*o.len,r=MODELS[o.kind].hw+.75,A=c.ahead;
+      for(let j=0;j<A.length;j+=3){const px=A[j]-ax,pz=A[j+1]-az,t=cl((px*bx+pz*bz)/(o.len*o.len),0,1),ex=px-bx*t,ez=pz-bz*t;if(ex*ex+ez*ez<r*r)return A[j+2]-c.len/2-.4}
+      return null}
+    /* how far ahead another car is in my way: the car in front in my lane, or any car standing on the road I'm about to drive
+       (a car merging in from the side is on my road before it is in my lane) */
+    function blocked(c,o){const dx=o.x-c.x,dz=o.z-c.z,ah=dx*c.ux+dz*c.uz;if(ah>45||ah<-o.len)return null;
+      if(ah>0&&Math.abs(dx*c.uz-dz*c.ux)<=1.3&&o.ux*c.ux+o.uz*c.uz>=.55)return ah-(c.len+o.len)/2;
+      return covers(o,c)}
+    /* on the loop round the campus (the rounded rectangle the ring road follows), as opposed to on the way in or out */
+    const onLoop=c=>c.pl.closed||(c.s>=c.pl.loopFrom&&c.s<=c.pl.loopTo)?1:0;
+    /* where a car waits to come onto the loop: far enough back (its centre, before the merge point) that its nose stays out of the loop */
+    const lineAt=c=>c.len/2+3.4;
+    /* nobody starts inside somebody else: anyone too close behind another car is moved back until clear */
+    for(let pass=0;pass<40;pass++){let moved=false;
+      for(const c of cars){for(const o of cars){if(o===c)continue;if(Math.hypot(o.x-c.x,o.z-c.z)<(c.len+o.len)/2+6&&cars.indexOf(c)>cars.indexOf(o)){
+        c.s=Math.max(0,c.s-9);const q=c.pl.at(c.s,LANE);c.x=q.x;c.z=q.z;c.ux=q.ux;c.uz=q.uz;c.h=Math.atan2(q.ux,q.uz);moved=true}}}
+      if(!moved)break}
     DYN.push((t,dt)=>{
-      for(let i=0;i<nM;i++){const k=cars[i];k.s+=k.v*dt;if(!k.pl.closed&&k.s>k.pl.L)k.s=0;
-        const q=k.pl.at(k.s,1.2),f=k.pl.at(k.s+1.6,1.2),h=Math.atan2(f.x-q.x,f.z-q.z),fade=k.pl.closed?1:cl(Math.min(k.s,k.pl.L-k.s)/25,0,1);
-        _o.position.set(q.x,ROAD,q.z);_o.rotation.set(0,h,0);_o.scale.setScalar(fade||.0001);_o.updateMatrix();im.setMatrixAt(i,_o.matrix);
-        const sx=Math.sin(h),cz=Math.cos(h),o=i*9;hp[o]=q.x+sx*1.7-cz*.48;hp[o+1]=ROAD+.58;hp[o+2]=q.z+cz*1.7+sx*.48;hp[o+3]=q.x+sx*1.7+cz*.48;hp[o+4]=ROAD+.58;hp[o+5]=q.z+cz*1.7-sx*.48;hp[o+6]=q.x-sx*1.7;hp[o+7]=ROAD+.6;hp[o+8]=q.z-cz*1.7}
-      im.instanceMatrix.needsUpdate=true;hg.attributes.position.needsUpdate=true});
+      if(!dt)return;dt=Math.min(dt,.05);
+      /* 1. what is in front of me: any car in my lane going my way, and anything standing on the road I'm about to drive
+         (a car merging in from the side is on my road before it is in my lane: I yield to it) */
+      for(const c of cars){if(c.wait>0)continue;c.ahead.length=0;for(let d=2;d<=24;d+=2){const q=c.pl.at(c.s+d,LANE);c.ahead.push(q.x,q.z,d)}}
+      for(const c of cars){let gap=1e9,lv=0;
+        if(c.wait<=0)for(const o of cars){if(o===c||o.wait>0)continue;
+          if(onLoop(c)&&!o.pl.closed&&o.s<o.pl.loopFrom-lineAt(o))continue;   // cars on the loop never stop for cars waiting at the line: those wait for them
+          const g=blocked(c,o);if(g===null||g>=gap)continue;
+          /* we each see the other in our way (a merge or a crossing): the roundabout rule picks who goes, so it is never both waiting */
+          if(blocked(o,c)!==null&&(onLoop(c)>onLoop(o)||(onLoop(c)===onLoop(o)&&cars.indexOf(c)<cars.indexOf(o))))continue;
+          gap=g;lv=Math.max(0,o.v*(o.ux*c.ux+o.uz*c.uz))}
+        /* about to turn onto the loop: wait at the line for anyone on the loop who would reach the merge first or close behind me */
+        /* past the line a car is committed: it goes on, and the loop treats it like anyone else */
+        if(c.wait<=0&&!c.pl.closed&&c.s<c.pl.loopFrom-lineAt(c)+.3&&c.s>c.pl.loopFrom-22){const P=c.pl.mergeP,dm=c.pl.loopFrom-c.s,tm=dm/Math.max(c.v,2);
+          for(const o of cars){if(o===c||o.wait>0||!onLoop(o))continue;const dx=P.x-o.x,dz=P.z-o.z,up=dx*o.ux+dz*o.uz;
+            if(up<-(c.len+o.len)/2||up>18||Math.hypot(dx,dz)>19)continue;
+            if(up/Math.max(o.v,2)<tm+1.8){const g=dm-lineAt(c);if(g<gap){gap=g;lv=0}}}}
+        c.gap=gap;c.lv=lv}
+      /* 2. the intelligent-driver rule: speed up toward what the road allows, ease off to keep a safe gap, brake harder the closer it gets */
+      for(const c of cars){
+        if(c.wait>0){c.wait-=dt;if(c.wait>0)continue;
+          /* back out of the tunnel only when the mouth is clear */
+          if(cars.some(o=>o!==c&&o.wait<=0&&o.pl===c.pl&&o.s<18)){c.wait=.5;continue}c.s=0;c.v=c.v0*.75}
+        const cap=Math.min(c.v0,zoneCap(c.x,c.z),bendCap(c.pl,c.s+c.v*.9)),a0=2.2,b0=3.2,s0=2.4,T=1.25;
+        const ss=s0+Math.max(0,c.v*T+c.v*(c.v-c.lv)/(2*Math.sqrt(a0*b0)));
+        let acc=a0*(1-Math.pow(c.v/Math.max(cap,.1),4)-(c.gap<1e8?(ss/Math.max(c.gap,.3))**2:0));
+        acc=cl(acc,-8,a0);c.v=Math.max(0,c.v+acc*dt);c.s+=c.v*dt;c.acc=damp(c.acc,acc,dt,4);c.brake=damp(c.brake,acc<-.8||c.v<.3?1:0,dt,8);
+        if(!c.pl.closed&&c.s>=c.pl.L-1){c.wait=rr(1.5,6);c.s=c.pl.L-1}   // into the far tunnel; out again from the start in a few seconds
+        /* body between its two axles, both on the road: it turns like a car, without the tail swinging into the next lane */
+        const wb=c.len*.36,r0=c.pl.at(c.s-wb,LANE),f=c.pl.at(c.s+wb,LANE),q={x:(r0.x+f.x)/2,z:(r0.z+f.z)/2},hd=Math.atan2(f.x-r0.x,f.z-r0.z),dh=((hd-c.h+PI)%(2*PI)+2*PI)%(2*PI)-PI;
+        c.roll=damp(c.roll,cl(-dh/Math.max(dt,.001)*c.v*.0045,-.05,.05),dt,5);c.pitch=damp(c.pitch,cl(-c.acc*.006,-.035,.035),dt,6);
+        c.x=q.x;c.z=q.z;c.h=hd;c.ux=Math.sin(hd);c.uz=Math.cos(hd)}
+      /* 3. draw */
+      for(let i=0;i<nM;i++){const c=cars[i],hide=c.wait>0;
+        _o.position.set(c.x,ROAD,c.z);_o.rotation.set(c.pitch,c.h,c.roll,'YXZ');_o.scale.setScalar(hide?1e-4:1);_o.updateMatrix();
+        for(const m of c.im)m.setMatrixAt(c.ii,_o.matrix);
+        const sx=c.ux,cz=c.uz,hl=c.len/2+.08,hw=MODELS[c.kind].hw*.78,o=i*12,y=ROAD+.55,bk=.35+c.brake*.9;
+        hp[o]=c.x+sx*hl-cz*hw;hp[o+1]=y;hp[o+2]=c.z+cz*hl+sx*hw;hp[o+3]=c.x+sx*hl+cz*hw;hp[o+4]=y;hp[o+5]=c.z+cz*hl-sx*hw;
+        hp[o+6]=c.x-sx*hl-cz*hw;hp[o+7]=y;hp[o+8]=c.z-cz*hl+sx*hw;hp[o+9]=c.x-sx*hl+cz*hw;hp[o+10]=y;hp[o+11]=c.z-cz*hl-sx*hw;
+        const v=hide?0:1;hc.set([v,.95*v,.75*v,v,.95*v,.75*v,bk*v,.08*bk*v,.06*bk*v,bk*v,.08*bk*v,.06*bk*v],o)}
+      for(const k in IMS)for(const m of IMS[k])m.instanceMatrix.needsUpdate=true;
+      hg.attributes.position.needsUpdate=true;hg.attributes.color.needsUpdate=true});
+    LAND.cars=cars;
     /* the team bus, waiting in the lay-by */
     pushAll(0,ROAD,RDZ-3.55,PI/2);
       S.rbox(0,.42,0,2.1,2.25,7.6,.22,'#0b0b0d');S.box(0,1.55,0,2.14,.72,6.6,'#2b3648',{grad:0});S.box(0,.95,0,2.14,.2,7.62,'#d6b25e',{grad:0});S.box(0,1.5,3.72,1.8,.9,.1,'#3d4c63',{grad:0});
       for(const x of[-1,1])for(const z of[-2.5,2.6])S.cyl(x*.98,.03,z,.44,.26,'#15161a',{rz:PI/2});L.box(-.7,.72,3.82,.36,.16,.04,'#fff3c4');L.box(.7,.72,3.82,.36,.16,.04,'#fff3c4');
     popAll();
   }
+
+  /* ---- life in the valley and the city (b3_life.js) ---- */
+  const LIFE=LAND.life=buildLife({ground,axisX,poly,ss,fbm,rng,rr,rpick,campD,okLawn,railX,onRailWide,chimneys:CHIM,CITY,POND,RDX,RDZ,ROAD,PN,PS,TUN,light,cityLights,water,cityNight:LAND.cityNight});
 
   /* ---- everything that changes between day and night ---- */
   const lg=new T3.BufferGeometry();lg.setAttribute('position',new T3.Float32BufferAttribute(LP,3));lg.setAttribute('color',new T3.Float32BufferAttribute(LC2,3));
@@ -206,5 +338,5 @@ function buildLand(){
   LAND.apply=n=>{nightNow=n;
     for(const k of['top','mid','hor'])SK[k].value.copy(D[k]).lerp(Nn[k],n);scene.fog.color.copy(SK.hor.value);
     LAND.cityMat.emissiveIntensity=n*1.5;lights.material.opacity=n;LAND.beams.material.opacity=n;LAND.stars.material.opacity=n*.9;LAND.moon.material.opacity=n;cg.material.opacity=n*.16;
-    water.material.color.copy(wD).lerp(wN,n);LAND.clouds.material.color.copy(clD).lerp(clN,n);LAND.clouds.material.opacity=lerp(.96,.5,n)};
+    water.material.color.copy(wD).lerp(wN,n);LAND.clouds.material.color.copy(clD).lerp(clN,n);LAND.clouds.material.opacity=lerp(.96,.5,n);LIFE.apply(n)};
 }

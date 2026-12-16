@@ -1,6 +1,6 @@
 /* ================= build, camera, overlay, frame ================= */
-buildWorld();buildRooms();buildLand();
-for(const[b,m,sh]of[[S,MAT,1],[F,MAT,2],[E,MATE,0],[L,MATL,0],[GT,MATG,1]]){const me=new T3.Mesh(b.geo(),m);me.castShadow=sh===1;me.receiveShadow=!!sh;scene.add(me)}
+buildWorld();buildRooms();buildLand();buildPeople();
+for(const[b,m,sh]of[[S,MAT,1],[F,MAT,2],[E,MATE,0],[L,MATL,0],[GT,MATG,1],[TRB,MATSW,1]]){if(!b.p.length)continue;const me=new T3.Mesh(b.geo(),m);me.castShadow=sh===1;me.receiveShadow=!!sh;scene.add(me)}
 R.shadowMap.autoUpdate=false;   // shadows are redrawn every other frame: nothing moves fast enough to show it
 for(const a of AG)AV[a.id]=makeAgent(a);
 /* film room projector beam */
@@ -60,6 +60,7 @@ function wantCam(dt,t){
   const oT=(insB-insT)/2-(a?12:0);fovC=dt?damp(fovC,fovT,dt,3):fovT;offY=dt?damp(offY,oT,dt,5):oT;
   if(Math.abs(fovC-fovA)>.02||!(Math.abs(offY-offA)<.4)){fovA=fovC;offA=offY;cam.fov=fovC;cam.setViewOffset(W,H,0,offY,W,H)}
   basis(camC.az,camC.el);cam.position.copy(camC.t).addScaledVector(_f,-camC.d);LAND.clampCam(cam.position);cam.lookAt(camC.t);
+  if(window.__TEST&&window.__CAM){const k=window.__CAM;cam.position.set(k.p[0],k.p[1],k.p[2]);cam.lookAt(k.t[0],k.t[1],k.t[2])}   // test harness only: a fixed viewpoint
 }
 function snapCam(){wantCam(0,0);camC.az=camD.az;camC.el=camD.el;camC.d=camD.d;camC.t.copy(camD.t);basis(camC.az,camC.el);cam.position.copy(camC.t).addScaledVector(_f,-camC.d);cam.lookAt(camC.t)}
 
@@ -72,7 +73,7 @@ for(const a of AG){const v=AV[a.id];v.nm=mkEl('nm',a.name);v.bub=mkEl('bub')}
 function put(el,x,y,z,dy){_q.set(x,y,z).project(cam);if(_q.z>1||_q.z<-1){el.style.transform=OFF;return null}
   const sx=(_q.x*.5+.5)*W,sy=(-_q.y*.5+.5)*H;el.style.transform=`translate(${sx.toFixed(1)}px,${(sy+(dy||0)).toFixed(1)}px) translate(-50%,-100%)`;return[sx,sy]}
 function labels(){
-  const close=camC.d<34,showR=W>=620&&!close;
+  const close=camC.d<34,showR=!close&&(W>=620||userEl>.45);   // office tags from above on every screen (down at street level a phone has no room for them)
   for(const r of ROOMS){const on=showR;if(r.on!==on){r.on=on;r.el.style.opacity=on?1:0;r.el.style.pointerEvents=on?'auto':'none'}if(on)put(r.el,r.label.x,r.label.y+1.3,r.label.z)}
   for(const a of AG){
     const v=AV[a.id],e=v.bub;let txt='',cls='';
@@ -154,7 +155,7 @@ const FR={id:'field',name:'Practice field',field:true,rot:0,who:[],center:FIELD.
 function pickRoom(r){sel=null;roomSel=r;zoomMul=1;tour=false;userAz=prefAz(r,0,.42);syncUI()}
 function overview(){tour=false;sel=null;roomSel=null;zoomMul=1;syncUI()}
 const canTilt=e=>e.pointerType==='mouse'||stage.classList.contains('full');
-stage.addEventListener('pointerdown',e=>{if(e.target.closest('button,.rl,.dock,.top'))return;ptr.set(e.pointerId,[e.clientX,e.clientY]);try{stage.setPointerCapture(e.pointerId)}catch(_){}moved=0;downT=performance.now();dragging=true;stage.classList.add('drag');if(ptr.size===2){const p=[...ptr.values()];pinch=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])}});
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('button,.rl,.dock,.top,.ppl'))return;ptr.set(e.pointerId,[e.clientX,e.clientY]);try{stage.setPointerCapture(e.pointerId)}catch(_){}moved=0;downT=performance.now();dragging=true;stage.classList.add('drag');if(ptr.size===2){const p=[...ptr.values()];pinch=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])}});
 stage.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];
   if(ptr.size===2){ptr.set(e.pointerId,[e.clientX,e.clientY]);const v=[...ptr.values()],d=Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1]);if(pinch>0)zoomMul=cl(zoomMul*pinch/d,.45,1.5);pinch=d;moved=99;return}
   moved+=Math.abs(dx)+Math.abs(dy);userAz-=dx*.0065;if(canTilt(e))userEl=cl(userEl+dy*.0045,.12,1.2);ptr.set(e.pointerId,[e.clientX,e.clientY])});
@@ -175,5 +176,5 @@ $('#bTour').onclick=()=>{tour=!tour;if(tour)tourNext();syncUI()};
 $('#bLow').onclick=()=>{userEl=userEl<.45?.7:.21;syncUI()};
 $('#bSky').onclick=()=>{nightT=nightT?0:1;stage.classList.toggle('day',!nightT);$('#bSky').textContent=nightT?'Day':'Night'};
 
-return{pickAt(x,y){return tapAt(x,y)},fieldRoom:FR,field:FIELD,frame,quality,faceCam,snapCam,pickRoom,overview,R,scene,cam,applyLight,insets(t,b){insT=t;insB=b},get camC(){return camC},get low(){return userEl<.45},set az(v){userAz=v},set el(v){userEl=v},set zoom(v){zoomMul=v},set room(r){roomSel=r},set night(v){nightT=v;night=v;applyLight(v);stage.classList.toggle('day',!v)},get tour(){return tour},get hasRoom(){return !!roomSel},get roomIn(){return roomSel},set tourOn(v){tour=v},clearRoom(){roomSel=null}};
+return{land:LAND,pickAt(x,y){return tapAt(x,y)},fieldRoom:FR,field:FIELD,frame,quality,faceCam,snapCam,pickRoom,overview,R,scene,cam,applyLight,insets(t,b){insT=t;insB=b},get camC(){return camC},get low(){return userEl<.45},set az(v){userAz=v},set el(v){userEl=v},set zoom(v){zoomMul=v},set room(r){roomSel=r},set night(v){nightT=v;night=v;applyLight(v);stage.classList.toggle('day',!v)},get tour(){return tour},get hasRoom(){return !!roomSel},get roomIn(){return roomSel},set tourOn(v){tour=v},clearRoom(){roomSel=null}};
 }

@@ -21,10 +21,55 @@ const cards={};rosterEl.querySelectorAll('.ag').forEach(el=>cards[el.dataset.id]
 
 /* agent bar and info card inside the stadium view */
 const strip=$('#strip'),cardEl=$('#card'),tickEl=$('#tick');
-strip.innerHTML=`<button class="all sel" data-id="">All</button><button class="all" data-id="field">Field</button>`+AG.map(a=>`<button data-id="${a.id}" title="${esc(a.name)}" aria-label="${esc(a.name)}">${avatar(a,32)}<i></i></button>`).join('');
+/* the name to show in tight spots: "The GM" stays, everyone else as named */
+const short=a=>a.name;
+strip.innerHTML=`<button class="all sel" data-id="">All</button><button class="all" data-id="field">Field</button>`+AG.map(a=>`<button data-id="${a.id}" aria-label="${esc(a.name)}">${avatar(a,30)}<span>${esc(short(a))}</span><i></i></button>`).join('');
 const chips={};strip.querySelectorAll('button').forEach(b=>chips[b.dataset.id]=b);
-strip.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.id==='field'){if(V)V.pickRoom(V.fieldRoom)}else if(b.dataset.id)select(b.dataset.id,false,true);else if(V)V.overview();else{sel=null;syncUI()}});
+strip.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;closePeople();if(b.dataset.id==='field'){if(V)V.pickRoom(V.fieldRoom)}else if(b.dataset.id)select(b.dataset.id,false,true);else if(V)V.overview();else{sel=null;syncUI()}});
+/* order in the bar (and for the card's arrows): anyone with a problem first, then the roster order */
+let stripOrder=AG.slice(),stripKey='';
+const isHot=a=>status(a)[1]==='flag';
+function orderStrip(){
+  const hot=AG.filter(isHot),key=hot.map(a=>a.id).join();if(key===stripKey)return;stripKey=key;
+  stripOrder=[...hot,...AG.filter(a=>!isHot(a))];
+  const keep=strip.scrollLeft,after=chips.field;let prev=after;
+  for(const a of stripOrder){const b=chips[a.id];b.classList.toggle('hot',isHot(a));if(prev.nextSibling!==b)prev.after(b);prev=b}
+  strip.scrollLeft=keep;
+}
+const stepAg=(id,d)=>{const i=stripOrder.findIndex(a=>a.id===id),n=stripOrder.length;return stripOrder[((i<0?0:i)+d+n)%n].id};
+
+/* ---- People: everyone in one list, problems first, then office by office, with a search box ---- */
+const pplEl=$('#ppl'),pplL=$('#pplL'),pplQ=$('#pplQ'),pplB=$('#bPpl');
+let pplRows={};
+function pplRow(a){return`<button class="pr" data-ag="${a.id}">${avatar(a,34)}<b>${esc(a.name)}</b><span class="chip"></span><em></em></button>`}
+function buildPeople(){
+  const q=pplQ.value.trim().toLowerCase(),hit=a=>!q||(a.name+' '+a.r.name+' '+(a.task||'')+' '+(a.live&&a.live.what||'')).toLowerCase().includes(q);
+  const hot=AG.filter(a=>isHot(a)&&hit(a)),parts=[];
+  if(hot.length)parts.push(`<h4 class="bad">Needs you (${hot.length})</h4>`+hot.map(pplRow).join(''));
+  for(const r of ROOMS){const who=r.who.filter(a=>!isHot(a)&&hit(a));if(!who.length)continue;
+    parts.push(`<h4><span>${esc(r.name)}</span><button data-room="${r.id}">Go there</button></h4>`+who.map(pplRow).join(''))}
+  pplL.innerHTML=parts.join('')||`<p class="none">Nobody matches “${esc(pplQ.value.trim())}”.</p>`;
+  pplRows={};pplL.querySelectorAll('.pr').forEach(el=>{pplRows[el.dataset.ag]=el});pplL.dataset.k=stripKey;fillPeople();
+}
+function fillPeople(){
+  if(pplEl.hidden)return;if(pplL.dataset.k!==stripKey){buildPeople();return}   // someone's problem started or cleared: regroup
+  for(const id in pplRows){const a=byId[id],el=pplRows[id],[lab,cls]=status(a),ch=el.querySelector('.chip'),em=el.querySelector('em'),line=nowLine(a);
+    if(ch.textContent!==lab){ch.textContent=lab;ch.className='chip '+cls}if(em.textContent!==line)em.textContent=line;el.classList.toggle('sel',sel===id)}
+}
+function openPeople(){if(!pplEl.hidden)return;pplEl.hidden=false;pplB.setAttribute('aria-expanded','true');pplQ.value='';buildPeople();pplL.scrollTop=0;
+  if(sel&&pplRows[sel])pplRows[sel].scrollIntoView({block:'center'});if(!matchMedia('(pointer:coarse)').matches)pplQ.focus()}   // phones: no keyboard until they tap the box
+function closePeople(){if(pplEl.hidden)return;pplEl.hidden=true;pplB.setAttribute('aria-expanded','false');pplQ.blur()}
+pplB.addEventListener('click',()=>{pplEl.hidden?openPeople():closePeople()});
+$('#pplX').addEventListener('click',closePeople);
+pplQ.addEventListener('input',buildPeople);
+pplQ.addEventListener('keydown',e=>{if(e.key==='Enter'){const f=pplL.querySelector('.pr');if(f)f.click()}});
+pplL.addEventListener('click',e=>{
+  const r=e.target.closest('[data-room]');if(r&&V){closePeople();V.pickRoom(RM[r.dataset.room]);return}
+  const g=e.target.closest('[data-ag]');if(g){closePeople();select(g.dataset.ag,false,true)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pplEl.hidden){closePeople();e.stopImmediatePropagation()}},true);
+
 cardEl.addEventListener('click',e=>{
+  const nv=e.target.closest('[data-step]');if(nv&&sel){select(stepAg(sel,+nv.dataset.step),false,true);return}
   if(e.target.closest('.x')){if(V)V.overview();else{sel=null;syncUI()}return}
   const r=e.target.closest('[data-room]');if(r&&V){V.pickRoom(RM[r.dataset.room]);return}
   const g=e.target.closest('[data-ag]');if(g){select(g.dataset.ag,false,true);return}
@@ -66,12 +111,12 @@ function liveCard(a,X){
   const jobs=js.length?`<ul class="jobs">${show.map(j=>`<li class="s-${j.state}"><i></i><span>${esc(j.label)}</span><em>${jobLine(j)}</em>${j.error?`<span class="er">${esc(j.error)}</span>`:''}</li>`).join('')}</ul>`:'';
   cardLinks=[];for(const l of[...L.links,...L.flags.map(f=>f.link).filter(Boolean)])if(!cardLinks.some(k=>k.to===l.to&&(k.find||'')===(l.find||'')))cardLinks.push(l);
   const go=cardLinks.map((l,i)=>`<button data-go="${i}">Open ${esc(l.label)}</button>`).join('')+(js.length>4?`<button class="more" data-more="1">${cardAll?'Show fewer jobs':'All '+js.length+' jobs'}</button>`:'');
-  return`<div class="ch">${avatar(a,40)}<div class="who"><b>${esc(a.name)}</b><button class="rm" data-room="${a.room}">${esc(a.r.name)}</button></div><span class="chip"></span>${X}</div>`
+  return`<div class="ch">${avatar(a,40)}<div class="who"><b>${esc(a.name)}</b><span class="wl"><button class="rm" data-room="${a.room}">${esc(a.r.name)}</button><span class="chip"></span></span></div>${X}</div>`
     +`<p class="role">${esc(L.what)}</p><p class="now"></p>${stats}${fl}${packs}${jobs}${go?`<div class="go">${go}</div>`:''}`;
 }
 let relT=0;
 function renderCard(){
-  const rm=!sel&&V&&V.roomIn,X='<button class="x" aria-label="Back to the whole stadium">&times;</button>';
+  const rm=!sel&&V&&V.roomIn,X='<button class="x" aria-label="Back to the whole stadium">&times;</button>',NX='<button class="nv" data-step="-1" aria-label="Previous agent">&#8249;</button><button class="nv" data-step="1" aria-label="Next agent">&#8250;</button>'+X;
   if(!sel&&!rm){if(!cardEl.hidden){cardEl.hidden=true;cardEl.dataset.k=''}return}
   if(rm&&rm.field){if(cardEl.dataset.k!=='rfield'){cardEl.dataset.k='rfield';cardEl.hidden=false;cardEl.className='card';cardEl.innerHTML=`<div class="ch"><div class="who"><b>Practice field</b></div>${X}</div><p class="role">Two squads and their coaches run a practice that keeps changing: 7-on-7, stations, sprints, kickoffs and more.</p><p class="now"></p>`}
     cardEl.querySelector('.now').textContent='Right now: '+rm.now;return}
@@ -80,13 +125,13 @@ function renderCard(){
     cardEl.innerHTML=`<div class="ch"><div class="who"><b>${esc(rm.name)}</b></div>${X}</div><p class="role">${rm.open?esc(rm.what):'Who sits here: '+who+(free>0?`. ${free} open ${free>1?'desks':'desk'} for new agents.`:'')}</p>`}return}
   const a=byId[sel],[lab,cls]=status(a);
   if(APP&&a.live){
-    const k=a.id+'|'+LIVE.at+'|'+cardAll;if(cardEl.dataset.k!==k){cardEl.dataset.k=k;cardEl.hidden=false;cardEl.innerHTML=liveCard(a,X);relT=0}
+    const k=a.id+'|'+LIVE.at+'|'+cardAll;if(cardEl.dataset.k!==k){cardEl.dataset.k=k;cardEl.hidden=false;cardEl.innerHTML=liveCard(a,NX);cardEl.scrollTop=0;relT=0}
     const ch=cardEl.querySelector('.chip');ch.textContent=lab;ch.className='chip '+cls;cardEl.querySelector('.now').textContent=nowLine(a);cardEl.className='card'+(cls==='flag'?' isflag':'');
     if(++relT>=4){relT=0;cardEl.querySelectorAll('time[data-t]').forEach(el=>{const s=rel(el.dataset.t,el.dataset.f==='1');if(el.textContent!==s)el.textContent=s})}   // keep "12s ago" honest between refreshes
     return;
   }
   if(cardEl.dataset.k!==a.id){cardEl.dataset.k=a.id;cardEl.hidden=false;
-    cardEl.innerHTML=`<div class="ch">${avatar(a,40)}<div class="who"><b>${esc(a.name)}</b><button class="rm" data-room="${a.room}">${esc(a.r.name)}</button></div><span class="chip"></span>${X}</div><p class="role">${esc(a.role)}</p><p class="now"></p><span class="bar"><i></i></span>`}
+    cardEl.innerHTML=`<div class="ch">${avatar(a,40)}<div class="who"><b>${esc(a.name)}</b><span class="wl"><button class="rm" data-room="${a.room}">${esc(a.r.name)}</button><span class="chip"></span></span></div>${NX}</div><p class="role">${esc(a.role)}</p><p class="now"></p><span class="bar"><i></i></span>`}
   const ch=cardEl.querySelector('.chip');ch.textContent=lab;ch.className='chip '+cls;cardEl.querySelector('.now').textContent=nowLine(a);
   cardEl.querySelector('.bar i').style.width=(a.state==='work'||a===gm?Math.min(100,a.prog*100):100)+'%';cardEl.className='card'+(cls==='flag'?' isflag':'');
 }
@@ -98,6 +143,7 @@ function renderRoster(){
     const tl=taskLine(a),te=el.querySelector('.task');if(te.textContent!==tl)te.textContent=tl;
     el.querySelector('.bar i').style.width=(a.state==='work'||a===gm?Math.min(100,a.prog*100):100)+'%';el.classList.toggle('isflag',cls==='flag');
   }
+  orderStrip();fillPeople();
   if(APP){
     const t=LIVE&&LIVE.totals;$('#nWork').textContent=t?t.working:'–';$('#nDone').textContent=t?t.jobsOnTime+'/'+t.jobsTracked:'–';$('#nFlag').textContent=t?t.needs:'–';
     const st=$('#stale'),msg=STALE?(LIVE?'Can’t reach the server. Showing the last copy from '+rel(LIVE.at)+'.':'Can’t reach the server yet. Trying again.'):LIVE&&LIVE.gaps.length?'Couldn’t read: '+LIVE.gaps.join(', ')+'.':'';

@@ -259,7 +259,7 @@ function log(a,kind,msg,at){
   logEl.prepend(li);while(logEl.children.length>40)logEl.lastChild.remove();
   emit('log',a,a.name+' '+msg);
 }
-const low=s=>s.charAt(0).toLowerCase()+s.slice(1);
+const low=s=>/^[A-Z]{2}/.test(s)?s:s.charAt(0).toLowerCase()+s.slice(1);   // keep "BB Points" and "ESPN" as written
 
 /* ---------- live mode: every movement comes from something the app really did ---------- */
 const seenFlags=new Map();let lastEv='';

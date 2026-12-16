@@ -19,7 +19,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const PARTS = ["head.html", "a_data.js", "b_engine.js", "c_rooms.js", "b2_land.js", "d_agents.js", "d2_field.js", "e_view.js", "f_ui.js"];
+const PARTS = ["head.html", "a_data.js", "b_engine.js", "c_rooms.js", "b2_land.js", "b3_life.js", "d_agents.js", "d2_field.js", "e_view.js", "f_ui.js"];
 export const BUILT = join(here, "built", "page.html");
 
 /** The stand-alone page: every part joined, after checking that its script at least parses. */
