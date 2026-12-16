@@ -41,6 +41,6 @@ REVOKE INSERT, UPDATE, DELETE ON public.post_queue FROM authenticated;
 GRANT SELECT ON public.post_queue TO authenticated;
 GRANT ALL ON public.post_queue TO service_role;
 
--- Rendered images and videos. Public on purpose: Buffer downloads each file by its link when the post is created.
--- Files hold only what is posted publicly anyway, and the nightly cleanup removes them after 7 days.
-INSERT INTO storage.buckets (id, name, public) VALUES ('post-media', 'post-media', true) ON CONFLICT (id) DO UPDATE SET public = true;
+-- Rendered images and videos live in the existing private bucket social-posts (0201). Buffer gets a
+-- one-hour signed link when the post is handed over (it copies the file right away); the nightly
+-- cleanup removes them after 7 days. (Migrations here can't write storage.buckets.)

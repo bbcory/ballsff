@@ -24,7 +24,8 @@ import {
   type PostAgentSettings, type PostPlatform, type PostTemplate,
 } from "./post-agent";
 
-export const MEDIA_BUCKET = "post-media";
+/** Private (0201). Buffer and the admin page get short signed links; nothing here is public. */
+export const MEDIA_BUCKET = "social-posts";
 
 export interface QueueRow {
   id: string; day: string; slot: number; platform: PostPlatform; format: "image" | "video"; template: PostTemplate; kind: string; sport: string;
@@ -576,8 +577,7 @@ export async function finishRender(id: string, ok: boolean, path: string, error?
     await conn.from("post_queue").update({ status: "ready", error: "The rendered file never arrived.", updated_at: nowIso() }).eq("id", id);
     return { ok: false, error: "file missing" };
   }
-  const { data: pub } = conn.storage.from(MEDIA_BUCKET).getPublicUrl(path);
-  await conn.from("post_queue").update({ status: "rendered", media_path: path, media_url: pub.publicUrl, error: null, updated_at: nowIso() }).eq("id", id);
+  await conn.from("post_queue").update({ status: "rendered", media_path: path, error: null, updated_at: nowIso() }).eq("id", id);
   return { ok: true };
 }
 
@@ -612,8 +612,11 @@ export async function queueDue(now = Date.now(), settings?: PostAgentSettings) {
     if (!channel) { errors.push(`No connected ${r.platform === "x" ? "X" : "TikTok"} channel in Buffer.`); continue; }
     if (inQueue[r.platform] >= BUFFER_QUEUE_CAP) continue;
     const due = Date.parse(r.post_at) > now + 90_000 ? r.post_at : null;
+    // Buffer copies the file when the post is created, so a one-hour link is plenty.
+    const { data: signed } = await conn.storage.from(MEDIA_BUCKET).createSignedUrl(r.media_path!, 3600);
+    if (!signed?.signedUrl) { errors.push("Couldn't make a download link for the rendered file."); continue; }
     const res = await bufferCreatePost({
-      channelId: channel.id, text: r.caption, mediaUrl: r.media_url!, fileName: r.media_path!.split("/").at(-1)!, kind: r.format, dueAt: due,
+      channelId: channel.id, text: r.caption, mediaUrl: signed.signedUrl, fileName: r.media_path!.split("/").at(-1)!, kind: r.format, dueAt: due,
       ...(r.platform === "tiktok" ? { tiktokTitle: r.caption.split("\n")[0] ?? "" } : {}),
     });
     if (!res.ok) {
@@ -722,15 +725,23 @@ export async function cleanOldMedia(now = Date.now()) {
 export async function postAgentView(now = Date.now()) {
   const conn = await db();
   const today = easternDay(now);
-  const { data } = await conn.from("post_queue").select("id, day, slot, platform, format, template, kind, post_at, status, caption, media_url, post_url, error")
+  const { data } = await conn.from("post_queue").select("id, day, slot, platform, format, template, kind, post_at, status, caption, media_path, post_url, error")
     .gte("day", addDays(today, -6)).lte("day", addDays(today, 1)).order("post_at", { ascending: false }).limit(80);
+  // Previews: short signed links to the private files (the admin page re-reads every minute).
+  const rowsWithMedia = ((data ?? []) as Array<{ media_path: string | null }>).filter((r) => r.media_path);
+  const links = new Map<string, string>();
+  if (rowsWithMedia.length) {
+    const { data: signed } = await conn.storage.from(MEDIA_BUCKET).createSignedUrls(rowsWithMedia.map((r) => r.media_path!), 6 * 3600);
+    for (const x of signed ?? []) if (x.path && x.signedUrl) links.set(x.path, x.signedUrl);
+  }
   const settings = await readSettings();
   const { bufferKey, bufferChannels } = await import("./buffer.server");
   const channels = bufferKey() ? await bufferChannels() : { ok: false as const, error: "BUFFER_API_KEY isn't set in Lovable Cloud secrets." };
   return {
     settings,
     today,
-    posts: (data ?? []) as Array<Pick<QueueRow, "id" | "day" | "slot" | "platform" | "format" | "template" | "kind" | "post_at" | "status" | "caption" | "media_url" | "post_url" | "error">>,
+    posts: ((data ?? []) as Array<Pick<QueueRow, "id" | "day" | "slot" | "platform" | "format" | "template" | "kind" | "post_at" | "status" | "caption" | "media_path" | "post_url" | "error">>)
+      .map(({ media_path, ...r }) => ({ ...r, media_url: media_path ? links.get(media_path) ?? null : null })),
     buffer: channels.ok
       ? { ok: true as const, channels: channels.data.map((c) => ({ id: c.id, name: c.displayName || c.name, service: c.service, live: !c.isDisconnected && !c.isLocked })) }
       : { ok: false as const, error: channels.error },
