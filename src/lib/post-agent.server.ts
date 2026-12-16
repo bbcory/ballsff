@@ -43,6 +43,12 @@ async function db() {
 
 const nowIso = () => new Date().toISOString();
 
+/** Image description for Buffer (required on every image): the caption's first line, hashtags and links dropped. */
+export function altFor(caption: string) {
+  const line = (caption.split("\n").find((l) => l.trim()) ?? "").replace(/#\w+/g, "").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
+  return line ? `BB Sports graphic: ${line}`.slice(0, 400) : "BB Sports graphic";
+}
+
 export async function readSettings(): Promise<PostAgentSettings> {
   const conn = await db();
   const { data } = await conn.from("site_settings").select("value").eq("key", "post_agent").maybeSingle();
@@ -737,7 +743,7 @@ export async function queueDue(now = Date.now(), settings?: PostAgentSettings) {
     const { data: signed } = await conn.storage.from(MEDIA_BUCKET).createSignedUrl(r.media_path!, 3600);
     if (!signed?.signedUrl) { errors.push("Couldn't make a download link for the rendered file."); continue; }
     const res = await bufferCreatePost({
-      channelId: channel.id, text: r.caption, mediaUrl: signed.signedUrl, fileName: r.media_path!.split("/").at(-1)!, kind: r.format, dueAt: due,
+      channelId: channel.id, text: r.caption, mediaUrl: signed.signedUrl, fileName: r.media_path!.split("/").at(-1)!, kind: r.format, dueAt: due, altText: altFor(r.caption),
       ...(r.platform === "tiktok" ? { tiktokTitle: r.caption.split("\n")[0] ?? "" } : {}),
     });
     if (!res.ok) {

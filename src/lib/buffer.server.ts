@@ -73,12 +73,16 @@ export interface NewPost {
   /** Publish time; null = right now. */
   dueAt: string | null;
   tiktokTitle?: string;
+  /** Image description for screen readers (Buffer requires one on every image). */
+  altText?: string;
 }
 
 export async function bufferCreatePost(p: NewPost): Promise<BufferResult<{ id: string; status: string }>> {
   const asset = p.kind === "video"
-    ? { video: { url: p.mediaUrl, metadata: { name: p.fileName, thumbnailOffset: 1500 } } }
-    : { image: { url: p.mediaUrl, metadata: { name: p.fileName } } };
+    // Buffer's metadata types: video {thumbnailOffset, title}, image {altText (required)}. Unknown fields (like a
+    // file name) make Buffer refuse the whole post, which is what stopped the first live post on Dec 16, 2026.
+    ? { video: { url: p.mediaUrl, metadata: { thumbnailOffset: 1500 } } }
+    : { image: { url: p.mediaUrl, metadata: { altText: (p.altText || "BB Sports graphic").replace(/\s+/g, " ").trim().slice(0, 400) } } };
   const input: Record<string, unknown> = {
     channelId: p.channelId,
     text: p.text,
@@ -86,7 +90,6 @@ export async function bufferCreatePost(p: NewPost): Promise<BufferResult<{ id: s
     mode: p.dueAt ? "customScheduled" : "shareNow",
     ...(p.dueAt ? { dueAt: p.dueAt } : {}),
     assets: [asset],
-    source: "bb-sports-post-agent",
     ...(p.tiktokTitle ? { metadata: { tiktok: { title: p.tiktokTitle.slice(0, 90) } } } : {}),
   };
   const r = await gql<{ createPost: { post?: { id: string; status: string }; message?: string } }>(
