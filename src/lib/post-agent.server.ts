@@ -739,8 +739,10 @@ export async function queueDue(now = Date.now(), settings?: PostAgentSettings) {
     if (!channel) { errors.push(`No connected ${r.platform === "x" ? "X" : "TikTok"} channel in Buffer.`); continue; }
     if (inQueue[r.platform] >= BUFFER_QUEUE_CAP) continue;
     const due = Date.parse(r.post_at) > now + 90_000 ? r.post_at : null;
-    // Buffer copies the file when the post is created, so a one-hour link is plenty.
-    const { data: signed } = await conn.storage.from(MEDIA_BUCKET).createSignedUrl(r.media_path!, 3600);
+    // Buffer keeps the link and only fetches the file when it publishes (found Dec 16, 2026: a one-hour link had
+    // expired by the 11:46 post). Keep it valid until two days past the post time.
+    const linkSecs = Math.max(3600, Math.ceil((Date.parse(r.post_at) - now) / 1000) + 2 * 86_400);
+    const { data: signed } = await conn.storage.from(MEDIA_BUCKET).createSignedUrl(r.media_path!, linkSecs);
     if (!signed?.signedUrl) { errors.push("Couldn't make a download link for the rendered file."); continue; }
     const res = await bufferCreatePost({
       channelId: channel.id, text: r.caption, mediaUrl: signed.signedUrl, fileName: r.media_path!.split("/").at(-1)!, kind: r.format, dueAt: due, altText: altFor(r.caption),
