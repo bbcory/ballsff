@@ -118,7 +118,7 @@ export async function archiveSeason(leagueId: string, season: number, opts: { si
 
   // Games: every scheduled matchup both teams have a saved score for.
   const [{ data: sched }, { data: scores }] = await Promise.all([
-    db.from("schedule_matchups").select("week, home_team_id, away_team_id, is_playoff").eq("league_id", leagueId),
+    db.from("schedule_matchups").select("week, home_team_id, away_team_id, is_playoff, round_name").eq("league_id", leagueId),
     db.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId),
   ]);
   const pts = new Map<string, number>((scores ?? []).map((s: any) => [`${s.team_id}:${s.week}`, Number(s.actual ?? 0)]));
@@ -126,6 +126,8 @@ export async function archiveSeason(leagueId: string, season: number, opts: { si
     const h = pts.get(`${g.home_team_id}:${g.week}`), a = pts.get(`${g.away_team_id}:${g.week}`);
     const hn = number.get(g.home_team_id), an = number.get(g.away_team_id);
     if (h === undefined || a === undefined || !hn || !an || (h === 0 && a === 0)) return [];
+    // Consolation games don't go into league history as playoff games.
+    if (/^consolation/i.test(String(g.round_name ?? ""))) return [];
     return [{ league_id: leagueId, season, week: g.week, home_espn_id: hn, away_espn_id: an, home_pts: h, away_pts: a, is_playoff: Boolean(g.is_playoff) }];
   });
   const scoredWeeks = new Set<number>((scores ?? []).map((s: any) => Number(s.week)));

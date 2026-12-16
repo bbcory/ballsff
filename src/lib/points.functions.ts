@@ -161,7 +161,8 @@ export const claimFantasyRewards = createServerFn({ method: "POST" })
         const pts = new Map(finals.map((s: any) => [s.team_id, Number(s.actual)]));
         const proj = new Map(finals.map((s: any) => [s.team_id, Number(s.projected ?? 0)]));
         for (const g of (games ?? []) as any[]) {
-          const playoff = Boolean(g.is_playoff);
+          // Consolation games are saved as playoff rows but earn nothing as playoff games.
+          const playoff = Boolean(g.is_playoff) && !/^consolation/i.test(String(g.round_name ?? ""));
           const title = playoff && String(g.round_name ?? "") === "Championship";
           if (pts.has(g.home_team_id)) results.push({ teamId: g.home_team_id, opp: g.away_team_id, pts: pts.get(g.home_team_id)!, proj: proj.get(g.home_team_id) ?? null, playoff, title });
           if (g.away_team_id && pts.has(g.away_team_id)) results.push({ teamId: g.away_team_id, opp: g.home_team_id, pts: pts.get(g.away_team_id)!, proj: proj.get(g.away_team_id) ?? null, playoff, title });

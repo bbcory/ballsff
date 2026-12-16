@@ -182,7 +182,7 @@ export function nextOpponentLabel(view: BracketView, game: BracketGameView) {
 }
 
 /** Consolation ladder for teams that missed the playoffs: they pair by seed each playoff week, winners keep playing for the best spot. */
-export function consolationView(opts: { seeds: SeedIn[]; weeks: number[]; nowWeek: number; score: (teamId: string, week: number) => number | null }) {
+function consolationLadder(opts: { seeds: SeedIn[]; weeks: number[]; nowWeek: number; score: (teamId: string, week: number) => number | null }) {
   const field = opts.seeds.filter((s) => s.bracket !== "championship").sort((a, b) => a.seed - b.seed);
   if (field.length < 2) return null;
   const games: PlayoffGameIn[] = [];
@@ -207,6 +207,24 @@ export function consolationView(opts: { seeds: SeedIn[]; weeks: number[]; nowWee
     }
     alive = next;
   }
+  return { field, games };
+}
+
+/** Consolation games are saved as real matchups whose round name starts with this (Dec 15, 2026). */
+export const isConsolationRound = (name: string | null | undefined) => /^consolation/i.test(String(name ?? ""));
+
+/**
+ * The consolation ladder's games as far as they can be known (round one from the seeds, later rounds from
+ * winners of finished weeks), each with the round name saved on its matchup: "Consolation Semifinal" etc.
+ */
+export function consolationGames(opts: { seeds: SeedIn[]; weeks: number[]; nowWeek: number; score: (teamId: string, week: number) => number | null }) {
+  return (consolationLadder(opts)?.games ?? []).map((g) => ({ ...g, round: `Consolation ${g.round}` }));
+}
+
+export function consolationView(opts: { seeds: SeedIn[]; weeks: number[]; nowWeek: number; score: (teamId: string, week: number) => number | null }) {
+  const lad = consolationLadder(opts);
+  if (!lad) return null;
+  const { field, games } = lad;
   const relabeled = field.map((s, i) => ({ ...s, bracket: "championship", seed: i + 1 }));
   const seedMap = new Map(field.map((s, i) => [s.teamId, i + 1]));
   const view = buildBracketView({

@@ -128,7 +128,8 @@ async function writeRound(
   pairs: { home: string; away: string; homeSeed: number; awaySeed: number }[],
 ) {
   const db = await admin();
-  await db.from("schedule_matchups").delete().eq("league_id", leagueId).eq("week", week);
+  // Leave the consolation games (writeConsolation) alone: they share the playoff weeks.
+  await db.from("schedule_matchups").delete().eq("league_id", leagueId).eq("week", week).or("round_name.is.null,round_name.not.ilike.Consolation*");
   if (pairs.length === 0) return;
   await db.from("schedule_matchups").insert(
     pairs.map((p) => ({
@@ -215,17 +216,52 @@ export async function buildPlayoffBracket(leagueId: string) {
     slots = advanced;
   }
 
+  await writeConsolation(leagueId).catch(() => null);
   if (champion) await db.from("leagues").update({ status: "complete" }).eq("id", leagueId);
   void byes;
   return { rounds: totalRounds, champion };
 }
 
 /** Bracket for the UI: every playoff game with team names and seeds. */
+/**
+ * The consolation ladder as real matchups (Dec 15, 2026, Cory: "it should essentially act as a regular game
+ * like the playoffs"): each game the ladder can know so far is saved in schedule_matchups (is_playoff, round
+ * name "Consolation …", seeds), so My Team, Scores and the matchup screens show it like any other game.
+ * Rewritten with the bracket (maintainPlayoffs → buildPlayoffBracket). getPlayoffs and the championship code
+ * skip these rows (isConsolationRound).
+ */
+export async function writeConsolation(leagueId: string) {
+  const db = await admin();
+  const { season, week: nowWeek } = await currentWeek();
+  const cfg = await playoffConfig(leagueId);
+  const seeds = await seedsFor(leagueId, season);
+  const cons = seeds.filter((s) => s.bracket !== "championship");
+  if (cons.length < 2 || cfg.weeks.length === 0) return { games: 0 };
+  const past = cfg.weeks.filter((w) => w < nowWeek);
+  const { data: scores } = past.length
+    ? await db.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId).in("week", past)
+    : { data: [] as { team_id: string; week: number; actual: number }[] };
+  const pts = new Map((scores ?? []).map((r) => [`${r.team_id}:${r.week}`, Number(r.actual ?? 0)]));
+  const { consolationGames } = await import("./playoff-mode");
+  const games = consolationGames({
+    seeds: seeds.map((x) => ({ teamId: x.team_id, seed: x.seed, bracket: x.bracket })),
+    weeks: cfg.weeks, nowWeek, score: (t, w) => pts.get(`${t}:${w}`) ?? null,
+  });
+  await db.from("schedule_matchups").delete().eq("league_id", leagueId).in("week", cfg.weeks).ilike("round_name", "Consolation%");
+  if (games.length) {
+    await db.from("schedule_matchups").insert(games.map((g) => ({
+      league_id: leagueId, week: g.week, home_team_id: g.home.id, away_team_id: g.away.id,
+      is_playoff: true, round_name: g.round, home_seed: g.home.seed, away_seed: g.away.seed,
+    })));
+  }
+  return { games: games.length };
+}
+
 export async function getPlayoffs(leagueId: string) {
   const db = await admin();
   const { season, week: nowWeek } = await currentWeek();
   const cfg = await playoffConfig(leagueId);
-  const [{ data: games }, { data: teams }, seeds] = await Promise.all([
+  const [{ data: allGames }, { data: teams }, seeds] = await Promise.all([
     db
       .from("schedule_matchups")
       .select("id, week, home_team_id, away_team_id, round_name, home_seed, away_seed")
@@ -237,7 +273,9 @@ export async function getPlayoffs(leagueId: string) {
   ]);
 
   const teamById = new Map((teams ?? []).map((t) => [t.id, t]));
-  const weeksPlayed = (games ?? []).map((g) => g.week).filter((w) => w < nowWeek);
+  // The championship bracket only: consolation games are saved alongside (writeConsolation).
+  const games = (allGames ?? []).filter((g) => !/^consolation/i.test(String(g.round_name ?? "")));
+  const weeksPlayed = games.map((g) => g.week).filter((w) => w < nowWeek);
   const { data: scores } = weeksPlayed.length
     ? await db.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId).in("week", weeksPlayed)
     : { data: [] };
@@ -263,7 +301,7 @@ export async function getPlayoffs(leagueId: string) {
       name: teamById.get(s.team_id)?.name ?? "Team",
       logo: teamById.get(s.team_id)?.logo_url ?? null,
     })),
-    games: (games ?? []).map((g) => ({
+    games: games.map((g) => ({
       id: g.id,
       week: g.week,
       round: g.round_name ?? "Playoffs",

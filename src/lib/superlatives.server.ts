@@ -73,7 +73,7 @@ export async function buildSuperlativesInput(leagueId: string, opts?: { lean?: b
   const [history, whatIf, { data: games }, { data: scores }, { data: lineups }, { data: picks }] = await Promise.all([
     lean ? leanTeams() : buildTradeHistory(leagueId),
     lean ? Promise.resolve({ results: [] } as unknown as Awaited<ReturnType<typeof buildDraftWhatIf>>) : buildDraftWhatIf(leagueId),
-    db.from("schedule_matchups").select("week, home_team_id, away_team_id, is_playoff").eq("league_id", leagueId),
+    db.from("schedule_matchups").select("week, home_team_id, away_team_id, is_playoff, round_name").eq("league_id", leagueId),
     db.from("team_week_scores").select("team_id, week, actual, projected").eq("league_id", leagueId),
     db.from("lineups").select("id, team_id, week").eq("league_id", leagueId).lte("week", lastFinal),
     lean ? Promise.resolve({ data: [] as { team_id: string; player_id: string; round: number; overall_pick: number; player_name: string }[] }) : db.from("league_draft_results").select("team_id, player_id, round, overall_pick, player_name").eq("league_id", leagueId).eq("season", season),
@@ -119,7 +119,7 @@ export async function buildSuperlativesInput(leagueId: string, opts?: { lean?: b
     whatIf: whatIf.results.map((r) => ({ teamId: r.teamId, draftedPf: r.drafted.pf, movesWins: r.movesWins, movesPoints: r.movesPoints })),
     drops,
   };
-  return { input, season, lastFinal, regular, teams: history.teams, settings, playoffGames: (games ?? []).filter((g: any) => g.is_playoff).map((g: any) => ({ week: g.week as number, home: g.home_team_id as string, away: g.away_team_id as string })) };
+  return { input, season, lastFinal, regular, teams: history.teams, settings, playoffGames: (games ?? []).filter((g: any) => g.is_playoff && !/^consolation/i.test(String(g.round_name ?? ""))).map((g: any) => ({ week: g.week as number, home: g.home_team_id as string, away: g.away_team_id as string })) };
 }
 
 type Drop = { teamId: string; playerId: string; week: number };

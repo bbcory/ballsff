@@ -235,22 +235,11 @@ export function PlayoffModeHero({ leagueId, myTeamId, skipRace = false }: { leag
               const g = r?.games.find((x) => x.a.teamId === myTeamId || x.b.teamId === myTeamId);
               if (!r || !g || g.status === "bye") {
                 const out = cv.rounds.some((x) => x.games.some((y) => y.status === "done" && (y.a.teamId === myTeamId || y.b.teamId === myTeamId) && y.winner !== myTeamId));
-                return out ? <p className="mt-1 text-[12px] text-muted-foreground">Your consolation run is over.</p> : null;
+                return <p className="mt-1 text-[12px] text-muted-foreground">{out ? "Your consolation run is over." : r ? "Bye this week in the consolation ladder." : "Your consolation run is over."}</p>;
               }
-              const mineA = g.a.teamId === myTeamId;
-              const opp = mineA ? g.b : g.a;
-              const myPts = mineA ? g.aPts : g.bPts, oppPts = mineA ? g.bPts : g.aPts;
-              return (
-                <div className="mt-2 rounded-xl border border-border bg-surface-2 px-3 py-2">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{r.label} · Week {r.week}</p>
-                  <div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                    <TeamSide name={nm(myTeamId)} seed={null} pts={myPts} mine />
-                    <span className="text-[11px] font-bold text-muted-foreground">vs</span>
-                    <TeamSide name={opp.teamId ? nm(opp.teamId) : opp.placeholder ?? "TBD"} seed={null} pts={oppPts} right />
-                  </div>
-                  <p className="mt-1 text-center text-[11px] text-muted-foreground">Higher score this week moves on. {g.status === "done" ? "Final." : ""}</p>
-                </div>
-              );
+              // The game itself is a real matchup now (writeConsolation): the matchup card below shows it with live scores.
+              const opp = g.a.teamId === myTeamId ? g.b : g.a;
+              return <p className="mt-1 text-[12px] text-muted-foreground">{r.label} · vs {opp.teamId ? nm(opp.teamId) : "TBD"}. Higher score this week moves on.</p>;
             })()}
             <Link to="/playoffs" className="mt-1 inline-flex text-[12px] font-semibold text-primary">Follow the bracket →</Link>
           </div>
@@ -277,7 +266,23 @@ export function PlayoffMatchBanner({ leagueId, week, homeId, myTeamId }: { leagu
   if (!pm) return null;
   const round = pm.view.rounds.find((r) => r.week === week);
   const g = round?.games.find((x) => x.a.teamId === homeId || x.b.teamId === homeId);
-  if (!round || !g || g.status === "bye") return null;
+  if (!round || !g || g.status === "bye") {
+    // A consolation game (saved as a real matchup, Dec 15, 2026): its own banner.
+    const cv = pm.consolation?.view;
+    const cr = cv?.rounds.find((r) => r.week === week);
+    const cg = cr?.games.find((x) => x.a.teamId === homeId || x.b.teamId === homeId);
+    if (!cv || !cr || !cg || cg.status === "bye") return null;
+    const last = cr.round === cv.totalRounds - 1;
+    const cn = (id: string | null) => (id ? pm.names.get(id) ?? "Team" : "TBD");
+    return (
+      <div className="mb-2 overflow-hidden rounded-xl border border-border bg-surface px-3 py-2 text-center">
+        <p className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-muted-foreground">Consolation · {last ? "Final" : cv.totalRounds - cr.round === 2 ? "Semifinal" : `Round ${cr.round + 1}`}</p>
+        <p className="mt-0.5 text-[12px] font-semibold">
+          {cg.status === "done" ? `${cn(cg.winner)} moved on.` : last ? "Winner takes the consolation title." : "Higher score moves on to the consolation final."}
+        </p>
+      </div>
+    );
+  }
   const final = round.round === pm.view.totalRounds - 1;
   const next = nextOpponentLabel(pm.view, g);
   const nm = (id: string | null) => (id ? pm.names.get(id) ?? "Team" : "TBD");
