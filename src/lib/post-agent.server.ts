@@ -410,7 +410,7 @@ async function buildPerfect(row: QueueRow, episode: number): Promise<Built | Bui
   return {
     template: "perfect-season",
     facts,
-    data: ep,
+    data: { ...ep },
     ask: `This is "Perfect Season", a TikTok: a roster drafted one pick at a time from random real NFL team-seasons (the in-app Perfect Season game), then a simulated 17-game season. It finished ${ep.record}${ep.perfect ? ", a PERFECT season, which almost never happens" : ""}. Projected was ${ep.projected}.
 caption: the TikTok caption, max 300 characters, reacts to how it went (name one or two of the picks), dares viewers to draft a better roster in the free BB Sports Games app, up to three hashtags at the end.`,
   };
