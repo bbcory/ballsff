@@ -53,6 +53,27 @@ def badge(path, team, text):
     im.save(path)
 
 
+def jersey(path, team, number):
+    """A football jersey in team colors with the number. Under the template's black filter it reads as a silhouette."""
+    S = 400
+    base = hex_rgb(NFL.get(team.upper(), "#3a3f4b"))
+    trim = tuple(min(255, c + 90) for c in base)
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    body = [(110, 70), (160, 50), (200, 78), (240, 50), (290, 70), (372, 130), (338, 212), (300, 196), (300, 372), (100, 372), (100, 196), (62, 212), (28, 130)]
+    d.polygon(body, fill=base + (255,), outline=trim + (255,))
+    d.line([(160, 50), (200, 78), (240, 50)], fill=trim + (255,), width=12)  # collar
+    d.line([(62, 212), (100, 196)], fill=trim + (255,), width=10)
+    d.line([(338, 212), (300, 196)], fill=trim + (255,), width=10)
+    for y in (300, 322):  # hem stripes
+        d.line([(100, y), (300, y)], fill=trim + (255,), width=8)
+    f = font(150 if len(number) <= 1 else 128)
+    box = d.textbbox((0, 0), number, font=f)
+    w, h = box[2] - box[0], box[3] - box[1]
+    d.text(((S - w) / 2 - box[0], 175 - h / 2 - box[1] + 20), number, font=f, fill=(255, 255, 255, 255), stroke_width=6, stroke_fill=trim + (255,))
+    im.save(path)
+
+
 out = sys.argv[1]
 html = "".join(open(os.path.join(r, f)).read() for r, _, fs in os.walk(out) for f in fs if f.endswith(".html"))
 for src in sorted(set(re.findall(r'src="(assets/[^"]+\.png)"', html))):
@@ -60,8 +81,11 @@ for src in sorted(set(re.findall(r'src="(assets/[^"]+\.png)"', html))):
     if os.path.exists(p):
         continue
     os.makedirs(os.path.dirname(p), exist_ok=True)
+    j = re.match(r"assets/jersey/([A-Za-z]{2,4})-(\d{0,2})\.png$", src)
     m = re.match(r"assets/team/([A-Za-z]{2,4})-([A-Z]{0,3})\.png$", src)
-    if m:
+    if j:
+        jersey(p, j.group(1), j.group(2) or "?")
+    elif m:
         badge(p, m.group(1), m.group(2) or "?")
     else:
         badge(p, "", "BB")

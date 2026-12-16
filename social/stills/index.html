@@ -75,6 +75,20 @@
   .callwhy .w { font: 600 30px/1.3 Inter; color: #dcd8d0; margin-top: 14px; }
   .ask { margin-top: 54px; padding: 30px 34px; border-radius: 24px; background: var(--gold); color: #111; font: 400 58px/1 Anton; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; }
   .ask small { font: 800 22px/1.2 Inter; letter-spacing: .14em; text-align: right; }
+
+  /* ---------- moment ---------- */
+  .mstat { margin-top: 64px; display: flex; align-items: flex-end; gap: 26px; }
+  .mstat .n { font: 400 360px/0.78 Anton; color: var(--gold); letter-spacing: -.01em; text-shadow: 0 20px 60px #0009; }
+  .mstat .u { font: 400 76px/0.95 Anton; text-transform: uppercase; padding-bottom: 10px; }
+  .mname { margin-top: 44px; font: 400 112px/0.92 Anton; text-transform: uppercase; }
+  .mteam { font: 700 28px/1 Inter; letter-spacing: .16em; color: var(--dim); margin-top: 12px; text-transform: uppercase; }
+  .chips { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 40px; }
+  .chip { font: 700 28px/1 Inter; padding: 14px 20px; border-radius: 14px; background: #ffffff10; border: 2px solid #ffffff1c; }
+  .mres { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 48px; }
+  .mres .r { font: 600 32px/1.2 Inter; color: #dcd8d0; }
+  .bb { display: flex; align-items: center; gap: 14px; padding: 12px 20px 12px 14px; border-radius: 999px; background: var(--gold); color: #111; }
+  .bb .s { font: 700 52px/1 Mono; }
+  .bb .l { font: 800 18px/1.05 Inter; letter-spacing: .14em; }
 </style>
 </head>
 <body>
@@ -122,9 +136,18 @@
       <div class="verdict"><div class="big" style="color:${color}">${esc(d.stamp)}</div>
         <div class="callwhy"><div class="c">${esc(d.call)}</div><div class="w">${esc(d.why)}</div></div></div>
       <div class="ask">Would you hit accept?<small>TELL US<br>IN THE REPLIES</small></div>${foot}`;
+  } else if (P.template === "moment") {
+    frame.style.setProperty("--team", d.color || "#f5c542");
+    pad.innerHTML = `
+      <div class="kicker">${esc(d.kicker)}</div>
+      <div class="hook" style="font-size:78px">${esc(d.hook)}</div>
+      <div class="mstat"><div class="n">${esc(d.stat)}</div><div class="u">${esc(d.unit)}</div></div>
+      <div class="mname">${esc(d.name)}</div><div class="mteam">${esc(d.team)}</div>
+      <div class="chips">${(d.chips || []).slice(0, 4).map((c) => `<div class="chip">${esc(c)}</div>`).join("")}</div>
+      <div class="mres"><div class="r">${esc(d.result)}</div><div class="bb"><div class="s">${esc(d.score)}</div><div class="l">BB<br>SCORE</div></div></div>${foot}`;
   }
   // Shrink anything that overflows its box (long names, long hooks) instead of clipping. After the fonts load.
-  const fit = () => { for (const el of document.querySelectorAll(".hook, .name, .rn, .side .n, .callwhy .c")) {
+  const fit = () => { for (const el of document.querySelectorAll(".hook, .name, .rn, .side .n, .callwhy .c, .mname")) {
     let size = parseFloat(getComputedStyle(el).fontSize); const max = el.classList.contains("hook") ? 3 : el.classList.contains("callwhy") ? 3 : 2;
     const lh = () => parseFloat(getComputedStyle(el).lineHeight) || size;
     while (size > 24 && (el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().height > lh() * max + 4)) { size -= 3; el.style.fontSize = size + "px"; }

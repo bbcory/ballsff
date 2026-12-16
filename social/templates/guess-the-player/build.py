@@ -44,7 +44,7 @@ scene = f'''<template>
 </style>
 <div id="root" data-composition-id="gp" data-width="1080" data-height="1920">
   <div id="bg1" data-layout-allow-overflow></div><div id="bg2"></div>
-  <div id="hdr"><div id="eye"><span>GUESS THE PLAYER · DAY 1</span><span>BB SPORTS</span></div>
+  <div id="hdr"><div id="eye"><span>GUESS THE PLAYER · DAY {SPEC.get("day", 1)}</span><span>BB SPORTS</span></div>
     <div id="title">WHO IS <b>HE?</b></div><div id="sub">3 clues. 5 seconds each. Earlier = more points.</div></div>
   <div id="face"><img id="real" src="{SPEC["img"]}" alt=""><img id="sil" src="{SPEC["img"]}" alt=""><div id="qm">?</div></div>
   <div id="timer" class="clip" data-start="{T_C[0]:.3f}" data-duration="{T_REV - T_C[0]:.3f}">

@@ -15,7 +15,7 @@ export type PostFormat = "image" | "video";
 
 /** X still templates (social/stills/<id>/index.html) and TikTok video templates (social/templates/<id>/). */
 export type StillTemplate = "take" | "list" | "trade" | "moment";
-export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket";
+export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket" | "guess-the-player";
 export type PostTemplate = StillTemplate | VideoTemplate;
 
 /** The NFL list topic for each weekday (0 = Sunday), following the fantasy week. Kinds are content-picks GraphicTemplates. */
@@ -49,12 +49,14 @@ export function planDay(day: string): PlannedPost[] {
   const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
   const list = LIST_TOPIC[dow]!;
   const sunday = dow === 0;
+  const guessDay = Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000) % 2 === 1;
   return [
     { slot: 1, platform: "x", format: "image", template: "list", kind: list.kind, time: sunday ? "09:46" : "09:12" },
     { slot: 2, platform: "x", format: "image", template: "take", kind: "take", time: sunday ? "11:38" : "12:24" },
     { slot: 3, platform: "x", format: "image", template: "trade", kind: "trade", time: sunday ? "16:44" : "16:38" },
     { slot: 4, platform: "x", format: "image", template: "take", kind: "take", time: "20:14" },
-    { slot: 11, platform: "tiktok", format: "video", template: "blind-rank", kind: "blind-rank", time: sunday ? "10:52" : "11:46" },
+    // The late-morning TikTok takes turns: Blind Rank one day, Guess the Player the next.
+    { slot: 11, platform: "tiktok", format: "video", ...(guessDay ? { template: "guess-the-player" as const, kind: "guess-the-player" } : { template: "blind-rank" as const, kind: "blind-rank" }), time: sunday ? "10:52" : "11:46" },
     { slot: 12, platform: "tiktok", format: "video", template: "fleece-or-fair", kind: "fleece-or-fair", time: sunday ? "19:42" : "16:12" },
     { slot: 13, platform: "tiktok", format: "video", template: "random-week-bracket", kind: "random-week-bracket", time: sunday ? "21:18" : "20:36" },
   ];
@@ -169,6 +171,7 @@ export const LIMITS: Record<PostTemplate, TextLimits> = {
   "fleece-or-fair": { call: 44, why: 60, caption: 300 },
   "blind-rank": { reactions: 28, caption: 300 },
   "random-week-bracket": { caption: 300 },
+  "guess-the-player": { caption: 300 },
 };
 
 /**
@@ -220,6 +223,17 @@ export function daySeed(day: string, salt = 0) {
 }
 
 export const round1 = (n: number) => Math.round(n * 10) / 10;
+
+export function ordinal(n: number) {
+  const s = ["th", "st", "nd", "rd"], v = n % 100;
+  return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
+}
+
+/** Does a piece of text give the player's name away? (first or last name, 3+ letters, whole word) */
+export function spoils(text: string, name: string) {
+  const parts = name.replace(/\b(Jr|Sr|II|III|IV)\.?$/i, "").split(/[\s-]+/).filter((w) => w.replace(/[^a-z]/gi, "").length >= 3);
+  return parts.some((w) => new RegExp(`(^|[^a-z])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z]|$)`, "i").test(text));
+}
 
 /**
  * Random-week bracket: 8 players seeded by PPG; each matchup is played in a random week both have

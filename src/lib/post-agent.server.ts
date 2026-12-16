@@ -20,7 +20,7 @@ import type { LabPlayer, LabPool } from "./lab";
 import type { Forecast } from "./prediction-engine";
 import {
   addDays, blindSlots, BUFFER_QUEUE_CAP, checkPost, daySeed, easternDay, easternToUtc, initials, LIST_TOPIC, lateWindowMs, LIMITS,
-  normalizeSettings, planDay, playBracket, QUEUE_AHEAD_MS, round1, seeded, summaryLine, teamAccent, teamColor, tradeStamp, VOICE, WRITE_AHEAD_MS,
+  normalizeSettings, ordinal, planDay, playBracket, QUEUE_AHEAD_MS, round1, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, VOICE, WRITE_AHEAD_MS,
   type PostAgentSettings, type PostPlatform, type PostTemplate,
 } from "./post-agent";
 
@@ -114,7 +114,7 @@ async function recentIds(now: number) {
   return out;
 }
 
-interface Built { data: Record<string, unknown>; facts: Record<string, unknown>; ask: string; template: PostTemplate }
+interface Built { data: Record<string, unknown>; facts: Record<string, unknown>; ask: string; template: PostTemplate; /** Names the caption must not give away (Guess the Player). */ forbid?: string[] }
 type BuildFail = { fail: string };
 
 function buildTake(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>): Built | BuildFail {
@@ -209,6 +209,45 @@ caption: the X post, max 270 characters, lays out the deal and asks people if th
   return { fail: "No trade cleared the bar today." };
 }
 
+/**
+ * Big moment: a huge individual night in any sport (app-post-builders bigMoment rules, the same ones the
+ * old "Big moment" posts used) from the last 20 hours, not posted in the last 3 days. It takes the
+ * evening X slot; with no moment, the evening take runs.
+ */
+async function buildMoment(now: number): Promise<Built | null> {
+  const conn = await db();
+  const today = easternDay(now), yesterday = addDays(today, -1);
+  const { data } = await conn.from("player_game_scores")
+    .select("athlete_id, athlete_name, team_code, sport, bb_score, headline, stat_line, external_game_id, game_date")
+    .eq("is_final", true).in("game_date", [yesterday, today]).gte("bb_score", 60)
+    .gte("updated_at", new Date(now - 20 * 3_600_000).toISOString()).order("bb_score", { ascending: false }).limit(60);
+  const rows = (data ?? []) as Array<{ athlete_id: string; athlete_name: string; team_code: string; sport: string; bb_score: number; headline: string; stat_line: Record<string, number> | null; external_game_id: string }>;
+  if (!rows.length) return null;
+  const { data: used } = await conn.from("post_queue").select("facts").eq("template", "moment").gte("day", addDays(today, -3));
+  const usedKeys = new Set(((used ?? []) as Array<{ facts: { key?: string } | null }>).map((u) => u.facts?.key).filter(Boolean));
+  const B = await import("./app-post-builders");
+  for (const r of rows) {
+    const key = `${r.sport}:${r.external_game_id}:${r.athlete_id}`;
+    if (usedKeys.has(key)) continue;
+    const moment = B.bigMoment(r.sport, r.stat_line ?? {}, Number(r.bb_score));
+    if (!moment) continue;
+    const { data: g } = await conn.from("sport_games").select("away_code, home_code, away_score, home_score").eq("sport", r.sport).eq("external_id", r.external_game_id).maybeSingle();
+    const result = g ? `Final: ${g.away_code} ${g.away_score}, ${g.home_code} ${g.home_score}` : "Final";
+    const hero = B.momentHero({ name: r.athlete_name, team: r.team_code, headline: r.headline, bb: Number(r.bb_score) }, moment, result);
+    const { SPORT_LABEL } = await import("./app-post-kinds");
+    const sport = SPORT_LABEL[r.sport] ?? r.sport.toUpperCase();
+    return {
+      template: "moment",
+      facts: { ids: [r.athlete_id], key, sport, player: r.athlete_name, team: r.team_code, statLine: r.stat_line ?? {}, headline: r.headline, why: moment.reason, bbScore: Math.round(Number(r.bb_score)), result },
+      data: { kicker: `${hero.heat} · ${sport}`.toUpperCase(), name: hero.name, team: hero.team, stat: hero.stat, unit: hero.unit, chips: hero.chips, score: hero.score, result: hero.result, color: r.sport === "nfl" ? teamAccent(r.team_code) : "#f5c542" },
+      ask: `Write a "big moment" post about ${r.athlete_name}'s night (${moment.reason}). BB Score is the app's 0-100 game grade; ${Math.round(Number(r.bb_score))} is rare. Hype it like the whole group chat is losing it.
+hook: the headline on the image, max 60 characters (his huge stat is printed separately, so the hook can be the reaction).
+caption: the X post, max 270 characters, says what he did with the real numbers, asks where this ranks, at most one hashtag.`,
+    };
+  }
+  return null;
+}
+
 /* ----- TikTok episodes (shapes match social/templates/<id>/template.json) ----- */
 
 const POS_ROTATION = ["WR", "RB", "QB", "TE"] as const;
@@ -295,6 +334,62 @@ caption: the TikTok caption, max 300 characters, reacts to the champion or the b
   };
 }
 
+/** Draft, college and jersey number by ESPN id, from nflverse's players file (same source as nfl-advanced). Saved for a week. */
+interface Bio { college: string; year: number | null; round: number | null; pick: number | null; jersey: string }
+async function playerBios(): Promise<Record<string, Bio>> {
+  const { durableFeed } = await import("./lab-cache.server");
+  return durableFeed("post-agent:bios:v1", 7 * 86_400_000, 30 * 86_400_000, async () => {
+    const res = await fetch("https://github.com/nflverse/nflverse-data/releases/download/players/players.csv", { headers: { "user-agent": "Mozilla/5.0 BBSports" }, signal: AbortSignal.timeout(45_000) });
+    if (!res.ok) throw new Error(`nflverse players ${res.status}`);
+    const { parseCsv } = await import("./nfl-advanced.server");
+    const n = (v: string | undefined) => (v && v !== "NA" && Number.isFinite(Number(v)) ? Number(v) : null);
+    const out: Record<string, Bio> = {};
+    for (const p of parseCsv(await res.text())) {
+      const espn = p["espn_id"];
+      if (!espn || !["QB", "RB", "WR", "TE"].includes(p["position"] ?? "")) continue;
+      out[espn] = { college: (p["college_name"] || p["college"] || "").replace(/^NA$/, ""), year: n(p["draft_year"]) ?? n(p["rookie_season"]), round: n(p["draft_round"]), pick: n(p["draft_pick"]), jersey: (p["jersey_number"] || "").replace(/^NA$/, "") };
+    }
+    if (Object.keys(out).length < 500) throw new Error("nflverse players file looked empty");
+    return out;
+  });
+}
+
+async function buildGuess(row: QueueRow, snap: Snapshot, recent: Set<string>, episode: number): Promise<Built | BuildFail> {
+  const bios = await playerBios().catch(() => null);
+  if (!bios) return { fail: "Couldn't load draft and college data for Guess the Player." };
+  const season = (p: LabPlayer) => p.ppg * p.games;
+  const pool = snap.pool.players.filter((p) => SKILL.has(p.pos) && p.games >= 6 && p.espnId && bios[p.espnId]?.college).sort((a, b) => season(b) - season(a));
+  // Recognizable but not the first name everyone shouts: seasons ranked 4th–45th overall.
+  const band = pool.slice(3, 45).filter((p) => !recent.has(p.id));
+  if (!band.length) return { fail: "No fresh player for Guess the Player today." };
+  const p = band[Math.floor(seeded(daySeed(row.day, 13))() * band.length)]!;
+  const bio = bios[p.espnId!]!;
+  const atPos = pool.filter((x) => x.pos === p.pos);
+  const posRank = atPos.findIndex((x) => x.id === p.id) + 1;
+  const weeks = snap.intel.usage?.[p.id] ?? [];
+  const sum = (f: (w: (typeof weeks)[number]) => number | null | undefined) => Math.round(weeks.reduce((a, w) => a + (f(w) ?? 0), 0));
+  const rush = sum((w) => w.rushYd), recYd = sum((w) => w.recYd), rec = sum((w) => w.rec);
+  const fmt = (n: number) => n.toLocaleString("en-US");
+  const line = p.pos === "QB" ? `${round1(p.ppg)} PPG · ${fmt(rush)} rush yds` : p.pos === "RB" ? `${fmt(rush)} rush yds · ${rec} rec · ${fmt(recYd)} rec yds` : `${rec} rec · ${fmt(recYd)} yds · ${round1(p.ppg)} PPG`;
+  const draft = bio.round && bio.pick ? `${ordinal(bio.round)} round, pick #${bio.pick}${bio.year ? `, ${bio.year}` : ""}` : `Undrafted${bio.year ? `, ${bio.year}` : ""}`;
+  const giveaway = `${bio.college}.${bio.jersey ? ` Wears #${bio.jersey}.` : ""}`;
+  const pts = round1(season(p));
+  const facts = { ids: [p.id], name: p.name, team: p.team, pos: p.pos, seasonPoints: pts, positionRank: posRank, ppg: round1(p.ppg), games: p.games, rushYards: rush, receptions: rec, receivingYards: recYd, college: bio.college, draft };
+  return {
+    template: "guess-the-player",
+    facts,
+    forbid: [p.name],
+    data: {
+      day: episode,
+      img: `assets/jersey/${p.team.toUpperCase()}-${(bio.jersey || "").replace(/\D/g, "").slice(0, 2)}.png`,
+      name: p.name.toUpperCase(), meta: `${p.team} · ${p.pos} · ${pts} PPR pts, ${ordinal(posRank)} among ${p.pos}s`, color: teamAccent(p.team),
+      clues: [[`${snap.intel.season} so far`, line], ["Draft", draft], ["Giveaway", giveaway]],
+    },
+    ask: `This is "Guess the Player", a TikTok: three clues, then the reveal. The answer is ${p.name}; NEVER write his name or any part of it, his team or his college in the caption.
+caption: the TikTok caption, max 300 characters, dares viewers to guess before clue 3 and comment their answer, up to three hashtags at the end.`,
+  };
+}
+
 /* --------------------------------------------------------------- writing */
 
 const FIELD_HELP: Record<string, string> = {
@@ -324,6 +419,7 @@ async function writePost(built: Built, platform: PostPlatform) {
     if (!r.ok) return { ok: false as const, error: r.why === "cap" ? "Big Baller monthly AI cap reached" : r.why === "key" ? "ANTHROPIC_API_KEY isn't set" : "The writer failed" };
     last = r.out;
     problems = checkPost(built.template, r.out, built.facts, maxTags);
+    for (const name of built.forbid ?? []) if (spoils(String(r.out["caption"] ?? ""), name)) problems.push("the caption gives the player's name away");
     if (!problems.length) return { ok: true as const, out: r.out, attempts: attempt + 1 };
   }
   return { ok: false as const, error: `Didn't clear the fact check: ${problems.slice(0, 4).join("; ")}`, out: last };
@@ -338,6 +434,7 @@ function merge(template: PostTemplate, data: Record<string, unknown>, w: Record<
     Object.assign(d, { hook: w["hook"], rows: (d["rows"] as Array<Record<string, unknown>>).map((r, i) => ({ ...r, line: lines[i] ?? "" })) });
   }
   if (template === "trade") Object.assign(d, { call: w["call"], why: w["why"] });
+  if (template === "moment") Object.assign(d, { hook: w["hook"] });
   if (template === "fleece-or-fair") Object.assign(d, { call: w["call"], why: w["why"] });
   if (template === "blind-rank") {
     const reactions = (w["reactions"] as string[]) ?? [];
@@ -361,16 +458,20 @@ export async function writeDue(now = Date.now(), max = 4) {
   const { packageValue } = await import("./trade-engine");
   const forecasts = buildForecasts(snap.pool.players as LabPlayer[], snap.intel);
   const { count: fleeceDone } = await conn.from("post_queue").select("id", { count: "exact", head: true }).eq("template", "fleece-or-fair").in("status", ["ready", "rendering", "rendered", "queued", "posted"]);
+  const { count: guessDone } = await conn.from("post_queue").select("id", { count: "exact", head: true }).eq("template", "guess-the-player").in("status", ["ready", "rendering", "rendered", "queued", "posted"]);
   let written = 0, dropped = 0;
   for (const row of rows) {
     let built: Built | BuildFail;
     try {
-      built = row.template === "take" ? buildTake(row, snap, forecasts, recent)
+      const moment = row.platform === "x" && row.slot === 4 ? await buildMoment(now).catch(() => null) : null;
+      built = moment ? moment
+        : row.template === "take" ? buildTake(row, snap, forecasts, recent)
         : row.template === "list" ? await buildList(row, snap, forecasts, recent, now)
         : row.template === "trade" ? buildTrade(row, snap, forecasts, recent, now, picks, packageValue)
         : row.template === "fleece-or-fair" ? buildFleece(row, snap, forecasts, recent, now, picks, (fleeceDone ?? 0) + 1)
         : row.template === "blind-rank" ? buildBlindRank(row, snap, recent)
         : row.template === "random-week-bracket" ? buildBracket(row, snap)
+        : row.template === "guess-the-player" ? await buildGuess(row, snap, recent, (guessDone ?? 0) + 1)
         : { fail: `Unknown template ${row.template}` };
     } catch (e) {
       built = { fail: `Couldn't build it: ${e instanceof Error ? e.message : String(e)}` };

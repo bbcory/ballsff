@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  allowedNumbers, blindSlots, checkPost, easternToUtc, initials, lateWindowMs, normalizeSettings, planDay, playBracket, seeded, summaryLine, teamAccent, teamColor, tradeStamp,
+  allowedNumbers, blindSlots, checkPost, easternToUtc, initials, lateWindowMs, normalizeSettings, ordinal, planDay, playBracket, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp,
 } from "../src/lib/post-agent";
 
 describe("planDay", () => {
@@ -99,6 +99,23 @@ describe("episodes", () => {
     expect(teamColor("SEA")).toBe("#002244");
     expect(teamAccent("SEA")).toBe("#69be28");
     expect(teamAccent("ZZZ")).toBe("#8a93a3");
+  });
+});
+
+describe("guess the player", () => {
+  it("alternates Blind Rank and Guess the Player day to day", () => {
+    const a = planDay("2026-12-16").find((p) => p.slot === 11)!.template;
+    const b = planDay("2026-12-17").find((p) => p.slot === 11)!.template;
+    expect(new Set([a, b])).toEqual(new Set(["blind-rank", "guess-the-player"]));
+  });
+  it("spots a caption that gives the name away", () => {
+    expect(spoils("Who is this RB from Oklahoma State?", "Chuba Hubbard")).toBe(false);
+    expect(spoils("Hubbard is the answer", "Chuba Hubbard")).toBe(true);
+    expect(spoils("njigba", "Jaxon Smith-Njigba")).toBe(true);
+    expect(spoils("He went off", "Kenneth Walker III")).toBe(false);
+  });
+  it("writes ordinals", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 103].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "103rd"]);
   });
 });
 
