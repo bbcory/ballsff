@@ -2,6 +2,21 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-15 — Nightly check: 12-15 changes not logged below
+
+- Already logged below: Agent HQ step 1, steps 2 to 5, extras and working desks (`2910053` … `f486a7c`).
+- Agent HQ sharing (`2b36509`): an Agent HQ button in the profile menu, and look-only sharing (only me / people I pick / everyone). Viewers get a stripped copy built on the server (`viewerHq`): no flag text, errors, evidence packs, numbers, links or buttons. Agents can also hand over ready-to-use work as Copy buttons with a link to the screen it is for (`383e933`, `f3cef9c`).
+- Season reveal (`94103b9`, `d69e6bf`, `64b5cc7`): once per league, when the regular season is final, a Race to the 1.01 countdown and playoff field presentation, with the final-two reveal and your own spot; starts at midnight. Teams that are out get their Season Wrapped early. The button on the race screen plays it, with a loading state and error text.
+- Race to the 1.01 (`2f25e27`, `9da9828`): waiver-level points count in the total right away and exact numbers hold through the week rollover; a site-admin switch for the didn't-play rule on every week (`race-rule.server.ts`); clearer team sheet with a running total, per-week math, photos and tap-a-score stats.
+- Season Wrapped (`0b7f480`): league and season branding; the X goes back where you came from.
+- Dynasty setting (`9fcf54a`): teams whose season is over can trade with each other after the trade deadline (off unless the league turns it on).
+- My Team (`b2f6487`): finished weeks load instantly, never show the wrong team or week while loading, the season preloads, the week stays when flipping teams, bigger team arrows.
+- Consolation (`4897155`, `9bed88e`, `395d27a`): a consolation title in every league, the consolation game on the home card, and a dynasty FAAB bonus setting for the consolation winner and runner-up. Consolation games are now real matchups on My Team, Scores and matchup screens, like playoff games.
+- Dynasty ranks (`9449a67`): veterans with no games this season or last are ranked lower.
+- Prospect boards refreshed by the bot (`805a296`).
+- Review: no migrations or new tables (every table the new code reads already exists), no edits to `.env`, the protected Supabase client files or `src/routeTree.gen.ts`. Notifications (Welcome Agent, Playoff Planner, morning briefing) go through `notify()`. New hooks check the job token. No player matching by name, secrets in code, Node-only code in the app (only in build/CI scripts), hardcoded colors in app screens (the 3D HQ page is a separate framed page with its own colors), auto sign-out or betting wording.
+- Tests (387 files, 3,129 tests) and the type check pass.
+
 ## 2026-12-15 (late night): Agent HQ working desks (agents that do jobs, not just watch)
 
 Cory asked for agents that "actively do stuff" with a specific task in the app, plus a weekly rankings agent. Built: 15 new agents (34 in all) and new jobs for 4 existing ones. Nothing sends, posts, trades or calls a paid API on its own except where listed under "acts on its own" below. No new table, migration or scheduled job.
