@@ -1,0 +1,24 @@
+{
+  "id": "birthday-picks",
+  "title": "Birthday Picks",
+  "what": "A 31-day (or 12-month, or phone-last-digit) grid: each number maps to the real player at one position who wears it. The best and worst draws get called out, then 'comment your birthday'.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": true,
+  "length_note": "Length comes from the data (timings are derived in build.py); every episode lands between 15 and 40 seconds.",
+  "fields": {
+    "mode": "'birthday' | 'month' | 'digit'",
+    "pos": "QB/RB/WR/TE or NBA",
+    "cells": "31/12/10 of {key, name, team, number, stat} or {key, name:'Waiver wire', none:true}",
+    "best/worst": "cell index",
+    "best_line/worst_line": "3 short lines each"
+  },
+  "builder": "src/lib/post-agent-videos/birthday-picks.ts",
+  "extra_data": "Jersey numbers (extra.jerseys from the nflverse players file by ESPN id). NBA version needs extra.nba (hoops pool: id, name, team, pos, jersey, fantasy points per game).",
+  "claude_written_on_screen": [],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok: 0 errors, 0 warnings on the example and on test episodes",
+  "example": "example.json"
+}

@@ -1,0 +1,92 @@
+{
+ "episode": 1,
+ "eyebrow": "WEEK 15",
+ "title_top": "ABOUT TO",
+ "title_gold": "GO NUCLEAR",
+ "sub": "Not the studs. Guys you might actually have.",
+ "players": [
+  {
+   "rank": 5,
+   "name": "Blake Corum",
+   "team": "LA",
+   "pos": "RB",
+   "number": 24,
+   "opp": "vs DAL",
+   "proj": 13.7,
+   "ceiling": 28.5,
+   "meter": 81,
+   "chips": [
+    "Opponent: 5th-most pts to RBs",
+    "Last 3: 17.9 a game (13.0 season)",
+    "Season high: 28.5"
+   ]
+  },
+  {
+   "rank": 4,
+   "name": "Cam Ward",
+   "team": "TEN",
+   "pos": "QB",
+   "number": 1,
+   "opp": "vs IND",
+   "proj": 17.3,
+   "ceiling": 26.3,
+   "meter": 84,
+   "chips": [
+    "Opponent: 5th-most pts to QBs",
+    "Last 3: 24.0 a game (16.5 season)",
+    "Season high: 26.3"
+   ]
+  },
+  {
+   "rank": 3,
+   "name": "Pat Bryant",
+   "team": "DEN",
+   "pos": "WR",
+   "number": 13,
+   "opp": "@ LV",
+   "proj": 13.0,
+   "ceiling": 31.5,
+   "meter": 88,
+   "chips": [
+    "Opponent: 6th-most pts to WRs",
+    "Last 3: 19.2 a game (12.4 season)",
+    "Season high: 31.5"
+   ]
+  },
+  {
+   "rank": 2,
+   "name": "Carnell Tate",
+   "team": "TEN",
+   "pos": "WR",
+   "number": 14,
+   "opp": "vs IND",
+   "proj": 16.0,
+   "ceiling": 30.7,
+   "meter": 91,
+   "chips": [
+    "Opponent: 14th-most pts to WRs",
+    "Last 3: 25.3 a game (15.2 season)",
+    "Season high: 30.7"
+   ]
+  },
+  {
+   "rank": 1,
+   "name": "Rome Odunze",
+   "team": "CHI",
+   "pos": "WR",
+   "number": 15,
+   "opp": "@ BUF",
+   "proj": 13.2,
+   "ceiling": 29.9,
+   "meter": 96,
+   "chips": [
+    "Opponent: 17th-most pts to WRs",
+    "Last 3: 22.3 a game (12.6 season)",
+    "Season high: 29.9"
+   ]
+  }
+ ],
+ "meter_label": "NUCLEAR SCORE",
+ "cta": "Who's going nuclear for you?",
+ "footnote": "Score: matchup + hot streak + ceiling, vs everyone this week."
+}

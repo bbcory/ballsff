@@ -1,0 +1,22 @@
+{
+  "id": "points-replay",
+  "title": "Points Replay",
+  "what": "One big fantasy day rebuilt touch by touch on a drawn field, the points ticking up with every play, a TD pop, then the final line.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "length_note": "Length comes from the data (timings are derived in build.py); every episode lands between 15 and 40 seconds.",
+  "fields": {
+    "player": "{name, team, pos, number}",
+    "plays": "4-14 of {q, clock, from, yards, td, pts, text}",
+    "final": "{label, pts, line}"
+  },
+  "builder": "src/lib/post-agent-videos/points-replay.ts",
+  "extra_data": "Needs extra.plays: last week's touches (quarter, clock, kind, yards, td, start yard line, fantasy points) for the week's top 10 PPR scorers, from game_plays. The plays must add up to his PPR total.",
+  "claude_written_on_screen": [],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok: 0 errors, 0 warnings on the example and on test episodes",
+  "example": "example.json"
+}

@@ -1,0 +1,146 @@
+{
+ "episode": 1,
+ "week": 14,
+ "eyebrow": "WEEK 14 \u00b7 PPR",
+ "title_best": "PERFECT LINEUP",
+ "title_worst": "WORST LINEUP",
+ "best": {
+  "label": "Best possible Week 14 lineup",
+  "slots": [
+   {
+    "slot": "QB",
+    "name": "Josh Allen",
+    "team": "BUF",
+    "pos": "QB",
+    "number": 17,
+    "pts": 35.1
+   },
+   {
+    "slot": "RB",
+    "name": "Chuba Hubbard",
+    "team": "CAR",
+    "pos": "RB",
+    "number": 30,
+    "pts": 39.5
+   },
+   {
+    "slot": "RB",
+    "name": "James Cook",
+    "team": "BUF",
+    "pos": "RB",
+    "number": 4,
+    "pts": 26.7
+   },
+   {
+    "slot": "WR",
+    "name": "Jaxon Smith-Njigba",
+    "team": "SEA",
+    "pos": "WR",
+    "number": 11,
+    "pts": 42.1
+   },
+   {
+    "slot": "WR",
+    "name": "Jameson Williams",
+    "team": "DET",
+    "pos": "WR",
+    "number": 1,
+    "pts": 31.5
+   },
+   {
+    "slot": "TE",
+    "name": "Tommy Tremble",
+    "team": "CAR",
+    "pos": "TE",
+    "number": 82,
+    "pts": 25.7
+   },
+   {
+    "slot": "FLEX",
+    "name": "Chris Olave",
+    "team": "NO",
+    "pos": "WR",
+    "number": 12,
+    "pts": 27.6
+   }
+  ],
+  "total": 228.2
+ },
+ "worst": {
+  "label": "All starter-level by PPG coming into the week",
+  "slots": [
+   {
+    "slot": "QB",
+    "name": "C.J. Stroud",
+    "team": "HOU",
+    "pos": "QB",
+    "number": 7,
+    "pts": 13.3
+   },
+   {
+    "slot": "RB",
+    "name": "Kyren Williams",
+    "team": "LA",
+    "pos": "RB",
+    "number": 23,
+    "pts": 3.5
+   },
+   {
+    "slot": "RB",
+    "name": "Cam Skattebo",
+    "team": "NYG",
+    "pos": "RB",
+    "number": 44,
+    "pts": 6.2
+   },
+   {
+    "slot": "WR",
+    "name": "DeVonta Smith",
+    "team": "PHI",
+    "pos": "WR",
+    "number": 6,
+    "pts": 0.0
+   },
+   {
+    "slot": "WR",
+    "name": "Mike Evans",
+    "team": "SF",
+    "pos": "WR",
+    "number": 5,
+    "pts": 2.8
+   },
+   {
+    "slot": "TE",
+    "name": "Sam LaPorta",
+    "team": "DET",
+    "pos": "TE",
+    "number": 87,
+    "pts": 5.8
+   },
+   {
+    "slot": "FLEX",
+    "name": "Omar Cooper Jr.",
+    "team": "NYJ",
+    "pos": "WR",
+    "number": 11,
+    "pts": 4.9
+   }
+  ],
+  "total": 36.5
+ },
+ "beater": {
+  "line": "JAXON SMITH-NJIGBA ALONE OUTSCORED IT",
+  "players": [
+   {
+    "name": "Jaxon Smith-Njigba",
+    "team": "SEA",
+    "pos": "WR",
+    "number": 11,
+    "pts": 42.1
+   }
+  ],
+  "total": 42.1
+ },
+ "cta": "What did your lineup score?",
+ "cta_sub": "Comment it. No lying."
+}

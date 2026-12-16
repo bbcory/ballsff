@@ -1,0 +1,20 @@
+{
+  "id": "odd-one-out",
+  "title": "Odd One Out",
+  "what": "2-3 rounds of four players where three share something (20+ last week, 1st-round picks, same college, rookies, 29+, 15+ PPG) and one doesn't; 5-second ring timer, then the reveal.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": true,
+  "length_note": "Length comes from the data (timings are derived in build.py); every episode lands between 15 and 40 seconds.",
+  "fields": {
+    "rounds": "2-4 of {prompt, odd, reveal, players 4 of {name, team, pos, number, stat}}"
+  },
+  "builder": "src/lib/post-agent-videos/odd-one-out.ts",
+  "extra_data": "Draft and college rounds need extra.bios (college, draft year, round, pick from the nflverse players file). Without it the other categories still work.",
+  "claude_written_on_screen": [],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok: 0 errors, 0 warnings on the example and on test episodes",
+  "example": "example.json"
+}

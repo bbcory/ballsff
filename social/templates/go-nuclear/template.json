@@ -1,0 +1,20 @@
+{
+  "id": "go-nuclear",
+  "title": "About to Go Nuclear",
+  "what": "A 5-to-1 countdown of mid-tier players set up for a huge week, each with reason chips and a 0-100 Nuclear Score (matchup + hot streak + ceiling vs everyone playing).",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "length_note": "Length comes from the data (timings are derived in build.py); every episode lands between 15 and 40 seconds.",
+  "fields": {
+    "players": "exactly 5, ranks 5..1 of {rank, name, team, pos, number, opp, proj, ceiling, meter 0-100, chips 1-3}"
+  },
+  "builder": "src/lib/post-agent-videos/go-nuclear.ts",
+  "extra_data": "None. Jerseys from extra.jerseys if passed.",
+  "claude_written_on_screen": [],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok: 0 errors, 0 warnings on the example and on test episodes",
+  "example": "example.json"
+}

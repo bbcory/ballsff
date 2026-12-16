@@ -1,0 +1,23 @@
+{
+  "id": "stat-by-stat",
+  "title": "Stat by Stat",
+  "what": "Two players compared line by line with the names hidden (or two teammates), score ticks up per row, verdict stamp, then the reveal.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "length_note": "Length comes from the data (timings are derived in build.py); every episode lands between 15 and 40 seconds.",
+  "fields": {
+    "a/b": "{name, team, pos, number, meta}",
+    "rows": "4-7 of {label, a, b, better?}",
+    "blind": "bool",
+    "verdict": "from the row score"
+  },
+  "builder": "src/lib/post-agent-videos/stat-by-stat.ts",
+  "extra_data": "Draft round/year from extra.bios makes the reveal line better (falls back to Value Grade).",
+  "claude_written_on_screen": [],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok: 0 errors, 0 warnings on the example and on test episodes",
+  "example": "example.json"
+}

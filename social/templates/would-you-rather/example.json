@@ -1,0 +1,122 @@
+{
+ "episode": 1,
+ "format": "redraft",
+ "eyebrow": "EP 1 \u00b7 REDRAFT",
+ "rounds": [
+  {
+   "tag": "REDRAFT \u00b7 REST OF SEASON",
+   "value_label": "PTS (PPG x 3)",
+   "answer": "b",
+   "a": {
+    "text": "Puka Nacua",
+    "sub": "WR \u00b7 LA \u00b7 24.8 PPG",
+    "value": 74.4,
+    "players": [
+     {
+      "name": "Puka Nacua",
+      "team": "LA",
+      "number": 12
+     }
+    ]
+   },
+   "b": {
+    "text": "Olave + Jamo",
+    "sub": "Two WRs \u00b7 30.7 PPG combined",
+    "value": 92.1,
+    "players": [
+     {
+      "name": "Chris Olave",
+      "team": "NO",
+      "number": 12
+     },
+     {
+      "name": "Jameson Williams",
+      "team": "DET",
+      "number": 1
+     }
+    ]
+   },
+   "why": "More points. But it eats two lineup spots."
+  },
+  {
+   "tag": "REDRAFT \u00b7 REST OF SEASON",
+   "value_label": "PTS (PPG x 3)",
+   "answer": "even",
+   "a": {
+    "text": "Josh Allen",
+    "sub": "QB \u00b7 BUF \u00b7 22.7 PPG",
+    "value": 68.1,
+    "players": [
+     {
+      "name": "Josh Allen",
+      "team": "BUF",
+      "number": 17
+     }
+    ]
+   },
+   "b": {
+    "text": "Joe Burrow",
+    "sub": "QB \u00b7 CIN \u00b7 22.8 PPG",
+    "value": 68.4,
+    "players": [
+     {
+      "name": "Joe Burrow",
+      "team": "CIN",
+      "number": 9
+     }
+    ]
+   },
+   "why": "0.3 apart. Pick your fighter."
+  },
+  {
+   "tag": "REDRAFT \u00b7 ANY PLAYOFF WEEK",
+   "value_label": "AVG PTS",
+   "answer": "b",
+   "a": {
+    "text": "15.0 every week",
+    "sub": "Guaranteed. Never more, never less.",
+    "value": 15.0,
+    "players": []
+   },
+   "b": {
+    "text": "0 or 32.0",
+    "sub": "Coin flip every week",
+    "value": 16.0,
+    "players": []
+   },
+   "why": "Flip averages more. Can you take a zero?"
+  },
+  {
+   "tag": "REDRAFT \u00b7 REST OF SEASON",
+   "value_label": "PTS (PPG x 3)",
+   "answer": "a",
+   "a": {
+    "text": "Christian McCaffrey",
+    "sub": "RB \u00b7 SF \u00b7 21.9 PPG",
+    "value": 65.7,
+    "players": [
+     {
+      "name": "Christian McCaffrey",
+      "team": "SF",
+      "number": 23
+     }
+    ]
+   },
+   "b": {
+    "text": "Ja'Marr Chase",
+    "sub": "WR \u00b7 CIN \u00b7 19.1 PPG",
+    "value": 57.3,
+    "players": [
+     {
+      "name": "Ja'Marr Chase",
+      "team": "CIN",
+      "number": 1
+     }
+    ]
+   },
+   "why": "CMC by 8.4. Not even close."
+  }
+ ],
+ "cta": "Comment your 4 picks.",
+ "cta_sub": "Like this: B A B A. Then defend yourself."
+}
