@@ -431,25 +431,49 @@ function toolFor(template: PostTemplate) {
   return { name: "post", description: "The finished post.", input_schema: { type: "object", properties, required: fields } };
 }
 
-async function writePost(built: Built, platform: PostPlatform) {
-  const { claudeWrite } = await import("./claude-write.server");
-  const factsText = JSON.stringify(built.facts);
+/**
+ * Claude writes it when it can; otherwise (no credit, cap reached, request failed, or a draft that fails the
+ * fact check twice) the no-AI writer (post-agent-writer.ts) does. Either way the result passes checkPost
+ * or the post is dropped. `ai.off` is shared across one run: after a hard AI failure the rest of the run
+ * skips straight to the no-AI writer instead of waiting on calls that will fail the same way.
+ */
+async function writePost(built: Built, platform: PostPlatform, seed: number, ai: { off: boolean; why?: string }) {
   const maxTags = platform === "tiktok" ? 3 : 1;
-  let problems: string[] = [];
-  let last: Record<string, unknown> | null = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const fix: string = attempt && last ? `\n\nYour last version had these problems, fix every one:\n- ${problems.join("\n- ")}\nLast version: ${JSON.stringify(last)}` : "";
-    const r: import("./claude-write.server").ClaudeWrite<Record<string, unknown>> = await claudeWrite<Record<string, unknown>>({
-      mode: "deep", label: `post-agent:${built.template}`, maxTokens: 900, system: VOICE, tool: toolFor(built.template),
-      prompt: `FACTS (the only numbers you may use):\n${factsText}\n\n${built.ask}${fix}`,
-    });
-    if (!r.ok) return { ok: false as const, error: r.why === "cap" ? "Big Baller monthly AI cap reached" : r.why === "key" ? "ANTHROPIC_API_KEY isn't set" : `The writer failed: ${r.detail ?? "no reason given"}` };
-    last = r.out;
-    problems = checkPost(built.template, r.out, built.facts, maxTags);
-    for (const name of built.forbid ?? []) if (spoils(String(r.out["caption"] ?? ""), name)) problems.push("the caption gives the player's name away");
-    if (!problems.length) return { ok: true as const, out: r.out, attempts: attempt + 1 };
+  const problemsOf = (out: Record<string, unknown>) => {
+    const problems = checkPost(built.template, out, built.facts, maxTags);
+    for (const name of built.forbid ?? []) if (spoils(String(out["caption"] ?? ""), name)) problems.push("the caption gives the player's name away");
+    return problems;
+  };
+  let aiNote = ai.off ? `AI off for this run (${ai.why ?? "unavailable"})` : "";
+  if (!ai.off) {
+    const { claudeWrite } = await import("./claude-write.server");
+    const factsText = JSON.stringify(built.facts);
+    let problems: string[] = [];
+    let last: Record<string, unknown> | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const fix: string = attempt && last ? `\n\nYour last version had these problems, fix every one:\n- ${problems.join("\n- ")}\nLast version: ${JSON.stringify(last)}` : "";
+      const r: import("./claude-write.server").ClaudeWrite<Record<string, unknown>> = await claudeWrite<Record<string, unknown>>({
+        mode: "deep", label: `post-agent:${built.template}`, maxTokens: 900, system: VOICE, tool: toolFor(built.template),
+        prompt: `FACTS (the only numbers you may use):\n${factsText}\n\n${built.ask}${fix}`,
+      });
+      if (!r.ok) {
+        const why = r.why === "cap" ? "Big Baller monthly AI cap reached" : r.why === "key" ? "ANTHROPIC_API_KEY isn't set" : `AI failed: ${r.detail ?? "no reason given"}`;
+        // Out of credit, no key or cap reached won't fix itself this run.
+        if (r.why !== "failed" || /credit|billing|api key|authentication|permission/i.test(r.detail ?? "")) { ai.off = true; ai.why = why; }
+        aiNote = why;
+        break;
+      }
+      last = r.out;
+      problems = problemsOf(r.out);
+      if (!problems.length) return { ok: true as const, out: r.out, attempts: attempt + 1, writer: "ai" as const };
+      aiNote = `AI draft failed the fact check: ${problems.slice(0, 3).join("; ")}`;
+    }
   }
-  return { ok: false as const, error: `Didn't clear the fact check: ${problems.slice(0, 4).join("; ")}`, out: last };
+  const { writeWithoutAi } = await import("./post-agent-writer");
+  const out = writeWithoutAi(built.template, built.facts, seed);
+  const problems = problemsOf(out);
+  if (!problems.length) return { ok: true as const, out, attempts: 0, writer: "no-ai" as const, note: aiNote };
+  return { ok: false as const, error: `Couldn't write it (${aiNote || "AI skipped"}; no-AI writer: ${problems.slice(0, 3).join("; ")})`, out };
 }
 
 /** Put the written words into the template's data. */
@@ -488,6 +512,7 @@ export async function writeDue(now = Date.now(), max = 4) {
   const { count: guessDone } = await conn.from("post_queue").select("id", { count: "exact", head: true }).eq("template", "guess-the-player").in("status", ["ready", "rendering", "rendered", "queued", "posted"]);
   const { count: perfectDone } = await conn.from("post_queue").select("id", { count: "exact", head: true }).eq("template", "perfect-season").in("status", ["ready", "rendering", "rendered", "queued", "posted"]);
   let written = 0, dropped = 0;
+  const ai: { off: boolean; why?: string } = { off: false };
   for (const row of rows) {
     let built: Built | BuildFail;
     try {
@@ -511,7 +536,7 @@ export async function writeDue(now = Date.now(), max = 4) {
       continue;
     }
     for (const id of (built.facts["ids"] as string[]) ?? []) recent.add(id);
-    const w = await writePost(built, row.platform);
+    const w = await writePost(built, row.platform, daySeed(row.day, row.slot), ai);
     if (!w.ok) {
       await conn.from("post_queue").update({ status: "dropped", facts: built.facts, data: built.data, error: w.error, updated_at: nowIso() }).eq("id", row.id).eq("status", "planned");
       dropped++;
@@ -519,7 +544,7 @@ export async function writeDue(now = Date.now(), max = 4) {
     }
     await conn.from("post_queue").update({
       status: "ready", template: built.template, data: merge(built.template, built.data, w.out), facts: built.facts,
-      caption: String(w.out["caption"] ?? ""), checks: { attempts: w.attempts, passed: true, at: nowIso() }, error: null, updated_at: nowIso(),
+      caption: String(w.out["caption"] ?? ""), checks: { writer: w.writer, attempts: w.attempts, passed: true, at: nowIso(), ...(w.writer === "no-ai" && w.note ? { why: w.note } : {}) }, error: null, updated_at: nowIso(),
     }).eq("id", row.id).eq("status", "planned");
     written++;
   }

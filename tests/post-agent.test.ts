@@ -138,6 +138,45 @@ describe("perfect season", () => {
   });
 });
 
+describe("no-AI writer", () => {
+  const pl = (name: string, extra: Record<string, unknown> = {}) => ({ name, team: "SEA", pos: "WR", posRank: 7, ppg: 18.4, games: 13, last3: 22.1, thisWeekProj: 17.6, opponent: "KC", valueGrade: 81, seasonPoints: 239.2, injury: "healthy", ...extra });
+  const FACTS: Record<string, { facts: Record<string, unknown>; tags: number; forbid?: string }> = {
+    take: { tags: 1, facts: { ids: ["1"], call: "sell_high", player: pl("Jaxon Smith-Njigba"), week: 15, signals: [] } },
+    take2: { tags: 1, facts: { ids: ["1"], call: "breakout", player: pl("Tai Felton", { last3: 11.2, ppg: 13.9 }), week: 15, signals: [] } },
+    take3: { tags: 1, facts: { ids: ["1"], call: "buy_low", player: pl("Garrett Wilson", { last3: 9.1 }), week: 15, signals: [] } },
+    list: { tags: 1, facts: { ids: ["1", "2", "3"], topic: "Waiver priorities", week: 15, players: [pl("Tai Felton", { note: null }), pl("Dillon Bell", { note: "Route share up to 91% the last two weeks" }), pl("Dawson Knox", { note: null, thisWeekProj: 9.4 })] } },
+    list2: { tags: 1, facts: { ids: ["1", "2", "3"], topic: "Weekend winners", week: 14, players: [pl("A Guy", { lastWeekPoints: 31.5 }), pl("B Guy", { lastWeekPoints: 28.2 }), pl("C Guy", { lastWeekPoints: 26 })] } },
+    trade: { tags: 1, facts: { ids: ["1", "2"], youGive: [pl("Jahmyr Gibbs")], youGet: [pl("Garrett Wilson"), pl("James Cook")], giveValue: 71, getValue: 44, verdict: "FLEECE", week: 15 } },
+    moment: { tags: 1, facts: { ids: ["1"], key: "k", sport: "NBA", player: "Cooper Flagg", team: "DAL", statLine: { pts: 43 }, headline: "43 pts · 10 reb · 6 ast", why: "43-point double-double", bbScore: 90, result: "Final: IND 122, DAL 125" } },
+    "fleece-or-fair": { tags: 3, facts: { ids: ["1", "2"], youGet: pl("Garrett Wilson"), youGive: pl("Jahmyr Gibbs"), getValue: 44, giveValue: 71, verdict: "FLEECE", episode: 3 } },
+    "blind-rank": { tags: 3, facts: { ids: ["1"], position: "WR", players: [], placed: [{ name: "A", slot: 1 }, { name: "B", slot: 4 }, { name: "C", slot: 2 }, { name: "D", slot: 5 }, { name: "E", slot: 3 }], trueOrderByPpg: [] } },
+    "random-week-bracket": { tags: 3, facts: { ids: ["1"], position: "RB", seeds: [], games: [{ week: 4, a: "Jahmyr Gibbs", aPoints: 30.7, b: "Chuba Hubbard", bPoints: 25.9, winner: "Jahmyr Gibbs" }], champion: "Jahmyr Gibbs" } },
+    "guess-the-player": { tags: 3, forbid: "Chuba Hubbard", facts: { ids: ["1"], name: "Chuba Hubbard", team: "CAR", pos: "RB", seasonPoints: 303.5, positionRank: 3, ppg: 23.3, games: 13, college: "Oklahoma State", draft: "4th round" } },
+    "perfect-season": { tags: 3, facts: { ids: [], goal: "17-0", games: 17, record: "16-1", projected: "15-2", perfect: false, losses: 1, result: "", picks: [{ slot: "QB", player: "Russell Wilson", from: "2019 Seattle Seahawks", line: "x" }, { slot: "RB", player: "Rashad Jennings", from: "2013 Oakland Raiders", line: "y" }] } },
+  };
+  it("writes every template so it passes the fact check, in every wording", async () => {
+    const { writeWithoutAi } = await import("../src/lib/post-agent-writer");
+    for (const [key, c] of Object.entries(FACTS)) {
+      const template = key.replace(/\d$/, "") as Parameters<typeof checkPost>[0];
+      for (let seed = 1; seed <= 60; seed++) {
+        const out = writeWithoutAi(template, c.facts, seed);
+        expect(checkPost(template, out, c.facts, c.tags), `${key} seed ${seed}: ${JSON.stringify(out)}`).toEqual([]);
+        if (c.forbid) expect(spoils(String(out["caption"]), c.forbid)).toBe(false);
+      }
+    }
+  });
+  it("is the same post for the same seed, and varies across seeds", async () => {
+    const { writeWithoutAi } = await import("../src/lib/post-agent-writer");
+    const f = FACTS["take"]!.facts;
+    expect(writeWithoutAi("take", f, 7)).toEqual(writeWithoutAi("take", f, 7));
+    expect(new Set(Array.from({ length: 20 }, (_, i) => String(writeWithoutAi("take", f, i + 1)["hook"]))).size).toBeGreaterThan(2);
+  });
+  it("ends the blind rank with the last open slot", async () => {
+    const { writeWithoutAi } = await import("../src/lib/post-agent-writer");
+    expect((writeWithoutAi("blind-rank", FACTS["blind-rank"]!.facts, 3)["reactions"] as string[]).at(-1)).toBe("ONLY #3 LEFT");
+  });
+});
+
 describe("settings and summary", () => {
   it("is off until turned on", () => {
     expect(normalizeSettings(null).enabled).toBe(false);
