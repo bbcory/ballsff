@@ -113,3 +113,61 @@ describe("desk schedule", () => {
     expect(deskDue("week", "2026-12-15T12:10:00Z", at("2026-12-18T15:00:00Z"))).toBe(false);
   });
 });
+
+import { closeCalls, depthReport, leagueRecap, playoffPlan, projectionGrade, runSheet } from "../src/lib/agent-desks";
+
+describe("Projection Grader", () => {
+  const w = (week: number, app: number, sl: number, partial = false) => ({ week, partial, rows: [{ source: "app", label: "BB Sports", mae: app, hit: 0.5, bias: 0.4, sample: 120 }, { source: "sleeper", label: "Sleeper", mae: sl, hit: 0.48, bias: -0.2, sample: 120 }] });
+  it("grades the newest finished week and counts weeks won", () => {
+    const r = projectionGrade([w(13, 4.9, 5.0), w(14, 5.2, 5.0), w(15, 4.8, 5.1, true)], AT);
+    expect(r.line).toBe("Week 14: 5.2 points off a player, 2nd best of 2");
+    expect(r.stats!.find((s) => s.label === "Weeks beat Sleeper")!.value).toBe("1 of 2");
+    expect(r.flags).toEqual([]);
+  });
+  it("flags two weeks in a row behind Sleeper", () => {
+    expect(projectionGrade([w(13, 5.3, 5.0), w(14, 5.2, 5.0)], AT).flags![0]!.title).toBe("Projections behind Sleeper two weeks running");
+  });
+});
+
+describe("Depth Chart Keeper", () => {
+  it("puts new starters first and flags new RB1s and QB1s", () => {
+    const r = depthReport([{ team: "PIT", pos: "WR", name: "W", label: "WR3", moved: 2, line: "5 targets", fillIn: false }, { team: "PIT", pos: "RB", name: "Warren", label: "RB1", moved: 1, line: "15 carries", fillIn: true }], 32, AT);
+    expect(r.line).toBe("1 new starter on 32 charts");
+    expect(r.flags![0]!.title).toBe("New RB1 in PIT: Warren");
+    expect(r.packs![0]!.text.split("\n")[1]).toContain("PIT RB1: Warren (up 1, filling in)");
+  });
+});
+
+describe("Stream Producer", () => {
+  const sp = (id: string, pos: string, proj: number) => ({ id, name: `P${id}`, pos, team: "CIN", proj, opp: "PIT", note: "" });
+  it("pairs borderline players projected within 0.6 by id, closest first", () => {
+    const players = [sp("a", "WR", 11.2), sp("b", "WR", 11.0), sp("c", "WR", 9.0), sp("d", "WR", 7.0)];
+    const ranks = new Map([["a", 20], ["b", 21], ["c", 22], ["d", 23]]);
+    expect(closeCalls(players, ranks).map(([x, y]) => [x.id, y.id])).toEqual([["a", "b"]]);
+  });
+  it("writes the run sheet", () => {
+    const r = runSheet(16, [[sp("a", "WR", 11.2), sp("b", "WR", 11.0)]], [sp("c", "RB", 9)], [sp("d", "WR", 14)], [], AT);
+    expect(r.packs![0]!.text).toContain("a) Pa or Pb?");
+    expect(r.packs![0]!.text).toContain("Buy: Pd (WR, CIN vs PIT): 14.0 projected");
+  });
+});
+
+describe("Recap Writer", () => {
+  it("writes the week from the scores, with the top score, closest game, biggest win and low score", () => {
+    const text = leagueRecap("Big Balls", 14, [{ home: "A", away: "B", homePts: 140.2, awayPts: 138.9 }, { home: "C", away: "D", homePts: 150.1, awayPts: 80.4 }], [{ name: "C", wins: 10, losses: 4, ties: 0 }])!;
+    expect(text).toContain("150.1");
+    expect(text).toContain("A");
+    expect(text).toContain("80.4");
+    expect(text).toContain("Standings: 1. C 10-4.");
+    expect(leagueRecap("L", 14, [{ home: "A", away: "B", homePts: 0, awayPts: 0 }], [])).toBeNull();
+  });
+});
+
+describe("Playoff Planner", () => {
+  it("flags the switch being off and leagues that haven't started, only in weeks 15 to 18", () => {
+    const seat = { leagueId: "L", name: "Big Balls", started: false, joined: 0, members: 10, draft: null, windowOpen: true, reminded: true };
+    const r = playoffPlan(false, 16, [seat], AT);
+    expect(r.flags!.map((f) => f.title)).toEqual(["Playoff Leagues are switched off", "Big Balls hasn't started its Playoff League"]);
+    expect(playoffPlan(true, 12, [seat], AT).flags).toBeUndefined();
+  });
+});

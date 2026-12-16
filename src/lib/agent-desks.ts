@@ -264,3 +264,169 @@ export function rookieScout(year: number, up: ScoutMove[], down: ScoutMove[], li
     packs: up.length || down.length || top.length ? [{ key: `week:${at.slice(0, 10)}`, title: `${year} class this week`, text, link: { label: "Prospects", to: "/prospects" } }] : [],
   };
 }
+
+/* ------------------------------------------------------------------ Projection Grader */
+
+export interface GradeRow { source: string; label: string; mae: number; hit: number; bias: number; sample: number }
+export interface GradeWeek { week: number; partial: boolean; rows: GradeRow[] }
+
+/**
+ * Projection Grader: how far off each source's projections were last week (average miss per startable
+ * player), and how often BB Sports beat Sleeper this season. Flags two weeks in a row behind Sleeper.
+ */
+export function projectionGrade(weeks: GradeWeek[], at: string): AgentReport {
+  const done = weeks.filter((w) => !w.partial && w.rows.some((r) => r.source === "app"));
+  const last = done[done.length - 1];
+  if (!last) return { at, line: "No finished week to grade yet", stats: [] };
+  const of = (w: GradeWeek, s: string) => w.rows.find((r) => r.source === s) ?? null;
+  const ours = of(last, "app")!;
+  const sl = of(last, "sleeper");
+  const others = last.rows.filter((r) => r.source !== "app").sort((a, b) => a.mae - b.mae);
+  const rank = 1 + others.filter((r) => r.mae < ours.mae).length;
+  const vsSleeper = done.filter((w) => of(w, "sleeper")).map((w) => of(w, "app")!.mae < of(w, "sleeper")!.mae);
+  const won = vsSleeper.filter(Boolean).length;
+  const behindTwice = vsSleeper.length >= 2 && !vsSleeper[vsSleeper.length - 1] && !vsSleeper[vsSleeper.length - 2];
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const text = [
+    `Projection grade, week ${last.week} (average miss per startable player, lower is better):`,
+    ...last.rows.slice().sort((a, b) => a.mae - b.mae).map((r) => `- ${r.label}: ${r1(r.mae)} points off, ${Math.round(r.hit * 100)}% within 3 points, ${r.bias > 0 ? "too high" : "too low"} by ${r1(Math.abs(r.bias))} on average (${r.sample} players)`),
+    "",
+    vsSleeper.length ? `This season BB Sports beat Sleeper in ${won} of ${vsSleeper.length} weeks.` : "",
+  ].filter(Boolean).join("\n");
+  return {
+    at,
+    line: `Week ${last.week}: ${r1(ours.mae)} points off a player, ${rank === 1 ? "best" : rank === 2 ? "2nd best" : `${rank}th`} of ${last.rows.length}`,
+    stats: [{ label: "BB Sports miss", value: String(r1(ours.mae)) }, ...(sl ? [{ label: "Sleeper miss", value: String(r1(sl.mae)) }] : []), { label: "Weeks beat Sleeper", value: `${won} of ${vsSleeper.length}` }],
+    flags: behindTwice ? [{ key: `behind:${last.week}`, title: "Projections behind Sleeper two weeks running", body: `Week ${last.week}: ${r1(ours.mae)} vs Sleeper's ${r1(sl?.mae ?? 0)} points off a player.` }] : [],
+    packs: [{ key: `grade:${last.week}`, title: `Week ${last.week} projection grade`, text }],
+  };
+}
+
+/* ------------------------------------------------------------------ Depth Chart Keeper */
+
+export interface DepthChange { team: string; pos: string; name: string; label: string; moved: number; line: string; fillIn: boolean }
+
+/** Depth Chart Keeper: the week's moves near the top of every NFL depth chart, new starters first. */
+export function depthReport(changes: DepthChange[], teams: number, at: string): AgentReport {
+  const starters = changes.filter((c) => c.moved > 0 && /^(QB|RB|WR|TE)1$/.test(c.label));
+  const sorted = [...starters, ...changes.filter((c) => !starters.includes(c))];
+  const text = [
+    "Depth chart changes this week (from snaps and touches, last three games):",
+    ...sorted.slice(0, 20).map((c) => `- ${c.team} ${c.label}: ${c.name} (${c.moved > 0 ? "up" : "down"} ${Math.abs(c.moved)}${c.fillIn ? ", filling in" : ""}). ${c.line}`),
+  ].join("\n");
+  return {
+    at,
+    line: starters.length ? `${plural(starters.length, "new starter")} on ${teams} charts` : changes.length ? `${plural(changes.length, "move")} near the top of the charts` : "No changes at the top of any depth chart",
+    stats: [{ label: "Teams", value: String(teams) }, { label: "New starters", value: String(starters.length) }, { label: "Moves", value: String(changes.length) }],
+    flags: starters.filter((c) => c.pos === "RB" || c.pos === "QB").slice(0, 4).map((c) => ({ key: `starter:${c.team}:${c.pos}:${c.name}`, title: `New ${c.label} in ${c.team}: ${c.name}`, body: c.line })),
+    packs: changes.length ? [{ key: `depth:${at.slice(0, 10)}`, title: "Depth chart changes", text, link: { label: "Depth charts", to: "/lab/depth-charts" } }] : [],
+  };
+}
+
+/* ------------------------------------------------------------------ Stream Producer */
+
+export interface SheetPlayer { id: string; name: string; pos: string; team: string; proj: number; opp: string | null; note: string }
+
+/**
+ * Stream Producer: the run sheet for a TikTok live. The closest start/sit calls (two players at the same
+ * position projected within 0.6 points, both on the borderline of a 12-team lineup), the best waiver adds
+ * and the buy/sell trade questions, with the numbers to say out loud.
+ */
+export function runSheet(week: number, calls: Array<[SheetPlayer, SheetPlayer]>, adds: SheetPlayer[], buy: SheetPlayer[], sell: SheetPlayer[], at: string): AgentReport {
+  const p = (x: SheetPlayer) => `${x.name} (${x.pos}, ${x.team}${x.opp ? ` vs ${x.opp}` : ""}): ${x.proj.toFixed(1)} projected${x.note ? `. ${x.note}` : ""}`;
+  const text = [
+    `Live run sheet, week ${week}`,
+    "",
+    "1. Open: what's on today (start/sit, waivers, trades). Ask chat for their toughest call.",
+    "",
+    "2. Toughest start/sit calls:",
+    ...calls.slice(0, 5).map(([a, b], i) => `   ${String.fromCharCode(97 + i)}) ${a.name} or ${b.name}?\n      ${p(a)}\n      ${p(b)}`),
+    "",
+    "3. Waiver adds:",
+    ...adds.slice(0, 5).map((x) => `   - ${p(x)}`),
+    "",
+    "4. Trade questions:",
+    ...buy.slice(0, 3).map((x) => `   - Buy: ${p(x)}`),
+    ...sell.slice(0, 3).map((x) => `   - Sell: ${p(x)}`),
+    "",
+    "5. Close: every number is in the BB Sports Lab (bbsports.app/lab).",
+  ].join("\n");
+  return {
+    at,
+    line: `Week ${week} run sheet: ${plural(Math.min(5, calls.length), "start/sit call")}, ${plural(Math.min(5, adds.length), "add")}, ${plural(Math.min(6, buy.length + sell.length), "trade question")}`,
+    stats: [{ label: "Calls", value: String(Math.min(5, calls.length)) }, { label: "Adds", value: String(Math.min(5, adds.length)) }],
+    packs: [{ key: `sheet:${week}`, title: `Week ${week} run sheet`, text, link: { label: "the Lab", to: "/lab" } }],
+  };
+}
+
+/** Pairs of players at one position, both around the lineup line (position rank by id), projected within `gap` points of each other. */
+export function closeCalls(players: SheetPlayer[], ranks: Map<string, number>, from = 18, to = 36, gap = 0.6): Array<[SheetPlayer, SheetPlayer]> {
+  const out: Array<[SheetPlayer, SheetPlayer, number]> = [];
+  for (const pos of ["QB", "RB", "WR", "TE"]) {
+    const lo = pos === "QB" || pos === "TE" ? 8 : from;
+    const hi = pos === "QB" || pos === "TE" ? 16 : to;
+    const xs = players.filter((x) => x.pos === pos && (ranks.get(x.id) ?? 999) >= lo && (ranks.get(x.id) ?? 999) <= hi).sort((a, b) => b.proj - a.proj);
+    for (let i = 0; i + 1 < xs.length; i += 2) {
+      const d = Math.abs(xs[i]!.proj - xs[i + 1]!.proj);
+      if (d <= gap) out.push([xs[i]!, xs[i + 1]!, d]);
+    }
+  }
+  return out.sort((a, b) => a[2] - b[2]).map(([a, b]) => [a, b]);
+}
+
+/* ------------------------------------------------------------------ Recap Writer */
+
+export interface RecapGame { home: string; away: string; homePts: number; awayPts: number }
+export interface RecapStanding { name: string; wins: number; losses: number; ties: number }
+
+const pick = <T,>(xs: T[], seed: number) => xs[Math.abs(seed) % xs.length]!;
+
+/**
+ * Recap Writer (free, no AI call): a league's week in a few short paragraphs from the scores alone: the
+ * top score, the closest game, the biggest win, the low score and the top of the standings. Wording
+ * rotates with the week so two weeks don't read the same.
+ */
+export function leagueRecap(league: string, week: number, games: RecapGame[], standings: RecapStanding[]): string | null {
+  const done = games.filter((g) => g.homePts > 0 || g.awayPts > 0);
+  if (!done.length) return null;
+  const sides = done.flatMap((g) => [{ name: g.home, pts: g.homePts, opp: g.away, oppPts: g.awayPts }, { name: g.away, pts: g.awayPts, opp: g.home, oppPts: g.homePts }]);
+  const hi = [...sides].sort((a, b) => b.pts - a.pts)[0]!;
+  const lo = [...sides].sort((a, b) => a.pts - b.pts)[0]!;
+  const margin = (g: RecapGame) => Math.abs(g.homePts - g.awayPts);
+  const close = [...done].sort((a, b) => margin(a) - margin(b))[0]!;
+  const blow = [...done].sort((a, b) => margin(b) - margin(a))[0]!;
+  const winner = (g: RecapGame) => (g.homePts >= g.awayPts ? [g.home, g.away, g.homePts, g.awayPts] : [g.away, g.home, g.awayPts, g.homePts]) as [string, string, number, number];
+  const f = (n: number) => n.toFixed(1);
+  const [cw, cl, cws, cls] = winner(close);
+  const [bw, bl, bws, bls] = winner(blow);
+  const lines = [
+    `${league}: week ${week} recap`,
+    "",
+    pick([`${hi.name} put up the week's top score, ${f(hi.pts)}, against ${hi.opp}.`, `Top score of the week: ${hi.name} with ${f(hi.pts)}.`, `${hi.name} led everyone with ${f(hi.pts)} points.`], week),
+    margin(close) < 10 ? pick([`The closest game was ${cw} over ${cl}, ${f(cws)} to ${f(cls)}.`, `${cw} edged ${cl} by ${f(cws - cls)}, ${f(cws)} to ${f(cls)}.`, `${cl} lost to ${cw} by just ${f(cws - cls)}.`], week + 1) : "",
+    blow !== close ? pick([`The biggest win: ${bw} beat ${bl} by ${f(bws - bls)}.`, `${bw} ran away from ${bl}, ${f(bws)} to ${f(bls)}.`, `${bl} never had a chance against ${bw}: ${f(bws)} to ${f(bls)}.`], week + 2) : "",
+    pick([`Low score: ${lo.name} with ${f(lo.pts)}.`, `${lo.name} had the week's low score, ${f(lo.pts)}.`, `Rough week for ${lo.name}: ${f(lo.pts)} points.`], week + 3),
+    standings.length ? `\nStandings: ${standings.slice(0, 4).map((s, i) => `${i + 1}. ${s.name} ${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ""}`).join(", ")}.` : "",
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+/* ------------------------------------------------------------------ Playoff Planner */
+
+export interface PlayoffSeat { leagueId: string; name: string; started: boolean; joined: number; members: number; draft: string | null; windowOpen: boolean; reminded: boolean }
+
+/** Playoff Planner (weeks 15 to 18): is the feature on, and has every regular league started its Playoff League? */
+export function playoffPlan(enabled: boolean, week: number, leagues: PlayoffSeat[], at: string): AgentReport {
+  if (week < 15 || week > 18) return { at, line: `Playoff Leagues start after week 18 (now week ${week})`, stats: [] };
+  const flags: Flag[] = [];
+  if (!enabled) flags.push({ key: `off:${week}`, title: "Playoff Leagues are switched off", body: "Members can't start or join one until you switch them on (the Playoff League card on a league's home, admin only). Start window: after week 18, before the first Wild Card game." });
+  const started = leagues.filter((l) => l.started);
+  for (const l of leagues.filter((x) => !x.started && x.windowOpen)) flags.push({ key: `start:${l.leagueId}`, title: `${l.name} hasn't started its Playoff League`, body: l.reminded ? "Its commissioner has been reminded." : "The start window is open." });
+  return {
+    at,
+    line: !enabled ? "Playoff Leagues are switched off" : `${started.length} of ${leagues.length} leagues started a Playoff League`,
+    stats: [{ label: "Switched on", value: enabled ? "Yes" : "No" }, { label: "Started", value: `${started.length} of ${leagues.length}` }],
+    flags,
+    packs: started.length ? [{ key: `plan:${week}`, title: "Playoff Leagues so far", text: started.map((l) => `${l.name}: ${l.joined} of ${l.members} joined${l.draft ? `, draft ${l.draft}` : ""}`).join("\n") }] : [],
+  };
+}

@@ -166,6 +166,134 @@ export async function runRookieScout(now = Date.now()): Promise<number> {
   return lines.length;
 }
 
+/* ------------------------------------------------------------------ Lab snapshot (shared) */
+
+async function labSnapshot(): Promise<{ pool: import("./lab").LabPlayer[]; intel: import("./lab-boards").LabIntel | null }> {
+  const { data } = await (await db()).from("public_lab_snapshots").select("pool, intel").eq("preset", "ppr").maybeSingle();
+  const row = data as { pool?: unknown; intel?: unknown } | null;
+  return { pool: (Array.isArray(row?.pool) ? row!.pool : []) as import("./lab").LabPlayer[], intel: (row?.intel ?? null) as import("./lab-boards").LabIntel | null };
+}
+
+/* ------------------------------------------------------------------ Projection Grader */
+
+export async function runProjectionGrader(now = Date.now()): Promise<number> {
+  const { projectionGrade } = await import("./agent-desks");
+  const acc = await import("./projection-accuracy.server");
+  const { currentWeek } = await import("./lineup.server");
+  const { season } = await currentWeek();
+  // Grade the newest finished weeks (this also re-pulls ESPN's numbers for the comparison).
+  await acc.runAccuracyComparison(season);
+  const sum = await acc.readAccuracy(season);
+  const weeks = sum.weeks.map((w) => ({ week: w.week, partial: w.partial, rows: w.rows.map((r) => ({ source: r.source, label: acc.SOURCE_LABEL[r.source], mae: r.mae, hit: r.hitRate3, bias: r.avgBias, sample: r.sampleSize })) }));
+  await saveReport("projgrade", projectionGrade(weeks, new Date(now).toISOString()));
+  return weeks.length;
+}
+
+/* ------------------------------------------------------------------ Depth Chart Keeper */
+
+export async function runDepthKeeper(now = Date.now()): Promise<number> {
+  const { depthReport } = await import("./agent-desks");
+  const { teamDepthCharts, depthMovers, depthLine } = await import("./lab-depth");
+  const { pool, intel } = await labSnapshot();
+  if (!pool.length || !intel) throw new Error("the Lab snapshot is empty");
+  const charts = teamDepthCharts(pool, intel);
+  const moves = depthMovers(charts).map((r) => ({ team: r.p.team, pos: r.pos, name: r.p.name, label: r.label, moved: r.moved, line: depthLine(r), fillIn: r.fillIn }));
+  await saveReport("depth", depthReport(moves, charts.length, new Date(now).toISOString()));
+  return moves.length;
+}
+
+/* ------------------------------------------------------------------ Stream Producer */
+
+export async function runStreamProducer(now = Date.now()): Promise<number> {
+  const { runSheet, closeCalls } = await import("./agent-desks");
+  const { waiverRisers, tradeTargets } = await import("./lab-boards");
+  const { pool, intel } = await labSnapshot();
+  if (!pool.length) throw new Error("the Lab snapshot is empty");
+  const sheet = (p: import("./lab").LabPlayer, note = ""): import("./agent-desks").SheetPlayer => ({ id: String(p.id), name: p.name, pos: p.pos, team: p.team, proj: p.week, opp: p.opp, note });
+  const healthy = pool.filter((p) => p.week > 0 && !/^(out|ir|doubt)/i.test(p.injury ?? ""));
+  const ranks = new Map<string, number>();
+  for (const pos of ["QB", "RB", "WR", "TE"]) healthy.filter((p) => p.pos === pos).sort((a, b) => b.week - a.week).forEach((p, i) => ranks.set(String(p.id), i + 1));
+  const calls = closeCalls(healthy.map((p) => sheet(p, p.matchup != null ? `matchup grade ${p.matchup}/10` : "")), ranks);
+  const free = intel ? pool.filter((p) => (intel.rostered?.[p.id] ?? 0) < 40) : [];
+  const adds = waiverRisers(free, intel).slice(0, 5).map((m) => sheet(m.player, `${m.kind} went from ${m.before} to ${m.now} a game`));
+  const tt = tradeTargets(pool, intel);
+  const week = intel?.week ?? 0;
+  await saveReport("stream", runSheet(week, calls, adds, tt.buy.slice(0, 3).map((x) => sheet(x.player, x.why)), tt.sell.slice(0, 3).map((x) => sheet(x.player, x.why)), new Date(now).toISOString()));
+  return calls.length + adds.length;
+}
+
+/* ------------------------------------------------------------------ Recap Writer */
+
+export async function runRecapWriter(now = Date.now()): Promise<number> {
+  const { leagueRecap } = await import("./agent-desks");
+  const s = await db();
+  const ids = await adminIds();
+  const { data: mine } = await s.from("league_members").select("league_id").in("user_id", ids).eq("status", "active").limit(50);
+  const leagueIds = [...new Set(((mine ?? []) as Array<{ league_id: string }>).map((m) => m.league_id))];
+  const { data: leagues } = leagueIds.length ? await s.from("leagues").select("id, name, sport, status, league_format").in("id", leagueIds) : { data: [] };
+  const lineup = await import("./lineup.server");
+  const { week: nowWeek } = await lineup.currentWeek();
+  const week = nowWeek - 1;
+  const packs: NonNullable<AgentReport["packs"]> = [];
+  for (const lg of ((leagues ?? []) as Array<{ id: string; name: string; sport: string | null; status: string | null; league_format: string | null }>).filter((l) => (l.sport ?? "nfl") === "nfl" && l.status === "in_season" && l.league_format !== "playoff")) {
+    const [teams, games, scores] = await Promise.all([
+      s.from("teams_v2").select("id, name").eq("league_id", lg.id),
+      s.from("schedule_matchups").select("home_team_id, away_team_id").eq("league_id", lg.id).eq("week", week),
+      s.from("team_week_scores").select("team_id, actual").eq("league_id", lg.id).eq("week", week),
+    ]);
+    const name = new Map(((teams.data ?? []) as Array<{ id: string; name: string }>).map((t) => [t.id, t.name]));
+    const pts = new Map(((scores.data ?? []) as Array<{ team_id: string; actual: number }>).map((r) => [r.team_id, Number(r.actual) || 0]));
+    const recapGames = ((games.data ?? []) as Array<{ home_team_id: string; away_team_id: string }>).filter((g) => g.home_team_id && g.away_team_id).map((g) => ({ home: name.get(g.home_team_id) ?? "Team", away: name.get(g.away_team_id) ?? "Team", homePts: pts.get(g.home_team_id) ?? 0, awayPts: pts.get(g.away_team_id) ?? 0 }));
+    const standings = await lineup.getStandings(lg.id).then((r) => ((r as unknown as { standings?: Array<{ name: string; wins: number; losses: number; ties: number }> }).standings ?? (Array.isArray(r) ? r : [])) as Array<{ name: string; wins: number; losses: number; ties: number }>).catch(() => []);
+    const text = leagueRecap(lg.name, week, recapGames, standings);
+    if (text) packs.push({ key: `recap:${lg.id}:${week}`, title: `${lg.name} week ${week} recap`, text });
+  }
+  await saveReport("recap", { at: new Date(now).toISOString(), line: packs.length ? `${plural(packs.length, "recap")} ready for week ${week}` : `No finished week ${week} games in your leagues`, stats: [{ label: "Recaps", value: String(packs.length) }], packs });
+  return packs.length;
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/* ------------------------------------------------------------------ Playoff Planner */
+
+export async function runPlayoffPlanner(now = Date.now()): Promise<number> {
+  const { playoffPlan } = await import("./agent-desks");
+  const pl = await import("./playoff-league.server");
+  const s = await db();
+  const { week } = await (await import("./lineup.server")).currentWeek();
+  const enabled = await pl.playoffLeaguesEnabled().catch(() => false);
+  const at = new Date(now).toISOString();
+  if (week < 15 || week > 18) {
+    await saveReport("playoffs", playoffPlan(enabled, week, [], at));
+    return 0;
+  }
+  const admin = (await adminIds())[0];
+  const { data: leagues } = await s.from("leagues").select("id, name, league_format, sport, status").eq("sport", "nfl").eq("status", "in_season").limit(100);
+  const prev = await readSetting<{ reminded?: string[] }>("agent_playoff_reminders");
+  const reminded = new Set(prev?.reminded ?? []);
+  const seats: import("./agent-desks").PlayoffSeat[] = [];
+  for (const lg of ((leagues ?? []) as Array<{ id: string; name: string; league_format: string | null }>).filter((l) => l.league_format !== "playoff")) {
+    if (!admin) break;
+    const st = await pl.playoffLeagueStatus(admin, lg.id, true).catch(() => null);
+    if (!st || st.kind !== "parent") continue;
+    const members = (st.child?.members.length ?? 0) + st.waitingOn.length;
+    seats.push({ leagueId: lg.id, name: lg.name, started: Boolean(st.child), joined: st.child?.members.length ?? 0, members, draft: st.child?.draft ?? null, windowOpen: st.windowOpen, reminded: reminded.has(lg.id) });
+    // Once the start window opens, each league's commissioners get one reminder (feed + push per their settings).
+    if (enabled && st.windowOpen && !st.child && !reminded.has(lg.id)) {
+      const { data: com } = await s.from("league_members").select("user_id, role").eq("league_id", lg.id).eq("status", "active").in("role", ["commissioner", "commish", "co_commissioner"]);
+      const to = ((com ?? []) as Array<{ user_id: string }>).map((c) => c.user_id);
+      if (to.length) {
+        const { notify } = await import("./notify.server");
+        await notify(to, "league_announcements", { title: "Start your Playoff League", body: `${lg.name}: the NFL playoffs are set. Start a Playoff League so everyone can draft playoff players.`, path: `/?league=${lg.id}` }).catch(() => undefined);
+        reminded.add(lg.id);
+      }
+    }
+  }
+  await writeSetting("agent_playoff_reminders", { reminded: [...reminded] });
+  await saveReport("playoffs", playoffPlan(enabled, week, seats, at));
+  return seats.length;
+}
+
 /* ------------------------------------------------------------------ scheduling */
 
 interface Desk { agent: string; every: "night" | "week"; run: () => Promise<unknown> }
@@ -176,6 +304,11 @@ export const DESKS: Desk[] = [
   { agent: "rookies", every: "night", run: () => runRookieScout() },
   { agent: "rankings", every: "week", run: () => runRankingsDesk() },
   { agent: "broker", every: "week", run: () => runTradeBroker() },
+  { agent: "projgrade", every: "week", run: () => runProjectionGrader() },
+  { agent: "depth", every: "week", run: () => runDepthKeeper() },
+  { agent: "stream", every: "week", run: () => runStreamProducer() },
+  { agent: "recap", every: "week", run: () => runRecapWriter() },
+  { agent: "playoffs", every: "night", run: () => runPlayoffPlanner() },
 ];
 
 /** Eastern weekday (0 = Sunday) and hour. */
