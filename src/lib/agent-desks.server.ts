@@ -62,8 +62,7 @@ export async function runRankingsDesk(now = Date.now()): Promise<number> {
   const weekly = await readWeeklyRankings(null).catch(() => null);
   boards.push({ key: "weekly", label: `Week ${weekly?.week ?? target?.week ?? ""} rankings`.trim(), rows: (weekly?.players ?? []).slice(0, 150).map((p) => ({ id: p.player_id, name: p.full_name, pos: p.position, team: p.nfl_team || null, rank: p.overall_rank })) });
 
-  const { data: snap } = await (await db()).from("public_lab_snapshots").select("pool").eq("preset", "ppr").maybeSingle();
-  const pool = (Array.isArray((snap as { pool?: unknown } | null)?.pool) ? (snap as { pool: unknown[] }).pool : []) as import("./lab").LabPlayer[];
+  const { pool } = await labSnapshot();
   const { rosRanks } = await import("./lab-boards");
   boards.push({ key: "ros", label: "Rest-of-season rankings (redraft)", rows: rosRanks(pool).slice(0, 150).map(({ player, rank }) => ({ id: String(player.id), name: player.name, pos: player.pos, team: player.team ?? null, rank })) });
 
@@ -170,8 +169,10 @@ export async function runRookieScout(now = Date.now()): Promise<number> {
 
 async function labSnapshot(): Promise<{ pool: import("./lab").LabPlayer[]; intel: import("./lab-boards").LabIntel | null }> {
   const { data } = await (await db()).from("public_lab_snapshots").select("pool, intel").eq("preset", "ppr").maybeSingle();
-  const row = data as { pool?: unknown; intel?: unknown } | null;
-  return { pool: (Array.isArray(row?.pool) ? row!.pool : []) as import("./lab").LabPlayer[], intel: (row?.intel ?? null) as import("./lab-boards").LabIntel | null };
+  // The snapshot's pool is { players: [...], week, rules… } (as discord-auto.server and content-calendar.server read it).
+  const row = data as { pool?: { players?: unknown } | null; intel?: unknown } | null;
+  const players = row?.pool && Array.isArray(row.pool.players) ? row.pool.players : [];
+  return { pool: players as import("./lab").LabPlayer[], intel: (row?.intel ?? null) as import("./lab-boards").LabIntel | null };
 }
 
 /* ------------------------------------------------------------------ Projection Grader */
