@@ -77,8 +77,11 @@ export function build(input: BuildInput): BuildResult {
   const homeWins = scores.filter(([a, h]) => h > a).length;
   const hp = round1((100 * homeWins) / RUNS);
   const winPct = { home: hp, away: round1(100 - hp) };
+  // Most common final among the runs the more-often winner won, so the score on screen agrees with the win share
+  // (Dec 16: Bills 54% but "typical final" Bears 27-24 read as a contradiction).
+  const favHome = homeWins * 2 >= RUNS;
   const counts = new Map<string, number>();
-  for (const [a, h] of scores) counts.set(`${a}-${h}`, (counts.get(`${a}-${h}`) ?? 0) + 1);
+  for (const [a, h] of scores) if (favHome ? h > a : a > h) counts.set(`${a}-${h}`, (counts.get(`${a}-${h}`) ?? 0) + 1);
   const [ta, th] = [...counts.entries()].sort((x, y) => y[1] - x[1])[0]![0].split("-").map(Number) as [number, number];
   const players = stars.map((p, j) => {
     const xs = pp[j]!;
