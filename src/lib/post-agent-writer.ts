@@ -40,7 +40,10 @@ function take(f: Facts, p: Pick) {
   const ppg = num(pl["ppg"]), l3 = num(pl["last3"]), rank = num(pl["posRank"]), proj = num(pl["thisWeekProj"]);
   const call = String(f["call"] ?? "breakout");
   const up = l3 !== null && ppg !== null && l3 > ppg;
-  const form = l3 !== null && ppg !== null ? (up ? `${l3} a game over his last 3, up from ${ppg} on the season.` : `${l3} a game over his last 3, down from ${ppg} on the season.`) : ppg !== null ? `${ppg} points a game so far.` : "";
+  const fullForm = l3 !== null && ppg !== null ? (up ? `${l3} a game over his last 3, up from ${ppg} on the season.` : `${l3} a game over his last 3, down from ${ppg} on the season.`) : ppg !== null ? `${ppg} points a game so far.` : "";
+  // Only quote recent form when it backs the call: a breakout is rising, a buy-low has dipped, a sell-high is either.
+  const season = ppg !== null ? `${ppg} points a game so far.` : "";
+  const form = call === "breakout" ? (up ? fullForm : season) : call === "buy_low" ? (up ? season : fullForm) : fullForm;
   const rankBit = rank ? ` ${pos}${rank} this week.` : "";
   if (call === "sell_high") {
     return {
@@ -62,7 +65,7 @@ function take(f: Facts, p: Pick) {
     hook: p(["Get him before your league does", "The breakout is already happening", "Last chance to get in early", "Your league is sleeping on this", "This role is about to pay off"]),
     take: fit(`${form}${proj !== null ? ` Projected ${proj} this week.` : ""}${rankBit} The arrow is pointing up.`, LIMITS.take["take"]!),
     stamp: p(["BREAKOUT", "HE'S HIM", "RISING"]),
-    caption: fit(`${name} ${p(["is breaking out", "is about to be a weekly starter", "is the name to grab"])}. ${form} ${p([`Who has ${ln}?`, "Buying the breakout?", "Too late or just in time?"])} #FantasyFootball`, LIMITS.take["caption"]!),
+    caption: fit(`${name} ${p(["is breaking out", "is trending the right way", "is the name to grab"])}. ${form} ${p([`Who has ${ln}?`, "Buying the breakout?", "Too late or just in time?"])} #FantasyFootball`, LIMITS.take["caption"]!),
   };
 }
 
