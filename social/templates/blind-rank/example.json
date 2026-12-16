@@ -1,0 +1,71 @@
+{
+  "players": {
+    "CeeDee Lamb": {
+      "team": "DAL",
+      "img": "assets/heads/4241389.png",
+      "ppg": 22.6,
+      "pts": 293.5,
+      "gp": 13,
+      "ok": true
+    },
+    "Carnell Tate": {
+      "team": "TEN",
+      "img": "assets/heads/4871023.png",
+      "ppg": 15.2,
+      "pts": 167.1,
+      "gp": 11,
+      "ok": true
+    },
+    "Puka Nacua": {
+      "team": "LA",
+      "img": "assets/heads/4426515.png",
+      "ppg": 24.8,
+      "pts": 173.6,
+      "gp": 7,
+      "ok": true
+    },
+    "Garrett Wilson": {
+      "team": "NYJ",
+      "img": "assets/heads/4569618.png",
+      "ppg": 13.1,
+      "pts": 157.2,
+      "gp": 12,
+      "ok": true
+    },
+    "Jaxon Smith-Njigba": {
+      "team": "SEA",
+      "img": "assets/heads/4430878.png",
+      "ppg": 25.9,
+      "pts": 337.3,
+      "gp": 13,
+      "ok": true
+    }
+  },
+  "order": [
+    [
+      "CeeDee Lamb",
+      1,
+      "Easy. He's my #1."
+    ],
+    [
+      "Carnell Tate",
+      4,
+      "Rookie. #4 feels right."
+    ],
+    [
+      "Puka Nacua",
+      2,
+      "Ok... #2."
+    ],
+    [
+      "Garrett Wilson",
+      5,
+      "Bottom spot."
+    ],
+    [
+      "Jaxon Smith-Njigba",
+      3,
+      "ONLY #3 LEFT"
+    ]
+  ]
+}

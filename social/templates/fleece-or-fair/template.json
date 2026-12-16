@@ -1,0 +1,22 @@
+{
+  "id": "fleece-or-fair",
+  "title": "Fleece or Fair",
+  "what": "Trade offer card (you get / you give), 5-second timer, the math (value over a waiver-level starter, next 4 weeks), a FLEECE / FAIR / STEAL stamp, then the one-line why.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "video_seconds_sample": 19.3,
+  "length_note": "Length is computed from the data (timings are derived in build.py), so it varies a little per episode.",
+  "fields": {
+    "case": "int episode number",
+    "get": "[name, meta line, img, team hex, value number]",
+    "give": "[name, meta line, img, team hex, value number]",
+    "verdict": "'FLEECE' | 'FAIR' | 'STEAL'",
+    "call": "string, the decision line",
+    "why": "string, one line explaining the math"
+  },
+  "data_sources": "values: next-4-week projected points from player_projections_app minus the replacement level at that position (QB13/RB25/WR25/TE13 projections), which is how the sample was computed. Could instead use trade-scale.ts Value Grade; keep one source so videos match the Trade Calculator.",
+  "example": "example.json"
+}

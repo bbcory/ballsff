@@ -1,0 +1,18 @@
+{
+  "id": "blind-rank",
+  "title": "Blind Rank",
+  "what": "Five players shown one at a time; a 'manager' must lock each into a 1-5 slot without seeing who's next, then the true order by PPG is revealed and scored.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "video_seconds_sample": 33.6,
+  "length_note": "Length is computed from the data (timings are derived in build.py), so it varies a little per episode.",
+  "fields": {
+    "players": "object: name -> {team, img, ppg, pts, gp, ok}",
+    "order": "array of 5 [name, placed_slot 1-5, caption]; the last caption is usually 'ONLY #N LEFT'"
+  },
+  "data_sources": "players: nfl_players + player_stats (pts_ppr summed / games played). The truth order is computed from ppg. Captions are written per episode (the Post Agent's writer).",
+  "example": "example.json"
+}
