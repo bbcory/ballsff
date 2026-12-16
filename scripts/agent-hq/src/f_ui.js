@@ -77,11 +77,17 @@ cardEl.addEventListener('click',e=>{
   const pl=e.target.closest('[data-plink]');if(pl){const p=LIVE&&LIVE.packs[+pl.dataset.plink];if(p&&p.link)toApp({type:'hq:open',to:p.link.to,find:p.link.find||'',...(p.link.search?{search:p.link.search}:{})});return}
   if(e.target.closest('[data-more]')){cardAll=!cardAll;cardEl.dataset.k='';renderCard();return}
   const ak=e.target.closest('[data-ack]');if(ak){ak.disabled=true;ak.textContent='Saving…';toApp({type:'hq:ack',key:ak.dataset.ack,on:ak.dataset.on==='1'});return}
+  const fa=e.target.closest('[data-fxall]');if(fa){if(fixBusy)return;const can=(LIVE&&LIVE.fixes||[]).filter(f=>f.kind);const all=fixSel.size===can.length;fixSel=new Set(all?[]:can.map(f=>f.key));
+    cardEl.querySelectorAll('[data-fx]').forEach(el=>{el.checked=fixSel.has(el.dataset.fx)});fa.textContent=all?'Tick all':'Untick all';const g=cardEl.querySelector('[data-fxgo]');if(g){g.textContent=fixGo();g.disabled=fixBusy||!fixSel.size}return}
+  const fg=e.target.closest('[data-fxgo]');if(fg){if(fixBusy||!fixSel.size)return;fixBusy=true;fg.disabled=true;fg.textContent=fixGo();cardEl.querySelectorAll('[data-fx]').forEach(el=>{el.disabled=true});toApp({type:'hq:fix',keys:[...fixSel]});return}
   const rn=e.target.closest('[data-run]');if(rn){rn.disabled=true;rn.textContent='Starting…';toApp({type:'hq:run',job:rn.dataset.run});return}
   const pk=e.target.closest('[data-pack]');if(pk){const p=LIVE&&LIVE.packs[+pk.dataset.pack];if(!p)return;
     const done=ok=>{pk.textContent=ok?(p.verb?'Copied':'Copied. Paste it into a Claude chat'):'Couldn’t copy on this device'};
     try{navigator.clipboard.writeText(p.text).then(()=>done(true),()=>done(false))}catch(err){done(false)}}
 });
+cardEl.addEventListener('change',e=>{const c=e.target.closest('[data-fx]');if(!c)return;if(fixBusy){c.checked=fixSel.has(c.dataset.fx);return}if(c.checked)fixSel.add(c.dataset.fx);else fixSel.delete(c.dataset.fx);
+  const can=(LIVE&&LIVE.fixes||[]).filter(f=>f.kind),fa=cardEl.querySelector('[data-fxall]');if(fa)fa.textContent=fixSel.size===can.length?'Untick all':'Tick all';
+  const g=cardEl.querySelector('[data-fxgo]');if(g){g.textContent=fixGo();g.disabled=fixBusy||!fixSel.size}});
 /* ---- inside the app: a card shows what the agent really did, and links to the screen that fixes it ---- */
 let cardAll=false,cardLinks=[],toApp=()=>{};
 const rel=(iso,fut)=>{
@@ -95,7 +101,24 @@ const JOBW={failed:0,late:1,running:2,ok:3,waiting:4,norecord:5};
 const jobLine=j=>{const nx=j.next?' · next '+tm(j.next,1):'';
   return j.state==='running'?'running now':j.state==='failed'?'failed '+tm(j.lastRun):j.state==='late'?'stopped · last ran '+tm(j.lastRun)
     :j.state==='waiting'?'no run recorded yet'+nx:j.state==='norecord'?'keeps no run record yet'+nx:'ran '+tm(j.lastRun)+nx};
+/* ---- the GM's Assistant: what he would do about each open flag (state.fixes, built by the app), ticked by you, done on your tap ---- */
+let fixSel=new Set(),fixBusy=false,fixRound=0;   // fixRound: the app's count of finished batches; busy until it goes up
+const FIXVERB={rerun:'Run again',copies:'Clear and re-check',file:'File it'};
+function fixGo(){const n=fixSel.size;return fixBusy?'Working on it…':n?`Do the ${n} I ticked`:'Tick the ones you want done'}
+function assistantCard(a,X){
+  const F=LIVE.fixes||[],can=F.filter(f=>f.kind),yours=F.filter(f=>!f.kind),who=f=>esc((byId[f.agent]||gm).name);
+  for(const k of[...fixSel])if(!can.some(f=>f.key===k))fixSel.delete(k);   // what was fixed or cleared drops off the ticks
+  cardLinks=[];
+  const rc=can.map(f=>`<label class="fxr"><input type="checkbox" data-fx="${esc(f.key)}"${fixSel.has(f.key)?' checked':''}${fixBusy?' disabled':''}><span><b>${esc(f.title)}</b><em>${who(f)} · ${esc(FIXVERB[f.kind]||'')}</em><span>${esc(f.says)}</span></span></label>`).join('');
+  const ry=yours.map(f=>{const li=f.link?cardLinks.push(f.link)-1:-1;return`<div class="fxy"><b>${esc(f.title)}</b><em>${who(f)}</em><span>${esc(f.says)}</span><span class="fa">${li>=0?`<button data-go="${li}">Open ${esc(f.link.label)}</button>`:''}<button data-ack="${esc(f.key)}" data-on="1">Mark handled</button></span></div>`}).join('');
+  return`<div class="ch">${avatar(a,40)}<div class="who"><b>${esc(a.name)}</b><span class="wl"><button class="rm" data-room="${a.room}">${esc(a.r.name)}</button><span class="chip"></span></span></div>${X}</div>`
+    +`<p class="role">${esc(a.live.what)}</p><p class="now"></p>`
+    +(!F.length?`<p class="fxn">The GM’s inbox is empty. Nothing for me to do.</p>`:'')
+    +(can.length?`<div class="fxh"><b>I can sort these out (${can.length})</b><button data-fxall="1">${fixSel.size===can.length?'Untick all':'Tick all'}</button></div><div class="fx">${rc}</div><button class="fxgo" data-fxgo="1"${fixBusy||!fixSel.size?' disabled':''}>${fixGo()}</button>`:'')
+    +(yours.length?`<div class="fxh"><b>These need you (${yours.length})</b></div><div class="fx">${ry}</div>`:'');
+}
 function liveCard(a,X){
+  if(a.id==='assistant')return assistantCard(a,X);
   const L=a.live,isGM=a===gm;
   const stats=L.stats.length?`<div class="kv">${L.stats.map(s=>`<span><b>${esc(s.value)}</b>${esc(s.label)}${s.at?' · '+tm(s.at):''}</span>`).join('')}</div>`:'';
   /* the GM holds everyone's flags; anyone else shows their own */
@@ -111,8 +134,10 @@ function liveCard(a,X){
   const jobs=js.length?`<ul class="jobs">${show.map(j=>`<li class="s-${j.state}"><i></i><span>${esc(j.label)}</span><em>${jobLine(j)}</em>${j.error?`<span class="er">${esc(j.error)}</span>`:''}</li>`).join('')}</ul>`:'';
   cardLinks=[];for(const l of[...L.links,...L.flags.map(f=>f.link).filter(Boolean)])if(!cardLinks.some(k=>k.to===l.to&&(k.find||'')===(l.find||'')))cardLinks.push(l);
   const go=cardLinks.map((l,i)=>`<button data-go="${i}">Open ${esc(l.label)}</button>`).join('')+(js.length>4?`<button class="more" data-more="1">${cardAll?'Show fewer jobs':'All '+js.length+' jobs'}</button>`:'');
+  const nFix=isGM?(LIVE.fixes||[]).filter(f=>f.kind).length:0;
+  const hand=isGM&&(LIVE.fixes||[]).length?`<div class="go"><button data-ag="assistant">${nFix?`Hand it to my assistant: ${nFix} he can sort out`:'Ask my assistant what to do'}</button></div>`:'';
   return`<div class="ch">${avatar(a,40)}<div class="who"><b>${esc(a.name)}</b><span class="wl"><button class="rm" data-room="${a.room}">${esc(a.r.name)}</button><span class="chip"></span></span></div>${X}</div>`
-    +`<p class="role">${esc(L.what)}</p><p class="now"></p>${stats}${fl}${packs}${jobs}${go?`<div class="go">${go}</div>`:''}`;
+    +`<p class="role">${esc(L.what)}</p><p class="now"></p>${hand}${stats}${fl}${packs}${jobs}${go?`<div class="go">${go}</div>`:''}`;
 }
 let relT=0;
 function renderCard(){
@@ -125,7 +150,7 @@ function renderCard(){
     cardEl.innerHTML=`<div class="ch"><div class="who"><b>${esc(rm.name)}</b></div>${X}</div><p class="role">${rm.open?esc(rm.what):'Who sits here: '+who+(free>0?`. ${free} open ${free>1?'desks':'desk'} for new agents.`:'')}</p>`}return}
   const a=byId[sel],[lab,cls]=status(a);
   if(APP&&a.live){
-    const k=a.id+'|'+LIVE.at+'|'+cardAll;if(cardEl.dataset.k!==k){cardEl.dataset.k=k;cardEl.hidden=false;cardEl.innerHTML=liveCard(a,NX);cardEl.scrollTop=0;relT=0}
+    const k=a.id+'|'+LIVE.at+'|'+cardAll;if(cardEl.dataset.k!==k){const same=cardEl.dataset.a===a.id,top=cardEl.scrollTop;cardEl.dataset.k=k;cardEl.dataset.a=a.id;cardEl.hidden=false;cardEl.innerHTML=liveCard(a,NX);cardEl.scrollTop=same?top:0;relT=0}   // a refresh keeps your place in a long list
     const ch=cardEl.querySelector('.chip');ch.textContent=lab;ch.className='chip '+cls;cardEl.querySelector('.now').textContent=nowLine(a);cardEl.className='card'+(cls==='flag'?' isflag':'');
     if(++relT>=4){relT=0;cardEl.querySelectorAll('time[data-t]').forEach(el=>{const s=rel(el.dataset.t,el.dataset.f==='1');if(el.textContent!==s)el.textContent=s})}   // keep "12s ago" honest between refreshes
     return;
@@ -192,7 +217,7 @@ if('ResizeObserver'in window){const ro=new ResizeObserver(measure);ro.observe($(
 /* inside the app: everyone waits at the desk for real data, and the page talks to the screen that frames it.
    It hears "hq:state" (the latest real state, plus how much room the phone's notch and home bar need) and says
    "hq:ready" once, "hq:open" when a card's Open button is tapped, "hq:back" for the back arrow, "hq:ack" to mark a flag handled
-   and "hq:run" to run a job again. The screen checks every one of them against the state it sent. Nothing else crosses. */
+   "hq:run" to run a job again, and "hq:fix" to hand the GM's Assistant the flags you ticked. The screen checks every one of them against the state it sent. Nothing else crosses. */
 if(APP){
   $('#load').textContent='Opening the front office…';$('#nDone').nextSibling.textContent='jobs ok';
   for(const a of AG)if(a!==gm)liveDesk(a);gm.dur=12;gm.task='';
@@ -204,6 +229,7 @@ if(APP){
       if(m.frame){const s=document.documentElement.style;s.setProperty('--st',(+m.frame.top||0)+'px');s.setProperty('--sb',(+m.frame.bottom||0)+'px')}
       STALE=!!m.stale;
       if(typeof m.note==='string'&&m.note){tickEl.textContent=m.note;tickEl.parentNode.classList.remove('flag')}   // what a tap just did ("Draft clock: ran")
+      if(typeof m.fixRound==='number'&&m.fixRound!==fixRound){fixRound=m.fixRound;if(fixBusy){fixBusy=false;fixSel.clear();cardEl.dataset.k=''}}   // the batch is done: free the button
       if(m.state&&typeof m.state.at==='string'&&Array.isArray(m.state.agents)&&m.state.totals&&(!LIVE||m.state.at!==LIVE.at||m.fresh)){try{applyLive(m.state)}catch(err){console.error(err)}cardEl.dataset.k=''}
       renderRoster();measure();
     });

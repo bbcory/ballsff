@@ -100,6 +100,20 @@ export async function setAgentAck(key: string, on: boolean): Promise<{ ok: true 
   return { ok: true };
 }
 
+/** Several flags marked handled in one write (the GM's Assistant filing a batch): one read, one write. */
+export async function setAgentAcks(keys: string[]): Promise<void> {
+  if (!keys.length) return;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const db = supabaseAdmin as unknown as SupabaseClient;
+  const { nextAcks } = await import("./agent-hq");
+  const { data } = await db.from("site_settings").select("value").eq("key", "agent_acks").maybeSingle();
+  const now = Date.now();
+  let acks = (data?.value ?? {}) as Record<string, string>;
+  for (const k of keys) acks = nextAcks(acks, k, true, now);
+  const { error } = await db.from("site_settings").upsert({ key: "agent_acks", value: acks, updated_at: new Date(now).toISOString() }, { onConflict: "key" });
+  if (error) throw new Error(error.message);
+}
+
 /* Viewers (Dec 15, 2026): who besides the site admin may watch, and the stripped state they are sent. */
 
 export async function readHqSharing() {

@@ -24,7 +24,7 @@ const LOT={n:i=>({cx:(i-1)*PITCH,cz:-(CZ2+RD/2),rot:0}),s:i=>({cx:(i-1)*PITCH,cz
    To add an office: give an open lot an id, a name and seats. With no builder of its own it gets the standard fit-out. */
 const ROOMS=[
  {id:'press',name:'Press Box',lot:'n0',w0:7.2,d0:5.6,desks0:[[-1.75,.55],[1.75,.55]],seats:[-1.55,1.55,-3.45,3.45],lamp:'#bcd2ff',acc:'#3b82f6'},
- {id:'gm',name:'GM Office',lot:'n1',w0:7.2,d0:5.6,desks0:[[0,.1]],desks:[[0,.2]],lamp:'#ffd9a0',acc:'#d6b25e'},
+ {id:'gm',name:'GM Office',lot:'n1',w0:7.2,d0:5.6,desks0:[[0,.1]],desks:[[0,.2],[-2.75,.2]],lamp:'#ffd9a0',acc:'#d6b25e'},   // the second desk is the GM’s Assistant’s
  {id:'print',name:'Card Print Shop',lot:'n2',w0:7.2,d0:5.6,desks0:[[-1.75,.55]],seats:[-1.55,-3.45],lamp:'#fff0d8',acc:'#ec4899'},
  {id:'trainer',name:'Trainer’s Room',lot:'w0',w0:7.6,d0:5.2,desks0:[[-1.9,.5],[1.9,.5]],seats:[-1.55,1.55,-3.45,3.45],lamp:'#d6fff0',acc:'#2dd4bf'},
  {id:'cafe',name:'Coffee Corner',lot:'w1',open:true,lamp:'#ffd9a0',acc:'#d6b25e',what:'Open lot with room for a new office. Until then it’s where agents grab a coffee between tasks.'},
@@ -58,6 +58,8 @@ const STC={work:'#2fe07f',rpt:'#ffc530',flag:'#ff3a2c','':'#9fb0c4'};
 const AG=[
  {id:'gm',name:'The GM',room:'gm',col:'#d6b25e',fit:'suit',hat:'none',hair:'slick',role:'Boss. Hands out work and reads every report.',
   tasks:['Planning today’s work','Sorting the to-do board','Checking who’s behind','Reviewing yesterday’s reports']},
+ {id:'assistant',name:'GM’s Assistant',room:'gm',col:'#5ccb9b',fit:'vest',hat:'none',hair:'bun',glasses:true,role:'Goes through the GM’s open flags and says what he’d do about each one. You pick which ones; he only acts on your tap.',
+  tasks:['Sorting the GM’s inbox','Lining up what he can fix','Filing news that needs nothing','Re-running a stopped job']},
  {id:'speed',name:'Speed Scout',room:'lock',col:'#22d3ee',first:true,group:'Speed',fit:'jersey',hat:'headband',hair:'short',role:'Reads the app’s speed timings and flags any screen that got slower this week.',
   tasks:['Timing the My Team screen','Timing the week switch','Comparing load times to last week','Timing pack opening'],
   flags:['My Team week switch went 0.4s → 2.1s since Tuesday','Standings screen is 3x slower than last week']},

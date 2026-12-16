@@ -32,8 +32,16 @@ async function writeSetting(key: string, value: unknown) {
 const easternDay = (now: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(now));
 
 async function logFix(entry: FixEntry) {
-  const log = (await readSetting<FixEntry[]>("agent_fixes")) ?? [];
-  await writeSetting("agent_fixes", addFix(Array.isArray(log) ? log : [], entry));
+  await logFixes([entry]);
+}
+
+/** Several fixes in one write (a batch from the GM's Assistant): one read, one write, so no entry overwrites another. */
+export async function logFixes(entries: FixEntry[]) {
+  if (!entries.length) return;
+  let log = (await readSetting<FixEntry[]>("agent_fixes")) ?? [];
+  if (!Array.isArray(log)) log = [];
+  for (const e of [...entries].reverse()) log = addFix(log, e);
+  await writeSetting("agent_fixes", log);
 }
 
 /** Nightly: Speed Scout's per-screen summary of the last day's phone timings, kept 21 days. */
@@ -83,14 +91,26 @@ export async function nightlyProjectionFix(now = Date.now()): Promise<number> {
   const key = `copies:${check.week}`;
   const log = (await readSetting<FixEntry[]>("agent_fixes")) ?? [];
   if (fixTried(Array.isArray(log) ? log : [], key, now, 6 * 24 * HOUR)) return 0;
-  const leagues = [...new Set((check.diffs ?? []).map((d) => d.leagueId).filter((id): id is string => typeof id === "string"))].slice(0, 5);
-  if (!leagues.length) return 0;
+  const out = await clearProjectionCopies(check);
+  if (!out.leagues) return 0;
+  await logFix({ key, at: new Date(now).toISOString(), agent: "race", ok: out.ok, text: out.text });
+  return out.leagues;
+}
+
+/**
+ * Drop the saved fantasy copies of the leagues in a My Team vs Lab finding (they rebuild on the next open) and run the
+ * check again. Shared by the nightly fix above and the GM's Assistant (on the site admin's tap). Returns what happened.
+ */
+export async function clearProjectionCopies(check?: { diffs?: Array<{ leagueId?: string }> } | null): Promise<{ ok: boolean; leagues: number; text: string }> {
+  const c = check ?? (await readSetting<{ diffs?: Array<{ leagueId?: string }> }>("projection_check"));
+  const leagues = [...new Set((c?.diffs ?? []).map((d) => d.leagueId).filter((id): id is string => typeof id === "string"))].slice(0, 5);
+  if (!leagues.length) return { ok: false, leagues: 0, text: "no league to clear: the finding names none" };
   const s = await db();
   for (const id of leagues) await s.from("fantasy_copies").delete().eq("league_id", id).then(() => null, () => null);
   const again = await (await import("./projection-check.server")).runProjectionCheck().catch(() => null);
   const left = again && "total" in again ? again.total : null;
-  await logFix({ key, at: new Date(now).toISOString(), agent: "race", ok: left === 0, text: left === null ? `cleared the saved copies of ${leagues.length} league${leagues.length === 1 ? "" : "s"}; could not re-check` : `cleared the saved copies of ${leagues.length} league${leagues.length === 1 ? "" : "s"}: ${left ? `${left} projections still differ` : "My Team and the Lab match again"}` });
-  return leagues.length;
+  const n = `${leagues.length} league${leagues.length === 1 ? "" : "s"}`;
+  return { ok: left === 0, leagues: leagues.length, text: left === null ? `cleared the saved copies of ${n}; could not re-check` : `cleared the saved copies of ${n}: ${left ? `${left} projections still differ` : "My Team and the Lab match again"}` };
 }
 
 /** Nightly: League Auditor's pass over every in-season, season-long football league (leagueAudit). */
@@ -209,7 +229,7 @@ export async function saveRelease(input: ReleaseInput, now = Date.now()): Promis
 }
 
 /** Calls one of the app's own job endpoints the way the scheduler does. The job's own lease stops overlaps. */
-async function callHook(origin: string, job: string, now: number): Promise<{ ok: boolean; text: string }> {
+export async function callHook(origin: string, job: string, now: number): Promise<{ ok: boolean; text: string }> {
   const target = runTarget(job, now);
   if (!target) return { ok: false, text: "this job can't be run by hand" };
   const { data } = await (await db()).from("job_config").select("value").eq("key", "job_token").maybeSingle();

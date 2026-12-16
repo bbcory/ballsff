@@ -10,9 +10,11 @@
 import { playerDiffText, type PlayerDiff } from "./scoring-check";
 import { EXPECTED_JOBS } from "./health-alerts";
 import type { SpeedRow } from "./perf-summary";
+import { assistantList, type HqFix } from "./agent-assistant";
+export type { HqFix } from "./agent-assistant";
 
 export type AgentId =
-  | "gm" | "speed" | "cache" | "errors" | "stat" | "race" | "feed" | "commish" | "release"
+  | "gm" | "assistant" | "speed" | "cache" | "errors" | "stat" | "race" | "feed" | "commish" | "release"
   | "bug" | "injury" | "cards" | "content" | "feedback" | "janitor" | "notes" | "sec" | "audit" | "economy"
   | "rankings" | "broker" | "pickrace" | "rookies" | "playoffs" | "activity" | "orphan" | "stream" | "posts" | "ratings" | "welcome" | "recap" | "projgrade" | "depth" | "balance";
 
@@ -150,6 +152,7 @@ const JOBS_LINK: HqLink = { label: "Background jobs", to: "/admin/health", find:
 
 export const HQ_AGENTS: AgentDef[] = [
   { id: "gm", name: "The GM", what: "Holds every open flag in one place. Runs the health check that pushes you when a job fails, a job stops or live scores go stale.", links: [{ label: "Health", to: "/admin/health" }] },
+  { id: "assistant", name: "GM’s Assistant", what: "Reads the GM's open flags and says what he'd do about each. Tick the ones you want and he does them all at once. Anything that needs your judgment stays with you, and he says why.", links: [] },
   { id: "speed", name: "Speed Scout", what: "Reads the tap-to-numbers timings your fantasy screens send from real phones. Fantasy screens only.", links: [{ label: "Speed", to: "/admin/health", find: "Speed" }] },
   { id: "cache", name: "Cache Warmer", what: "Builds the heavy stuff before anyone opens it: trade value boards, projections and the Lab's data, and every fantasy screen right before Sunday, Thursday and Monday kickoffs.", links: [JOBS_LINK] },
   { id: "errors", name: "Error Watcher", what: "Counts the errors real phones hit, by screen, and sends the daily error push.", links: [{ label: "App errors", to: "/admin/health", find: "App errors" }] },
@@ -387,6 +390,8 @@ export interface HqState {
   packs: HqPack[];
   /** Latest finished runs and checks, newest first. */
   events: HqEvent[];
+  /** The GM's Assistant's list: what he would do about each open flag, or why it is yours (agent-assistant.ts). */
+  fixes: HqFix[];
   /** Reads that failed this time; the page shows a stale banner when this is not empty. */
   gaps: string[];
 }
@@ -775,8 +780,18 @@ export function buildHq(input: HqInput, now: number): HqState {
   }
   gm.stats = [{ label: "Need you", value: String(totals.needs) }, { label: "Agents working", value: `${working} of ${agents.length}` }, { label: "Jobs on time", value: `${totals.jobsOnTime} of ${totals.jobsTracked}` }];
 
+  // The GM's Assistant: his list is the inbox, each flag with what he would do about it. He never owns a flag himself.
+  const fixList = assistantList(allFlags);
+  const helper = agents.find((a) => a.id === "assistant");
+  if (helper) {
+    const can = fixList.filter((f) => f.kind).length, yours = fixList.length - can;
+    helper.state = can ? "working" : "idle";
+    helper.line = !fixList.length ? "Nothing in the GM's inbox" : can ? `${plural(can, "thing")} I can sort out${yours ? `, ${yours} for you` : ""}` : `${plural(yours, "thing")} for you, none I can do`;
+    helper.stats = [{ label: "I can do", value: String(can) }, { label: "Yours", value: String(yours) }];
+  }
+
   events.sort((a, b) => b.at.localeCompare(a.at));
-  return { at: new Date(now).toISOString(), agents, flags: allFlags, totals, events: events.slice(0, 12), gaps, packs: [...packs, ...(scoringPack ? [scoringPack] : []), ...reportPacks] };
+  return { at: new Date(now).toISOString(), agents, flags: allFlags, totals, events: events.slice(0, 12), gaps, packs: [...packs, ...(scoringPack ? [scoringPack] : []), ...reportPacks], fixes: fixList };
 }
 
 /**
@@ -865,5 +880,6 @@ export function viewerHq(s: HqState): HqState {
     packs: [],
     events: s.events.map((e) => ({ at: e.at, agent: e.agent, text: "finished a run" })),
     gaps: s.gaps.length ? ["some readings"] : [],
+    fixes: [],
   };
 }

@@ -7,7 +7,7 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { AgentHqFrame } from "@/components/admin/agent-hq-frame";
 import { setAdminIntent } from "@/lib/admin-intent";
 import { buildHq } from "@/lib/agent-hq";
-import { ackAgentFlag, agentHqQuery, getAgentHqView, runAgentJob } from "@/lib/agent-hq.functions";
+import { ackAgentFlag, agentHqQuery, fixAgentFlags, getAgentHqView, runAgentJob } from "@/lib/agent-hq.functions";
 import { useAuth } from "@/lib/auth";
 import { smartBack } from "@/lib/nav-history";
 import { speedReport } from "@/lib/perf.functions";
@@ -51,6 +51,7 @@ function AgentHqViewer() {
       note="Watching only"
       onAck={() => {}}
       onRun={() => {}}
+      onFix={() => {}}
       onOpen={() => {}}
       onBack={() => smartBack(router, () => void navigate({ to: "/" }))}
     />
@@ -69,7 +70,9 @@ function AgentHq() {
   const qc = useQueryClient();
   const ack = useServerFn(ackAgentFlag);
   const run = useServerFn(runAgentJob);
+  const fix = useServerFn(fixAgentFlags);
   const [note, setNote] = useState("");
+  const [fixRound, setFixRound] = useState(0);
   const refresh = () => void qc.invalidateQueries({ queryKey: agentHqQuery.queryKey });
   const hq = useQuery({ ...agentHqQuery, refetchInterval: 30_000 });
   // The Health screen's Speed panel, shared with it. It is a heavy read, so it is asked for rarely.
@@ -89,12 +92,25 @@ function AgentHq() {
       state={state}
       stale={hq.isError}
       note={note}
+      fixRound={fixRound}
       onAck={(key, on) => {
         void ack({ data: { key, on } }).then(() => setNote(on ? "Marked handled." : "Back in the open flags."), (e: unknown) => setNote(e instanceof Error ? e.message : "Couldn't save that.")).finally(refresh);
       }}
       onRun={(job) => {
         setNote("Starting the job…");
         void run({ data: { job } }).then((r) => setNote(`Run now: ${r.text}.`), (e: unknown) => setNote(e instanceof Error ? e.message : "Couldn't start the job.")).finally(refresh);
+      }}
+      onFix={(keys) => {
+        if (!keys.length) {
+          setNote("Assistant: those have already cleared.");
+          setFixRound((n) => n + 1);
+          refresh();
+          return;
+        }
+        setNote(`The assistant is on ${keys.length === 1 ? "it" : `${keys.length} things`}…`);
+        void fix({ data: { keys } })
+          .then((r) => setNote(`Assistant: ${r.summary}`), (e: unknown) => setNote(e instanceof Error ? e.message : "The assistant couldn't do that."))
+          .finally(() => { setFixRound((n) => n + 1); refresh(); });
       }}
       onBack={() => smartBack(router, () => void navigate({ to: "/admin/health" }))}
       onOpen={(link) => {

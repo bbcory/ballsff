@@ -40,6 +40,18 @@ export const runAgentJob = createServerFn({ method: "POST" })
   });
 
 /**
+ * Site admin: the GM's Assistant does the flags the admin ticked. Only keys go over; the server rebuilds the HQ and the
+ * assistant's plans and acts only where a safe plan still stands (agent-hq-fix.server.ts).
+ */
+export const fixAgentFlags = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { keys: string[] }) => ({ keys: Array.isArray(d?.keys) ? d.keys.map((k) => String(k).slice(0, 200)).slice(0, 40) : [] }))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    return (await import("./agent-hq-fix.server")).fixFlags(data.keys);
+  });
+
+/**
  * Anyone signed in: may this person watch the HQ? (Site admin always; others when Cory shares it.) Asked only
  * when the profile menu opens or the HQ screen loads, never at start-up.
  */

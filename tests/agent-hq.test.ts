@@ -73,9 +73,9 @@ describe("agent hq: schedules", () => {
 });
 
 describe("agent hq: roster", () => {
-  it("seats all 34 agents once", () => {
-    expect(HQ_AGENTS).toHaveLength(34);
-    expect(new Set(HQ_AGENTS.map((a) => a.id)).size).toBe(34);
+  it("seats all 35 agents once", () => {
+    expect(HQ_AGENTS).toHaveLength(35);
+    expect(new Set(HQ_AGENTS.map((a) => a.id)).size).toBe(35);
   });
 
   it("gives every job a real agent and a unique name", () => {

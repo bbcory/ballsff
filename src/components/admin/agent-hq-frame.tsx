@@ -21,17 +21,21 @@ function fillPage(html: string): string {
  * is about. Each ask is checked against the state it was sent. It never fetches anything and the page never
  * touches the database.
  */
-export function AgentHqFrame({ state, stale, note, onBack, onOpen, onAck, onRun }: {
+export function AgentHqFrame({ state, stale, note, fixRound = 0, onBack, onOpen, onAck, onRun, onFix }: {
   /** Latest state (null until the first read lands). */
   state: HqState | null;
   /** The last refresh failed: the page keeps its last copy and says so. */
   stale: boolean;
   /** One line about what a tap just did ("Draft clock: ran"), shown in the page's ticker. */
   note?: string | undefined;
+  /** Goes up by one each time an assistant batch finishes (or turns out to have nothing left to do), so the page frees its button. */
+  fixRound?: number;
   onBack: () => void;
   onOpen: (link: HqLink) => void;
   onAck: (key: string, on: boolean) => void;
   onRun: (job: string) => void;
+  /** The GM's Assistant: do these flags (only keys his own list says he can do). */
+  onFix: (keys: string[]) => void;
 }) {
   // The page's text is its own lazy file: it downloads only when this screen opens.
   const [page, setPage] = useState<string | null>(null);
@@ -46,13 +50,13 @@ export function AgentHqFrame({ state, stale, note, onBack, onOpen, onAck, onRun 
   const probe = useRef<HTMLDivElement>(null);
   const [listening, setListening] = useState(false);
   // Latest props for the message handler, which is attached once.
-  const live = useRef({ state, onBack, onOpen, onAck, onRun });
-  live.current = { state, onBack, onOpen, onAck, onRun };
+  const live = useRef({ state, onBack, onOpen, onAck, onRun, onFix });
+  live.current = { state, onBack, onOpen, onAck, onRun, onFix };
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (!frame.current || e.source !== frame.current.contentWindow || e.origin !== window.location.origin) return;
-      const m = e.data as { type?: unknown; to?: unknown; find?: unknown; search?: unknown; key?: unknown; on?: unknown; job?: unknown } | null;
+      const m = e.data as { type?: unknown; to?: unknown; find?: unknown; search?: unknown; key?: unknown; on?: unknown; job?: unknown; keys?: unknown } | null;
       if (!m || typeof m !== "object") return;
       if (m.type === "hq:ready") setListening(true);
       else if (m.type === "hq:back") live.current.onBack();
@@ -67,6 +71,12 @@ export function AgentHqFrame({ state, stale, note, onBack, onOpen, onAck, onRun 
         const s = live.current.state;
         const job = typeof m.job === "string" && s?.flags.some((f) => f.run === m.job) ? m.job : null;
         if (job) live.current.onRun(job);
+      } else if (m.type === "hq:fix") {
+        // Only flags the assistant's own list in this state says he can do; the server checks them all again.
+        const s = live.current.state;
+        const can = new Set((s?.fixes ?? []).filter((f) => f.kind).map((f) => f.key));
+        const keys = Array.isArray(m.keys) ? [...new Set(m.keys.filter((k): k is string => typeof k === "string" && can.has(k)))].slice(0, 40) : [];
+        live.current.onFix(keys); // an empty list still answers, so the page's button never stays stuck
       }
     };
     window.addEventListener("message", onMessage);
@@ -78,10 +88,10 @@ export function AgentHqFrame({ state, stale, note, onBack, onOpen, onAck, onRun 
     // How much room the phone's notch and home bar need, in pixels (the frame can't read the app's own spacing).
     const pad = probe.current ? getComputedStyle(probe.current) : null;
     frame.current?.contentWindow?.postMessage(
-      { type: "hq:state", state, stale, note: note ?? "", fresh: true, frame: { top: pad ? parseFloat(pad.paddingTop) || 0 : 0, bottom: pad ? parseFloat(pad.paddingBottom) || 0 : 0 } },
+      { type: "hq:state", state, stale, note: note ?? "", fixRound, fresh: true, frame: { top: pad ? parseFloat(pad.paddingTop) || 0 : 0, bottom: pad ? parseFloat(pad.paddingBottom) || 0 : 0 } },
       window.location.origin,
     );
-  }, [listening, state, stale, note]);
+  }, [listening, state, stale, note, fixRound]);
 
   // If the page never answers (blocked, or the phone can't run it), say so instead of leaving a blank screen.
   const [slow, setSlow] = useState(false);
