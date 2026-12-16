@@ -100,7 +100,7 @@ function AgentHq() {
       onOpen={(link) => {
         // Health scrolls to and outlines the section the flag is about (the same hand-off admin search uses).
         if (link.find) setAdminIntent({ find: link.find });
-        void navigate({ to: link.to as never });
+        void navigate({ to: link.to as never, ...(link.search ? { search: link.search as never } : {}) });
       }}
     />
   );

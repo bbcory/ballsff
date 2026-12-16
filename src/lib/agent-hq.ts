@@ -127,7 +127,11 @@ const earliest = (xs: Array<number | null>): number | null => xs.reduce<number |
 
 /* ---------------------------------------------------------------- roster */
 
-export interface HqLink { label: string; to: string; find?: string }
+export interface HqLink {
+  label: string; to: string; find?: string;
+  /** Search params for the screen (e.g. a trade offer filled in). Only links the state handed out are opened. */
+  search?: Record<string, string>;
+}
 
 export interface AgentDef {
   id: AgentId;
@@ -270,7 +274,12 @@ export interface JobRunRow { job: string; last_run_at: string | null; last_durat
 /** One row of client_errors: an error on a screen on one day. The extras feed the error rules and the evidence pack. */
 export interface ErrorRow { message: string; route: string; count: number; last_seen: string; first_seen?: string | null; stack?: string | null; user_agent?: string | null }
 /** What a nightly check or an outside report leaves in site_settings as agent_report:<agent>. */
-export interface AgentReport { at?: string; line?: string; stats?: HqStat[]; flags?: Array<{ key: string; title: string; body: string }> }
+export interface AgentReport {
+  at?: string; line?: string; stats?: HqStat[];
+  flags?: Array<{ key: string; title: string; body: string; link?: HqLink }>;
+  /** Work the agent did that is ready to use: a post, an offer, a run sheet, a draft (shown as Copy buttons). */
+  packs?: Array<{ key: string; title: string; text: string; link?: HqLink }>;
+}
 
 /** `null` for a part means that read failed; the HQ says so instead of guessing. */
 export interface HqInput {
@@ -320,6 +329,10 @@ export interface HqFlag {
 /** An error with everything a Claude chat needs to look for its cause, as text to copy. */
 export interface HqPack {
   key: string; title: string; text: string;
+  /** Button word: "Copy evidence" for errors and score gaps (default), "Copy" for a ready post, offer or draft. */
+  verb?: string;
+  /** A screen this pack is about (an offer filled in on Trades, the content calendar…). */
+  link?: HqLink;
   /** The agent whose card offers it. None = an app error (Error Watcher and Bug Detective). */
   agent?: AgentId;
 }
@@ -672,6 +685,7 @@ export function buildHq(input: HqInput, now: number): HqState {
 
   // Reports left by the nightly checks and by GitHub (agent_report:<agent>): they connect an agent that has no job of its own.
   const reported = new Set<AgentId>();
+  const reportPacks: HqPack[] = [];
   for (const def of HQ_AGENTS) {
     const rep = asObj<AgentReport>(settings[`agent_report:${def.id}`]);
     if (!rep) continue;
@@ -680,7 +694,13 @@ export function buildHq(input: HqInput, now: number): HqState {
     const stats = Array.isArray(rep.stats) ? rep.stats.filter((s) => s && typeof s.label === "string" && typeof s.value === "string").slice(0, 3) : [];
     if (stats.length) statsOf.set(def.id, [...(statsOf.get(def.id) ?? []), ...stats.map((s) => ({ label: s.label, value: s.value, ...(typeof s.at === "string" ? { at: s.at } : {}) }))]);
     for (const f of Array.isArray(rep.flags) ? rep.flags.slice(0, 6) : []) {
-      if (f && typeof f.key === "string" && typeof f.title === "string") flag({ key: `report:${def.id}:${f.key}`, agent: def.id, title: f.title.slice(0, 120), body: String(f.body ?? "").slice(0, 240), ...(def.links[0] ? { link: def.links[0] } : {}) });
+      const own = cleanLink(f?.link);
+      if (f && typeof f.key === "string" && typeof f.title === "string") flag({ key: `report:${def.id}:${f.key}`, agent: def.id, title: f.title.slice(0, 120), body: String(f.body ?? "").slice(0, 240), ...(own ? { link: own } : def.links[0] ? { link: def.links[0] } : {}) });
+    }
+    for (const p of Array.isArray(rep.packs) ? rep.packs.slice(0, 8) : []) {
+      if (!p || typeof p.key !== "string" || typeof p.title !== "string" || typeof p.text !== "string") continue;
+      const link = cleanLink(p.link);
+      reportPacks.push({ key: `report:${def.id}:${p.key}`, title: p.title.slice(0, 80), text: p.text.slice(0, 6000), verb: "Copy", agent: def.id, ...(link ? { link } : {}) });
     }
     if (typeof rep.at === "string") {
       if (now - ms(rep.at) < DAY_MS) busyOf.add(def.id);
@@ -739,22 +759,39 @@ export function buildHq(input: HqInput, now: number): HqState {
   gm.stats = [{ label: "Need you", value: String(totals.needs) }, { label: "Agents working", value: `${working} of ${agents.length}` }, { label: "Jobs on time", value: `${totals.jobsOnTime} of ${totals.jobsTracked}` }];
 
   events.sort((a, b) => b.at.localeCompare(a.at));
-  return { at: new Date(now).toISOString(), agents, flags: allFlags, totals, events: events.slice(0, 12), gaps, packs: scoringPack ? [...packs, scoringPack] : packs };
+  return { at: new Date(now).toISOString(), agents, flags: allFlags, totals, events: events.slice(0, 12), gaps, packs: [...packs, ...(scoringPack ? [scoringPack] : []), ...reportPacks] };
 }
 
 /**
  * The link the 3D page may open: only one this state itself handed out (an agent's or a flag's),
  * matched exactly. Anything else the frame asks for is ignored.
  */
-export function hqLinkFor(state: HqState | null, to: unknown, find: unknown): HqLink | null {
+export function hqLinkFor(state: HqState | null, to: unknown, find: unknown, search?: unknown): HqLink | null {
   if (!state || typeof to !== "string") return null;
   const want = typeof find === "string" ? find : "";
-  for (const a of state.agents) {
-    for (const l of [...a.links, ...[...a.flags, ...a.handled].flatMap((f) => (f.link ? [f.link] : []))]) {
-      if (l.to === to && (l.find ?? "") === want) return l;
-    }
+  const wantSearch = searchKey(search);
+  const packLinks = state.packs.flatMap((p) => (p.link ? [p.link] : []));
+  for (const l of [...state.agents.flatMap((a) => [...a.links, ...[...a.flags, ...a.handled].flatMap((f) => (f.link ? [f.link] : []))]), ...packLinks]) {
+    if (l.to === to && (l.find ?? "") === want && searchKey(l.search) === wantSearch) return l;
   }
   return null;
+}
+
+/** Stable text for a link's search params (sorted keys, strings only), for comparing what the page asked with what the state handed out. */
+function searchKey(s: unknown): string {
+  if (!s || typeof s !== "object") return "";
+  const e = Object.entries(s as Record<string, unknown>).filter(([, v]) => typeof v === "string").sort(([a], [b]) => a.localeCompare(b));
+  return e.length ? JSON.stringify(e) : "";
+}
+
+/** A link from a stored report: an in-app path only, short strings only. */
+export function cleanLink(l: unknown): HqLink | null {
+  if (!l || typeof l !== "object") return null;
+  const x = l as { label?: unknown; to?: unknown; find?: unknown; search?: unknown };
+  if (typeof x.label !== "string" || typeof x.to !== "string" || !/^\/[a-z0-9/_.-]*$/i.test(x.to) || x.to.length > 80) return null;
+  const search: Record<string, string> = {};
+  if (x.search && typeof x.search === "object") for (const [k, v] of Object.entries(x.search as Record<string, unknown>).slice(0, 8)) if (/^[a-z]{1,12}$/i.test(k) && typeof v === "string" && v.length <= 400) search[k] = v;
+  return { label: x.label.slice(0, 30), to: x.to, ...(typeof x.find === "string" && x.find ? { find: x.find.slice(0, 60) } : {}), ...(Object.keys(search).length ? { search } : {}) };
 }
 
 /** True when `key` is a flag (open or handled) this state holds: the only keys "Mark handled" accepts. */

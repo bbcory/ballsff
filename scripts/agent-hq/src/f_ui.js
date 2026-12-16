@@ -28,12 +28,13 @@ cardEl.addEventListener('click',e=>{
   if(e.target.closest('.x')){if(V)V.overview();else{sel=null;syncUI()}return}
   const r=e.target.closest('[data-room]');if(r&&V){V.pickRoom(RM[r.dataset.room]);return}
   const g=e.target.closest('[data-ag]');if(g){select(g.dataset.ag,false,true);return}
-  const go=e.target.closest('[data-go]');if(go){const l=cardLinks[+go.dataset.go];if(l)toApp({type:'hq:open',to:l.to,find:l.find||''});return}
+  const go=e.target.closest('[data-go]');if(go){const l=cardLinks[+go.dataset.go];if(l)toApp({type:'hq:open',to:l.to,find:l.find||'',...(l.search?{search:l.search}:{})});return}
+  const pl=e.target.closest('[data-plink]');if(pl){const p=LIVE&&LIVE.packs[+pl.dataset.plink];if(p&&p.link)toApp({type:'hq:open',to:p.link.to,find:p.link.find||'',...(p.link.search?{search:p.link.search}:{})});return}
   if(e.target.closest('[data-more]')){cardAll=!cardAll;cardEl.dataset.k='';renderCard();return}
   const ak=e.target.closest('[data-ack]');if(ak){ak.disabled=true;ak.textContent='Saving…';toApp({type:'hq:ack',key:ak.dataset.ack,on:ak.dataset.on==='1'});return}
   const rn=e.target.closest('[data-run]');if(rn){rn.disabled=true;rn.textContent='Starting…';toApp({type:'hq:run',job:rn.dataset.run});return}
   const pk=e.target.closest('[data-pack]');if(pk){const p=LIVE&&LIVE.packs[+pk.dataset.pack];if(!p)return;
-    const done=ok=>{pk.textContent=ok?'Copied. Paste it into a Claude chat':'Couldn’t copy on this device'};
+    const done=ok=>{pk.textContent=ok?(p.verb?'Copied':'Copied. Paste it into a Claude chat'):'Couldn’t copy on this device'};
     try{navigator.clipboard.writeText(p.text).then(()=>done(true),()=>done(false))}catch(err){done(false)}}
 });
 /* ---- inside the app: a card shows what the agent really did, and links to the screen that fixes it ---- */
@@ -59,8 +60,8 @@ function liveCard(a,X){
     +(L.handled||[]).map(f=>`<p class="hd"><b>Handled: ${esc(f.title)}</b><span class="fa"><button data-ack="${esc(f.key)}" data-on="0">Undo</button></span></p>`).join('');
   const fl=(inbox.length?`<div class="fl">${inbox.map(([id,ti,bo])=>`<button data-ag="${esc(id)}"><b>${esc(ti)}</b>${esc((byId[id]||gm).name)} · ${esc(bo)}</button>`).join('')}</div>`:'')+(own?`<div class="fl">${own}</div>`:'');
   /* Evidence packs: app errors go to Error Watcher and Bug Detective; a pack naming an agent goes to that agent (and Bug Detective) */
-  const mine=LIVE.packs.map((p,i)=>[p,i]).filter(([p])=>p.agent?(p.agent===a.id||a.id==='bug'):(a.id==='errors'||a.id==='bug')).slice(0,4);
-  const packs=mine.length?`<div class="go">${mine.map(([p,i])=>`<button class="more" data-pack="${i}">Copy evidence: ${esc(p.title.slice(0,44))}</button>`).join('')}</div>`:'';
+  const mine=LIVE.packs.map((p,i)=>[p,i]).filter(([p])=>p.agent?(p.agent===a.id||(a.id==='bug'&&!p.verb)):(a.id==='errors'||a.id==='bug')).slice(0,6);
+  const packs=mine.length?`<div class="go">${mine.map(([p,i])=>`<button class="more" data-pack="${i}">${esc(p.verb||'Copy evidence')}: ${esc(p.title.slice(0,44))}</button>${p.link?`<button data-plink="${i}">Open ${esc(p.link.label)}</button>`:''}`).join('')}</div>`:'';
   const js=[...L.jobs].sort((x,y)=>JOBW[x.state]-JOBW[y.state]||String(x.next||'9').localeCompare(String(y.next||'9'))),show=cardAll?js:js.slice(0,4);
   const jobs=js.length?`<ul class="jobs">${show.map(j=>`<li class="s-${j.state}"><i></i><span>${esc(j.label)}</span><em>${jobLine(j)}</em>${j.error?`<span class="er">${esc(j.error)}</span>`:''}</li>`).join('')}</ul>`:'';
   cardLinks=[];for(const l of[...L.links,...L.flags.map(f=>f.link).filter(Boolean)])if(!cardLinks.some(k=>k.to===l.to&&(k.find||'')===(l.find||'')))cardLinks.push(l);

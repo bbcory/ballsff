@@ -52,12 +52,12 @@ export function AgentHqFrame({ state, stale, note, onBack, onOpen, onAck, onRun 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (!frame.current || e.source !== frame.current.contentWindow || e.origin !== window.location.origin) return;
-      const m = e.data as { type?: unknown; to?: unknown; find?: unknown; key?: unknown; on?: unknown; job?: unknown } | null;
+      const m = e.data as { type?: unknown; to?: unknown; find?: unknown; search?: unknown; key?: unknown; on?: unknown; job?: unknown } | null;
       if (!m || typeof m !== "object") return;
       if (m.type === "hq:ready") setListening(true);
       else if (m.type === "hq:back") live.current.onBack();
       else if (m.type === "hq:open") {
-        const link = hqLinkFor(live.current.state, m.to, m.find);
+        const link = hqLinkFor(live.current.state, m.to, m.find, m.search);
         if (link) live.current.onOpen(link);
       } else if (m.type === "hq:ack") {
         const flag = hqFlagFor(live.current.state, m.key);
