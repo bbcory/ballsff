@@ -701,7 +701,8 @@ export async function claimRenders(limit = 4, now = Date.now()) {
     if (!claimed) continue;
     const ext = row.format === "video" ? "mp4" : "png";
     const path = `${row.day}/${row.platform}-${row.slot}-${row.id.slice(0, 8)}-${row.attempts + 1}.${ext}`;
-    const { data: up, error } = await conn.storage.from(MEDIA_BUCKET).createSignedUploadUrl(path);
+    // upsert: a post that was reset and written again reuses its file name (found Dec 17, 2026).
+    const { data: up, error } = await conn.storage.from(MEDIA_BUCKET).createSignedUploadUrl(path, { upsert: true });
     if (error || !up) {
       await conn.from("post_queue").update({ status: "ready", error: `Upload link failed: ${error?.message ?? "unknown"}`, updated_at: nowIso() }).eq("id", row.id);
       continue;
