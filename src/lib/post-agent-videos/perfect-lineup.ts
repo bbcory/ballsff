@@ -77,7 +77,7 @@ export function build(input: BuildInput): BuildResult {
   return {
     data, facts,
     ask: `This is "Perfect Lineup", a TikTok for Week ${W}: the best possible lineup (${bTot}), the worst lineup of projected starters (${wTot}), and ${beaters.map((x) => x.p.name).join(" + ")} outscoring that whole worst lineup (${beatTot}).
-caption: the TikTok caption, max 300 characters, roasts the worst lineup, tells viewers to comment their own score, up to three hashtags at the end.`,
+caption: the TikTok caption, max 300 characters, roasts the worst lineup without naming the player(s) who outscored it or the totals (they're the punchline), tells viewers to comment their own score, up to three hashtags at the end.`,
   };
 }
 

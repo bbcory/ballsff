@@ -70,7 +70,7 @@ export function build(input: BuildInput): BuildResult {
   return {
     data, facts,
     ask: `This is "About to Go Nuclear", a Week ${pool.week} TikTok counting down 5 mid-tier players set up for a big game (Nuclear Score 0-100). Number 1 is ${players[4]!.name}. It's a ranking, not a promise: never say lock or guarantee.
-caption: the TikTok caption, max 300 characters, hypes number 1 and asks viewers who's going nuclear for them, up to three hashtags at the end.`,
+caption: the TikTok caption, max 300 characters, builds the countdown without ever naming number 1 (it's the reveal) and asks viewers who's going nuclear for them, up to three hashtags at the end.`,
   };
 }
 

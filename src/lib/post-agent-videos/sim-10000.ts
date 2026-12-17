@@ -106,7 +106,7 @@ export function build(input: BuildInput): BuildResult {
   return {
     data, facts,
     ask: `This is "We Simmed It 10,000 Times", a TikTok: ${teamName(A)} at ${teamName(H)} played 10,000 times from this season's real scoring. ${teamName(A)} won ${winPct.away}% of the runs. The most typical final was ${ta}-${th}. It is a simulation, not a prediction: never say lock, odds or anything about wagering.
-caption: the TikTok caption, max 300 characters, reacts to the result and one fantasy player's number, asks viewers for their final score, up to three hashtags at the end.`,
+caption: the TikTok caption, max 300 characters, sets up the matchup without giving the win percentages or the typical score (they're the reveal), asks viewers for their final score, up to three hashtags at the end.`,
   };
 }
 

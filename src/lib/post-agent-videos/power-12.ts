@@ -72,7 +72,7 @@ export function build(input: BuildInput): BuildResult {
   return {
     data, facts,
     ask: `This is "Power List", a TikTok ranking NFL ${offense ? "fantasy offenses (PPR points from QB/RB/WR/TE)" : "defenses by fantasy points allowed"} over the last 3 weeks. Riser: ${riser.label}. Faller: ${teamName(fall.team)}.
-caption: the TikTok caption, max 300 characters, ${offense ? "roasts the faller and asks fans if their team is too low" : "tells people who to stream against and asks who they're starting"}, up to three hashtags at the end.`,
+caption: the TikTok caption, max 300 characters, never names number 1, the biggest riser or the biggest faller (the countdown is the reveal), ${offense ? "asks fans if their team is too low" : "asks who they're starting"}, up to three hashtags at the end.`,
   };
 }
 

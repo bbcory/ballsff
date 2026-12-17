@@ -155,12 +155,10 @@ function blindRank(f: Facts, p: Pick) {
 }
 
 function bracket(f: Facts, p: Pick) {
-  const games = arr(f["games"]);
-  const champ = String(f["champion"] ?? ""), pos = String(f["position"] ?? "");
-  const final = games.at(-1);
-  const finalLine = final ? `${last(final["winner"])} took the final ${Math.max(num(final["aPoints"]) ?? 0, num(final["bPoints"]) ?? 0)} to ${Math.min(num(final["aPoints"]) ?? 0, num(final["bPoints"]) ?? 0)}.` : "";
+  const pos = String(f["position"] ?? "");
+  // Never the champion or the final score: the caption is read before the bracket finishes (Dec 16 audit).
   return {
-    caption: fit(`Random week bracket, ${pos} edition. ${champ} wins it. ${finalLine} ${p(["Who would you have picked?", "Rigged or legit?", "Run it back?"])} ${TT}`, LIMITS["random-week-bracket"]["caption"]!),
+    caption: fit(`Random week bracket, ${pos} edition. One random week decides every matchup. ${p(["Pick your champ before the final.", "Who are you taking to win it all?", "Call the winner in the comments."])} ${TT}`, LIMITS["random-week-bracket"]["caption"]!),
   };
 }
 
@@ -216,19 +214,17 @@ function statShock(f: Facts, p: Pick) {
 
 function sim10000(f: Facts, p: Pick) {
   const away = String(f["away"] ?? ""), home = String(f["home"] ?? "");
-  const aw = num(f["awayWinPct"]) ?? 0, hw = num(f["homeWinPct"]) ?? 0;
-  const fav = hw >= aw ? home : away, favPct = Math.max(aw, hw);
-  const star = obj(arr(f["players"])[0]);
+  // Never the win percentage: it's the reveal (Dec 16 audit).
   return {
-    caption: cap("sim-10000", `We played ${away} at ${home} 10,000 times. The ${fav} won ${favPct}% of them.${star["name"] ? ` ${star["name"]} led the way.` : ""} ${tail(p, ["Does the sim have it right?", "Agree or nah?", "Who wins the real one?"])}`),
+    caption: cap("sim-10000", `We played ${away} at ${home} 10,000 times. ${tail(p, ["Who do you think won more of them?", "Call it before the result shows.", "Guess the split before it lands."])}`),
   };
 }
 
 function perfectLineup(f: Facts, p: Pick) {
-  const w = num(f["week"]), beaters = arr(f["beaters"]).map((b) => String(b["name"] ?? "")).filter(Boolean);
-  const best = num(f["bestTotal"]), worst = num(f["worstTotal"]);
+  const w = num(f["week"]), beaters = arr(f["beaters"]).filter((b) => b["name"]);
+  // Never the names or totals: who beat the worst lineup is the punchline (Dec 16 audit).
   return {
-    caption: cap("perfect-lineup", `Week ${w}'s perfect lineup scored ${best}. The worst lineup of projected starters scored ${worst}. ${beaters.join(" and ")} beat that whole lineup ${beaters.length > 1 ? "together" : "alone"}. ${tail(p, ["How close was yours?", "Did you start any of them?", "Post your score."])}`),
+    caption: cap("perfect-lineup", `Week ${w}'s best possible lineup vs the worst lineup of projected starters. ${beaters.length > 1 ? `${beaters.length} players` : "One player"} beat that whole lineup ${beaters.length > 1 ? "together" : "by himself"}. ${tail(p, ["How close was yours?", "Guess who before the end.", "Post your score."])}`),
   };
 }
 
@@ -256,19 +252,17 @@ function wouldYouRather(f: Facts, p: Pick) {
 }
 
 function power12(f: Facts, p: Pick) {
-  const riser = obj(f["riser"]), faller = obj(f["faller"]);
-  const top = obj(arr(f["top10"])[0]);
   const what = f["kind"] === "defense" ? "easiest defenses to score on" : "best fantasy offenses";
+  // Never number 1 or the biggest riser and faller: the countdown is the video (Dec 16 audit).
   return {
-    caption: cap("power-12", `The ${what}, last 3 weeks. ${top["team"]} on top. ${riser["team"]} climbed the most, ${faller["team"]} fell the hardest. ${tail(p, ["Who's too high?", "Who did we miss?", "Agree with number 1?"])}`),
+    caption: cap("power-12", `The ${what}, last 3 weeks. ${tail(p, ["Guess number 1 before it shows.", "Who's too high?", "Where's your team?"])}`),
   };
 }
 
 function goNuclear(f: Facts, p: Pick) {
-  const ps = arr(f["players"]);
-  const one = obj(ps.find((x) => x["rank"] === 1) ?? ps.at(-1));
+  // Never number 1: the countdown is the video (Dec 16 audit).
   return {
-    caption: cap("go-nuclear", `5 mid-tier players set up for a big Week ${f["week"]}. Number 1: ${one["name"]}. ${tail(p, ["Who's your sleeper?", "Who are you starting?", "Who did we miss?"])}`),
+    caption: cap("go-nuclear", `5 mid-tier players set up for a big Week ${f["week"]}. ${tail(p, ["Guess number 1 before it shows.", "Who's your sleeper?", "Who are you starting?"])}`),
   };
 }
 

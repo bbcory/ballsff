@@ -338,7 +338,7 @@ function buildBracket(row: QueueRow, snap: Snapshot): Built | BuildFail {
     facts,
     data: { players: players.map((p) => ({ name: p.name, team: p.team, ppg: round1(p.ppg), img: badge(p) })), log, champ },
     ask: `This is a "Random Week Bracket" TikTok: the top 8 ${pos}s by PPG, and each matchup is decided by a random real week of this season (didn't play = 0). The results are in "games"; ${players[champ]!.name} won it.
-caption: the TikTok caption, max 300 characters, reacts to the champion or the biggest upset (use the real numbers), asks who viewers would have picked, up to three hashtags at the end.`,
+caption: the TikTok caption, max 300 characters, never names the champion or the final score (the bracket is the reveal), asks viewers to call the winner before the final, up to three hashtags at the end.`,
   };
 }
 
