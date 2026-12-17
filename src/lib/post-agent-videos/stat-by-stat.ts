@@ -48,10 +48,12 @@ export function build(input: BuildInput): BuildResult {
   const ok = pool.players.filter((p) => ["QB", "RB", "WR", "TE"].includes(p.pos) && weeks(intel, p.id).length >= 6 && !recent.has(p.id) && isRelevant(p, intel));
   type Pair = { a: LabPlayer; b: LabPlayer; kind: "blind" | "teammates"; score: number };
   const pairs: Pair[] = [];
+  // "Same PPG" is judged on the same numbers the video prints (games played this season), not the pool's PPG.
+  const ppgOf = new Map(ok.map((p) => [p.id, mean(weeks(intel, p.id).map((x) => x.ppr))]));
   for (let i = 0; i < ok.length; i++) for (let j = i + 1; j < ok.length; j++) {
     const a = ok[i]!, b = ok[j]!;
     if (a.pos !== b.pos) continue;
-    const gap = Math.abs(a.ppg - b.ppg);
+    const gap = Math.abs(ppgOf.get(a.id)! - ppgOf.get(b.id)!);
     if (a.team === b.team && a.ppg >= 8 && b.ppg >= 8 && gap <= 2) pairs.push({ a, b, kind: "teammates", score: 3 - gap });
     else if (gap <= 0.6 && Math.abs(a.value - b.value) >= 22 && Math.min(a.ppg, b.ppg) >= 9) pairs.push({ a, b, kind: "blind", score: Math.abs(a.value - b.value) / 10 - gap });
   }
