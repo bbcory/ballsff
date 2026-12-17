@@ -172,10 +172,10 @@ function guess(f: Facts, p: Pick) {
 }
 
 function perfect(f: Facts, p: Pick) {
-  const record = String(f["record"] ?? ""), perfectRun = f["perfect"] === true;
   const picks = arr(f["picks"]).slice(0, 2).map((x) => `${x["player"]} (${x["from"]})`);
   return {
-    caption: fit(`${perfectRun ? `PERFECT SEASON. ${record}.` : `So close. ${record}.`} Built with ${picks.join(" and ")}. ${p(["Think you can draft better? Try it in BB Sports Games.", "Your turn. Perfect Season is free in BB Sports Games.", "Can you go 17-0? Play it free in BB Sports Games."])} ${TT}`, LIMITS["perfect-season"]["caption"]!),
+    // Never the record: the caption shows before the video ends, so it would give the ending away (Cory, Dec 16).
+    caption: fit(`${p(["Eight random real team-seasons. Can this roster go 17-0?", "Random roster, real seasons. 17-0 or bust?", "Can a roster built from random team-seasons run the table?"])} Built around ${picks.join(" and ")}. ${p(["Watch to the end.", "Guess the record before it lands.", "Call the final record in the comments."])} ${p(["Think you can draft better? Try it in BB Sports Games.", "Your turn. Perfect Season is free in BB Sports Games.", "Can you go 17-0? Play it free in BB Sports Games."])} ${TT}`, LIMITS["perfect-season"]["caption"]!),
   };
 }
 

@@ -164,6 +164,7 @@ describe("no-AI writer", () => {
         const out = writeWithoutAi(template, c.facts, seed);
         expect(checkPost(template, out, c.facts, c.tags), `${key} seed ${seed}: ${JSON.stringify(out)}`).toEqual([]);
         if (c.forbid) expect(spoils(String(out["caption"]), c.forbid)).toBe(false);
+        if (key === "perfect-season") expect(String(out["caption"]), "the record would spoil the ending").not.toMatch(/16-1|perfect season\./i);
       }
     }
   });

@@ -419,8 +419,8 @@ async function buildPerfect(row: QueueRow, episode: number): Promise<Built | Bui
     template: "perfect-season",
     facts,
     data: { ...ep },
-    ask: `This is "Perfect Season", a TikTok: a roster drafted one pick at a time from random real NFL team-seasons (the in-app Perfect Season game), then a simulated 17-game season. It finished ${ep.record}${ep.perfect ? ", a PERFECT season, which almost never happens" : ""}. Projected was ${ep.projected}.
-caption: the TikTok caption, max 300 characters, reacts to how it went (name one or two of the picks), dares viewers to draft a better roster in the free BB Sports Games app, up to three hashtags at the end.`,
+    ask: `This is "Perfect Season", a TikTok: a roster drafted one pick at a time from random real NFL team-seasons (the in-app Perfect Season game), then a simulated 17-game season. The ending is the hook, so the caption must NEVER give the final record, the number of losses or whether it went perfect.
+caption: the TikTok caption, max 300 characters, sets up the question (can this roster go 17-0?) and names one or two of the picks, asks viewers to guess the record, dares viewers to draft a better roster in the free BB Sports Games app, up to three hashtags at the end.`,
   };
 }
 
@@ -524,6 +524,11 @@ async function writePost(built: Built, platform: PostPlatform, seed: number, ai:
   const problemsOf = (out: Record<string, unknown>) => {
     const problems = checkPost(built.template, out, built.facts, maxTags);
     for (const name of built.forbid ?? []) if (spoils(String(out["caption"] ?? ""), name)) problems.push("the caption gives the player's name away");
+    // Perfect Season: the caption is read before the video ends, so the final record would spoil it.
+    if (built.template === "perfect-season") {
+      const rec = String((built.facts as { record?: unknown }).record ?? "");
+      if (rec && new RegExp(`(^|\\D)${rec.replace("-", "\\s*-\\s*")}(\\D|$)`).test(String(out["caption"] ?? ""))) problems.push("the caption gives the final record away");
+    }
     return problems;
   };
   let aiNote = ai.off ? `AI off for this run (${ai.why ?? "unavailable"})` : "";
