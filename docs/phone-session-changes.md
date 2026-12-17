@@ -2,6 +2,16 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-16 — Nightly check: 12-16 changes not logged below
+
+- Post Agent (`9186f78`, `f708baf`, `b64c642`, `1283c71`, `32dab4e`, `aef58eb`, `ac90ca9`, `fc1fbd1`, `56f9903`, `092b289`, `ca47e62`, `3c0ebb5`, `f35f264`): replaces the approve-every-post content calendar. Plans 4 X images and 3 TikTok videos a day from the public Lab data, writes captions (Claude, or a no-AI backup writer when Claude can't), checks every number against the data, renders on a GitHub job every 3 hours and hands posts to Buffer at their time. Switch on `/admin/posts` (off by default). Media stays in the private `social-posts` bucket; Buffer gets a signed link. Captions never give away a video's ending. Big Moment X posts and Guess the Player / Perfect Season videos. The old calendar shows a banner pointing here. New table `post_queue` (migration 0294, applied by Lovable in 0295; RLS on, admin read only). Buffer key form added by Lovable (`e852be1`, key in Lovable Cloud secrets as `BUFFER_API_KEY`).
+- TikTok templates (`174c4ec`, `22184d4`, `317b058`, `99db009`, `008c0fb`): ten new video templates (Birthday Picks, Stat Shock, Sim 10,000, Perfect Lineup, Stat by Stat, Points Replay, Would You Rather, Power 12, Go Nuclear, Odd One Out) in a weekly rotation, with backups when one can't be made that day. Perfect Season video slowed down and spoilers removed.
+- Agent HQ (`660ba23`, `50382dc`, `83e2ae6`): easier to find agents (status dots, searchable People list, next/previous on agent cards), real traffic and a livelier 3D valley; GM's Assistant shows what he'd do about each GM flag and does the ones you tick.
+- Player card (`46fb5e2`): site-admin-only status row (Auto / Playing / Q / D / Out) so a player can be set Out for the week from his card. Members never see it.
+- Owner's name removed from public app copy (`aa984e7`): Ask page, settings, feedback notification, creator guide.
+- Review: the one new table has RLS, policies and grants; migrations are in `drizzle/migrations` with journal and snapshot entries. `src/routeTree.gen.ts` and the Supabase `types.ts` were changed only by Lovable's own regeneration. No player matching by name, no secrets in code (Buffer key read from secrets), Node-only code only in the GitHub render script (`scripts/post-render/run.mjs`), no hardcoded colors in app screens (team colors only inside rendered images/videos), no auto sign-out. Post captions block betting words.
+- Tests (399 files, 3,240 tests) and the type check pass. GitHub CI passed on the latest push (`f35f264`).
+
 ## 2026-12-15 — Nightly check: 12-15 changes not logged below
 
 - Already logged below: Agent HQ step 1, steps 2 to 5, extras and working desks (`2910053` … `f486a7c`).
