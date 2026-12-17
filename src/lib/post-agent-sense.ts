@@ -47,6 +47,10 @@ export const STARTER_PPG: Record<string, number> = { QB: 16, RB: 11, WR: 11, TE:
 /** Position ranks a fantasy player would call "relevant" (startable or close to it in 12-team leagues). */
 export const RELEVANT_RANK: Record<string, number> = { QB: 20, RB: 36, WR: 48, TE: 16 };
 
+/** Every-week starters you never bench for a matchup (a "sit" list naming one reads as a joke). */
+export const ELITE_RANK: Record<string, number> = { QB: 6, RB: 10, WR: 12, TE: 5 };
+export const isElite = (p: LabPlayer) => p.posRank != null && p.posRank <= (ELITE_RANK[p.pos] ?? 0);
+
 /** Someone fantasy players care about this week: a startable rank, or startable production lately. */
 export function isRelevant(p: LabPlayer, intel: LabIntel): boolean {
   const cap = RELEVANT_RANK[p.pos] ?? 0, floor = STARTER_PPG[p.pos] ?? 99;

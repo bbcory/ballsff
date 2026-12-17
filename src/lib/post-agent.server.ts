@@ -177,7 +177,7 @@ async function buildList(row: QueueRow, snap: Snapshot, forecasts: Forecast[], r
   const deep = kind === "waiver" || kind === "plays", recapList = recap;
   const fits = (p: LabPlayer) => recapList || (deep
     ? p.week >= (sense.STARTER_PPG[p.pos] ?? 99) * 0.8 || (sense.recentPpg(snap.intel, p.id) ?? 0) >= (sense.STARTER_PPG[p.pos] ?? 99) * 0.8
-    : sense.isRelevant(p, snap.intel));
+    : sense.isRelevant(p, snap.intel) && !(kind === "tough" && sense.isElite(p)));
   const players = slate.ids.map((id) => byId.get(id)).filter((p): p is LabPlayer => Boolean(p) && fits(p!)).slice(0, 4);
   if (players.length < 3) return { fail: `Only ${players.length} players cleared the bar for "${topic.label}" today.` };
   const facts = {

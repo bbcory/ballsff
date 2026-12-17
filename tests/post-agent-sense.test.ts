@@ -42,3 +42,11 @@ describe("Post Agent fantasy sense", () => {
     expect(isRelevant(P({ id: "hock", pos: "TE", ppg: 12.2, posRank: 7 }), intel)).toBe(true);
   });
 });
+
+describe("sit lists", () => {
+  it("never tell people to sit an every-week starter", async () => {
+    const { isElite } = await import("../src/lib/post-agent-sense");
+    expect(isElite({ pos: "RB", posRank: 3 } as never)).toBe(true);
+    expect(isElite({ pos: "QB", posRank: 14 } as never)).toBe(false);
+  });
+});
