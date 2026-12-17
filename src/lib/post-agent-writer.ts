@@ -44,7 +44,7 @@ function take(f: Facts, p: Pick) {
   // Only quote recent form when it backs the call: a breakout is rising, a buy-low has dipped, a sell-high is either.
   const season = ppg !== null ? `${ppg} points a game so far.` : "";
   const form = call === "breakout" ? (up ? fullForm : season) : call === "buy_low" ? (up ? season : fullForm) : fullForm;
-  const rankBit = rank ? ` ${pos}${rank} this week.` : "";
+  const rankBit = rank ? ` ${pos}${rank} on the season.` : ""; // posRank is the season rank, never "this week"
   if (call === "sell_high") {
     return {
       hook: p(["Enjoy it. Then sell it.", "This is the top. Act like it.", "Cash out before your league catches on", "Peak value. Don't get greedy.", "The window to sell is right now"]),
