@@ -232,6 +232,28 @@ export function checkPost(template: PostTemplate, written: Record<string, unknow
 
 /* ---------------------------------------------------------------- picking */
 
+/**
+ * Who a post is about, for the admin list (Cory, Dec 17 2026: wants to see what's going out before the
+ * video exists): player names (and the two teams of a game) found anywhere in its facts, first seen first, at most `max`.
+ */
+export function postCast(facts: unknown, max = 8): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const walk = (v: unknown, depth: number) => {
+    if (out.length >= max || depth > 5 || v == null) return;
+    if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
+    if (typeof v !== "object") return;
+    const o = v as Record<string, unknown>;
+    for (const key of ["away", "home", "name", "player"]) {
+      const s = o[key];
+      if (typeof s === "string" && s.length >= 2 && s.length <= 40 && !seen.has(s.toLowerCase())) { seen.add(s.toLowerCase()); out.push(s); if (out.length >= max) return; }
+    }
+    for (const [k, x] of Object.entries(o)) if (typeof x === "object") walk(x, depth + 1); else if (k === "champion" && typeof x === "string") walk({ name: x }, depth);
+  };
+  walk(facts, 0);
+  return out;
+}
+
 /** Small deterministic random numbers (mulberry32), so a day's videos can be rebuilt exactly. */
 export function seeded(seed: number) {
   let a = seed >>> 0;

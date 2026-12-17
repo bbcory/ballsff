@@ -20,7 +20,7 @@ import type { LabPlayer, LabPool } from "./lab";
 import type { Forecast } from "./prediction-engine";
 import {
   addDays, blindSlots, BUFFER_QUEUE_CAP, checkPost, daySeed, easternDay, easternToUtc, initials, LIST_TOPIC, lateWindowMs, LIMITS,
-  normalizeSettings, ordinal, planDay, playBracket, QUEUE_AHEAD_MS, round1, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, VOICE, WRITE_AHEAD_MS,
+  normalizeSettings, ordinal, planDay, playBracket, postCast, QUEUE_AHEAD_MS, round1, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, VOICE, WRITE_AHEAD_MS,
   type PostAgentSettings, type PostPlatform, type PostTemplate, allowedNumbers, numbersIn,
 } from "./post-agent";
 import type { VideoExtra } from "./post-agent-videos/shared";
@@ -859,7 +859,7 @@ export async function cleanOldMedia(now = Date.now()) {
 export async function postAgentView(now = Date.now()) {
   const conn = await db();
   const today = easternDay(now);
-  const { data } = await conn.from("post_queue").select("id, day, slot, platform, format, template, kind, post_at, status, caption, media_path, post_url, error")
+  const { data } = await conn.from("post_queue").select("id, day, slot, platform, format, template, kind, post_at, status, caption, media_path, post_url, error, facts")
     .gte("day", addDays(today, -6)).lte("day", addDays(today, 1)).order("post_at", { ascending: false }).limit(80);
   // Previews: short signed links to the private files (the admin page re-reads every minute).
   const rowsWithMedia = ((data ?? []) as Array<{ media_path: string | null }>).filter((r) => r.media_path);
@@ -874,8 +874,8 @@ export async function postAgentView(now = Date.now()) {
   return {
     settings,
     today,
-    posts: ((data ?? []) as Array<Pick<QueueRow, "id" | "day" | "slot" | "platform" | "format" | "template" | "kind" | "post_at" | "status" | "caption" | "media_path" | "post_url" | "error">>)
-      .map(({ media_path, ...r }) => ({ ...r, media_url: media_path ? links.get(media_path) ?? null : null })),
+    posts: ((data ?? []) as Array<Pick<QueueRow, "id" | "day" | "slot" | "platform" | "format" | "template" | "kind" | "post_at" | "status" | "caption" | "media_path" | "post_url" | "error"> & { facts: unknown }>)
+      .map(({ media_path, facts, ...r }) => ({ ...r, cast: postCast(facts), media_url: media_path ? links.get(media_path) ?? null : null })),
     buffer: channels.ok
       ? { ok: true as const, channels: channels.data.map((c) => ({ id: c.id, name: c.displayName || c.name, service: c.service, live: !c.isDisconnected && !c.isLocked })) }
       : { ok: false as const, error: channels.error },

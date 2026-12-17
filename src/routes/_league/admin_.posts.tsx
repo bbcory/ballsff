@@ -22,6 +22,24 @@ const TEMPLATE: Record<string, string> = {
   "sim-10000": "Simmed 10,000 Times", "perfect-lineup": "Perfect Lineup", "stat-by-stat": "Stat by Stat", "points-replay": "Points Replay",
   "would-you-rather": "Would You Rather", "power-12": "Power List", "go-nuclear": "About to Go Nuclear", "odd-one-out": "Odd One Out",
 };
+/** One line on what each format shows, so a post can be judged before its video exists. */
+const WHAT: Record<string, string> = {
+  "fleece-or-fair": "Two sides of a trade, a countdown, then the value math and a verdict.",
+  "blind-rank": "Five players shown one at a time, ranked blind, then the real order.",
+  "random-week-bracket": "Eight players in a bracket; each matchup is decided by a random real week.",
+  "guess-the-player": "Three clues, five seconds each, then the reveal.",
+  "perfect-season": "Eight random real team-seasons drafted one by one, then a 17-game season.",
+  "birthday-picks": "Every jersey number 1–31 at one position; find your birthday.",
+  "stat-shock": "One surprising stat, built up, then the reveal.",
+  "sim-10000": "One game played 10,000 times: the spread, win odds, then fantasy players' odds.",
+  "perfect-lineup": "The best possible lineup this week vs the worst lineup of starters.",
+  "stat-by-stat": "Two players compared line by line, names hidden until the end.",
+  "points-replay": "One big game rebuilt play by play until the points add up.",
+  "would-you-rather": "Rounds of two choices with a quick timer each.",
+  "power-12": "A countdown of teams to number 1, then the biggest riser and faller.",
+  "go-nuclear": "A countdown of five mid-tier players set up for a big week.",
+  "odd-one-out": "Three rounds: four players, one doesn't belong.",
+};
 const STATUS: Record<string, { label: string; tone: string }> = {
   planned: { label: "Planned", tone: "text-muted-foreground" },
   ready: { label: "Written", tone: "text-foreground" },
@@ -115,6 +133,9 @@ function PostAgentAdmin() {
                       <span>{clock(p.post_at)} · {p.platform === "x" ? "X" : "TikTok"} · {TEMPLATE[p.template] ?? p.template}</span>
                       <span className={st.tone}>{st.label}</span>
                     </div>
+                    {p.format === "video" && WHAT[p.template] ? <p className="mt-1 text-xs text-muted-foreground">{WHAT[p.template]}</p> : null}
+                    {p.cast?.length ? <p className="mt-1 text-xs"><span className="font-semibold text-muted-foreground">In it: </span>{p.cast.join(", ")}</p> : null}
+                    {!p.media_url && p.format === "video" && ["ready", "rendering"].includes(p.status) ? <p className="mt-1 text-xs text-muted-foreground">The video shows here once it's made (usually a few hours before it posts).</p> : null}
                     {p.media_url ? (p.format === "video"
                       ? <video src={p.media_url} controls playsInline preload="none" className="mt-2 max-h-96 w-auto rounded-md border border-border" />
                       : <img src={p.media_url} alt="" loading="lazy" className="mt-2 w-full max-w-xs rounded-md border border-border" />) : null}

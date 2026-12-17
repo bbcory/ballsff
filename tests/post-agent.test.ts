@@ -232,3 +232,13 @@ describe("settings and summary", () => {
     expect(summaryLine({ posted: 6, dropped: 1, failed: 0, queued: 0 }, 6)).toBe("6 posted, 1 dropped (didn't clear the bar). Tap to see them.");
   });
 });
+
+describe("postCast (admin list)", () => {
+  it("finds the players and teams in a post's facts, once each, in order", async () => {
+    const { postCast } = await import("../src/lib/post-agent");
+    expect(postCast({ playerA: { name: "Drake London" }, playerB: { name: "Parker Washington" }, players: [{ name: "Drake London" }] })).toEqual(["Drake London", "Parker Washington"]);
+    expect(postCast({ away: "Bears", home: "Bills", players: [{ name: "Josh Allen", team: "BUF" }] })).toEqual(["Bears", "Bills", "Josh Allen"]);
+    expect(postCast(null)).toEqual([]);
+    expect(postCast({ list: Array.from({ length: 20 }, (_, i) => ({ name: `P${i}` })) })).toHaveLength(8);
+  });
+});
