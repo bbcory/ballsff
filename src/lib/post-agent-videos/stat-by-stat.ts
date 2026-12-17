@@ -5,6 +5,7 @@
  */
 import type { LabPlayer } from "@/lib/lab";
 import type { BuildInput, BuildResult } from "./shared";
+import { isRelevant } from "../post-agent-sense";
 import { eyebrow, mean, ordinal, pick, round1, seeded, shuffle, weeks } from "./shared";
 
 export const id = "stat-by-stat";
@@ -43,7 +44,8 @@ function rowsFor(pos: string, aw: ReturnType<typeof weeks>, bw: ReturnType<typeo
 export function build(input: BuildInput): BuildResult {
   const { pool, intel, recent, extra } = input;
   const rand = seeded(input.seed);
-  const ok = pool.players.filter((p) => ["QB", "RB", "WR", "TE"].includes(p.pos) && weeks(intel, p.id).length >= 6 && !recent.has(p.id));
+  // The agent's pool is already healthy, playing players only; both sides also have to be someone people start.
+  const ok = pool.players.filter((p) => ["QB", "RB", "WR", "TE"].includes(p.pos) && weeks(intel, p.id).length >= 6 && !recent.has(p.id) && isRelevant(p, intel));
   type Pair = { a: LabPlayer; b: LabPlayer; kind: "blind" | "teammates"; score: number };
   const pairs: Pair[] = [];
   for (let i = 0; i < ok.length; i++) for (let j = i + 1; j < ok.length; j++) {

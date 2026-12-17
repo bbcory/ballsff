@@ -16,6 +16,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LabIntel } from "./lab-boards";
+import { isRelevant } from "./post-agent-sense";
 import type { LabPlayer, LabPool } from "./lab";
 import type { Forecast } from "./prediction-engine";
 import {
@@ -125,12 +126,14 @@ async function recentIds(now: number) {
 interface Built { data: Record<string, unknown>; facts: Record<string, unknown>; ask: string; template: PostTemplate; /** Names the caption must not give away (Guess the Player). */ forbid?: string[]; /** Why a different TikTok went out than planned. */ swap?: string }
 type BuildFail = { fail: string };
 
-function buildTake(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>): Built | BuildFail {
+function buildTake(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, sense: typeof import("./post-agent-sense")): Built | BuildFail {
   // Evening take leans sell-high (contrarian), lunch take leans breakout; buy-low fills in.
   const order: Array<Forecast["call"]> = row.slot === 4 ? ["sell_high", "breakout", "buy_low"] : ["breakout", "buy_low", "sell_high"];
   for (const call of order) {
     const pick = forecasts
-      .filter((f) => f.call === call && f.confidence >= 45 && SKILL.has(f.pos) && healthy(f.player) && !recent.has(f.id) && f.player.games >= 4)
+      .filter((f) => f.call === call && f.confidence >= 45 && SKILL.has(f.pos) && healthy(f.player) && !recent.has(f.id) && f.player.games >= 4
+        // The call has to make sense to a fantasy player right now (no "breakouts" scoring 4 a game).
+        && sense.callProblem(call, f.player, snap.intel) === null)
       .sort((a, b) => b.strength * b.confidence - a.strength * a.confidence)[0];
     if (!pick) continue;
     const p = pick.player;
@@ -161,7 +164,7 @@ caption: the X post, max 270 characters, ends with a question that starts an arg
   return { fail: "No take cleared the bar today (no confident breakout, sell-high or buy-low call)." };
 }
 
-async function buildList(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, now: number): Promise<Built | BuildFail> {
+async function buildList(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, now: number, sense: typeof import("./post-agent-sense")): Promise<Built | BuildFail> {
   const picks = await import("./content-picks");
   const topic = LIST_TOPIC[new Date(`${row.day}T12:00:00Z`).getUTCDay()]!;
   const kind = row.kind as import("@/components/creator/graphic-model").GraphicTemplate;
@@ -169,7 +172,13 @@ async function buildList(row: QueueRow, snap: Snapshot, forecasts: Forecast[], r
   const ctx = { now, recent, week: recap ? snap.intel.lastWeek ?? snap.pool.week : snap.pool.week, format: "portrait" };
   const slate = picks.pickSlate(kind, snap.pool.players, snap.intel, ctx, forecasts);
   const byId = new Map(snap.pool.players.map((p) => [p.id, p]));
-  const players = slate.ids.map((id) => byId.get(id)).filter((p): p is LabPlayer => Boolean(p)).slice(0, 4);
+  // Start/sit, smash and buy-low lists are about startable players; waiver and sneaky lists are allowed deeper,
+  // but still need a real role (a starter's projection this week or starter production lately).
+  const deep = kind === "waiver" || kind === "plays", recapList = recap;
+  const fits = (p: LabPlayer) => recapList || (deep
+    ? p.week >= (sense.STARTER_PPG[p.pos] ?? 99) * 0.8 || (sense.recentPpg(snap.intel, p.id) ?? 0) >= (sense.STARTER_PPG[p.pos] ?? 99) * 0.8
+    : sense.isRelevant(p, snap.intel));
+  const players = slate.ids.map((id) => byId.get(id)).filter((p): p is LabPlayer => Boolean(p) && fits(p!)).slice(0, 4);
   if (players.length < 3) return { fail: `Only ${players.length} players cleared the bar for "${topic.label}" today.` };
   const facts = {
     ids: players.map((p) => p.id), topic: topic.label, week: ctx.week,
@@ -189,12 +198,15 @@ caption: the X post, max 270 characters, names the players, ends with a question
   };
 }
 
+/** Trades are about players people actually roster and start (post-agent-sense.ts). */
+const isRelevantNow = (p: LabPlayer, snap: Snapshot) => isRelevant(p, snap.intel);
+
 function buildTrade(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, now: number, picks: typeof import("./content-picks"), packageValue: (v: number[]) => number): Built | BuildFail {
   const kinds = ["trade_fair", "trade_idea", "trade_trap"] as const;
   const seed = daySeed(row.day, row.slot);
   for (let i = 0; i < kinds.length; i++) {
     const kind = kinds[(seed + i) % kinds.length]!;
-    const t = picks.pickTrade(kind, snap.pool.players, snap.intel, { now, recent, week: snap.pool.week }, seed, forecasts);
+    const t = picks.pickTrade(kind, snap.pool.players.filter((p) => isRelevantNow(p, snap)), snap.intel, { now, recent, week: snap.pool.week }, seed, forecasts);
     if (!t) continue;
     const byId = new Map(snap.pool.players.map((p) => [p.id, p]));
     const give = t.a.map((id) => byId.get(id)).filter((p): p is LabPlayer => Boolean(p));
@@ -263,7 +275,7 @@ const POS_ROTATION = ["WR", "RB", "QB", "TE"] as const;
 function buildFleece(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, now: number, picks: typeof import("./content-picks"), episode: number): Built | BuildFail {
   const seed = daySeed(row.day, 41);
   for (const kind of ["trade_trap", "trade_fair", "trade_idea"] as const) {
-    const t = picks.pickTrade(kind, snap.pool.players.filter((p) => !recent.has(p.id)), snap.intel, { now, recent, week: snap.pool.week }, seed, forecasts);
+    const t = picks.pickTrade(kind, snap.pool.players.filter((p) => !recent.has(p.id) && isRelevantNow(p, snap)), snap.intel, { now, recent, week: snap.pool.week }, seed, forecasts);
     if (!t || t.a.length !== 1 || t.b.length !== 1) continue;
     const byId = new Map(snap.pool.players.map((p) => [p.id, p]));
     const give = byId.get(t.a[0]!), get = byId.get(t.b[0]!);
@@ -589,13 +601,19 @@ export async function writeDue(now = Date.now(), max = 4) {
     .gte("post_at", new Date(now).toISOString()).lte("post_at", new Date(now + WRITE_AHEAD_MS).toISOString()).order("post_at").limit(max);
   const rows = (data ?? []) as QueueRow[];
   if (!rows.length) return { written: 0, dropped: 0 };
-  const snap = await snapshot();
-  if (!snap) return { written: 0, dropped: 0, error: "no Lab snapshot" };
+  const full = await snapshot();
+  if (!full) return { written: 0, dropped: 0, error: "no Lab snapshot" };
   const recent = await recentIds(now);
   const picks = await import("./content-picks");
   const { buildForecasts } = await import("./prediction-engine");
   const { packageValue } = await import("./trade-engine");
-  const forecasts = buildForecasts(snap.pool.players as LabPlayer[], snap.intel);
+  const sense = await import("./post-agent-sense");
+  const { postPool } = sense;
+  // Every post picks only from healthy players who are actually playing (post-agent-sense.ts). The forecasts
+  // still see the whole league (teammate returns and the like), then lose anyone who isn't in the pool.
+  const snap: Snapshot = { ...full, pool: { ...full.pool, players: postPool(full.pool.players as LabPlayer[], full.intel) } };
+  const inPool = new Set(snap.pool.players.map((p) => p.id));
+  const forecasts = buildForecasts(full.pool.players as LabPlayer[], full.intel).filter((f) => inPool.has(f.id));
   // Episode numbers: how many of each template have been written before.
   const done = new Map<string, number>();
   const episode = async (template: string) => {
@@ -615,8 +633,8 @@ export async function writeDue(now = Date.now(), max = 4) {
     try {
       const moment = row.platform === "x" && row.slot === 4 ? await buildMoment(now).catch(() => null) : null;
       const one = async (template: PostTemplate): Promise<Built | BuildFail> =>
-        template === "take" ? buildTake(row, snap, forecasts, recent)
-        : template === "list" ? await buildList(row, snap, forecasts, recent, now)
+        template === "take" ? buildTake(row, snap, forecasts, recent, sense)
+        : template === "list" ? await buildList(row, snap, forecasts, recent, now, sense)
         : template === "trade" ? buildTrade(row, snap, forecasts, recent, now, picks, packageValue)
         : template === "fleece-or-fair" ? buildFleece(row, snap, forecasts, recent, now, picks, await episode(template))
         : template === "blind-rank" ? buildBlindRank(row, snap, recent)

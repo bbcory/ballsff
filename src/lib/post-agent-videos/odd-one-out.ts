@@ -53,7 +53,7 @@ export function build(input: BuildInput): BuildResult {
       const school = shuffle([...by.entries()].filter(([, ps]) => ps.filter((p) => !used.has(p.id)).length >= 3), rand)[0];
       if (!school) return null;
       const odd = avail(known.filter((p) => b[p.id]?.college && b[p.id]!.college !== school[0]))[0];
-      return odd ? make("college", "3 played college ball together. Who didn't?", avail(school[1]), odd, (p) => b[p.id]!.college, `${lastN(odd.name)}: ${b[odd.id]!.college}`) : null;
+      return odd ? make("college", "3 went to the same college. Who didn't?", avail(school[1]), odd, (p) => b[p.id]!.college, `${lastN(odd.name)}: ${b[odd.id]!.college}`) : null;
     },
     () => {
       const prof = intel.profile;
