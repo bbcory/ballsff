@@ -46,9 +46,20 @@ function renderVideo(post, out) {
   if (!existsSync(out) || statSync(out).size < 100_000) throw new Error("The video came out empty.");
 }
 
+// Auth: the job token if one is set, otherwise GitHub's own signed token for this run (no stored secret needed;
+// the app accepts it only from post-render.yml on main). GitHub's tokens last a few minutes, so get a fresh one
+// for every call.
+const canOidc = () => Boolean(process.env.ACTIONS_ID_TOKEN_REQUEST_URL && process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN);
+async function authHeaders() {
+  if (process.env.HQ_JOB_TOKEN) return { "x-job-token": process.env.HQ_JOB_TOKEN };
+  const res = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=bbsports-post-render`, { headers: { Authorization: `bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` } });
+  if (!res.ok) throw new Error(`GitHub token ${res.status}`);
+  return { Authorization: `Bearer ${(await res.json()).value}` };
+}
+
 async function call(body) {
   const res = await fetch(`${process.env.HQ_URL}/api/public/hooks/post-render`, {
-    method: "POST", headers: { "Content-Type": "application/json", "x-job-token": process.env.HQ_JOB_TOKEN }, body: JSON.stringify(body),
+    method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: JSON.stringify(body),
   });
   const text = await res.text();
   if (!res.ok) throw new Error(`App answered ${res.status}: ${text.slice(0, 200)}`);
@@ -68,7 +79,7 @@ async function main() {
     console.log(`rendered ${out}`);
     return;
   }
-  if (!process.env.HQ_URL || !process.env.HQ_JOB_TOKEN) { console.log("HQ_URL / HQ_JOB_TOKEN not set; nothing to do."); return; }
+  if (!process.env.HQ_URL || !(process.env.HQ_JOB_TOKEN || canOidc())) { console.log("No HQ_URL, or no job token and no GitHub token; nothing to do."); return; }
   const { jobs = [] } = await call({ action: "claim", limit: Number(process.env.RENDER_LIMIT || 4) });
   console.log(`${jobs.length} post(s) to render`);
   let failed = 0;

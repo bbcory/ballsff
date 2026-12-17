@@ -1,6 +1,7 @@
 # Post Agent render job: turns written posts into images (X) and videos (TikTok) and uploads them.
 # Every 3 hours (posts are written up to a day ahead), plus a manual "Run workflow" button.
-# Needs the repository secrets HQ_URL and HQ_JOB_TOKEN (already used by the Agent HQ reports).
+# Signs in to the app with GitHub's own signed token for this workflow (id-token: write below), so it needs no
+# stored secret. HQ_URL / HQ_JOB_TOKEN secrets still work if they're ever added (they take priority).
 # A run with nothing waiting stops after one quick check, so it costs about a minute.
 name: Post render
 on:
@@ -10,19 +11,28 @@ on:
 concurrency:
   group: post-render
   cancel-in-progress: false
+permissions:
+  contents: read
+  id-token: write
 jobs:
   render:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      HQ_URL: ${{ secrets.HQ_URL }}
+      HQ_URL: ${{ secrets.HQ_URL || 'https://bbsports.app' }}
       HQ_JOB_TOKEN: ${{ secrets.HQ_JOB_TOKEN }}
     steps:
       - name: Anything to render?
         id: peek
         run: |
-          if [ -z "$HQ_URL" ] || [ -z "$HQ_JOB_TOKEN" ]; then echo "HQ_URL / HQ_JOB_TOKEN not set"; echo "n=0" >> "$GITHUB_OUTPUT"; exit 0; fi
-          N=$(curl -sS -m 30 -X POST "$HQ_URL/api/public/hooks/post-render" -H "Content-Type: application/json" -H "x-job-token: $HQ_JOB_TOKEN" -d '{"action":"peek"}' | python3 -c "import json,sys; print(json.load(sys.stdin).get('waiting',0))" || echo 0)
+          if [ -n "$HQ_JOB_TOKEN" ]; then AUTH="x-job-token: $HQ_JOB_TOKEN"
+          else
+            T=$(curl -sS -m 30 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=bbsports-post-render" | python3 -c "import json,sys; print(json.load(sys.stdin)['value'])")
+            AUTH="Authorization: Bearer $T"
+          fi
+          R=$(curl -sS -m 30 -X POST "$HQ_URL/api/public/hooks/post-render" -H "Content-Type: application/json" -H "$AUTH" -d '{"action":"peek"}')
+          echo "app said: $(echo "$R" | head -c 200)"
+          N=$(echo "$R" | python3 -c "import json,sys; print(json.load(sys.stdin).get('waiting',0))" || echo 0)
           echo "waiting: $N"; echo "n=$N" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.peek.outputs.n != '0'

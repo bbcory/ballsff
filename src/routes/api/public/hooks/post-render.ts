@@ -6,7 +6,8 @@ import { z } from "zod";
  * { action: "peek" }                    → how many posts are waiting (the job exits early on 0)
  * { action: "claim", limit }            → ready posts + one-time upload links
  * { action: "done", id, ok, path, error } → the render's result
- * Called with the job token (GitHub secret HQ_JOB_TOKEN), like every other hook.
+ * Called with the job token (GitHub secret HQ_JOB_TOKEN) like every other hook, or with GitHub's own signed
+ * OIDC token for exactly this workflow on main (github-oidc.ts), so the job needs no stored secret.
  */
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("peek") }),
@@ -18,8 +19,14 @@ export const Route = createFileRoute("/api/public/hooks/post-render")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { requireJobToken } = await import("@/lib/job-guard.server");
-        const denied = await requireJobToken(request);
+        let denied: Response | null;
+        if (request.headers.get("x-job-token")) {
+          const { requireJobToken } = await import("@/lib/job-guard.server");
+          denied = await requireJobToken(request);
+        } else {
+          const [{ requireGithubOidc }, { POST_RENDER_RULE }] = await Promise.all([import("@/lib/github-oidc.server"), import("@/lib/github-oidc")]);
+          denied = await requireGithubOidc(request, POST_RENDER_RULE);
+        }
         if (denied) return denied;
         const parsed = Body.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return new Response(JSON.stringify({ ok: false, error: "bad request" }), { status: 400, headers: { "Content-Type": "application/json" } });
