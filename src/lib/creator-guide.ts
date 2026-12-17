@@ -19,7 +19,7 @@ const PAGES: GuidePage[] = [
     "Players are picked automatically about a day before each post: no injured, bye-week or already-kicked-off players, nobody who appeared in the last three days.",
     "My jobs shows only the posts assigned to you. You get a push when you're given a job and 20 minutes before it's due.",
     "Open editor shows the post in the normal builder. Change players, takes or the look, then Submit for approval.",
-    "After Cory approves a TikTok post, save the slides, post them on TikTok with the caption, and tap Mark posted. X posts publish themselves once approved.",
+    "After an admin approves a TikTok post, save the slides, post them on TikTok with the caption, and tap Mark posted. X posts publish themselves once approved.",
     "Why these times explains the research behind every slot.",
   ] },
   { title: "Rankings Desk", lead: "Build your own NFL rankings. Your boards are private until you submit them.", tab: "rankings", points: [
@@ -27,9 +27,9 @@ const PAGES: GuidePage[] = [
     "Use BB baseline to start from the app’s rankings instead of a blank list.",
     "Drag players to reorder, or type a number to move a player straight to a spot. Add tiers and notes per player.",
     "Changes save automatically. Save draft saves right away.",
-    "Submit sends the board to Cory. Nothing goes app-wide until he approves it.",
+    "Submit sends the board for review. Nothing goes app-wide until it's approved.",
   ] },
-  { title: "After you submit", lead: "Cory reviews every board before it goes public.", tab: "rankings", points: [
+  { title: "After you submit", lead: "Every board is reviewed before it goes public.", tab: "rankings", points: [
     "Approved: your board counts toward the consensus ranking shown in the Lab and league rankings.",
     "Changes requested: read the editor’s note, fix the board and submit again.",
     "Rejected or unpublished boards stop counting toward the consensus.",

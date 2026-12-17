@@ -48,7 +48,7 @@ export const replyToFeedback = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     const { notify } = await import("./notify.server");
     await notify([row.user_id], "league_announcements", {
-      title: "Cory replied to your feedback",
+      title: "BB Sports replied to your feedback",
       body: data.reply.slice(0, 220),
       path: "/feedback",
     }).catch(() => null);
@@ -132,7 +132,7 @@ export const closeSupportRequest = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** The signed-in person's recent feedback with Cory's replies (never the private admin notes). */
+/** The signed-in person's recent feedback with the admin's replies (never the private admin notes). */
 export const myFeedback = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

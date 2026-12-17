@@ -245,7 +245,7 @@ function LoginPage() {
                 <Input
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="What your league sees, e.g. Cory R."
+                  placeholder="What your league sees, e.g. Jordan R."
                 />
               </Field>
             </>

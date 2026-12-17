@@ -64,7 +64,7 @@ export function CreatorEntry({ className, onWelcomeChange, showButton = true }: 
         <DialogTitle className="text-3xl leading-tight">You have Creator access.</DialogTitle>
         <DialogDescription className="text-base text-foreground">You can now use the Creator Center.</DialogDescription>
         <div className="border-y border-border py-4">
-          <p className="flex items-start gap-2 text-sm text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-dynasty" />Posts that go app-wide still need Cory’s approval.</p>
+          <p className="flex items-start gap-2 text-sm text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-dynasty" />Posts that go app-wide still need admin approval.</p>
         </div>
         <Button asChild className="h-11"><Link to="/admin/creator" onClick={dismiss}>Open Creator Center<ArrowUpRight className="h-4 w-4" /></Link></Button>
         <Button variant="ghost" onClick={dismiss}>Not now</Button>

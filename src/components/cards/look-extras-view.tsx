@@ -98,7 +98,7 @@ export function RoomMount({ set }: { set: number }) {
     set: s, shelf: LAB_SETS.map((x) => ({ ...x })), packReady: true, trades: 2, liveDrops: 1,
     showcase: [card("Ja'Marr Chase", "CIN", "#fb4f14", "1", "platinum"), card("Josh Allen", "BUF", "#00338d", "17", "gold"), card("Saquon Barkley", "PHI", "#004c54", "26", "silver")],
     moments: [{ spec: moment("Ja'Marr Chase", "The 70-yard walk-off", "historic"), live: true }, { spec: moment("Josh Allen", "Hurdle at the goal line", "signature"), live: false }, { spec: moment("Saquon Barkley", "The reverse hurdle", "highlight"), live: false }],
-    rankings: [{ rank: 1, name: "Cory", value: 18450 }, { rank: 2, name: "Jake", value: 12030 }, { rank: 3, name: "Marcus", value: 9940 }, { rank: 4, name: "Tyler", value: 7710 }, { rank: 5, name: "Devin", value: 5120 }],
+    rankings: [{ rank: 1, name: "Jordan", value: 18450 }, { rank: 2, name: "Jake", value: 12030 }, { rank: 3, name: "Marcus", value: 9940 }, { rank: 4, name: "Tyler", value: 7710 }, { rank: 5, name: "Devin", value: 5120 }],
     me: { name: profile?.display_name || profile?.username || "You", level: 12, points: 4520, streak: 6, rank: 1, binderValue: 18450, cards: 214 },
     teams: favoriteIdentities(profile?.favorite_teams, profile?.favorite_nfl_team).length ? favoriteIdentities(profile?.favorite_teams, profile?.favorite_nfl_team) : favoriteIdentities({ nba: "Thunder" }, "Bengals"),
     binder: { specs: Array.from({ length: 9 }, (_, i) => labSpec(set, i, "base")), owned: [true, true, false, true, true, true, false, true, true] },

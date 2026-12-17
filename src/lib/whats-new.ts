@@ -172,7 +172,7 @@ export const RECENT_HIGHLIGHTS: string[] = [
   "Top Performers graphics: in Creator Studio’s Graphics Desk, rank the week’s highest scorers with full cards and carousel slides; or open any game’s box score and share its top 3–5 players by PPR or BB Score — perfect for TNF and MNF | /admin/creator",
   "Creator Studio Graphics Desk: weekly booms/duds, waiver targets, trade radar, rankings and playoff posts with player intel, custom takes, BB Sports branding and square/story exports | /admin/creator",
   "Creator Studio: interactive presentations, clean view, replayable verdict reveals, player details and live chart controls across content, reviews and Intel | /admin/creator",
-  "Ask Cory: submit Start/Sit decisions, trades and your lineup for a BB Sports stream review | /ask",
+  "Ask BB Sports: submit Start/Sit decisions, trades and your lineup for a BB Sports stream review | /ask",
   "Try BB Sports before joining: public welcome, guest Start/Sit and trade checks, shareable results, and home-screen support | /explore",
   "Trade Block upgrade: Best fits for you, asking positions on every listing, New and interest tags, sorting, plus alerts when a player you target hits the block | /trades?tab=market",
   "Trade HQ: one home for every deal — 3- and 4-team trades, a Trade Finder that matches your depth with other teams' needs, and alerts for every team at every step | /trades",
