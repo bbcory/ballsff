@@ -234,12 +234,16 @@ caption: the X post, max 270 characters, lays out the deal and asks people if th
  * old "Big moment" posts used) from the last 20 hours, not posted in the last 3 days. It takes the
  * evening X slot; with no moment, the evening take runs.
  */
+const MOMENT_SPORTS = ["nfl", "nba", "nhl", "mlb"] as const;
+
 async function buildMoment(now: number): Promise<Built | null> {
   const conn = await db();
   const today = easternDay(now), yesterday = addDays(today, -1);
   const { data } = await conn.from("player_game_scores")
     .select("athlete_id, athlete_name, team_code, sport, bb_score, headline, stat_line, external_game_id, game_date")
     .eq("is_final", true).in("game_date", [yesterday, today]).gte("bb_score", 60)
+    // Only sports BB Sports has fantasy for (Dec 18, 2026: a Finnish soccer hat trick got picked).
+    .in("sport", [...MOMENT_SPORTS])
     .gte("updated_at", new Date(now - 20 * 3_600_000).toISOString()).order("bb_score", { ascending: false }).limit(60);
   const rows = (data ?? []) as Array<{ athlete_id: string; athlete_name: string; team_code: string; sport: string; bb_score: number; headline: string; stat_line: Record<string, number> | null; external_game_id: string }>;
   if (!rows.length) return null;
