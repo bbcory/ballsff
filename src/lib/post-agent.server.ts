@@ -301,7 +301,7 @@ caption: the TikTok caption, max 300 characters, asks viewers if they'd take it,
   return { fail: "No clean one-for-one trade cleared the bar today." };
 }
 
-function buildBlindRank(row: QueueRow, snap: Snapshot, recent: Set<string>): Built | BuildFail {
+function buildBlindRank(row: QueueRow, snap: Snapshot, recent: Set<string>, episode: number): Built | BuildFail {
   const pos = POS_ROTATION[daySeed(row.day) % POS_ROTATION.length]!;
   const pool = snap.pool.players.filter((p) => p.pos === pos && p.games >= 5 && p.ppg > 0).sort((a, b) => b.ppg - a.ppg).slice(0, pos === "QB" || pos === "TE" ? 18 : 36);
   if (pool.length < 10) return { fail: `Not enough ${pos}s with 5+ games for Blind Rank.` };
@@ -323,6 +323,7 @@ function buildBlindRank(row: QueueRow, snap: Snapshot, recent: Set<string>): Bui
     template: "blind-rank",
     facts,
     data: {
+      position: pos, season: snap.pool.season, episode, through: snap.intel.lastWeek ?? snap.pool.week - 1,
       players: Object.fromEntries(chosen.map((p) => [p.name, { team: p.team, img: badge(p), ppg: round1(p.ppg), pts: round1(p.ppg * p.games), gp: p.games, ok: true }])),
       order: chosen.map((p, i) => [p.name, slots[i], ""]),
     },
@@ -332,7 +333,7 @@ caption: the TikTok caption, max 300 characters, dares viewers to rank them blin
   };
 }
 
-function buildBracket(row: QueueRow, snap: Snapshot): Built | BuildFail {
+function buildBracket(row: QueueRow, snap: Snapshot, episode: number): Built | BuildFail {
   const pos = (["RB", "WR"] as const)[daySeed(row.day) % 2]!;
   const players = snap.pool.players.filter((p) => p.pos === pos && p.games >= 6 && healthy(p)).sort((a, b) => b.ppg - a.ppg).slice(0, 8);
   if (players.length < 8) return { fail: `Not enough ${pos}s with 6+ games for the bracket.` };
@@ -348,7 +349,7 @@ function buildBracket(row: QueueRow, snap: Snapshot): Built | BuildFail {
   return {
     template: "random-week-bracket",
     facts,
-    data: { players: players.map((p) => ({ name: p.name, team: p.team, ppg: round1(p.ppg), img: badge(p) })), log, champ },
+    data: { position: pos, season: snap.pool.season, episode, players: players.map((p) => ({ name: p.name, team: p.team, ppg: round1(p.ppg), img: badge(p) })), log, champ },
     ask: `This is a "Random Week Bracket" TikTok: the top 8 ${pos}s by PPG, and each matchup is decided by a random real week of this season (didn't play = 0). The results are in "games"; ${players[champ]!.name} won it.
 caption: the TikTok caption, max 300 characters, never names the champion or the final score (the bracket is the reveal), asks viewers to call the winner before the final, up to three hashtags at the end.`,
   };
@@ -637,8 +638,8 @@ export async function writeDue(now = Date.now(), max = 4) {
         : template === "list" ? await buildList(row, snap, forecasts, recent, now, sense)
         : template === "trade" ? buildTrade(row, snap, forecasts, recent, now, picks, packageValue)
         : template === "fleece-or-fair" ? buildFleece(row, snap, forecasts, recent, now, picks, await episode(template))
-        : template === "blind-rank" ? buildBlindRank(row, snap, recent)
-        : template === "random-week-bracket" ? buildBracket(row, snap)
+        : template === "blind-rank" ? buildBlindRank(row, snap, recent, await episode(template))
+        : template === "random-week-bracket" ? buildBracket(row, snap, await episode(template))
         : template === "guess-the-player" ? await buildGuess(row, snap, recent, await episode(template))
         : template === "perfect-season" ? await buildPerfect(row, await episode(template))
         : videoBuilder(template) ? await buildVideo(row, template, snap, recent, await extraFor(), await episode(template))

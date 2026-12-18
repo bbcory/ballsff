@@ -4,6 +4,10 @@ OUT = sys.argv[1]
 SPEC_PATH = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "example.json")
 SPEC_IN = json.load(open(SPEC_PATH))
 D = SPEC_IN["players"]
+# Position, season and episode come from the spec (Dec 18, 2026: a TE episode went out labelled "WRs").
+POS = str(SPEC_IN["position"]).upper()
+SEASON = str(SPEC_IN.get("season", ""))
+EPI = SPEC_IN.get("episode")
 import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "lib"))
 from teams import COL  # every NFL team (was the sample teams only)
@@ -23,7 +27,7 @@ def card(k, n):
     p = D[n]; c = COL[p["team"]]
     return (f'<div class="rc clip" id="rc{k}" data-start="{rev[k]:.3f}" data-duration="{PER - 0.05:.3f}" data-layout-allow-occlusion>'
             f'<div class="rch" style="border-color:{c}"><img src="{p["img"]}" alt=""></div>'
-            f'<div class="rcn">{html.escape(n)}</div><div class="rct">{p["team"]} · WR</div>'
+            f'<div class="rcn">{html.escape(n)}</div><div class="rct">{p["team"]} · {POS}</div>'
             f'<div class="say" id="say{k}">{html.escape(ORDER[k][2])}</div></div>')
 def placed(k, n, slot):
     p = D[n]; c = COL[p["team"]]
@@ -37,6 +41,12 @@ slots = "".join(f'<div class="slot" id="sl{i}"><div class="sn">{i}</div><div cla
 cards = "".join(card(k, o[0]) for k, o in enumerate(ORDER))
 pls = "".join(placed(k, o[0], o[1]) for k, o in enumerate(ORDER))
 score = sum(1 for n, s, _ in ORDER if TRUE[n] == s)
+# Both lines are built from this episode (they used to be fixed text from the sample: "JSN, THE #1 WR, STUCK AT #3").
+THROUGH = SPEC_IN.get("through")
+T3 = " ".join(x for x in [SEASON, "PPR", f"through Week {THROUGH}" if THROUGH else ""] if x)
+_top = truth[0]; _put = next(s for n, s, _ in ORDER if n == _top)
+_short = lambda n: n.replace(" III", "").replace(" II", "").replace(" Jr.", "").split(" ")[-1].upper()
+S2 = (f"{_short(_top)}, THE REAL #1 {POS}, NAILED AT #1" if _put == 1 else f"{_short(_top)}, THE REAL #1 {POS}, STUCK AT #{_put}")
 
 scene = f'''<template>
 <style>
@@ -85,15 +95,15 @@ scene = f'''<template>
 </style>
 <div id="root" data-composition-id="br" data-width="1080" data-height="1920">
   <div id="bg1" data-layout-allow-overflow></div><div id="bg2"></div>
-  <div id="hdr"><div id="eye"><span>BLIND RANK · 2026 WRs</span><span>BB SPORTS</span></div>
-    <div id="title">BLIND RANK <b>5 WRs</b></div>
+  <div id="hdr"><div id="eye"><span>BLIND RANK · {" · ".join(x for x in ([f"EP {EPI}"] if EPI else []) + ([SEASON] if SEASON else []))} {POS}s</span><span>BB SPORTS</span></div>
+    <div id="title">BLIND RANK <b>5 {POS}s</b></div>
     <div id="rules">Place each before seeing the next. No moving.</div></div>
-  <div id="hook" class="clip" data-start="0" data-duration="{T0:.3f}"><div id="hq">{"".join('<div class="q">?</div>' for _ in range(5))}</div><div id="hl">5 WRs. ONE SHOT. NO TAKE-BACKS.</div></div>
+  <div id="hook" class="clip" data-start="0" data-duration="{T0:.3f}"><div id="hq">{"".join('<div class="q">?</div>' for _ in range(5))}</div><div id="hl">5 {POS}s. ONE SHOT. NO TAKE-BACKS.</div></div>
   {slots}
   {cards}
   {pls}
-  <div id="truth" class="clip" data-start="{T_TRUTH:.3f}" data-duration="{T_SCORE - T_TRUTH:.3f}"><div id="t1">THE REAL ORDER</div><div id="t2">BY POINTS PER GAME</div><div id="t3">2026 PPR through Week 14</div></div>
-  <div id="scorebox" class="clip" data-start="{T_SCORE:.3f}" data-duration="{TOTAL - T_SCORE:.3f}"><div id="s1">{score}/5</div><div id="s2">JSN, THE #1 WR, STUCK AT #3</div><div id="s3">How would you rank them? Comment 1-5.</div></div>
+  <div id="truth" class="clip" data-start="{T_TRUTH:.3f}" data-duration="{T_SCORE - T_TRUTH:.3f}"><div id="t1">THE REAL ORDER</div><div id="t2">BY POINTS PER GAME</div><div id="t3">{T3}</div></div>
+  <div id="scorebox" class="clip" data-start="{T_SCORE:.3f}" data-duration="{TOTAL - T_SCORE:.3f}"><div id="s1">{score}/5</div><div id="s2">{S2}</div><div id="s3">How would you rank them? Comment 1-5.</div></div>
   <div id="redflash"></div><div id="flash"></div>
 </div>
 <script>

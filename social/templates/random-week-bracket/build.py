@@ -5,6 +5,10 @@ SPEC_PATH = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(o
 SPEC_IN = json.load(open(SPEC_PATH))
 D = SPEC_IN
 P = D["players"]; LOG = D["log"]
+# Position, season and episode come from the spec (Dec 18, 2026: never print a fixed position or year).
+POS = str(D["position"]).upper()
+SEASON = str(D.get("season", ""))
+EPI = D.get("episode")
 import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "lib"))
 from teams import COL  # every NFL team (was the sample teams only)
@@ -23,6 +27,9 @@ TOTAL = T_CHAMP + 5.0
 r2y = [(y1[0] + y1[7]) / 2, (y1[3] + y1[4]) / 2, (y1[1] + y1[6]) / 2, (y1[2] + y1[5]) / 2]
 r3y = [(r2y[0] + r2y[1]) / 2, (r2y[2] + r2y[3]) / 2]
 winners = [m[5] for m in LOG]
+# The champion's line is built from the final itself (it used to be a fixed sentence about a bye week).
+_fa, _fb, _fw, _fpa, _fpb, _fwin = LOG[-1]
+FINAL_LINE = f"Won the final with Week {_fw}: {max(_fpa, _fpb):g} to {min(_fpa, _fpb):g}."
 r2 = winners[:4]; r3 = winners[4:6]; champ = winners[6]
 
 def ent(id_, x, y, w, pi, seed=True):
@@ -99,13 +106,13 @@ scene = f'''<template>
 </style>
 <div id="root" data-composition-id="bk" data-width="1080" data-height="1920">
   <div id="bg1" data-layout-allow-overflow></div>
-  <div id="hdr"><div id="eye"><span>2026 RBs · EPISODE 1</span><span>BB SPORTS</span></div><div id="title">RANDOM WEEK <b>BRACKET</b></div></div>
+  <div id="hdr"><div id="eye"><span>{" · ".join(x for x in [f"{SEASON} {POS}s".strip()] + ([f"EPISODE {EPI}"] if EPI else []))}</span><span>BB SPORTS</span></div><div id="title">RANDOM WEEK <b>BRACKET</b></div></div>
   {svg}
   {col1}{col2}{col3}
   <div id="intro" class="clip" data-start="0" data-duration="{T0:.3f}" style="position:absolute; left:120px; top:452px; width:660px; height:196px; border-radius:20px; background:#131317; border:3px solid rgba(212,175,55,.75); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;">
     <div style="font-family:'League Gothic', sans-serif; font-size:64px; line-height:1">WE SPIN A WEEK.</div><div style="font-size:28px; font-weight:800; color:rgba(255,255,255,.75); margin-top:6px">Higher score that week moves on. Byes = 0.</div></div>
   {"".join(duels)}
-  <div id="champ" class="clip" data-start="{T_CHAMP:.3f}" data-duration="{TOTAL - T_CHAMP:.3f}"><div id="chh"><img src="{ch['img']}" alt=""></div><div id="cht"><div id="ch1">CHAMPION · #{champ + 1} SEED</div><div id="ch2">{html.escape(ch['name'].upper())}</div><div id="ch3">The #1 seed went out on a bye week.</div><div id="ch4">Your champ? Comment. Next: WRs.</div></div></div>
+  <div id="champ" class="clip" data-start="{T_CHAMP:.3f}" data-duration="{TOTAL - T_CHAMP:.3f}"><div id="chh"><img src="{ch['img']}" alt=""></div><div id="cht"><div id="ch1">CHAMPION · #{champ + 1} SEED</div><div id="ch2">{html.escape(ch['name'].upper())}</div><div id="ch3">{FINAL_LINE}</div><div id="ch4">Your champ? Comment below.</div></div></div>
   <div id="flash"></div>
 </div>
 <script>
