@@ -6,11 +6,13 @@ import { QuietLineupSwitch } from "@/components/admin/quiet-lineup-switch";
 import { PffSwitch } from "@/components/admin/pff-switch";
 import { PointsAdjuster } from "@/components/admin/points-adjuster";
 import { useState, type ReactNode } from "react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { ClaimsPanel } from "@/components/admin/claims-panel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useActiveLeague } from "@/lib/active-league";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Archive, ChevronDown, ChevronRight, ChevronUp, HeartPulse, ListOrdered, Pencil, Shield, ShieldAlert, Gauge, Sigma, Users } from "lucide-react";
+import { Archive, ChevronDown, ChevronRight, ChevronUp, HeartPulse, ListChecks, ListOrdered, Pencil, Shield, ShieldAlert, Gauge, Sigma, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
@@ -115,6 +117,7 @@ export const Route = createFileRoute("/_league/admin")({
 });
 
 function AdminPage() {
+  const [claimsOpen, setClaimsOpen] = useState(false);
   const { ready, isSiteAdmin } = useAuth();
   const [editMode, setEditMode] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -157,6 +160,21 @@ function AdminPage() {
         </span>
         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
       </Link>
+      <button type="button" onClick={() => setClaimsOpen(true)} className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-2">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-primary"><ListChecks className="h-5 w-5" aria-hidden /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-extrabold">Waiver claims</span>
+          <span className="block text-xs text-muted-foreground">Every claim waiting to process in every league, with bids and drops.</span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      </button>
+      <Sheet open={claimsOpen} onOpenChange={setClaimsOpen}>
+        <SheetContent side="bottom" className="h-[92dvh] overflow-y-auto rounded-t-2xl pb-[calc(var(--safe-bottom,0px)+1rem)]">
+          <SheetHeader><SheetTitle>Waiver claims</SheetTitle></SheetHeader>
+          <p className="mb-3 mt-1 text-xs text-muted-foreground">Every claim waiting to process, in every league, with bids. Refreshes every 30 seconds.</p>
+          {claimsOpen ? <ClaimsPanel /> : null}
+        </SheetContent>
+      </Sheet>
       <OverviewPanel />
       <p className="pt-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Tools</p>
       <nav className="sticky top-0 z-10 -mx-1 flex gap-1.5 overflow-x-auto bg-background/95 px-1 py-1.5 backdrop-blur [scrollbar-width:none]">

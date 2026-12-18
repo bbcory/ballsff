@@ -8,6 +8,7 @@ import {
   ArrowLeftRight,
   Check,
   ChevronDown,
+  Lock,
   Plus,
   RotateCcw,
   Search,
@@ -715,7 +716,7 @@ function RosterSelector({
               </SelectTrigger>
               <SelectContent>
                 {hub.teams
-                  .filter((team) => team.id !== otherTeamId)
+                  .filter((team) => team.id !== otherTeamId && (hub.tradeable == null || hub.tradeable.includes(team.id)))
                   .map((team) => (
                     <SelectItem key={team.id} value={team.id}>
                       {team.name}
@@ -1009,13 +1010,43 @@ export function OfferBuilder({
   setDraft: (next: OfferDraft | ((prev: OfferDraft) => OfferDraft)) => void;
   onSent: () => void;
 }) {
+  // After the deadline only some teams can trade (eliminated-team trading): the builder only offers those,
+  // and a team that can't trade gets a lock instead of a builder (Dec 18, 2026, Cory).
+  const allowed = hub?.tradeable ?? null;
+  const canPick = (id: string) => id !== myTeamId && (allowed === null || allowed.includes(id));
+  const iCanTrade = allowed === null || allowed.includes(myTeamId);
   useEffect(() => {
-    if (!draft.otherTeam && hub?.teams.length) {
-      const opponent = hub.teams.find((team) => team.id !== myTeamId);
-      if (opponent) setDraft((d) => ({ ...d, otherTeam: opponent.id }));
+    if (!hub?.teams.length || !iCanTrade) return;
+    if (!draft.otherTeam || !canPick(draft.otherTeam)) {
+      const opponent = hub.teams.find((team) => canPick(team.id));
+      if (opponent && opponent.id !== draft.otherTeam) setDraft((d) => ({ ...d, otherTeam: opponent.id, receive: [], receivePicks: [] }));
     }
-  }, [draft, hub?.teams, myTeamId, setDraft]);
-  if (!hub || !draft.otherTeam)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.otherTeam, hub?.teams, hub?.tradeable, myTeamId, setDraft, iCanTrade]);
+  if (hub && !iCanTrade) {
+    const others = (allowed ?? []).filter((id) => id !== myTeamId).length;
+    return (
+      <div className="rounded-lg border border-border bg-surface-1 px-4 py-8 text-center">
+        <Lock className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden />
+        <p className="mt-2 text-sm font-bold">Trades are locked for your team</p>
+        <p className="mx-auto mt-1 max-w-xs text-xs text-muted-foreground">
+          {allowed && allowed.length
+            ? `The deadline has passed. Only teams whose season is over can trade, with each other (${others} team${others === 1 ? "" : "s"} right now). If you're knocked out, this opens for you.`
+            : "The trade deadline has passed."}
+        </p>
+      </div>
+    );
+  }
+  if (hub && iCanTrade && allowed !== null && !hub.teams.some((t) => canPick(t.id))) {
+    return (
+      <div className="rounded-lg border border-border bg-surface-1 px-4 py-8 text-center">
+        <Lock className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden />
+        <p className="mt-2 text-sm font-bold">No one to trade with yet</p>
+        <p className="mx-auto mt-1 max-w-xs text-xs text-muted-foreground">You can trade with teams whose season is over. None besides you right now; more open up as teams get knocked out.</p>
+      </div>
+    );
+  }
+  if (!hub || !draft.otherTeam || !canPick(draft.otherTeam))
     return (
       <p className="rounded-lg border border-border bg-surface-1 px-4 py-10 text-center text-sm text-muted-foreground">
         Loading the trade builder…

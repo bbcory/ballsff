@@ -318,19 +318,29 @@ export async function markFinaleSeen(userId: string, leagueId: string, season: n
  * week is past it) and the team either isn't in the championship field or lost a finished bracket game.
  * Same rules as the playoff screens (playoff-mode playoffSituation).
  */
-export async function teamIsOut(leagueId: string, teamId: string): Promise<boolean> {
+/** Which of these teams are out (missed the field, or lost a finished bracket game): one bracket read for all. */
+export async function teamsOut(leagueId: string, teamIds: string[]): Promise<Set<string>> {
   const [{ currentWeek, leagueWeeks }, playoffs, { buildBracketView, playoffSituation }] = await Promise.all([
     import("./lineup.server"), import("./playoffs.server"), import("./playoff-mode"),
   ]);
   const [{ week: nowWeek }, regular] = await Promise.all([currentWeek(), leagueWeeks(leagueId)]);
-  if (nowWeek <= regular) return false;
+  const none = new Set<string>();
+  if (nowWeek <= regular || !teamIds.length) return none;
   const po = await playoffs.getPlayoffs(leagueId);
   const seedsIn = po.seeds.map((x) => ({ teamId: x.teamId, seed: x.seed, bracket: x.bracket }));
-  if (!seedsIn.some((x) => x.bracket === "championship")) return false;
+  if (!seedsIn.some((x) => x.bracket === "championship")) return none;
   const view = buildBracketView({
     seeds: seedsIn, weeks: po.playoffWeeks, nowWeek,
     games: po.games.map((g) => ({ week: g.week, round: g.round, final: g.final, home: { id: g.home.id, seed: g.home.seed, points: g.home.points }, away: { id: g.away.id, seed: g.away.seed, points: g.away.points } })),
   });
-  const sit = playoffSituation(view, { myTeamId: teamId, nowWeek, regularWeeks: regular, seeds: seedsIn });
-  return sit.myStatus === "missed" || sit.myStatus === "eliminated";
+  const out = new Set<string>();
+  for (const teamId of new Set(teamIds)) {
+    const sit = playoffSituation(view, { myTeamId: teamId, nowWeek, regularWeeks: regular, seeds: seedsIn });
+    if (sit.myStatus === "missed" || sit.myStatus === "eliminated") out.add(teamId);
+  }
+  return out;
+}
+
+export async function teamIsOut(leagueId: string, teamId: string): Promise<boolean> {
+  return (await teamsOut(leagueId, [teamId])).has(teamId);
 }

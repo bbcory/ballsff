@@ -612,12 +612,27 @@ async function assertTradesOpen(leagueId: string, teamIds: string[]) {
   const w = await tradeWindow(leagueId);
   if (w.open) return;
   if (w.eliminatedOpen && teamIds.length > 0) {
-    const { teamIsOut } = await import("./season-finale.server");
-    const out = await Promise.all([...new Set(teamIds)].map((t) => teamIsOut(leagueId, t).catch(() => false)));
-    if (out.every(Boolean)) return;
+    const { teamsOut } = await import("./season-finale.server");
+    const ids = [...new Set(teamIds)];
+    const out = await teamsOut(leagueId, ids).catch(() => new Set<string>());
+    if (ids.every((t) => out.has(t))) return;
     throw new Error(`The trade deadline passed in Week ${w.deadlineWeek}. Only teams whose season is over can still trade, and only with each other.`);
   }
   throw new Error(`The trade deadline passed in Week ${w.deadlineWeek}.`);
+}
+
+/**
+ * Who can be in a trade right now: null = every team (deadline open), [] = nobody, otherwise only these
+ * teams, with each other (after the deadline, teams that are out when the league allows it). The trade
+ * builder locks to this list (Dec 18, 2026, Cory: you shouldn't even be able to pick a team you can't trade with).
+ */
+export async function tradeableTeams(leagueId: string, teamIds: string[]): Promise<string[] | null> {
+  const w = await tradeWindow(leagueId);
+  if (w.open) return null;
+  if (!w.eliminatedOpen) return [];
+  const { teamsOut } = await import("./season-finale.server");
+  const out = await teamsOut(leagueId, teamIds).catch(() => new Set<string>());
+  return teamIds.filter((t) => out.has(t));
 }
 
 /** Can this team trade right now (deadline open, or it's out and the league lets eliminated teams trade)? */

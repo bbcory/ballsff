@@ -183,12 +183,15 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
   const waitingIds = new Set((myParties ?? []).map((p) => p.trade_id));
   const offersForMe = (tradesRes.data ?? []).filter((t) => t.status === "pending" && waitingIds.has(t.id)).length;
 
+  const tradeable = await (await import("./transactions.server")).tradeableTeams(leagueId, teams.map((t) => t.id)).catch(() => null);
+
   return {
     sport: league.sport,
     myTeamId,
     isCommish,
     dynasty: league.dynasty,
     teams,
+    tradeable,
     players: hubPlayers,
     picks,
     wants,
