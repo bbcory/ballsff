@@ -55,10 +55,13 @@ type Cell = { key: number; name: string; none: true } | { key: number; id: strin
 function finish(input: BuildInput, mode: Mode, pos: string, cells: Cell[], real: Array<{ c: Cell; i: number }>): BuildResult {
   const useNba = pos === "NBA";
   const unit = useNba ? "FPG" : "PPG";
-  const fresh = real.filter((x) => !input.recent.has((x.c as { id: string }).id));
-  if (fresh.length < 2) return { fail: "The best and worst picks were all used in the last three days." };
-  const byVal = [...fresh].sort((a, b) => (b.c as { val: number }).val - (a.c as { val: number }).val);
+  // Best and worst are the real best and worst on the grid. Picking them from "fresh" players only
+  // (Dec 18, 2026) called Kenneth Walker (22.6) the best draw while Chuba Hubbard (23.3) sat on the grid.
+  if (real.length < 2) return { fail: "Too few players on the grid." };
+  const byVal = [...real].sort((a, b) => (b.c as { val: number }).val - (a.c as { val: number }).val);
   const best = byVal[0]!, worst = byVal[byVal.length - 1]!;
+  const isRecent = (x: { c: Cell }) => input.recent.has((x.c as { id: string }).id);
+  if (isRecent(best) && isRecent(worst)) return { fail: "The best and worst picks were both used in the last three days." };
   const bc = best.c as { key: number; name: string; stat: string; val: number; id: string };
   const wc = worst.c as { key: number; name: string; stat: string; val: number; id: string };
   const lead = (k: number) => (mode === "birthday" ? `BORN ON THE ${ordinal(k).toUpperCase()}?` : mode === "month" ? `BORN IN MONTH ${k}?` : `PHONE ENDS IN ${k}?`);

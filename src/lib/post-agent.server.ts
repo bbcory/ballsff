@@ -169,7 +169,7 @@ async function buildList(row: QueueRow, snap: Snapshot, forecasts: Forecast[], r
   const topic = LIST_TOPIC[new Date(`${row.day}T12:00:00Z`).getUTCDay()]!;
   const kind = row.kind as import("@/components/creator/graphic-model").GraphicTemplate;
   const recap = kind === "booms";
-  const ctx = { now, recent, week: recap ? snap.intel.lastWeek ?? snap.pool.week : snap.pool.week, format: "portrait" };
+  const ctx = { now, recent, week: recap ? doneWeek(snap) : snap.pool.week, format: "portrait" };
   const slate = picks.pickSlate(kind, snap.pool.players, snap.intel, ctx, forecasts);
   const byId = new Map(snap.pool.players.map((p) => [p.id, p]));
   // Start/sit, smash and buy-low lists are about startable players; waiver and sneaky lists are allowed deeper,
@@ -228,6 +228,9 @@ caption: the X post, max 270 characters, lays out the deal and asks people if th
   }
   return { fail: "No trade cleared the bar today." };
 }
+
+/** The last finished NFL week. intel.lastWeek counts a week once its Thursday game is in. */
+const doneWeek = (snap: Snapshot) => Math.min(snap.intel.lastWeek ?? snap.pool.week - 1, snap.pool.week - 1);
 
 /**
  * Big moment: a huge individual night in any sport (app-post-builders bigMoment rules, the same ones the
@@ -327,7 +330,7 @@ function buildBlindRank(row: QueueRow, snap: Snapshot, recent: Set<string>, epis
     template: "blind-rank",
     facts,
     data: {
-      position: pos, season: snap.pool.season, episode, through: snap.intel.lastWeek ?? snap.pool.week - 1,
+      position: pos, season: snap.pool.season, episode, through: doneWeek(snap),
       players: Object.fromEntries(chosen.map((p) => [p.name, { team: p.team, img: badge(p), ppg: round1(p.ppg), pts: round1(p.ppg * p.games), gp: p.games, ok: true }])),
       order: chosen.map((p, i) => [p.name, slots[i], ""]),
     },
@@ -341,7 +344,7 @@ function buildBracket(row: QueueRow, snap: Snapshot, episode: number): Built | B
   const pos = (["RB", "WR"] as const)[daySeed(row.day) % 2]!;
   const players = snap.pool.players.filter((p) => p.pos === pos && p.games >= 6 && healthy(p)).sort((a, b) => b.ppg - a.ppg).slice(0, 8);
   if (players.length < 8) return { fail: `Not enough ${pos}s with 6+ games for the bracket.` };
-  const last = snap.intel.lastWeek ?? snap.pool.week - 1;
+  const last = doneWeek(snap);
   const playedWeeks = Array.from({ length: Math.max(0, last) }, (_, i) => i + 1);
   if (playedWeeks.length < 4) return { fail: "Too few weeks played for a random-week bracket." };
   const { log, champ } = playBracket(players.map((p) => weekPoints(snap.intel, p.id)), playedWeeks, seeded(daySeed(row.day, 9)));
@@ -466,7 +469,7 @@ async function videoExtra(snap: Snapshot, needPlays: boolean): Promise<VideoExtr
 
 /** Last week's touches for that week's top 10 non-QB scorers (game_plays, matched by ESPN athlete id). */
 async function replayPlays(snap: Snapshot): Promise<NonNullable<VideoExtra["plays"]>> {
-  const W = snap.intel.lastWeek ?? snap.pool.week - 1;
+  const W = doneWeek(snap);
   const top = snap.pool.players
     .filter((p) => ["RB", "WR", "TE"].includes(p.pos) && p.espnId)
     .map((p) => ({ p, pts: weekPoints(snap.intel, p.id).get(W) ?? 0 }))

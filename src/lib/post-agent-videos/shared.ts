@@ -64,7 +64,9 @@ export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 export const mean = (xs: number[]) => (xs.length ? sum(xs) / xs.length : 0);
 
 /** The latest week with stats in the snapshot. */
-export const lastWeek = (pool: LabPool, intel: LabIntel) => intel.lastWeek ?? pool.week - 1;
+// The last FINISHED week. intel.lastWeek counts a week as soon as its Thursday game is in
+// (Dec 18, 2026: "through Week 15" after one game of Week 15), so cap it at the week before this one.
+export const lastWeek = (pool: LabPool, intel: LabIntel) => Math.min(intel.lastWeek ?? pool.week - 1, pool.week - 1);
 
 /** Episode-data picture for a player: the jersey when the number is known, else the team badge (render job draws both). */
 export function art(p: { id?: string; team: string; name: string }, extra?: VideoExtra) {

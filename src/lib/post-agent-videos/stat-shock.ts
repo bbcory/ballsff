@@ -5,7 +5,8 @@
  */
 import type { LabPlayer } from "@/lib/lab";
 import type { BuildInput, BuildResult } from "./shared";
-import { eyebrow, pick, round1, seeded, SKILL, sum, teamName, weeks } from "./shared";
+import { eyebrow, lastWeek, pick, round1, seeded, SKILL, sum, teamName, weeks } from "./shared";
+import { STARTER_PPG } from "../post-agent-sense";
 
 export const id = "stat-shock";
 export const offseason = false;
@@ -17,8 +18,10 @@ export function build(input: BuildInput): BuildResult {
   const { pool, intel, recent, extra } = input;
   const rand = seeded(input.seed);
   const skill = pool.players.filter((p) => (SKILL as readonly string[]).includes(p.pos));
+  const lw = lastWeek(pool, intel);
+  const done = (id: string) => weeks(intel, id).filter((w) => w.w <= lw);
   const pts = new Map<string, number>();
-  for (const p of skill) pts.set(p.id, round1(sum(weeks(intel, p.id).map((w) => w.ppr))));
+  for (const p of skill) pts.set(p.id, round1(sum(done(p.id).map((w) => w.ppr))));
   const jersey = (p: LabPlayer) => {
     const n = (extra?.jerseys?.[p.id] ?? "").replace(/\D/g, "");
     return n ? { number: Number(n) } : {};
@@ -26,12 +29,11 @@ export function build(input: BuildInput): BuildResult {
   const pBar = (p: LabPlayer, value: number, hero = false): Bar => ({ label: p.name, team: p.team, value, hero, player: true, name: p.name, ...jersey(p) });
   // Season totals by the team each game was played for (never borrow pre-trade games).
   const room = new Map<string, { total: number; n: Set<string> }>();
-  for (const p of skill) for (const w of weeks(intel, p.id)) {
+  for (const p of skill) for (const w of done(p.id)) {
     const key = `${(w.team ?? p.team).toUpperCase()}:${p.pos}`;
     const r = room.get(key) ?? { total: 0, n: new Set<string>() };
     r.total += w.ppr; r.n.add(p.id); room.set(key, r);
   }
-  const lw = intel.lastWeek ?? pool.week - 1;
   const cands: Cand[] = [];
 
   // 1. One player vs whole position rooms on other teams.
@@ -67,9 +69,11 @@ export function build(input: BuildInput): BuildResult {
   }
   // 3. Last 3 games beat the first N.
   for (const p of skill) {
-    const w = weeks(intel, p.id);
+    const w = done(p.id);
     if (w.length < 9) continue;
     const l3 = round1(sum(w.slice(-3).map((x) => x.ppr)));
+    // A hot streak has to be a real one: starter-level points a game (Dec 18, 2026: 6.1 points in 3 games got posted).
+    if (l3 / 3 < (STARTER_PPG[p.pos] ?? 11)) continue;
     const first = w.slice(0, w.length - 3);
     const f = round1(sum(first.map((x) => x.ppr)));
     if (l3 > f && f > 0) cands.push({
