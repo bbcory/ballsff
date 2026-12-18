@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-17 — Nightly check: 12-17 changes not logged below
+
+- Post render sign-in (`9c9fe2e`): the GitHub render job no longer needs stored HQ secrets. It signs in with GitHub's own signed token, and the app (`github-oidc.ts`, `github-oidc.server.ts`) accepts it only from `post-render.yml` on `main` in this repo (checked by repo and owner ID, signature checked against GitHub's keys). The job token still works if it's ever added. Upload links now overwrite (`e259b6b`), so a post that was reset and rewritten can reuse its file name.
+- Post Agent fantasy sense (`1421b07`, `ea2ded4`, `2681604`, `e9071c1`): posts only use healthy players who played in the last two weeks; breakouts, buy-lows and sell-highs must make sense by recent points; lists and trades need startable players; sit lists never name every-week starters; Stat by Stat's "same PPG" uses the printed numbers; rank wording says "on the season", not "this week"; the college round says "went to the same college" (`post-agent-sense.ts`, tested).
+- Post Agent admin (`66bbcac`): each post on `/admin/posts` shows what the video format does and which players are in it before the video is made.
+- Prospect boards refreshed by the bot (`b432929`).
+- Review: no migrations or new tables, no edits to `.env`, the protected Supabase client files or `src/routeTree.gen.ts`. Players matched by ID. No secrets in code, no Node-only code in the app, semantic colors only, no notifications sent, no auto sign-out or betting wording.
+- Tests (401 files, 3,251 tests) and the type check pass. GitHub CI passed on `e9071c1`; Post render runs since have succeeded.
+
 ## 2026-12-16 — Nightly check: 12-16 changes not logged below
 
 - Post Agent (`9186f78`, `f708baf`, `b64c642`, `1283c71`, `32dab4e`, `aef58eb`, `ac90ca9`, `fc1fbd1`, `56f9903`, `092b289`, `ca47e62`, `3c0ebb5`, `f35f264`): replaces the approve-every-post content calendar. Plans 4 X images and 3 TikTok videos a day from the public Lab data, writes captions (Claude, or a no-AI backup writer when Claude can't), checks every number against the data, renders on a GitHub job every 3 hours and hands posts to Buffer at their time. Switch on `/admin/posts` (off by default). Media stays in the private `social-posts` bucket; Buffer gets a signed link. Captions never give away a video's ending. Big Moment X posts and Guess the Player / Perfect Season videos. The old calendar shows a banner pointing here. New table `post_queue` (migration 0294, applied by Lovable in 0295; RLS on, admin read only). Buffer key form added by Lovable (`e852be1`, key in Lovable Cloud secrets as `BUFFER_API_KEY`).
