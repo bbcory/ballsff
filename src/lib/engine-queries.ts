@@ -149,7 +149,7 @@ export const weekInfoQuery = (leagueId: string | null) =>
  */
 const livePoll = (data: { live?: boolean; gameWindow?: boolean } | undefined) => (data?.live ? livePollMs() : data?.gameWindow ? 20_000 : 120_000);
 /** A shared copy came back while a newer one builds (fantasy-copy.server.ts): ask again shortly. */
-const copyPoll = (data: { live?: boolean; gameWindow?: boolean; refreshing?: boolean } | undefined) => (data?.refreshing ? 2_500 : livePoll(data));
+const copyPoll = (data: { live?: boolean; gameWindow?: boolean; refreshing?: boolean } | undefined) => (data?.refreshing ? 1_200 : livePoll(data));
 
 
 /**

@@ -182,7 +182,33 @@ export async function sharedCopy<T>(spec: CopySpec<T>): Promise<T & { refreshing
     return { ...(state.copy.data as object), refreshing } as T & { refreshing: boolean };
   }
   const tb = Date.now();
-  const data = await rebuildCopy(spec, { fromRead: true, want: state.version });
+  const job = rebuildCopy(spec, { fromRead: true, want: state.version });
+  // A saved copy from before the league changed (or an old one): never make the person wait on the
+  // rebuild (Dec 18, 2026: these waits ran 30-110 s during games). Give the build a short head start;
+  // if it isn't done, answer with the saved copy marked refreshing, keep building after the reply,
+  // and the screen re-asks every second or so until the new one lands (the league signal also pushes it).
+  if (state.copy && state.copy.data != null) {
+    const kept = runInBackground(() => job);
+    const quick = await Promise.race([
+      job.then((d) => ({ d }), () => null),
+      new Promise<null>((r) => setTimeout(() => r(null), kept ? MISS_HEAD_START_MS : MISS_HEAD_START_NO_BG_MS)),
+    ]);
+    if (quick) {
+      recordPerf({ source: "server", screen: spec.screen, path: "miss", ms: Date.now() - t0, buildMs: Date.now() - tb, leagueId: spec.leagueId });
+      return { ...(quick.d as object), refreshing: false } as T & { refreshing: boolean };
+    }
+    if (kept) {
+      touchRead(key, state.copy.readAt);
+      recordPerf({ source: "server", screen: spec.screen, path: "held", ms: Date.now() - t0, leagueId: spec.leagueId });
+      return { ...(state.copy.data as object), refreshing: true } as T & { refreshing: boolean };
+    }
+  }
+  const data = await job;
   recordPerf({ source: "server", screen: spec.screen, path: "miss", ms: Date.now() - t0, buildMs: Date.now() - tb, leagueId: spec.leagueId });
   return { ...(data as object), refreshing: false } as T & { refreshing: boolean };
 }
+
+/** How long a read waits on a rebuild before answering with the saved copy (the build carries on). */
+const MISS_HEAD_START_MS = 2_000;
+/** A server that can't keep working after replying: wait longer, then still answer (the build keeps running). */
+const MISS_HEAD_START_NO_BG_MS = 8_000;

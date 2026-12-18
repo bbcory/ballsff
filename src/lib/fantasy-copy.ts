@@ -40,7 +40,7 @@ export interface StoredCopy {
 export type CopyDecision = "hit" | "stale" | "miss";
 
 /** A finished week's copy built after the week ended is served at once for this long, then refreshed behind the reply. */
-export const FINAL_FRESH_MS = 60 * 60_000;
+export const FINAL_FRESH_MS = 6 * 60 * 60_000;
 
 /**
  * `finalSince`: for a finished week, when it ended. Nothing in a finished week changes when the league does
@@ -51,7 +51,12 @@ export const FINAL_FRESH_MS = 60 * 60_000;
 export function decideCopy(copy: StoredCopy | null, version: number, now: number, finalSince?: number | null): CopyDecision {
   if (!copy || copy.data === null || copy.data === undefined) return "miss";
   if (finalSince != null && Number.isFinite(finalSince) && copy.builtAt >= finalSince) {
-    return copy.version === version && now - copy.builtAt < FINAL_FRESH_MS ? "hit" : "stale";
+    // Dec 18, 2026: the league's version is ignored here. A waiver claim or lineup save this week
+    // doesn't touch a finished week, and treating it as a change rebuilt every past week anyone had
+    // open (hundreds of builds an hour). A commissioner edit to a past week drops its copies instead
+    // (lineup.server dropWeekCopies).
+    void version;
+    return now - copy.builtAt < FINAL_FRESH_MS ? "hit" : "stale";
   }
   // A lineup, roster or settings change since this copy: never show it.
   if (copy.version !== version) return "miss";

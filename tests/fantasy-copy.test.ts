@@ -64,7 +64,8 @@ describe("finished weeks (Dec 15, 2026)", () => {
     const ended = 1_000_000;
     const copy = { version: 3, builtAt: ended + 10, readAt: ended + 10, data: { slots: [] } };
     expect(decideCopy(copy, 3, ended + 20, ended)).toBe("hit");
-    expect(decideCopy(copy, 4, ended + 20, ended)).toBe("stale");
+    // A league change this week doesn't touch a finished week (Dec 18, 2026).
+    expect(decideCopy(copy, 4, ended + 20, ended)).toBe("hit");
     expect(decideCopy(copy, 3, ended + 10 + FINAL_FRESH_MS + 1, ended)).toBe("stale");
     // Built while the week was still being played: not trusted as final.
     expect(decideCopy({ ...copy, builtAt: ended - 5 }, 4, ended + 20, ended)).toBe("miss");

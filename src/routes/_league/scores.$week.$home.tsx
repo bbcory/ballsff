@@ -196,6 +196,10 @@ function MatchupDetail() {
     if (awayWeek.data && awayId) rememberQuery(["engine", "teamweek", activeLeagueId, awayId, week], awayWeek.data);
   }, [awayWeek.data, activeLeagueId, awayId, week]);
 
+  // Never show empty lineups while they load (Dec 18, 2026, Cory: playoff matchups "don't load" — the score came
+  // from the board while both rosters were still on their way, so the screen looked broken).
+  const lineupsLoading = (!homeWeek.data && !homeWeek.isError) || (Boolean(awayId) && !awayWeek.data && !awayWeek.isError);
+  const lineupsFailed = (!homeWeek.data && homeWeek.isError) || (Boolean(awayId) && !awayWeek.data && awayWeek.isError);
   const homeStarters = (homeWeek.data?.slots ?? []).filter(
     (s) => s.slot !== "BN" && s.slot !== "IR",
   );
@@ -569,10 +573,30 @@ function MatchupDetail() {
         {game && "days" in game.away && game.away.days && "days" in game.home && game.home.days ? (
           <WeekByDay away={game.away.days} home={game.home.days} awayName={awayName} homeName={homeName} />
         ) : null}
-        <MatchupSection title="Starters" away={leftStarters} home={rightStarters} premium={premium} showGap compact={compact} />
-        <div className="mt-2">
-          <MatchupSection title="Bench & IR" away={leftBench} home={rightBench} bench premium={premium} compact={compact} />
-        </div>
+        {lineupsLoading ? (
+          <section className="panel overflow-hidden">
+            {Array.from({ length: 9 }, (_, i) => (
+              <div key={i} className="grid h-10 grid-cols-[minmax(0,1fr)_2.4rem_minmax(0,1fr)] items-center gap-1 border-b border-border/50 px-1.5 last:border-0">
+                <span className="h-3 w-3/4 animate-pulse rounded bg-surface-2" />
+                <span className="mx-auto h-3 w-6 animate-pulse rounded bg-surface-2" />
+                <span className="ml-auto h-3 w-3/4 animate-pulse rounded bg-surface-2" />
+              </div>
+            ))}
+            <LoadingLine className="py-2 text-center text-[11px] text-muted-foreground">Loading lineups…</LoadingLine>
+          </section>
+        ) : lineupsFailed ? (
+          <section className="panel p-4 text-center text-sm">
+            <p className="text-muted-foreground">The lineups didn't load.</p>
+            <button type="button" onClick={() => { void homeWeek.refetch(); void awayWeek.refetch(); }} className="mt-2 min-h-9 rounded-md border border-border px-3 text-xs font-semibold text-primary">Try again</button>
+          </section>
+        ) : (
+          <>
+            <MatchupSection title="Starters" away={leftStarters} home={rightStarters} premium={premium} showGap compact={compact} />
+            <div className="mt-2">
+              <MatchupSection title="Bench & IR" away={leftBench} home={rightBench} bench premium={premium} compact={compact} />
+            </div>
+          </>
+        )}
         <div className="mt-3"><SeasonImplicationsCard leagueId={activeLeague?.isKnockout ? null : activeLeagueId} week={week} homeId={home} awayId={awayId} myTeamId={myTeamId} homeLeft={homeLeft} /></div>
         <SeriesRecord leagueId={activeLeagueId} homeId={home} awayId={awayId} />
         {/* The series line above already covers the record and streak. */}

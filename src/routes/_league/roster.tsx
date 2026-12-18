@@ -197,7 +197,8 @@ function MyTeamPage() {
     const last = Math.min(totalWeeks, Math.max(currentWeek ?? week, week));
     const order: number[] = [];
     for (let d = 1; d <= Math.max(last, totalWeeks); d++) for (const w of [week + d, week - d]) if (w >= firstWeek && w <= last && !order.includes(w)) order.push(w);
-    const timers = order.map((w, i) => window.setTimeout(() => {
+    // Four weeks each way (Dec 18, 2026): the whole season per team per look was a flood of server work.
+    const timers = order.slice(0, 8).map((w, i) => window.setTimeout(() => {
       if (document.visibilityState !== "visible") return;
       void qc.prefetchQuery({ ...teamWeekQuery(activeLeagueId, teamId, w, isPastWeek(w)), staleTime: isPastWeek(w) ? 30 * 60_000 : 60_000 });
     }, i < 2 ? 0 : 250 * (i - 1)));

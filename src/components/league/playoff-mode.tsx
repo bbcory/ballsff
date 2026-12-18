@@ -35,7 +35,7 @@ export function usePlayoffMode(leagueId: string | null, myTeamId: string | null)
   const nowWeek = data?.week ?? 0;
   const inPlayoffs = !!data && data.playoffWeeks.includes(nowWeek) && data.seeds.length > 0;
   const projected = useQuery({ ...projectedBracketQuery(leagueId), enabled: !!leagueId && !!data && !inPlayoffs && (data.playoffWeeks[0] ?? 99) - nowWeek <= 3 });
-  const board = useQuery({ ...scoreboardQuery(leagueId, inPlayoffs ? nowWeek : null), refetchInterval: inPlayoffs ? 60_000 : false });
+  const board = useQuery({ ...scoreboardQuery(leagueId, inPlayoffs ? nowWeek : null), refetchInterval: inPlayoffs ? 15_000 : false });
 
   return useMemo(() => {
     if (!data) return null;
@@ -66,7 +66,9 @@ export function usePlayoffMode(leagueId: string | null, myTeamId: string | null)
           score: (t, w) => data.consolationScores?.find((x) => x.teamId === t && x.week === w)?.points ?? (w === nowWeek ? live.get(t) ?? null : null),
         })
       : null;
-    return { data, view, situation, names, logos, projectedMode, consolation: cons, nowWeek, fieldSize: data.fieldSize };
+    // Which side of each game is "home" on the board, so a tap opens that game's matchup screen.
+    const homes = new Set(((board.data as unknown as { games?: { home: { id: string } }[] } | undefined)?.games ?? []).map((g) => g.home.id));
+    return { data, view, situation, names, logos, projectedMode, consolation: cons, nowWeek, fieldSize: data.fieldSize, homes };
   }, [data, projected.data, board.data, myTeamId, nowWeek]);
 }
 
@@ -241,11 +243,61 @@ export function PlayoffModeHero({ leagueId, myTeamId, skipRace = false }: { leag
               const opp = g.a.teamId === myTeamId ? g.b : g.a;
               return <p className="mt-1 text-[12px] text-muted-foreground">{r.label} · vs {opp.teamId ? nm(opp.teamId) : "TBD"}. Higher score this week moves on.</p>;
             })()}
-            <Link to="/playoffs" className="mt-1 inline-flex text-[12px] font-semibold text-primary">Follow the bracket →</Link>
           </div>
+        )}
+        <RoundBoard pm={pm} myTeamId={myTeamId} />
+        {s.myStatus !== "alive" && (
+          <Link to="/playoffs" className="mt-3 flex h-10 items-center justify-center rounded-lg border border-border text-[13px] font-semibold">Full bracket</Link>
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * This round on league home for everyone (Dec 18, 2026, Cory: "need a way to see the playoff bracket in home
+ * screen"): every championship and consolation game this week with live points; tap one for its matchup.
+ */
+function RoundBoard({ pm, myTeamId }: { pm: NonNullable<ReturnType<typeof usePlayoffMode>>; myTeamId: string | null }) {
+  const nm = (id: string | null | undefined) => (id ? pm.names.get(id) ?? "Team" : "TBD");
+  const groups: { title: string; games: BracketGameView[] }[] = [];
+  const champ = pm.view.rounds.find((r) => r.week === pm.nowWeek);
+  if (champ) groups.push({ title: champ.label, games: champ.games.filter((g) => g.status !== "bye") });
+  const cons = pm.consolation?.view.rounds.find((r) => r.week === pm.nowWeek);
+  if (cons) groups.push({ title: `Consolation · ${cons.label}`, games: cons.games.filter((g) => g.status !== "bye") });
+  if (!groups.some((g) => g.games.length)) return null;
+  const row = (g: BracketGameView) => {
+    const home = g.a.teamId && pm.homes.has(g.a.teamId) ? g.a.teamId : g.b.teamId && pm.homes.has(g.b.teamId) ? g.b.teamId : g.a.teamId;
+    const lead = g.aPts !== null && g.bPts !== null && g.aPts !== g.bPts ? (g.aPts > g.bPts ? "a" : "b") : null;
+    const side = (slot: Slot, pts: number | null, me: "a" | "b") => (
+      <span className={`flex min-w-0 items-center gap-1.5 ${me === "b" ? "flex-row-reverse text-right" : ""}`}>
+        <span className="w-5 shrink-0 text-center text-[10px] font-bold text-muted-foreground">{slot.seed ?? ""}</span>
+        <span className={`truncate text-[12px] ${slot.teamId === myTeamId ? "font-bold text-primary" : lead === me ? "font-semibold" : "text-muted-foreground"}`}>{slot.teamId ? nm(slot.teamId) : slot.placeholder ?? "TBD"}</span>
+        <span className={`num ml-auto shrink-0 text-[13px] tabular-nums ${me === "b" ? "ml-0 mr-auto" : ""} ${lead === me ? "font-bold text-foreground" : "text-muted-foreground"}`}>{f1(pts)}</span>
+      </span>
+    );
+    const body = (
+      <span className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+        {side(g.a, g.aPts, "a")}
+        <span className={`text-[9px] font-bold uppercase ${g.status === "live" ? "text-success" : "text-muted-foreground"}`}>{g.status === "done" ? "Final" : g.status === "live" ? "Live" : "vs"}</span>
+        {side(g.b, g.bPts, "b")}
+      </span>
+    );
+    return home && pm.nowWeek ? (
+      <Link key={g.key} to="/scores/$week/$home" params={{ week: String(pm.nowWeek), home }} className="block min-h-10 rounded-lg px-2 py-2 odd:bg-surface-2/40 active:bg-surface-2">{body}</Link>
+    ) : (
+      <div key={g.key} className="min-h-10 rounded-lg px-2 py-2 odd:bg-surface-2/40">{body}</div>
+    );
+  };
+  return (
+    <div className="mt-3 space-y-2">
+      {groups.filter((g) => g.games.length).map((gr) => (
+        <div key={gr.title}>
+          <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{gr.title}</p>
+          <div>{gr.games.map(row)}</div>
+        </div>
+      ))}
+    </div>
   );
 }
 

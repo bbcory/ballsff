@@ -917,7 +917,7 @@ export async function saveLineup(
 ) {
   const db = await admin();
   // The checks don't depend on each other, so they run together: a save is a handful of lookups and ONE write.
-  const [bestBall, , { lineupId }, { season }, taxi] = await Promise.all([
+  const [bestBall, , { lineupId }, { season, week: nowWeek }, taxi] = await Promise.all([
     isBestBall(leagueId),
     opts.override ? Promise.resolve() : import("./knockout.server").then((k) => k.assertNotEliminated(leagueId, teamId)),
     ensureLineup(leagueId, teamId, week),
@@ -992,6 +992,9 @@ export async function saveLineup(
         { onConflict: "id" },
       );
     if (error) throw new Error("Your lineup didn't save. Try again.");
+    // A finished week's saved screens ignore league changes (fantasy-copy decideCopy), so a commissioner
+    // edit to a past week drops them and the next look builds them fresh.
+    if (week < nowWeek) await db.from("fantasy_copies").delete().eq("league_id", leagueId).eq("week", week).then(() => null, () => null);
   }
   // The lineup is written. The three follow-ups below don't depend on each other, so they run
   // together instead of one after another (each is its own trip to the database): the change log,
@@ -1015,7 +1018,7 @@ export async function saveLineup(
     // Who saved it (0267): a person's save marks the lineup as set; commissioner auto-sets pass no userId.
     (async () => {
       const stamped = opts.userId && !opts.quiet ? await db.from("lineups").update({ updated_at: now, edited_by: opts.userId, edited_at: now } as never).eq("id", lineupId).then((r) => !r.error, () => false) : false;
-      if (!stamped) await db.from("lineups").update({ updated_at: now }).eq("id", lineupId);
+      if (!stamped && changed.length) await db.from("lineups").update({ updated_at: now }).eq("id", lineupId);
     })(),
     // IR sticks: carry IR moves into this team's later lineups that already exist (weeks not
     // created yet copy IR from the latest lineup when they're made, in ensureLineup).
