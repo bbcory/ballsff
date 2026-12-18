@@ -3,9 +3,8 @@
 # not that the tests failed. Pictures are under "Artifacts" on the run's page.
 name: Phone screens
 
+# Manual only since Dec 18, 2026 (free GitHub minutes go to post-render).
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:

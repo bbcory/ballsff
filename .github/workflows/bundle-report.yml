@@ -2,10 +2,9 @@
 # Read the "Report" step's output. Nothing here is deployed.
 name: Bundle report
 
+# Manual only since Dec 18, 2026 (free GitHub minutes go to post-render).
 on:
   workflow_dispatch:
-  push:
-    branches: ["claude/**", "main"]
 
 concurrency:
   group: bundle-${{ github.ref }}

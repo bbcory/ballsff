@@ -2,9 +2,10 @@
 # A red X on GitHub means: don't press Publish in Lovable until it's fixed.
 name: CI
 
+# Manual only since Dec 18, 2026: running on every push used up the free
+# GitHub minutes and stopped the post-render job. Run it from the Actions tab.
 on:
-  push:
-    branches: ["**"]
+  workflow_dispatch:
   pull_request:
 
 concurrency:
