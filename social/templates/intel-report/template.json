@@ -1,0 +1,20 @@
+{
+  "id": "intel-report",
+  "title": "Intel Report",
+  "what": "Informative. 3 things to know: a role on the rise, the next man up after a new injury, a role slipping. Each card: kind, player, 2-3 lines of numbers, what it means.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "length_note": "Length comes from the data; 22-35 seconds.",
+  "fields": {
+    "items": "3 of {kicker, kind rise|next|slip, name, team, pos, number?, lines[], take}"
+  },
+  "builder": "src/lib/post-agent-videos/intel-report.ts",
+  "rules": "src/lib/post-agent-videos/info.ts: everyone named as playing is playing this week, with his game still to come at post time; every reason is a real number with its comparison.",
+  "claude_written_on_screen": [],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok",
+  "example": "example.json"
+}

@@ -9,8 +9,12 @@ import * as sim10000 from "./sim-10000";
 import * as statByStat from "./stat-by-stat";
 import * as statShock from "./stat-shock";
 import * as wouldYouRather from "./would-you-rather";
+import * as gameDay from "./game-day";
+import * as intelReport from "./intel-report";
+import * as startSit from "./start-sit";
+import * as waiverWire from "./waiver-wire";
 
 export type { BuildInput, BuildResult, VideoExtra, ReplayPlay } from "./shared";
 
-export const VIDEO_BUILDERS = [birthdayPicks, statShock, sim10000, perfectLineup, statByStat, pointsReplay, wouldYouRather, power12, goNuclear, oddOneOut] as const;
+export const VIDEO_BUILDERS = [birthdayPicks, statShock, sim10000, perfectLineup, statByStat, pointsReplay, wouldYouRather, power12, goNuclear, oddOneOut, gameDay, intelReport, startSit, waiverWire] as const;
 export const videoBuilder = (id: string) => VIDEO_BUILDERS.find((b) => b.id === id);

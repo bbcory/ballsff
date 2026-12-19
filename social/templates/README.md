@@ -58,3 +58,14 @@ The samples used ESPN headshots. They are NOT in the repo (copyright on a brand 
 - Guess the Player clues need draft year/round/pick and college. nfl_players does not have them; the sample used nflverse players.csv.
 - No still (4:5) export yet; these are video only.
 - No safe-zone or data checks are wired into a job yet. Manual checks used: `npx hyperframes check --json --safe-zone tiktok` and `npx hyperframes snapshot`.
+
+### Informative (Dec 18, 2026): two a day on top of the three above
+
+Built from the app's own data with the checks in `src/lib/post-agent-videos/info.ts` (playing this week, game not started by post time, every reason a real number). Shared layout: `lib/info.py`. Schedule in `src/lib/post-agent.ts` INFO_WEEK: start/sit before games, Game Day Breakdown three hours before each game night's last kickoff, waivers Tuesday, deep adds Wednesday, intel in between.
+
+| id | series | length |
+| --- | --- | --- |
+| game-day | Game Day Breakdown | ~25-35 s |
+| intel-report | Intel Report (3 things to know) | ~26 s |
+| start-sit | Start/Sit in 30 Seconds | ~30 s |
+| waiver-wire | Waiver Wire Rundown | ~29 s |

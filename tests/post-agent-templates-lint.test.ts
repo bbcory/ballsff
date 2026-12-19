@@ -12,7 +12,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const LIVE = ["fleece-or-fair", "blind-rank", "random-week-bracket", "guess-the-player", "perfect-season", "birthday-picks", "stat-shock", "sim-10000",
-  "perfect-lineup", "stat-by-stat", "points-replay", "would-you-rather", "power-12", "go-nuclear", "odd-one-out"];
+  "perfect-lineup", "stat-by-stat", "points-replay", "would-you-rather", "power-12", "go-nuclear", "odd-one-out",
+  "game-day", "intel-report", "start-sit", "waiver-wire"];
 const DIR = join(__dirname, "..", "social", "templates");
 
 /** The template's code with comments and the opening docstring removed. */

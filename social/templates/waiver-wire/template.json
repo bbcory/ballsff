@@ -1,0 +1,21 @@
+{
+  "id": "waiver-wire",
+  "title": "Waiver Wire Rundown",
+  "what": "Informative. The week's best waiver adds (Tuesday) or deep adds under 25% rostered (Wednesday), one card each: rank, rostered %, why, last-3 PPG and this week's projection; then the list and a call to action.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "length_note": "Length comes from the data; 22-35 seconds.",
+  "fields": {
+    "picks": "3-4 of {rank, name, team, pos, number?, rostered, why, chips[{label,value}]}",
+    "title_top/title_gold/sub": "from the week and edition"
+  },
+  "builder": "src/lib/post-agent-videos/waiver-wire.ts",
+  "rules": "src/lib/post-agent-videos/info.ts: everyone named as playing is playing this week, with his game still to come at post time; every reason is a real number with its comparison.",
+  "claude_written_on_screen": [],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok",
+  "example": "example.json"
+}

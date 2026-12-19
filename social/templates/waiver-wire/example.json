@@ -1,0 +1,83 @@
+{
+ "episode": 1,
+ "eyebrow": "WEEK 15 · WAIVER WIRE",
+ "title_top": "WAIVER WIRE",
+ "title_gold": "WEEK 15 PICKUPS",
+ "sub": "Who to claim before your waivers run",
+ "picks": [
+  {
+   "rank": 1,
+   "name": "Raheim Sanders",
+   "team": "CLE",
+   "pos": "RB",
+   "rostered": "28% ROSTERED",
+   "why": "Next up with Quinshon Judkins out",
+   "chips": [
+    {
+     "label": "LAST 3",
+     "value": "8.8"
+    },
+    {
+     "label": "WEEK 15 PROJ",
+     "value": "11.5"
+    }
+   ]
+  },
+  {
+   "rank": 2,
+   "name": "Harrison Wallace III",
+   "team": "ARI",
+   "pos": "WR",
+   "rostered": "12% ROSTERED",
+   "why": "Takes over with Michael Wilson on IR",
+   "chips": [
+    {
+     "label": "LAST 3",
+     "value": "12.3"
+    },
+    {
+     "label": "WEEK 15 PROJ",
+     "value": "9.8"
+    }
+   ]
+  },
+  {
+   "rank": 3,
+   "name": "Quentin Johnston",
+   "team": "LAC",
+   "pos": "WR",
+   "rostered": "24% ROSTERED",
+   "why": "Target share up to 32% (from 13%) the last 2 games",
+   "chips": [
+    {
+     "label": "LAST 3",
+     "value": "13.6"
+    },
+    {
+     "label": "WEEK 15 PROJ",
+     "value": "9.6"
+    }
+   ]
+  },
+  {
+   "rank": 4,
+   "name": "Tommy Tremble",
+   "team": "CAR",
+   "pos": "TE",
+   "rostered": "16% ROSTERED",
+   "why": "Target share up to 19% (from 10%) the last 2 games",
+   "chips": [
+    {
+     "label": "LAST 3",
+     "value": "11.7"
+    },
+    {
+     "label": "WEEK 15 PROJ",
+     "value": "11.2"
+    }
+   ]
+  }
+ ],
+ "cta": "Who's your top claim? Comments.",
+ "footnote": "Rostered % across outside leagues"
+}

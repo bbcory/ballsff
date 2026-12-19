@@ -1,0 +1,25 @@
+{
+  "id": "game-day",
+  "title": "Game Day Breakdown",
+  "what": "Informative. One game about 3 hours before kickoff: the matchup, each side's top 3 projected, where the points are, a sneaky start, a fade, who's not playing (and who's next up), weather when it matters. Empty scenes are skipped.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "length_note": "Length comes from the data; 22-35 seconds.",
+  "fields": {
+    "away/home": "{code, name}",
+    "stars": "{away: [..3], home: [..3]} of {name, short, pos, team, proj}",
+    "edges": "0-2 lines",
+    "sneaky/fade": "{name, team, pos, proj, ppg, why} or null",
+    "outs": "0-3 of {name, team, pos, why, ppg, next?, nextProj?}",
+    "weather": "line or empty"
+  },
+  "builder": "src/lib/post-agent-videos/game-day.ts",
+  "rules": "src/lib/post-agent-videos/info.ts: everyone named as playing is playing this week, with his game still to come at post time; every reason is a real number with its comparison.",
+  "claude_written_on_screen": [],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok",
+  "example": "example.json"
+}

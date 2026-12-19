@@ -1,22 +1,23 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  allowedNumbers, blindSlots, checkPost, easternToUtc, initials, lateWindowMs, normalizeSettings, ordinal, planDay, playBracket, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp,
+  allowedNumbers, blindSlots, gameDayTime, INFO_TEMPLATES, checkPost, easternToUtc, initials, lateWindowMs, normalizeSettings, ordinal, planDay, playBracket, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp,
 } from "../src/lib/post-agent";
 
 describe("planDay", () => {
-  it("plans 4 X posts and 3 TikToks with unique slots", () => {
+  it("plans 4 X posts and 5 TikToks (2 informative) with unique slots", () => {
     for (const day of ["2026-12-13", "2026-12-14", "2026-12-16", "2026-12-19"]) {
       const p = planDay(day);
       expect(p.filter((x) => x.platform === "x")).toHaveLength(4);
-      expect(p.filter((x) => x.platform === "tiktok")).toHaveLength(3);
-      expect(new Set(p.map((x) => x.slot)).size).toBe(7);
+      expect(p.filter((x) => x.platform === "tiktok")).toHaveLength(5);
+      expect(p.filter((x) => x.slot >= 14).every((x) => (INFO_TEMPLATES as readonly string[]).includes(x.template))).toBe(true);
+      expect(new Set(p.map((x) => x.slot)).size).toBe(9);
       for (const x of p) expect(x.format).toBe(x.platform === "x" ? "image" : "video");
       for (const x of p) expect(x.time.endsWith(":00")).toBe(false);
     }
   });
-  it("keeps Sunday TikToks out of 1-7 PM", () => {
-    for (const x of planDay("2026-12-13").filter((p) => p.platform === "tiktok")) {
+  it("keeps Sunday TikToks out of 1-7 PM (the Sunday night breakdown is timed off its own kickoff)", () => {
+    for (const x of planDay("2026-12-13").filter((p) => p.platform === "tiktok" && p.template !== "game-day")) {
       const h = Number(x.time.slice(0, 2));
       expect(h < 13 || h >= 19).toBe(true);
     }
@@ -107,7 +108,7 @@ describe("guess the player", () => {
     const days = ["2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19"];
     const all = new Set<string>();
     for (const d of days) {
-      const t = planDay(d).filter((p) => p.platform === "tiktok").map((p) => p.template);
+      const t = planDay(d).filter((p) => p.platform === "tiktok" && p.slot <= 13).map((p) => p.template);
       expect(t).toHaveLength(3);
       expect(new Set(t).size).toBe(3);
       t.forEach((x) => all.add(x));
@@ -185,7 +186,8 @@ describe("TikTok batch 2", () => {
     const { VIDEO_BUILDERS } = await import("../src/lib/post-agent-videos");
     const { input } = await import("./post-agent-videos/fixture");
     const { writeWithoutAi } = await import("../src/lib/post-agent-writer");
-    for (const mod of VIDEO_BUILDERS) {
+    // The informative four need a richer week (roster %, shares, injuries): tests/post-agent-videos/info.test.ts.
+    for (const mod of VIDEO_BUILDERS.filter((m) => !(INFO_TEMPLATES as readonly string[]).includes(m.id))) {
       let built = 0;
       for (let seed = 1; seed <= 12; seed++) {
         const r = mod.build(input(seed));

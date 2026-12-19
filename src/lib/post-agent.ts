@@ -2,7 +2,7 @@
  * Post Agent (Dec 16, 2026) — pure rules, tested in tests/post-agent.test.ts.
  *
  * Replaces the content calendar's approve-every-post flow (content-calendar.server.ts). The agent
- * plans 4 X posts and 3 TikToks a day, builds each from the app's own data, has Claude write it in
+ * plans 4 X posts and 5 TikToks a day (2 of them informative), builds each from the app's own data, has Claude write it in
  * the BB Sports voice, fact-checks every number against the data it was given, renders it in the
  * GitHub "Post render" job, and hands it to Buffer to publish at its time. No approvals: Cory gets
  * one summary push a day and a Pause switch (site_settings `post_agent`).
@@ -16,7 +16,11 @@ export type PostFormat = "image" | "video";
 /** X still templates (social/stills/<id>/index.html) and TikTok video templates (social/templates/<id>/). */
 export type StillTemplate = "take" | "list" | "trade" | "moment";
 export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket" | "guess-the-player" | "perfect-season"
-  | "birthday-picks" | "stat-shock" | "sim-10000" | "perfect-lineup" | "stat-by-stat" | "points-replay" | "would-you-rather" | "power-12" | "go-nuclear" | "odd-one-out";
+  | "birthday-picks" | "stat-shock" | "sim-10000" | "perfect-lineup" | "stat-by-stat" | "points-replay" | "would-you-rather" | "power-12" | "go-nuclear" | "odd-one-out"
+  | InfoTemplate;
+/** The informative TikToks (Dec 18, 2026): two a day on top of the three above. */
+export type InfoTemplate = "game-day" | "intel-report" | "start-sit" | "waiver-wire";
+export const INFO_TEMPLATES: readonly InfoTemplate[] = ["game-day", "intel-report", "start-sit", "waiver-wire"];
 export type PostTemplate = StillTemplate | VideoTemplate;
 
 /** The NFL list topic for each weekday (0 = Sunday), following the fantasy week. Kinds are content-picks GraphicTemplates. */
@@ -57,15 +61,61 @@ export const TIKTOK_WEEK: Record<number, [VideoTemplate, VideoTemplate, VideoTem
 };
 
 /**
- * One day's posts: 4 on X, 3 on TikTok. X: morning list, lunch take, afternoon trade, evening take
+ * The informative TikTok pair by weekday (Sun = 0): [early, late]. "game" = Game Day Breakdown, timed off that
+ * day's last kickoff (gameDayTime); on a day with no game it becomes INFO_NO_GAME. Follows the fantasy week:
+ * waivers Tuesday (deep adds Wednesday), start/sit before games, intel in between.
+ */
+export const INFO_WEEK: Record<number, [InfoTemplate, InfoTemplate | "game"]> = {
+  0: ["start-sit", "game"],
+  1: ["intel-report", "game"],
+  2: ["waiver-wire", "intel-report"],
+  3: ["intel-report", "waiver-wire"],
+  4: ["start-sit", "game"],
+  5: ["intel-report", "start-sit"],
+  6: ["start-sit", "game"],
+};
+
+/** Eastern HH:MM of an instant. */
+function easternClock(ms: number) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(ms));
+  const h = Number(parts.find((x) => x.type === "hour")?.value) % 24, m = Number(parts.find((x) => x.type === "minute")?.value);
+  return { h, m, text: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}` };
+}
+
+/**
+ * When the Game Day Breakdown goes out: three hours (and two minutes, off the round number) before the day's
+ * last kickoff with a real time, never before 9:00 AM ET. Games the schedule hasn't timed yet sit at midnight
+ * Eastern and don't count. Null = no game that day.
+ */
+export function gameDayTime(day: string, kickoffs: readonly string[]): string | null {
+  const times = kickoffs.map((k) => Date.parse(k)).filter((ms) => Number.isFinite(ms) && easternDay(ms) === day)
+    .filter((ms) => { const c = easternClock(ms); return !(c.h === 0 && c.m === 0); });
+  if (!times.length) return null;
+  const c = easternClock(Math.max(...times) - 3 * 3_600_000 - 2 * 60_000);
+  return c.h < 9 ? "09:02" : c.text;
+}
+
+const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+
+/**
+ * One day's posts: 4 on X, 5 on TikTok (3 from TIKTOK_WEEK, 2 informative from INFO_WEEK). X: morning list, lunch take, afternoon trade, evening take
  * (the evening take gives way to a Big Moment when one happens). TikTok: TIKTOK_WEEK; Sunday's
  * afternoon TikTok moves to the evening (games own 1–7 PM).
  */
-export function planDay(day: string): PlannedPost[] {
+export function planDay(day: string, kickoffs: readonly string[] = []): PlannedPost[] {
   const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
   const list = LIST_TOPIC[dow]!;
   const sunday = dow === 0;
   const [a, b, c] = TIKTOK_WEEK[dow]!;
+  // Informative pair: the early one before Sunday's 1 PM games, else after lunch; the late one at the game's time or the evening.
+  const [early, late] = INFO_WEEK[dow]!;
+  const game = late === "game" ? gameDayTime(day, kickoffs) : null;
+  const lateTemplate: InfoTemplate = late !== "game" ? late : game ? "game-day" : early === "intel-report" ? "start-sit" : "intel-report";
+  // Sunday afternoons belong to the games; with no game that night the fill-in goes out after the late TikToks.
+  const lateTime = game ?? (sunday ? "22:24" : "18:48");
+  let earlyTime = sunday ? "09:48" : "13:24";
+  // Keep the two an hour apart (a 4:30 PM last kickoff puts the breakdown at 1:28).
+  if (Math.abs(minutes(earlyTime) - minutes(lateTime)) < 60) earlyTime = minutes(lateTime) >= 12 * 60 ? "10:24" : "15:24";
   return [
     { slot: 1, platform: "x", format: "image", template: "list", kind: list.kind, time: sunday ? "09:46" : "09:12" },
     { slot: 2, platform: "x", format: "image", template: "take", kind: "take", time: sunday ? "11:38" : "12:24" },
@@ -74,6 +124,8 @@ export function planDay(day: string): PlannedPost[] {
     { slot: 11, platform: "tiktok", format: "video", template: a, kind: a, time: sunday ? "10:52" : "11:46" },
     { slot: 12, platform: "tiktok", format: "video", template: b, kind: b, time: sunday ? "19:42" : "16:12" },
     { slot: 13, platform: "tiktok", format: "video", template: c, kind: c, time: sunday ? "21:18" : "20:36" },
+    { slot: 14, platform: "tiktok", format: "video", template: early, kind: early, time: earlyTime },
+    { slot: 15, platform: "tiktok", format: "video", template: lateTemplate, kind: lateTemplate, time: lateTime },
   ];
 }
 
@@ -198,6 +250,10 @@ export const LIMITS: Record<PostTemplate, TextLimits> = {
   "power-12": { caption: 300 },
   "go-nuclear": { caption: 300 },
   "odd-one-out": { caption: 300 },
+  "game-day": { caption: 300 },
+  "intel-report": { caption: 300 },
+  "start-sit": { caption: 300 },
+  "waiver-wire": { caption: 300 },
 };
 
 /**

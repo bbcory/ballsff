@@ -32,6 +32,10 @@ export interface BuildInput {
   intel: LabIntel;
   recent: Set<string>;
   extra?: VideoExtra;
+  /** When the post goes out (UTC ISO). The informative videos only talk about games that haven't started by then. */
+  postAt?: string;
+  /** Every player in the snapshot, hurt ones included (the pool above is healthy players only): who's out, depth charts. */
+  league?: LabPlayer[];
 }
 
 export type BuildResult =

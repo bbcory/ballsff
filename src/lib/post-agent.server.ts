@@ -21,7 +21,7 @@ import type { LabPlayer, LabPool } from "./lab";
 import type { Forecast } from "./prediction-engine";
 import {
   addDays, blindSlots, BUFFER_QUEUE_CAP, checkPost, daySeed, easternDay, easternToUtc, initials, LIST_TOPIC, lateWindowMs, LIMITS,
-  normalizeSettings, ordinal, planDay, playBracket, postCast, QUEUE_AHEAD_MS, round1, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, VOICE, WRITE_AHEAD_MS,
+  INFO_TEMPLATES, normalizeSettings, ordinal, planDay, playBracket, postCast, QUEUE_AHEAD_MS, round1, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, VOICE, WRITE_AHEAD_MS,
   type PostAgentSettings, type PostPlatform, type PostTemplate, allowedNumbers, numbersIn,
 } from "./post-agent";
 import type { VideoExtra } from "./post-agent-videos/shared";
@@ -69,9 +69,14 @@ export async function saveSettings(next: PostAgentSettings) {
 export async function ensurePlan(now = Date.now()) {
   const conn = await db();
   const today = easternDay(now);
+  // Kickoffs for the two days, so the Game Day Breakdown lands three hours before the day's last game.
+  const { data: games } = await conn.from("nfl_games").select("kickoff")
+    .gte("kickoff", new Date(now - 36 * 3_600_000).toISOString()).lte("kickoff", new Date(now + 72 * 3_600_000).toISOString());
+  const kickoffs = ((games ?? []) as Array<{ kickoff: string | null }>).map((g) => g.kickoff).filter((k): k is string => Boolean(k));
   const rows = [today, addDays(today, 1)].flatMap((day) =>
-    planDay(day).map((p) => ({ day, slot: p.slot, platform: p.platform, format: p.format, template: p.template, kind: p.kind, post_at: easternToUtc(day, p.time) })),
-  );
+    planDay(day, kickoffs).map((p) => ({ day, slot: p.slot, platform: p.platform, format: p.format, template: p.template, kind: p.kind, post_at: easternToUtc(day, p.time) })),
+  // A slot added after its time has passed (a new slot planned mid-day) would only be dropped as late.
+  ).filter((r) => Date.parse(r.post_at) > now);
   const { error } = await conn.from("post_queue").upsert(rows, { onConflict: "day,platform,slot", ignoreDuplicates: true });
   if (error) throw new Error(`post plan: ${error.message}`);
   return rows.length;
@@ -79,7 +84,7 @@ export async function ensurePlan(now = Date.now()) {
 
 /* --------------------------------------------------------------- data */
 
-interface Snapshot { pool: LabPool; intel: LabIntel }
+interface Snapshot { pool: LabPool; intel: LabIntel; /** Every player, hurt ones included (pool.players is the healthy post pool). */ all?: LabPlayer[] }
 
 async function snapshot(): Promise<Snapshot | null> {
   const conn = await db();
@@ -505,8 +510,9 @@ async function buildVideo(row: QueueRow, template: PostTemplate, snap: Snapshot,
   if (!mod) return { fail: `No builder for ${template}` };
   // Weekly recaps are about one fixed week and run once a week: the week's stars will have been in other posts,
   // so the three-day no-repeat rule would stop them almost every time.
-  const fresh = WEEKLY_RECAPS.has(template) ? new Set<string>() : recent;
-  const r = mod.build({ day: row.day, seed: daySeed(row.day, row.slot * 97), episode, pool: snap.pool, intel: snap.intel, recent: fresh, extra });
+  // Informative posts name whoever the week calls for (the best adds, the real calls), so they skip it too.
+  const fresh = WEEKLY_RECAPS.has(template) || (INFO_TEMPLATES as readonly string[]).includes(template) ? new Set<string>() : recent;
+  const r = mod.build({ day: row.day, seed: daySeed(row.day, row.slot * 97), episode, pool: snap.pool, intel: snap.intel, recent: fresh, extra, postAt: row.post_at, ...(snap.all ? { league: snap.all } : {}) });
   if ("fail" in r) return r;
   // Same number check the tests run: anything printed on the video has to come from the facts.
   const ok = allowedNumbers(r.facts);
@@ -517,6 +523,12 @@ async function buildVideo(row: QueueRow, template: PostTemplate, snap: Snapshot,
 
 /** If today's TikTok can't be built (offseason, thin week, missing data), one of these goes out instead. */
 const VIDEO_BACKUPS: PostTemplate[] = ["fleece-or-fair", "blind-rank", "random-week-bracket", "perfect-season"];
+/** An informative slot that can't be made tries these, in order (Game Day only on its own slot: it needs the timing). */
+const INFO_BACKUPS: PostTemplate[] = ["intel-report", "start-sit", "waiver-wire"];
+/** Informative posts are written this close to their time, so injury news up to then is in them. */
+const INFO_WRITE_AHEAD_MS = 6 * 3_600_000;
+/** ...and handed to Buffer only this close, after one more check that everyone in them is still playing. */
+const INFO_QUEUE_AHEAD_MS = 2.5 * 3_600_000;
 
 /* --------------------------------------------------------------- writing */
 
@@ -606,7 +618,9 @@ function merge(template: PostTemplate, data: Record<string, unknown>, w: Record<
 export async function writeDue(now = Date.now(), max = 4) {
   const conn = await db();
   const { data } = await conn.from("post_queue").select("*").eq("status", "planned")
-    .gte("post_at", new Date(now).toISOString()).lte("post_at", new Date(now + WRITE_AHEAD_MS).toISOString()).order("post_at").limit(max);
+    .gte("post_at", new Date(now).toISOString()).lte("post_at", new Date(now + WRITE_AHEAD_MS).toISOString())
+    .or(`template.not.in.(${INFO_TEMPLATES.join(",")}),post_at.lte."${new Date(now + INFO_WRITE_AHEAD_MS).toISOString()}"`)
+    .order("post_at").limit(max);
   const rows = (data ?? []) as QueueRow[];
   if (!rows.length) return { written: 0, dropped: 0 };
   const full = await snapshot();
@@ -619,7 +633,7 @@ export async function writeDue(now = Date.now(), max = 4) {
   const { postPool } = sense;
   // Every post picks only from healthy players who are actually playing (post-agent-sense.ts). The forecasts
   // still see the whole league (teammate returns and the like), then lose anyone who isn't in the pool.
-  const snap: Snapshot = { ...full, pool: { ...full.pool, players: postPool(full.pool.players as LabPlayer[], full.intel) } };
+  const snap: Snapshot = { ...full, pool: { ...full.pool, players: postPool(full.pool.players as LabPlayer[], full.intel) }, all: full.pool.players as LabPlayer[] };
   const inPool = new Set(snap.pool.players.map((p) => p.id));
   const forecasts = buildForecasts(full.pool.players as LabPlayer[], full.intel).filter((f) => inPool.has(f.id));
   // Episode numbers: how many of each template have been written before.
@@ -655,7 +669,9 @@ export async function writeDue(now = Date.now(), max = 4) {
       // A TikTok that can't be made today is swapped for one that can; the first reason is kept for the admin page.
       if ("fail" in built && row.platform === "tiktok") {
         const why = built.fail;
-        for (const alt of VIDEO_BACKUPS.filter((t) => t !== row.template)) {
+        // An informative slot stays informative (another of the four, or nothing); a fun one gets a fun backup.
+        const info = (INFO_TEMPLATES as readonly string[]).includes(row.template);
+        for (const alt of (info ? INFO_BACKUPS : VIDEO_BACKUPS).filter((t) => t !== row.template)) {
           const b = await one(alt).catch((e) => ({ fail: String(e) }));
           if (!("fail" in b)) { built = { ...b, swap: `Swapped from ${row.template}: ${why}` }; break; }
         }
@@ -747,16 +763,40 @@ export async function queueDue(now = Date.now(), settings?: PostAgentSettings) {
   const s = settings ?? (await readSettings());
   const conn = await db();
   // Anything whose window has passed without going to Buffer: dropped, never posted stale.
-  const { data: late } = await conn.from("post_queue").select("id, platform, post_at, status").in("status", ["planned", "ready", "rendering", "rendered"]).lt("post_at", new Date(now).toISOString());
+  const { data: late } = await conn.from("post_queue").select("id, platform, template, post_at, status").in("status", ["planned", "ready", "rendering", "rendered"]).lt("post_at", new Date(now).toISOString());
   let missed = 0;
-  for (const r of (late ?? []) as Array<{ id: string; platform: PostPlatform; post_at: string; status: string }>) {
-    if (now - Date.parse(r.post_at) <= lateWindowMs(r.platform)) continue;
+  for (const r of (late ?? []) as Array<{ id: string; platform: PostPlatform; template: string; post_at: string; status: string }>) {
+    // Informative posts are about games that are about to start: 20 minutes late at most.
+    const window = (INFO_TEMPLATES as readonly string[]).includes(r.template) ? 20 * 60_000 : lateWindowMs(r.platform);
+    if (now - Date.parse(r.post_at) <= window) continue;
     await conn.from("post_queue").update({ status: "dropped", error: `Missed its time (was ${r.status}).`, updated_at: nowIso() }).eq("id", r.id).eq("status", r.status);
     missed++;
   }
   if (!s.enabled) return { queued: 0, missed, off: true };
   const { data } = await conn.from("post_queue").select("*").eq("status", "rendered").lte("post_at", new Date(now + QUEUE_AHEAD_MS).toISOString()).order("post_at").limit(10);
-  const rows = ((data ?? []) as QueueRow[]).filter((r) => s.platforms.includes(r.platform));
+  const isInfo = (r: QueueRow) => (INFO_TEMPLATES as readonly string[]).includes(r.template);
+  let rows = ((data ?? []) as QueueRow[]).filter((r) => s.platforms.includes(r.platform) && (!isInfo(r) || Date.parse(r.post_at) <= now + INFO_QUEUE_AHEAD_MS));
+  // Last check on informative posts: everyone they name as playing still is (news between writing and posting).
+  if (rows.some(isInfo)) {
+    const snapNow = await snapshot();
+    if (snapNow) {
+      const { playingThisWeek } = await import("./post-agent-videos/info");
+      const byId = new Map((snapNow.pool.players as LabPlayer[]).map((p) => [p.id, p]));
+      const keep: QueueRow[] = [];
+      for (const r of rows) {
+        if (!isInfo(r)) { keep.push(r); continue; }
+        const ids = ((r.facts as { ids?: unknown } | null)?.ids as string[] | undefined) ?? [];
+        // Kickoff already passed is fine here (a Game Day star's own game is the one about to start); status is what changed.
+        const gone = ids.map((id) => byId.get(id)).filter((p): p is LabPlayer => Boolean(p) && !playingThisWeek(p!));
+        if (gone.length) {
+          await conn.from("post_queue").update({ status: "dropped", error: `Dropped before posting: ${gone.map((p) => `${p.name} (${p.injury || "not expected to play"})`).join(", ")} no longer playing.`, updated_at: nowIso() }).eq("id", r.id).eq("status", "rendered");
+          continue;
+        }
+        keep.push(r);
+      }
+      rows = keep;
+    }
+  }
   if (!rows.length) return { queued: 0, missed };
   const { bufferChannels, pickChannel, bufferCreatePost } = await import("./buffer.server");
   const ch = await bufferChannels();

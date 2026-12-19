@@ -273,11 +273,39 @@ function oddOneOut(f: Facts, p: Pick) {
   };
 }
 
+/* Informative TikToks (Dec 18, 2026). The video carries the verdicts; the caption names who's in it. */
+const names = (xs: Facts[], n = 4) => xs.slice(0, n).map((x) => String(x["name"] ?? "")).filter(Boolean).join(", ");
+
+function waiverWire(f: Facts, p: Pick) {
+  return {
+    caption: cap("waiver-wire", `${f["deep"] ? "Deep waiver adds" : "Waiver wire"} for Week ${f["week"]}: ${names(arr(f["picks"]))}. ${tail(p, ["Who's your top claim?", "Who are you putting in a claim for?", "Who did we miss?"])}`),
+  };
+}
+
+function startSit(f: Facts, p: Pick) {
+  return {
+    caption: cap("start-sit", `Week ${f["week"]} start or sit: ${names(arr(f["calls"]), 5)}. ${tail(p, ["Which call do you disagree with?", "Make your call before ours shows.", "Who are you starting?"])}`),
+  };
+}
+
+function intelReport(f: Facts, p: Pick) {
+  return {
+    caption: cap("intel-report", `3 things to know for Week ${f["week"]}: ${names(arr(f["items"]), 3)}. ${tail(p, ["Which one changes your lineup?", "Did you know all three?", "What else should be on the list?"])}`),
+  };
+}
+
+function gameDay(f: Facts, p: Pick) {
+  return {
+    caption: cap("game-day", `${f["away"]} at ${f["home"]}, ${f["when"]}. The players to know, who's out and where the points are. ${tail(p, ["Who are you starting from this one?", "Who scores the most in this one?", "Anyone you're nervous about?"])}`),
+  };
+}
+
 const WRITERS: Record<PostTemplate, (f: Facts, p: Pick) => Record<string, unknown>> = {
   take, list, trade, moment,
   "fleece-or-fair": fleece, "blind-rank": blindRank, "random-week-bracket": bracket, "guess-the-player": guess, "perfect-season": perfect,
   "birthday-picks": birthdayPicks, "stat-shock": statShock, "sim-10000": sim10000, "perfect-lineup": perfectLineup, "stat-by-stat": statByStat,
   "points-replay": pointsReplay, "would-you-rather": wouldYouRather, "power-12": power12, "go-nuclear": goNuclear, "odd-one-out": oddOneOut,
+  "waiver-wire": waiverWire, "start-sit": startSit, "intel-report": intelReport, "game-day": gameDay,
 };
 
 /** Write a post without AI. Same output shape the AI writer returns for that template. */

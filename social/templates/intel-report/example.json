@@ -1,0 +1,47 @@
+{
+ "episode": 1,
+ "eyebrow": "WEEK 15 · INTEL REPORT",
+ "title_top": "3 THINGS",
+ "title_gold": "TO KNOW THIS WEEK",
+ "items": [
+  {
+   "kicker": "NEXT MAN UP",
+   "kind": "next",
+   "name": "Carter Bradley",
+   "team": "JAX",
+   "pos": "QB",
+   "lines": [
+    "Trevor Lawrence (17.8 PPG) is out",
+    "Carter Bradley steps in"
+   ],
+   "take": "Projects 15.4 in Week 15"
+  },
+  {
+   "kicker": "ROLE ON THE RISE",
+   "kind": "rise",
+   "name": "Blake Corum",
+   "team": "LAR",
+   "pos": "RB",
+   "lines": [
+    "Carry share: 41% → 69%",
+    "Last 2 games: 20.8 PPG (was 15)",
+    "Snaps: 44% → 58%"
+   ],
+   "take": "Projects 18 in Week 15"
+  },
+  {
+   "kicker": "ROLE ON THE RISE",
+   "kind": "rise",
+   "name": "Raheim Sanders",
+   "team": "CLE",
+   "pos": "RB",
+   "lines": [
+    "Carry share: 5% → 33%",
+    "Last 2 games: 15.9 PPG (was 5.6)"
+   ],
+   "take": "Only 28% rostered"
+  }
+ ],
+ "cta": "Which one changes your lineup?",
+ "footnote": "Shares from games he actually played"
+}

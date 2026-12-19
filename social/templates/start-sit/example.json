@@ -1,0 +1,50 @@
+{
+ "episode": 1,
+ "eyebrow": "WEEK 15 · PPR",
+ "title_top": "START OR SIT",
+ "title_gold": "WEEK 15",
+ "calls": [
+  {
+   "name": "Kyle Pitts Sr.",
+   "team": "ATL",
+   "pos": "TE",
+   "opp": "@ WAS",
+   "verdict": "START",
+   "why": "WAS allows the 2nd-most PPR points to TEs (18.2 a game)",
+   "proj": "10.1",
+   "ppg": "8.1"
+  },
+  {
+   "name": "Jared Goff",
+   "team": "DET",
+   "pos": "QB",
+   "opp": "@ MIN",
+   "verdict": "SIT",
+   "why": "MIN allows the fewest PPR points to QBs (11.2 a game)",
+   "proj": "15.2",
+   "ppg": "18.4"
+  },
+  {
+   "name": "Jacory Croskey-Merritt",
+   "team": "WAS",
+   "pos": "RB",
+   "opp": "vs ATL",
+   "verdict": "START",
+   "why": "ATL allows the 2nd-most PPR points to RBs (27.9 a game)",
+   "proj": "13.3",
+   "ppg": "11.1"
+  },
+  {
+   "name": "Jaylen Waddle",
+   "team": "DEN",
+   "pos": "WR",
+   "opp": "@ LV",
+   "verdict": "START",
+   "why": "LV allows the 6th-most PPR points to WRs (34.5 a game)",
+   "proj": "14.6",
+   "ppg": "9.7"
+  }
+ ],
+ "cta": "Which call do you disagree with?",
+ "footnote": "PPR. Projections as of posting."
+}

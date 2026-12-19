@@ -1,0 +1,20 @@
+{
+  "id": "start-sit",
+  "title": "Start/Sit in 30 Seconds",
+  "what": "Informative. 4-5 players people are torn on: the player, a short pause, the START/SIT stamp, then the stat behind it and projection vs season PPG; then all the calls on one screen.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "length_note": "Length comes from the data; 22-35 seconds.",
+  "fields": {
+    "calls": "4-5 of {name, team, pos, number?, opp, verdict START|SIT, why, proj, ppg}"
+  },
+  "builder": "src/lib/post-agent-videos/start-sit.ts",
+  "rules": "src/lib/post-agent-videos/info.ts: everyone named as playing is playing this week, with his game still to come at post time; every reason is a real number with its comparison.",
+  "claude_written_on_screen": [],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok",
+  "example": "example.json"
+}

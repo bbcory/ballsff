@@ -39,6 +39,10 @@ const WHAT: Record<string, string> = {
   "power-12": "A countdown of teams to number 1, then the biggest riser and faller.",
   "go-nuclear": "A countdown of five mid-tier players set up for a big week.",
   "odd-one-out": "Three rounds: four players, one doesn't belong.",
+  "game-day": "Informative: one game before kickoff. Top players each side, where the points are, a sneaky start, a fade, who's out.",
+  "intel-report": "Informative: 3 things to know (a role on the rise, the next man up after an injury, a role slipping).",
+  "start-sit": "Informative: 4-5 quick start/sit verdicts, each with the stat behind it.",
+  "waiver-wire": "Informative: the week's best waiver adds (Wednesday: deep adds under 25% rostered).",
 };
 const STATUS: Record<string, { label: string; tone: string }> = {
   planned: { label: "Planned", tone: "text-muted-foreground" },

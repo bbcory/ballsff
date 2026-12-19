@@ -1,0 +1,89 @@
+{
+ "episode": 1,
+ "eyebrow": "WEEK 15 · GAME DAY",
+ "title_top": "GAME DAY BREAKDOWN",
+ "when": "SUN · 8:20 PM ET",
+ "away": {
+  "code": "DET",
+  "name": "Lions"
+ },
+ "home": {
+  "code": "MIN",
+  "name": "Vikings"
+ },
+ "stars": {
+  "away": [
+   {
+    "name": "Jacob Saylors",
+    "short": "J. Saylors",
+    "pos": "RB",
+    "team": "DET",
+    "proj": "23.5"
+   },
+   {
+    "name": "Amon-Ra St. Brown",
+    "short": "A. St. Brown",
+    "pos": "WR",
+    "team": "DET",
+    "proj": "17.8"
+   },
+   {
+    "name": "Jared Goff",
+    "short": "J. Goff",
+    "pos": "QB",
+    "team": "DET",
+    "proj": "15.2"
+   }
+  ],
+  "home": [
+   {
+    "name": "Justin Jefferson",
+    "short": "J. Jefferson",
+    "pos": "WR",
+    "team": "MIN",
+    "proj": "19.1"
+   },
+   {
+    "name": "Kirk Cousins",
+    "short": "K. Cousins",
+    "pos": "QB",
+    "team": "MIN",
+    "proj": "16.6"
+   },
+   {
+    "name": "Aaron Jones Sr.",
+    "short": "A. Jones",
+    "pos": "RB",
+    "team": "MIN",
+    "proj": "12.3"
+   }
+  ]
+ },
+ "edges": [
+  "MIN allows the 2nd-fewest PPR points to RBs (18.3 a game). Tough draw for J. Saylors.",
+  "DET allows the 2nd-most PPR points to QBs (21 a game). Good news for K. Cousins."
+ ],
+ "sneaky": null,
+ "fade": {
+  "name": "Jared Goff",
+  "short": "J. Goff",
+  "pos": "QB",
+  "team": "DET",
+  "proj": "15.2",
+  "why": "Faces the defense that allows the fewest PPR points to QBs",
+  "ppg": "18.4"
+ },
+ "outs": [
+  {
+   "name": "Jahmyr Gibbs",
+   "team": "DET",
+   "pos": "RB",
+   "why": "not expected to play",
+   "ppg": "28.7",
+   "next": "Jacob Saylors",
+   "nextProj": "23.5"
+  }
+ ],
+ "weather": "",
+ "cta": "Who are you starting from this one?"
+}
