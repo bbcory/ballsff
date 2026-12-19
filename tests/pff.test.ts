@@ -23,6 +23,14 @@ describe("PFF data", () => {
     expect(e.scale[0]!.mult).toBeGreaterThan(1);
     expect(e.scale[0]!.mult).toBeLessThanOrEqual(1 + LAYER_CAPS.routes);
   });
+  it("fewer routes never lifts a receiver, even when his targets ran low (Tee Higgins, Dec 2026)", () => {
+    const ctx: PffContext = {
+      players: { wr: [{ routes: 38, routeRate: 95, tgt: 4 }, { routes: 38, routeRate: 95, tgt: 4 }, { routes: 33, routeRate: 87, tgt: 3 }, { routes: 33, routeRate: 87, tgt: 3 }] },
+      units: { CIN: { games: 4, db: 160 } },
+    };
+    const e = pffEffects(ctx, { id: "wr", position: "WR", team: "CIN", opponent: "CAR", touches: 3, deep: false, targets: 3 }).find((x) => x.key === "routes");
+    expect(e === undefined || e.scale[0]!.mult <= 1).toBe(true);
+  });
   it("no routes layer for a player with fewer than 3 charted weeks", () => {
     const ctx: PffContext = { players: { wr: [{ routes: 30, routeRate: 80, tgt: 6 }] }, units: { NYJ: { games: 4, db: 160 } } };
     expect(pffEffects(ctx, { id: "wr", position: "WR", team: "NYJ", opponent: "BUF", touches: 6, deep: false, targets: 6 }).find((x) => x.key === "routes")).toBeUndefined();

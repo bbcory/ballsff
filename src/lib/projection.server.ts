@@ -649,6 +649,8 @@ function scaleStats(stats: StatLine, mult: number, keys?: string[]): StatLine {
 const OPPONENT_LAYERS = new Set<string>(["slot", "pace", "pressure", "trench"]);
 /** Largest combined move the style and opponent layers may make, either way. */
 export const OPPONENT_CAP = 0.12;
+/** All extras together (layers, style, season context) move a market-anchored player at most this much. */
+export const ANCHORED_EXTRA_CAP = 0.1;
 /** A player with no game all season is projected only when the outside weekly number is at least this. */
 export const NO_GAMES_MARKET_FLOOR = 3;
 
@@ -1377,6 +1379,33 @@ async function runModel(
     }
   } catch (err) {
     console.error("[projections] context blend skipped", err);
+  }
+
+  // Extras on top of the market number (Dec 19, 2026, Cory: Tee Higgins at 23, over Ja'Marr Chase). After the
+  // model lines up with the outside weekly number, the layers, style edge and season context were added with
+  // no overall limit, and much of what they measure the market already priced. Together they now move an
+  // anchored player at most ANCHORED_EXTRA_CAP either way. Unanchored players and role changes keep them.
+  {
+    const anchorOf = new Map(inputs.players.map((p) => [p.id, p.anchorPoints]));
+    for (const row of projected) {
+      const c = row.contributions as unknown as Record<string, number>;
+      const anchor = anchorOf.get(row.playerId);
+      if (anchor == null || row.points <= 0 || !Number.isFinite(c.market)) continue;
+      const model = ["base", "matchup", "gameScript", "weather", "market", "availability", "calibration"].reduce((n, k) => n + (Number(c[k]) || 0), 0);
+      if (!(model > 0)) continue;
+      const lo = model * (1 - ANCHORED_EXTRA_CAP);
+      const hi = model * (1 + ANCHORED_EXTRA_CAP);
+      if (row.points >= lo && row.points <= hi) continue;
+      const next = Math.round(Math.min(hi, Math.max(lo, row.points)) * 100) / 100;
+      const ratio = next / row.points;
+      const stats: Record<string, number> = {};
+      for (const [k, v] of Object.entries(row.stats as Record<string, number>))
+        stats[k] = typeof v === "number" && k !== "gp" && k !== "pts_allow" && k !== "yds_allow" ? Math.round(v * ratio * 100) / 100 : v;
+      row.stats = stats as never;
+      c["extrasCap"] = Math.round((next - row.points) * 100) / 100;
+      row.points = next;
+      row.contributions.total = next;
+    }
   }
 
   // Downgraded players' work goes to the teammates who really absorb it.

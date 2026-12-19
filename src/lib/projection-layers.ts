@@ -234,7 +234,10 @@ export function pffEffects(ctx: PffContext, p: LayerPlayer): LayerEffect[] {
     // Only a real role change: steady roles are already in his recent targets.
     if (recent != null && before != null && Math.abs(recent - before) >= 8) {
       const expected = (recent / 100) * (own.db / own.games) * tprr;
-      const mult = 1 + clamp(0.5 * (expected / p.targets - 1) * LAYER_WEIGHTS.routes, -LAYER_CAPS.routes, LAYER_CAPS.routes);
+      let mult = 1 + clamp(0.5 * (expected / p.targets - 1) * LAYER_WEIGHTS.routes, -LAYER_CAPS.routes, LAYER_CAPS.routes);
+      // The move follows the role change (Dec 19, 2026): fewer routes never lifts him and more routes never
+      // cuts him. Tee Higgins ran fewer routes (95% → 87%) but drew few targets, and this lifted him +1.9.
+      if ((recent < before && mult > 1) || (recent > before && mult < 1)) mult = 1;
       if (Math.abs(mult - 1) >= 0.01)
         out.push({
           key: "routes",
