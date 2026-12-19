@@ -114,10 +114,13 @@ export function clauseMayBeAboutSomeoneElse(clause: string, name: string): boole
   });
 }
 
-/** Words that hand the sentence to another subject ("... after Trevor Lawrence is ruled out"). */
-const HANDOFF = /\s+(?:after|with|as|because|since|while|when|following|amid|despite|so|meaning|leaving|opening|once|until|replacing|in place of|filling in for|for injured)\s+/gi;
+/** Words that hand the sentence to another subject ("... after Trevor Lawrence is ruled out"). Not "as": "listed as questionable". */
+const HANDOFF = /\s+(?:after|with|because|since|while|when|following|amid|despite|so|meaning|leaving|opening|once|until|replacing|in place of|filling in for|for injured)\s+/gi;
 /** A clause whose subject is a group or a count is about other players ("2 Lions RBs ruled OUT"). */
 const GROUP_SUBJECT = /^\s*(?:\d+|two|three|four|five|several|both|multiple|other|his|their)\b|\b(?:qbs|rbs|wrs|tes|players|starters|teammates|backs|receivers|linemen|others)\b/i;
+
+/** Words a Title Case headline capitalizes that are never part of a person's name. */
+const TITLE_WORDS = new Set(["ruled", "rule", "rules", "out", "in", "questionable", "doubtful", "inactive", "inactives", "active", "injury", "injured", "report", "update", "updates", "news", "fantasy", "nfl", "practice", "returns", "return", "returning", "back", "start", "starts", "starting", "starter", "will", "won", "not", "play", "plays", "playing", "game", "games", "vs", "for", "to", "with", "after", "set", "turn", "turns", "officially", "expected", "limited", "full", "misses", "miss", "final", "breaking", "latest", "status", "is", "of", "on", "at", "and", "as", "a", "an", "qb", "rb", "wr", "te", "hq", "listed", "declared", "placed", "activated", "designated", "rookie", "star", "coach", "head", "says", "said", "confirms", "against"]);
 
 /** Index of the first other person's name (two capitalized words, not his, a team, a place or a day) at or after `from`. */
 function otherNameAt(text: string, name: string, from = 0): number {
@@ -126,7 +129,7 @@ function otherNameAt(text: string, name: string, from = 0): number {
   re.lastIndex = from;
   for (let m = re.exec(text); m; m = re.exec(text)) {
     const a = plain(m[1]!), b = plain(m[2]!);
-    const skip = (w: string) => own.has(w) || NOT_A_NAME.has(w) || TEAM_WORDS.has(w);
+    const skip = (w: string) => own.has(w) || NOT_A_NAME.has(w) || TEAM_WORDS.has(w) || TITLE_WORDS.has(w);
     if (!skip(a) || !skip(b)) { if (!(own.has(a) || own.has(b))) return m.index; }
     re.lastIndex = m.index + 1;
   }
@@ -182,7 +185,8 @@ export function statusForPlayer(headline: string, summary: string, name: string,
     const c = ` ${plain(clause)} `;
     return c.includes(` ${full} `) || (allowLast && c.includes(` ${last} `));
   };
-  const sentencesOf = (text: string) => text.split(/(?<=[.!?;])\s+/).map((x) => x.trim()).filter(Boolean);
+  // Never split after a name suffix or "vs." ("Deebo Samuel Sr. Questionable for Thursday" is one sentence).
+  const sentencesOf = (text: string) => text.split(/(?<!\b(?:Jr|Sr|St|Mr|Dr|vs|II|III|IV)\.)(?<=[.!?;])\s+/).map((x) => x.trim()).filter(Boolean);
   const read = (text: string, allowLast: boolean, maxSentences: number) => {
     for (const sentence of sentencesOf(text).slice(0, maxSentences)) {
       // A sentence about leaving the game in progress is skipped whole, whichever clause holds the ruling.
@@ -235,7 +239,11 @@ export function statusForPlayer(headline: string, summary: string, name: string,
   // The whole headline counts for an item about him alone, but never for IR (see above), and
   // not when the headline is about someone else by name.
   if (only && !namesSomeoneElse(headline, name)) {
-    const whole = statusFromHeadline(headline);
+    // Only the part about him, here too: a Title Case headline can't be checked for other names
+    // ("Jaguars Turn to Quinn Ewers as Lawrence Ruled Out vs Texans" put the new starter on Out, Dec 19, 2026).
+    const mine = sentencesOf(headline).filter((x) => names(x, true));
+    const text = mine.length ? mine.map((x) => ownSegment(x, name, true).seg).join(" ") : headline;
+    const whole = statusFromHeadline(text);
     if (whole !== null && whole !== "IR") return whole;
   }
   return read(summary, only, 3);

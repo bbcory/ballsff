@@ -208,3 +208,12 @@ describe("name lists share the status after them", () => {
     expect(statusForPlayer("49ers injury report vs. Chargers: Mike Evans, Deebo Samuel among 4 players questionable with 1 player ruled out", "", "Mike Evans", true)).not.toBe("Out");
   });
 });
+
+describe("Title Case headlines about two players (Dec 19, 2026)", () => {
+  it("never puts the new starter on Out", () => {
+    expect(statusForPlayer("Jaguars Turn to Quinn Ewers as Lawrence Ruled Out vs Texans", "", "Quinn Ewers", true)).not.toBe("Out");
+    expect(statusForPlayer("Trevor Lawrence (concussion) out vs. Texans; Quinn Ewers to start for Jaguars", "", "Quinn Ewers", true)).not.toBe("Out");
+    expect(statusForPlayer("Trevor Lawrence (concussion) out vs. Texans; Quinn Ewers to start for Jaguars", "", "Trevor Lawrence", true)).toBe("Out");
+    expect(statusForPlayer("Jaguars Rule Out QB Trevor Lawrence For Week 15", "", "Trevor Lawrence", true)).not.toBe("");
+  });
+});
