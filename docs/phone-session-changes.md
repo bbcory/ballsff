@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-18 — Nightly check: 12-18 changes not logged below
+
+- Matchup speed (`7e3509a`): a save that changes nothing but a timestamp no longer counts as a league change, so saved matchups aren't thrown away (migration 0296 replaces `bump_league_data_version`; no new table). Screens never wait more than 2 seconds on a rebuild, finished weeks are cached, lighter preloads. Playoff lineups get a loading state, and league home shows this round's bracket.
+- Admin waiver claims page (`e19c985`): every pending claim and recent result across leagues, site admin only (`admin-claims.*`, checked with `has_role`). The trade builder locks to teams that are allowed to trade after the deadline.
+- Post Agent (`580e87b`, `93108bf`, `ba6f8fb`, `1cb52ca`): Blind Rank and Random Week Bracket take position, season, week and episode from the data (a test fails any template that hard-codes them); Big Moment posts only for NFL, NBA, NHL and MLB; labels only use finished weeks, Stat Shock uses real hot streaks, Birthday Picks the true best/worst; two informative TikToks a day (Game Day Breakdown, Intel Report, Start/Sit, Waiver Wire) that re-check everyone named is still playing before posting.
+- GitHub (`2e4e453`): CI, phone screens and the bundle report now run only when started by hand from the Actions tab, so free minutes go to post rendering. Tests no longer run on every push automatically (this nightly check still runs them). Earlier today some GitHub jobs didn't start because of a GitHub billing/spending-limit message; Post render runs since then have succeeded.
+- Review: migration 0296 is in `drizzle/migrations` with journal and snapshot entries; no new tables. No edits to `.env`, the protected Supabase client files or `src/routeTree.gen.ts`. Players matched by ID. No secrets in code, no Node-only code in the app, semantic colors only, no new notifications, no auto sign-out or betting wording.
+- Tests (403 files, 3,284 tests) and the type check pass.
+
 ## 2026-12-17 — Nightly check: 12-17 changes not logged below
 
 - Post render sign-in (`9c9fe2e`): the GitHub render job no longer needs stored HQ secrets. It signs in with GitHub's own signed token, and the app (`github-oidc.ts`, `github-oidc.server.ts`) accepts it only from `post-render.yml` on `main` in this repo (checked by repo and owner ID, signature checked against GitHub's keys). The job token still works if it's ever added. Upload links now overwrite (`e259b6b`), so a post that was reset and rewritten can reuse its file name.
