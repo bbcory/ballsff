@@ -23,7 +23,9 @@ const IR = /\bplac(?:e|es|ing)\b[^.;,:]{0,40}\bon\s+(the\s+)?(injured reserve|ir
 const OUT = /\bruled out\b|\b(will not|won't|will miss|to miss|is set to miss|expected to miss|out)\s+(play|suit up|dress|sunday|monday|thursday|saturday|week \d+|vs\.?|against|this week|tonight|the game)\b|\bis out (for|vs\.?|against|this|indefinitely)\b|\bdeclared inactive\b|\binactive\b|\bout indefinitely\b|\b(will not|won't) have\b|\bwill (sit|sit out|be sidelined)\b|\bsitting out\b|\bmissing (his |their )?(first |second |third |fourth |fifth |\d+(st|nd|rd|th) )?(straight |consecutive )?games?\b|\bout (sunday|monday|thursday|saturday) night\b/i;
 const DOUBTFUL = /\b(listed|is|as|now)\s+doubtful\b|\bdoubtful (for|vs\.?|against|to play|sunday|monday|thursday)\b/i;
 const QUESTIONABLE = /\b(listed|is|as|now)\s+questionable\b|\bquestionable (for|vs\.?|against|to play|sunday|monday|thursday)\b/i;
-const CLEARED = /\b(is active|are active|will be active|active (for|vs\.?|against|tonight|sunday|monday|thursday)|will play|cleared to play|activat(?:e|es|ed)\b[^.;]{0,30}\b(from|off)( the)? (injured reserve|ir|pup)|removed from( the)? injury report|off( the)? injury report|no injury designation|good to go)\b/i;
+const CLEARED = /\b(is active|are active|will be active|active (for|vs\.?|against|tonight|sunday|monday|thursday)|will play|cleared to play|activat(?:e|es|ed)\b[^.;]{0,30}\b(from|off)( the)? (injured reserve|ir|pup)|removed from( the)? injury report|off( the)? injury report|no injury designation|good to go|back in action|set (?:to return|for (?:a |his )?return)|will start|gets the start|named (?:the )?starter|will return (?:vs\.?|against|this week|sunday|monday|thursday|saturday|tonight)|returns (?:vs\.?|against|this week|sunday|monday|thursday|saturday|tonight))\b/i;
+/** "Jahmyr Gibbs back" as its own clause: he's back. (Never "back injury": that has a word after it.) */
+const BACK_AT_END = /\bback\s*$/i;
 
 /** The status a headline announces, or null when it doesn't clearly announce one. */
 export function statusFromHeadline(text: string): NewsStatus | null {
@@ -36,7 +38,7 @@ export function statusFromHeadline(text: string): NewsStatus | null {
   if (OUT.test(t)) return "Out";
   if (DOUBTFUL.test(t)) return "Doubtful";
   if (QUESTIONABLE.test(t)) return "Questionable";
-  if (CLEARED.test(t) || /\bactive\s*$/i.test(t)) return "";
+  if (CLEARED.test(t) || /\bactive\s*$/i.test(t) || BACK_AT_END.test(t)) return "";
   return null;
 }
 
@@ -112,9 +114,68 @@ export function clauseMayBeAboutSomeoneElse(clause: string, name: string): boole
   });
 }
 
+/** Words that hand the sentence to another subject ("... after Trevor Lawrence is ruled out"). */
+const HANDOFF = /\s+(?:after|with|as|because|since|while|when|following|amid|despite|so|meaning|leaving|opening|once|until|replacing|in place of|filling in for|for injured)\s+/gi;
+/** A clause whose subject is a group or a count is about other players ("2 Lions RBs ruled OUT"). */
+const GROUP_SUBJECT = /^\s*(?:\d+|two|three|four|five|several|both|multiple|other|his|their)\b|\b(?:qbs|rbs|wrs|tes|players|starters|teammates|backs|receivers|linemen|others)\b/i;
+
+/** Index of the first other person's name (two capitalized words, not his, a team, a place or a day) at or after `from`. */
+function otherNameAt(text: string, name: string, from = 0): number {
+  const own = new Set(plain(name).split(" "));
+  const re = /\b([A-Z][a-z'’-]+)\s+([A-Z][a-z'’-]+)\b/g;
+  re.lastIndex = from;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const a = plain(m[1]!), b = plain(m[2]!);
+    const skip = (w: string) => own.has(w) || NOT_A_NAME.has(w) || TEAM_WORDS.has(w);
+    if (!skip(a) || !skip(b)) { if (!(own.has(a) || own.has(b))) return m.index; }
+    re.lastIndex = m.index + 1;
+  }
+  return -1;
+}
+
+/**
+ * The part of a clause that is about him: from the last hand-off word or other person before his
+ * name to the first one after it. Dec 18, 2026: "Quinn Ewers to start for Jags after Trevor Lawrence
+ * is ruled out" put the STARTER on Out. `cut` = something else follows, so later clauses aren't his.
+ */
+function ownSegment(clause: string, name: string, allowLast: boolean): { seg: string; cut: boolean } {
+  const text = clause.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const parts = plain(name).split(" ");
+  const last = [...parts].reverse().find((w) => !SUFFIX.test(w)) ?? parts[parts.length - 1]!;
+  const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const fullRe = new RegExp(parts.map(esc).join("[\\s.'’-]+"), "i");
+  let m = fullRe.exec(text);
+  if (!m && allowLast) m = new RegExp(`\\b${esc(last)}\\b`, "i").exec(text);
+  if (!m) return { seg: clause, cut: false };
+  const start = m.index, end = m.index + m[0].length;
+  let from = 0;
+  for (const h of text.slice(0, start).matchAll(HANDOFF)) from = (h.index ?? 0) + h[0].length;
+  const before = otherNameAt(text.slice(0, start), name, from);
+  if (before >= 0) from = Math.max(from, before + 1 + (text.slice(before).search(/\s/) + 1 || 0));
+  let to = text.length;
+  HANDOFF.lastIndex = 0;
+  const after = text.slice(end);
+  const hand = after.search(HANDOFF);
+  if (hand >= 0) to = end + hand;
+  const other = otherNameAt(text, name, end);
+  if (other >= 0 && other < to) to = other;
+  return { seg: text.slice(from, to), cut: to < text.length };
+}
+
+/** Nothing in the segment but his name, a team, and an injury in brackets. */
+function isBareName(seg: string, name: string, allowLast: boolean): boolean {
+  const own = new Set(plain(name).split(" "));
+  const words = plain(seg.replace(/\([^)]*\)/g, " ")).split(" ").filter(Boolean);
+  if (!words.some((w) => own.has(w))) return false;
+  return words.every((w) => own.has(w) || TEAM_WORDS.has(w) || NOT_A_NAME.has(w) || SUFFIX.test(w) || /^(qb|rb|wr|te|s)$/.test(w)) && (allowLast || words.filter((w) => own.has(w)).length >= 2);
+}
+
+/** A team defense ("Carolina Panthers") is never read from news: its name is the team's, and every story about the team names it. */
+const isTeamName = (name: string) => plain(name).split(" ").every((w) => TEAM_WORDS.has(w) || NOT_A_NAME.has(w) || w === "dst" || w === "d");
+
 export function statusForPlayer(headline: string, summary: string, name: string, only: boolean): NewsStatus | null {
   const full = plain(name);
-  if (!full) return null;
+  if (!full || isTeamName(name)) return null;
   const parts = full.split(" ");
   const last = [...parts].reverse().find((w) => !SUFFIX.test(w)) ?? full;
   const names = (clause: string, allowLast: boolean) => {
@@ -130,7 +191,31 @@ export function statusForPlayer(headline: string, summary: string, name: string,
       const clauses = sentence.split(/,\s+|:\s+|\s+(?:and|but|while|as)\s+/i);
       const at = clauses.findIndex((c) => names(c, allowLast));
       if (at < 0) continue;
-      for (const [k, c] of clauses.slice(at).entries()) {
+      let listed = false;
+      for (const [k, raw] of clauses.slice(at).entries()) {
+        // His own clause: only the part about him. A later clause only while it's still about him:
+        // a new subject (a count, a group, another person) ends the reading. Dec 18, 2026: "Jahmyr
+        // Gibbs back, 2 Lions RBs ruled OUT" put Gibbs on Out the night before he played.
+        let c = raw;
+        if (k === 0) {
+          const own = ownSegment(raw, name, allowLast);
+          c = own.seg;
+          // Just his name (and maybe the injury in brackets): he's one item of a list whose status comes
+          // after the last name ("Trevor Lawrence (concussion), Bucky Irving (ankle) ruled out").
+          listed = isBareName(c, name, allowLast);
+          const st0 = statusFromHeadline(c);
+          if (st0 === null && own.cut && !listed) break;
+        } else if (GROUP_SUBJECT.test(raw)) {
+          break;
+        } else if (listed) {
+          // Still the list: read up to where the sentence hands off to something else.
+          HANDOFF.lastIndex = 0;
+          const h = raw.search(HANDOFF);
+          c = h >= 0 ? raw.slice(0, h) : raw;
+        } else if (!/\b(?:were|are)\b/i.test(raw) && (otherNameAt(raw, name) >= 0 || clauseMayBeAboutSomeoneElse(raw, name))) {
+          // ("Meyers and Bowers were inactive": a plural verb covers both of them.)
+          break;
+        }
         const st = statusFromHeadline(c);
         if (st === null) continue;
         // IR is a season-level tag and sticks, so it has to be said about HIM: in the clause that

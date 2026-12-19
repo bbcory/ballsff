@@ -177,3 +177,34 @@ describe("leaving a game says nothing about next week", () => {
     expect(gibbs("Lions' Jahmyr Gibbs: Won't play Sunday")).toBe("Out");
   });
 });
+
+describe("headlines about two players (Dec 18, 2026)", () => {
+  it("never puts the returning player on Out because someone else in the headline is out", () => {
+    expect(statusForPlayer("Injury report: Jahmyr Gibbs back, 2 Lions RBs ruled OUT", "", "Jahmyr Gibbs", true)).not.toBe("Out");
+    expect(statusForPlayer("Injury report: Jahmyr Gibbs back, 2 Lions RBs ruled OUT", "", "Jahmyr Gibbs", false)).not.toBe("Out");
+  });
+  it("reads the starter as playing and the injured one as out", () => {
+    const h = "Quinn Ewers to start for Jags after Trevor Lawrence is ruled out";
+    expect(statusForPlayer(h, "", "Quinn Ewers", false)).not.toBe("Out");
+    expect(statusForPlayer(h, "", "Trevor Lawrence", false)).toBe("Out");
+  });
+  it("never reads a status for a team defense", () => {
+    expect(statusForPlayer("Bengals RB Samaje Perine questionable with hip injury", "Cincinnati faces the Carolina Panthers on Sunday.", "Carolina Panthers", false)).toBeNull();
+  });
+  it("still reads plain single-player news", () => {
+    expect(statusForPlayer("Brandon Aiyuk won't play in Week 15", "", "Brandon Aiyuk", true)).toBe("Out");
+    expect(statusForPlayer("Lions' Jahmyr Gibbs: Ruled out for Week 15", "", "Jahmyr Gibbs", true)).toBe("Out");
+    expect(statusFromHeadline("NFL Week 15 injury report: Lions' Jahmyr Gibbs back in action")).toBe("");
+  });
+});
+
+describe("name lists share the status after them", () => {
+  it("reads each listed player, and never takes a group's status", () => {
+    const h = "NFL injury tracker Week 15: Latest news, fantasy implications as Trevor Lawrence (concussion), Bucky Irving (ankle/personal) ruled out; Jahmyr Gibbs (ankle), Parker Washington (shoulder) set for returns";
+    expect(statusForPlayer(h, "", "Trevor Lawrence", false)).toBe("Out");
+    expect(statusForPlayer(h, "", "Bucky Irving", false)).toBe("Out");
+    expect(statusForPlayer(h, "", "Jahmyr Gibbs", false)).not.toBe("Out");
+    expect(statusForPlayer("NFL news roundup: Joe Burrow, Jahmyr Gibbs good to go; Jaycee Horn questionable to make return", "", "Joe Burrow", false)).toBe("");
+    expect(statusForPlayer("49ers injury report vs. Chargers: Mike Evans, Deebo Samuel among 4 players questionable with 1 player ruled out", "", "Mike Evans", true)).not.toBe("Out");
+  });
+});
