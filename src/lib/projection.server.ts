@@ -1390,7 +1390,7 @@ async function runModel(
     for (const row of projected) {
       const c = row.contributions as unknown as Record<string, number>;
       const anchor = anchorOf.get(row.playerId);
-      if (anchor == null || row.points <= 0 || !Number.isFinite(c.market)) continue;
+      if (anchor == null || row.points <= 0 || !Number.isFinite(c["market"])) continue;
       const model = ["base", "matchup", "gameScript", "weather", "market", "availability", "calibration"].reduce((n, k) => n + (Number(c[k]) || 0), 0);
       if (!(model > 0)) continue;
       const lo = model * (1 - ANCHORED_EXTRA_CAP);
