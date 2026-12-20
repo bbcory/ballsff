@@ -18,7 +18,7 @@ ROW = 72; Y0 = 670
 y1 = {p: Y0 + i * ROW for i, p in enumerate(ORDER1)}
 # match timing
 DUR = [3.1] * 4 + [3.7] * 2 + [4.6]
-T0 = 1.7; mt = []
+T0 = 2.3; mt = []   # the rule line is 8 words: 1.7 s was too short to read it
 t = T0
 for d in DUR: mt.append(t); t += d
 T_CHAMP = t + 0.2
@@ -69,7 +69,7 @@ scene = f'''<template>
 #bg1 {{ position:absolute; left:-300px; top:-250px; width:1680px; height:1100px; background:radial-gradient(ellipse at center, rgba(212,175,55,.22), rgba(0,0,0,0) 60%); }}
 #flash {{ position:absolute; inset:0; background:#fff; opacity:0; }}
 #hdr {{ position:absolute; left:120px; top:298px; width:660px; }}
-#eye {{ display:flex; justify-content:space-between; font-size:26px; font-weight:800; letter-spacing:.14em; color:#d4af37; }}
+#eye {{ display:flex; justify-content:space-between; gap:20px; white-space:nowrap; font-size:26px; font-weight:800; letter-spacing:.14em; color:#d4af37; }}
 #title {{ font-family:"League Gothic", sans-serif; font-size:84px; line-height:.92; margin-top:4px; }}
 #title b {{ color:#d4af37; font-weight:400; }}
 .en {{ position:absolute; height:60px; border-radius:12px; background:#141418; border:2px solid rgba(255,255,255,.1); display:flex; align-items:center; padding:0 8px; }}

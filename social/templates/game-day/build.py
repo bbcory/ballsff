@@ -69,7 +69,7 @@ css = CSS + f"""
 .nx {{ font-size:32px; color:{GREEN}; margin-top:6px; }}
 .ch {{ font-size:28px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; color:var(--c); border-bottom:3px solid var(--c); padding-bottom:4px; }}
 .sr {{ display:flex; align-items:center; gap:14px; height:74px; border-bottom:1px solid rgba(255,255,255,.08); }}
-.sp {{ font-size:26px; font-weight:900; color:{GOLD}; width:50px; flex:none; }}
+.sp {{ font-size:28px; font-weight:900; color:{GOLD}; width:54px; flex:none; }}
 .sn {{ flex:1; min-width:0; font-weight:900; white-space:nowrap; overflow:hidden; }}
 .sv {{ font-size:60px; flex:none; }}
 """

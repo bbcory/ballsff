@@ -13,7 +13,7 @@ for c in C:
 VC = {"START": GREEN, "SIT": RED}
 
 T_HOOK = 2.4
-D = 5.6
+D = 6.0   # the reason line stays up about 3.5 s (12 words read in a little over 3)
 starts = [T_HOOK + i * D for i in range(len(C))]
 T_LIST = starts[-1] + D
 T_CTA = T_LIST + 3.6
@@ -47,7 +47,7 @@ css = CSS + f"""
 script = deck_script(starts, D)
 for i, t in enumerate(starts):
     script += f'tl.fromTo("#v{i}", {{ opacity: 0, scale: 2.6 }}, {{ opacity: 1, scale: 1, duration: 0.22, ease: "power4.in" }}, {t + 1.8:.3f});\n'
-    script += stagger([f"w{i}", f"h{i}"], t + 2.4, 0.7)
+    script += stagger([f"w{i}", f"h{i}"], t + 2.2, 0.7)
 script += 'tl.set("#n", { opacity: 0 }, %.3f);\n' % T_LIST + stagger([f"l{i}" for i in range(len(C))], T_LIST + 0.1, 0.2)
 script += f'tl.fromTo("#cta", {{ opacity: 0, scale: 1.1 }}, {{ opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});\n'
 ev = [[0.3, "impact"]] + [[t, "whoosh"] for t in starts] + [[t + 1.8, "stamp"] for t in starts] + [[t + 2.0, "impact", 0.7] for t in starts] + \

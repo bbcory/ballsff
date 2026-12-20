@@ -59,7 +59,7 @@ scene = f'''<template>
 #bg1 {{ position:absolute; left:-300px; top:-250px; width:1680px; height:1100px; background:radial-gradient(ellipse at center, rgba(212,175,55,.22), rgba(0,0,0,0) 60%); }}
 #bg2 {{ position:absolute; inset:0; background:repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 2px, transparent 2px 64px); }}
 #hdr {{ position:absolute; left:120px; top:250px; width:660px; }}
-#eye {{ display:flex; justify-content:space-between; font-size:26px; font-weight:800; letter-spacing:.14em; color:#d4af37; }}
+#eye {{ display:flex; justify-content:space-between; gap:20px; white-space:nowrap; font-size:26px; font-weight:800; letter-spacing:.14em; color:#d4af37; }}
 #title {{ font-family:"League Gothic", sans-serif; font-size:78px; line-height:.92; margin-top:6px; }}
 #title b {{ color:#d4af37; font-weight:400; }}
 #stage {{ position:absolute; left:120px; top:446px; width:660px; height:200px; perspective:1400px; }}

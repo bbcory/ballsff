@@ -16,7 +16,7 @@ ORDER = SPEC_IN["order"]
 truth = sorted(D, key=lambda n: -D[n]["ppg"])
 TRUE = {n: i + 1 for i, n in enumerate(truth)}
 
-T0, PER = 1.6, 4.3
+T0, PER = 2.1, 4.3   # the hook line is 7 words: 1.6 s was too short to read it
 rev = [T0 + k * PER for k in range(5)]
 T_TRUTH = rev[-1] + PER + 0.6
 truth_t = [T_TRUTH + 0.9 + k * 0.85 for k in range(5)]  # per slot, slot 1..5
@@ -55,7 +55,7 @@ scene = f'''<template>
 #bg2 {{ position:absolute; inset:0; background:repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 2px, transparent 2px 70px); }}
 #flash {{ position:absolute; inset:0; background:#fff; opacity:0; }} #redflash {{ position:absolute; inset:0; background:#e5484d; opacity:0; }}
 #hdr {{ position:absolute; left:120px; top:298px; width:660px; }}
-#eye {{ display:flex; justify-content:space-between; font-size:26px; font-weight:800; letter-spacing:.14em; color:#d4af37; }}
+#eye {{ display:flex; justify-content:space-between; gap:20px; white-space:nowrap; font-size:26px; font-weight:800; letter-spacing:.14em; color:#d4af37; }}
 #title {{ font-family:"League Gothic", sans-serif; font-size:96px; line-height:.92; margin-top:4px; }}
 #title b {{ color:#d4af37; font-weight:400; }}
 #rules {{ margin-top:6px; font-size:26px; font-weight:800; color:rgba(255,255,255,.75); }}
@@ -95,7 +95,7 @@ scene = f'''<template>
 </style>
 <div id="root" data-composition-id="br" data-width="1080" data-height="1920">
   <div id="bg1" data-layout-allow-overflow></div><div id="bg2"></div>
-  <div id="hdr"><div id="eye"><span>BLIND RANK · {" · ".join(x for x in ([f"EP {EPI}"] if EPI else []) + ([SEASON] if SEASON else []))} {POS}s</span><span>BB SPORTS</span></div>
+  <div id="hdr"><div id="eye"><span>{" · ".join(x for x in [f"{SEASON} {POS}s".strip()] + ([f"EP {EPI}"] if EPI else []))}</span><span>BB SPORTS</span></div>
     <div id="title">BLIND RANK <b>5 {POS}s</b></div>
     <div id="rules">Place each before seeing the next. No moving.</div></div>
   <div id="hook" class="clip" data-start="0" data-duration="{T0:.3f}"><div id="hq">{"".join('<div class="q">?</div>' for _ in range(5))}</div><div id="hl">5 {POS}s. ONE SHOT. NO TAKE-BACKS.</div></div>

@@ -16,7 +16,7 @@ scene = f'''<template>
 #bg2 {{ position:absolute; inset:0; background:repeating-radial-gradient(circle at 50% 33%, rgba(255,255,255,.03) 0 2px, transparent 2px 60px); }}
 #flash {{ position:absolute; inset:0; background:#fff; opacity:0; }}
 #hdr {{ position:absolute; left:120px; top:298px; width:660px; }}
-#eye {{ display:flex; justify-content:space-between; font-size:26px; font-weight:800; letter-spacing:.14em; color:#d4af37; }}
+#eye {{ display:flex; justify-content:space-between; gap:20px; white-space:nowrap; font-size:26px; font-weight:800; letter-spacing:.14em; color:#d4af37; }}
 #title {{ font-family:"League Gothic", sans-serif; font-size:96px; line-height:.92; margin-top:4px; }}
 #title b {{ color:#d4af37; font-weight:400; }}
 #sub {{ margin-top:6px; font-size:26px; font-weight:800; color:rgba(255,255,255,.75); }}

@@ -52,7 +52,7 @@ CSS = f"""
 .take {{ font-size:42px; font-weight:900; line-height:1.2; margin-top:auto; padding-top:24px; color:{GOLD}; }}
 .chips {{ display:flex; gap:16px; margin-top:auto; padding-top:26px; }}
 .chip {{ flex:1; border-radius:18px; background:#1c1c22; padding:16px 14px 10px; text-align:center; }}
-.cl {{ font-size:26px; font-weight:900; letter-spacing:.08em; color:{GOLD}; white-space:nowrap; }}
+.cl {{ font-size:28px; font-weight:900; letter-spacing:.08em; color:{GOLD}; white-space:nowrap; }}
 .cv {{ font-size:96px; line-height:1.02; }}
 #sub {{ position:absolute; left:{L}px; top:560px; width:{W}px; font-size:52px; font-weight:900; line-height:1.15; color:rgba(255,255,255,.92); }}
 #cta {{ position:absolute; left:{L}px; top:620px; width:{W}px; height:300px; border-radius:26px; border:3px solid {GOLD}; background:#16140c; display:flex; flex-direction:column; justify-content:center; text-align:center; padding:0 30px; }}
