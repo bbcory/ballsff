@@ -2,13 +2,15 @@
  * Post Agent I/O (Dec 16, 2026). Rules in post-agent.ts (pure, tested). Buffer in buffer.server.ts.
  *
  * Flow for every post (table post_queue, 0294):
- *   planned  — ensurePlan lays out today + tomorrow (4 X, 3 TikTok a day).
- *   ready    — writeDue builds it from the public PPR Lab snapshot, Claude writes it (claudeWrite,
+ *   planned  — ensurePlan lays out today + tomorrow (4 X, 5 TikTok a day).
+ *   ready    — writeDue builds it a few hours before it goes out (post-agent-timing.ts: what a post may say
+ *              depends on whose games are over, on, or still to come) from the public PPR Lab snapshot, Claude writes it (claudeWrite,
  *              Sonnet, Big Baller monthly cap), checkPost fact-checks every number; one rewrite,
  *              then the post is dropped (never posted with a problem).
  *   rendering/rendered — the GitHub "Post render" job claims ready posts (claimRenders), renders the
  *              still or video, uploads it with a signed URL and reports back (finishRender).
- *   queued   — queueDue hands rendered posts to Buffer up to 20 h ahead at their exact time.
+ *   queued   — queueDue hands rendered posts to Buffer a couple of hours ahead at their exact time, after one
+ *              more check that the players in them are still healthy.
  *   posted   — syncQueued reads Buffer back after the time and saves the link.
  * A post that misses its window is dropped, never posted stale. Nothing here posts while the
  * agent is off (site_settings post_agent.enabled) — planning and writing still run so Cory can see
@@ -25,6 +27,7 @@ import {
   type PostAgentSettings, type PostPlatform, type PostTemplate, allowedNumbers, numbersIn,
 } from "./post-agent";
 import type { VideoExtra } from "./post-agent-videos/shared";
+import { finishedWeek, fullRecapWeek, gameState, recapWeek, seasonCohort, settledAt, upcomingAt, type Timing } from "./post-agent-timing";
 
 /** Private (0201). Buffer and the admin page get short signed links; nothing here is public. */
 export const MEDIA_BUCKET = "social-posts";
@@ -108,11 +111,12 @@ function lastN(intel: LabIntel, id: string, n: number) {
 }
 
 /** Everything the writer may say about a player. Numbers only from here. */
-function playerFacts(p: LabPlayer, intel: LabIntel) {
+function playerFacts(p: LabPlayer, intel: LabIntel, played = false) {
   return {
     name: p.name, team: p.team, pos: p.pos, posRank: p.posRank ?? null, ppg: round1(p.ppg), games: p.games,
-    last3: lastN(intel, p.id, 3), thisWeekProj: round1(p.week), opponent: p.opp, valueGrade: p.value,
-    seasonPoints: round1(p.ppg * p.games), injury: p.injury || "healthy",
+    // Once his game this week is over, there is no "this week" left to talk about (post-agent-timing.ts).
+    last3: lastN(intel, p.id, 3), thisWeekProj: played ? null : round1(p.week), opponent: played ? null : p.opp, valueGrade: p.value,
+    seasonPoints: round1(p.ppg * p.games), injury: p.injury || "healthy", ...(played ? { playedThisWeek: true } : {}),
   };
 }
 
@@ -131,12 +135,19 @@ async function recentIds(now: number) {
 interface Built { data: Record<string, unknown>; facts: Record<string, unknown>; ask: string; template: PostTemplate; /** Names the caption must not give away (Guess the Player). */ forbid?: string[]; /** Why a different TikTok went out than planned. */ swap?: string }
 type BuildFail = { fail: string };
 
-function buildTake(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, sense: typeof import("./post-agent-sense")): Built | BuildFail {
-  // Evening take leans sell-high (contrarian), lunch take leans breakout; buy-low fills in.
-  const order: Array<Forecast["call"]> = row.slot === 4 ? ["sell_high", "breakout", "buy_low"] : ["breakout", "buy_low", "sell_high"];
+function buildTake(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, sense: typeof import("./post-agent-sense"), timing: Timing): Built | BuildFail {
+  // Evening take leans sell-high (contrarian), lunch take leans breakout; buy-low fills in. In the fantasy
+  // playoffs most leagues can't trade any more, so both lead with the breakout and trade calls only fill in.
+  const playoffs = (snap.pool.playoffWeeks ?? []).includes(snap.pool.week);
+  const order: Array<Forecast["call"]> = row.slot === 4 && !playoffs ? ["sell_high", "breakout", "buy_low"] : ["breakout", "buy_low", "sell_high"];
   for (const call of order) {
     const pick = forecasts
       .filter((f) => f.call === call && f.confidence >= 45 && SKILL.has(f.pos) && healthy(f.player) && !recent.has(f.id) && f.player.games >= 4
+        // Nobody whose game is on, or kicks off before this goes out: his numbers would be old by then.
+        && gameState(f.player, timing) !== "unsettled"
+        // A breakout the projection doesn't believe this week isn't one to shout about (Dec 20, 2026: "the name
+        // to grab", printed next to a 9.5 projection, the week his quarterback was ruled out).
+        && !(call === "breakout" && gameState(f.player, timing) === "upcoming" && f.player.week < (sense.STARTER_PPG[f.pos] ?? 11) * 0.9)
         // The call has to make sense to a fantasy player right now (no "breakouts" scoring 4 a game).
         && sense.callProblem(call, f.player, snap.intel) === null)
       .sort((a, b) => b.strength * b.confidence - a.strength * a.confidence)[0];
@@ -144,7 +155,7 @@ function buildTake(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent:
     const p = pick.player;
     const facts = {
       ids: [p.id], call,
-      player: playerFacts(p, snap.intel),
+      player: playerFacts(p, snap.intel, gameState(p, timing) === "done"),
       week: snap.pool.week,
       signals: pick.support.slice(0, 4).map((e) => ({ what: e.label, value: e.value, meaning: e.detail })),
       against: pick.against.slice(0, 2).map((e) => ({ what: e.label, value: e.value })),
@@ -169,20 +180,30 @@ caption: the X post, max 270 characters, ends with a question that starts an arg
   return { fail: "No take cleared the bar today (no confident breakout, sell-high or buy-low call)." };
 }
 
-async function buildList(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, now: number, sense: typeof import("./post-agent-sense")): Promise<Built | BuildFail> {
+async function buildList(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, timing: Timing, sense: typeof import("./post-agent-sense")): Promise<Built | BuildFail> {
   const picks = await import("./content-picks");
   const topic = LIST_TOPIC[new Date(`${row.day}T12:00:00Z`).getUTCDay()]!;
   const kind = row.kind as import("@/components/creator/graphic-model").GraphicTemplate;
   const recap = kind === "booms";
-  const ctx = { now, recent, week: recap ? doneWeek(snap) : snap.pool.week, format: "portrait" };
-  const slate = picks.pickSlate(kind, snap.pool.players, snap.intel, ctx, forecasts);
-  const byId = new Map(snap.pool.players.map((p) => [p.id, p]));
+  // A recap is about the weekend that just happened (Monday: this week's games, once most are over), and only
+  // players whose game is over. Every other list prints this week's projection, so only players still to play.
+  const rw = recap ? recapWeek(snap.pool, snap.intel) : snap.pool.week;
+  if (rw === null) return { fail: "This week's games aren't far enough along for a weekend recap, and last week's is old news." };
+  const from = recap
+    ? (rw === snap.pool.week ? snap.pool.players.filter((p) => gameState(p, timing) === "done") : snap.pool.players)
+    : upcomingAt(snap.pool.players, timing);
+  const ctx = { now: timing.postAt, recent, week: rw, format: "portrait" };
+  const fromIds = new Set(from.map((p) => p.id));
+  const slate = picks.pickSlate(kind, from, snap.intel, ctx, forecasts.filter((f) => fromIds.has(f.id)));
+  const byId = new Map(from.map((p) => [p.id, p]));
   // Start/sit, smash and buy-low lists are about startable players; waiver and sneaky lists are allowed deeper,
   // but still need a real role (a starter's projection this week or starter production lately).
   const deep = kind === "waiver" || kind === "plays", recapList = recap;
+  // Nobody sits a top scorer (Dec 20, 2026: DeVonta Smith, 19.6 a game, led a "Sit them this week" list).
+  const studs = kind === "tough" ? (await import("./post-agent-videos/info")).seasonStuds(snap.all ?? snap.pool.players) : new Set<string>();
   const fits = (p: LabPlayer) => recapList || (deep
     ? p.week >= (sense.STARTER_PPG[p.pos] ?? 99) * 0.8 || (sense.recentPpg(snap.intel, p.id) ?? 0) >= (sense.STARTER_PPG[p.pos] ?? 99) * 0.8
-    : sense.isRelevant(p, snap.intel) && !(kind === "tough" && sense.isElite(p)));
+    : sense.isRelevant(p, snap.intel) && !(kind === "tough" && (sense.isElite(p) || studs.has(p.id))));
   const players = slate.ids.map((id) => byId.get(id)).filter((p): p is LabPlayer => Boolean(p) && fits(p!)).slice(0, 4);
   if (players.length < 3) return { fail: `Only ${players.length} players cleared the bar for "${topic.label}" today.` };
   const facts = {
@@ -206,12 +227,12 @@ caption: the X post, max 270 characters, names the players, ends with a question
 /** Trades are about players people actually roster and start (post-agent-sense.ts). */
 const isRelevantNow = (p: LabPlayer, snap: Snapshot) => isRelevant(p, snap.intel);
 
-function buildTrade(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, now: number, picks: typeof import("./content-picks"), packageValue: (v: number[]) => number): Built | BuildFail {
+function buildTrade(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, timing: Timing, picks: typeof import("./content-picks"), packageValue: (v: number[]) => number): Built | BuildFail {
   const kinds = ["trade_fair", "trade_idea", "trade_trap"] as const;
   const seed = daySeed(row.day, row.slot);
   for (let i = 0; i < kinds.length; i++) {
     const kind = kinds[(seed + i) % kinds.length]!;
-    const t = picks.pickTrade(kind, snap.pool.players.filter((p) => isRelevantNow(p, snap)), snap.intel, { now, recent, week: snap.pool.week }, seed, forecasts);
+    const t = picks.pickTrade(kind, snap.pool.players.filter((p) => isRelevantNow(p, snap)), snap.intel, { now: timing.postAt, recent, week: snap.pool.week }, seed, forecasts);
     if (!t) continue;
     const byId = new Map(snap.pool.players.map((p) => [p.id, p]));
     const give = t.a.map((id) => byId.get(id)).filter((p): p is LabPlayer => Boolean(p));
@@ -219,7 +240,8 @@ function buildTrade(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent
     if (!give.length || !get.length) continue;
     const gv = Math.round(packageValue(give.map((p) => p.value))), rv = Math.round(packageValue(get.map((p) => p.value)));
     const stamp = tradeStamp(rv, gv);
-    const facts = { ids: [...t.a, ...t.b], youGive: give.map((p) => playerFacts(p, snap.intel)), youGet: get.map((p) => playerFacts(p, snap.intel)), giveValue: gv, getValue: rv, verdict: stamp, week: snap.pool.week };
+    const pf = (p: LabPlayer) => playerFacts(p, snap.intel, gameState(p, timing) === "done");
+    const facts = { ids: [...t.a, ...t.b], youGive: give.map(pf), youGet: get.map(pf), giveValue: gv, getValue: rv, verdict: stamp, week: snap.pool.week };
     const side = (ps: LabPlayer[], value: number) => ({ value, players: ps.map((p) => ({ name: p.name, team: p.team, pos: p.pos, color: teamAccent(p.team), ppg: round1(p.ppg) })) });
     return {
       template: "trade",
@@ -234,8 +256,8 @@ caption: the X post, max 270 characters, lays out the deal and asks people if th
   return { fail: "No trade cleared the bar today." };
 }
 
-/** The last finished NFL week. intel.lastWeek counts a week once its Thursday game is in. */
-const doneWeek = (snap: Snapshot) => Math.min(snap.intel.lastWeek ?? snap.pool.week - 1, snap.pool.week - 1);
+/** The last completely played NFL week in this data (post-agent-timing finishedWeek). */
+const doneWeek = (snap: Snapshot) => finishedWeek(snap.pool, snap.intel);
 
 /**
  * Big moment: a huge individual night in any sport (app-post-builders bigMoment rules, the same ones the
@@ -284,17 +306,17 @@ caption: the X post, max 270 characters, says what he did with the real numbers,
 
 const POS_ROTATION = ["WR", "RB", "QB", "TE"] as const;
 
-function buildFleece(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, now: number, picks: typeof import("./content-picks"), episode: number): Built | BuildFail {
+function buildFleece(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, timing: Timing, picks: typeof import("./content-picks"), episode: number): Built | BuildFail {
   const seed = daySeed(row.day, 41);
   for (const kind of ["trade_trap", "trade_fair", "trade_idea"] as const) {
-    const t = picks.pickTrade(kind, snap.pool.players.filter((p) => !recent.has(p.id) && isRelevantNow(p, snap)), snap.intel, { now, recent, week: snap.pool.week }, seed, forecasts);
+    const t = picks.pickTrade(kind, snap.pool.players.filter((p) => !recent.has(p.id) && isRelevantNow(p, snap)), snap.intel, { now: timing.postAt, recent, week: snap.pool.week }, seed, forecasts);
     if (!t || t.a.length !== 1 || t.b.length !== 1) continue;
     const byId = new Map(snap.pool.players.map((p) => [p.id, p]));
     const give = byId.get(t.a[0]!), get = byId.get(t.b[0]!);
     if (!give || !get) continue;
     const verdict = tradeStamp(get.value, give.value);
     const meta = (p: LabPlayer) => `${p.pos} · ${p.team} · ${round1(p.ppg)} PPG`;
-    const facts = { ids: [give.id, get.id], youGet: playerFacts(get, snap.intel), youGive: playerFacts(give, snap.intel), getValue: get.value, giveValue: give.value, verdict, episode };
+    const facts = { ids: [give.id, get.id], youGet: playerFacts(get, snap.intel, gameState(get, timing) === "done"), youGive: playerFacts(give, snap.intel, gameState(give, timing) === "done"), getValue: get.value, giveValue: give.value, verdict, episode };
     return {
       template: "fleece-or-fair",
       facts,
@@ -313,7 +335,7 @@ caption: the TikTok caption, max 300 characters, asks viewers if they'd take it,
   return { fail: "No clean one-for-one trade cleared the bar today." };
 }
 
-function buildBlindRank(row: QueueRow, snap: Snapshot, recent: Set<string>, episode: number): Built | BuildFail {
+function buildBlindRank(row: QueueRow, snap: Snapshot, recent: Set<string>, episode: number, through: number): Built | BuildFail {
   const pos = POS_ROTATION[daySeed(row.day) % POS_ROTATION.length]!;
   const pool = snap.pool.players.filter((p) => p.pos === pos && p.games >= 5 && p.ppg > 0).sort((a, b) => b.ppg - a.ppg).slice(0, pos === "QB" || pos === "TE" ? 18 : 36);
   if (pool.length < 10) return { fail: `Not enough ${pos}s with 5+ games for Blind Rank.` };
@@ -335,7 +357,7 @@ function buildBlindRank(row: QueueRow, snap: Snapshot, recent: Set<string>, epis
     template: "blind-rank",
     facts,
     data: {
-      position: pos, season: snap.pool.season, episode, through: doneWeek(snap),
+      position: pos, season: snap.pool.season, episode, through,
       players: Object.fromEntries(chosen.map((p) => [p.name, { team: p.team, img: badge(p), ppg: round1(p.ppg), pts: round1(p.ppg * p.games), gp: p.games, ok: true }])),
       order: chosen.map((p, i) => [p.name, slots[i], ""]),
     },
@@ -345,11 +367,11 @@ caption: the TikTok caption, max 300 characters, dares viewers to rank them blin
   };
 }
 
-function buildBracket(row: QueueRow, snap: Snapshot, episode: number): Built | BuildFail {
+function buildBracket(row: QueueRow, snap: Snapshot, episode: number, through: number): Built | BuildFail {
   const pos = (["RB", "WR"] as const)[daySeed(row.day) % 2]!;
   const players = snap.pool.players.filter((p) => p.pos === pos && p.games >= 6 && healthy(p)).sort((a, b) => b.ppg - a.ppg).slice(0, 8);
   if (players.length < 8) return { fail: `Not enough ${pos}s with 6+ games for the bracket.` };
-  const last = doneWeek(snap);
+  const last = through;
   const playedWeeks = Array.from({ length: Math.max(0, last) }, (_, i) => i + 1);
   if (playedWeeks.length < 4) return { fail: "Too few weeks played for a random-week bracket." };
   const { log, champ } = playBracket(players.map((p) => weekPoints(snap.intel, p.id)), playedWeeks, seeded(daySeed(row.day, 9)));
@@ -397,8 +419,9 @@ async function buildGuess(row: QueueRow, snap: Snapshot, recent: Set<string>, ep
   if (!band.length) return { fail: "No fresh player for Guess the Player today." };
   const p = band[Math.floor(seeded(daySeed(row.day, 13))() * band.length)]!;
   const bio = bios[p.espnId!]!;
-  const atPos = pool.filter((x) => x.pos === p.pos);
-  const posRank = atPos.findIndex((x) => x.id === p.id) + 1;
+  // His rank among EVERY player at the position, hurt ones included (the pool above is healthy players with a
+  // known college: ranking inside it called a player "3rd among RBs" while an injured back sat ahead of him).
+  const posRank = (snap.all ?? snap.pool.players).filter((x) => x.pos === p.pos && season(x) > season(p)).length + 1;
   const weeks = snap.intel.usage?.[p.id] ?? [];
   const sum = (f: (w: (typeof weeks)[number]) => number | null | undefined) => Math.round(weeks.reduce((a, w) => a + (f(w) ?? 0), 0));
   const rush = sum((w) => w.rushYd), recYd = sum((w) => w.recYd), rec = sum((w) => w.rec);
@@ -452,7 +475,7 @@ caption: the TikTok caption, max 300 characters, sets up the question (can this 
 /* ----- TikTok batch 2 (src/lib/post-agent-videos, branch tiktok-templates-2) ----- */
 
 /** Data the batch-2 builders need that isn't in the Lab snapshot. Loaded once per run, only what's asked for. */
-async function videoExtra(snap: Snapshot, needPlays: boolean): Promise<VideoExtra> {
+async function videoExtra(snap: Snapshot, needPlays: Timing | null): Promise<VideoExtra> {
   const extra: VideoExtra = {};
   const bios = await playerBios().catch(() => null);
   if (bios) {
@@ -466,17 +489,19 @@ async function videoExtra(snap: Snapshot, needPlays: boolean): Promise<VideoExtr
     }
   }
   if (needPlays) {
-    const plays = await replayPlays(snap).catch(() => null);
+    const plays = await replayPlays(snap, needPlays).catch(() => null);
     if (plays) extra.plays = plays;
   }
   return extra;
 }
 
-/** Last week's touches for that week's top 10 non-QB scorers (game_plays, matched by ESPN athlete id). */
-async function replayPlays(snap: Snapshot): Promise<NonNullable<VideoExtra["plays"]>> {
-  const W = doneWeek(snap);
+/** The recap week's touches for its top 10 non-QB scorers (game_plays, matched by ESPN athlete id). */
+async function replayPlays(snap: Snapshot, timing: Timing): Promise<NonNullable<VideoExtra["plays"]>> {
+  const W = recapWeek(snap.pool, snap.intel);
+  if (W === null) return {};
   const top = snap.pool.players
-    .filter((p) => ["RB", "WR", "TE"].includes(p.pos) && p.espnId)
+    // This week's games only once they're over: a game still on has half a line.
+    .filter((p) => ["RB", "WR", "TE"].includes(p.pos) && p.espnId && (W !== snap.pool.week || gameState(p, timing) === "done"))
     .map((p) => ({ p, pts: weekPoints(snap.intel, p.id).get(W) ?? 0 }))
     .filter((x) => x.pts >= 25).sort((a, b) => b.pts - a.pts).slice(0, 10);
   if (!top.length) return {};
@@ -504,15 +529,53 @@ async function replayPlays(snap: Snapshot): Promise<NonNullable<VideoExtra["play
 
 const WEEKLY_RECAPS = new Set<string>(["perfect-lineup", "points-replay"]);
 
-async function buildVideo(row: QueueRow, template: PostTemplate, snap: Snapshot, recent: Set<string>, extra: VideoExtra, episode: number): Promise<Built | BuildFail> {
+/** Players already in this week's posts of one informative format (Game Day is one game a post, so it never repeats). */
+async function sameFormatIds(template: string, week: number, selfId: string): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (template === "game-day") return out;
+  const conn = await db();
+  const { data } = await conn.from("post_queue").select("id, facts").eq("template", template).in("status", ["ready", "rendering", "rendered", "queued", "posted"]).gte("day", addDays(easternDay(Date.now()), -6));
+  for (const r of (data ?? []) as Array<{ id: string; facts: { ids?: unknown; week?: unknown } | null }>) {
+    if (r.id === selfId || Number(r.facts?.week) !== week) continue;
+    for (const id of Array.isArray(r.facts?.ids) ? r.facts!.ids : []) out.add(String(id));
+  }
+  return out;
+}
+
+/**
+ * How each format treats players by where their game stands when the post goes out (post-agent-timing.ts).
+ *  upcoming: talks about this week's game, so only players still to play.
+ *  settled:  current form or trade value, so nobody whose game is on or about to be.
+ *  cohort:   season numbers under a "through Week N" label, so one group: played this week, or not yet.
+ * Formats not listed read finished weeks only, are recaps with their own rule, or check players themselves.
+ */
+const TIME_CLASS: Partial<Record<PostTemplate, "upcoming" | "settled" | "cohort">> = {
+  // (Would You Rather compares rest-of-season numbers, which count this week's game: only players still to play it.)
+  "go-nuclear": "upcoming", "sim-10000": "upcoming", "would-you-rather": "upcoming",
+  take: "settled", trade: "settled", "fleece-or-fair": "settled", "birthday-picks": "settled", "guess-the-player": "settled",
+  "blind-rank": "cohort", "random-week-bracket": "cohort", "stat-shock": "cohort",
+};
+
+/** The snapshot a format may pick from at this post's time, and the week its season numbers run through. */
+function viewFor(template: PostTemplate, snap: Snapshot, timing: Timing): { snap: Snapshot; through: number } {
+  const cls = TIME_CLASS[template];
+  const through = finishedWeek(snap.pool, snap.intel);
+  if (!cls) return { snap, through };
+  const c = cls === "cohort" ? seasonCohort(snap.pool.players, snap.pool, snap.intel, timing) : { players: cls === "upcoming" ? upcomingAt(snap.pool.players, timing) : settledAt(snap.pool.players, timing), through };
+  return { snap: { ...snap, pool: { ...snap.pool, players: c.players } }, through: c.through };
+}
+
+async function buildVideo(row: QueueRow, template: PostTemplate, snap: Snapshot, recent: Set<string>, extra: VideoExtra, episode: number, timing: Timing, through: number): Promise<Built | BuildFail> {
   const { videoBuilder } = await import("./post-agent-videos");
   const mod = videoBuilder(template);
   if (!mod) return { fail: `No builder for ${template}` };
   // Weekly recaps are about one fixed week and run once a week: the week's stars will have been in other posts,
   // so the three-day no-repeat rule would stop them almost every time.
-  // Informative posts name whoever the week calls for (the best adds, the real calls), so they skip it too.
-  const fresh = WEEKLY_RECAPS.has(template) || (INFO_TEMPLATES as readonly string[]).includes(template) ? new Set<string>() : recent;
-  const r = mod.build({ day: row.day, seed: daySeed(row.day, row.slot * 97), episode, pool: snap.pool, intel: snap.intel, recent: fresh, extra, postAt: row.post_at, ...(snap.all ? { league: snap.all } : {}) });
+  // Informative posts name whoever the week calls for, whatever other posts used. What they must not do is
+  // repeat themselves: Start/Sit runs four days running, so each one skips players an earlier one this week called.
+  const info = (INFO_TEMPLATES as readonly string[]).includes(template);
+  const fresh = WEEKLY_RECAPS.has(template) ? new Set<string>() : info ? await sameFormatIds(template, snap.pool.week, row.id) : recent;
+  const r = mod.build({ day: row.day, seed: daySeed(row.day, row.slot * 97), episode, pool: snap.pool, intel: snap.intel, recent: fresh, extra, postAt: row.post_at, timing, through, ...(snap.all ? { league: snap.all } : {}) });
   if ("fail" in r) return r;
   // Same number check the tests run: anything printed on the video has to come from the facts.
   const ok = allowedNumbers(r.facts);
@@ -525,10 +588,7 @@ async function buildVideo(row: QueueRow, template: PostTemplate, snap: Snapshot,
 const VIDEO_BACKUPS: PostTemplate[] = ["fleece-or-fair", "blind-rank", "random-week-bracket", "perfect-season"];
 /** An informative slot that can't be made tries these, in order (Game Day only on its own slot: it needs the timing). */
 const INFO_BACKUPS: PostTemplate[] = ["intel-report", "start-sit", "waiver-wire"];
-/** Informative posts are written this close to their time, so injury news up to then is in them. */
-const INFO_WRITE_AHEAD_MS = 6 * 3_600_000;
-/** ...and handed to Buffer only this close, after one more check that everyone in them is still playing. */
-const INFO_QUEUE_AHEAD_MS = 2.5 * 3_600_000;
+
 
 /* --------------------------------------------------------------- writing */
 
@@ -619,7 +679,6 @@ export async function writeDue(now = Date.now(), max = 4) {
   const conn = await db();
   const { data } = await conn.from("post_queue").select("*").eq("status", "planned")
     .gte("post_at", new Date(now).toISOString()).lte("post_at", new Date(now + WRITE_AHEAD_MS).toISOString())
-    .or(`template.not.in.(${INFO_TEMPLATES.join(",")}),post_at.lte."${new Date(now + INFO_WRITE_AHEAD_MS).toISOString()}"`)
     .order("post_at").limit(max);
   const rows = (data ?? []) as QueueRow[];
   if (!rows.length) return { written: 0, dropped: 0 };
@@ -647,24 +706,33 @@ export async function writeDue(now = Date.now(), max = 4) {
   };
   const { videoBuilder } = await import("./post-agent-videos");
   let extra: VideoExtra | null = null;
-  const extraFor = async () => (extra ??= await videoExtra(snap, rows.some((r) => r.template === "points-replay")));
+  // The replay's plays are loaded once for the run, against the earliest Points Replay's time.
+  const replayRow = rows.find((r) => r.template === "points-replay");
+  const dataAt = Date.parse(full.pool.builtAt) || now;
+  const extraFor = async () => (extra ??= await videoExtra(snap, replayRow ? { dataAt, postAt: Date.parse(replayRow.post_at) } : null));
   let written = 0, dropped = 0;
   const ai: { off: boolean; why?: string } = { off: false };
   for (const row of rows) {
     let built: Built | BuildFail;
     try {
       const moment = row.platform === "x" && row.slot === 4 ? await buildMoment(now).catch(() => null) : null;
-      const one = async (template: PostTemplate): Promise<Built | BuildFail> =>
-        template === "take" ? buildTake(row, snap, forecasts, recent, sense)
-        : template === "list" ? await buildList(row, snap, forecasts, recent, now, sense)
-        : template === "trade" ? buildTrade(row, snap, forecasts, recent, now, picks, packageValue)
-        : template === "fleece-or-fair" ? buildFleece(row, snap, forecasts, recent, now, picks, await episode(template))
-        : template === "blind-rank" ? buildBlindRank(row, snap, recent, await episode(template))
-        : template === "random-week-bracket" ? buildBracket(row, snap, await episode(template))
-        : template === "guess-the-player" ? await buildGuess(row, snap, recent, await episode(template))
-        : template === "perfect-season" ? await buildPerfect(row, await episode(template))
-        : videoBuilder(template) ? await buildVideo(row, template, snap, recent, await extraFor(), await episode(template))
-        : { fail: `Unknown template ${template}` };
+      // What may be said depends on when this goes out: whose games are over, on, or still to come.
+      const timing: Timing = { dataAt, postAt: Date.parse(row.post_at) };
+      const one = async (template: PostTemplate): Promise<Built | BuildFail> => {
+        const { snap: v, through } = viewFor(template, snap, timing);
+        const ids = new Set(v.pool.players.map((p) => p.id));
+        const fc = v === snap ? forecasts : forecasts.filter((f) => ids.has(f.id));
+        return template === "take" ? buildTake(row, v, fc, recent, sense, timing)
+          : template === "list" ? await buildList(row, v, fc, recent, timing, sense)
+          : template === "trade" ? buildTrade(row, v, fc, recent, timing, picks, packageValue)
+          : template === "fleece-or-fair" ? buildFleece(row, v, fc, recent, timing, picks, await episode(template))
+          : template === "blind-rank" ? buildBlindRank(row, v, recent, await episode(template), through)
+          : template === "random-week-bracket" ? buildBracket(row, v, await episode(template), through)
+          : template === "guess-the-player" ? await buildGuess(row, v, recent, await episode(template))
+          : template === "perfect-season" ? await buildPerfect(row, await episode(template))
+          : videoBuilder(template) ? await buildVideo(row, template, v, recent, await extraFor(), await episode(template), timing, through)
+          : { fail: `Unknown template ${template}` };
+      };
       built = moment ?? await one(row.template);
       // A TikTok that can't be made today is swapped for one that can; the first reason is kept for the admin page.
       if ("fail" in built && row.platform === "tiktok") {
@@ -775,21 +843,25 @@ export async function queueDue(now = Date.now(), settings?: PostAgentSettings) {
   if (!s.enabled) return { queued: 0, missed, off: true };
   const { data } = await conn.from("post_queue").select("*").eq("status", "rendered").lte("post_at", new Date(now + QUEUE_AHEAD_MS).toISOString()).order("post_at").limit(10);
   const isInfo = (r: QueueRow) => (INFO_TEMPLATES as readonly string[]).includes(r.template);
-  let rows = ((data ?? []) as QueueRow[]).filter((r) => s.platforms.includes(r.platform) && (!isInfo(r) || Date.parse(r.post_at) <= now + INFO_QUEUE_AHEAD_MS));
-  // Last check on informative posts: everyone they name as playing still is (news between writing and posting).
-  if (rows.some(isInfo)) {
+  let rows = ((data ?? []) as QueueRow[]).filter((r) => s.platforms.includes(r.platform));
+  // Last check before a post leaves: the players it is about are still healthy (news between writing and
+  // posting). Posts about this week's game need them still playing; recaps and season rankings stay true either way.
+  const mustPlay = (r: QueueRow) => isInfo(r) || r.template === "go-nuclear" || r.template === "sim-10000" || (r.template === "list" && r.kind !== "booms");
+  const mustBeHealthy = (r: QueueRow) => mustPlay(r) || ["take", "trade", "fleece-or-fair", "would-you-rather"].includes(r.template);
+  if (rows.some(mustBeHealthy)) {
     const snapNow = await snapshot();
     if (snapNow) {
       const { playingThisWeek } = await import("./post-agent-videos/info");
+      const { cleanTag } = await import("./post-agent-sense");
       const byId = new Map((snapNow.pool.players as LabPlayer[]).map((p) => [p.id, p]));
       const keep: QueueRow[] = [];
       for (const r of rows) {
-        if (!isInfo(r)) { keep.push(r); continue; }
+        if (!mustBeHealthy(r)) { keep.push(r); continue; }
         const ids = ((r.facts as { ids?: unknown } | null)?.ids as string[] | undefined) ?? [];
         // Kickoff already passed is fine here (a Game Day star's own game is the one about to start); status is what changed.
-        const gone = ids.map((id) => byId.get(id)).filter((p): p is LabPlayer => Boolean(p) && !playingThisWeek(p!));
+        const gone = ids.map((id) => byId.get(id)).filter((p): p is LabPlayer => Boolean(p) && (mustPlay(r) ? !playingThisWeek(p!) : !cleanTag(p!.injury)));
         if (gone.length) {
-          await conn.from("post_queue").update({ status: "dropped", error: `Dropped before posting: ${gone.map((p) => `${p.name} (${p.injury || "not expected to play"})`).join(", ")} no longer playing.`, updated_at: nowIso() }).eq("id", r.id).eq("status", "rendered");
+          await conn.from("post_queue").update({ status: "dropped", error: `Dropped before posting: ${gone.map((p) => `${p.name} (${p.injury || "not expected to play"})`).join(", ")} ${mustPlay(r) ? "no longer playing" : "picked up an injury tag"}.`, updated_at: nowIso() }).eq("id", r.id).eq("status", "rendered");
           continue;
         }
         keep.push(r);
@@ -965,3 +1037,6 @@ export async function dropPost(id: string) {
   await conn.from("post_queue").update({ status: "dropped", error: "Dropped by you.", updated_at: nowIso() }).eq("id", id);
   return { ok: true };
 }
+
+/** The pure builders, for tests/post-agent-timing-builders.test.ts (nothing here touches the database). */
+export const __builders = { buildTake, buildList, buildTrade, buildFleece, buildBlindRank, buildBracket, viewFor, playerFacts };

@@ -1,12 +1,13 @@
 # Post Agent render job: turns written posts into images (X) and videos (TikTok) and uploads them.
-# Every 3 hours (posts are written up to a day ahead), plus a manual "Run workflow" button.
+# Every 20 minutes (posts are written about six hours before they go out, so the numbers in them are still
+# true; GitHub's timers can run an hour or two late, so the job gets many tries), plus a manual "Run workflow" button.
 # Signs in to the app with GitHub's own signed token for this workflow (id-token: write below), so it needs no
 # stored secret. HQ_URL / HQ_JOB_TOKEN secrets still work if they're ever added (they take priority).
-# A run with nothing waiting stops after one quick check, so it costs about a minute.
+# A run with nothing waiting stops after one quick check (about 15 seconds). The repo is public: minutes are free.
 name: Post render
 on:
   schedule:
-    - cron: "23 */3 * * *"
+    - cron: "7,27,47 * * * *"
   workflow_dispatch:
 concurrency:
   group: post-render

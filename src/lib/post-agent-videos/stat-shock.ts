@@ -18,7 +18,8 @@ export function build(input: BuildInput): BuildResult {
   const { pool, intel, recent, extra } = input;
   const rand = seeded(input.seed);
   const skill = pool.players.filter((p) => (SKILL as readonly string[]).includes(p.pos));
-  const lw = lastWeek(pool, intel);
+  // Monday the players who have played are compared through this week, not last (input.through).
+  const lw = input.through ?? lastWeek(pool, intel);
   const done = (id: string) => weeks(intel, id).filter((w) => w.w <= lw);
   const pts = new Map<string, number>();
   for (const p of skill) pts.set(p.id, round1(sum(done(p.id).map((w) => w.ppr))));

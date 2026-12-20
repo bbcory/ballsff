@@ -35,7 +35,9 @@ export function build(input: BuildInput): BuildResult {
   const studs = seasonStuds(all);
   const calls: Call[] = [];
   for (const p of pool.players as LabPlayer[]) {
-    if (!["QB", "RB", "WR", "TE"].includes(p.pos) || !p.opp) continue;
+    // Start/Sit runs most days from Thursday to Sunday: each one makes new calls (input.recent = players an
+    // earlier Start/Sit this week already called).
+    if (!["QB", "RB", "WR", "TE"].includes(p.pos) || !p.opp || input.recent.has(p.id)) continue;
     if (!playingThisWeek(p, input.postAt) || !isRelevant(p, intel) || isElite(p) || studs.has(p.id) || backupRole(p)) continue;
     const started = startedOf(intel, p);
     if (started != null && (started < 20 || started > 90)) continue;

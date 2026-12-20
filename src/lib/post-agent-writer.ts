@@ -290,7 +290,9 @@ function startSit(f: Facts, p: Pick) {
 
 function intelReport(f: Facts, p: Pick) {
   return {
-    caption: cap("intel-report", `3 things to know for Week ${f["week"]}: ${names(arr(f["items"]), 3)}. ${tail(p, ["Which one changes your lineup?", "Did you know all three?", "What else should be on the list?"])}`),
+    caption: f["weekend"]
+      ? cap("intel-report", `3 things from Week ${f["week"]}'s games: ${names(arr(f["items"]), 3)}. ${tail(p, ["Who won you your week?", "Who cost you your week?", "What else should be on the list?"])}`)
+      : cap("intel-report", `3 things to know for Week ${f["week"]}: ${names(arr(f["items"]), 3)}. ${tail(p, ["Which one changes your lineup?", "Did you know all three?", "What else should be on the list?"])}`),
   };
 }
 

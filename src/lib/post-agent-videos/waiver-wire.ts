@@ -31,7 +31,8 @@ export function build(input: BuildInput): BuildResult {
   const deep = isDeep(input.day);
   const roles = depthChart(all as LabPlayer[], intel.usage);
   const board = waiverBoard(all as LabPlayer[], intel, roles)
-    .filter((w) => playingThisWeek(w.player, input.postAt) && (!deep || w.rostered <= DEEP_MAX) && whyOf(w.reason));
+    // (input.recent = this week's earlier waiver post: Wednesday's deep adds are new names.)
+    .filter((w) => playingThisWeek(w.player, input.postAt) && !input.recent.has(w.player.id) && (!deep || w.rostered <= DEEP_MAX) && whyOf(w.reason));
   const picks = pickWaivers(board, 4);
   if (picks.length < 3) return { fail: `Only ${picks.length} waiver adds clear the bar${deep ? " under 25% rostered" : ""} this week.` };
   const wk = pool.week;

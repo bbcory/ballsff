@@ -5,7 +5,8 @@
  */
 import type { LabPlayer } from "@/lib/lab";
 import type { BuildInput, BuildResult } from "./shared";
-import { eyebrow, lastWeek, round1, sum, weekPts, weeks } from "./shared";
+import { fullRecapWeek } from "../post-agent-timing";
+import { eyebrow, round1, sum, weekPts, weeks } from "./shared";
 
 export const id = "perfect-lineup";
 export const offseason = false;
@@ -30,14 +31,19 @@ function fill(cands: Array<{ p: LabPlayer; pts: number }>, best: boolean, withKD
 
 export function build(input: BuildInput): BuildResult {
   const { pool, intel, extra } = input;
-  const W = lastWeek(pool, intel);
+  // A complete week, and the latest one: never last week's lineup once this week's games have started.
+  const W = fullRecapWeek(pool, intel);
+  if (W === null) return { fail: "This week isn't finished, and last week's perfect lineup is old news." };
   if (W < 1) return { fail: "No finished week yet." };
-  const played = pool.players.map((p) => ({ p, pts: weekPts(intel, p.id, W) })).filter((x): x is { p: LabPlayer; pts: number } => x.pts !== null);
+  // Everyone who scored that week, hurt since or not (the pool is healthy players only: the week's top
+  // back getting hurt on Monday night must not hand his spot to the next man).
+  const everyone = input.league ?? pool.players;
+  const played = everyone.map((p) => ({ p, pts: weekPts(intel, p.id, W) })).filter((x): x is { p: LabPlayer; pts: number } => x.pts !== null);
   const withKD = false; // the video is laid out for the seven skill spots
   const best = fill(played, true, withKD);
   if (!best) return { fail: `Not enough Week ${W} scores for a full lineup.` };
   // Season high at the position before and including this week.
-  const posHigh = (pos: string) => Math.max(0, ...pool.players.filter((p) => p.pos === pos).flatMap((p) => weeks(intel, p.id).map((w) => w.ppr)));
+  const posHigh = (pos: string) => Math.max(0, ...everyone.filter((p) => p.pos === pos).flatMap((p) => weeks(intel, p.id).filter((w) => w.w <= W).map((w) => w.ppr)));
   // Worst: players the projections had as starters at their spot coming in (pre-game projection rank), else season PPG before the week.
   const projW = (p: LabPlayer) => intel.projByWeek?.[p.id]?.[String(W)] ?? null;
   const before = (p: LabPlayer) => { const w = weeks(intel, p.id).filter((x) => x.w < W); return w.length >= 3 ? sum(w.map((x) => x.ppr)) / w.length : 0; };

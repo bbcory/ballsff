@@ -6,6 +6,7 @@
  */
 import type { LabPlayer } from "@/lib/lab";
 import type { BuildInput, BuildResult } from "./shared";
+import { isRelevant } from "../post-agent-sense";
 import { eyebrow, round1, seeded, shuffle } from "./shared";
 
 export const id = "would-you-rather";
@@ -22,7 +23,8 @@ export function build(input: BuildInput): BuildResult {
   const rand = seeded(input.seed);
   const num = (p: LabPlayer) => { const n = (extra?.jerseys?.[p.id] ?? "").replace(/\D/g, ""); return n ? { number: Number(n) } : {}; };
   const face = (p: LabPlayer) => ({ name: p.name, team: p.team, ...num(p) });
-  const fresh = pool.players.filter((p) => !recent.has(p.id) && ["QB", "RB", "WR", "TE"].includes(p.pos));
+  // Players people roster and start (post-agent-sense): "Noah Gray or Charlie Kolar, rest of season?" isn't a question.
+  const fresh = pool.players.filter((p) => !recent.has(p.id) && ["QB", "RB", "WR", "TE"].includes(p.pos) && isRelevant(p, input.intel));
   const inSeason = pool.weeksLeft > 0 && fresh.some((p) => p.ros > 0);
   const dyn = extra?.dynasty;
   const dynasty = !!dyn && Object.keys(dyn.players).length > 50 && (!inSeason || rand() < 0.4);
@@ -118,7 +120,8 @@ export function build(input: BuildInput): BuildResult {
     const steady = ranked.filter((p) => free(p) && p.boom <= 15 && p.floor >= p.ppg * 0.6).slice(0, 20);
     for (const s of steady) {
       if (rounds.length >= 3) break;
-      const boom = ranked.find((p) => free(p) && p.id !== s.id && p.boom >= 35 && Math.abs(p.ros - s.ros) / s.ros < 0.15);
+      // Never a quarterback against a runner or receiver here: different lineup spots, not a real choice.
+      const boom = ranked.find((p) => free(p) && p.id !== s.id && (p.pos === "QB") === (s.pos === "QB") && p.boom >= 35 && Math.abs(p.ros - s.ros) / s.ros < 0.15);
       if (boom) {
         const ans = cmp(s.ros, boom.ros);
         take({ tag, value_label: label, answer: ans, ids: [s.id, boom.id],

@@ -15,8 +15,9 @@ import type { LabPlayer } from "@/lib/lab";
 import { usageMovers, type Mover } from "@/lib/lab-boards";
 import { playedWeeks } from "../post-agent-sense";
 import type { BuildInput, BuildResult } from "./shared";
-import { eyebrow, round1 } from "./shared";
-import { floorOf, l3Of, missingWhy, playingThisWeek, rosteredOf, snapTrend } from "./info";
+import { eyebrow, round1, timingOf, weekPts, weeks } from "./shared";
+import { floorOf, l3Of, missingWhy, playingThisWeek, rosteredOf, snapTrend, startedOf, teamKey } from "./info";
+import { gameState, recapWeek } from "../post-agent-timing";
 
 export const id = "intel-report";
 export const offseason = false;
@@ -35,7 +36,8 @@ export function build(input: BuildInput): BuildResult {
 
   for (const m of usageMovers(all, intel, { window: 2, dir: "up" })) {
     const p = m.player, floor = floorOf(p);
-    if (m.jump < 8 || !playingThisWeek(p, input.postAt)) continue;
+    // (input.recent = players an earlier Intel Report this week already covered: no repeats.)
+    if (m.jump < 8 || !playingThisWeek(p, input.postAt) || input.recent.has(p.id)) continue;
     // The projection has to agree: a fill-in whose starter is back this week isn't rising.
     if (p.week < floor * 0.8 || m.ptsNow < floor * 0.7) continue;
     const snaps = snapTrend(intel, p.id);
@@ -53,7 +55,7 @@ export function build(input: BuildInput): BuildResult {
     if (!why || !playedWeeks(intel, lead.id).some((w) => w >= last - 1)) continue;
     const next = all.filter((o) => o.team === lead.team && o.pos === lead.pos && o.id !== lead.id && playingThisWeek(o, input.postAt) && o.week >= floorOf(o) * 0.8 && o.week >= o.ppg + 2)
       .sort((a, b) => b.week - a.week)[0];
-    if (!next) continue;
+    if (!next || input.recent.has(next.id)) continue;
     const l3 = l3Of(intel, next);
     items.push({
       kind: "next", p: next, other: lead, score: 10 + (next.week - next.ppg) + lead.ppg / 3, kicker: "NEXT MAN UP",
@@ -65,7 +67,7 @@ export function build(input: BuildInput): BuildResult {
   for (const m of usageMovers(all, intel, { window: 2, dir: "down" })) {
     const p = m.player, r = rosteredOf(intel, p);
     if (m.jump > -8 || r == null || r < 60 || m.ptsNow > m.ptsBefore - 2) continue;
-    if (!playingThisWeek(p, input.postAt)) continue;
+    if (!playingThisWeek(p, input.postAt) || input.recent.has(p.id)) continue;
     const snaps = snapTrend(intel, p.id);
     items.push({
       kind: "slip", p, score: -m.jump + (m.ptsBefore - m.ptsNow), kicker: "ROLE SLIPPING",
@@ -85,7 +87,11 @@ export function build(input: BuildInput): BuildResult {
     keys.forEach((k) => seen.add(k));
     chosen.push(it);
   }
-  if (chosen.length < 3) return { fail: `Only ${chosen.length} real changes worth a post this week.` };
+  if (chosen.length < 3) {
+    // After the weekend's games almost nobody is "still to play": the report looks back instead.
+    const w = weekendReport(input);
+    return w ?? { fail: `Only ${chosen.length} real changes worth a post this week.` };
+  }
   const num = (p: LabPlayer) => { const n = (extra?.jerseys?.[p.id] ?? "").replace(/\D/g, ""); return n ? { number: Number(n) } : {}; };
   const cards = chosen.map((it) => ({ kicker: it.kicker, kind: it.kind, name: it.p.name, team: it.p.team, pos: it.p.pos, ...num(it.p), lines: it.lines, take: it.take }));
   const data = {
@@ -107,4 +113,61 @@ caption: the TikTok caption, max 300 characters, teases the three, asks which on
 export function onScreen(data: Record<string, unknown>): string[] {
   const d = data as { eyebrow: string; footnote: string; items: Array<{ lines: string[]; take: string }> };
   return [d.eyebrow, d.footnote, ...d.items.flatMap((i) => [...i.lines, i.take])];
+}
+
+/**
+ * The weekend version (Mondays): three things from the games just played, each from a player whose game is over.
+ *  - WEEKEND WINNER: 20+ points and the most over his projection.
+ *  - LET YOU DOWN: someone people started (50%+ of leagues, or a starter-level projection) who scored under
+ *    half of it, at least 8 short.
+ *  - OFF THE WAIVER WIRE: under 45% rostered and a real game (15+, and 40% over the starter line).
+ * "Projected" is the number he carried into the game. All three or nothing.
+ */
+export function weekendReport(input: BuildInput): BuildResult | null {
+  const { pool, intel, extra } = input;
+  const W = recapWeek(pool, intel);
+  if (W !== pool.week) return null;
+  const timing = timingOf(input);
+  const homeOf = new Map<string, boolean>();
+  for (const g of intel.games ?? []) if (g.week === W) { homeOf.set(teamKey(g.home), true); homeOf.set(teamKey(g.away), false); }
+  const rows = (pool.players as LabPlayer[])
+    .filter((p) => ["QB", "RB", "WR", "TE"].includes(p.pos) && p.opp && p.week > 0 && gameState(p, timing) === "done")
+    .map((p) => ({ p, pts: weekPts(intel, p.id, W), proj: round1(p.week) }))
+    .filter((x): x is { p: LabPlayer; pts: number; proj: number } => x.pts !== null);
+  if (rows.length < 40) return null;
+  const game = (p: LabPlayer, pts: number) => `${round1(pts)} PPR points ${homeOf.get(teamKey(p.team)) === false ? "at" : "vs"} ${teamKey(p.opp!.replace("@", ""))}`;
+  const used = new Set<string>();
+  const boom = rows.filter((x) => x.pts >= 20 && x.pts >= x.proj + 8).sort((a, b) => (b.pts - b.proj) - (a.pts - a.proj))[0];
+  if (!boom) return null;
+  used.add(boom.p.team);
+  const bust = rows.filter((x) => !used.has(x.p.team) && ((startedOf(intel, x.p) ?? 0) >= 50 || (startedOf(intel, x.p) === null && x.proj >= floorOf(x.p))) && x.proj >= floorOf(x.p) * 0.9 && x.pts <= x.proj * 0.45 && x.proj - x.pts >= 8)
+    .sort((a, b) => (b.proj - b.pts) - (a.proj - a.pts))[0];
+  if (!bust) return null;
+  used.add(bust.p.team);
+  const sleeper = rows.filter((x) => !used.has(x.p.team) && (rosteredOf(intel, x.p) ?? 100) < 45 && x.pts >= 15 && x.pts >= floorOf(x.p) * 1.4).sort((a, b) => b.pts - a.pts)[0];
+  if (!sleeper) return null;
+  const best = (p: LabPlayer, pts: number) => { const w = weeks(intel, p.id); return w.length >= 4 && pts >= Math.max(...w.map((x) => x.ppr)); };
+  const started = (p: LabPlayer) => { const s = startedOf(intel, p); return s === null ? null : `Started in ${s}% of leagues`; };
+  const usage = (p: LabPlayer) => { const u = weeks(intel, p.id).find((x) => x.w === W); const car = u?.car ?? 0, tgt = u?.tgt ?? 0; return p.pos === "QB" || car + tgt < 5 ? null : p.pos === "RB" ? `${car} carries, ${tgt} targets` : `${tgt} targets`; };
+  const items = [
+    { kind: "boom", kicker: "WEEKEND WINNER", x: boom, lines: [game(boom.p, boom.pts), `Projected ${boom.proj}`, ...(best(boom.p, boom.pts) ? ["His best game of the season"] : [])], take: started(boom.p) ?? (boom.p.posRank ? `${boom.p.pos}${boom.p.posRank} on the season` : `Now averaging ${round1(boom.p.ppg)} PPG on the season`) },
+    { kind: "bust", kicker: "LET YOU DOWN", x: bust, lines: [game(bust.p, bust.pts), `Projected ${bust.proj}`, ...(started(bust.p) ? [started(bust.p)!] : [])], take: `Now averaging ${round1(bust.p.ppg)} PPG on the season` },
+    { kind: "sleeper", kicker: "OFF THE WAIVER WIRE", x: sleeper, lines: [game(sleeper.p, sleeper.pts), `Rostered in ${rosteredOf(intel, sleeper.p)}% of leagues`, ...(usage(sleeper.p) ? [usage(sleeper.p)!] : [])], take: "A name for this week's waivers" },
+  ];
+  const num = (p: LabPlayer) => { const n = (extra?.jerseys?.[p.id] ?? "").replace(/\D/g, ""); return n ? { number: Number(n) } : {}; };
+  const data = {
+    episode: input.episode, eyebrow: eyebrow(`WEEK ${W}`, "WEEKEND REPORT"),
+    title_top: "3 THINGS", title_gold: "FROM THE WEEKEND",
+    items: items.map((it) => ({ kicker: it.kicker, kind: it.kind, name: it.x.p.name, team: it.x.p.team, pos: it.x.p.pos, ...num(it.x.p), lines: it.lines, take: it.take })),
+    cta: "Who won you your week?", footnote: "PPR scoring",
+  };
+  const facts = {
+    ids: items.map((it) => it.x.p.id), week: W, weekend: true,
+    items: items.map((it) => ({ kind: it.kind, name: it.x.p.name, team: it.x.p.team, pos: it.x.p.pos, points: round1(it.x.pts), projected: it.x.proj, lines: it.lines, take: it.take })),
+  };
+  return {
+    data, facts,
+    ask: `This is the weekend edition of "Intel Report", a TikTok with 3 things from Week ${W}'s games: ${items.map((it) => `${it.kicker.toLowerCase()}: ${it.x.p.name}`).join("; ")}.
+caption: the TikTok caption, max 300 characters, teases the three, asks who won or lost viewers their week, up to three hashtags at the end.`,
+  };
 }

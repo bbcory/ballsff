@@ -138,6 +138,7 @@ function PostAgentAdmin() {
                       <span className={st.tone}>{st.label}</span>
                     </div>
                     {p.format === "video" && WHAT[p.template] ? <p className="mt-1 text-xs text-muted-foreground">{WHAT[p.template]}</p> : null}
+                    {p.status === "planned" ? <p className="mt-1 text-xs text-muted-foreground">Written about 6 hours before it posts, so the numbers in it are current.</p> : null}
                     {p.cast?.length ? <p className="mt-1 text-xs"><span className="font-semibold text-muted-foreground">In it: </span>{p.cast.join(", ")}</p> : null}
                     {!p.media_url && p.format === "video" && ["ready", "rendering"].includes(p.status) ? <p className="mt-1 text-xs text-muted-foreground">The video shows here once it's made (usually a few hours before it posts).</p> : null}
                     {p.media_url ? (p.format === "video"

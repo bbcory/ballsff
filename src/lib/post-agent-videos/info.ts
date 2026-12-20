@@ -114,13 +114,7 @@ export function etClock(iso: string) {
   return { time: `${t} ET`, day };
 }
 
-/** A kickoff with a real time. The schedule feed parks unscheduled games at midnight Eastern. */
-export function knownKickoff(iso: string | null | undefined): boolean {
-  if (!iso) return false;
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(iso));
-  const h = Number(parts.find((p) => p.type === "hour")?.value) % 24, m = Number(parts.find((p) => p.type === "minute")?.value);
-  return !(h === 0 && m === 0);
-}
+export { knownKickoff } from "../post-agent-timing";
 
 /** "Lamar Jackson" -> "L. Jackson" when space is short. */
 export const shortName = (name: string) => {

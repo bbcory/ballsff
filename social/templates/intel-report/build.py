@@ -8,7 +8,7 @@ from info import CSS, player_head, deck_script, stagger, cta, color
 OUT, S = load(__file__)
 I = S["items"]
 need(len(I) == 3, "intel-report needs 3 items")
-KC = {"rise": GREEN, "next": BLUE, "slip": RED}
+KC = {"rise": GREEN, "next": BLUE, "slip": RED, "boom": GREEN, "bust": RED, "sleeper": BLUE}
 
 T_HOOK = 2.6
 D = 6.6

@@ -25,7 +25,10 @@ export function build(input: BuildInput): BuildResult {
   let rows: Row[] = [];
   if (kind === "offense") {
     const per = new Map<string, Map<number, number>>();
-    for (const p of pool.players) if ((SKILL as readonly string[]).includes(p.pos)) for (const w of weeks(intel, p.id)) {
+    // Every player's points count toward his team, hurt now or not, and only finished weeks (a team that
+    // played Thursday isn't a game ahead of the rest).
+    for (const p of input.league ?? pool.players) if ((SKILL as readonly string[]).includes(p.pos)) for (const w of weeks(intel, p.id)) {
+      if (w.w > W) continue;
       const t = (w.team ?? p.team).toUpperCase();
       const m = per.get(t) ?? new Map<number, number>();
       m.set(w.w, (m.get(w.w) ?? 0) + w.ppr);

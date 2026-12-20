@@ -100,7 +100,7 @@ const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)
 /**
  * One day's posts: 4 on X, 5 on TikTok (3 from TIKTOK_WEEK, 2 informative from INFO_WEEK). X: morning list, lunch take, afternoon trade, evening take
  * (the evening take gives way to a Big Moment when one happens). TikTok: TIKTOK_WEEK; Sunday's
- * afternoon TikTok moves to the evening (games own 1–7 PM).
+ * afternoon TikTok moves to just before the games (games own 1–7 PM).
  */
 export function planDay(day: string, kickoffs: readonly string[] = []): PlannedPost[] {
   const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
@@ -122,7 +122,9 @@ export function planDay(day: string, kickoffs: readonly string[] = []): PlannedP
     { slot: 3, platform: "x", format: "image", template: "trade", kind: "trade", time: sunday ? "16:44" : "16:38" },
     { slot: 4, platform: "x", format: "image", template: "take", kind: "take", time: "20:14" },
     { slot: 11, platform: "tiktok", format: "video", template: a, kind: a, time: sunday ? "10:52" : "11:46" },
-    { slot: 12, platform: "tiktok", format: "video", template: b, kind: b, time: sunday ? "19:42" : "16:12" },
+    // Sunday's goes out before the 1 PM games: by evening most players are mid-game or just finished, and almost
+    // nothing about current form or the rest of the season can be said truthfully (post-agent-timing.ts).
+    { slot: 12, platform: "tiktok", format: "video", template: b, kind: b, time: sunday ? "12:10" : "16:12" },
     { slot: 13, platform: "tiktok", format: "video", template: c, kind: c, time: sunday ? "21:18" : "20:36" },
     { slot: 14, platform: "tiktok", format: "video", template: early, kind: early, time: earlyTime },
     { slot: 15, platform: "tiktok", format: "video", template: lateTemplate, kind: lateTemplate, time: lateTime },
@@ -160,10 +162,14 @@ export function lateWindowMs(platform: PostPlatform) {
   return platform === "x" ? 45 * 60_000 : 2 * 3_600_000;
 }
 
-/** Posts are written this far ahead, so the render job (every 20 min, GitHub's timers can run late) has time. */
-export const WRITE_AHEAD_MS = 26 * 3_600_000;
-/** Rendered posts are handed to Buffer up to this far ahead (Buffer free plan: 10 queued per channel). */
-export const QUEUE_AHEAD_MS = 20 * 3_600_000;
+/**
+ * Posts are written this far ahead: close enough that the numbers are still true when they go out (a day
+ * ahead, Monday's posts were written before Sunday's games; Dec 20, 2026), far enough that the render job
+ * (every 20 min, GitHub's timers can run an hour or two late) has several tries.
+ */
+export const WRITE_AHEAD_MS = 6 * 3_600_000;
+/** Rendered posts are handed to Buffer this far ahead, after one more check on the players in them. */
+export const QUEUE_AHEAD_MS = 2.5 * 3_600_000;
 export const BUFFER_QUEUE_CAP = 9;
 
 /* ---------------------------------------------------------------- settings */

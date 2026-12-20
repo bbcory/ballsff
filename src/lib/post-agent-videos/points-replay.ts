@@ -4,7 +4,8 @@
  * top scorers; the plays must add up to his recorded PPR total or nothing is made.
  */
 import type { BuildInput, BuildResult, ReplayPlay } from "./shared";
-import { eyebrow, lastWeek, pick, round1, seeded, weekPts, weeks } from "./shared";
+import { eyebrow, pick, round1, seeded, timingOf, weekPts, weeks } from "./shared";
+import { gameState, recapWeek } from "../post-agent-timing";
 
 export const id = "points-replay";
 export const offseason = false;
@@ -37,11 +38,15 @@ const describe = (p: ReplayPlay & { merged?: number }) => {
 
 export function build(input: BuildInput): BuildResult {
   const { pool, intel, recent, extra } = input;
-  const W = lastWeek(pool, intel);
+  // The weekend that just happened: this week's games once most are over (Monday), last week before any
+  // of this week is played. In between, last week's best game is old news.
+  const W = recapWeek(pool, intel);
+  if (W === null) return { fail: "This week's games aren't far enough along for a replay, and last week's is old news." };
+  const timing = timingOf(input);
   if (!extra?.plays) return { fail: "Points Replay needs last week's plays (extra.plays)." };
   const rand = seeded(input.seed);
   const cands = pool.players
-    .filter((p) => !recent.has(p.id) && ["RB", "WR", "TE", "QB"].includes(p.pos) && extra.plays?.[p.id])
+    .filter((p) => !recent.has(p.id) && ["RB", "WR", "TE", "QB"].includes(p.pos) && extra.plays?.[p.id] && (W !== pool.week || gameState(p, timing) === "done"))
     .map((p) => ({ p, pts: weekPts(intel, p.id, W) ?? 0, log: extra.plays![p.id]! }))
     .filter((x) => x.pts >= 25 && x.log.plays.length >= 4)
     // The plays must explain his total (PPR: catch point included in each catch's pts).

@@ -4,6 +4,7 @@
  * Players are matched by id, never by name.
  */
 import type { LabPlayer, LabPool } from "@/lib/lab";
+import { finishedWeek, type Timing } from "../post-agent-timing";
 import type { LabIntel, UsageWeek } from "@/lib/lab-boards";
 import { initials, ordinal, round1, seeded } from "@/lib/post-agent";
 
@@ -36,6 +37,17 @@ export interface BuildInput {
   postAt?: string;
   /** Every player in the snapshot, hurt ones included (the pool above is healthy players only): who's out, depth charts. */
   league?: LabPlayer[];
+  /** When the data was built and when the post goes out (post-agent-timing.ts). */
+  timing?: Timing;
+  /** The week the pool's season numbers run through, when the post was given one group of players (seasonCohort). */
+  through?: number;
+}
+
+/** The post's timing; without one (tests, previews) the post goes out the moment the data was built. */
+export function timingOf(input: BuildInput): Timing {
+  if (input.timing) return input.timing;
+  const dataAt = Date.parse(input.pool.builtAt) || Date.now();
+  return { dataAt, postAt: input.postAt ? Date.parse(input.postAt) : dataAt };
 }
 
 export type BuildResult =
@@ -68,9 +80,9 @@ export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 export const mean = (xs: number[]) => (xs.length ? sum(xs) / xs.length : 0);
 
 /** The latest week with stats in the snapshot. */
-// The last FINISHED week. intel.lastWeek counts a week as soon as its Thursday game is in
-// (Dec 18, 2026: "through Week 15" after one game of Week 15), so cap it at the week before this one.
-export const lastWeek = (pool: LabPool, intel: LabIntel) => Math.min(intel.lastWeek ?? pool.week - 1, pool.week - 1);
+// The last week that is completely played (post-agent-timing finishedWeek): never a week with only its
+// Thursday game in, and the current week once Monday night's game is over.
+export const lastWeek = (pool: LabPool, intel: LabIntel) => finishedWeek(pool, intel);
 
 /** Episode-data picture for a player: the jersey when the number is known, else the team badge (render job draws both). */
 export function art(p: { id?: string; team: string; name: string }, extra?: VideoExtra) {
