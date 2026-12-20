@@ -12,6 +12,7 @@ ST = S["stars"]
 need(len(ST["away"]) >= 2 and len(ST["home"]) >= 2, "game-day needs two players a side")
 
 scenes = []   # (id, duration, html, staggered child ids)
+EDGE_GAP, EDGE_HOLD = 3.3, 4.3
 
 
 def stars_col(side, team):
@@ -23,7 +24,9 @@ scenes.append(("players", 6.0, f'<div class="box"><div class="kick">PLAYERS TO K
                [f"s{side}{i}" for i in range(3) for side in ("away", "home") if i < len(ST[side])]))
 if S.get("edges"):
     lines = "".join(f'<div class="ln" id="e{i}">{E(t)}</div>' for i, t in enumerate(S["edges"]))
-    scenes.append(("edges", 4.2 + 1.4 * len(S["edges"]), f'<div class="box" style="min-height:0"><div class="kick">WHERE THE POINTS ARE</div>{lines}</div>', [f"e{i}" for i in range(len(S["edges"]))]))
+    # Each matchup line is about 17 words. One comes in, gets read (EDGE_GAP), then the next; the last one holds
+    # EDGE_HOLD. Both at once for 7 seconds was more than anyone could read.
+    scenes.append(("edges", 0.7 + EDGE_GAP * (len(S["edges"]) - 1) + EDGE_HOLD + 0.24, f'<div class="box" style="min-height:0"><div class="kick">WHERE THE POINTS ARE</div>{lines}</div>', [f"e{i}" for i in range(len(S["edges"]))]))
 for key, label, col in (("sneaky", "SNEAKY START", GREEN), ("fade", "FADE HIM", RED)):
     p = S.get(key)
     if p:
@@ -76,12 +79,12 @@ css = CSS + f"""
 script = 'tl.fromTo("#title", { scale: 1.1, transformOrigin: "0% 50%" }, { scale: 1, duration: 0.4, ease: "back.out(2)" }, 0);\n'
 script += 'tl.fromTo(".tm", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, stagger: 0.18, ease: "back.out(2)" }, 0.3);\n'
 script += 'tl.fromTo("#when", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 1.0);\n'
-for i, ((_, d, _, kids), t) in enumerate(zip(scenes, starts)):
+for i, ((sid, d, _, kids), t) in enumerate(zip(scenes, starts)):
     script += f'tl.set("#d{i}", {{ autoAlpha: 1 }}, {t:.3f});\n'
     script += f'tl.fromTo("#d{i}", {{ x: 90, opacity: 0 }}, {{ x: 0, opacity: 1, duration: 0.32, ease: "back.out(1.8)" }}, {t:.3f});\n'
     script += f'tl.to("#d{i}", {{ x: -90, opacity: 0, duration: 0.22 }}, {t + d - 0.24:.3f});\n'
     script += f'tl.set("#d{i}", {{ autoAlpha: 0 }}, {t + d:.3f});\n'
-    script += stagger(kids, t + 0.7, min(0.9, (d - 2.6) / max(1, len(kids))))
+    script += stagger(kids, t + 0.7, EDGE_GAP if sid == "edges" else min(0.9, (d - 2.6) / max(1, len(kids))))
 script += f'tl.fromTo("#cta", {{ opacity: 0, scale: 1.1 }}, {{ opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});\n'
 ev = [[0.3, "whoosh"], [0.48, "impact"], [1.0, "ding"]] + [[t, "whoosh"] for t in starts] + [[T_CTA, "impact"]]
 write(OUT, "gd", css, body, script, TOTAL, {"events": ev, "quiet": []})
