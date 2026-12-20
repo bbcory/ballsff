@@ -27,14 +27,14 @@ Each has `build.py`, `audio.py`, `example.json` (real 2026 data) and `template.j
 | go-nuclear | About to Go Nuclear (5-to-1 countdown) | no | ~30 s |
 | odd-one-out | Odd One Out | yes | ~31 s |
 
-Shared pieces for batch 2: `lib/frame.py` (safe-area constants, art paths, the composition wrapper) and `lib/beat.py` (music bed + sound effects from `cues.json`).
+Shared pieces for batch 2: `lib/frame.py` (safe-area constants, art paths, the composition wrapper) `lib/beat.py` (sound effects from `cues.json`) and `lib/beds.py` (the music bed: a different beat for every video).
 
 ## How a template renders
 
 Each folder has:
 
 - `build.py <out_dir> [episode.json]`: writes a HyperFrames project (index.html + compositions/<id>.html + cues.json) from the episode JSON. Timings are worked out from the data, so the length can vary a little per episode.
-- `audio.py <out_dir>/cues.json <out_dir>/assets/mix.wav`: synthesizes the music bed (140 BPM trap beat) and the sound effects locked to the visual cues. No music files or licenses. Shared code: `lib/synthlib.py` (numpy + scipy).
+- `audio.py <out_dir>/cues.json <out_dir>/assets/mix.wav`: synthesizes the music bed and the sound effects locked to the visual cues. No music files or licenses. Shared code: `lib/synthlib.py` (numpy + scipy) and `lib/beds.py`. The bed is different for every video: each template has a pool of styles in `beds.py` (trap, drill, half-time, boom-bap, house, synthwave, drumline, news desk), and the episode picks the style, tempo, key, chord loop, drum variation and lead line (`render.sh` passes the episode as `$BB_SPEC`). The same episode always gets the same bed. Beds are mixed in at one loudness so the sound effects sit the same in every style. To drop a style from a template, remove it from that template's list in `POOLS`.
 - `example.json`: the real data from the approved sample episode (NFL 2026, through week 14).
 - `template.json`: what it shows, the fields, and where each field should come from in the app.
 

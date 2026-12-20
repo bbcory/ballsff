@@ -130,3 +130,47 @@ def crowd(dur, amp=0.12):
     n = int(SR * dur); t = np.arange(n) / SR
     s = bp(rng.standard_normal(n), 300, 2500)
     return s * np.sin(np.pi * np.clip(t / dur, 0, 1)) * amp
+
+
+# ---------- extra instruments for the background beds (lib/beds.py) ----------
+def thump(dur=0.28):
+    """Short punchy kick (house, boom-bap, drumline). Not pitched to the key."""
+    n = int(SR * dur); t = np.arange(n) / SR
+    f = 48 + 110 * np.exp(-t / 0.035)
+    s = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / (dur * 0.33))
+    click = hp(rng.standard_normal(n), 3000) * np.exp(-t / 0.003) * 0.25
+    return np.tanh(2.0 * (s + click)) * 0.8
+def clap():
+    n = int(SR * 0.3); out = np.zeros(n)
+    for off in (0, 0.010, 0.021, 0.033):
+        j = int(off * SR); out[j:] += bp(rng.standard_normal(n - j), 900, 4200) * np.exp(-np.arange(n - j) / SR / 0.012)
+    j = int(0.033 * SR)
+    out[j:] += bp(rng.standard_normal(n - j), 1000, 5000) * np.exp(-np.arange(n - j) / SR / 0.09) * 0.8
+    return np.tanh(1.4 * out) * 0.5
+def rim():
+    n = int(SR * 0.08); t = np.arange(n) / SR
+    s = np.sin(2 * np.pi * 1750 * t) * 0.6 + np.sin(2 * np.pi * 820 * t) * 0.4
+    return (s + bp(rng.standard_normal(n), 2500, 7000) * 0.3) * np.exp(-t / 0.012) * 0.4
+def openhat(dec=0.14, amp=0.16):
+    n = int(SR * 0.4); t = np.arange(n) / SR
+    return hp(rng.standard_normal(n), 6500, 4) * np.exp(-t / dec) * amp
+def tom(m, dur=0.4):
+    n = int(SR * dur); t = np.arange(n) / SR; f0 = midi(m)
+    f = f0 * (1 + 0.5 * np.exp(-t / 0.03))
+    s = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / (dur * 0.35))
+    return np.tanh(1.6 * (s + lp(rng.standard_normal(n), 1800) * np.exp(-t / 0.01) * 0.2)) * 0.6
+def bass(m, dur=0.3, amp=0.3):
+    """Round bass note with a little edge so a phone speaker can still hear it."""
+    n = int(SR * dur); t = np.arange(n) / SR; f = midi(m)
+    s = np.sin(2 * np.pi * f * t) + 0.35 * lp(2 * ((f * t) % 1) - 1, 900)
+    e = np.minimum(1, t / 0.004) * np.exp(-t / (dur * 0.6)) * np.minimum(1, (dur - t) / 0.01)
+    return np.tanh(1.3 * s) * e * amp
+def stab(ms, dur=0.35, amp=0.09, bright=2600):
+    """Chord hit: detuned saws through a filter. Bright = brass, darker = keys."""
+    n = int(SR * dur); t = np.arange(n) / SR; s = np.zeros(n)
+    for m in ms:
+        for det in (-0.08, 0.08):
+            f = midi(m + det); s += 2 * ((f * t) % 1) - 1
+    s = lp(s, bright) / (len(ms) * 2)
+    e = np.minimum(1, t / 0.008) * np.exp(-t / (dur * 0.45)) * np.minimum(1, (dur - t) / 0.02)
+    return s * e * amp * 4
