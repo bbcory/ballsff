@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-19 — Nightly check: 12-19 changes not logged below
+
+- Injury news (`f11563b`, `8facfb0`): each player's status is read only from the part of a headline about him. Fixes Jahmyr Gibbs "back" read as Out, Quinn Ewers "to start" read as Out (it was Trevor Lawrence who was out), and the Panthers defense tagged from a Bengals story. Title Case headlines and name lists are handled, and names like "Deebo Samuel Sr." no longer split a sentence.
+- Projections (`69bdd00`): the routes layer only moves a player the same way his route share moved (fewer routes never lifts him). Everything added on top of the market-based number can move a market-anchored player at most 10% either way (Tee Higgins had been projected over Ja'Marr Chase). Real injury handoffs still apply after.
+- Birthday Picks (`f6222bd`): every day gets a real player; uses FLEX (RB, WR or TE) when one position can't fill the month. No more "Waiver wire" days.
+- Review: no migrations or new tables, no edits to `.env`, the protected Supabase client files or `src/routeTree.gen.ts`. No secrets, no Node-only code in the app, no colors, notifications, auto sign-out or betting wording changed.
+- Tests (403 files) pass. The type check FAILS on `69bdd00` (`src/lib/projection.server.ts` line 1393 reads `c.market` instead of `c["market"]`). Not a behavior bug; the one-line fix is on branch `nightly-fix/2026-12-19` (`e411206`).
+
 ## 2026-12-18 — Nightly check: 12-18 changes not logged below
 
 - Matchup speed (`7e3509a`): a save that changes nothing but a timestamp no longer counts as a league change, so saved matchups aren't thrown away (migration 0296 replaces `bump_league_data_version`; no new table). Screens never wait more than 2 seconds on a rebuild, finished weeks are cached, lighter preloads. Playoff lineups get a loading state, and league home shows this round's bracket.
