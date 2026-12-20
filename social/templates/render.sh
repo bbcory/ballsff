@@ -9,4 +9,5 @@ python3 "$HERE/$ID/build.py" "$WORK" "$SPEC"
 BB_SPEC="$SPEC" python3 "$HERE/$ID/audio.py" "$WORK/cues.json" "$WORK/assets/mix.wav"
 python3 "$HERE/lib/placeholders.py" "$WORK"
 npx --yes hyperframes@0.10.45 render "$WORK" --output "$OUT" --quality delivery --fps 30
+python3 "$HERE/lib/mux.py" "$OUT" "$WORK/assets/mix.wav"
 echo "rendered $OUT"

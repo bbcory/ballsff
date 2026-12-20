@@ -89,8 +89,11 @@ def impact(big=1.0):
     n = int(SR * 1.6); t = np.arange(n) / SR
     f = 55 + 140 * np.exp(-t / 0.04)
     boom = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.5)
-    crash = hp(rng.standard_normal(n), 3000) * np.exp(-t / 0.35) * 0.25
-    return np.tanh(2.5 * (boom + crash)) * 0.75 * big
+    crash = hp(rng.standard_normal(n), 3000) * np.exp(-t / 0.35)
+    # The crash rides on top of the clipped boom instead of being clipped with it. Clipped together, the hiss
+    # only showed between the boom's flat tops; the video encoder then smeared it back over them and the hit
+    # came out up to 6 dB over the mix's peak (see deliver below).
+    return (np.tanh(2.5 * boom) * 0.62 + crash * 0.085) * big
 def riser(dur):
     n = int(SR * dur); t = np.arange(n) / SR
     noise = rng.standard_normal(n); out = np.zeros(n); chunks = 40
@@ -105,11 +108,102 @@ def swish():
     return bp(rng.standard_normal(n), 2500, 9000) * np.sin(np.pi * t / 0.2) * 0.35
 
 
-def master(path, total):
+# ---------- delivery: one loudness for every video ----------
+# The renderer (HyperFrames, delivery quality) encodes the sound itself and, when the encoded true peak passes
+# -1 dBFS, turns the WHOLE mix down. Its encoder (ffmpeg's AAC with noise substitution on) smears hiss over
+# clipped drum hits, so that happened on every video, by 3 to 7 dB, and by a different amount each time.
+# So the sound is finished here instead: master() brings the mix to TARGET_LUFS under a true-peak ceiling,
+# checks it against the exact encode lib/mux.py will make, and render.sh swaps that track into the video.
+AAC_ARGS = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-aac_pns", "0"]   # noise substitution off: no smear
+DELIVERY_TP = 10 ** (-1.5 / 20)   # leaves room for the app's own re-encode after upload
+
+
+def _aac_peaks(x):
+    """True-peak envelope, one value per millisecond, of x after the AAC encode the video will carry."""
+    import os, shutil, subprocess, tempfile
     from scipy.io import wavfile
+    d = tempfile.mkdtemp(prefix="bbmaster-")
+    try:
+        wav, m4a = os.path.join(d, "a.wav"), os.path.join(d, "a.m4a")
+        wavfile.write(wav, SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, *AAC_ARGS, m4a], check=True, timeout=180)
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", m4a, "-f", "f32le", "-ac", "2", "-ar", "192000", "-"], check=True, capture_output=True, timeout=180).stdout
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    y = np.abs(np.frombuffer(raw, dtype=np.float32).reshape(-1, 2)).max(1)
+    return y[: len(y) // 192 * 192].reshape(-1, 192).max(1)
+
+
+def deliver(mix):
+    """Hold the encoded true peak under DELIVERY_TP with short gain dips where the encode overshoots."""
+    from scipy.ndimage import minimum_filter1d
+    out = mix * min(1.0, DELIVERY_TP / (np.max(np.abs(mix)) + 1e-9))
+    gain = np.ones(len(out)); t_ms = np.arange(len(out)) / SR * 1000.0
+    try:
+        for _ in range(6):
+            over = _aac_peaks(out * gain[:, None]) / DELIVERY_TP
+            if over.max() <= 1.02:
+                return out * gain[:, None]
+            need = np.where(over > 1.0, 0.97 / np.maximum(over, 1e-9), 1.0)
+            need = minimum_filter1d(need, 25, mode="nearest")                                # hold 12 ms each side
+            need = np.convolve(np.pad(need, 4, mode="edge"), np.ones(9) / 9, "valid")        # 9 ms ramps, no clicks
+            gain *= np.interp(t_ms, np.arange(len(need)) + 0.5, need)
+        over = _aac_peaks(out * gain[:, None]).max() / DELIVERY_TP                           # still over: plain trim
+        return out * gain[:, None] * min(1.0, 1.0 / over)
+    except Exception as e:  # never lose a video over mastering
+        print("deliver skipped:", str(e)[:120])
+        return out
+
+
+TARGET_LUFS = -14.0   # where every video lands: the usual loudness for phone video
+
+
+def _lufs(x):
+    """Integrated loudness by ffmpeg's EBU R128 meter."""
+    import os, re, subprocess, tempfile
+    from scipy.io import wavfile
+    fd, wav = tempfile.mkstemp(prefix="bblufs-", suffix=".wav"); os.close(fd)
+    try:
+        wavfile.write(wav, SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
+        err = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", wav, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True, timeout=180).stderr
+    finally:
+        os.remove(wav)
+    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", err)[-1])
+
+
+def limit(x, ceiling):
+    """Look-ahead peak limiter: turns the whole signal down for a few milliseconds around a peak (no clipping, so
+    highs and lows stay in step and the encoder has nothing to smear)."""
+    from scipy.ndimage import maximum_filter1d, minimum_filter1d, uniform_filter1d
+    hold, ramp = int(SR * 0.010) | 1, int(SR * 0.006) | 1
+    env = maximum_filter1d(np.abs(x).max(1), hold, mode="nearest")
+    g = np.minimum(1.0, ceiling / np.maximum(env, 1e-9))
+    g = uniform_filter1d(minimum_filter1d(g, ramp, mode="nearest"), ramp, mode="nearest")
+    return x * g[:, None]
+
+
+def master(path, total):
+    import shutil
+    from scipy.io import wavfile
+    from scipy.signal import sosfiltfilt
     mix = np.stack([L, R], 1)
     fade = np.ones(N); fl = int(SR * 1.2); fade[-fl:] = np.linspace(1, 0, fl)
-    mix *= fade[:, None]; mix = np.tanh(mix * 1.1); mix /= np.max(np.abs(mix)) + 1e-9; mix *= 0.89
+    mix *= fade[:, None]
+    if not shutil.which("ffmpeg"):  # no encoder to check against: the plain master
+        mix = np.tanh(mix * 1.1); mix /= np.max(np.abs(mix)) + 1e-9; mix *= 0.89
+        wavfile.write(path, SR, (mix * 32767).astype(np.int16))
+        return
+    # Soft-clip only the lows and mids; the highs go around the clipper and sit on top (same reason as impact()).
+    low = sosfiltfilt(butter(2, 3500, "low", fs=SR, output="sos"), mix, axis=0)
+    mix = np.tanh(low * 1.1) + (mix - low)
+    mix *= DELIVERY_TP / (np.max(np.abs(mix)) + 1e-9)
+    try:  # bring every video to the same loudness, at most 5 dB of limiting
+        push = min(5.0, max(0.0, TARGET_LUFS - _lufs(mix) + 0.4))
+        if push > 0.05:
+            mix = limit(mix * 10 ** (push / 20), DELIVERY_TP)
+    except Exception as e:
+        print("loudness step skipped:", str(e)[:120])
+    mix = deliver(mix)
     wavfile.write(path, SR, (mix * 32767).astype(np.int16))
 def ding():
     n = int(SR * 0.9); t = np.arange(n) / SR
