@@ -1,0 +1,46 @@
+# Renders one sample video from a template's own example, in the same setup the Post Agent render job uses,
+# and reports its loudness. Manual only ("Run workflow"). Nothing is posted and the app is not contacted.
+# Use it after changing anything under social/templates to see that a real render still works on GitHub.
+name: Video sample
+on:
+  workflow_dispatch:
+    inputs:
+      template:
+        description: "Template folder under social/templates (for example game-day)"
+        required: true
+        default: game-day
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install --quiet numpy scipy pillow
+      - name: Render
+        env:
+          TEMPLATE: ${{ inputs.template }}
+        run: |
+          case "$TEMPLATE" in *[!a-z0-9-]*|"") echo "bad template name"; exit 1;; esac
+          test -f "social/templates/$TEMPLATE/build.py"
+          bash social/templates/render.sh "$TEMPLATE" "social/templates/$TEMPLATE/example.json" "$RUNNER_TEMP/sample.mp4" 2>&1 | tee "$RUNNER_TEMP/render.log" | grep -E "^ok |sound swap|audio_lowered|deliver skipped|loudness step skipped|rendered |Render failed" || true
+          test -s "$RUNNER_TEMP/sample.mp4"
+          grep -q "sound swapped in" "$RUNNER_TEMP/render.log" || { echo "The mastered sound was NOT swapped in"; exit 1; }
+          ffmpeg -version | head -1
+          ffmpeg -hide_banner -nostats -i "$RUNNER_TEMP/sample.mp4" -map 0:a:0 -af ebur128=peak=true -f null - 2>&1 | sed -n '/Summary:/,$p' | grep -E "^\s+I:|^\s+Peak:"
+          ffprobe -v error -show_entries stream=codec_name,duration -of csv=p=0 "$RUNNER_TEMP/sample.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample-${{ inputs.template }}
+          path: ${{ runner.temp }}/sample.mp4
+          retention-days: 3
