@@ -15,7 +15,9 @@ const KEYS: Record<Mode, number[]> = {
   month: Array.from({ length: 12 }, (_, i) => i + 1),
   digit: Array.from({ length: 10 }, (_, i) => i),
 };
-const SLOT: Record<string, string> = { QB: "QB1", RB: "RB1", WR: "WR1", TE: "TE1", NBA: "STARTER" };
+const SLOT: Record<string, string> = { QB: "QB1", RB: "RB1", WR: "WR1", TE: "TE1", FLEX: "FLEX", NBA: "STARTER" };
+/** FLEX = running backs, receivers and tight ends together: the only pool that covers every day of the month. */
+const FLEX = ["RB", "WR", "TE"];
 
 interface Cand { id: string; name: string; team: string; pos: string; number: number; stat: number }
 
@@ -25,12 +27,13 @@ export function build(input: BuildInput): BuildResult {
   const jerseys = input.extra?.jerseys;
   const nbaCands: Cand[] = (nba ?? []).filter((p) => p.games >= 5 && /^\d{1,2}$/.test(p.number)).map((p) => ({ id: p.id, name: p.name, team: p.team, pos: p.pos, number: Number(p.number), stat: round1(p.fpg) }));
   const nflCands = (pos: string): Cand[] => (jerseys ? input.pool.players : [])
-    .filter((p) => p.pos === pos && p.games >= 3 && p.ppg > 0 && /^\d{1,2}$/.test(jerseys?.[p.id] ?? ""))
+    .filter((p) => (pos === "FLEX" ? FLEX.includes(p.pos) : p.pos === pos) && p.games >= 3 && p.ppg > 0 && /^\d{1,2}$/.test(jerseys?.[p.id] ?? ""))
     .map((p) => ({ id: p.id, name: p.name, team: p.team, pos: p.pos, number: Number(jerseys![p.id]), stat: round1(p.ppg) }));
   if (!jerseys && !nbaCands.length) return { fail: "Birthday Picks needs jersey numbers (extra.jerseys) or NBA players (extra.nba)." };
   // Try mode x position combos in a seeded order; the first grid that is mostly filled wins.
   const modes = shuffle(["birthday", "birthday", "birthday", "month", "month", "digit"] as Mode[], rand);
-  const positions = shuffle([...SKILL] as string[], rand);
+  // Single positions first (they read best when they fill the grid), FLEX when none can.
+  const positions = [...shuffle([...SKILL] as string[], rand), "FLEX"];
   if (nbaCands.length && rand() < 0.35) positions.unshift("NBA");
   for (const mode of [...new Set(modes)]) for (const pos of positions) {
     const cands = pos === "NBA" ? nbaCands : nflCands(pos);
@@ -43,11 +46,13 @@ export function build(input: BuildInput): BuildResult {
         : { key: k, name: "Waiver wire", none: true as const };
     });
     const real = cells.map((c, i) => ({ c, i })).filter((x) => !("none" in x.c));
-    if (real.length < Math.ceil(cells.length * 0.6)) continue;
+    // Every day (month, digit) gets a real player. Dec 19, 2026: a grid that was 60% full posted with
+    // nine days reading "Waiver wire".
+    if (real.length < cells.length) continue;
     const r = finish(input, mode, pos, cells, real);
     if (!("fail" in r)) return r;
   }
-  return { fail: "No position had a grid that was mostly filled with fresh players." };
+  return { fail: "No position (or FLEX) has a player for every number." };
 }
 
 type Cell = { key: number; name: string; none: true } | { key: number; id: string; name: string; team: string; number: number; stat: string; val: number };
@@ -68,7 +73,8 @@ function finish(input: BuildInput, mode: Mode, pos: string, cells: Cell[], real:
   const slot = SLOT[pos] ?? "PICK";
   const title = mode === "birthday" ? ["YOUR BIRTHDAY PICKS", `YOUR ${slot}`] : mode === "month" ? ["YOUR BIRTH MONTH PICKS", `YOUR ${slot}`] : ["LAST DIGIT OF YOUR PHONE", `= YOUR ${slot}`];
   const what = mode === "birthday" ? "birthday" : mode === "month" ? "birth month" : "phone's last digit";
-  const noteText = mode === "digit" ? `The ${useNba ? "player" : pos} whose number ends in your phone's last digit.` : `The ${useNba ? "player" : pos} who wears your ${what}'s number.`;
+  const who = useNba ? "player" : pos === "FLEX" ? "RB, WR or TE" : pos;
+  const noteText = mode === "digit" ? `The ${who} whose number ends in your phone's last digit.` : `The ${who} who wears your ${what}'s number.`;
   const data = {
     episode: input.episode, mode, league: useNba ? "NBA" : "NFL", pos,
     eyebrow: eyebrow(`EP ${input.episode}`, useNba ? "NBA" : `${input.pool.season} PPR`),
@@ -78,7 +84,7 @@ function finish(input: BuildInput, mode: Mode, pos: string, cells: Cell[], real:
     best: best.i, worst: worst.i,
     best_line: [lead(bc.key), bc.name.toUpperCase(), `${bc.stat}. You eat.`],
     worst_line: [lead(wc.key), wc.name.toUpperCase(), `${wc.stat}. Rough.`],
-    cta: `Comment your ${what}.`, cta_sub: "No number = waiver wire.",
+    cta: `Comment your ${what}.`, cta_sub: "Tag whoever got the worst draw.",
   };
   const facts = {
     ids: [bc.id, wc.id], mode, position: pos, league: useNba ? "NBA" : "NFL", unit,
@@ -88,7 +94,7 @@ function finish(input: BuildInput, mode: Mode, pos: string, cells: Cell[], real:
   };
   return {
     data, facts,
-    ask: `This is "Birthday Picks", a TikTok: every ${what} maps to the real ${useNba ? "NBA player" : pos} who wears that number. Best draw: ${bc.name} (${bc.stat}). Worst: ${wc.name} (${wc.stat}). Numbers nobody wears = waiver wire.
+    ask: `This is "Birthday Picks", a TikTok: every ${what} maps to the real ${useNba ? "NBA player" : who} who wears that number. Best draw: ${bc.name} (${bc.stat}). Worst: ${wc.name} (${wc.stat}).
 caption: the TikTok caption, max 300 characters, roast or hype what people drew, tell them to comment their ${what} and who they got, up to three hashtags at the end.`,
   };
 }

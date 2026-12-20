@@ -15,3 +15,17 @@ describe("birthday-picks", () => {
     expect(parseFloat(d.cells[d.best]!.stat!)).toBeGreaterThan(parseFloat(d.cells[d.worst]!.stat!));
   });
 });
+
+describe("every day has a real player (Dec 19, 2026)", () => {
+  it("never posts a 'Waiver wire' day", async () => {
+    const { makeFixture } = await import("./fixture");
+    const mod = await import("../../src/lib/post-agent-videos/birthday-picks");
+    for (let seed = 1; seed <= 30; seed++) {
+      const f = makeFixture(seed);
+      const r = mod.build({ day: "2026-12-20", seed, episode: 1, pool: f.pool, intel: f.intel, recent: new Set(), extra: f.extra });
+      if ("fail" in r) continue;
+      const cells = (r.data as { cells: Array<{ none?: boolean; name: string }> }).cells;
+      expect(cells.some((c) => c.none || c.name === "Waiver wire")).toBe(false);
+    }
+  });
+});
