@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clauseMayBeAboutSomeoneElse, namesSomeoneElse, namedStarterFromText, newsStatusApplies, returnWeekFromText, starterCallCovers, statusForPlayer, statusFromHeadline } from "@/lib/injury-news";
+import { aboutAFinishedGame, clauseMayBeAboutSomeoneElse, namedOpponent, namesSomeoneElse, namedStarterFromText, newsStatusApplies, returnWeekFromText, starterCallCovers, statusForPlayer, statusFromHeadline } from "@/lib/injury-news";
 
 describe("status from a headline", () => {
   it.each([
@@ -215,5 +215,65 @@ describe("Title Case headlines about two players (Dec 19, 2026)", () => {
     expect(statusForPlayer("Trevor Lawrence (concussion) out vs. Texans; Quinn Ewers to start for Jaguars", "", "Quinn Ewers", true)).not.toBe("Out");
     expect(statusForPlayer("Trevor Lawrence (concussion) out vs. Texans; Quinn Ewers to start for Jaguars", "", "Trevor Lawrence", true)).toBe("Out");
     expect(statusForPlayer("Jaguars Rule Out QB Trevor Lawrence For Week 15", "", "Trevor Lawrence", true)).not.toBe("");
+  });
+});
+
+// Found by replaying four weeks of real headlines (Nov 24 to Dec 20, 2026) through the reader.
+describe('"out" inside an everyday football phrase is not an injury (Nov 29, 2026)', () => {
+  it("the headline that read as Out on a game-day morning", () => {
+    // C.J. Stroud played that day and scored 24.5.
+    expect(statusForPlayer("Ravens vs. Texans prediction: CJ Stroud aires it out against horrid defense", "New York Post", "cj stroud", true)).toBeNull();
+  });
+  it("phrasal verbs before vs. / against / a day", () => {
+    for (const h of [
+      "CJ Stroud ready to air it out against Ravens", "Can CJ Stroud break out against the Ravens?", "CJ Stroud speaks out against officiating",
+      "CJ Stroud to tough it out vs. Ravens", "CJ Stroud strikes out against Ravens", "CJ Stroud and Lamar Jackson slug it out Sunday",
+      "CJ Stroud stands out vs. Ravens", "CJ Stroud lashes out against critics", "CJ Stroud comes out against expanded playoffs",
+    ]) expect(statusForPlayer(h, "", "cj stroud", true), h).toBeNull();
+  });
+  it("real \"out\" lines still read as Out", () => {
+    for (const h of [
+      "CJ Stroud out vs. Ravens", "Texans QB CJ Stroud (concussion) out against Ravens", "Texans QB CJ Stroud out Sunday", "CJ Stroud remains out this week",
+      "CJ Stroud held out vs. Ravens", "CJ Stroud sits out vs. Ravens", "CJ Stroud will sit out Sunday", "CJ Stroud kept out against Ravens", "CJ Stroud is out vs. Ravens",
+      "CJ Stroud ruled out vs. Ravens", "CJ Stroud inactive vs. Ravens",
+    ]) expect(statusForPlayer(h, "", "cj stroud", true), h).toBe("Out");
+  });
+});
+
+describe("a status for a game that is already over is not news (Dec 16, 2026)", () => {
+  // A feed re-dated a three-day-old story. D'Andre Swift had been cleared the day before; the Bears' next game was the Bills.
+  const stale = "Bears RB D’Andre Swift (knee) inactive vs. Dolphins";
+  const bears = { opp: "BUF", kickoff: "2026-12-19T21:30:00Z", prevOpp: "MIA" };
+  const wednesday = Date.parse("2026-12-17T02:18:00Z");
+  it("reads the opponent a line names", () => {
+    expect(namedOpponent(stale)).toBe("MIA");
+    expect(namedOpponent("Tucker Kraft Ruled Out Vs. Bills Due to Knee Injury")).toBe("BUF");
+    expect(namedOpponent("Jayden Daniels ruled out at Tennessee")).toBe("TEN");
+    expect(namedOpponent("Brock Purdy out against the 49ers")).toBe("SF");
+    expect(namedOpponent("Saquon Barkley out vs. Seattle Seahawks")).toBe("SEA");
+    expect(namedOpponent("Malik Nabers ruled out vs. New York")).toBeNull(); // two teams share the city
+    expect(namedOpponent("Garrett Wilson out Sunday")).toBeNull();
+    expect(namedOpponent("Joe Burrow at practice Wednesday")).toBeNull();
+  });
+  it("last week's game: skipped", () => {
+    expect(aboutAFinishedGame("Out", stale, bears, wednesday)).toBe(true);
+    expect(aboutAFinishedGame("", "D'Andre Swift active vs. Dolphins", bears, wednesday)).toBe(true);
+  });
+  it("this week's game, before and during it: counts", () => {
+    expect(aboutAFinishedGame("Out", "Bears RB D'Andre Swift out vs. Bills", bears, wednesday)).toBe(false);
+    expect(aboutAFinishedGame("Out", "D'Andre Swift ruled out vs. Bills", bears, Date.parse("2026-12-19T23:00:00Z"))).toBe(false);
+  });
+  it("this week's game, the day after: skipped", () => {
+    expect(aboutAFinishedGame("Out", "Bears RB D'Andre Swift was inactive vs. Bills", bears, Date.parse("2026-12-20T15:00:00Z"))).toBe(true);
+  });
+  it("no opponent named, next week's opponent, IR, or no schedule: taken at face value", () => {
+    expect(aboutAFinishedGame("Out", "D'Andre Swift out Sunday", bears, wednesday)).toBe(false);
+    expect(aboutAFinishedGame("Out", "D'Andre Swift out vs. Packers next week", bears, wednesday)).toBe(false);
+    expect(aboutAFinishedGame("IR", "Bears place D'Andre Swift on IR after injury vs. Dolphins", bears, wednesday)).toBe(false);
+    expect(aboutAFinishedGame("Out", stale, null, wednesday)).toBe(false);
+    expect(aboutAFinishedGame("Out", stale, {}, wednesday)).toBe(false);
+  });
+  it("a rematch the very next week still counts", () => {
+    expect(aboutAFinishedGame("Out", "D'Andre Swift out vs. Packers", { opp: "GB", kickoff: "2026-12-27T18:00:00Z", prevOpp: "GB" }, Date.parse("2026-12-23T18:00:00Z"))).toBe(false);
   });
 });

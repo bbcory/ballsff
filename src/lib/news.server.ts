@@ -9,6 +9,7 @@
  * Everything is matched to our own players, stored once in `news_items`, and
  * anyone following (or rostering) that player gets a push.
  */
+import type { TeamWeek } from "./injury-news";
 import { NEWS_PUSH_WINDOW_MS } from "./notify-burst";
 import { fetchWithTimeout } from "./http-timeout.server";
 import { espnAthleteId, statusText } from "./injury-report";
@@ -277,7 +278,7 @@ async function saveNewsStatuses(db: Db, ids: NewsStatusMap) {
  * "ruled out", "placed on IR", "listed doubtful", "will play". See injury-news.ts.
  */
 async function applyNewsStatuses(db: Db, items: IncomingItem[]) {
-  const { statusForPlayer, newsStatusApplies, statusFromHeadline } = await import("./injury-news");
+  const { statusForPlayer, newsStatusApplies, statusFromHeadline, aboutAFinishedGame } = await import("./injury-news");
   const index = await getNameIndex();
   // Undo IR tags an older, looser reading took from a headline about someone else (Dec 6, 2026:
   // "How is Bucky Irving affected by Kenny Gainwell heading to IR?" put Irving on IR). A held IR
@@ -325,13 +326,17 @@ async function applyNewsStatuses(db: Db, items: IncomingItem[]) {
   }
   if (!found.size) return undone;
   const stored = await loadNewsStatuses(db);
-  const { data: rows } = await db.from("nfl_players").select("id, injury_status").in("id", [...found.keys()]);
+  const { data: rows } = await db.from("nfl_players").select("id, injury_status, nfl_team").in("id", [...found.keys()]);
+  // News feeds re-date old stories. A game status that names a game already played is not news (see aboutAFinishedGame).
+  const teamWeeks = await teamWeeksNow(db).catch(() => new Map<string, TeamWeek>());
+  const { canonicalTeamCode } = await import("./nfl-team-codes");
   const writes = new Map<string, string>();
   const heads = new Map<string, string>();
   for (const row of rows ?? []) {
     const f = found.get(row.id)!;
     const seen = stored[row.id];
     if (seen && Date.parse(seen.at) >= Date.parse(f.at)) continue; // already acted on this (or newer) news
+    if (aboutAFinishedGame(f.code, f.headline, teamWeeks.get(canonicalTeamCode(row.nfl_team ?? "")))) continue;
     if (!newsStatusApplies(row.injury_status ?? "", f.code as never, f.headline)) continue;
     writes.set(row.id, f.code);
     heads.set(row.id, f.headline);
@@ -342,6 +347,23 @@ async function applyNewsStatuses(db: Db, items: IncomingItem[]) {
   const n = await writeStatuses(db, writes, "news", heads);
   if (n > 0) await rebuildThisWeek();
   return n + undone;
+}
+
+/** Each team's opponent and kickoff this week, and its opponent last week. */
+async function teamWeeksNow(db: Db): Promise<Map<string, TeamWeek>> {
+  const { currentWeek } = await import("./lineup.server");
+  const { canonicalTeamCode } = await import("./nfl-team-codes");
+  const { season, week } = await currentWeek();
+  const { data } = await db.from("nfl_games").select("week, home_team, away_team, kickoff").eq("season", season).gte("week", week - 1).lte("week", week);
+  const out = new Map<string, TeamWeek>();
+  const at = (code: string) => { const c = canonicalTeamCode(code); if (!out.has(c)) out.set(c, {}); return out.get(c)!; };
+  for (const g of data ?? []) {
+    for (const [mine, theirs] of [[g.home_team, g.away_team], [g.away_team, g.home_team]] as Array<[string, string]>) {
+      const t = at(mine), opp = canonicalTeamCode(theirs);
+      if (g.week === week) { t.opp = opp; t.kickoff = g.kickoff ?? null; } else t.prevOpp = opp;
+    }
+  }
+  return out;
 }
 
 /**

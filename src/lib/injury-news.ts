@@ -8,6 +8,7 @@
  * Deliberately strict: only unmistakable wording counts, and anything negated ("not ruled out",
  * "avoids IR", "won't miss") or vague ("out of practice", "breaks out") is ignored.
  */
+import { TEAMS } from "./team-identity";
 
 export type NewsStatus = "Out" | "IR" | "Doubtful" | "Questionable" | "";
 
@@ -20,12 +21,61 @@ const NEGATED = /\b(not|n't|never|avoid(?:s|ed)?|escape(?:s|d)?|dodge(?:s|d)?|wo
  */
 const IN_GAME = /\b(?:rest|remainder|balance) of (?:the |sunday's |monday's |thursday's |saturday's |tonight's |today's |this )?(?:game|contest|night|half|week \d+ game)\b|\b(?:won't|will not|not expected to|unlikely to|doubtful to|questionable to|probable to) return\b|\breturn to (?:the|sunday's|monday's|thursday's|saturday's|tonight's|today's) (?:game|contest)\b|\bfor the (?:rest|remainder) of (?:the )?(?:day|night|afternoon|evening)\b|\b(?:exits?|exited|leaves?|left|carted off|carted to)\b[^.;!?]{0,40}\b(?:game|contest|locker room)\b/i;
 const IR = /\bplac(?:e|es|ing)\b[^.;,:]{0,40}\bon\s+(the\s+)?(injured reserve|ir)\b|\b(placed on|moved to|lands? on|landed on|goes on|going on|heads? to|headed to|sent to|to)\s+(the\s+)?(injured reserve|ir)\b|\bseason[- ]ending\b|\bout for the (rest of the )?season\b/i;
-const OUT = /\bruled out\b|\b(will not|won't|will miss|to miss|is set to miss|expected to miss|out)\s+(play|suit up|dress|sunday|monday|thursday|saturday|week \d+|vs\.?|against|this week|tonight|the game)\b|\bis out (for|vs\.?|against|this|indefinitely)\b|\bdeclared inactive\b|\binactive\b|\bout indefinitely\b|\b(will not|won't) have\b|\bwill (sit|sit out|be sidelined)\b|\bsitting out\b|\bmissing (his |their )?(first |second |third |fourth |fifth |\d+(st|nd|rd|th) )?(straight |consecutive )?games?\b|\bout (sunday|monday|thursday|saturday) night\b/i;
+/**
+ * Verbs that take "out" without meaning unavailable: "airs it out against the Ravens", "can he break out vs.
+ * the Jets", "speaks out against the call". Nov 29, 2026: "CJ Stroud aires it out against horrid defense" read
+ * as Out on a game-day morning; he played and scored 24.5. ("sits out", "held out", "kept out" are not here:
+ * those do mean he isn't playing.)
+ */
+const OUT_IDIOM = "(?:aire?|break|broke|bust|stand|stood|speak|spoke|lash|strike|struck|call|turn|come|came|go|goe|went|pull|bow|sell|sold|slug|duke|fight|fought|battle|grind|tough|gut|play|shoot|shot|throw|threw|work|point|figure|lay|laid|run|ran|get|got|wipe|blow|blew|shut|close|round|start|cash|max|top|check|miss|lose|lost|win|won|find|found|carve|bail|help|reach|ride|rode|wait|sort|step|walk|roll|trot|line|hit|try|trie|fill|luck|pan|pour|bang|crank|churn|dish|hand|send|sent|put|take|took|bring|brought|give|gave|make|made|stretch|spread|set|head|move|burn|wear|wore|tap|test|ball|all|flat|way|far|night|day|week|year|and|inside)";
+const NOT_IDIOM = `(?<!\\b${OUT_IDIOM}(?:s|es|ed|d|ped|ted|ing)?\\s(?:(?:it|them|him|things)\\s)?)`;
+const OUT = new RegExp(String.raw`\bruled out\b|\b(will not|won't|will miss|to miss|is set to miss|expected to miss)\s+(play|suit up|dress|sunday|monday|thursday|saturday|week \d+|vs\.?|against|this week|tonight|the game)\b|${NOT_IDIOM}\bout\s+(play|suit up|dress|sunday|monday|thursday|saturday|week \d+|vs\.?|against|this week|tonight|the game)\b|` + String.raw`\bis out (for|vs\.?|against|this|indefinitely)\b|\bdeclared inactive\b|\binactive\b|\bout indefinitely\b|\b(will not|won't) have\b|\bwill (sit|sit out|be sidelined)\b|\bsitting out\b|\bmissing (his |their )?(first |second |third |fourth |fifth |\d+(st|nd|rd|th) )?(straight |consecutive )?games?\b|\bout (sunday|monday|thursday|saturday) night\b`, "i");
 const DOUBTFUL = /\b(listed|is|as|now)\s+doubtful\b|\bdoubtful (for|vs\.?|against|to play|sunday|monday|thursday)\b/i;
 const QUESTIONABLE = /\b(listed|is|as|now)\s+questionable\b|\bquestionable (for|vs\.?|against|to play|sunday|monday|thursday)\b/i;
 const CLEARED = /\b(is active|are active|will be active|active (for|vs\.?|against|tonight|sunday|monday|thursday)|will play|cleared to play|activat(?:e|es|ed)\b[^.;]{0,30}\b(from|off)( the)? (injured reserve|ir|pup)|removed from( the)? injury report|off( the)? injury report|no injury designation|good to go|back in action|set (?:to return|for (?:a |his )?return)|will start|gets the start|named (?:the )?starter|will return (?:vs\.?|against|this week|sunday|monday|thursday|saturday|tonight)|returns (?:vs\.?|against|this week|sunday|monday|thursday|saturday|tonight))\b/i;
 /** "Jahmyr Gibbs back" as its own clause: he's back. (Never "back injury": that has a word after it.) */
 const BACK_AT_END = /\bback\s*$/i;
+
+const NICK_TO_TEAM = new Map(TEAMS.filter((t) => t.sport === "nfl").map((t) => [t.nick.toLowerCase(), t.code]));
+const CITY_TO_TEAM = (() => {
+  const seen = new Map<string, string | null>();
+  for (const t of TEAMS) if (t.sport === "nfl") seen.set(t.city.toLowerCase(), seen.has(t.city.toLowerCase()) ? null : t.code);
+  return seen; // a city with two teams (Los Angeles, New York) names neither
+})();
+
+/**
+ * The opponent a game-status line names: "inactive vs. Dolphins" gives "MIA". Null when it names none.
+ * Dec 16, 2026: a news feed re-dated a three-day-old "D'Andre Swift (knee) inactive vs. Dolphins" story. He had
+ * been cleared the day before and the Bears' next game was the Bills, but he showed Out for 17 hours. A status
+ * for a game against a team he isn't playing this week is old news (or next week's), never this week's.
+ */
+export function namedOpponent(text: string): string | null {
+  for (const m of text.matchAll(/\b(?:[Vv]s\.?|[Vv]ersus|[Aa]gainst|[Aa]t)\s+(?:the\s+)?((?:[A-Z][A-Za-z.]+|49ers)(?:\s[A-Z][A-Za-z.]+)?)/g)) {
+    const words = m[1]!.toLowerCase().replace(/\./g, "").split(/\s+/);
+    for (const cand of [words.join(" "), words[0]!, words.at(-1)!]) {
+      const code = NICK_TO_TEAM.get(cand) ?? CITY_TO_TEAM.get(cand);
+      if (code) return code;
+    }
+  }
+  return null;
+}
+
+/** What the schedule says about a player's team: this week's opponent and kickoff, and last week's opponent. */
+export interface TeamWeek { opp?: string | null; kickoff?: string | null; prevOpp?: string | null }
+
+/**
+ * Is this game status about a game that is already over? True when the line names last week's opponent, or
+ * names this week's opponent more than five hours after that game kicked off. IR and season-long news never
+ * counts (it isn't about one game), and a line that names no opponent is taken at face value.
+ */
+export function aboutAFinishedGame(code: string, text: string, team: TeamWeek | null | undefined, now = Date.now()): boolean {
+  if (code === "IR" || !team) return false;
+  const named = namedOpponent(text);
+  if (!named) return false;
+  if (team.prevOpp && named === team.prevOpp && named !== team.opp) return true;
+  const kick = team.kickoff ? Date.parse(team.kickoff) : NaN;
+  return Boolean(team.opp) && named === team.opp && Number.isFinite(kick) && now > kick + 5 * 3_600_000;
+}
 
 /** The status a headline announces, or null when it doesn't clearly announce one. */
 export function statusFromHeadline(text: string): NewsStatus | null {
