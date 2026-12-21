@@ -2,6 +2,16 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-20 — Nightly check: 12-20 changes not logged below
+
+- Type check fix (`1a4a8a1`): the one-line type check failure from 12-19 (`projection.server.ts`) is fixed on `main`, so branch `nightly-fix/2026-12-19` is no longer needed.
+- Post Agent timing (`700f63a`): posts are written 6 hours ahead (was 26) and handed to Buffer 2.5 hours ahead (was 20). Each player is checked by whether his game is over, on or still to come when the post goes out (`post-agent-timing.ts`, tested), so nothing says "this week" about a game already played. Monday recaps cover the weekend just played, Intel Report has a weekend version, and the informative formats don't repeat a player within a week. Players are checked for new injuries once more before a post leaves. Sunday's afternoon TikTok moved to 12:10 PM ET. The GitHub render job is scheduled every 20 minutes.
+- Video sound (`ea0fbff`, `31ca0c0`): every video gets its own background beat (8 styles) and all videos finish at about the same loudness (-14 LUFS). A manual "Video sample" GitHub job (`5ddbaee`) renders one test video and reports its loudness; it posts nothing.
+- Video readability (`89d0476`, `66fcd30`): text stays up long enough to read in Start/Sit, Blind Rank, the bracket and Game Day; small labels are bigger.
+- Injury news (`8c3a750`): "airs it out against" no longer reads as Out, and a game status that names a game already played (a re-dated old story) is skipped.
+- Review: no migrations or new tables, no edits to `.env`, the protected Supabase client files or `src/routeTree.gen.ts`. No secrets, no Node-only code in the app, and no hardcoded app colors, new notifications, auto sign-out or betting wording. Players matched by ID in the new code.
+- Tests (406 files, 3,351 tests) and the type check pass.
+
 ## 2026-12-19 — Nightly check: 12-19 changes not logged below
 
 - Injury news (`f11563b`, `8facfb0`): each player's status is read only from the part of a headline about him. Fixes Jahmyr Gibbs "back" read as Out, Quinn Ewers "to start" read as Out (it was Trevor Lawrence who was out), and the Panthers defense tagged from a Bengals story. Title Case headlines and name lists are handled, and names like "Deebo Samuel Sr." no longer split a sentence.
