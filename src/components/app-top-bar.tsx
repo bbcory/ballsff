@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, type ReactNode } from "react";
+import { rememberHere } from "@/lib/growth";
 import { BackButton } from "@/components/spot-link";
 import { BallerTopButton } from "@/components/baller/ask-button";
 import { useBallerOn } from "@/components/baller/use-baller-on";
@@ -114,7 +115,7 @@ export function AppTopBar({
             {!creatorWelcomeOpen && <LeagueInvitePopup />}
           </div>
         ) : (
-          <Link to="/login" className="flex h-9 shrink-0 items-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground">Sign in</Link>
+          <Link to="/login" onClick={rememberHere} className="flex h-9 shrink-0 items-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground">Sign in</Link>
         )}
       </div>
       {sections && (

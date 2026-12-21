@@ -23,3 +23,14 @@ export function gameShareUrl(sport: string, gameId: string, competition = "") {
   if (competition) url.searchParams.set("competition", competition);
   return url.toString();
 }
+
+/** Before sending someone to sign in: remember this screen so signing in brings them straight back. */
+export function rememberHere(): void {
+  if (typeof window === "undefined") return;
+  const back = safeReturnPath(window.location.pathname + window.location.search);
+  try {
+    if (back) sessionStorage.setItem("bb-after-login", back);
+  } catch {
+    /* private mode */
+  }
+}

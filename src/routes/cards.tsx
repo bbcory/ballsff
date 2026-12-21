@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { rememberHere } from "@/lib/growth";
 import { binderQuery, packStoreQuery } from "@/lib/packs-queries";
 import { hasSavedSignIn } from "@/lib/profile-cache";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -192,7 +193,7 @@ function MyLocker() {
       <LedPanel led="var(--primary)" glow className="p-5 text-center">
         <p className="font-display text-2xl uppercase">Collect players</p>
         <p className="mt-1 text-sm text-muted-foreground">Every Player Card earns BB Points from its player's real games. Your first two are free.</p>
-        <Button asChild className="mt-3 h-12 w-full rounded-full"><Link to="/login">Sign in</Link></Button>
+        <Button asChild className="mt-3 h-12 w-full rounded-full"><Link to="/login" onClick={rememberHere}>Sign in</Link></Button>
         <Button type="button" variant="ghost" className="mt-1 w-full" onClick={openCardPayGuide}>How Card Pay works</Button>
       </LedPanel>
     );

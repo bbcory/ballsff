@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { rememberHere } from "@/lib/growth";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ImagePlus, X } from "lucide-react";
@@ -96,7 +97,7 @@ function FeedbackPage() {
   return (
     <LegalShell title="Send feedback">
       {!enabled && <p className="rounded-lg border border-border bg-surface-2 p-3 text-sm">Feedback is paused right now. Check back soon, or email us from the Support page.</p>}
-      {ready && !user && <p>Please <Link to="/login">sign in</Link> to send feedback.</p>}
+      {ready && !user && <p>Please <Link to="/login" onClick={rememberHere}>sign in</Link> to send feedback.</p>}
       {user && <MyFeedback />}
       {user && enabled && (
         <div className="not-prose space-y-5">

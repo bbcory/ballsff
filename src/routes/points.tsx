@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { rememberHere } from "@/lib/growth";
 import { InviteFriendsCard } from "@/components/growth/invite-card";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -81,7 +82,7 @@ function PointsPage() {
       <main className="mx-auto w-full max-w-3xl desk:max-w-5xl flex-1 space-y-3 px-3 pb-[max(2rem,var(--safe-bottom))] pt-3">
         {!user ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
-            <Link to="/login" className="font-semibold text-primary">Sign in</Link> to earn BB Points and level up.
+            <Link to="/login" onClick={rememberHere} className="font-semibold text-primary">Sign in</Link> to earn BB Points and level up.
           </p>
         ) : !d ? (
           <LoadingLine className="py-10 text-center text-[12px] text-muted-foreground">Loading your BB Points…</LoadingLine>

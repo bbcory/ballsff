@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { rememberHere } from "@/lib/growth";
 import { useKeyboardFrame } from "@/lib/keyboard-frame";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -59,7 +60,7 @@ function BallerPage() {
       <Shell onBack={back} mood="idle" sub="Your fantasy helper">
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
           <BallerOrb size={96} />
-          <p className="text-sm text-muted-foreground"><Link to="/login" className="font-semibold text-primary">Sign in</Link> to ask the Big Baller about your teams.</p>
+          <p className="text-sm text-muted-foreground"><Link to="/login" onClick={rememberHere} className="font-semibold text-primary">Sign in</Link> to ask the Big Baller about your teams.</p>
         </div>
       </Shell>
     );

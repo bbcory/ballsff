@@ -4,6 +4,7 @@
  * Rules are pure in lib/prospect-tools.ts; a person's lists are his own (server reads the
  * id from the session).
  */
+import { rememberHere } from "@/lib/growth";
 import { rookieFitQuery } from "@/lib/dynasty-queries";
 import { usualRange } from "@/lib/rookie-mock-sim";
 import { useLeagueSims } from "@/components/scouting/use-mock";
@@ -88,7 +89,7 @@ export function ProspectActions({ p, onCompare }: { p: ProspectDetail; onCompare
   // Signed out: the lists need an account, comparing doesn't.
   if (!user) return (
     <div className="mt-3 flex gap-2">
-      <Link to="/login" className={cn(btn, "border-border text-foreground")}><Star className="h-4 w-4" />Sign in to watch</Link>
+      <Link to="/login" onClick={rememberHere} className={cn(btn, "border-border text-foreground")}><Star className="h-4 w-4" />Sign in to watch</Link>
       <button type="button" onClick={onCompare} className={cn(btn, "border-border text-foreground")}><GitCompareArrows className="h-4 w-4" />Compare</button>
     </div>
   );
@@ -194,7 +195,7 @@ export function MineTab({ sport, open }: { sport: ProspectSport; open: (id: stri
     <div className="panel space-y-2 p-4">
       <p className="text-sm font-bold">Your watchlist and your own board</p>
       <p className="text-[13px] leading-relaxed text-muted-foreground">Watch prospects and get an alert when they move on the board or in the mock. Rank the class your own way and see where you differ from the BB grade. Both are saved to your account.</p>
-      <Link to="/login" className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">Sign in</Link>
+      <Link to="/login" onClick={rememberHere} className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">Sign in</Link>
     </div>
   );
   if (board.isLoading || mine.isLoading) return <LoadingLine>Loading your lists…</LoadingLine>;

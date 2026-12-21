@@ -3,7 +3,7 @@
  * player faces, sounds, confetti, loading and how-to-play. Every Games screen
  * renders inside <GamesShell>, which scopes the arcade design layer.
  */
-import { safeReturnPath } from "@/lib/growth";
+import { rememberHere } from "@/lib/growth";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -122,15 +122,7 @@ export function confetti(count = 70) {
 }
 
 /** Before sending someone to sign in: remember this screen (a duel or room invite, the board) so they come straight back. */
-export function rememberReturn() {
-  if (typeof window === "undefined") return;
-  const back = safeReturnPath(window.location.pathname + window.location.search);
-  try {
-    if (back) sessionStorage.setItem("bb-after-login", back);
-  } catch {
-    /* private mode */
-  }
-}
+export const rememberReturn = rememberHere;
 
 // ---------------------------------------------------------------- moments
 // Short-lived effects any game can fire: no state, no re-render, gone in about a second.

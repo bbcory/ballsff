@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { rememberHere } from "@/lib/growth";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Coins, Layers, Share2, Shield, Ticket, Trophy } from "lucide-react";
@@ -32,7 +33,7 @@ function MyWeekPage() {
     return (
       <>
         <PageHeader title="My Week" />
-        <p className="panel p-6 text-center text-sm text-muted-foreground"><Link to="/login" className="font-semibold text-primary">Sign in</Link> to see your week.</p>
+        <p className="panel p-6 text-center text-sm text-muted-foreground"><Link to="/login" onClick={rememberHere} className="font-semibold text-primary">Sign in</Link> to see your week.</p>
       </>
     );
   }

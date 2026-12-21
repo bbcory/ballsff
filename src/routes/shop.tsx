@@ -1,4 +1,5 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { rememberHere } from "@/lib/growth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { ChevronRight, Coins, History } from "lucide-react";
@@ -154,7 +155,7 @@ function ShopPage() {
       <main className="mx-auto w-full max-w-3xl desk:max-w-5xl flex-1 space-y-3 px-3 pb-[max(2rem,var(--safe-bottom))] pt-3">
         {!user ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
-            <Link to="/login" className="font-semibold text-primary">Sign in</Link> to see your points and the shop.
+            <Link to="/login" onClick={rememberHere} className="font-semibold text-primary">Sign in</Link> to see your points and the shop.
           </p>
         ) : (
           <>

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { rememberHere } from "@/lib/growth";
 import { hasSavedSignIn } from "@/lib/profile-cache";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
@@ -52,7 +53,7 @@ function MyDayPage() {
       <>
         <PageHeader title="My Day" />
         <p className="panel p-6 text-center text-sm text-muted-foreground">
-          <Link to="/login" className="font-semibold text-primary">Sign in</Link> to see your teams, matchups and challenges in one place.
+          <Link to="/login" onClick={rememberHere} className="font-semibold text-primary">Sign in</Link> to see your teams, matchups and challenges in one place.
         </p>
       </>
     );

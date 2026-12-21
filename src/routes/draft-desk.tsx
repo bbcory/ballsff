@@ -7,6 +7,7 @@
  * lose. Laid out as a scouting desk: your picks first, then the rookie board,
  * your roster, and the full pick log.
  */
+import { rememberHere } from "@/lib/growth";
 import { useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -47,7 +48,7 @@ function DraftDeskPage() {
   const data = draftQ.data ?? null;
 
   let body: ReactNode;
-  if (ready && !user) body = <Note>Sign in to open your league's Draft Desk. <Link to="/login" className="font-semibold text-primary">Sign in</Link></Note>;
+  if (ready && !user) body = <Note>Sign in to open your league's Draft Desk. <Link to="/login" onClick={rememberHere} className="font-semibold text-primary">Sign in</Link></Note>;
   else if (!leagueId && ready) body = <Note>The Draft Desk is for dynasty leagues. You can still follow every pick on <Link to={"/draft-night" as never} className="font-semibold text-primary">Draft Night</Link>.</Note>;
   else if (ctxQ.error) body = <Note>{(ctxQ.error as Error).message}</Note>;
   else if (ctx && !ctx.dynasty) body = <Note>{ctx.leagueName} is not a dynasty league, so it has no rookie draft to plan for. Every pick is on <Link to={"/draft-night" as never} className="font-semibold text-primary">Draft Night</Link>.</Note>;

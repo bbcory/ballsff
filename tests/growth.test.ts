@@ -14,3 +14,12 @@ describe("public growth boundaries", () => {
     expect(gameShareUrl("ncaaf", "123", "fcs")).toBe("https://bbsports.app/live/123?sport=ncaaf&competition=fcs");
   });
 });
+describe("signing in brings you back (Dec 21, 2026)", () => {
+  it("only same-site screens are remembered, never sign-in itself or another site", () => {
+    expect(safeReturnPath("/games/room/ABC123")).toBe("/games/room/ABC123");
+    expect(safeReturnPath("/rebuild/online?code=XY7Z9")).toBe("/rebuild/online?code=XY7Z9");
+    expect(safeReturnPath("/login")).toBeNull();
+    expect(safeReturnPath("//evil.example/x")).toBeNull();
+    expect(safeReturnPath("https://evil.example/x")).toBeNull();
+  });
+});

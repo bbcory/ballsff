@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { rememberHere } from "@/lib/growth";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Flame, Target, Trophy } from "lucide-react";
@@ -35,7 +36,7 @@ function PicksPage() {
       </div>
       <main className="mx-auto w-full max-w-3xl desk:max-w-5xl flex-1 space-y-3 px-3 pb-[max(2rem,var(--safe-bottom))] pt-3">
         {!user ? (
-          <p className="panel p-6 text-center text-sm text-muted-foreground"><Link to="/login" className="font-semibold text-primary">Sign in</Link> to make free calls on live games.</p>
+          <p className="panel p-6 text-center text-sm text-muted-foreground"><Link to="/login" onClick={rememberHere} className="font-semibold text-primary">Sign in</Link> to make free calls on live games.</p>
         ) : q.isLoading ? (
           <LoadingLine className="panel p-6 text-center text-sm text-muted-foreground">Loading your picks…</LoadingLine>
         ) : !d ? (
