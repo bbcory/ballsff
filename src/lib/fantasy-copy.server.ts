@@ -136,6 +136,20 @@ export async function rebuildCopy<T>(spec: CopySpec<T>, opts: { fromRead: boolea
   return job;
 }
 
+/**
+ * A copy for a background job (alerts): the stored one when it matches the league's version and is under
+ * `maxAgeMs` old, otherwise built and stored. Never marks the copy as opened and records no screen speed.
+ * Dec 21, 2026: the lineup-alert sweep built every playing team's week from scratch every 15 minutes and threw
+ * the result away; now it reuses a recent copy, and what it builds is kept for the next person who opens it.
+ */
+export async function jobCopy<T>(spec: CopySpec<T>, maxAgeMs: number): Promise<T> {
+  const key = copyKey(spec.kind, spec.leagueId, spec.teamId, spec.week);
+  const state = await readState(key, spec.leagueId).catch(() => null);
+  const copy = state?.copy;
+  if (copy && copy.data != null && copy.version === state.version && Date.now() - copy.builtAt < maxAgeMs) return copy.data as T;
+  return rebuildCopy(spec, { fromRead: false, want: state?.version });
+}
+
 /* ---------- reads ---------- */
 
 /** "Opened within the day" (prebuild scope) is the copy's read time; refresh it at most once a minute. */

@@ -69,6 +69,7 @@ export async function sweepLineupAlerts() {
     .limit(100);
 
   const n = await import("./notify.server");
+  const [{ jobCopy }, { teamWeekCopy }] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server")]);
   let sent = 0;
 
   for (const league of leagues ?? []) {
@@ -86,7 +87,8 @@ export async function sweepLineupAlerts() {
     for (const team of teams ?? []) {
       if (!team.owner_user_id) continue;
       if (playing.size > 0 && !playing.has(team.id as string)) continue;
-      const teamWeek = await getTeamWeek(leagueId, team.id as string, week).catch(() => null);
+      // A copy from the last 15 minutes (or built now and kept for whoever opens the team next).
+      const teamWeek = await jobCopy(await teamWeekCopy(leagueId, team.id as string, week), 15 * 60_000).catch(() => null);
       if (!teamWeek) continue;
       // Once games are running it's too late to be useful.
       if (teamWeek.inPlay > 0 || teamWeek.yetToPlay === 0) continue;
