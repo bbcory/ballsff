@@ -34,8 +34,9 @@ function describeProblem(slots: Slots) {
   const starters = slots.filter((s) => s.slot !== "BN" && s.slot !== "IR");
   const empty = starters.filter((s) => !s.player);
   const bye = starters.filter((s) => s.player && s.player.gameStatus === "bye");
+  // Only someone who can still be moved: a starter hurt in a game that's already played is locked in.
   const out = starters.filter(
-    (s) => s.player && OUT_STATUSES.includes((s.player.injury || "").toLowerCase()),
+    (s) => s.player && s.player.gameStatus === "pre" && OUT_STATUSES.includes((s.player.injury || "").toLowerCase()),
   );
 
   if (empty.length) {
@@ -74,13 +75,17 @@ export async function sweepLineupAlerts() {
     const leagueId = league.id as string;
     // Daily sports have their own lineup alerts (hoops-alerts.server.ts).
     if (league.sport && league.sport !== "nfl") continue;
-    const { data: teams } = await db
-      .from("teams_v2")
-      .select("id, owner_user_id")
-      .eq("league_id", leagueId);
+    const [{ data: teams }, { data: games }] = await Promise.all([
+      db.from("teams_v2").select("id, owner_user_id").eq("league_id", leagueId),
+      db.from("schedule_matchups").select("home_team_id, away_team_id").eq("league_id", leagueId).eq("week", week),
+    ]);
+    // In the playoffs a team that's out (or done with the consolation games) has no game this week: no nudge.
+    // Leagues with no matchups at all (Knockout: every team's total counts) still check everyone.
+    const playing = new Set((games ?? []).flatMap((g) => [g.home_team_id as string, g.away_team_id as string]));
 
     for (const team of teams ?? []) {
       if (!team.owner_user_id) continue;
+      if (playing.size > 0 && !playing.has(team.id as string)) continue;
       const teamWeek = await getTeamWeek(leagueId, team.id as string, week).catch(() => null);
       if (!teamWeek) continue;
       // Once games are running it's too late to be useful.
