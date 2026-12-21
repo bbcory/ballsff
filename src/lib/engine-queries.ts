@@ -148,8 +148,13 @@ export const weekInfoQuery = (leagueId: string | null) =>
  * Otherwise every 2 min.
  */
 const livePoll = (data: { live?: boolean; gameWindow?: boolean } | undefined) => (data?.live ? livePollMs() : data?.gameWindow ? 20_000 : 120_000);
-/** A shared copy came back while a newer one builds (fantasy-copy.server.ts): ask again shortly. */
-const copyPoll = (data: { live?: boolean; gameWindow?: boolean; refreshing?: boolean } | undefined) => (data?.refreshing ? 1_200 : livePoll(data));
+/**
+ * A shared copy came back while a newer one builds (fantasy-copy.server.ts): ask again shortly. The league signal
+ * (live-realtime.ts) brings the new copy the moment it is saved; this is the backup. Dec 21, 2026: 3 s, not 1.2 s.
+ * The server now answers a refreshing read at once instead of after a 2 s wait, so 1.2 s would have tripled how
+ * often each open screen asks during a rebuild, and a read that lands on another server can start a second build.
+ */
+const copyPoll = (data: { live?: boolean; gameWindow?: boolean; refreshing?: boolean } | undefined) => (data?.refreshing ? 3_000 : livePoll(data));
 
 
 /**
