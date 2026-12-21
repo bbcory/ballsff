@@ -11,7 +11,7 @@ import { player, row, teamSeason, type PackIndex } from "@/lib/games/pack";
 import { builderVersion, rawSkillText, rowSkills, skillRating, skillWeights } from "@/lib/games/builder";
 import { duelState, openSkills, type DuelState } from "@/lib/games/duel";
 import { ratingCache } from "@/lib/games/ratings";
-import { Face, GamesShell, PackGate, confetti, sfx } from "@/components/games/kit";
+import { Face, GamesShell, PackGate, confetti, sfx, rememberReturn } from "@/components/games/kit";
 import { rowLabel } from "@/components/games/stat-lines";
 
 export const Route = createFileRoute("/games/duel/$id")({
@@ -26,7 +26,7 @@ function DuelScreen() {
   return (
     <GamesShell title="1v1" game="duel">
       {!user ? (
-        <Link to="/login" className="g-btn mt-6 w-full">Sign in to play</Link>
+        <Link to="/login" onClick={rememberReturn} className="g-btn mt-6 w-full">Sign in to play</Link>
       ) : !q.data ? (
         <p className="mt-10 text-center g-dim">{q.error instanceof Error ? q.error.message : "Loading the duel…"}</p>
       ) : (

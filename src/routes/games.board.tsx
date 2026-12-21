@@ -7,7 +7,7 @@ import { APP_NAME } from "@/lib/app-config";
 import { useAuth } from "@/lib/auth";
 import { gamesHomeQuery, getLeaderboard } from "@/lib/games.functions";
 import { DAILY_GAMES, GAME_SPORTS, isGameKey, isGameSport, type GameKey, type GameSport } from "@/lib/games/sports";
-import { GamesShell, SportPills, sfx } from "@/components/games/kit";
+import { GamesShell, SportPills, rememberReturn, sfx } from "@/components/games/kit";
 import { gameTitle } from "@/components/games/covers";
 
 export const Route = createFileRoute("/games/board")({
@@ -37,7 +37,20 @@ function Board() {
   return (
     <GamesShell title="Leaderboards" game={game}>
       {!user ? (
-        <Link to="/login" className="g-btn mt-6 w-full">Sign in to see leaderboards</Link>
+        <div className="g-panel mt-4 p-5 text-center">
+          <p className="g-title text-3xl g-accent">Leaderboards</p>
+          <p className="mt-1 text-[13px] leading-snug g-dim">Today, this week and all time, for every daily. See where you rank against everyone, your friends and your leagues.</p>
+          <Link
+            to="/login"
+            onClick={rememberReturn}
+            className="g-btn mt-4 w-full"
+          >
+            Sign in to see leaderboards
+          </Link>
+          <Link to="/games" className="g-btn-ghost mt-2 w-full">
+            Play without an account
+          </Link>
+        </div>
       ) : (
         <div className="space-y-3">
           <SportPills sport={sport} sports={GAME_SPORTS} onPick={(s) => void navigate({ search: { sport: s, game }, replace: true })} />

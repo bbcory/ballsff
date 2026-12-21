@@ -12,7 +12,7 @@ import { GAME_SPORTS, SPORT_GAMES, type GameSport } from "@/lib/games/sports";
 import { unlocked } from "@/lib/games/rewards";
 import { duelTurnSide } from "@/lib/games/duel-turn";
 import { RACE_LABEL, recordLine, type RaceGame } from "@/lib/games/rooms";
-import { GamesShell, SportPills, sfx } from "@/components/games/kit";
+import { GamesShell, SportPills, sfx, rememberReturn } from "@/components/games/kit";
 import { useGamesSport } from "@/components/games/sport-pref";
 import { LadderCard } from "@/components/games/versus";
 
@@ -164,7 +164,7 @@ function PlayHub() {
           <Swords className="mx-auto h-10 w-10 g-accent" />
           <p className="mt-2 g-title text-4xl g-chrome">Sign in to play people</p>
           <p className="mt-1 text-sm g-dim">1v1 is played against real people, so it needs an account.</p>
-          <Link to="/login" className="g-btn mt-4 w-full">Sign in</Link>
+          <Link to="/login" onClick={rememberReturn} className="g-btn mt-4 w-full">Sign in</Link>
         </div>
       </GamesShell>
     );

@@ -13,7 +13,7 @@ const askAfterWin = () => { if (!askedThisLoad) { askedThisLoad = true; maybeAsk
 import { useAuth } from "@/lib/auth";
 import { answerTriviaFn, joinTriviaFn, triviaStateQuery } from "@/lib/trivia-show.functions";
 import { TRIVIA, fmtPoints, payFor, phaseAt, type TriviaPhase } from "@/lib/trivia-show";
-import { GamesShell, confetti, sfx } from "@/components/games/kit";
+import { GamesShell, confetti, sfx, rememberReturn } from "@/components/games/kit";
 
 export const Route = createFileRoute("/games/trivia")({
   head: () => ({ meta: [{ title: `Trivia · Games | ${APP_NAME}` }, { name: "description", content: "A live sports trivia show every night at 8:00 PM Eastern. Ten questions, ten seconds each, one miss and you're out." }] }),
@@ -93,7 +93,7 @@ function TriviaScreen() {
         <div className="g-panel g-felt mt-6 p-6 text-center">
           <p className="g-title text-4xl g-chrome">Trivia night</p>
           <p className="mt-1 text-sm g-dim">Every night at 8:00 PM Eastern. Sign in to play.</p>
-          <Link to="/login" className="g-btn mt-4 w-full">Sign in</Link>
+          <Link to="/login" onClick={rememberReturn} className="g-btn mt-4 w-full">Sign in</Link>
         </div>
       </GamesShell>
     );

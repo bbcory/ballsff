@@ -14,7 +14,7 @@ import type { PackIndex } from "@/lib/games/pack";
 import { replaySpin, type SpinAction, type SpinResult } from "@/lib/games/spin";
 import { QUICK_WAIT_MS, RACE_LABEL, SERIES_WINS, SHOWDOWN_NUDGE_MS, SPIN_NUDGE_MS, raceLimitMs, type RaceEntry, type RaceGame, type SeriesState } from "@/lib/games/rooms";
 import type { Submission } from "@/lib/games/verify";
-import { GamesShell, PackGate, confetti, sfx } from "@/components/games/kit";
+import { GamesShell, PackGate, confetti, sfx, rememberReturn } from "@/components/games/kit";
 import { LadderDelta, MatchIntro, TierChip } from "@/components/games/versus";
 import { RaceContext, type RunInfo } from "@/components/games/run";
 import { SpinReveal, SpinTable, seatTone } from "@/components/games/spin-draft";
@@ -60,7 +60,7 @@ function RoomScreen() {
   return (
     <GamesShell title={room ? titleOf(room) : "Game room"}>
       {!user ? (
-        <Link to="/login" className="g-btn mt-6 w-full">Sign in to play</Link>
+        <Link to="/login" onClick={rememberReturn} className="g-btn mt-6 w-full">Sign in to play</Link>
       ) : !room ? (
         <p className="mt-10 text-center g-dim">{q.error instanceof Error ? q.error.message : "Loading the room…"}</p>
       ) : (
