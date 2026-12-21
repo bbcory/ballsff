@@ -17,7 +17,8 @@ import { FieldArt } from "@/components/games/rebuild-hero";
 import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptics";
 import { launchShowsOn } from "@/lib/launches";
-import { useRebuildPublic } from "@/lib/rebuild-flag";
+import { useQuery } from "@tanstack/react-query";
+import { REBUILD_LOCAL_OPEN, rebuildPublicQuery } from "@/lib/rebuild-flag";
 
 const OPEN = "bb-rebuild-launch-open";
 const SEEN = "bb_launch_seen:rebuild";
@@ -119,7 +120,9 @@ const SCREENS = [
 
 export function RebuildLaunchPopup() {
   const { user } = useAuth();
-  const isPublic = useRebuildPublic();
+  // Only signed-in members get the pop-up, so only they ask whether Rebuild is live.
+  const flag = useQuery({ ...rebuildPublicQuery, enabled: Boolean(user) });
+  const isPublic = (flag.data ?? false) || REBUILD_LOCAL_OPEN;
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [forced, setForced] = useState(false);

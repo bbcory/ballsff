@@ -26,6 +26,7 @@ export const rebuildPublicQuery = queryOptions({
 
 /** Local preview only (`VITE_REBUILD_OPEN=1` in .env.local): lets a developer open Rebuild without signing in. */
 const LOCAL_OPEN = import.meta.env.DEV && import.meta.env["VITE_REBUILD_OPEN"] === "1";
+export const REBUILD_LOCAL_OPEN = LOCAL_OPEN;
 
 /** Is Rebuild open to everyone? */
 export function useRebuildPublic(): boolean {

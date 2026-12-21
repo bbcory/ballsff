@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { canWatchHq } from "@/lib/agent-hq.functions";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
-import { useRebuildPublic } from "@/lib/rebuild-flag";
+import { rebuildPublicQuery } from "@/lib/rebuild-flag";
 import { useAuth } from "@/lib/auth";
 import { UserAvatar } from "@/components/league/identity";
 import { WorldToggle } from "@/components/live/world-toggle";
@@ -144,7 +144,8 @@ export function sectionHome(path: string): string | null {
 function ProfileMenu({ avatar, unseen, settingsTo }: { avatar: ReactNode; unseen: number; settingsTo: string }) {
   const { isSiteAdmin, isBeta } = useAuth();
   // Once Rebuild is open to everyone it is the headline game in Games, not a hidden menu row.
-  const rebuildPublic = useRebuildPublic();
+  // Only the beta testers' menu depends on it, so nobody else asks.
+  const rebuildPublic = useQuery({ ...rebuildPublicQuery, enabled: isBeta }).data ?? false;
   const inbox = useInboxCount();
   const creator = useCreatorAllowed();
   const [open, setOpen] = useState(false);
