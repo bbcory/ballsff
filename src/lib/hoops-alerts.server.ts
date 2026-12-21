@@ -118,7 +118,10 @@ export async function sendMinutesAlerts() {
   const { data: names } = await conn.from("fantasy_players").select("id, full_name").eq("sport", "nba").in("id", [...shifts.keys()]);
   const nameOf = new Map(((names ?? []) as { id: string; full_name: string }[]).map((r) => [r.id, r.full_name]));
   const held = await holders([...shifts.keys()]);
-  const week = shiftDate(easternDayKey(), -new Date().getDay());
+  // The Sunday that starts this Eastern week. The weekday must come from the Eastern date too: the server's clock is
+  // UTC, so from 7 PM Eastern it already read tomorrow, the key changed mid-day and the same alert could go out twice.
+  const today = easternDayKey();
+  const week = shiftDate(today, -new Date(`${today}T12:00:00Z`).getUTCDay());
   const entries: { users: string[]; item: { title: string; body: string; path: string } }[] = [];
   for (const h of held) {
     const s = shifts.get(h.player_id)!;
