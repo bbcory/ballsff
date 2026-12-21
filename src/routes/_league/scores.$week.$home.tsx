@@ -184,7 +184,9 @@ function MatchupDetail() {
     activeLeagueId,
   );
   // The icon spins for a tap, not for the automatic re-checks every few seconds.
-  const [spin, startSpin] = useManualSpin(board.isFetching || homeWeek.isFetching || awayWeek.isFetching);
+  // ...and keeps spinning while the server is still building newer numbers (a "refreshing" copy came back).
+  const building = [board.data, homeWeek.data, awayWeek.data].some((d) => Boolean((d as { refreshing?: boolean } | undefined)?.refreshing));
+  const [spin, startSpin] = useManualSpin(board.isFetching || homeWeek.isFetching || awayWeek.isFetching || building);
   useEffect(() => {
     if (board.data && !board.isPlaceholderData) rememberQuery(boardOpts.queryKey, board.data);
     // eslint-disable-next-line react-hooks/exhaustive-deps
