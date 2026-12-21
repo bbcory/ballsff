@@ -41,17 +41,19 @@ function describeProblem(slots: Slots) {
 
   if (empty.length) {
     const slotNames = [...new Set(empty.map((s) => s.slot))].join(", ");
-    return { key: "empty", text: `You have ${empty.length} empty starting spot${empty.length > 1 ? "s" : ""} (${slotNames}).${benchFix(slots, empty[0]!.slot)}` };
+    // Keys name the slots/players, so a second problem later in the week still gets its own alert
+    // (Dec 21, 2026: one "out" alert per week covered every player ruled out after it).
+    return { key: `empty:${[...new Set(empty.map((s) => s.slot))].sort().join("+")}`, text: `You have ${empty.length} empty starting spot${empty.length > 1 ? "s" : ""} (${slotNames}).${benchFix(slots, empty[0]!.slot)}` };
   }
   if (bye.length) {
     const names = bye.map((s) => s.player!.name).slice(0, 2).join(" and ");
-    return { key: "bye", text: `${names} ${bye.length > 1 ? "are" : "is"} on bye and still in your ${bye[0]!.slot} spot.${benchFix(slots, bye[0]!.slot)}` };
+    return { key: `bye:${bye.map((s) => s.player!.id).sort().join("+")}`, text: `${names} ${bye.length > 1 ? "are" : "is"} on bye and still in your ${bye[0]!.slot} spot.${benchFix(slots, bye[0]!.slot)}` };
   }
   if (out.length) {
     const first = out[0]!.player!;
     const extra = out.length > 1 ? ` (+${out.length - 1} more)` : "";
     return {
-      key: "out",
+      key: `out:${out.map((s) => s.player!.id).sort().join("+")}`,
       text: `${first.name} is ${(first.injury || "out").toUpperCase()}${extra} and still starting at ${out[0]!.slot}.${benchFix(slots, out[0]!.slot)}`,
     };
   }
