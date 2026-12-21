@@ -63,6 +63,26 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
   }
 }
 
+/** How many times each first-snaps reminder shows on this device. */
+const COACH_TIMES = 3;
+const COACH_KEY = "bb-jumpin-coach";
+function coachCount(kind: "pass" | "run"): number {
+  try {
+    const v = JSON.parse(localStorage.getItem(COACH_KEY) ?? "{}") as Record<string, unknown>;
+    return typeof v[kind] === "number" ? (v[kind] as number) : 0;
+  } catch {
+    return COACH_TIMES;
+  }
+}
+function bumpCoach(kind: "pass" | "run") {
+  try {
+    const v = JSON.parse(localStorage.getItem(COACH_KEY) ?? "{}") as Record<string, number>;
+    localStorage.setItem(COACH_KEY, JSON.stringify({ ...v, [kind]: (v[kind] ?? 0) + 1 }));
+  } catch {
+    /* private mode: no reminders */
+  }
+}
+
 export function PlayField({
   sim,
   kit,
@@ -140,6 +160,22 @@ export function PlayField({
   const dActRef = useRef(dAct);
 
   const [phase, setPhaseState] = useState<FieldPhase>("pre");
+  /** First few snaps on offense: a one-line reminder of how to throw or run, then it stays out of the way. */
+  const [coach, setCoach] = useState<"pass" | "run" | null>(null);
+  const coached = useRef<PlaySim | null>(null);
+  useEffect(() => {
+    if (side !== "o" || (phase !== "live" && phase !== "run") || !sim) return;
+    const kind = phase === "live" ? "pass" : "run";
+    if (coached.current === sim && (kind === "pass" || coach === "run")) return;
+    coached.current = sim;
+    const n = coachCount(kind);
+    if (n >= COACH_TIMES) return setCoach(null);
+    bumpCoach(kind);
+    setCoach(kind);
+    const t = setTimeout(() => setCoach((c) => (c === kind ? null : c)), kind === "pass" ? 3200 : 2600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, sim, side]);
   const [isBullet, setIsBullet] = useState(false);
   const [stick, setStick] = useState<[number, number]>([0, 0]);
 
@@ -539,6 +575,23 @@ export function PlayField({
         {bug}
         {top}
       </div>
+      {coach && !locked && (phase === "live" || phase === "run") && (
+        <div className="pointer-events-none absolute inset-x-0 top-[44%] z-10 flex justify-center px-6">
+          <span className="animate-in fade-in zoom-in-95 rounded-2xl bg-background/85 px-4 py-2 text-center text-sm font-semibold leading-snug shadow-lg duration-200">
+            {coach === "pass" ? (
+              <>
+                Put a thumb down anywhere, <b>pull back</b> and let go to throw.
+                <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">The stick moves your quarterback.</span>
+              </>
+            ) : (
+              <>
+                Steer with the stick.
+                <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">Juke, truck and dive with the buttons, or swipe on the field.</span>
+              </>
+            )}
+          </span>
+        </div>
+      )}
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none" }}>
         {side === "d" && phase === "live" ? (
