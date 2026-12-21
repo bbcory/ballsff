@@ -5,7 +5,7 @@
  * is_playoff = true and a round_name.
  */
 import { currentWeek, getStandings, leagueWeeks, snapshotWeekScores } from "./lineup.server";
-import { seedOrder } from "./playoff-mode";
+import { lockStartedRound, seedOrder, type BracketPair } from "./playoff-mode";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -145,6 +145,33 @@ async function writeRound(
   );
 }
 
+/** Whether any NFL game of this week has kicked off. */
+async function weekStarted(season: number, week: number) {
+  const db = await admin();
+  const { data } = await db
+    .from("nfl_games")
+    .select("id")
+    .eq("season", season)
+    .eq("week", week)
+    .or(`status.neq.pre,kickoff.lte.${new Date().toISOString()}`)
+    .limit(1);
+  return (data ?? []).length > 0;
+}
+
+/** This week's saved championship-bracket games (consolation games left out). */
+async function savedRound(leagueId: string, week: number): Promise<BracketPair[]> {
+  const db = await admin();
+  const { data } = await db
+    .from("schedule_matchups")
+    .select("home_team_id, away_team_id, home_seed, away_seed, round_name")
+    .eq("league_id", leagueId)
+    .eq("week", week)
+    .eq("is_playoff", true);
+  return (data ?? [])
+    .filter((r) => !String(r.round_name ?? "").toLowerCase().startsWith("consolation") && r.home_team_id && r.away_team_id)
+    .map((r) => ({ home: r.home_team_id as string, away: r.away_team_id as string, homeSeed: Number(r.home_seed ?? 0), awaySeed: Number(r.away_seed ?? 0) }));
+}
+
 /**
  * Build (or rebuild) the bracket up to the current week. Round one comes from
  * the seeds; later rounds come from the winners of the week before.
@@ -174,30 +201,42 @@ export async function buildPlayoffBracket(leagueId: string) {
     const week = cfg.weeks[round];
     if (!week) break;
 
-    const pairs: { home: string; away: string; homeSeed: number; awaySeed: number }[] = [];
-    const advanced: (string | null)[] = [];
-
+    // The round in bracket order: a team with a bye goes straight through, everyone else plays.
+    const entries: ({ bye: string | null } | { pair: BracketPair })[] = [];
     for (let i = 0; i < slots.length; i += 2) {
       const a = slots[i] ?? null;
       const b = slots[i + 1] ?? null;
-      if (a && !b) {
-        advanced.push(a); // bye
-        continue;
-      }
-      if (!a && b) {
-        advanced.push(b);
-        continue;
-      }
       if (!a || !b) {
-        advanced.push(null);
+        entries.push({ bye: a ?? b ?? null });
         continue;
       }
       const sa = seedOf.get(a) ?? 99;
       const sb = seedOf.get(b) ?? 99;
       const home = sa <= sb ? a : b;
       const away = home === a ? b : a;
-      pairs.push({ home, away, homeSeed: seedOf.get(home) ?? 0, awaySeed: seedOf.get(away) ?? 0 });
+      entries.push({ pair: { home, away, homeSeed: seedOf.get(home) ?? 0, awaySeed: seedOf.get(away) ?? 0 } });
+    }
 
+    // Once this week's NFL games have started, the saved pairings stand (Dec 21, 2026): stat corrections to last
+    // week land Friday, after Thursday's game, and used to be able to swap a team into or out of the round mid-week.
+    const started = week <= nowWeek && (await weekStarted(season, week).catch(() => false));
+    const saved = started ? await savedRound(leagueId, week) : [];
+    const locked = started && saved.length > 0;
+    if (locked) {
+      const kept = lockStartedRound(entries.flatMap((e) => ("pair" in e ? [e.pair] : [])), saved);
+      let k = 0;
+      for (let n = 0; n < entries.length; n++) if ("pair" in entries[n]!) entries[n] = { pair: kept[k++]! };
+    }
+
+    const pairs: BracketPair[] = [];
+    const advanced: (string | null)[] = [];
+    for (const e of entries) {
+      if ("bye" in e) {
+        advanced.push(e.bye);
+        continue;
+      }
+      const { home, away } = e.pair;
+      pairs.push(e.pair);
       if (week < nowWeek) {
         await snapshotWeekScores(leagueId, week).catch(() => null);
         advanced.push(await weekWinner(leagueId, week, home, away));
@@ -206,7 +245,7 @@ export async function buildPlayoffBracket(leagueId: string) {
       }
     }
 
-    await writeRound(leagueId, week, round, totalRounds, pairs);
+    if (!locked) await writeRound(leagueId, week, round, totalRounds, pairs);
 
     if (advanced.some((t) => t === null) && round < totalRounds - 1) {
       slots = advanced;
@@ -247,14 +286,21 @@ export async function writeConsolation(leagueId: string) {
     seeds: seeds.map((x) => ({ teamId: x.team_id, seed: x.seed, bracket: x.bracket })),
     weeks: cfg.weeks, nowWeek, score: (t, w) => pts.get(`${t}:${w}`) ?? null,
   });
-  await db.from("schedule_matchups").delete().eq("league_id", leagueId).in("week", cfg.weeks).ilike("round_name", "Consolation%");
-  if (games.length) {
-    await db.from("schedule_matchups").insert(games.map((g) => ({
+  // Same rule as the championship bracket: a consolation week whose NFL games have started keeps its saved games.
+  const { data: savedCons } = await db.from("schedule_matchups").select("week").eq("league_id", leagueId).in("week", cfg.weeks).ilike("round_name", "Consolation%");
+  const savedWeeks = new Set((savedCons ?? []).map((r) => Number(r.week)));
+  const lockedWeeks = new Set<number>();
+  for (const w of cfg.weeks) if (w <= nowWeek && savedWeeks.has(w) && (await weekStarted(season, w).catch(() => false))) lockedWeeks.add(w);
+  const open = cfg.weeks.filter((w) => !lockedWeeks.has(w));
+  if (open.length) await db.from("schedule_matchups").delete().eq("league_id", leagueId).in("week", open).ilike("round_name", "Consolation%");
+  const fresh = games.filter((g) => !lockedWeeks.has(g.week));
+  if (fresh.length) {
+    await db.from("schedule_matchups").insert(fresh.map((g) => ({
       league_id: leagueId, week: g.week, home_team_id: g.home.id, away_team_id: g.away.id,
       is_playoff: true, round_name: g.round, home_seed: g.home.seed, away_seed: g.away.seed,
     })));
   }
-  return { games: games.length };
+  return { games: games.length, locked: lockedWeeks.size };
 }
 
 export async function getPlayoffs(leagueId: string) {

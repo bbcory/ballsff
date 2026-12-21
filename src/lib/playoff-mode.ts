@@ -252,3 +252,34 @@ export function consolationFinish(view: BracketView | null | undefined): { champ
   const loser = g ? (g.a.teamId === view.champion ? g.b.teamId : g.a.teamId) : null;
   return { championId: view.champion, runnerUpId: loser ?? null };
 }
+
+export interface BracketPair {
+  home: string;
+  away: string;
+  homeSeed: number;
+  awaySeed: number;
+}
+
+/**
+ * Pairings for a playoff week whose NFL games have started: the saved pairings stand.
+ * A stat correction to the round before (applied days later) can no longer swap a team in or out mid-week.
+ * Each freshly computed pair, in bracket order, is matched to the saved pair that shares a team with it,
+ * so later rounds keep their bracket positions. A computed pair with no saved match is used as computed.
+ */
+export function lockStartedRound(computed: BracketPair[], saved: BracketPair[]): BracketPair[] {
+  const used = new Set<number>();
+  const shares = (a: BracketPair, b: BracketPair) => a.home === b.home || a.home === b.away || a.away === b.home || a.away === b.away;
+  // Exact matches first, so a pair that didn't change never gives its saved row to a neighbour.
+  const pick = computed.map((p) => {
+    const i = saved.findIndex((s, idx) => !used.has(idx) && s.home === p.home && s.away === p.away);
+    if (i >= 0) used.add(i);
+    return i;
+  });
+  return computed.map((p, n) => {
+    if (pick[n]! >= 0) return saved[pick[n]!]!;
+    const i = saved.findIndex((s, idx) => !used.has(idx) && shares(s, p));
+    if (i < 0) return p;
+    used.add(i);
+    return saved[i]!;
+  });
+}
