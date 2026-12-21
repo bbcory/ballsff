@@ -23,6 +23,7 @@ import {
   type RebuildSave,
 } from "@/lib/rebuild/season";
 import type { ScheduledGame } from "@/lib/rebuild/types";
+import { toast } from "sonner";
 import { Face, Ovr, Panel, TeamMark, readableOn, recordText, lastName } from "./kit";
 import { fmtMoney } from "@/lib/rebuild/contracts";
 import { capSheet, injuryLabel } from "@/lib/rebuild/office";
@@ -85,6 +86,11 @@ export function Hub({
             <div className="text-sm opacity-90 drop-shadow">
               {mine ? recordText(mine.w, mine.l, mine.ties) : "0-0"} · {ordinal(place)} in {team?.conf} {team?.div}
             </div>
+            {mine && mine.form.length > 0 && (
+              <div className="mt-1">
+                <Form form={mine.form} />
+              </div>
+            )}
           </div>
           <div className="flex flex-col items-end gap-1">
             <Ovr v={o.ovr} size="lg" />
@@ -118,7 +124,19 @@ export function Hub({
           {!next && !eliminated && <p className="text-sm text-muted-foreground">Bye week. The rest of the league plays.</p>}
           <PlayChoices save={save} busy={!!busy} onCall={openCall} />
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <SimButton icon={Play} label={busy === "week" ? "Simming…" : "Sim this week"} primary disabled={!!busy} onClick={() => work("week", (s) => void simWeek(s))} />
+            <SimButton icon={Play} label={busy === "week" ? "Simming…" : "Sim this week"} primary disabled={!!busy} onClick={() =>
+                work("week", (s) => {
+                  // Your game this week, so its result can be shown once the week is simmed.
+                  const mineNow = s.schedule.find((x) => x.week === s.week && (x.h === s.team || x.a === s.team) && !isPlayed(x));
+                  simWeek(s);
+                  const done = mineNow ? s.schedule.find((x) => x.id === mineNow.id) : undefined;
+                  if (done && isPlayed(done)) {
+                    const line = resultLine(s, done);
+                    const won = line.startsWith("W");
+                    setTimeout(() => (won ? toast.success : toast.message)(line, { action: { label: "Box score", onClick: () => openGame(done.id) } }), 0);
+                  }
+                })
+              } />
             {save.week < 18 ? (
               <SimButton icon={SkipForward} label={busy === "deadline" ? "Simming…" : "Sim to Week 18"} disabled={!!busy} onClick={() => simTo(18, "deadline")} />
             ) : (
@@ -206,24 +224,56 @@ function SimButton({ icon: Icon, label, onClick, disabled, primary, className = 
   );
 }
 
+/** The matchup: both teams side by side, their records, ratings and how each has played lately. */
 function NextGame({ save, g }: { save: RebuildSave; g: ScheduledGame }) {
   const home = g.h === save.team;
-  const opp = save.teams[home ? g.a : g.h];
   const rows = standings(save);
-  const r = rows[home ? g.a : g.h];
-  const mine = teamOverall(save, save.team);
-  const theirs = teamOverall(save, home ? g.a : g.h);
-  return (
-    <div className="flex items-center gap-3">
-      <TeamMark team={opp} size={44} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate font-semibold">
-          {g.po === 4 ? "vs" : home ? "vs" : "at"} {opp?.n}
+  const side = (t: number, tag: string) => {
+    const team = save.teams[t];
+    const r = rows[t];
+    const o = teamOverall(save, t);
+    return (
+      <div className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center">
+        <TeamMark team={team} size={50} />
+        <div className="w-full truncate font-display text-lg leading-none">{team?.nick ?? team?.n}</div>
+        <div className="text-[11px] tabular-nums text-muted-foreground">
+          {r ? recordText(r.w, r.l, r.ties) : "0-0"} · {o.ovr} ovr
         </div>
-        <div className="text-xs text-muted-foreground">
-          {r ? recordText(r.w, r.l, r.ties) : ""} · Team {theirs.ovr} (you {mine.ovr})
-        </div>
+        <Form form={r?.form ?? []} />
+        <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{tag}</div>
       </div>
+    );
+  };
+  const away = side(g.a, g.a === save.team ? "You · away" : "Away");
+  const host = side(g.h, g.h === save.team ? (g.po === 4 ? "You" : "You · home") : g.po === 4 ? "Neutral" : "Home");
+  const mine = teamOverall(save, save.team).ovr;
+  const theirs = teamOverall(save, home ? g.a : g.h).ovr;
+  const edge = mine - theirs;
+  return (
+    <div>
+      <div className="flex items-start gap-2">
+        {away}
+        <div className="pt-3 font-display text-2xl leading-none text-muted-foreground">{g.po === 4 ? "vs" : "at"}</div>
+        {host}
+      </div>
+      <p className="mt-2 text-center text-xs text-muted-foreground">
+        {Math.abs(edge) <= 1 ? "Even on paper." : edge > 0 ? `You're the better roster by ${edge}.` : `They're the better roster by ${-edge}.`}
+      </p>
+    </div>
+  );
+}
+
+/** The last five results, oldest first. */
+function Form({ form }: { form: string[] }) {
+  const last = form.slice(-5);
+  if (!last.length) return null;
+  return (
+    <div className="flex gap-0.5" aria-label={`Last ${last.length}: ${last.join(" ")}`}>
+      {last.map((x, i) => (
+        <span key={i} className={`flex h-4 w-4 items-center justify-center rounded-[4px] text-[9px] font-bold ${x === "W" ? "bg-success text-success-foreground" : x === "L" ? "bg-destructive/80 text-destructive-foreground" : "bg-muted text-muted-foreground"}`}>
+          {x}
+        </span>
+      ))}
     </div>
   );
 }
