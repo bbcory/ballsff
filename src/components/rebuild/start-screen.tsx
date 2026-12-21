@@ -5,13 +5,17 @@
  * online head to head, the practice field, or a franchise save. Online and
  * practice need no save.
  */
-import { useMemo, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { BookOpen, ChevronRight, Dumbbell, Settings2, Swords, Users } from "lucide-react";
+import { BookOpen, ChevronRight, Dumbbell, Megaphone, Play, Settings2, Swords, Users } from "lucide-react";
+import { toast } from "sonner";
 
+import { askConfirm } from "@/components/confirm-host";
+import { openRebuildLaunch } from "@/components/launch/rebuild-launch";
 import { BetaTesters } from "@/components/rebuild/beta-testers";
+import { JumpInExhibition } from "@/components/rebuild/gameday/exhibition";
 import { HowToPlay } from "@/components/rebuild/gameday/how-to-play";
 import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpSettings, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
@@ -19,6 +23,8 @@ import { TeamGrid } from "@/components/rebuild/gameday/team-grid";
 import { TeamMark } from "@/components/rebuild/kit";
 import { useAuth } from "@/lib/auth";
 import { jumpLobby } from "@/lib/jump-online.functions";
+import { rebuildPublicQuery } from "@/lib/rebuild-flag";
+import { setRebuildPublic } from "@/lib/rebuild-flag.functions";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { newSave, teamOverall } from "@/lib/rebuild/season";
 
@@ -30,9 +36,9 @@ const DEF_CHOICES: [role: string, label: string, note: string][] = [
 ];
 const TAP_WORD = { off: "pull to throw only", screens: "tap to throw on screens", on: "tap to throw always" } as const;
 
-type After = "quick" | "invite" | "practice" | null;
+type After = "quick" | "invite" | "practice" | "game" | null;
 
-export function StartScreen({ pack, children }: { pack: RebuildPack | null; children: ReactNode }) {
+export function StartScreen({ pack, children, open }: { pack: RebuildPack | null; children: ReactNode; /** Go straight into a full game (the Games front page's "Play a game" button). */ open?: "game" | undefined }) {
   const navigate = useNavigate();
   const { user, isSiteAdmin } = useAuth();
   const [prefs, setPrefs] = useJumpPrefs();
@@ -40,6 +46,8 @@ export function StartScreen({ pack, children }: { pack: RebuildPack | null; chil
   /** What you were trying to do when we had to ask for a team first. */
   const [after, setAfter] = useState<After>(null);
   const [practice, setPractice] = useState(false);
+  /** A full game against the computer, no franchise behind it. */
+  const [exhibition, setExhibition] = useState(false);
   /** The how-to-play cards: by themselves the first time, and from the button after. */
   const [guide, setGuide] = useState(false);
   const showGuide = guide || !prefs.guide;
@@ -57,10 +65,21 @@ export function StartScreen({ pack, children }: { pack: RebuildPack | null; chil
       setAfter(what);
       setSheet("team");
     } else if (what === "practice") setPractice(true);
+    else if (what === "game") setExhibition(true);
     else void navigate({ to: "/rebuild/online", search: { do: what } });
   };
 
+  // Sent here to play a game: open it once the league has loaded (asking for a team first if there isn't one).
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    if (open !== "game" || opened || !pack) return;
+    setOpened(true);
+    run("game");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, opened, pack]);
+
   if (field) return <JumpInPractice save={field} onClose={() => setPractice(false)} />;
+  if (exhibition && pack && prefs.team != null) return <JumpInExhibition pack={pack} team={prefs.team} onClose={() => setExhibition(false)} />;
 
   const def = DEF_CHOICES.find((c) => c[0] === prefs.defRole) ?? DEF_CHOICES[0];
   const label = "text-[10px] font-bold uppercase tracking-widest text-muted-foreground";
@@ -133,7 +152,18 @@ export function StartScreen({ pack, children }: { pack: RebuildPack | null; chil
         {d && !d.ready && <p className="mt-1 text-center text-[11px] text-muted-foreground">Online isn't set up yet (Publish in Lovable).</p>}
       </section>
 
-      {/* Practice */}
+      {/* Against the computer: a full game, or the practice field. Neither needs a save. */}
+      <button type="button" onClick={() => run("game")} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-left active:bg-surface-2">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-2">
+          <Play className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-xl leading-tight">Play a game</span>
+          <span className="block text-xs text-muted-foreground">Four quarters against the computer. Pick the other team and kick off.</span>
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+      </button>
+
       <button type="button" onClick={() => run("practice")} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-left active:bg-surface-2">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-2">
           <Dumbbell className="h-5 w-5" />
@@ -155,6 +185,8 @@ export function StartScreen({ pack, children }: { pack: RebuildPack | null; chil
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </button>
+
+      {isSiteAdmin && <LaunchCard />}
 
       {/* Who else can get in: the site admin's call, one person at a time. */}
       {isSiteAdmin && (
@@ -191,6 +223,7 @@ export function StartScreen({ pack, children }: { pack: RebuildPack | null; chil
                     const next = after;
                     setAfter(null);
                     if (next === "practice") setPractice(true);
+                    else if (next === "game") setExhibition(true);
                     else if (next) void navigate({ to: "/rebuild/online", search: { do: next } });
                   }}
                 />
@@ -206,5 +239,52 @@ export function StartScreen({ pack, children }: { pack: RebuildPack | null; chil
         </div>
       )}
     </>
+  );
+}
+
+/** Site admin only: the one switch that opens Rebuild to everyone, with a look at the launch pop-up first. */
+function LaunchCard() {
+  const qc = useQueryClient();
+  const live = useQuery(rebuildPublicQuery).data ?? false;
+  const save = useServerFn(setRebuildPublic);
+  const [busy, setBusy] = useState(false);
+  const flip = async (enabled: boolean) => {
+    const ok = await askConfirm(
+      enabled
+        ? { title: "Open Rebuild to everyone?", description: "Every member gets Rebuild as the main game in Games, online play opens to all of them, and each one sees the launch pop-up once. You can hide it again from here.", confirmLabel: "Go live" }
+        : { title: "Hide Rebuild again?", description: "Only you and your beta testers will be able to open it. Franchise saves stay on people's phones.", confirmLabel: "Hide it" },
+    );
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await save({ data: { enabled } });
+      qc.setQueryData(rebuildPublicQuery.queryKey, enabled);
+      toast.success(enabled ? "Rebuild is live for everyone." : "Rebuild is hidden again.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't change it. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className={`mt-3 rounded-2xl border p-3 ${live ? "border-success/60 bg-success/10" : "border-dashed border-primary/60 bg-primary/5"}`}>
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-2">
+          <Megaphone className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-semibold">{live ? "Rebuild is live for everyone" : "Launch: Rebuild is hidden"}</div>
+          <div className="text-xs text-muted-foreground">{live ? "It is the main game in Games and online play is open." : "Only you and your beta testers can open it. Only you see this card."}</div>
+        </div>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => openRebuildLaunch()} className="h-11 rounded-xl border border-border bg-surface text-sm font-semibold">
+          See the launch pop-up
+        </button>
+        <button type="button" disabled={busy} onClick={() => void flip(!live)} className={`h-11 rounded-xl text-sm font-semibold disabled:opacity-50 ${live ? "border border-border bg-surface" : "bg-primary text-primary-foreground"}`}>
+          {live ? "Hide it again" : "Go live for everyone"}
+        </button>
+      </div>
+    </section>
   );
 }

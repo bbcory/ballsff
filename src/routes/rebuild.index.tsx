@@ -22,6 +22,8 @@ export const Route = createFileRoute("/rebuild/")({
       { name: "description", content: "Take over any NFL team and rebuild it: set the depth chart, sim the season and chase a Super Bowl." },
     ],
   }),
+  // `?do=game` opens a full game against the computer straight away (the Games front page's button).
+  validateSearch: (s: Record<string, unknown>): { do?: "game" } => (s["do"] === "game" ? { do: "game" } : {}),
   component: RebuildHome,
 });
 
@@ -29,6 +31,7 @@ type Step = { kind: "home" } | { kind: "start"; slot: number } | { kind: "team";
 
 function RebuildHome() {
   const { isSiteAdmin } = useAuth();
+  const search = Route.useSearch();
   const [saves, setSaves] = useState<(SaveMeta | null)[] | null>(null);
   const [step, setStep] = useState<Step>({ kind: "home" });
   const reload = () => void listSaves().then(setSaves).catch(() => setSaves([null, null, null]));
@@ -41,7 +44,7 @@ function RebuildHome() {
 
   return (
     <RebuildShell title="Rebuild" back={false}>
-      <StartScreen pack={pack}>
+      <StartScreen pack={pack} open={search.do}>
         <div className="space-y-2">
           {Array.from({ length: SAVE_SLOTS }, (_, slot) => {
             const m = saves?.[slot] ?? null;
@@ -49,7 +52,7 @@ function RebuildHome() {
             return m ? <SaveCard key={slot} meta={m} onDeleted={reload} /> : <EmptySlot key={slot} slot={slot} onNew={() => setStep({ kind: "start", slot })} />;
           })}
         </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">Pick any team and run it: cap, trades, free agency, scouting, the draft. Saves live on this device. Still in testing.</p>
+        <p className="mt-2 text-[11px] text-muted-foreground">Pick any team and run it: cap, trades, free agency, scouting, the draft. Saves live on this device.</p>
       </StartScreen>
       {isSiteAdmin && <RealismCheck />}
     </RebuildShell>

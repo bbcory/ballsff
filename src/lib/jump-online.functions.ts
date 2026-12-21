@@ -68,8 +68,13 @@ async function ctx(userId: string) {
   const db = await gs.gamesAdmin();
   // Who may make rooms and use Play now: the site admin and the beta testers he has let in. (Before the beta role's
   // migration has run, asking about it just comes back empty.)
-  const [{ data }, { data: beta }] = await Promise.all([db.rpc("has_role", { _user_id: userId, _role: "admin" }), db.rpc("has_role", { _user_id: userId, _role: "beta" })]);
-  return { gs, db, admin: Boolean(data) || Boolean(beta), owner: Boolean(data) };
+  // Once Rebuild is switched live for everyone (rebuild-flag), every signed-in member may.
+  const [{ data }, { data: beta }, open] = await Promise.all([
+    db.rpc("has_role", { _user_id: userId, _role: "admin" }),
+    db.rpc("has_role", { _user_id: userId, _role: "beta" }),
+    import("./rebuild-flag.server").then((m) => m.readRebuildPublic()).then((r) => r.enabled).catch(() => false),
+  ]);
+  return { gs, db, admin: Boolean(data) || Boolean(beta) || open, owner: Boolean(data) };
 }
 
 async function ratingsFor(db: any, ids: string[]): Promise<Map<string, any>> {

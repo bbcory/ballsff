@@ -276,7 +276,7 @@ export function JumpInCard({ onOpen }: { onOpen: () => void }) {
         </span>
         <span className="min-w-0">
           <span className="block text-sm font-semibold">Online</span>
-          <span className="block truncate text-[11px] text-muted-foreground">Head to head · testing</span>
+          <span className="block truncate text-[11px] text-muted-foreground">Head to head</span>
         </span>
       </Link>
     </div>

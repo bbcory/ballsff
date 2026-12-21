@@ -42,7 +42,7 @@ function weekText(week: number): string {
 }
 
 /** The play drawn on the field: routes that draw themselves and a ball that flies the deep one. */
-function FieldArt() {
+export function FieldArt() {
   const routes = [
     "M 62 150 L 62 96 Q 62 70 96 62", // post
     "M 118 150 L 118 118 L 86 118", // in
@@ -123,9 +123,9 @@ export function RebuildHero() {
           <ChevronRight className="h-5 w-5 shrink-0" />
         </Link>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          <Link to="/rebuild" onClick={() => sfx("tap")} className="g-rb-alt">
+          <Link to="/rebuild" search={{ do: "game" } as never} onClick={() => sfx("tap")} className="g-rb-alt">
             <Users className="h-4 w-4" />
-            <span>Quick game</span>
+            <span>Play a game</span>
           </Link>
           <Link to="/rebuild/online" search={{ do: "quick" } as never} onClick={() => sfx("tap")} className="g-rb-alt">
             <Swords className="h-4 w-4" />

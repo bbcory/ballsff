@@ -124,7 +124,8 @@ export function PlayField({
   /** Defense: a second thumb on the right half of the field is the action thumb (tap = the main move, swipe up = go for the pick). */
   const act = useRef<{ id: number; at: number; x: number; y: number; fired: boolean } | null>(null);
   const bullet = useRef(false);
-  const fx = useRef({ shake: 0, clock: 0, slow: 0 });
+  /** Camera feel: shake, a beat of slow motion, a held frame on a big hit, a zoom punch, and a color wash on a score or a turnover. */
+  const fx = useRef({ shake: 0, clock: 0, slow: 0, freeze: 0, punch: 0, wash: 0, washColor: "#ffffff" });
   const bits = useRef(new Fx());
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
@@ -223,7 +224,9 @@ export function PlayField({
       fx.current.clock += dt;
       // A beat of slow motion on the big moments (the play itself still takes the same steps).
       fx.current.slow = Math.max(0, fx.current.slow - dt);
-      acc += dt * (fx.current.slow > 0 ? 0.35 : 1);
+      // A held frame on the big hits: the play stops dead for a few hundredths of a second, then carries on.
+      fx.current.freeze = Math.max(0, fx.current.freeze - dt);
+      acc += fx.current.freeze > 0 ? 0 : dt * (fx.current.slow > 0 ? 0.35 : 1);
       const onD = cb.current.side === "d";
       if (onD && !cb.current.human && s.phase === "pre") {
         // The offense breaks the huddle and snaps it a beat after you say you're ready.
@@ -254,6 +257,23 @@ export function PlayField({
         if (e === "catch" || e === "ankles") fx.current.shake = 2.5;
         if (e === "td") fx.current.shake = 5;
         if (e === "td" || e === "pick" || (e === "catch" && (s.ball.y > 18 || s.o.los + s.ball.y >= 100))) fx.current.slow = 0.45;
+        // The hit lands: hold the frame (never online, where both phones share one clock) and punch the camera in.
+        const solo = !cb.current.human;
+        if (e === "sack" || e === "pick" || e === "fumble" || e === "truck" || e === "broken") {
+          if (solo) fx.current.freeze = 0.09;
+          fx.current.punch = 1;
+        } else if (e === "pass" || e === "run") {
+          if (solo) fx.current.freeze = 0.045;
+          fx.current.punch = Math.max(fx.current.punch, 0.45);
+        } else if (e === "td") {
+          fx.current.punch = 1;
+          fx.current.wash = 1;
+          fx.current.washColor = s.phase === "ret" || s.result?.kind === "int" || s.result?.kind === "fum" ? "#ffffff" : kit.oc;
+        }
+        if (e === "pick" || e === "fumble") {
+          fx.current.wash = 0.7;
+          fx.current.washColor = onD ? "#3ddc84" : "#f04a4a";
+        }
         bits.current.on(e, s, kit);
         react(e, s, onD, cb.current.buzz);
       }
@@ -264,6 +284,8 @@ export function PlayField({
         if (act !== dActRef.current) setDAct((dActRef.current = act));
       }
       fx.current.shake *= 0.86;
+      fx.current.punch *= Math.pow(0.0025, dt);
+      fx.current.wash = Math.max(0, fx.current.wash - dt * 1.1);
       // The ball was snapped somewhere other than this screen's own tap (the other phone, online): show the controls.
       if (!s.result && phaseNow.current === "pre" && s.phase !== "pre" && s.phase !== "motion") setPhase(!onD && s.runner ? "run" : "live");
       if (s.result && seen.current.reported !== s) {
@@ -298,6 +320,8 @@ export function PlayField({
       drawFrame(c, v, s, kit, {
         clock: fx.current.clock,
         shake: fx.current.shake,
+        punch: fx.current.punch,
+        wash: fx.current.wash > 0.01 ? { color: fx.current.washColor, a: fx.current.wash } : undefined,
         toGo,
         fx: bits.current,
         side: cb.current.side,

@@ -66,6 +66,10 @@ export interface Overlay {
   clock: number;
   /** Camera shake in pixels. */
   shake: number;
+  /** Zoom punch on a big hit or a score, 0–1 (the picture pushes in around the ball; touches are not affected). */
+  punch?: number | undefined;
+  /** A wash of color over the whole field that fades out (a touchdown in the scoring team's color, a turnover). */
+  wash?: { color: string; a: number } | undefined;
   /** First-down marker, yards past the line (0 = none). */
   toGo: number;
   /** Effects to draw on top of the play. */
@@ -352,7 +356,7 @@ interface Bit {
   max: number;
   size: number;
   color: string;
-  kind: "turf" | "spark" | "confetti" | "ring";
+  kind: "turf" | "spark" | "confetti" | "ring" | "flash";
 }
 
 /**
@@ -367,6 +371,9 @@ export class Fx {
   /** A player mid-move the engine reported (a leaping, diving or one-handed catch): drawn for a beat. */
   acts = new Map<string, { kind: string; life: number; max: number }>();
   trail: [number, number, number][] = [];
+  /** Where a runner at full speed has just been: drawn as streaks behind him. */
+  streaks: { x: number; y: number; dx: number; dy: number; life: number }[] = [];
+  private streakT = 0;
   private n = 0;
   /** A cheap repeating sequence (looks random; no need for real randomness in effects). */
   private r() {
@@ -380,6 +387,15 @@ export class Fx {
       this.bits.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life, max: life * (0.6 + this.r() * 0.5), size: size * (0.7 + this.r() * 0.7), color: colors[Math.floor(this.r() * colors.length)] as string, kind });
     }
     if (this.bits.length > 400) this.bits.splice(0, this.bits.length - 400);
+  }
+  /** Cameras going off in the stands along both sidelines, near the play. */
+  flashes(y: number, count: number) {
+    for (let i = 0; i < count; i++) {
+      const left = this.r() < 0.5;
+      const max = 0.16 + this.r() * 0.12;
+      // A flash waits its turn: it is not drawn until its life drops to `max`.
+      this.bits.push({ x: left ? -APRON * (0.25 + this.r() * 0.7) : FIELD_W + APRON * (0.25 + this.r() * 0.7), y: y + (this.r() - 0.5) * 46, vx: 0, vy: 0, life: max + this.r() * 1.3, max, size: 0.3 + this.r() * 0.3, color: "#ffffff", kind: "flash" });
+    }
   }
   ring(x: number, y: number, color: string, life = 0.45) {
     this.bits.push({ x, y, vx: 0, vy: 0, life, max: life, size: 1, color, kind: "ring" });
@@ -407,19 +423,42 @@ export class Fx {
         if (kind === "jump" || kind === "traffic") this.burst("spark", e.x, e.y, 8, ["#ffffff", "#ffe27a"], 6, 0.3, 0.14);
         if (kind === "toe") this.ring(e.x, e.y, "#ffffff", 0.6);
       }
-    } else if (event === "catch") this.ring(b.x, b.y, "#ffffff");
+    } else if (event === "catch") {
+      this.ring(b.x, b.y, "#ffffff");
+      if (b.y > 15) this.flashes(b.y, 10);
+    }
     else if (event === "juke" || event === "ankles") this.burst("turf", b.x, b.y, 7, turf, 5, 0.4);
     else if (event === "truck" || event === "broken") this.burst("spark", b.x, b.y, 10, ["#ffffff", "#ffe27a"], 8, 0.35, 0.16);
     else if (event === "dive") this.burst("turf", b.x, b.y, 10, turf, 6, 0.5);
-    else if (event === "sack" || event === "pick" || event === "fumble") this.burst("spark", sim.qb.x, sim.qb.y, 14, ["#ffffff", "#ff6b5a"], 9, 0.45, 0.18);
+    else if (event === "sack" || event === "pick" || event === "fumble") {
+      this.burst("spark", sim.qb.x, sim.qb.y, 14, ["#ffffff", "#ff6b5a"], 9, 0.45, 0.18);
+      this.ring(event === "sack" ? sim.qb.x : b.x, event === "sack" ? sim.qb.y : b.y, "#ffffff", 0.5);
+      this.flashes(b.y, 14);
+    }
     else if (event === "pass" || event === "run") {
       // Tackled: turf where he went down.
       this.burst("turf", b.x, b.y, 12, turf, 6, 0.5);
     } else if (event === "td") {
       for (let i = 0; i < 5; i++) this.burst("confetti", b.x + (this.r() - 0.5) * 16, b.y + this.r() * 4, 22, [kit.oc, kit.oc2, "#ffffff", "#ffd21f"], 9, 1.6, 0.3);
+      this.ring(b.x, b.y, "#ffd21f", 0.8);
+      this.flashes(b.y, 40);
     }
   }
   step(dt: number, sim: PlaySim) {
+    // Speed streaks: a ball carrier (or a returner) at full tilt leaves a few behind him.
+    const run = sim.phase === "run" || sim.phase === "ret" ? sim.carrier() : undefined;
+    this.streakT -= dt;
+    if (run && !sim.result) {
+      const sp = Math.hypot(run.vx, run.vy);
+      if (sp > 6.2 && this.streakT <= 0) {
+        this.streakT = 0.035;
+        const side = (this.r() - 0.5) * 1.5;
+        this.streaks.push({ x: run.x + (-run.vy / sp) * side, y: run.y + (run.vx / sp) * side, dx: -run.vx / sp, dy: -run.vy / sp, life: 0.28 });
+        if (this.streaks.length > 26) this.streaks.shift();
+      }
+    }
+    for (const k of this.streaks) k.life -= dt;
+    this.streaks = this.streaks.filter((k) => k.life > 0);
     for (const p of this.bits) {
       p.life -= dt;
       p.x += p.vx * dt;
@@ -440,11 +479,41 @@ export class Fx {
     } else if (this.trail.length) this.trail.shift();
   }
   draw(c: CanvasRenderingContext2D, v: View) {
+    c.lineCap = "round";
+    for (const k of this.streaks) {
+      const [sx, sy] = toScreen(v, k.x, k.y);
+      const [ex, ey] = toScreen(v, k.x + k.dx * 2.1, k.y + k.dy * 2.1);
+      c.globalAlpha = Math.min(1, k.life / 0.28) * 0.5;
+      c.strokeStyle = "#ffffff";
+      c.lineWidth = Math.max(1, v.s * 0.13);
+      c.beginPath();
+      c.moveTo(sx, sy);
+      c.lineTo(ex, ey);
+      c.stroke();
+    }
+    c.lineCap = "butt";
     for (const p of this.bits) {
+      // Not its turn yet (a camera flash waiting to go off).
+      if (p.kind === "flash" && p.life > p.max) continue;
       const [px, py] = toScreen(v, p.x, p.y);
       const k = Math.max(0, p.life / p.max);
       c.globalAlpha = Math.min(1, k * 1.4);
-      if (p.kind === "ring") {
+      if (p.kind === "flash") {
+        // A four-point twinkle with a soft halo.
+        const r = v.s * p.size * (0.6 + k * 1.6);
+        c.fillStyle = "rgba(255,255,255,0.35)";
+        c.beginPath();
+        c.arc(px, py, r * 1.5, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "#ffffff";
+        c.beginPath();
+        c.moveTo(px, py - r * 2.2);
+        c.quadraticCurveTo(px, py, px + r * 2.2, py);
+        c.quadraticCurveTo(px, py, px, py + r * 2.2);
+        c.quadraticCurveTo(px, py, px - r * 2.2, py);
+        c.quadraticCurveTo(px, py, px, py - r * 2.2);
+        c.fill();
+      } else if (p.kind === "ring") {
         c.strokeStyle = p.color;
         c.lineWidth = 3 * k + 1;
         c.beginPath();
@@ -763,6 +832,16 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
   c.save();
   FLIP = !!o.flip;
   if (o.shake > 0.2) c.translate((Math.sin(o.clock * 90) * o.shake) | 0, (Math.cos(o.clock * 70) * o.shake) | 0);
+  if (o.punch && o.punch > 0.02) {
+    // Push in around the ball (where it is on the screen, whichever way the field is turned).
+    const [bx0, by0] = toScreen(v, sim.ball.x, sim.ball.y);
+    const px = FLIP ? v.w - bx0 : bx0;
+    const py = clampN(FLIP ? v.h - by0 : by0, v.h * 0.2, v.h * 0.8);
+    const k = 1 + o.punch * 0.055;
+    c.translate(px, py);
+    c.scale(k, k);
+    c.translate(-px, -py);
+  }
   if (FLIP) {
     c.translate(v.w, v.h);
     c.rotate(Math.PI);
@@ -1017,6 +1096,19 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
   }
   c.restore();
   lights(c, v);
+  if (o.wash && o.wash.a > 0.01) {
+    const a = Math.min(1, o.wash.a);
+    const g = c.createRadialGradient(v.w / 2, v.h * 0.5, v.h * 0.12, v.w / 2, v.h * 0.5, v.h * 0.8);
+    g.addColorStop(0, "rgba(255,255,255,0)");
+    g.addColorStop(1, o.wash.color);
+    c.globalAlpha = a * 0.55;
+    c.fillStyle = g;
+    c.fillRect(0, 0, v.w, v.h);
+    c.globalAlpha = a * a * 0.16;
+    c.fillStyle = "#ffffff";
+    c.fillRect(0, 0, v.w, v.h);
+    c.globalAlpha = 1;
+  }
 
   // Pressure: the edges close in red.
   if (sim.phase === "live" && sim.pressure > 0.45) {

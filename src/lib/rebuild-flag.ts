@@ -1,7 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { getRebuildPublic } from "@/lib/rebuild-flag.functions";
 
 /**
  * The Rebuild launch switch. Off: Rebuild and Jump In are open to the site admin and the beta
@@ -12,9 +12,13 @@ export const REBUILD_PUBLIC_KEY = "rebuild_public";
 
 export const rebuildPublicQuery = queryOptions({
   queryKey: ["site-settings", REBUILD_PUBLIC_KEY],
+  // Asked through the server: site_settings only lets the public read an allowlist of keys.
   queryFn: async () => {
-    const { data } = await supabase.from("site_settings").select("value").eq("key", REBUILD_PUBLIC_KEY).maybeSingle();
-    return Boolean(((data?.value ?? {}) as { enabled?: boolean }).enabled);
+    try {
+      return (await getRebuildPublic()).enabled;
+    } catch {
+      return false;
+    }
   },
   staleTime: 60_000,
 });

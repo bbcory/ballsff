@@ -34,6 +34,7 @@ import { BracketPrompt } from "@/components/brackets/brackets-promo";
 import { DraftJoinWatcher } from "@/components/draft/draft-join-watcher";
 import { DraftNightPrompt } from "@/components/draft-night/draft-prompts";
 import { LaunchPopup } from "@/components/launch/launch-popup";
+import { RebuildLaunchPopup } from "@/components/launch/rebuild-launch";
 import { NotificationBanner } from "@/components/notifications/notification-banner";
 import { SpeedSwitchSync } from "@/components/speed-switch-sync";
 import { useLaunchState } from "@/components/launch-state";
@@ -97,6 +98,7 @@ function Parts() {
       <DraftNightPrompt />
       <GiftBoxGate />
       <LaunchPopup />
+      <RebuildLaunchPopup />
       <NotificationBanner />
       <WarmScreens />
       <CelebrationHost />

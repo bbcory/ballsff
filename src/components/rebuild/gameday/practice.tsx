@@ -4,6 +4,7 @@
  * real game uses (play-field.tsx has the controls). Nothing here touches the
  * save.
  */
+import { ResultBanner } from "./banner";
 import { useEffect, useMemo, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { freshSeed, makeRng } from "@/lib/games/rng";
@@ -186,7 +187,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
             </div>
           ) : phase === "done" && r ? (
             <div className="mt-3 flex flex-col items-center gap-1">
-              <span className={`animate-in zoom-in-75 fade-in rounded-xl px-4 py-1.5 font-display text-2xl duration-200 ${bannerTone(r, onD)}`}>{headlineOf(r)}</span>
+              <ResultBanner r={r} def={onD} />
               {result?.mine && <span className="animate-in fade-in rounded-full bg-primary px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary-foreground">Your play</span>}
               <span className="rounded-full bg-background/85 px-3 py-1 text-xs">
                 {result?.who ? `${lastName(result.who)} · ` : ""}

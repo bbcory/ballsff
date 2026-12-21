@@ -28,7 +28,7 @@ import { ScoreBug } from "./hud";
 import { KickMeter } from "./kick-meter";
 import { PlayField, type FieldPhase } from "./play-field";
 import { CycleButton, defJob, DefenseSheet, nextDefRole, PlayPicker, takeRole, type Call } from "./play-picker";
-import { bannerTone, headlineOf } from "./practice";
+import { ResultBanner } from "./banner";
 import { JumpSettings, starsIn, useJumpPrefs } from "./prefs";
 
 /** How the two phones reach each other. The app uses a realtime broadcast channel; tests use the browser's own. */
@@ -454,7 +454,7 @@ export function OnlineMatch({
             </div>
           ) : stage === "result" && last ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
-              <span className={`animate-in zoom-in-75 fade-in rounded-xl px-4 py-1.5 font-display text-2xl duration-200 ${bannerTone(last.r, last.def)}`}>{headlineOf(last.r)}</span>
+              <ResultBanner r={last.r} def={last.def} />
               {last.mine && <span className="rounded-full bg-primary px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary-foreground">Your play</span>}
               <span className="rounded-full bg-background/85 px-3 py-1 text-xs">{last.r.note}</span>
             </div>

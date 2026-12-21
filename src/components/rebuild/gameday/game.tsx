@@ -27,7 +27,8 @@ import { JumpSettings, sidesMode, starsIn, useJumpPrefs } from "./prefs";
 import { KickMeter } from "./kick-meter";
 import { ScoreBug } from "./hud";
 import { CycleButton, defJob, DefenseSheet, firstCall, motionOf, nextDefRole, PlayPicker, takeRole, type Call } from "./play-picker";
-import { bannerTone, headlineOf } from "./practice";
+import { ResultBanner } from "./banner";
+import { FinalScreen } from "./final";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
 
@@ -56,7 +57,20 @@ function sideline(save: RebuildSave, s: CallSession, plays: PlayLog[]): string[]
   return out;
 }
 
-export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSave; update: Update; onClose: () => void; openBox: (id: string) => void }) {
+export function JumpInGame({
+  save,
+  update,
+  onClose,
+  openBox,
+  exhibition,
+}: {
+  save: RebuildSave;
+  update: Update;
+  onClose: () => void;
+  openBox: (id: string) => void;
+  /** A one-off game with no franchise behind it: nothing is saved, and the end screen offers another one. */
+  exhibition?: { onAgain: () => void } | undefined;
+}) {
   const ref = useRef<CallSession | null>(null);
   const finished = useRef(false);
   const [, setTick] = useState(0);
@@ -189,7 +203,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
 
   const leave = async () => {
     if (done) return onClose();
-    const ok = await askConfirm({ title: "Leave the game?", description: "Your coordinators play the rest of it. The downs you played stand, so the game can't be replayed.", confirmLabel: "Leave" });
+    const ok = await askConfirm({ title: "Leave the game?", description: exhibition ? "This game isn't saved. Leaving ends it." : "Your coordinators play the rest of it. The downs you played stand, so the game can't be replayed.", confirmLabel: "Leave" });
     if (!ok) return;
     finished.current = true;
     update((s) => void finishCall(s));
@@ -198,32 +212,32 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
 
   const home = save.teams[g.h];
   const away = save.teams[g.a];
-  const myScore = game.score[mySide];
-  const theirs = game.score[mySide === 0 ? 1 : 0];
   const header = <ScoreBug home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={() => void leave()} onSettings={() => setSettings((x) => !x)} />;
   const compact = typeof window !== "undefined" && window.innerHeight < 740;
 
   // ---- the game is over
   if (done) {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col bg-background">
-        {header}
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-          <div className="font-display text-4xl">{myScore > theirs ? "You win" : myScore < theirs ? "You lose" : "A tie"}</div>
-          <div className="text-sm text-muted-foreground">
-            Final {myScore}-{theirs}
-          </div>
-          {after?.lines.length ? <div className="text-xs text-muted-foreground">{after.lines.slice(-3).join(" ")}</div> : null}
-          <div className="mt-2 grid w-full max-w-sm grid-cols-2 gap-2">
-            <button type="button" onClick={() => openBox(g.id)} className="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
-              Box score
-            </button>
-            <button type="button" onClick={onClose} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
-              Done
-            </button>
-          </div>
-        </div>
-      </div>
+      <FinalScreen
+        res={game.result()}
+        home={home}
+        away={away}
+        mySide={mySide}
+        players={save.players}
+        sound={prefs.sound}
+        note={after?.lines.length ? after.lines.slice(-2).join(" ") : undefined}
+        actions={
+          exhibition
+            ? [
+                { label: "Play again", onClick: exhibition.onAgain, primary: true },
+                { label: "Done", onClick: onClose },
+              ]
+            : [
+                { label: "Box score", onClick: () => openBox(g.id), primary: true },
+                { label: "Done", onClick: onClose },
+              ]
+        }
+      />
     );
   }
 
@@ -304,7 +318,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
             <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} stars={starsIn(sim, (onDefense ? "d" : "o"))} />
           ) : after ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
-              {r && <span className={`animate-in zoom-in-75 fade-in rounded-xl px-4 py-1.5 font-display text-2xl duration-200 ${bannerTone(r, after.def)}`}>{headlineOf(r)}</span>}
+              {r && <ResultBanner r={r} def={after.def} first={!after.def && !r.td && (r.kind === "pass" || r.kind === "run") && r.yards > 0 && w?.kind === "off" && w.down === 1} />}
               {after.mine && <span className="animate-in fade-in rounded-full bg-primary px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary-foreground">Your play</span>}
               {r && (
                 <span className="rounded-full bg-background/85 px-3 py-1 text-xs">
