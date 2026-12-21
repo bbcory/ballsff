@@ -3,7 +3,7 @@
  * the other team and which side you play, then kick off. The game runs on a
  * throwaway save (lib/rebuild/exhibition.ts) that is never stored.
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Shuffle, X } from "lucide-react";
 import { TeamMark } from "@/components/rebuild/kit";
 import { exhibitionSave, randomOpponent, scheduledOpponent } from "@/lib/rebuild/exhibition";
@@ -15,6 +15,18 @@ import { TeamGrid } from "./team-grid";
 
 const newSeed = () => (Math.random() * 2 ** 32) >>> 0;
 
+/** Your record in full games against the computer, kept on this phone. */
+const RECORD_KEY = "bb-jumpin-exhibition";
+type Record3 = { w: number; l: number; t: number };
+function readRecord(): Record3 {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECORD_KEY) ?? "{}") as Partial<Record3>;
+    return { w: Number(v.w) || 0, l: Number(v.l) || 0, t: Number(v.t) || 0 };
+  } catch {
+    return { w: 0, l: 0, t: 0 };
+  }
+}
+
 export function JumpInExhibition({ pack, team, onClose }: { pack: RebuildPack; team: number; onClose: () => void }) {
   const [prefs, setPrefs] = useJumpPrefs();
   const base = useMemo(() => newSave(pack, team, 0, 1), [pack, team]);
@@ -25,6 +37,25 @@ export function JumpInExhibition({ pack, team, onClose }: { pack: RebuildPack; t
   const [seed, setSeed] = useState<number | null>(null);
   const live = useRef<RebuildSave | null>(null);
   const [, setTick] = useState(0);
+  const [record, setRecord] = useState<Record3>({ w: 0, l: 0, t: 0 });
+  useEffect(() => setRecord(readRecord()), []);
+  /** A game played to the final whistle counts once (leaving early never does: only the game's own end calls this). */
+  const settled = useRef(new Set<number>());
+  const settle = () => {
+    const save = live.current;
+    if (!save || seed == null || settled.current.has(seed)) return;
+    const g = save.schedule.find((x) => x.id.startsWith(`ex_${seed}_`));
+    if (!g || g.hs == null || g.as == null) return;
+    settled.current.add(seed);
+    const r = readRecord();
+    const next = g.hs > g.as ? { ...r, w: r.w + 1 } : g.hs < g.as ? { ...r, l: r.l + 1 } : { ...r, t: r.t + 1 };
+    try {
+      localStorage.setItem(RECORD_KEY, JSON.stringify(next));
+    } catch {
+      /* private mode */
+    }
+    setRecord(next);
+  };
 
   const start = () => {
     const s = newSeed();
@@ -44,7 +75,7 @@ export function JumpInExhibition({ pack, team, onClose }: { pack: RebuildPack; t
         }}
         onClose={onClose}
         openBox={onClose}
-        exhibition={{ onAgain: () => (live.current = null, setSeed(null)) }}
+        exhibition={{ onAgain: () => ((live.current = null), setSeed(null)), onFinished: () => setTimeout(settle, 0) }}
       />
     );
   }
@@ -67,7 +98,15 @@ export function JumpInExhibition({ pack, team, onClose }: { pack: RebuildPack; t
     <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background" style={{ backgroundImage: `linear-gradient(100deg, ${me?.c ?? "#222"}44, transparent 46%, transparent 54%, ${foe?.c ?? "#222"}44)` }}>
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-[calc(1rem+var(--safe-bottom,0px))] pt-[calc(0.75rem+var(--safe-top,0px))]">
         <div className="flex items-center justify-between">
-          <div className="text-[11px] font-bold uppercase tracking-[0.3em] text-muted-foreground">Full game · vs computer</div>
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-[0.3em] text-muted-foreground">Full game · vs computer</div>
+            {record.w + record.l + record.t > 0 && (
+              <div className="mt-0.5 text-xs font-semibold tabular-nums">
+                Your record: {record.w}-{record.l}
+                {record.t ? `-${record.t}` : ""}
+              </div>
+            )}
+          </div>
           <button type="button" aria-label="Close" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface">
             <X className="h-5 w-5" />
           </button>

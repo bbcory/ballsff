@@ -69,7 +69,7 @@ export function JumpInGame({
   onClose: () => void;
   openBox: (id: string) => void;
   /** A one-off game with no franchise behind it: nothing is saved, and the end screen offers another one. */
-  exhibition?: { onAgain: () => void } | undefined;
+  exhibition?: { onAgain: () => void; /** The game reached its final whistle (not left early). */ onFinished?: () => void } | undefined;
 }) {
   const ref = useRef<CallSession | null>(null);
   const finished = useRef(false);
@@ -185,6 +185,7 @@ export function JumpInGame({
         completeCall(s, sess);
         finished.current = true;
         setDone(true);
+        exhibition?.onFinished?.();
       }
     });
     const since = game.plays.slice(from);
