@@ -20,7 +20,8 @@ export const rebuildPublicQuery = queryOptions({
       return false;
     }
   },
-  staleTime: 60_000,
+  // Asked on every screen (the launch pop-up listens for it), so it is kept for a while.
+  staleTime: 300_000,
 });
 
 /** Local preview only (`VITE_REBUILD_OPEN=1` in .env.local): lets a developer open Rebuild without signing in. */
