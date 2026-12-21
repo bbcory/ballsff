@@ -259,7 +259,15 @@ export async function runAccuracyComparison(season: number): Promise<{
   ]);
   const rows: AccuracyRow[] = [];
 
-  for (const week of weeks) {
+  // Weeks already graded as finished are only regraded while stat corrections can still land (the newest three).
+  // Dec 21, 2026: with every week gradable again, regrading the whole season each Tuesday would read ~10,000 rows
+  // per week in one request; this keeps the run to the new weeks plus the last few.
+  const { data: graded } = await db.from("projection_accuracy_runs").select("week, partial").eq("season", season).eq("source", "app");
+  const done = new Set((graded ?? []).filter((r) => r.partial === false).map((r) => Number(r.week)));
+  const newest = weeks.length ? Math.max(...weeks) : 0;
+  const toGrade = weeks.filter((w) => !done.has(w) || w > newest - 3);
+
+  for (const week of toGrade) {
     const { app, sleeper, actual } = await weekInputs(season, week);
     const espnWeek = espn?.get(week) ?? null;
 
