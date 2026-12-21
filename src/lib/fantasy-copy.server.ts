@@ -189,9 +189,18 @@ export async function sharedCopy<T>(spec: CopySpec<T>): Promise<T & { refreshing
   // and the screen re-asks every second or so until the new one lands (the league signal also pushes it).
   if (state.copy && state.copy.data != null) {
     const kept = runInBackground(() => job);
+    // Dec 21, 2026: the 2 s head start almost never paid off. From Dec 18 to 21, 661 reads waited it out and 7
+    // builds made it in time (builds take 10 s and more), and a busy build held the timer up, so the wait was
+    // ~4 s. With somewhere to keep building, answer with the saved copy at once; the new one arrives through the
+    // league signal and the screen's quick re-ask. A just-saved lineup is safe: My Team keeps showing what was saved.
+    if (kept) {
+      touchRead(key, state.copy.readAt);
+      recordPerf({ source: "server", screen: spec.screen, path: "held", ms: Date.now() - t0, leagueId: spec.leagueId });
+      return { ...(state.copy.data as object), refreshing: true } as T & { refreshing: boolean };
+    }
     const quick = await Promise.race([
       job.then((d) => ({ d }), () => null),
-      new Promise<null>((r) => setTimeout(() => r(null), kept ? MISS_HEAD_START_MS : MISS_HEAD_START_NO_BG_MS)),
+      new Promise<null>((r) => setTimeout(() => r(null), MISS_HEAD_START_NO_BG_MS)),
     ]);
     if (quick) {
       recordPerf({ source: "server", screen: spec.screen, path: "miss", ms: Date.now() - t0, buildMs: Date.now() - tb, leagueId: spec.leagueId });
@@ -208,7 +217,5 @@ export async function sharedCopy<T>(spec: CopySpec<T>): Promise<T & { refreshing
   return { ...(data as object), refreshing: false } as T & { refreshing: boolean };
 }
 
-/** How long a read waits on a rebuild before answering with the saved copy (the build carries on). */
-const MISS_HEAD_START_MS = 2_000;
 /** A server that can't keep working after replying: wait longer, then still answer (the build keeps running). */
 const MISS_HEAD_START_NO_BG_MS = 8_000;
