@@ -300,7 +300,7 @@ function GamesHome() {
                 </div>
                 <div className="flex items-center gap-2 px-3 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <p className={`truncate g-title ${big ? "text-3xl" : "text-2xl"} g-accent`}>{gameTitle(g, sport)}</p>
+                    <p className={`g-title g-accent ${big ? "truncate text-3xl" : "line-clamp-2 text-[clamp(1.15rem,5.4vw,1.5rem)] leading-[0.95]"}`}>{gameTitle(g, sport)}</p>
                     <p className="line-clamp-2 text-[12px] leading-snug g-dim">{GAME_INFO[g].blurb}</p>
                   </div>
                   {g === "duel" && (home.data?.duelsWaiting ?? 0) > 0 ? (
