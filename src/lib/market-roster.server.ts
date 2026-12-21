@@ -11,6 +11,10 @@ export async function readMarketRoster(sport: string): Promise<MarketRosterResul
   const { data: cached } = await db.from('fantasy_market_roster_cache').select('*').eq('sport', sport).maybeSingle();
   const result = (): MarketRosterResult => ({ source: 'ESPN', updatedAt: cached?.fetched_at ?? null, stale: !cached || Date.now() - Date.parse(cached.fetched_at) > SIX_HOURS, players: (cached?.players ?? {}) as unknown as MarketRosterResult['players'] });
   if (cached && Date.now() < Date.parse(cached.retry_after)) return result();
+  // ESPN's MLB player list is ~230 MB in the offseason (every minor leaguer, filters ignored): reading it runs the
+  // worker out of memory and takes the member's request down with it (Dec 15, 2026). Nobody needs fresh MLB
+  // roster % from November to February, so the last good copy is served until spring.
+  if (sport === 'mlb' && [10, 11, 0, 1].includes(new Date().getUTCMonth())) return result();
   try {
     const refreshed = await runJob(`market-roster-${sport}`, 30_000, async () => {
       const now = new Date();

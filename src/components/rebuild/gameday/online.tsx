@@ -11,7 +11,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { TeamMark } from "@/components/rebuild/kit";
 import { useAuth } from "@/lib/auth";
-import { safeReturnPath } from "@/lib/growth";
+import { rememberHere } from "@/lib/growth";
 import { listOpponents } from "@/lib/games-duel.functions";
 import { jumpCreate, jumpGet, jumpInvite, jumpJoin, jumpLeave, jumpLobby, jumpReport, jumpRules, type JumpMatchView } from "@/lib/jump-online.functions";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
@@ -146,12 +146,7 @@ export function JumpOnline({ code, auto, onAutoDone }: { code?: string | undefin
           type="button"
           onClick={() => {
             // Come straight back here (with the friend's code, if there was one) once signed in.
-            const back = safeReturnPath(window.location.pathname + window.location.search);
-            try {
-              if (back) sessionStorage.setItem("bb-after-login", back);
-            } catch {
-              /* private mode */
-            }
+            rememberHere();
             void navigate({ to: "/login" });
           }}
           className="mt-4 h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground"
