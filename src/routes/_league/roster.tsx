@@ -873,7 +873,7 @@ function MyTeamPage() {
         ) : weeklyLock ? (
           <p className="mx-3 mb-1 rounded-md border border-border bg-surface-2 px-2 py-1.5 text-[11px]">Weekly lineups: set once for the week (Mon–Sun). It locks at the week's first game and unlocks Monday. Best lineup ranks players by their projected points for the whole week, so two-start {sport === "nhl" ? "goalies" : sport === "mlb" ? "pitchers" : "players"} count for more.</p>
         ) : teamId === myTeamId && <p className="px-3 pb-1 text-[10px] text-muted-foreground">Tap any player to move or swap them. Best lineup fills your starters — then tap Save.</p>}
-        <div className="px-2 pb-1"><LiveStatusBar live={data?.live} stale={data?.liveStale} syncedAt={data?.liveSyncedAt} refreshing={teamWeek.isFetching} onRefresh={() => teamWeek.refetch()} /></div>
+        <div className="px-2 pb-1"><LiveStatusBar live={data?.live} stale={data?.liveStale} syncedAt={data?.liveSyncedAt} refreshing={teamWeek.isFetching || Boolean((data as { refreshing?: boolean } | undefined)?.refreshing)} onRefresh={() => teamWeek.refetch()} /></div>
       </section>
 
       {teamId === myTeamId && <ShortcutChips keys={["roster-value", "rosters", "schedule", "position-ranks", "dynasty"]} className="mb-3" />}
