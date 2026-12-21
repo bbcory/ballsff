@@ -117,7 +117,8 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
           key={o.v}
           type="button"
           onClick={() => onChange(o.v)}
-          className={`h-9 flex-1 rounded-lg px-2 text-sm font-semibold transition-colors ${value === o.v ? "bg-primary text-primary-foreground" : "text-muted-foreground active:bg-surface-2"}`}
+          // Four or more fit one line on a phone: no wrapping, slightly smaller type.
+          className={`h-9 flex-1 whitespace-nowrap rounded-lg font-semibold transition-colors ${options.length >= 4 ? "px-1 text-[clamp(0.72rem,3.3vw,0.875rem)]" : "px-2 text-sm"} ${value === o.v ? "bg-primary text-primary-foreground" : "text-muted-foreground active:bg-surface-2"}`}
         >
           {o.label}
         </button>
