@@ -39,6 +39,7 @@ export async function runAutoSubs(): Promise<{ swaps: number }> {
   const db = await admin();
   const [{ planAutoSubs, subMessage }, lineup, { getLeagueSettings }, n] = await Promise.all([import("./auto-sub"), import("./lineup.server"), import("./engine.server"), import("./notify.server")]);
   const { week } = await lineup.currentWeek();
+  const [{ jobCopy }, { teamWeekCopy }] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server")]);
   const { data: leagues } = await db.from("leagues").select("id, sport").eq("status", "in_season").limit(200);
   let swaps = 0;
   for (const lg of (leagues ?? []) as { id: string; sport: string | null }[]) {
@@ -51,7 +52,9 @@ export async function runAutoSubs(): Promise<{ swaps: number }> {
     const { data: teams } = await db.from("teams_v2").select("id, owner_user_id").eq("league_id", lg.id).in("id", teamIds);
     for (const team of (teams ?? []) as { id: string; owner_user_id: string | null }[]) {
       try {
-        const tw = await lineup.getTeamWeek(lg.id, team.id, week);
+        // Always built fresh (swaps hinge on the latest injury news), but kept: the lineup-alert check that runs
+        // right after reuses it, and so does the next person who opens the team.
+        const tw = (await jobCopy(await teamWeekCopy(lg.id, team.id, week), 0)) as Awaited<ReturnType<typeof lineup.getTeamWeek>>;
         const moves = planAutoSubs(tw.slots.map((s) => ({
           slotId: s.slotId, slot: s.slot,
           player: s.player ? { id: s.player.id, name: s.player.name, position: s.player.position, injury: s.player.injury ?? null, gameStatus: s.player.gameStatus, kickoff: s.player.kickoff ?? null, projected: Number(s.player.projected) || 0 } : null,

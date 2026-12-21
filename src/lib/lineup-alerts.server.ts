@@ -87,8 +87,10 @@ export async function sweepLineupAlerts() {
     for (const team of teams ?? []) {
       if (!team.owner_user_id) continue;
       if (playing.size > 0 && !playing.has(team.id as string)) continue;
-      // A copy from the last 15 minutes (or built now and kept for whoever opens the team next).
-      const teamWeek = await jobCopy(await teamWeekCopy(leagueId, team.id as string, week), 15 * 60_000).catch(() => null);
+      // A copy from the last 5 minutes (auto-sub just above leaves one, and so do open screens on game days),
+      // or built now and kept for whoever opens the team next. Kept short so a player ruled out just before
+      // kickoff is still caught in time.
+      const teamWeek = await jobCopy(await teamWeekCopy(leagueId, team.id as string, week), 5 * 60_000).catch(() => null);
       if (!teamWeek) continue;
       // Once games are running it's too late to be useful.
       if (teamWeek.inPlay > 0 || teamWeek.yetToPlay === 0) continue;
