@@ -147,6 +147,15 @@ export function PlayField({
   /** Camera feel: shake, a beat of slow motion, a held frame on a big hit, a zoom punch, and a color wash on a score or a turnover. */
   const fx = useRef({ shake: 0, clock: 0, slow: 0, freeze: 0, punch: 0, wash: 0, washColor: "#ffffff" });
   const bits = useRef(new Fx());
+  const calm = useRef(false);
+  useEffect(() => {
+    const q = typeof window !== "undefined" ? window.matchMedia?.("(prefers-reduced-motion: reduce)") : undefined;
+    if (!q) return;
+    const set = () => void (calm.current = q.matches);
+    set();
+    q.addEventListener?.("change", set);
+    return () => q.removeEventListener?.("change", set);
+  }, []);
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
   const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked });
@@ -355,9 +364,10 @@ export function PlayField({
       const aim = t?.kind === "aim" && s.phase === "live" ? aimOf(s, t) : null;
       drawFrame(c, v, s, kit, {
         clock: fx.current.clock,
-        shake: fx.current.shake,
-        punch: fx.current.punch,
-        wash: fx.current.wash > 0.01 ? { color: fx.current.washColor, a: fx.current.wash } : undefined,
+        // Phones set to reduce motion get a still camera: no shake, no punch-in, no flash of color.
+        shake: calm.current ? 0 : fx.current.shake,
+        punch: calm.current ? 0 : fx.current.punch,
+        wash: !calm.current && fx.current.wash > 0.01 ? { color: fx.current.washColor, a: fx.current.wash } : undefined,
         toGo,
         fx: bits.current,
         side: cb.current.side,
