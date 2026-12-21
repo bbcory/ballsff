@@ -10,7 +10,7 @@ import { player, row, teamSeason, type PackIndex } from "@/lib/games/pack";
 import { BUILDER_POOLS, builderNowFrom, builderVersion, buildersFor, finishBuild, rawSkillText, replayBuild, rowSkills, skillRating, type BuilderAction, type BuilderPool } from "@/lib/games/builder";
 import { ratingCache } from "@/lib/games/ratings";
 import { unlocked } from "@/lib/games/rewards";
-import { Face, HelpButton, HowToPlay, Roll, sfx, useHowTo } from "./kit";
+import { Face, HelpButton, HowToPlay, Roll, confetti, floater, sfx, slam, sparks, useHowTo } from "./kit";
 import { ResultPanel, useRun, useSaved, useSubmit } from "./run";
 import { rowLabel } from "./stat-lines";
 import { Link } from "@tanstack/react-router";
@@ -257,8 +257,15 @@ function Build({ index, sport, version, info, onAgain }: { index: PackIndex; spo
   const bpl = player(index, br.p);
   const skills = rowSkills(index, v, board);
   const t = teamSeason(index, br.ts);
-  const take = (key: string) => {
-    sfx("lock");
+  const take = (key: string, el?: Element | null) => {
+    // An elite skill (90+) gets its moment; a poor one (under 60) is just locked in.
+    const k = v.skills.findIndex((x) => x.key === key);
+    const rating = skillRating(skills[k] ?? 0.5);
+    if (rating >= 90) {
+      sfx("good", 4);
+      sparks(el, "gold", 14);
+      floater(rating >= 97 ? "Elite" : "Big get", el, "gold");
+    } else sfx("lock");
     setFlip((f) => f + 1);
     setSaved((s) => ({ ...s, actions: [...s.actions, { t: "take", skill: key }] }));
   };
@@ -320,7 +327,7 @@ function Build({ index, sport, version, info, onAgain }: { index: PackIndex; spo
                 key={s.key}
                 type="button"
                 disabled={filled}
-                onClick={() => take(s.key)}
+                onClick={(e) => take(s.key, e.currentTarget)}
                 className={`flex items-center justify-between rounded-xl p-2 text-left transition-transform active:scale-[.97] ${filled ? "opacity-30" : "g-panel-2"}`}
               >
                 <span>

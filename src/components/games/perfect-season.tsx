@@ -31,7 +31,7 @@ import { projectedRecord, type SimGame } from "@/lib/games/season";
 import { modeUnlocked, unlocked } from "@/lib/games/rewards";
 import { eraKeys } from "@/lib/games/pack";
 import { searchPlayers } from "@/lib/games/knowledge";
-import { Face, HelpButton, HowToPlay, confetti, sfx, sportSurface, useHowTo, useShuffleFrames } from "./kit";
+import { Face, HelpButton, HowToPlay, confetti, flash, floater, sfx, slam, sportSurface, useHowTo, useShuffleFrames } from "./kit";
 import { DoneToday, ModeSwitch, ResultPanel, useRun, useSaved, useSubmit, type RunMode } from "./run";
 import { rowLabel, statLine, teamSeasonName } from "./stat-lines";
 
@@ -538,10 +538,60 @@ function SeasonAndResult({
       const g = games[i];
       if (g && !g.win) sfx("lose");
       else if (i % (len <= 20 ? 1 : len <= 50 ? 2 : len <= 90 ? 4 : 8) === 0) sfx("tick");
+      if (g) moment(i);
       setI((x) => x + 1);
     }, speed);
     return () => clearTimeout(t);
   }, [i, games, phase, onPhase, sport]);
+
+  /** The beats of the run worth stopping on: still unbeaten a quarter, half and three quarters in, the streak
+   * that ends, each playoff series, the title. Fired as game `k` lands (k counts from 0). */
+  function moment(k: number) {
+    const len = cfg.seasonGames;
+    const g = games[k];
+    if (!g) return;
+    if (k < len) {
+      const upTo = games.slice(0, k + 1);
+      const losses = upTo.filter((x) => !x.win).length;
+      const marks = [Math.round(len / 4), Math.round(len / 2), Math.round((len * 3) / 4)];
+      if (g.win && losses === 0 && marks.includes(k + 1)) {
+        sfx("milestone");
+        slam(`${k + 1}-0`);
+      }
+      if (!g.win) {
+        // The run it ended.
+        let run = 0;
+        for (let n = k - 1; n >= 0 && games[n]?.win; n--) run++;
+        if (run >= Math.max(5, Math.round(len / 6))) {
+          flash("bad");
+          floater(losses === 1 ? "Perfect run over" : `${run}-game streak over`, null, "bad");
+        }
+      }
+      if (k === len - 1 && losses === 0) {
+        sfx("milestone");
+        slam(cfg.perfectName);
+        confetti(60);
+      }
+      return;
+    }
+    // Playoffs: the last game of each series says who went through.
+    const r = roundOf[k];
+    if (r == null || r < 0 || roundOf[k + 1] === r) return;
+    const series = result.season.playoffs?.[r];
+    if (!series) return;
+    const champion = series.won && r === (result.season.playoffs?.length ?? 0) - 1 && result.season.champion;
+    if (champion) {
+      sfx("milestone");
+      slam("Champions");
+      confetti(90);
+    } else if (series.won) {
+      sfx("good", r + 2);
+      floater(`${cfg.playoffRounds[r] ?? "Series"} won`, null, "good");
+    } else {
+      flash("bad");
+      floater("Season over", null, "bad");
+    }
+  }
 
   const played = games.slice(0, i);
   const reg = played.slice(0, cfg.seasonGames);

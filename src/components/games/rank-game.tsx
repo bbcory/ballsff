@@ -11,7 +11,7 @@ import type { GameSport } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
 import { entryLabel, makeRank, rankScore, statPacks, type Scope } from "@/lib/games/knowledge";
 import { unlocked } from "@/lib/games/rewards";
-import { Face, HelpButton, HowToPlay, sfx, useHowTo } from "./kit";
+import { Face, HelpButton, HowToPlay, confetti, sfx, slam, useHowTo } from "./kit";
 import { DoneToday, ModeSwitch, ResultPanel, ScopeSwitch, useRun, useSaved, useScope, useSubmit, type RunMode } from "./run";
 
 export function RankGame({ index, sport, mode }: { index: PackIndex; sport: GameSport; mode: RunMode }) {
@@ -75,6 +75,26 @@ export function RankLadder({ index, sport, size, scope, info, onAgain }: { index
   }, [over]);
   const [stampAt, setStampAt] = useState(-1);
   const current = puzzle.entries[nextEntry];
+  // The reveal plays out rung by rung: a rising note for each exact spot, a tick when one off, a thud when further.
+  const revealed = useRef(false);
+  useEffect(() => {
+    if (!over || revealed.current) return;
+    revealed.current = true;
+    const r = rankScore(puzzle, slots);
+    let hits = 0;
+    const timers = r.truth.map((e, slot) =>
+      setTimeout(() => {
+        const off = Math.abs(slots.indexOf(e) - slot);
+        if (off === 0) sfx("good", hits++);
+        else if (off === 1) sfx("tick");
+        else sfx("bad");
+      }, 180 + slot * 90),
+    );
+    const exact = slots.filter((e, slot) => r.truth[slot] === e).length;
+    if (exact === size) timers.push(setTimeout(() => (sfx("milestone"), slam("Perfect ladder"), confetti(70)), 260 + size * 90));
+    return () => timers.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [over]);
 
   if (over) {
     const r = rankScore(puzzle, slots);
