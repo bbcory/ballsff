@@ -164,7 +164,11 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
             </div>
           )}
         </div>
-        {d?.current ? (
+        {!user ? (
+          <button type="button" onClick={() => void navigate({ to: "/rebuild/online", search: {} })} className="mt-3 h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+            Sign in to play online
+          </button>
+        ) : d?.current ? (
           <button type="button" onClick={() => void navigate({ to: "/rebuild/online", search: {} })} className="mt-3 h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
             {d.current.status === "active" ? "Back to your match" : "Back to your room"}
           </button>

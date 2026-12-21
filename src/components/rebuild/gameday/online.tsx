@@ -6,10 +6,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useNavigate } from "@tanstack/react-router";
 
 import { supabase } from "@/integrations/supabase/client";
 import { TeamMark } from "@/components/rebuild/kit";
 import { useAuth } from "@/lib/auth";
+import { safeReturnPath } from "@/lib/growth";
 import { listOpponents } from "@/lib/games-duel.functions";
 import { jumpCreate, jumpGet, jumpInvite, jumpJoin, jumpLeave, jumpLobby, jumpReport, jumpRules, type JumpMatchView } from "@/lib/jump-online.functions";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
@@ -43,6 +45,7 @@ function liveTransport(id: string): Transport {
 export function JumpOnline({ code, auto, onAutoDone }: { code?: string | undefined; auto?: "quick" | "invite" | undefined; /** The start-screen action has been carried out: take it out of the address so coming back here doesn't do it again. */ onAutoDone?: (() => void) | undefined }) {
   const openedAt = useRef(Date.now());
   const { user, ready } = useAuth();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const lobbyFn = useServerFn(jumpLobby);
   const createFn = useServerFn(jumpCreate);
@@ -134,7 +137,30 @@ export function JumpOnline({ code, auto, onAutoDone }: { code?: string | undefin
   }, [auto, code, lobbyReady, lobbyAdmin, room, lobby.isFetching, lobby.dataUpdatedAt]);
 
   if (!ready) return <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div>;
-  if (!user) return <div className="mx-auto mt-16 max-w-sm rounded-2xl border border-border bg-surface p-6 text-center text-sm">Sign in to play online.</div>;
+  if (!user)
+    return (
+      <div className="mx-auto mt-16 max-w-sm rounded-2xl border border-border bg-surface p-6 text-center">
+        <div className="font-display text-2xl">Play online</div>
+        <p className="mt-1 text-sm text-muted-foreground">Head to head against another player, both phones at once. Sign in to find a match or join a friend.</p>
+        <button
+          type="button"
+          onClick={() => {
+            // Come straight back here (with the friend's code, if there was one) once signed in.
+            const back = safeReturnPath(window.location.pathname + window.location.search);
+            try {
+              if (back) sessionStorage.setItem("bb-after-login", back);
+            } catch {
+              /* private mode */
+            }
+            void navigate({ to: "/login" });
+          }}
+          className="mt-4 h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground"
+        >
+          Sign in to play
+        </button>
+        <p className="mt-3 text-xs text-muted-foreground">Against the computer needs no account: go back and pick Play a game.</p>
+      </div>
+    );
 
   // --- in a match
   if (room && room.status === "active" && base && room.teams[1] != null && transport.current) {
