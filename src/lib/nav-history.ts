@@ -22,12 +22,12 @@ export const SECTION_HOME: Record<Section, string> = {
 const SECTION_PREFIX: Array<[RegExp, Section]> = [
   [/^\/(live|brackets|real-mock|draft-night|awards-night|mock-draft-monthly|prospects|picks)(\/|$)/, "scores"],
   [/^\/cards(\/|$)/, "cards"],
-  [/^\/games(\/|$)/, "games"],
+  // Rebuild (the franchise game and Jump In) lives inside Games: same tab, same back trail.
+  [/^\/(games|rebuild)(\/|$)/, "games"],
   [/^\/lab(\/|$)/, "lab"],
   [/^\/status(\/|$)/, "status"],
   [/^\/stubs(\/|$)/, "stubs"],
   [/^\/predict(\/|$)/, "predict"],
-  [/^\/rebuild(\/|$)/, "rebuild"],
 ];
 /** Screens you can open from any section; they are nobody's "spot". */
 const GLOBAL = /^\/(prospects|baller|points|shop|login|unlock|start|privacy|terms|support|feedback|ask|explore|stream|wrapped|admin\/creator|settings|profile[a-z-]*|safety|whats-new|chat|friends|people|badges|trophy-room|join|leagues|open-leagues|league)(\/|$)/;

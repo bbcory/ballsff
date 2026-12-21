@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { canWatchHq } from "@/lib/agent-hq.functions";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
+import { useRebuildPublic } from "@/lib/rebuild-flag";
 import { useAuth } from "@/lib/auth";
 import { UserAvatar } from "@/components/league/identity";
 import { WorldToggle } from "@/components/live/world-toggle";
@@ -36,6 +37,7 @@ export function AppTopBar({
   onBack,
   backTo,
   settingsTo,
+  sections = true,
 }: {
   middle?: ReactNode;
   title?: string;
@@ -43,6 +45,8 @@ export function AppTopBar({
   onBack?: (() => void) | undefined;
   backTo?: string | undefined;
   settingsTo: string;
+  /** false = no section row under the bar (a game in play: the whole screen belongs to it). */
+  sections?: boolean;
 }) {
   void title; void subtitle;
   const { user, profile } = useAuth();
@@ -113,9 +117,11 @@ export function AppTopBar({
           <Link to="/login" className="flex h-9 shrink-0 items-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground">Sign in</Link>
         )}
       </div>
-      <div className={`mx-auto max-w-6xl px-2 pb-1.5 ${rail ? "desk:hidden" : ""}`}>
-        <WorldToggle />
-      </div>
+      {sections && (
+        <div className={`mx-auto max-w-6xl px-2 pb-1.5 ${rail ? "desk:hidden" : ""}`}>
+          <WorldToggle />
+        </div>
+      )}
     </header>
   );
 }
@@ -125,6 +131,7 @@ const ROOTS = ["/lab", "/live", "/status", "/stubs", "/predict", "/cards", "/gam
 export function sectionHome(path: string): string | null {
   const root = ROOTS.find((r) => path === r || path.startsWith(r + "/"));
   if (root) return root;
+  if (path === "/rebuild" || path.startsWith("/rebuild/")) return "/games";
   if (["/start", "/login", "/unlock", "/privacy", "/terms", "/support", "/shop"].some((r) => path.startsWith(r))) return null;
   return "/";
 }
@@ -136,6 +143,8 @@ export function sectionHome(path: string): string | null {
  */
 function ProfileMenu({ avatar, unseen, settingsTo }: { avatar: ReactNode; unseen: number; settingsTo: string }) {
   const { isSiteAdmin, isBeta } = useAuth();
+  // Once Rebuild is open to everyone it is the headline game in Games, not a hidden menu row.
+  const rebuildPublic = useRebuildPublic();
   const inbox = useInboxCount();
   const creator = useCreatorAllowed();
   const [open, setOpen] = useState(false);
@@ -178,7 +187,7 @@ function ProfileMenu({ avatar, unseen, settingsTo }: { avatar: ReactNode; unseen
                 <Radio className="h-4 w-4" /><span className="flex-1">Creator Center</span><ChevronRight className="h-4 w-4 opacity-60" />
               </Link>
             )}
-            {isBeta && (
+            {isBeta && !rebuildPublic && (
               <Link to="/rebuild" onClick={() => setOpen(false)} className={row}>
                 <Hammer className="h-4 w-4 text-primary" /><span className="flex-1">Rebuild <span className="text-xs font-normal text-muted-foreground">· {isSiteAdmin ? "testing" : "beta"}</span></span><ChevronRight className="h-4 w-4 opacity-60" />
               </Link>

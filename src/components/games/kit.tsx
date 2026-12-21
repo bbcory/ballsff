@@ -45,13 +45,13 @@ export function setSoundOn(on: boolean) {
   }
 }
 
-type Sfx = "tap" | "lock" | "spin" | "win" | "lose" | "horn" | "buzz" | "tick" | "stamp";
+type Sfx = "tap" | "lock" | "spin" | "win" | "lose" | "horn" | "buzz" | "tick" | "stamp" | "good" | "bad" | "coin" | "whoosh" | "reveal" | "milestone";
 
 let ctx: AudioContext | null = null;
 
 /** Tiny synthesized sounds (no audio files) plus a matching haptic. */
-export function sfx(kind: Sfx) {
-  haptic(kind === "win" || kind === "horn" ? "success" : kind === "lose" || kind === "buzz" ? "warning" : kind === "lock" || kind === "stamp" ? "medium" : "light");
+export function sfx(kind: Sfx, step = 0) {
+  haptic(kind === "win" || kind === "horn" || kind === "milestone" ? "success" : kind === "lose" || kind === "buzz" || kind === "bad" ? "warning" : kind === "lock" || kind === "stamp" || kind === "good" ? "medium" : "light");
   if (typeof window === "undefined" || !soundOn()) return;
   try {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -80,6 +80,17 @@ export function sfx(kind: Sfx) {
     else if (kind === "horn") (tone(233, 0, 0.6, "sawtooth", 0.07), tone(294, 0, 0.6, "sawtooth", 0.05));
     else if (kind === "lose") tone(330, 0, 0.35, "triangle", 0.06, 160);
     else if (kind === "buzz") tone(110, 0, 0.45, "square", 0.07);
+    // A right answer climbs a pentatonic scale with the streak (step), so a hot run sounds hot.
+    else if (kind === "good") {
+      const scale = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760];
+      const f = scale[Math.min(scale.length - 1, Math.max(0, step))] ?? 523;
+      tone(f, 0, 0.09, "triangle", 0.07);
+      tone(f * 1.5, 0.07, 0.16, "triangle", 0.05);
+    } else if (kind === "bad") (tone(196, 0, 0.16, "sawtooth", 0.06, 120), tone(98, 0.12, 0.3, "square", 0.05, 70));
+    else if (kind === "coin") (tone(988, 0, 0.07, "square", 0.04), tone(1319, 0.07, 0.22, "square", 0.04));
+    else if (kind === "whoosh") tone(180, 0, 0.22, "sawtooth", 0.025, 1400);
+    else if (kind === "reveal") (tone(392, 0, 0.08, "triangle", 0.05), tone(587, 0.08, 0.08, "triangle", 0.05), tone(784, 0.16, 0.2, "triangle", 0.06));
+    else if (kind === "milestone") [523, 659, 784, 1047, 1319].forEach((f, i) => (tone(f, i * 0.07, 0.22, "triangle", 0.06), tone(f / 2, i * 0.07, 0.22, "sawtooth", 0.025)));
   } catch {
     /* no audio here */
   }
@@ -106,6 +117,92 @@ export function confetti(count = 70) {
   }
 }
 
+// ---------------------------------------------------------------- moments
+// Short-lived effects any game can fire: no state, no re-render, gone in about a second.
+
+type Tone = "gold" | "good" | "bad";
+
+function fxOff(): boolean {
+  return typeof document === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+}
+
+function fxNode(cls: string, tone: Tone, ms: number): HTMLElement {
+  const el = document.createElement("i");
+  el.className = cls;
+  el.dataset["tone"] = tone;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), ms);
+  return el;
+}
+
+/** Where an effect starts: the middle of an element, or a point, or the middle of the screen. */
+function fxPoint(at?: Element | { x: number; y: number } | null): { x: number; y: number } {
+  if (at && "getBoundingClientRect" in at) {
+    const r = at.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+  if (at) return at;
+  return { x: window.innerWidth / 2, y: window.innerHeight * 0.42 };
+}
+
+/** Words that rise and fade ("+10", "Nice", "So close"). */
+export function floater(text: string, at?: Element | { x: number; y: number } | null, tone: Tone = "gold") {
+  if (typeof document === "undefined") return;
+  const p = fxPoint(at);
+  const el = fxNode("g-floater", tone, 1100);
+  el.textContent = text;
+  el.style.left = `${p.x}px`;
+  el.style.top = `${p.y}px`;
+}
+
+/** A ring of sparks from a point. */
+export function sparks(at?: Element | { x: number; y: number } | null, tone: Tone = "gold", count = 12) {
+  if (fxOff()) return;
+  const p = fxPoint(at);
+  for (let i = 0; i < count; i++) {
+    const el = fxNode("g-spark", tone, 700);
+    const a = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+    const d = 38 + Math.random() * 46;
+    el.style.left = `${p.x - 3}px`;
+    el.style.top = `${p.y - 3}px`;
+    el.style.setProperty("--sx", `${Math.cos(a) * d}px`);
+    el.style.setProperty("--sy", `${Math.sin(a) * d}px`);
+  }
+}
+
+/** A quick wash of colour over the whole screen. */
+export function flash(tone: Tone = "gold") {
+  if (fxOff()) return;
+  fxNode("g-flash", tone, 500);
+}
+
+/** A banner that slams in for a big moment ("10 IN A ROW"). */
+export function slam(text: string) {
+  if (typeof document === "undefined") return;
+  document.querySelectorAll(".g-slam").forEach((n) => n.remove());
+  const el = fxNode("g-slam", "gold", 1550);
+  el.textContent = text;
+}
+
+/** Right answer: sound that climbs with the streak, sparks, and a banner at round numbers. */
+export function hitRight(streak: number, at?: Element | { x: number; y: number } | null) {
+  sfx("good", Math.max(0, streak - 1));
+  sparks(at, "good", 10);
+  if (streak > 0 && (streak === 5 || streak % 10 === 0)) {
+    setTimeout(() => {
+      sfx("milestone");
+      slam(`${streak} in a row`);
+      confetti(streak >= 20 ? 70 : 40);
+    }, 280);
+  }
+}
+
+/** Wrong answer: a thud and a red wash. */
+export function hitWrong() {
+  sfx("bad");
+  flash("bad");
+}
+
 // ---------------------------------------------------------------- shell
 
 export function GamesShell({
@@ -115,6 +212,7 @@ export function GamesShell({
   children,
   wide = false,
   deskWide = false,
+  focus,
 }: {
   title: string;
   game?: GameKey;
@@ -123,6 +221,8 @@ export function GamesShell({
   wide?: boolean;
   /** Computer only: full content width (phones/the app keep their normal width). */
   deskWide?: boolean;
+  /** A game in play owns the screen: no section row, the game's name in the bar. Default: every screen but Games home. */
+  focus?: boolean;
 }) {
   const router = useRouter();
   const navigate = useNavigate();
@@ -130,7 +230,13 @@ export function GamesShell({
   return (
     <div className={`games-arcade flex min-h-[100dvh] flex-col`} data-game={game}>
       <div className="sticky top-0 z-40">
-        <AppTopBar title={title} onBack={back ? goBack : undefined} settingsTo="/live/settings" />
+        <AppTopBar
+          title={title}
+          onBack={back ? goBack : undefined}
+          settingsTo="/live/settings"
+          sections={!(focus ?? back)}
+          middle={(focus ?? back) ? <span className="block truncate g-title text-[1.45rem] leading-none g-chrome">{title}</span> : undefined}
+        />
         <GamesStrip />
       </div>
       <main className={`mx-auto box-border w-full ${wide ? "max-w-3xl" : "max-w-xl"} ${deskWide ? "desk:max-w-5xl" : wide ? "desk:max-w-4xl" : "desk:max-w-2xl"} flex-1 px-3 pb-[max(2.5rem,var(--safe-bottom))] pt-3`}>{children}</main>

@@ -121,7 +121,7 @@ function Franchise() {
   );
 
   return (
-    <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={save.off ? `${save.week <= 0 ? save.season : save.season + 1} offseason · ${STAGE_LABEL[save.off.stage]}` : `${save.season} · ${weekLabel(save.week)}`} bottom={bottom}>
+    <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={save.off ? `${save.week <= 0 ? save.season : save.season + 1} offseason · ${STAGE_LABEL[save.off.stage]}` : `${save.season} · ${weekLabel(save.week)}`} bottom={bottom} focus>
       <div data-v={version}>
         {search.tab === "hub" && (
           <Hub

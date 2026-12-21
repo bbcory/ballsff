@@ -134,3 +134,12 @@ describe("section memory", () => {
     expect(spotFor("/live", inFantasy, now())).toBeNull();
   });
 });
+
+describe("Rebuild lives inside Games (Dec 21, 2026)", () => {
+  it("every Rebuild screen belongs to the Games section", async () => {
+    const { sectionOf } = await import("./nav-history");
+    for (const p of ["/rebuild", "/rebuild/0", "/rebuild/online"]) expect(sectionOf(p), p).toBe("games");
+    expect(sectionOf("/games")).toBe("games");
+    expect(sectionOf("/roster")).toBe("fantasy");
+  });
+});

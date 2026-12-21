@@ -6,22 +6,33 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
 import { AppTopBar } from "@/components/app-top-bar";
-import { useAuth } from "@/lib/auth";
+import { useRebuildAccess } from "@/lib/rebuild-flag";
 import { smartBack } from "@/lib/nav-history";
 import type { Player, Team } from "@/lib/rebuild/types";
 
-export function RebuildShell({ title, subtitle, back = true, children, bottom }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode }) {
+export function RebuildShell({ title, subtitle, back = true, children, bottom, focus = false }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode; /** Inside a franchise: no section row, the team in the bar. */ focus?: boolean }) {
   const router = useRouter();
   const navigate = useNavigate();
-  // Rebuild is open to the site admin and to the beta testers he has let in.
-  const { isBeta: allowed, ready, user, profile } = useAuth();
-  // Roles arrive together with the profile; wait for it before deciding.
-  const loading = !ready || (user != null && profile == null);
+  // Open to everyone once the launch switch is on; until then, the site admin and his beta testers.
+  const { allowed, loading } = useRebuildAccess();
+  // The front door goes back to Games (Rebuild lives there); screens inside go back to the front door.
   const goBack = () => smartBack(router, () => void navigate({ to: "/rebuild" }));
   return (
     <div className="rebuild flex min-h-[100dvh] flex-col">
       <div className="sticky top-0 z-40">
-        <AppTopBar title={title} subtitle={subtitle} onBack={back ? goBack : undefined} settingsTo="/live/settings" />
+        <AppTopBar
+          title={title}
+          subtitle={subtitle}
+          onBack={back ? goBack : undefined}
+          settingsTo="/live/settings"
+          sections={!focus}
+          middle={focus ? (
+            <span className="block min-w-0 leading-none">
+              <span className="block truncate font-display text-lg uppercase tracking-tight">{title}</span>
+              {subtitle && <span className="mt-0.5 block truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{subtitle}</span>}
+            </span>
+          ) : undefined}
+        />
       </div>
       <main className="mx-auto box-border w-full max-w-xl flex-1 px-3 pb-[calc(5rem+var(--safe-bottom,0px))] pt-3 desk:max-w-4xl">
         {loading ? <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div> : allowed ? children : <TestingOnly />}

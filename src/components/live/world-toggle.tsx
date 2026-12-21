@@ -21,7 +21,7 @@ export function WorldToggle({ vertical = false }: { vertical?: boolean } = {}) {
   const lab = pathname.startsWith("/lab");
   const status = pathname.startsWith("/status");
   const cards = pathname.startsWith("/cards");
-  const games = pathname.startsWith("/games");
+  const games = pathname.startsWith("/games") || pathname.startsWith("/rebuild");
   const fantasy = !scores && !predict && !stubs && !lab && !status && !cards && !games;
   const { user } = useAuth();
   const badge = useQuery({ ...packBadgeQuery(), enabled: Boolean(user) });

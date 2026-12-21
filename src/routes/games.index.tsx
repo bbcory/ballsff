@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { hasSavedSignIn } from "@/lib/profile-cache";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Check, ChevronRight, Clock, Lock, Swords, Trophy } from "lucide-react";
+import { Award, Check, ChevronRight, Clock, Flame, Gift, Lock, RotateCcw, Swords, Trophy } from "lucide-react";
 import { CAREER_SPORTS } from "@/lib/games/career/career";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -12,6 +12,9 @@ import { DAILY_GAMES, GAME_INFO, GAME_SPORTS, SPORT_GAMES, type GameKey, type Ga
 import { GAMES_BADGES, GAMES_UNLOCKS } from "@/lib/games/rewards";
 import { SHOW_MS, TRIVIA, addDays, easternDay, showStartMs } from "@/lib/trivia-show";
 import { GamesShell, SportPills, sfx } from "@/components/games/kit";
+import { RebuildHero } from "@/components/games/rebuild-hero";
+import { useRebuildAccess } from "@/lib/rebuild-flag";
+import { GAMES_EARN } from "@/lib/games/rewards";
 import { GameCover, gameTitle } from "@/components/games/covers";
 import { useGamesSport } from "@/components/games/sport-pref";
 
@@ -48,32 +51,41 @@ function msToMidnightEastern(): number {
   return (86400 - secs) * 1000;
 }
 
-function Countdown() {
-  const [ms, setMs] = useState(msToMidnightEastern());
+/**
+ * Clocks draw only once the page is live. The server and the phone never agree on the second, and a
+ * mismatch made the whole Games home redraw itself on every open (Dec 21, 2026).
+ */
+function useNowTick(): number | null {
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
-    const id = setInterval(() => setMs(msToMidnightEastern()), 1000);
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-  const h = Math.floor(ms / 3_600_000);
-  const m = Math.floor((ms % 3_600_000) / 60_000);
-  const s = Math.floor((ms % 60_000) / 1000);
+  return now;
+}
+
+function Countdown() {
+  const now = useNowTick();
+  const ms = now == null ? null : msToMidnightEastern();
+  const two = (n: number) => String(n).padStart(2, "0");
   return (
     <span className="inline-flex items-center gap-1 font-display text-lg tabular-nums">
       <Clock className="h-3.5 w-3.5" />
-      {String(h).padStart(2, "0")}:{String(m).padStart(2, "0")}:{String(s).padStart(2, "0")}
+      {ms == null ? "--:--:--" : `${two(Math.floor(ms / 3_600_000))}:${two(Math.floor((ms % 3_600_000) / 60_000))}:${two(Math.floor((ms % 60_000) / 1000))}`}
     </span>
   );
 }
 
 /** Tonight's trivia show: a countdown all day, "Live" while it runs. */
 function TriviaCard() {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  const tick = useNowTick();
+  const now = tick ?? 0;
   const today = showStartMs(easternDay(now));
   const start = now > today + SHOW_MS ? showStartMs(addDays(easternDay(now), 1)) : today;
   const ms = start - now;
-  const live = ms <= 0;
-  const lobby = !live && ms <= TRIVIA.lobbyMs;
+  const live = tick != null && ms <= 0;
+  const lobby = tick != null && !live && ms <= TRIVIA.lobbyMs;
   const s = Math.max(0, Math.floor(ms / 1000));
   const left = `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   return (
@@ -84,7 +96,7 @@ function TriviaCard() {
         <span className="mt-1 block text-[12px] leading-snug g-dim">10 questions, 10 seconds each, one miss and you're out. Finish and split {TRIVIA.pool.toLocaleString("en-US")} BB Points.</span>
       </span>
       <span className="text-right">
-        <span className="block font-display text-2xl tabular-nums leading-none">{live ? "LIVE" : left}</span>
+        <span className="block font-display text-2xl tabular-nums leading-none">{live ? "LIVE" : tick == null ? "--:--:--" : left}</span>
         <span className="text-[10px] font-bold uppercase tracking-wider g-dim">{live ? "tap to watch" : "to question 1"}</span>
       </span>
     </Link>
@@ -100,23 +112,63 @@ function GamesHome() {
   const cfg = SPORT_GAMES[sport];
   const level = home.data?.level ?? 1;
   const nextUnlock = GAMES_UNLOCKS.find((u) => u.level > level);
+  const rebuild = useRebuildAccess();
+  const nextDaily = DAILY_GAMES.find((g) => !today[g]);
+  const lastPlayed = home.data?.recent[0];
 
   return (
     <GamesShell title="Games" back={false} deskWide>
-      {/* Hero */}
-      <section className="relative overflow-hidden rounded-[1.4rem] g-panel p-4">
+      {/* The headline game. Hidden until this person can open Rebuild (everyone after launch). */}
+      <RebuildHero />
+
+      {/* Games title + sport */}
+      <section className={`relative overflow-hidden rounded-[1.4rem] g-panel p-4 ${rebuild.allowed ? "mt-3" : ""}`}>
         <div className="pointer-events-none absolute inset-x-0 top-2 overflow-hidden whitespace-nowrap opacity-[0.07]">
           <div className="g-marquee inline-block g-title text-6xl">
             82-0 · 17-0 · 44-0 · BUILD A BALLER · BUILD A QB · MYSTERY PLAYER · GRID · CAREER PATH · CHAIN · HIGHER OR LOWER · STAT MATCH · BLIND RANK · 82-0 · 17-0 · 44-0 · BUILD A BALLER · BUILD A QB · MYSTERY PLAYER · GRID · CAREER PATH ·
           </div>
         </div>
-        <p className="relative text-[11px] font-extrabold uppercase tracking-[0.3em] g-dim">BB Sports</p>
-        <h1 className="relative g-title g-title-xl g-chrome">Games</h1>
-        <p className="relative mt-1 text-sm g-dim">Every player, every team, every season since the early 2000s.</p>
+        {rebuild.allowed ? (
+          <div className="relative flex items-end justify-between gap-3">
+            <h1 className="g-title text-4xl g-chrome">Games</h1>
+            <p className="pb-0.5 text-right text-[11px] font-bold uppercase leading-tight tracking-[0.14em] g-dim">Every player, team and season<br />since the early 2000s</p>
+          </div>
+        ) : (
+          <>
+            <p className="relative text-[11px] font-extrabold uppercase tracking-[0.3em] g-dim">BB Sports</p>
+            <h1 className="relative g-title g-title-xl g-chrome">Games</h1>
+            <p className="relative mt-1 text-sm g-dim">Every player, every team, every season since the early 2000s.</p>
+          </>
+        )}
         <div className="relative mt-3">
           <SportPills sport={sport} sports={GAME_SPORTS} onPick={setSport} />
         </div>
       </section>
+
+      {user && (lastPlayed || (home.data?.streak ?? 0) > 0) && (
+        <div className="mt-3 flex gap-2">
+          {(home.data?.streak ?? 0) > 0 && (
+            <span className="flex shrink-0 items-center gap-1.5 g-panel-2 px-3 py-2">
+              <Flame className="h-4 w-4 g-accent g-flame" />
+              <span className="font-display text-lg leading-none tabular-nums">{home.data?.streak}</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider g-dim">day streak</span>
+            </span>
+          )}
+          {lastPlayed && (
+            <Link
+              to="/games/$sport/$game"
+              params={{ sport: lastPlayed.sport, game: lastPlayed.game }}
+              search={{ mode: "unlimited", v: undefined }}
+              onClick={() => sfx("tap")}
+              className="flex min-w-0 flex-1 items-center gap-2 g-panel-2 px-3 py-2"
+            >
+              <RotateCcw className="h-4 w-4 shrink-0 g-accent" />
+              <span className="min-w-0 flex-1 truncate text-[13px] font-bold">Run it back · {gameTitle(lastPlayed.game, lastPlayed.sport)}</span>
+              <span className="shrink-0 font-display text-base g-accent">{lastPlayed.line}</span>
+            </Link>
+          )}
+        </div>
+      )}
 
       {/* Versus: the front door for every 1v1 */}
       <Link to="/games/play" search={{ kind: undefined, code: undefined }} onClick={() => sfx("tap")} className="g-versus-card g-rise mt-3 flex items-center gap-3 p-4">
@@ -142,6 +194,34 @@ function GamesHome() {
           <div className="text-right">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] g-dim">New in</p>
             <Countdown />
+          </div>
+        </div>
+        <div className="mb-2.5 g-panel-2 p-3">
+          <div className="g-today-track" aria-hidden>
+            {DAILY_GAMES.map((g) => <i key={g} data-on={today[g] ? "1" : "0"} />)}
+          </div>
+          <div className="mt-2.5 flex items-center gap-2">
+            <p className="min-w-0 flex-1 text-[12px] leading-snug">
+              {doneCount >= DAILY_GAMES.length ? (
+                <span className="font-bold g-good">Swept. All {DAILY_GAMES.length} done in {cfg.label} today.</span>
+              ) : (
+                <>
+                  <Gift className="mr-1 inline h-3.5 w-3.5 g-accent" />
+                  <span className="font-bold">+{GAMES_EARN.daily} BB each</span>
+                  <span className="g-dim"> · finish all {DAILY_GAMES.length} for </span>
+                  <span className="font-bold g-accent">+{GAMES_EARN.sweep}</span>
+                </>
+              )}
+            </p>
+            {nextDaily ? (
+              <Link to="/games/$sport/$game" params={{ sport, game: nextDaily }} search={{ mode: "daily", v: undefined }} onClick={() => sfx("lock")} className="g-btn !min-h-9 shrink-0 !rounded-xl px-3 !text-base">
+                {doneCount === 0 ? "Start" : "Next"} · {nextDaily === "perfect" ? cfg.perfectName : GAME_INFO[nextDaily].short}
+              </Link>
+            ) : (
+              <Link to="/games/play" search={{ kind: undefined, code: undefined }} onClick={() => sfx("tap")} className="g-btn-ghost !min-h-9 shrink-0 px-3 text-[13px]">
+                <Swords className="h-4 w-4" /> Go 1v1
+              </Link>
+            )}
           </div>
         </div>
         <div className="-mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1 desk:mx-0 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] desk:overflow-visible desk:px-0">
