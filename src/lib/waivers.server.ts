@@ -55,14 +55,14 @@ export async function gameLockedUntil(sport: WaiverSport, playerId: string, leag
   const now = new Date();
   const clear = gameLockClearAt(now, day);
   const weekStart = new Date(clear.getTime() - 7 * 86_400_000).toISOString();
-  const { data: games } = await db
-    .from("nfl_games")
-    .select("id")
-    .or(`home_team.eq.${p.nfl_team},away_team.eq.${p.nfl_team}`)
-    .gte("kickoff", weekStart)
-    .lte("kickoff", now.toISOString())
-    .limit(1);
-  return games?.length ? clear.toISOString() : null;
+  const mine = () => db.from("nfl_games").select("id").or(`home_team.eq.${p.nfl_team},away_team.eq.${p.nfl_team}`).gte("kickoff", weekStart);
+  // Started = past its scheduled kickoff, or the live feed says it's on or over (a kickoff time the feed
+  // hadn't updated yet must not leave a game that's being played open for pickups).
+  const [{ data: byClock }, { data: byFeed }] = await Promise.all([
+    mine().lte("kickoff", now.toISOString()).limit(1),
+    mine().in("status", ["in", "post"]).limit(1),
+  ]);
+  return byClock?.length || byFeed?.length ? clear.toISOString() : null;
 }
 
 /**
@@ -76,9 +76,13 @@ export async function nflGameLocks(now = new Date(), day: "tue" | "wed" = "wed")
   const clear = gameLockClearAt(now, day);
   const weekStart = new Date(clear.getTime() - 7 * 86_400_000).toISOString();
   const { canonicalTeamCode } = await import("./nfl-team-codes");
-  const { data } = await db.from("nfl_games").select("home_team, away_team").gte("kickoff", weekStart).lte("kickoff", now.toISOString()).limit(40);
+  // Same rule as gameLockedUntil: past kickoff, or live/final by the feed.
+  const [{ data }, { data: live }] = await Promise.all([
+    db.from("nfl_games").select("home_team, away_team").gte("kickoff", weekStart).lte("kickoff", now.toISOString()).limit(40),
+    db.from("nfl_games").select("home_team, away_team").gte("kickoff", weekStart).in("status", ["in", "post"]).limit(40),
+  ]);
   const teams = new Set<string>();
-  for (const g of data ?? []) for (const t of [g.home_team, g.away_team]) if (t) teams.add(canonicalTeamCode(String(t)) ?? String(t));
+  for (const g of [...(data ?? []), ...(live ?? [])]) for (const t of [g.home_team, g.away_team]) if (t) teams.add(canonicalTeamCode(String(t)) ?? String(t));
   return { teams, until: clear.toISOString() };
 }
 

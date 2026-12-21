@@ -1210,14 +1210,16 @@ export async function tradeProcessAt(leagueId: string, tradeId: string, base: Da
   if (!ids.length) return { at: base, waitingOnGames: false };
   const now = new Date();
   const { season, week } = await currentWeek();
-  const [{ data: games }, { data: players }, { canonicalTeamCode }, { nextFantasyWeekStart }] = await Promise.all([
+  const [{ data: byClock }, { data: byFeed }, { data: players }, { canonicalTeamCode }, { nextFantasyWeekStart }] = await Promise.all([
     db.from("nfl_games").select("home_team, away_team").eq("season", season).eq("week", week).lte("kickoff", now.toISOString()),
+    // A game the feed already shows as on or over counts as played even if its stored kickoff hasn't caught up.
+    db.from("nfl_games").select("home_team, away_team").eq("season", season).eq("week", week).in("status", ["in", "post"]),
     db.from("nfl_players").select("id, nfl_team").in("id", ids),
     import("./nfl-team-codes"),
     import("./waiver-rules"),
   ]);
   const playedTeams = new Set<string>();
-  for (const g of games ?? []) for (const t of [g.home_team, g.away_team]) if (t) playedTeams.add(canonicalTeamCode(String(t)) ?? String(t));
+  for (const g of [...(byClock ?? []), ...(byFeed ?? [])]) for (const t of [g.home_team, g.away_team]) if (t) playedTeams.add(canonicalTeamCode(String(t)) ?? String(t));
   const played = (players ?? []).some((p) => {
     const t = canonicalTeamCode(String(p.nfl_team ?? "")) ?? String(p.nfl_team ?? "");
     return Boolean(t) && playedTeams.has(t);
