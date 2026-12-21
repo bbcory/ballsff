@@ -6,7 +6,7 @@ import { Lightbulb } from "lucide-react";
 import { seasonLabel, type GameSport, SPORT_GAMES } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
 import { makePath, PATH_MAX_POINTS, type Scope } from "@/lib/games/knowledge";
-import { Face, HelpButton, HowToPlay, sfx, useHowTo } from "./kit";
+import { Face, HelpButton, HowToPlay, flash, hitWrong, sfx, sparks, useHowTo } from "./kit";
 import { DoneToday, ModeSwitch, ResultPanel, ScopeSwitch, useRun, useSaved, useScope, useSubmit, type RunMode } from "./run";
 import { GuessBox } from "./guess-box";
 
@@ -141,9 +141,12 @@ export function CareerLine({ index, sport, tier, scope, info, onAgain }: { index
         exclude={new Set(guesses)}
         onGuess={(p) => {
           setGuesses([...guesses, p]);
-          if (p === puzzle.target) sfx("win");
-          else {
-            sfx("buzz");
+          if (p === puzzle.target) {
+            sfx("reveal");
+            flash("gold");
+            sparks(null, "gold", 16);
+          } else {
+            hitWrong();
             setShake(true);
             setTimeout(() => setShake(false), 380);
           }

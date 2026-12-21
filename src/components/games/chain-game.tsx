@@ -7,7 +7,7 @@ import { Timer, Undo2 } from "lucide-react";
 import type { GameSport } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
 import { makeChain, realTeammates, sharedTeam, type Scope } from "@/lib/games/knowledge";
-import { Face, HelpButton, HowToPlay, confetti, sfx, useHowTo } from "./kit";
+import { Face, HelpButton, HowToPlay, confetti, hitRight, hitWrong, useHowTo } from "./kit";
 import { DoneToday, ModeSwitch, ResultPanel, ScopeSwitch, useRun, useSaved, useScope, useSubmit, type RunMode } from "./run";
 import { GuessBox } from "./guess-box";
 
@@ -95,12 +95,12 @@ export function ChainBoard({ index, sport, timed, scope, info, onAgain }: { inde
 
   const add = (p: number) => {
     if (!realTeammates(index, last).has(p)) {
-      sfx("buzz");
+      hitWrong();
       setBad(true);
       setTimeout(() => setBad(false), 400);
       return;
     }
-    sfx("lock");
+    hitRight(chain.length - 1);
     const next = [...chain, p];
     // Close the chain automatically when this player played with the target.
     if (p !== puzzle.to && realTeammates(index, p).has(puzzle.to)) next.push(puzzle.to);

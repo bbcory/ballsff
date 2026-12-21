@@ -6,22 +6,22 @@
  */
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Award, Share2, Trophy } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Award, ChevronRight, Flame, Share2, Trophy } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
-import { beginRun, submitRun } from "@/lib/games.functions";
+import { beginRun, gamesHomeQuery, submitRun } from "@/lib/games.functions";
 import { dailySeed, freshSeed } from "@/lib/games/rng";
 import { scoreSubmission, type Scored, type Submission } from "@/lib/games/verify";
 import type { PackIndex } from "@/lib/games/pack";
 import type { Scope } from "@/lib/games/knowledge";
-import { GAMES_BADGES } from "@/lib/games/rewards";
-import { GAME_INFO, type GameKey, type GameSport } from "@/lib/games/sports";
+import { GAMES_BADGES, GAMES_EARN } from "@/lib/games/rewards";
+import { DAILY_GAMES, GAME_INFO, SPORT_GAMES, type GameKey, type GameSport } from "@/lib/games/sports";
 import { renderShareCard, type ShareCardInput } from "@/lib/games/share-card";
 import { shareImage } from "@/lib/story-card";
 import { ShareButton } from "@/components/chat/share-button";
-import { confetti, sfx } from "./kit";
+import { Roll, confetti, sfx } from "./kit";
 
 export type RunMode = "daily" | "unlimited";
 
@@ -240,17 +240,40 @@ export function ResultPanel({
     }
   }, [win]);
   const total = result?.paid.reduce((n, p) => n + p.amount, 0) ?? 0;
+  // The points land with a coin sound a beat after the headline.
+  const coined = useRef(false);
+  useEffect(() => {
+    if (coined.current || total <= 0) return;
+    coined.current = true;
+    const id = setTimeout(() => sfx("coin"), 450);
+    return () => clearTimeout(id);
+  }, [total]);
+  // A finished Daily leads to the next one: the day's track, what is left, and one button.
+  const home = useQuery({ ...gamesHomeQuery(), enabled: Boolean(user) });
+  const isDaily = !onAgain && DAILY_GAMES.includes(game);
+  const doneMap = home.data?.today[sport] ?? {};
+  const isDone = (g: GameKey) => g === game ? isDaily || Boolean(doneMap[g]) : Boolean(doneMap[g]);
+  const doneCount = DAILY_GAMES.filter(isDone).length;
+  const nextDaily = DAILY_GAMES.find((g) => !isDone(g));
+  const showTrack = Boolean(user) && isDaily && result != null && !result.local;
   return (
     <section className="g-rise space-y-3">
       <div className="g-panel g-sweep overflow-hidden p-5 text-center">
         <p className="text-[11px] font-bold uppercase tracking-[0.25em] g-dim">{title}</p>
         <p className="g-title g-title-xl g-chrome mt-1 g-pop">{headline}</p>
         <p className="mt-1 text-sm g-dim">{sub}</p>
-        {result?.rank && (
-          <p className="mt-3 inline-flex items-center gap-1.5 g-chip">
-            <Trophy className="h-3.5 w-3.5" /> #{result.rank} today
-          </p>
-        )}
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 empty:hidden">
+          {result?.rank && (
+            <span className="inline-flex items-center gap-1.5 g-chip">
+              <Trophy className="h-3.5 w-3.5" /> #{result.rank} today
+            </span>
+          )}
+          {(result?.streak ?? 0) > 1 && (
+            <span className="inline-flex items-center gap-1.5 g-chip">
+              <Flame className="h-3.5 w-3.5 g-flame" /> {result?.streak} day streak
+            </span>
+          )}
+        </div>
       </div>
       {children}
       {result && !result.local && (result.paid.length > 0 || result.newBadges.length > 0) && (
@@ -259,7 +282,7 @@ export function ResultPanel({
             <>
               <div className="flex items-baseline justify-between">
                 <p className="text-[11px] font-bold uppercase tracking-[0.2em] g-dim">BB Points</p>
-                <p className="g-title text-3xl g-accent">+{total}</p>
+                <p className="g-title text-3xl g-accent">+<Roll value={total} ms={1100} /></p>
               </div>
               <ul className="mt-2 space-y-1 text-sm">
                 {result.paid.map((p) => (
@@ -283,6 +306,26 @@ export function ResultPanel({
               })}
             </div>
           )}
+        </div>
+      )}
+      {showTrack && (
+        <div className="g-panel p-4 g-rise" style={{ animationDelay: "160ms" }}>
+          <div className="flex items-baseline justify-between">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] g-dim">Today · {SPORT_GAMES[sport].label}</p>
+            <p className="font-display text-lg tabular-nums">{doneCount}<span className="g-dim"> / {DAILY_GAMES.length}</span></p>
+          </div>
+          <div className="g-today-track mt-2" aria-hidden>
+            {DAILY_GAMES.map((g) => <i key={g} data-on={isDone(g) ? "1" : "0"} data-new={g === game ? "1" : "0"} />)}
+          </div>
+          {nextDaily ? (
+            <Link to="/games/$sport/$game" params={{ sport, game: nextDaily }} search={{ mode: "daily", v: undefined }} onClick={() => sfx("lock")} className="g-btn mt-3 w-full !justify-between px-4">
+              <span className="min-w-0 truncate">Next · {nextDaily === "perfect" ? SPORT_GAMES[sport].perfectName : GAME_INFO[nextDaily].name}</span>
+              <ChevronRight className="h-5 w-5 shrink-0" />
+            </Link>
+          ) : (
+            <p className="mt-3 text-center text-sm font-bold g-good">Swept. Every daily done today.</p>
+          )}
+          {nextDaily && <p className="mt-2 text-center text-[11px] g-dim">{DAILY_GAMES.length - doneCount} to go · finish all {DAILY_GAMES.length} for +{GAMES_EARN.sweep} BB Points</p>}
         </div>
       )}
       {result?.local && (
@@ -329,7 +372,7 @@ export function ResultPanel({
             {againLabel}
           </button>
         ) : (
-          <Link to="/games" className="g-btn !min-h-[2.6rem] !text-lg">
+          <Link to="/games" className={showTrack && nextDaily ? "g-btn-ghost" : "g-btn !min-h-[2.6rem] !text-lg"}>
             Games home
           </Link>
         )}

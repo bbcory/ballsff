@@ -6,7 +6,7 @@ import { useNavigate } from "@tanstack/react-router";
 import type { GameSport } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
 import { entryLabel, makeMatch, statPacks, type Scope } from "@/lib/games/knowledge";
-import { Face, HelpButton, HowToPlay, sfx, useHowTo } from "./kit";
+import { Face, HelpButton, HowToPlay, flash, floater, sfx, useHowTo } from "./kit";
 import { DoneToday, ModeSwitch, ResultPanel, ScopeSwitch, useRun, useSaved, useScope, useSubmit, type RunMode } from "./run";
 
 interface Saved {
@@ -89,7 +89,9 @@ export function MatchStage({ index, sport, scope, info, onAgain }: { index: Pack
   const check = () => {
     const attempt = [...saved.placed];
     const ok = attempt.filter((e, slot) => truth[slot] === e).length;
-    sfx(ok === 6 ? "win" : "stamp");
+    sfx(ok === 6 ? "reveal" : "stamp");
+    if (ok === 6) flash("gold");
+    else floater(`${ok} of 6 right`, null, ok >= 4 ? "good" : "gold");
     setSaved((s) => ({ placed: s.placed.map((e, slot) => (truth[slot] === e ? e : -1)), tries: [...s.tries, attempt] }));
   };
 

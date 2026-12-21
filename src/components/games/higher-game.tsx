@@ -1,5 +1,5 @@
 /** Higher or Lower: a face-off. One miss ends the run. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { SPORT_GAMES } from "@/lib/games/sports";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Flame } from "lucide-react";
@@ -7,7 +7,7 @@ import { ArrowDown, ArrowUp, Flame } from "lucide-react";
 import type { GameSport } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
 import { dailyHigherStat, entryLabel, higherSequence, statPacks, type Scope } from "@/lib/games/knowledge";
-import { Face, HelpButton, HowToPlay, Roll, sfx, useHowTo } from "./kit";
+import { Face, HelpButton, HowToPlay, Roll, floater, hitRight, hitWrong, useHowTo } from "./kit";
 import { DoneToday, ModeSwitch, ResultPanel, ScopeSwitch, useRun, useSaved, useScope, useSubmit, type RunMode } from "./run";
 
 type Call = "higher" | "lower";
@@ -115,7 +115,12 @@ export function FaceOff({ index, sport, stat, scope, info, onAgain }: { index: P
     if (reveal) return;
     const truth: Call = b.value > a.value ? "higher" : "lower";
     const right = c === truth;
-    sfx(right ? "lock" : "buzz");
+    if (right) {
+      hitRight(streak + 1);
+      // Within 3%: that one was a coin flip, and it should feel like one.
+      const gap = Math.abs(b.value - a.value) / Math.max(1e-9, Math.max(Math.abs(a.value), Math.abs(b.value)));
+      if (gap < 0.03) setTimeout(() => floater("Close one", null, "good"), 260);
+    } else hitWrong();
     setCalls([...calls, c]);
     setReveal({ right });
     setTimeout(() => setReveal(null), right ? 1100 : 1600);
@@ -132,18 +137,21 @@ export function FaceOff({ index, sport, stat, scope, info, onAgain }: { index: P
     </div>
   );
   return (
-    <div className="space-y-3">
+    <div className="flex min-h-[calc(100dvh-17rem)] flex-col gap-3">
       <div className="flex items-center justify-center gap-2">
         <Flame className={`h-7 w-7 ${flameTone(streak)} ${streak > 0 ? "g-flame" : ""}`} />
         <span className="g-title text-5xl">{streak}</span>
       </div>
       <p className="text-center text-[12px] font-extrabold uppercase tracking-[0.2em] g-accent">{pack.label}</p>
-      <div className={`g-panel flex min-h-[19rem] overflow-hidden !p-0 ${reveal ? (reveal.right ? "ring-4 ring-[color:var(--g-good)]" : "ring-4 ring-[color:var(--g-bad)] g-shake") : ""}`}>
+      <div
+        className={`g-panel flex min-h-[19rem] flex-1 overflow-hidden !p-0 ${reveal ? (reveal.right ? "ring-4 ring-[color:var(--g-good)]" : "ring-4 ring-[color:var(--g-bad)] g-shake") : streak >= 5 ? "g-heat" : ""}`}
+        style={streak >= 5 && !reveal ? ({ "--heat": streak >= 25 ? "var(--g-good)" : streak >= 10 ? "var(--g-near)" : "color-mix(in oklch, var(--ga) 70%, transparent)" } as CSSProperties) : undefined}
+      >
         <Side e={a} hidden={false} tone="a" />
         <div className="w-px bg-[color:var(--g-line)]" />
         <Side e={b} hidden={!reveal} tone="b" />
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="g-dock grid grid-cols-2 gap-2">
         <button type="button" className="g-btn" disabled={Boolean(reveal)} onClick={() => choose("higher")}>
           <ArrowUp className="h-5 w-5" /> Higher
         </button>

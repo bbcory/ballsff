@@ -10,7 +10,7 @@ import { getGridRarity } from "@/lib/games.functions";
 import type { GameSport } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
 import { careerFacts, estimatedRarity, makeGrid, type GridClue, type Scope } from "@/lib/games/knowledge";
-import { Face, HelpButton, HowToPlay, confetti, sfx, useHowTo } from "./kit";
+import { Face, HelpButton, HowToPlay, confetti, hitRight, hitWrong, sfx, useHowTo } from "./kit";
 import { DoneToday, ModeSwitch, ResultPanel, ScopeSwitch, useRun, useSaved, useScope, useSubmit, type RunMode } from "./run";
 import { GuessBox } from "./guess-box";
 
@@ -162,10 +162,10 @@ export function GridBoard({ index, sport, mode, scope, info, onAgain }: { index:
               const ok = (puzzle.answers[Math.floor(open / 3)]?.[open % 3] ?? []).includes(p);
               setPicks((prev) => [...prev, { cell: open, p }]);
               if (ok) {
-                sfx("lock");
+                hitRight(0);
                 setOpen(null);
               } else {
-                sfx("buzz");
+                hitWrong();
                 setMiss(open);
                 setTimeout(() => setMiss(null), 400);
               }

@@ -7,7 +7,7 @@ import { ArrowDown, ArrowUp, Lightbulb } from "lucide-react";
 import type { GameSport } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
 import { MYSTERY_GUESSES, mysteryHints, mysteryTarget, mysteryTiles, type MysteryPool } from "@/lib/games/knowledge";
-import { Face, HelpButton, HowToPlay, sfx, useHowTo } from "./kit";
+import { Face, HelpButton, HowToPlay, flash, floater, sfx, sparks, useHowTo } from "./kit";
 import { DoneToday, ModeSwitch, ResultPanel, useRun, useSaved, useSubmit, type RunMode } from "./run";
 import { GuessBox } from "./guess-box";
 
@@ -127,9 +127,15 @@ export function MysteryCase({ index, sport, pool, info, onAgain }: { index: Pack
         onGuess={(p) => {
           const next = [...guesses, p];
           setGuesses(next);
-          if (p === target) sfx("win");
-          else {
+          if (p === target) {
+            sfx("reveal");
+            flash("gold");
+            sparks(null, "gold", 16);
+          } else {
             sfx("stamp");
+            const tiles = mysteryTiles(index, p, target);
+            const hits = tiles.filter((t) => t.state === "hit").length;
+            if (hits >= Math.ceil(tiles.length / 2)) setTimeout(() => floater(hits === tiles.length - 1 ? "So close" : `${hits} of ${tiles.length} match`, null, "good"), 420);
             setShake(true);
             setTimeout(() => setShake(false), 380);
           }
