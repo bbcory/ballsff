@@ -11,7 +11,8 @@ export function setCardSound(on: boolean) {
     try {
       const Ctor = (window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext) as typeof AudioContext | undefined;
       if (!ctx && Ctor) ctx = new Ctor();
-      void ctx?.resume();
+      // The phone can refuse to start audio ("Failed to start the audio device"): stay quiet, don't throw.
+      if (ctx) void Promise.resolve(ctx.resume()).catch(() => undefined);
     } catch { ctx = null; }
   }
 }

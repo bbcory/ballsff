@@ -58,6 +58,9 @@ export function sfx(kind: Sfx, step = 0) {
     if (!AC) return;
     ctx ??= new AC();
     const c = ctx;
+    // A context first made outside a tap (a sound fired from a timer) starts suspended on iPhones and would
+    // stay silent: wake it on every sound, which works as soon as one comes from a tap. A refusal is fine.
+    if (c.state === "suspended") void Promise.resolve(c.resume()).catch(() => undefined);
     const t0 = c.currentTime;
     const tone = (freq: number, start: number, dur: number, type: OscillatorType = "square", vol = 0.06, slide?: number) => {
       const o = c.createOscillator();

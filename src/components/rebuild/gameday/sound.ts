@@ -19,7 +19,8 @@ export function unlockGameSound() {
   try {
     const Ctor = (window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext) as typeof AudioContext | undefined;
     if (!ctx && Ctor) ctx = new Ctor();
-    if (ctx && ctx.state !== "running") void ctx.resume();
+    // The phone can refuse to start audio: stay quiet rather than leave an unhandled error.
+    if (ctx && ctx.state !== "running") void Promise.resolve(ctx.resume()).catch(() => undefined);
   } catch {
     ctx = null;
   }
