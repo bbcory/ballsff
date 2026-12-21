@@ -198,9 +198,9 @@ export async function sharedCopy<T>(spec: CopySpec<T>): Promise<T & { refreshing
   const tb = Date.now();
   const job = rebuildCopy(spec, { fromRead: true, want: state.version });
   // A saved copy from before the league changed (or an old one): never make the person wait on the
-  // rebuild (Dec 18, 2026: these waits ran 30-110 s during games). Give the build a short head start;
-  // if it isn't done, answer with the saved copy marked refreshing, keep building after the reply,
-  // and the screen re-asks every second or so until the new one lands (the league signal also pushes it).
+  // rebuild (Dec 18, 2026: these waits ran 30-110 s during games). Answer with the saved copy marked
+  // refreshing and keep building after the reply; the league signal pushes the new one to open screens,
+  // and they re-ask every 3 s as a backup (engine-queries copyPoll).
   if (state.copy && state.copy.data != null) {
     const kept = runInBackground(() => job);
     // Dec 21, 2026: the 2 s head start almost never paid off. From Dec 18 to 21, 661 reads waited it out and 7
