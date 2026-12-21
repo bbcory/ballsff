@@ -111,7 +111,7 @@ function Versus() {
 const SCREENS = [
   { kicker: "New in Games", title: "Rebuild", body: "Take over a real NFL team. Run the front office, then play the games yourself.", art: "field" },
   { kicker: "Jump In", title: "You play the snaps", body: "Call the play. Pull back to throw, steer the runner. On defense, take a player and go make the stop.", art: "cards" },
-  { kicker: "Franchise", title: "Build it your way", body: "Real rosters and real results up to today. Three saves, kept on your phone, season after season.", art: "office" },
+  { kicker: "Franchise", title: "Build it your way", body: "Real rosters, real ratings and this season's real results. Three saves, kept on your phone, season after season.", art: "office" },
   { kicker: "Online 1v1", title: "Head to head", body: "Both phones at once, three drives each. Play ranked or send a friend your code.", art: "vs" },
 ] as const;
 

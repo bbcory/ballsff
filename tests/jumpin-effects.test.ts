@@ -5,16 +5,17 @@
  * at the controls, drawing every step onto a stand-in canvas.
  */
 import { describe, expect, it } from "vitest";
-import pack from "../public/rebuild-data/nfl.v7.json";
+import { readFileSync } from "node:fs";
 import { drawFrame, Fx, kitFor, type View } from "@/components/rebuild/gameday/draw";
 import { makeRng } from "@/lib/games/rng";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
-import type { RebuildPack } from "@/lib/rebuild/pack";
+import { rebuildPackUrl, type RebuildPack } from "@/lib/rebuild/pack";
 import { ALL_PLAYS, DEF_LOOKS } from "@/lib/rebuild/play/design";
 import { botStep, PlaySim } from "@/lib/rebuild/play/sim";
 import { newSave, rosterOf } from "@/lib/rebuild/season";
 
-const save = newSave(pack as unknown as RebuildPack, 6, 0, 3);
+const pack = JSON.parse(readFileSync(`public${rebuildPackUrl()}`, "utf8")) as RebuildPack;
+const save = newSave(pack, 6, 0, 3);
 const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 
 /** A canvas context that accepts anything: every method is a no-op, gradients included. */

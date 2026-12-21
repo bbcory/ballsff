@@ -237,7 +237,7 @@ export function PlayChoices({ save, onCall, busy }: { save: RebuildSave; onCall:
         <span className="flex items-center gap-1.5">
           <Play className="h-4 w-4" /> Jump In
         </span>
-        <span className="text-[11px] font-normal opacity-85">{prefs.sides === "offense" ? "Play your offense" : prefs.sides === "defense" ? "Play your defense" : "Play your offense and key defensive downs"} (testing)</span>
+        <span className="text-[11px] font-normal opacity-85">{prefs.sides === "offense" ? "Play your offense" : prefs.sides === "defense" ? "Play your defense" : "Play your offense and key defensive downs"}</span>
       </button>
       <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Call your game</div>
       <div className="grid grid-cols-2 gap-2">

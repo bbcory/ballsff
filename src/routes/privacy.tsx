@@ -78,9 +78,11 @@ function PrivacyPage() {
           points paid), your Games streak, badges and 1v1 duels. Your display name and scores show
           on Games leaderboards to everyone, your friends or your league, and to the player you
           duel. Daily Grid answers are counted (without your name) to show how rare each answer is.
-          In a head-to-head football match (Jump In online, in testing) we keep who played, the teams
+          In a head-to-head football match (Rebuild, Jump In online) we keep who played, the teams
           picked, the final score and ladder points. What you do during a play goes to the other
           player's phone through our realtime service to run the match and isn't saved.
+          Rebuild franchise saves, exhibition games and the practice field stay on your device and
+          are not sent to us.
         </li>
         <li>
           <strong>Stubs</strong> — the games, races and events you log as attended, with the venue

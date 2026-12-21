@@ -5,7 +5,7 @@
  * online head to head, the practice field, or a franchise save. Online and
  * practice need no save.
  */
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -20,13 +20,13 @@ import { HowToPlay } from "@/components/rebuild/gameday/how-to-play";
 import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpSettings, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { TeamGrid } from "@/components/rebuild/gameday/team-grid";
-import { TeamMark } from "@/components/rebuild/kit";
+import { TeamMark, recordText } from "@/components/rebuild/kit";
 import { useAuth } from "@/lib/auth";
 import { jumpLobby } from "@/lib/jump-online.functions";
 import { rebuildPublicQuery } from "@/lib/rebuild-flag";
 import { setRebuildPublic } from "@/lib/rebuild-flag.functions";
 import type { RebuildPack } from "@/lib/rebuild/pack";
-import { newSave, teamOverall } from "@/lib/rebuild/season";
+import { newSave, rosterOf, standings, teamOverall } from "@/lib/rebuild/season";
 
 const DEF_CHOICES: [role: string, label: string, note: string][] = [
   ["S1", "Safety", "Sit deep, read the throw, go make the play on the ball."],
@@ -58,6 +58,17 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
   // The practice field with no franchise behind it: your team as it is in the league today.
   const field = useMemo(() => (practice && pack && prefs.team != null ? newSave(pack, prefs.team, 0, 7) : null), [practice, pack, prefs.team]);
   const mine = base && prefs.team != null ? base.teams[prefs.team] : undefined;
+  // The front of the card: the team's real record so far, how it rates, and its three best players.
+  const card = useMemo(() => {
+    if (!base || prefs.team == null) return null;
+    const t = prefs.team;
+    const st = standings(base)[t];
+    const stars = rosterOf(base, t)
+      .slice()
+      .sort((x, y) => y.ovr - x.ovr)
+      .slice(0, 3);
+    return { ovr: teamOverall(base, t), rec: st ? recordText(st.w, st.l, st.ties) : "", stars };
+  }, [base, prefs.team]);
   const d = lobby.data;
 
   const run = (what: Exclude<After, null>) => {
@@ -85,30 +96,51 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
   const label = "text-[10px] font-bold uppercase tracking-widest text-muted-foreground";
   return (
     <>
-      {/* Your setup: once, and every mode uses it. */}
-      <section className="rounded-2xl border border-border bg-surface p-3">
-        <div className="flex items-center gap-3">
+      {/* Your setup: once, and every mode uses it. Your team's colors, its record and its three best players. */}
+      <section className="rb-door relative overflow-hidden rounded-2xl border border-border bg-surface p-3" style={mine ? ({ "--tc": mine.c, "--tc2": mine.c2 } as CSSProperties) : undefined}>
+        {mine && (
+          <>
+            <span className="rb-door-paint" aria-hidden />
+            <span className="rb-door-word" aria-hidden>
+              {mine.ab}
+            </span>
+          </>
+        )}
+        <div className="relative flex items-center gap-3">
           <button type="button" onClick={() => (setAfter(null), setSheet("team"))} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-            {mine ? <TeamMark team={mine} size={46} /> : <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl border border-dashed border-border text-muted-foreground"><Users className="h-5 w-5" /></span>}
+            {mine ? <TeamMark team={mine} size={56} /> : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-dashed border-border text-muted-foreground"><Users className="h-5 w-5" /></span>}
             <span className="min-w-0">
-              <span className={`block ${label}`}>Your team</span>
-              <span className="block truncate font-display text-xl leading-tight">{mine ? mine.n : "Pick your team"}</span>
-              <span className="block text-xs text-muted-foreground">{mine && base && prefs.team != null ? `${teamOverall(base, prefs.team).ovr} overall · tap to change` : "Used online and on the practice field"}</span>
+              <span className={`block ${label}`}>Your team · tap to change</span>
+              <span className="block truncate font-display text-2xl uppercase leading-none">{mine ? mine.n : "Pick your team"}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{mine && card ? `${card.rec} · ${card.ovr.ovr} overall · Off ${card.ovr.off} · Def ${card.ovr.def}` : "Used online and against the computer"}</span>
             </span>
           </button>
           <button type="button" aria-label="Controls" onClick={() => setSheet("controls")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-2">
             <Settings2 className="h-5 w-5" />
           </button>
         </div>
-        <div className={`mt-3 ${label}`}>On defense you play</div>
-        <div className="mt-1 grid grid-cols-4 gap-1.5">
+        {card && card.stars.length > 0 && (
+          <div className="relative mt-3 grid grid-cols-3 gap-1.5">
+            {card.stars.map((p) => (
+              <div key={p.id} className="min-w-0 rounded-xl border border-border bg-background/70 px-2 py-1.5">
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{p.p}</span>
+                  <span className="font-display text-lg leading-none tabular-nums text-primary">{p.ovr}</span>
+                </div>
+                <div className="truncate text-xs font-semibold">{p.n.split(" ").slice(1).join(" ") || p.n}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className={`relative mt-3 ${label}`}>On defense you play</div>
+        <div className="relative mt-1 grid grid-cols-4 gap-1.5">
           {DEF_CHOICES.map(([role, name]) => (
             <button key={role} type="button" onClick={() => setPrefs({ defRole: role })} className={`h-9 rounded-lg text-xs font-semibold ${prefs.defRole === role ? "bg-primary text-primary-foreground" : "border border-border bg-surface-2"}`}>
               {name}
             </button>
           ))}
         </div>
-        <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">
+        <p className="relative mt-1.5 text-[11px] leading-4 text-muted-foreground">
           {def?.[2]} You can still switch player any down. Controls: {TAP_WORD[prefs.tap]}, sound {prefs.sound ? "on" : "off"}, vibration {prefs.buzz ? "on" : "off"}.
         </p>
       </section>
