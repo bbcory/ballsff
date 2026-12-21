@@ -26,6 +26,8 @@ export const SOURCE_LABEL: Record<AccuracySource, string> = {
 /** Below this a projection is noise — everyone is right about a 1-point bench guy. */
 const STARTABLE_FLOOR = 5;
 const HIT_WINDOW = 3;
+/** Regular season and playoffs. */
+const MAX_WEEK = 22;
 
 export interface AccuracyRow {
   season: number;
@@ -211,24 +213,17 @@ function score(
 /** Weeks that already have both our projections and real results. */
 async function gradableWeeks(season: number): Promise<number[]> {
   const db = await admin();
-  // The data API caps a response at 1,000 rows even when a larger limit is
-  // requested. A projection week has more than 3,000 rows, so an unpaged read
-  // only ever saw Week 1 and silently skipped every later week.
-  const [ours, played] = await Promise.all([
-    pagedRows<{ week: number }>((from, to) =>
-      db.from("player_projections_app").select("week").eq("season", season).range(from, to),
-    ),
-    pagedRows<{ week: number }>((from, to) =>
-      db.from("player_stats").select("week").eq("season", season).range(from, to),
-    ),
-  ]);
-  const havePlayed = new Set(played.map((r) => Number(r.week)));
-  const weeks = new Set<number>();
-  for (const r of ours) {
-    const w = Number(r.week);
-    if (havePlayed.has(w)) weeks.add(w);
-  }
-  return [...weeks].sort((a, b) => a - b);
+  // Which weeks have both our projections and real stats. Asked week by week (one row each) rather than by
+  // reading every row: a projection week is ~3,300 rows, and the 20-page reader stopped at 20,000, so from
+  // Week 7 on no week was ever graded (found Dec 21, 2026: accuracy and the version-2 comparison had stood
+  // still at Week 7 since October).
+  const has = async (table: "player_projections_app" | "player_stats", week: number) => {
+    const { data } = await db.from(table).select("week").eq("season", season).eq("week", week).limit(1);
+    return (data ?? []).length > 0;
+  };
+  const candidates = Array.from({ length: MAX_WEEK }, (_, i) => i + 1);
+  const ok = await Promise.all(candidates.map(async (w) => (await has("player_projections_app", w)) && (await has("player_stats", w))));
+  return candidates.filter((_, i) => ok[i]);
 }
 
 /**
