@@ -21,11 +21,15 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
           const { sweepTradeExpiry } = await import("@/lib/trade-alerts.server");
 
           const state = await currentWeek();
-          const [stats, projections, nextProjections, lineups, tradesExpiring] = await Promise.all([
+          const [stats, projections, nextProjections, nextGames, lineups, tradesExpiring] = await Promise.all([
             syncWeekStats(state.season, state.week).catch(() => null),
             syncWeekProjections(state.season, state.week).catch(() => null),
             // Next week too: it was pulled once and never again, so news (a new starter) never reached it.
             state.week < 18 ? syncWeekProjections(state.season, state.week + 1).catch(() => null) : Promise.resolve(null),
+            // Next week's kickoff times, at most hourly. Only the current week was ever refreshed, so times the NFL set
+            // later stayed as the feed's placeholder until the Tuesday rollover (Dec 21, 2026: four Week 16 games,
+            // two of them Saturday, read "Sun 12:00 AM" all week). Kickoffs are what lineups lock on.
+            state.week < 18 ? import("@/lib/nfl-live.server").then((m) => m.syncGames(state.season, state.week + 1, 60 * 60_000)).catch(() => null) : Promise.resolve(null),
             // Auto-sub first (auto-sub.server), so a lineup it fixed doesn't also get a "fix your lineup" alert.
             import("@/lib/auto-sub.server").then((m) => m.runAutoSubs()).catch(() => null).then(() => sweepLineupAlerts()).catch(() => null),
             sweepTradeExpiry().catch(() => null),
@@ -76,7 +80,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
           // Card Pay morning alert: once a day from 7 AM Eastern (does nothing before then or once sent).
           const { sendCardPayDigest } = await import("@/lib/cards.server");
           const cardPay = await sendCardPayDigest().catch(() => null);
-          return { season: state.season, week: state.week, stats, projections, nextProjections, lineups, tradesExpiring, publicLab, cardPay, playoff, triviaSets, projectionMoves, lookAhead };
+          return { season: state.season, week: state.week, stats, projections, nextProjections, nextGames, lineups, tradesExpiring, publicLab, cardPay, playoff, triviaSets, projectionMoves, lookAhead };
         });
 
         if (outcome.skipped) {
