@@ -124,7 +124,7 @@ export function Hub({
           {!next && !eliminated && <p className="text-sm text-muted-foreground">Bye week. The rest of the league plays.</p>}
           <PlayChoices save={save} busy={!!busy} onCall={openCall} />
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <SimButton icon={Play} label={busy === "week" ? "Simming…" : "Sim this week"} primary disabled={!!busy} onClick={() =>
+            <SimButton icon={Play} label={busy === "week" ? "Simming…" : inPlayoffs ? "Sim this round" : "Sim this week"} primary disabled={!!busy} onClick={() =>
                 work("week", (s) => {
                   // Your game this week, so its result can be shown once the week is simmed.
                   const mineNow = s.schedule.find((x) => x.week === s.week && (x.h === s.team || x.a === s.team) && !isPlayed(x));
@@ -139,10 +139,9 @@ export function Hub({
               } />
             {save.week < 18 ? (
               <SimButton icon={SkipForward} label={busy === "deadline" ? "Simming…" : "Sim to Week 18"} disabled={!!busy} onClick={() => simTo(18, "deadline")} />
-            ) : (
-              <SimButton icon={SkipForward} label={busy === "playoffs" ? "Simming…" : "Sim a round"} disabled={!!busy} onClick={() => work("playoffs", (s) => void simWeek(s))} />
-            )}
-            <SimButton icon={FastForward} label={busy === "season" ? "Simming…" : "Sim to the Super Bowl"} disabled={!!busy} onClick={() => simTo(SEASON_OVER, "season")} className="col-span-2" />
+            ) : null}
+            {/* From week 18 on, "this week" already is one step: the second button would only repeat it. */}
+            <SimButton icon={FastForward} label={busy === "season" ? "Simming…" : "Sim to the Super Bowl"} disabled={!!busy} onClick={() => simTo(SEASON_OVER, "season")} className={save.week < 18 ? "col-span-2" : ""} />
           </div>
           {last && (
             <button type="button" onClick={() => openGame(last.id)} className="mt-3 flex w-full items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-left text-sm active:opacity-80">
