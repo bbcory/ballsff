@@ -1,4 +1,5 @@
 import { pagedQuery } from "@/lib/paged-read";
+import { liveStreak } from "./games/rewards";
 import { createServerFn } from "@tanstack/react-start";
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
@@ -22,6 +23,8 @@ export interface GamesHome {
   levelName: string;
   progress: number;
   streak: number;
+  /** The streak is alive but today's daily hasn't been played: it ends at midnight Eastern. */
+  streakAtRisk: boolean;
   bestStreak: number;
   badges: string[];
   perfect: Record<string, string>;
@@ -59,7 +62,10 @@ export const getGamesHome = createServerFn({ method: "GET" })
       level: lvl?.level ?? 1,
       levelName: lvl ? levelTier(lvl.level) : "Rookie",
       progress: lvl?.progress ?? 0,
-      streak: progress.streak ?? 0,
+      ...(() => {
+        const live = liveStreak(progress.last_day ?? null, day, progress.streak ?? 0);
+        return { streak: live.streak, streakAtRisk: live.atRisk };
+      })(),
       bestStreak: progress.best_streak ?? 0,
       badges: progress.badges ?? [],
       perfect: progress.perfect ?? {},

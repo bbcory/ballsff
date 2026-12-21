@@ -14,7 +14,7 @@ import { careerFacts, checkChain, higherSequence, makeChain, makeGrid, makeMatch
 import { fitsSlot, overall, ratingCache } from "./ratings";
 import { statLine } from "../../components/games/stat-lines";
 import { scoreSubmission } from "./verify";
-import { nextStreak, streakPayouts } from "./rewards";
+import { liveStreak, nextStreak, streakPayouts } from "./rewards";
 import { SPORT_GAMES, playoffCut, playoffName, type GameSport } from "./sports";
 import { buildGamesPost, gamesPostPlan } from "../games-posts";
 import { xPostText } from "../content-plan";
@@ -456,5 +456,16 @@ describe("games seasons in progress", () => {
     expect(ix.mvpKeys.has(`2025-${judge}`)).toBe(true);
     const dodgers2024 = ix.pack.ts.find((t) => t.s === 2024 && t.po === 4);
     expect(dodgers2024?.n).toBe("Los Angeles Dodgers");
+  });
+});
+
+describe("the streak shown on the Games home (Dec 21, 2026)", () => {
+  it("counts only if the last daily was today or yesterday, and warns when today's is still to play", () => {
+    expect(liveStreak("2026-12-21", "2026-12-21", 5)).toEqual({ streak: 5, atRisk: false });
+    expect(liveStreak("2026-12-20", "2026-12-21", 5)).toEqual({ streak: 5, atRisk: true });
+    expect(liveStreak("2026-12-18", "2026-12-21", 5)).toEqual({ streak: 0, atRisk: false });
+    expect(liveStreak(null, "2026-12-21", 3)).toEqual({ streak: 0, atRisk: false });
+    // Across a month and a year end.
+    expect(liveStreak("2026-12-31", "2027-01-01", 9)).toEqual({ streak: 9, atRisk: true });
   });
 });

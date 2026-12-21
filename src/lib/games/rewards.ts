@@ -107,6 +107,18 @@ export function nextStreak(lastDay: string | null, today: string, streak: number
   return days === 1 ? streak + 1 : 1;
 }
 
+/**
+ * The streak as it stands today, for showing. The stored number only changes when a daily is
+ * played, so a streak that was broken days ago still sits in the row: it counts only if the last
+ * daily was today or yesterday. `atRisk`: alive, but today's daily hasn't been played yet.
+ */
+export function liveStreak(lastDay: string | null, today: string, streak: number): { streak: number; atRisk: boolean } {
+  if (!lastDay || streak <= 0) return { streak: 0, atRisk: false };
+  if (lastDay === today) return { streak, atRisk: false };
+  const days = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${lastDay}T12:00:00Z`)) / 86_400_000);
+  return days === 1 ? { streak, atRisk: true } : { streak: 0, atRisk: false };
+}
+
 /** Streak milestones paid when reached (7 and every 30). */
 export function streakPayouts(prev: number, next: number): Array<{ ref: string; amount: number; id: string }> {
   const out: Array<{ ref: string; amount: number; id: string }> = [];

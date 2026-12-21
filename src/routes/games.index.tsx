@@ -148,10 +148,20 @@ function GamesHome() {
       {user && (lastPlayed || (home.data?.streak ?? 0) > 0) && (
         <div className="mt-3 flex gap-2">
           {(home.data?.streak ?? 0) > 0 && (
-            <span className="flex shrink-0 items-center gap-1.5 g-panel-2 px-3 py-2">
-              <Flame className="h-4 w-4 g-accent g-flame" />
+            <span className={`flex shrink-0 items-center gap-1.5 g-panel-2 px-3 py-2 ${home.data?.streakAtRisk ? "ring-1 ring-[color:var(--g-near)]" : ""}`}>
+              <Flame className={`h-4 w-4 g-flame ${home.data?.streakAtRisk ? "text-[color:var(--g-near)]" : "g-accent"}`} />
               <span className="font-display text-lg leading-none tabular-nums">{home.data?.streak}</span>
-              <span className="text-[10px] font-bold uppercase tracking-wider g-dim">day streak</span>
+              <span className="text-[10px] font-bold uppercase leading-tight tracking-wider g-dim">
+                {home.data?.streakAtRisk ? (
+                  <>
+                    day streak
+                    <br />
+                    <span className="text-[color:var(--g-near)]">play a daily today</span>
+                  </>
+                ) : (
+                  "day streak"
+                )}
+              </span>
             </span>
           )}
           {lastPlayed && (
