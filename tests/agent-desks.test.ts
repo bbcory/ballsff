@@ -217,3 +217,15 @@ describe("third batch desks", () => {
     expect(r.packs![0]!.text).toContain("Next man up: Zach Charbonnet");
   });
 });
+
+describe("kickoff warm-up on the NFL's off days (Dec 21, 2026)", () => {
+  const at = (iso: string) => Date.parse(iso);
+  const old = "2026-11-01T00:00:00Z";
+  it("runs before the Christmas, Saturday and Thanksgiving daytime games, not on an ordinary Friday", () => {
+    expect(deskDue("gameday", old, at("2026-12-25T16:30:00Z"))).toBe(true); // Christmas 11:30 AM ET
+    expect(deskDue("gameday", old, at("2026-12-26T16:30:00Z"))).toBe(true); // Saturday Dec 26 11:30 AM ET
+    expect(deskDue("gameday", old, at("2026-11-26T16:30:00Z"))).toBe(true); // Thanksgiving 11:30 AM ET
+    expect(deskDue("gameday", old, at("2026-12-04T16:30:00Z"))).toBe(false); // an ordinary Friday
+    expect(deskDue("gameday", old, at("2026-12-20T16:30:00Z"))).toBe(true); // Sunday as before
+  });
+});

@@ -4,6 +4,7 @@
  * snapshot (at most one every few minutes per matchup) so the win bar can show
  * a timeline of how the projection swung.
  */
+import { nflBusyWindow } from "./busy-window";
 import { winChance, type WinSide } from "./win-probability";
 
 async function admin() {
@@ -19,23 +20,10 @@ const MIN_GAP_MS = 4 * 60_000;
  * shows up as a real move instead of a straight line between hours.
  */
 export function captureGapMs(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    weekday: "short",
-    hour: "numeric",
-    hour12: false,
-  }).formatToParts(now);
-  const day = parts.find((p) => p.type === "weekday")?.value ?? "";
-  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? "0") % 24;
-
-  const live =
-    (day === "Thu" && hour >= 20) ||
-    (day === "Fri" && hour < 1) ||
-    (day === "Sun" && hour >= 13) ||
-    (day === "Mon" && (hour < 1 || hour >= 20)) ||
-    (day === "Tue" && hour < 1);
-
-  return live ? 9 * 60_000 : 55 * 60_000;
+  // Football is on whenever the busy window says so: that covers Christmas, Thanksgiving and the late-season
+  // Saturday games too (Dec 21, 2026: it only knew Thu/Sun/Mon, so a fantasy semifinal decided on Christmas
+  // Day drew a straight line through it).
+  return nflBusyWindow(now.getTime()) ? 9 * 60_000 : 55 * 60_000;
 }
 
 interface BoardSide extends WinSide {

@@ -37,6 +37,11 @@ export function gameDayStart({ dow, month, day }: EtDay): number | null {
   return null;
 }
 
+/** The Eastern hour NFL games start on the day `now` falls on (Eastern), or null when there are none. */
+export function gameDayStartAt(now: number = Date.now()): number | null {
+  return gameDayStart(etParts(now));
+}
+
 export function nflBusyWindow(now: number = Date.now()): boolean {
   const t = etParts(now);
   const start = gameDayStart(t);

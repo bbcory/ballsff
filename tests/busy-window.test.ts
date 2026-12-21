@@ -43,3 +43,13 @@ describe("notification links that name their league", () => {
     expect(inLeague("/playoffs", null)).toBe("/playoffs");
   });
 });
+
+import { captureGapMs } from "../src/lib/win-history.server";
+describe("win-probability chart readings", () => {
+  it("are taken every few minutes during any NFL game window, Christmas included", () => {
+    expect(captureGapMs(new Date("2026-12-25T21:00:00Z"))).toBeLessThan(10 * 60_000); // Christmas 4:00 PM ET
+    expect(captureGapMs(new Date("2026-12-26T22:00:00Z"))).toBeLessThan(10 * 60_000); // Saturday 5:00 PM ET
+    expect(captureGapMs(new Date("2026-12-27T19:00:00Z"))).toBeLessThan(10 * 60_000); // Sunday 2:00 PM ET
+    expect(captureGapMs(new Date("2026-12-23T19:00:00Z"))).toBeGreaterThan(50 * 60_000); // Wednesday afternoon
+  });
+});

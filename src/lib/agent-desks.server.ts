@@ -3,6 +3,7 @@
  * result and saves it as site_settings agent_report:<agent>; a failure throws so the step that called it
  * records the error. Nothing here sends, posts, trades or calls a paid API.
  */
+import { gameDayStartAt } from "./busy-window";
 import type { AgentReport } from "./agent-hq";
 
 const HOUR = 3_600_000;
@@ -578,7 +579,11 @@ export function deskDue(every: Desk["every"], lastAt: string | null, now: number
   if (every === "night") return now - last > 20 * HOUR && hour >= 3 && hour < 10;
   // Before kickoff: Sunday 11 AM–12:55 PM, Thursday and Monday 7–8:10 PM Eastern, once per window.
   if (every === "gameday") {
-    const win = (day === 0 && hour >= 11 && hour < 13) || ((day === 4 || day === 1) && hour >= 19 && hour < 20);
+    // Plus the daytime slates on other days (Dec 21, 2026): Thanksgiving, Black Friday, Christmas, late-season
+    // and playoff Saturdays, warmed in the hour around their first window.
+    const start = gameDayStartAt(now);
+    const daytime = start !== null && start <= 14 && day !== 0 && hour >= start - 1 && hour < start + 1;
+    const win = (day === 0 && hour >= 11 && hour < 13) || ((day === 4 || day === 1) && hour >= 19 && hour < 20) || daytime;
     return win && now - last > 3 * HOUR;
   }
   // Every 30 minutes on game days (Thu, Sun, Mon), every 2 hours otherwise.
