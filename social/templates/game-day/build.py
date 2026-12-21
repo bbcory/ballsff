@@ -27,7 +27,9 @@ if S.get("edges"):
     # Each matchup line is about 17 words. One comes in, gets read (EDGE_GAP), then the next; the last one holds
     # EDGE_HOLD. Both at once for 7 seconds was more than anyone could read.
     scenes.append(("edges", 0.7 + EDGE_GAP * (len(S["edges"]) - 1) + EDGE_HOLD + 0.24, f'<div class="box" style="min-height:0"><div class="kick">WHERE THE POINTS ARE</div>{lines}</div>', [f"e{i}" for i in range(len(S["edges"]))]))
-for key, label, col in (("sneaky", "SNEAKY START", GREEN), ("fade", "FADE HIM", RED)):
+# Never "FADE HIM": "fade" is betting slang and street slang for a fight, so over a real player's name it reads
+# as gambling or a threat to a moderation system. TikTok removed the Dec 20, 2026 Lions-Vikings video.
+for key, label, col in (("sneaky", "SNEAKY START", GREEN), ("fade", "EXPECT LESS", RED)):
     p = S.get(key)
     if p:
         scenes.append((key, 5.0, f'<div class="box" style="--k:{col}"><div class="kick">{label}</div>{player_head(p)}<div class="why" id="w{key}">{E(p["why"])}</div>'

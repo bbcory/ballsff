@@ -114,7 +114,7 @@ export function build(input: BuildInput): BuildResult {
   };
   return {
     data, facts,
-    ask: `This is "Game Day Breakdown", a TikTok on ${teamName(game.away)} at ${teamName(game.home)}${sneaky ? `, sneaky start ${sneaky.p.name}` : ""}${fade ? `, fade ${fade.p.name}` : ""}.
+    ask: `This is "Game Day Breakdown", a TikTok on ${teamName(game.away)} at ${teamName(game.home)}${sneaky ? `, sneaky start ${sneaky.p.name}` : ""}${fade ? `, expect less from ${fade.p.name}` : ""}.
 caption: the TikTok caption, max 300 characters, names the game, asks who viewers are starting from it, up to three hashtags at the end.`,
   };
 }

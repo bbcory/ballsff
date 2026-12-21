@@ -47,9 +47,9 @@ function take(f: Facts, p: Pick) {
   const rankBit = rank ? ` ${pos}${rank} on the season.` : ""; // posRank is the season rank, never "this week"
   if (call === "sell_high") {
     return {
-      hook: p(["Enjoy it. Then sell it.", "This is the top. Act like it.", "Cash out before your league catches on", "Peak value. Don't get greedy.", "The window to sell is right now"]),
+      hook: p(["Enjoy it. Then sell it.", "This is the top. Act like it.", "Sell before your league catches on", "Peak value. Don't get greedy.", "The window to sell is right now"]),
       take: fit(`${form}${rankBit} Somebody in your league is paying full price. Let them.`, LIMITS.take["take"]!),
-      stamp: p(["SELL NOW", "SELL HIGH", "CASH OUT"]),
+      stamp: p(["SELL NOW", "SELL HIGH", "PEAK VALUE"]),
       caption: fit(`${name} ${p(["is a sell-high", "is at peak value", "should be on the trade block"])}. ${form} ${p(["Who's buying?", "Selling or riding it out?", "Would you move him?"])} #FantasyFootball`, LIMITS.take["caption"]!),
     };
   }
