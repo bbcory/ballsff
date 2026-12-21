@@ -393,16 +393,44 @@ export async function rebuildDvp(season: number, requestedWeek = 1) {
   return { rebuilt: payload.length };
 }
 
-/** Refresh only completed weeks; the week being played can never grade itself. */
-export async function ensureDvp(season: number, week: number) {
-  const db = await admin();
-  const { data } = await db.from("nfl_dvp").select("updated_at, model_version, completed_through_week").eq("season", season).order("updated_at", { ascending: false }).limit(1).maybeSingle();
-  const through = await completedWeek(season, week);
-  const fresh = data?.model_version === MODEL_VERSION && data.completed_through_week === through && Date.now() - new Date(data.updated_at).getTime() < DVP_MAX_AGE_MS;
-  if (fresh) return false;
-  if (through > 0) await syncDvpWeek(season, through).catch(() => 0);
-  await rebuildDvp(season, week);
-  return true;
+/** Past every week number: "the latest finished week of the season". */
+const LATEST_WEEK = 99;
+/** One check per server per season every few minutes; one rebuild at a time. */
+const DVP_CHECK_GAP_MS = 5 * 60_000;
+const dvpChecked = new Map<number, number>();
+const dvpRunning = new Map<number, Promise<boolean>>();
+
+/**
+ * Refresh only completed weeks; the week being played can never grade itself.
+ *
+ * `nfl_dvp` holds one row per defense and position for the season, so it is always built through the
+ * season's latest finished week, whatever week the screen shows. Dec 21, 2026: it was built through the
+ * week before the one on screen, so people looking at week 14 and week 15 flipped it back and forth, and
+ * each flip re-fetched a week of stats and re-read two seasons of player weeks (about 1,150 times a day).
+ * `week` is kept for the callers; it no longer changes what is built.
+ */
+export async function ensureDvp(season: number, _week?: number) {
+  const last = dvpChecked.get(season) ?? 0;
+  if (Date.now() - last < DVP_CHECK_GAP_MS) return false;
+  const running = dvpRunning.get(season);
+  if (running) return running;
+  dvpChecked.set(season, Date.now());
+  const run = (async () => {
+    const db = await admin();
+    const { data } = await db.from("nfl_dvp").select("updated_at, model_version, completed_through_week").eq("season", season).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    const through = await completedWeek(season, LATEST_WEEK);
+    const fresh = data?.model_version === MODEL_VERSION && data.completed_through_week === through && Date.now() - new Date(data.updated_at).getTime() < DVP_MAX_AGE_MS;
+    if (fresh) return false;
+    if (through > 0) await syncDvpWeek(season, through).catch(() => 0);
+    await rebuildDvp(season, LATEST_WEEK);
+    return true;
+  })();
+  dvpRunning.set(season, run);
+  try {
+    return await run;
+  } finally {
+    dvpRunning.delete(season);
+  }
 }
 
 /**
@@ -426,7 +454,25 @@ function tableFrom(details: Map<string, MatchupGradeDetail>, scores: Map<string,
 }
 
 /** Rebuild the lookup from the rows we already published, skipping the heavy recompute. */
-async function storedTable(season: number, week: number, key: string): Promise<{ table: GradeTable; agedOut: boolean } | null> {
+/** Newest change to this season's player weeks (5-minute memo per server): grades can't move without one. */
+const statsChangedMemo = new Map<number, { at: number; changed: number }>();
+async function statsChangedAt(season: number): Promise<number> {
+  const memo = statsChangedMemo.get(season);
+  if (memo && Date.now() - memo.at < 5 * 60_000) return memo.changed;
+  const db = await admin();
+  const { data, error } = await db.from("nfl_player_weeks").select("updated_at").eq("season", season).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  // Unknown = treat as just changed, so grades still refresh on the old hourly beat.
+  const changed = error ? Date.now() : Date.parse(data?.updated_at ?? "") || 0;
+  statsChangedMemo.set(season, { at: Date.now(), changed });
+  return changed;
+}
+
+/**
+ * `through` (the finished week the grades should run through) is passed by callers that know it. With it, grades over an
+ * hour old are rebuilt only when they are behind: built through an earlier week, or older than the newest stat change.
+ * Dec 21, 2026: every hour-old copy was rebuilt from two seasons of player weeks even when nothing had changed.
+ */
+async function storedTable(season: number, week: number, key: string, through?: number): Promise<{ table: GradeTable; agedOut: boolean } | null> {
 
   const db = await admin();
   const { data } = await db
@@ -467,7 +513,12 @@ async function storedTable(season: number, week: number, key: string): Promise<{
     } as MatchupGradeDetail);
     scores.set(`${r.context_team}|${r.position}`, r.adjusted_score);
   }
-  return { table: tableFrom(details, scores), agedOut: age > SNAPSHOT_REFRESH_MS };
+  let agedOut = age > SNAPSHOT_REFRESH_MS;
+  if (agedOut && through !== undefined) {
+    const builtThrough = Math.max(0, ...rows.map((r) => Number(((r.evidence ?? {}) as Record<string, unknown>)["completedThroughWeek"] ?? 0) || 0));
+    agedOut = builtThrough !== through || (await statsChangedAt(season).catch(() => Date.now())) > freshest;
+  }
+  return { table: tableFrom(details, scores), agedOut };
 }
 
 export async function getGradeTable(season: number, scoring: ScoringRules = DEFAULT_SCORING, requestedWeek = 1): Promise<GradeTable> {
@@ -478,7 +529,7 @@ export async function getGradeTable(season: number, scoring: ScoringRules = DEFA
   const inflight = GRADE_INFLIGHT.get(cacheKey);
   if (inflight) return inflight;
   const run = (async () => {
-    const stored = await storedTable(season, requestedWeek, scoringKey(scoring)).catch(() => null);
+    const stored = await storedTable(season, requestedWeek, scoringKey(scoring), through).catch(() => null);
     if (stored) {
       GRADE_CACHE.set(cacheKey, { at: Date.now(), table: stored.table });
       // Stale but usable: rebuild behind the screen so the next visitor gets fresh grades.
