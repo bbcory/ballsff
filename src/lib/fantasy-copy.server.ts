@@ -86,7 +86,7 @@ const builds = new Map<string, { job: Promise<unknown>; version: Promise<number 
  * caller is asking about. The caller waits for it and builds again. This is what made a just-saved lineup snap back
  * to the old one on screen now and then.
  */
-export async function rebuildCopy<T>(spec: CopySpec<T>, opts: { fromRead: boolean; want?: number | undefined; /** false = the caller signals the league itself once its whole batch is done. */ signal?: boolean | undefined }): Promise<T> {
+export async function rebuildCopy<T>(spec: CopySpec<T>, opts: { fromRead: boolean; want?: number | undefined; /** A job made the first copy of this key: don't let it count as opened (live refresh only keeps opened copies current). */ unopened?: boolean; /** false = the caller signals the league itself once its whole batch is done. */ signal?: boolean | undefined }): Promise<T> {
   const key = copyKey(spec.kind, spec.leagueId, spec.teamId, spec.week);
   for (let i = 0; i < 3; i++) {
     const running = builds.get(key);
@@ -118,7 +118,7 @@ export async function rebuildCopy<T>(spec: CopySpec<T>, opts: { fromRead: boolea
             week: spec.week ?? null,
             version,
             built_at: now,
-            ...(opts.fromRead ? { read_at: now } : {}),
+            ...(opts.fromRead ? { read_at: now } : opts.unopened ? { read_at: new Date(0).toISOString() } : {}),
             live: Boolean((clean as { live?: unknown } | null)?.live),
             player_ids: ids,
             payload: clean,
@@ -147,7 +147,9 @@ export async function jobCopy<T>(spec: CopySpec<T>, maxAgeMs: number): Promise<T
   const state = await readState(key, spec.leagueId).catch(() => null);
   const copy = state?.copy;
   if (copy && copy.data != null && copy.version === state.version && Date.now() - copy.builtAt < maxAgeMs) return copy.data as T;
-  return rebuildCopy(spec, { fromRead: false, want: state?.version });
+  // No copy yet: the row a job creates must not count as "opened today" (read_at defaults to now), or live
+  // refresh would keep rebuilding every team the alert sweep looked at all game long.
+  return rebuildCopy(spec, { fromRead: false, want: state?.version, unopened: Boolean(state && !copy) });
 }
 
 /* ---------- reads ---------- */
