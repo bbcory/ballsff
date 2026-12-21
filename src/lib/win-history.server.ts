@@ -119,7 +119,15 @@ export async function sweepWinHistory() {
   const gap = captureGapMs();
   const out: { leagueId: string; week: number; saved: number }[] = [];
 
+  // Leagues with a reading inside the gap have nothing to save yet: skip building their boards (Dec 21, 2026: every
+  // board was built every 10 minutes even when only one run in six could save anything; the board is the heaviest
+  // build in fantasy). 30 s of slack so a run that lands a little early still saves.
+  const since = new Date(Date.now() - gap + 30_000).toISOString();
+  const { data: recentRows } = await db.from("matchup_win_history").select("league_id").gte("captured_at", since).limit(5_000);
+  const fresh = new Set((recentRows ?? []).map((r) => r.league_id as string));
+
   for (const league of leagues ?? []) {
+    if (fresh.has(league.id)) continue;
     try {
       // Basketball, hockey, baseball and college: same win-chance timeline from the daily engine's scoreboard.
       if (league.sport === "nba" || league.sport === "nhl" || league.sport === "mlb" || league.sport === "ncaaf") {
