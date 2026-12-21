@@ -105,7 +105,7 @@ export function RebuildHero() {
           to={save ? "/rebuild/$slot" : "/rebuild"}
           {...(save ? { params: { slot: String(save.slot) }, search: { tab: "hub" as const } } : {})}
           onClick={() => sfx("lock")}
-          className="g-btn g-btn-xl mt-3 w-full !justify-between px-4"
+          className="g-btn g-btn-xl mt-3 w-full !justify-between px-4 !text-[clamp(1.2rem,6vw,1.7rem)]"
         >
           <span className="flex min-w-0 items-center gap-2.5">
             {save ? (
