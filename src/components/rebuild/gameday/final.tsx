@@ -45,6 +45,13 @@ export function starOf(res: GameResult, side: 0 | 1): { id: string; line: StatLi
   return best && best.v > 0 ? { id: best.id, line: best.line } : null;
 }
 
+/** Light enough to show up on a dark screen. */
+function bright(hex: string): boolean {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return true;
+  return 0.299 * parseInt(m[1]!, 16) + 0.587 * parseInt(m[2]!, 16) + 0.114 * parseInt(m[3]!, 16) > 70;
+}
+
 function burst(colors: string[]) {
   if (typeof document === "undefined") return;
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
@@ -90,7 +97,8 @@ export function FinalScreen({
   useEffect(() => {
     if (won) {
       if (sound) sfx.cheer(true);
-      burst([me?.c ?? "#ffd21f", me?.c2 ?? "#ffffff", "#ffffff", "#ffd21f"]);
+      // Team colors, minus any too dark to see on this screen (a black trim would look like holes).
+      burst([me?.c, me?.c2, "#ffffff", "#ffd21f"].filter((c): c is string => !!c && bright(c)));
     } else if (mine < theirs && sound) sfx.groan();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -225,7 +225,6 @@ export function JumpInGame({
         mySide={mySide}
         players={save.players}
         sound={prefs.sound}
-        note={after?.lines.length ? after.lines.slice(-2).join(" ") : undefined}
         actions={
           exhibition
             ? [
