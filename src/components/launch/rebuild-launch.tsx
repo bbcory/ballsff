@@ -27,9 +27,11 @@ export function openRebuildLaunch() {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(OPEN));
 }
 
-/** Where it stays out of the way: Cards has its own launch pop-up, and inside Rebuild you've already found it. */
+/** Where it stays out of the way: Cards has its own launch pop-up, inside Rebuild you've already found it, and a game in progress is never interrupted. */
 export function rebuildLaunchShowsOn(pathname: string): boolean {
   if (/^\/(cards|rebuild)(\/|$)/.test(pathname)) return false;
+  // Never in the middle of a game (a daily, a duel, a room): only on the Games front page.
+  if (/^\/games\/./.test(pathname)) return false;
   return launchShowsOn({ where: "app" }, pathname);
 }
 
