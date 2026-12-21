@@ -52,6 +52,11 @@ function bright(hex: string): boolean {
   return 0.299 * parseInt(m[1]!, 16) + 0.587 * parseInt(m[2]!, 16) + 0.114 * parseInt(m[3]!, 16) > 70;
 }
 
+/** Confetti in a team's colors (any too dark to see are left out). */
+export function winBurst(colors: (string | undefined)[]) {
+  burst(colors.filter((c): c is string => !!c && bright(c)));
+}
+
 function burst(colors: string[]) {
   if (typeof document === "undefined") return;
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;

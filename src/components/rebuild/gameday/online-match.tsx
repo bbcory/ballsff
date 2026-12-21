@@ -29,6 +29,9 @@ import { KickMeter } from "./kick-meter";
 import { PlayField, type FieldPhase } from "./play-field";
 import { CycleButton, defJob, DefenseSheet, nextDefRole, PlayPicker, takeRole, type Call } from "./play-picker";
 import { ResultBanner } from "./banner";
+import { winBurst } from "./final";
+import { sfx } from "./sound";
+import { TeamMark } from "@/components/rebuild/kit";
 import { JumpSettings, starsIn, useJumpPrefs } from "./prefs";
 
 /** How the two phones reach each other. The app uses a realtime broadcast channel; tests use the browser's own. */
@@ -389,19 +392,16 @@ export function OnlineMatch({
     const mine = m.score[seat];
     const theirs = m.score[seat === 0 ? 1 : 0];
     return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-background p-6 text-center">
-        <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Final</div>
-        <div className="font-display text-5xl tabular-nums">
-          {mine} – {theirs}
-        </div>
-        <div className={`rounded-xl px-4 py-1.5 font-display text-2xl ${mine > theirs ? "bg-primary text-primary-foreground" : mine < theirs ? "bg-destructive text-destructive-foreground" : "bg-secondary"}`}>{mine > theirs ? "You win" : mine < theirs ? "You lose" : "Draw"}</div>
-        <div className="text-sm text-muted-foreground">
-          {mineT?.nick} vs {theirT?.nick} · {names[seat === 0 ? 1 : 0]}
-        </div>
-        <button type="button" onClick={onLeave} className="mt-2 h-12 w-full max-w-xs rounded-xl bg-primary font-semibold text-primary-foreground">
-          Done
-        </button>
-      </div>
+      <OnlineFinal
+        mine={mine}
+        theirs={theirs}
+        me={mineT}
+        them={theirT}
+        theirName={names[seat === 0 ? 1 : 0]}
+        log={m.log}
+        sound={prefs.sound}
+        onDone={onLeave}
+      />
     );
   }
 
@@ -516,6 +516,69 @@ export function OnlineMatch({
           )
         }
       />
+    </div>
+  );
+}
+
+/** The final whistle of an online match: both teams and players, the score, the last plays, a win in your colors. */
+export function OnlineFinal({
+  mine,
+  theirs,
+  me,
+  them,
+  theirName,
+  log,
+  sound,
+  onDone,
+}: {
+  mine: number;
+  theirs: number;
+  me: Team | undefined;
+  them: Team | undefined;
+  theirName: string;
+  log: string[];
+  sound: boolean;
+  onDone: () => void;
+}) {
+  const won = mine > theirs;
+  useEffect(() => {
+    if (won) {
+      if (sound) sfx.cheer(true);
+      winBurst([me?.c, me?.c2, "#ffffff", "#ffd21f"]);
+    } else if (mine < theirs && sound) sfx.groan();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const side = (t: Team | undefined, pts: number, who: string, lead: boolean) => (
+    <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5 text-center">
+      <TeamMark team={t} size={60} />
+      <div className="w-full truncate text-xs font-semibold text-muted-foreground">{who}</div>
+      <div className={`font-display text-6xl leading-none tabular-nums ${lead ? "" : "text-muted-foreground"}`}>{pts}</div>
+    </div>
+  );
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background" style={{ backgroundImage: `radial-gradient(120% 60% at 50% 0%, ${me?.c ?? "#1b5e31"}55, transparent 70%)` }}>
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-[calc(1rem+var(--safe-bottom,0px))] pt-[calc(1.5rem+var(--safe-top,0px))]">
+        <div className="text-center text-[11px] font-bold uppercase tracking-[0.3em] text-muted-foreground">Final · online</div>
+        <div className="mt-1 animate-in zoom-in-75 fade-in text-center font-display text-[3.4rem] uppercase leading-none duration-300">{won ? "You win" : mine < theirs ? "You lose" : "A tie"}</div>
+        <div className="mt-6 flex items-start gap-3">
+          {side(me, mine, `You · ${me?.nick ?? ""}`, mine >= theirs)}
+          <div className="pt-5 font-display text-2xl text-muted-foreground">vs</div>
+          {side(them, theirs, `${theirName} · ${them?.nick ?? ""}`, theirs >= mine)}
+        </div>
+        {log.length > 0 && (
+          <div className="mt-6 rounded-xl border border-border bg-surface p-3">
+            <div className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">How it ended</div>
+            {log.slice(-4).map((l, i) => (
+              <div key={i} className="text-xs leading-5">
+                {l}
+              </div>
+            ))}
+          </div>
+        )}
+        <button type="button" onClick={onDone} className="mt-auto h-12 w-full rounded-xl bg-primary font-semibold text-primary-foreground">
+          Done
+        </button>
+      </div>
     </div>
   );
 }
