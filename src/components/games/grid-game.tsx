@@ -1,4 +1,5 @@
 /** Grid: a glass 3×3. Nine guesses, rarer answers score better. */
+import { askConfirm } from "@/components/confirm-host";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SPORT_GAMES } from "@/lib/games/sports";
 import { useNavigate } from "@tanstack/react-router";
@@ -172,6 +173,27 @@ export function GridBoard({ index, sport, mode, scope, info, onAgain }: { index:
             }}
           />
         </div>
+      )}
+      {/* Stuck on the last squares: end it now instead of burning guesses on players you know are wrong. */}
+      {!over && open === null && picks.length > 0 && (
+        <button
+          type="button"
+          className="g-btn-ghost w-full"
+          onClick={() =>
+            void askConfirm({
+              title: "End the grid?",
+              description: `Your ${9 - correct.size} empty ${9 - correct.size === 1 ? "square counts" : "squares count"} as ${9 - correct.size === 1 ? "a miss" : "misses"}, and you'll see the answers.`,
+              confirmLabel: "End it",
+            }).then((ok) => {
+              if (!ok) return;
+              sfx("stamp");
+              // Each guess left is spent on nothing (cell -1): the server skips them, and the grid ends like any other.
+              setPicks((prev) => [...prev, ...Array.from({ length: Math.max(0, 9 - prev.length) }, () => ({ cell: -1, p: -1 }))]);
+            })
+          }
+        >
+          I&apos;m stuck · end the grid
+        </button>
       )}
       {over && (
         <ResultPanel

@@ -1,4 +1,5 @@
 /** Career Path: a transit map of a career. Name the player; misses reveal more. */
+import { askConfirm } from "@/components/confirm-host";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Lightbulb } from "lucide-react";
@@ -152,6 +153,23 @@ export function CareerLine({ index, sport, tier, scope, info, onAgain }: { index
           }
         }}
       />
+      {/* Stuck: end it and see who it was, instead of burning guesses on names you know are wrong. */}
+      {guesses.length > 0 && (
+        <button
+          type="button"
+          className="g-btn-ghost w-full"
+          onClick={() =>
+            void askConfirm({ title: "Show the answer?", description: "This ends the round as a miss.", confirmLabel: "Show it" }).then((ok) => {
+              if (!ok) return;
+              sfx("stamp");
+              // The guesses left are spent on nobody (-1): the server skips them, and the round ends like any other.
+              setGuesses([...guesses, ...Array.from({ length: Math.max(0, PATH_MAX_POINTS - guesses.length) }, () => -1)]);
+            })
+          }
+        >
+          I&apos;m stuck · show who it was
+        </button>
+      )}
       {guesses.length > 0 && (
         <div className="space-y-1">
           {puzzle.clues.slice(0, guesses.length).map((c) => (

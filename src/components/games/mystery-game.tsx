@@ -1,4 +1,5 @@
 /** Mystery Player: a scout's case file. Eight guesses, clue tiles, free hints. */
+import { askConfirm } from "@/components/confirm-host";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SPORT_GAMES } from "@/lib/games/sports";
 import { useNavigate } from "@tanstack/react-router";
@@ -88,7 +89,7 @@ export function MysteryCase({ index, sport, pool, info, onAgain }: { index: Pack
           title: solved ? "Case closed" : "Case cold",
           headline: solved ? `${guesses.indexOf(target) + 1}/8` : "X/8",
           sub: "Can you name him faster?",
-          lines: guesses.map((g, i) => {
+          lines: guesses.filter((g) => g >= 0).map((g, i) => {
             const tiles = mysteryTiles(index, g, target);
             return { left: `Guess ${i + 1}`, right: tiles.map((t) => (t.state === "hit" ? "🟩" : t.state === "close" ? "🟨" : "⬛")).join("") };
           }),
@@ -141,6 +142,23 @@ export function MysteryCase({ index, sport, pool, info, onAgain }: { index: Pack
           }
         }}
       />
+      {/* Stuck: end it and see who it was, instead of burning guesses on names you know are wrong. */}
+      {guesses.length > 0 && (
+        <button
+          type="button"
+          className="g-btn-ghost w-full"
+          onClick={() =>
+            void askConfirm({ title: "Show the answer?", description: "This ends the round as a miss.", confirmLabel: "Show it" }).then((ok) => {
+              if (!ok) return;
+              sfx("stamp");
+              // The guesses left are spent on nobody (-1): the server skips them, and the round ends like any other.
+              setGuesses([...guesses, ...Array.from({ length: Math.max(0, MYSTERY_GUESSES - guesses.length) }, () => -1)]);
+            })
+          }
+        >
+          I&apos;m stuck · show who it was
+        </button>
+      )}
       {hintsOpen > 0 && (
         <div className="space-y-1">
           {hints.slice(0, hintsOpen).map((h) => (
