@@ -168,7 +168,7 @@ export function nightNews(save: HSave, reports: GameReport[]) {
         for (const st of STEPS) {
           if (st.k === "w" ? p.p !== "G" : p.p === "G" && st.k !== "gp") continue;
           const hit = st.at.find((x) => now[st.k] >= x && now[st.k] - inc[st.k] < x);
-          if (hit) pushNews(save, note(save, "league", say(save, `ms:${id}:${st.k}:${hit}`, [`${p.n} (${save.teams[t]?.ab}) reaches ${hit.toLocaleString("en-US")} career ${st.word}.`, `Number ${hit.toLocaleString("en-US")}: ${p.n} (${save.teams[t]?.ab}) gets there in career ${st.word}.`, `${hit.toLocaleString("en-US")} career ${st.word} for ${p.n} of ${save.teams[t]?.n}.`]), t, id));
+          if (hit) pushNews(save, note(save, "league", say(save, `ms:${id}:${st.k}:${hit}`, [`${p.n} (${save.teams[t]?.ab}) reaches ${hit.toLocaleString("en-US")} career ${st.word}.`, `Number ${hit.toLocaleString("en-US")}: ${p.n} (${save.teams[t]?.ab}) gets there in career ${st.word}.`, `${hit.toLocaleString("en-US")} career ${st.word} for ${p.n} of the ${save.teams[t]?.nick}.`]), t, id));
         }
         const sea = save.stats[id];
         if (!sea) continue;
@@ -191,7 +191,7 @@ function say3(save: HSave, r: GameReport, s: 0 | 1, id: string, n: number) {
   const o = save.teams[s === 0 ? r.g.a : r.g.h] as HTeam;
   if (!p) return;
   const word = n === 3 ? "a hat trick" : `${n} goals`;
-  pushNews(save, note(save, "game", say(save, `ht:${r.g.id}:${id}`, [`${p.n} has ${word} against ${o.n}.`, `Hats on the ice: ${p.n} scores ${n} against ${o.n}.`, `${n} for ${p.n} (${save.teams[t]?.ab}) in a ${Math.max(...r.box.score)}-${Math.min(...r.box.score)} game with ${o.n}.`]), t, id));
+  pushNews(save, note(save, "game", say(save, `ht:${r.g.id}:${id}`, [`${p.n} has ${word} against the ${o.nick}.`, `Hats on the ice: ${p.n} scores ${n} against the ${o.nick}.`, `${n} for ${p.n} (${save.teams[t]?.ab}) in a ${Math.max(...r.box.score)}-${Math.min(...r.box.score)} game with the ${o.nick}.`]), t, id));
 }
 
 /** Monday morning: the three stars of the week, league-wide. */

@@ -120,6 +120,7 @@ export function resetSeason(save: HSave) {
   save.day = 0;
   save.phase = "season";
   save.paid = save.teams.map(() => 0);
+  save.lt = save.teams.map(() => 0);
   save.last = save.teams.map(() => -9);
   for (const p of save.players) {
     if (p.inj) delete p.inj;

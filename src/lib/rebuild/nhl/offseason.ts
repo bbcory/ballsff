@@ -18,6 +18,7 @@ import { autoLines, repairLines } from "./lines";
 import { arbAward, arbEligible, askOf, buyoutOf, direction, doBuyout, entryDeal, faRound, judgeOffer, makeContract, qualifyingFor, sheetPicks, signPlayer, slotOn, worth, ageOnJune30, heatOf } from "./market";
 import { note, pushNews } from "./news";
 import { aiUpkeep, capHit, capSheet, clauseOf, countsAsContract, dailyBooks, lastSeason, waiverExempt } from "./office";
+import { pickValue, playerValue } from "./trade";
 import { leagueNorm, runCamp, wrapPlayers, type Change, type Retired } from "./progress";
 import { capFor, CONTRACT_MAX, floorFor, MAX_YEARS_OTHER, minSalary, offerSheetCost, ROSTER_MAX, UFA_AGE, UFA_SEASONS, waiverExemption } from "./rules";
 import { buildSchedule, datesFor } from "./schedule";
@@ -52,7 +53,8 @@ export interface OffState {
   log: string[];
 }
 
-const teamName = (save: HSave, t: number) => (save.teams[t] as HTeam).n;
+const TeamName = (save: HSave, t: number) => `The ${(save.teams[t] as HTeam).nick}`;
+const teamName = (save: HSave, t: number) => `the ${(save.teams[t] as HTeam).nick}`;
 const committed = (save: HSave, t: number) => {
   const b = dailyBooks(save, t);
   return b.roster + b.buried + b.dead;
@@ -185,7 +187,7 @@ export function aiResign(save: HSave, t: number): string[] {
       if (dir < 0 && p.age >= 30) want -= 0.2;
       if (afford && u < want) {
         const r = signPlayer(save, p.id, t, ask.aav, Math.min(ask.years, p.age >= 33 ? 1 : ask.years), { force: true });
-        if (r.ok && p.ovr >= 80) out.push(`${teamName(save, t)} keep ${p.n}: ${ask.years} year${ask.years === 1 ? "" : "s"} at ${money(ask.aav)}.`);
+        if (r.ok && p.ovr >= 80) out.push(`${TeamName(save, t)} keep ${p.n}: ${ask.years} year${ask.years === 1 ? "" : "s"} at ${money(ask.aav)}.`);
       }
       // Otherwise he reaches the market on July 1 (still pending until then).
       continue;
@@ -196,7 +198,7 @@ export function aiResign(save: HSave, t: number): string[] {
       const stall = p.ovr >= 76 && u < 0.25;
       if (!stall && afford) {
         const r = signPlayer(save, p.id, t, Math.max(ask.aav, Math.min(p.qo, ask.aav * 1.2)), ask.years, { force: true, restricted: true });
-        if (r.ok && p.ovr >= 82) out.push(`${teamName(save, t)} sign ${p.n} for ${ask.years} year${ask.years === 1 ? "" : "s"} at ${money(capHit(p, season))}.`);
+        if (r.ok && p.ovr >= 82) out.push(`${TeamName(save, t)} sign ${p.n} for ${ask.years} year${ask.years === 1 ? "" : "s"} at ${money(capHit(p, season))}.`);
       }
     } else release(save, p);
   }
@@ -209,7 +211,7 @@ export function aiResign(save: HSave, t: number): string[] {
       .sort((a, b) => b.over - a.over)[0];
     if (bad) {
       const r = doBuyout(save, bad.p.id);
-      if (r.ok) out.push(`${teamName(save, t)} buy out ${bad.p.n}.`);
+      if (r.ok) out.push(`${TeamName(save, t)} buy out ${bad.p.n}.`);
     }
   }
   return out;
@@ -301,7 +303,7 @@ export function offerSheet(save: HSave, id: string, aav: number, years: number):
   const noRoom = aav > theirRoom;
   if (!tooRich && !noRoom) {
     signPlayer(save, p.id, from, aav, years, { force: true, restricted: true });
-    const noteText = `${teamName(save, from)} match your offer sheet and keep ${p.n} at ${money(aav)} for ${years} year${years === 1 ? "" : "s"}. They had the room and the price was one they could live with.`;
+    const noteText = `${TeamName(save, from)} match your offer sheet and keep ${p.n} at ${money(aav)} for ${years} year${years === 1 ? "" : "s"}. They had the room and the price was one they could live with.`;
     pushNews(save, note(save, "sign", noteText, from, p.id));
     return { ok: true, matched: true, note: noteText };
   }
@@ -315,7 +317,7 @@ export function offerSheet(save: HSave, id: string, aav: number, years: number):
     if (pk) pk.t = from;
   }
   const why = noRoom ? "Matching would have put them over the cap." : `They weren't paying ${money(aav)} for him.`;
-  const noteText = `${p.n} is yours. ${teamName(save, from)} let the offer sheet stand and take ${text}. ${why}`;
+  const noteText = `${p.n} is yours. ${TeamName(save, from)} let the offer sheet stand and take ${text}. ${why}`;
   pushNews(save, note(save, "sign", noteText, me, p.id));
   return { ok: true, matched: false, note: noteText };
 }
@@ -414,8 +416,9 @@ export function fixCap(save: HSave, t: number): string[] {
   while (over() && guard++ < 8) {
     const pool = save.players
       .filter((p) => p.t === t && p.st === "nhl" && !p.inj && p.k && clauseOf(p, season) !== "NMC" && capHit(p, season) >= 1500)
-      .map((p) => ({ p, over: capHit(p, season) - worth(p.ovr, p.p, season, heatOf(save)) }))
-      .sort((a, b) => b.over - a.over);
+      // The deal that costs the least talent for each dollar it clears goes first.
+      .map((p) => ({ p, lost: playerValue(save, p) / Math.max(300, capHit(p, season) - 900) }))
+      .sort((a, b) => a.lost - b.lost);
     const pick = pool[0];
     if (!pick) break;
     const p = pick.p;
@@ -428,16 +431,20 @@ export function fixCap(save: HSave, t: number): string[] {
       : [];
     const to = takers[0];
     if (to != null && clauseOf(p, season) === "") {
+      // A useful player still brings a pick back, at a discount: everyone knows they have to sell.
+      const value = playerValue(save, p) * 0.55;
+      const pk = save.picks.filter((x) => x.t === to && x.r <= 4 && x.y > (inSeason ? season - 1 : season) && pickValue(save, x) <= value).sort((a, b) => pickValue(save, b) - pickValue(save, a))[0];
+      if (pk) pk.t = t;
       p.t = to;
       p.at = save.day;
       if (!inSeason) trimTo23(save, to);
-      const line = `${teamName(save, t)} send ${p.n} to ${teamName(save, to)} to get under the cap. ${teamName(save, to)} had the room and get a ${p.p === "G" ? "goalie" : p.p === "D" ? "defenseman" : "forward"} for nothing.`;
+      const line = `${TeamName(save, t)} send ${p.n} to ${teamName(save, to)} to get under the cap. ${TeamName(save, to)} had the room and get a ${p.p === "G" ? "goalie" : p.p === "D" ? "defenseman" : "forward"} for ${pk ? `a ${pk.y} ${["1st", "2nd", "3rd"][pk.r - 1] ?? `${pk.r}th`}-round pick` : "nothing"}.`;
       out.push(line);
       if (p.ovr >= 78) pushNews(save, note(save, "trade", line, to, p.id));
     } else {
       p.st = "ahl";
       if (inSeason && !waiverExempt(save, p)) save.waivers.push({ id: p.id, from: t, day: save.day });
-      out.push(`${teamName(save, t)} send ${p.n} to the AHL to get under the cap.`);
+      out.push(`${TeamName(save, t)} send ${p.n} to the AHL to get under the cap.`);
     }
   }
   return out;
@@ -468,7 +475,7 @@ function fixFloor(save: HSave, t: number): string[] {
       same.st = "ahl";
       if (!waiverExempt(save, same) && same.ovr >= 72) save.waivers.push({ id: same.id, from: t, day: 0 });
     }
-    out.push(`${teamName(save, t)} sign ${fa.n} for 1 year at ${money(aav)} to reach the cap floor.`);
+    out.push(`${TeamName(save, t)} sign ${fa.n} for 1 year at ${money(aav)} to reach the cap floor.`);
   }
   return out;
 }
@@ -533,7 +540,7 @@ function fixGoalie(save: HSave, t: number): string[] {
     const ask = askOf(save, fa, season, false);
     if (signPlayer(save, fa.id, t, ask.aav, Math.min(2, ask.years), { force: true }).ok) {
       fa.st = "nhl";
-      out.push(`${teamName(save, t)} sign goalie ${fa.n}: ${money(ask.aav)} a year.`);
+      out.push(`${TeamName(save, t)} sign goalie ${fa.n}: ${money(ask.aav)} a year.`);
       return out;
     }
   }
@@ -557,7 +564,7 @@ function fixGoalie(save: HSave, t: number): string[] {
       deal.g.t = t;
       deal.g.st = "nhl";
       deal.g.at = 0;
-      const line = `${teamName(save, t)} get goalie ${deal.g.n} from ${teamName(save, deal.from)} for a ${pk.y} round ${pk.r} pick. ${teamName(save, t)} had no number one; ${teamName(save, deal.from)} had three who can play.`;
+      const line = `${TeamName(save, t)} get goalie ${deal.g.n} from ${teamName(save, deal.from)} for a ${pk.y} ${["1st", "2nd", "3rd"][pk.r - 1] ?? `${pk.r}th`}-round pick. ${TeamName(save, t)} had no number one; ${teamName(save, deal.from)} had three who can play.`;
       out.push(line);
       pushNews(save, note(save, "trade", line, t, deal.g.id));
     }
@@ -648,7 +655,7 @@ export function marketDay(save: HSave): string[] {
   for (const s of faRound(save, season, off.day)) {
     const p = playerMap(save).get(s.id);
     if (!p) continue;
-    const line = `${teamName(save, s.t)} sign ${p.n}: ${s.years} year${s.years === 1 ? "" : "s"} at ${money(s.aav)}.`;
+    const line = `${TeamName(save, s.t)} sign ${p.n}: ${s.years} year${s.years === 1 ? "" : "s"} at ${money(s.aav)}.`;
     if (p.ovr >= 76) out.push(line);
     if (p.ovr >= 82) pushNews(save, note(save, "sign", line, s.t, p.id));
   }
@@ -664,7 +671,7 @@ export function marketDay(save: HSave): string[] {
       if (bidder == null) continue;
       const years = Math.min(MAX_YEARS_OTHER, askOf(save, p, season, false).years);
       off.sheet = { id: p.id, t: bidder, aav, years, text: offerSheetCost(aav, season).text };
-      pushNews(save, note(save, "you", `${teamName(save, bidder)} sign ${p.n} to an offer sheet: ${years} year${years === 1 ? "" : "s"} at ${money(aav)}. Match it and he stays. Pass and you get ${off.sheet.text}.`, save.team, p.id));
+      pushNews(save, note(save, "you", `${TeamName(save, bidder)} sign ${p.n} to an offer sheet: ${years} year${years === 1 ? "" : "s"} at ${money(aav)}. Match it and he stays. Pass and you get ${off.sheet.text}.`, save.team, p.id));
       break;
     }
   }
@@ -683,9 +690,9 @@ function enter(save: HSave, stage: Stage) {
     const d = setDraftOrder(save, off.ended);
     const [a, b] = d.lottery.won;
     const [ma, mb] = d.lottery.moved;
-    const line = (t: number, moved: number, draw: string) => (t < 0 ? "" : moved > 0 ? `${teamName(save, t)} win the ${draw} draw and move up ${moved} spot${moved === 1 ? "" : "s"}.` : `${teamName(save, t)} win the ${draw} draw and stay where they were.`);
-    off.log.push(line(a, ma, "first"), line(b, mb, "second"), `${teamName(save, d.first[0] as number)} will pick first.`);
-    pushNews(save, note(save, "draft", `${teamName(save, d.first[0] as number)} win the draft lottery and will pick first.`, d.first[0]));
+    const line = (t: number, moved: number, draw: string) => (t < 0 ? "" : moved > 0 ? `${TeamName(save, t)} win the ${draw} draw and move up ${moved} spot${moved === 1 ? "" : "s"}.` : `${TeamName(save, t)} win the ${draw} draw and stay where they were.`);
+    off.log.push(line(a, ma, "first"), line(b, mb, "second"), `${TeamName(save, d.first[0] as number)} will pick first.`);
+    pushNews(save, note(save, "draft", `${TeamName(save, d.first[0] as number)} win the draft lottery and will pick first.`, d.first[0]));
   }
   if (stage === "lottery") off.log.push(...carousel(save));
   if (stage === "resign") for (const t of others(save)) off.log.push(...aiResign(save, t));

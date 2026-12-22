@@ -90,6 +90,7 @@ function CareerLine({ save, p }: Omit<P, "update">) {
   if (!c.gp) return null;
   return <p className="mt-2 text-xs text-muted-foreground">NHL career: {c.gp.toLocaleString("en-US")} games, {p.p === "G" ? `${c.w ?? 0} wins, ${c.so ?? 0} shutouts` : `${c.g ?? 0} goals, ${c.a ?? 0} assists, ${pts(c)} points`}.</p>;
 }
+const n = (v: number | undefined, w: string) => `${v ?? 0} ${w}${v === 1 ? "" : "s"}`;
 function Stats({ p, s }: { p: HPlayer; s: HStat }) {
   const gp = s.gp ?? 1;
   return p.p === "G" ? (
@@ -97,7 +98,7 @@ function Stats({ p, s }: { p: HPlayer; s: HStat }) {
   ) : (
     <>
       <StatRow cells={[{ label: "Games", v: gp }, { label: "Goals", v: s.g ?? 0 }, { label: "Assists", v: s.a ?? 0 }, { label: "Points", v: pts(s) }]} />
-      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{((s.toi ?? 0) / gp / 60).toFixed(1)} minutes a night, {s.sog ?? 0} shots, {(s.pm ?? 0) > 0 ? `+${s.pm}` : (s.pm ?? 0)}, {s.ppp ?? 0} power-play points, {s.hit ?? 0} hits, {s.blk ?? 0} blocks, {s.pim ?? 0} penalty minutes{(s.fow ?? 0) + (s.fol ?? 0) > 60 ? `, ${Math.round(((s.fow ?? 0) / ((s.fow ?? 0) + (s.fol ?? 0))) * 100)}% on faceoffs` : ""}.</p>
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{((s.toi ?? 0) / gp / 60).toFixed(1)} minutes a night, {s.sog ?? 0} shots, {(s.pm ?? 0) > 0 ? `+${s.pm}` : (s.pm ?? 0)}, {n(s.ppp, "power-play point")}, {n(s.hit, "hit")}, {n(s.blk, "block")}, {n(s.pim, "penalty minute")}{(s.fow ?? 0) + (s.fol ?? 0) > 60 ? `, ${Math.round(((s.fow ?? 0) / ((s.fow ?? 0) + (s.fol ?? 0))) * 100)}% on faceoffs` : ""}.</p>
     </>
   );
 }

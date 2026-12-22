@@ -17,38 +17,70 @@ export const OVR_W: Record<HPos, Partial<Record<HAttr, number>>> = {
   G: { gre: 0.3, gpo: 0.3, grb: 0.15, gco: 0.17, gst: 0.08 },
 };
 
+/** Facts about him rather than how good he is: they count a little, but they don't make a player's best side. */
+const FACTS: HAttr[] = ["fo", "dis", "end", "gst", "phy"];
+/** How far a skater's best skills pull his overall above his plain average, and the size of that pull for a typical regular. */
+const PEAK = 0.55;
+const PEAK_PAR = 2.5;
+/** Above this, each point is worth more: the last few points separate the best players in the world. */
+const STAR_AT = 80;
+const STAR_PULL = 1.45;
+
+/**
+ * The overall: the weighted average of his skills, pulled toward what he does best. A scorer who can't
+ * hit is still a star, so an elite player doesn't need a 99 in everything.
+ */
 export function overallOf(p: HPos, a: HAttrs): number {
   let sum = 0;
   let w = 0;
   const row = OVR_W[p];
+  const main: [number, number][] = [];
   for (const k in row) {
     const wt = row[k as HAttr] as number;
-    sum += (a[k as HAttr] ?? 50) * wt;
+    const v = a[k as HAttr] ?? 50;
+    sum += v * wt;
     w += wt;
+    if (!FACTS.includes(k as HAttr)) main.push([v, wt]);
   }
-  return Math.round(clamp(sum / (w || 1), 30, 99));
+  const mean = sum / (w || 1);
+  if (p === "G") return Math.round(clamp(mean, 30, 99));
+  // His best side: the top half of his skills by weight.
+  main.sort((x, y) => y[0] - x[0]);
+  let left = main.reduce((t, x) => t + x[1], 0) / 2;
+  const half = left;
+  let top = 0;
+  for (const [v, wt] of main) {
+    const use = Math.min(left, wt);
+    top += v * use;
+    left -= use;
+    if (left <= 0) break;
+  }
+  const x = mean + PEAK * (top / half - mean) - PEAK_PAR;
+  return Math.round(clamp(x > STAR_AT ? STAR_AT + (x - STAR_AT) * STAR_PULL : x, 30, 99));
 }
 
-/** Shift every skill that counts for his position by the same amount until the set agrees with a target overall. */
+/**
+ * Move the skills that make him good until the set agrees with a target overall. Strength follows at a third of
+ * the pace; faceoffs, discipline and stamina are facts about him and stay put.
+ */
 export function fitAttrs(p: HPos, attrs: HAttrs, target: number): HAttrs {
   const keys: HAttr[] = p === "G" ? GL_ATTRS : SK_ATTRS;
   const out: HAttrs = {};
   for (const k of keys) out[k] = clamp(Math.round(attrs[k] ?? 50), 30, 99);
-  for (let i = 0; i < 40; i++) {
-    const cur = overallOf(p, out);
-    if (cur === target) break;
+  let cur = overallOf(p, out);
+  for (let i = 0; i < 90 && cur !== target; i++) {
     const step = target > cur ? 1 : -1;
     let moved = false;
     for (const k of keys) {
-      // Faceoffs, discipline and stamina are facts about him, not about how good he is: leave them.
-      if (k === "fo" || k === "dis" || k === "end" || k === "gst") continue;
+      if (k === "fo" || k === "dis" || k === "end" || k === "gst" || (k === "phy" && i % 3 !== 2)) continue;
       const v = (out[k] as number) + step;
-      if (v >= 30 && v <= 99) {
-        out[k] = v;
-        moved = true;
-      }
+      if (v < 30 || v > 99) continue;
+      out[k] = v;
+      moved = true;
+      cur = overallOf(p, out);
+      if (cur === target) break;
     }
-    if (!moved) break;
+    if (!moved && i % 3 === 2) break;
   }
   return out;
 }
@@ -143,15 +175,26 @@ export function roleOf(p: HPos, a: HAttrs, ovr: number): string {
 
 // ---------------------------------------------------------------- what the engine reads
 
-/** How much a skater drives shots for (0–99 scale). */
+/**
+ * What a skill is worth on the ice. The gap between a 92 and an 82 is much bigger than between an 82 and a 72:
+ * a handful of players really do score twice what a good first-liner does.
+ */
+export const play = (v: number) => v + 1 + Math.max(0, v - 86) * 0.55;
+const lift = (a: HAttrs): HAttrs => {
+  const out: HAttrs = {};
+  for (const k of ["sht", "pas", "skt", "hnd", "ofs", "dfs"] as const) out[k] = play(a[k] ?? 50);
+  out.phy = a.phy ?? 50;
+  return out;
+};
+/** How much a skater drives shots for (about 40–105). */
 export function offOf(p: HPlayer): number {
-  const a = p.a;
+  const a = lift(p.a);
   if (p.p === "D") return 0.3 * (a.pas ?? 50) + 0.25 * (a.ofs ?? 50) + 0.25 * (a.skt ?? 50) + 0.12 * (a.hnd ?? 50) + 0.08 * (a.sht ?? 50);
   return 0.24 * (a.ofs ?? 50) + 0.2 * (a.pas ?? 50) + 0.2 * (a.sht ?? 50) + 0.18 * (a.skt ?? 50) + 0.18 * (a.hnd ?? 50);
 }
 /** How much a skater holds shots against down. */
 export function defOf(p: HPlayer): number {
-  const a = p.a;
+  const a = lift(p.a);
   if (p.p === "D") return 0.62 * (a.dfs ?? 50) + 0.2 * (a.skt ?? 50) + 0.18 * (a.phy ?? 50);
   return 0.6 * (a.dfs ?? 50) + 0.25 * (a.skt ?? 50) + 0.15 * (a.phy ?? 50);
 }

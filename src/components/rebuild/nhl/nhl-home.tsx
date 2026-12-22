@@ -150,7 +150,7 @@ function SeasonDesk({ save, update, work, roll, busy, openPlayer, openGame, go, 
       <Offers save={save} update={update} openPlayer={openPlayer} />
       {po ? <Bracket save={save} openGame={openGame} /> : r.gp >= 5 && <Race save={save} go={go} />}
       {hurt.length > 0 && (
-        <Section title="Penalty box: injuries" action={<SecLink onClick={() => go({ tab: "team", view: "roster" })}>Roster</SecLink>}>
+        <Section title="Injuries" action={<SecLink onClick={() => go({ tab: "team", view: "roster" })}>Roster</SecLink>}>
           <div className="nh-list">
             {hurt.slice(0, 5).map((p) => (
               <button key={p.id} type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-3 py-2 text-left">
@@ -257,15 +257,16 @@ function Race({ save, go }: { save: HSave; go: Go }) {
   const line = rows[order.filter((r) => field.includes(r.t)).slice(-1)[0]?.t ?? 0]!;
   const first = order.find((r) => !field.includes(r.t));
   const at = order.findIndex((r) => r.t === save.team);
-  const from = Math.max(0, Math.min(order.length - 6, at - 3));
-  const show = order.slice(from, from + 6);
+  // The teams around the cut, and the teams around you.
+  const cut = first ? order.indexOf(first) : 8;
+  const show = order.filter((_, i) => (i >= cut - 2 && i <= cut + 1) || Math.abs(i - at) <= 1);
   const hi = Math.max(...show.map((r) => r.pts));
   const lo = Math.min(...show.map((r) => r.pts)) - 4;
   const me = rows[save.team]!;
   const lead = (divs[save.teams[save.team]!.div] ?? [])[0] === save.team;
   return (
     <Section title={`${conf}ern race`} action={<SecLink onClick={() => go({ tab: "league", view: "standings" })}>Standings</SecLink>}>
-      <p className="mb-2 text-sm">{lead ? `You lead the ${save.teams[save.team]!.div}.` : inn ? `You're in, ${me.pts - (first?.pts ?? 0)} point${me.pts - (first?.pts ?? 0) === 1 ? "" : "s"} clear of the first team out.` : `You're ${Math.max(0, line.pts - me.pts)} point${line.pts - me.pts === 1 ? "" : "s"} out of a playoff spot.`}</p>
+      <p className="mb-2 text-sm">{lead ? `You lead the ${save.teams[save.team]!.div}.` : inn ? `You're in, ${me.pts - (first?.pts ?? 0)} point${me.pts - (first?.pts ?? 0) === 1 ? "" : "s"} clear of the first team out.` : line.pts - me.pts <= 0 ? "You're level with the last playoff spot." : `You're ${line.pts - me.pts} point${line.pts - me.pts === 1 ? "" : "s"} out of a playoff spot.`}</p>
       {show.map((r) => (
         <div key={r.t} className="flex items-center gap-2 py-1">
           <Mark team={save.teams[r.t]} size={22} />

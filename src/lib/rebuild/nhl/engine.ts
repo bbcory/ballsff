@@ -10,22 +10,22 @@
  */
 import { makeRng, type Rng } from "../../games/rng";
 import { D_SHARE, F_SHARE, type Lines } from "./lines";
-import { defOf, goalieOf, offOf } from "./ratings";
+import { defOf, goalieOf, offOf, play } from "./ratings";
 import { clamp, type HPlayer, type HStat } from "./types";
 
 export const TUNE = {
   /** Chance of a shot on goal per team per tick at even strength, between two average units. */
-  shot: 0.1345,
+  shot: 0.1315,
   /** How much a rating point of offense (and of defense) moves shot volume. */
-  kOff: 0.014,
-  kDef: 0.011,
+  kOff: 0.0148,
+  kDef: 0.012,
   /** Goal chance of an average forward's shot on an average goalie, and a defenseman's shot relative to it. */
-  sh: 0.0895,
+  sh: 0.0897,
   dShot: 0.52,
   /** How much the shooter's finishing, his linemates' passing and the goalie move that chance. */
-  kSht: 0.11,
+  kSht: 0.104,
   /** Extra for the few true finishers (per point of shooting above 87). */
-  elite: 0.006,
+  elite: 0.004,
   /** How sharply assists go to the best passers on the ice. */
   aPow: 3.4,
   /** How far a line's offense is pulled toward its best player (stars drive their line). */
@@ -38,7 +38,7 @@ export const TUNE = {
   /** Defensemen take fewer shots. */
   dShotShare: 0.54,
   /** Power play: shot chance per tick and goal chance per shot; short-handed chances. */
-  ppShot: 0.275,
+  ppShot: 0.27,
   ppSh: 0.112,
   shShot: 0.034,
   shSh: 0.1,
@@ -221,7 +221,7 @@ function unit(ids: string[], by: (id: string) => HPlayer | undefined, mod = 0): 
     off += o;
     best = Math.max(best, o);
     def += defOf(p);
-    pas += p.a.pas ?? 55;
+    pas += play(p.a.pas ?? 55);
     pen += p.td.pn;
     shotW.push((p.p === "D" ? TUNE.dShotShare : 1) * (0.85 + p.td.s / 100));
   }
@@ -359,7 +359,7 @@ export class HockeySim {
     for (const u of units)
       for (const p of u.ps) {
         if (!p.id || skip.includes(p.id)) continue;
-        const w = Math.pow(Math.max(6, (p.a.pas ?? 55) - 45), TUNE.aPow) * (p.p === "D" ? 0.8 : 1);
+        const w = Math.pow(Math.max(6, play(p.a.pas ?? 55) - 45), TUNE.aPow) * (p.p === "D" ? 0.8 : 1);
         list.push(p);
         ws.push(w);
         total += w;
@@ -388,7 +388,8 @@ export class HockeySim {
     if (empty) chance = T.enSh;
     else {
       const gq = goalieOf(og) + (this.sides[o].mod.g ?? 0);
-      chance = base * (p.p === "D" ? T.dShot : 1) * Math.exp((T.kSht * ((p.a.sht ?? 55) - T.sht0)) / 10) * (1 + Math.max(0, (p.a.sht ?? 55) - 87) * T.elite) * (1 + (T.kPas * (pas - T.pas0)) / 30) * Math.exp((-T.kGoalie * (gq - T.g0)) / 10 - (this.sides[o].gNight[this.sides[o].gi] as number)) * quality * (s === 0 ? T.home : 1);
+      const sht = play(p.a.sht ?? 55);
+      chance = base * (p.p === "D" ? T.dShot : 1) * Math.exp((T.kSht * (sht - T.sht0)) / 10) * (1 + Math.max(0, sht - 87) * T.elite) * (1 + (T.kPas * (pas - T.pas0)) / 30) * Math.exp((-T.kGoalie * (gq - T.g0)) / 10 - (this.sides[o].gNight[this.sides[o].gi] as number)) * quality * (s === 0 ? T.home : 1);
       const gs = this.gstat(o);
       gs.sa = (gs.sa ?? 0) + 1;
     }

@@ -11,9 +11,10 @@ import { beginOffseason, fixCap } from "./offseason";
 import type { HPack } from "./pack";
 import { leagueNorm } from "./progress";
 import { aiTrades, type TradeRecord } from "./trade";
-import { aiUpkeep, chargeDay, settleWaivers } from "./office";
+import { aiUpkeep, chargeDay, dailyBooks, settleWaivers } from "./office";
 import { setGoal } from "./owner";
-import { fillLetters, room } from "./people";
+import { fillLetters, moodTarget, room } from "./people";
+import { SEASON_DAYS } from "./rules";
 import { afterPlayoffDay, leagueOrder, newSave, playDay, healDay, regularSeasonDone, standings, startPlayoffs, type GameReport, type HSave, type NewSaveOpts } from "./season";
 import type { HTeam } from "./types";
 
@@ -101,6 +102,20 @@ export interface DayHooks {
   watch?: (save: HSave) => string[];
 }
 
+/** A save that starts mid-season has already been charged for the days gone by: today's books, every day since opening night. */
+function chargeSoFar(save: HSave) {
+  if (save.day <= 0) return;
+  save.lt = save.teams.map(() => 0);
+  for (let t = 0; t < save.teams.length; t++) {
+    const b = dailyBooks(save, t);
+    const total = b.roster + b.buried + b.dead;
+    // Real teams are all legal today, so a full payroll is charged at no more than the cap plus injury room.
+    const fair = Math.min(total - b.relief, save.cap);
+    save.paid[t] = ((fair + b.relief) * save.day) / SEASON_DAYS;
+    save.lt[t] = (b.relief * save.day) / SEASON_DAYS;
+  }
+}
+
 /** A new franchise: the save, this year's draft class and the league's rating baseline. */
 export function createFranchise(pack: HPack, opts: NewSaveOpts): HSave {
   const save = newSave(pack, opts);
@@ -109,5 +124,8 @@ export function createFranchise(pack: HPack, opts: NewSaveOpts): HSave {
   room(save);
   fillLetters(save);
   setGoal(save);
+  chargeSoFar(save);
+  // Everyone has lived through the season so far, so the room starts with an opinion.
+  for (const p of save.players) if (p.t === save.team && p.st !== "out") p.mo = Math.round(60 + (moodTarget(save, p) - 60) * 0.7);
   return save;
 }

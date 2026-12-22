@@ -102,13 +102,13 @@ function readDeal(save: HSave, text: string | undefined): Offer | null {
 }
 export function pickText(save: HSave, a: Extract<Asset, { k: "k" }>, team?: number): string {
   const pk = save.picks.find((p) => p.y === a.y && p.r === a.r && p.o === a.o);
-  return `${a.y} ${ordinal(a.r)}${pk?.n ? ` (no. ${pk.n})` : ""}${a.o !== team ? ` from ${save.teams[a.o]?.ab}` : ""}`;
+  return `${a.y} ${ordinal(a.r)} round${pk?.n ? ` (no. ${pk.n})` : ""}${a.o !== team ? ` from ${save.teams[a.o]?.ab}` : ""}`;
 }
 export function AssetLine({ save, a, openPlayer, onRemove, team }: { save: HSave; a: Asset; openPlayer: (id: string) => void; onRemove?: (() => void) | undefined; team?: number }) {
   const p = a.k === "p" ? playerOf(save, a.id) : undefined;
   return (
     <div className="flex min-w-0 items-center gap-1.5 border-t border-border/70 py-1.5 first:border-0">
-      {a.k === "p" ? p && <button type="button" onClick={() => openPlayer(p.id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-[13px] font-semibold">{lastName(p.n)}</span><span className="block text-[11px] leading-snug text-muted-foreground">{POS_SHORT[p.p]}, {p.age}{p.k ? ` · ${money(capHit(p, save.season))}` : ""}{a.ret ? ` · ${a.ret}% kept` : ""}</span></button> : <span className="min-w-0 flex-1 text-[13px] font-semibold leading-snug">{pickText(save, a, team)} round</span>}
+      {a.k === "p" ? p && <button type="button" onClick={() => openPlayer(p.id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-[13px] font-semibold">{lastName(p.n)}</span><span className="block text-[11px] leading-snug text-muted-foreground">{POS_SHORT[p.p]}, {p.age}{p.k ? ` · ${money(capHit(p, save.season))}` : ""}{a.ret ? ` · ${a.ret}% kept` : ""}</span></button> : <span className="min-w-0 flex-1 text-[13px] font-semibold leading-snug">{pickText(save, a, team)}</span>}
       {p && <Plate v={p.ovr} size="sm" />}
       {onRemove && <button type="button" aria-label="Take out" onClick={onRemove} className="flex h-9 w-7 shrink-0 items-center justify-center text-muted-foreground"><X className="h-4 w-4" /></button>}
     </div>
@@ -198,7 +198,7 @@ function AddAsset({ save, o, side, onClose, add, openPlayer }: { save: HSave; o:
       <Tabs value={view} onChange={setView} options={[{ v: "nhl", label: "NHL" }, { v: "kids", label: "AHL and prospects" }, { v: "picks", label: "Picks", count: picks.length }]} />
       {view === "nhl" && <Pick label={side === "a" ? "Pay you'd keep on the player" : "Pay they'd keep on the player"} value={ret} onChange={setRet} options={[{ v: "0", label: "None" }, { v: "25", label: "25%" }, { v: "50", label: "Half" }]} />}
       {view === "picks" ? (
-        <div className="nh-list">{picks.map((p) => <button key={`${p.y}${p.r}${p.o}`} type="button" onClick={() => add({ k: "k", y: p.y, r: p.r, o: p.o })} className="flex min-h-12 w-full items-center gap-3 text-left text-sm font-semibold"><Mark team={save.teams[p.o]} size={22} /><span className="flex-1">{pickText(save, { k: "k", y: p.y, r: p.r, o: p.o }, t)} round</span></button>)}</div>
+        <div className="nh-list">{picks.map((p) => <button key={`${p.y}${p.r}${p.o}`} type="button" onClick={() => add({ k: "k", y: p.y, r: p.r, o: p.o })} className="flex min-h-12 w-full items-center gap-3 text-left text-sm font-semibold"><Mark team={save.teams[p.o]} size={22} /><span className="flex-1">{pickText(save, { k: "k", y: p.y, r: p.r, o: p.o }, t)}</span></button>)}</div>
       ) : (
         <div className="nh-list">{players.map((p) => { const r = potentialRead(save, p); return <PlayerRow key={p.id} save={save} p={p} onClick={() => openPlayer(p.id)} tag={clauseOf(p, save.season) ? <Flag>{clauseOf(p, save.season) === "M" ? "List" : clauseOf(p, save.season)}</Flag> : undefined} sub={`${p.age} · ${dealText(save, p)}`} note={view === "kids" ? `Could be ${r.text}${p.club ? ` · ${p.club}` : ""}` : undefined} right={<><Plate v={p.ovr} /><RowBtn onClick={() => add({ k: "p", id: p.id, ...(Number(ret) && p.k ? { ret: Number(ret) } : {}) })}>Add</RowBtn></>} />; })}</div>
       )}
@@ -215,7 +215,7 @@ function Shop({ save, setDeal }: { save: HSave; setDeal: (d: string) => void }) 
     <Section title="Shop a player">
       <p className="mb-2 text-xs text-muted-foreground">Pick one of yours and see what other teams would give.</p>
       <Chips value={id ?? ""} onChange={(v) => setId(v === id ? null : v)} options={mine.slice(0, 26).map((p) => ({ v: p.id, label: `${lastName(p.n)} ${p.ovr}` }))} />
-      {id && (offers.length ? <div className="nh-list mt-2">{offers.map((x) => <button key={x.t} type="button" onClick={() => setDeal(writeDeal(x.offer))} className="flex w-full items-center gap-3 py-2.5 text-left"><Mark team={save.teams[x.t]} size={26} /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-snug">{x.offer.bGive.map((a) => (a.k === "p" ? playerOf(save, a.id)?.n : `${pickText(save, a, x.t)} round`)).join(", ")}</span><span className="block text-xs text-muted-foreground">{x.why}</span></span></button>)}</div> : <p className="mt-2 text-sm text-muted-foreground">Nobody is offering anything for him right now. {hardBlocks(save, { a: save.team, b: (save.team + 1) % 32, aGive: [{ k: "p", id }], bGive: [] })[0] ?? ""}</p>)}
+      {id && (offers.length ? <div className="nh-list mt-2">{offers.map((x) => <button key={x.t} type="button" onClick={() => setDeal(writeDeal(x.offer))} className="flex w-full items-center gap-3 py-2.5 text-left"><Mark team={save.teams[x.t]} size={26} /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-snug">{x.offer.bGive.map((a) => (a.k === "p" ? playerOf(save, a.id)?.n : pickText(save, a, x.t))).join(", ")}</span><span className="block text-xs text-muted-foreground">{x.why}</span></span></button>)}</div> : <p className="mt-2 text-sm text-muted-foreground">Nobody is offering anything for him right now. {hardBlocks(save, { a: save.team, b: (save.team + 1) % 32, aGive: [{ k: "p", id }], bGive: [] })[0] ?? ""}</p>)}
     </Section>
   );
 }
@@ -243,7 +243,7 @@ function Agents({ save, openPlayer }: Omit<P, "update">) {
       <p className="mb-2 text-xs text-muted-foreground">{save.phase === "offseason" ? `${money(s.cap - s.total)} of cap room.` : `You can add ${money(Math.max(0, s.canAdd))} today.`} {save.off && ["review", "lottery", "resign", "draft"].includes(save.off.stage) ? "The best names arrive on July 1." : ""}</p>
       <Chips value={pos} onChange={(v) => { setPos(v); setN(25); }} options={[{ v: "all", label: "Everyone" }, { v: "C", label: "Centers" }, { v: "W", label: "Wingers" }, { v: "D", label: "Defense" }, { v: "G", label: "Goalies" }]} />
       <div className="nh-list">{list.slice(0, n).map((p) => { const a = askOf(save, p, save.season, false); return <PlayerRow key={p.id} save={save} p={p} onClick={() => openPlayer(p.id)} sub={`${p.age}${seasonText(save, p) ? ` · ${seasonText(save, p)}` : ""}`} note={`Wants ${money(a.aav)} for ${a.years} year${a.years === 1 ? "" : "s"}`} right={<><Plate v={p.ovr} /><RowBtn onClick={() => openPlayer(p.id)}>Talk</RowBtn></>} />; })}</div>
-      {!list.length && <Empty title="Nobody at this position" />}
+      {!list.length && <Empty title="Nobody is unsigned right now" hint={save.phase === "offseason" ? "Try another position." : "Players come loose when teams let them go. July 1 is when the market opens."} />}
       {list.length > n && <Ghost className="mt-2 w-full" onClick={() => setN(n + 25)}>Show more</Ghost>}
       <Rule>{RULE_TEXT.ufa}</Rule>
     </Section>

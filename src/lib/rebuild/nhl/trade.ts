@@ -129,7 +129,8 @@ export interface Answer {
 }
 
 const playerOf = (save: HSave, id: string) => save.players.find((q) => q.id === id);
-const name = (save: HSave, t: number) => (save.teams[t] as HTeam).n;
+const Name = (save: HSave, t: number) => `The ${(save.teams[t] as HTeam).nick}`;
+const name = (save: HSave, t: number) => `the ${(save.teams[t] as HTeam).nick}`;
 
 /** Would he waive his clause to go there? Returns the reason when he won't. */
 function clauseBlock(save: HSave, p: HPlayer, to: number): string | null {
@@ -165,9 +166,9 @@ export function hardBlocks(save: HSave, o: Offer): string[] {
     const keeping = gives.filter((a) => a.k === "p" && (a.ret ?? 0) > 0) as { k: "p"; id: string; ret?: number }[];
     if (keeping.length) {
       const already = save.dead.filter((d) => d.t === from && d.n.includes("(kept salary)") && (d.amt[save.season - d.s] ?? 0) > 0);
-      if (already.length + keeping.length > RETAIN_MAX_CONTRACTS) out.push(`${name(save, from)} would be keeping pay on more than ${RETAIN_MAX_CONTRACTS} contracts.`);
+      if (already.length + keeping.length > RETAIN_MAX_CONTRACTS) out.push(`${Name(save, from)} would be keeping pay on more than ${RETAIN_MAX_CONTRACTS} contracts.`);
       const sum = already.reduce((s, d) => s + (d.amt[save.season - d.s] ?? 0), 0) + keeping.reduce((s, a) => s + (capHit(playerOf(save, a.id) as HPlayer, save.season) * (a.ret ?? 0)) / 100, 0);
-      if (sum > save.cap * RETAIN_MAX_CAP_SHARE) out.push(`${name(save, from)} would be keeping more than 15% of the cap in other teams' pay.`);
+      if (sum > save.cap * RETAIN_MAX_CAP_SHARE) out.push(`${Name(save, from)} would be keeping more than 15% of the cap in other teams' pay.`);
     }
   }
   // Cap, roster and contract limits after the trade.
@@ -182,11 +183,11 @@ export function hardBlocks(save: HSave, o: Offer): string[] {
       }, 0);
     const sheet = capSheet(save, t);
     const net = hitOf(gets, true) - hitOf(gives, false);
-    if (net > 0 && net > sheet.canAdd) out.push(`${name(save, t)} would be ${fmtK(net - sheet.canAdd)} over the cap.`);
+    if (net > 0 && net > sheet.canAdd) out.push(`${Name(save, t)} would be ${fmtK(net - sheet.canAdd)} over the cap.`);
     const books = dailyBooks(save, t);
     const count = (list: Asset[], f: (p: HPlayer) => boolean) => list.filter((a) => a.k === "p" && f(playerOf(save, a.id) as HPlayer)).length;
     const contracts = books.contracts + count(gets, (p) => !!p?.k) - count(gives, (p) => !!p?.k);
-    if (contracts > CONTRACT_MAX) out.push(`${name(save, t)} would have ${contracts} contracts. The limit is 50.`);
+    if (contracts > CONTRACT_MAX) out.push(`${Name(save, t)} would have ${contracts} contracts. The limit is 50.`);
     const nhl = books.nhl + count(gets, (p) => p?.st === "nhl") - count(gives, (p) => p?.st === "nhl");
     if (t === save.team && nhl > rosterMax(save)) out.push(`You'd have ${nhl} players on the NHL roster. Send someone down first, or include another player.`);
   }
@@ -273,7 +274,7 @@ export interface TradeRecord {
 }
 
 function describe(save: HSave, a: Asset): string {
-  if (a.k === "k") return `${a.y} round ${a.r} pick${a.o >= 0 ? ` (${(save.teams[a.o] as HTeam).ab})` : ""}`;
+  if (a.k === "k") return `a ${a.y} ${["1st", "2nd", "3rd"][a.r - 1] ?? `${a.r}th`}-round pick${a.o >= 0 ? ` (${(save.teams[a.o] as HTeam).ab})` : ""}`;
   const p = playerOf(save, a.id);
   return `${p?.n ?? "a player"}${a.ret ? ` (${a.ret}% of his pay kept)` : ""}`;
 }
@@ -309,7 +310,7 @@ export function executeTrade(save: HSave, o: Offer, why?: string): TradeRecord {
   const log = (save.tradeLog ??= []);
   log.push(rec);
   if (log.length > 120) log.splice(0, log.length - 120);
-  const text = `${name(save, o.a)} get ${rec.aGot.join(", ") || "nothing"}. ${name(save, o.b)} get ${rec.bGot.join(", ") || "nothing"}.${why ? ` ${why}` : ""}`;
+  const text = `${Name(save, o.a)} get ${rec.aGot.join(", ").replace(/, ([^,]*)$/, " and $1") || "nothing"}. ${Name(save, o.b)} get ${rec.bGot.join(", ").replace(/, ([^,]*)$/, " and $1") || "nothing"}.${why ? ` ${why}` : ""}`;
   pushNews(save, note(save, "trade", text, o.a));
   return rec;
 }
@@ -378,7 +379,7 @@ export function shopPlayer(save: HSave, id: string): { t: number; offer: Offer; 
     if (!offer.bGive.length) continue;
     const mode = teamMode(save, t);
     const slotText = p.p === "G" ? "in goal" : p.p === "D" ? "on defense" : "up front";
-    out.push({ t, offer, mode, v: spent, why: mode === "buy" ? `${name(save, t)} are in the race and want help ${slotText}.` : mode === "sell" ? `${name(save, t)} are building and like his age and contract.` : `${name(save, t)} see a fit ${slotText}.` });
+    out.push({ t, offer, mode, v: spent, why: mode === "buy" ? `${Name(save, t)} are in the race and want help ${slotText}.` : mode === "sell" ? `${Name(save, t)} are building and like his age and contract.` : `${Name(save, t)} see a fit ${slotText}.` });
   }
   return out.sort((a, b) => b.v - a.v).slice(0, 5).map(({ v: _v, ...rest }) => rest);
 }
@@ -403,7 +404,7 @@ export function aiTrades(save: HSave): TradeRecord[] {
   for (let n = 0; n < deals; n++) {
     const seller = sellers[hashId(`${save.seed}:sel:${save.day}:${n}`) % sellers.length] as number;
     const rentals = save.players
-      .filter((p) => p.t === seller && p.st === "nhl" && !p.inj && p.age >= 26 && p.ovr >= 75 && p.k && yearsLeft(p, save.season) <= (p.ovr >= 84 ? 3 : 1) && (p.at ?? -99) < save.day - 20)
+      .filter((p) => p.t === seller && p.st === "nhl" && !p.inj && p.age >= 26 && p.ovr >= 75 && p.k && yearsLeft(p, save.season) <= (p.ovr >= 82 && p.ovr < 88 ? 3 : 1) && (p.at ?? -99) < save.day - 20)
       .sort((a, b) => b.ovr - a.ovr);
     const p = rentals[hashId(`${save.seed}:rent:${save.day}:${n}`) % Math.max(1, Math.min(3, rentals.length))];
     if (!p) continue;
@@ -433,11 +434,12 @@ export function aiTrades(save: HSave): TradeRecord[] {
         }
       }
       if (!offer.bGive.length || spent < price * 0.6) continue;
-      const need = p.p === "G" ? "a goalie" : p.p === "D" ? "help on defense" : "scoring depth";
+      const need = p.p === "G" ? "a goalie" : p.p === "D" ? "help on defense" : p.ovr >= 86 ? "a scorer up front" : "scoring depth";
+      const last = yearsLeft(p, save.season) <= 1;
       const why = say(save, `aiw:${save.day}:${n}`, [
-        `${name(save, seller)} are out of the race and ${p.n}'s deal is nearly up. ${name(save, buyer)} needed ${need}.`,
-        `${name(save, buyer)} are pushing for the playoffs and wanted ${need}. ${name(save, seller)} took picks for a player they weren't keeping.`,
-        `${name(save, seller)} are selling. ${name(save, buyer)} get ${need} for the run.`,
+        `${Name(save, seller)} are out of the race${last ? ` and ${p.n}'s deal is nearly up` : ""}. ${Name(save, buyer)} needed ${need}.`,
+        `${Name(save, buyer)} are pushing for the playoffs and wanted ${need}. ${Name(save, seller)} ${last ? "took picks for a player they weren't keeping" : "are starting over and took the picks"}.`,
+        `${Name(save, seller)} are selling. ${Name(save, buyer)} get ${need} for the run.`,
       ]);
       out.push(executeTrade(save, offer, why));
       done = true;

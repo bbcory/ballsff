@@ -229,7 +229,7 @@ export function unitGrades(line: HPlayer[]): { off: number; def: number } {
   if (!line.length) return { off: 0, def: 0 };
   const off = line.reduce((s, p) => s + offOf(p), 0) / line.length;
   const def = line.reduce((s, p) => s + defOf(p), 0) / line.length;
-  return { off: Math.round(off), def: Math.round(def) };
+  return { off: Math.min(99, Math.round(off)), def: Math.min(99, Math.round(def)) };
 }
 
 /** One number for a team's dressed lineup (for power rankings and the computer's own read of itself). */

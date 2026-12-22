@@ -35,6 +35,7 @@ export function TeamTab({ save, view, setView, update, openPlayer }: P & { view:
 
 type Spot = { k: "f" | "d" | "g" | "pp" | "pk"; r: number; i: number };
 const at = (l: Lines, s: Spot): string => (s.k === "g" ? (l.g[s.i] ?? "") : (l[s.k][s.r]?.[s.i] ?? ""));
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const FW = ["LW", "C", "RW"];
 
 function LineSheet({ save, update, openPlayer }: P) {
@@ -92,7 +93,7 @@ function LineSheet({ save, update, openPlayer }: P) {
       </button>
     );
   };
-  const tag = (c: Chem, title: string) => <button type="button" onClick={() => setWhy({ title, c })} className={`min-h-8 text-xs font-semibold ${c.pct > 1.5 ? "text-success" : c.pct < 0 ? "text-destructive" : "text-muted-foreground"}`}>Chemistry {c.pct > 0 ? "+" : ""}{c.pct}%</button>;
+  const tag = (c: Chem, title: string) => <button type="button" onClick={() => setWhy({ title, c })} className={`min-h-8 text-xs font-semibold ${c.pct >= 1 ? "text-success" : c.pct < 0 ? "text-destructive" : "text-muted-foreground"}`}>Chemistry {c.pct > 0 ? "+" : ""}{c.pct}%</button>;
   const spare = roster.filter((p) => !dressedSkaters(l).includes(p.id) && !l.g.includes(p.id));
   return (
     <>
@@ -149,7 +150,7 @@ function PickSpot({ save, spot, onClose, put, openPlayer }: { save: HSave; spot:
   const dressed = new Set(dressedSkaters(save.lines));
   const ok = (p: HPlayer) => (spot.k === "g" ? p.p === "G" : p.p !== "G") && (spot.k === "pp" || spot.k === "pk" ? dressed.has(p.id) : spot.k === "f" ? isF(p.p) : spot.k === "d" ? p.p === "D" : true) && (spot.k !== "pk" || (spot.i < 2 ? isF(p.p) : p.p === "D"));
   const list = activeOf(save, save.team).filter((p) => canPlay(p) && ok(p) && p.id !== cur?.id).sort((a, b) => b.ovr - a.ovr);
-  const now = (p: HPlayer) => (dressed.has(p.id) || save.lines.g.includes(p.id) ? (p.p === "G" ? lineWord(p, roleNow(save, p)) : `${lineWord(p, roleNow(save, p))} now`) : "Not dressed");
+  const now = (p: HPlayer) => (dressed.has(p.id) || save.lines.g.includes(p.id) ? (p.p === "G" ? cap(lineWord(p, roleNow(save, p))) : `${cap(lineWord(p, roleNow(save, p)))} now`) : "Not dressed");
   return (
     <Sheet open onClose={onClose} title="Who goes here?" team={save.teams[save.team]}>
       {cur && <><PlayerRow save={save} p={cur} onClick={() => openPlayer(cur.id)} tag={<Flag>Here now</Flag>} sub={seasonText(save, cur) || "No games yet"} right={<Plate v={cur.ovr} />} /></>}
@@ -221,7 +222,7 @@ function Coach({ save, update }: Omit<P, "openPlayer">) {
   return (
     <>
       <Section title={c.n}>
-        <p className="mb-2 text-xs text-muted-foreground">{years <= 1 ? "In his first year here" : `${years} years behind your bench`}. {c.vet >= 65 ? "Trusts veterans over kids." : c.vet <= 35 ? "Gives young players a chance." : "Plays whoever has earned it."}</p>
+        <p className="mb-2 text-xs text-muted-foreground">{c.real && c.y <= 2027 ? "" : years <= 1 ? "In his first year here. " : `${years} years behind your bench. `}{c.vet >= 65 ? "Trusts veterans over kids." : c.vet <= 35 ? "Gives young players a chance." : "Plays whoever has earned it."}</p>
         <Grades c={c} />
       </Section>
       <Section title={`System: ${SYSTEMS[c.sys].label}`}>
