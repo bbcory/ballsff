@@ -642,6 +642,7 @@ export class Court3D {
   private ringIn: THREE.Mesh;
   private ringMat: THREE.MeshBasicMaterial;
   private mark: THREE.Mesh;
+  private job: THREE.Mesh;
   private markMat: THREE.MeshBasicMaterial;
   private ringInMat: THREE.MeshBasicMaterial;
   private flashT = 9;
@@ -736,6 +737,14 @@ export class Court3D {
     this.mark.renderOrder = 2;
     this.mark.visible = false;
     this.scene.add(this.mark);
+    const jobMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+    const jobGeo = new THREE.RingGeometry(0.75, 0.95, 28);
+    this.job = new THREE.Mesh(jobGeo, jobMat);
+    this.job.rotation.x = -Math.PI / 2;
+    this.job.renderOrder = 2;
+    this.job.visible = false;
+    this.scene.add(this.job);
+    this.disposables.push(jobMat, jobGeo);
     this.disposables.push(this.ringMat, this.ringInMat, outGeo, inGeo, this.shadowMat, this.markMat, markGeo);
 
     // Net: a tapered open tube drawn as its wires.
@@ -1021,9 +1030,19 @@ export class Court3D {
 
     // Release cue.
     const me = sim.ents[focus];
-    const s = me?.shot;
+    // On offense the cue is on your shooter. On defense it is on the man shooting near you: jump so you are at the
+    // top as the ring closes.
+    let cueOn = me && me.shot && me.shot.rel < 0 && !me.shot.auto && me.shot.kind !== "dunk" ? me : null;
+    const guarding = !cueOn && !!me && me.side === 1 && sim.human[1];
+    if (guarding && me) {
+      for (const o of sim.ents) {
+        if (o.side === 0 && o.shot && o.shot.rel < 0 && o.shot.kind !== "dunk" && Math.hypot(o.x - me.x, o.y - me.y) < 10) cueOn = o;
+      }
+    }
+    const s = cueOn?.shot;
     this.flashT += dt;
-    if (me && s && s.rel < 0 && !s.auto && s.kind !== "dunk") {
+    if (cueOn && s) {
+      const me = cueOn;
       const left = s.ideal - s.t;
       const target = 2.1;
       const r = Math.max(0.5, target + left * 0.13);
@@ -1033,8 +1052,8 @@ export class Court3D {
       this.ringIn.position.set(X(me.x), 0.04, me.y);
       this.ringOut.scale.set(r, r, 1);
       this.ringIn.scale.set(target, target, 1);
-      this.ringMat.color.setHex(inWin ? GRADE_COLOR.perfect! : left < 0 ? GRADE_COLOR.late! : 0xffffff);
-      this.ringInMat.color.setHex(inWin ? GRADE_COLOR.perfect! : 0xffffff);
+      this.ringMat.color.setHex(guarding ? (inWin ? GRADE_COLOR.late : GRADE_COLOR.early) : inWin ? GRADE_COLOR.perfect : left < 0 ? GRADE_COLOR.late : 0xffffff);
+      this.ringInMat.color.setHex(guarding ? GRADE_COLOR.early : inWin ? GRADE_COLOR.perfect : 0xffffff);
       this.ringInMat.opacity = inWin ? 1 : 0.6;
       this.ringMat.opacity = 0.95;
     } else if (this.flashT < 0.45) {
@@ -1052,7 +1071,10 @@ export class Court3D {
     }
 
     // Your player's ring (five on five only, and not while the release cue is on him).
-    this.mark.visible = sim.mode === "half" && !!me && !this.ringOut.visible;
+    this.mark.visible = sim.mode === "half" && !!me && !(this.ringOut.visible && cueOn === me);
+    // Your job on defense: a faint ring where the computer would stand.
+    this.job.visible = guarding && !!me && Math.hypot(me.tx - me.x, me.ty - me.y) > 2.2;
+    if (me && this.job.visible) this.job.position.set(X(me.tx), 0.03, me.ty);
     if (me && this.mark.visible) {
       this.mark.position.set(X(me.x), 0.035, me.y);
       this.markMat.opacity = 0.6 + Math.sin(this.clock * 5) * 0.2;

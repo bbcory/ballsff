@@ -83,6 +83,8 @@ export interface Ent {
   mvx: number;
   mvy: number;
   cd: number;
+  /** Steps until a person's own reach is ready again. */
+  rcd: number;
   /** Steps left of a contest jump, and steps until he reacts to a shot going up. */
   jump: number;
   react: number;
@@ -154,16 +156,31 @@ export type Ev =
   | { k: "clock"; n: number }
   | { k: "play"; n: number; play: PlayId }
   | { k: "trip"; n: number }
+  | { k: "reach"; n: number; e: number; ok: boolean; timed: boolean }
+  | { k: "cover"; n: number; cover: Cover }
   | { k: "feed"; n: number; e: number }
   | { k: "catch"; n: number; e: number };
 
 /**
  * One recorded input: [step, side, code, a, b]. Codes: 0 stick (a, b = −127…127), 1 SHOOT down, 2 SHOOT up,
  * 3 PASS (a = the teammate, or −1 to throw where the stick points), 4 MOVE (a dribble move the way the stick
- * points), 5 call a play (a = its place in PLAYS).
+ * points), 5 call a play (a = its place in PLAYS). On defense: 6 CONTEST (jump), 7 STEAL (reach), 8 SWITCH to the
+ * defender nearest the ball, 9 call a coverage (a = its place in COVERS).
  */
 export type Input = [number, 0 | 1, number, number, number];
-export const IN = { stick: 0, shootDown: 1, shootUp: 2, pass: 3, move: 4, play: 5 } as const;
+export const IN = { stick: 0, shootDown: 1, shootUp: 2, pass: 3, move: 4, play: 5, contest: 6, steal: 7, swap: 8, cover: 9 } as const;
+
+/** Defensive calls. Each has a strength and a weakness; the offense is never told which is on. */
+export const COVERS = ["man", "zone", "switch", "double", "press"] as const;
+export type Cover = (typeof COVERS)[number];
+export const COVER_NAME: Record<Cover, string> = { man: "Man to man", zone: "Zone", switch: "Switch all", double: "Double the ball", press: "Pressure" };
+export const COVER_HINT: Record<Cover, string> = {
+  man: "Everyone guards his own man.",
+  zone: "Pack the paint. Protects the rim, gives up threes.",
+  switch: "Trade men on every screen. No open roll, but mismatches.",
+  double: "A second defender goes at the ball. Forces mistakes, leaves a man open.",
+  press: "Up in everyone's shirt. Takes away threes, gives up drives.",
+};
 
 export const PLAYS = ["motion", "pnr", "iso", "post", "shooter"] as const;
 export type PlayId = (typeof PLAYS)[number];
@@ -202,6 +219,8 @@ export interface SimOptions {
   human?: [boolean, boolean];
   /** For balance runs: a computer side shoots like a thumb that is off by this many steps (a bell curve). */
   thumb?: [number | null, number | null];
+  /** The coverage the defense opens in (a person can change it; the computer keeps it). */
+  cover?: Cover;
 }
 
 /** Top speed in feet a second, with and without the ball. */
@@ -248,12 +267,15 @@ export class HoopSim {
   drive = 0;
   /** The trip the computer last called a play on. */
   called = 0;
+  /** The defense's call. */
+  cover: Cover = "man";
 
   constructor(opts: SimOptions) {
     this.opts = opts;
     this.rng = makeRng(opts.seed);
     this.mode = opts.mode ?? "shoot";
     this.human = opts.human ?? [true, false];
+    this.cover = opts.cover ?? "man";
     const spots = opts.spots ?? [[CT.rimX, CT.ftY]];
     opts.off.forEach((pl, k) => this.ents.push(this.make(pl, 0, spots[k]?.[0] ?? CT.rimX, spots[k]?.[1] ?? CT.ftY + 4 * k)));
     (opts.def ?? []).forEach((pl, k) => this.ents.push(this.make(pl, 1, CT.rimX + (k - 2) * 5, CT.rimY + 8)));
@@ -274,7 +296,7 @@ export class HoopSim {
   private make(pl: PPlayer, side: 0 | 1, x: number, y: number): Ent {
     return {
       i: this.ents.length, side, pl, x, y, vx: 0, vy: 0, dir: -Math.PI / 2, z: 0, act: "idle", shot: null, since: 999,
-      man: -1, tx: x, ty: y, slot: -1, stun: 0, mv: 0, mvx: 0, mvy: 0, cd: 0, jump: 0, react: -1, caught: 999, from: -1,
+      man: -1, tx: x, ty: y, slot: -1, stun: 0, mv: 0, mvx: 0, mvy: 0, cd: 0, rcd: 0, jump: 0, react: -1, caught: 999, from: -1,
       st: { fga: 0, fgm: 0, tpa: 0, tpm: 0, pts: 0, ast: 0, tov: 0, stl: 0, blk: 0 },
     };
   }
@@ -318,6 +340,13 @@ export class HoopSim {
     b.pick = -1;
     b.dead = 0;
     this.ctrl[0] = o[0]!.i;
+    // A person on defense starts on the ball.
+    this.ctrl[1] = this.human[1] ? o[0]!.man : -1;
+    // Coverages that trade men start each trip matched up again.
+    o.forEach((e, k) => {
+      e.man = d[k]?.i ?? -1;
+      if (d[k]) d[k]!.man = e.i;
+    });
     this.phase = "live";
     this.deadT = 0;
     this.clock = SHOT_CLOCK;
@@ -334,7 +363,7 @@ export class HoopSim {
     e.act = "idle";
     e.shot = null;
     e.since = 999;
-    e.stun = e.mv = e.cd = e.jump = 0;
+    e.stun = e.mv = e.cd = e.rcd = e.jump = 0;
     e.react = -1;
     e.caught = 999;
     e.from = -1;
@@ -377,6 +406,21 @@ export class HoopSim {
   callPlay(side: 0 | 1, play: PlayId) {
     this.rec(side, IN.play, PLAYS.indexOf(play));
   }
+  /** Defense: leave the floor with a hand up. */
+  contest(side: 0 | 1) {
+    this.rec(side, IN.contest);
+  }
+  /** Defense: reach for the ball. */
+  steal(side: 0 | 1) {
+    this.rec(side, IN.steal);
+  }
+  /** Defense: take the defender nearest the ball. */
+  swap(side: 0 | 1) {
+    this.rec(side, IN.swap);
+  }
+  callCover(side: 0 | 1, cover: Cover) {
+    this.rec(side, IN.cover, COVERS.indexOf(cover));
+  }
 
   /** Apply one input (live or replayed). Inputs that make no sense right now do nothing. */
   apply(inp: Input) {
@@ -387,8 +431,28 @@ export class HoopSim {
       return;
     }
     if (!this.human[side] || this.phase !== "live") return;
+    if (code === IN.cover && side === 1 && COVERS[a]) {
+      this.cover = COVERS[a]!;
+      this.events.push({ k: "cover", n: this.n, cover: this.cover });
+      return;
+    }
+    if (code === IN.swap && side === 1) {
+      const b = this.ball;
+      let best = 1e9;
+      for (const d of this.side(1)) {
+        const dist = Math.hypot(d.x - b.x, d.y - b.y);
+        if (d.i !== this.ctrl[1] && dist < best) {
+          best = dist;
+          this.ctrl[1] = d.i;
+        }
+      }
+      return;
+    }
     const e = this.ents[this.ctrl[side]];
     if (!e) return;
+    if (code === IN.contest && side === 1) return this.doContest(e);
+    if (code === IN.steal && side === 1) return this.doReach(e, true);
+    if (side !== 0) return;
     if (code === IN.shootDown) this.gather(e, false);
     else if (code === IN.shootUp) {
       if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.release(e);
@@ -414,7 +478,9 @@ export class HoopSim {
       if (d.side === e.side) continue;
       let dist = Math.hypot(d.x - e.x, d.y - e.y);
       // A taller, longer defender bothers a shot from further off; a hand up in the air more still.
-      dist -= (d.pl.ht - 78) * 0.04 + (d.jump > 0 ? 0.6 : 0) + (d.pl.a.pdf - 70) * 0.012;
+      // In the air he bothers it more, most of all near the top of his jump.
+      const up = d.jump > 0 ? 1 - d.jump / 28 : -1;
+      dist -= (d.pl.ht - 78) * 0.04 + (up < 0 ? 0 : up > 0.22 && up < 0.78 ? 1.2 : 0.4) + (d.pl.a.pdf - 70) * 0.012;
       // A defender he has already gone past bothers him less.
       const behind = (d.x - e.x) * (CT.rimX - e.x) + (d.y - e.y) * (CT.rimY - e.y) < 0;
       if (behind) dist += 1.6;
@@ -507,7 +573,7 @@ export class HoopSim {
       const lane = Math.hypot(e.x + dx * u - d.x, e.y + dy * u - d.y);
       const reach = 2.1 + (d.pl.a.stl - 60) * 0.035 + (d.pl.ht - 78) * 0.02;
       if (lane >= reach) continue;
-      const p = clamp((1 - lane / reach) * (0.2 + (d.pl.a.stl - e.pl.a.pas) * 0.005 + len * 0.004), 0, 0.85);
+      const p = clamp((1 - lane / reach) * (0.2 + (d.pl.a.stl - e.pl.a.pas) * 0.005 + len * 0.004) * (this.cover === "press" ? 1.6 : 1), 0, 0.85);
       if (p > best.p) best = { p, by: d.i, at: u };
     }
     return best;
@@ -584,6 +650,56 @@ export class HoopSim {
       d.stun = Math.max(d.stun, beat);
     }
     this.events.push({ k: "move", n: this.n, e: e.i, timed, beat });
+  }
+
+  /** A defender leaves the floor. Timed so he is at the top as the ball leaves, it bothers the shot most. */
+  doContest(d: Ent) {
+    if (d.jump > 0 || d.stun > 0) return;
+    d.jump = 28;
+    d.react = -1;
+  }
+
+  /**
+   * A defender reaches for the ball. It gets there when the ball is exposed (mid dribble move, or just caught) and
+   * his hands are better than the handle; a reach at nothing leaves him leaning. `mine` = a person pressed it.
+   */
+  doReach(d: Ent, mine: boolean) {
+    if ((mine ? d.rcd : d.cd) > 0 || d.stun > 0 || d.jump > 0) {
+      // Mashing: off balance, and the man he is guarding goes.
+      if (mine) d.stun = Math.max(d.stun, 9);
+      return;
+    }
+    if (mine) d.rcd = 55;
+    else d.cd = 95 + this.rng.int(90);
+    const b = this.ball;
+    const roll = this.rng.next();
+    if (b.state === "pass" && b.pick < 0 && mine) {
+      // In the passing lane with the ball going by: a deflection.
+      const thrower = this.ents[this.ents[b.to]?.from ?? -1];
+      const reach = 3 + (d.pl.a.stl - 60) * 0.03 + (d.pl.ht - 78) * 0.03;
+      const ok = !!thrower && Math.hypot(d.x - b.x, d.y - b.y) < reach && roll < 0.75;
+      this.events.push({ k: "reach", n: this.n, e: d.i, ok, timed: ok });
+      if (ok) this.turnover("steal", thrower!, d, "pass");
+      else d.stun = 8;
+      return;
+    }
+    const h = b.state === "held" ? this.ents[b.holder] : null;
+    if (!h || h.side === d.side || h.act !== "idle" || Math.hypot(d.x - h.x, d.y - h.y) > 3.7) {
+      if (mine) {
+        d.stun = 8;
+        this.events.push({ k: "reach", n: this.n, e: d.i, ok: false, timed: false });
+      }
+      return;
+    }
+    // Exposed = he is in the middle of a dribble move, or the pass only just got to him.
+    const timed = (h.mv > 0 && h.mv < 11) || h.caught < 14;
+    const helpers = this.ents.filter((o) => o.side === d.side && o !== d && Math.hypot(o.x - h.x, o.y - h.y) < 3.6).length;
+    const base = mine ? 0.05 : 0.011;
+    const p = clamp(base + (d.pl.a.stl - h.pl.a.hnd) * (mine ? 0.004 : 0.0011) + (timed ? (mine ? 0.24 : 0.02) : 0) + helpers * (mine || this.cover === "double" ? 0.06 : 0.012) + (this.cover === "press" ? 0.035 : 0), 0.003, 0.6);
+    const ok = roll < p;
+    this.events.push({ k: "reach", n: this.n, e: d.i, ok, timed });
+    if (ok) this.turnover("steal", h, d, "strip");
+    else if (mine) d.stun = 12;
   }
 
   /** The ball changes hands and the trip is over. */
@@ -665,7 +781,8 @@ export class HoopSim {
         const front = (d.x - e.x) * (CT.rimX - e.x) + (d.y - e.y) * (CT.rimY - e.y) > 0;
         if (dist > reach || !front) continue;
         const blkBase = [0.34, 0.13, 0.05][read.spot]!;
-        const p = blkBase * Math.pow(d.pl.a.blk / 62, 1.6) * (1 - (dist / reach) * 0.5);
+        const up = 1 - d.jump / 28;
+        const p = blkBase * Math.pow(d.pl.a.blk / 62, 1.6) * (1 - (dist / reach) * 0.5) * (up > 0.22 && up < 0.78 ? 1.35 : 0.6);
         if (p > top) {
           top = p;
           blocker = d;
@@ -755,6 +872,11 @@ export class HoopSim {
     this.moveBall();
   }
 
+  /** A person on defense is steering (off the stick, the computer plays his man for him: hands-off is the computer). */
+  steering(side: 0 | 1): boolean {
+    return Math.hypot(this.sx[side], this.sy[side]) > 0.12;
+  }
+
   /** Where the ball handler was `lag` steps ago. */
   was(lag: number): [number, number] | null {
     const t = this.trail;
@@ -769,13 +891,18 @@ export class HoopSim {
     if (e.since < 999) e.since++;
     if (e.caught < 999) e.caught++;
     if (e.cd > 0) e.cd--;
+    if (e.rcd > 0) e.rcd--;
     if (e.stun > 0) e.stun--;
     if (e.react > 0) e.react--;
     if (e.jump > 0) {
       e.jump--;
       const u = 1 - e.jump / 28;
       e.z = Math.max(0, (2.1 + (e.pl.a.ath - 70) * 0.02) * 4 * u * (1 - u));
-      if (e.jump === 0) e.z = 0;
+      if (e.jump === 0) {
+        // Coming down takes a moment: a jump at nothing costs him his man.
+        e.z = 0;
+        e.stun = Math.max(e.stun, 5);
+      }
     }
     if (e.act === "shoot" && e.shot) {
       const s = e.shot;
@@ -823,7 +950,10 @@ export class HoopSim {
         e.mv--;
         tx = e.mvx;
         ty = e.mvy;
-      } else if (mine) {
+      } else if (e.jump > 0) {
+        tx = e.vx * 0.5;
+        ty = e.vy * 0.5;
+      } else if (mine && (e.side === 0 || this.steering(e.side))) {
         tx = this.sx[e.side] * top;
         ty = this.sy[e.side] * top;
       } else if (this.mode === "half" && this.phase === "live") {

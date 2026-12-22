@@ -5,7 +5,8 @@ import type { NAttrs } from "../types";
 import { shoot, thumbErr, waitBall, walkTo } from "./bot";
 import { CORNER_Y, CT, isThree, rimDist, spotOf } from "./court";
 import { judge, ratingChance, readShot, SHOT } from "./shot";
-import { HoopSim, type PPlayer } from "./sim";
+import { rimDist as rd } from "./court";
+import { HoopSim, type Cover, type PPlayer } from "./sim";
 
 const attrs = (v: number, over: Partial<NAttrs> = {}): NAttrs => ({ ins: v, mid: v, tp: v, ft: v, hnd: v, pas: v, orb: v, drb: v, idf: v, pdf: v, stl: v, blk: v, ath: v, iq: v, ...over });
 const guy = (v: number, over: Partial<NAttrs> = {}, ht = 78): PPlayer => ({ id: `t${v}`, n: `Test ${v}`, j: "1", p: "SG", ht, a: attrs(v, over), td: { us: 50, t3: 50, rim: 50, fd: 50 } });
@@ -257,4 +258,89 @@ describe("five on five with a person on offense", () => {
     };
     expect(lost(true)).toBeGreaterThan(lost(false) + 0.1);
   }, 60_000);
+});
+
+// ── defense you play ────────────────────────────────────────────────────────
+
+describe("defense you play", () => {
+  const O = team(75);
+  const D = team(75, {}, "b");
+  /** Play `n` trips on defense with a scripted thumb; returns points allowed a trip and steals a trip. */
+  function guard(n: number, seed: number, thumb: (sim: HoopSim, k: number) => void, cover: Cover = "man", human = true) {
+    const sim = new HoopSim({ seed, off: O, def: D, mode: "half", human: [false, human], cover });
+    for (let k = 0; k < n * 60 * 40 && sim.results.length < n; k++) {
+      thumb(sim, k);
+      sim.step();
+    }
+    const rel = sim.events.filter((e) => e.k === "release");
+    return {
+      ppt: sim.pts[0] / sim.results.length,
+      steals: sim.results.filter((r) => r.k === "steal").length / sim.results.length,
+      threes: rel.filter((e) => e.k === "release" && e.three).length / rel.length,
+      rim: rel.filter((e) => e.k === "release" && e.dist <= 5).length / rel.length,
+      sim,
+    };
+  }
+  const many = (f: (seed: number) => number) => [31, 32, 33].reduce((a, s) => a + f(s), 0) / 3;
+
+  it("hands off, your defender is the computer's: the same game to the step", () => {
+    const mine = guard(40, 9, () => {});
+    const cpu = guard(40, 9, () => {}, "man", false);
+    expect(mine.sim.print()).toBe(cpu.sim.print());
+  });
+
+  it("replays exactly from recorded defensive thumbs", () => {
+    const rng = makeRng(4);
+    const a = guard(20, 12, (sim, k) => {
+      if (k % 35 === 0) sim.stick(1, rng.next() * 2 - 1, rng.next() * 2 - 1);
+      if (k % 90 === 40) sim.contest(1);
+      if (k % 130 === 70) sim.steal(1);
+      if (k % 300 === 150) sim.swap(1);
+      if (k % 500 === 250) sim.callCover(1, rng.pick(["zone", "press", "double", "switch", "man"] as const));
+    });
+    const again = HoopSim.replay({ seed: 12, off: O, def: D, mode: "half", human: [false, true], cover: "man" }, a.sim.inputs, a.sim.n);
+    expect(again.print()).toBe(a.sim.print());
+  });
+
+  it("a timed reach takes the ball; mashing STEAL gets you beaten", () => {
+    // The same reach, with the ball exposed (mid dribble move) and with it tucked away.
+    const rate = (exposed: boolean) => {
+      let ok = 0;
+      for (let seed = 1; seed <= 400; seed++) {
+        const sim = new HoopSim({ seed, off: O, def: D, mode: "half", human: [false, true] });
+        for (let k = 0; k < 12; k++) sim.step();
+        if (exposed) sim.handler()!.mv = 6;
+        sim.steal(1);
+        if (sim.results[0]?.k === "steal") ok++;
+      }
+      return ok / 400;
+    };
+    const timed = rate(true);
+    const blind = rate(false);
+    expect(timed).toBeGreaterThan(blind + 0.15);
+    expect(blind).toBeLessThan(0.12);
+    const mash = (sim: HoopSim, k: number) => {
+      if (k % 4 === 0) sim.steal(1);
+    };
+    const off = many((s) => guard(250, s, () => {}).ppt);
+    const bad = many((s) => guard(250, s, mash).ppt);
+    expect(bad).toBeGreaterThan(off + 0.03);
+  }, 120_000);
+
+  it("jumping at everything is worse than leaving it to the computer", () => {
+    const off = many((s) => guard(250, s, () => {}).ppt);
+    const jumpy = many((s) => guard(250, s, (sim, k) => void (k % 5 === 0 && sim.contest(1))).ppt);
+    expect(jumpy).toBeGreaterThan(off + 0.03);
+  }, 120_000);
+
+  it("coverages do what they say", () => {
+    const man = guard(500, 41, () => {}, "man", false);
+    const zone = guard(500, 41, () => {}, "zone", false);
+    const press = guard(500, 41, () => {}, "press", false);
+    expect(zone.rim).toBeLessThan(man.rim - 0.05);
+    expect(zone.threes).toBeGreaterThan(man.threes + 0.05);
+    expect(press.threes).toBeLessThan(man.threes - 0.05);
+    expect(press.rim).toBeGreaterThan(man.rim + 0.05);
+    expect(rd(25, 5.25)).toBe(0);
+  }, 120_000);
 });

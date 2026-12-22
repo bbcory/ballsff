@@ -228,36 +228,80 @@ export function defend(sim: HoopSim, side: 0 | 1) {
     }
   }
   const shooter = sim.ents.find((e) => e.side !== side && e.shot && e.shot.rel < 0) ?? null;
-  for (const d of ds) {
-    if (sim.human[side] && sim.ctrl[side] === d.i) continue;
-    const m = sim.ents[d.man];
-    if (!m) continue;
+  const cover = sim.cover;
+  const press = cover === "press";
+  // Switching: when a teammate comes to screen the ball, the two defenders trade men.
+  if (cover === "switch" && on && sim.n % 10 === 0) {
+    for (const o of sim.side(side === 0 ? 1 : 0)) {
+      if (o === h || Math.hypot(o.x - h.x, o.y - h.y) > 3.6) continue;
+      const other = sim.ents[o.man];
+      if (other && other !== on) {
+        [o.man, h.man] = [on.i, other.i];
+        on.man = o.i;
+        other.man = h.i;
+        break;
+      }
+    }
+  }
+  // Doubling: the next nearest defender goes at the ball too.
+  let doubler: Ent | null = null;
+  if (cover === "double" && hr < 32) {
+    let best = 1e9;
+    for (const d of ds) {
+      const dd = Math.hypot(d.x - h.x, d.y - h.y);
+      if (d.man !== h.i && dd < best) {
+        best = dd;
+        doubler = d;
+      }
+    }
+  }
+  // Zone: two up top, three along the back, everyone leaning toward the ball; the nearest one takes the ball.
+  const ZONE: [number, number][] = [[17, 21], [33, 21], [9, 9.5], [41, 9.5], [25, 8]];
+  let zoneOn = null as Ent | null;
+  if (cover === "zone") {
+    let best = 1e9;
+    ds.forEach((d, k) => {
+      const z = ZONE[k] ?? ZONE[4]!;
+      const dd = Math.hypot(z[0] - h.x, z[1] - h.y);
+      if (dd < best) {
+        best = dd;
+        zoneOn = d;
+      }
+    });
+  }
+  for (let k = 0; k < ds.length; k++) {
+    const d = ds[k]!;
+    // A person's defender is played for him until he steers; his buttons are always his own.
+    const mine = sim.human[side] && sim.ctrl[side] === d.i;
+    const auto = !mine || !sim.steering(side);
+    const m: Ent | null = cover === "zone" ? (d === zoneOn ? h : null) : (sim.ents[d.man] ?? null);
+    if (cover === "zone" && d !== zoneOn) {
+      const z = ZONE[k] ?? ZONE[4]!;
+      d.tx = z[0] + (h.x - z[0]) * 0.3;
+      d.ty = z[1] + (h.y - z[1]) * 0.26;
+    }
+    if (!m && cover !== "zone") continue;
     if (m === h) {
       // On the ball: guard where he was a moment ago (quicker feet and better feel shorten the moment).
       const lag = clamp(9 - (d.pl.a.pdf - 70) * 0.16 - (d.pl.a.iq - 70) * 0.08, 3, 13);
       const [px, py] = sim.was(lag) ?? [h.x, h.y];
       const r = rimDist(px, py) || 1;
       const far = r > 24 && h.pl.a.tp < 70 ? 2.2 : 0;
-      const gap = clamp(3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0), 2.1, 6.5);
+      const gap = clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1), 1.9, 6.5);
       d.tx = px + ((CT.rimX - px) / r) * gap;
       d.ty = py + ((CT.rimY - py) / r) * gap;
       // Reach for it now and then; good hands against a loose handle get there.
-      if (d.cd === 0 && d.stun <= 0 && h.act === "idle" && sim.ball.state === "held") {
-        d.cd = 95 + sim.rng.int(90);
-        const near = Math.hypot(d.x - h.x, d.y - h.y);
-        if (near < 3.7 && sim.rng.next() < 0.5) {
-          const p = clamp(0.011 + (d.pl.a.stl - h.pl.a.hnd) * 0.0011, 0.003, 0.05);
-          if (sim.rng.next() < p) {
-            sim.turnover("steal", h, d, "strip");
-            return;
-          }
-        }
+      if (auto && d.cd === 0 && d.stun <= 0 && h.act === "idle" && sim.ball.state === "held") {
+        if (sim.rng.next() < (press ? 0.75 : 0.5)) {
+          sim.doReach(d, false);
+          if (sim.phase !== "live") return;
+        } else d.cd = 95 + sim.rng.int(90);
       }
-    } else {
+    } else if (m) {
       // Off the ball: on the line to the rim, pulled toward the ball; tighter on shooters, looser far from it.
       const r = rimDist(m.x, m.y) || 1;
       const ballDist = Math.hypot(m.x - h.x, m.y - h.y);
-      const sag = clamp((ballDist > 20 ? 0.3 : 0.17) - (m.pl.a.tp - 72) * 0.006, 0.07, 0.42);
+      const sag = clamp((ballDist > 20 ? 0.3 : 0.17) - (m.pl.a.tp - 72) * 0.006, 0.07, 0.42) * (press ? 0.35 : 1);
       d.tx = m.x + (CT.rimX - m.x) * sag + (h.x - m.x) * 0.14;
       d.ty = m.y + (CT.rimY - m.y) * sag + (h.y - m.y) * 0.14;
       if (r < 9) {
@@ -265,6 +309,10 @@ export function defend(sim: HoopSim, side: 0 | 1) {
         d.tx = m.x + (h.x - m.x) * 0.1;
         d.ty = m.y + 1.6;
       }
+    }
+    if (d === doubler) {
+      d.tx = h.x + (d.x - h.x) * 0.12;
+      d.ty = h.y + (d.y - h.y) * 0.12 - 0.8;
     }
     if (d === helper) {
       const r = hr || 1;
@@ -274,11 +322,11 @@ export function defend(sim: HoopSim, side: 0 | 1) {
     // A shot is going up near him: close out, and leave the floor when he has read it.
     if (shooter && shooter.shot) {
       const near = Math.hypot(d.x - shooter.x, d.y - shooter.y);
-      if (near < 9 && (m === shooter || d === helper || near < 5)) {
+      if (near < 9 && (m === shooter || d === helper || near < 5 || mine)) {
         const r = rimDist(shooter.x, shooter.y) || 1;
         d.tx = shooter.x + ((CT.rimX - shooter.x) / r) * 2.7;
         d.ty = shooter.y + ((CT.rimY - shooter.y) / r) * 2.7;
-        if (d.react === 0 && d.jump === 0 && d.stun <= 0 && near < 5.2) {
+        if (auto && d.react === 0 && d.jump === 0 && d.stun <= 0 && near < 5.2) {
           d.jump = 28;
           d.react = -1;
         }
