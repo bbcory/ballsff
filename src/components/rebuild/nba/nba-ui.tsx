@@ -152,7 +152,7 @@ export function NbRow({
   size?: number;
   plate?: boolean | string | number;
 }) {
-  const body = (
+  const main = (
     <>
       <span className="nb-pos" data-tone={tone}>
         {p.p}
@@ -166,17 +166,33 @@ export function NbRow({
         {sub && <span className="block truncate text-[11px] text-muted-foreground">{sub}</span>}
         {note && <span className="block text-[11px] leading-snug text-muted-foreground">{note}</span>}
       </span>
-      {right}
-      {plate === true ? <Plate v={p.ovr} /> : plate === false ? null : <Plate v={plate} />}
     </>
   );
+  const rating = plate === true ? <Plate v={p.ovr} /> : plate === false ? null : <Plate v={plate} />;
   const cls = `flex w-full items-center gap-2.5 py-2 text-left ${dim ? "opacity-55" : ""}`;
+  // A row with its own control on the right: the control sits beside the tappable part, never inside it.
+  if (onClick && right) {
+    return (
+      <div className={cls}>
+        <button type="button" onClick={onClick} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+          {main}
+        </button>
+        {right}
+        {rating}
+      </div>
+    );
+  }
   return onClick ? (
     <button type="button" onClick={onClick} className={cls}>
-      {body}
+      {main}
+      {rating}
     </button>
   ) : (
-    <div className={cls}>{body}</div>
+    <div className={cls}>
+      {main}
+      {right}
+      {rating}
+    </div>
   );
 }
 

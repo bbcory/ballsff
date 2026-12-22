@@ -3,11 +3,15 @@
  * four playoff rounds, then the offseason (offseason.ts). This file plays the days, moves the
  * phases along and decides when "sim to my next decision" should stop.
  */
+import { eachSeat } from "./seats";
 import { seasonAwards } from "./awards";
 import { dailyEvents } from "./events";
 import { confOrder, playGame, setModes, standings } from "./league";
 import { dailyOffice } from "./office";
-import { byId, pushInbox, pushNews, type NbaSave, type Playoffs, type SeasonHist, type Series } from "./save";
+import { seasonReview } from "./people";
+import { storySeason } from "./story";
+import { proposeVote } from "./votes";
+import { isUser, byId, pushInbox, pushNews, type NbaSave, type Playoffs, type SeasonHist, type Series } from "./save";
 import { BX, type NGame, type NPlayer } from "./types";
 
 export const isRegular = (g: NGame) => g.k === undefined || g.k === "reg" || g.k === "cup" || g.k === "cupko";
@@ -44,6 +48,7 @@ function addGame(save: NbaSave, g: Omit<NGame, "id">): NGame {
 /** The regular season is over: awards, then the play-in (or straight to the bracket). */
 export function endRegularSeason(save: NbaSave) {
   save.aw = seasonAwards(save);
+  if (save.asg) save.aw.asg = save.asg.teams;
   if (save.aw.mvp) pushNews(save, { k: "award", t: `${save.aw.mvp.n} is the MVP`, x: save.aw.mvp.x, tm: save.aw.mvp.t, p: save.aw.mvp.id });
   const po: Playoffs = { pi: [], seeds: [[], []], series: [] };
   save.po = po;
@@ -256,18 +261,36 @@ export function closeSeason(save: NbaSave) {
     lead: [top("Points", (p) => p.s.pts / p.s.gp), top("Rebounds", (p) => (p.s.orb + p.s.drb) / p.s.gp), top("Assists", (p) => p.s.ast / p.s.gp)].filter((x): x is NonNullable<typeof x> => !!x),
   };
   save.hist.push(hist);
+  seasonReview(save);
+  const clear = (s: NbaSave) => {
+    s.offers = [];
+    s.inbox = s.inbox.filter((i) => !i.done && i.k !== "injury" && i.k !== "offer" && i.k !== "deadline" && i.k !== "key").slice(0, 10);
+  };
+  eachSeat(save, (s) => {
+    seasonReview(s);
+    clear(s);
+  });
+  storySeason(save);
+  proposeVote(save);
   save.phase = "off";
   save.off = { step: "recap" };
-  save.offers = [];
-  save.inbox = save.inbox.filter((i) => !i.done).slice(0, 10);
+  clear(save);
 }
 
 // ---------------------------------------------------------------- a day
 
 /** Play today's games (all of them, or all but the user's when he's playing his own) and run the day's business. */
-export function simDay(save: NbaSave, opts: { skipMine?: boolean } = {}): DayReport {
+export function simDay(save: NbaSave, opts: { skipMine?: boolean; mine?: { g: NGame; hurt: string[] } } = {}): DayReport {
   const rep: DayReport = { day: save.day, hurt: [] };
   if (save.phase === "off") return rep;
+  // The user's game was already played live: book its injuries with the rest of the day.
+  if (opts.mine) {
+    rep.mine = opts.mine.g;
+    for (const id of opts.mine.hurt) {
+      const p = byId(save, id);
+      if (p && p.t === save.team) rep.hurt.push(p);
+    }
+  }
   dailyOffice(save);
   for (const g of todays(save)) {
     const mine = g.h === save.team || g.a === save.team;
@@ -280,6 +303,12 @@ export function simDay(save: NbaSave, opts: { skipMine?: boolean } = {}): DayRep
         if (p && p.t === save.team) rep.hurt.push(p);
       }
     }
+    // In a friends league every GM hears about his own injuries.
+    if (save.league)
+      for (const id of res.hurt) {
+        const p = byId(save, id);
+        if (p && p.t !== save.team && isUser(save, p.t)) rep.hurt.push(p);
+      }
   }
   finishDay(save, rep);
   return rep;
@@ -288,10 +317,11 @@ export function simDay(save: NbaSave, opts: { skipMine?: boolean } = {}): DayRep
 /** Everything after the day's games: injuries to report, the day's business, the phase, tomorrow. */
 export function finishDay(save: NbaSave, rep: DayReport) {
   for (const p of rep.hurt) {
+    const mine = p.t === save.team;
     const d = p.inj?.d ?? 0;
     const long = d >= 999 ? "He's out for the season." : d ? `Out about ${d <= 6 ? "a few days" : d <= 10 ? "a week" : d <= 17 ? "two weeks" : d <= 45 ? `${Math.round(d / 7)} weeks` : Math.round(d / 30) <= 1 ? "a month" : `${Math.round(d / 30)} months`}.` : "";
-    pushNews(save, { k: "inj", t: `${p.n}: ${p.inj?.t ?? "injured"}`, x: long, tm: save.team, p: p.id });
-    if (p.inj && p.inj.d >= 8 && ((p.want ?? 0) >= 18 || p.ovr >= 78)) pushInbox(save, { k: "injury", t: `${p.n} is hurt`, x: `${p.inj?.t ?? "Injured"}. ${long}`, ref: p.id });
+    pushNews(save, { k: "inj", t: `${p.n}: ${p.inj?.t ?? "injured"}`, x: long, tm: mine ? save.team : p.t, p: p.id });
+    if (p.inj && p.inj.d >= 8 && ((p.want ?? 0) >= 18 || p.ovr >= 78)) pushInbox(save, { k: "injury", t: `${p.n} is hurt`, x: `${p.inj?.t ?? "Injured"}. ${long}`, ref: p.id }, p.t);
   }
   if (save.phase === "reg") {
     dailyEvents(save);

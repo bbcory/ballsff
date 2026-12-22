@@ -99,8 +99,8 @@ export function inSeasonDev(save: NbaSave) {
   if (!DEV_DAYS.includes(save.day)) return;
   const rng = makeRng(mixSeed(save.seed, `dev:${save.season}:${save.day}`));
   for (const p of save.players) {
-    if (p.t < 0 || p.age > 25 || p.pot - p.ovr < 2 || !p.s.gp) continue;
-    const mpg = p.s.min / p.s.gp;
+    if (p.t < 0 || p.age > 25 || p.pot - p.ovr < 2 || (!p.s.gp && p.r !== "gl" && p.r !== "tw")) continue;
+    const mpg = p.s.gp ? p.s.min / p.s.gp : 0;
     const coach = save.fo[p.t]?.coach.dev ?? 70;
     const chance = [0.16, 0.27, 0.4, 0.55][p.dev]! * (mpg >= 24 ? 1.25 : mpg >= 12 ? 1 : p.r === "gl" || p.r === "tw" ? 0.8 : 0.45) * (1 + (coach - 70) * 0.008) * (p.age <= 21 ? 1.2 : 1);
     if (rng.next() >= chance) continue;
@@ -128,6 +128,8 @@ export function yearlyChange(save: NbaSave, p: NPlayer, rng: Rng): YearChange {
     if (mins >= 1400) {
       g *= 1.15;
       why.push("Played real minutes");
+    } else if (mins < 300 && p.exp > 0 && (p.r === "gl" || p.r === "tw")) {
+      why.push("Got his minutes in the G League");
     } else if (mins < 300 && p.exp > 0) {
       g *= 0.78;
       why.push("Barely played");
@@ -162,7 +164,7 @@ export function yearlyChange(save: NbaSave, p: NPlayer, rng: Rng): YearChange {
     d -= 1.5 + rng.next() * 1.5;
     why.unshift("Coming back from a major injury");
   }
-  return { d: Math.round(clamp(d, -7, 9)), why: why.slice(0, 3) };
+  return { d: Math.round(clamp(d, -7, 7)), why: why.slice(0, 3) };
 }
 
 /** Apply the summer to everyone on a team, a free agent, or a draft-and-stash player. */
@@ -176,6 +178,59 @@ export function progressAll(save: NbaSave) {
     if (p.age >= 28) p.pot = p.ovr;
     else p.pot = Math.max(p.pot, p.ovr);
     p.chg = { d: p.ovr - before, why: ch.why };
+  }
+  anchorLeague(save);
+}
+
+/**
+ * Keep the league's spread of talent where it started: the best player is about a 96, the
+ * 30th about an 87, and so on down. Without this, ratings creep up a little every summer and
+ * in ten years half the league is a star. Players keep their order; only the numbers are pulled back.
+ */
+/** League averages of every skill and tendency among the best 360 players (the ones who play). */
+export function leagueMeans(players: NPlayer[]): Record<string, number> {
+  const top = players
+    .filter((p) => p.t >= -1)
+    .sort((a, b) => b.ovr - a.ovr)
+    .slice(0, 360);
+  const out: Record<string, number> = {};
+  const n = Math.max(1, top.length);
+  for (const k of NATTRS) out[k] = top.reduce((s, p) => s + p.a[k], 0) / n;
+  for (const k of ["us", "t3", "rim", "fd"] as const) out[`td:${k}`] = top.reduce((s, p) => s + p.td[k], 0) / n;
+  return out;
+}
+
+export function anchorLeague(save: NbaSave) {
+  if (!save.norm?.length) return;
+  const rng = makeRng(mixSeed(save.seed, `anchor:${save.season}`));
+  const list = save.players.filter((p) => p.t >= -1).sort((a, b) => b.ovr - a.ovr || b.pot - a.pot);
+  list.forEach((p, i) => {
+    const target = save.norm[Math.min(i, save.norm.length - 1)]!;
+    const gap = target - p.ovr;
+    if (Math.abs(gap) < 1) return;
+    const before = p.ovr;
+    applyChange(p, Math.round(gap * 0.8), rng);
+    p.td.us = clamp(p.td.us - Math.round((p.ovr - before) * 0.9), 15, 95);
+    if (p.chg) p.chg.d += p.ovr - before;
+    p.pot = Math.max(p.ovr, Math.min(99, p.pot + Math.round((p.ovr - before) * 0.6)));
+  });
+  // The mix of skills: shift everyone by the league's drift in each skill, then settle each player back on his overall.
+  if (save.normA) {
+    const now = leagueMeans(save.players);
+    const shift: Partial<Record<NAttr, number>> = {};
+    for (const k of NATTRS) shift[k] = (save.normA[k] ?? now[k]!) - now[k]!;
+    const tshift = { us: 0, t3: 0, rim: 0, fd: 0 };
+    for (const k of ["us", "t3", "rim", "fd"] as const) tshift[k] = (save.normA[`td:${k}`] ?? now[`td:${k}`]!) - now[`td:${k}`]!;
+    for (const p of list) {
+      const a = { ...p.a };
+      for (const k of NATTRS) a[k] = clamp(a[k] + shift[k]!, 25, 99);
+      p.a = fitOverall(a, p.p, p.ovr);
+      p.ovr = overallOf(p.a, p.p);
+      p.td.us = clamp(Math.round(p.td.us + tshift.us), 15, 95);
+      p.td.t3 = clamp(Math.round(p.td.t3 + tshift.t3 * (p.td.t3 >= 8 ? 1 : 0.2)), 0, 88);
+      p.td.rim = clamp(Math.round(p.td.rim + tshift.rim), 18, 95);
+      p.td.fd = clamp(Math.round(p.td.fd + tshift.fd), 5, 99);
+    }
   }
 }
 

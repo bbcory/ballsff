@@ -180,6 +180,10 @@ export interface NPlayer {
   pr?: NProspect;
   /** Restricted free agent: the team index that can match any offer. */
   rfa?: number;
+  /** Free agent: the team he just left, which still holds his Bird rights until he signs elsewhere. */
+  own?: number;
+  /** Last salary he earned ($K), kept while he's a free agent (Bird-rights limits are set from it). */
+  ls?: number;
   /** Rights held by a team while he plays overseas (draft and stash). */
   stash?: number;
   /** Last season's change in overall, with the reasons (shown in the offseason). */
@@ -188,6 +192,10 @@ export interface NPlayer {
   hot?: number;
   /** Generated (not a real person). */
   gen?: 1;
+  /** Has asked for a trade. */
+  dem?: 1;
+  /** A promise the user made him: what, the day it's judged, and his minutes and games when it was made. */
+  prom?: { k: "min" | "help"; by: number; v: number; m: number; g: number };
 }
 
 export interface NProspect {
@@ -247,6 +255,8 @@ export interface NCoach {
   yrs: number;
   left: number;
   sal: number;
+  /** The system he came up with; running another one costs a little. */
+  nat?: string;
   /** Career record. */
   w: number;
   l: number;
@@ -316,6 +326,8 @@ export interface NNews {
   /** Team and player it's about. */
   tm?: number;
   p?: string;
+  /** Friends leagues: only for this team's GM. */
+  me?: number;
 }
 
 export const fullName = (t: NTeam | undefined) => (t ? `${t.city} ${t.n}` : "");

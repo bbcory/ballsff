@@ -74,7 +74,7 @@ export function tendFor(a: NAttrs, p: NPos, ovr: number, rng: Rng): NTend {
   const big = p === "C" ? 1 : p === "PF" ? 0.6 : p === "SF" ? 0.25 : 0;
   return {
     us: clamp(Math.round(34 + (ovr - 62) * 1.25 + (a.hnd - 65) * 0.2 + rng.normal() * 5), 22, 88),
-    t3: clamp(Math.round(40 - big * 22 + (a.tp - 70) * 1.1 + rng.normal() * 6), 0, 78),
+    t3: clamp(Math.round(48 - big * 21 + (a.tp - 70) * 1.0 + rng.normal() * 6), 0, 80),
     rim: clamp(Math.round(42 + big * 26 + (a.ins - a.mid) * 0.5 + rng.normal() * 5), 20, 94),
     fd: clamp(Math.round(34 + (a.ins - 70) * 0.5 + (a.ath - 70) * 0.3 + rng.normal() * 7), 8, 95),
   };
@@ -152,8 +152,8 @@ export function prospectOvr(rank: number): number {
 
 /** Where a prospect of this rank can get to: the higher the pick, the higher (and wider) the ceiling. */
 export function prospectPot(rank: number, ovr: number, rng: Rng, dev: NTrait): number {
-  const base = rank <= 5 ? 90 : rank <= 14 ? 85 : rank <= 30 ? 80.5 : rank <= 45 ? 76.5 : 73;
-  return clamp(Math.round(base + rng.normal() * 3.6 + dev * 2.4), ovr + 1, 99);
+  const base = rank <= 1 ? 88 : rank <= 5 ? 86 : rank <= 14 ? 82 : rank <= 30 ? 78.5 : rank <= 45 ? 75.5 : 72.5;
+  return clamp(Math.round(base + rng.normal() * 4.2 + dev * 3), ovr + 1, 99);
 }
 
 /** Hidden development trait for a prospect: rarer the better, likelier near the top of the board. */

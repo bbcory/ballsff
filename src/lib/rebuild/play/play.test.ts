@@ -8,7 +8,7 @@ import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
 import { dealHand, pickOffPlay } from "./ai";
 import { ALL_PLAYS, CATS, DEF_LOOKS, FIELD_W, HOT_ROUTES, MOTIONS, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Play } from "./design";
-import { botStep, isRunDrag, PlaySim, replayDown, runBot, slingshot, type PlayResult } from "./sim";
+import { botStep, isRunDrag, PlaySim, replayDown, RING_OPEN, RING_TIGHT, runBot, slingshot, type PlayResult } from "./sim";
 import { ABILITY, abilityOf } from "./stars";
 import { hasSignature } from "../traits";
 
@@ -88,6 +88,99 @@ describe("Jump In: one down of passing", () => {
     const soft = line(sample(L, (t) => tweak(L(t), (l) => [...l.CB, ...l.S, ...l.LB], ["man", "zon"], 50)));
     expect(soft.cmp).toBeGreaterThan(lock.cmp + 0.03);
   }, 60_000);
+
+  // Dec 22, 2026 (Cory: "it's either a catch or it's not, I don't feel like the stats matter"; "players rarely get open
+  // off their route running, if they get open it's pure speed"; "a 95 man coverage should sit on routes better but even
+  // a 95 gets beat sometimes"). WR1 runs the curl from Curl-Flat against man. The ball goes only once his ring has
+  // shown open for a third of a second, the way a person would throw it; otherwise it is forced a second after the break.
+  const curlGrid = (wr: number, cb: number, n = 150) => {
+    const curls = PASS_PLAYS.find((p) => p.id === "curls")!;
+    let open = 0;
+    let caughtOpen = 0;
+    let forced = 0;
+    let caughtForced = 0;
+    for (let k = 1; k <= n; k++) {
+      const off = tweak(L(k % 32), (l) => [l.WR[0]], ["rte", "agi", "rel"], wr);
+      const def = tweak(L((k + 7) % 32), (l) => [l.CB[0]], ["man", "zon", "agi", "awr", "prs"], cb);
+      // Same speed on both sides, so this measures the route against the coverage and nothing else.
+      const sim = new PlaySim({ off: tweak(off, (l) => [l.WR[0]], ["spd", "acc"], 90), def: tweak(def, (l) => [l.CB[0]], ["spd", "acc"], 90), play: curls, look: "man", los: 30, rng: makeRng(k * 7919 + 13) });
+      const w = sim.targets.find((r) => r.role === "WR1")!;
+      sim.snap();
+      let brokeAt = -1;
+      let green = 0;
+      let how: "open" | "forced" | null = null;
+      for (let i = 0; i < 60 * 9 && !sim.result && sim.phase !== "run"; i++) {
+        sim.step();
+        if (sim.phase !== "live") continue;
+        if (brokeAt < 0 && w.done) brokeAt = sim.t;
+        if (brokeAt < 0 || how) continue;
+        green = sim.catchChance(w) >= RING_OPEN ? green + 1 / 60 : 0;
+        if (green >= 0.3) how = "open";
+        else if (sim.t - brokeAt >= 1) how = "forced";
+        if (how) sim.throwTo(w.id, 0, [0, 0], "touch");
+      }
+      if (!how) continue;
+      const caught = sim.phase === "run" || sim.result?.kind === "pass";
+      if (how === "open") (open++, caught && caughtOpen++);
+      else (forced++, caught && caughtForced++);
+    }
+    return { open: open / (open + forced), caughtOpen: caughtOpen / Math.max(1, open), caughtForced: caughtForced / Math.max(1, forced) };
+  };
+
+  it("route running against man coverage: better route runners come open more, better corners deny more, and even a 95 gets beat", () => {
+    const poorVsGreat = curlGrid(70, 95);
+    const greatVsGreat = curlGrid(97, 95);
+    const midVsMid = curlGrid(85, 80);
+    const midVsPoor = curlGrid(85, 65);
+    const midVsGreat = curlGrid(85, 95);
+    // Route running: same corner, better receiver.
+    expect(greatVsGreat.open).toBeGreaterThan(poorVsGreat.open + 0.12);
+    // Coverage: same receiver, better corner.
+    expect(midVsPoor.open).toBeGreaterThan(midVsMid.open + 0.15);
+    expect(midVsMid.open).toBeGreaterThan(midVsGreat.open + 0.08);
+    // A 95 sits on a poor route runner, and still loses his share to a great one.
+    expect(poorVsGreat.open).toBeLessThan(0.3);
+    expect(greatVsGreat.open).toBeGreaterThan(0.3);
+    // Open means open: a man who came open off his break catches it.
+    for (const g of [greatVsGreat, midVsMid, midVsPoor]) expect(g.caughtOpen).toBeGreaterThan(0.85);
+    // Forcing it into a great corner is a losing throw; into a poor one it is not.
+    expect(midVsGreat.caughtForced).toBeLessThan(midVsPoor.caughtForced - 0.12);
+  }, 120_000);
+
+  it("the rings tell the truth: throws to green and yellow rings are caught far more than throws to a red ring", () => {
+    const tally = { green: { n: 0, c: 0 }, yellow: { n: 0, c: 0 }, red: { n: 0, c: 0 } };
+    let seed = 1;
+    for (let o = 0; o < 32; o += 4)
+      for (const play of PASS_PLAYS)
+        for (const look of DEF_LOOKS) {
+          const pick = makeRng(90_000 + seed);
+          const sim = new PlaySim({ off: L(o), def: L((o + 7) % 32), play, look, los: 30, rng: makeRng(seed++) });
+          sim.snap();
+          const at = 1 + pick.next() * 1.8;
+          const to = sim.targets[Math.floor(pick.next() * sim.targets.length)]!;
+          let ring: keyof typeof tally | null = null;
+          for (let i = 0; i < 60 * 9 && !sim.result && sim.phase !== "run"; i++) {
+            sim.step();
+            if (ring || sim.phase !== "live" || sim.t < at) continue;
+            // Underneath and intermediate throws: the ones a ring is read for on every down.
+            if (sim.future(to, 0.6)[1] > 16) break;
+            const p = sim.catchChance(to);
+            ring = p >= RING_OPEN ? "green" : p >= RING_TIGHT ? "yellow" : "red";
+            sim.throwTo(to.id, 0, [0, 0], "touch");
+          }
+          if (!ring) continue;
+          tally[ring].n++;
+          if (sim.phase === "run" || sim.result?.kind === "pass") tally[ring].c++;
+        }
+    const rate = (k: keyof typeof tally) => tally[k].c / Math.max(1, tally[k].n);
+    expect(tally.green.n).toBeGreaterThan(40);
+    expect(tally.red.n).toBeGreaterThan(40);
+    expect(rate("green")).toBeGreaterThan(0.8);
+    expect(rate("red")).toBeLessThan(0.62);
+    // Red is the one that has to mean something: forcing it there is a coin flip, and the picks live there.
+    expect(rate("green")).toBeGreaterThan(rate("red") + 0.25);
+    expect(rate("yellow")).toBeGreaterThan(rate("red") + 0.15);
+  }, 120_000);
 
   it("arm strength caps how far the ball goes", () => {
     const far = (thp: number) => {

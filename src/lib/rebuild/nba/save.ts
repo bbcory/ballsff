@@ -4,7 +4,7 @@
  */
 import type { RotationPlan } from "./rotation";
 import type { CoachAct } from "./engine";
-import type { NBox, NCoach, NGame, NNews, NPick, NPlayer, NStat, NTeam } from "./types";
+import type { NBox, NCoach, NGame, NNews, NPick, NPlayer, NPos, NStat, NTeam } from "./types";
 
 export const NBA_SAVE_VERSION = 1;
 /** Basketball saves live beside football's in the same device store, in their own slot range. */
@@ -138,10 +138,54 @@ export interface TradeOffer {
   until: number;
 }
 
+/** A real player who hasn't been drafted yet in a past-era save: [id, name, position, second position, number, birth year, height, weight, draft year, overall pick (0 = undrafted), best overall, skills in NATTRS order, tendencies us/t3/rim/fd]. */
+export type FutureMan = [string, string, NPos, NPos | 0, string, number, number, number, number, number, number, number[], [number, number, number, number]];
+
+/** What belongs to one GM rather than to the league: his desk, his offers, his scouting. */
+export interface Seat {
+  inbox: Inbox[];
+  offers: TradeOffer[];
+  assist: AssistSwitches;
+  job: NbaSave["job"];
+  scout: number;
+  gp?: { feed?: string; dbl?: string };
+  talks?: NbaSave["talks"];
+  off?: Pick<OffState, "offers" | "seen" | "pol" | "rep" | "sl" | "sheets">;
+  /** His read on the draft class: [how much he knows, starred, place on his own board]. */
+  board?: Record<string, [number, 0 | 1, number?]>;
+}
+
+/** Following one player's career inside a save. */
+export interface Story {
+  id: string;
+  /** Season it started, and this season's targets (kept with how they turned out). */
+  since: number;
+  goals: { k: string; v: number; t: string; done?: 1 }[];
+  /** What he's working on, and since which day. */
+  work: string;
+  /** A moment waiting for an answer, the ones already used, and the day of the last one. */
+  ask?: { k: string; d: number };
+  used: string[];
+  last: number;
+  /** The career so far, newest first. */
+  log: { s: number; d: number; t: string }[];
+  /** Finished: he retired. */
+  over?: 1;
+}
+
+export interface AllStar {
+  /** Twelve a side, starters first (player ids), East then West. */
+  teams: string[][];
+  score?: [number, number];
+  mvp?: { id: string; x: string };
+  three?: { id: string; x: string };
+  dunk?: { id: string; x: string };
+}
+
 export interface OffState {
   step: "recap" | "lottery" | "draft" | "options" | "fa" | "summer" | "camp";
-  /** Draft order (team index per pick) once the lottery has run, and the lottery's story. */
-  order?: number[];
+  /** Draft order once the lottery has run: [round, pick in round, team whose record made the pick, how it changed hands]. The owner is read from the pick itself, so draft-night trades show. */
+  slots?: [number, number, number, string?][];
   lottery?: { t: number; odds: number; pick: number; before: number }[];
   /** Picks made: [pick number, team, player id]. */
   picks?: [number, number, string][];
@@ -150,6 +194,10 @@ export interface OffState {
   offers?: { id: string; y: number[]; opt?: "P" | "T"; exc: string }[];
   /** Things already shown or decided this offseason. */
   seen?: Record<string, 1>;
+  /** What the user's own players did with their player options: [player id, stayed, the reason]. */
+  pol?: [string, boolean, string][];
+  /** The last day of free agency: who signed where, and what became of the user's offers. */
+  rep?: { d: number; signed: { id: string; t: number; first: number; years: number }[]; missed: { id: string; why: string }[] };
   /** Summer League results for the user's team. */
   sl?: { w: number; l: number; lines: { id: string; g: number; pts: number; reb: number; ast: number }[] };
   /** Retirements this summer (names for the recap). */
@@ -160,6 +208,8 @@ export interface OffState {
 
 export interface LiveState {
   gid: number;
+  /** Possession reached (so a reopened game picks up where it was). */
+  at?: number;
   mode: "watch" | "coach";
   /** Coaching moves so far: possession number and the move. */
   acts: [number, CoachAct][];
@@ -221,24 +271,59 @@ export interface NbaSave {
   live?: LiveState;
   assist: AssistSwitches;
   settings: NbaSettings;
+  /** The starting league's ratings by rank (best first). Each summer the league is nudged back toward this spread so star counts hold steady over decades. */
+  norm: number[];
+  /** The starting league's average skills and tendencies among rotation players, held steady the same way (so the game doesn't drift toward all shooting or no threes). */
+  normA: Record<string, number>;
   /** Next id for generated players, games and inbox items. */
   nid: number;
   /** In-season tournament state for the season (see cup.ts). */
-  cup?: { groups: number[][]; done?: 1; champ?: number };
+  cup?: { groups: number[][]; done?: 1; champ?: number; mvp?: string };
+  /** All-Star weekend this season. */
+  asg?: AllStar;
+  /** Players waiting to talk to the user. */
+  talks?: { p: string; k: "min" | "win" | "req"; d: number }[];
+  /** Coaches looking for a job. */
+  coaches?: NCoach[];
+  /** Deadline day: hours played so far and what happened in each. */
+  dl?: { s: number; h: number; log: string[] };
+  /** The user's game plan: who to run it through and who to double-team (player ids). Stays until changed. */
+  gp?: { feed?: string; dbl?: string };
+  /** Veterans just bought out: who, and the day he picks a team. */
+  bo?: { id: string; by: number }[];
   /** Scouting points the user has to spend, and how many he earns a week. */
   scout: number;
   /** League-level changes made in the save: expansion, votes, rule changes (see expansion.ts / votes.ts). */
-  lg: { exp?: { y: number; teams: number[]; step: number }; votes: { s: number; k: string; yes: boolean; t: string }[]; lottery: "321" | "flat" | "classic"; playIn: boolean; cupOn: boolean; pending?: { k: string; t: string; x: string } };
+  lg: {
+    /** Expansion: the summer the new teams stock their rosters, the clubs, and how far along it is (1 approved, 2 drafting, 3 done). */
+    exp?: { y: number; teams: number[]; step: 1 | 2 | 3; prot: string[]; run?: number; names: [string, string]; taken: [number, string][]; pool: string[] };
+    votes: { s: number; k: string; yes: boolean; t: string }[]; lottery: "321" | "flat" | "classic"; playIn: boolean; cupOn: boolean; pending?: { k: string; t: string; x: string; pro: string; con: string }; last?: { t: string; yes: number; no: number; pass: boolean; mine?: boolean } };
   /** Single-game and season records set in this save: key → [value, player name, team, season]. */
   rec: Record<string, [number, string, number, number]>;
   /** Era the save started in when it isn't today's league (label for screens). */
   era?: string;
+  /** How the game was played then: a shift in shooting and how much longer a possession took. */
+  eraK?: { off: number; slow: number };
+  /** Past eras: real players still to be drafted, by draft year, with where their careers topped out. */
+  future?: FutureMan[];
   /** One-player story mode state (see story.ts). */
-  story?: { id: string; asks: string[]; goal?: string };
-  /** Friends league this save belongs to (see friends). */
-  league?: { id: string; name: string };
+  story?: Story;
+  /** Friends league this save belongs to: the teams people run, and (on the server only) what each GM keeps to himself. See seats.ts. */
+  league?: { id: string; name: string; gms: number[]; seats?: Record<number, Seat> };
   /** The user's own job: seasons here, standing with the owner (0–100). */
-  job: { since: number; trust: number; fired?: 1; offers?: number[] };
+  job: {
+    since: number;
+    trust: number;
+    fired?: 1;
+    offers?: number[];
+    /** What the owner asked for this season and the payroll he'd like you to stay under ($K). */
+    goal?: Front["owner"]["goal"];
+    budget?: number;
+    /** The owner's verdict on the season just finished. */
+    review?: { from: number; to: number; x: string[] };
+    /** Last season the user changed systems during the schedule. */
+    sysS?: number;
+  };
   /** Players retired with honors (Hall of Fame). */
   hof: { id: string; n: string; s: number; pts: number; hon: number; t: number }[];
   /** Career lines of notable retired players, so record books keep them. */
@@ -293,13 +378,25 @@ export function findPick(save: Pick<NbaSave, "picks">, key: string): NPick | und
   return save.picks.find((p) => pickKey(p) === key && !p.sw);
 }
 
+/** Is a person running this team? (The user's team, or any GM's in a friends league.) */
+export const isUser = (save: Pick<NbaSave, "team" | "league">, t: number) => t === save.team || !!save.league?.gms.includes(t);
+const HELP: AssistSwitches = { rotation: true, roster: false, scout: false, resign: false, fa: false, draft: false, gleague: true };
+/** Which jobs a GM has handed to his staff. */
+export const assistOf = (save: NbaSave, t: number): AssistSwitches => (t === save.team ? save.assist : (save.league?.seats?.[t]?.assist ?? HELP));
+/** A person runs the team and hasn't handed this job to his staff, so nobody else should do it. */
+export const handsOff = (save: NbaSave, t: number, job: keyof AssistSwitches) => isUser(save, t) && !assistOf(save, t)[job];
+
 export function pushNews(save: NbaSave, n: Omit<NNews, "d" | "s">) {
-  save.news.unshift({ d: save.day, s: save.season, ...n });
+  // In a friends league, a line written to "you" is only for the GM it's about.
+  const me = save.league && /\b(you|your|you're)\b/i.test(`${n.t} ${n.x ?? ""}`) ? { me: save.team } : {};
+  save.news.unshift({ d: save.day, s: save.season, ...n, ...me });
   if (save.news.length > 420) save.news.length = 420;
 }
-export function pushInbox(save: NbaSave, item: Omit<Inbox, "id" | "d">) {
-  save.inbox.unshift({ id: save.nid++, d: save.day, ...item });
-  if (save.inbox.length > 60) save.inbox.length = 60;
+export function pushInbox(save: NbaSave, item: Omit<Inbox, "id" | "d">, t = save.team) {
+  const box = t === save.team ? save.inbox : save.league?.seats?.[t]?.inbox;
+  if (!box) return;
+  box.unshift({ id: save.nid++, d: save.day, ...item });
+  if (box.length > 60) box.length = 60;
 }
 
 /** Per-game number from a stat line, one decimal. */

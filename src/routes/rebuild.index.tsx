@@ -1,325 +1,164 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { CalendarClock, ChevronRight, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Ellipsis, Gamepad2, Home, Trophy } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
-import { askConfirm } from "@/components/confirm-host";
-import { Chips, Ovr, Panel, readableOn, RebuildShell, TeamMark, recordText } from "@/components/rebuild/kit";
-import { StartScreen } from "@/components/rebuild/start-screen";
-import { NbaDoor } from "@/components/rebuild/nba/nba-door";
-import { useAuth } from "@/lib/auth";
-import { Difficulty, TeamPreview } from "@/components/rebuild/team-preview";
-import { recordOf } from "@/components/rebuild/use-save";
+import { AppHome, type Go } from "@/components/rebuild/app/home";
+import { Surface } from "@/components/rebuild/app/art";
+import { useApp } from "@/components/rebuild/app/use-app";
+import { Walkthrough } from "@/components/rebuild/app/walkthrough";
+import { Chips, RebuildShell } from "@/components/rebuild/kit";
+import { useRebuildAccess } from "@/lib/rebuild-flag";
+import { SPORT_KEYS, SPORTS, type SportKey } from "@/lib/rebuild/app";
+import { APP_TEAMS } from "@/lib/rebuild/app-teams";
+import type { Team } from "@/lib/rebuild/types";
 import type { RebuildPack } from "@/lib/rebuild/pack";
-import { newSave, rebuildDifficulty, SEASON_OVER, simWeek, standings, starterAge, teamOverall, weekLabel, SAVE_SLOTS, type RebuildSave } from "@/lib/rebuild/season";
-import { aiRosterUpkeep } from "@/lib/rebuild/office";
-import { beginOffseason } from "@/lib/rebuild/offseason";
-import { deleteSave, listSaves, loadPack, writeSave, type SaveMeta } from "@/lib/rebuild/store";
-import { measure, NFL_TARGETS, simSeasons, type RealismKey, type RealismReport } from "@/lib/rebuild/realism";
 
+// The front page has to open at once, so each sport and tab downloads only when it's opened.
+const DOORS = {
+  nfl: lazy(() => import("@/components/rebuild/nfl-door").then((m) => ({ default: m.NflDoor }))),
+  nba: lazy(() => import("@/components/rebuild/nba/nba-door").then((m) => ({ default: m.NbaDoor }))),
+  mlb: lazy(() => import("@/components/rebuild/mlb/mlb-door").then((m) => ({ default: m.MlbDoor }))),
+  nhl: lazy(() => import("@/components/rebuild/nhl/nhl-door").then((m) => ({ default: m.NhlDoor }))),
+};
+const StartScreen = lazy(() => import("@/components/rebuild/start-screen").then((m) => ({ default: m.StartScreen })));
+const NbaJump = lazy(() => import("@/components/rebuild/nba/nba-jump").then((m) => ({ default: m.NbaJump })));
+const AppMore = lazy(() => import("@/components/rebuild/app/more").then((m) => ({ default: m.AppMore })));
+
+type At = "home" | "franchise" | "jump" | "more";
+interface Search {
+  /** `?do=game` opens a full football game against the computer straight away (the Games front page's button). */
+  do?: "game" | undefined;
+  at?: At | undefined;
+  sport?: SportKey | undefined;
+  /** Straight into starting a franchise with your team. */
+  begin?: boolean | undefined;
+}
+const TABS: [At, string, typeof Home][] = [
+  ["home", "Home", Home],
+  ["franchise", "Franchise", Trophy],
+  ["jump", "Jump In", Gamepad2],
+  ["more", "More", Ellipsis],
+];
+
+/** Rebuild is an app inside the app: its own bar, its own tabs, all four sports. */
 export const Route = createFileRoute("/rebuild/")({
   head: () => ({
     meta: [
-      { title: `Rebuild · NFL front office sim | ${APP_NAME}` },
-      { name: "description", content: "Take over any NFL team and rebuild it: set the depth chart, sim the season and chase a Super Bowl." },
+      { title: `Rebuild | ${APP_NAME}` },
+      { name: "description", content: "Take over a real team in football, basketball, baseball or hockey. Trade, sign, draft and win it all." },
     ],
   }),
-  // `?do=game` opens a full game against the computer straight away (the Games front page's button).
-  validateSearch: (s: Record<string, unknown>): { do?: "game" } => (s["do"] === "game" ? { do: "game" } : {}),
-  component: RebuildHome,
+  validateSearch: (s: Record<string, unknown>): Search => ({
+    ...(s["do"] === "game" ? { do: "game" as const } : {}),
+    ...(TABS.some(([k]) => k === s["at"]) ? { at: s["at"] as At } : {}),
+    ...(SPORT_KEYS.includes(s["sport"] as SportKey) ? { sport: s["sport"] as SportKey } : {}),
+    ...(s["begin"] === true || s["begin"] === 1 ? { begin: true } : {}),
+  }),
+  component: RebuildApp,
 });
 
-type Step = { kind: "home" } | { kind: "start"; slot: number } | { kind: "team"; slot: number; at: "today" | "offseason" };
-
-function RebuildHome() {
-  const { isSiteAdmin } = useAuth();
+function RebuildApp() {
   const search = Route.useSearch();
-  const [saves, setSaves] = useState<(SaveMeta | null)[] | null>(null);
-  const [step, setStep] = useState<Step>({ kind: "home" });
-  // Which sport's front door is showing (remembered on the device).
-  const [sport, setSport] = useState<"nfl" | "nba">("nfl");
-  useEffect(() => {
-    try {
-      if (localStorage.getItem("bb-rebuild-sport") === "nba" && !search.do) setSport("nba");
-    } catch {
-      /* private mode */
-    }
-  }, [search.do]);
-  const pickSport = (v: "nfl" | "nba") => {
-    setSport(v);
-    try {
-      localStorage.setItem("bb-rebuild-sport", v);
-    } catch {
-      /* private mode */
-    }
+  const navigate = useNavigate();
+  const { allowed } = useRebuildAccess();
+  const [app, setApp] = useApp();
+  const [replay, setReplay] = useState(false);
+  // Storage is only readable once we're on the phone; until then nothing pops up.
+  const [here, setHere] = useState(false);
+  useEffect(() => setHere(true), []);
+  const at: At = search.do ? "jump" : (search.at ?? "home");
+  const sport = search.sport ?? app.sport;
+  // The page wears your team in the sport you're looking at.
+  const mine = app.teams[sport];
+  const team = mine === undefined ? undefined : APP_TEAMS[sport][mine];
+  const go: Go = (to) => {
+    if (to.sport && to.sport !== app.sport) setApp({ sport: to.sport });
+    void navigate({ to: "/rebuild", search: { ...(to.at === "home" ? {} : { at: to.at }), ...(to.sport ? { sport: to.sport } : {}), ...(to.begin ? { begin: true } : {}) } });
+    window.scrollTo({ top: 0 });
   };
-  const reload = () => void listSaves().then(setSaves).catch(() => setSaves([null, null, null]));
-  useEffect(reload, []);
-  const [pack, setPack] = useState<RebuildPack | null>(null);
-  useEffect(() => void loadPack().then(setPack).catch(() => undefined), []);
-
-  if (step.kind === "start") return <StartChoice onBack={() => setStep({ kind: "home" })} onPick={(at) => setStep({ kind: "team", slot: step.slot, at })} />;
-  if (step.kind === "team") return <TeamSelect slot={step.slot} at={step.at} onBack={() => setStep({ kind: "start", slot: step.slot })} />;
-
-  return (
-    <RebuildShell title="Rebuild" back={false}>
-      <div className="mb-4">
-        <Chips
-          value={sport}
-          onChange={pickSport}
-          options={[
-            { v: "nfl", label: "Football" },
-            { v: "nba", label: "Basketball" },
-          ]}
-        />
+  const welcome = here && allowed && !search.do && (replay || !app.seen);
+  const nav = (
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[var(--safe-bottom,0px)] backdrop-blur-md">
+      <div className="mx-auto flex max-w-xl desk:max-w-4xl">
+        {TABS.map(([k, label, Icon]) => (
+          <button key={k} type="button" aria-current={at === k ? "page" : undefined} onClick={() => (at === k ? window.scrollTo({ top: 0, behavior: "smooth" }) : go({ at: k }))} className={`flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${at === k ? "text-[var(--tm-ink)]" : "text-muted-foreground"}`}>
+            <Icon className="h-5 w-5" aria-hidden />
+            {label}
+          </button>
+        ))}
       </div>
-      {sport === "nba" ? (
-        <NbaDoor />
-      ) : (
-        <>
-      <StartScreen pack={pack} open={search.do}>
-        <div className="space-y-2">
-          {Array.from({ length: SAVE_SLOTS }, (_, slot) => {
-            const m = saves?.[slot] ?? null;
-            if (saves == null) return <div key={slot} className="h-16 animate-pulse bg-surface" />;
-            return m ? <SaveCard key={slot} meta={m} onDeleted={reload} /> : <EmptySlot key={slot} slot={slot} onNew={() => setStep({ kind: "start", slot })} />;
-          })}
-        </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">Pick any team and run it: cap, trades, free agency, scouting, the draft. Saves live on this device.</p>
-      </StartScreen>
-      {isSiteAdmin && <RealismCheck />}
-        </>
+    </nav>
+  );
+  return (
+    <>
+      <RebuildShell title="Rebuild" home bottom={nav} team={team as unknown as Team | undefined}>
+        {at === "home" && <AppHome go={go} />}
+        <Suspense fallback={<div className="mt-3 h-24 animate-pulse bg-surface" />}>
+        {at === "franchise" && <FranchiseTab sport={sport} go={go} begin={!!search.begin} />}
+        {at === "jump" && <JumpTab sport={search.do ? "nfl" : sport} go={go} open={search.do} />}
+        {at === "more" && <AppMore replay={() => setReplay(true)} />}
+        </Suspense>
+      </RebuildShell>
+      {welcome && (
+        <Walkthrough
+          onDone={(how, k, team) => {
+            setReplay(false);
+            // Football's Jump In keeps its own team: start it on the same one.
+            if (k === "nfl" && team !== undefined) jumpTeam(team);
+            if (how === "franchise") go({ at: "franchise", sport: k, begin: true });
+            else if (how === "jump") go({ at: "jump", sport: k });
+            else go({ at: "home" });
+          }}
+        />
       )}
-    </RebuildShell>
+    </>
   );
 }
 
-/** When a save was left: "2027 offseason", "2026 · Week 12", "2026 season over". */
-const whenOf = (m: SaveMeta) => (m.week <= 0 ? `${m.season} offseason` : m.week >= SEASON_OVER ? `${m.season} season over` : `${m.season} · ${weekLabel(m.week)}`);
+/** Give Jump In football the same team, keeping whatever else is set there (gameday/prefs.tsx). */
+function jumpTeam(team: number) {
+  try {
+    localStorage.setItem("bb-jumpin-prefs", JSON.stringify({ ...(JSON.parse(localStorage.getItem("bb-jumpin-prefs") ?? "{}") as object), team }));
+  } catch {
+    /* private mode */
+  }
+}
 
-/** A franchise on the shelf: the team's color and letters, where you left it, and the record. */
-function SaveCard({ meta, onDeleted }: { meta: SaveMeta; onDeleted: () => void }) {
-  const navigate = useNavigate();
-  const remove = async () => {
-    const ok = await askConfirm({ title: `Delete the ${meta.teamName} save?`, description: "This can't be undone.", confirmLabel: "Delete", destructive: true });
-    if (!ok) return;
-    await deleteSave(meta.slot);
-    onDeleted();
-  };
+/** A sport's name over its playing surface: the top of the Franchise and Jump In tabs. */
+function SportHead({ sport, note }: { sport: SportKey; note: string }) {
   return (
-    <div className="rb-board flex items-stretch overflow-hidden">
-      <button type="button" onClick={() => void navigate({ to: "/rebuild/$slot", params: { slot: String(meta.slot) }, search: { tab: "hub" } })} className="flex min-w-0 flex-1 items-stretch text-left active:opacity-80">
-        <span className="flex w-[5.2rem] shrink-0 items-end px-2.5 pb-2 pt-4 font-display text-[2.4rem] leading-none" style={{ background: meta.color, color: readableOn(meta.color), clipPath: "polygon(0 0, 100% 0, 82% 100%, 0 100%)" }}>
-          {meta.teamAb}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col justify-center py-2.5 pl-1 pr-2">
-          <span className="truncate font-display text-xl leading-none">{meta.teamName}</span>
-          <span className="mt-1 truncate text-xs text-muted-foreground">{whenOf(meta)}</span>
-          <span className="mt-1.5 text-xs font-semibold text-primary">Continue</span>
-        </span>
-        <span className="rb-num flex shrink-0 items-center pr-2 text-[2rem]">{meta.record}</span>
-      </button>
-      <button type="button" aria-label={`Delete the ${meta.teamName} save`} onClick={() => void remove()} className="flex w-10 shrink-0 items-center justify-center border-l border-border/70 text-muted-foreground active:text-destructive">
-        <Trash2 className="h-4 w-4" />
-      </button>
+    <div className="ra-tile mb-4 mt-3 flex h-24 flex-col justify-end p-3">
+      <Surface sport={sport} className="ra-surface" />
+      <h1 className="relative font-display text-4xl leading-none">{SPORTS[sport].name}</h1>
+      <p className="relative mt-1 text-[13px] text-muted-foreground">{note}</p>
     </div>
   );
 }
 
-function EmptySlot({ slot, onNew }: { slot: number; onNew: () => void }) {
+function FranchiseTab({ sport, go, begin }: { sport: SportKey; go: Go; begin: boolean }) {
+  const [app] = useApp();
+  const Door = DOORS[sport];
   return (
-    <button type="button" onClick={onNew} className="flex min-h-14 w-full items-center gap-3 border border-dashed border-border px-3 text-left active:bg-surface">
-      <Plus className="h-5 w-5 shrink-0 text-primary" aria-hidden />
-      <span>
-        <span className="block text-sm font-semibold">Start a new franchise</span>
-        <span className="block text-xs text-muted-foreground">Save slot {slot + 1} is empty</span>
-      </span>
-    </button>
+    <>
+      <Chips value={sport} onChange={(k) => go({ at: "franchise", sport: k })} options={SPORT_KEYS.map((k) => ({ v: k, label: SPORTS[k].name }))} />
+      <SportHead sport={sport} note={SPORTS[sport].pitch} />
+      <Door key={`${sport}${begin}`} begin={begin ? { team: app.teams[sport] } : undefined} />
+    </>
   );
 }
 
-function StartChoice({ onBack, onPick }: { onBack: () => void; onPick: (at: "today" | "offseason") => void }) {
+function JumpTab({ sport: want, go, open }: { sport: SportKey; go: Go; open?: "game" | undefined }) {
+  const [app] = useApp();
   const [pack, setPack] = useState<RebuildPack | null>(null);
-  useEffect(() => void loadPack().then(setPack).catch(() => undefined), []);
-  const row = "flex w-full items-start gap-3 border-t border-border/70 py-4 text-left active:bg-surface-2/60";
+  const sport = SPORTS[want].jump ? want : "nfl";
+  useEffect(() => {
+    if (sport === "nfl") void import("@/lib/rebuild/store").then((m) => m.loadPack()).then(setPack).catch(() => undefined);
+  }, [sport]);
   return (
-    <RebuildShell title="New franchise" back={false}>
-      <button type="button" onClick={onBack} className="mb-3 flex min-h-9 items-center text-sm text-muted-foreground">
-        ‹ Saves
-      </button>
-      <div className="text-xs font-semibold text-muted-foreground">Step 1 of 2</div>
-      <h1 className="mt-1 font-display text-3xl leading-none">Where does it start?</h1>
-      <div className="mt-4 border-b border-border/70">
-        <button type="button" onClick={() => onPick("today")} className={row}>
-          <CalendarClock className="mt-0.5 h-6 w-6 shrink-0 text-primary" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block font-display text-xl leading-none">Today{pack ? ` · ${pack.season} ${weekLabel(pack.week)}` : ""}</span>
-            <span className="mt-1.5 block text-sm text-muted-foreground">Real rosters, real standings and every real result so far. You take over mid-season and play the rest.</span>
-          </span>
-          <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-        </button>
-        <button type="button" onClick={() => onPick("offseason")} className={row}>
-          <Sparkles className="mt-0.5 h-6 w-6 shrink-0 text-primary" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block font-display text-xl leading-none">The {pack ? pack.season + 1 : ""} offseason</span>
-            <span className="mt-1.5 block text-sm text-muted-foreground">
-              The rest of the {pack?.season ?? ""} season is simmed for you. You start with the recap, then re-signing, free agency and the real {pack ? pack.season + 1 : ""} draft class.
-            </span>
-          </span>
-          <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-        </button>
-      </div>
-      {pack && (
-        <p className="mt-4 text-xs text-muted-foreground">
-          League data from {pack.built}. {pack.credit}
-        </p>
-      )}
-    </RebuildShell>
-  );
-}
-
-type Sort = "ovr" | "record" | "hard" | "age";
-
-function TeamSelect({ slot, at, onBack }: { slot: number; at: "today" | "offseason"; onBack: () => void }) {
-  const navigate = useNavigate();
-  const [pack, setPack] = useState<RebuildPack | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [sort, setSort] = useState<Sort>("ovr");
-  const [pick, setPick] = useState<number | null>(null);
-  const [saving, setSaving] = useState(false);
-  useEffect(() => void loadPack().then(setPack).catch((e: Error) => setErr(e.message)), []);
-  const base = useMemo(() => (pack ? newSave(pack, 0, slot, 1) : null), [pack, slot]);
-  const rows = useMemo(() => {
-    if (!base) return [];
-    const st = standings(base);
-    return base.teams.map((t, i) => {
-      const o = teamOverall(base, i);
-      const r = st[i];
-      return { i, t, ...o, age: starterAge(base, i), hard: rebuildDifficulty(base, i), w: r?.w ?? 0, l: r?.l ?? 0, ties: r?.ties ?? 0, pct: r?.pct ?? 0 };
-    });
-  }, [base]);
-  const sorted = [...rows].sort((a, b) => (sort === "ovr" ? b.ovr - a.ovr : sort === "record" ? b.pct - a.pct : sort === "hard" ? b.hard - a.hard : a.age - b.age));
-
-  const start = async (team: number) => {
-    if (!pack) return;
-    setSaving(true);
-    try {
-      const save = newSave(pack, team, slot, (Math.random() * 2 ** 32) >>> 0);
-      if (at === "offseason") {
-        // Let the screen show "Setting up" before the sim blocks the thread.
-        await new Promise((r) => setTimeout(r, 30));
-        let guard = 0;
-        while (save.week < SEASON_OVER && guard++ < 40) {
-          aiRosterUpkeep(save, -1);
-          simWeek(save);
-        }
-        beginOffseason(save);
-      }
-      await writeSave(save, recordOf(save));
-      void navigate({ to: "/rebuild/$slot", params: { slot: String(slot) }, search: { tab: "hub" } });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <RebuildShell title="Pick your team" back={false}>
-      <button type="button" onClick={onBack} className="mb-3 flex min-h-9 items-center text-sm text-muted-foreground">
-        ‹ Back
-      </button>
-      {err && <div className="rb-alert text-sm" data-tone="bad">{err}</div>}
-      {!base && !err && <div className="py-16 text-center text-sm text-muted-foreground">Loading the league…</div>}
-      {base && (
-        <>
-          <div className="text-xs font-semibold text-muted-foreground">Step 2 of 2</div>
-          <h1 className="mb-3 mt-1 font-display text-3xl leading-none">Whose job do you take?</h1>
-          <Chips
-            value={sort}
-            onChange={setSort}
-            options={[
-              { v: "ovr", label: "Best roster" },
-              { v: "record", label: "Best record" },
-              { v: "hard", label: "Hardest rebuild" },
-              { v: "age", label: "Youngest" },
-            ]}
-          />
-          <div className="rb-list">
-            {sorted.map((r, i) => (
-              <button key={r.i} type="button" onClick={() => setPick(r.i)} className="flex w-full items-center gap-2.5 py-2.5 text-left active:bg-surface-2/60">
-                <span className="rb-num w-6 shrink-0 text-center text-lg text-muted-foreground">{i + 1}</span>
-                <TeamMark team={r.t} size={36} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{r.t.n}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {recordText(r.w, r.l, r.ties)} · offense {r.off} · defense {r.def} · age {r.age.toFixed(1)}
-                  </span>
-                </span>
-                <span className="flex shrink-0 flex-col items-end gap-1">
-                  <Ovr v={r.ovr} />
-                  <Difficulty n={r.hard} />
-                </span>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-      {base && pick != null && <TeamPreview save={base} team={pick} saving={saving} onClose={() => setPick(null)} onStart={() => void start(pick)} />}
-    </RebuildShell>
-  );
-}
-
-function RealismCheck() {
-  const [report, setReport] = useState<RealismReport | null>(null);
-  const [running, setRunning] = useState(false);
-  const [seasons, setSeasons] = useState(5);
-  const run = () => {
-    setRunning(true);
-    void loadPack()
-      .then(
-        (pack) =>
-          new Promise<void>((resolve) =>
-            setTimeout(() => {
-              setReport(measure(simSeasons(pack, seasons, (Math.random() * 1e6) >>> 0)));
-              resolve();
-            }, 30),
-          ),
-      )
-      .finally(() => setRunning(false));
-  };
-  return (
-    <Panel className="mt-6" title="Realism check" action={<span className="text-xs text-muted-foreground">Admin</span>}>
-      <p className="text-sm text-muted-foreground">Sims full seasons from today's rosters and compares league averages with the real NFL. Every number should sit inside its band.</p>
-      <div className="mt-2 flex items-center gap-2">
-        {[5, 20].map((n) => (
-          <button key={n} type="button" onClick={() => setSeasons(n)} className={`h-8 border px-3 text-xs font-semibold ${seasons === n ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground"}`}>
-            {n} seasons
-          </button>
-        ))}
-        <button type="button" disabled={running} onClick={run} className="ml-auto h-9 bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-60">
-          {running ? "Simming…" : "Run"}
-        </button>
-      </div>
-      {report && (
-        <div className="mt-3 overflow-hidden border border-border text-sm">
-          <div className="flex bg-surface-2 px-3 py-1 text-[11px] font-semibold text-muted-foreground">
-            <span className="flex-1">{report.games.toLocaleString()} games</span>
-            <span className="w-14 text-right">Sim</span>
-            <span className="w-14 text-right">Real</span>
-          </div>
-          {(Object.keys(NFL_TARGETS) as RealismKey[]).map((k) => {
-            const miss = report.misses.includes(k);
-            return (
-              <div key={k} className="flex border-t border-border px-3 py-1.5 tabular-nums">
-                <span className="flex-1">{NFL_TARGETS[k].label}</span>
-                <span className={`w-14 text-right font-semibold ${miss ? "text-destructive" : "text-success"}`}>{report.values[k].toFixed(1)}</span>
-                <span className="w-14 text-right text-muted-foreground">{NFL_TARGETS[k].real}</span>
-              </div>
-            );
-          })}
-          <div className="border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
-            Average season leaders: {Math.round(report.leaders.passYds).toLocaleString()} pass yds · {Math.round(report.leaders.rushYds).toLocaleString()} rush yds · {Math.round(report.leaders.recYds).toLocaleString()} rec yds · {report.leaders.sacks.toFixed(1)} sacks
-          </div>
-        </div>
-      )}
-    </Panel>
+    <>
+      <Chips value={sport} onChange={(k) => go({ at: "jump", sport: k })} options={SPORT_KEYS.filter((k) => SPORTS[k].jump).map((k) => ({ v: k, label: SPORTS[k].name }))} />
+      <SportHead sport={sport} note="Play the games yourself" />
+      {sport === "nfl" ? <StartScreen pack={pack} open={open} /> : <NbaJump team={app.teams.nba} />}
+    </>
   );
 }

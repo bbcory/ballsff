@@ -1404,11 +1404,13 @@ export class Stage {
     const hf = aspect < 1 ? 54 : 82;
     const vf = clamp((2 * Math.atan(Math.tan((hf * Math.PI) / 360) / aspect) * 180) / Math.PI, 30, 96);
     const punch = o.punch ?? 0;
-    // Speed rush: in the open field the view widens the faster the man with the ball is going.
-    const fast = (sim.phase === "run" || sim.phase === "ret") && !sim.result ? sim.carrier() : undefined;
+    // Speed rush: in the open field the view widens a touch the faster the man with the ball is going. Kept small and
+    // slow (it was 11% and came on in a third of a second once a runner got outside and up to speed, which read as
+    // the camera changing angle mid-run), and never on a quarterback scramble, which keeps the passing view.
+    const fast = (sim.phase === "run" || sim.phase === "ret") && !sim.result && !sim.scramble ? sim.carrier() : undefined;
     const rush = fast ? clamp((Math.hypot(fast.vx, fast.vy) - 5.6) / 3, 0, 1) : 0;
-    this.rush = ease(this.rush, rush, dt * 3);
-    this.camera.fov = vf * (1 - punch * 0.05) * (1 + this.rush * 0.11);
+    this.rush = ease(this.rush, rush, dt * 1.2);
+    this.camera.fov = vf * (1 - punch * 0.05) * (1 + this.rush * 0.03);
     this.camera.aspect = aspect;
     const swing = Math.abs(c.orbit) > 0.01;
     const panX = swing ? c.fx - HALF : (c.fx - HALF) * 0.55;

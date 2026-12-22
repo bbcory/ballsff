@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Chips, Segmented } from "../kit";
 import { Empty, Flag } from "../ui";
 import { NbBadge, NbLink, NbRow, NbSection, NbTabs, lastName } from "./nba-ui";
+import { AllStarView, CupView } from "./nba-events";
 import { LeagueOffice } from "./nba-office-league";
 import type { NbaUpdate } from "./use-nba-save";
 import { dpoyRace, leaders, mipRace, mvpRace, rookieRace, sixthRace } from "@/lib/rebuild/nba/awards";
@@ -17,8 +18,8 @@ import { byId, pct, per, type NbaSave, type Series } from "@/lib/rebuild/nba/sav
 import { ROUND_NAME } from "@/lib/rebuild/nba/season";
 import { CONF_NAME, fullName, type NGame, type NPlayer, type NStat } from "@/lib/rebuild/nba/types";
 
-export type LeagueView = "standings" | "schedule" | "leaders" | "playoffs" | "news" | "awards" | "history" | "office";
-export const LEAGUE_VIEWS: LeagueView[] = ["standings", "schedule", "leaders", "playoffs", "news", "awards", "history", "office"];
+export type LeagueView = "standings" | "schedule" | "leaders" | "playoffs" | "cup" | "allstar" | "news" | "awards" | "history" | "office";
+export const LEAGUE_VIEWS: LeagueView[] = ["standings", "schedule", "leaders", "playoffs", "cup", "allstar", "news", "awards", "history", "office"];
 
 interface Props {
   save: NbaSave;
@@ -42,6 +43,8 @@ export function LeagueTab(props: Props) {
           { v: "schedule", label: "Schedule" },
           { v: "leaders", label: "Leaders" },
           { v: "playoffs", label: "Playoffs" },
+          { v: "cup", label: "The Cup" },
+          { v: "allstar", label: "All-Star" },
           { v: "news", label: "News" },
           { v: "awards", label: "Awards" },
           { v: "history", label: "History" },
@@ -53,6 +56,8 @@ export function LeagueTab(props: Props) {
         {view === "schedule" && <Schedule {...props} />}
         {view === "leaders" && <Leaders {...props} />}
         {view === "playoffs" && <Bracket {...props} />}
+        {view === "cup" && <CupView save={save} openGame={props.openGame} openPlayer={props.openPlayer} />}
+        {view === "allstar" && <AllStarView save={save} openPlayer={props.openPlayer} />}
         {view === "news" && <News {...props} />}
         {view === "awards" && <Awards {...props} />}
         {view === "history" && <History {...props} />}
@@ -505,7 +510,7 @@ function Awards({ save, openPlayer }: Props) {
   );
 }
 
-const FINISH = ["Missed the playoffs", "Lost in the play-in", "Lost in the first round", "Lost in the second round", "Lost in the conference finals", "Lost in the Finals", "Champions"];
+export const FINISH = ["Missed the playoffs", "Lost in the play-in", "Lost in the first round", "Lost in the second round", "Lost in the conference finals", "Lost in the Finals", "Champions"];
 
 function History({ save }: Props) {
   const recs = Object.entries(save.rec);

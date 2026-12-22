@@ -68,6 +68,8 @@ export const TUNE = {
   /** Home floor, tired legs, a back-to-back. */
   home: 0.0085,
   stintTire: 0.0016,
+  /** Past eleven straight minutes legs really go: shooting drops this much a minute, and the man he's guarding gains part of it. Coaches never leave anyone out that long; a person might. */
+  deadLegs: 0.006,
   b2b: 0.008,
   /** A hot or cold night: each player's shooting swings game to game, and so does the whole team's. */
   formPlayer: 0.02,
@@ -139,6 +141,11 @@ export interface SideInput {
   defB: number;
   /** Second night of a back-to-back. */
   b2b?: boolean;
+  /** Game plan: run more through this player (index into pl), and double-team that one (index into the other side's pl). */
+  feed?: number;
+  dbl?: number;
+  /** Past eras: how much longer a trip took back then (1 = today; read from the home side). */
+  slow?: number;
 }
 
 /** One line of the play list. */
@@ -172,7 +179,9 @@ export type CoachAct =
   | { k: "timeout" }
   | { k: "feed"; p: number | null }
   | { k: "dbl"; p: number | null }
-  | { k: "foul"; v: boolean };
+  | { k: "foul"; v: boolean }
+  /** A set play for the next trip: who takes it and from where (0 rim, 1 mid, 2 three). */
+  | { k: "call"; p: number; z: 0 | 1 | 2 };
 
 interface EP {
   use: number;
@@ -218,6 +227,9 @@ interface Side {
   feed: number | null;
   dbl: number | null;
   foulLate: boolean;
+  call: { p: number; z: 0 | 1 | 2 } | null;
+  /** Just came out of a timeout: the next trip runs something drawn up on the board. */
+  ato: boolean;
   pace: number;
   three: number;
   // Lineup sums, refreshed on every substitution.
@@ -290,9 +302,11 @@ export class NGameSim {
   private brk = false;
   private afterMake = false;
   private tipped: 0 | 1 = 0;
+  private slow = 1;
 
   constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean } = {}) {
     this.rng = makeRng(seed);
+    this.slow = home.slow ?? 1;
     this.log = opts.log ? [] : null;
     const mk = (inp: SideInput, isHome: boolean): Side => {
       const ep = inp.pl.map((p) => prep(p, this.rng));
@@ -314,9 +328,11 @@ export class NGameSim {
         run: 0,
         form: this.rng.normal() * TUNE.formTeam + (isHome && !opts.neutral ? TUNE.home : 0) - (inp.b2b ? TUNE.b2b : 0) + inp.offB,
         hold: false,
-        feed: null,
-        dbl: null,
+        feed: inp.feed ?? null,
+        dbl: inp.dbl ?? null,
         foulLate: true,
+        call: null,
+        ato: false,
         pace: inp.pace,
         three: inp.three,
         useSum: 0,
@@ -495,6 +511,10 @@ export class NGameSim {
       case "dbl":
         s.dbl = a.p;
         return true;
+      case "call":
+        if (!s.on.includes(a.p)) return false;
+        s.call = { p: a.p, z: a.z };
+        return true;
       case "foul":
         s.foulLate = a.v;
         return true;
@@ -502,6 +522,7 @@ export class NGameSim {
         if (s.to <= 0) return false;
         s.to--;
         this.sides[1 - side]!.run = 0;
+        s.ato = true;
         for (const i of s.on) s.stint[i] = Math.max(0, s.stint[i]! - 100);
         this.ev({ k: "to", s: side });
         return true;
@@ -587,7 +608,11 @@ export class NGameSim {
     const rng = this.rng;
     const clutch = this.per >= 3 && this.left <= 300 && Math.abs(o.score - d.score) <= 6;
     // Who finishes the trip.
-    const who = this.pickBy(o, (e, i) => e.use * (o.feed === i ? 1.3 : 1) * (clutch ? 0.6 + e.ovr / 160 + (e.ovr >= 88 ? 0.35 : 0) : 1));
+    const call = o.call && o.on.includes(o.call.p) ? o.call : null;
+    o.call = null;
+    // A called play usually gets to the man it's for; sometimes the defense takes it away.
+    const run = call !== null && rng.next() < 0.84;
+    const who = run ? call.p : this.pickBy(o, (e, i) => e.use * (o.feed === i ? 1.3 : 1) * (clutch ? 0.6 + e.ovr / 160 + (e.ovr >= 88 ? 0.35 : 0) : 1));
     const e = o.ep[who]!;
     const slot = o.on.indexOf(who);
     const guard = d.on[slot] ?? d.on[0]!;
@@ -624,8 +649,9 @@ export class NGameSim {
     // Shot selection.
     let t3 = e.t3 + 0.008 + o.three * 0.025;
     if (late === 3) t3 = Math.max(t3, 0.75);
+    if (run) t3 = call.z === 2 ? 0.93 : 0.04;
     const isThree = rng.next() < Math.min(0.95, Math.max(0, t3));
-    const z = isThree ? 2 : rng.next() < e.rim ? 0 : 1;
+    const z = isThree ? 2 : rng.next() < (run ? (call.z === 0 ? 0.9 : 0.1) : e.rim) ? 0 : 1;
 
     // Shooting foul with no shot counted.
     const foulP = TUNE.shootFoul * e.fd * (z === 0 ? 1.45 : z === 1 ? 0.55 : TUNE.threeFoulShare * 10) * (d.foulSum / TUNE.foulAvg);
@@ -644,7 +670,8 @@ export class NGameSim {
     const assisted = rng.next() < astP;
 
     // Does it go in.
-    const tired = Math.max(0, o.stint[who]! - 420) * (TUNE.stintTire / 60);
+    const legs = (v: number) => Math.max(0, v - 660) * (TUNE.deadLegs / 60);
+    const tired = Math.max(0, o.stint[who]! - 420) * (TUNE.stintTire / 60) + legs(o.stint[who]!) - legs(d.stint[guard]!) * 0.8;
     let p = z === 0 ? e.mRim : z === 1 ? e.mMid : e.m3;
     p += e.form + o.form - d.inp.defB + Math.min(TUNE.runMax, o.run) * TUNE.run - tired;
     const ahead = o.score - d.score;
@@ -659,6 +686,10 @@ export class NGameSim {
     if (assisted) p += TUNE.assistLift;
     if (doubled) p -= 0.035;
     else if (d.dbl !== null && d.dbl !== who) p += 0.012;
+    // Everyone in the building knows who it's going to.
+    if (run) p -= 0.012;
+    if (o.ato) p += 0.07;
+    o.ato = false;
     if (late === 2) p -= 0.03;
     // Winning time: the team behind plays with urgency, the team ahead gets tight.
     if (clutch && this.left <= 180) p += ahead < 0 ? 0.022 : ahead > 0 ? -0.012 : 0;
@@ -704,7 +735,7 @@ export class NGameSim {
     const lastPer = this.per >= 3;
     const lead = o.score - d.score;
     let late = 0;
-    let t = (TUNE.possLo + rng.next() * (TUNE.possHi - TUNE.possLo)) * (1 - (o.pace + d.pace * 0.35) * 0.022);
+    let t = (TUNE.possLo + rng.next() * (TUNE.possHi - TUNE.possLo)) * (1 - (o.pace + d.pace * 0.35) * 0.022) * this.slow;
     this.brk = this.fast;
     if (this.fast) t *= TUNE.breakMul;
     this.fast = false;

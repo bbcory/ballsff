@@ -27,7 +27,7 @@ import {
   type Levels,
 } from "./cba";
 import { wantFor } from "./league";
-import { freeAgents, isHurt, pushNews, rosterOf, salaryIn, type NbaSave } from "./save";
+import { handsOff, isUser, freeAgents, isHurt, pushNews, rosterOf, salaryIn, type NbaSave } from "./save";
 import { askOf, playerValue } from "./value";
 import { clamp, money, type NContract, type NPlayer } from "./types";
 
@@ -143,7 +143,8 @@ export interface SignOption {
 /** His own team's rights to go over the cap for him: the most it can pay in year one. */
 export function birdMax(save: NbaSave, p: NPlayer, prevSalary: number): { max: number; years: number; label: string } {
   const top = maxSalary(save.cap, p.exp);
-  if (p.bird >= 3) return { max: top, years: YEARS_BIRD, label: "Full Bird rights" };
+  // A restricted free agent coming off a rookie deal has been there three or four years: full rights.
+  if (p.bird >= 3 || p.rfa !== undefined) return { max: top, years: YEARS_BIRD, label: "Full Bird rights" };
   if (p.bird === 2) return { max: Math.min(top, Math.max(Math.round(prevSalary * 1.75), Math.round(save.cap * 0.0765))), years: 4, label: "Early Bird rights" };
   return { max: Math.min(top, Math.max(Math.round(prevSalary * 1.2), minSalary(save.cap, p.exp))), years: 4, label: "Non-Bird rights" };
 }
@@ -233,7 +234,13 @@ export function signPlayer(save: NbaSave, t: number, id: string, deal: NContract
   const pay = payroll(save, t);
   const after = pay + hit;
   if (!sandbox) {
-    const opts = signOptions(save, t, p, { own: way === "bird", prev: deal.y[0] });
+    if (way === "bird" && p.own !== t && p.rfa !== t) return no("You don't hold his Bird rights.");
+    const opts = signOptions(save, t, p, { own: way === "bird", prev: p.ls ?? 0 });
+    if (way === "bird") {
+      const b = opts.find((x) => x.way === "bird");
+      if (b && hit > b.max + 5) return no(`With his rights you can go to ${money(b.max)} in the first year, no higher.`);
+      if (b && c.y.length > b.years) return no(`The longest deal you can give him is ${b.years} years.`);
+    }
     const o = opts.find((x) => x.way === way);
     if (way !== "d10" && way !== "rookie" && way !== "bird") {
       if (!o) return no(`${WAY_NAME[way]} isn't available to you right now.`);
@@ -241,7 +248,8 @@ export function signPlayer(save: NbaSave, t: number, id: string, deal: NContract
       if (hit > o.max + 5) return no(`${WAY_NAME[way]} tops out at ${money(o.max)} for the first year.`);
       if (c.y.length > o.years) return no(`${WAY_NAME[way]} deals run ${o.years} years at most.`);
     }
-    const block = hardCapBlock(save, t, after);
+    // A computer team short of the league minimum can always add a minimum player.
+    const block = way === "min" && !isUser(save, t) && std < ROSTER_MIN ? null : hardCapBlock(save, t, after);
     if (block) return no(block);
     if ((way === "mle" || way === "bae") && after > lv.apron1) return no("That would put you over the first apron, and this exception locks you under it.");
     if (way === "taxmle" && after > lv.apron2) return no("That would put you over the second apron, and this exception locks you under it.");
@@ -268,6 +276,8 @@ export function signPlayer(save: NbaSave, t: number, id: string, deal: NContract
   p.t = t;
   p.r = "nba";
   if (way !== "bird") p.bird = 0;
+  delete p.own;
+  delete p.ls;
   p.want = Math.max(wantFor(p.ovr) - 3, 0);
   p.mo = clamp(p.mo + 8, 0, 100);
   delete p.rfa;
@@ -367,7 +377,7 @@ export function takesMinimum(save: NbaSave, p: NPlayer): boolean {
   const min = minSalary(save.cap, p.exp);
   if (ask <= min * 1.4) return true;
   // The longer he sits unsigned, the lower he'll go.
-  const patience = save.phase === "off" ? 0 : (save.day - DAY.open) / 120;
+  const patience = save.phase === "off" ? 0 : Math.max(0, (save.day - DAY.open) / 120);
   return ask <= min * (1.4 + patience * 3.2);
 }
 
@@ -378,7 +388,7 @@ function needScore(roster: NPlayer[], p: NPlayer): number {
 
 /** Keep a computer team's roster legal and stocked: 14–15 standard players, two-ways filled, a body at every position. */
 export function aiUpkeep(save: NbaSave, t: number) {
-  if (t === save.team && !save.assist.roster) return;
+  if (handsOff(save, t, "roster")) return;
   const lv = levels(save.cap);
   let roster = rosterOf(save, t);
   let std = roster.filter((p) => p.r !== "tw");
@@ -398,10 +408,12 @@ export function aiUpkeep(save: NbaSave, t: number) {
   guard = 0;
   while (std.length < want && guard++ < 6) {
     const pay = payroll(save, t);
-    const pool = freeAgents(save).filter((p) => !isHurt(p) && takesMinimum(save, p));
+    let pool = freeAgents(save).filter((p) => !isHurt(p) && takesMinimum(save, p));
+    // Somebody always takes a roster spot over sitting out.
+    if (!pool.length) pool = freeAgents(save).filter((p) => !isHurt(p) && p.ovr <= 72);
     if (!pool.length) break;
     const pick = pool.sort((a, b) => needScore(std, b) - needScore(std, a))[0]!;
-    if (save.fo[t]!.hard && pay + minSalary(save.cap, 2) > (save.fo[t]!.hard === 1 ? lv.apron1 : lv.apron2)) break;
+    if (std.length >= ROSTER_MIN - 1 && save.fo[t]!.hard && pay + minSalary(save.cap, 2) > (save.fo[t]!.hard === 1 ? lv.apron1 : lv.apron2)) break;
     const r = signPlayer(save, t, pick.id, makeDeal(save, minSalary(save.cap, pick.exp), 1, 0), "min");
     if (!r.ok) break;
     if (pick.ovr >= 74) pushNews(save, { k: "sign", t: `${save.teams[t]!.n} sign ${pick.n}`, x: "Minimum deal.", tm: t, p: pick.id });
@@ -415,6 +427,18 @@ export function aiUpkeep(save: NbaSave, t: number) {
       .sort((a, b) => b.pot + b.ovr * 0.5 - (a.pot + a.ovr * 0.5));
     for (let i = 0; i < TWO_WAY_SLOTS - tw && i < pool.length; i++) signPlayer(save, t, pool[i]!.id, { s: save.season, y: [0] }, "tw");
   }
+}
+
+/** The coach's call on who plays for the affiliate: young players outside the top ten go down for minutes and come back when the team is short. */
+export function autoGLeague(save: NbaSave, t: number) {
+  const list = rosterOf(save, t)
+    .filter((p) => p.r !== "tw")
+    .sort((a, b) => b.ovr - a.ovr);
+  const up = list.filter((p) => !isHurt(p));
+  up.forEach((p, i) => {
+    if (p.r === "gl" && (i < 10 || up.length < 11)) p.r = "nba";
+    else if (p.r === "nba" && i >= 11 && p.exp <= 2 && p.age <= 24 && p.pot > p.ovr + 2) p.r = "gl";
+  });
 }
 
 /** Once a day: injuries heal, legs recover, short deals run out, computer teams keep their rosters legal. */
@@ -435,6 +459,8 @@ export function dailyOffice(save: NbaSave) {
       if (mine) pushNews(save, { k: "cut", t: `${p.n}'s 10-day deal is up`, x: "He's a free agent again. You can sign him to another.", tm: t, p: p.id });
     }
   }
+  if (save.phase === "reg" && save.day % 5 === 0) save.teams.forEach((_, t) => !handsOff(save, t, "gleague") && autoGLeague(save, t));
+  else if (save.phase !== "reg") for (const p of save.players) if (p.r === "gl") p.r = "nba";
   if (save.phase === "reg" || save.phase === "off") {
     const rng = makeRng(mixSeed(save.seed, `upkeep:${save.season}:${save.day}`));
     // A few teams a day is plenty, plus anyone short-handed.

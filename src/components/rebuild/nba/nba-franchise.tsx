@@ -14,6 +14,7 @@ import { LiveGame } from "./nba-live";
 import { OfficeTab, OFFICE_VIEWS, type OfficeView } from "./nba-office";
 import { PlayerSheet } from "./nba-player";
 import { ScoutTab } from "./nba-scout";
+import { StorySheet } from "./nba-story";
 import { TeamTab, TEAM_VIEWS, type TeamView } from "./nba-team";
 import { useNbaSave } from "./use-nba-save";
 import { dateText } from "@/lib/rebuild/nba/cba";
@@ -45,12 +46,20 @@ export function phaseLabel(save: NbaSave): string {
   return `${date} · Regular season`;
 }
 
-export function NbaFranchise({ slot, search, go }: { slot: number; search: NbaSearch; go: (next: Partial<NbaSearch>, replace?: boolean) => void }) {
-  const { save, version, update, work, busy } = useNbaSave(slot);
+type Go = (next: Partial<NbaSearch>, replace?: boolean) => void;
+/** A save on this device. */
+export function NbaFranchise({ slot, search, go }: { slot: number; search: NbaSearch; go: Go }) {
+  const store = useNbaSave(slot);
+  return <NbaShell store={store} search={search} go={go} />;
+}
+
+/** The screens, over wherever the save lives (this device, or the server for a friends league). */
+export function NbaShell({ store, search, go, invited = false }: { store: ReturnType<typeof useNbaSave>; search: NbaSearch; go: Go; invited?: boolean }) {
+  const { save, version, update, work, busy } = store;
   const openPlayer = (id: string) => go({ player: id });
   const openGame = (id: number) => go({ game: String(id) });
   const openTeam = (t: number) => go({ player: `team:${t}` });
-  const liveMode = search.call === "full" ? "coach" : search.watch === "live" ? "watch" : null;
+  const liveMode = save?.league ? null : search.call === "full" ? "coach" : search.watch === "live" ? "watch" : null;
 
   // A live game left open (app closed, back button): the coach finishes it. It can't be restarted, so it can't be rerolled.
   useEffect(() => {
@@ -110,10 +119,10 @@ export function NbaFranchise({ slot, search, go }: { slot: number; search: NbaSe
   );
 
   return (
-    <RebuildShell title={team.n} subtitle={phaseLabel(save)} team={{ c: team.c, c2: team.c2 } as never} bottom={liveMode ? undefined : bottom} focus>
+    <RebuildShell title={team.n} subtitle={phaseLabel(save)} team={{ c: team.c, c2: team.c2 } as never} bottom={liveMode ? undefined : bottom} focus invited={invited}>
       <div data-v={version} className="nb">
         {search.tab === "hub" && (
-          <NbaHome save={save} update={update} work={work} busy={busy} openGame={openGame} openPlayer={openPlayer} goTab={(tab, view) => go({ tab, view })} openLive={(mode) => go(mode === "coach" ? { call: "full" } : { watch: "live" })} goTrade={goTrade} />
+          <NbaHome save={save} update={update} work={work} busy={busy} openGame={openGame} openPlayer={openPlayer} goTab={(tab, view, deal) => go({ tab, view, deal })} openLive={(mode) => go(mode === "coach" ? { call: "full" } : { watch: "live" })} goTrade={goTrade} />
         )}
         {search.tab === "team" && <TeamTab save={save} view={teamView} setView={(v) => go({ view: v }, true)} update={update} openPlayer={openPlayer} />}
         {search.tab === "office" && <OfficeTab save={save} view={officeView} setView={(v) => go({ view: v }, true)} update={update} work={work} busy={busy} openPlayer={openPlayer} openTeam={openTeam} deal={search.deal} setDeal={(d) => go({ deal: d }, true)} />}
@@ -121,13 +130,15 @@ export function NbaFranchise({ slot, search, go }: { slot: number; search: NbaSe
         {search.tab === "league" && <LeagueTab save={save} view={leagueView} setView={(v) => go({ view: v }, true)} update={update} openGame={openGame} openPlayer={openPlayer} openTeam={openTeam} />}
         <PlayerSheet
           save={save}
-          id={teamSheet === undefined ? search.player : undefined}
+          id={teamSheet === undefined && search.player !== "story" ? search.player : undefined}
           onClose={() => go({ player: undefined }, true)}
           update={update}
           goTrade={(d) => goTrade(d)}
           goSign={(id) => go({ tab: "office", view: "agents", deal: `fa:${id}`, player: undefined })}
+          goStory={() => go({ player: "story" }, true)}
           goTalk={(id) => go({ tab: "office", view: "contracts", deal: `talk:${id}`, player: undefined })}
         />
+        <StorySheet save={save} update={update} on={search.player === "story"} onClose={() => go({ player: undefined }, true)} openPlayer={openPlayer} />
         <TeamSheet save={save} t={teamSheet} onClose={() => go({ player: undefined }, true)} openPlayer={openPlayer} goTrade={(d) => goTrade(d)} />
         <BoxSheet save={save} id={search.game} onClose={() => go({ game: undefined }, true)} openPlayer={openPlayer} />
         {liveMode && <LiveGame save={save} update={update} mode={liveMode} onClose={() => go({ call: undefined, watch: undefined }, true)} openBox={(id) => go({ call: undefined, watch: undefined, game: String(id) }, true)} />}

@@ -4,13 +4,13 @@
  */
 import { makeRng, mixSeed, type Rng } from "../../games/rng";
 import { BASE_SEASON, DAY, TWO_WAY_GAMES } from "./cba";
-import { creditMinutes, knownOf, revealNews } from "./dev";
+import { creditMinutes, knownOf, leagueMeans, revealNews } from "./dev";
 import { NGameSim, type GameResult, type SideInput } from "./engine";
 import { genPlayer, namePools, prospectOvr, prospectPot, prospectTrait, type NamePools } from "./gen";
 import type { NbaPack, PackPlayer } from "./pack";
 import { growthLeft } from "./ratings";
 import { buildSide } from "./rotation";
-import { isHurt, NBA_SAVE_VERSION, NBA_SLOT_BASE, pushNews, type Front, type NbaSave } from "./save";
+import { assistOf, handsOff, isUser, isHurt, NBA_SAVE_VERSION, NBA_SLOT_BASE, pushNews, type Front, type NbaSave } from "./save";
 import { bestSystem, rosterFit, systemOf } from "./systems";
 import { addStat, BX, clamp, zeroStat, type NCoach, type NGame, type NPick, type NPlayer, type NPos, type NStat, type NTrait } from "./types";
 
@@ -53,7 +53,9 @@ function seedDev(p: { age: number; ovr: number; exp: number; dr?: [number, numbe
     dev = p.ovr >= 92 ? 3 : p.ovr >= 86 ? 2 : rng.next() < 0.2 ? 1 : 0;
   }
   const grow = growthLeft(p.age) * (0.3 + dev * 0.28 + rng.next() * 0.5);
-  const pot = clamp(Math.round(p.ovr + grow), p.ovr, 99);
+  let pot = clamp(Math.round(p.ovr + grow), p.ovr, 99);
+  // A recent high pick who hasn't shown it yet still has the ceiling he was drafted for.
+  if (p.dr && p.exp <= 2 && p.age <= 23) pot = Math.max(pot, prospectPot(pick, p.ovr, rng, dev) - p.exp);
   const dk = p.exp >= 4 ? 100 : clamp(Math.round(22 + p.exp * 20 + rng.next() * 18), 15, 90);
   return { dev, pot, dk };
 }
@@ -238,6 +240,12 @@ export function newSave(pack: NbaPack, o: NewSaveOptions): NbaSave {
     offers: [],
     assist: { rotation: true, roster: false, scout: false, resign: false, fa: false, draft: false, gleague: true },
     settings: { diff: 1, keyStop: true, inj: true, fire: true },
+    norm: players
+      .filter((p) => p.t >= -1)
+      .map((p) => p.ovr)
+      .sort((a, b) => b - a)
+      .slice(0, 560),
+    normA: leagueMeans(players),
     nid: Math.max(nid, 1000),
     scout: 12,
     lg: { votes: [], lottery: "321", playIn: true, cupOn: true },
@@ -272,7 +280,7 @@ export function available(save: NbaSave, t: number): NPlayer[] {
   const out: NPlayer[] = [];
   const b2b = save.fo[t]?.last === save.day - 1;
   // Coaches rest older players on the second night of a back-to-back; the user's coach does too unless he sets the rotation himself.
-  const rests = !playoffs && (t !== save.team || save.assist.rotation);
+  const rests = !playoffs && (!isUser(save, t) || assistOf(save, t).rotation);
   for (const p of save.players) {
     if (p.t !== t || isHurt(p) || p.r === "gl") continue;
     if (p.r === "tw" && (playoffs || (p.twg ?? 0) >= TWO_WAY_GAMES)) continue;
@@ -445,7 +453,9 @@ export function coachLift(save: NbaSave, t: number): { off: number; def: number 
     save.players.filter((p) => p.t === t),
     fo.coach.sys,
   );
-  return { off: (fo.coach.off - 70) * 0.00032 + fit * 0.0035, def: (fo.coach.def - 70) * 0.00032 + fit * 0.0015 };
+  // A coach running somebody else's system is a half step behind.
+  const off = fo.coach.nat && fo.coach.nat !== fo.coach.sys ? 0.0014 : 0;
+  return { off: (fo.coach.off - 70) * 0.00032 + fit * 0.0035 - off, def: (fo.coach.def - 70) * 0.00032 + fit * 0.0015 };
 }
 
 export function sideFor(save: NbaSave, t: number, g: NGame): SideInput {
@@ -456,12 +466,54 @@ export function sideFor(save: NbaSave, t: number, g: NGame): SideInput {
     if (p.t === t) idx.set(p, i);
   });
   const lift = coachLift(save, t);
-  const usePlan = t === save.team && !save.assist.rotation ? fo.plan : null;
-  return buildSide(t, avail, (p) => idx.get(p) ?? -1, usePlan, { pace: fo.pace, three: fo.three, offB: lift.off, defB: lift.def, b2b: fo.last === g.d - 1 });
+  const usePlan = handsOff(save, t, "rotation") ? fo.plan : null;
+  const side = buildSide(t, avail, (p) => idx.get(p) ?? -1, usePlan, { pace: fo.pace, three: fo.three, offB: lift.off + (save.eraK?.off ?? 0), defB: lift.def, b2b: fo.last === g.d - 1 });
+  if (save.eraK) side.slow = save.eraK.slow;
+  return side;
+}
+
+/** Points a game by player id in the current playoff series, for one team. */
+export function seriesScoring(save: NbaSave, g: Pick<NGame, "k" | "rd" | "sr">, t: number): { id: string; n: string; ppg: number; games: number }[] {
+  if (g.k !== "po") return [];
+  const tot = new Map<string, { n: string; pts: number; g: number }>();
+  for (const x of save.games) {
+    if (x.k !== "po" || x.rd !== g.rd || x.sr !== g.sr || x.hs === undefined) continue;
+    const box = save.box[x.id];
+    if (!box) continue;
+    for (const ln of box.h === t ? box.hl : box.al) {
+      const p = save.players[ln[BX.i]!];
+      if (!p) continue;
+      const cur = tot.get(p.id) ?? { n: p.n, pts: 0, g: 0 };
+      cur.pts += ln[BX.pts]!;
+      cur.g++;
+      tot.set(p.id, cur);
+    }
+  }
+  return [...tot].map(([id, v]) => ({ id, n: v.n, ppg: v.pts / v.g, games: v.g })).sort((a, b) => b.ppg - a.ppg);
+}
+
+/** Who a computer team decides to double in a series: a star who's been killing them. */
+export function seriesDouble(save: NbaSave, g: NGame, t: number): string | null {
+  const top = seriesScoring(save, g, t === g.h ? g.a : g.h)[0];
+  return top && top.ppg >= 27 ? top.id : null;
+}
+
+function plans(save: NbaSave, g: NGame, me: SideInput, them: SideInput) {
+  const at = (s: SideInput, id: string | null | undefined) => (id ? s.pl.findIndex((p) => p.id === id) : -1);
+  const mine = isUser(save, me.t);
+  const gp = me.t === save.team ? save.gp : save.league?.seats?.[me.t]?.gp;
+  const feed = mine ? at(me, gp?.feed) : -1;
+  const dbl = at(them, mine ? gp?.dbl : g.k === "po" ? seriesDouble(save, g, me.t) : null);
+  if (feed >= 0) me.feed = feed;
+  if (dbl >= 0) me.dbl = dbl;
 }
 
 export function setupGame(save: NbaSave, g: NGame): GameSetup {
-  return { home: sideFor(save, g.h, g), away: sideFor(save, g.a, g), seed: mixSeed(save.seed, `g:${save.season}:${g.id}`) };
+  const home = sideFor(save, g.h, g);
+  const away = sideFor(save, g.a, g);
+  plans(save, g, home, away);
+  plans(save, g, away, home);
+  return { home, away, seed: mixSeed(save.seed, `g:${save.season}:${g.id}`) };
 }
 
 const BOX_KEYS: [keyof NStat, number][] = [
@@ -564,7 +616,7 @@ export function applyResult(save: NbaSave, g: NGame, res: GameResult, opts: { ke
       hc.l++;
     }
   }
-  if (opts.keepBox || post || g.h === save.team || g.a === save.team || kind === "asg" || kind === "cupf") {
+  if (opts.keepBox || post || isUser(save, g.h) || isUser(save, g.a) || kind === "asg" || kind === "cupf") {
     save.box[g.id] = { id: g.id, h: g.h, a: g.a, q: res.q, hl: res.hl, al: res.al, ...(opts.notes ? { notes: opts.notes } : {}) };
   }
   // Headlines: every big night on the user's team, only the huge ones elsewhere.

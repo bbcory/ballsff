@@ -2101,6 +2101,13 @@
       "when": 1797413141564,
       "tag": "0297_rebuild_friends_leagues",
       "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1797413201564,
+      "tag": "0298_hoop_matches",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@
  * toward what his situation says: minutes against what he expects, winning, his contract,
  * his coach. The same reasons drive the weekly change (people.ts) and what the screen shows.
  */
+import { mixSeed } from "../../games/rng";
 import { standings } from "./league";
 import { lastYear, type NbaSave } from "./save";
 import type { NPlayer } from "./types";
@@ -36,6 +37,13 @@ export function moodFactors(save: NbaSave, p: NPlayer): MoodFactor[] {
     if (coach.ppl >= 82) out.push({ v: 6, why: `Gets along with ${coach.n}.` });
     else if (coach.ppl <= 58) out.push({ v: -6, why: `Doesn't click with ${coach.n}.` });
   }
+  // Year after year of losing wears a star down.
+  if (p.ovr >= 82 && p.age >= 24) {
+    const past = save.hist.slice(-2).filter((h) => (h.rec[p.t]?.[2] ?? 6) <= 1).length;
+    if (past === 2) out.push({ v: -16, why: "Two straight seasons without a playoff series. He's running out of patience." });
+    else if (past === 1 && row && gp >= 25 && row.pct < 0.42) out.push({ v: -8, why: "Last season went nowhere and this one looks the same." });
+  }
+  if (p.dem) out.push({ v: -12, why: "He asked for a trade and he's still here." });
   const mk = save.teams[p.t]?.mk ?? 3;
   if (mk >= 5 && p.ovr >= 84) out.push({ v: 4, why: "Enjoys the big stage." });
   return out;
@@ -43,7 +51,9 @@ export function moodFactors(save: NbaSave, p: NPlayer): MoodFactor[] {
 
 /** Where his mood is heading. */
 export function moodTarget(save: NbaSave, p: NPlayer): number {
-  return Math.max(5, Math.min(96, 62 + moodFactors(save, p).reduce((s, f) => s + f.v, 0)));
+  // Some players shrug things off and some don't.
+  const nature = ((mixSeed(save.seed, `mood:${p.id}`) >>> 0) % 31) - 16;
+  return Math.max(5, Math.min(96, 60 + nature + moodFactors(save, p).reduce((s, f) => s + f.v, 0)));
 }
 
 export function moodWord(mo: number): string {

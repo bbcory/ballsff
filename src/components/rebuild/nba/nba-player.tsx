@@ -9,11 +9,14 @@ import { askConfirm } from "@/components/confirm-host";
 import { Segmented, Sheet } from "../kit";
 import { Flag, Ghost, Meter, Plate } from "../ui";
 import { Court, Fact, NbBadge, NbFace, NbSection, SkillBar, nbVars } from "./nba-ui";
+import { TalkCard } from "./nba-events";
+import { StoryButton } from "./nba-story";
 import { dealText, hurtText } from "./nba-team";
 import type { NbaUpdate } from "./use-nba-save";
 import { levels, seasonText, TWO_WAY_GAMES } from "@/lib/rebuild/nba/cba";
 import { knownOf, potRange, potText, TRAIT_LABEL, TRAIT_NOTE, traitRead, ovrRange } from "@/lib/rebuild/nba/dev";
 import { TUNE } from "@/lib/rebuild/nba/engine";
+import { SCOUT_COST, scoutProspect } from "@/lib/rebuild/nba/draft";
 import { assign, convertTwoWay, waive, waiveCost } from "@/lib/rebuild/nba/office";
 import { moodOf } from "@/lib/rebuild/nba/mood";
 import { byId, lastYear, pct, per, salaryIn, type NbaSave } from "@/lib/rebuild/nba/save";
@@ -34,9 +37,10 @@ interface Props {
   goTrade: (deal: string) => void;
   goSign: (id: string) => void;
   goTalk: (id: string) => void;
+  goStory: () => void;
 }
 
-export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk }: Props) {
+export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk, goStory }: Props) {
   const p = byId(save, id);
   const [tab, setTab] = useState<"skills" | "stats" | "deal">("skills");
   if (!p) return null;
@@ -51,7 +55,7 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-sm font-semibold">
               {team ? <NbBadge team={team} size={20} /> : null}
-              <span className="truncate">{team ? `${team.city} ${team.n}` : prospect ? `${p.col} · ${p.pr?.cl ?? ""}` : p.from === "Overseas" ? `${p.col} (overseas)` : "Free agent"}</span>
+              <span className="truncate">{team ? `${team.city} ${team.n}` : prospect ? p.col ? `${p.col} · ${p.pr?.cl ?? ""}` : `${save.season} draft class` : p.from === "Overseas" ? `${p.col} (overseas)` : "Free agent"}</span>
             </div>
             <div className="mt-0.5 text-[12px] text-muted-foreground">
               {POS_NAME[p.p]}
@@ -64,6 +68,7 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
             </div>
             <div className="mt-1 flex flex-wrap gap-1">
               {p.inj && <Flag tone="bad">Out</Flag>}
+              {p.dem && <Flag tone="bad">Wants a trade</Flag>}
               {p.r === "tw" && <Flag>Two-way</Flag>}
               {p.r === "gl" && <Flag>G League</Flag>}
               {p.rfa !== undefined && p.t === -1 && <Flag tone="gold">Restricted</Flag>}
@@ -81,6 +86,8 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
         </div>
         {p.inj && <p className="mt-2 text-sm text-destructive">{hurtText(p)}</p>}
 
+        <TalkCard key={p.id} save={save} p={p} update={update} />
+
         <Development save={save} p={p} />
 
         <div className="mt-4">
@@ -96,11 +103,12 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
         </div>
         {tab === "skills" && <Skills save={save} p={p} />}
         {tab === "stats" && <Numbers save={save} p={p} />}
-        {tab === "deal" && (prospect ? <ScoutNote save={save} p={p} /> : <Deal save={save} p={p} />)}
+        {tab === "deal" && (prospect ? <ScoutNote save={save} p={p} update={update} /> : <Deal save={save} p={p} />)}
 
         {/* What you can do. */}
         {!prospect && (
           <div className="mt-5 grid grid-cols-2 gap-2">
+            <StoryButton save={save} p={p} update={update} open={goStory} />
             {mine && p.c?.k !== "tw" && p.c?.k !== "d10" && (
               <Ghost icon={ArrowLeftRight} onClick={() => goTrade(`g:${p.id}`)}>
                 Trade him
@@ -128,7 +136,8 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
                     const r = convertTwoWay(s, p.id);
                     if (r.ok) toast.success(`${p.n} is on a standard deal`);
                     else toast.error(r.why);
-                  })
+                    return r.ok;
+                  }, ["convert", p.id])
                 }
               >
                 Give him a standard deal
@@ -141,7 +150,8 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
                     const r = assign(s, p.id, p.r === "gl" ? "nba" : "gl");
                     if (!r.ok) toast.error(r.why);
                     else toast.success(p.r === "gl" ? `${p.n} is back with the team` : `${p.n} is with the ${save.teams[save.team]!.gl}`);
-                  })
+                    return r.ok;
+                  }, ["assign", p.id, p.r === "gl" ? "nba" : "gl"])
                 }
               >
                 {p.r === "gl" ? "Call him up" : "Send to the G League"}
@@ -162,7 +172,8 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
                   update((s) => {
                     const r = waive(s, p.id);
                     if (!r.ok) toast.error(r.why);
-                  });
+                    return r.ok;
+                  }, ["waive", p.id]);
                   onClose();
                 }}
               >
@@ -202,7 +213,7 @@ function Development({ save, p }: { save: NbaSave; p: NPlayer }) {
             {p.chg.d > 0 ? "+" : ""}
             {p.chg.d} last summer.
           </span>{" "}
-          <span className="text-muted-foreground">{p.chg.why.join(". ")}.</span>
+          <span className="text-muted-foreground">{p.chg.why.length ? `${p.chg.why.join(". ")}.` : ""}</span>
         </p>
       )}
     </NbSection>
@@ -215,7 +226,7 @@ function Skills({ save, p }: { save: NbaSave; p: NPlayer }) {
   if (prospect && kn < 30) {
     return (
       <NbSection title="His game">
-        <p className="text-sm text-muted-foreground">Your scouts haven't seen enough of him. Spend scouting on him (Draft tab) to open up his skills.</p>
+        <p className="text-sm text-muted-foreground">Your scouts haven't seen enough of him. Spend scouting on him (Scouting tab) to open up his skills.</p>
       </NbSection>
     );
   }
@@ -330,7 +341,7 @@ function Numbers({ save, p }: { save: NbaSave; p: NPlayer }) {
   const prospect = p.t === -2;
   return (
     <div>
-      {prospect ? <StatBlock s={p.pr!.line} title={`This season at ${p.col}`} /> : <StatBlock s={p.s} title={seasonText(save.season)} />}
+      {prospect ? (p.col ? <StatBlock s={p.pr!.line} title={`This season at ${p.col}`} /> : <p className="mt-4 text-sm text-muted-foreground">His numbers before the draft aren't in our records. Scouting still opens up his skills.</p>) : <StatBlock s={p.s} title={seasonText(save.season)} />}
       {p.ps && <StatBlock s={p.ps} title="Playoffs" />}
       {!prospect && !p.s.gp && <p className="mt-3 text-sm text-muted-foreground">No games this season.</p>}
       {p.yrs && p.yrs.length > 0 && (
@@ -441,7 +452,7 @@ function Deal({ save, p }: { save: NbaSave; p: NPlayer }) {
   );
 }
 
-function ScoutNote({ save, p }: { save: NbaSave; p: NPlayer }) {
+function ScoutNote({ save, p, update }: { save: NbaSave; p: NPlayer; update: NbaUpdate }) {
   const pr = p.pr!;
   return (
     <NbSection title="Scouting report">
@@ -452,6 +463,32 @@ function ScoutNote({ save, p }: { save: NbaSave; p: NPlayer }) {
       </div>
       <div className="mt-2">
         <Meter v={pr.kn} max={100} />
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Ghost
+          disabled={save.scout < SCOUT_COST || pr.kn >= 100}
+          onClick={() =>
+            update((s) => {
+              const r = scoutProspect(s, p.id);
+              if (!r.ok) toast.error(r.why ?? "Couldn't scout him.");
+              return r.ok;
+            }, ["scout", p.id])
+          }
+        >
+          {pr.kn >= 100 ? "Fully scouted" : `Scout him (${SCOUT_COST} of ${save.scout})`}
+        </Ghost>
+        <Ghost
+          onClick={() =>
+            update((s) => {
+              const x = byId(s, p.id);
+              if (!x?.pr) return;
+              if (x.pr.star) delete x.pr.star;
+              else x.pr.star = 1;
+            }, ["star", p.id])
+          }
+        >
+          {pr.star ? "Take off my board" : "Put on my board"}
+        </Ghost>
       </div>
       {pr.kn >= 60 && pr.flag && <p className="mt-2 text-sm">{pr.flag === "gem" ? "Your scouts like him more than the public boards do. They think there's more here than the ranking says." : "Your scouts have concerns that the public boards don't show. They'd take him later than his ranking."}</p>}
       {pr.intl && <p className="mt-2 text-[11px] text-muted-foreground">Playing overseas. Picked late, he may stay there a season before coming over (you keep his rights).</p>}

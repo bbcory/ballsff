@@ -71,7 +71,7 @@ function RotationView({ save, update, openPlayer }: { save: NbaSave; update: Nba
     <div>
       <Toggle
         on={rv.auto}
-        onChange={(v) => update((s) => (v ? handBack(s) : void takeOver(s)))}
+        onChange={(v) => update((s) => void (v ? handBack(s) : takeOver(s)), "desk")}
         label="Coach sets the rotation"
         note={rv.auto ? "He picks the starters and minutes each night and rests veterans on back-to-backs." : "You set it. It's used every game until you change it."}
       />
@@ -113,7 +113,7 @@ function RotationView({ save, update, openPlayer }: { save: NbaSave; update: Nba
         {!rv.auto && total !== 240 && (
           <div className="mb-2 flex items-center gap-2 text-[11px] text-muted-foreground">
             <span className="flex-1">Five players for 48 minutes is 240. {total < 240 ? "The coach fills the gap from the bench." : "The coach trims everyone to fit."}</span>
-            <Ghost icon={RefreshCw} onClick={() => update((s) => balanceMinutes(s))} className="!min-h-8 shrink-0">
+            <Ghost icon={RefreshCw} onClick={() => update((s) => balanceMinutes(s), "desk")} className="!min-h-8 shrink-0">
               Balance
             </Ghost>
           </div>
@@ -162,8 +162,8 @@ function RotationView({ save, update, openPlayer }: { save: NbaSave; update: Nba
       </NbSection>
 
       <NbSection title="How you play">
-        <Dial label="Tempo" lo="Walk it up" hi="Run" ends={["Slow", "Fast"]} v={fo.pace} onChange={(v) => update((s) => void (s.fo[s.team]!.pace = v))} />
-        <Dial label="Threes" lo="Work inside" hi="Let it fly" ends={["Inside", "Outside"]} v={fo.three} onChange={(v) => update((s) => void (s.fo[s.team]!.three = v))} />
+        <Dial label="Tempo" lo="Walk it up" hi="Run" ends={["Slow", "Fast"]} v={fo.pace} onChange={(v) => update((s) => void (s.fo[s.team]!.pace = v), "desk")} />
+        <Dial label="Threes" lo="Work inside" hi="Let it fly" ends={["Inside", "Outside"]} v={fo.three} onChange={(v) => update((s) => void (s.fo[s.team]!.three = v), "desk")} />
         <p className="mt-1 text-[11px] leading-snug text-muted-foreground">Faster means more possessions and more turnovers for both teams. Hunting threes moves shots outside for everyone on the floor.</p>
       </NbSection>
 
@@ -214,14 +214,14 @@ function PlayerPlan({ save, p, rv, update, close, openPlayer }: { save: NbaSave;
         <Plate v={p.ovr} size="lg" />
       </div>
       <div className="mt-4 flex items-center justify-between gap-3">
-        <button type="button" aria-label="Fewer minutes" className="rb-ghost !min-h-11 w-14" onClick={() => update((s) => setMinutes(s, p.id, m - 2))}>
+        <button type="button" aria-label="Fewer minutes" className="rb-ghost !min-h-11 w-14" onClick={() => update((s) => setMinutes(s, p.id, m - 2), "desk")}>
           <Minus className="h-4 w-4" />
         </button>
         <div className="text-center">
           <div className="nb-num text-5xl">{m}</div>
           <div className="text-[11px] text-muted-foreground">minutes a game</div>
         </div>
-        <button type="button" aria-label="More minutes" className="rb-ghost !min-h-11 w-14" onClick={() => update((s) => setMinutes(s, p.id, m + 2))}>
+        <button type="button" aria-label="More minutes" className="rb-ghost !min-h-11 w-14" onClick={() => update((s) => setMinutes(s, p.id, m + 2), "desk")}>
           <Plus className="h-4 w-4" />
         </button>
       </div>
@@ -238,7 +238,7 @@ function PlayerPlan({ save, p, rv, update, close, openPlayer }: { save: NbaSave;
                 type="button"
                 className="rounded bg-surface-2 px-1 py-2 text-center"
                 onClick={() => {
-                  update((sv) => swapStarter(sv, p.id, s.id));
+                  update((sv) => swapStarter(sv, p.id, s.id), "desk");
                   close();
                 }}
               >
@@ -251,10 +251,10 @@ function PlayerPlan({ save, p, rv, update, close, openPlayer }: { save: NbaSave;
       )}
       {!starter && (
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <Ghost icon={ArrowUp} onClick={() => update((s) => moveInOrder(s, p.id, -1))}>
+          <Ghost icon={ArrowUp} onClick={() => update((s) => moveInOrder(s, p.id, -1), "desk")}>
             Earlier off the bench
           </Ghost>
-          <Ghost icon={ArrowDown} onClick={() => update((s) => moveInOrder(s, p.id, 1))}>
+          <Ghost icon={ArrowDown} onClick={() => update((s) => moveInOrder(s, p.id, 1), "desk")}>
             Later
           </Ghost>
         </div>
@@ -262,7 +262,7 @@ function PlayerPlan({ save, p, rv, update, close, openPlayer }: { save: NbaSave;
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Ghost
           onClick={() => {
-            update((s) => setMinutes(s, p.id, 0));
+            update((s) => setMinutes(s, p.id, 0), "desk");
             close();
           }}
         >
