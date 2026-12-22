@@ -17,8 +17,13 @@ export const getLore = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d.leagueId) }))
   .handler(async ({ data, context }) => {
     await assertMember(context.supabase, data.leagueId, context.userId);
-    const { durableLab } = await import("./lab-cache.server");
-    return durableLab(`lore:v13:${data.leagueId}`, 10 * 60_000, 6 * 3600_000, async () => {
+    // Dec 21, 2026 (Cory: ESPN league history "just won't load"): history doesn't use PFF data, so it no
+    // longer goes stale on every PFF sync (durableLab did that), and any saved copy up to 60 days old is shown
+    // at once while a new one builds after the reply. Before, the copy expired after 6 hours or at the
+    // next PFF sync, and a big imported league (271 games, 9,000 roster rows) waited on a full build that
+    // didn't finish, so the screen sat on "Digging through the archives…".
+    const { durableFeed } = await import("./lab-cache.server");
+    return durableFeed(`lore:v13:${data.leagueId}`, 10 * 60_000, 60 * 24 * 3600_000, async () => {
       const L = await import("./league-lore");
       const raw = await (await import("./league-lore.server")).gather(data.leagueId);
       const seasons = L.seasonsOf(raw.games);
