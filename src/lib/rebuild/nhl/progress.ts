@@ -57,7 +57,7 @@ function develop(save: HSave, p: HPlayer, rng: ReturnType<typeof makeRng>, playe
     delta = rng.normal() * 0.9 + (p.pot > p.ovr ? 0.3 : 0);
   } else {
     const over = p.age - decline;
-    delta = -(0.4 + 0.27 * over) + rng.normal() * 1.0;
+    delta = -(0.3 + 0.22 * over) + rng.normal() * 1.0;
     if (trait >= 2) delta += 0.3;
   }
   const target = Math.round(clamp(before + delta, 35, 99));
@@ -169,8 +169,8 @@ export function wrapPlayers(save: HSave, ended: number): Retired[] {
     const u = rng.next();
     const hasDeal = !!p.k && p.k.s + p.k.cap.length - 1 > ended;
     const old = age >= (p.p === "G" ? 37 : 36);
-    const fading = age >= 33 && p.ovr < 73;
-    const quit = !hasDeal ? (old && u < 0.5 + (age - 36) * 0.15) || (fading && u < 0.55) || (age >= 39 && u < 0.9) : age >= 41 && u < 0.5;
+    const fading = age >= 34 && p.ovr < 71;
+    const quit = !hasDeal ? (old && u < 0.4 + (age - 36) * 0.15) || (fading && u < 0.4) || (age >= 40 && u < 0.9) : age >= 41 && u < 0.5;
     const washed = !hasDeal && age >= 29 && p.ovr < 62 && (p.st === "ahl" || p.st === "fa") && u < 0.6;
     if (quit || washed) {
       const c = careerOf(save, p.id);

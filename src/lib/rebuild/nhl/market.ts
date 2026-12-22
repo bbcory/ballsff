@@ -233,7 +233,9 @@ export function signPlayer(save: HSave, id: string, t: number, aav: number, year
   const maxYears = own ? MAX_YEARS_OWN : MAX_YEARS_OTHER;
   if (years > maxYears) return { ok: false, why: own ? `The longest deal for your own player is ${MAX_YEARS_OWN} years.` : `The longest deal for another team's player is ${MAX_YEARS_OTHER} years.` };
   if (!own && dailyBooks(save, t).contracts >= CONTRACT_MAX) return { ok: false, why: "That would be your 51st contract. The limit is 50." };
-  if (season === save.season) {
+  // A forced signing (a computer team that has done its own sums, an arbitration award, a matched offer sheet) is
+  // booked even when it puts the team over; the team then has to get legal before opening night.
+  if (season === save.season && !opts.force) {
     const block = capBlock(save, t, aav, own ? capHit(p, save.season) : 0);
     if (block && p.st !== "ahl" && p.st !== "out") return { ok: false, why: block };
   }

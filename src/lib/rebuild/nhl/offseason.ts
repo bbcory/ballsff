@@ -153,7 +153,7 @@ export function aiResign(save: HSave, t: number): string[] {
     const u = roll(save, `rs:${season}:${p.id}`);
     if (depth) {
       // Organizational depth: young ones stay on cheap deals, older ones move on.
-      const keep = contractsOf(save, t) < 44 && (p.age <= 24 ? p.pot >= 68 || u < 0.6 : p.age <= 28 ? u < 0.45 : u < 0.15);
+      const keep = contractsOf(save, t) < 44 && (p.age <= 24 ? p.pot >= 68 || u < 0.6 : p.age <= 28 ? u < 0.45 : p.ovr >= 68 ? u < 0.4 : u < 0.15);
       if (keep && room > 3000) {
         const aav = Math.max(minSalary(season), Math.min(ask.aav, minSalary(season) + 150));
         p.k = makeContract(p, season, aav, p.age <= 24 ? 2 : 1);
@@ -468,7 +468,7 @@ function prunePool(save: HSave) {
   const fa = save.players.filter((p) => p.st === "fa" && p.t === -1).sort((a, b) => b.ovr - a.ovr);
   const gone = new Set<string>();
   fa.forEach((p, i) => {
-    if (i >= 150 || p.ovr < 58 || (p.age >= 33 && p.ovr < 72) || (p.age >= 36 && p.ovr < 78)) gone.add(p.id);
+    if (i >= 150 || p.ovr < 58 || (p.age >= 34 && p.ovr < 70) || (p.age >= 37 && p.ovr < 76)) gone.add(p.id);
   });
   if (gone.size) save.players = save.players.filter((p) => !gone.has(p.id));
 }
@@ -476,7 +476,9 @@ function prunePool(save: HSave) {
 /** Set a team's opening roster: the best healthy players up, the rest down. In camp nobody has to clear waivers twice. */
 function setRoster(save: HSave, t: number) {
   const mine = save.players.filter((p) => p.t === t && (p.st === "nhl" || p.st === "ahl") && p.k);
-  const pick = (f: (p: HPlayer) => boolean, n: number) => mine.filter(f).sort((a, b) => b.ovr - a.ovr).slice(0, n);
+  // Coaches trust a veteran over a kid when it's close.
+  const rank = (p: HPlayer) => p.ovr + (p.age >= 29 ? 0.6 : 0);
+  const pick = (f: (p: HPlayer) => boolean, n: number) => mine.filter(f).sort((a, b) => rank(b) - rank(a)).slice(0, n);
   const up = new Set([...pick((p) => p.p === "G", 2), ...pick((p) => p.p === "D", 7), ...pick((p) => isF(p.p), 13)].map((p) => p.id));
   // A veteran who needs waivers stays up over a kid who doesn't when it's close.
   for (const p of mine) {
@@ -526,20 +528,22 @@ function fixGoalie(save: HSave, t: number): string[] {
     }
   }
   // A team with three NHL-level goalies can spare its second or third.
-  let deal: { g: HPlayer; from: number } | undefined;
+  let deal: { g: HPlayer; from: number; next: HPlayer } | undefined;
   for (const from of save.teams.map((_, x) => x)) {
     if (from === t || from === save.team) continue;
     const theirs = save.players.filter((p) => p.t === from && p.p === "G" && p.k && (p.st === "nhl" || p.st === "ahl")).sort((a, b) => b.ovr - a.ovr);
     const spare = theirs[2] && theirs[2].ovr >= 76 ? theirs[1] : undefined;
     if (!spare || spare.ovr < best + 3 || clauseOf(spare, season) !== "") continue;
     if (capHit(spare, season) > save.cap - committed(save, t)) continue;
-    if (!deal || spare.ovr > deal.g.ovr) deal = { g: spare, from };
+    if (!deal || spare.ovr > deal.g.ovr) deal = { g: spare, from, next: theirs[2] as HPlayer };
   }
   if (deal && contractsOf(save, t) < CONTRACT_MAX) {
     const round = deal.g.ovr >= 84 ? 2 : deal.g.ovr >= 80 ? 3 : 4;
     const pk = save.picks.filter((x) => x.t === t && x.r >= round).sort((a, b) => a.y - b.y || a.r - b.r)[0];
     if (pk) {
       pk.t = deal.from;
+      // The team giving him up moves its next goalie into the spot.
+      if (deal.g.st === "nhl") deal.next.st = "nhl";
       deal.g.t = t;
       deal.g.st = "nhl";
       deal.g.at = 0;
@@ -559,8 +563,16 @@ function legalize(save: HSave, t: number): string[] {
     aiUpkeep(save, t);
     out.push(...fixFloor(save, t));
     trimTo23(save, t);
+    // Over 50 contracts (prospects turning pro can tip it): the weakest AHL players on expiring deals are let go.
+    let guard = 0;
+    while (contractsOf(save, t) > CONTRACT_MAX && guard++ < 6) {
+      const ahl = save.players.filter((p) => p.t === t && p.st === "ahl" && p.k && !save.waivers.some((w) => w.id === p.id));
+      const spare = ahl.sort((a, b) => lastSeason(a.k as NonNullable<HPlayer["k"]>) - lastSeason(b.k as NonNullable<HPlayer["k"]>) || a.ovr - b.ovr)[0];
+      if (!spare) break;
+      release(save, spare);
+    }
     const n = save.players.filter((p) => p.t === t && p.st === "nhl").length;
-    if (committed(save, t) <= save.cap && n <= ROSTER_MAX && n >= 20) break;
+    if (committed(save, t) <= save.cap && n <= ROSTER_MAX && n >= 20 && contractsOf(save, t) <= CONTRACT_MAX) break;
   }
   return out;
 }
@@ -746,6 +758,11 @@ export function startSeason(save: HSave) {
     delete p.wc;
     delete p.xp;
     delete p.qo;
+    // Nobody plays without a contract: anyone still unsigned on a roster is a free agent.
+    if (p.t >= 0 && !p.k && (p.st === "nhl" || p.st === "ahl" || p.st === "ir" || p.st === "ltir")) {
+      p.t = -1;
+      p.st = "fa";
+    }
   }
   // The market follows the money: asks rise when the league has room under the cap and cool when it doesn't.
   const used = save.teams.reduce((sum, _, t) => sum + committed(save, t), 0) / (save.teams.length * save.cap);

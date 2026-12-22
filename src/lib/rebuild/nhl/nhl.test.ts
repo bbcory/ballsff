@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { board, makeClass, picksInOrder, setDraftOrder, simDraft } from "./draft";
+import { board, makeClass, makePick, onClock, picksInOrder, setDraftOrder, simDraft } from "./draft";
 import { simGame } from "./engine";
 import { advanceDay, createFranchise } from "./flow";
 import { autoLines, lineProblems } from "./lines";
-import { arbAward, askOf, buyoutOf, judgeOffer, makeContract, qualifyingFor, signPlayer, worth } from "./market";
+import { arbAward, askOf, buyoutOf, freeAgents, judgeOffer, makeContract, qualifyingFor, signPlayer, worth } from "./market";
 import { capHit, capSheet, dailyBooks, sendDown, waiverExempt } from "./office";
-import { autoOffseason } from "./offseason";
+import { answerSheet, assistStage, autoOffseason, marketDay, nextStage, pendingOf, qualify, signEntry, stageBlocks } from "./offseason";
 import { nhlPackUrl, type HPack } from "./pack";
 import { fitAttrs, overallOf, rankToOvr, shotTend } from "./ratings";
 import { compare, measure, resetSeason, simRegularSeason } from "./realism";
@@ -352,5 +352,96 @@ describe("Rebuild NHL: three seasons on autopilot", () => {
     }
     expect(save.history).toHaveLength(3);
     expect(save.season).toBe(2030);
+  });
+});
+
+describe("Rebuild NHL: an offseason played by hand", () => {
+  it("walks every stage with the decisions left to you", () => {
+    const save = fresh(77, 9);
+    const me = save.team;
+    let guard = 0;
+    while (save.phase !== "offseason" && guard++ < 400) advanceDay(save, { upkeepMine: () => true });
+    const off = save.off as NonNullable<HSave["off"]>;
+    expect(off.stage).toBe("review");
+    expect(save.season).toBe(off.ended + 1);
+    expect(save.cap).toBe(capFor(save.season));
+
+    expect(nextStage(save)).toEqual([]);
+    expect(off.stage).toBe("lottery");
+    expect(save.draft?.first).toHaveLength(32);
+
+    expect(nextStage(save)).toEqual([]);
+    expect(off.stage).toBe("resign");
+    const mine = pendingOf(save, me);
+    expect(mine.length).toBeGreaterThan(0);
+    // Keep one restricted player's rights and re-sign one player at his ask; let the rest go.
+    const rfa = mine.find((x) => !x.ufa);
+    if (rfa) {
+      expect(qualify(save, rfa.p.id)).toBe(true);
+      expect(rfa.p.qo).toBeGreaterThan(0);
+    }
+    const keep = mine.find((x) => x.ufa && x.p.st === "nhl");
+    if (keep) {
+      const r = signPlayer(save, keep.p.id, me, Math.round(keep.aav * 1.15), keep.years);
+      if (r.ok) expect(capHit(keep.p, save.season)).toBeGreaterThan(0);
+    }
+    const walking = mine.filter((x) => x.p.id !== rfa?.p.id && x.p.id !== keep?.p.id).map((x) => x.p.id);
+
+    expect(nextStage(save)).toEqual([]);
+    expect(off.stage).toBe("draft");
+    // The computer teams pick until it's your turn; you take the top name on the board each time.
+    expect(stageBlocks(save).join(" ")).toContain("draft");
+    let picks = 0;
+    guard = 0;
+    while (!save.draft?.done && guard++ < 20) {
+      const pk = onClock(save);
+      if (!pk) break;
+      expect(pk.t).toBe(me);
+      const top = board(save, off.ended)[0] as HPlayer;
+      expect(makePick(save, top.id)?.t).toBe(me);
+      picks++;
+      simDraft(save);
+    }
+    expect(save.draft?.done).toBe(true);
+    expect(picks).toBeGreaterThan(0);
+
+    expect(nextStage(save)).toEqual([]);
+    expect(off.stage).toBe("market");
+    for (const id of walking) {
+      const p = save.players.find((q) => q.id === id);
+      if (p) expect(p.t === -1 || p.t !== me || !!p.k).toBe(true);
+    }
+    // You get first crack, then the market moves a day at a time.
+    const target = freeAgents(save).find((p) => p.ovr >= 74 && p.ovr <= 80) as HPlayer;
+    const ask = askOf(save, target, save.season, false);
+    const signed = signPlayer(save, target.id, me, Math.round(ask.aav * 1.3), ask.years);
+    if (signed.ok) expect(target.t).toBe(me);
+    else expect(signed.why.length).toBeGreaterThan(5);
+    const before = freeAgents(save).length;
+    marketDay(save);
+    marketDay(save);
+    expect(freeAgents(save).length).toBeLessThan(before);
+    if (off.sheet) answerSheet(save, true);
+
+    expect(nextStage(save)).toEqual([]);
+    expect(off.stage).toBe("camp");
+    expect(off.changes).toBeDefined();
+    // Every restricted player has settled one way or another.
+    expect(save.players.filter((p) => p.t === me && p.xp && !p.k)).toHaveLength(0);
+    // Sign a drafted prospect, then let the assistant set the roster.
+    const prospect = save.players.find((p) => p.t === me && p.st === "out" && !p.k && p.age >= 18);
+    if (prospect) expect(signEntry(save, prospect.id).ok).toBe(true);
+    assistStage(save);
+    expect(stageBlocks(save)).toEqual([]);
+    expect(nextStage(save)).toEqual([]);
+    expect(save.phase).toBe("season");
+    expect(save.off).toBeUndefined();
+    const b = dailyBooks(save, me);
+    expect(b.nhl).toBeLessThanOrEqual(ROSTER_MAX);
+    expect(b.roster + b.buried + b.dead).toBeLessThanOrEqual(save.cap);
+    expect(lineProblems(save.lines, activeOf(save, me))).toEqual([]);
+    // And the new season plays.
+    const rep = advanceDay(save, { upkeepMine: () => true });
+    expect(rep.games.length).toBeGreaterThan(0);
   });
 });

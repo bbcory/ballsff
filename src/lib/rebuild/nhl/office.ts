@@ -264,10 +264,9 @@ export function activate(save: HSave, id: string): MoveResult {
 
 // ---------------------------------------------------------------- depth players the app makes
 
-let fillerN = 0;
 /** A replacement-level player for an AHL team that has run out at a position (two-way minimum deal). */
 export function makeFiller(save: HSave, t: number, pos: HPos): HPlayer {
-  const rng = makeRng(mixSeed(save.seed, `filler:${save.season}:${save.day}:${t}:${pos}:${fillerN++}:${save.players.length}`));
+  const rng = makeRng(mixSeed(save.seed, `filler:${save.season}:${save.day}:${t}:${pos}:${save.players.length}`));
   const nats = Object.keys(save.names);
   const nat = (nats[Math.floor(rng.next() * nats.length)] as string) ?? "CAN";
   const pool = save.names[nat] ?? { f: ["Alex"], l: ["Smith"] };
