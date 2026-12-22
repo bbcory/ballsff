@@ -191,12 +191,12 @@ export function credit(p: MPlayer, season: number, know: number, games: number, 
 /** Odds of [Franchise, Impact, Helium] for an amateur by draft pick (0 = international or undrafted, judged by bonus in $K). */
 function amateurOdds(pick: number, bonus: number): [number, number, number] {
   const rk = pick > 0 ? pick : bonus >= 3000 ? 12 : bonus >= 1500 ? 40 : bonus >= 600 ? 110 : 400;
-  if (rk <= 5) return [0.07, 0.18, 0.28];
-  if (rk <= 15) return [0.04, 0.12, 0.25];
-  if (rk <= 40) return [0.02, 0.08, 0.21];
-  if (rk <= 100) return [0.009, 0.04, 0.16];
-  if (rk <= 300) return [0.004, 0.018, 0.1];
-  return [0.0015, 0.008, 0.06];
+  if (rk <= 5) return [0.04, 0.1, 0.26];
+  if (rk <= 15) return [0.02, 0.065, 0.23];
+  if (rk <= 40) return [0.009, 0.042, 0.19];
+  if (rk <= 100) return [0.004, 0.02, 0.14];
+  if (rk <= 300) return [0.0017, 0.009, 0.085];
+  return [0.0007, 0.0038, 0.05];
 }
 
 /** A newly drafted or signed player's trait. The pick moves the odds; every part of the draft can produce every trait. */

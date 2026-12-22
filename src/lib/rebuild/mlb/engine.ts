@@ -33,6 +33,7 @@ export const TUNE = {
   tiredBB: 0.08,
   tiredHR: 0.09,
   tiredAt: 0.92,
+  tiredMax: 5,
   /** Defense: hits on balls in play per standard deviation of team glove. */
   gloveBabip: 0.0105,
   /** Balls in play. */
@@ -45,7 +46,7 @@ export const TUNE = {
   secondHome: 0.6,
   firstHomeOnDouble: 0.43,
   outOnBases: 0.012,
-  dp: 0.46,
+  dp: 0.43,
   dpForce: 0.3,
   groundAdvance: 0.5,
   groundScore: 0.5,
@@ -374,7 +375,14 @@ export class BallGame {
       }
     }
     if (!pull) return null;
-    return this.pickReliever(side, lead);
+    const next = this.pickReliever(side, lead);
+    if (next) return next;
+    // Nobody left in the bullpen: once the man on the mound is far past his limit, a position player pitches.
+    if (st.np / st.c.cap >= 1.4 && st.c.ra < 9) {
+      const body = this.order[side].find((b) => b.pos !== "DH" && !this.used[side].includes(b.id)) ?? this.order[side][8];
+      if (body && !this.used[side].includes(body.id)) return EMERGENCY_ARM(this.setup.env, body.id);
+    }
+    return null;
   }
 
   private pickReliever(side: 0 | 1, lead: number): PitCard | null {
@@ -641,7 +649,8 @@ export class BallGame {
     // The matchup.
     const same = bc.hand !== 2 && bc.hand === pc.hand;
     const ps = (same ? 1 : -TUNE.oppShare) * (same && pc.hand === 0 ? TUNE.leftyBoost : 1);
-    const tired = Math.max(0, st.np / pc.cap - TUNE.tiredAt) * 10;
+    // Capped: a pitcher left in with nobody behind him gets bad, not endlessly worse.
+    const tired = Math.min(TUNE.tiredMax, Math.max(0, st.np / pc.cap - TUNE.tiredAt) * 10);
     const tto = pc.role === "SP" && st.bf > 18 ? 1 : 0;
     const home = b === 1 ? 1 : 0;
     const pK = expit(bc.lk + pc.lk - this.lk0 + ps * TUNE.platoonK + tired * TUNE.tiredK + tto * TUNE.ttoK + home * TUNE.homeK);

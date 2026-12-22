@@ -6,6 +6,9 @@
  * re-measured from the players in it at the start of each season (computeBase), which is what keeps
  * year 12 playing like year 1.
  */
+import type { DraftState } from "./draft";
+import type { Winter } from "./offseason";
+import type { Owner } from "./people";
 import { makeRng, mixSeed } from "../../games/rng";
 import { BallGame, type Ask, type GameResult, type Play } from "./engine";
 import { armAvailable, baseOf, buildSide, canPlay, type Base, type TeamCard } from "./lineup";
@@ -158,11 +161,24 @@ export interface MlbSave {
   nextId: number;
   steps: MlbPack["steps"];
   /** Winter state (free agency, arbitration, the drafts): see offseason.ts. */
-  winter?: Record<string, unknown>;
-  /** Owner, trust, promises: see franchise.ts. */
-  owner?: Record<string, unknown>;
-  /** Draft picks: see draft.ts. */
-  picks?: unknown[];
+  winter?: Winter;
+  /** Owner, goals, job security: see people.ts. */
+  owner?: Owner;
+  /** The July draft: see draft.ts. */
+  draft?: DraftState;
+  /** Clubs that won a lottery pick, by draft year. */
+  lotto?: { y: number; top: number[] }[];
+  /** Qualifying-offer picks: gained (after which round) and lost (which of the club's picks), by draft year. */
+  comp?: { y: number; t: number; after: number }[];
+  lost?: { y: number; t: number; n: number }[];
+  /** Trade offers other clubs have sent you. */
+  offersIn?: { d: number; a: number; b: number; fromA: string[]; fromB: string[]; why: string }[];
+  /** The level the league started at (develop.ts keeps it there). */
+  norm?: Record<string, number[]>;
+  /** What the average hitter-against-pitcher pairing produced in the starting league (strikeouts, walks, home runs on contact). */
+  tgt?: { k: number; bb: number; hr: number };
+  /** This winter's free-agent price level (1 = full price; lower when clubs have less to spend than players are asking). */
+  price?: number;
   news: { y: number; d: number; t: string; k: string; id?: string }[];
 }
 
@@ -230,36 +246,64 @@ export function buildSchedule(save: MlbSave): GameRec[] {
   return save.tmpl.map(([id, day, h, a, num]) => ({ id: id + save.history.length * 1_000_000, day, h: flip ? a : h, a: flip ? h : a, n: num }));
 }
 
-/** Re-measure the league's baselines from the players who will actually play, so league totals stay on the real ones. */
+/**
+ * Re-measure the league's baselines from the players who will actually play, so league totals stay on
+ * the real ones. The first time (the real rosters the pack was built from) this records what the
+ * average matchup produces; every time after, the baselines are solved so the average over every
+ * hitter-against-pitcher pairing still produces exactly that, however the mix of players has changed.
+ */
 export function computeBase(save: MlbSave): Base {
   const env = save.env;
   const map = playerMap(save);
-  let bw = 0, bk = 0, bbb = 0, bhr = 0, bab = 0;
-  let pw = 0, pk = 0, pbb = 0, phr = 0;
+  const bats: [number, number, number][] = [];
+  const arms: [number, number, number, number][] = [];
+  let bab = 0;
   for (let t = 0; t < save.teams.length; t++) {
     const card = save.cards[t];
     if (!card) continue;
     for (const [id] of card.vr) {
       const p = map.get(id);
       const r = batterRates(p?.h ?? PITCHER_BAT, env);
-      bw++; bk += logit(r.k); bbb += logit(r.bb); bhr += logit(r.hrc); bab += r.babip;
+      bats.push([logit(r.k), logit(r.bb), logit(r.hrc)]);
+      bab += r.babip;
     }
     const arm = (id: string, w: number) => {
       const p = map.get(id);
       if (!p?.pt) return;
       const r = pitcherRates(p.pt, env);
-      pw += w; pk += logit(r.k) * w; pbb += logit(r.bb) * w; phr += logit(r.hrc) * w;
+      arms.push([logit(r.k), logit(r.bb), logit(r.hrc), w]);
     };
     for (const id of card.rot) arm(id, 11.6);
     for (const [id, role] of card.pen) arm(id, role === "CL" || role === "SU" ? 6 : role === "MID" ? 5 : 4);
   }
-  if (!bw || !pw) return baseOf(env);
-  return {
-    k: bk / bw + pk / pw - logit(env.k) + CAL.k,
-    bb: bbb / bw + pbb / pw - logit(env.bb) + CAL.bb,
-    hr: bhr / bw + phr / pw - logit(env.hrc) + CAL.hr,
-    babip: env.babip - bab / bw + CAL.babip,
+  if (!bats.length || !arms.length) return baseOf(env);
+  const pw = arms.reduce((n, a) => n + a[3], 0);
+  const meanB = (i: 0 | 1 | 2) => bats.reduce((n, b) => n + b[i], 0) / bats.length;
+  const meanP = (i: 0 | 1 | 2) => arms.reduce((n, a) => n + a[i] * a[3], 0) / pw;
+  // The straight-line baseline: right for the average matchup, a little off once the spread of players changes.
+  const flat = [meanB(0) + meanP(0) - logit(env.k) + CAL.k, meanB(1) + meanP(1) - logit(env.bb) + CAL.bb, meanB(2) + meanP(2) - logit(env.hrc) + CAL.hr] as [number, number, number];
+  /** League rate for a baseline, and its slope. */
+  const rate = (i: 0 | 1 | 2, base: number): [number, number] => {
+    let sum = 0, slope = 0;
+    for (const b of bats) for (const a of arms) {
+      const e = 1 / (1 + Math.exp(-(b[i] + a[i] - base)));
+      sum += e * a[3];
+      slope += e * (1 - e) * a[3];
+    }
+    const n = bats.length * pw;
+    return [sum / n, slope / n];
   };
+  if (!save.tgt) save.tgt = { k: rate(0, flat[0])[0], bb: rate(1, flat[1])[0], hr: rate(2, flat[2])[0] };
+  const solve = (i: 0 | 1 | 2, want: number) => {
+    let base = flat[i];
+    for (let it = 0; it < 4; it++) {
+      const [r, sl] = rate(i, base);
+      if (Math.abs(r - want) < 1e-5 || sl <= 0) break;
+      base += (r - want) / sl;
+    }
+    return base;
+  };
+  return { k: solve(0, save.tgt.k), bb: solve(1, save.tgt.bb), hr: solve(2, save.tgt.hr), babip: env.babip - bab / bats.length + CAL.babip };
 }
 
 /** Opening Day: rosters down to 26, cards filled, the schedule laid out, the league re-centered. */

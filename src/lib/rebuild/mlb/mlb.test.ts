@@ -11,6 +11,15 @@ import { RULES, taxOwed } from "./rules";
 import { divisionOrder, myGameToday, newSave, openManaged, openSeason, seedsOf, simDay, simToEnd, type MlbSave } from "./season";
 import { TRAIT_SHARE, ceilingRead, traitCensus, traitRead } from "./traits";
 import { B, PI, isPitcherPos } from "./types";
+import { anchorLeague, captureNorm } from "./develop";
+import { canDraft, onTheClock, slotValue } from "./draft";
+import { advanceDay, simYear } from "./flow";
+import { marketAsk, payrollOf, surplusValue } from "./money";
+import { advanceWinter, blocker, ensureWinter, faReply, freeAgents, makeOffer, simWinter, stageOf } from "./offseason";
+import { measure } from "./realism";
+import { orgOf } from "./roster";
+import { taxLine } from "./rules";
+import { evaluate, hardBlocks, shopPlayer, whatWouldItTake } from "./trade";
 
 if (typeof (vi as { setConfig?: unknown }).setConfig === "function") vi.setConfig({ testTimeout: 240_000 });
 
@@ -263,3 +272,186 @@ describe("Rebuild MLB rules and traits", () => {
     }
   });
 });
+
+describe("Rebuild MLB money and trades", () => {
+  const save = fresh(99, 16);
+  ensureWinter(save);
+  const all = save.players.filter((p) => p.t >= 0);
+
+  it("adds up a payroll and charges tax only over the line", () => {
+    for (let t = 0; t < 30; t++) {
+      const pay = payrollOf(save, t);
+      expect(pay.total).toBe(pay.salaries + pay.owed);
+      expect(pay.tax > 0).toBe(pay.taxable > taxLine(save.season));
+      expect(pay.room).toBe(pay.budget - pay.total - pay.tax);
+    }
+  });
+
+  it("values a star on a cheap deal highly, an overpaid veteran below zero, and no minor leaguer below zero", () => {
+    const cheapStar = all.filter((p) => p.ovr >= 88 && p.p !== "RP" && p.c && p.c.k !== "deal" && p.sv < 172 * 4);
+    expect(cheapStar.length).toBeGreaterThan(0);
+    for (const p of cheapStar) expect(surplusValue(save, p)).toBeGreaterThan(60_000);
+    const overpaid = all.filter((p) => p.c?.k === "deal" && p.ovr <= 68 && (p.c.y[0] ?? 0) >= 20_000 && p.c.y.length >= 3);
+    expect(overpaid.length).toBeGreaterThan(0);
+    for (const p of overpaid) expect(surplusValue(save, p)).toBeLessThan(0);
+    for (const p of all.filter((x) => !x.r40)) expect(surplusValue(save, p)).toBeGreaterThanOrEqual(0);
+  });
+
+  it("refuses a star for a bench player or a pile of fringe prospects, and says why", () => {
+    const star = all.filter((p) => p.t !== 16 && p.ovr >= 92 && p.c?.nt !== 1)[0]!;
+    const mine = orgOf(save, 16).filter((p) => p.r40).sort((a, b) => a.ovr - b.ovr);
+    const one = evaluate(save, { a: 16, b: star.t, fromA: [mine[0]!.id], fromB: [star.id] });
+    expect(one.ok).toBe(false);
+    expect(one.reasons.length).toBeGreaterThan(0);
+    expect(one.gap).toBeGreaterThan(50_000);
+    const pile = orgOf(save, 16).filter((p) => !p.r40).sort((a, b) => a.pot - b.pot).slice(0, 8).map((p) => p.id);
+    expect(evaluate(save, { a: 16, b: star.t, fromA: pile, fromB: [star.id] }).ok).toBe(false);
+  });
+
+  it("finds a package the other club would really take, and offers for a player you shop", () => {
+    const target = all.filter((p) => p.t !== 16 && p.lv === 0 && p.ovr >= 74 && p.ovr <= 78 && p.c?.nt !== 1)[2]!;
+    const give = whatWouldItTake(save, 16, target.id);
+    expect(give).not.toBeNull();
+    const deal = { a: 16, b: target.t, fromA: give!, fromB: [target.id] };
+    expect(hardBlocks(save, deal)).toEqual([]);
+    expect(evaluate(save, deal).ok).toBe(true);
+    const best = orgOf(save, 16).filter((p) => p.r40).sort((a, b) => b.ovr - a.ovr)[1]!;
+    const offers = shopPlayer(save, best.id);
+    expect(offers.length).toBeGreaterThan(0);
+    for (const o of offers) expect(evaluate(save, { a: 16, b: o.t, fromA: [best.id], fromB: o.give }).ok).toBe(true);
+  });
+
+  it("prices free agents by what they should produce, and tells you when an offer is short", () => {
+    const fas = freeAgents(save);
+    const top = fas[0]!;
+    const low = fas.find((p) => p.ovr <= 62)!;
+    expect(marketAsk(save, top).aav).toBeGreaterThan(marketAsk(save, low).aav * 3);
+    const ask = marketAsk(save, top);
+    expect(faReply(save, top, { years: ask.years, aav: Math.round(ask.aav * 0.5) }).ok).toBe(false);
+    expect(faReply(save, top, { years: ask.years, aav: Math.round(ask.aav * 1.2) }).ok).toBe(true);
+    expect(makeOffer(save, top.id, { years: 0, aav: 1000 }).ok).toBe(false);
+  });
+
+  it("sets draft slot values from the real scale", () => {
+    expect(slotValue(1)).toBeGreaterThan(10_000);
+    expect(slotValue(30)).toBeGreaterThan(2_500);
+    expect(slotValue(30)).toBeLessThan(slotValue(10));
+    expect(slotValue(400)).toBe(150);
+  });
+});
+
+describe("Rebuild MLB winter", () => {
+  it("walks the first winter stop by stop to a legal Opening Day", () => {
+    const save = fresh(31, 9);
+    ensureWinter(save);
+    const seen: string[] = [stageOf(save)];
+    let guard = 0;
+    while (save.phase === "winter" && guard++ < 40) {
+      expect(advanceWinter(save, { auto: true })).toBe(true);
+      if (save.phase === "winter" && seen[seen.length - 1] !== stageOf(save)) seen.push(stageOf(save));
+    }
+    expect(seen).toEqual(["start", "rule5", "lottery", "fa", "intl", "arb", "spring"]);
+    expect(save.phase).toBe("season");
+    for (let t = 0; t < 30; t++) {
+      expect(fortyCount(save, t)).toBeLessThanOrEqual(RULES.fortyMan);
+      const act = activeList(save, t);
+      expect(act.length).toBe(RULES.active);
+      expect(act.filter((p) => isPitcherPos(p.p)).length).toBeLessThanOrEqual(RULES.pitchers);
+    }
+    // Every useful free agent found a club, and the July draft is laid out with a class to pick from.
+    expect(freeAgents(save).filter((p) => p.ovr >= 70).length).toBeLessThanOrEqual(3);
+    expect(save.draft?.picks.length).toBeGreaterThanOrEqual(590);
+    expect(save.players.filter((p) => p.t === -3).length).toBeGreaterThanOrEqual(save.draft!.picks.length);
+    expect(save.draft!.top).toHaveLength(RULES.lotteryPicks);
+  });
+
+  it("stops you at spring until your roster is legal, and blocks a draft pick you can't pay", () => {
+    const save = fresh(8, 3);
+    save.assist["roster"] = false;
+    ensureWinter(save);
+    let guard = 0;
+    while (stageOf(save) !== "spring" && guard++ < 40) advanceWinter(save, { auto: false });
+    expect(stageOf(save)).toBe("spring");
+    // The winter roster is the full 40-man, so Opening Day is blocked until it is cut to 26.
+    expect(blocker(save)).toMatch(/26/);
+    expect(advanceWinter(save)).toBe(false);
+    save.assist["roster"] = true;
+    expect(advanceWinter(save)).toBe(true);
+    expect(save.phase).toBe("season");
+    const pick = onTheClock(save)!;
+    const pricey = save.players.filter((p) => p.t === -3).sort((a, b) => (b.bonus ?? 0) - (a.bonus ?? 0))[0]!;
+    const late = { ...save.draft!.picks[save.draft!.picks.length - 1]! };
+    expect(canDraft(save, pick, pricey).ok).toBe(true);
+    expect(canDraft(save, late, pricey).ok).toBe(false);
+  });
+
+  it("keeps the league's shape when the anchor runs on a league that hasn't changed", () => {
+    const save = fresh(2, 0);
+    save.norm = captureNorm(save);
+    const before = save.players.map((p) => p.ovr);
+    anchorLeague(save);
+    expect(save.players.map((p) => p.ovr)).toEqual(before);
+  });
+});
+
+describe("Rebuild MLB over several years", () => {
+  it("runs three years on autopilot with nothing drifting", () => {
+    const save = fresh(4242, 5);
+    for (const k of ["fa", "draft"]) save.assist[k] = true;
+    const count = (min: number) => save.players.filter((p) => p.t >= 0 && p.r40 && p.ovr >= min).length;
+    simWinter(save);
+    const start = { s90: count(90), s80: count(80), players: save.players.length };
+    const seasons: MlbSave[] = [];
+    for (let y = 0; y < 3; y++) {
+      if (y > 0) simYearToOpening(save);
+      // Legal rosters on Opening Day, every club, every year.
+      for (let t = 0; t < 30; t++) {
+        expect(fortyCount(save, t)).toBeLessThanOrEqual(RULES.fortyMan);
+        expect(activeList(save, t).length).toBe(RULES.active);
+      }
+      expect(freeAgents(save).filter((p) => p.ovr >= 70).length).toBeLessThanOrEqual(4);
+      const pays = save.teams.map((_, t) => payrollOf(save, t).taxable);
+      const avgPay = pays.reduce((a, b) => a + b, 0) / 30;
+      expect(avgPay).toBeGreaterThan(taxLine(save.season) * 0.7);
+      expect(avgPay).toBeLessThan(taxLine(save.season) * 1.02);
+      let guard = 0;
+      while (save.phase === "season" && guard++ < 400) {
+        advanceDay(save, { auto: true });
+        if (guard % 30 === 0) for (let t = 0; t < 30; t++) expect(fortyCount(save, t)).toBeLessThanOrEqual(RULES.fortyMan);
+      }
+      // The July draft ran to the end and everyone picked signed.
+      expect(save.draft?.done).toBe(true);
+      seasons.push(JSON.parse(JSON.stringify({ bat: save.bat, pit: save.pit, rec: save.rec, games: save.games })) as MlbSave);
+      guard = 0;
+      while (save.phase === "post" && guard++ < 80) advanceDay(save, { auto: true });
+      expect(save.phase).toBe("over");
+      // Stars: about as many as the league started with.
+      expect(count(90)).toBeGreaterThanOrEqual(start.s90 - 5);
+      expect(count(90)).toBeLessThanOrEqual(start.s90 + 6);
+      expect(count(80)).toBeGreaterThanOrEqual(start.s80 - 16);
+      expect(count(80)).toBeLessThanOrEqual(start.s80 + 16);
+    }
+    const r = measure(seasons);
+    for (const k of ["rpg", "avg", "obp", "slg", "hr", "k", "bb", "era", "sb", "dbl", "gdp", "homeWin"] as const) {
+      expect(r.values[k], MLB_TARGETS[k].label).toBeGreaterThanOrEqual(MLB_TARGETS[k].lo);
+      expect(r.values[k], MLB_TARGETS[k].label).toBeLessThanOrEqual(MLB_TARGETS[k].hi);
+    }
+    expect(r.values.winSd).toBeGreaterThan(7);
+    expect(save.players.length).toBeLessThan(start.players + 400);
+    expect(save.history).toHaveLength(3);
+  });
+
+  it("plays the same year from the same seed", () => {
+    const a = fresh(77, 11);
+    const b = fresh(77, 11);
+    for (const s of [a, b]) { s.assist["fa"] = true; s.assist["draft"] = true; simYear(s); }
+    expect(a.history[0]?.champ).toBe(b.history[0]?.champ);
+    expect(a.rec).toEqual(b.rec);
+    expect(a.players.map((p) => `${p.id}:${p.t}:${p.ovr}`).join()).toBe(b.players.map((p) => `${p.id}:${p.t}:${p.ovr}`).join());
+  });
+});
+
+function simYearToOpening(save: MlbSave) {
+  let guard = 0;
+  while (save.phase !== "season" && guard++ < 80) if (!advanceWinter(save, { auto: true })) break;
+}

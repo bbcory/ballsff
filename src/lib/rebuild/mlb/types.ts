@@ -133,6 +133,10 @@ export interface MPlayer {
   dfaY?: number;
   /** Service days earned this season (a season can't give more than 172). */
   sd?: number;
+  /** A Super Two this winter (arbitration a year early). */
+  s2?: 1;
+  /** The season he joined his current organization by trade, signing or the draft. */
+  jy?: number;
   /** Turned down a qualifying offer this winter (signing him costs a draft pick). */
   qo?: 1;
   /** Got a qualifying offer before (can't get another). */
