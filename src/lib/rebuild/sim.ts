@@ -227,7 +227,8 @@ export type DefCall = "base" | "blitz" | "deep" | "run" | "spy";
 export type FourthCall = "go" | "fg" | "punt";
 
 export interface Question {
-  kind: "off" | "def" | "fourth";
+  /** "kick" = a kickoff by the side being asked, late and behind: kick deep or try the onside kick (Jump In only; live.ts asks). */
+  kind: "off" | "def" | "fourth" | "kick";
   /** The side being asked (the user's side). */
   side: 0 | 1;
   q: number;
@@ -441,6 +442,8 @@ class Game {
   waiting: Question | null = null;
   /** Answers already given for the snap about to run. */
   given: Partial<Record<Question["kind"], Answer | null>> = {};
+  /** A kickoff that is waiting on the user's answer (kick deep or onside); advance() kicks it once answered. */
+  pendingKick: 0 | 1 | null = null;
   /** Calls in force for the current snap. */
   offPlay: OffPlay | null = null;
   defPlay: DefPlay | null = null;
@@ -583,6 +586,12 @@ class Game {
   advance(): boolean {
     this.start();
     while (!this.over && !this.waiting && this.steps++ < 600) {
+      if (this.pendingKick !== null) {
+        const k = this.pendingKick;
+        this.pendingKick = null;
+        this.kickoff(k);
+        continue;
+      }
       if (this.clock <= 0) {
         this.endQuarter();
         continue;
@@ -695,14 +704,24 @@ class Game {
   }
 
   kickoff(kicking: 0 | 1) {
+    // The kicking side may be asked (Jump In, late and behind): "deep", "onside+" (they kicked it themselves and got
+    // it back), "onside-" (they didn't). No caller, or an answer of null, and the engine decides as it always has.
+    const ka = this.ask("kick", kicking);
+    if (ka === "wait") {
+      this.pendingKick = kicking;
+      return;
+    }
+    delete this.given.kick;
     const receiving: 0 | 1 = kicking === 0 ? 1 : 0;
     const K = this.L[kicking].K;
     const savedOff = this.off;
     this.off = kicking;
     // Onside kick when trailing late.
     const trail = this.score[receiving] - this.score[kicking];
-    if (this.late && this.clock < 150 && trail > 0 && trail <= 16) {
-      const got = this.rng.next() < 0.1;
+    if (ka === "onside+" || ka === "onside-" || (ka !== "deep" && this.late && this.clock < 150 && trail > 0 && trail <= 16)) {
+      // (The roll is drawn either way, so the rest of the game's dice don't shift.)
+      const roll = this.rng.next() < 0.1;
+      const got = ka === "onside+" ? true : ka === "onside-" ? false : roll;
       this.log("ko", 0, `${shortName(K.n)} onside kick ${got ? "recovered by the kicking team" : "recovered by the return team"}`);
       this.tick(false);
       this.off = savedOff;

@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { haptic } from "@/lib/haptics";
-import { fgGood, fgNeed, fgWindow, puntNet, type KickInput } from "@/lib/rebuild/play/kick";
+import { fgGood, fgNeed, fgWindow, ONSIDE, puntNet, type KickInput } from "@/lib/rebuild/play/kick";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 
 import type { Kit } from "./draw";
@@ -47,7 +47,7 @@ export function KickMeter({
 }: {
   /** Show the kick on the 3D field: uniforms and where the ball is (yards from your own goal line). Without it, only the meter shows. */
   scene?: { kit: Kit; yl: number } | undefined;
-  kind: "fg" | "punt";
+  kind: "fg" | "punt" | "onside";
   /** Field goal distance in yards (ignored for a punt). */
   dist: number;
   kpw: number;
@@ -69,7 +69,7 @@ export function KickMeter({
   const done = useRef(onDone);
   done.current = onDone;
   const need = kind === "fg" ? Math.min(1, fgNeed(dist, kpw)) : 0;
-  const win = kind === "fg" ? fgWindow(dist, kac) : 0.25;
+  const win = kind === "fg" ? fgWindow(dist, kac) : kind === "onside" ? ONSIDE.aim : 0.25;
 
   useEffect(() => {
     let raf = 0;
@@ -113,6 +113,7 @@ export function KickMeter({
     let raf = 0;
     const cv = gl.current;
     const far = 110 - scene.yl; // yards from the line to the goalposts
+    if (kind === "onside") return;
     const { fake, ball, sim } = kickUnit(kind, scene.yl);
     void import("./stage3d").then((m) => {
       if (dead || !m.canStage()) return;
@@ -200,10 +201,10 @@ export function KickMeter({
       )}
       <div className={`relative w-full rounded-2xl border border-border ${wide ? "max-w-[320px] p-3" : "max-w-sm p-4"} transition-opacity duration-300 ${has3d ? "bg-background/85 backdrop-blur-md" : "bg-background"} ${step === "done" && has3d ? "pointer-events-none opacity-0" : ""}`}>
         <div className="flex items-baseline justify-between">
-          <div className="font-display text-2xl">{kind === "fg" ? `${dist}-yard field goal` : "Punt"}</div>
+          <div className="font-display text-2xl">{kind === "fg" ? `${dist}-yard field goal` : kind === "onside" ? "Onside kick" : "Punt"}</div>
           <div className="text-xs tabular-nums text-muted-foreground">{left}s</div>
         </div>
-        <p className="text-xs text-muted-foreground">{step === "aim" ? "Tap when the needle is in the middle." : kind === "fg" ? "Now tap when the bar is past the line." : "Now tap when the bar is full."}</p>
+        <p className="text-xs text-muted-foreground">{step === "aim" ? "Tap when the needle is in the middle." : kind === "onside" ? "Now tap while the bar is inside the band." : kind === "fg" ? "Now tap when the bar is past the line." : "Now tap when the bar is full."}</p>
 
         <div className="mt-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Aim</div>
         <div className="relative mt-1 h-8 overflow-hidden rounded-lg border border-border bg-surface-2">
@@ -216,6 +217,7 @@ export function KickMeter({
         <div className={`relative mt-1 h-8 overflow-hidden rounded-lg border border-border bg-surface-2 ${step === "aim" ? "opacity-40" : ""}`}>
           <div ref={bar} className="absolute inset-y-0 left-0 bg-primary" style={{ width: "0%" }} />
           {kind === "fg" && <div className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: `${need * 100}%` }} />}
+          {kind === "onside" && <div className="absolute inset-y-0 bg-success/40" style={{ left: `${ONSIDE.lo * 100}%`, width: `${(ONSIDE.hi - ONSIDE.lo) * 100}%` }} />}
         </div>
         {kind === "fg" && <p className="mt-1 text-[11px] text-muted-foreground">{need >= 1 ? "This is at the very edge of his range: it needs a full bar." : "Anything past the line has the distance."}</p>}
 

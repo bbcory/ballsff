@@ -1295,7 +1295,7 @@ export class Stage {
         this.waves.push({ x: sim.ball.x, y: sim.ball.y, t: 0, col: big ? 0xffffff : 0xdfffe0 });
       }
       if (ev === "juke" || ev === "spin") this.sparks.burst(sim.ball.x - HALF, 0.2, -sim.ball.y, 10, 4, 0x8fd47f, 0.35, 18);
-      if (ev === "snag") this.sparks.burst(sim.ball.x - HALF, 2.4, -sim.ball.y, 18, 6, 0x9fe8ff, 0.45, 6);
+      if (ev === "snag:perfect" || ev === "snag:good") this.sparks.burst(sim.ball.x - HALF, 2.4, -sim.ball.y, 18, 6, 0x9fe8ff, 0.45, 6);
       if (ev === "td" || ev === "pick" || ev === "fumble") this.hype = 1;
       else if (ev === "sack" || ev === "catch" || ev === "broken" || ev === "truck") this.hype = Math.max(this.hype, 0.55);
       if (ev.startsWith("throw:")) rig(sim.qb.id)?.start("throw", 0.42);
@@ -1516,7 +1516,15 @@ export class Stage {
     // Where the ball is coming down.
     if (b.air) {
       const k = 1 - clamp(b.air.t / b.air.dur, 0, 1);
-      this.ring(b.air.x1, b.air.y1, 1.0 + k * 1.2, 0xffffff, 0.9);
+      if (onD) this.ring(b.air.x1, b.air.y1, 1.0 + k * 1.2, 0xffffff, 0.9);
+      else {
+        // The catch: a gold target where the ball comes down and a white ring closing onto it. Tap as they meet.
+        const left = Math.max(0, b.air.dur - b.air.t);
+        const now = left <= 0.5;
+        this.ring(b.air.x1, b.air.y1, 1.6, now ? 0x3ddc84 : 0xffd21f, 1);
+        this.ring(b.air.x1, b.air.y1, 1.5, now ? 0x3ddc84 : 0xffd21f, now ? 0.45 : 0.15, true);
+        this.ring(b.air.x1, b.air.y1, 1.6 + left * 4.2, 0xffffff, 0.95);
+      }
       if (onD) {
         this.ring(b.air.x1, b.air.y1, 2.3 + k * 2.2, 0xffd21f, 0.95);
         this.ring(b.air.x1, b.air.y1, 2.2 + k * 2.2, 0xffd21f, 0.18, true);
