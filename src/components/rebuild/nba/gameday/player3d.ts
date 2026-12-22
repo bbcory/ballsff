@@ -443,7 +443,7 @@ class Geo {
         const f = j / seg;
         const cs = -Math.cos(f * TAU);
         const sn = Math.sin(f * TAU);
-        let x = r.c[0] + cs * r.rx;
+        const x = r.c[0] + cs * r.rx;
         let y = r.c[1];
         let z = r.c[2] + sn * r.rz;
         let nx = cs * r.rz, ny = slope * Math.min(r.rx, r.rz), nz = sn * r.rx;
@@ -925,8 +925,8 @@ export class Rig {
     const mx = sp > 0.01 ? vr / sp : 0;
     const mz = sp > 0.01 ? vf / sp : 1;
     const liftH = H * (0.03 + 0.1 * run);
-    let fR = _fR.set(0, 0, 0);
-    let fL = _fL.set(0, 0, 0);
+    const fR = _fR.set(0, 0, 0);
+    const fL = _fL.set(0, 0, 0);
     let pR = 0;
     let pL = 0;
     const step = (out: THREE.Vector3, ph: number, sd: number) => {
