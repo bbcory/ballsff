@@ -1,0 +1,1689 @@
+/**
+ * Rebuild NBA · Gameday — the game itself. Pure: no drawing, no clock, no Math.random.
+ *
+ * One HoopSim is one stretch of basketball stepped 60 times a second. Everything a person (or the computer) does
+ * is an INPUT recorded with the step it happened on; the same seed, players and inputs always give the same game,
+ * step for step. That one rule is what lets a played game be saved, checked, finished by the engine if you leave,
+ * and played between two phones. Both sides are players: `side` 0 has the ball first, 1 defends.
+ *
+ * Ratings set the limits (how fast he moves, what his shot is worth, how wide his timing window is); the thumb
+ * decides inside them. Tuning numbers that touch make chances live in shot.ts next to the engine's own.
+ */
+import { makeRng, type Rng } from "@/lib/games/rng";
+import { TUNE } from "../engine";
+import type { NAttrs, NPos, NTend } from "../types";
+import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
+import { clamp, CT, rimDist } from "./court";
+import { flightSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Grade, type ShotKind, type ShotRead } from "./shot";
+
+export type { Grade, ShotKind, ShotRead } from "./shot";
+
+export const HZ = 60;
+const DT = 1 / HZ;
+
+/** What the game needs to know about a player. Built from a league player or a pack player. */
+export interface PPlayer {
+  id: string;
+  n: string;
+  j: string;
+  p: NPos;
+  /** Height in inches. */
+  ht: number;
+  a: NAttrs;
+  td: NTend;
+}
+export const toPlayer = (p: { id: string; n: string; j: string; p: NPos; ht: number; a: NAttrs; td: NTend }): PPlayer => ({ id: p.id, n: p.n, j: p.j, p: p.p, ht: p.ht, a: p.a, td: p.td });
+
+export interface ShotState {
+  kind: ShotKind;
+  /** Steps since SHOOT went down; the top of the jump; when the feet leave the floor. */
+  t: number;
+  ideal: number;
+  lift: number;
+  /** Step of the release counted from the press, or −1 while the ball is still in his hands. */
+  rel: number;
+  read: ShotRead;
+  /** Half-widths of the perfect and good windows (steps), for the cue on the floor. */
+  pw: number;
+  gw: number;
+  /** A computer player's shot: released at the top, worth exactly the rating. */
+  auto: boolean;
+  /** How open he was at the gather (a closeout after that still counts against him). */
+  open: number;
+  /** Where he took off from. */
+  gx: number;
+  gy: number;
+  /** A computer thumb: the step it will let go on. */
+  plan?: number;
+}
+
+export interface Ent {
+  i: number;
+  side: 0 | 1;
+  pl: PPlayer;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** Facing, radians (0 = toward +x). */
+  dir: number;
+  /** Feet off the floor. */
+  z: number;
+  act: "idle" | "shoot";
+  shot: ShotState | null;
+  /** Who he guards (a defender) or who guards him (on offense); −1 on an empty floor. */
+  man: number;
+  /** Where the computer wants him, and the spot on the floor he is filling (offense). */
+  tx: number;
+  ty: number;
+  slot: number;
+  /** Steps he is frozen by a dribble move; steps left of his own move; steps until he can make another. */
+  stun: number;
+  mv: number;
+  mvx: number;
+  mvy: number;
+  cd: number;
+  /** Steps until a person's own reach is ready again. */
+  rcd: number;
+  /** Steps left of a contest jump, and steps until he reacts to a shot going up. */
+  jump: number;
+  react: number;
+  /** Steps since he caught a pass (999 = long ago), and who threw it. */
+  caught: number;
+  from: number;
+  /** Steps since his last release (for the follow-through), 999 when long ago. */
+  since: number;
+  st: PStat;
+  /** His team (0 home, 1 away; fixed), and his place on its roster. `side` is the ROLE: 0 has the ball, 1 defends. */
+  team: 0 | 1;
+  ri: number;
+}
+
+/** One player's line. `sec` is steps on the floor (60 a second), `pm` is plus-minus. */
+export interface PStat {
+  fga: number;
+  fgm: number;
+  tpa: number;
+  tpm: number;
+  pts: number;
+  ast: number;
+  tov: number;
+  stl: number;
+  blk: number;
+  orb: number;
+  drb: number;
+  fta: number;
+  ftm: number;
+  pf: number;
+  sec: number;
+  pm: number;
+  started: boolean;
+}
+export const zeroStat = (): PStat => ({ fga: 0, fgm: 0, tpa: 0, tpm: 0, pts: 0, ast: 0, tov: 0, stl: 0, blk: 0, orb: 0, drb: 0, fta: 0, ftm: 0, pf: 0, sec: 0, pm: 0, started: false });
+
+export interface Flight {
+  x0: number;
+  y0: number;
+  z0: number;
+  x1: number;
+  y1: number;
+  z1: number;
+  t: number;
+  T: number;
+  peak: number;
+  make: boolean;
+  swish: boolean;
+  /** An air ball never touches the rim. */
+  air: boolean;
+  shooter: number;
+  three: boolean;
+  kind: ShotKind;
+  /** Where a miss kicks off to: speed across the floor and up. */
+  bx: number;
+  by: number;
+  bz: number;
+}
+
+export interface Ball {
+  state: "held" | "shot" | "pass" | "loose" | "net";
+  holder: number;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  fl: Flight | null;
+  /** A pass in the air: who it is going to and how far along it is. */
+  to: number;
+  pt: number;
+  pT: number;
+  px: number;
+  py: number;
+  pz: number;
+  /** Steps since the last shot was decided. */
+  dead: number;
+  /** A pass that is going to be picked off: by whom, and how far along its flight (0…1). */
+  pick: number;
+  pickAt: number;
+}
+
+export type Ev =
+  | { k: "gather"; n: number; e: number; kind: ShotKind }
+  | { k: "release"; n: number; e: number; grade: Grade; err: number; delta: number; chance: number; base: number; kind: ShotKind; three: boolean; dist: number; auto: boolean }
+  | { k: "make"; n: number; e: number; pts: number; swish: boolean; kind: ShotKind; grade: Grade }
+  | { k: "miss"; n: number; e: number; air: boolean; kind: ShotKind }
+  | { k: "bounce"; n: number; v: number }
+  | { k: "pass"; n: number; e: number; to: number }
+  | { k: "move"; n: number; e: number; timed: boolean; beat: number }
+  | { k: "block"; n: number; e: number; by: number }
+  | { k: "steal"; n: number; e: number; by: number; how: "pass" | "strip" }
+  | { k: "clock"; n: number }
+  | { k: "play"; n: number; play: PlayId }
+  | { k: "trip"; n: number }
+  | { k: "reach"; n: number; e: number; ok: boolean; timed: boolean }
+  | { k: "reb"; n: number; e: number; off: boolean }
+  | { k: "foul"; n: number; on: number; by: number; shots: number }
+  | { k: "ft"; n: number; e: number; made: boolean; left: number }
+  | { k: "flip"; n: number; live: boolean }
+  | { k: "period"; n: number; q: number }
+  | { k: "final"; n: number }
+  | { k: "sub"; n: number; team: 0 | 1; in: string; out: string }
+  | { k: "cover"; n: number; cover: Cover }
+  | { k: "feed"; n: number; e: number }
+  | { k: "catch"; n: number; e: number };
+
+/**
+ * One recorded input: [step, side, code, a, b]. Codes: 0 stick (a, b = −127…127), 1 SHOOT down, 2 SHOOT up,
+ * 3 PASS (a = the teammate, or −1 to throw where the stick points), 4 MOVE (a dribble move the way the stick
+ * points), 5 call a play (a = its place in PLAYS). On defense: 6 CONTEST (jump), 7 STEAL (reach), 8 SWITCH to the
+ * defender nearest the ball, 9 call a coverage (a = its place in COVERS).
+ */
+export type Input = [number, 0 | 1, number, number, number];
+export const IN = { stick: 0, shootDown: 1, shootUp: 2, pass: 3, move: 4, play: 5, contest: 6, steal: 7, swap: 8, cover: 9, seat: 10 } as const;
+
+/** Defensive calls. Each has a strength and a weakness; the offense is never told which is on. */
+export const COVERS = ["man", "zone", "switch", "double", "press"] as const;
+export type Cover = (typeof COVERS)[number];
+export const COVER_NAME: Record<Cover, string> = { man: "Man to man", zone: "Zone", switch: "Switch all", double: "Double the ball", press: "Pressure" };
+export const COVER_HINT: Record<Cover, string> = {
+  man: "Everyone guards his own man.",
+  zone: "Pack the paint. Protects the rim, gives up threes.",
+  switch: "Trade men on every screen. No open roll, but mismatches.",
+  double: "A second defender goes at the ball. Forces mistakes, leaves a man open.",
+  press: "Up in everyone's shirt. Takes away threes, gives up drives.",
+};
+
+export const PLAYS = ["motion", "pnr", "iso", "post", "shooter"] as const;
+export type PlayId = (typeof PLAYS)[number];
+export const PLAY_NAME: Record<PlayId, string> = { motion: "Spread", pnr: "Pick and roll", iso: "Isolation", post: "Post up", shooter: "Screen for a shooter" };
+export const PLAY_HINT: Record<PlayId, string> = {
+  motion: "Five out. Drive or swing it to the open man.",
+  pnr: "Your big screens your man, then rolls to the rim.",
+  iso: "Everyone clears a side. Beat your man.",
+  post: "Your big sets up on the block. Throw it in.",
+  shooter: "Your best shooter comes off a screen to the wing.",
+};
+
+export interface TripResult {
+  k: "make" | "miss" | "block" | "steal" | "clock" | "ft";
+  pts: number;
+  /** Who finished it, and who else was in it (the passer on a make, the defender on a steal or block). */
+  e: number;
+  by: number;
+  three: boolean;
+}
+
+export interface SimOptions {
+  seed: number;
+  /** The five (or fewer) on each side. */
+  off: PPlayer[];
+  def?: PPlayer[];
+  /** Shootaround: the ball comes back to the shooter after every shot. */
+  feed?: boolean;
+  /** Difficulty: steps added to (positive) or taken off the timing windows of side 0; side 1 gets the opposite. */
+  ease?: number;
+  /** Where the offense starts: [x, y] per player. */
+  spots?: [number, number][];
+  /**
+   * "shoot" = one shooter on an empty floor; "half" = five on five, one trip after another at one basket;
+   * "game" = a whole game: both baskets, quarters, substitutions. In a game the first argument of every input is
+   * the TEAM (0 home, 1 away), and `human` says which teams a person plays.
+   */
+  mode?: "shoot" | "half" | "game";
+  /** A game's two rosters (home, away): the first five start, the rest are the bench. */
+  teams?: [PPlayer[], PPlayer[]];
+  /** Minutes in a quarter (a game). Overtime is two minutes. */
+  quarter?: number;
+  /**
+   * A game picked up part way through (a stretch of a franchise game, franchise.ts): the period, seconds left in
+   * it, the score, team fouls, who has the ball, and each roster's fouls and legs so far. It ends at the horn.
+   */
+  start?: { q: number; left: number; score: [number, number]; fouls: [number, number]; off: 0 | 1; pf: [number[], number[]]; energy: [number[], number[]] };
+  /** Points of make chance added to a team's shots (difficulty: the computer's touch). */
+  lift?: [number, number];
+  /** Which sides a person plays. The computer plays the rest (and every player a person isn't holding). */
+  human?: [boolean, boolean];
+  /** For balance runs: a computer side shoots like a thumb that is off by this many steps (a bell curve). */
+  thumb?: [number | null, number | null];
+  /** The coverage the defense opens in (a person can change it; the computer keeps it). */
+  cover?: Cover;
+}
+
+/** Top speed in feet a second, with and without the ball. */
+export const topSpeed = (a: NAttrs, ball: boolean) => (13.5 + (a.ath - 70) * 0.085) * (ball ? clamp(0.86 + (a.hnd - 70) * 0.0025, 0.78, 0.95) : 1);
+const ACCEL = 46;
+const BRAKE = 60;
+const G = 32.2;
+export const SHOT_CLOCK = 24 * HZ;
+/** Body room: two players closer than this are pushed apart. */
+const BODY = 1.9;
+/** A defender sliding and backpedalling is slower than a man running where he wants to go. */
+const DEF_SPEED = 0.89;
+
+export class HoopSim {
+  readonly opts: SimOptions;
+  readonly rng: Rng;
+  readonly ents: Ent[] = [];
+  readonly ball: Ball;
+  /** "half" also covers a game: everything five-on-five reads this. `game` is true when it is a whole game. */
+  readonly mode: "shoot" | "half";
+  readonly game: boolean;
+  /** Which ROLES a person plays right now (in a game this swaps with the ball). */
+  readonly human: [boolean, boolean];
+  /** A game: who has the ball, the score, the period (5+ = overtime), steps left in it, points by period. */
+  offTeam: 0 | 1 = 0;
+  readonly score: [number, number] = [0, 0];
+  q = 1;
+  gclock = 0;
+  readonly qpts: [number[], number[]] = [[0], [0]];
+  readonly rosters: [PPlayer[], PPlayer[]] = [[], []];
+  readonly box: [PStat[], PStat[]] = [[], []];
+  readonly energy: [number[], number[]] = [[], []];
+  private readonly covers: [Cover, Cover] = ["man", "man"];
+  private readonly humanTeam: [boolean, boolean];
+  /** Steps played. */
+  n = 0;
+  /** The stick of each side (−1…1) and which player each side has (−1 = nobody: the computer plays them all). */
+  readonly sx: [number, number] = [0, 0];
+  readonly sy: [number, number] = [0, 0];
+  readonly ctrl: [number, number] = [0, -1];
+  readonly inputs: Input[] = [];
+  readonly events: Ev[] = [];
+  /** Five on five: the trip being played. */
+  phase: "live" | "dead" | "ft" | "final" = "live";
+  deadT = 0;
+  clock = SHOT_CLOCK;
+  play: PlayId = "motion";
+  playT = 0;
+  /** Step the screener got set on a pick (−1 = not yet). */
+  screen = -1;
+  trips = 0;
+  readonly results: TripResult[] = [];
+  readonly pts: [number, number] = [0, 0];
+  /** Where the ball handler was over the last half second (defenders react to where he WAS). */
+  readonly trail: number[] = [];
+  private trailOf = -1;
+  /** A computer ball handler attacks until this step. */
+  drive = 0;
+  /** The trip the computer last called a play on. */
+  called = 0;
+  /** The defense's call. */
+  cover: Cover = "man";
+  /** A missed shot is up for grabs. */
+  reb = false;
+  /** Free throws being shot: who, how many are left, and steps until the next one is handed to him. */
+  ft: { e: number; left: number; wait: number } | null = null;
+  /** Team fouls this period (side 0, side 1), and points scored so far this trip. */
+  readonly fouls: [number, number] = [0, 0];
+  private tripPts = 0;
+  /** A shooting foul called on the shot in the air: [the shooter, the fouler, free throws if it misses]. */
+  private fouled: [number, number, number] | null = null;
+
+  constructor(opts: SimOptions) {
+    this.opts = opts;
+    this.rng = makeRng(opts.seed);
+    this.game = opts.mode === "game";
+    this.mode = this.game || opts.mode === "half" ? "half" : "shoot";
+    this.humanTeam = opts.human ?? [true, false];
+    this.human = [this.humanTeam[0], this.humanTeam[1]];
+    this.cover = opts.cover ?? "man";
+    const spots = opts.spots ?? [[CT.rimX, CT.ftY]];
+    const fives: [PPlayer[], PPlayer[]] = this.game && opts.teams ? [opts.teams[0].slice(0, 5), opts.teams[1].slice(0, 5)] : [opts.off, opts.def ?? []];
+    fives[0].forEach((pl, k) => this.ents.push(this.make(pl, 0, spots[k]?.[0] ?? CT.rimX, spots[k]?.[1] ?? CT.ftY + 4 * k)));
+    fives[1].forEach((pl, k) => this.ents.push(this.make(pl, 1, CT.rimX + (k - 2) * 5, CT.rimY + 8)));
+    if (this.game && opts.teams) {
+      for (const t of [0, 1] as const) {
+        this.rosters[t] = opts.teams[t];
+        this.box[t] = opts.teams[t].map(zeroStat);
+        this.energy[t] = opts.teams[t].map(() => 1);
+      }
+      for (const e of this.ents) {
+        e.st = this.box[e.team][e.ri]!;
+        e.st.started = true;
+      }
+      this.gclock = Math.round((opts.quarter ?? 4) * 60 * HZ);
+      const from = opts.start;
+      if (from) {
+        this.q = from.q;
+        this.gclock = Math.round(from.left * HZ);
+        for (const t of [0, 1] as const) {
+          this.score[t] = from.score[t];
+          this.fouls[t] = from.fouls[t];
+          this.qpts[t] = Array.from({ length: from.q }, () => 0);
+          this.box[t].forEach((b, k) => (b.pf = from.pf[t][k] ?? 0));
+          this.energy[t] = this.box[t].map((_, k) => from.energy[t][k] ?? 1);
+        }
+      }
+    }
+    const h = this.ents[0]!;
+    this.ball = { state: "held", holder: 0, x: h.x, y: h.y, z: 3.5, vx: 0, vy: 0, vz: 0, fl: null, to: -1, pt: 0, pT: 0, px: 0, py: 0, pz: 0, dead: 0, pick: -1, pickAt: 0 };
+    if (this.mode === "half") {
+      // Man to man, matched in lineup order (PG on PG … C on C).
+      const o = this.side(0);
+      const d = this.side(1);
+      o.forEach((e, k) => {
+        e.man = d[k]?.i ?? -1;
+        if (d[k]) d[k]!.man = e.i;
+      });
+      if (this.game) {
+        if (opts.start?.off === 1) this.flip(false);
+        this.inbound();
+      } else this.newTrip();
+    }
+  }
+
+  /** In a game the first argument of an input is the team; everywhere else it is already the role. */
+  private role(who: 0 | 1): 0 | 1 {
+    return this.game ? (who === this.offTeam ? 0 : 1) : who;
+  }
+
+  private make(pl: PPlayer, side: 0 | 1, x: number, y: number): Ent {
+    return {
+      i: this.ents.length, side, pl, x, y, vx: 0, vy: 0, dir: -Math.PI / 2, z: 0, act: "idle", shot: null, since: 999,
+      man: -1, tx: x, ty: y, slot: -1, stun: 0, mv: 0, mvx: 0, mvy: 0, cd: 0, rcd: 0, jump: 0, react: -1, caught: 999, from: -1,
+      st: zeroStat(), team: side, ri: this.ents.length % 5,
+    };
+  }
+
+  side(side: 0 | 1): Ent[] {
+    return this.ents.filter((e) => e.side === side);
+  }
+
+  /** Who has the ball, or is about to (a pass in the air belongs to the man it is thrown to). */
+  handler(): Ent | null {
+    const b = this.ball;
+    if (b.state === "held") return this.ents[b.holder] ?? null;
+    if (b.state === "pass" && b.pick < 0) return this.ents[b.to] ?? null;
+    return null;
+  }
+
+  /** Line everyone up for a new trip and give the point guard the ball. */
+  newTrip() {
+    this.lineUp();
+    this.clock = SHOT_CLOCK;
+    this.reb = false;
+    this.ft = null;
+    this.fouled = null;
+    this.tripPts = 0;
+    // Team fouls clear every twelve trips (a quarter's worth) until a real game clock runs this.
+    if (this.trips % 12 === 0) this.fouls[0] = this.fouls[1] = 0;
+    this.trips++;
+    this.events.push({ k: "trip", n: this.n });
+  }
+
+  /** Everyone to their starting spots, ball to the point guard (a new trip, or the ball out of bounds on the side). */
+  private lineUp() {
+    const o = this.side(0);
+    const d = this.side(1);
+    const at = startSpots();
+    o.forEach((e, k) => {
+      [e.x, e.y] = at[k] ?? [CT.rimX, 30];
+      this.settle(e);
+      e.slot = -1;
+    });
+    d.forEach((e) => {
+      const m = this.ents[e.man];
+      const mx = m ? m.x : CT.rimX;
+      const my = m ? m.y : 20;
+      const r = rimDist(mx, my) || 1;
+      e.x = mx + ((CT.rimX - mx) / r) * 4;
+      e.y = my + ((CT.rimY - my) / r) * 4;
+      this.settle(e);
+      e.cd = 60 + this.rng.int(80);
+    });
+    const b = this.ball;
+    b.state = "held";
+    b.holder = o[0]!.i;
+    b.fl = null;
+    b.pick = -1;
+    b.dead = 0;
+    this.ctrl[0] = o[0]!.i;
+    // A person on defense starts on the ball.
+    this.ctrl[1] = this.human[1] ? o[0]!.man : -1;
+    // Coverages that trade men start each trip matched up again.
+    o.forEach((e, k) => {
+      e.man = d[k]?.i ?? -1;
+      if (d[k]) d[k]!.man = e.i;
+    });
+    this.phase = "live";
+    this.deadT = 0;
+    this.play = "motion";
+    this.playT = 0;
+    this.screen = -1;
+    this.trail.length = 0;
+  }
+
+  private settle(e: Ent) {
+    e.vx = e.vy = e.z = 0;
+    e.act = "idle";
+    e.shot = null;
+    e.since = 999;
+    e.stun = e.mv = e.cd = e.rcd = e.jump = 0;
+    e.react = -1;
+    e.caught = 999;
+    e.from = -1;
+    e.tx = e.x;
+    e.ty = e.y;
+    e.dir = Math.atan2(CT.rimY - e.y, CT.rimX - e.x) + (e.side === 1 ? Math.PI : 0);
+  }
+
+  // ── inputs ────────────────────────────────────────────────────────────────
+
+  private rec(side: 0 | 1, code: number, a = 0, b = 0) {
+    const inp: Input = [this.n, side, code, a, b];
+    this.inputs.push(inp);
+    this.apply(inp);
+  }
+
+  /** Steer. dx, dy are −1…1 in floor directions (+x toward the right sideline, +y away from the basket). */
+  stick(who: 0 | 1, dx: number, dy: number) {
+    const side = this.role(who);
+    const m = Math.hypot(dx, dy);
+    const k = m > 1 ? 1 / m : 1;
+    const a = Math.round(dx * k * 127);
+    const b = Math.round(dy * k * 127);
+    if (a === Math.round(this.sx[side] * 127) && b === Math.round(this.sy[side] * 127)) return;
+    this.rec(who, IN.stick, a, b);
+  }
+  shootDown(side: 0 | 1) {
+    this.rec(side, IN.shootDown);
+  }
+  /**
+   * Let go. `at` is for a phone that isn't running the game: the step of the shot it saw when the thumb came up,
+   * so a slow connection can't turn a perfect release into a late one (see net.ts; the game only believes it
+   * within a third of a second).
+   */
+  shootUp(side: 0 | 1, at = 0) {
+    this.rec(side, IN.shootUp, at);
+  }
+  /** PASS: to a teammate by his number on the floor, or (−1) wherever the stick points. */
+  pass(side: 0 | 1, to = -1) {
+    this.rec(side, IN.pass, to);
+  }
+  /** MOVE: a dribble move the way the stick points (a hesitation if it points nowhere). */
+  dribble(side: 0 | 1) {
+    this.rec(side, IN.move);
+  }
+  callPlay(side: 0 | 1, play: PlayId) {
+    this.rec(side, IN.play, PLAYS.indexOf(play));
+  }
+  /** Defense: leave the floor with a hand up. */
+  contest(side: 0 | 1) {
+    this.rec(side, IN.contest);
+  }
+  /** Defense: reach for the ball. */
+  steal(side: 0 | 1) {
+    this.rec(side, IN.steal);
+  }
+  /** Defense: take the defender nearest the ball. */
+  swap(side: 0 | 1) {
+    this.rec(side, IN.swap);
+  }
+  /**
+   * A game: hand a team to the computer (a = 0) or back to its person (a = 1). Used when a phone drops out of an
+   * online game and when it comes back. Recorded like any input so the game still replays.
+   */
+  seat(team: 0 | 1, person: boolean) {
+    if (this.game && this.humanTeam[team] !== person) this.rec(team, IN.seat, person ? 1 : 0);
+  }
+  callCover(side: 0 | 1, cover: Cover) {
+    this.rec(side, IN.cover, COVERS.indexOf(cover));
+  }
+
+  /** Apply one input (live or replayed). Inputs that make no sense right now do nothing. */
+  apply(inp: Input) {
+    const [, who, code, a, b] = inp;
+    const side = this.role(who);
+    if (this.phase === "final") return;
+    if (code === IN.seat) {
+      if (!this.game) return;
+      this.humanTeam[who] = a === 1;
+      this.human[0] = this.humanTeam[this.offTeam];
+      this.human[1] = this.humanTeam[this.offTeam === 0 ? 1 : 0];
+      if (!this.human[1]) this.ctrl[1] = -1;
+      else if (this.ctrl[1] < 0) this.ctrl[1] = this.handler()?.man ?? this.side(1)[0]?.i ?? -1;
+      return;
+    }
+    if (code === IN.stick) {
+      this.sx[side] = clamp(a, -127, 127) / 127;
+      this.sy[side] = clamp(b, -127, 127) / 127;
+      return;
+    }
+    if (!this.human[side] || this.phase === "dead") return;
+    if (code === IN.cover && side === 1 && COVERS[a]) {
+      this.cover = COVERS[a]!;
+      this.covers[this.offTeam === 0 ? 1 : 0] = this.cover;
+      this.events.push({ k: "cover", n: this.n, cover: this.cover });
+      return;
+    }
+    if (code === IN.swap && side === 1) {
+      const b = this.ball;
+      let best = 1e9;
+      for (const d of this.side(1)) {
+        const dist = Math.hypot(d.x - b.x, d.y - b.y);
+        if (d.i !== this.ctrl[1] && dist < best) {
+          best = dist;
+          this.ctrl[1] = d.i;
+        }
+      }
+      return;
+    }
+    const e = this.ents[this.ctrl[side]];
+    if (!e) return;
+    if (code === IN.contest && side === 1) return this.doContest(e);
+    if (code === IN.steal && side === 1) return this.doReach(e, true);
+    if (side !== 0) return;
+    if (code === IN.shootDown && this.loose()) return this.doContest(e);
+    if (this.phase === "ft" && code !== IN.shootDown && code !== IN.shootUp) return;
+    if (code === IN.shootDown) this.gather(e, false);
+    else if (code === IN.shootUp) {
+      if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.release(e, a);
+    } else if (code === IN.pass) this.throwBall(e, a);
+    else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side]);
+    else if (code === IN.play && PLAYS[a]) this.setPlay(PLAYS[a]!);
+  }
+
+  setPlay(play: PlayId) {
+    if (this.mode !== "half" || this.phase !== "live") return;
+    this.play = play;
+    this.playT = 0;
+    this.screen = -1;
+    this.events.push({ k: "play", n: this.n, play });
+  }
+
+  // ── reading the floor ─────────────────────────────────────────────────────
+
+  /** −1 smothered … 1 nobody near. With no defense on the floor every shot is open. */
+  openness(e: Ent): number {
+    let near = 99;
+    for (const d of this.ents) {
+      if (d.side === e.side) continue;
+      let dist = Math.hypot(d.x - e.x, d.y - e.y);
+      // A taller, longer defender bothers a shot from further off; a hand up in the air more still.
+      // In the air he bothers it more, most of all near the top of his jump.
+      const up = d.jump > 0 ? 1 - d.jump / 28 : -1;
+      dist -= (d.pl.ht - 78) * 0.04 + (up < 0 ? 0 : up > 0.22 && up < 0.78 ? 1.2 : 0.4) + (d.pl.a.pdf - 70) * 0.012;
+      // A defender he has already gone past bothers him less.
+      const behind = (d.x - e.x) * (CT.rimX - e.x) + (d.y - e.y) * (CT.rimY - e.y) < 0;
+      if (behind) dist += 1.6;
+      if (d.stun > 0) dist += 1.2;
+      near = Math.min(near, dist);
+    }
+    return clamp((near - 4.2) / 3.4, -1, 1);
+  }
+
+  /** How open he will be by the time a jumper leaves his hand: defenders who can still get there count as there. */
+  openSoon(e: Ent): number {
+    let near = 99;
+    for (const d of this.ents) {
+      if (d.side === e.side) continue;
+      let dist = Math.hypot(d.x - e.x, d.y - e.y);
+      if (d.stun <= 0 && dist < 11) dist = Math.max(2.4, dist - 3 - (d.pl.a.pdf - 70) * 0.03);
+      dist -= (d.pl.ht - 78) * 0.04 + (d.pl.a.pdf - 70) * 0.012;
+      near = Math.min(near, dist);
+    }
+    return clamp((near - 4.2) / 3.4, -1, 1);
+  }
+
+  /** How much of his speed is carrying him at the basket (−1…1). */
+  private toward(e: Ent): number {
+    const d = rimDist(e.x, e.y) || 1;
+    const sp = (e.vx * (CT.rimX - e.x) + e.vy * (CT.rimY - e.y)) / d;
+    return clamp(sp / 7, -1, 1);
+  }
+
+  /**
+   * What the defense's ratings take off a shot, the same three terms the simulated game uses: the man on him, the
+   * rim protection behind, and the five's help. A defender changes the shot by who he is, touched or not.
+   */
+  defTerm(e: Ent, spot: 0 | 1 | 2): number {
+    let man: Ent | null = null;
+    let near = 7.5;
+    let prot = 0;
+    let help = 0;
+    let n = 0;
+    for (const d of this.ents) {
+      if (d.side === e.side) continue;
+      n++;
+      help += (d.pl.a.iq + d.pl.a.ath) / 2;
+      const dist = Math.hypot(d.x - e.x, d.y - e.y);
+      if (dist < near && d.stun <= 0) {
+        near = dist;
+        man = d;
+      }
+      // Rim protection counts when the protector is actually home.
+      if (rimDist(d.x, d.y) < 9.5 && d.stun <= 0) prot = Math.max(prot, d.pl.a.idf * 0.6 + d.pl.a.blk * 0.4 + (d.pl.ht - 80) * 0.8);
+    }
+    if (!n) return 0;
+    let t = -(help / n - TUNE.helpMid) * TUNE.helpD;
+    if (man) t -= (man.pl.a.pdf - TUNE.pdfMid) * TUNE.manD * (spot === 0 ? 0.5 : 1) * 1.4;
+    // Nobody home at the rim is worth as much to the offense as a great protector takes away.
+    const rp = prot || 50;
+    if (spot === 0) t -= (rp - TUNE.rimMid) * TUNE.rimD * 1.3;
+    else if (spot === 1) t -= (rp - TUNE.rimMid) * TUNE.rimD * 0.3;
+    return t;
+  }
+
+  /** What a shot by this player would be worth, given how open he is and how fast he is moving. */
+  readAt(e: Ent, open: number, speed: number, toward: number): ShotRead {
+    const r = readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward);
+    r.base = clamp(r.base + this.defTerm(e, r.spot), 0.01, 0.985);
+    return r;
+  }
+
+  /** What a shot from where this player stands would be worth right now. */
+  peek(e: Ent): ShotRead {
+    return this.readAt(e, this.openness(e), Math.hypot(e.vx, e.vy), this.toward(e));
+  }
+
+  private easeFor(side: 0 | 1) {
+    const v = this.opts.ease ?? 0;
+    // In a game the easier (or tighter) windows belong to the person's team, whichever end he is at.
+    if (this.game) return this.human[side] ? v : 0;
+    return side === 0 ? v : -v;
+  }
+
+  /** Chance a pass from `e` to `t` is picked off, and by whom. */
+  passRisk(e: Ent, t: Ent): { p: number; by: number; at: number } {
+    const dx = t.x - e.x;
+    const dy = t.y - e.y;
+    const len = Math.hypot(dx, dy) || 1;
+    let best = { p: 0, by: -1, at: 0 };
+    for (const d of this.ents) {
+      if (d.side === e.side || d.stun > 0) continue;
+      const u = clamp(((d.x - e.x) * dx + (d.y - e.y) * dy) / (len * len), 0, 1);
+      // Near the passer's hands is his own defender's business (a strip, not a pick).
+      if (u * len < 3) continue;
+      const lane = Math.hypot(e.x + dx * u - d.x, e.y + dy * u - d.y);
+      const reach = 2.1 + (d.pl.a.stl - 60) * 0.035 + (d.pl.ht - 78) * 0.02;
+      if (lane >= reach) continue;
+      const p = clamp((1 - lane / reach) * (0.2 + (d.pl.a.stl - e.pl.a.pas) * 0.005 + len * 0.004) * (this.cover === "press" ? 1.6 : 1), 0, 0.85);
+      if (p > best.p) best = { p, by: d.i, at: u };
+    }
+    return best;
+  }
+
+  // ── passing and dribble moves ─────────────────────────────────────────────
+
+  /** Throw it. `to` < 0 picks the teammate the stick points at (or the most open one). */
+  throwBall(e: Ent, to: number) {
+    const b = this.ball;
+    if (e.act !== "idle" || b.state !== "held" || b.holder !== e.i) return;
+    let t = this.ents[to];
+    if (!t || t.side !== e.side || t === e) {
+      const sx = this.sx[e.side];
+      const sy = this.sy[e.side];
+      const aim = Math.hypot(sx, sy) > 0.3 && this.human[e.side];
+      let top = -99;
+      for (const m of this.ents) {
+        if (m.side !== e.side || m === e) continue;
+        const d = Math.hypot(m.x - e.x, m.y - e.y) || 1;
+        const sc = aim ? ((m.x - e.x) * sx + (m.y - e.y) * sy) / d / (Math.hypot(sx, sy) || 1) - d * 0.004 : this.openness(m) - d * 0.02;
+        if (sc > top) {
+          top = sc;
+          t = m;
+        }
+      }
+    }
+    if (!t) return;
+    const risk = this.passRisk(e, t);
+    const roll = this.rng.next();
+    b.state = "pass";
+    b.holder = -1;
+    b.to = t.i;
+    b.pt = 0;
+    b.px = e.x;
+    b.py = e.y;
+    b.pz = 4.6;
+    const speed = 40 + (e.pl.a.pas - 70) * 0.2;
+    b.pT = Math.max(6, Math.round((Math.hypot(t.x - e.x, t.y - e.y) / speed) * HZ));
+    b.pick = roll < risk.p ? risk.by : -1;
+    b.pickAt = risk.at;
+    t.from = e.i;
+    if (b.pick < 0) this.ctrl[e.side] = t.i;
+    this.events.push({ k: "pass", n: this.n, e: e.i, to: t.i });
+  }
+
+  /** A dribble move. Timed against the way his defender is leaning it freezes him; mashed, it gets the ball lost. */
+  doMove(e: Ent, sx: number, sy: number) {
+    const b = this.ball;
+    if (e.act !== "idle" || b.state !== "held" || b.holder !== e.i || e.mv > 0) return;
+    const d = this.ents[e.man];
+    const near = d ? Math.hypot(d.x - e.x, d.y - e.y) : 99;
+    if (e.cd > 0) {
+      // Mashing MOVE: nothing happens, and with a defender on him he can cough it up.
+      const roll = this.rng.next();
+      if (d && near < 4.4 && roll < 0.1 + (d.pl.a.stl - e.pl.a.hnd) * 0.004) this.turnover("steal", e, d, "strip");
+      e.cd = Math.max(e.cd, 30);
+      return;
+    }
+    const m = Math.hypot(sx, sy);
+    const top = topSpeed(e.pl.a, true);
+    e.mvx = m > 0.25 ? (sx / m) * top * 1.32 : 0;
+    e.mvy = m > 0.25 ? (sy / m) * top * 1.32 : 0;
+    e.mv = 13;
+    e.cd = 62 - Math.round(clamp((e.pl.a.hnd - 70) * 0.5, -8, 14));
+    const roll = this.rng.next();
+    let timed = false;
+    let beat = 0;
+    if (d && near < 6.5 && d.stun <= 0) {
+      // Timed = going against the way he is moving, or across his face while he is square and close.
+      const lean = m > 0.25 ? (d.vx * sx + d.vy * sy) / m : 0;
+      timed = lean < -1.2 || (near < 3.6 && m > 0.25 && Math.abs((d.x - e.x) * sx + (d.y - e.y) * sy) / (near * m) < 0.55 && Math.hypot(d.vx, d.vy) > 1.5);
+      beat = Math.round(clamp(5 + (e.pl.a.hnd - d.pl.a.pdf) * 0.38 + (timed ? 10 : 0) + roll * 5 - 2 - (m > 0.25 ? 0 : 3), 0, 26));
+      d.stun = Math.max(d.stun, beat);
+    }
+    this.events.push({ k: "move", n: this.n, e: e.i, timed, beat });
+  }
+
+  /** The ball is in the air or loose off a miss: bodies are fighting for the rebound. */
+  loose(): boolean {
+    return this.mode === "half" && this.phase === "live" && (this.reb || this.ball.state === "shot");
+  }
+
+  /** A defender leaves the floor. Timed so he is at the top as the ball leaves, it bothers the shot most. */
+  doContest(d: Ent) {
+    if (d.jump > 0 || d.stun > 0) return;
+    d.jump = 28;
+    d.react = -1;
+  }
+
+  /**
+   * A defender reaches for the ball. It gets there when the ball is exposed (mid dribble move, or just caught) and
+   * his hands are better than the handle; a reach at nothing leaves him leaning. `mine` = a person pressed it.
+   */
+  doReach(d: Ent, mine: boolean) {
+    if ((mine ? d.rcd : d.cd) > 0 || d.stun > 0 || d.jump > 0) {
+      // Mashing: off balance, and the man he is guarding goes.
+      if (mine) d.stun = Math.max(d.stun, 9);
+      return;
+    }
+    if (mine) d.rcd = 55;
+    else d.cd = 95 + this.rng.int(90);
+    const b = this.ball;
+    const roll = this.rng.next();
+    if (b.state === "pass" && b.pick < 0 && mine) {
+      // In the passing lane with the ball going by: a deflection.
+      const thrower = this.ents[this.ents[b.to]?.from ?? -1];
+      const reach = 3 + (d.pl.a.stl - 60) * 0.03 + (d.pl.ht - 78) * 0.03;
+      const ok = !!thrower && Math.hypot(d.x - b.x, d.y - b.y) < reach && roll < 0.75;
+      this.events.push({ k: "reach", n: this.n, e: d.i, ok, timed: ok });
+      if (ok) this.turnover("steal", thrower!, d, "pass");
+      else d.stun = 8;
+      return;
+    }
+    const h = b.state === "held" ? this.ents[b.holder] : null;
+    if (!h || h.side === d.side || h.act !== "idle" || Math.hypot(d.x - h.x, d.y - h.y) > 3.7) {
+      if (mine) {
+        d.stun = 8;
+        this.events.push({ k: "reach", n: this.n, e: d.i, ok: false, timed: false });
+      }
+      return;
+    }
+    // Exposed = he is in the middle of a dribble move, or the pass only just got to him.
+    const timed = (h.mv > 0 && h.mv < 11) || h.caught < 14;
+    const helpers = this.ents.filter((o) => o.side === d.side && o !== d && Math.hypot(o.x - h.x, o.y - h.y) < 3.6).length;
+    const base = mine ? 0.05 : 0.011;
+    const p = clamp(base + (d.pl.a.stl - h.pl.a.hnd) * (mine ? 0.004 : 0.0011) + (timed ? (mine ? 0.24 : 0.02) : 0) + helpers * (mine || this.cover === "double" ? 0.06 : 0.012) + (this.cover === "press" ? 0.035 : 0), 0.003, 0.6);
+    const ok = roll < p;
+    this.events.push({ k: "reach", n: this.n, e: d.i, ok, timed });
+    if (ok) this.turnover("steal", h, d, "strip");
+    else if (mine) {
+      d.stun = 12;
+      // A reach that misses can be a foul, more often when it wasn't timed.
+      if (this.rng.next() < (timed ? 0.08 : 0.24)) this.whistle(h, d, 0);
+    } else if (this.rng.next() < 0.05) this.whistle(h, d, 0);
+  }
+
+  /** The ball changes hands and the trip is over. */
+  turnover(k: "steal" | "clock", e: Ent | null, by: Ent | null, how: "pass" | "strip" = "strip") {
+    if (this.phase !== "live") return;
+    const b = this.ball;
+    if (k === "steal" && e && by) {
+      e.st.tov++;
+      by.st.stl++;
+      b.state = "held";
+      b.holder = by.i;
+      this.events.push({ k: "steal", n: this.n, e: e.i, by: by.i, how });
+      this.endTrip({ k: "steal", pts: 0, e: e.i, by: by.i, three: false });
+    } else {
+      const h = this.handler();
+      if (h) h.st.tov++;
+      this.events.push({ k: "clock", n: this.n });
+      this.endTrip({ k: "clock", pts: 0, e: h ? h.i : -1, by: -1, three: false });
+    }
+  }
+
+  private endTrip(r: TripResult) {
+    if (this.mode !== "half" || this.phase !== "live") return;
+    this.phase = "dead";
+    this.deadT = 0;
+    this.reb = false;
+    this.ft = null;
+    r.pts = this.tripPts;
+    this.results.push(r);
+    this.pts[0] += r.pts;
+    // In a game a steal or a defensive rebound is a live ball going the other way.
+    const b = this.ball;
+    if (this.game && b.state === "held" && this.ents[b.holder]?.side === 1 && (r.k === "steal" || r.k === "miss" || r.k === "block")) this.flip(true);
+  }
+
+  // ── shooting ──────────────────────────────────────────────────────────────
+
+  /** SHOOT goes down: he gathers and goes up. */
+  gather(e: Ent, auto: boolean) {
+    if (e.act !== "idle" || this.ball.state !== "held" || this.ball.holder !== e.i) return;
+    if (this.phase === "ft" && (!this.ft || this.ft.e !== e.i || this.ft.wait > 0)) return;
+    const ftShot = this.phase === "ft";
+    const read = ftShot ? readFt(e.pl.a) : this.peek(e);
+    const open = ftShot ? 0 : this.openness(e);
+    const press = clamp(-open, 0, 1);
+    const pw = perfectHalf(shotRating(e.pl.a, read.spot), read.kind, press, this.easeFor(e.side));
+    e.act = "shoot";
+    e.mv = 0;
+    e.shot = { kind: read.kind, t: 0, ideal: IDEAL[read.kind], lift: LIFT[read.kind], rel: -1, read, pw, gw: pw + SHOT.goodPad, auto, open, gx: e.x, gy: e.y };
+    // Defenders close enough to matter see it go up a beat later (sooner for the smart ones).
+    for (const d of this.ents) {
+      if (ftShot || d.side === e.side || d.stun > 0 || d.jump > 0) continue;
+      if (Math.hypot(d.x - e.x, d.y - e.y) < 9) d.react = Math.round(clamp(15 - (d.pl.a.iq - 60) * 0.2 - (d.pl.a.pdf - 60) * 0.08, 5, 17));
+    }
+    this.events.push({ k: "gather", n: this.n, e: e.i, kind: read.kind });
+  }
+
+  /** The ball leaves his hand. Everything about the shot is decided here. */
+  private release(e: Ent, at = 0) {
+    const s = e.shot!;
+    s.rel = s.t;
+    // The step the release is judged on: now, or the step a far phone saw (never the future, never long ago).
+    const seen = at > 0 ? clamp(at, s.t - 20, s.t) : s.t;
+    e.since = 0;
+    // The read was taken at the gather; a defender who closed out since then still counts.
+    const isFt = s.kind === "ft";
+    const open = isFt ? s.open : this.openness(e);
+    const worth = (o0: number) => {
+      const o = s.read.spot === 0 ? clamp(o0 + 0.42, -1, 1) : o0;
+      return s.read.spot === 0 ? (o >= 0 ? o * SHOT.openRim : o * SHOT.tightRim) : o >= 0 ? o * SHOT.open : o * SHOT.tight;
+    };
+    const closed = open < s.open ? worth(open) - worth(s.open) : 0;
+    const read = closed < 0 ? { ...s.read, base: clamp(s.read.base + closed, 0.01, 0.985) } : s.read;
+    const press = clamp(-open, 0, 1);
+    const tm = s.auto ? { grade: "ok" as Grade, delta: 0, err: 0 } : judge(seen - s.ideal, shotRating(e.pl.a, read.spot), read, press, this.easeFor(e.side));
+    // A pass that finds a shooter is worth a touch more, as it is in the simulated game.
+    const fed = !isFt && e.caught < 150 ? 0.012 : 0;
+    const chance = clamp(read.base + tm.delta + fed + (this.opts.lift?.[e.team] ?? 0), 0.005, 0.995);
+    // Always the same six draws a shot, so a replay never drifts.
+    const r = [this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next()] as const;
+    let make = r[0] < chance;
+    // A defender on his body as he shoots can foul him: more at the rim, more against players who draw them, and
+    // more when the defender jumped at the wrong time.
+    this.fouled = null;
+    if (!isFt && this.mode === "half") {
+      for (const d of this.ents) {
+        if (d.side === e.side) continue;
+        const dist = Math.hypot(d.x - e.x, d.y - e.y);
+        if (dist > 3.1) continue;
+        const up = d.jump > 0 ? 1 - d.jump / 28 : -1;
+        const wild = up >= 0 && (up < 0.15 || up > 0.8);
+        const p = [0.33, 0.095, 0.045][read.spot]! * (1 + (e.pl.td.fd - 50) * 0.012) * (wild ? 1.9 : up >= 0 ? 1 : 0.75) * (1 - (d.pl.a.iq - 70) * 0.006) * (1 - dist / 6);
+        if (r[6] < p) {
+          this.fouled = [e.i, d.i, read.three ? 3 : 2];
+          break;
+        }
+      }
+    }
+    // A defender in the air in front of him can get a piece of a shot that wasn't going in.
+    let blocker: Ent | null = null;
+    if (!make && s.kind !== "dunk" && !isFt && !this.fouled) {
+      let top = 0;
+      for (const d of this.ents) {
+        if (d.side === e.side || d.jump <= 0) continue;
+        const dist = Math.hypot(d.x - e.x, d.y - e.y);
+        const reach = 3 + (d.pl.ht - 78) * 0.06;
+        const front = (d.x - e.x) * (CT.rimX - e.x) + (d.y - e.y) * (CT.rimY - e.y) > 0;
+        if (dist > reach || !front) continue;
+        const blkBase = [0.34, 0.13, 0.05][read.spot]!;
+        const up = 1 - d.jump / 28;
+        const p = blkBase * Math.pow(d.pl.a.blk / 62, 1.6) * (1 - (dist / reach) * 0.5) * (up > 0.22 && up < 0.78 ? 1.35 : 0.6);
+        if (p > top) {
+          top = p;
+          blocker = d;
+        }
+      }
+      if (!(blocker && r[5] < top)) blocker = null;
+    }
+    make = make && !blocker;
+    const bad = Math.abs(tm.err) - s.gw;
+    const air = !make && !blocker && s.kind === "jumper" && bad > 5 && r[1] < clamp((bad - 5) * 0.07, 0, 0.55);
+    const ang = r[2] * Math.PI * 2;
+    const off = make ? 0 : air ? 1.6 + r[3] * 1.4 : CT.rimR * (0.85 + r[3] * 0.35);
+    const away = Math.atan2(e.y - CT.rimY, e.x - CT.rimX);
+    const kick = away + (r[4] - 0.5) * 2.4 + (r[2] < 0.3 ? Math.PI : 0);
+    const power = 3.5 + r[3] * 3 + read.dist * 0.16;
+    const z0 = e.z + e.pl.ht / 12 + (s.kind === "dunk" ? 1.6 : 1.1);
+    const fl: Flight = {
+      x0: e.x + Math.cos(e.dir) * 0.6,
+      y0: e.y + Math.sin(e.dir) * 0.6,
+      z0,
+      x1: CT.rimX + Math.cos(ang) * off,
+      y1: CT.rimY + Math.sin(ang) * off + (air ? 0.4 : 0),
+      z1: air ? CT.rimH - 1.2 : CT.rimH + (make ? 0 : 0.25),
+      t: 0,
+      T: flightSteps(read.dist, s.kind),
+      peak: s.kind === "dunk" ? 0.2 : s.kind === "layup" ? 1.3 : 2.4 + read.dist * 0.17,
+      make,
+      swish: make && (tm.grade === "perfect" || r[1] < 0.5),
+      air,
+      shooter: e.i,
+      three: read.three,
+      kind: s.kind,
+      bx: Math.cos(kick) * power,
+      by: Math.sin(kick) * power,
+      bz: 5 + r[1] * 7,
+    };
+    this.ball.state = "shot";
+    this.ball.holder = -1;
+    this.ball.fl = fl;
+    if (isFt) e.st.fta++;
+    else if (make || !this.fouled) {
+      // A missed shot he was fouled on is not a shot attempt.
+      e.st.fga++;
+      if (read.three) e.st.tpa++;
+    }
+    this.lastGrade = tm.grade;
+    this.events.push({ k: "release", n: this.n, e: e.i, grade: tm.grade, err: tm.err, delta: tm.delta, chance, base: read.base, kind: s.kind, three: read.three, dist: read.dist, auto: s.auto });
+    if (blocker) {
+      // Swatted: the ball is knocked away a few steps out of his hand.
+      fl.T = 5;
+      fl.x1 = e.x + (blocker.x - e.x) * 0.8;
+      fl.y1 = e.y + (blocker.y - e.y) * 0.8;
+      fl.z1 = z0 + 0.6;
+      fl.peak = 0.2;
+      fl.bx = Math.cos(away) * (9 + r[3] * 6);
+      fl.by = Math.sin(away) * (9 + r[3] * 6);
+      fl.bz = 4;
+      blocker.st.blk++;
+      this.blockBy = blocker.i;
+    } else this.blockBy = -1;
+  }
+  private lastGrade: Grade = "ok";
+  private blockBy = -1;
+
+  // ── one step ──────────────────────────────────────────────────────────────
+
+  step() {
+    this.n++;
+    if (this.mode === "half") {
+      if (this.phase === "final") {
+        // Nothing more happens.
+      } else if (this.phase === "dead") {
+        if (++this.deadT >= (this.game ? 110 : 105)) {
+          if (!this.game) this.newTrip();
+          else if (this.gclock <= 0) this.endPeriod();
+          else {
+            this.flip(false);
+            this.inbound();
+          }
+        }
+      } else if (this.phase === "ft") {
+        const ft = this.ft;
+        const b = this.ball;
+        if (ft) {
+          if (ft.wait > 0 && --ft.wait === 0 && b.state !== "held") {
+            // The ball is handed back to him.
+            b.state = "held";
+            b.holder = ft.e;
+            b.fl = null;
+          }
+          const sh = this.ents[ft.e]!;
+          if (ft.wait === 0 && b.state === "held" && sh.act === "idle" && !this.human[sh.side]) this.gather(sh, true);
+        }
+      } else if (this.loose()) {
+        crash(this);
+        if (this.reb) this.rebound();
+      } else {
+        this.playT++;
+        const h = this.handler();
+        if (h) {
+          if (h.i !== this.trailOf) {
+            this.trail.length = 0;
+            this.trailOf = h.i;
+          }
+          this.trail.push(h.x, h.y);
+          if (this.trail.length > 64) this.trail.splice(0, 2);
+        }
+        offenseSpots(this, 0);
+        if (!this.human[0]) cpuOffense(this, 0);
+        defend(this, 1);
+        if (this.ball.state === "held" && --this.clock <= 0) this.turnover("clock", null, null);
+      }
+    }
+    if (this.phase === "final") return;
+    for (const e of this.ents) this.move(e);
+    if (this.mode === "half") this.bodies();
+    this.moveBall();
+    if (this.game && this.phase === "live") {
+      for (const e of this.ents) {
+        e.st.sec++;
+        const en = this.energy[e.team];
+        // Legs tire on the game's own scale: a four-minute quarter wears a player as a twelve-minute one would.
+        en[e.ri] = Math.max(0, en[e.ri]! - (12 / (this.opts.quarter ?? 4)) / (HZ * 60 * 13));
+      }
+      // The horn: the period ends unless a shot is already in the air.
+      if (--this.gclock <= 0 && this.ball.state !== "shot" && this.phase === "live") this.endPeriod();
+    }
+  }
+
+  // ── a whole game ──────────────────────────────────────────────────────────
+
+  /**
+   * The ball changes hands. Everything is kept in the attacking team's view (their basket at y = 5.25), so the
+   * floor is turned end for end: a steal near one basket is a long way from the other, which is what makes a
+   * fast break. `live` = no whistle (steal, rebound).
+   */
+  private flip(live: boolean) {
+    const b = this.ball;
+    for (const e of this.ents) {
+      e.side = e.side === 0 ? 1 : 0;
+      e.x = CT.w - e.x;
+      e.y = CT.len - e.y;
+      e.vx = -e.vx;
+      e.vy = -e.vy;
+      e.dir += Math.PI;
+      e.tx = CT.w - e.tx;
+      e.ty = CT.len - e.ty;
+      e.slot = -1;
+      e.caught = 999;
+      e.from = -1;
+      e.react = -1;
+    }
+    b.x = CT.w - b.x;
+    b.y = CT.len - b.y;
+    b.vx = -b.vx;
+    b.vy = -b.vy;
+    this.offTeam = this.offTeam === 0 ? 1 : 0;
+    this.human[0] = this.humanTeam[this.offTeam];
+    this.human[1] = this.humanTeam[this.offTeam === 0 ? 1 : 0];
+    [this.sx[0], this.sx[1]] = [this.sx[1], this.sx[0]];
+    [this.sy[0], this.sy[1]] = [this.sy[1], this.sy[0]];
+    this.cover = this.covers[this.offTeam === 0 ? 1 : 0];
+    this.clock = SHOT_CLOCK;
+    this.tripPts = 0;
+    this.reb = false;
+    this.ft = null;
+    this.fouled = null;
+    this.play = "motion";
+    this.playT = live ? 60 : 0;
+    this.screen = -1;
+    this.trail.length = 0;
+    this.drive = 0;
+    this.events.push({ k: "flip", n: this.n, live });
+    if (!live) return;
+    this.phase = "live";
+    this.trips++;
+    const h = b.state === "held" ? this.ents[b.holder] : null;
+    if (h) {
+      this.ctrl[0] = h.i;
+      this.ctrl[1] = this.human[1] ? h.man : -1;
+    }
+    this.events.push({ k: "trip", n: this.n });
+  }
+
+  /** A dead ball: tired legs come out, then the offense brings it up against a set defense. */
+  private inbound() {
+    this.subs();
+    this.lineUp();
+    // The point guard starts in the backcourt and walks it up.
+    const pg = this.side(0)[0]!;
+    pg.y = 60;
+    pg.tx = pg.x;
+    pg.ty = pg.y;
+    this.clock = SHOT_CLOCK;
+    this.tripPts = 0;
+    this.reb = false;
+    this.ft = null;
+    this.fouled = null;
+    this.trips++;
+    this.events.push({ k: "trip", n: this.n });
+  }
+
+  private endPeriod() {
+    this.events.push({ k: "period", n: this.n, q: this.q });
+    // A stretch of a longer game stops at the horn, whatever the score.
+    if (this.opts.start || (this.q >= 4 && this.score[0] !== this.score[1])) {
+      this.phase = "final";
+      this.events.push({ k: "final", n: this.n });
+      return;
+    }
+    this.fouls[0] = this.fouls[1] = 0;
+    this.q++;
+    this.gclock = Math.round((this.q > 4 ? 2 : (this.opts.quarter ?? 4)) * 60 * HZ);
+    for (const t of [0, 1] as const) this.qpts[t][this.q - 1] = 0;
+    // The ball alternates to start each period; home has it first.
+    const want: 0 | 1 = this.q % 2 === 1 ? 0 : 1;
+    if (this.offTeam !== want) this.flip(false);
+    // A breather for everyone.
+    for (const t of [0, 1] as const) this.energy[t] = this.energy[t].map((v) => Math.min(1, v + 0.3));
+    this.inbound();
+  }
+
+  /** Substitutions at a dead ball: a gassed or foul-troubled player comes out for the freshest man his size. */
+  private subs() {
+    if (!this.game) return;
+    for (const t of [0, 1] as const) {
+      const roster = this.rosters[t];
+      const en = this.energy[t];
+      const on = new Set(this.ents.filter((e) => e.team === t).map((e) => e.ri));
+      // The bench gets its legs back while it sits (worked out here, since the bench isn't on the floor).
+      for (let k = 0; k < roster.length; k++) if (!on.has(k)) en[k] = Math.min(1, en[k]! + 0.07);
+      const late = this.q >= 4 && this.gclock < 2 * 60 * HZ;
+      for (const e of this.ents) {
+        if (e.team !== t) continue;
+        const pf = e.st.pf;
+        const need = pf >= 6 || (!late && (en[e.ri]! < 0.35 || (pf >= 5 && this.q < 4)));
+        // A starter who has his legs back (or closing time) sends the bench man back to his seat.
+        const rested = roster.some((_, k) => k < 5 && !on.has(k) && en[k]! > 0.8 && this.box[t][k]!.pf < 5);
+        const back = (late || rested) && e.ri >= 5;
+        if (!need && !back) continue;
+        let pick = -1;
+        let top = -1e9;
+        for (let k = 0; k < roster.length; k++) {
+          if (on.has(k) || this.box[t][k]!.pf >= 6) continue;
+          if (back && k >= 5) continue;
+          if (!back && en[k]! < 0.6 && pf < 6) continue;
+          if (back && !late && en[k]! <= 0.8) continue;
+          const sc = en[k]! * 30 - Math.abs(roster[k]!.ht - e.pl.ht) * 2 - (k >= 5 ? 0 : -6);
+          if (sc > top) {
+            top = sc;
+            pick = k;
+          }
+        }
+        if (pick < 0) continue;
+        this.events.push({ k: "sub", n: this.n, team: t, in: roster[pick]!.n, out: e.pl.n });
+        on.delete(e.ri);
+        on.add(pick);
+        e.pl = roster[pick]!;
+        e.ri = pick;
+        e.st = this.box[t][pick]!;
+      }
+    }
+  }
+
+  /** The finished game in the franchise engine's shape: score, overtimes, points by period, one line a player. */
+  final() {
+    const line = (t: 0 | 1) =>
+      this.rosters[t].map((pl, k) => {
+        const s = this.box[t][k]!;
+        return { id: pl.id, n: pl.n, min: Math.round((s.sec / HZ / 60) * 10) / 10, pts: s.pts, fgm: s.fgm, fga: s.fga, tpm: s.tpm, tpa: s.tpa, ftm: s.ftm, fta: s.fta, orb: s.orb, drb: s.drb, ast: s.ast, stl: s.stl, blk: s.blk, tov: s.tov, pf: s.pf, pm: s.pm, started: s.started };
+      });
+    return { hs: this.score[0], as: this.score[1], ot: Math.max(0, this.q - 4), q: [this.qpts[0].slice(), this.qpts[1].slice()], hl: line(0), al: line(1), poss: this.trips };
+  }
+
+  /** A person on defense is steering (off the stick, the computer plays his man for him: hands-off is the computer). */
+  steering(side: 0 | 1): boolean {
+    return Math.hypot(this.sx[side], this.sy[side]) > 0.12;
+  }
+
+  /** Where the ball handler was `lag` steps ago. */
+  was(lag: number): [number, number] | null {
+    const t = this.trail;
+    if (t.length < 2) return null;
+    const k = Math.max(0, t.length - 2 - Math.round(lag) * 2);
+    return [t[k]!, t[k + 1]!];
+  }
+
+  private move(e: Ent) {
+    const has = this.ball.state === "held" && this.ball.holder === e.i;
+    const mine = this.human[e.side] && this.ctrl[e.side] === e.i;
+    if (e.since < 999) e.since++;
+    if (e.caught < 999) e.caught++;
+    if (e.cd > 0) e.cd--;
+    if (e.rcd > 0) e.rcd--;
+    if (e.stun > 0) e.stun--;
+    if (e.react > 0) e.react--;
+    if (e.jump > 0) {
+      e.jump--;
+      const u = 1 - e.jump / 28;
+      e.z = Math.max(0, (2.1 + (e.pl.a.ath - 70) * 0.02) * 4 * u * (1 - u));
+      if (e.jump === 0) {
+        // Coming down takes a moment: a jump at nothing costs him his man.
+        e.z = 0;
+        e.stun = Math.max(e.stun, 5);
+      }
+    }
+    if (e.act === "shoot" && e.shot) {
+      const s = e.shot;
+      s.t++;
+      if (s.kind === "jumper") {
+        // Plant and go straight up; what speed he had carries him a little (a fade or a lean).
+        const sp = Math.hypot(e.vx, e.vy);
+        const cut = Math.max(0, sp - BRAKE * 0.55 * DT) / (sp || 1);
+        e.vx *= cut;
+        e.vy *= cut;
+      } else if (s.rel < 0) {
+        // Glide to the front of the rim so the top of the jump is at the basket.
+        const d = rimDist(e.x, e.y) || 1;
+        const tx = CT.rimX + ((e.x - CT.rimX) / d) * 1.5;
+        const ty = CT.rimY + ((e.y - CT.rimY) / d) * 1.5;
+        const left = Math.max(1, s.ideal - s.t) * DT;
+        const vx = (tx - e.x) / left;
+        const vy = (ty - e.y) / left;
+        const sp = Math.hypot(vx, vy);
+        const cap = Math.min(1, 17 / (sp || 1));
+        e.vx = vx * cap;
+        e.vy = vy * cap;
+      } else {
+        e.vx *= 0.9;
+        e.vy *= 0.9;
+      }
+      // Up from the lift to the top at `ideal`, and back down as long again.
+      const air = s.ideal - s.lift;
+      const u = (s.t - s.lift) / air;
+      const top = s.kind === "jumper" ? 1.9 + (e.pl.a.ath - 70) * 0.012 : s.kind === "dunk" ? 3 + (e.pl.a.ath - 70) * 0.03 : 2.3 + (e.pl.a.ath - 70) * 0.02;
+      e.z = s.kind === "ft" || u <= 0 || u >= 2 ? 0 : top * (1 - (u - 1) * (u - 1));
+      e.dir = Math.atan2(CT.rimY - e.y, CT.rimX - e.x);
+      if (s.rel < 0 && (s.auto ? s.t >= s.ideal : s.plan !== undefined && s.t >= s.plan)) this.release(e);
+      if (s.rel < 0 && s.t >= s.ideal + HOLD_MAX) this.release(e);
+      if (s.rel >= 0 && (u >= 2 || (s.kind === "ft" && s.t >= s.rel + 26))) {
+        e.act = "idle";
+        e.shot = null;
+        e.z = 0;
+      }
+    } else {
+      const legs = this.game ? 0.9 + 0.1 * (this.energy[e.team][e.ri] ?? 1) : 1;
+      const top = topSpeed(e.pl.a, has) * legs * (e.side === 1 && this.mode === "half" ? DEF_SPEED : 1) * (e.stun > 0 ? 0.18 : 1);
+      let tx: number;
+      let ty: number;
+      if (e.mv > 0) {
+        e.mv--;
+        tx = e.mvx;
+        ty = e.mvy;
+      } else if (e.jump > 0) {
+        tx = e.vx * 0.5;
+        ty = e.vy * 0.5;
+      } else if (this.phase === "ft") {
+        tx = 0;
+        ty = 0;
+      } else if (mine && ((e.side === 0 && !this.loose()) || this.steering(e.side))) {
+        tx = this.sx[e.side] * top;
+        ty = this.sy[e.side] * top;
+      } else if (this.mode === "half" && this.phase !== "dead") {
+        // The computer runs him to his spot, easing in so he doesn't jitter on it.
+        const dx = e.tx - e.x;
+        const dy = e.ty - e.y;
+        const d = Math.hypot(dx, dy);
+        const v = d < 0.25 ? 0 : Math.min(top, d * 5.5);
+        tx = d ? (dx / d) * v : 0;
+        ty = d ? (dy / d) * v : 0;
+      } else {
+        tx = 0;
+        ty = 0;
+      }
+      const dx = tx - e.vx;
+      const dy = ty - e.vy;
+      const need = Math.hypot(dx, dy);
+      const rate = (tx === 0 && ty === 0 ? BRAKE : e.mv > 0 ? ACCEL * 2.4 : ACCEL) * (0.85 + (e.pl.a.ath - 70) * 0.006) * DT;
+      if (need <= rate) {
+        e.vx = tx;
+        e.vy = ty;
+      } else {
+        e.vx += (dx / need) * rate;
+        e.vy += (dy / need) * rate;
+      }
+      const sp = Math.hypot(e.vx, e.vy);
+      // Defenders face the ball; a man with the ball squares to the rim when he slows.
+      const h = this.handler();
+      const want =
+        e.side === 1 && this.mode === "half" && h
+          ? Math.atan2(h.y - e.y, h.x - e.x)
+          : sp > 1.2
+            ? Math.atan2(e.vy, e.vx)
+            : has
+              ? Math.atan2(CT.rimY - e.y, CT.rimX - e.x)
+              : this.mode === "half" && h && h !== e
+                ? Math.atan2(h.y - e.y, h.x - e.x)
+                : e.dir;
+      let turn = want - e.dir;
+      while (turn > Math.PI) turn -= Math.PI * 2;
+      while (turn < -Math.PI) turn += Math.PI * 2;
+      e.dir += clamp(turn, -0.22, 0.22);
+    }
+    e.x = clamp(e.x + e.vx * DT, 1, CT.w - 1);
+    e.y = clamp(e.y + e.vy * DT, 1, this.game ? CT.len - 1 : CT.half - 0.5);
+    // Nobody runs through the stanchion or stands inside the backboard.
+    if (e.y < CT.boardY + 0.6 && Math.abs(e.x - CT.rimX) < CT.boardHalf + 0.5 && e.z < 1) e.y = CT.boardY + 0.6;
+  }
+
+  /** Bodies take up room. A set defender stops a dribbler; a set screener stops a defender. */
+  private bodies() {
+    const es = this.ents;
+    for (let i = 0; i < es.length; i++) {
+      for (let j = i + 1; j < es.length; j++) {
+        const a = es[i]!;
+        const b = es[j]!;
+        if (a.z > 1.2 || b.z > 1.2) continue;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        const room = a.side === b.side ? BODY * 0.8 : BODY;
+        if (d >= room || d < 0.001) continue;
+        // Who gives way: the one moving gives more; a shooter going up to the rim gives nothing.
+        const sa = Math.hypot(a.vx, a.vy) + (a.stun > 0 ? -3 : 0) + (a.act === "shoot" ? -6 : 0);
+        const sb = Math.hypot(b.vx, b.vy) + (b.stun > 0 ? -3 : 0) + (b.act === "shoot" ? -6 : 0);
+        const wa = clamp(0.5 + (sa - sb) * 0.07, 0.12, 0.88);
+        const push = room - d;
+        const ux = dx / d;
+        const uy = dy / d;
+        a.x -= ux * push * wa;
+        a.y -= uy * push * wa;
+        b.x += ux * push * (1 - wa);
+        b.y += uy * push * (1 - wa);
+        // Take the speed out of whoever ran into the other.
+        const va = a.vx * ux + a.vy * uy;
+        if (va > 0 && a.act !== "shoot") {
+          a.vx -= ux * va * 0.85;
+          a.vy -= uy * va * 0.85;
+        }
+        const vb = b.vx * ux + b.vy * uy;
+        if (vb < 0 && b.act !== "shoot") {
+          b.vx -= ux * vb * 0.85;
+          b.vy -= uy * vb * 0.85;
+        }
+      }
+    }
+    for (const e of es) {
+      e.x = clamp(e.x, 1, CT.w - 1);
+      e.y = clamp(e.y, 1, this.game ? CT.len - 1 : CT.half - 0.5);
+    }
+  }
+
+  private moveBall() {
+    const b = this.ball;
+    if (b.state === "held") {
+      const h = this.ents[b.holder]!;
+      b.x = h.x;
+      b.y = h.y;
+      b.z = 3.2 + h.z;
+      return;
+    }
+    if (b.state === "shot" && b.fl) {
+      const f = b.fl;
+      f.t++;
+      const u = Math.min(1, f.t / f.T);
+      b.x = f.x0 + (f.x1 - f.x0) * u;
+      b.y = f.y0 + (f.y1 - f.y0) * u;
+      b.z = f.z0 + (f.z1 - f.z0) * u + f.peak * 4 * u * (1 - u);
+      if (f.t >= f.T) this.land(f);
+      return;
+    }
+    if (b.state === "pass") {
+      const to = this.ents[b.to]!;
+      b.pt++;
+      const u = Math.min(1, b.pt / b.pT);
+      b.x = b.px + (to.x - b.px) * u;
+      b.y = b.py + (to.y - b.py) * u;
+      b.z = b.pz + (4.2 - b.pz) * u + 0.9 * 4 * u * (1 - u);
+      if (b.pick >= 0 && u >= b.pickAt) {
+        const thief = this.ents[b.pick]!;
+        const passer = this.ents[to.from] ?? to;
+        b.pick = -1;
+        this.turnover("steal", passer, thief, "pass");
+        return;
+      }
+      if (b.pt >= b.pT) {
+        b.state = "held";
+        b.holder = to.i;
+        to.caught = 0;
+        this.events.push({ k: "catch", n: this.n, e: to.i });
+      }
+      return;
+    }
+    // Through the net, or loose on the floor: gravity and a bounce that dies.
+    b.dead++;
+    b.vz -= G * DT;
+    b.x += b.vx * DT;
+    b.y += b.vy * DT;
+    b.z += b.vz * DT;
+    if (b.z < CT.ballR) {
+      b.z = CT.ballR;
+      if (b.vz < -3) this.events.push({ k: "bounce", n: this.n, v: -b.vz });
+      b.vz = b.vz < -3 ? -b.vz * 0.62 : 0;
+      b.vx *= 0.82;
+      b.vy *= 0.82;
+    }
+    if (b.x < 0.5 || b.x > CT.w - 0.5) b.vx = -b.vx * 0.5;
+    if (b.y < 0.5) b.vy = Math.abs(b.vy) * 0.5;
+    b.x = clamp(b.x, 0.5, CT.w - 0.5);
+    b.y = clamp(b.y, 0.5, CT.len - 0.5);
+    if (this.opts.feed && this.mode === "shoot" && b.dead >= (b.state === "net" ? 34 : 62) && b.fl) this.feed(b.fl.shooter);
+  }
+
+  private land(f: Flight) {
+    const b = this.ball;
+    const e = this.ents[f.shooter]!;
+    b.dead = 0;
+    const foul = this.fouled;
+    this.fouled = null;
+    if (f.kind === "ft") return this.landFt(f, e);
+    if (f.make) {
+      const pts = f.three ? 3 : 2;
+      e.st.fgm++;
+      if (f.three) e.st.tpm++;
+      this.addPts(e, pts);
+      this.dropNet();
+      // The pass that set it up.
+      const passer = e.caught < 115 ? this.ents[e.from] : undefined;
+      if (passer && passer.side === e.side) passer.st.ast++;
+      this.events.push({ k: "make", n: this.n, e: e.i, pts, swish: f.swish, kind: f.kind, grade: this.lastGrade });
+      // And one.
+      if (foul && this.mode === "half") return this.whistle(e, this.ents[foul[1]]!, 1);
+      this.endTrip({ k: "make", pts, e: e.i, by: passer ? passer.i : -1, three: f.three });
+      return;
+    }
+    b.state = "loose";
+    b.vx = f.bx;
+    b.vy = f.by;
+    b.vz = f.air ? -6 : f.bz;
+    if (this.blockBy >= 0) this.events.push({ k: "block", n: this.n, e: e.i, by: this.blockBy });
+    else this.events.push({ k: "miss", n: this.n, e: e.i, air: f.air, kind: f.kind });
+    if (this.mode !== "half") return;
+    if (foul) return this.whistle(e, this.ents[foul[1]]!, foul[2]);
+    // Up for grabs.
+    this.reb = true;
+    this.lastMiss = { e: e.i, three: f.three };
+  }
+  private lastMiss = { e: -1, three: false };
+
+  private addPts(e: Ent, pts: number) {
+    e.st.pts += pts;
+    this.tripPts += pts;
+    if (!this.game) return;
+    this.score[e.team] += pts;
+    const qp = this.qpts[e.team];
+    qp[this.q - 1] = (qp[this.q - 1] ?? 0) + pts;
+    for (const o of this.ents) o.st.pm += o.team === e.team ? pts : -pts;
+  }
+
+  private dropNet() {
+    const b = this.ball;
+    b.state = "net";
+    b.x = CT.rimX;
+    b.y = CT.rimY;
+    b.z = CT.rimH - 0.3;
+    b.vx = 0;
+    b.vy = 0.6;
+    b.vz = -9;
+  }
+
+  /** A foul on `by` against `on`: `shots` free throws (0 = on the floor: free throws only in the bonus). */
+  whistle(on: Ent, by: Ent, shots: number) {
+    if (this.phase === "dead") return;
+    by.st.pf++;
+    this.fouls[by.side]++;
+    const bonus = this.fouls[by.side] >= 5;
+    const n = shots || (bonus ? 2 : 0);
+    this.events.push({ k: "foul", n: this.n, on: on.i, by: by.i, shots: n });
+    this.reb = false;
+    if (!n) {
+      // Side out: set up again with at least 14 on the shot clock.
+      this.lineUp();
+      this.clock = Math.max(this.clock, 14 * HZ);
+      return;
+    }
+    this.phase = "ft";
+    this.ft = { e: on.i, left: n, wait: 70 };
+    // To the line; everyone else along the lane and behind the arc.
+    const o = this.side(on.side);
+    const d = this.side(by.side);
+    const lane: [number, number][] = [[CT.rimX - 9, 9], [CT.rimX + 9, 13], [CT.rimX - 11, 27], [CT.rimX + 11, 27]];
+    const dl: [number, number][] = [[CT.rimX - 9, 6.5], [CT.rimX + 9, 6.5], [CT.rimX + 9, 9.5], [CT.rimX - 9, 13], [CT.rimX, 26]];
+    let k = 0;
+    for (const p of o) {
+      [p.x, p.y] = p === on ? [CT.rimX, CT.ftY + 0.6] : lane[k++ % 4]!;
+      this.settle(p);
+    }
+    // Their bigs take the inside spots.
+    [...d].sort((a, c) => c.pl.ht - a.pl.ht).forEach((p, j) => {
+      [p.x, p.y] = dl[j] ?? dl[4]!;
+      this.settle(p);
+    });
+    const b = this.ball;
+    b.state = "held";
+    b.holder = on.i;
+    b.fl = null;
+    this.ctrl[on.side] = on.i;
+  }
+
+  private landFt(f: Flight, e: Ent) {
+    const ft = this.ft;
+    if (!ft) return;
+    ft.left--;
+    if (f.make) {
+      e.st.ftm++;
+      this.addPts(e, 1);
+      this.dropNet();
+    } else {
+      const b = this.ball;
+      b.state = "loose";
+      b.vx = f.bx * 0.6;
+      b.vy = f.by * 0.6;
+      b.vz = f.bz;
+    }
+    this.events.push({ k: "ft", n: this.n, e: e.i, made: f.make, left: ft.left });
+    if (ft.left > 0) {
+      ft.wait = 75;
+      return;
+    }
+    this.ft = null;
+    if (f.make) {
+      this.phase = "live";
+      this.endTrip({ k: "ft", pts: 0, e: e.i, by: -1, three: false });
+    } else {
+      // The last one missed: live ball.
+      this.phase = "live";
+      this.reb = true;
+      this.lastMiss = { e: e.i, three: false };
+    }
+  }
+
+  /**
+   * The fight for a miss. The ball belongs to the first player who can reach it: being close, being tall and
+   * being in the air at the right moment all raise how high he can take it. Ties go to the better rebounder, and
+   * the defense starts inside.
+   */
+  private rebound() {
+    const b = this.ball;
+    if (b.state !== "loose") return;
+    let best: Ent | null = null;
+    let top = -1e9;
+    let ready = false;
+    for (const e of this.ents) {
+      if (e.stun > 0 || e.act === "shoot") continue;
+      const d = Math.hypot(e.x - b.x, e.y - b.y);
+      if (d > 7) continue;
+      const rate = e.side === 0 ? e.pl.a.orb : e.pl.a.drb;
+      const reach = (e.pl.ht / 12) * 1.3 + e.z + (rate - 70) * 0.012;
+      // The fight starts when the first hand can get there; everyone around the ball is in it.
+      if (d <= 2.7 && b.z <= reach) ready = true;
+      const sc = rate * 0.45 + (e.side === 1 ? 14 : 0) + (e.z > 0.5 ? 12 : 0) + (reach - b.z) * 1 - d * 2 + this.rng.next() * 60;
+      if (sc > top) {
+        top = sc;
+        best = e;
+      }
+    }
+    if (!ready) best = null;
+    // Nobody got a hand on it: it goes to the defense.
+    if (!best && b.dead > 190) best = this.side(1).reduce((a, c) => (Math.hypot(c.x - b.x, c.y - b.y) < Math.hypot(a.x - b.x, a.y - b.y) ? c : a));
+    if (!best) return;
+    this.reb = false;
+    b.state = "held";
+    b.holder = best.i;
+    b.fl = null;
+    const off = best.side === 0;
+    if (off) best.st.orb++;
+    else best.st.drb++;
+    this.events.push({ k: "reb", n: this.n, e: best.i, off });
+    if (off) {
+      // Second chance: 14 on the clock and play on.
+      this.clock = 14 * HZ;
+      this.ctrl[0] = best.i;
+      best.caught = 999;
+      this.play = "motion";
+      this.playT = 60;
+      for (const e of this.ents) e.slot = -1;
+    } else this.endTrip({ k: this.blockBy >= 0 ? "block" : "miss", pts: 0, e: this.lastMiss.e, by: this.blockBy, three: this.lastMiss.three });
+  }
+
+  /** Shootaround: the ball is thrown back out to the shooter. */
+  private feed(to: number) {
+    const b = this.ball;
+    b.state = "pass";
+    b.to = to;
+    b.pt = 0;
+    b.px = b.x;
+    b.py = b.y;
+    b.pz = Math.max(b.z, 2.5);
+    b.pick = -1;
+    const t = this.ents[to]!;
+    b.pT = Math.round(clamp(Math.hypot(t.x - b.x, t.y - b.y) * 1.5, 14, 40));
+    b.fl = null;
+    this.events.push({ k: "feed", n: this.n, e: to });
+  }
+
+  /** Play the same inputs again from the start. The result is identical, step for step. */
+  static replay(opts: SimOptions, inputs: readonly Input[], steps: number): HoopSim {
+    const sim = new HoopSim(opts);
+    let k = 0;
+    for (let n = 0; n < steps; n++) {
+      while (k < inputs.length && inputs[k]![0] === n) sim.apply(inputs[k++]!);
+      sim.step();
+    }
+    return sim;
+  }
+
+  /** A short fingerprint of where everything is, for checking two runs match. */
+  print(): string {
+    const r = (v: number) => Math.round(v * 1000);
+    return [this.n, this.pts[0], this.trips, this.score[0], this.score[1], this.q, ...this.ents.flatMap((e) => [r(e.x), r(e.y), r(e.z), e.st.fgm, e.st.fga]), r(this.ball.x), r(this.ball.y), r(this.ball.z), this.ball.state].join(",");
+  }
+}

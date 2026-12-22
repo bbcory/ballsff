@@ -95,6 +95,14 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
     label(c, lob ? "Lob" : "Bullet", clampN(ax, 30, w - 30), ay - ppy * 2.2 - 10, 11);
   }
 
+  // The catch prompt, right where the ball is coming down.
+  const up = sim.ball.air;
+  if (up && !onD) {
+    const left = up.dur - up.t;
+    const [tx, ty, tp, ok] = st.project(up.x1, up.y1, 0);
+    if (ok) label(c, left <= 0.5 ? "TAP!" : "CATCH: tap when the ring closes", clampN(tx, 90, w - 90), ty - tp * 2.6 - 14, left <= 0.5 ? 18 : 11, left <= 0.5 ? "rgba(20,120,60,0.92)" : "rgba(8,14,10,0.7)");
+  }
+
   // Effects: streaks behind a sprinter, turf, sparks, confetti, catch rings, camera flashes.
   const fx = o.fx;
   if (fx) {

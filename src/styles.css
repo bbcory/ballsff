@@ -3293,3 +3293,172 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .rb-banner { animation: rb-banner .34s cubic-bezier(.2, .9, .2, 1) both; }
 @keyframes rb-banner { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { .rb-banner { animation: none; } }
+
+/* ---------------------------------------------------------------- Rebuild NBA
+   "The arena floor at night": arcs, circles and lane ticks where football uses slants and hash marks.
+   Lives inside .rebuild (team color variables come from there). Semantic tokens only. */
+.nb { --nb-line: color-mix(in oklch, var(--foreground) 16%, transparent); }
+.nb-sec { margin-top: 1.4rem; }
+.nb-sec:first-child { margin-top: 0; }
+.nb-sec-h { display: flex; align-items: center; gap: .55rem; margin-bottom: .6rem; min-height: 1.5rem; }
+.nb-sec-h h2 { font-family: var(--font-display); font-size: 1.2rem; line-height: 1; letter-spacing: .03em; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Section marker: a baseline tick with the half circle at the top of the key. */
+.nb-mark { flex: none; position: relative; width: .95rem; height: 1.05rem; border-left: 3px solid var(--tm-ink); }
+.nb-mark::after { content: ""; position: absolute; left: 0; top: 50%; width: .6rem; height: .9rem; transform: translateY(-50%); border: 2px solid var(--tm2); border-left: 0; border-radius: 0 .9rem .9rem 0; opacity: .85; }
+/* Divider: the lane's tick marks along a baseline. */
+.nb-lane { flex: 1; height: .5rem; min-width: .25rem; opacity: .6; border-bottom: 1px solid var(--nb-line);
+  background: repeating-linear-gradient(90deg, var(--nb-line) 0 2px, transparent 2px .8rem); }
+.nb-list > * + * { border-top: 1px solid color-mix(in oklch, var(--border) 70%, transparent); }
+/* Header: center court, with a faint run of hardwood. */
+.nb-hq { position: relative; margin: -0.75rem -0.75rem 0; padding: .9rem .75rem .85rem; overflow: hidden; background: var(--surface); border-bottom: 1px solid var(--border); isolation: isolate; }
+.nb-hq-wood { position: absolute; inset: 0; z-index: -3; opacity: .55; background: repeating-linear-gradient(90deg, transparent 0 1.9rem, color-mix(in oklch, var(--foreground) 6%, transparent) 1.9rem calc(1.9rem + 1px)); }
+.nb-hq-circle { position: absolute; z-index: -1; right: -3.4rem; top: 50%; width: 11rem; height: 11rem; transform: translateY(-50%); border-radius: 50%; border: 2px solid var(--tm-ink); opacity: .6;
+  box-shadow: inset 0 0 0 2.5rem color-mix(in oklch, var(--tm) 34%, transparent); }
+.nb-hq-circle::after { content: ""; position: absolute; inset: 2.5rem; border-radius: 50%; border: 2px solid var(--tm2); opacity: .7; }
+.nb-hq-line { position: absolute; z-index: -2; right: 2.1rem; top: 0; bottom: 0; width: 2px; background: var(--tm-ink); opacity: .35; }
+.nb-word { font-family: var(--font-display); line-height: .85; letter-spacing: .01em; }
+.nb-num { font-family: var(--font-display); line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+/* Tabs */
+.nb-tabs { display: flex; gap: 1.1rem; overflow-x: auto; margin: 0 -0.75rem; padding: 0 .75rem; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.nb-tabs::-webkit-scrollbar { display: none; }
+.nb-tab { flex: none; position: relative; height: 2.6rem; font-family: var(--font-display); font-size: 1.05rem; letter-spacing: .04em; color: var(--muted-foreground); white-space: nowrap; }
+.nb-tab[aria-selected="true"] { color: var(--foreground); }
+.nb-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--tm-ink); }
+/* Main action: the three-point arc runs through its left edge. */
+.nb-cta { position: relative; display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 3.25rem; padding: .5rem 1rem; overflow: hidden; border-radius: .5rem;
+  font-family: var(--font-display); font-size: 1.35rem; letter-spacing: .04em; line-height: 1; color: var(--tm-on); background: var(--tm); box-shadow: inset 0 -3px 0 var(--tm2); }
+.nb-cta::before { content: ""; position: absolute; left: -2.2rem; top: 50%; width: 4.4rem; height: 4.4rem; transform: translateY(-50%); border-radius: 50%; border: 2px solid var(--tm-on); opacity: .28; }
+.nb-cta:disabled { opacity: .5; }
+.nb-cta:active:not(:disabled) { filter: brightness(.92); }
+/* Position chip: rounded, where football's is a squared tab. */
+.nb-pos { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.1rem; height: 1.35rem; padding-top: .08em; border-radius: .7rem;
+  font-family: var(--font-display); font-size: .86rem; line-height: 1; background: var(--surface-2); color: var(--muted-foreground); box-shadow: inset 0 0 0 1px var(--border); }
+.nb-pos[data-tone="hurt"] { color: var(--destructive); box-shadow: inset 0 0 0 1px var(--destructive); }
+.nb-pos[data-tone="team"] { color: var(--foreground); box-shadow: inset 0 0 0 1px var(--tm-ink); }
+.nb-pos[data-tone="gold"] { color: var(--foreground); box-shadow: inset 0 0 0 1px var(--primary); }
+/* Shot-clock numerals for countdowns. */
+.nb-clock { display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem; height: 2.1rem; padding: .08em .35rem 0; border-radius: .3rem;
+  font-family: var(--font-display); font-size: 1.65rem; line-height: 1; font-variant-numeric: tabular-nums; color: var(--destructive);
+  background: color-mix(in oklch, var(--destructive) 9%, var(--surface)); border: 1px solid color-mix(in oklch, var(--destructive) 45%, transparent); }
+.nb-clock[data-calm="true"] { color: var(--foreground); background: var(--surface-2); border-color: var(--border); }
+/* Court drawings take their line color from here. */
+.nb-court { color: color-mix(in oklch, var(--foreground) 26%, transparent); }
+.nb-spot { fill: var(--surface); stroke: var(--tm-ink); stroke-width: 1.5; }
+/* A team's round badge (center-court logo). */
+.nb-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; font-family: var(--font-display); line-height: 1; padding-top: .08em; }
+/* The 48-minute bar. */
+.nb-min { display: grid; grid-template-columns: repeat(24, 1fr); gap: 1px; height: .55rem; }
+.nb-min i { background: color-mix(in oklch, var(--foreground) 9%, transparent); }
+.nb-min i[data-on="1"] { background: var(--tm-ink); }
+.nb-min i:nth-child(6n + 1):not(:first-child) { margin-left: 2px; }
+/* Play list pulse for a made shot in the live game. */
+@keyframes nb-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.nb-pop { animation: nb-pop .28s cubic-bezier(.2, .9, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .nb-pop { animation: none; } }
+/* ---------------------------------------------------------------- Rebuild MLB
+   "The scoreboard in center field": numbers hung in slots, chalk lines, bases and count lamps where
+   football uses slants and basketball uses arcs. The infield arc is the only curve.
+   Lives inside .rebuild (team color variables come from there). Semantic tokens only. */
+.mb { --mb-chalk: color-mix(in oklch, var(--foreground) 30%, transparent); }
+.mb-sec { margin-top: 1.5rem; }
+.mb-sec:first-child { margin-top: 0; }
+.mb-sec-h { display: flex; align-items: center; gap: .6rem; min-height: 1.9rem; margin-bottom: .55rem; border-bottom: 2px solid var(--mb-chalk); }
+.mb-sec-h h2 { flex: 1; min-width: 0; font-family: var(--font-display); font-size: 1.2rem; line-height: 1; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-top: .1em; }
+/* Section marker: a base. */
+.mb-base { flex: none; width: .68rem; height: .68rem; margin: 0 .12rem; background: var(--tm-ink); transform: rotate(45deg); box-shadow: inset 0 0 0 2px var(--tm2); }
+.mb-list > * + * { border-top: 1px solid color-mix(in oklch, var(--border) 70%, transparent); }
+.mb-num { font-family: var(--font-display); line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+/* A number hung on the board: every digit in its own slot. */
+.mb-slots { display: inline-flex; gap: 2px; font-family: var(--font-display); font-size: var(--slot, 2rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.mb-slots b { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: .72em; height: 1.18em; padding: .1em .08em 0; font-weight: inherit; background: var(--background); box-shadow: inset 0 0 0 1px var(--border); }
+.mb-slots b::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: color-mix(in oklch, var(--foreground) 10%, transparent); }
+.mb-slots i { align-self: center; padding: 0 .06em; font-style: normal; color: var(--muted-foreground); }
+/* Header: the board itself. */
+.mb-board { position: relative; margin: -0.75rem -0.75rem 0; background: var(--surface); border-bottom: 3px solid var(--tm-ink); }
+.mb-board-team { display: flex; align-items: center; justify-content: center; padding: .1em .55rem 0; min-width: 4.6rem; font-family: var(--font-display); font-size: 2.1rem; line-height: 1; background: var(--tm); color: var(--tm-on); box-shadow: inset -4px 0 0 var(--tm2); }
+.mb-tile { display: inline-flex; align-items: center; justify-content: center; flex: 1; min-width: 0; height: 1.35rem; padding-top: .1em; font-family: var(--font-display); font-size: .85rem; line-height: 1; background: var(--background); color: var(--muted-foreground); box-shadow: inset 0 0 0 1px var(--border); }
+.mb-tile[data-r="W"] { color: var(--success); }
+.mb-tile[data-r="L"] { color: var(--destructive); }
+/* A frame with a batter's-box corner. */
+.mb-box { position: relative; border: 1px solid var(--border); background: var(--surface); }
+.mb-box::before, .mb-box::after { content: ""; position: absolute; width: .8rem; height: .8rem; pointer-events: none; border: 2px solid var(--mb-chalk); }
+.mb-box::before { left: -1px; top: -1px; border-right: 0; border-bottom: 0; }
+.mb-box::after { right: -1px; bottom: -1px; border-left: 0; border-top: 0; }
+/* Tabs: a chalk line with the chosen tab on a base path. */
+.mb-tabs { display: flex; gap: 1.15rem; overflow-x: auto; margin: 0 -0.75rem 1rem; padding: 0 .75rem; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.mb-tabs::-webkit-scrollbar { display: none; }
+.mb-tab { flex: none; position: relative; height: 2.75rem; font-family: var(--font-display); font-size: 1.05rem; letter-spacing: .04em; color: var(--muted-foreground); white-space: nowrap; }
+.mb-tab[aria-selected="true"] { color: var(--foreground); }
+.mb-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--tm-ink); }
+/* The main action. */
+.mb-cta { position: relative; display: flex; align-items: center; justify-content: center; gap: .55rem; width: 100%; min-height: 3.3rem; padding: .5rem 1.4rem; font-family: var(--font-display); font-size: 1.3rem; line-height: 1; letter-spacing: .04em; color: var(--primary-foreground); background: var(--primary); }
+.mb-cta::after { content: ""; position: absolute; inset: 4px; border: 1px solid currentColor; opacity: .28; pointer-events: none; }
+.mb-cta:disabled { opacity: .5; }
+.mb-cta:active:not(:disabled) { filter: brightness(.92); }
+/* Position tab. */
+.mb-pos { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.1rem; height: 1.4rem; padding-top: .08em; font-family: var(--font-display); font-size: .86rem; line-height: 1; color: var(--muted-foreground); background: var(--background); box-shadow: inset 0 0 0 1px var(--border); }
+.mb-pos[data-tone="hurt"] { color: var(--destructive); box-shadow: inset 0 0 0 1px var(--destructive); }
+.mb-pos[data-tone="team"] { color: var(--foreground); box-shadow: inset 0 0 0 1px var(--tm-ink); }
+.mb-pos[data-tone="gold"] { color: var(--foreground); box-shadow: inset 0 0 0 1px var(--primary); }
+/* Rating plates: square, no cut corner. */
+.mb-plate { display: inline-flex; align-items: center; justify-content: center; flex: none; padding-top: .08em; font-family: var(--font-display); line-height: 1; font-variant-numeric: tabular-nums; }
+.mb-plate[data-tier="elite"] { background: var(--primary); color: var(--primary-foreground); }
+.mb-plate[data-tier="star"] { background: var(--foreground); color: var(--background); }
+.mb-plate[data-tier="reg"] { background: var(--surface-2); color: var(--foreground); box-shadow: inset 0 0 0 1px var(--border); }
+.mb-plate[data-tier="low"] { background: transparent; color: var(--muted-foreground); box-shadow: inset 0 0 0 1px var(--border); }
+/* Count lamps. */
+.mb-lamp { display: inline-block; flex: none; width: .6rem; height: .6rem; border-radius: 50%; background: var(--background); box-shadow: inset 0 0 0 1px var(--border); }
+.mb-lamp[data-on="1"] { background: var(--lamp, var(--success)); box-shadow: none; }
+.mb-lamp[data-on="now"] { background: var(--primary); box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 28%, transparent); }
+/* Line score. */
+.mb-line { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.mb-line th { font-size: .66rem; font-weight: 600; color: var(--muted-foreground); padding: 0 0 .2rem; text-align: center; }
+.mb-line td { height: 1.9rem; text-align: center; font-family: var(--font-display); font-size: 1.05rem; line-height: 1; padding-top: .1em; border: 1px solid var(--border); background: var(--background); }
+.mb-line td[data-t] { font-size: 1.05rem; text-align: left; padding-left: .45rem; }
+.mb-line td[data-k="r"] { font-size: 1.35rem; background: var(--surface-2); }
+.mb-line td[data-live="1"] { box-shadow: inset 0 0 0 2px var(--primary); }
+/* The field. */
+.mb-field { position: relative; width: 100%; aspect-ratio: 1 / .92; }
+.mb-field svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mb-grass { fill: color-mix(in oklch, var(--success) 10%, var(--background)); }
+.mb-dirt { fill: color-mix(in oklch, var(--warning) 13%, var(--background)); }
+.mb-chalk { fill: none; stroke: var(--mb-chalk); }
+.mb-bag { fill: var(--foreground); }
+.mb-spot { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; width: 5.4rem; text-align: center; }
+.mb-spot-n { max-width: 100%; padding: 1px .3rem 0; font-size: .7rem; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: color-mix(in oklch, var(--background) 82%, transparent); }
+/* Bases in a live game. */
+.mb-bases { position: relative; width: 3.6rem; height: 2.7rem; flex: none; }
+.mb-bases i { position: absolute; width: 1.05rem; height: 1.05rem; transform: rotate(45deg); background: var(--background); box-shadow: inset 0 0 0 2px var(--mb-chalk); }
+.mb-bases i[data-on="1"] { background: var(--primary); box-shadow: none; }
+.mb-pop { animation: mb-pop .26s cubic-bezier(.2, .9, .2, 1) both; }
+@keyframes mb-pop { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mb-pop { animation: none; } }
+
+/* ---------------------------------------------------------------- Rebuild, the app
+   Its front page, walkthrough and bar. One loud thing: the wordmark, where every letter is two
+   courses and the top one gets set down on the bottom one. Semantic tokens and team colors only. */
+.ra-word { display: flex; width: 100%; font-family: var(--font-display); font-size: min(26.5vw, 9.6rem); line-height: .8; letter-spacing: -.015em; justify-content: space-between; user-select: none; }
+.ra-letter { position: relative; display: inline-block; padding-top: .1em; }
+.ra-low, .ra-top { display: block; }
+.ra-low { color: var(--foreground); clip-path: inset(56% -5% -10% -5%); }
+.ra-top { position: absolute; inset: .1em 0 0; color: var(--tm-ink); clip-path: inset(-20% -5% 47.5% -5%); }
+.ra-word-build .ra-top { animation: ra-set .5s cubic-bezier(.5, 0, .3, 1.25) both; animation-delay: calc(var(--i) * 85ms + 180ms); }
+@keyframes ra-set { from { transform: translateY(-1.1em); opacity: 0; } 35% { opacity: 1; } to { transform: none; opacity: 1; } }
+.ra-mini { display: flex; height: 2.5rem; width: 2.5rem; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 2.1rem; line-height: .8; }
+.ra-tile { position: relative; overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
+.ra-tile:active { background: var(--surface-2); }
+.ra-surface { position: absolute; inset: 0 0 0 auto; height: 100%; width: 100%; color: color-mix(in oklch, var(--tm-ink) 38%, transparent); -webkit-mask-image: radial-gradient(120% 130% at 100% 0%, black 38%, transparent 74%); mask-image: radial-gradient(120% 130% at 100% 0%, black 38%, transparent 74%); }
+.ra-now { position: relative; display: flex; min-height: 14rem; width: 100%; flex-direction: column; overflow: hidden; padding: 1rem; text-align: left; background: var(--tm); color: var(--tm-on); border-bottom: 6px solid var(--tm2); }
+.ra-now:active { filter: brightness(1.08); }
+.ra-now-surface { position: absolute; inset: 0; height: 100%; width: 100%; opacity: .22; }
+.ra-now-go { display: flex; align-items: center; justify-content: space-between; margin-top: 1rem; border-top: 1px solid color-mix(in oklch, var(--tm-on) 35%, transparent); padding-top: .7rem; font-size: 1rem; font-weight: 700; }
+.ra-cta { display: flex; min-height: 3.5rem; width: 100%; align-items: center; justify-content: center; background: var(--tm); color: var(--tm-on); font-family: var(--font-display); font-size: 1.6rem; line-height: 1; border-bottom: 4px solid var(--tm2); }
+.ra-spot { position: absolute; display: flex; height: 3rem; align-items: center; justify-content: center; border: 2px solid var(--tm-ink); background: var(--background); color: var(--tm-ink); font-size: .8rem; font-weight: 700; transition: left .22s ease; }
+@media (min-width: 40rem) { .ra-word { max-width: 32rem; } }
+@media (prefers-reduced-motion: reduce) { .ra-word-build .ra-top { animation: none; } .ra-spot { transition: none; } }
+
+
+/* ---------------------------------------------------------------- Rebuild NBA · Gameday (playable basketball) */
+@keyframes nbp-pop { 0% { transform: translateY(8px) scale(.5); opacity: 0; } 18% { transform: translateY(0) scale(1.12); opacity: 1; } 30% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
+.nbp-pop { animation: nbp-pop 1.5s cubic-bezier(.2, .9, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .nbp-pop { animation: none; } }

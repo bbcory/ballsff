@@ -1,0 +1,390 @@
+/**
+ * Rebuild NBA · Gameday — the computer's basketball. Pure, and part of the game step: it only reads the floor and
+ * the game's own seeded dice, so a replay makes the same decisions.
+ *
+ * Three jobs: where the four players without the ball stand and cut (offenseSpots), what a computer ball handler
+ * does (cpuOffense), and team defense (defend). A person's own player is never moved from here, and the computer
+ * shoots with no timing bonus or penalty, so hands-off is exactly the rating.
+ */
+import { clamp, CT, rimDist } from "./court";
+import { HZ, PLAYS, type Ent, type HoopSim, type PlayId } from "./sim";
+
+/** Spots on the floor: 0 top, 1 right wing, 2 left wing, 3 right corner, 4 left corner. */
+export const SLOTS: [number, number][] = [
+  [25, 31],
+  [43, 21.5],
+  [7, 21.5],
+  [47, 6.5],
+  [3, 6.5],
+];
+const DUNKER: [number, number][] = [
+  [31.5, 7.5],
+  [18.5, 7.5],
+];
+
+/** Where a trip starts: point guard up top with the ball, wings, a corner, the big by the rim. */
+export function startSpots(): [number, number][] {
+  return [[25, 35], SLOTS[1]!, SLOTS[2]!, SLOTS[4]!, DUNKER[0]!];
+}
+
+const dist = (a: Ent, x: number, y: number) => Math.hypot(a.x - x, a.y - y);
+
+/** The four without the ball: spacing by default, and the play that is on. */
+export function offenseSpots(sim: HoopSim, side: 0 | 1) {
+  const h = sim.handler();
+  if (!h || h.side !== side) return;
+  const mates = sim.side(side).filter((e) => e !== h);
+  if (!mates.length) return;
+  const big = mates.reduce((a, b) => (b.pl.ht + b.pl.a.ins * 0.05 > a.pl.ht + a.pl.a.ins * 0.05 ? b : a));
+  const rest = mates.filter((e) => e !== big);
+  const right = h.x >= CT.rimX;
+  const play: PlayId = sim.play;
+  const taken = new Set<number>();
+  // Perimeter spots, skipping whichever one the ball handler is standing in.
+  let near = 0;
+  for (let k = 1; k < SLOTS.length; k++) if (dist(h, SLOTS[k]![0], SLOTS[k]![1]) < dist(h, SLOTS[near]![0], SLOTS[near]![1])) near = k;
+  let open = [0, 1, 2, 3, 4].filter((k) => k !== near || dist(h, SLOTS[k]![0], SLOTS[k]![1]) > 11);
+  if (play === "iso") open = right ? [2, 4, 0] : [1, 3, 0];
+  const fill = (e: Ent) => {
+    // Keep the spot he has if it is still free; otherwise the nearest free one.
+    let pick = open.includes(e.slot) && !taken.has(e.slot) ? e.slot : -1;
+    if (pick < 0) {
+      let best = 1e9;
+      for (const k of open) {
+        if (taken.has(k)) continue;
+        const d = dist(e, SLOTS[k]![0], SLOTS[k]![1]);
+        if (d < best) {
+          best = d;
+          pick = k;
+        }
+      }
+    }
+    if (pick < 0) pick = open[0] ?? 0;
+    taken.add(pick);
+    e.slot = pick;
+    e.tx = SLOTS[pick]![0];
+    e.ty = SLOTS[pick]![1];
+    if (play === "iso" && pick === 0) e.tx = right ? 14 : 36;
+  };
+
+  // The big: by the rim away from the ball, unless the play gives him a job.
+  const away = DUNKER[right ? 1 : 0]!;
+  big.tx = away[0];
+  big.ty = away[1];
+  if (play === "pnr") {
+    const d = sim.ents[h.man];
+    if (sim.screen < 0) {
+      // Set the screen on the ball handler's man, on the side toward the middle of the floor.
+      const sx = d ? d.x + (h.x < CT.rimX ? 2.3 : -2.3) : h.x;
+      const sy = d ? d.y + 0.4 : h.y - 3;
+      big.tx = sx;
+      big.ty = sy;
+      if (dist(big, sx, sy) < 1.6) sim.screen = sim.n;
+    } else if (sim.n - sim.screen < 50 && dist(h, big.x, big.y) < 8 && h.y > big.y - 2.5) {
+      big.tx = big.x;
+      big.ty = big.y;
+    } else {
+      // Roll.
+      big.tx = CT.rimX + (big.x < CT.rimX ? -2.5 : 2.5);
+      big.ty = 8.5;
+    }
+  } else if (play === "post") {
+    big.tx = right ? 32.5 : 17.5;
+    big.ty = 10.5;
+  }
+
+  if (play === "shooter" && rest.length >= 2) {
+    // The best shooter starts in the corner and comes up off a screen to the wing.
+    const shooter = rest.reduce((a, b) => (b.pl.a.tp > a.pl.a.tp ? b : a));
+    const others = rest.filter((e) => e !== shooter);
+    const screener = others.reduce((a, b) => (b.pl.ht > a.pl.ht ? b : a));
+    const s = right ? -1 : 1;
+    const cx = CT.rimX + s * 22;
+    if (sim.playT < 45) {
+      shooter.tx = cx;
+      shooter.ty = 6.5;
+      screener.tx = CT.rimX + s * 15;
+      screener.ty = 15;
+    } else {
+      shooter.tx = CT.rimX + s * 17;
+      shooter.ty = 24.5;
+      screener.tx = CT.rimX + s * 15;
+      screener.ty = sim.playT < 150 ? 15 : 7.5;
+    }
+    shooter.slot = screener.slot = -1;
+    open = open.filter((k) => (s > 0 ? k !== 1 && k !== 3 : k !== 2 && k !== 4));
+    for (const e of others) if (e !== screener) fill(e);
+    return;
+  }
+  for (const e of rest) fill(e);
+}
+
+/** What a shot by `e` standing still would be worth in points, if he had the ball. */
+function worth(sim: HoopSim, e: Ent): number {
+  const r = sim.readAt(e, Math.min(sim.openness(e), sim.openSoon(e) + 0.25), 0, 0);
+  return r.base * (r.three ? 3 : 2);
+}
+
+/** A computer ball handler: shoot a good look, find a better one, or go get one. */
+export function cpuOffense(sim: HoopSim, side: 0 | 1) {
+  const b = sim.ball;
+  if (b.state !== "held") return;
+  const h = sim.ents[b.holder]!;
+  if (h.side !== side || h.act !== "idle") return;
+  sim.ctrl[side] = h.i;
+  const rng = sim.rng;
+  // Call something at the top of the trip.
+  if (sim.playT === 20 && sim.called !== sim.trips) {
+    sim.called = sim.trips;
+    const roll = rng.next();
+    sim.setPlay(PLAYS[roll < 0.32 ? 0 : roll < 0.62 ? 1 : roll < 0.76 ? 2 : roll < 0.86 ? 3 : 4]!);
+  }
+  const left = sim.clock / HZ;
+  const d = sim.ents[h.man];
+  const rim = rimDist(h.x, h.y);
+  // Steer: at the rim, around his man on the side with more room.
+  const ux = (CT.rimX - h.x) / (rim || 1);
+  const uy = (CT.rimY - h.y) / (rim || 1);
+  let side2 = h.slot === -2 ? -1 : 1;
+  if (d && sim.n % 40 === 0) {
+    // Go away from the defender's body, and toward the screen when one is set.
+    const cross = (d.x - h.x) * uy - (d.y - h.y) * ux;
+    side2 = cross > 0 ? 1 : -1;
+    h.slot = side2 < 0 ? -2 : -3;
+  }
+  const blocked = d ? Math.hypot(d.x - h.x, d.y - h.y) < 4.2 && (d.x - h.x) * ux + (d.y - h.y) * uy > 0 : false;
+  const bend = blocked ? 0.95 : 0.15;
+  const cs = Math.cos(bend * side2);
+  const sn = Math.sin(bend * side2);
+  // Attack in bursts (more for slashers, always when his man is beaten or the clock is low); otherwise hold and look.
+  const beaten = !!d && (d.stun > 3 || rimDist(d.x, d.y) > rim + 0.3);
+  if (sim.n % 45 === 0) sim.drive = rng.next() < 0.14 + (h.pl.td.rim - 50) * 0.004 + (h.pl.a.ath - 70) * 0.003 + (h.pl.td.us - 50) * 0.004 ? sim.n + 90 : 0;
+  const settle = sim.playT < 55 && sim.play !== "motion";
+  // Bringing it up, or out on the break with nobody back: just go.
+  const far = rim > 33;
+  const go = far || (!settle && ((beaten && rim < 26) || left < 5 || sim.n < sim.drive || rim < 9));
+  if (far && !blocked) {
+    h.tx = h.x + ux * 10;
+    h.ty = h.y + uy * 10;
+    if (sim.n % 5 !== 0 || left > 2) return;
+  }
+  h.tx = go ? h.x + (ux * cs - uy * sn) * 8 : h.x;
+  h.ty = go ? h.y + (ux * sn + uy * cs) * 8 : h.y;
+
+  if (sim.n % 5 !== 0) return;
+  // The ball just gets away sometimes (a travel, a pass into the seats): the engine's share of turnovers that
+  // nobody steals, more for a loose handle. Only the computer does this; a person's mistakes are his own.
+  if (rng.next() < 0.00042 * (1 + (72 - h.pl.a.hnd) * 0.025)) return sim.turnover("clock", null, null);
+  const now = sim.peek(h);
+  const open = now.spot === 0 ? sim.openness(h) : Math.min(sim.openness(h), sim.openSoon(h) + 0.12);
+  // A jumper is judged by how open he will be when it leaves his hand, not when he starts it.
+  const read = now.spot === 0 ? now : sim.readAt(h, open, Math.hypot(h.vx, h.vy), 0);
+  const ev = read.base * (read.three ? 3 : 2);
+  // What the rest of the trip is worth if he keeps the ball moving: about a point early, less as the clock runs.
+  // His share of the offense: a star takes looks a role player passes up, and the ball finds him.
+  const use = (h.pl.td.us - 50) * 0.0045;
+  // Early in a trip a team runs its stuff before settling for a jumper.
+  const cont = clamp(0.5 + (left - 2) * 0.04, 0.5, 1.2) - use + (sim.playT < 200 && now.spot !== 0 ? 0.14 : 0);
+  const shoot = () => {
+    const sigma = sim.opts.thumb?.[side] ?? null;
+    sim.gather(h, sigma === null);
+    if (sigma !== null && h.shot) h.shot.plan = Math.max(2, h.shot.ideal + Math.round(rng.normal() * sigma));
+  };
+  if (left < 1.6) return shoot();
+  if (read.spot === 0 && rim < 4.9) {
+    if (open > -0.8 || left < 5 || rng.next() < 0.25) return shoot();
+  } else if (read.three) {
+    if (ev >= cont + 0.1 - (h.pl.td.t3 - 50) * 0.004 && open >= -0.5) return shoot();
+  } else if (ev >= cont - 0.12 - (h.pl.a.mid - 75) * 0.006 - (rim < 10 ? 0.06 : 0) && open >= -0.45 && rng.next() < 0.3) return shoot();
+  // Look for a better shot than his own.
+  let best: Ent | null = null;
+  let top = Math.max(ev + 0.12, cont - 0.05);
+  for (const m of sim.side(side)) {
+    if (m === h) continue;
+    const risk = sim.passRisk(h, m).p;
+    if (risk > 0.22) continue;
+    // A pass into the paint is the hardest one to complete and the first one a defense takes away.
+    const w = worth(sim, m) * (rimDist(m.x, m.y) < 8 ? 0.9 : 1) - risk * 1.2 + (m.pl.td.us - 50) * 0.006;
+    if (w > top) {
+      top = w;
+      best = m;
+    }
+  }
+  if (best && sim.playT > 50 && h.caught > 45 && sim.n % 20 === 0 && rng.next() < 0.45) return sim.throwBall(h, best.i);
+  // Nothing there: put a move on his man now and then.
+  if (d && blocked && h.cd === 0 && sim.playT > 40 && rng.next() < 0.16) {
+    const lx = -uy * side2;
+    const ly = ux * side2;
+    sim.doMove(h, lx * 0.8 + ux * 0.5, ly * 0.8 + uy * 0.5);
+  }
+}
+
+/** Team defense: stay between your man and the rim, sag toward the ball, help on a drive, contest, reach. */
+export function defend(sim: HoopSim, side: 0 | 1) {
+  const h = sim.handler();
+  if (!h) return;
+  const ds = sim.side(side);
+  const on = sim.ents[h.man];
+  const hr = rimDist(h.x, h.y);
+  const beaten = !!on && (on.stun > 4 || rimDist(on.x, on.y) > hr + 0.4) && hr < 22;
+  // The helper: whoever is nearest the rim (bigger and smarter counts) when the ball gets by its man.
+  let helper: Ent | null = null;
+  if (beaten) {
+    let best = 1e9;
+    for (const d of ds) {
+      if (d === on || d.stun > 0) continue;
+      const r = rimDist(d.x, d.y);
+      const sc = r - d.pl.a.idf * 0.03 - d.pl.a.iq * 0.02;
+      if (r < 16 && sc < best) {
+        best = sc;
+        helper = d;
+      }
+    }
+  }
+  const shooter = sim.ents.find((e) => e.side !== side && e.shot && e.shot.rel < 0) ?? null;
+  const cover = sim.cover;
+  const press = cover === "press";
+  // Switching: when a teammate comes to screen the ball, the two defenders trade men.
+  if (cover === "switch" && on && sim.n % 10 === 0) {
+    for (const o of sim.side(side === 0 ? 1 : 0)) {
+      if (o === h || Math.hypot(o.x - h.x, o.y - h.y) > 3.6) continue;
+      const other = sim.ents[o.man];
+      if (other && other !== on) {
+        [o.man, h.man] = [on.i, other.i];
+        on.man = o.i;
+        other.man = h.i;
+        break;
+      }
+    }
+  }
+  // Doubling: the next nearest defender goes at the ball too.
+  let doubler: Ent | null = null;
+  if (cover === "double" && hr < 32) {
+    let best = 1e9;
+    for (const d of ds) {
+      const dd = Math.hypot(d.x - h.x, d.y - h.y);
+      if (d.man !== h.i && dd < best) {
+        best = dd;
+        doubler = d;
+      }
+    }
+  }
+  // Zone: two up top, three along the back, everyone leaning toward the ball; the nearest one takes the ball.
+  const ZONE: [number, number][] = [[17, 21], [33, 21], [9, 9.5], [41, 9.5], [25, 8]];
+  let zoneOn = null as Ent | null;
+  if (cover === "zone") {
+    let best = 1e9;
+    ds.forEach((d, k) => {
+      const z = ZONE[k] ?? ZONE[4]!;
+      const dd = Math.hypot(z[0] - h.x, z[1] - h.y);
+      if (dd < best) {
+        best = dd;
+        zoneOn = d;
+      }
+    });
+  }
+  for (let k = 0; k < ds.length; k++) {
+    const d = ds[k]!;
+    // A person's defender is played for him until he steers; his buttons are always his own.
+    const mine = sim.human[side] && sim.ctrl[side] === d.i;
+    const auto = !mine || !sim.steering(side);
+    const m: Ent | null = cover === "zone" ? (d === zoneOn ? h : null) : (sim.ents[d.man] ?? null);
+    if (cover === "zone" && d !== zoneOn) {
+      const z = ZONE[k] ?? ZONE[4]!;
+      d.tx = z[0] + (h.x - z[0]) * 0.3;
+      d.ty = z[1] + (h.y - z[1]) * 0.26;
+    }
+    if (!m && cover !== "zone") continue;
+    if (m === h) {
+      // On the ball: guard where he was a moment ago (quicker feet and better feel shorten the moment).
+      const lag = clamp(9 - (d.pl.a.pdf - 70) * 0.16 - (d.pl.a.iq - 70) * 0.08, 3, 13);
+      const [px, py] = sim.was(lag) ?? [h.x, h.y];
+      const r = rimDist(px, py) || 1;
+      const far = r > 24 && h.pl.a.tp < 70 ? 2.2 : 0;
+      // In the backcourt he waits for the ball out past the arc (pressure picks up full court).
+      const gap = Math.max(clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1), 1.9, 6.5), press ? 0 : r - 28);
+      d.tx = px + ((CT.rimX - px) / r) * gap;
+      d.ty = py + ((CT.rimY - py) / r) * gap;
+      // Reach for it now and then; good hands against a loose handle get there.
+      if (auto && d.cd === 0 && d.stun <= 0 && h.act === "idle" && sim.ball.state === "held") {
+        if (sim.rng.next() < (press ? 0.75 : 0.5)) {
+          sim.doReach(d, false);
+          if (sim.phase !== "live") return;
+        } else d.cd = 95 + sim.rng.int(90);
+      }
+    } else if (m) {
+      // Off the ball: on the line to the rim, pulled toward the ball; tighter on shooters, looser far from it.
+      const r = rimDist(m.x, m.y) || 1;
+      const ballDist = Math.hypot(m.x - h.x, m.y - h.y);
+      const sag = clamp((ballDist > 20 ? 0.3 : 0.17) - (m.pl.a.tp - 72) * 0.006, 0.07, 0.42) * (press ? 0.35 : 1);
+      d.tx = m.x + (CT.rimX - m.x) * sag + (h.x - m.x) * 0.14;
+      d.ty = m.y + (CT.rimY - m.y) * sag + (h.y - m.y) * 0.14;
+      if (r < 9) {
+        // Guarding a big by the rim: front him toward the ball.
+        d.tx = m.x + (h.x - m.x) * 0.1;
+        d.ty = m.y + 1.6;
+      }
+    }
+    if (d === doubler) {
+      d.tx = h.x + (d.x - h.x) * 0.12;
+      d.ty = h.y + (d.y - h.y) * 0.12 - 0.8;
+    }
+    if (d === helper) {
+      const r = hr || 1;
+      d.tx = CT.rimX + ((h.x - CT.rimX) / r) * Math.min(4, hr * 0.5);
+      d.ty = CT.rimY + ((h.y - CT.rimY) / r) * Math.min(4, hr * 0.5);
+    }
+    // A shot is going up near him: close out, and leave the floor when he has read it.
+    if (shooter && shooter.shot) {
+      const near = Math.hypot(d.x - shooter.x, d.y - shooter.y);
+      if (near < 9 && (m === shooter || d === helper || near < 5 || mine)) {
+        const r = rimDist(shooter.x, shooter.y) || 1;
+        d.tx = shooter.x + ((CT.rimX - shooter.x) / r) * 2.7;
+        d.ty = shooter.y + ((CT.rimY - shooter.y) / r) * 2.7;
+        if (auto && d.react === 0 && d.jump === 0 && d.stun <= 0 && near < 5.2) {
+          d.jump = 28;
+          d.react = -1;
+        }
+      }
+    }
+  }
+}
+
+/** A shot is up: the defense finds a body and boxes out, the offense's big men go to the glass, the guards get back. */
+export function crash(sim: HoopSim) {
+  const b = sim.ball;
+  const falling = sim.reb && b.state === "loose";
+  const off = sim.side(0);
+  // The two tallest go to the glass, and anyone who lives there.
+  const tall = [...off].sort((x, y) => y.pl.ht - x.pl.ht).slice(0, 2);
+  for (const e of sim.ents) {
+    if (e.act === "shoot") continue;
+    const mine = sim.human[e.side] && sim.ctrl[e.side] === e.i;
+    const auto = !mine || !sim.steering(e.side);
+    const near = Math.hypot(e.x - b.x, e.y - b.y);
+    if (e.side === 1) {
+      const m = sim.ents[e.man];
+      const mx = m ? m.x : CT.rimX;
+      const my = m ? m.y : 20;
+      const r = rimDist(mx, my) || 1;
+      // Between his man and the rim, no deeper than a step off it.
+      const k = clamp(1 - 4.5 / r, 0.15, 0.6);
+      e.tx = mx + (CT.rimX - mx) * k;
+      e.ty = my + (CT.rimY - my) * k;
+    } else if ((tall.includes(e) || e.pl.a.orb >= 78) && rimDist(e.x, e.y) < 17) {
+      e.tx = CT.rimX + (e.x < CT.rimX ? -3.5 : 3.5);
+      e.ty = CT.rimY + 3.5;
+    } else {
+      e.tx = e.x;
+      e.ty = Math.max(e.y, 27);
+    }
+    if (falling && near < 11 && (e.side === 1 || ((tall.includes(e) || e.pl.a.orb >= 78) && near < 8) || near < 4)) {
+      // Go get it, and go up as it comes into reach (the better rebounders read it sooner).
+      e.tx = b.x;
+      e.ty = b.y;
+      const rate = e.side === 0 ? e.pl.a.orb : e.pl.a.drb;
+      const window = (e.pl.ht / 12) * 1.3 + 2.1 + (rate - 70) * 0.02;
+      if (auto && near < 2.9 && b.vz < 0 && b.z < window && e.jump === 0 && e.stun <= 0) e.jump = 28;
+    }
+  }
+}

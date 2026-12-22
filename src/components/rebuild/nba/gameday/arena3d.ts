@@ -1,0 +1,471 @@
+/**
+ * Rebuild NBA · Gameday — the building around the floor on game night: a lower bowl of people (real bodies, not a
+ * picture of a crowd, because they are right behind the basket the camera looks at), LED boards that call the big
+ * plays, an upper deck, team benches, the scorer's table, courtside seats, photographers and the lights.
+ *
+ * Scenery only: it never reads the game. Everything is built once from shared shapes; the crowd is three instanced
+ * draws and its movement happens on the graphics chip (`tick` only passes in the time and how loud it is).
+ * Scene units are feet: X across (0 = middle), Y up, Z along the floor (0 and 94 are the baselines). Fixed paint.
+ */
+import * as THREE from "three";
+
+export interface ArenaPaint {
+  main: THREE.Color;
+  trim: THREE.Color;
+  mainCss: string;
+  trimCss: string;
+  name: string;
+  city: string;
+  ab: string;
+  /** The visitors: their color for the few who travelled, and their bench. */
+  away: THREE.Color;
+  awayName: string;
+}
+
+const MID = 47;
+/** Where the first row sits: half width, half length, corner radius. */
+const A0 = 36;
+const B0 = 60;
+const R0 = 9;
+const ROWS = 9;
+const DEEP = 2.9;
+const RISE = 1.5;
+
+function rand(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/** A point `d` feet along a rounded rectangle (half sizes a, b, corner r): x, z, and the way it faces (inward). */
+function along(d: number, a: number, b: number, r: number): [number, number, number] {
+  const sx = 2 * (a - r);
+  const sz = 2 * (b - r);
+  const q = (Math.PI / 2) * r;
+  const total = 2 * sx + 2 * sz + 4 * q;
+  let t = ((d % total) + total) % total;
+  // Far end (z−) left to right, right side, near end, left side.
+  if (t < sx) return [-a + r + t, -b, 0];
+  t -= sx;
+  if (t < q) return [a - r + Math.sin(t / r) * r, -b + r - Math.cos(t / r) * r, -t / r];
+  t -= q;
+  if (t < sz) return [a, -b + r + t, -Math.PI / 2];
+  t -= sz;
+  if (t < q) return [a - r + Math.cos(t / r) * r, b - r + Math.sin(t / r) * r, -Math.PI / 2 - t / r];
+  t -= q;
+  if (t < sx) return [a - r - t, b, Math.PI];
+  t -= sx;
+  if (t < q) return [-a + r - Math.sin(t / r) * r, b - r + Math.cos(t / r) * r, Math.PI - t / r];
+  t -= q;
+  if (t < sz) return [-a, b - r - t, Math.PI / 2];
+  t -= sz;
+  return [-a + r - Math.cos(t / r) * r, -b + r - Math.sin(t / r) * r, Math.PI / 2 - t / r];
+}
+const lap = (a: number, b: number, r: number) => 4 * (a - r) + 4 * (b - r) + 2 * Math.PI * r;
+
+/** A band swept round the building from one ring to another (stands, boards, decks). Seen from inside only. */
+function band(o0: number, y0: number, o1: number, y1: number, repeat: number, mat: THREE.Material): THREE.Mesh {
+  const N = 120;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  const l0 = lap(A0 + o0, B0 + o0, R0 + o0);
+  const l1 = lap(A0 + o1, B0 + o1, R0 + o1);
+  for (let i = 0; i <= N; i++) {
+    const [x0, z0] = along((i / N) * l0, A0 + o0, B0 + o0, R0 + o0);
+    const [x1, z1] = along((i / N) * l1, A0 + o1, B0 + o1, R0 + o1);
+    pos.push(x0, y0, z0 + MID, x1, y1, z1 + MID);
+    uv.push((i / N) * repeat, 0, (i / N) * repeat, 1);
+    if (i < N) {
+      const k = i * 2;
+      idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, mat);
+}
+
+/** Glue plain shapes into one. */
+function glue(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const nor: number[] = [];
+  for (const p0 of parts) {
+    const p = p0.index ? p0.toNonIndexed() : p0;
+    pos.push(...(p.getAttribute("position").array as unknown as number[]));
+    nor.push(...(p.getAttribute("normal").array as unknown as number[]));
+    if (p !== p0) p.dispose();
+    p0.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  return g;
+}
+
+const CLOTHES = ["#e8e9ec", "#20242c", "#3a4250", "#8c94a2", "#b8a488", "#5b2f2a", "#2c4a3c", "#c7ccd6", "#14171c", "#6d5a7a"];
+const FACES = ["#e2b595", "#c99672", "#a9744f", "#8d5a3b", "#6f4429", "#5a3622"];
+
+interface Seat {
+  x: number;
+  y: number;
+  z: number;
+  turn: number;
+  c: THREE.Color;
+  /** How much he moves when it gets loud. */
+  k: number;
+  stand?: boolean;
+}
+
+export class Arena {
+  readonly group = new THREE.Group();
+  private trash: { dispose(): void }[] = [];
+  private time = { value: 0 };
+  private loud = { value: 0 };
+  private hype = 0;
+  private ledCv = document.createElement("canvas");
+  private led: THREE.CanvasTexture;
+  private shoutT = 0;
+  private flash: THREE.Points;
+  private confetti: THREE.InstancedMesh;
+  private falling = 0;
+  private bits: { x: number; y: number; z: number; vx: number; vz: number; s: number }[] = [];
+  private crowd: THREE.InstancedMesh[] = [];
+
+  constructor(private readonly p: ArenaPaint) {
+    const keep = <T extends { dispose(): void }>(o: T) => {
+      this.trash.push(o);
+      return o;
+    };
+    const add = (m: THREE.Object3D) => this.group.add(m);
+    const rnd = rand(77);
+
+    // The slab everything stands on.
+    const slab = new THREE.Mesh(keep(new THREE.PlaneGeometry(260, 300)), keep(new THREE.MeshStandardMaterial({ color: 0x0d1016, roughness: 0.95 })));
+    slab.rotation.x = -Math.PI / 2;
+    slab.position.set(0, -0.06, MID);
+    add(slab);
+
+    // Lower bowl: a wall in the home color, steps, then the ribbon board, the upper deck and the roof.
+    const wall = keep(new THREE.MeshStandardMaterial({ color: p.main, roughness: 0.8 }));
+    const steps = keep(new THREE.MeshStandardMaterial({ map: keep(this.stepsTex()), roughness: 0.95 }));
+    const dark = keep(new THREE.MeshStandardMaterial({ color: 0x0b0d12, roughness: 1 }));
+    const topY = 1.4 + ROWS * RISE;
+    const topO = ROWS * DEEP + 1.5;
+    const bandOf = (...a: Parameters<typeof band>) => {
+      const m = band(...a);
+      keep(m.geometry);
+      add(m);
+      return m;
+    };
+    bandOf(-1.6, 0, -1.6, 2.1, 1, wall);
+    bandOf(-1.6, 1.2, topO, topY, 1, steps);
+    this.ledCv.width = 2048;
+    this.ledCv.height = 64;
+    this.led = keep(new THREE.CanvasTexture(this.ledCv));
+    this.led.colorSpace = THREE.SRGBColorSpace;
+    this.led.wrapS = THREE.RepeatWrapping;
+    this.paintLed(null);
+    const ledMat = keep(new THREE.MeshBasicMaterial({ map: this.led, toneMapped: false }));
+    bandOf(topO, topY, topO, topY + 0.7, 1, dark);
+    bandOf(topO - 0.4, topY + 0.7, topO - 0.4, topY + 3.1, 6, ledMat);
+    const upper = keep(new THREE.MeshStandardMaterial({ map: keep(this.farCrowdTex()), roughness: 1 }));
+    bandOf(topO - 0.4, topY + 3.1, topO + 34, topY + 30, 14, upper);
+    bandOf(topO + 34, topY + 30, 6, topY + 46, 1, dark);
+
+    // People.
+    const bowl: Seat[] = [];
+    const seats: Seat[] = [];
+    const home = p.main;
+    const shirt = (): THREE.Color => {
+      const r = rnd();
+      if (r < 0.42) return home.clone().multiplyScalar(0.85 + rnd() * 0.3);
+      if (r < 0.52) return p.trim.clone();
+      if (r < 0.555) return p.away.clone();
+      return new THREE.Color(CLOTHES[Math.floor(rnd() * CLOTHES.length)]!);
+    };
+    for (let r = 0; r < ROWS; r++) {
+      const o = r * DEEP + 0.6;
+      const [a, b, c] = [A0 + o, B0 + o, R0 + o];
+      const L = lap(a, b, c);
+      const n = Math.floor(L / 2.15);
+      for (let i = 0; i < n; i++) {
+        // Aisles line up row to row (they run with the angle, not the count); a few seats are empty.
+        const u = i / n;
+        if ((u * 28) % 1 < 0.075) continue;
+        if (rnd() < 0.05) continue;
+        const [x, z, turn] = along(u * L + (rnd() - 0.5) * 0.3, a, b, c);
+        bowl.push({ x, z: z + MID, y: 1.3 + r * RISE, turn, c: shirt(), k: 0.5 + rnd() * 0.8, stand: rnd() < 0.05 });
+      }
+    }
+    // Courtside: two rows down the left sideline, photographers on both baselines either side of the hoop.
+    for (let z = 6; z <= 88; z += 2.3) for (const [k, x] of [-30.2, -32.8].entries()) seats.push({ x, z, y: 0.1 + k * 0.3, turn: Math.PI / 2, c: new THREE.Color(CLOTHES[Math.floor(rnd() * CLOTHES.length)]!), k: 0.4 });
+    for (const [z, turn] of [[-7.4, 0], [101.4, Math.PI]] as const)
+      for (let x = -22; x <= 22; x += 2.6) if (Math.abs(x) > 7) seats.push({ x: x + rnd() * 0.5, z, y: -0.75, turn, c: new THREE.Color(rnd() < 0.7 ? "#14171c" : "#3a4250"), k: 0 });
+    // Benches on the right sideline: home near one end, visitors near the other, with a coach on his feet.
+    const suit = new THREE.Color("#1b1f28");
+    const bench = (z0: number, c: THREE.Color) => {
+      for (let i = 0; i < 9; i++) seats.push({ x: 30.6, z: z0 + i * 2.4, y: 0.1, turn: -Math.PI / 2, c: i < 6 ? c : suit, k: 0.8 });
+      seats.push({ x: 27.6, z: z0 + 8, y: 0.1, turn: -Math.PI / 2, c: suit, k: 0.1, stand: true });
+    };
+    bench(66, home);
+    bench(9, new THREE.Color("#eceef2"));
+    for (let z = 38; z <= 56; z += 3) seats.push({ x: 32.6, z, y: 0.1, turn: -Math.PI / 2, c: suit, k: 0 });
+    // The far rows go last: they are the first to be dropped on a slow phone.
+    this.people([...seats, ...bowl], rnd, keep);
+
+    // Chairs behind the benches and courtside, the scorer's table with its board.
+    const chair = keep(new THREE.MeshStandardMaterial({ color: p.main.clone().multiplyScalar(0.6), roughness: 0.8 }));
+    const row = keep(new THREE.BoxGeometry(0.35, 1.5, 21.6));
+    for (const [x, z] of [[31.6, 75.6], [31.6, 18.6]] as const) {
+      const m = new THREE.Mesh(row, chair);
+      m.position.set(x, 1.7, z);
+      add(m);
+    }
+    const table = new THREE.Mesh(keep(new THREE.BoxGeometry(2, 2.6, 22)), keep(new THREE.MeshStandardMaterial({ color: 0x15181f, roughness: 0.6 })));
+    table.position.set(30.4, 1.3, MID);
+    table.castShadow = true;
+    add(table);
+    const face = new THREE.Mesh(keep(new THREE.PlaneGeometry(22, 2.3)), ledMat);
+    face.rotation.y = -Math.PI / 2;
+    face.position.set(29.38, 1.35, MID);
+    const uvs = face.geometry.getAttribute("uv") as THREE.BufferAttribute;
+    for (let i = 0; i < uvs.count; i++) uvs.setX(i, uvs.getX(i) * 0.35);
+    add(face);
+
+    // The rig over the floor: trusses and lamps, and the big board over center court.
+    const truss = keep(new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.8 }));
+    const lamp = keep(new THREE.MeshBasicMaterial({ color: 0xfff6e2 }));
+    const beam = keep(new THREE.BoxGeometry(76, 0.8, 0.8));
+    const pane = keep(new THREE.PlaneGeometry(5, 1.6));
+    for (let z = -6; z <= 100; z += 17.6) {
+      const t = new THREE.Mesh(beam, truss);
+      t.position.set(0, 44, z);
+      add(t);
+      for (let x = -30; x <= 30; x += 12) {
+        const l = new THREE.Mesh(pane, lamp);
+        l.rotation.x = Math.PI / 2;
+        l.position.set(x, 43.4, z);
+        add(l);
+      }
+    }
+    const cube = new THREE.Mesh(keep(new THREE.BoxGeometry(20, 9, 20)), [ledMat, ledMat, dark, dark, ledMat, ledMat]);
+    cube.position.set(0, 37, MID);
+    add(cube);
+
+    // Phone flashes in the stands on a big play.
+    const fg = keep(new THREE.BufferGeometry());
+    fg.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(40 * 3).fill(-50), 3));
+    this.flash = new THREE.Points(fg, keep(new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, transparent: true, opacity: 0.9, depthWrite: false })));
+    this.flash.frustumCulled = false;
+    this.flash.visible = false;
+    add(this.flash);
+
+    // Confetti for a win.
+    this.confetti = new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(0.42, 0.62)), keep(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), 260);
+    for (let i = 0; i < 260; i++) this.confetti.setColorAt(i, i % 3 === 0 ? p.trim : i % 3 === 1 ? p.main : new THREE.Color("#f4f4f4"));
+    this.confetti.visible = false;
+    this.confetti.frustumCulled = false;
+    this.trash.push(this.confetti);
+    add(this.confetti);
+  }
+
+  /** Bodies, legs and heads: three instanced draws for everyone in the building. */
+  private people(seats: Seat[], rnd: () => number, keep: <T extends { dispose(): void }>(o: T) => T) {
+    const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+    const torso = keep(glue([box(1.35, 1.5, 0.75, 0, 2.15, 0), box(0.34, 1.15, 0.5, -0.85, 2.15, 0.15), box(0.34, 1.15, 0.5, 0.85, 2.15, 0.15)]));
+    const legs = keep(glue([box(0.5, 0.45, 1.35, -0.35, 1.4, 0.6), box(0.5, 0.45, 1.35, 0.35, 1.4, 0.6), box(0.42, 1.3, 0.42, -0.35, 0.7, 1.2), box(0.42, 1.3, 0.42, 0.35, 0.7, 1.2)]));
+    const head = keep(new THREE.SphereGeometry(0.46, 8, 6).scale(0.9, 1.15, 1).translate(0, 3.45, 0.05));
+    const time = this.time;
+    const loud = this.loud;
+    /** Everyone bobs on his own beat; when it's loud they get up and jump. */
+    const lively = (m: THREE.MeshLambertMaterial) => {
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms["uT"] = time;
+        sh.uniforms["uL"] = loud;
+        sh.vertexShader = sh.vertexShader
+          .replace("#include <common>", "#include <common>\nuniform float uT;\nuniform float uL;\nattribute float aK;")
+          .replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nfloat ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;\ntransformed.y += aK * (0.05 * sin(uT * 1.7 + ph) + uL * (0.45 + 0.55 * max(0.0, sin(uT * 8.5 + ph))));\ntransformed.x += aK * 0.05 * sin(uT * 1.1 + ph * 1.3);",
+          );
+      };
+      m.customProgramCacheKey = () => "nbp-crowd";
+      return keep(m);
+    };
+    // The building is dark past the floor, so their colors are held down.
+    const mats = [lively(new THREE.MeshLambertMaterial({ color: 0x9a9a9a })), lively(new THREE.MeshLambertMaterial({ color: 0x9a9a9a })), lively(new THREE.MeshLambertMaterial({ color: 0xa6a6a6 }))];
+    const m4 = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const pant = ["#1d2430", "#2b3342", "#12151a", "#4a4238"].map((c) => new THREE.Color(c));
+    const faces = FACES.map((c) => new THREE.Color(c));
+    const k = new Float32Array(seats.map((s) => s.k));
+    [torso, legs, head].forEach((g0, which) => {
+      const g = g0;
+      g.setAttribute("aK", new THREE.InstancedBufferAttribute(k, 1));
+      const im = new THREE.InstancedMesh(g, mats[which]!, seats.length);
+      seats.forEach((s, i) => {
+        q.setFromAxisAngle(up, s.turn);
+        const lift = s.stand ? 1.1 : 0;
+        const f = 0.94 + ((i * 37) % 13) / 90;
+        m4.compose(new THREE.Vector3(s.x, s.y + lift, s.z), q, new THREE.Vector3(f, f, f));
+        im.setMatrixAt(i, m4);
+        im.setColorAt(i, which === 0 ? s.c : which === 1 ? pant[i % 4]! : faces[Math.floor(rnd() * faces.length)]!);
+      });
+      im.frustumCulled = false;
+      this.trash.push(im);
+      this.crowd.push(im);
+      this.group.add(im);
+    });
+  }
+
+  private stepsTex(): THREE.CanvasTexture {
+    const cv = document.createElement("canvas");
+    cv.width = 8;
+    cv.height = 256;
+    const c = cv.getContext("2d")!;
+    for (let r = 0; r < ROWS; r++) {
+      const h = 256 / ROWS;
+      const y = 256 - (r + 1) * h;
+      c.fillStyle = "#1a1e27";
+      c.fillRect(0, y, 8, h);
+      c.fillStyle = "#0a0c10";
+      c.fillRect(0, y + h * 0.62, 8, h * 0.38);
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  /** The upper deck is far enough away to be a painting. */
+  private farCrowdTex(): THREE.CanvasTexture {
+    const cv = document.createElement("canvas");
+    cv.width = 512;
+    cv.height = 512;
+    const c = cv.getContext("2d")!;
+    const rnd = rand(5);
+    c.fillStyle = "#0a0c11";
+    c.fillRect(0, 0, 512, 512);
+    for (let r = 0; r < 18; r++)
+      for (let i = 0; i < 46; i++) {
+        if (rnd() < 0.12 || i % 23 === 0) continue;
+        const x = i * 11.1 + rnd() * 3;
+        const y = 505 - r * 28 - rnd() * 3;
+        const dim = 0.34 - r * 0.012;
+        const col = rnd() < 0.45 ? this.p.main : new THREE.Color(CLOTHES[Math.floor(rnd() * CLOTHES.length)]!);
+        c.fillStyle = `rgb(${Math.round(col.r * 255 * dim)},${Math.round(col.g * 255 * dim)},${Math.round(col.b * 255 * dim)})`;
+        c.fillRect(x, y - 13, 8, 13);
+        const f = new THREE.Color(FACES[Math.floor(rnd() * FACES.length)]!);
+        c.fillStyle = `rgb(${Math.round(f.r * 255 * dim * 1.6)},${Math.round(f.g * 255 * dim * 1.6)},${Math.round(f.b * 255 * dim * 1.6)})`;
+        c.beginPath();
+        c.arc(x + 4, y - 17, 3.4, 0, 7);
+        c.fill();
+      }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    return t;
+  }
+
+  /** The boards: the home team's name going round, or a big call. */
+  private paintLed(shout: { text: string; bg: string; ink: string } | null) {
+    const c = this.ledCv.getContext("2d")!;
+    const { mainCss, trimCss, name, city, awayName } = this.p;
+    const W = 2048;
+    c.fillStyle = shout ? shout.bg : "#05070b";
+    c.fillRect(0, 0, W, 64);
+    c.font = "900 46px ui-sans-serif, system-ui, sans-serif";
+    c.textBaseline = "middle";
+    c.textAlign = "center";
+    if (shout) {
+      c.fillStyle = shout.ink;
+      for (let i = 0; i < 4; i++) c.fillText(shout.text, W * (i + 0.5) * 0.25, 34, W / 4 - 40);
+    } else {
+      const words: [string, string, string][] = [
+        [name.toUpperCase(), mainCss, trimCss],
+        ["BB SPORTS", "#05070b", "#e9ecf2"],
+        [city.toUpperCase(), "#05070b", trimCss],
+        [`VS ${awayName.toUpperCase()}`, "#05070b", "#8d96a6"],
+      ];
+      words.forEach(([t, bg, ink], i) => {
+        c.fillStyle = bg;
+        c.fillRect((i * W) / 4, 0, W / 4, 64);
+        c.fillStyle = ink;
+        c.fillText(t, (i + 0.5) * (W / 4), 34, W / 4 - 40);
+      });
+      c.fillStyle = trimCss;
+      for (let i = 0; i < 4; i++) c.fillRect((i * W) / 4 - 2, 0, 4, 64);
+    }
+    this.led.needsUpdate = true;
+  }
+
+  /** Put a call on every board in the building for a couple of seconds. */
+  shout(text: string, mine = true) {
+    this.shoutT = 2.4;
+    this.paintLed({ text, bg: mine ? this.p.mainCss : "#14171d", ink: mine ? this.p.trimCss : "#e9ecf2" });
+  }
+  /** The crowd gets louder (0–1). It dies down by itself. */
+  cheer(v: number) {
+    this.hype = Math.max(this.hype, v);
+  }
+  win() {
+    this.falling = 9;
+    this.confetti.visible = true;
+    this.bits = Array.from({ length: 260 }, (_, i) => ({ x: ((i * 53) % 100) - 50, y: 22 + ((i * 37) % 60), z: ((i * 29) % 130) - 18, vx: ((i * 13) % 7) / 3.5 - 1, vz: ((i * 17) % 7) / 3.5 - 1, s: (i * 7) % 6 }));
+    this.cheer(1);
+  }
+
+  tick(dt: number, clock: number) {
+    this.time.value = clock;
+    this.hype = Math.max(0, this.hype - dt * 0.34);
+    this.loud.value += (Math.min(1, this.hype * 1.3) - this.loud.value) * Math.min(1, dt * 6);
+    this.led.offset.x = (this.led.offset.x + dt * (this.shoutT > 0 ? 0.03 : 0.012)) % 1;
+    if (this.shoutT > 0 && (this.shoutT -= dt) <= 0) this.paintLed(null);
+    this.flash.visible = this.hype > 0.55;
+    if (this.flash.visible) {
+      const at = this.flash.geometry.getAttribute("position") as THREE.BufferAttribute;
+      for (let i = 0; i < 6; i++) {
+        const k = Math.floor(clock * 997 + i * 131) % 40;
+        const row = (k * 7 + Math.floor(clock * 31)) % ROWS;
+        const o = row * DEEP;
+        const [x, z] = along((k * 97.3 + Math.floor(clock * 60) * 41.7) % 400, A0 + o, B0 + o, R0 + o);
+        at.setXYZ(k, x, 5.2 + row * RISE, z + MID);
+      }
+      at.needsUpdate = true;
+    }
+    if (this.falling > 0) {
+      this.falling -= dt;
+      const m = new THREE.Matrix4();
+      const e = new THREE.Euler();
+      const q = new THREE.Quaternion();
+      const one = new THREE.Vector3(1, 1, 1);
+      this.bits.forEach((b, i) => {
+        if (b.y > 0.06) {
+          b.y -= dt * (5.5 + (i % 5));
+          b.x += (b.vx + Math.sin(clock * 3 + b.s) * 1.6) * dt;
+          b.z += b.vz * dt;
+        }
+        const flat = b.y <= 0.06;
+        e.set(flat ? -Math.PI / 2 : clock * (4 + (i % 3)) + b.s, b.s, flat ? 0 : clock * 2.3 + i);
+        m.compose(new THREE.Vector3(b.x, Math.max(0.05, b.y), b.z), q.setFromEuler(e), one);
+        this.confetti.setMatrixAt(i, m);
+      });
+      this.confetti.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /** For a phone that can't keep up: fewer people, from the top rows down. */
+  thin(keep: number) {
+    for (const m of this.crowd) m.count = Math.floor(m.instanceMatrix.count * keep);
+  }
+
+  dispose() {
+    for (const o of this.trash) o.dispose();
+  }
+}

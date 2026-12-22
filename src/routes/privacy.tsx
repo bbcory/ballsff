@@ -82,7 +82,13 @@ function PrivacyPage() {
           picked, the final score and ladder points. What you do during a play goes to the other
           player's phone through our realtime service to run the match and isn't saved.
           Rebuild franchise saves, exhibition games and the practice field stay on your device and
-          are not sent to us.
+          are not sent to us. A Rebuild league with friends is the exception: the whole league is
+          stored on our servers, with who is in it, each person's team, and the moves you make
+          (rotation, signings, draft picks, scouting and trade offers). People in the league, and
+          anyone given its code, see your display name and team. Your own offers and scouting are
+          only shown to you, and a trade offer is only shown to the person you send it to. Leaving a
+          league removes your seat; when the person who started a league deletes it, or deletes their
+          account, it is deleted for everyone.
         </li>
         <li>
           <strong>Stubs</strong> — the games, races and events you log as attended, with the venue

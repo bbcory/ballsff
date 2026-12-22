@@ -1295,7 +1295,7 @@ export class Stage {
         this.waves.push({ x: sim.ball.x, y: sim.ball.y, t: 0, col: big ? 0xffffff : 0xdfffe0 });
       }
       if (ev === "juke" || ev === "spin") this.sparks.burst(sim.ball.x - HALF, 0.2, -sim.ball.y, 10, 4, 0x8fd47f, 0.35, 18);
-      if (ev === "snag") this.sparks.burst(sim.ball.x - HALF, 2.4, -sim.ball.y, 18, 6, 0x9fe8ff, 0.45, 6);
+      if (ev === "snag:perfect" || ev === "snag:good") this.sparks.burst(sim.ball.x - HALF, 2.4, -sim.ball.y, 18, 6, 0x9fe8ff, 0.45, 6);
       if (ev === "td" || ev === "pick" || ev === "fumble") this.hype = 1;
       else if (ev === "sack" || ev === "catch" || ev === "broken" || ev === "truck") this.hype = Math.max(this.hype, 0.55);
       if (ev.startsWith("throw:")) rig(sim.qb.id)?.start("throw", 0.42);
@@ -1404,11 +1404,13 @@ export class Stage {
     const hf = aspect < 1 ? 54 : 82;
     const vf = clamp((2 * Math.atan(Math.tan((hf * Math.PI) / 360) / aspect) * 180) / Math.PI, 30, 96);
     const punch = o.punch ?? 0;
-    // Speed rush: in the open field the view widens the faster the man with the ball is going.
-    const fast = (sim.phase === "run" || sim.phase === "ret") && !sim.result ? sim.carrier() : undefined;
+    // Speed rush: in the open field the view widens a touch the faster the man with the ball is going. Kept small and
+    // slow (it was 11% and came on in a third of a second once a runner got outside and up to speed, which read as
+    // the camera changing angle mid-run), and never on a quarterback scramble, which keeps the passing view.
+    const fast = (sim.phase === "run" || sim.phase === "ret") && !sim.result && !sim.scramble ? sim.carrier() : undefined;
     const rush = fast ? clamp((Math.hypot(fast.vx, fast.vy) - 5.6) / 3, 0, 1) : 0;
-    this.rush = ease(this.rush, rush, dt * 3);
-    this.camera.fov = vf * (1 - punch * 0.05) * (1 + this.rush * 0.11);
+    this.rush = ease(this.rush, rush, dt * 1.2);
+    this.camera.fov = vf * (1 - punch * 0.05) * (1 + this.rush * 0.03);
     this.camera.aspect = aspect;
     const swing = Math.abs(c.orbit) > 0.01;
     const panX = swing ? c.fx - HALF : (c.fx - HALF) * 0.55;
@@ -1516,7 +1518,15 @@ export class Stage {
     // Where the ball is coming down.
     if (b.air) {
       const k = 1 - clamp(b.air.t / b.air.dur, 0, 1);
-      this.ring(b.air.x1, b.air.y1, 1.0 + k * 1.2, 0xffffff, 0.9);
+      if (onD) this.ring(b.air.x1, b.air.y1, 1.0 + k * 1.2, 0xffffff, 0.9);
+      else {
+        // The catch: a gold target where the ball comes down and a white ring closing onto it. Tap as they meet.
+        const left = Math.max(0, b.air.dur - b.air.t);
+        const now = left <= 0.5;
+        this.ring(b.air.x1, b.air.y1, 1.6, now ? 0x3ddc84 : 0xffd21f, 1);
+        this.ring(b.air.x1, b.air.y1, 1.5, now ? 0x3ddc84 : 0xffd21f, now ? 0.45 : 0.15, true);
+        this.ring(b.air.x1, b.air.y1, 1.6 + left * 4.2, 0xffffff, 0.95);
+      }
       if (onD) {
         this.ring(b.air.x1, b.air.y1, 2.3 + k * 2.2, 0xffd21f, 0.95);
         this.ring(b.air.x1, b.air.y1, 2.2 + k * 2.2, 0xffd21f, 0.18, true);

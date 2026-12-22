@@ -1,0 +1,102 @@
+# 2027 NBA draft big board (rank|name|height|weight|position|school or club|class), read Dec 21, 2026 from a public top-100 board.
+# Names, sizes and schools only: ratings come from the app's own formula. A year in the class column = born that year, playing overseas.
+1|Quentin Coleman|6-4|180|PG/SG|Illinois|Fr.
+2|Tyran Stokes|6-8|230|SF/PF|Kansas|Fr.
+3|Alijah Arenas|6-6|195|SG|USC|So.
+4|Stefan Joksimovic|6-4|190|SG|Saski Baskonia|2008
+5|Bruce Branch|6-7|195|SF|BYU|Fr.
+6|Jason Crowe|6-4|190|PG|Missouri|Fr.
+7|Amari Allen|6-6|205|SG/SF|Alabama|So.
+8|Dash Daniels|6-6|200|SF|Melbourne United|2007
+9|Braylon Mullins|6-5|180|SG|UConn|So.
+10|Adonis Ratliff|6-11|215|PF|USC|Fr.
+11|Thomas Haugh|6-9|210|SF/PF|Florida|Sr.
+12|Caleb Holt|6-5|215|PG/SG|Arizona|Fr.
+13|Patrick Ngongba|6-11|250|C|Duke|Jr.
+14|Michael Ruzic|7-0|245|C|LSU|Fr.
+15|Abdou Toure|6-6|195|SG|Arkansas|Fr.
+16|Hugo Yimga|6-8|190|SF|Nanterre 92|2008
+17|Davis Fogle|6-7|200|SG|Gonzaga|So.
+18|Kanon Catchings|6-9|210|SF|Georgia|Jr.
+19|Motiejus Krivas|7-2|265|C|Arizona|Sr.
+20|Christian Collins|6-9|200|SF|USC|Fr.
+21|Billy Richmond|6-7|195|SG/SF|Arkansas|Jr.
+22|Jordan Smith|6-2|205|PG/SG|Arkansas|Fr.
+23|Obinna Ekezie|7-0|220|C|Louisville|Fr.
+24|Luigi Suigo|7-4|290|C|Villanova|Fr.
+25|Collin Chandler|6-5|205|SG|BYU|Jr.
+26|Klark Reithauser|6-8|200|SF|Elan Chalon|2008
+27|Andrej Stojakovic|6-7|190|SG/SF|Illinois|Sr.
+28|Ivan Kharchenkov|6-7|230|SF|Arizona|So.
+29|Matas Vokietaitis|7-0|255|C|Texas|Jr.
+30|Alex Condon|7-0|220|PF/C|Florida|Sr.
+31|Brandon McCoy|6-5|190|SG/SF|Michigan|Fr.
+32|Miikka Muurinen|6-11|185|PF|Arkansas|Fr.
+33|Tyrin Jones|6-9|190|PF|UNLV|So.
+34|Karter Knox|6-6|215|SF|Louisville|Jr.
+35|Trent Perry|6-4|175|SG|UCLA|Jr.
+36|Massamba Diop|7-1|220|C|Gonzaga|So.
+37|Trey McKenney|6-4|225|SG|Michigan|So.
+38|Carey Booth|6-10|220|PF|Colorado St.|Sr.
+39|Jeremy Fears|6-2|195|PG|Michigan St.|Jr.
+40|Bastien Grasshoff|6-6|200|SG|Le Mans|2007
+41|Matt Able|6-5|195|SG|North Carolina|So.
+42|Adam Atamna|6-5|205|SG/SF|ASVEL|2007
+43|Colben Landrew|6-6|235|SF|UConn|Fr.
+44|Tounde Yessoufou|6-5|215|SG|St. Johns|So.
+45|Darius Ratliff|6-11|210|C|USC|Fr.
+46|Bryson Tiller|6-11|240|PF/C|Missouri|So.
+47|Somto Cyril|6-11|260|C|Miami|Jr.
+48|Sayon Keita|7-0|220|C|North Carolina|Fr.
+49|Cameron Williams|7-0|215|PF|Duke|Fr.
+50|Neoklis Avdalas|6-9|200|SG/SF|North Carolina|So.
+51|Jordan Scott|6-7|185|SG/SF|Michigan St.|So.
+52|Anthony Robinson|6-3|180|PG/SG|Florida St.|Sr.
+53|Aiden Sherrell|6-10|240|PF|Indiana|Jr.
+54|Dylan Mingo|6-5|190|PG/SG|Baylor|Fr.
+55|JT Toppin|6-8|225|PF|Texas Tech|Sr.
+56|London Jemison|6-8|200|SF|Alabama|Jr.
+57|Baye Ndongo|6-9|225|PF/C|Pittsburgh|Sr.
+58|Milan Momcilovic|6-9|220|SF/PF|Kentucky|Sr.
+59|Dame Sarr|6-5|190|SF|Duke|So.
+60|Anthony Thompson|6-9|215|SF|Ohio St.|Fr.
+61|Flory Bidunga|6-9|230|PF/C|Louisville|Jr.
+62|Elyjah Freeman|6-8|195|SF|Texas|Jr.
+63|Elliot Cadeau|6-1|180|PG|Michigan|Sr.
+64|Mario Saint-Supery|6-3|190|PG|Unicaja|2006
+65|Xavier Booker|6-11|220|PF|UCLA|Sr.
+66|Mouhamed Sylla|6-10|235|C|West Virginia|So.
+67|Jordan Burks|6-9|230|PF|Oklahoma State|Sr.
+68|Eric Dailey|6-8|230|SF/PF|UCLA|Sr.
+69|Tyler Tanner|6-1|165|PG|Vanderbilt|So.
+70|Magoon Gwath|7-0|205|PF/C|DePaul|Jr.
+71|Stefan Vaaks|6-7|215|SF|Illinois|So.
+72|Dedan Thomas|6-1|185|PG|Houston|Sr.
+73|Isaiah Johnson|6-1|170|PG|Texas|So.
+74|Johann Grunloh|7-0|240|PF/C|Virginia|So.
+75|Jacob Cofie|6-10|230|SF/PF|USC|Jr.
+76|Malachi Moreno|7-0|245|C|Kentucky|So.
+77|Davion Thompson|6-2|170|PG|Arkansas|Fr.
+78|Deron Rippey|6-3|185|PG|Duke|Fr.
+79|Baba Oladotun|6-9|190|SF|Maryland|Fr.
+80|Cameron Houindo|6-8|210|SF/PF|Pole France|2008
+81|Sadiq White|6-9|195|SF|Syracuse|So.
+82|Derrion Reid|6-8|225|PF|Oklahoma|Jr.
+83|Kwame Evans|6-10|220|PF|Villanova|Sr.
+84|Caleb Gaskins|6-8|220|SF/PF|Miami|Fr.
+85|Kam Taylor|6-7|195|SG/SF|Florida St.|Jr.
+86|Daniel Jacobsen|7-3|255|C|Purdue|Jr.
+87|David Punch|6-7|245|PF|Texas|So.
+88|Tyrone Riley|6-6|190|SF|Oregon|Jr.
+89|Alex Wilkins|6-5|180|PG/SG|Kentucky|So.
+90|Killyan Toure|6-3|205|PG/SG|Iowa St.|So.
+91|Miles Byrd|6-6|180|SG|Providence|Sr.
+92|David Mirkovic|6-9|250|PF|Illinois|So.
+93|PJ Haggerty|6-3|190|PG/SG|Texas A&M|Sr.
+94|JJ Andrews|6-6|235|SF|Arkansas|Fr.
+95|Jarin Stevenson|6-10|220|SF|North Carolina|Sr.
+96|Robert Wright|6-1|165|PG|BYU|Jr.
+97|Darren Harris|6-6|205|SG/SF|Indiana|Jr.
+98|Rueben Chinyelu|6-10|260|PF/C|Florida|Sr.
+99|Jalen Haralson|6-7|220|SF|Tennessee|So.
+100|John Blackwell|6-4|200|SG|Duke|Jr.

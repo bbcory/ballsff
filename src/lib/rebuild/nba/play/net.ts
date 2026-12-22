@@ -1,0 +1,324 @@
+/**
+ * Rebuild NBA · Gameday online — what two phones say to each other.
+ *
+ * One phone (the host, home team) runs the game. Fifteen times a second it sends the floor (a Snap). The other
+ * phone (away team) holds a copy of the same game that never steps on its own: it is written over by each snap,
+ * eased in between, and its thumbs go back as NetInputs. Phones are not assumed to agree on floating-point math,
+ * which is why only one of them runs the game; the host's recorded inputs (its own and the guest's) still replay
+ * to the same game, so a finished game can be checked.
+ *
+ * Fair timing: a release is judged on the step of the shot the shooter SAW, which the guest sends with it, so a
+ * slow connection never turns a perfect release into a late one. The host believes it only within a third of a
+ * second, and only for the guest's own team.
+ */
+import { CT } from "./court";
+import { COVERS, HZ, IN, PLAYS, type Ent, type Ev, type HoopSim, type ShotKind } from "./sim";
+
+const PHASES = ["live", "dead", "ft", "final"] as const;
+const BALL = ["held", "shot", "pass", "loose", "net"] as const;
+const KINDS: ShotKind[] = ["jumper", "layup", "dunk", "ft"];
+/** Numbers sent per player. */
+const PER = 13;
+/** Steps between snaps (60 a second ÷ 4 = 15 a second). */
+export const SNAP_EVERY = 4;
+
+/** One thumb action from the phone that isn't running the game: [code, a, b] (the codes are sim.ts IN). */
+export type NetInput = [number, number, number];
+const ALLOWED = new Set<number>(Object.values(IN));
+
+export interface Snap {
+  /** The host's step count: an older snap than the last one applied is dropped. */
+  k: number;
+  ph: number;
+  /** Who has the ball, period, steps left in it, shot clock, score, team fouls. */
+  off: 0 | 1;
+  q: number;
+  gc: number;
+  sc: number;
+  s: [number, number];
+  fo: [number, number];
+  /** Offense's play and (for the defending phone only) the coverage. */
+  pl: number;
+  cv?: number | undefined;
+  /** Ten players × PER numbers, in the game's own order. */
+  e: number[];
+  /** Ball: state, x, y, height (×20), holder, pass target, shooter of a shot in the air. */
+  b: [number, number, number, number, number, number, number];
+  /** Each role's player, rebound up for grabs, free throws left. */
+  c: [number, number];
+  rb: 0 | 1;
+  ft: number;
+  /** What happened since the last snap (sounds, words on screen). */
+  ev: Ev[];
+}
+
+/** The host: turns the game into snaps and takes the guest's thumbs. */
+export class HostLink {
+  private sent = 0;
+  constructor(
+    readonly sim: HoopSim,
+    /** The team the far phone plays. */
+    readonly guest: 0 | 1 = 1,
+    /** Steps between snaps. Over a realtime channel keep this at 7 or more (under ten messages a second). */
+    readonly every = SNAP_EVERY,
+  ) {}
+
+  private phase = "";
+  private off = -1;
+  /** A snap is due every SNAP_EVERY steps, and at once when the ball changes hands or the whistle blows (call after stepping). */
+  due(): boolean {
+    return this.sim.n % this.every === 0 || this.sim.phase !== this.phase || this.sim.offTeam !== this.off;
+  }
+
+  snap(): Snap {
+    const sim = this.sim;
+    const b = sim.ball;
+    const e: number[] = [];
+    for (const p of sim.ents) {
+      const s = p.shot;
+      e.push(
+        Math.round(p.x * 20),
+        Math.round(p.y * 20),
+        Math.round(p.z * 20),
+        Math.round(p.dir * 100),
+        Math.round(p.vx * 10),
+        Math.round(p.vy * 10),
+        (p.jump > 0 ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (s ? 4 : 0) | (s && s.auto ? 8 : 0) | (p.side ? 16 : 0),
+        s ? s.t : 0,
+        s ? s.rel : 0,
+        s ? KINDS.indexOf(s.kind) * 100 + Math.round(s.pw * 10) : 0,
+        p.ri,
+        Math.min(99, p.since),
+        p.man,
+      );
+    }
+    this.phase = sim.phase;
+    this.off = sim.offTeam;
+    const ev = sim.events.slice(this.sent);
+    this.sent = sim.events.length;
+    // The offense is never told the coverage.
+    const guestDefends = sim.offTeam !== this.guest;
+    return {
+      k: sim.n,
+      ph: PHASES.indexOf(sim.phase),
+      off: sim.offTeam,
+      q: sim.q,
+      gc: sim.gclock,
+      sc: sim.clock,
+      s: [sim.score[0], sim.score[1]],
+      fo: [sim.fouls[0], sim.fouls[1]],
+      pl: PLAYS.indexOf(sim.play),
+      cv: guestDefends ? COVERS.indexOf(sim.cover) : undefined,
+      e,
+      b: [BALL.indexOf(b.state), Math.round(b.x * 20), Math.round(b.y * 20), Math.round(b.z * 20), b.holder, b.to, b.fl ? b.fl.shooter : -1],
+      c: [sim.ctrl[0], sim.ctrl[1]],
+      rb: sim.reb ? 1 : 0,
+      ft: sim.ft ? sim.ft.left : 0,
+      ev: guestDefends ? ev.filter((x) => x.k !== "play") : ev.filter((x) => x.k !== "cover"),
+    };
+  }
+
+  /** A thumb from the far phone. Anything that isn't a known action is dropped; it only ever moves its own team. */
+  take(inp: NetInput): boolean {
+    const [code, a, b] = inp;
+    if (!ALLOWED.has(code) || !Number.isFinite(a) || !Number.isFinite(b)) return false;
+    const sim = this.sim;
+    const g = this.guest;
+    if (code === IN.stick) sim.stick(g, Math.max(-1, Math.min(1, a / 127)), Math.max(-1, Math.min(1, b / 127)));
+    else if (code === IN.shootDown) sim.shootDown(g);
+    else if (code === IN.shootUp) sim.shootUp(g, Math.max(0, Math.round(a)));
+    else if (code === IN.pass) {
+      // He may only throw to his own teammates.
+      const t = sim.ents[Math.round(a)];
+      sim.pass(g, t && t.team === g ? t.i : -1);
+    } else if (code === IN.move) sim.dribble(g);
+    else if (code === IN.play && PLAYS[a]) sim.callPlay(g, PLAYS[a]!);
+    else if (code === IN.contest) sim.contest(g);
+    else if (code === IN.steal) sim.steal(g);
+    else if (code === IN.swap) sim.swap(g);
+    else if (code === IN.cover && COVERS[a]) sim.callCover(g, COVERS[a]!);
+    // Only this phone decides who sits in a seat.
+    else if (code === IN.seat) return false;
+    else return false;
+    return true;
+  }
+}
+
+/**
+ * The guest: a game object that never steps, written over by snaps. The screen draws it like any other game and
+ * sends its thumbs through `out`.
+ */
+export class GuestLink {
+  private last = -1;
+  /** Where each player is going (from the latest snap); positions ease toward it between snaps. */
+  private goal: number[] = [];
+  private fresh: Ev[] = [];
+  /** Thumbs waiting to be sent. */
+  readonly out: NetInput[] = [];
+  constructor(
+    readonly sim: HoopSim,
+    readonly me: 0 | 1 = 1,
+  ) {}
+
+  /** Take a snap from the host. Returns false for one that arrived out of order. */
+  apply(s: Snap): boolean {
+    if (s.k <= this.last) return false;
+    const sim = this.sim;
+    const turned = sim.offTeam !== s.off;
+    this.last = s.k;
+    sim.n = s.k;
+    sim.phase = PHASES[s.ph] ?? "live";
+    sim.offTeam = s.off;
+    sim.q = s.q;
+    sim.gclock = s.gc;
+    sim.clock = s.sc;
+    sim.score[0] = s.s[0];
+    sim.score[1] = s.s[1];
+    sim.fouls[0] = s.fo[0];
+    sim.fouls[1] = s.fo[1];
+    sim.play = PLAYS[s.pl] ?? "motion";
+    if (s.cv !== undefined) sim.cover = COVERS[s.cv] ?? "man";
+    sim.human[0] = s.off === this.me;
+    sim.human[1] = s.off !== this.me;
+    sim.ctrl[0] = s.c[0];
+    sim.ctrl[1] = s.c[1];
+    sim.reb = s.rb === 1;
+    sim.ft = s.ft ? { e: s.c[0], left: s.ft, wait: 0 } : null;
+    this.goal = s.e;
+    for (let i = 0; i < sim.ents.length; i++) {
+      const p = sim.ents[i]!;
+      const o = i * PER;
+      const f = s.e[o + 6]!;
+      p.side = f & 16 ? 1 : 0;
+      // A substitution: the same body on the floor, another player in it.
+      const ri = s.e[o + 10]!;
+      if (ri !== p.ri && sim.rosters[p.team][ri]) {
+        p.ri = ri;
+        p.pl = sim.rosters[p.team][ri]!;
+        p.st = sim.box[p.team][ri]!;
+      }
+      const far = Math.hypot(s.e[o]! / 20 - p.x, s.e[o + 1]! / 20 - p.y) > 9;
+      if (turned || far) {
+        // The floor turned end for end (or he was moved at a whistle): no easing across the court.
+        p.x = s.e[o]! / 20;
+        p.y = s.e[o + 1]! / 20;
+      }
+      p.z = s.e[o + 2]! / 20;
+      p.dir = s.e[o + 3]! / 100;
+      p.vx = s.e[o + 4]! / 10;
+      p.vy = s.e[o + 5]! / 10;
+      p.jump = f & 1 ? Math.max(p.jump, 1) : 0;
+      p.stun = f & 2 ? Math.max(p.stun, 1) : 0;
+      p.since = s.e[o + 11]!;
+      p.man = s.e[o + 12]!;
+      p.tx = p.x;
+      p.ty = p.y;
+      if (f & 4) {
+        const kind = KINDS[Math.floor(s.e[o + 9]! / 100)] ?? "jumper";
+        const pw = (s.e[o + 9]! % 100) / 10;
+        const t = s.e[o + 7]!;
+        // Keep the shot's own clock running forward on this phone; never wind it back to an older snap.
+        if (!p.shot || p.shot.kind !== kind || s.e[o + 8]! !== p.shot.rel) {
+          p.shot = { kind, t, ideal: IDEAL_OF[kind], lift: LIFT_OF[kind], rel: s.e[o + 8]!, read: { spot: 1, three: false, dist: 0, kind, base: 0 }, pw, gw: pw + 3.5, auto: (f & 8) > 0, open: 0, gx: p.x, gy: p.y };
+        } else p.shot.t = Math.max(p.shot.t, t);
+        p.act = "shoot";
+      } else {
+        p.shot = null;
+        p.act = "idle";
+      }
+    }
+    const b = sim.ball;
+    b.state = BALL[s.b[0]] ?? "held";
+    b.x = s.b[1] / 20;
+    b.y = s.b[2] / 20;
+    b.z = s.b[3] / 20;
+    b.holder = s.b[4];
+    b.to = s.b[5];
+    // The screen only asks a shot in the air who shot it and how long ago.
+    b.fl = s.b[6] >= 0 ? (b.fl && b.fl.shooter === s.b[6] ? b.fl : ({ shooter: s.b[6], t: 0 } as NonNullable<typeof b.fl>)) : null;
+    for (const ev of s.ev) {
+      sim.events.push(ev);
+      this.fresh.push(ev);
+    }
+    return true;
+  }
+
+  /** Between snaps: players glide toward where the host last said they were, and a shot's clock keeps counting. */
+  ease(dt: number) {
+    const sim = this.sim;
+    const k = 1 - Math.exp(-dt * 14);
+    for (let i = 0; i < sim.ents.length; i++) {
+      const p = sim.ents[i]!;
+      const o = i * PER;
+      if (this.goal.length < o + PER) continue;
+      // Lead the target a little with his speed so he doesn't trail the real thing.
+      const gx = this.goal[o]! / 20 + p.vx * 0.05;
+      const gy = this.goal[o + 1]! / 20 + p.vy * 0.05;
+      p.x += (gx - p.x) * k;
+      p.y += (gy - p.y) * k;
+      p.x = Math.max(1, Math.min(CT.w - 1, p.x));
+      if (p.shot && p.shot.rel < 0) p.shot.t += dt * HZ;
+    }
+    if (sim.ball.fl) sim.ball.fl.t += dt * HZ;
+  }
+
+  // ── the guest's thumbs ──────────────────────────────────────────────────
+
+  private lastStick = "";
+  stick(dx: number, dy: number) {
+    const m = Math.hypot(dx, dy);
+    const k = m > 1 ? 1 / m : 1;
+    const a = Math.round(dx * k * 127);
+    const b = Math.round(dy * k * 127);
+    if (`${a},${b}` === this.lastStick) return;
+    this.lastStick = `${a},${b}`;
+    this.out.push([IN.stick, a, b]);
+  }
+  shootDown() {
+    this.out.push([IN.shootDown, 0, 0]);
+  }
+  /** Let go: sends the step of the shot this phone was showing, which is what the release is judged on. */
+  shootUp() {
+    const me = this.mine();
+    const t = me && me.shot && me.shot.rel < 0 ? Math.max(1, Math.round(me.shot.t)) : 0;
+    this.out.push([IN.shootUp, t, 0]);
+  }
+  pass(to = -1) {
+    this.out.push([IN.pass, to, 0]);
+  }
+  dribble() {
+    this.out.push([IN.move, 0, 0]);
+  }
+  callPlay(play: (typeof PLAYS)[number]) {
+    this.out.push([IN.play, PLAYS.indexOf(play), 0]);
+  }
+  contest() {
+    this.out.push([IN.contest, 0, 0]);
+  }
+  steal() {
+    this.out.push([IN.steal, 0, 0]);
+  }
+  swap() {
+    this.out.push([IN.swap, 0, 0]);
+  }
+  callCover(cover: (typeof COVERS)[number]) {
+    this.out.push([IN.cover, COVERS.indexOf(cover), 0]);
+  }
+
+  /** This phone's player right now. */
+  mine(): Ent | null {
+    const role = this.sim.offTeam === this.me ? 0 : 1;
+    return this.sim.ents[this.sim.ctrl[role]] ?? null;
+  }
+  /** Events that arrived since the screen last asked. */
+  takeEvents(): Ev[] {
+    return this.fresh.splice(0);
+  }
+  /** Thumbs to send now. */
+  flush(): NetInput[] {
+    return this.out.splice(0);
+  }
+}
+
+const IDEAL_OF: Record<ShotKind, number> = { jumper: 34, layup: 24, dunk: 22, ft: 34 };
+const LIFT_OF: Record<ShotKind, number> = { jumper: 10, layup: 8, dunk: 8, ft: 34 };
