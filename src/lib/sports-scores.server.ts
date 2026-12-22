@@ -700,7 +700,7 @@ export async function syncScoreboard(sport: SportKey, date: string, competition 
   if (isEventSport(sport)) return { ok: true, games: 0 };
   const selected = normalizeCompetition(sport, competition);
   const { claimRefresh } = await import("./shared-refresh.server");
-  if (!await claimRefresh(`feed-board:${sport}:${selected}:${date}`, 4000)) return { ok: true, games: 0 };
+  if (!await claimRefresh(`feed-board:${sport}:${selected}:${date}`, 3000)) return { ok: true, games: 0 };
   const events = await fetchEvents(sport, date.replaceAll("-", ""), selected);
   if (!events) return { ok: false, games: 0 };
   const rows = eventRows(sport, events, date, selected);

@@ -40,7 +40,7 @@ export const scoreboardQuery = (sport: SportKey, date: string, competition = "")
     staleTime: 2_000,
     gcTime: 10 * 60_000,
     // Realtime pushes score changes into this cache; polling is the fallback and what nudges a fresh pull.
-    refetchInterval: (query) => (query.state.data?.live ? 8_000 : 45_000),
+    refetchInterval: (query) => (query.state.data?.live ? 4_000 : 45_000),
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: "always",
     refetchOnMount: "always",

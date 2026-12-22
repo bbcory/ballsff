@@ -5,7 +5,13 @@
  */
 export interface SlateGame { status: string; startTime: string | null }
 
-export const LIVE_MS = 5_000;
+/**
+ * Dec 21, 2026: was 5 s with the board asking every 8 s, so a watched slate pulled the feed about every 8 s
+ * (Monday night: scores trailed ESPN's own feed by 5 s on average, up to 16 s). With the board asking every 4 s
+ * (sports-scores-queries.ts) and this at 3 s, every ask pulls once a live slate is 3 s old: about every 4 s, shared
+ * by every viewer (refresh-gate) and pushed to all of them by realtime.
+ */
+export const LIVE_MS = 3_000;
 const MIXED_MS = 120_000;
 const QUIET_MS = 10 * 60_000;
 const PAST_FINAL_MS = 6 * 60 * 60_000;

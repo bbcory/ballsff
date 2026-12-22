@@ -83,7 +83,7 @@ export const getScoreboard = createServerFn({ method: "GET" })
       const key = `${data.sport}:${data.competition}:${date}`;
       const fast = live && hasFastScores(data.sport);
       if (fast) await gated(`fast:${key}`, 3_000, () => overlayFastLive(data.sport, date));
-      const full = () => gated(`full:${key}`, fast ? FULL_SYNC_MS : 4_000, () => syncScoreboard(data.sport, date, data.competition));
+      const full = () => gated(`full:${key}`, fast ? FULL_SYNC_MS : 3_000, () => syncScoreboard(data.sport, date, data.competition));
       // Live slate with fresh fast scores already stored: answer now, finish the full ESPN pull after
       // the response (stale-while-refresh). Forced pulls and empty slates still wait for it.
       const { runInBackground } = await import("@/lib/background.server");
