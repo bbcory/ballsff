@@ -46,6 +46,9 @@ describe("history season views", () => {
     // Each semifinal sits next to the game that fed it: E came from the 4v5 game.
     const semis = br.rounds[1]!.games.map((x) => [x.a.team, x.b.team].sort().join(""));
     expect(semis).toEqual(["BC", "AE"]);
+    // Seeds read from the bracket: a 6-team bracket is 8 slots with two byes, so 3v6 and 4v5 (pairs add to 9).
+    expect(br.rounds[0]!.games.every((x) => (x.a.seed ?? 0) + (x.b.seed ?? 0) === 9)).toBe(true);
+    expect(br.seeds.get("E")).toBe(5);
   });
 
   it("finishes: champion, runner-up, round lost in, missed playoffs", () => {
@@ -56,6 +59,27 @@ describe("history season views", () => {
     expect(f.get("A")!.label).toBe("Lost in semifinals");
     expect(f.get("D")!.kind).toBe("quarters");
     expect(f.get("F")!.kind).toBe("quarters");
+  });
+
+  it("an upset path still reads as the real bracket: seeds come from who met whom, not the standings tiebreak", () => {
+    // Standings say D is 4th and E 5th, but suppose the import's tiebreak put E 4th: the bracket (C v F, D v E,
+    // A meets the D/E winner) still decides. Swap who met A to the C/F side and the seeds swap with it.
+    const swapped = [
+      ...regular,
+      g(4, "C", "F", 100, 90, { playoff: true }),
+      g(4, "D", "E", 80, 95, { playoff: true }),
+      g(5, "A", "C", 110, 100, { playoff: true }),
+      g(5, "B", "E", 90, 120, { playoff: true }),
+      g(6, "A", "E", 130, 100, { playoff: true }),
+    ];
+    const br = seasonBracket(swapped, 2024)!;
+    // A (1) met C, so C/F is the 4v5 game; B (2) met E, so D/E is the 3v6 game.
+    expect(br.seeds.get("A")).toBe(1);
+    expect(br.seeds.get("C")).toBe(4);
+    expect(br.seeds.get("F")).toBe(5);
+    expect(br.seeds.get("D")).toBe(3);
+    expect(br.seeds.get("E")).toBe(6);
+    expect(br.champion).toBe("A");
   });
 
   it("missed playoffs in a four-team bracket", () => {

@@ -25,20 +25,85 @@ export interface SeasonBracket {
   /** The app's consolation bracket (app seasons only; ESPN imports don't keep it). */
   consolation: BracketRound[];
   finished: boolean;
+  /** Every team's seed for the season (bracket teams first, then the rest by standings). */
+  seeds: Map<string, number>;
 }
 
 export type FinishKind = "champion" | "runner-up" | "semis" | "quarters" | "early" | "missed" | "alive";
 export interface SeasonFinish { team: string; seed: number | null; kind: FinishKind; label: string; short: string; place: number }
 
-/** Regular-season seeds: the app's bracket seeds where a game carries them, else the standings order. */
-export function seasonSeeds(games: LoreGame[], season: number): Map<string, number> {
+/** Standings order (wins, fewer losses, points for), overlaid with the app's own bracket seeds where games carry them. */
+function standingSeeds(games: LoreGame[], season: number): { seeds: Map<string, number>; native: boolean } {
   const seeds = new Map(standings(games, season).map((r, i) => [r.team, i + 1]));
+  let native = false;
   for (const g of games) {
     if (g.season !== season || !g.playoff) continue;
-    if (g.homeSeed) seeds.set(g.homeId, g.homeSeed);
-    if (g.awaySeed) seeds.set(g.awayId, g.awaySeed);
+    if (g.homeSeed) { seeds.set(g.homeId, g.homeSeed); native = true; }
+    if (g.awaySeed) { seeds.set(g.awayId, g.awaySeed); native = true; }
   }
-  return seeds;
+  return { seeds, native };
+}
+
+/**
+ * Seeds as the bracket shows them. ESPN imports don't keep seeds and its tiebreakers aren't ours, so the
+ * standings order can put a "9 seed" in an 8-team bracket. A standard bracket pairs best against worst
+ * (1v8, 2v7, 3v6, 4v5; byes are the top seeds), so: byes are seeds 1..b by standings, each first-round
+ * pair's better team takes the next seed in order and its opponent the matching seed from the bottom.
+ * Teams outside the bracket follow in standings order.
+ */
+function bracketSeeds(base: Map<string, number>, first: { pairs: [string, string][]; byes: string[] }): Map<string, number> {
+  const rank = (t: string) => base.get(t) ?? 99;
+  const byes = [...first.byes].sort((a, b) => rank(a) - rank(b));
+  const pairs = first.pairs.map(([x, y]) => (rank(x) <= rank(y) ? [x, y] : [y, x]) as [string, string]).sort((a, b) => rank(a[0]) - rank(b[0]));
+  const size = byes.length + pairs.length * 2;
+  const out = new Map<string, number>();
+  byes.forEach((t, i) => out.set(t, i + 1));
+  pairs.forEach(([top, bottom], i) => { out.set(top, byes.length + i + 1); out.set(bottom, size - i); });
+  let next = size + 1;
+  for (const [t] of [...base.entries()].sort((a, b) => a[1] - b[1])) if (!out.has(t)) out.set(t, next++);
+  return out;
+}
+
+/**
+ * Seeds read backwards from a finished bracket: the final is seeds 1 and 2; a team holding seed s in a
+ * round of n teams came from a game in the round before that paired s with 2n + 1 − s (a full bracket of
+ * twice the size, so byes keep their seed). In each game the side whose path holds the better-ranked
+ * team takes the better seed. This always matches how a standard bracket (no reseeding) was drawn,
+ * which the standings order alone can't promise when tiebreakers differ.
+ */
+function treeSeeds(base: Map<string, number>, rounds: BracketRound[]): Map<string, number> | null {
+  const rank = (t: string) => base.get(t) ?? 99;
+  const feeder = (team: string, i: number) => (i > 0 ? rounds[i - 1]!.games.find((g) => g.a.team === team || g.b.team === team) : undefined);
+  const best = (team: string, i: number): number => {
+    const f = feeder(team, i);
+    if (!f) return rank(team);
+    return Math.min(best(f.a.team, i - 1), best(f.b.team, i - 1));
+  };
+  const out = new Map<string, number>();
+  const place = (team: string, i: number, seed: number) => {
+    const f = feeder(team, i);
+    if (!f) { out.set(team, seed); return; }
+    const n = 2 * rounds[i]!.games.length;
+    const [hi, lo] = best(f.a.team, i - 1) <= best(f.b.team, i - 1) ? [f.a.team, f.b.team] : [f.b.team, f.a.team];
+    place(hi, i - 1, seed);
+    place(lo, i - 1, 2 * n + 1 - seed);
+  };
+  const last = rounds.length - 1;
+  const fin = rounds[last]!.games[0]!;
+  const [top, other] = best(fin.a.team, last) <= best(fin.b.team, last) ? [fin.a.team, fin.b.team] : [fin.b.team, fin.a.team];
+  place(top, last, 1);
+  place(other, last, 2);
+  // A sane bracket gives every team a different seed from 1 up; otherwise fall back.
+  const vals = [...out.values()].sort((a, b) => a - b);
+  if (vals.some((v, i) => v !== i + 1)) return null;
+  let next = vals.length + 1;
+  for (const [t] of [...base.entries()].sort((a, b) => a[1] - b[1])) if (!out.has(t)) out.set(t, next++);
+  return out;
+}
+
+/** Seeds for a season: the app's own where it has them, else worked out from the bracket's first round. */
+export function seasonSeeds(games: LoreGame[], season: number, inProgress = false): Map<string, number> {
+  return seasonBracket(games, season, inProgress)?.seeds ?? standingSeeds(games, season).seeds;
 }
 
 const roundLabel = (fromEnd: number, total: number, bracketTeams: number) => {
@@ -80,7 +145,8 @@ function orderRounds(rounds: BracketRound[]) {
 }
 
 export function seasonBracket(games: LoreGame[], season: number, inProgress = false): SeasonBracket | null {
-  const seeds = seasonSeeds(games, season);
+  const { seeds: base, native } = standingSeeds(games, season);
+  const seeds = base;
   const po = games.filter((g) => g.season === season && g.playoff && !g.consolation).sort((a, b) => a.week - b.week);
   if (!po.length) return null;
   const weeks = [...new Set(po.map((g) => g.week))];
@@ -113,6 +179,15 @@ export function seasonBracket(games: LoreGame[], season: number, inProgress = fa
     }
     for (const g of r.games) { played.add(g.a.team); played.add(g.b.team); }
   });
+  // Seeds from the bracket's own shape (imports carry none); then put every side and bye in those terms.
+  const finalSeeds = native
+    ? base
+    : (rounds.at(-1)!.games.length === 1 ? treeSeeds(base, rounds) : null) ??
+      bracketSeeds(base, { pairs: rounds[0]!.games.map((g) => [g.a.team, g.b.team] as [string, string]), byes: rounds[0]!.byes.map((b) => b.team) });
+  for (const r of rounds) {
+    r.games = r.games.map((g) => asGame(g.game, finalSeeds));
+    r.byes = r.byes.map((b) => ({ team: b.team, seed: finalSeeds.get(b.team) ?? null }));
+  }
   rounds[0]!.byes.sort((a, b) => (a.seed ?? 99) - (b.seed ?? 99));
   // Name rounds from the end; the app's own round names win when the games carry them.
   rounds.forEach((r, i) => {
@@ -127,16 +202,16 @@ export function seasonBracket(games: LoreGame[], season: number, inProgress = fa
   const cons = games.filter((g) => g.season === season && g.consolation).sort((a, b) => a.week - b.week);
   const consolation: BracketRound[] = [...new Set(cons.map((g) => g.week))].map((w, i, all) => {
     const list = cons.filter((g) => g.week === w);
-    return { week: w, label: list[0]?.round ?? (i === all.length - 1 ? "Consolation Final" : "Consolation"), games: list.map((g) => asGame(g, seeds)), byes: [] };
+    return { week: w, label: list[0]?.round ?? (i === all.length - 1 ? "Consolation Final" : "Consolation"), games: list.map((g) => asGame(g, finalSeeds)), byes: [] };
   });
-  return { season, size: inBracket.size + rounds[0]!.byes.filter((b) => !inBracket.has(b.team)).length, rounds, champion, runnerUp, consolation, finished: Boolean(champion) };
+  return { season, size: inBracket.size + rounds[0]!.byes.filter((b) => !inBracket.has(b.team)).length, rounds, champion, runnerUp, consolation, finished: Boolean(champion), seeds: finalSeeds };
 }
 
 /** Where every team finished: champion, runner-up, the round they went out in, or missed the playoffs. */
 export function seasonFinishes(games: LoreGame[], season: number, inProgress = false): SeasonFinish[] {
   const st = standings(games, season);
-  const seeds = seasonSeeds(games, season);
   const br = seasonBracket(games, season, inProgress);
+  const seeds = br?.seeds ?? standingSeeds(games, season).seeds;
   const outIn = new Map<string, number>(); // team → index of the round they lost in
   const inBracket = new Set<string>();
   br?.rounds.forEach((r, i) => {
@@ -215,7 +290,7 @@ export function seasonRecap(games: LoreGame[], season: number, name: (id: string
   const out: RecapLine[] = [];
   const st = standings(games, season);
   const br = seasonBracket(games, season, inProgress);
-  const seeds = seasonSeeds(games, season);
+  const seeds = br?.seeds ?? standingSeeds(games, season).seeds;
   if (br?.champion) {
     const path = br.rounds.flatMap((r) => r.games.filter((g) => g.winner === br.champion).map((g) => (g.a.team === br.champion ? g.b.team : g.a.team)));
     const bye = br.rounds[0]?.byes.some((b) => b.team === br.champion);
