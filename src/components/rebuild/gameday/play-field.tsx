@@ -97,7 +97,7 @@ function camWide(s: PlaySim, onD: boolean, h: number, cover: number): CamWant {
   const flip = onD;
   let w: CamWant;
   // (A tray open at the line lifts the picture, so the formation is always above it.)
-  if (s.phase === "pre" || s.phase === "motion") w = { fx: FIELD_W / 2, fy: onD ? 9.5 : -5, back: 13.5, height: onD ? 11 : 8.6, ahead: onD ? 17 : 13, flip, lift: Math.max(0, cover - 66) * 0.72, speed: 2.6 };
+  if (s.phase === "pre" || s.phase === "motion") w = { fx: FIELD_W / 2, fy: onD ? 9.5 : -5, back: 13.5, height: onD ? 11 : 8.6, ahead: onD ? 17 : 13, flip, lift: Math.max(0, cover - 66) * 0.72 + (onD ? 34 : 0), speed: 2.6 };
   else if (!onD) {
     if (s.phase === "live") w = { fx: s.qb.x, fy: s.qb.y, back: 13.5, height: 9.4, ahead: 9, flip, lift: 0, speed: 4 };
     else if (s.phase === "air") w = { fx: b.x, fy: b.y - 2, back: 12.5, height: 8.6, ahead: 9, flip, lift: 0, speed: 5 };
@@ -801,7 +801,7 @@ export function PlayField({
 
   // Turned sideways (or on a wide screen) the panels dock to the right so the field stays in view.
   const wideScreen = isSideways() || (typeof window !== "undefined" && window.innerWidth > window.innerHeight);
-  const glass = "border border-white/15 bg-background/55 backdrop-blur-md";
+  const glass = "jp-glass";
   const pad = (
     <div
       className={`pointer-events-auto relative h-[118px] w-[118px] shrink-0 rounded-full ${glass}`}
@@ -815,8 +815,8 @@ export function PlayField({
       onPointerCancel={padUp}
       aria-label={phase === "run" ? "Run" : "Move"}
     >
-      <div className="pointer-events-none absolute inset-3 rounded-full border border-white/10" />
-      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[52px] w-[52px] rounded-full bg-primary/90 shadow-lg" style={{ transform: `translate(calc(-50% + ${stick[0] * 30}px), calc(-50% + ${stick[1] * 30}px))` }} />
+      <div className="jp-stick-ring" />
+      <div className="jp-stick-knob" style={{ transform: `translate(calc(-50% + ${stick[0] * 30}px), calc(-50% + ${stick[1] * 30}px))` }} />
     </div>
   );
   const round = "pointer-events-auto flex items-center justify-center rounded-full font-display leading-none active:scale-95";
@@ -873,7 +873,7 @@ export function PlayField({
           <div className="flex items-end justify-between">
             {pad}
             <div className="flex flex-col items-end gap-2">
-              <span className="pointer-events-none rounded-full bg-background/85 px-2.5 py-1 text-[11px] font-semibold">{D_HINT[dAct]}</span>
+              <span className="pointer-events-none jp-chip">{D_HINT[dAct]}</span>
               <div className="flex items-end gap-1.5 pr-1">
                 <button type="button" onPointerDown={() => simRef.current?.switchDef()} className={`${round} ${glass} h-[46px] w-[46px] text-[9px]`}>
                   SWITCH

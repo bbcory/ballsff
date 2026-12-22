@@ -247,8 +247,8 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
           ) : phase === "done" && r ? (
             <div className="mt-3 flex flex-col items-center gap-1">
               <ResultBanner r={r} def={onD} />
-              {result?.mine && <span className="animate-in fade-in rounded-full bg-primary px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary-foreground">Your play</span>}
-              <span className="rounded-full bg-background/85 px-3 py-1 text-xs">
+              {result?.mine && <span className="jp-first-down">Your play</span>}
+              <span className="jp-chip">
                 {result?.who ? `${lastName(result.who)} · ` : ""}
                 {r.note}
                 {(r.kind === "pass" && sim.o.play.kind !== "run") || r.kind === "inc" ? ` · ${r.air} air yards` : ""} · vs {LOOK_NAME[shown]}
@@ -258,11 +258,11 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
         }
         panel={
           phase === "done" ? (
-            <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/15 bg-background/85 p-2 backdrop-blur-md">
-              <button type="button" onClick={again} className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface text-sm font-semibold">
+            <div className="grid grid-cols-2 gap-2 border-l-4 border-[var(--tm-ink)] bg-background/85 p-2">
+              <button type="button" onClick={again} className="rb-ghost">
                 <RotateCcw className="h-4 w-4" /> Run it back
               </button>
-              <button type="button" onClick={nextPlay} className="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+              <button type="button" onClick={nextPlay} className="rb-cta">
                 Next play
               </button>
               <button type="button" onClick={() => (setTally(ZERO), setResult(null), los === START ? setN((x) => x + 1) : setLos(START))} className="col-span-2 text-center text-[11px] text-muted-foreground underline">

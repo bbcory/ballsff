@@ -3594,3 +3594,19 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
   .jp-looks .jp-card-name { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { .jp-sheet, .jp-grid, .jp-tray, .jp-tell { animation: none; } }
+
+/* The score bug, result stamp and thumb controls on the field. */
+.jp-bug { pointer-events: auto; display: flex; height: 36px; align-items: stretch; background: color-mix(in oklch, var(--background) 86%, transparent); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 9px 100%); }
+.jp-bug-team { flex: 1; min-width: 0; display: flex; align-items: stretch; }
+.jp-bug-team[data-right] { flex-direction: row-reverse; }
+.jp-bug-ab { flex: none; width: 66px; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 21px; line-height: 1; letter-spacing: .03em; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); box-shadow: inset 0 -4px 0 var(--c2); }
+.jp-bug-ab b { font-weight: inherit; margin-top: -3px; }
+.jp-bug-team[data-right] .jp-bug-ab { clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%); }
+.jp-bug-pts { flex: 1; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; animation: rb-pop .32s cubic-bezier(.2, .9, .3, 1) both; }
+.jp-bug-down { padding: 4px 12px 3px 9px; font-family: var(--font-display); font-size: 17px; line-height: 1; letter-spacing: .02em; color: var(--background); background: var(--foreground); clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+.jp-result { padding: .22em .55em .16em .5em; letter-spacing: .02em; clip-path: polygon(0 0, 100% 0, calc(100% - .28em) 100%, 0 100%); }
+.jp-first-down { padding: 4px 14px 4px 11px; font-size: 12px; font-weight: 800; line-height: 1.1; letter-spacing: .02em; color: #14100a; background: #ffd21f; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.jp-glass { background: radial-gradient(circle at 50% 30%, rgb(255 255 255 / .16), rgb(8 12 18 / .5) 70%); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .28); }
+.jp-stick-ring { pointer-events: none; position: absolute; inset: 21px; border-radius: 99px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); }
+.jp-stick-knob { pointer-events: none; position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 99px; background: radial-gradient(circle at 50% 28%, #fff, #c9d0da 60%, #98a2b0); box-shadow: 0 6px 14px rgb(0 0 0 / .45), inset 0 0 0 4px rgb(255 255 255 / .35); }
+@media (prefers-reduced-motion: reduce) { .jp-bug-pts { animation: none; } }

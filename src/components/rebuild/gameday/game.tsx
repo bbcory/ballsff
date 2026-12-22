@@ -437,15 +437,15 @@ export function JumpInGame({
           ) : after ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
               {r && <ResultBanner r={r} def={after.def} first={!after.def && !r.td && (r.kind === "pass" || r.kind === "run") && r.yards > 0 && w?.kind === "off" && w.down === 1} />}
-              {after.mine && <span className="animate-in fade-in rounded-full bg-primary px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary-foreground">Your play</span>}
+              {after.mine && <span className="jp-first-down">Your play</span>}
               {r && (
-                <span className="rounded-full bg-background/85 px-3 py-1 text-xs">
+                <span className="jp-chip">
                   {after.who ? `${lastName(after.who)} · ` : ""}
                   {r.note}
                 </span>
               )}
               {after.lines.length > 0 && (
-                <div className="w-full max-w-sm rounded-xl bg-background/92 p-3 text-left text-xs leading-5">
+                <div className="w-full max-w-md border-l-4 border-[var(--tm-ink)] bg-background/90 p-3 text-left text-xs leading-5">
                   {after.lines.slice(-6).map((l, i) => (
                     <div key={i}>{l}</div>
                   ))}

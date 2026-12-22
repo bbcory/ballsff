@@ -12,7 +12,7 @@ import type { Stage } from "./stage3d";
 const GOLD = "#ffd21f";
 
 function label(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, bg = "rgba(8,14,10,0.72)", ink = "#fff") {
-  c.font = `700 ${size}px system-ui, sans-serif`;
+  c.font = `700 ${size}px Barlow, system-ui, sans-serif`;
   c.textAlign = "center";
   c.textBaseline = "middle";
   const w = c.measureText(text).width + size * 0.9;
@@ -43,7 +43,18 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
     const p = st.headOf(id);
     if (!e || !p || !p[3]) return;
     const text = star ? `★ ${last(e.p.n)}` : last(e.p.n);
-    label(c, text, clampN(p[0], 34, w - 34), p[1] - size * 1.1, size, star ? "rgba(20,16,4,0.82)" : bg, star ? GOLD : "#fff");
+    void bg;
+    // Plain type with a dark edge, the way a broadcast tags a player: a dozen pills hid the field.
+    const [x, y] = [clampN(p[0], 34, w - 34), p[1] - size * 0.85];
+    c.font = `700 ${size + 0.5}px Barlow, system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineJoin = "round";
+    c.lineWidth = 3.2;
+    c.strokeStyle = "rgba(5,9,7,0.82)";
+    c.strokeText(text, x, y);
+    c.fillStyle = star ? GOLD : "#ffffff";
+    c.fillText(text, x, y);
   };
   for (const e of sim.ents) {
     const isT = sim.targets.includes(e);
@@ -111,9 +122,9 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
       const [sx, sy, ppy, ok] = st.project(k.x, k.y, 1.2);
       const [ex, ey] = st.project(k.x + k.dx * 2.1, k.y + k.dy * 2.1, 1.2);
       if (!ok) continue;
-      c.globalAlpha = Math.min(1, k.life / 0.28) * 0.5;
+      c.globalAlpha = Math.min(1, k.life / 0.28) * 0.22;
       c.strokeStyle = "#ffffff";
-      c.lineWidth = Math.max(1, ppy * 0.12);
+      c.lineWidth = Math.max(1, Math.min(2.5, ppy * 0.05));
       c.beginPath();
       c.moveTo(sx, sy);
       c.lineTo(ex, ey);
@@ -166,7 +177,7 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
       } else {
         c.fillStyle = p.color;
         c.beginPath();
-        c.arc(px, py, Math.max(1, ppy * p.size * (p.kind === "spark" ? k : 1)), 0, Math.PI * 2);
+        c.arc(px, py, Math.max(0.8, Math.min(3.2, ppy * p.size * (p.kind === "spark" ? k * 0.6 : 0.5))), 0, Math.PI * 2);
         c.fill();
       }
     }

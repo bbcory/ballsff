@@ -564,18 +564,18 @@ export function OnlineMatch({
           ) : stage === "result" && last ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
               <ResultBanner r={last.r} def={last.def} />
-              {last.mine && <span className="rounded-full bg-primary px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary-foreground">Your play</span>}
-              <span className="rounded-full bg-background/85 px-3 py-1 text-xs">{last.r.note}</span>
+              {last.mine && <span className="jp-first-down">Your play</span>}
+              <span className="jp-chip">{last.r.note}</span>
             </div>
           ) : (
             <div className="mt-2 flex flex-col items-center gap-1">
-              <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">
+              <span className="jp-chip">
                 {peer === "wait" ? `Waiting for ${names[seat === 0 ? 1 : 0]}…` : playing ? (iSnap ? "Your ball" : phase === "pre" ? "They're at the line" : onO ? "Your ball" : "Stop them") : onO ? `Your ball · ${ord(m.down)} & ${m.togo} on ${spot(m.yl)}` : `You're on defense · ${ord(m.down)} & ${m.togo}`}
               </span>
-              {stage === "call" && peer !== "wait" && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] tabular-nums text-muted-foreground">{locked ? "Called. Waiting on them" : `${left}s to call it`}</span>}
+              {stage === "call" && peer !== "wait" && <span className="jp-chip tabular-nums">{locked ? "Called. Waiting on them" : `${left}s to call it`}</span>}
               {playing && phase === "pre" && onO && <MotionTell sim={sim} />}
               {stage === "call" && m.snap === 0 && rulesLine(rules) && <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground">House rules: {rulesLine(rules)}</span>}
-              {m.log.length > 0 && stage === "call" && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">Last: {m.log[m.log.length - 1]}</span>}
+              {m.log.length > 0 && stage === "call" && <span className="jp-chip tabular-nums">Last: {m.log[m.log.length - 1]}</span>}
             </div>
           )
         }

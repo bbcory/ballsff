@@ -112,3 +112,10 @@
 - **Playable basketball:** replace the body of `rebuild/nba/nba-jump.tsx` (`NbaJump({ team })`); the Jump In tab and front page already point at it. Baseball and hockey have no Jump In (`SPORTS[k].jump`).
 - Friends leagues (basketball): `lib/rebuild-friends.*`, `rebuild/nba/nba-friends.tsx`, tables in migration 0297. Every change a screen makes to an NBA save passes its name to `update(fn, op)`; without one it isn't available in a friends league.
 
+## Jump In screens and look (Dec 22, 2026)
+- **Call sheet** `rebuild/gameday/call-sheet.tsx` (`CallSheet`, `DefenseSheet`), **the bar at the line** `line-bar.tsx` (`LineBar`, `DefenseBar`, `MotionTell`), **drawings** `play-art.tsx` (drawn from design.ts, never by hand). Styles are the `.jp-*` block at the end of styles.css: team color is structure, SNAP / READY is the one main action, selected is white. The game is drawn sideways, so the screen is about 844×390 (check 667×375 too). Pages, never scrolling.
+- `GameScreen` is portaled to the page body, outside `.rebuild`: pass it `team` or the team colors are missing.
+- A tap near a player (46 px, measured on screen) opens his routes; with a tray open a tap on grass only closes it.
+- **Players** are `body3d.ts`: one skinned mesh swept from rings, thirteen joints, all clothing on one canvas per player, a real helmet shell and cage. `stage3d.ts` `Rig.update` only poses bones (outward is − for the left arm and leg). Bodies are kept between downs; don't rebuild them when only the play changes. Sideline people and officials use the same bodies through `standing()`.
+- **Field** `turfMaterial` works grass blades into the painted field in the shader. Numbers face the sidelines like a real field. The front rows of the crowd are cut-outs that jump on big plays (`stadium3d.ts` `fans`).
+- Budget: about 360 draw calls and 330k triangles a frame, shadows included (it was 1,340 calls). Keep new scenery instanced.

@@ -11,6 +11,7 @@ import * as THREE from "three";
 
 import { FIELD_W } from "@/lib/rebuild/play/design";
 
+import { bodyShapes, capGeometry, HEAD_Y, isShared, paintPlayer, standing, type Paint, type Stand } from "./body3d";
 import type { Kit } from "./draw";
 
 const HALF = FIELD_W / 2;
@@ -34,46 +35,116 @@ function texOf(cv: HTMLCanvasElement, repeat = false): THREE.CanvasTexture {
   return t;
 }
 
-/** Rows of fans: bodies in both teams' colors, heads, the odd empty seat, aisles. */
-function paintCrowd(kit: Kit, bias: number): HTMLCanvasElement {
-  const [cv, c] = canvasOf(1024, 512);
-  c.fillStyle = "#12141a";
-  c.fillRect(0, 0, 1024, 512);
+/** What people in the stands are wearing: mostly the home team, some visitors, the rest coats and hoodies. */
+function crowdColors(kit: Kit): string[] {
   const home = kit.mid?.c ?? kit.own?.c ?? kit.oc;
-  const cols = [home, home, home, kit.ez, kit.oc, "#e6e8ee", "#2b2f37", "#8b93a1", "#c9a26b", "#1d2026", "#f4f5f7"];
-  const skin = ["#8d5a3b", "#c68e6a", "#e0ac86", "#6b4226"];
-  const rows = 26;
-  const rh = 512 / rows;
+  const away = home === kit.ez ? kit.oc : kit.ez;
+  return [home, home, home, home, "#1b1e26", "#2a2f3a", "#d9dce3", away, "#3a3f4a", home, "#141821", "#7d8594", "#5a4a3a", "#23304a"];
+}
+const mixHex = (hex: string, k: number, to = 14) => {
+  const n = parseInt(hex.replace("#", ""), 16);
+  const f = (c: number) => Math.round(c * (1 - k) + to * k);
+  return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
+};
+
+/** The far rows, painted: small, dim and soft, so they read as a full house and not a pattern. */
+function paintCrowd(kit: Kit, bias: number): HTMLCanvasElement {
+  const [cv, c] = canvasOf(2048, 1024);
+  c.fillStyle = "#0b0d13";
+  c.fillRect(0, 0, 2048, 1024);
+  const cols = crowdColors(kit);
+  const skin = ["#7a5038", "#a9785a", "#c0957a", "#55361f"];
+  const rows = 34;
+  const rh = 1024 / rows;
   for (let r = 0; r < rows; r++) {
     const y = r * rh;
-    // The step each row sits on.
-    c.fillStyle = "rgba(255,255,255,0.035)";
-    c.fillRect(0, y + rh - 2.5, 1024, 2.5);
-    for (let i = 0; i < 128; i++) {
-      // Aisles.
-      if (i % 32 === 0) continue;
+    for (let i = 0; i < 170; i++) {
+      // Aisles, and a few empty seats.
+      if (i % 34 < 1) continue;
       const h = hash(i + r * 3 + bias, r * 17 + 5);
-      if (h < 0.05) continue;
-      const x = i * 8 + (r % 2) * 4;
-      c.fillStyle = cols[Math.floor(hash(i * 5 + 1 + bias, r * 3 + 9) * cols.length)] as string;
-      c.fillRect(x - 3.2, y + rh * 0.42, 6.4, rh * 0.58);
-      c.fillStyle = skin[Math.floor(hash(i + 11, r + bias) * skin.length)] as string;
+      if (h < 0.06) continue;
+      // Nobody sits on a grid.
+      const x = i * 12.05 + (r % 2) * 6 + (hash(i, r + 7 + bias) - 0.5) * 5;
+      const up = (hash(i + 3, r * 5 + bias) - 0.5) * 6;
+      const dim = 0.3 + hash(i * 3, r + bias) * 0.35;
+      const w = 5 + hash(i, r * 7) * 1.6;
+      c.fillStyle = mixHex(cols[Math.floor(hash(i * 5 + 1 + bias, r * 3 + 9) * cols.length)] as string, dim);
       c.beginPath();
-      c.arc(x, y + rh * 0.3, 2.7, 0, Math.PI * 2);
+      c.roundRect(x - w, y + rh * 0.42 + up, w * 2, rh * 0.75, 4);
       c.fill();
-      // Hats and raised arms here and there.
-      if (h > 0.82) {
-        c.fillStyle = cols[Math.floor(h * 97) % cols.length] as string;
-        c.fillRect(x - 2.8, y + rh * 0.14, 5.6, 2.4);
+      if (h > 0.86) {
+        // Arms up.
+        c.fillRect(x - w, y + rh * 0.08 + up, 2.4, rh * 0.5);
+        c.fillRect(x + w - 2.4, y + rh * 0.02 + up, 2.4, rh * 0.55);
+      }
+      c.fillStyle = mixHex(skin[Math.floor(hash(i + 11, r + bias) * skin.length)] as string, dim * 0.8);
+      c.beginPath();
+      c.arc(x, y + rh * 0.3 + up, 3.7, 0, Math.PI * 2);
+      c.fill();
+      if (h > 0.55 && h < 0.8) {
+        c.fillStyle = mixHex(h > 0.68 ? (cols[0] as string) : "#20242c", dim);
+        c.beginPath();
+        c.arc(x, y + rh * 0.27 + up, 3.9, Math.PI, 0);
+        c.fill();
       }
     }
   }
   // Darker toward the back of the deck, so the bowl has depth.
-  const g = c.createLinearGradient(0, 0, 0, 512);
-  g.addColorStop(0, "rgba(0,0,0,0.42)");
-  g.addColorStop(1, "rgba(0,0,0,0)");
+  const g = c.createLinearGradient(0, 0, 0, 1024);
+  g.addColorStop(0, "rgba(4,6,12,0.72)");
+  g.addColorStop(0.7, "rgba(4,6,12,0.18)");
+  g.addColorStop(1, "rgba(4,6,12,0)");
   c.fillStyle = g;
-  c.fillRect(0, 0, 1024, 512);
+  c.fillRect(0, 0, 2048, 1024);
+  return cv;
+}
+
+/** One fan as a cut-out: jacket or jersey, face, hair or a cap, and what his arms are doing. */
+function paintFan(shirt: string, k: number): HTMLCanvasElement {
+  const [cv, c] = canvasOf(64, 96);
+  const skin = ["#8d5a3b", "#c68e6a", "#d9a98a", "#5d3b25"][k % 4] as string;
+  const lit = (hex: string, d: number) => mixHex(hex, d, 10);
+  c.lineCap = "round";
+  const arms = k % 5;
+  // Sleeves first, behind the body.
+  c.strokeStyle = lit(shirt, 0.34);
+  c.lineWidth = 11;
+  c.beginPath();
+  if (arms === 0) (c.moveTo(18, 52), c.lineTo(9, 22), c.moveTo(46, 52), c.lineTo(56, 20));
+  else if (arms === 1) (c.moveTo(46, 52), c.lineTo(57, 26));
+  else (c.moveTo(18, 52), c.lineTo(15, 80), c.moveTo(46, 52), c.lineTo(49, 80));
+  c.stroke();
+  c.fillStyle = skin;
+  for (const [x, y] of arms === 0 ? [[8, 15], [57, 13]] : arms === 1 ? [[58, 19]] : []) {
+    c.beginPath();
+    c.arc(x as number, y as number, 5, 0, Math.PI * 2);
+    c.fill();
+  }
+  // Body, lit from above.
+  const g = c.createLinearGradient(0, 40, 0, 96);
+  g.addColorStop(0, lit(shirt, 0.1));
+  g.addColorStop(1, lit(shirt, 0.62));
+  c.fillStyle = g;
+  c.beginPath();
+  c.roundRect(14, 40, 36, 60, 12);
+  c.fill();
+  // Neck, head, hair.
+  c.fillStyle = lit(skin, 0.3);
+  c.fillRect(27, 33, 10, 10);
+  c.fillStyle = skin;
+  c.beginPath();
+  c.ellipse(32, 25, 9.5, 11.5, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = k % 3 === 0 ? lit(shirt, 0.15) : (["#1c1512", "#3a2618", "#16130f"][k % 3] as string);
+  c.beginPath();
+  c.ellipse(32, 20, 10.5, 9, 0, Math.PI, 0);
+  c.fill();
+  if (k % 3 === 0) c.fillRect(20, 18.5, 24, 3.5);
+  // A scarf in someone else's color now and then.
+  if (k % 4 === 1) {
+    c.fillStyle = "#e6e8ee";
+    c.fillRect(20, 40, 24, 6);
+  }
   return cv;
 }
 
@@ -338,13 +409,49 @@ export function buildStadium(): Stadium {
       group.add(table);
     }
   }
-  const PEOPLE = 150;
-  const bodies = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.34, 0.95, 3, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), PEOPLE);
-  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.27, 10, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), PEOPLE);
-  const legs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 1.0, 0.34), new THREE.MeshLambertMaterial({ color: 0xffffff }), PEOPLE);
-  for (const m of [bodies, heads, legs]) {
-    m.frustumCulled = false;
-    group.add(m);
+  // The people on the sidelines wear the same bodies as the players, frozen in a stance and drawn by the dozen.
+  const stances: Record<Stand, THREE.BufferGeometry> = { stand: standing(0.35, "stand"), hips: standing(0.35, "hips"), folded: standing(0.6, "folded") };
+  const cap = capGeometry();
+  const crew = new THREE.Group();
+  group.add(crew);
+  const clearCrew = () => {
+    for (const o of [...crew.children]) {
+      const m = o as THREE.InstancedMesh;
+      crew.remove(m);
+      const mat = m.material as THREE.MeshStandardMaterial;
+      mat.map?.dispose();
+      mat.dispose();
+      m.dispose();
+    }
+  };
+  // The first rows of the lower deck are cut-outs of real-looking fans, a dozen kinds, each kind bouncing on its own beat.
+  const fans: THREE.InstancedMesh[] = [];
+  const FANS = 14;
+  {
+    const card = new THREE.PlaneGeometry(1.25, 1.88);
+    card.translate(0, 0.72, 0);
+    const spots: THREE.Matrix4[][] = Array.from({ length: FANS }, () => []);
+    const o3 = new THREE.Object3D();
+    for (let r = 0; r < 11; r++) {
+      const n = 330 + r * 9;
+      for (let i = 0; i < n; i++) {
+        if (hash(i + r * 7, 71) < 0.05 || i % 33 === 0) continue;
+        const [x, z, nx, nz] = ringAt((i + (r % 2) * 0.5) / n, A, B, R);
+        const out = 0.75 + r * 1.92;
+        o3.position.set(x + nx * out + (hash(i, r) - 0.5) * 0.3, 2.3 + r * 1.206 + (hash(i, r + 9) - 0.5) * 0.24, z + nz * out);
+        o3.rotation.set(0, Math.atan2(-nx, -nz), 0);
+        o3.scale.setScalar(0.92 + hash(i, r + 31) * 0.2);
+        o3.updateMatrix();
+        (spots[Math.floor(hash(i * 3 + 1, r * 11 + 2) * FANS)] as THREE.Matrix4[]).push(o3.matrix.clone());
+      }
+    }
+    spots.forEach((list) => {
+      const m = new THREE.InstancedMesh(card, new THREE.MeshBasicMaterial({ color: 0xffffff, alphaTest: 0.5, side: THREE.FrontSide }), list.length);
+      list.forEach((x, i) => m.setMatrixAt(i, x));
+      m.frustumCulled = false;
+      fans.push(m);
+      ring.add(m);
+    });
   }
 
   let crowdTexLow: THREE.Texture | null = null;
@@ -367,50 +474,62 @@ export function buildStadium(): Stadium {
     board.map = boardTex;
     for (const m of [crowdLow, crowdUp, ribbon, ribbon2, board]) m.needsUpdate = true;
 
+    const cols = crowdColors(kit);
+    fans.forEach((m, i) => {
+      const mat = m.material as THREE.MeshBasicMaterial;
+      mat.map?.dispose();
+      mat.map = texOf(paintFan(cols[i % cols.length] as string, i));
+      mat.needsUpdate = true;
+    });
+
     // Who's standing where. Left sideline is the team in colors, right is the team in white.
-    const mine = kit.swap ? "#f4f5f7" : kit.oc;
-    const mineHat = kit.swap ? kit.dc : kit.oc2;
-    const theirs = kit.swap ? kit.oc : "#f4f5f7";
-    const theirsHat = kit.swap ? kit.oc2 : kit.dc;
-    const m4 = new THREE.Matrix4();
-    const col = new THREE.Color();
-    const skin = ["#8d5a3b", "#c68e6a", "#e0ac86", "#6b4226"];
-    let n = 0;
-    const put = (x: number, abs: number, shirt: string, head: string, pants: string, tall = 1) => {
-      if (n >= PEOPLE) return;
-      m4.makeScale(1, tall, 1).setPosition(x, 1.0 + 0.82 * tall, -abs);
-      bodies.setMatrixAt(n, m4);
-      bodies.setColorAt(n, col.set(shirt));
-      m4.makeScale(1, 1, 1).setPosition(x, 1.0 + 1.72 * tall, -abs);
-      heads.setMatrixAt(n, m4);
-      heads.setColorAt(n, col.set(head));
-      m4.makeScale(1, 1, 1).setPosition(x, 0.5, -abs);
-      legs.setMatrixAt(n, m4);
-      legs.setColorAt(n, col.set(pants));
-      n++;
+    clearCrew();
+    const skins = ["#8d5a3b", "#c68e6a", "#e0ac86", "#6b4226"];
+    const base: Paint = { jersey: "#ffffff", trim: "#ffffff", ink: "#ffffff", outline: "rgba(0,0,0,0)", pants: "#23262e", stripe: "#23262e", sock: "#15171c", skin: "#8d5a3b", glove: "#8d5a3b", shoe: "#101216" };
+    const outfits = new Map<string, { paint: Paint; stance: Stand; top: "helmet" | "cap" | "bare"; hat: string; num: string; at: THREE.Matrix4[] }>();
+    const o3 = new THREE.Object3D();
+    const put = (key: string, x: number, abs: number, face: number, paint: Partial<Paint>, stance: Stand, top: "helmet" | "cap" | "bare", hat: string, num = "", size = 1.42) => {
+      const skin = paint.skin ?? base.skin;
+      const o = outfits.get(key) ?? { paint: { ...base, glove: skin, ...paint }, stance, top, hat, num, at: [] };
+      outfits.set(key, o);
+      o3.position.set(x, 0, -abs);
+      o3.rotation.set(0, face, 0);
+      o3.scale.set(size, size * (0.96 + hash(Math.round(abs * 10), 3) * 0.08), size);
+      o3.updateMatrix();
+      o.at.push(o3.matrix.clone());
     };
-    for (const [sx, shirt, hat] of [
-      [-1, mine, mineHat],
-      [1, theirs, theirsHat],
-    ] as const) {
-      // Players standing along the bench area, two deep, a few with helmets on.
-      for (let i = 0; i < 44; i++) {
-        const row = i % 2;
-        const abs = 30 + (i >> 1) * 1.85 + hash(i, sx + 5) * 0.9;
-        const helmet = hash(i, 31 + sx) > 0.45;
-        put(sx * (HALF + 3.4 + row * 1.7 + hash(i, 77) * 0.5), abs, shirt, helmet ? hat : (skin[i % 4] as string), lum(shirt) > 0.6 ? hat : "#e9eaee", 1.05);
+    const mine = kit.swap ? { jersey: "#f1f2f5", trim: kit.dc, pants: "#eceef2", hat: kit.dc } : { jersey: kit.oc, trim: kit.oc2, pants: lum(kit.oc2) > 0.75 ? "#e9eaee" : kit.oc2, hat: lum(kit.oc2) > 0.9 ? kit.oc : kit.oc2 };
+    const theirs = kit.swap ? { jersey: kit.oc, trim: kit.oc2, pants: lum(kit.oc2) > 0.75 ? "#e9eaee" : kit.oc2, hat: lum(kit.oc2) > 0.9 ? kit.oc : kit.oc2 } : { jersey: "#f1f2f5", trim: kit.dc, pants: "#eceef2", hat: kit.dc };
+    const kinds: Stand[] = ["stand", "hips", "folded", "hips"];
+    for (const [sx, t] of [[-1, mine], [1, theirs]] as const) {
+      const inward = sx < 0 ? -Math.PI / 2 : Math.PI / 2;
+      // Players along the bench area, two and three deep, some with helmets on, all looking at the field.
+      for (let i = 0; i < 40; i++) {
+        const row = i % 3;
+        const k = i % 4;
+        const abs = 31 + i * 0.96 + hash(i, sx + 5) * 0.8;
+        put(`p${sx}${k}`, sx * (HALF + 4 + row * 1.5 + hash(i, 77) * 0.7), abs, inward + (hash(i, 19) - 0.5) * 1.1, { jersey: t.jersey, trim: t.trim, ink: lum(t.jersey) > 0.6 ? t.trim : "#ffffff", pants: t.pants, stripe: t.trim, sock: lum(t.jersey) > 0.6 ? t.trim : t.jersey, skin: skins[k] as string }, kinds[k] as Stand, k % 2 ? "bare" : "helmet", t.hat, String([58, 24, 91, 12][k]));
       }
-      // Coaches up at the sideline in dark pullovers and headsets.
-      for (let i = 0; i < 7; i++) put(sx * (HALF + 1.5 + hash(i, 3) * 0.8), 36 + i * 4.6 + hash(i, sx + 9) * 2, i % 3 === 0 ? "#f4f5f7" : "#161a22", skin[(i + 1) % 4] as string, "#2a2e38");
-      // Photographers and camera crews kneeling along the end lines and corners.
-      for (let i = 0; i < 9; i++) put(sx * (4 + i * 2.1), i % 2 ? -13.5 : 113.5, "#3b4252", skin[i % 4] as string, "#1a1d24", 0.7);
-      // Security and staff in yellow jackets facing the stands.
-      for (let i = 0; i < 12; i++) put(sx * (HALF + 8.6), 2 + i * 8.6, "#e3c400", skin[(i + 2) % 4] as string, "#1a1d24", 0.95);
+      // Coaches in team pullovers and caps up near the line.
+      for (let i = 0; i < 6; i++) put(`c${sx}${i % 2}`, sx * (HALF + 2.6 + hash(i, 3) * 0.7), 37 + i * 5.1 + hash(i, sx + 9) * 2, inward + (hash(i, 7) - 0.5) * 0.7, { jersey: i % 2 ? "#1a1e27" : lum(t.jersey) > 0.6 ? t.trim : t.jersey, trim: "#2a2f3a", pants: i % 2 ? "#a99878" : "#22262f", stripe: i % 2 ? "#a99878" : "#22262f", skin: skins[(i % 2) + 1] as string }, i % 2 ? "folded" : "hips", "cap", lum(t.jersey) > 0.6 ? t.trim : t.jersey);
+      // Photographers at the end lines, and staff in yellow facing the stands.
+      for (let i = 0; i < 7; i++) put("photo", sx * (4 + i * 2.5), i % 2 ? -13.8 : 113.8, i % 2 ? 0 : Math.PI, { jersey: "#3b4252", trim: "#2b303b", skin: skins[1] as string }, "folded", "cap", "#20242c", "", 1.05);
+      for (let i = 0; i < 9; i++) put("staff", sx * (HALF + 8.7), 4 + i * 11.4, inward + Math.PI, { jersey: "#d8c21a", trim: "#1a1d24", skin: skins[2] as string }, "stand", "cap", "#1a1d24");
     }
-    bodies.count = heads.count = legs.count = n;
-    for (const m of [bodies, heads, legs]) {
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    const shapes = bodyShapes();
+    const many = (geo: THREE.BufferGeometry, mat: THREE.Material, at: THREE.Matrix4[], lift = 0) => {
+      const m = new THREE.InstancedMesh(geo, mat, at.length);
+      const up = new THREE.Matrix4().makeTranslation(0, lift, 0);
+      at.forEach((x, i) => m.setMatrixAt(i, x.clone().multiply(up)));
+      m.frustumCulled = false;
+      crew.add(m);
+    };
+    for (const o of outfits.values()) {
+      const map = paintPlayer(o.paint, o.num, "");
+      many(stances[o.stance], new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.8 }), o.at);
+      many(shapes.faceLow, new THREE.MeshStandardMaterial({ map: map.clone(), vertexColors: true, roughness: 0.7 }), o.at, HEAD_Y);
+      if (o.top === "helmet") many(shapes.shellLow, new THREE.MeshStandardMaterial({ color: o.hat, roughness: 0.3, metalness: 0.1, side: THREE.DoubleSide }), o.at, HEAD_Y);
+      else many(cap, new THREE.MeshStandardMaterial({ color: o.top === "cap" ? o.hat : "#17120e", roughness: 0.9, side: THREE.DoubleSide }), o.at, HEAD_Y);
     }
   };
 
@@ -465,17 +584,26 @@ export function buildStadium(): Stadium {
     const amp = 0.0016 + hype * 0.009;
     if (crowdTexLow) crowdTexLow.offset.y = Math.sin(clock * (5 + hype * 6)) * amp;
     if (crowdTexUp) crowdTexUp.offset.y = Math.sin(clock * (4.3 + hype * 6) + 1.3) * amp;
-    const k = 0.78 + hype * 0.32;
+    fans.forEach((m, i) => {
+      // On their feet when something happens; shifting around the rest of the time.
+      const beat = Math.sin(clock * (2.1 + (i % 5) * 0.35) + i * 1.7);
+      m.position.y = hype > 0.05 ? Math.abs(Math.sin(clock * (6.5 + (i % 4) * 0.6) + i)) * 0.42 * Math.min(1, hype * 1.4) : beat * 0.025;
+      (m.material as THREE.MeshBasicMaterial).color.setScalar(0.62 + hype * 0.3);
+    });
+    const k = 0.62 + hype * 0.3;
     crowdLow.color.setRGB(k * 0.98, k, k * 1.06);
     crowdUp.color.setRGB(k * 0.74, k * 0.76, k * 0.84);
   };
 
   const dispose = () => {
+    clearCrew();
+    for (const m of fans) (m.material as THREE.MeshBasicMaterial).map?.dispose();
+    for (const g of [...Object.values(stances), cap]) g.dispose();
     for (const t of [crowdTexLow, crowdTexUp, ribbonTex, ribbonTex2, boardTex, partyTex]) t?.dispose();
     group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) {
-        m.geometry.dispose();
+        if (!isShared(m.geometry)) m.geometry.dispose();
         const mat = m.material as THREE.Material | THREE.Material[];
         for (const x of Array.isArray(mat) ? mat : [mat]) x.dispose();
       }

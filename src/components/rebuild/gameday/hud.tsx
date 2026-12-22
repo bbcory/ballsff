@@ -15,16 +15,18 @@ const clockText = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStar
 function TeamBlock({ team, score, right }: { team: Team | undefined; score: number; right?: boolean }) {
   const bg = team?.c ?? "#333333";
   return (
-    <div className={`flex min-w-0 flex-1 items-stretch ${right ? "flex-row-reverse" : ""}`}>
-      <div className="flex w-12 shrink-0 items-center justify-center font-display text-base leading-none" style={{ background: bg, color: readableOn(bg), boxShadow: `inset 0 -3px 0 ${team?.c2 ?? "#000000"}` }}>
-        {team?.ab}
-      </div>
-      <div className="flex flex-1 items-center justify-center font-display text-2xl leading-none tabular-nums">{score}</div>
+    <div className="jp-bug-team" data-right={right || undefined}>
+      <span className="jp-bug-ab" style={{ background: bg, color: readableOn(bg), ["--c2" as string]: team?.c2 ?? "#000000" }}>
+        <b>{team?.ab}</b>
+      </span>
+      <span className="jp-bug-pts" key={score}>
+        {score}
+      </span>
     </div>
   );
 }
 
-const GLASS = "pointer-events-auto border border-white/15 bg-background/70 backdrop-blur-md";
+const GLASS = "pointer-events-auto bg-background/75";
 
 /**
  * Broadcast-style score bug that floats on the field: teams and score, quarter
@@ -69,9 +71,9 @@ export function ScoreBug({
   const askLeave = usePause(onClose);
   return (
     <div className="mx-auto w-full max-w-[600px] px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
-      <div className={`flex h-9 items-stretch overflow-hidden rounded-xl ${GLASS}`}>
+      <div className="jp-bug">
         <TeamBlock team={away} score={score[1]} />
-        <div className="flex w-[78px] shrink-0 items-center justify-center gap-1.5 border-x border-white/10 leading-none">
+        <div className="flex w-[84px] shrink-0 items-center justify-center gap-1.5 leading-none">
           {center ? (
             <span className="px-1 text-center text-[10px] font-bold uppercase leading-tight tracking-wide text-muted-foreground">{center}</span>
           ) : (
@@ -93,18 +95,18 @@ export function ScoreBug({
       </div>
       {!bare && <div className="mt-1 flex items-center gap-1.5">
         {down != null && togo != null ? (
-          <span className="rounded-md bg-primary px-2 py-1 font-display text-sm leading-none text-primary-foreground shadow">
+          <span className="jp-bug-down">
             {ordWord(down)} &amp; {togo}
           </span>
         ) : (
           note && <span className={`rounded-md px-2 py-1 text-[11px] font-semibold leading-none ${GLASS}`}>{note}</span>
         )}
-        {yl != null && <span className={`rounded-md px-2 py-1 text-[11px] font-bold leading-none tracking-wide ${GLASS}`}>{spotWord(yl)}</span>}
+        {yl != null && <span className={`px-2 py-1.5 text-[11px] font-bold leading-none tracking-wide ${GLASS}`}>{spotWord(yl)}</span>}
         <span className="flex-1" />
         {timeouts != null && (
-          <span className={`flex items-center gap-1 rounded-md px-2 py-1.5 ${GLASS}`} aria-label={`${timeouts} timeouts`}>
+          <span className={`flex items-center gap-1 px-2 py-1.5 ${GLASS}`} aria-label={`${timeouts} timeouts`}>
             {[0, 1, 2].map((i) => (
-              <span key={i} className={`h-1.5 w-3.5 rounded-sm ${i < timeouts ? "bg-primary" : "bg-white/15"}`} />
+              <span key={i} className={`h-1.5 w-3.5 -skew-x-12 ${i < timeouts ? "bg-foreground" : "bg-foreground/20"}`} />
             ))}
           </span>
         )}
@@ -120,7 +122,7 @@ export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings, ba
   const fg = them?.c ?? "#333333";
   return (
     <div className="px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
-      <div className={`flex h-9 items-stretch overflow-hidden rounded-xl ${GLASS}`}>
+      <div className="jp-bug">
         <div className="flex w-12 shrink-0 items-center justify-center font-display text-base leading-none" style={{ background: bg, color: readableOn(bg) }}>
           {me?.ab}
         </div>
