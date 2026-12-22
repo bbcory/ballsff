@@ -140,8 +140,8 @@ export interface TradeOffer {
 
 export interface OffState {
   step: "recap" | "lottery" | "draft" | "options" | "fa" | "summer" | "camp";
-  /** Draft order (team index per pick) once the lottery has run, and the lottery's story. */
-  order?: number[];
+  /** Draft order once the lottery has run: [round, pick in round, team whose record made the pick, how it changed hands]. The owner is read from the pick itself, so draft-night trades show. */
+  slots?: [number, number, number, string?][];
   lottery?: { t: number; odds: number; pick: number; before: number }[];
   /** Picks made: [pick number, team, player id]. */
   picks?: [number, number, string][];
@@ -221,6 +221,10 @@ export interface NbaSave {
   live?: LiveState;
   assist: AssistSwitches;
   settings: NbaSettings;
+  /** The starting league's ratings by rank (best first). Each summer the league is nudged back toward this spread so star counts hold steady over decades. */
+  norm: number[];
+  /** The starting league's average skills and tendencies among rotation players, held steady the same way (so the game doesn't drift toward all shooting or no threes). */
+  normA: Record<string, number>;
   /** Next id for generated players, games and inbox items. */
   nid: number;
   /** In-season tournament state for the season (see cup.ts). */

@@ -56,35 +56,57 @@ export function projected(p: NPlayer, n: number): number {
   return v;
 }
 
-/** Talent on the value scale: flat for bench players, steep for stars. */
+/**
+ * Talent on the value scale, per season. The scale is set against picks: a late first-round
+ * pick is about 6, a top-three pick 30–45. A solid starter is worth about one mid first over
+ * his deal, a borderline All-Star two or three, a true star four or five plus a young player.
+ */
+const TALENT: [number, number][] = [
+  [60, 0.05],
+  [66, 0.2],
+  [70, 0.45],
+  [75, 1.4],
+  [80, 5],
+  [85, 14.5],
+  [90, 33],
+  [95, 55],
+  [99, 75],
+];
 export function talentPoints(ovr: number): number {
-  if (ovr <= 62) return 0.4;
-  const x = ovr - 62;
-  return 0.4 + x * 0.55 + Math.pow(Math.max(0, x - 8), 2.15) * 0.115;
+  if (ovr <= TALENT[0]![0]) return TALENT[0]![1];
+  for (let i = 1; i < TALENT.length; i++) {
+    const [x0, y0] = TALENT[i - 1]!;
+    const [x1, y1] = TALENT[i]!;
+    if (ovr <= x1) return y0 + ((ovr - x0) / (x1 - x0)) * (y1 - y0);
+  }
+  return TALENT[TALENT.length - 1]![1];
 }
 
 /**
  * A player's trade value to a team in a given direction: what he gives on the floor over the
- * years his contract runs, less what he's paid above his worth. Contenders weigh this season,
- * rebuilding teams weigh youth and upside.
+ * next four seasons, plus or minus how his pay compares with his worth while he's under
+ * contract. Seasons past his contract count only as far as his team is likely to keep him
+ * (a rookie-scale player is a restricted free agent; Bird rights help). Contenders weigh this
+ * season, rebuilding teams weigh youth and upside.
  */
 export function playerValue(save: Pick<NbaSave, "cap" | "season">, p: NPlayer, mode: TeamMode = "middle"): number {
-  const left = Math.max(1, yearsLeft(p, save.season));
-  const horizon = Math.min(left, 4);
+  const left = Math.max(0, yearsLeft(p, save.season));
+  const keep = p.c?.k === "rk" ? 0.85 : p.bird >= 3 ? 0.5 : p.bird >= 1 ? 0.35 : 0.25;
   let v = 0;
-  for (let i = 0; i < horizon; i++) {
+  for (let i = 0; i < 4; i++) {
     const ovr = projected(p, i);
-    const worth = save.cap * marketShare(ovr, p.age + i, p.pot) * 1.07 ** i;
-    const paid = salaryIn(p, save.season + i);
-    const yearW = mode === "contend" ? [1.25, 0.8, 0.5, 0.3][i]! : mode === "rebuild" ? [0.55, 0.8, 0.9, 0.85][i]! : [1, 0.8, 0.62, 0.45][i]!;
-    // Talent is worth more than its salary slot: a star on a max deal is still an asset.
-    v += (talentPoints(ovr) + ((worth - paid) / save.cap) * 42) * yearW;
+    const age = p.age + i;
+    const yearW = mode === "contend" ? [1.3, 0.8, 0.5, 0.3][i]! : mode === "rebuild" ? [0.5, 0.8, 0.95, 0.9][i]! : [1, 0.8, 0.62, 0.45][i]!;
+    if (i < left) {
+      const worth = save.cap * marketShare(ovr, age, p.pot) * 1.07 ** i;
+      const paid = salaryIn(p, save.season + i);
+      v += (talentPoints(ovr) + ((worth - paid) / save.cap) * 42) * yearW;
+    } else if (age <= 33) {
+      v += talentPoints(ovr) * keep * yearW;
+    }
   }
-  // Control beyond the contract: a young player on his rookie deal stays with you (restricted free agency, Bird rights).
-  if (p.age <= 25) v += Math.max(0, talentPoints(Math.min(99, (p.pot + projected(p, 2)) / 2)) - talentPoints(p.ovr)) * (mode === "rebuild" ? 1.1 : 0.7) + talentPoints(p.ovr) * 0.25;
-  if (mode === "rebuild" && p.age >= 30) v *= 0.6;
+  if (mode === "rebuild" && p.age >= 30) v *= 0.55;
   if (mode === "contend" && p.age <= 21 && p.ovr < 74) v *= 0.75;
-  if (left === 1 && p.ovr >= 80) v *= mode === "contend" ? 0.9 : 0.62;
   return v;
 }
 

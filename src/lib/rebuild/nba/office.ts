@@ -233,7 +233,13 @@ export function signPlayer(save: NbaSave, t: number, id: string, deal: NContract
   const pay = payroll(save, t);
   const after = pay + hit;
   if (!sandbox) {
-    const opts = signOptions(save, t, p, { own: way === "bird", prev: deal.y[0] });
+    if (way === "bird" && p.own !== t && p.rfa !== t) return no("You don't hold his Bird rights.");
+    const opts = signOptions(save, t, p, { own: way === "bird", prev: p.ls ?? 0 });
+    if (way === "bird") {
+      const b = opts.find((x) => x.way === "bird");
+      if (b && hit > b.max + 5) return no(`With his rights you can go to ${money(b.max)} in the first year, no higher.`);
+      if (b && c.y.length > b.years) return no(`The longest deal you can give him is ${b.years} years.`);
+    }
     const o = opts.find((x) => x.way === way);
     if (way !== "d10" && way !== "rookie" && way !== "bird") {
       if (!o) return no(`${WAY_NAME[way]} isn't available to you right now.`);
@@ -268,6 +274,8 @@ export function signPlayer(save: NbaSave, t: number, id: string, deal: NContract
   p.t = t;
   p.r = "nba";
   if (way !== "bird") p.bird = 0;
+  delete p.own;
+  delete p.ls;
   p.want = Math.max(wantFor(p.ovr) - 3, 0);
   p.mo = clamp(p.mo + 8, 0, 100);
   delete p.rfa;
@@ -367,7 +375,7 @@ export function takesMinimum(save: NbaSave, p: NPlayer): boolean {
   const min = minSalary(save.cap, p.exp);
   if (ask <= min * 1.4) return true;
   // The longer he sits unsigned, the lower he'll go.
-  const patience = save.phase === "off" ? 0 : (save.day - DAY.open) / 120;
+  const patience = save.phase === "off" ? 0 : Math.max(0, (save.day - DAY.open) / 120);
   return ask <= min * (1.4 + patience * 3.2);
 }
 

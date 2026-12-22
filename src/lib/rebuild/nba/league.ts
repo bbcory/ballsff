@@ -4,7 +4,7 @@
  */
 import { makeRng, mixSeed, type Rng } from "../../games/rng";
 import { BASE_SEASON, DAY, TWO_WAY_GAMES } from "./cba";
-import { creditMinutes, knownOf, revealNews } from "./dev";
+import { creditMinutes, knownOf, leagueMeans, revealNews } from "./dev";
 import { NGameSim, type GameResult, type SideInput } from "./engine";
 import { genPlayer, namePools, prospectOvr, prospectPot, prospectTrait, type NamePools } from "./gen";
 import type { NbaPack, PackPlayer } from "./pack";
@@ -53,7 +53,9 @@ function seedDev(p: { age: number; ovr: number; exp: number; dr?: [number, numbe
     dev = p.ovr >= 92 ? 3 : p.ovr >= 86 ? 2 : rng.next() < 0.2 ? 1 : 0;
   }
   const grow = growthLeft(p.age) * (0.3 + dev * 0.28 + rng.next() * 0.5);
-  const pot = clamp(Math.round(p.ovr + grow), p.ovr, 99);
+  let pot = clamp(Math.round(p.ovr + grow), p.ovr, 99);
+  // A recent high pick who hasn't shown it yet still has the ceiling he was drafted for.
+  if (p.dr && p.exp <= 2 && p.age <= 23) pot = Math.max(pot, prospectPot(pick, p.ovr, rng, dev) - p.exp);
   const dk = p.exp >= 4 ? 100 : clamp(Math.round(22 + p.exp * 20 + rng.next() * 18), 15, 90);
   return { dev, pot, dk };
 }
@@ -238,6 +240,12 @@ export function newSave(pack: NbaPack, o: NewSaveOptions): NbaSave {
     offers: [],
     assist: { rotation: true, roster: false, scout: false, resign: false, fa: false, draft: false, gleague: true },
     settings: { diff: 1, keyStop: true, inj: true, fire: true },
+    norm: players
+      .filter((p) => p.t >= -1)
+      .map((p) => p.ovr)
+      .sort((a, b) => b - a)
+      .slice(0, 560),
+    normA: leagueMeans(players),
     nid: Math.max(nid, 1000),
     scout: 12,
     lg: { votes: [], lottery: "321", playIn: true, cupOn: true },

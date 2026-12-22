@@ -177,6 +177,59 @@ export function progressAll(save: NbaSave) {
     else p.pot = Math.max(p.pot, p.ovr);
     p.chg = { d: p.ovr - before, why: ch.why };
   }
+  anchorLeague(save);
+}
+
+/**
+ * Keep the league's spread of talent where it started: the best player is about a 96, the
+ * 30th about an 87, and so on down. Without this, ratings creep up a little every summer and
+ * in ten years half the league is a star. Players keep their order; only the numbers are pulled back.
+ */
+/** League averages of every skill and tendency among the best 360 players (the ones who play). */
+export function leagueMeans(players: NPlayer[]): Record<string, number> {
+  const top = players
+    .filter((p) => p.t >= -1)
+    .sort((a, b) => b.ovr - a.ovr)
+    .slice(0, 360);
+  const out: Record<string, number> = {};
+  const n = Math.max(1, top.length);
+  for (const k of NATTRS) out[k] = top.reduce((s, p) => s + p.a[k], 0) / n;
+  for (const k of ["us", "t3", "rim", "fd"] as const) out[`td:${k}`] = top.reduce((s, p) => s + p.td[k], 0) / n;
+  return out;
+}
+
+export function anchorLeague(save: NbaSave) {
+  if (!save.norm?.length) return;
+  const rng = makeRng(mixSeed(save.seed, `anchor:${save.season}`));
+  const list = save.players.filter((p) => p.t >= -1).sort((a, b) => b.ovr - a.ovr || b.pot - a.pot);
+  list.forEach((p, i) => {
+    const target = save.norm[Math.min(i, save.norm.length - 1)]!;
+    const gap = target - p.ovr;
+    if (Math.abs(gap) < 1) return;
+    const before = p.ovr;
+    applyChange(p, Math.round(gap * 0.8), rng);
+    p.td.us = clamp(p.td.us - Math.round((p.ovr - before) * 0.9), 15, 95);
+    if (p.chg) p.chg.d += p.ovr - before;
+    p.pot = Math.max(p.ovr, Math.min(99, p.pot + Math.round((p.ovr - before) * 0.6)));
+  });
+  // The mix of skills: shift everyone by the league's drift in each skill, then settle each player back on his overall.
+  if (save.normA) {
+    const now = leagueMeans(save.players);
+    const shift: Partial<Record<NAttr, number>> = {};
+    for (const k of NATTRS) shift[k] = (save.normA[k] ?? now[k]!) - now[k]!;
+    const tshift = { us: 0, t3: 0, rim: 0, fd: 0 };
+    for (const k of ["us", "t3", "rim", "fd"] as const) tshift[k] = (save.normA[`td:${k}`] ?? now[`td:${k}`]!) - now[`td:${k}`]!;
+    for (const p of list) {
+      const a = { ...p.a };
+      for (const k of NATTRS) a[k] = clamp(a[k] + shift[k]!, 25, 99);
+      p.a = fitOverall(a, p.p, p.ovr);
+      p.ovr = overallOf(p.a, p.p);
+      p.td.us = clamp(Math.round(p.td.us + tshift.us), 15, 95);
+      p.td.t3 = clamp(Math.round(p.td.t3 + tshift.t3 * (p.td.t3 >= 8 ? 1 : 0.2)), 0, 88);
+      p.td.rim = clamp(Math.round(p.td.rim + tshift.rim), 18, 95);
+      p.td.fd = clamp(Math.round(p.td.fd + tshift.fd), 5, 99);
+    }
+  }
 }
 
 /** A young player whose trait has shown itself: at 100 the read is confirmed. */

@@ -180,6 +180,10 @@ export interface NPlayer {
   pr?: NProspect;
   /** Restricted free agent: the team index that can match any offer. */
   rfa?: number;
+  /** Free agent: the team he just left, which still holds his Bird rights until he signs elsewhere. */
+  own?: number;
+  /** Last salary he earned ($K), kept while he's a free agent (Bird-rights limits are set from it). */
+  ls?: number;
   /** Rights held by a team while he plays overseas (draft and stash). */
   stash?: number;
   /** Last season's change in overall, with the reasons (shown in the offseason). */
