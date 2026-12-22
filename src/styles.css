@@ -3465,7 +3465,7 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .nh-sec:first-child { margin-top: 0; }
 .nh-sec-h { display: flex; align-items: center; gap: .55rem; min-height: 1.9rem; margin-bottom: .55rem; padding-bottom: .1rem;
   background: linear-gradient(90deg, var(--nh-blue) 0 1.7rem, transparent 1.7rem calc(100% - 1.7rem), var(--nh-blue) 0) bottom / 100% 3px no-repeat, linear-gradient(var(--nh-line), var(--nh-line)) bottom / 100% 1px no-repeat, linear-gradient(var(--nh-red), var(--nh-red)) bottom center / 3px 7px no-repeat; }
-.nh-sec-h h2 { flex: 1; min-width: 0; font-family: var(--font-display); font-size: 1.2rem; line-height: 1; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-top: .1em; }
+.nh-sec-h h2 { flex: 1; min-width: 0; font-family: var(--font-display); font-size: 1.2rem; line-height: 1.05; letter-spacing: .03em; padding-top: .1em; }
 /* Section marker: a faceoff dot. */
 .nh-dot { flex: none; position: relative; width: .95rem; height: .95rem; border-radius: 50%; border: 2px solid var(--tm-ink); }
 .nh-dot::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--tm-ink); }

@@ -67,7 +67,7 @@ function CapDesk({ save, openPlayer }: Omit<P, "update">) {
             return <div key={y} className="min-w-0"><div className="flex h-20 items-end bg-surface-2"><i className="w-full" style={{ height: `${Math.min(100, (sum / cap) * 100)}%`, background: sum > cap ? "var(--destructive)" : "var(--tm-ink)" }} /></div><div className="mt-1 text-[11px] font-semibold">{seasonLabel(y)}</div><div className="text-[11px] text-muted-foreground">{money(sum)}</div></div>;
           })}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">Signed players only. The cap for 2027-28 is set at $113.5M; later years are estimates.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Signed players only. {save.season <= 2028 ? "The cap for 2027-28 is set at $113.5M; later years are estimates." : "Future caps are estimates."}</p>
       </Section>
       <Section title="Who's paid what">
         <Chips value={pos} onChange={setPos} options={[{ v: "all", label: "Everyone" }, { v: "F", label: "Forwards" }, { v: "D", label: "Defense" }, { v: "G", label: "Goalies" }]} />
