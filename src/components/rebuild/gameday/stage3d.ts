@@ -170,6 +170,21 @@ function paintField(kit: Kit): HTMLCanvasElement {
       c.fillStyle = h > 0.9 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.05)";
       c.fillRect(x, y, 3, h > 0.95 ? 6 : 3);
     }
+  // Floodlight pools down the middle and shade toward the sidelines, so the field isn't one flat green.
+  for (let yd = 5; yd <= 95; yd += 30) {
+    const g = c.createRadialGradient(cv.width / 2, yOf(yd), P * 2, cv.width / 2, yOf(yd), P * 26);
+    g.addColorStop(0, "rgba(255,255,220,0.10)");
+    g.addColorStop(1, "rgba(255,255,220,0)");
+    c.fillStyle = g;
+    c.fillRect(0, yOf(yd) - P * 26, cv.width, P * 52);
+  }
+  const edge = c.createLinearGradient(0, 0, cv.width, 0);
+  edge.addColorStop(0, "rgba(0,10,5,0.34)");
+  edge.addColorStop(0.22, "rgba(0,10,5,0)");
+  edge.addColorStop(0.78, "rgba(0,10,5,0)");
+  edge.addColorStop(1, "rgba(0,10,5,0.34)");
+  c.fillStyle = edge;
+  c.fillRect(0, 0, cv.width, cv.height);
   // Yard lines, hashes, numbers.
   c.textAlign = "center";
   c.textBaseline = "middle";
@@ -968,6 +983,10 @@ export class Stage {
   private rimLight: THREE.DirectionalLight;
   private hemi: THREE.HemisphereLight;
   private flash = 0;
+  private rush = 0;
+  /** Players who are heating up (a star's ability just fired): seconds of flames left. */
+  private hot = new Map<string, number>();
+  private waves: { x: number; y: number; t: number; col: number }[] = [];
   private flashColor = new THREE.Color(0xffffff);
   private show: { t: number; x: number; y: number; n: number } | null = null;
   private ball: THREE.Group;
@@ -994,12 +1013,12 @@ export class Stage {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
     this.renderer.setClearColor(0x05070d);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.9;
+    this.renderer.toneMappingExposure = 0.98;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene.fog = new THREE.Fog(0x0a1020, 150, 420);
     // Night game: cool light from the sky and the stands, warm white floodlights from two sides.
-    this.hemi = new THREE.HemisphereLight(0xcfdcff, 0x1f4a2b, 1.2);
+    this.hemi = new THREE.HemisphereLight(0xb9c8ff, 0x173d22, 0.78);
     this.scene.add(this.hemi);
     // A cold light from past the play, so helmets and shoulders get a bright edge against the grass.
     this.rimLight = new THREE.DirectionalLight(0x9fc4ff, 1.0);
@@ -1021,7 +1040,7 @@ export class Stage {
     } catch {
       this.composer = null;
     }
-    const sun = new THREE.DirectionalLight(0xfff1d6, 2.3);
+    const sun = new THREE.DirectionalLight(0xfff1d6, 2.9);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.left = -30;
@@ -1260,8 +1279,19 @@ export class Stage {
       } else if (ev === "truck" || ev === "broken") this.sparks.burst(sim.ball.x - HALF, 1.4, -sim.ball.y, 22, 8, 0xffe27a, 0.4, 10);
       else if (ev.startsWith("star:")) {
         const st = sim.byId.get(ev.slice(5));
-        if (st) this.sparks.burst(st.x - HALF, 1.6, -st.y, 28, 7, 0xffd21f, 0.6, 4);
+        if (st) {
+          this.sparks.burst(st.x - HALF, 1.6, -st.y, 28, 7, 0xffd21f, 0.6, 4);
+          this.hot.set(st.id, 2.2);
+        }
       }
+      if (ev === "pass" || ev === "run" || ev === "sack" || ev === "broken" || ev === "truck" || ev === "pick" || ev === "fumble") {
+        // Every hit: turf kicked up and a ring that races out across the grass.
+        const big = ev !== "pass" && ev !== "run";
+        this.sparks.burst(sim.ball.x - HALF, 0.3, -sim.ball.y, big ? 34 : 20, big ? 9 : 6, 0x6fbf62, 0.55, 22);
+        this.waves.push({ x: sim.ball.x, y: sim.ball.y, t: 0, col: big ? 0xffffff : 0xdfffe0 });
+      }
+      if (ev === "juke" || ev === "spin") this.sparks.burst(sim.ball.x - HALF, 0.2, -sim.ball.y, 10, 4, 0x8fd47f, 0.35, 18);
+      if (ev === "snag") this.sparks.burst(sim.ball.x - HALF, 2.4, -sim.ball.y, 18, 6, 0x9fe8ff, 0.45, 6);
       if (ev === "td" || ev === "pick" || ev === "fumble") this.hype = 1;
       else if (ev === "sack" || ev === "catch" || ev === "broken" || ev === "truck") this.hype = Math.max(this.hype, 0.55);
       if (ev.startsWith("throw:")) rig(sim.qb.id)?.start("throw", 0.42);
@@ -1368,7 +1398,11 @@ export class Stage {
     const hf = aspect < 1 ? 54 : 82;
     const vf = clamp((2 * Math.atan(Math.tan((hf * Math.PI) / 360) / aspect) * 180) / Math.PI, 30, 96);
     const punch = o.punch ?? 0;
-    this.camera.fov = vf * (1 - punch * 0.05);
+    // Speed rush: in the open field the view widens the faster the man with the ball is going.
+    const fast = (sim.phase === "run" || sim.phase === "ret") && !sim.result ? sim.carrier() : undefined;
+    const rush = fast ? clamp((Math.hypot(fast.vx, fast.vy) - 5.6) / 3, 0, 1) : 0;
+    this.rush = ease(this.rush, rush, dt * 3);
+    this.camera.fov = vf * (1 - punch * 0.05) * (1 + this.rush * 0.11);
     this.camera.aspect = aspect;
     const swing = Math.abs(c.orbit) > 0.01;
     const panX = swing ? c.fx - HALF : (c.fx - HALF) * 0.55;
@@ -1506,6 +1540,13 @@ export class Stage {
       const on = o.aim.on ? sim.byId.get(o.aim.on) : undefined;
       if (on) this.ring(on.x, on.y, 2.4, 0xffffff, 1);
     }
+    // Shockwaves from hits.
+    this.waves = this.waves.filter((wv) => (wv.t += dt) < 0.5);
+    for (const wv of this.waves) this.ring(wv.x, wv.y, 0.8 + wv.t * 14, wv.col, (1 - wv.t / 0.5) * 0.8);
+    // Arrows marching along the line to gain, pointing the way you're going.
+    if (o.toGo > 0 && sim.o.los + o.toGo < 100 && sim.phase !== "done") {
+      for (let x = 1.5 + ((o.clock * 2.2) % 4); x < FIELD_W - 1; x += 4) rb.arrow(x, o.toGo - 0.9, x, o.toGo + 0.2, 0.7, 0xffd21f, 0.5);
+    }
     for (let i = this.ringN; i < this.rings.length; i++) (this.rings[i] as THREE.Mesh).visible = false;
     rb.end();
 
@@ -1527,6 +1568,19 @@ export class Stage {
       if (sh.t < 2.6) for (const px of [-HALF + 2, HALF - 2]) for (let i = 0; i < 2; i++) this.sparks.emit(px, 0.5, -sh.y - 4, (hash(sh.n + i, sh.t * 90) - 0.5) * 3, 17 + hash(i, sh.t * 60) * 9, (hash(i + 5, sh.t * 70) - 0.5) * 3, i ? 0xffd21f : 0xfff3c0, 0.75, 16);
       if (sh.t > 4.6) this.show = null;
     }
+    // Heating up: flames licking off a star whose ability just fired.
+    for (const [id, left] of this.hot) {
+      const e = sim.byId.get(id);
+      if (!e || left <= 0) {
+        this.hot.delete(id);
+        continue;
+      }
+      this.hot.set(id, left - dt);
+      for (let i = 0; i < 2; i++) {
+        const a = hash(Math.floor(o.clock * 120) + i, 91) * Math.PI * 2;
+        this.sparks.emit(e.x - HALF + Math.cos(a) * 0.5, 0.6 + hash(i, Math.floor(o.clock * 90)) * 2.2, -e.y + Math.sin(a) * 0.5, 0, 3.2, 0, i ? 0xff7a1a : 0xffd21f, 0.4, -2);
+      }
+    }
     // Phone flashes twinkling round the bowl all night, and a wave of them when something happens.
     const tw = 0.25 + this.hype * 2.2;
     for (let i = 0; i < 3; i++) {
@@ -1542,7 +1596,7 @@ export class Stage {
     this.sparks.step(dt);
     // The lights jump on a score or a turnover, then settle.
     this.flash = Math.max(0, this.flash - dt * 1.1);
-    this.hemi.intensity = 1.05 + this.flash * 1.3;
+    this.hemi.intensity = 0.78 + this.flash * 1.5;
     this.hemi.color.setHex(0xcfdcff).lerp(this.flashColor, this.flash * 0.7);
     if (this.bloom) this.bloom.strength = 0.32 + this.flash * 0.35 + this.hype * 0.1;
     this.rimLight.target.position.set(this.cam.fx - HALF, 1, -this.cam.fy);
