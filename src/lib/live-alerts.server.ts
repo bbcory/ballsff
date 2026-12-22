@@ -1,6 +1,7 @@
 import { isHoops, isBaseball } from "@/lib/sports-config";
 /** Cross-sport, preference-aware alerts for real games. */
 import { notify } from "./notify.server";
+import { FAVORITES_TARGET, fansFor, followedTeams, type FavoriteFan } from "./team-alerts";
 import { earnedFirstDown, inOvertime, inRedZone, isCloseLate, leadChanged, overtimeTitle, periodEndTitle } from "./game-alert-rules";
 
 type AlertEvent = "start" | "score" | "first_down" | "red_zone" | "turnover" | "card" | "lineup" | "extra_time" | "penalties" | "period_end" | "close" | "final";
@@ -34,15 +35,30 @@ async function finish(id: string, sent: number, error?: string) {
   await db.from("game_alert_log").update({ status: sent > 0 ? "sent" : "failed", sent_count: sent, last_error: error?.slice(0, 500) ?? (sent > 0 ? null : "No eligible registered devices") }).eq("id", id);
 }
 
+/** Fans with the favorite-team switch on (team-alerts.ts), read once per run. */
+let fansThisRun: FavoriteFan[] = [];
+
+async function loadFans(): Promise<FavoriteFan[]> {
+  const db = await admin();
+  const { data: rows } = await db.from("game_alert_prefs").select("user_id,events")
+    .eq("sport", FAVORITES_TARGET.sport).eq("competition", FAVORITES_TARGET.competition).eq("external_game_id", FAVORITES_TARGET.externalGameId);
+  const subs = (rows ?? []).filter((r) => ((r.events as string[]) ?? []).length > 0);
+  if (subs.length === 0) return [];
+  const { data: prefs } = await db.from("user_sport_prefs").select("user_id,favorite_teams").in("user_id", subs.map((r) => r.user_id as string));
+  const teamsOf = new Map((prefs ?? []).map((p) => [p.user_id as string, ((p.favorite_teams ?? {}) as Record<string, string[]>)]));
+  return subs.map((r) => ({ userId: r.user_id as string, events: (r.events as string[]) ?? [], teams: teamsOf.get(r.user_id as string) ?? {} }));
+}
+
 async function recipients(g: AlertGame, event: AlertEvent, team?: string | null) {
   const db = await admin();
   const { data } = await db.from("game_alert_prefs").select("user_id,events,team_code")
     .eq("sport", g.sport).eq("competition", g.competition).eq("external_game_id", g.external_id);
-  return (data ?? []).filter((row) => {
+  const perGame = (data ?? []).filter((row) => {
     const events = (row.events as string[]) ?? [];
     const scoped = (row.team_code as string | null) ?? null;
     return events.includes(event) && (!team || !scoped || scoped === team);
   }).map((row) => row.user_id as string);
+  return [...new Set([...perGame, ...fansFor(fansThisRun, g, event)])];
 }
 
 async function deliver(g: AlertGame, event: AlertEvent, ref: string, title: string, body: string, team?: string | null) {
@@ -71,7 +87,30 @@ const startTitle = (sport: string) => isHoops(sport) ? "Tip-off" : sport === "nh
 export async function dispatchGameAlerts() {
   const db = await admin();
   const { data: prefs } = await db.from("game_alert_prefs").select("sport,competition,external_game_id");
-  const targets = [...new Map((prefs ?? []).map((p) => [`${p.sport}|${p.competition}|${p.external_game_id}`, p])).values()];
+  const perGame = (prefs ?? []).filter((p) => p.external_game_id !== FAVORITES_TARGET.externalGameId);
+  const targets = [...new Map(perGame.map((p) => [`${p.sport}|${p.competition}|${p.external_game_id}`, p])).values()];
+
+  // Favorite-team alerts: today's (and last night's) games of every followed team that are on, or just ended.
+  fansThisRun = await loadFans().catch(() => []);
+  const followed = followedTeams(fansThisRun);
+  if (Object.keys(followed).length > 0) {
+    const { easternDayKey } = await import("./sports-config");
+    const days = [easternDayKey(new Date(), -1), easternDayKey()];
+    const justEnded = new Date(Date.now() - 30 * 60_000).toISOString();
+    for (const [sport, codes] of Object.entries(followed)) {
+      const list = codes.join(",");
+      const { data: games } = await db.from("sport_games").select("sport,competition,external_id,status,updated_at")
+        .eq("sport", sport).in("game_date", days).or(`home_code.in.(${list}),away_code.in.(${list})`);
+      for (const g of games ?? []) {
+        // A final only counts while it's fresh, so turning the switch on never sends last night's result.
+        if (g.status !== "in" && !(g.status === "post" && String(g.updated_at) > justEnded)) continue;
+        const key = `${g.sport}|${g.competition}|${g.external_id}`;
+        if (!targets.some((t) => `${t.sport}|${t.competition}|${t.external_game_id}` === key)) {
+          targets.push({ sport: g.sport as string, competition: (g.competition as string) ?? "", external_game_id: g.external_id as string });
+        }
+      }
+    }
+  }
   let sent = 0;
   let evaluated = 0;
 
@@ -119,5 +158,5 @@ export async function dispatchGameAlerts() {
     // Once per game: the first time it's close and late.
     if (isCloseLate(g)) sent += await deliver(g, "close", "", "Close game", `${line(g)} · ${g.status_detail || g.clock}`);
   }
-  return { sent, evaluated, subscriptions: targets.length };
+  return { sent, evaluated, subscriptions: targets.length, fans: fansThisRun.length };
 }

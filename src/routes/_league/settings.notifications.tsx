@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { TeamAlertsCard } from "@/components/live/team-alerts-card";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, Moon, Send, Smartphone, Star, Trash2 } from "lucide-react";
@@ -380,6 +381,8 @@ export function NotificationSettingsPage({ scoresMode = false }: { scoresMode?: 
           ))}
         </section>
       ))}
+
+      <TeamAlertsCard />
 
       {!scoresMode && <AdminAlertsSection />}
 
