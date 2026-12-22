@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_league/history")({
     ],
   }),
   // "trophies" was the old champions tab; it's part of Seasons now.
-  validateSearch: (s: Record<string, unknown>): { tab?: TabKey } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: TabKey | undefined } => ({
     tab: s["tab"] === "trophies" ? "seasons" : TABS.some((t) => t.key === s["tab"]) ? (s["tab"] as TabKey) : undefined,
   }),
   component: HistoryPage,

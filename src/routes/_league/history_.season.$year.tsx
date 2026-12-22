@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_league/history_/season/$year")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { view?: ViewKey } => ({ view: VIEWS.some((v) => v.key === s["view"]) ? (s["view"] as ViewKey) : undefined }),
+  validateSearch: (s: Record<string, unknown>): { view?: ViewKey | undefined } => ({ view: VIEWS.some((v) => v.key === s["view"]) ? (s["view"] as ViewKey) : undefined }),
   component: SeasonPage,
 });
 
