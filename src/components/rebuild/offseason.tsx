@@ -305,15 +305,31 @@ function ProgressCard({ save, openPlayer }: Props) {
                 team={team}
                 tag={
                   <>
-                    {b.flags.map((f) => (
-                      <Flag key={f.text} tone={f.tone}>
-                        {f.text}
-                      </Flag>
-                    ))}
+                    {b.flags
+                      .filter((f) => f.text === "Breakout" || f.text === "Slump")
+                      .map((f) => (
+                        <Flag key={f.text} tone={f.tone}>
+                          {f.text}
+                        </Flag>
+                      ))}
                   </>
                 }
                 sub={`Age ${p.age} · was ${c.from}${b.why ? "" : ` · ${AGE_NOTE[agePhase(p)]}`}`}
-                note={b.why}
+                note={
+                  // Trait and ability news gets its own wrapping line, so a long flag never cuts the name off.
+                  b.why || b.flags.some((f) => f.text !== "Breakout" && f.text !== "Slump") ? (
+                    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                      {b.flags
+                        .filter((f) => f.text !== "Breakout" && f.text !== "Slump")
+                        .map((f) => (
+                          <Flag key={f.text} tone={f.tone}>
+                            {f.text}
+                          </Flag>
+                        ))}
+                      {b.why ? <span>{b.why}</span> : null}
+                    </span>
+                  ) : null
+                }
                 right={
                   <span className="flex items-center gap-1.5">
                     <Delta v={c.to - c.from} zero="—" />
