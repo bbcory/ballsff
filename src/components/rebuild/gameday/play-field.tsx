@@ -24,6 +24,7 @@ import { FIELD_W } from "@/lib/rebuild/play/design";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
 import { camPref, type TapThrow } from "./prefs";
 import type { drawOverlay3d } from "./overlay3d";
+import { isSideways, localDelta, localXY } from "./sideways";
 import type { CamWant, Stage } from "./stage3d";
 
 /** The parts of a pointer event the field uses. */
@@ -86,11 +87,45 @@ function bumpCoach(kind: "pass" | "run") {
   }
 }
 
+/** The camera on a wide screen (the phone turned sideways): low and close behind your team, the way a console game frames it. */
+function camWide(s: PlaySim, onD: boolean, h: number): CamWant {
+  const b = s.ball;
+  const me = onD && s.userDef ? s.byId.get(s.userDef) : undefined;
+  const flip = onD;
+  let w: CamWant;
+  if (s.phase === "pre" || s.phase === "motion") w = { fx: FIELD_W / 2, fy: onD ? 5 : -5, back: 15, height: 10.5, ahead: 13, flip, lift: 0, speed: 5 };
+  else if (!onD) {
+    if (s.phase === "live") w = { fx: s.qb.x, fy: s.qb.y, back: 15.5, height: 11, ahead: 9, flip, lift: 0, speed: 4 };
+    else if (s.phase === "air") w = { fx: b.x, fy: b.y - 2, back: 14, height: 10, ahead: 9, flip, lift: 0, speed: 5 };
+    else if (s.phase === "ret" || s.result?.kind === "int") w = { fx: b.x, fy: b.y - 8, back: 14, height: 10, ahead: 9, flip, lift: 0, speed: 4 };
+    else if (s.phase === "run") w = { fx: b.x, fy: b.y, back: 11.5, height: 7.5, ahead: 7, flip, lift: 0, speed: 6 };
+    else w = { fx: b.x, fy: b.y, back: 9.5, height: 4.8, ahead: 1, flip, lift: 0, speed: 3 };
+  } else {
+    if (s.phase === "live") w = { fx: ((me?.x ?? b.x) + b.x) / 2, fy: Math.max((me?.y ?? 0) + 1, b.y + 6), back: 15.5, height: 11, ahead: 9, flip, lift: 0, speed: 4 };
+    else if (s.phase === "air") w = { fx: (b.x + (me?.x ?? b.x)) / 2, fy: Math.max(b.y + 3, (b.air?.y1 ?? b.y) + 3), back: 14, height: 10, ahead: 9, flip, lift: 0, speed: 5 };
+    else if (s.phase === "ret") w = { fx: b.x, fy: b.y, back: 11.5, height: 7.5, ahead: 7, flip, lift: 0, speed: 6 };
+    else if (s.phase === "run") w = { fx: b.x, fy: b.y + 4, back: 13, height: 9, ahead: 8, flip, lift: 0, speed: 6 };
+    else w = { fx: b.x, fy: b.y, back: 9.5, height: 4.8, ahead: 1, flip, lift: 0, speed: 3 };
+  }
+  const angle = camPref();
+  if (s.phase !== "done") {
+    if (angle === "zoom") [w.back, w.height] = [w.back * 0.78, w.height * 0.72];
+    else if (angle === "wide") [w.back, w.height] = [w.back * 1.35, w.height * 1.3];
+    else if (angle === "sky") [w.back, w.height, w.ahead] = [w.back * 0.7, w.height * 2.3, w.ahead * 0.35];
+  }
+  const camAbs = s.o.los + w.fy - (w.flip ? -1 : 1) * w.back;
+  if (camAbs < -24) w.fy += -24 - camAbs;
+  if (camAbs > 124) w.fy -= camAbs - 124;
+  void h;
+  return w;
+}
+
 /**
  * Where the 3D camera wants to be for this moment of the down. Behind your own team, high and wide while the
  * quarterback reads the field, then down and in close behind whoever has the ball.
  */
-function camFor(s: PlaySim, onD: boolean, cover: number, h: number): CamWant {
+function camFor(s: PlaySim, onD: boolean, cover: number, h: number, wide: boolean): CamWant {
+  if (wide) return camWide(s, onD, h);
   const b = s.ball;
   const los = s.o.los;
   const me = onD && s.userDef ? s.byId.get(s.userDef) : undefined;
@@ -292,10 +327,10 @@ export function PlayField({
     const cv = canvas.current;
     if (!box || !cv) return;
     const fit = () => {
-      const r = box.getBoundingClientRect();
+      // Layout size, not the box on the real screen: the game may be drawn turned sideways.
       const dpr = Math.min(3, window.devicePixelRatio || 1);
-      const w = Math.max(200, Math.round(r.width));
-      const h = Math.max(200, Math.round(r.height));
+      const w = Math.max(200, Math.round(box.clientWidth));
+      const h = Math.max(200, Math.round(box.clientHeight));
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       cv.style.width = `${w}px`;
@@ -455,7 +490,7 @@ export function PlayField({
       };
       if (o3 && over.current) {
         // 3D: the camera sits behind your team and follows the play; words and thin lines go on the canvas above.
-        const want = camFor(s, onD, cover, v.h);
+        const want = camFor(s, onD, cover, v.h, v.w > v.h);
         o3.aim(want, dt, camSim.current !== s);
         camSim.current = s;
         o3.frame(s, kit, overlay, dt);
@@ -475,9 +510,9 @@ export function PlayField({
     return cb.current.side === "d" ? st.unproject(view.current.w - px, view.current.h - py) : st.unproject(px, py);
   };
   const at = (e: PEvent): [number, number] => {
-    const r = e.currentTarget.getBoundingClientRect();
+    const [lx, ly, w, h] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
     // On defense the field is drawn turned around, so a touch is turned around too.
-    return cb.current.side === "d" ? [r.width - (e.clientX - r.left), r.height - (e.clientY - r.top)] : [e.clientX - r.left, e.clientY - r.top];
+    return cb.current.side === "d" ? [w - lx, h - ly] : [lx, ly];
   };
   const onDown = (e: PEvent) => {
     if (cb.current.locked) return;
@@ -487,9 +522,9 @@ export function PlayField({
     const [px, py] = at(e);
     if (cb.current.side === "d" && s.phase !== "pre" && !s.result) {
       // During the play the whole right half of the field is the action button, and a quick tap on the left half switches.
-      const r = e.currentTarget.getBoundingClientRect();
-      if (e.clientX - r.left > r.width * 0.5) {
-        const a = { id: e.pointerId, at: performance.now(), x: e.clientX, y: e.clientY, fired: false };
+      const [lx, ly, lw] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+      if (lx > lw * 0.5) {
+        const a = { id: e.pointerId, at: performance.now(), x: lx, y: ly, fired: false };
         act.current = a;
         // Getting off a block or making the tackle can't wait for the finger to lift. With the ball in the air the
         // lift decides it: a tap swats, a swipe up goes for the interception.
@@ -562,8 +597,9 @@ export function PlayField({
     if (s && a && a.id === e.pointerId) {
       act.current = null;
       if (!a.fired && !s.result && s.phase !== "pre" && s.phase !== "ret") {
-        const up = a.y - e.clientY;
-        if (s.defAction === "swat") s.playBall(up > 34 && up > Math.abs(e.clientX - a.x) ? 1 : 0);
+        const [lx, ly] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+        const up = a.y - ly;
+        if (s.defAction === "swat") s.playBall(up > 34 && up > Math.abs(lx - a.x) ? 1 : 0);
         else if (s.defAction === "shed") s.shed();
         else s.lunge();
       }
@@ -628,8 +664,9 @@ export function PlayField({
   const padMove = (e: PEvent) => {
     const s = simRef.current;
     const r = e.currentTarget.getBoundingClientRect();
-    let dx = (e.clientX - (r.left + r.width / 2)) / (r.width * 0.36);
-    let dy = (e.clientY - (r.top + r.height / 2)) / (r.height * 0.36);
+    let [dx, dy] = localDelta(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+    dx /= r.width * 0.36;
+    dy /= r.height * 0.36;
     const m = Math.hypot(dx, dy);
     if (m > 1) [dx, dy] = [dx / m, dy / m];
     setStick([dx, dy]);
@@ -651,6 +688,8 @@ export function PlayField({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  // Turned sideways (or on a wide screen) the panels dock to the right so the field stays in view.
+  const wideScreen = isSideways() || (typeof window !== "undefined" && window.innerWidth > window.innerHeight);
   const glass = "border border-white/15 bg-background/55 backdrop-blur-md";
   const pad = (
     <div
@@ -676,7 +715,7 @@ export function PlayField({
       {use3d && <canvas ref={glCanvas} className="absolute inset-0 block h-full w-full" />}
       <canvas ref={canvas} className="relative block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
       {/* Heads-up display: everything below floats on the field and lets touches through wherever there's no button. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col" style={{ paddingLeft: "var(--side-l, 0px)", paddingRight: "var(--side-r, 0px)" }}>
         {bug}
         {top}
       </div>
@@ -698,7 +737,7 @@ export function PlayField({
         </div>
       )}
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
-      <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none" }}>
+      <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
         {side === "d" && phase === "live" ? (
           <div className="flex items-end justify-between">
             {pad}
@@ -765,7 +804,7 @@ export function PlayField({
             </div>
           </div>
         ) : (
-          <div className="pointer-events-auto">{panel}</div>
+          <div className={`pointer-events-auto ${wideScreen ? "ml-auto w-[min(440px,54%)]" : ""}`}>{panel}</div>
         )}
       </div>
     </div>

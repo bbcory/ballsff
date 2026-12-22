@@ -10,6 +10,7 @@ import { fgGood, fgNeed, fgWindow, puntNet, type KickInput } from "@/lib/rebuild
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 
 import type { Kit } from "./draw";
+import { isSideways } from "./sideways";
 import type { Stage } from "./stage3d";
 
 import { sfx, unlockGameSound } from "./sound";
@@ -116,8 +117,7 @@ export function KickMeter({
         const dt = Math.min(0.1, (now - prev) / 1000);
         prev = now;
         clock += dt;
-        const r = cv.getBoundingClientRect();
-        if (cv.width !== Math.round(r.width * Math.min(2, devicePixelRatio || 1))) st.resize(Math.round(r.width), Math.round(r.height), Math.min(2, devicePixelRatio || 1));
+        if (cv.width !== Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1))) st.resize(cv.clientWidth, cv.clientHeight, Math.min(2, devicePixelRatio || 1));
         const f = flight.current;
         let camY = kind === "fg" ? -10 : -15;
         if (f) {
@@ -140,7 +140,7 @@ export function KickMeter({
             ball.y = (kind === "fg" ? -7 : -13) + (endY - (kind === "fg" ? -7 : -13)) * k;
             ball.z = 4 * peak * k * (1 - k) + (kind === "fg" && !short ? 4.2 * k : 0);
             ball.air = k < 1 ? { x0: 20, y0: -7, x1: endX, y1: endY, t, dur, peak, to: "", kind: "lob" } : null;
-            camY = Math.min(-15 + Math.max(0, ball.y) * 0.4, far - 45);
+            camY = Math.min(-15 + Math.max(0, ball.y) * 0.4, Math.max(-15, far - 45));
           }
           if (t > dur * (kind === "fg" ? 0.78 : 1) && !called && (called = true)) setCall(kind === "fg" ? (res?.good ? "IT'S GOOD" : res?.why === "short" ? "SHORT" : res?.why === "wide left" ? "WIDE LEFT" : "WIDE RIGHT") : `${Math.max(5, Math.min(75, net))}-YARD PUNT`);
           if (t > dur + 0.9 && !f.sent) {
@@ -148,7 +148,7 @@ export function KickMeter({
             done.current(f.k);
           }
         }
-        st.aim({ fx: 20, fy: camY, back: 11, height: 8, ahead: 40, flip: false, lift: f ? 40 : 170, speed: 3 }, dt, clock < 0.05);
+        st.aim({ fx: 20, fy: camY, back: 11, height: 8, ahead: 40, flip: false, lift: cv.clientWidth > cv.clientHeight ? 0 : f ? 40 : 170, speed: 3 }, dt, clock < 0.05);
         st.frame(sim, scene.kit, { clock, shake: 0, toGo: 0, side: "o" }, dt);
       };
       raf = requestAnimationFrame(loop);
@@ -161,6 +161,8 @@ export function KickMeter({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Turned sideways the meter sits at the right, so the kick is in view beside it.
+  const wide = isSideways() || (typeof window !== "undefined" && window.innerWidth > window.innerHeight);
   const tap = () => {
     unlockGameSound();
     if (step === "aim") {
@@ -180,14 +182,14 @@ export function KickMeter({
   };
 
   return (
-    <div className={`fixed inset-0 z-[60] flex flex-col items-center justify-end p-4 pb-[calc(1rem+var(--safe-bottom,0px))] ${has3d ? "bg-background" : "bg-background/80"}`} style={{ touchAction: "none" }}>
+    <div className={`fixed inset-0 z-[60] flex flex-col justify-end p-4 ${wide ? "items-end pr-[calc(1rem+var(--side-r,0px))]" : "items-center"} pb-[calc(1rem+var(--safe-bottom,0px))] ${has3d ? "bg-background" : "bg-background/80"}`} style={{ touchAction: "none" }}>
       {has3d && <canvas ref={gl} className="absolute inset-0 block h-full w-full" />}
       {call && (
         <div className="pointer-events-none absolute inset-x-0 top-[22%] flex justify-center">
           <span className="animate-in zoom-in-75 fade-in rounded-2xl bg-background/85 px-5 py-2 font-display text-4xl duration-200">{call}</span>
         </div>
       )}
-      <div className={`relative w-full max-w-sm rounded-2xl border border-border p-4 transition-opacity duration-300 ${has3d ? "bg-background/85 backdrop-blur-md" : "bg-background"} ${step === "done" && has3d ? "pointer-events-none opacity-0" : ""}`}>
+      <div className={`relative w-full rounded-2xl border border-border ${wide ? "max-w-[320px] p-3" : "max-w-sm p-4"} transition-opacity duration-300 ${has3d ? "bg-background/85 backdrop-blur-md" : "bg-background"} ${step === "done" && has3d ? "pointer-events-none opacity-0" : ""}`}>
         <div className="flex items-baseline justify-between">
           <div className="font-display text-2xl">{kind === "fg" ? `${dist}-yard field goal` : "Punt"}</div>
           <div className="text-xs tabular-nums text-muted-foreground">{left}s</div>

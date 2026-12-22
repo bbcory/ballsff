@@ -10,6 +10,7 @@
  * play list are exactly what a simulated game writes — and a game can't be
  * replayed. Leaving hands the rest to your coordinators.
  */
+import { GameScreen, isSideways } from "./sideways";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "@/components/confirm-host";
 import { makeRng, mixSeed } from "@/lib/games/rng";
@@ -214,7 +215,7 @@ export function JumpInGame({
   const home = save.teams[g.h];
   const away = save.teams[g.a];
   const header = <ScoreBug home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={() => void leave()} onSettings={() => setSettings((x) => !x)} />;
-  const compact = typeof window !== "undefined" && window.innerHeight < 740;
+  const compact = isSideways() || (typeof window !== "undefined" && window.innerHeight < 740);
 
   // ---- the game is over
   if (done) {
@@ -246,7 +247,7 @@ export function JumpInGame({
     const fg = w ? 100 - w.yl + 17 : 0;
     const [kpw, kac] = kicking === "punt" ? [off.P?.a?.["kpw"] ?? 80, 80] : [off.K?.a?.["kpw"] ?? 80, off.K?.a?.["kac"] ?? 80];
     return (
-      <div className="fixed inset-0 z-50 flex flex-col bg-background">
+      <GameScreen className="flex flex-col bg-background">
         {kicking && w?.kind === "fourth" && (
           <KickMeter
             kind={kicking}
@@ -287,7 +288,7 @@ export function JumpInGame({
             <div className="text-sm text-muted-foreground">Getting the next snap ready…</div>
           )}
         </div>
-      </div>
+      </GameScreen>
     );
   }
 
@@ -295,7 +296,7 @@ export function JumpInGame({
   const fieldDef = sim ? sim.userDef !== null : onDefense;
   const shown = w?.look ? lookOf(w.look) : null;
   return (
-    <div className="fixed inset-0 z-50 flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+    <GameScreen className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       <PlayField
         sim={sim}
         // Which side you are comes from the play on the field, not the result card: after a simmed defensive down the
@@ -392,6 +393,6 @@ export function JumpInGame({
           )
         }
       />
-    </div>
+    </GameScreen>
   );
 }
