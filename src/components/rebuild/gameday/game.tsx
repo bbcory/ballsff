@@ -25,7 +25,7 @@ import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/li
 import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
 import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
-import { JumpSettings, sidesMode, starsIn, useJumpPrefs } from "./prefs";
+import { easeFor, JumpSettings, sidesMode, starsIn, useJumpPrefs } from "./prefs";
 import { KickMeter } from "./kick-meter";
 import { ScoreBug } from "./hud";
 import { CycleButton, defJob, DefenseSheet, firstCall, motionOf, nextDefRole, PlayPicker, takeRole, type Call } from "./play-picker";
@@ -154,12 +154,12 @@ export function JumpInGame({
   const sim = useMemo(() => {
     if (!sess || !w || (w.kind !== "off" && w.kind !== "def") || after) return shownSim.current;
     let s: PlaySim;
-    if (w.kind === "off") s = new PlaySim({ off, def, play, look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), motion: motionOf(call), hot: call.hot });
+    if (w.kind === "off") s = new PlaySim({ off, def, play, look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), motion: motionOf(call), hot: call.hot, ease: easeFor(prefs.level, true) });
     else {
       // Their offense against your defense. Their play comes from the situation (seeded by the snap, so changing
       // your coverage doesn't change what they run); you start as the free safety until you tap someone else.
       const their = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)));
-      s = new PlaySim({ off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)) });
+      s = new PlaySim({ off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
       takeRole(s, dRole);
     }
     shownSim.current = s;

@@ -25,6 +25,22 @@ export function camPref(): CamAngle {
   }
 }
 
+/** How hard solo games are. Online is always the same for both players. */
+export type Level = "rookie" | "pro" | "allpro";
+export const LEVELS: { v: Level; label: string; note: string }[] = [
+  { v: "rookie", label: "Rookie", note: "More time to throw, easier catches, softer tackling against you." },
+  { v: "pro", label: "Pro", note: "The standard game." },
+  { v: "allpro", label: "All-Pro", note: "Faster pass rush and tighter coverage. For when Pro gets easy." },
+];
+/**
+ * The engine's one difficulty number for a solo down: above zero helps the offense, below helps the defense,
+ * so it flips with the side you're playing.
+ */
+export function easeFor(level: Level | undefined, youAreOffense: boolean): number {
+  const k = level === "rookie" ? 0.8 : level === "allpro" ? -0.45 : 0;
+  return youAreOffense ? k : -k;
+}
+
 export type TapThrow = "off" | "screens" | "on";
 export interface JumpPrefs {
   tap: TapThrow;
@@ -44,6 +60,8 @@ export interface JumpPrefs {
   sides: Sides;
   /** Camera angle on the 3D field. */
   cam?: CamAngle | undefined;
+  /** Difficulty of solo games. */
+  level?: Level | undefined;
 }
 export type Sides = "both" | "offense" | "defense";
 export const SIDES: { v: Sides; label: string; note: string }[] = [
@@ -76,7 +94,7 @@ const DEFAULTS: JumpPrefs = { tap: "screens", sound: true, buzz: true, autoSwitc
 function read(): JumpPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<JumpPrefs>;
-    return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap, sound: raw.sound !== false, buzz: raw.buzz !== false, autoSwitch: raw.autoSwitch === true, team: typeof raw.team === "number" && raw.team >= 0 && raw.team < 32 ? Math.floor(raw.team) : null, defRole: typeof raw.defRole === "string" && /^(S1|DL3|LB1|CB1)$/.test(raw.defRole) ? raw.defRole : "S1", guide: raw.guide === true, sides: raw.sides === "offense" || raw.sides === "defense" ? raw.sides : "both" };
+    return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap, sound: raw.sound !== false, buzz: raw.buzz !== false, autoSwitch: raw.autoSwitch === true, team: typeof raw.team === "number" && raw.team >= 0 && raw.team < 32 ? Math.floor(raw.team) : null, defRole: typeof raw.defRole === "string" && /^(S1|DL3|LB1|CB1)$/.test(raw.defRole) ? raw.defRole : "S1", guide: raw.guide === true, sides: raw.sides === "offense" || raw.sides === "defense" ? raw.sides : "both", cam: CAM_OPTIONS.some((o) => o.v === raw.cam) ? raw.cam : "standard", level: raw.level === "rookie" || raw.level === "allpro" ? raw.level : "pro" };
   } catch {
     return DEFAULTS;
   }
@@ -124,13 +142,22 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
     </button>
   );
   return (
-    <div className="pointer-events-auto mx-2 mt-2 rounded-2xl border border-white/15 bg-background/92 p-3 backdrop-blur-md">
+    <div className="pointer-events-auto mx-auto mt-2 max-h-[calc(100%-3.5rem)] w-[calc(100%-1rem)] max-w-[520px] overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-background/92 p-3 backdrop-blur-md" style={{ touchAction: "pan-y" }}>
       <div className="flex items-center justify-between">
         <span className="text-sm font-semibold">Controls</span>
         <button type="button" onClick={onClose} className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
           Done
         </button>
       </div>
+      <div className="mt-2 text-xs font-semibold text-muted-foreground">Difficulty (practice and franchise games)</div>
+      <div className="mt-1 grid grid-cols-3 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
+        {LEVELS.map((o) => (
+          <button key={o.v} type="button" onClick={() => update({ level: o.v })} className={`h-9 rounded-lg text-sm font-semibold ${(prefs.level ?? "pro") === o.v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{LEVELS.find((o) => o.v === (prefs.level ?? "pro"))?.note} Applies from the next snap.</p>
       <div className="mt-2 text-xs font-semibold text-muted-foreground">Camera</div>
       <div className="mt-1 grid grid-cols-4 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
         {CAM_OPTIONS.map((o) => (
