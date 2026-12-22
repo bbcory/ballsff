@@ -807,6 +807,15 @@ export class NGameSim {
     this.ball = this.per >= 4 ? (this.rng.next() < 0.5 ? 0 : 1) : this.per === 1 || this.per === 2 ? ((1 - this.tipped) as 0 | 1) : this.tipped;
   }
 
+  /**
+   * Playable basketball (play/franchise.ts) played the rest of this period by hand and has added its score and
+   * stats to the sides: sound the horn and go on to the next period (or end the game).
+   */
+  closePeriod() {
+    this.left = 0;
+    this.clock(0);
+  }
+
   runAll(): GameResult {
     let guard = 0;
     while (!this.done && guard++ < 2000) this.step();

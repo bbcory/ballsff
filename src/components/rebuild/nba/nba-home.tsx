@@ -4,7 +4,9 @@
  * and what's going on around the league. Facts and sentences come from lib/rebuild/nba/brief.ts.
  */
 import { useState } from "react";
-import { CalendarDays, ChevronRight, FastForward, Play, Tv } from "lucide-react";
+import { CalendarDays, ChevronRight, FastForward, Play, Tv, ClipboardList } from "lucide-react";
+import { useHoopPrefs } from "./gameday/prefs";
+import { AMOUNTS } from "@/lib/rebuild/nba/play/franchise";
 import { toast } from "sonner";
 import { AlertRow, Empty, Flag, Form, Ghost, Plate } from "../ui";
 import { Court, NbBadge, NbClock, NbCta, NbLink, NbRow, NbSection, lastName } from "./nba-ui";
@@ -28,7 +30,7 @@ export interface HomeProps {
   openGame: (id: number) => void;
   openPlayer: (id: string) => void;
   goTab: (tab: "hub" | "team" | "office" | "draft" | "league", view?: string, deal?: string) => void;
-  openLive: (mode: "watch" | "coach") => void;
+  openLive: (mode: "watch" | "coach" | "play") => void;
   goTrade: (deal?: string) => void;
 }
 
@@ -230,6 +232,27 @@ function InboxRow({ item, update, goTab, openPlayer, goTrade }: HomeProps & { it
   return <AlertRow tone={tone} title={item.t} detail={item.x} onClick={open} />;
 }
 
+/** Play it yourself: how much of the 48 minutes is yours, then the floor. */
+function PlayTonight({ onPlay, disabled }: { onPlay: () => void; disabled: boolean }) {
+  const [prefs, setPrefs] = useHoopPrefs();
+  const now = AMOUNTS.find((a) => a.v === prefs.amount) ?? AMOUNTS[1]!;
+  return (
+    <>
+      <NbCta className="mt-3" icon={Play} onClick={onPlay} disabled={disabled}>
+        Play the game
+      </NbCta>
+      <div className="mt-2 flex gap-1.5">
+        {AMOUNTS.map((a) => (
+          <button key={String(a.v)} type="button" onClick={() => setPrefs({ amount: a.v })} className={`min-h-9 min-w-0 flex-1 px-1 text-[11px] font-semibold leading-tight ${prefs.amount === a.v ? "bg-foreground text-background" : "border border-border bg-surface"}`}>
+            {a.short}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1 text-[11px] text-muted-foreground">{now.note} Your bench plays the rest, and the box score is a full 48.</p>
+    </>
+  );
+}
+
 /** Tonight's game: the matchup, what the numbers say, and how you want to play it. */
 function GameDesk({ save, update, work, busy, openGame, openPlayer, openLive, g }: HomeProps & { g: NGame }) {
   const b = gameBrief(save, g);
@@ -302,10 +325,11 @@ function GameDesk({ save, update, work, busy, openGame, openPlayer, openLive, g 
         </p>
       )}
       <PlanRow save={save} update={update} g={g} />
-      {!save.league && <NbCta className="mt-3" icon={Play} onClick={() => openLive("coach")} disabled={!!busy}>
-        Coach the game
-      </NbCta>}
-      {!save.league && <div className="mt-2 grid grid-cols-2 gap-2">
+      {!save.league && <PlayTonight onPlay={() => openLive("play")} disabled={!!busy} />}
+      {!save.league && <div className="mt-2 grid grid-cols-3 gap-2">
+        <Ghost icon={ClipboardList} onClick={() => openLive("coach")} disabled={!!busy}>
+          Coach
+        </Ghost>
         <Ghost icon={Tv} onClick={() => openLive("watch")} disabled={!!busy}>
           Watch
         </Ghost>

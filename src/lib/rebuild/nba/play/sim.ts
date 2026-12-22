@@ -255,6 +255,13 @@ export interface SimOptions {
   teams?: [PPlayer[], PPlayer[]];
   /** Minutes in a quarter (a game). Overtime is two minutes. */
   quarter?: number;
+  /**
+   * A game picked up part way through (a stretch of a franchise game, franchise.ts): the period, seconds left in
+   * it, the score, team fouls, who has the ball, and each roster's fouls and legs so far. It ends at the horn.
+   */
+  start?: { q: number; left: number; score: [number, number]; fouls: [number, number]; off: 0 | 1; pf: [number[], number[]]; energy: [number[], number[]] };
+  /** Points of make chance added to a team's shots (difficulty: the computer's touch). */
+  lift?: [number, number];
   /** Which sides a person plays. The computer plays the rest (and every player a person isn't holding). */
   human?: [boolean, boolean];
   /** For balance runs: a computer side shoots like a thumb that is off by this many steps (a bell curve). */
@@ -356,6 +363,18 @@ export class HoopSim {
         e.st.started = true;
       }
       this.gclock = Math.round((opts.quarter ?? 4) * 60 * HZ);
+      const from = opts.start;
+      if (from) {
+        this.q = from.q;
+        this.gclock = Math.round(from.left * HZ);
+        for (const t of [0, 1] as const) {
+          this.score[t] = from.score[t];
+          this.fouls[t] = from.fouls[t];
+          this.qpts[t] = Array.from({ length: from.q }, () => 0);
+          this.box[t].forEach((b, k) => (b.pf = from.pf[t][k] ?? 0));
+          this.energy[t] = this.box[t].map((_, k) => from.energy[t][k] ?? 1);
+        }
+      }
     }
     const h = this.ents[0]!;
     this.ball = { state: "held", holder: 0, x: h.x, y: h.y, z: 3.5, vx: 0, vy: 0, vz: 0, fl: null, to: -1, pt: 0, pT: 0, px: 0, py: 0, pz: 0, dead: 0, pick: -1, pickAt: 0 };
@@ -367,8 +386,10 @@ export class HoopSim {
         e.man = d[k]?.i ?? -1;
         if (d[k]) d[k]!.man = e.i;
       });
-      if (this.game) this.inbound();
-      else this.newTrip();
+      if (this.game) {
+        if (opts.start?.off === 1) this.flip(false);
+        this.inbound();
+      } else this.newTrip();
     }
   }
 
@@ -678,6 +699,8 @@ export class HoopSim {
 
   private easeFor(side: 0 | 1) {
     const v = this.opts.ease ?? 0;
+    // In a game the easier (or tighter) windows belong to the person's team, whichever end he is at.
+    if (this.game) return this.human[side] ? v : 0;
     return side === 0 ? v : -v;
   }
 
@@ -908,7 +931,7 @@ export class HoopSim {
     const tm = s.auto ? { grade: "ok" as Grade, delta: 0, err: 0 } : judge(seen - s.ideal, shotRating(e.pl.a, read.spot), read, press, this.easeFor(e.side));
     // A pass that finds a shooter is worth a touch more, as it is in the simulated game.
     const fed = !isFt && e.caught < 150 ? 0.012 : 0;
-    const chance = clamp(read.base + tm.delta + fed, 0.005, 0.995);
+    const chance = clamp(read.base + tm.delta + fed + (this.opts.lift?.[e.team] ?? 0), 0.005, 0.995);
     // Always the same six draws a shot, so a replay never drifts.
     const r = [this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next()] as const;
     let make = r[0] < chance;
@@ -1146,12 +1169,13 @@ export class HoopSim {
 
   private endPeriod() {
     this.events.push({ k: "period", n: this.n, q: this.q });
-    this.fouls[0] = this.fouls[1] = 0;
-    if (this.q >= 4 && this.score[0] !== this.score[1]) {
+    // A stretch of a longer game stops at the horn, whatever the score.
+    if (this.opts.start || (this.q >= 4 && this.score[0] !== this.score[1])) {
       this.phase = "final";
       this.events.push({ k: "final", n: this.n });
       return;
     }
+    this.fouls[0] = this.fouls[1] = 0;
     this.q++;
     this.gclock = Math.round((this.q > 4 ? 2 : (this.opts.quarter ?? 4)) * 60 * HZ);
     for (const t of [0, 1] as const) this.qpts[t][this.q - 1] = 0;

@@ -12,6 +12,8 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CORNER_Y, CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
+import { Arena } from "./arena3d";
+import { lookOf, PLAIN, type Look } from "./looks";
 import type { Ent, Ev, HoopSim } from "@/lib/rebuild/nba/play/sim";
 
 export interface CourtKit {
@@ -174,7 +176,6 @@ function paintFloor(kit: CourtKit): HTMLCanvasElement {
   // Team name along the baseline run-off.
   c.save();
   c.translate(px(CT.rimX), py(-4.6));
-  c.rotate(Math.PI);
   c.fillStyle = trimCss;
   c.globalAlpha = 0.92;
   c.font = `900 ${Math.round(3.6 * PX)}px ui-sans-serif, system-ui, sans-serif`;
@@ -302,39 +303,75 @@ function paintBoard(): HTMLCanvasElement {
   return cv;
 }
 
-function paintNumber(text: string, ink: string): HTMLCanvasElement {
+/** A jersey unrolled: the front is the middle of the picture, the back is its two ends joined. */
+function paintJersey(body: string, edge: string, ink: string, num: string, word: string, name: string): HTMLCanvasElement {
   const cv = document.createElement("canvas");
-  cv.width = 128;
-  cv.height = 128;
+  cv.width = 512;
+  cv.height = 256;
   const c = cv.getContext("2d")!;
-  c.fillStyle = ink;
-  c.font = "900 96px ui-sans-serif, system-ui, sans-serif";
+  c.fillStyle = body;
+  c.fillRect(0, 0, 512, 256);
+  // Side panels, a hem and a collar line in the trim color.
+  c.fillStyle = edge;
+  for (const x of [128, 384]) c.fillRect(x - 13, 0, 26, 256);
+  c.fillRect(0, 246, 512, 10);
+  c.fillRect(0, 0, 512, 7);
+  // Fabric falls darker under the arms and lighter across the chest.
+  for (const [x, w] of [[128, 60], [384, 60]] as const) {
+    const g = c.createLinearGradient(x - w, 0, x + w, 0);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(0.5, "rgba(0,0,0,0.24)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = g;
+    c.fillRect(x - w, 0, w * 2, 256);
+  }
   c.textAlign = "center";
   c.textBaseline = "middle";
-  c.fillText(text.slice(0, 2), 64, 70, 120);
+  const text = (t: string, x: number, y: number, px: number, max: number) => {
+    c.font = `900 ${px}px ui-sans-serif, system-ui, sans-serif`;
+    c.lineJoin = "round";
+    c.lineWidth = px * 0.1;
+    c.strokeStyle = edge === ink ? body : edge;
+    if (px > 60) c.strokeText(t, x, y, max);
+    c.fillStyle = ink;
+    c.fillText(t, x, y, max);
+  };
+  text(word, 256, 62, 34, 150);
+  text(num, 256, 136, 92, 130);
+  for (const x of [0, 512]) {
+    text(name, x, 50, 30, 190);
+    text(num, x, 134, 120, 160);
+  }
   return cv;
 }
 
 // ── a player ────────────────────────────────────────────────────────────────
 
-const SKIN = ["#8d5a3b", "#6f4429", "#a9744f", "#c99672", "#5a3622", "#e0b089"];
-const HAIR = ["#15100c", "#1d1611", "#2a1d14", "#0d0b0a"];
-
 /** Geometry every player shares (made once). */
 class Parts {
   limb = new THREE.CapsuleGeometry(1, 1, 3, 8);
   ball = new THREE.SphereGeometry(1, 14, 10);
-  torso = new THREE.CylinderGeometry(1, 0.8, 1, 12, 1);
-  shorts = new THREE.CylinderGeometry(0.86, 1, 1, 10, 1);
+  /** Waist to shoulders, radius 1 at the chest, one unit tall. */
+  torso = new THREE.LatheGeometry(
+    [[0.8, 0], [0.79, 0.12], [0.84, 0.35], [0.96, 0.62], [1, 0.78], [0.95, 0.9], [0.72, 0.98], [0.34, 1.03], [0.28, 1.06]].map(([x, y]) => new THREE.Vector2(x, y)),
+    18,
+  );
+  shorts = new THREE.CylinderGeometry(0.84, 1.08, 1, 12, 1);
+  cap = new THREE.SphereGeometry(1, 14, 8, 0, TAU, 0, Math.PI * 0.56);
+  band = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true);
   shoe = new THREE.BoxGeometry(1, 1, 1);
   plate = new THREE.PlaneGeometry(1, 1);
   blob = new THREE.CircleGeometry(1, 20);
   dispose() {
-    for (const g of [this.limb, this.ball, this.torso, this.shorts, this.shoe, this.plate, this.blob]) g.dispose();
+    for (const g of [this.limb, this.ball, this.torso, this.shorts, this.shoe, this.plate, this.blob, this.cap, this.band]) g.dispose();
   }
 }
 
 interface TeamLook {
+  /** Jersey, trim and lettering colors for the wrap, and the word on the chest. */
+  body: string;
+  edge: string;
+  word: string;
   jersey: THREE.MeshStandardMaterial;
   shorts: THREE.MeshStandardMaterial;
   trim: THREE.MeshStandardMaterial;
@@ -365,6 +402,9 @@ class Rig {
   private torsoLen: number;
   private phase = 0;
   private own: (THREE.Material | THREE.Texture)[] = [];
+  private gone = false;
+  /** A short acted moment over the top of whatever he is doing. */
+  private bit: { k: "pass" | "cheer" | "slam" | "sad"; t: number; T: number } | null = null;
   /** Where his shooting hand is, in the scene (so the ball can sit in it). */
   readonly hand = new THREE.Vector3();
   private handR = new THREE.Object3D();
@@ -374,10 +414,11 @@ class Rig {
     const H = (this.H = e.pl.ht / 12);
     const h = hash(e.pl.id);
     const bulk = 0.92 + ((h >>> 8) % 100) / 500 + (e.pl.p === "C" ? 0.12 : e.pl.p === "PF" ? 0.07 : 0);
-    const skin = new THREE.MeshStandardMaterial({ color: SKIN[h % SKIN.length]!, roughness: 0.62 });
-    const hair = new THREE.MeshStandardMaterial({ color: HAIR[(h >>> 4) % HAIR.length]!, roughness: 0.9 });
-    const shoeMat = new THREE.MeshStandardMaterial({ color: (h >>> 6) % 3 === 0 ? "#111317" : "#f1f1f1", roughness: 0.5 });
-    this.own.push(skin, hair, shoeMat);
+    const skin = new THREE.MeshStandardMaterial({ color: PLAIN.skin, roughness: 0.55 });
+    const hair = new THREE.MeshStandardMaterial({ color: PLAIN.hair, roughness: 0.95 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: (h >>> 6) % 3 === 0 ? "#16181d" : "#f1f1f1", roughness: 0.45 });
+    const eye = new THREE.MeshBasicMaterial({ color: "#120d0a" });
+    this.own.push(skin, hair, shoeMat, eye);
     this.hipH = H * 0.5;
     this.thigh = H * 0.245;
     this.shin = H * 0.255;
@@ -405,42 +446,72 @@ class Rig {
 
     this.root.add(this.hips);
     this.hips.position.y = this.hipH;
-    // Shorts and waist.
-    this.hips.add(mesh(parts.shorts, look.shorts, sh * 0.98, H * 0.12, sh * 0.7, -H * 0.02));
-    // Chest: jersey, shoulders, neck, head.
+    // Shorts: a waistband in the trim color, then the seat of them.
+    this.hips.add(mesh(parts.shorts, look.shorts, sh * 0.98, H * 0.125, sh * 0.72, -H * 0.03));
+    this.hips.add(mesh(parts.band, look.trim, sh * 0.86, H * 0.018, sh * 0.63, H * 0.034, false));
+    // Chest: the jersey wrap, neck, head.
     this.hips.add(this.chest);
-    this.chest.position.y = H * 0.035;
-    this.chest.add(mesh(parts.torso, look.jersey, sh * 1.04, this.torsoLen, sh * 0.64, this.torsoLen / 2));
-    this.chest.add(mesh(parts.ball, look.jersey, sh * 1.04, sh * 0.34, sh * 0.62, this.torsoLen));
-    // Number on the back and the chest.
-    const numTex = new THREE.CanvasTexture(paintNumber(e.pl.j || "0", look.ink));
-    numTex.colorSpace = THREE.SRGBColorSpace;
-    const numMat = new THREE.MeshBasicMaterial({ map: numTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-    this.own.push(numTex, numMat);
-    const back = mesh(parts.plate, numMat, sh * 1.25, sh * 1.25, 1, this.torsoLen * 0.56, false);
-    back.position.z = -sh * 0.62;
-    back.rotation.y = Math.PI;
-    const front = mesh(parts.plate, numMat, sh * 0.85, sh * 0.85, 1, this.torsoLen * 0.62, false);
-    front.position.z = sh * 0.6;
-    this.chest.add(back, front);
-    this.chest.add(mesh(parts.limb, skin, H * 0.028, H * 0.02, H * 0.028, this.torsoLen + H * 0.045));
-    this.chest.add(this.head);
-    this.head.position.y = this.torsoLen + H * 0.105;
-    this.head.add(mesh(parts.ball, skin, H * 0.054, H * 0.066, H * 0.06));
-    if ((h >>> 10) % 5 !== 0) {
-      const cap = mesh(parts.ball, hair, H * 0.057, H * 0.05, H * 0.063, H * 0.024);
-      cap.position.z = -H * 0.006;
-      this.head.add(cap);
+    this.chest.position.y = H * 0.03;
+    const wrap = new THREE.CanvasTexture(paintJersey(look.body, look.edge, look.ink, (e.pl.j || "0").slice(0, 2), look.word, (e.pl.n.split(" ").slice(1).join(" ") || e.pl.n).replace(/ (Jr\.?|Sr\.?|II|III|IV)$/, "").toUpperCase()));
+    wrap.colorSpace = THREE.SRGBColorSpace;
+    wrap.wrapS = THREE.RepeatWrapping;
+    // The lathe's seam is at the front; the picture's middle is the front.
+    wrap.offset.x = 0.5;
+    wrap.anisotropy = 4;
+    const cloth = new THREE.MeshStandardMaterial({ map: wrap, roughness: 0.78 });
+    this.own.push(wrap, cloth);
+    this.chest.add(mesh(parts.torso, cloth, sh * 1.08, this.torsoLen, sh * 0.7));
+    // Shoulders (bare, the jersey is sleeveless).
+    for (const sd of [-1, 1]) {
+      const d = mesh(parts.ball, skin, H * 0.036 * bulk, H * 0.034, H * 0.036 * bulk, this.torsoLen * 0.93);
+      d.position.x = sd * sh * 1.05;
+      this.chest.add(d);
     }
+    this.chest.add(mesh(parts.limb, skin, H * 0.027, H * 0.024, H * 0.027, this.torsoLen + H * 0.04));
+    this.chest.add(this.head);
+    this.head.position.y = this.torsoLen + H * 0.1;
+    this.head.add(mesh(parts.ball, skin, H * 0.05, H * 0.066, H * 0.056));
+    const jaw = mesh(parts.ball, skin, H * 0.04, H * 0.036, H * 0.044, -H * 0.034);
+    jaw.position.z = H * 0.008;
+    this.head.add(jaw);
+    for (const sd of [-1, 1]) {
+      const ear = mesh(parts.ball, skin, H * 0.01, H * 0.016, H * 0.012, 0, false);
+      ear.position.x = sd * H * 0.05;
+      const ey = mesh(parts.ball, eye, H * 0.0065, H * 0.0055, H * 0.004, H * 0.008, false);
+      ey.position.set(sd * H * 0.019, H * 0.008, H * 0.053);
+      this.head.add(ear, ey);
+    }
+    const nose = mesh(parts.ball, skin, H * 0.009, H * 0.014, H * 0.012, -H * 0.006, false);
+    nose.position.z = H * 0.056;
+    this.head.add(nose);
+    // Hair and beard come from his own photo once it has loaded.
+    lookOf(e.pl.id).then((k: Look) => {
+      if (this.gone) return;
+      skin.color.set(k.skin);
+      hair.color.set(k.hair);
+      if (k.top > 0) {
+        const big = k.top === 2;
+        const cap = mesh(parts.cap, hair, H * (big ? 0.066 : 0.053), H * (big ? 0.084 : 0.071), H * (big ? 0.07 : 0.06), H * 0.004);
+        cap.position.z = -H * 0.005;
+        cap.rotation.x = -0.24;
+        this.head.add(cap);
+      }
+      if (k.beard) {
+        const b = mesh(parts.ball, hair, H * 0.043, H * 0.031, H * 0.044, -H * 0.041);
+        b.position.z = H * 0.009;
+        this.head.add(b);
+      }
+    });
     // Arms.
     for (const [arm, fore, hand, side] of [
       [this.armL, this.foreL, this.handL, -1],
       [this.armR, this.foreR, this.handR, 1],
     ] as const) {
-      arm.position.set(side * sh * 1.16, this.torsoLen * 0.95, 0);
+      arm.position.set(side * sh * 1.14, this.torsoLen * 0.93, 0);
       arm.add(limb(skin, this.upper, H * 0.029 * bulk));
-      // A sleeve cap in the jersey's trim.
-      arm.add(mesh(parts.ball, look.trim, H * 0.034 * bulk, H * 0.03, H * 0.034 * bulk, -H * 0.004));
+      // Some wear a sleeve or a wristband (by the same small number every time).
+      if (side === 1 && (h >>> 12) % 4 === 0) arm.add(mesh(parts.limb, look.trim, H * 0.031 * bulk, H * 0.036, H * 0.031 * bulk, -this.upper * 0.72, false));
+      if ((h >>> 14) % 3 === 0) fore.add(mesh(parts.band, look.trim, H * 0.0265 * bulk, H * 0.018, H * 0.0265 * bulk, -this.fore * 0.86, false));
       fore.position.y = -this.upper;
       fore.add(limb(skin, this.fore, H * 0.024 * bulk));
       hand.position.y = -this.fore - H * 0.02;
@@ -457,14 +528,19 @@ class Rig {
       leg.position.set(side * sh * 0.5, -H * 0.03, 0);
       leg.add(limb(skin, this.thigh, H * 0.043 * bulk));
       // Shorts leg, over the top of the thigh.
-      leg.add(mesh(parts.shorts, look.shorts, H * 0.056 * bulk, this.thigh * 0.66, H * 0.058 * bulk, -this.thigh * 0.3));
+      leg.add(mesh(parts.shorts, look.shorts, H * 0.056 * bulk, this.thigh * 0.8, H * 0.06 * bulk, -this.thigh * 0.36));
+      leg.add(mesh(parts.band, look.trim, H * 0.0612 * bulk, H * 0.01, H * 0.0655 * bulk, -this.thigh * 0.74, false));
       shin.position.y = -this.thigh;
       shin.add(limb(skin, this.shin, H * 0.031 * bulk));
       // Sock and shoe.
       shin.add(mesh(parts.limb, shoeMat, H * 0.027 * bulk, H * 0.018, H * 0.027 * bulk, -this.shin * 0.8));
-      const shoe = mesh(parts.shoe, shoeMat, H * 0.058, H * 0.04, H * 0.14, -this.shin - H * 0.005);
-      shoe.position.z = H * 0.032;
-      shin.add(shoe);
+      const shoe = mesh(parts.limb, shoeMat, H * 0.03, H * 0.046, H * 0.03, -this.shin - H * 0.002);
+      shoe.rotation.x = Math.PI / 2;
+      shoe.scale.set(H * 0.03, H * 0.046, H * 0.026);
+      shoe.position.z = H * 0.03;
+      const sole = mesh(parts.shoe, look.trim, H * 0.056, H * 0.012, H * 0.135, -this.shin - H * 0.024, false);
+      sole.position.z = H * 0.03;
+      shin.add(shoe, sole);
       leg.add(shin);
       this.hips.add(leg);
     }
@@ -579,6 +655,49 @@ class Rig {
       crouch = 0.14;
     }
 
+    if (!guard && e.jump > 0 && !s) {
+      // Up for a rebound.
+      aL = [-2.8, 0.1, 0.15];
+      aR = [-2.8, 0.1, 0.15];
+      crouch = 0.04;
+      lean = 0.02;
+      headUp = 0.2;
+    }
+    if (e.mv > 0 && has) {
+      // Mid-move: low, shoulder down, off arm out.
+      crouch = 0.42;
+      lean = 0.32;
+      aL = [-0.5, 0.9, 0.5];
+      twist = Math.sin((e.mv / 13) * Math.PI) * 0.4;
+    }
+    const bit = this.bit;
+    if (bit) {
+      bit.t += dt;
+      const u = bit.t / bit.T;
+      if (u >= 1) this.bit = null;
+      else {
+        const f = Math.sin(Math.min(1, u * 1.6) * Math.PI * (bit.k === "pass" ? 1 : 0.5)) * (u > 0.8 ? (1 - u) * 5 : 1);
+        if (bit.k === "pass") {
+          aL = [lerpN(aL[0], -1.5, f), lerpN(aL[1], 0.02, f), lerpN(aL[2], 0.1, f)];
+          aR = [lerpN(aR[0], -1.5, f), lerpN(aR[1], 0.02, f), lerpN(aR[2], 0.1, f)];
+          lean += 0.18 * f;
+        } else if (bit.k === "cheer") {
+          // A fist pump on the way back.
+          const pump = Math.abs(Math.sin(bit.t * 9)) * 0.4;
+          aR = [lerpN(aR[0], -2.1 + pump, f), lerpN(aR[1], 0.35, f), lerpN(aR[2], 1.5, f)];
+          headUp += 0.12 * f;
+        } else if (bit.k === "slam") {
+          aL = [lerpN(aL[0], -0.4, f), lerpN(aL[1], 1.15, f), lerpN(aL[2], 1.7, f)];
+          aR = [lerpN(aR[0], -0.4, f), lerpN(aR[1], 1.15, f), lerpN(aR[2], 1.7, f)];
+          headUp += 0.3 * f;
+        } else {
+          aL = [lerpN(aL[0], -2.3, f), lerpN(aL[1], 0.5, f), lerpN(aL[2], 2.2, f)];
+          aR = [lerpN(aR[0], -2.3, f), lerpN(aR[1], 0.5, f), lerpN(aR[2], 2.2, f)];
+          lean += 0.2 * f;
+        }
+      }
+    }
+
     const drop = crouch * H * 0.09 + Math.abs(sw) * run * H * 0.012;
     this.hips.position.y = this.hipH - drop;
     this.hips.rotation.y = twist;
@@ -605,7 +724,12 @@ class Rig {
     this.handR.getWorldPosition(this.hand);
   }
 
+  act(k: "pass" | "cheer" | "slam" | "sad") {
+    this.bit = { k, t: 0, T: k === "pass" ? 0.34 : k === "slam" ? 1.5 : 1.7 };
+  }
+
   dispose() {
+    this.gone = true;
     for (const o of this.own) o.dispose();
   }
 }
@@ -634,6 +758,8 @@ export class Court3D {
   private flip = false;
   private end = 0;
   private swing = 9;
+  /** Camera angle still to turn after the ball changes ends (0 = settled). */
+  private yaw = 0;
   private ringOut: THREE.Mesh;
   private ringIn: THREE.Mesh;
   private ringMat: THREE.MeshBasicMaterial;
@@ -658,7 +784,16 @@ export class Court3D {
   private disposables: { dispose(): void }[] = [];
   private tmp = new THREE.Vector3();
 
-  constructor(canvas: HTMLCanvasElement, kit: CourtKit) {
+  private arena: Arena | null = null;
+  private trail: THREE.Mesh[] = [];
+  private trailOn = 0;
+  private punch = 0;
+  private clockTex: THREE.CanvasTexture | null = null;
+  private clockText = "";
+  private clockFace: THREE.MeshBasicMaterial | null = null;
+
+  /** With `away` it is game night in the arena; without, the practice gym. */
+  constructor(canvas: HTMLCanvasElement, kit: CourtKit, away?: CourtKit | undefined, private readonly angle: () => string = () => "standard") {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" }));
     r.setClearColor(0x07090d);
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -667,7 +802,7 @@ export class Court3D {
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.pr = Math.min(2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
     r.setPixelRatio(this.pr);
-    this.scene.fog = new THREE.Fog(0x07090d, 90, 190);
+    this.scene.fog = new THREE.Fog(0x07090d, away ? 130 : 90, away ? 260 : 190);
 
     const pm = new THREE.PMREMGenerator(r);
     const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -697,6 +832,12 @@ export class Court3D {
     rim.position.set(-20, 26, -18);
     this.scene.add(rim);
 
+    if (away) {
+      const { main, trim, mainCss, trimCss } = paints(kit);
+      this.arena = new Arena({ main, trim, mainCss, trimCss, name: kit.name, city: kit.city, ab: kit.ab, away: paints(away).main, awayName: away.name });
+      this.scene.add(this.arena.group);
+      this.disposables.push(this.arena);
+    }
     this.build(kit);
 
     // Ball.
@@ -711,6 +852,18 @@ export class Court3D {
     this.ballBlob.rotation.x = -Math.PI / 2;
     this.scene.add(this.ballBlob);
     this.disposables.push(ballTex, ballMat, ballGeo);
+
+    const tGeo = new THREE.SphereGeometry(1, 8, 6);
+    this.disposables.push(tGeo);
+    for (let i = 0; i < 12; i++) {
+      const m = new THREE.MeshBasicMaterial({ color: 0x35e08a, transparent: true, opacity: 0.5 * (1 - i / 12), depthWrite: false });
+      const o = new THREE.Mesh(tGeo, m);
+      o.scale.setScalar(CT.ballR * (0.85 - i * 0.05));
+      o.visible = false;
+      this.trail.push(o);
+      this.scene.add(o);
+      this.disposables.push(m);
+    }
 
     // Release cue: a ring on the floor that closes on a fixed ring at the shooter's feet.
     this.ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
@@ -745,33 +898,9 @@ export class Court3D {
 
   }
 
-  /** Floor, walls, lights and the hoop. */
-  private build(kit: CourtKit) {
+  /** The practice gym: painted block walls, banners, rafters and a rack of balls. */
+  private gym(kit: CourtKit, keep: <T extends { dispose(): void }>(o: T) => T, tex: (cv: HTMLCanvasElement) => THREE.CanvasTexture) {
     const { main, trim } = paints(kit);
-    const keep = <T extends { dispose(): void }>(o: T) => {
-      this.disposables.push(o);
-      return o;
-    };
-    const tex = (cv: HTMLCanvasElement) => {
-      const t = keep(new THREE.CanvasTexture(cv));
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-      return t;
-    };
-
-    // Floor.
-    const floorGeo = keep(new THREE.PlaneGeometry(FX1 - FX0, FY1 - FY0));
-    const floorMat = keep(new THREE.MeshStandardMaterial({ map: tex(paintFloor(kit)), roughness: 0.36, metalness: 0, envMapIntensity: 1.5 }));
-    // One painted half, laid down twice end to end.
-    for (const far of [false, true]) {
-      const floor = new THREE.Mesh(floorGeo, floorMat);
-      floor.rotation.x = -Math.PI / 2;
-      floor.rotation.z = far ? Math.PI : 0;
-      floor.position.set(X((FX0 + FX1) / 2), 0, far ? CT.len - (FY0 + FY1) / 2 : (FY0 + FY1) / 2);
-      floor.receiveShadow = true;
-      this.scene.add(floor);
-    }
-
     // Walls of the gym: behind the basket and down both sides.
     const wallH = 34;
     const wall = (w: number, words: boolean) => {
@@ -848,6 +977,36 @@ export class Court3D {
     rack.position.set(X(-5.5), 0, 21);
     rack.rotation.y = Math.PI / 2;
     this.scene.add(rack);
+  }
+
+  /** Floor, walls, lights and the hoop. */
+  private build(kit: CourtKit) {
+    const { main } = paints(kit);
+    const keep = <T extends { dispose(): void }>(o: T) => {
+      this.disposables.push(o);
+      return o;
+    };
+    const tex = (cv: HTMLCanvasElement) => {
+      const t = keep(new THREE.CanvasTexture(cv));
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+      return t;
+    };
+
+    // Floor.
+    const floorGeo = keep(new THREE.PlaneGeometry(FX1 - FX0, FY1 - FY0));
+    const floorMat = keep(new THREE.MeshStandardMaterial({ map: tex(paintFloor(kit)), roughness: 0.36, metalness: 0, envMapIntensity: 1.5 }));
+    // One painted half, laid down twice end to end.
+    for (const far of [false, true]) {
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.rotation.z = far ? Math.PI : 0;
+      floor.position.set(X((FX0 + FX1) / 2), 0, far ? CT.len - (FY0 + FY1) / 2 : (FY0 + FY1) / 2);
+      floor.receiveShadow = true;
+      this.scene.add(floor);
+    }
+
+    if (!this.arena) this.gym(kit, keep, tex);
 
     // The hoops, one at each end.
     for (const far of [false, true]) {
@@ -877,6 +1036,18 @@ export class Court3D {
     box(6.1, 0.22, 0.22, pad, 0, 8.98, CT.boardY);
     // Shot clock box on top (lit in games; dark in the gym).
     box(2.3, 1.25, 0.5, steel, 0, 13.3, CT.boardY - 0.3);
+    if (this.arena) {
+      if (!this.clockTex) {
+        const cv = document.createElement("canvas");
+        cv.width = 128;
+        cv.height = 72;
+        this.clockTex = tex(cv);
+        this.clockFace = keep(new THREE.MeshBasicMaterial({ map: this.clockTex, toneMapped: false }));
+      }
+      const f = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.1, 1.1)), this.clockFace!);
+      f.position.set(0, 13.3, CT.boardY - 0.03);
+      hoop.add(f);
+    }
     // Rim, its neck, and the net.
     const rimGeo = keep(new THREE.TorusGeometry(CT.rimR, 0.045, 8, 28));
     const rimMat = keep(new THREE.MeshStandardMaterial({ color: 0xe8502a, roughness: 0.4, metalness: 0.35 }));
@@ -930,39 +1101,53 @@ export class Court3D {
   private sync(sim: HoopSim, kits: [CourtKit, CourtKit]) {
     const key = sim.ents.map((e) => `${e.pl.id}:${e.team}`);
     if (key.length === this.rigFor.length && key.every((k, i) => k === this.rigFor[i])) return;
-    for (const r of this.rigs) {
-      this.scene.remove(r.root, r.blob);
-      r.dispose();
+    if (!this.looks.length) {
+      this.looks = kits.map((kit, side) => {
+        const { main, trim } = paints(kit);
+        // Home wears the color, visitors wear white.
+        const body = side === 0 ? main : new THREE.Color("#f3f3f0");
+        const edge = side === 0 ? trim : main.clone();
+        // White jerseys need a dark number: a pale team color is deepened until it reads.
+        for (let k = 0; side === 1 && k < 6 && edge.r * 0.21 + edge.g * 0.72 + edge.b * 0.07 > 0.16; k++) edge.multiplyScalar(0.7);
+        return {
+          body: `#${body.getHexString()}`,
+          edge: `#${edge.getHexString()}`,
+          word: kit.ab,
+          jersey: new THREE.MeshStandardMaterial({ color: body, roughness: 0.78 }),
+          shorts: new THREE.MeshStandardMaterial({ color: body, roughness: 0.82 }),
+          trim: new THREE.MeshStandardMaterial({ color: edge, roughness: 0.8 }),
+          ink: `#${edge.getHexString()}`,
+        };
+      });
     }
-    for (const l of this.looks) {
-      l.jersey.dispose();
-      l.shorts.dispose();
-      l.trim.dispose();
+    // Only the men who changed are rebuilt (a substitution), so a sub never drops a frame.
+    const first = !this.rigs.length || this.rigs.length !== sim.ents.length;
+    if (first) {
+      for (const r of this.rigs) {
+        this.scene.remove(r.root, r.blob);
+        r.dispose();
+      }
+      this.rigs = [];
+      this.snap = true;
     }
-    this.looks = kits.map((kit, side) => {
-      const { main, trim } = paints(kit);
-      // Side 0 wears the color, side 1 wears white.
-      const body = side === 0 ? main : new THREE.Color("#f3f3f0");
-      const edge = side === 0 ? trim : main;
-      return {
-        jersey: new THREE.MeshStandardMaterial({ color: body, roughness: 0.78 }),
-        shorts: new THREE.MeshStandardMaterial({ color: body, roughness: 0.82 }),
-        trim: new THREE.MeshStandardMaterial({ color: edge, roughness: 0.8 }),
-        ink: `#${edge.getHexString()}`,
-      };
-    });
-    this.rigs = sim.ents.map((e) => {
+    sim.ents.forEach((e, i) => {
+      const old = this.rigs[i];
+      if (old && this.rigFor[i] === key[i]) return;
+      if (old) {
+        this.scene.remove(old.root, old.blob);
+        old.dispose();
+      }
       const rig = new Rig(e, this.parts, this.looks[e.team]!, this.shadowMat);
       this.scene.add(rig.root, rig.blob);
-      return rig;
+      this.rigs[i] = rig;
     });
     this.rigFor = key;
-    this.snap = true;
   }
 
   /** React to what just happened in the game (net, rim, release flash). */
   events(sim: HoopSim, evs: readonly Ev[]) {
     for (const ev of evs) {
+      this.react(sim, ev);
       if (ev.k === "make") {
         this.netT = 0;
         if (!ev.swish) this.rimT = 0;
@@ -974,6 +1159,37 @@ export class Court3D {
         this.flashAt.set(this.wx(e.x), 0.05, this.wz(e.y));
       }
     }
+  }
+
+  /** The building and the players answer: boards, crowd, a fist pump, hands on heads. */
+  private react(sim: HoopSim, ev: Ev) {
+    const a = this.arena;
+    // The crowd is the home team's (team 0 in a game, the offense on the practice floor).
+    const home = (i: number) => (sim.ents[i]?.team ?? 0) === 0;
+    if (ev.k === "pass") this.rigs[ev.e]?.act("pass");
+    else if (ev.k === "release") this.trailOn = ev.grade === "perfect" && ev.kind !== "ft" ? 1 : 0;
+    else if (ev.k === "make") {
+      const big = ev.kind === "dunk" || ev.pts === 3;
+      this.rigs[ev.e]?.act(ev.kind === "dunk" ? "slam" : "cheer");
+      if (ev.kind === "dunk") this.punch = 1;
+      if (big) a?.shout(ev.kind === "dunk" ? "SLAM DUNK" : "THREE!", home(ev.e));
+      if (home(ev.e)) a?.cheer(big ? 0.95 : 0.5);
+    } else if (ev.k === "block") {
+      this.punch = 0.7;
+      a?.shout("BLOCKED!", home(ev.by));
+      if (home(ev.by)) a?.cheer(0.9);
+      this.rigs[ev.by]?.act("cheer");
+    } else if (ev.k === "steal") {
+      a?.shout("STEAL!", home(ev.by));
+      if (home(ev.by)) a?.cheer(0.75);
+    } else if (ev.k === "foul") this.rigs[ev.by]?.act("sad");
+    else if (ev.k === "final" && !sim.opts.start && sim.score[0] > sim.score[1]) this.win();
+  }
+
+  /** The home team won it: confetti. */
+  win() {
+    this.arena?.win();
+    this.arena?.shout("FINAL", true);
   }
 
   /** Where a spot in the game lands on the screen: [x, y] in pixels of the canvas box, or null if behind the camera. */
@@ -988,12 +1204,24 @@ export class Court3D {
     return this.project(e.x, e.y, e.z + e.pl.ht / 12 + 0.5);
   }
 
-  frame(sim: HoopSim, kits: [CourtKit, CourtKit], dt: number, focus: number) {
+  /** Move everything along without drawing (screenshots settle the camera this way). */
+  pose(sim: HoopSim, dt: number) {
+    if (this.kitsNow) this.frame(sim, this.kitsNow, dt, sim.handler()?.i ?? 0, false);
+  }
+  private kitsNow: [CourtKit, CourtKit] | null = null;
+
+  frame(sim: HoopSim, kits: [CourtKit, CourtKit], dt: number, focus: number, draw = true) {
+    this.kitsNow = kits;
     this.sync(sim, kits);
     this.clock += dt;
     const b = sim.ball;
     const flip = sim.game && sim.offTeam === 1;
-    if (flip !== this.flip) this.swing = 0;
+    if (flip !== this.flip) {
+      this.swing = 0;
+      // Same picture as a moment ago, then swing round to the other basket.
+      this.yaw += flip ? -Math.PI : Math.PI;
+      if (this.snap) this.yaw = 0;
+    }
     this.flip = flip;
     this.end = flip ? 1 : 0;
     this.swing += dt;
@@ -1119,18 +1347,63 @@ export class Court3D {
     const five = sim.mode === "half";
     const f = five ? { x: (b.x + (me?.x ?? b.x)) / 2, y: Math.min(sim.game ? 80 : 40, (b.y + (me?.y ?? b.y)) / 2) } : (me ?? sim.ents[0]!);
     const wide = this.cam.aspect >= 1.3;
-    const cz = five ? clamp(f.y * (f.y > 40 ? 0.9 : 0.55) + (wide ? 55 : 64) - (f.y > 40 ? 14 : 0), wide ? 60 : 70, wide ? 122 : 130) : clamp(f.y + (wide ? 40 : 48), wide ? 52 : 62, wide ? 84 : 96);
-    const cy = (wide ? 17 : 21) + (cz - 52) * 0.38;
-    const wantPos = this.tmp.set((flip ? -1 : 1) * X(f.x) * 0.34, cy, flip ? CT.len - cz : cz);
-    // When the ball changes ends the camera swings round quickly rather than cutting.
-    const k = this.snap ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 5.5 : 3.2));
-    this.camPos.lerp(wantPos, k);
-    const lookZ = five ? clamp(f.y * (f.y > 40 ? 0.7 : 0.4) + (f.y > 40 ? -4 : 8), 10, 60) : clamp(f.y * 0.62 + 2, 6, 30);
-    this.camLook.lerp(this.tmp.set((flip ? -1 : 1) * X(f.x) * 0.52, 4.8, flip ? CT.len - lookZ : lookZ), k);
+    const pick = this.angle();
+    const near = pick === "zoom" ? -7 : pick === "wide" ? 8 : pick === "sky" ? 4 : 0;
+    const rise = pick === "zoom" ? -2.5 : pick === "wide" ? 3 : pick === "sky" ? 13 : 0;
+    // How far behind the ball the camera hangs; further back when it is a long way from the basket.
+    const deep = clamp(f.y, 14, 80);
+    const cz = (five ? Math.max(deep + (wide ? 31 : 40), wide ? 57 : 68) : clamp(f.y + (wide ? 36 : 46), wide ? 50 : 62, 90)) + near;
+    const cy = Math.min(33, (wide ? 17.5 : 22) + (cz - 57) * 0.3 + rise);
+    const lookZ = (five ? deep * 0.62 + 4 : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
+    const k = this.snap ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
+    this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, cy, cz), k);
+    this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, 3.6, lookZ), k);
     this.snap = false;
-    this.cam.position.copy(this.camPos);
-    this.cam.lookAt(this.camLook);
+    // Everything above is in the attacking team's view; turn it to face the right basket (about center court).
+    this.yaw *= Math.exp(-dt * 5.2);
+    if (Math.abs(this.yaw) < 0.002) this.yaw = 0;
+    const turn = (flip ? Math.PI : 0) + this.yaw;
+    const cs = Math.cos(turn);
+    const sn = Math.sin(turn);
+    const place = (v: THREE.Vector3) => this.tmp.set(v.x * cs + (v.z - CT.half) * sn, v.y, -v.x * sn + (v.z - CT.half) * cs + CT.half);
+    this.cam.position.copy(place(this.camPos));
+    // A dunk or a block lands with a short push in and a shake.
+    this.punch = Math.max(0, this.punch - dt * 2.6);
+    if (this.punch > 0) {
+      this.cam.position.y += Math.sin(this.clock * 70) * 0.22 * this.punch;
+      this.cam.position.x += Math.cos(this.clock * 61) * 0.16 * this.punch;
+    }
+    this.cam.zoom = 1 + this.punch * 0.07;
+    this.cam.updateProjectionMatrix();
+    this.cam.lookAt(place(this.camLook));
 
+    // A perfect release leaves a clean trail behind the ball.
+    const live = this.trailOn > 0 && b.state === "shot";
+    if (!live && this.trailOn > 0 && b.state !== "shot" && b.state !== "held") this.trailOn = Math.max(0, this.trailOn - dt * 3);
+    for (let i = this.trail.length - 1; i > 0; i--) this.trail[i]!.position.copy(this.trail[i - 1]!.position);
+    this.trail.forEach((m, i) => {
+      if (i === 0 || !live) m.position.copy(this.ball.position);
+      m.visible = live && i > 1;
+    });
+
+    if (this.arena) {
+      this.arena.tick(dt, this.clock);
+      const txt = sim.game ? `${Math.max(0, Math.ceil(sim.clock / 60))}` : `${Math.max(0, Math.ceil(sim.clock / 60))}`;
+      if (this.clockTex && txt !== this.clockText) {
+        this.clockText = txt;
+        const c = (this.clockTex.image as HTMLCanvasElement).getContext("2d")!;
+        c.fillStyle = "#05070b";
+        c.fillRect(0, 0, 128, 72);
+        c.fillStyle = Number(txt) <= 5 ? "#ff4a3d" : "#ffb347";
+        c.font = "900 64px ui-sans-serif, system-ui, sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText(txt, 64, 40);
+        this.clockTex.needsUpdate = true;
+      }
+    }
+
+    if (!draw) return;
     this.renderer.render(this.scene, this.cam);
     this.adapt(dt);
   }
@@ -1145,6 +1418,7 @@ export class Court3D {
     if (this.quality === 1) this.renderer.setPixelRatio(Math.min(this.pr, 1.5));
     else if (this.quality === 2) this.renderer.setPixelRatio(1);
     else {
+      this.arena?.thin(0.55);
       this.sun.castShadow = false;
       this.renderer.shadowMap.enabled = false;
       this.scene.traverse((o) => {
