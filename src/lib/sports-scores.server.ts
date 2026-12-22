@@ -386,7 +386,9 @@ function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string, c
         ...pack(away, "away"),
         spread: comp.odds?.[0]?.details ?? "",
         over_under: comp.odds?.[0]?.overUnder != null ? String(comp.odds[0].overUnder) : "",
-        broadcast: comp.broadcasts?.[0]?.names?.[0] ?? "",
+        // The feed lists a game's networks in no fixed order (Monday night flipped ESPN/ABC every few seconds):
+        // take the first alphabetically so the label holds still.
+        broadcast: [...new Set((comp.broadcasts ?? []).flatMap((b) => b.names ?? []))].sort()[0] ?? "",
         leaders: packLeaders([away, home]),
         updated_at: new Date().toISOString(),
         ...(sport === "soccer" ? soccerExtras(comp.details, home, away, state) : {}),
@@ -534,9 +536,40 @@ async function fetchEvents(sport: SportKey, dates: string, competition = ""): Pr
   return [...byId.values()];
 }
 
+/**
+ * Drop rows that would move a game backwards (an older copy of the feed won the race; live-progress.ts).
+ * One read of the stored rows. On any read error everything is written as before.
+ */
+async function withoutStepBacks<T extends Record<string, unknown>>(db: Awaited<ReturnType<typeof admin>>, sport: string, rows: T[]): Promise<T[]> {
+  if (rows.length === 0) return rows;
+  const ids = [...new Set(rows.map((r) => String(r["external_id"])))];
+  const { data, error } = await db
+    .from("sport_games")
+    .select("external_id, competition, status, period, clock, status_detail")
+    .eq("sport", sport)
+    .in("external_id", ids);
+  if (error || !data) return rows;
+  const { isBehind } = await import("./live-progress");
+  const stored = new Map(data.map((r) => [`${r.external_id}|${r.competition ?? ""}`, r]));
+  return rows.filter((r) => {
+    const old = stored.get(`${r["external_id"]}|${(r["competition"] as string | undefined) ?? ""}`);
+    if (!old) return true;
+    const behind = isBehind(
+      sport,
+      { status: String(old.status ?? ""), period: Number(old.period ?? 0), clock: String(old.clock ?? ""), statusDetail: String(old.status_detail ?? "") },
+      { status: String(r["status"] ?? ""), period: Number(r["period"] ?? 0), clock: String(r["clock"] ?? ""), statusDetail: String(r["status_detail"] ?? "") },
+    );
+    return !behind;
+  });
+}
+
 async function writeGames(allRows: ReturnType<typeof eventRows>) {
   if (allRows.length === 0) return 0;
   const db = await admin();
+  // Dec 21, 2026: never let an older copy of the feed step a game back (live-progress.ts).
+  const sportOf = String((allRows[0] as { sport?: string }).sport ?? "");
+  allRows = (await withoutStepBacks(db, sportOf, allRows as unknown as Array<Record<string, unknown>>).catch(() => allRows)) as unknown as typeof allRows;
+  if (allRows.length === 0) return 0;
   // Live games are always written (their updated_at is how screens know the
   // feed was checked). Upcoming and finished games are skipped when nothing
   // changed, refreshing updated_at at most every 90 s — under every screen's
@@ -652,7 +685,9 @@ export async function overlayFastLive(sport: SportKey, date: string) {
   });
   if (unmatched.length > 0) console.warn(`[scores] unmatched ${sport} fast-feed games`, date, unmatched.join(", "));
   if (patches.length === 0) return 0;
-  const { error } = await db.from("sport_games").upsert(patches.map((patch) => ({ ...patch, competition: "" })), { onConflict: "sport,competition,external_id" });
+  const forward = await withoutStepBacks(db, sport, patches.map((patch) => ({ ...patch, competition: "" }))).catch(() => patches.map((patch) => ({ ...patch, competition: "" })));
+  if (forward.length === 0) return 0;
+  const { error } = await db.from("sport_games").upsert(forward, { onConflict: "sport,competition,external_id" });
   if (error) {
     console.error("[scores] overlay failed", error.message);
     return 0;
@@ -1969,8 +2004,13 @@ export async function syncStandings(sport: SportKey, competition = "", forSeason
   const ranks = isCollege(sport) ? await collegeRanks(sport).catch(() => new Map<string, number>()) : new Map<string, number>();
   const groups = flattenStandings(json, "", []);
 
+  // The feed no longer sends each group in standings order (standings-order.ts): sort it here.
+  const { standingsOrder } = await import("./standings-order");
   const rows = groups.flatMap((g) =>
-    g.entries.map((entry, index) => {
+    standingsOrder(
+      sport,
+      g.entries.map((e) => ({ seed: num(e, "playoffSeed"), winPct: num(e, "winPercent"), wins: num(e, "wins"), points: num(e, "points") })),
+    ).map((i) => g.entries[i]!).map((entry, index) => {
       const code = entry.team?.abbreviation ?? entry.team?.shortDisplayName ?? "";
       const wins = num(entry, "wins");
       const losses = num(entry, "losses");
