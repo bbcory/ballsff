@@ -164,7 +164,7 @@ function TradeDesk({ save, update, openPlayer, deal, setDeal }: P & { deal: stri
   };
   return (
     <>
-      <Section title={`Talking to ${them.nick}`} action={<button type="button" onClick={() => setDeal(undefined)} className="min-h-8 text-xs font-semibold text-muted-foreground">Hang up</button>}>
+      <Section title={`Talking to the ${them.nick}`} action={<button type="button" onClick={() => setDeal(undefined)} className="min-h-8 text-xs font-semibold text-muted-foreground">Hang up</button>}>
         <p className="mb-3 text-xs text-muted-foreground">{MODE_TEXT[teamMode(save, o.b)]}.</p>
         <div className="grid grid-cols-2 gap-4">{side("a")}{side("b")}</div>
       </Section>

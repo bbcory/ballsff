@@ -18,9 +18,11 @@ interface P { save: HSave; update: Update; openPlayer: (id: string) => void }
 export function DraftTab({ save, view, setView, update, openPlayer }: P & { view: DraftView; setView: (v: DraftView) => void }) {
   const d = draftOf(save);
   const done = !!d?.log.length;
+  // Once the draft is over there is no board to show: what happened comes first.
+  if (view === "board" && d?.done && done && save.phase === "offseason") view = "results";
   return (
     <>
-      <Tabs value={view === "results" && !done ? "board" : view} onChange={setView} options={[{ v: "board", label: "Board" }, { v: "picks", label: "Your picks" }, ...(done ? [{ v: "results" as const, label: "Results" }] : [])]} />
+      <Tabs value={view === "results" && !done ? "board" : view} onChange={setView} options={[...(d?.done && save.phase === "offseason" ? [] : [{ v: "board" as const, label: "Board" }]), { v: "picks", label: "Your picks" }, ...(done ? [{ v: "results" as const, label: "Results" }] : [])]} />
       {view === "picks" ? <Picks save={save} /> : view === "results" && done ? <Results save={save} openPlayer={openPlayer} /> : <Board save={save} update={update} openPlayer={openPlayer} />}
     </>
   );

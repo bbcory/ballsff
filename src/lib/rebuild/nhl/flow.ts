@@ -13,7 +13,7 @@ import { leagueNorm } from "./progress";
 import { aiTrades, type TradeRecord } from "./trade";
 import { aiUpkeep, chargeDay, dailyBooks, settleWaivers } from "./office";
 import { setGoal } from "./owner";
-import { fillLetters, moodTarget, room } from "./people";
+import { fillLetters, leadership, moodTarget, room } from "./people";
 import { SEASON_DAYS } from "./rules";
 import { afterPlayoffDay, leagueOrder, newSave, playDay, healDay, regularSeasonDone, standings, startPlayoffs, type GameReport, type HSave, type NewSaveOpts } from "./season";
 import type { HTeam } from "./types";
@@ -121,7 +121,15 @@ export function createFranchise(pack: HPack, opts: NewSaveOpts): HSave {
   const save = newSave(pack, opts);
   save.norm = leagueNorm(save.players);
   makeClass(save, save.season, pack.prospects);
-  room(save);
+  const st = room(save);
+  const real = pack.letters?.[save.teams[save.team]?.ab ?? ""];
+  if (real) {
+    const here = (id: string) => save.players.find((p) => p.id === id && p.t === save.team);
+    if (here(real.c)) st.c = real.c;
+    st.a = real.a.map(here).filter((p): p is NonNullable<typeof p> => !!p).sort((a, b) => leadership(b) - leadership(a)).slice(0, 2).map((p) => p.id);
+    // A team with no captain today: its first alternate wears the C for you until you decide.
+    if (!st.c) st.c = st.a.shift() ?? "";
+  }
   fillLetters(save);
   setGoal(save);
   chargeSoFar(save);

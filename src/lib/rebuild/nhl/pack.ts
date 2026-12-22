@@ -70,6 +70,8 @@ export interface HPack {
   deadline: number;
   allStar: [number, number];
   credit: string;
+  /** Who wears the letters today, by league id: captain ("" when the team has none), then alternates. */
+  letters?: Record<string, { c: string; a: string[] }>;
   teams: HTeam[];
   /** Every player a team holds: NHL roster, injured lists, AHL, and unsigned draft picks playing elsewhere. */
   players: HPlayer[];

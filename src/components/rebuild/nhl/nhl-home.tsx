@@ -125,7 +125,7 @@ function SeasonDesk({ save, update, work, roll, busy, openPlayer, openGame, go, 
           <Cta onClick={() => go(capOnly && !po ? { tab: "office", view: "cap" } : { tab: "team", view: po && capOnly ? "lines" : "roster" })} sub={stuck}>{capOnly ? "Get under the cap" : "Fix your roster"}</Cta>
         ) : (
           <Cta disabled={!!busy} icon={CalendarDays} onClick={() => sim((s) => s.phase === "playoffs" && !out && gamesOn(s, s.day).some((g) => g.h === s.team || g.a === s.team), true)} sub={busy ? undefined : out ? "To the Cup and into the summer" : "Stops when something needs you or a game is worth watching"}>
-            {busy ?? (out ? "Play out the playoffs" : po ? "Sim to your next game" : "Sim to my next decision")}
+            {busy ?? (out ? "Play out the playoffs" : po ? "Sim to my next game" : "Sim to my next decision")}
           </Cta>
         )}
       </div>
@@ -135,7 +135,7 @@ function SeasonDesk({ save, update, work, roll, busy, openPlayer, openGame, go, 
             <Ghost disabled={!!busy || !today} onClick={bench}>{save.live ? "Back to the bench" : "Coach this game"}</Ghost>
             <Ghost disabled={!!busy} onClick={today ? tonight : () => sim((s) => gamesOn(s, s.day).some((g) => g.h === s.team || g.a === s.team), false)}>{today ? "Sim tonight" : "To my next game"}</Ghost>
           </div>
-          <button type="button" onClick={() => setMore((v) => !v)} className="mt-1 min-h-9 w-full text-xs font-semibold text-muted-foreground">{more ? "Fewer ways to sim" : "More ways to sim"}</button>
+          <button type="button" onClick={() => setMore((v) => !v)} className="mt-1 min-h-9 w-full text-xs font-semibold text-muted-foreground">{more ? "Hide these" : "More ways to sim"}</button>
           {more && (
             <div className="grid grid-cols-2 gap-2">
               <Ghost disabled={!!busy} onClick={() => sim((_, d) => d >= 7, false)}>One week</Ghost>

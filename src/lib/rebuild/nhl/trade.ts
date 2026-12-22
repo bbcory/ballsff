@@ -220,7 +220,7 @@ export function evaluate(save: HSave, o: Offer, side: "a" | "b" = "b"): Answer {
   const need = give > 0 ? give * (1 + margin) : give;
   const reasons: string[] = [];
   const mode = teamMode(save, me);
-  const myName = name(save, me);
+  const myName = Name(save, me);
   // Reasons that come from who they are.
   const bestOut = gives.map((a, i) => ({ a, v: giveVals[i] as number })).sort((x, y) => y.v - x.v)[0];
   const bestIn = getVals.length ? Math.max(...getVals) : 0;

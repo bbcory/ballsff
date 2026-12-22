@@ -217,7 +217,7 @@ export function trackPromises(save: HSave, dressed: Set<string>) {
 export function meetingBlock(save: HSave): string | null {
   const m = room(save).met;
   if (save.phase !== "season") return "Meetings are for the regular season.";
-  if (m && m[0] === save.season && save.day - m[1] < 45) return `You called one ${save.day - m[1]} days ago. Another so soon would do nothing.`;
+  if (m && m[0] === save.season && save.day - m[1] < 45) return `You called one ${save.day === m[1] ? "today" : save.day - m[1] === 1 ? "yesterday" : `${save.day - m[1]} days ago`}. Another so soon would do nothing.`;
   return null;
 }
 /** A players' meeting. It helps most when things are going badly and the captain is a leader; it can fall flat. */

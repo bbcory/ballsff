@@ -2,7 +2,7 @@
  * Rebuild NHL — a franchise save on screen: the shell, the five tabs, and the sheets that open over them.
  * Mounted by routes/rebuild.$slot.tsx for hockey slots ("h0"...), so hockey needs no route file of its own.
  */
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Briefcase, ClipboardList, Home, Trophy, Users } from "lucide-react";
@@ -35,8 +35,10 @@ export function NhlFranchise({ slot, search, go }: { slot: number; search: NhlSe
   const { save, version, update, work, roll, busy } = useNhlSave(slot);
   const bench = search.call === "full";
   // A game left open (app closed, back button): the coach finishes it with the plans you gave. It can't be restarted.
+  const opening = useRef(false);
   useEffect(() => {
-    if (save && save.live && !bench && !busy) update((s) => void finishLive(s));
+    if (bench) opening.current = false;
+    if (save && save.live && !bench && !busy && !opening.current) update((s) => void finishLive(s));
   }, [save, bench, busy, update, version]);
   const tab = search.tab;
   useEffect(() => {
@@ -61,8 +63,10 @@ export function NhlFranchise({ slot, search, go }: { slot: number; search: NhlSe
     const bad = rosterProblem(save);
     if (bad) return void toast.error(bad);
     let ok = false;
+    opening.current = true;
     update((s) => void (ok = !!startLive(s)));
     if (ok) go({ call: "full" });
+    else opening.current = false;
   };
   const close = (n: Partial<NhlSearch>) => () => go(n, true);
 

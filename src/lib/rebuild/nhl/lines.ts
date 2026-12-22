@@ -53,6 +53,13 @@ export function autoLines(roster: HPlayer[], coach?: HCoach, keepGoalie?: string
   // Short of forwards: the extra defensemen fill in up front.
   const spare = dmen.slice(6);
   const pool = [...fwd, ...spare].slice(0, 12);
+  // Four lines need four centers: a natural one dresses ahead of the last spare winger.
+  for (const c of fwd.filter((p) => p.p === "C" && !pool.includes(p))) {
+    if (pool.filter((p) => p.p === "C").length >= 4) break;
+    const out = [...pool].reverse().find((p) => p.p !== "C" && p.ovr <= c.ovr + 9);
+    if (!out) break;
+    pool[pool.indexOf(out)] = c;
+  }
   const used = new Set<string>();
   const f: string[][] = [];
   const centers = pool.filter((p) => p.p === "C" || p.p2 === "C");
@@ -60,8 +67,15 @@ export function autoLines(roster: HPlayer[], coach?: HCoach, keepGoalie?: string
     const take = (slot: "L" | "C" | "R"): string => {
       let best: HPlayer | undefined;
       let bestScore = -1e9;
-      for (const p of pool) {
-        if (used.has(p.id)) continue;
+      const left = pool.filter((p) => !used.has(p.id));
+      // The middle goes to a natural center, then to a winger who can play it, then to the winger you'd miss least.
+      if (slot === "C" && !left.some((p) => p.p === "C")) {
+        const fill = left.filter((p) => isF(p.p)).sort((a, b) => Number(b.p2 === "C") - Number(a.p2 === "C") || a.ovr - b.ovr)[0] ?? left[0];
+        if (fill) used.add(fill.id);
+        return fill?.id ?? "";
+      }
+      for (const p of left) {
+        if (slot === "C" && p.p !== "C") continue;
         // Keep natural centers for the middle while there are lines left that need one.
         const hold = slot !== "C" && (p.p === "C" || p.p2 === "C") && centers.filter((c) => !used.has(c.id)).length <= 4 - i - (f[i]?.[1] ? 1 : 0) ? 3 : 0;
         const score = slotFit(p, slot) + (coachView(p, coach) - p.ovr) - hold;

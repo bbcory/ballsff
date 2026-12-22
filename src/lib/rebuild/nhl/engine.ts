@@ -17,13 +17,13 @@ export const TUNE = {
   /** Chance of a shot on goal per team per tick at even strength, between two average units. */
   shot: 0.1315,
   /** How much a rating point of offense (and of defense) moves shot volume. */
-  kOff: 0.0148,
-  kDef: 0.012,
+  kOff: 0.0149,
+  kDef: 0.0132,
   /** Goal chance of an average forward's shot on an average goalie, and a defenseman's shot relative to it. */
-  sh: 0.0897,
+  sh: 0.0903,
   dShot: 0.52,
   /** How much the shooter's finishing, his linemates' passing and the goalie move that chance. */
-  kSht: 0.104,
+  kSht: 0.1,
   /** Extra for the few true finishers (per point of shooting above 87). */
   elite: 0.004,
   /** How sharply assists go to the best passers on the ice. */
@@ -31,14 +31,14 @@ export const TUNE = {
   /** How far a line's offense is pulled toward its best player (stars drive their line). */
   lift: 0.45,
   kPas: 0.24,
-  kGoalie: 0.19,
+  kGoalie: 0.193,
   /** A second chance right after a save. */
   rebound: 0.07,
   reboundSh: 1.55,
   /** Defensemen take fewer shots. */
   dShotShare: 0.54,
   /** Power play: shot chance per tick and goal chance per shot; short-handed chances. */
-  ppShot: 0.27,
+  ppShot: 0.273,
   ppSh: 0.112,
   shShot: 0.034,
   shSh: 0.1,

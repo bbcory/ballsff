@@ -1207,6 +1207,7 @@ const pack: HPack = {
   deadline: dayOf("2027-03-01"),
   allStar: [dayOf("2027-02-05"), dayOf("2027-02-06")],
   credit: "Rosters, schedule and results: NHL public feed. Stats: SportsDataverse. Contracts: CapWages.",
+  letters: J<HPack["letters"]>(join(import.meta.dir, "nhl-letters.json")) ?? {},
   teams,
   players,
   schedule,
