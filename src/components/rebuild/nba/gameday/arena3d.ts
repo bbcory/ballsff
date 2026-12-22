@@ -159,11 +159,44 @@ export class Arena {
     const topO = ROWS * DEEP + 1.5;
     const bandOf = (...a: Parameters<typeof band>) => {
       const m = band(...a);
+      if (a[1] < 3 && (a[5] as THREE.Material).type === "MeshBasicMaterial") m.layers.enable(1);
       keep(m.geometry);
       add(m);
       return m;
     };
-    bandOf(-1.6, 0, -1.6, 2.1, 1, wall);
+    // Courtside boards all the way round: lit, and they show in the floor.
+    const adCv = document.createElement("canvas");
+    adCv.width = 2048;
+    adCv.height = 64;
+    {
+      const c = adCv.getContext("2d")!;
+      const words: [string, string, string][] = [
+        [p.name.toUpperCase(), p.mainCss, p.trimCss],
+        ["BB SPORTS", "#0a0c11", "#f2f3f5"],
+        [p.city.toUpperCase(), p.trimCss, p.mainCss],
+        ["REBUILD", "#0a0c11", p.trimCss],
+        [p.ab.toUpperCase(), p.mainCss, "#f2f3f5"],
+        ["BB SPORTS", "#f2f3f5", "#0a0c11"],
+      ];
+      c.font = "900 44px ui-sans-serif, system-ui, sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      const w = 2048 / words.length;
+      words.forEach(([t, bg, ink], i) => {
+        c.fillStyle = bg;
+        c.fillRect(i * w, 0, w, 64);
+        c.fillStyle = ink;
+        c.fillText(t, (i + 0.5) * w, 34, w - 50);
+        c.fillStyle = "rgba(0,0,0,0.5)";
+        c.fillRect(i * w - 2, 0, 4, 64);
+      });
+    }
+    const adTex = keep(new THREE.CanvasTexture(adCv));
+    adTex.colorSpace = THREE.SRGBColorSpace;
+    adTex.wrapS = THREE.RepeatWrapping;
+    adTex.anisotropy = 4;
+    bandOf(-1.6, 0, -1.6, 0.35, 1, wall);
+    bandOf(-1.6, 0.35, -1.6, 2.3, 3, keep(new THREE.MeshBasicMaterial({ map: adTex, color: 0xb9b9b9 })));
     bandOf(-1.6, 1.2, topO, topY, 1, steps);
     this.ledCv.width = 2048;
     this.ledCv.height = 64;
@@ -180,6 +213,7 @@ export class Arena {
 
     // People.
     const bowl: Seat[] = [];
+    const chairs: Seat[] = [];
     const seats: Seat[] = [];
     const home = p.main;
     const shirt = (): THREE.Color => {
@@ -193,13 +227,14 @@ export class Arena {
       const o = r * DEEP + 0.6;
       const [a, b, c] = [A0 + o, B0 + o, R0 + o];
       const L = lap(a, b, c);
-      const n = Math.floor(L / 2.15);
+      const n = Math.floor(L / 1.98);
       for (let i = 0; i < n; i++) {
         // Aisles line up row to row (they run with the angle, not the count); a few seats are empty.
         const u = i / n;
         if ((u * 28) % 1 < 0.075) continue;
-        if (rnd() < 0.05) continue;
-        const [x, z, turn] = along(u * L + (rnd() - 0.5) * 0.3, a, b, c);
+        const [x, z, turn] = along(u * L + (rnd() - 0.5) * 0.2, a, b, c);
+        chairs.push({ x, z: z + MID, y: 1.3 + r * RISE, turn, c: home, k: 0 });
+        if (rnd() < 0.045) continue;
         bowl.push({ x, z: z + MID, y: 1.3 + r * RISE, turn, c: shirt(), k: 0.5 + rnd() * 0.8, stand: rnd() < 0.05 });
       }
     }
@@ -217,7 +252,23 @@ export class Arena {
     bench(9, new THREE.Color("#eceef2"));
     for (let z = 38; z <= 56; z += 3) seats.push({ x: 32.6, z, y: 0.1, turn: -Math.PI / 2, c: suit, k: 0 });
     // The far rows go last: they are the first to be dropped on a slow phone.
-    this.people([...seats, ...bowl], rnd, keep);
+    // Full figures down low where the camera can see them; lighter ones up the bowl.
+    const low = 1.3 + 3 * RISE;
+    this.people([...seats, ...bowl.filter((b) => b.y < low)], rnd, keep, true);
+    this.people(bowl.filter((b) => b.y >= low), rnd, keep, false);
+    {
+      // A seat back behind everyone (and the empty ones).
+      const g = keep(new THREE.BoxGeometry(1.75, 1.7, 0.22).translate(0, 1.55, -0.62));
+      const im = new THREE.InstancedMesh(g, keep(new THREE.MeshLambertMaterial({ color: p.main.clone().multiplyScalar(0.34) })), chairs.length);
+      const m4 = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const up = new THREE.Vector3(0, 1, 0);
+      const one = new THREE.Vector3(1, 1, 1);
+      chairs.forEach((c, i) => im.setMatrixAt(i, m4.compose(new THREE.Vector3(c.x, c.y, c.z), q.setFromAxisAngle(up, c.turn), one)));
+      im.frustumCulled = false;
+      this.trash.push(im);
+      add(im);
+    }
 
     // Chairs behind the benches and courtside, the scorer's table with its board.
     const chair = keep(new THREE.MeshStandardMaterial({ color: p.main.clone().multiplyScalar(0.6), roughness: 0.8 }));
@@ -236,26 +287,68 @@ export class Arena {
     face.position.set(29.38, 1.35, MID);
     const uvs = face.geometry.getAttribute("uv") as THREE.BufferAttribute;
     for (let i = 0; i < uvs.count; i++) uvs.setX(i, uvs.getX(i) * 0.35);
+    face.layers.enable(1);
+    table.layers.enable(1);
     add(face);
 
     // The rig over the floor: trusses and lamps, and the big board over center court.
     const truss = keep(new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.8 }));
     const lamp = keep(new THREE.MeshBasicMaterial({ color: 0xfff6e2 }));
     const beam = keep(new THREE.BoxGeometry(76, 0.8, 0.8));
-    const pane = keep(new THREE.PlaneGeometry(5, 1.6));
+    const pane = keep(new THREE.PlaneGeometry(5, 1.6).rotateX(Math.PI / 2));
+    const lamps = new THREE.InstancedMesh(pane, lamp, 42);
+    const lm = new THREE.Matrix4();
+    let li = 0;
     for (let z = -6; z <= 100; z += 17.6) {
       const t = new THREE.Mesh(beam, truss);
       t.position.set(0, 44, z);
       add(t);
-      for (let x = -30; x <= 30; x += 12) {
-        const l = new THREE.Mesh(pane, lamp);
-        l.rotation.x = Math.PI / 2;
-        l.position.set(x, 43.4, z);
-        add(l);
+      for (let x = -30; x <= 30; x += 12) lamps.setMatrixAt(li++, lm.makeTranslation(x, 43.4, z));
+    }
+    lamps.count = li;
+    lamps.frustumCulled = false;
+    this.trash.push(lamps);
+    add(lamps);
+    {
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 64;
+      const c = cv.getContext("2d")!;
+      const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, "rgba(255,246,226,1)");
+      g.addColorStop(0.25, "rgba(255,240,210,0.45)");
+      g.addColorStop(1, "rgba(255,240,210,0)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, 64, 64);
+      const glow = keep(new THREE.CanvasTexture(cv));
+      const at: number[] = [];
+      for (let z = -6; z <= 100; z += 17.6) for (let x = -30; x <= 30; x += 12) at.push(x, 43.1, z);
+      const pg = keep(new THREE.BufferGeometry());
+      pg.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+      const pts = new THREE.Points(pg, keep(new THREE.PointsMaterial({ map: glow, size: 15, sizeAttenuation: true, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending })));
+      pts.frustumCulled = false;
+      add(pts);
+      // Haze in the light over each end of the floor.
+      const hz = document.createElement("canvas");
+      hz.width = 4;
+      hz.height = 64;
+      const h2 = hz.getContext("2d")!;
+      const hg = h2.createLinearGradient(0, 0, 0, 64);
+      hg.addColorStop(0, "rgba(255,244,222,0.5)");
+      hg.addColorStop(1, "rgba(255,244,222,0)");
+      h2.fillStyle = hg;
+      h2.fillRect(0, 0, 4, 64);
+      const hazeMat = keep(new THREE.MeshBasicMaterial({ map: keep(new THREE.CanvasTexture(hz)), transparent: true, opacity: 0.04, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      const cone = keep(new THREE.ConeGeometry(15, 43, 20, 1, true));
+      for (const [x, z] of [[-18, 11.6], [18, 11.6], [-18, 82.4], [18, 82.4], [-6, 46.8], [6, 46.8]] as const) {
+        const m = new THREE.Mesh(cone, hazeMat);
+        m.position.set(x, 21.6, z);
+        m.renderOrder = 3;
+        add(m);
       }
     }
     const cube = new THREE.Mesh(keep(new THREE.BoxGeometry(20, 9, 20)), [ledMat, ledMat, dark, dark, ledMat, ledMat]);
     cube.position.set(0, 37, MID);
+    cube.layers.enable(1);
     add(cube);
 
     // Phone flashes in the stands on a big play.
@@ -275,54 +368,98 @@ export class Arena {
     add(this.confetti);
   }
 
-  /** Bodies, legs and heads: three instanced draws for everyone in the building. */
-  private people(seats: Seat[], rnd: () => number, keep: <T extends { dispose(): void }>(o: T) => T) {
-    const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-    const torso = keep(glue([box(1.35, 1.5, 0.75, 0, 2.15, 0), box(0.34, 1.15, 0.5, -0.85, 2.15, 0.15), box(0.34, 1.15, 0.5, 0.85, 2.15, 0.15)]));
-    const legs = keep(glue([box(0.5, 0.45, 1.35, -0.35, 1.4, 0.6), box(0.5, 0.45, 1.35, 0.35, 1.4, 0.6), box(0.42, 1.3, 0.42, -0.35, 0.7, 1.2), box(0.42, 1.3, 0.42, 0.35, 0.7, 1.2)]));
-    const head = keep(new THREE.SphereGeometry(0.46, 8, 6).scale(0.9, 1.15, 1).translate(0, 3.45, 0.05));
+  /** Everyone in the building: one instanced draw of a rounded figure whose arms go up when it gets loud. */
+  private people(seats: Seat[], rnd: () => number, keep: <T extends { dispose(): void }>(o: T) => T, fine: boolean) {
+    const pos: number[] = [];
+    const nor: number[] = [];
+    const part: number[] = [];
+    const arm: number[] = [];
+    /** part: 0 shirt, 1 skin, 2 hair, 3 trousers. */
+    const put = (g0: THREE.BufferGeometry, pt: number | ((y: number) => number), isArm = 0) => {
+      const g = g0.index ? g0.toNonIndexed() : g0;
+      const p = g.getAttribute("position");
+      const n = g.getAttribute("normal");
+      for (let i = 0; i < p.count; i++) {
+        pos.push(p.getX(i), p.getY(i), p.getZ(i));
+        nor.push(n.getX(i), n.getY(i), n.getZ(i));
+        part.push(typeof pt === "number" ? pt : pt(p.getY(i)));
+        arm.push(isArm);
+      }
+      if (g !== g0) g.dispose();
+      g0.dispose();
+    };
+    put(new THREE.CapsuleGeometry(0.5, 0.85, fine ? 3 : 1, fine ? 8 : 5).scale(1.38, 1, 0.84).translate(0, 2.08, 0), 0);
+    put(new THREE.SphereGeometry(0.4, fine ? 8 : 6, fine ? 6 : 4).scale(0.9, 1.12, 1).translate(0, 3.42, 0.06), 1);
+    put(new THREE.SphereGeometry(0.425, fine ? 8 : 6, fine ? 4 : 2, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(0.93, 1.12, 1.03).rotateX(-0.3).translate(0, 3.45, 0.02), 2);
+    for (const sd of [-1, 1]) put(new THREE.CapsuleGeometry(0.16, 1.05, fine ? 2 : 1, fine ? 6 : 4).translate(0, -0.6, 0).rotateX(-0.95).translate(sd * 0.74, 2.72, 0.05), (y) => (y < 2.25 ? 1 : 0), 1);
+    // Legs only where they can be seen (the row in front hides them further up).
+    if (fine) {
+      put(new THREE.BoxGeometry(1.15, 0.42, 1.25).translate(0, 1.35, 0.6), 3);
+      put(new THREE.BoxGeometry(1.05, 1.3, 0.42).translate(0, 0.7, 1.2), 3);
+    }
+    const g = keep(new THREE.BufferGeometry());
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 1));
+    g.setAttribute("aArm", new THREE.Float32BufferAttribute(arm, 1));
     const time = this.time;
     const loud = this.loud;
-    /** Everyone bobs on his own beat; when it's loud they get up and jump. */
-    const lively = (m: THREE.MeshLambertMaterial) => {
-      m.onBeforeCompile = (sh) => {
-        sh.uniforms["uT"] = time;
-        sh.uniforms["uL"] = loud;
-        sh.vertexShader = sh.vertexShader
-          .replace("#include <common>", "#include <common>\nuniform float uT;\nuniform float uL;\nattribute float aK;")
-          .replace(
-            "#include <begin_vertex>",
-            "#include <begin_vertex>\nfloat ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;\ntransformed.y += aK * (0.05 * sin(uT * 1.7 + ph) + uL * (0.45 + 0.55 * max(0.0, sin(uT * 8.5 + ph))));\ntransformed.x += aK * 0.05 * sin(uT * 1.1 + ph * 1.3);",
-          );
-      };
-      m.customProgramCacheKey = () => "nbp-crowd";
-      return keep(m);
+    const mat = keep(new THREE.MeshLambertMaterial({ color: 0xb4b4b4 }));
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms["uT"] = time;
+      sh.uniforms["uL"] = loud;
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uT;\nuniform float uL;\nattribute float aK;\nattribute float aPart;\nattribute float aArm;\nattribute vec3 aSkin;\nattribute vec3 aHair;")
+        .replace("#include <color_vertex>", "#include <color_vertex>\nvColor.rgb = aPart < 0.5 ? vColor.rgb : aPart < 1.5 ? aSkin : aPart < 2.5 ? aHair : vec3(0.06, 0.07, 0.1);")
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          float ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;
+          float up = aK * uL * step(0.3, fract(ph * 0.37)) * (0.7 + 0.3 * sin(uT * 9.0 + ph));
+          if (aArm > 0.5 && up > 0.0) {
+            vec3 pv = vec3(sign(transformed.x) * 0.74, 2.72, 0.05);
+            vec3 d = transformed - pv;
+            float a = -2.05 * up;
+            float cs = cos(a), sn = sin(a);
+            d.yz = vec2(d.y * cs - d.z * sn, d.y * sn + d.z * cs);
+            transformed = pv + d;
+          }
+          transformed.y += aK * (0.04 * sin(uT * 1.7 + ph) + uL * (0.5 + 0.6 * max(0.0, sin(uT * 8.5 + ph))));`,
+        );
     };
-    // The building is dark past the floor, so their colors are held down.
-    const mats = [lively(new THREE.MeshLambertMaterial({ color: 0x9a9a9a })), lively(new THREE.MeshLambertMaterial({ color: 0x9a9a9a })), lively(new THREE.MeshLambertMaterial({ color: 0xa6a6a6 }))];
+    mat.customProgramCacheKey = () => "nbp-crowd-2";
+    const n = seats.length;
+    const k = new Float32Array(n);
+    const skin = new Float32Array(n * 3);
+    const hair = new Float32Array(n * 3);
+    const faces = FACES.map((c) => new THREE.Color(c));
+    const hairs = ["#17120e", "#2a1c12", "#0d0b0a", "#5a3b22", "#8a8176", "#b08a4a"].map((c) => new THREE.Color(c));
+    const im = new THREE.InstancedMesh(g, mat, n);
     const m4 = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
-    const pant = ["#1d2430", "#2b3342", "#12151a", "#4a4238"].map((c) => new THREE.Color(c));
-    const faces = FACES.map((c) => new THREE.Color(c));
-    const k = new Float32Array(seats.map((s) => s.k));
-    [torso, legs, head].forEach((g0, which) => {
-      const g = g0;
-      g.setAttribute("aK", new THREE.InstancedBufferAttribute(k, 1));
-      const im = new THREE.InstancedMesh(g, mats[which]!, seats.length);
-      seats.forEach((s, i) => {
-        q.setFromAxisAngle(up, s.turn);
-        const lift = s.stand ? 1.1 : 0;
-        const f = 0.94 + ((i * 37) % 13) / 90;
-        m4.compose(new THREE.Vector3(s.x, s.y + lift, s.z), q, new THREE.Vector3(f, f, f));
-        im.setMatrixAt(i, m4);
-        im.setColorAt(i, which === 0 ? s.c : which === 1 ? pant[i % 4]! : faces[Math.floor(rnd() * faces.length)]!);
-      });
-      im.frustumCulled = false;
-      this.trash.push(im);
-      this.crowd.push(im);
-      this.group.add(im);
+    const col = new THREE.Color();
+    seats.forEach((s, i) => {
+      q.setFromAxisAngle(up, s.turn);
+      const f = 0.92 + ((i * 37) % 13) / 80;
+      m4.compose(new THREE.Vector3(s.x, s.y + (s.stand ? 1.1 : 0), s.z), q, new THREE.Vector3(f, f, f));
+      im.setMatrixAt(i, m4);
+      // The light is on the floor: the rows fall away into the dark as they climb.
+      const dim = Math.max(0.42, 1 - Math.max(0, s.y - 0.4) / (ROWS * RISE) * 0.6);
+      im.setColorAt(i, col.copy(s.c).multiplyScalar(dim));
+      col.copy(faces[Math.floor(rnd() * faces.length)]!).multiplyScalar(dim);
+      skin.set([col.r, col.g, col.b], i * 3);
+      col.copy(hairs[Math.floor(rnd() * hairs.length)]!).multiplyScalar(dim);
+      hair.set([col.r, col.g, col.b], i * 3);
+      k[i] = s.k;
     });
+    g.setAttribute("aK", new THREE.InstancedBufferAttribute(k, 1));
+    g.setAttribute("aSkin", new THREE.InstancedBufferAttribute(skin, 3));
+    g.setAttribute("aHair", new THREE.InstancedBufferAttribute(hair, 3));
+    im.frustumCulled = false;
+    this.trash.push(im);
+    this.crowd.push(im);
+    this.group.add(im);
   }
 
   private stepsTex(): THREE.CanvasTexture {
