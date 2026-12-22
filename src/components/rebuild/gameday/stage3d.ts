@@ -429,6 +429,8 @@ class Rig {
     this.face += turn(this.face, e.dir) * Math.min(1, dt * 12);
     this.root.position.set(nx - HALF, 0, -ny);
     this.root.rotation.y = -this.face;
+    // A spin move: one full turn on the spot.
+    if (this.act?.kind === "spin") this.root.rotation.y += this.act.dir * clamp((this.act.t + dt) / this.act.dur, 0, 1) * Math.PI * 2;
 
     const a = this.act;
     if (a) {
@@ -627,6 +629,13 @@ class Rig {
         crouch = 0.45 * bump + 0.15;
         armZ[0] = 0.9;
         armZ[1] = -0.9;
+      } else if (a.kind === "spin") {
+        crouch = 0.35;
+        armX[0] = armX[1] = 0.7;
+        elb[0] = elb[1] = 1.7;
+        armZ[0] = 0.3;
+        armZ[1] = -0.3;
+        lean = 0.2;
       } else if (a.kind === "truck") {
         lean = 0.75;
         crouch = 0.4;
@@ -1251,6 +1260,7 @@ export class Stage {
       if (ev.startsWith("throw:")) rig(sim.qb.id)?.start("throw", 0.42);
       else if (ev === "juke") rig(car?.id)?.start("juke", 0.3, (car?.vx ?? 0) >= 0 ? 1 : -1);
       else if (ev === "truck") rig(car?.id)?.start("truck", 0.5);
+      else if (ev === "spin") rig(car?.id)?.start("spin", 0.42, (car?.vx ?? 0) >= 0 ? 1 : -1);
       else if (ev === "dive") rig(car?.id)?.start("dive", 0.6);
       else if (ev === "broken" || ev === "ankles") rig(car?.id)?.start("stumble", 0.5);
       else if (ev === "lunge") {

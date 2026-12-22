@@ -163,6 +163,8 @@ export class PlaySim {
   private jukeT = 0;
   private jukeDir = 0;
   private truckT = 0;
+  /** Spin move in progress (seconds left): tacklers slide off, from any side. */
+  private spinT = 0;
   private moveCd = 0;
   private stumbleT = 0;
   private dirVec: [number, number] | null = null;
@@ -288,7 +290,10 @@ export class PlaySim {
         b.mark = r.id;
         const rush = Math.max(A(r.p, "prp"), A(r.p, "prf"));
         // Five rushers on five blockers: nobody gets help, so somebody comes free sooner.
-        r.winAt = clamp(2.85 - (look === "blitz" ? 0.55 : 0) + (A(b.p, "pbk") - rush) * 0.07 + rng.normal() * 0.7 + ease + (b.ab === "anchor" ? 0.6 : 0) - (r.ab === "wrecker" ? 0.45 : 0), 1.2, 7);
+        // (Dec 22, 2026: the base was 2.85 s, which with four rushers meant the first one was home at about 2.4 s
+        // on a quarterback who hadn't moved: sacked by 2.5 s on half of all dropbacks. A thumb on a phone needs
+        // longer than that to read the rings and pull a throw. Now about 3.4 s against four and 2.7 s against a blitz.)
+        r.winAt = clamp(3.85 - (look === "blitz" ? 0.75 : 0) + (A(b.p, "pbk") - rush) * 0.07 + rng.normal() * 0.7 + ease + (b.ab === "anchor" ? 0.6 : 0) - (r.ab === "wrecker" ? 0.45 : 0), 1.7, 8);
       } else {
         // Unblocked: he's coming.
         r.winAt = 1.1 + ease * 0.5;
@@ -535,6 +540,21 @@ export class PlaySim {
     }
     this.diveT = 0.3;
     this.events.push("dive");
+    return true;
+  }
+
+  /**
+   * Spin: a full turn through contact. For 0.42 s a tackler from ANY side is much more likely to slide off (agility and
+   * elusiveness decide how much), at the cost of some speed and a longer wait before the next move than a juke.
+   * A juke beats the man in front before he arrives; a spin beats the man who is already on you.
+   */
+  spin() {
+    this.rec("o", "spin");
+    const c = this.carrier();
+    if (!c || !this.hasBall() || this.moveCd > 0 || this.diveT > 0) return false;
+    this.spinT = 0.42;
+    this.moveCd = clamp(1.4 - (A(c.p, "agi", 70) - 70) * 0.018, 0.8, 1.6) * (c.ab === "ankle" ? 0.75 : 1);
+    this.events.push("spin");
     return true;
   }
 
@@ -1354,6 +1374,10 @@ export class PlaySim {
       }
       // A juke isn't free: he gives up a little speed coming out of it.
       if (this.jukeT > 0 && this.truckT <= 0) sp *= 0.86;
+      if (this.spinT > 0) {
+        this.spinT -= dt;
+        sp *= 0.8;
+      }
       // With the ball he cuts harder than he does running a route: agility is how sharp.
       carrier.accel = (15 + (A(carrier.p, "acc", 65) - 60) * 0.3) * clamp(1.25 + (A(carrier.p, "agi", 70) - 60) * 0.05, 1.1, 3.2);
       const diving = this.diveT > 0;
@@ -1399,12 +1423,16 @@ export class PlaySim {
           let p = 0.86 + slowed * 0.12 + (A(e.p, "tak", 68) - 74) * 0.013 - (elude - 80) * 0.012;
           // A juke works on the man in front of him; lowering the shoulder works on anyone he's running at.
           if (this.truckT > 0) p -= (0.18 + (A(carrier.p, "pow", 65) - A(e.p, "tak", 68)) * 0.014 + (carrier.ab === "truck" ? 0.1 : 0)) * (e.ab === "enforcer" ? 0.5 : 1);
+          // Timing: a tackler who arrives while the juke is still happening, or into a spin, is grabbing at air.
+          // This is the skill on offense: the same button pressed a beat early or late is worth nothing.
+          if (this.jukeT > 0) p -= clamp(0.1 + (A(carrier.p, "agi", 70) - 75) * 0.01 + (carrier.ab === "ankle" ? 0.06 : 0), 0.05, 0.28);
+          if (this.spinT > 0) p -= clamp(0.3 + (A(carrier.p, "agi", 70) - 75) * 0.01 + (A(carrier.p, "elu", 65) - 75) * 0.008, 0.15, 0.5);
           if (e.ab === "enforcer") p += 0.07;
           // The last man back doesn't gamble: he breaks down and makes the sure tackle.
           if (carrier.y > 6 && !this.ents.some((x) => x.side === "d" && x !== e && x.stun <= 0 && !x.blk && x.y > carrier.y + 1)) p += 0.09;
           p = clamp(p, 0.2, 0.97) * (held ? 0.3 : 1);
           // The hit stick: a dive that lands is a sure tackle, unless he's mid-juke or lowering the shoulder, and then it whiffs.
-          if (diving) p = this.jukeT > 0 || this.truckT > 0 ? 0.08 : Math.max(p, 0.94);
+          if (diving) p = this.jukeT > 0 || this.truckT > 0 || this.spinT > 0 ? 0.08 : Math.max(p, 0.94);
           if (this.o.rng.next() < p) {
             carrier.pose = "down";
             // The ball can come out: a hit stick that lands or a runner who lowered his shoulder into it is when it happens most.
@@ -1652,6 +1680,7 @@ export function applyInput(sim: PlaySim, i: Input) {
   else if (a === "steerDir") sim.steerDir(n(0), n(1));
   else if (a === "juke") sim.juke(n(0));
   else if (a === "truck") sim.truck();
+  else if (a === "spin") sim.spin();
   else if (a === "dive") sim.dive();
   else if (a === "control") sim.control(String(x[0]));
   else if (a === "moveDef") sim.moveDef(n(0), n(1));

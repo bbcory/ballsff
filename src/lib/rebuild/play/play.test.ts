@@ -70,14 +70,14 @@ describe("Jump In: one down of passing", () => {
     const good = line(sample((t) => tweak(L(t), (l) => [l.QB], acc, 97), L));
     const bad = line(sample((t) => tweak(L(t), (l) => [l.QB], acc, 55), L));
     expect(good.cmp).toBeGreaterThan(bad.cmp + 0.04);
-    // The line: a quarterback who holds the ball 2.6 seconds behind a wall, and behind a sieve. (The bot gets the
+    // The line: a quarterback who holds the ball 3.6 seconds behind a wall (the pocket got a second longer on Dec 22, 2026, so the hold did too), and behind a sieve. (The bot gets the
     // ball out when it's hot, so its own sack rate hides the line; a held ball doesn't.)
     const held = (pbk: number) => {
       let sacks = 0;
       for (let k = 0; k < 96; k++) {
         const sim = new PlaySim({ off: tweak(L(k % 32), (l) => [...l.OT, ...l.IOL], ["pbk"], pbk), def: L((k + 7) % 32), play: PASS_PLAYS[k % 4]!, look: DEF_LOOKS[k % 4]!, los: 30, rng: makeRng(700 + k) });
         sim.snap();
-        for (let i = 0; i < 156 && !sim.result; i++) sim.step();
+        for (let i = 0; i < 216 && !sim.result; i++) sim.step();
         if (sim.result?.kind === "sack") sacks++;
       }
       return sacks;
@@ -754,5 +754,61 @@ describe("Jump In: one down of passing", () => {
     for (let i = 0; i < 60 * 12 && !sim.result; i++) sim.step();
     expect(sim.result?.kind === "sack" || sim.result?.kind === "away").toBe(true);
     expect(sim.throwTo(sim.targets[0]!.id)).toBe(false);
+  });
+});
+
+describe("Jump In: the spin move and timed jukes (Dec 22, 2026)", () => {
+  const save = newSave(pack, 6, 0, 3);
+  const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
+  /** Run every run play with a thumb that does `move` when `when` says so; returns yards a carry. */
+  const carry = (move: (sim: PlaySim, gap: number, side: number) => void) => {
+    let yards = 0;
+    let n = 0;
+    for (const t of [6, 12, 25, 0])
+      for (const play of RUN_PLAYS)
+        for (const look of DEF_LOOKS) {
+          const sim = new PlaySim({ off: L(t), def: L((t + 11) % 32), play, look, los: 30, rng: makeRng(900 + n) });
+          sim.snap();
+          for (let i = 0; i < 60 * 14 && !sim.result; i++) {
+            const c = sim.carrier();
+            if (c && sim.phase === "run" && sim.ball.held === c.id) {
+              let gap = 9;
+              let side = 1;
+              for (const e of sim.ents) {
+                if (e.side !== "d" || e.blk || e.stun > 0) continue;
+                const d = Math.hypot(e.x - c.x, e.y - c.y);
+                if (d < gap) [gap, side] = [d, c.x >= e.x ? 1 : -1];
+              }
+              move(sim, gap, side);
+            }
+            sim.step();
+          }
+          yards += sim.result?.kind === "fum" ? 0 : (sim.result?.yards ?? 0);
+          n++;
+        }
+    return yards / n;
+  };
+
+  it("a spin is a recorded input: the down replays to the same result", () => {
+    const o = () => ({ off: L(6), def: L(17), play: RUN_PLAYS[0]!, look: "zone" as const, los: 30, rng: makeRng(41) });
+    const sim = new PlaySim(o());
+    sim.snap();
+    for (let i = 0; i < 60 * 14 && !sim.result; i++) {
+      if (i % 25 === 0) sim.spin();
+      sim.step();
+    }
+    expect(sim.inputs.some((x) => x[2] === "spin")).toBe(true);
+    expect(replayDown(o(), JSON.parse(JSON.stringify(sim.inputs))).result).toEqual(sim.result);
+  });
+
+  it("timing is the skill: a move at the right moment gains yards, mashing the button gains nothing", () => {
+    const none = carry(() => {});
+    const timedSpin = carry((sim, gap) => void (gap < 1.6 && sim.spin()));
+    const timedJuke = carry((sim, gap, side) => void (gap < 1.35 && sim.juke(side)));
+    const mash = carry((sim) => void sim.spin());
+    expect(timedSpin).toBeGreaterThan(none + 0.3);
+    expect(timedJuke).toBeGreaterThan(none + 1);
+    expect(mash).toBeLessThan(timedSpin);
+    expect(mash).toBeLessThan(none + 0.3);
   });
 });

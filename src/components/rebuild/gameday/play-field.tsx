@@ -51,7 +51,7 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
   if (e === "snap") (sfx.snap(), crowdBed(true), b("light"));
   else if (e.startsWith("throw:")) (sfx.throw(e !== "throw:bullet"), b("light"));
   else if (e === "catch") (sfx.catch(), b("medium"));
-  else if (e === "juke" || e === "dive" || e === "lunge" || e === "swat" || e === "shed") (sfx.juke(), b("light"));
+  else if (e === "juke" || e === "spin" || e === "dive" || e === "lunge" || e === "swat" || e === "shed") (sfx.juke(), b("light"));
   else if (e === "switch") sfx.tick();
   else if (e === "perfect") (sfx.star(), b("success"));
   else if (e === "ankles" || e === "handoff") sfx.tick();
@@ -732,7 +732,7 @@ export function PlayField({
             ) : (
               <>
                 Steer with the stick.
-                <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">Juke, truck and dive with the buttons, or swipe on the field.</span>
+                <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">Juke just before a tackler gets there. Spin when he's on you. Truck to run through him.</span>
               </>
             )}
           </span>
@@ -789,16 +789,19 @@ export function PlayField({
           <div className="flex items-end justify-between">
             {pad}
             <div className="grid grid-cols-3 grid-rows-3 place-items-center" style={{ width: 178, height: 156 }}>
-              <button type="button" onClick={() => simRef.current?.truck()} className={`${round} ${glass} col-start-2 row-start-1 h-[50px] w-[50px] text-[10px]`}>
+              <button type="button" onPointerDown={() => simRef.current?.truck()} className={`${round} ${glass} col-start-2 row-start-1 h-[50px] w-[50px] text-[10px]`}>
                 TRUCK
               </button>
-              <button type="button" onClick={() => simRef.current?.juke(-1)} className={`${round} col-start-1 row-start-2 h-[58px] w-[58px] bg-primary/90 text-primary-foreground`} aria-label="Juke left">
+              <button type="button" onPointerDown={() => simRef.current?.juke(-1)} className={`${round} col-start-1 row-start-2 h-[58px] w-[58px] bg-primary/90 text-primary-foreground`} aria-label="Juke left">
                 <ChevronLeft className="h-4 w-4" />
                 <span className="text-xs">JUKE</span>
               </button>
-              <button type="button" onClick={() => simRef.current?.juke(1)} className={`${round} col-start-3 row-start-2 h-[58px] w-[58px] bg-primary/90 text-primary-foreground`} aria-label="Juke right">
+              <button type="button" onPointerDown={() => simRef.current?.juke(1)} className={`${round} col-start-3 row-start-2 h-[58px] w-[58px] bg-primary/90 text-primary-foreground`} aria-label="Juke right">
                 <span className="text-xs">JUKE</span>
                 <ChevronRight className="h-4 w-4" />
+              </button>
+              <button type="button" onPointerDown={() => simRef.current?.spin()} className={`${round} col-start-2 row-start-2 h-[54px] w-[54px] border-2 border-primary/80 bg-background/70 text-[11px] text-primary`}>
+                SPIN
               </button>
               <button type="button" onClick={() => simRef.current?.dive()} className={`${round} ${glass} col-start-2 row-start-3 h-[50px] w-[50px] text-[10px]`}>
                 {simRef.current?.scramble ? "SLIDE" : "DIVE"}
