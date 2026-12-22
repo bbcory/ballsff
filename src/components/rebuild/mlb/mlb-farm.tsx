@@ -26,7 +26,7 @@ export function FarmTab({ save, view, setView, update, work, busy, openPlayer }:
   );
 }
 
-const sub = (save: MlbSave, p: MPlayer) => `Age ${ageOf(save, p)} · ceiling ${ceilText(save, p)} · ${traitText(traitRead(save.seed, save.season, p, save.settings.difficulty === "sandbox")).toLowerCase()}`;
+const sub = (save: MlbSave, p: MPlayer) => `Age ${ageOf(save, p)} · ceiling ${ceilText(save, p)} · ${traitText(traitRead(save.seed, save.season, p, save.settings.difficulty === "sandbox"))}`;
 
 function Ladder({ save, openPlayer }: { save: MlbSave; openPlayer: (id: string) => void }) {
   const [open, setOpen] = useState<number | null>(1);

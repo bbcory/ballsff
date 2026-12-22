@@ -36,7 +36,9 @@ export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSe
     if (save && save.call && !managing) update((s) => void finishManaged(s));
   }, [save, managing, update]);
   const tab = search.tab;
-  useEffect(() => window.scrollTo({ top: 0 }), [tab, search.view]);
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [tab, search.view]);
 
   if (save === undefined) return <RebuildShell title="Rebuild"><div className="py-20 text-center text-sm text-muted-foreground">Loading your save…</div></RebuildShell>;
   if (save === null)

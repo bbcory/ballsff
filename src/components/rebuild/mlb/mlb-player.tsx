@@ -69,12 +69,12 @@ function Body({ save, p, update, goTrade, goAgents, onClose }: { save: MlbSave; 
           {now && <div className="mb-num text-[1.45rem] leading-tight">{now}</div>}
           {slash && !pit && (
             <p className="mt-1 text-xs text-muted-foreground">
-              His ratings say <b className="tabular-nums text-foreground">{slash.avg}/{slash.obp}/{slash.slg}</b> against average pitching.
+              His ratings say <b className="tabular-nums text-foreground">{slash.avg}/{slash.obp}/{slash.slg}</b> against average big-league pitching.
             </p>
           )}
           {pit && p.pt && (
             <p className="mt-1 text-xs text-muted-foreground">
-              His ratings say a <b className="tabular-nums text-foreground">{talentEra(save, p)}</b> ERA against average hitters.
+              His ratings say a <b className="tabular-nums text-foreground">{talentEra(save, p)}</b> ERA against average big-league hitters.
             </p>
           )}
         </Section>
@@ -130,7 +130,7 @@ function Body({ save, p, update, goTrade, goAgents, onClose }: { save: MlbSave; 
               ))}
             </div>
           )}
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{serviceText(save, p)}.{p.r40 ? ` ${optionText(p, save.season)}.` : ""}</p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{p.r40 || p.sv > 0 ? `${serviceText(save, p)}.` : "He isn't on the 40-man yet, so his big-league clock hasn't started."}{p.r40 ? ` ${optionText(p, save.season)}.` : ""}</p>
           {p.t >= 0 && <p className="mt-1 text-xs text-muted-foreground">Trade value: <b className="text-foreground">{fmtMoney(surplusValue(save, p))}</b> (what he should produce, less what he's paid).</p>}
         </Section>
       )}

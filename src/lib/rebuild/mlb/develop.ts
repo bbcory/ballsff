@@ -15,7 +15,7 @@
  * backwards), and a level assignment for next year.
  */
 import { makeRng, mixSeed, type Rng } from "../../games/rng";
-import { ageIn, batterRates, clampR, expit, logit, ovrOf, pitcherRates } from "./ratings";
+import { ageIn, batterRates, clampR, expit, logit, ovrOf, pitcherRa9, pitcherRates, warOf } from "./ratings";
 import { moved, orgOf } from "./roster";
 import type { MlbSave } from "./season";
 import { CEILING_BONUS, GROWTH_SPEED, PEAK_BONUS, arrivalOf, knownOf, peakAge, traitOf } from "./traits";
@@ -34,9 +34,12 @@ const H_FADE = [0.2, 0.08, 0.13, 0, 0.12, 0.25, 0, 0.22, 0];
 const P_GROW = [0.35, 0.41, 0.24, 0, 0, 0];
 const P_FADE = [0.48, 0.2, 0.32, 0, 0, 0];
 
+/** Overall with no floor or ceiling. The plain one stops at 30, and measuring growth against a floor sent low minor leaguers from 30 to 66 in a winter. */
+const rawOvr = (p: MPlayer, env: MlbSave["env"]) => (p.p === "RP" && p.pt ? 60 + 12.5 * (env.rpg * 1.1 - pitcherRa9(p.pt, env)) : 60 + 6 * warOf(p, env));
+
 /** Move a player's ratings so his overall changes by about `delta`, spread by `w`, with a little noise per rating. */
 export function shift(save: MlbSave, p: MPlayer, delta: number, wh: number[], wp: number[], rng: Rng | null) {
-  const before = ovrOf(p, save.env);
+  const before = rawOvr(p, save.env);
   const apply = (s: number, noise: number[] | null) => {
     if (p.h && !isPitcherPos(p.p)) for (let i = 0; i < 9; i++) p.h[i] = clampR((p.h[i] as number) + s * (wh[i] as number) * 9 + (noise ? (noise[i] as number) : 0));
     if (p.pt) for (let i = 0; i < 6; i++) p.pt[i] = clampR((p.pt[i] as number) + s * (wp[i] as number) * 6 + (noise ? (noise[9 + i] as number) : 0));
@@ -45,7 +48,7 @@ export function shift(save: MlbSave, p: MPlayer, delta: number, wh: number[], wp
   const p0 = p.pt ? ([...p.pt] as PitAttrs) : undefined;
   // How much one unit moves his overall, measured on him.
   apply(1, null);
-  const unit = ovrOf(p, save.env) - before || 0.6;
+  const unit = Math.max(0.35, rawOvr(p, save.env) - before);
   if (h0 && p.h) for (let i = 0; i < 9; i++) p.h[i] = h0[i] as number;
   if (p0 && p.pt) for (let i = 0; i < 6; i++) p.pt[i] = p0[i] as number;
   const noise = rng ? Array.from({ length: 15 }, () => rng.normal() * 1.1) : null;
@@ -82,7 +85,7 @@ const EVEN_P = [0.35, 0.35, 0.3, 0, 0, 0];
 /** Move a player's ratings until his overall is `target` (used when a player is generated). */
 export function setOverall(save: MlbSave, p: MPlayer, target: number) {
   for (let i = 0; i < 5; i++) {
-    const d = target - ovrOf(p, save.env);
+    const d = target - rawOvr(p, save.env);
     if (Math.abs(d) < 1) break;
     shift(save, p, d, EVEN_H, EVEN_P, null);
   }
@@ -93,6 +96,8 @@ export function setOverall(save: MlbSave, p: MPlayer, target: number) {
 export const DEV = {
   /** Year-to-year luck in a young player's growth (overall points, one standard deviation). */
   noise: 2,
+  /** The most a player can jump in one winter. */
+  leap: 11,
   /** How differently players grow from one another, tool by tool (0 = everyone the same way). */
   lean: 0.45,
   /** How hard each rank is pulled back to the starting league's shape every winter (0 = never, 1 = fully). */
@@ -144,6 +149,7 @@ export function progressPlayer(save: MlbSave, p: MPlayer, rng: Rng): Change | nu
       else if (pi >= 0 && p.pt) (p.pt[pi] = clampR((p.pt[pi] as number) + bump)), (note = note || "Offseason work paid off");
     }
     const lean = leanOf(save.seed, p.id);
+    delta = Math.min(DEV.leap, delta);
     shift(save, p, delta, H_GROW.map((x, i) => x * (lean[i] as number)), P_GROW.map((x, i) => x * (lean[9 + i] as number)), rng);
     // The league's view of his ceiling catches up with what he is showing.
     if (age >= 22 || p.lv <= 2) p.pot = Math.round(p.pot + (ceiling - p.pot) * 0.22);

@@ -477,7 +477,7 @@ export function bookGame(save: MlbSave, g: GameRec, res: GameResult, starters: {
   const ids = [...Object.keys(res.bat[0]), ...Object.keys(res.bat[1]), ...Object.keys(pitched)];
   const hurt = rollInjuries(save, ids, pitched, started, makeRng(mixSeed(save.seed, `inj:${g.id}`)));
   for (const p of hurt) {
-    if (p.t === save.team) save.inbox.push({ d: save.day, k: "injury", t: `${p.n} left with ${/^[aeiou]/.test(p.inj?.n ?? "") ? "an" : "a"} ${p.inj?.n}: ${p.inj && p.inj.d <= 6 ? "day to day" : `about ${p.inj?.d} days`}.`, id: p.id });
+    if (p.t === save.team) save.inbox.push({ d: save.day, k: "injury", t: `${p.n} left with ${/(strain|sprain|hand|blister)$/.test(p.inj?.n ?? "") ? (/^[aeiou]/.test(p.inj?.n ?? "") ? "an " : "a ") : ""}${p.inj?.n}: ${p.inj && p.inj.d <= 6 ? "day to day" : `about ${p.inj?.d} days`}.`, id: p.id });
   }
   if (hurt.length) touch(save);
   // Development: knowledge and big-league proof.

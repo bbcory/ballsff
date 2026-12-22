@@ -62,7 +62,7 @@ function BoardHeader({ save }: { save: MlbSave }) {
         </div>
       </div>
       {last.length > 0 && (
-        <div className="flex gap-[3px] px-3 pb-2.5" role="img" aria-label="Last ten games, newest on the right">
+        <div className="flex gap-[3px] px-3 pb-2.5 pt-2" role="img" aria-label="Last ten games, newest on the right">
           {last.map((g) => {
             const won = (g.h === save.team ? g.hs! > g.as! : g.as! > g.hs!);
             return <span key={g.id} className="mb-tile" data-r={won ? "W" : "L"}>{won ? "W" : "L"}</span>;
@@ -80,6 +80,7 @@ function SeasonDesk({ save, update, work, roll, busy, openPlayer, openGame, go, 
   const g = myGameToday(save);
   const post = save.phase === "post";
   const ds = decisions(save);
+  const played = g ? undefined : post ? save.post?.series.flatMap((s) => s.games).find((x) => x.day === save.post?.day && x.hs != null && (x.h === save.team || x.a === save.team)) : save.games.find((x) => x.day === save.day && x.hs != null && (x.h === save.team || x.a === save.team));
   const bad = rosterProblem(save);
   const draft = draftDue(save) && !save.assist["draft"];
   const kd = keyDays(save.day0);
@@ -105,11 +106,12 @@ function SeasonDesk({ save, update, work, roll, busy, openPlayer, openGame, go, 
     );
   };
   const where = (d: Decision) => (d.k === "draft" ? () => go({ tab: "draft", view: "draft" }) : d.k === "deadline" || d.k === "offer" ? () => go({ tab: "office", view: "trade" }) : d.k === "lineup" ? () => go({ tab: "team", view: "roster" }) : d.k === "people" ? () => { const i = [...save.inbox].reverse().find((x) => x.k === "people"); if (i?.id) openPlayer(i.id); } : undefined);
-  const out = post && !save.post?.series.some((s) => s.rd === save.post?.rd && (s.hi === save.team || s.lo === save.team) && Math.max(...s.w) <= s.len / 2);
+  // Out: never seeded, or a series already lost. A club with a first-round bye is still in.
+  const out = post && (![0, 1].some((l) => save.post?.seeds[l]?.includes(save.team)) || !!save.post?.series.some((s) => (s.hi === save.team || s.lo === save.team) && s.w[s.hi === save.team ? 1 : 0] > s.len / 2));
   const inbox = [...save.inbox].reverse().slice(0, 6);
   return (
     <>
-      {g ? <Section title={post ? "Tonight" : dateLabel(save.day0, save.day)}><Matchup save={save} g={g} openPlayer={openPlayer} /></Section> : <Section title={post ? "October" : dateLabel(save.day0, save.day)}><p className="text-sm text-muted-foreground">{post ? (out ? "Your season is over. The rest of October plays on." : "No game for you today.") : "No game today."}</p></Section>}
+      {g ? <Section title={post ? "Tonight" : dateLabel(save.day0, save.day)}><Matchup save={save} g={g} openPlayer={openPlayer} /></Section> : <Section title={post ? "October" : dateLabel(save.day0, save.day)}><p className="text-sm text-muted-foreground">{played ? `Final: ${save.teams[played.a]?.nick} ${played.as}, ${save.teams[played.h]?.nick} ${played.hs}. The rest of the league still plays today.` : post ? (out ? "Your season is over. The rest of October plays on." : "You're waiting on your next opponent.") : "No game today."}</p></Section>}
 
       <div className="mt-3">
         {draft ? (
@@ -117,7 +119,7 @@ function SeasonDesk({ save, update, work, roll, busy, openPlayer, openGame, go, 
         ) : bad ? (
           <Cta onClick={() => go({ tab: "team", view: "roster" })} sub={bad}>Fix your roster</Cta>
         ) : (
-          <Cta disabled={!!busy} icon={CalendarDays} onClick={() => sim(() => false, post ? (out ? undefined : 60) : 60)} sub={busy ? undefined : "Stops when something needs you or a game is worth your night"}>
+          <Cta disabled={!!busy} icon={CalendarDays} onClick={() => sim(() => false, post ? (out ? undefined : 60) : 60)} sub={busy ? undefined : "Stops when something needs you or a big game comes up"}>
             {busy ?? (post && out ? "Play out October" : "Sim to my next decision")}
           </Cta>
         )}
@@ -135,7 +137,7 @@ function SeasonDesk({ save, update, work, roll, busy, openPlayer, openGame, go, 
                 if (id) setTimeout(() => openGame(id), 350);
               }}
             >
-              Sim today
+              {played ? "Finish the day" : "Sim today"}
             </Ghost>
           </div>
           <button type="button" onClick={() => setMore((v) => !v)} className="mt-1 min-h-9 w-full text-xs font-semibold text-muted-foreground">{more ? "Fewer ways to sim" : "More ways to sim"}</button>

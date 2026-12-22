@@ -40,7 +40,7 @@ export function Tabs<T extends string>({ value, options, onChange }: { value: T;
     ref.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [value]);
   return (
-    <div ref={ref} role="tablist" className="mb-tabs mb-3" data-no-pull data-no-swipe-back>
+    <div ref={ref} role="tablist" className="mb-tabs" data-no-pull data-no-swipe-back>
       {options.map((o) => (
         <button key={o.v} type="button" role="tab" aria-selected={value === o.v} onClick={() => onChange(o.v)} className="mb-tab">
           {o.label}
@@ -112,7 +112,8 @@ export function Mark({ team, size = 30 }: { team: MTeam | undefined; size?: numb
     </span>
   );
 }
-/** Headshot by MLB id; a generated player shows his initials on the team color. */
+/** Headshot by MLB id. While MLB has its players locked out it serves a blue home plate for them, a hair shorter than a real
+    photo (179 tall to 180), so those show initials too and the photos come back by themselves. A generated player shows his initials on the team color. */
 export function Face({ p, team, size = 38 }: { p: MPlayer; team?: MTeam | undefined; size?: number }) {
   const [bad, setBad] = useState(false);
   const real = /^\d+$/.test(p.id);
@@ -120,7 +121,7 @@ export function Face({ p, team, size = 38 }: { p: MPlayer; team?: MTeam | undefi
   return (
     <span className="relative inline-flex shrink-0 items-center justify-center overflow-hidden font-display leading-none" style={{ width: size, height: size, background: bg, color: readableOn(bg), fontSize: size * 0.38 }}>
       {real && !bad ? (
-        <img src={`https://img.mlbstatic.com/mlb-photos/image/upload/w_${size > 60 ? 240 : 120},q_auto:good/v1/people/${p.id}/headshot/67/current`} alt="" loading="lazy" decoding="async" onError={() => setBad(true)} className="h-full w-full object-cover object-top" />
+        <img src={`https://img.mlbstatic.com/mlb-photos/image/upload/w_${size > 60 ? 240 : 120},q_auto:good/v1/people/${p.id}/headshot/67/current`} alt="" loading="lazy" decoding="async" onError={() => setBad(true)} onLoad={(e) => { const i = e.currentTarget; if (i.naturalHeight / Math.max(1, i.naturalWidth) < 1.495) setBad(true); }} className="h-full w-full object-cover object-top" />
       ) : (
         p.n.split(/\s+/).map((w) => w[0]).slice(0, 2).join("")
       )}

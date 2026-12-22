@@ -42,6 +42,7 @@ function Payroll({ save }: { save: MlbSave }) {
   return (
     <>
       <StatRow cells={[{ label: "Payroll", v: fmtMoney(p.total) }, { label: "Owner's budget", v: fmtMoney(p.budget) }, { label: p.room >= 0 ? "Left to spend" : "Over budget", v: fmtMoney(Math.abs(p.room)), tone: p.room >= 0 ? "good" : "bad" }]} />
+      {p.tax > 0 && <p className="mt-2 text-xs text-muted-foreground">What's left counts your {fmtMoney(p.tax)} luxury tax bill.</p>}
       <Section title="Against the tax line">
         <div className="relative mt-5 h-7 bg-surface-2">
           <div className="absolute inset-y-0 left-0" style={{ width: pct(p.taxable), background: p.tax > 0 ? "var(--destructive)" : "var(--tm-ink)" }} />
@@ -174,7 +175,7 @@ function TradeDesk({ save, update, openPlayer, deal, setDeal }: { save: MlbSave;
         <Section title="Their answer">
           <div className="space-y-1.5">
             {v.blocks.map((r) => <AlertRow key={r} tone="bad" title={r} />)}
-            {!v.blocks.length && <AlertRow tone={v.ok ? "good" : "warn"} title={v.reasons[0] ?? (v.ok ? "Done." : "No.")} {...(v.reasons.length > 1 ? { detail: v.reasons.slice(1).join(" ") } : {})} />}
+            {!v.blocks.length && <AlertRow tone={v.ok ? "good" : "warn"} title={v.reasons[0] ?? (v.ok ? "Done." : "No.")} {...(!v.ok && v.reasons.length > 1 ? { detail: v.reasons.slice(1).join(" ") } : {})} />}
           </div>
           <p className="mt-2 text-xs text-muted-foreground">For you: payroll {diff === 0 ? "stays the same" : `${diff > 0 ? "up" : "down"} ${fmtMoney(Math.abs(diff))} this year`}, leaving {fmtMoney(Math.abs(room - diff))} {room - diff >= 0 ? "to spend" : "over budget"}. 40-man: {fortyCount(save, save.team) - x.a.filter((id) => getPlayer(save, id)?.r40).length + x.get.filter((id) => getPlayer(save, id)?.r40).length}.</p>
           <div className="mt-3">

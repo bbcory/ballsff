@@ -55,7 +55,7 @@ export function whenOf(save: MlbSave): string {
   if (save.phase === "season") return dateLabel(save.day0, save.day);
   if (save.phase === "post") return "October";
   if (save.phase === "over") return "Season over";
-  return `Winter · ${STAGE_NAME[save.stage as Stage] ?? ""}`;
+  return STAGE_NAME[save.stage as Stage] ?? "Winter";
 }
 export const recordOf = (save: MlbSave, t = save.team) => {
   const r = save.rec[t];

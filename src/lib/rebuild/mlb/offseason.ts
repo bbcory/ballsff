@@ -36,7 +36,7 @@ export const STAGE_NAME: Record<Stage, string> = {
   start: "Where things stand",
   recap: "Season recap",
   growth: "A year older",
-  options: "Options and qualifying offers",
+  options: "Options and offers",
   protect: "Protect and tender",
   rule5: "Rule 5 draft",
   lottery: "Lottery night",
@@ -103,6 +103,12 @@ export function ensureWinter(save: MlbSave) {
   save.winter = { first: true, stages: FIRST_WINTER, week: 0, weeks: 5, offers: {}, signed: [], mgrs: managerPool(save) };
   save.stage = "start";
   save.phase = "winter";
+  save.teams.forEach((tm, t) => {
+    tm.budget = Math.round(tm.budget * FA.first);
+    // An owner already over the tax line has made room for the bill.
+    const pay = payrollOf(save, t);
+    if (pay.tax > 0) tm.budget = Math.max(tm.budget, Math.round(pay.total + pay.tax + 6000));
+  });
   if (!save.owner) setGoal(save);
 }
 
@@ -395,7 +401,9 @@ export const FA = {
   rich: 0.9,
   /** The share of the clubs' free budget that chases free agents, and the lowest the price level can fall. */
   spend: 0.85,
-  floor: 0.45,
+  floor: 0.65,
+  /** Owners' extra money in a new save's first winter, when most real deals of that winter hadn't been signed yet. */
+  first: 1.07,
 };
 export const freeAgents = (save: MlbSave) => save.players.filter((p) => p.t === -1).sort((a, b) => b.ovr - a.ovr);
 

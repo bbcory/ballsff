@@ -53,7 +53,7 @@ export function teamMode(save: MlbSave, t: number): { mode: Mode; why: string } 
     const back = inSpot ? 0 : gamesBack(save, t, last);
     const left = 162 - r.gp;
     if (inSpot) return { mode: "buy", why: `In a playoff spot at ${r.w}-${r.l}.` };
-    if (back <= 3.5) return { mode: "buy", why: `${back} game${back === 1 ? "" : "s"} out of a playoff spot.` };
+    if (back <= 3.5) return { mode: "buy", why: back <= 0 ? "Level with the last playoff spot." : `${back} game${back === 1 ? "" : "s"} out of a playoff spot.` };
     if (back >= 8 || (back >= 6 && left < 60)) return { mode: "sell", why: `${back} games out of a playoff spot with ${left} to play.` };
     return { mode: "hold", why: `${back} games out of a playoff spot.` };
   }

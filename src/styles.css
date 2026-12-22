@@ -3324,7 +3324,7 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .mb-box::before { left: -1px; top: -1px; border-right: 0; border-bottom: 0; }
 .mb-box::after { right: -1px; bottom: -1px; border-left: 0; border-top: 0; }
 /* Tabs: a chalk line with the chosen tab on a base path. */
-.mb-tabs { display: flex; gap: 1.15rem; overflow-x: auto; margin: 0 -0.75rem; padding: 0 .75rem; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.mb-tabs { display: flex; gap: 1.15rem; overflow-x: auto; margin: 0 -0.75rem 1rem; padding: 0 .75rem; border-bottom: 1px solid var(--border); scrollbar-width: none; }
 .mb-tabs::-webkit-scrollbar { display: none; }
 .mb-tab { flex: none; position: relative; height: 2.75rem; font-family: var(--font-display); font-size: 1.05rem; letter-spacing: .04em; color: var(--muted-foreground); white-space: nowrap; }
 .mb-tab[aria-selected="true"] { color: var(--foreground); }

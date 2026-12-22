@@ -75,7 +75,7 @@ function StageBody({ save, update, openPlayer, go }: HomeProps) {
   const money = (
     <Section title="Your books">
       <StatRow cells={[{ label: "Payroll", v: fmtMoney(pay.total) }, { label: "Owner's budget", v: fmtMoney(pay.budget) }, { label: pay.room >= 0 ? "Left to spend" : "Over budget", v: fmtMoney(Math.abs(pay.room)), tone: pay.room < 0 ? "bad" : "good" }]} />
-      <p className="mt-2 text-xs text-muted-foreground">40-man roster: {fortyCount(save, save.team)} of {RULES.fortyMan}.</p>
+      <p className="mt-2 text-xs text-muted-foreground">40-man roster: {fortyCount(save, save.team)} of {RULES.fortyMan}.{pay.tax > 0 ? ` What's left counts a ${fmtMoney(pay.tax)} luxury tax bill.` : ""}</p>
     </Section>
   );
 

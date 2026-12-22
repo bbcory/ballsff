@@ -139,7 +139,7 @@ export function makeAmateur(save: MlbSave, rng: Rng, kind: AmateurKind, pot: num
   const age = kind === "hs" ? 18 : kind === "intl" ? 17 : rng.next() < 0.2 ? 22 : 21;
   const born = year - age - (rng.next() < 0.45 ? 1 : 0);
   const bd = born * 10000 + (1 + rng.int(12)) * 100 + 1 + rng.int(28);
-  const gap = kind === "col" ? 10 + rng.int(12) : kind === "hs" ? 19 + rng.int(13) : 26 + rng.int(12);
+  const gap = kind === "col" ? 19 + rng.int(12) : kind === "hs" ? 28 + rng.int(12) : 32 + rng.int(12);
   const ovr = Math.max(30, Math.round(pot - gap));
   const left = rng.next() < (pitcher ? 0.28 : 0.1);
   const n = `${rng.pick(save.names.f)} ${rng.pick(save.names.l)}`;

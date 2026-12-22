@@ -11,9 +11,11 @@ import { RULES, taxOwed } from "./rules";
 import { divisionOrder, myGameToday, newSave, openManaged, openSeason, seedsOf, simDay, simToEnd, type MlbSave } from "./season";
 import { TRAIT_SHARE, ceilingRead, traitCensus, traitRead } from "./traits";
 import { B, PI, isPitcherPos } from "./types";
-import { anchorLeague, captureNorm } from "./develop";
+import { anchorLeague, captureNorm, runProgression } from "./develop";
 import { canDraft, onTheClock, slotValue } from "./draft";
-import { advanceDay, simYear } from "./flow";
+import { advanceDay, rosterProblem, signNow, simToDecision, simYear } from "./flow";
+import { parseMlbSlot } from "./store";
+import { avgOf, ipOf, playText } from "./view";
 import { marketAsk, payrollOf, surplusValue } from "./money";
 import { advanceWinter, blocker, ensureWinter, faReply, freeAgents, makeOffer, simWinter, stageOf } from "./offseason";
 import { measure } from "./realism";
@@ -448,6 +450,58 @@ describe("Rebuild MLB over several years", () => {
     expect(a.history[0]?.champ).toBe(b.history[0]?.champ);
     expect(a.rec).toEqual(b.rec);
     expect(a.players.map((p) => `${p.id}:${p.t}:${p.ovr}`).join()).toBe(b.players.map((p) => `${p.id}:${p.t}:${p.ovr}`).join());
+  });
+});
+
+describe("Rebuild MLB screens' rules", () => {
+  it("stops the sim on an illegal roster, and signs a late free agent only with room", () => {
+    const save = fresh(12, 6);
+    ensureWinter(save);
+    simWinter(save);
+    save.assist["roster"] = false;
+    expect(rosterProblem(save)).toBeNull();
+    const down = orgOf(save, 6).filter((p) => p.r40 && p.lv > 0 && !p.inj)[0]!;
+    down.lv = 0;
+    expect(rosterProblem(save)).toMatch(/limit is 26/);
+    expect(simToDecision(save)?.k).toBe("lineup");
+    expect(save.day).toBe(0);
+    down.lv = 1;
+    expect(rosterProblem(save)).toBeNull();
+    const fa = freeAgents(save)[0]!;
+    expect(signNow(save, fa.id).ok).toBe(false); // the active roster is full
+    save.assist["roster"] = true;
+    while (fortyCount(save, 6) >= RULES.fortyMan) delete orgOf(save, 6).filter((p) => p.r40 && p.lv > 0)[0]!.r40;
+    save.teams[6]!.budget += 60_000;
+    expect(signNow(save, fa.id).ok).toBe(true);
+    expect(fa.t).toBe(6);
+  });
+
+  it("caps a winter's growth, and starts draft picks far from the majors", () => {
+    const save = fresh(3, 6);
+    ensureWinter(save);
+    simWinter(save);
+    const cls = save.players.filter((p) => p.t === -3).map((p) => p.ovr);
+    expect(Math.max(...cls)).toBeLessThan(68);
+    const before = new Map(save.players.map((p) => [p.id, p.ovr]));
+    save.norm = captureNorm(save);
+    runProgression(save);
+    const jumps = save.players.filter((p) => before.has(p.id)).map((p) => p.ovr - before.get(p.id)!);
+    expect(Math.max(...jumps)).toBeLessThanOrEqual(22);
+    expect(jumps.filter((j) => j > 14).length / jumps.length).toBeLessThan(0.01);
+  });
+
+  it("writes every kind of play as a sentence and formats a stat line", () => {
+    const save = fresh(5, 6);
+    for (const code of ["K", "GO", "FO", "LO", "PO", "1B", "2B", "3B", "HR", "BB", "IBB", "HBP", "E", "DP", "FC", "SF", "SH", "SB", "CS", "WP", "PC", "PH"]) {
+      const t = playText(save, (id) => id || "X", [1, 0, "Al", "Bo", code, 0, 0, code === "HR" ? 2 : 0, 0, 0, "2"]);
+      expect(t).toMatch(/\.$/);
+      expect(t).not.toMatch(/undefined|is out/);
+    }
+    expect(avgOf([1, 4, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])).toBe(".250");
+    expect(ipOf(20)).toBe("6.2");
+    expect(parseMlbSlot("m1")).toBe(1);
+    expect(parseMlbSlot("m3")).toBeNull();
+    expect(parseMlbSlot("1")).toBeNull();
   });
 });
 
