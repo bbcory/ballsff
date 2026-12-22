@@ -173,6 +173,8 @@ export interface OffState {
 
 export interface LiveState {
   gid: number;
+  /** Possession reached (so a reopened game picks up where it was). */
+  at?: number;
   mode: "watch" | "coach";
   /** Coaching moves so far: possession number and the move. */
   acts: [number, CoachAct][];
@@ -250,6 +252,8 @@ export interface NbaSave {
   coaches?: NCoach[];
   /** Deadline day: hours played so far and what happened in each. */
   dl?: { s: number; h: number; log: string[] };
+  /** The user's game plan: who to run it through and who to double-team (player ids). Stays until changed. */
+  gp?: { feed?: string; dbl?: string };
   /** Veterans just bought out: who, and the day he picks a team. */
   bo?: { id: string; by: number }[];
   /** Scouting points the user has to spend, and how many he earns a week. */

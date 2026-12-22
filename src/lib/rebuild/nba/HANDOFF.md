@@ -108,7 +108,7 @@ search values or that folder for anything else. `styles.css`, `rebuild.$slot.tsx
   `rosterFit`, `bestSystem`), fit of each player. Fill `extras.ts` (`dailyLeague`, `seasonSetup`):
   All-Star weekend (`DAY.asgFrom`–`asgTo`), the Cup (`save.cup`), deadline day, buyout market
   (`DAY.buyout`). Assistant GM switches (`save.assist`) with a screen. Records and Hall of Fame polish.
-- [ ] **5 Game nights.** `live.ts` + `nba-live.tsx` `LiveGame` (stub returns null; the shell
+- [x] **5 Game nights (done: `live.ts`, `court-view.ts`, `nba-live.tsx`; check with `t6.ts` and `live.py <save> <coach|watch>`). Watching gives exactly the simmed result; coaching adds the other bench's reactions.** `live.ts` + `nba-live.tsx` `LiveGame` (stub returns null; the shell
   already mounts it for `?call=full` = coach and `?watch=live` = watch). Watch on a court view
   from the engine's play log (`PlayEvent`), live coaching through `CoachAct`
   (sub / auto / pace / three / timeout / feed / dbl / foul) recorded as `[possession, act]` in

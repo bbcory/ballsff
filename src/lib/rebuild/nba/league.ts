@@ -470,8 +470,47 @@ export function sideFor(save: NbaSave, t: number, g: NGame): SideInput {
   return buildSide(t, avail, (p) => idx.get(p) ?? -1, usePlan, { pace: fo.pace, three: fo.three, offB: lift.off, defB: lift.def, b2b: fo.last === g.d - 1 });
 }
 
+/** Points a game by player id in the current playoff series, for one team. */
+export function seriesScoring(save: NbaSave, g: Pick<NGame, "k" | "rd" | "sr">, t: number): { id: string; n: string; ppg: number; games: number }[] {
+  if (g.k !== "po") return [];
+  const tot = new Map<string, { n: string; pts: number; g: number }>();
+  for (const x of save.games) {
+    if (x.k !== "po" || x.rd !== g.rd || x.sr !== g.sr || x.hs === undefined) continue;
+    const box = save.box[x.id];
+    if (!box) continue;
+    for (const ln of box.h === t ? box.hl : box.al) {
+      const p = save.players[ln[BX.i]!];
+      if (!p) continue;
+      const cur = tot.get(p.id) ?? { n: p.n, pts: 0, g: 0 };
+      cur.pts += ln[BX.pts]!;
+      cur.g++;
+      tot.set(p.id, cur);
+    }
+  }
+  return [...tot].map(([id, v]) => ({ id, n: v.n, ppg: v.pts / v.g, games: v.g })).sort((a, b) => b.ppg - a.ppg);
+}
+
+/** Who a computer team decides to double in a series: a star who's been killing them. */
+export function seriesDouble(save: NbaSave, g: NGame, t: number): string | null {
+  const top = seriesScoring(save, g, t === g.h ? g.a : g.h)[0];
+  return top && top.ppg >= 27 ? top.id : null;
+}
+
+function plans(save: NbaSave, g: NGame, me: SideInput, them: SideInput) {
+  const at = (s: SideInput, id: string | null | undefined) => (id ? s.pl.findIndex((p) => p.id === id) : -1);
+  const mine = me.t === save.team;
+  const feed = mine ? at(me, save.gp?.feed) : -1;
+  const dbl = at(them, mine ? save.gp?.dbl : g.k === "po" ? seriesDouble(save, g, me.t) : null);
+  if (feed >= 0) me.feed = feed;
+  if (dbl >= 0) me.dbl = dbl;
+}
+
 export function setupGame(save: NbaSave, g: NGame): GameSetup {
-  return { home: sideFor(save, g.h, g), away: sideFor(save, g.a, g), seed: mixSeed(save.seed, `g:${save.season}:${g.id}`) };
+  const home = sideFor(save, g.h, g);
+  const away = sideFor(save, g.a, g);
+  plans(save, g, home, away);
+  plans(save, g, away, home);
+  return { home, away, seed: mixSeed(save.seed, `g:${save.season}:${g.id}`) };
 }
 
 const BOX_KEYS: [keyof NStat, number][] = [

@@ -3,6 +3,7 @@
  * (tonight's game, the next stretch of the schedule, the offseason step), what needs you,
  * and what's going on around the league. Facts and sentences come from lib/rebuild/nba/brief.ts.
  */
+import { useState } from "react";
 import { CalendarDays, ChevronRight, FastForward, Play, Tv } from "lucide-react";
 import { toast } from "sonner";
 import { AlertRow, Empty, Flag, Form, Ghost, Plate } from "../ui";
@@ -12,8 +13,8 @@ import { OffseasonDesk } from "./nba-offseason";
 import type { NbaUpdate, NbaWork } from "./use-nba-save";
 import { dateText, seasonText } from "@/lib/rebuild/nba/cba";
 import { chanceWord, gameBrief, keyNight, lastGame, nextDate, ordinal, perGame, raceLine, resultLine, seedLine, seedMeaning, teamLeaders, teamRanks, todayText, upcoming, winChance } from "@/lib/rebuild/nba/brief";
-import { confOrder, standings } from "@/lib/rebuild/nba/league";
-import type { Inbox, NbaSave } from "@/lib/rebuild/nba/save";
+import { confOrder, seriesDouble, seriesScoring, standings } from "@/lib/rebuild/nba/league";
+import { byId, rosterOf, type Inbox, type NbaSave } from "@/lib/rebuild/nba/save";
 import { nextUserGame, ROUND_NAME, seriesOf, seriesText, simDay, simToDecision, simToNextGame, stillAlive, userGameToday } from "@/lib/rebuild/nba/season";
 import { fullName, type NGame } from "@/lib/rebuild/nba/types";
 
@@ -223,7 +224,7 @@ function InboxRow({ item, update, goTab, openPlayer, goTrade }: HomeProps & { it
 }
 
 /** Tonight's game: the matchup, what the numbers say, and how you want to play it. */
-function GameDesk({ save, work, busy, openGame, openPlayer, openLive, g }: HomeProps & { g: NGame }) {
+function GameDesk({ save, update, work, busy, openGame, openPlayer, openLive, g }: HomeProps & { g: NGame }) {
   const b = gameBrief(save, g);
   const me = save.teams[save.team]!;
   const opp = save.teams[b.opp]!;
@@ -293,6 +294,7 @@ function GameDesk({ save, work, busy, openGame, openPlayer, openLive, g }: HomeP
           Out: {b.outs.map((o) => `${lastName(o.p.n)} (${o.mine ? me.ab : opp.ab})`).join(", ")}
         </p>
       )}
+      <PlanRow save={save} update={update} g={g} />
       <NbCta className="mt-3" icon={Play} onClick={() => openLive("coach")} disabled={!!busy}>
         Coach the game
       </NbCta>
@@ -315,6 +317,79 @@ function GameDesk({ save, work, busy, openGame, openPlayer, openLive, g }: HomeP
         </Ghost>
       </div>
     </NbSection>
+  );
+}
+
+/** The game plan: who you run it through, who you double, and what a playoff opponent has changed. */
+function PlanRow({ save, update, g }: { save: NbaSave; update: HomeProps["update"]; g: NGame }) {
+  const [open, setOpen] = useState(false);
+  const opp = g.h === save.team ? g.a : g.h;
+  const feed = byId(save, save.gp?.feed);
+  const dbl = byId(save, save.gp?.dbl);
+  const mine = seriesScoring(save, g, save.team);
+  const theirs = seriesScoring(save, g, opp);
+  const hit = seriesDouble(save, g, opp);
+  const set = (k: "feed" | "dbl", id: string) =>
+    update((s) => {
+      const gp = { ...(s.gp ?? {}) };
+      if (gp[k] === id) delete gp[k];
+      else gp[k] = id;
+      s.gp = gp;
+    });
+  const list = (t: number, k: "feed" | "dbl") => {
+    const cur = k === "feed" ? save.gp?.feed : save.gp?.dbl;
+    const ser = k === "feed" ? mine : theirs;
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {rosterOf(save, t)
+          .filter((p) => !p.inj && p.r !== "gl")
+          .sort((a, b) => b.ovr - a.ovr)
+          .slice(0, 6)
+          .map((p) => {
+            const on = cur === p.id;
+            const v = ser.find((x) => x.id === p.id)?.ppg ?? (p.s.gp ? p.s.pts / p.s.gp : 0);
+            return (
+              <button key={p.id} type="button" onClick={() => set(k, p.id)} className={`h-9 rounded-md border px-3 text-[13px] font-semibold ${on ? "border-foreground bg-foreground text-background" : "border-border"}`}>
+                {lastName(p.n)} <span className={on ? "" : "text-muted-foreground"}>{v.toFixed(0)}</span>
+              </button>
+            );
+          })}
+      </div>
+    );
+  };
+  return (
+    <div className="mt-3 border-t border-border pt-2.5">
+      {theirs[0] && theirs[0].games > 0 && (
+        <p className="mb-1.5 text-[13px] leading-snug">
+          {theirs[0].n} is averaging {theirs[0].ppg.toFixed(1)} against you in this series.
+          {hit ? ` They've started sending two men at ${byId(save, hit)?.n}.` : ""}
+        </p>
+      )}
+      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-2 text-left">
+        <span className="text-[13px]">
+          <b>Game plan</b>
+          <span className="text-muted-foreground">
+            {" "}
+            {feed && feed.t === save.team ? `Run it through ${lastName(feed.n)}` : "Play your normal game"}
+            {dbl && dbl.t === opp ? `, double ${lastName(dbl.n)}` : ""}
+          </span>
+        </span>
+        <span className="text-xs font-semibold text-[var(--tm-ink)]">{open ? "Done" : "Change"}</span>
+      </button>
+      {open && (
+        <div className="mt-2 space-y-3">
+          <div>
+            <div className="mb-1 text-[11px] text-muted-foreground">Run it through</div>
+            {list(save.team, "feed")}
+          </div>
+          <div>
+            <div className="mb-1 text-[11px] text-muted-foreground">Double-team (his shots get harder, everyone else's get a little easier)</div>
+            {list(opp, "dbl")}
+          </div>
+          <p className="text-[11px] text-muted-foreground">It holds for simmed, watched and coached games until you change it.</p>
+        </div>
+      )}
+    </div>
   );
 }
 

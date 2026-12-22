@@ -268,9 +268,17 @@ export function closeSeason(save: NbaSave) {
 // ---------------------------------------------------------------- a day
 
 /** Play today's games (all of them, or all but the user's when he's playing his own) and run the day's business. */
-export function simDay(save: NbaSave, opts: { skipMine?: boolean } = {}): DayReport {
+export function simDay(save: NbaSave, opts: { skipMine?: boolean; mine?: { g: NGame; hurt: string[] } } = {}): DayReport {
   const rep: DayReport = { day: save.day, hurt: [] };
   if (save.phase === "off") return rep;
+  // The user's game was already played live: book its injuries with the rest of the day.
+  if (opts.mine) {
+    rep.mine = opts.mine.g;
+    for (const id of opts.mine.hurt) {
+      const p = byId(save, id);
+      if (p && p.t === save.team) rep.hurt.push(p);
+    }
+  }
   dailyOffice(save);
   for (const g of todays(save)) {
     const mine = g.h === save.team || g.a === save.team;
