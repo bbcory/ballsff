@@ -44,6 +44,14 @@ export const CONFERENCE = 21;
 export const SUPER_BOWL = 22;
 export const SEASON_OVER = 23;
 
+/**
+ * The league year money belongs to. `save.season` only moves on when the re-sign window opens
+ * (offseason.ts rollYear), so from the Super Bowl until then the cap, cap hits and contracts on
+ * screen are next year's. Full picture: phase.ts.
+ */
+export const inWrapUp = (save: { week: number }) => save.week >= SEASON_OVER;
+export const leagueYear = (save: { season: number; week: number }) => save.season + (inWrapUp(save) ? 1 : 0);
+
 export type Difficulty = "casual" | "realistic" | "shark";
 
 export interface SaveSettings {

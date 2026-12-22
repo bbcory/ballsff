@@ -3,11 +3,12 @@
  * outlook), trades, free agents + waivers, and every transaction.
  * All rules live in lib/rebuild/office.ts and trade.ts; this file only shows them.
  */
+import { tradeStatus } from "@/lib/rebuild/phase";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeftRight, Check, ChevronRight, Plus, Search, Stethoscope, X } from "lucide-react";
 import { capHit, fmtMoney, lastSeason } from "@/lib/rebuild/contracts";
-import { askOf, capDoctor, capOutlook, capSheet, freeAgents, injuryLabel, PS_MAX, signFreeAgent, toggleClaim, waiverOrder, type Result } from "@/lib/rebuild/office";
+import { askOf, capDoctor, capOutlook, capSheet, capSheetNow, freeAgents, injuryLabel, PS_MAX, signFreeAgent, toggleClaim, waiverOrder, type Result } from "@/lib/rebuild/office";
 import { POSITIONS } from "@/lib/rebuild/positions";
 import { rosterOf, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import {
@@ -88,22 +89,24 @@ export function OfficeTab({
 
 function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: string) => void }) {
   const me = save.team;
-  const sheet = capSheet(save, me);
+  // The year on this screen is the league year being managed (next year once the season is over): phase.ts.
+  const sheet = capSheetNow(save, me);
+  const yr = sheet.year;
   const outlook = capOutlook(save, me);
   const tips = capDoctor(save, me);
   const deals = rosterOf(save, me)
     .filter((p) => p.st !== "ps")
-    .sort((a, b) => capHit(b.k, save.season) - capHit(a.k, save.season));
-  const dead = save.dead.filter((d) => d.t === me && d.s >= save.season);
+    .sort((a, b) => capHit(b.k, yr) - capHit(a.k, yr));
+  const dead = save.dead.filter((d) => d.t === me && d.s >= yr);
   const [all, setAll] = useState(false);
   return (
     <>
       <Panel>
-        <div className="text-xs font-semibold uppercase text-muted-foreground">Cap space · {save.season}</div>
+        <div className="text-xs font-semibold uppercase text-muted-foreground">Cap space · {yr}{sheet.projected ? " · as the league year will open" : ""}</div>
         <div className={`font-display text-4xl tabular-nums ${sheet.space < 0 ? "text-destructive" : ""}`}>{fmtMoney(sheet.space)}</div>
         <div className="mt-2 space-y-1 text-sm">
           <Line label="Salary cap" v={fmtMoney(sheet.cap)} />
-          {sheet.carry > 0 && <Line label="Carried over from last year" v={`+ ${fmtMoney(sheet.carry)}`} />}
+          {sheet.carry > 0 && <Line label={`Carried over from ${yr - 1}`} v={`+ ${fmtMoney(sheet.carry)}`} />}
           <Line label="Player contracts" v={`− ${fmtMoney(sheet.payroll)}`} />
           {sheet.dead > 0 && <Line label="Dead money" v={`− ${fmtMoney(sheet.dead)}`} />}
         </div>
@@ -160,7 +163,7 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
         <p className="mt-2 text-xs text-muted-foreground">Later years only count players still under contract, so space looks bigger than it will be once you re-sign and draft.</p>
       </Panel>
 
-      <Panel title="Contracts" action={<span className="text-xs text-muted-foreground">Cap hit {save.season}</span>}>
+      <Panel title="Contracts" action={<span className="text-xs text-muted-foreground">Cap hit {yr}</span>}>
         <div className="-mx-3">
           {(all ? deals : deals.slice(0, 15)).map((p, i) => (
             <button key={p.id} type="button" onClick={() => openPlayer(p.id)} className={`flex w-full items-center gap-2.5 px-3 py-2 text-left ${i % 2 ? "bg-surface-2/50" : ""}`}>
@@ -168,12 +171,12 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold">{p.n}</div>
                 <div className="truncate text-xs text-muted-foreground">
-                  {p.p} · {p.k ? `through ${lastSeason(p.k)}` : "no deal"}
+                  {p.p} · {p.k ? (lastSeason(p.k) < yr ? `deal ended after ${lastSeason(p.k)}` : `through ${lastSeason(p.k)}`) : "no deal"}
                   {p.k?.real ? " · real deal" : p.k?.rk ? " · rookie deal" : ""}
                   {p.st === "ir" ? " · IR" : ""}
                 </div>
               </div>
-              <span className="font-display text-sm tabular-nums">{fmtMoney(capHit(p.k, save.season))}</span>
+              <span className="font-display text-sm tabular-nums">{p.k && lastSeason(p.k) < yr ? "Free agent" : fmtMoney(capHit(p.k, yr))}</span>
             </button>
           ))}
         </div>
@@ -188,7 +191,7 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
         <Panel title="Dead money">
           <div className="space-y-1 text-sm">
             {dead.map((d, i) => (
-              <Line key={i} label={`${d.n}${d.s > save.season ? ` (${d.s})` : ""}`} v={fmtMoney(d.amt)} />
+              <Line key={i} label={`${d.n}${d.s > yr ? ` (${d.s})` : ""}`} v={fmtMoney(d.amt)} />
             ))}
           </div>
         </Panel>
@@ -255,7 +258,7 @@ function TradeView({ save, update, openPlayer, deal, setDeal }: { save: RebuildS
   return (
     <>
       <div className={`rounded-xl px-3 py-2 text-sm ${open ? "bg-surface" : "bg-destructive/10 text-destructive"}`}>
-        {open ? `Trades are open through ${weekLabel(save.deadline)}. The deadline passes when that week is played.` : `The trade deadline passed after ${weekLabel(save.deadline)}. Trading opens again after the season.`}
+        {tradeStatus(save).text}
       </div>
 
       <Panel title="Trade with">

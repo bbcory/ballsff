@@ -14,7 +14,8 @@ import { DraftTab } from "@/components/rebuild/draft-tab";
 import { BoxScoreSheet } from "@/components/rebuild/box-score";
 import { CallGame, WatchGame } from "@/components/rebuild/gameday";
 import { finishCall } from "@/lib/rebuild/live";
-import { SAVE_SLOTS, STAGE_LABEL, weekLabel } from "@/lib/rebuild/season";
+import { SAVE_SLOTS } from "@/lib/rebuild/season";
+import { phaseOf } from "@/lib/rebuild/phase";
 import { useEffect } from "react";
 
 type Tab = "hub" | "team" | "office" | "draft" | "league";
@@ -121,7 +122,7 @@ function Franchise() {
   );
 
   return (
-    <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={save.off ? `${save.week <= 0 ? save.season : save.season + 1} offseason · ${STAGE_LABEL[save.off.stage]}` : `${save.season} · ${weekLabel(save.week)}`} bottom={bottom} focus>
+    <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={phaseOf(save).label} bottom={bottom} focus>
       <div data-v={version}>
         {search.tab === "hub" && (
           <Hub

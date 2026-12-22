@@ -13,6 +13,7 @@
  *  - Both teams must be under the cap and inside roster limits afterwards.
  *  - Nothing after the trade deadline.
  */
+import { tradeStatus } from "./phase";
 import { leaderLeft } from "./people";
 import { makeRng, mixSeed } from "../games/rng";
 import { afterTrade, capHit, capScale, fmtMoney, marketApy, paidSoFar, REGULAR_WEEKS, yearsLeft } from "./contracts";
@@ -268,7 +269,8 @@ function capAfter(save: RebuildSave, t: number, out: Player[], incoming: Player[
 }
 
 export function hardBlock(save: RebuildSave, o: Offer): string | undefined {
-  if (!tradeWindowOpen(save)) return `The trade deadline (after week ${save.deadline}) has passed. Trading opens again after the season.`;
+  // One wording for the lock everywhere, with exactly when it lifts (phase.ts).
+  if (!tradeWindowOpen(save)) return tradeStatus(save).text;
   if (!o.give.length || !o.get.length) return "Both sides need to send something.";
   const give = playersIn(save, o.give);
   const get = playersIn(save, o.get);

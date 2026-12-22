@@ -10,7 +10,7 @@ import { afterTrade, capFor, capHit, capScale, CAP_2026, cutCost, fmtMoney, idx,
 import { autoDepth, cleanDepth } from "./depth";
 import { STARTERS } from "./positions";
 import { hashId } from "./ratings";
-import { rosterOf, standings, rankTeams, type RebuildSave, type Transaction, type TxKind } from "./season";
+import { inWrapUp, leagueYear, rosterOf, standings, rankTeams, type RebuildSave, type Transaction, type TxKind } from "./season";
 import type { Player, Pos } from "./types";
 
 export const ACTIVE_MAX = 53;
@@ -101,6 +101,24 @@ export function capSheet(save: RebuildSave, t: number, season = save.season): Ca
 export const capSpace = (save: RebuildSave, t: number, season = save.season) => capSheet(save, t, season).space;
 
 /**
+ * The cap sheet the user is managing right now, with the year it belongs to. From the Super Bowl until
+ * the league year turns over that's NEXT year's sheet as it will open: next year's cap, the room carried
+ * over (today's unused space, capped the way rollYear caps it), next year's cap hits (expired deals drop
+ * off; young practice squad players get their futures deals) and next year's dead money.
+ */
+export function capSheetNow(save: RebuildSave, t: number): CapSheet & { year: number; projected: boolean } {
+  const year = leagueYear(save);
+  if (!inWrapUp(save)) return { ...capSheet(save, t), year, projected: false };
+  const now = capSheet(save, t);
+  const next = capSheet(save, t, year);
+  const carry = Math.max(0, Math.min(50_000, Math.round(now.space)));
+  let futures = 0;
+  for (const p of save.players) if (p.t === t && p.st === "ps" && p.exp + 1 <= 3) futures += minSalary(p.exp + 1);
+  const pay = next.payroll + futures;
+  return { ...next, carry, payroll: pay, space: next.cap + carry - pay - next.dead, year, projected: true };
+}
+
+/**
  * What a signing or trade costs against the cap this season: the rest of this
  * season's salary is prorated by weeks left (a mid-season pickup only pays what's left).
  */
@@ -124,9 +142,11 @@ export interface OutlookYear {
 export function capOutlook(save: RebuildSave, t: number, years = 5): OutlookYear[] {
   const roster = rosterOf(save, t).filter((p) => p.st !== "ps");
   const out: OutlookYear[] = [];
+  // Starts at the year the user is managing (next year once the season is over), with its real carry-over.
+  const first = leagueYear(save);
   for (let y = 0; y < years; y++) {
-    const season = save.season + y;
-    const sheet = capSheet(save, t, season);
+    const season = first + y;
+    const sheet = y === 0 ? capSheetNow(save, t) : capSheet(save, t, season);
     out.push({
       season,
       cap: sheet.cap,
@@ -575,11 +595,14 @@ export interface CapTip {
 /** Plain-language cap advice for a team, best ideas first. */
 export function capDoctor(save: RebuildSave, t = save.team): CapTip[] {
   const tips: CapTip[] = [];
-  const sheet = capSheet(save, t);
-  const next = capSheet(save, t, save.season + 1);
+  // Money talk always names the year (phase.ts): in the wrap-up "this season" is over and the sheet is next year's.
+  const sheet = capSheetNow(save, t);
+  const yr = sheet.year;
+  const wrap = inWrapUp(save);
+  const next = capSheet(save, t, yr + 1);
   const roster = rosterOf(save, t);
   if (sheet.space < 0) tips.push({ kind: "over", title: `Over the cap by ${fmtMoney(-sheet.space)}`, detail: "You can't sign anyone or take on salary in a trade until you're back under. Restructures and cuts below free space now." });
-  else tips.push({ kind: "space", title: `${fmtMoney(sheet.space)} of space this season`, detail: `${fmtMoney(next.space)} next season with the deals you have now${next.space > 40_000 ? " — room to chase a big free agent." : next.space < 10_000 ? " — tight, so plan ahead." : "."}` });
+  else tips.push({ kind: "space", title: `${fmtMoney(sheet.space)} of space for ${yr}`, detail: `${fmtMoney(next.space)} in ${yr + 1} with the deals you have now${next.space > 40_000 ? " — room to chase a big free agent." : next.space < 10_000 ? " — tight, so plan ahead." : "."}` });
 
   const restructures = roster
     .map((p) => ({ p, plan: restructurePlan(p, save.season, 1 - weeksPaid(save) / REGULAR_WEEKS) }))
@@ -607,20 +630,20 @@ export function capDoctor(save: RebuildSave, t = save.team): CapTip[] {
     .filter((x) => x.pv.saved >= 2_000 && x.pv.saved > x.pv.now - x.pv.paid)
     .sort((a, b) => b.pv.saved - a.pv.saved)
     .slice(0, 3);
-  for (const { p, pv } of cuts) tips.push({ kind: "cut", id: p.id, saves: pv.saved, title: `Release ${p.n}?`, detail: `A ${p.ovr}-rated backup costing ${fmtMoney(capHit(p.k, save.season))}. Releasing him saves ${fmtMoney(pv.saved)} this season${pv.now - pv.paid + pv.next > 0 ? ` and leaves ${fmtMoney(pv.now - pv.paid + pv.next)} in dead money` : " with no dead money"}.` });
+  for (const { p, pv } of cuts) tips.push({ kind: "cut", id: p.id, saves: pv.saved, title: `Release ${p.n}?`, detail: `A ${p.ovr}-rated backup costing ${fmtMoney(capHit(p.k, save.season))}. Releasing him saves ${fmtMoney(pv.saved)} in ${save.season}${pv.now - pv.paid + pv.next > 0 ? ` and leaves ${fmtMoney(pv.now - pv.paid + pv.next)} in dead money` : " with no dead money"}.` });
 
   const overpaid = roster
     .filter((p) => p.st !== "ps" && p.k && yearsLeft(p.k, save.season) >= 2)
     .map((p) => ({ p, gap: capHit(p.k, save.season) - marketApy(p.p, p.ovr, p.age, p.exp, capScale(save.cap)) }))
     .filter((x) => x.gap > 8_000)
     .sort((a, b) => b.gap - a.gap)[0];
-  if (overpaid) tips.push({ kind: "cut", id: overpaid.p.id, title: `${overpaid.p.n} is paid well above his level`, detail: `${fmtMoney(capHit(overpaid.p.k, save.season))} this season, about ${fmtMoney(overpaid.gap)} more than a ${overpaid.p.ovr}-rated ${overpaid.p.p} gets on the market. Moving him in a trade or after the season frees the most room.` });
+  if (overpaid) tips.push({ kind: "cut", id: overpaid.p.id, title: `${overpaid.p.n} is paid well above his level`, detail: `${fmtMoney(capHit(overpaid.p.k, wrap ? yr : save.season))} in ${wrap ? yr : save.season}, about ${fmtMoney(overpaid.gap)} more than a ${overpaid.p.ovr}-rated ${overpaid.p.p} gets on the market. ${wrap ? "Trading him once the league year opens" : save.week <= 0 ? "Moving him in a trade now" : "Moving him in a trade or after the season"} frees the most room.` });
 
   const expiring = roster.filter((p) => p.k && lastSeason(p.k) === save.season && p.ovr >= 80 && p.st !== "ps").sort((a, b) => b.ovr - a.ovr);
-  if (expiring.length) tips.push({ kind: "expiring", title: `${expiring.length} key ${expiring.length === 1 ? "player's" : "players'"} deals end this season`, detail: `${expiring.slice(0, 5).map((p) => `${p.n} (${p.ovr})`).join(", ")}. Re-signing opens in the offseason; budget ${fmtMoney(expiring.reduce((s, p) => s + marketApy(p.p, p.ovr, p.age, p.exp, capScale(save.cap)), 0))} a year to keep them all.` });
+  if (expiring.length) tips.push({ kind: "expiring", title: wrap ? `${expiring.length} key ${expiring.length === 1 ? "player's deal" : "players' deals"} ended with the ${save.season} season` : `${expiring.length} key ${expiring.length === 1 ? "player's deal ends" : "players' deals end"} after ${save.season}`, detail: `${expiring.slice(0, 5).map((p) => `${p.n} (${p.ovr})`).join(", ")}. ${wrap ? "They aren't in the numbers above. The re-sign window opens when the league year starts" : save.week <= 0 ? `Extend them now or they reach the ${save.season + 1} re-sign window` : "Re-signing opens in the offseason"}; budget ${fmtMoney(expiring.reduce((s, p) => s + marketApy(p.p, p.ovr, p.age, p.exp, capScale(save.cap)), 0))} a year to keep them all.` });
 
-  const dead = deadMoney(save, t);
-  if (dead > 10_000) tips.push({ kind: "dead", title: `${fmtMoney(dead)} in dead money`, detail: "Money for players no longer on the team. It clears when the season ends unless a release was split over two years." });
+  const dead = deadMoney(save, t, yr);
+  if (dead > 10_000) tips.push({ kind: "dead", title: `${fmtMoney(dead)} in ${yr} dead money`, detail: `Money for players no longer on the team. It comes off the books after ${yr} unless a release was split over two years.` });
   return tips;
 }
 
