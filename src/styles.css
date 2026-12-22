@@ -3355,3 +3355,8 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 @keyframes nb-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .nb-pop { animation: nb-pop .28s cubic-bezier(.2, .9, .2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .nb-pop { animation: none; } }
+
+/* ---------------------------------------------------------------- Rebuild NBA · Gameday (playable basketball) */
+@keyframes nbp-pop { 0% { transform: translateY(8px) scale(.5); opacity: 0; } 18% { transform: translateY(0) scale(1.12); opacity: 1; } 30% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
+.nbp-pop { animation: nbp-pop 1.5s cubic-bezier(.2, .9, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .nbp-pop { animation: none; } }
