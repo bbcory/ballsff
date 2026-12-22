@@ -28,4 +28,13 @@ describe("gameFlow", () => {
     const two = [p(1, 1, "5:41", 7, 0), p(2, 2, "10:00", 14, 0)];
     expect(gameFlow("nfl", two, 3).runs).toMatchObject([{ team: "away", pts: 14, opp: 0 }]);
   });
+  it("starts from the first loaded play when older plays aren't loaded", () => {
+    const late = [p(100, 2, "3:49", 44, 30), p(101, 2, "3:20", 44, 32), p(102, 2, "3:00", 44, 35), p(103, 2, "2:40", 44, 37), p(104, 2, "2:10", 44, 40)];
+    const f = gameFlow("nba", late);
+    // The 44-30 they started from is not a run; the 10-0 after it is.
+    expect(f.runs).toMatchObject([{ team: "home", pts: 10, opp: 0 }]);
+    expect(f.points[0]).toMatchObject({ diff: 14 });
+    expect(gameFlow("nba", [...late, p(105, 2, "1:50", 44, 42)]).active).toMatchObject({ team: "home", pts: 12, opp: 0 });
+  });
 });
+

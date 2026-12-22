@@ -20,8 +20,12 @@ import type { Slot } from "@/lib/rebuild/play/design";
 import { haptic } from "@/lib/haptics";
 import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
+import { FIELD_W } from "@/lib/rebuild/play/design";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
-import type { TapThrow } from "./prefs";
+import { camPref, type TapThrow } from "./prefs";
+import type { drawOverlay3d } from "./overlay3d";
+import { isSideways, localDelta, localXY } from "./sideways";
+import type { CamWant, Stage } from "./stage3d";
 
 /** The parts of a pointer event the field uses. */
 type PEvent = { clientX: number; clientY: number; pointerId: number; currentTarget: Element };
@@ -83,6 +87,82 @@ function bumpCoach(kind: "pass" | "run") {
   }
 }
 
+/** The camera on a wide screen (the phone turned sideways): low and close behind your team, the way a console game frames it. */
+function camWide(s: PlaySim, onD: boolean, h: number): CamWant {
+  const b = s.ball;
+  const me = onD && s.userDef ? s.byId.get(s.userDef) : undefined;
+  const flip = onD;
+  let w: CamWant;
+  if (s.phase === "pre" || s.phase === "motion") w = { fx: FIELD_W / 2, fy: onD ? 5 : -5, back: 15, height: 10.5, ahead: 13, flip, lift: 0, speed: 5 };
+  else if (!onD) {
+    if (s.phase === "live") w = { fx: s.qb.x, fy: s.qb.y, back: 15.5, height: 11, ahead: 9, flip, lift: 0, speed: 4 };
+    else if (s.phase === "air") w = { fx: b.x, fy: b.y - 2, back: 14, height: 10, ahead: 9, flip, lift: 0, speed: 5 };
+    else if (s.phase === "ret" || s.result?.kind === "int") w = { fx: b.x, fy: b.y - 8, back: 14, height: 10, ahead: 9, flip, lift: 0, speed: 4 };
+    else if (s.phase === "run") w = { fx: b.x, fy: b.y, back: 11.5, height: 7.5, ahead: 7, flip, lift: 0, speed: 6 };
+    else w = { fx: b.x, fy: b.y, back: 9.5, height: 4.8, ahead: 1, flip, lift: 0, speed: 3 };
+  } else {
+    if (s.phase === "live") w = { fx: ((me?.x ?? b.x) + b.x) / 2, fy: Math.max((me?.y ?? 0) + 1, b.y + 6), back: 15.5, height: 11, ahead: 9, flip, lift: 0, speed: 4 };
+    else if (s.phase === "air") w = { fx: (b.x + (me?.x ?? b.x)) / 2, fy: Math.max(b.y + 3, (b.air?.y1 ?? b.y) + 3), back: 14, height: 10, ahead: 9, flip, lift: 0, speed: 5 };
+    else if (s.phase === "ret") w = { fx: b.x, fy: b.y, back: 11.5, height: 7.5, ahead: 7, flip, lift: 0, speed: 6 };
+    else if (s.phase === "run") w = { fx: b.x, fy: b.y + 4, back: 13, height: 9, ahead: 8, flip, lift: 0, speed: 6 };
+    else w = { fx: b.x, fy: b.y, back: 9.5, height: 4.8, ahead: 1, flip, lift: 0, speed: 3 };
+  }
+  const angle = camPref();
+  if (s.phase !== "done") {
+    if (angle === "zoom") [w.back, w.height] = [w.back * 0.78, w.height * 0.72];
+    else if (angle === "wide") [w.back, w.height] = [w.back * 1.35, w.height * 1.3];
+    else if (angle === "sky") [w.back, w.height, w.ahead] = [w.back * 0.7, w.height * 2.3, w.ahead * 0.35];
+  }
+  const camAbs = s.o.los + w.fy - (w.flip ? -1 : 1) * w.back;
+  if (camAbs < -24) w.fy += -24 - camAbs;
+  if (camAbs > 124) w.fy -= camAbs - 124;
+  void h;
+  return w;
+}
+
+/**
+ * Where the 3D camera wants to be for this moment of the down. Behind your own team, high and wide while the
+ * quarterback reads the field, then down and in close behind whoever has the ball.
+ */
+function camFor(s: PlaySim, onD: boolean, cover: number, h: number, wide: boolean): CamWant {
+  if (wide) return camWide(s, onD, h);
+  const b = s.ball;
+  const los = s.o.los;
+  const me = onD && s.userDef ? s.byId.get(s.userDef) : undefined;
+  let w: CamWant;
+  const side = !onD;
+  const flip = onD;
+  // High and close behind the play, looking well downfield: on a tall phone that keeps the whole width of the
+  // field in view at the line and puts whoever you control in the lower third, above your thumbs.
+  if (s.phase === "pre" || s.phase === "motion") w = { fx: FIELD_W / 2, fy: side ? -2 : 3, back: 18, height: 27, ahead: 30, flip, lift: cover * 0.36 - 30, speed: 5 };
+  else if (side) {
+    if (s.phase === "live") w = { fx: s.qb.x, fy: s.qb.y + 1, back: 17, height: 27, ahead: 30, flip, lift: 44, speed: 4 };
+    else if (s.phase === "air") w = { fx: b.x, fy: b.y - 2, back: 16, height: 21, ahead: 24, flip, lift: 0, speed: 5 };
+    else if (s.phase === "ret" || s.result?.kind === "int") w = { fx: b.x, fy: b.y - 9, back: 16, height: 20, ahead: 22, flip, lift: 0, speed: 4 };
+    else if (s.phase === "run") w = { fx: b.x, fy: b.y + 1, back: 13, height: 14, ahead: 17, flip, lift: 0, speed: 6 };
+    else w = { fx: b.x, fy: b.y, back: 12.5, height: 9, ahead: 1.5, flip, lift: -20, speed: 3 };
+  } else {
+    if (s.phase === "live") w = { fx: ((me?.x ?? b.x) + b.x) / 2, fy: Math.max((me?.y ?? 0) + 1, b.y + 5), back: 17, height: 26, ahead: 30, flip, lift: 44, speed: 4 };
+    else if (s.phase === "air") w = { fx: (b.x + (me?.x ?? b.x)) / 2, fy: Math.max(b.y + 3, (b.air?.y1 ?? b.y) + 3), back: 16, height: 21, ahead: 24, flip, lift: 0, speed: 5 };
+    else if (s.phase === "ret") w = { fx: b.x, fy: b.y - 1, back: 13, height: 14, ahead: 17, flip, lift: 0, speed: 6 };
+    else if (s.phase === "run") w = { fx: b.x, fy: b.y + 5, back: 15, height: 17, ahead: 19, flip, lift: 0, speed: 6 };
+    else w = { fx: b.x, fy: b.y, back: 12.5, height: 9, ahead: 1.5, flip, lift: -20, speed: 3 };
+  }
+  // Never back the camera into the stands behind either end zone.
+  const camAbs = los + w.fy - (w.flip ? -1 : 1) * w.back;
+  if (camAbs < -34) w.fy += -34 - camAbs;
+  if (camAbs > 134) w.fy -= camAbs - 134;
+  // The camera angle from Controls.
+  const angle = camPref();
+  if (s.phase !== "done") {
+    if (angle === "zoom") [w.back, w.height, w.ahead] = [w.back * 0.82, w.height * 0.7, w.ahead * 0.9];
+    else if (angle === "wide") [w.back, w.height] = [w.back * 1.3, w.height * 1.18];
+    else if (angle === "sky") [w.back, w.height, w.ahead] = [w.back * 0.45, w.height * 1.35, w.ahead * 0.3];
+  }
+  w.lift = Math.max(-40, Math.min(w.lift, h * 0.3));
+  return w;
+}
+
 export function PlayField({
   sim,
   kit,
@@ -138,6 +218,11 @@ export function PlayField({
   const wrap = useRef<HTMLDivElement | null>(null);
   const deck = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  /** The 3D field (stage3d.ts), loaded on demand. Until it's ready, or on a phone that can't draw it, the flat field is used. */
+  const glCanvas = useRef<HTMLCanvasElement | null>(null);
+  const stage = useRef<Stage | null>(null);
+  const over = useRef<typeof drawOverlay3d | null>(null);
+  const use3d = true;
   const view = useRef<View>({ w: 390, h: 600, s: 9, camY: 0, anchor: 0.7 });
   const simRef = useRef<PlaySim | null>(sim);
   const touch = useRef<Touch | null>(null);
@@ -157,6 +242,7 @@ export function PlayField({
     return () => q.removeEventListener?.("change", set);
   }, []);
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
+  const camSim = useRef<PlaySim | null>(null);
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
   const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked });
   cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked };
@@ -211,23 +297,49 @@ export function PlayField({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sim]);
 
+  // The 3D field: three.js comes down only when it's wanted, and a phone that can't draw it keeps the flat field.
+  const sizeRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!use3d) return;
+    let dead = false;
+    let made: Stage | null = null;
+    void Promise.all([import("./stage3d"), import("./overlay3d")])
+      .then(([m, o]) => {
+        if (dead || !glCanvas.current || !m.canStage()) return;
+        made = new m.Stage(glCanvas.current);
+        stage.current = made;
+        over.current = o.drawOverlay3d;
+        sizeRef.current();
+      })
+      .catch(() => {
+        stage.current = null;
+      });
+    return () => {
+      dead = true;
+      stage.current = null;
+      made?.dispose();
+    };
+  }, [use3d]);
+
   // Size the canvas to its box.
   useEffect(() => {
     const box = wrap.current;
     const cv = canvas.current;
     if (!box || !cv) return;
     const fit = () => {
-      const r = box.getBoundingClientRect();
+      // Layout size, not the box on the real screen: the game may be drawn turned sideways.
       const dpr = Math.min(3, window.devicePixelRatio || 1);
-      const w = Math.max(200, Math.round(r.width));
-      const h = Math.max(200, Math.round(r.height));
+      const w = Math.max(200, Math.round(box.clientWidth));
+      const h = Math.max(200, Math.round(box.clientHeight));
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       cv.style.width = `${w}px`;
       cv.style.height = `${h}px`;
       fitView(view.current, w, h);
       cv.getContext("2d")?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      stage.current?.resize(w, h, Math.min(2, dpr));
     };
+    sizeRef.current = fit;
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(box);
@@ -322,6 +434,7 @@ export function PlayField({
         bits.current.on(e, s, kit);
         react(e, s, onD, cb.current.buzz);
       }
+      stage.current?.events(s, frameEvents);
       bits.current.step(dt, s);
       cb.current.onFrame?.(s, frameEvents);
       if (onD) {
@@ -362,7 +475,8 @@ export function PlayField({
       v.camY += gap * Math.min(1, dt * (3.5 + Math.min(4, Math.abs(gap) * 0.25)));
       const t = touch.current;
       const aim = t?.kind === "aim" && s.phase === "live" ? aimOf(s, t) : null;
-      drawFrame(c, v, s, kit, {
+      const o3 = stage.current;
+      const overlay = {
         clock: fx.current.clock,
         // Phones set to reduce motion get a still camera: no shake, no punch-in, no flash of color.
         shake: calm.current ? 0 : fx.current.shake,
@@ -372,18 +486,33 @@ export function PlayField({
         fx: bits.current,
         side: cb.current.side,
         flip: onD,
-        aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: bullet.current ? "bullet" : "lob", settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] } : undefined,
-      });
+        aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: bullet.current ? ("bullet" as const) : ("lob" as const), settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] as [number, number, number, number] } : undefined,
+      };
+      if (o3 && over.current) {
+        // 3D: the camera sits behind your team and follows the play; words and thin lines go on the canvas above.
+        const want = camFor(s, onD, cover, v.h, v.w > v.h);
+        o3.aim(want, dt, camSim.current !== s);
+        camSim.current = s;
+        o3.frame(s, kit, overlay, dt);
+        over.current(c, o3, v.w, v.h, s, kit, overlay);
+      } else drawFrame(c, v, s, kit, overlay);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, [kit, toGo]);
 
   // ---- the field
+  /** The spot on the grass under a touch (yards). */
+  const worldAt = (px: number, py: number): [number, number] => {
+    const st = stage.current;
+    if (!st) return toWorld(view.current, px, py);
+    // `at` turns a defender's touches around for the flat field; the 3D camera is really on that side, so turn them back.
+    return cb.current.side === "d" ? st.unproject(view.current.w - px, view.current.h - py) : st.unproject(px, py);
+  };
   const at = (e: PEvent): [number, number] => {
-    const r = e.currentTarget.getBoundingClientRect();
+    const [lx, ly, w, h] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
     // On defense the field is drawn turned around, so a touch is turned around too.
-    return cb.current.side === "d" ? [r.width - (e.clientX - r.left), r.height - (e.clientY - r.top)] : [e.clientX - r.left, e.clientY - r.top];
+    return cb.current.side === "d" ? [w - lx, h - ly] : [lx, ly];
   };
   const onDown = (e: PEvent) => {
     if (cb.current.locked) return;
@@ -393,9 +522,9 @@ export function PlayField({
     const [px, py] = at(e);
     if (cb.current.side === "d" && s.phase !== "pre" && !s.result) {
       // During the play the whole right half of the field is the action button, and a quick tap on the left half switches.
-      const r = e.currentTarget.getBoundingClientRect();
-      if (e.clientX - r.left > r.width * 0.5) {
-        const a = { id: e.pointerId, at: performance.now(), x: e.clientX, y: e.clientY, fired: false };
+      const [lx, ly, lw] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+      if (lx > lw * 0.5) {
+        const a = { id: e.pointerId, at: performance.now(), x: lx, y: ly, fired: false };
         act.current = a;
         // Getting off a block or making the tackle can't wait for the finger to lift. With the ball in the air the
         // lift decides it: a tap swats, a swipe up goes for the interception.
@@ -416,7 +545,7 @@ export function PlayField({
     if (s.phase === "pre") {
       // A tap on one of your backs or receivers picks him for a hot route; anywhere else snaps it.
       if (cb.current.onPick) {
-        const [wx, wy] = toWorld(view.current, px, py);
+        const [wx, wy] = worldAt(px, py);
         const near = s.skill.find((r) => Math.hypot(r.x - wx, r.y - wy) < 2.4);
         if (near) return cb.current.onPick(near.role as Slot, near.p.n);
       }
@@ -468,8 +597,9 @@ export function PlayField({
     if (s && a && a.id === e.pointerId) {
       act.current = null;
       if (!a.fired && !s.result && s.phase !== "pre" && s.phase !== "ret") {
-        const up = a.y - e.clientY;
-        if (s.defAction === "swat") s.playBall(up > 34 && up > Math.abs(e.clientX - a.x) ? 1 : 0);
+        const [lx, ly] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+        const up = a.y - ly;
+        if (s.defAction === "swat") s.playBall(up > 34 && up > Math.abs(lx - a.x) ? 1 : 0);
         else if (s.defAction === "shed") s.shed();
         else s.lunge();
       }
@@ -489,7 +619,7 @@ export function PlayField({
       else if (!t.running && cb.current.tap !== "off" && now - t.at < 300 && Math.hypot(px - t.x, py - t.y) < 10) {
         // Tap to throw (a setting): a clean, quick tap right on a receiver. With "screens" only a man at or behind
         // the line counts, which is where a pull is clumsiest.
-        const [wx, wy] = toWorld(view.current, t.x, t.y);
+        const [wx, wy] = worldAt(t.x, t.y);
         let best: string | null = null;
         let bd = 2.8;
         let depth = 0;
@@ -505,7 +635,7 @@ export function PlayField({
       // A quick tap on the left half during the play: take the defender nearest the ball.
       if (s.phase !== "pre" && !s.result && now - t.at < 220 && Math.hypot(px - t.x, py - t.y) <= 12) s.switchDef();
       if (s.phase === "pre" && Math.hypot(px - t.x, py - t.y) <= 12) {
-        const [wx, wy] = toWorld(view.current, px, py);
+        const [wx, wy] = worldAt(px, py);
         const near = s.ents.filter((x) => x.side === "d").sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
         if (near && Math.hypot(near.x - wx, near.y - wy) <= 2.6) s.control(near.id);
       }
@@ -534,8 +664,9 @@ export function PlayField({
   const padMove = (e: PEvent) => {
     const s = simRef.current;
     const r = e.currentTarget.getBoundingClientRect();
-    let dx = (e.clientX - (r.left + r.width / 2)) / (r.width * 0.36);
-    let dy = (e.clientY - (r.top + r.height / 2)) / (r.height * 0.36);
+    let [dx, dy] = localDelta(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+    dx /= r.width * 0.36;
+    dy /= r.height * 0.36;
     const m = Math.hypot(dx, dy);
     if (m > 1) [dx, dy] = [dx / m, dy / m];
     setStick([dx, dy]);
@@ -557,6 +688,8 @@ export function PlayField({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  // Turned sideways (or on a wide screen) the panels dock to the right so the field stays in view.
+  const wideScreen = isSideways() || (typeof window !== "undefined" && window.innerWidth > window.innerHeight);
   const glass = "border border-white/15 bg-background/55 backdrop-blur-md";
   const pad = (
     <div
@@ -579,14 +712,15 @@ export function PlayField({
 
   return (
     <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden" onPointerDownCapture={unlockGameSound}>
-      <canvas ref={canvas} className="block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
+      {use3d && <canvas ref={glCanvas} className="absolute inset-0 block h-full w-full" />}
+      <canvas ref={canvas} className="relative block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
       {/* Heads-up display: everything below floats on the field and lets touches through wherever there's no button. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col" style={{ paddingLeft: "var(--side-l, 0px)", paddingRight: "var(--side-r, 0px)" }}>
         {bug}
         {top}
       </div>
       {coach && !locked && (phase === "live" || phase === "run") && (
-        <div className="pointer-events-none absolute inset-x-0 top-[44%] z-10 flex justify-center px-6">
+        <div className="pointer-events-none absolute inset-x-0 top-[88px] z-10 flex justify-center px-6">
           <span className="animate-in fade-in zoom-in-95 rounded-2xl bg-background/85 px-4 py-2 text-center text-sm font-semibold leading-snug shadow-lg duration-200">
             {coach === "pass" ? (
               <>
@@ -603,7 +737,7 @@ export function PlayField({
         </div>
       )}
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
-      <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none" }}>
+      <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
         {side === "d" && phase === "live" ? (
           <div className="flex items-end justify-between">
             {pad}
@@ -670,7 +804,7 @@ export function PlayField({
             </div>
           </div>
         ) : (
-          <div className="pointer-events-auto">{panel}</div>
+          <div className={`pointer-events-auto ${wideScreen ? "ml-auto w-[min(440px,54%)]" : ""}`}>{panel}</div>
         )}
       </div>
     </div>

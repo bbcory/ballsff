@@ -27,6 +27,23 @@ describe("my day", () => {
     expect(out[1]!.followed).toBe(true);
     expect(out[1]!.mine).toBe("");
   });
+  it("adds games with your fantasy players, matching any spelling of the team", () => {
+    const out = myDayGames({
+      today: "2026-12-21",
+      favorites: {},
+      followed: new Set(),
+      players: { nfl: { WAS: ["T. McLaurin"], CIN: ["J. Chase", "T. Higgins"] }, nhl: { UTAH: ["C. Keller"] } },
+      games: [
+        g("w", "nfl", "2026-12-21", "pre", "WSH", "NYG"),
+        g("c", "nfl", "2026-12-21", "in", "IND", "CIN"),
+        g("u", "nhl", "2026-12-21", "pre", "UTA", "VAN"),
+        g("x", "nfl", "2026-12-21", "pre", "KC", "LV"),
+      ],
+    });
+    expect(out.map((x) => x.externalId)).toEqual(["c", "w", "u"]);
+    expect(out[0]!.players).toEqual(["J. Chase", "T. Higgins"]);
+    expect(out[2]!.players).toEqual(["C. Keller"]);
+  });
   it("greets by hour", () => {
     expect(greeting(3)).toBe("Late night");
     expect(greeting(9)).toBe("Good morning");

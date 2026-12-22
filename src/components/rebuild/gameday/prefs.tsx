@@ -7,6 +7,24 @@ import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { ABILITY, type Ability } from "@/lib/rebuild/play/stars";
 
 /** Tap a receiver to throw to him: never, only when he's at or behind the line (screens, swings, flats), or always. */
+/** Camera angle, like the camera menu in a console football game. */
+export type CamAngle = "standard" | "zoom" | "wide" | "sky";
+export const CAM_OPTIONS: { v: CamAngle; label: string; note: string }[] = [
+  { v: "standard", label: "Standard", note: "Behind your team with the whole width of the field in view." },
+  { v: "zoom", label: "Zoom", note: "Closer and lower. Bigger players; the widest receivers can slip off the edge." },
+  { v: "wide", label: "Wide", note: "Farther back. See more of the field, smaller players." },
+  { v: "sky", label: "Sky", note: "Almost straight down, like coach's film." },
+];
+/** Read straight from storage, so the field knows the angle without waiting on React. */
+export function camPref(): CamAngle {
+  try {
+    const v = JSON.parse(localStorage.getItem("bb-jumpin-prefs") ?? "{}") as { cam?: unknown };
+    return CAM_OPTIONS.some((o) => o.v === v.cam) ? (v.cam as CamAngle) : "standard";
+  } catch {
+    return "standard";
+  }
+}
+
 export type TapThrow = "off" | "screens" | "on";
 export interface JumpPrefs {
   tap: TapThrow;
@@ -24,6 +42,8 @@ export interface JumpPrefs {
   guide: boolean;
   /** Which side you play in a franchise game: both (offense and the key defensive downs), offense only, or defense only. The computer runs the rest. */
   sides: Sides;
+  /** Camera angle on the 3D field. */
+  cam?: CamAngle | undefined;
 }
 export type Sides = "both" | "offense" | "defense";
 export const SIDES: { v: Sides; label: string; note: string }[] = [
@@ -111,6 +131,15 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
           Done
         </button>
       </div>
+      <div className="mt-2 text-xs font-semibold text-muted-foreground">Camera</div>
+      <div className="mt-1 grid grid-cols-4 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
+        {CAM_OPTIONS.map((o) => (
+          <button key={o.v} type="button" onClick={() => update({ cam: o.v })} className={`h-9 rounded-lg text-sm font-semibold ${(prefs.cam ?? "standard") === o.v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{CAM_OPTIONS.find((o) => o.v === (prefs.cam ?? "standard"))?.note}</p>
       <div className="mt-2 text-xs font-semibold text-muted-foreground">Tap to throw</div>
       <div className="mt-1 grid grid-cols-3 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
         {TAP_OPTIONS.map((o) => (

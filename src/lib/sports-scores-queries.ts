@@ -9,6 +9,7 @@ import {
   getGameBoxScore,
   getLiveSituation,
   getLiveCounts,
+  getGameScoreSeries,
 } from "./sports-scores.functions";
 import type { SportKey } from "./sports-config";
 
@@ -191,3 +192,14 @@ export const liveSituationQuery = (sport: SportKey, gameId: string, status: "pre
       sameGame<Awaited<ReturnType<typeof getLiveSituation>>>(3)(prev, prevQuery, key),
   });
 };
+
+/** Every play's score for one game, for the Game tab's flow. Refreshed every 30 s while live. */
+export const gameScoreSeriesQuery = (sport: SportKey, gameId: string, live: boolean, competition = "") =>
+  queryOptions({
+    queryKey: ["score-series", sport, competition, gameId],
+    queryFn: () => getGameScoreSeries({ data: { sport, competition, gameId } }),
+    staleTime: live ? 15_000 : 10 * 60_000,
+    refetchInterval: live ? 30_000 : false,
+    refetchIntervalInBackground: false,
+  });
+

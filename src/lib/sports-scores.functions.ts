@@ -170,6 +170,14 @@ export const pingScoreGame = createServerFn({ method: "POST" })
   });
 
 
+/** Every play's score for one game (the Game tab's flow). Read-only, from storage. */
+export const getGameScoreSeries = createServerFn({ method: "GET" })
+  .inputValidator((input: { sport?: string; competition?: string; gameId: string }) => ({ ...clean(input), gameId: String(input.gameId).slice(0, 40) }))
+  .handler(async ({ data }) => {
+    const { listScoreSeries } = await import("@/lib/sports-scores.server");
+    return { plays: await listScoreSeries(data.sport, data.gameId, data.competition) };
+  });
+
 export const getScoreGame = createServerFn({ method: "GET" })
   .inputValidator((input: { sport?: string; competition?: string; gameId: string; force?: boolean; afterSequence?: number }) => ({
     ...clean(input),

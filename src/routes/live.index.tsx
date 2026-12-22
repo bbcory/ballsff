@@ -52,6 +52,7 @@ import { IfPredict } from "@/components/predict/predict-gate";
 import { dayMomentsQuery } from "@/lib/sports-moments-queries";
 import { MomentRail } from "@/components/live/sport-moment";
 import { TopPlaysRail } from "@/components/live/career-moments";
+import { MyGamesStrip } from "@/components/live/my-games-strip";
 import { SportGlyph } from "@/components/live/sport-glyph";
 import { EventBoard, EventCompetitionPicker, EventStandingsView } from "@/components/live/event-sports";
 import { eventBoardQuery } from "@/lib/event-sports.functions";
@@ -374,6 +375,9 @@ function ScoreboardPage() {
       {isEventSport(sport) && (
         <EventCompetitionPicker sport={sport as "nascar"} value={activeCompetition} onChange={(c) => go({ competition: c, resetDate: true })} />
       )}
+
+      {/* Every sport: today's games with your fantasy players or favorite teams */}
+      {tab === "scores" ? <MyGamesStrip /> : null}
 
       {/* Scores / Standings, then the deeper league pages */}
       <div className={premium ? "mb-3 flex items-center gap-2 rounded-2xl border border-border bg-surface-2/50 p-1" : "mb-2 flex items-center gap-2 border-y border-border bg-surface-2/40 px-1 py-1"}>

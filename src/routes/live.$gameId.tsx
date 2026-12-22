@@ -813,10 +813,10 @@ function GameCenterPage() {
               ) : tab === "game" ? (
                 <div className="space-y-4">
                   <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view="game" part="linescore" />
-                  {!ufc ? <GameFlowSections sport={sport} plays={plays} away={game.away} home={game.home} broadcast={game.broadcast ?? ""} slot="top" /> : null}
+                  {!ufc ? <GameFlowSections sport={sport} plays={plays} away={game.away} home={game.home} broadcast={game.broadcast ?? ""} slot="top" gameId={gameId} competition={activeCompetition} live={live} /> : null}
                   <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view="game" part="stats" />
                   {sport === "soccer" ? <SoccerShotMap plays={allPlays} home={game.home} away={game.away} /> : null}
-                  {!ufc ? <GameFlowSections sport={sport} plays={plays} away={game.away} home={game.home} slot="bottom" /> : null}
+                  {!ufc ? <GameFlowSections sport={sport} plays={plays} away={game.away} home={game.home} slot="bottom" gameId={gameId} competition={activeCompetition} live={live} /> : null}
                   {!ufc ? <GameLeaders leaders={game.leaders ?? []} awayCode={game.away.code} homeCode={game.home.code} live={live} awayColor={game.away.color} homeColor={game.home.color} /> : null}
                   {hasBBScore(sport) ? (
                     <section>

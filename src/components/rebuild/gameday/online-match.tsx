@@ -11,6 +11,7 @@
  *   result – a couple of seconds, then the next call.
  * Nothing here reads or writes a Rebuild save.
  */
+import { GameScreen } from "./sideways";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { makeRng } from "@/lib/games/rng";
@@ -406,7 +407,7 @@ export function OnlineMatch({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+    <GameScreen className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       {kicking && stage === "call" && !locked && (
         <KickMeter kind={fourth === "fg" ? "fg" : "punt"} dist={fg.dist} kpw={MATCH_KICKER.kpw} kac={MATCH_KICKER.kac} seconds={Math.max(4, Math.min(12, left))} onCancel={() => setKicking(false)} onDone={(k) => lockIn(k)} />
       )}
@@ -516,7 +517,7 @@ export function OnlineMatch({
           )
         }
       />
-    </div>
+    </GameScreen>
   );
 }
 

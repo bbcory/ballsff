@@ -1,5 +1,7 @@
 import { isHoops } from "@/lib/sports-config";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { gameScoreSeriesQuery } from "@/lib/sports-scores-queries";
 import { Flame } from "lucide-react";
 
 import { gameFlow, periodCount, totalSeconds } from "@/lib/game-flow";
@@ -30,6 +32,9 @@ export function GameFlowSections({
   home,
   broadcast,
   slot,
+  gameId,
+  competition = "",
+  live = false,
 }: {
   sport: SportKey;
   plays: LivePlay[];
@@ -38,8 +43,20 @@ export function GameFlowSections({
   broadcast?: string;
   /** "top" renders differential/leads/broadcast; "bottom" renders run/shots/runs. */
   slot: "top" | "bottom";
+  /** With a game id the flow reads every play's score, not just the plays the feed has loaded. */
+  gameId?: string;
+  competition?: string;
+  live?: boolean;
 }) {
-  const flow = useMemo(() => gameFlow(sport, plays, isHoops(sport) ? 8 : 3), [sport, plays]);
+  const series = useQuery({ ...gameScoreSeriesQuery(sport, gameId ?? "", live, competition), enabled: Boolean(gameId) });
+  const flowPlays = useMemo(() => {
+    const all = series.data?.plays;
+    if (!all?.length) return plays;
+    // The full list plus anything newer the feed already has.
+    const newest = all[all.length - 1]!.sequence;
+    return [...all, ...plays.filter((p) => p.sequence > newest)];
+  }, [series.data, plays]);
+  const flow = useMemo(() => gameFlow(sport, flowPlays, isHoops(sport) ? 8 : 3), [sport, flowPlays]);
   const scored = flow.points.length > 1;
 
   if (slot === "top") {

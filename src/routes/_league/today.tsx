@@ -11,7 +11,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { myLeaguesQuery, myMatchupQuery } from "@/lib/engine-queries";
 import { getPointsHub } from "@/lib/points.functions";
 import { myDayQuery } from "@/lib/my-day.functions";
-import { greeting, type MyDayGroup } from "@/lib/my-day";
+import { greeting, playersNote, type MyDayGroup } from "@/lib/my-day";
 import { winChance } from "@/lib/win-probability";
 import { SPORT_LONG_NAMES, type SportKey } from "@/lib/sports-config";
 import { PageHeader } from "@/components/league/page-header";
@@ -138,14 +138,14 @@ function MyDay({ name }: { name: string }) {
       {/* Your teams and followed games */}
       <section className="mb-4">
         <div className="mb-1.5 flex items-center justify-between px-1">
-          <h2 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground"><Star className="h-3.5 w-3.5" />Your teams</h2>
+          <h2 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground"><Star className="h-3.5 w-3.5" />My games</h2>
           <Link to="/profile-sports" className="text-[10px] font-semibold uppercase text-primary">Edit teams</Link>
         </div>
         {day.isLoading && !day.data ? (
           <LoadingLine className="panel p-4 text-center text-sm text-muted-foreground">Loading your games…</LoadingLine>
         ) : groups.length === 0 ? (
           <div className="panel p-4 text-center text-sm text-muted-foreground">
-            {day.data?.hasFavorites ? "None of your teams play today or tomorrow." : "Pick your favorite teams and their games show up here."}
+            {day.data?.hasFavorites || day.data?.hasPlayers ? "None of your teams or fantasy players play today or tomorrow." : "Pick your favorite teams and their games show up here. Games with your fantasy players show up too."}
             <Link to="/live" search={{ sport: "nfl" } as never} className="mt-2 block text-[12px] font-semibold text-primary">Open Scores</Link>
           </div>
         ) : (
@@ -158,7 +158,7 @@ function MyDay({ name }: { name: string }) {
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {games.map((g) => (
-                    <ScoreBox key={`${g.sport}:${g.externalId}`} game={g} date={g.gameDate} competition={g.competition} favorite={Boolean(g.mine)} favoriteCodes={g.mine ? [g.mine] : []} leagueLabel={SPORT_LONG_NAMES[g.sport as SportKey] ?? ""} />
+                    <ScoreBox key={`${g.sport}:${g.externalId}`} game={g} date={g.gameDate} competition={g.competition} favorite={Boolean(g.mine)} favoriteCodes={g.mine ? [g.mine] : []} leagueLabel={SPORT_LONG_NAMES[g.sport as SportKey] ?? ""} note={playersNote(g.players)} />
                   ))}
                 </div>
               </div>

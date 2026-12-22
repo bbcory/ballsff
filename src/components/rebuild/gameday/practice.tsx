@@ -4,6 +4,7 @@
  * real game uses (play-field.tsx has the controls). Nothing here touches the
  * save.
  */
+import { GameScreen, isSideways } from "./sideways";
 import { ResultBanner } from "./banner";
 import { useEffect, useMemo, useState } from "react";
 import { RotateCcw } from "lucide-react";
@@ -97,7 +98,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   /** Who you play on defense: starts as your saved choice, and what you pick here carries from down to down. */
   const [dRole, setDRole] = useState(prefs.defRole);
   const [settings, setSettings] = useState(false);
-  const compact = typeof window !== "undefined" && window.innerHeight < 740;
+  const compact = isSideways() || (typeof window !== "undefined" && window.innerHeight < 740);
 
   // A fresh down whenever the play, the defense, the spot or the rep changes.
   const { sim, shown } = useMemo(() => {
@@ -142,7 +143,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
 
   const r = result?.r;
   return (
-    <div className="fixed inset-0 z-50 flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+    <GameScreen className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       <PlayField
         sim={sim}
         kit={onD ? kitD : kit}
@@ -232,6 +233,6 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
           )
         }
       />
-    </div>
+    </GameScreen>
   );
 }
