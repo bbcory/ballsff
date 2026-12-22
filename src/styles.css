@@ -3285,3 +3285,7 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .rb-pop { animation: rb-pop .32s cubic-bezier(.2, .9, .3, 1) both; }
 @media (prefers-reduced-motion: reduce) { .rb-moment-in { animation: rb-moment-still 1.7s both; } .rb-pop { animation: none; } }
 @keyframes rb-moment-still { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+/* The lineup's field: mowed bands from the success token, and the line of scrimmage in team color. */
+.rb-field { position: relative; border: 1px solid var(--border);
+  background: repeating-linear-gradient(0deg, color-mix(in oklch, var(--success) 9%, var(--background)) 0 3.4rem, color-mix(in oklch, var(--success) 5%, var(--background)) 3.4rem 6.8rem); }
+.rb-scrimmage { display: block; height: 3px; margin: 0 -.375rem .75rem; background: var(--tm-ink); box-shadow: 0 3px 0 -1px var(--tm2); opacity: .9; }

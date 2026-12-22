@@ -46,7 +46,7 @@ import { POSITIONS } from "@/lib/rebuild/positions";
 import { guessOvr, potRangeText } from "@/lib/rebuild/prospects";
 import { rosterOf, STAGE_LABEL, STAGES, type RebuildSave, type Stage } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
-import { act } from "./office-tab";
+import { act } from "./act";
 import { lastName, Ovr, Panel, TeamMark } from "./kit";
 import { Cta } from "./ui";
 

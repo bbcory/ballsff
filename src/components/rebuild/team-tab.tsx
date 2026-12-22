@@ -1,26 +1,34 @@
 /**
- * Rebuild — Team tab: the lineup laid out in formation, the full depth chart
- * and the roster table. Every change goes through the save's depth chart.
+ * Rebuild — Team: the lineup drawn on a field with each position room ranked against the league,
+ * the depth chart, and the full roster. Every change goes through the save's depth chart.
+ * Dec 2026 redesign: room ranks and needs come from lib/rebuild/insight.ts, money from the league year.
  */
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, RotateCcw, X } from "lucide-react";
+import { ArrowDown, ArrowUp, RotateCcw } from "lucide-react";
 import { capHit, fmtMoney, lastSeason } from "@/lib/rebuild/contracts";
 import { autoDepth, FALLBACK, isActive, lineupFrom, lineupWarnings, moveInDepth, outOfPosition, placeInDepth } from "@/lib/rebuild/depth";
-import { DEFENSE, DEV_LABEL, OFFENSE, POS_LABEL, POSITIONS, STARTERS, potGrade } from "@/lib/rebuild/positions";
-import { depthOf, rosterOf, teamOverall, type RebuildSave } from "@/lib/rebuild/season";
+import { leagueRanks } from "@/lib/rebuild/hq";
+import { leagueRooms, NEED_LABEL, ordinal, trendOf, type Room } from "@/lib/rebuild/insight";
+import { injuryLabel } from "@/lib/rebuild/office";
+import { phaseOf } from "@/lib/rebuild/phase";
+import { DEFENSE, OFFENSE, POS_LABEL, POSITIONS, STARTERS, potGrade } from "@/lib/rebuild/positions";
+import { depthOf, rosterOf, type RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
-import { Chips, Face, Ovr, Panel, Segmented, lastName } from "./kit";
+import { Chips, Face, Ovr, Segmented, Sheet, lastName } from "./kit";
 import { StaffView } from "./staff-tab";
 import { GamePlanView } from "./gameplan-tab";
+import { Delta, Flag, Ghost, Plate, PlayerRow, SecLink, Section, StatStrip, Tabs } from "./ui";
 
 export type TeamView = "lineup" | "depth" | "roster" | "plan" | "staff";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
 
 export function TeamTab({ save, view, setView, update, openPlayer }: { save: RebuildSave; view: TeamView; setView: (v: TeamView) => void; update: Update; openPlayer: (id: string) => void }) {
+  // The depth chart opens on the position someone tapped in the lineup.
+  const [depthPos, setDepthPos] = useState<Pos>("QB");
   return (
-    <div className="space-y-3">
-      <Chips
+    <div>
+      <Tabs
         value={view}
         onChange={setView}
         options={[
@@ -31,11 +39,23 @@ export function TeamTab({ save, view, setView, update, openPlayer }: { save: Reb
           { v: "staff", label: "Staff" },
         ]}
       />
-      {view === "lineup" && <LineupView save={save} update={update} openPlayer={openPlayer} />}
-      {view === "depth" && <DepthView save={save} update={update} openPlayer={openPlayer} />}
-      {view === "roster" && <RosterView save={save} openPlayer={openPlayer} />}
-      {view === "plan" && <GamePlanView save={save} update={update} openPlayer={openPlayer} />}
-      {view === "staff" && <StaffView save={save} update={update} openPlayer={openPlayer} />}
+      <div className="pt-3">
+        {view === "lineup" && (
+          <LineupView
+            save={save}
+            update={update}
+            openPlayer={openPlayer}
+            openRoom={(pos) => {
+              setDepthPos(pos);
+              setView("depth");
+            }}
+          />
+        )}
+        {view === "depth" && <DepthView save={save} update={update} openPlayer={openPlayer} pos={depthPos} setPos={setDepthPos} />}
+        {view === "roster" && <RosterView save={save} openPlayer={openPlayer} />}
+        {view === "plan" && <GamePlanView save={save} update={update} openPlayer={openPlayer} />}
+        {view === "staff" && <StaffView save={save} update={update} openPlayer={openPlayer} />}
+      </div>
     </div>
   );
 }
@@ -97,7 +117,7 @@ const FORMATION: Record<Unit, Slot[][]> = {
   ],
 };
 
-function LineupView({ save, update, openPlayer }: { save: RebuildSave; update: Update; openPlayer: (id: string) => void }) {
+function LineupView({ save, update, openPlayer, openRoom }: { save: RebuildSave; update: Update; openPlayer: (id: string) => void; openRoom: (pos: Pos) => void }) {
   const [unit, setUnit] = useState<Unit>("off");
   const [swap, setSwap] = useState<Slot | null>(null);
   const me = save.team;
@@ -105,50 +125,69 @@ function LineupView({ save, update, openPlayer }: { save: RebuildSave; update: U
   const roster = rosterOf(save, me);
   const depth = depthOf(save, me);
   const lineup = lineupFrom(depth, roster);
-  const o = teamOverall(save, me);
-  const byId = new Map(roster.map((p) => [p.id, p]));
+  const ranks = useMemo(() => leagueRanks(save)[me], [save, me]);
+  const rooms = useMemo(() => leagueRooms(save)[me], [save, me]);
+  const warnings = lineupWarnings(depth, roster);
   // The player lineupFrom actually starts in a slot: walk the position's starters in order.
   const starterAt = (s: Slot): Player | undefined => {
     const list: Player[] =
       s.pos === "QB" ? [lineup.QB] : s.pos === "K" ? [lineup.K] : s.pos === "P" ? [lineup.P] : (lineup[s.pos as Exclude<Pos, "QB" | "K" | "P">] as Player[]);
     return list[s.i];
   };
+  const unitPos = unit === "off" ? OFFENSE : unit === "def" ? DEFENSE : [];
   return (
     <>
-      <div className="flex items-center gap-2">
-        <Segmented
-          className="flex-1"
-          value={unit}
-          onChange={setUnit}
-          options={[
-            { v: "off", label: `Offense ${o.off}` },
-            { v: "def", label: `Defense ${o.def}` },
-            { v: "st", label: "Special" },
-          ]}
-        />
-      </div>
-      <div className="rounded-2xl border border-border bg-surface p-3">
+      <Segmented
+        value={unit}
+        onChange={setUnit}
+        options={[
+          { v: "off", label: `Offense ${ranks?.off ?? ""} · ${ordinal(ranks?.offRank ?? 0)}` },
+          { v: "def", label: `Defense ${ranks?.def ?? ""} · ${ordinal(ranks?.defRank ?? 0)}` },
+          { v: "st", label: "Special" },
+        ]}
+      />
+      {/* The field: the line of scrimmage is the team-color line; the offense faces up, the defense faces down. */}
+      <div className="rb-field mt-3 px-1.5 py-3">
+        {unit === "def" && <div className="mb-1 text-center text-[10px] font-semibold text-muted-foreground">Deep</div>}
+        {unit === "off" && <i className="rb-scrimmage" aria-hidden />}
         <div className="space-y-3">
           {FORMATION[unit].map((row, r) => (
-            <div key={r} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
+            <div key={r} className="grid gap-1" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
               {row.map((s) => {
                 const p = starterAt(s);
                 const rating = p ? (lineup.rating.get(p.id) ?? p.ovr) : 0;
+                const hurt = !!(p?.inj && p.inj.w > 0);
                 return (
-                  <button key={`${s.pos}${s.i}`} type="button" onClick={() => setSwap(s)} className="flex min-w-0 flex-col items-center gap-1 rounded-xl bg-surface-2 px-1 py-2 active:opacity-80">
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{s.label}</span>
-                    {p ? <Face p={p} team={team} size={38} /> : <span className="h-[38px] w-[38px] rounded-xl bg-muted" />}
-                    <span className="w-full truncate text-center text-[11px] font-semibold leading-tight">{p ? lastName(p.n) : "Empty"}</span>
-                    {p && <Ovr v={rating} size="sm" className={rating < p.ovr ? "ring-1 ring-warning" : ""} />}
+                  <button key={`${s.pos}${s.i}`} type="button" onClick={() => setSwap(s)} className="flex min-w-0 flex-col items-center gap-1 py-1 active:opacity-70">
+                    <span className="text-[10px] font-semibold text-muted-foreground">{s.label}</span>
+                    <span className="relative">
+                      {p ? <Face p={p} team={team} size={40} /> : <span className="block h-10 w-10 border border-dashed border-border" />}
+                      {p && <Plate v={rating} size="sm" className="absolute -bottom-1.5 -right-2.5" />}
+                    </span>
+                    <span className={`mt-1 w-full truncate text-center text-[11px] font-semibold leading-tight ${hurt ? "text-destructive" : ""}`}>{p ? lastName(p.n) : "Empty"}</span>
+                    {p && rating < p.ovr && <span className="text-[9px] font-semibold leading-none text-warning">Out of position</span>}
                   </button>
                 );
               })}
             </div>
           ))}
         </div>
-        {unit === "off" && <p className="mt-3 text-xs text-muted-foreground">RB1 takes about two-thirds of the carries; RB2 the rest. Tap any spot to swap.</p>}
-        {unit === "def" && <p className="mt-3 text-xs text-muted-foreground">Nickel base: three corners on the field. Tap any spot to swap.</p>}
+        {unit === "def" && <i className="rb-scrimmage !mb-0 !mt-3" aria-hidden />}
       </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {unit === "off" ? "Tap a spot to change who starts. RB1 takes about two-thirds of the carries, RB2 the rest." : unit === "def" ? "Tap a spot to change who starts. Nickel is the base: three corners on the field." : "Tap a spot to change who kicks or punts."}
+      </p>
+
+      {unitPos.length > 0 && rooms && (
+        <Section title="Position rooms" action={<span className="shrink-0 text-[11px] text-muted-foreground">Starters, rank of 32</span>}>
+          <div className="rb-list">
+            {unitPos.map((pos) => (
+              <RoomRow key={pos} room={rooms[pos]} warn={warnings.some((w) => w.pos === pos)} of={save.teams.length} onClick={() => openRoom(pos)} />
+            ))}
+          </div>
+        </Section>
+      )}
+
       {swap && (
         <SwapSheet
           save={save}
@@ -163,10 +202,35 @@ function LineupView({ save, update, openPlayer }: { save: RebuildSave; update: U
             });
             setSwap(null);
           }}
-          byId={byId}
         />
       )}
     </>
+  );
+}
+
+/** One position room: its starters' average, where that ranks in the league, and whether it's a need. */
+function RoomRow({ room, warn, of, onClick }: { room: Room; warn: boolean; of: number; onClick: () => void }) {
+  const tone = room.need === "hole" ? "bad" : room.need === "thin" ? "gold" : room.rank <= 8 ? "good" : undefined;
+  return (
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-2.5 py-2 text-left active:bg-surface-2/60">
+      <span className="rb-pos" data-tone={room.need === "hole" ? "hurt" : room.rank <= 8 ? "team" : undefined}>
+        {room.pos}
+      </span>
+      <span className="rb-num w-9 shrink-0 text-xl">{Math.round(room.avg)}</span>
+      <span className="min-w-0 flex-1">
+        <span className="rb-rank block">
+          <i style={{ left: `${((room.rank - 1) / Math.max(1, of - 1)) * 100}%` }} />
+        </span>
+        <span className="mt-1.5 block truncate text-[11px] text-muted-foreground">
+          {room.starters.map((p) => lastName(p.n)).join(", ") || "Nobody"}
+          {room.bench[0] ? ` · next: ${lastName(room.bench[0].n)} ${room.bench[0].ovr}` : " · no depth"}
+        </span>
+      </span>
+      <span className="flex w-12 shrink-0 flex-col items-end gap-0.5">
+        <span className={`text-xs font-semibold tabular-nums ${room.rank <= 8 ? "text-success" : room.rank > of - 8 ? "text-destructive" : "text-muted-foreground"}`}>{ordinal(room.rank)}</span>
+        {(room.need !== "set" || warn) && <Flag tone={warn ? "gold" : tone}>{warn ? "Check" : NEED_LABEL[room.need]}</Flag>}
+      </span>
+    </button>
   );
 }
 
@@ -184,69 +248,43 @@ function SwapSheet({
   onClose: () => void;
   onPick: (id: string) => void;
   openPlayer: (id: string) => void;
-  byId: Map<string, Player>;
 }) {
   const me = save.team;
   const team = save.teams[me];
   const roster = rosterOf(save, me).filter(isActive);
   const same = roster.filter((p) => p.p === slot.pos).sort((a, b) => b.ovr - a.ovr);
   const alt = roster.filter((p) => FALLBACK[slot.pos].includes(p.p)).sort((a, b) => outOfPosition(b, slot.pos) - outOfPosition(a, slot.pos)).slice(0, 6);
-  const Row = ({ p }: { p: Player }) => {
+  const row = (p: Player) => {
     const r = outOfPosition(p, slot.pos);
     const isCur = current?.id === p.id;
     return (
-      <div className={`flex items-center gap-2.5 rounded-xl px-2 py-1.5 ${isCur ? "bg-surface-2" : ""}`}>
-        <button type="button" onClick={() => openPlayer(p.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-          <Face p={p} team={team} size={36} />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-semibold">{p.n}</div>
-            <div className="text-xs text-muted-foreground">
-              {p.p} · {p.arch} · Age {p.age}
-            </div>
-          </div>
-        </button>
-        <Ovr v={r} size="sm" />
-        <button type="button" disabled={isCur} onClick={() => onPick(p.id)} className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:bg-surface-2 disabled:text-muted-foreground">
+      <div key={p.id} className={`flex items-center gap-2 ${isCur ? "rb-edge -ml-4 pl-4" : ""}`}>
+        <div className="min-w-0 flex-1">
+          <PlayerRow p={p} team={team} sub={`${p.arch} · Age ${p.age}${r < p.ovr ? ` · plays here at ${r}` : ""}`} right={<Plate v={r} />} onClick={() => openPlayer(p.id)} />
+        </div>
+        <button type="button" disabled={isCur} onClick={() => onPick(p.id)} className="h-9 w-[4.6rem] shrink-0 bg-primary text-xs font-semibold text-primary-foreground disabled:bg-surface-2 disabled:text-muted-foreground">
           {isCur ? "Starting" : "Start"}
         </button>
       </div>
     );
   };
   return (
-    <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
-      <div className="max-h-[80dvh] w-full overflow-y-auto rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-2 flex items-center justify-between">
-          <div className="font-display text-xl">
-            {slot.label} · {POS_LABEL[slot.pos]}
-          </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="p-1 text-muted-foreground">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <div className="space-y-0.5">
-          {same.map((p) => (
-            <Row key={p.id} p={p} />
-          ))}
-        </div>
-        {alt.length > 0 && (
-          <>
-            <div className="mt-3 mb-1 text-xs font-semibold text-muted-foreground">Out of position (plays at a lower rating)</div>
-            <div className="space-y-0.5">
-              {alt.map((p) => (
-                <Row key={p.id} p={p} />
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+    <Sheet title={`${slot.label} · ${POS_LABEL[slot.pos]}`} onClose={onClose}>
+      <div className="rb-list">{same.map(row)}</div>
+      {same.length === 0 && <p className="py-2 text-sm text-muted-foreground">Nobody healthy at this position.</p>}
+      {alt.length > 0 && (
+        <>
+          <div className="mb-1 mt-4 text-xs font-semibold text-muted-foreground">From another position (plays at a lower rating)</div>
+          <div className="rb-list">{alt.map(row)}</div>
+        </>
+      )}
+    </Sheet>
   );
 }
 
 // ---------------------------------------------------------------- depth chart
 
-function DepthView({ save, update, openPlayer }: { save: RebuildSave; update: Update; openPlayer: (id: string) => void }) {
-  const [pos, setPos] = useState<Pos>("QB");
+function DepthView({ save, update, openPlayer, pos, setPos }: { save: RebuildSave; update: Update; openPlayer: (id: string) => void; pos: Pos; setPos: (p: Pos) => void }) {
   const me = save.team;
   const team = save.teams[me];
   const roster = rosterOf(save, me);
@@ -256,90 +294,122 @@ function DepthView({ save, update, openPlayer }: { save: RebuildSave; update: Up
   const out = roster.filter((p) => p.p === pos && !isActive(p));
   const starters = pos === "RB" ? 2 : STARTERS[pos];
   const warnings = lineupWarnings(depth, roster);
+  const rooms = useMemo(() => leagueRooms(save)[me], [save, me]);
+  const room = pos === "K" || pos === "P" ? undefined : rooms?.[pos];
+  const warn = warnings.filter((w) => w.pos === pos);
   const move = (id: string, dir: -1 | 1) =>
     update((s) => {
       s.depth[me] = moveInDepth(depthOf(s, me), pos, id, dir);
     });
   return (
     <>
-      <div className="flex flex-wrap gap-1.5">
+      {/* Every position at once: its room rank colors the tab, a gold dot means the order needs a look. */}
+      <div className="grid grid-cols-7 gap-1">
         {POSITIONS.map((p) => {
-          const warn = warnings.some((w) => w.pos === p);
+          const r = p === "K" || p === "P" ? undefined : rooms?.[p];
+          const flag = warnings.some((w) => w.pos === p);
+          const on = pos === p;
           return (
-            <button key={p} type="button" onClick={() => setPos(p)} className={`relative h-8 rounded-full border px-3 text-xs font-semibold ${pos === p ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
-              {p}
-              {warn && <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-warning" />}
+            <button key={p} type="button" onClick={() => setPos(p)} aria-pressed={on} className={`relative flex h-11 flex-col items-center justify-center border ${on ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground"}`}>
+              <span className="font-display text-base leading-none">{p}</span>
+              {r && <span className={`mt-0.5 text-[9px] font-semibold leading-none tabular-nums ${on ? "" : r.rank <= 8 ? "text-success" : r.rank > 24 ? "text-destructive" : ""}`}>{ordinal(r.rank)}</span>}
+              {flag && <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-primary" />}
             </button>
           );
         })}
       </div>
-      <Panel
+
+      <Section
         title={POS_LABEL[pos]}
         action={
-          <button
-            type="button"
+          <SecLink
             onClick={() =>
               update((s) => {
                 const fresh = autoDepth(rosterOf(s, me));
                 s.depth[me] = { ...depthOf(s, me), [pos]: fresh[pos] ?? [] };
               })
             }
-            className="flex items-center gap-1 text-xs font-semibold text-primary"
           >
-            <RotateCcw className="h-3.5 w-3.5" /> Auto-set
-          </button>
+            <RotateCcw className="mr-1 h-3.5 w-3.5" /> Auto-set
+          </SecLink>
         }
       >
-        <div className="space-y-1">
-          {list.map((p, i) => (
-            <div key={p.id} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 ${i < starters ? "bg-surface-2" : ""}`}>
-              <span className="w-5 text-center font-display text-sm tabular-nums text-muted-foreground">{i + 1}</span>
-              <button type="button" onClick={() => openPlayer(p.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                <Face p={p} team={team} size={34} />
+        {room && (
+          <p className="mb-2 text-xs text-muted-foreground">
+            Starters average <span className="font-semibold text-foreground">{Math.round(room.avg)}</span>, {ordinal(room.rank)} of {save.teams.length}
+            {room.need === "hole" ? ". This is a hole: other teams know it and so does the draft board." : room.need === "thin" ? ". Thin: one injury from a problem." : room.need === "deep" ? ". Deep enough to trade from." : "."}
+          </p>
+        )}
+        {warn.map((w) => (
+          <div key={w.starter.id} className="rb-alert mb-2 text-sm" data-tone="warn">
+            <span className="min-w-0 flex-1">
+              {w.better.n} ({w.better.ovr}) is rated higher than {w.starter.n} ({w.starter.ovr}) but sits behind him.
+            </span>
+          </div>
+        ))}
+        {list.length > starters && <p className="mb-1 text-[11px] text-muted-foreground">Above the team-color line starts. Below it is the bench, in the order they come in.</p>}
+        <div className="rb-list">
+          {list.map((p, i) => {
+            const t = trendOf(p);
+            return (
+              <div key={p.id} className={`relative flex items-center gap-1.5 ${i === starters ? "!border-t-2 !border-t-[var(--tm-ink)]" : ""}`}>
+                <span className={`w-5 shrink-0 text-center font-display text-lg tabular-nums ${i < starters ? "" : "text-muted-foreground"}`}>{i + 1}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold">{p.n}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {i < starters ? (pos === "RB" && i === 1 ? "Rotation" : "Starter") : "Backup"} · {p.arch} · Age {p.age}
-                  </div>
+                  <PlayerRow
+                    p={p}
+                    team={team}
+                    tone={i < starters ? "team" : undefined}
+                    sub={
+                      <>
+                        {p.arch} · {p.age}
+                        {pos === "RB" && i === 1 ? " · rotation" : ""}
+                        {p.inj && p.inj.w > 0 ? ` · ${injuryLabel(p)}` : ""}
+                      </>
+                    }
+                    right={
+                      <span className="flex items-center gap-1.5">
+                        <Delta v={t.last} />
+                        <Plate v={p.ovr} />
+                      </span>
+                    }
+                    onClick={() => openPlayer(p.id)}
+                  />
                 </div>
-              </button>
-              <Ovr v={p.ovr} size="sm" />
-              <div className="flex flex-col">
-                <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(p.id, -1)} className="p-1 text-muted-foreground disabled:opacity-30">
-                  <ArrowUp className="h-4 w-4" />
-                </button>
-                <button type="button" aria-label="Move down" disabled={i === list.length - 1} onClick={() => move(p.id, 1)} className="p-1 text-muted-foreground disabled:opacity-30">
-                  <ArrowDown className="h-4 w-4" />
-                </button>
+                <div className="flex shrink-0 flex-col">
+                  <button type="button" aria-label={`Move ${p.n} up`} disabled={i === 0} onClick={() => move(p.id, -1)} className="flex h-6 w-9 items-center justify-center text-muted-foreground disabled:opacity-25">
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <button type="button" aria-label={`Move ${p.n} down`} disabled={i === list.length - 1} onClick={() => move(p.id, 1)} className="flex h-6 w-9 items-center justify-center text-muted-foreground disabled:opacity-25">
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
-          {list.length === 0 && <p className="py-3 text-sm text-muted-foreground">Nobody here. The engine fills this spot from a nearby position.</p>}
+            );
+          })}
         </div>
+        {list.length === 0 && <p className="py-3 text-sm text-muted-foreground">Nobody healthy here. On game day this spot is filled from a nearby position at a lower rating.</p>}
         {out.length > 0 && (
-          <div className="mt-3 border-t border-border pt-2">
+          <div className="mt-4">
             <div className="mb-1 text-xs font-semibold text-muted-foreground">Not available</div>
-            {out.map((p) => (
-              <button key={p.id} type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-2 py-1 text-left text-sm text-muted-foreground">
-                <span className="flex-1 truncate">{p.n}</span>
-                <span className="text-xs">{p.st === "ir" ? "Injured reserve" : p.st === "ps" ? "Practice squad" : p.inj ? `Hurt · ${p.inj.w >= 99 ? "season" : `${p.inj.w} wk`}` : ""}</span>
-                <Ovr v={p.ovr} size="sm" />
-              </button>
-            ))}
+            <div className="rb-list">
+              {out.map((p) => (
+                <PlayerRow key={p.id} p={p} team={team} dim sub={p.st === "ir" ? "Injured reserve" : p.st === "ps" ? "Practice squad" : p.ho ? "Holding out" : (injuryLabel(p) ?? "")} right={<Plate v={p.ovr} />} onClick={() => openPlayer(p.id)} />
+              ))}
+            </div>
           </div>
         )}
-      </Panel>
-      <button
-        type="button"
+      </Section>
+      <Ghost
+        className="mt-4 w-full"
+        icon={RotateCcw}
         onClick={() =>
           update((s) => {
             s.depth[me] = autoDepth(rosterOf(s, me));
           })
         }
-        className="h-11 w-full rounded-xl border border-border text-sm font-semibold"
       >
         Auto-set the whole depth chart
-      </button>
+      </Ghost>
     </>
   );
 }
@@ -348,7 +418,7 @@ function DepthView({ save, update, openPlayer }: { save: RebuildSave; update: Up
 
 type Group = "all" | "off" | "def" | "st";
 type Status = "act" | "ps" | "ir";
-type SortKey = "ovr" | "pos" | "age" | "pot";
+type SortKey = "pos" | "ovr" | "pot" | "age" | "cap";
 
 function RosterView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: string) => void }) {
   const [group, setGroup] = useState<Group>("all");
@@ -357,16 +427,31 @@ function RosterView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: 
   const me = save.team;
   const team = save.teams[me];
   const roster = rosterOf(save, me);
+  // Money on this screen belongs to the league year (next year once the season is over).
+  const year = phaseOf(save).leagueYear;
   const counts = { act: roster.filter((p) => p.st === "act").length, ps: roster.filter((p) => p.st === "ps").length, ir: roster.filter((p) => p.st === "ir").length };
   const rows = useMemo(() => {
     const inGroup = (p: Player) => group === "all" || (group === "off" ? OFFENSE.includes(p.p) : group === "def" ? DEFENSE.includes(p.p) : p.p === "K" || p.p === "P");
     const list = roster.filter((p) => p.st === status && inGroup(p));
     const posIdx = (p: Pos) => POSITIONS.indexOf(p);
-    return list.sort((a, b) => (sort === "ovr" ? b.ovr - a.ovr : sort === "age" ? a.age - b.age : sort === "pot" ? b.pot - a.pot : posIdx(a.p) - posIdx(b.p) || b.ovr - a.ovr));
-  }, [roster, group, status, sort]);
+    return list.sort((a, b) => (sort === "ovr" ? b.ovr - a.ovr : sort === "age" ? a.age - b.age : sort === "pot" ? b.pot - a.pot : sort === "cap" ? capHit(b.k, year) - capHit(a.k, year) : posIdx(a.p) - posIdx(b.p) || b.ovr - a.ovr));
+  }, [roster, group, status, sort, year]);
+  const active = roster.filter((p) => p.st === "act");
+  const avgAge = active.length ? active.reduce((s, p) => s + p.age, 0) / active.length : 0;
+  const stars = active.filter((p) => p.ovr >= 85).length;
+  const ending = roster.filter((p) => p.k && lastSeason(p.k) === year && p.st !== "ps").length;
+  let lastPos: Pos | null = null;
   return (
     <>
+      <StatStrip
+        cells={[
+          { label: "Average age", value: avgAge.toFixed(1), sub: "Active roster" },
+          { label: "Rated 85+", value: stars, sub: stars === 1 ? "Player" : "Players" },
+          { label: `Deals ending ${year}`, value: ending, sub: "Final year", tone: ending >= 12 ? "gold" : undefined },
+        ]}
+      />
       <Segmented
+        className="mt-3"
         value={status}
         onChange={setStatus}
         options={[
@@ -375,51 +460,76 @@ function RosterView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: 
           { v: "ir", label: `IR ${counts.ir}` },
         ]}
       />
-      <div className="flex items-center gap-1.5 overflow-x-auto" data-no-pull>
+      <Chips
+        className="mt-2"
+        value={group}
+        onChange={setGroup}
+        options={[
+          { v: "all", label: "All" },
+          { v: "off", label: "Offense" },
+          { v: "def", label: "Defense" },
+          { v: "st", label: "Specialists" },
+        ]}
+      />
+      <div className="flex items-center gap-3 text-xs" data-no-pull>
+        <span className="text-muted-foreground">Sort</span>
         {(
           [
-            ["all", "All"],
-            ["off", "Offense"],
-            ["def", "Defense"],
-            ["st", "Specialists"],
-          ] as [Group, string][]
-        ).map(([k, label]) => (
-          <button key={k} type="button" onClick={() => setGroup(k)} className={`h-8 shrink-0 rounded-full border px-3 text-xs font-semibold ${group === k ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
-            {label}
-          </button>
-        ))}
-        <span className="mx-1 h-5 w-px shrink-0 bg-border" />
-        {(
-          [
-            ["pos", "Pos"],
-            ["ovr", "OVR"],
+            ["pos", "Position"],
+            ["ovr", "Rating"],
             ["pot", "Potential"],
             ["age", "Age"],
+            ["cap", `${year} cap hit`],
           ] as [SortKey, string][]
         ).map(([k, label]) => (
-          <button key={k} type="button" onClick={() => setSort(k)} className={`h-8 shrink-0 rounded-full px-2.5 text-xs font-semibold ${sort === k ? "text-primary underline underline-offset-4" : "text-muted-foreground"}`}>
+          <button key={k} type="button" onClick={() => setSort(k)} aria-pressed={sort === k} className={`min-h-9 font-semibold ${sort === k ? "text-foreground underline decoration-[var(--tm-ink)] decoration-2 underline-offset-4" : "text-muted-foreground"}`}>
             {label}
           </button>
         ))}
       </div>
-      <div className="overflow-hidden rounded-2xl border border-border">
-        {rows.map((p, i) => (
-          <button key={p.id} type="button" onClick={() => openPlayer(p.id)} className={`flex w-full items-center gap-2.5 px-3 py-2 text-left active:bg-surface-2 ${i % 2 ? "bg-surface" : "bg-background"}`}>
-            <Face p={p} team={team} size={34} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold">{p.n}</div>
-              <div className="truncate text-xs text-muted-foreground">
-                {p.p} · Age {p.age} · {fmtMoney(capHit(p.k, save.season))}
-                {p.k ? ` thru ${lastSeason(p.k)}` : ""}
-                {p.inj ? ` · ${p.inj.w >= 99 ? "Out for season" : p.inj.w > 0 ? `Out ${p.inj.w} wk` : "Returning"}` : ""}
-              </div>
+      <div className="rb-list mt-1">
+        {rows.map((p) => {
+          const head = sort === "pos" && p.p !== lastPos;
+          lastPos = p.p;
+          const hit = capHit(p.k, year);
+          const final = !!p.k && lastSeason(p.k) === year;
+          const expired = !!p.k && lastSeason(p.k) < year;
+          return (
+            <div key={p.id}>
+              {head && <div className="bg-surface px-2 py-1 text-[11px] font-semibold text-muted-foreground">{POS_LABEL[p.p]}</div>}
+              <PlayerRow
+                p={p}
+                team={team}
+                tag={
+                  <>
+                    {p.ho ? <Flag tone="bad">Holdout</Flag> : null}
+                    {p.td ? <Flag tone="bad">Wants out</Flag> : null}
+                    {final ? <Flag tone="gold">Final year</Flag> : null}
+                    {expired ? <Flag tone="gold">Deal up</Flag> : null}
+                    {p.exp === 0 ? <Flag>Rookie</Flag> : null}
+                  </>
+                }
+                sub={
+                  <>
+                    Age {p.age} · {expired ? "free agent when the league year opens" : `${fmtMoney(hit)}${p.k ? ` · thru ${lastSeason(p.k)}` : ""}`}
+                    {p.inj ? ` · ${injuryLabel(p) ?? ""}` : ""}
+                  </>
+                }
+                right={
+                  <span className="flex items-center gap-2">
+                    <span className="w-6 text-center text-xs font-semibold text-muted-foreground" title="Potential">
+                      {potGrade(p.pot)}
+                    </span>
+                    <Ovr v={p.ovr} />
+                  </span>
+                }
+                onClick={() => openPlayer(p.id)}
+              />
             </div>
-            <span className="w-7 text-center text-xs font-semibold text-muted-foreground">{potGrade(p.pot)}</span>
-            <Ovr v={p.ovr} size="sm" />
-          </button>
-        ))}
-        {rows.length === 0 && <div className="p-4 text-sm text-muted-foreground">Nobody here.</div>}
+          );
+        })}
       </div>
+      {rows.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{status === "ir" ? "Nobody on injured reserve." : status === "ps" ? "The practice squad is empty." : "Nobody here."}</p>}
     </>
   );
 }

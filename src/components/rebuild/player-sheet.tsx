@@ -3,23 +3,26 @@
  * Your own players show their true potential grade; other teams' young players
  * show the range your scouts can see.
  */
-import type { ReactNode } from "react";
-import { HeartPulse, X } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { askConfirm } from "@/components/confirm-host";
 import { capHit, fmtMoney, lastSeason, restructurePlan } from "@/lib/rebuild/contracts";
 import { activateFromIr, askOf, canActivate, cutPreview, demote, injuryLabel, placeOnIr, promote, releasePlayer, restructure, signFreeAgent, weeksPaid } from "@/lib/rebuild/office";
 import { tradeWindowOpen } from "@/lib/rebuild/trade";
-import { act } from "./office-tab";
+import { act } from "./act";
 import { toast } from "sonner";
 import { knownFlags, ovrRange, potRangeText, scoutProspect, SCOUT_ONE, toggleStar } from "@/lib/rebuild/prospects";
 import { PersonPanel } from "./person-panel";
 import { encodeDeal } from "./deal";
 import { placeInDepth } from "@/lib/rebuild/depth";
-import { ATTR_LABEL, DEV_LABEL, OVR_WEIGHTS, POS_ATTRS, POS_LABEL, ovrTier, potGrade } from "@/lib/rebuild/positions";
+import { ATTR_LABEL, DEV_LABEL, OVR_WEIGHTS, POS_ATTRS, POS_LABEL, STARTERS, ovrTier, potGrade } from "@/lib/rebuild/positions";
 import { hashId } from "@/lib/rebuild/ratings";
 import { depthOf, type RebuildSave } from "@/lib/rebuild/season";
 import type { AttrKey, Player, StatLine } from "@/lib/rebuild/types";
-import { Face, Ovr, Panel, TeamMark } from "./kit";
+import { AGE_NOTE, agePhase, keyStat, leagueRooms, ordinal, replacementFor, schemeFit, slotOn, trendOf } from "@/lib/rebuild/insight";
+import { phaseOf } from "@/lib/rebuild/phase";
+import { Face, readableOn } from "./kit";
+import { Cta, Plate, Section, Spark, StatStrip, teamVars } from "./ui";
 
 const GRADES = ["F", "D", "C", "C+", "B", "B+", "A", "A+"];
 
@@ -54,128 +57,219 @@ export function PlayerSheet({
   if (prospect) return <ProspectSheet save={save} p={prospect} onClose={onClose} update={update} />;
   const p = save.players.find((x) => x.id === id);
   if (!p) return null;
+  return <PlayerPage save={save} p={p} onClose={onClose} update={update} goTrade={goTrade} />;
+}
+
+function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; p: Player; onClose: () => void; update: (fn: (s: RebuildSave) => void) => void; goTrade: (deal: string) => void }) {
   const team = save.teams[p.t];
   const mine = p.t === save.team;
   const depth = mine ? depthOf(save, save.team) : null;
   const spot = depth ? (depth[p.p] ?? []).indexOf(p.id) : -1;
   const stats = save.stats[p.id] ?? {};
   const keys = [...POS_ATTRS[p.p]].sort((a, b) => (OVR_WEIGHTS[p.p][b] ?? 0) - (OVR_WEIGHTS[p.p][a] ?? 0));
+  const rooms = useMemo(() => leagueRooms(save), [save]);
+  const trend = trendOf(p);
+  const age = agePhase(p);
+  const onWaivers = save.waivers.some((w) => w.id === p.id);
+  const status = p.st === "act" ? "Active roster" : p.st === "ps" ? "Practice squad" : p.st === "fa" ? (onWaivers ? "On waivers" : "Free agent") : "Injured reserve";
+  // His role where he is, and (for anyone not on your team) the role he'd have with you.
+  const hasRoom = p.p !== "K" && p.p !== "P";
+  const here = p.t >= 0 ? slotOn(save, p.t, p) : null;
+  const withMe = !mine ? slotOn(save, save.team, p) : null;
+  const myFit = schemeFit(save, save.team, p);
+  const room = hasRoom && p.t >= 0 ? rooms[p.t]?.[p.p] : undefined;
+  const myRoom = hasRoom ? rooms[save.team]?.[p.p] : undefined;
+  const next = mine ? replacementFor(save, p) : undefined;
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
-      <div className="max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border-t border-border bg-background pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
-        <div className="relative p-4" style={{ background: `linear-gradient(160deg, ${team?.c ?? "#333333"}, transparent 75%)` }}>
-          <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 rounded-full bg-background/70 p-1.5">
+      <div className="max-h-[92dvh] w-full overflow-y-auto border-t border-border bg-background pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()} style={teamVars(team)}>
+        {/* His team's stripe, his number, his rating. */}
+        <header className="relative isolate overflow-hidden border-b border-border bg-surface">
+          <i className="rb-hq-lines" aria-hidden />
+          <i className="rb-hq-pin" aria-hidden />
+          <i className="rb-hq-band" aria-hidden />
+          {p.j && (
+            <span className="pointer-events-none absolute -bottom-5 left-[26%] -z-[1] font-display text-[7.5rem] leading-none opacity-25" style={{ color: readableOn(team?.c ?? "#222222") }} aria-hidden>
+              {p.j}
+            </span>
+          )}
+          <button type="button" onClick={onClose} aria-label="Close" className="absolute right-2 top-2 z-10 flex h-9 w-9 items-center justify-center bg-background/70">
             <X className="h-4 w-4" />
           </button>
-          <div className="flex items-end gap-3">
-            <Face p={p} team={team} size={88} />
-            <div className="min-w-0 flex-1 pb-1">
-              <div className="flex items-center gap-1.5 text-xs font-semibold">
-                <TeamMark team={team} size={20} />
-                <span>{team?.nick ?? "Free agent"}</span>
-                {p.j && <span className="text-muted-foreground">#{p.j}</span>}
-              </div>
-              <div className="mt-1 font-display text-2xl leading-tight">{p.n}</div>
-              <div className="text-sm text-muted-foreground">
-                {POS_LABEL[p.p]} · {p.arch}
+          <div className="flex items-end gap-3 px-3 pt-3">
+            <Face p={p} team={team} size={104} className="!rounded-none !bg-none" />
+            <div className="min-w-0 flex-1 pb-2 text-right">
+              <div className="flex items-end justify-end gap-2">
+                <div className="pb-0.5 text-right text-[11px] leading-tight text-muted-foreground">
+                  <div>
+                    Potential <span className="font-semibold text-foreground">{potentialShown(save, p)}</span>
+                  </div>
+                  <div>{DEV_LABEL[p.dev]} development</div>
+                </div>
+                <Plate v={p.ovr} size="xl" />
               </div>
             </div>
           </div>
-        </div>
-        <div className="space-y-3 px-4">
-          <div className="grid grid-cols-4 gap-2 text-center">
-            <Stat label="Overall">
-              <Ovr v={p.ovr} />
-            </Stat>
-            <Stat label="Tier">
-              <span className="text-sm font-semibold">{ovrTier(p.ovr)}</span>
-            </Stat>
-            <Stat label="Potential">
-              <span className="font-display text-lg">{potentialShown(save, p)}</span>
-            </Stat>
-            <Stat label="Dev">
-              <span className="text-sm font-semibold">{DEV_LABEL[p.dev]}</span>
-            </Stat>
+          <div className="border-t border-border/70 bg-background px-3 py-2">
+            <div className="font-display text-[1.9rem] leading-none">{p.n}</div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <span className="font-semibold text-foreground">
+                {POS_LABEL[p.p]}
+                {p.j ? ` · #${p.j}` : ""}
+              </span>
+              <span>{p.arch}</span>
+              <span>{team ? team.n : "No team"}</span>
+              <span>{ovrTier(p.ovr)}</span>
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-2 text-center text-sm">
-            <Bio label="Age" v={String(p.age)} />
-            <Bio label="Height · weight" v={`${height(p.ht)} · ${p.wt || "—"}`} />
-            <Bio label="Experience" v={p.exp ? `${p.exp} yr` : "Rookie"} />
-            <Bio label="College" v={p.col || "—"} />
-            <Bio label="Drafted" v={p.dp ? `${p.dy} · Rd ${p.dr} #${p.dp}` : "Undrafted"} />
-            <Bio label="Status" v={p.st === "act" ? (spot >= 0 ? `Depth #${spot + 1}` : "Active") : p.st === "ps" ? "Practice squad" : p.st === "fa" ? (save.waivers.some((w) => w.id === p.id) ? "On waivers" : "Free agent") : "Injured reserve"} />
-          </div>
+        </header>
+
+        <div className="px-3 pt-3">
           {p.inj && (
-            <div className="flex items-center gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-sm font-semibold text-destructive">
-              <HeartPulse className="h-4 w-4 shrink-0" /> {injuryLabel(p)}
+            <div className="rb-alert mb-3 text-sm font-semibold" data-tone="bad">
+              {injuryLabel(p)}
             </div>
           )}
-          {mine && p.st === "act" && spot > 0 && (
-            <button
-              type="button"
-              onClick={() =>
-                update((s) => {
-                  s.depth[s.team] = placeInDepth(depthOf(s, s.team), p.p, p.id, 0);
-                })
-              }
-              className="h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground"
-            >
-              Make him the starter
-            </button>
+          {p.ho && (
+            <div className="rb-alert mb-3 text-sm font-semibold" data-tone="warn">
+              Holding out for a new contract{p.hw ? ` · ${p.hw} ${p.hw === 1 ? "week" : "weeks"} so far` : ""}
+            </div>
           )}
-          {p.rh && p.rh.length > 1 && <RatingHistory p={p} />}
-          {save.job && !p.pr && <PersonPanel save={save} p={p} />}
-          <ContractPanel save={save} p={p} />
+          {p.td && (
+            <div className="rb-alert mb-3 text-sm font-semibold" data-tone="bad">
+              Has asked to be traded
+            </div>
+          )}
+
+          <StatStrip
+            cells={[
+              { label: "Age", value: p.age, sub: cap1(AGE_NOTE[age]) },
+              { label: "Experience", value: p.exp ? p.exp : "R", sub: p.exp ? (p.exp === 1 ? "Season" : "Seasons") : "Rookie" },
+              { label: "Size", value: height(p.ht), sub: p.wt ? `${p.wt} lb` : undefined },
+              { label: "Drafted", value: p.dp ? `#${p.dp}` : "—", sub: p.dp ? `${p.dy} · Rd ${p.dr}` : "Undrafted" },
+            ]}
+          />
+
+          {/* Where he fits: on his team, and on yours. */}
+          <Section title="Role">
+            <div className="rb-list text-sm">
+              {here && (
+                <div className="flex items-baseline justify-between gap-3 py-1.5">
+                  <span className="text-muted-foreground">{mine ? "For you" : `For the ${team?.nick}`}</span>
+                  <span className="text-right font-semibold">
+                    {p.st === "act" || p.st === "ir" ? (mine && spot >= 0 ? (spot < (p.p === "RB" ? 2 : 1) || here.starter ? here.label : `${ordinal(spot + 1)} on your depth chart at ${p.p}`) : here.label) : status}
+                    {room ? <span className="font-normal text-muted-foreground"> · {ordinal(room.rank)}-ranked {p.p} room</span> : null}
+                  </span>
+                </div>
+              )}
+              {!here && (
+                <div className="flex items-baseline justify-between gap-3 py-1.5">
+                  <span className="text-muted-foreground">Status</span>
+                  <span className="font-semibold">{status}</span>
+                </div>
+              )}
+              {withMe && (
+                <div className="flex items-baseline justify-between gap-3 py-1.5">
+                  <span className="shrink-0 text-muted-foreground">If he joined you</span>
+                  <span className="text-right font-semibold">
+                    {withMe.label}
+                    {withMe.bumps ? <span className="font-normal text-muted-foreground"> · {withMe.bumps.n} ({withMe.bumps.ovr}) to the bench</span> : null}
+                  </span>
+                </div>
+              )}
+              {withMe && myRoom && (
+                <div className="flex items-baseline justify-between gap-3 py-1.5">
+                  <span className="shrink-0 text-muted-foreground">Your {p.p} room</span>
+                  <span className="text-right">
+                    <span className="font-semibold">{ordinal(myRoom.rank)} of {save.teams.length}</span>
+                    {myRoom.need === "hole" ? <span className="text-destructive"> · a hole</span> : myRoom.need === "thin" ? <span className="text-primary"> · thin</span> : myRoom.need === "deep" ? <span className="text-muted-foreground"> · already deep</span> : null}
+                  </span>
+                </div>
+              )}
+              {mine && here?.starter && (
+                <div className="flex items-baseline justify-between gap-3 py-1.5">
+                  <span className="shrink-0 text-muted-foreground">Behind him</span>
+                  <span className="text-right font-semibold">{next ? `${next.n} (${next.ovr})` : "Nobody"}</span>
+                </div>
+              )}
+              {myFit && (
+                <div className="flex items-baseline justify-between gap-3 py-1.5">
+                  <span className="text-muted-foreground">Fit in your scheme</span>
+                  <span className={`font-semibold ${myFit.f >= 3 ? "text-primary" : myFit.f >= 1 ? "text-success" : myFit.f <= -2 ? "text-destructive" : ""}`}>
+                    {myFit.label}
+                    {myFit.f ? ` ${myFit.f > 0 ? "+" : ""}${myFit.f}` : ""}
+                  </span>
+                </div>
+              )}
+            </div>
+            {mine && p.st === "act" && spot > 0 && (
+              <Cta
+                className="mt-3"
+                onClick={() =>
+                  update((s) => {
+                    s.depth[s.team] = placeInDepth(depthOf(s, s.team), p.p, p.id, 0);
+                  })
+                }
+              >
+                Make him the starter
+              </Cta>
+            )}
+          </Section>
+
+          {trend.points.length > 1 && <RatingHistory p={p} />}
           <Moves save={save} p={p} update={update} goTrade={goTrade} onClose={onClose} />
-          <Panel title="Season stats">
-            <StatSummary p={p} line={stats} />
-          </Panel>
-          <Panel title="Ratings">
+          <ContractPanel save={save} p={p} />
+          <Section title={`${phaseOf(save).played} season`}>
+            <StatSummary save={save} p={p} line={stats} />
+          </Section>
+          {save.job && !p.pr && <PersonPanel save={save} p={p} />}
+          <Section title="Ratings" action={<span className="shrink-0 text-[11px] text-muted-foreground">Bold counts toward his overall</span>}>
             <div className="space-y-1.5">
               {keys.map((k) => (
                 <AttrBar key={k} k={k} v={p.a[k] ?? 0} key2={(OVR_WEIGHTS[p.p][k] ?? 0) > 0} />
               ))}
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">Bold ratings count toward his overall at {p.p}.</p>
-          </Panel>
+          </Section>
         </div>
       </div>
     </div>
   );
 }
 
+const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-1 rounded-xl bg-surface p-2">
-      <span className="text-[10px] font-semibold uppercase text-muted-foreground">{label}</span>
-      {children}
+    <div className="min-w-0 px-2 first:pl-0">
+      <span className="block truncate text-[11px] font-semibold text-muted-foreground">{label}</span>
+      <span className="mt-1 block">{children}</span>
     </div>
   );
 }
 
 function Bio({ label, v }: { label: string; v: string }) {
   return (
-    <div className="rounded-xl bg-surface p-2">
-      <div className="text-[10px] font-semibold uppercase text-muted-foreground">{label}</div>
+    <div className="min-w-0 border-t border-border/70 py-1.5">
+      <div className="truncate text-[11px] text-muted-foreground">{label}</div>
       <div className="truncate text-sm font-semibold">{v}</div>
     </div>
   );
 }
 
 function AttrBar({ k, v, key2 }: { k: AttrKey; v: number; key2: boolean }) {
-  const tone = v >= 90 ? "bg-primary" : v >= 80 ? "bg-success" : v >= 70 ? "bg-secondary-foreground/60" : "bg-muted-foreground/50";
+  const tone = v >= 90 ? "var(--primary)" : v >= 80 ? "var(--foreground)" : v >= 70 ? "var(--muted-foreground)" : "color-mix(in oklch, var(--muted-foreground) 50%, transparent)";
   return (
     <div className="flex items-center gap-2 text-sm">
       <span className={`w-32 shrink-0 truncate ${key2 ? "font-semibold" : "text-muted-foreground"}`}>{ATTR_LABEL[k]}</span>
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
-        <div className={`h-full rounded-full ${tone}`} style={{ width: `${Math.max(4, Math.min(100, v))}%` }} />
+      <div className="h-1.5 flex-1 bg-surface-2">
+        <div className="h-full" style={{ width: `${Math.max(4, Math.min(100, ((v - 40) / 59) * 100))}%`, background: tone }} />
       </div>
-      <span className="w-7 text-right font-display tabular-nums">{v}</span>
+      <span className={`rb-num w-7 text-right text-base ${v >= 90 ? "text-primary" : key2 ? "" : "text-muted-foreground"}`}>{v}</span>
     </div>
   );
 }
 
-function StatSummary({ p, line }: { p: Player; line: StatLine }) {
+function StatSummary({ save, p, line }: { save: RebuildSave; p: Player; line: StatLine }) {
   const n = (k: keyof StatLine) => line[k] ?? 0;
   const cells: [string, string | number][] = [["Games", n("gp")]];
   if (p.p === "QB") {
@@ -194,63 +288,89 @@ function StatSummary({ p, line }: { p: Player; line: StatLine }) {
   } else {
     cells.push(["Tackles", n("tk")], ["TFL", n("tfl")], ["Sacks", n("sks")], ["INT", n("dint")], ["PD", n("pd")], ["FF", n("ff")]);
   }
+  const key = keyStat(save, p);
+  if (!n("gp")) return <p className="text-sm text-muted-foreground">Hasn't played a game this season.</p>;
   return (
-    <div className="grid grid-cols-4 gap-2 text-center">
-      {cells.map(([label, v]) => (
-        <div key={label} className="rounded-lg bg-surface-2 p-1.5">
-          <div className="text-[10px] font-semibold uppercase text-muted-foreground">{label}</div>
-          <div className="font-display text-base tabular-nums">{v}</div>
-        </div>
-      ))}
-    </div>
+    <>
+      {key && (
+        <p className="mb-2 text-sm">
+          <span className="rb-num mr-1.5 text-2xl">{key.value.toLocaleString()}</span>
+          {key.label}, <span className={`font-semibold ${key.rank <= 5 ? "text-primary" : ""}`}>{ordinal(key.rank)} in the league</span>
+        </p>
+      )}
+      <div className="grid grid-cols-4 gap-x-3 border-t border-border/70">
+        {cells.map(([label, v]) => (
+          <div key={label} className="border-b border-border/70 py-1.5">
+            <div className="truncate text-[11px] text-muted-foreground">{label}</div>
+            <div className="rb-num text-lg">{v}</div>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
 function ContractPanel({ save, p }: { save: RebuildSave; p: Player }) {
   const c = p.k;
+  // Contract years and cap hits belong to the league year (next year once the season is over).
+  const year = phaseOf(save).leagueYear;
   if (p.st === "fa" && !save.waivers.some((w) => w.id === p.id)) {
     return (
-      <Panel title="Contract">
+      <Section title="Contract">
         <p className="text-sm">
-          Free agent. Asks <span className="font-semibold">{fmtMoney(askOf(p, save))}</span> for the rest of this season (one-year deal).
+          Free agent. Asks <span className="font-semibold">{fmtMoney(askOf(p, save))}</span> on a one-year deal{save.week > 0 ? " for the rest of this season" : ""}.
         </p>
-      </Panel>
+      </Section>
     );
   }
   if (!c) return null;
-  const years = c.base.map((_, i) => c.s + i).filter((y) => y >= save.season);
+  const years = c.base.map((_, i) => c.s + i).filter((y) => y >= year);
+  if (!years.length)
+    return (
+      <Section title="Contract">
+        <p className="text-sm">
+          His deal ended with the {lastSeason(c)} season. {p.t === save.team ? `He's yours to re-sign when the ${year} re-sign window opens; unsigned, he becomes a free agent.` : "He hits free agency unless his team re-signs him."}
+        </p>
+      </Section>
+    );
   const gtd = years.reduce((s, y) => s + (c.gtd[y - c.s] ?? 0), 0);
+  const top = Math.max(1, ...years.map((y) => (c.base[y - c.s] ?? 0) + (c.pro[y - c.s] ?? 0)));
+  const total = years.reduce((s, y) => s + (c.base[y - c.s] ?? 0) + (c.pro[y - c.s] ?? 0), 0);
   return (
-    <Panel title="Contract" action={<span className="text-xs text-muted-foreground">{c.real ? "Real contract" : c.rk ? "Rookie deal" : "App-made deal"}</span>}>
-      <div className="grid grid-cols-3 gap-2 text-center">
-        <Bio label="Cap hit" v={p.st === "ps" ? "Practice squad" : fmtMoney(capHit(c, save.season))} />
-        <Bio label="Signed through" v={String(lastSeason(c))} />
-        <Bio label="Guaranteed left" v={fmtMoney(gtd)} />
+    <Section title="Contract" action={<span className="shrink-0 text-[11px] text-muted-foreground">{c.real ? "Real contract" : c.rk ? "Rookie deal" : "App-made deal"}</span>}>
+      <StatStrip
+        cells={[
+          { label: `${year} cap hit`, value: p.st === "ps" ? "PS" : fmtMoney(capHit(c, year)), sub: p.st === "ps" ? "Practice squad pay" : undefined },
+          { label: "Signed through", value: lastSeason(c), sub: `${years.length} ${years.length === 1 ? "year" : "years"} left`, tone: years.length === 1 ? "gold" : undefined },
+          { label: "Guaranteed left", value: fmtMoney(gtd), sub: `Of ${fmtMoney(total)}` },
+        ]}
+      />
+      {/* Each year as one bar: salary (can be saved by a release) and bonus (already paid, stays on the cap). */}
+      <div className="mt-3 space-y-1.5">
+        {years.map((y) => {
+          const base = c.base[y - c.s] ?? 0;
+          const pro = c.pro[y - c.s] ?? 0;
+          return (
+            <div key={y} className="grid grid-cols-[2.4rem_minmax(0,1fr)_3.6rem] items-center gap-2 text-sm">
+              <span className={`tabular-nums ${y === year ? "font-semibold" : "text-muted-foreground"}`}>{y}</span>
+              <span className="flex h-3 bg-surface-2">
+                <i className="h-full" style={{ width: `${(base / top) * 100}%`, background: "var(--foreground)", opacity: y === year ? 1 : 0.55 }} />
+                <i className="h-full" style={{ width: `${(pro / top) * 100}%`, background: "var(--primary)", opacity: y === year ? 1 : 0.6 }} />
+              </span>
+              <span className="rb-num text-right text-base">{fmtMoney(base + pro)}</span>
+            </div>
+          );
+        })}
       </div>
-      {years.length > 1 && (
-        <div className="mt-2 grid grid-cols-[3rem_1fr_1fr_1fr] gap-x-2 gap-y-1 text-sm">
-          <span className="text-[10px] font-semibold uppercase text-muted-foreground">Year</span>
-          <span className="text-right text-[10px] font-semibold uppercase text-muted-foreground">Salary</span>
-          <span className="text-right text-[10px] font-semibold uppercase text-muted-foreground">Bonus</span>
-          <span className="text-right text-[10px] font-semibold uppercase text-muted-foreground">Cap hit</span>
-          {years.map((y) => (
-            <ContractYear key={y} y={y} base={c.base[y - c.s] ?? 0} pro={c.pro[y - c.s] ?? 0} />
-          ))}
-        </div>
-      )}
-      <p className="mt-2 text-xs text-muted-foreground">Bonus money is already paid: it stays on your cap even if he's released or traded.</p>
-    </Panel>
-  );
-}
-
-function ContractYear({ y, base, pro }: { y: number; base: number; pro: number }) {
-  return (
-    <>
-      <span className="font-semibold">{y}</span>
-      <span className="text-right tabular-nums">{fmtMoney(base)}</span>
-      <span className="text-right tabular-nums text-muted-foreground">{fmtMoney(pro)}</span>
-      <span className="text-right font-semibold tabular-nums">{fmtMoney(base + pro)}</span>
-    </>
+      <div className="mt-2 flex gap-3.5 text-[11px] text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <i className="h-2 w-2 bg-foreground" /> Salary
+        </span>
+        <span className="flex items-center gap-1.5">
+          <i className="h-2 w-2 bg-primary" /> Bonus: already paid, stays on your cap if he's released or traded
+        </span>
+      </div>
+    </Section>
   );
 }
 
@@ -263,7 +383,7 @@ function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Pl
         key={key}
         type="button"
         onClick={onClick}
-        className={`h-10 rounded-xl px-3 text-sm font-semibold ${tone === "primary" ? "bg-primary text-primary-foreground" : tone === "danger" ? "border border-destructive/50 text-destructive" : "border border-border"}`}
+        className={`min-h-11 px-3 text-sm font-semibold ${tone === "primary" ? "bg-primary text-primary-foreground" : tone === "danger" ? "border border-destructive/50 text-destructive" : "border border-border"}`}
       >
         {label}
       </button>,
@@ -285,7 +405,7 @@ function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Pl
         const later = plan.later.reduce((a, b) => a + b, 0);
         const ok = await askConfirm({
           title: `Restructure ${p.n}?`,
-          description: `${fmtMoney(plan.amount)} of his salary becomes bonus. You get ${fmtMoney(plan.saved)} of cap space now and add ${fmtMoney(later)} to the next ${plan.later.length} ${plan.later.length === 1 ? "season" : "seasons"}. It makes him harder to release later.`,
+          description: `${fmtMoney(plan.amount)} of his salary becomes bonus. You get ${fmtMoney(plan.saved)} of ${save.season} cap space now and add ${fmtMoney(later)} to the next ${plan.later.length} ${plan.later.length === 1 ? "season" : "seasons"}. It makes him harder to release later.`,
           confirmLabel: "Restructure",
         });
         if (ok) act(update, (s) => restructure(s, p.id), "Contract restructured.");
@@ -299,7 +419,7 @@ function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Pl
         const net = capHit(p.k, save.season) - pv.now;
         const ok = await askConfirm({
           title: `Release ${p.n}?`,
-          description: `${net >= 0 ? `Saves ${fmtMoney(net)}` : `Costs ${fmtMoney(-net)}`} of cap space this season.${dead > 0 ? ` ${fmtMoney(dead)} stays on your cap as dead money.` : " No dead money."}${pv.waivers ? " He goes on waivers first, where any team can claim him." : " He becomes a free agent right away."}`,
+          description: `${net >= 0 ? `Saves ${fmtMoney(net)}` : `Costs ${fmtMoney(-net)}`} of ${save.season} cap space.${dead > 0 ? ` ${fmtMoney(dead)} stays on your cap as dead money.` : " No dead money."}${pv.waivers ? " He goes on waivers first, where any team can claim him." : " He becomes a free agent right away."}`,
           confirmLabel: "Release",
           destructive: true,
         });
@@ -314,27 +434,35 @@ function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Pl
     if (p.exp <= 9) btn("ps", "Sign to practice squad", () => act(update, (s) => signFreeAgent(s, p.id, s.team, { ps: true }), `${p.n} joins the practice squad.`));
   }
   if (!buttons.length) return null;
-  return <div className="grid grid-cols-2 gap-2">{buttons}</div>;
+  return (
+    <Section title="Moves">
+      <div className="grid grid-cols-2 gap-2">{buttons}</div>
+    </Section>
+  );
 }
 
 function RatingHistory({ p }: { p: Player }) {
   const rows = (p.rh ?? []).slice(-8);
+  const t = trendOf(p);
+  const lo = Math.min(...rows.map((r) => r[1]), p.ovr) - 3;
+  const hi = Math.max(...rows.map((r) => r[1]), p.ovr) + 1;
   return (
-    <Panel title="Rating history">
-      <div className="flex items-end gap-1.5 overflow-x-auto" data-no-pull>
+    <Section title="Rating by year" action={t.text ? <span className={`shrink-0 text-xs font-semibold ${t.last > 0 ? "text-success" : t.last < 0 ? "text-destructive" : "text-muted-foreground"}`}>{t.text}</span> : <Spark points={t.points} />}>
+      <div className="flex items-end gap-2">
         {rows.map(([y, o], i) => {
           const prev = rows[i - 1]?.[1];
           const d = prev == null ? 0 : o - prev;
+          const h = 10 + ((o - lo) / Math.max(1, hi - lo)) * 38;
           return (
-            <div key={y} className="flex min-w-11 flex-col items-center rounded-lg bg-surface-2 px-1.5 py-1">
-              <span className="text-[10px] text-muted-foreground">{y}</span>
-              <span className="font-display text-base tabular-nums">{o}</span>
-              <span className={`text-[10px] font-semibold ${d > 0 ? "text-success" : d < 0 ? "text-destructive" : "text-muted-foreground"}`}>{prev == null ? "start" : d > 0 ? `+${d}` : d}</span>
+            <div key={y} className="flex w-10 shrink-0 flex-col items-center">
+              <span className={`rb-num text-base ${i === rows.length - 1 ? "" : "text-muted-foreground"}`}>{o}</span>
+              <i className="mt-0.5 block w-full" style={{ height: h, background: i === rows.length - 1 ? "var(--tm-ink)" : d < 0 ? "color-mix(in oklch, var(--destructive) 55%, transparent)" : "color-mix(in oklch, var(--foreground) 22%, transparent)" }} />
+              <span className="mt-1 text-[10px] tabular-nums text-muted-foreground">{y}</span>
             </div>
           );
         })}
       </div>
-    </Panel>
+    </Section>
   );
 }
 
@@ -344,78 +472,127 @@ function ProspectSheet({ save, p, onClose, update }: { save: RebuildSave; p: Pla
   const r = ovrRange(p);
   const f = knownFlags(p);
   const starred = save.scout.star.includes(p.id);
+  const kn = pr?.kn ?? 0;
+  const rooms = useMemo(() => leagueRooms(save)[save.team], [save]);
+  const room = p.p === "K" || p.p === "P" ? undefined : rooms?.[p.p];
+  const fit = kn >= 50 ? schemeFit(save, save.team, p) : null;
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
-      <div className="max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[92dvh] w-full overflow-y-auto border-t-2 border-[var(--tm-ink)] bg-background p-3 pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start gap-3">
+          <div className="rb-num w-14 shrink-0 text-[3rem] text-primary">{pr?.rk}</div>
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-semibold uppercase text-muted-foreground">
-              {pr?.y} prospect · board #{pr?.rk}
-              {pr?.real ? "" : " · generated"}
+            <div className="text-[11px] font-semibold text-muted-foreground">
+              {pr?.y} draft board{pr?.real ? "" : " · generated prospect"}
             </div>
             <div className="font-display text-2xl leading-tight">{p.n}</div>
             <div className="text-sm text-muted-foreground">
               {POS_LABEL[p.p]} · {p.col}
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full bg-surface p-1.5">
+          <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center bg-surface">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          <Stat label="Overall">
-            <span className="font-display text-lg tabular-nums">
+
+        <div className="mt-3 grid grid-cols-3 divide-x divide-border/70">
+          <Stat label="Overall, as a rookie">
+            <span className="rb-num text-[1.7rem]">
               {r.lo}–{r.hi}
             </span>
           </Stat>
           <Stat label="Potential">
-            <span className="font-display text-lg">{potRangeText(p)}</span>
+            <span className="rb-num text-[1.7rem]">{potRangeText(p)}</span>
           </Stat>
           <Stat label="Scouted">
-            <span className="font-display text-lg tabular-nums">{pr?.kn ?? 0}%</span>
+            <span className="rb-num text-[1.7rem]">{kn}%</span>
           </Stat>
         </div>
-        <div className="mt-2 grid grid-cols-3 gap-2 text-center text-sm">
+        {/* How much is known: the ranges above narrow as this fills. */}
+        <div className="mt-2 h-1.5 bg-surface-2" role="img" aria-label={`Scouted ${kn} percent`}>
+          <div className="h-full bg-primary" style={{ width: `${kn}%` }} />
+        </div>
+        <p className="mt-1 text-[11px] text-muted-foreground">{kn >= 100 ? "Fully scouted: the ranges are as narrow as they get." : "The ranges always contain his true ratings. Scouting narrows them and uncovers flags."}</p>
+
+        <div className="mt-3 grid grid-cols-3 gap-x-3">
           <Bio label="Age" v={String(p.age)} />
           <Bio label="Height · weight" v={`${height(p.ht)} · ${p.wt || "—"}`} />
-          <Bio label="Style" v={(pr?.kn ?? 0) >= 50 ? p.arch : "Scout to learn"} />
+          <Bio label="Style" v={kn >= 50 ? p.arch : "Scout to learn"} />
         </div>
         {pr?.comb ? (
-          <div className="mt-2 grid grid-cols-4 gap-2 text-center text-sm">
-            <Bio label="40" v={pr.comb.f.toFixed(2)} />
+          <div className="grid grid-cols-4 gap-x-3">
+            <Bio label="40-yard dash" v={pr.comb.f.toFixed(2)} />
             <Bio label="Bench" v={String(pr.comb.b)} />
             <Bio label="Vertical" v={`${pr.comb.v}"`} />
             <Bio label="3-cone" v={pr.comb.c.toFixed(2)} />
           </div>
         ) : (
-          <p className="mt-2 text-xs text-muted-foreground">Combine numbers come out in the offseason.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Combine numbers come out at the combine step of the offseason.</p>
         )}
+
+        {room && (
+          <Section title="For your team">
+            <div className="rb-list text-sm">
+              <div className="flex items-baseline justify-between gap-3 py-1.5">
+                <span className="text-muted-foreground">Your {p.p} room</span>
+                <span className="text-right">
+                  <span className="font-semibold">
+                    {ordinal(room.rank)} of {save.teams.length}
+                  </span>
+                  {room.need === "hole" ? <span className="text-destructive"> · a hole</span> : room.need === "thin" ? <span className="text-primary"> · thin</span> : room.need === "deep" ? <span className="text-muted-foreground"> · already deep</span> : null}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-3 py-1.5">
+                <span className="shrink-0 text-muted-foreground">He'd compete with</span>
+                <span className="truncate text-right font-semibold">{room.starters.length ? room.starters.map((x) => `${x.n.split(" ").slice(-1)[0]} ${x.ovr}`).join(", ") : "Nobody"}</span>
+              </div>
+              <div className="flex items-baseline justify-between gap-3 py-1.5">
+                <span className="text-muted-foreground">Would he start as a rookie?</span>
+                <span className="font-semibold">{startCall(r.lo, r.hi, room.starters.length < STARTERS[p.p] ? 0 : Math.min(...room.starters.map((x) => x.ovr)))}</span>
+              </div>
+              {fit && (
+                <div className="flex items-baseline justify-between gap-3 py-1.5">
+                  <span className="text-muted-foreground">Fit in your scheme</span>
+                  <span className={`font-semibold ${fit.f >= 3 ? "text-primary" : fit.f >= 1 ? "text-success" : fit.f <= -2 ? "text-destructive" : ""}`}>{fit.label}</span>
+                </div>
+              )}
+            </div>
+          </Section>
+        )}
+
         {(f.ww || f.med || f.red) && (
-          <div className="mt-2 space-y-1 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
-            {f.ww && <div>Workout warrior: his combine numbers are better than his tape.</div>}
-            {f.med && <div>Medical flag: more likely to get hurt.</div>}
-            {f.red && <div>Bust risk: our scouts think his ceiling is lower than everyone else does.</div>}
+          <div className="mt-3 space-y-1.5">
+            {f.ww && <div className="rb-alert text-sm" data-tone="warn">Workout warrior: his combine numbers are better than his tape.</div>}
+            {f.med && <div className="rb-alert text-sm" data-tone="bad">Medical flag: more likely to get hurt.</div>}
+            {f.red && <div className="rb-alert text-sm" data-tone="bad">Bust risk: our scouts think his ceiling is lower than everyone else does.</div>}
           </div>
         )}
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => update((s) => toggleStar(s, p.id))} className="h-10 rounded-xl border border-border text-sm font-semibold">
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => update((s) => toggleStar(s, p.id))} className={`rb-ghost ${starred ? "!border-primary text-primary" : ""}`}>
             {starred ? "On your board" : "Add to your board"}
           </button>
           <button
             type="button"
-            disabled={(pr?.kn ?? 0) >= 100}
+            disabled={kn >= 100}
             onClick={() =>
               update((s) => {
                 const res = scoutProspect(s, p.id);
                 if (!res.ok) toast.error(res.why);
               })
             }
-            className="h-10 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-40"
+            className="min-h-11 bg-primary px-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
           >
-            Scout ({SCOUT_ONE} pts · {save.scout.pts} left)
+            {kn >= 100 ? "Fully scouted" : `Scout · ${SCOUT_ONE} of your ${save.scout.pts} points`}
           </button>
         </div>
       </div>
     </div>
   );
+}
+
+/** From the range your scouts see against your weakest starter: an honest answer, not a promise. */
+function startCall(lo: number, hi: number, weakest: number): string {
+  if (lo > weakest) return "Yes, from day one";
+  if (hi > weakest) return "He'd push for the job";
+  return "No, he'd be depth at first";
 }

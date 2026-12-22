@@ -22,7 +22,7 @@ import { capSheet, log, remainingThisSeason, rosterMax, weeksPaid } from "./offi
 import { STARTERS, POS_LABEL } from "./positions";
 import { hashId } from "./ratings";
 import { rosterOf, standings, teamOverall, type DraftPick, type RebuildSave } from "./season";
-import type { Player, Pos } from "./types";
+import type { Contract, Player, Pos } from "./types";
 
 export type Asset = { kind: "player"; id: string } | { kind: "pick"; s: number; r: number; o: number };
 
@@ -337,6 +337,25 @@ export function closeness(v: Verdict): string {
 
 // ---------------------------------------------------------------- doing the trade
 
+/**
+ * What happens to a player's contract if he is traded right now: the dead money his old team keeps,
+ * by season (the signing bonus stays with the team that paid it, and so does the salary already paid
+ * this season), and the deal that moves with him. executeTrade books exactly this, and the trade
+ * screen shows it before the deal is sent (insight.ts tradeImpact).
+ */
+export function contractIfTraded(save: RebuildSave, p: Player): { dead: { s: number; amt: number }[]; k: Contract } | null {
+  const c = p.k;
+  if (!c) return null;
+  const share = weeksPaid(save) / REGULAR_WEEKS;
+  const i0 = Math.max(0, save.season - c.s);
+  const dead: { s: number; amt: number }[] = [];
+  for (let i = i0; i < c.base.length; i++) {
+    const amt = (c.pro[i] ?? 0) + (i === i0 ? paidSoFar(c, save.season, share) : 0);
+    if (amt) dead.push({ s: c.s + i, amt });
+  }
+  return { dead, k: afterTrade(c, save.season, share) };
+}
+
 export function executeTrade(save: RebuildSave, o: Offer): boolean {
   if (hardBlock(save, o)) return false;
   const move = (assets: Asset[], from: number, to: number) => {
@@ -344,17 +363,10 @@ export function executeTrade(save: RebuildSave, o: Offer): boolean {
       if (a.kind === "player") {
         const p = save.players.find((x) => x.id === a.id);
         if (!p) continue;
-        if (p.k) {
-          // The signing bonus stays with the team that paid it, season by season,
-          // and so does the salary already paid this season.
-          const c = p.k;
-          const share = weeksPaid(save) / REGULAR_WEEKS;
-          const i0 = Math.max(0, save.season - c.s);
-          for (let i = i0; i < c.base.length; i++) {
-            const amt = (c.pro[i] ?? 0) + (i === i0 ? paidSoFar(c, save.season, share) : 0);
-            if (amt) save.dead.push({ t: from, s: c.s + i, amt, id: p.id, n: p.n });
-          }
-          p.k = afterTrade(p.k, save.season, share);
+        const moved = contractIfTraded(save, p);
+        if (moved) {
+          for (const d of moved.dead) save.dead.push({ t: from, s: d.s, amt: d.amt, id: p.id, n: p.n });
+          p.k = moved.k;
         }
         leaderLeft(save, p, from);
         p.t = to;
