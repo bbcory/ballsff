@@ -13,6 +13,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CORNER_Y, CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
 import { Arena } from "./arena3d";
+import { Fx } from "./fx3d";
 import { hash, Rig, type RigCtx, type TeamLook } from "./player3d";
 import type { Ent, Ev, HoopSim } from "@/lib/rebuild/nba/play/sim";
 
@@ -400,6 +401,10 @@ export class Court3D {
   private reflRT: THREE.WebGLRenderTarget | null = null;
   private reflCam = new THREE.PerspectiveCamera();
   private reflOn = true;
+  private fx = new Fx();
+  private teamHex: [number, number] = [0xffffff, 0xffffff];
+  private wasUp: number[] = [];
+  private shotZoom = 0;
   private trail: THREE.Mesh[] = [];
   private trailOn = 0;
   private punch = 0;
@@ -447,8 +452,8 @@ export class Court3D {
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.04;
     this.scene.add(sun, sun.target);
-    const rim = new THREE.DirectionalLight(0xa9c4ff, 0.6);
-    rim.position.set(-20, 26, -18);
+    const rim = new THREE.DirectionalLight(0xa9c4ff, 0.42);
+    rim.position.set(-26, 44, -6);
     rim.layers.enableAll();
     this.scene.add(rim);
     // A warm kick from the other side, so faces away from the key light still read.
@@ -465,6 +470,8 @@ export class Court3D {
       this.disposables.push(this.arena);
     }
     this.build(kit);
+    this.scene.add(this.fx.group);
+    this.disposables.push(this.fx);
 
     // Ball.
     const ballTex = new THREE.CanvasTexture(paintBall());
@@ -622,7 +629,8 @@ export class Court3D {
 
     // Floor.
     const floorGeo = keep(new THREE.PlaneGeometry(FX1 - FX0, FY1 - FY0));
-    const floorMat = keep(new THREE.MeshStandardMaterial({ map: tex(paintFloor(kit)), roughness: 0.3, metalness: 0, envMapIntensity: 1.1 }));
+    // The lamps' own glare is held right down: the shine comes from the mirror pass, which can't wash the paint out.
+    const floorMat = keep(new THREE.MeshPhysicalMaterial({ map: tex(paintFloor(kit)), roughness: 0.4, metalness: 0, envMapIntensity: 0.8, specularIntensity: 0.22 }));
     const glossy = (m: THREE.MeshStandardMaterial) => {
       m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.refl);
@@ -674,7 +682,6 @@ export class Court3D {
       c.beginPath();
       c.arc(0, 0, 205, 0, TAU);
       c.stroke();
-      c.rotate(-Math.PI / 2);
       c.textAlign = "center";
       c.textBaseline = "middle";
       c.font = "900 190px ui-sans-serif, system-ui, sans-serif";
@@ -688,7 +695,7 @@ export class Court3D {
       c.fillStyle = "rgba(255,255,255,0.85)";
       c.fillText(kit.city.toUpperCase(), 0, -118, 300);
       c.fillText(kit.name.toUpperCase(), 0, 138, 300);
-      const m = keep(new THREE.MeshStandardMaterial({ map: tex(cv), transparent: true, roughness: 0.32, envMapIntensity: 1.1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const m = keep(new THREE.MeshPhysicalMaterial({ map: tex(cv), transparent: true, roughness: 0.4, envMapIntensity: 0.8, specularIntensity: 0.22, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       glossy(m);
       const logo = new THREE.Mesh(keep(new THREE.PlaneGeometry(13.2, 13.2)), m);
       logo.rotation.x = -Math.PI / 2;
@@ -805,7 +812,7 @@ export class Court3D {
     this.sizeRefl();
     this.cam.aspect = this.w / this.h;
     // Wide enough to see sideline to sideline whichever way the screen is turned.
-    const hfov = this.cam.aspect >= 1.3 ? 62 : 46;
+    const hfov = this.cam.aspect >= 1.3 ? 50 : 38;
     this.cam.fov = (2 * Math.atan(Math.tan((hfov * Math.PI) / 360) / this.cam.aspect) * 180) / Math.PI;
     if (this.cam.aspect < 1.3) this.cam.fov = Math.min(64, this.cam.fov);
     this.cam.updateProjectionMatrix();
@@ -858,6 +865,7 @@ export class Court3D {
     const key = sim.ents.map((e) => `${e.pl.id}:${e.team}`);
     if (key.length === this.rigFor.length && key.every((k, i) => k === this.rigFor[i])) return;
     if (!this.looks.length) {
+      this.teamHex = [paints(kits[0]).main.getHex(), paints(kits[1]).main.getHex()];
       this.looks = kits.map((kit, side) => {
         const { main, trim } = paints(kit);
         // Home wears the color, visitors wear white.
@@ -896,10 +904,27 @@ export class Court3D {
   events(sim: HoopSim, evs: readonly Ev[]) {
     for (const ev of evs) {
       this.react(sim, ev);
+      const rim = this.ctx.rim;
       if (ev.k === "make") {
         this.netT = 0;
         if (!ev.swish) this.rimT = 0;
-      } else if (ev.k === "miss" && !ev.air) this.rimT = 0;
+        const col = this.teamHex[sim.ents[ev.e]?.team ?? 0];
+        const big = ev.kind === "dunk" || ev.pts === 3;
+        this.fx.spawn("ring", rim.x, rim.y - 0.7, rim.z, 0xffffff, 1.4, big ? 7 : 4.2, big ? 0.7 : 0.5, 0.85);
+        if (big) this.fx.spawn("ring", rim.x, rim.y - 0.2, rim.z, col, 1, 11, 0.9, 0.9);
+        if (ev.kind === "dunk") {
+          this.fx.spawn("star", rim.x, rim.y, rim.z, 0xfff2c8, 1.5, 8, 0.4, 1);
+          this.fx.spawn("glow", rim.x, rim.y, rim.z, col, 3, 13, 0.6, 0.8);
+        } else if (ev.swish) this.fx.spawn("glow", rim.x, rim.y - 0.8, rim.z, 0xffffff, 1, 4.5, 0.45, 0.7);
+      } else if (ev.k === "miss" && !ev.air) {
+        this.rimT = 0;
+        this.fx.spawn("star", this.ball.position.x, this.ball.position.y, this.ball.position.z, 0xffc37a, 0.5, 2.1, 0.22, 0.8);
+      } else if (ev.k === "block") this.fx.spawn("star", this.ball.position.x, this.ball.position.y, this.ball.position.z, 0xff6a4a, 1.2, 6.5, 0.4, 1);
+      else if (ev.k === "steal") this.fx.spawn("star", this.lastBall.x, this.lastBall.y, this.lastBall.z, 0xffffff, 0.8, 4.2, 0.32, 0.95);
+      else if (ev.k === "move") {
+        const e = sim.ents[ev.e];
+        if (e) this.fx.spawn("puff", this.wx(e.x), 0.5, this.wz(e.y), 0xfff4e2, 1.2, 4, 0.5, ev.timed ? 0.4 : 0.22, 1.2);
+      } else if (ev.k === "bounce" && ev.v > 5) this.fx.spawn("puff", this.ball.position.x, 0.3, this.ball.position.z, 0xfff4e2, 0.5, 1.6, 0.3, 0.2, 0.6);
       else if (ev.k === "release" && !ev.auto && ev.kind !== "dunk") {
         const e = sim.ents[ev.e]!;
         this.flashT = 0;
@@ -1052,6 +1077,18 @@ export class Court3D {
     const bs = CT.ballR * (1 + by * 0.06);
     this.ballBlob.scale.set(bs, bs, 1);
 
+    // Somebody comes down: dust off the floor.
+    for (let i = 0; i < sim.ents.length; i++) {
+      const e = sim.ents[i]!;
+      const up = this.wasUp[i] ?? 0;
+      if (e.z <= 0.02 && up > 1.2) {
+        this.fx.spawn("puff", this.wx(e.x), 0.4, this.wz(e.y), 0xfff4e2, 1.4, 4.4 + up * 0.5, 0.55, 0.3, 0.9);
+        this.fx.spawn("ring", this.wx(e.x), 0.04, this.wz(e.y), 0xffffff, 1.2, 4.6, 0.4, 0.3);
+      }
+      this.wasUp[i] = e.z <= 0.02 ? 0 : Math.max(up, e.z);
+    }
+    this.fx.tick(dt);
+
     // Net and rim shake.
     this.netT += dt;
     this.rimT += dt;
@@ -1127,8 +1164,8 @@ export class Court3D {
     // Bringing it up, the ball handler's feet stay in the picture.
     const back = clamp(Math.max(deep, b.y), 14, 80);
     const far = Math.max(0, back - 28);
-    const cz = (five ? Math.max(back + (wide ? 31 : 40) + far * 0.3, wide ? 57 : 68) : clamp(f.y + (wide ? 36 : 46), wide ? 50 : 62, 90)) + near;
-    const cy = Math.min(33, (wide ? 17.5 : 22) + (cz - 57) * 0.3 + rise);
+    const cz = (five ? Math.max(back + (wide ? 40 : 51) + far * 0.36, wide ? 72 : 86) : clamp(f.y + (wide ? 46 : 58), wide ? 64 : 78, 112)) + near * 1.25;
+    const cy = Math.min(40, (wide ? 21.5 : 27) + (cz - 72) * 0.3 + rise);
     const lookZ = (five ? deep * 0.62 + 4 - far * 0.02 : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
     const k = this.snap ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
     this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, cy, cz), k);
@@ -1148,7 +1185,9 @@ export class Court3D {
       this.cam.position.y += Math.sin(this.clock * 70) * 0.22 * this.punch;
       this.cam.position.x += Math.cos(this.clock * 61) * 0.16 * this.punch;
     }
-    this.cam.zoom = 1 + this.punch * 0.07;
+    // It leans in a touch while a shot is going up.
+    this.shotZoom += ((sim.ents.some((e) => e.shot && e.shot.rel < 0) ? 0.045 : b.state === "shot" ? 0.02 : 0) - this.shotZoom) * Math.min(1, dt * 5);
+    this.cam.zoom = 1 + this.punch * 0.07 + this.shotZoom;
     this.cam.updateProjectionMatrix();
     this.cam.lookAt(place(this.camLook));
     if (this.debugView) {
