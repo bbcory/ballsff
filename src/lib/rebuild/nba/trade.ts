@@ -454,7 +454,8 @@ function salaryPackage(save: NbaSave, from: number, to: number, sal: number, out
 /** Build an offer from a computer team for one of another team's players. Null if they can't make it work. */
 export function buildOffer(save: NbaSave, from: number, target: NPlayer, dbg?: string[]): Deal | null {
   const to = target.t;
-  if (to < 0 || to === from) return null;
+  // A team with a person running it makes its own offers.
+  if (to < 0 || to === from || (from !== save.team && isUser(save, from))) return null;
   const toMode = save.fo[to]!.mode;
   const fromMode = save.fo[from]!.mode;
   const worthToBuyer = playerValue(save, target, fromMode);

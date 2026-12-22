@@ -161,7 +161,7 @@ export function AllStarView({ save, openPlayer }: { save: NbaSave; openPlayer: (
 
 /** Deadline day on Home: the phones, hour by hour, until the three o'clock bell. */
 export function DeadlineDesk({ save, update, goTrade }: { save: NbaSave; update: NbaUpdate; goTrade: () => void }) {
-  if (save.phase !== "reg" || save.day !== DAY.deadline) return null;
+  if (save.league || save.phase !== "reg" || save.day !== DAY.deadline) return null;
   const dl = save.dl?.s === save.season ? save.dl : { h: 0, log: [] as string[] };
   const over = dl.h >= DL_HOURS.length;
   return (
@@ -224,7 +224,7 @@ export function TalkCard({ save, p, update }: { save: NbaSave; p: NPlayer; updat
                 let r = "";
                 update((s) => {
                   r = answerTalk(s, p.id, c.k);
-                });
+                }, ["talk", p.id, c.k]);
                 setSaid(r);
               }}
               className="w-full rounded-md border border-border px-3 py-2 text-left active:bg-surface-2"

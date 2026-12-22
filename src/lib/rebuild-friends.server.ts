@@ -118,6 +118,8 @@ export function friendsCore(db: FriendsStore, tell: (notes: Note[], code: string
     delete at[r.host_team];
     save.league!.seats = at;
     if (host) sit(save, r.host_team, host);
+    // Someone deleted his account: his team goes back to the computer.
+    for (const t of [...save.league!.gms]) if (t !== r.host_team && !seats.some((x) => x.team === t)) dropGm(save, t);
     return save;
   }
 

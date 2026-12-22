@@ -7,6 +7,7 @@ import { BookOpen, ChevronRight, History, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet } from "../kit";
 import { Empty, Ghost, Plate } from "../ui";
+import { FriendsDoor } from "./nba-friends";
 import { NbBadge, NbCta, NbFace, NbSection, NbTabs, nbVars } from "./nba-ui";
 import { freshSeed } from "@/lib/games/rng";
 import { seasonText } from "@/lib/rebuild/nba/cba";
@@ -33,6 +34,7 @@ export function NbaExtras({ pack, saves, onStarted }: Props) {
   };
   return (
     <>
+      <FriendsDoor pack={pack} />
       <NbSection title="More ways to play">
         <div className="space-y-2">
           {(

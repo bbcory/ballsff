@@ -6,10 +6,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import "@/lib/rebuild/nba/wire";
+import type { Op } from "@/lib/rebuild/nba/friends";
 import type { NbaSave } from "@/lib/rebuild/nba/save";
 import { loadNbaSave, writeNbaSave } from "@/lib/rebuild/nba/store";
 
-export type NbaUpdate = (fn: (s: NbaSave) => void) => void;
+/**
+ * Change the save. In a friends league the change also has to be named (`op`), because the server
+ * does it for real: "desk" sends your own settings as they now stand. Return false from `fn` when
+ * the change didn't happen.
+ */
+export type NbaUpdate = (fn: (s: NbaSave) => void | boolean, op?: Op | "desk") => void;
 export type NbaWork = (label: string, fn: (s: NbaSave) => void) => void;
 
 export function useNbaSave(slot: number) {

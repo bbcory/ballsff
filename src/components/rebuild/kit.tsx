@@ -12,11 +12,13 @@ import type { Player, Team } from "@/lib/rebuild/types";
 // ui.tsx and this file use each other's components (functions only, nothing at load).
 import { MomentHost, teamVars } from "./ui";
 
-export function RebuildShell({ title, subtitle, back = true, children, bottom, focus = false, team }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode; /** The save's team: its colors become the screen's stripe and marks. */ team?: Team | undefined; /** Inside a franchise: no section row, the team in the bar. */ focus?: boolean }) {
+export function RebuildShell({ title, subtitle, back = true, children, bottom, focus = false, team, invited = false }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode; /** The save's team: its colors become the screen's stripe and marks. */ team?: Team | undefined; /** Inside a franchise: no section row, the team in the bar. */ focus?: boolean; /** Here on a friend's invite: the server decides what he can do, so the limited-access wall doesn't apply. */ invited?: boolean }) {
   const router = useRouter();
   const navigate = useNavigate();
   // Open to everyone once the launch switch is on; until then, the site admin and his beta testers.
-  const { allowed, loading } = useRebuildAccess();
+  const access = useRebuildAccess();
+  const allowed = invited || access.allowed;
+  const loading = !invited && access.loading;
   // The front door goes back to Games (Rebuild lives there); screens inside go back to the front door.
   const goBack = () => smartBack(router, () => void navigate({ to: "/rebuild" }));
   return (

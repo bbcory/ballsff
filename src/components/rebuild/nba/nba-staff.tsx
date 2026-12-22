@@ -99,11 +99,11 @@ export function StaffView({ save, update }: { save: NbaSave; update: NbaUpdate }
       <NbSection title="Assistant GM">
         <p className="mb-1 text-[12px] leading-snug text-muted-foreground">Hand off what you don't want to do. He never makes a trade, never fires a coach and never makes a promise to a player.</p>
         {JOBS.map(([k, label, note]) => (
-          <Toggle key={k} on={save.assist[k]} label={label} note={note} onChange={(v) => update((s) => void (s.assist[k] = v))} />
+          <Toggle key={k} on={save.assist[k]} label={label} note={note} onChange={(v) => update((s) => void (s.assist[k] = v), "desk")} />
         ))}
       </NbSection>
 
-      <NbSection title="How hard is this">
+      {!save.league && <NbSection title="How hard is this">
         <div className="mb-1 text-[12px] text-muted-foreground">Trades: how much other teams ask for</div>
         <Segmented
           value={String(save.settings.diff) as "0" | "1" | "2"}
@@ -120,7 +120,7 @@ export function StaffView({ save, update }: { save: NbaSave; update: NbaUpdate }
           <Toggle on={save.settings.fire} label="You can be fired" onChange={(v) => update((s) => void (s.settings.fire = v))} />
           <Toggle on={!!save.settings.sandbox} label="No money rules for you" note="Your team ignores the cap, the aprons and salary matching. Everyone else still plays by them." onChange={(v) => update((s) => void (s.settings.sandbox = v))} />
         </div>
-      </NbSection>
+      </NbSection>}
 
       {open === "system" && (
         <Sheet title="Pick a system" onClose={() => setOpen(null)}>
@@ -137,7 +137,7 @@ export function StaffView({ save, update }: { save: NbaSave; update: NbaUpdate }
                     type="button"
                     disabled={!!lock || on}
                     onClick={() => {
-                      update((x) => setSystem(x, s.k));
+                      update((x) => setSystem(x, s.k), ["system", s.k]);
                       setOpen(null);
                     }}
                     className={`w-full rounded-md border p-3 text-left ${on ? "border-2 border-[var(--tm-ink)]" : "border-border"} ${lock && !on ? "opacity-50" : ""}`}
@@ -211,7 +211,7 @@ function CoachSheet({ save, update, onClose }: { save: NbaSave; update: NbaUpdat
                     update((s) => {
                       s.coaches ??= pool;
                       hireCoach(s, s.team, c.n);
-                    });
+                    }, ["coach", c.n]);
                     celebrate({ tag: "New coach", title: c.n, sub: systemOf(c.sys).name, tone: "team" });
                     onClose();
                   }}

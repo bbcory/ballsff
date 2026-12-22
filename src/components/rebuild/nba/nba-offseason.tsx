@@ -15,7 +15,7 @@ import { NbBadge, NbCta, NbFace, NbLink, NbRow, NbSection } from "./nba-ui";
 import type { HomeProps } from "./nba-home";
 import { levels, ROSTER_MAX, seasonText, TWO_WAY_SLOTS, ZONE_NAME, zoneOf } from "@/lib/rebuild/nba/cba";
 import { potText, TRAIT_LABEL, traitRead } from "@/lib/rebuild/nba/dev";
-import { draftDone, draftSlots, makePick, simDraft, slotNow } from "@/lib/rebuild/nba/draft";
+import { boardChoice, draftDone, draftSlots, makePick, simDraft, slotNow } from "@/lib/rebuild/nba/draft";
 import { jobWord, takeJob } from "@/lib/rebuild/nba/people";
 import { answerSheet, faDay, optionCalls, talkState, type OptionCall } from "@/lib/rebuild/nba/market";
 import { payroll, waive, waiveCost } from "@/lib/rebuild/nba/office";
@@ -64,11 +64,12 @@ export function OffseasonDesk(props: HomeProps) {
         {off.step === "camp" && <Camp {...props} />}
       </div>
 
-      <div className="mt-6">
+      {/* In a friends league the commissioner's desk moves the calendar. */}
+      {!save.league && <div className="mt-6">
         <NbCta icon={off.step === "camp" ? Play : FastForward} onClick={go} disabled={!!busy || !!block} sub={block ?? undefined}>
           {busy ?? (next ? `On to ${STEP_NAME[next] === "The draft" ? "the draft" : STEP_NAME[next].toLowerCase().replace("summer league", "Summer League")}` : "Start the season")}
         </NbCta>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -208,7 +209,7 @@ function LotteryNight({ save, update, openPlayer }: HomeProps) {
   const me = list.find((x) => x.t === save.team);
   const owned = draftSlots(save).filter((s) => s.t === save.team);
   const shown = done ? list.length : n;
-  const finish = () => update((s) => void ((s.off!.seen ??= {})["lot"] = 1));
+  const finish = () => update((s) => void ((s.off!.seen ??= {})["lot"] = 1), ["lottery"]);
   useEffect(() => {
     if (!on || done) return;
     if (n >= list.length) {
@@ -323,7 +324,8 @@ function DraftRoom(props: HomeProps) {
       const r = makePick(s, p.id);
       good = r.ok;
       if (!r.ok) toast.error(r.why ?? "That pick didn't go through.");
-    });
+      return r.ok;
+    }, ["pick", p.id]);
     if (good) celebrate({ tag: `Pick ${now.n}`, title: p.n, sub: p.col ? `${p.p}, ${p.col}` : p.p, tone: "team" });
   };
 
@@ -345,9 +347,9 @@ function DraftRoom(props: HomeProps) {
           </div>
           {!mineNow && (
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" disabled={!!busy} onClick={() => work("Picks coming in…", (s) => void simDraft(s))} className="h-11 rounded-md bg-foreground text-sm font-semibold text-background disabled:opacity-50">
+              {!save.league && <button type="button" disabled={!!busy} onClick={() => work("Picks coming in…", (s) => void simDraft(s))} className="h-11 rounded-md bg-foreground text-sm font-semibold text-background disabled:opacity-50">
                 {nextMine ? "Go to my pick" : "Finish the draft"}
-              </button>
+              </button>}
               <Ghost onClick={() => goTrade(`t:${now.t},w:pk:${save.season}:${now.r}:${now.o}`)}>Trade for this pick</Ghost>
             </div>
           )}
@@ -358,6 +360,11 @@ function DraftRoom(props: HomeProps) {
                 <Ghost onClick={() => goTrade(`g:${myKey}`)}>Trade the pick</Ghost>
                 <Ghost
                   onClick={async () => {
+                    if (save.league) {
+                      const ok = await askConfirm({ title: "Let the scouts make this pick?", description: "They take the best player on your board, or off the rankings if you don't have one.", confirmLabel: "Let them pick", cancelLabel: "Not yet" });
+                      if (ok) update((s) => void makePick(s, boardChoice(s)!.id), ["autopick"]);
+                      return;
+                    }
                     const ok = await askConfirm({ title: "Let the scouts finish the draft?", description: "They make the rest of your picks from your board first, then from the rankings.", confirmLabel: "Let them pick", cancelLabel: "Not yet" });
                     if (ok) work("Finishing the draft…", (s) => void simDraft(s, { toEnd: true }));
                   }}
@@ -391,7 +398,7 @@ function DraftRoom(props: HomeProps) {
                     className="h-10 rounded-md bg-foreground text-sm font-semibold text-background"
                     onClick={async () => {
                       const ok = await askConfirm({ title: `Move down with the ${save.teams[o.from]!.n}?`, description: `You send pick ${now!.n} and get ${o.deal.get.map((k) => assetLabel(save, k)).join(" and ")}.`, confirmLabel: "Take the deal", cancelLabel: "Not yet" });
-                      if (ok) update((s) => executeDeal(s, o.deal));
+                      if (ok) update((s) => executeDeal(s, o.deal), ["deal", o.deal]);
                     }}
                   >
                     Take it
@@ -485,7 +492,7 @@ function Options({ save, update, openPlayer }: HomeProps) {
       delete seen[k];
       delete seen[`${k}:no`];
       seen[yes ? k : `${k}:no`] = 1;
-    });
+    }, ["opt", optKey(c.p.id, c.kind, c.season), yes]);
   const expiring = rosterOf(save, save.team).filter((p) => p.c && p.c.k !== "tw" && p.c.k !== "d10" && lastYear(p) === save.season);
   const extend = rosterOf(save, save.team)
     .filter((p) => p.ovr >= 70 && lastYear(p) <= save.season + 1 && talkState(save, p).can)
@@ -620,7 +627,7 @@ function FreeAgency({ save, update, work, busy, openPlayer, goTab }: HomeProps) 
           <div className="text-[11px] text-muted-foreground">under contract</div>
         </div>
       </div>
-      {!over && (
+      {!over && !save.league && (
         <button type="button" disabled={!!busy || !!off.sheets?.length} onClick={() => work("Phones are ringing…", (s) => void faDay(s))} className="mt-3 h-11 w-full rounded-md bg-foreground text-sm font-semibold text-background disabled:opacity-50">
           {busy ?? (day === 0 ? "Open the market" : "Next day")}
         </button>
@@ -644,7 +651,8 @@ function FreeAgency({ save, update, work, busy, openPlayer, goTab }: HomeProps) 
                     update((x) => {
                       const r = answerSheet(x, s.id, v);
                       if (!r.ok) toast.error(r.why);
-                    })
+                      return r.ok;
+                    }, ["sheet", s.id, v])
                   }
                   className={`h-10 rounded-md text-sm font-semibold ${v ? "bg-foreground text-background" : "border border-border"}`}
                 >
@@ -713,7 +721,7 @@ function FreeAgency({ save, update, work, busy, openPlayer, goTab }: HomeProps) 
           ))}
         </ul>
       </NbSection>
-      {!over && <p className="mt-2 text-[11px] text-muted-foreground">Moving on plays out the rest of the signing period without you.</p>}
+      {!over && !save.league && <p className="mt-2 text-[11px] text-muted-foreground">Moving on plays out the rest of the signing period without you.</p>}
       {target && target.t === -1 && <TermsSheet save={save} p={target} mode="sign" update={update} onClose={() => setTerms(null)} />}
     </div>
   );
@@ -775,7 +783,8 @@ function Camp({ save, update, openPlayer, goTab }: HomeProps) {
     update((s) => {
       const r = waive(s, p.id);
       if (!r.ok) toast.error(r.why);
-    });
+      return r.ok;
+    }, ["waive", p.id]);
   };
   return (
     <div>

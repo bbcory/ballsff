@@ -82,7 +82,7 @@ export function AgentsView({ save, update, openPlayer, deal, setDeal }: { save: 
                       sub={`Your offer: ${o.y.length} year${o.y.length === 1 ? "" : "s"}, ${money(o.y[0]!)} to start`}
                       onClick={() => setDeal(`fa:${p.id}`)}
                       right={
-                        <button type="button" className="h-8 shrink-0 rounded border border-border px-2.5 text-xs font-semibold" onClick={(e) => (e.stopPropagation(), update((s) => setOffer(s, p.id, null)))}>
+                        <button type="button" className="h-8 shrink-0 rounded border border-border px-2.5 text-xs font-semibold" onClick={(e) => (e.stopPropagation(), update((s) => setOffer(s, p.id, null), ["bid", p.id, null]))}>
                           Pull it
                         </button>
                       }
@@ -214,15 +214,20 @@ export function TermsSheet({ save, p, mode, update, onClose }: { save: NbaSave; 
   const send = () => {
     const o: Offer = { first: f, years: y, way, ...(option !== "none" && y >= 2 && !flat ? { opt: option } : {}) };
     if (wait) {
-      update((s) => setOffer(s, p.id, o));
+      update((s) => setOffer(s, p.id, o), ["bid", p.id, o]);
       toast.success(`Offer in to ${p.n}. He answers when the day moves on.`);
       onClose();
       return;
     }
     let r: { ok: boolean; why?: string; counter?: number | undefined } = { ok: false };
-    update((s) => {
-      r = mode === "extend" ? offerExtension(s, p.id, { first: f, years: y, ...(o.opt ? { opt: o.opt } : {}) }) : signNow(s, p.id, o);
-    });
+    const ext = { first: f, years: y, ...(o.opt ? { opt: o.opt } : {}) };
+    update(
+      (s) => {
+        r = mode === "extend" ? offerExtension(s, p.id, ext) : signNow(s, p.id, o);
+        return r.ok;
+      },
+      mode === "extend" ? ["extend", p.id, ext] : ["sign", p.id, o],
+    );
     if (r.ok) {
       celebrate({ tag: mode === "extend" ? "Extended" : "Signed", title: p.n, sub: flat ? WAY_NAME[way] : `${y} year${y === 1 ? "" : "s"}, ${money(total)}`, tone: "team" });
       onClose();

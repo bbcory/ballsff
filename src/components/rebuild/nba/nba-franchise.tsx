@@ -46,12 +46,20 @@ export function phaseLabel(save: NbaSave): string {
   return `${date} · Regular season`;
 }
 
-export function NbaFranchise({ slot, search, go }: { slot: number; search: NbaSearch; go: (next: Partial<NbaSearch>, replace?: boolean) => void }) {
-  const { save, version, update, work, busy } = useNbaSave(slot);
+type Go = (next: Partial<NbaSearch>, replace?: boolean) => void;
+/** A save on this device. */
+export function NbaFranchise({ slot, search, go }: { slot: number; search: NbaSearch; go: Go }) {
+  const store = useNbaSave(slot);
+  return <NbaShell store={store} search={search} go={go} />;
+}
+
+/** The screens, over wherever the save lives (this device, or the server for a friends league). */
+export function NbaShell({ store, search, go, invited = false }: { store: ReturnType<typeof useNbaSave>; search: NbaSearch; go: Go; invited?: boolean }) {
+  const { save, version, update, work, busy } = store;
   const openPlayer = (id: string) => go({ player: id });
   const openGame = (id: number) => go({ game: String(id) });
   const openTeam = (t: number) => go({ player: `team:${t}` });
-  const liveMode = search.call === "full" ? "coach" : search.watch === "live" ? "watch" : null;
+  const liveMode = save?.league ? null : search.call === "full" ? "coach" : search.watch === "live" ? "watch" : null;
 
   // A live game left open (app closed, back button): the coach finishes it. It can't be restarted, so it can't be rerolled.
   useEffect(() => {
@@ -111,7 +119,7 @@ export function NbaFranchise({ slot, search, go }: { slot: number; search: NbaSe
   );
 
   return (
-    <RebuildShell title={team.n} subtitle={phaseLabel(save)} team={{ c: team.c, c2: team.c2 } as never} bottom={liveMode ? undefined : bottom} focus>
+    <RebuildShell title={team.n} subtitle={phaseLabel(save)} team={{ c: team.c, c2: team.c2 } as never} bottom={liveMode ? undefined : bottom} focus invited={invited}>
       <div data-v={version} className="nb">
         {search.tab === "hub" && (
           <NbaHome save={save} update={update} work={work} busy={busy} openGame={openGame} openPlayer={openPlayer} goTab={(tab, view, deal) => go({ tab, view, deal })} openLive={(mode) => go(mode === "coach" ? { call: "full" } : { watch: "live" })} goTrade={goTrade} />

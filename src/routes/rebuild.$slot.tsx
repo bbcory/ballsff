@@ -18,6 +18,7 @@ import { SAVE_SLOTS } from "@/lib/rebuild/season";
 import { phaseOf } from "@/lib/rebuild/phase";
 import { useEffect } from "react";
 import { NbaFranchise } from "@/components/rebuild/nba/nba-franchise";
+import { NbaFriendsFranchise, parseFriendsSlot } from "@/components/rebuild/nba/nba-friends";
 import { parseNbaSlot } from "@/lib/rebuild/nba/store";
 
 type Tab = "hub" | "team" | "office" | "draft" | "league";
@@ -58,17 +59,20 @@ export const Route = createFileRoute("/rebuild/$slot")({
   component: Franchise,
 });
 
-/** Basketball saves use slots "n0"…; everything else is a football save. */
+/** Basketball saves use slots "n0"…, basketball leagues with friends "f-CODE"; everything else is a football save. */
 function Franchise() {
   const { slot } = Route.useParams();
-  return parseNbaSlot(slot) !== null ? <NbaRoute slot={parseNbaSlot(slot) as number} param={slot} /> : <FootballFranchise />;
+  const nba = parseNbaSlot(slot);
+  if (nba !== null || parseFriendsSlot(slot)) return <NbaRoute slot={nba} param={slot} />;
+  return <FootballFranchise />;
 }
 
-function NbaRoute({ slot, param }: { slot: number; param: string }) {
+function NbaRoute({ slot, param }: { slot: number | null; param: string }) {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const go = (next: Partial<Search>, replace = false) =>
     void navigate({ to: "/rebuild/$slot", params: { slot: param }, search: (prev): Search => ({ ...prev, ...next, tab: next.tab ?? (TABS.includes(prev.tab as Tab) ? (prev.tab as Tab) : "hub") }), replace });
+  if (slot === null) return <NbaFriendsFranchise key={param} code={parseFriendsSlot(param) as string} search={search} go={go} />;
   return <NbaFranchise slot={slot} search={search} go={go} />;
 }
 

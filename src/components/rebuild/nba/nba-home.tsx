@@ -10,6 +10,7 @@ import { AlertRow, Empty, Flag, Form, Ghost, Plate } from "../ui";
 import { Court, NbBadge, NbClock, NbCta, NbLink, NbRow, NbSection, lastName } from "./nba-ui";
 import { DeadlineDesk } from "./nba-events";
 import { OffseasonDesk } from "./nba-offseason";
+import { LeagueDesk } from "./nba-friends";
 import { StoryCard } from "./nba-story";
 import type { NbaUpdate, NbaWork } from "./use-nba-save";
 import { dateText, seasonText } from "@/lib/rebuild/nba/cba";
@@ -110,11 +111,14 @@ export function NbaHome(props: HomeProps) {
 
       {/* The one thing to do. */}
       <div className="mt-4">
+        {save.league && <LeagueDesk save={save} goTrade={props.goTrade} />}
         {save.phase === "off" ? (
-          <OffseasonDesk {...props} />
+          <div className={save.league ? "mt-7" : ""}>
+            <OffseasonDesk {...props} />
+          </div>
         ) : today ? (
           <GameDesk {...props} g={today} />
-        ) : !stillAlive(save) ? (
+        ) : save.league ? null : !stillAlive(save) ? (
           <NbSection title="Your season is over">
             <p className="text-sm text-muted-foreground">The playoffs go on without you. Sim to the end, then the offseason starts: awards, the lottery, the draft and free agency.</p>
             <NbCta className="mt-3" icon={FastForward} onClick={simOn} disabled={!!busy}>
@@ -209,7 +213,7 @@ function InboxRow({ item, update, goTab, openPlayer, goTrade }: HomeProps & { it
     update((s) => {
       const it = s.inbox.find((x) => x.id === item.id);
       if (it) it.done = 1;
-    });
+    }, ["inbox", item.id]);
   const open = () => {
     if (item.k === "offer") goTrade(item.ref);
     else if (item.k === "injury" && item.ref) openPlayer(item.ref);
@@ -298,10 +302,10 @@ function GameDesk({ save, update, work, busy, openGame, openPlayer, openLive, g 
         </p>
       )}
       <PlanRow save={save} update={update} g={g} />
-      <NbCta className="mt-3" icon={Play} onClick={() => openLive("coach")} disabled={!!busy}>
+      {!save.league && <NbCta className="mt-3" icon={Play} onClick={() => openLive("coach")} disabled={!!busy}>
         Coach the game
-      </NbCta>
-      <div className="mt-2 grid grid-cols-2 gap-2">
+      </NbCta>}
+      {!save.league && <div className="mt-2 grid grid-cols-2 gap-2">
         <Ghost icon={Tv} onClick={() => openLive("watch")} disabled={!!busy}>
           Watch
         </Ghost>
@@ -318,7 +322,7 @@ function GameDesk({ save, update, work, busy, openGame, openPlayer, openLive, g 
         >
           {busy ?? "Sim it"}
         </Ghost>
-      </div>
+      </div>}
     </NbSection>
   );
 }
@@ -338,7 +342,7 @@ function PlanRow({ save, update, g }: { save: NbaSave; update: HomeProps["update
       if (gp[k] === id) delete gp[k];
       else gp[k] = id;
       s.gp = gp;
-    });
+    }, "desk");
   const list = (t: number, k: "feed" | "dbl") => {
     const cur = k === "feed" ? save.gp?.feed : save.gp?.dbl;
     const ser = k === "feed" ? mine : theirs;

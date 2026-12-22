@@ -10,6 +10,8 @@ import { askConfirm } from "@/components/confirm-host";
 import { Sheet } from "../kit";
 import { Empty, Flag, Ghost } from "../ui";
 import { NbBadge, NbCta, NbLink, NbRow, NbSection, NbTabs } from "./nba-ui";
+import { PeopleOffers } from "./nba-friends";
+import { useFriends } from "./use-nba-friends";
 import type { NbaUpdate } from "./use-nba-save";
 import { levels, ZONE_NAME, zoneOf } from "@/lib/rebuild/nba/cba";
 import { recordOf } from "@/lib/rebuild/nba/league";
@@ -60,7 +62,10 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
   const hasBoth = d.b >= 0 && d.give.length > 0 && d.get.length > 0;
   const chk = d.b >= 0 ? checkDeal(save, d) : null;
   const standing = save.offers.find((o) => o.from === d.b && sameSet(o.give, d.get) && sameSet(o.want, d.give));
-  const ans = hasBoth && chk?.ok ? (standing ? { yes: true, gets: 1, gives: 1, why: [standing.why, "This is the offer they made. They'll do it as it stands."] } : answer(save, d)) : null;
+  // Another person runs that team: the deal goes to him, not to the computer.
+  const friends = useFriends();
+  const gm = friends && d.b >= 0 ? friends.view.gms.find((g) => g.team === d.b) : undefined;
+  const ans = !gm && hasBoth && chk?.ok ? (standing ? { yes: true, gets: 1, gives: 1, why: [standing.why, "This is the offer they made. They'll do it as it stands."] } : answer(save, d)) : null;
   const wantPlayers = d.get.filter((k) => !isPickKey(k));
 
   const make = async () => {
@@ -72,7 +77,7 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
       cancelLabel: "Not yet",
     });
     if (!ok) return;
-    update((s) => executeDeal(s, d));
+    update((s) => executeDeal(s, d), ["deal", d]);
     toast.success(`Trade made with the ${partner.n}`);
     setShop(null);
     setDeal(undefined);
@@ -103,6 +108,8 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
           </div>
         </NbSection>
       )}
+
+      <PeopleOffers save={save} goTrade={() => window.scrollTo({ top: 0 })} />
 
       <NbSection title="Build a deal" action={d.b >= 0 || d.give.length ? <NbLink onClick={() => (setHint(null), setShop(null), setDeal(undefined))}>Clear</NbLink> : undefined}>
         <button type="button" onClick={() => setPicker("team")} className="flex w-full items-center gap-3 rounded-md border border-border px-3 py-2.5 text-left active:bg-surface-2">
@@ -208,13 +215,27 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
 
       {d.b >= 0 && (
         <div className="mt-5 space-y-2">
+          {gm && friends ? (
+            <NbCta
+              disabled={!open || !hasBoth || !chk?.ok || !!friends.busy}
+              sub={!hasBoth ? "Both teams have to send something" : !chk?.ok ? "The league office wouldn't allow it yet" : `${gm.name} decides`}
+              onClick={async () => {
+                if (!(await friends.offer(d))) return;
+                toast.success(`Offer sent to ${gm.name}`);
+                setDeal(undefined);
+              }}
+            >
+              {friends.busy ?? "Send the offer"}
+            </NbCta>
+          ) : (
           <NbCta onClick={() => void make()} disabled={!open || !chk?.ok || !ans?.yes} sub={!hasBoth ? "Both teams have to send something" : !chk?.ok ? "The league office wouldn't allow it yet" : !ans?.yes ? "They haven't said yes" : undefined}>
             Make the trade
           </NbCta>
-          <Ghost className="w-full" disabled={!wantPlayers.length} onClick={take}>
+          )}
+          {!gm && <Ghost className="w-full" disabled={!wantPlayers.length} onClick={take}>
             What would it take?
-          </Ghost>
-          {!wantPlayers.length && <p className="text-center text-[11px] text-muted-foreground">Add a player you want and they'll name a price.</p>}
+          </Ghost>}
+          {!gm && !wantPlayers.length && <p className="text-center text-[11px] text-muted-foreground">Add a player you want and they'll name a price.</p>}
         </div>
       )}
 
@@ -430,7 +451,7 @@ function OfferCard({ save, o, focus, update, edit }: { save: NbaSave; o: TradeOf
     update((s) => {
       s.offers = s.offers.filter((x) => x.id !== o.id);
       s.inbox = s.inbox.filter((i) => !(i.k === "offer" && i.ref === String(o.id)));
-    });
+    }, ["offerNo", o.id]);
   const accept = async () => {
     const ok = await askConfirm({ title: `Accept the ${team.n}'s offer?`, description: `You send ${names(o.want)}. You get ${names(o.give)}. It can't be undone.`, confirmLabel: "Accept", cancelLabel: "Not yet" });
     if (!ok) return;
@@ -439,7 +460,8 @@ function OfferCard({ save, o, focus, update, edit }: { save: NbaSave; o: TradeOf
       const r = acceptOffer(s, o.id);
       if (!r.ok) why = r.why ?? "The deal no longer works.";
       else s.inbox = s.inbox.filter((i) => !(i.k === "offer" && i.ref === String(o.id)));
-    });
+      return r.ok;
+    }, ["offerYes", o.id]);
     if (why) toast.error(why);
     else toast.success(`Trade made with the ${team.n}`);
   };
@@ -549,7 +571,7 @@ function Block({ save, update, openPlayer, shopIt }: { save: NbaSave; update: Nb
       const f = s.fo[s.team]!;
       const cur = f.block ?? [];
       f.block = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-    });
+    }, "desk");
   const team = save.teams[save.team]!;
   return (
     <NbSection title="Your trade block" action={<NbLink onClick={() => setAdding(true)}>Edit</NbLink>}>

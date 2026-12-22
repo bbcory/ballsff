@@ -86,7 +86,7 @@ function Board({ save, update, openPlayer }: Props) {
               points. A look costs {SCOUT_COST}. You get {SCOUT_WEEKLY} a week.
             </div>
           </div>
-          <Ghost disabled={save.scout < SCOUT_COST} onClick={() => update((s) => autoScout(s))}>
+          <Ghost disabled={save.scout < SCOUT_COST} onClick={() => update((s) => autoScout(s), ["autoscout"])}>
             Spend them for me
           </Ghost>
         </div>
@@ -152,7 +152,7 @@ export function BoardList({ save, update, openPlayer, onPick, limit = 30 }: { sa
                       if (!x?.pr) return;
                       if (x.pr.star) delete x.pr.star;
                       else x.pr.star = 1;
-                    })
+                    }, ["star", p.id])
                   }
                   className="flex h-10 w-7 shrink-0 flex-col items-center justify-center"
                 >
@@ -186,7 +186,8 @@ export function BoardList({ save, update, openPlayer, onPick, limit = 30 }: { sa
                       update((s) => {
                         const r = scoutProspect(s, p.id);
                         if (!r.ok) toast.error(r.why ?? "Couldn't scout him.");
-                      })
+                        return r.ok;
+                      }, ["scout", p.id])
                     }
                     className="flex h-9 w-[3.1rem] shrink-0 flex-col items-center justify-center rounded border border-border text-[11px] font-semibold leading-tight disabled:opacity-50"
                   >

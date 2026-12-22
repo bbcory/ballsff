@@ -136,7 +136,8 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
                     const r = convertTwoWay(s, p.id);
                     if (r.ok) toast.success(`${p.n} is on a standard deal`);
                     else toast.error(r.why);
-                  })
+                    return r.ok;
+                  }, ["convert", p.id])
                 }
               >
                 Give him a standard deal
@@ -149,7 +150,8 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
                     const r = assign(s, p.id, p.r === "gl" ? "nba" : "gl");
                     if (!r.ok) toast.error(r.why);
                     else toast.success(p.r === "gl" ? `${p.n} is back with the team` : `${p.n} is with the ${save.teams[save.team]!.gl}`);
-                  })
+                    return r.ok;
+                  }, ["assign", p.id, p.r === "gl" ? "nba" : "gl"])
                 }
               >
                 {p.r === "gl" ? "Call him up" : "Send to the G League"}
@@ -170,7 +172,8 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
                   update((s) => {
                     const r = waive(s, p.id);
                     if (!r.ok) toast.error(r.why);
-                  });
+                    return r.ok;
+                  }, ["waive", p.id]);
                   onClose();
                 }}
               >
@@ -468,7 +471,8 @@ function ScoutNote({ save, p, update }: { save: NbaSave; p: NPlayer; update: Nba
             update((s) => {
               const r = scoutProspect(s, p.id);
               if (!r.ok) toast.error(r.why ?? "Couldn't scout him.");
-            })
+              return r.ok;
+            }, ["scout", p.id])
           }
         >
           {pr.kn >= 100 ? "Fully scouted" : `Scout him (${SCOUT_COST} of ${save.scout})`}
@@ -480,7 +484,7 @@ function ScoutNote({ save, p, update }: { save: NbaSave; p: NPlayer; update: Nba
               if (!x?.pr) return;
               if (x.pr.star) delete x.pr.star;
               else x.pr.star = 1;
-            })
+            }, ["star", p.id])
           }
         >
           {pr.star ? "Take off my board" : "Put on my board"}
