@@ -545,7 +545,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             </div>
           )}
           {kits && game && (
-            <div className="flex items-center gap-2.5 rounded-xl border border-border bg-background/80 px-3 py-1 backdrop-blur">
+            <div className="mr-auto flex items-center gap-2.5 rounded-xl border border-border bg-background/80 px-3 py-1 backdrop-blur">
               <div className="text-center">
                 <div className="text-[10px] font-bold leading-none text-muted-foreground">{kits[0].ab}</div>
                 <div className="font-display text-2xl leading-none tabular-nums">{board.h}</div>

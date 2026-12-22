@@ -21,7 +21,7 @@ const kit = (save: NbaSave, t: number): CourtKit => {
   return { c: x.c, c2: x.c2, ab: x.ab, city: x.city, name: x.n };
 };
 const qName = (q: number) => (q > 4 ? (q > 5 ? `overtime ${q - 4}` : "overtime") : (["the first", "the second", "the third", "the fourth"][q - 1] ?? ""));
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const clock = (s: number) => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, "0")}`;
 
 type Stage = "ready" | "play" | "final";
 

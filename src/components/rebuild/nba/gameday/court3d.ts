@@ -629,8 +629,8 @@ class Rig {
       const shuffle = Math.sin(clock * 9 + this.H * 3) * 0.06 * run;
       crouch = 0.3 - run * 0.1;
       lean = 0.16 + run * 0.12;
-      aL = [-0.5 + shuffle, 0.95, 0.45];
-      aR = [-0.5 - shuffle, 0.95, 0.45];
+      aL = [-0.7 + shuffle, 0.55, 0.85];
+      aR = [-0.7 - shuffle, 0.55, 0.85];
       thL *= 0.55;
       thR *= 0.55;
       if (e.jump > 0) {
@@ -1355,9 +1355,9 @@ export class Court3D {
     // Bringing it up, the ball handler's feet stay in the picture.
     const back = clamp(Math.max(deep, b.y), 14, 80);
     const far = Math.max(0, back - 28);
-    const cz = (five ? Math.max(back + (wide ? 31 : 40) + far * 0.2, wide ? 57 : 68) : clamp(f.y + (wide ? 36 : 46), wide ? 50 : 62, 90)) + near;
+    const cz = (five ? Math.max(back + (wide ? 31 : 40) + far * 0.3, wide ? 57 : 68) : clamp(f.y + (wide ? 36 : 46), wide ? 50 : 62, 90)) + near;
     const cy = Math.min(33, (wide ? 17.5 : 22) + (cz - 57) * 0.3 + rise);
-    const lookZ = (five ? deep * 0.62 + 4 + far * 0.24 : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
+    const lookZ = (five ? deep * 0.62 + 4 - far * 0.02 : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
     const k = this.snap ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
     this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, cy, cz), k);
     this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, 3.6, lookZ), k);
