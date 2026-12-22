@@ -2,6 +2,7 @@
  * Jump In — the heads-up display around the field: the score bug, the practice
  * bar, and the little play diagrams on the call sheet.
  */
+import { usePause } from "./sideways";
 import type { ReactNode } from "react";
 import { Settings, X } from "lucide-react";
 import { ALIGN, FIELD_W, MID, OL_X, type Play, type Route, type Slot } from "@/lib/rebuild/play/design";
@@ -63,6 +64,7 @@ export function ScoreBug({
   /** Opens the controls settings. */
   onSettings?: (() => void) | undefined;
 }) {
+  const askLeave = usePause(onClose);
   return (
     <div className="mx-auto w-full max-w-[600px] px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
       <div className={`flex h-9 items-stretch overflow-hidden rounded-xl ${GLASS}`}>
@@ -83,7 +85,7 @@ export function ScoreBug({
             <Settings className="h-4 w-4" />
           </button>
         )}
-        <button type="button" onClick={onClose} aria-label="Close" className="flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-muted-foreground">
+        <button type="button" onClick={askLeave} aria-label="Pause" className="flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-muted-foreground">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -111,6 +113,7 @@ export function ScoreBug({
 
 /** The bar that floats over the practice field: who you're facing, where the ball is, and your running line. */
 export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings }: { me: Team | undefined; them: Team | undefined; yl: number; line: ReactNode; onFoe: () => void; onClose: () => void; onSettings?: (() => void) | undefined }) {
+  const askLeave = usePause(onClose);
   const bg = me?.c ?? "#333333";
   const fg = them?.c ?? "#333333";
   return (
@@ -132,7 +135,7 @@ export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings }: 
             <Settings className="h-4 w-4" />
           </button>
         )}
-        <button type="button" onClick={onClose} aria-label="Close" className="flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-muted-foreground">
+        <button type="button" onClick={askLeave} aria-label="Pause" className="flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-muted-foreground">
           <X className="h-4 w-4" />
         </button>
       </div>
