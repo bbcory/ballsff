@@ -339,9 +339,17 @@ env.sd.pk = sdOf(regP.map((c) => logit((pEst.get(c.id) as any).k.v)));
 env.sd.pbb = sdOf(regP.map((c) => logit((pEst.get(c.id) as any).bb.v)));
 env.sd.phrc = sdOf(regP.map((c) => logit((pEst.get(c.id) as any).hrc.v)));
 env.sd.pgb = sdOf(regP.map((c) => (pEst.get(c.id) as any).gb.v));
-// Estimates are pulled toward the middle, which makes them narrower than real talent: widen to the real spread.
-const WIDEN = 1.12;
+// Estimates are pulled toward the middle, which makes them narrower than real talent. Ratings are placed with
+// the spread of the estimates; the engine plays them back with the real, wider spread (env.sd), so the
+// league's best and worst teams end up as far apart as real ones (checked by the win-spread target).
+const WIDEN = 1.2;
 for (const k of Object.keys(env.sd) as (keyof MEnv["sd"])[]) env.sd[k] *= WIDEN;
+
+// From here on the league numbers are exactly what the pack stores (rounded), so a rating rebuilt in the app
+// from the pack matches the one written here.
+const r4 = (x: number) => Math.round(x * 10000) / 10000;
+for (const k of ["k", "bb", "hbp", "hrc", "babip", "xbh", "tri", "gb", "sba", "sbp", "rpg"] as const) env[k] = r4(env[k]);
+for (const k of Object.keys(env.sd) as (keyof MEnv["sd"])[]) env.sd[k] = r4(env.sd[k]);
 
 // Speed: Savant sprint speed where it exists; otherwise from steals and triples, fitted on players who have both.
 const spAll = [...sprint.entries()].filter(([, v]) => v[1] > 0.3).map(([id, v]) => [id, v[0] / v[1]] as const);
@@ -418,7 +426,7 @@ function positionsOf(c: Cand): { p: MPos; ps: MPos[]; pitcher: boolean; twoWay: 
 
 function hitterAttrs(c: Cand, p: MPos): HitAttrs {
   const e = hEst.get(c.id)!;
-  const z = (s: HStat, sign: 1 | -1) => (sign * ((H_LOGIT[s] ? logit(e[s].v) : e[s].v) - (H_LOGIT[s] ? logit(env[s]) : env[s]))) / env.sd[s];
+  const z = (s: HStat, sign: 1 | -1) => (sign * ((H_LOGIT[s] ? logit(e[s].v) : e[s].v) - (H_LOGIT[s] ? logit(env[s]) : env[s]))) / (env.sd[s] / WIDEN);
   const legs = legsOf(c.id);
   const sp = sprint.get(c.id);
   const age = ageNext(c.bio.bd);
@@ -446,9 +454,9 @@ function hitterAttrs(c: Cand, p: MPos): HitAttrs {
 
 function pitcherAttrs(c: Cand): PitAttrs {
   const e = pEst.get(c.id)!;
-  const stf = toRating((logit(e.k.v) - logit(env.k)) / env.sd.pk);
+  const stf = toRating((logit(e.k.v) - logit(env.k)) / (env.sd.pk / WIDEN));
   const v = velo.get(c.id);
-  return [stf, toRating(-(logit(e.bb.v) - logit(env.bb)) / env.sd.pbb), toRating(-(logit(e.hrc.v) - logit(env.hrc)) / env.sd.phrc), toRating((e.gb.v - env.gb) / env.sd.pgb), staFromCap(e.cap), v && v[1] > 0 ? velFromMph(v[0] / v[1]) : Math.round(clamp(56 + (stf - 60) * 0.45, 35, 85))];
+  return [stf, toRating(-(logit(e.bb.v) - logit(env.bb)) / (env.sd.pbb / WIDEN)), toRating(-(logit(e.hrc.v) - logit(env.hrc)) / (env.sd.phrc / WIDEN)), toRating((e.gb.v - env.gb) / (env.sd.pgb / WIDEN)), staFromCap(e.cap), v && v[1] > 0 ? velFromMph(v[0] / v[1]) : Math.round(clamp(56 + (stf - 60) * 0.45, 35, 85))];
 }
 
 // ---------------------------------------------------------------- contracts
@@ -680,7 +688,6 @@ const lasts = count(built.map((p) => p.n.split(" ").slice(1).join(" ").replace(/
 
 // ---------------------------------------------------------------- write
 
-const r4 = (x: number) => Math.round(x * 10000) / 10000;
 const envOut: MEnv = { ...env, k: r4(env.k), bb: r4(env.bb), hbp: r4(env.hbp), hrc: r4(env.hrc), babip: r4(env.babip), xbh: r4(env.xbh), tri: r4(env.tri), gb: r4(env.gb), sba: r4(env.sba), sbp: r4(env.sbp), rpg: r4(env.rpg), sd: Object.fromEntries(Object.entries(env.sd).map(([k, v]) => [k, r4(v)])) as MEnv["sd"] };
 const levelSteps = { h: Object.fromEntries(H_STATS.map((s) => [s, cumH[s].map(r4)])), p: Object.fromEntries(P_STATS.map((s) => [s, cumP[s].map(r4)])) };
 const pack = {

@@ -128,8 +128,11 @@ export interface MPlayer {
   inj?: MInjury;
   /** Day he can be recalled after being optioned. */
   hold?: number;
-  /** Designated for assignment on this day. */
+  /** Designated for assignment on this day (of season dfaY). */
   dfa?: number;
+  dfaY?: number;
+  /** Service days earned this season (a season can't give more than 172). */
+  sd?: number;
   /** Turned down a qualifying offer this winter (signing him costs a draft pick). */
   qo?: 1;
   /** Got a qualifying offer before (can't get another). */
