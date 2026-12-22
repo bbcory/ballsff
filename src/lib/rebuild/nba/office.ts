@@ -143,7 +143,8 @@ export interface SignOption {
 /** His own team's rights to go over the cap for him: the most it can pay in year one. */
 export function birdMax(save: NbaSave, p: NPlayer, prevSalary: number): { max: number; years: number; label: string } {
   const top = maxSalary(save.cap, p.exp);
-  if (p.bird >= 3) return { max: top, years: YEARS_BIRD, label: "Full Bird rights" };
+  // A restricted free agent coming off a rookie deal has been there three or four years: full rights.
+  if (p.bird >= 3 || p.rfa !== undefined) return { max: top, years: YEARS_BIRD, label: "Full Bird rights" };
   if (p.bird === 2) return { max: Math.min(top, Math.max(Math.round(prevSalary * 1.75), Math.round(save.cap * 0.0765))), years: 4, label: "Early Bird rights" };
   return { max: Math.min(top, Math.max(Math.round(prevSalary * 1.2), minSalary(save.cap, p.exp))), years: 4, label: "Non-Bird rights" };
 }
@@ -428,6 +429,18 @@ export function aiUpkeep(save: NbaSave, t: number) {
   }
 }
 
+/** The coach's call on who plays for the affiliate: young players outside the top ten go down for minutes and come back when the team is short. */
+export function autoGLeague(save: NbaSave, t: number) {
+  const list = rosterOf(save, t)
+    .filter((p) => p.r !== "tw")
+    .sort((a, b) => b.ovr - a.ovr);
+  const up = list.filter((p) => !isHurt(p));
+  up.forEach((p, i) => {
+    if (p.r === "gl" && (i < 10 || up.length < 11)) p.r = "nba";
+    else if (p.r === "nba" && i >= 11 && p.exp <= 2 && p.age <= 24 && p.pot > p.ovr + 2) p.r = "gl";
+  });
+}
+
 /** Once a day: injuries heal, legs recover, short deals run out, computer teams keep their rosters legal. */
 export function dailyOffice(save: NbaSave) {
   for (const p of save.players) {
@@ -446,6 +459,8 @@ export function dailyOffice(save: NbaSave) {
       if (mine) pushNews(save, { k: "cut", t: `${p.n}'s 10-day deal is up`, x: "He's a free agent again. You can sign him to another.", tm: t, p: p.id });
     }
   }
+  if (save.phase === "reg" && save.day % 5 === 0) save.teams.forEach((_, t) => (t !== save.team || save.assist.gleague) && autoGLeague(save, t));
+  else if (save.phase !== "reg") for (const p of save.players) if (p.r === "gl") p.r = "nba";
   if (save.phase === "reg" || save.phase === "off") {
     const rng = makeRng(mixSeed(save.seed, `upkeep:${save.season}:${save.day}`));
     // A few teams a day is plenty, plus anyone short-handed.

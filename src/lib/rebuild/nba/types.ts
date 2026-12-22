@@ -192,6 +192,10 @@ export interface NPlayer {
   hot?: number;
   /** Generated (not a real person). */
   gen?: 1;
+  /** Has asked for a trade. */
+  dem?: 1;
+  /** A promise the user made him: what, the day it's judged, and his minutes and games when it was made. */
+  prom?: { k: "min" | "help"; by: number; v: number; m: number; g: number };
 }
 
 export interface NProspect {
@@ -251,6 +255,8 @@ export interface NCoach {
   yrs: number;
   left: number;
   sal: number;
+  /** The system he came up with; running another one costs a little. */
+  nat?: string;
   /** Career record. */
   w: number;
   l: number;

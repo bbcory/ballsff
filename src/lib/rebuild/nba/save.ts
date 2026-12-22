@@ -138,6 +138,15 @@ export interface TradeOffer {
   until: number;
 }
 
+export interface AllStar {
+  /** Twelve a side, starters first (player ids), East then West. */
+  teams: string[][];
+  score?: [number, number];
+  mvp?: { id: string; x: string };
+  three?: { id: string; x: string };
+  dunk?: { id: string; x: string };
+}
+
 export interface OffState {
   step: "recap" | "lottery" | "draft" | "options" | "fa" | "summer" | "camp";
   /** Draft order once the lottery has run: [round, pick in round, team whose record made the pick, how it changed hands]. The owner is read from the pick itself, so draft-night trades show. */
@@ -232,7 +241,17 @@ export interface NbaSave {
   /** Next id for generated players, games and inbox items. */
   nid: number;
   /** In-season tournament state for the season (see cup.ts). */
-  cup?: { groups: number[][]; done?: 1; champ?: number };
+  cup?: { groups: number[][]; done?: 1; champ?: number; mvp?: string };
+  /** All-Star weekend this season. */
+  asg?: AllStar;
+  /** Players waiting to talk to the user. */
+  talks?: { p: string; k: "min" | "win" | "req"; d: number }[];
+  /** Coaches looking for a job. */
+  coaches?: NCoach[];
+  /** Deadline day: hours played so far and what happened in each. */
+  dl?: { s: number; h: number; log: string[] };
+  /** Veterans just bought out: who, and the day he picks a team. */
+  bo?: { id: string; by: number }[];
   /** Scouting points the user has to spend, and how many he earns a week. */
   scout: number;
   /** League-level changes made in the save: expansion, votes, rule changes (see expansion.ts / votes.ts). */
@@ -246,7 +265,19 @@ export interface NbaSave {
   /** Friends league this save belongs to (see friends). */
   league?: { id: string; name: string };
   /** The user's own job: seasons here, standing with the owner (0–100). */
-  job: { since: number; trust: number; fired?: 1; offers?: number[] };
+  job: {
+    since: number;
+    trust: number;
+    fired?: 1;
+    offers?: number[];
+    /** What the owner asked for this season and the payroll he'd like you to stay under ($K). */
+    goal?: Front["owner"]["goal"];
+    budget?: number;
+    /** The owner's verdict on the season just finished. */
+    review?: { from: number; to: number; x: string[] };
+    /** Last season the user changed systems during the schedule. */
+    sysS?: number;
+  };
   /** Players retired with honors (Hall of Fame). */
   hof: { id: string; n: string; s: number; pts: number; hon: number; t: number }[];
   /** Career lines of notable retired players, so record books keep them. */

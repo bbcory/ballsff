@@ -420,9 +420,10 @@ export function faDay(save: NbaSave): FaDayReport {
       }
       const matchWorth = playerValue(save, p, save.fo[home]!.mode) > 0 && payroll(save, home) + top.o.first < levels(save.cap).apron2;
       if (matchWorth && (p.ovr >= 74 || p.pot >= 82)) {
-        doSign(save, home, p, { ...top.o, way: "bird" }, rep, true);
-        pushNews(save, { k: "sign", t: `${save.teams[home]!.n} match the offer sheet and keep ${p.n}`, x: `${top.o.years} years, ${money(top.o.first)} in year one. The ${save.teams[top.t]!.n} had signed him to it.`, tm: home, p: p.id });
-        continue;
+        if (doSign(save, home, p, { ...top.o, way: "bird" }, rep, true)) {
+          pushNews(save, { k: "sign", t: `${save.teams[home]!.n} match the offer sheet and keep ${p.n}`, x: `${top.o.years} years, ${money(top.o.first)} in year one. The ${save.teams[top.t]!.n} had signed him to it.`, tm: home, p: p.id });
+          continue;
+        }
       }
     }
     if (doSign(save, top.t, p, top.o, rep, false)) {

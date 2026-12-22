@@ -453,7 +453,9 @@ export function coachLift(save: NbaSave, t: number): { off: number; def: number 
     save.players.filter((p) => p.t === t),
     fo.coach.sys,
   );
-  return { off: (fo.coach.off - 70) * 0.00032 + fit * 0.0035, def: (fo.coach.def - 70) * 0.00032 + fit * 0.0015 };
+  // A coach running somebody else's system is a half step behind.
+  const off = fo.coach.nat && fo.coach.nat !== fo.coach.sys ? 0.0014 : 0;
+  return { off: (fo.coach.off - 70) * 0.00032 + fit * 0.0035 - off, def: (fo.coach.def - 70) * 0.00032 + fit * 0.0015 };
 }
 
 export function sideFor(save: NbaSave, t: number, g: NGame): SideInput {

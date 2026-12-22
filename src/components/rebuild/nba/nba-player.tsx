@@ -9,6 +9,7 @@ import { askConfirm } from "@/components/confirm-host";
 import { Segmented, Sheet } from "../kit";
 import { Flag, Ghost, Meter, Plate } from "../ui";
 import { Court, Fact, NbBadge, NbFace, NbSection, SkillBar, nbVars } from "./nba-ui";
+import { TalkCard } from "./nba-events";
 import { dealText, hurtText } from "./nba-team";
 import type { NbaUpdate } from "./use-nba-save";
 import { levels, seasonText, TWO_WAY_GAMES } from "@/lib/rebuild/nba/cba";
@@ -65,6 +66,7 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
             </div>
             <div className="mt-1 flex flex-wrap gap-1">
               {p.inj && <Flag tone="bad">Out</Flag>}
+              {p.dem && <Flag tone="bad">Wants a trade</Flag>}
               {p.r === "tw" && <Flag>Two-way</Flag>}
               {p.r === "gl" && <Flag>G League</Flag>}
               {p.rfa !== undefined && p.t === -1 && <Flag tone="gold">Restricted</Flag>}
@@ -81,6 +83,8 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
           </div>
         </div>
         {p.inj && <p className="mt-2 text-sm text-destructive">{hurtText(p)}</p>}
+
+        <TalkCard key={p.id} save={save} p={p} update={update} />
 
         <Development save={save} p={p} />
 
@@ -203,7 +207,7 @@ function Development({ save, p }: { save: NbaSave; p: NPlayer }) {
             {p.chg.d > 0 ? "+" : ""}
             {p.chg.d} last summer.
           </span>{" "}
-          <span className="text-muted-foreground">{p.chg.why.join(". ")}.</span>
+          <span className="text-muted-foreground">{p.chg.why.length ? `${p.chg.why.join(". ")}.` : ""}</span>
         </p>
       )}
     </NbSection>

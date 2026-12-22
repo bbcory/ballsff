@@ -15,6 +15,7 @@ import type { HomeProps } from "./nba-home";
 import { levels, ROSTER_MAX, seasonText, TWO_WAY_SLOTS, ZONE_NAME, zoneOf } from "@/lib/rebuild/nba/cba";
 import { potText, TRAIT_LABEL, traitRead } from "@/lib/rebuild/nba/dev";
 import { draftDone, draftSlots, makePick, simDraft, slotNow } from "@/lib/rebuild/nba/draft";
+import { jobWord, takeJob } from "@/lib/rebuild/nba/people";
 import { answerSheet, faDay, optionCalls, talkState, type OptionCall } from "@/lib/rebuild/nba/market";
 import { payroll, waive, waiveCost } from "@/lib/rebuild/nba/office";
 import { advanceOffseason, blocker, FA_DAYS, OFF_STEPS, optKey, STEP_NAME, STEP_NOTE } from "@/lib/rebuild/nba/offseason";
@@ -71,7 +72,7 @@ export function OffseasonDesk(props: HomeProps) {
 
 // ---------------------------------------------------------------- season review
 
-function Recap({ save, openPlayer, goTab }: HomeProps) {
+function Recap({ save, update, openPlayer, goTab }: HomeProps) {
   const h = save.hist[save.hist.length - 1];
   const aw = save.aw;
   if (!h) return null;
@@ -106,6 +107,7 @@ function Recap({ save, openPlayer, goTab }: HomeProps) {
           <div className="mt-1 text-[11px] text-muted-foreground">{champ.n} won it all</div>
         </div>
       </div>
+      <Verdict save={save} update={update} />
       {honored.length > 0 && (
         <p className="mt-3 text-sm">
           {honored.map((x) => `${byId(save, x.id)!.n} made All-League ${["First", "Second", "Third"][x.i]} Team`).join(". ")}.
@@ -136,6 +138,57 @@ function Recap({ save, openPlayer, goTab }: HomeProps) {
               ))}
           </ul>
         </NbSection>
+      )}
+    </div>
+  );
+}
+
+/** The owner's read on the season, and the jobs on offer if he's let you go. */
+function Verdict({ save, update }: Pick<HomeProps, "save" | "update">) {
+  const r = save.job.review;
+  if (!r) return null;
+  return (
+    <div className={`mt-4 border-l-4 py-1 pl-3 ${save.job.fired ? "border-destructive" : r.to >= r.from ? "border-success" : "border-warning"}`}>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-sm font-semibold">{save.job.fired ? "You've been fired" : `The owner: ${jobWord(r.to).toLowerCase()}`}</span>
+        <span className="text-[12px] text-muted-foreground">
+          {r.from} → <b className="text-foreground">{r.to}</b>
+        </span>
+      </div>
+      <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{r.x.join(" ")}</p>
+      {save.job.fired && (
+        <div className="mt-3">
+          <p className="text-[13px]">Three teams called. Where to next?</p>
+          <ul className="mt-2 space-y-2">
+            {(save.job.offers ?? []).map((t) => {
+              const h = save.hist[save.hist.length - 1]?.rec[t];
+              const best = rosterOf(save, t).sort((a, b) => b.ovr - a.ovr)[0];
+              return (
+                <li key={t}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-3 rounded-md border border-border p-3 text-left active:bg-surface-2"
+                    onClick={async () => {
+                      const ok = await askConfirm({ title: `Take the ${save.teams[t]!.n} job?`, description: "You start over with a new owner and a new roster in this same league.", confirmLabel: "Take it", cancelLabel: "Not yet" });
+                      if (ok) update((s) => takeJob(s, t));
+                    }}
+                  >
+                    <NbBadge team={save.teams[t]} size={36} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold">
+                        {save.teams[t]!.city} {save.teams[t]!.n}
+                      </span>
+                      <span className="block text-[11px] text-muted-foreground">
+                        {h ? `${h[0]}-${h[1]} last season` : ""}
+                        {best ? ` · ${best.n} (${best.ovr})` : ""} · payroll {money(payroll(save, t, save.season + 1))} next season
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
     </div>
   );

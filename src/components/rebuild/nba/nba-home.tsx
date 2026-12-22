@@ -7,6 +7,7 @@ import { CalendarDays, ChevronRight, FastForward, Play, Tv } from "lucide-react"
 import { toast } from "sonner";
 import { AlertRow, Empty, Flag, Form, Ghost, Plate } from "../ui";
 import { Court, NbBadge, NbClock, NbCta, NbLink, NbRow, NbSection, lastName } from "./nba-ui";
+import { DeadlineDesk } from "./nba-events";
 import { OffseasonDesk } from "./nba-offseason";
 import type { NbaUpdate, NbaWork } from "./use-nba-save";
 import { dateText, seasonText } from "@/lib/rebuild/nba/cba";
@@ -38,7 +39,7 @@ const STOP_TEXT: Record<string, string> = {
 };
 
 export function NbaHome(props: HomeProps) {
-  const { save, work, busy, openGame, goTab } = props;
+  const { save, update, work, busy, openGame, goTab } = props;
   const team = save.teams[save.team]!;
   const row = standings(save)[save.team]!;
   const ranks = teamRanks(save)[save.team]!;
@@ -102,6 +103,8 @@ export function NbaHome(props: HomeProps) {
           </div>
         )}
       </div>
+
+      <DeadlineDesk save={save} update={update} goTrade={() => goTab("office", "trade")} />
 
       {/* The one thing to do. */}
       <div className="mt-4">
@@ -208,13 +211,15 @@ function InboxRow({ item, update, goTab, openPlayer, goTrade }: HomeProps & { it
     else if (item.k === "injury" && item.ref) openPlayer(item.ref);
     else if (item.k === "talk" && item.ref) openPlayer(item.ref);
     else if (item.k === "deadline") goTab("office", "trade");
-    else if (item.k === "contract") goTab("office", "cap");
-    else if (item.k === "vote" || item.k === "league") goTab("league", "office");
+    else if (item.k === "contract" && item.ref) openPlayer(item.ref);
+    else if (item.k === "contract") goTab("office", "contracts");
+    else if (item.k === "vote") goTab("league", "office");
+    else if (item.k === "league") goTab("league", "cup");
     else if (item.k === "owner") goTab("team", "staff");
     if (item.k !== "offer" && item.k !== "talk" && item.k !== "vote") done();
   };
   const tone = item.k === "injury" ? "bad" : item.k === "offer" || item.k === "deadline" ? "team" : item.k === "contract" || item.k === "owner" ? "warn" : undefined;
-  return <AlertRow tone={tone} title={item.t} detail={item.x} onClick={open} right={<ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />} />;
+  return <AlertRow tone={tone} title={item.t} detail={item.x} onClick={open} />;
 }
 
 /** Tonight's game: the matchup, what the numbers say, and how you want to play it. */

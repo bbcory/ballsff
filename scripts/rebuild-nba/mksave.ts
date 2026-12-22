@@ -11,6 +11,7 @@ const until = (f: () => boolean) => { let g = 0; while (!f() && save.phase !== "
 if (stop === "game") until(() => !!S.userGameToday(save));
 if (stop === "mid") { until(() => save.day >= 150); until(() => !!S.userGameToday(save)); }
 if (stop === "dl") { until(() => save.day >= 110 && save.offers.length > 0 || save.day >= 126); }
+if (stop === "day") until(() => save.day >= Number(process.env.DAY ?? 126));
 if (stop === "playin") until(() => save.phase === "playin");
 if (stop === "po") { until(() => save.phase === "po" && save.po.series.some((s: any) => s.rd === 2)); }
 if (stop === "off") until(() => false);

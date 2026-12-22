@@ -7,6 +7,7 @@ import { seasonAwards } from "./awards";
 import { dailyEvents } from "./events";
 import { confOrder, playGame, setModes, standings } from "./league";
 import { dailyOffice } from "./office";
+import { seasonReview } from "./people";
 import { byId, pushInbox, pushNews, type NbaSave, type Playoffs, type SeasonHist, type Series } from "./save";
 import { BX, type NGame, type NPlayer } from "./types";
 
@@ -44,6 +45,7 @@ function addGame(save: NbaSave, g: Omit<NGame, "id">): NGame {
 /** The regular season is over: awards, then the play-in (or straight to the bracket). */
 export function endRegularSeason(save: NbaSave) {
   save.aw = seasonAwards(save);
+  if (save.asg) save.aw.asg = save.asg.teams;
   if (save.aw.mvp) pushNews(save, { k: "award", t: `${save.aw.mvp.n} is the MVP`, x: save.aw.mvp.x, tm: save.aw.mvp.t, p: save.aw.mvp.id });
   const po: Playoffs = { pi: [], seeds: [[], []], series: [] };
   save.po = po;
@@ -256,6 +258,7 @@ export function closeSeason(save: NbaSave) {
     lead: [top("Points", (p) => p.s.pts / p.s.gp), top("Rebounds", (p) => (p.s.orb + p.s.drb) / p.s.gp), top("Assists", (p) => p.s.ast / p.s.gp)].filter((x): x is NonNullable<typeof x> => !!x),
   };
   save.hist.push(hist);
+  seasonReview(save);
   save.phase = "off";
   save.off = { step: "recap" };
   save.offers = [];

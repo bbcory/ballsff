@@ -3,6 +3,7 @@
  * means, who to watch, what the numbers say. Screens draw these; they don't write basketball
  * copy of their own. Everything is read from the save, nothing is made up.
  */
+import { ASG_NAMED, CUP } from "./extras";
 import { DAY, dateText } from "./cba";
 import { confOrder, standings, teamStrength, type Row } from "./league";
 import { isHurt, per, type NbaSave } from "./save";
@@ -80,6 +81,7 @@ export function seedMeaning(seed: number, playIn: boolean): string {
 }
 
 /** The race around a team: how far from the lines that matter. */
+const games = (n: number) => `${n} game${n === 1 ? "" : "s"}`;
 export function raceLine(save: NbaSave, t: number): string {
   const conf = save.teams[t]!.conf;
   const order = confOrder(save, conf);
@@ -90,9 +92,9 @@ export function raceLine(save: NbaSave, t: number): string {
   const ten = order[9]!;
   const seven = order[6]!;
   const eleven = order[10];
-  if (me.seed <= 6) return me.seed === 1 ? `${gap(me, order[1]!)} games clear at the top.` : `${gap(me, seven)} games clear of the play-in.`;
-  if (me.seed <= 10) return `${gap(six, me)} games out of a guaranteed playoff spot${eleven ? `, ${gap(me, eleven)} ahead of 11th` : ""}.`;
-  return `${gap(ten, me)} games out of the play-in.`;
+  if (me.seed <= 6) return me.seed === 1 ? `${games(gap(me, order[1]!))} clear at the top.` : `${games(gap(me, seven))} clear of the play-in.`;
+  if (me.seed <= 10) return `${games(gap(six, me))} out of a guaranteed playoff spot${eleven ? `, ${gap(me, eleven)} ahead of 11th` : ""}.`;
+  return `${games(gap(ten, me))} out of the play-in.`;
 }
 
 export function bestPlayer(save: NbaSave, t: number, healthy = true): NPlayer | undefined {
@@ -204,14 +206,17 @@ export function chanceWord(c: number): string {
 export function nextDate(save: NbaSave): { label: string; days: number; note: string } | null {
   if (save.phase !== "reg") return null;
   const dates: [number, string, string][] = [
+    ...(save.cup && !save.cup.done ? ([[CUP.from, "Cup group play", "One game against each team in your group"], [CUP.qf, "Cup knockout week", "Eight teams left"]] as [number, string, string][]) : []),
     [DAY.dec15, "Dec 15", "Most players signed last summer can be traded"],
     [DAY.tenDay, "10-day deals open", "Short deals to cover injuries"],
     [DAY.guarantee, "Guarantee day", "Contracts lock in for the season"],
+    [ASG_NAMED, "All-Stars named", "Twelve from each conference"],
     [DAY.deadline, "Trade deadline", "Last day to make a trade"],
     [DAY.asgFrom, "All-Star break", "Six days off"],
     [DAY.buyout, "Playoff eligibility", "Waived players must be signed by today to play in the playoffs"],
     [DAY.close + 1, "Regular season ends", "Then the play-in"],
   ];
+  dates.sort((a, b) => a[0] - b[0]);
   for (const [d, label, note] of dates) if (d > save.day) return { label, days: d - save.day, note };
   return null;
 }

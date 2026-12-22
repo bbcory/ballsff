@@ -38,6 +38,7 @@ export const optKey = (id: string, kind: string, season: number) => `opt:${id}:$
 export function blocker(save: NbaSave): string | null {
   const off = save.off;
   if (!off) return null;
+  if (off.step === "recap" && save.job.fired) return "You need a new job first. Pick one of the teams that called.";
   if (off.step === "draft" && !draftDone(save)) return "The draft isn't finished.";
   if (off.step === "fa" && off.sheets?.length) return "Answer the offer sheet for your restricted free agent first.";
   if (off.step === "camp") {
@@ -149,6 +150,7 @@ export function rollYear(save: NbaSave) {
       }
     }
     p.want = wantFor(p.ovr);
+    if (p.r === "gl") p.r = "nba";
   }
   expireContracts(save);
   // A new year of picks comes into view; the class for the next draft arrives.

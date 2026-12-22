@@ -99,8 +99,8 @@ export function inSeasonDev(save: NbaSave) {
   if (!DEV_DAYS.includes(save.day)) return;
   const rng = makeRng(mixSeed(save.seed, `dev:${save.season}:${save.day}`));
   for (const p of save.players) {
-    if (p.t < 0 || p.age > 25 || p.pot - p.ovr < 2 || !p.s.gp) continue;
-    const mpg = p.s.min / p.s.gp;
+    if (p.t < 0 || p.age > 25 || p.pot - p.ovr < 2 || (!p.s.gp && p.r !== "gl" && p.r !== "tw")) continue;
+    const mpg = p.s.gp ? p.s.min / p.s.gp : 0;
     const coach = save.fo[p.t]?.coach.dev ?? 70;
     const chance = [0.16, 0.27, 0.4, 0.55][p.dev]! * (mpg >= 24 ? 1.25 : mpg >= 12 ? 1 : p.r === "gl" || p.r === "tw" ? 0.8 : 0.45) * (1 + (coach - 70) * 0.008) * (p.age <= 21 ? 1.2 : 1);
     if (rng.next() >= chance) continue;
@@ -128,6 +128,8 @@ export function yearlyChange(save: NbaSave, p: NPlayer, rng: Rng): YearChange {
     if (mins >= 1400) {
       g *= 1.15;
       why.push("Played real minutes");
+    } else if (mins < 300 && p.exp > 0 && (p.r === "gl" || p.r === "tw")) {
+      why.push("Got his minutes in the G League");
     } else if (mins < 300 && p.exp > 0) {
       g *= 0.78;
       why.push("Barely played");

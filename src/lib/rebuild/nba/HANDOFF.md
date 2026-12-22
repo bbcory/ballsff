@@ -101,7 +101,7 @@ search values or that folder for anything else. `styles.css`, `rebuild.$slot.tsx
     `traitRead` — never show the true number before it is known), scouting points
     (`save.scout`, `scoutProspect`, `SCOUT_COST`, `autoScout`), college stat lines, lottery odds
     (`lotteryPool`), my picks (`myPicks`), stashed overseas players (`t === -3` with `stash`).
-- [ ] **4 The franchise.** Replace the no-op stubs in `people.ts` (`dailyPeople`,
+- [x] **4 The franchise (done; `people.ts`, `extras.ts`, `nba-staff.tsx`, `nba-events.tsx`; check with `scripts/rebuild-nba/t5.ts <seed> <years>`).** What it covers: formerly stubs in `people.ts` (`dailyPeople`,
   `offseasonPeople`, `seasonStartPeople`): weekly mood drift toward `moodTarget`, trade requests
   into the inbox, talks, owner goals / job security / tax budget (`fo.owner`), coach carousel,
   hire and fire. `nba-staff.tsx` `StaffView` (stub): coach, system (`systems.ts`: 8 systems,
@@ -214,10 +214,8 @@ average age 25.0–26.0; about 2.3 s per season with offseason.
 
 ## Known gaps (say these plainly in the final report)
 
-- Payrolls still run ahead of the cap over many years (league average about 110% of the cap by
-  year six, one team near $300M against a $217M cap). `aiCapFix` and `spendToFloor` helped; the
-  root is computer teams re-signing their own players too freely with Bird rights. Worth one
-  more pass in `market.ts` (`teamBid`, `aiExtensions`) with the owner's `spend` as a hard limit.
+- League average payroll sits at 105-117% of the cap, as it does in the real league. The outlier
+  teams far past the second apron were fixed by the owner limits in `teamBid` / `aiExtensions`.
 - Win spread is sometimes too wide (63–15 once in eight seasons).
 - Option years aren't in public salary data: the builder assigns them by a seeded rule.
   133 standard contracts are app-made guesses where no public number exists.

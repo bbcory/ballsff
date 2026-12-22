@@ -197,6 +197,7 @@ export function checkDeal(save: NbaSave, d: Deal): DealCheck {
 /** Players a team builds around and won't discuss without a huge offer. */
 export function untouchable(save: NbaSave, p: NPlayer): boolean {
   const mode = save.fo[p.t]?.mode;
+  if (p.dem) return false;
   if (p.ovr >= 91 && p.age <= 30) return mode !== "rebuild";
   if (p.age <= 23 && p.pot >= 90 && p.ovr >= 78) return true;
   return false;
@@ -347,6 +348,8 @@ export function executeDeal(save: NbaSave, d: Deal): void {
       p.r = "nba";
       p.mo = Math.max(20, Math.min(90, p.mo + (save.fo[to]!.mode === "contend" ? 6 : -4)));
       p.hot = save.day;
+      delete p.dem;
+      delete p.prom;
       const plan = save.fo[from]!.plan;
       if (plan) {
         plan.ids = plan.ids.filter((id) => id !== p.id);
@@ -561,9 +564,9 @@ function offerToUser(save: NbaSave, seed: string): boolean {
   const rng = makeRng(mixSeed(save.seed, seed));
   const block = save.fo[save.team]!.block ?? [];
   const mine = rosterOf(save, save.team).filter((p) => p.c && p.c.k !== "tw" && p.c.k !== "d10" && !save.offers.some((o) => o.want.includes(p.id)));
-  const pool = mine.filter((p) => block.includes(p.id) || (p.ovr >= 74 && p.ovr <= 90));
+  const pool = mine.filter((p) => block.includes(p.id) || !!p.dem || (p.ovr >= 74 && p.ovr <= 90));
   if (!pool.length) return false;
-  const onBlock = pool.filter((p) => block.includes(p.id));
+  const onBlock = pool.filter((p) => block.includes(p.id) || p.dem);
   const target = onBlock.length && rng.next() < 0.7 ? rng.pick(onBlock) : rng.pick(pool);
   const teams = rng.shuffle(save.teams.map((_, t) => t).filter((t) => t !== save.team));
   for (const t of teams.slice(0, 8)) {
@@ -585,6 +588,48 @@ export function offerDeal(save: NbaSave, o: TradeOffer): Deal {
   return { a: save.team, b: o.from, give: o.want, get: o.give };
 }
 
+/** A star who asked out gets moved: teams line up and his takes the best offer it's willing to accept. */
+function demandTrade(save: NbaSave, seed: string): boolean {
+  const rng = makeRng(mixSeed(save.seed, seed));
+  const out = save.players.filter((p) => p.dem && p.t >= 0 && p.t !== save.team && p.c && !p.inj);
+  if (!out.length) return false;
+  const p = rng.pick(out);
+  let best: { d: Deal; v: number } | null = null;
+  save.teams.forEach((_, t) => {
+    if (t === p.t || t === save.team) return;
+    const d = buildOffer(save, t, p);
+    if (!d || !answer(save, d).yes) return;
+    const v = d.give.reduce((s, k) => s + assetValue(save, k, save.fo[p.t]!.mode), 0);
+    if (!best || v > best.v) best = { d, v };
+  });
+  if (!best) return false;
+  executeDeal(save, (best as { d: Deal }).d);
+  return true;
+}
+
+/** Deadline day runs by the hour, ten in the morning to the three o'clock bell. */
+export const DL_HOURS = ["10 AM", "11 AM", "Noon", "1 PM", "2 PM", "3 PM"];
+export function deadlineHour(save: NbaSave, mine = true) {
+  if (save.dl?.s !== save.season) save.dl = { s: save.season, h: 0, log: [] };
+  const dl = save.dl;
+  if (dl.h >= DL_HOURS.length) return;
+  const h = dl.h;
+  const rng = makeRng(mixSeed(save.seed, `dl:${save.season}:${h}`));
+  const before = save.news.length ? save.news[0] : undefined;
+  if (h > 0) {
+    const late = h >= 4;
+    if (rng.next() < (late ? 0.75 : 0.45)) aiTrade(save, `dl:${save.season}:${h}`);
+    if (rng.next() < (late ? 0.8 : 0.4)) demandTrade(save, `dld:${save.season}:${h}`);
+    if (late && rng.next() < 0.5) aiTrade(save, `dl2:${save.season}:${h}`);
+  }
+  for (const n of save.news) {
+    if (n === before) break;
+    if (n.k === "trade") dl.log.unshift(`${DL_HOURS[h]}: ${n.t.replace("Trade: ", "")}. ${n.x ?? ""}`);
+  }
+  if (mine && h < DL_HOURS.length - 1 && save.offers.length < 4 && rng.next() < 0.62) offerToUser(save, `dlu:${save.season}:${h}`);
+  dl.h++;
+}
+
 export function dailyTrades(save: NbaSave) {
   if (save.phase !== "reg") return;
   save.offers = save.offers.filter((o) => o.until >= save.day);
@@ -596,8 +641,14 @@ export function dailyTrades(save: NbaSave) {
   const rng = makeRng(mixSeed(save.seed, `mkt:${save.season}:${save.day}`));
   // Quiet most of the year, busier from mid-January, a flurry at the deadline.
   const heat = toDeadline <= 1 ? 0.9 : toDeadline <= 7 ? 0.3 : toDeadline <= 21 ? 0.1 : save.day >= DAY.dec15 ? 0.04 : 0.012;
+  if (toDeadline === 0) {
+    // Whatever hours the user didn't sit through happen without him.
+    for (let i = 0; i < DL_HOURS.length; i++) deadlineHour(save, false);
+    save.offers = [];
+    return;
+  }
   if (rng.next() < heat) aiTrade(save, `ai:${save.season}:${save.day}`);
-  if (toDeadline <= 1 && rng.next() < 0.7) aiTrade(save, `ai2:${save.season}:${save.day}`);
+  if (rng.next() < (toDeadline <= 21 ? 0.12 : 0.05)) demandTrade(save, `dem:${save.season}:${save.day}`);
   const userHeat = (toDeadline <= 3 ? 0.35 : toDeadline <= 14 ? 0.12 : 0.04) + (save.fo[save.team]!.block?.length ? 0.1 : 0);
   if (save.offers.length < 3 && rng.next() < userHeat) offerToUser(save, `usr:${save.season}:${save.day}`);
   if (save.day % 14 === 0) setModes(save);
