@@ -11,6 +11,9 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type C
 import { createPortal } from "react-dom";
 import { useBlocker } from "@tanstack/react-router";
 
+import type { Team } from "@/lib/rebuild/types";
+import { teamVars } from "../ui";
+
 /** True when the screen is taller than wide, so the game is drawn turned. */
 export function isSideways(): boolean {
   return typeof window !== "undefined" && window.innerHeight > window.innerWidth;
@@ -73,7 +76,8 @@ export function usePause(onLeave: () => void): () => void {
  * should be a locked screen… you should have to manually hit the pause or whatever and leave"): it opens the pause
  * menu, and Leave game there is the only way out.
  */
-export function GameScreen({ className = "", style, children }: { className?: string; style?: CSSProperties; children: ReactNode }) {
+export function GameScreen({ className = "", style: own, team, children }: { className?: string; style?: CSSProperties; /** Your team: the game is drawn on the page body, so its colors have to come along. */ team?: Team | undefined; children: ReactNode }) {
+  const style = team ? { ...teamVars(team), ...own } : own;
   const side = useSideways();
   const [mounted, setMounted] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -137,7 +141,7 @@ export function GameScreen({ className = "", style, children }: { className?: st
     : style;
   const box = (
     <PauseCtx.Provider value={pause}>
-      <div className={`fixed z-[1000] ${side ? "" : "inset-0"} ${className}`} style={turned} data-no-swipe-back data-no-pull>
+      <div className={`rebuild fixed z-[1000] ${side ? "" : "inset-0"} ${className}`} style={turned} data-no-swipe-back data-no-pull>
         {children}
         {menu && (
           <div className="absolute inset-0 z-[80] flex items-center justify-center bg-background/80 backdrop-blur-sm" style={{ touchAction: "none" }}>

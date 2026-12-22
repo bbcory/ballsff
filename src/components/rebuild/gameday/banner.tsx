@@ -11,8 +11,8 @@ export function ResultBanner({ r, def, first }: { r: PlayResult; def?: boolean |
   const big = isBigPlay(r);
   return (
     <>
-      <span className={`jump-slam rounded-xl px-4 py-1.5 font-display uppercase leading-none ${big ? "text-[2.6rem]" : "text-2xl"} ${bannerTone(r, def)}`}>{headlineOf(r)}</span>
-      {first && <span className="jump-chain rounded-full bg-[#ffd21f] px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-black">First down</span>}
+      <span className={`jump-slam jp-result font-display uppercase leading-none ${big ? "text-[3rem]" : "text-[1.7rem]"} ${bannerTone(r, def)}`}>{headlineOf(r)}</span>
+      {first && <span className="jump-chain jp-first-down">First down</span>}
     </>
   );
 }

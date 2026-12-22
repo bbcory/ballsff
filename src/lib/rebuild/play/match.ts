@@ -88,7 +88,7 @@ export interface MatchState {
   over: boolean;
   /** The last few things that happened, newest last. */
   log: string[];
-  /** The last two plays each seat called (they can't be dealt again). */
+  /** The last ten plays each seat called, newest first: what the other side's defense has seen (ai.ts keyOn). */
   recent: [string[], string[]];
   /** The settings this match is played under (older saved matches have none: defaults). */
   rules?: MatchRules;
@@ -134,13 +134,13 @@ const say = (m: MatchState, text: string) => {
   if (m.log.length > 6) m.log.shift();
 };
 
-/** Book one played down. `playId` is what the offense called (for the can't-repeat rule). */
+/** Book one played down. `playId` is what the offense called (what the defense remembers). */
 export function applyDown(m: MatchState, r: PlayResult, playId?: string): MatchState {
   if (m.over) return m;
   const o = m.poss;
   const d = other(o);
   m.snap++;
-  if (playId) m.recent[o] = [playId, ...m.recent[o]].slice(0, 2);
+  if (playId) m.recent[o] = [playId, ...m.recent[o]].slice(0, 10);
   if (r.kind === "int") {
     const spot = Math.max(1, Math.min(99, m.yl + Math.max(0, r.air)));
     if (r.defTd || 100 - spot + (r.ret ?? 0) >= 100) {

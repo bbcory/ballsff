@@ -1,0 +1,239 @@
+/**
+ * Jump In — the call sheet. It covers the field between downs and opens on the plays suggested for this down, each
+ * with its reason. The rail on the left opens the whole playbook by type or by formation. One tap on a play calls it
+ * and goes to the line. Pages instead of scrolling: the game is drawn turned sideways, where a scroll is unreliable
+ * and a half-shown card is worse.
+ *
+ * DefenseSheet is the same idea for coverages: three suggested with reasons, the other six under them.
+ */
+import { ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+
+import { keyOn, KEY_TEXT, type LookPick, type Pick } from "@/lib/rebuild/play/ai";
+import { ALL_LOOKS, ALL_PLAYS, CATS, fitsCat, FORMS, formOf, LOOK_NAME, type Cat, type DefLook, type FormId, type Play } from "@/lib/rebuild/play/design";
+import { downWord, spotWord } from "./calls";
+import { FormArt, LookArt, PlayArt } from "./play-art";
+import { localDelta } from "./sideways";
+
+const CAT_WORD: Record<Cat, string> = { short: "Short pass", medium: "Medium pass", deep: "Deep pass", screen: "Screen", inside: "Inside run", outside: "Outside run" };
+const RAIL: { k: "suggest" | "forms" | Cat; label: string }[] = [
+  { k: "suggest", label: "Suggested" },
+  { k: "inside", label: "Inside run" },
+  { k: "outside", label: "Outside run" },
+  { k: "screen", label: "Screen" },
+  { k: "short", label: "Short" },
+  { k: "medium", label: "Medium" },
+  { k: "deep", label: "Deep" },
+  { k: "forms", label: "Formation" },
+];
+
+/** How much the defense has caught on to this play. */
+function Seen({ k }: { k: number }) {
+  if (!k) return null;
+  return (
+    <span className="jp-seen" data-k={k}>
+      <Eye className="h-3 w-3" strokeWidth={2.6} />
+      {KEY_TEXT[k as 1 | 2 | 3]}
+    </span>
+  );
+}
+
+function PlayCard({ play, why, k, on, onPick, tag }: { play: Play; why?: string | undefined; k: number; on: boolean; onPick: () => void; tag: string }) {
+  return (
+    <button type="button" className="jp-card" data-on={on || undefined} data-why={why ? true : undefined} onClick={onPick}>
+      <span className="jp-card-art">
+        <PlayArt play={play} className="h-full w-full" />
+        <span className="jp-tag">{tag}</span>
+        <Seen k={k} />
+      </span>
+      <span className="jp-card-name">{play.name}</span>
+      {why && <span className="jp-card-why">{why}</span>}
+    </button>
+  );
+}
+
+/** The strip along the top of either sheet: the down, the ball, what's worth knowing, and the small buttons. */
+function SheetHead({ down, togo, yl, info, children }: { down: number; togo: number; yl: number; info?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="jp-head">
+      <i className="rb-tick" />
+      <span className="jp-down">{downWord(down, togo, yl)}</span>
+      <span className="jp-spot">{spotWord(yl)}</span>
+      <span className="jp-info">{info}</span>
+      {children}
+    </div>
+  );
+}
+
+/** Small button for the top strip. */
+export function HeadButton({ children, onClick, disabled, strong }: { children: ReactNode; onClick: () => void; disabled?: boolean | undefined; strong?: boolean | undefined }) {
+  return (
+    <button type="button" disabled={disabled} onClick={onClick} className="jp-headbtn" data-strong={strong || undefined}>
+      {children}
+    </button>
+  );
+}
+
+export function CallSheet({
+  down,
+  togo,
+  yl,
+  suggested,
+  history,
+  look,
+  current,
+  onPick,
+  onBack,
+  info,
+  actions,
+}: {
+  down: number;
+  togo: number;
+  yl: number;
+  suggested: Pick[];
+  /** What this offense has called, newest first. */
+  history: readonly string[];
+  /** The coverage they're showing, when you can see one. */
+  look?: DefLook | null | undefined;
+  /** The play already called (when the sheet is opened again from the line). */
+  current?: Play | undefined;
+  onPick: (p: Play) => void;
+  onBack?: (() => void) | undefined;
+  info?: ReactNode;
+  actions?: ReactNode;
+}) {
+  const [tab, setTab] = useState<(typeof RAIL)[number]["k"]>("suggest");
+  const [form, setForm] = useState<FormId | null>(null);
+  const [page, setPage] = useState(0);
+  const go = (k: typeof tab) => (setTab(k), setForm(null), setPage(0));
+  const list = useMemo(() => {
+    if (tab === "suggest") return suggested.map((s) => ({ play: s.play, why: s.why as string | undefined }));
+    const plays = tab === "forms" ? ALL_PLAYS.filter((p) => formOf(p).id === form) : ALL_PLAYS.filter((p) => p.cat === tab);
+    // Plays that make no sense from here (a goal line set at midfield, a go route from the 5) go to the back.
+    return [...plays].sort((a, b) => Number(fitsCat(b, togo, yl)) - Number(fitsCat(a, togo, yl))).map((play) => ({ play, why: undefined as string | undefined }));
+  }, [tab, form, suggested, togo, yl]);
+  const per = tab === "suggest" ? 6 : 8;
+  const pages = Math.max(1, Math.ceil(list.length / per));
+  const at = Math.min(page, pages - 1);
+  const shown = list.slice(at * per, at * per + per);
+  const drag = useRef<[number, number] | null>(null);
+  const forms = tab === "forms" && !form;
+  return (
+    <div
+      className="jp-sheet"
+      onPointerDown={(e) => (drag.current = [e.clientX, e.clientY])}
+      onPointerUp={(e) => {
+        const d = drag.current;
+        drag.current = null;
+        if (!d || pages < 2) return;
+        const [dx, dy] = localDelta(e.clientX - d[0], e.clientY - d[1]);
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) setPage(Math.max(0, Math.min(pages - 1, at + (dx < 0 ? 1 : -1))));
+      }}
+    >
+      <SheetHead down={down} togo={togo} yl={yl} info={info ?? (look ? `They're showing ${LOOK_NAME[look].toLowerCase()}` : null)}>
+        {actions}
+        {onBack && (
+          <HeadButton onClick={onBack} strong>
+            Back to the line
+          </HeadButton>
+        )}
+      </SheetHead>
+      <div className="jp-body">
+        <div className="jp-rail" role="tablist">
+          {RAIL.map((t) => (
+            <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} onClick={() => go(t.k)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {forms ? (
+          <div className="jp-grid" data-cols="3">
+            {FORMS.map((f) => (
+              <button key={f.id} type="button" className="jp-card" data-why onClick={() => setForm(f.id)}>
+                <span className="jp-card-art">
+                  <FormArt form={f} className="h-full w-full" />
+                  <span className="jp-tag">{ALL_PLAYS.filter((p) => formOf(p).id === f.id).length} plays</span>
+                </span>
+                <span className="jp-card-name">{f.name}</span>
+                <span className="jp-card-why">{f.hint}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="jp-grid" data-cols={tab === "suggest" ? 3 : 4} key={`${tab}${form}${at}`}>
+            {shown.map(({ play, why }) => (
+              <PlayCard key={play.id} play={play} why={why} k={keyOn(history, play)} on={current?.id === play.id} onPick={() => onPick(play)} tag={tab === "suggest" || tab === "forms" ? CAT_WORD[play.cat] : formOf(play).name} />
+            ))}
+          </div>
+        )}
+        {pages > 1 && !forms && (
+          <div className="jp-pager">
+            <button type="button" aria-label="Previous plays" disabled={at === 0} onClick={() => setPage(at - 1)}>
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <span>
+              {at + 1}/{pages}
+            </span>
+            <button type="button" aria-label="More plays" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const LOOK_NOTE: Record<DefLook, string> = {
+  zone: "Three deep, four under. Sound against everything.",
+  cover2: "Two deep, five under. Smothers short and wide.",
+  deep: "Four deep. No big plays, gives up the short stuff.",
+  man: "Everyone has a man, one safety deep.",
+  twoman: "Man under, two safeties deep. Soft against the run.",
+  box: "A safety comes down to stop the run.",
+  blitz: "A linebacker comes. Man behind him, one safety.",
+  zblitz: "A linebacker comes, three stay deep.",
+  allout: "Six rush and nobody is deep. Win now or lose big.",
+};
+export const LOOK_SHORT: Record<DefLook, string> = { man: "Man", zone: "Zone", deep: "Deep zone", blitz: "Blitz", cover2: "Cover 2", twoman: "Two-man", zblitz: "Zone blitz", allout: "All-out blitz", box: "Stack the box" };
+
+export function DefenseSheet({ down, togo, yl, suggested, current, onPick, onBack, info, actions }: { down: number; togo: number; yl: number; suggested: LookPick[]; current?: DefLook | undefined; onPick: (l: DefLook) => void; onBack?: (() => void) | undefined; info?: ReactNode; actions?: ReactNode }) {
+  const rest = ALL_LOOKS.filter((l) => !suggested.some((s) => s.look === l));
+  return (
+    <div className="jp-sheet">
+      <SheetHead down={down} togo={togo} yl={yl} info={info ?? "Your defense. Pick a coverage."}>
+        {actions}
+        {onBack && (
+          <HeadButton onClick={onBack} strong>
+            Back to the line
+          </HeadButton>
+        )}
+      </SheetHead>
+      <div className="jp-body jp-body-d">
+        <div className="jp-grid" data-cols="3">
+          {suggested.map((s) => (
+            <button key={s.look} type="button" className="jp-card" data-why data-on={current === s.look || undefined} onClick={() => onPick(s.look)}>
+              <span className="jp-card-art">
+                <LookArt look={s.look} className="h-full w-full" />
+                <span className="jp-tag">Suggested</span>
+              </span>
+              <span className="jp-card-name">{LOOK_SHORT[s.look]}</span>
+              <span className="jp-card-why">{s.why}</span>
+            </button>
+          ))}
+        </div>
+        <div className="jp-grid jp-grid-low" data-cols="6">
+          {rest.map((l) => (
+            <button key={l} type="button" className="jp-card" data-on={current === l || undefined} onClick={() => onPick(l)} aria-label={`${LOOK_SHORT[l]}. ${LOOK_NOTE[l]}`}>
+              <span className="jp-card-art">
+                <LookArt look={l} className="h-full w-full" />
+              </span>
+              <span className="jp-card-name">{LOOK_SHORT[l]}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+export { LOOK_NOTE };

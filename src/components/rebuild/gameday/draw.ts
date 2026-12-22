@@ -3,7 +3,7 @@
  * nothing. Field and ring colors are fixed (a canvas can't use the app's theme
  * tokens); jerseys use the two teams' own colors.
  */
-import { FIELD_W, ZONES } from "@/lib/rebuild/play/design";
+import { FIELD_W } from "@/lib/rebuild/play/design";
 import { ABILITY } from "@/lib/rebuild/play/stars";
 import type { Ent, PlaySim, Ring } from "@/lib/rebuild/play/sim";
 
@@ -53,6 +53,8 @@ export interface Kit {
   ezName: string;
   /** Midfield logo (home team): color and letters. */
   mid?: { c: string; ab: string } | undefined;
+  /** Letters for the helmets: yours, then theirs. */
+  abs?: [string | undefined, string | undefined] | undefined;
   /** The offense's own end zone. */
   own?: { c: string; name: string } | undefined;
   /** You're on defense: your colors (oc, oc2) go on the defense and the offense wears the white set. */
@@ -865,8 +867,8 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     c.strokeStyle = "rgba(120,200,255,0.9)";
     c.lineWidth = 2;
     c.setLineDash([5, 5]);
-    const man = me.man ? sim.byId.get(me.man) : me.pose === "rush" || me.role.startsWith("DL") || (sim.o.look === "blitz" && me.role === "LB1") ? sim.qb : undefined;
-    const zone = sim.o.look === "zone" || sim.o.look === "deep" ? ZONES[sim.o.look][me.role] : undefined;
+    const man = me.man ? sim.byId.get(me.man) : sim.rushes(me) ? sim.qb : undefined;
+    const zone = sim.zoneOf(me);
     c.beginPath();
     if (man) {
       const [ax, ay] = toScreen(v, man.x, man.y);
@@ -1131,14 +1133,14 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
 }
 
 /** Uniforms and paint for a down: your jersey colors, a helmet color for the defense that can't be mistaken for yours, end zones and the midfield logo. */
-export function kitFor(off: { c: string; c2: string; nick?: string } | undefined, def: { c: string; c2: string; nick: string } | undefined, home?: { c: string; ab: string } | undefined): Kit {
+export function kitFor(off: { c: string; c2: string; nick?: string; ab?: string } | undefined, def: { c: string; c2: string; nick: string; ab?: string } | undefined, home?: { c: string; ab: string } | undefined): Kit {
   const oc = off?.c ?? "#1f4fd1";
   const dc = [def?.c, def?.c2, "#20242c"].find((x): x is string => !!x && colorGap(x, oc) > 0.45 && colorGap(x, "#f4f5f7") > 0.3) ?? "#20242c";
-  return { oc, oc2: off?.c2 ?? "#ffffff", dc, ez: def?.c ?? "#7a1f1f", ezName: def?.nick ?? "", own: { c: oc, name: off?.nick ?? "" }, mid: home ? { c: home.c, ab: home.ab } : undefined };
+  return { oc, oc2: off?.c2 ?? "#ffffff", dc, ez: def?.c ?? "#7a1f1f", ezName: def?.nick ?? "", own: { c: oc, name: off?.nick ?? "" }, mid: home ? { c: home.c, ab: home.ab } : undefined, abs: [off?.ab, def?.ab] };
 }
 
 /** The same uniforms when you're the defense: you keep your colors, their offense wears white, and the end zone they're driving at is yours. */
-export function kitForDefense(mine: { c: string; c2: string; nick: string } | undefined, theirs: { c: string; c2: string; nick: string } | undefined, home?: { c: string; ab: string } | undefined): Kit {
+export function kitForDefense(mine: { c: string; c2: string; nick: string; ab?: string } | undefined, theirs: { c: string; c2: string; nick: string; ab?: string } | undefined, home?: { c: string; ab: string } | undefined): Kit {
   const k = kitFor(mine, theirs, home);
   return { ...k, ez: mine?.c ?? k.ez, ezName: mine?.nick ?? "", own: { c: theirs?.c ?? "#7a1f1f", name: theirs?.nick ?? "" }, swap: true };
 }

@@ -11,14 +11,15 @@
  * A snapshot carries only what that side is allowed to see: the open/covered
  * rings go to the offense and never to the defense.
  */
+import { callCode, readCall, type DefLook, type Slot } from "./design";
 import { applyInput, type Input, type PlayOptions, type PlayResult, type Phase, type Pose, PlaySim } from "./sim";
 
 const POSES: Pose[] = ["set", "run", "block", "rush", "drop", "throw", "catch", "down", "cover"];
 const PHASES: Phase[] = ["pre", "motion", "live", "air", "run", "ret", "done"];
 const ACTS = ["hit", "shed", "swat"] as const;
 
-export const OFF_ACTIONS = ["snap", "moveQb", "steerRun", "steerDir", "juke", "truck", "spin", "grab", "dive", "throwAway", "throwTo", "throwAt"] as const;
-export const DEF_ACTIONS = ["control", "moveDef", "switchDef", "shed", "lunge", "strip", "swat", "playBall"] as const;
+export const OFF_ACTIONS = ["snap", "audible", "sendMotion", "moveQb", "steerRun", "steerDir", "juke", "truck", "spin", "grab", "dive", "throwAway", "throwTo", "throwAt"] as const;
+export const DEF_ACTIONS = ["control", "coverage", "moveDef", "switchDef", "shed", "lunge", "strip", "swat", "playBall"] as const;
 const ALL_ACTIONS = new Set<string>([...OFF_ACTIONS, ...DEF_ACTIONS]);
 
 /** One action from the phone that isn't running the down. */
@@ -44,6 +45,14 @@ export interface Snapshot {
   act: number;
   /** Open/covered rings by receiver index (offense only). */
   r?: number[] | undefined;
+  /** The offense's call as the host has it, and how many times it has changed (offense only: the defense never gets the play). */
+  c?: [n: number, code: string] | undefined;
+  /** What the man sent in motion showed: his slot, and who went with him (offense only). */
+  tl?: [slot: string, who: number] | undefined;
+  /** The defense's coverage and how many times it has changed (defense only). */
+  lk?: [n: number, look: string] | undefined;
+  /** The formation is turned around (both sides can see that much). */
+  fl?: 1 | undefined;
   res?: PlayResult | undefined;
 }
 
@@ -77,6 +86,10 @@ export function snapshotOf(sim: PlaySim, to: "o" | "d", events: string[]): Snaps
     sc: sim.scramble ? 1 : 0,
     act: ACTS.indexOf(sim.defAction),
     r: to === "o" ? sim.targets.map((x) => sim.rings[x.id] ?? 1) : undefined,
+    c: to === "o" ? [sim.callN, callCode(sim.call)] : undefined,
+    tl: to === "o" && sim.tell ? [sim.tell.slot, idx(sim.tell.who)] : undefined,
+    lk: to === "d" ? [sim.lookN, sim.o.look] : undefined,
+    fl: sim.o.play.flip ? 1 : undefined,
     res: sim.result ?? undefined,
   };
 }
@@ -120,6 +133,24 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
     v[i + 1] = ((s.e[i + 1] as number) - (prev.e[i + 1] as number)) / 20 / gap;
   }
   TARGET.set(sim, { k: s.k, e: s.e, v, t: s.t, age: 0 });
+  // The call first (routes and rings hang off it). At the line this phone may be a tap ahead of the host, so an
+  // older call is ignored; once the ball is snapped the host's is the one being played.
+  const live = PHASES[s.ph] !== "pre";
+  if (s.c && (s.c[0] > sim.callN || (live && s.c[1] !== callCode(sim.call)))) {
+    const c = readCall(s.c[1]);
+    if (c) {
+      sim.setCall(c);
+      sim.callN = s.c[0];
+    }
+  }
+  if (s.c) sim.tell = s.tl ? { slot: s.tl[0] as Slot, man: s.tl[1] >= 0, who: sim.ents[s.tl[1]]?.id } : null;
+  if (s.lk && (s.lk[0] > sim.lookN || (live && s.lk[1] !== sim.o.look))) {
+    sim.o = { ...sim.o, look: s.lk[1] as DefLook };
+    sim.lookN = s.lk[0];
+    sim.reassign();
+  }
+  // (The defense's phone holds a stand-in play; it only needs to know which way the formation is turned.)
+  if (s.lk && !!s.fl !== !!sim.o.play.flip) sim.o = { ...sim.o, play: { ...sim.o.play, flip: !!s.fl } };
   sim.tick = s.k;
   sim.t = s.t;
   sim.phase = PHASES[s.ph] ?? sim.phase;
@@ -239,6 +270,9 @@ export function makeMirror(o: PlayOptions, send: (i: NetInput) => void): PlaySim
             if (Array.isArray(a)) flat.push(...a.map((n) => Math.round(n * 100) / 100));
             else if (a !== undefined) flat.push(typeof a === "number" ? Math.round(a * 100) / 100 : a);
           }
+          // A change at the line shows here at once; the host makes the same change when it hears.
+          if (prop === "audible") target.audible(String(args[0]));
+          if (prop === "coverage") target.coverage(String(args[0]));
           send([prop, ...flat]);
           return true;
         };
