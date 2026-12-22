@@ -227,7 +227,7 @@ accepted, deadline and kept-salary blocks; lottery and a full seven-round draft;
 three seasons on autopilot with every team legal and star counts steady; one offseason played by hand through
 every stage.
 
-Two notes on running tests:
+Notes on running tests and one rule that looks like a bug but is not:
 - CI on GitHub is started by hand (it shows as `workflow_dispatch`): `gh workflow run CI --ref claude/rebuild-nhl`,
   then `gh run list --branch claude/rebuild-nhl`.
 - On the slow two-core machine Part 1 ran on, two football tests in `src/lib/rebuild/play/play.test.ts` time out
