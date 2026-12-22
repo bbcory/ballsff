@@ -100,7 +100,7 @@ export function GameFlowSections({
               <li key={i} className="flex items-center gap-3 tabular-nums">
                 <Logo side={r.team === "away" ? away : home} />
                 <span className="text-[16px] font-bold text-foreground">{r.pts}-{r.opp}</span>
-                <span className="truncate text-[13px] text-muted-foreground">at {at(sport, r.start.period, r.start.clock)} – {at(sport, r.end.period, r.end.clock)}</span>
+                <span className="truncate text-[13px] text-muted-foreground">{at(sport, r.start.period, r.start.clock)} to {at(sport, r.end.period, r.end.clock)}</span>
               </li>
             ))}
           </ul>

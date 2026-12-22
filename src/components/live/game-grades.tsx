@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { bbTier, bbTone } from "@/lib/bb-score";
@@ -8,6 +9,9 @@ import type { SportKey } from "@/lib/sports-config";
 export function GameGrades({ sport, gameId, live }: { sport: SportKey; gameId: string; live: boolean }) {
   const { data, isPending } = useQuery(gameGradesQuery(sport, gameId, live));
   const rows = data?.grades ?? [];
+  // The top 12 first (Dec 21, 2026: a football game listed all 57 players down to every one-tackle backup).
+  const [all, setAll] = useState(false);
+  const TOP = 12;
 
   if (isPending && rows.length === 0) {
     return (
@@ -26,7 +30,7 @@ export function GameGrades({ sport, gameId, live }: { sport: SportKey; gameId: s
 
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-surface-2">
-      {rows.map((row, index) => (
+      {(all ? rows : rows.slice(0, TOP)).map((row, index) => (
         <div
           key={row.athleteId}
           className={`flex items-center gap-3 px-3 py-2 ${index > 0 ? "border-t border-border/60" : ""}`}
@@ -48,6 +52,11 @@ export function GameGrades({ sport, gameId, live }: { sport: SportKey; gameId: s
           </span>
         </div>
       ))}
+      {rows.length > TOP ? (
+        <button type="button" onClick={() => setAll((v) => !v)} className="flex h-10 w-full items-center justify-center border-t border-border/60 text-[12px] font-semibold text-primary active:bg-surface">
+          {all ? "Show top 12" : `Show all ${rows.length} players`}
+        </button>
+      ) : null}
       <p className="border-t border-border/60 px-3 py-2 text-[10px] text-muted-foreground">
         BB Score grades every performance on one 0-100 scale across all sports.
       </p>

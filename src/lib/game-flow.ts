@@ -91,14 +91,15 @@ export function gameFlow(sport: SportKey, plays: FlowPlay[], minRun = 8): GameFl
   let i = 0;
   while (i < scoring.length) {
     const side = scoring[i]!.side;
-    let pts = 0, opp = 0, best = -1, bestPts = 0, bestOpp = 0;
+    let pts = 0, opp = 0, best = -1, bestPts = 0, bestOpp = 0, count = 0, bestCount = 0;
     for (let j = i; j < scoring.length; j++) {
       const s = scoring[j]!;
-      if (s.side === side) pts += s.pts; else opp += s.pts;
+      if (s.side === side) { pts += s.pts; count += 1; } else opp += s.pts;
       if (opp * 3 > pts) break;
-      if (s.side === side && pts - opp > bestPts - bestOpp) { best = j; bestPts = pts; bestOpp = opp; }
+      if (s.side === side && pts - opp > bestPts - bestOpp) { best = j; bestPts = pts; bestOpp = opp; bestCount = count; }
     }
-    if (best >= 0 && bestPts - bestOpp >= minRun) {
+    // A run is at least two scores (Dec 21, 2026: one touchdown showed as a "7-0 run at 5:41 Q1 – 5:41 Q1").
+    if (best >= 0 && bestPts - bestOpp >= minRun && bestCount >= 2) {
       runs.push({ team: side, pts: bestPts, opp: bestOpp, start: scoring[i]!.play, end: scoring[best]!.play });
       i = best + 1;
     } else i += 1;

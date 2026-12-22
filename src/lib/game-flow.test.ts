@@ -22,4 +22,10 @@ describe("gameFlow", () => {
     const f = gameFlow("nba", plays);
     expect(f.active).toMatchObject({ team: "away", pts: 12, opp: 3, seconds: 300 });
   });
+  it("needs two scores for a run (one touchdown is not a run)", () => {
+    const nfl = [p(1, 1, "5:41", 7, 0), p(2, 1, "4:08", 7, 7), p(3, 2, "13:28", 10, 7), p(4, 2, "0:02", 10, 10)];
+    expect(gameFlow("nfl", nfl, 3).runs).toEqual([]);
+    const two = [p(1, 1, "5:41", 7, 0), p(2, 2, "10:00", 14, 0)];
+    expect(gameFlow("nfl", two, 3).runs).toMatchObject([{ team: "away", pts: 14, opp: 0 }]);
+  });
 });
