@@ -3293,3 +3293,65 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .rb-banner { animation: rb-banner .34s cubic-bezier(.2, .9, .2, 1) both; }
 @keyframes rb-banner { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { .rb-banner { animation: none; } }
+
+/* ---------------------------------------------------------------- Rebuild NBA
+   "The arena floor at night": arcs, circles and lane ticks where football uses slants and hash marks.
+   Lives inside .rebuild (team color variables come from there). Semantic tokens only. */
+.nb { --nb-line: color-mix(in oklch, var(--foreground) 16%, transparent); }
+.nb-sec { margin-top: 1.4rem; }
+.nb-sec:first-child { margin-top: 0; }
+.nb-sec-h { display: flex; align-items: center; gap: .55rem; margin-bottom: .6rem; min-height: 1.5rem; }
+.nb-sec-h h2 { font-family: var(--font-display); font-size: 1.2rem; line-height: 1; letter-spacing: .03em; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Section marker: a baseline tick with the half circle at the top of the key. */
+.nb-mark { flex: none; position: relative; width: .95rem; height: 1.05rem; border-left: 3px solid var(--tm-ink); }
+.nb-mark::after { content: ""; position: absolute; left: 0; top: 50%; width: .6rem; height: .9rem; transform: translateY(-50%); border: 2px solid var(--tm2); border-left: 0; border-radius: 0 .9rem .9rem 0; opacity: .85; }
+/* Divider: the lane's tick marks along a baseline. */
+.nb-lane { flex: 1; height: .5rem; min-width: .25rem; opacity: .6; border-bottom: 1px solid var(--nb-line);
+  background: repeating-linear-gradient(90deg, var(--nb-line) 0 2px, transparent 2px .8rem); }
+.nb-list > * + * { border-top: 1px solid color-mix(in oklch, var(--border) 70%, transparent); }
+/* Header: center court, with a faint run of hardwood. */
+.nb-hq { position: relative; margin: -0.75rem -0.75rem 0; padding: .9rem .75rem .85rem; overflow: hidden; background: var(--surface); border-bottom: 1px solid var(--border); isolation: isolate; }
+.nb-hq-wood { position: absolute; inset: 0; z-index: -3; opacity: .55; background: repeating-linear-gradient(90deg, transparent 0 1.9rem, color-mix(in oklch, var(--foreground) 6%, transparent) 1.9rem calc(1.9rem + 1px)); }
+.nb-hq-circle { position: absolute; z-index: -1; right: -3.4rem; top: 50%; width: 11rem; height: 11rem; transform: translateY(-50%); border-radius: 50%; border: 2px solid var(--tm-ink); opacity: .6;
+  box-shadow: inset 0 0 0 2.5rem color-mix(in oklch, var(--tm) 34%, transparent); }
+.nb-hq-circle::after { content: ""; position: absolute; inset: 2.5rem; border-radius: 50%; border: 2px solid var(--tm2); opacity: .7; }
+.nb-hq-line { position: absolute; z-index: -2; right: 2.1rem; top: 0; bottom: 0; width: 2px; background: var(--tm-ink); opacity: .35; }
+.nb-word { font-family: var(--font-display); line-height: .85; letter-spacing: .01em; }
+.nb-num { font-family: var(--font-display); line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+/* Tabs */
+.nb-tabs { display: flex; gap: 1.1rem; overflow-x: auto; margin: 0 -0.75rem; padding: 0 .75rem; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.nb-tabs::-webkit-scrollbar { display: none; }
+.nb-tab { flex: none; position: relative; height: 2.6rem; font-family: var(--font-display); font-size: 1.05rem; letter-spacing: .04em; color: var(--muted-foreground); white-space: nowrap; }
+.nb-tab[aria-selected="true"] { color: var(--foreground); }
+.nb-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--tm-ink); }
+/* Main action: the three-point arc runs through its left edge. */
+.nb-cta { position: relative; display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 3.25rem; padding: .5rem 1rem; overflow: hidden; border-radius: .5rem;
+  font-family: var(--font-display); font-size: 1.35rem; letter-spacing: .04em; line-height: 1; color: var(--tm-on); background: var(--tm); box-shadow: inset 0 -3px 0 var(--tm2); }
+.nb-cta::before { content: ""; position: absolute; left: -2.2rem; top: 50%; width: 4.4rem; height: 4.4rem; transform: translateY(-50%); border-radius: 50%; border: 2px solid var(--tm-on); opacity: .28; }
+.nb-cta:disabled { opacity: .5; }
+.nb-cta:active:not(:disabled) { filter: brightness(.92); }
+/* Position chip: rounded, where football's is a squared tab. */
+.nb-pos { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.1rem; height: 1.35rem; padding-top: .08em; border-radius: .7rem;
+  font-family: var(--font-display); font-size: .86rem; line-height: 1; background: var(--surface-2); color: var(--muted-foreground); box-shadow: inset 0 0 0 1px var(--border); }
+.nb-pos[data-tone="hurt"] { color: var(--destructive); box-shadow: inset 0 0 0 1px var(--destructive); }
+.nb-pos[data-tone="team"] { color: var(--foreground); box-shadow: inset 0 0 0 1px var(--tm-ink); }
+.nb-pos[data-tone="gold"] { color: var(--foreground); box-shadow: inset 0 0 0 1px var(--primary); }
+/* Shot-clock numerals for countdowns. */
+.nb-clock { display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem; height: 2.1rem; padding: .08em .35rem 0; border-radius: .3rem;
+  font-family: var(--font-display); font-size: 1.65rem; line-height: 1; font-variant-numeric: tabular-nums; color: var(--destructive);
+  background: color-mix(in oklch, var(--destructive) 9%, var(--surface)); border: 1px solid color-mix(in oklch, var(--destructive) 45%, transparent); }
+.nb-clock[data-calm="true"] { color: var(--foreground); background: var(--surface-2); border-color: var(--border); }
+/* Court drawings take their line color from here. */
+.nb-court { color: color-mix(in oklch, var(--foreground) 26%, transparent); }
+.nb-spot { fill: var(--surface); stroke: var(--tm-ink); stroke-width: 1.5; }
+/* A team's round badge (center-court logo). */
+.nb-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; font-family: var(--font-display); line-height: 1; padding-top: .08em; }
+/* The 48-minute bar. */
+.nb-min { display: grid; grid-template-columns: repeat(24, 1fr); gap: 1px; height: .55rem; }
+.nb-min i { background: color-mix(in oklch, var(--foreground) 9%, transparent); }
+.nb-min i[data-on="1"] { background: var(--tm-ink); }
+.nb-min i:nth-child(6n + 1):not(:first-child) { margin-left: 2px; }
+/* Play list pulse for a made shot in the live game. */
+@keyframes nb-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.nb-pop { animation: nb-pop .28s cubic-bezier(.2, .9, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .nb-pop { animation: none; } }

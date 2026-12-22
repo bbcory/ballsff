@@ -17,6 +17,8 @@ import { finishCall } from "@/lib/rebuild/live";
 import { SAVE_SLOTS } from "@/lib/rebuild/season";
 import { phaseOf } from "@/lib/rebuild/phase";
 import { useEffect } from "react";
+import { NbaFranchise } from "@/components/rebuild/nba/nba-franchise";
+import { parseNbaSlot } from "@/lib/rebuild/nba/store";
 
 type Tab = "hub" | "team" | "office" | "draft" | "league";
 const TABS: Tab[] = ["hub", "team", "office", "draft", "league"];
@@ -38,22 +40,39 @@ interface Search {
   jump?: "practice" | undefined;
 }
 
+const text = (v: unknown): string | undefined => (typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : undefined);
+
 export const Route = createFileRoute("/rebuild/$slot")({
   validateSearch: (s: Record<string, unknown>): Search => ({
     tab: TABS.includes(s["tab"] as Tab) ? (s["tab"] as Tab) : "hub",
     view: typeof s["view"] === "string" ? (s["view"] as string) : undefined,
-    player: typeof s["player"] === "string" ? (s["player"] as string) : undefined,
-    game: typeof s["game"] === "string" ? (s["game"] as string) : undefined,
-    deal: typeof s["deal"] === "string" ? (s["deal"] as string) : undefined,
+    // Basketball ids are all digits, which the address bar hands back as numbers.
+    player: text(s["player"]),
+    game: text(s["game"]),
+    deal: text(s["deal"]),
     call: s["call"] === "moments" || s["call"] === "full" || s["call"] === "jump" ? s["call"] : undefined,
-    watch: typeof s["watch"] === "string" ? (s["watch"] as string) : undefined,
+    watch: text(s["watch"]),
     jump: s["jump"] === "practice" ? "practice" : undefined,
   }),
   head: () => ({ meta: [{ title: `Rebuild | ${APP_NAME}` }] }),
   component: Franchise,
 });
 
+/** Basketball saves use slots "n0"…; everything else is a football save. */
 function Franchise() {
+  const { slot } = Route.useParams();
+  return parseNbaSlot(slot) !== null ? <NbaRoute slot={parseNbaSlot(slot) as number} param={slot} /> : <FootballFranchise />;
+}
+
+function NbaRoute({ slot, param }: { slot: number; param: string }) {
+  const search = Route.useSearch();
+  const navigate = useNavigate();
+  const go = (next: Partial<Search>, replace = false) =>
+    void navigate({ to: "/rebuild/$slot", params: { slot: param }, search: (prev): Search => ({ ...prev, ...next, tab: next.tab ?? (TABS.includes(prev.tab as Tab) ? (prev.tab as Tab) : "hub") }), replace });
+  return <NbaFranchise slot={slot} search={search} go={go} />;
+}
+
+function FootballFranchise() {
   const { slot: slotParam } = Route.useParams();
   const search = Route.useSearch();
   const navigate = useNavigate();

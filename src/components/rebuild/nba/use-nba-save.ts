@@ -1,0 +1,73 @@
+/**
+ * Rebuild NBA — load a save from the device, change it, write it back. Changes are made to the
+ * save object in place; a version number makes the screen re-render, and every change is
+ * written to the device right away.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import "@/lib/rebuild/nba/wire";
+import type { NbaSave } from "@/lib/rebuild/nba/save";
+import { loadNbaSave, writeNbaSave } from "@/lib/rebuild/nba/store";
+
+export type NbaUpdate = (fn: (s: NbaSave) => void) => void;
+export type NbaWork = (label: string, fn: (s: NbaSave) => void) => void;
+
+export function useNbaSave(slot: number) {
+  const [save, setSave] = useState<NbaSave | null | undefined>(undefined);
+  const [version, setVersion] = useState(0);
+  const [busy, setBusy] = useState<string | null>(null);
+  const ref = useRef<NbaSave | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    setSave(undefined);
+    loadNbaSave(slot)
+      .then((s) => {
+        if (!live) return;
+        ref.current = s;
+        setSave(s);
+      })
+      .catch(() => live && setSave(null));
+    return () => {
+      live = false;
+    };
+  }, [slot]);
+
+  const persist = useCallback(async (s: NbaSave) => {
+    try {
+      await writeNbaSave(s);
+    } catch {
+      toast.error("Couldn't save on this device. Your last change may not be kept.");
+    }
+  }, []);
+
+  const update: NbaUpdate = useCallback(
+    (fn) => {
+      const s = ref.current;
+      if (!s) return;
+      fn(s);
+      s.updated = Date.now();
+      setVersion((v) => v + 1);
+      void persist(s);
+    },
+    [persist],
+  );
+
+  /** Run a slower change (a sim) behind a busy label so the screen can show it first. */
+  const work: NbaWork = useCallback(
+    (label, fn) => {
+      if (busy) return;
+      setBusy(label);
+      setTimeout(() => {
+        try {
+          update(fn);
+        } finally {
+          setBusy(null);
+        }
+      }, 30);
+    },
+    [busy, update],
+  );
+
+  return { save, version, update, work, busy };
+}

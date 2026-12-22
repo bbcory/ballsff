@@ -5,6 +5,7 @@ import { APP_NAME } from "@/lib/app-config";
 import { askConfirm } from "@/components/confirm-host";
 import { Chips, Ovr, Panel, readableOn, RebuildShell, TeamMark, recordText } from "@/components/rebuild/kit";
 import { StartScreen } from "@/components/rebuild/start-screen";
+import { NbaDoor } from "@/components/rebuild/nba/nba-door";
 import { useAuth } from "@/lib/auth";
 import { Difficulty, TeamPreview } from "@/components/rebuild/team-preview";
 import { recordOf } from "@/components/rebuild/use-save";
@@ -34,6 +35,23 @@ function RebuildHome() {
   const search = Route.useSearch();
   const [saves, setSaves] = useState<(SaveMeta | null)[] | null>(null);
   const [step, setStep] = useState<Step>({ kind: "home" });
+  // Which sport's front door is showing (remembered on the device).
+  const [sport, setSport] = useState<"nfl" | "nba">("nfl");
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("bb-rebuild-sport") === "nba" && !search.do) setSport("nba");
+    } catch {
+      /* private mode */
+    }
+  }, [search.do]);
+  const pickSport = (v: "nfl" | "nba") => {
+    setSport(v);
+    try {
+      localStorage.setItem("bb-rebuild-sport", v);
+    } catch {
+      /* private mode */
+    }
+  };
   const reload = () => void listSaves().then(setSaves).catch(() => setSaves([null, null, null]));
   useEffect(reload, []);
   const [pack, setPack] = useState<RebuildPack | null>(null);
@@ -44,6 +62,20 @@ function RebuildHome() {
 
   return (
     <RebuildShell title="Rebuild" back={false}>
+      <div className="mb-4">
+        <Chips
+          value={sport}
+          onChange={pickSport}
+          options={[
+            { v: "nfl", label: "Football" },
+            { v: "nba", label: "Basketball" },
+          ]}
+        />
+      </div>
+      {sport === "nba" ? (
+        <NbaDoor />
+      ) : (
+        <>
       <StartScreen pack={pack} open={search.do}>
         <div className="space-y-2">
           {Array.from({ length: SAVE_SLOTS }, (_, slot) => {
@@ -55,6 +87,8 @@ function RebuildHome() {
         <p className="mt-2 text-[11px] text-muted-foreground">Pick any team and run it: cap, trades, free agency, scouting, the draft. Saves live on this device.</p>
       </StartScreen>
       {isSiteAdmin && <RealismCheck />}
+        </>
+      )}
     </RebuildShell>
   );
 }

@@ -142,6 +142,8 @@ export function positionOf(group: string, ht: number, r: Rates): { p: NPos; p2?:
     return { p: g as NPos };
   }
   if (g.startsWith("G")) {
+    // A big guard who runs the offense is still a point guard.
+    if (r.ast >= 6.5) return ht >= 76 ? { p: "PG", p2: "SG" } : { p: "PG" };
     if (ht >= 79) return { p: "SF", p2: "SG" };
     const point = r.ast >= 5.2 || (ht <= 75 && r.ast >= 3.8) || ht <= 73;
     if (point) return ht >= 76 ? { p: "PG", p2: "SG" } : { p: "PG" };

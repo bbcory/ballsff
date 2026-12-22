@@ -56,7 +56,7 @@ export function bestFive(pool: NPlayer[], value: (p: NPlayer) => number = playVa
 }
 
 /** Minutes template by rotation spot (starters 1–5, bench 6–11), shaped by how good each player is. */
-const TEMPLATE = [35, 33.5, 32, 30, 27.5, 24.5, 20.5, 16.5, 11.5, 6, 2.5];
+const TEMPLATE = [35, 33.5, 32, 30, 27.5, 24.5, 20.5, 16.5, 12, 7.5];
 
 /** A coach's own rotation for the players available tonight. */
 export function autoPlan(avail: NPlayer[], depth = 10): RotationPlan {
@@ -65,7 +65,7 @@ export function autoPlan(avail: NPlayer[], depth = 10): RotationPlan {
   const bench = avail.filter((p) => !starters.includes(p)).sort((a, b) => playValue(b) - playValue(a));
   const order = [...startersByValue, ...bench];
   const min: Record<string, number> = {};
-  const n = Math.min(order.length, Math.max(8, depth + 1));
+  const n = Math.min(order.length, Math.max(8, depth));
   let total = 0;
   const raw: number[] = [];
   for (let i = 0; i < n; i++) {
