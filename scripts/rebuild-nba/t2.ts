@@ -1,0 +1,23 @@
+import { readFileSync } from "node:fs";
+const R = "/home/claude/ballsff/src/lib/rebuild/nba/";
+const L = await import(R + "league.ts"); const S = await import(R + "season.ts"); const O = await import(R + "office.ts");
+const pack = JSON.parse(readFileSync("/home/claude/ballsff/public/rebuild-data/nba.v1.json", "utf8"));
+const start = (process.argv[3] ?? "today") as any;
+const save = L.newSave(pack, { slot: 0, team: 8, seed: Number(process.argv[2] ?? 42), start });
+let t0 = Date.now();
+let r = S.simToDecision(save, { maxDays: 400 });
+const stops: string[] = [];
+let guard = 0;
+while (save.phase !== "off" && guard++ < 400) { stops.push(`${r.why}${r.note ? ":" + r.note : ""}@${save.day}`); r = S.simToDecision(save, { maxDays: 400 }); }
+console.log("season ms", Date.now() - t0, "stops", stops.length, stops.slice(0, 14).join(" | "));
+const po = save.po;
+console.log("champ", save.teams[po.champ].ab, "fmvp", save.players.find((p: any) => p.id === po.fmvp)?.n, "series", po.series.length, "seeds E", po.seeds[0].map((t: number) => save.teams[t].ab).join(","), "W", po.seeds[1].map((t: number) => save.teams[t].ab).join(","));
+console.log(po.series.map((s: any) => `R${s.rd} ${save.teams[s.hi].ab}(${s.sh}) ${s.w[0]}-${s.w[1]} ${save.teams[s.lo].ab}(${s.sl})`).join("; "));
+const aw = save.aw; console.log("MVP", aw.mvp?.n, "|", aw.mvp?.x, "· DPOY", aw.dpoy?.n, "· ROY", aw.roy?.n, "· 6th", aw.six?.n, "· MIP", aw.mip?.n, "· COY", aw.coy?.n);
+console.log("All-League 1st:", aw.all[0].map((id: string) => save.players.find((p: any) => p.id === id).n).join(", "));
+const reg = save.players.filter((p: any) => p.t >= 0 && p.s.gp > 0);
+console.log("played all 82:", reg.filter((p: any) => p.s.gp >= 82).length, "· 70+:", reg.filter((p: any) => p.s.gp >= 70).length, "· hurt now", save.players.filter((p: any) => p.inj).length, "· news", save.news.length, "inbox", save.inbox.length, "boxes", Object.keys(save.box).length, "games", save.games.length);
+console.log("roster sizes", save.teams.map((_: any, t: number) => save.players.filter((p: any) => p.t === t && p.r !== "tw").length + "+" + save.players.filter((p: any) => p.t === t && p.r === "tw").length).join(" "));
+console.log("hist", JSON.stringify(save.hist[0].lead), "user", save.hist[0].rec[save.team]);
+console.log("save size KB", Math.round(JSON.stringify(save).length / 1024));
+console.log(save.news.slice(0, 6).map((n: any) => n.t).join(" | "));
