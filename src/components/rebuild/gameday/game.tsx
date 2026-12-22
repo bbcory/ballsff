@@ -21,7 +21,7 @@ import type { Player } from "@/lib/rebuild/types";
 import { answerCall, completeCall, drives, finishCall, startCall, type CallSession } from "@/lib/rebuild/live";
 import { LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import { dealHand, pickOffPlay } from "@/lib/rebuild/play/ai";
-import { fgGood, puntNet } from "@/lib/rebuild/play/kick";
+import { fgGood, onsideGood, puntNet } from "@/lib/rebuild/play/kick";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
@@ -96,7 +96,7 @@ export function JumpInGame({
   const [picked, setPicked] = useState<{ slot: Slot; name: string } | null>(null);
   const [sheet, setSheet] = useState(true);
   /** Fourth down: the kick you're taking on the meter. */
-  const [kicking, setKicking] = useState<"fg" | "punt" | null>(null);
+  const [kicking, setKicking] = useState<"fg" | "punt" | "onside" | null>(null);
   /** On defense: the coverage you called, and whether you've said you're ready. */
   const [dLook, setDLook] = useState<DefLook>("zone");
   const [dReady, setDReady] = useState(false);
@@ -262,6 +262,42 @@ export function JumpInGame({
   }
 
   // ---- fourth down, or the sideline report with no field to show yet
+  if (w?.kind === "kick" && !after) {
+    return (
+      <GameScreen className="flex flex-col bg-background">
+        {kicking === "onside" && (
+          <KickMeter
+            kind="onside"
+            dist={0}
+            kpw={80}
+            kac={80}
+            onCancel={() => setKicking(null)}
+            onDone={(k) => {
+              setKicking(null);
+              // No taps in time: the kicker tries it himself (the engine's own roll).
+              answer(k ? (onsideGood(k) ? "onside+" : "onside-") : null, null);
+            }}
+          />
+        )}
+        {!kicking && <FourthBackdrop kit={kit} yl={35} />}
+        <div className="relative z-10">{header}</div>
+        <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 text-center">
+          <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border border-white/15 bg-background/80 p-4 backdrop-blur-md">
+            <div className="font-display text-3xl">Kickoff</div>
+            <div className="text-sm text-muted-foreground">You're behind and the clock is running. Your call.</div>
+            <div className="mt-2 grid w-full gap-2">
+              <button type="button" onClick={() => answer("deep", null)} className="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+                Kick it deep
+              </button>
+              <button type="button" onClick={() => setKicking("onside")} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
+                Onside kick · hard to get, you kick it yourself
+              </button>
+            </div>
+          </div>
+        </div>
+      </GameScreen>
+    );
+  }
   if ((w?.kind === "fourth" && !after) || (!sim && !after)) {
     const fg = w ? 100 - w.yl + 17 : 0;
     const [kpw, kac] = kicking === "punt" ? [off.P?.a?.["kpw"] ?? 80, 80] : [off.K?.a?.["kpw"] ?? 80, off.K?.a?.["kac"] ?? 80];
@@ -373,7 +409,7 @@ export function JumpInGame({
           after ? (
             <div className="flex flex-col gap-2 rounded-2xl border border-white/15 bg-background/85 p-2 backdrop-blur-md">
               <button type="button" onClick={() => setAfter(null)} className="h-14 rounded-xl bg-primary text-base font-semibold text-primary-foreground">
-                {w?.kind === "fourth" ? "4th down" : `Next: ${w ? `${ord(w.down)} & ${w.togo} on ${spot(w.yl)}` : "continue"}`}
+                {w?.kind === "fourth" ? "4th down" : w?.kind === "kick" ? "Kickoff" : `Next: ${w ? `${ord(w.down)} & ${w.togo} on ${spot(w.yl)}` : "continue"}`}
               </button>
             </div>
           ) : onDefense ? (
