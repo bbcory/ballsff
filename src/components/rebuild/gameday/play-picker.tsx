@@ -147,7 +147,7 @@ export function PlayPicker({
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-3 content-start gap-1.5" style={{ height: gridH }}>
+      <div className="grid grid-cols-3 content-start gap-1.5 overflow-y-auto overscroll-contain" style={{ height: gridH, touchAction: "pan-y" }}>
         {plays.map((p) => {
           const on = play.id === p.id;
           return (
@@ -158,7 +158,7 @@ export function PlayPicker({
                 setCall({ play: p, motion: "none", hot: {} });
                 setOpen(false);
               }}
-              className={`flex min-w-0 flex-col items-center justify-between overflow-hidden rounded-xl px-1 pb-1 pt-0.5 ${on ? "bg-secondary ring-2 ring-primary" : "border border-border bg-surface"}`}
+              className={`flex min-w-0 shrink-0 flex-col items-center justify-between overflow-hidden rounded-xl px-1 pb-1 pt-0.5 ${on ? "bg-secondary ring-2 ring-inset ring-primary" : "border border-border bg-surface"}`}
               style={{ height: cardH }}
             >
               <PlayDiagram play={p} className="min-h-0 w-full flex-1" />

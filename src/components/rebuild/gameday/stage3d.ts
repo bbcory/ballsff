@@ -1,0 +1,1325 @@
+/**
+ * Jump In — the 3D field. A three.js scene that shows one down: stadium, painted field,
+ * animated players and the ball, seen from a camera behind your team.
+ *
+ * It only READS the sim (positions, poses, events). It never changes the play, so replays,
+ * saves and online are untouched. Words and thin lines (names, routes, the aim arc) are drawn
+ * by overlay3d.ts on a 2D canvas above this one, using `project()`.
+ *
+ * Units: yards. World x 0…FIELD_W across, y = yards past the line of scrimmage, z = height.
+ * In three.js that is X = x − FIELD_W/2, Y = height, Z = −y (downfield is −Z).
+ * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
+ */
+import * as THREE from "three";
+
+import { FIELD_W, ZONES } from "@/lib/rebuild/play/design";
+import type { Ent, PlaySim, Ring } from "@/lib/rebuild/play/sim";
+
+import type { Kit, Overlay } from "./draw";
+
+const HALF = FIELD_W / 2;
+/** Players are drawn bigger than life so they read on a phone (the sim's distances are unchanged). */
+const PS = 1.55;
+const RING_COL: Record<Ring, number> = { 0: 0xf04a4a, 1: 0xf5c542, 2: 0x3ddc84 };
+const SKIN = [0x8d5a3b, 0x6b4226, 0xc68e6a, 0x4f2f1c, 0xe0ac86];
+
+const lum = (hex: string) => {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+};
+const shade = (hex: string, k: number) => {
+  const n = parseInt(hex.replace("#", ""), 16);
+  const f = (c: number) => Math.max(0, Math.min(255, Math.round(c * k)));
+  return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
+};
+const hash = (a: number, b: number) => (Math.imul(a * 7919 + b * 104729 + 13, 2654435761) >>> 0) / 4294967296;
+const strHash = (s: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+const ease = (cur: number, want: number, k: number) => cur + (want - cur) * Math.min(1, k);
+/** Shortest way round from one angle to another. */
+const turn = (from: number, to: number) => ((((to - from) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+
+/** Where the camera wants to be. PlayField decides this from the phase of the play; the stage eases to it. */
+export interface CamWant {
+  /** The point on the ground the camera follows (world yards). */
+  fx: number;
+  fy: number;
+  /** Yards behind that point, and yards up. */
+  back: number;
+  height: number;
+  /** It looks at the ground this many yards past the point. */
+  ahead: number;
+  /** Camera sits past the play looking back at the offense (you're on defense). */
+  flip: boolean;
+  /** Pixels the picture is lifted, to keep the play clear of whatever is open at the bottom of the screen. */
+  lift: number;
+  /** How fast it gets there (per second). */
+  speed: number;
+}
+
+// ---------------------------------------------------------------- textures
+
+function canvasOf(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  return [cv, cv.getContext("2d") as CanvasRenderingContext2D];
+}
+
+function texOf(cv: HTMLCanvasElement, aniso = 4): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = aniso;
+  return t;
+}
+
+/** The painted playing surface: 120 yards of it, both end zones, numbers, hashes and the midfield logo. */
+function paintField(kit: Kit): HTMLCanvasElement {
+  const P = 24; // pixels per yard
+  const [cv, c] = canvasOf(FIELD_W * P, 120 * P);
+  const yOf = (abs: number) => (110 - abs) * P;
+  // Mowed stripes with a soft sheen.
+  for (let yd = 0; yd < 100; yd += 5) {
+    c.fillStyle = Math.floor(yd / 5) % 2 === 0 ? "#2f8444" : "#297a3d";
+    c.fillRect(0, yOf(yd + 5), cv.width, 5 * P + 1);
+  }
+  // End zones in team paint.
+  for (const far of [true, false]) {
+    const y0 = yOf(far ? 110 : 0);
+    const col = far ? kit.ez : (kit.own?.c ?? kit.oc);
+    c.fillStyle = col;
+    c.fillRect(0, y0, cv.width, 10 * P);
+    c.save();
+    c.beginPath();
+    c.rect(0, y0, cv.width, 10 * P);
+    c.clip();
+    c.strokeStyle = lum(col) > 0.6 ? "rgba(0,0,0,0.09)" : "rgba(255,255,255,0.09)";
+    c.lineWidth = P * 0.9;
+    for (let x = -10 * P; x < cv.width + 10 * P; x += P * 2.6) {
+      c.beginPath();
+      c.moveTo(x, y0 + 10 * P);
+      c.lineTo(x + 10 * P, y0);
+      c.stroke();
+    }
+    c.restore();
+    const name = (far ? kit.ezName : (kit.own?.name ?? "")).toUpperCase();
+    c.fillStyle = lum(col) > 0.6 ? "rgba(0,0,0,0.78)" : "rgba(255,255,255,0.94)";
+    c.font = `900 ${Math.round(P * 5.4)}px system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    const tw = c.measureText(name).width;
+    c.save();
+    c.translate(cv.width / 2, y0 + 5 * P);
+    if (tw > cv.width * 0.86) c.scale((cv.width * 0.86) / tw, 1);
+    c.fillText(name, 0, P * 0.2);
+    c.restore();
+  }
+  // Midfield logo.
+  if (kit.mid) {
+    c.fillStyle = kit.mid.c;
+    c.globalAlpha = 0.6;
+    c.beginPath();
+    c.arc(cv.width / 2, yOf(50), P * 5, 0, Math.PI * 2);
+    c.fill();
+    c.globalAlpha = 1;
+    c.strokeStyle = "rgba(255,255,255,0.75)";
+    c.lineWidth = 4;
+    c.stroke();
+    c.fillStyle = lum(kit.mid.c) > 0.6 ? "rgba(0,0,0,0.72)" : "rgba(255,255,255,0.92)";
+    c.font = `900 ${Math.round(P * 3.6)}px system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(kit.mid.ab, cv.width / 2, yOf(50) + 2);
+  }
+  // Grass grain.
+  for (let y = 0; y < cv.height; y += 3)
+    for (let x = 0; x < cv.width; x += 3) {
+      const h = hash(x, y);
+      if (h < 0.62) continue;
+      c.fillStyle = h > 0.9 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.05)";
+      c.fillRect(x, y, 3, h > 0.95 ? 6 : 3);
+    }
+  // Yard lines, hashes, numbers.
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  for (let yd = 0; yd <= 100; yd++) {
+    const y = yOf(yd);
+    if (yd % 5 === 0) {
+      c.fillStyle = yd === 0 || yd === 100 ? "#ffffff" : "rgba(255,255,255,0.86)";
+      const t = yd === 0 || yd === 100 ? 8 : 3.5;
+      c.fillRect(0, y - t / 2, cv.width, t);
+      if (yd % 10 === 0 && yd > 0 && yd < 100) {
+        const text = String(yd <= 50 ? yd : 100 - yd);
+        c.fillStyle = "rgba(255,255,255,0.8)";
+        c.font = `800 ${Math.round(P * 3)}px system-ui, sans-serif`;
+        for (const nx of [6.5, FIELD_W - 6.5]) {
+          c.fillText(text, nx * P, y);
+          if (yd !== 50) {
+            const up = yd > 50 ? -1 : 1;
+            const ax = nx * P + (nx < HALF ? -1 : 1) * P * 2.8;
+            c.beginPath();
+            c.moveTo(ax, y + up * P * 1.0);
+            c.lineTo(ax - P * 0.5, y + up * P * 0.1);
+            c.lineTo(ax + P * 0.5, y + up * P * 0.1);
+            c.fill();
+          }
+        }
+      }
+    } else {
+      c.fillStyle = "rgba(255,255,255,0.86)";
+      for (const hx of [0.8, FIELD_W * 0.38, FIELD_W * 0.62, FIELD_W - 0.8]) c.fillRect(hx * P - 8, y - 1.5, 16, 3);
+    }
+  }
+  // Sidelines and end lines.
+  c.strokeStyle = "#ffffff";
+  c.lineWidth = P * 0.7;
+  c.strokeRect(0, 0, cv.width, cv.height);
+  return cv;
+}
+
+/** A strip of crowd: rows of heads in both teams' colors. */
+function paintCrowd(kit: Kit): HTMLCanvasElement {
+  const [cv, c] = canvasOf(512, 256);
+  c.fillStyle = "#171a21";
+  c.fillRect(0, 0, 512, 256);
+  const cols = [kit.own?.c ?? kit.oc, kit.oc, kit.ez, "#d9dde3", "#2b2f37", "#8b93a1", kit.dc, "#f4f5f7"];
+  for (let r = 0; r < 20; r++) {
+    c.fillStyle = "rgba(0,0,0,0.35)";
+    c.fillRect(0, r * 12.8 + 10.5, 512, 2.3);
+    for (let i = 0; i < 64; i++) {
+      const h = hash(i + r * 3, r * 17 + 5);
+      if (h < 0.06) continue;
+      c.fillStyle = cols[Math.floor(hash(i * 5 + 1, r * 3 + 9) * cols.length)] as string;
+      const x = i * 8 + (r % 2) * 4;
+      c.beginPath();
+      c.arc(x, r * 12.8 + 5, 2.6, 0, Math.PI * 2);
+      c.fill();
+      c.fillRect(x - 3, r * 12.8 + 7, 6, 5);
+    }
+  }
+  return cv;
+}
+
+function glowTex(): THREE.CanvasTexture {
+  const [cv, c] = canvasOf(128, 128);
+  const g = c.createRadialGradient(64, 64, 2, 64, 64, 64);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.25, "rgba(255,250,230,0.55)");
+  g.addColorStop(1, "rgba(255,250,230,0)");
+  c.fillStyle = g;
+  c.fillRect(0, 0, 128, 128);
+  return texOf(cv, 1);
+}
+
+function shadowTex(): THREE.CanvasTexture {
+  const [cv, c] = canvasOf(64, 64);
+  const g = c.createRadialGradient(32, 32, 4, 32, 32, 32);
+  g.addColorStop(0, "rgba(0,0,0,0.55)");
+  g.addColorStop(0.6, "rgba(0,0,0,0.3)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  c.fillStyle = g;
+  c.fillRect(0, 0, 64, 64);
+  return texOf(cv, 1);
+}
+
+function numberTex(text: string, ink: string): THREE.CanvasTexture {
+  const [cv, c] = canvasOf(64, 64);
+  c.fillStyle = ink;
+  c.font = "900 46px system-ui, sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(text, 32, 35);
+  return texOf(cv, 2);
+}
+
+// ---------------------------------------------------------------- players
+
+/** Shared shapes for every player (made once). The model faces −Z. */
+const G = (() => {
+  let g: ReturnType<typeof make> | null = null;
+  const make = () => ({
+    torso: new THREE.BoxGeometry(0.5, 0.58, 0.3),
+    pads: new THREE.BoxGeometry(0.78, 0.2, 0.38),
+    helmet: new THREE.SphereGeometry(0.205, 14, 10),
+    mask: new THREE.BoxGeometry(0.2, 0.13, 0.1),
+    stripe: new THREE.BoxGeometry(0.06, 0.03, 0.36),
+    upper: new THREE.CapsuleGeometry(0.085, 0.2, 2, 8),
+    fore: new THREE.CapsuleGeometry(0.07, 0.2, 2, 8),
+    hand: new THREE.SphereGeometry(0.085, 8, 6),
+    thigh: new THREE.CapsuleGeometry(0.115, 0.28, 2, 8),
+    shin: new THREE.CapsuleGeometry(0.085, 0.3, 2, 8),
+    shoe: new THREE.BoxGeometry(0.15, 0.1, 0.3),
+    num: new THREE.PlaneGeometry(0.36, 0.36),
+    shadow: new THREE.PlaneGeometry(1, 1),
+    ring: new THREE.RingGeometry(0.8, 1, 40),
+    disc: new THREE.CircleGeometry(1, 32),
+  });
+  return () => (g ??= make());
+})();
+
+interface TeamMats {
+  jersey: THREE.MeshLambertMaterial;
+  pants: THREE.MeshLambertMaterial;
+  helmet: THREE.MeshPhongMaterial;
+  stripe: THREE.MeshLambertMaterial;
+  sock: THREE.MeshLambertMaterial;
+  ink: string;
+}
+
+function teamMats(jersey: string, trim: string, pants: string, stripe: string): TeamMats {
+  return {
+    jersey: new THREE.MeshLambertMaterial({ color: jersey }),
+    pants: new THREE.MeshLambertMaterial({ color: pants }),
+    helmet: new THREE.MeshPhongMaterial({ color: trim, shininess: 90, specular: 0x777777 }),
+    stripe: new THREE.MeshLambertMaterial({ color: stripe }),
+    sock: new THREE.MeshLambertMaterial({ color: lum(jersey) > 0.6 ? trim : jersey }),
+    ink: lum(jersey) > 0.6 ? trim : "#ffffff",
+  };
+}
+
+const HIP = 0.98;
+const THIGH = 0.48;
+
+/** One player's body: a small jointed figure posed every frame from what the sim says he's doing. */
+class Rig {
+  root = new THREE.Group();
+  private body = new THREE.Group();
+  private pelvis = new THREE.Group();
+  private spine = new THREE.Group();
+  private head = new THREE.Group();
+  private arm: [THREE.Group, THREE.Group] = [new THREE.Group(), new THREE.Group()];
+  private elbow: [THREE.Group, THREE.Group] = [new THREE.Group(), new THREE.Group()];
+  private leg: [THREE.Group, THREE.Group] = [new THREE.Group(), new THREE.Group()];
+  private knee: [THREE.Group, THREE.Group] = [new THREE.Group(), new THREE.Group()];
+  shadow: THREE.Mesh;
+  /** Where the ball sits when he has it (world space, updated each frame). */
+  hand = new THREE.Vector3();
+  private face = 0;
+  private stride: number;
+  private fall = 0;
+  private fallDir = 1;
+  /** A one-off move: throw, juke, truck, dive, tackle, swat, stumble. */
+  act: { kind: string; t: number; dur: number; dir: number } | null = null;
+  private px = 0;
+  private py = 0;
+  private seen = false;
+  private big: boolean;
+  private texes: THREE.Texture[] = [];
+  private own: THREE.Material[] = [];
+
+  constructor(e: Ent, m: TeamMats, shadow: THREE.Material, glove: THREE.Material, shoe: THREE.Material, mask: THREE.Material) {
+    const g = G();
+    this.big = e.role.startsWith("OL") || e.role.startsWith("DL");
+    this.stride = (strHash(e.id) % 628) / 100;
+    const skin = new THREE.MeshLambertMaterial({ color: SKIN[strHash(e.p.n) % SKIN.length] as number });
+    this.own.push(skin);
+    const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, x = 0, y = 0, z = 0) => {
+      const k = new THREE.Mesh(geo, mat);
+      k.position.set(x, y, z);
+      parent.add(k);
+      return k;
+    };
+    this.root.add(this.body);
+    this.body.add(this.pelvis);
+    this.pelvis.position.y = HIP;
+    this.pelvis.add(this.spine);
+    // Upper body.
+    const wide = this.big ? 1.22 : 1;
+    const torso = mesh(g.torso, m.jersey, this.spine, 0, 0.3, 0);
+    torso.scale.set(wide, 1, this.big ? 1.35 : 1);
+    mesh(g.pads, m.jersey, this.spine, 0, 0.52, 0).scale.set(wide, 1, this.big ? 1.2 : 1);
+    this.spine.add(this.head);
+    this.head.position.set(0, 0.82, -0.02);
+    mesh(g.helmet, m.helmet, this.head);
+    mesh(g.mask, mask, this.head, 0, -0.05, -0.17);
+    mesh(g.stripe, m.stripe, this.head, 0, 0.195, 0);
+    // Number, front and back.
+    if (e.p.j) {
+      const t = numberTex(e.p.j, m.ink);
+      this.texes.push(t);
+      const nm = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false });
+      this.own.push(nm);
+      const zb = (this.big ? 0.205 : 0.155) + 0.004;
+      mesh(g.num, nm, this.spine, 0, 0.3, zb).scale.setScalar(wide);
+      const f = mesh(g.num, nm, this.spine, 0, 0.3, -zb);
+      f.rotation.y = Math.PI;
+      f.scale.setScalar(wide * 0.8);
+    }
+    // Arms.
+    for (const i of [0, 1] as const) {
+      const s = i === 0 ? -1 : 1;
+      this.spine.add(this.arm[i]);
+      this.arm[i].position.set(s * 0.4 * wide, 0.5, 0);
+      mesh(g.upper, m.jersey, this.arm[i], 0, -0.15, 0);
+      this.arm[i].add(this.elbow[i]);
+      this.elbow[i].position.y = -0.3;
+      mesh(g.fore, skin, this.elbow[i], 0, -0.14, 0);
+      mesh(g.hand, glove, this.elbow[i], 0, -0.32, 0);
+    }
+    // Legs.
+    for (const i of [0, 1] as const) {
+      const s = i === 0 ? -1 : 1;
+      this.pelvis.add(this.leg[i]);
+      this.leg[i].position.set(s * 0.15 * wide, 0, 0);
+      mesh(g.thigh, m.pants, this.leg[i], 0, -0.24, 0).scale.set(this.big ? 1.2 : 1, 1, this.big ? 1.2 : 1);
+      this.leg[i].add(this.knee[i]);
+      this.knee[i].position.y = -THIGH;
+      mesh(g.shin, m.sock, this.knee[i], 0, -0.22, 0);
+      mesh(g.shoe, shoe, this.knee[i], 0, -0.45, -0.06);
+    }
+    this.root.scale.setScalar(PS * (this.big ? 1.04 : 1));
+    this.shadow = new THREE.Mesh(g.shadow, shadow);
+    this.shadow.rotation.x = -Math.PI / 2;
+    this.shadow.renderOrder = 1;
+  }
+
+  start(kind: string, dur: number, dir = 1) {
+    this.act = { kind, t: 0, dur, dir };
+  }
+
+  /** Pose him for this frame. */
+  update(e: Ent, sim: PlaySim, dt: number, clock: number, hasBall: boolean, cele: boolean, catchAct: { kind: string; life: number; max: number } | undefined) {
+    // Smooth the position a touch (online snapshots arrive in steps) and work out real speed from it.
+    if (!this.seen) {
+      this.px = e.x;
+      this.py = e.y;
+      this.face = e.dir;
+      this.seen = true;
+    }
+    const k = Math.min(1, dt * 30);
+    const nx = ease(this.px, e.x, k);
+    const ny = ease(this.py, e.y, k);
+    this.px = nx;
+    this.py = ny;
+    const speed = Math.hypot(e.vx, e.vy);
+    const down = e.pose === "down";
+    this.face += turn(this.face, e.dir) * Math.min(1, dt * 12);
+    this.root.position.set(nx - HALF, 0, -ny);
+    this.root.rotation.y = -this.face;
+
+    const a = this.act;
+    if (a) {
+      a.t += dt;
+      if (a.t >= a.dur) this.act = null;
+    }
+    const at = a ? clamp(a.t / a.dur, 0, 1) : 0;
+    const pre = sim.phase === "pre" || sim.phase === "motion";
+
+    // Targets for every joint, then ease to them so nothing snaps.
+    let pitch = 0; // whole body forward (−) / back (+)
+    let roll = 0;
+    let lift = 0;
+    let crouch = 0; // 0 standing … 1 deep
+    let lean = 0; // spine forward
+    let twist = 0;
+    const armX: [number, number] = [0, 0];
+    const armZ: [number, number] = [0.12, -0.12];
+    const elb: [number, number] = [0.25, 0.25];
+    const legX: [number, number] = [0, 0];
+    const kneeX: [number, number] = [0, 0];
+    let headX = 0;
+
+    const moving = speed > 0.6 && !down;
+    if (moving) this.stride += dt * (5.2 + speed * 1.25);
+    const ph = this.stride;
+    const amp = clamp(speed / 6.5, 0, 1);
+    // Which way he's moving compared with the way he's facing: backpedal and shuffle look different from a sprint.
+    const mvAng = moving ? turn(this.face, Math.atan2(e.vx, e.vy)) : 0;
+    const fwd = Math.cos(mvAng);
+
+    if (moving) {
+      const sw = Math.sin(ph) * (0.25 + amp * 0.85) * (fwd < -0.3 ? -0.6 : 1);
+      legX[0] = sw;
+      legX[1] = -sw;
+      kneeX[0] = -(0.25 + Math.max(0, Math.sin(ph + 2.0)) * (0.5 + amp * 1.3));
+      kneeX[1] = -(0.25 + Math.max(0, Math.sin(ph + 2.0 + Math.PI)) * (0.5 + amp * 1.3));
+      armX[0] = -sw * 0.9;
+      armX[1] = sw * 0.9;
+      elb[0] = elb[1] = 1.25;
+      lean = fwd < -0.3 ? -0.05 : 0.12 + amp * 0.3;
+      lift = Math.abs(Math.sin(ph)) * 0.05 * amp;
+      crouch = 0.12;
+      roll = Math.sin(mvAng) * 0.12 * amp;
+    }
+
+    if (down) {
+      // Tackled: he goes over and stays there.
+    } else if (pre && e.pose === "set") {
+      const line = this.big;
+      if (line) {
+        // Three-point stance.
+        crouch = 0.95;
+        lean = 1.05;
+        armX[0] = 0.75;
+        elb[0] = 0.1;
+        armX[1] = 0.2;
+        elb[1] = 1.5;
+        headX = -0.7;
+      } else if (e.role === "QB") {
+        const gun = e.y < -2.5;
+        crouch = gun ? 0.3 : 0.55;
+        lean = gun ? 0.2 : 0.45;
+        armX[0] = armX[1] = gun ? 0.7 : 0.9;
+        elb[0] = elb[1] = gun ? 1.1 : 0.3;
+        armZ[0] = 0.25;
+        armZ[1] = -0.25;
+      } else if (e.side === "o") {
+        // Receivers and backs: staggered, hands ready.
+        crouch = e.role === "RB" ? 0.5 : 0.35;
+        lean = e.role === "RB" ? 0.45 : 0.3;
+        legX[0] = 0.25;
+        legX[1] = -0.2;
+        armX[0] = armX[1] = e.role === "RB" ? 0.5 : 0.15;
+        elb[0] = elb[1] = e.role === "RB" ? 0.2 : 0.9;
+      } else {
+        // Defenders: on their toes, swaying a little.
+        crouch = 0.4 + Math.sin(clock * 2.2 + this.stride) * 0.05;
+        lean = 0.3;
+        armX[0] = armX[1] = 0.3;
+        elb[0] = elb[1] = 0.8;
+        armZ[0] = 0.4;
+        armZ[1] = -0.4;
+        roll = Math.sin(clock * 1.7 + this.stride) * 0.04;
+      }
+    } else if (e.pose === "block" || e.pose === "rush") {
+      crouch = Math.max(crouch, 0.45);
+      lean = 0.45;
+      const shove = Math.sin(clock * 9 + this.stride) * 0.15;
+      armX[0] = 1.2 + shove;
+      armX[1] = 1.2 - shove;
+      elb[0] = elb[1] = 0.5;
+      if (!moving) {
+        const st = Math.sin(clock * 7 + this.stride) * 0.25;
+        legX[0] = 0.2 + st;
+        legX[1] = -0.3 - st;
+        kneeX[0] = kneeX[1] = -0.5;
+      }
+    } else if (e.pose === "throw" || (e.role === "QB" && e.side === "o" && hasBall && sim.phase === "live")) {
+      // Ball up by the ear, front shoulder at the target.
+      twist = -0.5;
+      armX[1] = 2.5;
+      elb[1] = 1.6;
+      armZ[1] = -0.5;
+      armX[0] = 1.1;
+      elb[0] = 0.9;
+      crouch = Math.max(crouch, 0.2);
+      if (moving) lean *= 0.4;
+    } else if (e.pose === "drop") {
+      armX[0] = armX[1] = 0.9;
+      elb[0] = elb[1] = 1.6;
+      armZ[0] = 0.5;
+      armZ[1] = -0.5;
+    } else if (e.pose === "catch") {
+      armX[0] = armX[1] = 1.9;
+      elb[0] = elb[1] = 0.5;
+      armZ[0] = 0.25;
+      armZ[1] = -0.25;
+      headX = 0.3;
+    } else if (e.pose === "cover" && speed < 2.5) {
+      crouch = 0.4;
+      lean = 0.25;
+      armZ[0] = 0.7;
+      armZ[1] = -0.7;
+      armX[0] = armX[1] = 0.4;
+      elb[0] = elb[1] = 0.6;
+    } else if (!moving && !pre) {
+      crouch = 0.15;
+    }
+
+    if (hasBall && !down && e.pose !== "throw" && !(e.role === "QB" && sim.phase === "live")) {
+      // Tucked high and tight in the right arm.
+      armX[1] = 0.55;
+      elb[1] = 2.0;
+      armZ[1] = -0.05;
+    }
+
+    // Catches the engine named: reach, leap or lay out.
+    if (catchAct && !down) {
+      const ct = 1 - catchAct.life / catchAct.max;
+      const up = Math.sin(clamp(ct, 0, 1) * Math.PI);
+      if (catchAct.kind === "dive") {
+        pitch = -1.35 * Math.min(1, ct * 2.5);
+        lift = 0.25 * up;
+        armX[0] = armX[1] = 2.9;
+        elb[0] = elb[1] = 0.1;
+      } else if (catchAct.kind === "onehand") {
+        lift = 0.45 * up;
+        armX[1] = 3.0;
+        elb[1] = 0.1;
+        armZ[1] = -0.35;
+        roll = -0.2 * up;
+      } else if (catchAct.kind === "jump" || catchAct.kind === "traffic") {
+        lift = (catchAct.kind === "jump" ? 0.95 : 0.55) * up;
+        armX[0] = armX[1] = 2.9;
+        elb[0] = elb[1] = 0.15;
+        legX[0] = 0.3;
+        kneeX[0] = -0.9;
+        headX = 0.4;
+      } else if (catchAct.kind === "toe") {
+        armX[0] = armX[1] = 2.0;
+        elb[0] = elb[1] = 0.4;
+        roll = 0.3 * up;
+        crouch = 0.1;
+      } else {
+        armX[0] = armX[1] = 1.7;
+        elb[0] = elb[1] = 0.6;
+      }
+    }
+
+    if (a) {
+      const bump = Math.sin(at * Math.PI);
+      if (a.kind === "throw") {
+        // Wind up, whip through, follow through across the body.
+        const t2 = clamp(at * 1.4, 0, 1);
+        twist = -0.5 + t2 * 1.1;
+        armX[1] = 2.6 - t2 * 2.2;
+        elb[1] = 1.6 - t2 * 1.5;
+        armZ[1] = -0.4 + t2 * 0.9;
+        armX[0] = 0.6;
+        elb[0] = 1.2;
+        lean = 0.15 + t2 * 0.25;
+      } else if (a.kind === "juke") {
+        roll = -a.dir * 0.5 * bump;
+        crouch = 0.45 * bump + 0.15;
+        armZ[0] = 0.9;
+        armZ[1] = -0.9;
+      } else if (a.kind === "truck") {
+        lean = 0.75;
+        crouch = 0.4;
+        armX[0] = 1.3;
+        elb[0] = 1.7;
+        headX = -0.4;
+      } else if (a.kind === "dive" || a.kind === "tackle") {
+        pitch = -1.4 * Math.min(1, at * 3);
+        lift = 0.35 * bump;
+        armX[0] = armX[1] = 2.7;
+        elb[0] = elb[1] = 0.15;
+        legX[0] = legX[1] = -0.3;
+        kneeX[0] = kneeX[1] = -0.2;
+      } else if (a.kind === "swat") {
+        lift = 0.7 * bump;
+        armX[1] = 3.0;
+        elb[1] = 0.1;
+        armX[0] = 0.6;
+        legX[0] = 0.3;
+        kneeX[0] = -0.8;
+      } else if (a.kind === "stumble") {
+        pitch = -0.5 * bump;
+        roll = Math.sin(at * 14) * 0.25;
+        armZ[0] = 1.0;
+        armZ[1] = -1.0;
+      } else if (a.kind === "shed") {
+        twist = a.dir * 0.8 * bump;
+        armX[0] = 1.6;
+        armX[1] = 0.2;
+        armZ[0] = 0.9;
+      } else if (a.kind === "hit") {
+        // Knocked back by a block or a truck.
+        pitch = 0.5 * bump;
+        armZ[0] = 1.1;
+        armZ[1] = -1.1;
+      } else if (a.kind === "spike") {
+        const t2 = clamp(at * 2, 0, 1);
+        armX[1] = 3.0 - t2 * 2.6;
+        elb[1] = 0.2;
+        lean = t2 * 0.4;
+      }
+    }
+
+    if (cele && !down && !a) {
+      // Touchdown: bouncing with both arms up.
+      const hop = Math.abs(Math.sin(clock * 7 + this.stride));
+      lift = hop * 0.45;
+      armX[0] = armX[1] = 2.9;
+      armZ[0] = 0.5;
+      armZ[1] = -0.5;
+      elb[0] = elb[1] = 0.2 + hop * 0.3;
+      crouch = (1 - hop) * 0.3;
+      lean = -0.1;
+    }
+
+    // Going down and staying down.
+    const wantFall = down ? 1 : 0;
+    if (down && this.fall < 0.02) this.fallDir = hash(strHash(e.id) % 977, Math.round(e.y * 10)) > 0.35 ? -1 : 1;
+    this.fall = ease(this.fall, wantFall, dt * (down ? 9 : 5));
+    if (this.fall > 0.01) {
+      const f = this.fall;
+      pitch = pitch * (1 - f) + this.fallDir * 1.5 * f;
+      lift = lift * (1 - f) + 0.14 * f + Math.sin(f * Math.PI) * 0.18;
+      crouch *= 1 - f;
+      lean *= 1 - f;
+      armX[0] = armX[0] * (1 - f) + 2.2 * f;
+      armX[1] = armX[1] * (1 - f) + 0.8 * f;
+      armZ[0] = 0.7 * f + armZ[0] * (1 - f);
+      armZ[1] = -0.5 * f + armZ[1] * (1 - f);
+      legX[0] *= 1 - f;
+      legX[1] = legX[1] * (1 - f) + 0.35 * f;
+      kneeX[0] = kneeX[0] * (1 - f) - 0.2 * f;
+      kneeX[1] = kneeX[1] * (1 - f) - 0.7 * f;
+    }
+
+    // Apply. Crouching bends hip and knee together so the feet stay on the ground.
+    const q = Math.min(1, dt * 16);
+    const cAng = crouch * 0.95;
+    const drop = (THIGH + 0.5) * (1 - Math.cos(cAng));
+    this.pelvis.position.y = ease(this.pelvis.position.y, HIP - drop, q);
+    this.body.rotation.x = ease(this.body.rotation.x, pitch, q);
+    this.body.rotation.z = ease(this.body.rotation.z, roll, q);
+    this.body.position.y = ease(this.body.position.y, lift, Math.min(1, dt * 22));
+    this.spine.rotation.x = ease(this.spine.rotation.x, -lean, q);
+    this.spine.rotation.y = ease(this.spine.rotation.y, twist, q);
+    this.head.rotation.x = ease(this.head.rotation.x, headX + lean * 0.6, q);
+    for (const i of [0, 1] as const) {
+      this.arm[i].rotation.x = ease(this.arm[i].rotation.x, armX[i], q);
+      this.arm[i].rotation.z = ease(this.arm[i].rotation.z, armZ[i], q);
+      this.elbow[i].rotation.x = ease(this.elbow[i].rotation.x, elb[i], q);
+      this.leg[i].rotation.x = ease(this.leg[i].rotation.x, legX[i] + cAng, q);
+      this.knee[i].rotation.x = ease(this.knee[i].rotation.x, kneeX[i] - cAng * 2, q);
+    }
+    // Shadow under him: smaller and fainter the higher he is.
+    const sh = PS * (this.big ? 1.5 : 1.25) * (1 + this.fall * 0.7) * (1 - Math.min(0.5, this.body.position.y * 0.4));
+    this.shadow.position.set(nx - HALF + 0.12, 0.03, -ny + 0.1);
+    this.shadow.scale.set(sh, sh, 1);
+    // Where the ball goes in his hands.
+    this.root.updateMatrixWorld(true);
+    this.hand.set(0.03, -0.3, -0.08).applyMatrix4(this.elbow[1].matrixWorld);
+  }
+
+  /** Top of the helmet in world space (for name tags). */
+  headTop(out: THREE.Vector3) {
+    return out.set(0, 0.3, 0).applyMatrix4(this.head.matrixWorld);
+  }
+
+  dispose() {
+    for (const t of this.texes) t.dispose();
+    for (const m of this.own) m.dispose();
+  }
+}
+
+// ---------------------------------------------------------------- lines on the grass
+
+/** Flat ribbons on the turf (routes, the line of scrimmage, your assignment): one mesh rebuilt each frame. */
+class Ribbons {
+  mesh: THREE.Mesh;
+  private pos: Float32Array;
+  private col: Float32Array;
+  private n = 0;
+  private geo = new THREE.BufferGeometry();
+  private tmp = new THREE.Color();
+  constructor(private max = 900) {
+    this.pos = new Float32Array(max * 18);
+    this.col = new Float32Array(max * 24);
+    this.geo.setAttribute("position", new THREE.BufferAttribute(this.pos, 3));
+    this.geo.setAttribute("color", new THREE.BufferAttribute(this.col, 4));
+    this.mesh = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 2;
+  }
+  begin() {
+    this.n = 0;
+  }
+  private quad(ax: number, az: number, bx: number, bz: number, cx: number, cz: number, dx: number, dz: number, color: number, alpha: number, y = 0.05) {
+    if (this.n >= this.max) return;
+    const p = this.pos;
+    const o = this.n * 18;
+    const pts = [ax, az, bx, bz, cx, cz, ax, az, cx, cz, dx, dz];
+    for (let i = 0; i < 6; i++) {
+      p[o + i * 3] = pts[i * 2] as number;
+      p[o + i * 3 + 1] = y;
+      p[o + i * 3 + 2] = pts[i * 2 + 1] as number;
+    }
+    this.tmp.setHex(color, THREE.SRGBColorSpace);
+    const c = this.col;
+    const co = this.n * 24;
+    for (let i = 0; i < 6; i++) {
+      c[co + i * 4] = this.tmp.r;
+      c[co + i * 4 + 1] = this.tmp.g;
+      c[co + i * 4 + 2] = this.tmp.b;
+      c[co + i * 4 + 3] = alpha;
+    }
+    this.n++;
+  }
+  /** A straight piece from one world point to another (x, y in yards). */
+  seg(x0: number, y0: number, x1: number, y1: number, w: number, color: number, alpha = 1) {
+    const ax = x0 - HALF;
+    const az = -y0;
+    const bx = x1 - HALF;
+    const bz = -y1;
+    const len = Math.hypot(bx - ax, bz - az) || 1;
+    const nx = (-(bz - az) / len) * w * 0.5;
+    const nz = ((bx - ax) / len) * w * 0.5;
+    this.quad(ax - nx, az - nz, ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, color, alpha);
+  }
+  path(pts: [number, number][], w: number, color: number, alpha = 1, dash = 0) {
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1] as [number, number];
+      const [x1, y1] = pts[i] as [number, number];
+      if (!dash) {
+        this.seg(x0, y0, x1, y1, w, color, alpha);
+        continue;
+      }
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      for (let d = 0; d < len; d += dash * 2) {
+        const a = d / len;
+        const b = Math.min(1, (d + dash) / len);
+        this.seg(x0 + (x1 - x0) * a, y0 + (y1 - y0) * a, x0 + (x1 - x0) * b, y0 + (y1 - y0) * b, w, color, alpha);
+      }
+    }
+  }
+  arrow(x0: number, y0: number, x1: number, y1: number, size: number, color: number, alpha = 1) {
+    const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+    const ux = (x1 - x0) / len;
+    const uy = (y1 - y0) / len;
+    const tx = x1 + ux * size;
+    const ty = y1 + uy * size;
+    const lx = x1 - uy * size * 0.7;
+    const ly = y1 + ux * size * 0.7;
+    const rx = x1 + uy * size * 0.7;
+    const ry = y1 - ux * size * 0.7;
+    this.quad(lx - HALF, -ly, tx - HALF, -ty, tx - HALF, -ty, rx - HALF, -ry, color, alpha);
+  }
+  end() {
+    this.geo.setDrawRange(0, this.n * 6);
+    (this.geo.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+    (this.geo.getAttribute("color") as THREE.BufferAttribute).needsUpdate = true;
+  }
+  dispose() {
+    this.geo.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+  }
+}
+
+// ---------------------------------------------------------------- the stage
+
+export class Stage {
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(60, 0.5, 0.5, 600);
+  private fieldGroup = new THREE.Group();
+  private fieldMat: THREE.MeshLambertMaterial;
+  private crowdMat: THREE.MeshBasicMaterial;
+  private kitKey = "";
+  private sim: PlaySim | null = null;
+  private rigs = new Map<string, Rig>();
+  private rigGroup = new THREE.Group();
+  private mats: { a: TeamMats; b: TeamMats } | null = null;
+  private shadowMat: THREE.MeshBasicMaterial;
+  private glove = new THREE.MeshLambertMaterial({ color: 0xf1f2f4 });
+  private shoe = new THREE.MeshLambertMaterial({ color: 0x15171b });
+  private mask = new THREE.MeshLambertMaterial({ color: 0xc9ced6 });
+  private ball: THREE.Group;
+  private ballShadow: THREE.Mesh;
+  private ribbons = new Ribbons();
+  private rings: THREE.Mesh[] = [];
+  private ringN = 0;
+  private w = 390;
+  private h = 700;
+  private cam = { fx: HALF, fy: 0, back: 26, height: 18, ahead: 12, lift: 0, side: 1, set: false };
+  private v = new THREE.Vector3();
+  private v2 = new THREE.Vector3();
+  private ray = new THREE.Raycaster();
+  private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private spin = 0;
+  private benches: THREE.InstancedMesh[] = [];
+  ok = true;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+    this.renderer.setClearColor(0x070b14);
+    this.scene.fog = new THREE.Fog(0x070b14, 110, 330);
+    this.scene.add(new THREE.HemisphereLight(0xdfe9ff, 0x2a4a30, 1.15));
+    const sun = new THREE.DirectionalLight(0xfff4de, 1.7);
+    sun.position.set(-30, 80, 40);
+    this.scene.add(sun);
+    const fill = new THREE.DirectionalLight(0xbcd0ff, 0.55);
+    fill.position.set(40, 30, -60);
+    this.scene.add(fill);
+
+    this.fieldMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    this.crowdMat = new THREE.MeshBasicMaterial({ color: 0xb9bec9 });
+    this.shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex(), transparent: true, depthWrite: false });
+    this.scene.add(this.fieldGroup);
+    this.buildStadium();
+    this.scene.add(this.ribbons.mesh);
+    this.scene.add(this.rigGroup);
+
+    // The ball: a brown spindle with white stripes.
+    this.ball = new THREE.Group();
+    const skin = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshPhongMaterial({ color: 0x8a4b22, shininess: 30 }));
+    skin.scale.set(1, 1, 1.75);
+    this.ball.add(skin);
+    for (const z of [-0.17, 0.17]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.128, 0.018, 6, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      band.position.z = z;
+      this.ball.add(band);
+    }
+    const laces = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    laces.position.y = 0.17;
+    this.ball.add(laces);
+    this.ball.scale.setScalar(PS * 1.15);
+    this.scene.add(this.ball);
+    this.ballShadow = new THREE.Mesh(G().shadow, this.shadowMat);
+    this.ballShadow.rotation.x = -Math.PI / 2;
+    this.ballShadow.renderOrder = 1;
+    this.scene.add(this.ballShadow);
+  }
+
+  /** Everything that never moves: turf, aprons, walls, stands, lights, goalposts. Positions are absolute yards (0 = own goal line). */
+  private buildStadium() {
+    const fg = this.fieldGroup;
+    const turf = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_W, 120), this.fieldMat);
+    turf.rotation.x = -Math.PI / 2;
+    turf.position.set(0, 0, -50);
+    fg.add(turf);
+    // The apron around the field, then the concrete out to the walls.
+    const apron = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_W + 16, 136), new THREE.MeshLambertMaterial({ color: 0x1f5c33 }));
+    apron.rotation.x = -Math.PI / 2;
+    apron.position.set(0, -0.02, -50);
+    fg.add(apron);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 500), new THREE.MeshLambertMaterial({ color: 0x14171d }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(0, -0.05, -50);
+    fg.add(floor);
+    // Walls with a band of team color, and the stands rising behind them.
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0x1b1f27 });
+    const standW = 34;
+    const rise = 24;
+    const slope = Math.atan2(rise, standW);
+    const slant = Math.hypot(standW, rise);
+    const side = (sx: number) => {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.8, 140), wallMat);
+      wall.position.set(sx * (HALF + 8.3), 0.9, -50);
+      fg.add(wall);
+      const geo = new THREE.PlaneGeometry(140, slant);
+      (geo.getAttribute("uv") as THREE.BufferAttribute).array.forEach((_, i, arr) => {
+        if (i % 2 === 0) (arr as Float32Array)[i] = (arr[i] as number) * 6;
+      });
+      const st = new THREE.Mesh(geo, this.crowdMat);
+      st.rotation.order = "YXZ";
+      st.rotation.y = sx * -Math.PI / 2;
+      st.rotation.x = -(Math.PI / 2 - slope);
+      st.position.set(sx * (HALF + 8.6 + standW / 2), 1.8 + rise / 2, -50);
+      fg.add(st);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(1, 10, 140), wallMat);
+      back.position.set(sx * (HALF + 8.6 + standW + 0.5), 1.8 + rise + 3, -50);
+      fg.add(back);
+    };
+    side(-1);
+    side(1);
+    const end = (far: boolean) => {
+      const z = far ? -(110 + 8) : 10 + 8;
+      const dir = far ? -1 : 1;
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(FIELD_W + 17.2, 1.8, 0.6), wallMat);
+      wall.position.set(0, 0.9, z);
+      fg.add(wall);
+      const geo = new THREE.PlaneGeometry(FIELD_W + 17.2 + standW * 2, slant);
+      (geo.getAttribute("uv") as THREE.BufferAttribute).array.forEach((_, i, arr) => {
+        if (i % 2 === 0) (arr as Float32Array)[i] = (arr[i] as number) * 5;
+      });
+      const st = new THREE.Mesh(geo, this.crowdMat);
+      st.rotation.order = "YXZ";
+      st.rotation.y = far ? 0 : Math.PI;
+      st.rotation.x = -(Math.PI / 2 - slope);
+      st.position.set(0, 1.8 + rise / 2, z + dir * (0.3 + standW / 2));
+      fg.add(st);
+    };
+    end(true);
+    end(false);
+    // Goalposts.
+    const yellow = new THREE.MeshLambertMaterial({ color: 0xffd21f, emissive: 0x4a3a00 });
+    for (const far of [true, false]) {
+      const z = far ? -110 : 10;
+      const post = new THREE.Group();
+      const cyl = (r: number, len: number) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), yellow);
+      const base = cyl(0.14, 3.4);
+      base.position.set(0, 1.7, far ? -1.2 : 1.2);
+      post.add(base);
+      const neck = cyl(0.12, 1.3);
+      neck.rotation.x = Math.PI / 2;
+      neck.position.set(0, 3.35, far ? -0.6 : 0.6);
+      post.add(neck);
+      const bar = cyl(0.11, 6.2);
+      bar.rotation.z = Math.PI / 2;
+      bar.position.set(0, 3.35, 0);
+      post.add(bar);
+      for (const sx of [-3.1, 3.1]) {
+        const up = cyl(0.09, 10);
+        up.position.set(sx, 8.35, 0);
+        post.add(up);
+      }
+      post.position.set(0, 0, z);
+      fg.add(post);
+    }
+    // Pylons.
+    const orange = new THREE.MeshLambertMaterial({ color: 0xff7a1a, emissive: 0x401800 });
+    const pyl = new THREE.BoxGeometry(0.25, 0.8, 0.25);
+    for (const a of [0, 100, -10, 110])
+      for (const sx of [-HALF, HALF]) {
+        const p = new THREE.Mesh(pyl, orange);
+        p.position.set(sx, 0.4, -a);
+        fg.add(p);
+      }
+    // Light towers: four banks of floodlights with a glow.
+    const glow = new THREE.SpriteMaterial({ map: glowTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    for (const sx of [-1, 1])
+      for (const a of [8, 92]) {
+        const x = sx * (HALF + 8.6 + standW + 4);
+        const pole = new THREE.Mesh(new THREE.BoxGeometry(1.2, 52, 1.2), wallMat);
+        pole.position.set(x, 26, -a);
+        fg.add(pole);
+        const bank = new THREE.Mesh(new THREE.BoxGeometry(2, 6, 12), new THREE.MeshBasicMaterial({ color: 0xfffbe8, fog: false }));
+        bank.position.set(x - sx * 1, 52, -a);
+        fg.add(bank);
+        const s = new THREE.Sprite(glow);
+        s.position.set(x - sx * 2, 52, -a);
+        s.scale.set(46, 46, 1);
+        fg.add(s);
+      }
+  }
+
+  /** The two teams' benches along the sidelines (team colors, so rebuilt with the kit). */
+  private buildBenches(kit: Kit) {
+    for (const b of this.benches) {
+      this.fieldGroup.remove(b);
+      (b.material as THREE.Material).dispose();
+    }
+    this.benches = [];
+    const geo = new THREE.CapsuleGeometry(0.42, 1.3, 2, 6);
+    const m4 = new THREE.Matrix4();
+    for (const [sx, col] of [
+      [-1, kit.swap ? "#f4f5f7" : kit.oc],
+      [1, kit.swap ? kit.oc : "#f4f5f7"],
+    ] as const) {
+      const inst = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: col }), 28);
+      for (let i = 0; i < 28; i++) {
+        const row = i % 2;
+        m4.makeTranslation(sx * (HALF + 3.2 + row * 1.6), 1.05, -(33 + (i >> 1) * 2.6 + hash(i, 7) * 0.8));
+        inst.setMatrixAt(i, m4);
+      }
+      this.fieldGroup.add(inst);
+      this.benches.push(inst);
+    }
+  }
+
+  resize(w: number, h: number, dpr: number) {
+    this.w = w;
+    this.h = h;
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h, false);
+  }
+
+  private applyKit(kit: Kit) {
+    const key = JSON.stringify(kit);
+    if (key === this.kitKey) return false;
+    this.kitKey = key;
+    this.fieldMat.map?.dispose();
+    this.fieldMat.map = texOf(paintField(kit), Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
+    this.fieldMat.needsUpdate = true;
+    this.crowdMat.map?.dispose();
+    const crowd = texOf(paintCrowd(kit), 2);
+    crowd.wrapS = THREE.RepeatWrapping;
+    this.crowdMat.map = crowd;
+    this.crowdMat.needsUpdate = true;
+    this.buildBenches(kit);
+    // Uniforms. "a" wears the colors, "b" wears white with a helmet that can't be mistaken for a's.
+    const pantsA = lum(kit.oc2) > 0.75 ? "#e9eaee" : shade(kit.oc2, 0.9);
+    const stripeA = lum(kit.oc2) > 0.6 ? kit.oc : kit.oc;
+    this.mats = {
+      a: teamMats(kit.oc, kit.oc2, pantsA, stripeA),
+      b: teamMats("#f4f5f7", kit.dc, shade(kit.dc, 0.85), lum(kit.dc) > 0.6 ? "#20242c" : "#f4f5f7"),
+    };
+    return true;
+  }
+
+  private rebuildRigs(sim: PlaySim, kit: Kit) {
+    for (const r of this.rigs.values()) {
+      this.rigGroup.remove(r.root);
+      this.rigGroup.remove(r.shadow);
+      r.dispose();
+    }
+    this.rigs.clear();
+    if (!this.mats) return;
+    for (const e of sim.ents) {
+      const colors = kit.swap ? e.side === "d" : e.side === "o";
+      const rig = new Rig(e, colors ? this.mats.a : this.mats.b, this.shadowMat, this.glove, this.shoe, this.mask);
+      this.rigs.set(e.id, rig);
+      this.rigGroup.add(rig.root);
+      this.rigGroup.add(rig.shadow);
+    }
+  }
+
+  private ring(x: number, y: number, r: number, color: number, alpha: number, fill = false) {
+    let m = this.rings[this.ringN];
+    if (!m) {
+      m = new THREE.Mesh(G().ring, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+      m.rotation.x = -Math.PI / 2;
+      m.renderOrder = 3;
+      this.rings.push(m);
+      this.scene.add(m);
+    }
+    this.ringN++;
+    m.geometry = fill ? G().disc : G().ring;
+    m.visible = true;
+    m.position.set(x - HALF, 0.06 + this.ringN * 0.0008, -y);
+    m.scale.set(r, r, 1);
+    const mat = m.material as THREE.MeshBasicMaterial;
+    mat.color.setHex(color, THREE.SRGBColorSpace);
+    mat.opacity = alpha;
+  }
+
+  /** Tell the stage what just happened in the play, so bodies react. */
+  events(sim: PlaySim, events: string[]) {
+    for (const ev of events) {
+      const car = sim.carrier();
+      const rig = (id: string | undefined | null) => (id ? this.rigs.get(id) : undefined);
+      if (ev.startsWith("throw:")) rig(sim.qb.id)?.start("throw", 0.42);
+      else if (ev === "juke") rig(car?.id)?.start("juke", 0.3, (car?.vx ?? 0) >= 0 ? 1 : -1);
+      else if (ev === "truck") rig(car?.id)?.start("truck", 0.5);
+      else if (ev === "dive") rig(car?.id)?.start("dive", 0.6);
+      else if (ev === "broken" || ev === "ankles") rig(car?.id)?.start("stumble", 0.5);
+      else if (ev === "lunge") rig(sim.userDef)?.start("tackle", 0.6);
+      else if (ev === "swat") rig(sim.userDef)?.start("swat", 0.55);
+      else if (ev === "shed") rig(sim.userDef)?.start("shed", 0.35, 1);
+      else if (ev === "pass" || ev === "run" || ev === "sack") rig(sim.result?.by)?.start("tackle", 0.7);
+      else if (ev === "td") rig(sim.result?.defTd ? sim.ball.held : (sim.result?.target ?? car?.id))?.start("spike", 0.7);
+    }
+  }
+
+  /** Move the camera toward where PlayField wants it. */
+  aim(want: CamWant, dt: number, snap = false) {
+    const c = this.cam;
+    const k = snap || !c.set ? 1 : dt * want.speed;
+    c.set = true;
+    c.fx = ease(c.fx, want.fx, k);
+    c.fy = ease(c.fy, want.fy, k);
+    c.back = ease(c.back, want.back, snap ? 1 : dt * 2.6);
+    c.height = ease(c.height, want.height, snap ? 1 : dt * 2.6);
+    c.ahead = ease(c.ahead, want.ahead, snap ? 1 : dt * 2.6);
+    c.lift = ease(c.lift, want.lift, snap ? 1 : dt * 6);
+    c.side = want.flip ? -1 : 1;
+  }
+
+  /** World (yards, height) → screen pixels. The third number is pixels per yard at that spot; the fourth is false when it's behind the camera. */
+  project(x: number, y: number, z = 0): [number, number, number, boolean] {
+    const v = this.v.set(x - HALF, z, -y);
+    const d = v.distanceTo(this.camera.position);
+    v.project(this.camera);
+    const ppy = (this.h / (2 * Math.tan((this.camera.fov * Math.PI) / 360))) / Math.max(1, d);
+    return [(v.x * 0.5 + 0.5) * this.w, (-v.y * 0.5 + 0.5) * this.h, ppy, v.z < 1 && v.z > -1];
+  }
+
+  /** Screen pixels → the spot on the grass under them. A touch above the horizon lands far downfield. */
+  unproject(px: number, py: number): [number, number] {
+    this.v2.set((px / this.w) * 2 - 1, -(py / this.h) * 2 + 1, 0.5);
+    this.ray.setFromCamera(new THREE.Vector2(this.v2.x, this.v2.y), this.camera);
+    const hit = this.ray.ray.intersectPlane(this.ground, this.v);
+    if (!hit) {
+      const d = this.ray.ray.direction;
+      return [this.camera.position.x + d.x * 200 + HALF, -(this.camera.position.z + d.z * 200)];
+    }
+    return [hit.x + HALF, -hit.z];
+  }
+
+  /** Top of a player's helmet on screen (for his name). */
+  headOf(id: string): [number, number, number, boolean] | null {
+    const r = this.rigs.get(id);
+    if (!r) return null;
+    const p = r.headTop(this.v2);
+    return this.project(p.x + HALF, -p.z, p.y);
+  }
+
+  frame(sim: PlaySim, kit: Kit, o: Overlay, dt: number) {
+    const kitChanged = this.applyKit(kit);
+    if (kitChanged || sim !== this.sim || this.rigs.size !== sim.ents.length) {
+      this.sim = sim;
+      this.rebuildRigs(sim, kit);
+    }
+    this.fieldGroup.position.z = sim.o.los;
+    const onD = o.side === "d";
+
+    // Camera.
+    const c = this.cam;
+    const aspect = this.w / this.h;
+    // A tall phone gets a tall field of view so the width of the field still fits.
+    const hf = aspect < 1 ? 54 : 74;
+    const vf = clamp((2 * Math.atan(Math.tan((hf * Math.PI) / 360) / aspect) * 180) / Math.PI, 30, 96);
+    const punch = o.punch ?? 0;
+    this.camera.fov = vf * (1 - punch * 0.05);
+    this.camera.aspect = aspect;
+    const panX = (c.fx - HALF) * 0.55;
+    const sx = o.shake > 0.2 ? Math.sin(o.clock * 90) * o.shake * 0.03 : 0;
+    const sy = o.shake > 0.2 ? Math.cos(o.clock * 70) * o.shake * 0.03 : 0;
+    this.camera.position.set(panX + sx, c.height + sy, -(c.fy - c.side * c.back));
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(panX * 1.0, 0, -(c.fy + c.side * c.ahead));
+    if (Math.abs(c.lift) > 0.5) this.camera.setViewOffset(this.w, this.h, 0, c.lift, this.w, this.h);
+    else this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld(true);
+
+    // Players.
+    const party = !!sim.result?.td;
+    const partySide = sim.result?.defTd ? "d" : "o";
+    for (const e of sim.ents) {
+      const rig = this.rigs.get(e.id);
+      if (!rig) continue;
+      const has = sim.ball.held === e.id && !sim.ball.air;
+      rig.update(e, sim, dt, o.clock, has, party && e.side === partySide, o.fx?.acts.get(e.id));
+    }
+
+    // Ball.
+    const b = sim.ball;
+    this.spin += dt * 26;
+    const holder = b.held && !b.air ? this.rigs.get(b.held) : undefined;
+    if (holder && sim.phase !== "pre" && sim.phase !== "motion") {
+      this.ball.position.copy(holder.hand);
+      this.ball.rotation.set(0.3, holder.root.rotation.y, 0);
+      this.ballShadow.visible = false;
+    } else if (b.air) {
+      const a = b.air;
+      const zh = 1.6 * PS * 0.75 + b.z * 1.15;
+      this.ball.position.set(b.x - HALF, zh, -b.y);
+      const k = clamp(a.t / a.dur, 0, 1);
+      // Nose along the flight path: up on the way out, down on the way in.
+      const yaw = Math.atan2(a.x1 - a.x0, a.y1 - a.y0);
+      const climb = (1 - 2 * k) * Math.min(0.9, (a.peak * 2.3) / Math.max(4, Math.hypot(a.x1 - a.x0, a.y1 - a.y0)));
+      this.ball.rotation.order = "YXZ";
+      this.ball.rotation.set(climb, -yaw, this.spin);
+      this.ballShadow.visible = true;
+      this.ballShadow.position.set(b.x - HALF, 0.04, -b.y);
+      const s = 0.9 + Math.min(1.2, b.z * 0.08);
+      this.ballShadow.scale.set(s, s, 1);
+    } else {
+      // On the ground: at the spot before the snap, or loose.
+      this.ball.position.set(b.x - HALF, 0.17 * PS * 1.15, -b.y);
+      this.ball.rotation.set(0, 0, 0);
+      this.ballShadow.visible = true;
+      this.ballShadow.position.set(b.x - HALF, 0.04, -b.y);
+      this.ballShadow.scale.set(0.8, 0.8, 1);
+    }
+
+    // Paint on the grass.
+    const rb = this.ribbons;
+    rb.begin();
+    this.ringN = 0;
+    rb.seg(0, 0, FIELD_W, 0, 0.32, 0x5aaaff, 0.9);
+    if (o.toGo > 0 && sim.o.los + o.toGo < 100) rb.seg(0, o.toGo, FIELD_W, o.toGo, 0.36, 0xffd640, 0.95);
+    const pre = sim.phase === "pre";
+    if (pre && !onD) this.routes(sim);
+    const me = onD && sim.userDef ? sim.byId.get(sim.userDef) : undefined;
+    if (me && (pre || sim.phase === "motion" || sim.phase === "live")) {
+      // Your job on defense: the man you have, or the zone you own.
+      const man = me.man ? sim.byId.get(me.man) : me.pose === "rush" || me.role.startsWith("DL") || (sim.o.look === "blitz" && me.role === "LB1") ? sim.qb : undefined;
+      const zone = sim.o.look === "zone" || sim.o.look === "deep" ? ZONES[sim.o.look][me.role] : undefined;
+      if (man) {
+        rb.path([[me.x, me.y], [man.x, man.y]], 0.22, 0x78c8ff, 0.9, 0.8);
+        this.ring(man.x, man.y, 1.9, 0x78c8ff, 0.9);
+      } else if (zone) {
+        this.ring(zone[0], zone[1], zone[2] ? 5.5 : 4.5, 0x78c8ff, 0.75);
+        this.ring(zone[0], zone[1], zone[2] ? 5.2 : 4.2, 0x78c8ff, 0.12, true);
+      }
+    }
+    // Open / contested / covered under each receiver while the quarterback has it.
+    if (sim.phase === "live" && !onD) {
+      for (const r of sim.targets) {
+        const ring = sim.rings[r.id] ?? 1;
+        const R = 1.9 + (ring === 2 ? Math.sin(o.clock * 7) * 0.12 : 0);
+        if (ring === 2) this.ring(r.x, r.y, R * 0.95, RING_COL[ring], 0.28, true);
+        this.ring(r.x, r.y, R, RING_COL[ring], ring === 0 ? 0.6 : 0.95);
+      }
+    }
+    // Where the ball is coming down.
+    if (b.air) {
+      const k = 1 - clamp(b.air.t / b.air.dur, 0, 1);
+      this.ring(b.air.x1, b.air.y1, 1.0 + k * 1.2, 0xffffff, 0.9);
+      if (onD) {
+        this.ring(b.air.x1, b.air.y1, 2.3 + k * 2.2, 0xffd21f, 0.95);
+        this.ring(b.air.x1, b.air.y1, 2.2 + k * 2.2, 0xffd21f, 0.18, true);
+        if (me) rb.path([[me.x, me.y], [b.air.x1, b.air.y1]], 0.22, 0xffd21f, 0.9, 0.8);
+      }
+    }
+    // On defense: the man with the ball is the target.
+    const bc = onD && !sim.result && sim.phase !== "ret" ? sim.carrier() : undefined;
+    if (bc) {
+      this.ring(bc.x, bc.y, 1.9 + Math.sin(o.clock * 9) * 0.15, 0xff5a4a, 0.95);
+      if (me) rb.path([[me.x, me.y], [bc.x, bc.y]], 0.2, 0xff5a4a, 0.8, 0.8);
+    }
+    // Who you're controlling.
+    const mine = onD ? (sim.phase === "done" ? undefined : me) : sim.phase === "live" ? sim.qb : sim.phase === "run" || sim.phase === "ret" ? sim.carrier() : undefined;
+    if (mine) {
+      this.ring(mine.x, mine.y, 1.5, onD ? 0x5ad1ff : 0xffffff, 0.95);
+      this.ring(mine.x, mine.y, 1.4, onD ? 0x5ad1ff : 0xffffff, 0.16, true);
+    }
+    // Stars: a thin gold ring at their feet.
+    if (sim.phase !== "done") for (const e of sim.ents) if (e.ab) this.ring(e.x, e.y, 1.22, 0xffd21f, 0.7);
+    // The slingshot's landing spot.
+    if (o.aim && sim.phase === "live") {
+      const lob = o.aim.kind === "lob";
+      const rr = 1.1 + (1 - o.aim.settle) * 1.6;
+      this.ring(o.aim.x, o.aim.y, rr, lob ? 0xffffff : 0xffd640, 0.95);
+      this.ring(o.aim.x, o.aim.y, rr * 0.92, lob ? 0xffffff : 0xffd640, 0.2, true);
+      const on = o.aim.on ? sim.byId.get(o.aim.on) : undefined;
+      if (on) this.ring(on.x, on.y, 2.4, 0xffffff, 1);
+    }
+    for (let i = this.ringN; i < this.rings.length; i++) (this.rings[i] as THREE.Mesh).visible = false;
+    rb.end();
+
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /** The play art before the snap: routes, the run path, motion, who's blocking. */
+  private routes(sim: PlaySim) {
+    const rb = this.ribbons;
+    const run = sim.runPath();
+    if (run.length > 1) {
+      rb.path(run, 0.42, 0xffe259, 0.95);
+      const [a, b] = [run[run.length - 2] as [number, number], run[run.length - 1] as [number, number]];
+      rb.arrow(a[0], a[1], b[0], b[1], 1.1, 0xffe259, 0.95);
+    }
+    if (sim.mover && sim.motion) {
+      rb.path([[sim.mover.sx, sim.mover.sy], [sim.motion.to[0], sim.motion.to[1]]], 0.28, 0x78c8ff, 0.95, 0.5);
+      this.ring(sim.motion.to[0], sim.motion.to[1], 0.5, 0x78c8ff, 0.95, true);
+    }
+    for (const r of sim.skill) {
+      if (r === sim.runner || sim.targets.includes(r)) continue;
+      rb.seg(r.x, r.y + 0.6, r.x, r.y + 1.6, 0.22, 0xffffff, 0.75);
+      rb.seg(r.x - 0.7, r.y + 1.6, r.x + 0.7, r.y + 1.6, 0.22, 0xffffff, 0.75);
+    }
+    for (const r of sim.targets) {
+      const path = sim.routePath(r);
+      if (path.length < 2) continue;
+      const first = r.role === sim.o.play.read;
+      const col = first ? 0xffe259 : 0xffffff;
+      rb.path(path, first ? 0.4 : 0.3, col, first ? 0.95 : 0.8);
+      const [a, b] = [path[path.length - 2] as [number, number], path[path.length - 1] as [number, number]];
+      if (sim.routes[r.role as keyof typeof sim.routes]?.end === "sit") this.ring(b[0], b[1], 0.55, col, 0.95, true);
+      else rb.arrow(a[0], a[1], b[0], b[1], first ? 1.0 : 0.85, col, first ? 0.95 : 0.85);
+    }
+  }
+
+  dispose() {
+    for (const r of this.rigs.values()) r.dispose();
+    this.ribbons.dispose();
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.geometry && !Object.values(G()).includes(m.geometry as never)) m.geometry.dispose();
+    });
+    this.fieldMat.map?.dispose();
+    this.crowdMat.map?.dispose();
+    this.renderer.dispose();
+  }
+}
+
+/** Can this phone draw the 3D field at all? */
+export function canStage(): boolean {
+  try {
+    const cv = document.createElement("canvas");
+    return !!(cv.getContext("webgl2") || cv.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}

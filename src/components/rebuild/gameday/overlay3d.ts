@@ -1,0 +1,216 @@
+/**
+ * Jump In — words and thin lines over the 3D field (stage3d.ts): name tags, the aim arc,
+ * sparks and confetti, floating call-outs, and the washes of color on a score or under
+ * pressure. A plain 2D canvas that sits on top of the 3D one and reads the sim only.
+ * Colors are fixed paint (a canvas can't use the app's theme tokens).
+ */
+import type { PlaySim } from "@/lib/rebuild/play/sim";
+
+import type { Kit, Overlay } from "./draw";
+import type { Stage } from "./stage3d";
+
+const GOLD = "#ffd21f";
+
+function label(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, bg = "rgba(8,14,10,0.72)", ink = "#fff") {
+  c.font = `700 ${size}px system-ui, sans-serif`;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  const w = c.measureText(text).width + size * 0.9;
+  const h = size * 1.55;
+  c.fillStyle = bg;
+  c.beginPath();
+  c.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+  c.fill();
+  c.fillStyle = ink;
+  c.fillText(text, x, y + 0.5);
+}
+
+const last = (n: string) => {
+  const parts = n.trim().split(/\s+/);
+  const tail = parts[parts.length - 1] ?? n;
+  return /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(tail) && parts.length > 2 ? (parts[parts.length - 2] as string) : tail;
+};
+
+const clampN = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+
+export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number, h: number, sim: PlaySim, _kit: Kit, o: Overlay) {
+  c.clearRect(0, 0, w, h);
+  const onD = o.side === "d";
+
+  // Names: over the helmet, so they never sit on the player.
+  const tag = (id: string, size: number, star: boolean, bg?: string) => {
+    const e = sim.byId.get(id);
+    const p = st.headOf(id);
+    if (!e || !p || !p[3]) return;
+    const text = star ? `★ ${last(e.p.n)}` : last(e.p.n);
+    label(c, text, clampN(p[0], 34, w - 34), p[1] - size * 1.1, size, star ? "rgba(20,16,4,0.82)" : bg, star ? GOLD : "#fff");
+  };
+  for (const e of sim.ents) {
+    const isT = sim.targets.includes(e);
+    if (onD) {
+      if (sim.phase === "pre" && e.side === "d" && (!e.role.startsWith("DL") || e.role === "DL0" || e.role === "DL3" || e.id === sim.userDef)) tag(e.id, e.id === sim.userDef ? 12 : 10, !!e.ab);
+    } else if (sim.phase === "pre" && (sim.skill.includes(e) || e === sim.qb)) tag(e.id, 11, !!e.ab);
+    else if (isT && sim.phase === "live") tag(e.id, 10, !!e.ab, "rgba(8,14,10,0.5)");
+  }
+  // You, on defense: a pointer over your man so he's never lost in the crowd.
+  if (onD && sim.userDef && sim.phase !== "done" && sim.phase !== "pre") {
+    const p = st.headOf(sim.userDef);
+    if (p?.[3]) {
+      const y = p[1] - 14 - Math.sin(o.clock * 6) * 3;
+      c.fillStyle = "#5ad1ff";
+      c.beginPath();
+      c.moveTo(p[0], y + 9);
+      c.lineTo(p[0] - 8, y - 4);
+      c.lineTo(p[0] + 8, y - 4);
+      c.closePath();
+      c.fill();
+    }
+  }
+
+  // The slingshot: the pull under your thumb and the ball's real arc through the air.
+  if (o.aim && sim.phase === "live") {
+    const lob = o.aim.kind === "lob";
+    c.strokeStyle = "rgba(255,255,255,0.4)";
+    c.lineWidth = 3;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(o.aim.pull[0], o.aim.pull[1]);
+    c.lineTo(o.aim.pull[2], o.aim.pull[3]);
+    c.stroke();
+    const dist = Math.hypot(o.aim.x - sim.qb.x, o.aim.y - sim.qb.y);
+    const peak = lob ? Math.min(9, 2 + dist * 0.2) : Math.min(3, 0.6 + dist * 0.05);
+    c.strokeStyle = lob ? "rgba(255,255,255,0.95)" : "rgba(255,214,64,0.98)";
+    c.lineWidth = lob ? 3 : 4;
+    c.setLineDash(lob ? [8, 7] : []);
+    c.beginPath();
+    for (let i = 0; i <= 20; i++) {
+      const k = i / 20;
+      const [px, py] = st.project(sim.qb.x + (o.aim.x - sim.qb.x) * k, sim.qb.y + (o.aim.y - sim.qb.y) * k, 2.4 * (1 - k) + 4 * peak * k * (1 - k));
+      if (i === 0) c.moveTo(px, py);
+      else c.lineTo(px, py);
+    }
+    c.stroke();
+    c.setLineDash([]);
+    const [ax, ay, ppy] = st.project(o.aim.x, o.aim.y, 0);
+    label(c, lob ? "Lob" : "Bullet", clampN(ax, 30, w - 30), ay - ppy * 2.2 - 10, 11);
+  }
+
+  // Effects: streaks behind a sprinter, turf, sparks, confetti, catch rings, camera flashes.
+  const fx = o.fx;
+  if (fx) {
+    c.lineCap = "round";
+    for (const k of fx.streaks) {
+      const [sx, sy, ppy, ok] = st.project(k.x, k.y, 1.2);
+      const [ex, ey] = st.project(k.x + k.dx * 2.1, k.y + k.dy * 2.1, 1.2);
+      if (!ok) continue;
+      c.globalAlpha = Math.min(1, k.life / 0.28) * 0.5;
+      c.strokeStyle = "#ffffff";
+      c.lineWidth = Math.max(1, ppy * 0.12);
+      c.beginPath();
+      c.moveTo(sx, sy);
+      c.lineTo(ex, ey);
+      c.stroke();
+    }
+    c.lineCap = "butt";
+    for (const p of fx.bits) {
+      if (p.kind === "flash" && p.life > p.max) continue;
+      const k = Math.max(0, p.life / p.max);
+      // Bits fly up as well as out: height comes from how far through its life each one is.
+      const up = p.kind === "confetti" ? 5 * k + 1 : p.kind === "turf" || p.kind === "spark" ? 1.6 * Math.sin((1 - k) * Math.PI) + 0.3 : 0;
+      // Flashes go off up in the stands.
+      const fy = p.kind === "flash" ? 6 + ((p.x * 13.7 + p.y * 7.1) % 14 + 14) % 14 : up;
+      const fxw = p.kind === "flash" ? (p.x < 20 ? -16 - (fy - 6) * 1.3 : 56 + (fy - 6) * 1.3) : p.x;
+      const [px, py, ppy, ok] = st.project(fxw, p.y, fy);
+      if (!ok) continue;
+      c.globalAlpha = Math.min(1, k * 1.4);
+      if (p.kind === "flash") {
+        const r = Math.max(1.5, ppy * p.size * (0.6 + k * 1.6));
+        c.fillStyle = "rgba(255,255,255,0.35)";
+        c.beginPath();
+        c.arc(px, py, r * 1.5, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "#ffffff";
+        c.beginPath();
+        c.moveTo(px, py - r * 2.2);
+        c.quadraticCurveTo(px, py, px + r * 2.2, py);
+        c.quadraticCurveTo(px, py, px, py + r * 2.2);
+        c.quadraticCurveTo(px, py, px - r * 2.2, py);
+        c.quadraticCurveTo(px, py, px, py - r * 2.2);
+        c.fill();
+      } else if (p.kind === "ring") {
+        // A ring that spreads on the grass: drawn as the ellipse the camera sees.
+        const R = 1 + (1 - k) * 3.2;
+        const [, ny] = st.project(p.x, p.y + R, 0);
+        const [ex] = st.project(p.x + R, p.y, 0);
+        c.strokeStyle = p.color;
+        c.lineWidth = 3 * k + 1;
+        c.beginPath();
+        c.ellipse(px, py, Math.abs(ex - px), Math.max(2, Math.abs(ny - py)), 0, 0, Math.PI * 2);
+        c.stroke();
+      } else if (p.kind === "confetti") {
+        c.fillStyle = p.color;
+        c.save();
+        c.translate(px, py);
+        c.rotate(p.life * 9 + p.size * 40);
+        c.fillRect(-ppy * p.size, -ppy * p.size * 0.45, ppy * p.size * 2, ppy * p.size * 0.9);
+        c.restore();
+      } else {
+        c.fillStyle = p.color;
+        c.beginPath();
+        c.arc(px, py, Math.max(1, ppy * p.size * (p.kind === "spark" ? k : 1)), 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    c.globalAlpha = 1;
+    // The ball's trail.
+    const air = sim.ball.air;
+    if (air) {
+      fx.trail.forEach(([tx, ty, tz], i) => {
+        const [sx, sy, ppy, ok] = st.project(tx, ty, 1.86 + tz * 1.15);
+        if (!ok) return;
+        c.fillStyle = `rgba(255,255,255,${(i / fx.trail.length) * (air.kind === "bullet" ? 0.5 : 0.3)})`;
+        c.beginPath();
+        c.arc(sx, sy, Math.max(1, ppy * 0.2 * (0.4 + i / fx.trail.length)), 0, Math.PI * 2);
+        c.fill();
+      });
+    }
+    for (const t of fx.tags) {
+      const p = st.headOf(t.id);
+      if (!p?.[3]) continue;
+      c.globalAlpha = Math.min(1, t.life * 2.5);
+      const rise = (1.4 - Math.min(1.4, t.life)) * 22;
+      if (t.plain) label(c, t.text, clampN(p[0], 70, w - 70), p[1] - 26 - rise, 12, "rgba(8,10,14,0.85)", "#ffffff");
+      else label(c, `★ ${t.text}`, clampN(p[0], 60, w - 60), p[1] - 28 - rise, 13, "rgba(20,16,4,0.88)", GOLD);
+      c.globalAlpha = 1;
+    }
+  }
+
+  // Stadium lights: the corners fall off a little so the middle of the field pops.
+  const vg = c.createRadialGradient(w / 2, h * 0.55, h * 0.3, w / 2, h * 0.55, h * 0.85);
+  vg.addColorStop(0, "rgba(0,0,0,0)");
+  vg.addColorStop(1, "rgba(0,0,0,0.34)");
+  c.fillStyle = vg;
+  c.fillRect(0, 0, w, h);
+  if (o.wash && o.wash.a > 0.01) {
+    const a = Math.min(1, o.wash.a);
+    const g = c.createRadialGradient(w / 2, h * 0.5, h * 0.12, w / 2, h * 0.5, h * 0.8);
+    g.addColorStop(0, "rgba(255,255,255,0)");
+    g.addColorStop(1, o.wash.color);
+    c.globalAlpha = a * 0.55;
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+    c.globalAlpha = a * a * 0.16;
+    c.fillStyle = "#ffffff";
+    c.fillRect(0, 0, w, h);
+    c.globalAlpha = 1;
+  }
+  // Pressure: the edges close in red.
+  if (sim.phase === "live" && sim.pressure > 0.45) {
+    const a = Math.min(0.5, (sim.pressure - 0.45) * 0.9);
+    const g = c.createRadialGradient(w / 2, h * 0.6, h * 0.25, w / 2, h * 0.6, h * 0.75);
+    g.addColorStop(0, "rgba(220,30,30,0)");
+    g.addColorStop(1, `rgba(220,30,30,${a})`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  }
+}
