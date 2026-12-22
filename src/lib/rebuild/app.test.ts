@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { APP_TEAMS } from "./app-teams";
-import { NEW_PREFS, readPrefs, SLOTS, SPORT_KEYS, whenOf } from "./app";
+import { NEW_PREFS, readPrefs, readSlot, SLOTS, SPORT_KEYS, whenOf } from "./app";
 
 describe("Rebuild's front page", () => {
   it("lists every team in the same order as the sport's own data", () => {
@@ -18,6 +18,11 @@ describe("Rebuild's front page", () => {
     const all = SPORT_KEYS.flatMap((k) => Array.from({ length: SLOTS[k].n }, (_, i) => [SLOTS[k].base + i, SLOTS[k].param(i)] as const));
     expect(new Set(all.map((x) => x[0])).size).toBe(all.length);
     expect(new Set(all.map((x) => x[1])).size).toBe(all.length);
+  });
+  it("reads every address back", () => {
+    for (const k of SPORT_KEYS) for (let i = 0; i < SLOTS[k].n; i++) expect(readSlot(SLOTS[k].param(i))).toEqual({ k, i });
+    expect(readSlot("f-ab2cde")).toEqual({ k: "friends", code: "AB2CDE" });
+    expect(readSlot("whatever")).toEqual({ k: "nfl", i: 0 });
   });
   it("survives junk in storage", () => {
     expect(readPrefs(null)).toEqual(NEW_PREFS);

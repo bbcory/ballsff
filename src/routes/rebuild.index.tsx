@@ -1,26 +1,28 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Ellipsis, Gamepad2, Home, Trophy } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
 import { AppHome, type Go } from "@/components/rebuild/app/home";
-import { AppMore } from "@/components/rebuild/app/more";
 import { Surface } from "@/components/rebuild/app/art";
 import { useApp } from "@/components/rebuild/app/use-app";
 import { Walkthrough } from "@/components/rebuild/app/walkthrough";
 import { Chips, RebuildShell } from "@/components/rebuild/kit";
-import { useJumpPrefs } from "@/components/rebuild/gameday/prefs";
-import { MlbDoor } from "@/components/rebuild/mlb/mlb-door";
-import { NbaDoor } from "@/components/rebuild/nba/nba-door";
-import { NbaJump } from "@/components/rebuild/nba/nba-jump";
-import { NflDoor } from "@/components/rebuild/nfl-door";
-import { NhlDoor } from "@/components/rebuild/nhl/nhl-door";
-import { StartScreen } from "@/components/rebuild/start-screen";
 import { useRebuildAccess } from "@/lib/rebuild-flag";
 import { SPORT_KEYS, SPORTS, type SportKey } from "@/lib/rebuild/app";
 import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import type { Team } from "@/lib/rebuild/types";
 import type { RebuildPack } from "@/lib/rebuild/pack";
-import { loadPack } from "@/lib/rebuild/store";
+
+// The front page has to open at once, so each sport and tab downloads only when it's opened.
+const DOORS = {
+  nfl: lazy(() => import("@/components/rebuild/nfl-door").then((m) => ({ default: m.NflDoor }))),
+  nba: lazy(() => import("@/components/rebuild/nba/nba-door").then((m) => ({ default: m.NbaDoor }))),
+  mlb: lazy(() => import("@/components/rebuild/mlb/mlb-door").then((m) => ({ default: m.MlbDoor }))),
+  nhl: lazy(() => import("@/components/rebuild/nhl/nhl-door").then((m) => ({ default: m.NhlDoor }))),
+};
+const StartScreen = lazy(() => import("@/components/rebuild/start-screen").then((m) => ({ default: m.StartScreen })));
+const NbaJump = lazy(() => import("@/components/rebuild/nba/nba-jump").then((m) => ({ default: m.NbaJump })));
+const AppMore = lazy(() => import("@/components/rebuild/app/more").then((m) => ({ default: m.AppMore })));
 
 type At = "home" | "franchise" | "jump" | "more";
 interface Search {
@@ -37,7 +39,6 @@ const TABS: [At, string, typeof Home][] = [
   ["jump", "Jump In", Gamepad2],
   ["more", "More", Ellipsis],
 ];
-const DOORS = { nfl: NflDoor, nba: NbaDoor, mlb: MlbDoor, nhl: NhlDoor };
 
 /** Rebuild is an app inside the app: its own bar, its own tabs, all four sports. */
 export const Route = createFileRoute("/rebuild/")({
@@ -61,7 +62,6 @@ function RebuildApp() {
   const navigate = useNavigate();
   const { allowed } = useRebuildAccess();
   const [app, setApp] = useApp();
-  const [, setJump] = useJumpPrefs();
   const [replay, setReplay] = useState(false);
   // Storage is only readable once we're on the phone; until then nothing pops up.
   const [here, setHere] = useState(false);
@@ -93,16 +93,18 @@ function RebuildApp() {
     <>
       <RebuildShell title="Rebuild" home bottom={nav} team={team as unknown as Team | undefined}>
         {at === "home" && <AppHome go={go} />}
+        <Suspense fallback={<div className="mt-3 h-24 animate-pulse bg-surface" />}>
         {at === "franchise" && <FranchiseTab sport={sport} go={go} begin={!!search.begin} />}
         {at === "jump" && <JumpTab sport={search.do ? "nfl" : sport} go={go} open={search.do} />}
         {at === "more" && <AppMore replay={() => setReplay(true)} />}
+        </Suspense>
       </RebuildShell>
       {welcome && (
         <Walkthrough
           onDone={(how, k, team) => {
             setReplay(false);
             // Football's Jump In keeps its own team: start it on the same one.
-            if (k === "nfl" && team !== undefined) setJump({ team });
+            if (k === "nfl" && team !== undefined) jumpTeam(team);
             if (how === "franchise") go({ at: "franchise", sport: k, begin: true });
             else if (how === "jump") go({ at: "jump", sport: k });
             else go({ at: "home" });
@@ -111,6 +113,15 @@ function RebuildApp() {
       )}
     </>
   );
+}
+
+/** Give Jump In football the same team, keeping whatever else is set there (gameday/prefs.tsx). */
+function jumpTeam(team: number) {
+  try {
+    localStorage.setItem("bb-jumpin-prefs", JSON.stringify({ ...(JSON.parse(localStorage.getItem("bb-jumpin-prefs") ?? "{}") as object), team }));
+  } catch {
+    /* private mode */
+  }
 }
 
 /** A sport's name over its playing surface: the top of the Franchise and Jump In tabs. */
@@ -141,7 +152,7 @@ function JumpTab({ sport: want, go, open }: { sport: SportKey; go: Go; open?: "g
   const [pack, setPack] = useState<RebuildPack | null>(null);
   const sport = SPORTS[want].jump ? want : "nfl";
   useEffect(() => {
-    if (sport === "nfl") void loadPack().then(setPack).catch(() => undefined);
+    if (sport === "nfl") void import("@/lib/rebuild/store").then((m) => m.loadPack()).then(setPack).catch(() => undefined);
   }, [sport]);
   return (
     <>

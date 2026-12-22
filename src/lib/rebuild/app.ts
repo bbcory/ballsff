@@ -95,6 +95,13 @@ export const SLOTS: Record<SportKey, { base: number; n: number; param: (i: numbe
   mlb: { base: 200, n: 3, param: (i) => `m${i}` },
   nhl: { base: 300, n: 3, param: (i) => `h${i}` },
 };
+/** Read an address back into a save. Anything it doesn't know is football, as it always was. */
+export function readSlot(param: string): { k: SportKey; i: number } | { k: "friends"; code: string } {
+  const f = /^f-([A-Za-z0-9]{4,8})$/.exec(param);
+  if (f) return { k: "friends", code: f[1]!.toUpperCase() };
+  for (const k of SPORT_KEYS) for (let i = 0; i < SLOTS[k].n; i++) if (SLOTS[k].param(i) === param) return { k, i };
+  return { k: "nfl", i: 0 };
+}
 const SEASON_OVER = 23;
 
 /** One line for where a save was left. Each sport's note about itself has its own shape. */
