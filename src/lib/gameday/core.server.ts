@@ -4,6 +4,7 @@
  * objects; the real store is store.server.ts. The rules themselves are in ranked.ts.
  */
 import { cleanRules, DEFAULT_RULES, type MatchRules } from "@/lib/rebuild/play/match";
+import { MATCH_PAY } from "./pay";
 import { powerOf, TEAM_POWER } from "./power";
 import {
   canMeet, CHAMPION_ITEM, decide, isPreseason, monthBefore, PLACE_BACK, PLACE_NEW, rankOf, RANKED_SPORTS, rankStep, ratingMove, SAME_FOE_A_DAY, SEASON_MIN,
@@ -35,6 +36,7 @@ export interface MatchRow {
   why: string | null;
   rated: boolean;
   moves: Record<string, Move> | null;
+  paid: Record<string, number> | null;
   started_at: string | null;
   created_at: string;
   updated_at: string;
@@ -177,8 +179,6 @@ export interface BoardView {
   season: { key: string; label: string; daysLeft: number; preseason: boolean };
 }
 
-/** BB Points for playing a real person: for playing, more for winning, your first few each day. */
-export const MATCH_PAY = { play: 10, win: 10, perDay: 3 } as const;
 /** A waiting phone checks in every few seconds; silent this long, it isn't there. */
 const LISTENING = 15_000;
 const HOUR = 3_600_000;
@@ -211,7 +211,7 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
   }
   const rankView = (r: RankRow): RankView => ({ sport: r.sport, rating: r.rating, rank: r.placed ? rankOf(r.rating) : null, left: Math.max(0, r.need - r.games), need: r.need, games: r.games, wins: r.wins, losses: r.losses, draws: r.draws, streak: r.streak });
 
-  async function view(row: MatchRow, me: string, paid = 0): Promise<RoomView> {
+  async function view(row: MatchRow, me: string): Promise<RoomView> {
     const ids = [row.host, ...(row.guest ? [row.guest] : [])];
     const [names, ranks] = await Promise.all([db.names(ids), Promise.all(ids.map((id) => rankRow(id, row.sport, row.season)))]);
     const mv = row.moves?.[me];
@@ -224,17 +224,17 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
       score: row.score,
       ...settingsOf(row),
       result: row.status !== "done" ? null : {
-        winner: row.winner === null ? null : row.winner === row.host ? 0 : 1, why: row.why, rated: row.rated, paid,
+        winner: row.winner === null ? null : row.winner === row.host ? 0 : 1, why: row.why, rated: row.rated, paid: row.paid?.[me] ?? 0,
         me: mv && was && is ? { from: mv.from, to: mv.to, left: mv.left, just: !!mv.just, up: !mv.left && !mv.just && rankStep(is) > rankStep(was), down: !mv.left && !mv.just && rankStep(is) < rankStep(was) } : null,
       },
     };
   }
 
   /** Is the game over? If so, record it once and move both players. */
-  async function settle(row: MatchRow, me?: string): Promise<{ row: MatchRow; paid: number }> {
-    if (row.status !== "active" || !row.guest) return { row, paid: 0 };
+  async function settle(row: MatchRow): Promise<MatchRow> {
+    if (row.status !== "active" || !row.guest) return row;
     const v = decide({ started: Date.parse(row.started_at ?? row.created_at), beats: [row.host_beat, row.guest_beat], reports: [row.host_report, row.guest_report] }, clock());
-    if (!v.done) return { row, paid: 0 };
+    if (!v.done) return row;
     const players = [row.host, row.guest] as const;
     const winner = v.winner === null ? null : players[v.winner];
     let moves: Record<string, Move> | null = null;
@@ -253,9 +253,9 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
     }
     const done = await db.change(row.id, "active", { status: "done", score: v.score, winner, why: v.why, rated: !!moves, moves });
     // Another request got here first: it has already moved everyone.
-    if (!done) return { row: (await db.match(row.id)) ?? row, paid: 0 };
+    if (!done) return (await db.match(row.id)) ?? row;
     for (const r of next) await db.saveRank(r);
-    let paid = 0;
+    const paid: Record<string, number> = {};
     if (v.why !== "void")
       for (const p of players) {
         const won = winner === p;
@@ -263,18 +263,18 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
         if (v.why === "forfeit" && !won) continue;
         if ((await db.paidToday(p)) >= MATCH_PAY.perDay) continue;
         const got = await db.pay(p, MATCH_PAY.play + (won ? MATCH_PAY.win : 0), won ? "Won a Gameday match" : "Played a Gameday match", "gameday_match", row.id);
-        if (p === me) paid = got;
+        if (got) paid[p] = got;
       }
-    return { row: done, paid };
+    return Object.keys(paid).length ? ((await db.change(row.id, "done", { paid })) ?? done) : done;
   }
 
   /** Whenever a room is read: close it if nobody's there, finish it if it's over. */
-  async function tidy(row: MatchRow, me?: string): Promise<{ row: MatchRow; paid: number }> {
-    if (row.status === "active") return settle(row, me);
+  async function tidy(row: MatchRow): Promise<MatchRow> {
+    if (row.status === "active") return settle(row);
     if (row.status === "lobby" && (row.mode === "friend" ? age(row.created_at) > HOUR / 2 : age(row.updated_at) > 60_000)) {
-      return { row: (await db.change(row.id, "lobby", { status: "expired" }, true)) ?? (await db.match(row.id)) ?? row, paid: 0 };
+      return (await db.change(row.id, "lobby", { status: "expired" }, true)) ?? (await db.match(row.id)) ?? row;
     }
-    return { row, paid: 0 };
+    return row;
   }
 
   const mustTeam = (sport: RankedSport, team: number) => {
@@ -282,7 +282,7 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
   };
   async function open(me: string, sport: RankedSport, mode: Mode, team: number, settings: Record<string, unknown>, seek: number): Promise<MatchRow> {
     for (let i = 0; i < 4; i++) {
-      const row = await db.add({ sport, mode, code: newCode(), status: "lobby", host: me, guest: null, host_team: team, guest_team: null, seed: crypto.getRandomValues(new Uint32Array(1))[0]!, seek, season: seasonKey(clock()), settings, host_beat: null, guest_beat: null, host_report: null, guest_report: null, score: null, winner: null, why: null, rated: false, moves: null, started_at: null });
+      const row = await db.add({ sport, mode, code: newCode(), status: "lobby", host: me, guest: null, host_team: team, guest_team: null, seed: crypto.getRandomValues(new Uint32Array(1))[0]!, seek, season: seasonKey(clock()), settings, host_beat: null, guest_beat: null, host_report: null, guest_report: null, score: null, winner: null, why: null, rated: false, moves: null, paid: null, started_at: null });
       if (row) return row;
     }
     throw new Error("Couldn't make the game. Try again.");
@@ -292,7 +292,7 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
   async function busy(me: string): Promise<MatchRow | null> {
     const cur = await db.mine(me);
     if (!cur) return null;
-    const { row } = await tidy(cur, me);
+    const row = await tidy(cur);
     return row.status === "active" || row.status === "lobby" ? row : null;
   }
 
@@ -383,8 +383,8 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
     async join(me: string, code: string, team: number): Promise<RoomView> {
       let row = await db.byCode(cleanCode(code));
       if (!row || row.mode !== "friend") throw new Error("No game with that code.");
-      if (isMine(row, me)) return view((await tidy(row, me)).row, me);
-      row = (await tidy(row)).row;
+      if (isMine(row, me)) return view(await tidy(row), me);
+      row = await tidy(row);
       if (row.status === "expired") {
         // They tapped Invite again: the newer room is the one they meant, so an old invite still gets you in.
         const newer = await db.mine(row.host);
@@ -412,8 +412,7 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
     async get(me: string, id: string): Promise<RoomView> {
       const row = await db.match(id);
       if (!isMine(row, me)) throw new Error("That game isn't yours.");
-      const t = await tidy(row, me);
-      return view(t.row, me, t.paid);
+      return view(await tidy(row), me);
     },
     /** "Still here", with the score on this phone. Also how a phone learns the other one quit. */
     async beat(me: string, id: string, s: [number, number]): Promise<{ status: MatchRow["status"] }> {
@@ -421,7 +420,7 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
       if (!isMine(row, me)) throw new Error("That game isn't yours.");
       const now = await db.change(id, "active", { [seat(row, me) ? "guest_beat" : "host_beat"]: { at: clock(), s } });
       if (!now) return { status: (await db.match(id))?.status ?? "expired" };
-      return { status: (await settle(now, me)).row.status };
+      return { status: (await settle(now)).status };
     },
     async report(me: string, id: string, r: Omit<Report, "at">): Promise<RoomView> {
       const row = await db.match(id);
@@ -432,8 +431,7 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
       // A final score can't be taken back. "They left" can still turn into one if they came back.
       const next: Report = old && !old.left ? old : { ...r, at: clock() };
       const now = await db.change(id, "active", { [i ? "guest_report" : "host_report"]: next });
-      const t = await settle(now ?? (await db.match(id))!, me);
-      return view(t.row, me, t.paid);
+      return view(await settle(now ?? (await db.match(id))!), me);
     },
     /** Stop waiting, or walk out of a game (a loss, if it's ranked). */
     async leave(me: string, id: string, s: [number, number]): Promise<RoomView | null> {
@@ -450,8 +448,7 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
       if (row.status !== "active") return view(row, me);
       const i = seat(row, me);
       if (!(i ? row.guest_report : row.host_report)) await db.change(id, "active", { [i ? "guest_report" : "host_report"]: { at: clock(), s, quit: true } satisfies Report });
-      const t = await settle((await db.match(id))!, me);
-      return view(t.row, me);
+      return view(await settle((await db.match(id))!), me);
     },
     async invite(me: string, id: string, to: string, allowed: (to: string) => Promise<boolean>): Promise<void> {
       const row = await db.match(id);

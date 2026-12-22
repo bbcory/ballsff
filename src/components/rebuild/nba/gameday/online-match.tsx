@@ -8,16 +8,24 @@
  * I'm here, send me the floor), "p" a heartbeat, "f" the finished box score (host → guest).
  *
  * Kept under ten messages a second per phone: snaps every 7 steps (about 8.6 a second), thumbs batched every
- * 130 ms. Limits: if the HOST's phone reloads mid-game the game is lost (it lives in that phone's memory).
+ * 130 ms. The host saves the game as it goes, so closing the app only costs the possession.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GuestLink, HostLink, type NetInput, type Snap } from "@/lib/rebuild/nba/play/net";
-import { HoopSim, toPlayer, type PPlayer } from "@/lib/rebuild/nba/play/sim";
-import type { HoopMatchView } from "@/lib/rebuild/nba/play/online.functions";
+import { HoopSim, HZ, toPlayer, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import type { CourtKit } from "./court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "./practice";
 
+/** What the match needs to know about the room (lib/gameday). */
+export interface HoopRoom {
+  id: string;
+  seat: 0 | 1;
+  seed: number;
+  teams: [number, number | null];
+  names: [string, string | null];
+  quarter: number;
+}
 /** How the two phones reach each other. The app uses a realtime broadcast channel; tests can pass anything. */
 export interface HoopTransport {
   send: (type: string, payload: unknown) => void;
@@ -42,7 +50,33 @@ const AWAY_MS = 4000;
 /** Quiet this long and you may take the win. */
 const GONE_MS = 30000;
 
-export function NbaOnlineMatch({ room, pack, transport, onDone, onClose }: { room: HoopMatchView; pack: NbaPack; transport: HoopTransport; onDone: (score: [number, number], left: boolean) => void; onClose: () => void }) {
+type Kept = { n: number; start: NonNullable<ConstructorParameters<typeof HoopSim>[0]["start"]>; box: [object[], object[]] };
+const KEEP = (id: string) => `bb-hoop-match-${id}`;
+function readKept(id: string): Kept | null {
+  try {
+    return JSON.parse(localStorage.getItem(KEEP(id)) ?? "null") as Kept | null;
+  } catch {
+    return null;
+  }
+}
+function keep(id: string, sim: HoopSim) {
+  if (sim.phase === "final") return;
+  const two = <T,>(f: (t: 0 | 1) => T): [T, T] => [f(0), f(1)];
+  try {
+    localStorage.setItem(KEEP(id), JSON.stringify({ n: sim.n, start: { q: sim.q, left: sim.gclock / HZ, score: two((t) => sim.score[t]), fouls: two((t) => sim.fouls[t]), pf: two((t) => sim.box[t].map((b) => b.pf)), energy: two((t) => sim.energy[t]), off: sim.offTeam }, box: sim.box } satisfies Kept));
+  } catch {
+    /* private mode: a closed app loses the game */
+  }
+}
+function drop(id: string) {
+  try {
+    localStorage.removeItem(KEEP(id));
+  } catch {
+    /* nothing kept */
+  }
+}
+
+export function NbaOnlineMatch({ room, pack, transport, onDone, onScore, onClose }: { room: HoopRoom; /** The score, every beat. */ onScore?: ((score: [number, number]) => void) | undefined; pack: NbaPack; transport: HoopTransport; onDone: (score: [number, number], left: boolean, dispute?: boolean) => void; onClose: () => void }) {
   const host = room.seat === 0;
   const [quiet, setQuiet] = useState(0);
   const done = useRef(false);
@@ -50,10 +84,22 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onClose }: { roo
 
   const game = useMemo(() => {
     const teams: [PPlayer[], PPlayer[]] = [rosterOf(pack, room.teams[0]), rosterOf(pack, room.teams[1] ?? 0)];
-    const sim = new HoopSim({ seed: room.seed, off: [], teams, mode: "game", quarter: room.quarter, human: [true, true] });
+    // The host's phone holds the game. If the app was closed in the middle, pick it up from the last save, next possession.
+    const kept = host ? readKept(room.id) : null;
+    const sim = new HoopSim({ seed: kept ? (room.seed ^ kept.n) >>> 0 : room.seed, off: [], teams, mode: "game", quarter: room.quarter, human: [true, true], ...(kept ? { start: kept.start } : {}) });
+    if (kept) {
+      // Past anything the other phone has already seen, or it would throw the new pictures away as old ones.
+      sim.n = kept.n + 600;
+      for (const t of [0, 1] as const) sim.box[t].forEach((b, k) => Object.assign(b, kept.box[t]?.[k] ?? {}));
+    }
     return { sim, hostLink: host ? new HostLink(sim, 1, 7) : null, guestLink: host ? null : new GuestLink(sim, 1) };
-  }, [pack, room.seed, room.teams, room.quarter, host]);
+  }, [pack, room.id, room.seed, room.teams, room.quarter, host]);
+  /** The score only ever goes up. If the other phone's game goes backwards, this one says so and nothing is rated. */
+  const top = useRef<[number, number]>([0, 0]);
+  const wrong = useRef(false);
 
+  const say = useRef(onScore);
+  say.current = onScore;
   const heard = useRef(Date.now());
   const quietRef = useRef(0);
 
@@ -66,6 +112,8 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onClose }: { roo
         if (type === "hello") transport.send("s", hostLink.snap());
       } else if (guestLink) {
         if (type === "s" && payload && typeof payload === "object") guestLink.apply(payload as Snap);
+        if (sim.score[0] < top.current[0] || sim.score[1] < top.current[1]) wrong.current = true;
+        else top.current = [sim.score[0], sim.score[1]];
         if (type === "f" && payload && typeof payload === "object") finalBox.current = payload as ReturnType<HoopSim["final"]>;
         if (type === "hello") transport.send("hello", 0);
       }
@@ -73,6 +121,8 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onClose }: { roo
     transport.send("hello", 0);
     const beat = window.setInterval(() => {
       transport.send("p", 0);
+      say.current?.([sim.score[0], sim.score[1]]);
+      if (hostLink) keep(room.id, sim);
       const gap = Date.now() - heard.current;
       quietRef.current = gap;
       setQuiet(gap > AWAY_MS ? gap : 0);
@@ -85,16 +135,18 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onClose }: { roo
       window.clearInterval(beat);
       document.removeEventListener("visibilitychange", back);
     };
-  }, [game, transport]);
+  }, [game, transport, room.id]);
 
   const online = useMemo<OnlineGame>(() => {
     const { sim, hostLink, guestLink } = game;
     let acc = 0;
     let sendAt = 0;
+    let points = -1;
     const finish = () => {
       if (done.current) return;
       done.current = true;
-      onDone([sim.score[0], sim.score[1]], false);
+      drop(room.id);
+      onDone([sim.score[0], sim.score[1]], false, wrong.current);
     };
     const pad: Pad | null = guestLink
       ? {
@@ -129,6 +181,11 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onClose }: { roo
             }
           }
           if (acc > STEP) acc = 0;
+          // A basket is saved the moment it counts, so a phone that dies right after never loses it.
+          if (sim.score[0] + sim.score[1] !== points) {
+            points = sim.score[0] + sim.score[1];
+            keep(room.id, sim);
+          }
         } else if (guestLink) {
           guestLink.ease(dt);
           const now = performance.now();
@@ -140,7 +197,7 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onClose }: { roo
         if (sim.phase === "final") finish();
       },
     };
-  }, [game, host, pack, room.teams, transport, onDone]);
+  }, [game, host, pack, room.id, room.teams, transport, onDone]);
 
   const other = room.names[host ? 1 : 0] ?? "Player";
   const gone = quiet >= GONE_MS;

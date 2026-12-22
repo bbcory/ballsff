@@ -1,0 +1,106 @@
+/** Gameday, Ranked: where you are, the season, everyone else, and how it works. */
+import { useQuery } from "@tanstack/react-query";
+import { CHAMPION_PAY, PLACE_BACK, PLACE_NEW, rankOf, SEASON_MIN, TIERS, type RankedSport } from "@/lib/gameday/ranked";
+import type { HomeView } from "@/lib/gameday/core.server";
+import { SPORTS } from "@/lib/rebuild/app";
+import { boardQuery } from "./data";
+import { Pennant } from "./pennant";
+import { PointsBar, SportSwitch } from "./parts";
+
+export function RankedTab({ sport, setSport, home, signedIn, onPlay, onSignIn }: { sport: RankedSport; setSport: (s: RankedSport) => void; home: HomeView | null; signedIn: boolean; onPlay: () => void; onSignIn: () => void }) {
+  const board = useQuery({ ...boardQuery(sport), enabled: signedIn && !!home });
+  const r = home?.ranks[sport];
+  const s = home?.season;
+  const b = board.data;
+  const left = r ? r.need - r.left : 0;
+  return (
+    <>
+      <SportSwitch sport={sport} onPick={setSport} />
+      <section className="gmd-hero mt-3" data-tier={r?.rank?.tier ?? "none"}>
+        <Pennant rank={r?.rank ?? null} size={120} />
+        <h1 className="mt-3 font-display text-[3.4rem] leading-[0.9]">{r?.rank?.name ?? "Unranked"}</h1>
+        {r?.rank ? (
+          <div className="mt-3 w-full">
+            <PointsBar rating={r.rating} />
+            <div className="mt-2 flex justify-between text-[13px] font-semibold">
+              <span>{r.rank.tier === "elite" ? `${r.rank.points} points` : `${r.rank.points} of 100 points`}</span>
+              <span>
+                {r.wins} won, {r.losses} lost{r.draws ? `, ${r.draws} tied` : ""}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-3 w-full">
+            <div className="flex gap-1.5" role="img" aria-label={`${left} of ${r?.need ?? PLACE_NEW} placement games played`}>
+              {Array.from({ length: r?.need ?? PLACE_NEW }, (_, i) => (
+                <i key={i} className={`h-3 flex-1 ${i < left ? "bg-primary" : "bg-surface-2"}`} />
+              ))}
+            </div>
+            <p className="mt-2 text-[15px]">{r && left > 0 ? `${r.left} more placement ${r.left === 1 ? "game" : "games"} to get your rank.` : `Play ${r?.need ?? PLACE_NEW} placement games to get your rank.`}</p>
+          </div>
+        )}
+        <button type="button" onClick={signedIn ? onPlay : onSignIn} className="gmd-cta mt-4">
+          {signedIn ? (r?.rank ? "Find a ranked game" : "Play a placement game") : "Sign in to play"}
+        </button>
+      </section>
+
+      {s && (
+        <p className="mt-3 text-[15px] leading-snug">
+          {s.preseason ? <strong>Preseason.</strong> : <strong>{s.label} season.</strong>} {s.daysLeft === 1 ? "Last day." : `${s.daysLeft} days left.`}{" "}
+          {s.preseason ? "Ranks are real, but nothing is won yet. The first full season starts on the 1st." : `Play ${SEASON_MIN} ranked games to be paid at the end.`}
+        </p>
+      )}
+
+      <h2 className="mt-8 font-display text-2xl leading-none">{SPORTS[sport].name} standings</h2>
+      {!signedIn ? (
+        <p className="mt-2 text-[15px] text-muted-foreground">Sign in to see who is on top.</p>
+      ) : !b ? (
+        <div className="mt-3 h-40 animate-pulse bg-surface" />
+      ) : b.rows.length === 0 ? (
+        <p className="mt-2 text-[15px] text-muted-foreground">Nobody has finished their placement games yet. First one in goes on top.</p>
+      ) : (
+        <>
+          {b.you && b.you.place > b.rows.length && (
+            <p className="mt-2 text-[15px] font-semibold">
+              You're #{b.you.place} of {b.total}.
+            </p>
+          )}
+          <ol className="mt-3 divide-y divide-border border-y border-border">
+            {b.rows.map((x) => (
+              <li key={x.place} className={`flex h-12 items-center gap-3 ${x.you ? "bg-surface px-2 font-bold" : ""}`}>
+                <span className="w-7 text-right font-display text-xl leading-none tabular-nums text-muted-foreground">{x.place}</span>
+                <Pennant rank={x.rank} size={22} className="shrink-0" />
+                <span className="min-w-0 flex-1 truncate text-[15px]">{x.name}</span>
+                <span className="text-[13px] tabular-nums text-muted-foreground">
+                  {x.wins}-{x.losses}
+                </span>
+                <span className="w-24 text-right text-[13px] font-semibold tabular-nums">{x.rank.tier === "elite" ? `Elite ${x.rank.points}` : x.rank.name}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+
+      <h2 className="mt-8 font-display text-2xl leading-none">The ranks</h2>
+      <ul className="mt-3 divide-y divide-border border-y border-border">
+        {[...TIERS].reverse().map((t) => (
+          <li key={t.key} className="flex h-14 items-center gap-3">
+            <Pennant rank={rankOf(t.key === "elite" ? t.min : t.key === "bronze" ? 920 : t.min + 110)} size={28} className="shrink-0" />
+            <span className="flex-1 text-[15px] font-semibold">{t.label}</span>
+            <span className="text-[13px] text-muted-foreground">{t.pay.toLocaleString("en-US")} BB Points a season</span>
+          </li>
+        ))}
+      </ul>
+
+      <h2 className="mt-8 font-display text-2xl leading-none">How ranked works</h2>
+      <ul className="gmd-rules mt-3">
+        <li>Each sport has its own rank. Your first season takes {PLACE_NEW} placement games; after that it's {PLACE_BACK}.</li>
+        <li>You're matched with people near your rank. The longer you wait, the wider it looks.</li>
+        <li>Play as any team. Winning with a weaker team earns more points, and losing with a stronger one costs more.</li>
+        <li>Quitting is a loss. If your phone drops out, you have about half a minute to get back.</li>
+        <li>If the two phones don't agree on the score, nobody's rank moves.</li>
+        <li>A season is one month. Everyone who played {SEASON_MIN} ranked games is paid for where they finished, and first place gets the champion title and {CHAMPION_PAY.toLocaleString("en-US")} more. Then every rank moves halfway back to the middle.</li>
+      </ul>
+    </>
+  );
+}

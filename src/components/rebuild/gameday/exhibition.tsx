@@ -27,11 +27,11 @@ function readRecord(): Record3 {
   }
 }
 
-export function JumpInExhibition({ pack, team, onClose }: { pack: RebuildPack; team: number; onClose: () => void }) {
+export function JumpInExhibition({ pack, team, foe: against, onClose }: { pack: RebuildPack; team: number; /** Already picked the other team (Gameday): straight to kickoff. */ foe?: number | undefined; onClose: () => void }) {
   const [prefs, setPrefs] = useJumpPrefs();
   const base = useMemo(() => newSave(pack, team, 0, 1), [pack, team]);
   const real = useMemo(() => scheduledOpponent(pack, team), [pack, team]);
-  const [opp, setOpp] = useState<number>(() => real ?? randomOpponent(pack, team, newSeed()));
+  const [opp, setOpp] = useState<number>(() => against ?? real ?? randomOpponent(pack, team, newSeed()));
   const [picking, setPicking] = useState(false);
   /** The game being played (null = still on the matchup screen). */
   const [seed, setSeed] = useState<number | null>(null);
@@ -62,6 +62,12 @@ export function JumpInExhibition({ pack, team, onClose }: { pack: RebuildPack; t
     live.current = exhibitionSave(pack, team, opp, s);
     setSeed(s);
   };
+
+  const [begun, setBegun] = useState(against === undefined);
+  if (!begun) {
+    setBegun(true);
+    start();
+  }
 
   if (seed != null && live.current) {
     const save = live.current;

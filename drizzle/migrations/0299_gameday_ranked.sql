@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS public.gameday_matches (
   rated boolean NOT NULL DEFAULT false,
   -- Rating before and after, by user, for a rated game.
   moves jsonb,
+  -- BB Points each player got for it.
+  paid jsonb,
   started_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
