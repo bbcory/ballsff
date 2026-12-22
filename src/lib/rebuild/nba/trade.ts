@@ -9,7 +9,8 @@ import { DAY, dateText, incomingLimit, levels, NEW_SIGNING_DAYS, PICK_YEARS_OUT,
 import { setModes } from "./league";
 import { aiUpkeep, payroll } from "./office";
 import { byId, pickKey, pushInbox, pushNews, rosterOf, salaryIn, yearsLeft, type NbaSave, type TeamMode, type TradeOffer } from "./save";
-import { pickLabel, pickValue, playerValue } from "./value";
+import { pickLabel, pickValue, playerValue, setSlot } from "./value";
+import { draftSlots, slotNow } from "./draft";
 import { money, type NPick, type NPlayer } from "./types";
 
 export interface Deal {
@@ -174,6 +175,7 @@ export function checkDeal(save: NbaSave, d: Deal): DealCheck {
       if (pk.fz) blocks.push(`${save.teams[t]!.n}'s ${pk.y} first is frozen (second-apron penalty) and can't be traded.`);
       if (pk.y > horizon) blocks.push("Picks can be traded up to seven drafts out.");
       if (pk.y < firstYear) blocks.push("That draft has already happened.");
+      if (setSlot(save, pk)?.used) blocks.push("That pick has already been made.");
       losing.add(pickKey(pk));
     }
     const gaining = incomingKeys.map((k) => pickOf(save, k)).filter((p): p is NPick => !!p);
@@ -311,7 +313,7 @@ export function answer(save: NbaSave, d: Deal): Answer {
 
 /** Something of the asker's that would cover a value gap. */
 function sweetener(save: NbaSave, d: Deal, gap: number, mode: TeamMode): string {
-  const picks = save.picks.filter((p) => p.t === d.a && !p.sw && !p.fz && p.y >= save.season && p.y <= save.season + PICK_YEARS_OUT && !d.give.some((k) => baseKey(k) === pickKey(p)));
+  const picks = save.picks.filter((p) => p.t === d.a && !p.sw && !p.fz && p.y >= save.season && p.y <= save.season + PICK_YEARS_OUT && !setSlot(save, p)?.used && !d.give.some((k) => baseKey(k) === pickKey(p)));
   const scored = picks.map((p) => ({ label: pickLabel(save, p), v: pickValue(save, p, mode) })).sort((a, b) => a.v - b.v);
   const enough = scored.find((s) => s.v >= gap);
   if (enough) return `Adding your ${enough.label} would probably get it done.`;
@@ -370,7 +372,7 @@ export function executeDeal(save: NbaSave, d: Deal): void {
 function fillValue(save: NbaSave, from: number, toMode: TeamMode, target: number, taken: string[]): string[] {
   const first = save.season + (save.phase === "off" && save.off && !["recap", "lottery", "draft"].includes(save.off.step) ? 1 : 0);
   const picks = save.picks
-    .filter((p) => p.t === from && !p.sw && !p.fz && p.y >= first && p.y <= save.season + 6 && !taken.some((k) => baseKey(k) === pickKey(p)))
+    .filter((p) => p.t === from && !p.sw && !p.fz && p.y >= first && p.y <= save.season + 6 && !setSlot(save, p)?.used && !taken.some((k) => baseKey(k) === pickKey(p)))
     .map((p) => ({ k: pickKey(p), y: p.y, r: p.r, v: pickValue(save, p, toMode) }))
     .sort((a, b) => b.v - a.v);
   const out: string[] = [];
@@ -648,4 +650,34 @@ export function aiCapFix(save: NbaSave, t: number) {
     if (!checkDeal(save, d).ok) return;
     executeDeal(save, d);
   }
+}
+
+/**
+ * Teams that want to move up to the pick you're on the clock with (or about to be): each sends its
+ * own later pick this year plus something extra. The same rule check and value scale as any trade.
+ */
+export function moveUpOffers(save: NbaSave): { deal: Deal; from: number }[] {
+  const slots = draftSlots(save);
+  const now = slotNow(save);
+  if (!now || now.t !== save.team) return [];
+  const mine = save.picks.find((p) => p.y === save.season && p.r === now.r && p.o === now.o && !p.sw);
+  if (!mine) return [];
+  const out: { deal: Deal; from: number; v: number }[] = [];
+  const seen = new Set<number>();
+  for (const s of slots.slice(now.n)) {
+    if (s.t === save.team || seen.has(s.t) || s.n - now.n > (now.r === 1 ? 14 : 20) || s.r !== now.r) continue;
+    seen.add(s.t);
+    // Not every team is that keen on who's left: a seeded coin decides who calls.
+    if ((mixSeed(save.seed, `up:${save.season}:${now.n}:${s.t}`) >>> 0) % 100 > 42) continue;
+    const mode = save.fo[save.team]!.mode;
+    const theirs = save.picks.find((p) => p.y === save.season && p.r === s.r && p.o === s.o && !p.sw);
+    if (!theirs) continue;
+    const gap = pickValue(save, mine, "middle") * 1.06 - pickValue(save, theirs, "middle");
+    const extra = gap > 0.4 ? fillValue(save, s.t, mode, gap, [pickKey(theirs)]) : [];
+    if (gap > 0.4 && !extra.length) continue;
+    const deal: Deal = { a: save.team, b: s.t, give: [pickKey(mine)], get: [pickKey(theirs), ...extra] };
+    if (!checkDeal(save, deal).ok) continue;
+    out.push({ deal, from: s.t, v: deal.get.reduce((x, k) => x + assetValue(save, k, "middle"), 0) });
+  }
+  return out.sort((a, b) => b.v - a.v).slice(0, 3);
 }

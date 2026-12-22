@@ -297,8 +297,10 @@ export function applyOption(save: NbaSave, call: OptionCall, yes: boolean) {
 /** Computer teams make their option calls (and the user's too, where he's handed that job off). */
 export function aiOptions(save: NbaSave, t: number) {
   for (const call of optionCalls(save, t)) {
-    if (call.kind === "player") applyOption(save, call, call.lean);
-    else if (t !== save.team) applyOption(save, call, call.lean);
+    if (call.kind === "player") {
+      applyOption(save, call, call.lean);
+      if (t === save.team && save.off) (save.off.pol ??= []).push([call.p.id, call.lean, call.note]);
+    } else if (t !== save.team) applyOption(save, call, call.lean);
   }
 }
 
@@ -341,7 +343,8 @@ function teamBid(save: NbaSave, t: number, p: NPlayer, scale: number): Bid | nul
     // Owners who hate the tax don't use exceptions to climb into it.
     const after = pay + first;
     if (after > lv.tax && fo.owner.spend < 55 && o.way !== "min" && !(own && p.ovr >= 82)) continue;
-    if (after > lv.apron2 && !(own && p.ovr >= 86)) continue;
+    // Past the second apron only to keep a star, and only as far as the owner will go.
+    if (after > lv.apron2 && !(own && p.ovr >= 86 && after <= lv.apron2 * (1.02 + fo.owner.spend / 900))) continue;
     // An exception that locks the team under an apron has to leave room to fill out the roster with minimum deals.
     const fill = Math.max(0, 14 - roster.length - 1) * minSalary(save.cap, 1);
     if ((o.way === "mle" || o.way === "bae") && after + fill > lv.apron1) continue;
@@ -372,7 +375,10 @@ export function faDay(save: NbaSave): FaDayReport {
   const day = off.faDay ?? 0;
   const rep: FaDayReport = { signed: [], missed: [] };
   off.faDay = day + 1;
-  if (day === 0) return rep;
+  if (day === 0) {
+    delete off.rep;
+    return rep;
+  }
   const scale = askScaleOn(day);
   const rng = makeRng(mixSeed(save.seed, `fa:${save.season}:${day}`));
   const pool = freeAgents(save)
@@ -429,6 +435,11 @@ export function faDay(save: NbaSave): FaDayReport {
       rep.missed.push({ p, why: "The signing didn't go through under the cap rules. Check the offer." });
     }
   }
+  off.rep = {
+    d: day,
+    signed: rep.signed.filter((x) => x.t === save.team || x.p.ovr >= 74).map((x) => ({ id: x.p.id, t: x.t, first: x.o.first, years: x.o.years })),
+    missed: rep.missed.map((x) => ({ id: x.p.id, why: x.why })),
+  };
   return rep;
 }
 
@@ -528,7 +539,9 @@ export function expireContracts(save: NbaSave) {
 export function aiExtensions(save: NbaSave, t: number) {
   if (t === save.team && !save.assist.resign) return;
   for (const p of rosterOf(save, t)) {
-    if (!p.c || lastYear(p) !== save.season + 1) continue;
+    // A year early, or (for a star whose deal is up) before he ever reaches the market.
+    const up = !!p.c && lastYear(p) === save.season && p.ovr >= 84 && p.bird >= 2;
+    if (!p.c || (lastYear(p) !== save.season + 1 && !up)) continue;
     if (p.age > 31 || p.ovr < 80 || p.mo < 40) continue;
     const st = talkState(save, p);
     if (!st.can) continue;
@@ -536,6 +549,10 @@ export function aiExtensions(save: NbaSave, t: number) {
     const years = Math.min(st.years, p.age <= 27 ? st.years : 3);
     if (!wouldSign(save, t, p, { first, years, way: "bird" }, 0.97)) continue;
     const start = lastYear(p) + 1;
+    // What's already committed that season, plus filling out the bench, has to stay under what the owner pays for.
+    const later = levels(Math.round(save.cap * 1.07 ** (start - save.season)));
+    const bench = Math.max(0, 13 - rosterOf(save, t).filter((x) => salaryIn(x, start) > 0).length) * save.cap * 0.022;
+    if (p.ovr < 90 && payroll(save, t, start) - salaryIn(p, start) + first + bench > (save.fo[t]!.owner.spend >= 60 ? later.apron2 : later.apron1)) continue;
     const add = contractOf(save, p, { first, years, way: "bird" }, start);
     p.c.y = [...p.c.y.slice(0, start - p.c.s), ...add.y];
     delete p.c.opt;

@@ -17,7 +17,7 @@ import { payroll } from "@/lib/rebuild/nba/office";
 import { byId, pickKey, rosterOf, salaryIn, yearsLeft, type NbaSave, type TradeOffer } from "@/lib/rebuild/nba/save";
 import { acceptOffer, answer, assetLabel, checkDeal, dealText, executeDeal, isPickKey, offerDeal, parseDeal, pickOf, shopPlayer, tradesOpen, untouchable, whatWouldItTake, type Deal } from "@/lib/rebuild/nba/trade";
 import { money, type NPlayer } from "@/lib/rebuild/nba/types";
-import { projectedPick } from "@/lib/rebuild/nba/value";
+import { projectedPick, setSlot } from "@/lib/rebuild/nba/value";
 
 const MODE_LINE = {
   contend: "Trying to win now. They pay for players who help this season and think less of picks.",
@@ -316,13 +316,14 @@ function Side({ save, title, keys, mine, onAdd, onRemove, onProtect, openPlayer 
           if (isPickKey(k)) {
             const pk = pickOf(save, k);
             if (!pk) return null;
+            const set = setSlot(save, pk);
             const slot = projectedPick(save, pk.o, pk.y);
             return (
               <li key={k} className="flex items-center gap-2.5 py-2">
                 <span className="nb-pos">{pk.r === 1 ? "1st" : "2nd"}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{assetLabel(save, k)}</span>
-                  <span className="block text-[11px] text-muted-foreground">{pk.y === save.season ? `Looks like pick ${slot + (pk.r === 2 ? 30 : 0)} right now` : `Too far off to call (around ${slot <= 10 ? "the top 10" : slot <= 20 ? "the middle" : "the 20s"} today)`}</span>
+                  <span className="block text-[11px] text-muted-foreground">{set ? `${save.season} draft, ${pk.r === 1 ? "first" : "second"} round` : pk.y === save.season ? `Looks like pick ${slot + (pk.r === 2 ? 30 : 0)} right now` : `Too far off to call (around ${slot <= 10 ? "the top 10" : slot <= 20 ? "the middle" : "the 20s"} today)`}</span>
                 </span>
                 {mine && pk.r === 1 && pk.o === save.team && onProtect && (
                   <button type="button" onClick={() => onProtect(k)} className="h-8 shrink-0 rounded border border-border px-2 text-[11px] font-semibold">
@@ -361,7 +362,7 @@ function AssetPicker({ save, t, chosen, toggle, onClose }: { save: NbaSave; t: n
   const players = rosterOf(save, t)
     .filter((p) => p.c)
     .sort((a, b) => b.ovr - a.ovr);
-  const picks = save.picks.filter((p) => p.t === t && !p.sw && p.y >= save.season && p.y <= save.season + 7).sort((a, b) => a.y - b.y || a.r - b.r);
+  const picks = save.picks.filter((p) => p.t === t && !p.sw && !setSlot(save, p)?.used && p.y >= save.season && p.y <= save.season + 7).sort((a, b) => a.y - b.y || a.r - b.r);
   const has = (k: string) => chosen.some((x) => baseOf(x) === k);
   const tick = (on: boolean) => <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${on ? "border-[var(--tm-ink)] bg-[var(--tm-ink)] text-[var(--tm-on)]" : "border-border text-transparent"}`}>✓</span>;
   return (

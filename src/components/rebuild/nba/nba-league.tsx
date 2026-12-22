@@ -505,7 +505,7 @@ function Awards({ save, openPlayer }: Props) {
   );
 }
 
-const FINISH = ["Missed the playoffs", "Lost in the play-in", "Lost in the first round", "Lost in the second round", "Lost in the conference finals", "Lost in the Finals", "Champions"];
+export const FINISH = ["Missed the playoffs", "Lost in the play-in", "Lost in the first round", "Lost in the second round", "Lost in the conference finals", "Lost in the Finals", "Champions"];
 
 function History({ save }: Props) {
   const recs = Object.entries(save.rec);

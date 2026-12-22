@@ -122,9 +122,19 @@ export function projectedPick(save: Pick<NbaSave, "players" | "teams" | "season"
   return clamp(Math.round(rank * w + ((n + 1) / 2) * (1 - w)), 1, n);
 }
 
+/** The pick's real slot once the lottery has set this year's order (null before that, or for later years). */
+export function setSlot(save: { off?: NbaSave["off"]; season: number }, pk: Pick<NPick, "y" | "r" | "o">): { n: number; k: number; used: boolean } | null {
+  const slots = save.off?.slots;
+  if (!slots || pk.y !== save.season) return null;
+  const i = slots.findIndex((s) => s[0] === pk.r && s[2] === pk.o);
+  return i < 0 ? null : { n: i + 1, k: slots[i]![1], used: i < (save.off?.picks?.length ?? 0) };
+}
+
 /** A pick's value. Seconds are worth little; protected picks a bit less than clean ones. */
-export function pickValue(save: Pick<NbaSave, "players" | "teams" | "season" | "cap">, pk: NPick, mode: TeamMode = "middle"): number {
-  const slot = projectedPick(save, pk.o, pk.y);
+export function pickValue(save: Pick<NbaSave, "players" | "teams" | "season" | "cap"> & { off?: NbaSave["off"] }, pk: NPick, mode: TeamMode = "middle"): number {
+  const fixed = setSlot(save, pk);
+  if (fixed?.used) return 0;
+  const slot = fixed?.k ?? projectedPick(save, pk.o, pk.y);
   const n = save.teams.length;
   const out = Math.max(0, pk.y - save.season);
   let v: number;
@@ -142,7 +152,9 @@ export function pickValue(save: Pick<NbaSave, "players" | "teams" | "season" | "
   return v;
 }
 
-export function pickLabel(save: Pick<NbaSave, "teams">, pk: NPick): string {
+export function pickLabel(save: Pick<NbaSave, "teams" | "season"> & { off?: NbaSave["off"] }, pk: NPick): string {
+  const fixed = pk.sw ? null : setSlot(save, pk);
+  if (fixed) return `Pick ${fixed.n}`;
   const own = save.teams[pk.o]?.ab ?? "";
   const base = `${pk.y} ${pk.r === 1 ? "1st" : "2nd"}`;
   const via = pk.o !== pk.t ? ` (${own})` : "";

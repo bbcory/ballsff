@@ -150,6 +150,10 @@ export interface OffState {
   offers?: { id: string; y: number[]; opt?: "P" | "T"; exc: string }[];
   /** Things already shown or decided this offseason. */
   seen?: Record<string, 1>;
+  /** What the user's own players did with their player options: [player id, stayed, the reason]. */
+  pol?: [string, boolean, string][];
+  /** The last day of free agency: who signed where, and what became of the user's offers. */
+  rep?: { d: number; signed: { id: string; t: number; first: number; years: number }[]; missed: { id: string; why: string }[] };
   /** Summer League results for the user's team. */
   sl?: { w: number; l: number; lines: { id: string; g: number; pts: number; reb: number; ast: number }[] };
   /** Retirements this summer (names for the recap). */

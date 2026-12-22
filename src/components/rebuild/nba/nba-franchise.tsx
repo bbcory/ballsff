@@ -113,7 +113,7 @@ export function NbaFranchise({ slot, search, go }: { slot: number; search: NbaSe
     <RebuildShell title={team.n} subtitle={phaseLabel(save)} team={{ c: team.c, c2: team.c2 } as never} bottom={liveMode ? undefined : bottom} focus>
       <div data-v={version} className="nb">
         {search.tab === "hub" && (
-          <NbaHome save={save} update={update} work={work} busy={busy} openGame={openGame} openPlayer={openPlayer} goTab={(tab, view) => go({ tab, view })} openLive={(mode) => go(mode === "coach" ? { call: "full" } : { watch: "live" })} goTrade={goTrade} />
+          <NbaHome save={save} update={update} work={work} busy={busy} openGame={openGame} openPlayer={openPlayer} goTab={(tab, view, deal) => go({ tab, view, deal })} openLive={(mode) => go(mode === "coach" ? { call: "full" } : { watch: "live" })} goTrade={goTrade} />
         )}
         {search.tab === "team" && <TeamTab save={save} view={teamView} setView={(v) => go({ view: v }, true)} update={update} openPlayer={openPlayer} />}
         {search.tab === "office" && <OfficeTab save={save} view={officeView} setView={(v) => go({ view: v }, true)} update={update} work={work} busy={busy} openPlayer={openPlayer} openTeam={openTeam} deal={search.deal} setDeal={(d) => go({ deal: d }, true)} />}

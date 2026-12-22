@@ -21,8 +21,8 @@ import { addStat, clamp, zeroStat, type NPlayer, type NYear } from "./types";
 export const OFF_STEPS: OffState["step"][] = ["recap", "lottery", "draft", "options", "fa", "summer", "camp"];
 export const STEP_NAME: Record<OffState["step"], string> = { recap: "Season review", lottery: "Lottery night", draft: "The draft", options: "Options and extensions", fa: "Free agency", summer: "Summer League", camp: "Training camp" };
 export const STEP_NOTE: Record<OffState["step"], string> = {
-  recap: "How the season went, who won what, and who's retiring.",
-  lottery: "The draft order is drawn.",
+  recap: "How the season went and who won what.",
+  lottery: "The draft order is drawn. Also tonight: who's retiring.",
   draft: "Two rounds. Trade picks, make your selections.",
   options: "Pick up or decline options, make qualifying offers, extend your own players before they hit the market.",
   fa: "The league year turns over. One day of talking, then the signings start.",

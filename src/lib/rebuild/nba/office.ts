@@ -247,7 +247,8 @@ export function signPlayer(save: NbaSave, t: number, id: string, deal: NContract
       if (hit > o.max + 5) return no(`${WAY_NAME[way]} tops out at ${money(o.max)} for the first year.`);
       if (c.y.length > o.years) return no(`${WAY_NAME[way]} deals run ${o.years} years at most.`);
     }
-    const block = hardCapBlock(save, t, after);
+    // A computer team short of the league minimum can always add a minimum player.
+    const block = way === "min" && t !== save.team && std < ROSTER_MIN ? null : hardCapBlock(save, t, after);
     if (block) return no(block);
     if ((way === "mle" || way === "bae") && after > lv.apron1) return no("That would put you over the first apron, and this exception locks you under it.");
     if (way === "taxmle" && after > lv.apron2) return no("That would put you over the second apron, and this exception locks you under it.");
@@ -406,10 +407,12 @@ export function aiUpkeep(save: NbaSave, t: number) {
   guard = 0;
   while (std.length < want && guard++ < 6) {
     const pay = payroll(save, t);
-    const pool = freeAgents(save).filter((p) => !isHurt(p) && takesMinimum(save, p));
+    let pool = freeAgents(save).filter((p) => !isHurt(p) && takesMinimum(save, p));
+    // Somebody always takes a roster spot over sitting out.
+    if (!pool.length) pool = freeAgents(save).filter((p) => !isHurt(p) && p.ovr <= 72);
     if (!pool.length) break;
     const pick = pool.sort((a, b) => needScore(std, b) - needScore(std, a))[0]!;
-    if (save.fo[t]!.hard && pay + minSalary(save.cap, 2) > (save.fo[t]!.hard === 1 ? lv.apron1 : lv.apron2)) break;
+    if (std.length >= ROSTER_MIN - 1 && save.fo[t]!.hard && pay + minSalary(save.cap, 2) > (save.fo[t]!.hard === 1 ? lv.apron1 : lv.apron2)) break;
     const r = signPlayer(save, t, pick.id, makeDeal(save, minSalary(save.cap, pick.exp), 1, 0), "min");
     if (!r.ok) break;
     if (pick.ovr >= 74) pushNews(save, { k: "sign", t: `${save.teams[t]!.n} sign ${pick.n}`, x: "Minimum deal.", tm: t, p: pick.id });

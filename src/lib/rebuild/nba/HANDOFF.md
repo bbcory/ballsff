@@ -85,7 +85,7 @@ search values or that folder for anything else. `styles.css`, `rebuild.$slot.tsx
   `nba-trade.tsx` (offers, build a deal, league-office check, their answer with reasons,
   "what would it take", shop a player, trade block, pick protection), `nba-agents.tsx`
   (free agents, terms sheet for signing and extensions).
-- [ ] **3 Offseason and scouting — rules done, screens not.** `draft.ts` and `offseason.ts`
+- [x] **3 Offseason and scouting (done; the notes below describe what was built).** `draft.ts` and `offseason.ts`
   work end to end on autopilot (`simOffseason`). To build:
   - `nba-offseason.tsx` `OffseasonDesk` (stub; rendered by Home when `save.phase === "off"`):
     one step at a time from `OFF_STEPS` with `STEP_NAME` / `STEP_NOTE`, `blocker(save)` says what

@@ -14,6 +14,6 @@ if (stop === "dl") { until(() => save.day >= 110 && save.offers.length > 0 || sa
 if (stop === "playin") until(() => save.phase === "playin");
 if (stop === "po") { until(() => save.phase === "po" && save.po.series.some((s: any) => s.rd === 2)); }
 if (stop === "off") until(() => false);
-if (process.argv[6]) { const O = await import(R + "offseason.ts"); const steps = Number(process.argv[6]); for (let i = 0; i < steps; i++) O.advanceOffseason(save, { auto: true }); }
+if (process.argv[6]) { const O = await import(R + "offseason.ts"); const steps = Number(process.argv[6]); for (let i = 0; i < steps; i++) O.advanceOffseason(save, { auto: !(i === steps - 1 && save.off?.step === "lottery") }); }
 writeFileSync(`/tmp/nb/saves/${name}.json`, JSON.stringify(save));
 console.log(name, "day", save.day, "phase", save.phase, save.off?.step ?? "", "season", save.season, "size KB", Math.round(JSON.stringify(save).length / 1024));

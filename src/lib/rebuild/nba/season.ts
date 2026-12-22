@@ -259,7 +259,7 @@ export function closeSeason(save: NbaSave) {
   save.phase = "off";
   save.off = { step: "recap" };
   save.offers = [];
-  save.inbox = save.inbox.filter((i) => !i.done).slice(0, 10);
+  save.inbox = save.inbox.filter((i) => !i.done && i.k !== "injury" && i.k !== "offer" && i.k !== "deadline" && i.k !== "key").slice(0, 10);
 }
 
 // ---------------------------------------------------------------- a day

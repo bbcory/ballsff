@@ -23,7 +23,7 @@ export interface HomeProps {
   busy: string | null;
   openGame: (id: number) => void;
   openPlayer: (id: string) => void;
-  goTab: (tab: "hub" | "team" | "office" | "draft" | "league", view?: string) => void;
+  goTab: (tab: "hub" | "team" | "office" | "draft" | "league", view?: string, deal?: string) => void;
   openLive: (mode: "watch" | "coach") => void;
   goTrade: (deal?: string) => void;
 }

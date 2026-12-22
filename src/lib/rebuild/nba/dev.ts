@@ -162,7 +162,7 @@ export function yearlyChange(save: NbaSave, p: NPlayer, rng: Rng): YearChange {
     d -= 1.5 + rng.next() * 1.5;
     why.unshift("Coming back from a major injury");
   }
-  return { d: Math.round(clamp(d, -7, 9)), why: why.slice(0, 3) };
+  return { d: Math.round(clamp(d, -7, 7)), why: why.slice(0, 3) };
 }
 
 /** Apply the summer to everyone on a team, a free agent, or a draft-and-stash player. */

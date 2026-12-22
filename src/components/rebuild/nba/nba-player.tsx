@@ -14,6 +14,7 @@ import type { NbaUpdate } from "./use-nba-save";
 import { levels, seasonText, TWO_WAY_GAMES } from "@/lib/rebuild/nba/cba";
 import { knownOf, potRange, potText, TRAIT_LABEL, TRAIT_NOTE, traitRead, ovrRange } from "@/lib/rebuild/nba/dev";
 import { TUNE } from "@/lib/rebuild/nba/engine";
+import { SCOUT_COST, scoutProspect } from "@/lib/rebuild/nba/draft";
 import { assign, convertTwoWay, waive, waiveCost } from "@/lib/rebuild/nba/office";
 import { moodOf } from "@/lib/rebuild/nba/mood";
 import { byId, lastYear, pct, per, salaryIn, type NbaSave } from "@/lib/rebuild/nba/save";
@@ -96,7 +97,7 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
         </div>
         {tab === "skills" && <Skills save={save} p={p} />}
         {tab === "stats" && <Numbers save={save} p={p} />}
-        {tab === "deal" && (prospect ? <ScoutNote save={save} p={p} /> : <Deal save={save} p={p} />)}
+        {tab === "deal" && (prospect ? <ScoutNote save={save} p={p} update={update} /> : <Deal save={save} p={p} />)}
 
         {/* What you can do. */}
         {!prospect && (
@@ -215,7 +216,7 @@ function Skills({ save, p }: { save: NbaSave; p: NPlayer }) {
   if (prospect && kn < 30) {
     return (
       <NbSection title="His game">
-        <p className="text-sm text-muted-foreground">Your scouts haven't seen enough of him. Spend scouting on him (Draft tab) to open up his skills.</p>
+        <p className="text-sm text-muted-foreground">Your scouts haven't seen enough of him. Spend scouting on him (Scouting tab) to open up his skills.</p>
       </NbSection>
     );
   }
@@ -441,7 +442,7 @@ function Deal({ save, p }: { save: NbaSave; p: NPlayer }) {
   );
 }
 
-function ScoutNote({ save, p }: { save: NbaSave; p: NPlayer }) {
+function ScoutNote({ save, p, update }: { save: NbaSave; p: NPlayer; update: NbaUpdate }) {
   const pr = p.pr!;
   return (
     <NbSection title="Scouting report">
@@ -452,6 +453,31 @@ function ScoutNote({ save, p }: { save: NbaSave; p: NPlayer }) {
       </div>
       <div className="mt-2">
         <Meter v={pr.kn} max={100} />
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Ghost
+          disabled={save.scout < SCOUT_COST || pr.kn >= 100}
+          onClick={() =>
+            update((s) => {
+              const r = scoutProspect(s, p.id);
+              if (!r.ok) toast.error(r.why ?? "Couldn't scout him.");
+            })
+          }
+        >
+          {pr.kn >= 100 ? "Fully scouted" : `Scout him (${SCOUT_COST} of ${save.scout})`}
+        </Ghost>
+        <Ghost
+          onClick={() =>
+            update((s) => {
+              const x = byId(s, p.id);
+              if (!x?.pr) return;
+              if (x.pr.star) delete x.pr.star;
+              else x.pr.star = 1;
+            })
+          }
+        >
+          {pr.star ? "Take off my board" : "Put on my board"}
+        </Ghost>
       </div>
       {pr.kn >= 60 && pr.flag && <p className="mt-2 text-sm">{pr.flag === "gem" ? "Your scouts like him more than the public boards do. They think there's more here than the ranking says." : "Your scouts have concerns that the public boards don't show. They'd take him later than his ranking."}</p>}
       {pr.intl && <p className="mt-2 text-[11px] text-muted-foreground">Playing overseas. Picked late, he may stay there a season before coming over (you keep his rights).</p>}
