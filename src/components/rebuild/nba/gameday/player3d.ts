@@ -751,10 +751,17 @@ export class Rig {
         armRings.map(([y, r, w, uv]): Ring => ({ c: [sd * 0.124 * u * bulk, y * u, 0], rx: r * u * bulk, rz: r * u * bulk * 1.04, w, uv })),
         10,
       );
-      // Hand: a big mitt and a thumb.
-      const hy = (sy - 0.32 - 0.042) * u;
-      g.ball([sd * 0.124 * u * bulk, hy, 0.004 * u], 0.014 * u, 0.044 * u, 0.027 * u, [hand, hand, 0], skin, 6, 8);
-      g.ball([sd * 0.124 * u * bulk - sd * 0.006 * u, hy + 0.012 * u, 0.03 * u], 0.009 * u, 0.022 * u, 0.01 * u, [hand, hand, 0], skin, 4, 6);
+      // Hand: palm, four fingers and a thumb (big, so it reads from across the floor).
+      const hx = sd * 0.124 * u * bulk;
+      const hy = (sy - 0.322) * u;
+      const palm = flat(SW.palm);
+      g.ball([hx, hy - 0.022 * u, 0.003 * u], 0.0125 * u, 0.026 * u, 0.026 * u, [hand, hand, 0], skin, 5, 8);
+      for (let f = 0; f < 4; f++) {
+        const fz = (-0.019 + f * 0.0127) * u;
+        const len = [0.021, 0.025, 0.026, 0.022][f]! * u;
+        g.ball([hx - sd * 0.003 * u, hy - 0.046 * u - len * 0.55, fz + 0.003 * u], 0.0068 * u, len, 0.0064 * u, [hand, hand, 0], f % 2 ? skin : palm, 4, 5);
+      }
+      g.ball([hx - sd * 0.004 * u, hy - 0.022 * u, 0.034 * u], 0.0075 * u, 0.02 * u, 0.0085 * u, [hand, hand, 0], skin, 4, 5);
     }
     // Head: a face painted on a shaped ball, plus ears.
     const hc = 0.935 * u;
@@ -1049,10 +1056,12 @@ export class Rig {
       } else if (!moving && !guard) {
         // Ready for it: hands up as a target, and now and then one of them calls for it.
         const call = cx.ballState === "held" && (Math.floor(clock / 2.6) + this.hsh) % 5 === 0;
-        hR.set(L.shX - 0.02 * H, H * (call ? 1.12 : 0.66), 0.2 * H);
-        hL.set(-L.shX + 0.02 * H, H * 0.64, 0.2 * H);
-        drop = 0.04 * H;
-        spinePitch = 0.12;
+        const open = this.toLocal(cx.ball, _a).length() < 20;
+        if (call) hR.set(L.shX - 0.02 * H, H * 1.12, 0.2 * H);
+        else hR.set(L.shX + 0.01 * H, H * (open ? 0.62 : 0.5), (open ? 0.19 : 0.1) * H);
+        hL.set(-L.shX - 0.01 * H, H * (open ? 0.6 : 0.5), (open ? 0.19 : 0.1) * H);
+        drop = (open ? 0.04 : 0.02) * H;
+        spinePitch = open ? 0.12 : 0.06;
         wristR = wristL = -0.6;
       }
       if (!guard && e.jump > 0) {

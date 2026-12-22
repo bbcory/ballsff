@@ -408,6 +408,7 @@ export class Court3D {
   private shotZoom = 0;
   /** Seconds into the sweep down from the rafters that opens a game (−1 = not decided yet, 9 = done). */
   private intro = -1;
+  private vig: THREE.Mesh | null = null;
   private trail: THREE.Mesh[] = [];
   private trailOn = 0;
   private punch = 0;
@@ -474,6 +475,27 @@ export class Court3D {
     }
     this.build(kit);
     this.scene.add(this.fx.group);
+    // The corners of the picture fall off a little, like a lens.
+    {
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 128;
+      const c = cv.getContext("2d")!;
+      const g = c.createRadialGradient(64, 64, 38, 64, 64, 92);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(1, "rgba(0,0,0,0.5)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, 128, 128);
+      const t = new THREE.CanvasTexture(cv);
+      const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
+      const geo = new THREE.PlaneGeometry(1, 1);
+      this.vig = new THREE.Mesh(geo, m);
+      this.vig.renderOrder = 50;
+      this.vig.frustumCulled = false;
+      this.vig.position.z = -1.2;
+      this.cam.add(this.vig);
+      this.scene.add(this.cam);
+      this.disposables.push(t, m, geo);
+    }
     this.disposables.push(this.fx);
 
     // Ball.
@@ -517,7 +539,7 @@ export class Court3D {
     }
     // Your player: a ring under his feet.
     this.markMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
-    const markGeo = new THREE.RingGeometry(1.25, 1.45, 40);
+    const markGeo = new THREE.RingGeometry(1.2, 1.52, 44);
     this.mark = new THREE.Mesh(markGeo, this.markMat);
     this.mark.rotation.x = -Math.PI / 2;
     this.mark.renderOrder = 2;
@@ -819,6 +841,10 @@ export class Court3D {
     this.cam.fov = (2 * Math.atan(Math.tan((hfov * Math.PI) / 360) / this.cam.aspect) * 180) / Math.PI;
     if (this.cam.aspect < 1.3) this.cam.fov = Math.min(64, this.cam.fov);
     this.cam.updateProjectionMatrix();
+    if (this.vig) {
+      const h = 2 * Math.tan((this.cam.fov * Math.PI) / 360) * 1.2;
+      this.vig.scale.set(h * this.cam.aspect * 1.02, h * 1.02, 1);
+    }
   }
 
   private sizeRefl() {
@@ -1187,12 +1213,13 @@ export class Court3D {
     const place = (v: THREE.Vector3) => this.tmp.set(v.x * cs + (v.z - CT.half) * sn, v.y, -v.x * sn + (v.z - CT.half) * cs + CT.half);
     this.cam.position.copy(place(this.camPos));
     if (this.intro < 0) this.intro = this.arena && sim.game && !sim.opts.start && sim.n < 20 ? 0 : 9;
-    const opening = this.intro < 2.6;
+    const opening = this.intro < 1.9;
+    // 0 → 1, most of the way there early, so the floor is square to the thumbs almost at once.
+    const inU = 1 - (1 - clamp(this.intro / 1.9, 0, 1)) ** 3;
     if (opening) {
       // The night opens from up in the building and settles in behind the ball.
       this.intro += dt;
-      const u = smooth(this.intro / 2.6);
-      this.cam.position.lerpVectors(this.tmp.set(-58 + u * 20, 40, CT.half + 46), this.cam.position, u * u);
+      this.cam.position.lerpVectors(this.tmp.set(-44, 38, CT.half + 52), this.cam.position, inU);
     }
     // A dunk or a block lands with a short push in and a shake.
     this.punch = Math.max(0, this.punch - dt * 2.6);
@@ -1203,9 +1230,10 @@ export class Court3D {
     // It leans in a touch while a shot is going up.
     this.shotZoom += ((sim.ents.some((e) => e.shot && e.shot.rel < 0) ? 0.045 : b.state === "shot" ? 0.02 : 0) - this.shotZoom) * Math.min(1, dt * 5);
     this.cam.zoom = 1 + this.punch * 0.07 + this.shotZoom;
+    if (this.vig) this.vig.scale.z = 1;
     this.cam.updateProjectionMatrix();
     this.cam.lookAt(place(this.camLook));
-    if (opening) this.cam.lookAt(this.tmp.copy(place(this.camLook)).lerp(this.tmp2.set(0, 6, CT.half), 1 - smooth(this.intro / 2.6)));
+    if (opening) this.cam.lookAt(this.tmp.copy(place(this.camLook)).lerp(this.tmp2.set(0, 6, CT.half), 1 - inU));
     if (this.debugView) {
       this.cam.position.copy(this.debugView[0]);
       this.cam.zoom = 1;
@@ -1253,7 +1281,12 @@ export class Court3D {
     if (this.slow < 2.5 || this.quality >= 3) return;
     this.slow = 0;
     this.quality++;
-    if (this.quality === 1) this.renderer.setPixelRatio(Math.min(this.pr, 1.5));
+    if (this.quality === 1) {
+      this.renderer.setPixelRatio(Math.min(this.pr, 1.5));
+      this.sun.shadow.mapSize.set(1024, 1024);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
     else if (this.quality === 2) {
       this.renderer.setPixelRatio(1);
       this.reflOn = false;
