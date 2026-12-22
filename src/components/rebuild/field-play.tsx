@@ -160,7 +160,9 @@ export function FieldPlay({ play, offTeam, defTeam, name, ms = 1400, className =
   const lines: number[] = [];
   for (let yd = Math.ceil(left / 5) * 5; yd <= left + SPAN; yd += 5) lines.push(yd);
   const firstDown = play.dn > 0 && !special ? los + play.tg : null;
-  const label = special ? play.txt.replace(/^[A-Z]\.\w+ /, "") : null;
+  // On the field: just the headline. The full line is printed under the field.
+  const full = special ? play.txt.replace(/^[A-Z]\.\w+ /, "") : null;
+  const label = full ? (full.split(/[:,]/)[0] as string).trim() : null;
   const carrierName = play.w && name ? name(play.w) : "";
   return (
     <div className={`overflow-hidden border border-border bg-success/20 ${className}`}>
@@ -198,7 +200,7 @@ export function FieldPlay({ play, offTeam, defTeam, name, ms = 1400, className =
         )}
         {label && (
           <text x={W / 2} y={H / 2 + 1.5} textAnchor="middle" fontSize={4} className="fill-foreground font-semibold">
-            {label.length > 48 ? `${label.slice(0, 46)}…` : label}
+            {label.length > 40 ? `${label.slice(0, 38)}…` : label}
           </text>
         )}
       </svg>

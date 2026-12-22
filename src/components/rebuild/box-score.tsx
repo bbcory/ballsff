@@ -117,16 +117,16 @@ function TeamSide({ team, score, win, right, mine }: { team: RebuildSave["teams"
 }
 
 /** Team stats as bars growing out from the middle toward the bigger number: away on the left, home on the right. */
-export function TeamStats({ box, homeAb, awayAb, flip }: { box: NonNullable<RebuildSave["box"][string]>; homeAb: string; awayAb: string; /** Put the home team on the left (used when "you" should be first). */ flip?: boolean }) {
-  const [h0, a0] = box.team;
-  const [a, h] = flip ? [h0, a0] : [a0, h0];
+export function TeamStats({ box, homeAb, awayAb }: { box: NonNullable<RebuildSave["box"][string]>; homeAb: string; awayAb: string }) {
+  // Road team left, home team right, the same sides as the scoreboard.
+  const [h, a] = box.team;
   const top = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
   return (
     <div className="mb-4">
       <div className="mb-1 flex justify-between text-xs font-semibold text-muted-foreground">
-        <span>{flip ? homeAb : awayAb}</span>
+        <span>{awayAb}</span>
         <span>Team stats</span>
-        <span>{flip ? awayAb : homeAb}</span>
+        <span>{homeAb}</span>
       </div>
       <Versus label="Total yards" a={a.yds} b={h.yds} />
       <Versus label="Passing" a={a.py} b={h.py} />

@@ -163,24 +163,30 @@ function PlayList({ save, g, plays }: { save: RebuildSave; g: ScheduledGame; pla
 }
 
 /** Both offenses so far, side by side: you on the left. */
-function StatsSoFar({ plays, upto, mySide, title }: { plays: PlayLog[]; upto: number; mySide: 0 | 1; title: string }) {
+function StatsSoFar({ plays, upto, homeAb, awayAb, title }: { plays: PlayLog[]; upto: number; homeAb: string; awayAb: string; title: string }) {
   const st = statsSoFar(plays, upto);
-  const me = st[mySide];
-  const them = st[mySide === 0 ? 1 : 0];
-  if (me.plays + them.plays < 6) return null;
+  // Same sides as the scoreboard above: road team left, home team right.
+  const l = st[1];
+  const r = st[0];
+  if (l.plays + r.plays < 6) return null;
   return (
-    <Section title={title} action={<span className="shrink-0 text-[11px] text-muted-foreground">You · them</span>}>
-      <Versus label="Total yards" a={me.yards} b={them.yards} />
-      <Versus label="Passing" a={me.pass} b={them.pass} />
-      <Versus label="Rushing" a={me.rush} b={them.rush} />
-      <Versus label="Turnovers" a={me.turnovers} b={them.turnovers} lowerWins />
-      <Versus label="Big plays" a={me.big} b={them.big} />
-      <div className="mt-1 flex justify-between text-[11px] text-muted-foreground">
-        <span>
-          Third downs {me.third[0]}/{me.third[1]}
+    <Section title={title}>
+      <div className="mb-1 flex justify-between text-xs font-semibold text-muted-foreground">
+        <span>{awayAb}</span>
+        <span>{homeAb}</span>
+      </div>
+      <Versus label="Total yards" a={l.yards} b={r.yards} />
+      <Versus label="Passing" a={l.pass} b={r.pass} />
+      <Versus label="Rushing" a={l.rush} b={r.rush} />
+      <Versus label="Turnovers" a={l.turnovers} b={r.turnovers} lowerWins />
+      <Versus label="Big plays" a={l.big} b={r.big} />
+      <div className="mt-1.5 grid grid-cols-3 border-t border-border/70 pt-1.5 text-center text-xs">
+        <span className="text-left font-semibold tabular-nums">
+          {l.third[0]}/{l.third[1]}
         </span>
-        <span>
-          {them.third[0]}/{them.third[1]} third downs
+        <span className="text-muted-foreground">3rd down</span>
+        <span className="text-right font-semibold tabular-nums">
+          {r.third[0]}/{r.third[1]}
         </span>
       </div>
     </Section>
@@ -329,7 +335,7 @@ export function CallGame({ save, update, mode, onClose, openBox }: { save: Rebui
       ) : null}
 
       <WinChart className="mt-4" wp={wp} upto={wp.length - 1} mySide={mySide} marks={marks} />
-      {!done && <StatsSoFar plays={plays} upto={plays.length - 1} mySide={mySide} title="The game so far" />}
+      {!done && <StatsSoFar plays={plays} upto={plays.length - 1} homeAb={save.teams[g.h]?.ab ?? ""} awayAb={save.teams[g.a]?.ab ?? ""} title="The game so far" />}
       {!done && (
         <Section title="Latest plays">
           <PlayList save={save} g={g} plays={recent} />
@@ -378,10 +384,10 @@ function Postgame({ save, g, plays, mySide, myScore, theirs, onBox, onClose }: {
       </div>
       {save.box[g.id] ? (
         <Section title="How it was decided">
-          <TeamStats box={save.box[g.id] as NonNullable<RebuildSave["box"][string]>} homeAb={save.teams[g.h]?.ab ?? ""} awayAb={save.teams[g.a]?.ab ?? ""} flip={mySide === 0} />
+          <TeamStats box={save.box[g.id] as NonNullable<RebuildSave["box"][string]>} homeAb={save.teams[g.h]?.ab ?? ""} awayAb={save.teams[g.a]?.ab ?? ""} />
         </Section>
       ) : (
-        <StatsSoFar plays={plays} upto={plays.length - 1} mySide={mySide} title="How it was decided" />
+        <StatsSoFar plays={plays} upto={plays.length - 1} homeAb={save.teams[g.h]?.ab ?? ""} awayAb={save.teams[g.a]?.ab ?? ""} title="How it was decided" />
       )}
       <ScoringSummary save={save} g={g} plays={plays} upto={plays.length - 1} />
     </div>
@@ -736,10 +742,10 @@ export function WatchGame({ save, id, onClose }: { save: RebuildSave; id: string
       <WinChart className="mt-5" wp={wp} upto={i} mySide={mySide} marks={marks} />
       {over && save.box[id] ? (
         <Section title="Final stats">
-          <TeamStats box={save.box[id] as NonNullable<RebuildSave["box"][string]>} homeAb={save.teams[g.h]?.ab ?? ""} awayAb={save.teams[g.a]?.ab ?? ""} flip={mySide === 0} />
+          <TeamStats box={save.box[id] as NonNullable<RebuildSave["box"][string]>} homeAb={save.teams[g.h]?.ab ?? ""} awayAb={save.teams[g.a]?.ab ?? ""} />
         </Section>
       ) : (
-        <StatsSoFar plays={plays} upto={i} mySide={mySide} title="The game so far" />
+        <StatsSoFar plays={plays} upto={i} homeAb={save.teams[g.h]?.ab ?? ""} awayAb={save.teams[g.a]?.ab ?? ""} title="The game so far" />
       )}
       <ScoringSummary save={save} g={g} plays={plays} upto={i} onJump={setI} />
       <Segmented

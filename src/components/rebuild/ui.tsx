@@ -231,18 +231,20 @@ export function Meter({ v, max = 100, color = "var(--tm-ink)", className = "" }:
 
 /** Two sides compared on one line: bars grow out from the middle toward the bigger number. */
 export function Versus({ label, a, b, fmt = String, lowerWins = false }: { label: ReactNode; a: number; b: number; fmt?: (v: number) => string; lowerWins?: boolean }) {
-  const top = Math.max(Math.abs(a), Math.abs(b), 1);
+  // A negative number (yards lost) gets no bar: a bar means how much, never how little.
+  const top = Math.max(a, b, 1);
+  const wide = (v: number) => `${(Math.max(0, v) / top) * 100}%`;
   const aw = lowerWins ? a < b : a > b;
   const bw = lowerWins ? b < a : b > a;
   return (
     <div className="grid grid-cols-[2.6rem_minmax(0,1fr)_auto_minmax(0,1fr)_2.6rem] items-center gap-2 py-1">
       <span className={`rb-num text-right text-lg ${aw ? "" : "text-muted-foreground"}`}>{fmt(a)}</span>
       <span className="flex h-1.5 justify-end bg-surface-2">
-        <i className="h-full" style={{ width: `${(Math.abs(a) / top) * 100}%`, background: aw ? "var(--foreground)" : "var(--muted-foreground)", opacity: aw ? 1 : 0.45 }} />
+        <i className="h-full" style={{ width: wide(a), background: aw ? "var(--foreground)" : "var(--muted-foreground)", opacity: aw ? 1 : 0.45 }} />
       </span>
       <span className="w-[4.9rem] text-center text-[11px] font-semibold leading-tight text-muted-foreground">{label}</span>
       <span className="flex h-1.5 bg-surface-2">
-        <i className="h-full" style={{ width: `${(Math.abs(b) / top) * 100}%`, background: bw ? "var(--foreground)" : "var(--muted-foreground)", opacity: bw ? 1 : 0.45 }} />
+        <i className="h-full" style={{ width: wide(b), background: bw ? "var(--foreground)" : "var(--muted-foreground)", opacity: bw ? 1 : 0.45 }} />
       </span>
       <span className={`rb-num text-lg ${bw ? "" : "text-muted-foreground"}`}>{fmt(b)}</span>
     </div>
