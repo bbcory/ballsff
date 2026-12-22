@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UpdateCard } from "@/components/whats-new/update-card";
 import { useBallerOn } from "@/components/baller/use-baller-on";
+import { useRebuildPublic } from "@/lib/rebuild-flag";
 import { RECENT_HIGHLIGHTS, freshBullets, visibleHighlights, joinBullet, parseBullet, type UpdateNote } from "@/lib/whats-new";
 
 export const Route = createFileRoute("/_league/admin_/whats-new")({
@@ -31,7 +32,7 @@ const KEY = ["admin", "app-updates"];
 
 function AdminWhatsNew() {
   const { user, isSiteAdmin } = useAuth();
-  const highlights = visibleHighlights(RECENT_HIGHLIGHTS, useBallerOn());
+  const highlights = visibleHighlights(RECENT_HIGHLIGHTS, useBallerOn(), useRebuildPublic());
   const qc = useQueryClient();
   const { data: notes = [] } = useQuery({
     queryKey: KEY,

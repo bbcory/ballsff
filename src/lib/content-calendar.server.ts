@@ -226,7 +226,9 @@ export async function buildAppSlot(row: Pick<CalendarRow, "kind" | "platform" | 
   // app_feature: rotate through What's New highlights by day.
   const { RECENT_HIGHLIGHTS, visibleHighlights } = await import("./whats-new");
   const { ballerShown, admin } = await import("./baller.server");
-  const highlights = visibleHighlights(RECENT_HIGHLIGHTS, await ballerShown(await admin()));
+  const { readRebuildPublic } = await import("./rebuild-flag.server");
+  const rebuildOn = (await readRebuildPublic().catch(() => ({ enabled: false }))).enabled;
+  const highlights = visibleHighlights(RECENT_HIGHLIGHTS, await ballerShown(await admin()), rebuildOn);
   const idx = Math.floor(Date.parse(`${row.day}T00:00:00Z`) / 86_400_000) % Math.max(1, highlights.length);
   const f = A.featureFromHighlight(highlights[idx] ?? "BB Sports: live scores, fantasy and the Lab in one app");
   const config = { ...base, type: "feature" as const, sport: "all", headline: f.headline, kicker: "New on BB Sports", bullets: f.bullets, cta: "Free on the App Store: BB Sports." };

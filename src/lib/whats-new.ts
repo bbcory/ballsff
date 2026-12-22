@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Rebuild: run a real NFL franchise (trades, free agents, the draft, depth charts), then play the games yourself in Jump In | /rebuild",
   "Games: every daily now leads into the next one with a progress track for the day, answer streaks build with sound and sparks, and Higher or Lower puts the buttons at your thumb | /games",
   "Season reveal: when the regular season ends, open the app to watch your league's playoff field revealed seed by seed, and in dynasty leagues the Race to the 1.01 counted down to the first pick. Rewatch it any time from Race to the 1.01 | /pick-race",
   "Hide a game's score: watching one game and checking the rest? Tap the crossed-out eye on any live game in Scores and its score, clock and plays stay hidden until you bring it back | /live",
@@ -210,9 +211,13 @@ export const RECENT_HIGHLIGHTS: string[] = [
 ];
 
 /** Split "Text | /path" into its words and optional in-app link. */
-/** Drops Big Baller lines while he's switched off, so posts and notes never advertise him. */
-export function visibleHighlights(lines: string[], ballerOn: boolean): string[] {
-  return ballerOn ? lines : lines.filter((l) => !/big baller/i.test(l));
+/**
+ * Drops Big Baller lines while he's switched off, and Rebuild / Jump In lines until the Rebuild launch switch
+ * is on (rebuild-flag.ts), so posts, Discord and notes never advertise what members can't open yet. A Rebuild
+ * line is one that starts with "Rebuild" or "Jump In". Dec 21, 2026: the launch line waits here for the switch.
+ */
+export function visibleHighlights(lines: string[], ballerOn: boolean, rebuildOn = false): string[] {
+  return lines.filter((l) => (ballerOn || !/big baller/i.test(l)) && (rebuildOn || !/^\s*(rebuild|jump in)\b/i.test(l)));
 }
 
 export function parseBullet(raw: string): { text: string; to: string | null } {

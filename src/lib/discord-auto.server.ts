@@ -182,7 +182,9 @@ export async function runDiscordAuto(now: Date = new Date()) {
   if (live.has("announcements")) {
     const { RECENT_HIGHLIGHTS, visibleHighlights } = await import("./whats-new");
     const { ballerShown } = await import("./baller.server");
-    const posts = visibleHighlights(RECENT_HIGHLIGHTS, await ballerShown(db)).map((l) => auto.announcementPost(l));
+    const { readRebuildPublic } = await import("./rebuild-flag.server");
+    const rebuildOn = (await readRebuildPublic().catch(() => ({ enabled: false }))).enabled;
+    const posts = visibleHighlights(RECENT_HIGHLIGHTS, await ballerShown(db), rebuildOn).map((l) => auto.announcementPost(l));
     const baseline = await posted(db, ["announce:baseline"]);
     if (!baseline.size) {
       await markDone(db, [{ key: "announce:baseline", channel: "announcements" }, ...posts.map((p) => ({ key: p.key, channel: p.channel }))]);

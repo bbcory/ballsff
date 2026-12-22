@@ -145,3 +145,15 @@ describe("Big Baller switch", () => {
     expect(visibleHighlights(lines, true)).toEqual(lines);
   });
 });
+
+describe("visibleHighlights: Rebuild lines wait for the launch switch", () => {
+  const lines = ["Rebuild: run a real NFL franchise | /rebuild", "Jump In online: play a friend", "Rookie pick values rebuilt for dynasty trades", "Big Baller: ask anything"];
+  it("hides Rebuild and Jump In lines while Rebuild is off", () => {
+    expect(visibleHighlights(lines, true, false)).toEqual([lines[2], lines[3]]);
+    expect(visibleHighlights(lines, true)).toEqual([lines[2], lines[3]]);
+  });
+  it("shows them once Rebuild is live", () => {
+    expect(visibleHighlights(lines, true, true)).toEqual(lines);
+    expect(visibleHighlights(lines, false, true)).toEqual(lines.slice(0, 3));
+  });
+});

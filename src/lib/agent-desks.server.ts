@@ -462,8 +462,16 @@ export async function noteRatingAsk(now = Date.now()): Promise<void> {
 
 export async function runWhatsNewWriter(now = Date.now()): Promise<boolean> {
   const { noteBullets } = await import("./agent-desks");
-  const { RECENT_HIGHLIGHTS } = await import("./whats-new");
+  const { RECENT_HIGHLIGHTS: allHighlights, visibleHighlights } = await import("./whats-new");
+  const { ballerShown } = await import("./baller.server");
+  const { readRebuildPublic } = await import("./rebuild-flag.server");
   const s = await db();
+  // Same filter as Discord and posts: no Big Baller lines while he's off, no Rebuild lines before launch.
+  const RECENT_HIGHLIGHTS = visibleHighlights(
+    allHighlights,
+    await ballerShown(s as never).catch(() => false),
+    (await readRebuildPublic().catch(() => ({ enabled: false }))).enabled,
+  );
   const { data: notes } = await s.from("app_updates").select("id, bullets, status, published_at, created_at").order("created_at", { ascending: false }).limit(30);
   const list = (notes ?? []) as Array<{ id: string; bullets: string[] | null; status: string; published_at: string | null; created_at: string }>;
   const lastPub = list.filter((n) => n.status === "published" && n.published_at).map((n) => n.published_at!).sort().pop() ?? null;
