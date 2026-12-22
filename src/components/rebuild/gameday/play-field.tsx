@@ -110,7 +110,7 @@ function camWide(s: PlaySim, onD: boolean, h: number): CamWant {
     else w = { fx: b.x, fy: b.y, back: 9.5, height: 4.8, ahead: 1, flip, lift: 0, speed: 3 };
   }
   // A score: a low hero shot that swings round the man with the ball.
-  if (s.result?.td && s.phase === "done") w = { fx: b.x, fy: b.y, back: 7.5, height: 2.6, ahead: -1, flip, lift: 0, speed: 4, orbit: Math.PI + Math.sin(performance.now() / 1400) * 0.9 };
+  if (s.result?.td && s.phase === "done") w = { fx: b.x, fy: b.y, back: 10.5, height: 2.4, ahead: 0, flip, lift: 20, speed: 4, lookUp: 2.4, orbit: Math.PI + Math.sin(performance.now() / 1400) * 0.9 };
   const angle = camPref();
   if (s.phase !== "done") {
     if (angle === "zoom") [w.back, w.height] = [w.back * 0.78, w.height * 0.72];

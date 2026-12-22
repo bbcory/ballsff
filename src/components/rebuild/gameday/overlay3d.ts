@@ -152,7 +152,8 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
         c.save();
         c.translate(px, py);
         c.rotate(p.life * 9 + p.size * 40);
-        c.fillRect(-ppy * p.size, -ppy * p.size * 0.45, ppy * p.size * 2, ppy * p.size * 0.9);
+        const cs = Math.min(7, ppy * p.size);
+        c.fillRect(-cs, -cs * 0.45, cs * 2, cs * 0.9);
         c.restore();
       } else {
         c.fillStyle = p.color;
