@@ -51,7 +51,7 @@ export function AssistantCard({ save, update, work, busy }: { save: RebuildSave;
       <p className="mt-1.5 text-[11px] text-muted-foreground">Stops when something needs you: a job you kept, a holdout or trade request, an injured starter, the trade deadline, the playoffs.</p>
       {recent.length > 0 && (
         <button type="button" onClick={() => setOpen("log")} className="rb-edge mt-3 w-full bg-surface px-3 py-2 text-left">
-          <div className="flex items-center justify-between text-[11px] font-semibold uppercase text-muted-foreground">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
             <span>What your assistant did</span>
             <ChevronRight className="h-3.5 w-3.5" />
           </div>
@@ -67,8 +67,8 @@ export function AssistantCard({ save, update, work, busy }: { save: RebuildSave;
         <Sheet title="What your assistant did" onClose={() => setOpen(null)}>
           <div className="space-y-1">
             {[...log].reverse().map((x, i) => (
-              <div key={i} className="rounded-lg bg-surface-2 px-3 py-2 text-sm">
-                <div className="text-[11px] font-semibold uppercase text-muted-foreground">
+              <div key={i} className="bg-surface-2 px-3 py-2 text-sm">
+                <div className="text-[11px] font-semibold text-muted-foreground">
                   {ASSIST_LABEL[x.job]} · {when(x.s, x.w)}
                 </div>
                 {x.txt}
@@ -97,7 +97,7 @@ function JobsSheet({ save, update, onClose }: { save: RebuildSave; update: Updat
                   setPreset(s, p.jobs);
                 })
               }
-              className={`rounded-xl p-3 text-left ${active ? "border border-primary bg-primary/10" : "bg-surface-2"}`}
+              className={`p-3 text-left ${active ? "rb-edge bg-surface" : "bg-surface-2"}`}
             >
               <span className="block text-sm font-semibold">{p.label}</span>
               <span className="block text-xs text-muted-foreground">{p.note}</span>
@@ -105,7 +105,7 @@ function JobsSheet({ save, update, onClose }: { save: RebuildSave; update: Updat
           );
         })}
       </div>
-      <div className="mt-4 mb-1 text-[11px] font-semibold uppercase text-muted-foreground">Or pick jobs one by one</div>
+      <div className="mt-4 mb-1 text-[11px] font-semibold text-muted-foreground">Or pick jobs one by one</div>
       <div className="space-y-2">
         {ASSIST_JOBS.map((j) => (
           <Toggle

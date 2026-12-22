@@ -29,7 +29,7 @@ export function TeamPreview({ save, team, saving, onClose, onStart }: { save: Re
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
       {/* Fits one phone screen: two columns of players, and the button never scrolls away. */}
-      <div className="flex max-h-[94dvh] w-full flex-col rounded-t-2xl border-t border-border bg-background px-3 pb-[calc(0.75rem+var(--safe-bottom,0px))] pt-3 desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex max-h-[94dvh] w-full flex-col border-t border-border bg-background px-3 pb-[calc(0.75rem+var(--safe-bottom,0px))] pt-3 desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3">
           <TeamMark team={t} size={40} />
           <div className="min-w-0 flex-1">
@@ -63,7 +63,7 @@ export function TeamPreview({ save, team, saving, onClose, onStart }: { save: Re
             </Panel>
           )}
         </div>
-        <button type="button" disabled={saving} onClick={onStart} className="mt-3 h-12 w-full shrink-0 rounded-xl bg-primary font-semibold text-primary-foreground disabled:opacity-60">
+        <button type="button" disabled={saving} onClick={onStart} className="mt-3 h-12 w-full shrink-0 bg-primary font-semibold text-primary-foreground disabled:opacity-60">
           {saving ? "Setting up…" : `Take the ${t.nick} job`}
         </button>
       </div>

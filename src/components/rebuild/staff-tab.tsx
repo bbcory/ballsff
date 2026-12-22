@@ -49,7 +49,7 @@ export function StaffView({ save, update, openPlayer }: { save: RebuildSave; upd
 
   return (
     <div className="space-y-3">
-      {!open && <p className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted-foreground">Coaching, scheme and playbook changes open in the offseason (and before Week 1).</p>}
+      {!open && <p className="bg-surface-2 px-3 py-2 text-xs text-muted-foreground">Coaching, scheme and playbook changes open in the offseason (and before Week 1).</p>}
       <Panel title="Coaching staff">
         <div className="space-y-2">
           {(["HC", "OC", "DC"] as const).map((role) => {
@@ -99,17 +99,17 @@ export function StaffView({ save, update, openPlayer }: { save: RebuildSave; upd
 function CoachCard({ save, role, c, note, onFire, onHire, onHcCalls }: { save: RebuildSave; role: CoachRole; c: Coach | undefined; note?: string | undefined; onFire?: (() => void) | undefined; onHire?: (() => void) | undefined; onHcCalls?: (() => void) | undefined }) {
   if (!c)
     return (
-      <div className="rounded-xl border border-dashed border-border p-3">
-        <div className="text-xs font-semibold uppercase text-muted-foreground">{ROLE_LABEL[role]}</div>
+      <div className="border border-dashed border-border p-3">
+        <div className="text-xs font-semibold text-muted-foreground">{ROLE_LABEL[role]}</div>
         <div className="mt-1 text-sm">Open job</div>
         <div className="mt-2 flex gap-2">
           {onHire && (
-            <button type="button" onClick={onHire} className="h-9 flex-1 rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
+            <button type="button" onClick={onHire} className="h-9 flex-1 bg-foreground text-sm font-semibold text-background">
               Hire
             </button>
           )}
           {onHcCalls && (
-            <button type="button" onClick={onHcCalls} className="h-9 flex-1 rounded-lg border border-border bg-surface-2 text-sm font-semibold">
+            <button type="button" onClick={onHcCalls} className="h-9 flex-1 border border-border bg-surface-2 text-sm font-semibold">
               Head coach calls it
             </button>
           )}
@@ -119,11 +119,11 @@ function CoachCard({ save, role, c, note, onFire, onHire, onHcCalls }: { save: R
     );
   const years = save.season - c.y + (save.off && save.week > 0 ? 1 : 0);
   return (
-    <div className="rounded-xl bg-surface-2 p-3">
+    <div className="bg-surface-2 p-3">
       <div className="flex items-start gap-3">
         <Ovr v={c.ovr} />
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-semibold uppercase text-muted-foreground">{ROLE_LABEL[role]}</div>
+          <div className="text-[11px] font-semibold text-muted-foreground">{ROLE_LABEL[role]}</div>
           <div className="truncate font-semibold">{c.n}</div>
           <div className="text-xs text-muted-foreground">
             Age {c.age} · {years <= 0 ? "First season" : `Year ${years + 1}`}
@@ -131,7 +131,7 @@ function CoachCard({ save, role, c, note, onFire, onHire, onHcCalls }: { save: R
           </div>
         </div>
         {onFire && (
-          <button type="button" onClick={onFire} className="rounded-lg border border-border px-2.5 py-1 text-xs font-semibold text-destructive">
+          <button type="button" onClick={onFire} className="border border-border px-2.5 py-1 text-xs font-semibold text-destructive">
             Fire
           </button>
         )}
@@ -139,12 +139,12 @@ function CoachCard({ save, role, c, note, onFire, onHire, onHcCalls }: { save: R
       {note && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
       <div className="mt-2 flex flex-wrap gap-1.5">
         {c.str.map((k) => (
-          <span key={k} title={STRENGTH_NOTE[k]} className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-primary">
+          <span key={k} title={STRENGTH_NOTE[k]} className="border border-primary/60 px-1.5 py-px text-[11px] font-semibold text-primary">
             {STRENGTH_LABEL[k]}
           </span>
         ))}
         {role === "HC" && (
-          <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+          <span className="border border-border px-1.5 py-px text-[11px] font-semibold text-muted-foreground">
             {c.aggr >= 0.35 ? "Aggressive on 4th down" : c.aggr <= -0.35 ? "Cautious on 4th down" : "Normal on 4th down"}
           </span>
         )}
@@ -205,7 +205,7 @@ function SchemePanel({ save, side, onChange, openPlayer }: { save: RebuildSave; 
       {poor.length > 0 && (
         <div className="mt-2 space-y-1">
           {poor.map(({ p }) => (
-            <button key={p.id} type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-2 rounded-lg bg-surface-2 px-2 py-1.5 text-left text-sm">
+            <button key={p.id} type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-2 bg-surface-2 px-2 py-1.5 text-left text-sm">
               <Ovr v={p.ovr} size="sm" />
               <span className="min-w-0 flex-1 truncate">
                 {p.n} <span className="text-muted-foreground">· {p.p} · {p.arch}</span>
@@ -221,9 +221,9 @@ function SchemePanel({ save, side, onChange, openPlayer }: { save: RebuildSave; 
 
 function Count({ label, v, bad }: { label: string; v: number; bad?: boolean }) {
   return (
-    <div className="rounded-xl bg-surface-2 p-2">
+    <div className="bg-surface-2 p-2">
       <div className={`font-display text-xl tabular-nums ${bad ? "text-destructive" : ""}`}>{v}</div>
-      <div className="text-[10px] font-semibold uppercase text-muted-foreground">{label}</div>
+      <div className="text-[10px] font-semibold text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -264,7 +264,7 @@ function PlaybookPanel({ save, side, update, editable }: { save: RebuildSave; si
         Grades 1–99 (75 is average). Built from your team's real {save.season} play at the start; it grows +2 a year in {focus.map((i) => labels[i]).join(", ").toLowerCase()} while the same coordinator stays. A new coordinator brings his own book, 5 points behind.
       </p>
       {draft && (
-        <div className="mb-2 flex items-center justify-between rounded-xl bg-primary/10 px-3 py-2 text-sm">
+        <div className="mb-2 flex items-center justify-between bg-primary/10 px-3 py-2 text-sm">
           <span>
             Points to spend: <span className="font-display text-lg tabular-nums">{budget}</span>
           </span>
@@ -281,10 +281,10 @@ function PlaybookPanel({ save, side, update, editable }: { save: RebuildSave; si
               <GradeBar className="flex-1" label={label} v={v} note={`${rankOf(i, v)}${ord(rankOf(i, v))} in NFL${focus.includes(i) ? " · grows" : ""}`} />
               {draft && (
                 <div className="flex gap-1">
-                  <button type="button" aria-label={`Lower ${label}`} onClick={() => nudge(i, -1)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-2">
+                  <button type="button" aria-label={`Lower ${label}`} onClick={() => nudge(i, -1)} className="flex h-8 w-8 items-center justify-center bg-surface-2">
                     <Minus className="h-4 w-4" />
                   </button>
-                  <button type="button" aria-label={`Raise ${label}`} onClick={() => nudge(i, 1)} disabled={budget <= 0} className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-2 disabled:opacity-40">
+                  <button type="button" aria-label={`Raise ${label}`} onClick={() => nudge(i, 1)} disabled={budget <= 0} className="flex h-8 w-8 items-center justify-center bg-surface-2 disabled:opacity-40">
                     <Plus className="h-4 w-4" />
                   </button>
                 </div>
@@ -295,7 +295,7 @@ function PlaybookPanel({ save, side, update, editable }: { save: RebuildSave; si
       </div>
       {draft && (
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => setDraft(null)} className="h-10 rounded-xl border border-border bg-surface-2 text-sm font-semibold">
+          <button type="button" onClick={() => setDraft(null)} className="h-10 border border-border bg-surface-2 text-sm font-semibold">
             Cancel
           </button>
           <button
@@ -310,7 +310,7 @@ function PlaybookPanel({ save, side, update, editable }: { save: RebuildSave; si
                 }
               })
             }
-            className="h-10 rounded-xl bg-primary text-sm font-semibold text-primary-foreground"
+            className="h-10 bg-foreground text-sm font-semibold text-background"
           >
             Save playbook
           </button>
@@ -335,7 +335,7 @@ function HireSheet({ save, role, update, onClose }: { save: RebuildSave; role: C
         {pool.map((c) => {
           const ok = willJoin(save, c, role);
           return (
-            <div key={c.id} className="rounded-xl bg-surface-2 p-3">
+            <div key={c.id} className="bg-surface-2 p-3">
               <div className="flex items-center gap-3">
                 <Ovr v={c.ovr} />
                 <div className="min-w-0 flex-1">
@@ -359,14 +359,14 @@ function HireSheet({ save, role, update, onClose }: { save: RebuildSave; role: C
                       }
                     })
                   }
-                  className="h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-40"
+                  className="h-9 bg-foreground px-3 text-sm font-semibold text-background disabled:opacity-40"
                 >
                   Hire
                 </button>
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {c.str.map((k) => (
-                  <span key={k} className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                  <span key={k} className="border border-primary/60 px-1.5 py-px text-[11px] font-semibold text-primary">
                     {STRENGTH_LABEL[k]}
                   </span>
                 ))}
@@ -408,7 +408,7 @@ function SchemeSheet({ save, side, update, onClose }: { save: RebuildSave; side:
                   }
                 })
               }
-              className={`flex w-full items-start gap-3 rounded-xl p-3 text-left ${r.scheme === cur ? "border border-primary bg-primary/10" : "bg-surface-2"}`}
+              className={`flex w-full items-start gap-3 p-3 text-left ${r.scheme === cur ? "rb-edge bg-surface" : "bg-surface-2"}`}
             >
               <span className={`font-display text-lg tabular-nums ${r.fit < 0 ? "text-destructive" : ""}`}>
                 {r.fit >= 0 ? "+" : ""}

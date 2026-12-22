@@ -42,7 +42,7 @@ export function FieldBar({ home, away, yl, off, togo, className = "" }: { home: 
   const first = togo != null ? (off === 0 ? Math.min(100, yl + togo) : Math.max(0, 100 - yl - togo)) : null;
   const pct = (v: number) => `${8.33 + v * 0.8333}%`;
   return (
-    <div className={`relative h-12 overflow-hidden rounded-xl border border-border bg-success/25 ${className}`}>
+    <div className={`relative h-12 overflow-hidden border border-border bg-success/25 ${className}`}>
       <div className="absolute inset-y-0 left-0 w-[8.33%]" style={{ background: home?.c ?? "#333333" }} />
       <div className="absolute inset-y-0 right-0 w-[8.33%]" style={{ background: away?.c ?? "#333333" }} />
       {[10, 20, 30, 40, 50, 60, 70, 80, 90].map((v) => (
@@ -68,7 +68,7 @@ export function WinChart({ wp, upto, mySide, className = "" }: { wp: number[]; u
         <span className="font-semibold">Your chance to win</span>
         <span className="font-display text-base tabular-nums">{Math.round(mine * 100)}%</span>
       </div>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-16 w-full rounded-lg bg-surface-2">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-16 w-full bg-surface-2">
         <line x1="0" y1="50" x2="100" y2="50" className="stroke-border" strokeWidth="0.6" vectorEffect="non-scaling-stroke" />
         <polyline points={pts} fill="none" className="stroke-primary" strokeWidth="2" vectorEffect="non-scaling-stroke" />
       </svg>
@@ -80,7 +80,7 @@ function Scoreboard({ save, g, score, q, t, sub }: { save: RebuildSave; g: Sched
   const home = save.teams[g.h];
   const away = save.teams[g.a];
   return (
-    <div className="rounded-2xl border border-border bg-surface p-3">
+    <div className="border border-border bg-surface p-3">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         <div className="flex items-center gap-2">
           <TeamMark team={away} size={36} />
@@ -105,7 +105,7 @@ function PlayList({ save, g, plays }: { save: RebuildSave; g: ScheduledGame; pla
       {plays.map((p, i) => {
         const t = save.teams[p.o === 0 ? g.h : g.a];
         return (
-          <div key={i} className={`flex items-start gap-2 rounded-lg px-2 py-1.5 text-sm ${p.td || p.k === "fg" ? "bg-primary/10 font-semibold" : p.k === "int" || p.k === "fum" ? "bg-destructive/10" : "bg-surface-2"}`}>
+          <div key={i} className={`flex items-start gap-2 px-2 py-1.5 text-sm ${p.td || p.k === "fg" ? "bg-primary/10 font-semibold" : p.k === "int" || p.k === "fum" ? "bg-destructive/10" : "bg-surface-2"}`}>
             <span className="mt-0.5 w-9 shrink-0 text-[11px] font-semibold" style={{ color: t?.c }}>
               {t?.ab}
             </span>
@@ -196,17 +196,17 @@ export function CallGame({ save, update, mode, onClose, openBox }: { save: Rebui
       {last && <div className="mt-1 text-center text-xs text-muted-foreground">{last.txt}</div>}
 
       {done ? (
-        <div className="mt-3 rounded-2xl border border-primary/40 bg-primary/5 p-4 text-center">
+        <div className="mt-3 rb-edge bg-surface p-4 text-center">
           <div className="font-display text-2xl">{myScore > theirs ? "You win" : myScore < theirs ? "You lose" : "A tie"}</div>
           <div className="mt-1 text-sm text-muted-foreground">
             Final {myScore}-{theirs}
           </div>
           <CallReport save={save} plays={plays} side={mySide} />
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => openBox(g.id)} className="h-11 rounded-xl border border-border bg-surface-2 text-sm font-semibold">
+            <button type="button" onClick={() => openBox(g.id)} className="h-11 border border-border bg-surface-2 text-sm font-semibold">
               Box score
             </button>
-            <button type="button" onClick={onClose} className="h-11 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+            <button type="button" onClick={onClose} className="h-11 bg-primary text-sm font-semibold text-primary-foreground">
               Done
             </button>
           </div>
@@ -221,7 +221,7 @@ export function CallGame({ save, update, mode, onClose, openBox }: { save: Rebui
 
       <WinChart className="mt-3" wp={wp} upto={wp.length - 1} mySide={mySide} />
       <div className="mt-3">
-        <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Latest plays</div>
+        <div className="mb-1 text-xs font-semibold text-muted-foreground">Latest plays</div>
         <PlayList save={save} g={g} plays={recent} />
       </div>
     </Overlay>
@@ -260,7 +260,7 @@ function OffensePanel({ q, save, lineup, plays, onAnswer }: { q: Question; save:
   return (
     <div className="space-y-2">
       {look && (
-        <div className="rounded-xl bg-surface-2 px-3 py-2 text-sm">
+        <div className="bg-surface-2 px-3 py-2 text-sm">
           <span className="text-muted-foreground">They're showing </span>
           <span className="font-semibold">
             {COV_LABEL[look.cov]} · {PRES_LABEL[look.pres]}
@@ -272,8 +272,8 @@ function OffensePanel({ q, save, lineup, plays, onAnswer }: { q: Question; save:
           </div>
         </div>
       )}
-      <button type="button" onClick={() => call(tip.play, tip.f)} className="flex w-full items-center gap-3 rounded-xl border border-primary/50 bg-primary/10 p-3 text-left">
-        <span className="rounded-lg bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground">OC</span>
+      <button type="button" onClick={() => call(tip.play, tip.f)} className="flex w-full items-center gap-3 border border-primary/50 bg-primary/10 p-3 text-left">
+        <span className="bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground">OC</span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">
             {FORMATIONS.find((x) => x.f === tip.f)?.name} · {tip.play.name}
@@ -283,7 +283,7 @@ function OffensePanel({ q, save, lineup, plays, onAnswer }: { q: Question; save:
       </button>
       <div className="-mx-1 flex gap-1 overflow-x-auto px-1">
         {FORMATIONS.map((x) => (
-          <button key={x.f} type="button" onClick={() => setF(x.f)} className={`h-8 shrink-0 rounded-full px-3 text-xs font-semibold ${f === x.f ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
+          <button key={x.f} type="button" onClick={() => setF(x.f)} className={`h-8 shrink-0 border border-border px-3 text-xs font-semibold ${f === x.f ? "bg-foreground text-background" : "bg-surface-2 text-muted-foreground"}`}>
             {x.name}
           </button>
         ))}
@@ -294,10 +294,10 @@ function OffensePanel({ q, save, lineup, plays, onAnswer }: { q: Question; save:
           const target = to && !isRun(play.c) ? recs.find((p) => p.id === to) : targetFor(play, lineup, plan);
           const grade = staff?.book.off[AREA_OF[play.c]];
           return (
-            <button key={play.id} type="button" onClick={() => call(play, f)} className="rounded-xl bg-surface-2 p-2.5 text-left active:bg-primary/20">
+            <button key={play.id} type="button" onClick={() => call(play, f)} className="bg-surface-2 p-2.5 text-left active:bg-primary/20">
               <span className="flex items-center justify-between gap-1">
                 <span className="text-sm font-semibold">{play.name}</span>
-                {grade != null && <span className={`rounded-md px-1.5 text-[11px] font-semibold tabular-nums ${grade >= 82 ? "bg-primary/20 text-primary" : grade < 68 ? "bg-destructive/15 text-destructive" : "bg-surface text-muted-foreground"}`}>{grade}</span>}
+                {grade != null && <span className={`px-1.5 text-[11px] font-semibold tabular-nums ${grade >= 82 ? "bg-primary/20 text-primary" : grade < 68 ? "bg-destructive/15 text-destructive" : "bg-surface text-muted-foreground"}`}>{grade}</span>}
               </span>
               <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">{play.note}</span>
               <span className="mt-1 flex items-center justify-between text-[11px]">
@@ -312,7 +312,7 @@ function OffensePanel({ q, save, lineup, plays, onAnswer }: { q: Question; save:
         })}
       </div>
       <div>
-        <div className="mb-1 px-1 text-[11px] font-semibold uppercase text-muted-foreground">Throw to</div>
+        <div className="mb-1 px-1 text-[11px] font-semibold text-muted-foreground">Throw to</div>
         <div className="-mx-1 flex gap-1 overflow-x-auto px-1">
           <Chip on={!to} onClick={() => setTo(null)} label="Play's read" />
           {recs.map((p) => (
@@ -321,8 +321,8 @@ function OffensePanel({ q, save, lineup, plays, onAnswer }: { q: Question; save:
         </div>
       </div>
       {late(q) && (
-        <div className="rounded-xl border border-border p-2">
-          <div className="mb-1 text-[11px] font-semibold uppercase text-muted-foreground">Clock</div>
+        <div className="border border-border p-2">
+          <div className="mb-1 text-[11px] font-semibold text-muted-foreground">Clock</div>
           <div className="flex flex-wrap gap-1">
             <Chip on={!tempo} onClick={() => setTempo(undefined)} label="Normal" />
             <Chip on={tempo === "h"} onClick={() => setTempo("h")} label="Hurry up" />
@@ -330,16 +330,16 @@ function OffensePanel({ q, save, lineup, plays, onAnswer }: { q: Question; save:
             {(q.to ?? 0) > 0 && <Chip on={timeout} onClick={() => setTimeoutAfter((v) => !v)} label={`Timeout after (${q.to})`} />}
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2">
-            <button type="button" disabled={q.down >= 4} onClick={() => onAnswer(encodeOff({ c: "quick", spike: true }))} className="h-9 rounded-lg bg-surface-2 text-xs font-semibold disabled:opacity-40">
+            <button type="button" disabled={q.down >= 4} onClick={() => onAnswer(encodeOff({ c: "quick", spike: true }))} className="h-9 bg-surface-2 text-xs font-semibold disabled:opacity-40">
               Spike it (stops the clock)
             </button>
-            <button type="button" disabled={q.down >= 4 || lead <= 0} onClick={() => onAnswer(encodeOff({ c: "inside", kneel: true }))} className="h-9 rounded-lg bg-surface-2 text-xs font-semibold disabled:opacity-40">
+            <button type="button" disabled={q.down >= 4 || lead <= 0} onClick={() => onAnswer(encodeOff({ c: "inside", kneel: true }))} className="h-9 bg-surface-2 text-xs font-semibold disabled:opacity-40">
               Kneel
             </button>
           </div>
         </div>
       )}
-      <button type="button" onClick={() => onAnswer(null)} className="h-10 w-full rounded-xl border border-border text-sm font-semibold">
+      <button type="button" onClick={() => onAnswer(null)} className="h-10 w-full border border-border text-sm font-semibold">
         Coordinator's pick
       </button>
     </div>
@@ -360,13 +360,13 @@ function DefensePanel({ q, save, lineup, plays, names, onAnswer }: { q: Question
   const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? lineup.WR[0]?.id;
   return (
     <div className="space-y-2">
-      <div className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
+      <div className="bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
         {tend.n >= 4
           ? `Today they've run ${Math.round((tend.runEarly ?? 0.5) * 100)}% on early downs${tend.passThird != null ? ` and thrown ${Math.round(tend.passThird * 100)}% on 3rd down` : ""}.`
           : "Not enough plays yet to read their tendencies."}
       </div>
-      <button type="button" onClick={() => onAnswer(encodeDef({ cov: tip.cov, pres: tip.pres }))} className="flex w-full items-center gap-3 rounded-xl border border-primary/50 bg-primary/10 p-3 text-left">
-        <span className="rounded-lg bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground">DC</span>
+      <button type="button" onClick={() => onAnswer(encodeDef({ cov: tip.cov, pres: tip.pres }))} className="flex w-full items-center gap-3 border border-primary/50 bg-primary/10 p-3 text-left">
+        <span className="bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground">DC</span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">
             {COV_LABEL[tip.cov]} · {PRES_LABEL[tip.pres]}
@@ -375,7 +375,7 @@ function DefensePanel({ q, save, lineup, plays, names, onAnswer }: { q: Question
         </span>
       </button>
       <div>
-        <div className="mb-1 px-1 text-[11px] font-semibold uppercase text-muted-foreground">Coverage</div>
+        <div className="mb-1 px-1 text-[11px] font-semibold text-muted-foreground">Coverage</div>
         <div className="grid grid-cols-3 gap-1">
           {(["man", "zone", "deep"] as const).map((c) => (
             <Chip key={c} on={cov === c} onClick={() => setCov(c)} label={COV_LABEL[c]} wide />
@@ -383,7 +383,7 @@ function DefensePanel({ q, save, lineup, plays, names, onAnswer }: { q: Question
         </div>
       </div>
       <div>
-        <div className="mb-1 px-1 text-[11px] font-semibold uppercase text-muted-foreground">Pressure</div>
+        <div className="mb-1 px-1 text-[11px] font-semibold text-muted-foreground">Pressure</div>
         <div className="grid grid-cols-4 gap-1">
           {(["four", "blitz", "spy", "box"] as const).map((x) => (
             <Chip key={x} on={pres === x} onClick={() => setPres(x)} label={x === "four" ? "4-man" : x === "box" ? "Box" : PRES_LABEL[x]} wide />
@@ -395,10 +395,10 @@ function DefensePanel({ q, save, lineup, plays, names, onAnswer }: { q: Question
       </p>
       {top && <Chip on={dbl} onClick={() => setDbl((v) => !v)} label={`Double-team ${names(top)}`} wide />}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => onAnswer(null)} className="h-11 rounded-xl border border-border text-sm font-semibold">
+        <button type="button" onClick={() => onAnswer(null)} className="h-11 border border-border text-sm font-semibold">
           Coordinator's pick
         </button>
-        <button type="button" onClick={() => onAnswer(encodeDef({ cov, pres, dbl: dbl ? top : undefined }))} className="h-11 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+        <button type="button" onClick={() => onAnswer(encodeDef({ cov, pres, dbl: dbl ? top : undefined }))} className="h-11 bg-primary text-sm font-semibold text-primary-foreground">
           Call it
         </button>
       </div>
@@ -426,7 +426,7 @@ function FourthPanel({ q, save, side, lineup, onAnswer }: { q: Question; save: R
   const range = 54 + ((k?.a.kpw ?? 80) - 80) * 0.3;
   return (
     <div className="space-y-2">
-      <div className="rounded-xl bg-surface-2 px-3 py-2 text-sm">
+      <div className="bg-surface-2 px-3 py-2 text-sm">
         <span className="font-semibold">4th & {q.togo}</span> on the {spot(q.yl)}.{" "}
         <span className="text-muted-foreground">
           A field goal would be {fg} yards{fg > range ? " (out of his range)" : fg > range - 6 ? " (long for him)" : ""}.
@@ -434,12 +434,12 @@ function FourthPanel({ q, save, side, lineup, onAnswer }: { q: Question; save: R
       </div>
       <div className="grid grid-cols-3 gap-2">
         {(["go", "fg", "punt"] as const).map((x) => (
-          <button key={x} type="button" onClick={() => onAnswer(x)} className="h-12 rounded-xl bg-surface-2 text-sm font-semibold active:bg-primary active:text-primary-foreground">
+          <button key={x} type="button" onClick={() => onAnswer(x)} className="h-12 bg-surface-2 text-sm font-semibold active:bg-primary active:text-primary-foreground">
             {FOURTH_LABEL[x]}
           </button>
         ))}
       </div>
-      <button type="button" onClick={() => onAnswer(null)} className="h-10 w-full rounded-xl border border-border text-sm font-semibold">
+      <button type="button" onClick={() => onAnswer(null)} className="h-10 w-full border border-border text-sm font-semibold">
         Coach's call
       </button>
     </div>
@@ -458,7 +458,7 @@ function CallReport({ save, plays, side }: { save: RebuildSave; plays: PlayLog[]
   const grade = pct >= 0.6 ? "A" : pct >= 0.52 ? "B+" : pct >= 0.45 ? "B" : pct >= 0.38 ? "C+" : pct >= 0.3 ? "C" : "D";
   const best = [...mine].sort((a, b) => b.y - a.y)[0];
   return (
-    <div className="mt-3 rounded-xl bg-surface-2 p-3 text-left text-sm">
+    <div className="mt-3 bg-surface-2 p-3 text-left text-sm">
       <div className="flex items-center justify-between">
         <span className="font-semibold">Your play calling</span>
         <span className="font-display text-2xl">{grade}</span>
@@ -473,7 +473,7 @@ function CallReport({ save, plays, side }: { save: RebuildSave; plays: PlayLog[]
 
 function Chip({ on, onClick, label, wide }: { on: boolean; onClick: () => void; label: string; wide?: boolean }) {
   return (
-    <button type="button" onClick={onClick} className={`h-8 ${wide ? "w-full" : "shrink-0"} truncate rounded-full px-3 text-xs font-semibold ${on ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
+    <button type="button" onClick={onClick} className={`h-8 ${wide ? "w-full" : "shrink-0"} truncate border border-border px-3 text-xs font-semibold ${on ? "bg-foreground text-background" : "bg-surface-2 text-muted-foreground"}`}>
       {label}
     </button>
   );
@@ -537,17 +537,17 @@ export function WatchGame({ save, id, onClose }: { save: RebuildSave; id: string
       <div className="mt-1 text-center text-xs text-muted-foreground">{p.txt}</div>
       <WinChart className="mt-2" wp={wp} upto={i} mySide={mySide} />
       <div className="mt-2 flex items-center gap-2">
-        <button type="button" onClick={() => setPlaying((x) => !x)} aria-label={playing ? "Pause" : "Play"} className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+        <button type="button" onClick={() => setPlaying((x) => !x)} aria-label={playing ? "Pause" : "Play"} className="flex h-10 w-10 items-center justify-center bg-foreground text-background">
           {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
         </button>
-        <div className="flex flex-1 gap-1 rounded-xl border border-border bg-surface p-1">
+        <div className="flex flex-1 gap-1 border border-border bg-surface p-1">
           {SPEEDS.map((s) => (
-            <button key={s.k} type="button" onClick={() => setSpeed(s.k)} className={`h-8 flex-1 rounded-lg text-sm font-semibold ${speed === s.k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+            <button key={s.k} type="button" onClick={() => setSpeed(s.k)} className={`h-8 flex-1 text-sm font-semibold ${speed === s.k ? "bg-foreground text-background" : "text-muted-foreground"}`}>
               {s.label}
             </button>
           ))}
         </div>
-        <button type="button" onClick={() => setI(plays.length - 1)} aria-label="Skip to the end" className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface-2">
+        <button type="button" onClick={() => setI(plays.length - 1)} aria-label="Skip to the end" className="flex h-10 w-10 items-center justify-center border border-border bg-surface-2">
           <FastForward className="h-4 w-4" />
         </button>
       </div>
@@ -571,7 +571,7 @@ export function WatchGame({ save, id, onClose }: { save: RebuildSave; id: string
               .map((d, k) => {
                 const t = save.teams[d.o === 0 ? g.h : g.a];
                 return (
-                  <button key={k} type="button" onClick={() => setI(Math.min(plays.length - 1, d.to))} className="flex w-full items-center gap-2 rounded-lg bg-surface-2 px-2 py-1.5 text-left text-sm">
+                  <button key={k} type="button" onClick={() => setI(Math.min(plays.length - 1, d.to))} className="flex w-full items-center gap-2 bg-surface-2 px-2 py-1.5 text-left text-sm">
                     <TeamMark team={t} size={22} />
                     <span className="w-8 text-xs text-muted-foreground">{qText(d.q)}</span>
                     <span className="flex-1 truncate">

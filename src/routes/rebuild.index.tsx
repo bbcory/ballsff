@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { CalendarClock, ChevronRight, Lock, Plus, Sparkles, Trash2 } from "lucide-react";
+import { CalendarClock, ChevronRight, Plus, Sparkles, Trash2 } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
 import { askConfirm } from "@/components/confirm-host";
-import { Ovr, Panel, RebuildShell, TeamMark, recordText } from "@/components/rebuild/kit";
+import { Chips, Ovr, Panel, readableOn, RebuildShell, TeamMark, recordText } from "@/components/rebuild/kit";
 import { StartScreen } from "@/components/rebuild/start-screen";
 import { useAuth } from "@/lib/auth";
 import { Difficulty, TeamPreview } from "@/components/rebuild/team-preview";
@@ -48,7 +48,7 @@ function RebuildHome() {
         <div className="space-y-2">
           {Array.from({ length: SAVE_SLOTS }, (_, slot) => {
             const m = saves?.[slot] ?? null;
-            if (saves == null) return <div key={slot} className="h-16 animate-pulse rounded-2xl bg-surface" />;
+            if (saves == null) return <div key={slot} className="h-16 animate-pulse bg-surface" />;
             return m ? <SaveCard key={slot} meta={m} onDeleted={reload} /> : <EmptySlot key={slot} slot={slot} onNew={() => setStep({ kind: "start", slot })} />;
           })}
         </div>
@@ -59,6 +59,10 @@ function RebuildHome() {
   );
 }
 
+/** When a save was left: "2027 offseason", "2026 · Week 12", "2026 season over". */
+const whenOf = (m: SaveMeta) => (m.week <= 0 ? `${m.season} offseason` : m.week >= SEASON_OVER ? `${m.season} season over` : `${m.season} · ${weekLabel(m.week)}`);
+
+/** A franchise on the shelf: the team's color and letters, where you left it, and the record. */
 function SaveCard({ meta, onDeleted }: { meta: SaveMeta; onDeleted: () => void }) {
   const navigate = useNavigate();
   const remove = async () => {
@@ -68,19 +72,19 @@ function SaveCard({ meta, onDeleted }: { meta: SaveMeta; onDeleted: () => void }
     onDeleted();
   };
   return (
-    <div className="flex items-stretch overflow-hidden rounded-2xl border border-border bg-surface">
-      <span className="w-1.5 shrink-0" style={{ background: meta.color }} />
-      <button type="button" onClick={() => void navigate({ to: "/rebuild/$slot", params: { slot: String(meta.slot) }, search: { tab: "hub" } })} className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left active:bg-surface-2">
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-display text-lg leading-tight">{meta.teamName}</div>
-          <div className="text-xs text-muted-foreground">
-            {meta.season} · {weekLabel(meta.week)} · {meta.record}
-          </div>
-        </div>
-        <span className="text-sm font-semibold text-primary">Continue</span>
-        <ChevronRight className="h-4 w-4 text-primary" />
+    <div className="rb-board flex items-stretch overflow-hidden">
+      <button type="button" onClick={() => void navigate({ to: "/rebuild/$slot", params: { slot: String(meta.slot) }, search: { tab: "hub" } })} className="flex min-w-0 flex-1 items-stretch text-left active:opacity-80">
+        <span className="flex w-[5.2rem] shrink-0 items-end px-2.5 pb-2 pt-4 font-display text-[2.4rem] leading-none" style={{ background: meta.color, color: readableOn(meta.color), clipPath: "polygon(0 0, 100% 0, 82% 100%, 0 100%)" }}>
+          {meta.teamAb}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col justify-center py-2.5 pl-1 pr-2">
+          <span className="truncate font-display text-xl leading-none">{meta.teamName}</span>
+          <span className="mt-1 truncate text-xs text-muted-foreground">{whenOf(meta)}</span>
+          <span className="mt-1.5 text-xs font-semibold text-primary">Continue</span>
+        </span>
+        <span className="rb-num flex shrink-0 items-center pr-2 text-[2rem]">{meta.record}</span>
       </button>
-      <button type="button" aria-label="Delete save" onClick={() => void remove()} className="px-3 text-muted-foreground active:text-destructive">
+      <button type="button" aria-label={`Delete the ${meta.teamName} save`} onClick={() => void remove()} className="flex w-10 shrink-0 items-center justify-center border-l border-border/70 text-muted-foreground active:text-destructive">
         <Trash2 className="h-4 w-4" />
       </button>
     </div>
@@ -89,14 +93,12 @@ function SaveCard({ meta, onDeleted }: { meta: SaveMeta; onDeleted: () => void }
 
 function EmptySlot({ slot, onNew }: { slot: number; onNew: () => void }) {
   return (
-    <button type="button" onClick={onNew} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-border p-4 text-left active:bg-surface">
-      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-2">
-        <Plus className="h-5 w-5" />
+    <button type="button" onClick={onNew} className="flex min-h-14 w-full items-center gap-3 border border-dashed border-border px-3 text-left active:bg-surface">
+      <Plus className="h-5 w-5 shrink-0 text-primary" aria-hidden />
+      <span>
+        <span className="block text-sm font-semibold">Start a new franchise</span>
+        <span className="block text-xs text-muted-foreground">Save slot {slot + 1} is empty</span>
       </span>
-      <div>
-        <div className="font-semibold">New rebuild</div>
-        <div className="text-xs text-muted-foreground">Save slot {slot + 1}</div>
-      </div>
     </button>
   );
 }
@@ -104,31 +106,39 @@ function EmptySlot({ slot, onNew }: { slot: number; onNew: () => void }) {
 function StartChoice({ onBack, onPick }: { onBack: () => void; onPick: (at: "today" | "offseason") => void }) {
   const [pack, setPack] = useState<RebuildPack | null>(null);
   useEffect(() => void loadPack().then(setPack).catch(() => undefined), []);
+  const row = "flex w-full items-start gap-3 border-t border-border/70 py-4 text-left active:bg-surface-2/60";
   return (
-    <RebuildShell title="New rebuild" back={false}>
-      <button type="button" onClick={onBack} className="mb-3 text-sm text-muted-foreground">
+    <RebuildShell title="New franchise" back={false}>
+      <button type="button" onClick={onBack} className="mb-3 flex min-h-9 items-center text-sm text-muted-foreground">
         ‹ Saves
       </button>
-      <div className="font-display text-xl">Where does your save start?</div>
-      <div className="mt-3 space-y-2">
-        <button type="button" onClick={() => onPick("today")} className="flex w-full items-center gap-3 rounded-2xl border border-primary/50 bg-surface p-4 text-left active:bg-surface-2">
-          <CalendarClock className="h-6 w-6 shrink-0 text-primary" />
-          <div className="flex-1">
-            <div className="font-semibold">Today{pack ? ` · ${pack.season} ${weekLabel(pack.week)}` : ""}</div>
-            <div className="text-sm text-muted-foreground">Real rosters, real standings and every real result so far. Sim the rest of the season from here.</div>
-          </div>
-          <ChevronRight className="h-4 w-4 text-primary" />
+      <div className="text-xs font-semibold text-muted-foreground">Step 1 of 2</div>
+      <h1 className="mt-1 font-display text-3xl leading-none">Where does it start?</h1>
+      <div className="mt-4 border-b border-border/70">
+        <button type="button" onClick={() => onPick("today")} className={row}>
+          <CalendarClock className="mt-0.5 h-6 w-6 shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-xl leading-none">Today{pack ? ` · ${pack.season} ${weekLabel(pack.week)}` : ""}</span>
+            <span className="mt-1.5 block text-sm text-muted-foreground">Real rosters, real standings and every real result so far. You take over mid-season and play the rest.</span>
+          </span>
+          <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         </button>
-        <button type="button" onClick={() => onPick("offseason")} className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-4 text-left active:bg-surface-2">
-          <Sparkles className="h-6 w-6 shrink-0 text-primary" />
-          <div className="flex-1">
-            <div className="font-semibold">Start of the {pack ? pack.season + 1 : ""} offseason</div>
-            <div className="text-sm text-muted-foreground">The rest of {pack?.season ?? "this"} season is simmed for you, then you start at the offseason: retirements, re-signing, free agency and the real {pack ? pack.season + 1 : ""} draft class.</div>
-          </div>
-          <ChevronRight className="h-4 w-4 text-primary" />
+        <button type="button" onClick={() => onPick("offseason")} className={row}>
+          <Sparkles className="mt-0.5 h-6 w-6 shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-xl leading-none">The {pack ? pack.season + 1 : ""} offseason</span>
+            <span className="mt-1.5 block text-sm text-muted-foreground">
+              The rest of the {pack?.season ?? ""} season is simmed for you. You start with the recap, then re-signing, free agency and the real {pack ? pack.season + 1 : ""} draft class.
+            </span>
+          </span>
+          <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         </button>
       </div>
-      {pack && <p className="mt-4 text-xs text-muted-foreground">League data from {pack.built}. {pack.credit}</p>}
+      {pack && (
+        <p className="mt-4 text-xs text-muted-foreground">
+          League data from {pack.built}. {pack.credit}
+        </p>
+      )}
     </RebuildShell>
   );
 }
@@ -179,41 +189,40 @@ function TeamSelect({ slot, at, onBack }: { slot: number; at: "today" | "offseas
 
   return (
     <RebuildShell title="Pick your team" back={false}>
-      <button type="button" onClick={onBack} className="mb-3 text-sm text-muted-foreground">
+      <button type="button" onClick={onBack} className="mb-3 flex min-h-9 items-center text-sm text-muted-foreground">
         ‹ Back
       </button>
-      {err && <div className="rounded-xl border border-destructive/50 p-3 text-sm">{err}</div>}
+      {err && <div className="rb-alert text-sm" data-tone="bad">{err}</div>}
       {!base && !err && <div className="py-16 text-center text-sm text-muted-foreground">Loading the league…</div>}
       {base && (
         <>
-          <div className="mb-3 flex gap-1 overflow-x-auto" data-no-pull>
-            {(
-              [
-                ["ovr", "Best roster"],
-                ["record", "Record"],
-                ["hard", "Hardest rebuild"],
-                ["age", "Youngest"],
-              ] as [Sort, string][]
-            ).map(([k, label]) => (
-              <button key={k} type="button" onClick={() => setSort(k)} className={`h-8 shrink-0 rounded-full border px-3 text-xs font-semibold ${sort === k ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="space-y-1.5">
-            {sorted.map((r) => (
-              <button key={r.i} type="button" onClick={() => setPick(r.i)} className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface p-2.5 text-left active:bg-surface-2">
+          <div className="text-xs font-semibold text-muted-foreground">Step 2 of 2</div>
+          <h1 className="mb-3 mt-1 font-display text-3xl leading-none">Whose job do you take?</h1>
+          <Chips
+            value={sort}
+            onChange={setSort}
+            options={[
+              { v: "ovr", label: "Best roster" },
+              { v: "record", label: "Best record" },
+              { v: "hard", label: "Hardest rebuild" },
+              { v: "age", label: "Youngest" },
+            ]}
+          />
+          <div className="rb-list">
+            {sorted.map((r, i) => (
+              <button key={r.i} type="button" onClick={() => setPick(r.i)} className="flex w-full items-center gap-2.5 py-2.5 text-left active:bg-surface-2/60">
+                <span className="rb-num w-6 shrink-0 text-center text-lg text-muted-foreground">{i + 1}</span>
                 <TeamMark team={r.t} size={36} />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">{r.t.n}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {recordText(r.w, r.l, r.ties)} · Off {r.off} · Def {r.def} · Age {r.age.toFixed(1)}
-                  </div>
-                </div>
-                <div className="flex flex-col items-end gap-1">
-                  <Ovr v={r.ovr} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{r.t.n}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {recordText(r.w, r.l, r.ties)} · offense {r.off} · defense {r.def} · age {r.age.toFixed(1)}
+                  </span>
+                </span>
+                <span className="flex shrink-0 flex-col items-end gap-1">
+                  <Ovr v={r.ovr} />
                   <Difficulty n={r.hard} />
-                </div>
+                </span>
               </button>
             ))}
           </div>
@@ -247,17 +256,17 @@ function RealismCheck() {
       <p className="text-sm text-muted-foreground">Sims full seasons from today's rosters and compares league averages with the real NFL. Every number should sit inside its band.</p>
       <div className="mt-2 flex items-center gap-2">
         {[5, 20].map((n) => (
-          <button key={n} type="button" onClick={() => setSeasons(n)} className={`h-8 rounded-full border px-3 text-xs font-semibold ${seasons === n ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
+          <button key={n} type="button" onClick={() => setSeasons(n)} className={`h-8 border px-3 text-xs font-semibold ${seasons === n ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground"}`}>
             {n} seasons
           </button>
         ))}
-        <button type="button" disabled={running} onClick={run} className="ml-auto h-9 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+        <button type="button" disabled={running} onClick={run} className="ml-auto h-9 bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-60">
           {running ? "Simming…" : "Run"}
         </button>
       </div>
       {report && (
-        <div className="mt-3 overflow-hidden rounded-xl border border-border text-sm">
-          <div className="flex bg-surface-2 px-3 py-1 text-[11px] font-semibold uppercase text-muted-foreground">
+        <div className="mt-3 overflow-hidden border border-border text-sm">
+          <div className="flex bg-surface-2 px-3 py-1 text-[11px] font-semibold text-muted-foreground">
             <span className="flex-1">{report.games.toLocaleString()} games</span>
             <span className="w-14 text-right">Sim</span>
             <span className="w-14 text-right">Real</span>

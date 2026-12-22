@@ -93,11 +93,11 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
   if (exhibition && pack && prefs.team != null) return <JumpInExhibition pack={pack} team={prefs.team} onClose={() => setExhibition(false)} />;
 
   const def = DEF_CHOICES.find((c) => c[0] === prefs.defRole) ?? DEF_CHOICES[0];
-  const label = "text-[10px] font-bold uppercase tracking-widest text-muted-foreground";
+  const label = "text-[10px] font-bold text-muted-foreground";
   return (
     <>
       {/* Your setup: once, and every mode uses it. Your team's colors, its record and its three best players. */}
-      <section className="rb-door relative overflow-hidden rounded-2xl border border-border bg-surface p-3" style={mine ? ({ "--tc": mine.c, "--tc2": mine.c2 } as CSSProperties) : undefined}>
+      <section className="rb-door relative overflow-hidden border border-border bg-surface p-3" style={mine ? ({ "--tc": mine.c, "--tc2": mine.c2 } as CSSProperties) : undefined}>
         {mine && (
           <>
             <span className="rb-door-paint" aria-hidden />
@@ -108,23 +108,23 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
         )}
         <div className="relative flex items-center gap-3">
           <button type="button" onClick={() => (setAfter(null), setSheet("team"))} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-            {mine ? <TeamMark team={mine} size={56} /> : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-dashed border-border text-muted-foreground"><Users className="h-5 w-5" /></span>}
+            {mine ? <TeamMark team={mine} size={56} /> : <span className="flex h-14 w-14 shrink-0 items-center justify-center border border-dashed border-border text-muted-foreground"><Users className="h-5 w-5" /></span>}
             <span className="min-w-0">
               <span className={`block ${label}`}>Your team · tap to change</span>
-              <span className="block truncate font-display text-2xl uppercase leading-none">{mine ? mine.n : "Pick your team"}</span>
+              <span className="block truncate font-display text-2xl leading-none">{mine ? mine.n : "Pick your team"}</span>
               <span className="mt-0.5 block text-xs text-muted-foreground">{mine && card ? `${card.rec} · ${card.ovr.ovr} overall · Off ${card.ovr.off} · Def ${card.ovr.def}` : "Used online and against the computer"}</span>
             </span>
           </button>
-          <button type="button" aria-label="Controls" onClick={() => setSheet("controls")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-2">
+          <button type="button" aria-label="Controls" onClick={() => setSheet("controls")} className="flex h-11 w-11 shrink-0 items-center justify-center border border-border bg-surface-2">
             <Settings2 className="h-5 w-5" />
           </button>
         </div>
         {card && card.stars.length > 0 && (
           <div className="relative mt-3 grid grid-cols-3 gap-1.5">
             {card.stars.map((p) => (
-              <div key={p.id} className="min-w-0 rounded-xl border border-border bg-background/70 px-2 py-1.5">
+              <div key={p.id} className="min-w-0 border border-border bg-background/70 px-2 py-1.5">
                 <div className="flex items-baseline justify-between gap-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{p.p}</span>
+                  <span className="text-[10px] font-bold text-muted-foreground">{p.p}</span>
                   <span className="font-display text-lg leading-none tabular-nums text-primary">{p.ovr}</span>
                 </div>
                 <div className="truncate text-xs font-semibold">{p.n.split(" ").slice(1).join(" ") || p.n}</div>
@@ -135,7 +135,7 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
         <div className={`relative mt-3 ${label}`}>On defense you play</div>
         <div className="relative mt-1 grid grid-cols-4 gap-1.5">
           {DEF_CHOICES.map(([role, name]) => (
-            <button key={role} type="button" onClick={() => setPrefs({ defRole: role })} className={`h-9 rounded-lg text-xs font-semibold ${prefs.defRole === role ? "bg-primary text-primary-foreground" : "border border-border bg-surface-2"}`}>
+            <button key={role} type="button" onClick={() => setPrefs({ defRole: role })} className={`h-9 text-xs font-semibold ${prefs.defRole === role ? "bg-foreground text-background" : "border border-border bg-surface-2"}`}>
               {name}
             </button>
           ))}
@@ -146,9 +146,9 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
       </section>
 
       {/* Online */}
-      <section className="mt-3 rounded-2xl border border-primary/50 bg-primary/10 p-3">
+      <section className="rb-board mt-3 p-3" style={{ boxShadow: "inset 3px 0 0 var(--primary)" }}>
         <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-primary text-primary-foreground">
             <Swords className="h-5 w-5" />
           </span>
           <div className="min-w-0 flex-1">
@@ -165,19 +165,19 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
           )}
         </div>
         {!user ? (
-          <button type="button" onClick={() => void navigate({ to: "/rebuild/online", search: {} })} className="mt-3 h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+          <button type="button" onClick={() => void navigate({ to: "/rebuild/online", search: {} })} className="mt-3 h-11 w-full bg-primary text-sm font-semibold text-primary-foreground">
             Sign in to play online
           </button>
         ) : d?.current ? (
-          <button type="button" onClick={() => void navigate({ to: "/rebuild/online", search: {} })} className="mt-3 h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+          <button type="button" onClick={() => void navigate({ to: "/rebuild/online", search: {} })} className="mt-3 h-11 w-full bg-primary text-sm font-semibold text-primary-foreground">
             {d.current.status === "active" ? "Back to your match" : "Back to your room"}
           </button>
         ) : (
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" disabled={!d?.admin || !d.ready} onClick={() => run("quick")} className="h-11 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-40">
+            <button type="button" disabled={!d?.admin || !d.ready} onClick={() => run("quick")} className="h-11 bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-40">
               Play now · ranked
             </button>
-            <button type="button" disabled={!d?.admin || !d.ready} onClick={() => run("invite")} className="h-11 rounded-xl border border-border bg-surface text-sm font-semibold disabled:opacity-40">
+            <button type="button" disabled={!d?.admin || !d.ready} onClick={() => run("invite")} className="h-11 border border-border bg-surface text-sm font-semibold disabled:opacity-40">
               Invite a friend
             </button>
           </div>
@@ -189,8 +189,8 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
       </section>
 
       {/* Against the computer: a full game, or the practice field. Neither needs a save. */}
-      <button type="button" onClick={() => run("game")} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-left active:bg-surface-2">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-2">
+      <button type="button" onClick={() => run("game")} className="mt-3 flex w-full items-center gap-3 border border-border bg-surface p-3 text-left active:bg-surface-2">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-surface-2">
           <Play className="h-5 w-5" />
         </span>
         <span className="min-w-0 flex-1">
@@ -200,8 +200,8 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </button>
 
-      <button type="button" onClick={() => run("practice")} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-left active:bg-surface-2">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-2">
+      <button type="button" onClick={() => run("practice")} className="mt-3 flex w-full items-center gap-3 border border-border bg-surface p-3 text-left active:bg-surface-2">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-surface-2">
           <Dumbbell className="h-5 w-5" />
         </span>
         <span className="min-w-0 flex-1">
@@ -211,8 +211,8 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </button>
 
-      <button type="button" onClick={() => setGuide(true)} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-left active:bg-surface-2">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-2">
+      <button type="button" onClick={() => setGuide(true)} className="mt-3 flex w-full items-center gap-3 border border-border bg-surface p-3 text-left active:bg-surface-2">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-surface-2">
           <BookOpen className="h-5 w-5" />
         </span>
         <span className="min-w-0 flex-1">
@@ -226,8 +226,8 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
 
       {/* Who else can get in: the site admin's call, one person at a time. */}
       {isSiteAdmin && (
-        <button type="button" onClick={() => setSheet("testers")} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-dashed border-border p-3 text-left active:bg-surface">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-2">
+        <button type="button" onClick={() => setSheet("testers")} className="mt-3 flex w-full items-center gap-3 border border-dashed border-border p-3 text-left active:bg-surface">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-surface-2">
             <Users className="h-5 w-5" />
           </span>
           <span className="min-w-0 flex-1">
@@ -245,7 +245,7 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
       {showGuide && !sheet && <HowToPlay onClose={closeGuide} onPractice={() => (closeGuide(), run("practice"))} />}
       {sheet && (
         <div className="fixed inset-0 z-50 flex items-end bg-background/70" onClick={() => setSheet(null)}>
-          <div className="max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border-t border-border bg-background p-3 pb-[calc(0.75rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[92dvh] w-full overflow-y-auto border-t border-border bg-background p-3 pb-[calc(0.75rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
             {sheet === "team" && base ? (
               <>
                 <div className="font-display text-xl">Pick your team</div>
@@ -303,9 +303,9 @@ function LaunchCard() {
     }
   };
   return (
-    <section className={`mt-3 rounded-2xl border p-3 ${live ? "border-success/60 bg-success/10" : "border-dashed border-primary/60 bg-primary/5"}`}>
+    <section className={`mt-3 border p-3 ${live ? "border-success/60 bg-success/10" : "border-dashed border-primary/60 bg-primary/5"}`}>
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-2">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-surface-2">
           <Megaphone className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -314,10 +314,10 @@ function LaunchCard() {
         </div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => openRebuildLaunch()} className="h-11 rounded-xl border border-border bg-surface text-sm font-semibold">
+        <button type="button" onClick={() => openRebuildLaunch()} className="h-11 border border-border bg-surface text-sm font-semibold">
           See the launch pop-up
         </button>
-        <button type="button" disabled={busy} onClick={() => void flip(!live)} className={`h-11 rounded-xl text-sm font-semibold disabled:opacity-50 ${live ? "border border-border bg-surface" : "bg-primary text-primary-foreground"}`}>
+        <button type="button" disabled={busy} onClick={() => void flip(!live)} className={`h-11 text-sm font-semibold disabled:opacity-50 ${live ? "border border-border bg-surface" : "bg-primary text-primary-foreground"}`}>
           {live ? "Hide it again" : "Go live for everyone"}
         </button>
       </div>

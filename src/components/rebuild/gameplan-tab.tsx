@@ -24,7 +24,7 @@ export function GamePlanView({ save, update, openPlayer }: { save: RebuildSave; 
             const i = plan.feature.indexOf(p.id);
             const sh = shares.get(p.id);
             return (
-              <div key={p.id} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 ${i >= 0 ? "bg-primary/10" : "bg-surface-2"}`}>
+              <div key={p.id} className={`flex items-center gap-2 px-2 py-1.5 ${i >= 0 ? "bg-primary/10" : "bg-surface-2"}`}>
                 <button type="button" onClick={() => openPlayer(p.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
                   <Face p={p} team={team} size={34} />
                   <span className="min-w-0">
@@ -38,7 +38,7 @@ export function GamePlanView({ save, update, openPlayer }: { save: RebuildSave; 
                 <button
                   type="button"
                   onClick={() => update((s) => toggleFeature(s, p.id))}
-                  className={`flex h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold ${i >= 0 ? "bg-primary text-primary-foreground" : "border border-border"}`}
+                  className={`flex h-9 items-center gap-1 px-2.5 text-xs font-semibold ${i >= 0 ? "bg-foreground text-background" : "border border-border"}`}
                 >
                   <Star className="h-3.5 w-3.5" />
                   {i === 0 ? "Focus" : i > 0 ? `#${i + 1}` : "Feature"}
@@ -67,7 +67,7 @@ export function GamePlanView({ save, update, openPlayer }: { save: RebuildSave; 
         <Row label="Spy the quarterback" value={plan.spy} options={[[-1, "Never"], [0, "When he can run"], [1, "Always"]]} onChange={(v) => set({ spy: v })} />
       </Panel>
 
-      <button type="button" onClick={() => update((s) => setPlan(s, { ...DEFAULT_PLAN }))} className="h-10 w-full rounded-xl border border-border text-sm font-semibold">
+      <button type="button" onClick={() => update((s) => setPlan(s, { ...DEFAULT_PLAN }))} className="h-10 w-full border border-border text-sm font-semibold">
         Reset to the coordinators' defaults
       </button>
     </div>
@@ -78,9 +78,9 @@ function Row<T extends string | number>({ label, value, options, onChange }: { l
   return (
     <div className="py-1.5">
       <div className="mb-1 text-xs font-semibold">{label}</div>
-      <div className="flex gap-1 rounded-xl bg-surface-2 p-1">
+      <div className="flex gap-1 bg-surface-2 p-1">
         {options.map(([v, l]) => (
-          <button key={String(v)} type="button" onClick={() => onChange(v)} className={`h-8 flex-1 rounded-lg px-1 text-xs font-semibold ${value === v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+          <button key={String(v)} type="button" onClick={() => onChange(v)} className={`h-8 flex-1 px-1 text-xs font-semibold ${value === v ? "bg-foreground text-background" : "text-muted-foreground"}`}>
             {l}
           </button>
         ))}

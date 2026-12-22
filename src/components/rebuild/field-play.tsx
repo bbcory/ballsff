@@ -163,7 +163,7 @@ export function FieldPlay({ play, offTeam, defTeam, name, ms = 1400, className =
   const label = special ? play.txt.replace(/^[A-Z]\.\w+ /, "") : null;
   const carrierName = play.w && name ? name(play.w) : "";
   return (
-    <div className={`overflow-hidden rounded-xl border border-border bg-success/20 ${className}`}>
+    <div className={`overflow-hidden border border-border bg-success/20 ${className}`}>
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full">
         {/* end zones */}
         {left < 0 && <rect x={0} y={0} width={(0 - left) * PX} height={H} fill={oc} opacity={0.35} />}

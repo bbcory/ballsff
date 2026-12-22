@@ -23,7 +23,7 @@ export function BoxScoreSheet({ save, id, onClose, openPlayer, onWatch }: { save
   const byId = playerMap(save);
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
-      <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-border bg-background desk:mx-auto desk:max-w-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden border-t border-border bg-background desk:mx-auto desk:max-w-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="border-b border-border p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted-foreground">
@@ -39,7 +39,7 @@ export function BoxScoreSheet({ save, id, onClose, openPlayer, onWatch }: { save
             <TeamSide team={home} score={g.hs ?? 0} win={(g.hs ?? 0) > (g.as ?? 0)} right />
           </div>
           {plays && onWatch && (
-            <button type="button" onClick={() => onWatch(id)} className="mt-3 h-10 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+            <button type="button" onClick={() => onWatch(id)} className="mt-3 h-10 w-full bg-foreground text-sm font-semibold text-background">
               Watch the game
             </button>
           )}
@@ -129,7 +129,7 @@ function TeamStats({ box, homeAb, awayAb }: { box: NonNullable<RebuildSave["box"
     ["Possession", top(a.top), top(h.top)],
   ];
   return (
-    <div className="mb-4 overflow-hidden rounded-xl border border-border">
+    <div className="mb-4 overflow-hidden border border-border">
       <div className="flex bg-surface px-3 py-1.5 text-xs font-semibold text-muted-foreground">
         <span className="w-14">{awayAb}</span>
         <span className="flex-1 text-center">Team stats</span>
@@ -224,8 +224,8 @@ function PlayerTables({ team, box, side, byId, openPlayer }: { team: RebuildSave
         const rows = mine.filter(([, l]) => t.has(l)).sort((a, b) => t.sort(b[1]) - t.sort(a[1])).slice(0, t.title === "Defense" ? 8 : 6);
         if (!rows.length) return null;
         return (
-          <div key={t.title} className="mb-2 overflow-hidden rounded-xl border border-border">
-            <div className="flex bg-surface px-3 py-1 text-[11px] font-semibold uppercase text-muted-foreground">
+          <div key={t.title} className="mb-2 overflow-hidden border border-border">
+            <div className="flex bg-surface px-3 py-1 text-[11px] font-semibold text-muted-foreground">
               <span className="flex-1">{t.title}</span>
               {t.cols.map((c) => (
                 <span key={c.label} className="w-12 text-right">
@@ -269,7 +269,7 @@ function PlayList({ plays, save, home, away }: { plays: PlayLog[]; save: Rebuild
       {quarters.map((q) => (
         <div key={q}>
           <div className="sticky top-0 z-10 bg-background py-1 font-display text-base">{quarterName(q)}</div>
-          <div className="overflow-hidden rounded-xl border border-border">
+          <div className="overflow-hidden border border-border">
             {plays
               .filter((p) => p.q === q)
               .map((p, i) => {
