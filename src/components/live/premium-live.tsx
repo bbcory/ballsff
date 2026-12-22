@@ -382,6 +382,7 @@ function dayParts(d: string) {
   const dt = new Date(`${d}T12:00:00Z`);
   return {
     weekday: dt.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
+    month: dt.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }),
     num: dt.getUTCDate(),
   };
 }
@@ -410,8 +411,11 @@ export function PremiumDayStrip({
     <div className="mb-3 flex items-stretch gap-1.5">
       <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex w-max gap-1">
-          {days.map((d) => {
-            const { weekday, num } = dayParts(d);
+          {days.map((d, i) => {
+            const { weekday, month, num } = dayParts(d);
+            // Where the month turns over, the chip says the month (Dec 21, 2026: UFC's strip ran SAT 5, SAT 12, SAT 16
+            // with Jan 16 looking like a date in December).
+            const newMonth = i > 0 && d.slice(0, 7) !== days[i - 1]!.slice(0, 7);
             const active = d === day;
             return (
               <button
@@ -425,7 +429,7 @@ export function PremiumDayStrip({
                 )}
               >
                 <span className={cn("text-[10px] font-bold uppercase tracking-wide", active ? "text-primary" : "text-muted-foreground")}>
-                  {d === today ? "Today" : weekday}
+                  {d === today ? "Today" : newMonth ? month : weekday}
                 </span>
                 <span className={cn("font-display text-[24px] leading-none", active ? "text-foreground" : "text-foreground/80")}>{num}</span>
                 <span className="mt-0.5 h-3 text-[9px] text-muted-foreground">{active && count > 0 ? `${count} gm` : ""}</span>
