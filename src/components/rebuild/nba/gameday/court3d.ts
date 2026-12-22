@@ -394,6 +394,7 @@ export class Court3D {
   private spin = 0;
   private disposables: { dispose(): void }[] = [];
   private tmp = new THREE.Vector3();
+  private tmp2 = new THREE.Vector3();
 
   private arena: Arena | null = null;
   /** The shine on the floor: the scene drawn again from under it, at part size, and laid over the wood. */
@@ -405,6 +406,8 @@ export class Court3D {
   private teamHex: [number, number] = [0xffffff, 0xffffff];
   private wasUp: number[] = [];
   private shotZoom = 0;
+  /** Seconds into the sweep down from the rafters that opens a game (−1 = not decided yet, 9 = done). */
+  private intro = -1;
   private trail: THREE.Mesh[] = [];
   private trailOn = 0;
   private punch = 0;
@@ -960,7 +963,11 @@ export class Court3D {
       a?.shout("STEAL!", home(ev.by));
       if (home(ev.by)) a?.cheer(0.75);
     } else if (ev.k === "foul") this.rigs[ev.by]?.act((ev.n & 1) === 0 ? "what" : "sad");
-    else if (ev.k === "final" && !sim.opts.start && sim.score[0] > sim.score[1]) this.win();
+    else if (ev.k === "final" && !sim.opts.start) {
+      if (sim.score[0] > sim.score[1]) this.win();
+      const won = sim.score[0] > sim.score[1] ? 0 : 1;
+      for (const o of sim.ents) this.rigs[o.i]?.act(o.team === won ? (o.i % 2 ? "slam" : "cheer") : o.i % 2 ? "sad" : "what");
+    }
   }
 
   /** The home team won it: confetti. */
@@ -1164,8 +1171,8 @@ export class Court3D {
     // Bringing it up, the ball handler's feet stay in the picture.
     const back = clamp(Math.max(deep, b.y), 14, 80);
     const far = Math.max(0, back - 28);
-    const cz = (five ? Math.max(back + (wide ? 40 : 51) + far * 0.36, wide ? 72 : 86) : clamp(f.y + (wide ? 46 : 58), wide ? 64 : 78, 112)) + near * 1.25;
-    const cy = Math.min(40, (wide ? 21.5 : 27) + (cz - 72) * 0.3 + rise);
+    const cz = (five ? Math.max(back + (wide ? 40 : 51) + far * 0.36, wide ? 72 : 86) : clamp(f.y + (wide ? 37 : 48), wide ? 52 : 64, 104)) + near * 1.25;
+    const cy = Math.min(40, (five ? (wide ? 21.5 : 27) + (cz - 72) * 0.3 : (wide ? 15.5 : 20) + (cz - 52) * 0.3) + rise);
     const lookZ = (five ? deep * 0.62 + 4 - far * 0.02 : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
     const k = this.snap ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
     this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, cy, cz), k);
@@ -1179,6 +1186,14 @@ export class Court3D {
     const sn = Math.sin(turn);
     const place = (v: THREE.Vector3) => this.tmp.set(v.x * cs + (v.z - CT.half) * sn, v.y, -v.x * sn + (v.z - CT.half) * cs + CT.half);
     this.cam.position.copy(place(this.camPos));
+    if (this.intro < 0) this.intro = this.arena && sim.game && !sim.opts.start && sim.n < 20 ? 0 : 9;
+    const opening = this.intro < 2.6;
+    if (opening) {
+      // The night opens from up in the building and settles in behind the ball.
+      this.intro += dt;
+      const u = smooth(this.intro / 2.6);
+      this.cam.position.lerpVectors(this.tmp.set(-58 + u * 20, 40, CT.half + 46), this.cam.position, u * u);
+    }
     // A dunk or a block lands with a short push in and a shake.
     this.punch = Math.max(0, this.punch - dt * 2.6);
     if (this.punch > 0) {
@@ -1190,6 +1205,7 @@ export class Court3D {
     this.cam.zoom = 1 + this.punch * 0.07 + this.shotZoom;
     this.cam.updateProjectionMatrix();
     this.cam.lookAt(place(this.camLook));
+    if (opening) this.cam.lookAt(this.tmp.copy(place(this.camLook)).lerp(this.tmp2.set(0, 6, CT.half), 1 - smooth(this.intro / 2.6)));
     if (this.debugView) {
       this.cam.position.copy(this.debugView[0]);
       this.cam.zoom = 1;

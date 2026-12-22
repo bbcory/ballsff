@@ -252,7 +252,10 @@ export class Arena {
     bench(9, new THREE.Color("#eceef2"));
     for (let z = 38; z <= 56; z += 3) seats.push({ x: 32.6, z, y: 0.1, turn: -Math.PI / 2, c: suit, k: 0 });
     // The far rows go last: they are the first to be dropped on a slow phone.
-    this.people([...seats, ...bowl], rnd, keep);
+    // Full figures down low where the camera can see them; lighter ones up the bowl.
+    const low = 1.3 + 3 * RISE;
+    this.people([...seats, ...bowl.filter((b) => b.y < low)], rnd, keep, true);
+    this.people(bowl.filter((b) => b.y >= low), rnd, keep, false);
     {
       // A seat back behind everyone (and the empty ones).
       const g = keep(new THREE.BoxGeometry(1.75, 1.7, 0.22).translate(0, 1.55, -0.62));
@@ -292,18 +295,20 @@ export class Arena {
     const truss = keep(new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.8 }));
     const lamp = keep(new THREE.MeshBasicMaterial({ color: 0xfff6e2 }));
     const beam = keep(new THREE.BoxGeometry(76, 0.8, 0.8));
-    const pane = keep(new THREE.PlaneGeometry(5, 1.6));
+    const pane = keep(new THREE.PlaneGeometry(5, 1.6).rotateX(Math.PI / 2));
+    const lamps = new THREE.InstancedMesh(pane, lamp, 42);
+    const lm = new THREE.Matrix4();
+    let li = 0;
     for (let z = -6; z <= 100; z += 17.6) {
       const t = new THREE.Mesh(beam, truss);
       t.position.set(0, 44, z);
       add(t);
-      for (let x = -30; x <= 30; x += 12) {
-        const l = new THREE.Mesh(pane, lamp);
-        l.rotation.x = Math.PI / 2;
-        l.position.set(x, 43.4, z);
-        add(l);
-      }
+      for (let x = -30; x <= 30; x += 12) lamps.setMatrixAt(li++, lm.makeTranslation(x, 43.4, z));
     }
+    lamps.count = li;
+    lamps.frustumCulled = false;
+    this.trash.push(lamps);
+    add(lamps);
     {
       const cv = document.createElement("canvas");
       cv.width = cv.height = 64;
@@ -364,7 +369,7 @@ export class Arena {
   }
 
   /** Everyone in the building: one instanced draw of a rounded figure whose arms go up when it gets loud. */
-  private people(seats: Seat[], rnd: () => number, keep: <T extends { dispose(): void }>(o: T) => T) {
+  private people(seats: Seat[], rnd: () => number, keep: <T extends { dispose(): void }>(o: T) => T, fine: boolean) {
     const pos: number[] = [];
     const nor: number[] = [];
     const part: number[] = [];
@@ -383,12 +388,15 @@ export class Arena {
       if (g !== g0) g.dispose();
       g0.dispose();
     };
-    put(new THREE.CapsuleGeometry(0.5, 0.85, 3, 8).scale(1.38, 1, 0.84).translate(0, 2.08, 0), 0);
-    put(new THREE.SphereGeometry(0.4, 8, 6).scale(0.9, 1.12, 1).translate(0, 3.42, 0.06), 1);
-    put(new THREE.SphereGeometry(0.425, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(0.93, 1.12, 1.03).rotateX(-0.3).translate(0, 3.45, 0.02), 2);
-    for (const sd of [-1, 1]) put(new THREE.CapsuleGeometry(0.16, 1.05, 2, 6).translate(0, -0.6, 0).rotateX(-0.95).translate(sd * 0.74, 2.72, 0.05), (y) => (y < 2.25 ? 1 : 0), 1);
-    put(new THREE.BoxGeometry(1.15, 0.42, 1.25).translate(0, 1.35, 0.6), 3);
-    put(new THREE.BoxGeometry(1.05, 1.3, 0.42).translate(0, 0.7, 1.2), 3);
+    put(new THREE.CapsuleGeometry(0.5, 0.85, fine ? 3 : 1, fine ? 8 : 5).scale(1.38, 1, 0.84).translate(0, 2.08, 0), 0);
+    put(new THREE.SphereGeometry(0.4, fine ? 8 : 6, fine ? 6 : 4).scale(0.9, 1.12, 1).translate(0, 3.42, 0.06), 1);
+    put(new THREE.SphereGeometry(0.425, fine ? 8 : 6, fine ? 4 : 2, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(0.93, 1.12, 1.03).rotateX(-0.3).translate(0, 3.45, 0.02), 2);
+    for (const sd of [-1, 1]) put(new THREE.CapsuleGeometry(0.16, 1.05, fine ? 2 : 1, fine ? 6 : 4).translate(0, -0.6, 0).rotateX(-0.95).translate(sd * 0.74, 2.72, 0.05), (y) => (y < 2.25 ? 1 : 0), 1);
+    // Legs only where they can be seen (the row in front hides them further up).
+    if (fine) {
+      put(new THREE.BoxGeometry(1.15, 0.42, 1.25).translate(0, 1.35, 0.6), 3);
+      put(new THREE.BoxGeometry(1.05, 1.3, 0.42).translate(0, 0.7, 1.2), 3);
+    }
     const g = keep(new THREE.BufferGeometry());
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
