@@ -71,7 +71,7 @@ export function leagueMenu(i: MenuInput): MenuSection[] {
     ...(i.isDynasty ? [{ key: "dynasty-mock", to: "/dynasty-mock", label: "Dynasty Mock", hint: "Startup mock off the live dynasty rankings" }] : []),
   ];
   const life: MenuItem[] = [
-    { key: "history", to: "/history", label: "History", hint: "Past champions" },
+    { key: "history", to: "/history", label: "History", hint: "Every season, bracket & record" },
     { key: "superlatives", to: "/superlatives", label: "Superlatives", hint: "Season awards: best draft, luckiest team and more" },
     { key: "punishment", to: "/punishment", label: "Last Place", hint: "The punishment, who's in danger and the Hall of Shame" },
   ];

@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { DraftsTab, HeadToHead, ManagersList, RecordBook, SeasonsList, SuperlativesTab, TradesTab, TrophyCase } from "@/components/history/lore";
+import { DraftsTab, HeadToHead, ManagersList, RecordBook, SuperlativesTab, TradesTab, TrophyCase } from "@/components/history/lore";
+import { HistoryOverview } from "@/components/history/overview";
 import { GoatLadder } from "@/components/history/goat-ladder";
 
 export const Route = createFileRoute("/_league/history")({
@@ -26,20 +27,23 @@ export const Route = createFileRoute("/_league/history")({
       { property: "og:description", content: "Champions, records and legendary league moments." },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>) => ({ tab: TABS.some((t) => t.key === s["tab"]) ? (s["tab"] as TabKey) : undefined }),
+  // "trophies" was the old champions tab; it's part of Seasons now.
+  validateSearch: (s: Record<string, unknown>): { tab?: TabKey } => ({
+    tab: s["tab"] === "trophies" ? "seasons" : TABS.some((t) => t.key === s["tab"]) ? (s["tab"] as TabKey) : undefined,
+  }),
   component: HistoryPage,
 });
 
 const TABS = [
-  { key: "goat", label: "GOAT Ladder" },
-  { key: "records", label: "Record Book" },
-  { key: "trophies", label: "Trophy Room" },
+  { key: "home", label: "Home" },
   { key: "seasons", label: "Seasons" },
   { key: "managers", label: "Managers" },
+  { key: "records", label: "Records" },
   { key: "h2h", label: "Head-to-Head" },
+  { key: "goat", label: "GOAT Ladder" },
   { key: "drafts", label: "Drafts" },
   { key: "trades", label: "Trades" },
-  { key: "awards", label: "Superlatives" },
+  { key: "awards", label: "Awards" },
   { key: "timeline", label: "Timeline" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
@@ -54,7 +58,7 @@ function HistoryPage() {
   const remove = useServerFn(deleteHistoryEntry);
 
   const isCommish = useCommish();
-  const tab = Route.useSearch().tab ?? "records";
+  const tab = Route.useSearch().tab ?? "home";
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(empty);
@@ -68,7 +72,7 @@ function HistoryPage() {
       <PageHeader
         eyebrow="Archive"
         title="League History"
-        description="Champions, records, rivalries, and the stories that get retold every August."
+        description="Every season's champion and bracket, the record book, rivalries and the stories that get retold every August."
         action={
           isCommish && tab === "timeline" ? (
             <Button
@@ -85,17 +89,17 @@ function HistoryPage() {
         }
       />
 
-      <div className="-mx-1 no-scrollbar mb-5 flex gap-2 overflow-x-auto overscroll-x-contain px-1 pb-1 [touch-action:pan-x_pan-y] [-webkit-overflow-scrolling:touch]">
+      <div className="-mx-1 no-scrollbar sticky top-0 z-10 mb-5 flex gap-2 overflow-x-auto overscroll-x-contain bg-background/95 px-1 py-1.5 backdrop-blur [touch-action:pan-x_pan-y] [-webkit-overflow-scrolling:touch]" data-no-swipe-back data-no-pull>
         {TABS.map((t) => (
-          <Link key={t.key} to="/history" search={{ tab: t.key }} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${tab === t.key ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`}>
+          <Link key={t.key} to="/history" search={{ tab: t.key }} replace className={`min-h-9 shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold ${tab === t.key ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`}>
             {t.label}
           </Link>
         ))}
       </div>
+      {tab === "home" && <HistoryOverview />}
       {tab === "goat" && <GoatLadder />}
       {tab === "records" && <RecordBook />}
-      {tab === "trophies" && <TrophyCase />}
-      {tab === "seasons" && <SeasonsList />}
+      {tab === "seasons" && <TrophyCase />}
       {tab === "managers" && <ManagersList />}
       {tab === "h2h" && <HeadToHead />}
       {tab === "drafts" && <DraftsTab />}

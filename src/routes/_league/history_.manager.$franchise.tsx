@@ -4,7 +4,9 @@ import { Crown } from "lucide-react";
 
 import { PageHeader } from "@/components/league/page-header";
 import { HeadToHead, LoreState, Section, TradesTab, useLore } from "@/components/history/lore";
-import { headToHead, standings, winPct } from "@/lib/league-lore";
+import { headToHead, winPct } from "@/lib/league-lore";
+import { careerSeasons, titleDrought } from "@/lib/history-season";
+import { FinishBadge } from "@/components/history/season-views";
 
 export const Route = createFileRoute("/_league/history_/manager/$franchise")({
   head: () => ({
@@ -29,6 +31,14 @@ function ManagerPage() {
     if (!q.data) return [];
     return q.data.teams.filter((t) => t.id !== franchise).map((t) => ({ id: t.id, ...headToHead(q.data!.games, franchise, t.id) })).filter((r) => r.games.length).sort((a, b) => b.games.length - a.games.length);
   }, [q.data, franchise]);
+  const timeline = useMemo(() => {
+    if (!q.data) return [];
+    const newest = Math.max(...q.data.games.map((g) => g.season));
+    const live = q.data.games.some((g) => g.season === newest && g.id.startsWith("n-")) ? newest : null;
+    return careerSeasons(q.data.games, franchise, live);
+  }, [q.data, franchise]);
+  const drought = q.data && c ? titleDrought(q.data.games, franchise, c.titles) : null;
+  const finals = timeline.filter((t) => t.finish?.kind === "champion" || t.finish?.kind === "runner-up").length;
   const picks = (q.data?.seasons ?? []).flatMap((s) => s.draft.picks.filter((p) => p.team === franchise && p.round <= 2).map((p) => ({ ...p, season: s.season })));
   return (
     <>
@@ -52,17 +62,18 @@ function ManagerPage() {
               ))}
             </div>
             <Section title="Season by season">
-              {[...c.seasons].sort((a, b) => b - a).map((yr) => {
-                const st = standings(q.data!.games, yr);
-                const i = st.findIndex((r) => r.team === franchise);
-                const r = st[i];
-                return (
-                  <Link key={yr} to="/history/season/$year" params={{ year: String(yr) }} className="flex items-center justify-between border-b border-border/50 py-1.5 text-sm last:border-0">
-                    <span>{yr} {c.titles.includes(yr) && <Crown className="inline h-3.5 w-3.5 text-primary" />}</span>
-                    <span className="font-mono text-xs">{r ? `${r.w}–${r.l} · #${i + 1} of ${st.length} · ${r.pf.toFixed(0)} PF` : ""}</span>
-                  </Link>
-                );
-              })}
+              {timeline.map((t) => (
+                <Link key={t.season} to="/history/season/$year" params={{ year: String(t.season) }} search={{ view: "standings" }} className="grid grid-cols-[2.6rem_minmax(0,1fr)_auto] items-center gap-x-2 border-b border-border/50 py-2 last:border-0 active:bg-surface-2">
+                  <span className="text-sm font-black">{t.season}</span>
+                  <span className="min-w-0">
+                    {t.finish && <FinishBadge kind={t.finish.kind} label={t.finish.seed ? `${t.finish.label} · ${t.finish.seed} seed` : t.finish.label} />}
+                  </span>
+                  <span className="num text-right font-mono text-xs">{t.w}–{t.l}{t.t ? `–${t.t}` : ""} · {t.pf.toFixed(0)} PF <span className="text-muted-foreground">(#{t.pfRank})</span></span>
+                </Link>
+              ))}
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                {c.titles.length ? `${c.titles.length} title${c.titles.length === 1 ? "" : "s"}${drought ? ` · last one ${drought} season${drought === 1 ? "" : "s"} ago` : drought === 0 ? " · defending champion" : ""}` : "Still chasing a first title"} · {finals} final{finals === 1 ? "" : "s"} · playoff record {c.pw}–{c.pl}
+              </p>
             </Section>
             <Section title="Rivalries">
               {rivals.map((r) => (

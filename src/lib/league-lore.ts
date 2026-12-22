@@ -14,6 +14,13 @@ export interface LoreGame {
   playoff: boolean;
   /** Imported box score available (season-week-espnHome-espnAway). */
   box: boolean;
+  /** App seasons: a consolation-bracket game (also playoff: true). Never a title or playoff-trip game. */
+  consolation?: boolean;
+  /** App seasons: the bracket's own round name ("Quarterfinal", "Consolation Semifinal"). */
+  round?: string | null;
+  /** App seasons: bracket seeds as the app seeded them. */
+  homeSeed?: number | null;
+  awaySeed?: number | null;
 }
 
 export interface LoreRosterRow {
@@ -74,7 +81,7 @@ export interface SeasonTrophies { season: number; champion: string | null; runne
 
 export function seasonTrophies(games: LoreGame[], season: number): SeasonTrophies {
   const st = standings(games, season);
-  const po = games.filter((g) => g.season === season && g.playoff);
+  const po = games.filter((g) => g.season === season && g.playoff && !g.consolation);
   const finalWeek = Math.max(0, ...po.map((g) => g.week));
   const finals = po.filter((g) => g.week === finalWeek);
   // The title game is the only playoff game in the last week (other games there are consolation).
@@ -117,7 +124,7 @@ export function recordBook(games: LoreGame[], top = 5) {
     bestSeasons: [...seasonPf].sort((a, b) => b.pf - a.pf).slice(0, top),
     bestRecords: [...seasonPf].sort((a, b) => b.w - a.w || b.pf - a.pf).slice(0, top),
     streaks: streaks(games).slice(0, top * 2),
-    playoffHighs: [...s.filter((x) => x.game.playoff)].sort((a, b) => b.pts - a.pts).slice(0, top),
+    playoffHighs: [...s.filter((x) => x.game.playoff && !x.game.consolation)].sort((a, b) => b.pts - a.pts).slice(0, top),
   };
 }
 
@@ -168,7 +175,7 @@ export function careers(games: LoreGame[]): Career[] {
   for (const x of sides(games)) {
     const c = get(x.team);
     c.high = Math.max(c.high, x.pts);
-    if (x.game.playoff) { if (x.pts > x.oppPts) c.pw++; else if (x.pts < x.oppPts) c.pl++; }
+    if (x.game.playoff && !x.game.consolation) { if (x.pts > x.oppPts) c.pw++; else if (x.pts < x.oppPts) c.pl++; }
   }
   return [...m.values()].map((c) => ({ ...c, pf: r1(c.pf), pa: r1(c.pa) })).sort((a, b) => b.titles.length - a.titles.length || b.w - a.w);
 }

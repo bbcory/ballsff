@@ -67,14 +67,18 @@ export async function gather(leagueId: string): Promise<Raw> {
     const { currentWeek } = await import("./lineup.server");
     const [{ week }, { data: sched }, { data: scores }] = await Promise.all([
       currentWeek(),
-      a.from("schedule_matchups").select("week, home_team_id, away_team_id, is_playoff").eq("league_id", leagueId),
+      a.from("schedule_matchups").select("week, home_team_id, away_team_id, is_playoff, round_name, home_seed, away_seed").eq("league_id", leagueId),
       a.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId),
     ]);
     const pts = new Map((scores ?? []).map((s: any) => [`${s.team_id}:${s.week}`, s.actual as number | null]));
     for (const g of sched ?? []) {
       const h = pts.get(`${g.home_team_id}:${g.week}`), w = pts.get(`${g.away_team_id}:${g.week}`);
       if (g.week >= week || !g.home_team_id || !g.away_team_id || h == null || w == null) continue;
-      games.push({ id: `n-${g.week}-${g.home_team_id}`, season: yr, week: g.week, homeId: g.home_team_id, awayId: g.away_team_id, homePts: Number(h), awayPts: Number(w), playoff: Boolean(g.is_playoff), box: false });
+      const round = (g.round_name as string | null) ?? null;
+      games.push({
+        id: `n-${g.week}-${g.home_team_id}`, season: yr, week: g.week, homeId: g.home_team_id, awayId: g.away_team_id, homePts: Number(h), awayPts: Number(w), playoff: Boolean(g.is_playoff), box: false,
+        consolation: Boolean(g.is_playoff && round && /consolation|toilet|3rd|third/i.test(round)), round, homeSeed: g.home_seed ?? null, awaySeed: g.away_seed ?? null,
+      });
     }
     native.push(String(yr));
   }

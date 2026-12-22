@@ -99,7 +99,7 @@ export function TrophyCase() {
     <LoreState q={q}>
       <div className="space-y-3">
         {q.data?.seasons.map((s) => (
-          <Link key={s.season} to="/history/season/$year" params={{ year: String(s.season) }} className="panel block p-4 hover:border-primary/50">
+          <Link key={s.season} to="/history/season/$year" params={{ year: String(s.season) }} search={{ view: s.trophies.champion ? "bracket" : "standings" }} className="panel block p-4 hover:border-primary/50">
             <div className="flex items-center gap-3">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary"><Trophy className="h-6 w-6" /></div>
               <div className="min-w-0 flex-1">

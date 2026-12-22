@@ -14,6 +14,7 @@ import { OffseasonCard } from "@/components/league/home/offseason-card";
 import { MyInjuriesCard } from "@/components/status/my-injuries-card";
 import { DynastyHomeCard } from "@/components/dynasty/dynasty-rankings";
 import { PickRaceTile } from "@/components/dynasty/pick-race";
+import { HistoryTile } from "@/components/history/history-tile";
 import { ProjectionMovesTile, ProjectionMovesSheet } from "@/components/league/projection-moves";
 import { PlayoffLeagueCard } from "@/components/league/playoff-league-card";
 import { PlayoffBracket } from "@/components/league/playoff-bracket";
@@ -202,6 +203,7 @@ function FootballDashboard() {
         {activeLeague?.isDynasty && football && <PickRaceTile leagueId={activeLeagueId} myTeamId={myTeamId} />}
         {football && !activeLeague?.isPlayoff && <ProjectionMovesTile leagueId={activeLeagueId} />}
         <PackReadyTile />
+        {!activeLeague?.isPlayoff && <HistoryTile leagueId={activeLeagueId} />}
       </HomeTiles>
 
       <HomeTabs

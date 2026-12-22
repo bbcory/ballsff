@@ -1,72 +1,104 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Trophy } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
-import { PageHeader } from "@/components/league/page-header";
-import { DraftBoard, GameLink, LoreState, Section, SuperlativeGrid, TeamLink, TradesTab, useLore } from "@/components/history/lore";
+import { DraftBoard, LoreState, SuperlativeGrid, TradesTab, useLore } from "@/components/history/lore";
+import { BracketView, RecapView, StandingsView, WeeksView } from "@/components/history/season-views";
+
+const VIEWS = [
+  { key: "recap", label: "Recap" },
+  { key: "bracket", label: "Bracket" },
+  { key: "standings", label: "Standings" },
+  { key: "weeks", label: "Weeks" },
+  { key: "draft", label: "Draft" },
+  { key: "trades", label: "Trades" },
+] as const;
+type ViewKey = (typeof VIEWS)[number]["key"];
 
 export const Route = createFileRoute("/_league/history_/season/$year")({
   head: ({ params }) => ({
     meta: [
-      { title: `${params.year} Season Recap — BB Sports` },
-      { name: "description", content: `Standings, champion, playoffs, draft, trades and awards from the ${params.year} season.` },
-      { property: "og:title", content: `${params.year} Season Recap — BB Sports` },
+      { title: `${params.year} Season — League History — BB Sports` },
+      { name: "description", content: `The ${params.year} season: champion, playoff bracket, standings, every week, the draft and the trades.` },
+      { property: "og:title", content: `${params.year} Season — League History` },
       { property: "og:description", content: `Everything that happened in the ${params.year} season.` },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { view?: ViewKey } => ({ view: VIEWS.some((v) => v.key === s["view"]) ? (s["view"] as ViewKey) : undefined }),
   component: SeasonPage,
 });
 
+/**
+ * One season, everything about it (History 2.0, Dec 21, 2026): a year switcher and six views. The
+ * bracket, finishes, all-play and weekly boards are worked out on the phone from the history games.
+ */
 function SeasonPage() {
   const { year } = Route.useParams();
+  const view = Route.useSearch().view ?? "recap";
+  const season = Number(year);
   const q = useLore();
-  const s = q.data?.seasons.find((x) => x.season === Number(year));
-  const games = (q.data?.games ?? []).filter((g) => g.season === Number(year));
-  const playoffs = games.filter((g) => g.playoff).sort((a, b) => a.week - b.week);
+  const data = q.data;
+  const s = data?.seasons.find((x) => x.season === season);
+  const years = (data?.seasons ?? []).map((x) => x.season).sort((a, b) => a - b);
+  const i = years.indexOf(season);
+  const prev = i > 0 ? years[i - 1] : undefined;
+  const next = i >= 0 && i < years.length - 1 ? years[i + 1] : undefined;
   return (
     <>
-      <Link to="/history" search={{ tab: "seasons" }} className="mb-2 inline-block text-xs text-muted-foreground hover:text-foreground">‹ All seasons</Link>
-      <PageHeader eyebrow="Season Recap" title={`${year} Season`} description="Standings, the title run, the draft, the deals and the awards." />
+      <Link to="/history" className="mb-2 inline-block text-xs text-muted-foreground hover:text-foreground">‹ League History</Link>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        {prev ? (
+          <Link to="/history/season/$year" params={{ year: String(prev) }} search={{ view }} className="flex h-10 w-10 items-center justify-center rounded-full border border-border active:bg-surface-2" aria-label={`${prev} season`}>
+            <ChevronLeft className="h-5 w-5" />
+          </Link>
+        ) : <span className="w-10" />}
+        <div className="text-center">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Season</p>
+          <h1 className="text-3xl font-black leading-none">{year}</h1>
+        </div>
+        {next ? (
+          <Link to="/history/season/$year" params={{ year: String(next) }} search={{ view }} className="flex h-10 w-10 items-center justify-center rounded-full border border-border active:bg-surface-2" aria-label={`${next} season`}>
+            <ChevronRight className="h-5 w-5" />
+          </Link>
+        ) : <span className="w-10" />}
+      </div>
+      <div className="-mx-1 no-scrollbar sticky top-0 z-10 mb-4 flex gap-1.5 overflow-x-auto overscroll-x-contain bg-background/95 px-1 py-1.5 backdrop-blur [touch-action:pan-x_pan-y]" data-no-swipe-back data-no-pull>
+        {VIEWS.map((v) => (
+          <Link
+            key={v.key}
+            to="/history/season/$year"
+            params={{ year }}
+            search={{ view: v.key }}
+            replace
+            className={`min-h-9 shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold ${view === v.key ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`}
+          >
+            {v.label}
+          </Link>
+        ))}
+      </div>
       <LoreState q={q}>
-        {!s ? <p className="panel p-6 text-center text-sm text-muted-foreground">No games found for {year}.</p> : (
+        {!data || !s ? (
+          <p className="panel p-6 text-center text-sm text-muted-foreground">No games found for {year}.</p>
+        ) : view === "bracket" ? (
+          <BracketView data={data} season={season} />
+        ) : view === "standings" ? (
+          <StandingsView data={data} season={season} />
+        ) : view === "weeks" ? (
+          <WeeksView data={data} season={season} />
+        ) : view === "draft" ? (
+          s.draft.picks.length ? <DraftBoard draft={s.draft} name={q.name} /> : <p className="panel p-6 text-center text-sm text-muted-foreground">No draft board saved for {year}.</p>
+        ) : view === "trades" ? (
+          <TradesTab season={season} />
+        ) : (
           <>
-            <section className="panel mb-4 flex items-center gap-3 p-4">
-              <Trophy className="h-8 w-8 text-primary" />
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Champion</p>
-                <p className="text-xl font-black">{s.trophies.champion ? <TeamLink id={s.trophies.champion} name={q.name(s.trophies.champion)} /> : "Not decided yet"}</p>
-                {s.trophies.runnerUp && <p className="text-xs text-muted-foreground">over {q.name(s.trophies.runnerUp)}</p>}
-              </div>
-            </section>
-            <Section title="Final regular-season standings">
-              {s.standings.map((r, i) => (
-                <div key={r.team} className="flex items-center justify-between border-b border-border/50 py-1.5 text-sm last:border-0">
-                  <span className="min-w-0 truncate"><span className="mr-2 inline-block w-5 text-muted-foreground">{i + 1}</span><TeamLink id={r.team} name={q.name(r.team)} /></span>
-                  <span className="shrink-0 font-mono text-xs">{r.w}–{r.l}{r.t ? `–${r.t}` : ""} · {r.pf.toFixed(1)} PF · {r.pa.toFixed(1)} PA</span>
-                </div>
-              ))}
-            </Section>
-            {playoffs.length > 0 && (
-              <Section title="Playoffs">
-                {playoffs.map((g) => (
-                  <GameLink key={g.id} game={g} className="flex justify-between border-b border-border/50 py-1.5 text-sm last:border-0">
-                    <span className="text-xs text-muted-foreground">W{g.week}</span>
-                    <span className={g.homePts > g.awayPts ? "font-bold" : ""}>{q.name(g.homeId)} {g.homePts.toFixed(1)}</span>
-                    <span className={g.awayPts > g.homePts ? "font-bold" : ""}>{g.awayPts.toFixed(1)} {q.name(g.awayId)}</span>
-                  </GameLink>
-                ))}
-              </Section>
+            <RecapView data={data} season={season} />
+            {s.superlatives.length > 0 && (
+              <>
+                <h2 className="mb-2 mt-2 text-lg font-black">Awards</h2>
+                <SuperlativeGrid list={s.superlatives} name={q.name} />
+              </>
             )}
-            <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
-              <Section title="Best week">{s.weeks.highs[0] && <GameLink game={s.weeks.highs[0].game} className="text-sm"><b>{q.name(s.weeks.highs[0].team)}</b> {s.weeks.highs[0].pts.toFixed(1)} · W{s.weeks.highs[0].game.week}</GameLink>}</Section>
-              <Section title="Worst week">{s.weeks.lows[0] && <GameLink game={s.weeks.lows[0].game} className="text-sm"><b>{q.name(s.weeks.lows[0].team)}</b> {s.weeks.lows[0].pts.toFixed(1)} · W{s.weeks.lows[0].game.week}</GameLink>}</Section>
-            </div>
-            <h2 className="mb-2 mt-6 text-lg font-black">Awards</h2>
-            <SuperlativeGrid list={s.superlatives} name={q.name} />
-            <h2 className="mb-2 mt-6 text-lg font-black">Trades</h2>
-            <TradesTab season={s.season} />
-            {s.draft.picks.length > 0 && (<><h2 className="mb-2 mt-6 text-lg font-black">Draft</h2><DraftBoard draft={s.draft} name={q.name} /></>)}
           </>
         )}
       </LoreState>

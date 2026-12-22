@@ -79,7 +79,7 @@ const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n
 export function seasonResult(games: LoreGame[], season: number, inProgress: boolean): SeasonResult {
   const st = standings(games, season);
   const seed = new Map(st.map((r, i) => [r.team, i]));
-  const po = games.filter((g) => g.season === season && g.playoff).sort((a, b) => a.week - b.week);
+  const po = games.filter((g) => g.season === season && g.playoff && !g.consolation).sort((a, b) => a.week - b.week);
   const out: SeasonResult = { season, finished: false, champion: null, runnerUp: null, regTop: st[0]?.team ?? null, last: st.at(-1)?.team ?? null, bracket: [], bracketWins: new Map(), teams: st.length };
   if (!po.length) return out;
   const out0 = new Set<string>();
