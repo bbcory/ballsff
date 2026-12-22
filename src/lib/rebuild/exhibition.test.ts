@@ -26,7 +26,8 @@ describe("exhibition (one full game, no franchise)", () => {
       const o = scheduledOpponent(pack, t);
       if (o != null) expect(o).not.toBe(t);
     }
-  });
+    // Builds a full save per team (32): about 5 s on CI, past the default limit.
+  }, 30_000);
 
   it("plays to a final score with the coordinators calling everything", () => {
     const s = exhibitionSave(pack, 6, 15, 7);
