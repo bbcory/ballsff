@@ -1,0 +1,73 @@
+/** Gameday without another person: a game against the computer, practice, how to play and your controls. */
+import { useEffect, useMemo, useState } from "react";
+import { JumpInExhibition } from "@/components/rebuild/gameday/exhibition";
+import { HowToPlay } from "@/components/rebuild/gameday/how-to-play";
+import { JumpInPractice } from "@/components/rebuild/gameday/practice";
+import { JumpSettings, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
+import { NbaPractice } from "@/components/rebuild/nba/gameday/practice";
+import { HoopSettings, useHoopPrefs } from "@/components/rebuild/nba/gameday/prefs";
+import type { RebuildPack } from "@/lib/rebuild/pack";
+import { newSave } from "@/lib/rebuild/season";
+import { loadPack } from "@/lib/rebuild/store";
+import { Loading } from "./loading";
+import { Sheet } from "./parts";
+import type { Start } from "./play";
+
+const HOOP_HOW: [string, string][] = [
+  ["Shoot", "Hold SHOOT and let go when the ring closes on the circle at your feet. Close to the rim it's a lay-up or a dunk."],
+  ["Pass", "PASS goes where the stick points, or tap the man you want. You become whoever catches it."],
+  ["Beat your man", "MOVE is a dribble move the way the stick points. Go against the way he's leaning. Mash it and you lose the ball."],
+  ["Defense", "Stay in front with the stick. CONTEST a shot at the top of his jump. STEAL when the ball is loose: mid-move or just caught."],
+  ["Calls", "The cards on the left run a play for you, or change your defense."],
+  ["Leaving", "Hold the phone sideways. A back swipe pauses, and Leave game is the way out."],
+];
+
+export function Solo({ start, onClose, onPractice }: { start: Exclude<Start, { kind: "search" }>; onClose: () => void; onPractice: () => void }) {
+  if (start.kind === "controls") return start.sport === "nfl" ? <BallControls onClose={onClose} /> : <HoopControls onClose={onClose} />;
+  if (start.kind === "how") {
+    if (start.sport === "nfl") return <HowToPlay onClose={onClose} onPractice={onPractice} />;
+    return (
+      <Sheet title="How to play" onClose={onClose}>
+        <dl className="grid gap-3">
+          {HOOP_HOW.map(([t, x]) => (
+            <div key={t}>
+              <dt className="font-display text-xl leading-tight">{t}</dt>
+              <dd className="text-[15px] leading-snug">{x}</dd>
+            </div>
+          ))}
+        </dl>
+        <button type="button" onClick={onPractice} className="gmd-cta mt-5">
+          Try it on the practice court
+        </button>
+      </Sheet>
+    );
+  }
+  if (start.sport === "nba") return start.kind === "cpu" ? <NbaPractice open="game" team={start.team} foe={start.foe} onClose={onClose} /> : <NbaPractice team={start.team} onClose={onClose} />;
+  return <Ball start={start} onClose={onClose} />;
+}
+function Ball({ start, onClose }: { start: Extract<Start, { kind: "cpu" | "practice" }>; onClose: () => void }) {
+  const [pack, setPack] = useState<RebuildPack | null>(null);
+  const [bad, setBad] = useState(false);
+  useEffect(() => void loadPack().then(setPack, () => setBad(true)), []);
+  const field = useMemo(() => (pack && start.kind === "practice" ? newSave(pack, start.team, 0, 7) : null), [pack, start]);
+  if (!pack) return <Loading bad={bad} onClose={onClose} />;
+  return field ? <JumpInPractice save={field} onClose={onClose} /> : <JumpInExhibition pack={pack} team={start.team} foe={start.kind === "cpu" ? start.foe : undefined} onClose={onClose} />;
+}
+function BallControls({ onClose }: { onClose: () => void }) {
+  const [p, set] = useJumpPrefs();
+  return (
+    <div className="gmd-sheet-back" onClick={onClose}>
+      <div className="w-full pb-[calc(0.75rem+var(--safe-bottom,0px))]" onClick={(e) => e.stopPropagation()}>
+        <JumpSettings prefs={p} update={set} onClose={onClose} />
+      </div>
+    </div>
+  );
+}
+function HoopControls({ onClose }: { onClose: () => void }) {
+  const [p, set] = useHoopPrefs();
+  return (
+    <Sheet title="Controls" onClose={onClose}>
+      <HoopSettings prefs={p} update={set} />
+    </Sheet>
+  );
+}

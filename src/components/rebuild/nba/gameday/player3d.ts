@@ -1,0 +1,1451 @@
+/**
+ * Rebuild NBA · Gameday — one player on the floor. A single skinned body (one draw call, one painted texture: jersey
+ * with his name and number, shorts, face, shoes) on a small skeleton, posed every frame from what the game says he
+ * is doing. Arms and legs are solved to targets (a hand ON the ball, feet ON the floor, a dunk AT the rim), and
+ * everything eases between poses, so nothing snaps.
+ *
+ * It only reads the game. Colors in here are paint, not app theme, so they are fixed values.
+ *
+ * Player space: +z is the way he faces, +y is up, the origin is the floor between his feet. Lengths are feet.
+ */
+import * as THREE from "three";
+import { CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
+import type { Ent } from "@/lib/rebuild/nba/play/sim";
+import { lookOf, PLAIN, type Look } from "./looks";
+
+const TAU = Math.PI * 2;
+const X = (x: number) => x - CT.rimX;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
+
+export function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** What a team wears. */
+export interface TeamLook {
+  body: string;
+  edge: string;
+  ink: string;
+  word: string;
+}
+
+/** What the scene tells a player each frame (scene coordinates). */
+export interface RigCtx {
+  dt: number;
+  clock: number;
+  flip: boolean;
+  /** He has the ball in his hands. */
+  has: boolean;
+  /** He is defending. */
+  guard: boolean;
+  /** Where the game says the ball is, and what it is doing. */
+  ball: THREE.Vector3;
+  ballState: "held" | "shot" | "pass" | "loose" | "net";
+  /** A pass on its way to him: 0…1 along its flight, else −1. */
+  incoming: number;
+  /** He guards the man with the ball. */
+  onBall: boolean;
+  /** The rim the offense is attacking. */
+  rim: THREE.Vector3;
+  /** The nearest opponent, for keeping the ball away from him (scene coordinates), or null. */
+  threat: THREE.Vector3 | null;
+}
+
+// ── the painted texture ─────────────────────────────────────────────────────
+
+const AW = 1024;
+const AH = 512;
+type Rect = [number, number, number, number];
+const R_JERSEY: Rect = [0, 0, 512, 304];
+const R_SHORTS: Rect = [0, 304, 512, 208];
+const R_HEAD: Rect = [512, 0, 384, 384];
+const R_SHOE: Rect = [896, 0, 128, 128];
+const SW = { skin: 0, sock: 1, sleeve: 2, band: 3, hair: 4, palm: 5, tights: 6, white: 7 } as const;
+const swRect = (i: number): Rect => [512 + 64 * (i % 8), 384 + 64 * Math.floor(i / 8), 64, 64];
+
+/** A spot inside a painted region: s across (0…1), t up (0…1). */
+const uvIn = (r: Rect, s: number, t: number, pad = 3): [number, number] => [(r[0] + pad + s * (r[2] - pad * 2)) / AW, 1 - (r[1] + pad + (1 - t) * (r[3] - pad * 2)) / AH];
+const flat = (i: number) => {
+  const p = uvIn(swRect(i), 0.5, 0.5);
+  return () => p;
+};
+
+function shade(hex: string, k: number): string {
+  const c = new THREE.Color(hex);
+  if (k <= 1) c.multiplyScalar(k);
+  else c.lerp(new THREE.Color("#ffffff"), k - 1);
+  return `#${c.getHexString()}`;
+}
+
+interface Style {
+  shoe: string;
+  sole: string;
+  accent: string;
+  sock: string;
+  sleeve: boolean;
+  wrist: number;
+  tights: boolean;
+  headband: boolean;
+  kneePad: boolean;
+}
+
+function styleOf(h: number, look: TeamLook): Style {
+  const shoes = ["#f4f4f2", "#15171c", look.body === "#f3f3f0" ? look.edge : look.body, "#f4f4f2", "#e8452c", "#15171c", "#35d0c0", "#f6c843"];
+  const shoe = shoes[(h >>> 5) % shoes.length]!;
+  return {
+    shoe,
+    sole: shoe === "#f4f4f2" ? "#e9e6dd" : "#f4f4f2",
+    accent: [look.edge, "#f4f4f2", "#ff5a3c", "#15171c"][(h >>> 9) % 4]!,
+    sock: (h >>> 3) % 4 === 0 ? "#15171c" : "#f4f4f2",
+    sleeve: (h >>> 12) % 5 === 0,
+    wrist: (h >>> 14) % 4,
+    tights: (h >>> 17) % 7 === 0,
+    headband: (h >>> 19) % 6 === 0,
+    kneePad: (h >>> 22) % 5 === 0,
+  };
+}
+
+function paintAtlas(cv: HTMLCanvasElement, team: TeamLook, st: Style, look: Look, num: string, name: string) {
+  const c = cv.getContext("2d")!;
+  c.clearRect(0, 0, AW, AH);
+  const skin = look.skin;
+  const skinDark = shade(skin, 0.72);
+  const text = (t: string, x: number, y: number, px: number, max: number, fill: string, stroke?: string) => {
+    c.font = `900 ${px}px "Arial Narrow", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineJoin = "round";
+    if (stroke) {
+      c.lineWidth = Math.max(3, px * 0.11);
+      c.strokeStyle = stroke;
+      c.strokeText(t, x, y, max);
+    }
+    c.fillStyle = fill;
+    c.fillText(t, x, y, max);
+  };
+
+  // Jersey: left side at x = 0, front at a quarter, right side at half, back at three quarters. Top is the neck.
+  {
+    const [x0, y0, w, h] = R_JERSEY;
+    c.save();
+    c.translate(x0, y0);
+    c.beginPath();
+    c.rect(0, 0, w, h);
+    c.clip();
+    c.fillStyle = team.body;
+    c.fillRect(0, 0, w, h);
+    // Side panels.
+    c.fillStyle = team.edge;
+    for (const x of [0, w / 2, w]) c.fillRect(x - 15, 0, 30, h);
+    c.fillStyle = team.body;
+    for (const x of [0, w / 2, w]) c.fillRect(x - 7, 0, 14, h);
+    // The cloth is darker under the arms and where it tucks in.
+    for (const x of [0, w / 2, w]) {
+      const g = c.createLinearGradient(x - 70, 0, x + 70, 0);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(0.5, "rgba(0,0,0,0.26)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      c.fillStyle = g;
+      c.fillRect(x - 70, 0, 140, h);
+    }
+    const low = c.createLinearGradient(0, h * 0.62, 0, h);
+    low.addColorStop(0, "rgba(0,0,0,0)");
+    low.addColorStop(1, "rgba(0,0,0,0.22)");
+    c.fillStyle = low;
+    c.fillRect(0, 0, w, h);
+    const outline = team.edge === team.ink ? team.body : team.edge;
+    text(team.word, w * 0.25, h * 0.34, 34, 150, team.ink, outline);
+    text(num, w * 0.25, h * 0.6, 92, 120, team.ink, outline);
+    text(name, w * 0.75, h * 0.29, 27, 180, team.ink);
+    text(num, w * 0.75, h * 0.61, 122, 150, team.ink, outline);
+    // Arm holes (skin shows through), and the neck: a V in front, a scoop behind.
+    c.lineWidth = 9;
+    c.strokeStyle = team.edge;
+    c.fillStyle = skin;
+    for (const x of [0, w / 2, w]) {
+      c.beginPath();
+      c.ellipse(x, h * 0.2, w * 0.062, h * 0.27, 0, 0, TAU);
+      c.fill();
+      c.stroke();
+    }
+    c.beginPath();
+    c.moveTo(w * 0.25 - 50, -4);
+    c.quadraticCurveTo(w * 0.25 - 30, h * 0.12, w * 0.25, h * 0.2);
+    c.quadraticCurveTo(w * 0.25 + 30, h * 0.12, w * 0.25 + 50, -4);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.ellipse(w * 0.75, 0, 46, h * 0.1, 0, 0, TAU);
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+
+  // Shorts: same wrap. The top third is the seat, the rest is a leg (its outer seam at x = 0).
+  {
+    const [x0, y0, w, h] = R_SHORTS;
+    c.save();
+    c.translate(x0, y0);
+    c.beginPath();
+    c.rect(0, 0, w, h);
+    c.clip();
+    c.fillStyle = team.body;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = team.edge;
+    for (const x of [0, w / 2, w]) c.fillRect(x - 20, 0, 40, h);
+    c.fillStyle = team.body;
+    for (const x of [0, w / 2, w]) c.fillRect(x - 9, 0, 18, h);
+    c.fillStyle = team.edge;
+    c.fillRect(0, 0, w, 14);
+    c.fillRect(0, h - 12, w, 12);
+    c.fillStyle = "rgba(0,0,0,0.18)";
+    c.fillRect(0, 14, w, 5);
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, "rgba(0,0,0,0.1)");
+    g.addColorStop(0.4, "rgba(0,0,0,0)");
+    g.addColorStop(1, "rgba(0,0,0,0.2)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+    text(team.word, w * 0.2, h * 0.72, 24, 90, team.ink);
+    c.restore();
+  }
+
+  // Head: the face is in the middle, the back of the head at both edges; top of the head at the top.
+  {
+    const [x0, y0, w, h] = R_HEAD;
+    c.save();
+    c.translate(x0, y0);
+    c.beginPath();
+    c.rect(0, 0, w, h);
+    c.clip();
+    c.fillStyle = skin;
+    c.fillRect(0, 0, w, h);
+    const cx = w / 2;
+    // Soft modelling: cheeks and brow catch light, the jaw and temples fall off.
+    const lit = c.createRadialGradient(cx, h * 0.46, 10, cx, h * 0.5, w * 0.34);
+    lit.addColorStop(0, "rgba(255,235,215,0.16)");
+    lit.addColorStop(1, "rgba(0,0,0,0.16)");
+    c.fillStyle = lit;
+    c.fillRect(0, 0, w, h);
+    const under = c.createLinearGradient(0, h * 0.72, 0, h);
+    under.addColorStop(0, "rgba(0,0,0,0)");
+    under.addColorStop(1, "rgba(0,0,0,0.38)");
+    c.fillStyle = under;
+    c.fillRect(0, 0, w, h);
+    const hairCol = look.hair;
+    /** Where the hair stops, down from the top, at a spot across the head. */
+    const line = (x: number) => {
+      const d = Math.abs(x / w - 0.5);
+      if (d < 0.1) return h * (0.265 + d * 0.25);
+      if (d < 0.17) return h * lerp(0.29, 0.5, smooth((d - 0.1) / 0.07));
+      if (d < 0.22) return h * lerp(0.5, 0.42, smooth((d - 0.17) / 0.05));
+      return h * lerp(0.42, 0.7, smooth((d - 0.22) / 0.2));
+    };
+    const cap = (alpha: number, grow: number) => {
+      c.globalAlpha = alpha;
+      c.fillStyle = hairCol;
+      c.beginPath();
+      c.moveTo(0, 0);
+      for (let x = 0; x <= w; x += 6) c.lineTo(x, line(x) + grow);
+      c.lineTo(w, 0);
+      c.closePath();
+      c.fill();
+      c.globalAlpha = 1;
+    };
+    if (look.top === 0) cap(0.3, 0);
+    else {
+      // A fade: soft at the edge, solid above it.
+      cap(0.28, 16);
+      cap(0.5, 8);
+      cap(1, 0);
+    }
+    if (st.headband) {
+      c.fillStyle = team.body === "#f3f3f0" ? team.edge : "#f4f4f2";
+      c.fillRect(0, h * 0.25, w, h * 0.075);
+      c.fillStyle = "rgba(0,0,0,0.25)";
+      c.fillRect(0, h * 0.32, w, 3);
+    }
+    if (look.beard) {
+      c.fillStyle = hairCol;
+      c.shadowColor = hairCol;
+      c.shadowBlur = 7;
+      c.beginPath();
+      c.moveTo(cx - w * 0.165, h * 0.47);
+      c.quadraticCurveTo(cx - w * 0.16, h * 0.74, cx - w * 0.07, h * 0.83);
+      c.lineTo(cx + w * 0.07, h * 0.83);
+      c.quadraticCurveTo(cx + w * 0.16, h * 0.74, cx + w * 0.165, h * 0.47);
+      c.quadraticCurveTo(cx + w * 0.115, h * 0.62, cx + w * 0.062, h * 0.585);
+      c.quadraticCurveTo(cx, h * 0.555, cx - w * 0.062, h * 0.585);
+      c.quadraticCurveTo(cx - w * 0.115, h * 0.62, cx - w * 0.165, h * 0.47);
+      c.fill();
+      c.shadowBlur = 0;
+    }
+    const ey = h * 0.435;
+    for (const sd of [-1, 1]) {
+      const ex = cx + sd * w * 0.06;
+      c.fillStyle = "rgba(0,0,0,0.2)";
+      c.beginPath();
+      c.ellipse(ex, ey + 1, 14, 8, 0, 0, TAU);
+      c.fill();
+      c.fillStyle = "#f6f1e9";
+      c.beginPath();
+      c.ellipse(ex, ey, 10.5, 6, 0, 0, TAU);
+      c.fill();
+      c.fillStyle = "#2a1a10";
+      c.beginPath();
+      c.arc(ex, ey + 0.3, 5.4, 0, TAU);
+      c.fill();
+      c.fillStyle = "#0a0706";
+      c.beginPath();
+      c.arc(ex, ey + 0.3, 2.7, 0, TAU);
+      c.fill();
+      c.fillStyle = "rgba(255,255,255,0.9)";
+      c.beginPath();
+      c.arc(ex + 2.4, ey - 2, 1.6, 0, TAU);
+      c.fill();
+      c.strokeStyle = "#140d09";
+      c.lineWidth = 3.4;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(ex - 11.5, ey - 2.5);
+      c.quadraticCurveTo(ex, ey - 9, ex + 11.5, ey - 2.5);
+      c.stroke();
+      // Brow: low and set.
+      c.strokeStyle = shade(hairCol, 0.8);
+      c.lineWidth = 7;
+      c.beginPath();
+      c.moveTo(ex - sd * 13, ey - 12);
+      c.quadraticCurveTo(ex + sd * 2, ey - 19, ex + sd * 16, ey - 15);
+      c.stroke();
+    }
+    c.strokeStyle = skinDark;
+    c.lineWidth = 3.5;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(cx - 11, h * 0.545);
+    c.quadraticCurveTo(cx, h * 0.57, cx + 11, h * 0.545);
+    c.stroke();
+    c.fillStyle = "rgba(0,0,0,0.5)";
+    for (const sd of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(cx + sd * 6.5, h * 0.548, 3, 2, 0, 0, TAU);
+      c.fill();
+    }
+    // Mouth.
+    c.strokeStyle = shade(skin, 0.45);
+    c.lineWidth = 3.6;
+    c.beginPath();
+    c.moveTo(cx - 19, h * 0.635);
+    c.quadraticCurveTo(cx, h * 0.648, cx + 19, h * 0.635);
+    c.stroke();
+    c.strokeStyle = "rgba(120,60,50,0.35)";
+    c.lineWidth = 5;
+    c.beginPath();
+    c.moveTo(cx - 13, h * 0.652);
+    c.quadraticCurveTo(cx, h * 0.668, cx + 13, h * 0.652);
+    c.stroke();
+    c.restore();
+  }
+
+  // Shoe: sole at the bottom, the upper, a stripe, the collar on top.
+  {
+    const [x0, y0, w, h] = R_SHOE;
+    c.fillStyle = st.shoe;
+    c.fillRect(x0, y0, w, h);
+    c.fillStyle = st.accent;
+    c.fillRect(x0, y0 + h * 0.4, w, h * 0.14);
+    c.fillStyle = shade(st.shoe, 0.78);
+    c.fillRect(x0, y0, w, h * 0.16);
+    c.fillStyle = st.sole;
+    c.fillRect(x0, y0 + h * 0.74, w, h * 0.26);
+    c.fillStyle = "rgba(0,0,0,0.3)";
+    c.fillRect(x0, y0 + h * 0.72, w, 3);
+  }
+
+  const sw = (i: number, col: string) => {
+    const [x, y, w, h] = swRect(i);
+    c.fillStyle = col;
+    c.fillRect(x, y, w, h);
+  };
+  sw(SW.skin, skin);
+  sw(SW.sock, st.sock);
+  sw(SW.sleeve, st.tights ? "#15171c" : team.body === "#f3f3f0" ? "#f4f4f2" : "#15171c");
+  sw(SW.band, team.body === "#f3f3f0" ? team.edge : "#f4f4f2");
+  sw(SW.hair, look.hair);
+  sw(SW.palm, shade(skin, 1.12));
+  sw(SW.tights, "#15171c");
+  sw(SW.white, "#f4f4f2");
+}
+
+// ── the body ────────────────────────────────────────────────────────────────
+
+const B = { root: 0, hips: 1, chest: 2, head: 3, armL: 4, foreL: 5, handL: 6, armR: 7, foreR: 8, handR: 9, legL: 10, shinL: 11, footL: 12, legR: 13, shinR: 14, footR: 15 } as const;
+type W3 = [number, number, number];
+interface Ring {
+  /** Center, and half-widths across (x) and front to back (z). */
+  c: [number, number, number];
+  rx: number;
+  rz: number;
+  /** Two bones and how much of the second. */
+  w: W3;
+  uv: (f: number) => [number, number];
+  /** Nothing below this (toward the back of the ring) — a flat sole. */
+  floor?: number;
+}
+
+class Geo {
+  p: number[] = [];
+  n: number[] = [];
+  uv: number[] = [];
+  bi: number[] = [];
+  bw: number[] = [];
+  ix: number[] = [];
+  private v(x: number, y: number, z: number, nx: number, ny: number, nz: number, uv: [number, number], w: W3) {
+    this.p.push(x, y, z);
+    const l = Math.hypot(nx, ny, nz) || 1;
+    this.n.push(nx / l, ny / l, nz / l);
+    this.uv.push(uv[0], uv[1]);
+    this.bi.push(w[0], w[1], 0, 0);
+    this.bw.push(1 - w[2], w[2], 0, 0);
+    return this.p.length / 3 - 1;
+  }
+  private quad(a: number, b: number, c: number, d: number) {
+    // Wound so the face looks the way its corners' normals do.
+    const P = this.p;
+    const N = this.n;
+    const ux = P[b * 3]! - P[a * 3]!, uy = P[b * 3 + 1]! - P[a * 3 + 1]!, uz = P[b * 3 + 2]! - P[a * 3 + 2]!;
+    const vx = P[d * 3]! - P[a * 3]!, vy = P[d * 3 + 1]! - P[a * 3 + 1]!, vz = P[d * 3 + 2]! - P[a * 3 + 2]!;
+    const gx = uy * vz - uz * vy, gy = uz * vx - ux * vz, gz = ux * vy - uy * vx;
+    const nx = N[a * 3]! + N[c * 3]!, ny = N[a * 3 + 1]! + N[c * 3 + 1]!, nz = N[a * 3 + 2]! + N[c * 3 + 2]!;
+    if (gx * nx + gy * ny + gz * nz >= 0) this.ix.push(a, b, d, b, c, d);
+    else this.ix.push(a, d, b, b, d, c);
+  }
+  /**
+   * A tube through the rings (stacked along y), closed at both ends. `along` turns it to lie along z instead (a
+   * shoe): ring "y" runs heel to toe and ring "z" is up.
+   */
+  tube(rings: Ring[], seg: number, along = false) {
+    const rows: number[][] = [];
+    rings.forEach((r, i) => {
+      const a = rings[Math.max(0, i - 1)]!;
+      const b = rings[Math.min(rings.length - 1, i + 1)]!;
+      const dy = b.c[1] - a.c[1];
+      const slope = Math.abs(dy) > 1e-5 ? -((b.rx + b.rz) / 2 - (a.rx + a.rz) / 2) / dy : 0;
+      const row: number[] = [];
+      for (let j = 0; j <= seg; j++) {
+        const f = j / seg;
+        const cs = -Math.cos(f * TAU);
+        const sn = Math.sin(f * TAU);
+        const x = r.c[0] + cs * r.rx;
+        let y = r.c[1];
+        let z = r.c[2] + sn * r.rz;
+        let nx = cs * r.rz, ny = slope * Math.min(r.rx, r.rz), nz = sn * r.rx;
+        if (r.floor !== undefined && z < r.floor) {
+          z = r.floor;
+          nx *= 0.3;
+          nz = -Math.abs(r.rx);
+        }
+        if (along) {
+          [y, z] = [z, y];
+          [ny, nz] = [nz, ny];
+        }
+        row.push(this.v(x, y, z, nx, ny, nz, r.uv(f), r.w));
+      }
+      rows.push(row);
+    });
+    for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j < seg; j++) this.quad(rows[i]![j]!, rows[i]![j + 1]!, rows[i + 1]![j + 1]!, rows[i + 1]![j]!);
+    // Ends.
+    for (const [r, row, dir] of [[rings[0]!, rows[0]!, -1], [rings[rings.length - 1]!, rows[rows.length - 1]!, 1]] as const) {
+      const s = Math.sign(rings[rings.length - 1]!.c[1] - rings[0]!.c[1]) * dir;
+      const c = along ? this.v(r.c[0], r.c[2], r.c[1], 0, 0, s, r.uv(0.25), r.w) : this.v(r.c[0], r.c[1], r.c[2], 0, s, 0, r.uv(0.25), r.w);
+      for (let j = 0; j < seg; j++) {
+        const a = row[j]!, b = row[j + 1]!;
+        const P = this.p;
+        const ux = P[a * 3]! - P[c * 3]!, uy = P[a * 3 + 1]! - P[c * 3 + 1]!, uz = P[a * 3 + 2]! - P[c * 3 + 2]!;
+        const vx = P[b * 3]! - P[c * 3]!, vy = P[b * 3 + 1]! - P[c * 3 + 1]!, vz = P[b * 3 + 2]! - P[c * 3 + 2]!;
+        const g = along ? ux * vy - uy * vx : uz * vx - ux * vz;
+        if (g * s >= 0) this.ix.push(c, a, b);
+        else this.ix.push(c, b, a);
+      }
+    }
+  }
+  /** A ball stretched to (rx, ry, rz) about a center, shaped by `bump` (which moves a point given where it is on it). */
+  ball(c: [number, number, number], rx: number, ry: number, rz: number, w: W3, uv: (u: number, v: number) => [number, number], lat = 8, lon = 10, bump?: (u: number, v: number, p: [number, number, number]) => void) {
+    const rows: number[][] = [];
+    for (let i = 0; i <= lat; i++) {
+      const v = i / lat;
+      const a = v * Math.PI;
+      const row: number[] = [];
+      for (let j = 0; j <= lon; j++) {
+        const u = j / lon;
+        const f = 0.75 + u;
+        const cs = -Math.cos(f * TAU) * Math.sin(a);
+        const sn = Math.sin(f * TAU) * Math.sin(a);
+        const p: [number, number, number] = [cs * rx, -Math.cos(a) * ry, sn * rz];
+        bump?.(u, v, p);
+        row.push(this.v(c[0] + p[0], c[1] + p[1], c[2] + p[2], p[0] / (rx * rx), p[1] / (ry * ry), p[2] / (rz * rz), uv(u, v), w));
+      }
+      rows.push(row);
+    }
+    for (let i = 0; i < lat; i++) for (let j = 0; j < lon; j++) this.quad(rows[i]![j]!, rows[i]![j + 1]!, rows[i + 1]![j + 1]!, rows[i + 1]![j]!);
+  }
+  build(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(this.bi, 4));
+    g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(this.bw, 4));
+    g.setIndex(this.ix);
+    return g;
+  }
+}
+
+/** A light edge on everything that turns away from the camera, so players stand off the floor and the crowd. */
+function rimLit(m: THREE.MeshStandardMaterial) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `float rimK = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.2);
+       outgoingLight += vec3(0.62, 0.74, 1.0) * rimK * 0.42 * (0.35 + diffuseColor.rgb * 0.9);
+       #include <opaque_fragment>`,
+    );
+  };
+  m.customProgramCacheKey = () => "nb-rim-lit";
+}
+
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _c = new THREE.Vector3();
+const _d = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _q2 = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Two bones to a target. `t` and `pole` are in the upper bone's parent space, measured from its joint; the middle
+ * joint (elbow, knee) is turned toward `pole`. `sign` +1 bends forward (an elbow), −1 back (a knee).
+ */
+function reach(upper: THREE.Object3D, lower: THREE.Object3D, t: THREE.Vector3, pole: THREE.Vector3, L1: number, L2: number, sign: number) {
+  const d = clamp(t.length(), Math.abs(L1 - L2) + 0.02, (L1 + L2) * 0.999);
+  const cos = clamp((d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2), -1, 1);
+  const th = Math.acos(cos);
+  _a.set(0, -L1 - L2 * cos, sign * L2 * Math.sin(th)).normalize();
+  _b.copy(t).normalize();
+  _q.setFromUnitVectors(_a, _b);
+  _c.set(0, -1, 0).applyQuaternion(_q);
+  _c.addScaledVector(_b, -_c.dot(_b));
+  _d.copy(pole).addScaledVector(_b, -pole.dot(_b));
+  if (_c.lengthSq() > 1e-6 && _d.lengthSq() > 1e-6) {
+    _c.normalize();
+    _d.normalize();
+    let a = Math.acos(clamp(_c.dot(_d), -1, 1));
+    if (_a.crossVectors(_c, _d).dot(_b) < 0) a = -a;
+    _q.premultiply(_q2.setFromAxisAngle(_b, a));
+  }
+  upper.quaternion.copy(_q);
+  lower.rotation.set(-sign * th, 0, 0);
+}
+
+type Bit = "pass" | "cheer" | "three" | "slam" | "sad" | "clap" | "reach" | "swat" | "what";
+const BIT_T: Record<Bit, number> = { pass: 0.42, cheer: 1.5, three: 1.9, slam: 1.7, sad: 1.6, clap: 1.1, reach: 0.3, swat: 0.45, what: 1.5 };
+
+export class Rig {
+  readonly root = new THREE.Group();
+  readonly blob: THREE.Mesh;
+  /** Height in feet. */
+  readonly H: number;
+  /** Where the ball is when he has it (scene coordinates). */
+  readonly ballPos = new THREE.Vector3();
+  private bones: THREE.Bone[] = [];
+  private mesh: THREE.SkinnedMesh;
+  private own: { dispose(): void }[] = [];
+  private gone = false;
+  private L: { thigh: number; shin: number; upper: number; fore: number; hipY: number; hipX: number; shX: number; shY: number; chestY: number; ankle: number };
+  private hsh: number;
+  private big: boolean;
+
+  // Motion state.
+  private phase = 0;
+  private drib = 0;
+  private yaw = 0;
+  private px = 0;
+  private pz = 0;
+  private pvf = 0;
+  private pvr = 0;
+  private acf = 0;
+  private acr = 0;
+  private lastZ = 0;
+  private land = 0;
+  private fresh = true;
+  private side = 1;
+  private sideK = 1;
+  private hadBall = false;
+  private glueR = 0;
+  private glueL = 0;
+  private dribK = 0;
+  private bit: { k: Bit; t: number; T: number; at: THREE.Vector3 | null } | null = null;
+  /** Smoothed pose: [hipDrop, hipPitch, hipRoll, hipYaw, spinePitch, spineRoll, spineYaw, headYaw, headPitch, wristR, wristL, stance, hipZ]. */
+  private ch = new Float32Array(13);
+  private handR = new THREE.Vector3();
+  private handL = new THREE.Vector3();
+  private footR = new THREE.Vector3();
+  private footL = new THREE.Vector3();
+  private pitchR = 0;
+  private pitchL = 0;
+  private bl = new THREE.Vector3();
+  private cos = 1;
+  private sin = 0;
+
+  constructor(e: Ent, team: TeamLook, shadowMat: THREE.Material, blobGeo: THREE.BufferGeometry, maxAniso: number) {
+    const H = (this.H = e.pl.ht / 12);
+    const h = (this.hsh = hash(e.pl.id));
+    this.big = e.pl.p === "C" || e.pl.p === "PF";
+    const bulk = 0.96 + ((h >>> 8) % 100) / 600 + (e.pl.p === "C" ? 0.13 : e.pl.p === "PF" ? 0.08 : e.pl.p === "SF" ? 0.03 : 0);
+    const st = styleOf(h, team);
+    const L = (this.L = { thigh: H * 0.245, shin: H * 0.235, upper: H * 0.168, fore: H * 0.152, hipY: H * 0.56, hipX: H * 0.05 * bulk, shX: H * 0.124 * bulk, shY: H * 0.808, chestY: H * 0.63, ankle: H * 0.045 });
+
+    // Skeleton, standing with his arms at his sides.
+    const bone = (parent: THREE.Object3D, x: number, y: number, z: number) => {
+      const b = new THREE.Bone();
+      b.position.set(x, y, z);
+      parent.add(b);
+      this.bones.push(b);
+      return b;
+    };
+    const root = bone(this.root, 0, 0, 0);
+    const hips = bone(root, 0, L.hipY, 0);
+    const chest = bone(hips, 0, L.chestY - L.hipY, 0);
+    bone(chest, 0, H * 0.848 - L.chestY, 0);
+    for (const sd of [-1, 1]) {
+      const arm = bone(chest, sd * L.shX, L.shY - L.chestY, 0);
+      const fore = bone(arm, 0, -L.upper, 0);
+      bone(fore, 0, -L.fore, 0);
+    }
+    for (const sd of [-1, 1]) {
+      const leg = bone(hips, sd * L.hipX, H * 0.525 - L.hipY, 0);
+      const shin = bone(leg, 0, -L.thigh, 0);
+      bone(shin, 0, -L.shin, 0);
+    }
+
+    // Skin.
+    const g = new Geo();
+    const u = H;
+    const jersey = (v: number) => (f: number) => uvIn(R_JERSEY, f, v);
+    const seat = (v: number) => (f: number) => uvIn(R_SHORTS, f, lerp(0.66, 1, v));
+    const legCloth = (v: number) => (f: number) => uvIn(R_SHORTS, f, lerp(0, 0.66, v));
+    const skin = flat(SW.skin);
+    // Torso, waist to the base of the neck.
+    const torso: [number, number, number, number][] = [
+      [0.585, 0.08, 0.06, 0],
+      [0.62, 0.079, 0.059, 0.15],
+      [0.67, 0.084, 0.062, 0.6],
+      [0.72, 0.097, 0.067, 1],
+      [0.765, 0.106, 0.07, 1],
+      [0.8, 0.111, 0.066, 1],
+      [0.822, 0.092, 0.056, 1],
+      [0.84, 0.05, 0.044, 1],
+      [0.852, 0.036, 0.037, 1],
+    ];
+    g.tube(
+      torso.map(([y, rx, rz, t]): Ring => ({ c: [0, y * u, y > 0.7 ? -0.004 * u : 0], rx: rx * u * bulk, rz: rz * u * bulk, w: [B.hips, B.chest, t], uv: jersey((y - 0.585) / (0.852 - 0.585)) })),
+      20,
+    );
+    // Neck.
+    g.tube(
+      [0.84, 0.868, 0.892].map((y, i): Ring => ({ c: [0, y * u, 0.002 * u], rx: (0.034 - i * 0.002) * u * bulk, rz: (0.036 - i * 0.002) * u * bulk, w: [B.chest, B.head, i / 2], uv: skin })),
+      12,
+    );
+    // Shorts: the seat, then a loose leg each side.
+    g.tube(
+      ([[0.475, 0.092, 0.07], [0.52, 0.094, 0.071], [0.565, 0.086, 0.065], [0.598, 0.082, 0.062]] as const).map(([y, rx, rz], i): Ring => ({ c: [0, y * u, -0.003 * u], rx: rx * u * bulk, rz: rz * u * bulk, w: [B.hips, B.chest, 0], uv: seat(i / 3) })),
+      20,
+    );
+    for (const sd of [-1, 1]) {
+      const leg = sd < 0 ? B.legL : B.legR;
+      g.tube(
+        ([[0.325, 0.062, 0.066, 1], [0.39, 0.061, 0.066, 1], [0.46, 0.058, 0.066, 0.75], [0.51, 0.05, 0.062, 0.35]] as const).map(([y, rx, rz, t], i): Ring => ({ c: [sd * (0.05 + (i === 0 ? 0.004 : 0)) * u * bulk, y * u, -0.002 * u], rx: rx * u * bulk, rz: rz * u * bulk, w: [B.hips, leg, t], uv: legCloth(i / 3) })),
+        14,
+      );
+      // Leg: thigh, knee, calf, ankle (with whatever he wears on it).
+      const shinB = sd < 0 ? B.shinL : B.shinR;
+      const tights = flat(SW.tights);
+      const pad = flat(SW.sleeve);
+      const sock = flat(SW.sock);
+      const cover = st.tights ? tights : skin;
+      const knee = st.kneePad && sd > 0 ? pad : cover;
+      const sockTop = (h >>> 3) % 3 === 0 ? 0.2 : 0.12;
+      const legRings: [number, number, W3, (f: number) => [number, number]][] = [
+        [0.41, 0.054, [leg, shinB, 0], cover],
+        [0.35, 0.05, [leg, shinB, 0], cover],
+        [0.32, 0.046, [leg, shinB, 0.1], cover],
+        [0.32, st.kneePad && sd > 0 ? 0.048 : 0.046, [leg, shinB, 0.1], knee],
+        [0.295, 0.043, [leg, shinB, 0.35], knee],
+        [0.27, 0.041, [leg, shinB, 0.7], knee],
+        [0.25, 0.042, [leg, shinB, 1], knee],
+        [0.25, 0.042, [leg, shinB, 1], cover],
+        [0.215, 0.045, [leg, shinB, 1], cover],
+        [sockTop, lerp(0.03, 0.043, (sockTop - 0.1) / 0.11), [leg, shinB, 1], cover],
+        [sockTop, lerp(0.03, 0.043, (sockTop - 0.1) / 0.11) + 0.002, [leg, shinB, 1], sock],
+        [0.1, 0.03, [leg, shinB, 1], sock],
+        [0.06, 0.028, [leg, shinB, 1], sock],
+      ];
+      g.tube(
+        legRings.map(([y, r, w, uv]): Ring => ({ c: [sd * 0.05 * u * bulk, y * u, y < 0.26 && y > 0.15 ? -0.006 * u : 0], rx: r * u * bulk, rz: r * u * bulk * 1.06, w, uv })),
+        12,
+      );
+      // Shoe: heel to toe, chunky.
+      const footB = sd < 0 ? B.footL : B.footR;
+      const shoeUv = (f: number, top: number) => uvIn(R_SHOE, 0.5, clamp(0.5 + Math.sin(f * TAU) * 0.5 * top + (1 - top) * 0.3, 0, 1));
+      const k = 1.14;
+      const shoe: [number, number, number, number][] = [
+        [-0.05, 0.02, 0.02, 0.03],
+        [-0.04, 0.032, 0.036, 0.04],
+        [-0.012, 0.036, 0.04, 0.042],
+        [0.02, 0.037, 0.036, 0.04],
+        [0.045, 0.04, 0.03, 0.032],
+        [0.08, 0.04, 0.026, 0.027],
+        [0.105, 0.034, 0.022, 0.023],
+        [0.122, 0.02, 0.015, 0.017],
+      ];
+      g.tube(
+        shoe.map(([z, rx, rz, cz]): Ring => ({ c: [sd * 0.05 * u * bulk, z * u * k, cz * u * k], rx: rx * u * k, rz: rz * u * k, w: [footB, footB, 0], uv: (f: number) => shoeUv(f, 1), floor: 0.004 * u })),
+        12,
+        true,
+      );
+      // Arm: shoulder cap, biceps, elbow, forearm, wrist.
+      const arm = sd < 0 ? B.armL : B.armR;
+      const fore = sd < 0 ? B.foreL : B.foreR;
+      const hand = sd < 0 ? B.handL : B.handR;
+      const sleeve = st.sleeve && sd > 0 ? flat(SW.sleeve) : skin;
+      const band = flat(SW.band);
+      const wb = st.wrist === 1 || (st.wrist === 2 && sd > 0);
+      const sy = 0.808;
+      const armRings: [number, number, W3, (f: number) => [number, number]][] = [
+        [sy + 0.028, 0.014, [B.chest, arm, 1], skin],
+        [sy + 0.018, 0.03, [B.chest, arm, 1], skin],
+        [sy, 0.037, [B.chest, arm, 1], skin],
+        [sy - 0.04, 0.0355, [arm, fore, 0], skin],
+        [sy - 0.075, 0.033, [arm, fore, 0], skin],
+        [sy - 0.075, st.sleeve && sd > 0 ? 0.034 : 0.033, [arm, fore, 0], sleeve],
+        [sy - 0.12, 0.029, [arm, fore, 0.1], sleeve],
+        [sy - 0.15, 0.026, [arm, fore, 0.35], sleeve],
+        [sy - 0.168, 0.0255, [arm, fore, 0.6], sleeve],
+        [sy - 0.19, 0.0275, [arm, fore, 0.9], sleeve],
+        [sy - 0.225, 0.027, [arm, fore, 1], sleeve],
+        [sy - 0.27, 0.0215, [arm, fore, 1], sleeve],
+        [sy - 0.27, wb ? 0.0228 : 0.0215, [arm, fore, 1], wb ? band : sleeve],
+        [sy - 0.298, wb ? 0.0212 : 0.0195, [arm, fore, 1], wb ? band : sleeve],
+        [sy - 0.298, 0.0195, [arm, fore, 1], skin],
+        [sy - 0.322, 0.018, [fore, hand, 0.6], skin],
+      ];
+      g.tube(
+        armRings.map(([y, r, w, uv]): Ring => ({ c: [sd * 0.124 * u * bulk, y * u, 0], rx: r * u * bulk, rz: r * u * bulk * 1.04, w, uv })),
+        10,
+      );
+      // Hand: palm, four fingers and a thumb (big, so it reads from across the floor).
+      const hx = sd * 0.124 * u * bulk;
+      const hy = (sy - 0.322) * u;
+      const palm = flat(SW.palm);
+      g.ball([hx, hy - 0.022 * u, 0.003 * u], 0.0125 * u, 0.026 * u, 0.026 * u, [hand, hand, 0], skin, 5, 8);
+      for (let f = 0; f < 4; f++) {
+        const fz = (-0.019 + f * 0.0127) * u;
+        const len = [0.021, 0.025, 0.026, 0.022][f]! * u;
+        g.ball([hx - sd * 0.003 * u, hy - 0.046 * u - len * 0.55, fz + 0.003 * u], 0.0068 * u, len, 0.0064 * u, [hand, hand, 0], f % 2 ? skin : palm, 4, 5);
+      }
+      g.ball([hx - sd * 0.004 * u, hy - 0.022 * u, 0.034 * u], 0.0075 * u, 0.02 * u, 0.0085 * u, [hand, hand, 0], skin, 4, 5);
+    }
+    // Head: a face painted on a shaped ball, plus ears.
+    const hc = 0.935 * u;
+    const hk = 1.17;
+    g.ball(
+      [0, hc, 0.004 * u],
+      0.056 * u * hk,
+      0.078 * u * hk,
+      0.066 * u * hk,
+      [B.head, B.head, 0],
+      (uu, v) => uvIn(R_HEAD, uu, v, 2),
+      16,
+      24,
+      (uu, v, p) => {
+        // Jaw narrows to the chin; the nose and brow push out; the back of the head is fuller.
+        const jaw = v < 0.5 ? lerp(0.66, 1, smooth(v / 0.5)) : 1;
+        p[0] *= jaw;
+        p[2] *= v < 0.5 ? lerp(0.8, 1, smooth(v / 0.5)) : 1;
+        const du = uu - 0.5;
+        const front = Math.exp(-(du * du) / 0.0016);
+        p[2] += u * hk * (0.016 * front * Math.exp(-((v - 0.455) ** 2) / 0.0022) + 0.005 * Math.exp(-(du * du) / 0.012) * Math.exp(-((v - 0.585) ** 2) / 0.0012) + 0.006 * front * Math.exp(-((v - 0.36) ** 2) / 0.002));
+        if (Math.abs(du) > 0.3 && v > 0.45) p[2] *= 1.06;
+      },
+    );
+    for (const sd of [-1, 1]) g.ball([sd * 0.06 * u * hk, hc - 0.004 * u, -0.004 * u], 0.009 * u, 0.021 * u, 0.014 * u, [B.head, B.head, 0], skin, 4, 6);
+
+    const geo = g.build();
+    const cv = document.createElement("canvas");
+    cv.width = AW;
+    cv.height = AH;
+    const num = (e.pl.j || "0").slice(0, 2);
+    const name = (e.pl.n.split(" ").slice(1).join(" ") || e.pl.n).replace(/ (Jr\.?|Sr\.?|II|III|IV)$/, "").toUpperCase();
+    paintAtlas(cv, team, st, PLAIN, num, name);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = Math.min(4, maxAniso);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0, envMapIntensity: 0.9 });
+    rimLit(mat);
+    const mesh = (this.mesh = new THREE.SkinnedMesh(geo, mat));
+    mesh.castShadow = true;
+    mesh.frustumCulled = false;
+    mesh.layers.enable(1);
+    this.root.add(mesh);
+    this.root.updateMatrixWorld(true);
+    mesh.bind(new THREE.Skeleton(this.bones));
+    this.own.push(geo, tex, mat);
+
+    // His own skin, hair and beard once his photo has been read.
+    lookOf(e.pl.id).then((k: Look) => {
+      if (this.gone) return;
+      paintAtlas(cv, team, st, k, num, name);
+      tex.needsUpdate = true;
+      if (k.top === 2) {
+        const hm = new THREE.MeshStandardMaterial({ color: k.hair, roughness: 0.96 });
+        rimLit(hm);
+        const kind = (h >>> 25) % 3;
+        const hg = kind === 0 ? new THREE.SphereGeometry(1, 14, 10) : kind === 1 ? new THREE.CylinderGeometry(0.92, 1, 1, 14) : new THREE.IcosahedronGeometry(1, 1);
+        const hair = new THREE.Mesh(hg, hm);
+        if (kind === 0) {
+          hair.scale.set(0.072 * u * hk, 0.066 * u * hk, 0.076 * u * hk);
+          hair.position.set(0, hc - H * 0.848 + 0.034 * u, -0.006 * u);
+        } else if (kind === 1) {
+          hair.scale.set(0.056 * u * hk, 0.05 * u, 0.062 * u * hk);
+          hair.position.set(0, hc - H * 0.848 + 0.08 * u, -0.002 * u);
+        } else {
+          hair.scale.set(0.066 * u * hk, 0.07 * u * hk, 0.074 * u * hk);
+          hair.position.set(0, hc - H * 0.848 + 0.03 * u, -0.012 * u);
+        }
+        hair.castShadow = true;
+        hair.layers.enable(1);
+        this.bones[B.head]!.add(hair);
+        this.own.push(hg, hm);
+      }
+    });
+
+    this.blob = new THREE.Mesh(blobGeo, shadowMat);
+    this.blob.rotation.x = -Math.PI / 2;
+    this.blob.renderOrder = 1;
+    this.footR.set(0.07 * H, L.ankle, 0);
+    this.footL.set(-0.07 * H, L.ankle, 0);
+    this.handR.set(L.shX + 0.3, H * 0.5, 0.2);
+    this.handL.set(-L.shX - 0.3, H * 0.5, 0.2);
+  }
+
+  /** A point in the scene, in player space. */
+  private toLocal(v: THREE.Vector3, out: THREE.Vector3) {
+    const dx = v.x - this.root.position.x;
+    const dz = v.z - this.root.position.z;
+    return out.set(dx * this.cos - dz * this.sin, v.y - this.root.position.y, dx * this.sin + dz * this.cos);
+  }
+  private toScene(v: THREE.Vector3, out: THREE.Vector3) {
+    return out.set(v.x * this.cos + v.z * this.sin + this.root.position.x, v.y + this.root.position.y, -v.x * this.sin + v.z * this.cos + this.root.position.z);
+  }
+
+  /** Pose him for this frame. */
+  update(e: Ent, cx: RigCtx) {
+    const H = this.H;
+    const L = this.L;
+    const dt = Math.min(cx.dt, 0.1);
+    const { clock, flip, has, guard } = cx;
+    const wx = flip ? -X(e.x) : X(e.x);
+    const wz = flip ? CT.len - e.y : e.y;
+    const jumped = Math.hypot(wx - this.px, wz - this.pz) > 7;
+    const snap = this.fresh || jumped;
+    this.fresh = false;
+    this.px = wx;
+    this.pz = wz;
+    const K = (rate: number) => (snap ? 1 : ease(rate, dt));
+
+    // Facing turns quickly, never instantly.
+    const want = Math.PI / 2 - e.dir + (flip ? Math.PI : 0);
+    let dy = (want - this.yaw) % TAU;
+    if (dy > Math.PI) dy -= TAU;
+    if (dy < -Math.PI) dy += TAU;
+    this.yaw += dy * K(16);
+    this.root.position.set(wx, e.z, wz);
+    this.root.rotation.y = this.yaw;
+    this.cos = Math.cos(this.yaw);
+    this.sin = Math.sin(this.yaw);
+
+    // How he is moving, as he feels it: forward and sideways speed, and how hard he is speeding up or turning.
+    const gx = flip ? -e.vx : e.vx;
+    const gz = flip ? -e.vy : e.vy;
+    const vr = gx * this.cos - gz * this.sin;
+    const vf = gx * this.sin + gz * this.cos;
+    const sp = Math.hypot(vf, vr);
+    const run = clamp(sp / 13, 0, 1);
+    if (snap) {
+      this.pvf = vf;
+      this.pvr = vr;
+    }
+    if (dt > 0) {
+      this.acf = lerp(this.acf, clamp((vf - this.pvf) / dt, -60, 60), K(9));
+      this.acr = lerp(this.acr, clamp((vr - this.pvr) / dt, -60, 60), K(9));
+    }
+    this.pvf = vf;
+    this.pvr = vr;
+    const air = e.z > 0.05;
+    if (!air && this.lastZ > 0.05) this.land = clamp(this.lastZ * 6 + 0.35, 0, 1);
+    this.lastZ = e.z;
+    this.land *= Math.exp(-dt * 6.5);
+
+    const s = e.shot;
+    const follow = e.since < 34 && (!s || s.rel >= 0);
+    const moving = sp > 0.6;
+
+    // ── the body ──────────────────────────────────────────────────────────
+    let drop = 0.012 * H + run * 0.02 * H;
+    let stance = 0.072 * H;
+    let hipPitch = 0;
+    let hipRoll = clamp(-this.acr * 0.006, -0.22, 0.22);
+    let hipYaw = 0;
+    let hipZ = 0;
+    let spinePitch = 0.05 + clamp(vf / 13, -0.3, 1) * 0.2 + clamp(this.acf * 0.006, -0.16, 0.2);
+    let spineRoll = clamp(-this.acr * 0.004, -0.14, 0.14);
+    let spineYaw = 0;
+    let wristR = 0.2;
+    let wristL = 0.2;
+    let lookAt: THREE.Vector3 | null = cx.ball;
+    let lookK = 0.8;
+
+    // Stride: each foot plants, rides back under him, then swings through. Sideways and backward steps come out
+    // of the same thing, so a defender shuffles and backpedals.
+    const duty = lerp(0.62, 0.4, run);
+    const travel = H * (0.15 + 0.25 * run);
+    this.phase += dt * TAU * ((sp * duty) / travel);
+    const amp = clamp(sp / 2.2, 0, 1);
+    const mx = sp > 0.01 ? vr / sp : 0;
+    const mz = sp > 0.01 ? vf / sp : 1;
+    const liftH = H * (0.03 + 0.1 * run);
+    const fR = _fR.set(0, 0, 0);
+    const fL = _fL.set(0, 0, 0);
+    let pR = 0;
+    let pL = 0;
+    const step = (out: THREE.Vector3, ph: number, sd: number) => {
+      const uu = ((ph / TAU) % 1 + 1) % 1;
+      let k: number;
+      let up = 0;
+      let pitch = 0;
+      if (uu < duty) {
+        k = 1 - (2 * uu) / duty;
+        pitch = uu > duty * 0.7 ? ((uu - duty * 0.7) / (duty * 0.3)) * 0.55 * run : 0;
+      } else {
+        const w = (uu - duty) / (1 - duty);
+        k = -1 + 2 * smooth(w);
+        up = Math.sin(Math.PI * w) ** 0.8 * liftH + Math.sin(Math.PI * Math.min(1, w * 1.7)) * run * run * H * 0.06;
+        pitch = run * (0.9 * (1 - w) * (1 - w) - 0.3 * w);
+      }
+      out.set(sd * stance + mx * k * travel * 0.5 * amp, L.ankle + up * amp, mz * k * travel * 0.5 * amp - 0.01 * H);
+      return pitch * amp;
+    };
+    const bob = Math.cos(this.phase * 2) * H * 0.011 * run * amp;
+    hipYaw += Math.sin(this.phase) * 0.13 * run * mz;
+    spineYaw -= Math.sin(this.phase) * 0.22 * run * mz;
+    hipRoll += Math.sin(this.phase) * 0.035 * amp;
+
+    // ── what he is doing ──────────────────────────────────────────────────
+    // Hands are targets in player space; `glue` ties one to the ball.
+    const hR = _hR.set(L.shX + 0.03 * H, L.shY - 0.3 * H, 0.05 * H);
+    const hL = _hL.set(-L.shX - 0.03 * H, L.shY - 0.3 * H, 0.05 * H);
+    const poleR = _pR.set(0.45, -0.5, -0.75);
+    const poleL = _pL.set(-0.45, -0.5, -0.75);
+    let rateR = 15;
+    let rateL = 15;
+    if (moving) {
+      // Arms pump against the legs.
+      const sw = Math.sin(this.phase) * amp;
+      const bent = 0.1 + run * 0.14;
+      hR.set(L.shX + 0.02 * H, L.shY - (0.3 - bent) * H + Math.max(0, -sw) * 0.05 * H * run, (0.04 + -sw * (0.06 + 0.17 * run)) * H);
+      hL.set(-L.shX - 0.02 * H, L.shY - (0.3 - bent) * H + Math.max(0, sw) * 0.05 * H * run, (0.04 + sw * (0.06 + 0.17 * run)) * H);
+    } else {
+      const br = Math.sin(clock * 1.7 + (this.hsh % 7)) * 0.006 * H;
+      hR.y += br;
+      hL.y += br;
+      drop += br * 0.4 + 0.006 * H;
+    }
+    let glueR = 0;
+    let glueL = 0;
+    let ballT: THREE.Vector3 | null = null;
+    let ballRate = 26;
+    let dribbling = false;
+    let legsFree = true;
+
+    // The hand away from the nearest defender keeps the ball.
+    if (has && cx.threat && e.mv <= 0) {
+      const t = this.toLocal(cx.threat, _a);
+      if (t.length() < 9 && Math.abs(t.x) > 0.7) this.side = t.x > 0 ? -1 : 1;
+    }
+    if (has && e.mv > 0) {
+      // A dribble move takes the ball the way he is going.
+      const lx = (flip ? -e.mvx : e.mvx) * this.cos - (flip ? -e.mvy : e.mvy) * this.sin;
+      if (Math.abs(lx) > 0.25) this.side = lx > 0 ? 1 : -1;
+    }
+    this.sideK = lerp(this.sideK, this.side, K(e.mv > 0 ? 15 : 9));
+    const sd = this.sideK;
+    const crossing = 1 - Math.abs(sd);
+
+    if (guard && !s) {
+      // On defense: low and wide, one hand on the ball, the other in the lane.
+      stance = 0.125 * H;
+      drop = 0.085 * H - run * 0.02 * H + Math.sin(clock * 7 + this.H * 3) * 0.004 * H;
+      spinePitch = 0.24 + run * 0.08;
+      hipPitch = 0.1;
+      const b = this.toLocal(cx.ball, _a);
+      const ballSide = b.x >= 0 ? 1 : -1;
+      const near = cx.onBall ? 1 : 0.55;
+      const up = clamp((b.y - H * 0.45) / (H * 0.5), 0, 1);
+      const hi = ballSide > 0 ? hR : hL;
+      const lo = ballSide > 0 ? hL : hR;
+      hi.set(ballSide * (L.shX + 0.1 * H), H * lerp(0.56, 0.98, up * near), H * 0.2);
+      lo.set(-ballSide * (L.shX + 0.2 * H), H * 0.52, H * 0.12);
+      poleR.set(0.8, -0.5, -0.3);
+      poleL.set(-0.8, -0.5, -0.3);
+      wristR = wristL = -0.5;
+      if (e.jump > 0) {
+        // Up to contest: the near hand goes straight at the ball.
+        _b.copy(b);
+        _b.y = Math.max(_b.y, H * 1.15);
+        hi.copy(_b);
+        lo.set(-ballSide * (L.shX + 0.05 * H), H * 0.62, 0.1 * H);
+        drop = 0;
+        spinePitch = 0.02;
+        hipPitch = 0;
+        stance = 0.06 * H;
+        legsFree = false;
+        (ballSide > 0 ? poleR : poleL).set(ballSide * 0.5, -0.2, -1);
+        if (ballSide > 0) rateR = 30;
+        else rateL = 30;
+      } else if (e.stun > 0) {
+        // Beaten by the move: he goes back on his heels, a hand down to catch himself.
+        const w = Math.sin(clock * 19);
+        drop = 0.17 * H;
+        spinePitch = -0.26;
+        hipPitch = -0.12;
+        hipZ = -0.06 * H;
+        hipRoll += 0.16 * this.side;
+        hR.set(L.shX + 0.16 * H, H * 0.2, -0.12 * H);
+        hL.set(-L.shX - 0.12 * H, H * (0.72 + w * 0.06), 0.1 * H);
+        spineYaw = w * 0.14;
+        this.phase += dt * 9;
+      }
+    } else if (!has && !s && !follow) {
+      if (cx.incoming >= 0) {
+        // The pass is coming: hands go and meet it.
+        const k = smooth((cx.incoming - 0.35) / 0.5);
+        const b = this.toLocal(cx.ball, _a);
+        b.z = Math.max(b.z, 0.5);
+        hR.lerp(_b.set(b.x + 0.42, b.y - 0.1, b.z - 0.35), k);
+        hL.lerp(_b.set(b.x - 0.42, b.y - 0.1, b.z - 0.35), k);
+        rateR = rateL = 22;
+        wristR = wristL = -0.7;
+      } else if (!moving && !guard) {
+        // Ready for it: hands up as a target, and now and then one of them calls for it.
+        const call = cx.ballState === "held" && (Math.floor(clock / 2.6) + this.hsh) % 5 === 0;
+        const open = this.toLocal(cx.ball, _a).length() < 20;
+        if (call) hR.set(L.shX - 0.02 * H, H * 1.12, 0.2 * H);
+        else hR.set(L.shX + 0.01 * H, H * (open ? 0.62 : 0.5), (open ? 0.19 : 0.1) * H);
+        hL.set(-L.shX - 0.01 * H, H * (open ? 0.6 : 0.5), (open ? 0.19 : 0.1) * H);
+        drop = (open ? 0.04 : 0.02) * H;
+        spinePitch = open ? 0.12 : 0.06;
+        wristR = wristL = -0.6;
+      }
+      if (!guard && e.jump > 0) {
+        // Up for the rebound, both hands to the ball.
+        const b = this.toLocal(cx.ball, _a);
+        b.y = Math.max(b.y, H * 1.1);
+        hR.set(b.x + 0.4, b.y, b.z);
+        hL.set(b.x - 0.4, b.y, b.z);
+        rateR = rateL = 30;
+        drop = 0;
+        spinePitch = 0;
+        legsFree = false;
+        poleR.set(0.6, -0.2, -0.8);
+        poleL.set(-0.6, -0.2, -0.8);
+      }
+    }
+    if (!has && !s && !follow && cx.ballState === "shot" && !air && e.jump <= 0 && e.stun <= 0 && this.toLocal(cx.rim, _a).length() < 17) {
+      // A shot is up: find a body, get wide, watch it.
+      stance = 0.13 * H;
+      drop = Math.max(drop, 0.07 * H);
+      hR.set(L.shX + 0.2 * H, H * 0.6, -0.02 * H);
+      hL.set(-L.shX - 0.2 * H, H * 0.6, -0.02 * H);
+      lookK = 1;
+    }
+
+    if (has && !s) {
+      const held = e.caught < 13;
+      if (held) {
+        // Just caught it: both hands, ball on the hip away from his man.
+        ballT = _bt.set(this.side * 0.1 * H, H * 0.6, 0.16 * H);
+        glueR = glueL = 1;
+        drop = Math.max(drop, 0.05 * H);
+        spinePitch += 0.08;
+      } else {
+        dribbling = true;
+        drop = Math.max(drop, 0.05 * H + (e.mv > 0 ? 0.08 * H : 0) + crossing * 0.03 * H);
+        spinePitch += 0.1 + (e.mv > 0 ? 0.18 : 0);
+        if (e.mv > 0) {
+          const k = Math.sin((e.mv / 13) * Math.PI);
+          hipRoll += -this.side * 0.2 * k;
+          spineRoll += -this.side * 0.24 * k;
+          spineYaw += this.side * 0.3 * k;
+        }
+      }
+    }
+
+    if (s) {
+      legsFree = false;
+      lookAt = cx.rim;
+      lookK = 1;
+      const up = smooth((s.t - s.lift * 0.35) / (s.ideal - s.lift * 0.35));
+      const dip = Math.sin(clamp(s.t / s.lift, 0, 1) * Math.PI);
+      const gone = s.rel >= 0;
+      if (s.kind === "jumper" || s.kind === "ft") {
+        drop = 0.03 * H + dip * 0.085 * H;
+        spinePitch = 0.1 * dip - up * 0.09;
+        stance = 0.065 * H;
+        if (!gone) {
+          // Ball from the hip pocket, up past his face to above the forehead, and out.
+          const set = smooth(up / 0.72);
+          const out = smooth((up - 0.72) / 0.28);
+          ballT = _bt.set(lerp(0.09, 0.07, set) * H, lerp(0.5, 0.99, set) * H + out * 0.13 * H, lerp(0.14, 0.085, set) * H + out * 0.1 * H);
+          ballRate = 34;
+          glueR = 1;
+          glueL = 1 - out;
+          poleR.set(0.25, -1, 0.35);
+          poleL.set(-0.9, -0.6, 0.1);
+          wristR = lerp(-0.9, 0.5, out);
+        }
+      } else {
+        // Driving: one knee comes up, the ball goes at the rim.
+        const two = s.kind === "dunk" && (this.hsh >>> 4) % 2 === 0;
+        const go = smooth(s.t / s.ideal);
+        drop = 0.03 * H + dip * 0.07 * H;
+        spinePitch = 0.16 - go * 0.1;
+        const rim = this.toLocal(cx.rim, _a);
+        if (!gone) {
+          if (s.kind === "dunk") {
+            // Cocked back, then thrown down through it.
+            const cock = Math.sin(clamp(go / 0.75, 0, 1) * Math.PI);
+            const slam = smooth((go - 0.6) / 0.4);
+            _bt.set((two ? 0 : 0.14) * H, lerp(0.62, 1.2, smooth(go / 0.6)) * H, (0.12 - cock * (two ? 0.12 : 0.2)) * H);
+            _b.set(rim.x, rim.y + 0.55 - slam * 0.3, rim.z - 0.15);
+            ballT = _bt.lerp(_b, slam);
+            glueR = 1;
+            glueL = two ? 1 : 0;
+            spinePitch = 0.1 - cock * 0.3 + slam * 0.35;
+            if (!two) hL.set(-L.shX - 0.14 * H, H * 0.62, 0.08 * H);
+            poleR.set(0.7, -0.3, -0.6);
+          } else {
+            _bt.set(0.13 * H, lerp(0.6, 0.86, go) * H, 0.16 * H);
+            _b.set(rim.x * 0.8, Math.min(rim.y + 0.9, H * 1.34), rim.z * 0.55);
+            ballT = _bt.lerp(_b, smooth((go - 0.25) / 0.75));
+            glueR = 1;
+            hL.set(-L.shX - 0.1 * H, H * 0.66, 0.12 * H);
+            poleR.set(0.5, -0.8, 0.2);
+            wristR = lerp(-0.8, 0.2, go);
+          }
+          ballRate = 34;
+        }
+        // Legs: the off knee drives up on the way; both tuck on a dunk.
+        const knee = Math.sin(clamp(go, 0, 1) * Math.PI * 0.85);
+        fL.set(-0.07 * H, L.ankle + knee * 0.3 * H, 0.12 * H * knee);
+        fR.set(0.07 * H, L.ankle + (s.kind === "dunk" ? knee * 0.16 * H : 0), -0.1 * H * knee);
+        pL = 0.5 * knee;
+        pR = 0.8 * knee;
+      }
+      if (s.kind === "jumper" || s.kind === "ft") {
+        const hang = air ? 1 : 0;
+        fR.set(stance, L.ankle + hang * 0.02 * H, -0.02 * H * hang);
+        fL.set(-stance, L.ankle + hang * 0.045 * H, -0.05 * H * hang);
+        pR = pL = hang * 0.7;
+      }
+    }
+    if (follow && (!s || s.kind !== "dunk") && !(has && !s)) {
+      // Follow-through: the shooting arm stays up, wrist snapped, until the ball is nearly there.
+      const f = 1 - smooth((e.since - 18) / 16);
+      hR.lerp(_b.set(0.06 * H, H * 1.24, 0.2 * H), f);
+      hL.lerp(_b.set(-0.1 * H, H * 0.94, 0.14 * H), f * 0.8);
+      poleR.set(0.3, -0.8, 0.5);
+      wristR = lerp(wristR, 1.25, f);
+      rateR = 30;
+      lookAt = cx.rim;
+      if (air) {
+        legsFree = false;
+        fR.set(stance, L.ankle + 0.02 * H, -0.02 * H);
+        fL.set(-stance, L.ankle + 0.04 * H, -0.05 * H);
+        pR = pL = 0.6;
+      }
+    }
+    if (s && s.kind === "dunk" && s.rel >= 0 && air) {
+      // Hanging on it.
+      const rim = this.toLocal(cx.rim, _a);
+      hR.set(rim.x + 0.45, rim.y + 0.05, rim.z - 0.55);
+      hL.set(rim.x - 0.45, rim.y + 0.05, rim.z - 0.55);
+      rateR = rateL = 40;
+      fR.set(0.08 * H, L.ankle + 0.1 * H, 0.16 * H);
+      fL.set(-0.08 * H, L.ankle + 0.14 * H, 0.22 * H);
+      pR = pL = 0.3;
+      spinePitch = -0.15;
+    }
+
+    // A short acted moment over the top.
+    const bit = this.bit;
+    if (bit) {
+      bit.t += dt;
+      const uu = bit.t / bit.T;
+      if (uu >= 1) this.bit = null;
+      else {
+        const f = smooth(uu / 0.18) * (1 - smooth((uu - 0.72) / 0.28));
+        const at = bit.at ? this.toLocal(bit.at, _a) : null;
+        if (bit.k === "pass" && at) {
+          // Both hands through the ball toward the man it went to.
+          at.y = 0;
+          at.normalize();
+          hR.lerp(_b.set(at.x * 0.3 * H + 0.06 * H, H * 0.74, Math.max(0.1, at.z) * 0.3 * H + 0.04 * H), f);
+          hL.lerp(_b.set(at.x * 0.3 * H - 0.06 * H, H * 0.74, Math.max(0.1, at.z) * 0.3 * H + 0.04 * H), f);
+          spinePitch += 0.16 * f;
+          spineYaw += clamp(-at.x, -1, 1) * 0.35 * f;
+          wristR = wristL = 0.9 * f;
+          rateR = rateL = 34;
+          lookAt = bit.at;
+        } else if (bit.k === "cheer") {
+          const pump = Math.abs(Math.sin(bit.t * 9)) * 0.1 * H;
+          hR.lerp(_b.set(L.shX + 0.03 * H, H * 0.9 + pump, 0.14 * H), f);
+          poleR.set(0.6, -0.7, 0.2);
+          spinePitch -= 0.06 * f;
+        } else if (bit.k === "three") {
+          // Three fingers to the sky on the way back.
+          hR.lerp(_b.set(L.shX + 0.06 * H, H * 1.22, 0.04 * H), f);
+          hL.lerp(_b.set(-L.shX - 0.06 * H, H * 0.56, 0.06 * H), f);
+          spinePitch -= 0.08 * f;
+        } else if (bit.k === "slam") {
+          // Flex.
+          const sh = Math.sin(bit.t * 16) * 0.012 * H;
+          hR.lerp(_b.set(L.shX + 0.1 * H, H * 0.86 + sh, 0.04 * H), f);
+          hL.lerp(_b.set(-L.shX - 0.1 * H, H * 0.86 - sh, 0.04 * H), f);
+          poleR.set(1, -0.4, -0.2);
+          poleL.set(-1, -0.4, -0.2);
+          spinePitch -= 0.2 * f;
+          drop += 0.05 * H * f;
+          stance = lerp(stance, 0.12 * H, f);
+        } else if (bit.k === "clap") {
+          const c = Math.abs(Math.sin(bit.t * 11)) * 0.07 * H;
+          hR.lerp(_b.set(0.02 * H + c, H * 0.72, 0.2 * H), f);
+          hL.lerp(_b.set(-0.02 * H - c, H * 0.72, 0.2 * H), f);
+        } else if (bit.k === "sad") {
+          hR.lerp(_b.set(0.07 * H, H * 0.99, 0.04 * H), f);
+          hL.lerp(_b.set(-0.07 * H, H * 0.99, 0.04 * H), f);
+          poleR.set(1, 0.1, 0.2);
+          poleL.set(-1, 0.1, 0.2);
+          spinePitch += 0.12 * f;
+        } else if (bit.k === "what") {
+          hR.lerp(_b.set(L.shX + 0.2 * H, H * 0.62, 0.14 * H), f);
+          hL.lerp(_b.set(-L.shX - 0.2 * H, H * 0.62, 0.14 * H), f);
+          wristR = wristL = -1;
+          spinePitch -= 0.06 * f;
+        } else if ((bit.k === "reach" || bit.k === "swat") && at) {
+          // A hand goes and gets it.
+          const hand = at.x >= 0 ? hR : hL;
+          if (bit.k === "swat") at.y -= uu * H * 0.35;
+          hand.lerp(at, Math.sin(Math.min(1, uu * 1.4) * Math.PI));
+          if (at.x >= 0) rateR = 40;
+          else rateL = 40;
+          spinePitch += 0.2 * f;
+          spineYaw += (at.x >= 0 ? -0.3 : 0.3) * f;
+        }
+      }
+    }
+
+    if (air && legsFree) {
+      fR.set(stance, L.ankle + 0.03 * H, -0.03 * H);
+      fL.set(-stance, L.ankle + 0.05 * H, -0.06 * H);
+      pR = pL = 0.7;
+      legsFree = false;
+    }
+    drop += this.land * 0.075 * H;
+    spinePitch += this.land * 0.14;
+
+    // ── ease the body there, and stand it up ──────────────────────────────
+    const ch = this.ch;
+    const kb = K(13);
+    const kf = K(24);
+    ch[0] = lerp(ch[0]!, drop, K(s ? 26 : 13));
+    ch[1] = lerp(ch[1]!, hipPitch, kb);
+    ch[2] = lerp(ch[2]!, hipRoll, kb);
+    ch[3] = lerp(ch[3]!, hipYaw, kf);
+    ch[4] = lerp(ch[4]!, spinePitch, kb);
+    ch[5] = lerp(ch[5]!, spineRoll, kb);
+    ch[6] = lerp(ch[6]!, spineYaw, kf);
+    ch[9] = lerp(ch[9]!, wristR, kf);
+    ch[10] = lerp(ch[10]!, wristL, kf);
+    ch[11] = lerp(ch[11]!, stance, K(10));
+    ch[12] = lerp(ch[12]!, hipZ, kb);
+    stance = ch[11]!;
+    if (legsFree) {
+      pR = step(fR, this.phase, 1);
+      pL = step(fL, this.phase + Math.PI, -1);
+    }
+    const bn = this.bones;
+    const hips = bn[B.hips]!;
+    const chest = bn[B.chest]!;
+    hips.position.set(0, L.hipY - ch[0]! + bob, ch[12]!);
+    hips.rotation.set(ch[1]!, ch[3]!, ch[2]!, "YXZ");
+    chest.rotation.set(ch[4]!, ch[6]!, ch[5]!, "YXZ");
+    this.root.updateMatrixWorld(true);
+
+    // Head: eyes on the ball (or the rim, or the man he threw it to).
+    let hy = 0;
+    let hp = 0;
+    if (lookAt) {
+      const t = this.toLocal(lookAt, _a);
+      t.y -= H * 0.93;
+      hy = clamp(Math.atan2(t.x, Math.max(0.4, t.z)), -1.1, 1.1) * lookK;
+      hp = clamp(-Math.atan2(t.y, Math.hypot(t.x, t.z)), -0.7, 0.5) * lookK;
+    }
+    ch[7] = lerp(ch[7]!, hy - ch[6]! - ch[3]!, K(9));
+    ch[8] = lerp(ch[8]!, hp - ch[4]! - ch[1]!, K(9));
+    bn[B.head]!.rotation.set(ch[8]!, ch[7]!, 0, "YXZ");
+
+    // ── the ball in his hands ─────────────────────────────────────────────
+    if (has) {
+      if (!this.hadBall || snap) {
+        this.toLocal(cx.ball, this.bl);
+        this.dribK = 0;
+      }
+      this.dribK = lerp(this.dribK, dribbling ? 1 : 0, K(11));
+      if (dribbling) {
+        // Bounce: off the floor sharp, soft at the hand. Lower and quicker while he changes hands.
+        this.drib += dt * (1.9 + run * 1.3 + crossing * 2.2 + (e.mv > 0 ? 1.2 : 0));
+        const beat = this.drib % 1;
+        const top = H * (0.44 - crossing * 0.14 - (e.mv > 0 ? 0.06 : 0));
+        const y = CT.ballR + (top - CT.ballR) * Math.abs(Math.cos(Math.PI * beat)) ** 1.25;
+        _bt.set(sd * 0.19 * H, y, 0.13 * H + clamp(vf, -4, 14) * 0.045 + crossing * 0.05 * H);
+        this.bl.x = lerp(this.bl.x, _bt.x, K(20));
+        this.bl.z = lerp(this.bl.z, _bt.z, K(20));
+        this.bl.y = lerp(lerp(this.bl.y, _bt.y, K(26)), y, this.dribK);
+        // The hand rides the ball through the top of the bounce and waits for it there.
+        const ride = Math.max(this.bl.y, top * 0.74);
+        const hand = sd >= 0 ? hR : hL;
+        const off = sd >= 0 ? hL : hR;
+        const hs = sd >= 0 ? 1 : -1;
+        hand.set(this.bl.x + hs * 0.05, ride + CT.ballR * 0.9, this.bl.z - 0.22);
+        (sd >= 0 ? poleR : poleL).set(hs * 0.8, -0.2, -0.6);
+        if (sd >= 0) {
+          glueR = this.dribK;
+          wristR = 0.9 - (this.bl.y / top) * 0.9;
+        } else {
+          glueL = this.dribK;
+          wristL = 0.9 - (this.bl.y / top) * 0.9;
+        }
+        // The other arm keeps his man off.
+        off.set(-hs * (L.shX + 0.12 * H), H * 0.6, 0.18 * H);
+        (sd >= 0 ? poleL : poleR).set(-hs * 0.9, -0.3, -0.2);
+      } else if (ballT) {
+        // Never further than he can reach.
+        const sh = _c.set(L.shX * 0.4, L.shY - ch[0]!, 0);
+        _d.copy(ballT).sub(sh);
+        const far = (L.upper + L.fore) * 0.97 + (s && s.kind !== "jumper" ? CT.ballR : 0);
+        if (_d.length() > far) ballT = _bt.copy(sh).addScaledVector(_d.normalize(), far);
+        this.bl.lerp(ballT, K(ballRate));
+      }
+      if (!dribbling) {
+        // Shooting hand under and behind it, the guide hand on its side.
+        if (glueR > 0) hR.lerp(_b.set(this.bl.x + 0.1, this.bl.y - CT.ballR * 0.75, this.bl.z - CT.ballR * 0.85), glueR);
+        if (glueL > 0) hL.lerp(_b.set(this.bl.x - CT.ballR - 0.12, this.bl.y - 0.05, this.bl.z - 0.1), glueL);
+      }
+      this.toScene(this.bl, this.ballPos);
+    }
+    this.hadBall = has;
+
+    // Hands ease to where they are going; a hand on the ball stays on it.
+    this.glueR = lerp(this.glueR, glueR, K(18));
+    this.glueL = lerp(this.glueL, glueL, K(18));
+    this.handR.lerp(hR, Math.max(K(rateR), this.glueR));
+    this.handL.lerp(hL, Math.max(K(rateL), this.glueL));
+    this.footR.lerp(fR, K(legsFree ? 34 : 20));
+    this.footL.lerp(fL, K(legsFree ? 34 : 20));
+    this.pitchR = lerp(this.pitchR, pR, K(22));
+    this.pitchL = lerp(this.pitchL, pL, K(22));
+
+    // ── solve the arms and legs ───────────────────────────────────────────
+    for (const [arm, fore, hand, tgt, pole, sx, wr] of [
+      [bn[B.armR]!, bn[B.foreR]!, bn[B.handR]!, this.handR, poleR, L.shX, ch[9]!],
+      [bn[B.armL]!, bn[B.foreL]!, bn[B.handL]!, this.handL, poleL, -L.shX, ch[10]!],
+    ] as const) {
+      chest.worldToLocal(this.toScene(tgt, _c));
+      _c.x -= sx;
+      _c.y -= L.shY - L.chestY;
+      // The pole is a direction: turn it into the chest's space.
+      _e.set(-ch[4]! - ch[1]!, -ch[6]! - ch[3]!, 0, "XYZ");
+      _d.copy(pole).applyEuler(_e);
+      reach(arm, fore, _c, _d, L.upper, L.fore, 1);
+      hand.rotation.set(wr, 0, 0);
+    }
+    _q2.setFromAxisAngle(UP, this.yaw);
+    for (const [leg, shin, foot, tgt, sx, pitch] of [
+      [bn[B.legR]!, bn[B.shinR]!, bn[B.footR]!, this.footR, L.hipX, this.pitchR],
+      [bn[B.legL]!, bn[B.shinL]!, bn[B.footL]!, this.footL, -L.hipX, this.pitchL],
+    ] as const) {
+      hips.worldToLocal(this.toScene(tgt, _c));
+      _c.x -= sx;
+      _c.y -= H * 0.525 - L.hipY;
+      _d.set(sx > 0 ? 0.16 : -0.16, 0.1, 1);
+      reach(leg, shin, _c, _d, L.thigh, L.shin, -1);
+      // The foot stays level with the floor (toe down by `pitch`), whatever the shin is doing.
+      leg.updateWorldMatrix(true, true);
+      shin.getWorldQuaternion(_q).invert();
+      foot.quaternion.copy(_q).multiply(_q2).multiply(_qp.setFromAxisAngle(XA, pitch)).multiply(_qp.setFromAxisAngle(UP, sx > 0 ? 0.14 : -0.14));
+    }
+    this.root.updateMatrixWorld(true);
+
+    // A soft dark patch under him (the real shadow comes from the light).
+    this.blob.position.set(wx, 0.025, wz);
+    const k = 1 / (1 + e.z * 0.5);
+    this.blob.scale.set(H * 0.2 * k, H * 0.15 * k, 1);
+  }
+
+  /** Where one of his hands is right now (scene coordinates). */
+  handAt(out: THREE.Vector3, right = true) {
+    return this.bones[right ? B.handR : B.handL]!.getWorldPosition(out);
+  }
+
+  act(k: Bit, at?: THREE.Vector3) {
+    this.bit = { k, t: 0, T: BIT_T[k], at: at ? at.clone() : null };
+  }
+
+  /** Something every player does a little differently. */
+  get flavor() {
+    return this.hsh;
+  }
+
+  dispose() {
+    this.gone = true;
+    (this.mesh.skeleton as THREE.Skeleton).dispose();
+    for (const o of this.own) o.dispose();
+  }
+}
+const _fR = new THREE.Vector3();
+const _fL = new THREE.Vector3();
+const _hR = new THREE.Vector3();
+const _hL = new THREE.Vector3();
+const _pR = new THREE.Vector3();
+const _pL = new THREE.Vector3();
+const _bt = new THREE.Vector3();
+const _qp = new THREE.Quaternion();
+const XA = new THREE.Vector3(1, 0, 0);

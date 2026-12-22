@@ -17,10 +17,10 @@ export const TUNE = {
   /** Chance of a shot on goal per team per tick at even strength, between two average units. */
   shot: 0.1315,
   /** How much a rating point of offense (and of defense) moves shot volume. */
-  kOff: 0.0149,
-  kDef: 0.0132,
+  kOff: 0.0143,
+  kDef: 0.012,
   /** Goal chance of an average forward's shot on an average goalie, and a defenseman's shot relative to it. */
-  sh: 0.0903,
+  sh: 0.0914,
   dShot: 0.52,
   /** How much the shooter's finishing, his linemates' passing and the goalie move that chance. */
   kSht: 0.1,
@@ -39,7 +39,7 @@ export const TUNE = {
   dShotShare: 0.54,
   /** Power play: shot chance per tick and goal chance per shot; short-handed chances. */
   ppShot: 0.273,
-  ppSh: 0.112,
+  ppSh: 0.118,
   shShot: 0.034,
   shSh: 0.1,
   /** Minor penalties per team per even-strength tick, and the rarer calls as shares of that. */

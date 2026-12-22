@@ -16,10 +16,23 @@ import {
   DAILY_CAP, EARN, EARN_GUIDE, WEEKLY_BONUS_DAYS, goalStatus, pointsReasonGroup, pointsReasonLabel, streakPay,
 } from "@/lib/points";
 import { LevelCard, LevelLadder } from "@/components/points/level-ladder";
+import { GAME_PARTS, GamesInLevels, type GamePart } from "@/components/games/hub";
+import { MATCH_PAY } from "@/lib/gameday/pay";
+import { CHAMPION_PAY, SEASON_MIN, TIERS } from "@/lib/gameday/ranked";
+import { useRebuildAccess } from "@/lib/rebuild-flag";
 import { announcePoints } from "@/components/points-pill";
 
+const GAMEDAY_GUIDE: (typeof EARN_GUIDE)[number] = {
+  group: "Gameday",
+  rows: [
+    ["Play a real person", `${MATCH_PAY.play} a game, +${MATCH_PAY.win} for a win, first ${MATCH_PAY.perDay} each day`],
+    ["Finish a ranked season", `${TIERS[0]!.pay} in Bronze up to ${TIERS[TIERS.length - 1]!.pay.toLocaleString("en-US")} in Elite, after ${SEASON_MIN} ranked games`],
+    ["Win a ranked season", `+${CHAMPION_PAY.toLocaleString("en-US")} and the champion title`],
+  ],
+};
 const TABS = [
   { key: "overview", label: "Today" },
+  { key: "games", label: "Games" },
   { key: "levels", label: "Levels" },
   { key: "earn", label: "Earn" },
   { key: "history", label: "History" },
@@ -27,8 +40,9 @@ const TABS = [
 type Tab = (typeof TABS)[number]["key"];
 
 export const Route = createFileRoute("/points")({
-  validateSearch: (search: { tab?: string }): { tab?: Tab | undefined } => ({
+  validateSearch: (search: { tab?: string; part?: string }): { tab?: Tab | undefined; part?: GamePart | undefined } => ({
     tab: TABS.some((t) => t.key === search["tab"]) ? (search["tab"] as Tab) : undefined,
+    ...(GAME_PARTS.includes(search["part"] as GamePart) ? { part: search["part"] as GamePart } : {}),
   }),
   head: () => ({
     meta: [
@@ -57,8 +71,11 @@ function PointsPage() {
   const router = useRouter();
   const qc = useQueryClient();
   const search = Route.useSearch();
-  const tab: Tab = search.tab ?? "overview";
+  // The games live here once Rebuild has their spot in the main tabs.
+  const games = useRebuildAccess().allowed;
+  const tab: Tab = search.tab === "games" && !games ? "overview" : (search.tab ?? "overview");
   const setTab = (next: Tab) => void router.navigate({ to: "/points", search: next === "overview" ? {} : { tab: next }, replace: true });
+  const setPart = (part: GamePart) => void router.navigate({ to: "/points", search: { tab: "games", ...(part === "today" ? {} : { part }) }, replace: true });
   const hub = useQuery({ ...pointsHubQuery(), enabled: Boolean(user) });
 
   // Anything this visit paid (a finished challenge, a level) is shown once.
@@ -80,6 +97,7 @@ function PointsPage() {
         <AppTopBar title="BB Points" subtitle={d ? `Level ${d.level.level} · ${d.level.tier}` : "Earn, level up, spend"} onBack={() => smartBack(router, () => void router.navigate({ to: "/" }))} settingsTo="/live/settings" />
       </div>
       <main className="mx-auto w-full max-w-3xl desk:max-w-5xl flex-1 space-y-3 px-3 pb-[max(2rem,var(--safe-bottom))] pt-3">
+        {!user && games && <GamesInLevels part={search.part ?? "today"} setPart={setPart} />}
         {!user ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
             <Link to="/login" onClick={rememberHere} className="font-semibold text-primary">Sign in</Link> to earn BB Points and level up.
@@ -88,8 +106,8 @@ function PointsPage() {
           <LoadingLine className="py-10 text-center text-[12px] text-muted-foreground">Loading your BB Points…</LoadingLine>
         ) : (
           <>
-            {/* Balance */}
-            <section className="relative overflow-hidden rounded-2xl border border-warning/40 bg-[radial-gradient(140%_100%_at_0%_0%,color-mix(in_oklab,var(--warning)_22%,transparent),transparent_55%)] bg-surface-1 p-4">
+            {/* Balance (the games get the top of the screen to themselves) */}
+            {tab !== "games" && <section className="relative overflow-hidden rounded-2xl border border-warning/40 bg-[radial-gradient(140%_100%_at_0%_0%,color-mix(in_oklab,var(--warning)_22%,transparent),transparent_55%)] bg-surface-1 p-4">
               <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-warning">Balance</p>
               <p className="mt-1 flex items-center gap-2 font-display text-[44px] leading-none tabular-nums">
                 <Coins className="h-8 w-8 text-warning" />
@@ -101,10 +119,10 @@ function PointsPage() {
                 <Stat label="Packs waiting" value={String(d.bonusPacks + Object.values(d.vaultPacks).reduce((n: number, v) => n + Number(v ?? 0), 0))} to="/cards" />
               </div>
               <p className="mt-2 text-[10px] text-muted-foreground">Wins, titles, streak bonuses and level rewards don't count toward the daily {DAILY_CAP}.</p>
-            </section>
+            </section>}
 
             <div className="flex gap-1 rounded-lg bg-surface-2 p-1 text-[11px] font-semibold uppercase">
-              {TABS.map((x) => (
+              {TABS.filter((x) => games || x.key !== "games").map((x) => (
                 <button key={x.key} type="button" onClick={() => setTab(x.key)}
                   className={`h-9 flex-1 rounded-md ${tab === x.key ? "bg-warning text-warning-foreground" : "text-muted-foreground"}`}>
                   {x.label}
@@ -113,6 +131,7 @@ function PointsPage() {
             </div>
 
             {tab === "overview" && <Overview d={d} onLevels={() => setTab("levels")} />}
+            {tab === "games" && <GamesInLevels part={search.part ?? "today"} setPart={setPart} />}
             {tab === "levels" && <LevelLadder info={d.level} />}
             {tab === "earn" && <><InviteFriendsCard className="mb-3" /><EarnGuide /></>}
             {tab === "history" && <History rows={d.history} />}
@@ -245,9 +264,12 @@ function StreakCard({ streak }: { streak: Hub["streak"] }) {
 }
 
 function EarnGuide() {
+  // Members don't hear about Gameday until they can open it.
+  const gameday = useRebuildAccess().allowed;
+  const guide = gameday ? [...EARN_GUIDE, GAMEDAY_GUIDE] : EARN_GUIDE;
   return (
     <div className="space-y-3">
-      {EARN_GUIDE.map((g) => (
+      {guide.map((g) => (
         <section key={g.group} className="rounded-2xl border border-border bg-surface-1 p-3">
           <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-warning">{g.group}</h3>
           <ul className="mt-1.5 divide-y divide-border/60">

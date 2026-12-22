@@ -16,7 +16,7 @@ export type Finish = "franchise" | "jump" | "look";
 
 const STYLES: { k: Style; Icon: typeof Briefcase; t: string; x: string }[] = [
   { k: "office", Icon: Briefcase, t: "Run the team", x: "Trades, contracts, the draft. The games play themselves, and you can step in when it matters." },
-  { k: "field", Icon: Gamepad2, t: "Play the games", x: "You're on the field. Jump into a full game, practice, or play someone online." },
+  { k: "field", Icon: Gamepad2, t: "Play the games", x: "Gameday puts you on the field: against the computer, someone online, or ranked." },
   { k: "both", Icon: Layers, t: "Both", x: "Build the team, then go win with it." },
 ];
 
@@ -45,7 +45,7 @@ export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey,
     onDone(how, sport, team);
   };
   const teams = APP_TEAMS[sport].map((x, i) => ({ x, i })).sort((a, b) => a.x.n.localeCompare(b.x.n));
-  // Playing the games yourself only exists where Jump In does.
+  // Playing the games yourself only exists where Gameday does.
   const canPlay = info.jump;
 
   return (

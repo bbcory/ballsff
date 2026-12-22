@@ -2108,6 +2108,13 @@
       "when": 1797413201564,
       "tag": "0298_hoop_matches",
       "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1797413261564,
+      "tag": "0299_gameday_ranked",
+      "breakpoints": true
     }
   ]
 }

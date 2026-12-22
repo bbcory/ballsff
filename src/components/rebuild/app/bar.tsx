@@ -4,6 +4,7 @@
  */
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ChevronLeft } from "lucide-react";
+import { HalfSwitch } from "@/components/gameday/parts";
 
 const ICON = "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-foreground active:bg-surface-3";
 
@@ -12,7 +13,7 @@ export function RebuildBar({ title, subtitle, onBack, home = false }: { title: s
     <header data-app-bar className="border-b border-border bg-background/95 pt-[var(--safe-top)] backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-xl items-center gap-3 px-3 desk:max-w-4xl">
         {home ? (
-          <Link to="/games" className="-ml-1 flex h-10 items-center gap-0.5 pr-2 text-[13px] font-semibold text-muted-foreground active:text-foreground">
+          <Link to="/" className="-ml-1 flex h-10 items-center gap-0.5 pr-2 text-[13px] font-semibold text-muted-foreground active:text-foreground">
             <ChevronLeft className="h-4 w-4" aria-hidden />
             BB Sports
           </Link>
@@ -27,6 +28,7 @@ export function RebuildBar({ title, subtitle, onBack, home = false }: { title: s
           {!home && <span className="block truncate font-display text-xl leading-none">{title}</span>}
           {!home && subtitle && <span className="mt-1 block truncate text-[11px] text-muted-foreground">{subtitle}</span>}
         </div>
+        {home && <HalfSwitch on="franchise" />}
         {!home && (
           <Link to="/rebuild" aria-label="Rebuild home" className="ra-mini shrink-0">
             <span aria-hidden className="ra-letter">

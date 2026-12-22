@@ -68,9 +68,11 @@ function TermsPage() {
         BB Points are earned for free — through your fantasy leagues, watching live games, daily
         challenges, Stubs, free Live Picks, awards, inviting friends, Games, levels and your Player Cards' games. Games are free
         to play: points are never spent to spin, re-spin or enter. That includes the nightly trivia show
-        and the 1v1 ladder: both are free, nothing is ever put up by a player, and what they pay comes
+        the 1v1 ladder and Gameday's online and ranked games: all are free, nothing is ever put up by a player, and what they pay comes
         from the app (a fixed nightly trivia pool shared by everyone who answers every question, a set
-        amount for each right answer, and a set amount for your ladder tier when a monthly season ends).
+        amount for each right answer, a set amount for a Gameday match, and a set amount for your ladder
+        tier or Gameday rank when a monthly season ends, with a set extra and a profile title for first
+        place). We can void a result, a rank or what it paid for cheating, arranged results or abuse.
         Trivia questions are written with AI and can contain mistakes; when one does, we may throw that
         question out and pay the players it affected. They cannot be bought with money, sold,
         transferred or exchanged for money or prizes, and they have no cash value. You can spend

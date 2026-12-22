@@ -22,8 +22,9 @@ export const SECTION_HOME: Record<Section, string> = {
 const SECTION_PREFIX: Array<[RegExp, Section]> = [
   [/^\/(live|brackets|real-mock|draft-night|awards-night|mock-draft-monthly|prospects|picks)(\/|$)/, "scores"],
   [/^\/cards(\/|$)/, "cards"],
-  // Rebuild (the franchise game and Jump In) lives inside Games: same tab, same back trail.
-  [/^\/(games|rebuild)(\/|$)/, "games"],
+  [/^\/games(\/|$)/, "games"],
+  // Rebuild (Franchise and Gameday) is a section of its own (Dec 22, 2026).
+  [/^\/rebuild(\/|$)/, "rebuild"],
   [/^\/lab(\/|$)/, "lab"],
   [/^\/status(\/|$)/, "status"],
   [/^\/stubs(\/|$)/, "stubs"],
@@ -32,7 +33,7 @@ const SECTION_PREFIX: Array<[RegExp, Section]> = [
 /** Screens you can open from any section; they are nobody's "spot". */
 const GLOBAL = /^\/(prospects|baller|points|shop|login|unlock|start|privacy|terms|support|feedback|ask|explore|stream|wrapped|admin\/creator|settings|profile[a-z-]*|safety|whats-new|chat|friends|people|badges|trophy-room|join|leagues|open-leagues|league)(\/|$)/;
 /** Live rooms are never a remembered spot: coming back to a section must not drop you into one. */
-const NO_SPOT = /^\/(draft|mock-room|live-draft)(\/|$)/;
+const NO_SPOT = /^\/(draft|mock-room|live-draft|rebuild\/online)(\/|$)/;
 
 export function sectionOf(pathname: string): Section | null {
   for (const [re, s] of SECTION_PREFIX) if (re.test(pathname)) return s;

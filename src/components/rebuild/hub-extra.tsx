@@ -235,7 +235,7 @@ export function JumpInCard({ onOpen }: { onOpen: () => void }) {
           <Play className="h-5 w-5 shrink-0 text-primary" aria-hidden />
           <span className="min-w-0">
             <span className="block text-sm font-semibold">Practice field</span>
-            <span className="block truncate text-[11px] text-muted-foreground">Jump In · nothing counts</span>
+            <span className="block truncate text-[11px] text-muted-foreground">Nothing counts</span>
           </span>
         </button>
         <Link to="/rebuild/online" className={row}>

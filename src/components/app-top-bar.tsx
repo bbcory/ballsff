@@ -4,12 +4,11 @@ import { BackButton } from "@/components/spot-link";
 import { BallerTopButton } from "@/components/baller/ask-button";
 import { useBallerOn } from "@/components/baller/use-baller-on";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowLeft, Bot, ChevronRight, Hammer, House, Layers, MessageCircle, Radio, Settings2, Shield, User as UserIcon, Users } from "lucide-react";
+import { ArrowLeft, Bot, ChevronRight, House, Layers, MessageCircle, Radio, Settings2, Shield, User as UserIcon, Users } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { canWatchHq } from "@/lib/agent-hq.functions";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
-import { rebuildPublicQuery } from "@/lib/rebuild-flag";
 import { useAuth } from "@/lib/auth";
 import { UserAvatar } from "@/components/league/identity";
 import { WorldToggle } from "@/components/live/world-toggle";
@@ -127,12 +126,11 @@ export function AppTopBar({
   );
 }
 
-const ROOTS = ["/lab", "/live", "/status", "/stubs", "/predict", "/cards", "/games"];
+const ROOTS = ["/lab", "/live", "/status", "/stubs", "/predict", "/cards", "/games", "/rebuild"];
 /** Start screen of the section the user is in; fantasy pages fall back to "/". */
 export function sectionHome(path: string): string | null {
   const root = ROOTS.find((r) => path === r || path.startsWith(r + "/"));
   if (root) return root;
-  if (path === "/rebuild" || path.startsWith("/rebuild/")) return "/games";
   if (["/start", "/login", "/unlock", "/privacy", "/terms", "/support", "/shop"].some((r) => path.startsWith(r))) return null;
   return "/";
 }
@@ -144,9 +142,6 @@ export function sectionHome(path: string): string | null {
  */
 function ProfileMenu({ avatar, unseen, settingsTo }: { avatar: ReactNode; unseen: number; settingsTo: string }) {
   const { isSiteAdmin, isBeta } = useAuth();
-  // Once Rebuild is open to everyone it is the headline game in Games, not a hidden menu row.
-  // Only the beta testers' menu depends on it, so nobody else asks.
-  const rebuildPublic = useQuery({ ...rebuildPublicQuery, enabled: isBeta }).data ?? false;
   const inbox = useInboxCount();
   const creator = useCreatorAllowed();
   const [open, setOpen] = useState(false);
@@ -187,11 +182,6 @@ function ProfileMenu({ avatar, unseen, settingsTo }: { avatar: ReactNode; unseen
             {creator && (
               <Link to="/admin/creator" onClick={() => setOpen(false)} className={`${row} border-lab/40 text-lab`}>
                 <Radio className="h-4 w-4" /><span className="flex-1">Creator Center</span><ChevronRight className="h-4 w-4 opacity-60" />
-              </Link>
-            )}
-            {isBeta && !rebuildPublic && (
-              <Link to="/rebuild" onClick={() => setOpen(false)} className={row}>
-                <Hammer className="h-4 w-4 text-primary" /><span className="flex-1">Rebuild <span className="text-xs font-normal text-muted-foreground">· {isSiteAdmin ? "testing" : "beta"}</span></span><ChevronRight className="h-4 w-4 opacity-60" />
               </Link>
             )}
             {isSiteAdmin && (

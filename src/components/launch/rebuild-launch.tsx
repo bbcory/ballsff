@@ -1,7 +1,7 @@
 /**
  * The Rebuild launch pop-up (mounted in __root). When the site admin switches
  * Rebuild live (the launch card on the Rebuild front door), every signed-in
- * member sees this once per device: four short screens and a button into the
+ * member sees this once per device: five short screens and a button into the
  * game. It is its own pop-up, separate from the Cards launch (launch-popup.tsx),
  * because that one's settings also carry the Cards 3.0 gift rules and can't be
  * pointed at something else. Never shows inside Cards, Rebuild itself or the
@@ -11,9 +11,11 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { ArrowLeftRight, ClipboardList, DollarSign, GraduationCap, Swords, Trophy, Users, X } from "lucide-react";
+import { ArrowLeftRight, CalendarCheck, ClipboardList, DollarSign, Flame, GraduationCap, Infinity as Endless, MessageCircleQuestion, Swords, Trophy, Users, X } from "lucide-react";
 
-import { FieldArt } from "@/components/games/rebuild-hero";
+import { FieldArt } from "./field-art";
+import { Pennant } from "@/components/gameday/pennant";
+import { rankOf, TIERS } from "@/lib/gameday/ranked";
 import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptics";
 import { launchShowsOn } from "@/lib/launches";
@@ -31,7 +33,7 @@ export function openRebuildLaunch() {
 /** Where it stays out of the way: Cards has its own launch pop-up, inside Rebuild you've already found it, and a game in progress is never interrupted. */
 export function rebuildLaunchShowsOn(pathname: string): boolean {
   if (/^\/(cards|rebuild)(\/|$)/.test(pathname)) return false;
-  // Never in the middle of a game (a daily, a duel, a room): only on the Games front page.
+  // Never in the middle of a game (a daily, a duel, a room).
   if (/^\/games\/./.test(pathname)) return false;
   return launchShowsOn({ where: "app" }, pathname);
 }
@@ -44,43 +46,24 @@ function seen(): boolean {
   }
 }
 
-/** Three play cards fanned out, each with its routes drawn. */
-function PlayCards() {
-  const cards: [string, string, string[]][] = [
-    ["Slants", "Pass", ["M 14 62 L 14 44 L 34 26", "M 66 62 L 66 44 L 46 26", "M 40 66 L 40 56"]],
-    ["Mesh", "Pass", ["M 14 62 L 14 50 Q 40 40 66 44", "M 66 62 L 66 52 Q 40 46 14 40", "M 40 66 L 40 22"]],
-    ["Inside", "Run", ["M 40 70 L 40 30", "M 26 62 L 22 50", "M 54 62 L 58 50"]],
-  ];
-  return (
-    <div className="g-rl-cards" aria-hidden>
-      {cards.map(([name, kind, paths], i) => (
-        <div key={name} className="g-rl-card" style={{ ["--i" as string]: i - 1 }}>
-          <svg viewBox="0 0 80 80">
-            <line x1="6" y1="62" x2="74" y2="62" className="g-rl-los" />
-            {paths.map((d) => (
-              <path key={d} d={d} className="g-rl-route" />
-            ))}
-            {[14, 30, 40, 50, 66].map((x) => (
-              <circle key={x} cx={x} cy={62} r={3.4} className="g-rl-o" />
-            ))}
-          </svg>
-          <b>{name}</b>
-          <span>{kind}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function FrontOffice() {
-  const items = [
-    [ArrowLeftRight, "Trades"],
-    [GraduationCap, "The draft"],
-    [DollarSign, "The cap"],
-    [Users, "Free agency"],
-    [ClipboardList, "Depth chart"],
-    [Trophy, "Playoffs"],
-  ] as const;
+const OFFICE = [
+  [ArrowLeftRight, "Trades"],
+  [GraduationCap, "The draft"],
+  [DollarSign, "The cap"],
+  [Users, "Free agency"],
+  [ClipboardList, "Depth chart"],
+  [Trophy, "Playoffs"],
+] as const;
+/** The daily games, as they're split up in Levels. */
+const DAILIES = [
+  [CalendarCheck, "Today's games"],
+  [Endless, "Unlimited"],
+  [Swords, "1v1"],
+  [MessageCircleQuestion, "Trivia night"],
+  [Flame, "Streaks"],
+  [Trophy, "Leaderboards"],
+] as const;
+function Tiles({ items }: { items: typeof OFFICE | typeof DAILIES }) {
   return (
     <div className="g-rl-office" aria-hidden>
       {items.map(([Icon, label], i) => (
@@ -98,24 +81,37 @@ function Versus() {
     <div className="g-rl-vs" aria-hidden>
       <div className="g-rl-side g-rl-you">
         <b>You</b>
-        <span>3 drives</span>
       </div>
       <div className="g-rl-mark">
         <Swords className="h-9 w-9" />
       </div>
       <div className="g-rl-side g-rl-them">
         <b>Them</b>
-        <span>3 drives</span>
       </div>
     </div>
   );
 }
 
+/** The six ranks, lowest to highest. */
+function Ranks() {
+  return (
+    <div className="g-rl-ranks" aria-hidden>
+      {TIERS.map((t, i) => (
+        <div key={t.key} style={{ animationDelay: `${0.09 * i}s`, marginLeft: `${i * 7}%` }}>
+          <Pennant rank={rankOf(t.key === "elite" ? t.min : t.key === "bronze" ? 920 : t.min + 110)} size={40} />
+          <span>{t.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const SCREENS = [
-  { kicker: "New in Games", title: "Rebuild", body: "Take over a real NFL team. Run the front office, then play the games yourself.", art: "field" },
-  { kicker: "Jump In", title: "You play the snaps", body: "Call the play. Pull back to throw, steer the runner. On defense, take a player and go make the stop.", art: "cards" },
-  { kicker: "Franchise", title: "Build it your way", body: "Real rosters, real ratings and this season's real results. Three saves, kept on your phone, season after season.", art: "office" },
-  { kicker: "Online 1v1", title: "Head to head", body: "Both phones at once, three drives each. Play ranked or send a friend your code.", art: "vs" },
+  { kicker: "New in BB Sports", title: "Rebuild", body: "Take over a real team in football, basketball, baseball or hockey. Fix what's broken and win it all.", art: "field" },
+  { kicker: "Franchise", title: "Build it your way", body: "Real rosters and real ratings. You make the trades, sign the players, run the draft and answer to the owner.", art: "office" },
+  { kicker: "Gameday", title: "Play the games yourself", body: "Football and basketball, against the computer or a real person with both phones live at once.", art: "vs" },
+  { kicker: "Ranked", title: "Climb the ranks", body: "Six ranks in each sport and a new season every month. First place takes the champion title.", art: "ranks" },
+  { kicker: "Where things went", title: "Your daily games moved", body: "Rebuild has their spot in the tabs. Tap your BB Points at the top of any screen, then Games.", art: "dailies" },
 ] as const;
 
 export function RebuildLaunchPopup() {
@@ -166,7 +162,7 @@ export function RebuildLaunchPopup() {
   return createPortal(
     <div className="games-arcade g-rl fixed inset-0 z-[118] flex flex-col animate-in fade-in duration-300" role="dialog" aria-modal="true" aria-label="Rebuild is here" data-no-pull data-no-tab-swipe>
       <div className="relative flex-1 overflow-hidden">
-        {s.art === "field" ? <FieldArt /> : <div className="g-rl-art" key={s.art}>{s.art === "cards" ? <PlayCards /> : s.art === "office" ? <FrontOffice /> : <Versus />}</div>}
+        {s.art === "field" ? <FieldArt /> : <div className="g-rl-art" key={s.art}>{s.art === "dailies" ? <Tiles items={DAILIES} /> : s.art === "office" ? <Tiles items={OFFICE} /> : s.art === "ranks" ? <Ranks /> : <Versus />}</div>}
         <button type="button" aria-label="Close" onClick={close} className="absolute right-3 top-[calc(0.75rem+var(--safe-top,0px))] z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white">
           <X className="h-5 w-5" />
         </button>
