@@ -484,7 +484,7 @@ export class PlaySim {
     return true;
   }
   /**
-   * The offense's answer to playBall: tell your receiver to go and get it. Pressed in the last 0.38 s before the
+   * The offense's answer to playBall: tell your receiver to go and get it. Pressed in the last half second before the
    * ball arrives, he attacks it: better hands, and a defender is less likely to come down with it. Pressed earlier
    * it does nothing, and only the first press of a throw counts, so it can't be mashed. Never pressing costs
    * nothing: the catch is rolled exactly as before.
@@ -1560,10 +1560,15 @@ export class PlaySim {
     const meD = me && me.stun <= 0 ? dist(me.x, me.y, air.x1, air.y1) : 99;
     const going = this.ballGo;
     this.ballGo = null;
-    // Did the offense time its catch? (The press has to come in the last 0.38 s of the flight.)
-    const grabbed = this.grabAt >= 0 && this.t - this.grabAt <= 0.38;
+    // Did the offense time its catch? (The press has to come in the last half second of the flight.)
+    // Perfect = inside the last 0.22 s, good = inside 0.5 s, anything sooner was too early and counts for nothing.
+    // (Wide enough to hit at full speed: the game is never slowed for it, so it plays the same online.)
+    const gap = this.grabAt >= 0 ? this.t - this.grabAt : 99;
+    const grabbed = gap <= 0.5;
+    const perfect = gap <= 0.22;
+    if (this.grabAt >= 0) this.events.push(perfect ? "snag:perfect" : grabbed ? "snag:good" : "snag:early");
     this.grabAt = -1;
-    const gk = grabbed ? 0.6 : 1;
+    const gk = perfect ? 0.45 : grabbed ? 0.6 : 1;
     if (me && going && meD < 2.3 && meD < dD + 1.2) [d, dD] = [me, meD];
     // He's playing the ball and he's there. How it goes is mostly about who got to the spot first, not luck.
     const mine = going && d && d.id === this.userDef ? going : null;
@@ -1584,10 +1589,7 @@ export class PlaySim {
     // Short throws are the high-percentage ones; the deeper the ball, the harder the catch.
     const short = air.y1 < 10;
     let p = 0.965 + (short ? 0.02 : 0) + (A(r.p, "cth", 70) - 80) * 0.005 - Math.max(0, dR - 0.8) * 0.08 - Math.max(0, air.y1 - 14) * 0.005 - Math.max(0, air.y1 - 20) * 0.008 + ease * 0.03;
-    if (grabbed) {
-      p += 0.05;
-      this.events.push("snag");
-    }
+    if (grabbed) p += perfect ? 0.08 : 0.05;
     // A throw behind the line is a hand-off through the air: only a defender right on him bothers it.
     const reach = air.y1 < 0.5 ? 0.9 : air.y1 > 18 ? 2.3 : 1.7;
     let contested = false;
@@ -1595,7 +1597,7 @@ export class PlaySim {
       const cov = (A(d.p, "man", 65) + A(d.p, "zon", 65)) / 2 + (d.ab === "lockdown" ? 6 : 0);
       contested = true;
       // Attacking the ball matters most when somebody is there to take it away.
-      if (grabbed) p += 0.07;
+      if (grabbed) p += perfect ? 0.1 : 0.07;
       // A contested ball: his coverage against the receiver's hands in traffic, and on a ball with air under it, who's taller.
       const jump = air.kind === "bullet" ? 0 : ((r.p.ht || 73) - (d.p.ht || 72)) * 0.012 + (r.ab === "jump" ? 0.1 : 0);
       // A defender trailing the receiver has to come through him: when the receiver has the spot, tight coverage costs less.
@@ -1634,7 +1636,7 @@ export class PlaySim {
     r.pose = "catch";
     // Securing the catch costs a step (more when it was contested or he had to reach).
     // A deep ball is caught looking back over the shoulder: he has to find his feet before he can run.
-    const keep = clamp(0.62 - (air.y1 > 16 ? 0.22 : 0) - (d && dD < 1.7 ? 0.25 : 0) - dR * 0.08 + (A(r.p, "yac", 65) - 70) * 0.004 + (r.ab === "yac" ? 0.1 : 0), 0.2, 0.9);
+    const keep = clamp(0.62 - (air.y1 > 16 ? 0.22 : 0) - (d && dD < 1.7 ? 0.25 : 0) - dR * 0.08 + (A(r.p, "yac", 65) - 70) * 0.004 + (r.ab === "yac" ? 0.1 : 0) + (perfect ? 0.3 : 0), 0.2, 0.95);
     r.vx *= keep;
     r.vy *= keep;
     this.runT = 0;

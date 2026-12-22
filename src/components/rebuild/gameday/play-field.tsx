@@ -25,7 +25,7 @@ import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
 import { camPref, type TapThrow } from "./prefs";
 import type { drawOverlay3d } from "./overlay3d";
 import { Tape } from "./replay";
-import { isSideways, localDelta, localXY } from "./sideways";
+import { isPaused, isSideways, localDelta, localXY } from "./sideways";
 import type { CamWant, Stage } from "./stage3d";
 
 /** The parts of a pointer event the field uses. */
@@ -52,7 +52,8 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
   if (e === "snap") (sfx.snap(), crowdBed(true), b("light"));
   else if (e.startsWith("throw:")) (sfx.throw(e !== "throw:bullet"), b("light"));
   else if (e === "catch") (sfx.catch(), b("medium"));
-  else if (e === "snag") (sfx.star(), b("success"));
+  else if (e === "snag:perfect" || e === "snag:good") (sfx.star(), b("success"));
+  else if (e === "snag:early") (sfx.tick(), b("light"));
   else if (e === "juke" || e === "spin" || e === "dive" || e === "lunge" || e === "strip" || e === "swat" || e === "shed") (sfx.juke(), b("light"));
   else if (e === "switch") sfx.tick();
   else if (e === "perfect") (sfx.star(), b("success"));
@@ -402,7 +403,9 @@ export function PlayField({
       fx.current.slow = Math.max(0, fx.current.slow - dt);
       // A held frame on the big hits: the play stops dead for a few hundredths of a second, then carries on.
       fx.current.freeze = Math.max(0, fx.current.freeze - dt);
-      acc += fx.current.freeze > 0 ? 0 : dt * (fx.current.slow > 0 ? 0.35 : 1);
+      // A solo game stops while the pause menu is up. (The catch is never slowed down: it has to play the same online.)
+      const held = isPaused() && !cb.current.human;
+      acc += fx.current.freeze > 0 || held ? 0 : dt * (fx.current.slow > 0 ? 0.35 : 1);
       const onD = cb.current.side === "d";
       if (onD && !cb.current.human && s.phase === "pre") {
         // The offense breaks the huddle and snaps it a beat after you say you're ready.
@@ -450,6 +453,11 @@ export function PlayField({
           fx.current.wash = 0.7;
           fx.current.washColor = onD ? "#3ddc84" : "#f04a4a";
         }
+        if (e.startsWith("snag:")) {
+          // Say how the tap went, over the man it was thrown to.
+          const who = s.ball.held ?? s.result?.target ?? "";
+          bits.current.tags.push({ id: who, text: e === "snag:perfect" ? "PERFECT TIMING" : e === "snag:good" ? "GOOD TIMING" : "TOO EARLY", life: 1.3, plain: true });
+        }
         bits.current.on(e, s, kit);
         react(e, s, onD, cb.current.buzz);
       }
@@ -460,7 +468,7 @@ export function PlayField({
       if (up && s.ball.air && catchRing.current) {
         const left = Math.max(0, s.ball.air.dur - s.ball.air.t);
         catchRing.current.style.transform = `scale(${1 + Math.min(1.6, left * 1.3)})`;
-        catchRing.current.style.opacity = left <= 0.38 ? "1" : "0.45";
+        catchRing.current.style.opacity = left <= 0.5 ? "1" : "0.45";
       }
       bits.current.step(dt, s);
       cb.current.onFrame?.(s, frameEvents);
@@ -854,7 +862,7 @@ export function PlayField({
             <button type="button" onPointerDown={() => simRef.current?.grab()} className={`${round} relative h-[92px] w-[92px] flex-col bg-primary text-primary-foreground`}>
               <span ref={catchRing} className="pointer-events-none absolute inset-0 rounded-full border-[3px] border-white" />
               <span className="text-xl">CATCH</span>
-              <span className="mt-1 font-sans text-[8px] font-bold uppercase tracking-wider opacity-80">as the ring closes</span>
+              <span className="mt-1 font-sans text-[8px] font-bold uppercase tracking-wider opacity-80">or tap the field</span>
             </button>
           </div>
         ) : phase === "live" ? (
