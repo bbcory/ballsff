@@ -4,7 +4,7 @@ import { makeRng } from "../../games/rng";
 import { autoDepth, lineupFrom } from "../depth";
 import type { RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
-import { dealHand, pickOffPlay } from "./ai";
+import { pickOffPlay, suggestPlays } from "./ai";
 import { DEF_LOOKS, PASS_PLAYS } from "./design";
 import { fgGood, fgNeed, fgWindow, puntNet } from "./kick";
 import { applyDown, applyFourth, cleanRules, DEFAULT_RULES, downSeed, driveLabel, fieldGoal, ladderAfter, matchOutcome, MATCH_KICKER, MATCH_OT_ROUNDS, newMatch, rulesLine, styleEase } from "./match";
@@ -167,7 +167,7 @@ describe("Jump In online: match rules", () => {
     expect(ladderAfter(1000, 1000, 0.5)).toEqual([1000, 1000]);
   });
 
-  it("a whole match between two bots finishes with a sane score, and both phones would deal the same call sheets", () => {
+  it("a whole match between two bots finishes with a sane score, and both phones would suggest the same plays", () => {
     for (const seed of [1, 2, 3, 4]) {
       const m = newMatch(seed);
       const teams = [6, 20];
@@ -177,8 +177,8 @@ describe("Jump In online: match rules", () => {
           applyFourth(m, fieldGoal(m.yl).p > 0.55 ? "fg" : "punt");
           continue;
         }
-        const hand = dealHand(m.down, m.togo, m.yl, m.recent[m.poss], makeRng(downSeed(m, "hand")));
-        expect(hand.map((p) => p.id)).toEqual(dealHand(m.down, m.togo, m.yl, m.recent[m.poss], makeRng(downSeed(m, "hand"))).map((p) => p.id));
+        const sheet = () => suggestPlays({ down: m.down, togo: m.togo, yl: m.yl, history: m.recent[m.poss] }, makeRng(downSeed(m, "sheet"))).map((p) => p.play.id);
+        expect(sheet()).toEqual(sheet());
         const play = pickOffPlay(m.down, m.togo, m.yl, makeRng(downSeed(m, "pick")));
         const sim = new PlaySim({ off: L(teams[m.poss]!), def: L(teams[m.poss === 0 ? 1 : 0]!), play, look: DEF_LOOKS[m.snap % 4]!, los: m.yl, rng: makeRng(downSeed(m)) });
         sim.snap();

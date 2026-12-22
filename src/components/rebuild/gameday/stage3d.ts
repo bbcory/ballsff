@@ -17,7 +17,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 
-import { FIELD_W, ZONES } from "@/lib/rebuild/play/design";
+import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { Ent, PlaySim, Ring } from "@/lib/rebuild/play/sim";
 
 import type { Kit, Overlay } from "./draw";
@@ -1496,8 +1496,8 @@ export class Stage {
     const me = onD && sim.userDef ? sim.byId.get(sim.userDef) : undefined;
     if (me && (pre || sim.phase === "motion" || sim.phase === "live")) {
       // Your job on defense: the man you have, or the zone you own.
-      const man = me.man ? sim.byId.get(me.man) : me.pose === "rush" || me.role.startsWith("DL") || (sim.o.look === "blitz" && me.role === "LB1") ? sim.qb : undefined;
-      const zone = sim.o.look === "zone" || sim.o.look === "deep" ? ZONES[sim.o.look][me.role] : undefined;
+      const man = me.man ? sim.byId.get(me.man) : sim.rushes(me) ? sim.qb : undefined;
+      const zone = sim.zoneOf(me);
       if (man) {
         rb.path([[me.x, me.y], [man.x, man.y]], 0.22, 0x78c8ff, 0.9, 0.8);
         this.ring(man.x, man.y, 1.9, 0x78c8ff, 0.9);

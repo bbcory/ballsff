@@ -3,7 +3,7 @@
  * nothing. Field and ring colors are fixed (a canvas can't use the app's theme
  * tokens); jerseys use the two teams' own colors.
  */
-import { FIELD_W, ZONES } from "@/lib/rebuild/play/design";
+import { FIELD_W } from "@/lib/rebuild/play/design";
 import { ABILITY } from "@/lib/rebuild/play/stars";
 import type { Ent, PlaySim, Ring } from "@/lib/rebuild/play/sim";
 
@@ -865,8 +865,8 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     c.strokeStyle = "rgba(120,200,255,0.9)";
     c.lineWidth = 2;
     c.setLineDash([5, 5]);
-    const man = me.man ? sim.byId.get(me.man) : me.pose === "rush" || me.role.startsWith("DL") || (sim.o.look === "blitz" && me.role === "LB1") ? sim.qb : undefined;
-    const zone = sim.o.look === "zone" || sim.o.look === "deep" ? ZONES[sim.o.look][me.role] : undefined;
+    const man = me.man ? sim.byId.get(me.man) : sim.rushes(me) ? sim.qb : undefined;
+    const zone = sim.zoneOf(me);
     c.beginPath();
     if (man) {
       const [ax, ay] = toScreen(v, man.x, man.y);

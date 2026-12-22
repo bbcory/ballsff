@@ -6,7 +6,7 @@ import { autoDepth, lineupFrom, type Lineup } from "../depth";
 import { rebuildPackUrl, type RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
-import { dealHand, pickOffPlay } from "./ai";
+import { pickOffPlay } from "./ai";
 import { ALL_PLAYS, CATS, DEF_LOOKS, FIELD_W, HOT_ROUTES, MOTIONS, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Play } from "./design";
 import { botStep, isRunDrag, PlaySim, replayDown, RING_OPEN, RING_TIGHT, runBot, slingshot, type PlayResult } from "./sim";
 import { ABILITY, abilityOf } from "./stars";
@@ -14,13 +14,16 @@ import { hasSignature } from "../traits";
 
 const pack = JSON.parse(readFileSync(join(process.cwd(), "public", rebuildPackUrl().slice(1)), "utf8")) as RebuildPack;
 
+/** The balance numbers are measured on the spread plays, the same ones they were set on. New formations have their own range test in calls.test.ts. */
+const SPREAD = PASS_PLAYS.filter((p) => !p.form);
+
 describe("Jump In: one down of passing", () => {
   const save = newSave(pack, 6, 0, 3);
   const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
   const sample = (off: (t: number) => Lineup, def: (t: number) => Lineup, per = 2) => {
     const out: PlayResult[] = [];
     let seed = 1;
-    for (let o = 0; o < 32; o += 2) for (const play of PASS_PLAYS) for (const look of DEF_LOOKS) for (let k = 0; k < per; k++) out.push(runBot({ off: off(o), def: def((o + 7) % 32), play, look, los: 30, rng: makeRng(seed++) }));
+    for (let o = 0; o < 32; o += 2) for (const play of SPREAD) for (const look of DEF_LOOKS) for (let k = 0; k < per; k++) out.push(runBot({ off: off(o), def: def((o + 7) % 32), play, look, los: 30, rng: makeRng(seed++) }));
     return out;
   };
   const line = (rs: PlayResult[]) => {
@@ -215,7 +218,7 @@ describe("Jump In: one down of passing", () => {
       for (let i = 0; i < 240 && sim.phase === "motion"; i++) sim.step();
       expect(sim.phase).toBe("run");
       expect(sim.throwTo(sim.skill[0]!.id)).toBe(false);
-      expect(sim.juke(1)).toBe(false); // not before the handoff
+      if (play.id !== "sneak") expect(sim.juke(1)).toBe(false); // not before the handoff (a sneak has none)
     }
   }, 30_000);
 
@@ -519,31 +522,6 @@ describe("Jump In: one down of passing", () => {
     expect(sacks(95, 80).n).toBeGreaterThan(plain.n + 3);
     expect(sacks(95, 80).starred).toBeGreaterThan(5);
     expect(sacks(80, 95).n).toBeLessThan(plain.n - 3);
-  });
-
-  it("the call sheet is a hand of four: different plays, fits the situation, and the last plays called can't come back", () => {
-    const rng = makeRng(77);
-    let recent: string[] = [];
-    const seen = new Set<string>();
-    for (let i = 0; i < 300; i++) {
-      const [down, togo, yl] = [1 + (i % 4), 1 + ((i * 7) % 15), 5 + ((i * 13) % 94)] as const;
-      const hand = dealHand(down, togo, yl, recent, rng);
-      expect(hand.length).toBe(4);
-      expect(new Set(hand.map((p) => p.id)).size).toBe(4);
-      for (const p of hand) {
-        expect(recent).not.toContain(p.id);
-        seen.add(p.id);
-        if (yl >= 90) expect(p.cat).not.toBe("deep");
-      }
-      if (down >= 3 && togo >= 7 && yl < 90) expect(hand.every((p) => p.kind !== "run")).toBe(true);
-      else if (yl < 90) expect(hand.some((p) => p.kind === "run")).toBe(true);
-      // Call the first card every time: it can never be the same play twice running.
-      recent = [hand[0]!.id, ...recent].slice(0, 2);
-    }
-    // Over a game's worth of downs the whole book shows up.
-    expect(seen.size).toBe(ALL_PLAYS.length);
-    // Same seed, same hand.
-    expect(dealHand(1, 10, 30, [], makeRng(5)).map((p) => p.id)).toEqual(dealHand(1, 10, 30, [], makeRng(5)).map((p) => p.id));
   });
 
   it("defense that's worth playing: hands off he does his job, a timed swat and a hit stick matter, a juke beats the dive", () => {
@@ -959,7 +937,7 @@ describe("Jump In: the strip (Dec 22, 2026)", () => {
     let n = 0;
     for (let k = 0; k < 6; k++)
       for (const t of [6, 12, 25, 0, 17, 3])
-        for (const play of RUN_PLAYS) {
+        for (const play of RUN_PLAYS.filter((p) => !p.form)) {
           const sim = new PlaySim({ off: L(t), def: L((t + 11) % 32), play, look: "zone", los: 30, rng: makeRng(2100 + n) });
           const lb = sim.ents.find((e) => e.role === "LB2")!;
           sim.control(lb.id);

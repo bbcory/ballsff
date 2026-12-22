@@ -1,11 +1,10 @@
 /**
  * Jump In — the heads-up display around the field: the score bug, the practice
- * bar, and the little play diagrams on the call sheet.
+ * bar. (Play drawings are in play-art.tsx.)
  */
 import { usePause } from "./sideways";
 import type { ReactNode } from "react";
 import { Settings, X } from "lucide-react";
-import { ALIGN, FIELD_W, MID, OL_X, type Play, type Route, type Slot } from "@/lib/rebuild/play/design";
 import type { Team } from "@/lib/rebuild/types";
 import { readableOn } from "../kit";
 
@@ -45,6 +44,7 @@ export function ScoreBug({
   center,
   onClose,
   onSettings,
+  bare,
 }: {
   home: Team | undefined;
   away: Team | undefined;
@@ -63,6 +63,8 @@ export function ScoreBug({
   onClose: () => void;
   /** Opens the controls settings. */
   onSettings?: (() => void) | undefined;
+  /** Just the score: the call sheet under it has the down and the spot. */
+  bare?: boolean | undefined;
 }) {
   const askLeave = usePause(onClose);
   return (
@@ -89,7 +91,7 @@ export function ScoreBug({
           <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="mt-1 flex items-center gap-1.5">
+      {!bare && <div className="mt-1 flex items-center gap-1.5">
         {down != null && togo != null ? (
           <span className="rounded-md bg-primary px-2 py-1 font-display text-sm leading-none text-primary-foreground shadow">
             {ordWord(down)} &amp; {togo}
@@ -106,13 +108,13 @@ export function ScoreBug({
             ))}
           </span>
         )}
-      </div>
+      </div>}
     </div>
   );
 }
 
 /** The bar that floats over the practice field: who you're facing, where the ball is, and your running line. */
-export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings }: { me: Team | undefined; them: Team | undefined; yl: number; line: ReactNode; onFoe: () => void; onClose: () => void; onSettings?: (() => void) | undefined }) {
+export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings, bare }: { /** The call sheet is under it: leave the tally off. */ bare?: boolean | undefined; me: Team | undefined; them: Team | undefined; yl: number; line: ReactNode; onFoe: () => void; onClose: () => void; onSettings?: (() => void) | undefined }) {
   const askLeave = usePause(onClose);
   const bg = me?.c ?? "#333333";
   const fg = them?.c ?? "#333333";
@@ -139,61 +141,11 @@ export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings }: 
           <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="mt-1 flex">
-        <span className={`rounded-md px-2 py-1 text-[11px] font-semibold leading-none tabular-nums ${GLASS}`}>{line}</span>
-      </div>
+      {!bare && (
+        <div className="mt-1 flex">
+          <span className={`rounded-md px-2 py-1 text-[11px] font-semibold leading-none tabular-nums ${GLASS}`}>{line}</span>
+        </div>
+      )}
     </div>
-  );
-}
-
-// ---------------------------------------------------------------- play diagrams
-
-const SLOTS: Slot[] = ["WR1", "WR2", "SLOT", "TE", "RB"];
-
-/** Field points of a route, the same way the sim lays it out (offsets flip toward the middle of the field). */
-function routePts(from: [number, number], route: Route): [number, number][] {
-  const inward = from[0] < MID ? 1 : -1;
-  const pts: [number, number][] = [from, ...route.pts.map(([i, u]) => [Math.max(1, Math.min(FIELD_W - 1, from[0] + i * inward)), from[1] + u] as [number, number])];
-  if (route.end === "go" && pts.length >= 2) {
-    const a = pts[pts.length - 2] as [number, number];
-    const b = pts[pts.length - 1] as [number, number];
-    const m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    pts.push([b[0] + ((b[0] - a[0]) / m) * 2, b[1] + ((b[1] - a[1]) / m) * 2]);
-  }
-  return pts;
-}
-
-/** A small chalkboard drawing of a play: who goes where. */
-export function PlayDiagram({ play, className = "" }: { play: Play; className?: string }) {
-  // The window drawn: the whole width, from 8 yards behind the line to 20 past it.
-  const X = (x: number) => x;
-  const Y = (y: number) => 20 - Math.max(-8, Math.min(20, y));
-  const d = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join(" ");
-  const motion = play.motion;
-  const startOf = (s: Slot): [number, number] => (motion && motion.slot === s ? motion.to : ALIGN[s]);
-  const run = play.run;
-  return (
-    <svg viewBox="0 0 40 28" className={className} aria-hidden>
-      <line x1="0" x2="40" y1={Y(0)} y2={Y(0)} className="stroke-border" strokeWidth="0.5" />
-      {OL_X.map((x) => (
-        <circle key={x} cx={X(x)} cy={Y(-0.6)} r="0.9" className="fill-muted-foreground" />
-      ))}
-      <circle cx={X(ALIGN.QB[0])} cy={Y(ALIGN.QB[1])} r="1" className="fill-muted-foreground" />
-      {motion && <path d={d([ALIGN[motion.slot], motion.to])} fill="none" className="stroke-muted-foreground" strokeWidth="0.7" strokeDasharray="1 1.2" />}
-      {SLOTS.map((s) => {
-        const route = play.routes[s];
-        const from = startOf(s);
-        const isRunner = run?.carrier === s;
-        const first = play.read === s || isRunner;
-        const pts = isRunner && run ? ([from, ...(run.via ? [run.via] : []), run.mesh, run.aim, [run.aim[0], run.aim[1] + 5]] as [number, number][]) : route ? routePts(from, route) : null;
-        return (
-          <g key={s}>
-            {pts && <path d={d(pts)} fill="none" className={first ? "stroke-primary" : "stroke-foreground"} strokeOpacity={first ? 1 : 0.7} strokeWidth={first ? 1.3 : 0.9} strokeLinecap="round" strokeLinejoin="round" />}
-            {pts && route?.end !== "sit" && pts.length > 1 && <circle cx={X((pts[pts.length - 1] as [number, number])[0])} cy={Y((pts[pts.length - 1] as [number, number])[1])} r="1" className={first ? "fill-primary" : "fill-foreground"} />}
-            <circle cx={X(ALIGN[s][0])} cy={Y(ALIGN[s][1])} r="1.1" className={first ? "fill-primary" : pts ? "fill-foreground" : "fill-muted-foreground"} />
-          </g>
-        );
-      })}
-    </svg>
   );
 }

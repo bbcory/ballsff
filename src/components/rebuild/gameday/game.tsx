@@ -11,7 +11,7 @@
  * replayed. Leaving hands the rest to your coordinators.
  */
 import { FourthBackdrop } from "./fourth-backdrop";
-import { GameScreen, isSideways } from "./sideways";
+import { GameScreen } from "./sideways";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "@/components/confirm-host";
 import { makeRng, mixSeed } from "@/lib/games/rng";
@@ -19,8 +19,8 @@ import { lineupFrom, type Lineup } from "@/lib/rebuild/depth";
 import { spotlightMoment, spotlit } from "@/lib/rebuild/spotlight";
 import type { Player } from "@/lib/rebuild/types";
 import { answerCall, completeCall, drives, finishCall, startCall, type CallSession } from "@/lib/rebuild/live";
-import { LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
-import { dealHand, pickOffPlay } from "@/lib/rebuild/play/ai";
+import { ALL_PLAYS, callFor, LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
+import { pickOffPlay, quickChecks, suggestLooks, suggestPlays, type Situation } from "@/lib/rebuild/play/ai";
 import { fgGood, onsideGood, puntNet } from "@/lib/rebuild/play/kick";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
@@ -30,7 +30,9 @@ import { PlayField, type FieldPhase } from "./play-field";
 import { easeFor, JumpSettings, sidesMode, starsIn, useJumpPrefs } from "./prefs";
 import { KickMeter } from "./kick-meter";
 import { ScoreBug } from "./hud";
-import { CycleButton, defJob, DefenseSheet, firstCall, motionOf, nextDefRole, PlayPicker, takeRole, type Call } from "./play-picker";
+import { CallSheet, DefenseSheet, HeadButton } from "./call-sheet";
+import { nextDefRole, takeRole } from "./calls";
+import { DefenseBar, LineBar, MotionTell, type Tray } from "./line-bar";
 import { ResultBanner } from "./banner";
 import { FinalScreen } from "./final";
 
@@ -89,12 +91,15 @@ export function JumpInGame({
   const finished = useRef(false);
   const [, setTick] = useState(0);
   const [done, setDone] = useState(false);
-  const [rawCall, setCall] = useState<Call>(firstCall);
-  /** The last couple of plays you called: they can't be dealt again right away. */
-  const [recent, setRecent] = useState<string[]>([]);
-  const lastHand = useRef<string[]>([]);
-  const [picked, setPicked] = useState<{ slot: Slot; name: string } | null>(null);
+  /** The play called for this down (changes at the line happen on the field itself, see line-bar.tsx). */
+  const [play, setPlay] = useState<Play>(ALL_PLAYS[0] as Play);
+  /** The call sheet is up. Every down starts there. */
   const [sheet, setSheet] = useState(true);
+  /** What's open above the bar at the line, and whose route is being changed. */
+  const [tray, setTray] = useState<Tray>(null);
+  const [picked, setPicked] = useState<Slot | null>(null);
+  /** Counts changes at the line, so the bar and the drawings follow. */
+  const [lineN, setLineN] = useState(0);
   /** Fourth down: the kick you're taking on the meter. */
   const [kicking, setKicking] = useState<"fg" | "punt" | "onside" | null>(null);
   /** On defense: the coverage you called, and whether you've said you're ready. */
@@ -104,7 +109,7 @@ export function JumpInGame({
 
   const [prefs, setPrefs] = useJumpPrefs();
   /** Who you play on defense: starts as your saved choice, and what you pick here carries from down to down. */
-  const [dRole, setDRole] = useState(prefs.defRole);
+  const dRole = useRef<string>(prefs.defRole);
   const [settings, setSettings] = useState(false);
   const [phase, setPhase] = useState<FieldPhase>("pre");
   /** After a down: the result banner and what happened before your next snap. */
@@ -138,27 +143,24 @@ export function JumpInGame({
   const game = sess?.game;
   const w = game?.waiting ?? null;
   const snapNo = save.call?.answers.length ?? 0;
-  // This down's call sheet: three plays dealt for the situation (seeded by the snap, so a reload deals the same three).
-  const handKey = sess && w?.kind === "off" ? `${sess.g.id}:hand:${snapNo}:${w.down}:${w.togo}:${w.yl}` : "";
-  const hand = useMemo(
-    () => {
-      if (!handKey || !w) return null;
-      // The plays on the sheet before this one sit out a down when something else fits.
-      const dealt = dealHand(w.down, w.togo, w.yl, recent, makeRng(mixSeed(save.seed, handKey)), lastHand.current);
-      lastHand.current = dealt.map((p) => p.id);
-      return dealt;
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [handKey, save.seed],
-  );
-  const call: Call = hand && !hand.includes(rawCall.play) ? { play: hand[0] as Play, motion: "none", hot: {} } : rawCall;
-  const play = call.play;
   const myTeam = sess ? (sess.side === 0 ? sess.g.h : sess.g.a) : save.team;
   const foe = sess ? (sess.side === 0 ? sess.g.a : sess.g.h) : save.team;
   const off0 = useMemo(() => lineupFrom(depthOf(save, myTeam), rosterOf(save, myTeam)), [save, myTeam]);
   const def0 = useMemo(() => lineupFrom(depthOf(save, foe), rosterOf(save, foe)), [save, foe]);
   const off = off0;
   const def = def0;
+  // What the call sheet knows: the down, what you've called so far (kept in the game's own play list, so a reload
+  // remembers it), what they're showing, and the clock.
+  const plays = game?.plays;
+  const called = useMemo(() => (plays ?? []).filter((p) => p.o === sess?.side && p.pid).map((p) => p.pid as string).reverse(), [plays, plays?.length, sess?.side]);
+  const theirs = useMemo(() => (plays ?? []).filter((p) => p.o !== sess?.side && ["run", "pass", "inc", "sack", "int"].includes(p.k)).map((p) => ({ run: p.k === "run", yards: p.y })).reverse(), [plays, plays?.length, sess?.side]);
+  const margin = game && sess ? (game.score[sess.side] ?? 0) - (game.score[sess.side === 0 ? 1 : 0] ?? 0) : 0;
+  const halfSecs = game && (game.q === 2 || game.q >= 4) ? game.clock : undefined;
+  const shown = w?.look ? lookOf(w.look) : null;
+  const sit: Situation | null = w ? { down: w.down, togo: w.togo, yl: w.yl, history: called, look: shown, off: off0, def: def0, margin, secs: halfSecs } : null;
+  const downKey = sess && w ? `${sess.g.id}:${snapNo}:${w.kind}:${w.down}:${w.togo}:${w.yl}` : "";
+  const suggested = useMemo(() => (sit && w?.kind === "off" ? suggestPlays(sit, makeRng(mixSeed(save.seed, `${downKey}:sheet`))) : []), [downKey, save.seed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const looks = useMemo(() => (w?.kind === "def" ? suggestLooks({ down: w.down, togo: w.togo, yl: w.yl, recent: theirs, off: def0, margin, secs: halfSecs }) : []), [downKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const kit = useMemo(() => kitFor(save.teams[myTeam], save.teams[foe], sess ? save.teams[sess.g.h] : undefined), [save.teams, myTeam, foe, sess]);
 
   // The down on the field: this snap, this play, against the defense the engine already picked.
@@ -172,20 +174,24 @@ export function JumpInGame({
     const spot = !!game && spotlightMoment({ q: game.q, margin: game.score[0] - game.score[1], playoff: save.week >= 19 && save.week <= 22 });
     const off = spot ? litLineup(off0) : off0;
     const def = spot ? litLineup(def0) : def0;
-    if (w.kind === "off") s = new PlaySim({ off, def, play, look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), motion: motionOf(call), hot: call.hot, ease: easeFor(prefs.level, true) });
+    if (w.kind === "off") s = new PlaySim({ off, def, play, call: callFor(play), look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), seen: called, ease: easeFor(prefs.level, true) });
     else {
       // Their offense against your defense. Their play comes from the situation (seeded by the snap, so changing
       // your coverage doesn't change what they run); you start as the free safety until you tap someone else.
       const their = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)));
       s = new PlaySim({ off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
-      takeRole(s, dRole);
+      takeRole(s, dRole.current);
     }
     shownSim.current = s;
     return s;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sess, w?.kind, w?.yl, snapNo, call, dLook, dRole, after === null, off, def, real]);
-  // A new down: nobody's ready yet.
-  useEffect(() => setDReady(false), [sim]);
+  }, [sess, w?.kind, w?.yl, snapNo, play, dLook, after === null, off, def, real]);
+  // Something else on the field: nobody's ready yet, and nothing is open at the line.
+  useEffect(() => (setDReady(false), setTray(null), setPicked(null)), [sim]);
+  // A new down starts on the sheet.
+  useEffect(() => setSheet(true), [downKey, after === null]);
+  const checks = useMemo(() => (sit && sim && !sheet && w?.kind === "off" ? quickChecks(sit, sim.call.play, makeRng(mixSeed(save.seed, `${downKey}:checks`))) : []), [downKey, sheet, sim, lineN]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bump = () => setLineN((n) => n + 1);
 
   if (!sess || !game) return <div className="fixed inset-0 z-50 bg-background" />;
   const g = sess.g;
@@ -218,7 +224,6 @@ export function JumpInGame({
 
   const onResult = (r: PlayResult, s: PlaySim) => {
     const a = encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: s.o.play.id, ret: r.kind === "int" ? (r.defTd ? 100 : (r.ret ?? 0)) : undefined });
-    if (s.userDef === null) setRecent((x) => [s.o.play.id, ...x].slice(0, 2));
     answer(a, { r, who: r.target ? s.byId.get(r.target)?.p.n : undefined, def: s.userDef !== null, mine: s.userDef !== null && r.by === s.userDef && !r.td });
   };
 
@@ -233,8 +238,7 @@ export function JumpInGame({
 
   const home = save.teams[g.h];
   const away = save.teams[g.a];
-  const header = <ScoreBug home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={() => void leave()} onSettings={() => setSettings((x) => !x)} />;
-  const compact = isSideways() || (typeof window !== "undefined" && window.innerHeight < 740);
+  const header = <ScoreBug home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} bare={sheet && !after && !done && (w?.kind === "off" || w?.kind === "def")} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={() => void leave()} onSettings={() => setSettings((x) => !x)} />;
 
   // ---- the game is over
   if (done) {
@@ -264,7 +268,7 @@ export function JumpInGame({
   // ---- fourth down, or the sideline report with no field to show yet
   if (w?.kind === "kick" && !after) {
     return (
-      <GameScreen className="flex flex-col bg-background">
+      <GameScreen team={save.teams[myTeam]} className="flex flex-col bg-background">
         {kicking === "onside" && (
           <KickMeter
             kind="onside"
@@ -302,7 +306,7 @@ export function JumpInGame({
     const fg = w ? 100 - w.yl + 17 : 0;
     const [kpw, kac] = kicking === "punt" ? [off.P?.a?.["kpw"] ?? 80, 80] : [off.K?.a?.["kpw"] ?? 80, off.K?.a?.["kac"] ?? 80];
     return (
-      <GameScreen className="flex flex-col bg-background">
+      <GameScreen team={save.teams[myTeam]} className="flex flex-col bg-background">
         {kicking && w?.kind === "fourth" && (
           <KickMeter
             kind={kicking}
@@ -350,9 +354,19 @@ export function JumpInGame({
 
   const r = after?.r ?? null;
   const fieldDef = sim ? sim.userDef !== null : onDefense;
-  const shown = w?.look ? lookOf(w.look) : null;
+  const sims = (
+    <>
+      <HeadButton onClick={() => answer(null, null)} disabled={dReady}>
+        Sim play
+      </HeadButton>
+      <HeadButton onClick={() => answer(null, null, true)} disabled={dReady}>
+        Sim drive
+      </HeadButton>
+    </>
+  );
+  const atSheet = !after && sheet && !settings && !!w;
   return (
-    <GameScreen className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+    <GameScreen team={save.teams[myTeam]} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       <PlayField
         sim={sim}
         // Which side you are comes from the play on the field, not the result card: after a simmed defensive down the
@@ -370,7 +384,53 @@ export function JumpInGame({
         buzz={prefs.buzz}
         autoSwitch={prefs.autoSwitch}
         bug={header}
-        onPick={after || onDefense || play.kind === "run" ? undefined : (slot, name) => setPicked({ slot, name })}
+        shownN={lineN}
+        onLine={bump}
+        busy={!!tray}
+        onPick={
+          after || onDefense
+            ? undefined
+            : (slot) => {
+                if (!slot || sim?.o.play.kind === "run") return setTray(null);
+                setPicked(slot);
+                setTray("hot");
+              }
+        }
+        sheet={
+          !atSheet || !w ? undefined : onDefense ? (
+            <DefenseSheet
+              key={downKey}
+              down={w.down}
+              togo={w.togo}
+              yl={w.yl}
+              suggested={looks}
+              onPick={(l) => {
+                if (sim && l !== sim.o.look) setDLook(l);
+                setSheet(false);
+              }}
+              actions={sims}
+            />
+          ) : (
+            <CallSheet
+              key={downKey}
+              down={w.down}
+              togo={w.togo}
+              yl={w.yl}
+              suggested={suggested}
+              history={called}
+              look={shown}
+              current={sim?.call.play}
+              onPick={(p) => {
+                if (p === play) sim?.audible(p.id);
+                else setPlay(p);
+                setSheet(false);
+                setTray(null);
+                bump();
+              }}
+              actions={sims}
+            />
+          )
+        }
         top={
           settings ? (
             <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} stars={starsIn(sim, (onDefense ? "d" : "o"))} />
@@ -394,57 +454,51 @@ export function JumpInGame({
             </div>
           ) : phase === "pre" && onDefense ? (
             <div className="mt-2 flex flex-col items-center gap-1">
-              <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">You're on defense</span>
-              <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">Tap a defender to take him. Drag to move him. Then Ready</span>
+              <span className="jp-chip">Tap a defender to take him, drag to move him, then READY</span>
             </div>
           ) : phase === "pre" ? (
             <div className="mt-2 flex flex-col items-center gap-1">
-              <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">Tap the field to snap</span>
-              {play.kind !== "run" && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">Tap a player to change his route</span>}
-              {shown && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">They&apos;re showing {LOOK_NAME[shown].toLowerCase()}</span>}
+              <MotionTell sim={sim} />
+              {!tray && shown && <span className="jp-chip">They&apos;re showing {LOOK_NAME[shown].toLowerCase()}</span>}
             </div>
           ) : null
         }
         panel={
           after ? (
-            <div className="flex flex-col gap-2 rounded-2xl border border-white/15 bg-background/85 p-2 backdrop-blur-md">
-              <button type="button" onClick={() => setAfter(null)} className="h-14 rounded-xl bg-primary text-base font-semibold text-primary-foreground">
+            <div className="flex flex-col">
+              <button type="button" onClick={() => setAfter(null)} className="rb-cta">
                 {w?.kind === "fourth" ? "4th down" : w?.kind === "kick" ? "Kickoff" : `Next: ${w ? `${ord(w.down)} & ${w.togo} on ${spot(w.yl)}` : "continue"}`}
               </button>
             </div>
-          ) : onDefense ? (
-            <DefenseSheet
-              look={dLook}
-              setLook={setDLook}
+          ) : !sim ? null : onDefense ? (
+            <DefenseBar
+              sim={sim}
+              tray={tray === "audible"}
+              setTray={(o) => setTray(o ? "audible" : null)}
+              onChange={bump}
+              onWho={() => {
+                dRole.current = nextDefRole(sim.userDef ? (sim.byId.get(sim.userDef)?.role ?? dRole.current) : dRole.current);
+                takeRole(sim, dRole.current);
+                bump();
+              }}
               ready={dReady}
-              onReady={() => setDReady(true)}
-              who={defJob(sim)?.who}
-              job={defJob(sim)?.job}
-              onWho={() => setDRole(nextDefRole(sim?.userDef ? (sim.byId.get(sim.userDef)?.role ?? dRole) : dRole))}
-              extra={
-                <>
-                  <CycleButton label="Sim" value="This play" onNext={() => answer(null, null)} disabled={dReady} />
-                  <CycleButton label="Sim" value="This drive" onNext={() => answer(null, null, true)} disabled={dReady} />
-                </>
-              }
+              onReady={() => (setTray(null), setDReady(true))}
             />
           ) : (
-            <PlayPicker
-              call={call}
-              setCall={(c) => (setCall(c), setPicked(null))}
-              picked={picked?.slot ?? null}
-              pickedName={picked ? lastName(picked.name) : undefined}
-              clearPicked={() => setPicked(null)}
-              compact={compact}
-              open={sheet}
-              setOpen={setSheet}
-              hand={hand ?? undefined}
-              extra={
-                <>
-                  <CycleButton label="Sim" value="This play" onNext={() => answer(null, null)} />
-                  <CycleButton label="Sim" value="This drive" onNext={() => answer(null, null, true)} />
-                </>
-              }
+            <LineBar
+              sim={sim}
+              checks={checks}
+              history={called}
+              tray={tray}
+              setTray={setTray}
+              picked={picked}
+              setPicked={setPicked}
+              onChange={bump}
+              onBook={() => setSheet(true)}
+              onSnap={() => {
+                setTray(null);
+                sim.snap();
+              }}
             />
           )
         }

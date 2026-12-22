@@ -91,12 +91,13 @@ function bumpCoach(kind: "pass" | "run") {
 }
 
 /** The camera on a wide screen (the phone turned sideways): low and close behind your team, the way a console game frames it. */
-function camWide(s: PlaySim, onD: boolean, h: number): CamWant {
+function camWide(s: PlaySim, onD: boolean, h: number, cover: number): CamWant {
   const b = s.ball;
   const me = onD && s.userDef ? s.byId.get(s.userDef) : undefined;
   const flip = onD;
   let w: CamWant;
-  if (s.phase === "pre" || s.phase === "motion") w = { fx: FIELD_W / 2, fy: onD ? 5 : -5, back: 13.5, height: 8.6, ahead: 13, flip, lift: 0, speed: 2.6 };
+  // (A tray open at the line lifts the picture, so the formation is always above it.)
+  if (s.phase === "pre" || s.phase === "motion") w = { fx: FIELD_W / 2, fy: onD ? 9.5 : -5, back: 13.5, height: onD ? 11 : 8.6, ahead: onD ? 17 : 13, flip, lift: Math.max(0, cover - 66) * 0.72, speed: 2.6 };
   else if (!onD) {
     if (s.phase === "live") w = { fx: s.qb.x, fy: s.qb.y, back: 13.5, height: 9.4, ahead: 9, flip, lift: 0, speed: 4 };
     else if (s.phase === "air") w = { fx: b.x, fy: b.y - 2, back: 12.5, height: 8.6, ahead: 9, flip, lift: 0, speed: 5 };
@@ -133,7 +134,7 @@ function camWide(s: PlaySim, onD: boolean, h: number): CamWant {
  * quarterback reads the field, then down and in close behind whoever has the ball.
  */
 function camFor(s: PlaySim, onD: boolean, cover: number, h: number, wide: boolean): CamWant {
-  if (wide) return camWide(s, onD, h);
+  if (wide) return camWide(s, onD, h, cover);
   const b = s.ball;
   const los = s.o.los;
   const me = onD && s.userDef ? s.byId.get(s.userDef) : undefined;
@@ -192,6 +193,10 @@ export function PlayField({
   bug,
   top,
   panel,
+  sheet,
+  busy = false,
+  shownN = 0,
+  onLine,
 }: {
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
@@ -200,8 +205,8 @@ export function PlayField({
   toGo: number;
   onPhase?: (p: FieldPhase) => void;
   onResult: (r: PlayResult, sim: PlaySim) => void;
-  /** Before the snap, a tap on one of your backs or receivers (to give him a hot route) instead of snapping. */
-  onPick?: ((slot: Slot, name: string) => void) | undefined;
+  /** Before the snap, a tap on one of your backs or receivers (to give him a hot route) instead of snapping. Null = a tap on empty grass while a tray is open. */
+  onPick?: ((slot: Slot | null) => void) | undefined;
   /** Drawn over the top of the field (snap hint, result banner). */
   top?: ReactNode;
   /** Which side the person is on. On defense the computer runs the offense and snaps once `ready` is true. */
@@ -222,8 +227,16 @@ export function PlayField({
   tap?: TapThrow | undefined;
   /** The score bug: floats over the top of the field. */
   bug?: ReactNode;
-  /** Floats over the bottom of the field before the snap and after the play (call sheet, next-play button). */
+  /** Floats over the bottom of the field before the snap and after the play (the bar at the line, next-play button). */
   panel: ReactNode;
+  /** The call sheet: covers the field, under the score. Nothing on the field can be touched while it's up. */
+  sheet?: ReactNode;
+  /** A tray is open at the line: a tap on the grass closes it (`onPick` with null) instead of snapping the ball. */
+  busy?: boolean | undefined;
+  /** Something changed before the snap (an audible, a man got set after motion, the coverage shifted). */
+  onLine?: (() => void) | undefined;
+  /** Counts changes at the line, so the panel is drawn again. */
+  shownN?: number | undefined;
 }) {
   const wrap = useRef<HTMLDivElement | null>(null);
   const deck = useRef<HTMLDivElement | null>(null);
@@ -253,6 +266,8 @@ export function PlayField({
   }, []);
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const camSim = useRef<PlaySim | null>(null);
+  /** The line of scrimmage of a down whose opening camera move is still to come (the call sheet is covering it). */
+  const introFor = useRef<number | null>(null);
   /** The tape of this down, and where a replay of it has got to (null = not replaying). */
   const tape = useRef<Tape | null>(null);
   const replayAt = useRef<number | null>(null);
@@ -260,8 +275,10 @@ export function PlayField({
   const canReplayRef = useRef(false);
   const [replaying, setReplaying] = useState(false);
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
-  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked });
-  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked };
+  void shownN;
+  const covered = !!sheet;
+  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, onLine });
+  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, onLine };
   useEffect(() => setGameSound(sound), [sound]);
   // Leaving the field stops the crowd.
   useEffect(() => () => crowdBed(false), []);
@@ -428,6 +445,7 @@ export function PlayField({
         s.step(DT);
       }
       const frameEvents = s.events.splice(0);
+      if (frameEvents.some((e) => e === "motion" || e === "set" || e === "audible" || e === "shift")) cb.current.onLine?.();
       for (const e of frameEvents) {
         // On defense the screen moves you to the play: the ball's in the air, or somebody just got it.
         if (onD && cb.current.autoSwitch && (e.startsWith("throw:") || e === "catch" || e === "handoff" || e === "scramble")) {
@@ -554,8 +572,15 @@ export function PlayField({
         // 3D: the camera sits behind your team and follows the play; words and thin lines go on the canvas above.
         const want = camFor(s, onD, cover, v.h, v.w > v.h);
         // A new down opens on a high, wide shot off to one side and settles in behind your team.
-        if (camSim.current !== s && s.phase === "pre") o3.aim({ ...want, back: want.back * 2.3, height: want.height * 3, orbit: onD ? -0.5 : 0.5, speed: 9 }, dt, true);
-        else o3.aim(want, dt, camSim.current !== s);
+        // (Not when the play on the same down changed: that flew the camera in from the stands on every tap of the sheet.)
+        const was = camSim.current;
+        const sameDown = !!was && was !== s && !was.result && was.phase === "pre" && was.o.los === s.o.los;
+        const hidden = cb.current.covered;
+        if (hidden) introFor.current = s.o.los;
+        if (((was !== s && !sameDown) || (introFor.current !== null && !hidden)) && s.phase === "pre") {
+          introFor.current = null;
+          o3.aim({ ...want, back: want.back * 1.45, height: want.height * 1.7, orbit: onD ? -0.22 : 0.22, speed: 9 }, dt, true);
+        } else o3.aim(want, dt, was !== s && !sameDown);
         camSim.current = s;
         o3.frame(s, kit, overlay, dt);
         over.current(c, o3, v.w, v.h, s, kit, overlay);
@@ -579,7 +604,7 @@ export function PlayField({
     return cb.current.side === "d" ? [w - lx, h - ly] : [lx, ly];
   };
   const onDown = (e: PEvent) => {
-    if (cb.current.locked) return;
+    if (cb.current.locked || cb.current.covered) return;
     const s = simRef.current;
     if (!s) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -611,15 +636,32 @@ export function PlayField({
       s.grab();
       return;
     }
-    if (s.phase === "pre") {
-      // A tap on one of your backs or receivers picks him for a hot route; anywhere else snaps it.
-      if (cb.current.onPick) {
-        const [wx, wy] = worldAt(px, py);
-        const near = s.skill.find((r) => Math.hypot(r.x - wx, r.y - wy) < 2.4);
-        if (near) return cb.current.onPick(near.role as Slot, near.p.n);
+    if (s.phase === "pre" || s.phase === "motion") {
+      // A tap on (or near) one of your backs or receivers picks him for a hot route. How near is measured on the
+      // screen, in thumb widths: judged in yards, a tap a hair off a small, far-away receiver used to snap the ball.
+      if (cb.current.onPick && s.phase === "pre") {
+        const st = stage.current;
+        let best: Slot | null = null;
+        let bd = 46;
+        for (const r of s.skill) {
+          let d: number;
+          if (st) {
+            const [fx0, fy0] = st.project(r.x, r.y, 0);
+            const head = st.headOf(r.id);
+            // Anywhere on his body counts, not just his feet.
+            const ty = head ? Math.max(Math.min(fy0, head[1]), Math.min(Math.max(fy0, head[1]), py)) : fy0;
+            d = Math.hypot(fx0 - px, ty - py);
+          } else {
+            const [wx, wy] = worldAt(px, py);
+            d = Math.hypot(r.x - wx, r.y - wy) * view.current.s;
+          }
+          if (d < bd) [best, bd] = [r.role as Slot, d];
+        }
+        if (best) return cb.current.onPick(best);
       }
+      // With a tray open a tap on the grass only puts it away.
+      if (cb.current.busy) return cb.current.onPick?.(null);
       s.snap();
-      setPhase(s.runner ? "run" : "live");
       return;
     }
     // A second finger while aiming flips lob / bullet.
@@ -786,8 +828,9 @@ export function PlayField({
       {/* Heads-up display: everything below floats on the field and lets touches through wherever there's no button. */}
       <div className="pointer-events-none absolute inset-0 z-20 flex flex-col" style={{ paddingLeft: "var(--side-l, 0px)", paddingRight: "var(--side-r, 0px)" }}>
         {bug}
-        {top}
+        {!covered && top}
       </div>
+      {covered && phase === "pre" && <div className="absolute inset-0 z-[15]">{sheet}</div>}
       {coach && !locked && (phase === "live" || phase === "run") && (
         <div className="pointer-events-none absolute inset-x-0 top-[88px] z-10 flex justify-center px-6">
           <span className="animate-in fade-in zoom-in-95 rounded-2xl bg-background/85 px-4 py-2 text-center text-sm font-semibold leading-snug shadow-lg duration-200">
@@ -909,7 +952,7 @@ export function PlayField({
             </div>
           </div>
         ) : (
-          <div className={`pointer-events-auto ${wideScreen ? "ml-auto w-[min(440px,54%)]" : ""}`}>{panel}</div>
+          <div className={`pointer-events-auto ${wideScreen && phase === "done" ? "ml-auto w-[min(440px,54%)]" : ""}`}>{!covered && panel}</div>
         )}
       </div>
     </div>

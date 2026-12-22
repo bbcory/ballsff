@@ -1,5 +1,5 @@
 /**
- * Jump In — how to play, in six short cards. Shown once the first time
+ * Jump In — how to play, in seven short cards. Shown once the first time
  * someone opens the start screen, and from the "How to play" button after.
  */
 import { useState, type ReactNode } from "react";
@@ -35,6 +35,17 @@ const ART: ReactNode[] = [
       </g>
     ))}
   </svg>,
+  // At the line: a man in motion, and the defender who goes with him.
+  <svg key="c2" viewBox="0 0 200 110" className="h-full w-full">
+    <path d="M10 62H190" className="stroke-primary/60" strokeWidth="2" />
+    {[76, 88, 100, 112, 124].map((x) => dot(x, 68, "fill-foreground/70", 5))}
+    {dot(100, 88, "fill-foreground/70", 5)}
+    {dot(168, 74, "fill-primary", 6)}
+    <path d="M160 78H52" className="fill-none stroke-primary" strokeWidth="2.5" strokeDasharray="5 4" />
+    {dot(164, 38, "fill-muted-foreground", 6)}
+    <path d="M156 38H48" className="fill-none stroke-muted-foreground" strokeWidth="2.5" strokeDasharray="5 4" />
+    <path d="M40 38l9-5v10zM44 78l9-5v10z" className="fill-foreground" />
+  </svg>,
   // Defense before the snap.
   <svg key="d" viewBox="0 0 200 110" className="h-full w-full">
     {[50, 80, 110, 140].map((x) => dot(x, 22, "fill-muted-foreground", 6))}
@@ -68,8 +79,9 @@ const ART: ReactNode[] = [
 const CARDS: { title: string; lines: string[] }[] = [
   { title: "Throwing", lines: ["Put your thumb down anywhere, pull back and let go. The ball flies the opposite way, like a slingshot.", "A longer pull throws it farther. It starts as a lob; tap the button to switch to a bullet.", "Screens and short stuff: you can just tap the receiver.", "The ring under a receiver is the coverage: green is open, yellow is a contested catch, red is covered. When he wins his break it turns green for about a second. Throw it then."] },
   { title: "Running", lines: ["Drag forward (toward the defense) and your quarterback takes off.", "With the ball, the stick steers. JUKE fakes a tackler, TRUCK runs through him, DIVE gets the extra yard (a quarterback slides)."] },
-  { title: "Calling plays", lines: ["Every down you get four plays: usually an inside run, an outside run or screen, a quick throw and a deeper one. The last ones you called sit out, so mix it up.", "Motion sends a player across before the snap. Tap a receiver to change his route."] },
-  { title: "Defense: set up", lines: ["Pick a coverage, then who you are: a safety, an edge rusher, a linebacker or a corner. Tap any defender to take him.", "Drag on the field to walk him where you want before the snap. Then Ready."] },
+  { title: "Calling plays", lines: ["Every down opens on six suggested plays, each with the reason it's there. The tabs on the left open the whole playbook by type or formation.", "Tap a play and you're at the line. Keep calling the same one and the defense starts waiting for it. The card tells you when."] },
+  { title: "At the line", lines: ["AUDIBLE swaps to another play. HOT ROUTE changes one man's route (or just tap him). PROTECT keeps the back or tight end in to block. FLIP runs it the other way.", "MOTION sends a man across. If a defender runs with him it's man coverage. If nobody does it's zone.", "Then hit SNAP, or tap open grass."] },
+  { title: "Defense: set up", lines: ["Pick from nine coverages. Three are suggested for the down, with the reason. You can still change it once you see how they line up.", "Tap any defender to take him, and drag to walk him where you want. Then READY."] },
   { title: "Defense: make the play", lines: ["Let go of the stick and your man does his job on his own. Take over when it matters.", "You don't have to hit the buttons: the whole right half of the field is the action button. Tap it to shed a block, tackle or swat.", "Ball in the air: tap the right side to SWAT it down, swipe up to go for the PICK (miss and he catches it). A quick tap on the left side switches to the defender nearest the ball.", "Ball carrier: HIT. Blocked: tap SHED in rhythm. SWITCH jumps to the man nearest the ball."] },
   { title: "Kicks and stars", lines: ["Field goals and punts are two taps: stop the needle in the middle, then stop the bar past the line.", "A gold ring marks a star: a Blue-Chip or Cornerstone who has earned his signature ability, like Burner or Ball hawk. Tap the gear to see who has what."] },
 ];
