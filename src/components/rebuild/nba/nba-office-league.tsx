@@ -136,7 +136,7 @@ function Names({ save, update }: { save: NbaSave; update: NbaUpdate }) {
 /** The expansion draft, in the offseason's options step. */
 export function ExpansionDesk({ save, update, work, openPlayer }: HomeProps) {
   const e = save.lg.exp!;
-  const deal = (p: NPlayer) => `${p.age} · ${money(salaryIn(p, save.season + 1))} next season · ${Math.max(1, yearsLeft(p, save.season) - 1)} more yr${yearsLeft(p, save.season) - 1 > 1 ? "s" : ""}`;
+  const deal = (p: NPlayer) => `${p.age} · ${money(salaryIn(p, save.season + 1))} · ${Math.max(1, yearsLeft(p, save.season) - 1)} yr${yearsLeft(p, save.season) - 1 > 1 ? "s" : ""}`;
   if (e.step === 1) {
     const keep = new Set(protectedNow(save));
     const list = exposable(save, save.team).sort((a, b) => b.ovr - a.ovr);

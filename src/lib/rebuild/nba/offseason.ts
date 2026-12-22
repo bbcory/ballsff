@@ -14,8 +14,9 @@ import { aiExtensions, aiOptions, applyOption, expireContracts, faDay, optionCal
 import { aiUpkeep, payroll } from "./office";
 import { aiCapFix } from "./trade";
 import { offseasonPeople, seasonStartPeople } from "./people";
-import { pushNews, rosterOf, type NbaSave, type OffState } from "./save";
+import { byId, pushNews, rosterOf, type NbaSave, type OffState } from "./save";
 import { seasonSetup } from "./extras";
+import { storyRetired, storyYear } from "./story";
 import { castVote, expansionDue, finishExpansion } from "./votes";
 import { addStat, clamp, zeroStat, type NPlayer, type NYear } from "./types";
 
@@ -197,6 +198,7 @@ export function startSeason(save: NbaSave) {
   save.scout = Math.max(save.scout, 12);
   setModes(save);
   seasonStartPeople(save);
+  storyYear(save);
   pushNews(save, { k: "league", t: `The ${save.season - 1}-${String(save.season % 100).padStart(2, "0")} season starts tonight` });
 }
 
@@ -212,6 +214,7 @@ export function advanceOffseason(save: NbaSave, opts: { auto?: boolean } = {}): 
   switch (off.step) {
     case "recap": {
       retirements(save);
+      if (save.story && byId(save, save.story.id)?.t === -3 && byId(save, save.story.id)?.stash === undefined) storyRetired(save);
       if (save.lg.pending) castVote(save, null);
       offseasonPeople(save);
       for (const p of prospects(save)) p.pr!.kn = clamp(p.pr!.kn + 12, 0, 100);

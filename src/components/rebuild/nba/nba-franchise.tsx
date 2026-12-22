@@ -14,6 +14,7 @@ import { LiveGame } from "./nba-live";
 import { OfficeTab, OFFICE_VIEWS, type OfficeView } from "./nba-office";
 import { PlayerSheet } from "./nba-player";
 import { ScoutTab } from "./nba-scout";
+import { StorySheet } from "./nba-story";
 import { TeamTab, TEAM_VIEWS, type TeamView } from "./nba-team";
 import { useNbaSave } from "./use-nba-save";
 import { dateText } from "@/lib/rebuild/nba/cba";
@@ -121,13 +122,15 @@ export function NbaFranchise({ slot, search, go }: { slot: number; search: NbaSe
         {search.tab === "league" && <LeagueTab save={save} view={leagueView} setView={(v) => go({ view: v }, true)} update={update} openGame={openGame} openPlayer={openPlayer} openTeam={openTeam} />}
         <PlayerSheet
           save={save}
-          id={teamSheet === undefined ? search.player : undefined}
+          id={teamSheet === undefined && search.player !== "story" ? search.player : undefined}
           onClose={() => go({ player: undefined }, true)}
           update={update}
           goTrade={(d) => goTrade(d)}
           goSign={(id) => go({ tab: "office", view: "agents", deal: `fa:${id}`, player: undefined })}
+          goStory={() => go({ player: "story" }, true)}
           goTalk={(id) => go({ tab: "office", view: "contracts", deal: `talk:${id}`, player: undefined })}
         />
+        <StorySheet save={save} update={update} on={search.player === "story"} onClose={() => go({ player: undefined }, true)} openPlayer={openPlayer} />
         <TeamSheet save={save} t={teamSheet} onClose={() => go({ player: undefined }, true)} openPlayer={openPlayer} goTrade={(d) => goTrade(d)} />
         <BoxSheet save={save} id={search.game} onClose={() => go({ game: undefined }, true)} openPlayer={openPlayer} />
         {liveMode && <LiveGame save={save} update={update} mode={liveMode} onClose={() => go({ call: undefined, watch: undefined }, true)} openBox={(id) => go({ call: undefined, watch: undefined, game: String(id) }, true)} />}

@@ -34,7 +34,7 @@ const range = (r: { lo: number; hi: number }) => (r.lo === r.hi ? String(r.hi) :
 export const heightOf = (inches: number) => `${Math.floor(inches / 12)}'${inches % 12}"`;
 export const collegeLine = (p: NPlayer) => {
   const s = p.pr?.line;
-  return s && s.gp > 0 ? `${per(s.pts, s.gp)} pts, ${per(s.orb + s.drb, s.gp)} reb, ${per(s.ast, s.gp)} ast` : "No games yet";
+  return s && s.gp > 0 ? `${per(s.pts, s.gp)} pts, ${per(s.orb + s.drb, s.gp)} reb, ${per(s.ast, s.gp)} ast` : p.col ? "No games yet" : "";
 };
 
 /** What your scouts would say about him in a few words, only from what they know. */
@@ -164,7 +164,7 @@ export function BoardList({ save, update, openPlayer, onPick, limit = 30 }: { sa
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{p.n}</span>
                     <span className="block truncate text-[11px] text-muted-foreground">
-                      {p.p} · {heightOf(p.ht)} · {p.age} · {p.col}
+                      {p.p} · {heightOf(p.ht)} · {p.age}{p.col ? ` · ${p.col}` : ""}
                     </span>
                     <span className="block truncate text-[11px] text-muted-foreground">{collegeLine(p)}</span>
                     {word && <span className={`block truncate text-[11px] font-semibold ${p.pr!.flag === "red" && p.pr!.kn >= 60 ? "text-destructive" : p.pr!.flag === "gem" && p.pr!.kn >= 60 ? "text-success" : "text-muted-foreground"}`}>{word}</span>}

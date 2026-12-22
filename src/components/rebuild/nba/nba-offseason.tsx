@@ -316,7 +316,7 @@ function DraftRoom(props: HomeProps) {
 
   const pick = async (p: NPlayer) => {
     if (!now) return;
-    const ok = await askConfirm({ title: `Draft ${p.n}?`, description: `${p.p} from ${p.col}, with pick ${now.n}.`, confirmLabel: "Make the pick", cancelLabel: "Not yet" });
+    const ok = await askConfirm({ title: `Draft ${p.n}?`, description: `${p.p}${p.col ? ` from ${p.col}` : ""}, with pick ${now.n}.`, confirmLabel: "Make the pick", cancelLabel: "Not yet" });
     if (!ok) return;
     let good = false;
     update((s) => {
@@ -324,7 +324,7 @@ function DraftRoom(props: HomeProps) {
       good = r.ok;
       if (!r.ok) toast.error(r.why ?? "That pick didn't go through.");
     });
-    if (good) celebrate({ tag: `Pick ${now.n}`, title: p.n, sub: `${p.p}, ${p.col}`, tone: "team" });
+    if (good) celebrate({ tag: `Pick ${now.n}`, title: p.n, sub: p.col ? `${p.p}, ${p.col}` : p.p, tone: "team" });
   };
 
   return (
@@ -420,7 +420,7 @@ function DraftRoom(props: HomeProps) {
                     <NbBadge team={save.teams[t]} size={24} />
                     <span className="min-w-0 flex-1 truncate text-sm">{p.n}</span>
                     <span className="text-[11px] font-normal text-muted-foreground">
-                      {p.p} · {p.col}
+                      {p.p}{p.col ? ` · ${p.col}` : ""}
                     </span>
                   </button>
                 </li>
@@ -454,7 +454,7 @@ function MyClass({ save, openPlayer }: { save: NbaSave; openPlayer: (id: string)
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{p.n}</span>
                 <span className="block text-[11px] text-muted-foreground">
-                  Pick {n} · {p.p} · {p.col} · ceiling {potText(save.seed, p)}
+                  Pick {n} · {p.p}{p.col ? ` · ${p.col}` : ""} · ceiling {potText(save.seed, p)}
                 </span>
                 <span className="block text-[11px] text-muted-foreground">{p.t === -3 ? "Staying overseas for now. You keep his rights." : p.r === "tw" ? "Two-way deal" : p.c ? `${money(p.c.y[0]!)} next season` : ""}</span>
               </span>

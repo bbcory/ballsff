@@ -115,12 +115,12 @@ search values or that folder for anything else. `styles.css`, `rebuild.$slot.tsx
   `save.live.acts` and replayed from the seed, key nights, clutch time, playoff series
   adjustments, broadcast look. `finishLive(save)` must finish a game the user left by letting
   the coach play it out (it can't be restarted, so it can't be rerolled).
-- [ ] **6 Expansion and league votes.** `nba-office-league.tsx` `LeagueOffice` (stub, League tab
+- [x] **6 Expansion and league votes.** `nba-office-league.tsx` `LeagueOffice` (stub, League tab
   → office). `save.lg` holds league settings (`lottery`: "321" | "flat" | "classic").
-- [ ] **7 Past eras.** From `public/games-data/nba.v1.json` + the bios file.
+- [x] **7 Past eras.** From `public/games-data/nba.v1.json` + the bios file.
 - [ ] **8 Leagues with friends.** Server-stored saves: migration with RLS, policies, grants;
   privacy page + date bump.
-- [ ] **9 One-player story.**
+- [x] **9 One-player story (`story.ts`, `nba-story.tsx`; check with `t9.ts "<player>" <years>`).**
   Phases 7–9 enter through `nba-extras.tsx` `NbaExtras` on the front door (stub returns null).
 - [ ] **Tests.** No Vitest files exist for NBA yet. Add `*.test.ts` beside the modules: engine
   league numbers within bands, a full season + playoffs completes, cap/trade rule cases,

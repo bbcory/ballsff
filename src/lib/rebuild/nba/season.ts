@@ -8,6 +8,7 @@ import { dailyEvents } from "./events";
 import { confOrder, playGame, setModes, standings } from "./league";
 import { dailyOffice } from "./office";
 import { seasonReview } from "./people";
+import { storySeason } from "./story";
 import { proposeVote } from "./votes";
 import { byId, pushInbox, pushNews, type NbaSave, type Playoffs, type SeasonHist, type Series } from "./save";
 import { BX, type NGame, type NPlayer } from "./types";
@@ -260,6 +261,7 @@ export function closeSeason(save: NbaSave) {
   };
   save.hist.push(hist);
   seasonReview(save);
+  storySeason(save);
   proposeVote(save);
   save.phase = "off";
   save.off = { step: "recap" };

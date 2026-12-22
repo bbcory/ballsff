@@ -10,6 +10,7 @@ import { AlertRow, Empty, Flag, Form, Ghost, Plate } from "../ui";
 import { Court, NbBadge, NbClock, NbCta, NbLink, NbRow, NbSection, lastName } from "./nba-ui";
 import { DeadlineDesk } from "./nba-events";
 import { OffseasonDesk } from "./nba-offseason";
+import { StoryCard } from "./nba-story";
 import type { NbaUpdate, NbaWork } from "./use-nba-save";
 import { dateText, seasonText } from "@/lib/rebuild/nba/cba";
 import { chanceWord, gameBrief, keyNight, lastGame, nextDate, ordinal, perGame, raceLine, resultLine, seedLine, seedMeaning, teamLeaders, teamRanks, todayText, upcoming, winChance } from "@/lib/rebuild/nba/brief";
@@ -40,7 +41,7 @@ const STOP_TEXT: Record<string, string> = {
 };
 
 export function NbaHome(props: HomeProps) {
-  const { save, update, work, busy, openGame, goTab } = props;
+  const { save, update, work, busy, openGame, openPlayer, goTab } = props;
   const team = save.teams[save.team]!;
   const row = standings(save)[save.team]!;
   const ranks = teamRanks(save)[save.team]!;
@@ -49,7 +50,7 @@ export function NbaHome(props: HomeProps) {
   const today = userGameToday(save);
   const coming = nextUserGame(save);
   const last = lastGame(save, save.team);
-  const inbox = save.inbox.filter((i) => !i.done).slice(0, 5);
+  const inbox = save.inbox.filter((i) => !i.done && i.ref !== "story" && !(save.phase === "off" && i.k === "injury")).slice(0, 5);
 
   const simOn = () =>
     work("Simming…", (s) => {
@@ -69,7 +70,7 @@ export function NbaHome(props: HomeProps) {
           <div className="min-w-0 flex-1">
             <div className="truncate text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               {team.city} · {seasonText(save.season)}
-              {save.era ? ` · ${save.era}` : ""}
+              {save.era && save.era !== seasonText(save.season) ? ` · from ${save.era}` : ""}
             </div>
             <div className="nb-word truncate text-[2.1rem]">{team.n}</div>
           </div>
@@ -139,6 +140,8 @@ export function NbaHome(props: HomeProps) {
           </NbSection>
         )}
       </div>
+
+      <StoryCard save={save} update={update} open={() => openPlayer("story")} />
 
       {inbox.length > 0 && (
         <NbSection title="Needs you">

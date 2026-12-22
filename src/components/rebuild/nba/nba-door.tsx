@@ -239,7 +239,7 @@ export function NbaDoor() {
         </div>
         <p className="mt-2 text-[11px] leading-snug text-muted-foreground">Run any team: set the rotation, work the cap, trade, draft and coach the big games. Saves live on this device.</p>
       </NbSection>
-      <NbaExtras pack={pack} saves={saves} onStarted={(slot) => open(slot)} reload={reload} />
+      <NbaExtras pack={pack} saves={saves} onStarted={(slot) => open(slot)} />
     </div>
   );
 }

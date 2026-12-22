@@ -141,6 +141,24 @@ export interface TradeOffer {
 /** A real player who hasn't been drafted yet in a past-era save: [id, name, position, second position, number, birth year, height, weight, draft year, overall pick (0 = undrafted), best overall, skills in NATTRS order, tendencies us/t3/rim/fd]. */
 export type FutureMan = [string, string, NPos, NPos | 0, string, number, number, number, number, number, number, number[], [number, number, number, number]];
 
+/** Following one player's career inside a save. */
+export interface Story {
+  id: string;
+  /** Season it started, and this season's targets (kept with how they turned out). */
+  since: number;
+  goals: { k: string; v: number; t: string; done?: 1 }[];
+  /** What he's working on, and since which day. */
+  work: string;
+  /** A moment waiting for an answer, the ones already used, and the day of the last one. */
+  ask?: { k: string; d: number };
+  used: string[];
+  last: number;
+  /** The career so far, newest first. */
+  log: { s: number; d: number; t: string }[];
+  /** Finished: he retired. */
+  over?: 1;
+}
+
 export interface AllStar {
   /** Twelve a side, starters first (player ids), East then West. */
   teams: string[][];
@@ -275,7 +293,7 @@ export interface NbaSave {
   /** Past eras: real players still to be drafted, by draft year, with where their careers topped out. */
   future?: FutureMan[];
   /** One-player story mode state (see story.ts). */
-  story?: { id: string; asks: string[]; goal?: string };
+  story?: Story;
   /** Friends league this save belongs to (see friends). */
   league?: { id: string; name: string };
   /** The user's own job: seasons here, standing with the owner (0–100). */

@@ -10,6 +10,7 @@ import { Segmented, Sheet } from "../kit";
 import { Flag, Ghost, Meter, Plate } from "../ui";
 import { Court, Fact, NbBadge, NbFace, NbSection, SkillBar, nbVars } from "./nba-ui";
 import { TalkCard } from "./nba-events";
+import { StoryButton } from "./nba-story";
 import { dealText, hurtText } from "./nba-team";
 import type { NbaUpdate } from "./use-nba-save";
 import { levels, seasonText, TWO_WAY_GAMES } from "@/lib/rebuild/nba/cba";
@@ -36,9 +37,10 @@ interface Props {
   goTrade: (deal: string) => void;
   goSign: (id: string) => void;
   goTalk: (id: string) => void;
+  goStory: () => void;
 }
 
-export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk }: Props) {
+export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk, goStory }: Props) {
   const p = byId(save, id);
   const [tab, setTab] = useState<"skills" | "stats" | "deal">("skills");
   if (!p) return null;
@@ -53,7 +55,7 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-sm font-semibold">
               {team ? <NbBadge team={team} size={20} /> : null}
-              <span className="truncate">{team ? `${team.city} ${team.n}` : prospect ? `${p.col} · ${p.pr?.cl ?? ""}` : p.from === "Overseas" ? `${p.col} (overseas)` : "Free agent"}</span>
+              <span className="truncate">{team ? `${team.city} ${team.n}` : prospect ? p.col ? `${p.col} · ${p.pr?.cl ?? ""}` : `${save.season} draft class` : p.from === "Overseas" ? `${p.col} (overseas)` : "Free agent"}</span>
             </div>
             <div className="mt-0.5 text-[12px] text-muted-foreground">
               {POS_NAME[p.p]}
@@ -106,6 +108,7 @@ export function PlayerSheet({ save, id, onClose, update, goTrade, goSign, goTalk
         {/* What you can do. */}
         {!prospect && (
           <div className="mt-5 grid grid-cols-2 gap-2">
+            <StoryButton save={save} p={p} update={update} open={goStory} />
             {mine && p.c?.k !== "tw" && p.c?.k !== "d10" && (
               <Ghost icon={ArrowLeftRight} onClick={() => goTrade(`g:${p.id}`)}>
                 Trade him
@@ -335,7 +338,7 @@ function Numbers({ save, p }: { save: NbaSave; p: NPlayer }) {
   const prospect = p.t === -2;
   return (
     <div>
-      {prospect ? <StatBlock s={p.pr!.line} title={`This season at ${p.col}`} /> : <StatBlock s={p.s} title={seasonText(save.season)} />}
+      {prospect ? (p.col ? <StatBlock s={p.pr!.line} title={`This season at ${p.col}`} /> : <p className="mt-4 text-sm text-muted-foreground">His numbers before the draft aren't in our records. Scouting still opens up his skills.</p>) : <StatBlock s={p.s} title={seasonText(save.season)} />}
       {p.ps && <StatBlock s={p.ps} title="Playoffs" />}
       {!prospect && !p.s.gp && <p className="mt-3 text-sm text-muted-foreground">No games this season.</p>}
       {p.yrs && p.yrs.length > 0 && (

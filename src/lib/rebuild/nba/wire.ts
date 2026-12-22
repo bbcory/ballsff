@@ -8,10 +8,12 @@ import { dailyTrades } from "./trade";
 import { dailyPeople } from "./people";
 import { dailyScouting } from "./draft";
 import { dailyLeague } from "./extras";
+import { dailyStory } from "./story";
 
 addDailyStep(dailyTrades);
 addDailyStep(dailyPeople);
 addDailyStep(dailyScouting);
 addDailyStep(dailyLeague);
+addDailyStep(dailyStory);
 
 export const NBA_WIRED = true;
