@@ -59,13 +59,15 @@ export class HostLink {
     readonly sim: HoopSim,
     /** The team the far phone plays. */
     readonly guest: 0 | 1 = 1,
+    /** Steps between snaps. Over a realtime channel keep this at 7 or more (under ten messages a second). */
+    readonly every = SNAP_EVERY,
   ) {}
 
   private phase = "";
   private off = -1;
   /** A snap is due every SNAP_EVERY steps, and at once when the ball changes hands or the whistle blows (call after stepping). */
   due(): boolean {
-    return this.sim.n % SNAP_EVERY === 0 || this.sim.phase !== this.phase || this.sim.offTeam !== this.off;
+    return this.sim.n % this.every === 0 || this.sim.phase !== this.phase || this.sim.offTeam !== this.off;
   }
 
   snap(): Snap {
@@ -135,6 +137,8 @@ export class HostLink {
     else if (code === IN.steal) sim.steal(g);
     else if (code === IN.swap) sim.swap(g);
     else if (code === IN.cover && COVERS[a]) sim.callCover(g, COVERS[a]!);
+    // Only this phone decides who sits in a seat.
+    else if (code === IN.seat) return false;
     else return false;
     return true;
   }
@@ -207,6 +211,8 @@ export class GuestLink {
       p.stun = f & 2 ? Math.max(p.stun, 1) : 0;
       p.since = s.e[o + 11]!;
       p.man = s.e[o + 12]!;
+      p.tx = p.x;
+      p.ty = p.y;
       if (f & 4) {
         const kind = KINDS[Math.floor(s.e[o + 9]! / 100)] ?? "jumper";
         const pw = (s.e[o + 9]! % 100) / 10;

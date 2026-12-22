@@ -200,7 +200,7 @@ export type Ev =
  * defender nearest the ball, 9 call a coverage (a = its place in COVERS).
  */
 export type Input = [number, 0 | 1, number, number, number];
-export const IN = { stick: 0, shootDown: 1, shootUp: 2, pass: 3, move: 4, play: 5, contest: 6, steal: 7, swap: 8, cover: 9 } as const;
+export const IN = { stick: 0, shootDown: 1, shootUp: 2, pass: 3, move: 4, play: 5, contest: 6, steal: 7, swap: 8, cover: 9, seat: 10 } as const;
 
 /** Defensive calls. Each has a strength and a weakness; the offense is never told which is on. */
 export const COVERS = ["man", "zone", "switch", "double", "press"] as const;
@@ -519,6 +519,13 @@ export class HoopSim {
   swap(side: 0 | 1) {
     this.rec(side, IN.swap);
   }
+  /**
+   * A game: hand a team to the computer (a = 0) or back to its person (a = 1). Used when a phone drops out of an
+   * online game and when it comes back. Recorded like any input so the game still replays.
+   */
+  seat(team: 0 | 1, person: boolean) {
+    if (this.game && this.humanTeam[team] !== person) this.rec(team, IN.seat, person ? 1 : 0);
+  }
   callCover(side: 0 | 1, cover: Cover) {
     this.rec(side, IN.cover, COVERS.indexOf(cover));
   }
@@ -528,6 +535,15 @@ export class HoopSim {
     const [, who, code, a, b] = inp;
     const side = this.role(who);
     if (this.phase === "final") return;
+    if (code === IN.seat) {
+      if (!this.game) return;
+      this.humanTeam[who] = a === 1;
+      this.human[0] = this.humanTeam[this.offTeam];
+      this.human[1] = this.humanTeam[this.offTeam === 0 ? 1 : 0];
+      if (!this.human[1]) this.ctrl[1] = -1;
+      else if (this.ctrl[1] < 0) this.ctrl[1] = this.handler()?.man ?? this.side(1)[0]?.i ?? -1;
+      return;
+    }
     if (code === IN.stick) {
       this.sx[side] = clamp(a, -127, 127) / 127;
       this.sy[side] = clamp(b, -127, 127) / 127;

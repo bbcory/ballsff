@@ -82,6 +82,33 @@ interface Final {
 }
 const surname = (n: string) => n.split(" ").slice(1).join(" ") || n;
 
+/** What the buttons do. On the practice court they go straight to the game; online the far phone sends them. */
+export interface Pad {
+  stick(dx: number, dy: number): void;
+  shootDown(): void;
+  shootUp(): void;
+  pass(to?: number): void;
+  dribble(): void;
+  callPlay(play: PlayId): void;
+  contest(): void;
+  steal(): void;
+  swap(): void;
+  callCover(cover: Cover): void;
+}
+/** An online game handed to this screen: the game object to draw, whose thumbs these are, and what a frame does. */
+export interface OnlineGame {
+  sim: HoopSim;
+  team: 0 | 1;
+  pad: Pad | null;
+  kits: [CourtKit, CourtKit];
+  /** Called every drawn frame in place of stepping the game here. */
+  frame(dt: number): void;
+  /** The finished box score (the far phone gets it from the host). */
+  final(): ReturnType<HoopSim["final"]>;
+  /** A line under the scoreboard (who you are playing, or a connection problem). */
+  note?: string | undefined;
+}
+
 interface Call {
   id: number;
   grade: Grade;
@@ -89,7 +116,7 @@ interface Call {
   line: string;
 }
 
-export function NbaPractice({ onClose }: { onClose: () => void }) {
+export function NbaPractice({ onClose, online }: { onClose: () => void; online?: OnlineGame | undefined }) {
   const [pack, setPack] = useState<NbaPack | null>(null);
   const [failed, setFailed] = useState(false);
   const [pick, setPick] = useState(0);
@@ -97,7 +124,7 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
   const [tally, setTally] = useState({ fga: 0, fgm: 0, tpa: 0, tpm: 0, run: 0 });
   const [read, setRead] = useState("");
   const [tip, setTip] = useState(true);
-  const [mode, setMode] = useState<Mode>("shoot");
+  const [mode, setMode] = useState<Mode>(online ? "game" : "shoot");
   const [cover, setCover] = useState<Cover>("man");
   const five = mode !== "shoot";
   const game = mode === "game";
@@ -105,7 +132,10 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
   const [role, setRole] = useState<0 | 1>(0);
   const side: 0 | 1 = game ? role : mode === "def" ? 1 : 0;
   /** What the game's inputs want first: the team in a game, the role everywhere else. */
-  const tm: 0 | 1 = game ? 0 : side;
+  const myTeam: 0 | 1 = online ? online.team : 0;
+  const myTeamRef = useRef<0 | 1>(0);
+  myTeamRef.current = myTeam;
+  const tm: 0 | 1 = game ? myTeam : side;
   const tmRef = useRef<0 | 1>(0);
   tmRef.current = tm;
   const [quarter, setQuarter] = useState(4);
@@ -137,7 +167,7 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
   const teams = pack ? pack.teams.length : 0;
   const mine = teams ? team % teams : 0;
   const theirs = teams ? (mine + 7) % teams : 0;
-  const kits = useMemo<[CourtKit, CourtKit] | null>(() => (!pack || !who ? null : mode === "half" || mode === "game" ? [kitOf(pack, mine), kitOf(pack, theirs)] : mode === "def" ? [kitOf(pack, theirs), kitOf(pack, mine)] : [who.kit, who.kit]), [pack, who, mode, mine, theirs]);
+  const kits = useMemo<[CourtKit, CourtKit] | null>(() => (online ? online.kits : !pack || !who ? null : mode === "half" || mode === "game" ? [kitOf(pack, mine), kitOf(pack, theirs)] : mode === "def" ? [kitOf(pack, theirs), kitOf(pack, mine)] : [who.kit, who.kit]), [pack, who, mode, mine, theirs, online?.kits]);
 
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -153,6 +183,11 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
 
   // A new session whenever the shooter, the teams or the mode change.
   useEffect(() => {
+    if (online) {
+      sim.current = online.sim;
+      seen.current = online.sim.events.length;
+      return;
+    }
     if (!who || !pack) return;
     sim.current =
       mode === "half"
@@ -171,7 +206,7 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
     setCover("man");
     setFinal(null);
     setRole(0);
-  }, [who, pack, mode, mine, theirs, quarter, round]);
+  }, [who, pack, mode, mine, theirs, quarter, round, online?.sim]);
 
   // The 3D floor (three.js stays out of the main bundle).
   useEffect(() => {
@@ -197,6 +232,22 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
     };
   }, [kits]);
 
+  const pad = useRef<Pad>(null as unknown as Pad);
+  pad.current = online?.pad ?? {
+    stick: (dx, dy) => sim.current?.stick(tmRef.current, dx, dy),
+    shootDown: () => sim.current?.shootDown(tmRef.current),
+    shootUp: () => sim.current?.shootUp(tmRef.current),
+    pass: (to = -1) => sim.current?.pass(tmRef.current, to),
+    dribble: () => sim.current?.dribble(tmRef.current),
+    callPlay: (p) => sim.current?.callPlay(tmRef.current, p),
+    contest: () => sim.current?.contest(tmRef.current),
+    steal: () => sim.current?.steal(tmRef.current),
+    swap: () => sim.current?.swap(tmRef.current),
+    callCover: (c) => sim.current?.callCover(tmRef.current, c),
+  };
+  const onlineRef = useRef(online);
+  onlineRef.current = online;
+
   const onEvents = useCallback((s: HoopSim, evs: Ev[]) => {
     for (const ev of evs) {
       if (ev.k === "release" && ev.auto) continue;
@@ -211,32 +262,32 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
         const all = s.side(0).reduce((a, e) => ({ fga: a.fga + e.st.fga, fgm: a.fgm + e.st.fgm, tpa: a.tpa + e.st.tpa, tpm: a.tpm + e.st.tpm }), { fga: 0, fgm: 0, tpa: 0, tpm: 0 });
         setTally((t) => ({ ...all, run: made ? t.run + 1 : 0 }));
         setCall((c) => (c ? { ...c, made } : c));
-        if (s.mode === "half") setWord({ id: ev.n, text: made ? `${ev.pts} POINTS` : s.human[1] ? "STOP" : "NO GOOD", good: made !== s.human[1] });
+        if (s.mode === "half") setWord({ id: ev.n, text: made ? `${ev.pts} POINTS` : (sideRef.current === 1) ? "STOP" : "NO GOOD", good: made !== (sideRef.current === 1) });
       } else if (ev.k === "steal") {
         haptic("warning");
-        setWord({ id: ev.n, text: `${ev.how === "pass" ? "PICKED OFF" : "STRIPPED"} · ${surname(s.ents[ev.by]!.pl.n)}`, good: s.human[1] });
+        setWord({ id: ev.n, text: `${ev.how === "pass" ? "PICKED OFF" : "STRIPPED"} · ${surname(s.ents[ev.by]!.pl.n)}`, good: (sideRef.current === 1) });
       } else if (ev.k === "block") {
         haptic("warning");
-        setWord({ id: ev.n, text: `BLOCKED · ${surname(s.ents[ev.by]!.pl.n)}`, good: s.human[1] });
+        setWord({ id: ev.n, text: `BLOCKED · ${surname(s.ents[ev.by]!.pl.n)}`, good: (sideRef.current === 1) });
       } else if (ev.k === "clock") {
         haptic("warning");
-        setWord({ id: ev.n, text: "SHOT CLOCK", good: s.human[1] });
+        setWord({ id: ev.n, text: "SHOT CLOCK", good: (sideRef.current === 1) });
       } else if (ev.k === "move" && ev.timed && ev.beat >= 12) {
         haptic("medium");
         setWord({ id: ev.n, text: "BEAT HIM", good: true });
-      } else if (ev.k === "reach" && !ev.ok && ev.e === s.ctrl[1] && s.human[1]) {
+      } else if (ev.k === "reach" && !ev.ok && ev.e === s.ctrl[1] && (sideRef.current === 1)) {
         setWord({ id: ev.n, text: "REACHED", good: false });
       } else if (ev.k === "reb" && ev.off) {
-        setWord({ id: ev.n, text: `OFFENSIVE REBOUND · ${surname(s.ents[ev.e]!.pl.n)}`, good: !s.human[1] });
+        setWord({ id: ev.n, text: `OFFENSIVE REBOUND · ${surname(s.ents[ev.e]!.pl.n)}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "foul") {
         haptic("warning");
-        setWord({ id: ev.n, text: `FOUL · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !s.human[1] });
+        setWord({ id: ev.n, text: `FOUL · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "ft") {
-        setWord({ id: ev.n, text: ev.made ? "GOOD" : "MISSED", good: ev.made !== s.human[1] });
+        setWord({ id: ev.n, text: ev.made ? "GOOD" : "MISSED", good: ev.made !== (sideRef.current === 1) });
       } else if (ev.k === "period") {
         setWord({ id: ev.n, text: ev.q >= 4 ? "END OF REGULATION" : `END OF Q${ev.q}`, good: true });
       } else if (ev.k === "final") {
-        const f = s.final();
+        const f = onlineRef.current ? onlineRef.current.final() : s.final();
         const top = (ls: typeof f.hl) => [...ls].sort((a, b) => b.pts - a.pts).slice(0, 3).map((l) => `${surname(l.n)} ${l.pts} pts, ${l.orb + l.drb} reb, ${l.ast} ast`);
         setFinal({ hs: f.hs, as: f.as, ot: f.ot, lines: [top(f.hl), top(f.al)] });
       } else if (ev.k === "cover") setCover(ev.cover);
@@ -270,11 +321,12 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
         canvas.current.dataset["h"] = String(h);
         c.resize(w, h);
       }
-      if (!isPaused()) {
+      if (onlineRef.current) onlineRef.current.frame(dt);
+      else if (!isPaused()) {
         // Keyboard, for a desk.
         if (stickId.current === null && keys.current.size) {
           const k = keys.current;
-          s.stick(tmRef.current, (k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0), (k.has("s") || k.has("arrowdown") ? 1 : 0) - (k.has("w") || k.has("arrowup") ? 1 : 0));
+          pad.current.stick((k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0), (k.has("s") || k.has("arrowdown") ? 1 : 0) - (k.has("w") || k.has("arrowup") ? 1 : 0));
         }
         acc += dt;
         let n = 0;
@@ -290,7 +342,7 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
         c?.events(s, fresh);
         onEvents(s, fresh);
       }
-      const nowRole: 0 | 1 = s.game ? (s.offTeam === 0 ? 0 : 1) : sideRef.current;
+      const nowRole: 0 | 1 = s.game ? (s.offTeam === myTeamRef.current ? 0 : 1) : sideRef.current;
       if (s.game && nowRole !== sideRef.current) setRole(nowRole);
       const me = s.ents[s.ctrl[nowRole]] ?? s.ents[0]!;
       c?.frame(s, kits, dt, me.i);
@@ -319,18 +371,17 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       const d = sideRef.current === 1;
-      const t = tmRef.current;
-      if (k === " " && !e.repeat) d ? sim.current?.contest(t) : sim.current?.shootDown(t);
-      else if (k === "e" && !e.repeat) d ? sim.current?.steal(t) : sim.current?.pass(t);
-      else if (k === "q" && !e.repeat) d ? sim.current?.swap(t) : sim.current?.dribble(t);
+      if (k === " " && !e.repeat) d ? pad.current.contest() : pad.current.shootDown();
+      else if (k === "e" && !e.repeat) d ? pad.current.steal() : pad.current.pass();
+      else if (k === "q" && !e.repeat) d ? pad.current.swap() : pad.current.dribble();
       else keys.current.add(k);
     };
     const up = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      if (k === " ") sim.current?.shootUp(tmRef.current);
+      if (k === " ") pad.current.shootUp();
       else {
         keys.current.delete(k);
-        if (!keys.current.size) sim.current?.stick(tmRef.current, 0, 0);
+        if (!keys.current.size) pad.current.stick(0, 0);
       }
     };
     window.addEventListener("keydown", down);
@@ -353,7 +404,7 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
       for (const m of s.side(0)) {
         if (m.i === s.ctrl[0]) continue;
         const p = c.project(m.x, m.y, m.pl.ht / 24);
-        if (p && Math.hypot(p[0] - x, p[1] - y) < 34) return s.pass(tmRef.current, m.i);
+        if (p && Math.hypot(p[0] - x, p[1] - y) < 34) return pad.current.pass(m.i);
       }
     }
     if (stickId.current !== null) return;
@@ -374,12 +425,12 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
     if (knob.current) knob.current.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
     // A small dead zone so a resting thumb doesn't creep.
     const v = m < 7 ? 0 : Math.min(1, (m - 7) / (R - 7));
-    sim.current?.stick(tmRef.current, m ? (dx / m) * v : 0, m ? (dy / m) * v : 0);
+    pad.current.stick(m ? (dx / m) * v : 0, m ? (dy / m) * v : 0);
   };
   const stickUp = (e: React.PointerEvent) => {
     if (stickId.current !== e.pointerId) return;
     stickId.current = null;
-    sim.current?.stick(tmRef.current, 0, 0);
+    pad.current.stick(0, 0);
     if (base.current) base.current.style.opacity = "0";
   };
 
@@ -421,7 +472,7 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
           <button type="button" onClick={pause} aria-label="Pause" className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/75 backdrop-blur">
             <Pause className="h-4 w-4" />
           </button>
-          <div className="pointer-events-auto flex overflow-hidden rounded-full border border-border bg-background/75 text-[11px] font-semibold backdrop-blur">
+          <div className={`pointer-events-auto overflow-hidden rounded-full border border-border bg-background/75 text-[11px] font-semibold backdrop-blur ${online ? "hidden" : "flex"}`}>
             {(["shoot", "half", "def", "game"] as const).map((m) => (
               <button key={m} type="button" onClick={() => setMode(m)} className={`h-10 px-2 ${mode === m ? "bg-foreground text-background" : ""}`}>
                 {m === "shoot" ? "Shoot" : m === "half" ? "Offense" : m === "def" ? "Defense" : "Game"}
@@ -468,7 +519,12 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
           )}
           <div className="flex items-start gap-2">
             <div className="rounded-xl border border-border bg-background/75 px-3 py-1.5 text-right backdrop-blur">
-              {game ? (
+              {online ? (
+                <div className="text-right">
+                  <div className="text-[12px] font-bold leading-tight">{side ? COVER_NAME[cover] : PLAY_NAME[play]}</div>
+                  <div className="text-[10px] leading-tight text-muted-foreground">{online.note ?? "Online"}</div>
+                </div>
+              ) : game ? (
                 <button type="button" onClick={() => setQuarter((q) => (q >= 5 ? 3 : q + 1))} className="pointer-events-auto text-right">
                   <div className="text-[12px] font-bold leading-tight">{quarter}-minute quarters</div>
                   <div className="text-[10px] leading-tight text-muted-foreground">{side ? COVER_NAME[cover] : PLAY_NAME[play]} · tap to change length</div>
@@ -494,7 +550,7 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
                 </>
               )}
             </div>
-            <button type="button" onClick={() => (five ? setTeam((t) => t + 1) : setPick((p) => p + 1))} aria-label={five ? "Next team" : "Next shooter"} className="pointer-events-auto flex h-10 items-center gap-1.5 rounded-full border border-border bg-background/75 px-3 text-[11px] font-semibold backdrop-blur">
+            <button type="button" onClick={() => (five ? setTeam((t) => t + 1) : setPick((p) => p + 1))} aria-label={five ? "Next team" : "Next shooter"} className={`pointer-events-auto h-10 ${online ? "hidden" : "flex"} items-center gap-1.5 rounded-full border border-border bg-background/75 px-3 text-[11px] font-semibold backdrop-blur`}>
               <RefreshCw className="h-3.5 w-3.5" /> {five ? "Next team" : "Next shooter"}
             </button>
           </div>
@@ -515,7 +571,7 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
                 key={p}
                 type="button"
                 title={COVER_HINT[p]}
-                onPointerDown={() => sim.current?.callCover(tm, cover === p ? "man" : p)}
+                onPointerDown={() => pad.current.callCover(cover === p ? "man" : p)}
                 className={`pointer-events-auto h-11 rounded-lg border px-2.5 text-[11px] font-semibold leading-tight backdrop-blur ${cover === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
               >
                 {COVER_NAME[p]}
@@ -530,7 +586,7 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
                 key={p}
                 type="button"
                 title={PLAY_HINT[p]}
-                onPointerDown={() => sim.current?.callPlay(tm, play === p ? "motion" : p)}
+                onPointerDown={() => pad.current.callPlay(play === p ? "motion" : p)}
                 className={`pointer-events-auto h-11 rounded-lg border px-2.5 text-[11px] font-semibold leading-tight backdrop-blur ${play === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
               >
                 {PLAY_NAME[p]}
@@ -561,7 +617,7 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               aria-label={side ? "Steal" : "Pass"}
-              onPointerDown={() => (side ? sim.current?.steal(tm) : sim.current?.pass(tm))}
+              onPointerDown={() => (side ? pad.current.steal() : pad.current.pass())}
               className="absolute bottom-[112px] h-[68px] w-[68px] rounded-full border-2 border-foreground/60 bg-background/55 text-[12px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
               style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
             >
@@ -570,7 +626,7 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               aria-label={side ? "Switch player" : "Dribble move"}
-              onPointerDown={() => (side ? sim.current?.swap(tm) : sim.current?.dribble(tm))}
+              onPointerDown={() => (side ? pad.current.swap() : pad.current.dribble())}
               className="absolute bottom-[26px] h-[68px] w-[68px] rounded-full border-2 border-foreground/60 bg-background/55 text-[12px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
               style={{ right: "calc(var(--side-r, 0px) + 138px)", touchAction: "none" }}
             >
@@ -585,11 +641,11 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
             aria-label={side ? "Contest" : "Shoot"}
             onPointerDown={(e) => {
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-              if (side) sim.current?.contest(tm);
-              else sim.current?.shootDown(tm);
+              if (side) pad.current.contest();
+              else pad.current.shootDown();
             }}
-            onPointerUp={() => sim.current?.shootUp(tm)}
-            onPointerCancel={() => sim.current?.shootUp(tm)}
+            onPointerUp={() => pad.current.shootUp()}
+            onPointerCancel={() => pad.current.shootUp()}
             onContextMenu={(e) => e.preventDefault()}
             className="h-[92px] w-[92px] rounded-full border-2 border-foreground/70 bg-background/55 text-sm font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
             style={{ touchAction: "none" }}
@@ -619,11 +675,13 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
                 ))}
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setRound((r) => r + 1)} className="h-11 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
-                  Play again
-                </button>
-                <button type="button" onClick={onClose} className="h-11 rounded-xl border border-border text-sm font-semibold">
-                  Leave
+                {!online && (
+                  <button type="button" onClick={() => setRound((r) => r + 1)} className="h-11 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+                    Play again
+                  </button>
+                )}
+                <button type="button" onClick={onClose} className={`h-11 rounded-xl border border-border text-sm font-semibold ${online ? "col-span-2" : ""}`}>
+                  {online ? "Done" : "Leave"}
                 </button>
               </div>
             </div>
