@@ -1,86 +1,93 @@
 /**
- * Rebuild — Hub cards for the franchise: news ticker, the owner, players who
- * need you (holdouts, trade requests, promises), job offers after a firing,
- * and the ways to play your game.
+ * Rebuild — Home's people cards: the owner, players who need you (holdouts, trade requests,
+ * promises), job offers after a firing, and the practice / online doors.
+ * (The news ticker became Home's "Around the league" list and the ways to play moved to
+ * hub-game.tsx in the Dec 2026 redesign.)
  */
-import { SidesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, ChevronRight, Megaphone, Play, Radio, Swords } from "lucide-react";
+import { ChevronRight, Megaphone, Play, Swords } from "lucide-react";
 import { toast } from "sonner";
 import { fmtMoney } from "@/lib/rebuild/contracts";
-import { userGameNow } from "@/lib/rebuild/live";
-import { ticker } from "@/lib/rebuild/news";
-import { expectedWins, GOAL_LABEL, goalMet, securityLabel, takeJob } from "@/lib/rebuild/owner";
+import { ordinal } from "@/lib/rebuild/hq";
+import { expectedWins, goalFor, GOAL_LABEL, goalMet, securityLabel, strengthRanks, takeJob } from "@/lib/rebuild/owner";
 import { answerDemand, answerHoldout, holdoutDeal, PROMISE_LABEL, traitsOf, TRAIT_LABEL, trustLabel, trustOf } from "@/lib/rebuild/people";
+import { phaseOf } from "@/lib/rebuild/phase";
 import { rosterOf, standings, teamOverall, type RebuildSave } from "@/lib/rebuild/season";
-import { Panel, TeamMark, Toggle, recordText } from "./kit";
+import { TeamMark, Toggle, recordText } from "./kit";
 import { encodeDeal } from "./deal";
+import { Plate, Section } from "./ui";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
 
-export function Ticker({ save, more }: { save: RebuildSave; more: () => void }) {
-  const items = ticker(save, 8);
-  if (!items.length) return null;
-  return (
-    <button type="button" onClick={more} className="flex w-full items-center gap-2 overflow-hidden rounded-xl border border-border bg-surface px-3 py-2 text-left">
-      <Radio className="h-4 w-4 shrink-0 text-primary" />
-      <div className="relative min-w-0 flex-1 overflow-hidden">
-        <div className="rb-ticker flex w-max gap-8 whitespace-nowrap text-sm">
-          {[...items, ...items].map((n, i) => (
-            <span key={i} className={n.big ? "font-semibold" : ""}>
-              {n.txt}
-            </span>
-          ))}
-        </div>
-      </div>
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-    </button>
-  );
-}
-
+/** The owner: job security as a dial with the firing line marked, this season's goal, and the last seasons in the job. */
 export function OwnerCard({ save, update }: { save: RebuildSave; update: Update }) {
   const job = save.job;
   if (!job || job.fired) return null;
+  const ph = phaseOf(save);
   const rank = save.preRank?.[save.team] ?? 16;
   const r = standings(save)[save.team];
   const games = r ? r.w + r.l + r.ties : 0;
   const met = games > 0 && goalMet(save, job.goal);
   const sec = job.sec;
   const firstYear = save.season <= job.since && !save.off;
+  const canFire = save.settings.firing && !save.settings.sandbox;
+  // The season is filed and the next goal isn't set until Week 1.
+  const between = ph.kind === "offseason" || (ph.kind === "wrapup" && !!save.off);
+  const nowRank = between ? (strengthRanks(save)[save.team] ?? 16) : rank;
+  const tone = sec >= 50 ? "var(--success)" : sec >= 30 ? "var(--warning)" : "var(--destructive)";
   return (
-    <Panel title="The owner">
-      <div className="flex items-center gap-3">
-        <div className="relative h-14 w-14 shrink-0">
-          <svg viewBox="0 0 36 36" className="h-14 w-14 -rotate-90">
-            <circle cx="18" cy="18" r="15.5" fill="none" strokeWidth="4" className="stroke-surface-2" />
-            <circle cx="18" cy="18" r="15.5" fill="none" strokeWidth="4" strokeLinecap="round" className={sec >= 50 ? "stroke-success" : sec >= 30 ? "stroke-warning" : "stroke-destructive"} strokeDasharray={`${(sec / 100) * 97.4} 97.4`} />
-          </svg>
-          <span className="absolute inset-0 flex items-center justify-center font-display text-lg tabular-nums">{sec}</span>
+    <Section title="The owner">
+      <div className="flex items-end gap-3">
+        <div className="rb-num text-[3.2rem]" style={{ color: tone }}>
+          {sec}
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-semibold uppercase text-muted-foreground">Job security</div>
-          <div className="font-semibold">{securityLabel(sec)}</div>
-          <div className="text-xs text-muted-foreground">{firstYear ? "First season: you can't be fired this year." : save.settings.firing && !save.settings.sandbox ? "Below 15 after a season, you're fired." : "Firing is off."}</div>
+        <div className="min-w-0 flex-1 pb-1">
+          <div className="text-sm font-semibold">Job security · {securityLabel(sec).toLowerCase()}</div>
+          <div className="text-xs text-muted-foreground">{firstYear ? "First season in the job: you can't be fired this year." : canFire ? "Below 15 after a season and you're fired." : "Firing is off."}</div>
         </div>
       </div>
-      <div className="mt-3 rounded-xl bg-surface-2 px-3 py-2">
-        <div className="text-[11px] font-semibold uppercase text-muted-foreground">This season's goal</div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-semibold">{GOAL_LABEL[job.goal]}</span>
-          {games > 0 && <span className={`text-xs font-semibold ${met ? "text-success" : "text-muted-foreground"}`}>{met ? "Met" : "Not yet"}</span>}
-        </div>
-        <div className="text-xs text-muted-foreground">
-          Your roster ranked {rank}
-          {ordSuffix(rank)} before the season; the owner expects about {Math.round(expectedWins(rank))} wins.
-        </div>
+      {/* 0–100 with the firing line at 15. */}
+      <div className="relative mt-2 h-1.5 bg-surface-2" role="img" aria-label={`Job security ${sec} of 100`}>
+        <i className="absolute inset-y-0 left-0" style={{ width: `${Math.max(0, Math.min(100, sec))}%`, background: tone }} />
+        {canFire && <i className="absolute -top-1 h-3.5 w-0.5 bg-destructive" style={{ left: "15%" }} />}
       </div>
+      {canFire && <div className="mt-1 pl-[15%] text-[10px] font-semibold text-destructive">15 · fired</div>}
+
+      {between ? (
+        // Between seasons the next goal isn't set yet: it comes from where the roster ranks at Week 1.
+        <div className="rb-edge mt-3 bg-surface px-3 py-2.5">
+          <div className="text-[11px] font-semibold text-muted-foreground">{ph.leagueYear} goal · set at Week 1</div>
+          <div className="font-display text-xl leading-tight">On pace for: {GOAL_LABEL[goalFor(nowRank)]}</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">
+            Your roster ranks {ordinal(nowRank)} today, which would mean about {Math.round(expectedWins(nowRank))} wins expected. Every move before Week 1 changes it.
+          </div>
+        </div>
+      ) : (
+        <div className="rb-edge mt-3 bg-surface px-3 py-2.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[11px] font-semibold text-muted-foreground">{ph.played} goal</span>
+            {games > 0 && <span className={`text-xs font-semibold ${met ? "text-success" : "text-muted-foreground"}`}>{met ? "Met" : "Not yet"}</span>}
+          </div>
+          <div className="font-display text-xl leading-tight">{GOAL_LABEL[job.goal]}</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">
+            Your roster ranked {ordinal(rank)} before the season, so the owner expects about {Math.round(expectedWins(rank))} wins.
+          </div>
+        </div>
+      )}
       {job.hist.length > 0 && (
-        <div className="mt-2 space-y-0.5 text-xs text-muted-foreground">
-          {job.hist.slice(-3).reverse().map((h) => (
-            <div key={h.s}>
-              {h.s}: {recordText(h.w, h.l, 0)}, {GOAL_LABEL[h.goal].toLowerCase()} — {h.met ? "met" : "missed"} (security {h.sec})
-            </div>
-          ))}
+        <div className="rb-list mt-2 text-xs">
+          {job.hist
+            .slice(-3)
+            .reverse()
+            .map((h) => (
+              <div key={h.s} className="flex items-center gap-2 py-1.5">
+                <span className="w-9 shrink-0 font-semibold tabular-nums">{h.s}</span>
+                <span className="w-10 shrink-0 tabular-nums">{recordText(h.w, h.l, 0)}</span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">{GOAL_LABEL[h.goal]}</span>
+                <span className={`shrink-0 font-semibold ${h.met ? "text-success" : "text-destructive"}`}>{h.met ? "Met" : "Missed"}</span>
+                <span className="w-6 shrink-0 text-right tabular-nums text-muted-foreground">{h.sec}</span>
+              </div>
+            ))}
         </div>
       )}
       <div className="mt-3">
@@ -95,26 +102,23 @@ export function OwnerCard({ save, update }: { save: RebuildSave; update: Update 
           note="On by default. If you're fired you take a job with a team that had a worse year, in this same league."
         />
       </div>
-    </Panel>
+    </Section>
   );
 }
-
-const ordSuffix = (x: number) => (x % 100 >= 11 && x % 100 <= 13 ? "th" : x % 10 === 1 ? "st" : x % 10 === 2 ? "nd" : x % 10 === 3 ? "rd" : "th");
 
 export function JobOffers({ save, update }: { save: RebuildSave; update: Update }) {
   const f = save.job?.fired;
   if (!f) return null;
   const last = save.history[save.history.length - 1];
   return (
-    <section className="rounded-2xl border border-destructive/50 bg-surface p-4">
-      <div className="flex items-center gap-2 text-destructive">
-        <AlertTriangle className="h-5 w-5" />
-        <span className="font-display text-xl">You've been fired</span>
+    <section className="rb-sec">
+      <div className="border-l-[3px] border-destructive bg-surface px-3 py-3">
+        <div className="font-display text-2xl leading-none text-destructive">You've been fired</div>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          The {save.teams[f.from]?.nick} owner made a change. Three teams want to talk. Pick one: you run that team from here, same league, same save.
+        </p>
       </div>
-      <p className="mt-1 text-sm text-muted-foreground">
-        The {save.teams[f.from]?.nick} owner made a change. Three teams want to talk. Pick one: you run that team from here, same league, same save.
-      </p>
-      <div className="mt-3 space-y-2">
+      <div className="rb-list mt-1">
         {f.offers.map((t) => {
           const row = last?.rows.find((r) => r.t === t);
           const o = teamOverall(save, t);
@@ -129,16 +133,15 @@ export function JobOffers({ save, update }: { save: RebuildSave; update: Update 
                   else toast.success(`You're the new ${s.teams[t]?.nick} GM`);
                 })
               }
-              className="flex w-full items-center gap-3 rounded-xl bg-surface-2 p-3 text-left"
+              className="flex w-full items-center gap-3 py-2.5 text-left active:bg-surface-2/60"
             >
               <TeamMark team={save.teams[t]} size={40} />
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold">{save.teams[t]?.n}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {row ? `${recordText(row.w, row.l, row.ties)} last season` : ""} · Team {o.ovr}
-                </span>
+                <span className="block truncate font-semibold">{save.teams[t]?.n}</span>
+                <span className="block text-xs text-muted-foreground">{row ? `${recordText(row.w, row.l, row.ties)} last season` : "No record yet"}</span>
               </span>
-              <span className="text-sm font-semibold text-primary">Take the job</span>
+              <Plate v={o.ovr} />
+              <span className="shrink-0 text-sm font-semibold text-primary">Take the job</span>
             </button>
           );
         })}
@@ -158,12 +161,12 @@ export function PeopleCard({ save, update, openPlayer, goTrade }: { save: Rebuil
   // Opens the trade screen with him on the table; "Shop him" there finds the offers.
   const shop = (id: string) => goTrade(encodeDeal({ to: (save.team + 1) % save.teams.length, give: [{ kind: "player", id }], get: [] }));
   return (
-    <Panel title="Your players need you">
+    <Section title="Your players need you">
       <div className="space-y-2">
         {holdouts.map((p) => {
           const deal = holdoutDeal(save, p);
           return (
-            <div key={p.id} className="rounded-xl border border-warning/40 bg-warning/5 p-3">
+            <div key={p.id} className="rb-alert !block" data-tone="warn">
               <button type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-2 text-left">
                 <Megaphone className="h-4 w-4 shrink-0 text-warning" />
                 <span className="min-w-0 flex-1">
@@ -184,7 +187,7 @@ export function PeopleCard({ save, update, openPlayer, goTrade }: { save: Rebuil
           );
         })}
         {demands.map((p) => (
-          <div key={p.id} className="rounded-xl border border-destructive/40 bg-destructive/5 p-3">
+          <div key={p.id} className="rb-alert !block" data-tone="bad">
             <button type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-2 text-left">
               <Swords className="h-4 w-4 shrink-0 text-destructive" />
               <span className="min-w-0 flex-1">
@@ -202,7 +205,7 @@ export function PeopleCard({ save, update, openPlayer, goTrade }: { save: Rebuil
           </div>
         ))}
         {promises.map(({ pr, p }) => (
-          <button key={`${pr.id}-${pr.kind}`} type="button" onClick={() => openPlayer(pr.id)} className="flex w-full items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-left text-sm">
+          <button key={`${pr.id}-${pr.kind}`} type="button" onClick={() => openPlayer(pr.id)} className="rb-alert text-sm" data-tone="team">
             <span className="min-w-0 flex-1">
               <span className="font-semibold">Promise to {p!.n}:</span> {PROMISE_LABEL[pr.kind].toLowerCase()}
             </span>
@@ -210,75 +213,39 @@ export function PeopleCard({ save, update, openPlayer, goTrade }: { save: Rebuil
           </button>
         ))}
       </div>
-    </Panel>
+    </Section>
   );
 }
 
 function Act({ label, onClick, primary, disabled }: { label: string; onClick: () => void; primary?: boolean; disabled?: boolean }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className={`min-h-9 rounded-lg px-2 py-1.5 text-xs font-semibold disabled:opacity-50 ${primary ? "bg-primary text-primary-foreground" : "border border-border bg-surface"}`}>
+    <button type="button" disabled={disabled} onClick={onClick} className={`min-h-10 rounded px-2 py-1.5 text-xs font-semibold disabled:opacity-50 ${primary ? "bg-primary text-primary-foreground" : "border border-border bg-background"}`}>
       {label}
     </button>
   );
 }
 
-/** The three ways to play your game this week. */
-export function PlayChoices({ save, onCall, busy }: { save: RebuildSave; onCall: (mode: "moments" | "full" | "jump") => void; busy: boolean }) {
-  const g = userGameNow(save);
-  const [prefs, setPrefs] = useJumpPrefs();
-  if (!g) return null;
-  return (
-    <div className="mt-3">
-      <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Jump In: you play</div>
-      <div className="mb-2">
-        <SidesPicker value={prefs.sides} onChange={(v) => setPrefs({ sides: v })} />
-      </div>
-      <button type="button" disabled={busy} onClick={() => onCall("jump")} className="mb-3 flex h-14 w-full flex-col items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">
-        <span className="flex items-center gap-1.5">
-          <Play className="h-4 w-4" /> Jump In
-        </span>
-        <span className="text-[11px] font-normal opacity-85">{prefs.sides === "offense" ? "Play your offense" : prefs.sides === "defense" ? "Play your defense" : "Play your offense and key defensive downs"}</span>
-      </button>
-      <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Call your game</div>
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={busy} onClick={() => onCall("moments")} className="flex h-14 flex-col items-center justify-center rounded-xl border border-primary/50 bg-primary/10 text-sm font-semibold disabled:opacity-60">
-          <span className="flex items-center gap-1.5">
-            <Play className="h-4 w-4" /> Key moments
-          </span>
-          <span className="text-[11px] font-normal text-muted-foreground">12–18 big snaps</span>
-        </button>
-        <button type="button" disabled={busy} onClick={() => onCall("full")} className="flex h-14 flex-col items-center justify-center rounded-xl border border-border bg-surface-2 text-sm font-semibold disabled:opacity-60">
-          <span>Full game</span>
-          <span className="text-[11px] font-normal text-muted-foreground">Call every snap</span>
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** Jump In (playable football) — testing entries: the practice field and online head-to-head. */
+/** Jump In (playable football) outside your season: the practice field and online head-to-head. */
 export function JumpInCard({ onOpen }: { onOpen: () => void }) {
-  const row = "flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-primary/50 bg-primary/10 px-2.5 py-2.5 text-left";
+  const row = "flex min-h-12 min-w-0 items-center gap-2.5 py-2 text-left active:opacity-70";
   return (
-    <div className="mb-3 flex gap-2">
-      <button type="button" onClick={onOpen} className={row}>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-          <Play className="h-4 w-4" />
-        </span>
-        <span className="min-w-0">
-          <span className="block text-sm font-semibold">Practice</span>
-          <span className="block truncate text-[11px] text-muted-foreground">Jump In · nothing counts</span>
-        </span>
-      </button>
-      <Link to="/rebuild/online" className={row}>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-          <Swords className="h-4 w-4" />
-        </span>
-        <span className="min-w-0">
-          <span className="block text-sm font-semibold">Online</span>
-          <span className="block truncate text-[11px] text-muted-foreground">Head to head</span>
-        </span>
-      </Link>
-    </div>
+    <Section title="Off the schedule">
+      <div className="grid grid-cols-2 gap-3">
+        <button type="button" onClick={onOpen} className={row}>
+          <Play className="h-5 w-5 shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold">Practice field</span>
+            <span className="block truncate text-[11px] text-muted-foreground">Jump In · nothing counts</span>
+          </span>
+        </button>
+        <Link to="/rebuild/online" className={row}>
+          <Swords className="h-5 w-5 shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold">Play online</span>
+            <span className="block truncate text-[11px] text-muted-foreground">Head to head</span>
+          </span>
+        </Link>
+      </div>
+    </Section>
   );
 }

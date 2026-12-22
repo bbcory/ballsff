@@ -48,6 +48,7 @@ import { rosterOf, STAGE_LABEL, STAGES, type RebuildSave, type Stage } from "@/l
 import type { Player, Pos } from "@/lib/rebuild/types";
 import { act } from "./office-tab";
 import { lastName, Ovr, Panel, TeamMark } from "./kit";
+import { Cta } from "./ui";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
 type Work = (label: string, fn: (s: RebuildSave) => void) => void;
@@ -61,24 +62,26 @@ interface Props {
   goTab: (tab: "team" | "office" | "league" | "draft", view?: string) => void;
 }
 
-/** Shown on the Hub once the Super Bowl is played. */
+/** Shown on Home once the Super Bowl is played: the one action that opens the offseason. */
 export function StartOffseason({ save, work, busy }: { save: RebuildSave; work: Work; busy: string | null }) {
+  const next = save.season + 1;
   return (
-    <Panel title="The offseason">
-      <p className="text-sm text-muted-foreground">Retirements, progression, re-signing, free agency, the draft and cut-down day, one step at a time. Your {save.season} season is saved to the league history.</p>
-      <button
-        type="button"
+    <div>
+      <Cta
         disabled={!!busy}
         onClick={() =>
           work("off", (s) => {
             beginOffseason(s);
           })
         }
-        className="mt-3 h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50"
+        sub={`Your ${save.season} season is saved to the league history`}
       >
-        Start the offseason
-      </button>
-    </Panel>
+        {busy === "off" ? "Working…" : `Start the ${next} offseason`}
+      </Cta>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Nine steps, one at a time: recap, retirements, progression, then the {next} league year opens with re-signing, the combine, free agency, the draft, undrafted rookies and cut-down day.
+      </p>
+    </div>
   );
 }
 
@@ -92,7 +95,6 @@ export function OffseasonHub(props: Props) {
   const label = off.stage === "cutdown" ? `Start the ${save.season} season` : `Continue to ${next ? STAGE_LABEL[next].toLowerCase() : "the season"}`;
   return (
     <div className="space-y-3">
-      <Timeline stage={off.stage} season={save.season} />
       {off.stage === "recap" && <RecapCard {...props} />}
       {off.stage === "retire" && <RetireCard {...props} />}
       {off.stage === "progress" && <ProgressCard {...props} />}
@@ -102,10 +104,10 @@ export function OffseasonHub(props: Props) {
       {off.stage === "draft" && <DraftStageCard {...props} />}
       {off.stage === "udfa" && <UdfaCard {...props} />}
       {off.stage === "cutdown" && <CutdownCard {...props} />}
-      <div className="sticky bottom-[calc(4.25rem+var(--safe-bottom,0px))] z-10 rounded-2xl border border-border bg-background/95 p-2 backdrop-blur">
-        {stop && <p className="px-1 pb-2 text-xs text-muted-foreground">{stop}</p>}
-        <button
-          type="button"
+      {/* The step's one action stays on screen while the list above scrolls. */}
+      <div className="sticky bottom-[calc(4.25rem+var(--safe-bottom,0px))] z-10 -mx-3 border-t border-border bg-background/95 px-3 pb-2 pt-2 backdrop-blur">
+        {stop && <p className="pb-2 text-xs text-warning">{stop}</p>}
+        <Cta
           disabled={!!busy || !!stop}
           onClick={() =>
             work("advance", (s) => {
@@ -114,26 +116,11 @@ export function OffseasonHub(props: Props) {
               else if (r.note) toast.success(r.note);
             })
           }
-          className="flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-40"
+          className="!min-h-12 !text-xl"
         >
           {busy === "advance" ? "Working…" : label}
-          <ChevronRight className="h-4 w-4" />
-        </button>
+        </Cta>
       </div>
-    </div>
-  );
-}
-
-function Timeline({ stage, season }: { stage: Stage; season: number }) {
-  const i = STAGES.indexOf(stage);
-  return (
-    <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1" data-no-pull>
-      {STAGES.map((s, k) => (
-        <span key={s} className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${k === i ? "bg-primary text-primary-foreground" : k < i ? "bg-surface-2 text-muted-foreground line-through" : "border border-border text-muted-foreground"}`}>
-          {STAGE_LABEL[s]}
-        </span>
-      ))}
-      <span className="shrink-0 rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">{season > 0 ? `${stage === "recap" || stage === "retire" || stage === "progress" ? season + 1 : season} season` : "Season"}</span>
     </div>
   );
 }

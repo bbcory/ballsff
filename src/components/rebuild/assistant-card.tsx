@@ -44,13 +44,13 @@ export function AssistantCard({ save, update, work, busy }: { save: RebuildSave;
             ? "Handling everything except trades, firing, holdouts and trade requests."
             : `Handling: ${on.map((j) => ASSIST_LABEL[j].toLowerCase()).join(", ")}.`}
       </p>
-      <button type="button" disabled={!!busy} onClick={next} className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">
-        <FastForward className="h-4 w-4" />
+      <button type="button" disabled={!!busy} onClick={next} className="rb-ghost mt-3 w-full disabled:opacity-50">
+        <FastForward className="h-4 w-4 text-primary" />
         {busy === "next" ? "Simming…" : "Sim to my next decision"}
       </button>
-      <p className="mt-1.5 text-center text-[11px] text-muted-foreground">Stops when something needs you: a job you kept, a holdout or trade request, an injured starter, the trade deadline, the playoffs.</p>
+      <p className="mt-1.5 text-[11px] text-muted-foreground">Stops when something needs you: a job you kept, a holdout or trade request, an injured starter, the trade deadline, the playoffs.</p>
       {recent.length > 0 && (
-        <button type="button" onClick={() => setOpen("log")} className="mt-3 w-full rounded-xl bg-surface-2 px-3 py-2 text-left">
+        <button type="button" onClick={() => setOpen("log")} className="rb-edge mt-3 w-full bg-surface px-3 py-2 text-left">
           <div className="flex items-center justify-between text-[11px] font-semibold uppercase text-muted-foreground">
             <span>What your assistant did</span>
             <ChevronRight className="h-3.5 w-3.5" />

@@ -122,7 +122,7 @@ function Franchise() {
   );
 
   return (
-    <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={phaseOf(save).label} bottom={bottom} focus>
+    <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={phaseOf(save).label} team={team} bottom={bottom} focus>
       <div data-v={version}>
         {search.tab === "hub" && (
           <Hub

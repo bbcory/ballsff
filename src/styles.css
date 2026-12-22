@@ -3193,3 +3193,95 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
   linear-gradient(105deg, color-mix(in oklch, var(--tc) 46%, transparent), transparent 62%),
   repeating-linear-gradient(90deg, transparent 0 2.6rem, color-mix(in oklch, var(--foreground) 7%, transparent) 2.6rem calc(2.6rem + 1px)); }
 .rb-door-word { position: absolute; right: -0.4rem; top: -1.6rem; pointer-events: none; font-family: var(--font-display); font-size: 8.5rem; line-height: 1; letter-spacing: -0.04em; color: color-mix(in oklch, var(--tc2) 30%, transparent); opacity: .5; -webkit-text-stroke: 1px color-mix(in oklch, var(--tc) 60%, transparent); }
+
+/* ============================================================================================
+   Rebuild visual system (Dec 22, 2026, Cory: "feel like a premium franchise game… its own identity").
+   The idea is the team facility wall: the save's team colors are used as STRUCTURE (a slanted jersey
+   stripe, edges, numerals), never as washes; numbers are scoreboard-size and sit on the page, not in
+   boxes; sections are divided by yard-line hash rules; only real objects (a matchup, a contract, a
+   prospect card) get a frame. Team colors are league data set as --tm / --tm2 / --tm-ink / --tm-on on
+   the .rebuild root by kit.tsx teamVars(); everything else is the app's semantic tokens.
+   ============================================================================================ */
+.rebuild { --tm: var(--primary); --tm2: var(--foreground); --tm-ink: var(--primary); --tm-on: var(--primary-foreground); --rb-cut: 10px; }
+
+/* Section: stripe tick, display title, hash-mark rule. */
+.rb-sec { margin-top: 1.35rem; }
+.rb-sec:first-child { margin-top: 0; }
+.rb-sec-h { display: flex; align-items: center; gap: .55rem; margin-bottom: .6rem; min-height: 1.5rem; }
+.rb-sec-h h2 { font-family: var(--font-display); font-size: 1.2rem; line-height: 1; letter-spacing: .03em; white-space: nowrap; }
+.rb-tick { flex: none; width: .5rem; height: 1.05rem; background: var(--tm-ink); transform: skewX(-18deg); box-shadow: .32rem 0 0 -0.1rem var(--tm2); }
+.rb-hash { flex: 1; height: .55rem; min-width: 1rem; opacity: .5;
+  background: repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px .5rem); mask-image: linear-gradient(90deg, #000, transparent); }
+
+/* Frames for real objects. */
+.rb-board { position: relative; border: 1px solid var(--border); background: var(--surface); border-radius: .5rem; }
+.rb-board-cut { clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--rb-cut)), calc(100% - var(--rb-cut)) 100%, 0 100%); }
+.rb-edge { box-shadow: inset 3px 0 0 var(--tm-ink); }
+
+/* Lists sit on the page with hairlines, not zebra boxes. */
+.rb-list > * + * { border-top: 1px solid color-mix(in oklch, var(--border) 70%, transparent); }
+
+/* Rating plate: a magnet off the depth board with one corner cut. */
+.rb-plate { display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-display); line-height: 1; font-variant-numeric: tabular-nums; padding-top: .08em;
+  clip-path: polygon(0 0, 100% 0, 100% 68%, 78% 100%, 0 100%); }
+.rb-plate[data-tier="elite"] { background: var(--primary); color: var(--primary-foreground); }
+.rb-plate[data-tier="star"] { background: var(--foreground); color: var(--background); }
+.rb-plate[data-tier="starter"] { background: var(--surface-2); color: var(--foreground); box-shadow: inset 0 0 0 1px var(--border); }
+.rb-plate[data-tier="depth"] { background: color-mix(in oklch, var(--surface-2) 55%, transparent); color: var(--muted-foreground); }
+
+/* Position tab on a player row. */
+.rb-pos { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.1rem; height: 1.35rem; font-family: var(--font-display); font-size: .86rem; line-height: 1; padding-top: .08em;
+  letter-spacing: .03em; color: var(--muted-foreground); background: var(--surface-2); border-left: 3px solid var(--border); }
+.rb-pos[data-tone="hurt"] { border-left-color: var(--destructive); color: var(--destructive); }
+.rb-pos[data-tone="gold"] { border-left-color: var(--primary); color: var(--foreground); }
+.rb-pos[data-tone="team"] { border-left-color: var(--tm-ink); color: var(--foreground); }
+
+/* Headquarters header: the jersey stripe. */
+.rb-hq { position: relative; margin: -0.75rem -0.75rem 0; background: var(--surface); border-bottom: 1px solid var(--border); }
+.rb-hq-band { position: absolute; inset: 0 auto 0 0; width: 46%; background: var(--tm); clip-path: polygon(0 0, 100% 0, 72% 100%, 0 100%); z-index: -1; }
+.rb-hq-pin { position: absolute; inset: 0 auto 0 0; width: 49.5%; background: var(--tm2); clip-path: polygon(0 0, 100% 0, 72% 100%, 0 100%); z-index: -2; opacity: .9; }
+.rb-hq-word { font-family: var(--font-display); line-height: .82; letter-spacing: .01em; color: var(--tm-on); }
+.rb-hq-lines { position: absolute; inset: 0; z-index: -3; opacity: .35; background: repeating-linear-gradient(90deg, transparent 0 2.2rem, color-mix(in oklch, var(--foreground) 9%, transparent) 2.2rem calc(2.2rem + 1px)); }
+
+/* Big scoreboard numbers. */
+.rb-num { font-family: var(--font-display); line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+
+/* Underline tabs (views inside a screen): quieter than buttons. */
+.rb-tabs { display: flex; gap: 1.1rem; overflow-x: auto; margin: 0 -0.75rem; padding: 0 .75rem; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.rb-tabs::-webkit-scrollbar { display: none; }
+.rb-tab { flex: none; position: relative; height: 2.6rem; font-family: var(--font-display); font-size: 1.05rem; letter-spacing: .04em; color: var(--muted-foreground); white-space: nowrap; }
+.rb-tab[aria-selected="true"] { color: var(--foreground); }
+.rb-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--tm-ink); transform: skewX(-18deg); }
+
+/* Alert row: the left edge carries the urgency. */
+.rb-alert { display: flex; align-items: center; gap: .65rem; width: 100%; padding: .6rem .7rem .6rem .8rem; text-align: left; background: var(--surface); border-left: 3px solid var(--border); }
+.rb-alert[data-tone="bad"] { border-left-color: var(--destructive); }
+.rb-alert[data-tone="warn"] { border-left-color: var(--warning); }
+.rb-alert[data-tone="good"] { border-left-color: var(--success); }
+.rb-alert[data-tone="team"] { border-left-color: var(--tm-ink); }
+
+/* 32-team rank scale. */
+.rb-rank { position: relative; height: .4rem; background: repeating-linear-gradient(90deg, color-mix(in oklch, var(--foreground) 22%, transparent) 0 1px, transparent 1px calc(100% / 31)); }
+.rb-rank i { position: absolute; top: -.2rem; width: 3px; height: .8rem; background: var(--tm-ink); transform: translateX(-1px) skewX(-18deg); }
+
+/* The main action of a screen. */
+.rb-cta { position: relative; display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 3.25rem; padding: .5rem 1rem; font-family: var(--font-display); font-size: 1.35rem; letter-spacing: .04em; line-height: 1;
+  color: var(--primary-foreground); background: var(--primary); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
+.rb-cta:disabled { opacity: .5; }
+.rb-cta:active:not(:disabled) { filter: brightness(.92); }
+.rb-ghost { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; padding: 0 .9rem; font-weight: 600; font-size: .875rem; border: 1px solid var(--border); background: transparent; border-radius: .4rem; }
+.rb-ghost:active { background: var(--surface-2); }
+
+/* Moments (signings, trades, picks, wins, rating jumps): a stamp that lands and leaves. Never blocks a tap. */
+.rb-moment { position: fixed; left: 0; right: 0; top: calc(var(--safe-top, 0px) + 4.25rem); z-index: 60; display: flex; justify-content: center; pointer-events: none; }
+.rb-moment-in { display: flex; align-items: stretch; max-width: min(92vw, 26rem); background: var(--background); box-shadow: 0 18px 40px -12px rgb(0 0 0 / .7), 0 0 0 1px var(--border);
+  animation: rb-moment 1.7s cubic-bezier(.2, .9, .2, 1) both; }
+.rb-moment-tag { display: flex; align-items: center; padding: .35rem .9rem .3rem .7rem; font-family: var(--font-display); font-size: 1.5rem; line-height: 1; letter-spacing: .04em; background: var(--tm); color: var(--tm-on);
+  clip-path: polygon(0 0, 100% 0, calc(100% - .6rem) 100%, 0 100%); }
+.rb-moment-tag[data-tone="gold"] { background: var(--primary); color: var(--primary-foreground); }
+.rb-moment-tag[data-tone="bad"] { background: var(--destructive); color: var(--destructive-foreground); }
+@keyframes rb-moment { 0% { transform: translateY(-14px) scale(.96); opacity: 0; clip-path: inset(0 100% 0 0); } 12% { transform: none; opacity: 1; clip-path: inset(0 0 0 0); } 80% { transform: none; opacity: 1; } 100% { transform: translateY(-8px); opacity: 0; } }
+@keyframes rb-pop { 0% { transform: scale(1.35); } 100% { transform: none; } }
+.rb-pop { animation: rb-pop .32s cubic-bezier(.2, .9, .3, 1) both; }
+@media (prefers-reduced-motion: reduce) { .rb-moment-in { animation: rb-moment-still 1.7s both; } .rb-pop { animation: none; } }
+@keyframes rb-moment-still { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
