@@ -9,6 +9,12 @@
 import { makeRng, mixSeed } from "../../games/rng";
 import { HockeySim, type BenchPlan, type Box, type GameOpts, type SideIn, type SideMods } from "./engine";
 import { autoLines, canPlay, lineChem, pairChem, repairLines, unitKey, type Lines } from "./lines";
+import type { AssistJob } from "./assistant";
+import type { Book, YearAwards } from "./awards";
+import { systemFit, type Bench } from "./coaches";
+import type { Owner } from "./owner";
+import type { PeopleState } from "./people";
+import type { TradeRecord } from "./trade";
 import type { DraftState } from "./draft";
 import type { WaiverEntry } from "./office";
 import type { OffState } from "./offseason";
@@ -155,13 +161,22 @@ export interface HSave {
   /** Later phases keep their own state here (see their modules). */
   off?: OffState;
   draft?: DraftState;
-  owner?: unknown;
-  assist?: unknown;
+  /** The owner, your Assistant GM's jobs, the room, the coaches looking for work, awards by season, records and the Hall. */
+  owner?: Owner;
+  assist?: Partial<Record<AssistJob, boolean>>;
+  people?: PeopleState;
+  bench?: Bench;
+  awards?: Record<number, YearAwards>;
+  book?: Book;
+  /** The game you're behind the bench for right now (its result can't be backed out of). */
+  live?: string;
+  /** Draft prospects your scouts are watching closely. */
+  watch?: string[];
+  /** The morning's league business is done for this day ("season:day"). */
+  morn?: string;
   /** How hot the player market is (market.ts heatOf). */
   market?: { heat: number };
-  people?: unknown;
-  tradeLog?: unknown;
-  awards?: unknown;
+  tradeLog?: TradeRecord[];
   /** The starting league's ratings by rank (progress.ts anchorLeague) and the pack's public draft board. */
   norm?: Record<string, number[]>;
   raw?: { rk: number; n: string; p: HPlayer["p"]; club: string; lg: string }[];
@@ -251,6 +266,7 @@ export function newSave(pack: HPack, opts: NewSaveOpts): HSave {
     last: pack.teams.map(() => -9),
     gstr: pack.teams.map(() => 0),
     history: [],
+    assist: { roster: true, lines: true },
     settings: { diff: opts.diff ?? "realistic", firing: opts.firing ?? true, ...(opts.diff === "sandbox" ? { sandbox: true } : {}) },
     targets: pack.targets,
     names: pack.names,
@@ -289,7 +305,18 @@ export interface Row {
   away: [number, number, number];
 }
 
+const tables = new WeakMap<HGame[], { n: number; rows: Row[] }>();
+/** The table. Kept until another game is final, since trades and offers ask for it hundreds of times a day. */
 export function standings(save: Pick<HSave, "schedule" | "teams">): Row[] {
+  let n = 0;
+  for (const g of save.schedule) if (g.hs != null) n++;
+  const hit = tables.get(save.schedule);
+  if (hit && hit.n === n) return hit.rows;
+  const rows = tally(save);
+  tables.set(save.schedule, { n, rows });
+  return rows;
+}
+function tally(save: Pick<HSave, "schedule" | "teams">): Row[] {
   const rows: Row[] = save.teams.map((_, t) => ({ t, gp: 0, w: 0, l: 0, otl: 0, pts: 0, rw: 0, row: 0, gf: 0, ga: 0, l10: "", strk: "", home: [0, 0, 0], away: [0, 0, 0] }));
   const recent: string[][] = save.teams.map(() => []);
   for (const g of save.schedule) {
@@ -372,7 +399,8 @@ export function playoffField(save: Pick<HSave, "schedule" | "teams">, conf: "Eas
 // ---------------------------------------------------------------- playing a game
 
 /** Coach's system and grades as small pushes on the engine. */
-function coachMods(c: HCoach | undefined): SideMods {
+function coachMods(save: HSave, t: number): SideMods {
+  const c = save.coaches[t];
   if (!c) return {};
   // A coach's grades come from his team's results, which already reflect its players, so they count for half.
   const m: SideMods = { off: (c.off - 73) / 32, def: (c.def - 73) / 32, pp: (c.st - 73) / 24, pk: (c.st - 73) / 28 };
@@ -387,6 +415,10 @@ function coachMods(c: HCoach | undefined): SideMods {
     m.pen = 1.08;
     m.def = (m.def ?? 0) + 0.25;
   }
+  // A roster built for the system plays a little better in it (even across the league, so nothing inflates).
+  const fit = systemFit(save, t) * 0.35;
+  m.off = (m.off ?? 0) + fit;
+  m.def = (m.def ?? 0) + fit;
   return m;
 }
 
@@ -418,7 +450,7 @@ function sideIn(save: HSave, t: number, g: HGame, playoff: boolean, rngU: number
   const map = playerMap(save);
   const base = linesFor(save, t);
   const lines = goalieFor(save, t, base, g.d, playoff, rngU);
-  const mod = coachMods(save.coaches[t]);
+  const mod = coachMods(save, t);
   const b2b = (save.last[t] ?? -9) === g.d - 1;
   if (b2b) {
     mod.off = (mod.off ?? 0) - 0.5;
@@ -487,9 +519,20 @@ export function playGame(save: HSave, g: HGame): Box {
   return sim.box();
 }
 
-const INJURIES: [string, number][] = [
-  ["Upper body", 1],
-  ["Lower body", 1],
+/** Where it hurts: [name, shortest and longest time out it makes sense for, in days]. Teams say upper or lower body; the desk says a bit more. */
+const INJURIES: [string, number, number][] = [
+  ["Upper body, shoulder", 6, 999],
+  ["Upper body, wrist", 5, 75],
+  ["Upper body, hand", 4, 60],
+  ["Upper body, concussion", 5, 120],
+  ["Upper body, ribs", 4, 35],
+  ["Upper body, back", 2, 50],
+  ["Lower body, knee", 8, 999],
+  ["Lower body, ankle", 5, 75],
+  ["Lower body, groin", 3, 45],
+  ["Lower body, hip", 6, 999],
+  ["Lower body, foot", 3, 55],
+  ["Lower body, bruise", 1, 9],
 ];
 function rollInjuries(save: HSave, g: HGame, box: Box): NewsItem[] {
   const out: NewsItem[] = [];
@@ -507,10 +550,11 @@ function rollInjuries(save: HSave, g: HGame, box: Box): NewsItem[] {
       const risk = 0.0135 * Math.pow(Math.min(1.6, toi / 960), 0.6) * (p.age >= 33 ? 1.2 : 1) * (p.p === "G" ? 0.6 : 1) * (g.po ? 0.8 : 1);
       if (u >= risk) continue;
       const d = v < 0.45 ? 2 + Math.floor(rng.next() * 6) : v < 0.75 ? 8 + Math.floor(rng.next() * 14) : v < 0.92 ? 22 + Math.floor(rng.next() * 39) : v < 0.98 ? 61 + Math.floor(rng.next() * 60) : 999;
-      const kind = (INJURIES[Math.floor(rng.next() * INJURIES.length)] as [string, number])[0];
+      const fits = INJURIES.filter((x) => d >= x[1] && d <= x[2]);
+      const kind = (fits[Math.floor(rng.next() * fits.length)] ?? (INJURIES[0] as [string, number, number]))[0];
       p.inj = { t: kind, d };
       const how = d >= 900 ? "is out for the season" : d >= 22 ? `is out about ${Math.round(d / 7)} weeks` : d >= 8 ? `is out ${Math.round(d / 7) || 1} to ${Math.round(d / 7) + 1} weeks` : "is day to day";
-      out.push({ s: save.season, d: g.d, k: "injury", t: `${p.n} (${(save.teams[t] as HTeam).ab}) ${how}: ${kind.toLowerCase()}.`, tm: t, p: p.id });
+      out.push({ s: save.season, d: g.d, k: "injury", t: `${p.n} (${(save.teams[t] as HTeam).ab}) ${how} (${kind.toLowerCase()}).`, tm: t, p: p.id });
     }
   }
   return out;

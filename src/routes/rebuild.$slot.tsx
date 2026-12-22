@@ -9,7 +9,7 @@ const NflFranchise = lazy(() => import("@/components/rebuild/nfl-franchise").the
 const NbaFranchise = lazy(() => import("@/components/rebuild/nba/nba-franchise").then((m) => ({ default: m.NbaFranchise })));
 const NbaFriendsFranchise = lazy(() => import("@/components/rebuild/nba/nba-friends").then((m) => ({ default: m.NbaFriendsFranchise })));
 const MlbFranchise = lazy(() => import("@/components/rebuild/mlb/mlb-franchise").then((m) => ({ default: m.MlbFranchise })));
-const NhlDoor = lazy(() => import("@/components/rebuild/nhl/nhl-door").then((m) => ({ default: m.NhlDoor })));
+const NhlFranchise = lazy(() => import("@/components/rebuild/nhl/nhl-franchise").then((m) => ({ default: m.NhlFranchise })));
 
 type Tab = "hub" | "team" | "office" | "draft" | "league";
 const TABS: Tab[] = ["hub", "team", "office", "draft", "league"];
@@ -69,9 +69,7 @@ function Franchise() {
       ) : at.k === "mlb" ? (
         <MlbFranchise slot={at.i} search={search} go={go} />
       ) : at.k === "nhl" ? (
-        <RebuildShell title="Hockey">
-          <NhlDoor />
-        </RebuildShell>
+        <NhlFranchise slot={at.i} search={search} go={go} />
       ) : (
         <NflFranchise slot={param} search={search} go={go} />
       )}

@@ -107,6 +107,8 @@ const SEASON_OVER = 23;
 /** One line for where a save was left. Each sport's note about itself has its own shape. */
 export function whenOf(sport: SportKey, m: Record<string, unknown>): string {
   const season = Number(m["season"]);
+  // Hockey names its season itself ("2026-27 · Dec 22").
+  if (sport === "nhl" && typeof m["when"] === "string") return m["when"];
   if (typeof m["when"] === "string") return `${season} · ${m["when"]}`;
   if (sport === "nba") {
     const yr = `${season - 1}-${String(season % 100).padStart(2, "0")}`;

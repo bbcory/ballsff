@@ -173,7 +173,7 @@ export const RULE_TEXT = {
   mntc: "Modified no-trade: he gives a list of teams he will not go to.",
   elc: "Entry-level deal: three years if signed at 18 to 21, two at 22 or 23, one at 24. Pay is capped.",
   slide: "An 18 or 19 year old who plays fewer than 10 NHL games has his entry-level deal pushed back a year.",
-  rfa: "Restricted free agent: you keep his rights by making a qualifying offer. Another team can sign him to an offer sheet, and you get 7 days to match or take draft picks.",
+  rfa: "Restricted free agent: you keep his rights by making a qualifying offer. Another team can sign him to an offer sheet. You match it and keep him, or take draft picks.",
   ufa: "Unrestricted free agent: he can sign anywhere. A player gets there at 27 or after 7 NHL seasons.",
   arb: "Arbitration: a neutral party sets a one or two year deal. You can walk away from a large award, and he becomes unrestricted.",
   buyout: "A buyout ends the contract for two-thirds of what's left (one-third if he is under 26), spread over twice the remaining years.",

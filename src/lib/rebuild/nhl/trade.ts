@@ -301,12 +301,12 @@ export function executeTrade(save: HSave, o: Offer, why?: string): TradeRecord {
       p.at = save.day;
       delete p.tr;
       delete p.pr;
+      delete p.mo;
       if (p.st === "ir" || p.st === "ltir") p.st = p.inj ? p.st : "nhl";
       save.waivers = save.waivers.filter((w) => w.id !== p.id);
     }
   }
-  const log = ((save.tradeLog as TradeRecord[] | undefined) ??= []);
-  (save as { tradeLog?: unknown }).tradeLog = log;
+  const log = (save.tradeLog ??= []);
   log.push(rec);
   if (log.length > 120) log.splice(0, log.length - 120);
   const text = `${name(save, o.a)} get ${rec.aGot.join(", ") || "nothing"}. ${name(save, o.b)} get ${rec.bGot.join(", ") || "nothing"}.${why ? ` ${why}` : ""}`;

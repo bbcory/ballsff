@@ -21,6 +21,10 @@ import { aiUpkeep, capHit, capSheet, clauseOf, countsAsContract, dailyBooks, las
 import { leagueNorm, runCamp, wrapPlayers, type Change, type Retired } from "./progress";
 import { capFor, CONTRACT_MAX, floorFor, MAX_YEARS_OTHER, minSalary, offerSheetCost, ROSTER_MAX, UFA_AGE, UFA_SEASONS, waiverExemption } from "./rules";
 import { buildSchedule, datesFor } from "./schedule";
+import { giveAwards, induct } from "./awards";
+import { carousel } from "./coaches";
+import { ownerVerdict, setGoal, takeJob } from "./owner";
+import { fillLetters } from "./people";
 import { activeOf, playerMap, playoffFinish, standings, zeroLeague, type HSave, type SeasonRecord } from "./season";
 import { isF, money, type HPlayer, type HTeam } from "./types";
 
@@ -63,12 +67,18 @@ export function beginOffseason(save: HSave): OffState {
   const rows = standings(save);
   const finish = playoffFinish(save);
   const rec: SeasonRecord = { season: ended, champ: save.po?.champ ?? -1, rows: rows.map((r) => [r.pts, r.w, r.l, r.otl]), finish, team: save.team };
+  const won = giveAwards(save);
+  rec.awards = Object.fromEntries(Object.entries(won).flatMap(([k, w]) => (Array.isArray(w) || !w ? [] : [[k, w.n]])));
   save.history.push(rec);
+  ownerVerdict(save);
   save.norm ??= leagueNorm(save.players);
   const retired = wrapPlayers(save, ended);
   for (const r of retired.slice(0, 6)) pushNews(save, note(save, "league", `${r.n} retires at ${r.age} after ${r.gp} games${r.pts > 200 ? ` and ${r.pts} points` : ""}.`, r.t >= 0 ? r.t : undefined));
   save.phase = "offseason";
+  induct(save, retired);
+  if (save.people) fillLetters(save);
   save.season = ended + 1;
+  delete save.live;
   save.cap = capFor(save.season);
   save.day = 0;
   save.paid = save.teams.map(() => 0);
@@ -584,6 +594,7 @@ export function stageBlocks(save: HSave): string[] {
   const off = save.off;
   if (!off) return [];
   const out: string[] = [];
+  if (save.owner?.fired) out.push("Take a new job first.");
   if (off.sheet) out.push("Answer the offer sheet first.");
   if (off.arb && Object.keys(off.arb).length) out.push("Answer the arbitration award first.");
   if (off.stage === "draft" && !draftOf(save)?.done) out.push("The draft isn't finished.");
@@ -676,6 +687,7 @@ function enter(save: HSave, stage: Stage) {
     off.log.push(line(a, ma, "first"), line(b, mb, "second"), `${teamName(save, d.first[0] as number)} will pick first.`);
     pushNews(save, note(save, "draft", `${teamName(save, d.first[0] as number)} win the draft lottery and will pick first.`, d.first[0]));
   }
+  if (stage === "lottery") off.log.push(...carousel(save));
   if (stage === "resign") for (const t of others(save)) off.log.push(...aiResign(save, t));
   if (stage === "draft") simDraft(save);
   if (stage === "market") {
@@ -772,6 +784,23 @@ export function startSeason(save: HSave) {
   save.day = 0;
   save.lines = repairLines(save.lines, activeOf(save, save.team), save.coaches[save.team]);
   makeClass(save, season);
+  // A new year: old grudges fade, promises are judged, letters are handed out, the owner sets a goal.
+  if (save.people) {
+    save.people.felt = {};
+    save.people.told = {};
+    save.people.low = {};
+    save.people.offers = [];
+    delete save.people.week;
+    delete save.people.met;
+    save.people.promise = {};
+  }
+  for (const p of save.players) {
+    if (p.mo != null) p.mo = Math.round(p.mo + (60 - p.mo) * 0.4);
+    if (p.pr != null) delete p.pr;
+    if (p.tr) delete p.tr;
+  }
+  fillLetters(save);
+  setGoal(save);
   pushNews(save, note(save, "league", `The ${season - 1}-${String(season).slice(2)} season opens. The cap is ${money(save.cap)}.`));
 }
 
@@ -780,6 +809,7 @@ export function autoOffseason(save: HSave) {
   if (!save.off) beginOffseason(save);
   let guard = 0;
   while (save.off && guard++ < 40) {
+    if (save.owner?.fired) takeJob(save, save.owner.offers?.[0] ?? save.team);
     assistStage(save);
     const blocks = nextStage(save);
     if (blocks.length) {

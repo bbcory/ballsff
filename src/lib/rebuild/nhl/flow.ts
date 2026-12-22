@@ -12,6 +12,8 @@ import type { HPack } from "./pack";
 import { leagueNorm } from "./progress";
 import { aiTrades, type TradeRecord } from "./trade";
 import { aiUpkeep, chargeDay, settleWaivers } from "./office";
+import { setGoal } from "./owner";
+import { fillLetters, room } from "./people";
 import { afterPlayoffDay, leagueOrder, newSave, playDay, healDay, regularSeasonDone, standings, startPlayoffs, type GameReport, type HSave, type NewSaveOpts } from "./season";
 import type { HTeam } from "./types";
 
@@ -26,10 +28,15 @@ export interface DayReport {
   seasonOver?: boolean;
 }
 
-/** One day. In the offseason this does nothing (offseason.ts moves that calendar). */
-export function advanceDay(save: HSave, hooks: DayHooks = {}): DayReport {
-  const report: DayReport = { games: [], trades: [] };
-  if (save.phase === "offseason") return report;
+/**
+ * The league's business before the day's games: waivers settle, computer teams tidy up and trade, scouts
+ * go out. Runs once a day: getting behind the bench for tonight's game runs it first (live.ts), and
+ * advanceDay then skips it.
+ */
+export function morning(save: HSave, hooks: DayHooks = {}, report: DayReport = { games: [], trades: [] }) {
+  const key = `${save.season}:${save.phase}:${save.day}`;
+  if (save.morn === key) return;
+  save.morn = key;
   // Waivers from yesterday, worst record first.
   const order = leagueOrder(standings(save)).map((r) => r.t).reverse();
   for (const w of settleWaivers(save, order)) {
@@ -49,6 +56,13 @@ export function advanceDay(save: HSave, hooks: DayHooks = {}): DayReport {
     report.trades.push(...aiTrades(save));
     if (save.day % 7 === 0) scoutWeek(save, save.season, hooks.watch?.(save) ?? []);
   }
+}
+
+/** One day. In the offseason this does nothing (offseason.ts moves that calendar). */
+export function advanceDay(save: HSave, hooks: DayHooks = {}): DayReport {
+  const report: DayReport = { games: [], trades: [] };
+  if (save.phase === "offseason") return report;
+  morning(save, hooks, report);
   hooks.beforeGames?.(save);
   report.games = playDay(save);
   for (const g of report.games) {
@@ -92,5 +106,8 @@ export function createFranchise(pack: HPack, opts: NewSaveOpts): HSave {
   const save = newSave(pack, opts);
   save.norm = leagueNorm(save.players);
   makeClass(save, save.season, pack.prospects);
+  room(save);
+  fillLetters(save);
+  setGoal(save);
   return save;
 }
