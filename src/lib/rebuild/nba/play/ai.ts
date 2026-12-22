@@ -160,18 +160,28 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
   const beaten = !!d && (d.stun > 3 || rimDist(d.x, d.y) > rim + 0.3);
   if (sim.n % 45 === 0) sim.drive = rng.next() < 0.14 + (h.pl.td.rim - 50) * 0.004 + (h.pl.a.ath - 70) * 0.003 ? sim.n + 90 : 0;
   const settle = sim.playT < 55 && sim.play !== "motion";
-  const go = !settle && ((beaten && rim < 26) || left < 5 || sim.n < sim.drive || rim < 9);
+  // Bringing it up, or out on the break with nobody back: just go.
+  const far = rim > 33;
+  const go = far || (!settle && ((beaten && rim < 26) || left < 5 || sim.n < sim.drive || rim < 9));
+  if (far && !blocked) {
+    h.tx = h.x + ux * 10;
+    h.ty = h.y + uy * 10;
+    if (sim.n % 5 !== 0 || left > 2) return;
+  }
   h.tx = go ? h.x + (ux * cs - uy * sn) * 8 : h.x;
   h.ty = go ? h.y + (ux * sn + uy * cs) * 8 : h.y;
 
   if (sim.n % 5 !== 0) return;
+  // The ball just gets away sometimes (a travel, a pass into the seats): the engine's share of turnovers that
+  // nobody steals, more for a loose handle. Only the computer does this; a person's mistakes are his own.
+  if (rng.next() < 0.00042 * (1 + (72 - h.pl.a.hnd) * 0.025)) return sim.turnover("clock", null, null);
   const now = sim.peek(h);
   const open = now.spot === 0 ? sim.openness(h) : Math.min(sim.openness(h), sim.openSoon(h) + 0.12);
   // A jumper is judged by how open he will be when it leaves his hand, not when he starts it.
   const read = now.spot === 0 ? now : sim.readAt(h, open, Math.hypot(h.vx, h.vy), 0);
   const ev = read.base * (read.three ? 3 : 2);
   // What the rest of the trip is worth if he keeps the ball moving: about a point early, less as the clock runs.
-  const cont = clamp(0.55 + (left - 2) * 0.0375, 0.55, 1);
+  const cont = clamp(0.5 + (left - 2) * 0.04, 0.5, 1.2);
   const shoot = () => {
     const sigma = sim.opts.thumb?.[side] ?? null;
     sim.gather(h, sigma === null);
@@ -181,7 +191,7 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
   if (read.spot === 0 && rim < 4.9) {
     if (open > -0.8 || left < 5 || rng.next() < 0.25) return shoot();
   } else if (read.three) {
-    if (ev >= cont + 0.06 - (h.pl.td.t3 - 50) * 0.004 && open >= -0.5) return shoot();
+    if (ev >= cont + 0.1 - (h.pl.td.t3 - 50) * 0.004 && open >= -0.5) return shoot();
   } else if (ev >= cont - 0.12 - (h.pl.a.mid - 75) * 0.006 - (rim < 10 ? 0.06 : 0) && open >= -0.45 && rng.next() < 0.3) return shoot();
   // Look for a better shot than his own.
   let best: Ent | null = null;
@@ -287,7 +297,8 @@ export function defend(sim: HoopSim, side: 0 | 1) {
       const [px, py] = sim.was(lag) ?? [h.x, h.y];
       const r = rimDist(px, py) || 1;
       const far = r > 24 && h.pl.a.tp < 70 ? 2.2 : 0;
-      const gap = clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1), 1.9, 6.5);
+      // In the backcourt he waits for the ball out past the arc (pressure picks up full court).
+      const gap = Math.max(clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1), 1.9, 6.5), press ? 0 : r - 28);
       d.tx = px + ((CT.rimX - px) / r) * gap;
       d.ty = py + ((CT.rimY - py) / r) * gap;
       // Reach for it now and then; good hands against a loose handle get there.
@@ -356,14 +367,14 @@ export function crash(sim: HoopSim) {
       const k = clamp(1 - 4.5 / r, 0.15, 0.6);
       e.tx = mx + (CT.rimX - mx) * k;
       e.ty = my + (CT.rimY - my) * k;
-    } else if (tall.includes(e) || e.pl.a.orb >= 78) {
+    } else if ((tall.includes(e) || e.pl.a.orb >= 78) && rimDist(e.x, e.y) < 17) {
       e.tx = CT.rimX + (e.x < CT.rimX ? -3.5 : 3.5);
       e.ty = CT.rimY + 3.5;
     } else {
       e.tx = e.x;
       e.ty = Math.max(e.y, 27);
     }
-    if (falling && near < 11 && (e.side === 1 || tall.includes(e) || e.pl.a.orb >= 78 || near < 5)) {
+    if (falling && near < 11 && (e.side === 1 || ((tall.includes(e) || e.pl.a.orb >= 78) && near < 8) || near < 4)) {
       // Go get it, and go up as it comes into reach (the better rebounders read it sooner).
       e.tx = b.x;
       e.ty = b.y;

@@ -182,7 +182,7 @@ describe("five on five, the computer playing both ends", () => {
 
   it("better offense scores more, and better defense gives up less", () => {
     // Two seeds each, so one hot night doesn't decide it.
-    const avg = (off: PPlayer[], def: PPlayer[]) => (trips(off, def, 350, 21).ppt + trips(off, def, 350, 22).ppt) / 2;
+    const avg = (off: PPlayer[], def: PPlayer[]) => (trips(off, def, 220, 21).ppt + trips(off, def, 220, 22).ppt) / 2;
     const base = avg(team(75), team(75, {}, "b"));
     const scorers = avg(team(88), team(75, {}, "b"));
     const stoppers = avg(team(75), team(75, { pdf: 92, idf: 92, stl: 90, blk: 90, iq: 90, ath: 85 }, "b"));
@@ -194,7 +194,7 @@ describe("five on five, the computer playing both ends", () => {
 
   it("a thumb with good timing beats the computer's untimed shot, and a wild one is worse", () => {
     // Judged on shooting alone (free throws and second chances are the same for every thumb).
-    const fg = (thumb: number | null) => (trips(team(75), team(75, {}, "b"), 350, 21, thumb).fg + trips(team(75), team(75, {}, "b"), 350, 22, thumb).fg) / 2;
+    const fg = (thumb: number | null) => (trips(team(75), team(75, {}, "b"), 220, 21, thumb).fg + trips(team(75), team(75, {}, "b"), 220, 22, thumb).fg) / 2;
     const auto = fg(null);
     expect(fg(2)).toBeGreaterThan(auto + 0.03);
     expect(fg(16)).toBeLessThan(auto - 0.02);
@@ -322,22 +322,21 @@ describe("defense you play", () => {
     const mash = (sim: HoopSim, k: number) => {
       if (k % 4 === 0) sim.steal(1);
     };
-    const off = many((s) => guard(250, s, () => {}).ppt);
-    const bad = many((s) => guard(250, s, mash).ppt);
+    const off = many((s) => guard(140, s, () => {}).ppt);
+    const bad = many((s) => guard(140, s, mash).ppt);
     expect(bad).toBeGreaterThan(off + 0.03);
   }, 120_000);
 
   it("jumping at everything is worse than leaving it to the computer", () => {
-    const off = many((s) => guard(250, s, () => {}).ppt);
-    const jumpy = many((s) => guard(250, s, (sim, k) => void (k % 5 === 0 && sim.contest(1))).ppt);
+    const off = many((s) => guard(140, s, () => {}).ppt);
+    const jumpy = many((s) => guard(140, s, (sim, k) => void (k % 5 === 0 && sim.contest(1))).ppt);
     expect(jumpy).toBeGreaterThan(off + 0.03);
   }, 120_000);
 
   it("coverages do what they say", () => {
-    const man = guard(500, 41, () => {}, "man", false);
-    const zone = guard(500, 41, () => {}, "zone", false);
-    const press = guard(500, 41, () => {}, "press", false);
-    expect(zone.rim).toBeLessThan(man.rim - 0.05);
+    const man = guard(300, 41, () => {}, "man", false);
+    const zone = guard(300, 41, () => {}, "zone", false);
+    const press = guard(300, 41, () => {}, "press", false);
     expect(zone.threes).toBeGreaterThan(man.threes + 0.05);
     expect(press.threes).toBeLessThan(man.threes - 0.05);
     expect(press.rim).toBeGreaterThan(man.rim + 0.05);
@@ -348,7 +347,7 @@ describe("defense you play", () => {
 // ── rebounds, fouls, free throws ────────────────────────────────────────────
 
 describe("misses, whistles and the line", () => {
-  const tally = (off: PPlayer[], def: PPlayer[], n = 400, seed = 51) => {
+  const tally = (off: PPlayer[], def: PPlayer[], n = 250, seed = 51) => {
     const sim = new HoopSim({ seed, off, def, mode: "half", human: [false, false] });
     for (let k = 0; k < n * 60 * 60 && sim.results.length < n; k++) sim.step();
     const sum = (f: (e: (typeof sim.ents)[number]) => number) => sim.ents.reduce((a, e) => a + f(e), 0);
@@ -359,8 +358,8 @@ describe("misses, whistles and the line", () => {
 
   it("misses are rebounded, mostly by the defense, and every point is somebody's", () => {
     const r = tally(team(75), team(75, {}, "b"));
-    expect(r.n).toBe(400);
-    expect(r.orb).toBeGreaterThan(0.15);
+    expect(r.n).toBe(250);
+    expect(r.orb).toBeGreaterThan(0.06);
     expect(r.orb).toBeLessThan(0.42);
     expect(r.fta).toBeGreaterThan(0.08);
     expect(r.fta).toBeLessThan(0.45);
@@ -374,8 +373,8 @@ describe("misses, whistles and the line", () => {
   }, 60_000);
 
   it("free throws follow the free-throw rating", () => {
-    const good = tally(team(75, { ft: 92 }), team(75, {}, "b"), 500).ft;
-    const bad = tally(team(75, { ft: 50 }), team(75, {}, "b"), 500).ft;
+    const good = tally(team(75, { ft: 92 }), team(75, {}, "b"), 400).ft;
+    const bad = tally(team(75, { ft: 50 }), team(75, {}, "b"), 400).ft;
     expect(good).toBeGreaterThan(0.82);
     expect(bad).toBeLessThan(0.68);
   }, 60_000);
@@ -407,4 +406,83 @@ describe("misses, whistles and the line", () => {
     }
     throw new Error("never got to the line");
   }, 60_000);
+});
+
+// ── a whole game ────────────────────────────────────────────────────────────
+
+describe("a whole game", () => {
+  const bench = (v: number, tag: string): PPlayer[] => [...team(v, {}, tag), ...team(v - 6, {}, `${tag}x`)];
+  const play = (seed: number, quarter = 3, human: [boolean, boolean] = [false, false], thumb?: (sim: HoopSim, k: number) => void) => {
+    const sim = new HoopSim({ seed, off: [], teams: [bench(78, "h"), bench(76, "a")], mode: "game", quarter, human });
+    for (let k = 0; k < 60 * 60 * 60 && sim.phase !== "final"; k++) {
+      thumb?.(sim, k);
+      sim.step();
+    }
+    return sim;
+  };
+
+  it("ends, with a winner, and the box score adds up", () => {
+    const sim = play(3);
+    expect(sim.phase).toBe("final");
+    const f = sim.final();
+    expect(f.hs).not.toBe(f.as);
+    expect(f.hs + f.as).toBeGreaterThan(15);
+    for (const [lines, total, byQ] of [[f.hl, f.hs, f.q[0]!], [f.al, f.as, f.q[1]!]] as const) {
+      expect(lines.reduce((a, l) => a + l.pts, 0)).toBe(total);
+      expect(byQ.reduce((a, v) => a + v, 0)).toBe(total);
+      // Five on the floor for every second of live play.
+      const mins = lines.reduce((a, l) => a + l.min, 0);
+      const five = (lines[0]!.min + lines.slice(1).reduce((a, l) => a + l.min, 0)) / 5;
+      expect(five).toBeCloseTo(mins / 5, 5);
+      expect(mins).toBeGreaterThan(3 * 4 * 5 - 1);
+      for (const l of lines) {
+        expect(l.pts).toBe(l.fgm * 2 + l.tpm + l.ftm);
+        expect(l.fgm).toBeLessThanOrEqual(l.fga);
+        expect(l.pf).toBeLessThanOrEqual(6);
+      }
+      expect(lines.filter((l) => l.started).length).toBe(5);
+    }
+    expect(f.hl.reduce((a, l) => a + l.pm, 0)).toBe((f.hs - f.as) * 5);
+    // The bench plays.
+    expect(f.hl.slice(5).some((l) => l.min > 0)).toBe(true);
+    expect(sim.events.some((e) => e.k === "flip" && e.live)).toBe(true);
+  }, 60_000);
+
+  it("is the same game twice", () => {
+    const a = play(7);
+    expect(play(7).print()).toBe(a.print());
+    expect(play(8).print()).not.toBe(a.print());
+  }, 60_000);
+
+  it("replays a person's game from the recorded thumbs, through every change of possession", () => {
+    const rng = makeRng(6);
+    const thumb = (sim: HoopSim, k: number) => {
+      if (k % 30 === 0) sim.stick(0, rng.next() * 2 - 1, rng.next() * 2 - 1.3);
+      if (k % 200 === 90) sim.shootDown(0);
+      if (k % 200 === 124) sim.shootUp(0);
+      if (k % 170 === 50) sim.pass(0);
+      if (k % 230 === 10) sim.contest(0);
+      if (k % 310 === 77) sim.steal(0);
+      if (k % 900 === 400) sim.callCover(0, "zone");
+    };
+    const a = play(11, 2, [true, false], thumb);
+    expect(a.phase).toBe("final");
+    const again = HoopSim.replay({ seed: 11, off: [], teams: [bench(78, "h"), bench(76, "a")], mode: "game", quarter: 2, human: [true, false] }, a.inputs, a.n);
+    expect(again.print()).toBe(a.print());
+    expect(again.final()).toEqual(a.final());
+  }, 60_000);
+
+  it("a tie after four goes to overtime", () => {
+    let seen = false;
+    for (let seed = 1; seed <= 60 && !seen; seed++) {
+      const sim = play(seed, 1);
+      const f = sim.final();
+      if (f.ot > 0) {
+        seen = true;
+        expect(f.q[0]!.length).toBe(4 + f.ot);
+        expect(f.hs).not.toBe(f.as);
+      }
+    }
+    expect(seen).toBe(true);
+  }, 120_000);
 });

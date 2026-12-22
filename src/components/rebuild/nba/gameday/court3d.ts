@@ -59,7 +59,7 @@ function paints(kit: CourtKit) {
 const FX0 = -10;
 const FX1 = 60;
 const FY0 = -10;
-const FY1 = 76;
+const FY1 = CT.half;
 const PX = 16;
 
 function paintFloor(kit: CourtKit): HTMLCanvasElement {
@@ -103,7 +103,7 @@ function paintFloor(kit: CourtKit): HTMLCanvasElement {
     }
     c.stroke();
   };
-  boards(0, 0, CT.w, FY1, [214, 164, 104]);
+  boards(-0.01, 0, CT.w, FY1, [214, 164, 104]);
 
   // The lane, painted.
   const lane = `rgb(${Math.round(main.r * 255)},${Math.round(main.g * 255)},${Math.round(main.b * 255)})`;
@@ -127,21 +127,11 @@ function paintFloor(kit: CourtKit): HTMLCanvasElement {
   c.fillStyle = lane;
   c.fill();
   c.restore();
-  c.save();
-  c.translate(px(CT.rimX), py(CT.half));
-  c.rotate(Math.PI);
-  c.fillStyle = trimCss;
-  c.font = `900 ${Math.round(4.6 * PX)}px ui-sans-serif, system-ui, sans-serif`;
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  c.fillText(kit.ab, 0, 4);
-  c.restore();
-
   // Lines.
   c.strokeStyle = "#f6f3ea";
   c.lineWidth = Math.max(2, 0.17 * PX);
   c.lineCap = "butt";
-  c.strokeRect(px(0), py(0), CT.w * PX, (CT.len - 0) * PX);
+  c.strokeRect(px(0), py(0), CT.w * PX, (CT.len - 0) * PX + 40);
   c.strokeRect(px(CT.rimX - CT.laneHalf), py(0), CT.laneHalf * 2 * PX, CT.ftY * PX);
   // Free-throw circle (the half inside the lane is dashed).
   c.beginPath();
@@ -484,15 +474,17 @@ class Rig {
   }
 
   /** Pose him for this frame. `clock` is seconds of drawn time; `has` = the ball is in his hands. */
-  update(e: Ent, dt: number, clock: number, has: boolean, guard = false) {
+  update(e: Ent, dt: number, clock: number, has: boolean, guard = false, flip = false) {
     const H = this.H;
     const sp = Math.hypot(e.vx, e.vy);
     this.phase += sp * dt * (0.95 / (H / 6.5));
     const run = clamp(sp / 13, 0, 1);
     const sw = Math.sin(this.phase);
     const cw = Math.cos(this.phase);
-    this.root.position.set(X(e.x), e.z, e.y);
-    this.root.rotation.y = Math.PI / 2 - e.dir;
+    const wx = flip ? -X(e.x) : X(e.x);
+    const wz = flip ? CT.len - e.y : e.y;
+    this.root.position.set(wx, e.z, wz);
+    this.root.rotation.y = Math.PI / 2 - e.dir + (flip ? Math.PI : 0);
 
     // Standing with the ball he sits low; running he leans into it.
     let crouch = has ? 0.2 : 0.08;
@@ -603,7 +595,7 @@ class Rig {
     this.foreL.rotation.x = -aL[2];
     this.foreR.rotation.x = -aR[2];
 
-    this.blob.position.set(X(e.x), 0.025, e.y);
+    this.blob.position.set(wx, 0.025, wz);
     const k = 1 / (1 + e.z * 0.35);
     this.blob.scale.set(H * 0.2 * (1 + e.z * 0.12), H * 0.16 * (1 + e.z * 0.12), 1);
     (this.blob.material as THREE.MeshBasicMaterial).opacity = 0.34;
@@ -634,10 +626,14 @@ export class Court3D {
   private shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false });
   private ball: THREE.Mesh;
   private ballBlob: THREE.Mesh;
-  private net: THREE.Mesh;
+  private nets: THREE.Mesh[] = [];
   private netT = 9;
-  private rimGroup = new THREE.Group();
+  private rims: THREE.Group[] = [];
   private rimT = 9;
+  /** The game keeps the floor in the attacking team's view; the scene doesn't turn, so away-team trips are mirrored. */
+  private flip = false;
+  private end = 0;
+  private swing = 9;
   private ringOut: THREE.Mesh;
   private ringIn: THREE.Mesh;
   private ringMat: THREE.MeshBasicMaterial;
@@ -747,13 +743,6 @@ export class Court3D {
     this.disposables.push(jobMat, jobGeo);
     this.disposables.push(this.ringMat, this.ringInMat, outGeo, inGeo, this.shadowMat, this.markMat, markGeo);
 
-    // Net: a tapered open tube drawn as its wires.
-    const netGeo = new THREE.CylinderGeometry(CT.rimR, CT.rimR * 0.62, 1.45, 14, 4, true);
-    const netMat = new THREE.MeshBasicMaterial({ color: 0xf3f3f3, wireframe: true, transparent: true, opacity: 0.85 });
-    this.net = new THREE.Mesh(netGeo, netMat);
-    this.net.position.set(0, -0.74, 0);
-    this.rimGroup.add(this.net);
-    this.disposables.push(netGeo, netMat);
   }
 
   /** Floor, walls, lights and the hoop. */
@@ -773,11 +762,15 @@ export class Court3D {
     // Floor.
     const floorGeo = keep(new THREE.PlaneGeometry(FX1 - FX0, FY1 - FY0));
     const floorMat = keep(new THREE.MeshStandardMaterial({ map: tex(paintFloor(kit)), roughness: 0.36, metalness: 0, envMapIntensity: 1.5 }));
-    const floor = new THREE.Mesh(floorGeo, floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(X((FX0 + FX1) / 2), 0, (FY0 + FY1) / 2);
-    floor.receiveShadow = true;
-    this.scene.add(floor);
+    // One painted half, laid down twice end to end.
+    for (const far of [false, true]) {
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.rotation.z = far ? Math.PI : 0;
+      floor.position.set(X((FX0 + FX1) / 2), 0, far ? CT.len - (FY0 + FY1) / 2 : (FY0 + FY1) / 2);
+      floor.receiveShadow = true;
+      this.scene.add(floor);
+    }
 
     // Walls of the gym: behind the basket and down both sides.
     const wallH = 34;
@@ -788,15 +781,19 @@ export class Court3D {
       o.position.y = wallH / 2;
       return o;
     };
+    const FZ1 = CT.len - FY0;
     const back = wall(FX1 - FX0, true);
     back.position.set(X((FX0 + FX1) / 2), wallH / 2, FY0);
-    const left = wall(FY1 - FY0, false);
+    const front = wall(FX1 - FX0, true);
+    front.rotation.y = Math.PI;
+    front.position.set(X((FX0 + FX1) / 2), wallH / 2, FZ1);
+    const left = wall(FZ1 - FY0, false);
     left.rotation.y = Math.PI / 2;
-    left.position.set(X(FX0), wallH / 2, (FY0 + FY1) / 2);
-    const right = wall(FY1 - FY0, false);
+    left.position.set(X(FX0), wallH / 2, (FY0 + FZ1) / 2);
+    const right = wall(FZ1 - FY0, false);
     right.rotation.y = -Math.PI / 2;
-    right.position.set(X(FX1), wallH / 2, (FY0 + FY1) / 2);
-    this.scene.add(back, left, right);
+    right.position.set(X(FX1), wallH / 2, (FY0 + FZ1) / 2);
+    this.scene.add(back, front, left, right);
 
     // Banners high on the back wall.
     const bannerGeo = keep(new THREE.PlaneGeometry(3.4, 6));
@@ -813,7 +810,7 @@ export class Court3D {
     const panelMat = keep(new THREE.MeshBasicMaterial({ color: 0xfff6e2 }));
     const trussMat = keep(new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.8 }));
     const trussGeo = keep(new THREE.BoxGeometry(FX1 - FX0, 0.7, 0.7));
-    for (let z = 2; z <= 62; z += 15) {
+    for (let z = 2; z <= 92; z += 15) {
       const truss = new THREE.Mesh(trussGeo, trussMat);
       truss.position.set(0, 33.2, z);
       this.scene.add(truss);
@@ -852,8 +849,10 @@ export class Court3D {
     rack.rotation.y = Math.PI / 2;
     this.scene.add(rack);
 
-    // The hoop.
+    // The hoops, one at each end.
+    for (const far of [false, true]) {
     const hoop = new THREE.Group();
+    const rimGroup = new THREE.Group();
     const pad = keep(new THREE.MeshStandardMaterial({ color: main, roughness: 0.75 }));
     const steel = keep(new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.45, metalness: 0.7 }));
     const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, rx = 0) => {
@@ -884,14 +883,35 @@ export class Court3D {
     const rim = new THREE.Mesh(rimGeo, rimMat);
     rim.rotation.x = Math.PI / 2;
     rim.castShadow = true;
-    this.rimGroup.add(rim);
-    this.rimGroup.position.set(0, CT.rimH, CT.rimY);
-    hoop.add(this.rimGroup);
+    rimGroup.add(rim);
+    rimGroup.position.set(0, CT.rimH, CT.rimY);
+    hoop.add(rimGroup);
+    // Net: a tapered open tube drawn as its wires.
+    const netGeo = keep(new THREE.CylinderGeometry(CT.rimR, CT.rimR * 0.62, 1.45, 14, 4, true));
+    const netMat = keep(new THREE.MeshBasicMaterial({ color: 0xf3f3f3, wireframe: true, transparent: true, opacity: 0.85 }));
+    const net = new THREE.Mesh(netGeo, netMat);
+    net.position.set(0, -0.74, 0);
+    rimGroup.add(net);
+    this.nets.push(net);
+    this.rims.push(rimGroup);
     const neckGeo = keep(new THREE.BoxGeometry(0.42, 0.1, 0.55));
     const neck = new THREE.Mesh(neckGeo, rimMat);
     neck.position.set(0, CT.rimH - 0.03, CT.boardY + 0.28);
     hoop.add(neck);
+    if (far) {
+      hoop.rotation.y = Math.PI;
+      hoop.position.z = CT.len;
+    }
     this.scene.add(hoop);
+    }
+  }
+
+  /** A spot in the game's view, in the scene. */
+  private wx(x: number) {
+    return this.flip ? -X(x) : X(x);
+  }
+  private wz(y: number) {
+    return this.flip ? CT.len - y : y;
   }
 
   resize(w: number, h: number) {
@@ -908,7 +928,7 @@ export class Court3D {
 
   /** Make (or remake) the players when who is on the floor changes. */
   private sync(sim: HoopSim, kits: [CourtKit, CourtKit]) {
-    const key = sim.ents.map((e) => `${e.pl.id}:${e.side}`);
+    const key = sim.ents.map((e) => `${e.pl.id}:${e.team}`);
     if (key.length === this.rigFor.length && key.every((k, i) => k === this.rigFor[i])) return;
     for (const r of this.rigs) {
       this.scene.remove(r.root, r.blob);
@@ -932,7 +952,7 @@ export class Court3D {
       };
     });
     this.rigs = sim.ents.map((e) => {
-      const rig = new Rig(e, this.parts, this.looks[e.side]!, this.shadowMat);
+      const rig = new Rig(e, this.parts, this.looks[e.team]!, this.shadowMat);
       this.scene.add(rig.root, rig.blob);
       return rig;
     });
@@ -951,14 +971,14 @@ export class Court3D {
         const e = sim.ents[ev.e]!;
         this.flashT = 0;
         this.flashColor = GRADE_COLOR[ev.grade] ?? 0xffffff;
-        this.flashAt.set(X(e.x), 0.05, e.y);
+        this.flashAt.set(this.wx(e.x), 0.05, this.wz(e.y));
       }
     }
   }
 
   /** Where a spot in the game lands on the screen: [x, y] in pixels of the canvas box, or null if behind the camera. */
   project(x: number, y: number, z: number): [number, number] | null {
-    this.tmp.set(X(x), z, y).project(this.cam);
+    this.tmp.set(this.wx(x), z, this.wz(y)).project(this.cam);
     if (this.tmp.z > 1) return null;
     return [(this.tmp.x * 0.5 + 0.5) * this.w, (-this.tmp.y * 0.5 + 0.5) * this.h];
   }
@@ -972,13 +992,21 @@ export class Court3D {
     this.sync(sim, kits);
     this.clock += dt;
     const b = sim.ball;
+    const flip = sim.game && sim.offTeam === 1;
+    if (flip !== this.flip) this.swing = 0;
+    this.flip = flip;
+    this.end = flip ? 1 : 0;
+    this.swing += dt;
 
     for (let i = 0; i < sim.ents.length; i++) {
       const e = sim.ents[i]!;
-      this.rigs[i]!.update(e, dt, this.clock, b.state === "held" && b.holder === i, sim.mode === "half" && e.side === 1);
+      this.rigs[i]!.update(e, dt, this.clock, b.state === "held" && b.holder === i, sim.mode === "half" && e.side === 1, flip);
     }
 
     // Ball: in a hand while held (dribbled when he isn't shooting), otherwise where the game says.
+    // Worked out in the game's view (x across from the middle, z away from the basket), then placed in the scene.
+    const vx = (v: THREE.Vector3) => (flip ? -v.x : v.x);
+    const vz = (v: THREE.Vector3) => (flip ? CT.len - v.z : v.z);
     let bx = X(b.x);
     let by = b.z;
     let bz = b.y;
@@ -999,23 +1027,28 @@ export class Court3D {
         bz = e.y + fy * ahead - fx * side;
         by = CT.ballR + (top - CT.ballR) * up;
       } else {
-        bx = rig.hand.x;
+        bx = vx(rig.hand);
         by = rig.hand.y + CT.ballR * 0.7;
-        bz = rig.hand.z;
+        bz = vz(rig.hand);
       }
       this.spin += dt * 6;
     } else if (b.state === "shot" && b.fl && b.fl.t < 5) {
       // Blend out of the hand over the first few steps so the release doesn't pop.
       const rig = this.rigs[b.fl.shooter]!;
       const u = b.fl.t / 5;
-      bx = lerpN(rig.hand.x, bx, u);
+      bx = lerpN(vx(rig.hand), bx, u);
       by = lerpN(rig.hand.y + CT.ballR, by, u);
-      bz = lerpN(rig.hand.z, bz, u);
+      bz = lerpN(vz(rig.hand), bz, u);
       this.spin -= dt * 9;
     } else this.spin -= dt * (b.state === "shot" ? 9 : 3);
-    this.ball.position.set(bx, by, bz);
+    const wbx = flip ? -bx : bx;
+    const wbz = flip ? CT.len - bz : bz;
+    this.ball.position.set(wbx, by, wbz);
     this.ball.rotation.x = this.spin;
-    this.ballBlob.position.set(bx, 0.03, bz);
+    this.ballBlob.position.set(wbx, 0.03, wbz);
+    // The one shadow light travels with the ball so both ends are lit the same.
+    this.sun.position.set(9, 46, wbz + 14);
+    this.sun.target.position.set(0, 0, wbz);
     const bs = CT.ballR * (1 + by * 0.06);
     this.ballBlob.scale.set(bs, bs, 1);
 
@@ -1023,10 +1056,11 @@ export class Court3D {
     this.netT += dt;
     this.rimT += dt;
     const nk = this.netT < 0.5 ? Math.sin(this.netT * 22) * (1 - this.netT / 0.5) : 0;
-    this.net.scale.set(1 + nk * 0.12, 1 + Math.abs(nk) * 0.34, 1 + nk * 0.12);
-    this.net.position.y = -0.74 - Math.abs(nk) * 0.24;
+    const net = this.nets[this.end]!;
+    net.scale.set(1 + nk * 0.12, 1 + Math.abs(nk) * 0.34, 1 + nk * 0.12);
+    net.position.y = -0.74 - Math.abs(nk) * 0.24;
     const rk = this.rimT < 0.4 ? Math.sin(this.rimT * 46) * (1 - this.rimT / 0.4) : 0;
-    this.rimGroup.rotation.x = rk * 0.045;
+    this.rims[this.end]!.rotation.x = rk * 0.045;
 
     // Release cue.
     const me = sim.ents[focus];
@@ -1048,8 +1082,8 @@ export class Court3D {
       const r = Math.max(0.5, target + left * 0.13);
       const inWin = Math.abs(left) <= s.pw;
       this.ringOut.visible = this.ringIn.visible = true;
-      this.ringOut.position.set(X(me.x), 0.045, me.y);
-      this.ringIn.position.set(X(me.x), 0.04, me.y);
+      this.ringOut.position.set(this.wx(me.x), 0.045, this.wz(me.y));
+      this.ringIn.position.set(this.wx(me.x), 0.04, this.wz(me.y));
       this.ringOut.scale.set(r, r, 1);
       this.ringIn.scale.set(target, target, 1);
       this.ringMat.color.setHex(guarding ? (inWin ? GRADE_COLOR.late : GRADE_COLOR.early) : inWin ? GRADE_COLOR.perfect : left < 0 ? GRADE_COLOR.late : 0xffffff);
@@ -1074,24 +1108,25 @@ export class Court3D {
     this.mark.visible = sim.mode === "half" && !!me && !(this.ringOut.visible && cueOn === me);
     // Your job on defense: a faint ring where the computer would stand.
     this.job.visible = guarding && !!me && Math.hypot(me.tx - me.x, me.ty - me.y) > 2.2;
-    if (me && this.job.visible) this.job.position.set(X(me.tx), 0.03, me.ty);
+    if (me && this.job.visible) this.job.position.set(this.wx(me.tx), 0.03, this.wz(me.ty));
     if (me && this.mark.visible) {
-      this.mark.position.set(X(me.x), 0.035, me.y);
+      this.mark.position.set(this.wx(me.x), 0.035, this.wz(me.y));
       this.markMat.opacity = 0.6 + Math.sin(this.clock * 5) * 0.2;
     }
 
     // Camera: behind the play, backing off as he moves out, sliding a little with him. Five on five it stays wider
     // and follows the ball, so all ten are in the picture.
     const five = sim.mode === "half";
-    const f = five ? { x: (b.x + (me?.x ?? b.x)) / 2, y: Math.min(40, (b.y + (me?.y ?? b.y)) / 2) } : (me ?? sim.ents[0]!);
+    const f = five ? { x: (b.x + (me?.x ?? b.x)) / 2, y: Math.min(sim.game ? 80 : 40, (b.y + (me?.y ?? b.y)) / 2) } : (me ?? sim.ents[0]!);
     const wide = this.cam.aspect >= 1.3;
-    const cz = five ? clamp(f.y * 0.55 + (wide ? 55 : 64), wide ? 60 : 70, wide ? 80 : 96) : clamp(f.y + (wide ? 40 : 48), wide ? 52 : 62, wide ? 84 : 96);
+    const cz = five ? clamp(f.y * (f.y > 40 ? 0.9 : 0.55) + (wide ? 55 : 64) - (f.y > 40 ? 14 : 0), wide ? 60 : 70, wide ? 122 : 130) : clamp(f.y + (wide ? 40 : 48), wide ? 52 : 62, wide ? 84 : 96);
     const cy = (wide ? 17 : 21) + (cz - 52) * 0.38;
-    const wantPos = this.tmp.set(X(f.x) * 0.34, cy, cz);
-    const k = this.snap ? 1 : 1 - Math.exp(-dt * 3.2);
+    const wantPos = this.tmp.set((flip ? -1 : 1) * X(f.x) * 0.34, cy, flip ? CT.len - cz : cz);
+    // When the ball changes ends the camera swings round quickly rather than cutting.
+    const k = this.snap ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 5.5 : 3.2));
     this.camPos.lerp(wantPos, k);
-    const lookZ = five ? clamp(f.y * 0.4 + 8, 10, 24) : clamp(f.y * 0.62 + 2, 6, 30);
-    this.camLook.lerp(this.tmp.set(X(f.x) * 0.52, 4.8, lookZ), k);
+    const lookZ = five ? clamp(f.y * (f.y > 40 ? 0.7 : 0.4) + (f.y > 40 ? -4 : 8), 10, 60) : clamp(f.y * 0.62 + 2, 6, 30);
+    this.camLook.lerp(this.tmp.set((flip ? -1 : 1) * X(f.x) * 0.52, 4.8, flip ? CT.len - lookZ : lookZ), k);
     this.snap = false;
     this.cam.position.copy(this.camPos);
     this.cam.lookAt(this.camLook);
