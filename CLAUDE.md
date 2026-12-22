@@ -13,6 +13,7 @@ BB Sports (bbsports.app / ballsff.com) — native-feeling sports app (web + Medi
 - **Ask the Big Baller** (`/baller`): Claude-powered fantasy helper over the app's own data (`baller.ts`, `baller.server.ts`, `baller-tools.server.ts`); daily limits + monthly spend cap.
 - **Player Cards** (`/cards`): Cards 2.x — packs with shown odds, Moments, sets, rotation switch (`cards.ts`, `packs.ts`, `card-gl.ts`).
 - **BB Points v2** (`/points`): earn guide, challenges, 30 levels (`points.ts`); Live Picks are free calls (`live-picks.ts`). Predict "plays" with stakes sit behind the `predict_enabled` switch.
+- **Rebuild** (`/rebuild`, behind the launch switch `rebuild-flag.ts`): Franchise (run a team in four sports, saves on the phone) and **Gameday** (play the games yourself; online and ranked with monthly seasons: `src/lib/gameday/`, `src/components/gameday/`). Where it's open it has the Games spot in the main tabs and the daily games live in `/points?tab=games`.
 - **My Day / My Week**, Rivalries, Discord auto-posts, and the Creator Studio content calendar with X auto-posting.
 
 Owner/site admin: Cory Rines. Only he has admin; creators never get admin powers. Anything posted app-wide by creators needs admin approval.

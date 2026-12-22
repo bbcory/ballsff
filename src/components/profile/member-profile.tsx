@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { ContactMember } from "@/components/account/contact-member";
 import { BadgeShowcase } from "@/components/badges/badge-bits";
 import { CardShowcase } from "@/components/cards/card-showcase";
+import { GamedayBadges } from "@/components/gameday/badges";
 import { ProfileGamesRecord } from "@/components/games/profile-record";
 import { ProfileHonors } from "@/components/honors/profile-honors";
 import { TeamLogo, UserAvatar } from "@/components/league/identity";
@@ -173,6 +174,7 @@ export function MemberProfile({ userId }: { userId: string }) {
             {relationship.friends && !relationship.self ? <span className="inline-flex items-center gap-1 rounded-md bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary"><ShieldCheck className="h-3 w-3" />Friends</span> : null}
             {seen ? <span className="text-[11px] text-muted-foreground">{seen}</span> : null}
           </div>
+          <GamedayBadges userId={userId} className="mt-3" />
           {profile.bio && <p className="mt-3 text-sm leading-relaxed">{profile.bio}</p>}
           {profile.location && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{profile.location}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-2">

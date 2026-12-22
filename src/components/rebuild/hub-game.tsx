@@ -84,7 +84,7 @@ export function GameDesk({
         <div className="mt-3.5">
           <SidesPicker value={prefs.sides} onChange={(v) => setPrefs({ sides: v })} />
           <Cta className="mt-2.5" icon={Play} disabled={!!busy} onClick={() => openCall("jump")} sub={prefs.sides === "offense" ? "Play your offense" : prefs.sides === "defense" ? "Play your defense" : "Play your offense and the key defensive downs"}>
-            Jump In
+            Play it yourself
           </Cta>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <Choice label="Key moments" note="Call 12–18 big snaps" disabled={!!busy} onClick={() => openCall("moments")} />

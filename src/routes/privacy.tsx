@@ -78,9 +78,14 @@ function PrivacyPage() {
           points paid), your Games streak, badges and 1v1 duels. Your display name and scores show
           on Games leaderboards to everyone, your friends or your league, and to the player you
           duel. Daily Grid answers are counted (without your name) to show how rare each answer is.
-          In a head-to-head football match (Rebuild, Jump In online) we keep who played, the teams
-          picked, the final score and ladder points. What you do during a play goes to the other
-          player's phone through our realtime service to run the match and isn't saved.
+          In Gameday (Rebuild's head-to-head football and basketball) we keep who played, the teams
+          picked, the score, whether someone left early, and your rank and results for each monthly
+          season. While a game is on, your phone tells our server every few seconds that you're still
+          there and what the score is; only the latest one is kept. What you do during a play goes to
+          the other player's phone through our realtime service to run the game and isn't saved.
+          Your display name, rank and record show on the ranked standings to signed-in people and to
+          whoever you play, and your rank and season titles show on your profile, following your
+          Fantasy Stats privacy setting.
           Rebuild franchise saves, exhibition games and the practice field stay on your device and
           are not sent to us. A Rebuild league with friends is the exception: the whole league is
           stored on our servers, with who is in it, each person's team, and the moves you make
