@@ -1153,16 +1153,18 @@ export class HoopSim {
       for (const e of this.ents) {
         if (e.team !== t) continue;
         const pf = e.st.pf;
-        const need = pf >= 6 || (!late && (en[e.ri]! < 0.45 || (pf >= 5 && this.q < 4)));
-        // Closing time: the starters come back if they can.
-        const back = late && e.ri >= 5;
+        const need = pf >= 6 || (!late && (en[e.ri]! < 0.35 || (pf >= 5 && this.q < 4)));
+        // A starter who has his legs back (or closing time) sends the bench man back to his seat.
+        const rested = roster.some((_, k) => k < 5 && !on.has(k) && en[k]! > 0.8 && this.box[t][k]!.pf < 5);
+        const back = (late || rested) && e.ri >= 5;
         if (!need && !back) continue;
         let pick = -1;
         let top = -1e9;
         for (let k = 0; k < roster.length; k++) {
           if (on.has(k) || this.box[t][k]!.pf >= 6) continue;
           if (back && k >= 5) continue;
-          if (!back && en[k]! < 0.7 && pf < 6) continue;
+          if (!back && en[k]! < 0.6 && pf < 6) continue;
+          if (back && !late && en[k]! <= 0.8) continue;
           const sc = en[k]! * 30 - Math.abs(roster[k]!.ht - e.pl.ht) * 2 - (k >= 5 ? 0 : -6);
           if (sc > top) {
             top = sc;
