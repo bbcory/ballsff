@@ -26,12 +26,27 @@ export const getMyDay = createServerFn({ method: "GET" })
     ]);
     const favorites = ((prefs?.favorite_teams ?? {}) as Record<string, string[]>);
     const favSports = Object.keys(favorites).filter((s) => isSportKey(s) && !isEventSport(s) && (favorites[s]?.length ?? 0) > 0);
+
+    // Your fantasy players' teams, per sport (Dec 22, 2026: My games). A failed sport just adds nothing.
+    const { myLiveFantasyAthletes } = await import("@/lib/live-fantasy.server");
+    const short = (name: string) => { const parts = name.trim().split(/\s+/); return parts.length > 1 ? `${parts[0]![0]}. ${parts.slice(1).join(" ")}` : name; };
+    const players: Record<string, Record<string, string[]>> = {};
+    await Promise.all((["nfl", "nba", "nhl", "mlb", "ncaaf"] as const).map(async (sport) => {
+      const map = await myLiveFantasyAthletes(context.userId, sport).catch(() => ({}) as Record<string, { name: string; team: string }>);
+      for (const a of Object.values(map)) {
+        if (!a.team) continue;
+        const bySport = (players[sport] ??= {});
+        (bySport[a.team] ??= []).push(short(a.name));
+      }
+    }));
+    const playerSports = Object.keys(players);
+    const gameSports = [...new Set([...favSports, ...playerSports])];
     const followed = (follows ?? []).map((f: { external_game_id: string | null }) => f.external_game_id).filter(Boolean) as string[];
     const alertIds = (alertRows ?? []).map((r: { external_game_id: string }) => r.external_game_id).filter(Boolean);
 
     const [favRows, followRows] = await Promise.all([
-      favSports.length
-        ? db.from("sport_games").select("*").in("sport", favSports).in("game_date", days).then((r: { data: unknown[] | null }) => r.data ?? [])
+      gameSports.length
+        ? db.from("sport_games").select("*").in("sport", gameSports).in("game_date", days).then((r: { data: unknown[] | null }) => r.data ?? [])
         : Promise.resolve([]),
       followed.length || alertIds.length
         ? db.from("sport_games").select("*").in("external_id", [...new Set([...followed, ...alertIds])].slice(0, 200)).in("game_date", days).then((r: { data: unknown[] | null }) => r.data ?? [])
@@ -41,6 +56,7 @@ export const getMyDay = createServerFn({ method: "GET" })
       today,
       favorites,
       followed: new Set([...followed, ...alertIds]),
+      players,
       games: [...(favRows as Record<string, unknown>[]), ...(followRows as Record<string, unknown>[])].map((r) => toGame(r)),
     });
 
@@ -66,7 +82,7 @@ export const getMyDay = createServerFn({ method: "GET" })
       }];
     });
 
-    return { today, games, events, hasFavorites: favSports.length > 0 };
+    return { today, games, events, hasFavorites: favSports.length > 0, hasPlayers: playerSports.length > 0 };
   });
 
 export const myDayQuery = queryOptions({

@@ -138,10 +138,13 @@ export function ScoreBox({
   onTogglePin,
   onToggleHide,
   leagueLabel = "",
+  note,
 }: {
   game: ScoreBoxGame;
   date?: string | undefined;
   leagueLabel?: string;
+  /** A line under the teams, e.g. your fantasy players in this game (My games). */
+  note?: string | undefined;
   favorite?: boolean;
   favoriteCodes?: string[];
   competition?: string;
@@ -289,6 +292,11 @@ export function ScoreBox({
         />
       </div>
 
+      {note ? (
+        <div className="mt-0.5 flex min-w-0 items-center gap-1 border-t border-border/50 pt-1 text-[10px] font-semibold leading-tight text-primary">
+          <Trophy className="h-2.5 w-2.5 shrink-0" /><span className="truncate">{note}</span>
+        </div>
+      ) : null}
       {game.sport === "soccer" && game.status !== "pre" ? (
         <SoccerScorers events={game.events} awayCode={game.away.code} homeCode={game.home.code} className="mt-0.5 border-t border-border/50 pt-1" />
       ) : null}
