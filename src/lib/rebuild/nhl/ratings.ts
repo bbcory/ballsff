@@ -161,18 +161,25 @@ export function goalieOf(p: HPlayer): number {
   return 0.32 * (a.gre ?? 50) + 0.32 * (a.gpo ?? 50) + 0.16 * (a.grb ?? 50) + 0.2 * (a.gco ?? 50);
 }
 
-/** Default tendencies for a player the app made, from his role. */
+/** The shot volume (0–99) a skater of this danger level has in the real league (fit to the starting data). */
+export function shotTend(a: HAttrs): number {
+  const x = (a.sht ?? 70) * 0.6 + (a.ofs ?? 70) * 0.4;
+  return x <= 88.8 ? 48.8 + (x - 77.2) * 2.25 : 74.9 + (x - 88.8) * 1.36;
+}
+
+/** Default tendencies for a player the app made, from his ratings and role. */
 export function tendFor(p: HPos, role: string, a: HAttrs): HTend {
   if (p === "G") return { s: 0, h: 0, b: 0, pn: 30 };
-  const base: HTend = { s: 50, h: 50, b: 50, pn: 50 };
-  if (role === "sniper") base.s = 72;
-  if (role === "playmaker") base.s = 40;
-  if (role === "power") Object.assign(base, { s: 60, h: 74, pn: 60 });
-  if (role === "grinder") Object.assign(base, { s: 42, h: 85, b: 58, pn: 68 });
-  if (role === "checker") Object.assign(base, { s: 40, h: 60, b: 68 });
-  if (role === "mover") Object.assign(base, { s: 62, h: 35, b: 45, pn: 42 });
-  if (role === "shutdown") Object.assign(base, { s: 35, h: 58, b: 76 });
-  if (role === "physical") Object.assign(base, { s: 38, h: 86, b: 68, pn: 72 });
+  const base: HTend = { s: shotTend(a), h: 50, b: 50, pn: 50 };
+  if (role === "sniper") base.s += 6;
+  if (role === "playmaker") base.s -= 6;
+  if (role === "power") Object.assign(base, { s: base.s + 2, h: 74, pn: 60 });
+  if (role === "grinder") Object.assign(base, { s: base.s - 4, h: 85, b: 58, pn: 68 });
+  if (role === "checker") Object.assign(base, { s: base.s - 5, h: 60, b: 68 });
+  if (role === "mover") Object.assign(base, { s: base.s + 5, h: 35, b: 45, pn: 42 });
+  if (role === "shutdown") Object.assign(base, { s: base.s - 7, h: 58, b: 76 });
+  if (role === "physical") Object.assign(base, { s: base.s - 5, h: 86, b: 68, pn: 72 });
+  base.s = clamp(Math.round(base.s), 1, 99);
   base.pn = clamp(Math.round(base.pn + (70 - (a.dis ?? 70)) * 0.8), 5, 99);
   return base;
 }

@@ -38,7 +38,7 @@ export const FIELD_MAX = 320;
 export const TRAIT_SHARE = { 3: 0.013, 2: 0.04, 1: 0.16 } as const;
 
 /** Age his growth stops and his decline starts, by position, before the arc and trait move it. */
-export const PEAK: Record<HPos, [number, number]> = { C: [25, 29], L: [25, 29], R: [25, 29], D: [26, 30], G: [27, 32] };
+export const PEAK: Record<HPos, [number, number]> = { C: [25, 30], L: [25, 30], R: [25, 30], D: [26, 31], G: [27, 33] };
 
 export const traitOf = (p: Pick<HPlayer, "dev">): HTrait => clamp(p.dev ?? 0, 0, 3) as HTrait;
 export const arcOf = (p: Pick<HPlayer, "arc">): HArc => clamp(p.arc ?? 1, 0, 2) as HArc;
@@ -81,7 +81,7 @@ export const CARDS: Record<string, { n: string; note: string; a: [string, string
   tandem: { n: "The Wall", note: "Steals games.", a: ["gre", "gco"] },
   backup: { n: "The Wall", note: "Steals games.", a: ["gre", "gco"] },
 };
-export const cardOf = (p: HPlayer) => CARDS[p.role] ?? (CARDS.twoway as (typeof CARDS)[string]);
+export const cardOf = (p: HPlayer) => CARDS[p.role] ?? (CARDS["twoway"] as (typeof CARDS)[string]);
 
 // ---------------------------------------------------------------- what the user sees
 
@@ -202,7 +202,7 @@ export function prospectTrait(seed: number, p: HPlayer, overall: number) {
   p.dev = t;
   p.arc = rollArc(seed, p);
   // The ceiling moves with what is hidden: a rare trait lifts it, a late arc hides part of it, and some picks simply miss.
-  let pot = p.pot + [-1.5, 1, 4, 8][t] + (p.arc === 2 ? 2 : p.arc === 0 ? -1 : 0) + rng.normal() * 2.5;
+  let pot = p.pot + ([-1.5, 1, 4, 8][t] as number) + (p.arc === 2 ? 2 : p.arc === 0 ? -1 : 0) + rng.normal() * 2.5;
   const gem = overall > 64 && rng.next() < 0.03;
   const bust = overall <= 32 && rng.next() < 0.12;
   if (gem) pot += 7 + rng.next() * 7;
@@ -240,10 +240,10 @@ export function seedTraits(save: { seed: number; players: HPlayer[] }) {
     if (p.age < grow && p.gpn < 164) {
       // Still growing and not yet proven: the ceiling moves with what's hidden.
       const gem = (p.dr?.[2] ?? 300) > 64 && (hashId(`${save.seed}:${p.id}:gem`) % 1000) < 25;
-      const pot = p.pot + [-1.5, 0.5, 3, 6][t] + (p.arc === 2 ? 2 : p.arc === 0 ? -1 : 0) + luck * 1.5 + (gem ? 7 + (hashId(`${save.seed}:${p.id}:gem2`) % 7) : 0);
+      const pot = p.pot + ([-1.5, 0.5, 3, 6][t] as number) + (p.arc === 2 ? 2 : p.arc === 0 ? -1 : 0) + luck * 1.5 + (gem ? 7 + (hashId(`${save.seed}:${p.id}:gem2`) % 7) : 0);
       p.pot = Math.round(clamp(pot, p.ovr, 99));
     }
-    p.dk = knownOf({ ...p, dk: undefined } as HPlayer);
+    p.dk = knownOf({ ...p, dk: undefined } as unknown as HPlayer);
     p.ft = Math.min(FIELD_MAX, p.gpn);
     if (hasCard(p)) p.dk = 100;
   }

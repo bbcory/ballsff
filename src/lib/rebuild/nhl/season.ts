@@ -9,7 +9,9 @@
 import { makeRng, mixSeed } from "../../games/rng";
 import { HockeySim, type BenchPlan, type Box, type GameOpts, type SideIn, type SideMods } from "./engine";
 import { autoLines, canPlay, lineChem, pairChem, repairLines, unitKey, type Lines } from "./lines";
+import type { DraftState } from "./draft";
 import type { WaiverEntry } from "./office";
+import type { OffState } from "./offseason";
 import type { HPack, HTargets } from "./pack";
 import { capFor, PTS_OTL, PTS_WIN, seasonStartDate } from "./rules";
 import { credit, hasStage, seedTraits, type DevEvent } from "./traits";
@@ -130,8 +132,9 @@ export interface HSave {
   chem: Record<string, number>;
   picks: HPick[];
   dead: { t: number; n: string; s: number; amt: number[] }[];
-  /** Cap charged to each team so far this season. */
+  /** Cap charged to each team so far this season, and long-term injured relief it has built up. */
   paid: number[];
+  lt?: number[];
   coaches: HCoach[];
   waivers: WaiverEntry[];
   /** Waiver claims you've put in. */
@@ -150,14 +153,18 @@ export interface HSave {
   names: Record<string, { f: string[]; l: string[] }>;
   clubs: Record<string, string[]>;
   /** Later phases keep their own state here (see their modules). */
-  off?: unknown;
-  draft?: unknown;
+  off?: OffState;
+  draft?: DraftState;
   owner?: unknown;
   assist?: unknown;
-  market?: unknown;
+  /** How hot the player market is (market.ts heatOf). */
+  market?: { heat: number };
   people?: unknown;
   tradeLog?: unknown;
   awards?: unknown;
+  /** The starting league's ratings by rank (progress.ts anchorLeague) and the pack's public draft board. */
+  norm?: Record<string, number[]>;
+  raw?: { rk: number; n: string; p: HPlayer["p"]; club: string; lg: string }[];
   /** Lottery winners by season (a team can't win more than twice in five years). */
   lotto?: [number, number][];
 }
@@ -248,6 +255,7 @@ export function newSave(pack: HPack, opts: NewSaveOpts): HSave {
     targets: pack.targets,
     names: pack.names,
     clubs: pack.clubs,
+    raw: pack.prospects,
   };
   seedTraits(save);
   save.lines = autoLines(activeOf(save, save.team), save.coaches[save.team]);
@@ -366,7 +374,8 @@ export function playoffField(save: Pick<HSave, "schedule" | "teams">, conf: "Eas
 /** Coach's system and grades as small pushes on the engine. */
 function coachMods(c: HCoach | undefined): SideMods {
   if (!c) return {};
-  const m: SideMods = { off: (c.off - 73) / 16, def: (c.def - 73) / 16, pp: (c.st - 73) / 12, pk: (c.st - 73) / 14 };
+  // A coach's grades come from his team's results, which already reflect its players, so they count for half.
+  const m: SideMods = { off: (c.off - 73) / 32, def: (c.def - 73) / 32, pp: (c.st - 73) / 24, pk: (c.st - 73) / 28 };
   if (c.sys === "forecheck") m.pace = 1.035;
   if (c.sys === "structure") {
     m.pace = 0.965;
@@ -495,7 +504,7 @@ function rollInjuries(save: HSave, g: HGame, box: Box): NewsItem[] {
       const u = rng.next();
       const v = rng.next();
       if (!p || p.inj || toi <= 0) continue;
-      const risk = 0.0145 * Math.pow(Math.min(1.6, toi / 960), 0.6) * (p.age >= 33 ? 1.2 : 1) * (p.p === "G" ? 0.6 : 1) * (g.po ? 0.8 : 1);
+      const risk = 0.0135 * Math.pow(Math.min(1.6, toi / 960), 0.6) * (p.age >= 33 ? 1.2 : 1) * (p.p === "G" ? 0.6 : 1) * (g.po ? 0.8 : 1);
       if (u >= risk) continue;
       const d = v < 0.45 ? 2 + Math.floor(rng.next() * 6) : v < 0.75 ? 8 + Math.floor(rng.next() * 14) : v < 0.92 ? 22 + Math.floor(rng.next() * 39) : v < 0.98 ? 61 + Math.floor(rng.next() * 60) : 999;
       const kind = (INJURIES[Math.floor(rng.next() * INJURIES.length)] as [string, number])[0];

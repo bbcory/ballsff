@@ -5,13 +5,20 @@
  * the day's games are played and booked, injuries heal, the cap is charged, and the season
  * rolls into the playoffs and then the offseason when it's time.
  */
+import { makeClass, scoutWeek } from "./draft";
 import { note, pushNews } from "./news";
+import { beginOffseason, fixCap } from "./offseason";
+import type { HPack } from "./pack";
+import { leagueNorm } from "./progress";
+import { aiTrades, type TradeRecord } from "./trade";
 import { aiUpkeep, chargeDay, settleWaivers } from "./office";
-import { afterPlayoffDay, leagueOrder, playDay, healDay, regularSeasonDone, standings, startPlayoffs, type GameReport, type HSave } from "./season";
+import { afterPlayoffDay, leagueOrder, newSave, playDay, healDay, regularSeasonDone, standings, startPlayoffs, type GameReport, type HSave, type NewSaveOpts } from "./season";
 import type { HTeam } from "./types";
 
 export interface DayReport {
   games: GameReport[];
+  /** Trades the computer teams made today. */
+  trades: TradeRecord[];
   /** Your game today, when you had one. */
   mine?: GameReport;
   /** The Cup was won today. */
@@ -21,7 +28,7 @@ export interface DayReport {
 
 /** One day. In the offseason this does nothing (offseason.ts moves that calendar). */
 export function advanceDay(save: HSave, hooks: DayHooks = {}): DayReport {
-  const report: DayReport = { games: [] };
+  const report: DayReport = { games: [], trades: [] };
   if (save.phase === "offseason") return report;
   // Waivers from yesterday, worst record first.
   const order = leagueOrder(standings(save)).map((r) => r.t).reverse();
@@ -33,8 +40,14 @@ export function advanceDay(save: HSave, hooks: DayHooks = {}): DayReport {
   }
   for (let t = 0; t < save.teams.length; t++) {
     if (t === save.team && !hooks.upkeepMine?.(save)) continue;
+    // A computer team that has drifted over the cap moves money before it does anything else.
+    if (t !== save.team && save.phase === "season" && (save.day + t) % 3 === 0) fixCap(save, t);
     const notes = aiUpkeep(save, t);
     if (t === save.team) for (const text of notes) pushNews(save, note(save, "move", text, t));
+  }
+  if (save.phase === "season") {
+    report.trades.push(...aiTrades(save));
+    if (save.day % 7 === 0) scoutWeek(save, save.season, hooks.watch?.(save) ?? []);
   }
   hooks.beforeGames?.(save);
   report.games = playDay(save);
@@ -51,6 +64,7 @@ export function advanceDay(save: HSave, hooks: DayHooks = {}): DayReport {
       report.seasonOver = true;
       save.day++;
       hooks.seasonOver?.(save);
+      beginOffseason(save);
       return report;
     }
   }
@@ -69,4 +83,14 @@ export interface DayHooks {
   afterGames?: (save: HSave, report: DayReport) => void;
   regularSeasonOver?: (save: HSave) => void;
   seasonOver?: (save: HSave) => void;
+  /** Draft prospects your scouts are watching closely. */
+  watch?: (save: HSave) => string[];
+}
+
+/** A new franchise: the save, this year's draft class and the league's rating baseline. */
+export function createFranchise(pack: HPack, opts: NewSaveOpts): HSave {
+  const save = newSave(pack, opts);
+  save.norm = leagueNorm(save.players);
+  makeClass(save, save.season, pack.prospects);
+  return save;
 }

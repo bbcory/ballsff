@@ -26,6 +26,10 @@ export const TUNE = {
   kSht: 0.11,
   /** Extra for the few true finishers (per point of shooting above 87). */
   elite: 0.006,
+  /** How sharply assists go to the best passers on the ice. */
+  aPow: 3.4,
+  /** How far a line's offense is pulled toward its best player (stars drive their line). */
+  lift: 0.45,
   kPas: 0.24,
   kGoalie: 0.19,
   /** A second chance right after a save. */
@@ -223,7 +227,7 @@ function unit(ids: string[], by: (id: string) => HPlayer | undefined, mod = 0): 
   }
   off /= n;
   // A star lifts a unit by more than his share of the average.
-  off += (best - off) * 0.45;
+  off += (best - off) * TUNE.lift;
   const center = ps.find((p) => p.p === "C") ?? ps[1] ?? ps[0];
   return { ids: ps.map((p) => p.id), ps, off, def: def / n, pas: pas / n, fo: center?.a.fo ?? 50, shotW, pen: pen / n, mod };
 }
@@ -355,7 +359,7 @@ export class HockeySim {
     for (const u of units)
       for (const p of u.ps) {
         if (!p.id || skip.includes(p.id)) continue;
-        const w = Math.pow(Math.max(6, (p.a.pas ?? 55) - 45), 2.6) * (p.p === "D" ? 0.8 : 1);
+        const w = Math.pow(Math.max(6, (p.a.pas ?? 55) - 45), TUNE.aPow) * (p.p === "D" ? 0.8 : 1);
         list.push(p);
         ws.push(w);
         total += w;

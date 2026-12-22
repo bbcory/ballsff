@@ -36,8 +36,8 @@ export function clauseOf(p: HPlayer, season: number): Clause {
   if (!k?.cl) return "";
   return k.cl[yearIx(k, season)] ?? "";
 }
-/** Signed players count toward the 50, except a junior-age player sent back whose deal can still slide. */
-export const countsAsContract = (p: HPlayer) => !!p.k && !(p.st === "out" && p.k.slide);
+/** Signed players count toward the 50, except a junior-age player sent back whose deal can still slide. A qualified restricted free agent holds his spot. */
+export const countsAsContract = (p: HPlayer) => (!!p.k && !(p.st === "out" && p.k.slide)) || (p.qo != null && !p.k && p.t >= 0);
 
 /** League-average salary (long-term injured relief is limited to it): about 4.34% of the cap. */
 export const averageSalary = (season: number) => Math.round(capFor(season) * 0.0434);
@@ -101,7 +101,8 @@ export function capSheet(save: HSave, t: number): CapSheet {
   const left = daysLeft(save);
   const paid = inSeason ? (save.paid[t] ?? 0) : 0;
   const projected = inSeason ? Math.round(paid + (total * left) / SEASON_DAYS) : total;
-  const limit = (inSeason ? cap : Math.round(cap * 1.1)) + b.relief;
+  // In season the room from long-term injuries is what has built up so far plus what today's list adds from here.
+  const limit = inSeason ? cap + Math.round((save.lt?.[t] ?? 0) + (b.relief * left) / SEASON_DAYS) : Math.round(cap * 1.1) + b.relief;
   const space = limit - projected;
   return { cap, floor: floorFor(save.season), roster: b.roster, buried: b.buried, dead: b.dead, relief: b.relief, total, paid, projected, space, canAdd: inSeason ? Math.round((space * SEASON_DAYS) / left) : space, nhl: b.nhl, contracts: b.contracts, inSeason };
 }
@@ -111,6 +112,8 @@ export function chargeDay(save: HSave) {
   for (let t = 0; t < save.teams.length; t++) {
     const b = dailyBooks(save, t);
     save.paid[t] = (save.paid[t] ?? 0) + (b.roster + b.buried + b.dead) / SEASON_DAYS;
+    const lt = (save.lt ??= save.teams.map(() => 0));
+    lt[t] = (lt[t] ?? 0) + b.relief / SEASON_DAYS;
   }
 }
 
@@ -343,7 +346,12 @@ export function aiUpkeep(save: HSave, t: number): string[] {
       let guard = 0;
       while (healthy(g).length < goal && guard++ < 6) {
         if (nhlCount() >= ROSTER_MAX && pass === 1) break;
-        let up = mine.filter((p) => p.st === "ahl" && !p.inj && p.k && groupFilter(g)(p) && !save.waivers.some((w) => w.id === p.id)).sort((a, b) => b.ovr - a.ovr)[0];
+        // The best man who fits under the cap comes up; if nobody fits, the cheapest does.
+        const sheet = capSheet(save, t);
+        const room = sheet.inSeason ? sheet.canAdd : sheet.cap + sheet.relief - sheet.total;
+        const added = (p: HPlayer) => Math.min(capHit(p, season), buriedRelief(season));
+        const pool = mine.filter((p) => p.st === "ahl" && !p.inj && p.k && groupFilter(g)(p) && !save.waivers.some((w) => w.id === p.id));
+        let up = pool.filter((p) => added(p) <= room).sort((a, b) => b.ovr - a.ovr)[0] ?? pool.sort((a, b) => added(a) - added(b) || b.ovr - a.ovr)[0];
         if (!up) {
           if (pass === 1) break;
           up = makeFiller(save, t, g === "G" ? "G" : g === "D" ? "D" : (["C", "L", "R"] as HPos[])[healthy("F").length % 3] as HPos);

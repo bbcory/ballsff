@@ -223,6 +223,10 @@ export interface HPlayer {
   at?: number;
   /** Season he retired. */
   rs?: number;
+  /** Restricted free agent whose team kept his rights: the qualifying offer, $K. */
+  qo?: number;
+  /** His deal just ran out and he hasn't re-signed: [last salary $K, "U" unrestricted or "R" restricted]. */
+  xp?: [number, "U" | "R"];
 }
 
 export interface HTeam {
