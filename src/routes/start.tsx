@@ -4,12 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { liveCountsQuery } from "@/lib/sports-scores-queries";
 import { useDesignMode } from "@/components/design-mode";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BarChart3, ChevronDown, FlaskConical, Gamepad2, HeartPulse, Layers, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
+import { BarChart3, ChevronDown, FlaskConical, Gamepad2, Hammer, HeartPulse, Layers, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
 import { packBadgeQuery } from "@/lib/packs-queries";
 
 import { APP_NAME } from "@/lib/app-config";
 import { clearEntryDefault, getEntryDefault, setEntryDefault, type EntryDestination } from "@/lib/entry-preference";
 import { useAuth } from "@/lib/auth";
+import { useRebuildAccess } from "@/lib/rebuild-flag";
 import { Button } from "@/components/ui/button";
 import { BrandSplash } from "@/components/brand-splash";
 import { PublicWelcome } from "@/components/public-welcome";
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/start")({
   component: StartPage,
 });
 
-type SectionKey = "cards" | "lab" | "status" | "stubs" | "games";
+type SectionKey = "cards" | "lab" | "status" | "stubs" | "games" | "rebuild";
 
 const SECTION_TAGS: Array<{ key: SectionKey; label: string; icon: typeof Trophy; go: object; tone: string; panel: string; dot: string; blurb: string; points?: string[] }> = [
   {
@@ -63,6 +64,14 @@ const SECTION_TAGS: Array<{ key: SectionKey; label: string; icon: typeof Trophy;
   },
 ];
 
+/** Takes the Games tag's place for whoever can open it (everyone after launch); the daily games are in Levels then. */
+const REBUILD_TAG: (typeof SECTION_TAGS)[number] = {
+  key: "rebuild", label: "Rebuild", icon: Hammer, go: { to: "/rebuild" },
+  tone: "border-primary/50 bg-primary/10 text-primary", panel: "border-primary/30", dot: "bg-primary",
+  blurb: "Take over a real team in football, basketball, baseball or hockey and run it season after season. Or play the games yourself in Gameday.",
+  points: ["Franchise: trades, contracts, the draft and the owner to answer to", "Gameday: play the computer or a real person, casual or ranked, in football and basketball", "The daily games moved to Levels: tap your BB Points at the top"],
+};
+
 function StartPage() {
   const { ready, user, profile } = useAuth();
   // Accounts made in the last day get a welcome, not a "welcome back".
@@ -72,6 +81,8 @@ function StartPage() {
   const [info, setInfo] = useState<SectionKey | null>(null);
   const badge = useQuery({ ...packBadgeQuery(), enabled: Boolean(user) });
   const packReady = Boolean(badge.data?.ready);
+
+  const tags = useRebuildAccess().allowed ? SECTION_TAGS.map((x) => (x.key === "games" ? REBUILD_TAG : x)) : SECTION_TAGS;
 
   const [timedOut, setTimedOut] = useState(false);
 
@@ -155,8 +166,8 @@ function StartPage() {
         <div className="relative mt-4">
         {info && <button type="button" aria-label="Close" onClick={() => setInfo(null)} className="fixed inset-0 z-10 cursor-default" />}
         <div className="relative z-20 grid grid-cols-2 gap-2 desk:grid-cols-5">
-          {SECTION_TAGS.map((t) => (
-            <div key={t.key} className={`flex items-stretch overflow-hidden rounded-lg border transition-transform active:scale-95 ${t.key === "games" ? "col-span-2 desk:col-span-1" : ""} ${t.tone}`}>
+          {tags.map((t) => (
+            <div key={t.key} className={`flex items-stretch overflow-hidden rounded-lg border transition-transform active:scale-95 ${t.key === "games" || t.key === "rebuild" ? "col-span-2 desk:col-span-1" : ""} ${t.tone}`}>
               <button type="button" onClick={() => void navigate(t.go as never)} className="flex min-w-0 flex-1 items-center justify-center gap-1.5 py-2">
                 <t.icon className="h-3.5 w-3.5 shrink-0" />
                 <span className="text-[11px] font-bold uppercase tracking-[0.18em]">{t.label}</span>
@@ -169,7 +180,7 @@ function StartPage() {
           ))}
         </div>
         {info && (() => {
-          const t = SECTION_TAGS.find((x) => x.key === info)!;
+          const t = tags.find((x) => x.key === info)!;
           return (
             <div className={`absolute inset-x-0 bottom-full z-20 mb-2 max-h-[45dvh] overflow-y-auto rounded-lg border bg-surface-2 px-3 py-2.5 text-[12px] leading-snug text-muted-foreground shadow-2xl ${t.panel}`}>
               <p>{t.blurb}</p>

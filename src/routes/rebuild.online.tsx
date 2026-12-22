@@ -1,39 +1,29 @@
+import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
-import { RebuildBar } from "@/components/rebuild/app/bar";
-import { JumpOnline } from "@/components/rebuild/gameday/online";
-import { NbaOnline } from "@/components/rebuild/nba/gameday/online";
+import { GamedayApp, type GamedayTab } from "@/components/gameday/app";
 import { APP_NAME } from "@/lib/app-config";
+import { useRebuildAccess } from "@/lib/rebuild-flag";
 
 /**
- * Jump In online (Rebuild, admin testing). This screen does not use
- * RebuildShell's admin wall on purpose: a friend the admin invites has to be
- * able to open it and join with the code. Everything an invited player can
- * do is decided on the server (lib/jump-online.functions.ts): join that one
- * room, nothing else.
+ * Where a friend's Gameday invite lands. No access wall on purpose: while Rebuild is hidden, someone
+ * invited still has to be able to open this and join with the code. What they can do is decided on the
+ * server (lib/gameday/gameday.functions.ts): join that one game, nothing else.
  */
 export const Route = createFileRoute("/rebuild/online")({
-  validateSearch: (s: Record<string, unknown>): { code?: string; do?: "quick" | "invite"; sport?: "nba" } => {
+  validateSearch: (s: Record<string, unknown>): { code?: string; sport?: "nba" } => {
     const code = typeof s["code"] === "string" ? s["code"].toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) : "";
-    const act = s["do"] === "quick" || s["do"] === "invite" ? s["do"] : undefined;
-    // Basketball's online games (Rebuild NBA Gameday) share this address: ?sport=nba.
-    return { ...(code ? { code } : {}), ...(act ? { do: act } : {}), ...(s["sport"] === "nba" ? { sport: "nba" as const } : {}) };
+    return { ...(code ? { code } : {}), ...(s["sport"] === "nba" ? { sport: "nba" as const } : {}) };
   },
-  head: () => ({ meta: [{ title: `Jump In online | ${APP_NAME}` }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: `Gameday | ${APP_NAME}` }, { name: "robots", content: "noindex" }] }),
   component: OnlinePage,
 });
 
 function OnlinePage() {
-  const { code, do: act, sport } = Route.useSearch();
+  const { code, sport } = Route.useSearch();
+  const { allowed } = useRebuildAccess();
   const navigate = useNavigate();
-  return (
-    <div className="rebuild flex min-h-[100dvh] flex-col">
-      <div className="sticky top-0 z-40">
-        <RebuildBar title={sport === "nba" ? "Basketball online" : "Jump In online"} subtitle="Head to head" onBack={() => void navigate({ to: "/rebuild", search: { at: "jump", sport: sport ?? "nfl" } })} />
-      </div>
-      <main className="mx-auto box-border w-full max-w-xl flex-1 px-3 pb-[calc(2rem+var(--safe-bottom,0px))] pt-3">
-        {sport === "nba" ? <NbaOnline code={code} /> : <JumpOnline code={code} auto={act} onAutoDone={() => void navigate({ to: "/rebuild/online", search: code ? { code } : {}, replace: true })} />}
-      </main>
-    </div>
-  );
+  const [k, setK] = useState<string | undefined>(sport);
+  const go = (g: GamedayTab) => void navigate({ to: "/rebuild", search: { at: "gameday", ...(g === "play" ? {} : { g }) } });
+  return <GamedayApp tab="friends" sport={k} code={code} guest={!allowed} onTab={(g) => (g === "friends" ? undefined : go(g))} onSport={setK} />;
 }

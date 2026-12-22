@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import { Coins, Flame } from "lucide-react";
 
+import { gamesDotQuery } from "@/lib/games/dot";
+import { useRebuildAccess } from "@/lib/rebuild-flag";
 import { claimDaily, myPoints } from "@/lib/points.functions";
 import { levelTier, type PointsEvent } from "@/lib/points";
 import { celebrate } from "@/components/celebration";
@@ -114,6 +116,9 @@ export function PointsPill({ className = "", compact = false }: { className?: st
   const { data } = useQuery(myPointsQuery());
   useDailyPoints(Boolean(data));
   const streak = data?.streak ?? 0;
+  // The daily games live behind this chip once Rebuild has their tab: the "today's games are waiting" dot moves here too.
+  const moved = useRebuildAccess().allowed;
+  const games = useQuery({ ...gamesDotQuery(), enabled: Boolean(data) && moved });
   return (
     <Link
       to="/points"
@@ -125,7 +130,7 @@ export function PointsPill({ className = "", compact = false }: { className?: st
       {streak > 1 && (
         <span className={`flex items-center text-[10px] text-foreground/80 ${compact ? "max-sm:hidden" : ""}`}><Flame className="h-3 w-3 text-warning" />{streak}</span>
       )}
-      {data && data.checkedIn === false && <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-background bg-primary" />}
+      {data && (data.checkedIn === false || (moved && games.data)) && <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-background bg-primary" />}
     </Link>
   );
 }
