@@ -10,8 +10,9 @@ import { NGameSim } from "./engine";
 import { genPlayer, namePools, prospectOvr, prospectPot, prospectTrait } from "./gen";
 import { confOrder, standings } from "./league";
 import { buildSide } from "./rotation";
-import { byId, pushNews, rosterOf, type NbaSave } from "./save";
-import { BX, clamp, zeroStat, type NPick, type NPlayer, type NPos, type NStat } from "./types";
+import { fitOverall, overallOf } from "./ratings";
+import { byId, pushNews, rosterOf, type FutureMan, type NbaSave } from "./save";
+import { BX, clamp, NATTRS, zeroStat, type NPick, type NPlayer, type NPos, type NStat } from "./types";
 
 export const SCOUT_COST = 3;
 export const SCOUT_WEEKLY = 3;
@@ -57,6 +58,23 @@ function addLine(into: NStat, g: Partial<NStat>) {
   for (const k of Object.keys(g) as (keyof NStat)[]) into[k] += g[k] ?? 0;
 }
 
+/** A real player on draft night in a past era: raw now, with the career he had as his likely ceiling (history can bend a little either way). */
+function realProspect(save: NbaSave, f: FutureMan, year: number, rank: number, rng: Rng): NPlayer {
+  const [id, n, pos, p2, j, by, ht, wt, , pick, peak, skills, td] = f;
+  const age = clamp(year - by, 18, 24);
+  const now = clamp(Math.round(prospectOvr(pick || 58) * 0.6 + (peak - 14) * 0.4 + rng.normal() * 1.6 + (age - 19) * 0.6), 48, 82);
+  const pot = clamp(Math.round(peak + 1 + rng.normal() * 2.6), now, 99);
+  const a = {} as NPlayer["a"];
+  NATTRS.forEach((k, i) => (a[k] = skills[i] ?? 60));
+  a.iq = clamp(a.iq - 10, 25, 99);
+  a.ath = clamp(a.ath + 3, 25, 99);
+  const fit = fitOverall(a, pos, now);
+  const p: NPlayer = { id, n, p: pos, t: -2, j, bd: by * 10_000 + 701, age, ht, wt, exp: 0, col: "", ovr: overallOf(fit, pos), pot, a: fit, td: { us: clamp(td[0] - 8, 15, 95), t3: td[1], rim: td[2], fd: td[3] }, s: zeroStat(), cs: zeroStat(), dev: (peak >= 93 ? 3 : peak >= 87 ? 2 : peak >= 80 ? 1 : 0) as NPlayer["dev"], bird: 0, mo: 65 };
+  if (p2) p.p2 = p2;
+  p.pr = { rk: rank, cl: age <= 19 ? "Fr." : age === 20 ? "So." : age === 21 ? "Jr." : "Sr.", kn: clamp(Math.round(24 - rank * 0.12 + rng.next() * 9), 6, 36), line: zeroStat(), y: year };
+  return p;
+}
+
 /** Make a draft class for a year: about 72 prospects, ranked by a public board that is close to the truth but not the truth. */
 export function genClass(save: NbaSave, year: number) {
   const rng = makeRng(mixSeed(save.seed, `class:${year}`));
@@ -64,7 +82,11 @@ export function genClass(save: NbaSave, year: number) {
   const strength = rng.normal() * 1.3;
   const POS: NPos[] = ["PG", "SG", "SF", "PF", "C"];
   const made: NPlayer[] = [];
-  for (let i = 0; i < 74; i++) {
+  // Past eras: the real class comes first, and made-up players fill in behind it.
+  const real = (save.future ?? []).filter((f) => f[8] === year).sort((a, b) => (a[9] || 99) - (b[9] || 99));
+  if (real.length) save.future = save.future!.filter((f) => f[8] !== year);
+  real.slice(0, 70).forEach((f, i) => made.push(realProspect(save, f, year, i + 1, rng)));
+  for (let i = made.length; i < 74; i++) {
     const trueRank = i + 1;
     const dev = prospectTrait(trueRank, rng);
     const age = rng.next() < 0.5 ? 19 : rng.next() < 0.55 ? 20 : rng.next() < 0.6 ? 21 : 22;
@@ -86,7 +108,7 @@ export function genClass(save: NbaSave, year: number) {
     made.push(p);
   }
   // The public board: true quality seen through a fog.
-  const fog = made.map((p) => ({ p, v: p.ovr * 0.5 + p.pot * 0.5 + rng.normal() * 2.4 - (p.pr!.flag === "gem" ? 3.5 : 0) + (p.pr!.flag === "red" ? 3 : 0) }));
+  const fog = made.map((p) => ({ p, v: p.ovr * 0.5 + p.pot * 0.5 + rng.normal() * (p.gen ? 2.4 : 4.2) - (p.pr!.flag === "gem" ? 3.5 : 0) + (p.pr!.flag === "red" ? 3 : 0) }));
   fog.sort((a, b) => b.v - a.v);
   fog.forEach((f, i) => (f.p.pr!.rk = i + 1));
   save.players.push(...made);

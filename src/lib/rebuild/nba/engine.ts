@@ -144,6 +144,8 @@ export interface SideInput {
   /** Game plan: run more through this player (index into pl), and double-team that one (index into the other side's pl). */
   feed?: number;
   dbl?: number;
+  /** Past eras: how much longer a trip took back then (1 = today; read from the home side). */
+  slow?: number;
 }
 
 /** One line of the play list. */
@@ -300,9 +302,11 @@ export class NGameSim {
   private brk = false;
   private afterMake = false;
   private tipped: 0 | 1 = 0;
+  private slow = 1;
 
   constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean } = {}) {
     this.rng = makeRng(seed);
+    this.slow = home.slow ?? 1;
     this.log = opts.log ? [] : null;
     const mk = (inp: SideInput, isHome: boolean): Side => {
       const ep = inp.pl.map((p) => prep(p, this.rng));
@@ -731,7 +735,7 @@ export class NGameSim {
     const lastPer = this.per >= 3;
     const lead = o.score - d.score;
     let late = 0;
-    let t = (TUNE.possLo + rng.next() * (TUNE.possHi - TUNE.possLo)) * (1 - (o.pace + d.pace * 0.35) * 0.022);
+    let t = (TUNE.possLo + rng.next() * (TUNE.possHi - TUNE.possLo)) * (1 - (o.pace + d.pace * 0.35) * 0.022) * this.slow;
     this.brk = this.fast;
     if (this.fast) t *= TUNE.breakMul;
     this.fast = false;

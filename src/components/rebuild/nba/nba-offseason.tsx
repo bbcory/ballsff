@@ -10,6 +10,7 @@ import { celebrate, Empty, Flag, Ghost, Plate } from "../ui";
 import { TermsSheet } from "./nba-agents";
 import { FINISH } from "./nba-league";
 import { BoardList, NeedBars } from "./nba-scout";
+import { ExpansionDesk, VoteCard } from "./nba-office-league";
 import { NbBadge, NbCta, NbFace, NbLink, NbRow, NbSection } from "./nba-ui";
 import type { HomeProps } from "./nba-home";
 import { levels, ROSTER_MAX, seasonText, TWO_WAY_SLOTS, ZONE_NAME, zoneOf } from "@/lib/rebuild/nba/cba";
@@ -20,6 +21,7 @@ import { answerSheet, faDay, optionCalls, talkState, type OptionCall } from "@/l
 import { payroll, waive, waiveCost } from "@/lib/rebuild/nba/office";
 import { advanceOffseason, blocker, FA_DAYS, OFF_STEPS, optKey, STEP_NAME, STEP_NOTE } from "@/lib/rebuild/nba/offseason";
 import { byId, lastYear, rosterOf, type NbaSave } from "@/lib/rebuild/nba/save";
+import { expansionDue } from "@/lib/rebuild/nba/votes";
 import { assetLabel, dealText, executeDeal, moveUpOffers } from "@/lib/rebuild/nba/trade";
 import { money, type NPlayer } from "@/lib/rebuild/nba/types";
 import { askOf } from "@/lib/rebuild/nba/value";
@@ -52,10 +54,11 @@ export function OffseasonDesk(props: HomeProps) {
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{STEP_NOTE[off.step]}</p>
 
       <div className="mt-5">
+        {off.step === "recap" && <VoteCard save={save} update={props.update} />}
         {off.step === "recap" && <Recap {...props} />}
         {off.step === "lottery" && <LotteryNight {...props} />}
         {off.step === "draft" && <DraftRoom {...props} />}
-        {off.step === "options" && <Options {...props} />}
+        {off.step === "options" && (expansionDue(save) ? <ExpansionDesk {...props} /> : <Options {...props} />)}
         {off.step === "fa" && <FreeAgency {...props} />}
         {off.step === "summer" && <Summer {...props} />}
         {off.step === "camp" && <Camp {...props} />}
@@ -76,7 +79,7 @@ function Recap({ save, update, openPlayer, goTab }: HomeProps) {
   const h = save.hist[save.hist.length - 1];
   const aw = save.aw;
   if (!h) return null;
-  const mine = h.rec[save.team]!;
+  const mine = h.rec[save.team] ?? [0, 0, 0];
   const champ = save.teams[h.champ]!;
   const best = rosterOf(save, save.team)
     .filter((p) => p.s.gp >= 20)

@@ -4,7 +4,7 @@
  */
 import type { RotationPlan } from "./rotation";
 import type { CoachAct } from "./engine";
-import type { NBox, NCoach, NGame, NNews, NPick, NPlayer, NStat, NTeam } from "./types";
+import type { NBox, NCoach, NGame, NNews, NPick, NPlayer, NPos, NStat, NTeam } from "./types";
 
 export const NBA_SAVE_VERSION = 1;
 /** Basketball saves live beside football's in the same device store, in their own slot range. */
@@ -138,6 +138,9 @@ export interface TradeOffer {
   until: number;
 }
 
+/** A real player who hasn't been drafted yet in a past-era save: [id, name, position, second position, number, birth year, height, weight, draft year, overall pick (0 = undrafted), best overall, skills in NATTRS order, tendencies us/t3/rim/fd]. */
+export type FutureMan = [string, string, NPos, NPos | 0, string, number, number, number, number, number, number, number[], [number, number, number, number]];
+
 export interface AllStar {
   /** Twelve a side, starters first (player ids), East then West. */
   teams: string[][];
@@ -259,11 +262,18 @@ export interface NbaSave {
   /** Scouting points the user has to spend, and how many he earns a week. */
   scout: number;
   /** League-level changes made in the save: expansion, votes, rule changes (see expansion.ts / votes.ts). */
-  lg: { exp?: { y: number; teams: number[]; step: number }; votes: { s: number; k: string; yes: boolean; t: string }[]; lottery: "321" | "flat" | "classic"; playIn: boolean; cupOn: boolean; pending?: { k: string; t: string; x: string } };
+  lg: {
+    /** Expansion: the summer the new teams stock their rosters, the clubs, and how far along it is (1 approved, 2 drafting, 3 done). */
+    exp?: { y: number; teams: number[]; step: 1 | 2 | 3; prot: string[]; run?: number; names: [string, string]; taken: [number, string][]; pool: string[] };
+    votes: { s: number; k: string; yes: boolean; t: string }[]; lottery: "321" | "flat" | "classic"; playIn: boolean; cupOn: boolean; pending?: { k: string; t: string; x: string; pro: string; con: string }; last?: { t: string; yes: number; no: number; pass: boolean; mine?: boolean } };
   /** Single-game and season records set in this save: key → [value, player name, team, season]. */
   rec: Record<string, [number, string, number, number]>;
   /** Era the save started in when it isn't today's league (label for screens). */
   era?: string;
+  /** How the game was played then: a shift in shooting and how much longer a possession took. */
+  eraK?: { off: number; slow: number };
+  /** Past eras: real players still to be drafted, by draft year, with where their careers topped out. */
+  future?: FutureMan[];
   /** One-player story mode state (see story.ts). */
   story?: { id: string; asks: string[]; goal?: string };
   /** Friends league this save belongs to (see friends). */

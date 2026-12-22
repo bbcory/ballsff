@@ -16,6 +16,7 @@ import { aiCapFix } from "./trade";
 import { offseasonPeople, seasonStartPeople } from "./people";
 import { pushNews, rosterOf, type NbaSave, type OffState } from "./save";
 import { seasonSetup } from "./extras";
+import { castVote, expansionDue, finishExpansion } from "./votes";
 import { addStat, clamp, zeroStat, type NPlayer, type NYear } from "./types";
 
 export const OFF_STEPS: OffState["step"][] = ["recap", "lottery", "draft", "options", "fa", "summer", "camp"];
@@ -40,6 +41,7 @@ export function blocker(save: NbaSave): string | null {
   if (!off) return null;
   if (off.step === "recap" && save.job.fired) return "You need a new job first. Pick one of the teams that called.";
   if (off.step === "draft" && !draftDone(save)) return "The draft isn't finished.";
+  if (off.step === "options" && expansionDue(save)) return "The expansion draft comes first.";
   if (off.step === "fa" && off.sheets?.length) return "Answer the offer sheet for your restricted free agent first.";
   if (off.step === "camp") {
     const std = rosterOf(save, save.team).filter((p) => p.r !== "tw").length;
@@ -210,6 +212,7 @@ export function advanceOffseason(save: NbaSave, opts: { auto?: boolean } = {}): 
   switch (off.step) {
     case "recap": {
       retirements(save);
+      if (save.lg.pending) castVote(save, null);
       offseasonPeople(save);
       for (const p of prospects(save)) p.pr!.kn = clamp(p.pr!.kn + 12, 0, 100);
       const pool = lotteryPool(save);
@@ -238,6 +241,7 @@ export function advanceOffseason(save: NbaSave, opts: { auto?: boolean } = {}): 
       return null;
     }
     case "options": {
+      if (expansionDue(save)) finishExpansion(save);
       // Anything the user didn't decide goes the way the front office leans.
       for (const call of optionCalls(save, save.team)) {
         if (call.kind === "player") continue;

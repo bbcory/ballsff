@@ -467,7 +467,9 @@ export function sideFor(save: NbaSave, t: number, g: NGame): SideInput {
   });
   const lift = coachLift(save, t);
   const usePlan = t === save.team && !save.assist.rotation ? fo.plan : null;
-  return buildSide(t, avail, (p) => idx.get(p) ?? -1, usePlan, { pace: fo.pace, three: fo.three, offB: lift.off, defB: lift.def, b2b: fo.last === g.d - 1 });
+  const side = buildSide(t, avail, (p) => idx.get(p) ?? -1, usePlan, { pace: fo.pace, three: fo.three, offB: lift.off + (save.eraK?.off ?? 0), defB: lift.def, b2b: fo.last === g.d - 1 });
+  if (save.eraK) side.slow = save.eraK.slow;
+  return side;
 }
 
 /** Points a game by player id in the current playoff series, for one team. */
