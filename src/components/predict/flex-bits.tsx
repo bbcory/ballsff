@@ -26,6 +26,9 @@ const TITLE_LABELS: Record<string, string> = {
   // Player Card tier rewards (never sold): a Diamond or Eclipse Player Card.
   title_card_diamond: "Diamond Collector",
   title_card_eclipse: "Eclipse Collector",
+  // Won a Gameday ranked season (never sold).
+  title_gd_champ_nfl: "Football Champion",
+  title_gd_champ_nba: "Basketball Champion",
 };
 
 const FRAME_RING: Record<string, string> = {

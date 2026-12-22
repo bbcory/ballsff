@@ -13,7 +13,8 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CORNER_Y, CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
 import { Arena } from "./arena3d";
-import { lookOf, PLAIN, type Look } from "./looks";
+import { Fx } from "./fx3d";
+import { hash, Rig, type RigCtx, type TeamLook } from "./player3d";
 import type { Ent, Ev, HoopSim } from "@/lib/rebuild/nba/play/sim";
 
 export interface CourtKit {
@@ -37,11 +38,6 @@ function paintRng(seed: number) {
   };
 }
 
-function hash(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
 
 const lumOf = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
@@ -91,7 +87,14 @@ function paintFloor(kit: CourtKit): HTMLCanvasElement {
         c.fillStyle = `rgb(${Math.round(tone[0] * k)},${Math.round(tone[1] * k)},${Math.round(tone[2] * k)})`;
         const a = Math.max(y, y0);
         const b = Math.min(y + len, y1);
-        if (b > a) c.fillRect(px(x), py(a), Math.ceil(Math.min(bw, x1 - x) * PX), Math.ceil((b - a) * PX));
+        if (b > a) {
+          c.fillRect(px(x), py(a), Math.ceil(Math.min(bw, x1 - x) * PX), Math.ceil((b - a) * PX));
+          // Grain: a streak or two down the board.
+          if (rnd() < 0.6) {
+            c.fillStyle = rnd() < 0.5 ? "rgba(120,70,24,0.13)" : "rgba(255,232,190,0.11)";
+            c.fillRect(px(x) + rnd() * 3, py(a), 1, Math.ceil((b - a) * PX));
+          }
+        }
         y += len;
       }
     }
@@ -105,7 +108,22 @@ function paintFloor(kit: CourtKit): HTMLCanvasElement {
     }
     c.stroke();
   };
-  boards(-0.01, 0, CT.w, FY1, [214, 164, 104]);
+  boards(-0.01, 0, CT.w, FY1, [216, 163, 100]);
+  // Outside the arc the wood is stained a shade deeper.
+  {
+    const a0 = Math.atan2(CORNER_Y - CT.rimY, CT.corner);
+    c.save();
+    c.beginPath();
+    c.rect(px(0), py(0), CT.w * PX, FY1 * PX);
+    c.moveTo(px(CT.rimX + CT.corner), py(0));
+    c.lineTo(px(CT.rimX + CT.corner), py(CORNER_Y));
+    c.arc(px(CT.rimX), py(CT.rimY), CT.arc * PX, a0, Math.PI - a0);
+    c.lineTo(px(CT.rimX - CT.corner), py(0));
+    c.closePath();
+    c.fillStyle = "rgba(122,62,14,0.17)";
+    c.fill("evenodd");
+    c.restore();
+  }
 
   // The lane, painted.
   const lane = `rgb(${Math.round(main.r * 255)},${Math.round(main.g * 255)},${Math.round(main.b * 255)})`;
@@ -171,6 +189,25 @@ function paintFloor(kit: CourtKit): HTMLCanvasElement {
       c.lineTo(px(CT.rimX + s * (CT.laneHalf + 0.7)), py(y));
       c.stroke();
     }
+  }
+
+  // A stripe round the floor in the second color, and the apron's marks.
+  c.strokeStyle = trimCss;
+  c.globalAlpha = 0.9;
+  c.lineWidth = 0.55 * PX;
+  c.strokeRect(px(-0.9), py(-0.9), (CT.w + 1.8) * PX, (CT.len + 1.8) * PX);
+  c.globalAlpha = 1;
+  for (const [x, rot] of [[-5.2, -Math.PI / 2], [CT.w + 5.2, Math.PI / 2]] as const) {
+    c.save();
+    c.translate(px(x), py(30));
+    c.rotate(rot);
+    c.fillStyle = trimCss;
+    c.globalAlpha = 0.85;
+    c.font = `900 ${Math.round(2.6 * PX)}px ui-sans-serif, system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(x < 0 ? "BB SPORTS" : kit.city.toUpperCase(), 0, 0, 30 * PX);
+    c.restore();
   }
 
   // Team name along the baseline run-off.
@@ -304,435 +341,6 @@ function paintBoard(): HTMLCanvasElement {
 }
 
 /** A jersey unrolled: the front is the middle of the picture, the back is its two ends joined. */
-function paintJersey(body: string, edge: string, ink: string, num: string, word: string, name: string): HTMLCanvasElement {
-  const cv = document.createElement("canvas");
-  cv.width = 512;
-  cv.height = 256;
-  const c = cv.getContext("2d")!;
-  c.fillStyle = body;
-  c.fillRect(0, 0, 512, 256);
-  // Side panels, a hem and a collar line in the trim color.
-  c.fillStyle = edge;
-  for (const x of [128, 384]) c.fillRect(x - 13, 0, 26, 256);
-  c.fillRect(0, 246, 512, 10);
-  c.fillRect(0, 0, 512, 7);
-  // Fabric falls darker under the arms and lighter across the chest.
-  for (const [x, w] of [[128, 60], [384, 60]] as const) {
-    const g = c.createLinearGradient(x - w, 0, x + w, 0);
-    g.addColorStop(0, "rgba(0,0,0,0)");
-    g.addColorStop(0.5, "rgba(0,0,0,0.24)");
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    c.fillStyle = g;
-    c.fillRect(x - w, 0, w * 2, 256);
-  }
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  const text = (t: string, x: number, y: number, px: number, max: number) => {
-    c.font = `900 ${px}px ui-sans-serif, system-ui, sans-serif`;
-    c.lineJoin = "round";
-    c.lineWidth = px * 0.1;
-    c.strokeStyle = edge === ink ? body : edge;
-    if (px > 60) c.strokeText(t, x, y, max);
-    c.fillStyle = ink;
-    c.fillText(t, x, y, max);
-  };
-  text(word, 256, 62, 34, 150);
-  text(num, 256, 136, 92, 130);
-  for (const x of [0, 512]) {
-    text(name, x, 50, 30, 190);
-    text(num, x, 134, 120, 160);
-  }
-  return cv;
-}
-
-// ── a player ────────────────────────────────────────────────────────────────
-
-/** Geometry every player shares (made once). */
-class Parts {
-  limb = new THREE.CapsuleGeometry(1, 1, 3, 8);
-  ball = new THREE.SphereGeometry(1, 14, 10);
-  /** Waist to shoulders, radius 1 at the chest, one unit tall. */
-  torso = new THREE.LatheGeometry(
-    [[0.8, 0], [0.79, 0.12], [0.84, 0.35], [0.96, 0.62], [1, 0.78], [0.95, 0.9], [0.72, 0.98], [0.34, 1.03], [0.28, 1.06]].map(([x, y]) => new THREE.Vector2(x, y)),
-    18,
-  );
-  shorts = new THREE.CylinderGeometry(0.84, 1.08, 1, 12, 1);
-  cap = new THREE.SphereGeometry(1, 14, 8, 0, TAU, 0, Math.PI * 0.56);
-  band = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true);
-  shoe = new THREE.BoxGeometry(1, 1, 1);
-  plate = new THREE.PlaneGeometry(1, 1);
-  blob = new THREE.CircleGeometry(1, 20);
-  dispose() {
-    for (const g of [this.limb, this.ball, this.torso, this.shorts, this.shoe, this.plate, this.blob, this.cap, this.band]) g.dispose();
-  }
-}
-
-interface TeamLook {
-  /** Jersey, trim and lettering colors for the wrap, and the word on the chest. */
-  body: string;
-  edge: string;
-  word: string;
-  jersey: THREE.MeshStandardMaterial;
-  shorts: THREE.MeshStandardMaterial;
-  trim: THREE.MeshStandardMaterial;
-  ink: string;
-}
-
-class Rig {
-  readonly root = new THREE.Group();
-  readonly blob: THREE.Mesh;
-  private hips = new THREE.Group();
-  private chest = new THREE.Group();
-  private head = new THREE.Group();
-  private armL = new THREE.Group();
-  private armR = new THREE.Group();
-  private foreL = new THREE.Group();
-  private foreR = new THREE.Group();
-  private legL = new THREE.Group();
-  private legR = new THREE.Group();
-  private shinL = new THREE.Group();
-  private shinR = new THREE.Group();
-  /** Height in feet, and the lengths that follow from it. */
-  readonly H: number;
-  private hipH: number;
-  private thigh: number;
-  private shin: number;
-  private upper: number;
-  private fore: number;
-  private torsoLen: number;
-  private phase = 0;
-  private own: (THREE.Material | THREE.Texture)[] = [];
-  private gone = false;
-  /** A short acted moment over the top of whatever he is doing. */
-  private bit: { k: "pass" | "cheer" | "slam" | "sad"; t: number; T: number } | null = null;
-  /** Where his shooting hand is, in the scene (so the ball can sit in it). */
-  readonly hand = new THREE.Vector3();
-  private handR = new THREE.Object3D();
-  private handL = new THREE.Object3D();
-
-  constructor(e: Ent, parts: Parts, look: TeamLook, shadowMat: THREE.Material) {
-    const H = (this.H = e.pl.ht / 12);
-    const h = hash(e.pl.id);
-    const bulk = 0.92 + ((h >>> 8) % 100) / 500 + (e.pl.p === "C" ? 0.12 : e.pl.p === "PF" ? 0.07 : 0);
-    const skin = new THREE.MeshStandardMaterial({ color: PLAIN.skin, roughness: 0.55 });
-    const hair = new THREE.MeshStandardMaterial({ color: PLAIN.hair, roughness: 0.95 });
-    const shoeMat = new THREE.MeshStandardMaterial({ color: (h >>> 6) % 3 === 0 ? "#16181d" : "#f1f1f1", roughness: 0.45 });
-    const eye = new THREE.MeshBasicMaterial({ color: "#120d0a" });
-    this.own.push(skin, hair, shoeMat, eye);
-    this.hipH = H * 0.5;
-    this.thigh = H * 0.245;
-    this.shin = H * 0.255;
-    this.torsoLen = H * 0.3;
-    this.upper = H * 0.17;
-    this.fore = H * 0.155;
-    const sh = H * 0.112 * bulk;
-
-    const mesh = (g: THREE.BufferGeometry, m: THREE.Material, sx: number, sy: number, sz: number, y = 0, cast = true) => {
-      const o = new THREE.Mesh(g, m);
-      o.scale.set(sx, sy, sz);
-      o.position.y = y;
-      o.castShadow = cast;
-      return o;
-    };
-    /** A limb hanging down from its joint: `len` long, `r` thick. */
-    const limb = (m: THREE.Material, len: number, r: number) => {
-      const o = new THREE.Mesh(parts.limb, m);
-      // CapsuleGeometry(1, 1): radius 1, straight part 1 → total 3 tall before scaling.
-      o.scale.set(r, len / 3, r);
-      o.position.y = -len / 2;
-      o.castShadow = true;
-      return o;
-    };
-
-    this.root.add(this.hips);
-    this.hips.position.y = this.hipH;
-    // Shorts: a waistband in the trim color, then the seat of them.
-    this.hips.add(mesh(parts.shorts, look.shorts, sh * 0.98, H * 0.125, sh * 0.72, -H * 0.03));
-    this.hips.add(mesh(parts.band, look.trim, sh * 0.86, H * 0.018, sh * 0.63, H * 0.034, false));
-    // Chest: the jersey wrap, neck, head.
-    this.hips.add(this.chest);
-    this.chest.position.y = H * 0.03;
-    const wrap = new THREE.CanvasTexture(paintJersey(look.body, look.edge, look.ink, (e.pl.j || "0").slice(0, 2), look.word, (e.pl.n.split(" ").slice(1).join(" ") || e.pl.n).replace(/ (Jr\.?|Sr\.?|II|III|IV)$/, "").toUpperCase()));
-    wrap.colorSpace = THREE.SRGBColorSpace;
-    wrap.wrapS = THREE.RepeatWrapping;
-    // The lathe's seam is at the front; the picture's middle is the front.
-    wrap.offset.x = 0.5;
-    wrap.anisotropy = 4;
-    const cloth = new THREE.MeshStandardMaterial({ map: wrap, roughness: 0.78 });
-    this.own.push(wrap, cloth);
-    this.chest.add(mesh(parts.torso, cloth, sh * 1.08, this.torsoLen, sh * 0.7));
-    // Shoulders (bare, the jersey is sleeveless).
-    for (const sd of [-1, 1]) {
-      const d = mesh(parts.ball, skin, H * 0.036 * bulk, H * 0.034, H * 0.036 * bulk, this.torsoLen * 0.93);
-      d.position.x = sd * sh * 1.05;
-      this.chest.add(d);
-    }
-    this.chest.add(mesh(parts.limb, skin, H * 0.027, H * 0.024, H * 0.027, this.torsoLen + H * 0.04));
-    this.chest.add(this.head);
-    this.head.position.y = this.torsoLen + H * 0.1;
-    this.head.add(mesh(parts.ball, skin, H * 0.05, H * 0.066, H * 0.056));
-    const jaw = mesh(parts.ball, skin, H * 0.04, H * 0.036, H * 0.044, -H * 0.034);
-    jaw.position.z = H * 0.008;
-    this.head.add(jaw);
-    for (const sd of [-1, 1]) {
-      const ear = mesh(parts.ball, skin, H * 0.01, H * 0.016, H * 0.012, 0, false);
-      ear.position.x = sd * H * 0.05;
-      const ey = mesh(parts.ball, eye, H * 0.0065, H * 0.0055, H * 0.004, H * 0.008, false);
-      ey.position.set(sd * H * 0.019, H * 0.008, H * 0.053);
-      this.head.add(ear, ey);
-    }
-    const nose = mesh(parts.ball, skin, H * 0.009, H * 0.014, H * 0.012, -H * 0.006, false);
-    nose.position.z = H * 0.056;
-    this.head.add(nose);
-    // Hair and beard come from his own photo once it has loaded.
-    lookOf(e.pl.id).then((k: Look) => {
-      if (this.gone) return;
-      skin.color.set(k.skin);
-      hair.color.set(k.hair);
-      if (k.top > 0) {
-        const big = k.top === 2;
-        const cap = mesh(parts.cap, hair, H * (big ? 0.066 : 0.053), H * (big ? 0.084 : 0.071), H * (big ? 0.07 : 0.06), H * 0.004);
-        cap.position.z = -H * 0.005;
-        cap.rotation.x = -0.24;
-        this.head.add(cap);
-      }
-      if (k.beard) {
-        const b = mesh(parts.ball, hair, H * 0.043, H * 0.031, H * 0.044, -H * 0.041);
-        b.position.z = H * 0.009;
-        this.head.add(b);
-      }
-    });
-    // Arms.
-    for (const [arm, fore, hand, side] of [
-      [this.armL, this.foreL, this.handL, -1],
-      [this.armR, this.foreR, this.handR, 1],
-    ] as const) {
-      arm.position.set(side * sh * 1.14, this.torsoLen * 0.93, 0);
-      arm.add(limb(skin, this.upper, H * 0.029 * bulk));
-      // Some wear a sleeve or a wristband (by the same small number every time).
-      if (side === 1 && (h >>> 12) % 4 === 0) arm.add(mesh(parts.limb, look.trim, H * 0.031 * bulk, H * 0.036, H * 0.031 * bulk, -this.upper * 0.72, false));
-      if ((h >>> 14) % 3 === 0) fore.add(mesh(parts.band, look.trim, H * 0.0265 * bulk, H * 0.018, H * 0.0265 * bulk, -this.fore * 0.86, false));
-      fore.position.y = -this.upper;
-      fore.add(limb(skin, this.fore, H * 0.024 * bulk));
-      hand.position.y = -this.fore - H * 0.02;
-      fore.add(hand);
-      fore.add(mesh(parts.ball, skin, H * 0.024, H * 0.03, H * 0.016, -this.fore - H * 0.018));
-      arm.add(fore);
-      this.chest.add(arm);
-    }
-    // Legs.
-    for (const [leg, shin, side] of [
-      [this.legL, this.shinL, -1],
-      [this.legR, this.shinR, 1],
-    ] as const) {
-      leg.position.set(side * sh * 0.5, -H * 0.03, 0);
-      leg.add(limb(skin, this.thigh, H * 0.043 * bulk));
-      // Shorts leg, over the top of the thigh.
-      leg.add(mesh(parts.shorts, look.shorts, H * 0.056 * bulk, this.thigh * 0.8, H * 0.06 * bulk, -this.thigh * 0.36));
-      leg.add(mesh(parts.band, look.trim, H * 0.0612 * bulk, H * 0.01, H * 0.0655 * bulk, -this.thigh * 0.74, false));
-      shin.position.y = -this.thigh;
-      shin.add(limb(skin, this.shin, H * 0.031 * bulk));
-      // Sock and shoe.
-      shin.add(mesh(parts.limb, shoeMat, H * 0.027 * bulk, H * 0.018, H * 0.027 * bulk, -this.shin * 0.8));
-      const shoe = mesh(parts.limb, shoeMat, H * 0.03, H * 0.046, H * 0.03, -this.shin - H * 0.002);
-      shoe.rotation.x = Math.PI / 2;
-      shoe.scale.set(H * 0.03, H * 0.046, H * 0.026);
-      shoe.position.z = H * 0.03;
-      const sole = mesh(parts.shoe, look.trim, H * 0.056, H * 0.012, H * 0.135, -this.shin - H * 0.024, false);
-      sole.position.z = H * 0.03;
-      shin.add(shoe, sole);
-      leg.add(shin);
-      this.hips.add(leg);
-    }
-    this.blob = new THREE.Mesh(parts.blob, shadowMat);
-    this.blob.rotation.x = -Math.PI / 2;
-    this.blob.renderOrder = 1;
-  }
-
-  /** Pose him for this frame. `clock` is seconds of drawn time; `has` = the ball is in his hands. */
-  update(e: Ent, dt: number, clock: number, has: boolean, guard = false, flip = false) {
-    const H = this.H;
-    const sp = Math.hypot(e.vx, e.vy);
-    this.phase += sp * dt * (0.95 / (H / 6.5));
-    const run = clamp(sp / 13, 0, 1);
-    const sw = Math.sin(this.phase);
-    const cw = Math.cos(this.phase);
-    const wx = flip ? -X(e.x) : X(e.x);
-    const wz = flip ? CT.len - e.y : e.y;
-    this.root.position.set(wx, e.z, wz);
-    this.root.rotation.y = Math.PI / 2 - e.dir + (flip ? Math.PI : 0);
-
-    // Standing with the ball he sits low; running he leans into it.
-    let crouch = has ? 0.2 : 0.08;
-    let lean = run * 0.3 + (has ? 0.12 : 0.04);
-    let thL = sw * run * 0.95;
-    let thR = -sw * run * 0.95;
-    let knL = Math.max(0, -cw) * run * 1.5;
-    let knR = Math.max(0, cw) * run * 1.5;
-    // Arms: [swing forward(−)/back(+), out to the side, elbow bend].
-    let aL: [number, number, number] = [-sw * run * 0.9 + 0.1, 0.12, 0.5 + run * 0.7];
-    let aR: [number, number, number] = [sw * run * 0.9 + 0.1, 0.12, 0.5 + run * 0.7];
-    let headUp = 0;
-    let twist = 0;
-
-    if (has && e.act === "idle") {
-      // Dribbling with the right hand: the forearm pumps with the ball.
-      const beat = (clock * (1.9 + run * 1.3)) % 1;
-      const push = Math.sin(beat * Math.PI);
-      aR = [-0.35 - run * 0.2, 0.18, 0.75 - push * 0.45];
-      aL = [-0.2 + (run ? -sw * 0.4 : 0), 0.3, 0.9];
-    }
-
-    const s = e.shot;
-    const follow = e.since < 34;
-    if (s) {
-      const up = smooth((s.t - s.lift * 0.35) / (s.ideal - s.lift * 0.35));
-      const dip = Math.sin(clamp(s.t / s.lift, 0, 1) * Math.PI);
-      if (s.kind === "jumper") {
-        crouch = 0.2 + dip * 0.3;
-        lean = 0.05 - up * 0.1;
-        thL = thR = 0;
-        knL = knR = e.z > 0.2 ? 0.25 : 0;
-        if (s.rel < 0) {
-          // Ball from the hip to above the forehead; the off hand rides the side of it.
-          aR = [-0.55 - up * 1.2, 0.1, 1.9 - up * 0.5];
-          aL = [-0.55 - up * 1.05, -0.2, 1.9 - up * 0.35];
-          headUp = up * 0.12;
-        }
-      } else {
-        // Lay-up or dunk: one knee drives, the ball goes up in the right hand (both hands on a dunk).
-        crouch = 0.12 + dip * 0.2;
-        lean = 0.18;
-        thL = -1.15 * smooth(s.t / s.ideal);
-        knL = 1.5 * smooth(s.t / s.ideal);
-        thR = 0.2;
-        knR = 0.1;
-        aR = [-0.6 - up * 2.2, 0.1, 1.4 - up * 1.3];
-        aL = s.kind === "dunk" ? [-0.6 - up * 2.2, -0.1, 1.4 - up * 1.3] : [-0.4, 0.3, 1.2];
-        headUp = up * 0.25;
-        if (s.rel >= 0 && s.kind === "dunk") {
-          const slam = clamp((s.t - s.rel) / 8, 0, 1);
-          aR = [-2.8 + slam * 1.5, 0.1, 0.1 + slam * 0.9];
-          aL = [-2.8 + slam * 1.5, -0.1, 0.1 + slam * 0.9];
-        }
-      }
-    }
-    if (follow && (!s || s.rel >= 0) && (!s || s.kind !== "dunk")) {
-      // Follow-through: the shooting arm stays up, wrist snapped, until the ball is nearly there.
-      const f = 1 - smooth((e.since - 16) / 18);
-      aR = [lerpN(aR[0], -2.55, f), lerpN(aR[1], 0.06, f), lerpN(aR[2], 0.1, f)];
-      aL = [lerpN(aL[0], -1.5, f * 0.6), aL[1], lerpN(aL[2], 0.8, f * 0.6)];
-      headUp = 0.14 * f;
-    }
-    if (guard && !s) {
-      // Defensive stance: low, wide, hands out. In the air he goes straight up with both arms; beaten, he stumbles.
-      const shuffle = Math.sin(clock * 9 + this.H * 3) * 0.06 * run;
-      crouch = 0.3 - run * 0.1;
-      lean = 0.16 + run * 0.12;
-      aL = [-0.7 + shuffle, 0.55, 0.85];
-      aR = [-0.7 - shuffle, 0.55, 0.85];
-      thL *= 0.55;
-      thR *= 0.55;
-      if (e.jump > 0) {
-        aL = [-2.85, 0.12, 0.1];
-        aR = [-2.85, 0.12, 0.1];
-        crouch = 0.05;
-        lean = 0.02;
-        headUp = 0.15;
-      } else if (e.stun > 0) {
-        const w = Math.sin(clock * 22) * 0.5;
-        lean = -0.22;
-        crouch = 0.34;
-        aL = [0.5 + w, 1.2, 0.3];
-        aR = [0.5 - w, 1.2, 0.3];
-        twist = w * 0.3;
-      }
-    } else if (!has && !s && !follow && sp < 1) {
-      // Hands ready for the pass back.
-      const br = Math.sin(clock * 2.2 + this.H) * 0.03;
-      aL = [-0.75 + br, 0.05, 1.3];
-      aR = [-0.75 - br, 0.05, 1.3];
-      crouch = 0.14;
-    }
-
-    if (!guard && e.jump > 0 && !s) {
-      // Up for a rebound.
-      aL = [-2.8, 0.1, 0.15];
-      aR = [-2.8, 0.1, 0.15];
-      crouch = 0.04;
-      lean = 0.02;
-      headUp = 0.2;
-    }
-    if (e.mv > 0 && has) {
-      // Mid-move: low, shoulder down, off arm out.
-      crouch = 0.42;
-      lean = 0.32;
-      aL = [-0.5, 0.9, 0.5];
-      twist = Math.sin((e.mv / 13) * Math.PI) * 0.4;
-    }
-    const bit = this.bit;
-    if (bit) {
-      bit.t += dt;
-      const u = bit.t / bit.T;
-      if (u >= 1) this.bit = null;
-      else {
-        const f = Math.sin(Math.min(1, u * 1.6) * Math.PI * (bit.k === "pass" ? 1 : 0.5)) * (u > 0.8 ? (1 - u) * 5 : 1);
-        if (bit.k === "pass") {
-          aL = [lerpN(aL[0], -1.5, f), lerpN(aL[1], 0.02, f), lerpN(aL[2], 0.1, f)];
-          aR = [lerpN(aR[0], -1.5, f), lerpN(aR[1], 0.02, f), lerpN(aR[2], 0.1, f)];
-          lean += 0.18 * f;
-        } else if (bit.k === "cheer") {
-          // A fist pump on the way back.
-          const pump = Math.abs(Math.sin(bit.t * 9)) * 0.4;
-          aR = [lerpN(aR[0], -2.1 + pump, f), lerpN(aR[1], 0.35, f), lerpN(aR[2], 1.5, f)];
-          headUp += 0.12 * f;
-        } else if (bit.k === "slam") {
-          aL = [lerpN(aL[0], -0.4, f), lerpN(aL[1], 1.15, f), lerpN(aL[2], 1.7, f)];
-          aR = [lerpN(aR[0], -0.4, f), lerpN(aR[1], 1.15, f), lerpN(aR[2], 1.7, f)];
-          headUp += 0.3 * f;
-        } else {
-          aL = [lerpN(aL[0], -2.3, f), lerpN(aL[1], 0.5, f), lerpN(aL[2], 2.2, f)];
-          aR = [lerpN(aR[0], -2.3, f), lerpN(aR[1], 0.5, f), lerpN(aR[2], 2.2, f)];
-          lean += 0.2 * f;
-        }
-      }
-    }
-
-    const drop = crouch * H * 0.09 + Math.abs(sw) * run * H * 0.012;
-    this.hips.position.y = this.hipH - drop;
-    this.hips.rotation.y = twist;
-    this.chest.rotation.x = lean;
-    this.head.rotation.x = -lean * 0.7 - headUp;
-    // Knees bend to take up the drop.
-    const bend = Math.acos(clamp(1 - drop / (this.thigh + this.shin), -1, 1)) * 1.05;
-    this.legL.rotation.x = -thL - bend;
-    this.legR.rotation.x = -thR - bend;
-    this.shinL.rotation.x = knL + bend * 2;
-    this.shinR.rotation.x = knR + bend * 2;
-    this.armL.rotation.set(aL[0], 0, -aL[1] - 0.06);
-    this.armR.rotation.set(aR[0], 0, aR[1] + 0.06);
-    this.foreL.rotation.x = -aL[2];
-    this.foreR.rotation.x = -aR[2];
-
-    this.blob.position.set(wx, 0.025, wz);
-    const k = 1 / (1 + e.z * 0.35);
-    this.blob.scale.set(H * 0.2 * (1 + e.z * 0.12), H * 0.16 * (1 + e.z * 0.12), 1);
-    (this.blob.material as THREE.MeshBasicMaterial).opacity = 0.34;
-    this.blob.visible = true;
-    this.blob.scale.multiplyScalar(0.9 + k * 0.1);
-    this.root.updateMatrixWorld(true);
-    this.handR.getWorldPosition(this.hand);
-  }
-
-  act(k: "pass" | "cheer" | "slam" | "sad") {
-    this.bit = { k, t: 0, T: k === "pass" ? 0.34 : k === "slam" ? 1.5 : 1.7 };
-  }
-
-  dispose() {
-    this.gone = true;
-    for (const o of this.own) o.dispose();
-  }
-}
 const lerpN = (a: number, b: number, t: number) => a + (b - a) * t;
 
 // ── the whole scene ─────────────────────────────────────────────────────────
@@ -743,11 +351,14 @@ export class Court3D {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera(30, 2, 1, 400);
-  private parts = new Parts();
+  private blobGeo = new THREE.CircleGeometry(1, 20);
+  private ctx: RigCtx = { dt: 0, clock: 0, flip: false, has: false, guard: false, ball: new THREE.Vector3(), ballState: "held", incoming: -1, onBall: false, rim: new THREE.Vector3(), threat: null };
+  private threat = new THREE.Vector3();
+  private lastBall = new THREE.Vector3();
   private rigs: Rig[] = [];
   private rigFor: string[] = [];
   private looks: TeamLook[] = [];
-  private shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false });
+  private shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.26, depthWrite: false });
   private ball: THREE.Mesh;
   private ballBlob: THREE.Mesh;
   private nets: THREE.Mesh[] = [];
@@ -783,8 +394,21 @@ export class Court3D {
   private spin = 0;
   private disposables: { dispose(): void }[] = [];
   private tmp = new THREE.Vector3();
+  private tmp2 = new THREE.Vector3();
 
   private arena: Arena | null = null;
+  /** The shine on the floor: the scene drawn again from under it, at part size, and laid over the wood. */
+  private refl = { tRefl: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uReflK: { value: 0 } };
+  private reflRT: THREE.WebGLRenderTarget | null = null;
+  private reflCam = new THREE.PerspectiveCamera();
+  private reflOn = true;
+  private fx = new Fx();
+  private teamHex: [number, number] = [0xffffff, 0xffffff];
+  private wasUp: number[] = [];
+  private shotZoom = 0;
+  /** Seconds into the sweep down from the rafters that opens a game (−1 = not decided yet, 9 = done). */
+  private intro = -1;
+  private vig: THREE.Mesh | null = null;
   private trail: THREE.Mesh[] = [];
   private trailOn = 0;
   private punch = 0;
@@ -797,7 +421,7 @@ export class Court3D {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" }));
     r.setClearColor(0x07090d);
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.02;
+    r.toneMappingExposure = 1.08;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.pr = Math.min(2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
@@ -811,12 +435,16 @@ export class Court3D {
     pm.dispose();
     this.disposables.push(env);
 
-    this.scene.add(new THREE.HemisphereLight(0xe6ecff, 0x4a3520, 0.72));
-    const sun = (this.sun = new THREE.DirectionalLight(0xfff1dc, 1.75));
+    const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x4a3520, away ? 0.5 : 0.66);
+    hemi.layers.enableAll();
+    this.scene.add(hemi);
+    const sun = (this.sun = new THREE.DirectionalLight(0xfff0d8, away ? 2.15 : 1.8));
+    sun.layers.enableAll();
     sun.position.set(9, 46, 34);
     sun.target.position.set(0, 0, 20);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.radius = 3;
     const sc = sun.shadow.camera;
     sc.left = -34;
     sc.right = 34;
@@ -828,9 +456,16 @@ export class Court3D {
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.04;
     this.scene.add(sun, sun.target);
-    const rim = new THREE.DirectionalLight(0xa9c4ff, 0.5);
-    rim.position.set(-20, 26, -18);
+    const rim = new THREE.DirectionalLight(0xa9c4ff, 0.42);
+    rim.position.set(-26, 44, -6);
+    rim.layers.enableAll();
     this.scene.add(rim);
+    // A warm kick from the other side, so faces away from the key light still read.
+    const fill = new THREE.DirectionalLight(0xffd9b0, 0.32);
+    fill.position.set(24, 18, 60);
+    fill.layers.enableAll();
+    this.scene.add(fill);
+    r.shadowMap.autoUpdate = false;
 
     if (away) {
       const { main, trim, mainCss, trimCss } = paints(kit);
@@ -839,6 +474,29 @@ export class Court3D {
       this.disposables.push(this.arena);
     }
     this.build(kit);
+    this.scene.add(this.fx.group);
+    // The corners of the picture fall off a little, like a lens.
+    {
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 128;
+      const c = cv.getContext("2d")!;
+      const g = c.createRadialGradient(64, 64, 38, 64, 64, 92);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(1, "rgba(0,0,0,0.5)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, 128, 128);
+      const t = new THREE.CanvasTexture(cv);
+      const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
+      const geo = new THREE.PlaneGeometry(1, 1);
+      this.vig = new THREE.Mesh(geo, m);
+      this.vig.renderOrder = 50;
+      this.vig.frustumCulled = false;
+      this.vig.position.z = -1.2;
+      this.cam.add(this.vig);
+      this.scene.add(this.cam);
+      this.disposables.push(t, m, geo);
+    }
+    this.disposables.push(this.fx);
 
     // Ball.
     const ballTex = new THREE.CanvasTexture(paintBall());
@@ -847,8 +505,9 @@ export class Court3D {
     const ballGeo = new THREE.SphereGeometry(CT.ballR, 20, 14);
     this.ball = new THREE.Mesh(ballGeo, ballMat);
     this.ball.castShadow = true;
+    this.ball.layers.enable(1);
     this.scene.add(this.ball);
-    this.ballBlob = new THREE.Mesh(this.parts.blob, this.shadowMat);
+    this.ballBlob = new THREE.Mesh(this.blobGeo, this.shadowMat);
     this.ballBlob.rotation.x = -Math.PI / 2;
     this.scene.add(this.ballBlob);
     this.disposables.push(ballTex, ballMat, ballGeo);
@@ -880,7 +539,7 @@ export class Court3D {
     }
     // Your player: a ring under his feet.
     this.markMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
-    const markGeo = new THREE.RingGeometry(1.25, 1.45, 40);
+    const markGeo = new THREE.RingGeometry(1.2, 1.52, 44);
     this.mark = new THREE.Mesh(markGeo, this.markMat);
     this.mark.rotation.x = -Math.PI / 2;
     this.mark.renderOrder = 2;
@@ -995,7 +654,30 @@ export class Court3D {
 
     // Floor.
     const floorGeo = keep(new THREE.PlaneGeometry(FX1 - FX0, FY1 - FY0));
-    const floorMat = keep(new THREE.MeshStandardMaterial({ map: tex(paintFloor(kit)), roughness: 0.36, metalness: 0, envMapIntensity: 1.5 }));
+    // The lamps' own glare is held right down: the shine comes from the mirror pass, which can't wash the paint out.
+    const floorMat = keep(new THREE.MeshPhysicalMaterial({ map: tex(paintFloor(kit)), roughness: 0.4, metalness: 0, envMapIntensity: 0.8, specularIntensity: 0.22 }));
+    const glossy = (m: THREE.MeshStandardMaterial) => {
+      m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, this.refl);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D tRefl;\nuniform vec2 uRes;\nuniform float uReflK;").replace(
+        "#include <opaque_fragment>",
+        `if (uReflK > 0.0) {
+          vec2 suv = gl_FragCoord.xy / uRes;
+          suv.y = 1.0 - suv.y;
+          // Each board throws the picture back a little differently.
+          suv += (diffuseColor.rg - vec2(0.62, 0.42)) * vec2(0.018, 0.03);
+          vec3 rf = texture2D(tRefl, suv).rgb * 0.36;
+          rf += (texture2D(tRefl, suv + vec2(0.0, 0.007)).rgb + texture2D(tRefl, suv - vec2(0.0, 0.007)).rgb) * 0.2;
+          rf += (texture2D(tRefl, suv + vec2(0.003, 0.016)).rgb + texture2D(tRefl, suv - vec2(0.003, 0.016)).rgb) * 0.12;
+          float fr = 0.2 + 0.75 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.2);
+          outgoingLight += rf * fr * uReflK;
+        }
+        #include <opaque_fragment>`,
+      );
+      };
+      m.customProgramCacheKey = () => "nb-floor";
+    };
+    glossy(floorMat);
     // One painted half, laid down twice end to end.
     for (const far of [false, true]) {
       const floor = new THREE.Mesh(floorGeo, floorMat);
@@ -1004,6 +686,47 @@ export class Court3D {
       floor.position.set(X((FX0 + FX1) / 2), 0, far ? CT.len - (FY0 + FY1) / 2 : (FY0 + FY1) / 2);
       floor.receiveShadow = true;
       this.scene.add(floor);
+    }
+
+    // The mark at center court.
+    {
+      const { mainCss, trimCss } = paints(kit);
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 512;
+      const c = cv.getContext("2d")!;
+      c.translate(256, 256);
+      c.fillStyle = mainCss;
+      c.beginPath();
+      c.arc(0, 0, 236, 0, TAU);
+      c.fill();
+      c.lineWidth = 16;
+      c.strokeStyle = trimCss;
+      c.stroke();
+      c.lineWidth = 5;
+      c.strokeStyle = "rgba(255,255,255,0.75)";
+      c.beginPath();
+      c.arc(0, 0, 205, 0, TAU);
+      c.stroke();
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.font = "900 190px ui-sans-serif, system-ui, sans-serif";
+      c.lineJoin = "round";
+      c.lineWidth = 22;
+      c.strokeStyle = "rgba(0,0,0,0.35)";
+      c.strokeText(kit.ab, 0, 12, 330);
+      c.fillStyle = trimCss;
+      c.fillText(kit.ab, 0, 12, 330);
+      c.font = "800 34px ui-sans-serif, system-ui, sans-serif";
+      c.fillStyle = "rgba(255,255,255,0.85)";
+      c.fillText(kit.city.toUpperCase(), 0, -118, 300);
+      c.fillText(kit.name.toUpperCase(), 0, 138, 300);
+      const m = keep(new THREE.MeshPhysicalMaterial({ map: tex(cv), transparent: true, roughness: 0.4, envMapIntensity: 0.8, specularIntensity: 0.22, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      glossy(m);
+      const logo = new THREE.Mesh(keep(new THREE.PlaneGeometry(13.2, 13.2)), m);
+      logo.rotation.x = -Math.PI / 2;
+      logo.position.set(0, 0.012, CT.half);
+      logo.receiveShadow = true;
+      this.scene.add(logo);
     }
 
     if (!this.arena) this.gym(kit, keep, tex);
@@ -1058,8 +781,29 @@ export class Court3D {
     rimGroup.position.set(0, CT.rimH, CT.rimY);
     hoop.add(rimGroup);
     // Net: a tapered open tube drawn as its wires.
-    const netGeo = keep(new THREE.CylinderGeometry(CT.rimR, CT.rimR * 0.62, 1.45, 14, 4, true));
-    const netMat = keep(new THREE.MeshBasicMaterial({ color: 0xf3f3f3, wireframe: true, transparent: true, opacity: 0.85 }));
+    const netGeo = keep(new THREE.CylinderGeometry(CT.rimR * 0.98, CT.rimR * 0.56, 1.5, 24, 6, true));
+    const netCv = document.createElement("canvas");
+    netCv.width = 256;
+    netCv.height = 128;
+    {
+      const c = netCv.getContext("2d")!;
+      c.strokeStyle = "#ffffff";
+      c.lineWidth = 3.2;
+      c.lineCap = "round";
+      // Twelve loops off the rim, crossing into diamonds that tighten toward the bottom.
+      for (let i = -1; i < 13; i++) {
+        const x = (i / 12) * 256;
+        c.beginPath();
+        c.moveTo(x, 0);
+        c.bezierCurveTo(x + 12, 40, x + 30, 80, x + 256 / 12 * 2, 128);
+        c.moveTo(x + 256 / 12, 0);
+        c.bezierCurveTo(x + 256 / 12 - 12, 40, x + 256 / 12 - 30, 80, x - 256 / 12, 128);
+        c.stroke();
+      }
+    }
+    const netTex = tex(netCv);
+    netTex.wrapS = THREE.RepeatWrapping;
+    const netMat = keep(new THREE.MeshBasicMaterial({ map: netTex, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, color: 0xf7f7f4 }));
     const net = new THREE.Mesh(netGeo, netMat);
     net.position.set(0, -0.74, 0);
     rimGroup.add(net);
@@ -1073,6 +817,7 @@ export class Court3D {
       hoop.rotation.y = Math.PI;
       hoop.position.z = CT.len;
     }
+    hoop.traverse((o) => o.layers.enable(1));
     this.scene.add(hoop);
     }
   }
@@ -1089,12 +834,59 @@ export class Court3D {
     this.w = Math.max(2, w);
     this.h = Math.max(2, h);
     this.renderer.setSize(this.w, this.h, false);
+    this.sizeRefl();
     this.cam.aspect = this.w / this.h;
     // Wide enough to see sideline to sideline whichever way the screen is turned.
-    const hfov = this.cam.aspect >= 1.3 ? 62 : 46;
+    const hfov = this.cam.aspect >= 1.3 ? 50 : 38;
     this.cam.fov = (2 * Math.atan(Math.tan((hfov * Math.PI) / 360) / this.cam.aspect) * 180) / Math.PI;
     if (this.cam.aspect < 1.3) this.cam.fov = Math.min(64, this.cam.fov);
     this.cam.updateProjectionMatrix();
+    if (this.vig) {
+      const h = 2 * Math.tan((this.cam.fov * Math.PI) / 360) * 1.2;
+      this.vig.scale.set(h * this.cam.aspect * 1.02, h * 1.02, 1);
+    }
+  }
+
+  private sizeRefl() {
+    const b = this.renderer.getDrawingBufferSize(this.refl.uRes.value);
+    const w = Math.max(64, Math.round(b.x * 0.5));
+    const h = Math.max(32, Math.round(b.y * 0.5));
+    if (!this.reflRT) {
+      this.reflRT = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true });
+      this.reflRT.texture.minFilter = this.reflRT.texture.magFilter = THREE.LinearFilter;
+      this.refl.tRefl.value = this.reflRT.texture;
+      this.reflCam.layers.set(1);
+      this.disposables.push(this.reflRT);
+    } else this.reflRT.setSize(w, h);
+  }
+
+  /** The floor's shine: everything that stands on it, seen from underneath. */
+  private mirror() {
+    const rt = this.reflRT;
+    const on = this.reflOn && !!rt;
+    this.refl.uReflK.value = on ? 1 : 0;
+    if (!on || !rt) return;
+    const c = this.reflCam;
+    const m = this.cam;
+    c.fov = m.fov;
+    c.aspect = m.aspect;
+    c.near = m.near;
+    c.far = m.far;
+    c.zoom = m.zoom;
+    c.updateProjectionMatrix();
+    m.getWorldDirection(this.tmp);
+    c.position.set(m.position.x, -m.position.y, m.position.z);
+    c.lookAt(c.position.x + this.tmp.x, c.position.y - this.tmp.y, c.position.z + this.tmp.z);
+    const r = this.renderer;
+    const fog = this.scene.fog;
+    this.scene.fog = null;
+    r.setRenderTarget(rt);
+    r.setClearColor(0x000000);
+    r.clear();
+    r.render(this.scene, c);
+    r.setRenderTarget(null);
+    r.setClearColor(0x07090d);
+    this.scene.fog = fog;
   }
 
   /** Make (or remake) the players when who is on the floor changes. */
@@ -1102,6 +894,7 @@ export class Court3D {
     const key = sim.ents.map((e) => `${e.pl.id}:${e.team}`);
     if (key.length === this.rigFor.length && key.every((k, i) => k === this.rigFor[i])) return;
     if (!this.looks.length) {
+      this.teamHex = [paints(kits[0]).main.getHex(), paints(kits[1]).main.getHex()];
       this.looks = kits.map((kit, side) => {
         const { main, trim } = paints(kit);
         // Home wears the color, visitors wear white.
@@ -1109,15 +902,7 @@ export class Court3D {
         const edge = side === 0 ? trim : main.clone();
         // White jerseys need a dark number: a pale team color is deepened until it reads.
         for (let k = 0; side === 1 && k < 6 && edge.r * 0.21 + edge.g * 0.72 + edge.b * 0.07 > 0.16; k++) edge.multiplyScalar(0.7);
-        return {
-          body: `#${body.getHexString()}`,
-          edge: `#${edge.getHexString()}`,
-          word: kit.ab,
-          jersey: new THREE.MeshStandardMaterial({ color: body, roughness: 0.78 }),
-          shorts: new THREE.MeshStandardMaterial({ color: body, roughness: 0.82 }),
-          trim: new THREE.MeshStandardMaterial({ color: edge, roughness: 0.8 }),
-          ink: `#${edge.getHexString()}`,
-        };
+        return { body: `#${body.getHexString()}`, edge: `#${edge.getHexString()}`, ink: `#${edge.getHexString()}`, word: kit.ab };
       });
     }
     // Only the men who changed are rebuilt (a substitution), so a sub never drops a frame.
@@ -1137,7 +922,7 @@ export class Court3D {
         this.scene.remove(old.root, old.blob);
         old.dispose();
       }
-      const rig = new Rig(e, this.parts, this.looks[e.team]!, this.shadowMat);
+      const rig = new Rig(e, this.looks[e.team]!, this.shadowMat, this.blobGeo, this.renderer.capabilities.getMaxAnisotropy());
       this.scene.add(rig.root, rig.blob);
       this.rigs[i] = rig;
     });
@@ -1148,10 +933,27 @@ export class Court3D {
   events(sim: HoopSim, evs: readonly Ev[]) {
     for (const ev of evs) {
       this.react(sim, ev);
+      const rim = this.ctx.rim;
       if (ev.k === "make") {
         this.netT = 0;
         if (!ev.swish) this.rimT = 0;
-      } else if (ev.k === "miss" && !ev.air) this.rimT = 0;
+        const col = this.teamHex[sim.ents[ev.e]?.team ?? 0];
+        const big = ev.kind === "dunk" || ev.pts === 3;
+        this.fx.spawn("ring", rim.x, rim.y - 0.7, rim.z, 0xffffff, 1.4, big ? 7 : 4.2, big ? 0.7 : 0.5, 0.85);
+        if (big) this.fx.spawn("ring", rim.x, rim.y - 0.2, rim.z, col, 1, 11, 0.9, 0.9);
+        if (ev.kind === "dunk") {
+          this.fx.spawn("star", rim.x, rim.y, rim.z, 0xfff2c8, 1.5, 8, 0.4, 1);
+          this.fx.spawn("glow", rim.x, rim.y, rim.z, col, 3, 13, 0.6, 0.8);
+        } else if (ev.swish) this.fx.spawn("glow", rim.x, rim.y - 0.8, rim.z, 0xffffff, 1, 4.5, 0.45, 0.7);
+      } else if (ev.k === "miss" && !ev.air) {
+        this.rimT = 0;
+        this.fx.spawn("star", this.ball.position.x, this.ball.position.y, this.ball.position.z, 0xffc37a, 0.5, 2.1, 0.22, 0.8);
+      } else if (ev.k === "block") this.fx.spawn("star", this.ball.position.x, this.ball.position.y, this.ball.position.z, 0xff6a4a, 1.2, 6.5, 0.4, 1);
+      else if (ev.k === "steal") this.fx.spawn("star", this.lastBall.x, this.lastBall.y, this.lastBall.z, 0xffffff, 0.8, 4.2, 0.32, 0.95);
+      else if (ev.k === "move") {
+        const e = sim.ents[ev.e];
+        if (e) this.fx.spawn("puff", this.wx(e.x), 0.5, this.wz(e.y), 0xfff4e2, 1.2, 4, 0.5, ev.timed ? 0.4 : 0.22, 1.2);
+      } else if (ev.k === "bounce" && ev.v > 5) this.fx.spawn("puff", this.ball.position.x, 0.3, this.ball.position.z, 0xfff4e2, 0.5, 1.6, 0.3, 0.2, 0.6);
       else if (ev.k === "release" && !ev.auto && ev.kind !== "dunk") {
         const e = sim.ents[ev.e]!;
         this.flashT = 0;
@@ -1166,11 +968,15 @@ export class Court3D {
     const a = this.arena;
     // The crowd is the home team's (team 0 in a game, the offense on the practice floor).
     const home = (i: number) => (sim.ents[i]?.team ?? 0) === 0;
-    if (ev.k === "pass") this.rigs[ev.e]?.act("pass");
+    if (ev.k === "pass") {
+      const to = sim.ents[ev.to];
+      this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined);
+    } else if (ev.k === "reach") this.rigs[ev.e]?.act("reach", this.lastBall);
     else if (ev.k === "release") this.trailOn = ev.grade === "perfect" && ev.kind !== "ft" ? 1 : 0;
     else if (ev.k === "make") {
       const big = ev.kind === "dunk" || ev.pts === 3;
-      this.rigs[ev.e]?.act(ev.kind === "dunk" ? "slam" : "cheer");
+      this.rigs[ev.e]?.act(ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer");
+      if (big) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 2 === 0) this.rigs[o.i]?.act("clap");
       if (ev.kind === "dunk") this.punch = 1;
       if (big) a?.shout(ev.kind === "dunk" ? "SLAM DUNK" : "THREE!", home(ev.e));
       if (home(ev.e)) a?.cheer(big ? 0.95 : 0.5);
@@ -1178,12 +984,16 @@ export class Court3D {
       this.punch = 0.7;
       a?.shout("BLOCKED!", home(ev.by));
       if (home(ev.by)) a?.cheer(0.9);
-      this.rigs[ev.by]?.act("cheer");
+      this.rigs[ev.by]?.act("swat", this.ball.position);
     } else if (ev.k === "steal") {
       a?.shout("STEAL!", home(ev.by));
       if (home(ev.by)) a?.cheer(0.75);
-    } else if (ev.k === "foul") this.rigs[ev.by]?.act("sad");
-    else if (ev.k === "final" && !sim.opts.start && sim.score[0] > sim.score[1]) this.win();
+    } else if (ev.k === "foul") this.rigs[ev.by]?.act((ev.n & 1) === 0 ? "what" : "sad");
+    else if (ev.k === "final" && !sim.opts.start) {
+      if (sim.score[0] > sim.score[1]) this.win();
+      const won = sim.score[0] > sim.score[1] ? 0 : 1;
+      for (const o of sim.ents) this.rigs[o.i]?.act(o.team === won ? (o.i % 2 ? "slam" : "cheer") : o.i % 2 ? "sad" : "what");
+    }
   }
 
   /** The home team won it: confetti. */
@@ -1202,6 +1012,21 @@ export class Court3D {
   /** Top of a player's head on the screen. */
   headOf(e: Ent): [number, number] | null {
     return this.project(e.x, e.y, e.z + e.pl.ht / 12 + 0.5);
+  }
+
+  private debugView: [THREE.Vector3, THREE.Vector3] | null = null;
+  /** Test renders: put the camera somewhere exact (scene feet), or hand it back with no arguments. */
+  view(p?: [number, number, number], l?: [number, number, number]) {
+    this.debugView = p && l ? [new THREE.Vector3(...p), new THREE.Vector3(...l)] : null;
+  }
+  /** Test renders: the camera goes straight to where it wants to be. */
+  snapCam() {
+    this.snap = true;
+  }
+  /** Test renders: where a player is in the scene. */
+  spot(i: number): [number, number, number] {
+    const r = this.rigs[i];
+    return r ? [r.root.position.x, r.root.position.y, r.root.position.z] : [0, 0, 0];
   }
 
   /** Move everything along without drawing (screenshots settle the camera this way). */
@@ -1226,51 +1051,56 @@ export class Court3D {
     this.end = flip ? 1 : 0;
     this.swing += dt;
 
+    // What every player can see: the ball, the rim being attacked, who has it.
+    const cx = this.ctx;
+    cx.dt = dt;
+    cx.clock = this.clock;
+    cx.flip = flip;
+    cx.ball.set(this.wx(b.x), b.z, this.wz(b.y));
+    cx.ballState = b.state;
+    cx.rim.set(0, CT.rimH, flip ? CT.len - CT.rimY : CT.rimY);
+    const holder = b.state === "held" ? b.holder : -1;
+    if (holder >= 0) cx.ball.copy(this.lastBall);
     for (let i = 0; i < sim.ents.length; i++) {
       const e = sim.ents[i]!;
-      this.rigs[i]!.update(e, dt, this.clock, b.state === "held" && b.holder === i, sim.mode === "half" && e.side === 1, flip);
+      cx.has = holder === i;
+      cx.guard = sim.mode === "half" && e.side === 1;
+      cx.onBall = cx.guard && holder >= 0 && e.man === holder;
+      cx.incoming = b.state === "pass" && b.to === i && b.pT > 0 ? clamp(b.pt / b.pT, 0, 1) : -1;
+      cx.threat = null;
+      if (cx.has) {
+        let best = 99;
+        for (const o of sim.ents) {
+          if (o.side === e.side) continue;
+          const d = Math.hypot(o.x - e.x, o.y - e.y);
+          if (d < best) {
+            best = d;
+            cx.threat = this.threat.set(this.wx(o.x), 0, this.wz(o.y));
+          }
+        }
+      }
+      this.rigs[i]!.update(e, cx);
     }
 
-    // Ball: in a hand while held (dribbled when he isn't shooting), otherwise where the game says.
-    // Worked out in the game's view (x across from the middle, z away from the basket), then placed in the scene.
-    const vx = (v: THREE.Vector3) => (flip ? -v.x : v.x);
-    const vz = (v: THREE.Vector3) => (flip ? CT.len - v.z : v.z);
-    let bx = X(b.x);
+    // Ball: where his hands have it while he holds it, otherwise where the game says.
+    let wbx = cx.ball.x;
     let by = b.z;
-    let bz = b.y;
-    if (b.state === "held") {
-      const e = sim.ents[b.holder]!;
-      const rig = this.rigs[b.holder]!;
-      if (e.act === "idle") {
-        const sp = Math.hypot(e.vx, e.vy);
-        const beat = (this.clock * (1.9 + clamp(sp / 13, 0, 1) * 1.3)) % 1;
-        const top = rig.H * 0.47;
-        const up = Math.sin(beat * Math.PI);
-        // Out in front of the right hand, further ahead the faster he goes.
-        const fx = Math.cos(e.dir);
-        const fy = Math.sin(e.dir);
-        const side = rig.H * 0.2;
-        const ahead = rig.H * 0.12 + sp * 0.05;
-        bx = X(e.x) + fx * ahead + fy * side;
-        bz = e.y + fy * ahead - fx * side;
-        by = CT.ballR + (top - CT.ballR) * up;
-      } else {
-        bx = vx(rig.hand);
-        by = rig.hand.y + CT.ballR * 0.7;
-        bz = vz(rig.hand);
-      }
+    let wbz = cx.ball.z;
+    if (holder >= 0) {
+      const p = this.rigs[holder]!.ballPos;
+      wbx = p.x;
+      by = p.y;
+      wbz = p.z;
       this.spin += dt * 6;
-    } else if (b.state === "shot" && b.fl && b.fl.t < 5) {
+    } else if (b.state === "shot" && b.fl && b.fl.t < 6) {
       // Blend out of the hand over the first few steps so the release doesn't pop.
-      const rig = this.rigs[b.fl.shooter]!;
-      const u = b.fl.t / 5;
-      bx = lerpN(vx(rig.hand), bx, u);
-      by = lerpN(rig.hand.y + CT.ballR, by, u);
-      bz = lerpN(vz(rig.hand), bz, u);
+      const u = b.fl.t / 6;
+      wbx = lerpN(this.lastBall.x, wbx, u);
+      by = lerpN(this.lastBall.y, by, u);
+      wbz = lerpN(this.lastBall.z, wbz, u);
       this.spin -= dt * 9;
     } else this.spin -= dt * (b.state === "shot" ? 9 : 3);
-    const wbx = flip ? -bx : bx;
-    const wbz = flip ? CT.len - bz : bz;
+    if (holder >= 0) this.lastBall.set(wbx, by, wbz);
     this.ball.position.set(wbx, by, wbz);
     this.ball.rotation.x = this.spin;
     this.ballBlob.position.set(wbx, 0.03, wbz);
@@ -1279,6 +1109,18 @@ export class Court3D {
     this.sun.target.position.set(0, 0, wbz);
     const bs = CT.ballR * (1 + by * 0.06);
     this.ballBlob.scale.set(bs, bs, 1);
+
+    // Somebody comes down: dust off the floor.
+    for (let i = 0; i < sim.ents.length; i++) {
+      const e = sim.ents[i]!;
+      const up = this.wasUp[i] ?? 0;
+      if (e.z <= 0.02 && up > 1.2) {
+        this.fx.spawn("puff", this.wx(e.x), 0.4, this.wz(e.y), 0xfff4e2, 1.4, 4.4 + up * 0.5, 0.55, 0.3, 0.9);
+        this.fx.spawn("ring", this.wx(e.x), 0.04, this.wz(e.y), 0xffffff, 1.2, 4.6, 0.4, 0.3);
+      }
+      this.wasUp[i] = e.z <= 0.02 ? 0 : Math.max(up, e.z);
+    }
+    this.fx.tick(dt);
 
     // Net and rim shake.
     this.netT += dt;
@@ -1355,8 +1197,8 @@ export class Court3D {
     // Bringing it up, the ball handler's feet stay in the picture.
     const back = clamp(Math.max(deep, b.y), 14, 80);
     const far = Math.max(0, back - 28);
-    const cz = (five ? Math.max(back + (wide ? 31 : 40) + far * 0.3, wide ? 57 : 68) : clamp(f.y + (wide ? 36 : 46), wide ? 50 : 62, 90)) + near;
-    const cy = Math.min(33, (wide ? 17.5 : 22) + (cz - 57) * 0.3 + rise);
+    const cz = (five ? Math.max(back + (wide ? 40 : 51) + far * 0.36, wide ? 72 : 86) : clamp(f.y + (wide ? 37 : 48), wide ? 52 : 64, 104)) + near * 1.25;
+    const cy = Math.min(40, (five ? (wide ? 21.5 : 27) + (cz - 72) * 0.3 : (wide ? 15.5 : 20) + (cz - 52) * 0.3) + rise);
     const lookZ = (five ? deep * 0.62 + 4 - far * 0.02 : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
     const k = this.snap ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
     this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, cy, cz), k);
@@ -1370,15 +1212,34 @@ export class Court3D {
     const sn = Math.sin(turn);
     const place = (v: THREE.Vector3) => this.tmp.set(v.x * cs + (v.z - CT.half) * sn, v.y, -v.x * sn + (v.z - CT.half) * cs + CT.half);
     this.cam.position.copy(place(this.camPos));
+    if (this.intro < 0) this.intro = this.arena && sim.game && !sim.opts.start && sim.n < 20 ? 0 : 9;
+    const opening = this.intro < 1.9;
+    // 0 → 1, most of the way there early, so the floor is square to the thumbs almost at once.
+    const inU = 1 - (1 - clamp(this.intro / 1.9, 0, 1)) ** 3;
+    if (opening) {
+      // The night opens from up in the building and settles in behind the ball.
+      this.intro += dt;
+      this.cam.position.lerpVectors(this.tmp.set(-44, 38, CT.half + 52), this.cam.position, inU);
+    }
     // A dunk or a block lands with a short push in and a shake.
     this.punch = Math.max(0, this.punch - dt * 2.6);
     if (this.punch > 0) {
       this.cam.position.y += Math.sin(this.clock * 70) * 0.22 * this.punch;
       this.cam.position.x += Math.cos(this.clock * 61) * 0.16 * this.punch;
     }
-    this.cam.zoom = 1 + this.punch * 0.07;
+    // It leans in a touch while a shot is going up.
+    this.shotZoom += ((sim.ents.some((e) => e.shot && e.shot.rel < 0) ? 0.045 : b.state === "shot" ? 0.02 : 0) - this.shotZoom) * Math.min(1, dt * 5);
+    this.cam.zoom = 1 + this.punch * 0.07 + this.shotZoom;
+    if (this.vig) this.vig.scale.z = 1;
     this.cam.updateProjectionMatrix();
     this.cam.lookAt(place(this.camLook));
+    if (opening) this.cam.lookAt(this.tmp.copy(place(this.camLook)).lerp(this.tmp2.set(0, 6, CT.half), 1 - inU));
+    if (this.debugView) {
+      this.cam.position.copy(this.debugView[0]);
+      this.cam.zoom = 1;
+      this.cam.updateProjectionMatrix();
+      this.cam.lookAt(this.debugView[1]);
+    }
 
     // A perfect release leaves a clean trail behind the ball.
     const live = this.trailOn > 0 && b.state === "shot";
@@ -1407,6 +1268,8 @@ export class Court3D {
     }
 
     if (!draw) return;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.mirror();
     this.renderer.render(this.scene, this.cam);
     this.adapt(dt);
   }
@@ -1418,8 +1281,16 @@ export class Court3D {
     if (this.slow < 2.5 || this.quality >= 3) return;
     this.slow = 0;
     this.quality++;
-    if (this.quality === 1) this.renderer.setPixelRatio(Math.min(this.pr, 1.5));
-    else if (this.quality === 2) this.renderer.setPixelRatio(1);
+    if (this.quality === 1) {
+      this.renderer.setPixelRatio(Math.min(this.pr, 1.5));
+      this.sun.shadow.mapSize.set(1024, 1024);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+    else if (this.quality === 2) {
+      this.renderer.setPixelRatio(1);
+      this.reflOn = false;
+    }
     else {
       this.arena?.thin(0.55);
       this.sun.castShadow = false;
@@ -1430,17 +1301,13 @@ export class Court3D {
       });
     }
     this.renderer.setSize(this.w, this.h, false);
+    this.sizeRefl();
   }
 
   dispose() {
     for (const r of this.rigs) r.dispose();
-    for (const l of this.looks) {
-      l.jersey.dispose();
-      l.shorts.dispose();
-      l.trim.dispose();
-    }
     for (const d of this.disposables) d.dispose();
-    this.parts.dispose();
+    this.blobGeo.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }

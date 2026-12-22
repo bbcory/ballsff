@@ -6,7 +6,9 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
-  "Rebuild: run a real NFL franchise (trades, free agents, the draft, depth charts), then play the games yourself in Jump In | /rebuild",
+  "Gameday: play football and basketball yourself, against the computer or a real person. Ranked has six tiers and a new season every month, and first place takes the champion title | /rebuild?at=gameday",
+  "Rebuild: take over a real team in football, basketball, baseball or hockey. Trade, sign, draft, answer to the owner and do it again next year. It has its own spot in the main tabs | /rebuild",
+  "Daily games moved: today's games, unlimited play, streaks and leaderboards are in Levels now. Tap your BB Points at the top of any screen | /points?tab=games",
   "Games: every daily now leads into the next one with a progress track for the day, answer streaks build with sound and sparks, and Higher or Lower puts the buttons at your thumb | /games",
   "Season reveal: when the regular season ends, open the app to watch your league's playoff field revealed seed by seed, and in dynasty leagues the Race to the 1.01 counted down to the first pick. Rewatch it any time from Race to the 1.01 | /pick-race",
   "Hide a game's score: watching one game and checking the rest? Tap the crossed-out eye on any live game in Scores and its score, clock and plays stay hidden until you bring it back | /live",
@@ -212,12 +214,12 @@ export const RECENT_HIGHLIGHTS: string[] = [
 
 /** Split "Text | /path" into its words and optional in-app link. */
 /**
- * Drops Big Baller lines while he's switched off, and Rebuild / Jump In lines until the Rebuild launch switch
+ * Drops Big Baller lines while he's switched off, and Rebuild / Gameday / "Daily games moved" lines until the Rebuild launch switch
  * is on (rebuild-flag.ts), so posts, Discord and notes never advertise what members can't open yet. A Rebuild
- * line is one that starts with "Rebuild" or "Jump In". Dec 21, 2026: the launch line waits here for the switch.
+ * line is one that starts with "Rebuild", "Gameday" or "Daily games moved": the launch lines wait here for the switch.
  */
 export function visibleHighlights(lines: string[], ballerOn: boolean, rebuildOn = false): string[] {
-  return lines.filter((l) => (ballerOn || !/big baller/i.test(l)) && (rebuildOn || !/^\s*(rebuild|jump in)\b/i.test(l)));
+  return lines.filter((l) => (ballerOn || !/big baller/i.test(l)) && (rebuildOn || !/^\s*(rebuild|gameday|jump in|daily games moved)\b/i.test(l)));
 }
 
 export function parseBullet(raw: string): { text: string; to: string | null } {

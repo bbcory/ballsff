@@ -34,6 +34,8 @@ export async function runNightlyCleanup() {
     // Games: Unlimited runs started and never finished (Dailies stay so a day's attempt is kept); duels nobody joined.
     { name: "games_runs_open", run: () => del("games_runs", (q) => q.eq("status", "open").eq("mode", "unlimited").lt("created_at", ago(3))) },
     { name: "games_duels_stale", run: () => del("games_duels", (q) => q.eq("status", "waiting").lt("created_at", ago(7))) },
+    // Gameday: games nobody ever played (finished ones are people's history and stay).
+    { name: "gameday_matches_unplayed", run: () => del("gameday_matches", (q) => q.in("status", ["lobby", "expired"]).lt("created_at", ago(3))) },
     // Locked-out requests: closed ones after 30 days, anything after 90.
     { name: "support_requests_closed", run: () => del("support_requests", (q) => q.neq("status", "open").lt("created_at", ago(30))) },
     { name: "support_requests_old", run: () => del("support_requests", (q) => q.lt("created_at", ago(90))) },
@@ -63,6 +65,21 @@ export async function runNightlyCleanup() {
 
   // Not cleanup, but nightly and cheap: check last week's scores against ESPN for the linked league.
   steps.push({ name: "bracket_events", run: async () => (await import("./brackets.server")).refreshActiveEvents() });
+  // The 1st of the month: finish last month's Gameday seasons (badges, points, the champion's title). A few hundred people a night at most.
+  steps.push({
+    name: "gameday_seasons",
+    run: async () => {
+      const [{ gamedayStore }, { gamedayCore }] = await Promise.all([import("./gameday/store.server"), import("./gameday/core.server")]);
+      const core = gamedayCore((await gamedayStore()).store);
+      let paid = 0;
+      for (let i = 0; i < 8; i++) {
+        const n = await core.closeSeasons(25);
+        paid += n;
+        if (!n) break;
+      }
+      return paid;
+    },
+  });
   steps.push({ name: "season_finales", run: async () => (await (await import("./season-finale.server")).sweepSeasonFinales()).finalized });
   steps.push({ name: "projection_check", run: async () => { const r = await (await import("./projection-check.server")).runProjectionCheck(); return "mismatches" in r ? r.mismatches : 0; } });
   steps.push({ name: "scoring_check", run: async () => { const r = await (await import("./scoring-check.server")).runScoringCheck(); return "mismatches" in r ? r.mismatches : 0; } });

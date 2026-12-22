@@ -79,6 +79,7 @@ export function OnlineMatch({
   names,
   transport,
   onOver,
+  onScore,
   onLeave,
 }: {
   seat: 0 | 1;
@@ -91,8 +92,10 @@ export function OnlineMatch({
   lineups: [Lineup, Lineup];
   names: [string, string];
   transport: Transport;
-  /** The match ended on this phone: report the score. */
-  onOver: (score: [number, number], dispute?: boolean) => void;
+  /** The match ended on this phone: report the score. `left` = the other phone went away and this one took the win. */
+  onOver: (score: [number, number], dispute?: boolean, left?: boolean) => void;
+  /** The score as of the last finished down, whenever it changes. */
+  onScore?: ((score: [number, number]) => void) | undefined;
   onLeave: () => void;
 }) {
   const host = seat === 0;
@@ -273,6 +276,9 @@ export function OnlineMatch({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transport]);
 
+  const scoreRef = useRef(onScore);
+  scoreRef.current = onScore;
+  useEffect(() => scoreRef.current?.([m.score[0], m.score[1]]), [m.score]);
   // --- a new down to call: reset, start the clock
   useEffect(() => {
     if (m.over) {
@@ -552,7 +558,7 @@ export function OnlineMatch({
                     const mine = Math.max(m.score[seat], m.score[seat === 0 ? 1 : 0] + 1);
                     const score: [number, number] = seat === 0 ? [mine, m.score[1]] : [m.score[0], mine];
                     overSent.current = true;
-                    onOver(score);
+                    onOver(score, false, true);
                     setM({ ...m, score, over: true });
                   }}
                   className="mt-2 h-10 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground"

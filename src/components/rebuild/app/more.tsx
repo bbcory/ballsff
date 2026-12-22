@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { useApp } from "./use-app";
 import { BetaTesters } from "../beta-testers";
-import { LaunchCard } from "../start-screen";
+import { LaunchCard } from "./launch-card";
 import { RealismCheck } from "../nfl-door";
 import { Sheet, TeamMark } from "../kit";
 import { useAuth } from "@/lib/auth";
