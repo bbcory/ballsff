@@ -78,7 +78,7 @@ function Card({ save, p, update, goTrade }: P & { goTrade: (deal: string) => voi
       {!!p.yrs?.length && (
         <Section title="Career">
           <div className="flex pb-1 text-[11px] font-semibold text-muted-foreground"><span className="w-16">Season</span><span className="flex-1">Team</span>{(p.p === "G" ? ["GP", "W", "SV%"] : ["GP", "G", "A", "P"]).map((h) => <span key={h} className="w-10 text-right">{h}</span>)}</div>
-          <div className="nh-list">{[...p.yrs].reverse().map((y, i) => <div key={i} className="flex py-1.5 text-sm tabular-nums"><span className="w-16 text-muted-foreground">{seasonLabel(y[0])}</span><span className="min-w-0 flex-1 truncate">{y[2]}{y[1] !== "NHL" ? ` (${y[1]})` : ""}</span>{(p.p === "G" ? [y[3], y[4], `.${String(y[5]).padStart(3, "0")}`] : [y[3], y[4], y[5], y[4] + y[5]]).map((v, j) => <span key={j} className="w-10 text-right">{v}</span>)}</div>)}</div>
+          <div className="nh-list">{[...p.yrs].reverse().map((y, i) => <div key={i} className="flex py-1.5 text-sm tabular-nums"><span className="w-16 text-muted-foreground">{seasonLabel(y[0])}</span><span className="min-w-0 flex-1 leading-snug">{y[2]}{y[1] !== "NHL" ? ` (${y[1]})` : ""}</span>{(p.p === "G" ? [y[3], y[4], `.${String(y[5]).padStart(3, "0")}`] : [y[3], y[4], y[5], y[4] + y[5]]).map((v, j) => <span key={j} className="w-10 text-right">{v}</span>)}</div>)}</div>
           <CareerLine save={save} p={p} />
         </Section>
       )}
