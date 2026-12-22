@@ -27,7 +27,7 @@ async def main():
         page.on("console", lambda m: errs.append("console:" + m.text[:300]) if m.type == "error" and "favicon" not in m.text and "Failed to load resource" not in m.text else None)
         await page.goto(BASE + "/rebuild", wait_until="networkidle", timeout=180000)
         await page.wait_for_timeout(2500)
-        await page.evaluate("() => { try { localStorage.setItem('bb-rebuild-sport','nba'); } catch {} }")
+        await page.evaluate("() => { try { localStorage.setItem('bb-rebuild-app', JSON.stringify({seen: true, toured: true, sport: 'nba'})); } catch {} }")
         if save_name != "-":
             save = json.load(open(f"/tmp/nb/saves/{save_name}.json"))
             await page.evaluate(INJECT, save)

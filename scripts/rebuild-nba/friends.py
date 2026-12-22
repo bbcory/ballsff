@@ -14,8 +14,8 @@ async def main():
             print(n[0],label,"w",w,[k for k in("undefined","NaN","[object") if k in t],errs[-1:] ); errs.clear()
         async def who(u,path="/rebuild/f-HOOPS2?tab=hub"):
             await g.evaluate("(u)=>localStorage.setItem('fake-user',u)",u); await g.goto(B+path,wait_until="domcontentloaded"); await g.wait_for_timeout(3500)
-        await g.goto(B+"/rebuild",wait_until="networkidle",timeout=180000)
-        await g.evaluate("()=>{localStorage.clear();localStorage.setItem('bb-rebuild-sport','nba')}"); await who("cory","/rebuild"); await shot("door")
+        await g.goto(B+"/rebuild?at=franchise&sport=nba",wait_until="networkidle",timeout=180000)
+        await g.evaluate("()=>{localStorage.clear();localStorage.setItem('bb-rebuild-app',JSON.stringify({seen:true,toured:true,sport:'nba'}))}"); await who("cory","/rebuild?at=franchise&sport=nba"); await shot("door")
         await g.get_by_role("button",name="Start a league").first.click(); await g.wait_for_timeout(400)
         await g.get_by_placeholder("Name it").fill("Sunday Run"); await g.get_by_text("Boston Celtics").click(); await shot("make")
         await g.locator(".nb-cta",has_text="Start the league").click(); await g.wait_for_timeout(7000); await shot("home as commissioner",True)
@@ -39,6 +39,6 @@ async def main():
         await g.evaluate("""async()=>{localStorage.setItem('fake-user','cory');const m=await import('/scripts/rebuild-nba/friends-mock.ts');for(let i=0;i<30;i++){const v=await m.friendsPeek({data:{code:'HOOPS2'}});if(v.info.step==='fa')break;await m.friendsAdvance({data:{code:'HOOPS2',kind:v.info.clock===undefined?'next':'skip'}})}}""")
         await who("sam"); await shot("free agency, GM",True); await who("cory"); await shot("free agency, commissioner")
         await g.get_by_label("League settings").click(); await shot("settings")
-        await who("cory","/rebuild"); await shot("door with a league")
+        await who("cory","/rebuild?at=franchise&sport=nba"); await shot("door with a league")
         await b.close()
 asyncio.run(main())
