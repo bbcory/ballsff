@@ -572,7 +572,10 @@ export function extend(save: MlbSave, id: string, o: Offer): { ok: boolean; why?
   const ask = extensionAsk(save, p);
   if (o.years < 2) return { ok: false, why: "An extension is at least two years." };
   if (o.aav * o.years < ask.aav * Math.min(o.years, ask.years) * 0.97 || o.years > ask.years + 2) return { ok: false, why: `${p.n} wants about ${fmtMoney(ask.aav)} a year over ${ask.years} years.` };
-  p.c = makeContract(save.season, o);
+  // During the season he finishes this year at the pay he already has; the new money starts next year.
+  const now = salaryIn(p, save.season);
+  if (save.phase === "winter" || !now) p.c = makeContract(save.season, o);
+  else p.c = { ...makeContract(save.season, o), y: [now, ...Array.from({ length: o.years }, () => o.aav)] };
   p.tr = Math.min(100, trustOf(p) + 15);
   delete p.td;
   logMove(save, p.t, "extend", p, `Extended: ${o.years} years, ${fmtMoney(o.aav)} a year.`);
@@ -647,6 +650,14 @@ export function promoteReady(save: MlbSave, t: number) {
     }
   }
   moved(save);
+}
+
+/** Have your staff pick your 26 for Opening Day. */
+export function autoSpring(save: MlbSave) {
+  promoteReady(save, save.team);
+  fillForty(save, save.team);
+  setOpeningRoster(save, save.team);
+  refreshCard(save, save.team);
 }
 
 /** Why you can't move on from this stop yet (null when you can). */

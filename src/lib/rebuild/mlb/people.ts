@@ -33,6 +33,8 @@ export interface Owner {
   offers?: number[];
   /** How free agents see your front office (0-100). */
   rep: number;
+  /** Weeks a promise has gone unkept, by "player:season". */
+  strikes?: Record<string, number>;
 }
 
 export const GOAL_TEXT: Record<Owner["goal"], string> = {
@@ -141,9 +143,9 @@ export function weeklyPeople(save: MlbSave) {
     if (p.pm && p.pm.y === save.season && role !== "minors") {
       const kept = p.pm.k === role || (p.pm.k === "callup" && p.lv === 0);
       if (!kept && save.day > 20) {
-        const key = `pm:${p.id}:${save.season}`;
-        const strikes = ((save.owner as unknown as Record<string, number>)?.[key] ?? 0) + 1;
-        if (save.owner) (save.owner as unknown as Record<string, number>)[key] = strikes;
+        const key = `${p.id}:${save.season}`;
+        const strikes = (save.owner?.strikes?.[key] ?? 0) + 1;
+        if (save.owner) (save.owner.strikes ??= {})[key] = strikes;
         if (strikes === 3) {
           d -= 28;
           if (save.owner) save.owner.rep = Math.max(0, save.owner.rep - 6);
@@ -157,6 +159,24 @@ export function weeklyPeople(save: MlbSave) {
       save.inbox.push({ d: save.day, k: "people", id: p.id, t: `${p.n} has asked for a trade. ${role === "minors" ? "He thinks he belongs in the majors." : "He isn't happy with his role."}` });
     }
   }
+}
+
+export type PromiseKind = NonNullable<MPlayer["pm"]>["k"];
+export const PROMISE_TEXT: Record<PromiseKind, string> = { everyday: "An everyday job", rotation: "A rotation spot", closer: "The ninth inning", callup: "A call-up this season" };
+/** The promise that would matter to him right now, or null when he already has the job. */
+export function promiseFor(save: MlbSave, p: MPlayer): PromiseKind | null {
+  if (p.t !== save.team || p.pm?.y === save.season) return null;
+  const role = roleNow(save, p);
+  if (role === "minors") return p.r40 && p.ovr >= 60 ? "callup" : null;
+  if (p.p === "SP") return role === "rotation" ? null : "rotation";
+  if (p.p === "RP") return role === "closer" || p.ovr < 78 ? null : "closer";
+  return role === "everyday" ? null : "everyday";
+}
+/** Promise him a job. He's happier today; break it and you lose more than you gained. */
+export function promise(save: MlbSave, p: MPlayer, k: PromiseKind) {
+  p.pm = { k, y: save.season };
+  p.tr = Math.min(100, trustOf(p) + 14);
+  if (trustOf(p) >= 35) delete p.td;
 }
 
 /** Your reputation with free agents: the owner's record with promises and how your own players feel. */

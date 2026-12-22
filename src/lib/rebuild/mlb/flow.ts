@@ -9,16 +9,46 @@ import { keyDays } from "./rules";
 import { cardBroken, lastDay, myGameToday, pctOf, simDay, simPostDay, type DayReport, type GameRec, type MlbSave } from "./season";
 import { beginWinter, freeAgents, promoteReady, sign, simWinter } from "./offseason";
 import { aiDeadlineTrades, shopPlayer, teamMode } from "./trade";
-import { activeList, fortyCount, orgOf } from "./roster";
+import { activeLimit, activeList, fortyCount, getPlayer, orgOf, pitcherLimit, type MoveResult } from "./roster";
 import { RULES, minSalary } from "./rules";
-import { isPitcherPos } from "./types";
-import { marketAsk, payrollOf, yearsLeft } from "./money";
+import { isPitcherPos, type MPlayer } from "./types";
+import { fmtMoney, marketAsk, payrollOf, yearsLeft } from "./money";
 import { makeRng, mixSeed } from "../../games/rng";
 
 export interface Decision {
   /** draft, deadline, lineup, people, offer, october, over. */
   k: "draft" | "deadline" | "lineup" | "people" | "offer" | "october" | "over" | "game";
   t: string;
+}
+
+/** Why your club can't play today (null when it can): the active roster has to be legal. */
+export function rosterProblem(save: MlbSave): string | null {
+  if (save.assist["roster"] || (save.phase !== "season" && save.phase !== "post")) return null;
+  const act = activeList(save, save.team);
+  const lim = activeLimit(save);
+  const arms = act.filter((p) => isPitcherPos(p.p)).length;
+  if (fortyCount(save, save.team) > RULES.fortyMan) return `Your 40-man roster is at ${fortyCount(save, save.team)}. The limit is ${RULES.fortyMan}.`;
+  if (act.length > lim) return `Your active roster is at ${act.length}. The limit is ${lim}.`;
+  if (arms > pitcherLimit(save)) return `You have ${arms} pitchers on the active roster. The limit is ${pitcherLimit(save)}.`;
+  if (act.length < RULES.active - 1) return `Your active roster is down to ${act.length}. Call someone up: you play with at least 25.`;
+  return null;
+}
+
+/** Once free agency's weeks are over, an unsigned player takes a one-year deal at a discount, today. */
+export function lateAsk(save: MlbSave, p: MPlayer): number {
+  return Math.max(minSalary(save.season), Math.round((marketAsk(save, p).aav * (save.phase === "winter" ? 0.75 : 0.55)) / 50) * 50);
+}
+export function signNow(save: MlbSave, id: string): MoveResult {
+  const p = getPlayer(save, id);
+  if (!p || p.t !== -1) return { ok: false, why: "He isn't a free agent." };
+  if (fortyCount(save, save.team) >= RULES.fortyMan) return { ok: false, why: "Your 40-man roster is full. Make room first." };
+  const aav = lateAsk(save, p);
+  const room = payrollOf(save, save.team).room;
+  if (aav > room && aav > minSalary(save.season) * 2) return { ok: false, why: `That's more than the owner will spend. You have ${fmtMoney(Math.max(0, room))} left in the budget.` };
+  if (save.phase === "season" && !save.assist["roster"] && activeList(save, save.team).length >= activeLimit(save)) return { ok: false, why: "Your active roster is full. Send someone down first." };
+  if (save.phase === "post") return { ok: false, why: "It's too late to add a player for October." };
+  sign(save, p, save.team, { years: 1, aav });
+  return { ok: true };
 }
 
 /** Is the draft waiting on you today? */
@@ -31,6 +61,14 @@ export function decisions(save: MlbSave): Decision[] {
   if (save.phase !== "season" && save.phase !== "post") return out;
   if (draftDue(save) && myNextPick(save) && !save.assist["draft"]) out.push({ k: "draft", t: "Draft day. You're on the clock." });
   if (save.phase === "season" && cardBroken(save, save.team) && !save.assist["roster"]) out.push({ k: "lineup", t: "Someone in your lineup, rotation or bullpen can't play. Fix your card." });
+  const bad = rosterProblem(save);
+  if (bad) out.push({ k: "lineup", t: bad });
+  if (!save.assist["roster"]) {
+    const hurt = activeList(save, save.team).filter((p) => (p.inj?.d ?? 0) >= 8);
+    if (hurt.length && save.inbox.some((i) => i.k === "injury" && i.d >= save.day - 1 && hurt.some((p) => p.id === i.id))) out.push({ k: "lineup", t: `${(hurt[0] as MPlayer).n} is out about ${hurt[0]?.inj?.d} days. Put him on the injured list and call someone up.` });
+    const back = orgOf(save, save.team).find((p) => p.inj?.il && p.inj.d <= 0 && (p.inj.until ?? 0) <= save.day);
+    if (back) out.push({ k: "lineup", t: `${back.n} is healthy and ready to come off the injured list.` });
+  }
   const kd = keyDays(save.day0);
   if (save.phase === "season" && save.day === kd.deadline) out.push({ k: "deadline", t: "Trade deadline day. After today, no trades until the World Series ends." });
   if (save.offersIn?.some((o) => o.d === save.day)) out.push({ k: "offer", t: "A club has sent you a trade offer." });
@@ -106,12 +144,28 @@ export function advanceDay(save: MlbSave, opts: { auto?: boolean } = {}): DayRep
   return report;
 }
 
+/** What would stop a sim right now: something that needs you, or a game worth your night. */
+export function stopHere(save: MlbSave, stopAtGame?: number): Decision | null {
+  const d = decisions(save)[0];
+  if (d) return d;
+  const g = myGameToday(save);
+  if (g && stopAtGame != null) {
+    const gi = gameInterest(save, g);
+    if (gi.score >= stopAtGame) return { k: "game", t: gi.why || "A game worth watching" };
+  }
+  return null;
+}
+
 /** Sim until something needs you, a game worth watching comes up, or the season ends. */
 export function simToDecision(save: MlbSave, opts: { stopAtGame?: number; maxDays?: number } = {}): Decision | null {
   let guard = 0;
   const max = opts.maxDays ?? 200;
+  // Something that has to be fixed first stops the sim before it starts; everything else was already seen.
+  const stop = rosterProblem(save);
+  if (stop) return { k: "lineup", t: stop };
   while ((save.phase === "season" || save.phase === "post") && guard++ < max) {
     const before = save.phase;
+    if (draftDue(save) && myNextPick(save) && !save.assist["draft"]) return { k: "draft", t: "Draft day. You're on the clock." };
     advanceDay(save);
     const d = decisions(save)[0];
     if (d) return d;

@@ -3293,3 +3293,82 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .rb-banner { animation: rb-banner .34s cubic-bezier(.2, .9, .2, 1) both; }
 @keyframes rb-banner { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { .rb-banner { animation: none; } }
+
+/* ---------------------------------------------------------------- Rebuild MLB
+   "The scoreboard in center field": numbers hung in slots, chalk lines, bases and count lamps where
+   football uses slants and basketball uses arcs. The infield arc is the only curve.
+   Lives inside .rebuild (team color variables come from there). Semantic tokens only. */
+.mb { --mb-chalk: color-mix(in oklch, var(--foreground) 30%, transparent); }
+.mb-sec { margin-top: 1.5rem; }
+.mb-sec:first-child { margin-top: 0; }
+.mb-sec-h { display: flex; align-items: center; gap: .6rem; min-height: 1.9rem; margin-bottom: .55rem; border-bottom: 2px solid var(--mb-chalk); }
+.mb-sec-h h2 { flex: 1; min-width: 0; font-family: var(--font-display); font-size: 1.2rem; line-height: 1; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-top: .1em; }
+/* Section marker: a base. */
+.mb-base { flex: none; width: .68rem; height: .68rem; margin: 0 .12rem; background: var(--tm-ink); transform: rotate(45deg); box-shadow: inset 0 0 0 2px var(--tm2); }
+.mb-list > * + * { border-top: 1px solid color-mix(in oklch, var(--border) 70%, transparent); }
+.mb-num { font-family: var(--font-display); line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+/* A number hung on the board: every digit in its own slot. */
+.mb-slots { display: inline-flex; gap: 2px; font-family: var(--font-display); font-size: var(--slot, 2rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.mb-slots b { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: .72em; height: 1.18em; padding: .1em .08em 0; font-weight: inherit; background: var(--background); box-shadow: inset 0 0 0 1px var(--border); }
+.mb-slots b::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: color-mix(in oklch, var(--foreground) 10%, transparent); }
+.mb-slots i { align-self: center; padding: 0 .06em; font-style: normal; color: var(--muted-foreground); }
+/* Header: the board itself. */
+.mb-board { position: relative; margin: -0.75rem -0.75rem 0; background: var(--surface); border-bottom: 3px solid var(--tm-ink); }
+.mb-board-team { display: flex; align-items: center; justify-content: center; padding: .1em .55rem 0; min-width: 4.6rem; font-family: var(--font-display); font-size: 2.1rem; line-height: 1; background: var(--tm); color: var(--tm-on); box-shadow: inset -4px 0 0 var(--tm2); }
+.mb-tile { display: inline-flex; align-items: center; justify-content: center; flex: 1; min-width: 0; height: 1.35rem; padding-top: .1em; font-family: var(--font-display); font-size: .85rem; line-height: 1; background: var(--background); color: var(--muted-foreground); box-shadow: inset 0 0 0 1px var(--border); }
+.mb-tile[data-r="W"] { color: var(--success); }
+.mb-tile[data-r="L"] { color: var(--destructive); }
+/* A frame with a batter's-box corner. */
+.mb-box { position: relative; border: 1px solid var(--border); background: var(--surface); }
+.mb-box::before, .mb-box::after { content: ""; position: absolute; width: .8rem; height: .8rem; pointer-events: none; border: 2px solid var(--mb-chalk); }
+.mb-box::before { left: -1px; top: -1px; border-right: 0; border-bottom: 0; }
+.mb-box::after { right: -1px; bottom: -1px; border-left: 0; border-top: 0; }
+/* Tabs: a chalk line with the chosen tab on a base path. */
+.mb-tabs { display: flex; gap: 1.15rem; overflow-x: auto; margin: 0 -0.75rem; padding: 0 .75rem; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.mb-tabs::-webkit-scrollbar { display: none; }
+.mb-tab { flex: none; position: relative; height: 2.75rem; font-family: var(--font-display); font-size: 1.05rem; letter-spacing: .04em; color: var(--muted-foreground); white-space: nowrap; }
+.mb-tab[aria-selected="true"] { color: var(--foreground); }
+.mb-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--tm-ink); }
+/* The main action. */
+.mb-cta { position: relative; display: flex; align-items: center; justify-content: center; gap: .55rem; width: 100%; min-height: 3.3rem; padding: .5rem 1.4rem; font-family: var(--font-display); font-size: 1.3rem; line-height: 1; letter-spacing: .04em; color: var(--primary-foreground); background: var(--primary); }
+.mb-cta::after { content: ""; position: absolute; inset: 4px; border: 1px solid currentColor; opacity: .28; pointer-events: none; }
+.mb-cta:disabled { opacity: .5; }
+.mb-cta:active:not(:disabled) { filter: brightness(.92); }
+/* Position tab. */
+.mb-pos { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.1rem; height: 1.4rem; padding-top: .08em; font-family: var(--font-display); font-size: .86rem; line-height: 1; color: var(--muted-foreground); background: var(--background); box-shadow: inset 0 0 0 1px var(--border); }
+.mb-pos[data-tone="hurt"] { color: var(--destructive); box-shadow: inset 0 0 0 1px var(--destructive); }
+.mb-pos[data-tone="team"] { color: var(--foreground); box-shadow: inset 0 0 0 1px var(--tm-ink); }
+.mb-pos[data-tone="gold"] { color: var(--foreground); box-shadow: inset 0 0 0 1px var(--primary); }
+/* Rating plates: square, no cut corner. */
+.mb-plate { display: inline-flex; align-items: center; justify-content: center; flex: none; padding-top: .08em; font-family: var(--font-display); line-height: 1; font-variant-numeric: tabular-nums; }
+.mb-plate[data-tier="elite"] { background: var(--primary); color: var(--primary-foreground); }
+.mb-plate[data-tier="star"] { background: var(--foreground); color: var(--background); }
+.mb-plate[data-tier="reg"] { background: var(--surface-2); color: var(--foreground); box-shadow: inset 0 0 0 1px var(--border); }
+.mb-plate[data-tier="low"] { background: transparent; color: var(--muted-foreground); box-shadow: inset 0 0 0 1px var(--border); }
+/* Count lamps. */
+.mb-lamp { display: inline-block; flex: none; width: .6rem; height: .6rem; border-radius: 50%; background: var(--background); box-shadow: inset 0 0 0 1px var(--border); }
+.mb-lamp[data-on="1"] { background: var(--lamp, var(--success)); box-shadow: none; }
+.mb-lamp[data-on="now"] { background: var(--primary); box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 28%, transparent); }
+/* Line score. */
+.mb-line { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.mb-line th { font-size: .66rem; font-weight: 600; color: var(--muted-foreground); padding: 0 0 .2rem; text-align: center; }
+.mb-line td { height: 1.9rem; text-align: center; font-family: var(--font-display); font-size: 1.05rem; line-height: 1; padding-top: .1em; border: 1px solid var(--border); background: var(--background); }
+.mb-line td[data-t] { font-size: 1.05rem; text-align: left; padding-left: .45rem; }
+.mb-line td[data-k="r"] { font-size: 1.35rem; background: var(--surface-2); }
+.mb-line td[data-live="1"] { box-shadow: inset 0 0 0 2px var(--primary); }
+/* The field. */
+.mb-field { position: relative; width: 100%; aspect-ratio: 1 / .92; }
+.mb-field svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mb-grass { fill: color-mix(in oklch, var(--success) 10%, var(--background)); }
+.mb-dirt { fill: color-mix(in oklch, var(--warning) 13%, var(--background)); }
+.mb-chalk { fill: none; stroke: var(--mb-chalk); }
+.mb-bag { fill: var(--foreground); }
+.mb-spot { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; width: 5.4rem; text-align: center; }
+.mb-spot-n { max-width: 100%; padding: 1px .3rem 0; font-size: .7rem; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: color-mix(in oklch, var(--background) 82%, transparent); }
+/* Bases in a live game. */
+.mb-bases { position: relative; width: 3.6rem; height: 2.7rem; flex: none; }
+.mb-bases i { position: absolute; width: 1.05rem; height: 1.05rem; transform: rotate(45deg); background: var(--background); box-shadow: inset 0 0 0 2px var(--mb-chalk); }
+.mb-bases i[data-on="1"] { background: var(--primary); box-shadow: none; }
+.mb-pop { animation: mb-pop .26s cubic-bezier(.2, .9, .2, 1) both; }
+@keyframes mb-pop { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mb-pop { animation: none; } }

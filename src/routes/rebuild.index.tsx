@@ -5,6 +5,7 @@ import { APP_NAME } from "@/lib/app-config";
 import { askConfirm } from "@/components/confirm-host";
 import { Chips, Ovr, Panel, readableOn, RebuildShell, TeamMark, recordText } from "@/components/rebuild/kit";
 import { StartScreen } from "@/components/rebuild/start-screen";
+import { MlbDoor } from "@/components/rebuild/mlb/mlb-door";
 import { useAuth } from "@/lib/auth";
 import { Difficulty, TeamPreview } from "@/components/rebuild/team-preview";
 import { recordOf } from "@/components/rebuild/use-save";
@@ -29,11 +30,35 @@ export const Route = createFileRoute("/rebuild/")({
 
 type Step = { kind: "home" } | { kind: "start"; slot: number } | { kind: "team"; slot: number; at: "today" | "offseason" };
 
+type Sport = "nfl" | "mlb";
+const SPORTS: { v: Sport; label: string }[] = [
+  { v: "nfl", label: "Football" },
+  { v: "mlb", label: "Baseball" },
+];
+
 function RebuildHome() {
   const { isSiteAdmin } = useAuth();
   const search = Route.useSearch();
   const [saves, setSaves] = useState<(SaveMeta | null)[] | null>(null);
   const [step, setStep] = useState<Step>({ kind: "home" });
+  // Which sport's front door is showing (remembered on the device).
+  const [sport, setSport] = useState<Sport>("nfl");
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem("bb-rebuild-sport") as Sport | null;
+      if (v && SPORTS.some((x) => x.v === v) && !search.do) setSport(v);
+    } catch {
+      /* private mode */
+    }
+  }, [search.do]);
+  const pickSport = (v: Sport) => {
+    setSport(v);
+    try {
+      localStorage.setItem("bb-rebuild-sport", v);
+    } catch {
+      /* private mode */
+    }
+  };
   const reload = () => void listSaves().then(setSaves).catch(() => setSaves([null, null, null]));
   useEffect(reload, []);
   const [pack, setPack] = useState<RebuildPack | null>(null);
@@ -44,6 +69,13 @@ function RebuildHome() {
 
   return (
     <RebuildShell title="Rebuild" back={false}>
+      <div className="mb-4">
+        <Chips value={sport} onChange={pickSport} options={SPORTS} />
+      </div>
+      {sport === "mlb" ? (
+        <MlbDoor />
+      ) : (
+        <>
       <StartScreen pack={pack} open={search.do}>
         <div className="space-y-2">
           {Array.from({ length: SAVE_SLOTS }, (_, slot) => {
@@ -55,6 +87,8 @@ function RebuildHome() {
         <p className="mt-2 text-[11px] text-muted-foreground">Pick any team and run it: cap, trades, free agency, scouting, the draft. Saves live on this device.</p>
       </StartScreen>
       {isSiteAdmin && <RealismCheck />}
+        </>
+      )}
     </RebuildShell>
   );
 }
