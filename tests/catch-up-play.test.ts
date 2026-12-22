@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATCH_UP_LOOK, missingLastPlay, playKey, playSentence } from "@/lib/catch-up-play";
+import { CATCH_UP_LOOK, missingLastPlay, playKey, playSentence, shortPlaySentence } from "@/lib/catch-up-play";
 
 const feed = [
   { text: "(0:47) (Shotgun) S.Rattler pass incomplete short right to J.Johnson." },
@@ -32,3 +32,16 @@ describe("missingLastPlay", () => {
     expect(playSentence("(0:47) (Shotgun) S.Rattler pass incomplete.")).toBe("S.Rattler pass incomplete.");
   });
 });
+
+describe("shortPlaySentence", () => {
+  it("drops the formation and the kicking crew after a touchdown", () => {
+    expect(shortPlaySentence("(Shotgun) T.DeVito pass short left to E.Raridon for 49 yards, TOUCHDOWN. A.Borregales extra point is GOOD, Center-J.Ashby, Holder-M.Wishnowsky.")).toBe(
+      "T.DeVito pass short left to E.Raridon for 49 yards, TOUCHDOWN.",
+    );
+  });
+  it("leaves other plays alone", () => {
+    expect(shortPlaySentence("(Shotgun) K.Walker up the middle to NE 30 for 10 yards (C.Jones).")).toBe("K.Walker up the middle to NE 30 for 10 yards (C.Jones).");
+    expect(shortPlaySentence("Jalen Brunson makes 26-foot three point jumper")).toBe("Jalen Brunson makes 26-foot three point jumper");
+  });
+});
+

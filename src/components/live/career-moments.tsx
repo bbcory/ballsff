@@ -1,3 +1,4 @@
+import { shortPlaySentence } from "@/lib/catch-up-play";
 import { useHiddenGames } from "@/lib/hidden-games";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -157,7 +158,7 @@ export function TopPlaysRail({ sport, competition = "" }: { sport: SportKey; com
             <PlayScoreBadge score={p.score} />
             <span className="min-w-0">
               <span className="block truncate text-[12px] font-bold">{p.athleteName}</span>
-              <span className="line-clamp-2 text-[10px] leading-snug text-muted-foreground">{p.text}</span>
+              <span className="line-clamp-2 text-[10px] leading-snug text-muted-foreground">{shortPlaySentence(p.text)}</span>
               <span className="block truncate text-[9px] font-semibold uppercase text-primary">{p.sport.toUpperCase()} · {p.team}{p.when ? ` · ${p.when}` : ""}</span>
             </span>
           </Link>

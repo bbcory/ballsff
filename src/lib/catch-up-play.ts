@@ -39,3 +39,15 @@ export function missingLastPlay(lastPlay: string, plays: readonly { text: string
   }
   return lastPlay.trim();
 }
+
+/**
+ * A play's sentence for a small card: no leading notes ("(Shotgun)"), and for football no kicking-crew
+ * details after a score ("A.Borregales extra point is GOOD, Center-J.Ashby, Holder-M.Wishnowsky.").
+ */
+export function shortPlaySentence(text: string): string {
+  return playSentence(text)
+    .replace(/\s+\(?[A-Z][\w.'-]* (?:extra point|two-point|kick) (?:is|attempt)\b.*$/i, "")
+    .replace(/,?\s*(?:Center|Holder)-[^,.)]*[,.)]?/g, "")
+    .trim();
+}
+
