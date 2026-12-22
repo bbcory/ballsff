@@ -1465,7 +1465,7 @@ export class PlaySim {
           if (carrier.y > 6 && !this.ents.some((x) => x.side === "d" && x !== e && x.stun <= 0 && !x.blk && x.y > carrier.y + 1)) p += 0.09;
           p = clamp(p, 0.2, 0.97) * (held ? 0.3 : 1);
           // The hit stick: a dive that lands is a sure tackle, unless he's mid-juke or lowering the shoulder, and then it whiffs.
-          if (diving) p = this.jukeT > 0 || this.truckT > 0 || this.spinT > 0 ? 0.08 : Math.max(p, 0.94);
+          if (diving) p = this.jukeT > 0 || this.truckT > 0 || this.spinT > 0 ? 0.2 : Math.max(p, 0.95);
           // Going for the ball instead of the man: an arm tackle.
           const stripping = e.id === this.userDef && this.stripT > 0 && !diving;
           if (stripping) p *= 0.62;
@@ -1479,7 +1479,8 @@ export class PlaySim {
               if (this.o.rng.next() < 0.5) return this.finish({ kind: "fum", yards: Math.round(carrier.y), air, target: carrier.id, by: e.id, td: false, note: `Fumble! ${e.p.n} knocks it out and the defense has it` });
               return this.finish({ kind, yards: Math.round(carrier.y), air, target: carrier.id, by: e.id, td: false, note: `Fumbled, but the offense fell on it` });
             }
-            return this.finish({ kind, yards: gain(), air, target: carrier.id, by: e.id, td: false, note: `Tackled by ${e.p.n}` });
+            // A hit stick that lands stops him cold: no falling forward for the extra yard.
+            return this.finish({ kind, yards: diving ? Math.round(carrier.y - 0.4) : gain(), air, target: carrier.id, by: e.id, td: false, note: diving ? `Leveled by ${e.p.n}` : `Tackled by ${e.p.n}` });
           }
           e.stun = 0.9;
           carrier.vx *= 0.5;
@@ -1814,7 +1815,10 @@ function botRun(sim: PlaySim) {
   const away = c.x >= near.x ? 1 : -1;
   // Still getting to the hole: stay on the design unless someone is right there.
   if (nd < 4.5 && !onTrack) sim.steerRun(away * 0.7);
-  if (nd < 1.7) sim.juke(away);
+  // He doesn't see every tackler coming: about half of them he tries to shake, the rest he runs into. (Dec 22, 2026:
+  // he used to juke every one, on time, which made a defender's dive tackle whiff nearly every time it was tried.)
+  const sees = (Math.round(near.sx * 7 + near.sy * 13 + c.sx * 3) + sim.ents.length) % 2 === 0;
+  if (nd < 1.7 && sees) sim.juke(away);
 }
 
 /** Run a whole down with the bot (no drawing). */
