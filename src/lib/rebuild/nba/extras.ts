@@ -9,7 +9,7 @@ import { NGameSim } from "./engine";
 import { makeSchedule, standings } from "./league";
 import { makeDeal, signPlayer, waive } from "./office";
 import { buildSide } from "./rotation";
-import { byId, lastYear, per, pushInbox, pushNews, rosterOf, salaryIn, type NbaSave } from "./save";
+import { isUser, byId, lastYear, per, pushInbox, pushNews, rosterOf, salaryIn, type NbaSave } from "./save";
 import { minSalary, ROSTER_MAX } from "./cba";
 import { BX, type NGame, type NPlayer } from "./types";
 
@@ -265,7 +265,7 @@ function buyouts(save: NbaSave) {
     const rows = standings(save);
     const to = save.teams
       .map((_, t) => t)
-      .filter((t) => t !== save.team && rosterOf(save, t).filter((x) => x.r !== "tw").length < ROSTER_MAX)
+      .filter((t) => !isUser(save, t) && rosterOf(save, t).filter((x) => x.r !== "tw").length < ROSTER_MAX)
       .sort((a, c) => rows[c]!.pct - rows[a]!.pct)[0];
     if (to === undefined) continue;
     if (signPlayer(save, to, p.id, makeDeal(save, minSalary(save.cap, p.exp), 1, 0), "min").ok) pushNews(save, { k: "sign", t: `${p.n} signs with the ${save.teams[to]!.n}`, x: `He gave up ${per(p.s.pts, p.s.gp)} points a game on a losing team for a shot at a title.`, tm: to, p: p.id });

@@ -10,7 +10,7 @@ import { genPlayer, namePools, prospectOvr, prospectPot, prospectTrait, type Nam
 import type { NbaPack, PackPlayer } from "./pack";
 import { growthLeft } from "./ratings";
 import { buildSide } from "./rotation";
-import { isHurt, NBA_SAVE_VERSION, NBA_SLOT_BASE, pushNews, type Front, type NbaSave } from "./save";
+import { assistOf, handsOff, isUser, isHurt, NBA_SAVE_VERSION, NBA_SLOT_BASE, pushNews, type Front, type NbaSave } from "./save";
 import { bestSystem, rosterFit, systemOf } from "./systems";
 import { addStat, BX, clamp, zeroStat, type NCoach, type NGame, type NPick, type NPlayer, type NPos, type NStat, type NTrait } from "./types";
 
@@ -280,7 +280,7 @@ export function available(save: NbaSave, t: number): NPlayer[] {
   const out: NPlayer[] = [];
   const b2b = save.fo[t]?.last === save.day - 1;
   // Coaches rest older players on the second night of a back-to-back; the user's coach does too unless he sets the rotation himself.
-  const rests = !playoffs && (t !== save.team || save.assist.rotation);
+  const rests = !playoffs && (!isUser(save, t) || assistOf(save, t).rotation);
   for (const p of save.players) {
     if (p.t !== t || isHurt(p) || p.r === "gl") continue;
     if (p.r === "tw" && (playoffs || (p.twg ?? 0) >= TWO_WAY_GAMES)) continue;
@@ -466,7 +466,7 @@ export function sideFor(save: NbaSave, t: number, g: NGame): SideInput {
     if (p.t === t) idx.set(p, i);
   });
   const lift = coachLift(save, t);
-  const usePlan = t === save.team && !save.assist.rotation ? fo.plan : null;
+  const usePlan = handsOff(save, t, "rotation") ? fo.plan : null;
   const side = buildSide(t, avail, (p) => idx.get(p) ?? -1, usePlan, { pace: fo.pace, three: fo.three, offB: lift.off + (save.eraK?.off ?? 0), defB: lift.def, b2b: fo.last === g.d - 1 });
   if (save.eraK) side.slow = save.eraK.slow;
   return side;
@@ -500,9 +500,10 @@ export function seriesDouble(save: NbaSave, g: NGame, t: number): string | null 
 
 function plans(save: NbaSave, g: NGame, me: SideInput, them: SideInput) {
   const at = (s: SideInput, id: string | null | undefined) => (id ? s.pl.findIndex((p) => p.id === id) : -1);
-  const mine = me.t === save.team;
-  const feed = mine ? at(me, save.gp?.feed) : -1;
-  const dbl = at(them, mine ? save.gp?.dbl : g.k === "po" ? seriesDouble(save, g, me.t) : null);
+  const mine = isUser(save, me.t);
+  const gp = me.t === save.team ? save.gp : save.league?.seats?.[me.t]?.gp;
+  const feed = mine ? at(me, gp?.feed) : -1;
+  const dbl = at(them, mine ? gp?.dbl : g.k === "po" ? seriesDouble(save, g, me.t) : null);
   if (feed >= 0) me.feed = feed;
   if (dbl >= 0) me.dbl = dbl;
 }
@@ -615,7 +616,7 @@ export function applyResult(save: NbaSave, g: NGame, res: GameResult, opts: { ke
       hc.l++;
     }
   }
-  if (opts.keepBox || post || g.h === save.team || g.a === save.team || kind === "asg" || kind === "cupf") {
+  if (opts.keepBox || post || isUser(save, g.h) || isUser(save, g.a) || kind === "asg" || kind === "cupf") {
     save.box[g.id] = { id: g.id, h: g.h, a: g.a, q: res.q, hl: res.hl, al: res.al, ...(opts.notes ? { notes: opts.notes } : {}) };
   }
   // Headlines: every big night on the user's team, only the huge ones elsewhere.

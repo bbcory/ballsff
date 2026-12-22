@@ -141,6 +141,20 @@ export interface TradeOffer {
 /** A real player who hasn't been drafted yet in a past-era save: [id, name, position, second position, number, birth year, height, weight, draft year, overall pick (0 = undrafted), best overall, skills in NATTRS order, tendencies us/t3/rim/fd]. */
 export type FutureMan = [string, string, NPos, NPos | 0, string, number, number, number, number, number, number, number[], [number, number, number, number]];
 
+/** What belongs to one GM rather than to the league: his desk, his offers, his scouting. */
+export interface Seat {
+  inbox: Inbox[];
+  offers: TradeOffer[];
+  assist: AssistSwitches;
+  job: NbaSave["job"];
+  scout: number;
+  gp?: { feed?: string; dbl?: string };
+  talks?: NbaSave["talks"];
+  off?: Pick<OffState, "offers" | "seen" | "pol" | "rep" | "sl" | "sheets">;
+  /** His read on the draft class: [how much he knows, starred, place on his own board]. */
+  board?: Record<string, [number, 0 | 1, number?]>;
+}
+
 /** Following one player's career inside a save. */
 export interface Story {
   id: string;
@@ -294,8 +308,8 @@ export interface NbaSave {
   future?: FutureMan[];
   /** One-player story mode state (see story.ts). */
   story?: Story;
-  /** Friends league this save belongs to (see friends). */
-  league?: { id: string; name: string };
+  /** Friends league this save belongs to: the teams people run, and (on the server only) what each GM keeps to himself. See seats.ts. */
+  league?: { id: string; name: string; gms: number[]; seats?: Record<number, Seat> };
   /** The user's own job: seasons here, standing with the owner (0–100). */
   job: {
     since: number;
@@ -364,13 +378,25 @@ export function findPick(save: Pick<NbaSave, "picks">, key: string): NPick | und
   return save.picks.find((p) => pickKey(p) === key && !p.sw);
 }
 
+/** Is a person running this team? (The user's team, or any GM's in a friends league.) */
+export const isUser = (save: Pick<NbaSave, "team" | "league">, t: number) => t === save.team || !!save.league?.gms.includes(t);
+const HELP: AssistSwitches = { rotation: true, roster: false, scout: false, resign: false, fa: false, draft: false, gleague: true };
+/** Which jobs a GM has handed to his staff. */
+export const assistOf = (save: NbaSave, t: number): AssistSwitches => (t === save.team ? save.assist : (save.league?.seats?.[t]?.assist ?? HELP));
+/** A person runs the team and hasn't handed this job to his staff, so nobody else should do it. */
+export const handsOff = (save: NbaSave, t: number, job: keyof AssistSwitches) => isUser(save, t) && !assistOf(save, t)[job];
+
 export function pushNews(save: NbaSave, n: Omit<NNews, "d" | "s">) {
-  save.news.unshift({ d: save.day, s: save.season, ...n });
+  // In a friends league, a line written to "you" is only for the GM it's about.
+  const me = save.league && /\b(you|your|you're)\b/i.test(`${n.t} ${n.x ?? ""}`) ? { me: save.team } : {};
+  save.news.unshift({ d: save.day, s: save.season, ...n, ...me });
   if (save.news.length > 420) save.news.length = 420;
 }
-export function pushInbox(save: NbaSave, item: Omit<Inbox, "id" | "d">) {
-  save.inbox.unshift({ id: save.nid++, d: save.day, ...item });
-  if (save.inbox.length > 60) save.inbox.length = 60;
+export function pushInbox(save: NbaSave, item: Omit<Inbox, "id" | "d">, t = save.team) {
+  const box = t === save.team ? save.inbox : save.league?.seats?.[t]?.inbox;
+  if (!box) return;
+  box.unshift({ id: save.nid++, d: save.day, ...item });
+  if (box.length > 60) box.length = 60;
 }
 
 /** Per-game number from a stat line, one decimal. */

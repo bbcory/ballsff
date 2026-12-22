@@ -9,7 +9,7 @@ import { namePools } from "./gen";
 import { makeCoach, standings, teamStrength } from "./league";
 import { moodTarget } from "./mood";
 import { payroll } from "./office";
-import { byId, pushInbox, pushNews, rosterOf, type Front, type NbaSave } from "./save";
+import { isUser, byId, pushInbox, pushNews, rosterOf, type Front, type NbaSave } from "./save";
 import { bestSystem, rosterFit, SYSTEMS, systemOf } from "./systems";
 import { clamp, money, type NCoach, type NPlayer } from "./types";
 
@@ -47,7 +47,7 @@ export function seasonStartPeople(save: NbaSave) {
   setGoal(save);
   delete save.job.review;
   save.talks = [];
-  for (const p of save.players) if (p.prom && p.prom.k === "help") delete p.prom;
+  for (const p of save.players) if (p.prom && p.prom.k === "help" && (p.t === save.team || !isUser(save, p.t))) delete p.prom;
   const g = save.job.goal!;
   const pay = payroll(save, save.team);
   pushInbox(save, {
@@ -59,9 +59,16 @@ export function seasonStartPeople(save: NbaSave) {
 
 // ---------------------------------------------------------------- the week
 
-export function dailyPeople(save: NbaSave) {
+/** The GM at the desk: promises coming due, the owner's check-in, a player at the door. */
+export function seatPeople(save: NbaSave) {
   if (!save.job.goal) setGoal(save);
   judgePromises(save);
+  if (save.day % 7 !== 3) return;
+  if (save.day === 84 || save.day === 147) checkIn(save);
+  knock(save, makeRng(mixSeed(save.seed, `knock:${save.season}:${save.day}:${save.league ? save.team : ""}`)).next());
+}
+
+export function dailyPeople(save: NbaSave) {
   if (save.day % 7 !== 3) return;
   const rng = makeRng(mixSeed(save.seed, `mood:${save.season}:${save.day}`));
   for (const p of save.players) {
@@ -75,13 +82,11 @@ export function dailyPeople(save: NbaSave) {
   // Stars elsewhere who've had enough.
   if (save.day <= DAY.deadline) {
     for (const p of save.players) {
-      if (p.t < 0 || p.t === save.team || p.dem || p.ovr < 82 || p.mo > 33 || rng.next() > 0.3) continue;
+      if (p.t < 0 || isUser(save, p.t) || p.dem || p.ovr < 82 || p.mo > 33 || rng.next() > 0.3) continue;
       p.dem = 1;
       pushNews(save, { k: "talk", t: `${p.n} asks the ${save.teams[p.t]!.n} for a trade`, x: "Teams are already calling.", tm: p.t, p: p.id });
     }
   }
-  if (save.day === 84 || save.day === 147) checkIn(save);
-  knock(save, rng.next());
 }
 
 /** Someone on the user's team wants to talk. One at a time, and only when there's a reason. */
@@ -194,7 +199,7 @@ function judgePromises(save: NbaSave) {
   for (const p of save.players) {
     const pr = p.prom;
     if (!pr || p.t !== save.team) {
-      if (pr) delete p.prom;
+      if (pr && !isUser(save, p.t)) delete p.prom;
       continue;
     }
     if (pr.k === "help") {
@@ -285,7 +290,7 @@ export function seasonReview(save: NbaSave) {
     const rng = makeRng(mixSeed(save.seed, `jobs:${save.season}`));
     const weak = save.teams
       .map((_, t) => ({ t, v: teamStrength(save, t) }))
-      .filter((v) => v.t !== save.team)
+      .filter((v) => !isUser(save, v.t))
       .sort((a, b) => a.v - b.v)
       .slice(0, 11)
       .map((v) => v.t);
@@ -391,10 +396,10 @@ export function offseasonPeople(save: NbaSave) {
   fillPool(save, 10);
   save.teams.forEach((_, t) => {
     const fo = save.fo[t]!;
-    if (t === save.team) {
+    if (isUser(save, t)) {
       if (fo.coach.left <= 1) {
         fo.coach.left = 3;
-        pushNews(save, { k: "coach", t: `${fo.coach.n} signs a new deal to stay as your coach`, x: "You can still make a change from Team, Staff.", tm: t });
+        pushNews(save, { k: "coach", t: `${fo.coach.n} signs a new deal to stay with the ${save.teams[t]!.n}`, x: save.league ? "" : "You can still make a change from Team, Staff.", tm: t });
       }
       return;
     }
@@ -412,7 +417,7 @@ export function offseasonPeople(save: NbaSave) {
   // Coaches learn, and teams grow into the system that suits them.
   for (const [t, fo] of save.fo.entries()) {
     for (const k of ["off", "def", "dev", "ppl"] as const) fo.coach[k] = clamp(Math.round(fo.coach[k] + (fo.coach.age <= 50 ? 0.4 : fo.coach.age >= 64 ? -0.5 : 0) + rng.normal() * 1.1), 48, 95);
-    if (t !== save.team && rng.next() < 0.25) {
+    if (!isUser(save, t) && rng.next() < 0.25) {
       const k = bestSystem(rosterOf(save, t));
       if (rosterFit(rosterOf(save, t), k) - rosterFit(rosterOf(save, t), fo.coach.sys) > 0.25) {
         fo.coach.sys = k;

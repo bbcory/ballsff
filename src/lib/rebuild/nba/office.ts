@@ -27,7 +27,7 @@ import {
   type Levels,
 } from "./cba";
 import { wantFor } from "./league";
-import { freeAgents, isHurt, pushNews, rosterOf, salaryIn, type NbaSave } from "./save";
+import { handsOff, isUser, freeAgents, isHurt, pushNews, rosterOf, salaryIn, type NbaSave } from "./save";
 import { askOf, playerValue } from "./value";
 import { clamp, money, type NContract, type NPlayer } from "./types";
 
@@ -249,7 +249,7 @@ export function signPlayer(save: NbaSave, t: number, id: string, deal: NContract
       if (c.y.length > o.years) return no(`${WAY_NAME[way]} deals run ${o.years} years at most.`);
     }
     // A computer team short of the league minimum can always add a minimum player.
-    const block = way === "min" && t !== save.team && std < ROSTER_MIN ? null : hardCapBlock(save, t, after);
+    const block = way === "min" && !isUser(save, t) && std < ROSTER_MIN ? null : hardCapBlock(save, t, after);
     if (block) return no(block);
     if ((way === "mle" || way === "bae") && after > lv.apron1) return no("That would put you over the first apron, and this exception locks you under it.");
     if (way === "taxmle" && after > lv.apron2) return no("That would put you over the second apron, and this exception locks you under it.");
@@ -388,7 +388,7 @@ function needScore(roster: NPlayer[], p: NPlayer): number {
 
 /** Keep a computer team's roster legal and stocked: 14–15 standard players, two-ways filled, a body at every position. */
 export function aiUpkeep(save: NbaSave, t: number) {
-  if (t === save.team && !save.assist.roster) return;
+  if (handsOff(save, t, "roster")) return;
   const lv = levels(save.cap);
   let roster = rosterOf(save, t);
   let std = roster.filter((p) => p.r !== "tw");
@@ -459,7 +459,7 @@ export function dailyOffice(save: NbaSave) {
       if (mine) pushNews(save, { k: "cut", t: `${p.n}'s 10-day deal is up`, x: "He's a free agent again. You can sign him to another.", tm: t, p: p.id });
     }
   }
-  if (save.phase === "reg" && save.day % 5 === 0) save.teams.forEach((_, t) => (t !== save.team || save.assist.gleague) && autoGLeague(save, t));
+  if (save.phase === "reg" && save.day % 5 === 0) save.teams.forEach((_, t) => !handsOff(save, t, "gleague") && autoGLeague(save, t));
   else if (save.phase !== "reg") for (const p of save.players) if (p.r === "gl") p.r = "nba";
   if (save.phase === "reg" || save.phase === "off") {
     const rng = makeRng(mixSeed(save.seed, `upkeep:${save.season}:${save.day}`));

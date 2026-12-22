@@ -8,7 +8,7 @@ import { makeRng, mixSeed } from "../../games/rng";
 import { DAY, dateText, incomingLimit, levels, NEW_SIGNING_DAYS, PICK_YEARS_OUT, ROSTER_MAX, OFFSEASON_MAX } from "./cba";
 import { setModes } from "./league";
 import { aiUpkeep, payroll } from "./office";
-import { byId, pickKey, pushInbox, pushNews, rosterOf, salaryIn, yearsLeft, type NbaSave, type TeamMode, type TradeOffer } from "./save";
+import { isUser, byId, pickKey, pushInbox, pushNews, rosterOf, salaryIn, yearsLeft, type NbaSave, type TeamMode, type TradeOffer } from "./save";
 import { pickLabel, pickValue, playerValue, setSlot } from "./value";
 import { draftSlots, slotNow } from "./draft";
 import { money, type NPick, type NPlayer } from "./types";
@@ -538,8 +538,8 @@ export function whatWouldItTake(save: NbaSave, b: number, wantIds: string[]): { 
 /** A trade between two computer teams: a contender buys a veteran from a team going nowhere. */
 function aiTrade(save: NbaSave, seed: string): boolean {
   const rng = makeRng(mixSeed(save.seed, seed));
-  const buyers = save.teams.map((_, t) => t).filter((t) => t !== save.team && save.fo[t]!.mode === "contend");
-  const sellers = save.teams.map((_, t) => t).filter((t) => t !== save.team && save.fo[t]!.mode === "rebuild");
+  const buyers = save.teams.map((_, t) => t).filter((t) => !isUser(save, t) && save.fo[t]!.mode === "contend");
+  const sellers = save.teams.map((_, t) => t).filter((t) => !isUser(save, t) && save.fo[t]!.mode === "rebuild");
   if (!buyers.length || !sellers.length) return false;
   for (let tries = 0; tries < 6; tries++) {
     const buyer = rng.pick(buyers);
@@ -568,7 +568,7 @@ function offerToUser(save: NbaSave, seed: string): boolean {
   if (!pool.length) return false;
   const onBlock = pool.filter((p) => block.includes(p.id) || p.dem);
   const target = onBlock.length && rng.next() < 0.7 ? rng.pick(onBlock) : rng.pick(pool);
-  const teams = rng.shuffle(save.teams.map((_, t) => t).filter((t) => t !== save.team));
+  const teams = rng.shuffle(save.teams.map((_, t) => t).filter((t) => !isUser(save, t)));
   for (const t of teams.slice(0, 8)) {
     const mode = save.fo[t]!.mode;
     if (mode === "rebuild" && target.age >= 29) continue;
@@ -591,12 +591,12 @@ export function offerDeal(save: NbaSave, o: TradeOffer): Deal {
 /** A star who asked out gets moved: teams line up and his takes the best offer it's willing to accept. */
 function demandTrade(save: NbaSave, seed: string): boolean {
   const rng = makeRng(mixSeed(save.seed, seed));
-  const out = save.players.filter((p) => p.dem && p.t >= 0 && p.t !== save.team && p.c && !p.inj);
+  const out = save.players.filter((p) => p.dem && p.t >= 0 && !isUser(save, p.t) && p.c && !p.inj);
   if (!out.length) return false;
   const p = rng.pick(out);
   let best: { d: Deal; v: number } | null = null;
   save.teams.forEach((_, t) => {
-    if (t === p.t || t === save.team) return;
+    if (t === p.t || isUser(save, t)) return;
     const d = buildOffer(save, t, p);
     if (!d || !answer(save, d).yes) return;
     const v = d.give.reduce((s, k) => s + assetValue(save, k, save.fo[p.t]!.mode), 0);
@@ -649,9 +649,21 @@ export function dailyTrades(save: NbaSave) {
   }
   if (rng.next() < heat) aiTrade(save, `ai:${save.season}:${save.day}`);
   if (rng.next() < (toDeadline <= 21 ? 0.12 : 0.05)) demandTrade(save, `dem:${save.season}:${save.day}`);
-  const userHeat = (toDeadline <= 3 ? 0.35 : toDeadline <= 14 ? 0.12 : 0.04) + (save.fo[save.team]!.block?.length ? 0.1 : 0);
-  if (save.offers.length < 3 && rng.next() < userHeat) offerToUser(save, `usr:${save.season}:${save.day}`);
+  seatTrades(save);
   if (save.day % 14 === 0) setModes(save);
+}
+
+/** Computer teams calling the GM at the desk. */
+export function seatTrades(save: NbaSave) {
+  save.offers = save.offers.filter((o) => o.until >= save.day);
+  const toDeadline = DAY.deadline - save.day;
+  if (toDeadline <= 0) {
+    save.offers = [];
+    return;
+  }
+  const rng = makeRng(mixSeed(save.seed, `mktu:${save.season}:${save.day}:${save.league ? save.team : ""}`));
+  const userHeat = (toDeadline <= 3 ? 0.35 : toDeadline <= 14 ? 0.12 : 0.04) + (save.fo[save.team]!.block?.length ? 0.1 : 0);
+  if (save.offers.length < 3 && rng.next() < userHeat) offerToUser(save, `usr:${save.season}:${save.day}:${save.league ? save.team : ""}`);
 }
 
 /** Accept a standing offer (it's re-checked first: rosters may have changed since it was made). */
@@ -670,7 +682,7 @@ export function acceptOffer(save: NbaSave, id: number): { ok: boolean; why?: str
  * contract goes to a team with cap room, with a pick attached if the contract is a burden.
  */
 export function aiCapFix(save: NbaSave, t: number) {
-  if (t === save.team) return;
+  if (isUser(save, t)) return;
   const lv = levels(save.cap);
   const fo = save.fo[t]!;
   const limit = fo.owner.spend >= 75 ? lv.apron2 : fo.owner.spend >= 45 ? lv.apron1 : lv.tax + Math.round(save.cap * 0.02);
@@ -687,7 +699,7 @@ export function aiCapFix(save: NbaSave, t: number) {
     if (!out) return;
     const takers = save.teams
       .map((_, i) => i)
-      .filter((i) => i !== t && i !== save.team && lv.cap - payroll(save, i) >= out.sal && rosterOf(save, i).filter((p) => p.r !== "tw").length < (save.phase === "off" ? OFFSEASON_MAX : ROSTER_MAX))
+      .filter((i) => i !== t && !isUser(save, i) && lv.cap - payroll(save, i) >= out.sal && rosterOf(save, i).filter((p) => p.r !== "tw").length < (save.phase === "off" ? OFFSEASON_MAX : ROSTER_MAX))
       .sort((a, b) => payroll(save, a) - payroll(save, b));
     const to = takers[0];
     if (to === undefined) return;
@@ -716,7 +728,7 @@ export function moveUpOffers(save: NbaSave): { deal: Deal; from: number }[] {
   const out: { deal: Deal; from: number; v: number }[] = [];
   const seen = new Set<number>();
   for (const s of slots.slice(now.n)) {
-    if (s.t === save.team || seen.has(s.t) || s.n - now.n > (now.r === 1 ? 14 : 20) || s.r !== now.r) continue;
+    if (isUser(save, s.t) || seen.has(s.t) || s.n - now.n > (now.r === 1 ? 14 : 20) || s.r !== now.r) continue;
     seen.add(s.t);
     // Not every team is that keen on who's left: a seeded coin decides who calls.
     if ((mixSeed(save.seed, `up:${save.season}:${now.n}:${s.t}`) >>> 0) % 100 > 42) continue;

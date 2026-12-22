@@ -11,7 +11,7 @@ import { genPlayer, namePools, prospectOvr, prospectPot, prospectTrait } from ".
 import { confOrder, standings } from "./league";
 import { buildSide } from "./rotation";
 import { fitOverall, overallOf } from "./ratings";
-import { byId, pushNews, rosterOf, type FutureMan, type NbaSave } from "./save";
+import { handsOff, byId, pushNews, rosterOf, type FutureMan, type NbaSave } from "./save";
 import { BX, clamp, NATTRS, zeroStat, type NPick, type NPlayer, type NPos, type NStat } from "./types";
 
 export const SCOUT_COST = 3;
@@ -124,10 +124,15 @@ export function dailyScouting(save: NbaSave) {
     for (const p of prospects(save, year)) {
       const n = rng.next() < 0.75 ? 2 : 1;
       for (let i = 0; i < n; i++) addLine(p.pr!.line, collegeGame(p, rng));
-      // Everyone learns a little from the season itself.
-      p.pr!.kn = clamp(p.pr!.kn + 0.9, 0, 100);
     }
   }
+  seatScouting(save);
+}
+/** The desk's share of the week: new scouting points, spent if the staff has that job. */
+export function seatScouting(save: NbaSave) {
+  if (save.day % 7 !== 0) return;
+  // Everyone learns a little from the college season itself.
+  if (save.day >= 35 && save.day <= 175) for (const p of prospects(save)) p.pr!.kn = clamp(p.pr!.kn + 0.9, 0, 100);
   save.scout = Math.min(SCOUT_MAX, save.scout + SCOUT_WEEKLY);
   if (save.assist.scout) autoScout(save);
 }
@@ -435,7 +440,7 @@ export function simDraft(save: NbaSave, opts: { toEnd?: boolean } = {}): number 
   for (let guard = 0; guard < 80; guard++) {
     const slot = slotNow(save);
     if (!slot) break;
-    if (slot.t === save.team && !opts.toEnd && !save.assist.draft) break;
+    if (handsOff(save, slot.t, "draft") && !opts.toEnd) break;
     const pick = slot.t === save.team ? (boardChoice(save) ?? aiChoice(save, slot.t)) : aiChoice(save, slot.t);
     if (!pick) break;
     makePick(save, pick.id);

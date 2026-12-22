@@ -4,11 +4,12 @@
  * free agency (a moratorium day, then days of signings where the best players go first and
  * everyone's price drops the longer he waits).
  */
+import { deskOff, eachSeat } from "./seats";
 import { makeRng, mixSeed } from "../../games/rng";
 import { levels, maxSalary, minSalary, qualifyingOffer, RAISE_BIRD, RAISE_OTHER, salaryRun, SUPERMAX_SHARE } from "./cba";
 import { teamStrength } from "./league";
 import { payroll, release, signOptions, signPlayer, type Result, type SignWay } from "./office";
-import { byId, freeAgents, lastYear, pushInbox, pushNews, rosterOf, salaryIn, type NbaSave } from "./save";
+import { handsOff, isUser, byId, freeAgents, lastYear, pushInbox, pushNews, rosterOf, salaryIn, type NbaSave } from "./save";
 import { askOf, marketShare, playerValue } from "./value";
 import { clamp, money, type NContract, type NPlayer } from "./types";
 
@@ -299,8 +300,8 @@ export function aiOptions(save: NbaSave, t: number) {
   for (const call of optionCalls(save, t)) {
     if (call.kind === "player") {
       applyOption(save, call, call.lean);
-      if (t === save.team && save.off) (save.off.pol ??= []).push([call.p.id, call.lean, call.note]);
-    } else if (t !== save.team) applyOption(save, call, call.lean);
+      if (isUser(save, t) && save.off) (deskOff(save, t).pol ??= []).push([call.p.id, call.lean, call.note]);
+    } else if (!isUser(save, t)) applyOption(save, call, call.lean);
   }
 }
 
@@ -366,7 +367,7 @@ export function lastSalary(p: NPlayer): number {
 export interface FaDayReport {
   signed: { p: NPlayer; t: number; o: Offer }[];
   /** The user's offers that lost out or were turned down, with the reason. */
-  missed: { p: NPlayer; why: string }[];
+  missed: { p: NPlayer; why: string; t: number }[];
 }
 
 /** One day of free agency: the best players still out there hear every offer and the ones who like one sign. */
@@ -374,9 +375,12 @@ export function faDay(save: NbaSave): FaDayReport {
   const off = save.off!;
   const day = off.faDay ?? 0;
   const rep: FaDayReport = { signed: [], missed: [] };
+  // Friends leagues: an offer sheet nobody answered by the next day is settled for him.
+  settleSheets(save);
+  const gms = save.league ? save.league.gms : [save.team];
   off.faDay = day + 1;
   if (day === 0) {
-    delete off.rep;
+    for (const t of gms) delete deskOff(save, t).rep;
     return rep;
   }
   const scale = askScaleOn(day);
@@ -386,36 +390,35 @@ export function faDay(save: NbaSave): FaDayReport {
     .sort((a, b) => b.ovr - a.ovr);
   // The top of the market moves first: about a third of who's left each day, best first.
   const hear = pool.slice(0, Math.max(12, Math.ceil(pool.length * (day <= 2 ? 0.2 : 0.4))));
-  const mine = new Map((off.offers ?? []).map((o) => [o.id, o]));
+  const standing = gms.flatMap((t) => (deskOff(save, t).offers ?? []).map((u) => ({ t, u })));
   for (const p of hear) {
     const bids: Bid[] = [];
     save.teams.forEach((_, t) => {
-      if (t === save.team && !save.assist.fa) return;
+      if (handsOff(save, t, "fa")) return;
       const b = teamBid(save, t, p, scale);
       if (b) bids.push(b);
     });
-    const u = mine.get(p.id);
-    let userBid: Bid | null = null;
-    if (u) {
+    const asked = standing.filter((x) => x.u.id === p.id);
+    const theirs: Bid[] = asked.map(({ t, u }) => {
       const o: Offer = { first: u.y[0]!, years: u.y.length, opt: u.opt, way: u.exc as SignWay };
-      userBid = { t: save.team, o, score: offerScore(save, save.team, p, o, scale) };
-      bids.push(userBid);
-    }
+      return { t, o, score: offerScore(save, t, p, o, scale) };
+    });
+    bids.push(...theirs);
     if (!bids.length) continue;
     bids.sort((a, b) => b.score - a.score);
     const top = bids[0]!;
     // He signs when the best offer is good enough; great players don't wait, the rest sometimes do.
     if (top.score < 1) {
-      if (userBid && day >= 2) rep.missed.push({ p, why: `Your offer isn't enough yet. He's holding out for more.` });
+      if (day >= 2) for (const b of theirs) rep.missed.push({ p, t: b.t, why: `Your offer isn't enough yet. He's holding out for more.` });
       continue;
     }
-    if (day <= 2 && p.ovr < 80 && rng.next() < 0.45 && top !== userBid) continue;
+    if (day <= 2 && p.ovr < 80 && rng.next() < 0.45 && !theirs.includes(top)) continue;
     // A restricted free agent's team can match.
     if (p.rfa !== undefined && top.t !== p.rfa) {
       const home = p.rfa;
-      if (home === save.team && !save.assist.resign) {
-        (off.sheets ??= []).push({ id: p.id, from: top.t, y: contractOf(save, p, top.o).y });
-        pushInbox(save, { k: "contract", t: `${p.n} signed an offer sheet with the ${save.teams[top.t]!.n}`, x: `${top.o.years} years starting at ${money(top.o.first)}. Match it and he stays.`, ref: p.id });
+      if (handsOff(save, home, "resign")) {
+        (deskOff(save, home).sheets ??= []).push({ id: p.id, from: top.t, y: contractOf(save, p, top.o).y });
+        pushInbox(save, { k: "contract", t: `${p.n} signed an offer sheet with the ${save.teams[top.t]!.n}`, x: `${top.o.years} years starting at ${money(top.o.first)}. Match it and he stays.`, ref: p.id }, home);
         continue;
       }
       const matchWorth = playerValue(save, p, save.fo[home]!.mode) > 0 && payroll(save, home) + top.o.first < levels(save.cap).apron2;
@@ -427,20 +430,25 @@ export function faDay(save: NbaSave): FaDayReport {
       }
     }
     if (doSign(save, top.t, p, top.o, rep, false)) {
-      if (userBid && top.t !== save.team) {
+      for (const b of theirs) {
+        if (b.t === top.t) continue;
         const t = save.teams[top.t]!;
-        rep.missed.push({ p, why: top.o.first > userBid.o.first * 1.03 ? `He took more money from the ${t.n} (${money(top.o.first)} a year to your ${money(userBid.o.first)}).` : `He chose the ${t.n}. ${interest(save, top.t, p).why[0] ?? "He liked the situation better."}` });
+        rep.missed.push({ p, t: b.t, why: top.o.first > b.o.first * 1.03 ? `He took more money from the ${t.n} (${money(top.o.first)} a year to your ${money(b.o.first)}).` : `He chose the ${t.n}. ${interest(save, top.t, p).why[0] ?? "He liked the situation better."}` });
       }
-      if (u) off.offers = (off.offers ?? []).filter((x) => x.id !== p.id);
-    } else if (top === userBid) {
-      rep.missed.push({ p, why: "The signing didn't go through under the cap rules. Check the offer." });
+      for (const { t } of asked) {
+        const d = deskOff(save, t);
+        d.offers = (d.offers ?? []).filter((x) => x.id !== p.id);
+      }
+    } else if (theirs.includes(top)) {
+      rep.missed.push({ p, t: top.t, why: "The signing didn't go through under the cap rules. Check the offer." });
     }
   }
-  off.rep = {
-    d: day,
-    signed: rep.signed.filter((x) => x.t === save.team || x.p.ovr >= 74).map((x) => ({ id: x.p.id, t: x.t, first: x.o.first, years: x.o.years })),
-    missed: rep.missed.map((x) => ({ id: x.p.id, why: x.why })),
-  };
+  for (const t of gms)
+    deskOff(save, t).rep = {
+      d: day,
+      signed: rep.signed.filter((x) => x.t === t || x.p.ovr >= 74).map((x) => ({ id: x.p.id, t: x.t, first: x.o.first, years: x.o.years })),
+      missed: rep.missed.filter((x) => x.t === t).map((x) => ({ id: x.p.id, why: x.why })),
+    };
   return rep;
 }
 
@@ -451,7 +459,7 @@ function doSign(save: NbaSave, t: number, p: NPlayer, o: Offer, rep: FaDayReport
   delete p.own;
   delete p.rfa;
   rep.signed.push({ p, t, o });
-  if (!matched && (p.ovr >= 76 || t === save.team)) {
+  if (!matched && (p.ovr >= 76 || isUser(save, t))) {
     pushNews(save, { k: "sign", t: `${p.n} signs with the ${save.teams[t]!.n}`, x: o.way === "min" ? "Minimum deal." : `${o.years} year${o.years === 1 ? "" : "s"}, ${money(deal.y.reduce((s, v) => s + v, 0))}.`, tm: t, p: p.id });
   }
   return true;
@@ -486,6 +494,21 @@ export function answerSheet(save: NbaSave, id: string, match: boolean): Result {
   delete p.rfa;
   pushNews(save, { k: "sign", t: match ? `You match the offer sheet and keep ${p.n}` : `${p.n} leaves for the ${save.teams[sheet.from]!.n}`, x: `${sheet.y.length} years, ${money(sheet.y.reduce((s, v) => s + v, 0))}.`, tm: save.team, p: p.id });
   return { ok: true };
+}
+
+/** Friends leagues only: unanswered offer sheets are matched when the player is worth it and the money fits, as a computer team would. */
+export function settleSheets(save: NbaSave) {
+  if (!save.league) return;
+  const settle = (s: NbaSave) => {
+    for (const x of [...(s.off?.sheets ?? [])]) {
+      const p = byId(s, x.id);
+      const keep = !!p && playerValue(s, p, s.fo[s.team]!.mode) > 0 && payroll(s, s.team) + x.y[0]! < levels(s.cap).apron2 && (p.ovr >= 74 || p.pot >= 82);
+      if (!answerSheet(s, x.id, keep).ok) answerSheet(s, x.id, false);
+    }
+    if (s.off) s.off.sheets = [];
+  };
+  settle(save);
+  eachSeat(save, settle);
 }
 
 /** In season (no bidding): sign a free agent right now if he says yes. */
@@ -538,7 +561,7 @@ export function expireContracts(save: NbaSave) {
 
 /** Computer teams lock up their own best young players before they reach free agency. */
 export function aiExtensions(save: NbaSave, t: number) {
-  if (t === save.team && !save.assist.resign) return;
+  if (handsOff(save, t, "resign")) return;
   for (const p of rosterOf(save, t)) {
     // A year early, or (for a star whose deal is up) before he ever reaches the market.
     const up = !!p.c && lastYear(p) === save.season && p.ovr >= 84 && p.bird >= 2;
@@ -568,7 +591,7 @@ export function aiExtensions(save: NbaSave, t: number) {
 export function spendToFloor(save: NbaSave) {
   const lv = levels(save.cap);
   save.teams.forEach((_, t) => {
-    if (t === save.team && !save.assist.fa) return;
+    if (handsOff(save, t, "fa")) return;
     for (let guard = 0; guard < 6; guard++) {
       const pay = payroll(save, t);
       const count = rosterOf(save, t).filter((p) => p.r !== "tw").length;

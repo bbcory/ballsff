@@ -4,17 +4,18 @@
  * Summer League → training camp → opening night. advanceOffseason() does the league's
  * work for the step being left; blocker() says what the user still has to do first.
  */
+import { eachSeat } from "./seats";
 import { makeRng, mixSeed } from "../../games/rng";
 import { HOF_BAR, legacy } from "./awards";
 import { levels, nextCap, ROSTER_MAX, ROSTER_MIN, TWO_WAY_SLOTS } from "./cba";
 import { progressAll } from "./dev";
 import { buildOrder, closeDraft, draftDone, genClass, lotteryPool, prospects, runLottery, simDraft, summerLeague } from "./draft";
 import { ageIn, makeSchedule, setModes, wantFor } from "./league";
-import { aiExtensions, aiOptions, applyOption, expireContracts, faDay, optionCalls, spendToFloor } from "./market";
+import { settleSheets, aiExtensions, aiOptions, applyOption, expireContracts, faDay, optionCalls, spendToFloor } from "./market";
 import { aiUpkeep, payroll } from "./office";
 import { aiCapFix } from "./trade";
 import { offseasonPeople, seasonStartPeople } from "./people";
-import { byId, pushNews, rosterOf, type NbaSave, type OffState } from "./save";
+import { handsOff, byId, pushNews, rosterOf, type NbaSave, type OffState } from "./save";
 import { seasonSetup } from "./extras";
 import { storyRetired, storyYear } from "./story";
 import { castVote, expansionDue, finishExpansion } from "./votes";
@@ -191,13 +192,17 @@ export function startSeason(save: NbaSave) {
   delete save.po;
   delete save.aw;
   delete save.off;
-  save.offers = [];
-  save.inbox = [];
   save.phase = "reg";
   save.day = Math.min(...save.games.map((g) => g.d));
-  save.scout = Math.max(save.scout, 12);
   setModes(save);
-  seasonStartPeople(save);
+  const desk = (s: NbaSave) => {
+    s.offers = [];
+    s.inbox = [];
+    s.scout = Math.max(s.scout, 12);
+    seasonStartPeople(s);
+  };
+  desk(save);
+  eachSeat(save, desk);
   storyYear(save);
   pushNews(save, { k: "league", t: `The ${save.season - 1}-${String(save.season % 100).padStart(2, "0")} season starts tonight` });
 }
@@ -207,7 +212,8 @@ export function advanceOffseason(save: NbaSave, opts: { auto?: boolean } = {}): 
   const off = save.off;
   if (!off) return null;
   const auto = !!opts.auto;
-  if (!auto) {
+  // A friends league moves when the commissioner says so; whatever a GM left undone is done for him.
+  if (!auto && !save.league) {
     const b = blocker(save);
     if (b) return b;
   }
@@ -217,7 +223,11 @@ export function advanceOffseason(save: NbaSave, opts: { auto?: boolean } = {}): 
       if (save.story && byId(save, save.story.id)?.t === -3 && byId(save, save.story.id)?.stash === undefined) storyRetired(save);
       if (save.lg.pending) castVote(save, null);
       offseasonPeople(save);
-      for (const p of prospects(save)) p.pr!.kn = clamp(p.pr!.kn + 12, 0, 100);
+      const look = (s: NbaSave) => {
+        for (const p of prospects(s)) p.pr!.kn = clamp(p.pr!.kn + 12, 0, 100);
+      };
+      look(save);
+      eachSeat(save, look);
       const pool = lotteryPool(save);
       const lot = runLottery(save);
       const slots = buildOrder(save, lot);
@@ -246,31 +256,37 @@ export function advanceOffseason(save: NbaSave, opts: { auto?: boolean } = {}): 
     case "options": {
       if (expansionDue(save)) finishExpansion(save);
       // Anything the user didn't decide goes the way the front office leans.
-      for (const call of optionCalls(save, save.team)) {
-        if (call.kind === "player") continue;
-        const key = optKey(call.p.id, call.kind, call.season);
-        const said = off.seen?.[key];
-        const no = off.seen?.[`${key}:no`];
-        applyOption(save, call, said ? true : no ? false : call.lean);
-      }
-      if (auto || save.assist.resign) aiExtensions(save, save.team);
+      const decide = (s: NbaSave) => {
+        for (const call of optionCalls(s, s.team)) {
+          if (call.kind === "player") continue;
+          const key = optKey(call.p.id, call.kind, call.season);
+          const said = s.off!.seen?.[key];
+          const no = s.off!.seen?.[`${key}:no`];
+          applyOption(s, call, said ? true : no ? false : call.lean);
+        }
+        if (auto || s.assist.resign) aiExtensions(s, s.team);
+        s.off!.offers = [];
+        delete s.off!.seen;
+      };
+      decide(save);
+      eachSeat(save, decide);
       rollYear(save);
       off.faDay = 0;
-      off.offers = [];
-      delete off.seen;
       off.step = "fa";
       pushNews(save, { k: "league", t: "Free agency opens", x: "Teams can talk today. Signings start tomorrow." });
       return null;
     }
     case "fa": {
       while ((off.faDay ?? 0) <= FA_DAYS) faDay(save);
+      settleSheets(save);
       delete off.sheets;
       save.teams.forEach((_, t) => aiCapFix(save, t));
       spendToFloor(save);
       save.teams.forEach((_, t) => {
-        if (t !== save.team || auto || save.assist.roster) aiUpkeep(save, t);
+        if (auto || !handsOff(save, t, "roster")) aiUpkeep(save, t);
       });
       summerLeague(save);
+      eachSeat(save, summerLeague);
       off.step = "summer";
       return null;
     }
@@ -278,11 +294,12 @@ export function advanceOffseason(save: NbaSave, opts: { auto?: boolean } = {}): 
       off.step = "camp";
       // Computer teams get down to fifteen.
       save.teams.forEach((_, t) => {
-        if (t !== save.team || auto || save.assist.roster) trimRoster(save, t);
+        if (auto || !handsOff(save, t, "roster")) trimRoster(save, t);
       });
       return null;
     case "camp":
-      if (auto || save.assist.roster) trimRoster(save, save.team);
+      if (auto || save.assist.roster || save.league) trimRoster(save, save.team);
+      eachSeat(save, (s) => trimRoster(s, s.team));
       startSeason(save);
       return null;
   }
@@ -295,12 +312,15 @@ function trimRoster(save: NbaSave, t: number) {
   save.phase = "reg";
   const day = save.day;
   save.day = 0;
-  if (t === save.team) {
-    const was = save.assist.roster;
-    save.assist.roster = true;
+  const was = save.assist.roster;
+  if (t === save.team) save.assist.roster = true;
+  // A few passes: a team nobody looked after all summer can be a long way short.
+  for (let i = 0; i < 4; i++) {
     aiUpkeep(save, t);
-    save.assist.roster = was;
-  } else aiUpkeep(save, t);
+    const n = rosterOf(save, t).filter((p) => p.r !== "tw").length;
+    if (n >= ROSTER_MIN && n <= ROSTER_MAX) break;
+  }
+  if (t === save.team) save.assist.roster = was;
   save.phase = prev;
   save.day = day;
 }

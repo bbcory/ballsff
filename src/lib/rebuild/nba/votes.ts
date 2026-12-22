@@ -28,6 +28,8 @@ const CLUBS: Omit<NTeam, "n">[] = [
 
 /** Put one question to the owners for the summer. */
 export function proposeVote(save: NbaSave) {
+  // Friends leagues keep the same rules and the same thirty teams.
+  if (save.league) return;
   if (save.lg.pending) return;
   const lg = save.lg;
   const rng = makeRng(mixSeed(save.seed, `vote:${save.season}`));

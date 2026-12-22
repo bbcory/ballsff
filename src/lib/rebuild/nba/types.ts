@@ -326,6 +326,8 @@ export interface NNews {
   /** Team and player it's about. */
   tm?: number;
   p?: string;
+  /** Friends leagues: only for this team's GM. */
+  me?: number;
 }
 
 export const fullName = (t: NTeam | undefined) => (t ? `${t.city} ${t.n}` : "");
