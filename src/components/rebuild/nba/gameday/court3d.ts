@@ -1352,9 +1352,12 @@ export class Court3D {
     const rise = pick === "zoom" ? -2.5 : pick === "wide" ? 3 : pick === "sky" ? 13 : 0;
     // How far behind the ball the camera hangs; further back when it is a long way from the basket.
     const deep = clamp(f.y, 14, 80);
-    const cz = (five ? Math.max(deep + (wide ? 31 : 40), wide ? 57 : 68) : clamp(f.y + (wide ? 36 : 46), wide ? 50 : 62, 90)) + near;
+    // Bringing it up, the ball handler's feet stay in the picture.
+    const back = clamp(Math.max(deep, b.y), 14, 80);
+    const far = Math.max(0, back - 28);
+    const cz = (five ? Math.max(back + (wide ? 31 : 40) + far * 0.2, wide ? 57 : 68) : clamp(f.y + (wide ? 36 : 46), wide ? 50 : 62, 90)) + near;
     const cy = Math.min(33, (wide ? 17.5 : 22) + (cz - 57) * 0.3 + rise);
-    const lookZ = (five ? deep * 0.62 + 4 : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
+    const lookZ = (five ? deep * 0.62 + 4 + far * 0.24 : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
     const k = this.snap ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
     this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, cy, cz), k);
     this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, 3.6, lookZ), k);
