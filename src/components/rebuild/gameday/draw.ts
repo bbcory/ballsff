@@ -423,6 +423,15 @@ export class Fx {
         if (kind === "jump" || kind === "traffic") this.burst("spark", e.x, e.y, 8, ["#ffffff", "#ffe27a"], 6, 0.3, 0.14);
         if (kind === "toe") this.ring(e.x, e.y, "#ffffff", 0.6);
       }
+    } else if (event.startsWith("shook:") || event.startsWith("jumped:") || event.startsWith("jam:")) {
+      // The route battle, said out loud: who won the break (or the press at the line), over the man it happened to.
+      const [kind, wr = "", cb = ""] = event.split(":");
+      const d = sim.byId.get(cb);
+      if (kind === "shook") {
+        this.tags.push({ id: wr, text: "SHOOK HIM", life: 1.1, plain: true });
+        if (d) this.burst("turf", d.x, d.y, 8, turf, 5, 0.4);
+      } else if (kind === "jumped" && d) this.tags.push({ id: cb, text: "SITTING ON IT", life: 1.1, plain: true });
+      else if (kind === "jam") this.tags.push({ id: wr, text: "JAMMED", life: 0.9, plain: true });
     } else if (event === "catch") {
       this.ring(b.x, b.y, "#ffffff");
       if (b.y > 15) this.flashes(b.y, 10);

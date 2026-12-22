@@ -101,6 +101,9 @@ function camWide(s: PlaySim, onD: boolean, h: number): CamWant {
     if (s.phase === "live") w = { fx: s.qb.x, fy: s.qb.y, back: 13.5, height: 9.4, ahead: 9, flip, lift: 0, speed: 4 };
     else if (s.phase === "air") w = { fx: b.x, fy: b.y - 2, back: 12.5, height: 8.6, ahead: 9, flip, lift: 0, speed: 5 };
     else if (s.phase === "ret" || s.result?.kind === "int") w = { fx: b.x, fy: b.y - 8, back: 14, height: 10, ahead: 9, flip, lift: 0, speed: 4 };
+    // A quarterback who rolls out and takes off keeps the view he was reading the field with: the camera follows him,
+    // it does not drop to the running view the moment he crosses the line (Cory: "the camera angle switches up on you").
+    else if (s.phase === "run" && s.scramble) w = { fx: b.x, fy: b.y, back: 13.5, height: 9.4, ahead: 9, flip, lift: 0, speed: 4 };
     else if (s.phase === "run") w = { fx: b.x, fy: b.y, back: 10, height: 6.4, ahead: 7, flip, lift: 0, speed: 6 };
     else w = { fx: b.x, fy: b.y, back: 9.5, height: 4.8, ahead: 1, flip, lift: 0, speed: 3 };
   } else {
@@ -144,6 +147,8 @@ function camFor(s: PlaySim, onD: boolean, cover: number, h: number, wide: boolea
     if (s.phase === "live") w = { fx: s.qb.x, fy: s.qb.y + 1, back: 17, height: 27, ahead: 30, flip, lift: 44, speed: 4 };
     else if (s.phase === "air") w = { fx: b.x, fy: b.y - 2, back: 16, height: 21, ahead: 24, flip, lift: 0, speed: 5 };
     else if (s.phase === "ret" || s.result?.kind === "int") w = { fx: b.x, fy: b.y - 9, back: 16, height: 20, ahead: 22, flip, lift: 0, speed: 4 };
+    // A scramble keeps the passing view (same height, same look downfield, same lift) and just follows the quarterback.
+    else if (s.phase === "run" && s.scramble) w = { fx: b.x, fy: b.y + 1, back: 17, height: 27, ahead: 30, flip, lift: 44, speed: 4 };
     else if (s.phase === "run") w = { fx: b.x, fy: b.y + 1, back: 13, height: 14, ahead: 17, flip, lift: 0, speed: 6 };
     else w = { fx: b.x, fy: b.y, back: 12.5, height: 9, ahead: 1.5, flip, lift: -20, speed: 3 };
   } else {

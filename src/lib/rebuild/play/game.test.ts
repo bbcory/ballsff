@@ -109,8 +109,10 @@ describe("Jump In: a real game played down by down", () => {
     const ra = finishCall(a)!;
     const rb = finishCall(b)!;
     expect([ra.hs, ra.as]).toEqual([rb.hs, rb.as]);
-    const side = userSide(a);
-    const kept = (ra.plays ?? []).filter((p) => p.o === side && p.pid && first.some((x) => parsePlayed(x)?.pid === p.pid));
+    // Every down that was played by hand is in the final play list, whichever side of the ball it was on. (This used
+    // to count only the user's offensive plays, which passed or failed on how the first ten downs happened to split
+    // between offense and defense, not on whether they were kept.)
+    const kept = (ra.plays ?? []).filter((p) => p.pid && first.some((x) => parsePlayed(x)?.pid === p.pid));
     expect(kept.length).toBeGreaterThanOrEqual(10);
   }, 60_000);
   it("offense only and defense only: the game only stops on your side's snaps, and the mode sticks for the whole game", () => {
