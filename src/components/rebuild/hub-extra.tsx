@@ -219,7 +219,7 @@ export function PeopleCard({ save, update, openPlayer, goTrade }: { save: Rebuil
 
 function Act({ label, onClick, primary, disabled }: { label: string; onClick: () => void; primary?: boolean; disabled?: boolean }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className={`min-h-10 rounded px-2 py-1.5 text-xs font-semibold disabled:opacity-50 ${primary ? "bg-primary text-primary-foreground" : "border border-border bg-background"}`}>
+    <button type="button" disabled={disabled} onClick={onClick} className={`min-h-10 rounded px-2 py-1.5 text-xs font-semibold disabled:opacity-50 ${primary ? "bg-foreground text-background" : "border border-border bg-background"}`}>
       {label}
     </button>
   );

@@ -262,7 +262,7 @@ function SwapSheet({
         <div className="min-w-0 flex-1">
           <PlayerRow p={p} team={team} sub={`${p.arch} · Age ${p.age}${r < p.ovr ? ` · plays here at ${r}` : ""}`} right={<Plate v={r} />} onClick={() => openPlayer(p.id)} />
         </div>
-        <button type="button" disabled={isCur} onClick={() => onPick(p.id)} className="h-9 w-[4.6rem] shrink-0 bg-primary text-xs font-semibold text-primary-foreground disabled:bg-surface-2 disabled:text-muted-foreground">
+        <button type="button" disabled={isCur} onClick={() => onPick(p.id)} className="h-9 w-[4.6rem] shrink-0 bg-foreground text-xs font-semibold text-background disabled:bg-surface-2 disabled:text-muted-foreground">
           {isCur ? "Starting" : "Start"}
         </button>
       </div>

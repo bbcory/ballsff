@@ -5,7 +5,7 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ChevronRight, Minus, Plus, Sparkles, X } from "lucide-react";
+import { Minus, Plus, Sparkles, X } from "lucide-react";
 import { fmtMoney, lastSeason } from "@/lib/rebuild/contracts";
 import { classGrades } from "@/lib/rebuild/draft";
 import {
@@ -40,15 +40,18 @@ import {
   type TagKind,
   type Terms,
 } from "@/lib/rebuild/market";
-import { capSheet, releasePlayer } from "@/lib/rebuild/office";
+import { priorSeason, record } from "@/lib/rebuild/hq";
+import { AGE_NOTE, agePhase, keepBrief, leagueRooms, NEED_LABEL, ordinal, schemeFit, slotOn, teamNeeds, trendOf } from "@/lib/rebuild/insight";
+import { capOutlook, capSheetNow, PS_MAX, releasePlayer, rosterMax } from "@/lib/rebuild/office";
+import { GOAL_LABEL } from "@/lib/rebuild/owner";
 import { advanceOffseason, autoCutdown, beginOffseason, blocker, keepers, moveToPracticeSquad } from "@/lib/rebuild/offseason";
 import { POSITIONS } from "@/lib/rebuild/positions";
 import { guessOvr, potRangeText } from "@/lib/rebuild/prospects";
-import { rosterOf, STAGE_LABEL, STAGES, type RebuildSave, type Stage } from "@/lib/rebuild/season";
+import { rosterOf, STAGE_LABEL, STAGES, type RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
 import { act } from "./act";
-import { lastName, Ovr, Panel, TeamMark } from "./kit";
-import { Cta } from "./ui";
+import { Chips, lastName, TeamMark } from "./kit";
+import { celebrate, Cta, Delta, Flag, Ghost, Plate, PlayerRow, SecLink, Section, StatStrip, teamVars } from "./ui";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
 type Work = (label: string, fn: (s: RebuildSave) => void) => void;
@@ -126,22 +129,20 @@ export function OffseasonHub(props: Props) {
 }
 
 const pName = (save: RebuildSave, id: string) => save.players.find((p) => p.id === id);
+const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-function Row({ p, save, right, onOpen }: { p: Player; save: RebuildSave; right?: ReactNode; onOpen: () => void }) {
+/** A small solid button on a row ("Talk", "Offer", "Sign"). */
+function RowBtn({ children, onClick, disabled, quiet, danger, label }: { children: ReactNode; onClick: () => void; disabled?: boolean; quiet?: boolean; danger?: boolean; label?: string }) {
   return (
-    <div className="flex items-center gap-2.5 py-2">
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-        <Ovr v={p.ovr} size="sm" />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold">{p.n}</div>
-          <div className="truncate text-xs text-muted-foreground">
-            {p.p} · Age {p.age}
-            {p.t >= 0 && p.t !== save.team ? ` · ${save.teams[p.t]?.ab}` : ""}
-          </div>
-        </div>
-      </button>
-      {right}
-    </div>
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={`h-10 shrink-0 px-3 text-xs font-semibold disabled:opacity-40 ${danger ? "border border-destructive/60 text-destructive" : quiet ? "border border-border" : "bg-foreground text-background"}`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -150,71 +151,123 @@ function Row({ p, save, right, onOpen }: { p: Player; save: RebuildSave; right?:
 function RecapCard({ save }: Props) {
   const last = save.history[save.history.length - 1];
   if (!last) return null;
-  const me = last.rows.find((r) => r.t === save.team);
-  const finish = ["Missed the playoffs", "Lost in the wild card round", "Lost in the divisional round", "Lost in the conference championship", "Lost the Super Bowl", "Won the Super Bowl"][last.finish[save.team] ?? 0];
+  const mine = priorSeason(save);
+  const champ = last.champ != null ? save.teams[last.champ] : undefined;
   const top = [...last.rows].sort((a, b) => b.w - a.w || b.pf - b.pa - (a.pf - a.pa)).slice(0, 6);
+  const review = save.job?.hist.find((h) => h.s === last.s && h.t === save.team);
+  const before = save.job?.hist.filter((h) => h.s < last.s).slice(-1)[0]?.sec;
   return (
-    <Panel title={`${last.s} season recap`}>
-      {last.champ != null && (
-        <div className="flex items-center gap-3 rounded-xl bg-surface-2 p-3">
-          <TeamMark team={save.teams[last.champ]} size={40} />
-          <div>
-            <div className="text-xs font-semibold uppercase text-muted-foreground">Champions</div>
-            <div className="font-display text-lg">{save.teams[last.champ]?.n}</div>
+    <>
+      <Section title={`${last.s} season recap`}>
+        {champ && (
+          <div className="rb-board rb-board-cut relative overflow-hidden" style={teamVars(champ)}>
+            <i className="absolute inset-y-0 left-0 w-2" style={{ background: "var(--tm)" }} aria-hidden />
+            <i className="absolute inset-y-0 left-2 w-1" style={{ background: "var(--tm2)" }} aria-hidden />
+            <div className="flex items-center gap-3 py-3 pl-6 pr-3">
+              <TeamMark team={champ} size={42} />
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold text-primary">Super Bowl champions</div>
+                <div className="truncate font-display text-2xl leading-tight">{champ.n}</div>
+                {last.runnerUp != null && <div className="text-xs text-muted-foreground">Beat the {save.teams[last.runnerUp]?.nick}</div>}
+              </div>
+            </div>
           </div>
-        </div>
-      )}
-      <p className="mt-3 text-sm">
-        <span className="font-semibold">{save.teams[save.team]?.nick}:</span> {me ? `${me.w}-${me.l}${me.ties ? `-${me.ties}` : ""}` : ""}, {finish?.toLowerCase()}.
-      </p>
-      <div className="mt-2 space-y-1 text-sm">
-        {top.map((r) => (
-          <div key={r.t} className="flex items-center gap-2">
-            <TeamMark team={save.teams[r.t]} size={22} />
-            <span className="flex-1 truncate">{save.teams[r.t]?.n}</span>
-            <span className="tabular-nums text-muted-foreground">
-              {r.w}-{r.l}
-              {r.ties ? `-${r.ties}` : ""}
+        )}
+        {mine && (
+          <div className="mt-3 flex items-end gap-3">
+            <div className="rb-num text-[3rem]">{mine.record}</div>
+            <div className="min-w-0 pb-1">
+              <div className="font-display text-xl leading-tight">{mine.text}</div>
+              <div className="text-xs text-muted-foreground">Your {last.s} {save.teams[save.team]?.nick}</div>
+            </div>
+          </div>
+        )}
+        {review && (
+          <div className="rb-alert mt-3" data-tone={review.met ? "good" : "warn"}>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">
+                Owner's goal: {GOAL_LABEL[review.goal].toLowerCase()} · {review.met ? "met" : "missed"}
+              </span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                Job security is now {review.sec}
+                {before != null ? ` (was ${before})` : ""}.
+              </span>
             </span>
+            <Plate v={review.sec} />
           </div>
-        ))}
-      </div>
-    </Panel>
+        )}
+      </Section>
+      <Section title="Best records">
+        <div className="rb-list text-sm">
+          {top.map((r, i) => (
+            <div key={r.t} className={`flex items-center gap-2 py-1.5 ${r.t === save.team ? "rb-edge -ml-3 pl-3 font-semibold" : ""}`}>
+              <span className="w-3 shrink-0 text-xs tabular-nums text-muted-foreground">{i + 1}</span>
+              <TeamMark team={save.teams[r.t]} size={22} />
+              <span className="min-w-0 flex-1 truncate">{save.teams[r.t]?.n}</span>
+              <span className="tabular-nums">{record(r)}</span>
+              <span className={`w-9 text-right text-xs tabular-nums ${r.pf - r.pa >= 0 ? "text-success" : "text-destructive"}`}>{r.pf - r.pa > 0 ? `+${r.pf - r.pa}` : r.pf - r.pa}</span>
+            </div>
+          ))}
+        </div>
+      </Section>
+    </>
   );
 }
 
 function RetireCard({ save }: Props) {
   const list = save.off?.retired ?? [];
   const mine = list.filter((r) => r.t === save.team);
-  const notable = list.filter((r) => r.best >= 84).sort((a, b) => b.best - a.best).slice(0, 12);
+  const notable = list.filter((r) => r.best >= 84 && r.t !== save.team).sort((a, b) => b.best - a.best).slice(0, 12);
   return (
-    <Panel title={`${list.length} players retired`}>
-      {mine.length > 0 && (
-        <>
-          <div className="text-xs font-semibold uppercase text-muted-foreground">Yours</div>
-          <div className="mb-2 mt-1 space-y-1 text-sm">
-            {mine.map((r) => (
-              <div key={r.id}>
-                <span className="font-semibold">{r.n}</span> · {r.p}, age {r.age}, {r.exp} seasons (best {r.best})
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-      <div className="text-xs font-semibold uppercase text-muted-foreground">Around the league</div>
-      <div className="mt-1 space-y-1 text-sm">
-        {notable.map((r) => (
-          <div key={r.id} className="flex items-center gap-2">
-            <TeamMark team={save.teams[r.t]} size={20} />
-            <span className="flex-1 truncate">
-              <span className="font-semibold">{r.n}</span> · {r.p}, {r.age}
-            </span>
-            <span className="text-xs text-muted-foreground">best {r.best}</span>
-          </div>
-        ))}
-        {notable.length === 0 && <p className="text-muted-foreground">No big names this year.</p>}
-      </div>
-    </Panel>
+    <>
+      <Section title={`${list.length} players retired`}>
+        {mine.length > 0 ? (
+          <>
+            <p className="mb-1 text-xs text-muted-foreground">
+              {mine.length} of yours hung it up. Their roster {mine.length === 1 ? "spot is" : "spots are"} open.
+            </p>
+            <div className="rb-list">
+              {mine.map((r) => (
+                <div key={r.id} className="flex items-center gap-2.5 py-2">
+                  <span className="rb-pos" data-tone="team">
+                    {r.p}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{r.n}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      Age {r.age} · {r.exp} seasons · peaked at {r.best}
+                    </span>
+                  </span>
+                  <Plate v={r.ovr} />
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">Nobody on your roster retired.</p>
+        )}
+      </Section>
+      <Section title="Around the league">
+        <div className="rb-list">
+          {notable.map((r) => (
+            <div key={r.id} className="flex items-center gap-2.5 py-2">
+              <TeamMark team={save.teams[r.t]} size={22} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{r.n}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {r.p} · age {r.age} · {r.exp} seasons
+                </span>
+              </span>
+              <span className="text-right text-[11px] leading-tight text-muted-foreground">
+                Peak
+                <span className="rb-num block text-lg text-foreground">{r.best}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+        {notable.length === 0 && <p className="text-sm text-muted-foreground">No big names retired this year.</p>}
+      </Section>
+    </>
   );
 }
 
@@ -226,98 +279,90 @@ function ProgressCard({ save, openPlayer }: Props) {
   const best = mine[0];
   const worst = mine[mine.length - 1];
   const breakouts = mine.filter((c) => c.tag === "breakout").length;
+  const up = mine.filter((c) => c.to > c.from).length;
+  const down = mine.filter((c) => c.to < c.from).length;
+  const team = save.teams[save.team];
   return (
     <>
-      <Panel title="Progression">
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <Mini label="Biggest riser" v={best ? `${lastName(pName(save, best.id)?.n ?? "")} +${best.to - best.from}` : "—"} />
-          <Mini label="Biggest drop" v={worst && worst.to < worst.from ? `${lastName(pName(save, worst.id)?.n ?? "")} ${worst.to - worst.from}` : "—"} />
-          <Mini label="Breakouts" v={String(breakouts)} />
-        </div>
-        <div className="-mx-3 mt-2 divide-y divide-border/60">
+      <Section title="How your roster changed" action={<span className="shrink-0 text-[11px] text-muted-foreground">{up} up · {down} down</span>}>
+        <StatStrip
+          cells={[
+            { label: "Biggest riser", value: best && best.to > best.from ? `+${best.to - best.from}` : "—", sub: best && best.to > best.from ? lastName(pName(save, best.id)?.n ?? "") : undefined, tone: "good" },
+            { label: "Biggest drop", value: worst && worst.to < worst.from ? `${worst.to - worst.from}` : "—", sub: worst && worst.to < worst.from ? lastName(pName(save, worst.id)?.n ?? "") : undefined, tone: "bad" },
+            { label: "Breakouts", value: breakouts, tone: breakouts ? "gold" : undefined },
+          ]}
+        />
+        <div className="rb-list mt-2">
           {(all ? mine : mine.slice(0, 14)).map((c) => {
             const p = pName(save, c.id);
             if (!p) return null;
-            const d = c.to - c.from;
             return (
-              <button key={c.id} type="button" onClick={() => openPlayer(c.id)} className="flex w-full items-center gap-2 px-3 py-2 text-left">
-                <span className="w-8 text-right text-xs tabular-nums text-muted-foreground">{c.from}</span>
-                <ChevronRight className="h-3 w-3 text-muted-foreground" />
-                <Ovr v={c.to} size="sm" />
-                <span className="min-w-0 flex-1 truncate text-sm">
-                  <span className="font-semibold">{p.n}</span> <span className="text-muted-foreground">· {p.p}, {p.age}</span>
-                </span>
-                {c.tag === "breakout" && <Tag tone="good">Breakout</Tag>}
-                {c.tag === "slump" && <Tag tone="bad">Slump</Tag>}
-                {c.dev === "up" && <Tag tone="good">Dev ↑</Tag>}
-                <span className={`w-8 text-right text-sm font-semibold tabular-nums ${d > 0 ? "text-success" : d < 0 ? "text-destructive" : "text-muted-foreground"}`}>{d > 0 ? `+${d}` : d}</span>
-              </button>
+              <PlayerRow
+                key={c.id}
+                p={p}
+                team={team}
+                tag={
+                  <>
+                    {c.tag === "breakout" ? <Flag tone="gold">Breakout</Flag> : null}
+                    {c.tag === "slump" ? <Flag tone="bad">Slump</Flag> : null}
+                    {c.dev === "up" ? <Flag tone="good">Faster dev</Flag> : null}
+                    {c.dev === "down" ? <Flag>Slower dev</Flag> : null}
+                  </>
+                }
+                sub={`Age ${p.age} · ${AGE_NOTE[agePhase(p)]} · was ${c.from}`}
+                right={
+                  <span className="flex items-center gap-1.5">
+                    <Delta v={c.to - c.from} zero="—" />
+                    <Plate v={c.to} />
+                  </span>
+                }
+                onClick={() => openPlayer(c.id)}
+              />
             );
           })}
         </div>
         {mine.length > 14 && (
-          <button type="button" onClick={() => setAll(!all)} className="mt-2 w-full text-center text-xs font-semibold text-primary">
-            {all ? "Show fewer" : `Show all ${mine.length}`}
-          </button>
+          <div className="mt-2 flex justify-center">
+            <SecLink onClick={() => setAll(!all)}>{all ? "Show the top 14" : `Show all ${mine.length}`}</SecLink>
+          </div>
         )}
-      </Panel>
-      <Panel title="Around the league">
-        <div className="space-y-1 text-sm">
-          {league.slice(0, 5).map((c) => (
-            <ChangeLine key={c.id} save={save} c={c} />
+      </Section>
+      <Section title="Biggest moves in the league">
+        <div className="rb-list text-sm">
+          {[...league.slice(0, 5), ...league.slice(-5).reverse()].map((c, i) => (
+            <ChangeLine key={`${c.id}-${i}`} save={save} c={c} />
           ))}
-          <div className="my-1 border-t border-border" />
-          {league
-            .slice(-5)
-            .reverse()
-            .map((c) => (
-              <ChangeLine key={c.id} save={save} c={c} />
-            ))}
         </div>
-      </Panel>
+      </Section>
     </>
   );
 }
 
 function ChangeLine({ save, c }: { save: RebuildSave; c: { id: string; t: number; from: number; to: number } }) {
   const p = pName(save, c.id);
-  const d = c.to - c.from;
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 py-1.5">
       <TeamMark team={save.teams[c.t]} size={20} />
-      <span className="flex-1 truncate">
-        <span className="font-semibold">{p?.n}</span> · {p?.p}
+      <span className="min-w-0 flex-1 truncate">
+        <span className="font-semibold">{p?.n}</span> <span className="text-muted-foreground">{p?.p}</span>
       </span>
-      <span className="tabular-nums text-muted-foreground">
-        {c.from} → {c.to}
+      <span className="text-xs tabular-nums text-muted-foreground">
+        {c.from} to {c.to}
       </span>
-      <span className={`w-8 text-right font-semibold tabular-nums ${d > 0 ? "text-success" : "text-destructive"}`}>{d > 0 ? `+${d}` : d}</span>
+      <Delta v={c.to - c.from} className="w-9 justify-end" />
     </div>
   );
-}
-
-function Mini({ label, v }: { label: string; v: string }) {
-  return (
-    <div className="rounded-xl bg-surface-2 p-2">
-      <div className="text-[10px] font-semibold uppercase text-muted-foreground">{label}</div>
-      <div className="truncate text-sm font-semibold">{v}</div>
-    </div>
-  );
-}
-
-function Tag({ tone, children }: { tone: "good" | "bad" | "plain"; children: ReactNode }) {
-  const c = tone === "good" ? "bg-success/15 text-success" : tone === "bad" ? "bg-destructive/15 text-destructive" : "bg-surface-2 text-muted-foreground";
-  return <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${c}`}>{children}</span>;
 }
 
 // ---------------------------------------------------------------- re-sign window
 
 function ResignCard({ save, update, openPlayer }: Props) {
   const me = save.team;
+  const team = save.teams[me];
   const off = save.off;
   const [talk, setTalk] = useState<Player | null>(null);
   const [ext, setExt] = useState(false);
-  const sheet = capSheet(save, me);
+  const sheet = capSheetNow(save, me);
   const list = expiring(save, me);
   const finals = finalYear(save, me).filter((p) => p.ovr >= 70 || canOption(save, p));
   const market = save.players
@@ -325,115 +370,167 @@ function ResignCard({ save, update, openPlayer }: Props) {
     .sort((a, b) => b.ovr - a.ovr)
     .slice(0, 12);
   const tagUsed = off?.tags[String(me)];
+  const open = list.filter((p) => !off?.talks[p.id]?.done);
+  const askTotal = open.filter((p) => slotOn(save, me, p).starter).reduce((s, p) => s + marketAsk(save, p).apy, 0);
   return (
     <>
-      <Panel title="Re-sign window" action={<span className="text-xs font-semibold tabular-nums">Space {fmtMoney(sheet.space)}</span>}>
-        <p className="text-xs text-muted-foreground">Contracts that ended are up. Re-sign who you want to keep, tag one star, or let them go to free agency. Anyone unsigned when you continue becomes a free agent.</p>
-        <div className="-mx-3 mt-2 divide-y divide-border/60 px-3">
+      <Section title="Contracts that are up">
+        <StatStrip
+          cells={[
+            { label: `${sheet.year} cap space`, value: fmtMoney(sheet.space), tone: sheet.space < 0 ? "bad" : undefined },
+            { label: "Still to decide", value: open.length, sub: `Of ${list.length}` },
+            { label: "To keep the starters", value: fmtMoney(askTotal), sub: "A year, at their ask", tone: askTotal > sheet.space ? "bad" : undefined },
+          ]}
+        />
+        <p className="mt-2 text-xs text-muted-foreground">
+          Re-sign who you want to keep, tag one star ({tagUsed ? "your tag is used" : "your franchise or transition tag is still free"}), or let them go. Anyone unsigned when you continue becomes a free agent.
+        </p>
+        <div className="mt-2 space-y-2">
           {list.map((p) => {
             const a = marketAsk(save, p);
             const kind = resignKind(p);
             const done = off?.talks[p.id]?.done;
+            const b = keepBrief(save, p, a.apy);
+            const chance = resignChance(save, p);
+            const key = b.slot.starter || p.ovr >= 78;
+            const tags = (kind === "ufa" ? (p.ovr >= 76 ? (["F", "T"] as TagKind[]) : []) : kind === "rfa" ? (p.ovr >= 76 ? (["R", "F"] as TagKind[]) : (["R"] as TagKind[])) : (["E"] as TagKind[])).filter((k) => !((k === "F" || k === "T") && tagUsed));
             return (
-              <div key={p.id} className="py-1">
-                <Row
+              <div key={p.id} className={`${key && !done ? "rb-board px-3 pb-2.5" : "border-b border-border/70"} ${done ? "opacity-60" : ""}`}>
+                <PlayerRow
                   p={p}
-                  save={save}
-                  onOpen={() => openPlayer(p.id)}
-                  right={
-                    done === "signed" ? (
-                      <Tag tone="good">Signed</Tag>
-                    ) : done === "walked" ? (
-                      <Tag tone="bad">Walked</Tag>
-                    ) : (
-                      <button
-                        type="button"
+                  team={team}
+                  tone={key ? "team" : undefined}
+                  tag={done === "signed" ? <Flag tone="good">Signed</Flag> : done === "walked" ? <Flag tone="bad">Walked</Flag> : testsMarket(p) ? <Flag tone="gold">Testing the market</Flag> : null}
+                  sub={
+                    <>
+                      Age {p.age} · {AGE_NOTE[b.age]}
+                      {b.trend.text ? ` · ${b.trend.text.toLowerCase()}` : ""}
+                    </>
+                  }
+                  right={<Plate v={p.ovr} />}
+                  onClick={() => openPlayer(p.id)}
+                />
+                {!done && (
+                  <>
+                    {key && (
+                      <div className="rb-list border-t border-border/70 text-xs">
+                        <div className="flex items-baseline justify-between gap-3 py-1.5">
+                          <span className="text-muted-foreground">He asks</span>
+                          <span className="text-right">
+                            <span className="rb-num text-base">{fmtMoney(a.apy)}</span> a year for {a.years} ·{" "}
+                            <span className={chance === "Likely" ? "text-success" : chance === "Unlikely" ? "text-destructive" : "text-primary"}>{chance.toLowerCase()} to stay</span>
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3 py-1.5">
+                          <span className="shrink-0 text-muted-foreground">If he walks</span>
+                          <span className="truncate text-right">
+                            {b.replacement ? (
+                              <>
+                                <span className="font-semibold">{b.replacement.n} ({b.replacement.ovr})</span> {b.slot.starter ? "starts" : "moves up"}
+                                {b.dropOff > 0 ? <span className="text-destructive"> · {b.dropOff} lower</span> : <span className="text-success"> · no drop</span>}
+                              </>
+                            ) : (
+                              <span className="font-semibold text-destructive">Nobody behind him at {p.p}</span>
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3 py-1.5">
+                          <span className="text-muted-foreground">{sheet.year} space if you pay it</span>
+                          <span className={`rb-num text-base ${b.capAfter < 0 ? "text-destructive" : ""}`}>{fmtMoney(b.capAfter)}</span>
+                        </div>
+                      </div>
+                    )}
+                    {!key && (
+                      <p className="-mt-1 pb-1.5 pl-[2.75rem] text-[11px] text-muted-foreground">
+                        Asks {fmtMoney(a.apy)} × {a.years} · {chance.toLowerCase()} to stay · {b.slot.label.toLowerCase()}
+                      </p>
+                    )}
+                    <div className={`flex flex-wrap items-center gap-1.5 ${key ? "pt-2" : "pb-2 pl-[2.75rem]"}`}>
+                      <RowBtn
                         onClick={() => {
                           setExt(false);
                           setTalk(p);
                         }}
-                        className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"
                       >
-                        Talk
-                      </button>
-                    )
-                  }
-                />
-                {!done && (
-                  <div className="-mt-1 flex flex-wrap items-center gap-1.5 pb-1 pl-9 text-[11px]">
-                    <span className="text-muted-foreground">
-                      {kind === "ufa" ? "Free agent" : kind === "rfa" ? "Restricted" : "Exclusive rights"} · asks {fmtMoney(a.apy)} × {a.years} · {resignChance(save, p)}
-                      {testsMarket(p) ? " · wants to test the market" : ""}
-                    </span>
-                    {(kind === "ufa" ? (p.ovr >= 76 ? (["F", "T"] as TagKind[]) : []) : kind === "rfa" ? (p.ovr >= 76 ? (["R", "F"] as TagKind[]) : (["R"] as TagKind[])) : (["E"] as TagKind[])).map((k) =>
-                      (k === "F" || k === "T") && tagUsed ? null : (
-                        <button key={k} type="button" onClick={() => act(update, (s) => applyTag(s, p.id, k), `${p.n} tagged.`)} className="rounded-full border border-border px-2 py-0.5 font-semibold">
-                          {k === "F" ? "Franchise" : k === "T" ? "Transition" : k === "R" ? "Tender" : "Keep (min.)"} {fmtMoney(tagCost(save, p, k))}
-                        </button>
-                      ),
-                    )}
-                  </div>
+                        {kind === "ufa" ? "Make an offer" : "Offer a deal"}
+                      </RowBtn>
+                      {tags.map((k) => (
+                        <RowBtn key={k} quiet onClick={() => act(update, (s) => applyTag(s, p.id, k), `${p.n} tagged.`)}>
+                          {k === "F" ? "Franchise" : k === "T" ? "Transition" : k === "R" ? "Tender" : "Keep at the minimum"} {fmtMoney(tagCost(save, p, k))}
+                        </RowBtn>
+                      ))}
+                    </div>
+                  </>
                 )}
               </div>
             );
           })}
-          {list.length === 0 && <p className="py-3 text-sm text-muted-foreground">No contracts are up this year.</p>}
         </div>
-      </Panel>
+        {list.length === 0 && <p className="py-3 text-sm text-muted-foreground">No contracts are up this year. Continue when you're ready.</p>}
+      </Section>
 
       {finals.length > 0 && (
-        <Panel title="Extensions">
-          <p className="text-xs text-muted-foreground">These players are entering the last year of their deals. Extend them now or pick up a first-rounder's fifth-year option.</p>
-          <div className="-mx-3 divide-y divide-border/60 px-3">
-            {finals.map((p) => (
-              <Row
-                key={p.id}
-                p={p}
-                save={save}
-                onOpen={() => openPlayer(p.id)}
-                right={
-                  <div className="flex gap-1.5">
-                    {canOption(save, p) && (
-                      <button type="button" onClick={() => act(update, (s) => exerciseOption(s, p.id), "Option picked up.")} className="h-8 rounded-lg border border-border px-2 text-xs font-semibold">
-                        Option {fmtMoney(optionCost(save, p.p))}
-                      </button>
-                    )}
-                    {off?.talks[p.id]?.done === "signed" ? (
-                      <Tag tone="good">Extended</Tag>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setExt(true);
-                          setTalk(p);
-                        }}
-                        className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"
-                      >
-                        Extend
-                      </button>
-                    )}
+        <Section title="Entering their last year">
+          <p className="mb-1 text-xs text-muted-foreground">Extend them now, a year before they can leave, or pick up a first-rounder's fifth-year option.</p>
+          <div className="rb-list">
+            {finals.map((p) => {
+              const t = trendOf(p);
+              return (
+                <div key={p.id} className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <PlayerRow
+                      p={p}
+                      team={team}
+                      sub={
+                        <>
+                          Age {p.age} · {AGE_NOTE[agePhase(p)]}
+                          {t.text ? ` · ${t.text.toLowerCase()}` : ""}
+                        </>
+                      }
+                      right={<Plate v={p.ovr} />}
+                      onClick={() => openPlayer(p.id)}
+                    />
                   </div>
-                }
-              />
-            ))}
+                  {canOption(save, p) && (
+                    <RowBtn quiet onClick={() => act(update, (s) => exerciseOption(s, p.id), "Option picked up.")}>
+                      Option {fmtMoney(optionCost(save, p.p))}
+                    </RowBtn>
+                  )}
+                  {off?.talks[p.id]?.done === "signed" ? (
+                    <Flag tone="good">Extended</Flag>
+                  ) : (
+                    <RowBtn
+                      onClick={() => {
+                        setExt(true);
+                        setTalk(p);
+                      }}
+                    >
+                      Extend
+                    </RowBtn>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        </Panel>
+        </Section>
       )}
 
-      <Panel title="Top free agents if nobody re-signs">
-        <div className="-mx-3 divide-y divide-border/60 px-3">
-          {market.map((p) => (
-            <Row key={p.id} p={p} save={save} onOpen={() => openPlayer(p.id)} right={<span className="text-xs tabular-nums text-muted-foreground">{fmtMoney(marketAsk(save, p).apy)}/yr</span>} />
-          ))}
+      <Section title="Other teams' free agents" action={<span className="shrink-0 text-[11px] text-muted-foreground">If nobody re-signs them</span>}>
+        <div className="rb-list">
+          {market.map((p) => {
+            const slot = slotOn(save, me, p);
+            return <PlayerRow key={p.id} p={p} team={save.teams[p.t]} sub={`Age ${p.age} · ${fmtMoney(marketAsk(save, p).apy)} a year · ${slot.label.toLowerCase()} for you`} right={<Plate v={p.ovr} />} onClick={() => openPlayer(p.id)} />;
+          })}
         </div>
-      </Panel>
+      </Section>
 
       {talk && (
         <TermsSheet
           save={save}
           p={talk}
+          mode={ext ? "extend" : "resign"}
           title={ext ? `Extend ${talk.n}` : `Re-sign ${talk.n}`}
-          note={ext ? "New years start after this season." : `${off?.talks[talk.id]?.pat ?? 3} tries before he walks if you lowball him.`}
+          note={ext ? "The new years start after this season." : `${off?.talks[talk.id]?.pat ?? 3} tries before he walks if you lowball him.`}
           score={(o) => offerScore(save, talk, me, o, true)}
           bar={testsMarket(talk) && !ext ? 1.08 : 1}
           onClose={() => setTalk(null)}
@@ -442,7 +539,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
             update((s) => {
               const r = offerResign(s, talk.id, o);
               ok = r.ok;
-              if (r.ok) toast.success(r.note ?? "Signed.");
+              if (r.ok) celebrate({ tag: ext ? "Extended" : "Re-signed", title: talk.n, sub: `${fmtMoney(o.apy)} a year for ${o.years}`, tone: "gold" });
               else toast.error(r.why);
             });
             if (ok) setTalk(null);
@@ -455,50 +552,91 @@ function ResignCard({ save, update, openPlayer }: Props) {
 
 // ---------------------------------------------------------------- contract terms sheet
 
-function TermsSheet({ save, p, title, note, score, bar, onSubmit, onClose, initial }: { save: RebuildSave; p: Player; title: string; note?: string | undefined; score: (o: Terms) => number; bar: number; onSubmit: (o: Terms) => void; onClose: () => void; initial?: Terms | undefined }) {
+function TermsSheet({
+  save,
+  p,
+  mode,
+  title,
+  note,
+  score,
+  bar,
+  onSubmit,
+  onClose,
+  initial,
+}: {
+  save: RebuildSave;
+  p: Player;
+  /** resign = his old deal is gone; extend = new years start next year; sign = a player from outside. */
+  mode: "resign" | "extend" | "sign";
+  title: string;
+  note?: string | undefined;
+  score: (o: Terms) => number;
+  bar: number;
+  onSubmit: (o: Terms) => void;
+  onClose: () => void;
+  initial?: Terms | undefined;
+}) {
   const ask = marketAsk(save, p);
   const base = initial ?? defaultTerms(ask);
   const [years, setYears] = useState(base.years);
   const [apy, setApy] = useState(base.apy);
   const [gtdPct, setGtdPct] = useState(Math.round((base.gtd / Math.max(1, base.apy * base.years)) * 100));
-  const step = Math.max(100, Math.round(ask.apy * 0.05 / 50) * 50);
+  const step = Math.max(100, Math.round((ask.apy * 0.05) / 50) * 50);
   const terms: Terms = { years, apy, gtd: Math.round((apy * years * gtdPct) / 100) };
   const s = score(terms);
   const meter = interest(s, bar);
+  const me = save.team;
+  const sheet = capSheetNow(save, me);
+  const next = capOutlook(save, me)[1];
+  // What paying this does to your room: this cap year (an extension starts next year), and the year after.
+  const nowAfter = mode === "extend" ? sheet.space : sheet.space - apy;
+  const nextAfter = next ? next.space - (mode === "extend" || years >= 2 ? apy : 0) : null;
+  const b = mode === "sign" ? null : keepBrief(save, p, apy);
+  const slot = slotOn(save, me, p);
+  const fit = schemeFit(save, me, p);
+  const vsAsk = Math.round(((apy - ask.apy) / Math.max(1, ask.apy)) * 100);
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
-      <div className="w-full rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-2">
-          <Ovr v={p.ovr} />
+      <div className="max-h-[94dvh] w-full overflow-y-auto border-t-2 border-[var(--tm-ink)] bg-background p-3 pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2.5">
+          <Plate v={p.ovr} size="lg" />
           <div className="min-w-0 flex-1">
-            <div className="truncate font-display text-lg">{title}</div>
-            <div className="text-xs text-muted-foreground">
-              {p.p} · Age {p.age} · asks {fmtMoney(ask.apy)} a year for {ask.years} {ask.years === 1 ? "year" : "years"}, {Math.round(ask.gtd * 100)}% guaranteed
+            <div className="truncate font-display text-xl leading-none">{title}</div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              {p.p} · age {p.age}, {AGE_NOTE[agePhase(p)]} · {slot.label.toLowerCase()}
+              {fit && fit.f ? ` · ${fit.label.toLowerCase()}` : ""}
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-muted-foreground">
+          <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center bg-surface">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="mt-4 space-y-4">
+        <p className="mt-2 text-xs text-muted-foreground">
+          He asks {fmtMoney(ask.apy)} a year for {ask.years} {ask.years === 1 ? "year" : "years"}, {Math.round(ask.gtd * 100)}% guaranteed.{b ? ` ${b.read}` : ""}
+        </p>
+
+        <div className="mt-3 space-y-3.5">
           <div>
             <div className="mb-1 text-xs font-semibold text-muted-foreground">Years</div>
-            <div className="grid grid-cols-5 gap-1.5">
+            <div className="grid grid-cols-5 gap-px border border-border bg-border">
               {[1, 2, 3, 4, 5].map((y) => (
-                <button key={y} type="button" onClick={() => setYears(y)} className={`h-10 rounded-lg text-sm font-semibold ${years === y ? "bg-primary text-primary-foreground" : "border border-border"}`}>
+                <button key={y} type="button" aria-pressed={years === y} onClick={() => setYears(y)} className={`h-10 text-sm font-semibold ${years === y ? "bg-foreground text-background" : "bg-background text-muted-foreground"}`}>
                   {y}
                 </button>
               ))}
             </div>
           </div>
           <div>
-            <div className="mb-1 text-xs font-semibold text-muted-foreground">Per year</div>
+            <div className="mb-1 flex justify-between text-xs font-semibold text-muted-foreground">
+              <span>Per year</span>
+              <span className={vsAsk < 0 ? "text-destructive" : vsAsk > 0 ? "text-success" : ""}>{vsAsk === 0 ? "At his ask" : `${Math.abs(vsAsk)}% ${vsAsk > 0 ? "over" : "under"} his ask`}</span>
+            </div>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setApy((v) => Math.max(885, v - step))} className="flex h-10 w-10 items-center justify-center rounded-lg border border-border" aria-label="Less">
+              <button type="button" onClick={() => setApy((v) => Math.max(885, v - step))} className="flex h-11 w-11 items-center justify-center border border-border" aria-label="Lower the offer">
                 <Minus className="h-4 w-4" />
               </button>
-              <div className="flex-1 text-center font-display text-2xl tabular-nums">{fmtMoney(apy)}</div>
-              <button type="button" onClick={() => setApy((v) => v + step)} className="flex h-10 w-10 items-center justify-center rounded-lg border border-border" aria-label="More">
+              <div className="rb-num flex-1 text-center text-[2.4rem]">{fmtMoney(apy)}</div>
+              <button type="button" onClick={() => setApy((v) => v + step)} className="flex h-11 w-11 items-center justify-center border border-border" aria-label="Raise the offer">
                 <Plus className="h-4 w-4" />
               </button>
             </div>
@@ -507,28 +645,37 @@ function TermsSheet({ save, p, title, note, score, bar, onSubmit, onClose, initi
             <div className="mb-1 flex justify-between text-xs font-semibold text-muted-foreground">
               <span>Guaranteed</span>
               <span>
-                {gtdPct}% · {fmtMoney(terms.gtd)}
+                {gtdPct}% · {fmtMoney(terms.gtd)} of {fmtMoney(apy * years)}
               </span>
             </div>
-            <input type="range" min={0} max={100} step={5} value={gtdPct} onChange={(e) => setGtdPct(Number(e.target.value))} className="w-full accent-[var(--primary)]" />
+            <input type="range" min={0} max={100} step={5} value={gtdPct} onChange={(e) => setGtdPct(Number(e.target.value))} aria-label="Share of the deal that is guaranteed" className="w-full accent-[var(--primary)]" />
           </div>
           <div>
             <div className="mb-1 flex justify-between text-xs font-semibold">
               <span className="text-muted-foreground">His interest</span>
-              <span>{meter >= 80 ? "He'd sign this" : meter >= 55 ? "Close" : meter >= 30 ? "Not there yet" : "Not interested"}</span>
+              <span className={meter >= 80 ? "text-success" : ""}>{meter >= 80 ? "He'd sign this" : meter >= 55 ? "Close" : meter >= 30 ? "Not there yet" : "Not interested"}</span>
             </div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-surface-2">
-              <div className={`h-full rounded-full transition-all ${meter >= 80 ? "bg-success" : meter >= 55 ? "bg-primary" : "bg-muted-foreground"}`} style={{ width: `${Math.max(4, meter)}%` }} />
+            <div className="relative h-2.5 bg-surface-2">
+              <div className="h-full transition-[width]" style={{ width: `${Math.max(4, meter)}%`, background: meter >= 80 ? "var(--success)" : meter >= 55 ? "var(--primary)" : "var(--muted-foreground)" }} />
+              <i className="absolute -top-0.5 h-3.5 w-0.5 bg-foreground" style={{ left: "80%" }} aria-hidden />
             </div>
           </div>
-          <div className="flex justify-between text-xs text-muted-foreground">
-            <span>Total {fmtMoney(apy * years)}</span>
-            <span>Cap space now {fmtMoney(capSheet(save, save.team).space)}</span>
+          <div className="grid grid-cols-2 gap-x-4 border-t border-border/70 pt-2">
+            <div>
+              <div className="text-[11px] font-semibold text-muted-foreground">{sheet.year} space after</div>
+              <div className={`rb-num mt-0.5 text-2xl ${nowAfter < 0 ? "text-destructive" : ""}`}>{fmtMoney(nowAfter)}</div>
+              <div className="text-[11px] text-muted-foreground">{mode === "extend" ? "No change this year" : `Now ${fmtMoney(sheet.space)}`}</div>
+            </div>
+            {nextAfter != null && next && (
+              <div>
+                <div className="text-[11px] font-semibold text-muted-foreground">{next.season} space after</div>
+                <div className={`rb-num mt-0.5 text-2xl ${nextAfter < 0 ? "text-destructive" : ""}`}>{fmtMoney(nextAfter)}</div>
+                <div className="text-[11px] text-muted-foreground">Now {fmtMoney(next.space)}, before re-signings</div>
+              </div>
+            )}
           </div>
           {note && <p className="text-xs text-muted-foreground">{note}</p>}
-          <button type="button" onClick={() => onSubmit(terms)} className="h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
-            Send offer
-          </button>
+          <Cta onClick={() => onSubmit(terms)}>Send the offer</Cta>
         </div>
       </div>
     </div>
@@ -538,25 +685,61 @@ function TermsSheet({ save, p, title, note, score, bar, onSubmit, onClose, initi
 // ---------------------------------------------------------------- combine
 
 function CombineCard({ save, goTab, openPlayer }: Props) {
-  const fast = [...save.prospects].filter((p) => p.pr?.comb).sort((a, b) => (a.pr?.comb?.f ?? 9) - (b.pr?.comb?.f ?? 9)).slice(0, 6);
+  const withComb = save.prospects.filter((p) => p.pr?.comb);
+  const fast = [...withComb].sort((a, b) => (a.pr?.comb?.f ?? 9) - (b.pr?.comb?.f ?? 9)).slice(0, 5);
+  const strong = [...withComb].sort((a, b) => (b.pr?.comb?.b ?? 0) - (a.pr?.comb?.b ?? 0)).slice(0, 3);
+  const rooms = useMemo(() => leagueRooms(save)[save.team], [save]);
+  const needs = rooms ? teamNeeds(rooms, 3) : [];
+  const atNeed = [...save.prospects].filter((p) => needs.some((n) => n.pos === p.p)).sort((a, b) => (a.pr?.rk ?? 999) - (b.pr?.rk ?? 999)).slice(0, 5);
   return (
-    <Panel title="The combine is done">
-      <p className="text-sm text-muted-foreground">Every prospect's 40, bench, vertical and 3-cone are in, and your scouts learned a little about everyone. Spend your scouting points before the draft.</p>
-      <div className="mt-2 space-y-1 text-sm">
-        <div className="text-xs font-semibold uppercase text-muted-foreground">Fastest 40s</div>
-        {fast.map((p) => (
-          <button key={p.id} type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-2 text-left">
-            <span className="flex-1 truncate">
-              <span className="font-semibold">{p.n}</span> · {p.p}, {p.col}
-            </span>
-            <span className="font-semibold tabular-nums">{p.pr?.comb?.f.toFixed(2)}</span>
-          </button>
-        ))}
-      </div>
-      <button type="button" onClick={() => goTab("draft")} className="mt-3 h-10 w-full rounded-xl border border-border text-sm font-semibold">
-        Open the draft board · {save.scout.pts} scouting points
-      </button>
-    </Panel>
+    <>
+      <Section title="The combine is done">
+        <p className="text-sm text-muted-foreground">Every prospect's 40, bench, vertical and 3-cone are in, and your scouts learned a little about everyone.</p>
+        <StatStrip className="mt-3" cells={[{ label: "Scouting points", value: save.scout.pts, sub: "To spend before the draft", tone: save.scout.pts > 0 ? "gold" : undefined }, { label: "On your board", value: save.scout.star.length }, { label: "In the class", value: save.prospects.length }]} />
+        <Cta className="mt-3" onClick={() => goTab("draft")}>
+          Open the draft board
+        </Cta>
+      </Section>
+      {atNeed.length > 0 && (
+        <Section title="Best at your needs" action={<span className="shrink-0 text-[11px] text-muted-foreground">{needs.map((n) => n.pos).join(", ")}</span>}>
+          <div className="rb-list">
+            {atNeed.map((p) => (
+              <ProspectLine key={p.id} p={p} onOpen={() => openPlayer(p.id)} right={<span className="text-xs text-muted-foreground">Board #{p.pr?.rk}</span>} />
+            ))}
+          </div>
+        </Section>
+      )}
+      <Section title="Fastest 40s">
+        <div className="rb-list">
+          {fast.map((p) => (
+            <ProspectLine key={p.id} p={p} onOpen={() => openPlayer(p.id)} right={<span className="rb-num text-lg">{p.pr?.comb?.f.toFixed(2)}</span>} />
+          ))}
+        </div>
+      </Section>
+      <Section title="Most bench reps">
+        <div className="rb-list">
+          {strong.map((p) => (
+            <ProspectLine key={p.id} p={p} onOpen={() => openPlayer(p.id)} right={<span className="rb-num text-lg">{p.pr?.comb?.b}</span>} />
+          ))}
+        </div>
+      </Section>
+    </>
+  );
+}
+
+/** A prospect on a list: only what's known (never his true rating). */
+function ProspectLine({ p, onOpen, right }: { p: Player; onOpen: () => void; right?: ReactNode }) {
+  return (
+    <button type="button" onClick={onOpen} className="flex w-full items-center gap-2.5 py-2 text-left active:bg-surface-2/60">
+      <span className="rb-pos">{p.p}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold">{p.n}</span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {p.col} · potential {potRangeText(p)}
+        </span>
+      </span>
+      {right}
+    </button>
   );
 }
 
@@ -565,184 +748,236 @@ function CombineCard({ save, goTab, openPlayer }: Props) {
 function FreeAgencyCard({ save, update, work, busy, openPlayer }: Props) {
   const fa = save.off?.fa;
   const me = save.team;
-  const [pos, setPos] = useState<Pos | "all">("all");
+  const [pos, setPos] = useState<Pos | "all" | "need">("all");
   const [offer, setOffer] = useState<Player | null>(null);
-  const list = useMemo(() => marketList(save).filter((p) => pos === "all" || p.p === pos), [save, pos, save.updated, fa?.round]);
+  const rooms = useMemo(() => leagueRooms(save)[me], [save, me]);
+  const needs = rooms ? teamNeeds(rooms, 4) : [];
+  const needPos = needs.map((n) => n.pos);
+  const list = useMemo(() => marketList(save).filter((p) => pos === "all" || (pos === "need" ? needPos.includes(p.p) : p.p === pos)), [save, pos, save.updated, fa?.round]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!fa) return null;
   const mine = fa.offers.filter((o) => o.t === me);
   const lastRound = fa.signed.filter((s) => s.r === fa.round - 1);
   const done = faDone(save);
   const sheets = save.off?.sheets ?? [];
-  const label = fa.round <= FA_ROUNDS ? `Round ${fa.round} of ${FA_ROUNDS}` : fa.round <= FA_ROUNDS + FA_LATE ? `Slower week ${fa.round - FA_ROUNDS} of ${FA_LATE}` : "Free agency is over";
+  const total = FA_ROUNDS + FA_LATE;
+  const label = fa.round <= FA_ROUNDS ? `Round ${fa.round} of ${FA_ROUNDS}` : fa.round <= total ? `Slower week ${fa.round - FA_ROUNDS} of ${FA_LATE}` : "Free agency is over";
   const recap = done ? faRecap(save) : null;
+  const sheet = capSheetNow(save, me);
+  const out = mine.reduce((s, o) => s + o.apy, 0);
+  const max = rosterMax(save);
+  /** Other teams with an offer in for him: that's who you're bidding against. */
+  const rivals = (id: string) => fa.offers.filter((o) => o.id === id && o.t !== me);
   return (
     <>
-      <Panel title="Free agency" action={<span className="text-xs font-semibold">{label}</span>}>
-        <p className="text-xs text-muted-foreground">
-          Each round you place offers, then every team does, then players decide. Stars sign early; wait and prices drop but you risk losing them. Space {fmtMoney(capSheet(save, me).space)} · roster {capSheet(save, me).active}/90.
-        </p>
+      <Section title="Free agency" action={<span className="shrink-0 text-xs font-semibold">{label}</span>}>
+        {/* Eight rounds of the opening rush, then two slower weeks. */}
+        <div className="flex gap-1" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={Math.min(fa.round, total)} aria-label={label}>
+          {Array.from({ length: total }, (_, k) => (
+            <i key={k} className="h-1.5 flex-1" style={{ transform: "skewX(-18deg)", background: k + 1 < fa.round ? "var(--tm-ink)" : k + 1 === fa.round ? "var(--primary)" : "var(--surface-2)", opacity: k + 1 < fa.round ? 0.55 : k >= FA_ROUNDS ? 0.7 : 1 }} />
+          ))}
+        </div>
+        <StatStrip
+          className="mt-3"
+          cells={[
+            { label: `${sheet.year} cap space`, value: fmtMoney(sheet.space), tone: sheet.space < 0 ? "bad" : undefined, sub: out ? `${fmtMoney(sheet.space - out)} if every offer lands` : undefined },
+            { label: "Your offers out", value: mine.length, sub: out ? `${fmtMoney(out)} a year` : "None" },
+            { label: "Roster", value: `${sheet.active}/${max}` },
+          ]}
+        />
+        <p className="mt-2 text-xs text-muted-foreground">Each round you place offers, then every team does, then players decide. Stars sign early. Wait and prices drop, but you risk losing them.</p>
         {!done && (
-          <button type="button" disabled={!!busy || sheets.length > 0} onClick={() => work("fa", (s) => nextFaRound(s))} className="mt-3 h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-40">
-            {busy === "fa" ? "Teams are bidding…" : fa.round <= FA_ROUNDS ? `Play round ${fa.round}` : "Next week"}
-          </button>
+          <Cta className="mt-3" disabled={!!busy || sheets.length > 0} onClick={() => work("fa", (s) => nextFaRound(s))}>
+            {busy === "fa" ? "Teams are bidding…" : fa.round <= FA_ROUNDS ? `Play round ${fa.round}` : "Play the next week"}
+          </Cta>
         )}
-        {sheets.length > 0 && <p className="mt-2 text-xs text-destructive">Answer the offer sheets below first.</p>}
-      </Panel>
+        {sheets.length > 0 && <p className="mt-2 text-xs text-warning">Answer the offer {sheets.length === 1 ? "sheet" : "sheets"} first.</p>}
+      </Section>
 
       {sheets.map((sh) => {
         const p = pName(save, sh.id);
         if (!p) return null;
+        const b = keepBrief(save, p, sh.apy);
         return (
-          <Panel key={sh.id} title="Offer sheet">
-            <p className="text-sm">
-              The <span className="font-semibold">{save.teams[sh.t]?.n}</span> signed {p.n} to an offer: {sh.years} yr, {fmtMoney(sh.apy)}/yr. Match it to keep him{sh.comp ? `, or let him go and get their ${sh.comp === 2 ? "2nd" : "1st"}-round pick` : ""}.
-            </p>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => act(update, (s) => answerSheet(s, sh.id, true), "Matched.")} className="h-10 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
-                Match
-              </button>
-              <button type="button" onClick={() => act(update, (s) => answerSheet(s, sh.id, false), "Let him go.")} className="h-10 rounded-xl border border-border text-sm font-semibold">
-                Let him go
-              </button>
+          <Section key={sh.id} title="Offer sheet">
+            <div className="rb-board px-3 py-2.5">
+              <PlayerRow p={p} team={save.teams[me]} sub={`Age ${p.age} · ${AGE_NOTE[agePhase(p)]}`} right={<Plate v={p.ovr} />} onClick={() => openPlayer(p.id)} />
+              <p className="border-t border-border/70 pt-2 text-sm">
+                The <span className="font-semibold">{save.teams[sh.t]?.n}</span> signed him to an offer: {sh.years} {sh.years === 1 ? "year" : "years"} at {fmtMoney(sh.apy)} a year. Match it to keep him
+                {sh.comp ? `, or let him go and get their ${sh.comp === 2 ? "2nd" : "1st"}-round pick` : ", or let him go"}.
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {b.read} Matching leaves you {fmtMoney(b.capAfter)} of {sheet.year} space.
+              </p>
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                <RowBtn onClick={() => act(update, (s) => answerSheet(s, sh.id, true), "Matched.")}>Match the offer</RowBtn>
+                <RowBtn quiet onClick={() => act(update, (s) => answerSheet(s, sh.id, false), "Let him go.")}>
+                  Let him go
+                </RowBtn>
+              </div>
             </div>
-          </Panel>
+          </Section>
         );
       })}
 
       {recap && (
-        <Panel title="Free agency recap">
-          <div className="text-xs font-semibold uppercase text-muted-foreground">Biggest contracts</div>
-          <div className="mb-2 mt-1 space-y-1 text-sm">
+        <Section title="Free agency recap">
+          <p className="text-sm">
+            You made <span className="font-semibold">{recap.teams.find((x) => x.t === me)?.signed ?? 0} signings</span> and ranked <span className="font-semibold">{ordinal(recap.teams.findIndex((x) => x.t === me) + 1)} of {save.teams.length}</span> for talent added.
+          </p>
+          <div className="mt-3 text-[11px] font-semibold text-muted-foreground">Biggest contracts</div>
+          <div className="rb-list text-sm">
             {recap.biggest.slice(0, 5).map((b) => (
-              <div key={b.id} className="flex items-center gap-2">
+              <div key={b.id} className="flex items-center gap-2 py-1.5">
                 <TeamMark team={save.teams[b.t]} size={20} />
-                <span className="flex-1 truncate">{pName(save, b.id)?.n}</span>
-                <span className="tabular-nums text-muted-foreground">{fmtMoney(b.total)}</span>
+                <span className="min-w-0 flex-1 truncate">{pName(save, b.id)?.n}</span>
+                <span className="rb-num text-base">{fmtMoney(b.total)}</span>
               </div>
             ))}
           </div>
-          <div className="text-xs font-semibold uppercase text-muted-foreground">Best bargains</div>
-          <div className="mb-2 mt-1 space-y-1 text-sm">
+          <div className="mt-3 text-[11px] font-semibold text-muted-foreground">Best bargains</div>
+          <div className="rb-list text-sm">
             {recap.bargains.slice(0, 4).map((b) => (
-              <div key={b.id} className="flex items-center gap-2">
+              <div key={b.id} className="flex items-center gap-2 py-1.5">
                 <TeamMark team={save.teams[b.t]} size={20} />
-                <span className="flex-1 truncate">{pName(save, b.id)?.n}</span>
-                <span className="tabular-nums text-success">{fmtMoney(b.value)} under value</span>
+                <span className="min-w-0 flex-1 truncate">{pName(save, b.id)?.n}</span>
+                <span className="text-xs font-semibold text-success">{fmtMoney(b.value)} under value</span>
               </div>
             ))}
           </div>
-          <div className="text-xs text-muted-foreground">
-            Your offseason: {recap.teams.find((x) => x.t === me)?.signed ?? 0} signings, ranked #{recap.teams.findIndex((x) => x.t === me) + 1} of 32 for talent added.
-          </div>
-        </Panel>
+        </Section>
       )}
 
       {mine.length > 0 && (
-        <Panel title="Your offers">
-          <div className="-mx-3 divide-y divide-border/60 px-3">
+        <Section title="Your offers">
+          <div className="rb-list">
             {mine.map((o) => {
               const p = pName(save, o.id);
               if (!p) return null;
               const lead = leadingOffer(save, o.id);
               const ch = userChance(save, o.id) ?? 0;
+              const others = rivals(o.id).length;
               return (
-                <Row
-                  key={o.id}
-                  p={p}
-                  save={save}
-                  onOpen={() => openPlayer(p.id)}
-                  right={
-                    <div className="flex items-center gap-2">
-                      <div className="text-right text-[11px] leading-tight">
-                        <div className="font-semibold">
-                          {fmtMoney(o.apy)} × {o.years}
-                        </div>
-                        <div className={ch >= 60 ? "text-success" : ch >= 30 ? "text-muted-foreground" : "text-destructive"}>
-                          {ch}% {lead && lead.t !== me ? `· ${save.teams[lead.t]?.ab} leads` : ""}
-                        </div>
-                      </div>
-                      <button type="button" onClick={() => setOffer(p)} className="h-8 rounded-lg border border-border px-2 text-xs font-semibold">
-                        Raise
-                      </button>
-                      <button type="button" onClick={() => update((s) => pullOffer(s, o.id))} aria-label="Pull offer" className="rounded-full p-1 text-muted-foreground">
-                        <X className="h-4 w-4" />
-                      </button>
+                <div key={o.id} className="py-1">
+                  <div className="flex items-center gap-1.5">
+                    <div className="min-w-0 flex-1">
+                      <PlayerRow
+                        p={p}
+                        sub={
+                          <>
+                            You: {fmtMoney(o.apy)} × {o.years}
+                            {others ? ` · ${others} other ${others === 1 ? "team" : "teams"} bidding` : " · no other bids yet"}
+                          </>
+                        }
+                        right={<Plate v={p.ovr} />}
+                        onClick={() => openPlayer(p.id)}
+                      />
                     </div>
-                  }
-                />
+                    <RowBtn quiet onClick={() => setOffer(p)}>
+                      Raise
+                    </RowBtn>
+                    <button type="button" onClick={() => update((s) => pullOffer(s, o.id))} aria-label={`Pull your offer to ${p.n}`} className="flex h-10 w-8 shrink-0 items-center justify-center text-muted-foreground">
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  {/* Your chance of landing him this round. */}
+                  <div className="flex items-center gap-2 pb-1.5 pl-[2.75rem]">
+                    <span className="h-1.5 flex-1 bg-surface-2">
+                      <i className="block h-full" style={{ width: `${Math.max(3, ch)}%`, background: ch >= 60 ? "var(--success)" : ch >= 30 ? "var(--primary)" : "var(--destructive)" }} />
+                    </span>
+                    <span className={`w-[7.2rem] shrink-0 text-right text-[11px] font-semibold ${ch >= 60 ? "text-success" : ch >= 30 ? "" : "text-destructive"}`}>
+                      {ch}% {lead && lead.t !== me ? `· ${save.teams[lead.t]?.ab} leads` : lead ? "· you lead" : ""}
+                    </span>
+                  </div>
+                </div>
               );
             })}
           </div>
-        </Panel>
+        </Section>
       )}
 
       {lastRound.length > 0 && (
-        <Panel title={`Signed last ${fa.round - 1 > FA_ROUNDS ? "week" : "round"}`}>
-          <div className="space-y-1 text-sm">
+        <Section title={`Signed last ${fa.round - 1 > FA_ROUNDS ? "week" : "round"}`}>
+          <div className="rb-list text-sm">
             {lastRound
               .sort((a, b) => b.apy - a.apy)
               .slice(0, 10)
               .map((s) => (
-                <div key={s.id} className="flex items-center gap-2">
+                <div key={s.id} className={`flex items-center gap-2 py-1.5 ${s.t === me ? "rb-edge -ml-3 pl-3 font-semibold" : ""}`}>
                   <TeamMark team={save.teams[s.t]} size={20} />
-                  <span className="flex-1 truncate">
-                    <span className="font-semibold">{pName(save, s.id)?.n}</span> · {pName(save, s.id)?.p}
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-semibold">{pName(save, s.id)?.n}</span> <span className="text-muted-foreground">{pName(save, s.id)?.p}</span>
                   </span>
-                  <span className="tabular-nums text-muted-foreground">
+                  <span className="text-xs tabular-nums text-muted-foreground">
                     {fmtMoney(s.apy)} × {s.years}
                   </span>
                 </div>
               ))}
           </div>
-        </Panel>
+        </Section>
       )}
 
       {!done && (
-        <Panel title="Available">
-          <div className="-mx-3 mb-1 flex gap-1.5 overflow-x-auto px-3 pb-1" data-no-pull>
-            {(["all", ...POSITIONS] as (Pos | "all")[]).map((k) => (
-              <button key={k} type="button" onClick={() => setPos(k)} className={`h-8 shrink-0 rounded-full border px-3 text-xs font-semibold ${pos === k ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
-                {k === "all" ? "All" : k}
-              </button>
-            ))}
-          </div>
-          <div className="-mx-3 divide-y divide-border/60 px-3">
+        <Section title="On the market" action={<span className="shrink-0 text-[11px] text-muted-foreground">{list.length} players</span>}>
+          {needs.length > 0 && (
+            <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-muted-foreground">You're short at</span>
+              {needs.map((n) => (
+                <button key={n.pos} type="button" onClick={() => setPos(n.pos)}>
+                  <Flag tone={n.need === "hole" ? "bad" : "gold"}>{`${n.pos} · ${n.need === "set" ? ordinal(n.rank) : NEED_LABEL[n.need].toLowerCase()}`}</Flag>
+                </button>
+              ))}
+            </div>
+          )}
+          <Chips value={pos} onChange={setPos} options={[{ v: "all", label: "All" }, ...(needPos.length ? [{ v: "need" as const, label: "Your needs" }] : []), ...POSITIONS.map((k) => ({ v: k, label: k }))]} />
+          <div className="rb-list">
             {list.slice(0, 60).map((p) => {
               const a = marketAsk(save, p);
               const lead = leadingOffer(save, p.id);
               const have = mine.some((o) => o.id === p.id);
+              const others = rivals(p.id).length;
+              const slot = slotOn(save, me, p);
+              const fit = schemeFit(save, me, p);
               return (
-                <Row
-                  key={p.id}
-                  p={p}
-                  save={save}
-                  onOpen={() => openPlayer(p.id)}
-                  right={
-                    <div className="flex items-center gap-2">
-                      <div className="text-right text-[11px] leading-tight text-muted-foreground">
-                        <div>
-                          {fmtMoney(a.apy)} × {a.years}
-                        </div>
-                        {lead && <div>{save.teams[lead.t]?.ab} offered</div>}
-                      </div>
-                      <button type="button" onClick={() => setOffer(p)} className={`h-8 rounded-lg px-3 text-xs font-semibold ${have ? "border border-border" : "bg-primary text-primary-foreground"}`}>
-                        {have ? "Edit" : "Offer"}
-                      </button>
-                    </div>
-                  }
-                />
+                <div key={p.id} className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <PlayerRow
+                      p={p}
+                      tone={needPos.includes(p.p) ? "gold" : undefined}
+                      sub={
+                        <>
+                          <span className="block truncate">
+                            Age {p.age} · asks {fmtMoney(a.apy)} × {a.years}
+                            {others ? ` · ${others} ${others === 1 ? "team" : "teams"} in${lead && lead.t !== me ? `, ${save.teams[lead.t]?.ab} leads` : ""}` : " · no bids"}
+                          </span>
+                          <span className={`block truncate ${slot.starter ? "font-semibold text-foreground" : ""}`}>
+                            {slot.label}
+                            {slot.bumps ? `, over ${lastName(slot.bumps.n)} (${slot.bumps.ovr})` : ""}
+                            {fit && fit.f >= 1 ? ` · ${fit.label.toLowerCase()}` : fit && fit.f <= -2 ? " · poor scheme fit" : ""}
+                          </span>
+                        </>
+                      }
+                      right={<Plate v={p.ovr} />}
+                      onClick={() => openPlayer(p.id)}
+                    />
+                  </div>
+                  <RowBtn quiet={have} onClick={() => setOffer(p)}>
+                    {have ? "Edit" : "Offer"}
+                  </RowBtn>
+                </div>
               );
             })}
           </div>
-        </Panel>
+          {list.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Nobody left at this position.</p>}
+        </Section>
       )}
 
       {offer && (
         <TermsSheet
           save={save}
           p={offer}
+          mode="sign"
           title={`Offer ${offer.n}`}
-          note="He picks the best offer on money, guarantees and years, with a pull toward contenders for veterans. Your open offers count against your cap space."
+          note={`He picks the best offer on money, guarantees and years, with a pull toward contenders for veterans. ${rivals(offer.id).length ? `${rivals(offer.id).length} other ${rivals(offer.id).length === 1 ? "team has" : "teams have"} an offer in.` : "Nobody else has an offer in yet."} Your open offers count against your cap space.`}
           score={(o) => offerScore(save, offer, me, o)}
           bar={1 - 0.03 * (fa.round - 1)}
           initial={(() => {
@@ -765,56 +1000,100 @@ function DraftStageCard({ save, goTab }: Props) {
   const d = save.draft;
   const done = d ? d.on >= d.slots.length : false;
   const mine = d?.slots.filter((s) => s.own === save.team) ?? [];
+  const left = mine.filter((s) => !s.id);
   const grade = done ? classGrades(save).find((g) => g.t === save.team) : undefined;
+  const rooms = useMemo(() => leagueRooms(save)[save.team], [save]);
+  const needs = rooms ? teamNeeds(rooms, 4) : [];
+  const on = d?.slots[d.on];
+  const nextMine = left[0];
+  const away = nextMine && on ? nextMine.n - on.n : null;
   return (
-    <Panel title="The draft">
+    <Section title={done ? "The draft is done" : "The draft"}>
       {done ? (
-        <p className="text-sm">
-          Your class grade: <span className="font-display text-lg">{grade?.grade ?? "—"}</span> ({mine.length} picks).
-        </p>
+        <div className="flex items-end gap-3">
+          <div className="rb-num text-[3.4rem] text-primary">{grade?.grade ?? "—"}</div>
+          <div className="pb-1.5">
+            <div className="font-display text-xl leading-none">Your class grade</div>
+            <div className="mt-1 text-xs text-muted-foreground">{mine.length} picks made</div>
+          </div>
+        </div>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          {d?.slots[d.on] ? `Pick ${d.slots[d.on]?.n} is on the clock.` : ""} You have {mine.filter((s) => !s.id).length} picks left.
-        </p>
+        <>
+          <StatStrip
+            cells={[
+              { label: "On the clock", value: on ? `#${on.n}` : "—", sub: on ? (on.own === save.team ? "Your pick" : save.teams[on.own]?.nick) : undefined, tone: on?.own === save.team ? "gold" : undefined },
+              { label: "Your next pick", value: nextMine ? `#${nextMine.n}` : "—", sub: nextMine ? (away === 0 ? "Now" : `Round ${nextMine.r} · ${away} away`) : "None left" },
+              { label: "Picks left", value: left.length },
+            ]}
+          />
+          {needs.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-muted-foreground">You need</span>
+              {needs.map((n) => (
+                <Flag key={n.pos} tone={n.need === "hole" ? "bad" : "gold"}>{`${n.pos} · ${n.need === "set" ? ordinal(n.rank) : NEED_LABEL[n.need].toLowerCase()}`}</Flag>
+              ))}
+            </div>
+          )}
+        </>
       )}
-      <button type="button" onClick={() => goTab("draft")} className="mt-3 h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+      <Cta className="mt-3" onClick={() => goTab("draft")}>
         {done ? "See the draft results" : "Go to the draft room"}
-      </button>
-    </Panel>
+      </Cta>
+    </Section>
   );
 }
 
 function UdfaCard({ save, update, openPlayer }: Props) {
-  const left = [...save.prospects].sort((a, b) => (a.pr?.rk ?? 999) - (b.pr?.rk ?? 999)).slice(0, 40);
+  const [pos, setPos] = useState<Pos | "all" | "need">("all");
+  const rooms = useMemo(() => leagueRooms(save)[save.team], [save]);
+  const needPos = rooms ? teamNeeds(rooms, 4).map((n) => n.pos) : [];
+  const left = [...save.prospects]
+    .filter((p) => pos === "all" || (pos === "need" ? needPos.includes(p.p) : p.p === pos))
+    .sort((a, b) => (a.pr?.rk ?? 999) - (b.pr?.rk ?? 999))
+    .slice(0, 40);
   const used = save.off?.udfa ?? 0;
+  const sheet = capSheetNow(save, save.team);
   return (
-    <Panel title="Undrafted free agents" action={<span className="text-xs font-semibold">{used}/{UDFA_LIMIT} signed</span>}>
-      <p className="text-xs text-muted-foreground">Sign undrafted rookies to three-year minimum deals before the other teams do. Roster {capSheet(save, save.team).active}/90.</p>
-      <div className="-mx-3 mt-1 divide-y divide-border/60 px-3">
+    <Section title="Undrafted free agents" action={<span className="shrink-0 text-xs font-semibold tabular-nums">{used}/{UDFA_LIMIT} signed</span>}>
+      <p className="text-xs text-muted-foreground">
+        Sign undrafted rookies to three-year minimum deals before the other teams do. Roster {sheet.active}/{rosterMax(save)}.
+      </p>
+      <Chips className="mt-2" value={pos} onChange={setPos} options={[{ v: "all", label: "All" }, ...(needPos.length ? [{ v: "need" as const, label: "Your needs" }] : []), ...POSITIONS.map((k) => ({ v: k, label: k }))]} />
+      <div className="rb-list">
         {left.map((p) => (
-          <div key={p.id} className="flex items-center gap-2.5 py-2">
-            <button type="button" onClick={() => openPlayer(p.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-              <span className="flex h-6 min-w-7 items-center justify-center rounded-md bg-surface-2 text-xs font-semibold tabular-nums">{guessOvr(p)}</span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold">{p.n}</div>
-                <div className="truncate text-xs text-muted-foreground">
-                  {p.p} · {p.col} · board #{p.pr?.rk} · pot {potRangeText(p)}
-                </div>
-              </div>
-            </button>
-            <button type="button" disabled={used >= UDFA_LIMIT} onClick={() => act(update, (s) => signUdfa(s, p.id), `Signed ${p.n}.`)} className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-40">
+          <div key={p.id} className="flex items-center gap-1.5">
+            <div className="min-w-0 flex-1">
+              <button type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-2.5 py-2 text-left active:bg-surface-2/60">
+                <span className="rb-pos" data-tone={needPos.includes(p.p) ? "gold" : undefined}>
+                  {p.p}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{p.n}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {p.col} · board #{p.pr?.rk} · potential {potRangeText(p)}
+                  </span>
+                </span>
+                <span className="text-right text-[10px] leading-tight text-muted-foreground">
+                  About
+                  <span className="rb-num block text-lg text-foreground">{guessOvr(p)}</span>
+                </span>
+              </button>
+            </div>
+            <RowBtn disabled={used >= UDFA_LIMIT} onClick={() => act(update, (s) => signUdfa(s, p.id), `Signed ${p.n}.`)}>
               Sign
-            </button>
+            </RowBtn>
           </div>
         ))}
       </div>
-    </Panel>
+      {left.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Nobody left at this position.</p>}
+    </Section>
   );
 }
 
 function CutdownCard({ save, update, openPlayer }: Props) {
   const me = save.team;
-  const sheet = capSheet(save, me);
+  const team = save.teams[me];
+  const sheet = capSheetNow(save, me);
   const roster = rosterOf(save, me);
   const keep = keepers(roster);
   const bubble = roster
@@ -823,37 +1102,42 @@ function CutdownCard({ save, update, openPlayer }: Props) {
     .slice(0, 40);
   const over = sheet.active - 53;
   return (
-    <Panel title="Cut-down day" action={<span className={`text-xs font-semibold ${over > 0 ? "text-destructive" : "text-success"}`}>{sheet.active}/53 · PS {sheet.ps}/17</span>}>
-      <p className="text-xs text-muted-foreground">
-        {over > 0 ? `Cut ${over} more to reach 53.` : "You're at 53 or fewer."} Young players (2 seasons or fewer) can go straight to the practice squad. Players marked "cut" are the ones an AI team would let go.
-      </p>
-      <button type="button" onClick={() => act(update, (s) => autoCutdown(s), "Done.")} className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold">
-        <Sparkles className="h-4 w-4" /> Cut to 53 for me
-      </button>
-      <div className="-mx-3 mt-2 divide-y divide-border/60 px-3">
+    <Section title="Cut-down day">
+      <StatStrip
+        cells={[
+          { label: "Active roster", value: `${sheet.active}/53`, tone: over > 0 ? "bad" : "good", sub: over > 0 ? `Cut ${over} more` : "You're set" },
+          { label: "Practice squad", value: `${sheet.ps}/${PS_MAX}` },
+          { label: `${sheet.year} cap space`, value: fmtMoney(sheet.space), tone: sheet.space < 0 ? "bad" : undefined },
+        ]}
+      />
+      <p className="mt-2 text-xs text-muted-foreground">Players with two seasons or fewer can go straight to the practice squad. “Likely cut” marks the ones a typical front office would let go.</p>
+      <Ghost className="mt-2 w-full" icon={Sparkles} onClick={() => act(update, (s) => autoCutdown(s), "Done.")}>
+        Cut to 53 for me
+      </Ghost>
+      <div className="rb-list mt-2">
         {bubble.map((p) => (
-          <Row
-            key={p.id}
-            p={p}
-            save={save}
-            onOpen={() => openPlayer(p.id)}
-            right={
-              <div className="flex items-center gap-1.5">
-                {!keep.has(p.id) && <Tag tone="bad">cut</Tag>}
-                {p.exp <= 2 && (
-                  <button type="button" onClick={() => act(update, (s) => moveToPracticeSquad(s, p.id), `${p.n} to the practice squad.`)} className="h-8 rounded-lg border border-border px-2 text-xs font-semibold">
-                    PS
-                  </button>
-                )}
-                <button type="button" onClick={() => act(update, (s) => releasePlayer(s, p.id), `Released ${p.n}.`)} className="h-8 rounded-lg border border-destructive/50 px-2 text-xs font-semibold text-destructive">
-                  Cut
-                </button>
-              </div>
-            }
-          />
+          <div key={p.id} className="flex items-center gap-1.5">
+            <div className="min-w-0 flex-1">
+              <PlayerRow
+                p={p}
+                team={team}
+                tag={!keep.has(p.id) ? <Flag tone="bad">Likely cut</Flag> : null}
+                sub={`Age ${p.age} · ${slotOn(save, me, p).label}`}
+                right={<Plate v={p.ovr} />}
+                onClick={() => openPlayer(p.id)}
+              />
+            </div>
+            {p.exp <= 2 && (
+              <RowBtn quiet label={`Move ${p.n} to the practice squad`} onClick={() => act(update, (s) => moveToPracticeSquad(s, p.id), `${p.n} to the practice squad.`)}>
+                PS
+              </RowBtn>
+            )}
+            <RowBtn danger onClick={() => act(update, (s) => releasePlayer(s, p.id), `Released ${p.n}.`)}>
+              Cut
+            </RowBtn>
+          </div>
         ))}
       </div>
-    </Panel>
+    </Section>
   );
 }
-

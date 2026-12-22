@@ -3208,9 +3208,9 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .rb-sec { margin-top: 1.35rem; }
 .rb-sec:first-child { margin-top: 0; }
 .rb-sec-h { display: flex; align-items: center; gap: .55rem; margin-bottom: .6rem; min-height: 1.5rem; }
-.rb-sec-h h2 { font-family: var(--font-display); font-size: 1.2rem; line-height: 1; letter-spacing: .03em; white-space: nowrap; }
+.rb-sec-h h2 { font-family: var(--font-display); font-size: 1.2rem; line-height: 1; letter-spacing: .03em; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rb-tick { flex: none; width: .5rem; height: 1.05rem; background: var(--tm-ink); transform: skewX(-18deg); box-shadow: .32rem 0 0 -0.1rem var(--tm2); }
-.rb-hash { flex: 1; height: .55rem; min-width: 1rem; opacity: .5;
+.rb-hash { flex: 1; height: .55rem; min-width: .25rem; opacity: .5;
   background: repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px .5rem); mask-image: linear-gradient(90deg, #000, transparent); }
 
 /* Frames for real objects. */

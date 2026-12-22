@@ -12,7 +12,7 @@ import { phaseOf } from "./phase";
 import { POS_LABEL, POSITIONS, STARTERS } from "./positions";
 import { fitLabel, fitOf, OFFENSE_POS } from "./schemes";
 import { rosterOf, type RebuildSave } from "./season";
-import { contractIfTraded, needAt, type Offer } from "./trade";
+import { contractIfTraded, needAt, pickValue as pickValueOf, type Offer } from "./trade";
 import type { Player, Pos } from "./types";
 
 export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
@@ -307,4 +307,56 @@ export function keyStat(save: RebuildSave, p: Player): { label: string; value: n
   let rank = 1;
   for (const line of Object.values(save.stats)) if ((line[k[0]] ?? 0) > value) rank++;
   return { label: k[1], value, rank };
+}
+
+// ---------------------------------------------------------------- on the clock
+
+export interface DraftBrief {
+  /** Pick number on the clock, and whether it's yours. */
+  n: number;
+  round: number;
+  mine: boolean;
+  /** Your next pick after the one on the clock (or the one on the clock when it isn't yours yet). */
+  next: { n: number; r: number } | null;
+  /** Picks other teams make before that next pick of yours. */
+  gap: number;
+  /** Your needs, worst first. */
+  needs: Room[];
+  /** The needs of the team on the clock (what they're likely shopping for). */
+  theirNeeds: Room[];
+  /**
+   * Prospects still available who the consensus board says will be gone before your next pick:
+   * the best `gap` left by board rank. A guide, not a promise: every team has its own board.
+   */
+  gone: Set<string>;
+  /** The best available at each of your needs, by board rank (up to three). */
+  atNeed: Player[];
+  /** Value of the pick on the clock on the trade chart, and of the picks in an offer for it (when there is one). */
+  pickValue: number;
+  offerValue: number | null;
+}
+
+/** What you need in front of you while a pick is on the clock. Null when no draft is running. */
+export function draftBrief(save: RebuildSave, rooms = leagueRooms(save)): DraftBrief | null {
+  const d = save.draft;
+  const slot = d?.slots[d.on];
+  if (!d || !slot) return null;
+  const me = save.team;
+  const mine = slot.own === me;
+  const later = d.slots.slice(d.on + 1).filter((s) => !s.id);
+  const nextSlot = mine ? later.find((s) => s.own === me) : d.slots.slice(d.on).find((s) => s.own === me && !s.id);
+  const gap = nextSlot ? d.slots.slice(d.on + (mine ? 1 : 0), d.slots.indexOf(nextSlot)).filter((s) => !s.id && s.own !== me).length : later.length;
+  const board = [...save.prospects].sort((a, b) => (a.pr?.rk ?? 999) - (b.pr?.rk ?? 999));
+  const gone = new Set(board.slice(0, gap).map((p) => p.id));
+  const needs = rooms[me] ? teamNeeds(rooms[me] as Record<Pos, Room>, 4) : [];
+  const theirNeeds = !mine && rooms[slot.own] ? teamNeeds(rooms[slot.own] as Record<Pos, Room>, 3) : [];
+  const needPos = needs.map((r) => r.pos);
+  const atNeed: Player[] = [];
+  for (const pos of needPos) {
+    const best = board.find((p) => p.p === pos);
+    if (best && atNeed.length < 3) atNeed.push(best);
+  }
+  const value = (pk: { s: number; r: number; o: number }) => pickValueOf(save, pk);
+  const offerValue = d.offer && mine ? d.offer.give.reduce((s, g) => s + value(g), 0) : null;
+  return { n: slot.n, round: slot.r, mine, next: nextSlot ? { n: nextSlot.n, r: nextSlot.r } : null, gap, needs, theirNeeds, gone, atNeed, pickValue: value({ s: d.y, r: slot.r, o: slot.o }), offerValue };
 }

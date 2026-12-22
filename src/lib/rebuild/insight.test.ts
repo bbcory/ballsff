@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { agePhase, keepBrief, leagueRooms, replacementFor, ROOM_POS, schemeFit, slotOn, teamNeeds, teamStrengths, tradeImpact, trendOf } from "./insight";
+import { agePhase, draftBrief, keepBrief, leagueRooms, replacementFor, ROOM_POS, schemeFit, slotOn, teamNeeds, teamStrengths, tradeImpact, trendOf } from "./insight";
 import { capOutlook, capSheetNow } from "./office";
 import { rebuildPackUrl, type RebuildPack } from "./pack";
 import { STARTERS } from "./positions";
+import { makePick, simToUser, userOnClock } from "./draft";
+import { simOffseason } from "./offseason";
 import { initFranchise, newSave, rosterOf, simWeek } from "./season";
 import { executeTrade, hardBlock, needAt, type Offer } from "./trade";
 import type { Player } from "./types";
@@ -142,4 +144,51 @@ describe("Rebuild insight: what a GM sees before a move", () => {
     const d = keepBrief(save, deep, 3_000);
     if (!d.slot.starter) expect(d.read).toContain("depth for you");
   });
+
+  it("briefs the draft room: who's next, how long until you pick again, and who won't last", () => {
+    const save = fresh();
+    expect(draftBrief(save)).toBeNull();
+    let guard = 0;
+    while (save.week < 23 && guard++ < 40) simWeek(save);
+    simOffseason(save, { auto: true, stopAt: "draft" });
+    expect(save.off?.stage).toBe("draft");
+    const d = save.draft!;
+    let seen = 0;
+    for (let i = 0; i < 4 && d.on < d.slots.length; i++) {
+      simToUser(save);
+      if (!userOnClock(save)) break;
+      const b = draftBrief(save)!;
+      const slot = d.slots[d.on]!;
+      expect(b.mine).toBe(true);
+      expect(b.n).toBe(slot.n);
+      expect(b.pickValue).toBeGreaterThan(0);
+      // The gap is exactly the other teams' picks before my next one.
+      const later = d.slots.slice(d.on + 1);
+      const nextIdx = later.findIndex((s) => s.own === save.team && !s.id);
+      if (nextIdx >= 0) {
+        expect(b.next?.n).toBe(later[nextIdx]!.n);
+        expect(b.gap).toBe(later.slice(0, nextIdx).filter((s) => s.own !== save.team).length);
+      } else expect(b.next).toBeNull();
+      // "Won't last" are the best available by board rank, as many as the gap.
+      expect(b.gone.size).toBe(Math.min(b.gap, save.prospects.length));
+      const ranks = save.prospects.map((p) => p.pr?.rk ?? 999).sort((x, y) => x - y);
+      const cut = ranks[b.gap - 1] ?? -1;
+      for (const id of b.gone) expect(save.prospects.find((p) => p.id === id)!.pr!.rk).toBeLessThanOrEqual(cut);
+      // Best at a need is still on the board and plays a position I need.
+      for (const p of b.atNeed) {
+        expect(save.prospects.some((x) => x.id === p.id)).toBe(true);
+        expect(b.needs.map((r) => r.pos)).toContain(p.p);
+      }
+      const pick = b.atNeed[0] ?? save.prospects[0]!;
+      expect(makePick(save, pick.id).ok).toBe(true);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(0);
+    // Off the clock: the brief names the team picking and its needs.
+    if (d.on < d.slots.length && !userOnClock(save)) {
+      const b = draftBrief(save)!;
+      expect(b.mine).toBe(false);
+      expect(b.theirNeeds.length).toBeLessThanOrEqual(3);
+    }
+  }, 120_000);
 });

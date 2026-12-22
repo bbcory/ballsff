@@ -383,7 +383,7 @@ function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Pl
         key={key}
         type="button"
         onClick={onClick}
-        className={`min-h-11 px-3 text-sm font-semibold ${tone === "primary" ? "bg-primary text-primary-foreground" : tone === "danger" ? "border border-destructive/50 text-destructive" : "border border-border"}`}
+        className={`min-h-11 px-3 text-sm font-semibold ${tone === "primary" ? "bg-foreground text-background" : tone === "danger" ? "border border-destructive/50 text-destructive" : "border border-border"}`}
       >
         {label}
       </button>,
@@ -580,7 +580,7 @@ function ProspectSheet({ save, p, onClose, update }: { save: RebuildSave; p: Pla
                 if (!res.ok) toast.error(res.why);
               })
             }
-            className="min-h-11 bg-primary px-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
+            className="min-h-11 bg-foreground px-2 text-sm font-semibold text-background disabled:opacity-40"
           >
             {kn >= 100 ? "Fully scouted" : `Scout · ${SCOUT_ONE} of your ${save.scout.pts} points`}
           </button>

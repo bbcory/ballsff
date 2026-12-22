@@ -392,7 +392,7 @@ function AssetPicker({ save, team, other, rooms, chosen, onToggle, onClose }: { 
             <div className="truncate font-display text-xl leading-none">{mine ? "Your players and picks" : save.teams[team]?.nick}</div>
             <div className="mt-0.5 text-[11px] text-muted-foreground">{chosen.length} in the deal</div>
           </div>
-          <button type="button" onClick={onClose} className="h-10 bg-primary px-5 text-sm font-semibold text-primary-foreground">
+          <button type="button" onClick={onClose} className="h-10 bg-foreground px-5 text-sm font-semibold text-background">
             Done
           </button>
         </div>
@@ -483,7 +483,7 @@ const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function SquareToggle({ on, onClick }: { on: boolean; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label={on ? "Remove from the deal" : "Add to the deal"} aria-pressed={on} className={`flex h-10 w-10 shrink-0 items-center justify-center border ${on ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
+    <button type="button" onClick={onClick} aria-label={on ? "Remove from the deal" : "Add to the deal"} aria-pressed={on} className={`flex h-10 w-10 shrink-0 items-center justify-center border ${on ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground"}`}>
       {on ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
     </button>
   );

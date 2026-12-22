@@ -105,7 +105,7 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
                     onClick={() => {
                       if (act(update, (s) => signFreeAgent(s, p.id), `Signed ${p.n}.`)) celebrate({ tag: "Signed", title: p.n, sub: f.slot.label, tone: "gold" });
                     }}
-                    className="h-10 w-14 shrink-0 bg-primary text-xs font-semibold text-primary-foreground"
+                    className="h-10 w-14 shrink-0 bg-foreground text-xs font-semibold text-background"
                   >
                     Sign
                   </button>
@@ -148,7 +148,7 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
                     />
                   </div>
                   {w.from !== me && (
-                    <button type="button" aria-pressed={claimed} onClick={() => act(update, (s) => toggleClaim(s, p.id), claimed ? "Claim removed." : "Claim in.")} className={`h-10 w-[4.6rem] shrink-0 text-xs font-semibold ${claimed ? "border border-success text-success" : "bg-primary text-primary-foreground"}`}>
+                    <button type="button" aria-pressed={claimed} onClick={() => act(update, (s) => toggleClaim(s, p.id), claimed ? "Claim removed." : "Claim in.")} className={`h-10 w-[4.6rem] shrink-0 text-xs font-semibold ${claimed ? "border border-success text-success" : "bg-foreground text-background"}`}>
                       {claimed ? "Claimed" : "Claim"}
                     </button>
                   )}
