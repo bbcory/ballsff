@@ -922,7 +922,7 @@ export class HoopSim {
         if (dist > 3.1) continue;
         const up = d.jump > 0 ? 1 - d.jump / 28 : -1;
         const wild = up >= 0 && (up < 0.15 || up > 0.8);
-        const p = [0.26, 0.075, 0.035][read.spot]! * (1 + (e.pl.td.fd - 50) * 0.012) * (wild ? 1.9 : up >= 0 ? 1 : 0.75) * (1 - (d.pl.a.iq - 70) * 0.006) * (1 - dist / 6);
+        const p = [0.33, 0.095, 0.045][read.spot]! * (1 + (e.pl.td.fd - 50) * 0.012) * (wild ? 1.9 : up >= 0 ? 1 : 0.75) * (1 - (d.pl.a.iq - 70) * 0.006) * (1 - dist / 6);
         if (r[6] < p) {
           this.fouled = [e.i, d.i, read.three ? 3 : 2];
           break;
@@ -1014,7 +1014,7 @@ export class HoopSim {
       if (this.phase === "final") {
         // Nothing more happens.
       } else if (this.phase === "dead") {
-        if (++this.deadT >= (this.game ? 75 : 105)) {
+        if (++this.deadT >= (this.game ? 110 : 105)) {
           if (!this.game) this.newTrip();
           else if (this.gclock <= 0) this.endPeriod();
           else {
@@ -1132,7 +1132,7 @@ export class HoopSim {
     this.lineUp();
     // The point guard starts in the backcourt and walks it up.
     const pg = this.side(0)[0]!;
-    pg.y = 50;
+    pg.y = 60;
     pg.tx = pg.x;
     pg.ty = pg.y;
     this.clock = SHOT_CLOCK;
@@ -1596,12 +1596,12 @@ export class HoopSim {
     for (const e of this.ents) {
       if (e.stun > 0 || e.act === "shoot") continue;
       const d = Math.hypot(e.x - b.x, e.y - b.y);
-      if (d > 4.2) continue;
+      if (d > 7) continue;
       const rate = e.side === 0 ? e.pl.a.orb : e.pl.a.drb;
       const reach = (e.pl.ht / 12) * 1.3 + e.z + (rate - 70) * 0.012;
       // The fight starts when the first hand can get there; everyone around the ball is in it.
       if (d <= 2.7 && b.z <= reach) ready = true;
-      const sc = rate + (e.side === 1 ? 22 : 0) + (e.z > 0.5 ? 14 : 0) + (reach - b.z) * 5 - d * 9 + this.rng.next() * 26;
+      const sc = rate * 0.45 + (e.side === 1 ? 14 : 0) + (e.z > 0.5 ? 12 : 0) + (reach - b.z) * 1 - d * 2 + this.rng.next() * 60;
       if (sc > top) {
         top = sc;
         best = e;

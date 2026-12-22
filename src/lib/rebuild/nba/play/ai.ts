@@ -158,7 +158,7 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
   const sn = Math.sin(bend * side2);
   // Attack in bursts (more for slashers, always when his man is beaten or the clock is low); otherwise hold and look.
   const beaten = !!d && (d.stun > 3 || rimDist(d.x, d.y) > rim + 0.3);
-  if (sim.n % 45 === 0) sim.drive = rng.next() < 0.14 + (h.pl.td.rim - 50) * 0.004 + (h.pl.a.ath - 70) * 0.003 ? sim.n + 90 : 0;
+  if (sim.n % 45 === 0) sim.drive = rng.next() < 0.14 + (h.pl.td.rim - 50) * 0.004 + (h.pl.a.ath - 70) * 0.003 + (h.pl.td.us - 50) * 0.004 ? sim.n + 90 : 0;
   const settle = sim.playT < 55 && sim.play !== "motion";
   // Bringing it up, or out on the break with nobody back: just go.
   const far = rim > 33;
@@ -181,7 +181,10 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
   const read = now.spot === 0 ? now : sim.readAt(h, open, Math.hypot(h.vx, h.vy), 0);
   const ev = read.base * (read.three ? 3 : 2);
   // What the rest of the trip is worth if he keeps the ball moving: about a point early, less as the clock runs.
-  const cont = clamp(0.5 + (left - 2) * 0.04, 0.5, 1.2);
+  // His share of the offense: a star takes looks a role player passes up, and the ball finds him.
+  const use = (h.pl.td.us - 50) * 0.0045;
+  // Early in a trip a team runs its stuff before settling for a jumper.
+  const cont = clamp(0.5 + (left - 2) * 0.04, 0.5, 1.2) - use + (sim.playT < 200 && now.spot !== 0 ? 0.14 : 0);
   const shoot = () => {
     const sigma = sim.opts.thumb?.[side] ?? null;
     sim.gather(h, sigma === null);
@@ -200,7 +203,8 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
     if (m === h) continue;
     const risk = sim.passRisk(h, m).p;
     if (risk > 0.22) continue;
-    const w = worth(sim, m) - risk * 1.2;
+    // A pass into the paint is the hardest one to complete and the first one a defense takes away.
+    const w = worth(sim, m) * (rimDist(m.x, m.y) < 8 ? 0.9 : 1) - risk * 1.2 + (m.pl.td.us - 50) * 0.006;
     if (w > top) {
       top = w;
       best = m;
