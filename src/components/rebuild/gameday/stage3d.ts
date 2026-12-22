@@ -382,7 +382,7 @@ class Rig {
   }
 
   /** Pose him for this frame. */
-  update(e: Ent, sim: PlaySim, dt: number, clock: number, hasBall: boolean, cele: boolean, catchAct: { kind: string; life: number; max: number } | undefined) {
+  update(e: Ent, sim: PlaySim, dt: number, clock: number, hasBall: boolean, cele: boolean, laid: boolean, catchAct: { kind: string; life: number; max: number } | undefined) {
     // Smooth the position a touch (online snapshots arrive in steps) and work out real speed from it.
     if (!this.seen) {
       this.px = e.x;
@@ -396,7 +396,10 @@ class Rig {
     this.px = nx;
     this.py = ny;
     const speed = Math.hypot(e.vx, e.vy);
-    const down = e.pose === "down";
+    // The sim marks a defender "down" whenever he's beaten for a moment (a sharp cut, a lost release) as well as
+    // when he's really on the ground. Only the second should lay him out: a beaten defender staggers instead.
+    const beaten = e.pose === "down" && e.side === "d" && !sim.result && this.act?.kind !== "tackle" && this.fall < 0.5 && !laid;
+    const down = e.pose === "down" && !beaten;
     this.face += turn(this.face, e.dir) * Math.min(1, dt * 12);
     this.root.position.set(nx - HALF, 0, -ny);
     this.root.rotation.y = -this.face;
@@ -448,6 +451,17 @@ class Rig {
 
     if (down) {
       // Tackled: he goes over and stays there.
+    } else if (beaten) {
+      // Lost his man for a beat: off balance, arms out, feet catching up.
+      crouch = 0.45;
+      lean = 0.35;
+      roll = Math.sin(clock * 13 + this.stride) * 0.22;
+      armZ[0] = 1.1;
+      armZ[1] = -1.1;
+      armX[0] = armX[1] = 0.5;
+      legX[0] = 0.5;
+      legX[1] = -0.4;
+      kneeX[0] = kneeX[1] = -0.6;
     } else if (pre && e.pose === "set") {
       const line = this.big;
       if (line) {
@@ -622,6 +636,16 @@ class Rig {
         pitch = 0.5 * bump;
         armZ[0] = 1.1;
         armZ[1] = -1.1;
+      } else if (a.kind === "kick") {
+        // Plant, swing through, follow through high.
+        const t2 = clamp(at * 1.6, 0, 1);
+        legX[1] = -0.9 + t2 * 2.6;
+        kneeX[1] = -1.1 * (1 - t2);
+        legX[0] = -0.1;
+        lean = -0.15 * t2;
+        armZ[0] = 1.2;
+        armX[1] = -0.6;
+        lift = 0.12 * bump;
       } else if (a.kind === "spike") {
         const t2 = clamp(at * 2, 0, 1);
         armX[1] = 3.0 - t2 * 2.6;
@@ -825,6 +849,8 @@ export class Stage {
   private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private spin = 0;
   private benches: THREE.InstancedMesh[] = [];
+  /** Defenders who really went to the ground this down (a dive that missed, a tackle made). */
+  private laid = new Set<string>();
   ok = true;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -1081,12 +1107,23 @@ export class Stage {
       else if (ev === "truck") rig(car?.id)?.start("truck", 0.5);
       else if (ev === "dive") rig(car?.id)?.start("dive", 0.6);
       else if (ev === "broken" || ev === "ankles") rig(car?.id)?.start("stumble", 0.5);
-      else if (ev === "lunge") rig(sim.userDef)?.start("tackle", 0.6);
+      else if (ev === "lunge") {
+        rig(sim.userDef)?.start("tackle", 0.6);
+        if (sim.userDef) this.laid.add(sim.userDef);
+      }
       else if (ev === "swat") rig(sim.userDef)?.start("swat", 0.55);
       else if (ev === "shed") rig(sim.userDef)?.start("shed", 0.35, 1);
-      else if (ev === "pass" || ev === "run" || ev === "sack") rig(sim.result?.by)?.start("tackle", 0.7);
+      else if (ev === "pass" || ev === "run" || ev === "sack") {
+        rig(sim.result?.by)?.start("tackle", 0.7);
+        if (sim.result?.by) this.laid.add(sim.result.by);
+      }
       else if (ev === "td") rig(sim.result?.defTd ? sim.ball.held : (sim.result?.target ?? car?.id))?.start("spike", 0.7);
     }
+  }
+
+  /** Start a one-off move on one player (the kick scene uses this; plays use `events`). */
+  play(id: string, kind: string, dur: number) {
+    this.rigs.get(id)?.start(kind, dur);
   }
 
   /** Move the camera toward where PlayField wants it. */
@@ -1136,6 +1173,7 @@ export class Stage {
     const kitChanged = this.applyKit(kit);
     if (kitChanged || sim !== this.sim || this.rigs.size !== sim.ents.length) {
       this.sim = sim;
+      this.laid.clear();
       this.rebuildRigs(sim, kit);
     }
     this.fieldGroup.position.z = sim.o.los;
@@ -1168,7 +1206,7 @@ export class Stage {
       const rig = this.rigs.get(e.id);
       if (!rig) continue;
       const has = sim.ball.held === e.id && !sim.ball.air;
-      rig.update(e, sim, dt, o.clock, has, party && e.side === partySide, o.fx?.acts.get(e.id));
+      rig.update(e, sim, dt, o.clock, has, party && e.side === partySide, this.laid.has(e.id), o.fx?.acts.get(e.id));
     }
 
     // Ball.
@@ -1311,6 +1349,8 @@ export class Stage {
     this.fieldMat.map?.dispose();
     this.crowdMat.map?.dispose();
     this.renderer.dispose();
+    // Give the graphics context back now: phones only allow a handful at once, and every down's field and every kick makes one.
+    this.renderer.forceContextLoss();
   }
 }
 

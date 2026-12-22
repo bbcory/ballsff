@@ -253,6 +253,7 @@ export function JumpInGame({
             dist={fg}
             kpw={Number(kpw)}
             kac={Number(kac)}
+            scene={{ kit, yl: w.yl }}
             onCancel={() => setKicking(null)}
             onDone={(k) => {
               const kind = kicking;
