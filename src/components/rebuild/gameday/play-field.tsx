@@ -771,7 +771,7 @@ export function PlayField({
       {use3d && <canvas ref={glCanvas} className="absolute inset-0 block h-full w-full" />}
       <canvas ref={canvas} className="relative block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
       {/* Heads-up display: everything below floats on the field and lets touches through wherever there's no button. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col" style={{ paddingLeft: "var(--side-l, 0px)", paddingRight: "var(--side-r, 0px)" }}>
+      <div className="pointer-events-none absolute inset-0 z-20 flex flex-col" style={{ paddingLeft: "var(--side-l, 0px)", paddingRight: "var(--side-r, 0px)" }}>
         {bug}
         {top}
       </div>
