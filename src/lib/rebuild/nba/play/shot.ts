@@ -28,8 +28,8 @@ export const SHOT = {
   open: 0.05,
   tight: 0.1,
   /** At the rim a defender in the way matters more. */
-  openRim: 0.06,
-  tightRim: 0.16,
+  openRim: 0.1,
+  tightRim: 0.2,
   /** Shooting on the move. */
   move: 0.05,
   /** Past this many feet a three gets harder by `deepDrop` a foot. */
@@ -89,7 +89,9 @@ export function readShot(a: NAttrs, ht: number, x: number, y: number, open: numb
   // Close in and going to the basket it is a lay-up; a big athlete throws it down.
   const kind: ShotKind = dist <= 5.2 ? (toward > 0.35 && dist <= 4.6 && a.ath >= 78 && ht + (a.ath - 78) * 0.35 >= 77 && open > -0.6 ? "dunk" : "layup") : "jumper";
   let base = ratingChance(a, x, y);
-  if (spot === 0) base += open >= 0 ? open * SHOT.openRim : open * SHOT.tightRim;
+  // At the rim there is nearly always a body close by, so "ordinary" sits further in than it does for a jumper.
+  const o = spot === 0 ? clamp(open + 0.6, -1, 1) : open;
+  if (spot === 0) base += o >= 0 ? o * SHOT.openRim : o * SHOT.tightRim;
   else base += open >= 0 ? open * SHOT.open : open * SHOT.tight;
   if (kind === "jumper") base -= clamp(speed / 14, 0, 1) * SHOT.move * (1 - clamp((a.hnd + a.mid - 150) / 60, 0, 0.6));
   if (kind === "dunk") base += SHOT.dunk;

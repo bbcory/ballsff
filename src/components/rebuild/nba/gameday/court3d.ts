@@ -484,7 +484,7 @@ class Rig {
   }
 
   /** Pose him for this frame. `clock` is seconds of drawn time; `has` = the ball is in his hands. */
-  update(e: Ent, dt: number, clock: number, has: boolean) {
+  update(e: Ent, dt: number, clock: number, has: boolean, guard = false) {
     const H = this.H;
     const sp = Math.hypot(e.vx, e.vy);
     this.phase += sp * dt * (0.95 / (H / 6.5));
@@ -556,7 +556,30 @@ class Rig {
       aL = [lerpN(aL[0], -1.5, f * 0.6), aL[1], lerpN(aL[2], 0.8, f * 0.6)];
       headUp = 0.14 * f;
     }
-    if (!has && !s && !follow && sp < 1) {
+    if (guard && !s) {
+      // Defensive stance: low, wide, hands out. In the air he goes straight up with both arms; beaten, he stumbles.
+      const shuffle = Math.sin(clock * 9 + this.H * 3) * 0.06 * run;
+      crouch = 0.3 - run * 0.1;
+      lean = 0.16 + run * 0.12;
+      aL = [-0.5 + shuffle, 0.95, 0.45];
+      aR = [-0.5 - shuffle, 0.95, 0.45];
+      thL *= 0.55;
+      thR *= 0.55;
+      if (e.jump > 0) {
+        aL = [-2.85, 0.12, 0.1];
+        aR = [-2.85, 0.12, 0.1];
+        crouch = 0.05;
+        lean = 0.02;
+        headUp = 0.15;
+      } else if (e.stun > 0) {
+        const w = Math.sin(clock * 22) * 0.5;
+        lean = -0.22;
+        crouch = 0.34;
+        aL = [0.5 + w, 1.2, 0.3];
+        aR = [0.5 - w, 1.2, 0.3];
+        twist = w * 0.3;
+      }
+    } else if (!has && !s && !follow && sp < 1) {
       // Hands ready for the pass back.
       const br = Math.sin(clock * 2.2 + this.H) * 0.03;
       aL = [-0.75 + br, 0.05, 1.3];
@@ -618,6 +641,8 @@ export class Court3D {
   private ringOut: THREE.Mesh;
   private ringIn: THREE.Mesh;
   private ringMat: THREE.MeshBasicMaterial;
+  private mark: THREE.Mesh;
+  private markMat: THREE.MeshBasicMaterial;
   private ringInMat: THREE.MeshBasicMaterial;
   private flashT = 9;
   private flashColor = 0xffffff;
@@ -703,7 +728,15 @@ export class Court3D {
       m.renderOrder = 2;
       this.scene.add(m);
     }
-    this.disposables.push(this.ringMat, this.ringInMat, outGeo, inGeo, this.shadowMat);
+    // Your player: a ring under his feet.
+    this.markMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+    const markGeo = new THREE.RingGeometry(1.25, 1.45, 40);
+    this.mark = new THREE.Mesh(markGeo, this.markMat);
+    this.mark.rotation.x = -Math.PI / 2;
+    this.mark.renderOrder = 2;
+    this.mark.visible = false;
+    this.scene.add(this.mark);
+    this.disposables.push(this.ringMat, this.ringInMat, outGeo, inGeo, this.shadowMat, this.markMat, markGeo);
 
     // Net: a tapered open tube drawn as its wires.
     const netGeo = new THREE.CylinderGeometry(CT.rimR, CT.rimR * 0.62, 1.45, 14, 4, true);
@@ -933,7 +966,7 @@ export class Court3D {
 
     for (let i = 0; i < sim.ents.length; i++) {
       const e = sim.ents[i]!;
-      this.rigs[i]!.update(e, dt, this.clock, b.state === "held" && b.holder === i);
+      this.rigs[i]!.update(e, dt, this.clock, b.state === "held" && b.holder === i, sim.mode === "half" && e.side === 1);
     }
 
     // Ball: in a hand while held (dribbled when he isn't shooting), otherwise where the game says.
@@ -1018,15 +1051,24 @@ export class Court3D {
       this.ringOut.visible = this.ringIn.visible = false;
     }
 
-    // Camera: behind the play, backing off as he moves out, sliding a little with him.
-    const f = me ?? sim.ents[0]!;
+    // Your player's ring (five on five only, and not while the release cue is on him).
+    this.mark.visible = sim.mode === "half" && !!me && !this.ringOut.visible;
+    if (me && this.mark.visible) {
+      this.mark.position.set(X(me.x), 0.035, me.y);
+      this.markMat.opacity = 0.6 + Math.sin(this.clock * 5) * 0.2;
+    }
+
+    // Camera: behind the play, backing off as he moves out, sliding a little with him. Five on five it stays wider
+    // and follows the ball, so all ten are in the picture.
+    const five = sim.mode === "half";
+    const f = five ? { x: (b.x + (me?.x ?? b.x)) / 2, y: Math.min(40, (b.y + (me?.y ?? b.y)) / 2) } : (me ?? sim.ents[0]!);
     const wide = this.cam.aspect >= 1.3;
-    const cz = clamp(f.y + (wide ? 40 : 48), wide ? 52 : 62, wide ? 84 : 96);
+    const cz = five ? clamp(f.y * 0.55 + (wide ? 55 : 64), wide ? 60 : 70, wide ? 80 : 96) : clamp(f.y + (wide ? 40 : 48), wide ? 52 : 62, wide ? 84 : 96);
     const cy = (wide ? 17 : 21) + (cz - 52) * 0.38;
     const wantPos = this.tmp.set(X(f.x) * 0.34, cy, cz);
     const k = this.snap ? 1 : 1 - Math.exp(-dt * 3.2);
     this.camPos.lerp(wantPos, k);
-    const lookZ = clamp(f.y * 0.62 + 2, 6, 30);
+    const lookZ = five ? clamp(f.y * 0.4 + 8, 10, 24) : clamp(f.y * 0.62 + 2, 6, 30);
     this.camLook.lerp(this.tmp.set(X(f.x) * 0.52, 4.8, lookZ), k);
     this.snap = false;
     this.cam.position.copy(this.camPos);

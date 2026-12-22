@@ -142,3 +142,119 @@ describe("a shot on the floor", () => {
     expect(CT.rimH).toBe(10);
   });
 });
+
+// ── five on five ────────────────────────────────────────────────────────────
+
+const POS = ["PG", "SG", "SF", "PF", "C"] as const;
+const HT = [75, 77, 79, 81, 83];
+const team = (v: number, over: Partial<NAttrs> = {}, tag = "a"): PPlayer[] =>
+  POS.map((p, k) => ({ id: `${tag}${v}${p}`, n: `${p} ${v}`, j: String(k + 1), p, ht: HT[k]!, a: attrs(v, over), td: { us: 50, t3: 50, rim: 50, fd: 50 } }));
+
+function trips(off: PPlayer[], def: PPlayer[], n: number, seed = 21, thumb: number | null = null) {
+  const sim = new HoopSim({ seed, off, def, mode: "half", human: [false, false], thumb: [thumb, null] });
+  for (let k = 0; k < n * 60 * 40 && sim.results.length < n; k++) sim.step();
+  const st = sim.side(0).reduce((a, e) => ({ fga: a.fga + e.st.fga, fgm: a.fgm + e.st.fgm, tpa: a.tpa + e.st.tpa }), { fga: 0, fgm: 0, tpa: 0 });
+  const tov = sim.results.filter((r) => r.k === "steal" || r.k === "clock").length;
+  return { ppt: sim.pts[0] / sim.results.length, fg: st.fgm / st.fga, three: st.tpa / st.fga, tov: tov / sim.results.length, n: sim.results.length, sim };
+}
+
+describe("five on five, the computer playing both ends", () => {
+  it("every trip ends, and the numbers look like basketball", () => {
+    const r = trips(team(75), team(75, {}, "b"), 500);
+    expect(r.n).toBe(500);
+    expect(r.ppt).toBeGreaterThan(0.65);
+    expect(r.ppt).toBeLessThan(1.25);
+    expect(r.fg).toBeGreaterThan(0.38);
+    expect(r.fg).toBeLessThan(0.58);
+    expect(r.three).toBeGreaterThan(0.12);
+    expect(r.three).toBeLessThan(0.65);
+    expect(r.tov).toBeGreaterThan(0.02);
+    expect(r.tov).toBeLessThan(0.22);
+  }, 60_000);
+
+  it("is the same game twice from the same seed", () => {
+    const a = trips(team(78), team(72, {}, "b"), 25, 5);
+    const b = trips(team(78), team(72, {}, "b"), 25, 5);
+    expect(a.sim.print()).toBe(b.sim.print());
+    expect(trips(team(78), team(72, {}, "b"), 25, 6).sim.print()).not.toBe(a.sim.print());
+  });
+
+  it("better offense scores more, and better defense gives up less", () => {
+    // Two seeds each, so one hot night doesn't decide it.
+    const avg = (off: PPlayer[], def: PPlayer[]) => (trips(off, def, 350, 21).ppt + trips(off, def, 350, 22).ppt) / 2;
+    const base = avg(team(75), team(75, {}, "b"));
+    const scorers = avg(team(88), team(75, {}, "b"));
+    const stoppers = avg(team(75), team(75, { pdf: 92, idf: 92, stl: 90, blk: 90, iq: 90, ath: 85 }, "b"));
+    const sieves = avg(team(75), team(75, { pdf: 55, idf: 55, stl: 55, blk: 55, iq: 55, ath: 62 }, "b"));
+    expect(scorers).toBeGreaterThan(base + 0.08);
+    expect(stoppers).toBeLessThan(base - 0.08);
+    expect(sieves).toBeGreaterThan(base + 0.08);
+  }, 120_000);
+
+  it("a thumb with good timing beats the computer's untimed shot, and a wild one is worse", () => {
+    const auto = trips(team(75), team(75, {}, "b"), 400).ppt;
+    const sharp = trips(team(75), team(75, {}, "b"), 400, 21, 2).ppt;
+    const wild = trips(team(75), team(75, {}, "b"), 400, 21, 16).ppt;
+    expect(sharp).toBeGreaterThan(auto + 0.05);
+    expect(wild).toBeLessThan(auto);
+  }, 120_000);
+});
+
+describe("five on five with a person on offense", () => {
+  const setup = (seed = 8) => new HoopSim({ seed, off: team(78), def: team(75, {}, "b"), mode: "half" });
+
+  it("replays exactly from recorded thumbs: stick, pass, move, play call and shot", () => {
+    const sim = setup();
+    const rng = makeRng(2);
+    for (let k = 0; k < 60 * 60; k++) {
+      if (k % 40 === 0) sim.stick(0, rng.next() * 2 - 1, -rng.next());
+      if (k % 170 === 30) sim.callPlay(0, rng.pick(["pnr", "iso", "post", "shooter", "motion"] as const));
+      if (k % 150 === 60) sim.dribble(0);
+      if (k % 210 === 100) sim.pass(0);
+      if (k % 260 === 200) sim.shootDown(0);
+      if (k % 260 === 236) sim.shootUp(0);
+      sim.step();
+    }
+    expect(sim.results.length).toBeGreaterThan(5);
+    const again = HoopSim.replay({ seed: 8, off: team(78), def: team(75, {}, "b"), mode: "half" }, sim.inputs, sim.n);
+    expect(again.print()).toBe(sim.print());
+    expect(again.results).toEqual(sim.results);
+  });
+
+  it("a pass goes to the man the stick points at and he becomes your player", () => {
+    const sim = setup();
+    for (let k = 0; k < 30; k++) sim.step();
+    const right = sim.side(0).find((e) => e.pl.p === "SG")!;
+    sim.stick(0, 1, -0.4);
+    sim.pass(0);
+    expect(sim.ball.state).toBe("pass");
+    expect(sim.ball.to).toBe(right.i);
+    for (let k = 0; k < 60 && sim.ball.state === "pass"; k++) sim.step();
+    if (sim.phase === "live") {
+      expect(sim.ball.holder).toBe(right.i);
+      expect(sim.ctrl[0]).toBe(right.i);
+    }
+  });
+
+  it("standing still runs out the shot clock", () => {
+    const sim = setup();
+    for (let k = 0; k < 24 * 60 + 5 && sim.results.length === 0; k++) sim.step();
+    expect(sim.results[0]?.k === "clock" || sim.results[0]?.k === "steal").toBe(true);
+  });
+
+  it("mashing MOVE loses the ball more than leaving it alone", () => {
+    const lost = (mash: boolean) => {
+      let n = 0;
+      for (let seed = 1; seed <= 12; seed++) {
+        const sim = setup(seed);
+        for (let k = 0; k < 60 * 120; k++) {
+          if (mash && k % 6 === 0) sim.dribble(0);
+          sim.step();
+        }
+        n += sim.results.filter((r) => r.k === "steal").length / sim.results.length;
+      }
+      return n / 12;
+    };
+    expect(lost(true)).toBeGreaterThan(lost(false) + 0.1);
+  }, 60_000);
+});
