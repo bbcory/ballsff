@@ -154,7 +154,7 @@ export function nameCaptain(save: HSave, id: string): string {
     if (st.a.length < 2) st.a.push(old.id);
   }
   fillLetters(save);
-  const t = `${p.n} is the new captain of ${save.teams[save.team]?.n}.`;
+  const t = `${p.n} is the new captain of the ${save.teams[save.team]?.nick}.`;
   pushNews(save, note(save, "league", t, save.team, id));
   return t;
 }

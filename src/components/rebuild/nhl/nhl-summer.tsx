@@ -105,7 +105,7 @@ function Lottery({ save }: HomeProps) {
   const own = save.picks.find((p) => p.y === d.year && p.r === 1 && p.o === save.team);
   return (
     <Section title="The order">
-      <p className="text-sm">{own && own.t !== save.team ? `Your first-rounder landed ${ordinal(mine)}. It belongs to ${save.teams[own.t]?.n}.` : `You pick ${ordinal(mine)} in the first round.`}</p>
+      <p className="text-sm">{own && own.t !== save.team ? `Your first-rounder landed ${ordinal(mine)}. It belongs to the ${save.teams[own.t]?.nick}.` : `You pick ${ordinal(mine)} in the first round.`}</p>
       <div className="mt-2 grid grid-cols-2 gap-x-4">
         {d.first.slice(0, 16).map((o, i) => {
           const pk = save.picks.find((p) => p.y === d.year && p.r === 1 && p.o === o);
@@ -206,7 +206,7 @@ function OfferSheetCard({ save, update }: Pick<HomeProps, "save" | "update">) {
   return (
     <Section title="Offer sheet">
       <div className="nh-box p-3">
-        <div className="flex items-center gap-2.5"><Mark team={save.teams[s.t]} size={26} /><p className="min-w-0 flex-1 text-sm leading-snug"><b>{p.n}</b> has signed with {save.teams[s.t]?.n}: {s.years} year{s.years === 1 ? "" : "s"} at {money(s.aav)}.</p><Plate v={p.ovr} /></div>
+        <div className="flex items-center gap-2.5"><Mark team={save.teams[s.t]} size={26} /><p className="min-w-0 flex-1 text-sm leading-snug"><b>{p.n}</b> has signed with the {save.teams[s.t]?.nick}: {s.years} year{s.years === 1 ? "" : "s"} at {money(s.aav)}.</p><Plate v={p.ovr} /></div>
         <p className="mt-2 text-xs text-muted-foreground">Match it and he stays on those terms. Let him go and you get {s.text}.</p>
         <div className="mt-2.5 grid grid-cols-2 gap-2"><Ghost onClick={() => answer(false)}>Take the picks</Ghost><Ghost solid onClick={() => answer(true)}>Match it</Ghost></div>
       </div>

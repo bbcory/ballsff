@@ -138,7 +138,7 @@ function maybeOffer(save: HSave): boolean {
   const best = shopPlayer(save, p.id)[0];
   if (!best) return false;
   st.offers.push({ o: best.offer, why: best.why, d: save.day });
-  pushNews(save, note(save, "you", `${(save.teams[best.t] as HTeam).n} called about ${p.n}. Their offer is on your desk.`, save.team, p.id));
+  pushNews(save, note(save, "you", `The ${(save.teams[best.t] as HTeam).nick} called about ${p.n}. Their offer is on your desk.`, save.team, p.id));
   return true;
 }
 

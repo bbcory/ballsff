@@ -92,7 +92,7 @@ export function hireCoach(save: HSave, name: string): string {
   if (save.owner) save.owner.job = Math.max(5, save.owner.job - (mid ? 6 : save.season - old.y <= 1 ? 5 : 2));
   // A new voice helps at once; learning a new system takes the chemistry with it.
   if (c.sys !== old.sys) for (const k of Object.keys(save.chem)) save.chem[k] = Math.floor((save.chem[k] ?? 0) / 2);
-  const text = `${(save.teams[t] as HTeam).n} fire ${old.n} and hire ${c.n}.`;
+  const text = `The ${(save.teams[t] as HTeam).nick} fire ${old.n} and hire ${c.n}.`;
   pushNews(save, note(save, "league", text, t));
   return `${c.n} is your coach. He plays ${SYSTEMS[c.sys].label.toLowerCase()}.`;
 }
@@ -135,9 +135,9 @@ export function carousel(save: HSave): string[] {
     b.pool.splice(b.pool.indexOf(pick), 1);
     save.coaches[t] = { ...pick, y: rec.season + 1 };
     const text = say(save, `hire:${rec.season}:${t}`, [
-      `${(save.teams[t] as HTeam).n} fire ${old.n} and hire ${pick.n}.`,
-      `A change behind the bench for ${(save.teams[t] as HTeam).n}: ${old.n} is out, ${pick.n} is in.`,
-      `${pick.n} takes over ${(save.teams[t] as HTeam).n} from ${old.n}.`,
+      `The ${(save.teams[t] as HTeam).nick} fire ${old.n} and hire ${pick.n}.`,
+      `A change behind the bench for the ${(save.teams[t] as HTeam).nick}: ${old.n} is out, ${pick.n} is in.`,
+      `${pick.n} takes over the ${(save.teams[t] as HTeam).nick} from ${old.n}.`,
     ]);
     out.push(text);
     pushNews(save, note(save, "league", text, t));

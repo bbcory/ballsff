@@ -68,7 +68,7 @@ export function ownerVerdict(save: HSave) {
   if (o.job < 15) {
     o.fired = true;
     o.offers = rec.rows.map((r, t) => ({ t, p: r[0] })).filter((x) => x.t !== save.team).sort((a, b) => a.p - b.p).slice(0, 8).filter((_, i) => i % 3 === 0).map((x) => x.t);
-    pushNews(save, note(save, "you", `${(save.teams[save.team] as HTeam).n} let you go.`, save.team));
+    pushNews(save, note(save, "you", `The ${(save.teams[save.team] as HTeam).nick} let you go.`, save.team));
   }
 }
 /** Take over another team. */
@@ -81,6 +81,6 @@ export function takeJob(save: HSave, t: number) {
   setGoal(save);
   room(save);
   fillLetters(save);
-  pushNews(save, note(save, "you", `You're the new general manager of ${(save.teams[t] as HTeam).n}.`, t));
+  pushNews(save, note(save, "you", `You're the new general manager of the ${(save.teams[t] as HTeam).nick}.`, t));
 }
 export const jobWord = (j: number) => (j >= 75 ? "Secure" : j >= 45 ? "Steady" : j >= 25 ? "Under pressure" : "On the edge");

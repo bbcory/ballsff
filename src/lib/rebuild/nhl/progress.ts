@@ -53,6 +53,8 @@ function develop(save: HSave, p: HPlayer, rng: ReturnType<typeof makeRng>, playe
     if (u < 0.05) delta += 2 + rng.next() * 2.5;
     else if (u > 0.94) delta -= 1.5 + rng.next() * 2;
     delta = Math.min(delta, gap + 1);
+    // Even the best prospects climb a step at a time: past five points in a year, only part of the rest shows up.
+    if (delta > 5) delta = 5 + (delta - 5) * 0.4;
   } else if (p.age < decline) {
     delta = rng.normal() * 0.9 + (p.pot > p.ovr ? 0.3 : 0);
   } else {

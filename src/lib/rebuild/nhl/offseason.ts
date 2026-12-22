@@ -430,7 +430,9 @@ export function fixCap(save: HSave, t: number): string[] {
           .sort((a, b) => committed(save, a) - committed(save, b))
       : [];
     const to = takers[0];
-    if (to != null && clauseOf(p, season) === "") {
+    // A no-trade clause gives him a say; told the choice is a new team or the AHL, he goes.
+    const say = clauseOf(p, season) === "" ? "" : ` He agreed to waive his no-trade clause.`;
+    if (to != null && (say === "" || !inSeason)) {
       // A useful player still brings a pick back, at a discount: everyone knows they have to sell.
       const value = playerValue(save, p) * 0.55;
       const pk = save.picks.filter((x) => x.t === to && x.r <= 4 && x.y > (inSeason ? season - 1 : season) && pickValue(save, x) <= value).sort((a, b) => pickValue(save, b) - pickValue(save, a))[0];
@@ -438,7 +440,7 @@ export function fixCap(save: HSave, t: number): string[] {
       p.t = to;
       p.at = save.day;
       if (!inSeason) trimTo23(save, to);
-      const line = `${TeamName(save, t)} send ${p.n} to ${teamName(save, to)} to get under the cap. ${TeamName(save, to)} had the room and get a ${p.p === "G" ? "goalie" : p.p === "D" ? "defenseman" : "forward"} for ${pk ? `a ${pk.y} ${["1st", "2nd", "3rd"][pk.r - 1] ?? `${pk.r}th`}-round pick` : "nothing"}.`;
+      const line = `${TeamName(save, t)} send ${p.n} to ${teamName(save, to)} to get under the cap. ${TeamName(save, to)} had the room and get a ${p.p === "G" ? "goalie" : p.p === "D" ? "defenseman" : "forward"} for ${pk ? `a ${pk.y} ${["1st", "2nd", "3rd"][pk.r - 1] ?? `${pk.r}th`}-round pick` : "nothing"}.${say}`;
       out.push(line);
       if (p.ovr >= 78) pushNews(save, note(save, "trade", line, to, p.id));
     } else {
@@ -729,6 +731,7 @@ function enter(save: HSave, stage: Stage) {
     // Twice through: one team's cap move can land a player on a team that was already set.
     for (let pass = 0; pass < 2; pass++) for (const t of others(save)) off.log.push(...legalize(save, t));
     for (const t of others(save)) trimTo23(save, t);
+    off.log = [...new Set(off.log)];
     prunePool(save);
     save.lines = repairLines(save.lines, activeOf(save, save.team), save.coaches[save.team]);
   }

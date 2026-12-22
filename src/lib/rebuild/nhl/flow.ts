@@ -43,7 +43,7 @@ export function morning(save: HSave, hooks: DayHooks = {}, report: DayReport = {
   for (const w of settleWaivers(save, order)) {
     const p = save.players.find((q) => q.id === w.id);
     if (!p) continue;
-    if (w.to >= 0) pushNews(save, note(save, "move", `${p.n} is claimed off waivers by ${(save.teams[w.to] as HTeam).n} from ${(save.teams[w.from] as HTeam).n}.`, w.to, p.id));
+    if (w.to >= 0) pushNews(save, note(save, "move", `${p.n} is claimed off waivers by the ${(save.teams[w.to] as HTeam).nick} from the ${(save.teams[w.from] as HTeam).nick}.`, w.to, p.id));
     else if (w.from === save.team) pushNews(save, note(save, "move", `${p.n} clears waivers and reports to the AHL.`, w.from, p.id));
   }
   for (let t = 0; t < save.teams.length; t++) {

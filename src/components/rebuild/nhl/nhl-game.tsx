@@ -301,7 +301,7 @@ function BenchGame({ save, g, update, onFinal, openPlayer }: { save: HSave; g: H
   const backup = playerOf(save, save.lines.g.find((x) => x !== starter?.id) ?? "");
   const swapped = Object.keys(box.gl[me]).length > 1;
   const best = Object.entries(box.sk[them]).map(([id, l]) => ({ p: playerOf(save, id), l })).filter((x) => x.p).sort((a, b) => pts(b.l) - pts(a.l) || (b.p?.ovr ?? 0) - (a.p?.ovr ?? 0))[0];
-  const idea = n === 0 ? gameInterest(save, g).why || `${save.teams[g.h === save.team ? g.a : g.h]?.n} are in tonight.` : up < 0 ? "You're chasing. Pushing gets more shots, and gives up more." : up > 0 ? "You're ahead. Sitting back slows it down at both ends." : "All square.";
+  const idea = n === 0 ? gameInterest(save, g).why || `The ${save.teams[g.h === save.team ? g.a : g.h]?.nick} are in tonight.` : up < 0 ? "You're chasing. Pushing gets more shots, and gives up more." : up > 0 ? "You're ahead. Sitting back slows it down at both ends." : "All square.";
   return (
     <>
       <LiveBoard save={save} g={g} t={rolling ? (cur?.e.t ?? 0) : Math.min(sim.period, 3) * 1200} score={score} event={cur} over={sim.done && !rolling} />

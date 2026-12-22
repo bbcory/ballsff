@@ -1221,7 +1221,17 @@ const pack: HPack = {
   clubs,
   report: { noId, appContracts, players: players.length },
 };
-writeFileSync(OUT, JSON.stringify(pack));
+/** Some feeds store "Djurgårdens" as UTF-8 bytes read as Windows-1252. Turn those back. */
+const CP: Record<number, number> = {};
+[0x20ac, 0, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021, 0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0, 0x17d, 0, 0, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0, 0x17e, 0x178].forEach((c, i) => c && (CP[c] = 0x80 + i));
+function mend(s: string): string {
+  if (!/[\u00c2-\u00c5][^\x00-\x7f]/.test(s)) return s;
+  const bytes = [...s].map((c) => CP[c.codePointAt(0) as number] ?? (c.codePointAt(0) as number));
+  if (bytes.some((b) => b > 255)) return s;
+  const out = Buffer.from(bytes).toString("utf8");
+  return out.includes("\ufffd") ? s : out;
+}
+writeFileSync(OUT, JSON.stringify(pack, (_k, v: unknown) => (typeof v === "string" ? mend(v) : v)));
 
 // A short report for whoever ran the build.
 const by = (st: HStatus) => players.filter((p) => p.st === st).length;

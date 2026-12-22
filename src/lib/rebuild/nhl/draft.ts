@@ -248,7 +248,7 @@ export function makePick(save: HSave, id: string): HPlayer | null {
   p.rt = p.lg === "NCAA" ? d.year + 4 : d.year + rightsYears(p.age);
   d.log.push({ n: pk.n as number, t: pk.t, id: p.id });
   d.at++;
-  if (pk.r === 1 || pk.t === save.team) pushNews(save, note(save, "draft", `${(save.teams[pk.t] as HTeam).n} take ${p.n} (${p.p === "D" ? "D" : p.p === "G" ? "G" : p.p === "C" ? "C" : "W"}, ${p.club ?? ""}) with pick ${pk.n}.`, pk.t, p.id));
+  if (pk.r === 1 || pk.t === save.team) pushNews(save, note(save, "draft", `The ${(save.teams[pk.t] as HTeam).nick} take ${p.n} (${p.p === "D" ? "D" : p.p === "G" ? "G" : p.p === "C" ? "C" : "W"}, ${p.club ?? ""}) with pick ${pk.n}.`, pk.t, p.id));
   const total = picksInOrder(save, d.year).length;
   if (d.at >= total) finishDraft(save);
   return p;

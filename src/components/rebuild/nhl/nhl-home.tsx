@@ -335,7 +335,7 @@ function Offers({ save, update, openPlayer }: { save: HSave; update: Update; ope
             </div>
             <div className="mt-2.5 grid grid-cols-2 gap-2">
               <Ghost onClick={() => update(drop)}>Say no</Ghost>
-              <Ghost solid onClick={() => { update((s) => { executeTrade(s, x.o); drop(s); }); celebrate({ tag: "Traded", title: `Deal with ${save.teams[x.o.b]?.n}` }); }}>Make the trade</Ghost>
+              <Ghost solid onClick={() => { update((s) => { executeTrade(s, x.o); drop(s); }); celebrate({ tag: "Traded", title: `Deal with the ${save.teams[x.o.b]?.nick}` }); }}>Make the trade</Ghost>
             </div>
           </div>
         );
