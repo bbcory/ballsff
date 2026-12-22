@@ -1,0 +1,53 @@
+# 2027 NHL draft class, top of the public board (rank|name|position|club|league).
+# Source: Daily Faceoff, "2027 NHL Draft Rankings: Pre-World Juniors Top 50" (Steven Ellis), read Dec 22, 2026.
+# Names, positions and clubs only; every rating is BB Sports' own. Replace with NHL Central Scouting's list when it publishes.
+1|Landon DuPont|RHD|University of Michigan|NCAA
+2|Dima Zhilkin|LW|Saginaw Spirit|OHL
+3|Nazar Privalov|C|CSKA Moskva|KHL
+4|Sergei Skvortsov|LW|Torpedo Nizhny Novgorod|KHL
+5|Brock Cripps|RHD|Prince Albert Raiders|WHL
+6|Jonah Neuenschwander|C|EHC Biel-Bienne|NL
+7|Carter Meyer|C|Québec Remparts|QMJHL
+8|Milan Sundström|C|MoDo|HockeyAllsvenskan
+9|Alexis Joseph|C|Saint John Sea Dogs|QMJHL
+10|Bosse Meijer|C|Frölunda HC|SHL
+11|Andrei Pustovoy|RW|Lokomotiv Yaroslavl|KHL
+12|Sammy Nelson|C|University of Notre Dame|NCAA
+13|Jamie Glance|RW|Saint John Sea Dogs|QMJHL
+14|Brock England|C|Seattle Thunderbirds|WHL
+15|Malik L'Italien|LHD|Halifax Mooseheads|QMJHL
+16|Jaakko Wycisk|C|Guelph Storm|OHL
+17|Kayden Stroeder|C|Edmonton Oil Kings|WHL
+18|Noah Davidson|C|Medicine Hat Tigers|WHL
+19|Yevgeni Yakunin|C|MHK Spartak Moskva|MHL
+20|Jaxon Jacobson|C|Brandon Wheat Kings|WHL
+21|Levi Harper|RHD|Saginaw Spirit|OHL
+22|Petr Tomek|RW|HC Energie Karlovy Vary|Czechia
+23|Diego Gutiérrez|RHD|USNTDP|NTDP
+24|Shaeffer Gordon-Carroll|C|Medicine Hat Tigers|WHL
+25|Timothy Kazda|RW|Guelph Storm|OHL
+26|Nolan Fitzhenry|C|USNTDP|NTDP
+27|Aleks Kulemin|C|Kingston Frontenacs|OHL
+28|Maxmilian Mareš|C|Rimouski Océanic|QMJHL
+29|Vilmer Salén Forsberg|G|Brantford Bulldogs|OHL
+30|Max Calce|C|Brantford Bulldogs|OHL
+31|Cooper McAslan|RHD|London Knights|OHL
+32|James Scantlebury|C|Québec Remparts|QMJHL
+33|Luca Santala|C|Kitchener Rangers|OHL
+34|Easton Walos|C|Sarnia Sting|OHL
+35|Ben Geiger|RHD|USNTDP|NTDP
+36|Gunnar Conboy|C|Green Bay Gamblers|USHL
+37|Vladimir Shtyrkhunov|RHD|Shawinigan Cataractes|QMJHL
+38|Roberts Naudiņš|C|Penticton Vees|WHL
+39|Ryerson Edgar|C|Niagara IceDogs|OHL
+40|Oliver Sundberg|RW|Djurgårdens IF|U20 Nationell
+41|Tyler Hinde|C|Oshawa Generals|OHL
+42|Bogdan Yakushevsky|RW|Windsor Spitfires|OHL
+43|Lenni Kokkonen|RHD|Kärpät|Liiga
+44|Boston Tait|LHD|Wenatchee Wild|WHL
+45|Dorian Eklund Aspe|C|Djurgårdens IF|U20 Nationell
+46|Douglas Johnsson|RHD|Skellefteå AIK|U20 Nationell
+47|Noah Laus|LW|Soo Greyhounds|OHL
+48|Camryn Warren|C|North Bay Battalion|OHL
+49|Odin Vauhkonen|LHD|Victoria Royals|WHL
+50|Oliver Botka|LHD|Nitra|Slovakia

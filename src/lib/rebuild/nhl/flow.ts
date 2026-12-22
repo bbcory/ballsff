@@ -1,0 +1,72 @@
+/**
+ * Rebuild NHL — moving the calendar. Pure.
+ *
+ * advanceDay is one day of the league: waivers settle, computer teams tidy their rosters,
+ * the day's games are played and booked, injuries heal, the cap is charged, and the season
+ * rolls into the playoffs and then the offseason when it's time.
+ */
+import { note, pushNews } from "./news";
+import { aiUpkeep, chargeDay, settleWaivers } from "./office";
+import { afterPlayoffDay, leagueOrder, playDay, healDay, regularSeasonDone, standings, startPlayoffs, type GameReport, type HSave } from "./season";
+import type { HTeam } from "./types";
+
+export interface DayReport {
+  games: GameReport[];
+  /** Your game today, when you had one. */
+  mine?: GameReport;
+  /** The Cup was won today. */
+  champ?: number;
+  seasonOver?: boolean;
+}
+
+/** One day. In the offseason this does nothing (offseason.ts moves that calendar). */
+export function advanceDay(save: HSave, hooks: DayHooks = {}): DayReport {
+  const report: DayReport = { games: [] };
+  if (save.phase === "offseason") return report;
+  // Waivers from yesterday, worst record first.
+  const order = leagueOrder(standings(save)).map((r) => r.t).reverse();
+  for (const w of settleWaivers(save, order)) {
+    const p = save.players.find((q) => q.id === w.id);
+    if (!p) continue;
+    if (w.to >= 0) pushNews(save, note(save, "move", `${p.n} is claimed off waivers by ${(save.teams[w.to] as HTeam).n} from ${(save.teams[w.from] as HTeam).n}.`, w.to, p.id));
+    else if (w.from === save.team) pushNews(save, note(save, "move", `${p.n} clears waivers and reports to the AHL.`, w.from, p.id));
+  }
+  for (let t = 0; t < save.teams.length; t++) {
+    if (t === save.team && !hooks.upkeepMine?.(save)) continue;
+    const notes = aiUpkeep(save, t);
+    if (t === save.team) for (const text of notes) pushNews(save, note(save, "move", text, t));
+  }
+  hooks.beforeGames?.(save);
+  report.games = playDay(save);
+  for (const g of report.games) {
+    pushNews(save, g.news.filter((n) => n.tm === save.team || n.t.includes("for the season")));
+    if (g.g.h === save.team || g.g.a === save.team) report.mine = g;
+  }
+  hooks.afterGames?.(save, report);
+  healDay(save);
+  if (save.phase === "season") chargeDay(save);
+  if (save.phase === "playoffs") {
+    if (report.games.length && afterPlayoffDay(save)) {
+      report.champ = save.po?.champ as number;
+      report.seasonOver = true;
+      save.day++;
+      hooks.seasonOver?.(save);
+      return report;
+    }
+  }
+  save.day++;
+  if (save.phase === "season" && regularSeasonDone(save)) {
+    hooks.regularSeasonOver?.(save);
+    startPlayoffs(save);
+  }
+  return report;
+}
+
+export interface DayHooks {
+  /** Should the routine roster upkeep run for your team today? (Your Assistant GM's roster job.) */
+  upkeepMine?: (save: HSave) => boolean;
+  beforeGames?: (save: HSave) => void;
+  afterGames?: (save: HSave, report: DayReport) => void;
+  regularSeasonOver?: (save: HSave) => void;
+  seasonOver?: (save: HSave) => void;
+}
