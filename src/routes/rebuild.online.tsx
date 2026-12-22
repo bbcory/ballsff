@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
-import { AppTopBar } from "@/components/app-top-bar";
+import { RebuildBar } from "@/components/rebuild/app/bar";
 import { JumpOnline } from "@/components/rebuild/gameday/online";
 import { APP_NAME } from "@/lib/app-config";
 
@@ -27,7 +27,7 @@ function OnlinePage() {
   return (
     <div className="rebuild flex min-h-[100dvh] flex-col">
       <div className="sticky top-0 z-40">
-        <AppTopBar title="Jump In online" subtitle="Head to head" onBack={() => void navigate({ to: "/rebuild" })} settingsTo="/live/settings" />
+        <RebuildBar title="Jump In online" subtitle="Head to head" onBack={() => void navigate({ to: "/rebuild", search: { at: "jump", sport: "nfl" } })} />
       </div>
       <main className="mx-auto box-border w-full max-w-xl flex-1 px-3 pb-[calc(2rem+var(--safe-bottom,0px))] pt-3">
         <JumpOnline code={code} auto={act} onAutoDone={() => void navigate({ to: "/rebuild/online", search: code ? { code } : {}, replace: true })} />

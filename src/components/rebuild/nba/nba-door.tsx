@@ -57,7 +57,8 @@ function teamCards(pack: NbaPack): TeamCard[] {
   return cards;
 }
 
-export function NbaDoor() {
+/** `begin`: go straight into starting a franchise, with this team open (from the walkthrough). */
+export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | undefined }) {
   const navigate = useNavigate();
   const [saves, setSaves] = useState<(NbaSaveMeta | null)[] | null>(null);
   const [pack, setPack] = useState<NbaPack | null>(null);
@@ -67,6 +68,15 @@ export function NbaDoor() {
   const reload = () => void listNbaSaves().then(setSaves).catch(() => setSaves(Array.from({ length: NBA_SLOTS }, () => null)));
   useEffect(reload, []);
   useEffect(() => void loadNbaPack().then(setPack).catch(() => toast.error("The league data didn't load. Check your connection and try again.")), []);
+  const [begun, setBegun] = useState(false);
+  useEffect(() => {
+    if (!begin || begun || !saves) return;
+    setBegun(true);
+    const free = saves.findIndex((x) => !x);
+    if (free < 0) return;
+    setPick(begin.team ?? null);
+    setStep({ k: "when", slot: free });
+  }, [begin, begun, saves]);
   const cards = useMemo(() => (pack ? teamCards(pack) : []), [pack]);
   const open = (slot: number) => void navigate({ to: "/rebuild/$slot", params: { slot: nbaSlotParam(slot) }, search: { tab: "hub" } });
 

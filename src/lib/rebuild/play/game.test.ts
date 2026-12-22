@@ -7,7 +7,7 @@ import { answerCall, asks, completeCall, finishCall, isJumpDefense, startCall, u
 import { pickOffPlay } from "./ai";
 import { rebuildPackUrl, type RebuildPack } from "../pack";
 import { depthOf, newSave, rosterOf, type RebuildSave } from "../season";
-import { encodePlayed, parsePlayed, type DefPlay } from "../sim";
+import { encodePlayed, Game, parsePlayed, type DefPlay, type Question } from "../sim";
 import { ALL_PLAYS, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type DefLook } from "./design";
 import { botStep, PlaySim } from "./sim";
 
@@ -30,7 +30,7 @@ function playGame(save: RebuildSave, stopAfter = Infinity) {
   while (!over && snaps < stopAfter) {
     const w = s.game.waiting!;
     expect(w.side).toBe(s.side);
-    if (w.kind === "fourth") {
+    if (w.kind === "fourth" || w.kind === "kick") {
       over = answerCall(save, s, null);
       continue;
     }
@@ -109,8 +109,10 @@ describe("Jump In: a real game played down by down", () => {
     const ra = finishCall(a)!;
     const rb = finishCall(b)!;
     expect([ra.hs, ra.as]).toEqual([rb.hs, rb.as]);
-    const side = userSide(a);
-    const kept = (ra.plays ?? []).filter((p) => p.o === side && p.pid && first.some((x) => parsePlayed(x)?.pid === p.pid));
+    // Every down that was played by hand is in the final play list, whichever side of the ball it was on. (This used
+    // to count only the user's offensive plays, which passed or failed on how the first ten downs happened to split
+    // between offense and defense, not on whether they were kept.)
+    const kept = (ra.plays ?? []).filter((p) => p.pid && first.some((x) => parsePlayed(x)?.pid === p.pid));
     expect(kept.length).toBeGreaterThanOrEqual(10);
   }, 60_000);
   it("offense only and defense only: the game only stops on your side's snaps, and the mode sticks for the whole game", () => {
@@ -149,3 +151,41 @@ function userSide(save: RebuildSave): 0 | 1 {
   const g = save.schedule.find((x) => x.week === 1 && (x.h === save.team || x.a === save.team))!;
   return g.h === save.team ? 0 : 1;
 }
+
+describe("Jump In: the kickoff question (Dec 22, 2026)", () => {
+  const save = newSave(pack, 6, 0, 11);
+  const home = lineupFrom(depthOf(save, 6), rosterOf(save, 6));
+  const away = lineupFrom(depthOf(save, 17), rosterOf(save, 17));
+
+  it("nobody asking, or an answer of null, plays the same game as before", () => {
+    const plain = new Game(home, away, makeRng(99), { keepPlays: true }).run();
+    const nulls = new Game(home, away, makeRng(99), { keepPlays: true, ask: () => null }).run();
+    expect([nulls.hs, nulls.as]).toEqual([plain.hs, plain.as]);
+    expect(nulls.plays?.length).toBe(plain.plays?.length);
+  });
+
+  it("an onside kick the user recovered gives the kicking team the ball; the game pauses for the answer and carries on", () => {
+    let seen = 0;
+    const g = new Game(home, away, makeRng(99), { keepPlays: true, ask: (q) => (q.kind === "kick" && seen++ === 0 ? undefined : null) });
+    g.advance();
+    expect(g.waiting?.kind).toBe("kick");
+    const kicker = g.waiting!.side;
+    g.answer("onside+");
+    g.advance();
+    const i = g.plays.findIndex((p) => /onside kick recovered by the kicking team/.test(p.txt));
+    expect(i).toBeGreaterThanOrEqual(0);
+    // The kicking team has the ball on the next snap.
+    expect(g.plays[i + 1]?.o).toBe(kicker);
+    expect(g.run().hs).toBeGreaterThanOrEqual(0);
+  });
+
+  it("only asked in Jump In, late and behind, in games started since the change", () => {
+    const q = (over: Partial<Question>): Question => ({ kind: "kick", side: 0, q: 4, clock: 200, down: 1, togo: 10, yl: 35, score: [10, 17], off: 0, ...over });
+    expect(asks("jump", q({}), 0, false, true)).toBe(true);
+    expect(asks("jump", q({}), 0, false)).toBe(false);
+    expect(asks("jump", q({ q: 2 }), 0, false, true)).toBe(false);
+    expect(asks("jump", q({ score: [17, 10] }), 0, false, true)).toBe(false);
+    expect(asks("jump", q({ score: [0, 21] }), 0, false, true)).toBe(false);
+    for (const m of ["moments", "full", "jumpdef"] as CallMode[]) expect(asks(m, q({}), 0, false, true)).toBe(false);
+  });
+});

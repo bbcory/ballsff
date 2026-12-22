@@ -99,7 +99,10 @@ export function isJumpDefense(q: Question): boolean {
 }
 
 /** Does the play-caller ask on this snap? */
-export function asks(mode: CallMode, q: Question, asked: number, newDrive: boolean): boolean {
+export function asks(mode: CallMode, q: Question, asked: number, newDrive: boolean, kicks = false): boolean {
+  // Your kickoff, in the fourth quarter or overtime, when you're behind by two scores or less: deep or onside is your call.
+  // Only in Jump In games started since Dec 22, 2026 (`kicks`), so a game saved mid-way before that replays as it was played.
+  if (q.kind === "kick") return kicks && (mode === "jump" || mode === "jumpoff") && q.q >= 4 && q.score[q.side] < q.score[q.side === 0 ? 1 : 0] && q.score[q.side === 0 ? 1 : 0] - q.score[q.side] <= 16;
   if (mode === "moments") return asked < MOMENT_MAX && isMoment(q);
   if (mode === "jump") return q.kind !== "def" || isJumpDefense(q);
   if (mode === "jumpoff") return q.kind !== "def";
@@ -137,7 +140,8 @@ export function startCall(save: RebuildSave, mode: CallMode): CallSession | null
   const g = userGameNow(save);
   if (!g) return null;
   beginWeek(save);
-  if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode };
+  if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode, k: 1 };
+  const kicks = !!save.call.k;
   const m = (save.call.mode ?? mode) as CallMode;
   const side: 0 | 1 = g.h === save.team ? 0 : 1;
   const { home, away, opts } = setup(save, g);
@@ -149,8 +153,8 @@ export function startCall(save: RebuildSave, mode: CallMode): CallSession | null
     ask: (q) => {
       if (q.side !== side) return null;
       const newDrive = q.kind === "def" && lastOff !== q.off;
-      if (q.kind !== "fourth") lastOff = q.off;
-      if (!asks(m, q, asked, newDrive)) return null;
+      if (q.kind !== "fourth" && q.kind !== "kick") lastOff = q.off;
+      if (!asks(m, q, asked, newDrive, kicks)) return null;
       const i = asked++;
       if (i < answers.length) return (answers[i] ?? null) as Answer | null;
       // Pause; the screen answers through answerCall (this question stays counted).
@@ -198,8 +202,8 @@ export function finishCall(save: RebuildSave): GameResult | null {
     ask: (q) => {
       if (q.side !== side) return null;
       const newDrive = q.kind === "def" && lastOff !== q.off;
-      if (q.kind !== "fourth") lastOff = q.off;
-      if (!asks(mode, q, asked, newDrive)) return null;
+      if (q.kind !== "fourth" && q.kind !== "kick") lastOff = q.off;
+      if (!asks(mode, q, asked, newDrive, !!c.k)) return null;
       const i = asked++;
       return i < c.answers.length ? ((c.answers[i] ?? null) as Answer | null) : null;
     },

@@ -118,11 +118,11 @@ search values or that folder for anything else. `styles.css`, `rebuild.$slot.tsx
 - [x] **6 Expansion and league votes.** `nba-office-league.tsx` `LeagueOffice` (stub, League tab
   → office). `save.lg` holds league settings (`lottery`: "321" | "flat" | "classic").
 - [x] **7 Past eras.** From `public/games-data/nba.v1.json` + the bios file.
-- [ ] **8 Leagues with friends.** Server-stored saves: migration with RLS, policies, grants;
+- [x] **8 Leagues with friends (done: `seats.ts`, `friends.ts`, `lib/rebuild-friends.*`, `nba-friends.tsx`, `use-nba-friends.tsx`; check with `t10.ts` and `friends.py`).** Server-stored saves: migration with RLS, policies, grants;
   privacy page + date bump.
 - [x] **9 One-player story (`story.ts`, `nba-story.tsx`; check with `t9.ts "<player>" <years>`).**
   Phases 7–9 enter through `nba-extras.tsx` `NbaExtras` on the front door (stub returns null).
-- [ ] **Tests.** No Vitest files exist for NBA yet. Add `*.test.ts` beside the modules: engine
+- [x] **Tests.** `nba.test.ts` and `rebuild-friends.test.ts`. Add `*.test.ts` beside the modules: engine
   league numbers within bands, a full season + playoffs completes, cap/trade rule cases,
   lottery rules, an offseason round trip, multi-year stability.
 - [ ] **Finish.** All tests, type check, CI (`gh workflow run ci.yml -R bbcory/ballsff --ref claude/rebuild-nba`),

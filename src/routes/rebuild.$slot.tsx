@@ -20,6 +20,8 @@ import { useEffect } from "react";
 import { NbaFranchise } from "@/components/rebuild/nba/nba-franchise";
 import { NbaFriendsFranchise, parseFriendsSlot } from "@/components/rebuild/nba/nba-friends";
 import { parseNbaSlot } from "@/lib/rebuild/nba/store";
+import { MlbFranchise } from "@/components/rebuild/mlb/mlb-franchise";
+import { parseMlbSlot } from "@/lib/rebuild/mlb/store";
 
 type Tab = "hub" | "team" | "office" | "draft" | "league";
 const TABS: Tab[] = ["hub", "team", "office", "draft", "league"];
@@ -41,13 +43,13 @@ interface Search {
   jump?: "practice" | undefined;
 }
 
+/** Player and game ids that are all digits come back from the address bar as numbers. */
 const text = (v: unknown): string | undefined => (typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : undefined);
 
 export const Route = createFileRoute("/rebuild/$slot")({
   validateSearch: (s: Record<string, unknown>): Search => ({
     tab: TABS.includes(s["tab"] as Tab) ? (s["tab"] as Tab) : "hub",
     view: typeof s["view"] === "string" ? (s["view"] as string) : undefined,
-    // Basketball ids are all digits, which the address bar hands back as numbers.
     player: text(s["player"]),
     game: text(s["game"]),
     deal: text(s["deal"]),
@@ -59,19 +61,31 @@ export const Route = createFileRoute("/rebuild/$slot")({
   component: Franchise,
 });
 
-/** Basketball saves use slots "n0"…, basketball leagues with friends "f-CODE"; everything else is a football save. */
+/** Basketball saves use slots "n0"…, basketball leagues with friends "f-CODE", baseball "m0"…; everything else is a football save. */
 function Franchise() {
   const { slot } = Route.useParams();
   const nba = parseNbaSlot(slot);
+  const mlb = parseMlbSlot(slot);
   if (nba !== null || parseFriendsSlot(slot)) return <NbaRoute slot={nba} param={slot} />;
+  if (mlb !== null) return <MlbRoute slot={mlb} param={slot} />;
   return <FootballFranchise />;
+}
+
+/** Changing the address while staying on the same save. */
+function useGo(param: string) {
+  const navigate = useNavigate();
+  return (next: Partial<Search>, replace = false) =>
+    void navigate({ to: "/rebuild/$slot", params: { slot: param }, search: (prev): Search => ({ ...prev, ...next, tab: next.tab ?? (TABS.includes(prev.tab as Tab) ? (prev.tab as Tab) : "hub") }), replace });
+}
+
+function MlbRoute({ slot, param }: { slot: number; param: string }) {
+  const search = Route.useSearch();
+  return <MlbFranchise slot={slot} search={search} go={useGo(param)} />;
 }
 
 function NbaRoute({ slot, param }: { slot: number | null; param: string }) {
   const search = Route.useSearch();
-  const navigate = useNavigate();
-  const go = (next: Partial<Search>, replace = false) =>
-    void navigate({ to: "/rebuild/$slot", params: { slot: param }, search: (prev): Search => ({ ...prev, ...next, tab: next.tab ?? (TABS.includes(prev.tab as Tab) ? (prev.tab as Tab) : "hub") }), replace });
+  const go = useGo(param);
   if (slot === null) return <NbaFriendsFranchise key={param} code={parseFriendsSlot(param) as string} search={search} go={go} />;
   return <NbaFranchise slot={slot} search={search} go={go} />;
 }

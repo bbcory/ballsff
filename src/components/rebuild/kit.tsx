@@ -5,44 +5,34 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
-import { AppTopBar } from "@/components/app-top-bar";
+import { RebuildBar } from "./app/bar";
+import { FranchiseTour } from "./app/tour";
 import { useRebuildAccess } from "@/lib/rebuild-flag";
 import { smartBack } from "@/lib/nav-history";
 import type { Player, Team } from "@/lib/rebuild/types";
 // ui.tsx and this file use each other's components (functions only, nothing at load).
 import { MomentHost, teamVars } from "./ui";
 
-export function RebuildShell({ title, subtitle, back = true, children, bottom, focus = false, team, invited = false }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode; /** The save's team: its colors become the screen's stripe and marks. */ team?: Team | undefined; /** Inside a franchise: no section row, the team in the bar. */ focus?: boolean; /** Here on a friend's invite: the server decides what he can do, so the limited-access wall doesn't apply. */ invited?: boolean }) {
+export function RebuildShell({ title, subtitle, back = true, children, bottom, focus = false, team, invited = false, home = false }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode; /** The save's team: its colors become the screen's stripe and marks. */ team?: Team | undefined; /** Inside a franchise. */ focus?: boolean; /** Here on a friend's invite: the server decides what he can do, so the limited-access wall doesn't apply. */ invited?: boolean; /** Rebuild's own front page. */ home?: boolean }) {
   const router = useRouter();
   const navigate = useNavigate();
   // Open to everyone once the launch switch is on; until then, the site admin and his beta testers.
   const access = useRebuildAccess();
   const allowed = invited || access.allowed;
   const loading = !invited && access.loading;
-  // The front door goes back to Games (Rebuild lives there); screens inside go back to the front door.
   const goBack = () => smartBack(router, () => void navigate({ to: "/rebuild" }));
   return (
     <div className="rebuild flex min-h-[100dvh] flex-col" style={teamVars(team)}>
       <MomentHost />
       <div className="sticky top-0 z-40">
-        <AppTopBar
-          title={title}
-          subtitle={subtitle}
-          onBack={back ? goBack : undefined}
-          settingsTo="/live/settings"
-          sections={!focus}
-          middle={focus ? (
-            <span className="block min-w-0 leading-none">
-              <span className="block truncate font-display text-lg uppercase tracking-tight">{title}</span>
-              {subtitle && <span className="mt-0.5 block truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{subtitle}</span>}
-            </span>
-          ) : undefined}
-        />
+        <RebuildBar title={title} subtitle={subtitle} home={home} onBack={back && !home ? goBack : undefined} />
       </div>
       <main className="mx-auto box-border w-full max-w-xl flex-1 px-3 pb-[calc(5rem+var(--safe-bottom,0px))] pt-3 desk:max-w-4xl">
         {loading ? <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div> : allowed ? children : <TestingOnly />}
       </main>
       {allowed && bottom}
+      {/* The first franchise anyone opens: what each tab is for. */}
+      {allowed && !loading && focus && bottom && <FranchiseTour />}
     </div>
   );
 }
@@ -52,7 +42,7 @@ function TestingOnly() {
     <div className="mx-auto mt-16 max-w-sm rounded-2xl border border-border bg-surface p-6 text-center">
       <Lock className="mx-auto h-6 w-6 text-muted-foreground" />
       <div className="mt-3 font-display text-xl">Rebuild is coming</div>
-      <p className="mt-2 text-sm text-muted-foreground">A full NFL front-office sim: trade, sign, draft and build a team season after season. It's being tested now.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Take over a real team in football, basketball, baseball or hockey, and build it season after season. It's being tested now.</p>
       <Link to="/start" className="mt-4 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
         Back to the app
       </Link>

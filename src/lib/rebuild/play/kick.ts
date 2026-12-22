@@ -38,6 +38,13 @@ export function puntNet(kpw: number, k: KickInput): number {
   return Math.round(gross * (1 - Math.max(0, off - 0.25) * 0.6) - 5);
 }
 
+/**
+ * An onside kick by hand: the bar has to stop inside a narrow band (hard enough to hop, soft enough to stay close)
+ * with the needle near the middle. Pure arithmetic like the rest; it is meant to be hard.
+ */
+export const ONSIDE = { lo: 0.49, hi: 0.61, aim: 0.14 } as const;
+export const onsideGood = (k: KickInput) => k.power >= ONSIDE.lo && k.power <= ONSIDE.hi && Math.abs(k.aim) <= ONSIDE.aim;
+
 /** The computer's kick (also what you get if the clock runs out on the meter): a decent, not perfect, strike. */
 export function autoKick(roll: number, roll2: number): KickInput {
   return { power: 0.72 + roll * 0.28, aim: (roll2 - 0.5) * 0.7 };

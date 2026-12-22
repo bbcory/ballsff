@@ -1,11 +1,9 @@
 /**
- * Rebuild — the front door. It started as a franchise sim only; now there are
- * three things to do, so this screen is where you set yourself up once (your
- * team, who you play on defense, your controls) and then pick how to play:
- * online head to head, the practice field, or a franchise save. Online and
- * practice need no save.
+ * Rebuild — Jump In for football: set yourself up once (your team, who you play
+ * on defense, your controls), then play online head to head, a full game
+ * against the computer, or the practice field. None of them needs a save.
  */
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -14,7 +12,6 @@ import { toast } from "sonner";
 
 import { askConfirm } from "@/components/confirm-host";
 import { openRebuildLaunch } from "@/components/launch/rebuild-launch";
-import { BetaTesters } from "@/components/rebuild/beta-testers";
 import { JumpInExhibition } from "@/components/rebuild/gameday/exhibition";
 import { HowToPlay } from "@/components/rebuild/gameday/how-to-play";
 import { JumpInPractice } from "@/components/rebuild/gameday/practice";
@@ -38,11 +35,11 @@ const TAP_WORD = { off: "pull to throw only", screens: "tap to throw on screens"
 
 type After = "quick" | "invite" | "practice" | "game" | null;
 
-export function StartScreen({ pack, children, open }: { pack: RebuildPack | null; children: ReactNode; /** Go straight into a full game (the Games front page's "Play a game" button). */ open?: "game" | undefined }) {
+export function StartScreen({ pack, open }: { pack: RebuildPack | null; /** Go straight into a full game (the Games front page's "Play a game" button). */ open?: "game" | undefined }) {
   const navigate = useNavigate();
-  const { user, isSiteAdmin } = useAuth();
+  const { user } = useAuth();
   const [prefs, setPrefs] = useJumpPrefs();
-  const [sheet, setSheet] = useState<"team" | "controls" | "testers" | null>(null);
+  const [sheet, setSheet] = useState<"team" | "controls" | null>(null);
   /** What you were trying to do when we had to ask for a team first. */
   const [after, setAfter] = useState<After>(null);
   const [practice, setPractice] = useState(false);
@@ -222,26 +219,6 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </button>
 
-      {isSiteAdmin && <LaunchCard />}
-
-      {/* Who else can get in: the site admin's call, one person at a time. */}
-      {isSiteAdmin && (
-        <button type="button" onClick={() => setSheet("testers")} className="mt-3 flex w-full items-center gap-3 border border-dashed border-border p-3 text-left active:bg-surface">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-surface-2">
-            <Users className="h-5 w-5" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">Beta testers</span>
-            <span className="block text-xs text-muted-foreground">Give people access to Rebuild, or take it away. Only you see this.</span>
-          </span>
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-        </button>
-      )}
-
-      {/* Franchise */}
-      <div className={`mb-1.5 mt-4 ${label}`}>Franchise · run a team year after year</div>
-      {children}
-
       {showGuide && !sheet && <HowToPlay onClose={closeGuide} onPractice={() => (closeGuide(), run("practice"))} />}
       {sheet && (
         <div className="fixed inset-0 z-50 flex items-end bg-background/70" onClick={() => setSheet(null)}>
@@ -264,8 +241,6 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
                   }}
                 />
               </>
-            ) : sheet === "testers" ? (
-              <BetaTesters onClose={() => setSheet(null)} />
             ) : sheet === "controls" ? (
               <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSheet(null)} />
             ) : (
@@ -279,7 +254,7 @@ export function StartScreen({ pack, children, open }: { pack: RebuildPack | null
 }
 
 /** Site admin only: the one switch that opens Rebuild to everyone, with a look at the launch pop-up first. */
-function LaunchCard() {
+export function LaunchCard() {
   const qc = useQueryClient();
   const live = useQuery(rebuildPublicQuery).data ?? false;
   const save = useServerFn(setRebuildPublic);
