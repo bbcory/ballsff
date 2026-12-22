@@ -488,8 +488,13 @@ export class HoopSim {
   shootDown(side: 0 | 1) {
     this.rec(side, IN.shootDown);
   }
-  shootUp(side: 0 | 1) {
-    this.rec(side, IN.shootUp);
+  /**
+   * Let go. `at` is for a phone that isn't running the game: the step of the shot it saw when the thumb came up,
+   * so a slow connection can't turn a perfect release into a late one (see net.ts; the game only believes it
+   * within a third of a second).
+   */
+  shootUp(side: 0 | 1, at = 0) {
+    this.rec(side, IN.shootUp, at);
   }
   /** PASS: to a teammate by his number on the floor, or (−1) wherever the stick points. */
   pass(side: 0 | 1, to = -1) {
@@ -556,7 +561,7 @@ export class HoopSim {
     if (this.phase === "ft" && code !== IN.shootDown && code !== IN.shootUp) return;
     if (code === IN.shootDown) this.gather(e, false);
     else if (code === IN.shootUp) {
-      if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.release(e);
+      if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.release(e, a);
     } else if (code === IN.pass) this.throwBall(e, a);
     else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side]);
     else if (code === IN.play && PLAYS[a]) this.setPlay(PLAYS[a]!);
@@ -868,9 +873,11 @@ export class HoopSim {
   }
 
   /** The ball leaves his hand. Everything about the shot is decided here. */
-  private release(e: Ent) {
+  private release(e: Ent, at = 0) {
     const s = e.shot!;
     s.rel = s.t;
+    // The step the release is judged on: now, or the step a far phone saw (never the future, never long ago).
+    const seen = at > 0 ? clamp(at, s.t - 20, s.t) : s.t;
     e.since = 0;
     // The read was taken at the gather; a defender who closed out since then still counts.
     const isFt = s.kind === "ft";
@@ -882,7 +889,7 @@ export class HoopSim {
     const closed = open < s.open ? worth(open) - worth(s.open) : 0;
     const read = closed < 0 ? { ...s.read, base: clamp(s.read.base + closed, 0.01, 0.985) } : s.read;
     const press = clamp(-open, 0, 1);
-    const tm = s.auto ? { grade: "ok" as Grade, delta: 0, err: 0 } : judge(s.t - s.ideal, shotRating(e.pl.a, read.spot), read, press, this.easeFor(e.side));
+    const tm = s.auto ? { grade: "ok" as Grade, delta: 0, err: 0 } : judge(seen - s.ideal, shotRating(e.pl.a, read.spot), read, press, this.easeFor(e.side));
     // A pass that finds a shooter is worth a touch more, as it is in the simulated game.
     const fed = !isFt && e.caught < 150 ? 0.012 : 0;
     const chance = clamp(read.base + tm.delta + fed, 0.005, 0.995);
