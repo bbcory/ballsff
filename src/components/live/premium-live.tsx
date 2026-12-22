@@ -305,7 +305,10 @@ export function PremiumGameRow({
   const tie = game.home.score === game.away.score;
   const homeWin = game.home.score > game.away.score;
   const ufc = game.sport === "ufc";
-  const sub = game.hidden
+  // A called-off game comes through as "post" with 0-0 (Dec 21, 2026: "Final · Canceled" over a 0-0 line).
+  const offWord = done ? ((game.statusDetail ?? "").match(/cancel+ed|postponed|suspended|forfeit|delayed/i)?.[0] ?? "") : "";
+  const off = Boolean(offWord);
+  const sub = off ? "" : game.hidden
     ? "Tap the eye to show"
     : live
     ? [game.possession ? `${game.possession} ball` : "", game.situation].filter(Boolean).join(" · ")
@@ -316,13 +319,13 @@ export function PremiumGameRow({
     <div className="flex min-h-8 items-center gap-2.5">
       <TeamTile team={t} size={26} />
       {t.rank != null ? <span className="-mr-1.5 text-[10px] font-semibold text-muted-foreground">{t.rank}</span> : null}
-      <span className={cn("truncate text-[15px] font-bold uppercase", !pre && !winning && "text-muted-foreground")}>{t.code || t.name}</span>
+      <span className={cn("truncate text-[15px] font-bold uppercase", !pre && !winning && !off && (done ? "text-muted-foreground/70" : "text-muted-foreground"))}>{t.code || t.name}</span>
       {favoriteCodes.includes(t.code) ? <Star className="h-3 w-3 shrink-0 fill-primary text-primary" /> : null}
       {game.sport === "soccer" ? <RedCardMarks events={game.events} side={t === game.home ? "home" : "away"} /> : null}
       {live && game.possession && game.possession === t.code ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" /> : null}
       <span className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">{t.record}</span>
-      {!pre ? (
-        <span className={cn("w-10 shrink-0 text-right font-display text-[26px] leading-none tabular-nums", winning ? "text-foreground" : "text-muted-foreground")}>
+      {!pre && !off ? (
+        <span className={cn("w-10 shrink-0 text-right font-display text-[26px] leading-none tabular-nums", winning ? "text-foreground" : done ? "text-muted-foreground/70" : "text-muted-foreground")}>
           {ufc ? (winning ? "W" : "") : <RollingNumber value={t.score} />}
         </span>
       ) : null}
@@ -342,8 +345,8 @@ export function PremiumGameRow({
         {game.sport === "soccer" && !pre ? <SoccerScorers events={game.events} awayCode={game.away.code} homeCode={game.home.code} className="pt-1 text-[10px]" /> : null}
       </div>
       <div className="flex w-[92px] shrink-0 flex-col justify-center border-l border-border/60 pl-3">
-        <span className={cn("text-[12px] font-bold leading-tight", live ? "text-destructive" : done ? "text-foreground" : "text-foreground")}>
-          {done ? "Final" : gameStatusText(game)}
+        <span className={cn("text-[12px] font-bold leading-tight", live ? "text-destructive" : off ? "text-muted-foreground" : "text-foreground")}>
+          {off ? offWord.charAt(0).toUpperCase() + offWord.slice(1).toLowerCase() : done ? "Final" : gameStatusText(game)}
         </span>
         {sub ? <span className="mt-0.5 line-clamp-2 text-[11px] leading-tight text-muted-foreground">{sub}</span> : null}
         {game.isRedZone && live ? <span className="mt-1 w-fit rounded bg-destructive/15 px-1 text-[9px] font-bold uppercase text-destructive">Red zone</span> : null}
