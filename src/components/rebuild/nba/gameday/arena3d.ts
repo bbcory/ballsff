@@ -301,7 +301,6 @@ export class Arena {
         const l = new THREE.Mesh(pane, lamp);
         l.rotation.x = Math.PI / 2;
         l.position.set(x, 43.4, z);
-        l.layers.enable(1);
         add(l);
       }
     }
@@ -333,7 +332,7 @@ export class Arena {
       hg.addColorStop(1, "rgba(255,244,222,0)");
       h2.fillStyle = hg;
       h2.fillRect(0, 0, 4, 64);
-      const hazeMat = keep(new THREE.MeshBasicMaterial({ map: keep(new THREE.CanvasTexture(hz)), transparent: true, opacity: 0.085, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      const hazeMat = keep(new THREE.MeshBasicMaterial({ map: keep(new THREE.CanvasTexture(hz)), transparent: true, opacity: 0.04, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
       const cone = keep(new THREE.ConeGeometry(15, 43, 20, 1, true));
       for (const [x, z] of [[-18, 11.6], [18, 11.6], [-18, 82.4], [18, 82.4], [-6, 46.8], [6, 46.8]] as const) {
         const m = new THREE.Mesh(cone, hazeMat);

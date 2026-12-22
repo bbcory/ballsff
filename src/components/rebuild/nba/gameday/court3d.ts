@@ -86,7 +86,14 @@ function paintFloor(kit: CourtKit): HTMLCanvasElement {
         c.fillStyle = `rgb(${Math.round(tone[0] * k)},${Math.round(tone[1] * k)},${Math.round(tone[2] * k)})`;
         const a = Math.max(y, y0);
         const b = Math.min(y + len, y1);
-        if (b > a) c.fillRect(px(x), py(a), Math.ceil(Math.min(bw, x1 - x) * PX), Math.ceil((b - a) * PX));
+        if (b > a) {
+          c.fillRect(px(x), py(a), Math.ceil(Math.min(bw, x1 - x) * PX), Math.ceil((b - a) * PX));
+          // Grain: a streak or two down the board.
+          if (rnd() < 0.6) {
+            c.fillStyle = rnd() < 0.5 ? "rgba(120,70,24,0.13)" : "rgba(255,232,190,0.11)";
+            c.fillRect(px(x) + rnd() * 3, py(a), 1, Math.ceil((b - a) * PX));
+          }
+        }
         y += len;
       }
     }
@@ -100,7 +107,22 @@ function paintFloor(kit: CourtKit): HTMLCanvasElement {
     }
     c.stroke();
   };
-  boards(-0.01, 0, CT.w, FY1, [214, 164, 104]);
+  boards(-0.01, 0, CT.w, FY1, [216, 163, 100]);
+  // Outside the arc the wood is stained a shade deeper.
+  {
+    const a0 = Math.atan2(CORNER_Y - CT.rimY, CT.corner);
+    c.save();
+    c.beginPath();
+    c.rect(px(0), py(0), CT.w * PX, FY1 * PX);
+    c.moveTo(px(CT.rimX + CT.corner), py(0));
+    c.lineTo(px(CT.rimX + CT.corner), py(CORNER_Y));
+    c.arc(px(CT.rimX), py(CT.rimY), CT.arc * PX, a0, Math.PI - a0);
+    c.lineTo(px(CT.rimX - CT.corner), py(0));
+    c.closePath();
+    c.fillStyle = "rgba(122,62,14,0.17)";
+    c.fill("evenodd");
+    c.restore();
+  }
 
   // The lane, painted.
   const lane = `rgb(${Math.round(main.r * 255)},${Math.round(main.g * 255)},${Math.round(main.b * 255)})`;
@@ -166,6 +188,25 @@ function paintFloor(kit: CourtKit): HTMLCanvasElement {
       c.lineTo(px(CT.rimX + s * (CT.laneHalf + 0.7)), py(y));
       c.stroke();
     }
+  }
+
+  // A stripe round the floor in the second color, and the apron's marks.
+  c.strokeStyle = trimCss;
+  c.globalAlpha = 0.9;
+  c.lineWidth = 0.55 * PX;
+  c.strokeRect(px(-0.9), py(-0.9), (CT.w + 1.8) * PX, (CT.len + 1.8) * PX);
+  c.globalAlpha = 1;
+  for (const [x, rot] of [[-5.2, -Math.PI / 2], [CT.w + 5.2, Math.PI / 2]] as const) {
+    c.save();
+    c.translate(px(x), py(30));
+    c.rotate(rot);
+    c.fillStyle = trimCss;
+    c.globalAlpha = 0.85;
+    c.font = `900 ${Math.round(2.6 * PX)}px ui-sans-serif, system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(x < 0 ? "BB SPORTS" : kit.city.toUpperCase(), 0, 0, 30 * PX);
+    c.restore();
   }
 
   // Team name along the baseline run-off.
@@ -582,7 +623,8 @@ export class Court3D {
     // Floor.
     const floorGeo = keep(new THREE.PlaneGeometry(FX1 - FX0, FY1 - FY0));
     const floorMat = keep(new THREE.MeshStandardMaterial({ map: tex(paintFloor(kit)), roughness: 0.3, metalness: 0, envMapIntensity: 1.1 }));
-    floorMat.onBeforeCompile = (sh) => {
+    const glossy = (m: THREE.MeshStandardMaterial) => {
+      m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.refl);
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D tRefl;\nuniform vec2 uRes;\nuniform float uReflK;").replace(
         "#include <opaque_fragment>",
@@ -599,7 +641,10 @@ export class Court3D {
         }
         #include <opaque_fragment>`,
       );
+      };
+      m.customProgramCacheKey = () => "nb-floor";
     };
+    glossy(floorMat);
     // One painted half, laid down twice end to end.
     for (const far of [false, true]) {
       const floor = new THREE.Mesh(floorGeo, floorMat);
@@ -608,6 +653,48 @@ export class Court3D {
       floor.position.set(X((FX0 + FX1) / 2), 0, far ? CT.len - (FY0 + FY1) / 2 : (FY0 + FY1) / 2);
       floor.receiveShadow = true;
       this.scene.add(floor);
+    }
+
+    // The mark at center court.
+    {
+      const { mainCss, trimCss } = paints(kit);
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 512;
+      const c = cv.getContext("2d")!;
+      c.translate(256, 256);
+      c.fillStyle = mainCss;
+      c.beginPath();
+      c.arc(0, 0, 236, 0, TAU);
+      c.fill();
+      c.lineWidth = 16;
+      c.strokeStyle = trimCss;
+      c.stroke();
+      c.lineWidth = 5;
+      c.strokeStyle = "rgba(255,255,255,0.75)";
+      c.beginPath();
+      c.arc(0, 0, 205, 0, TAU);
+      c.stroke();
+      c.rotate(-Math.PI / 2);
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.font = "900 190px ui-sans-serif, system-ui, sans-serif";
+      c.lineJoin = "round";
+      c.lineWidth = 22;
+      c.strokeStyle = "rgba(0,0,0,0.35)";
+      c.strokeText(kit.ab, 0, 12, 330);
+      c.fillStyle = trimCss;
+      c.fillText(kit.ab, 0, 12, 330);
+      c.font = "800 34px ui-sans-serif, system-ui, sans-serif";
+      c.fillStyle = "rgba(255,255,255,0.85)";
+      c.fillText(kit.city.toUpperCase(), 0, -118, 300);
+      c.fillText(kit.name.toUpperCase(), 0, 138, 300);
+      const m = keep(new THREE.MeshStandardMaterial({ map: tex(cv), transparent: true, roughness: 0.32, envMapIntensity: 1.1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      glossy(m);
+      const logo = new THREE.Mesh(keep(new THREE.PlaneGeometry(13.2, 13.2)), m);
+      logo.rotation.x = -Math.PI / 2;
+      logo.position.set(0, 0.012, CT.half);
+      logo.receiveShadow = true;
+      this.scene.add(logo);
     }
 
     if (!this.arena) this.gym(kit, keep, tex);
