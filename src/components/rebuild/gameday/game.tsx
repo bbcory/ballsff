@@ -10,6 +10,7 @@
  * play list are exactly what a simulated game writes — and a game can't be
  * replayed. Leaving hands the rest to your coordinators.
  */
+import { FourthBackdrop } from "./fourth-backdrop";
 import { GameScreen, isSideways } from "./sideways";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "@/components/confirm-host";
@@ -266,10 +267,11 @@ export function JumpInGame({
             }}
           />
         )}
-        {header}
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+        {w?.kind === "fourth" && !kicking && <FourthBackdrop kit={kit} yl={w.yl} />}
+        <div className="relative z-10">{header}</div>
+        <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
           {w?.kind === "fourth" ? (
-            <>
+            <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border border-white/15 bg-background/80 p-4 backdrop-blur-md">
               <div className="font-display text-3xl">4th & {w.togo}</div>
               <div className="text-sm text-muted-foreground">Ball on {spot(w.yl)}. Your call.</div>
               <div className="mt-2 grid w-full max-w-sm gap-2">
@@ -283,7 +285,7 @@ export function JumpInGame({
                   Punt
                 </button>
               </div>
-            </>
+            </div>
           ) : (
             <div className="text-sm text-muted-foreground">Getting the next snap ready…</div>
           )}

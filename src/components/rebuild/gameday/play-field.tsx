@@ -24,6 +24,7 @@ import { FIELD_W } from "@/lib/rebuild/play/design";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
 import { camPref, type TapThrow } from "./prefs";
 import type { drawOverlay3d } from "./overlay3d";
+import { Tape } from "./replay";
 import { isSideways, localDelta, localXY } from "./sideways";
 import type { CamWant, Stage } from "./stage3d";
 
@@ -51,6 +52,7 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
   if (e === "snap") (sfx.snap(), crowdBed(true), b("light"));
   else if (e.startsWith("throw:")) (sfx.throw(e !== "throw:bullet"), b("light"));
   else if (e === "catch") (sfx.catch(), b("medium"));
+  else if (e === "snag") (sfx.star(), b("success"));
   else if (e === "juke" || e === "spin" || e === "dive" || e === "lunge" || e === "swat" || e === "shed") (sfx.juke(), b("light"));
   else if (e === "switch") sfx.tick();
   else if (e === "perfect") (sfx.star(), b("success"));
@@ -245,6 +247,12 @@ export function PlayField({
   }, []);
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const camSim = useRef<PlaySim | null>(null);
+  /** The tape of this down, and where a replay of it has got to (null = not replaying). */
+  const tape = useRef<Tape | null>(null);
+  const replayAt = useRef<number | null>(null);
+  const [canReplay, setCanReplay] = useState(false);
+  const canReplayRef = useRef(false);
+  const [replaying, setReplaying] = useState(false);
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
   const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked });
   cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked };
@@ -274,6 +282,10 @@ export function PlayField({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, sim, side]);
   const [isBullet, setIsBullet] = useState(false);
+  /** Offense, ball in the air: the CATCH button is up. */
+  const [airNow, setAirNow] = useState(false);
+  const airRef = useRef(false);
+  const catchRing = useRef<HTMLSpanElement | null>(null);
   const [stick, setStick] = useState<[number, number]>([0, 0]);
 
   const phaseNow = useRef<FieldPhase>("pre");
@@ -295,6 +307,11 @@ export function PlayField({
     setBullet(false);
     setStick([0, 0]);
     bits.current = new Fx();
+    tape.current = sim ? new Tape(sim) : null;
+    canReplayRef.current = false;
+    replayAt.current = null;
+    setCanReplay(false);
+    setReplaying(false);
     setPhase("pre");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sim]);
@@ -437,8 +454,21 @@ export function PlayField({
         react(e, s, onD, cb.current.buzz);
       }
       stage.current?.events(s, frameEvents);
+      // The ball is up: show CATCH, with a ring that closes as it comes down (press as the ring meets the button).
+      const up = !onD && s.phase === "air" && !!s.ball.air;
+      if (up !== airRef.current) setAirNow((airRef.current = up));
+      if (up && s.ball.air && catchRing.current) {
+        const left = Math.max(0, s.ball.air.dur - s.ball.air.t);
+        catchRing.current.style.transform = `scale(${1 + Math.min(1.6, left * 1.3)})`;
+        catchRing.current.style.opacity = left <= 0.38 ? "1" : "0.45";
+      }
       bits.current.step(dt, s);
       cb.current.onFrame?.(s, frameEvents);
+      const tp = tape.current;
+      if (tp && tp.sim === s && replayAt.current === null) {
+        tp.record(dt, frameEvents);
+        if (s.result && tp.big && !canReplayRef.current) setCanReplay((canReplayRef.current = true));
+      }
       if (onD) {
         const act = s.phase === "ret" ? "ret" : s.defAction === "hit" && s.phase !== "run" ? "cover" : s.defAction;
         if (act !== dActRef.current) setDAct((dActRef.current = act));
@@ -490,7 +520,24 @@ export function PlayField({
         flip: onD,
         aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: bullet.current ? ("bullet" as const) : ("lob" as const), settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] as [number, number, number, number] } : undefined,
       };
-      if (o3 && over.current) {
+      if (o3 && over.current && tp && replayAt.current !== null) {
+        // Instant replay: the tape at half speed from a low side angle that swings as the play develops.
+        const at0 = replayAt.current;
+        const at1 = at0 + dt * 60 * 0.5;
+        replayAt.current = at1;
+        const shown = tp.view(at1);
+        for (let i = Math.floor(at0) + 1; i <= Math.floor(at1) && i < tp.frames.length; i++) o3.events(shown, tp.frames[i]?.events ?? []);
+        const k = at1 / tp.frames.length;
+        o3.aim({ fx: shown.ball.x, fy: shown.ball.y, back: 11, height: 4.2, ahead: 0, flip: onD, lift: 0, speed: 5, orbit: 1.15 - k * 0.9 }, dt, camSim.current !== shown);
+        camSim.current = shown;
+        const ov = { clock: fx.current.clock, shake: 0, toGo, side: "d" as const };
+        o3.frame(shown, kit, ov, dt);
+        over.current(c, o3, v.w, v.h, shown, kit, ov);
+        if (at1 >= tp.frames.length + 20) {
+          replayAt.current = null;
+          setReplaying(false);
+        }
+      } else if (o3 && over.current) {
         // 3D: the camera sits behind your team and follows the play; words and thin lines go on the canvas above.
         const want = camFor(s, onD, cover, v.h, v.w > v.h);
         o3.aim(want, dt, camSim.current !== s);
@@ -542,6 +589,11 @@ export function PlayField({
       // On defense: before the snap a tap picks the defender you'll control; during the play a drag is his stick.
       // Before the snap: a tap on a defender takes him, a drag walks your man to where you want him.
       if (!s.result) touch.current = { kind: "steer", id: e.pointerId, at: performance.now(), x: px, y: py };
+      return;
+    }
+    if (s.phase === "air") {
+      // The ball's in the air: any touch on the field is the catch button.
+      s.grab();
       return;
     }
     if (s.phase === "pre") {
@@ -738,6 +790,25 @@ export function PlayField({
           </span>
         </div>
       )}
+      {canReplay && phase === "done" && !locked && (
+        <button
+          type="button"
+          onClick={() => {
+            if (replayAt.current !== null) {
+              replayAt.current = null;
+              setReplaying(false);
+            } else {
+              replayAt.current = 0;
+              setReplaying(true);
+            }
+          }}
+          className="pointer-events-auto absolute left-3 top-[120px] z-20 rounded-full border border-white/20 bg-background/80 px-3 py-1.5 text-xs font-bold backdrop-blur-md"
+          style={{ marginLeft: "var(--side-l, 0px)" }}
+        >
+          {replaying ? "■ Stop replay" : "▶ Replay"}
+        </button>
+      )}
+      {replaying && <div className="pointer-events-none absolute right-3 top-[120px] z-20 rounded bg-destructive px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-destructive-foreground">Replay</div>}
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
         {side === "d" && phase === "live" ? (
@@ -769,6 +840,15 @@ export function PlayField({
                 </button>
               </div>
             </div>
+          </div>
+        ) : phase === "live" && airNow ? (
+          <div className="flex items-end justify-between">
+            {pad}
+            <button type="button" onPointerDown={() => simRef.current?.grab()} className={`${round} relative h-[92px] w-[92px] flex-col bg-primary text-primary-foreground`}>
+              <span ref={catchRing} className="pointer-events-none absolute inset-0 rounded-full border-[3px] border-white" />
+              <span className="text-xl">CATCH</span>
+              <span className="mt-1 font-sans text-[8px] font-bold uppercase tracking-wider opacity-80">as the ring closes</span>
+            </button>
           </div>
         ) : phase === "live" ? (
           <div className="flex items-end justify-between">

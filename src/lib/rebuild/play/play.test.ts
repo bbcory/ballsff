@@ -810,5 +810,46 @@ describe("Jump In: the spin move and timed jukes (Dec 22, 2026)", () => {
     expect(timedJuke).toBeGreaterThan(none + 1);
     expect(mash).toBeLessThan(timedSpin);
     expect(mash).toBeLessThan(none + 0.3);
-  });
+  }, 60_000);
+});
+
+describe("Jump In: the catch button (Dec 22, 2026)", () => {
+  const save = newSave(pack, 6, 0, 3);
+  const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
+  /** Every pass play with the bot throwing and a thumb that presses CATCH `before` seconds ahead of the ball landing (null = never). */
+  const throws = (before: number | null) => {
+    let cmp = 0;
+    let att = 0;
+    let int = 0;
+    let n = 0;
+    for (const t of [6, 12, 25, 0, 17, 3])
+      for (const play of PASS_PLAYS)
+        for (const look of DEF_LOOKS) {
+          const sim = new PlaySim({ off: L(t), def: L((t + 11) % 32), play, look, los: 30, rng: makeRng(1300 + n++) });
+          sim.snap();
+          let thrown = false;
+          for (let i = 0; i < 60 * 14 && !sim.result; i++) {
+            botStep(sim);
+            const air = sim.ball.air;
+            if (air) thrown = true;
+            if (air && before !== null && air.dur - air.t <= before) sim.grab();
+            if (thrown && !air && sim.phase === "run") break;
+            sim.step();
+          }
+          if (!thrown) continue;
+          att++;
+          if (sim.result?.kind === "int") int++;
+          else if (sim.result?.kind !== "inc") cmp++;
+        }
+    return { cmp: cmp / att, int: int / att };
+  };
+
+  it("a timed press helps, an early press is the same as none", () => {
+    const none = throws(null);
+    const timed = throws(0.25);
+    const early = throws(5);
+    expect(timed.cmp).toBeGreaterThan(none.cmp + 0.02);
+    expect(timed.int).toBeLessThanOrEqual(none.int);
+    expect(Math.abs(early.cmp - none.cmp)).toBeLessThan(0.02);
+  }, 60_000);
 });

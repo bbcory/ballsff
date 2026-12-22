@@ -477,6 +477,11 @@ class Rig {
       roll = Math.sin(mvAng) * 0.12 * amp;
     }
 
+    if (pre && !down) {
+      // Alive before the snap: everybody breathes, and the quarterback looks the defense over.
+      lift = Math.sin(clock * 1.9 + this.stride) * 0.012;
+      if (e.role === "QB" && e.side === "o") this.head.rotation.y = Math.sin(clock * 0.9) * 0.55;
+    } else if (this.head.rotation.y !== 0) this.head.rotation.y *= 0.8;
     if (down) {
       // Tackled: he goes over and stays there.
     } else if (beaten) {

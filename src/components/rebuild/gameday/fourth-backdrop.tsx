@@ -1,0 +1,46 @@
+/**
+ * Jump In — the 3D field behind the fourth-down choice: the punt team standing at the spot while the camera
+ * drifts round them. Scenery only (no down is being played); it uses the same stand-ins as the kick itself.
+ */
+import { useEffect, useRef } from "react";
+
+import type { Kit } from "./draw";
+import { kickUnit } from "./kick-meter";
+import type { Stage } from "./stage3d";
+
+export function FourthBackdrop({ kit, yl }: { kit: Kit; yl: number }) {
+  const gl = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const cv = gl.current;
+    if (!cv) return;
+    let dead = false;
+    let st: Stage | null = null;
+    let raf = 0;
+    const { sim } = kickUnit("punt", yl);
+    void import("./stage3d").then((m) => {
+      if (dead || !m.canStage()) return;
+      st = new m.Stage(cv);
+      let prev = performance.now();
+      let clock = 0;
+      const loop = (now: number) => {
+        raf = requestAnimationFrame(loop);
+        if (!st) return;
+        const dt = Math.min(0.1, (now - prev) / 1000);
+        prev = now;
+        clock += dt;
+        const pr = Math.min(2, devicePixelRatio || 1);
+        if (cv.width !== Math.round(cv.clientWidth * pr)) st.resize(cv.clientWidth, cv.clientHeight, pr);
+        st.aim({ fx: 20, fy: -6, back: 17, height: 6.5, ahead: 6, flip: false, lift: 0, speed: 2, orbit: Math.sin(clock * 0.22) * 0.7 }, dt, clock < 0.05);
+        st.frame(sim, kit, { clock, shake: 0, toGo: 0, side: "o" }, dt);
+      };
+      raf = requestAnimationFrame(loop);
+    });
+    return () => {
+      dead = true;
+      cancelAnimationFrame(raf);
+      st?.dispose();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [yl]);
+  return <canvas ref={gl} className="absolute inset-0 block h-full w-full" />;
+}
