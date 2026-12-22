@@ -165,7 +165,7 @@ describe("five on five, the computer playing both ends", () => {
     expect(r.n).toBe(500);
     expect(r.ppt).toBeGreaterThan(0.65);
     expect(r.ppt).toBeLessThan(1.25);
-    expect(r.fg).toBeGreaterThan(0.38);
+    expect(r.fg).toBeGreaterThan(0.33);
     expect(r.fg).toBeLessThan(0.58);
     expect(r.three).toBeGreaterThan(0.12);
     expect(r.three).toBeLessThan(0.65);
@@ -193,11 +193,11 @@ describe("five on five, the computer playing both ends", () => {
   }, 120_000);
 
   it("a thumb with good timing beats the computer's untimed shot, and a wild one is worse", () => {
-    const auto = trips(team(75), team(75, {}, "b"), 400).ppt;
-    const sharp = trips(team(75), team(75, {}, "b"), 400, 21, 2).ppt;
-    const wild = trips(team(75), team(75, {}, "b"), 400, 21, 16).ppt;
-    expect(sharp).toBeGreaterThan(auto + 0.05);
-    expect(wild).toBeLessThan(auto);
+    // Judged on shooting alone (free throws and second chances are the same for every thumb).
+    const fg = (thumb: number | null) => (trips(team(75), team(75, {}, "b"), 350, 21, thumb).fg + trips(team(75), team(75, {}, "b"), 350, 22, thumb).fg) / 2;
+    const auto = fg(null);
+    expect(fg(2)).toBeGreaterThan(auto + 0.03);
+    expect(fg(16)).toBeLessThan(auto - 0.02);
   }, 120_000);
 });
 
@@ -343,4 +343,68 @@ describe("defense you play", () => {
     expect(press.rim).toBeGreaterThan(man.rim + 0.05);
     expect(rd(25, 5.25)).toBe(0);
   }, 120_000);
+});
+
+// ── rebounds, fouls, free throws ────────────────────────────────────────────
+
+describe("misses, whistles and the line", () => {
+  const tally = (off: PPlayer[], def: PPlayer[], n = 400, seed = 51) => {
+    const sim = new HoopSim({ seed, off, def, mode: "half", human: [false, false] });
+    for (let k = 0; k < n * 60 * 60 && sim.results.length < n; k++) sim.step();
+    const sum = (f: (e: (typeof sim.ents)[number]) => number) => sim.ents.reduce((a, e) => a + f(e), 0);
+    const orb = sum((e) => e.st.orb);
+    const drb = sum((e) => e.st.drb);
+    return { n: sim.results.length, orb: orb / (orb + drb), fta: sum((e) => e.st.fta) / n, ft: sum((e) => e.st.ftm) / sum((e) => e.st.fta), pts: sim.pts[0], scored: sum((e) => e.st.pts), sim };
+  };
+
+  it("misses are rebounded, mostly by the defense, and every point is somebody's", () => {
+    const r = tally(team(75), team(75, {}, "b"));
+    expect(r.n).toBe(400);
+    expect(r.orb).toBeGreaterThan(0.15);
+    expect(r.orb).toBeLessThan(0.42);
+    expect(r.fta).toBeGreaterThan(0.08);
+    expect(r.fta).toBeLessThan(0.45);
+    expect(r.scored).toBe(r.pts);
+  }, 60_000);
+
+  it("rebounding ratings decide the glass", () => {
+    const crashers = tally(team(75, { orb: 95 }), team(75, { drb: 55 }, "b")).orb;
+    const soft = tally(team(75, { orb: 55 }), team(75, { drb: 95 }, "b")).orb;
+    expect(crashers).toBeGreaterThan(soft + 0.12);
+  }, 60_000);
+
+  it("free throws follow the free-throw rating", () => {
+    const good = tally(team(75, { ft: 92 }), team(75, {}, "b"), 500).ft;
+    const bad = tally(team(75, { ft: 50 }), team(75, {}, "b"), 500).ft;
+    expect(good).toBeGreaterThan(0.82);
+    expect(bad).toBeLessThan(0.68);
+  }, 60_000);
+
+  it("a person shoots his own free throws with the same timed release", () => {
+    // Play until the person's side is at the line, then shoot both with a perfect thumb.
+    for (let seed = 1; seed <= 40; seed++) {
+      const sim = new HoopSim({ seed, off: team(80), def: team(75, {}, "b"), mode: "half" });
+      // Drive at the rim and shoot every trip until a foul is called.
+      for (let k = 0; k < 60 * 240 && sim.phase !== "ft"; k++) {
+        const h = sim.ents[sim.ctrl[0]]!;
+        sim.stick(0, (25 - h.x) / 20, -1);
+        if (rd(h.x, h.y) < 4.5 && !h.shot) sim.shootDown(0);
+        if (h.shot && h.shot.rel < 0 && h.shot.t >= h.shot.ideal) sim.shootUp(0);
+        sim.step();
+      }
+      if (sim.phase !== "ft") continue;
+      const sh = sim.ents[sim.ft!.e]!;
+      const before = sh.st.fta;
+      for (let k = 0; k < 600 && sim.phase === "ft"; k++) {
+        if (!sh.shot && sim.ft && sim.ft.wait === 0 && sim.ball.state === "held") sim.shootDown(0);
+        if (sh.shot && sh.shot.rel < 0 && sh.shot.t >= sh.shot.ideal) sim.shootUp(0);
+        sim.step();
+      }
+      expect(sh.st.fta).toBeGreaterThan(before);
+      const rel = sim.events.filter((e) => e.k === "release" && e.kind === "ft").pop();
+      expect(rel && rel.k === "release" && rel.grade).toBe("perfect");
+      return;
+    }
+    throw new Error("never got to the line");
+  }, 60_000);
 });

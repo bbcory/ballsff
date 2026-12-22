@@ -13,13 +13,13 @@ import { TUNE } from "../engine";
 import type { NAttrs } from "../types";
 import { clamp, CT, isThree, lerp, rimDist, smooth, spotOf, type Spot } from "./court";
 
-export type ShotKind = "jumper" | "layup" | "dunk";
+export type ShotKind = "jumper" | "layup" | "dunk" | "ft";
 export type Grade = "perfect" | "good" | "ok" | "early" | "late";
 
 /** Steps from pressing SHOOT to the top of the jump (the perfect release), by kind of shot. */
-export const IDEAL: Record<ShotKind, number> = { jumper: 34, layup: 24, dunk: 22 };
+export const IDEAL: Record<ShotKind, number> = { jumper: 34, layup: 24, dunk: 22, ft: 34 };
 /** Steps of gather before the feet leave the floor. */
-export const LIFT: Record<ShotKind, number> = { jumper: 10, layup: 8, dunk: 8 };
+export const LIFT: Record<ShotKind, number> = { jumper: 10, layup: 8, dunk: 8, ft: 34 };
 /** Held this long past the top, the ball goes anyway. */
 export const HOLD_MAX = 16;
 
@@ -90,7 +90,7 @@ export function readShot(a: NAttrs, ht: number, x: number, y: number, open: numb
   const kind: ShotKind = dist <= 5.2 ? (toward > 0.35 && dist <= 4.6 && a.ath >= 78 && ht + (a.ath - 78) * 0.35 >= 77 && open > -0.6 ? "dunk" : "layup") : "jumper";
   let base = ratingChance(a, x, y);
   // At the rim there is nearly always a body close by, so "ordinary" sits further in than it does for a jumper.
-  const o = spot === 0 ? clamp(open + 0.6, -1, 1) : open;
+  const o = spot === 0 ? clamp(open + 0.42, -1, 1) : open;
   if (spot === 0) base += o >= 0 ? o * SHOT.openRim : o * SHOT.tightRim;
   else base += open >= 0 ? open * SHOT.open : open * SHOT.tight;
   if (kind === "jumper") base -= clamp(speed / 14, 0, 1) * SHOT.move * (1 - clamp((a.hnd + a.mid - 150) / 60, 0, 0.6));
@@ -118,9 +118,16 @@ export function judge(err: number, rating: number, read: ShotRead, press = 0, ea
   const p = perfectHalf(rating, read.kind, press, ease);
   const g = p + SHOT.goodPad;
   const e = Math.abs(err);
-  if (e <= p) return { grade: "perfect", delta: SHOT.perfect[read.spot]!, err };
-  if (e <= g) return { grade: "good", delta: SHOT.good[read.spot]!, err };
+  // A free throw has less to gain: nobody is guarding it.
+  const k = read.kind === "ft" ? 0.5 : 1;
+  if (e <= p) return { grade: "perfect", delta: SHOT.perfect[read.spot]! * k, err };
+  if (e <= g) return { grade: "good", delta: SHOT.good[read.spot]! * k, err };
   return { grade: err < 0 ? "early" : "late", delta: -Math.min(SHOT.offMax, (e - g) * SHOT.off), err };
+}
+
+/** A free throw: the engine's own map from the rating, before the release is judged. */
+export function readFt(a: NAttrs): ShotRead {
+  return { spot: 1, three: false, dist: CT.ftY - CT.rimY, kind: "ft", base: clamp(0.462 + (a.ft - 35) * 0.00746 + TUNE.ftLift, 0.3, 0.97) };
 }
 
 /** Seconds the ball is in the air from this far out. */

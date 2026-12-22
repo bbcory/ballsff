@@ -93,6 +93,7 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
   const [word, setWord] = useState<{ id: number; text: string; good: boolean } | null>(null);
   const [score, setScore] = useState({ pts: 0, trips: 0 });
   const [who2, setWho2] = useState("");
+  const [loose, setLoose] = useState(false);
   const [no3d, setNo3d] = useState(false);
 
   useEffect(() => {
@@ -194,6 +195,13 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
         setWord({ id: ev.n, text: "BEAT HIM", good: true });
       } else if (ev.k === "reach" && !ev.ok && ev.e === s.ctrl[1] && s.human[1]) {
         setWord({ id: ev.n, text: "REACHED", good: false });
+      } else if (ev.k === "reb" && ev.off) {
+        setWord({ id: ev.n, text: `OFFENSIVE REBOUND · ${surname(s.ents[ev.e]!.pl.n)}`, good: !s.human[1] });
+      } else if (ev.k === "foul") {
+        haptic("warning");
+        setWord({ id: ev.n, text: `FOUL · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !s.human[1] });
+      } else if (ev.k === "ft") {
+        setWord({ id: ev.n, text: ev.made ? "GOOD" : "MISSED", good: ev.made !== s.human[1] });
       } else if (ev.k === "cover") setCover(ev.cover);
       else if (ev.k === "play") setPlay(ev.play);
       else if (ev.k === "trip") {
@@ -256,6 +264,8 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
         const r = s.peek(me);
         const man = s.ents[me.man];
         setRead(me.side === 1 ? (man ? `Guarding ${surname(man.pl.n)}` : "") : `${spotName(me.x, me.y)} · ${Math.round(r.base * 100)}%`);
+        if (s.phase === "ft" && me.side === 0) setRead(`Free throw · ${Math.round((0.474 + (me.pl.a.ft - 35) * 0.00746) * 100)}%`);
+        setLoose(s.loose());
         setClock(Math.max(0, Math.ceil(s.clock / HZ)));
         setWho2(surname(me.pl.n));
       }
@@ -520,7 +530,7 @@ export function NbaPractice({ onClose }: { onClose: () => void }) {
             className="h-[92px] w-[92px] rounded-full border-2 border-foreground/70 bg-background/55 text-sm font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
             style={{ touchAction: "none" }}
           >
-            {side ? "CONTEST" : "SHOOT"}
+            {loose ? "JUMP" : side ? "CONTEST" : "SHOOT"}
           </button>
         </div>
       </div>

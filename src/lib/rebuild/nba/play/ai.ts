@@ -158,7 +158,7 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
   const sn = Math.sin(bend * side2);
   // Attack in bursts (more for slashers, always when his man is beaten or the clock is low); otherwise hold and look.
   const beaten = !!d && (d.stun > 3 || rimDist(d.x, d.y) > rim + 0.3);
-  if (sim.n % 45 === 0) sim.drive = rng.next() < 0.2 + (h.pl.td.rim - 50) * 0.004 + (h.pl.a.ath - 70) * 0.003 ? sim.n + 90 : 0;
+  if (sim.n % 45 === 0) sim.drive = rng.next() < 0.14 + (h.pl.td.rim - 50) * 0.004 + (h.pl.a.ath - 70) * 0.003 ? sim.n + 90 : 0;
   const settle = sim.playT < 55 && sim.play !== "motion";
   const go = !settle && ((beaten && rim < 26) || left < 5 || sim.n < sim.drive || rim < 9);
   h.tx = go ? h.x + (ux * cs - uy * sn) * 8 : h.x;
@@ -331,6 +331,45 @@ export function defend(sim: HoopSim, side: 0 | 1) {
           d.react = -1;
         }
       }
+    }
+  }
+}
+
+/** A shot is up: the defense finds a body and boxes out, the offense's big men go to the glass, the guards get back. */
+export function crash(sim: HoopSim) {
+  const b = sim.ball;
+  const falling = sim.reb && b.state === "loose";
+  const off = sim.side(0);
+  // The two tallest go to the glass, and anyone who lives there.
+  const tall = [...off].sort((x, y) => y.pl.ht - x.pl.ht).slice(0, 2);
+  for (const e of sim.ents) {
+    if (e.act === "shoot") continue;
+    const mine = sim.human[e.side] && sim.ctrl[e.side] === e.i;
+    const auto = !mine || !sim.steering(e.side);
+    const near = Math.hypot(e.x - b.x, e.y - b.y);
+    if (e.side === 1) {
+      const m = sim.ents[e.man];
+      const mx = m ? m.x : CT.rimX;
+      const my = m ? m.y : 20;
+      const r = rimDist(mx, my) || 1;
+      // Between his man and the rim, no deeper than a step off it.
+      const k = clamp(1 - 4.5 / r, 0.15, 0.6);
+      e.tx = mx + (CT.rimX - mx) * k;
+      e.ty = my + (CT.rimY - my) * k;
+    } else if (tall.includes(e) || e.pl.a.orb >= 78) {
+      e.tx = CT.rimX + (e.x < CT.rimX ? -3.5 : 3.5);
+      e.ty = CT.rimY + 3.5;
+    } else {
+      e.tx = e.x;
+      e.ty = Math.max(e.y, 27);
+    }
+    if (falling && near < 11 && (e.side === 1 || tall.includes(e) || e.pl.a.orb >= 78 || near < 5)) {
+      // Go get it, and go up as it comes into reach (the better rebounders read it sooner).
+      e.tx = b.x;
+      e.ty = b.y;
+      const rate = e.side === 0 ? e.pl.a.orb : e.pl.a.drb;
+      const window = (e.pl.ht / 12) * 1.3 + 2.1 + (rate - 70) * 0.02;
+      if (auto && near < 2.9 && b.vz < 0 && b.z < window && e.jump === 0 && e.stun <= 0) e.jump = 28;
     }
   }
 }
