@@ -9,7 +9,7 @@
 import { makeRng, mixSeed } from "../games/rng";
 import type { RebuildSave } from "./season";
 
-export type NewsKind = "game" | "upset" | "big" | "streak" | "trade" | "sign" | "injury" | "coach" | "holdout" | "demand" | "award" | "record" | "retire" | "draft" | "owner" | "hof" | "champ" | "you";
+export type NewsKind = "game" | "upset" | "big" | "streak" | "trade" | "sign" | "injury" | "coach" | "holdout" | "demand" | "award" | "record" | "retire" | "draft" | "owner" | "hof" | "champ" | "you" | "dev";
 
 export interface NewsItem {
   s: number;
@@ -77,4 +77,5 @@ export const NEWS_LABEL: Record<NewsKind, string> = {
   hof: "Hall of Fame",
   champ: "Champion",
   you: "Your team",
+  dev: "Development",
 };

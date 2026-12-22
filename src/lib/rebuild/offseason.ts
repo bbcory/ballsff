@@ -9,6 +9,7 @@
  * The league year turns over when the re-sign window opens: contracts that
  * ended are up, the cap grows, unused room carries over, everyone ages a year.
  */
+import { turnPro } from "./traits";
 import { makeRng, mixSeed } from "../games/rng";
 import { capFor, capHit, oneYear, PS_PAY, minSalary, lastSeason } from "./contracts";
 import { autoDepth, cleanDepth } from "./depth";
@@ -337,6 +338,7 @@ export function advanceOffseason(save: RebuildSave, auto = false): Result {
       // Undrafted players nobody signed: the best stay available as free agents.
       for (const p of save.prospects) {
         if (p.ovr < 50) continue;
+        turnPro(p);
         delete p.pr;
         p.t = -1;
         p.st = "fa";

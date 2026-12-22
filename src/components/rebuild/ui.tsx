@@ -300,7 +300,7 @@ export type RowTone = "hurt" | "gold" | "team" | undefined;
  * A player on a list: position tab (its left edge carries a flag: red = hurt, gold = needs a
  * decision), face, name with one quiet line under it, and whatever the screen decides goes right.
  */
-export function PlayerRow({ p, team, sub, right, onClick, tone, dim, tag, size = 36 }: { p: Player; team?: Team | undefined; sub?: ReactNode; right?: ReactNode; onClick?: (() => void) | undefined; tone?: RowTone; dim?: boolean | undefined; tag?: ReactNode; size?: number }) {
+export function PlayerRow({ p, team, sub, note, right, onClick, tone, dim, tag, size = 36 }: { p: Player; team?: Team | undefined; sub?: ReactNode; /** A second line that wraps instead of cutting off (reasons, explanations). */ note?: ReactNode; right?: ReactNode; onClick?: (() => void) | undefined; tone?: RowTone; dim?: boolean | undefined; tag?: ReactNode; size?: number }) {
   const hurt = !!(p.inj && p.inj.w > 0);
   const body = (
     <>
@@ -314,6 +314,7 @@ export function PlayerRow({ p, team, sub, right, onClick, tone, dim, tag, size =
           {tag}
         </span>
         {sub != null && <span className="block truncate text-xs text-muted-foreground">{sub}</span>}
+        {note != null && note !== "" && <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">{note}</span>}
       </span>
       {right}
     </>

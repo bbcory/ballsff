@@ -10,7 +10,8 @@
  */
 import type { Rng } from "../games/rng";
 import type { Lineup } from "./depth";
-import type { Player, StatLine } from "./types";
+import { spotlightLift, spotlightMoment } from "./spotlight";
+import type { AttrKey, Player, StatLine } from "./types";
 
 // ---------------------------------------------------------------- shapes
 
@@ -262,6 +263,8 @@ export interface SimOptions {
    * coordinator decide, or `undefined` to pause the game until `answer()`.
    */
   ask?: (q: Question) => Answer | null | undefined;
+  /** Spotlight's rating lift (default SPOT_LIFT). Tests turn it up to see its direction clearly. */
+  spotLift?: number | undefined;
 }
 
 // ---------------------------------------------------------------- tuning
@@ -301,7 +304,13 @@ export const TUNE = {
 
 // ---------------------------------------------------------------- helpers
 
-const A = (p: Player | undefined, k: keyof Player["a"], fallback = 55) => (p?.a[k] ?? fallback) as number;
+/**
+ * Spotlight (spotlight.ts): the rating points certain players add on this snap, by player id.
+ * Set by Game.snap() for the length of one snap in a spotlight moment and cleared after it.
+ */
+let LIFT: Map<string, Partial<Record<AttrKey, number>>> | null = null;
+
+const A = (p: Player | undefined, k: keyof Player["a"], fallback = 55) => ((p?.a[k] ?? fallback) as number) + (LIFT && p ? (LIFT.get(p.id)?.[k] ?? 0) : 0);
 
 /**
  * A quarterback's passing ratings with the bottom squeezed: below TUNE.qbFloor
@@ -380,12 +389,35 @@ function units(l: Lineup, home: boolean, neutral: boolean, rng: Rng, c?: SideCtx
   return u;
 }
 
+/** A team's units in a spotlight moment: the base units plus what its Spotlight players add (same weights as units()). */
+function spotUnits(l: Lineup, base: Units, lift: Map<string, Partial<Record<AttrKey, number>>>): Units {
+  const g = (p: Player | undefined, k: AttrKey) => (p ? (lift.get(p.id)?.[k] ?? 0) : 0);
+  const mean = (xs: number[]) => (xs.length ? xs.reduce((t, x) => t + x, 0) / xs.length : 0);
+  const ol = [...l.OT, ...l.IOL];
+  const rush = [...l.EDGE.map((p) => Math.max(g(p, "prf"), g(p, "prp"))), ...l.IDL.map((p) => 0.6 * g(p, "prp") + 0.4 * g(p, "prf"))];
+  return {
+    ...base,
+    passBlock: base.passBlock + 0.72 * mean(ol.map((p) => g(p, "pbk"))),
+    runBlock: base.runBlock + 0.85 * 0.75 * mean(ol.map((p) => g(p, "rbk"))) + 0.15 * g(l.TE[0], "rbk"),
+    passRush: base.passRush + 0.32 * (rush[0] ?? 0) + 0.32 * (rush[1] ?? 0) + 0.18 * (rush[2] ?? 0) + 0.18 * (rush[3] ?? 0),
+    runStop: base.runStop + 0.4 * mean(l.IDL.map((p) => g(p, "rsh"))) + 0.3 * mean(l.EDGE.map((p) => g(p, "rsh"))) + 0.3 * mean(l.LB.map((p) => 0.5 * g(p, "tak") + 0.5 * g(p, "rsh"))),
+    coverage: base.coverage + 0.55 * mean(l.CB.map((p) => 0.5 * g(p, "man") + 0.5 * g(p, "zon"))) + 0.3 * mean(l.S.map((p) => g(p, "zon"))) + 0.15 * mean(l.LB.map((p) => g(p, "zon"))),
+    qbPocket: base.qbPocket + 0.5 * g(l.QB, "tup") + 0.3 * g(l.QB, "awr") + 0.2 * g(l.QB, "elu"),
+  };
+}
+
+const fieldOf = (l: Lineup): (Player | undefined)[] => [l.QB, ...l.RB, ...l.WR, ...l.TE, ...l.OT, ...l.IOL, ...l.EDGE, ...l.IDL, ...l.LB, ...l.CB, ...l.S];
+
 // ---------------------------------------------------------------- engine
 
 class Game {
   rng: Rng;
   L: [Lineup, Lineup];
   U: [Units, Units];
+  /** Spotlight: who adds what in a spotlight moment, each team's units in one, and whether this snap is one. */
+  lift = new Map<string, Partial<Record<AttrKey, number>>>();
+  US: [Units, Units];
+  hot = false;
   opts: SimOptions;
   score: [number, number] = [0, 0];
   q = 1;
@@ -428,6 +460,11 @@ class Game {
     this.L = [home, away];
     this.U = [units(home, true, !!opts.neutral, rng, opts.ctx?.[0]), units(away, false, !!opts.neutral, rng, opts.ctx?.[1])];
     this.opts = opts;
+    for (const p of [...fieldOf(home), ...fieldOf(away)]) {
+      const up = spotlightLift(p, opts.spotLift);
+      if (p && up) this.lift.set(p.id, up);
+    }
+    this.US = this.lift.size ? [spotUnits(home, this.U[0], this.lift), spotUnits(away, this.U[1], this.lift)] : this.U;
     const box = (): TeamBox => ({ pts: 0, q: [0, 0, 0, 0], fd: 0, yds: 0, py: 0, ry: 0, plays: 0, to: 0, pen: 0, peny: 0, top: 0, d3c: 0, d3a: 0, sacks: 0 });
     this.team = [box(), box()];
   }
@@ -693,10 +730,21 @@ class Game {
 
   // ------------------------------------------------ the snap
 
+  /** One snap. In a spotlight moment the players who have Spotlight play above their ratings for it. */
   snap() {
+    this.hot = this.lift.size > 0 && spotlightMoment({ q: this.q, margin: this.score[0] - this.score[1], playoff: this.opts.playoff });
+    LIFT = this.hot ? this.lift : null;
+    try {
+      this.snapPlay();
+    } finally {
+      LIFT = null;
+    }
+  }
+
+  snapPlay() {
     const L = this.L[this.off];
-    const U = this.U[this.off];
-    const D = this.U[this.d];
+    const U = (this.hot ? this.US : this.U)[this.off];
+    const D = (this.hot ? this.US : this.U)[this.d];
     // End-of-half field goal with time running out.
     if (this.clock <= 6 && (this.q === 2 || (this.late && this.deficit >= 0 && this.deficit <= 3)) && this.fgDistance() <= this.fgRange() + 3) {
       this.fieldGoal();

@@ -15,8 +15,9 @@ import { knownFlags, ovrRange, potRangeText, scoutProspect, SCOUT_ONE, toggleSta
 import { PersonPanel } from "./person-panel";
 import { encodeDeal } from "./deal";
 import { placeInDepth } from "@/lib/rebuild/depth";
-import { ATTR_LABEL, DEV_LABEL, OVR_WEIGHTS, POS_ATTRS, POS_LABEL, STARTERS, ovrTier, potGrade } from "@/lib/rebuild/positions";
-import { hashId } from "@/lib/rebuild/ratings";
+import { ATTR_LABEL, OVR_WEIGHTS, POS_ATTRS, POS_LABEL, STARTERS, ovrTier } from "@/lib/rebuild/positions";
+import { devBrief, type DevBrief } from "@/lib/rebuild/dev-view";
+import { potentialRead } from "@/lib/rebuild/traits";
 import { depthOf, type RebuildSave } from "@/lib/rebuild/season";
 import type { AttrKey, Player, StatLine } from "@/lib/rebuild/types";
 import { AGE_NOTE, agePhase, keyStat, leagueRooms, ordinal, replacementFor, schemeFit, slotOn, trendOf } from "@/lib/rebuild/insight";
@@ -24,18 +25,8 @@ import { phaseOf } from "@/lib/rebuild/phase";
 import { Face, readableOn } from "./kit";
 import { Cta, Plate, Section, Spark, StatStrip, teamVars } from "./ui";
 
-const GRADES = ["F", "D", "C", "C+", "B", "B+", "A", "A+"];
-
-/** What the user is shown for potential: exact for your team and veterans, a two-grade range for other teams' young players. */
-export function potentialShown(save: RebuildSave, p: Player): string {
-  const g = potGrade(p.pot);
-  if (p.t === save.team || p.age > 25 || save.settings.sandbox) return g;
-  const i = GRADES.indexOf(g);
-  const below = hashId(`${save.seed}:${p.id}`) % 2 === 0;
-  const lo = GRADES[Math.max(0, below ? i - 1 : i)] ?? g;
-  const hi = GRADES[Math.min(GRADES.length - 1, below ? i : i + 1)] ?? g;
-  return lo === hi ? g : `${lo}–${hi}`;
-}
+/** Potential as the user sees it: a grade once his development is settled, a range of grades before that. */
+export const potentialShown = (save: RebuildSave, p: Player): string => potentialRead(save, p).text;
 
 const height = (inches: number) => (inches ? `${Math.floor(inches / 12)}'${inches % 12}"` : "—");
 
@@ -80,6 +71,7 @@ function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; 
   const room = hasRoom && p.t >= 0 ? rooms[p.t]?.[p.p] : undefined;
   const myRoom = hasRoom ? rooms[save.team]?.[p.p] : undefined;
   const next = mine ? replacementFor(save, p) : undefined;
+  const dev = devBrief(save, p);
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
       <div className="max-h-[92dvh] w-full overflow-y-auto border-t border-border bg-background pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()} style={teamVars(team)}>
@@ -104,7 +96,7 @@ function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; 
                   <div>
                     Potential <span className="font-semibold text-foreground">{potentialShown(save, p)}</span>
                   </div>
-                  <div>{DEV_LABEL[p.dev]} development</div>
+                  <div>{dev.title}</div>
                 </div>
                 <Plate v={p.ovr} size="xl" />
               </div>
@@ -202,7 +194,7 @@ function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; 
                 </div>
               )}
             </div>
-            {mine && p.st === "act" && spot > 0 && (
+            {mine && p.st === "act" && spot > 0 && !here?.starter && (
               <Cta
                 className="mt-3"
                 onClick={() =>
@@ -216,6 +208,7 @@ function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; 
             )}
           </Section>
 
+          <Development dev={dev} />
           {trend.points.length > 1 && <RatingHistory p={p} />}
           <Moves save={save} p={p} update={update} goTrade={goTrade} onClose={onClose} />
           <ContractPanel save={save} p={p} />
@@ -237,6 +230,71 @@ function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; 
 }
 
 const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** His development trait as it reads today, what it means, and what he has earned or is earning. */
+function Development({ dev }: { dev: DevBrief }) {
+  const gold = dev.sure && dev.tier != null && dev.tier >= 2;
+  return (
+    <Section title="Development" action={<span className="shrink-0 text-[11px] text-muted-foreground">{dev.confLabel}</span>}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className={`font-display text-[1.7rem] leading-none ${gold ? "text-primary" : ""}`}>{dev.title}</div>
+          <p className="mt-1.5 text-xs leading-snug text-muted-foreground">{dev.note}</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <div className="rb-num text-[1.7rem]">{dev.potential}</div>
+          <div className="text-[11px] text-muted-foreground">Potential</div>
+        </div>
+      </div>
+      {!dev.sure && (
+        <div className="mt-2">
+          <div className="h-1.5 bg-surface-2" role="img" aria-label={`Read ${dev.known} percent settled`}>
+            <div className="h-full bg-foreground" style={{ width: `${dev.known}%` }} />
+          </div>
+          <div className="mt-1 text-[11px] text-muted-foreground">Read {dev.known}% settled</div>
+        </div>
+      )}
+      <div className="rb-list mt-2 text-sm">
+        <div className="flex items-baseline justify-between gap-3 py-1.5">
+          <span className="shrink-0 text-muted-foreground">Age curve</span>
+          <span className="text-right font-semibold">{dev.growth}</span>
+        </div>
+        {dev.ability && (
+          <div className="py-1.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="shrink-0 text-muted-foreground">Signature ability</span>
+              <span className="text-right font-semibold text-primary">{dev.ability.name}</span>
+            </div>
+            <p className="mt-0.5 text-xs text-muted-foreground">{dev.ability.note}</p>
+          </div>
+        )}
+        {dev.next && (
+          <div className="py-1.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="shrink-0 text-muted-foreground">{dev.next.label}</span>
+              <span className="text-right font-semibold tabular-nums">
+                {dev.next.have} of {dev.next.need} starts
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 bg-surface-2" aria-hidden>
+              <div className="h-full bg-primary" style={{ width: `${Math.min(100, (dev.next.have / dev.next.need) * 100)}%` }} />
+            </div>
+            {dev.spotlight && dev.next.label === "Spotlight" && <p className="mt-1.5 text-xs text-muted-foreground">{dev.spotlight.note}</p>}
+          </div>
+        )}
+        {dev.spotlight && dev.next?.label !== "Spotlight" && (
+          <div className="py-1.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="shrink-0 text-muted-foreground">Spotlight</span>
+              <span className={`text-right font-semibold ${dev.spotlight.on ? "text-primary" : ""}`}>{dev.spotlight.on ? "Earned" : "Comes after his signature ability"}</span>
+            </div>
+            <p className="mt-0.5 text-xs text-muted-foreground">{dev.spotlight.note}</p>
+          </div>
+        )}
+      </div>
+    </Section>
+  );
+}
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -476,6 +534,7 @@ function ProspectSheet({ save, p, onClose, update }: { save: RebuildSave; p: Pla
   const rooms = useMemo(() => leagueRooms(save)[save.team], [save]);
   const room = p.p === "K" || p.p === "P" ? undefined : rooms?.[p.p];
   const fit = kn >= 50 ? schemeFit(save, save.team, p) : null;
+  const dev = devBrief(save, p);
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
       <div className="max-h-[92dvh] w-full overflow-y-auto border-t-2 border-[var(--tm-ink)] bg-background p-3 pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
@@ -513,6 +572,15 @@ function ProspectSheet({ save, p, onClose, update }: { save: RebuildSave; p: Pla
           <div className="h-full bg-primary" style={{ width: `${kn}%` }} />
         </div>
         <p className="mt-1 text-[11px] text-muted-foreground">{kn >= 100 ? "Fully scouted: the ranges are as narrow as they get." : "The ranges always contain his true ratings. Scouting narrows them and uncovers flags."}</p>
+
+        <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-border/70 pt-2 text-sm">
+          <span className="shrink-0 text-muted-foreground">Development</span>
+          <span className="text-right font-semibold">
+            {dev.title}
+            {dev.tier != null ? <span className="font-normal text-muted-foreground"> · {dev.confLabel.toLowerCase()}</span> : null}
+          </span>
+        </div>
+        <p className="mt-1 text-[11px] text-muted-foreground">{dev.note}</p>
 
         <div className="mt-3 grid grid-cols-3 gap-x-3">
           <Bio label="Age" v={String(p.age)} />

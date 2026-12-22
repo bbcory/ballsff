@@ -1,12 +1,13 @@
 /**
- * Jump In — signature abilities. A player rated 90 or better gets one, picked
- * from his own ratings (never by name). Each is a small, fixed edge in one
- * spot of a down, the same for a person and the computer and for both sides,
- * so stars feel like stars without deciding games on their own.
+ * Jump In — signature abilities. Who has one is decided by the franchise's
+ * development traits (../traits.ts hasSignature: a Blue-Chip or Cornerstone
+ * who has proven it on the field), never by his overall. Which one he gets is
+ * picked here from his own ratings (never by name). Each is a small, fixed
+ * edge in one spot of a down, the same for a person and the computer and for
+ * both sides, so stars feel like stars without deciding games on their own.
  */
+import { hasSignature } from "../traits";
 import type { Player } from "../types";
-
-export const STAR_OVR = 90;
 
 export type Ability =
   | "cannon" | "dime" | "escape"
@@ -33,9 +34,9 @@ export const ABILITY: Record<Ability, { name: string; note: string }> = {
 
 const a = (p: Player, k: string, d = 60): number => (p.a as Record<string, number | undefined>)[k] ?? d;
 
-/** His signature ability, or null if he isn't a star (or is a kicker). */
+/** His signature ability, or null if he hasn't earned one (or is a kicker). */
 export function abilityOf(p: Player | undefined): Ability | null {
-  if (!p || p.ovr < STAR_OVR) return null;
+  if (!p || !hasSignature(p)) return null;
   switch (p.p) {
     case "QB": {
       const escape = a(p, "spd") - 70;

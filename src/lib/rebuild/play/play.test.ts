@@ -9,7 +9,8 @@ import type { AttrKey, Player } from "../types";
 import { dealHand, pickOffPlay } from "./ai";
 import { ALL_PLAYS, CATS, DEF_LOOKS, FIELD_W, HOT_ROUTES, MOTIONS, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Play } from "./design";
 import { botStep, isRunDrag, PlaySim, replayDown, runBot, slingshot, type PlayResult } from "./sim";
-import { ABILITY, abilityOf, STAR_OVR } from "./stars";
+import { ABILITY, abilityOf } from "./stars";
+import { hasSignature } from "../traits";
 
 const pack = JSON.parse(readFileSync(join(process.cwd(), "public", rebuildPackUrl().slice(1)), "utf8")) as RebuildPack;
 
@@ -389,11 +390,11 @@ describe("Jump In: one down of passing", () => {
     expect(burn(97)).toBeGreaterThan(burn(75) + 1);
   }, 90_000);
 
-  it("signature abilities: only 90+ players, picked from ratings, and they show up in the play", () => {
+  it("signature abilities: only players whose trait has earned one, picked from ratings, and they show up in the play", () => {
     const all = save.players.filter((p) => p.t >= 0);
     for (const p of all) {
       const ab = abilityOf(p);
-      if (p.ovr < STAR_OVR || p.p === "K" || p.p === "P") expect(ab).toBeNull();
+      if (!hasSignature(p)) expect(ab).toBeNull();
       else expect(ABILITY[ab!].name.length).toBeGreaterThan(2);
     }
     // Several different abilities exist among the league's receivers and quarterbacks.
@@ -401,9 +402,10 @@ describe("Jump In: one down of passing", () => {
     expect(kinds("WR")).toBeGreaterThanOrEqual(3);
     expect(kinds("QB")).toBeGreaterThanOrEqual(2);
     // Same ratings, star or not: a star pass rush gets home more often, a star line holds up longer.
+    // (A "star" here is a proven Cornerstone; 80 strips the trait so the unit has no abilities.)
     const star = (l: Lineup, pick: (l: Lineup) => (Player | undefined)[], ovr: number): Lineup => {
       const ids = new Set(pick(l).map((p) => p?.id));
-      const fix = (p: Player | undefined) => (p && ids.has(p.id) ? { ...p, ovr } : p);
+      const fix = (p: Player | undefined): Player | undefined => (p && ids.has(p.id) ? { ...p, ovr, dev: ovr >= 90 ? 3 : 0, ft: 40 } : p);
       const arr = (ps: Player[]) => ps.map((p) => fix(p) as Player);
       return { ...l, QB: fix(l.QB) as Player, RB: arr(l.RB), WR: arr(l.WR), TE: arr(l.TE), OT: arr(l.OT), IOL: arr(l.IOL), EDGE: arr(l.EDGE), IDL: arr(l.IDL), LB: arr(l.LB), CB: arr(l.CB), S: arr(l.S) };
     };

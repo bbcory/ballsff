@@ -7,6 +7,7 @@
  * own team (a small hometown pull), and — for veterans — whether the team can
  * win. Talks have patience: lowball him too often and he walks to free agency.
  */
+import { turnPro } from "./traits";
 import { personalityScore } from "./people";
 import { assistLog, skipped, type Skip } from "./assist-core";
 import { makeRng, mixSeed } from "../games/rng";
@@ -634,6 +635,7 @@ export function signUdfa(save: RebuildSave, id: string, t = save.team): Result {
   if (capSheet(save, t).active >= rosterMax(save)) return no(`Your roster is full (${rosterMax(save)}).`);
   if (capSpace(save, t) < minSalary(0)) return no("Not enough cap space.");
   save.prospects = save.prospects.filter((x) => x.id !== id);
+  turnPro(p);
   delete p.pr;
   p.t = t;
   p.st = "act";

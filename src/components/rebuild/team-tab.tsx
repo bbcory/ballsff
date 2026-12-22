@@ -11,7 +11,9 @@ import { leagueRanks } from "@/lib/rebuild/hq";
 import { leagueRooms, NEED_LABEL, ordinal, trendOf, type Room } from "@/lib/rebuild/insight";
 import { injuryLabel } from "@/lib/rebuild/office";
 import { phaseOf } from "@/lib/rebuild/phase";
-import { DEFENSE, OFFENSE, POS_LABEL, POSITIONS, STARTERS, potGrade } from "@/lib/rebuild/positions";
+import { DEFENSE, OFFENSE, POS_LABEL, POSITIONS, STARTERS } from "@/lib/rebuild/positions";
+import { traitFlag } from "@/lib/rebuild/dev-view";
+import { potentialRead } from "@/lib/rebuild/traits";
 import { depthOf, rosterOf, type RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
 import { Chips, Face, Ovr, Segmented, Sheet, lastName } from "./kit";
@@ -434,8 +436,8 @@ function RosterView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: 
     const inGroup = (p: Player) => group === "all" || (group === "off" ? OFFENSE.includes(p.p) : group === "def" ? DEFENSE.includes(p.p) : p.p === "K" || p.p === "P");
     const list = roster.filter((p) => p.st === status && inGroup(p));
     const posIdx = (p: Pos) => POSITIONS.indexOf(p);
-    return list.sort((a, b) => (sort === "ovr" ? b.ovr - a.ovr : sort === "age" ? a.age - b.age : sort === "pot" ? b.pot - a.pot : sort === "cap" ? capHit(b.k, year) - capHit(a.k, year) : posIdx(a.p) - posIdx(b.p) || b.ovr - a.ovr));
-  }, [roster, group, status, sort, year]);
+    return list.sort((a, b) => (sort === "ovr" ? b.ovr - a.ovr : sort === "age" ? a.age - b.age : sort === "pot" ? potentialRead(save, b).mid - potentialRead(save, a).mid : sort === "cap" ? capHit(b.k, year) - capHit(a.k, year) : posIdx(a.p) - posIdx(b.p) || b.ovr - a.ovr));
+  }, [roster, group, status, sort, year, save]);
   const active = roster.filter((p) => p.st === "act");
   const avgAge = active.length ? active.reduce((s, p) => s + p.age, 0) / active.length : 0;
   const stars = active.filter((p) => p.ovr >= 85).length;
@@ -507,6 +509,7 @@ function RosterView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: 
                     {final ? <Flag tone="gold">Final year</Flag> : null}
                     {expired ? <Flag tone="gold">Deal up</Flag> : null}
                     {p.exp === 0 ? <Flag>Rookie</Flag> : null}
+                    {traitFlag(save, p) ? <Flag tone="gold">{traitFlag(save, p)}</Flag> : null}
                   </>
                 }
                 sub={
@@ -517,8 +520,8 @@ function RosterView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: 
                 }
                 right={
                   <span className="flex items-center gap-2">
-                    <span className="w-6 text-center text-xs font-semibold text-muted-foreground" title="Potential">
-                      {potGrade(p.pot)}
+                    <span className="w-10 text-right text-xs font-semibold text-muted-foreground" title="Potential">
+                      {potentialRead(save, p).text}
                     </span>
                     <Ovr v={p.ovr} />
                   </span>

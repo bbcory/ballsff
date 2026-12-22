@@ -160,7 +160,7 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
       </div>
       {shown && (
         <>
-          <div className="mt-2 text-xs font-semibold text-muted-foreground">Stars on the field (90+)</div>
+          <div className="mt-2 text-xs font-semibold text-muted-foreground">Stars on the field</div>
           <div className="mt-1 flex flex-wrap gap-1">
             {stars.slice(0, 12).map((x) => (
               <button key={x.id} type="button" onClick={() => setStar(x.id)} className={`rounded-full px-2 py-1 text-[11px] font-semibold ${x.id === shown.id ? "bg-primary text-primary-foreground" : x.mine ? "bg-secondary" : "border border-border text-muted-foreground"}`}>

@@ -255,3 +255,20 @@ export function potGrade(pot: number): string {
   if (pot >= 66) return "D";
   return "F";
 }
+
+/** [grows until, peak ends] — declines start the year after the peak. */
+export const AGE_CURVE: Record<Pos, [number, number]> = {
+  QB: [27, 34],
+  RB: [24, 27],
+  WR: [26, 29],
+  TE: [27, 30],
+  OT: [27, 32],
+  IOL: [27, 32],
+  EDGE: [26, 30],
+  IDL: [26, 30],
+  LB: [26, 29],
+  CB: [25, 28],
+  S: [26, 30],
+  K: [28, 38],
+  P: [28, 38],
+};

@@ -157,6 +157,7 @@ export interface Player {
   ovr: number;
   /** True ceiling (hidden from the user outside Sandbox). */
   pot: number;
+  /** Development trait, 0–3: Standard, Riser, Blue-Chip, Cornerstone (traits.ts). The data pack's older 0–4 speeds are replaced when a save is made. */
   dev: Dev;
   /** Play-style label (e.g. "Field General"). */
   arch: string;
@@ -181,6 +182,12 @@ export interface Player {
   hwait?: 1;
   /** Asked to be traded (open request). */
   td?: 1;
+  /** How well his development trait is known, 0–100 (traits.ts; unset = worked out from experience). */
+  dk?: number;
+  /** Field time: games of proof toward his abilities (a start counts 1; traits.ts). */
+  ft?: number;
+  /** Rating points gained or lost during this season, taken out of the offseason change. */
+  ig?: number;
 }
 
 /** A draft prospect's scouting file. True ratings are the player's own; this is what the board shows. */

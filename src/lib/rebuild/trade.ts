@@ -13,6 +13,7 @@
  *  - Both teams must be under the cap and inside roster limits afterwards.
  *  - Nothing after the trade deadline.
  */
+import { knownOf, traitRead } from "./traits";
 import { tradeStatus } from "./phase";
 import { leaderLeft } from "./people";
 import { makeRng, mixSeed } from "../games/rng";
@@ -135,7 +136,14 @@ export function playerValue(save: RebuildSave, p: Player, t?: number): number {
   const young = p.age <= 25;
   // Young players are partly valued on what they could become.
   const lean = young ? Math.min(0.45, (26 - p.age) * 0.1) * (mode === "rebuild" || style === "builder" ? 1.3 : mode === "contend" ? 0.6 : 1) : 0;
-  const level = p.ovr + (p.pot - p.ovr) * lean;
+  // A rare development trait that the league can already see makes a young player worth more.
+  // (The read, not the truth: a trait nobody has seen yet is priced like any other player.)
+  let seen = 0;
+  if (p.age <= 27 && knownOf(p) >= 80) {
+    const read = traitRead(save, p).tier;
+    seen = read === 3 ? 2 : read === 2 ? 1 : 0;
+  }
+  const level = p.ovr + (p.pot - p.ovr) * lean + seen;
   let v = talent(level) * POS_VALUE[p.p];
   // Years of prime left.
   const left = PEAK_END[p.p] - p.age;

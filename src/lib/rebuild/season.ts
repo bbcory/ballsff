@@ -24,6 +24,8 @@ import { aiRosterUpkeep, healWeek, processWaivers, rollInjuries } from "./office
 import { buildClass, earnScouting } from "./prospects";
 import { POSITIONS } from "./positions";
 import { ratingCurve } from "./progress";
+import { developAfterWeek, developGame } from "./development";
+import { seedTraits } from "./traits";
 import { simGame, type GameResult, type PlanCtx, type PlayLog, type TeamBox } from "./sim";
 import { aiTrades } from "./trade";
 import type { AwardRow } from "./awards";
@@ -34,7 +36,7 @@ import type { PlayerPromise } from "./people";
 import type { Coach, TeamStaff } from "./staff";
 import type { DepthChart, Player, Pos, ScheduledGame, StatKey, StatLine, Team } from "./types";
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const SAVE_SLOTS = 3;
 
 /** Week numbers after the regular season. */
@@ -362,6 +364,8 @@ export function newSave(pack: RebuildPack, team: number, slot: number, seed: num
   };
   addClasses(save, pack);
   initFranchise(save, pack);
+  // The pack's development speeds are replaced by traits rolled for this save.
+  seedTraits(save);
   return save;
 }
 
@@ -398,15 +402,16 @@ export function startingPicks(season: number, teams: number): DraftPick[] {
 }
 
 /**
- * Bring an older save up to date. Phase 1 saves had no contracts: players
- * take their deal from the current pack by id; anyone not in it gets a minimum deal.
+ * Saves up to version 4 (the franchise) are brought to 4 here; later steps are in migrateSave.
+ * Phase 1 saves had no contracts: players take their deal from the current pack by id; anyone
+ * not in it gets a minimum deal.
  */
-export function migrateSave(save: RebuildSave, pack: RebuildPack): RebuildSave {
-  if ((save.v ?? 1) >= SAVE_VERSION) return save;
+function migrateToFour(save: RebuildSave, pack: RebuildPack) {
+  if ((save.v ?? 1) >= 4) return;
   if ((save.v ?? 1) === 3) {
     initFranchise(save, pack);
-    save.v = SAVE_VERSION;
-    return save;
+    save.v = 4;
+    return;
   }
   if ((save.v ?? 1) === 2) {
     save.history = [];
@@ -415,8 +420,8 @@ export function migrateSave(save: RebuildSave, pack: RebuildPack): RebuildSave {
     save.scout = { pts: 30, star: [] };
     addClasses(save, pack);
     initFranchise(save, pack);
-    save.v = SAVE_VERSION;
-    return save;
+    save.v = 4;
+    return;
   }
   const fromPack = new Map(pack.players.map((p) => [p.id, p]));
   for (const p of save.players) {
@@ -440,6 +445,19 @@ export function migrateSave(save: RebuildSave, pack: RebuildPack): RebuildSave {
   save.scout = { pts: 30, star: [] };
   addClasses(save, pack);
   initFranchise(save, pack);
+  save.v = 4;
+}
+
+/**
+ * Bring an older save up to date. Version 5 added development traits: every
+ * player gets one (leaning on the development speed he had), with knowledge
+ * and field time worked out from the games he has played. Nothing else in the
+ * save changes.
+ */
+export function migrateSave(save: RebuildSave, pack: RebuildPack): RebuildSave {
+  if ((save.v ?? 1) >= SAVE_VERSION) return save;
+  migrateToFour(save, pack);
+  if ((save.v ?? 1) < 5) seedTraits(save, { migrate: true });
   save.v = SAVE_VERSION;
   return save;
 }
@@ -503,6 +521,7 @@ export function applyResult(save: RebuildSave, g: ScheduledGame, res: GameResult
   }
   if (save.records) checkGameRecords(save, res.players);
   if (save.news) gameNews(save, g, res);
+  developGame(save, res, home, away);
 }
 
 /** Before a week's games (once per week): waiver claims settle, AI teams tidy rosters and sometimes deal, holdouts and requests move. */
@@ -543,6 +562,7 @@ export function simWeek(save: RebuildSave): ScheduledGame[] {
   if (save.awards) weeklyAwards(save, week);
   if (save.plan) planTrust(save);
   if (save.records) checkRunningRecords(save);
+  developAfterWeek(save, week);
   if (save.news) {
     txNews(save);
     injuryNews(save, week);

@@ -10,6 +10,7 @@
 import { makeRng, mixSeed, type Rng } from "../games/rng";
 import type { RawProspect } from "./pack";
 import { archetypeFor, clampRating, ovrFrom, POSITIONS, potGrade } from "./positions";
+import { prospectTrait } from "./traits";
 import { buildAttrs, DEFAULT_SPEED, hashId } from "./ratings";
 import type { RebuildSave } from "./season";
 import type { Dev, Player, Pos } from "./types";
@@ -82,8 +83,8 @@ function build(save: RebuildSave, year: number, s: Seed, rng: Rng): Player {
   const seenPot = clampRating(Math.round(seen + Math.max(4, room)));
   let pot = seenPot + rng.normal() * 4 - (red ? 12 : 0) + (gem ? 10 : 0);
   pot = clampRating(Math.round(Math.max(ovr + 2, pot)));
-  const gap = pot - ovr;
-  const dev: Dev = gap >= 20 && pot >= 88 ? 4 : gap >= 15 && pot >= 84 ? 3 : gap >= 10 ? 2 : gap >= 5 ? 1 : 0;
+  // His development trait: the board moves the odds, it never decides them (traits.ts).
+  const dev = prospectTrait(save.seed, id, s.rk, gem ? "gem" : red ? "red" : null) as Dev;
   // Physical tools: measured speed is part of the identity of a prospect.
   const spd = clampRating(DEFAULT_SPEED[s.p] + rng.normal() * 3.5 + (ww ? 5 : 0) + (seen - 66) * 0.15);
   const a = buildAttrs(s.p, ovr, { fixed: { spd }, lean: ww ? { acc: 0.8, agi: 0.6, str: 0.6 } : {} }, hashId(id));

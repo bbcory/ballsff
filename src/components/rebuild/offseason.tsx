@@ -42,6 +42,7 @@ import {
 } from "@/lib/rebuild/market";
 import { priorSeason, record } from "@/lib/rebuild/hq";
 import { AGE_NOTE, agePhase, keepBrief, leagueRooms, NEED_LABEL, ordinal, schemeFit, slotOn, teamNeeds, trendOf } from "@/lib/rebuild/insight";
+import { changeBrief } from "@/lib/rebuild/dev-view";
 import { capOutlook, capSheetNow, PS_MAX, releasePlayer, rosterMax } from "@/lib/rebuild/office";
 import { GOAL_LABEL } from "@/lib/rebuild/owner";
 import { advanceOffseason, autoCutdown, beginOffseason, blocker, keepers, moveToPracticeSquad } from "@/lib/rebuild/offseason";
@@ -296,6 +297,7 @@ function ProgressCard({ save, openPlayer }: Props) {
           {(all ? mine : mine.slice(0, 14)).map((c) => {
             const p = pName(save, c.id);
             if (!p) return null;
+            const b = changeBrief(save, p, c);
             return (
               <PlayerRow
                 key={c.id}
@@ -303,13 +305,15 @@ function ProgressCard({ save, openPlayer }: Props) {
                 team={team}
                 tag={
                   <>
-                    {c.tag === "breakout" ? <Flag tone="gold">Breakout</Flag> : null}
-                    {c.tag === "slump" ? <Flag tone="bad">Slump</Flag> : null}
-                    {c.dev === "up" ? <Flag tone="good">Faster dev</Flag> : null}
-                    {c.dev === "down" ? <Flag>Slower dev</Flag> : null}
+                    {b.flags.map((f) => (
+                      <Flag key={f.text} tone={f.tone}>
+                        {f.text}
+                      </Flag>
+                    ))}
                   </>
                 }
-                sub={`Age ${p.age} · ${AGE_NOTE[agePhase(p)]} · was ${c.from}`}
+                sub={`Age ${p.age} · was ${c.from}${b.why ? "" : ` · ${AGE_NOTE[agePhase(p)]}`}`}
+                note={b.why}
                 right={
                   <span className="flex items-center gap-1.5">
                     <Delta v={c.to - c.from} zero="—" />

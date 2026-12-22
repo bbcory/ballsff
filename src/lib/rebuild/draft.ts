@@ -8,6 +8,7 @@
  * position happen. Every pick gets a grade from where the consensus had the
  * player and a one-line reaction.
  */
+import { turnPro } from "./traits";
 import { makeRng, mixSeed } from "../games/rng";
 import { buildDeal, capScale, minSalary, rookieApy } from "./contracts";
 import { log } from "./office";
@@ -150,6 +151,7 @@ export function makePick(save: RebuildSave, id: string): { ok: true } | { ok: fa
   p.dp = slot.n;
   p.exp = 0;
   p.rh = [[save.season, p.ovr]];
+  turnPro(p);
   delete p.pr;
   save.players.push(p);
   const pk = save.picks.find((x) => x.s === d.y && x.r === slot.r && x.o === slot.o);
