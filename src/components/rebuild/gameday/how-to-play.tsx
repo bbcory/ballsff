@@ -66,7 +66,7 @@ const ART: ReactNode[] = [
 ];
 
 const CARDS: { title: string; lines: string[] }[] = [
-  { title: "Throwing", lines: ["Put your thumb down anywhere, pull back and let go. The ball flies the opposite way, like a slingshot.", "A longer pull throws it farther. It starts as a lob; tap the button to switch to a bullet.", "Screens and short stuff: you can just tap the receiver."] },
+  { title: "Throwing", lines: ["Put your thumb down anywhere, pull back and let go. The ball flies the opposite way, like a slingshot.", "A longer pull throws it farther. It starts as a lob; tap the button to switch to a bullet.", "Screens and short stuff: you can just tap the receiver.", "The ring under a receiver is the coverage: green is open, yellow is a contested catch, red is covered. When he wins his break it turns green for about a second. Throw it then."] },
   { title: "Running", lines: ["Drag forward (toward the defense) and your quarterback takes off.", "With the ball, the stick steers. JUKE fakes a tackler, TRUCK runs through him, DIVE gets the extra yard (a quarterback slides)."] },
   { title: "Calling plays", lines: ["Every down you get four plays: usually an inside run, an outside run or screen, a quick throw and a deeper one. The last ones you called sit out, so mix it up.", "Motion sends a player across before the snap. Tap a receiver to change his route."] },
   { title: "Defense: set up", lines: ["Pick a coverage, then who you are: a safety, an edge rusher, a linebacker or a corner. Tap any defender to take him.", "Drag on the field to walk him where you want before the snap. Then Ready."] },
