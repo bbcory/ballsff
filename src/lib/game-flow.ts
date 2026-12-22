@@ -68,6 +68,16 @@ export function gameFlow(sport: SportKey, plays: FlowPlay[], minRun = 8): GameFl
   const biggest: GameFlow["biggest"] = { away: null, home: null };
   const scoring: Array<{ play: FlowPlay; side: "away" | "home"; pts: number }> = [];
   let prevA = 0, prevH = 0;
+  // Only the newest plays may be loaded (the feed pages older ones in). Then the first play we hold already
+  // carries a score no single play can make, and it is where the flow starts, not one giant score
+  // (Dec 21, 2026: Pacers-Lakers showed a "74-22 run" from 3:49 Q2).
+  const first = ordered[0];
+  const maxOnePlay = sport === "nhl" || sport === "soccer" ? 1 : sport === "nfl" || sport === "ncaaf" ? 8 : 4;
+  if (first && first.awayScore + first.homeScore > maxOnePlay) {
+    prevA = first.awayScore; prevH = first.homeScore;
+    points[0] = { t: elapsed(sport, first.period, first.clock), diff: first.awayScore - first.homeScore };
+    lastSign = Math.sign(first.awayScore - first.homeScore);
+  }
   for (const p of ordered) {
     if (p.awayScore === prevA && p.homeScore === prevH) continue;
     const dA = p.awayScore - prevA, dH = p.homeScore - prevH;

@@ -1728,6 +1728,33 @@ export interface FeedPlayRow {
 
 }
 
+/**
+ * Every play's score in game order, few columns: the Game tab's flow (differential, leads, runs) needs the whole
+ * game, but the feed only loads the newest 100 plays of a live game (Dec 21, 2026: a "74-22 run" from that gap).
+ * Newest 1,000 rows; game-flow.ts starts from the first one when a long game has more.
+ */
+export async function listScoreSeries(sport: SportKey, externalId: string, competition = "") {
+  const db = await publicDb();
+  const { data } = await db
+    .from("game_plays")
+    .select("sequence, period, clock, team, home_score, away_score")
+    .eq("sport", sport)
+    .eq("competition", scopeCompetition(sport, competition))
+    .eq("external_game_id", externalId)
+    .order("sequence", { ascending: false })
+    .limit(1000);
+  return (data ?? [])
+    .map((p) => ({
+      sequence: Number(p.sequence),
+      period: (p.period as number) ?? 0,
+      clock: (p.clock as string) ?? "",
+      team: (p.team as string) ?? "",
+      homeScore: (p.home_score as number) ?? 0,
+      awayScore: (p.away_score as number) ?? 0,
+    }))
+    .reverse();
+}
+
 const PLAY_COLUMNS =
   "sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score, athlete_id, athlete_name, athlete_role, down_distance, yard_line, start_pct, end_pct, coord_x, coord_y, shooting_play, shot_made, shot_distance, score_value, assist_name";
 
