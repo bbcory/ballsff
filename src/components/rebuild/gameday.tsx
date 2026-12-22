@@ -22,9 +22,12 @@ import { ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import { AREA_OF, coordinatorTip, DEF_HINT, encodePlay, FORMATIONS, isRun, playById, PLAYS, receivers, targetFor, tendencies, type NamedPlay } from "@/lib/rebuild/playsheet";
 import { COV_LABEL, encodeDef, encodeOff, PRES_LABEL, type Answer, type Coverage, type Formation, type PlayLog, type Pressure, type Question } from "@/lib/rebuild/sim";
 import type { Lineup } from "@/lib/rebuild/depth";
+import { bannerFor, halftimeAt, scoringSummary, statsSoFar, type Banner } from "@/lib/rebuild/broadcast";
+import { TeamStats } from "./box-score";
 import { FieldPlay } from "./field-play";
 import type { ScheduledGame, Team } from "@/lib/rebuild/types";
-import { Segmented, TeamMark } from "./kit";
+import { readableOn, Segmented, TeamMark } from "./kit";
+import { celebrate, Cta, Ghost, Section, teamVars, Versus } from "./ui";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
 
@@ -54,64 +57,99 @@ export function FieldBar({ home, away, yl, off, togo, className = "" }: { home: 
   );
 }
 
-export function WinChart({ wp, upto, mySide, className = "" }: { wp: number[]; upto: number; mySide: 0 | 1; className?: string }) {
+export function WinChart({ wp, upto, mySide, marks, className = "" }: { wp: number[]; upto: number; mySide: 0 | 1; /** Play indexes to mark on the line (scores). */ marks?: { i: number; mine: boolean }[]; className?: string }) {
   const n = Math.max(1, wp.length - 1);
-  const pts = wp
-    .slice(0, upto + 1)
-    .map((p, i) => `${(i / n) * 100},${(mySide === 0 ? 1 - p : p) * 100}`)
-    .join(" ");
+  const y = (p: number) => (mySide === 0 ? 1 - p : p) * 100;
+  const shown = wp.slice(0, upto + 1);
+  const pts = shown.map((p, i) => `${(i / n) * 100},${y(p)}`).join(" ");
+  const endX = ((shown.length - 1) / n) * 100;
   const now = wp[Math.min(upto, wp.length - 1)] ?? 0.5;
   const mine = mySide === 0 ? now : 1 - now;
   return (
     <div className={className}>
-      <div className="mb-1 flex items-center justify-between text-xs">
-        <span className="font-semibold">Your chance to win</span>
-        <span className="font-display text-base tabular-nums">{Math.round(mine * 100)}%</span>
+      <div className="mb-1 flex items-end justify-between">
+        <span className="text-xs font-semibold text-muted-foreground">Your chance to win</span>
+        <span className={`rb-num text-2xl ${mine >= 0.6 ? "text-success" : mine <= 0.4 ? "text-destructive" : ""}`}>{Math.round(mine * 100)}%</span>
       </div>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-16 w-full bg-surface-2">
-        <line x1="0" y1="50" x2="100" y2="50" className="stroke-border" strokeWidth="0.6" vectorEffect="non-scaling-stroke" />
-        <polyline points={pts} fill="none" className="stroke-primary" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-20 w-full bg-surface" role="img" aria-label={`Win chance ${Math.round(mine * 100)} percent`}>
+        {/* Above the middle line you're favored. */}
+        <rect x="0" y="0" width="100" height="50" fill="var(--success)" opacity="0.06" />
+        <line x1="0" y1="50" x2="100" y2="50" stroke="var(--border)" strokeWidth="1" vectorEffect="non-scaling-stroke" strokeDasharray="3 3" />
+        {shown.length > 1 && <polygon points={`0,50 ${pts} ${endX},50`} fill="var(--tm-ink)" opacity="0.18" />}
+        <polyline points={pts} fill="none" stroke="var(--tm-ink)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        {(marks ?? [])
+          .filter((m) => m.i <= upto)
+          .map((m) => (
+            <line key={m.i} x1={(m.i / n) * 100} x2={(m.i / n) * 100} y1={m.mine ? 0 : 92} y2={m.mine ? 8 : 100} stroke={m.mine ? "var(--success)" : "var(--destructive)"} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          ))}
       </svg>
+      {marks && marks.length > 0 && <div className="mt-0.5 text-[10px] text-muted-foreground">Ticks along the top are your scores, along the bottom theirs.</div>}
     </div>
   );
 }
 
-function Scoreboard({ save, g, score, q, t, sub }: { save: RebuildSave; g: ScheduledGame; score: [number, number]; q: number; t: number; sub?: string | undefined }) {
+/**
+ * The scoreboard, broadcast style: each team's color block with its score, the quarter and clock
+ * between them, the down-and-distance strip underneath, and a marker on the side with the ball.
+ */
+function Scoreboard({ save, g, score, q, t, sub, ball, final }: { save: RebuildSave; g: ScheduledGame; score: [number, number]; q: number; t: number; sub?: string | undefined; /** Side with the ball: 0 home, 1 away. */ ball?: 0 | 1 | undefined; final?: boolean }) {
   const home = save.teams[g.h];
   const away = save.teams[g.a];
-  return (
-    <div className="border border-border bg-surface p-3">
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <div className="flex items-center gap-2">
-          <TeamMark team={away} size={36} />
-          <span className="font-display text-3xl tabular-nums">{score[1]}</span>
-        </div>
-        <div className="text-center text-xs font-semibold text-muted-foreground">
-          {qText(q)} {clockText(Math.max(0, t))}
-        </div>
-        <div className="flex items-center justify-end gap-2">
-          <span className="font-display text-3xl tabular-nums">{score[0]}</span>
-          <TeamMark team={home} size={36} />
-        </div>
+  const block = (team: Team | undefined, pts: number, has: boolean, right: boolean, mine: boolean) => (
+    <div className={`relative flex min-w-0 items-center gap-2 px-2.5 py-2 ${right ? "flex-row-reverse text-right" : ""}`} style={{ background: team?.c ?? "var(--surface-2)", color: readableOn(team?.c ?? "#222222") }}>
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-display text-2xl leading-none">{team?.ab}</div>
+        <div className="mt-0.5 truncate text-[10px] font-semibold opacity-80">{mine ? "You" : team?.nick}</div>
       </div>
-      {sub && <div className="mt-1 text-center text-xs text-muted-foreground">{sub}</div>}
+      {/* The key makes the number pop when it changes. */}
+      <div key={pts} className="rb-num rb-pop text-[2.6rem]">
+        {pts}
+      </div>
+      {has && !final && <i className={`absolute bottom-0 h-1 w-6 ${right ? "right-2.5" : "left-2.5"}`} style={{ background: readableOn(team?.c ?? "#222222") }} aria-label="Has the ball" />}
+      <i className="absolute inset-x-0 top-0 h-[3px]" style={{ background: team?.c2 ?? "transparent" }} aria-hidden />
+    </div>
+  );
+  return (
+    <div className="-mx-3 -mt-3 border-b border-border">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch">
+        {block(away, score[1], ball === 1, false, g.a === save.team)}
+        <div className="flex w-[4.4rem] flex-col items-center justify-center bg-background">
+          <div className="font-display text-lg leading-none">{final ? "Final" : qText(q)}</div>
+          {!final && <div className="mt-0.5 text-xs tabular-nums text-muted-foreground">{clockText(Math.max(0, t))}</div>}
+        </div>
+        {block(home, score[0], ball === 0, true, g.h === save.team)}
+      </div>
+      {sub && <div className="bg-surface px-3 py-1.5 text-center text-xs font-semibold">{sub}</div>}
+    </div>
+  );
+}
+
+/** A banner for the plays that earn one (scores, turnovers, 25+ yards, a stop). It slides in with the play. */
+function BannerStrip({ b, team, playKey }: { b: Banner | null; team: Team | undefined; playKey: number }) {
+  if (!b) return <div className="h-8" aria-hidden />;
+  const bg = b.tone === "score" ? "var(--primary)" : b.tone === "turnover" ? "var(--destructive)" : b.tone === "big" ? (team?.c ?? "var(--foreground)") : "var(--surface-2)";
+  const fg = b.tone === "score" ? "var(--primary-foreground)" : b.tone === "turnover" ? "var(--destructive-foreground)" : b.tone === "big" ? readableOn(team?.c ?? "#222222") : "var(--foreground)";
+  return (
+    <div key={playKey} className="rb-banner flex h-8 items-center justify-between gap-2 px-3" style={{ background: bg, color: fg }} role="status">
+      <span className="font-display text-xl leading-none tracking-wide">{b.word}</span>
+      <span className="truncate text-xs font-semibold opacity-90">{team?.nick}</span>
     </div>
   );
 }
 
 function PlayList({ save, g, plays }: { save: RebuildSave; g: ScheduledGame; plays: PlayLog[] }) {
   return (
-    <div className="space-y-1">
+    <div className="rb-list">
       {plays.map((p, i) => {
         const t = save.teams[p.o === 0 ? g.h : g.a];
+        const score = p.td || p.k === "fg";
+        const bad = p.k === "int" || p.k === "fum";
         return (
-          <div key={i} className={`flex items-start gap-2 px-2 py-1.5 text-sm ${p.td || p.k === "fg" ? "bg-primary/10 font-semibold" : p.k === "int" || p.k === "fum" ? "bg-destructive/10" : "bg-surface-2"}`}>
-            <span className="mt-0.5 w-9 shrink-0 text-[11px] font-semibold" style={{ color: t?.c }}>
-              {t?.ab}
-            </span>
-            <span className="min-w-0 flex-1">
+          <div key={i} className="flex items-start gap-2.5 py-1.5 text-sm" style={{ boxShadow: `inset 3px 0 0 ${score ? "var(--primary)" : bad ? "var(--destructive)" : (t?.c ?? "transparent")}`, paddingLeft: "0.6rem" }}>
+            <span className="mt-0.5 w-8 shrink-0 font-display text-sm leading-none text-muted-foreground">{t?.ab}</span>
+            <span className={`min-w-0 flex-1 leading-snug ${score ? "font-semibold" : ""}`}>
               {p.dn > 0 && ["run", "pass", "inc", "sack", "int", "fum", "scr", "pen", "kneel"].includes(p.k) && (
-                <span className="block text-[11px] text-muted-foreground">
+                <span className="block text-[11px] font-normal text-muted-foreground">
                   {ord(p.dn)} & {p.tg} · {qText(p.q)} {clockText(p.t)}
                 </span>
               )}
@@ -121,6 +159,67 @@ function PlayList({ save, g, plays }: { save: RebuildSave; g: ScheduledGame; pla
         );
       })}
     </div>
+  );
+}
+
+/** Both offenses so far, side by side: you on the left. */
+function StatsSoFar({ plays, upto, mySide, title }: { plays: PlayLog[]; upto: number; mySide: 0 | 1; title: string }) {
+  const st = statsSoFar(plays, upto);
+  const me = st[mySide];
+  const them = st[mySide === 0 ? 1 : 0];
+  if (me.plays + them.plays < 6) return null;
+  return (
+    <Section title={title} action={<span className="shrink-0 text-[11px] text-muted-foreground">You · them</span>}>
+      <Versus label="Total yards" a={me.yards} b={them.yards} />
+      <Versus label="Passing" a={me.pass} b={them.pass} />
+      <Versus label="Rushing" a={me.rush} b={them.rush} />
+      <Versus label="Turnovers" a={me.turnovers} b={them.turnovers} lowerWins />
+      <Versus label="Big plays" a={me.big} b={them.big} />
+      <div className="mt-1 flex justify-between text-[11px] text-muted-foreground">
+        <span>
+          Third downs {me.third[0]}/{me.third[1]}
+        </span>
+        <span>
+          {them.third[0]}/{them.third[1]} third downs
+        </span>
+      </div>
+    </Section>
+  );
+}
+
+/** Every score in order with the running score. Tap one to jump there (Watch). */
+function ScoringSummary({ save, g, plays, upto, onJump }: { save: RebuildSave; g: ScheduledGame; plays: PlayLog[]; upto: number; onJump?: (i: number) => void }) {
+  const list = scoringSummary(plays).filter((x) => x.i <= upto);
+  if (!list.length) return null;
+  return (
+    <Section title="Scoring">
+      <div className="rb-list">
+        {list.map((x) => {
+          const t = save.teams[x.side === 0 ? g.h : g.a];
+          const body = (
+            <>
+              <span className="w-12 shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                {qText(x.q)} {clockText(Math.max(0, x.t))}
+              </span>
+              <TeamMark team={t} size={20} />
+              <span className="min-w-0 flex-1 truncate text-sm">{x.text}</span>
+              <span className="rb-num shrink-0 text-base">
+                {x.score[1]}-{x.score[0]}
+              </span>
+            </>
+          );
+          return onJump ? (
+            <button key={x.i} type="button" onClick={() => onJump(x.i)} className="flex w-full items-center gap-2 py-1.5 text-left active:bg-surface-2/60">
+              {body}
+            </button>
+          ) : (
+            <div key={x.i} className="flex items-center gap-2 py-1.5">
+              {body}
+            </div>
+          );
+        })}
+      </div>
+    </Section>
   );
 }
 
@@ -189,42 +288,103 @@ export function CallGame({ save, update, mode, onClose, openBox }: { save: Rebui
   const theirs = game.score[mySide === 0 ? 1 : 0];
   const lastOff = last ? save.teams[last.o === 0 ? g.h : g.a] : undefined;
   const lastDef = last ? save.teams[last.o === 0 ? g.a : g.h] : undefined;
+  const banner = bannerFor(last);
+  const marks = scoringSummary(plays).map((x) => ({ i: x.i, mine: x.side === mySide }));
+  const half = halftimeAt(plays);
+  // Halftime shows once: on the first decision of the second half.
+  const atHalf = !done && half >= 0 && plays.length - 1 - half <= 2 && game.q === 3;
+  const ball: 0 | 1 | undefined = w ? (w.kind === "def" ? ((mySide === 0 ? 1 : 0) as 0 | 1) : mySide) : last?.o;
   return (
-    <Overlay onClose={() => void leave()} title={`${g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} · ${sess.mode === "full" ? "Full game" : "Key moments"}`}>
-      <Scoreboard save={save} g={g} score={game.score} q={game.q} t={Math.round(game.clock)} sub={w ? `${ord(w.down)} & ${w.togo} · ball on the ${spot(w.yl)}${w.to != null ? ` · ${w.to} timeout${w.to === 1 ? "" : "s"} left` : ""}` : undefined} />
-      <FieldPlay className="mt-2" play={last} offTeam={lastOff} defTeam={lastDef} name={names} />
+    <Overlay onClose={() => void leave()} title={`${g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} · ${sess.mode === "full" ? "Full game" : "Key moments"}`} team={save.teams[save.team]}>
+      <Scoreboard
+        save={save}
+        g={g}
+        score={game.score}
+        q={game.q}
+        t={Math.round(game.clock)}
+        ball={ball}
+        final={!!done}
+        sub={done ? undefined : w ? `${ord(w.down)} & ${w.togo} · ball on the ${spot(w.yl)}${w.to != null ? ` · ${w.to} timeout${w.to === 1 ? "" : "s"} left` : ""}` : undefined}
+      />
+      <div className="-mx-3">
+        <BannerStrip b={banner} team={banner ? save.teams[banner.side === 0 ? g.h : g.a] : undefined} playKey={plays.length} />
+      </div>
+      <FieldPlay play={last} offTeam={lastOff} defTeam={lastDef} name={names} />
       {last && <div className="mt-1 text-center text-xs text-muted-foreground">{last.txt}</div>}
 
       {done ? (
-        <div className="mt-3 rb-edge bg-surface p-4 text-center">
-          <div className="font-display text-2xl">{myScore > theirs ? "You win" : myScore < theirs ? "You lose" : "A tie"}</div>
-          <div className="mt-1 text-sm text-muted-foreground">
-            Final {myScore}-{theirs}
-          </div>
-          <CallReport save={save} plays={plays} side={mySide} />
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => openBox(g.id)} className="h-11 border border-border bg-surface-2 text-sm font-semibold">
-              Box score
-            </button>
-            <button type="button" onClick={onClose} className="h-11 bg-primary text-sm font-semibold text-primary-foreground">
-              Done
-            </button>
-          </div>
-        </div>
+        <Postgame save={save} g={g} plays={plays} mySide={mySide} myScore={myScore} theirs={theirs} onBox={() => openBox(g.id)} onClose={onClose} />
       ) : w ? (
         <div className="mt-3">
+          {atHalf && (
+            <div className="rb-edge mb-3 bg-surface px-3 py-2">
+              <div className="font-display text-xl leading-none">Halftime · {myScore > theirs ? `you lead ${myScore}-${theirs}` : myScore < theirs ? `you trail ${theirs}-${myScore}` : `tied at ${myScore}`}</div>
+              <HalfRead plays={plays} upto={half} mySide={mySide} />
+            </div>
+          )}
           {w.kind === "fourth" && <FourthPanel q={w} save={save} side={mySide} lineup={game.L[mySide]} onAnswer={answer} />}
           {w.kind === "off" && <OffensePanel q={w} save={save} lineup={game.L[mySide]} plays={plays} onAnswer={answer} />}
           {w.kind === "def" && <DefensePanel q={w} save={save} lineup={game.L[mySide === 0 ? 1 : 0]} plays={plays} names={names} onAnswer={answer} />}
         </div>
       ) : null}
 
-      <WinChart className="mt-3" wp={wp} upto={wp.length - 1} mySide={mySide} />
-      <div className="mt-3">
-        <div className="mb-1 text-xs font-semibold text-muted-foreground">Latest plays</div>
-        <PlayList save={save} g={g} plays={recent} />
-      </div>
+      <WinChart className="mt-4" wp={wp} upto={wp.length - 1} mySide={mySide} marks={marks} />
+      {!done && <StatsSoFar plays={plays} upto={plays.length - 1} mySide={mySide} title="The game so far" />}
+      {!done && (
+        <Section title="Latest plays">
+          <PlayList save={save} g={g} plays={recent} />
+        </Section>
+      )}
     </Overlay>
+  );
+}
+
+/** One plain sentence about the first half, from the numbers. */
+function HalfRead({ plays, upto, mySide }: { plays: PlayLog[]; upto: number; mySide: 0 | 1 }) {
+  const st = statsSoFar(plays, upto);
+  const me = st[mySide];
+  const them = st[mySide === 0 ? 1 : 0];
+  const parts: string[] = [`You have ${me.yards} yards to their ${them.yards}.`];
+  if (me.turnovers !== them.turnovers) parts.push(me.turnovers > them.turnovers ? `You've given it away ${me.turnovers} ${me.turnovers === 1 ? "time" : "times"} to their ${them.turnovers}.` : `You've taken it away ${them.turnovers} ${them.turnovers === 1 ? "time" : "times"}.`);
+  if (me.pass + me.rush > 0) parts.push(me.rush > me.pass ? `The run is working: ${me.rush} on the ground.` : them.sacked + me.sacked > 0 && me.sacked >= 3 ? `Protection is a problem: sacked ${me.sacked} times.` : `${me.pass} through the air.`);
+  return <p className="mt-1 text-xs leading-snug text-muted-foreground">{parts.join(" ")}</p>;
+}
+
+/** The final: who won, the score by its plays, the stats that decided it, and your calls. */
+function Postgame({ save, g, plays, mySide, myScore, theirs, onBox, onClose }: { save: RebuildSave; g: ScheduledGame; plays: PlayLog[]; mySide: 0 | 1; myScore: number; theirs: number; onBox: () => void; onClose: () => void }) {
+  const won = myScore > theirs;
+  const opp = save.teams[mySide === 0 ? g.a : g.h];
+  useEffect(() => {
+    if (won) celebrate({ tag: "Win", title: `${myScore}-${theirs} over the ${opp?.nick ?? ""}`, tone: "gold" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div className="mt-3">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <div className={`font-display text-[2.6rem] leading-none ${won ? "text-primary" : ""}`}>{won ? "You win" : myScore < theirs ? "You lose" : "A tie"}</div>
+          <div className="mt-1 text-sm text-muted-foreground">
+            {myScore}-{theirs} {mySide === 0 ? "over" : "at"} the {opp?.nick}
+            {plays.some((p) => p.q >= 5) ? " in overtime" : ""}
+          </div>
+        </div>
+      </div>
+      <CallReport save={save} plays={plays} side={mySide} />
+      <div className="mt-3 space-y-2">
+        <Cta onClick={onClose}>Back to the team</Cta>
+        <Ghost className="w-full" onClick={onBox}>
+          Full box score
+        </Ghost>
+      </div>
+      {save.box[g.id] ? (
+        <Section title="How it was decided">
+          <TeamStats box={save.box[g.id] as NonNullable<RebuildSave["box"][string]>} homeAb={save.teams[g.h]?.ab ?? ""} awayAb={save.teams[g.a]?.ab ?? ""} flip={mySide === 0} />
+        </Section>
+      ) : (
+        <StatsSoFar plays={plays} upto={plays.length - 1} mySide={mySide} title="How it was decided" />
+      )}
+      <ScoringSummary save={save} g={g} plays={plays} upto={plays.length - 1} />
+    </div>
   );
 }
 
@@ -486,12 +646,12 @@ const lineupName = (l: Lineup, id: string) => {
   return parts.length > 1 ? parts.slice(1).join(" ") : p.n;
 };
 
-function Overlay({ title, onClose, children }: { title?: string; onClose: () => void; children: ReactNode }) {
+function Overlay({ title, onClose, children, team }: { title?: string; onClose: () => void; children: ReactNode; team?: Team | undefined }) {
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-background">
+    <div className="rebuild fixed inset-0 z-50 overflow-y-auto bg-background" style={teamVars(team)}>
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background/95 px-3 pb-2 pt-[calc(0.5rem+var(--safe-top,0px))] backdrop-blur">
-        <span className="truncate text-sm font-semibold">{title}</span>
-        <button type="button" onClick={onClose} aria-label="Close" className="rounded-full bg-surface-2 p-1.5">
+        <span className="truncate font-display text-lg leading-none">{title}</span>
+        <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center bg-surface">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -530,30 +690,60 @@ export function WatchGame({ save, id, onClose }: { save: RebuildSave; id: string
     if (x.s) score = [x.s[0], x.s[1]];
   }
   const shown = plays.slice(0, i + 1).reverse().slice(0, 12);
+  const banner = bannerFor(p);
+  const marks = scoringSummary(plays).map((x) => ({ i: x.i, mine: x.side === mySide }));
+  const half = halftimeAt(plays);
+  const over = i >= plays.length - 1;
+  const ms = SPEEDS.find((x) => x.k === speed)?.ms ?? 700;
   return (
-    <Overlay onClose={onClose} title={`Watch · ${g.po ? ROUND_NAME[g.po] : weekLabel(g.week)}`}>
-      <Scoreboard save={save} g={g} score={score} q={p.q} t={p.t} sub={p.dn > 0 ? `${ord(p.dn)} & ${p.tg} · ball on the ${spot(p.yl)}` : undefined} />
-      <FieldPlay className="mt-2" play={p} offTeam={save.teams[p.o === 0 ? g.h : g.a]} defTeam={save.teams[p.o === 0 ? g.a : g.h]} name={names} ms={Math.round((SPEEDS.find((x) => x.k === speed)?.ms ?? 700) * 0.85)} />
-      <div className="mt-1 text-center text-xs text-muted-foreground">{p.txt}</div>
-      <WinChart className="mt-2" wp={wp} upto={i} mySide={mySide} />
+    <Overlay onClose={onClose} title={`Watch · ${g.po ? ROUND_NAME[g.po] : weekLabel(g.week)}`} team={save.teams[save.team]}>
+      <Scoreboard save={save} g={g} score={score} q={p.q} t={p.t} ball={p.o} final={over} sub={over ? undefined : p.dn > 0 ? `${ord(p.dn)} & ${p.tg} · ball on the ${spot(p.yl)}` : undefined} />
+      <div className="-mx-3">
+        <BannerStrip b={banner} team={banner ? save.teams[banner.side === 0 ? g.h : g.a] : undefined} playKey={i} />
+      </div>
+      <FieldPlay play={p} offTeam={save.teams[p.o === 0 ? g.h : g.a]} defTeam={save.teams[p.o === 0 ? g.a : g.h]} name={names} ms={Math.round(ms * 0.85)} />
+      <div className="mt-1 min-h-8 text-center text-xs leading-snug text-muted-foreground">{p.txt}</div>
       <div className="mt-2 flex items-center gap-2">
-        <button type="button" onClick={() => setPlaying((x) => !x)} aria-label={playing ? "Pause" : "Play"} className="flex h-10 w-10 items-center justify-center bg-foreground text-background">
-          {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+        <button type="button" onClick={() => (over ? (setI(0), setPlaying(true)) : setPlaying((x) => !x))} aria-label={over ? "Watch again" : playing ? "Pause" : "Play"} className="flex h-11 w-11 shrink-0 items-center justify-center bg-foreground text-background">
+          {playing && !over ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
         </button>
-        <div className="flex flex-1 gap-1 border border-border bg-surface p-1">
+        <div className="flex flex-1 gap-px border border-border bg-border">
           {SPEEDS.map((s) => (
-            <button key={s.k} type="button" onClick={() => setSpeed(s.k)} className={`h-8 flex-1 text-sm font-semibold ${speed === s.k ? "bg-foreground text-background" : "text-muted-foreground"}`}>
+            <button key={s.k} type="button" aria-pressed={speed === s.k} onClick={() => setSpeed(s.k)} className={`h-10 flex-1 text-sm font-semibold ${speed === s.k ? "bg-foreground text-background" : "bg-background text-muted-foreground"}`}>
               {s.label}
             </button>
           ))}
         </div>
-        <button type="button" onClick={() => setI(plays.length - 1)} aria-label="Skip to the end" className="flex h-10 w-10 items-center justify-center border border-border bg-surface-2">
+        <button type="button" onClick={() => setI(plays.length - 1)} aria-label="Skip to the end" className="flex h-11 w-11 shrink-0 items-center justify-center border border-border">
           <FastForward className="h-4 w-4" />
         </button>
       </div>
-      <input type="range" min={0} max={plays.length - 1} value={i} onChange={(e) => setI(Number(e.target.value))} className="mt-2 w-full accent-primary" aria-label="Game position" />
+      {/* The whole game as one bar: drag anywhere, or jump to halftime. */}
+      <div className="relative mt-2">
+        <input type="range" min={0} max={plays.length - 1} value={i} onChange={(e) => setI(Number(e.target.value))} className="w-full accent-[var(--tm-ink)]" aria-label="Position in the game" />
+        {half > 0 && (
+          <button type="button" onClick={() => setI(half)} className="absolute -bottom-3 text-[10px] font-semibold text-muted-foreground" style={{ left: `${(half / Math.max(1, plays.length - 1)) * 100}%`, transform: "translateX(-50%)" }}>
+            Half
+          </button>
+        )}
+      </div>
+      {half > 0 && i === half && (
+        <div className="rb-edge mt-4 bg-surface px-3 py-2">
+          <div className="font-display text-xl leading-none">Halftime</div>
+          <HalfRead plays={plays} upto={half} mySide={mySide} />
+        </div>
+      )}
+      <WinChart className="mt-5" wp={wp} upto={i} mySide={mySide} marks={marks} />
+      {over && save.box[id] ? (
+        <Section title="Final stats">
+          <TeamStats box={save.box[id] as NonNullable<RebuildSave["box"][string]>} homeAb={save.teams[g.h]?.ab ?? ""} awayAb={save.teams[g.a]?.ab ?? ""} flip={mySide === 0} />
+        </Section>
+      ) : (
+        <StatsSoFar plays={plays} upto={i} mySide={mySide} title="The game so far" />
+      )}
+      <ScoringSummary save={save} g={g} plays={plays} upto={i} onJump={setI} />
       <Segmented
-        className="mt-2"
+        className="mt-5"
         value={view}
         onChange={setView}
         options={[
@@ -565,13 +755,13 @@ export function WatchGame({ save, id, onClose }: { save: RebuildSave; id: string
         {view === "plays" ? (
           <PlayList save={save} g={g} plays={shown} />
         ) : (
-          <div className="space-y-1">
+          <div className="rb-list">
             {dr
               .filter((d) => d.from <= i)
               .map((d, k) => {
                 const t = save.teams[d.o === 0 ? g.h : g.a];
                 return (
-                  <button key={k} type="button" onClick={() => setI(Math.min(plays.length - 1, d.to))} className="flex w-full items-center gap-2 bg-surface-2 px-2 py-1.5 text-left text-sm">
+                  <button key={k} type="button" onClick={() => setI(Math.min(plays.length - 1, d.to))} className="flex w-full items-center gap-2 py-2 text-left text-sm active:bg-surface-2/60">
                     <TeamMark team={t} size={22} />
                     <span className="w-8 text-xs text-muted-foreground">{qText(d.q)}</span>
                     <span className="flex-1 truncate">

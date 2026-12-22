@@ -3289,3 +3289,7 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .rb-field { position: relative; border: 1px solid var(--border);
   background: repeating-linear-gradient(0deg, color-mix(in oklch, var(--success) 9%, var(--background)) 0 3.4rem, color-mix(in oklch, var(--success) 5%, var(--background)) 3.4rem 6.8rem); }
 .rb-scrimmage { display: block; height: 3px; margin: 0 -.375rem .75rem; background: var(--tm-ink); box-shadow: 0 3px 0 -1px var(--tm2); opacity: .9; }
+/* Big-play banner on the game screens: wipes in from the left with the play. */
+.rb-banner { animation: rb-banner .34s cubic-bezier(.2, .9, .2, 1) both; }
+@keyframes rb-banner { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .rb-banner { animation: none; } }

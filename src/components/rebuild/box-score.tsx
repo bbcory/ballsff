@@ -7,7 +7,8 @@ import { X } from "lucide-react";
 import { playerMap, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import type { PlayLog } from "@/lib/rebuild/sim";
 import type { Player, StatLine } from "@/lib/rebuild/types";
-import { Segmented, TeamMark } from "./kit";
+import { readableOn, Segmented, TeamMark } from "./kit";
+import { Versus } from "./ui";
 
 type View = "box" | "plays";
 
@@ -33,10 +34,10 @@ export function BoxScoreSheet({ save, id, onClose, openPlayer, onWatch }: { save
               <X className="h-5 w-5" />
             </button>
           </div>
-          <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-            <TeamSide team={away} score={g.as ?? 0} win={(g.as ?? 0) > (g.hs ?? 0)} />
-            <span className="text-xs text-muted-foreground">at</span>
-            <TeamSide team={home} score={g.hs ?? 0} win={(g.hs ?? 0) > (g.as ?? 0)} right />
+          <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch">
+            <TeamSide team={away} score={g.as ?? 0} win={(g.as ?? 0) > (g.hs ?? 0)} mine={g.a === save.team} />
+            <span className="flex w-10 items-center justify-center text-xs text-muted-foreground">at</span>
+            <TeamSide team={home} score={g.hs ?? 0} win={(g.hs ?? 0) > (g.as ?? 0)} right mine={g.h === save.team} />
           </div>
           {plays && onWatch && (
             <button type="button" onClick={() => onWatch(id)} className="mt-3 h-10 w-full bg-foreground text-sm font-semibold text-background">
@@ -102,46 +103,47 @@ export function BoxScoreSheet({ save, id, onClose, openPlayer, onWatch }: { save
   );
 }
 
-function TeamSide({ team, score, win, right }: { team: RebuildSave["teams"][number] | undefined; score: number; win: boolean; right?: boolean }) {
+function TeamSide({ team, score, win, right, mine }: { team: RebuildSave["teams"][number] | undefined; score: number; win: boolean; right?: boolean; mine?: boolean }) {
   return (
-    <div className={`flex items-center gap-2 ${right ? "flex-row-reverse text-right" : ""}`}>
-      <TeamMark team={team} size={40} />
-      <div className="min-w-0">
-        <div className="truncate text-sm font-semibold">{team?.nick}</div>
-        <div className={`font-display text-3xl leading-none tabular-nums ${win ? "" : "text-muted-foreground"}`}>{score}</div>
+    <div className={`relative flex min-w-0 items-center gap-2 px-2.5 py-2 ${right ? "flex-row-reverse text-right" : ""} ${win ? "" : "opacity-60"}`} style={{ background: team?.c ?? "var(--surface-2)", color: readableOn(team?.c ?? "#222222") }}>
+      <i className="absolute inset-x-0 top-0 h-[3px]" style={{ background: team?.c2 ?? "transparent" }} aria-hidden />
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-display text-2xl leading-none">{team?.ab}</div>
+        <div className="mt-0.5 truncate text-[10px] font-semibold opacity-80">{mine ? "You" : team?.nick}</div>
       </div>
+      <div className="rb-num text-[2.6rem]">{score}</div>
     </div>
   );
 }
 
-function TeamStats({ box, homeAb, awayAb }: { box: NonNullable<RebuildSave["box"][string]>; homeAb: string; awayAb: string }) {
-  const [h, a] = box.team;
+/** Team stats as bars growing out from the middle toward the bigger number: away on the left, home on the right. */
+export function TeamStats({ box, homeAb, awayAb, flip }: { box: NonNullable<RebuildSave["box"][string]>; homeAb: string; awayAb: string; /** Put the home team on the left (used when "you" should be first). */ flip?: boolean }) {
+  const [h0, a0] = box.team;
+  const [a, h] = flip ? [h0, a0] : [a0, h0];
   const top = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
-  const rows: [string, string | number, string | number][] = [
-    ["Total yards", a.yds, h.yds],
-    ["Passing", a.py, h.py],
-    ["Rushing", a.ry, h.ry],
-    ["First downs", a.fd, h.fd],
-    ["3rd down", `${a.d3c}/${a.d3a}`, `${h.d3c}/${h.d3a}`],
-    ["Turnovers", a.to, h.to],
-    ["Sacks", a.sacks, h.sacks],
-    ["Penalties", `${a.pen}-${a.peny}`, `${h.pen}-${h.peny}`],
-    ["Possession", top(a.top), top(h.top)],
-  ];
   return (
-    <div className="mb-4 overflow-hidden border border-border">
-      <div className="flex bg-surface px-3 py-1.5 text-xs font-semibold text-muted-foreground">
-        <span className="w-14">{awayAb}</span>
-        <span className="flex-1 text-center">Team stats</span>
-        <span className="w-14 text-right">{homeAb}</span>
+    <div className="mb-4">
+      <div className="mb-1 flex justify-between text-xs font-semibold text-muted-foreground">
+        <span>{flip ? homeAb : awayAb}</span>
+        <span>Team stats</span>
+        <span>{flip ? awayAb : homeAb}</span>
       </div>
-      {rows.map(([label, av, hv]) => (
-        <div key={label} className="flex border-t border-border px-3 py-1.5 text-sm tabular-nums">
-          <span className="w-14 font-semibold">{av}</span>
-          <span className="flex-1 text-center text-muted-foreground">{label}</span>
-          <span className="w-14 text-right font-semibold">{hv}</span>
-        </div>
-      ))}
+      <Versus label="Total yards" a={a.yds} b={h.yds} />
+      <Versus label="Passing" a={a.py} b={h.py} />
+      <Versus label="Rushing" a={a.ry} b={h.ry} />
+      <Versus label="First downs" a={a.fd} b={h.fd} />
+      <Versus label="Turnovers" a={a.to} b={h.to} lowerWins />
+      <Versus label="Sacks made" a={a.sacks} b={h.sacks} />
+      <Versus label="Penalty yards" a={a.peny} b={h.peny} lowerWins />
+      <div className="mt-1.5 grid grid-cols-3 border-t border-border/70 pt-1.5 text-center text-xs">
+        <span className="text-left font-semibold tabular-nums">
+          {a.d3c}/{a.d3a} · {top(a.top)}
+        </span>
+        <span className="text-muted-foreground">3rd down · time</span>
+        <span className="text-right font-semibold tabular-nums">
+          {h.d3c}/{h.d3a} · {top(h.top)}
+        </span>
+      </div>
     </div>
   );
 }
