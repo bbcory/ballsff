@@ -7,6 +7,13 @@ import type { LabPlayer } from "@/lib/lab";
 import type { BuildInput, BuildResult } from "./shared";
 import { eyebrow, lastWeek, pick, round1, seeded, SKILL, sum, teamName, weeks } from "./shared";
 import { STARTER_PPG } from "../post-agent-sense";
+import { canonicalTeamCode } from "../nfl-team-codes";
+
+/**
+ * One code per team for the room totals. Usage rows can name the Rams "LA" for older weeks and "LAR" for the
+ * newest (Dec 21, 2026: a Rams TE "outscored his own WR room" when that room held only Week 15).
+ */
+const teamKey = (t: string | null | undefined) => { const c = canonicalTeamCode(t); return c === "LA" ? "LAR" : c; };
 
 export const id = "stat-shock";
 export const offseason = false;
@@ -31,7 +38,7 @@ export function build(input: BuildInput): BuildResult {
   // Season totals by the team each game was played for (never borrow pre-trade games).
   const room = new Map<string, { total: number; n: Set<string> }>();
   for (const p of skill) for (const w of done(p.id)) {
-    const key = `${(w.team ?? p.team).toUpperCase()}:${p.pos}`;
+    const key = `${teamKey(w.team ?? p.team)}:${p.pos}`;
     const r = room.get(key) ?? { total: 0, n: new Set<string>() };
     r.total += w.ppr; r.n.add(p.id); room.set(key, r);
   }
@@ -42,7 +49,7 @@ export function build(input: BuildInput): BuildResult {
     const mine = pts.get(p.id) ?? 0;
     for (const grp of ["WR", "RB", "TE"]) {
       if (grp === p.pos) continue;
-      const rooms = [...room.entries()].filter(([k, r]) => k.endsWith(`:${grp}`) && r.n.size >= 4 && r.total < mine && !k.startsWith(`${p.team}:`))
+      const rooms = [...room.entries()].filter(([k, r]) => k.endsWith(`:${grp}`) && r.n.size >= 4 && r.total < mine && !k.startsWith(`${teamKey(p.team)}:`))
         .map(([k, r]) => ({ team: k.split(":")[0]!, total: round1(r.total), n: r.n.size })).sort((a, b) => a.total - b.total);
       if (rooms.length < 2) continue;
       const two = [rooms[1]!, rooms[0]!];
@@ -86,7 +93,7 @@ export function build(input: BuildInput): BuildResult {
   }
   // 4. A tight end beat his own team's whole WR room.
   for (const te of skill.filter((p) => p.pos === "TE")) {
-    const r = room.get(`${te.team}:WR`);
+    const r = room.get(`${teamKey(te.team)}:WR`);
     const mine = pts.get(te.id) ?? 0;
     if (r && r.n.size >= 3 && mine > r.total) cands.push({
       kind: "te-vs-room", score: mine / r.total + 0.2, ids: [te.id],
