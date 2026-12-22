@@ -1,7 +1,7 @@
-/** Rebuild's front page: the franchise you were in, the other ones, the four sports, and the games you can jump into. */
+/** Rebuild's front page: the franchise you were in, the other ones, the four sports, and the way over to Gameday. */
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Gamepad2, Users } from "lucide-react";
+import { ChevronRight, Users } from "lucide-react";
 import { Surface, Wordmark } from "./art";
 import { useApp } from "./use-app";
 import { teamVars } from "../ui";
@@ -10,7 +10,7 @@ import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import { listEverySave, SPORT_KEYS, SPORTS, type AnySave, type SportKey } from "@/lib/rebuild/app";
 import type { Team } from "@/lib/rebuild/types";
 
-export type Go = (to: { at: "home" | "franchise" | "jump" | "more"; sport?: SportKey; begin?: boolean }) => void;
+export type Go = (to: { at: "home" | "franchise" | "gameday" | "more"; sport?: SportKey; begin?: boolean }) => void;
 
 let built = false;
 
@@ -30,28 +30,26 @@ export function AppHome({ go }: { go: Go }) {
   const fav = mine === undefined ? undefined : APP_TEAMS[app.sport][mine];
   const open = (s: AnySave) => void navigate({ to: "/rebuild/$slot", params: { slot: s.slot }, search: { tab: "hub" } });
 
-  const jump = (
-    <section key="jump" className="mt-8">
-      <h2 className="font-display text-2xl leading-none">Jump In</h2>
-      <p className="mt-1 text-[13px] text-muted-foreground">Play the games yourself. No franchise needed.</p>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        {SPORT_KEYS.filter((k) => SPORTS[k].jump).map((k) => (
-          <button key={k} type="button" onClick={() => go({ at: "jump", sport: k })} className="ra-tile flex h-28 flex-col justify-end p-3 text-left">
-            <Surface sport={k} className="ra-surface" />
-            <Gamepad2 className="relative mb-auto h-5 w-5 text-[var(--tm-ink)]" aria-hidden />
-            <span className="relative font-display text-2xl leading-none">{SPORTS[k].name}</span>
-          </button>
-        ))}
-      </div>
-      <button type="button" onClick={() => go({ at: "franchise", sport: "nba" })} className="mt-2 flex w-full items-center gap-3 border border-border bg-surface p-3 text-left">
-        <Users className="h-5 w-5 shrink-0 text-[var(--tm-ink)]" aria-hidden />
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">Run a league with friends</span>
-          <span className="block text-xs text-muted-foreground">Basketball. Everyone takes a team in the same league.</span>
+  const gameday = (
+    <section key="gameday" className="mt-8">
+      <button type="button" onClick={() => go({ at: "gameday" })} className="gmd ra-gameday">
+        <span className="gmd-word !m-0">Gameday</span>
+        <span className="mt-2 flex items-end justify-between gap-3">
+          <span className="text-[15px] leading-snug">Play the games yourself, against the computer or a real person. Ranked, with a new season every month.</span>
+          <ChevronRight className="h-6 w-6 shrink-0" aria-hidden />
         </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
       </button>
     </section>
+  );
+  const friends = (
+    <button key="friends" type="button" onClick={() => go({ at: "franchise", sport: "nba" })} className="mt-2 flex w-full items-center gap-3 border border-border bg-surface p-3 text-left">
+      <Users className="h-5 w-5 shrink-0 text-[var(--tm-ink)]" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">Run a league with friends</span>
+        <span className="block text-xs text-muted-foreground">Basketball. Everyone takes a team in the same league.</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+    </button>
   );
   const sports = (
     <section key="sports" className="mt-8">
@@ -123,7 +121,7 @@ export function AppHome({ go }: { go: Go }) {
       )}
 
       {/* What he said he came for goes first. */}
-      {app.style === "field" ? [jump, sports] : [sports, jump]}
+      {app.style === "field" ? [gameday, sports, friends] : [sports, friends, gameday]}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Ellipsis, Gamepad2, Home, Trophy } from "lucide-react";
+import { Ellipsis, Home, Trophy } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
 import { AppHome, type Go } from "@/components/rebuild/app/home";
 import { Surface } from "@/components/rebuild/app/art";
@@ -11,7 +11,7 @@ import { useRebuildAccess } from "@/lib/rebuild-flag";
 import { SPORT_KEYS, SPORTS, type SportKey } from "@/lib/rebuild/app";
 import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import type { Team } from "@/lib/rebuild/types";
-import type { RebuildPack } from "@/lib/rebuild/pack";
+import { GAMEDAY_TABS, GamedayApp, type GamedayTab } from "@/components/gameday/app";
 
 // The front page has to open at once, so each sport and tab downloads only when it's opened.
 const DOORS = {
@@ -20,23 +20,20 @@ const DOORS = {
   mlb: lazy(() => import("@/components/rebuild/mlb/mlb-door").then((m) => ({ default: m.MlbDoor }))),
   nhl: lazy(() => import("@/components/rebuild/nhl/nhl-door").then((m) => ({ default: m.NhlDoor }))),
 };
-const StartScreen = lazy(() => import("@/components/rebuild/start-screen").then((m) => ({ default: m.StartScreen })));
-const NbaJump = lazy(() => import("@/components/rebuild/nba/nba-jump").then((m) => ({ default: m.NbaJump })));
 const AppMore = lazy(() => import("@/components/rebuild/app/more").then((m) => ({ default: m.AppMore })));
 
-type At = "home" | "franchise" | "jump" | "more";
+type At = "home" | "franchise" | "gameday" | "more";
 interface Search {
-  /** `?do=game` opens a full football game against the computer straight away (the Games front page's button). */
-  do?: "game" | undefined;
   at?: At | undefined;
+  /** Gameday's own tab. */
+  g?: GamedayTab | undefined;
   sport?: SportKey | undefined;
   /** Straight into starting a franchise with your team. */
   begin?: boolean | undefined;
 }
-const TABS: [At, string, typeof Home][] = [
+const TABS: [Exclude<At, "gameday">, string, typeof Home][] = [
   ["home", "Home", Home],
   ["franchise", "Franchise", Trophy],
-  ["jump", "Jump In", Gamepad2],
   ["more", "More", Ellipsis],
 ];
 
@@ -49,8 +46,9 @@ export const Route = createFileRoute("/rebuild/")({
     ],
   }),
   validateSearch: (s: Record<string, unknown>): Search => ({
-    ...(s["do"] === "game" ? { do: "game" as const } : {}),
-    ...(TABS.some(([k]) => k === s["at"]) ? { at: s["at"] as At } : {}),
+    // "jump" and "do=game" are what Gameday was called in links from before.
+    ...(s["at"] === "gameday" || s["at"] === "jump" || s["do"] === "game" ? { at: "gameday" as const } : TABS.some(([k]) => k === s["at"]) ? { at: s["at"] as At } : {}),
+    ...(GAMEDAY_TABS.some(([k]) => k === s["g"]) ? { g: s["g"] as GamedayTab } : {}),
     ...(SPORT_KEYS.includes(s["sport"] as SportKey) ? { sport: s["sport"] as SportKey } : {}),
     ...(s["begin"] === true || s["begin"] === 1 ? { begin: true } : {}),
   }),
@@ -66,7 +64,7 @@ function RebuildApp() {
   // Storage is only readable once we're on the phone; until then nothing pops up.
   const [here, setHere] = useState(false);
   useEffect(() => setHere(true), []);
-  const at: At = search.do ? "jump" : (search.at ?? "home");
+  const at: At = search.at ?? "home";
   const sport = search.sport ?? app.sport;
   // The page wears your team in the sport you're looking at.
   const mine = app.teams[sport];
@@ -76,7 +74,8 @@ function RebuildApp() {
     void navigate({ to: "/rebuild", search: { ...(to.at === "home" ? {} : { at: to.at }), ...(to.sport ? { sport: to.sport } : {}), ...(to.begin ? { begin: true } : {}) } });
     window.scrollTo({ top: 0 });
   };
-  const welcome = here && allowed && !search.do && (replay || !app.seen);
+  // Someone who came for Gameday isn't walked through running a franchise.
+  const welcome = here && allowed && at !== "gameday" && (replay || !app.seen);
   const nav = (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[var(--safe-bottom,0px)] backdrop-blur-md">
       <div className="mx-auto flex max-w-xl desk:max-w-4xl">
@@ -89,24 +88,30 @@ function RebuildApp() {
       </div>
     </nav>
   );
+  if (at === "gameday" && allowed)
+    return (
+      <GamedayApp
+        tab={search.g ?? "play"}
+        sport={search.sport}
+        onTab={(g) => void navigate({ to: "/rebuild", search: { at: "gameday", ...(search.sport ? { sport: search.sport } : {}), ...(g === "play" ? {} : { g }) } })}
+        onSport={(k) => void navigate({ to: "/rebuild", search: { at: "gameday", sport: k, ...(search.g ? { g: search.g } : {}) }, replace: true })}
+      />
+    );
   return (
     <>
       <RebuildShell title="Rebuild" home bottom={nav} team={team as unknown as Team | undefined}>
         {at === "home" && <AppHome go={go} />}
         <Suspense fallback={<div className="mt-3 h-24 animate-pulse bg-surface" />}>
         {at === "franchise" && <FranchiseTab sport={sport} go={go} begin={!!search.begin} />}
-        {at === "jump" && <JumpTab sport={search.do ? "nfl" : sport} go={go} open={search.do} />}
         {at === "more" && <AppMore replay={() => setReplay(true)} />}
         </Suspense>
       </RebuildShell>
       {welcome && (
         <Walkthrough
-          onDone={(how, k, team) => {
+          onDone={(how, k) => {
             setReplay(false);
-            // Football's Jump In keeps its own team: start it on the same one.
-            if (k === "nfl" && team !== undefined) jumpTeam(team);
             if (how === "franchise") go({ at: "franchise", sport: k, begin: true });
-            else if (how === "jump") go({ at: "jump", sport: k });
+            else if (how === "jump") go({ at: "gameday", sport: k });
             else go({ at: "home" });
           }}
         />
@@ -115,16 +120,7 @@ function RebuildApp() {
   );
 }
 
-/** Give Jump In football the same team, keeping whatever else is set there (gameday/prefs.tsx). */
-function jumpTeam(team: number) {
-  try {
-    localStorage.setItem("bb-jumpin-prefs", JSON.stringify({ ...(JSON.parse(localStorage.getItem("bb-jumpin-prefs") ?? "{}") as object), team }));
-  } catch {
-    /* private mode */
-  }
-}
-
-/** A sport's name over its playing surface: the top of the Franchise and Jump In tabs. */
+/** A sport's name over its playing surface: the top of the Franchise tab. */
 function SportHead({ sport, note }: { sport: SportKey; note: string }) {
   return (
     <div className="ra-tile mb-4 mt-3 flex h-24 flex-col justify-end p-3">
@@ -143,22 +139,6 @@ function FranchiseTab({ sport, go, begin }: { sport: SportKey; go: Go; begin: bo
       <Chips value={sport} onChange={(k) => go({ at: "franchise", sport: k })} options={SPORT_KEYS.map((k) => ({ v: k, label: SPORTS[k].name }))} />
       <SportHead sport={sport} note={SPORTS[sport].pitch} />
       <Door key={`${sport}${begin}`} begin={begin ? { team: app.teams[sport] } : undefined} />
-    </>
-  );
-}
-
-function JumpTab({ sport: want, go, open }: { sport: SportKey; go: Go; open?: "game" | undefined }) {
-  const [app] = useApp();
-  const [pack, setPack] = useState<RebuildPack | null>(null);
-  const sport = SPORTS[want].jump ? want : "nfl";
-  useEffect(() => {
-    if (sport === "nfl") void import("@/lib/rebuild/store").then((m) => m.loadPack()).then(setPack).catch(() => undefined);
-  }, [sport]);
-  return (
-    <>
-      <Chips value={sport} onChange={(k) => go({ at: "jump", sport: k })} options={SPORT_KEYS.filter((k) => SPORTS[k].jump).map((k) => ({ v: k, label: SPORTS[k].name }))} />
-      <SportHead sport={sport} note="Play the games yourself" />
-      {sport === "nfl" ? <StartScreen pack={pack} open={open} /> : <NbaJump team={app.teams.nba} />}
     </>
   );
 }

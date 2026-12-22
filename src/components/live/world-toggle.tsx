@@ -3,16 +3,17 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { lastScoresSport } from "@/lib/scores-sport";
 import type { SportKey } from "@/lib/sports-config";
 import { useQuery } from "@tanstack/react-query";
-import { FlaskConical, Gamepad2, HeartPulse, Layers, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
+import { FlaskConical, Gamepad2, Hammer, HeartPulse, Layers, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
 import { gamesDotQuery } from "@/lib/games/dot";
 import { useAuth } from "@/lib/auth";
 import { packBadgeQuery } from "@/lib/packs-queries";
 
+import { useRebuildAccess } from "@/lib/rebuild-flag";
 import { usePredictEnabled } from "@/lib/predict-flag";
 import { useActiveLeague } from "@/lib/active-league";
 import { inSection, useSpotJump } from "@/components/spot-link";
 
-/** Full-width section switcher: Fantasy, Scores, Cards, Games, Lab, Status, Stubs (and Predict when on). Even tabs, icon + label. Cards shows a dot when today's free pack is waiting; Games when today's dailies are unplayed. */
+/** Full-width section switcher: Fantasy, Scores, Cards, Games (Rebuild for whoever can open it), Lab, Status, Stubs (and Predict when on). Even tabs, icon + label. Cards shows a dot when today's free pack is waiting; Games when today's dailies are unplayed. */
 export function WorldToggle({ vertical = false }: { vertical?: boolean } = {}) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const scores = pathname.startsWith("/live");
@@ -21,12 +22,15 @@ export function WorldToggle({ vertical = false }: { vertical?: boolean } = {}) {
   const lab = pathname.startsWith("/lab");
   const status = pathname.startsWith("/status");
   const cards = pathname.startsWith("/cards");
-  const games = pathname.startsWith("/games") || pathname.startsWith("/rebuild");
-  const fantasy = !scores && !predict && !stubs && !lab && !status && !cards && !games;
+  const games = pathname.startsWith("/games");
+  const rebuild = pathname.startsWith("/rebuild");
+  // Whoever can open Rebuild (everyone after launch) gets it in the Games spot; the games move to Levels.
+  const showRebuild = useRebuildAccess().allowed;
+  const fantasy = !scores && !predict && !stubs && !lab && !status && !cards && !games && !rebuild && !(showRebuild && pathname.startsWith("/points"));
   const { user } = useAuth();
   const badge = useQuery({ ...packBadgeQuery(), enabled: Boolean(user) });
   const packReady = Boolean(badge.data?.ready);
-  const gamesDot = useQuery({ ...gamesDotQuery(), enabled: Boolean(user) && !games });
+  const gamesDot = useQuery({ ...gamesDotQuery(), enabled: Boolean(user) && !games && !showRebuild });
   const showPredict = usePredictEnabled();
   // Scores opens on the last sport you looked at, else your league's sport.
   const leagueSport = useActiveLeague().activeLeague?.sport ?? "nfl";
@@ -53,10 +57,14 @@ export function WorldToggle({ vertical = false }: { vertical?: boolean } = {}) {
         <Layers className={ic} />Cards
         {packReady && !cards && <span aria-hidden className={`absolute ${dot} h-2 w-2 rounded-full bg-primary ring-2 ring-background animate-pulse`} />}
       </Link>
-      <Link onClick={(e) => jump(e, inSection("games"), "/games")} to="/games" aria-label={gamesDot.data ? "Games — today's dailies are waiting" : "Games"} className={`${base} relative ${games ? "bg-games/15 text-games" : off}`}>
-        <Gamepad2 className={ic} />Games
-        {gamesDot.data && !games && <span aria-hidden className={`absolute ${dot} h-2 w-2 rounded-full bg-games ring-2 ring-background animate-pulse`} />}
-      </Link>
+      {showRebuild ? (
+        <Link onClick={(e) => jump(e, inSection("rebuild"), "/rebuild")} to="/rebuild" aria-label="Rebuild" className={`${base} ${rebuild ? on : off}`}><Hammer className={ic} />Rebuild</Link>
+      ) : (
+        <Link onClick={(e) => jump(e, inSection("games"), "/games")} to="/games" aria-label={gamesDot.data ? "Games — today's dailies are waiting" : "Games"} className={`${base} relative ${games ? "bg-games/15 text-games" : off}`}>
+          <Gamepad2 className={ic} />Games
+          {gamesDot.data && !games && <span aria-hidden className={`absolute ${dot} h-2 w-2 rounded-full bg-games ring-2 ring-background animate-pulse`} />}
+        </Link>
+      )}
       <Link onClick={(e) => jump(e, inSection("lab"), "/lab")} to="/lab" aria-label="Lab" className={`${base} ${lab ? "bg-lab/15 text-lab" : off}`}><FlaskConical className={ic} />Lab</Link>
       <Link onClick={(e) => jump(e, inSection("status"), "/status")} to="/status" search={{ sport: "nfl", group: "status", player: undefined }} aria-label="Status" className={`${base} ${status ? "bg-destructive/15 text-destructive" : off}`}><HeartPulse className={ic} />Status</Link>
       <Link onClick={(e) => jump(e, inSection("stubs"), "/stubs")} to="/stubs" aria-label="Stubs" className={`${base} ${stubs ? on : off}`}><Ticket className={ic} />Stubs</Link>
