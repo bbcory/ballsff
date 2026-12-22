@@ -236,6 +236,8 @@ export interface Stadium {
   setKit(kit: Kit): void;
   /** Per-frame life: the ribbons scroll, the crowd sways, and it all brightens on a big play. */
   tick(clock: number, hype: number): void;
+  /** Put a word up on the big screens and ribbon boards for a few seconds (TOUCHDOWN, SACK…). */
+  celebrate(text: string, color: string): void;
   dispose(): void;
 }
 
@@ -273,6 +275,7 @@ export function buildStadium(): Stadium {
   ring.add(sweep(A, B, R, 56, 53, 46, 55, 1, dark));
   // A strip of white light under the roof edge.
   const rim = new THREE.MeshBasicMaterial({ color: 0xfff6dc, side: THREE.DoubleSide, fog: false });
+  rim.color.multiplyScalar(9);
   ring.add(sweep(A, B, R, 46, 54.6, 46, 53.6, 1, rim));
 
   // Big screens behind both end zones, on top of the lower deck.
@@ -295,6 +298,7 @@ export function buildStadium(): Stadium {
   const glow = new THREE.SpriteMaterial({ map: glowTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   const beamMat = new THREE.MeshBasicMaterial({ color: 0xdfe8ff, transparent: true, opacity: 0.028, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
   const bankMat = new THREE.MeshBasicMaterial({ color: 0xfffbe8, fog: false });
+  bankMat.color.multiplyScalar(12);
   for (const sx of [-1, 1])
     for (const abs of [-4, 28, 72, 104]) {
       const x = sx * (A + 47);
@@ -410,7 +414,51 @@ export function buildStadium(): Stadium {
     }
   };
 
+  let partyTex: THREE.Texture | null = null;
+  let partyUntil = -1;
+  let now = 0;
+  const celebrate = (text: string, color: string) => {
+    const [cv, c] = canvasOf(1024, 384);
+    c.fillStyle = color;
+    c.fillRect(0, 0, 1024, 384);
+    const g = c.createRadialGradient(512, 192, 40, 512, 192, 620);
+    g.addColorStop(0, "rgba(255,255,255,0.35)");
+    g.addColorStop(1, "rgba(0,0,0,0.45)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 1024, 384);
+    c.font = "900 170px system-ui, sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    const tw = c.measureText(text).width;
+    c.save();
+    c.translate(512, 200);
+    if (tw > 940) c.scale(940 / tw, 1);
+    c.lineWidth = 14;
+    c.strokeStyle = "rgba(0,0,0,0.55)";
+    c.strokeText(text, 0, 0);
+    c.fillStyle = lum(color) > 0.7 ? "#10141a" : "#ffffff";
+    c.fillText(text, 0, 0);
+    c.restore();
+    partyTex?.dispose();
+    partyTex = texOf(cv);
+    board.map = partyTex;
+    board.needsUpdate = true;
+    partyUntil = now + 4.5;
+  };
+
   const tick = (clock: number, hype: number) => {
+    now = clock;
+    if (partyUntil > 0 && clock > partyUntil) {
+      partyUntil = -1;
+      board.map = boardTex;
+      board.needsUpdate = true;
+    }
+    // The boards pulse while the place is going off.
+    const pulse = 1 + hype * (0.5 + 0.5 * Math.sin(clock * 18));
+    // (Values over 1 are what the glow pass picks up: the boards are lights, not paint.)
+    ribbon.color.setScalar(3.4 * pulse);
+    ribbon2.color.setScalar(3 * pulse);
+    board.color.setScalar(partyUntil > 0 ? 5 + 1.5 * Math.sin(clock * 14) : 3.2);
     if (ribbonTex) ribbonTex.offset.x = clock * 0.012;
     if (ribbonTex2) ribbonTex2.offset.x = -clock * 0.02;
     // The crowd bounces a little all the time and a lot when something big happens.
@@ -423,7 +471,7 @@ export function buildStadium(): Stadium {
   };
 
   const dispose = () => {
-    for (const t of [crowdTexLow, crowdTexUp, ribbonTex, ribbonTex2, boardTex]) t?.dispose();
+    for (const t of [crowdTexLow, crowdTexUp, ribbonTex, ribbonTex2, boardTex, partyTex]) t?.dispose();
     group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) {
@@ -434,5 +482,5 @@ export function buildStadium(): Stadium {
     });
   };
 
-  return { group, setKit, tick, dispose };
+  return { group, setKit, tick, celebrate, dispose };
 }

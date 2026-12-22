@@ -10,6 +10,7 @@
  * play list are exactly what a simulated game writes — and a game can't be
  * replayed. Leaving hands the rest to your coordinators.
  */
+import { FourthBackdrop } from "./fourth-backdrop";
 import { GameScreen, isSideways } from "./sideways";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "@/components/confirm-host";
@@ -24,7 +25,7 @@ import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/li
 import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
 import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
-import { JumpSettings, sidesMode, starsIn, useJumpPrefs } from "./prefs";
+import { easeFor, JumpSettings, sidesMode, starsIn, useJumpPrefs } from "./prefs";
 import { KickMeter } from "./kick-meter";
 import { ScoreBug } from "./hud";
 import { CycleButton, defJob, DefenseSheet, firstCall, motionOf, nextDefRole, PlayPicker, takeRole, type Call } from "./play-picker";
@@ -153,12 +154,12 @@ export function JumpInGame({
   const sim = useMemo(() => {
     if (!sess || !w || (w.kind !== "off" && w.kind !== "def") || after) return shownSim.current;
     let s: PlaySim;
-    if (w.kind === "off") s = new PlaySim({ off, def, play, look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), motion: motionOf(call), hot: call.hot });
+    if (w.kind === "off") s = new PlaySim({ off, def, play, look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), motion: motionOf(call), hot: call.hot, ease: easeFor(prefs.level, true) });
     else {
       // Their offense against your defense. Their play comes from the situation (seeded by the snap, so changing
       // your coverage doesn't change what they run); you start as the free safety until you tap someone else.
       const their = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)));
-      s = new PlaySim({ off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)) });
+      s = new PlaySim({ off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
       takeRole(s, dRole);
     }
     shownSim.current = s;
@@ -266,10 +267,11 @@ export function JumpInGame({
             }}
           />
         )}
-        {header}
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+        {w?.kind === "fourth" && !kicking && <FourthBackdrop kit={kit} yl={w.yl} />}
+        <div className="relative z-10">{header}</div>
+        <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
           {w?.kind === "fourth" ? (
-            <>
+            <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border border-white/15 bg-background/80 p-4 backdrop-blur-md">
               <div className="font-display text-3xl">4th & {w.togo}</div>
               <div className="text-sm text-muted-foreground">Ball on {spot(w.yl)}. Your call.</div>
               <div className="mt-2 grid w-full max-w-sm gap-2">
@@ -283,7 +285,7 @@ export function JumpInGame({
                   Punt
                 </button>
               </div>
-            </>
+            </div>
           ) : (
             <div className="text-sm text-muted-foreground">Getting the next snap ready…</div>
           )}

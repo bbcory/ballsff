@@ -63,6 +63,7 @@ export function GameScreen({ className = "", style, children }: { className?: st
     transformOrigin: "top left",
     transform: `translateX(${w}px) rotate(90deg)`,
     "--safe-bottom": "0px",
+    "--safe-top": "0px",
     "--side-l": "env(safe-area-inset-top, 0px)",
     "--side-r": "env(safe-area-inset-bottom, 0px)",
   } as CSSProperties;

@@ -163,6 +163,10 @@ export class PlaySim {
   private jukeT = 0;
   private jukeDir = 0;
   private truckT = 0;
+  /** Spin move in progress (seconds left): tacklers slide off, from any side. */
+  private spinT = 0;
+  /** When the offense pressed CATCH on this throw (−1 = not yet). Only the first press of a throw counts. */
+  private grabAt = -1;
   private moveCd = 0;
   private stumbleT = 0;
   private dirVec: [number, number] | null = null;
@@ -288,7 +292,10 @@ export class PlaySim {
         b.mark = r.id;
         const rush = Math.max(A(r.p, "prp"), A(r.p, "prf"));
         // Five rushers on five blockers: nobody gets help, so somebody comes free sooner.
-        r.winAt = clamp(2.85 - (look === "blitz" ? 0.55 : 0) + (A(b.p, "pbk") - rush) * 0.07 + rng.normal() * 0.7 + ease + (b.ab === "anchor" ? 0.6 : 0) - (r.ab === "wrecker" ? 0.45 : 0), 1.2, 7);
+        // (Dec 22, 2026: the base was 2.85 s, which with four rushers meant the first one was home at about 2.4 s
+        // on a quarterback who hadn't moved: sacked by 2.5 s on half of all dropbacks. A thumb on a phone needs
+        // longer than that to read the rings and pull a throw. Now about 3.4 s against four and 2.7 s against a blitz.)
+        r.winAt = clamp(3.85 - (look === "blitz" ? 0.75 : 0) + (A(b.p, "pbk") - rush) * 0.07 + rng.normal() * 0.7 + ease + (b.ab === "anchor" ? 0.6 : 0) - (r.ab === "wrecker" ? 0.45 : 0), 1.7, 8);
       } else {
         // Unblocked: he's coming.
         r.winAt = 1.1 + ease * 0.5;
@@ -459,6 +466,19 @@ export class PlaySim {
     this.events.push("swat");
     return true;
   }
+  /**
+   * The offense's answer to playBall: tell your receiver to go and get it. Pressed in the last 0.38 s before the
+   * ball arrives, he attacks it: better hands, and a defender is less likely to come down with it. Pressed earlier
+   * it does nothing, and only the first press of a throw counts, so it can't be mashed. Never pressing costs
+   * nothing: the catch is rolled exactly as before.
+   */
+  grab() {
+    this.rec("o", "grab");
+    if (!this.ball.air || this.grabAt >= 0) return false;
+    this.grabAt = this.t;
+    this.events.push("grab");
+    return true;
+  }
   /** The old name for playBall(0). */
   swat() {
     return this.playBall(0);
@@ -535,6 +555,21 @@ export class PlaySim {
     }
     this.diveT = 0.3;
     this.events.push("dive");
+    return true;
+  }
+
+  /**
+   * Spin: a full turn through contact. For 0.42 s a tackler from ANY side is much more likely to slide off (agility and
+   * elusiveness decide how much), at the cost of some speed and a longer wait before the next move than a juke.
+   * A juke beats the man in front before he arrives; a spin beats the man who is already on you.
+   */
+  spin() {
+    this.rec("o", "spin");
+    const c = this.carrier();
+    if (!c || !this.hasBall() || this.moveCd > 0 || this.diveT > 0) return false;
+    this.spinT = 0.42;
+    this.moveCd = clamp(1.4 - (A(c.p, "agi", 70) - 70) * 0.018, 0.8, 1.6) * (c.ab === "ankle" ? 0.75 : 1);
+    this.events.push("spin");
     return true;
   }
 
@@ -1354,6 +1389,10 @@ export class PlaySim {
       }
       // A juke isn't free: he gives up a little speed coming out of it.
       if (this.jukeT > 0 && this.truckT <= 0) sp *= 0.86;
+      if (this.spinT > 0) {
+        this.spinT -= dt;
+        sp *= 0.8;
+      }
       // With the ball he cuts harder than he does running a route: agility is how sharp.
       carrier.accel = (15 + (A(carrier.p, "acc", 65) - 60) * 0.3) * clamp(1.25 + (A(carrier.p, "agi", 70) - 60) * 0.05, 1.1, 3.2);
       const diving = this.diveT > 0;
@@ -1399,12 +1438,16 @@ export class PlaySim {
           let p = 0.86 + slowed * 0.12 + (A(e.p, "tak", 68) - 74) * 0.013 - (elude - 80) * 0.012;
           // A juke works on the man in front of him; lowering the shoulder works on anyone he's running at.
           if (this.truckT > 0) p -= (0.18 + (A(carrier.p, "pow", 65) - A(e.p, "tak", 68)) * 0.014 + (carrier.ab === "truck" ? 0.1 : 0)) * (e.ab === "enforcer" ? 0.5 : 1);
+          // Timing: a tackler who arrives while the juke is still happening, or into a spin, is grabbing at air.
+          // This is the skill on offense: the same button pressed a beat early or late is worth nothing.
+          if (this.jukeT > 0) p -= clamp(0.1 + (A(carrier.p, "agi", 70) - 75) * 0.01 + (carrier.ab === "ankle" ? 0.06 : 0), 0.05, 0.28);
+          if (this.spinT > 0) p -= clamp(0.3 + (A(carrier.p, "agi", 70) - 75) * 0.01 + (A(carrier.p, "elu", 65) - 75) * 0.008, 0.15, 0.5);
           if (e.ab === "enforcer") p += 0.07;
           // The last man back doesn't gamble: he breaks down and makes the sure tackle.
           if (carrier.y > 6 && !this.ents.some((x) => x.side === "d" && x !== e && x.stun <= 0 && !x.blk && x.y > carrier.y + 1)) p += 0.09;
           p = clamp(p, 0.2, 0.97) * (held ? 0.3 : 1);
           // The hit stick: a dive that lands is a sure tackle, unless he's mid-juke or lowering the shoulder, and then it whiffs.
-          if (diving) p = this.jukeT > 0 || this.truckT > 0 ? 0.08 : Math.max(p, 0.94);
+          if (diving) p = this.jukeT > 0 || this.truckT > 0 || this.spinT > 0 ? 0.08 : Math.max(p, 0.94);
           if (this.o.rng.next() < p) {
             carrier.pose = "down";
             // The ball can come out: a hit stick that lands or a runner who lowered his shoulder into it is when it happens most.
@@ -1495,6 +1538,10 @@ export class PlaySim {
     const meD = me && me.stun <= 0 ? dist(me.x, me.y, air.x1, air.y1) : 99;
     const going = this.ballGo;
     this.ballGo = null;
+    // Did the offense time its catch? (The press has to come in the last 0.38 s of the flight.)
+    const grabbed = this.grabAt >= 0 && this.t - this.grabAt <= 0.38;
+    this.grabAt = -1;
+    const gk = grabbed ? 0.6 : 1;
     if (me && going && meD < 2.3 && meD < dD + 1.2) [d, dD] = [me, meD];
     // He's playing the ball and he's there. How it goes is mostly about who got to the spot first, not luck.
     const mine = going && d && d.id === this.userDef ? going : null;
@@ -1515,12 +1562,18 @@ export class PlaySim {
     // Short throws are the high-percentage ones; the deeper the ball, the harder the catch.
     const short = air.y1 < 10;
     let p = 0.965 + (short ? 0.02 : 0) + (A(r.p, "cth", 70) - 80) * 0.005 - Math.max(0, dR - 0.8) * 0.08 - Math.max(0, air.y1 - 14) * 0.005 - Math.max(0, air.y1 - 20) * 0.008 + ease * 0.03;
+    if (grabbed) {
+      p += 0.05;
+      this.events.push("snag");
+    }
     // A throw behind the line is a hand-off through the air: only a defender right on him bothers it.
     const reach = air.y1 < 0.5 ? 0.9 : air.y1 > 18 ? 2.3 : 1.7;
     let contested = false;
     if (d && dD < reach) {
       const cov = (A(d.p, "man", 65) + A(d.p, "zon", 65)) / 2 + (d.ab === "lockdown" ? 6 : 0);
       contested = true;
+      // Attacking the ball matters most when somebody is there to take it away.
+      if (grabbed) p += 0.07;
       // A contested ball: his coverage against the receiver's hands in traffic, and on a ball with air under it, who's taller.
       const jump = air.kind === "bullet" ? 0 : ((r.p.ht || 73) - (d.p.ht || 72)) * 0.012 + (r.ab === "jump" ? 0.1 : 0);
       // A defender trailing the receiver has to come through him: when the receiver has the spot, tight coverage costs less.
@@ -1534,16 +1587,16 @@ export class PlaySim {
       // The defender got there first.
       if (mine === "pick") {
         // Going for it: beat him to the spot and it's usually yours. Miss, and you're on the ground while he catches it.
-        if (dD < dR + 0.2 && rng.next() < clamp(0.04 + first * 0.36 + (A(d.p, "bsk", 62) - 70) * 0.006 + (d.ab === "hawk" ? 0.08 : 0), 0.04, 0.75)) return this.pickedOff(d, base);
+        if (dD < dR + 0.2 && rng.next() < clamp(0.04 + first * 0.36 + (A(d.p, "bsk", 62) - 70) * 0.006 + (d.ab === "hawk" ? 0.08 : 0), 0.04, 0.75) * gk) return this.pickedOff(d, base);
         d.stun = 0.7;
         p += 0.1;
       } else if (mine === "swat") {
         // Hands on it to knock it down; once in a while it sticks.
         if (rng.next() < 0.04 * first) return this.pickedOff(d, base);
-      } else if (air.y1 >= 18 && d.y >= r.y - 1 && rng.next() < clamp((0.045 + (A(d.p, "bsk", 62) - 70) * 0.005 + (d.ab === "hawk" ? 0.05 : 0) + help * 0.035) * (dD < dR + 0.6 ? 1 : 0.45) - ease * 0.03, 0.015, 0.3)) {
+      } else if (air.y1 >= 18 && d.y >= r.y - 1 && rng.next() < clamp((0.045 + (A(d.p, "bsk", 62) - 70) * 0.005 + (d.ab === "hawk" ? 0.05 : 0) + help * 0.035) * (dD < dR + 0.6 ? 1 : 0.45) - ease * 0.03, 0.015, 0.3) * gk) {
         // Deep ball, and the defender is on top of the route, not chasing it: he plays it like a receiver.
         return this.pickedOff(d, base);
-      } else if (dD < dR - 0.35 && rng.next() < clamp(((short ? 0.03 : 0.04) + (A(d.p, "bsk", 62) - 70) * 0.004) * (d.ab === "hawk" ? 1.5 : 1) - ease * 0.03, 0.015, 0.3)) return this.pickedOff(d, base);
+      } else if (dD < dR - 0.35 && rng.next() < clamp(((short ? 0.03 : 0.04) + (A(d.p, "bsk", 62) - 70) * 0.004) * (d.ab === "hawk" ? 1.5 : 1) - ease * 0.03, 0.015, 0.3) * gk) return this.pickedOff(d, base);
     }
     if (rng.next() >= clamp(p, 0.03, 0.985)) {
       if (d && dD < 1.7) return this.finish({ ...base, kind: "inc", by: d.id, note: `Broken up by ${d.p.n}` });
@@ -1652,6 +1705,8 @@ export function applyInput(sim: PlaySim, i: Input) {
   else if (a === "steerDir") sim.steerDir(n(0), n(1));
   else if (a === "juke") sim.juke(n(0));
   else if (a === "truck") sim.truck();
+  else if (a === "spin") sim.spin();
+  else if (a === "grab") sim.grab();
   else if (a === "dive") sim.dive();
   else if (a === "control") sim.control(String(x[0]));
   else if (a === "moveDef") sim.moveDef(n(0), n(1));

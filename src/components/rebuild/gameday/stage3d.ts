@@ -11,6 +11,11 @@
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 
 import { FIELD_W, ZONES } from "@/lib/rebuild/play/design";
 import type { Ent, PlaySim, Ring } from "@/lib/rebuild/play/sim";
@@ -60,6 +65,8 @@ export interface CamWant {
   lift: number;
   /** How fast it gets there (per second). */
   speed: number;
+  /** Swing the camera round the point by this much (radians): the hero shot after a score. */
+  orbit?: number | undefined;
 }
 
 // ---------------------------------------------------------------- textures
@@ -237,14 +244,15 @@ const G = (() => {
     pads: new THREE.SphereGeometry(0.5, 14, 10),
     neck: new THREE.CylinderGeometry(0.085, 0.1, 0.12, 8),
     belt: new THREE.CylinderGeometry(0.208, 0.208, 0.07, 14),
-    helmet: new THREE.SphereGeometry(0.215, 18, 14),
-    mask: new THREE.TorusGeometry(0.19, 0.017, 5, 14, Math.PI),
-    maskBar: new THREE.BoxGeometry(0.026, 0.15, 0.026),
-    stripe: new THREE.TorusGeometry(0.218, 0.022, 4, 16, Math.PI),
-    logo: new THREE.CircleGeometry(0.085, 12),
+    helmet: new THREE.SphereGeometry(0.25, 20, 16),
+    visor: new THREE.SphereGeometry(0.235, 16, 8, Math.PI * 1.18, Math.PI * 0.64, Math.PI * 0.36, Math.PI * 0.2),
+    mask: new THREE.TorusGeometry(0.225, 0.02, 5, 14, Math.PI),
+    maskBar: new THREE.BoxGeometry(0.03, 0.17, 0.03),
+    stripe: new THREE.TorusGeometry(0.252, 0.026, 4, 16, Math.PI),
+    logo: new THREE.CircleGeometry(0.1, 12),
     band: new THREE.TorusGeometry(0.092, 0.022, 5, 12),
-    upper: new THREE.CapsuleGeometry(0.085, 0.2, 2, 8),
-    fore: new THREE.CapsuleGeometry(0.07, 0.2, 2, 8),
+    upper: new THREE.CapsuleGeometry(0.1, 0.19, 3, 10),
+    fore: new THREE.CapsuleGeometry(0.078, 0.2, 3, 10),
     hand: new THREE.SphereGeometry(0.085, 8, 6),
     thigh: new THREE.CapsuleGeometry(0.115, 0.28, 2, 8),
     shin: new THREE.CapsuleGeometry(0.085, 0.3, 2, 8),
@@ -258,21 +266,24 @@ const G = (() => {
 })();
 
 interface TeamMats {
-  jersey: THREE.MeshLambertMaterial;
-  pants: THREE.MeshLambertMaterial;
-  helmet: THREE.MeshPhongMaterial;
-  stripe: THREE.MeshLambertMaterial;
-  sock: THREE.MeshLambertMaterial;
+  jersey: THREE.Material;
+  pants: THREE.Material;
+  helmet: THREE.Material;
+  stripe: THREE.Material;
+  sock: THREE.Material;
+  cleat: THREE.Material;
   ink: string;
 }
 
 function teamMats(jersey: string, trim: string, pants: string, stripe: string): TeamMats {
   return {
-    jersey: new THREE.MeshLambertMaterial({ color: jersey }),
-    pants: new THREE.MeshLambertMaterial({ color: pants }),
-    helmet: new THREE.MeshPhongMaterial({ color: trim, shininess: 90, specular: 0x777777 }),
-    stripe: new THREE.MeshLambertMaterial({ color: stripe }),
+    // Cloth that catches the floodlights, a glossy shell that reflects them.
+    jersey: new THREE.MeshStandardMaterial({ color: jersey, roughness: 0.7, metalness: 0, envMapIntensity: 0.3 }),
+    pants: new THREE.MeshStandardMaterial({ color: pants, roughness: 0.5, metalness: 0.1, envMapIntensity: 0.6 }),
+    helmet: new THREE.MeshStandardMaterial({ color: trim, roughness: 0.16, metalness: 0.45, envMapIntensity: 1.5 }),
+    stripe: new THREE.MeshStandardMaterial({ color: stripe, roughness: 0.4, metalness: 0.2, envMapIntensity: 0.8 }),
     sock: new THREE.MeshLambertMaterial({ color: lum(jersey) > 0.6 ? trim : jersey }),
+    cleat: new THREE.MeshStandardMaterial({ color: lum(trim) > 0.85 ? jersey : trim, roughness: 0.35, metalness: 0.3 }),
     ink: lum(jersey) > 0.6 ? trim : "#ffffff",
   };
 }
@@ -307,7 +318,7 @@ class Rig {
   private texes: THREE.Texture[] = [];
   private own: THREE.Material[] = [];
 
-  constructor(e: Ent, m: TeamMats, shadow: THREE.Material, glove: THREE.Material, shoe: THREE.Material, mask: THREE.Material) {
+  constructor(e: Ent, m: TeamMats, shadow: THREE.Material, glove: THREE.Material, visor: THREE.Material, mask: THREE.Material) {
     const g = G();
     this.big = e.role.startsWith("OL") || e.role.startsWith("DL");
     this.stride = (strHash(e.id) % 628) / 100;
@@ -329,19 +340,21 @@ class Rig {
     const deep = this.big ? 0.82 : 0.62;
     mesh(g.torso, m.jersey, this.spine, 0, 0.3, 0).scale.set(wide, 1, deep);
     mesh(g.belt, m.stripe, this.spine, 0, 0.02, 0).scale.set(wide, 1, deep);
-    mesh(g.pads, m.jersey, this.spine, 0, 0.55, 0).scale.set(0.9 * wide, 0.3, this.big ? 0.62 : 0.5);
+    mesh(g.pads, m.jersey, this.spine, 0, 0.56, 0).scale.set(1.0 * wide, 0.32, this.big ? 0.64 : 0.54);
     mesh(g.neck, skin, this.spine, 0, 0.66, 0);
     this.spine.add(this.head);
-    this.head.position.set(0, 0.84, -0.02);
+    this.head.position.set(0, 0.88, -0.02);
     mesh(g.helmet, m.helmet, this.head);
+    // A dark mirrored visor across the eyes.
+    mesh(g.visor, visor, this.head).castShadow = false;
     // Facemask: two bars round the front and one down the middle.
-    for (const y of [-0.05, -0.125]) mesh(g.mask, mask, this.head, 0, y, -0.03).rotation.x = -Math.PI / 2;
-    mesh(g.maskBar, mask, this.head, 0, -0.09, -0.215);
+    for (const y of [-0.07, -0.155]) mesh(g.mask, mask, this.head, 0, y, -0.035).rotation.x = -Math.PI / 2;
+    mesh(g.maskBar, mask, this.head, 0, -0.11, -0.255);
     // A stripe over the top, front to back, and a logo dot on each side.
     const st = mesh(g.stripe, m.stripe, this.head, 0, 0, 0);
     st.rotation.y = Math.PI / 2;
     for (const sx of [-1, 1]) {
-      const lg = mesh(g.logo, m.stripe, this.head, sx * 0.208, 0.02, 0.01);
+      const lg = mesh(g.logo, m.stripe, this.head, sx * 0.244, 0.03, 0.01);
       lg.rotation.y = (sx * Math.PI) / 2;
       lg.castShadow = false;
     }
@@ -379,10 +392,12 @@ class Rig {
       this.pelvis.add(this.leg[i]);
       this.leg[i].position.set(s * 0.15 * wide, 0, 0);
       mesh(g.thigh, m.pants, this.leg[i], 0, -0.24, 0).scale.set(this.big ? 1.2 : 1, 1, this.big ? 1.2 : 1);
+      // A stripe down the outside of the pants.
+      mesh(g.maskBar, m.stripe, this.leg[i], s * (this.big ? 0.135 : 0.115), -0.24, 0).scale.set(0.8, 2.9, 2.2);
       this.leg[i].add(this.knee[i]);
       this.knee[i].position.y = -THIGH;
       mesh(g.shin, m.sock, this.knee[i], 0, -0.22, 0);
-      mesh(g.shoe, shoe, this.knee[i], 0, -0.45, -0.06);
+      mesh(g.shoe, m.cleat, this.knee[i], 0, -0.45, -0.06);
     }
     this.root.scale.setScalar(PS * (this.big ? 1.04 : 1));
     this.shadow = new THREE.Mesh(g.shadow, shadow);
@@ -416,6 +431,8 @@ class Rig {
     this.face += turn(this.face, e.dir) * Math.min(1, dt * 12);
     this.root.position.set(nx - HALF, 0, -ny);
     this.root.rotation.y = -this.face;
+    // A spin move: one full turn on the spot.
+    if (this.act?.kind === "spin") this.root.rotation.y += this.act.dir * clamp((this.act.t + dt) / this.act.dur, 0, 1) * Math.PI * 2;
 
     const a = this.act;
     if (a) {
@@ -462,6 +479,11 @@ class Rig {
       roll = Math.sin(mvAng) * 0.12 * amp;
     }
 
+    if (pre && !down) {
+      // Alive before the snap: everybody breathes, and the quarterback looks the defense over.
+      lift = Math.sin(clock * 1.9 + this.stride) * 0.012;
+      if (e.role === "QB" && e.side === "o") this.head.rotation.y = Math.sin(clock * 0.9) * 0.55;
+    } else if (this.head.rotation.y !== 0) this.head.rotation.y *= 0.8;
     if (down) {
       // Tackled: he goes over and stays there.
     } else if (beaten) {
@@ -614,6 +636,13 @@ class Rig {
         crouch = 0.45 * bump + 0.15;
         armZ[0] = 0.9;
         armZ[1] = -0.9;
+      } else if (a.kind === "spin") {
+        crouch = 0.35;
+        armX[0] = armX[1] = 0.7;
+        elb[0] = elb[1] = 1.7;
+        armZ[0] = 0.3;
+        armZ[1] = -0.3;
+        lean = 0.2;
       } else if (a.kind === "truck") {
         lean = 0.75;
         crouch = 0.4;
@@ -830,6 +859,86 @@ class Ribbons {
   }
 }
 
+/** Glowing points in the air: the ball's trail, sparks off a big hit, pyro and fireworks. One draw call. */
+class Sparks {
+  points: THREE.Points;
+  private N = 900;
+  private pos: Float32Array;
+  private col: Float32Array;
+  private vel: Float32Array;
+  private life: Float32Array;
+  private max: Float32Array;
+  private grav: Float32Array;
+  private base: Float32Array;
+  private next = 0;
+  private tmp = new THREE.Color();
+  constructor() {
+    this.pos = new Float32Array(this.N * 3).fill(-9999);
+    this.col = new Float32Array(this.N * 3);
+    this.base = new Float32Array(this.N * 3);
+    this.vel = new Float32Array(this.N * 3);
+    this.life = new Float32Array(this.N);
+    this.max = new Float32Array(this.N).fill(1);
+    this.grav = new Float32Array(this.N);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(this.col, 3));
+    const [cv, c] = canvasOf(64, 64);
+    const gr = c.createRadialGradient(32, 32, 1, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,255,255,1)");
+    gr.addColorStop(0.3, "rgba(255,255,255,0.5)");
+    gr.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = gr;
+    c.fillRect(0, 0, 64, 64);
+    this.points = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.5, map: texOf(cv, 1), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false }));
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 5;
+  }
+  emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, color: number, life: number, grav: number) {
+    const i = this.next;
+    this.next = (this.next + 1) % this.N;
+    this.pos.set([x, y, z], i * 3);
+    this.vel.set([vx, vy, vz], i * 3);
+    this.tmp.setHex(color, THREE.SRGBColorSpace);
+    this.base.set([this.tmp.r, this.tmp.g, this.tmp.b], i * 3);
+    this.life[i] = this.max[i] = life;
+    this.grav[i] = grav;
+  }
+  /** A ball of sparks thrown out in every direction. */
+  burst(x: number, y: number, z: number, count: number, speed: number, color: number, life: number, grav: number) {
+    for (let k = 0; k < count; k++) {
+      const a = hash(k, this.next + 3) * Math.PI * 2;
+      const u = hash(k + 31, this.next + 7) * 2 - 1;
+      const r = Math.sqrt(1 - u * u);
+      const sp = speed * (0.45 + hash(k + 5, this.next) * 0.75);
+      this.emit(x, y, z, Math.cos(a) * r * sp, u * sp, Math.sin(a) * r * sp, color, life * (0.6 + hash(k, 9) * 0.6), grav);
+    }
+  }
+  step(dt: number) {
+    for (let i = 0; i < this.N; i++) {
+      const l = this.life[i] as number;
+      if (l <= 0) continue;
+      const nl = l - dt;
+      this.life[i] = nl;
+      const o = i * 3;
+      if (nl <= 0) {
+        this.pos[o + 1] = -9999;
+        continue;
+      }
+      this.vel[o + 1] = (this.vel[o + 1] as number) - (this.grav[i] as number) * dt;
+      const drag = 1 - Math.min(0.9, dt * 1.6);
+      for (let k = 0; k < 3; k++) {
+        this.vel[o + k] = (this.vel[o + k] as number) * drag;
+        this.pos[o + k] = (this.pos[o + k] as number) + (this.vel[o + k] as number) * dt;
+      }
+      const f = Math.min(1, (nl / (this.max[i] as number)) * 1.6);
+      for (let k = 0; k < 3; k++) this.col[o + k] = (this.base[o + k] as number) * f;
+    }
+    (this.points.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+    (this.points.geometry.getAttribute("color") as THREE.BufferAttribute).needsUpdate = true;
+  }
+}
+
 // ---------------------------------------------------------------- the stage
 
 export class Stage {
@@ -851,8 +960,16 @@ export class Stage {
   private mats: { a: TeamMats; b: TeamMats } | null = null;
   private shadowMat: THREE.MeshBasicMaterial;
   private glove = new THREE.MeshLambertMaterial({ color: 0xf1f2f4 });
-  private shoe = new THREE.MeshLambertMaterial({ color: 0x15171b });
-  private mask = new THREE.MeshLambertMaterial({ color: 0xc9ced6 });
+  private shoe = new THREE.MeshStandardMaterial({ color: 0x05070c, roughness: 0.05, metalness: 0.9, envMapIntensity: 2 });
+  private mask = new THREE.MeshStandardMaterial({ color: 0xd9dee6, roughness: 0.3, metalness: 0.7 });
+  private composer: EffectComposer | null = null;
+  private bloom: UnrealBloomPass | null = null;
+  private sparks: Sparks;
+  private rimLight: THREE.DirectionalLight;
+  private hemi: THREE.HemisphereLight;
+  private flash = 0;
+  private flashColor = new THREE.Color(0xffffff);
+  private show: { t: number; x: number; y: number; n: number } | null = null;
   private ball: THREE.Group;
   private ballShadow: THREE.Mesh;
   private ribbons = new Ribbons();
@@ -860,7 +977,7 @@ export class Stage {
   private ringN = 0;
   private w = 390;
   private h = 700;
-  private cam = { fx: HALF, fy: 0, back: 26, height: 18, ahead: 12, lift: 0, side: 1, set: false };
+  private cam = { fx: HALF, fy: 0, back: 26, height: 18, ahead: 12, lift: 0, side: 1, set: false, orbit: 0 };
   private v = new THREE.Vector3();
   private v2 = new THREE.Vector3();
   private ray = new THREE.Raycaster();
@@ -877,12 +994,33 @@ export class Stage {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
     this.renderer.setClearColor(0x05070d);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = 0.9;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene.fog = new THREE.Fog(0x0a1020, 150, 420);
     // Night game: cool light from the sky and the stands, warm white floodlights from two sides.
-    this.scene.add(new THREE.HemisphereLight(0xcfdcff, 0x1f4a2b, 1.25));
+    this.hemi = new THREE.HemisphereLight(0xcfdcff, 0x1f4a2b, 1.2);
+    this.scene.add(this.hemi);
+    // A cold light from past the play, so helmets and shoulders get a bright edge against the grass.
+    this.rimLight = new THREE.DirectionalLight(0x9fc4ff, 1.0);
+    this.scene.add(this.rimLight);
+    this.scene.add(this.rimLight.target);
+    // Something for shiny helmets and visors to reflect.
+    const pm = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.3;
+    pm.dispose();
+    // Glow around anything bright: floodlights, LED boards, white paint under the lights.
+    try {
+      const comp = new EffectComposer(this.renderer);
+      comp.addPass(new RenderPass(this.scene, this.camera));
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.5, 5.6);
+      comp.addPass(this.bloom);
+      comp.addPass(new OutputPass());
+      this.composer = comp;
+    } catch {
+      this.composer = null;
+    }
     const sun = new THREE.DirectionalLight(0xfff1d6, 2.3);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -909,6 +1047,8 @@ export class Stage {
     this.scene.add(this.ribbons.mesh);
     this.scene.add(this.rigGroup);
     this.buildCrew();
+    this.sparks = new Sparks();
+    this.scene.add(this.sparks.points);
 
     // The ball: a brown spindle with white stripes.
     this.ball = new THREE.Group();
@@ -1033,11 +1173,16 @@ export class Stage {
     this.w = w;
     this.h = h;
     this.dpr = dpr;
-    this.renderer.setPixelRatio(this.quality >= 1 ? Math.min(dpr, 1.5) : dpr);
+    const pr = this.quality >= 1 ? Math.min(dpr, 1.5) : dpr;
+    this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
+    this.composer?.setPixelRatio(pr);
+    this.composer?.setSize(w, h);
   }
 
+  private lastKit: Kit | null = null;
   private applyKit(kit: Kit) {
+    this.lastKit = kit;
     const key = JSON.stringify(kit);
     if (key === this.kitKey) return false;
     this.kitKey = key;
@@ -1096,11 +1241,33 @@ export class Stage {
     for (const ev of events) {
       const car = sim.carrier();
       const rig = (id: string | undefined | null) => (id ? this.rigs.get(id) : undefined);
+      if (ev === "td") {
+        const kit = this.lastKit;
+        const mine = sim.result?.defTd ? (kit?.swap ? kit.oc : "#ffffff") : (kit?.swap ? "#ffffff" : (kit?.oc ?? "#ffffff"));
+        this.flashColor.set(mine);
+        this.flash = 1;
+        this.show = { t: 0, x: sim.ball.x, y: sim.result?.defTd ? -sim.o.los - 2 : 102 - sim.o.los, n: 0 };
+        this.stadium.celebrate("TOUCHDOWN", mine);
+        this.sparks.burst(sim.ball.x - HALF, 1.5, -sim.ball.y, 60, 12, 0xffd21f, 0.9, 14);
+      } else if (ev === "pick" || ev === "fumble") {
+        this.flashColor.set("#ffffff");
+        this.flash = 0.7;
+        this.stadium.celebrate(ev === "pick" ? "INTERCEPTION" : "FUMBLE", "#e33d3d");
+        this.sparks.burst(sim.ball.x - HALF, 1.5, -sim.ball.y, 30, 9, 0xffffff, 0.5, 10);
+      } else if (ev === "sack") {
+        this.stadium.celebrate("SACK", "#e33d3d");
+        this.sparks.burst(sim.qb.x - HALF, 1.2, -sim.qb.y, 26, 8, 0xffffff, 0.45, 10);
+      } else if (ev === "truck" || ev === "broken") this.sparks.burst(sim.ball.x - HALF, 1.4, -sim.ball.y, 22, 8, 0xffe27a, 0.4, 10);
+      else if (ev.startsWith("star:")) {
+        const st = sim.byId.get(ev.slice(5));
+        if (st) this.sparks.burst(st.x - HALF, 1.6, -st.y, 28, 7, 0xffd21f, 0.6, 4);
+      }
       if (ev === "td" || ev === "pick" || ev === "fumble") this.hype = 1;
       else if (ev === "sack" || ev === "catch" || ev === "broken" || ev === "truck") this.hype = Math.max(this.hype, 0.55);
       if (ev.startsWith("throw:")) rig(sim.qb.id)?.start("throw", 0.42);
       else if (ev === "juke") rig(car?.id)?.start("juke", 0.3, (car?.vx ?? 0) >= 0 ? 1 : -1);
       else if (ev === "truck") rig(car?.id)?.start("truck", 0.5);
+      else if (ev === "spin") rig(car?.id)?.start("spin", 0.42, (car?.vx ?? 0) >= 0 ? 1 : -1);
       else if (ev === "dive") rig(car?.id)?.start("dive", 0.6);
       else if (ev === "broken" || ev === "ankles") rig(car?.id)?.start("stumble", 0.5);
       else if (ev === "lunge") {
@@ -1134,6 +1301,7 @@ export class Stage {
     c.ahead = ease(c.ahead, want.ahead, snap ? 1 : dt * 2.6);
     c.lift = ease(c.lift, want.lift, snap ? 1 : dt * 6);
     c.side = want.flip ? -1 : 1;
+    c.orbit = ease(c.orbit, want.orbit ?? 0, snap ? 1 : dt * 2.2);
   }
 
   /** World (yards, height) → screen pixels. The third number is pixels per yard at that spot; the fourth is false when it's behind the camera. */
@@ -1184,9 +1352,11 @@ export class Stage {
     if (this.slow > 2.5 && this.quality < 2) {
       this.quality++;
       this.slow = 0;
-      if (this.quality === 1) this.renderer.setPixelRatio(Math.min(this.dpr, 1.5));
+      if (this.quality === 1) this.resize(this.w, this.h, this.dpr);
       else {
+        // Last resort: no cast shadows and no glow pass.
         this.sun.castShadow = false;
+        this.composer = null;
         this.renderer.setPixelRatio(Math.min(this.dpr, 1.25));
       }
     }
@@ -1200,10 +1370,11 @@ export class Stage {
     const punch = o.punch ?? 0;
     this.camera.fov = vf * (1 - punch * 0.05);
     this.camera.aspect = aspect;
-    const panX = (c.fx - HALF) * 0.55;
+    const swing = Math.abs(c.orbit) > 0.01;
+    const panX = swing ? c.fx - HALF : (c.fx - HALF) * 0.55;
     const sx = o.shake > 0.2 ? Math.sin(o.clock * 90) * o.shake * 0.03 : 0;
     const sy = o.shake > 0.2 ? Math.cos(o.clock * 70) * o.shake * 0.03 : 0;
-    this.camera.position.set(panX + sx, c.height + sy, -(c.fy - c.side * c.back));
+    this.camera.position.set(panX + sx + Math.sin(c.orbit) * c.back, c.height + sy, -(c.fy - c.side * Math.cos(c.orbit) * c.back));
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(panX * 1.0, 0, -(c.fy + c.side * c.ahead));
     if (Math.abs(c.lift) > 0.5) this.camera.setViewOffset(this.w, this.h, 0, c.lift, this.w, this.h);
@@ -1270,8 +1441,14 @@ export class Stage {
     const rb = this.ribbons;
     rb.begin();
     this.ringN = 0;
-    rb.seg(0, 0, FIELD_W, 0, 0.32, 0x5aaaff, 0.9);
-    if (o.toGo > 0 && sim.o.los + o.toGo < 100) rb.seg(0, o.toGo, FIELD_W, o.toGo, 0.36, 0xffd640, 0.95);
+    // The broadcast lines: a bright core with a soft glow either side.
+    const tv = (y: number, col: number) => {
+      rb.seg(0, y, FIELD_W, y, 1.5, col, 0.1);
+      rb.seg(0, y, FIELD_W, y, 0.8, col, 0.22);
+      rb.seg(0, y, FIELD_W, y, 0.3, col, 0.95);
+    };
+    tv(0, 0x4aa3ff);
+    if (o.toGo > 0 && sim.o.los + o.toGo < 100) tv(o.toGo, 0xffd21f);
     const pre = sim.phase === "pre";
     if (pre && !onD) this.routes(sim);
     const me = onD && sim.userDef ? sim.byId.get(sim.userDef) : undefined;
@@ -1332,7 +1509,47 @@ export class Stage {
     for (let i = this.ringN; i < this.rings.length; i++) (this.rings[i] as THREE.Mesh).visible = false;
     rb.end();
 
-    this.renderer.render(this.scene, this.camera);
+    // Effects in the air: the ball's glow, sparks, fireworks.
+    if (b.air) this.sparks.emit(b.x - HALF + (hash(Math.floor(o.clock * 240), 3) - 0.5) * 0.2, this.ball.position.y, -b.y, 0, 0, 0, b.air.kind === "bullet" ? 0xffc84a : 0xcfe4ff, 0.32, 0);
+    const run = (sim.phase === "run" || sim.phase === "ret") && !sim.result ? sim.carrier() : undefined;
+    if (run && Math.hypot(run.vx, run.vy) > 6.4 && hash(Math.floor(o.clock * 60), 9) > 0.45) this.sparks.emit(run.x - HALF, 0.4, -run.y, 0, 0.6, 0, 0xffffff, 0.3, 0);
+    if (this.show) {
+      const sh = this.show;
+      sh.t += dt;
+      // Fireworks over the stands and pyro at the back of the end zone, for four seconds.
+      while (sh.n < sh.t * 3.2 && sh.n < 13) {
+        const k = sh.n++;
+        const fx = (hash(k, 71) - 0.5) * 90;
+        const fz = -sh.y - 30 - hash(k, 13) * 30;
+        const col = [this.flashColor.getHex(), 0xffd21f, 0xffffff, 0xff5a4a][k % 4] as number;
+        this.sparks.burst(fx, 44 + hash(k, 5) * 22, fz, 70, 26, col, 1.5, 9);
+      }
+      if (sh.t < 2.6) for (const px of [-HALF + 2, HALF - 2]) for (let i = 0; i < 2; i++) this.sparks.emit(px, 0.5, -sh.y - 4, (hash(sh.n + i, sh.t * 90) - 0.5) * 3, 17 + hash(i, sh.t * 60) * 9, (hash(i + 5, sh.t * 70) - 0.5) * 3, i ? 0xffd21f : 0xfff3c0, 0.75, 16);
+      if (sh.t > 4.6) this.show = null;
+    }
+    // Phone flashes twinkling round the bowl all night, and a wave of them when something happens.
+    const tw = 0.25 + this.hype * 2.2;
+    for (let i = 0; i < 3; i++) {
+      if (hash(Math.floor(o.clock * 60) + i * 17, 23) > tw * 0.35) continue;
+      const t = hash(Math.floor(o.clock * 60), i + 31);
+      const up = 4 + hash(Math.floor(o.clock * 60), i + 57) * 40;
+      const sideX = (hash(Math.floor(o.clock * 60), i + 5) > 0.5 ? 1 : -1) * (HALF + 12 + up * 1.05);
+      const endOn = hash(Math.floor(o.clock * 60), i + 77) > 0.7;
+      const absY = -30 + t * 160;
+      if (endOn) this.sparks.emit((t - 0.5) * 90, up, -(sim.o.los > 50 ? -22 - up : 122 + up) + sim.o.los, 0, 0, 0, 0xffffff, 0.14, 0);
+      else this.sparks.emit(sideX, up, -(absY - sim.o.los), 0, 0, 0, 0xffffff, 0.14, 0);
+    }
+    this.sparks.step(dt);
+    // The lights jump on a score or a turnover, then settle.
+    this.flash = Math.max(0, this.flash - dt * 1.1);
+    this.hemi.intensity = 1.05 + this.flash * 1.3;
+    this.hemi.color.setHex(0xcfdcff).lerp(this.flashColor, this.flash * 0.7);
+    if (this.bloom) this.bloom.strength = 0.32 + this.flash * 0.35 + this.hype * 0.1;
+    this.rimLight.target.position.set(this.cam.fx - HALF, 1, -this.cam.fy);
+    this.rimLight.position.set(this.cam.fx - HALF + 14, 26, -(this.cam.fy + this.cam.side * 46));
+
+    if (this.composer) this.composer.render(dt);
+    else this.renderer.render(this.scene, this.camera);
   }
 
   /** The play art before the snap: routes, the run path, motion, who's blocking. */

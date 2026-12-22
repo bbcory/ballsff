@@ -16,7 +16,7 @@ import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, type RebuildSave } from "@/lib/rebuild/season";
 import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
-import { JumpSettings, starsIn, useJumpPrefs } from "./prefs";
+import { easeFor, JumpSettings, starsIn, useJumpPrefs } from "./prefs";
 import { PracticeBar } from "./hud";
 import { CycleButton, defJob, DefenseSheet, firstCall, motionOf, nextDefRole, PlayPicker, takeRole, type Call } from "./play-picker";
 import { pickOffPlay } from "@/lib/rebuild/play/ai";
@@ -106,12 +106,12 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
       // Their offense, any down and distance; you start as the free safety until you tap someone else.
       const rng = makeRng(freshSeed());
       const their = pickOffPlay(1 + Math.floor(rng.next() * 3), 3 + Math.floor(rng.next() * 9), los, rng);
-      const s = new PlaySim({ off: def, def: off, play: their, look: dLook, los, rng });
+      const s = new PlaySim({ off: def, def: off, play: their, look: dLook, los, rng, ease: easeFor(prefs.level, false) });
       takeRole(s, dRole);
       return { sim: s, shown: dLook };
     }
     const real: DefLook = look === "any" ? (DEF_LOOKS[Math.floor(Math.random() * DEF_LOOKS.length)] as DefLook) : look;
-    return { sim: new PlaySim({ off, def, play: call.play, look: real, los, rng: makeRng(freshSeed()), motion: motionOf(call), hot: call.hot }), shown: real };
+    return { sim: new PlaySim({ off, def, play: call.play, look: real, los, rng: makeRng(freshSeed()), motion: motionOf(call), hot: call.hot, ease: easeFor(prefs.level, true) }), shown: real };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [off, def, call, look, los, n, side, dLook, dRole]);
   useEffect(() => setDReady(false), [sim]);
