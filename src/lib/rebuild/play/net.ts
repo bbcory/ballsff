@@ -18,7 +18,7 @@ const PHASES: Phase[] = ["pre", "motion", "live", "air", "run", "ret", "done"];
 const ACTS = ["hit", "shed", "swat"] as const;
 
 export const OFF_ACTIONS = ["snap", "moveQb", "steerRun", "steerDir", "juke", "truck", "spin", "grab", "dive", "throwAway", "throwTo", "throwAt"] as const;
-export const DEF_ACTIONS = ["control", "moveDef", "switchDef", "shed", "lunge", "swat", "playBall"] as const;
+export const DEF_ACTIONS = ["control", "moveDef", "switchDef", "shed", "lunge", "strip", "swat", "playBall"] as const;
 const ALL_ACTIONS = new Set<string>([...OFF_ACTIONS, ...DEF_ACTIONS]);
 
 /** One action from the phone that isn't running the down. */

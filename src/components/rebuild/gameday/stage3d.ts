@@ -257,23 +257,23 @@ const G = (() => {
   let g: ReturnType<typeof make> | null = null;
   const make = () => ({
     // A chest that tapers to the waist, rounded pads over it.
-    torso: new THREE.CylinderGeometry(0.3, 0.2, 0.6, 14),
+    torso: new THREE.CylinderGeometry(0.275, 0.17, 0.62, 14),
     pads: new THREE.SphereGeometry(0.5, 14, 10),
     neck: new THREE.CylinderGeometry(0.085, 0.1, 0.12, 8),
-    belt: new THREE.CylinderGeometry(0.208, 0.208, 0.07, 14),
-    helmet: new THREE.SphereGeometry(0.25, 20, 16),
-    visor: new THREE.SphereGeometry(0.235, 16, 8, Math.PI * 1.18, Math.PI * 0.64, Math.PI * 0.36, Math.PI * 0.2),
-    mask: new THREE.TorusGeometry(0.225, 0.02, 5, 14, Math.PI),
+    belt: new THREE.CylinderGeometry(0.18, 0.178, 0.07, 14),
+    helmet: new THREE.SphereGeometry(0.228, 20, 16),
+    visor: new THREE.SphereGeometry(0.214, 16, 8, Math.PI * 1.18, Math.PI * 0.64, Math.PI * 0.36, Math.PI * 0.2),
+    mask: new THREE.TorusGeometry(0.205, 0.018, 5, 14, Math.PI),
     maskBar: new THREE.BoxGeometry(0.03, 0.17, 0.03),
-    stripe: new THREE.TorusGeometry(0.252, 0.026, 4, 16, Math.PI),
+    stripe: new THREE.TorusGeometry(0.23, 0.024, 4, 16, Math.PI),
     logo: new THREE.CircleGeometry(0.1, 12),
     band: new THREE.TorusGeometry(0.092, 0.022, 5, 12),
-    upper: new THREE.CapsuleGeometry(0.1, 0.19, 3, 10),
-    fore: new THREE.CapsuleGeometry(0.078, 0.2, 3, 10),
-    hand: new THREE.SphereGeometry(0.085, 8, 6),
-    thigh: new THREE.CapsuleGeometry(0.115, 0.28, 2, 8),
-    shin: new THREE.CapsuleGeometry(0.085, 0.3, 2, 8),
-    shoe: new THREE.BoxGeometry(0.15, 0.1, 0.3),
+    upper: new THREE.CapsuleGeometry(0.086, 0.2, 3, 10),
+    fore: new THREE.CapsuleGeometry(0.066, 0.21, 3, 10),
+    hand: new THREE.SphereGeometry(0.072, 8, 6),
+    thigh: new THREE.CapsuleGeometry(0.105, 0.3, 3, 10),
+    shin: new THREE.CapsuleGeometry(0.072, 0.32, 3, 10),
+    shoe: new THREE.BoxGeometry(0.13, 0.09, 0.28),
     num: new THREE.PlaneGeometry(0.36, 0.36),
     shadow: new THREE.PlaneGeometry(1, 1),
     ring: new THREE.RingGeometry(0.8, 1, 40),
@@ -366,12 +366,12 @@ class Rig {
     mesh(g.visor, visor, this.head).castShadow = false;
     // Facemask: two bars round the front and one down the middle.
     for (const y of [-0.07, -0.155]) mesh(g.mask, mask, this.head, 0, y, -0.035).rotation.x = -Math.PI / 2;
-    mesh(g.maskBar, mask, this.head, 0, -0.11, -0.255);
+    mesh(g.maskBar, mask, this.head, 0, -0.11, -0.235);
     // A stripe over the top, front to back, and a logo dot on each side.
     const st = mesh(g.stripe, m.stripe, this.head, 0, 0, 0);
     st.rotation.y = Math.PI / 2;
     for (const sx of [-1, 1]) {
-      const lg = mesh(g.logo, m.stripe, this.head, sx * 0.244, 0.03, 0.01);
+      const lg = mesh(g.logo, m.stripe, this.head, sx * 0.223, 0.03, 0.01);
       lg.rotation.y = (sx * Math.PI) / 2;
       lg.castShadow = false;
     }
@@ -482,16 +482,18 @@ class Rig {
     const fwd = Math.cos(mvAng);
 
     if (moving) {
-      const sw = Math.sin(ph) * (0.25 + amp * 0.85) * (fwd < -0.3 ? -0.6 : 1);
+      const sw = Math.sin(ph) * (0.25 + amp * 1.05) * (fwd < -0.3 ? -0.6 : 1);
+      // Shoulders turn against the hips, the way a sprinter's do.
+      twist = -Math.sin(ph) * 0.2 * amp;
       legX[0] = sw;
       legX[1] = -sw;
-      kneeX[0] = -(0.25 + Math.max(0, Math.sin(ph + 2.0)) * (0.5 + amp * 1.3));
-      kneeX[1] = -(0.25 + Math.max(0, Math.sin(ph + 2.0 + Math.PI)) * (0.5 + amp * 1.3));
-      armX[0] = -sw * 0.9;
-      armX[1] = sw * 0.9;
-      elb[0] = elb[1] = 1.25;
+      kneeX[0] = -(0.25 + Math.max(0, Math.sin(ph + 2.0)) * (0.6 + amp * 1.55));
+      kneeX[1] = -(0.25 + Math.max(0, Math.sin(ph + 2.0 + Math.PI)) * (0.6 + amp * 1.55));
+      armX[0] = -sw * 1.0;
+      armX[1] = sw * 1.0;
+      elb[0] = elb[1] = 1.5;
       lean = fwd < -0.3 ? -0.05 : 0.12 + amp * 0.3;
-      lift = Math.abs(Math.sin(ph)) * 0.05 * amp;
+      lift = Math.abs(Math.sin(ph)) * 0.08 * amp;
       crouch = 0.12;
       roll = Math.sin(mvAng) * 0.12 * amp;
     }
@@ -1307,6 +1309,7 @@ export class Stage {
         if (sim.userDef) this.laid.add(sim.userDef);
       }
       else if (ev === "swat") rig(sim.userDef)?.start("swat", 0.55);
+      else if (ev === "strip") rig(sim.userDef)?.start("shed", 0.4, 1);
       else if (ev === "shed") rig(sim.userDef)?.start("shed", 0.35, 1);
       else if (ev === "pass" || ev === "run" || ev === "sack") {
         rig(sim.result?.by)?.start("tackle", 0.7);

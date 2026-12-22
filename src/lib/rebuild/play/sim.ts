@@ -177,6 +177,8 @@ export class PlaySim {
   private defMove: [number, number] = [0, 0];
   private lungeT = 0;
   private lungeCd = 0;
+  /** Your defender is going for the ball, not the man (seconds left). */
+  private stripT = 0;
   /** A person on defense is going for the ball in the air: to knock it down or to pick it. */
   private ballGo: "swat" | "pick" | null = null;
   /** A controlled defender tied up by a blocker: until when, and when he can be tied up again. */
@@ -449,6 +451,21 @@ export class PlaySim {
     this.lungeT = 0.28;
     this.lungeCd = 1.1;
     this.events.push("lunge");
+    return true;
+  }
+
+  /**
+   * Go for the strip: for 0.4 s your defender punches at the ball instead of wrapping up. If he gets the runner
+   * down while doing it, the ball comes out far more often (his tackling against the runner's ball security);
+   * but an arm tackle misses much more than a real one, and a miss leaves him on the ground. A gamble for when
+   * you need the ball back, with the same wait afterwards as a dive.
+   */
+  strip() {
+    this.rec("d", "strip");
+    if (!this.userDef || this.lungeCd > 0 || this.phase !== "run") return false;
+    this.stripT = 0.4;
+    this.lungeCd = 1.3;
+    this.events.push("strip");
     return true;
   }
 
@@ -1118,6 +1135,7 @@ export class PlaySim {
       }
       if (e.id === this.userDef) {
         this.lungeCd = Math.max(0, this.lungeCd - dt);
+        this.stripT = Math.max(0, this.stripT - dt);
         this.shedCd = Math.max(0, this.shedCd - dt);
       }
       // A person has this one while he's steering, diving or tied up. Hands off the stick and the defender
@@ -1448,11 +1466,14 @@ export class PlaySim {
           p = clamp(p, 0.2, 0.97) * (held ? 0.3 : 1);
           // The hit stick: a dive that lands is a sure tackle, unless he's mid-juke or lowering the shoulder, and then it whiffs.
           if (diving) p = this.jukeT > 0 || this.truckT > 0 || this.spinT > 0 ? 0.08 : Math.max(p, 0.94);
+          // Going for the ball instead of the man: an arm tackle.
+          const stripping = e.id === this.userDef && this.stripT > 0 && !diving;
+          if (stripping) p *= 0.62;
           if (this.o.rng.next() < p) {
             carrier.pose = "down";
             // The ball can come out: a hit stick that lands or a runner who lowered his shoulder into it is when it happens most.
             // Ball security decides how often; whoever falls on it is a coin flip.
-            const loose = (0.008 + (diving ? 0.05 : 0) + (this.truckT > 0 ? 0.02 : 0) + (e.ab === "enforcer" ? 0.01 : 0)) * Math.exp(-(A(carrier.p, "bsc", 75) - 75) * 0.04);
+            const loose = (0.008 + (diving ? 0.05 : 0) + (stripping ? clamp(0.13 + (A(e.p, "tak", 68) - 75) * 0.003, 0.08, 0.2) : 0) + (this.truckT > 0 ? 0.02 : 0) + (e.ab === "enforcer" ? 0.01 : 0)) * Math.exp(-(A(carrier.p, "bsc", 75) - 75) * 0.04);
             if (this.o.los + carrier.y < 99 && this.o.rng.next() < loose) {
               this.events.push("fumble");
               if (this.o.rng.next() < 0.5) return this.finish({ kind: "fum", yards: Math.round(carrier.y), air, target: carrier.id, by: e.id, td: false, note: `Fumble! ${e.p.n} knocks it out and the defense has it` });
@@ -1713,6 +1734,7 @@ export function applyInput(sim: PlaySim, i: Input) {
   else if (a === "switchDef") sim.switchDef(n(0));
   else if (a === "shed") sim.shed();
   else if (a === "lunge") sim.lunge();
+  else if (a === "strip") sim.strip();
   else if (a === "swat") sim.playBall(0);
   else if (a === "playBall") sim.playBall(n(0));
   else if (a === "throwAway") sim.throwAway();

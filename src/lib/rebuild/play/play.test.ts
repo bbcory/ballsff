@@ -855,3 +855,49 @@ describe("Jump In: the catch button (Dec 22, 2026)", () => {
     expect(Math.abs(early.cmp - none.cmp)).toBeLessThan(0.02);
   }, 60_000);
 });
+
+describe("Jump In: the strip (Dec 22, 2026)", () => {
+  const save = newSave(pack, 6, 0, 3);
+  const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
+  /** Run plays against a linebacker you control who runs at the ball and, in range, does `move`. */
+  const chase = (move: (sim: PlaySim) => void) => {
+    let fum = 0;
+    let yards = 0;
+    let n = 0;
+    for (let k = 0; k < 6; k++)
+      for (const t of [6, 12, 25, 0, 17, 3])
+        for (const play of RUN_PLAYS) {
+          const sim = new PlaySim({ off: L(t), def: L((t + 11) % 32), play, look: "zone", los: 30, rng: makeRng(2100 + n) });
+          const lb = sim.ents.find((e) => e.role === "LB2")!;
+          sim.control(lb.id);
+          sim.snap();
+          for (let i = 0; i < 60 * 14 && !sim.result; i++) {
+            botStep(sim);
+            const d = Math.hypot(sim.ball.x - lb.x, sim.ball.y - lb.y) || 1;
+            sim.moveDef((sim.ball.x - lb.x) / d, (sim.ball.y - lb.y) / d);
+            if (d < 1.5) move(sim);
+            sim.step();
+          }
+          if (sim.result?.kind === "fum") fum++;
+          yards += sim.result?.kind === "fum" ? 0 : (sim.result?.yards ?? 0);
+          n++;
+        }
+    return { fum: fum / n, yards: yards / n };
+  };
+
+  it("more fumbles, more missed tackles: a gamble, and a recorded input that replays", () => {
+    const plain = chase(() => {});
+    const strip = chase((sim) => void sim.strip());
+    expect(strip.fum).toBeGreaterThan(plain.fum * 1.8);
+    expect(strip.yards).toBeGreaterThan(plain.yards);
+    const o = () => ({ off: L(6), def: L(17), play: RUN_PLAYS[1]!, look: "man" as const, los: 30, rng: makeRng(77) });
+    const sim = new PlaySim(o());
+    sim.control(sim.ents.find((e) => e.role === "LB1")!.id);
+    sim.snap();
+    for (let i = 0; i < 60 * 14 && !sim.result; i++) {
+      if (i % 30 === 10) sim.strip();
+      sim.step();
+    }
+    expect(replayDown(o(), JSON.parse(JSON.stringify(sim.inputs))).result).toEqual(sim.result);
+  }, 90_000);
+});

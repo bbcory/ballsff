@@ -41,7 +41,7 @@ type Touch =
 const FULL_PULL = 150;
 
 /** One line under your thumb saying what the big button is for right now. */
-const D_HINT = { shed: "Blocked: tap the right side to get free", swat: "Right side: tap = SWAT, swipe up = PICK", hit: "Tap the right side to tackle", cover: "Your job: the blue line or ring", ret: "You picked it! Run it back" } as const;
+const D_HINT = { shed: "Blocked: tap the right side to get free", swat: "Right side: tap = SWAT, swipe up = PICK", hit: "HIT = sure tackle. STRIP = go for the ball", cover: "Your job: the blue line or ring", ret: "You picked it! Run it back" } as const;
 
 /** Sound and vibration for one moment of a down. Good and bad depend on which side you're on. */
 function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
@@ -53,7 +53,7 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
   else if (e.startsWith("throw:")) (sfx.throw(e !== "throw:bullet"), b("light"));
   else if (e === "catch") (sfx.catch(), b("medium"));
   else if (e === "snag") (sfx.star(), b("success"));
-  else if (e === "juke" || e === "spin" || e === "dive" || e === "lunge" || e === "swat" || e === "shed") (sfx.juke(), b("light"));
+  else if (e === "juke" || e === "spin" || e === "dive" || e === "lunge" || e === "strip" || e === "swat" || e === "shed") (sfx.juke(), b("light"));
   else if (e === "switch") sfx.tick();
   else if (e === "perfect") (sfx.star(), b("success"));
   else if (e === "ankles" || e === "handoff") sfx.tick();
@@ -822,6 +822,11 @@ export function PlayField({
                 <button type="button" onPointerDown={() => simRef.current?.switchDef()} className={`${round} ${glass} h-[46px] w-[46px] text-[9px]`}>
                   SWITCH
                 </button>
+                {dAct === "hit" && (
+                  <button type="button" onPointerDown={() => simRef.current?.strip()} className={`${round} h-[54px] w-[54px] border-2 border-primary/80 bg-background/75 text-[11px] text-primary`}>
+                    STRIP
+                  </button>
+                )}
                 {dAct === "swat" && (
                   <button type="button" onPointerDown={() => simRef.current?.playBall(1)} className={`${round} h-[60px] w-[60px] border-2 border-primary bg-background/80 text-sm text-primary`}>
                     PICK

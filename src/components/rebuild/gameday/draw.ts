@@ -973,7 +973,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
       c.fill();
     }
   }
-  // Stars (90+): a thin gold ring at their feet, so you always know where the difference-makers are.
+  // Stars (players who have earned a signature ability, lib/rebuild/traits.ts hasSignature): a thin gold ring at their feet, so you always know where the difference-makers are.
   if (sim.phase !== "done") {
     c.strokeStyle = "rgba(255,210,31,0.75)";
     c.lineWidth = 1.6;

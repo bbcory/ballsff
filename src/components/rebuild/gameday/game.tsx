@@ -15,7 +15,9 @@ import { GameScreen, isSideways } from "./sideways";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "@/components/confirm-host";
 import { makeRng, mixSeed } from "@/lib/games/rng";
-import { lineupFrom } from "@/lib/rebuild/depth";
+import { lineupFrom, type Lineup } from "@/lib/rebuild/depth";
+import { spotlightMoment, spotlit } from "@/lib/rebuild/spotlight";
+import type { Player } from "@/lib/rebuild/types";
 import { answerCall, completeCall, drives, finishCall, startCall, type CallSession } from "@/lib/rebuild/live";
 import { LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import { dealHand, pickOffPlay } from "@/lib/rebuild/play/ai";
@@ -35,6 +37,16 @@ import { FinalScreen } from "./final";
 type Update = (fn: (s: RebuildSave) => void) => void;
 
 const clockText = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+/** A lineup as it plays in a Spotlight moment (lib/rebuild/spotlight.ts): the same players, the ones who have earned it lifted. */
+function litLineup(l: Lineup): Lineup {
+  const out: Record<string, unknown> = { ...l };
+  for (const [k, v] of Object.entries(l)) {
+    if (Array.isArray(v)) out[k] = v.map((p: Player) => spotlit(p));
+    else if (v && typeof v === "object" && "a" in v && "n" in v) out[k] = spotlit(v as Player);
+  }
+  return out as unknown as Lineup;
+}
+
 const qText = (q: number) => (q >= 5 ? "OT" : `Q${q}`);
 const ord = (d: number) => (d === 1 ? "1st" : d === 2 ? "2nd" : d === 3 ? "3rd" : "4th");
 const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
@@ -143,8 +155,10 @@ export function JumpInGame({
   const play = call.play;
   const myTeam = sess ? (sess.side === 0 ? sess.g.h : sess.g.a) : save.team;
   const foe = sess ? (sess.side === 0 ? sess.g.a : sess.g.h) : save.team;
-  const off = useMemo(() => lineupFrom(depthOf(save, myTeam), rosterOf(save, myTeam)), [save, myTeam]);
-  const def = useMemo(() => lineupFrom(depthOf(save, foe), rosterOf(save, foe)), [save, foe]);
+  const off0 = useMemo(() => lineupFrom(depthOf(save, myTeam), rosterOf(save, myTeam)), [save, myTeam]);
+  const def0 = useMemo(() => lineupFrom(depthOf(save, foe), rosterOf(save, foe)), [save, foe]);
+  const off = off0;
+  const def = def0;
   const kit = useMemo(() => kitFor(save.teams[myTeam], save.teams[foe], sess ? save.teams[sess.g.h] : undefined), [save.teams, myTeam, foe, sess]);
 
   // The down on the field: this snap, this play, against the defense the engine already picked.
@@ -154,6 +168,10 @@ export function JumpInGame({
   const sim = useMemo(() => {
     if (!sess || !w || (w.kind !== "off" && w.kind !== "def") || after) return shownSim.current;
     let s: PlaySim;
+    // Spotlight: in the big moments (late and close, or deep in a playoff game) the players who have earned it play above their ratings.
+    const spot = !!game && spotlightMoment({ q: game.q, margin: game.score[0] - game.score[1], playoff: save.week >= 19 && save.week <= 22 });
+    const off = spot ? litLineup(off0) : off0;
+    const def = spot ? litLineup(def0) : def0;
     if (w.kind === "off") s = new PlaySim({ off, def, play, look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), motion: motionOf(call), hot: call.hot, ease: easeFor(prefs.level, true) });
     else {
       // Their offense against your defense. Their play comes from the situation (seeded by the snap, so changing
