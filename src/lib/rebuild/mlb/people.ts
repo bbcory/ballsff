@@ -273,7 +273,7 @@ export function awardRaces(save: MlbSave, top = 3): Record<string, AwardLine[]> 
     const pick = (list: typeof rows) => list.slice(0, top).map(({ id, n, t, line, war }) => ({ id, n, t, line, war: Math.round(war * 10) / 10 }));
     out[`${L} MVP`] = pick([...inLg].sort((a, b) => b.war - a.war));
     out[`${L} Cy Young`] = pick(inLg.filter((r) => r.pit).sort((a, b) => b.pw - a.pw));
-    out[`${L} Rookie of the Year`] = pick(inLg.filter((r) => r.rookie).sort((a, b) => b.war - a.war));
+    out[`${L} Rookie of the Year`] = pick(inLg.filter((r) => r.rookie && r.war > 0).sort((a, b) => b.war - a.war));
   }
   return out;
 }

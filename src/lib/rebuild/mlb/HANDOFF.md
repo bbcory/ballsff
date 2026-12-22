@@ -1,14 +1,35 @@
-# Rebuild MLB — handoff notes
+# Rebuild MLB — working notes
 
-Written December 22, 2026, at the end of Part 1. Part 1 was the rules and the math (no screens). Part 2 is
-everything a person sees. Read this top to bottom before touching anything, then `CLAUDE.md` and every
+Written December 22, 2026. Part 1 (rules and math) and Part 2 (screens, plan phases 0-5) are both built.
+Sections 2-3 below were the hand-off between them and are kept for the map of what each screen calls. Read
+this before touching anything, then `CLAUDE.md` and every
 `AGENTS.md` (root, `src/lib`, `src/components`), which are binding.
 
-- Branch: `claude/rebuild-mlb` (from `main` at `bbfcc9c`). Three commits so far, all pushed.
+- Branch: `claude/rebuild-mlb` (from `main` at `bbfcc9c`). Merged to `main` once all checks passed.
 - Plan doc (the full design, research, real rules, the look): "BB Sports — Rebuild MLB Master Plan",
   https://claude.ai/artifact/1FoetWwooYJQSy8biDXgSw
-- Nothing outside the MLB folders has been changed. No shared file, no football/NBA/NHL file, no
-  `AGENTS.md`, no route, no CSS, no migration.
+- Shared files touched, small additions only: `routes/rebuild.index.tsx` (Football / Baseball switch),
+  `routes/rebuild.$slot.tsx` (slots "m0"-"m2" render baseball), the `.mb-*` block in `styles.css`, the two
+  `AGENTS.md` logs. No football/NBA/NHL file, no migration, no server code.
+
+## 0. What Part 2 added
+
+Screens in `src/components/rebuild/mlb/`: `mlb-door` (saves, new franchise, admin realism check),
+`mlb-franchise` (shell, tabs, sheets), `mlb-home` (board header, next decision, offers, bracket, race, owner,
+assistant), `mlb-winter` (one screen per winter stop), `mlb-team` (diamond, order, pitching, roster,
+clubhouse), `mlb-farm` (ladder, draft), `mlb-office` (payroll, trades, free agents, contracts), `mlb-league`,
+`mlb-player`, `mlb-game` (box score, watch, manage), `mlb-ui` (the kit), `use-mlb-save`. Rules side:
+`store.ts` (slots 200-202), `view.ts` (formats, play sentences, leaders), and in `flow.ts` `rosterProblem`,
+`stopHere`, `lateAsk`, `signNow`.
+
+Changes to the numbers since Part 1: growth is measured on an overall with no floor (`rawOvr`; the plain one
+stops at 30 and sent low minor leaguers up 30 points in a winter) and capped at `DEV.leap 11`; draft and
+international players start 19-43 points under their ceiling; `FA.floor 0.65`, `FA.first 1.07` (first-winter
+budgets, and a club already over the tax line has budgeted for its bill). Twenty sim seasons since: win spread
+averages about 9.7, stars steady at 13-15 / 31-33 / 77-87, no good free agent unsigned.
+
+MLB serves a blue home plate instead of a photo for locked-out players; `Face` spots it by its size and shows
+initials, so photos return by themselves.
 
 ---
 
@@ -250,7 +271,7 @@ after eight years (players' past seasons are capped).
 
 ## 6. Commands
 
-- MLB tests: `bunx vitest run src/lib/rebuild/mlb` (25 tests, about 40 seconds).
+- MLB tests: `bunx vitest run src/lib/rebuild/mlb` (28 tests, about 40 seconds).
 - All tests: `bunx vitest run` (about 9 minutes here; 3,522 tests in 421 files, all passing at the end of Part 1).
   Type check: `bun run typecheck` (about 45 seconds, 0 errors at the end of Part 1).
 - Rebuild the pack: `bash scripts/rebuild-data/mlb-fetch.sh /tmp/mlb-raw` then
@@ -271,7 +292,7 @@ nothing drifting, and same seed → same year.
 
 ## 7. Known gaps (honest list)
 
-1. **Win spread is on the low side** after year one (about 9.3 against a real 10.8; allowed range 9–14).
+1. **Win spread is on the low side** (about 9.7 against a real 10.8; allowed range 9–14).
    The levers are how hard rebuilding clubs sell and contenders buy (`teamMode` cut-offs and
    `aiSalaryTrades` in `trade.ts`, `FA.rich`). Making weak big-market clubs spend made it worse. First
    thing to improve.
@@ -279,9 +300,7 @@ nothing drifting, and same seed → same year.
    are right). `DEV.lean` and the tool spread of new players are the levers.
 3. **Computer clubs don't offer extensions** to their own young stars and don't trade with each other in
    the winter except to shed salary or sell veterans. Stars reach free agency more often than in real life.
-4. **`people.ts` is a first version.** Trust only moves for your club. Promises are checked weekly but the
-   strike counter is stored on the owner object under a loose key; give it a proper field. Firing needs
-   two finished seasons and job security under 12.
+4. **Trust only moves for your club.** Firing needs two finished seasons and job security of 12 or less.
 5. **Free-agent asks for older part-time players can look high** (ratings are true-talent rates). The
    winter price level and the falling weekly bar bring them down, and nobody good goes unsigned, but the
    first number a user sees may look rich.
@@ -291,7 +310,7 @@ nothing drifting, and same seed → same year.
 8. **The lockout.** The 2022–26 labor deal expired and MLB locked the players out on December 2, 2026.
    The game plays on under the old deal's rules (`rules.ts`). If a new deal lands, change the numbers
    there only.
-9. **Not verified:** nothing has been opened on a phone (there are no screens yet). CI has not run on this
-   branch (it is manual). The engine has not been profiled in a browser, only under bun.
+9. **Not verified:** nobody has played it on a real phone yet (checked in a phone-size Chrome). Sim speed on an
+   older phone is unmeasured; long sims run a day at a time so the screen keeps moving.
 10. **Research that couldn't be reached** (also in the plan doc): Reddit and the OOTP forums blocked the
     reader, Spotrac is paid, vidIQ credits were at 0 until January 15.

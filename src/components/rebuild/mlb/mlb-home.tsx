@@ -55,7 +55,7 @@ function BoardHeader({ save }: { save: MlbSave }) {
           <div className="flex items-center justify-between gap-2">
             <Slots v={winter ? `${t.w}-${t.l}` : `${r.w}-${r.l}`} size="2.1rem" />
             <div className="min-w-0 text-right">
-              <div className="font-display text-base leading-none">{winter ? `${save.history.length ? "Last season" : `${save.season - 1} season`}` : `${ordinal(place)} · ${LG[t.lg]} ${DIV_NAME[t.div]}`}</div>
+              <div className="font-display text-base leading-none">{winter ? `${save.history.length ? "Last season" : `${save.season - 1} season`}` : `${r.gp ? `${ordinal(place)} · ` : ""}${LG[t.lg]} ${DIV_NAME[t.div]}`}</div>
               <div className="mt-1 text-[11px] leading-tight text-muted-foreground">{winter ? (FINISH[t.po] ?? "") : r.gp ? `Runs ${r.rs}–${r.ra} · ${place === 1 ? "leading" : `${gamesBack(save, save.team, order[0]!)} back`}` : "Opening Day"}</div>
             </div>
           </div>
