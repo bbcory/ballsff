@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
- * Rebuild NBA · Gameday online (testing): rooms and the ladder. Tables hoop_matches / hoop_ladder (migration 0297).
+ * Rebuild NBA · Gameday online (testing): rooms and the ladder. Tables hoop_matches / hoop_ladder (migration 0298).
  * A row holds who is playing, their NBA teams, the shared seed, the quarter length and the final score; the game
  * itself goes phone to phone over a realtime broadcast channel (`hoop-live-<id>`) and is never stored.
  *
@@ -38,7 +38,7 @@ export interface HoopMatchView {
 export interface HoopLobbyView {
   /** You may make rooms (site admin or beta tester while this is in testing). */
   admin: boolean;
-  /** False until migration 0297 has been applied: nothing online can work before that. */
+  /** False until migration 0298 has been applied: nothing online can work before that. */
   ready: boolean;
   me: { rating: number; wins: number; losses: number };
   top: Array<{ name: string; rating: number; wins: number; losses: number; you: boolean }>;
@@ -46,7 +46,7 @@ export interface HoopLobbyView {
 }
 
 const missingTable = (e: any) => !!e && (e.code === "42P01" || e.code === "PGRST205" || /does not exist|schema cache|could not find the table/i.test(String(e.message ?? "")));
-const NOT_SET_UP = "Online basketball isn't set up yet: the new database tables haven't been added. Publish in Lovable so migration 0297 runs, then try again.";
+const NOT_SET_UP = "Online basketball isn't set up yet: the new database tables haven't been added. Publish in Lovable so migration 0298 runs, then try again.";
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
 const teamZ = z.number().int().min(0).max(39);
