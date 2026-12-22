@@ -3497,7 +3497,7 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 @keyframes gmd-in-top { from { transform: translateX(-100%); } }
 
 .gmd :is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-full) { border-radius: 0; }
-.gmd .bg-primary { background-image: none; box-shadow: none; text-shadow: none; }
+.gmd .bg-primary { background: var(--primary) !important; box-shadow: none !important; text-shadow: none !important; }
 .gmd-cta { display: flex; min-height: 3.6rem; width: 100%; align-items: center; justify-content: center; padding: .2rem 1rem 0; background: var(--primary); color: var(--primary-foreground); font-family: var(--font-display); font-size: 1.65rem; line-height: 1; }
 .gmd-cta:active { filter: brightness(.94); }
 .gmd-cta:disabled { opacity: .45; }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { nbaPowers, nflPowers } from "../../../scripts/gameday/powers";
 import { gamedayCore } from "./core.server";
+import { RECENT_HIGHLIGHTS, visibleHighlights } from "@/lib/whats-new";
 import { memoryStore, newMemory } from "./memory-store";
 import { TEAM_POWER } from "./power";
 import { canMeet, decide, isPreseason, monthBefore, rankOf, ratingMove, seasonPay, softReset, type Beat, type Report } from "./ranked";
@@ -278,5 +279,14 @@ describe("seasons", () => {
     expect(w.m.paid).toHaveLength(0);
     expect(w.m.items).toHaveLength(0);
     expect((await w.core.home("p0", true)).season.preseason).toBe(false);
+  });
+});
+
+describe("nothing about it leaks before launch", () => {
+  it("What's New keeps the Rebuild, Gameday and moved-games lines back until the switch is on", () => {
+    const hidden = RECENT_HIGHLIGHTS.filter((l) => !visibleHighlights(RECENT_HIGHLIGHTS, true, false).includes(l));
+    expect(hidden).toHaveLength(3);
+    expect(visibleHighlights(RECENT_HIGHLIGHTS, true, false).some((l) => /gameday|franchise in football|jump in/i.test(l))).toBe(false);
+    expect(visibleHighlights(RECENT_HIGHLIGHTS, true, true)).toHaveLength(RECENT_HIGHLIGHTS.length);
   });
 });

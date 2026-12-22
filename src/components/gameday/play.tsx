@@ -100,8 +100,8 @@ export function PlayTab({ sport, setSport, mode, setMode, home, signedIn, onStar
           <li key={name}>
             <button type="button" onClick={go} className="flex min-h-14 w-full items-center gap-3 text-left">
               <Icon className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1 text-[15px] font-semibold">{name}</span>
-              <span className="truncate text-[13px] text-muted-foreground">{note}</span>
+              <span className="shrink-0 text-[15px] font-semibold">{name}</span>
+              <span className="min-w-0 flex-1 truncate text-right text-[13px] text-muted-foreground">{note}</span>
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             </button>
           </li>

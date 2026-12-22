@@ -178,7 +178,7 @@ export function GamedayApp({ tab, sport: want, code, guest = false, mode: first,
         </nav>
       )}
 
-      <Suspense fallback={<div className="gmd-full" />}>
+      <Suspense fallback={start?.kind === "how" || start?.kind === "controls" ? null : <div className="gmd-full" />}>
         {start?.kind === "search" && !room && (
           <Search
             sport={start.sport}
