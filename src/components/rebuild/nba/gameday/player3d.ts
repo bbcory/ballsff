@@ -796,6 +796,7 @@ export class Rig {
     const mesh = (this.mesh = new THREE.SkinnedMesh(geo, mat));
     mesh.castShadow = true;
     mesh.frustumCulled = false;
+    mesh.layers.enable(1);
     this.root.add(mesh);
     this.root.updateMatrixWorld(true);
     mesh.bind(new THREE.Skeleton(this.bones));
@@ -823,6 +824,7 @@ export class Rig {
           hair.position.set(0, hc - H * 0.848 + 0.03 * u, -0.012 * u);
         }
         hair.castShadow = true;
+        hair.layers.enable(1);
         this.bones[B.head]!.add(hair);
         this.own.push(hg, hm);
       }

@@ -354,6 +354,11 @@ export class Court3D {
   private tmp = new THREE.Vector3();
 
   private arena: Arena | null = null;
+  /** The shine on the floor: the scene drawn again from under it, at part size, and laid over the wood. */
+  private refl = { tRefl: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uReflK: { value: 0 } };
+  private reflRT: THREE.WebGLRenderTarget | null = null;
+  private reflCam = new THREE.PerspectiveCamera();
+  private reflOn = true;
   private trail: THREE.Mesh[] = [];
   private trailOn = 0;
   private punch = 0;
@@ -366,7 +371,7 @@ export class Court3D {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" }));
     r.setClearColor(0x07090d);
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.02;
+    r.toneMappingExposure = 1.08;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.pr = Math.min(2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
@@ -380,12 +385,16 @@ export class Court3D {
     pm.dispose();
     this.disposables.push(env);
 
-    this.scene.add(new THREE.HemisphereLight(0xe6ecff, 0x4a3520, 0.72));
-    const sun = (this.sun = new THREE.DirectionalLight(0xfff1dc, 1.75));
+    const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x4a3520, away ? 0.5 : 0.66);
+    hemi.layers.enableAll();
+    this.scene.add(hemi);
+    const sun = (this.sun = new THREE.DirectionalLight(0xfff0d8, away ? 2.15 : 1.8));
+    sun.layers.enableAll();
     sun.position.set(9, 46, 34);
     sun.target.position.set(0, 0, 20);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.radius = 3;
     const sc = sun.shadow.camera;
     sc.left = -34;
     sc.right = 34;
@@ -397,9 +406,16 @@ export class Court3D {
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.04;
     this.scene.add(sun, sun.target);
-    const rim = new THREE.DirectionalLight(0xa9c4ff, 0.5);
+    const rim = new THREE.DirectionalLight(0xa9c4ff, 0.6);
     rim.position.set(-20, 26, -18);
+    rim.layers.enableAll();
     this.scene.add(rim);
+    // A warm kick from the other side, so faces away from the key light still read.
+    const fill = new THREE.DirectionalLight(0xffd9b0, 0.32);
+    fill.position.set(24, 18, 60);
+    fill.layers.enableAll();
+    this.scene.add(fill);
+    r.shadowMap.autoUpdate = false;
 
     if (away) {
       const { main, trim, mainCss, trimCss } = paints(kit);
@@ -416,6 +432,7 @@ export class Court3D {
     const ballGeo = new THREE.SphereGeometry(CT.ballR, 20, 14);
     this.ball = new THREE.Mesh(ballGeo, ballMat);
     this.ball.castShadow = true;
+    this.ball.layers.enable(1);
     this.scene.add(this.ball);
     this.ballBlob = new THREE.Mesh(this.blobGeo, this.shadowMat);
     this.ballBlob.rotation.x = -Math.PI / 2;
@@ -564,7 +581,25 @@ export class Court3D {
 
     // Floor.
     const floorGeo = keep(new THREE.PlaneGeometry(FX1 - FX0, FY1 - FY0));
-    const floorMat = keep(new THREE.MeshStandardMaterial({ map: tex(paintFloor(kit)), roughness: 0.36, metalness: 0, envMapIntensity: 1.5 }));
+    const floorMat = keep(new THREE.MeshStandardMaterial({ map: tex(paintFloor(kit)), roughness: 0.3, metalness: 0, envMapIntensity: 1.1 }));
+    floorMat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, this.refl);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D tRefl;\nuniform vec2 uRes;\nuniform float uReflK;").replace(
+        "#include <opaque_fragment>",
+        `if (uReflK > 0.0) {
+          vec2 suv = gl_FragCoord.xy / uRes;
+          suv.y = 1.0 - suv.y;
+          // Each board throws the picture back a little differently.
+          suv += (diffuseColor.rg - vec2(0.62, 0.42)) * vec2(0.018, 0.03);
+          vec3 rf = texture2D(tRefl, suv).rgb * 0.36;
+          rf += (texture2D(tRefl, suv + vec2(0.0, 0.007)).rgb + texture2D(tRefl, suv - vec2(0.0, 0.007)).rgb) * 0.2;
+          rf += (texture2D(tRefl, suv + vec2(0.003, 0.016)).rgb + texture2D(tRefl, suv - vec2(0.003, 0.016)).rgb) * 0.12;
+          float fr = 0.2 + 0.75 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.2);
+          outgoingLight += rf * fr * uReflK;
+        }
+        #include <opaque_fragment>`,
+      );
+    };
     // One painted half, laid down twice end to end.
     for (const far of [false, true]) {
       const floor = new THREE.Mesh(floorGeo, floorMat);
@@ -627,8 +662,29 @@ export class Court3D {
     rimGroup.position.set(0, CT.rimH, CT.rimY);
     hoop.add(rimGroup);
     // Net: a tapered open tube drawn as its wires.
-    const netGeo = keep(new THREE.CylinderGeometry(CT.rimR, CT.rimR * 0.62, 1.45, 14, 4, true));
-    const netMat = keep(new THREE.MeshBasicMaterial({ color: 0xf3f3f3, wireframe: true, transparent: true, opacity: 0.85 }));
+    const netGeo = keep(new THREE.CylinderGeometry(CT.rimR * 0.98, CT.rimR * 0.56, 1.5, 24, 6, true));
+    const netCv = document.createElement("canvas");
+    netCv.width = 256;
+    netCv.height = 128;
+    {
+      const c = netCv.getContext("2d")!;
+      c.strokeStyle = "#ffffff";
+      c.lineWidth = 3.2;
+      c.lineCap = "round";
+      // Twelve loops off the rim, crossing into diamonds that tighten toward the bottom.
+      for (let i = -1; i < 13; i++) {
+        const x = (i / 12) * 256;
+        c.beginPath();
+        c.moveTo(x, 0);
+        c.bezierCurveTo(x + 12, 40, x + 30, 80, x + 256 / 12 * 2, 128);
+        c.moveTo(x + 256 / 12, 0);
+        c.bezierCurveTo(x + 256 / 12 - 12, 40, x + 256 / 12 - 30, 80, x - 256 / 12, 128);
+        c.stroke();
+      }
+    }
+    const netTex = tex(netCv);
+    netTex.wrapS = THREE.RepeatWrapping;
+    const netMat = keep(new THREE.MeshBasicMaterial({ map: netTex, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, color: 0xf7f7f4 }));
     const net = new THREE.Mesh(netGeo, netMat);
     net.position.set(0, -0.74, 0);
     rimGroup.add(net);
@@ -642,6 +698,7 @@ export class Court3D {
       hoop.rotation.y = Math.PI;
       hoop.position.z = CT.len;
     }
+    hoop.traverse((o) => o.layers.enable(1));
     this.scene.add(hoop);
     }
   }
@@ -658,12 +715,55 @@ export class Court3D {
     this.w = Math.max(2, w);
     this.h = Math.max(2, h);
     this.renderer.setSize(this.w, this.h, false);
+    this.sizeRefl();
     this.cam.aspect = this.w / this.h;
     // Wide enough to see sideline to sideline whichever way the screen is turned.
     const hfov = this.cam.aspect >= 1.3 ? 62 : 46;
     this.cam.fov = (2 * Math.atan(Math.tan((hfov * Math.PI) / 360) / this.cam.aspect) * 180) / Math.PI;
     if (this.cam.aspect < 1.3) this.cam.fov = Math.min(64, this.cam.fov);
     this.cam.updateProjectionMatrix();
+  }
+
+  private sizeRefl() {
+    const b = this.renderer.getDrawingBufferSize(this.refl.uRes.value);
+    const w = Math.max(64, Math.round(b.x * 0.5));
+    const h = Math.max(32, Math.round(b.y * 0.5));
+    if (!this.reflRT) {
+      this.reflRT = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true });
+      this.reflRT.texture.minFilter = this.reflRT.texture.magFilter = THREE.LinearFilter;
+      this.refl.tRefl.value = this.reflRT.texture;
+      this.reflCam.layers.set(1);
+      this.disposables.push(this.reflRT);
+    } else this.reflRT.setSize(w, h);
+  }
+
+  /** The floor's shine: everything that stands on it, seen from underneath. */
+  private mirror() {
+    const rt = this.reflRT;
+    const on = this.reflOn && !!rt;
+    this.refl.uReflK.value = on ? 1 : 0;
+    if (!on || !rt) return;
+    const c = this.reflCam;
+    const m = this.cam;
+    c.fov = m.fov;
+    c.aspect = m.aspect;
+    c.near = m.near;
+    c.far = m.far;
+    c.zoom = m.zoom;
+    c.updateProjectionMatrix();
+    m.getWorldDirection(this.tmp);
+    c.position.set(m.position.x, -m.position.y, m.position.z);
+    c.lookAt(c.position.x + this.tmp.x, c.position.y - this.tmp.y, c.position.z + this.tmp.z);
+    const r = this.renderer;
+    const fog = this.scene.fog;
+    this.scene.fog = null;
+    r.setRenderTarget(rt);
+    r.setClearColor(0x000000);
+    r.clear();
+    r.render(this.scene, c);
+    r.setRenderTarget(null);
+    r.setClearColor(0x07090d);
+    this.scene.fog = fog;
   }
 
   /** Make (or remake) the players when who is on the floor changes. */
@@ -998,6 +1098,8 @@ export class Court3D {
     }
 
     if (!draw) return;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.mirror();
     this.renderer.render(this.scene, this.cam);
     this.adapt(dt);
   }
@@ -1010,7 +1112,10 @@ export class Court3D {
     this.slow = 0;
     this.quality++;
     if (this.quality === 1) this.renderer.setPixelRatio(Math.min(this.pr, 1.5));
-    else if (this.quality === 2) this.renderer.setPixelRatio(1);
+    else if (this.quality === 2) {
+      this.renderer.setPixelRatio(1);
+      this.reflOn = false;
+    }
     else {
       this.arena?.thin(0.55);
       this.sun.castShadow = false;
@@ -1021,6 +1126,7 @@ export class Court3D {
       });
     }
     this.renderer.setSize(this.w, this.h, false);
+    this.sizeRefl();
   }
 
   dispose() {
