@@ -2,6 +2,23 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-21 — Nightly check: 12-21 changes not logged below
+
+- Live scores (`ada3600`, `430c320`, `5f8272c`, `a70e3b7`, `c7ae779`): a watched live slate refreshes about every 4 s (was 8); standings back in real standings order (ESPN stopped sorting groups); a live game never steps back to an older copy of the feed; canceled/postponed games say so instead of "Final 0-0"; losing side of a final is dimmer; the date strip shows the month where a new month starts; a game-page "run" needs at least two scores; BB Scores list shows the top 12 with Show all.
+- League History 2.0 (`f27c248`, `218e621`, `a9c46fa`, `9635b2d`): new front page, season pages (bracket, standings, weeks, recap), manager timelines and a home tile; consolation games no longer count as title games; seeds read from the bracket itself for ESPN imports; the saved copy shows at once and rebuilds after.
+- Fantasy screens speed (`8865057`, `6ed9fba`, `eb05b0f`, `cc78f16`, `d080d9b`, `cbd9e7d`): answer with the saved copy at once while a rebuild runs behind, re-ask every 3 s (was 1.2 s); a tapped refresh keeps spinning until newer numbers arrive on My Team and the matchup screen.
+- Lineup alerts and auto-sub (`300524a`, `f7c0879`, `dc955ba`, `cac0f8a`, `770ac01`): reuse recent team copies; a second player ruled out later in the week gets its own alert; no "fix your lineup" push to teams with no playoff game, and no "bench" advice for a player whose game is already locked; basketball minutes alerts can no longer go out twice on weekend evenings. Alerts still go through `notify()`.
+- Playoffs and game locks (`15c33e6`, `db79c4e`, `767f3bd`): once a playoff week's games start, its pairings stand; pickups and trades treat a game as started when the live feed says so; next week's NFL kickoff times refresh hourly (four Week 16 games still had a placeholder time).
+- Christmas-week schedule (`93d8c9e`, `9210d7c`): the busy window and the matchup win chart now know Christmas, Thanksgiving, Black Friday and the late-season Saturday games.
+- Background jobs (`2bf7c93`, `bb5410f`, `bfa29fa`, `51f4a61`, `622c2cc`): projection accuracy grades every finished week again (stuck since Week 7 by a 20,000-row reader limit), then only new weeks plus the newest three; defense grades built through the latest finished week; win chart sweep skips leagues already read; MLB rostered % paused Nov–Feb (ESPN's offseason file ran the worker out of memory).
+- Rebuild / Jump In (`463dd51`, `caedfd2`, `3ff413c`, `5d08137`, `4b8cf5d`, `c715e5f`, `b150a39`, `d2a7f17`, `b85e406`, `0b23dc0`, `4448fd6`, `cd685be`, `a6927f7`): a site-admin-only launch switch (`rebuild-flag.*`, saved in `site_settings`, checked with `has_role`) and launch pop-up that never interrupts a game; a real final screen for online matches; first-play tips on phones; reduce-motion support; Week 18 sim buttons relabeled; record vs the computer on the matchup screen; a one-command data refresh script; launch line in What's New held back until the switch is on.
+- Games (`19e32e2`, `afa83f7`, `eec5aff`, `376709c`): an "I'm stuck" button in Grid, Mystery Player and Career Path; the day streak only shows while alive; tile names fit; signing in from a game brings you back there.
+- Sign-in return (`784464e`): every Sign in button and link brings you back to the screen you were on.
+- Sound (`03bdbf7`): a phone refusing to start audio no longer throws; Games sounds wake up on iPhone.
+- Prospect boards refreshed by the bot (`50a4cda`).
+- Review: no migrations or new tables, no edits to `.env`, the protected Supabase client files or `src/routeTree.gen.ts`. No secrets, Node-only code (`node:fs`) only in tests, no auto sign-out or betting wording, players matched by ID. A few new Rebuild/Games screens use fixed colors (white text on team-color chips, a dark photo overlay, the yellow "First down" marker), matching the game screens already there; not app-wide colors.
+- Tests (414 files, 3,460 tests) and the type check pass.
+
 ## 2026-12-20 — Nightly check: 12-20 changes not logged below
 
 - Type check fix (`1a4a8a1`): the one-line type check failure from 12-19 (`projection.server.ts`) is fixed on `main`, so branch `nightly-fix/2026-12-19` is no longer needed.
