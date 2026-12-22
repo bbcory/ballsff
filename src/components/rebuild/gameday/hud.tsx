@@ -64,7 +64,7 @@ export function ScoreBug({
   onSettings?: (() => void) | undefined;
 }) {
   return (
-    <div className="px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
+    <div className="mx-auto w-full max-w-[600px] px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
       <div className={`flex h-9 items-stretch overflow-hidden rounded-xl ${GLASS}`}>
         <TeamBlock team={away} score={score[1]} />
         <div className="flex w-[78px] shrink-0 items-center justify-center gap-1.5 border-x border-white/10 leading-none">

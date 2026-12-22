@@ -95,15 +95,15 @@ function camWide(s: PlaySim, onD: boolean, h: number): CamWant {
   const me = onD && s.userDef ? s.byId.get(s.userDef) : undefined;
   const flip = onD;
   let w: CamWant;
-  if (s.phase === "pre" || s.phase === "motion") w = { fx: FIELD_W / 2, fy: onD ? 5 : -5, back: 15, height: 10.5, ahead: 13, flip, lift: 0, speed: 5 };
+  if (s.phase === "pre" || s.phase === "motion") w = { fx: FIELD_W / 2, fy: onD ? 5 : -5, back: 13.5, height: 8.6, ahead: 13, flip, lift: 0, speed: 2.6 };
   else if (!onD) {
-    if (s.phase === "live") w = { fx: s.qb.x, fy: s.qb.y, back: 15.5, height: 11, ahead: 9, flip, lift: 0, speed: 4 };
-    else if (s.phase === "air") w = { fx: b.x, fy: b.y - 2, back: 14, height: 10, ahead: 9, flip, lift: 0, speed: 5 };
+    if (s.phase === "live") w = { fx: s.qb.x, fy: s.qb.y, back: 13.5, height: 9.4, ahead: 9, flip, lift: 0, speed: 4 };
+    else if (s.phase === "air") w = { fx: b.x, fy: b.y - 2, back: 12.5, height: 8.6, ahead: 9, flip, lift: 0, speed: 5 };
     else if (s.phase === "ret" || s.result?.kind === "int") w = { fx: b.x, fy: b.y - 8, back: 14, height: 10, ahead: 9, flip, lift: 0, speed: 4 };
-    else if (s.phase === "run") w = { fx: b.x, fy: b.y, back: 11.5, height: 7.5, ahead: 7, flip, lift: 0, speed: 6 };
+    else if (s.phase === "run") w = { fx: b.x, fy: b.y, back: 10, height: 6.4, ahead: 7, flip, lift: 0, speed: 6 };
     else w = { fx: b.x, fy: b.y, back: 9.5, height: 4.8, ahead: 1, flip, lift: 0, speed: 3 };
   } else {
-    if (s.phase === "live") w = { fx: ((me?.x ?? b.x) + b.x) / 2, fy: Math.max((me?.y ?? 0) + 1, b.y + 6), back: 15.5, height: 11, ahead: 9, flip, lift: 0, speed: 4 };
+    if (s.phase === "live") w = { fx: ((me?.x ?? b.x) + b.x) / 2, fy: Math.max((me?.y ?? 0) + 1, b.y + 6), back: 13.5, height: 9.4, ahead: 9, flip, lift: 0, speed: 4 };
     else if (s.phase === "air") w = { fx: (b.x + (me?.x ?? b.x)) / 2, fy: Math.max(b.y + 3, (b.air?.y1 ?? b.y) + 3), back: 14, height: 10, ahead: 9, flip, lift: 0, speed: 5 };
     else if (s.phase === "ret") w = { fx: b.x, fy: b.y, back: 11.5, height: 7.5, ahead: 7, flip, lift: 0, speed: 6 };
     else if (s.phase === "run") w = { fx: b.x, fy: b.y + 4, back: 13, height: 9, ahead: 8, flip, lift: 0, speed: 6 };
@@ -540,7 +540,9 @@ export function PlayField({
       } else if (o3 && over.current) {
         // 3D: the camera sits behind your team and follows the play; words and thin lines go on the canvas above.
         const want = camFor(s, onD, cover, v.h, v.w > v.h);
-        o3.aim(want, dt, camSim.current !== s);
+        // A new down opens on a high, wide shot off to one side and settles in behind your team.
+        if (camSim.current !== s && s.phase === "pre") o3.aim({ ...want, back: want.back * 2.3, height: want.height * 3, orbit: onD ? -0.5 : 0.5, speed: 9 }, dt, true);
+        else o3.aim(want, dt, camSim.current !== s);
         camSim.current = s;
         o3.frame(s, kit, overlay, dt);
         over.current(c, o3, v.w, v.h, s, kit, overlay);

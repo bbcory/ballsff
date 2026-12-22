@@ -392,6 +392,8 @@ class Rig {
       this.pelvis.add(this.leg[i]);
       this.leg[i].position.set(s * 0.15 * wide, 0, 0);
       mesh(g.thigh, m.pants, this.leg[i], 0, -0.24, 0).scale.set(this.big ? 1.2 : 1, 1, this.big ? 1.2 : 1);
+      // A stripe down the outside of the pants.
+      mesh(g.maskBar, m.stripe, this.leg[i], s * (this.big ? 0.135 : 0.115), -0.24, 0).scale.set(0.8, 2.9, 2.2);
       this.leg[i].add(this.knee[i]);
       this.knee[i].position.y = -THIGH;
       mesh(g.shin, m.sock, this.knee[i], 0, -0.22, 0);
@@ -1524,6 +1526,18 @@ export class Stage {
       }
       if (sh.t < 2.6) for (const px of [-HALF + 2, HALF - 2]) for (let i = 0; i < 2; i++) this.sparks.emit(px, 0.5, -sh.y - 4, (hash(sh.n + i, sh.t * 90) - 0.5) * 3, 17 + hash(i, sh.t * 60) * 9, (hash(i + 5, sh.t * 70) - 0.5) * 3, i ? 0xffd21f : 0xfff3c0, 0.75, 16);
       if (sh.t > 4.6) this.show = null;
+    }
+    // Phone flashes twinkling round the bowl all night, and a wave of them when something happens.
+    const tw = 0.25 + this.hype * 2.2;
+    for (let i = 0; i < 3; i++) {
+      if (hash(Math.floor(o.clock * 60) + i * 17, 23) > tw * 0.35) continue;
+      const t = hash(Math.floor(o.clock * 60), i + 31);
+      const up = 4 + hash(Math.floor(o.clock * 60), i + 57) * 40;
+      const sideX = (hash(Math.floor(o.clock * 60), i + 5) > 0.5 ? 1 : -1) * (HALF + 12 + up * 1.05);
+      const endOn = hash(Math.floor(o.clock * 60), i + 77) > 0.7;
+      const absY = -30 + t * 160;
+      if (endOn) this.sparks.emit((t - 0.5) * 90, up, -(sim.o.los > 50 ? -22 - up : 122 + up) + sim.o.los, 0, 0, 0, 0xffffff, 0.14, 0);
+      else this.sparks.emit(sideX, up, -(absY - sim.o.los), 0, 0, 0, 0xffffff, 0.14, 0);
     }
     this.sparks.step(dt);
     // The lights jump on a score or a turnover, then settle.
