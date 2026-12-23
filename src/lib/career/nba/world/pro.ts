@@ -164,6 +164,18 @@ function notice(w: HoopsWorld, p: CareerPlayer, log: Log) {
   }
   if (me.r) pro.r = me.r;
   else delete pro.r;
+  // A coach let go on his own club (joining another club isn't a change of coach).
+  if (me.t >= 0) {
+    const name = save.fo[me.t]!.coach.n;
+    const [t, was] = pro.cn ?? [me.t, name];
+    if (t === me.t && was !== name) {
+      log.fact("coach.fired", was, `The ${save.teams[me.t]!.n} let ${was} go`);
+      log.fact("coach.new", name, `The ${save.teams[me.t]!.n} hired ${name}`);
+      log.note(`${was} is out. ${name} is the new coach.`);
+      pro.trust = clamp(50 + (pro.trust - 50) * 0.4, 0, 100);
+    }
+    pro.cn = [me.t, name];
+  }
   const hon = me.hon ?? [];
   for (const h of hon.slice(pro.honSeen)) honor(h, log);
   pro.honSeen = hon.length;
@@ -575,6 +587,7 @@ function review(w: HoopsWorld, p: CareerPlayer, log: Log) {
     awards: mine,
     ovr: Math.round(overall(p)),
   });
+  log.fact("season.over", rec ? (FINISH[rec[2]] ?? "") : "Out of the league");
   // Records in this league's own book with his name on them.
   for (const [k, [v, n, , y]] of Object.entries(save.rec)) if (n === me.n && y === w.season) log.fact("record", k, `Set the league record: ${v} ${{ "g:pts": "points", "g:reb": "rebounds", "g:ast": "assists", "g:tpm": "threes", "g:blk": "blocks", "g:stl": "steals" }[k] ?? ""} in a game`);
   pro.glStats = zeroLine();

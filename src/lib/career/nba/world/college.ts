@@ -602,6 +602,7 @@ export function reviewCollege(w: HoopsWorld, p: CareerPlayer, log: Log) {
   const place = confTable(c, s.conf).indexOf(c.s) + 1;
   const n = inConf(s.conf).length;
   w.hist.push({ season: w.season, stage: "college", team: s.name, ab: s.ab, gp: c.gp, gs: c.gs, stats: { ...c.stats }, record: recText(c, c.s), finish: c.finish ?? "Missed the national tournament", awards: c.awards, ovr: Math.round(overall(p)) });
+  log.fact("season.over", c.finish ?? "Missed the national tournament");
   // Judged against what a program like this expects.
   const rng = rngOf(w, "fate");
   const expect = n * (1 - clamp((s.pr - Math.min(...inConf(s.conf).map((x) => x.pr))) / Math.max(1, Math.max(...inConf(s.conf).map((x) => x.pr)) - Math.min(...inConf(s.conf).map((x) => x.pr))), 0.08, 0.95)) + 1.5;

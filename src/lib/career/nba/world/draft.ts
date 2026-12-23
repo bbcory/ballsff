@@ -100,6 +100,8 @@ export function logMock(w: HoopsWorld, p: CareerPlayer, when: string, log?: Log)
   if (w.mock.length > 60) w.mock.shift();
   if (log && pick !== null && last && (last.pick ? last.pick - pick >= 10 : pick <= 48)) log.fact("mock", pick, `Up to No. ${pick} in the latest mock draft`);
   else if (log && last?.pick && (pick ?? 75) - last.pick >= 10) log.fact("mock", pick ?? 0, pick ? `Down to No. ${pick} in the latest mock draft` : "Out of the latest mock draft");
+  // Between declaring and draft night everybody reads every one of them, moved or not.
+  else if (log && w.stage === "predraft") log.fact("mock", pick ?? 0, pick ? `No. ${pick} in the latest mock draft` : "Not in the latest mock draft");
 }
 
 /** How well his game fits what a coach runs, −1…1. */
@@ -173,7 +175,7 @@ export const AGENTS = [
 ];
 
 const QUESTIONS: { q: string; a: { id: string; label: string; v: number; note: string }[] }[] = [
-  { q: "Your coach benched you for a half this season. Tell us about it.", a: [{ id: "own", label: "I'd earned it. I fixed it", v: 1, note: "They wrote something down." }, { id: "coach", label: "We didn't see it the same way", v: -0.4, note: "A pause, then the next question." }, { id: "joke", label: "Best seat in the house", v: 0.2, note: "Two of them laughed. One didn't." }] },
+  { q: "Your coach sits you for a half to make a point. What do the next two days look like?", a: [{ id: "own", label: "I find out why and I fix it", v: 1, note: "They wrote something down." }, { id: "coach", label: "I tell him he's wrong", v: -0.4, note: "A pause, then the next question." }, { id: "joke", label: "Best seat in the house", v: 0.2, note: "Two of them laughed. One didn't." }] },
   { q: "We have a ten-year veteran at your spot. What do you do with him?", a: [{ id: "learn", label: "Sit next to him on every flight", v: 1, note: "The coach nodded at the general manager." }, { id: "take", label: "Take his minutes", v: 0.5, note: "\"He'd say the same about you,\" the coach said." }, { id: "wait", label: "Wait my turn", v: -0.3, note: "They were hoping for more fight." }] },
   { q: "What's the worst thing somebody on your team would say about you?", a: [{ id: "true", label: "I'm hard on people when we lose", v: 0.8, note: "Honest, and they could tell." }, { id: "none", label: "Nothing bad", v: -0.7, note: "Somebody crossed something out." }, { id: "snore", label: "I snore", v: 0.3, note: "It got a laugh, and then they asked again." }] },
   { q: "Two timeouts, down one, nine seconds. Draw it up.", a: [{ id: "self", label: "Clear out. My ball", v: 0.3, note: "\"What if they double?\" You had an answer. It took a second." }, { id: "read", label: "High screen, read the big", v: 1, note: "The assistant pulled his chair closer." }, { id: "coach", label: "That's the coach's call", v: -0.5, note: "\"We're asking you.\"" }] },

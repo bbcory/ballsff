@@ -13,7 +13,7 @@ Owned by the Basketball world chat. What is built, what is not, and every call m
 | 5 Pro career on the Rebuild NBA league | Done |
 | 6 Gear on the model | Done, waiting on one small hook from the Basketball engine chat (REQUESTS.md) before it shows |
 | 7 Drills and combine as mini-games | The world side is done (ten drills, five combine events, scores 0 to 100). Screens wait for the engine's one-player work |
-| 8 Scenes | Not started |
+| 8 Scenes | Done: 170 (50 college life, 29 college games, 18 draft, 42 pro life, 31 pro nights and last years) |
 
 Not done: the log line the contract asks for at the end of `src/lib/AGENTS.md` (this chat isn't allowed to edit that file; the owner has been told).
 
@@ -33,6 +33,7 @@ Not done: the log line the contract asks for at the end of `src/lib/AGENTS.md` (
 | `hs.ts` `college.ts` `draft.ts` `pro.ts` | The four stages |
 | `gear.ts` `gear-look.ts` | What he can wear, and the part of it the model draws by itself (the headband, because hair is pressed under it) |
 | `components/career/nba/world/gear3d.ts` | Draws the gear. Each piece is cut out of his own body mesh and lifted off it, so it fits any build and bends with him |
+| `scenes*.ts` | The scenes, and `scenes-kit.ts`, the short way they're written |
 | `testkit.ts` | Plays whole careers through the shared core, for tests |
 
 ## When it happens
@@ -74,4 +75,19 @@ A career's save is about 1.2 MB. Turning the page on a season takes about a seco
 ## Facts added
 
 `regional` (v: win/loss) the last high school game. `game.big` values: `triple`, `double`, `pts40`, `pts30`, `threes`,
-`boards`, `assists`, `blocks`, `steals`, `clutch`, `showcase`. `title` also uses `conf.season` and `regional`.
+`boards`, `assists`, `blocks`, `steals`, `clutch`, `showcase`. `title` also uses `conf.season` and `regional`. `season.over` (v: how it ended) college and pro. In the pros
+`coach.fired` and `coach.new` are filed when his own club changes coach. `mock` is filed at every mock between declaring
+and draft night (v: 0 = not in it).
+
+## Scenes
+
+Every scene plays once in a career; only posts and headlines come back, years apart. `scenes.test.ts` builds a career for
+each one in which everything it asks for is true and checks that it plays, that every flag it waits for is set somewhere,
+and that no line repeats across all chapters. A whole simmed career shows him 70 to 100 scenes.
+
+Flags other chats can use: `pinnie` (washed/signed/brag), `napkin` (returned/kept/threat), `no-backup.asked`,
+`said.goodbye`, `boxes`, `trumpet`, `wasnt.ready`, `hosted`, `net.string`, `ampio`, `fish`, `bread.truck`, `bucket`,
+`accordion`, `asked.for.help`, `voice.halfway`, `voice.sorry` (pays off `voice.doubt`), `suit`, `ways` (pays off
+`folder`), `truck.ad`, `plate`, `the.card`, `the.bus`, `last.note`, `water.heater`, `lamp`, `lamp.given`, `donuts`,
+`unpacked`, `rick`, `wrong.list`, `wrong.tape`, `boarding.pass`, `cantaloupe`, `fa.want` (win/paid/home),
+`friend.never.asks`, `plant.year`, `palm.tree`, `fish.book`, `first.ball`, `rival.pro`, `poster`, `ankles`, `one.more`, `tour`.

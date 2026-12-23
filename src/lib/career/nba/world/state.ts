@@ -142,6 +142,8 @@ export interface ProState {
   retireAsk?: 1;
   captain?: 1;
   cs: Record<string, number>;
+  /** His club and its coach at the last step, to notice a firing. */
+  cn?: [number, string];
 }
 
 export interface HoopsWorld {
