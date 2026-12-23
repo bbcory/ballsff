@@ -221,6 +221,13 @@ export interface PlayOptions {
    * what it does about a play that keeps coming. With nothing in it a down is exactly what it always was.
    */
   seen?: readonly string[] | undefined;
+  /**
+   * Career mode only: badge effects by player id (perk key → the exact number, see lib/career/nfl/engine/badges.ts
+   * for what each key is and where it's read), and signature abilities set by hand (null = none). Left out, a
+   * down plays exactly as it always has.
+   */
+  perks?: Record<string, Partial<Record<string, number>>> | undefined;
+  abilities?: Record<string, Ability | null> | undefined;
   /** Set how keyed-in the defense is (0–3) and how much a run fake is worth (0–1) by hand: tests and balance runs. */
   key?: number | undefined;
   runThreat?: number | undefined;
@@ -325,10 +332,10 @@ export class PlaySim {
     const add = (p: Player | undefined, side: "o" | "d", role: string, x: number, y: number): Ent | null => {
       if (!p) return null;
       const e: Ent = {
-        id: p.id, p, ab: abilityOf(p), side, role, x, y, vx: 0, vy: 0, dir: side === "o" ? 0 : Math.PI, pose: "set",
+        id: p.id, p, ab: o.abilities && p.id in o.abilities ? (o.abilities[p.id] ?? null) : abilityOf(p), side, role, x, y, vx: 0, vy: 0, dir: side === "o" ? 0 : Math.PI, pose: "set",
         // Speed: 87 (a typical corner or receiver) is 8.2 yards a second, and every point either side is worth 0.135, so
         // a 95 pulls a full yard a second away from an 88 and a 90 barely does (Cory: "speed doesn't matter").
-        top: A(p, "spd", 65) >= 80 ? 8.205 + (A(p, "spd", 65) - 87) * 0.135 : 7.26 + (A(p, "spd", 65) - 80) * 0.108, accel: 15 + (A(p, "acc", 65) - 60) * 0.3,
+        top: A(p, "spd", 65) >= 80 ? 8.205 + (A(p, "spd", 65) - 87) * 0.135 : 7.26 + (A(p, "spd", 65) - 80) * 0.108, accel: 15 + (A(p, "acc", 65) - 60) * 0.3 + (o.perks?.[p.id]?.["burst"] ?? 0),
         sx: x, sy: y, wp: 0, slow: 0, done: false, react: 0, stun: 0, beat: 0, bdx: 0, bdy: 0, jumpT: 0, jumpD: 0, trailT: 0, trailD: 0, shedAt: 0, immune: 0, readAt: 0, rest: 0,
       };
       if (e.ab === "burner") e.top *= 1.035;
@@ -597,7 +604,7 @@ export class PlaySim {
         // (Dec 22, 2026: the base was 2.85 s, which with four rushers meant the first one was home at about 2.4 s
         // on a quarterback who hadn't moved: sacked by 2.5 s on half of all dropbacks. A thumb on a phone needs
         // longer than that to read the rings and pull a throw. Now about 3.4 s against four and 2.7 s against a blitz.)
-        r.winAt = clamp(3.85 - (LOOKS[look].rush.length ? 0.75 : 0) - (this.o.play.pa ? 0.2 : 0) + (A(b.p, "pbk") - rush) * 0.07 + rng.normal() * 0.7 + ease + (b.ab === "anchor" ? 0.6 : 0) - (r.ab === "wrecker" ? 0.45 : 0), 1.7, 8);
+        r.winAt = clamp(3.85 - (LOOKS[look].rush.length ? 0.75 : 0) - (this.o.play.pa ? 0.2 : 0) + (A(b.p, "pbk") - rush) * 0.07 + rng.normal() * 0.7 + ease + (b.ab === "anchor" ? 0.6 : 0) - (r.ab === "wrecker" ? 0.45 : 0) - this.pk(r, "rushWin") + this.pk(b, "pblock"), 1.7, 8);
       } else {
         // Unblocked: he's coming.
         r.winAt = 1.1 + ease * 0.5;
@@ -705,7 +712,9 @@ export class PlaySim {
       const r = this.byId.get(d.man);
       if (!r || !this.routeOf(r) || dist(d.x, d.y, r.x, r.y) > 4.5) continue;
       const edge = A(r.p, "rel", 68) * 0.7 + A(r.p, "acc", 70) * 0.3 - (A(d.p, "prs", 68) * 0.7 + A(d.p, "str", 62) * 0.3);
-      const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + this.ease * 0.3 + (r.ab === "route" ? 0.3 : 0) - (d.ab === "lockdown" ? 0.4 : 0);
+      const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + this.ease * 0.3 + (r.ab === "route" ? 0.3 : 0) - (d.ab === "lockdown" ? 0.4 : 0) + this.pk(r, "release") - this.pk(d, "press");
+      if (x > 1) this.fire(r, "release");
+      else if (x < -1) this.fire(d, "press");
       if (x > 1) {
         d.beat = clamp(0.16 + (x - 1) * 0.14, 0.16, 0.4);
         [d.bdx, d.bdy] = [0, 0];
@@ -1120,9 +1129,10 @@ export class PlaySim {
     const P = qb.p;
     const accKey: AttrKey = depth < 10 ? "ths" : depth < 20 ? "thm" : "thd";
     let sigma = (0.3 + (92 - A(P, accKey, 75)) * 0.045 + depth * 0.022 + (qb.ab === "cannon" ? 0 : Math.max(0, depth - 20) * 0.03)) * (kind === "lob" ? 1.1 : 1) * spray * (qb.ab === "dime" ? 0.78 : 1);
-    if (this.pressure > 0.55) sigma *= 1.7 - (A(P, "tup", 70) - 70) * 0.015;
+    if (this.pressure > 0.55) sigma *= 1 + (0.7 - (A(P, "tup", 70) - 70) * 0.015) * (1 - this.pk(qb, "pressAcc"));
     const moving = Math.hypot(qb.vx, qb.vy) > 2;
-    if (moving && qb.ab !== "escape") sigma *= 1.3 - (A(P, "tor", 70) - 70) * 0.01;
+    if (moving && qb.ab !== "escape") sigma *= 1 + (0.3 - (A(P, "tor", 70) - 70) * 0.01) * (1 - this.pk(qb, "moveAcc"));
+    sigma *= 1 - (depth >= 20 ? this.pk(qb, "deepAcc") : depth < 10 ? this.pk(qb, "shortAcc") : 0);
     return Math.max(0.2, sigma * (1 - this.ease * 0.25));
   }
 
@@ -1160,8 +1170,9 @@ export class PlaySim {
   private reactBase(e: Ent, to: Ent) {
     // The man covering the receiver is already running with him. Everyone else is reading the quarterback and has to
     // see it, plant and drive: that takes a zone defender's rating, and it is what opens the windows between zones.
-    if (e.man === to.id) return clamp(0.29 - (A(e.p, "man") - 75) * 0.011 + this.ease * 0.08, 0.1, 0.6) * (e.ab === "hawk" ? 0.75 : 1) * (e.jumpT > 0 ? (e.jumpD > 0.6 ? 0.4 : 0.7) : 1);
-    return clamp(0.37 - (A(e.p, "zon") - 75) * 0.011 + this.ease * 0.08, 0.16, 0.7) * (e.ab === "hawk" ? 0.75 : 1);
+    const quick = 1 - this.pk(e, "react");
+    if (e.man === to.id) return quick * clamp(0.29 - (A(e.p, "man") - 75) * 0.011 + this.ease * 0.08, 0.1, 0.6) * (e.ab === "hawk" ? 0.75 : 1) * (e.jumpT > 0 ? (e.jumpD > 0.6 ? 0.4 : 0.7) : 1);
+    return quick * clamp(0.37 - (A(e.p, "zon") - 75) * 0.011 + this.ease * 0.08, 0.16, 0.7) * (e.ab === "hawk" ? 0.75 : 1);
   }
 
   /**
@@ -1188,6 +1199,9 @@ export class PlaySim {
     const ease = this.ease;
     const sigma = this.spread(depth, kind, spray);
     const moving = Math.hypot(qb.vx, qb.vy) > 2;
+    if (this.pressure > 0.55) this.fire(qb, "pressAcc");
+    if (moving) this.fire(qb, "moveAcc");
+    if (depth >= 20) this.fire(qb, "deepAcc");
     if ((qb.ab === "cannon" && depth >= 25) || (qb.ab === "escape" && moving) || (qb.ab === "dime" && depth >= 12)) this.star(qb);
     tx += this.o.rng.normal() * sigma;
     ty += this.o.rng.normal() * sigma;
@@ -1222,6 +1236,18 @@ export class PlaySim {
   }
 
   // ------------------------------------------------ helpers
+
+  /** Career: what a badge is worth to this player (0 when he doesn't have it, and always 0 outside Career). */
+  private pk(e: { id: string } | undefined | null, k: string): number {
+    return (e && this.o.perks?.[e.id]?.[k]) || 0;
+  }
+  private fired = new Set<string>();
+  /** Career: a badge just mattered. Said once a down per badge, for the flash on the field and the list after the game. */
+  private fire(e: { id: string } | undefined | null, k: string) {
+    if (!e || !this.pk(e, k) || this.fired.has(e.id + k)) return;
+    this.fired.add(e.id + k);
+    this.events.push(`perk:${k}:${e.id}`);
+  }
 
   private routeOf(e: Ent): Route | null {
     return (this.routes as Record<string, Route | undefined>)[e.role] ?? null;
@@ -1338,7 +1364,7 @@ export class PlaySim {
       }
       const edge = A(e.p, "rte", 65) * 0.6 + A(e.p, "agi", 70) * 0.25 + A(e.p, "acc", 70) * 0.15 - (A(d.p, "man", 65) * 0.65 + A(d.p, "agi", 70) * 0.2 + A(d.p, "awr", 68) * 0.15);
       // A corner who jumped the last break is leaning the wrong way for the next one: that's the double move.
-      const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : 0) + cutUp;
+      const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : 0) + cutUp + this.pk(e, "route") - this.pk(d, "cover");
       d.jumpT = 0;
       let beat = 0;
       if (x > BREAK.big) beat = 0.55 + Math.min(0.25, (x - BREAK.big) * 0.25);
@@ -1348,7 +1374,9 @@ export class PlaySim {
       else [d.jumpT, d.jumpD] = [1.1, 0.9];
       // Won the break: he's in trail for a while, even after his feet are back under him.
       [d.trailT, d.trailD] = x > BREAK.big ? [BREAK.trailBig, 2.3] : x > BREAK.win ? [BREAK.trail, 1.4] : [0, 0];
-      beat *= 0.6 + 0.4 * turn;
+      beat *= (0.6 + 0.4 * turn) * (1 - this.pk(d, "recover"));
+      if (x > BREAK.win) this.fire(e, "route");
+      else if (x <= BREAK.even) this.fire(d, "cover");
       if (beat > d.beat) {
         d.beat = beat;
         [d.bdx, d.bdy] = [sx, sy];
@@ -1464,6 +1492,7 @@ export class PlaySim {
       this.lungeT = 0;
     }
     for (const x of this.ents) x.stun = x.side === "o" ? 0.12 + this.o.rng.next() * 0.2 : 0;
+    this.fire(e, "picks");
     this.events.push("pick");
   }
 
@@ -1794,6 +1823,7 @@ export class PlaySim {
           e.winAt = Math.min(e.winAt ?? 3, this.t + clamp(0.95 - (Math.max(A(e.p, "prf"), A(e.p, "prp")) - 75) * 0.015 + (this.o.rng.next() - 0.5) * 0.4, 0.35, 1.5));
         }
         if (!e.free && this.t >= (e.winAt ?? 3)) {
+          this.fire(e, "rushWin");
           e.free = true;
           this.events.push("free");
         }
@@ -1952,6 +1982,7 @@ export class PlaySim {
             qb.pose = "down";
             // A sack you dive into can knock it loose.
             if (this.lungeT > 0 && this.o.rng.next() < 0.07 * Math.exp(-(A(qb.p, "bsc", 75) - 75) * 0.04)) {
+              this.fire(e, "bigHit");
               this.events.push("fumble");
               if (this.o.rng.next() < 0.5) return this.finish({ kind: "fum", yards: -Math.max(1, Math.round(-qb.y)), air: 0, target: qb.id, by: e.id, td: false, note: `Strip sack! ${e.p.n} knocks it out and the defense has it` });
             }
@@ -2004,7 +2035,7 @@ export class PlaySim {
           // (A throw to an open man isn't batted by someone who wandered into the lane after it left, unless a person put him there.)
           if ((air.promise ?? 0) >= PROMISE[2] && e.id !== this.userDef) continue;
           if (dist(e.x, e.y, this.ball.x, this.ball.y) < 0.6) {
-            const pick = this.o.rng.next() < clamp(0.05 + (A(e.p, "bsk", 62) - 70) * 0.005, 0.02, 0.25) * (e.ab === "hawk" ? 1.5 : 1);
+            const pick = this.o.rng.next() < clamp(0.05 + (A(e.p, "bsk", 62) - 70) * 0.005, 0.02, 0.25) * (e.ab === "hawk" ? 1.5 : 1) * (1 + this.pk(e, "picks"));
             const tgt = this.byId.get(air.to);
             if (pick) return this.pickedOff(e, { yards: 0, air: Math.round(air.y1), target: air.to, td: false });
             return this.finish({ kind: "inc", yards: 0, air: Math.round(air.y1), target: air.to, by: e.id, td: false, note: `Batted down by ${e.p.n}${tgt ? "" : ""}` });
@@ -2058,6 +2089,8 @@ export class PlaySim {
         this.truckT -= dt;
         sp *= 0.84;
       }
+      // (Career badges: a step faster in the open field, and a quarterback who has taken off.)
+      sp *= 1 + (this.runT > 1.2 ? this.pk(carrier, "breakaway") : 0) + (this.scramble ? this.pk(carrier, "scramble") : 0);
       // Breaking a tackle costs a few steps: that's when the pursuit catches up.
       if (this.stumbleT > 0) {
         this.stumbleT -= dt;
@@ -2094,7 +2127,7 @@ export class PlaySim {
       this.ball.z = 0;
       // He falls forward: more with a head of steam, more still with the shoulder down.
       // A handoff is a back running downhill: he finishes forward.
-      const gain = () => Math.round(carrier.y + (this.truckT > 0 ? 1.4 : (run ? 0.3 : 0) + (run ? 0.8 : 0.7) * clamp(Math.hypot(carrier.vx, carrier.vy) / carrier.top, 0, 1)));
+      const gain = () => Math.round(carrier.y + (this.truckT > 0 ? 1.4 : (run ? 0.3 : 0) + (run ? 0.8 : 0.7) * clamp(Math.hypot(carrier.vx, carrier.vy) / carrier.top, 0, 1)) + this.pk(carrier, "fallFwd"));
       const air = kind === "pass" ? Math.round(this.catchY) : 0;
       if (this.o.los + carrier.y >= 100) return this.finish({ kind, yards: 100 - this.o.los, air, target: carrier.id, td: true, note: "Touchdown" });
       if (carrier.x <= 0.6 || carrier.x >= FIELD_W - 0.6) return this.finish({ kind, yards: gain(), air, target: carrier.id, td: false, note: "Out of bounds" });
@@ -2111,13 +2144,13 @@ export class PlaySim {
         if (dist(e.x, e.y, carrier.x, carrier.y) < (held ? 0.8 : diving ? 1.5 : 0.95)) {
           const elude = Math.max(A(carrier.p, "elu", 60), A(carrier.p, "pow", 60), A(carrier.p, "yac", 60)) + (carrier.ab === "yac" ? 6 : 0);
           const slowed = 1 - clamp(Math.hypot(carrier.vx, carrier.vy) / carrier.top, 0, 1);
-          let p = 0.86 + slowed * 0.12 + (A(e.p, "tak", 68) - 74) * 0.013 - (elude - 80) * 0.012;
+          let p = 0.86 + slowed * 0.12 + (A(e.p, "tak", 68) - 74) * 0.013 - (elude - 80) * 0.012 + this.pk(e, "tackle") - this.pk(carrier, "stiff");
           // A juke works on the man in front of him; lowering the shoulder works on anyone he's running at.
-          if (this.truckT > 0) p -= (0.18 + (A(carrier.p, "pow", 65) - A(e.p, "tak", 68)) * 0.014 + (carrier.ab === "truck" ? 0.1 : 0)) * (e.ab === "enforcer" ? 0.5 : 1);
+          if (this.truckT > 0) p -= (0.18 + (A(carrier.p, "pow", 65) - A(e.p, "tak", 68)) * 0.014 + (carrier.ab === "truck" ? 0.1 : 0) + this.pk(carrier, "truck")) * (e.ab === "enforcer" ? 0.5 : 1);
           // Timing: a tackler who arrives while the juke is still happening, or into a spin, is grabbing at air.
           // This is the skill on offense: the same button pressed a beat early or late is worth nothing.
-          if (this.jukeT > 0) p -= clamp(0.1 + (A(carrier.p, "agi", 70) - 75) * 0.01 + (carrier.ab === "ankle" ? 0.06 : 0), 0.05, 0.28);
-          if (this.spinT > 0) p -= clamp(0.3 + (A(carrier.p, "agi", 70) - 75) * 0.01 + (A(carrier.p, "elu", 65) - 75) * 0.008, 0.15, 0.5);
+          if (this.jukeT > 0) p -= clamp(0.1 + (A(carrier.p, "agi", 70) - 75) * 0.01 + (carrier.ab === "ankle" ? 0.06 : 0), 0.05, 0.28) + this.pk(carrier, "juke");
+          if (this.spinT > 0) p -= clamp(0.3 + (A(carrier.p, "agi", 70) - 75) * 0.01 + (A(carrier.p, "elu", 65) - 75) * 0.008, 0.15, 0.5) + this.pk(carrier, "spin");
           if (e.ab === "enforcer") p += 0.07;
           // The last man back doesn't gamble: he breaks down and makes the sure tackle.
           if (carrier.y > 6 && !this.ents.some((x) => x.side === "d" && x !== e && x.stun <= 0 && !x.blk && x.y > carrier.y + 1)) p += 0.09;
@@ -2129,9 +2162,10 @@ export class PlaySim {
           if (stripping) p *= 0.62;
           if (this.o.rng.next() < p) {
             carrier.pose = "down";
+            this.fire(e, "tackle");
             // The ball can come out: a hit stick that lands or a runner who lowered his shoulder into it is when it happens most.
             // Ball security decides how often; whoever falls on it is a coin flip.
-            const loose = (0.008 + (diving ? 0.05 : 0) + (stripping ? clamp(0.13 + (A(e.p, "tak", 68) - 75) * 0.003, 0.08, 0.2) : 0) + (this.truckT > 0 ? 0.02 : 0) + (e.ab === "enforcer" ? 0.01 : 0)) * Math.exp(-(A(carrier.p, "bsc", 75) - 75) * 0.04);
+            const loose = (0.008 + (diving ? 0.05 : 0) + (stripping ? clamp(0.13 + (A(e.p, "tak", 68) - 75) * 0.003, 0.08, 0.2) : 0) + (this.truckT > 0 ? 0.02 : 0) + (e.ab === "enforcer" ? 0.01 : 0)) * Math.exp(-(A(carrier.p, "bsc", 75) - 75) * 0.04) * (1 - this.pk(carrier, "secure")) * (1 + this.pk(e, "bigHit"));
             if (this.o.los + carrier.y < 99 && this.o.rng.next() < loose) {
               this.events.push("fumble");
               if (this.o.rng.next() < 0.5) return this.finish({ kind: "fum", yards: Math.round(carrier.y), air, target: carrier.id, by: e.id, td: false, note: `Fumble! ${e.p.n} knocks it out and the defense has it` });
@@ -2144,6 +2178,7 @@ export class PlaySim {
           carrier.vx *= 0.5;
           carrier.vy *= 0.5;
           this.stumbleT = clamp(0.5 - (A(carrier.p, "pow", 65) - 70) * 0.006, 0.25, 0.65) * (carrier.ab === "truck" ? 0.6 : 1);
+          this.fire(carrier, this.jukeT > 0 ? "juke" : this.spinT > 0 ? "spin" : this.truckT > 0 ? "truck" : "stiff");
           this.events.push("broken");
           if (carrier.ab === "truck" || carrier.ab === "yac") this.star(carrier);
         }
@@ -2182,7 +2217,8 @@ export class PlaySim {
         d.blk = e.id;
         e.eng = d.id;
         const [mine, his] = pass ? [A(e.p, "pbk", 55), Math.max(A(d.p, "bli", 60), A(d.p, "prf", 55), A(d.p, "prp", 55))] : [A(e.p, "rbk", 58), A(d.p, "rsh", 56)];
-        d.shedAt = this.t + clamp((pass ? 1.25 : 1.35) + (mine - his) * (pass ? 0.02 : 0.04) + this.o.rng.normal() * 0.3 + this.ease * 0.3, 0.4, 3.2);
+        d.shedAt = this.t + clamp((pass ? 1.25 : 1.35) + (mine - his) * (pass ? 0.02 : 0.04) + this.o.rng.normal() * 0.3 + this.ease * 0.3 + this.pk(e, pass ? "pblock" : "rblock") - this.pk(d, "shed"), 0.4, 3.2);
+        this.fire(e, pass ? "pblock" : "rblock");
         e.pose = "block";
         this.events.push("block", `myblock:${d.id}`);
         break;
@@ -2236,7 +2272,7 @@ export class PlaySim {
       best.blk = e.id;
       e.eng = best.id;
       const rush = Math.max(A(best.p, "bli", 60), A(best.p, "prf", 55), A(best.p, "prp", 55));
-      best.shedAt = this.t + clamp(1.25 + (A(e.p, "pbk", 55) - rush) * 0.02 + this.o.rng.normal() * 0.3 + this.ease * 0.3, 0.5, 2.6);
+      best.shedAt = this.t + clamp(1.25 + (A(e.p, "pbk", 55) - rush) * 0.02 + this.o.rng.normal() * 0.3 + this.ease * 0.3 + this.pk(e, "pblock") - this.pk(best, "shed"), 0.5, 2.6);
       this.events.push("block");
     }
   }
@@ -2286,7 +2322,7 @@ export class PlaySim {
     if (dist(e.x, e.y, best.x, best.y) < 1.35) {
       best.blk = e.id;
       e.eng = best.id;
-      best.shedAt = this.t + clamp((line ? (this.o.play.screen ? 1.7 : 1.2) : this.o.play.screen ? 1.8 : 1.35) + (A(e.p, "rbk", 58) - A(best.p, "rsh", 56)) * 0.04 + this.o.rng.normal() * 0.35 + this.ease * 0.3, 0.3, 3.5);
+      best.shedAt = this.t + clamp((line ? (this.o.play.screen ? 1.7 : 1.2) : this.o.play.screen ? 1.8 : 1.35) + (A(e.p, "rbk", 58) - A(best.p, "rsh", 56)) * 0.04 + this.o.rng.normal() * 0.35 + this.ease * 0.3 + this.pk(e, "rblock") - this.pk(best, "shed"), 0.3, 3.5);
       e.pose = "block";
       this.events.push("block");
     }
@@ -2306,7 +2342,7 @@ export class PlaySim {
     // With nobody on him and the ball in reach, he catches it: an open man dropping a good throw is the worst thing a
     // football game can do to you. Bad hands drop one now and then, a ball he has to stretch for is harder, and a
     // long one over the shoulder a little harder still. (It was 0.975 less up to a quarter for depth alone.)
-    let p = 0.995 + Math.min(0, A(r.p, "cth", 70) - 82) * 0.004 - Math.max(0, dR - 1) * 0.13 - Math.max(0, depth - 22) * 0.003 + (short ? 0 : 0) + this.ease * 0.02;
+    let p = 0.995 + Math.min(0, A(r.p, "cth", 70) - 82) * 0.004 - Math.max(0, dR - 1) * 0.13 - Math.max(0, depth - 22) * 0.003 + this.pk(r, "hands") + this.ease * 0.02;
     // A throw behind the line is a hand-off through the air: only a defender right on him bothers it.
     const reach = depth < 0.5 ? 0.9 : deep ? 2.3 : 1.9;
     if (!d || dD >= reach) return { p, contested: false, pos: 0, reach };
@@ -2317,6 +2353,7 @@ export class PlaySim {
     p -= tight * clamp((deep ? 0.36 : 0.26) + pos * 0.3 + (cov - 80) * 0.011 - (A(r.p, "cit", 68) - 80) * (deep ? 0.01 : 0.011) - jump, 0.03, 0.9);
     // Deep: a ball that hangs is harder with anyone near; a defender on top of the route (not chasing it) makes it a
     // jump ball into his chest; a second defender arriving is a bracket.
+    p += tight * (this.pk(r, "contest") + (short ? this.pk(r, "possession") : 0) + this.pk(this.qb, "window") + (r.x < 3.5 || r.x > FIELD_W - 3.5 ? this.pk(r, "sideline") : 0) - this.pk(d, "breakup"));
     p -= help * 0.13 + (deep ? 0.1 : 0) + (deep && d.y >= r.y - 1 ? 0.14 : 0);
     return { p, contested: true, pos, reach };
   }
@@ -2418,7 +2455,7 @@ export class PlaySim {
     if (air.x1 < 0 || air.x1 > FIELD_W) return this.finish({ ...base, kind: "inc", note: "Out of bounds" });
     // A ball with air under it can be run down; a bullet has to be on him.
     if (dR > (air.kind === "lob" ? 3 : air.kind === "touch" ? 2.6 : 2.3)) {
-      if (d && dD < 1.1 && rng.next() < clamp(0.12 + (A(d.p, "bsk", 62) - 70) * 0.007, 0.04, 0.4) * (d.ab === "hawk" ? 1.5 : 1)) return this.pickedOff(d, base);
+      if (d && dD < 1.1 && rng.next() < clamp(0.12 + (A(d.p, "bsk", 62) - 70) * 0.007, 0.04, 0.4) * (d.ab === "hawk" ? 1.5 : 1) * (1 + this.pk(d, "picks"))) return this.pickedOff(d, base);
       return this.finish({ ...base, kind: "inc", note: air.y1 > r.y + 1 ? "Overthrown" : "Off target" });
     }
     // 0 = the receiver clearly has the spot, 1 = your defender clearly does.
@@ -2439,7 +2476,7 @@ export class PlaySim {
       // The defender got there first.
       if (mine === "pick") {
         // Going for it: beat him to the spot and it's usually yours. Miss, and you're on the ground while he catches it.
-        if (dD < dR + 0.2 && rng.next() < clamp(0.04 + first * 0.36 + (A(d.p, "bsk", 62) - 70) * 0.006 + (d.ab === "hawk" ? 0.08 : 0), 0.04, 0.75) * gk) return this.pickedOff(d, base);
+        if (dD < dR + 0.2 && rng.next() < clamp(0.04 + first * 0.36 + (A(d.p, "bsk", 62) - 70) * 0.006 + (d.ab === "hawk" ? 0.08 : 0), 0.04, 0.75) * gk * (1 + this.pk(d, "picks"))) return this.pickedOff(d, base);
         d.stun = 0.7;
         p += 0.1;
       } else if (mine === "swat") {
@@ -2447,10 +2484,10 @@ export class PlaySim {
         if (rng.next() < 0.04 * first) return this.pickedOff(d, base);
       } else if ((air.promise ?? 0) >= PROMISE[2]) {
         // He was open when it left: nobody takes this one away from him.
-      } else if (air.y1 >= 18 && d.y >= r.y - 1 && rng.next() < clamp((0.045 + (A(d.p, "bsk", 62) - 70) * 0.005 + (d.ab === "hawk" ? 0.05 : 0) + help * 0.035) * (dD < dR + 0.6 ? 1 : 0.45) - ease * 0.03, 0.015, 0.3) * gk) {
+      } else if (air.y1 >= 18 && d.y >= r.y - 1 && rng.next() < clamp((0.045 + (A(d.p, "bsk", 62) - 70) * 0.005 + (d.ab === "hawk" ? 0.05 : 0) + help * 0.035) * (dD < dR + 0.6 ? 1 : 0.45) - ease * 0.03, 0.015, 0.3) * gk * (1 + this.pk(d, "picks"))) {
         // Deep ball, and the defender is on top of the route, not chasing it: he plays it like a receiver.
         return this.pickedOff(d, base);
-      } else if (odds.pos > 0.55 && rng.next() < clamp((short ? 0.02 : 0.03) + (odds.pos - 0.55) * 0.3 + (A(d.p, "bsk", 62) - 70) * 0.004 - ease * 0.03, 0.015, 0.35) * (d.ab === "hawk" ? 1.5 : 1) * gk * (place ? 0.5 : 1)) {
+      } else if (odds.pos > 0.55 && rng.next() < clamp((short ? 0.02 : 0.03) + (odds.pos - 0.55) * 0.3 + (A(d.p, "bsk", 62) - 70) * 0.004 - ease * 0.03, 0.015, 0.35) * (d.ab === "hawk" ? 1.5 : 1) * gk * (place ? 0.5 : 1) * (1 + this.pk(d, "picks"))) {
         // He had the spot (he jumped the route or the ball was thrown to his side): the more it was his, the more often he takes it.
         return this.pickedOff(d, base);
       }
@@ -2460,7 +2497,10 @@ export class PlaySim {
     const promise = mine ? 0 : air.place !== undefined ? (PLACED[place] as readonly [number, number])[contested ? 0 : 1] : dR > 1.6 ? 0 : (air.promise ?? 0) * clamp((2.3 - air.dur) / 0.4, 0, 1);
     p = Math.max(p, promise);
     if (rng.next() >= clamp(p, 0.03, 0.995)) {
-      if (d && dD < 1.7) return this.finish({ ...base, kind: "inc", by: d.id, note: `Broken up by ${d.p.n}` });
+      if (d && dD < 1.7) {
+        this.fire(d, "breakup");
+        return this.finish({ ...base, kind: "inc", by: d.id, note: `Broken up by ${d.p.n}` });
+      }
       return this.finish({ ...base, kind: "inc", note: "Dropped" });
     }
     // Caught.
@@ -2473,7 +2513,9 @@ export class PlaySim {
     r.pose = "catch";
     // Securing the catch costs a step (more when it was contested or he had to reach).
     // A deep ball is caught looking back over the shoulder: he has to find his feet before he can run.
-    const keep = clamp(0.56 - (air.y1 > 16 ? 0.22 : 0) - (air.y1 > 26 ? 0.12 : 0) - (d && dD < 1.7 ? 0.25 : 0) - dR * 0.08 + (A(r.p, "yac", 65) - 70) * 0.004 + (r.ab === "yac" ? 0.1 : 0) + (perfect ? 0.3 : 0) + (place === 2 ? 0.6 : place ? 0.2 : 0), 0.2, 0.95);
+    const keep = clamp(0.56 - (air.y1 > 16 ? 0.22 : 0) - (air.y1 > 26 ? 0.12 : 0) - (d && dD < 1.7 ? 0.25 : 0) - dR * 0.08 + (A(r.p, "yac", 65) - 70) * 0.004 + (r.ab === "yac" ? 0.1 : 0) + (perfect ? 0.3 : 0) + (place === 2 ? 0.6 : place ? 0.2 : 0) + this.pk(r, "yac"), 0.2, 0.95);
+    this.fire(r, "yac");
+    if (contested) (this.fire(r, "contest"), this.fire(this.qb, "window"), short && this.fire(r, "possession"));
     r.vx *= keep;
     r.vy *= keep;
     this.runT = 0;

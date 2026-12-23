@@ -23,6 +23,7 @@ import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/r
 
 import { bodyShapes, capGeometry, clothBump, fontOf, HEAD_Y, HIP, isShared, makeBones, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
 import { lastOf } from "./calls";
+import { gearDresser } from "./gear3d";
 import type { Kit, Overlay } from "./draw";
 import { buildStadium, type Stadium } from "./stadium3d";
 
@@ -348,7 +349,7 @@ class Rig {
   private fall = 0;
   private fallDir = 1;
   /** A one-off move: throw, juke, truck, dive, tackle, swat, stumble. */
-  act: { kind: string; t: number; dur: number; dir: number } | null = null;
+  act: { kind: string; t: number; dur: number; dir: number; v?: string } | null = null;
   /** Going for a ball: which kind of catch, and the time since it arrived (below zero = still on its way). */
   grab: { kind: CatchLook; t: number } | null = null;
   /** 0 = the ball is out in both hands, 1 = it's tucked away. */
@@ -365,7 +366,9 @@ class Rig {
   private mat: THREE.MeshStandardMaterial;
   private skeleton: THREE.Skeleton;
 
-  constructor(e: Ent, m: TeamMats, shadow: THREE.Material, visor: THREE.Material, dark: THREE.Material, bump: THREE.Texture) {
+  /** Career gear's own clean-up, if a dresser put anything on him (gear3d.ts). */
+  private undress: (() => void) | null = null;
+  constructor(e: Ent, m: TeamMats, shadow: THREE.Material, visor: THREE.Material, dark: THREE.Material, bump: THREE.Texture, gear?: Record<string, string>) {
     const g = bodyShapes();
     this.big = e.role.startsWith("OL") || e.role.startsWith("DL");
     this.stride = (strHash(e.id) % 628) / 100;
@@ -402,6 +405,22 @@ class Rig {
     this.shadow = new THREE.Mesh(G().shadow, shadow);
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.renderOrder = 1;
+    // Career: whatever else he wears is drawn by the gear's owner, onto his joints.
+    const dress = gear ? gearDresser() : null;
+    if (dress && gear) {
+      const end = (bone: THREE.Object3D, y: number) => {
+        const o = new THREE.Object3D();
+        o.position.set(0, y, 0);
+        bone.add(o);
+        return o;
+      };
+      const b = this.bones.by;
+      this.undress =
+        dress(
+          { root: this.root, pelvis: b.pelvis, torso: b.spine, head: b.head, upperArm: [b.armL, b.armR], forearm: [b.elbowL, b.elbowR], hand: [end(b.elbowL, -0.33), end(b.elbowR, -0.33)], thigh: [b.legL, b.legR], shin: [b.kneeL, b.kneeR], foot: [b.footL, b.footR] },
+          { pick: gear, colors: { jersey: m.paint.jersey, trim: m.paint.trim, pants: m.paint.pants, sock: m.paint.sock, shoe: m.paint.shoe, glove: m.paint.glove, skin: `#${skin.toString(16).padStart(6, "0")}` }, big: this.big },
+        ) ?? null;
+    }
   }
 
   private nx = 0;
@@ -420,9 +439,12 @@ class Rig {
     this.fall = 0;
   }
 
-  start(kind: string, dur: number, dir = 1) {
-    this.act = { kind, t: 0, dur, dir };
+  /** `v` = which version of the move (Career's animation sets; "" = the plain one everybody has). */
+  start(kind: string, dur: number, dir = 1, v = "") {
+    this.act = { kind, t: 0, dur, dir, v };
   }
+  /** Career: how he likes to catch it ("show", "high", "toe"; "" = plain). */
+  catchStyle = "";
 
   /** Pose him for this frame. */
   update(e: Ent, sim: PlaySim, dt: number, clock: number, hasBall: boolean, cele: boolean, laid: boolean) {
@@ -462,7 +484,7 @@ class Rig {
     this.root.position.set(nx + this.nx - HALF, 0, -(ny + this.ny));
     this.root.rotation.y = -this.face;
     // A spin move: one full turn on the spot.
-    if (this.act?.kind === "spin") this.root.rotation.y += this.act.dir * clamp((this.act.t + dt) / this.act.dur, 0, 1) * Math.PI * 2;
+    if (this.act?.kind === "spin" || (this.act?.kind === "rush" && this.act.v === "spin")) this.root.rotation.y += this.act.dir * clamp((this.act.t + dt) / this.act.dur, 0, 1) * Math.PI * 2;
 
     const a = this.act;
     if (a) {
@@ -644,6 +666,10 @@ class Rig {
       const reach = smooth((g.t + CATCH_LEAD) / 0.24);
       const tuck = smooth((g.t - late) / 0.24);
       this.gather = tuck;
+      // Career: his own way of catching it (animation sets).
+      const kindG = this.catchStyle === "show" && (g.kind === "hands" || g.kind === "stride") ? "onehand" : g.kind;
+      const tall = this.catchStyle === "high" && g.kind === "jump";
+      const drag = this.catchStyle === "toe" && g.kind === "toe";
       const k = reach * (1 - tuck);
       const mix = (x: number, y: number) => x * (1 - k) + y * k;
       /** Off the ground: up before it arrives, at the top as he takes it, down after. */
@@ -654,10 +680,12 @@ class Rig {
         let bend = 0.35;
         let near = 0.2;
         if (g.kind === "jump") {
-          up = 2.85;
-          bend = 0.12;
+          up = tall ? 3.0 : 2.85;
+          bend = tall ? 0.03 : 0.12;
           near = 0.12;
-          lift = 0.95 * hop;
+          lift = (tall ? 1.3 : 0.95) * hop;
+          // High point: both knees tucked up under him at the top.
+          if (tall) kneeX[1] = mix(kneeX[1], -1.4);
           legX[0] = mix(legX[0], 0.55);
           legX[1] = mix(legX[1], -0.25);
           kneeX[0] = mix(kneeX[0], -1.3);
@@ -677,7 +705,7 @@ class Rig {
           kneeX[1] = kneeX[1] * (1 - flat) - 0.5 * flat;
           lean *= 1 - flat;
           headX = mix(headX, 0.6);
-        } else if (g.kind === "onehand") {
+        } else if (kindG === "onehand") {
           lift = 0.5 * hop;
           roll = mix(roll, -0.28);
           headX = mix(headX, 0.4);
@@ -685,7 +713,7 @@ class Rig {
           // Leaning out over the sideline with his feet dragging behind him.
           up = 2.2;
           bend = 0.15;
-          roll = mix(roll, 0.42 * (Math.cos(this.face) >= 0 ? (e.x > HALF ? -1 : 1) : e.x > HALF ? 1 : -1));
+          roll = mix(roll, (drag ? 0.62 : 0.42) * (Math.cos(this.face) >= 0 ? (e.x > HALF ? -1 : 1) : e.x > HALF ? 1 : -1));
           legX[0] = mix(legX[0], -0.25);
           legX[1] = mix(legX[1], -0.4);
           kneeX[0] = mix(kneeX[0], -0.1);
@@ -709,7 +737,7 @@ class Rig {
           crouch = Math.max(crouch, 0.16 * k);
           headX = mix(headX, 0.2);
         }
-        if (g.kind === "onehand") {
+        if (kindG === "onehand") {
           armX[0] = mix(armX[0], 0.7);
           armX[1] = mix(armX[1], 3.0);
           elb[1] = mix(elb[1], 0.05);
@@ -728,34 +756,184 @@ class Rig {
 
     if (a) {
       const bump = Math.sin(at * Math.PI);
+      const v = a.v ?? "";
       if (a.kind === "throw") {
-        // Wind up, whip through, follow through across the body.
         const t2 = clamp(at * 1.4, 0, 1);
-        twist = -0.5 + t2 * 1.1;
-        armX[1] = 2.6 - t2 * 2.2;
-        elb[1] = 1.6 - t2 * 1.5;
-        armZ[1] = 0.35 - t2 * 0.9;
-        armX[0] = 0.6;
-        elb[0] = 1.2;
-        lean = 0.15 + t2 * 0.25;
+        if (v === "quick") {
+          // Compact: the ball barely leaves his ear before it's gone.
+          twist = -0.3 + t2 * 0.75;
+          armX[1] = 2.25 - t2 * 1.7;
+          elb[1] = 1.95 - t2 * 1.6;
+          armZ[1] = 0.25 - t2 * 0.55;
+          armX[0] = 0.9;
+          elb[0] = 1.4;
+          lean = 0.1 + t2 * 0.12;
+        } else if (v === "sidearm") {
+          // Dropped down and slung around the rusher.
+          twist = -0.65 + t2 * 1.35;
+          armX[1] = 1.35;
+          armZ[1] = 1.25 - t2 * 1.75;
+          elb[1] = 1.25 - t2 * 1.15;
+          armX[0] = 0.5;
+          elb[0] = 1.3;
+          roll = 0.28 * Math.sin(t2 * Math.PI);
+          lean = 0.2;
+          crouch = Math.max(crouch, 0.3);
+        } else if (v === "cannon") {
+          // Everything he has: a long stride, a big turn, the arm finishing by the far hip.
+          twist = -0.85 + t2 * 1.7;
+          armX[1] = 2.95 - t2 * 2.75;
+          elb[1] = 1.5 - t2 * 1.45;
+          armZ[1] = 0.5 - t2 * 1.2;
+          armX[0] = 1.3 - t2 * 0.9;
+          elb[0] = 0.6;
+          legX[0] = 0.55;
+          legX[1] = -0.35;
+          wide = 0.2;
+          lean = -0.12 + t2 * 0.55;
+          lift = 0.05 * bump;
+        } else {
+          // Wind up, whip through, follow through across the body.
+          twist = -0.5 + t2 * 1.1;
+          armX[1] = 2.6 - t2 * 2.2;
+          elb[1] = 1.6 - t2 * 1.5;
+          armZ[1] = 0.35 - t2 * 0.9;
+          armX[0] = 0.6;
+          elb[0] = 1.2;
+          lean = 0.15 + t2 * 0.25;
+        }
       } else if (a.kind === "juke") {
-        roll = -a.dir * 0.5 * bump;
-        crouch = 0.45 * bump + 0.15;
-        armZ[0] = -0.9;
-        armZ[1] = 0.9;
+        // (i = the leg he plants: the one on the side he's leaving.)
+        const plant = a.dir > 0 ? 0 : 1;
+        if (v === "jab") {
+          // A hard plant wide of his body, shoulders sold the other way, and gone.
+          roll = -a.dir * 0.38 * bump;
+          twist = a.dir * 0.55 * bump;
+          crouch = 0.55 * bump + 0.15;
+          wide = 0.05 + 0.24 * bump;
+          legX[plant] = 0.45 * bump;
+          kneeX[plant] = -0.25;
+          armZ[0] = -0.55;
+          armZ[1] = 0.55;
+          headX = 0.1;
+        } else if (v === "dead") {
+          // Dead leg: one leg goes stiff out in front, he stands tall for a beat, and the tackler stops with him.
+          const hold = Math.sin(clamp(at * 1.25, 0, 1) * Math.PI);
+          legX[plant] = 0.95 * hold;
+          kneeX[plant] = -0.05;
+          legX[1 - plant] = -0.25 * hold;
+          kneeX[1 - plant] = -0.5 * hold;
+          lean = lean * (1 - hold) - 0.12 * hold;
+          crouch = 0.08;
+          lift = 0.04 * hold;
+          armX[0] = 0.5 * hold;
+          armX[1] = -0.3 * hold;
+          roll = -a.dir * 0.22 * Math.max(0, at - 0.6) * 2.5;
+        } else if (v === "hesi") {
+          // Up and slow, then down and gone.
+          const up = Math.sin(clamp(at / 0.55, 0, 1) * Math.PI);
+          const go = clamp((at - 0.5) / 0.5, 0, 1);
+          lift = 0.1 * up;
+          lean = lean * (1 - up) - 0.15 * up + 0.5 * Math.sin(go * Math.PI);
+          crouch = 0.08 + 0.6 * Math.sin(go * Math.PI);
+          armX[0] = armX[0] * (1 - up);
+          armX[1] = armX[1] * (1 - up);
+          armZ[0] = -0.35 - 0.5 * go;
+          armZ[1] = 0.35 + 0.5 * go;
+          roll = -a.dir * 0.42 * Math.sin(go * Math.PI);
+          headX = -0.15 * up;
+        } else {
+          roll = -a.dir * 0.5 * bump;
+          crouch = 0.45 * bump + 0.15;
+          armZ[0] = -0.9;
+          armZ[1] = 0.9;
+        }
       } else if (a.kind === "spin") {
-        crouch = 0.35;
-        armX[0] = armX[1] = 0.7;
-        elb[0] = elb[1] = 1.7;
-        armZ[0] = 0.3;
-        armZ[1] = -0.3;
-        lean = 0.2;
+        if (v === "tight") {
+          // Low and wound up small: nothing for a tackler to grab.
+          crouch = 0.62;
+          lean = 0.38;
+          wide = 0.02;
+          armX[0] = armX[1] = 0.9;
+          elb[0] = elb[1] = 2.25;
+          armZ[0] = 0.45;
+          armZ[1] = -0.45;
+          headX = 0.25;
+        } else if (v === "jump") {
+          // Off the ground through the turn, knees up, arms out for balance.
+          lift = 0.55 * bump;
+          crouch = 0.1;
+          kneeX[0] = -1.25 * bump;
+          kneeX[1] = -0.9 * bump;
+          legX[0] = 0.5 * bump;
+          legX[1] = 0.25 * bump;
+          armZ[0] = -1.25;
+          armX[0] = 0.4;
+          elb[0] = 0.3;
+          lean = 0.1;
+        } else {
+          crouch = 0.35;
+          armX[0] = armX[1] = 0.7;
+          elb[0] = elb[1] = 1.7;
+          armZ[0] = 0.3;
+          armZ[1] = -0.3;
+          lean = 0.2;
+        }
       } else if (a.kind === "truck") {
-        lean = 0.75;
-        crouch = 0.4;
-        armX[0] = 1.3;
-        elb[0] = 1.7;
-        headX = -0.4;
+        if (v === "stiff") {
+          // The free arm locked straight out into the tackler's chest, body turned away behind it.
+          armX[0] = 1.25;
+          armZ[0] = -1.05;
+          elb[0] = 0.02 + 0.5 * (1 - bump);
+          twist = 0.45 * bump;
+          roll = 0.2 * bump;
+          lean = 0.22;
+          crouch = 0.22;
+          headX = -0.1;
+        } else {
+          lean = 0.75;
+          crouch = 0.4;
+          armX[0] = 1.3;
+          elb[0] = 1.7;
+          headX = -0.4;
+        }
+      } else if (a.kind === "dive" && v === "leap") {
+        // Laid out over the top, the ball stretched out in front in both hands.
+        pitch = -1.15 * Math.min(1, at * 2.2);
+        lift = 0.95 * bump;
+        armX[0] = armX[1] = 2.95;
+        elb[0] = elb[1] = 0.05;
+        armZ[0] = 0.2;
+        armZ[1] = -0.2;
+        legX[0] = -0.2;
+        legX[1] = -0.45;
+        kneeX[0] = -0.9 * bump;
+        kneeX[1] = -0.5 * bump;
+      } else if (a.kind === "tackle" && v === "wrap") {
+        // Squared up: on his feet, head across, both arms round the runner.
+        pitch = -0.55 * Math.min(1, at * 3);
+        crouch = 0.55;
+        lean = 0.35;
+        wide = 0.2;
+        armX[0] = armX[1] = 1.55;
+        armZ[0] = 0.55;
+        armZ[1] = -0.55;
+        elb[0] = elb[1] = 1.15;
+        headX = -0.2;
+      } else if (a.kind === "tackle" && v === "hit") {
+        // The big one: launched through the runner behind a shoulder.
+        pitch = -0.75 * Math.min(1, at * 3.5);
+        lift = 0.28 * bump;
+        twist = 0.75 * Math.min(1, at * 3);
+        lean = 0.45;
+        armX[0] = 0.9;
+        elb[0] = 2.1;
+        armX[1] = 0.5;
+        elb[1] = 2.0;
+        legX[0] = -0.45;
+        legX[1] = 0.3;
+        kneeX[0] = -0.3;
+        kneeX[1] = -0.9;
       } else if (a.kind === "dive" || a.kind === "tackle") {
         pitch = -1.4 * Math.min(1, at * 3);
         lift = 0.35 * bump;
@@ -763,6 +941,15 @@ class Rig {
         elb[0] = elb[1] = 0.15;
         legX[0] = legX[1] = -0.3;
         kneeX[0] = kneeX[1] = -0.2;
+      } else if (a.kind === "swat" && v === "two") {
+        // Both hands up through the catch point.
+        lift = 0.85 * bump;
+        armX[0] = armX[1] = 3.0;
+        elb[0] = elb[1] = 0.1;
+        armZ[0] = 0.15;
+        armZ[1] = -0.15;
+        kneeX[0] = kneeX[1] = -0.7 * bump;
+        headX = 0.35;
       } else if (a.kind === "swat") {
         lift = 0.7 * bump;
         armX[1] = 3.0;
@@ -770,6 +957,49 @@ class Rig {
         armX[0] = 0.6;
         legX[0] = 0.3;
         kneeX[0] = -0.8;
+      } else if (a.kind === "rush") {
+        // Getting off a block. Rip (under), swim (over), bull (through) or spin (around).
+        if (v === "swim") {
+          const over = Math.sin(clamp(at * 1.2, 0, 1) * Math.PI);
+          armX[1] = 0.8 + 2.3 * over;
+          elb[1] = 0.25;
+          armZ[1] = -0.5 * at;
+          armX[0] = 1.25;
+          elb[0] = 0.9;
+          roll = -0.32 * over;
+          twist = -0.5 * over;
+          lean = 0.35;
+          crouch = 0.3;
+        } else if (v === "bull") {
+          const drive = clamp(at * 2, 0, 1);
+          armX[0] = armX[1] = 1.5;
+          elb[0] = elb[1] = 1.3 - 1.2 * drive;
+          armZ[0] = 0.2;
+          armZ[1] = -0.2;
+          lean = 0.72;
+          crouch = 0.55 - 0.2 * drive;
+          wide = 0.2;
+          headX = -0.5;
+        } else if (v === "spin") {
+          crouch = 0.5;
+          lean = 0.3;
+          armX[0] = 0.8;
+          elb[0] = 2.0;
+          armX[1] = 1.3;
+          elb[1] = 0.4;
+          armZ[1] = 0.7;
+        } else {
+          // Rip: the inside arm punched up through the blocker's armpit.
+          armX[1] = 0.2 + 2.5 * clamp(at * 1.5, 0, 1);
+          elb[1] = 1.5 - 0.6 * at;
+          armZ[1] = -0.35;
+          armX[0] = 1.2;
+          elb[0] = 1.0;
+          twist = 0.65 * bump;
+          roll = 0.25 * bump;
+          lean = 0.55;
+          crouch = 0.4;
+        }
       } else if (a.kind === "stumble") {
         pitch = -0.5 * bump;
         roll = Math.sin(at * 14) * 0.25;
@@ -800,6 +1030,51 @@ class Rig {
         armX[1] = 3.0 - t2 * 2.6;
         elb[1] = 0.2;
         lean = t2 * 0.4;
+      } else if (a.kind === "flex") {
+        // Both arms flexed, chest out, a little bounce.
+        const inn = clamp(at * 4, 0, 1) * clamp((1 - at) * 5, 0, 1);
+        armX[0] = armX[1] = 1.45 * inn;
+        armZ[0] = -1.35 * inn;
+        armZ[1] = 1.35 * inn;
+        elb[0] = elb[1] = 2.15 * inn;
+        lean = -0.18 * inn;
+        crouch = 0.25 * inn + 0.08 * Math.abs(Math.sin(at * 14));
+        wide = 0.18;
+        headX = -0.25 * inn;
+      } else if (a.kind === "dance") {
+        // Side to side, arms pumping the other way.
+        const beat = at * Math.PI * 6;
+        roll = Math.sin(beat) * 0.2;
+        twist = Math.sin(beat) * 0.35;
+        lift = Math.abs(Math.sin(beat)) * 0.12;
+        crouch = 0.25;
+        wide = 0.16;
+        armX[0] = 1.1 + Math.sin(beat) * 0.7;
+        armX[1] = 1.1 - Math.sin(beat) * 0.7;
+        elb[0] = elb[1] = 1.5;
+        legX[0] = Math.sin(beat) * 0.25;
+        legX[1] = -Math.sin(beat) * 0.25;
+      } else if (a.kind === "point") {
+        // One arm straight to the sky, head back.
+        const inn = clamp(at * 4, 0, 1) * clamp((1 - at) * 5, 0, 1);
+        armX[0] = 3.05 * inn;
+        elb[0] = 0.02;
+        armZ[0] = -0.12;
+        armX[1] = 0.55;
+        elb[1] = 2.0;
+        headX = -0.45 * inn;
+        lean = -0.1 * inn;
+      } else if (a.kind === "salute") {
+        // Heels together, hand to the helmet.
+        const inn = clamp(at * 5, 0, 1) * clamp((1 - at) * 5, 0, 1);
+        armX[0] = 1.5 * inn;
+        armZ[0] = -1.0 * inn;
+        elb[0] = 2.35 * inn;
+        armX[1] = 0.55;
+        elb[1] = 2.0;
+        wide = 0.02;
+        lean = -0.06;
+        crouch = 0;
       }
     }
 
@@ -865,7 +1140,7 @@ class Rig {
     this.root.updateMatrixWorld(true);
     this.hand.set(0.02, -0.33, -0.05).applyMatrix4(this.elbow[1].matrixWorld);
     this.hands.set(0, -0.4, -0.06).applyMatrix4(this.elbow[1].matrixWorld);
-    if (this.grab?.kind !== "onehand") this.hands.add(this.other.set(0, -0.4, -0.06).applyMatrix4(this.elbow[0].matrixWorld)).multiplyScalar(0.5);
+    if (this.grab?.kind !== "onehand" && !(this.catchStyle === "show" && (this.grab?.kind === "hands" || this.grab?.kind === "stride"))) this.hands.add(this.other.set(0, -0.4, -0.06).applyMatrix4(this.elbow[0].matrixWorld)).multiplyScalar(0.5);
   }
 
   /** Top of the helmet in world space (for name tags). */
@@ -874,6 +1149,7 @@ class Rig {
   }
 
   dispose() {
+    this.undress?.();
     this.map.dispose();
     this.mat.dispose();
     this.skeleton.dispose();
@@ -1354,7 +1630,7 @@ export class Stage {
     if (!this.mats) return;
     for (const e of sim.ents) {
       const colors = kit.swap ? e.side === "d" : e.side === "o";
-      const rig = new Rig(e, colors ? this.mats.a : this.mats.b, this.shadowMat, this.visor, this.lining, this.bump);
+      const rig = new Rig(e, colors ? this.mats.a : this.mats.b, this.shadowMat, this.visor, this.lining, this.bump, this.gear[e.id]);
       this.rigs.set(e.id, rig);
       this.rigGroup.add(rig.root);
       this.rigGroup.add(rig.shadow);
@@ -1445,31 +1721,48 @@ export class Stage {
       if (ev === "snag:perfect" || ev === "snag:good") this.sparks.burst(sim.ball.x - HALF, 2.4, -sim.ball.y, 18, 6, 0x9fe8ff, 0.45, 6);
       if (ev === "td" || ev === "pick" || ev === "fumble") this.hype = 1;
       else if (ev === "sack" || ev === "catch" || ev === "broken" || ev === "truck") this.hype = Math.max(this.hype, 0.55);
-      if (ev.startsWith("throw:")) rig(sim.qb.id)?.start("throw", 0.42);
-      else if (ev === "juke") rig(car?.id)?.start("juke", 0.3, (car?.vx ?? 0) >= 0 ? 1 : -1);
-      else if (ev === "truck") rig(car?.id)?.start("truck", 0.5);
-      else if (ev === "spin") rig(car?.id)?.start("spin", 0.42, (car?.vx ?? 0) >= 0 ? 1 : -1);
-      else if (ev === "dive") rig(car?.id)?.start("dive", 0.6);
+      const st = (id: string | undefined | null, slot: string) => this.style(id, slot);
+      if (ev.startsWith("throw:")) rig(sim.qb.id)?.start("throw", st(sim.qb.id, "throw") === "cannon" ? 0.5 : st(sim.qb.id, "throw") === "quick" ? 0.34 : 0.42, 1, st(sim.qb.id, "throw"));
+      else if (ev === "juke") rig(car?.id)?.start("juke", st(car?.id, "juke") === "hesi" || st(car?.id, "juke") === "dead" ? 0.42 : 0.3, (car?.vx ?? 0) >= 0 ? 1 : -1, st(car?.id, "juke"));
+      else if (ev === "truck") rig(car?.id)?.start("truck", 0.5, 1, st(car?.id, "power"));
+      else if (ev === "spin") rig(car?.id)?.start("spin", 0.42, (car?.vx ?? 0) >= 0 ? 1 : -1, st(car?.id, "spin"));
+      else if (ev === "dive") rig(car?.id)?.start("dive", 0.6, 1, st(car?.id, "dive"));
       else if (ev === "broken" || ev === "ankles") rig(car?.id)?.start("stumble", 0.5);
       else if (ev === "lunge") {
-        rig(sim.userDef)?.start("tackle", 0.6);
-        if (sim.userDef) this.laid.add(sim.userDef);
+        rig(sim.userDef)?.start("tackle", 0.6, 1, st(sim.userDef, "tackle"));
+        if (sim.userDef && st(sim.userDef, "tackle") !== "wrap") this.laid.add(sim.userDef);
       }
-      else if (ev === "swat") rig(sim.userDef)?.start("swat", 0.55);
+      else if (ev === "swat") rig(sim.userDef)?.start("swat", 0.55, 1, st(sim.userDef, "cover"));
       else if (ev === "strip") rig(sim.userDef)?.start("shed", 0.4, 1);
       else if (ev === "shed") rig(sim.userDef)?.start("shed", 0.35, 1);
       else if (ev === "pass" || ev === "run" || ev === "sack") {
-        rig(sim.result?.by)?.start("tackle", 0.7);
-        if (sim.result?.by) this.laid.add(sim.result.by);
+        rig(sim.result?.by)?.start("tackle", 0.7, 1, st(sim.result?.by, "tackle"));
+        if (sim.result?.by && st(sim.result.by, "tackle") !== "wrap") this.laid.add(sim.result.by);
       }
-      else if (ev === "td") rig(sim.result?.defTd ? sim.ball.held : (sim.result?.target ?? car?.id))?.start("spike", 0.7);
+      else if (ev === "td") {
+        const who = sim.result?.defTd ? sim.ball.held : (sim.result?.target ?? car?.id);
+        const how = st(who, "td");
+        rig(who)?.start(how || "spike", how ? 1.7 : 0.7);
+      }
     }
   }
 
   /** Start a one-off move on one player (the kick scene uses this; plays use `events`). */
-  play(id: string, kind: string, dur: number) {
-    this.rigs.get(id)?.start(kind, dur);
+  play(id: string, kind: string, dur: number, v = "") {
+    this.rigs.get(id)?.start(kind, dur, 1, v);
   }
+  /**
+   * Career: the version of each move a player uses, by player id then slot ("juke", "spin", "power", "dive",
+   * "throw", "catch", "rush", "tackle", "cover", "td"). Empty = everybody uses the plain ones.
+   */
+  anims: Record<string, Partial<Record<string, string>>> = {};
+  /** Career: what a player wears beyond the kit, by player id (gear3d.ts). Set it before his first frame. */
+  gear: Record<string, Record<string, string>> = {};
+  private style(id: string | undefined | null, slot: string): string {
+    return (id && this.anims[id]?.[slot]) || "";
+  }
+  /** Rushers who had already beaten their blockers on the last frame. */
+  private wasFree = new Set<string>();
 
   /** Move the camera toward where PlayField wants it. */
   aim(want: CamWant, dt: number, snap = false) {
@@ -1522,6 +1815,7 @@ export class Stage {
     if (kitChanged || sim !== this.sim || this.rigs.size !== sim.ents.length) {
       this.sim = sim;
       this.laid.clear();
+      this.wasFree.clear();
       this.loose = null;
       // The same twenty-two men on another down (or another play on this one) keep their bodies: making them again
       // on every tap of the call sheet was a stutter you could feel.
@@ -1599,7 +1893,8 @@ export class Stage {
       // (He commits to one kind of catch about a fifth of a second out; the call made at the catch has the last word.)
       if (rig) rig.grab = { kind: rig.grab && coming.left < 0.2 ? rig.grab.kind : coming.look, t: -coming.left };
       const foe = coming.by && coming.by.id !== sim.userDef && coming.left < 0.28 ? this.rigs.get(coming.by.id) : undefined;
-      if (foe && !foe.act) foe.start("swat", Math.max(0.3, coming.left * 2));
+      if (foe && !foe.act) foe.start("swat", Math.max(0.3, coming.left * 2), 1, this.style(coming.by?.id, "cover"));
+      if (rig) rig.catchStyle = this.style(coming.to.id, "catch");
     }
 
     // Players.
@@ -1644,6 +1939,11 @@ export class Stage {
       if (sim.phase === "motion" && sim.mover && Math.abs(e.x - HALF) < 6.5) {
         if (e === sim.mover) oy = -1.7;
         else if (e.man === sim.mover.id) oy = 2;
+      }
+      // A rusher who has just beaten his blocker shows how he did it.
+      if (e.side === "d" && e.free && !this.wasFree.has(e.id)) {
+        this.wasFree.add(e.id);
+        if (sim.phase === "live" && !rig.act) rig.start("rush", 0.45, e.x >= sim.qb.x ? -1 : 1, this.style(e.id, "rush"));
       }
       rig.nudge(ox, oy, dt);
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide, this.laid.has(e.id));

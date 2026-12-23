@@ -8,11 +8,11 @@ Owner: the Football engine chat (Prompt 1). Branch `claude/career-nfl-engine`, m
 | --- | --- | --- |
 | 1 | Builder tables for QB, RB, WR, TE, EDGE, LB, CB, S | **Done** (Dec 23, 2026) |
 | 2 | Playing as one player: QB, RB, WR, CB | **First version done** (Dec 23, 2026). Audibles at the line for a trusted quarterback are not in yet. |
-| 3 | Full game and Moments, handing back a `GameResult` | **Done** (Dec 23, 2026). `badgeXp` and `fired` are empty until Part 4. |
-| 4 | Badges (about 40, five rarities) working in the engine | Not started (`engine.badges` is `[]`) |
-| 5 | Animation unlocks and sets | Not started (`engine.anims` is `[]`) |
-| 6 | Playing as one player: TE, EDGE, LB, S | Not started |
-| 7 | Growth and wear numbers, checked by simulated careers | First numbers in `growth.ts`; the check script is not written |
+| 3 | Full game and Moments, handing back a `GameResult` | **Done** (Dec 23, 2026). |
+| 4 | Badges (about 40, five rarities) working in the engine | **Done** (Dec 23, 2026): 35 skill badges and 13 signature abilities. |
+| 5 | Animation unlocks and sets | **Done** (Dec 23, 2026): 33 sets in 10 slots, each looked at as a strip of frames. No hurdle (the engine has none). |
+| 6 | Playing as one player: TE, EDGE, LB, S | **Done** (Dec 23, 2026): all four checked on screen and in tests. |
+| 7 | Growth and wear numbers, checked by simulated careers | **Done** (Dec 23, 2026): 1,000 careers × 2 ways of playing × 48 starter builds, every check inside the PLAN.md targets. |
 
 `src/components/career/nfl/engine/index.ts` exports a working `GameScreen` (it loads the field only when a game opens).
 
@@ -108,7 +108,9 @@ always agree. His stat line is read from the league's book and renamed to the co
   drop only counts against him when he was open. Hit in the backfield before he could move scores 0.
 - Defender: his man or his zone. Thrown away from tight coverage is a plus; catches allowed cost more the longer
   they go; tackles, sacks, breakups and picks are his.
-- Game grade = 60 + 22 x the average score (0 = C, +1 = A−). Snaps that were simulated are graded from the stat line.
+- Game grade = 70 + 24 x (average score − the job's par). Par is what the scripted thumb averages: 0.75 for a
+  quarterback, 0.65 for a back or receiver, 0.12 for a defender. So an ordinary game is a 70 at every position and
+  about 0.6 a play better is an A. Snaps that were simulated are graded from the stat line.
 
 **Numbers and why**
 
@@ -128,8 +130,128 @@ always agree. His stat line is read from the league's book and renamed to the co
 - Wear per game: 0.07 a hit plus 0.008 a snap, capped at 10. A 20-carry back is about 2.3, a quarterback 0.5.
 - Injury: a roll from the hits he took, at most 6% a game, 1 to 4 weeks. Never from the story.
 - `GameResult.moments` uses `game.big` for a late score or a pick; `td`, `long`, `sack`, `ff` are extra keys.
-- `GameResult` also carries `feats` (things he did, counted: `rec.catch`, `run.broken`, `def.pd`…). Badges will be
-  earned from these in Part 4; the contract doesn't list the field, so read it as optional.
+- `GameResult` also carries `feats` (things he did, counted: `rec.catch`, `run.broken`, `def.pd`…). `badgeXp` is
+  worked out from them; the contract doesn't list `feats`, so read it as optional.
+
+## Part 4: badges (`badges.ts`)
+
+`engine.badges` = 35 skill badges + 13 signature abilities. Character badges are the core's.
+
+- **One badge, one number.** Each skill badge is a "perk": one number the game engine reads (`PlaySim.pk`). `PERKS`
+  in `badges.ts` says in a line what each one is; each rarity's `text` says the exact value ("+3.5 points on a
+  juke"). Values run from small (Bronze) to about four times that (Legend): a Legend juke is +8.5 points of missed
+  tackle, a Legend Pocket Poise keeps 45% of the accuracy pressure takes away.
+- **Requirements.** The gating rating at 68 / 76 / 84 / 90 / 95, a second rating 10 under that, and a body for a
+  few (Truck Stick Gold needs 215 lb, Mine Elite needs 6'1", Jam Elite needs 31.5" arms).
+- **Earned by doing it.** `xpFrom(pos, feats)`: every badge lists the things that fill it (a contested catch is 3
+  toward Mine, a forced fumble 8 toward Hit Stick). Rarities at 15 / 50 / 120 / 260 / 500. Loadout cost 1 to 5.
+- **Sim games.** `engine.simBadgeXp(pos, stats)` gives about 60% of the same progress from a stat line.
+- **In a game.** The career player's equipped badges (`perksOf`) and every real player's best five from his ratings
+  (`perksOfReal`, players 74 overall and up) go to the engine as `PlayOptions.perks`. When one of his own badges
+  decides something the engine says `perk:<key>:<id>`, the screen flashes the badge's name over him, and
+  `GameResult.fired` counts it for the list after the game.
+- **Signature abilities.** The 13 from `rebuild/play/stars.ts` that fit these positions, ids `sig-<ability>`. He picks
+  one (`player.sig`). It charges from his good plays (`HEAT_PER_POINT` = 0.2 a point of play score, about five good
+  plays), then it is on for 2 / 3 / 4 / 5 / 6 snaps by rarity and starts again from empty. Progress for every
+  signature badge at his position comes from good (0.5) and great (1.5) plays.
+- **Real players.** `badgesOf(pos, ratings, body)` gives every badge their ratings reach, up to Elite. Legend is
+  only for careers.
+- **Builder markers.** `table.unlocks(k)` now lists Bronze, Gold and Legend of each badge gated by that rating.
+
+Engine add-ons for this (inert without `perks` / `abilities`): `PlayOptions.perks`, `PlayOptions.abilities`,
+`pk`, `fire` in `rebuild/play/sim.ts`; `PERK_TAGS` in `rebuild/gameday/draw.ts`.
+
+## Part 5: animation sets (`anims.ts`)
+
+`engine.anims` = 33 sets in 10 slots. A set changes how a move looks, never what it does.
+
+| Slot | Sets (rating that opens it) |
+| --- | --- |
+| `juke` | Side step · Jab step (elu 72) · Dead leg (elu 82, agi 76) · Hesitation (elu 90, agi 84) |
+| `spin` | Spin · Tight spin (agi 80) · Jump spin (agi 90, elu 84, 225 lb or less) |
+| `power` | Lower the shoulder · Stiff arm (str 78) |
+| `dive` | Dive · Over the top (agi 80, spd 78) |
+| `catch` | Two hands · One hand (cth 86) · High point (cit 84, 6'1" and up) · Toe drag (agi 82, cth 80) |
+| `throw` | Over the top · Quick release (ths 80) · Sidearm (tor 84) · Full windup (thp 90) |
+| `rush` | Rip · Swim (prf 78) · Bull rush (prp 80, str 78) · Spin move (prf 88, agi 80) |
+| `tackle` | Diving tackle · Wrap up (tak 76) · Big hit (tak 84, str 78) |
+| `cover` | One hand · Two hands (bsk 80) |
+| `td` (free) | Spike · Flex · Dance · Point to the sky · Salute |
+
+- Ids are `<slot>-<version>` (`juke-dead`); the plain one in each slot is `<slot>-plain` and needs nothing.
+  `player.anims[slot] = id`. `animsOf(player)` gives the engine what he has picked and still has the ratings for.
+- Each set also carries `positions` (who it is for). The contract's `AnimSet` has no such field: the Player screen
+  should hide sets whose `positions` leave his out (asked in REQUESTS.md).
+- The engine: `Stage.anims` (player id → slot → version) set through PlayField's `career.anims`; `Rig.start(kind,
+  seconds, dir, version)`; `Rig.catchStyle`. Pass-rush moves are new for everyone: a rusher who beats his blocker
+  now shows a rip (or his own move) at that moment.
+- How the sets were looked at: `scripts/clips.md`.
+- Not built: hurdles, press-at-the-line and break-on-the-ball sets (the plan lists them). The engine has no hurdle,
+  and the press is decided in one instant with nothing to draw yet.
+- `table.unlocks(k)` now also lists the sets a rating opens.
+
+## Part 6: tight end, edge, linebacker, safety
+
+Same game screen and the same down wrapper as the first four. What each one does on a snap:
+
+- **TE**: a receiver's controls (his own stick, CUT on the break, CATCH) on pass plays he has a route on; on runs
+  and when kept in he blocks and is graded on the block (`blk` growth).
+- **EDGE**: lined up on the edge with "Beat your blocker": Jump In's own rusher controls. Pressures, sacks and
+  run stops are graded; `rush` and `rund` grow.
+- **LB / S**: Jump In's defender controls in his zone or on his man, SWAT and PICK on the throw. `cov`, `rund`,
+  `ball` grow, and `rush` when he is sent.
+- Checked on screen (two snaps each, screenshots looked at) and by `session.test.ts` (a Moments game each).
+- Known rough edge: an edge rusher also sees the SWAT / PICK buttons (they are Jump In's defender buttons). They
+  work (a batted ball at the line) but he rarely needs them.
+
+## Part 7: growth and wear (`growth.ts`, `scripts/careers.ts`)
+
+What grows what:
+
+- Every snap he plays pays a little into the groups of his job (`down.ts`), and what he does on it pays more:
+  completions pay `pass` (deep ones and throws on the move pay `arm`), carries `run`, catches and open routes
+  `rec`, held blocks `blk`, pressures and sacks `rush`, tackles and stops `rund`, tight coverage `cov`, hands on the
+  ball `ball`. Anything at full speed pays `phy`; the right read pays `men`.
+- The game's total is then multiplied by two things in `session.ts`:
+  - `playQuality(grade)`: a grade of 85 or better keeps all of it, a 70 keeps 45%, a bad game 25%.
+  - `GAIN[pos][group]`: the size of each group for the position, worked out by the script.
+- The core then applies age (`growth.age`): full speed through 23, sliding to 60% at 27, 45% at 30, 20% late.
+- **The body** (speed, acceleration, agility, strength) fades from 28 for a running back, 31 for WR / CB / EDGE /
+  LB / S, 32 for a tight end and a quarterback (his legs; his arm and his reads are not in the list and hold).
+  It starts at 1 point a year (RB), 1.5 (most) or 2 (TE, QB) and climbs half a point every two years, never past 3.
+  From that age games stop paying `phy` (`gainOf(pos, "phy", age)` is 0), so the fade is real. Main asked for a
+  sharper old age than the first table had (REQUESTS.md); this is as far as PLAN.md's "6 to 12 down by 34" allows.
+- **Sim games**: `engine.simGrowth(pos, age, grade, share)` hands a simulated game the growth of a played one
+  (`PER_GAME` in `growth.ts` × quality × `GAIN`). The world's Sim has to call it (asked in REQUESTS.md); until it
+  does, simmed careers grow on the world's own scale, which is much faster than these numbers.
+- **Wear** per game = hits taken × 0.07 + snaps × 0.008, capped at 10. Measured per game: QB 0.5, RB 2.4, WR 1.1,
+  TE 1.0, EDGE 0.6, LB 0.9, CB 0.6, S 0.8. Injury chance per game = hits × 0.16% × (1 + his wear / 60), never over 6%.
+
+The check (`bun src/lib/career/nfl/engine/scripts/careers.ts check 1000`): for each of the 48 starter builds,
+1,000 careers played well (grade 85 ± 7) and 1,000 played average (70 ± 7), high school to 35, growth and birthdays
+through the core's own `growFrom`, `place` and `birthday`. Result on Dec 23, 2026, all 144 checks inside the targets:
+
+| Target in PLAN.md | Result |
+| --- | --- |
+| Well played reaches its ceilings around 26 | Within a point of ceiling overall at 26 for 42 builds, 25 for 2, 27 for 4 |
+| Average played is about 85% of the way at 26 | 80% to 90% by build, middle 85% |
+| Well-built, well-played peak 90–95 | 90 to 94 (99 needs breakthroughs) |
+| No build's median peak more than 2 from the others at its position | Biggest gap at a position: 1.5 from the middle |
+| Body 6–12 down by 34 | RB 12, everyone else 7 |
+
+What the script assumes, because it is not mine to decide:
+
+- Training: one training point a week in season and six each offseason, put where he is furthest from his
+  ceiling, the same for a good and an average player. If the world hands out many more than that, careers finish
+  earlier: rerun `solve` (it prints a new `GAIN`) after changing the number at the top of `career()`.
+- Training points never go into speed, acceleration, agility or strength once the body has started to go. The
+  core's `place` does allow that today, and a player who spent every point there could hold most of the fade
+  off. Asked of Main in REQUESTS.md.
+- The scripted thumb plays about a 68 whatever skill it is given, so "well played" is modeled as the grade, not
+  by playing thousands of real games. `measure` (slow, real games) rewrites `scripts/measured.json`, which holds
+  what one real game hands out per position; `solve` and the check read it.
+- Rerun `measure` → `solve` → check after changing what a down pays (`down.ts`), the group shares, or the core's
+  cost of a point (`need` in `career/math.ts`).
 
 ## Decisions worth knowing
 
@@ -145,5 +267,6 @@ always agree. His stat line is read from the league's book and renamed to the co
 ## Commands
 
 - Tests: `bunx vitest run src/lib/career`
+- Growth check: `bun src/lib/career/nfl/engine/scripts/careers.ts check 1000` (`measure`, then `solve`, to remake the numbers)
 - Tune the pool: `bun src/lib/career/nfl/engine/scripts/tune.ts`
 - Remake "plays like": `bun src/lib/career/nfl/engine/scripts/like.ts`

@@ -4,15 +4,18 @@
  * What is done and what is not: HANDOFF.md in this folder.
  */
 import type { EngineKit } from "../../contract";
-import { growth } from "./growth";
+import { ANIMS } from "./anims";
+import { BADGES, badgesOf, simBadgeXp } from "./badges";
+import { growth, simGrowth } from "./growth";
 import { tables } from "./tables";
 
-export const engine: EngineKit | null = {
+export const engine: (EngineKit & { /** Badge progress from a stat line, for games that were simulated (the world's `sim` calls it). */ simBadgeXp: typeof simBadgeXp; /** A simulated game's growth, sized like a played one (growth.ts). */ simGrowth: typeof simGrowth }) | null = {
   sport: "nfl",
   tables: tables(),
-  // Parts 4 and 5 (HANDOFF.md): the badge list and the animation sets land here.
-  badges: [],
-  anims: [],
+  badges: BADGES,
+  anims: ANIMS,
   growth,
-  badgesOf: () => ({}),
+  badgesOf,
+  simBadgeXp,
+  simGrowth,
 };
