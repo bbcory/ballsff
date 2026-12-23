@@ -1,0 +1,284 @@
+/**
+ * Career mode — the shared math: spending builder points, growing, badges and loadouts, legacy and the Hall of Fame.
+ * Works for both sports from what each engine side supplies (EngineKit). Pure.
+ */
+import type { AnimSet, BadgeDef, Body, Build, BuilderTable, CareerPlayer, EngineKit, FiledFact, GameResult, Level, Ratings, SeasonLine, Stage, Tier } from "./contract";
+
+export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+// ---------------------------------------------------------------- the builder
+
+export const attrsOf = (t: BuilderTable) => t.groups.flatMap((g) => g.attrs);
+
+/** The lowest each ceiling can be right now: the table's floor, lifted by anything linked to it. */
+export function floorOf(t: BuilderTable, body: Body, ceil: Ratings, k: string): number {
+  let lo = t.floor(k, body);
+  for (const l of t.links) if (l.b === k) lo = Math.max(lo, t.floor(k, body) + (Math.max(0, (ceil[l.a] ?? 0) - t.floor(l.a, body)) * l.ratio));
+  return Math.round(Math.min(lo, t.max(k, body)));
+}
+/** Points a build has used. What a link raised is free: that's what the link is. */
+export function spent(t: BuilderTable, b: Build): number {
+  return attrsOf(t).reduce((n, k) => n + Math.max(0, t.cost(k, floorOf(t, b.body, b.ceil, k), b.ceil[k] ?? 0, b.body)), 0);
+}
+export const left = (t: BuilderTable, b: Build) => t.pool - spent(t, b);
+
+/** A build with nothing spent. */
+export function blankBuild(t: BuilderTable, body?: Body): Build {
+  const ht = Math.round((t.height[0] + t.height[1]) / 2);
+  const mid = ([a, b]: [number, number]) => Math.round((a + b) / 2);
+  const bd = body ?? { ht, wt: mid(t.weight(ht)), arm: mid(t.arm(ht)), hand: "right" as const };
+  return { pos: t.pos, body: bd, ceil: Object.fromEntries(attrsOf(t).map((k) => [k, Math.round(t.floor(k, bd))])) };
+}
+
+/** Pulls a build back inside the rules after its body or a slider moved: body in range, ceilings between floor and maximum, never over the pool. */
+export function settle(t: BuilderTable, b: Build, keep?: string): Build {
+  const ht = clamp(b.body.ht, ...t.height);
+  const body: Body = { ...b.body, ht, wt: clamp(b.body.wt, ...t.weight(ht)), arm: clamp(b.body.arm, ...t.arm(ht)) };
+  const ceil: Ratings = {};
+  for (const k of attrsOf(t)) ceil[k] = clamp(Math.round(b.ceil[k] ?? 0), Math.round(t.floor(k, body)), Math.round(t.max(k, body)));
+  for (let i = 0; i < 2; i++) for (const k of attrsOf(t)) ceil[k] = Math.max(ceil[k]!, floorOf(t, body, ceil, k));
+  const out: Build = { pos: t.pos, body, ceil };
+  // A new body can cost more. Take points off the dearest ceilings first, and off the one he's holding last.
+  let guard = 3000;
+  while (left(t, out) < 0 && guard--) {
+    const can = attrsOf(t).filter((k) => ceil[k]! > floorOf(t, body, ceil, k));
+    if (!can.length) break;
+    const top = can.filter((k) => k !== keep).sort((x, y) => ceil[y]! - ceil[x]!)[0] ?? can[0]!;
+    ceil[top]!--;
+  }
+  return out;
+}
+
+/** Moves one slider as far toward `to` as the rules and the points allow. */
+export function setCeil(t: BuilderTable, b: Build, k: string, to: number): Build {
+  const goal = clamp(Math.round(to), floorOf(t, b.body, b.ceil, k), Math.round(t.max(k, b.body)));
+  const at = (v: number) => {
+    const ceil = { ...b.ceil, [k]: v };
+    // Lowering one can let what it was holding up come back down.
+    for (const l of t.links) if (l.a === k) {
+      const before = floorOf(t, b.body, b.ceil, l.b);
+      const now = floorOf(t, b.body, ceil, l.b);
+      if ((b.ceil[l.b] ?? 0) === before || (ceil[l.b] ?? 0) < now) ceil[l.b] = now;
+    }
+    return { ...b, ceil };
+  };
+  let v = goal;
+  while (v > (b.ceil[k] ?? 0) && left(t, at(v)) < 0) v--;
+  return at(v);
+}
+
+// ---------------------------------------------------------------- growing
+
+/** Growth worth this much raises an attribute by one point, when it's this close to its ceiling. The last few points come slowest. */
+function need(now: number, ceil: number): number {
+  const gap = ceil - now;
+  return (3.2 + Math.max(0, now - 60) * 0.16) * (gap <= 4 ? 1.9 : gap <= 10 ? 1.3 : 1);
+}
+const wearDrag = (wear: number) => 1 - Math.max(0, wear - 40) / 150;
+
+export interface Gain {
+  k: string;
+  from: number;
+  to: number;
+}
+/** Adds growth to attributes. Anything past a ceiling is lost. */
+export function feed(p: CareerPlayer, add: Record<string, number>): { player: CareerPlayer; gains: Gain[] } {
+  const now = { ...p.now };
+  const part = { ...p.part };
+  const gains: Gain[] = [];
+  for (const [k, v] of Object.entries(add)) {
+    if (!(k in now) || v <= 0) continue;
+    const from = now[k]!;
+    const cap = p.ceil[k] ?? from;
+    let f = (part[k] ?? 0) + v / need(from, cap);
+    while (f >= 1 && now[k]! < cap) {
+      f = (f - 1) * (need(now[k]!, cap) / need(now[k]! + 1, cap));
+      now[k]!++;
+    }
+    part[k] = now[k]! >= cap ? 0 : f;
+    if (now[k] !== from) gains.push({ k, from, to: now[k]! });
+  }
+  return { player: { ...p, now, part }, gains };
+}
+
+/**
+ * What a game does to him. `coaching` is how good the staff is with each growth group (1 = ordinary, 1.3 = the best).
+ * Sim gives about 70 percent: playing always pays best.
+ */
+export function growFrom(p: CareerPlayer, r: GameResult, kit: EngineKit, coaching: Record<string, number> = {}): { player: CareerPlayer; gains: Gain[] } {
+  const { gain } = kit.growth.age(p.pos, p.age);
+  const add: Record<string, number> = {};
+  for (const e of r.growth) {
+    const g = kit.growth.groups[e.group];
+    if (!g) continue;
+    const by = e.amount * gain * wearDrag(p.wear) * (coaching[e.group] ?? 1) * (r.mode === "sim" ? 0.7 : 1);
+    for (const [k, share] of Object.entries(g)) add[k] = (add[k] ?? 0) + by * share;
+  }
+  const out = feed({ ...p, wear: clamp(p.wear + r.wear, 0, 100) }, add);
+  return out;
+}
+
+/** A year older: the body fades by the table's rate, faster with heavy wear. Skill never does. */
+export function birthday(p: CareerPlayer, kit: EngineKit): CareerPlayer {
+  const { fade } = kit.growth.age(p.pos, p.age + 1);
+  const now = { ...p.now };
+  const part = { ...p.part };
+  if (fade > 0)
+    for (const k of kit.growth.physical) {
+      if (!(k in now)) continue;
+      const f = (part[k] ?? 0) - fade * (1 + Math.max(0, p.wear - 50) / 100);
+      const drop = Math.ceil(-Math.min(0, f));
+      now[k] = Math.max(25, now[k]! - drop);
+      part[k] = f + drop;
+    }
+  return { ...p, age: p.age + 1, now, part };
+}
+
+/** One training point: a whole point where he's far from his ceiling, less where he's near. */
+export function place(p: CareerPlayer, k: string): CareerPlayer {
+  if (p.points < 1 || (p.now[k] ?? 0) >= (p.ceil[k] ?? 0)) return p;
+  return { ...feed(p, { [k]: 5 }).player, points: p.points - 1 };
+}
+/** What a ceiling raise is worth here: less the higher it already is. */
+export const breakWorth = (ceil: number) => (ceil >= 95 ? 1 : ceil >= 88 ? 2 : ceil >= 80 ? 3 : 4);
+export function breakthrough(p: CareerPlayer, k: string): CareerPlayer {
+  const c = p.ceil[k];
+  if (p.breaks < 1 || c === undefined || c >= 99) return p;
+  return { ...p, breaks: p.breaks - 1, ceil: { ...p.ceil, [k]: Math.min(99, c + breakWorth(c)) } };
+}
+
+/** The offseason re-tool: this many builder points may move between ceilings. */
+export const retoolPoints = (t: BuilderTable) => Math.round(t.pool * 0.1);
+/** Is this new set of ceilings an allowed re-tool? Same body, no more points than before, and no more than a tenth of the pool moved. */
+export function retoolOk(t: BuilderTable, was: Build, to: Build): boolean {
+  const down = attrsOf(t).reduce((n, k) => n + Math.max(0, t.cost(k, to.ceil[k] ?? 0, was.ceil[k] ?? 0, was.body)), 0);
+  return down <= retoolPoints(t) && spent(t, to) <= Math.max(t.pool, spent(t, was)) + 0.001 && attrsOf(t).every((k) => (to.ceil[k] ?? 0) <= Math.max(was.ceil[k] ?? 0, Math.round(t.max(k, was.body))));
+}
+
+// ---------------------------------------------------------------- badges
+
+type Need = { need: Ratings; body?: BadgeDef["tiers"][number]["body"] };
+export function meets(p: Pick<CareerPlayer, "body">, r: Ratings, n: Need): boolean {
+  const b = n.body ?? {};
+  return (
+    Object.entries(n.need).every(([k, v]) => (r[k] ?? 0) >= v) &&
+    p.body.ht >= (b.minHt ?? 0) && p.body.ht <= (b.maxHt ?? 999) && p.body.wt >= (b.minWt ?? 0) && p.body.wt <= (b.maxWt ?? 999) && p.body.arm >= (b.minArm ?? 0)
+  );
+}
+export const canHave = (d: BadgeDef, p: Pick<CareerPlayer, "pos">) => !d.positions || d.positions.includes(p.pos);
+
+/** The rarity his progress and ratings give him. Legend needs the pros and a feat; the core passes `feats` = badge ids with one. */
+export function tierFor(d: BadgeDef, p: CareerPlayer, xp: number, stage: Stage, feats: ReadonlySet<string>): Tier {
+  let t = 0;
+  for (let i = 0; i < d.tiers.length; i++) {
+    const x = d.tiers[i]!;
+    if (xp < x.xp || !meets(p, p.now, x)) break;
+    if (i === 4 && (stage !== "pro" || !feats.has(d.id))) break;
+    t = i + 1;
+  }
+  return t as Tier;
+}
+export interface BadgeUp {
+  id: string;
+  from: Tier;
+  to: Tier;
+}
+/** Adds a game's badge progress. A badge never drops here, except a body badge whose body is gone (one step at a time). */
+export function badgesAfter(p: CareerPlayer, xp: Record<string, number>, kit: Pick<EngineKit, "badges">, stage: Stage, feats: ReadonlySet<string> = new Set()): { player: CareerPlayer; ups: BadgeUp[] } {
+  const badges = { ...p.badges };
+  const ups: BadgeUp[] = [];
+  for (const d of kit.badges) {
+    const had = badges[d.id] ?? { xp: 0, tier: 0 as Tier };
+    const add = xp[d.id] ?? 0;
+    if (!add && !had.xp) continue;
+    if (!canHave(d, p)) continue;
+    const total = Math.min(had.xp + add, d.tiers[4]!.xp);
+    const can = tierFor(d, p, total, stage, feats);
+    const body = Object.keys(d.tiers[Math.max(0, had.tier - 1)]!.need).some((k) => (p.now[k] ?? 0) < d.tiers[Math.max(0, had.tier - 1)]!.need[k]! - 3);
+    const tier = (can > had.tier ? can : had.tier > 1 && body ? had.tier - 1 : had.tier) as Tier;
+    badges[d.id] = { xp: total, tier };
+    if (tier !== had.tier) ups.push({ id: d.id, from: had.tier, to: tier });
+  }
+  return { player: { ...p, badges }, ups };
+}
+
+/** Badge points he can wear: small in high school, large for a veteran. */
+export function budget(stage: Stage, proYears: number, ovr: number): number {
+  const base = stage === "hs" ? 6 : stage === "college" || stage === "predraft" ? 10 : 14 + Math.min(8, proYears);
+  return base + Math.max(0, Math.floor((ovr - 78) / 4));
+}
+export function loadCost(ids: string[], p: CareerPlayer, defs: BadgeDef[]): number {
+  return ids.reduce((n, id) => {
+    const t = p.badges[id]?.tier ?? 0;
+    const d = defs.find((x) => x.id === id);
+    return n + (d && t ? d.cost[t - 1]! : 0);
+  }, 0);
+}
+/** Puts a badge on or takes it off. Unchanged if it doesn't fit. */
+export function toggleBadge(p: CareerPlayer, id: string, defs: BadgeDef[], max: number): CareerPlayer {
+  const cur = p.loadouts[p.loadout] ?? [];
+  const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+  if (next.length > cur.length && (!p.badges[id]?.tier || loadCost(next, p, defs) > max)) return p;
+  return { ...p, loadouts: p.loadouts.map((l, i) => (i === p.loadout ? next : l)) };
+}
+
+export const animOpen = (a: AnimSet, p: CareerPlayer) => a.free || meets(p, p.now, a);
+
+// ---------------------------------------------------------------- what people call him, and what it all adds up to
+
+const last = (f: FiledFact[], k: string) => f.filter((x) => x.k === k).at(-1);
+const count = (f: FiledFact[], k: string, since = -Infinity) => f.filter((x) => x.k === k && x.s >= since).length;
+
+/** Labels the media uses, worked out from what happened. Strongest first. */
+export function labelsOf(f: FiledFact[], now: { stage: Stage; season: number; ovr: number }): string[] {
+  const out: string[] = [];
+  const pick = last(f, "draft.pick");
+  const undrafted = last(f, "draft.undrafted");
+  const years = pick || undrafted ? now.season - (pick ?? undrafted)!.s : 0;
+  const honors = count(f, "allpro") * 2 + count(f, "allstar") + count(f, "mvp") * 3;
+  if (now.stage === "pro") {
+    if (typeof pick?.v === "number") {
+      if (years >= 1 && ((pick.v > 60 && now.ovr >= 80) || (pick.v > 20 && honors >= 1))) out.push("steal");
+      if (years >= 2 && pick.v <= 10 && now.ovr < 76 && !honors) out.push("bust");
+    }
+    if (undrafted && now.ovr >= 78) out.push("steal");
+  }
+  if (f.filter((x) => x.k === "game.big" && x.v === "clutch").length >= 3) out.push("clutch");
+  if (f.filter((x) => x.k === "injury" && x.s >= now.season - 2).length >= 3) out.push("injury-prone");
+  if (count(f, "transfer") >= 2 || count(f, "trade") >= 3) out.push("journeyman");
+  if (count(f, "title") && honors === 0 && now.stage === "pro") out.push("winner");
+  if (count(f, "captain")) out.push("captain");
+  if (honors >= 4) out.push("star");
+  return out;
+}
+
+export interface Legacy {
+  score: number;
+  /** Where the points came from, biggest first. */
+  parts: { t: string; v: number }[];
+}
+/** College counts for a little; the pros are what a legacy is. A first-ballot career is about 100. */
+export function legacyOf(f: FiledFact[], lines: SeasonLine[]): Legacy {
+  const pro = lines.filter((l) => l.stage === "pro");
+  const n = (k: string, v?: string) => f.filter((x) => x.k === k && (v === undefined || x.v === v)).length;
+  const parts = [
+    { t: "Most valuable player awards", v: n("mvp") * 18 },
+    { t: "All-pro seasons", v: n("allpro") * 7 },
+    { t: "All-star seasons", v: n("allstar") * 3 },
+    { t: "Championships", v: Math.min(30, n("title", "pro") * 10) },
+    { t: "Records", v: n("record") * 4 },
+    { t: "Milestones", v: n("milestone") * 1.5 },
+    { t: "Seasons at a high level", v: pro.reduce((s, l) => s + Math.max(0, l.ovr - 79) * 0.35, 0) },
+    { t: "Years in the league", v: Math.min(12, pro.length) },
+    { t: "College", v: Math.min(8, n("allamerican") * 2 + n("title", "national") * 3 + n("award") * 0.5) },
+  ].filter((x) => x.v > 0);
+  return { score: Math.round(parts.reduce((s, x) => s + x.v, 0)), parts: parts.sort((a, b) => b.v - a.v).map((x) => ({ ...x, v: Math.round(x.v) })) };
+}
+/** The vote: 80 percent gets in. A borderline career waits. `u` is a seeded 0…1 for the room's mood; `year` counts ballots from 1. */
+export function hofVote(score: number, year: number, u: number): { pct: number; inn: boolean } {
+  const x = (score - 62 + (year - 1) * 2.2) / 11 + (u - 0.5) * 0.5;
+  const pct = Math.round(clamp(100 / (1 + Math.exp(-x - 0.9)), 1, score >= 105 ? 100 : 99));
+  return { pct, inn: pct >= 80 };
+}
+
+export const levelOf = (stage: Stage): Level => (stage === "hs" ? "hs" : stage === "pro" || stage === "retired" ? "pro" : "college");

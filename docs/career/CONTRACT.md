@@ -96,7 +96,25 @@ sentence to show.
 `draft.pick` (v: overall) · `draft.round` (v) · `draft.undrafted` · `draft.slide` / `draft.rise` (v: picks) ·
 `team` (v: ab) · `contract` (v: years) · `roster.made` · `cut` · `practice.squad` / `gleague` · `trade` (v: ab) ·
 `trade.ask` · `freeagent` · `allstar` · `allpro` · `mvp` · `sponsor` (v: brand) · `followers` (v) ·
-`retire` · `hof` (v: in/out)
+`retire` · `hof` (v: in/out) · `feat` (v: badge id; something special tied to that badge, which is what its Legend rarity asks for)
+
+`game.big` values the shared code reads: `clutch` (won or saved it late). Use your own for the rest.
+
+## Added since the first version (Dec 23, all optional unless it says so)
+
+- `ORIGINS` in `contract.ts`: the four backgrounds. **Use these ids** (`bluechip`, `smalltown`, `latebloomer`,
+  `coachkid`) in `WorldKit.origins`: the opening scenes are written for them.
+- `WorldKit.coaching(w)`: how good his staff is with each growth group. The core multiplies growth by it.
+- `WorldKit.nudge(w, who, by)`: the story changed how a coach feels; move that coach's trust by about a third of it.
+- `WorldKit.scenes`: your scenes. `story/story.test.ts` checks every one of them.
+- The core adds the game facts (`game.win`, `game.loss`, `game.big`) if your `played` leaves them out.
+- Sim growth is cut to 70 percent by the core. Hand back full-worth events from `sim`.
+- Character badges (`character.ts`: leader, film, ice, showman, iron, mentor) and their effects belong to the core.
+  Don't define them in an engine's list.
+- `growFrom` in `math.ts` is where a `GrowthEvent` turns into points: one point costs 3.2 worth of growth at 60 or
+  below and rises to about 8 in the 90s, more in the last few points before a ceiling. Tune your events against it.
+- A stand-in for both sports lives in `src/lib/career/mock/` (`VITE_CAREER_MOCK=1` in local development fills
+  whichever half a sport doesn't have yet), so you can see your half on the real screens.
 
 ## Ground rules for content
 

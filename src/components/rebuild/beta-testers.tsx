@@ -50,7 +50,7 @@ export function BetaTesters({ onClose }: { onClose: () => void }) {
           Done
         </button>
       </div>
-      <p className="text-xs text-muted-foreground">People you let in see Rebuild in their menu and can play everything in it, online included. They get a pop-up when you add them. They don't get any admin powers.</p>
+      <p className="text-xs text-muted-foreground">People you let in see Gameday in their menu and can play everything in it, online included. They get a pop-up when you add them. They don't get any admin powers.</p>
       {list.data && !list.data.ready && <div className="mt-2 border border-primary/50 bg-primary/10 p-3 text-xs">One step left: Publish in Lovable so the beta role is added to the database (migration 0284). Then this works.</div>}
       {err && <div className="mt-2 border border-destructive/50 p-3 text-xs">{err}</div>}
       {/* 16px text: anything smaller makes iPhones zoom in on focus. */}
