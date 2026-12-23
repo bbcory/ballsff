@@ -10,7 +10,7 @@ Owner: the Football engine chat (Prompt 1). Branch `claude/career-nfl-engine`, m
 | 2 | Playing as one player: QB, RB, WR, CB | **First version done** (Dec 23, 2026). Audibles at the line for a trusted quarterback are not in yet. |
 | 3 | Full game and Moments, handing back a `GameResult` | **Done** (Dec 23, 2026). |
 | 4 | Badges (about 40, five rarities) working in the engine | **Done** (Dec 23, 2026): 35 skill badges and 13 signature abilities. |
-| 5 | Animation unlocks and sets | Not started (`engine.anims` is `[]`) |
+| 5 | Animation unlocks and sets | **Done** (Dec 23, 2026): 33 sets in 10 slots, each looked at as a strip of frames. No hurdle (the engine has none). |
 | 6 | Playing as one player: TE, EDGE, LB, S | Not started |
 | 7 | Growth and wear numbers, checked by simulated careers | First numbers in `growth.ts`; the check script is not written |
 
@@ -160,6 +160,35 @@ always agree. His stat line is read from the league's book and renamed to the co
 
 Engine add-ons for this (inert without `perks` / `abilities`): `PlayOptions.perks`, `PlayOptions.abilities`,
 `pk`, `fire` in `rebuild/play/sim.ts`; `PERK_TAGS` in `rebuild/gameday/draw.ts`.
+
+## Part 5: animation sets (`anims.ts`)
+
+`engine.anims` = 33 sets in 10 slots. A set changes how a move looks, never what it does.
+
+| Slot | Sets (rating that opens it) |
+| --- | --- |
+| `juke` | Side step · Jab step (elu 72) · Dead leg (elu 82, agi 76) · Hesitation (elu 90, agi 84) |
+| `spin` | Spin · Tight spin (agi 80) · Jump spin (agi 90, elu 84, 225 lb or less) |
+| `power` | Lower the shoulder · Stiff arm (str 78) |
+| `dive` | Dive · Over the top (agi 80, spd 78) |
+| `catch` | Two hands · One hand (cth 86) · High point (cit 84, 6'1" and up) · Toe drag (agi 82, cth 80) |
+| `throw` | Over the top · Quick release (ths 80) · Sidearm (tor 84) · Full windup (thp 90) |
+| `rush` | Rip · Swim (prf 78) · Bull rush (prp 80, str 78) · Spin move (prf 88, agi 80) |
+| `tackle` | Diving tackle · Wrap up (tak 76) · Big hit (tak 84, str 78) |
+| `cover` | One hand · Two hands (bsk 80) |
+| `td` (free) | Spike · Flex · Dance · Point to the sky · Salute |
+
+- Ids are `<slot>-<version>` (`juke-dead`); the plain one in each slot is `<slot>-plain` and needs nothing.
+  `player.anims[slot] = id`. `animsOf(player)` gives the engine what he has picked and still has the ratings for.
+- Each set also carries `positions` (who it is for). The contract's `AnimSet` has no such field: the Player screen
+  should hide sets whose `positions` leave his out (asked in REQUESTS.md).
+- The engine: `Stage.anims` (player id → slot → version) set through PlayField's `career.anims`; `Rig.start(kind,
+  seconds, dir, version)`; `Rig.catchStyle`. Pass-rush moves are new for everyone: a rusher who beats his blocker
+  now shows a rip (or his own move) at that moment.
+- How the sets were looked at: `scripts/clips.md`.
+- Not built: hurdles, press-at-the-line and break-on-the-ball sets (the plan lists them). The engine has no hurdle,
+  and the press is decided in one instant with nothing to draw yet.
+- `table.unlocks(k)` now also lists the sets a rating opens.
 
 ## Decisions worth knowing
 

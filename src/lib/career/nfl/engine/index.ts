@@ -4,6 +4,7 @@
  * What is done and what is not: HANDOFF.md in this folder.
  */
 import type { EngineKit } from "../../contract";
+import { ANIMS } from "./anims";
 import { BADGES, badgesOf, simBadgeXp } from "./badges";
 import { growth } from "./growth";
 import { tables } from "./tables";
@@ -12,8 +13,7 @@ export const engine: (EngineKit & { /** Badge progress from a stat line, for gam
   sport: "nfl",
   tables: tables(),
   badges: BADGES,
-  // Part 5 (HANDOFF.md): the animation sets land here.
-  anims: [],
+  anims: ANIMS,
   growth,
   badgesOf,
   simBadgeXp,

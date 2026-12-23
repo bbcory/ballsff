@@ -20,6 +20,7 @@ import type { PlayResult } from "@/lib/rebuild/play/sim";
 import { encodePlayed, Game, type PlayLog, type Question } from "@/lib/rebuild/sim";
 import type { Player, StatLine } from "@/lib/rebuild/types";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
+import { animsOf } from "./anims";
 import { badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, toPlayer } from "./me";
@@ -253,6 +254,11 @@ export class CareerSession {
     let r = this.rng.next() * w.reduce((t, x) => t + x[1], 0);
     for (const [l, n] of w) if ((r -= n) <= 0) return l;
     return DEF_LOOKS[1] as DefLook;
+  }
+
+  /** The version of each move he uses (animation sets), for the screen to hand to the field. */
+  get anims(): Record<string, Record<string, string>> {
+    return { [this.me.id]: animsOf(this.ask.player) };
   }
 
   /** The down he plays next, or null when the game is over. */

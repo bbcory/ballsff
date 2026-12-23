@@ -15,6 +15,7 @@
 import { ATTR_LABEL, OVR_WEIGHTS, ovrFrom } from "@/lib/rebuild/positions";
 import type { AttrKey, Attrs } from "@/lib/rebuild/types";
 import type { Body, Build, BuilderTable, FootballPos, Ratings } from "../../contract";
+import { animUnlocks } from "./anims";
 import { badgeUnlocks } from "./badges";
 import { LIKE } from "./like-data";
 
@@ -450,7 +451,7 @@ function makeTable(s: Spec): BuilderTable {
     pool: POOL,
     overall,
     archetype,
-    unlocks: (k) => [...badgeUnlocks(s.pos, k), ...(UNLOCKS[s.pos]?.[k] ?? [])].sort((a, b) => a.at - b.at),
+    unlocks: (k) => [...badgeUnlocks(s.pos, k), ...animUnlocks(s.pos, k), ...(UNLOCKS[s.pos]?.[k] ?? [])].sort((a, b) => a.at - b.at),
     like,
     starters: [],
     start,
