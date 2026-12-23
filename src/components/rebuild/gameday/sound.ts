@@ -131,6 +131,24 @@ export const hoopSfx = {
   horn: () => (tone("sawtooth", 233, 233, 0.95, 0.11), tone("sawtooth", 311, 311, 0.95, 0.07), tone("square", 466, 466, 0.95, 0.03)),
   /** The building rising as a shot goes up or a break gets out. */
   swell: () => hiss("bandpass", 500, 1100, 1.1, 0.12, 0.5, 0.5),
+  /** "DE-FENSE": two stomps and the building answering, three times round. */
+  chant: () => {
+    for (let k = 0; k < 3; k++) {
+      const t = k * 1.15;
+      tone("sine", 92, 60, 0.16, 0.3, t);
+      tone("sine", 92, 60, 0.16, 0.3, t + 0.3);
+      hiss("bandpass", 900, 700, 0.34, 0.13, 0.03, 0.9, t + 0.58);
+    }
+  },
+  /** The organ's six notes going up, before the home team comes down the floor. */
+  organ: () => {
+    [392, 523, 659, 784, 659, 784].forEach((f, i) => {
+      const t = [0, 0.16, 0.32, 0.48, 0.72, 0.84][i]!;
+      const d = i === 5 ? 0.5 : i === 3 ? 0.22 : 0.14;
+      tone("square", f, f, d, 0.035, t);
+      tone("triangle", f / 2, f / 2, d, 0.05, t);
+    });
+  },
   /** A near miss at home. */
   ooh: () => hiss("bandpass", 420, 300, 0.9, 0.2, 0.08, 1.6),
 };

@@ -1535,19 +1535,23 @@ export class HoopSim {
       for (let j = i + 1; j < es.length; j++) {
         const a = es[i]!;
         const b = es[j]!;
-        if (a.z > 1.2 || b.z > 1.2) continue;
+        // In the air bodies still can't share a spot (three men inside each other at the rim), but they give a
+        // little more and nobody loses his speed for it.
+        const air = a.z > 1.2 || b.z > 1.2;
+        if (air && Math.abs(a.z - b.z) > 3.2) continue;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const d = Math.hypot(dx, dy);
         const mates = a.side === b.side;
-        const room = mates ? BODY * 0.7 : BODY;
+        const room = (mates ? BODY * 0.7 : BODY) * (air ? 0.55 : 1);
         // Brushing a teammate costs a little speed; running into the other team stops you.
-        const lose = mates ? 0.3 : 0.85;
+        const lose = air ? 0 : mates ? 0.3 : 0.85;
         if (d >= room || d < 0.001) continue;
         // Who gives way: the one moving gives more; a shooter going up to the rim gives nothing.
         const sa = Math.hypot(a.vx, a.vy) + (a.stun > 0 ? -3 : 0) + (a.act === "shoot" ? -6 : 0);
         const sb = Math.hypot(b.vx, b.vy) + (b.stun > 0 ? -3 : 0) + (b.act === "shoot" ? -6 : 0);
-        const wa = clamp(0.5 + (sa - sb) * 0.07, 0.12, 0.88);
+        // In the air the man shooting is never the one moved.
+        const wa = air && a.act === "shoot" ? 0 : air && b.act === "shoot" ? 1 : clamp(0.5 + (sa - sb) * 0.07, 0.12, 0.88);
         const push = room - d;
         const ux = dx / d;
         const uy = dy / d;

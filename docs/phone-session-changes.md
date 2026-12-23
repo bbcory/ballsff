@@ -3311,3 +3311,10 @@ Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladde
 - **Sound** (`hoopSfx` in rebuild/gameday/sound.ts): dribble on the rig's real bounce (`Rig.bounces` → `court.takeBounces()`), swish, net, rim, squeak, slam, horn, swell, ooh.
 - **House lights**: crowd material and per-row dim are darker so the floor stands out.
 - Still open: deeper animation work (lay-up/dunk variety, contact, celebrations), crowd figures, arena dressing. Not felt on a real phone.
+
+## Basketball round 3 (Dec 23, 2026, Cory: "do all that stuff" = animations, player look, arena)
+- Bodies no longer share a spot in the air (`bodies()` keeps a smaller room for airborne players; the shooter is never the one moved).
+- Hands about 20% smaller, eyes smaller (player3d.ts).
+- Arena (arena3d.ts): the board over center court shows the live score, quarter and clock (`Arena.setScore`, called from court3d every frame, repaints only on change) with a ribbon ring under it; eight banners in the rafters at each end; the haze over the floor brightens and takes the home color as the crowd gets loud.
+- Sound: `hoopSfx.organ` (home team bringing it up, about one trip in five) and `hoopSfx.chant` (DE-FENSE, visitors' trips).
+- Looked at frame by frame and left alone: the jump shot (dip, set point, release, follow-through reads right). Not reworked: lay-up/dunk variety, defensive slides, celebrations, crowd figures.

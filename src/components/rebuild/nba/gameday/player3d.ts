@@ -292,19 +292,19 @@ function paintAtlas(cv: HTMLCanvasElement, team: TeamLook, st: Style, look: Look
       const ex = cx + sd * w * 0.06;
       c.fillStyle = "rgba(0,0,0,0.2)";
       c.beginPath();
-      c.ellipse(ex, ey + 1, 14, 8, 0, 0, TAU);
+      c.ellipse(ex, ey + 1, 12, 6.5, 0, 0, TAU);
       c.fill();
       c.fillStyle = "#f6f1e9";
       c.beginPath();
-      c.ellipse(ex, ey, 10.5, 6, 0, 0, TAU);
+      c.ellipse(ex, ey, 8.8, 4.6, 0, 0, TAU);
       c.fill();
       c.fillStyle = "#2a1a10";
       c.beginPath();
-      c.arc(ex, ey + 0.3, 5.4, 0, TAU);
+      c.arc(ex, ey + 0.3, 4.4, 0, TAU);
       c.fill();
       c.fillStyle = "#0a0706";
       c.beginPath();
-      c.arc(ex, ey + 0.3, 2.7, 0, TAU);
+      c.arc(ex, ey + 0.3, 2.2, 0, TAU);
       c.fill();
       c.fillStyle = "rgba(255,255,255,0.9)";
       c.beginPath();
@@ -760,13 +760,14 @@ export class Rig {
       const hx = sd * 0.133 * u * bulk;
       const hy = (sy - 0.322) * u;
       const palm = flat(SW.palm);
-      g.ball([hx, hy - 0.022 * u, 0.003 * u], 0.0125 * u, 0.026 * u, 0.026 * u, [hand, hand, 0], skin, 5, 8);
+      // Big enough to read from across the floor, no bigger (they were paddles).
+      g.ball([hx, hy - 0.018 * u, 0.003 * u], 0.0105 * u, 0.021 * u, 0.0205 * u, [hand, hand, 0], skin, 5, 8);
       for (let f = 0; f < 4; f++) {
-        const fz = (-0.019 + f * 0.0127) * u;
-        const len = [0.021, 0.025, 0.026, 0.022][f]! * u;
-        g.ball([hx - sd * 0.003 * u, hy - 0.046 * u - len * 0.55, fz + 0.003 * u], 0.0068 * u, len, 0.0064 * u, [hand, hand, 0], f % 2 ? skin : palm, 4, 5);
+        const fz = (-0.015 + f * 0.01) * u;
+        const len = [0.017, 0.02, 0.021, 0.018][f]! * u;
+        g.ball([hx - sd * 0.003 * u, hy - 0.037 * u - len * 0.55, fz + 0.003 * u], 0.0056 * u, len, 0.0052 * u, [hand, hand, 0], f % 2 ? skin : palm, 4, 5);
       }
-      g.ball([hx - sd * 0.004 * u, hy - 0.022 * u, 0.034 * u], 0.0075 * u, 0.02 * u, 0.0085 * u, [hand, hand, 0], skin, 4, 5);
+      g.ball([hx - sd * 0.004 * u, hy - 0.018 * u, 0.027 * u], 0.0062 * u, 0.016 * u, 0.007 * u, [hand, hand, 0], skin, 4, 5);
     }
     // Head: a face painted on a shaped ball, plus ears.
     // A real head is about a seventh and a half of a man. It was a fifth, which is what made them look like toys.

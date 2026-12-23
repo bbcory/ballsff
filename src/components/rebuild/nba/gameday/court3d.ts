@@ -476,7 +476,7 @@ export class Court3D {
 
     if (away) {
       const { main, trim, mainCss, trimCss } = paints(kit);
-      this.arena = new Arena({ main, trim, mainCss, trimCss, name: kit.name, city: kit.city, ab: kit.ab, away: paints(away).main, awayName: away.name });
+      this.arena = new Arena({ main, trim, mainCss, trimCss, name: kit.name, city: kit.city, ab: kit.ab, away: paints(away).main, awayName: away.name, awayAb: away.ab, awayCss: paints(away).mainCss });
       this.scene.add(this.arena.group);
       this.disposables.push(this.arena);
     }
@@ -1306,6 +1306,10 @@ export class Court3D {
 
     if (this.arena) {
       this.arena.tick(dt, this.clock);
+      if (sim.game) {
+        const left = Math.max(0, Math.ceil(sim.gclock / 60));
+        this.arena.setScore(sim.score[0], sim.score[1], sim.q, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`);
+      }
       const txt = sim.game ? `${Math.max(0, Math.ceil(sim.clock / 60))}` : `${Math.max(0, Math.ceil(sim.clock / 60))}`;
       if (this.clockTex && txt !== this.clockText) {
         this.clockText = txt;

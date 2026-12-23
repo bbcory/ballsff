@@ -152,6 +152,12 @@ function hear(s: HoopSim, ev: Ev, home: number) {
     hoopSfx.squeak();
     if (ours(ev.by)) sfx.cheer(false);
   } else if (ev.k === "flip" && ev.live) hoopSfx.squeak();
+  else if (ev.k === "trip" && s.game) {
+    // The building has its say now and then: the organ when the home team brings it up, DE-FENSE when they don't.
+    const pick = (s.trips * 7 + s.q) % 5;
+    if (s.offTeam === home && pick === 0) hoopSfx.organ();
+    else if (s.offTeam !== home && pick === 2) hoopSfx.chant();
+  }
   else if (ev.k === "foul" || ev.k === "clock") sfx.whistle();
   else if (ev.k === "period" || ev.k === "final") hoopSfx.horn();
 }
