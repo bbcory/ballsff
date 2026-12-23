@@ -40,6 +40,8 @@ export interface CareerExt {
   sig?: string;
   /** Chosen animation set by slot. Looks only, except where a set's notes say so (release speed). */
   an?: Record<string, string>;
+  /** What he wears this game (the Basketball world's gear slots → ids). Drawn by the world's `dress()`. */
+  gear?: Record<string, string>;
 }
 
 const cache = new WeakMap<PPlayer, Fine>();

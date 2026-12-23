@@ -15,7 +15,7 @@ export function mePlayer(posIdx = 0, starter = 0, age = 24, patch: Ratings = {})
   const b = t.starters[starter]!.build;
   return {
     id: "me-test", first: "Test", last: "Player", num: "7", town: "Here", origin: "smalltown", sport: "nba", pos, age, body: b.body, ceil: { ...b.ceil, [FEEL]: 99 }, now: { ...t.start(b, age), ...patch }, part: {}, points: 0, breaks: 0,
-    look: LOOK, gear: { home: { headband: "wide", armSleeve: "left", shoeColor: "#35d0c0", made: "up" } }, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 0,
+    look: LOOK, gear: { home: { band: "wide", armL: "sleeve", shoeC: "#35d0c0", made: "up" } }, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 0,
   };
 }
 
@@ -33,7 +33,8 @@ describe("career basketball player in the game engine", () => {
     expect(g.look?.build?.waist).toBeLessThan(1.4);
     expect(g.look?.tattoos).toBe("left");
     expect(g.look?.band?.kind).toBe("wide");
-    expect(g.look?.sleeve).toBe("left");
+    expect(g.look?.sleeve).toBe("none");
+    expect(g.cx?.gear?.["armL"]).toBe("sleeve");
     expect(g.look?.shoe).toBe("#35d0c0");
     expect(g.td.us).toBeGreaterThan(20);
   });
