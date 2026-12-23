@@ -116,3 +116,27 @@ describe("a career", () => {
     expect(hofVote(66, 8, 0.5).pct).toBeGreaterThan(hofVote(66, 1, 0.5).pct);
   });
 });
+
+describe("the real builders", () => {
+  it("the shared math agrees with each sport's own", async () => {
+    const nba = await import("./nba/engine/tables");
+    const { engine: hoops } = await import("./nba/engine");
+    const { engine: ball } = await import("./nfl/engine");
+    for (const e of [hoops, ball])
+      for (const t of Object.values(e!.tables)) {
+        for (const s of t!.starters) {
+          const b = settle(t!, s.build);
+          expect(left(t!, b)).toBeGreaterThanOrEqual(-0.01);
+          if (e!.sport === "nba") expect(Math.abs(spent(t!, b) - nba.spentOf(b))).toBeLessThan(0.5);
+          expect(b.ceil).toEqual(e!.sport === "nba" ? nba.tidy(s.build).ceil : b.ceil);
+        }
+        // Drag everything about; it always stays legal.
+        let b = blankBuild(t!);
+        for (const [i, k] of [...attrsOf(t!), ...attrsOf(t!)].entries()) {
+          b = setCeil(t!, b, k, i % 3 ? 95 : 40);
+          expect(left(t!, b)).toBeGreaterThanOrEqual(-0.01);
+          expect(settle(t!, b).ceil).toEqual(b.ceil);
+        }
+      }
+  });
+});

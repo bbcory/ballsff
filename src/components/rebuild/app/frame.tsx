@@ -78,7 +78,7 @@ export function SportRail({ sport, keys = SPORT_KEYS, teams, onPick, small = fal
 }
 
 /** A page over the page: slides in from the right, with its own way back. */
-export function Page({ title, onBack, children, foot, style, right }: { title: string; onBack: () => void; /** Beside the title, in place of nothing. */ right?: ReactNode; children: ReactNode; /** Stays at the bottom. */ foot?: ReactNode; style?: CSSProperties | undefined }) {
+export function Page({ title, onBack, children, foot, style, right, fill = false }: { /** The body is a column that fills the screen instead of a page that scrolls. */ fill?: boolean; title: string; onBack: () => void; /** Beside the title, in place of nothing. */ right?: ReactNode; children: ReactNode; /** Stays at the bottom. */ foot?: ReactNode; style?: CSSProperties | undefined }) {
   const box = useRef<HTMLDivElement>(null);
   // A link can open straight onto a page, and the server has nowhere to put it.
   const [up, setUp] = useState(false);
@@ -101,7 +101,7 @@ export function Page({ title, onBack, children, foot, style, right }: { title: s
         <h1>{title}</h1>
         {right ?? <span className="w-[2.6rem]" />}
       </header>
-      <div className="rx-page-body">
+      <div className="rx-page-body" data-fill={fill ? "1" : undefined}>
         <div className="mx-auto w-full max-w-xl">{children}</div>
       </div>
       {foot && <div className="rx-dock">{foot}</div>}

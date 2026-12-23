@@ -88,7 +88,7 @@ export function mockWorld(sport: CareerSport): WorldKit<MockWorld> {
     return { name, ab, c, c2 };
   };
   const todosOf = (w: MockWorld): Todo[] => {
-    if (w.stage === "hs" && w.week >= WEEKS.hs) return [{ id: "commit", kind: "decision", title: "Signing day", note: "Three schools are waiting.", options: [{ id: "Tennessee", label: "Tennessee", note: "Need a starter now" }, { id: "Ohio State", label: "Ohio State", note: "Deep at your spot" }, { id: "Vanderbilt", label: "Vanderbilt", note: "You'd play right away" }] }];
+    if (w.stage === "hs" && w.week >= WEEKS.hs) return [{ id: "commit", kind: "decision", title: "Signing day", note: "Three schools are waiting.", options: [{ id: "Tennessee", label: "Tennessee", c: "#ff8200", note: "Need a starter now" }, { id: "Ohio State", label: "Ohio State", c: "#bb0000", note: "Deep at your spot" }, { id: "Vanderbilt", label: "Vanderbilt", c: "#866d4b", note: "You'd play right away" }] }];
     if (w.stage === "college" && w.week >= WEEKS.college) return [{ id: "stay", kind: "decision", title: "Stay or go", options: [{ id: "stay", label: "Come back another year" }, { id: "declare", label: "Enter the draft" }] }];
     if (w.stage === "predraft") return [{ id: "draft", kind: "draft", title: "Draft night" }];
     if (w.stage === "pro" && w.week >= WEEKS.pro) return [{ id: "next", kind: "advance", title: "Next season" }];
