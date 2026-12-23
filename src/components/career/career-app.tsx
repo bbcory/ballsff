@@ -1,0 +1,341 @@
+/** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
+import { useEffect, useState, type ComponentType } from "react";
+import { Link } from "@tanstack/react-router";
+import { CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
+import type { CareerSport, GameAsk, GameResult, Todo } from "@/lib/career/contract";
+import { act, askFor, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
+import { followers } from "@/lib/career/stats";
+import { Dock, Page } from "@/components/rebuild/app/frame";
+import { Sheet } from "@/components/rebuild/app/sheet";
+import { Pills } from "@/components/rebuild/app/stage";
+import { RebuildBar } from "@/components/rebuild/app/bar";
+import { haptic } from "@/lib/haptics";
+import { AfterGame } from "./after";
+import { teamVars } from "./bits";
+import { DraftNight } from "./draft-night";
+import { Figure } from "./figure";
+import { LegacyTab } from "./legacy-tab";
+import { PhoneTab } from "./phone-tab";
+import { PlayerTab } from "./player-tab";
+import { SeasonTab } from "./season-tab";
+import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "./slots";
+import { Face, StoryView } from "./story-view";
+import { useCareer } from "./use-career";
+
+export type CareerView = "home" | "player" | "phone" | "season" | "legacy";
+const TABS = [
+  ["home", "Home", House],
+  ["player", "Player", UserRound],
+  ["phone", "Phone", MessageCircle],
+  ["season", "Season", CalendarDays],
+  ["legacy", "Legacy", Trophy],
+] as const;
+export const isView = (v: unknown): v is CareerView => TABS.some(([k]) => k === v);
+
+export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSport; slot: number; view: CareerView; go: (v: CareerView) => void; onExit: () => void }) {
+  const { state, open } = useCareer(sport, slot);
+  const [todo, setTodo] = useState<Todo | null>(null);
+  const [after, setAfter] = useState<{ ask: GameAsk; result: GameResult; out: Out } | null>(null);
+  const [game, setGame] = useState<{ ask: GameAsk; todo: string; Screen: ComponentType<GameScreenProps> } | null>(null);
+  const [drill, setDrill] = useState<{ todo: Todo; Screen: ComponentType<DrillScreenProps> } | null>(null);
+  const [draft, setDraft] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [notes, setNotes] = useState<string[]>([]);
+  const [menu, setMenu] = useState(false);
+  const [can, setCan] = useState({ game: false, drill: false });
+  useEffect(() => {
+    void Promise.all([loadGameScreen(sport), loadDrillScreen(sport)]).then(([g, d]) => setCan({ game: !!g, drill: !!d }), () => undefined);
+  }, [sport]);
+  useEffect(() => window.scrollTo({ top: 0 }), [view]);
+
+  if (!open)
+    return (
+      <div className="rebuild gmd rx-hub">
+        <RebuildBar title="Career" onBack={onExit} />
+        <main className="rx-main justify-center text-center">
+          {state === "loading" ? <div className="cr-wait" aria-label="Loading" /> : <p className="text-[15px] text-muted-foreground">{state === "missing" ? "There's no career in this spot." : "This sport isn't ready yet."}</p>}
+        </main>
+      </div>
+    );
+  const { kit, save, set } = open;
+  const p = save.player;
+  const now = kit.world.now(save.world, p);
+  const team = now.team;
+  const colors = { c: team?.c ?? "#2a2724", c2: team?.c2 ?? "#d9b45b", word: team?.ab ?? p.last };
+  const scene = save.story.queue[0];
+  const next = now.todos[0];
+
+  const settle = (out: Out) => {
+    set(out.save);
+    setTodo(null);
+    if (out.notes.length) setNotes(out.notes);
+  };
+  const doTodo = (t: Todo, input?: { option?: string; score?: number }) => settle(act(kit, save, t.id, input));
+  const start = (t: Todo) => {
+    haptic("light");
+    if (t.kind === "advance") return doTodo(t);
+    if (t.kind === "draft") {
+      settle(act(kit, save, t.id));
+      return setDraft(true);
+    }
+    setTodo(t);
+  };
+  const play = async (t: Todo, mode: "full" | "moments" | "sim") => {
+    haptic("medium");
+    if (mode === "sim") {
+      const out = simGame(kit, save, t.id);
+      set(out.save);
+      setTodo(null);
+      return setAfter({ ask: out.ask, result: out.result, out });
+    }
+    const Screen = await loadGameScreen(sport);
+    if (!Screen) return;
+    setTodo(null);
+    setGame({ ask: askFor(kit, save, t.id, mode), todo: t.id, Screen });
+  };
+  const readAll = () => {
+    let s = save;
+    // Skipping answers nothing: whoever asked just doesn't hear back.
+    while (s.story.queue[0]) s = reply(kit, s, s.story.queue[0].id);
+    set(s);
+    setReading(false);
+  };
+  const night = draft ? kit.world.draftNight(save.world) : null;
+
+  return (
+    <div className="rebuild gmd rx-hub cr" data-view={view} style={teamVars(team)}>
+      <header className="rx-head" data-down={view === "home" ? undefined : "1"}>
+        <div>
+          <Link to="/rebuild" search={{ at: "career" }} aria-label="All careers" className="rx-round">
+            <House className="h-[1.15rem] w-[1.15rem]" aria-hidden />
+          </Link>
+          <span className="min-w-0 flex-1 text-center leading-none">
+            <span className="block truncate font-display text-[1.3rem] leading-none">
+              {p.first} {p.last}
+            </span>
+            <span className="mt-1 block truncate text-[12px] text-muted-foreground">
+              {team?.name ?? (now.stage === "retired" ? "Retired" : "Between teams")}, {now.when}
+            </span>
+          </span>
+          <button type="button" onClick={() => setMenu(true)} aria-label="Career settings" className="rx-round">
+            <Settings2 className="h-[1.15rem] w-[1.15rem]" aria-hidden />
+          </button>
+        </div>
+      </header>
+
+      <main key={view} className="rx-main">
+        {view === "home" && (
+          <>
+            <h1 className="sr-only">Home</h1>
+            <div className="cr-stall">
+              <span className="cr-stall-num" aria-hidden>
+                {p.num}
+              </span>
+              <Figure player={p} colors={colors} className="cr-stall-fig" />
+              <span className="cr-stall-ovr">
+                <b>{ovrOf(kit, p)}</b>
+                overall
+              </span>
+              <span className="cr-stall-fans">
+                <b>{followers(save.story.followers)}</b>
+                followers
+              </span>
+            </div>
+            {scene && (
+              <button type="button" onClick={() => (haptic("light"), setReading(true))} className="cr-ping">
+                <Face name={scene.kind === "feed" ? "?" : scene.name || "?"} size={38} />
+                <span className="min-w-0 flex-1">
+                  <b>{scene.kind === "feed" ? "People are talking about you" : scene.kind === "headline" ? scene.title : scene.kind === "group" ? (scene.title ?? "Team chat") : scene.name}</b>
+                  <span>{scene.kind === "scene" ? "Wants to see you" : scene.kind === "press" || scene.kind === "interview" ? "Has a question" : scene.kind === "call" ? "Calling" : scene.kind === "show" ? "Is talking about you" : scene.beats[0]?.t}</span>
+                </span>
+                {save.story.queue.length > 1 && <i>{save.story.queue.length}</i>}
+              </button>
+            )}
+            {next ? (
+              <section className="cr-next">
+                <h2>{next.title}</h2>
+                {next.note && <p>{next.note}</p>}
+                <button type="button" onClick={() => start(next)} className="rx-cta">
+                  {next.kind === "game" ? "Get ready" : next.kind === "drill" || next.kind === "combine" ? "Start" : next.kind === "advance" ? "Go on" : next.kind === "draft" ? "Watch it" : "Decide"}
+                </button>
+                {now.todos.length > 1 && (
+                  <div className="cr-also">
+                    {now.todos.slice(1, 3).map((t) => (
+                      <button key={t.id} type="button" onClick={() => start(t)}>
+                        <span className="truncate">{t.title}</span>
+                        <ChevronRight className="h-4 w-4 shrink-0 opacity-60" aria-hidden />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            ) : (
+              <section className="cr-next">
+                <h2>That's a career</h2>
+                <button type="button" onClick={() => go("legacy")} className="rx-cta">
+                  See what it adds up to
+                </button>
+              </section>
+            )}
+          </>
+        )}
+        {view === "player" && <PlayerTab kit={kit} save={save} set={set} colors={colors} />}
+        {view === "phone" && <PhoneTab save={save} onRead={() => setReading(true)} />}
+        {view === "season" && <SeasonTab kit={kit} save={save} onDraft={kit.world.draftNight(save.world) ? () => setDraft(true) : undefined} />}
+        {view === "legacy" && <LegacyTab kit={kit} save={save} colors={colors} />}
+      </main>
+      <Dock label="Career" value={view} items={TABS} onPick={go} />
+
+      {todo?.kind === "game" && (
+        <Page title={todo.title} onBack={() => setTodo(null)}>
+          <Pregame ask={askFor(kit, save, todo.id, "sim")} canPlay={can.game} onPlay={(m) => void play(todo, m)} />
+        </Page>
+      )}
+      {todo && (todo.kind === "drill" || todo.kind === "combine") && (
+        <Page
+          title={todo.title}
+          onBack={() => setTodo(null)}
+          foot={
+            <>
+              <button
+                type="button"
+                disabled={!can.drill}
+                onClick={async () => {
+                  const Screen = await loadDrillScreen(sport);
+                  if (Screen) (setDrill({ todo, Screen }), setTodo(null));
+                }}
+                className="rx-cta disabled:opacity-40"
+              >
+                {can.drill ? "Start" : "Not ready to play yet"}
+              </button>
+              <button type="button" onClick={() => doTodo(todo, { score: 60 })} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">
+                Skip it for an average day
+              </button>
+            </>
+          }
+        >
+          {todo.note && <p className="text-[17px] leading-snug">{todo.note}</p>}
+        </Page>
+      )}
+      {todo && ["choice", "decision", "contract"].includes(todo.kind) && (
+        <Page title={todo.title} onBack={() => setTodo(null)}>
+          {todo.note && <p className="mb-4 text-[16px] leading-snug text-muted-foreground">{todo.note}</p>}
+          <div className="grid gap-3">
+            {(todo.options ?? []).map((o) => (
+              <button key={o.id} type="button" disabled={!!o.locked} onClick={() => (haptic("medium"), doTodo(todo, { option: o.id }))} className="rx-choice disabled:opacity-50">
+                <span className="min-w-0 flex-1">
+                  <b>{o.label}</b>
+                  {(o.locked ?? o.note) && <span>{o.locked ?? o.note}</span>}
+                </span>
+                <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+              </button>
+            ))}
+          </div>
+        </Page>
+      )}
+      {game && (
+        <game.Screen
+          ask={game.ask}
+          onQuit={() => setGame(null)}
+          onDone={(result) => {
+            const out = finishGame(kit, save, game.todo, game.ask, result);
+            set(out.save);
+            setAfter({ ask: game.ask, result, out });
+            setGame(null);
+          }}
+        />
+      )}
+      {drill && <drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), doTodo(drill.todo, { score }))} />}
+      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(save.story.queue.length > 0))} />}
+      {night && <DraftNight picks={night} me={{ first: p.first, last: p.last, pos: p.pos }} onDone={() => setDraft(false)} />}
+      {notes.length > 0 && !after && !night && (
+        <Sheet title={now.when} onClose={() => setNotes([])}>
+          {notes.map((n) => (
+            <p key={n} className="mb-2 text-[16px] leading-snug">
+              {n}
+            </p>
+          ))}
+          <button type="button" onClick={() => setNotes([])} className="rx-alt mt-3">
+            Got it
+          </button>
+        </Sheet>
+      )}
+      {reading && scene && !after && !night && (
+        <StoryView
+          key={`${scene.id}${scene.at}`}
+          scene={scene}
+          me={p}
+          more={save.story.queue.length - 1}
+          onSkipAll={readAll}
+          onDone={(pick) => {
+            const s = reply(kit, save, scene.id, pick);
+            set(s);
+            if (!s.story.queue.length) setReading(false);
+          }}
+        />
+      )}
+      {menu && (
+        <Sheet title="Career settings" onClose={() => setMenu(false)}>
+          <h3 className="rx-set-h mb-2">Story</h3>
+          <Pills label="Story" value={save.storyMode} options={[{ v: "full", label: "Full" }, { v: "light", label: "Light" }, { v: "off", label: "Off" }] as const} onPick={(storyMode) => set({ ...save, storyMode })} />
+          <p className="mt-2.5 text-[14px] leading-snug text-muted-foreground">
+            {save.storyMode === "full" ? "People text, call and show up as your career goes." : save.storyMode === "light" ? "Only the moments that matter most." : "Just football. Nobody texts, nothing interrupts.".replace("football", sport === "nba" ? "basketball" : "football")}
+          </p>
+          <button type="button" onClick={onExit} className="rx-alt mt-5">
+            All careers
+          </button>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+function Pregame({ ask, canPlay, onPlay }: { ask: GameAsk; canPlay: boolean; onPlay: (m: "full" | "moments" | "sim") => void }) {
+  const [a, b] = ask.home ? [ask.them, ask.us] : [ask.us, ask.them];
+  return (
+    <>
+      <div className="cr-versus" style={{ "--cr-a": a.c, "--cr-b": b.c } as React.CSSProperties}>
+        <span>
+          <b>{a.ab}</b>
+          {a.name}
+        </span>
+        <i>at</i>
+        <span>
+          <b>{b.ab}</b>
+          {b.name}
+        </span>
+      </div>
+      {ask.stakes && <p className="mt-4 text-center text-[17px] font-semibold leading-snug">{ask.stakes}</p>}
+      <p className="mt-1.5 text-center text-[14px] text-muted-foreground">{ask.role.starter ? "You're starting." : ask.role.share > 0.3 ? "You're coming off the bench." : "Be ready. You may not get much."}</p>
+      {(ask.goals?.length ?? 0) > 0 && (
+        <ul className="rx-panel rx-rows mt-4">
+          {ask.goals!.map((g) => (
+            <li key={g.k} className="flex min-h-12 items-center px-4 text-[15px]">
+              {g.t}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-5 grid gap-3">
+        <button type="button" disabled={!canPlay} onClick={() => onPlay("full")} className="rx-choice disabled:opacity-45">
+          <span>
+            <b>Play the game</b>
+            <span>{canPlay ? "Every play you're out there for. About ten minutes." : "Not ready yet"}</span>
+          </span>
+        </button>
+        <button type="button" disabled={!canPlay} onClick={() => onPlay("moments")} className="rx-choice disabled:opacity-45">
+          <span>
+            <b>Just the moments</b>
+            <span>{canPlay ? "The four to six that decide it. About three minutes." : "Not ready yet"}</span>
+          </span>
+        </button>
+        <button type="button" onClick={() => onPlay("sim")} className="rx-choice">
+          <span>
+            <b>Sim it</b>
+            <span>Your ratings decide. You learn a little less than playing.</span>
+          </span>
+        </button>
+      </div>
+    </>
+  );
+}

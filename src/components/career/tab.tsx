@@ -1,28 +1,135 @@
 /** Career's front door: your careers in each sport, or starting one. Admin only while it's being built (lib/career/access.ts). */
 import { useEffect, useState } from "react";
-import { CAREER_SPORTS, type CareerSport } from "@/lib/career/contract";
-import { loadEngine, loadWorld } from "@/lib/career/registry";
-import { SPORTS } from "@/lib/rebuild/app";
+import { useNavigate } from "@tanstack/react-router";
+import { Ellipsis, Plus, Trash2 } from "lucide-react";
+import type { CareerSport } from "@/lib/career/contract";
+import { CAREER_SPORTS } from "@/lib/career/contract";
+import { SLOTS, type Kit } from "@/lib/career/core";
+import { loadKit } from "@/lib/career/kit";
+import { deleteCareer, listCareers, type CareerCard } from "@/lib/career/store";
+import { askConfirm } from "@/components/confirm-host";
+import { SportRail } from "@/components/rebuild/app/frame";
+import { Sheet } from "@/components/rebuild/app/sheet";
+import { SPORTS, type SportKey } from "@/lib/rebuild/app";
+import { teamVars } from "./bits";
+import { CreatePlayer } from "./create";
+import { keep, slotParam } from "./use-career";
 
+const LAST = "bb-career-sport";
 export function CareerTab() {
-  const [ready, setReady] = useState<Partial<Record<CareerSport, [boolean, boolean]>>>({});
+  const navigate = useNavigate();
+  const [sport, setSport] = useState<CareerSport>(() => {
+    try {
+      return localStorage.getItem(LAST) === "nba" ? "nba" : "nfl";
+    } catch {
+      return "nfl";
+    }
+  });
+  const [cards, setCards] = useState<(CareerCard | null)[] | null>(null);
+  const [kit, setKit] = useState<Kit | null | undefined>();
+  const [making, setMaking] = useState<number | null>(null);
+  const [menu, setMenu] = useState<CareerCard | null>(null);
+  const [n, setN] = useState(0);
   useEffect(() => {
-    for (const s of CAREER_SPORTS) void Promise.all([loadEngine(s), loadWorld(s)]).then(([e, w]) => setReady((r) => ({ ...r, [s]: [!!e, !!w] })), () => undefined);
-  }, []);
+    let gone = false;
+    setCards(null);
+    setKit(undefined);
+    void listCareers(sport).then((c) => !gone && setCards(c));
+    void loadKit(sport).then((k) => !gone && setKit(k), () => !gone && setKit(null));
+    return () => void (gone = true);
+  }, [sport, n]);
+  const open = (slot: number) => void navigate({ to: "/rebuild/$slot", params: { slot: slotParam(sport, slot) }, search: { tab: "hub" } });
+  const pick = (k: SportKey) => {
+    setSport(k as CareerSport);
+    try {
+      localStorage.setItem(LAST, k);
+    } catch {
+      /* private mode */
+    }
+  };
+  const mine = (cards ?? []).filter((c): c is CareerCard => !!c);
+  const free = (cards ?? []).findIndex((c) => !c);
+  const start = kit === undefined ? "Loading" : kit === null ? "Not ready yet" : mine.length ? "New career" : "Create your player";
   return (
-    <div className="flex flex-1 flex-col justify-center">
-      <h1 className="font-display text-[3.2rem] leading-[0.9]">Career</h1>
-      <p className="mt-2 text-[15px] leading-snug text-muted-foreground">One player, from senior year of high school to the Hall of Fame. It's being built now, and only you can see this tab.</p>
-      <ul className="rx-panel rx-rows mt-5">
-        {CAREER_SPORTS.map((s) => (
-          <li key={s} className="flex min-h-14 items-center justify-between px-4 text-[15px]">
-            <span className="font-semibold">{SPORTS[s].name}</span>
-            <span className="text-[13px] text-muted-foreground">
-              Games {ready[s]?.[0] ? "in" : "not in yet"}, world {ready[s]?.[1] ? "in" : "not in yet"}
-            </span>
-          </li>
+    <div className="cr-front">
+      <SportRail sport={sport} keys={CAREER_SPORTS as SportKey[]} teams={() => undefined} onPick={pick} />
+      {cards && !mine.length && (
+        <div className="cr-front-hero">
+          <span className="cr-beam" aria-hidden />
+          <h1>
+            One player.
+            <br />A whole career.
+          </h1>
+          <p>Senior year of high school to the Hall of Fame. Build him, earn a draft spot, and see how far he goes.</p>
+        </div>
+      )}
+      {mine.length > 0 && <h1 className="sr-only">{SPORTS[sport].name} careers</h1>}
+      <div className="mt-4 grid gap-3">
+        {!cards && <div className="cr-card animate-pulse" />}
+        {mine.map((c) => (
+          <div key={c.slot} className="cr-card" style={teamVars({ c: c.c, c2: c.c2 })}>
+            <button type="button" onClick={() => open(c.slot)} aria-label={`Open ${c.name}`}>
+              <span className="cr-card-num" aria-hidden>
+                {c.num}
+              </span>
+              <span className="cr-card-ovr">
+                <b>{c.ovr}</b> {c.pos}
+              </span>
+              <span className="cr-card-name">{c.name}</span>
+              <span className="cr-card-when">
+                {c.team}, {c.when}
+                {c.line ? `, ${c.line}` : ""}
+              </span>
+            </button>
+            {c.waiting > 0 && <i className="cr-card-new">{c.waiting} new</i>}
+            <button type="button" aria-label={`More for ${c.name}`} onClick={() => setMenu(c)} className="rx-round rx-save-more">
+              <Ellipsis className="h-5 w-5" aria-hidden />
+            </button>
+          </div>
         ))}
-      </ul>
+      </div>
+      {cards && free >= 0 && (
+        <button type="button" disabled={!kit} onClick={() => setMaking(free)} className={`${mine.length ? "rx-alt" : "rx-cta"} mt-3 disabled:opacity-45`}>
+          {kit && <Plus className="h-5 w-5" aria-hidden />}
+          {start}
+        </button>
+      )}
+      <p className="mt-3 text-center text-[12px] text-muted-foreground">{cards && (free < 0 ? "All three spots are full. Delete one to start another." : `${SLOTS - mine.length} of ${SLOTS} spots open. Kept on this phone.`)}</p>
+      {making !== null && kit && (
+        <CreatePlayer
+          kit={kit}
+          sport={sport}
+          slot={making}
+          onBack={() => setMaking(null)}
+          onDone={(s) =>
+            void keep(kit, s).then(() => {
+              setMaking(null);
+              open(s.slot);
+            })
+          }
+        />
+      )}
+      {menu && (
+        <Sheet title={menu.name} onClose={() => setMenu(null)}>
+          <div className="grid gap-2.5">
+            <button type="button" onClick={() => open(menu.slot)} className="rx-cta">
+              Continue
+            </button>
+            <button
+              type="button"
+              className="rx-alt !text-destructive"
+              onClick={async () => {
+                const c = menu;
+                setMenu(null);
+                if (await askConfirm({ title: `Delete ${c.name}?`, description: "His whole career goes with him. This can't be undone.", confirmLabel: "Delete", destructive: true })) await deleteCareer(sport, c.slot).then(() => setN((x) => x + 1));
+              }}
+            >
+              <Trash2 className="h-[1.1rem] w-[1.1rem]" aria-hidden />
+              Delete this career
+            </button>
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 }

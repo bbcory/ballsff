@@ -1,0 +1,294 @@
+/** Career — Player: what he is now, what he can become, his badges, his moves, how he looks. */
+import { useState, type ReactNode } from "react";
+import { ChevronRight, Lock } from "lucide-react";
+import { RARITIES, type AnimSet, type BadgeDef, type Build, type CareerPlayer, type CareerSave } from "@/lib/career/contract";
+import { badgeBudget, ovrOf, tableOf, type Kit } from "@/lib/career/core";
+import { animOpen, breakthrough, breakWorth, canHave, loadCost, place, retoolOk, retoolPoints, tierFor, toggleBadge, attrsOf } from "@/lib/career/math";
+import { feet, POS_LONG } from "@/lib/career/stats";
+import { Page } from "@/components/rebuild/app/frame";
+import { Sheet } from "@/components/rebuild/app/sheet";
+import { Pills } from "@/components/rebuild/app/stage";
+import { askConfirm } from "@/components/confirm-host";
+import { haptic } from "@/lib/haptics";
+import { Bar, Chips } from "./bits";
+import { SkillSliders } from "./builder";
+import { Figure } from "./figure";
+import { LookEditor } from "./look-editor";
+
+type Open = "skills" | "badges" | "moves" | "look" | "retool" | null;
+export interface TabProps {
+  kit: Kit;
+  save: CareerSave;
+  set: (s: CareerSave) => void;
+  colors: { c: string; c2: string; word: string };
+}
+
+export function PlayerTab({ kit, save, set, colors }: TabProps) {
+  const [open, setOpen] = useState<Open>(null);
+  const p = save.player;
+  const t = tableOf(kit, p)!;
+  const now = kit.world.now(save.world, p);
+  const put = (n: CareerPlayer) => set({ ...save, player: n });
+  const worn = (p.loadouts[p.loadout] ?? []).length;
+  const earned = Object.values(p.badges).filter((b) => b.tier).length;
+  const arch = t.archetype({ pos: p.pos, body: p.body, ceil: p.ceil });
+  // Once a year, before that season's first game.
+  const canTool = save.story.flags["retool"] !== now.season && kit.world.history(save.world).length > 0 && !kit.world.season(save.world, p).schedule.some((g) => g.result);
+  const row = (k: Open, title: string, note: ReactNode, dot = false) => (
+    <li>
+      <button type="button" onClick={() => setOpen(k)} className="rx-row">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] font-semibold">{title}</span>
+          <span className="block text-[13px] text-muted-foreground">{note}</span>
+        </span>
+        {dot && <i className="cr-dot" aria-label="Something to do" />}
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      </button>
+    </li>
+  );
+  return (
+    <>
+      <div className="cr-hero">
+        <Figure player={p} colors={colors} shot="body" className="cr-hero-fig" />
+        <div className="cr-hero-text">
+          <b>{ovrOf(kit, p)}</b>
+          <h1>{arch.name}</h1>
+          <p>
+            {POS_LONG[p.pos]}, {p.age}
+            <br />
+            {feet(p.body.ht)}, {p.body.wt} lb
+          </p>
+        </div>
+      </div>
+      <ul className="rx-panel rx-rows">
+        {row("skills", "Skills", p.points || p.breaks ? `${p.points ? `${p.points} training ${p.points === 1 ? "point" : "points"}` : ""}${p.points && p.breaks ? ", " : ""}${p.breaks ? `${p.breaks} ceiling ${p.breaks === 1 ? "raise" : "raises"}` : ""} to place` : "Where every rating is, and how far it can go", p.points + p.breaks > 0)}
+        {row("badges", "Badges", earned ? `${worn} worn, ${earned} earned` : "None yet. You earn them by doing the thing they're named for")}
+        {row("moves", "Moves", "Which ones you use, and what opens the rest")}
+        {row("look", "Look and gear", "Hair, build, tattoos, what you wear")}
+        {canTool && row("retool", "Re-tool your build", "Once a year, before the first game", true)}
+      </ul>
+      <Wear v={p.wear} />
+      {open === "skills" && <Skills kit={kit} p={p} put={put} onBack={() => setOpen(null)} />}
+      {open === "badges" && <Badges kit={kit} save={save} put={put} onBack={() => setOpen(null)} />}
+      {open === "moves" && <Moves anims={kit.engine.anims} p={p} names={t.attrName} put={put} onBack={() => setOpen(null)} />}
+      {open === "look" && (
+        <Page title="Look and gear" onBack={() => setOpen(null)} fill foot={<button type="button" onClick={() => setOpen(null)} className="rx-cta">Done</button>}>
+          <LookEditor player={p} colors={colors} gear={kit.world.gear} onLook={(look) => put({ ...p, look })} onGear={(gear) => put({ ...p, gear })} />
+        </Page>
+      )}
+      {open === "retool" && (
+        <Retool
+          kit={kit}
+          p={p}
+          onBack={() => setOpen(null)}
+          onSave={(b) => {
+            // A ceiling that came down brings today's rating down with it.
+            const nowR = Object.fromEntries(Object.entries(p.now).map(([k, v]) => [k, Math.min(v, b.ceil[k] ?? v)]));
+            set({ ...save, player: { ...p, ceil: b.ceil, now: nowR }, story: { ...save.story, flags: { ...save.story.flags, retool: now.season } } });
+            setOpen(null);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function Wear({ v }: { v: number }) {
+  const word = v < 20 ? "Fresh" : v < 40 ? "Fine" : v < 60 ? "Sore" : v < 80 ? "Worn down" : "Running on fumes";
+  return (
+    <div className="mt-4 px-1">
+      <div className="flex justify-between text-[14px]">
+        <span className="font-semibold">Your body: {word.toLowerCase()}</span>
+        <span className="text-muted-foreground">{v < 40 ? "Nothing to worry about" : "Rest brings it down"}</span>
+      </div>
+      <div className="cr-wear" data-bad={v >= 60 ? "1" : undefined}>
+        <i style={{ width: `${Math.max(3, v)}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function Skills({ kit, p, put, onBack }: { kit: Kit; p: CareerPlayer; put: (p: CareerPlayer) => void; onBack: () => void }) {
+  const t = tableOf(kit, p)!;
+  const [g, setG] = useState(t.groups[0]!.k);
+  const [mode, setMode] = useState<"train" | "raise">(p.breaks && !p.points ? "raise" : "train");
+  const group = t.groups.find((x) => x.k === g)!;
+  const raise = mode === "raise" && p.breaks > 0;
+  return (
+    <Page title="Skills" onBack={onBack}>
+      {p.points + p.breaks > 0 && (
+        <div className="mb-3">
+          {p.breaks > 0 && p.points > 0 && <Pills label="Spend" value={mode} options={[{ v: "train", label: `Train (${p.points})` }, { v: "raise", label: `Raise a ceiling (${p.breaks})` }] as const} onPick={setMode} />}
+          <p className="mt-2.5 text-[14px] leading-snug text-muted-foreground">{raise ? "A raise lets one skill go higher than you built it. You earned it. Tap a skill." : `${p.points} training ${p.points === 1 ? "point" : "points"}. Tap a skill to work on it. A point goes further where you have more room to grow.`}</p>
+        </div>
+      )}
+      <Chips label="Group" value={g} options={t.groups.map((x) => ({ v: x.k, label: x.name }))} onPick={setG} />
+      <ul className="rx-panel rx-rows mt-3">
+        {group.attrs.map((k) => {
+          const now = p.now[k] ?? 0;
+          const ceil = p.ceil[k] ?? 0;
+          const can = raise ? ceil < 99 : p.points > 0 && now < ceil;
+          return (
+            <li key={k}>
+              <button type="button" disabled={!can} onClick={() => (haptic("light"), put(raise ? breakthrough(p, k) : place(p, k)))} className="cr-skill">
+                <span>
+                  <b>{t.attrName[k]}</b>
+                  <small>{now >= ceil ? "At its ceiling" : raise ? `Ceiling ${ceil}, up ${breakWorth(ceil)}` : `Can reach ${ceil}`}</small>
+                </span>
+                <Bar now={now} ceil={ceil} />
+                <strong>{now}</strong>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Page>
+  );
+}
+
+function Badges({ kit, save, put, onBack }: { kit: Kit; save: CareerSave; put: (p: CareerPlayer) => void; onBack: () => void }) {
+  const p = save.player;
+  const defs = kit.engine.badges.filter((d) => canHave(d, p));
+  const groups = [...new Set(defs.map((d) => d.group))];
+  const [g, setG] = useState(groups[0] ?? "");
+  const [look, setLook] = useState<BadgeDef | null>(null);
+  const max = badgeBudget(kit, save);
+  const worn = p.loadouts[p.loadout] ?? [];
+  const used = loadCost(worn, p, kit.engine.badges);
+  const stage = kit.world.now(save.world, p).stage;
+  const names = tableOf(kit, p)!.attrName;
+  if (!defs.length)
+    return (
+      <Page title="Badges" onBack={onBack}>
+        <p className="text-[15px] text-muted-foreground">Badges aren't in for this sport yet.</p>
+      </Page>
+    );
+  return (
+    <Page title="Badges" onBack={onBack}>
+      <Pills label="Loadout" value={p.loadout} options={[{ v: 0, label: "Loadout 1" }, { v: 1, label: "Loadout 2" }] as const} onPick={(loadout) => put({ ...p, loadout })} />
+      <div className="cr-budget">
+        <span>
+          <b>{max - used}</b> of {max} badge points free
+        </span>
+        <span className="cr-budget-bar">
+          <i style={{ width: `${(used / max) * 100}%` }} />
+        </span>
+      </div>
+      <Chips label="Kind" value={g} options={groups.map((x) => ({ v: x, label: x }))} onPick={setG} />
+      <div className="cr-badges">
+        {defs.filter((d) => d.group === g).map((d) => {
+          const b = p.badges[d.id] ?? { xp: 0, tier: 0 };
+          const next = d.tiers[b.tier];
+          const from = b.tier ? d.tiers[b.tier - 1]!.xp : 0;
+          const part = next ? Math.min(1, (b.xp - from) / Math.max(1, next.xp - from)) : 1;
+          return (
+            <button key={d.id} type="button" onClick={() => setLook(d)} data-on={worn.includes(d.id) ? "1" : undefined} data-tier={b.tier}>
+              <i className="cr-gem cr-gem-lg" data-tier={b.tier} aria-hidden />
+              <b>{d.name}</b>
+              <small>{b.tier ? RARITIES[b.tier - 1] : "Not earned"}</small>
+              <span className="cr-mini">
+                <i style={{ width: `${part * 100}%` }} />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {look && (() => {
+        const b = p.badges[look.id] ?? { xp: 0, tier: 0 };
+        const next = look.tiers[b.tier];
+        const on = worn.includes(look.id);
+        const cost = b.tier ? look.cost[b.tier - 1]! : 0;
+        const held = next && b.xp >= next.xp && tierFor(look, p, b.xp, stage, new Set()) <= b.tier;
+        return (
+          <Sheet title={look.name} onClose={() => setLook(null)}>
+            <p className="text-[15px] leading-snug">{look.note}</p>
+            <p className="mt-1 text-[14px] text-muted-foreground">Grows when you: {look.earn.charAt(0).toLowerCase() + look.earn.slice(1)}.</p>
+            <ul className="rx-panel rx-rows mt-4">
+              {look.tiers.map((x, i) => (
+                <li key={i} className={`flex min-h-12 items-center gap-3 px-4 py-2 text-[14px] ${i < b.tier ? "" : "text-muted-foreground"}`}>
+                  <i className="cr-gem" data-tier={i + 1} aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{RARITIES[i]}</span>
+                    <span className="block text-[13px]">{x.text}</span>
+                  </span>
+                  <span className="text-right text-[12px]">{Object.entries(x.need).map(([k, v]) => <span key={k} className={`block ${(p.now[k] ?? 0) >= v ? "" : "text-foreground"}`}>{names[k] ?? k} {v}</span>)}</span>
+                </li>
+              ))}
+            </ul>
+            {held && <p className="mt-3 text-[14px]">You've done enough for {RARITIES[b.tier]}. {b.tier === 4 ? "It takes the pros, and a night people remember." : "Your ratings have to catch up."}</p>}
+            {look.kind !== "character" && (
+              <button type="button" disabled={!b.tier || (!on && used + cost > max)} onClick={() => (haptic("light"), put(toggleBadge(p, look.id, kit.engine.badges, max)), setLook(null))} className={`${on ? "rx-alt" : "rx-cta"} mt-4 disabled:opacity-40`}>
+                {!b.tier ? "Not earned yet" : on ? "Take it off" : used + cost > max ? `Needs ${cost} points` : `Wear it (${cost} ${cost === 1 ? "point" : "points"})`}
+              </button>
+            )}
+            {look.kind === "character" && <p className="mt-3 text-[14px] text-muted-foreground">Character badges are always on.</p>}
+          </Sheet>
+        );
+      })()}
+    </Page>
+  );
+}
+
+function Moves({ anims, p, names, put, onBack }: { anims: AnimSet[]; p: CareerPlayer; names: Record<string, string>; put: (p: CareerPlayer) => void; onBack: () => void }) {
+  const slots = [...new Map(anims.map((a) => [a.slot, a.slotName])).entries()];
+  return (
+    <Page title="Moves" onBack={onBack}>
+      {!slots.length && <p className="text-[15px] text-muted-foreground">Moves aren't in for this sport yet.</p>}
+      {slots.map(([slot, name]) => {
+        const list = anims.filter((a) => a.slot === slot);
+        const cur = p.anims[slot] ?? list.find((a) => animOpen(a, p))?.id;
+        return (
+          <section key={slot} className="mb-5">
+            <h2 className="rx-h !mb-2 !mt-0">{name}</h2>
+            <ul className="rx-panel rx-rows">
+              {list.map((a) => {
+                const ok = animOpen(a, p);
+                return (
+                  <li key={a.id}>
+                    <button type="button" disabled={!ok} onClick={() => (haptic("light"), put({ ...p, anims: { ...p.anims, [slot]: a.id } }))} className="rx-row disabled:opacity-55">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-semibold">{a.name}</span>
+                        {!ok && <span className="block text-[13px] text-muted-foreground">Needs {Object.entries(a.need).map(([k, v]) => `${names[k] ?? k} ${v}`).join(", ")}{a.body?.minHt ? ` and ${feet(a.body.minHt)}` : ""}</span>}
+                      </span>
+                      {ok ? <i className="cr-check" data-on={cur === a.id ? "1" : undefined} aria-hidden /> : <Lock className="h-4 w-4 text-muted-foreground" aria-hidden />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+    </Page>
+  );
+}
+
+function Retool({ kit, p, onBack, onSave }: { kit: Kit; p: CareerPlayer; onBack: () => void; onSave: (b: Build) => void }) {
+  const t = tableOf(kit, p)!;
+  const was: Build = { pos: p.pos, body: p.body, ceil: p.ceil };
+  const [b, setB] = useState<Build>(was);
+  const moved = Math.round(attrsOf(t).reduce((n, k) => n + Math.max(0, t.cost(k, b.ceil[k] ?? 0, p.ceil[k] ?? 0, p.body)), 0));
+  const same = attrsOf(t).every((k) => b.ceil[k] === p.ceil[k]);
+  return (
+    <Page
+      title="Re-tool"
+      onBack={onBack}
+      fill
+      foot={
+        <button
+          type="button"
+          disabled={same}
+          onClick={async () => {
+            if (await askConfirm({ title: "Change your build?", description: "This is your one re-tool until next year. Any rating above a ceiling you lowered comes down with it.", confirmLabel: "Change it" })) onSave(b);
+          }}
+          className="rx-cta disabled:opacity-40"
+        >
+          Change my build
+        </button>
+      }
+    >
+      <p className="mb-2 text-[14px] leading-snug text-muted-foreground">Take points out of one skill and put them in another. You can move {retoolPoints(t)} this year.</p>
+      <SkillSliders table={t} build={b} onChange={setB} floor={(n) => retoolOk(t, was, n)} budget={{ label: "points to move", left: retoolPoints(t) - moved }} />
+    </Page>
+  );
+}

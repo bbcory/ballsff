@@ -1,0 +1,198 @@
+/** Career — a scene, played. The phone, a place with people in it, microphones, the news, the talk show: each looks like what it is. */
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ChevronRight, Heart, MessageCircle, Mic, Phone, PhoneOff, X } from "lucide-react";
+import type { Played } from "@/lib/career/story/types";
+import { haptic } from "@/lib/haptics";
+
+const initials = (n: string) => n.replace(/^Coach /, "").split(" ").map((x) => x[0]).slice(0, 2).join("");
+/** A steady color for each person's circle. */
+const hue = (n: string) => [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+export function Face({ name, size = 40 }: { name: string; size?: number }) {
+  return (
+    <span className="cr-face" aria-hidden style={{ width: size, height: size, fontSize: size * 0.38, "--h": hue(name) } as React.CSSProperties}>
+      {initials(name)}
+    </span>
+  );
+}
+
+type Line = { who: string; name: string; t: string };
+/** Everything said so far: the scene, then his answer, then what came back. */
+function linesOf(p: Played, pick: string | null): Line[] {
+  const c = p.choices?.find((x) => x.id === pick);
+  return [...p.beats, ...(c ? [{ who: "me", name: "", t: c.t }, ...(c.then ?? [])] : [])];
+}
+
+export function StoryView({ scene, me, onDone, onSkipAll, more }: { scene: Played; me: { first: string; last: string; num: string }; onDone: (pick?: string) => void; /** Reads everything waiting without showing it. */ onSkipAll: () => void; /** How many are waiting after this one. */ more: number }) {
+  const [shown, setShown] = useState(1);
+  const [pick, setPick] = useState<string | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const lines = linesOf(scene, pick);
+  const all = shown >= lines.length;
+  const asking = all && !pick && !!scene.choices?.length;
+  const phone = scene.kind === "text" || scene.kind === "group";
+  const paper = scene.kind === "headline" || scene.kind === "feed" || scene.kind === "show";
+  useEffect(() => {
+    const was = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => void (document.body.style.overflow = was);
+  }, []);
+  // Texts arrive on their own, one after another. Everything else waits for a tap.
+  useEffect(() => {
+    if (!phone || all) return;
+    const t = window.setTimeout(() => (haptic("light"), setShown((n) => n + 1)), 420 + Math.min(1300, (lines[shown]?.t.length ?? 0) * 17));
+    return () => window.clearTimeout(t);
+  }, [phone, all, shown, lines]);
+  useEffect(() => end.current?.scrollIntoView({ block: "end", behavior: "smooth" }), [shown, pick]);
+
+  const tap = () => {
+    if (!all) return paper ? setShown(lines.length) : setShown((n) => n + 1);
+    if (!asking) onDone(pick ?? undefined);
+  };
+  const answer = (id: string) => {
+    haptic("medium");
+    setPick(id);
+    // His own line shows at once; the reply follows.
+    setShown(scene.beats.length + 1);
+  };
+  const done = all && !asking;
+  const cta = more > 0 ? "Next" : "Done";
+  const buttons = asking && (
+    <div className="cr-answers">
+      {scene.choices!.map((c) => (
+        <button key={c.id} type="button" onClick={(e) => (e.stopPropagation(), answer(c.id))}>
+          {c.t}
+        </button>
+      ))}
+    </div>
+  );
+  const skip = (
+    <button type="button" onClick={(e) => (e.stopPropagation(), onSkipAll())} aria-label="Skip the story for now" className="rx-round">
+      <X className="h-5 w-5" aria-hidden />
+    </button>
+  );
+
+  let body: React.ReactNode;
+  if (phone)
+    body = (
+      <div className="cr-phone">
+        <header>
+          <Face name={scene.kind === "group" ? (scene.title ?? "Team") : scene.name} size={38} />
+          <span className="min-w-0 flex-1">
+            <b>{scene.kind === "group" ? (scene.title ?? "Team chat") : scene.name}</b>
+            <span>{scene.when}</span>
+          </span>
+          {skip}
+        </header>
+        <div className="cr-thread">
+          {lines.slice(0, shown).map((l, i) => (
+            <div key={i} className="cr-msg" data-me={l.who === "me" ? "1" : undefined} data-new={i === shown - 1 ? "1" : undefined}>
+              {scene.kind === "group" && l.who !== "me" && lines[i - 1]?.name !== l.name && <small>{l.name}</small>}
+              <p>{l.t}</p>
+            </div>
+          ))}
+          {!all && lines[shown]?.who !== "me" && (
+            <div className="cr-msg cr-typing" aria-label="Typing">
+              <p>
+                <i />
+                <i />
+                <i />
+              </p>
+            </div>
+          )}
+          <div ref={end} />
+        </div>
+        <footer>{buttons || (done && <button type="button" className="rx-alt" onClick={() => onDone(pick ?? undefined)}>{cta}</button>)}</footer>
+      </div>
+    );
+  else if (scene.kind === "feed")
+    body = (
+      <div className="cr-feed" onClick={tap}>
+        <header>
+          <b>About you</b>
+          {skip}
+        </header>
+        {scene.beats.map((b, i) => (
+          <article key={i} style={{ animationDelay: `${i * 90}ms` }}>
+            <Face name={`${scene.id}${i}`} size={34} />
+            <div>
+              <small>@{["benchwarmer", "sect104", "hoopdad", "fridaynights", "filmguy", "rowzee", "bigmike", "lateshift"][(hue(scene.id + i) + i) % 8]}{(hue(b.t) % 89) + 10}</small>
+              <p>{b.t}</p>
+              <span>
+                <Heart className="h-3.5 w-3.5" aria-hidden /> {((hue(b.t) * 7) % 900) + 12}
+                <MessageCircle className="ml-3 h-3.5 w-3.5" aria-hidden /> {(hue(b.t) % 60) + 1}
+              </span>
+            </div>
+          </article>
+        ))}
+        <footer>
+          <button type="button" className="rx-alt" onClick={() => onDone()}>
+            {cta}
+          </button>
+        </footer>
+      </div>
+    );
+  else if (scene.kind === "headline")
+    body = (
+      <div className="cr-paper">
+        <div className="cr-paper-in">
+          <div className="cr-paper-top">
+            <span>{scene.when}</span>
+            {skip}
+          </div>
+          <h2>{scene.title}</h2>
+          <small>By {scene.name}</small>
+          {scene.beats.map((b, i) => (
+            <p key={i}>{b.t}</p>
+          ))}
+        </div>
+        <footer>
+          <button type="button" className="rx-cta" onClick={() => onDone()}>
+            {cta}
+          </button>
+        </footer>
+      </div>
+    );
+  else {
+    const l = lines[Math.min(shown, lines.length) - 1]!;
+    const show = scene.kind === "show";
+    const call = scene.kind === "call";
+    const mic = scene.kind === "press" || scene.kind === "interview";
+    body = (
+      <div className="cr-stage" data-place={show ? "show" : call ? "call" : mic && !scene.place ? "press" : scene.place} data-kind={scene.kind} onClick={tap}>
+        <div className="cr-stage-bg" aria-hidden>
+          <i />
+          <i />
+          <i />
+        </div>
+        <header>
+          <span>
+            {call && <Phone className="h-4 w-4" aria-hidden />}
+            {mic && <Mic className="h-4 w-4" aria-hidden />}
+            {scene.title ?? scene.when}
+          </span>
+          {skip}
+        </header>
+        {call || show ? <Face name={scene.name} size={132} /> : <span className="flex-1" />}
+        <div className="cr-caption" data-who={l.who} key={`${shown}${pick}`}>
+          {l.who !== "narrator" && <b>{l.who === "me" ? me.first : l.name}</b>}
+          <p>{l.t}</p>
+        </div>
+        {buttons}
+        {!asking && (
+          <span className="cr-tap" aria-hidden>
+            {done ? (call ? <PhoneOff className="h-5 w-5" /> : null) : null}
+            {done ? (more > 0 ? "Tap for what's next" : "Tap to go on") : "Tap"}
+            <ChevronRight className="h-4 w-4" />
+          </span>
+        )}
+      </div>
+    );
+  }
+  return createPortal(
+    <div className="rebuild gmd cr-story" role="dialog" aria-modal="true" aria-label={scene.title ?? (scene.name || "Story")} data-no-pull data-no-swipe-back>
+      {body}
+    </div>,
+    document.body,
+  );
+}
