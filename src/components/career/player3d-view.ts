@@ -9,6 +9,9 @@ import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import type { Ent, PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { buildBody, clothBump, makeBones, paintPlayer, type Bones } from "@/components/rebuild/gameday/body3d";
+import { gearDresser } from "@/components/rebuild/gameday/gear3d";
+import { gearLook } from "@/lib/career/nba/world/gear-look";
+import { dress } from "./nba/world/gear3d";
 import { asNewPlayer, loadBodies } from "@/components/rebuild/nba/gameday/mocap";
 import { Rig, type TeamLook } from "@/components/rebuild/nba/gameday/player3d";
 
@@ -28,7 +31,7 @@ export interface ViewOf {
 }
 
 /** The shared look record, in the words the 3D player understands. */
-export function lookPatch(p: Pick<CareerPlayer, "look" | "body">, gear: Record<string, string> = {}): LookPatch {
+export function lookPatch(p: Pick<CareerPlayer, "look" | "body" | "sport">, gear: Record<string, string> = {}): LookPatch {
   const g = (k: string) => gear[k];
   const side = (v: string | undefined) => (v === "left" || v === "right" || v === "both" ? v : "none");
   const band = g("headband");
@@ -46,6 +49,7 @@ export function lookPatch(p: Pick<CareerPlayer, "look" | "body">, gear: Record<s
     shoe: g("shoeColor") ?? null,
     sock: g("sockColor") ?? null,
     build: p.look.shape,
+    ...(p.sport === "nba" ? gearLook(gear) : {}),
     ...(Object.keys(p.look.face).length ? { features: p.look.face } : {}),
     hand: p.body.hand,
   };
@@ -85,7 +89,7 @@ export class PlayerView {
   private dead = false;
   private bones: THREE.Bone[] = [];
   /** Football: the body in pads under his own head. */
-  private pads: { b: Bones; root: THREE.Group; own: { dispose(): void }[] } | null = null;
+  private pads: { b: Bones; root: THREE.Group; own: { dispose(): void }[]; undress?: void | (() => void) } | null = null;
   private hipY = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -134,6 +138,11 @@ export class PlayerView {
     const holder = new THREE.Group();
     holder.add(rig.root);
     if (v.sport === "nfl") this.suitUp(v, rig);
+    else
+      rig.root.traverse((o) => {
+        // What he wears: cut from his own body, so it fits whatever build he has.
+        if ((o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.SkinnedMesh).geometry.getAttribute("color")) dress((o as THREE.SkinnedMesh).geometry, v.wear ?? {}, { H: rig.H, reach: v.look.build?.reach ?? 1, righty: v.look.hand !== "left" });
+      });
     rig.root.traverse((o) => ((o.castShadow = true), (o.frustumCulled = false)));
     this.scene.add(holder);
     this.sideA.color.set(v.colors.c).lerp(new THREE.Color("#ffffff"), 0.35);
@@ -141,6 +150,7 @@ export class PlayerView {
   }
   private drop() {
     if (!this.rig) return;
+    this.pads?.undress?.();
     for (const o of this.pads?.own ?? []) o.dispose();
     this.pads = null;
     this.rig.root.parent?.removeFromParent();
@@ -174,7 +184,8 @@ export class PlayerView {
     };
     const c = v.colors;
     const pants = lum(c.c2) > 0.3 ? c.c2 : lum(c.c) > 0.3 ? "#1b1c20" : "#d9d9d4";
-    const map = paintPlayer({ jersey: c.c, trim: c.c2, ink: ink(c.c), outline: lum(c.c) > 0.45 ? "#ffffff" : lum(c.c2) > 0.5 ? "#101216" : c.c2, pants, stripe: c.c, sock: v.wear?.["sockC"] ?? v.look.sock ?? c.c, skin: v.look.skin ?? "#a87450", glove: v.wear?.["gloveC"] ?? (lum(c.c) > 0.4 ? "#17181c" : "#f1f1ee"), shoe: v.wear?.["shoeC"] ?? v.look.shoe ?? "#17181c" }, v.num, v.last);
+    const paint = { jersey: c.c, trim: c.c2, ink: ink(c.c), outline: lum(c.c) > 0.45 ? "#ffffff" : lum(c.c2) > 0.5 ? "#101216" : c.c2, pants, stripe: c.c, sock: v.wear?.["sockC"] ?? v.look.sock ?? c.c, skin: v.look.skin ?? "#a87450", glove: v.wear?.["gloves"] === "none" ? (v.look.skin ?? "#a87450") : v.wear?.["gloveC"] ?? (lum(c.c) > 0.4 ? "#17181c" : "#f1f1ee"), shoe: v.wear?.["shoeC"] ?? v.look.shoe ?? "#17181c" };
+    const map = paintPlayer(paint, v.num, v.last);
     const bump = clothBump();
     // The build sliders thicken or slim him around what his weight says.
     const sh = Object.values(v.look.build ?? {}).filter((x): x is number => typeof x === "number");
@@ -191,7 +202,22 @@ export class PlayerView {
     root.scale.setScalar(H / 1.96);
     root.rotation.y = Math.PI;
     rig.root.add(root);
-    this.pads = { b, root, own: [geo, mat, map, bump] };
+    const j = b.by;
+    const pair = (k: "arm" | "elbow" | "leg" | "knee" | "foot"): [THREE.Object3D, THREE.Object3D] => [j[`${k}L`], j[`${k}R`]];
+    // His hands sit at the end of the forearm; the joint itself is only needed to hang gloves and tape on.
+    const end = (bone: THREE.Object3D) => {
+      const o = new THREE.Object3D();
+      o.position.y = -0.33;
+      bone.add(o);
+      return o;
+    };
+    // He stands here without his helmet, so what hangs on it (visor, mask) goes nowhere.
+    const off = new THREE.Object3D();
+    const undress = gearDresser()?.(
+      { root, pelvis: j.pelvis, torso: j.spine, head: off, upperArm: pair("arm"), forearm: pair("elbow"), hand: [end(j.elbowL), end(j.elbowR)], thigh: pair("leg"), shin: pair("knee"), foot: pair("foot") },
+      { pick: v.wear ?? {}, colors: paint, big: v.wt > 268 },
+    );
+    this.pads = { b, root, own: [geo, mat, map, bump], undress };
   }
   /** At ease: weight on one leg, breathing, looking about a little. */
   private stand() {
