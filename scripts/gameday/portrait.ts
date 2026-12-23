@@ -607,7 +607,7 @@ export function emblem(e: Emblem, px: number): string {
     return k;
   };
   const rim = metal(e.rim, e.rough ?? 0.2);
-  const face = e.gem ? new THREE.MeshPhysicalMaterial({ color: e.face, roughness: 0.06, metalness: 0.35, clearcoat: 1, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [200, 600], flatShading: true, envMapIntensity: 1.7 }) : metal(e.face, 0.34, { metalness: 0.75 });
+  const face = e.gem ? new THREE.MeshPhysicalMaterial({ color: e.face, roughness: 0.3, metalness: 0.3, clearcoat: 0.25, clearcoatRoughness: 0.4, iridescence: 0.6, iridescenceIOR: 1.6, iridescenceThicknessRange: [200, 600], flatShading: true, envMapIntensity: 1.5 }) : metal(e.face, 0.34, { metalness: 0.75 });
   if (e.rays) {
     const s = new THREE.Shape();
     const n = e.rays;
@@ -668,5 +668,63 @@ export const RANKS: Record<string, Omit<Emblem, "pips">> = {
   diamond: { rim: "#d8d2f2", face: "#6a7dff", mark: "#ffffff", shape: CREST, star: true, wings: 3, gem: true },
   elite: { rim: "#d6b25e", face: "#0c0c10", mark: "#ffe8a8", shape: CREST, star: true, wings: 3, rays: 24 },
 };
+/** BB Level's tiers. The number is set over the middle by the app, so the face stays empty. */
+const HEX = ngon(6, 1.02, Math.PI / 2);
+const OCT = ngon(8, 1.04, Math.PI / 8);
+export const LEVELS: Record<string, Omit<Emblem, "mark">> = {
+  rookie: { rim: "#7d818c", face: "#23252c", shape: HEX, rough: 0.36 },
+  starter: { rim: "#b9713c", face: "#472614", shape: HEX },
+  pro: { rim: "#c2c9d2", face: "#3c434d", shape: SHIELD },
+  allstar: { rim: "#e2b545", face: "#17325f", shape: SHIELD, wings: 1 },
+  mvp: { rim: "#e8bd50", face: "#6d1420", shape: SHIELD, wings: 2 },
+  legend: { rim: "#c9d6e4", face: "#4a2c86", shape: CREST, wings: 2 },
+  halloffame: { rim: "#f1ead8", face: "#7a5a16", shape: CREST, wings: 2, rays: 16 },
+  icon: { rim: "#ee9440", face: "#c23a14", shape: OCT, rays: 20, gem: true },
+  immortal: { rim: "#f3b3bd", face: "#c21742", shape: CREST, wings: 3, gem: true },
+  titan: { rim: "#b4c0cf", face: "#2479b8", shape: OCT, wings: 3, gem: true },
+  mythic: { rim: "#8fe6c8", face: "#0f9c82", shape: CREST, wings: 3, rays: 18, gem: true },
+  eternal: { rim: "#cdbcff", face: "#6f3cf0", shape: CREST, wings: 3, rays: 26, gem: true },
+  goat: { rim: "#f0ca66", face: "#0b0b0f", shape: CREST, wings: 3, rays: 32 },
+};
+export const crest = (key: string, _n: number, px: number) => emblem({ ...LEVELS[key]!, mark: GOLD }, px);
+
+/** A BB Point: a gold coin on its edge. */
+export function coin(_i: number, _d: number, px: number): string {
+  const { R, scene, light } = studio(px);
+  light(0xfff0d2, 2.6, 2.2, 3.6, 3.4, true);
+  light(0xffffff, 5, -3.4, 2, -2.4);
+  const g = new THREE.Group();
+  const edge = metal("#dcae3f", 0.24);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.2, 180), edge);
+  body.rotation.x = Math.PI / 2;
+  g.add(body);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.93, 0.07, 24, 180), metal("#f0c964", 0.16));
+  rim.position.z = 0.1;
+  g.add(rim);
+  for (let n = 0; n < 90; n++) {
+    const a = (n / 90) * Math.PI * 2;
+    const k = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.035, 0.18), edge);
+    k.position.set(Math.cos(a) * 1.005, Math.sin(a) * 1.005, 0);
+    k.rotation.z = a;
+    g.add(k);
+  }
+  const [cv, c] = sheet(1024, 1024);
+  const [bv, b] = sheet(1024, 1024);
+  c.fillStyle = "#e0aa3c";
+  c.fillRect(0, 0, 1024, 1024);
+  b.fillStyle = "#404040";
+  b.fillRect(0, 0, 1024, 1024);
+  word(c, "BB", 512, 545, 780, 760, "#fff0bd", "#6e4a0c", 40);
+  word(b, "BB", 512, 545, 780, 760, "#ffffff", "#000000", 34);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.9, 160), metal("#ffffff", 0.3, { map: texOf(cv), bumpMap: texOf(bv, false), bumpScale: 5, emissiveIntensity: 0, metalness: 0.55 }));
+  face.position.z = 0.105;
+  g.add(face);
+  g.rotation.set(-0.12, -0.46, 0.08);
+  scene.add(g);
+  const cam = new THREE.PerspectiveCamera(20, 1, 0.1, 40);
+  cam.position.set(0, 0, 6.6);
+  R.render(scene, cam);
+  return R.domElement.toDataURL("image/png");
+}
 export const rank = (key: string, pips: number, px: number) => emblem({ ...RANKS[key]!, pips }, px);
 export { CREST, SHIELD, ngon, starShape };

@@ -61,6 +61,9 @@ export function AppTopBar({
   // the right edge, so when he's showing, the row tightens: slightly smaller buttons and gaps,
   // no streak in the points chip, and the online count steps aside on the narrowest phones.
   const tight = useBallerOn();
+  const back = Boolean(onBack || backTo);
+  const house = Boolean(home && home !== path.replace(/\/$/, ""));
+  // Back, the house and the online count don't all fit on a phone beside everything else.
   const icon =
     `flex ${tight ? "h-8 w-8 sm:h-9 sm:w-9" : "h-9 w-9"} shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground`;
 
@@ -75,7 +78,7 @@ export function AppTopBar({
           ) : (
             <BackButton fallback={backTo ?? "/start"} className={icon} />
           ))}
-        {home && home !== path.replace(/\/$/, "") && (
+        {house && home && (
           <Link to={home} aria-label="Section home" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground/80 active:bg-surface-2">
             <House className="h-3.5 w-3.5" />
           </Link>
@@ -87,9 +90,9 @@ export function AppTopBar({
         {user ? (
           <div className={`flex shrink-0 items-center ${tight ? "gap-1 sm:gap-1.5" : "gap-1.5"}`}>
             {/* Who has the app open right now (green dot + count). */}
-            {tight ? <span className="flex shrink-0 max-[389px]:hidden"><OnlinePill /></span> : <OnlinePill />}
+            {tight ? <span className={`flex shrink-0 ${back && house ? "max-[439px]:hidden" : "max-[389px]:hidden"}`}><OnlinePill /></span> : <span className="flex shrink-0 max-[389px]:hidden"><OnlinePill /></span>}
             {/* BB Points live in the bar wherever there's room (no picker in the middle). */}
-            {!middle && <PointsPill compact={tight} />}
+            {!middle && <PointsPill compact />}
             <BallerTopButton className="h-8 w-8 sm:h-9 sm:w-9" />
             <InboxButton className={icon} />
             <Link to="/chat" aria-label="People and messages" className={`relative ${icon}`} activeProps={{ className: "border-primary/50 text-primary" }}>
@@ -131,7 +134,7 @@ const ROOTS = ["/lab", "/live", "/status", "/stubs", "/predict", "/cards", "/gam
 export function sectionHome(path: string): string | null {
   const root = ROOTS.find((r) => path === r || path.startsWith(r + "/"));
   if (root) return root;
-  if (["/start", "/login", "/unlock", "/privacy", "/terms", "/support", "/shop"].some((r) => path.startsWith(r))) return null;
+  if (["/start", "/points", "/login", "/unlock", "/privacy", "/terms", "/support", "/shop"].some((r) => path.startsWith(r))) return null;
   return "/";
 }
 

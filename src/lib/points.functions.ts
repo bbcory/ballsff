@@ -6,6 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { MILESTONES, type MilestoneKey } from "./points-goals";
 import { isDailySport } from "./fantasy-sports";
 import { EARN, FANTASY_MAX_LEAGUES, FANTASY_MIN_MEMBERS, levelFor, levelProgressPoints, liveStreak, easternDay, easternWeekStart, periodStarts } from "./points";
 
@@ -26,22 +27,23 @@ export const myPoints = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = await admin();
-    const { getProgress, levelPointsPaid } = await import("./points.server");
-    const [{ data: w }, { data: ledger }, progress, levelPaid] = await Promise.all([
+    const { getProgress, giftedPoints, levelPointsPaid } = await import("./points.server");
+    const [{ data: w }, { data: ledger }, progress, levelPaid, gifted] = await Promise.all([
       db.rpc("predict_wallet", { _uid: context.userId }),
       // Enough recent entries to show this week's goals as well as the history list.
       db.from("predict_ledger").select("id, amount, reason, created_at").eq("user_id", context.userId)
         .order("created_at", { ascending: false }).limit(80),
       getProgress(db, context.userId),
       levelPointsPaid(db, context.userId),
+      giftedPoints(db, context.userId),
     ]);
-    const level = levelFor(levelProgressPoints(Number((w as any)?.lifetime_earned ?? 0), levelPaid));
+    const level = levelFor(levelProgressPoints(Number((w as any)?.lifetime_earned ?? 0), levelPaid, gifted));
     return {
       balance: Number((w as any)?.balance ?? 0),
       todayEarned: Number((w as any)?.daily_earned ?? 0),
       level,
       /** A level was reached whose rewards haven't been handed out yet. */
-      levelPending: Boolean(progress && level.level > progress.level_paid),
+      levelPending: Boolean(progress && progress.grown && level.level > progress.level_paid),
       streak: progress ? liveStreak(progress.last_day, progress.streak, easternDay()) : 0,
       checkedIn: progress ? progress.last_day === easternDay() : null,
       history: (ledger ?? []).map((r: any) => ({ id: r.id as string, amount: Number(r.amount), reason: String(r.reason), at: String(r.created_at) })),
@@ -75,6 +77,25 @@ export const getPointsHub = createServerFn({ method: "POST" })
     const db = await admin();
     const { pointsHub } = await import("./points.server");
     return pointsHub(db, context.userId);
+  });
+
+/** Collect what your milestones have paid so far: one of them, or everything waiting. */
+export const claimMilestones = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { key?: MilestoneKey }) => z.object({ key: z.enum(MILESTONES.map((m) => m.key) as [MilestoneKey, ...MilestoneKey[]]).optional() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const { collectMilestones } = await import("./points.server");
+    return collectMilestones(db, context.userId, data.key);
+  });
+
+/** Who earned the most this week, and the highest levels. */
+export const getPointsBoard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await admin();
+    const { pointsBoardFor } = await import("./points.server");
+    return pointsBoardFor(db, context.userId);
   });
 
 /** The live game page is open and visible: start the server-side watch timer. */

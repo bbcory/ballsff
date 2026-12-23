@@ -19,7 +19,7 @@ const FEATURES = [
   { icon: HeartPulse, title: "Status", text: "The injury report for every sport, with recovery timelines and a 3D body view.", to: "status" as const, cta: "See injuries", free: true },
   { icon: Layers, title: "Player Cards", text: "Collect players. Cards level up from their real games, plus 5-copy Moment Cards.", to: "signup" as const, cta: "Get a free card", free: false },
   { icon: Ticket, title: "Stubs", text: "Log every game, race and tournament you go to and build your stadium passport.", to: "signup" as const, cta: "Start logging", free: false },
-  { icon: Crown, title: "BB Points and levels", text: "Earn points for playing, following games, daily challenges and free Live Picks. Climb 30 levels and spend points on packs and profile gear.", to: "signup" as const, cta: "Start earning", free: false },
+  { icon: Crown, title: "BB Points and levels", text: "Earn points for playing, following games, daily challenges and free Live Picks. Climb 100 levels and spend points on packs and profile gear.", to: "signup" as const, cta: "Start earning", free: false },
 ];
 
 function FeatureLink({ to, children, className }: { to: (typeof FEATURES)[number]["to"]; children: ReactNode; className: string }) {

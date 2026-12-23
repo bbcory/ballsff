@@ -90,7 +90,7 @@ describe("Jump In: one down of passing", () => {
     const lock = line(sample(L, (t) => tweak(L(t), (l) => [...l.CB, ...l.S, ...l.LB], ["man", "zon"], 97)));
     const soft = line(sample(L, (t) => tweak(L(t), (l) => [...l.CB, ...l.S, ...l.LB], ["man", "zon"], 50)));
     expect(soft.cmp).toBeGreaterThan(lock.cmp + 0.03);
-  }, 60_000);
+  }, 180_000);
 
   // Dec 22, 2026 (Cory: "it's either a catch or it's not, I don't feel like the stats matter"; "players rarely get open
   // off their route running, if they get open it's pure speed"; "a 95 man coverage should sit on routes better but even

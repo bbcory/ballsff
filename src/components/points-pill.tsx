@@ -31,6 +31,7 @@ function rewardLabel(r: LevelReward): string {
     case "packs": return `${r.count} bonus ${r.count === 1 ? "pack" : "packs"}`;
     case "vault": return `${r.count} Vault ${r.count === 1 ? "pack" : "packs"}`;
     case "set_points": return `+${r.amount.toLocaleString()} Set Points`;
+    case "savers": return `${r.count} streak ${r.count === 1 ? "saver" : "savers"}`;
     case "perk": return r.text;
     default: return r.name;
   }
@@ -54,7 +55,7 @@ export function celebrateLevel(e: PointsEvent) {
     hero: (
       <div className="mx-auto flex w-[280px] flex-col items-center gap-4">
         <LevelBadge level={e.level} size="xl" />
-        <div className="w-full space-y-2 rounded-2xl border border-warning/40 bg-background/60 p-3">
+        <div className="w-full space-y-2 rounded-2xl border border-primary/40 bg-background/60 p-3">
           {(e.rewards ?? []).map((r, i) => (
             <div key={i} className="flex min-h-8 items-center justify-center"><RewardPreview reward={r} big /></div>
           ))}
@@ -70,7 +71,17 @@ export function announcePoints(events: PointsEvent[]) {
   const rest = events.filter((e) => e.kind !== "level" && e.amount > 0);
   if (rest.length === 1) toast.success(`+${rest[0]!.amount} BB Points`, { description: rest[0]!.label });
   else if (rest.length > 1) toast.success(`+${rest.reduce((n, e) => n + e.amount, 0)} BB Points`, { description: rest.map((e) => e.label).join(" · ") });
-  for (const l of levels) celebrateLevel(l);
+  // Used a saver: worth knowing even though it pays nothing.
+  for (const e of events) if (e.kind === "saver") toast.success("Your streak is safe", { description: e.label });
+  if (levels.length <= 1) for (const l of levels) celebrateLevel(l);
+  else {
+    // Several levels at once is one moment, with everything they gave.
+    const top = levels.reduce((a, b) => ((b.level ?? 0) > (a.level ?? 0) ? b : a));
+    const all = levels.flatMap((l) => l.rewards ?? []);
+    const points = all.reduce((n, r) => n + (r.type === "points" ? r.amount : 0), 0);
+    const packs = all.reduce((n, r) => n + (r.type === "packs" ? r.count : 0), 0);
+    celebrateLevel({ ...top, rewards: [{ type: "points" as const, amount: points }, ...(packs ? [{ type: "packs" as const, count: packs }] : []), ...all.filter((r) => r.type === "item" || r.type === "perk" || r.type === "vault")].slice(0, 7) });
+  }
 }
 
 /**
@@ -123,12 +134,12 @@ export function PointsPill({ className = "", compact = false }: { className?: st
     <Link
       to="/points"
       aria-label={`BB Points: ${data?.balance ?? 0}${data ? `, Level ${data.level.level}` : ""}${streak ? `, ${streak}-day streak` : ""}`}
-      className={`relative flex h-8 shrink-0 items-center gap-1 rounded-full border border-warning/40 bg-surface-2 pl-0.5 pr-1.5 text-[11px] font-bold tabular-nums text-warning ${className}`}
+      className={`relative flex h-8 shrink-0 items-center gap-1 rounded-full border border-primary/40 bg-surface-2 pl-0.5 pr-1.5 text-[11px] font-bold tabular-nums text-primary ${className}`}
     >
       {data ? <LevelBadge level={data.level.level} size="xs" className="ml-0.5" /> : <Coins className="ml-1 h-3.5 w-3.5" />}
       {data ? short(data.balance) : "–"}
       {streak > 1 && (
-        <span className={`flex items-center text-[10px] text-foreground/80 ${compact ? "max-sm:hidden" : ""}`}><Flame className="h-3 w-3 text-warning" />{streak}</span>
+        <span className={`flex items-center text-[10px] text-foreground/80 ${compact ? "max-sm:hidden" : ""}`}><Flame className="h-3 w-3 text-primary" />{streak}</span>
       )}
       {data && (data.checkedIn === false || (moved && games.data)) && <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-background bg-primary" />}
     </Link>

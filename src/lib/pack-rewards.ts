@@ -5,7 +5,7 @@
  */
 import type { VaultFloor } from "./points";
 
-export type PackRewardKey = "streak7" | "fantasyWin" | "fantasyPlayoffWin" | "fantasyTitle" | "livePicks" | "gamesSweep";
+export type PackRewardKey = "streak7" | "fantasyWin" | "fantasyPlayoffWin" | "fantasyTitle" | "livePicks" | "gamesSweep" | "questSweep";
 
 export interface PackReward {
   key: PackRewardKey;
@@ -31,10 +31,11 @@ export const PACK_REWARDS: Record<PackRewardKey, PackReward> = {
   fantasyTitle: { key: "fantasyTitle", kind: "vault", floor: "goldfoil", title: "League champion", how: "Win your league: a pack with a guaranteed Gold or better.", earned: "League champion: a pack with a guaranteed Gold or better is waiting.", to: "/matchups" },
   livePicks: { key: "livePicks", kind: "bonus", title: "Live Picks run", how: `Get ${PICKS_FOR_PACK} Live Picks right in a row. One pack a day.`, earned: `${PICKS_FOR_PACK} Live Picks in a row. A free pack is waiting.`, to: "/live" },
   gamesSweep: { key: "gamesSweep", kind: "bonus", title: "Sweep the daily Games", how: "Finish every daily game in a sport. One pack a day.", earned: "Every daily game done. A free pack is waiting.", to: "/games" },
+  questSweep: { key: "questSweep", kind: "vault", floor: "holo", title: "All 4 weekly quests", how: "Finish every quest in a week (Tuesday to Monday): a pack with a guaranteed Chrome or better.", earned: "All 4 weekly quests done: a pack with a guaranteed Chrome or better is waiting.", to: "/points" },
 };
 
 /** Order shown to players. */
-export const PACK_REWARD_LIST: PackReward[] = [PACK_REWARDS.streak7, PACK_REWARDS.fantasyWin, PACK_REWARDS.livePicks, PACK_REWARDS.gamesSweep, PACK_REWARDS.fantasyPlayoffWin, PACK_REWARDS.fantasyTitle];
+export const PACK_REWARD_LIST: PackReward[] = [PACK_REWARDS.streak7, PACK_REWARDS.fantasyWin, PACK_REWARDS.livePicks, PACK_REWARDS.gamesSweep, PACK_REWARDS.questSweep, PACK_REWARDS.fantasyPlayoffWin, PACK_REWARDS.fantasyTitle];
 
 export function streakPackDue(streakDay: number): boolean {
   return streakDay > 0 && streakDay % STREAK_PACK_EVERY === 0;

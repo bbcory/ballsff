@@ -171,7 +171,7 @@ function OnboardingFlow({ onDone }: { onDone: () => void }) {
                   ? { to: "/baller", icon: Sparkles, title: "Big Baller", sub: "Ask who to start — it knows your team" }
                   : { to: "/lab", icon: FlaskConical, title: "The Lab", sub: "Trade grades, start/sit and breakouts" },
                 { to: "/cards", icon: Layers, title: "Cards", sub: "A free Player Card and a free pack daily" },
-                { to: "/points", icon: Crown, title: "BB Points", sub: "Daily challenges and 30 levels" },
+                { to: "/points", icon: Crown, title: "BB Points", sub: "Daily challenges and 100 levels" },
                 { to: "/stubs", icon: Ticket, title: "Stubs", sub: "Log the games you go to" },
               ].map((o) => (
                 <Link key={o.to} to={o.to} search={{} as never} onClick={() => void finishEarly()} className="panel flex flex-col gap-1 p-3 active:bg-surface-2">
