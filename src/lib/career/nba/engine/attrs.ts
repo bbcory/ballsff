@@ -107,4 +107,9 @@ export function tendOf(r: Ratings, pos: HoopsPos): NTend {
   };
 }
 
+/** Feel by age for a player who has only played (nothing studied): 17 → 42, about 5 a year to 22, then slower. */
+export const feelAt = (age: number) => Math.round(clamp(age <= 22 ? 42 + (age - 17) * 5 : 67 + (age - 22) * 4.75, 38, FEEL_AT_PEAK));
+/** His feel today: what he has earned, and never less than his years alone would have taught him. */
+export const feelOf = (now: Ratings, age: number) => Math.max(now[FEEL] ?? 0, feelAt(age));
+
 export const isHoopsAttr = (k: string): k is HoopsAttr => (HOOPS_ATTRS as string[]).includes(k);
