@@ -32,6 +32,7 @@ export function CareerTab() {
   });
   const [cards, setCards] = useState<(CareerCard | null)[] | null>(null);
   const [kit, setKit] = useState<Kit | null | undefined>();
+  const [failed, setFailed] = useState(false);
   const [making, setMaking] = useState<number | null>(null);
   const [menu, setMenu] = useState<CareerCard | null>(null);
   const [n, setN] = useState(0);
@@ -40,7 +41,8 @@ export function CareerTab() {
     setCards(null);
     setKit(undefined);
     void listCareers(sport).then((c) => !gone && setCards(c));
-    void loadKit(sport).then((k) => !gone && setKit(k), () => !gone && setKit(null));
+    setFailed(false);
+    void loadKit(sport).then((k) => !gone && setKit(k), () => !gone && (setFailed(true), setKit(null)));
     return () => void (gone = true);
   }, [sport, n]);
   const open = (slot: number) => void navigate({ to: "/rebuild/$slot", params: { slot: slotParam(sport, slot) }, search: { tab: "hub" } });
@@ -54,7 +56,7 @@ export function CareerTab() {
   };
   const mine = (cards ?? []).filter((c): c is CareerCard => !!c);
   const free = (cards ?? []).findIndex((c) => !c);
-  const start = kit === undefined ? "Loading" : kit === null ? "Not ready yet" : mine.length ? "New career" : "Create your player";
+  const start = kit === undefined ? "Loading" : failed ? "Didn't load. Try again" : kit === null ? "Not ready yet" : mine.length ? "New career" : "Create your player";
   return (
     <div className="cr-front">
       <SportRail sport={sport} keys={CAREER_SPORTS as SportKey[]} teams={() => undefined} onPick={pick} />
@@ -95,7 +97,7 @@ export function CareerTab() {
         ))}
       </div>
       {cards && free >= 0 && (
-        <button type="button" disabled={!kit} onClick={() => setMaking(free)} className={`${mine.length ? "rx-alt" : "rx-cta"} mt-3 disabled:opacity-45`}>
+        <button type="button" disabled={!kit && !failed} onClick={() => (failed ? setN((x) => x + 1) : setMaking(free))} className={`${mine.length ? "rx-alt" : "rx-cta"} mt-3`}>
           {kit && <Plus className="h-5 w-5" aria-hidden />}
           {start}
         </button>

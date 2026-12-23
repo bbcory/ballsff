@@ -121,8 +121,32 @@ export const featsOf = (s: CareerSave) => new Set(s.facts.filter((f) => f.k === 
 /** A choice, a drill, or moving the calendar on. */
 export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: string; score?: number }): Out {
   const step = k.world.act(s.world, s.player, todo, input);
-  const save = fitLoadouts(k, tell(k, take(k, s, step)));
-  return { save, notes: step.notes ?? [], facts: step.facts };
+  let from = s;
+  const badges: BadgeUp[] = [];
+  if (step.results?.length) {
+    // Games he skipped past still teach him: the same growth a simmed game gives, one after another.
+    const stage = k.world.now(s.world, s.player).stage;
+    for (const r of step.results) {
+      const grown = growFrom(from.player, { ...r, wear: 0 }, k.engine, coachingOf(k, from));
+      const b = badgesAfter(grown.player, r.badgeXp, k.engine, stage, featsOf(s));
+      badges.push(...b.ups);
+      from = { ...from, player: b.player };
+    }
+  }
+  const save = fitLoadouts(k, tell(k, take(k, from, step)));
+  const notes = [...(step.notes ?? [])];
+  const n = step.results?.length ?? 0;
+  if (n > 1) {
+    const [was, is] = [ovrOf(k, s.player), ovrOf(k, save.player)];
+    notes.push(`${n} games went by.${is > was ? ` You went from a ${was} to a ${is}.` : ` You're still a ${is}.`}`);
+  }
+  return { save, notes, facts: step.facts, ...(n ? { badges } : {}) };
+}
+
+/** How well he's taught: his staff, and how much film he watches. */
+function coachingOf(k: Kit, s: CareerSave): Record<string, number> {
+  const film = s.player.badges["film"]?.tier ?? 0;
+  return Object.fromEntries(Object.keys(k.engine.growth.groups).map((g) => [g, (k.world.coaching?.(s.world)[g] ?? 1) * (1 + film * 0.02)]));
 }
 
 /** The game behind a todo, with how people feel about him worked in. */
@@ -136,9 +160,7 @@ export function askFor(k: Kit, s: CareerSave, todo: string, mode: GameMode): Gam
 export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r: GameResult): Out {
   const now = k.world.now(s.world, s.player);
   const iron = s.player.badges["iron"]?.tier ?? 0;
-  const film = s.player.badges["film"]?.tier ?? 0;
-  const coaching = Object.fromEntries(Object.keys(k.engine.growth.groups).map((g) => [g, (k.world.coaching?.(s.world)[g] ?? 1) * (1 + film * 0.02)]));
-  const grown = growFrom(s.player, { ...r, wear: r.wear * (1 - iron * 0.07) }, k.engine, coaching);
+  const grown = growFrom(s.player, { ...r, wear: r.wear * (1 - iron * 0.07) }, k.engine, coachingOf(k, s));
   const b = badgesAfter(grown.player, r.badgeXp, k.engine, now.stage, featsOf(s));
   const mid: CareerSave = { ...s, player: b.player };
   const step = k.world.played(s.world, b.player, todo, r);
