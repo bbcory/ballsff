@@ -992,3 +992,72 @@ describe("Jump In: the strip (Dec 22, 2026)", () => {
     expect(replayDown(o(), JSON.parse(JSON.stringify(sim.inputs))).result).toEqual(sim.result);
   }, 90_000);
 });
+
+// Dec 23, 2026 (Cory: "if you are able to perfect not using the target pass it should be quite a bit better and have
+// way more upside"; "half the time i have a deep/contested catch i cant even tell it was a catch").
+describe("Jump In: free aim and coming down with it", () => {
+  const save = newSave(pack, 6, 0, 3);
+  const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
+  /** Throw to the first read a second and a half in: locked, or free and `off` yards from where he'll be. */
+  const throwAll = (free: boolean, off: number) => {
+    let yards = 0;
+    let caught = 0;
+    let n = 0;
+    for (const play of PASS_PLAYS)
+      for (const look of DEF_LOOKS)
+        for (let k = 0; k < 4; k++) {
+          const sim = new PlaySim({ off: L((k * 3) % 32), def: L((k * 3 + 7) % 32), play, look, los: 30, rng: makeRng(9000 + n) });
+          sim.snap();
+          for (let i = 0; i < 60 * 14 && !sim.result; i++) {
+            if (sim.phase === "live" && sim.t >= 1.5) {
+              // (The locked aim knows where he'll be; the free throw is measured from there.)
+              const r = sim.targets.find((x) => x.role === play.read) ?? sim.targets[0]!;
+              const a = sim.aimAt(r.x, r.y, "lob");
+              // (Misses go every way round him, not just to one side.)
+              if (free) sim.throwAt(a.x + Math.cos(n * 2.4) * off, a.y + Math.sin(n * 2.4) * off, "lob", 0.4, 1);
+              else sim.throwAt(r.x, r.y, "lob", 0.4);
+            }
+            sim.step();
+          }
+          n++;
+          if (sim.result?.kind === "pass") {
+            caught++;
+            yards += sim.result.yards;
+          }
+        }
+    return { yds: yards / n, cmp: caught / n };
+  };
+
+  it("a perfect free throw beats a locked one by a lot, and a bad one is worse", () => {
+    const locked = throwAll(false, 0);
+    const perfect = throwAll(true, 0);
+    const bad = throwAll(true, 5);
+    expect(perfect.yds).toBeGreaterThan(locked.yds * 1.3);
+    expect(perfect.cmp).toBeGreaterThanOrEqual(locked.cmp - 0.02);
+    expect(bad.yds).toBeLessThan(locked.yds);
+    expect(bad.cmp).toBeLessThan(locked.cmp - 0.1);
+  }, 60_000);
+
+  it("a contested catch is held long enough to be seen before the tackle, and a free throw replays exactly", () => {
+    let seen = 0;
+    for (let k = 0; k < 200 && seen < 12; k++) {
+      const o = () => ({ off: L(k % 32), def: L((k + 9) % 32), play: PASS_PLAYS[k % PASS_PLAYS.length]!, look: DEF_LOOKS[k % 4]!, los: 40, rng: makeRng(5200 + k) });
+      const sim = new PlaySim(o());
+      sim.snap();
+      let at = -1;
+      for (let i = 0; i < 60 * 14 && !sim.result; i++) {
+        if (sim.phase === "live" && sim.t >= 1.7) {
+          const r = sim.targets[k % sim.targets.length]!;
+          sim.throwAt(r.x, r.y + 1, "lob", 0.4, k % 2);
+        }
+        sim.step();
+        if (at < 0 && sim.events.some((e) => /^catch:(jump|traffic|dive)/.test(e))) at = sim.t;
+      }
+      if (at < 0 || sim.result?.td) continue;
+      seen++;
+      expect(sim.t - at).toBeGreaterThan(0.15);
+      expect(replayDown(o(), JSON.parse(JSON.stringify(sim.inputs))).result).toEqual(sim.result);
+    }
+    expect(seen).toBeGreaterThan(5);
+  }, 60_000);
+});

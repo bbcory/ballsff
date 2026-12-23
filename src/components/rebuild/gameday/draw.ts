@@ -63,7 +63,7 @@ export interface Kit {
 
 export interface Overlay {
   /** Slingshot: where the throw is aimed (yards), its kind and how settled the aim is (0–1). */
-  aim?: { x: number; y: number; kind: "bullet" | "touch" | "lob"; settle: number; pull: [number, number, number, number]; /** Receiver the throw is locked onto, if any. */ on?: string | null } | undefined;
+  aim?: { x: number; y: number; kind: "bullet" | "touch" | "lob"; settle: number; /** Free aim: nobody is locked on, the ball goes right here. */ free?: boolean; pull: [number, number, number, number]; /** Receiver the throw is locked onto, if any. */ on?: string | null } | undefined;
   /** Seconds since the screen opened (for small animations). */
   clock: number;
   /** Camera shake in pixels. */
@@ -422,10 +422,19 @@ export class Fx {
       if (e && text) {
         const life = kind === "dive" ? 0.7 : 0.5;
         this.acts.set(id, { kind, life, max: life });
-        if (text[0]) this.tags.push({ id, text: text[0], life: 1.2, plain: true });
+        // (A perfect ball already has its words over him: one label at a time.)
+        if (text[0] && !this.tags.some((t) => t.id === id && t.text === "PERFECT BALL")) this.tags.push({ id, text: text[0], life: 1.2, plain: true });
         if (kind === "dive") this.burst("turf", e.x, e.y, 12, turf, 6, 0.5);
         if (kind === "jump" || kind === "traffic") this.burst("spark", e.x, e.y, 8, ["#ffffff", "#ffe27a"], 6, 0.3, 0.14);
         if (kind === "toe") this.ring(e.x, e.y, "#ffffff", 0.6);
+      }
+    } else if (event.startsWith("placed:")) {
+      const [, how = "", id = ""] = event.split(":");
+      const e = sim.byId.get(id);
+      this.tags.push({ id, text: how === "2" ? "PERFECT BALL" : "GOOD BALL", life: 1.4, plain: how !== "2" });
+      if (e && how === "2") {
+        this.ring(e.x, e.y, "#ffd21f", 0.7);
+        this.burst("spark", e.x, e.y, 16, ["#ffd21f", "#fff3b0"], 8, 0.5, 0.16);
       }
     } else if (event.startsWith("shook:") || event.startsWith("jumped:") || event.startsWith("jam:")) {
       // The route battle, said out loud: who won the break (or the press at the line), over the man it happened to.
