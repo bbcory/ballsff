@@ -14,7 +14,7 @@ numbers and why, and what is left.
 | 4 | Full game and Moments, `GameResult` | **Done** (badge progress is filled in by Part 5) |
 | 5 | Badges | **Done** |
 | 6 | Animation sets | **Done**: 32 sets, each looked at in recorded frames (see "What is left" for the ones not built) |
-| 7 | Growth and wear numbers, simulated careers | First numbers in `growth.ts`; not checked yet |
+| 7 | Growth and wear numbers, simulated careers | **Done**: 1,000 careers per archetype, both ways of playing (numbers below) |
 
 ## Files
 
@@ -130,9 +130,10 @@ The name on the player is `cx`, not `c`: league players already use `c` for thei
 
 Look: `lookOf` passes skin, hair, beard, body shape and arm tattoos to the model when their ids are ones the
 basketball model already knows (appearance.ts `HAIR`, `FACE`, `BUILD_RANGE`); anything else falls back to the
-model's own steady choice. Gear slots it understands today (`gearLook`): `headband` (wide/thin/none) +
-`headbandColor`, `armSleeve`, `wristband`, `kneePad`, `legSleeve` (none/left/right/both), `goggles` (on/off),
-`shoeColor`, `sockColor`.
+model's own steady choice. Gear: `toGame` puts the outfit's picks on him as `cx.gear`; the model itself keeps only
+the headband (the world's `gearLook`) and the world's `dress()` cuts the rest into his body in `player3d.ts`
+(one line, career players only). A career game always uses the new players (`forceNewPlayers` in
+`gameday/mocap.ts`, on while the career game screen is up), because looks and gear only show on them.
 
 ## Part 3: playing as one player
 
@@ -261,6 +262,43 @@ to the plain one (dunks: to the best he can do).
   set above was looked at that way on the classic players, and the dunks, finger roll, reverse and fadeaway on the
   new players too. Dropped for not looking different enough: a hook shot.
 
+## Part 7: growth, age and wear
+
+`growth.ts` is the whole table: which ratings a growth group feeds (`GROWTH_GROUPS`), what age does (`ageCurve`)
+and what fades (`PHYSICAL`). `result.ts` has what a hand-played game is worth and the wear.
+
+- **Growth by age**: 1.25 up to 19, sliding to 0.97 at 23, 0.81 at 27, then down to 0.2 from 30 on.
+- **By position** (`POS_GAIN`): PG 1.34, SG 1.3, SF 1.17, PF/C 1.12. A big man's box score pays more growth than a
+  guard's for the same quality of night, so guards are evened up.
+- **Fade**: nothing through 30. Then 1.4 points the first year and 1 more each year after (2.4, 3.4 … up to 7 a
+  year), off everything in `PHYSICAL`: speed, acceleration, vertical, stamina, speed with the ball, dunk, lay-up,
+  close shot, perimeter and interior defense, steal, block, both rebounds. Shooting (mid, three, free throw),
+  handle, passing, post moves, strength and feel never fade. Heavy wear makes it faster (the shared core's rule).
+- **Hand-played games**: `HAND_GROWTH` 0.34 per graded good play on top of the stat line; a well-played Full game
+  comes to about 1.45 simmed ones.
+- **Wear**: the world's formula plus contact (drives, post-ups, charges taken) in `wearOf`.
+
+**The check**: `bun scripts/career-nba/careers.ts 1000` (add a position to run one; five side by side take about
+25 minutes). 1,000 careers for each of the 30 starter builds, once played well (every game Full and played well,
+good drill scores) and once average (every game simmed, ordinary drills). Results, Dec 23:
+
+| Target in PLAN.md | Result |
+| --- | --- |
+| Well played reaches his ceilings about 26 | 100 to 105% of the climb at 26 at every position (feel carries him a point or two past the builder ceiling); about 90% at 24 |
+| Average played, about 85% | 69 to 86% at 26 (most builds 75 to 82), and he tops out at 28 to 30 at 86 to 92 overall against ceilings of 91 to 93. Guards who live on the dribble are the slowest |
+| Well built and well played peaks 90 to 95 | Median peak 92 to 95 for all 30 builds |
+| 99 is rare | 0 in 60,000 careers without breakthroughs. It needs breakthroughs, as planned |
+| No build's median peak more than 2 from the others at its position | Well played: spread of 1 to 3 points across the six builds (C is 3: Stretch Rim Protector 95, Post Scorer 92). Average played: 2 to 4 |
+| Physical ratings 6 to 12 below peak by 34 | About 10 (7 from age alone, the rest wear) |
+
+By age, well played, overall (median): guards 94 at 30, 90 at 34, 86 at 36, 81 at 38. Wings 93, 88, 83, 76. Bigs
+93, 86, 79, 71. Bigs fall hardest because more of what they do is legs. A whole real career through the shared
+core (`bun scripts/gameday/career-life.ts nba SG 1 11`): 93 at 30, 91 at 32, 88 at 34, 85 at 35, 83 at 36, retired
+at 36 (it was a flat 90 to 36 before).
+
+Not perfect: the average-played player is a bit short of 85% at 26 at guard, and the Post Scorer center peaks 4
+below the best center when simmed (the league's stat lines don't reward a post game much).
+
 ## Decisions the owner should know
 
 - Feel for the game is not in the builder at all (his instruction), so two players with the same build differ by
@@ -271,6 +309,15 @@ to the plain one (dunks: to the best he can do).
   edge in the game itself (dunks, speed, badges).
 
 ## What is left
+
+- `game.ts` still carries its own `atLevel` and `planWith`. The world now exports its own, but they have moved on
+  (its Sim gives a school star a bigger share of the offense, `sidesOf`), so a played school game and a simmed one
+  are no longer set up exactly alike. Switching `CareerGame` to `sidesOf(ask)` is the fix; it changes game balance,
+  so it wants a fresh look at scoring by hand afterwards.
+
+- Aging: training points can still buy back some of what age takes (the shared core's `place` doesn't know about
+  fading). Football engine asked Main to make that cost more; the same change would help here.
+- Average-played guards reach about 75% of their climb by 26, not 85% (they get there by 28 to 30).
 
 - A good thumb still scores about 70% more by hand than the same player simmed (25 a game against 15). The brake
   (Part 4) keeps it from being 38; it may want tightening once people have played.

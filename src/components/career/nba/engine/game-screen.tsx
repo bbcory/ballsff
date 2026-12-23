@@ -12,6 +12,7 @@ import type { Note } from "@/lib/career/nba/engine/grade";
 import { CALLS, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { GameScreen, isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
+import { forceNewPlayers } from "@/components/rebuild/nba/gameday/mocap";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { LEVEL_EASE, readHoopPrefs } from "@/components/rebuild/nba/gameday/prefs";
 import type { GameScreenProps } from "../../slots";
@@ -40,6 +41,12 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     const kit = (s: typeof ask.us): CourtKit => ({ c: s.c, c2: s.c2, ab: s.ab, city: s.name, name: s.name });
     return ask.home ? [kit(ask.us), kit(ask.them)] : [kit(ask.them), kit(ask.us)];
   }, [ask]);
+
+  // His look and gear only show on the new players, so a career game always uses them.
+  useEffect(() => {
+    forceNewPlayers(true);
+    return () => forceNewPlayers(false);
+  }, []);
 
   useEffect(() => {
     if (ref.current) return;

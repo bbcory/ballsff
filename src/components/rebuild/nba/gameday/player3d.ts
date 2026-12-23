@@ -13,6 +13,7 @@ import { CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
 import { MOVES, type Ent } from "@/lib/rebuild/nba/play/sim";
 import { appearanceOf, knownLook, type Appearance, type Sides } from "@/lib/rebuild/nba/play/appearance";
 import { shapeFace } from "@/lib/rebuild/nba/play/face-shape";
+import { dress } from "@/components/career/nba/world/gear3d";
 import { headwear } from "./hair";
 import { lookOf, PLAIN, type Look } from "./looks";
 import { addClip, bodyFile, M, MO_N, realReady, strideOf, type ClipId } from "./mocap";
@@ -1318,6 +1319,8 @@ export class Rig {
       this.tint.forEach((v, i) => (c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v));
       geo.setAttribute("color", new THREE.BufferAttribute(c, 3));
     }
+    // Career only: what he wears, cut into the same geometry (no extra draw).
+    if (e.pl.cx?.gear) dress(geo, e.pl.cx.gear, { H, reach: ap?.build.reach ?? 1, righty: this.righty });
     const cv = document.createElement("canvas");
     cv.width = AW;
     cv.height = AH;
