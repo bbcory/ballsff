@@ -124,15 +124,19 @@ export function offenseSpots(sim: HoopSim, side: 0 | 1) {
     return;
   }
   for (const e of rest) fill(e);
+  if (sim.career) careerSpots(sim, h, mates);
 
   // Nobody stands and watches: every second or so somebody goes, most likely the man whose defender has lost him.
   if (cutter || play === "iso" || sim.playT < 60 || sim.n % 40 !== 0 || rimDist(h.x, h.y) > 36 || sim.ball.state !== "held") return;
   const roll = sim.rng.next();
   let who: Ent | null = null;
   let top = 0;
+  const person = sim.career ? sim.me() : null;
   for (const e of rest) {
     const d = sim.ents[e.man];
     const r = rimDist(e.x, e.y);
+    // A person's own player cuts when the person says so.
+    if (e === person) continue;
     if (!d || d.side === e.side || r < 14 || dist(e, e.tx, e.ty) > 6) continue;
     // Overplayed (his man up on him or turned to the ball) is when a cutter goes; a shooter left alone stays put.
     const gap = Math.hypot(d.x - e.x, d.y - e.y);
@@ -158,6 +162,48 @@ export function offenseSpots(sim: HoopSim, side: 0 | 1) {
       }
     }
   }
+}
+
+/** How long a call off the ball stands, in steps. */
+export const CALL_FOR = 150;
+
+/**
+ * Career: what the person's player asked for off the ball. A screen for him: the nearest big goes and stands in
+ * his defender's way. Setting one himself: he is run to the ball handler's defender (until the stick says otherwise).
+ */
+function careerSpots(sim: HoopSim, h: Ent, mates: Ent[]) {
+  const me = sim.me();
+  if (!me || me === h || !mates.includes(me)) return;
+  const d = sim.ents[me.man];
+  if (sim.n - sim.asked.screen < CALL_FOR && d && d.side !== me.side) {
+    const others = mates.filter((e) => e !== me && e.cut === 0);
+    if (others.length) {
+      // The biggest man within reach; he stands on the ball side of the defender, where the defender has to go.
+      const s = others.reduce((a, b) => (b.pl.ht * 1.5 - dist(b, d.x, d.y) > a.pl.ht * 1.5 - dist(a, d.x, d.y) ? b : a));
+      const len = Math.hypot(h.x - d.x, h.y - d.y) || 1;
+      s.tx = d.x + ((h.x - d.x) / len) * 2.4;
+      s.ty = d.y + ((h.y - d.y) / len) * 2.4;
+      s.slot = -1;
+    }
+  }
+  if (sim.n - sim.asked.pick < CALL_FOR) {
+    const hd = sim.ents[h.man];
+    if (hd && hd.side !== me.side) {
+      // Beside the man on the ball, toward the middle of the floor.
+      me.tx = hd.x + (h.x < CT.rimX ? 2.3 : -2.3);
+      me.ty = hd.y + 0.4;
+      me.slot = -1;
+    }
+  }
+}
+
+/** Career: his own screen is set (he is standing beside the man on the ball). Which way the ball handler should go to use it: −1, 1, or 0 for no screen. */
+function pickSide(sim: HoopSim, h: Ent, ux: number, uy: number): number {
+  if (!sim.career || sim.n - sim.asked.pick >= CALL_FOR) return 0;
+  const me = sim.me();
+  const hd = sim.ents[h.man];
+  if (!me || me === h || !hd || Math.hypot(me.x - hd.x, me.y - hd.y) > 3.4 || Math.hypot(me.vx, me.vy) > 2.5) return 0;
+  return (me.x - h.x) * uy - (me.y - h.y) * ux > 0 ? 1 : -1;
 }
 
 /** What a shot by `e` standing still would be worth in points, if he had the ball. */
@@ -192,6 +238,13 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
     const cross = (d.x - h.x) * uy - (d.y - h.y) * ux;
     side2 = cross > 0 ? 1 : -1;
     h.slot = side2 < 0 ? -2 : -3;
+  }
+  // Career: the person set a screen for him. Come off it, now.
+  const pick = pickSide(sim, h, ux, uy);
+  if (pick) {
+    side2 = pick;
+    h.slot = side2 < 0 ? -2 : -3;
+    if (sim.drive < sim.n) sim.drive = sim.n + 80;
   }
   const blocked = d ? Math.hypot(d.x - h.x, d.y - h.y) < 4.2 && (d.x - h.x) * ux + (d.y - h.y) * uy > 0 : false;
   const bend = blocked ? 0.95 : 0.15;
@@ -241,17 +294,23 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
   // Look for a better shot than his own.
   let best: Ent | null = null;
   let top = Math.max(ev + 0.12, cont - 0.05);
+  // Career: the person's player. His teammates look for him as much as he has earned, and hear him call for it.
+  const person = sim.career ? sim.me() : null;
+  const calling = !!person && sim.n - sim.asked.ball < CALL_FOR;
   for (const m of sim.side(side)) {
     if (m === h) continue;
     const risk = sim.passRisk(h, m).p;
-    if (risk > 0.22) continue;
+    if (risk > (m === person && calling && sim.career!.trust >= 70 ? 0.34 : 0.22)) continue;
     // A pass into the paint is the hardest one to complete and the first one a defense takes away.
-    const w = worth(sim, m) * (rimDist(m.x, m.y) < 8 ? 0.8 : 1) - risk * 1.2 + (m.pl.td.us - 50) * 0.006;
+    let w = worth(sim, m) * (rimDist(m.x, m.y) < 8 ? 0.8 : 1) - risk * 1.2 + (m.pl.td.us - 50) * 0.006;
+    if (m === person) w += (sim.cred - 50) * 0.006 + (calling ? 0.22 + sim.cred * 0.002 : 0) + (m.cut > 0 && sim.beatHisMan(m) ? 0.3 : 0);
     if (w > top) {
       top = w;
       best = m;
     }
   }
+  // He called for it and he is the best look: it comes now, not on the next beat.
+  if (best && best === person && calling && sim.playT > 30 && h.caught > 20 && rng.next() < 0.3 + sim.cred * 0.004) return sim.throwBall(h, best.i);
   if (best && sim.playT > 50 && h.caught > 45 && sim.n % 20 === 0 && rng.next() < 0.45) return sim.throwBall(h, best.i);
   // Nothing there: put a move on his man now and then.
   if (d && blocked && h.cd === 0 && sim.playT > 40 && rng.next() < 0.16) {
