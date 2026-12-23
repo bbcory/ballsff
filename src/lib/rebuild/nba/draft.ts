@@ -335,11 +335,13 @@ export function needs(save: NbaSave, t: number): Record<NPos, number> {
 }
 
 /** How a team rates a prospect: his ceiling and how ready he is, through that team's own eyes, with a nudge for need. */
-function teamView(save: NbaSave, t: number, p: NPlayer, need: Record<NPos, number>): number {
+export function teamView(save: NbaSave, t: number, p: NPlayer, need: Record<NPos, number>): number {
   const noise = (((mixSeed(save.seed, `view:${t}:${p.id}`) >>> 0) % 1000) / 1000 - 0.5) * 5;
   const mode = save.fo[t]!.mode;
+  const nudge = noise + need[p.p] * 1.6 + (p.pr?.tv?.[t] ?? 0);
+  if (p.pr?.v !== undefined) return p.pr.v + nudge - Math.max(0, p.age - 21) * 0.5;
   const potW = mode === "rebuild" ? 0.62 : mode === "contend" ? 0.45 : 0.55;
-  return p.ovr * (1 - potW) + p.pot * potW + noise + need[p.p] * 1.6 - Math.max(0, p.age - 21) * 0.5;
+  return p.ovr * (1 - potW) + p.pot * potW + nudge - Math.max(0, p.age - 21) * 0.5;
 }
 
 /** This year's order once the lottery has run. Owners are read from the picks, so trades made during the draft show. */

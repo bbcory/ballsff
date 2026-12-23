@@ -298,6 +298,7 @@ export function applyOption(save: NbaSave, call: OptionCall, yes: boolean) {
 /** Computer teams make their option calls (and the user's too, where he's handed that job off). */
 export function aiOptions(save: NbaSave, t: number) {
   for (const call of optionCalls(save, t)) {
+    if (call.p.id === save.hold && call.kind === "player") continue;
     if (call.kind === "player") {
       applyOption(save, call, call.lean);
       if (isUser(save, t) && save.off) (deskOff(save, t).pol ??= []).push([call.p.id, call.lean, call.note]);
@@ -312,14 +313,14 @@ export function askScaleOn(day: number): number {
   return day <= 2 ? 1 : Math.max(0.55, 1 - (day - 2) * 0.055);
 }
 
-interface Bid {
+export interface Bid {
   t: number;
   o: Offer;
   score: number;
 }
 
 /** The best offer a computer team can and would make to a free agent today, or null. */
-function teamBid(save: NbaSave, t: number, p: NPlayer, scale: number): Bid | null {
+export function teamBid(save: NbaSave, t: number, p: NPlayer, scale: number): Bid | null {
   const fo = save.fo[t]!;
   const own = p.own === t || p.rfa === t;
   const roster = rosterOf(save, t).filter((x) => x.r !== "tw");
@@ -386,7 +387,7 @@ export function faDay(save: NbaSave): FaDayReport {
   const scale = askScaleOn(day);
   const rng = makeRng(mixSeed(save.seed, `fa:${save.season}:${day}`));
   const pool = freeAgents(save)
-    .filter((p) => !p.pr)
+    .filter((p) => !p.pr && p.id !== save.hold)
     .sort((a, b) => b.ovr - a.ovr);
   // The top of the market moves first: about a third of who's left each day, best first.
   const hear = pool.slice(0, Math.max(12, Math.ceil(pool.length * (day <= 2 ? 0.2 : 0.4))));
@@ -565,7 +566,7 @@ export function aiExtensions(save: NbaSave, t: number) {
   for (const p of rosterOf(save, t)) {
     // A year early, or (for a star whose deal is up) before he ever reaches the market.
     const up = !!p.c && lastYear(p) === save.season && p.ovr >= 84 && p.bird >= 2;
-    if (!p.c || (lastYear(p) !== save.season + 1 && !up)) continue;
+    if (!p.c || p.id === save.hold || (lastYear(p) !== save.season + 1 && !up)) continue;
     if (p.age > 31 || p.ovr < 80 || p.mo < 40) continue;
     const st = talkState(save, p);
     if (!st.can) continue;
@@ -598,7 +599,7 @@ export function spendToFloor(save: NbaSave) {
       if (pay >= lv.floor || count >= 15) break;
       const room = lv.cap - pay;
       const pool = freeAgents(save)
-        .filter((p) => !p.pr && !p.inj)
+        .filter((p) => !p.pr && !p.inj && p.id !== save.hold)
         .sort((a, b) => b.ovr - a.ovr);
       const p = pool[0];
       if (!p) break;

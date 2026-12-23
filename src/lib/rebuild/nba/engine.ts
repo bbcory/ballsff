@@ -303,9 +303,13 @@ export class NGameSim {
   private afterMake = false;
   private tipped: 0 | 1 = 0;
   private slow = 1;
+  /** Seconds in a period: 12 minutes, or shorter for school games (Career mode). */
+  private readonly plen: number;
 
-  constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean } = {}) {
+  constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean; mins?: number } = {}) {
     this.rng = makeRng(seed);
+    this.plen = opts.mins ? (opts.mins / 4) * 60 : PERIOD;
+    this.left = this.plen;
     this.slow = home.slow ?? 1;
     this.log = opts.log ? [] : null;
     const mk = (inp: SideInput, isHome: boolean): Side => {
@@ -448,7 +452,7 @@ export class NGameSim {
   private rotate() {
     const margin = this.sides[0].score - this.sides[1].score;
     const late = this.per >= 3;
-    const slot = this.per >= 4 ? 24 + this.per : this.per * 6 + Math.min(5, Math.floor((PERIOD - this.left) / 120));
+    const slot = this.per >= 4 ? 24 + this.per : this.per * 6 + Math.min(5, Math.floor((this.plen - this.left) / (this.plen / 6)));
     for (let k = 0; k < 2; k++) {
       const s = this.sides[k]!;
       const lead = k === 0 ? margin : -margin;
@@ -795,7 +799,7 @@ export class NGameSim {
       return;
     }
     this.per++;
-    this.left = this.per >= 4 ? OT : PERIOD;
+    this.left = this.per >= 4 ? OT : this.plen;
     for (const s of this.sides) {
       s.q.push(0);
       s.tf = 0;

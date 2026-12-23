@@ -310,6 +310,13 @@ export interface NbaSave {
   story?: Story;
   /** Friends league this save belongs to: the teams people run, and (on the server only) what each GM keeps to himself. See seats.ts. */
   league?: { id: string; name: string; gms: number[]; seats?: Record<number, Seat> };
+  /**
+   * Career mode (src/lib/career/nba/world): nobody runs a team here. `team` is only the club he's with, every front
+   * office is the computer's, and nothing is written to "you".
+   */
+  watch?: 1;
+  /** Career mode: the created player. He picks his own deals and retires when he says so; his ratings come from the career. */
+  hold?: string;
   /** The user's own job: seasons here, standing with the owner (0–100). */
   job: {
     since: number;
@@ -379,7 +386,7 @@ export function findPick(save: Pick<NbaSave, "picks">, key: string): NPick | und
 }
 
 /** Is a person running this team? (The user's team, or any GM's in a friends league.) */
-export const isUser = (save: Pick<NbaSave, "team" | "league">, t: number) => t === save.team || !!save.league?.gms.includes(t);
+export const isUser = (save: Pick<NbaSave, "team" | "league" | "watch">, t: number) => (!save.watch && t === save.team) || !!save.league?.gms.includes(t);
 const HELP: AssistSwitches = { rotation: true, roster: false, scout: false, resign: false, fa: false, draft: false, gleague: true };
 /** Which jobs a GM has handed to his staff. */
 export const assistOf = (save: NbaSave, t: number): AssistSwitches => (t === save.team ? save.assist : (save.league?.seats?.[t]?.assist ?? HELP));
@@ -388,11 +395,13 @@ export const handsOff = (save: NbaSave, t: number, job: keyof AssistSwitches) =>
 
 export function pushNews(save: NbaSave, n: Omit<NNews, "d" | "s">) {
   // In a friends league, a line written to "you" is only for the GM it's about.
+  if (save.watch && /\b(you|your|you're)\b/i.test(`${n.t} ${n.x ?? ""}`)) return;
   const me = save.league && /\b(you|your|you're)\b/i.test(`${n.t} ${n.x ?? ""}`) ? { me: save.team } : {};
   save.news.unshift({ d: save.day, s: save.season, ...n, ...me });
   if (save.news.length > 420) save.news.length = 420;
 }
 export function pushInbox(save: NbaSave, item: Omit<Inbox, "id" | "d">, t = save.team) {
+  if (save.watch) return;
   const box = t === save.team ? save.inbox : save.league?.seats?.[t]?.inbox;
   if (!box) return;
   box.unshift({ id: save.nid++, d: save.day, ...item });
