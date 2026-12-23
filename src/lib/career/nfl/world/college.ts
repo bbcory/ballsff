@@ -29,6 +29,7 @@ import {
   top25,
   type Pair,
 } from "./league";
+import { DRILLS_ON, drillsFor } from "./drills";
 import { makeRoster, meId, overallNow } from "./roster";
 import { addGame, addGameWithout, avgGrade, castName, newRun, record, seasonLine, setPerson, weekOptions } from "./run";
 import { CONFERENCES, SCHOOLS, confAt, rivalOf, school, schoolsIn, type ConfId, type School } from "./schools";
@@ -177,6 +178,11 @@ export function collegeTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   }
   if (col.redshirt) return [{ id: "c:rs-season", kind: "advance", title: "Redshirt season", note: "A year of practice: training points, no games." }];
   if (run.hurt > 0) return [{ id: `c:hurt:${i}`, kind: "advance", title: `${g.when}: out hurt`, note: `${run.hurt} more week${run.hurt === 1 ? "" : "s"} to go. The team plays without you.` }];
+  if (DRILLS_ON && !(run.drilled ?? []).includes(i)) {
+    const list = drillsFor(p.pos);
+    const d = list[(i + col.run.year) % Math.max(1, list.length)];
+    if (d) out.push({ id: `c:drill:${i}:${d.id}`, kind: "drill", title: `Practice: ${d.name}`, note: d.how });
+  }
   if (!run.chose.includes(i)) out.push({ id: `c:choice:${i}`, kind: "choice", title: "This week, off the field", options: weekOptions("college", w.followers) });
   const where = g.neutral ? "vs" : g.home ? "vs" : "at";
   out.push({ id: g.id, kind: "game", title: `${g.name && g.kind !== "conf" && g.kind !== "reg" ? g.name : g.when}: ${where} ${g.vs.name}`, note: stakesOf(col, g, p) });
@@ -527,7 +533,7 @@ function coachMoves(w: NflWorld, facts: Fact[], notes: string[]) {
     const bigger = schoolsIn(col.run.year + 1).filter((x) => x.p > s.p + 6 && x.ab !== col.ab);
     const dest = bigger.length ? (bigger[rng.int(bigger.length)] as School) : null;
     if (dest) {
-      facts.push({ k: "coach.left", v: dest.ab, t: `${col.coach.name} left for ${dest.name}` });
+      facts.push({ k: "coach.left", v: dest.name, t: `${col.coach.name} left for ${dest.name}` });
       notes.push(`${col.coach.name} took the job at ${dest.name}.`);
       col.coachLeftFor = dest.ab;
       newHeadCoach(w, rng.next(), facts, notes);
@@ -535,9 +541,9 @@ function coachMoves(w: NflWorld, facts: Fact[], notes: string[]) {
   }
   if (rng.next() < 0.12) {
     const name = castName(w.seed, "posCoach", `${col.ab}:${col.run.year}`);
-    facts.push({ k: "coach.left", v: "pos", t: `Your position coach, ${col.pos.name}, moved on` });
+    facts.push({ k: "poscoach.left", v: col.pos.name, t: `Your position coach, ${col.pos.name}, moved on` });
     col.pos = { name, trust: 45, yrs: 0 };
-    facts.push({ k: "coach.new", v: name, t: `${name} is your new position coach` });
+    facts.push({ k: "poscoach.new", v: name, t: `${name} is your new position coach` });
   }
 }
 

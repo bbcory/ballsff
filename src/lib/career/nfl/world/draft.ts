@@ -38,13 +38,18 @@ export const COMBINE_NORMS: Record<string, Record<CombineKey, [number, number]>>
 };
 
 /** His combine numbers from his ratings (and a seeded good or bad day). Wear makes him a step slower. */
-export function combineNumbers(p: CareerPlayer, seed: number, skip: CombineKey[] = []): Partial<Record<CombineKey, number>> {
+export function combineNumbers(p: CareerPlayer, seed: number, skip: CombineKey[] = [], shift: Partial<Record<CombineKey, number>> = {}): Partial<Record<CombineKey, number>> {
   const rng = rngFor(seed, "combine", p.id);
   const r = (k: string, d = 60) => p.now[k] ?? d;
   const tired = p.wear / 400;
   const out: Partial<Record<CombineKey, number>> = {};
+  const norms = COMBINE_NORMS[p.pos] ?? COMBINE_NORMS["WR"];
   const put = (k: CombineKey, v: number, dp: number) => {
-    if (!skip.includes(k)) out[k] = Math.round(v * 10 ** dp) / 10 ** dp;
+    if (skip.includes(k)) return;
+    // A played event moves the number by up to about half a standard deviation (drills.ts combineShift).
+    const sd = norms?.[k]?.[1] ?? 0;
+    const moved = v + (shift[k] ?? 0) * sd * (LOWER[k] ? -1 : 1);
+    out[k] = Math.round(moved * 10 ** dp) / 10 ** dp;
   };
   put("forty", 4.25 + (99 - r("spd", 75)) / 44 + tired + rng.normal() * 0.03, 2);
   if (p.pos !== "QB") put("bench", Math.max(4, 8 + (r("str") - 50) * 0.45 + (p.body.wt - 200) / 12 + rng.normal() * 1.6), 0);
