@@ -63,6 +63,9 @@ const HELP_RANGE = 8;
 const helpRange = (flight: number) => Math.min(14, HELP_RANGE + Math.max(0, flight - 0.8) * 5);
 /** A defender arriving from behind the catch ends up this far (yards) off the ball, on the receiver's back. */
 const BEHIND = 0.6;
+/** Career: seconds before a break that a CUT press still counts, and the window for the best of it. */
+export const CUT_GOOD = 0.32;
+export const CUT_PERFECT = 0.14;
 export const BREAK = { perPoint: 0.034, noise: 0.85, big: 1.35, win: 0.4, even: -0.5, jump: -1.45, trail: 1.3, trailBig: 1.8 };
 
 const A = (p: Player | undefined, k: AttrKey, d = 62) => p?.a[k] ?? d;
@@ -267,6 +270,10 @@ export class PlaySim {
   private dirVec: [number, number] | null = null;
   /** The quarterback tucked it and ran. */
   scramble = false;
+  /** Career: the offensive player (not the quarterback) a person is playing, his stick, and when he last pressed CUT. */
+  userOff: string | null = null;
+  private meMove: [number, number] = [0, 0];
+  private cutAt = -9;
   /** The defender a person is controlling (null = the whole defense plays itself). */
   userDef: string | null = null;
   private defMove: [number, number] = [0, 0];
@@ -736,6 +743,41 @@ export class PlaySim {
     const m = Math.hypot(dx, dy);
     this.dirVec = m < 0.15 ? null : [dx / Math.max(1, m), dy / Math.max(1, m)];
     if (this.dirVec) this.steered = true;
+  }
+
+  // ---- Career: a person playing one offensive player who isn't the quarterback (never on in any other game)
+
+  /** Take one back, receiver or tight end. His feet are yours while you hold the stick; let go and he does his job. */
+  takeOff(id: string) {
+    this.rec("o", "takeOff", id);
+    const e = this.byId.get(id);
+    if (!e || e.side !== "o" || e.role === "QB" || e.role.startsWith("OL")) return false;
+    this.userOff = id;
+    return true;
+  }
+  /** His stick: any direction, length 0 to 1. */
+  moveMe(dx: number, dy: number) {
+    [dx, dy] = [q2(dx), q2(dy)];
+    this.rec("o", "moveMe", dx, dy);
+    const m = Math.hypot(dx, dy);
+    this.meMove = m > 1 ? [dx / m, dy / m] : [dx, dy];
+  }
+  /**
+   * Plant and cut. Pressed just before he reaches a break in his route (inside CUT_GOOD seconds; CUT_PERFECT for the
+   * best of it) the break is sharper and the man covering him loses more of it. Not pressed, the cut is a little
+   * rounded. A press too early counts for nothing and can be made again.
+   */
+  cut() {
+    this.rec("o", "cut");
+    this.cutAt = this.t;
+  }
+  /** His next break: where it is and how many seconds away at the speed he's going (null = no break left). */
+  nextBreak(): { x: number; y: number; eta: number } | null {
+    const e = this.userOff ? this.byId.get(this.userOff) : undefined;
+    const route = e ? this.routeOf(e) : null;
+    if (!e || !route || e.done || e.wp >= route.pts.length) return null;
+    const [x, y] = this.wpAt(e, route, e.wp);
+    return { x, y, eta: dist(e.x, e.y, x, y) / Math.max(2, e.top * 0.94) + Math.max(0, e.slow) };
   }
 
   // ---- a person on defense (side "d" inputs)
@@ -1268,6 +1310,16 @@ export class PlaySim {
     if (turn < 0.15) return;
     const sm = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const [sx, sy] = [(b[0] - a[0]) / sm, (b[1] - a[1]) / sm];
+    // Career: the person's own cut. On time, the break is worth more; not pressed, a little less.
+    let cutUp = 0;
+    if (e.id === this.userOff) {
+      const ago = this.t - this.cutAt;
+      const how = ago >= 0 && ago <= CUT_PERFECT ? "perfect" : ago >= 0 && ago <= CUT_GOOD ? "good" : "none";
+      cutUp = how === "perfect" ? 0.9 : how === "good" ? 0.45 : -0.15;
+      if (how === "perfect") e.slow *= 0.4;
+      this.cutAt = -9;
+      this.events.push(`cut:${how}`);
+    }
     for (const d of this.ents) {
       if (d.side !== "d" || d.man !== e.id || d.id === this.userDef || d.stun > 0 || dist(d.x, d.y, e.x, e.y) > 5.5) continue;
       if (route.double) {
@@ -1286,7 +1338,7 @@ export class PlaySim {
       }
       const edge = A(e.p, "rte", 65) * 0.6 + A(e.p, "agi", 70) * 0.25 + A(e.p, "acc", 70) * 0.15 - (A(d.p, "man", 65) * 0.65 + A(d.p, "agi", 70) * 0.2 + A(d.p, "awr", 68) * 0.15);
       // A corner who jumped the last break is leaning the wrong way for the next one: that's the double move.
-      const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : 0);
+      const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : 0) + cutUp;
       d.jumpT = 0;
       let beat = 0;
       if (x > BREAK.big) beat = 0.55 + Math.min(0.25, (x - BREAK.big) * 0.25);
@@ -1615,6 +1667,8 @@ export class PlaySim {
         } else this.go(e, e.x, e.y, 0, dt);
         continue;
       }
+      // Career: his feet are yours while the stick is held (and he isn't locked up with a defender).
+      if (e.id === this.userOff && this.steerMe(e, car, dt)) continue;
       // Backs, receivers and tight ends.
       const air = this.ball.air;
       if (air && air.to === e.id) {
@@ -2098,6 +2152,46 @@ export class PlaySim {
   }
 
   /**
+   * Career: move the player a person has taken. Returns false when the stick is idle or he is holding a block, and
+   * then he plays the down like anyone else (runs his route, finds a man to block, goes to the ball).
+   */
+  private steerMe(e: Ent, car: Ent | undefined, dt: number): boolean {
+    const [dx, dy] = this.meMove;
+    const held = e.eng ? this.byId.get(e.eng) : undefined;
+    if (Math.hypot(dx, dy) < 0.15 || (held && held.blk === e.id && this.t < held.shedAt && held.stun <= 0)) return false;
+    const [px, py] = [e.x, e.y];
+    this.go(e, clamp(e.x + dx * 6, 0.6, FIELD_W - 0.6), e.y + dy * 6, e.top * Math.min(1, Math.hypot(dx, dy)), dt);
+    e.pose = "run";
+    void [px, py];
+    // Running his route by hand: a break counts when he gets to it, wherever he came from.
+    const route = this.routeOf(e);
+    if (route && !e.done && e.wp < route.pts.length && !car) {
+      const [wx, wy] = this.wpAt(e, route, e.wp);
+      if (dist(e.x, e.y, wx, wy) < 1.4) {
+        const at = e.wp++;
+        this.onBreak(e, route, at);
+        if (e.wp >= route.pts.length && route.end === "sit") e.done = true;
+      }
+    }
+    // Run into a defender who matters and he's blocked: a rusher on a pass, anyone once a teammate has the ball.
+    const pass = !car && this.o.play.kind === "pass";
+    if (car || pass || this.o.play.kind !== "pass") {
+      for (const d of this.ents) {
+        if (d.side !== "d" || d.blk || d.stun > 0 || d.immune > this.t || dist(e.x, e.y, d.x, d.y) > 1.3) continue;
+        if (pass && !this.rushes(d)) continue;
+        d.blk = e.id;
+        e.eng = d.id;
+        const [mine, his] = pass ? [A(e.p, "pbk", 55), Math.max(A(d.p, "bli", 60), A(d.p, "prf", 55), A(d.p, "prp", 55))] : [A(e.p, "rbk", 58), A(d.p, "rsh", 56)];
+        d.shedAt = this.t + clamp((pass ? 1.25 : 1.35) + (mine - his) * (pass ? 0.02 : 0.04) + this.o.rng.normal() * 0.3 + this.ease * 0.3, 0.4, 3.2);
+        e.pose = "block";
+        this.events.push("block", `myblock:${d.id}`);
+        break;
+      }
+    }
+    return true;
+  }
+
+  /**
    * A back or tight end who stayed in on a pass: he takes the rusher nobody has (a blitzer first, then whoever has
    * beaten his man), gets between him and the quarterback, and holds him as long as his pass blocking allows. (He
    * used to run out and block for the first read, so keeping men in to protect got the quarterback hit more.)
@@ -2485,6 +2579,9 @@ export function applyInput(sim: PlaySim, i: Input) {
   else if (a === "audible") sim.audible(String(x[0] ?? ""));
   else if (a === "coverage") sim.coverage(String(x[0] ?? ""));
   else if (a === "sendMotion") sim.sendMotion(String(x[0] ?? ""));
+  else if (a === "takeOff") sim.takeOff(String(x[0]));
+  else if (a === "moveMe") sim.moveMe(n(0), n(1));
+  else if (a === "cut") sim.cut();
   else if (a === "throwAway") sim.throwAway();
   else if (a === "throwTo") sim.throwTo(String(x[0]), n(1), [n(2), n(3)], x[4] as ThrowKind | undefined);
   else if (a === "throwAt") sim.throwAt(n(0), n(1), x[2] === "bullet" ? "bullet" : "lob", n(3), n(4));
@@ -2552,7 +2649,7 @@ export function botStep(sim: PlaySim) {
 }
 
 /** The bot with the ball: follow the play, cut away from the nearest free defender in front, juke when he's close. */
-function botRun(sim: PlaySim) {
+export function botRun(sim: PlaySim) {
   const c = sim.carrier();
   if (!c || sim.ball.held !== c.id) return;
   let near: Ent | null = null;

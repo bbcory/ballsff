@@ -7,14 +7,14 @@ Owner: the Football engine chat (Prompt 1). Branch `claude/career-nfl-engine`, m
 | Part | What | State |
 | --- | --- | --- |
 | 1 | Builder tables for QB, RB, WR, TE, EDGE, LB, CB, S | **Done** (Dec 23, 2026) |
-| 2 | Playing as one player: QB, RB, WR, CB | Not started |
-| 3 | Full game and Moments, handing back a `GameResult` | Not started |
+| 2 | Playing as one player: QB, RB, WR, CB | **First version done** (Dec 23, 2026). Audibles at the line for a trusted quarterback are not in yet. |
+| 3 | Full game and Moments, handing back a `GameResult` | **Done** (Dec 23, 2026). `badgeXp` and `fired` are empty until Part 4. |
 | 4 | Badges (about 40, five rarities) working in the engine | Not started (`engine.badges` is `[]`) |
 | 5 | Animation unlocks and sets | Not started (`engine.anims` is `[]`) |
 | 6 | Playing as one player: TE, EDGE, LB, S | Not started |
 | 7 | Growth and wear numbers, checked by simulated careers | First numbers in `growth.ts`; the check script is not written |
 
-`src/components/career/nfl/engine/index.ts` still exports `GameScreen = null`.
+`src/components/career/nfl/engine/index.ts` exports a working `GameScreen` (it loads the field only when a game opens).
 
 ## Part 1: the builder tables (`tables.ts`)
 
@@ -63,12 +63,84 @@ Basketball's tables don't have to match these; if the shared screen wants one ve
 steady to 30, a trickle after. The body starts to go at 27 for a running back, 29 for a quarterback, 28 for
 everyone else, and loses 7 to 11 points by 34. These will move when the simulated-careers script exists (Part 7).
 
+## Parts 2 and 3: a game as one player
+
+**How to start a career game.** Render `GameScreen` from `src/components/career/nfl/engine` with a `GameAsk`
+(`mode` "full" or "moments"). `us.roster` and `them.roster` are Rebuild `Player[]`. The career player does not have
+to be in `us.roster`: he is added (or replaced, by id) at today's ratings from `ask.player.now`. `onDone` gets the
+`GameResult`; `onQuit` means nothing counts. Without a screen (tests, scripts):
+`new CareerSession(ask)`, then loop `beat = s.next()`, play `beat.down` (by hand, or `autoDown(beat.down, skill, rng)`),
+`s.done(report)`, and `s.result()` at the end.
+
+**Who keeps the game.** The league's own engine (`rebuild/sim.ts` `Game`), exactly as Jump In does it. It stops
+before each snap; if the career player is on the field and the mode says he plays it, the down is played in the
+game engine (`down.ts` `CareerDown` around `PlaySim`) and handed back as that snap's result. Every other snap the
+league engine plays itself: that is the fast-forward, and it is why the score, his stat line and the box score
+always agree. His stat line is read from the league's book and renamed to the contract's keys (`statsOf`), plus
+`snaps`, `drop`, `prs` and `allow`, which the league doesn't keep.
+
+**The pieces**
+
+- `me.ts`: the career player as a Rebuild `Player`, and his team's lineup with him in it and without him. On the
+  field he takes the spot his rating earns among the starters, or the last starting spot.
+- `down.ts`: one down as one player. It moves everyone the person isn't (`cpuQuarterback` when he is a back or
+  receiver, the whole offense when he is a defender, the ball carrier when it isn't him), watches, and grades.
+- `session.ts`: the whole game, Full or Moments, and the `GameResult`.
+- `auto.ts`: a scripted thumb (`skill` 0 to 1), for tests and the simulated-careers script.
+- `src/components/career/nfl/engine/game.tsx`: the screen. It is Jump In's `PlayField` with its `career` prop on.
+
+**Engine add-ons (all off unless a career game turns them on)**
+
+- `rebuild/play/sim.ts`: `takeOff(id)`, `moveMe(dx, dy)`, `cut()`, `nextBreak()`, `userOff`. A back or receiver's
+  feet belong to the person while the stick is held; let go and he runs the play. `cut()` pressed inside
+  `CUT_GOOD` (0.32 s) of a break is worth +0.45 in the break battle, inside `CUT_PERFECT` (0.14 s) +0.9 and a
+  faster exit; not pressed, −0.15. Running into a defender who matters is a block. `botRun` is now exported.
+- `rebuild/gameday/play-field.tsx`: the `career` prop (`me`, `job`, `step`). Camera on him, a stick for his feet,
+  a CUT button, auto-snap once `ready`, run controls only when the ball is his, no switching defenders.
+- `stage3d.ts` / `overlay3d.ts` / `draw.ts`: `Overlay.me` (his ring and a pointer) and `Overlay.cut` (the gold
+  mark where the next break is, with a ring closing on it).
+
+**The grade is about him.** Each down gets a score from about −3 to +3 and one line of plain words:
+
+- Quarterback: the read (was the man open when it left), the result, air yards. A sack inside 3.6 seconds is on
+  the protection and scores 0; holding it longer is on him. A pick into coverage is −3.
+- Back or receiver: getting open, cuts, catches, yards after, blocks held. Open and not thrown to is a plus. A
+  drop only counts against him when he was open. Hit in the backfield before he could move scores 0.
+- Defender: his man or his zone. Thrown away from tight coverage is a plus; catches allowed cost more the longer
+  they go; tackles, sacks, breakups and picks are his.
+- Game grade = 60 + 22 x the average score (0 = C, +1 = A−). Snaps that were simulated are graded from the stat line.
+
+**Numbers and why**
+
+- `TUNE.clock = 20`: after each snap played by hand, 20 more seconds come off the clock (not inside the last
+  2:30 of a half). A hand-played down gains more than the league's simulated snap, so a played game has about 48
+  snaps a side instead of 65. That keeps stat lines near what the league's book gives the same player, and a full
+  game takes about ten minutes. With the scripted thumb and a 92-overall 25-year-old: QB 33 for 38, about 380 yards
+  (still high: the game engine's offense is generous, the same as in Jump In); RB 20 carries for 138; WR 10 for 131
+  on 11 targets; CB 4.5 tackles, 3 breakups.
+- Targets are capped by `fed()`: a receiver's fair share of throws is 20% plus 0.12% per point of `chem` (10% for
+  a back, 16% for a tight end). Past 115% of it the quarterback goes through his other reads first.
+- `chem` 85+ makes him the first look, 55 to 85 the second. `chem` 70+ earns a throw on a contested (yellow) ring.
+- `trust` gives a quarterback choices: under 35 the play is sent in, 35 to 65 he picks from two, above that from three.
+- Moments: 4, 5 or 6 by seed, each up to three snaps: the opening drive, third and 2 to 10, the red zone, the last
+  two minutes of a half, a one-score fourth quarter. Spread across the game.
+- A backup plays `role.share` of his unit's drives (picked per drive from the seed).
+- Wear per game: 0.07 a hit plus 0.008 a snap, capped at 10. A 20-carry back is about 2.3, a quarterback 0.5.
+- Injury: a roll from the hits he took, at most 6% a game, 1 to 4 weeks. Never from the story.
+- `GameResult.moments` uses `game.big` for a late score or a pick; `td`, `long`, `sack`, `ff` are extra keys.
+- `GameResult` also carries `feats` (things he did, counted: `rec.catch`, `run.broken`, `def.pd`…). Badges will be
+  earned from these in Part 4; the contract doesn't list the field, so read it as optional.
+
 ## Decisions worth knowing
 
 - Receivers' route running (`rte`) is on the running back's table even though Rebuild's own running backs don't
   carry it: the game engine reads it for any player who runs a route.
 - A few attributes on the defensive tables (`prf` on a linebacker, `bli` on a corner, `zon`/`bsk` on an edge) are
   ones Rebuild doesn't list for the position. They are harmless there and the game engine reads them.
+
+- Fourth downs, kicks and timeouts are the coach's. The career player is never asked.
+- The camera and controls for a quarterback and for a defender are Jump In's own; only backs and receivers got new
+  controls. A defender can't switch players.
 
 ## Commands
 

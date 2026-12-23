@@ -1,0 +1,406 @@
+/**
+ * Career · Football · one whole game as one player. The league's own game engine (rebuild/sim.ts `Game`) keeps the
+ * game: clock, downs, score, the box score, every other player's stats. It stops and asks before each snap; when
+ * the career player is on the field for that snap and the mode says he plays it, the down is played by hand
+ * (down.ts) and handed back as the result of that snap. Everything else the engine plays itself, which is the
+ * fast-forward. So the score, the stats and the play list always agree, and a Sim game and a played game are the
+ * same kind of game.
+ *
+ *   Full game: every snap of every drive he is on the field for.
+ *   Moments:   four to six picked situations (a third down, the red zone, the two-minute drill, a close fourth
+ *              quarter), up to three snaps each. The rest is simulated with him in the lineup.
+ *
+ * Pure and seeded. No drawing.
+ */
+import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
+import type { Lineup } from "@/lib/rebuild/depth";
+import { pickOffPlay, suggestPlays, type Pick } from "@/lib/rebuild/play/ai";
+import { DEF_LOOKS, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
+import type { PlayResult } from "@/lib/rebuild/play/sim";
+import { encodePlayed, Game, type PlayLog, type Question } from "@/lib/rebuild/sim";
+import type { Player, StatLine } from "@/lib/rebuild/types";
+import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
+import { CareerDown, jobOf, type DownReport, type Job } from "./down";
+import { lineupOf, lineups, toPlayer } from "./me";
+
+/** A down waiting to be played by hand. */
+export interface Beat {
+  q: Question;
+  down: CareerDown;
+  /** A quarterback with the coach's trust picks from these (the first is the coach's own call). One entry = no choice. */
+  options: Pick[];
+  /** Why this snap, in Moments ("Third and 6. Move the chains."). */
+  why?: string | undefined;
+  /** What happened since his last snap, one line each (the fast-forward). */
+  since: string[];
+}
+
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+/**
+ * The game engine's difficulty lean in a career game, as the career player's side sees it. Played downs gain more
+ * than the league's own simulated snaps do, so a career game leans against him a little: his stat lines then sit
+ * near what the league's book would have given the same player, and records mean something.
+ */
+export const TUNE = {
+  ease: 0,
+  /**
+   * Extra seconds off the clock after each snap played by hand. A down in the game engine gains more than the
+   * league's simulated snap does (open men catch the ball), so a played game is made shorter in snaps instead of
+   * being made harder: about 45 snaps a side, not 65. His totals then sit near what the league's book gives the
+   * same player, a game takes about ten minutes, and the two-minute drill is left alone.
+   */
+  clock: 20,
+};
+const SCRIM = new Set(["run", "pass", "inc", "sack", "int", "fum"]);
+
+/** The league's stat line in the contract's stat keys. */
+export function statsOf(l: StatLine | undefined): Record<string, number> {
+  const m: [keyof StatLine, string][] = [["pc", "cmp"], ["pa", "att"], ["py", "pyd"], ["ptd", "ptd"], ["int", "int"], ["sk", "sck"], ["ra", "car"], ["ry", "ryd"], ["rtd", "rtd"], ["fum", "fum"], ["tg", "tgt"], ["rc", "rec"], ["wy", "recyd"], ["wtd", "rectd"], ["tk", "tkl"], ["tfl", "tfl"], ["sks", "sack"], ["pd", "pd"], ["dint", "dint"], ["ff", "ff"], ["dtd", "dtd"]];
+  const out: Record<string, number> = {};
+  for (const [a, b] of m) if (l?.[a]) out[b] = l[a] as number;
+  return out;
+}
+
+/** Roughly what a stat line is worth in play scores, and over how many plays: grades the snaps nobody watched. */
+export function lineScore(job: Job, pos: FootballPos, s: Record<string, number>): { sum: number; n: number } {
+  const g = (k: string) => s[k] ?? 0;
+  if (job === "qb") {
+    const n = g("att") + g("sck") + g("car");
+    return { sum: g("cmp") * 0.75 - (g("att") - g("cmp")) * 0.15 + g("pyd") / 45 + g("ptd") * 1 - g("int") * 2.2 - g("sck") * 0.3 + g("ryd") / 12 + g("rtd"), n };
+  }
+  if (job === "skill") {
+    const n = g("car") + g("tgt");
+    return { sum: (g("ryd") - 3.5 * g("car")) / 4.5 + g("rtd") + g("rec") * 1 + g("recyd") / 40 + g("rectd") - (g("tgt") - g("rec")) * 0.1 - g("fum") * 2.5, n: pos === "RB" ? n : n };
+  }
+  const n = g("tkl") + g("sack") + g("pd") + g("dint") + g("ff");
+  return { sum: g("tkl") * 0.55 + g("tfl") * 0.5 + g("sack") * 2.2 + g("pd") * 1.5 + g("dint") * 3 + g("ff") * 2.4 + g("dtd"), n: Math.max(n, 1) + 2 };
+}
+
+/** What a stat line grows when the snaps weren't played by hand. Smaller than playing them (Sim is about 70%). */
+export function lineGrowth(job: Job, s: Record<string, number>, snaps: number): GrowthEvent[] {
+  const g = (k: string) => s[k] ?? 0;
+  const out: GrowthEvent[] = [{ group: "phy", amount: snaps * 0.085 }, { group: "men", amount: snaps * 0.06 }];
+  const add = (group: string, amount: number) => amount > 0 && out.push({ group, amount });
+  if (job === "qb") {
+    add("pass", g("cmp") * 0.6);
+    add("arm", g("pyd") / 60 + g("ptd") * 0.4);
+    add("run", g("ryd") / 14);
+  } else if (job === "skill") {
+    add("run", g("car") * 0.35 + g("ryd") / 14 + g("recyd") / 40);
+    add("rec", g("rec") * 0.8 + (g("tgt") - g("rec")) * 0.15);
+    add("blk", snaps * 0.03);
+  } else {
+    add("rund", g("tkl") * 0.55 + g("tfl") * 0.3 + g("ff"));
+    add("rush", g("sack") * 1.4);
+    add("ball", g("pd") * 0.9 + g("dint") * 1.5);
+    add("cov", snaps * 0.035 + g("pd") * 0.4);
+  }
+  return out;
+}
+
+export class CareerSession {
+  readonly ask: GameAsk;
+  readonly me: Player;
+  readonly pos: FootballPos;
+  readonly job: Job;
+  /** 0 = his team is home. */
+  readonly side: 0 | 1;
+  readonly game: Game;
+  private mine: { inn: Lineup; out: Lineup };
+  private them: Lineup;
+  private rng: Rng;
+  private lastOff: 0 | 1 | null = null;
+  private drive = 0;
+  private inDrive = true;
+  private snapNo = 0;
+  /** Moments: how many he gets, how many are used, and how many snaps are left in the one he's in. */
+  private budget: number;
+  private used = 0;
+  private left = 0;
+  private why = "";
+  private opened = false;
+  /** Snaps he was on the field for and didn't play by hand. */
+  private simSnaps = 0;
+  private from = 0;
+  private called: string[] = [];
+  readonly reports: DownReport[] = [];
+  private beat: Beat | null = null;
+
+  constructor(ask: GameAsk) {
+    this.ask = ask;
+    this.pos = ask.player.pos as FootballPos;
+    this.job = jobOf(this.pos);
+    this.me = toPlayer(ask.player);
+    this.side = ask.home ? 0 : 1;
+    this.mine = lineups(ask.us, this.me);
+    this.them = lineupOf(ask.them);
+    this.rng = makeRng(mixSeed(ask.seed, "career-coach"));
+    this.budget = 4 + (mixSeed(ask.seed, "moments") % 3);
+    const [home, away] = this.side === 0 ? [this.mine.inn, this.them] : [this.them, this.mine.inn];
+    this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, ask: (q) => this.asked(q) });
+    this.game.advance();
+  }
+
+  get over() {
+    return this.game.over;
+  }
+  /** [his team, the other team]. */
+  get score(): [number, number] {
+    const s = this.game.score;
+    return this.side === 0 ? [s[0], s[1]] : [s[1], s[0]];
+  }
+
+  /** The engine is about to snap it: is this one his to play? */
+  private asked(q: Question): string | null | undefined {
+    if (q.kind !== "off" && q.kind !== "def") return null;
+    if (q.off !== this.lastOff) {
+      this.lastOff = q.off;
+      this.drive++;
+      this.left = 0;
+      const myUnit = this.job === "def" ? q.off !== this.side : q.off === this.side;
+      if (myUnit) {
+        // Does he play this drive? A starter plays them all; a backup gets his share of them.
+        const share = clamp(this.ask.role.share, 0, 1);
+        this.inDrive = share >= 0.95 || (mixSeed(this.ask.seed, `drive:${this.drive}`) % 1000) / 1000 < share;
+        this.game.L[this.side] = this.inDrive ? this.mine.inn : this.mine.out;
+      }
+    }
+    if (q.side !== this.side || (this.job === "def") !== (q.kind === "def")) return null;
+    if (!this.inDrive) return null;
+    if (this.ask.mode !== "full" && !this.moment(q)) {
+      this.simSnaps++;
+      return null;
+    }
+    return undefined;
+  }
+
+  /** Moments: is this snap part of one? */
+  private moment(q: Question): boolean {
+    if (this.left > 0) {
+      this.left--;
+      return true;
+    }
+    if (this.used >= this.budget) return false;
+    const margin = q.score[this.side] - q.score[this.side === 0 ? 1 : 0];
+    const mine = this.job === "def" ? -1 : 1;
+    const done = clamp(((Math.min(q.q, 4) - 1) * 900 + (900 - q.clock)) / 3600, 0, 1);
+    // Spread over the game: never all of them in the first quarter, and never left unused at the end.
+    const pace = this.used < Math.ceil(this.budget * (done + 0.3));
+    const owed = this.budget - this.used >= Math.ceil((1 - done) * 5);
+    const offWord = this.job !== "def";
+    let why = "";
+    if (!this.opened) why = offWord ? "Opening drive. Set the tone." : "First series. Set the tone.";
+    else if (q.q >= 4 && Math.abs(margin) <= 8 && q.clock <= 300) why = margin * mine >= 0 ? (offWord ? "Late and close. Put it away." : "Late and close. Get a stop.") : offWord ? "Late and behind. You need points." : "Late. Get the ball back.";
+    else if ((q.q === 2 || q.q >= 4) && q.clock <= 120) why = offWord ? "Two-minute drill." : "Two minutes left. Hold them.";
+    else if (q.down === 3 && q.togo >= 2 && q.togo <= 10) why = offWord ? `Third and ${q.togo}. Move the chains.` : `Third and ${q.togo}. Get off the field.`;
+    else if (q.yl >= 80 && q.down <= 2) why = offWord ? "Red zone. Finish the drive." : "Backed up in the red zone. Hold them to three.";
+    else if (owed && q.down === 1) why = offWord ? "New set of downs." : "They have it. Make a play.";
+    if (!why || (!pace && !owed)) return false;
+    this.opened = true;
+    this.used++;
+    this.left = 2;
+    this.why = why;
+    return true;
+  }
+
+  private slot(): Slot | null {
+    const l = this.mine.inn;
+    if (this.pos === "RB") return l.RB[0]?.id === this.me.id ? "RB" : null;
+    if (this.pos === "TE") return l.TE[0]?.id === this.me.id ? "TE" : null;
+    if (this.pos === "WR") return (["WR1", "WR2", "SLOT"] as Slot[])[l.WR.findIndex((p) => p.id === this.me.id)] ?? null;
+    return null;
+  }
+
+  /** The coach's call when he's a back or a receiver: the situation's play, leaning his way the more he's trusted. */
+  private coachPlay(q: Question): Play {
+    const slot = this.slot();
+    const feature = clamp(0.1 + this.ask.chem / 400 + this.ask.trust / 600 + (this.ask.mode === "moments" ? 0.25 : 0), 0, 0.8);
+    let play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+    if (!slot || this.rng.next() > feature) return play;
+    for (let i = 0; i < 5; i++) {
+      const his = play.kind === "run" ? play.run?.carrier === slot : play.read === slot || (play.kind === "pass" && !!play.routes[slot] && i >= 3);
+      if (his) break;
+      play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+    }
+    return play;
+  }
+
+  /** What the other side's coach calls on defense, or his own. */
+  private look(q: Question): DefLook {
+    const long = q.down >= 2 && q.togo >= 8;
+    const w: [DefLook, number][] = [["zone", 34], ["man", 30], ["deep", long ? 22 : 10], ["blitz", q.down === 3 ? 26 : 16]];
+    let r = this.rng.next() * w.reduce((t, x) => t + x[1], 0);
+    for (const [l, n] of w) if ((r -= n) <= 0) return l;
+    return DEF_LOOKS[1] as DefLook;
+  }
+
+  /** The down he plays next, or null when the game is over. */
+  next(): Beat | null {
+    if (this.beat) return this.beat;
+    const q = this.game.waiting;
+    if (this.game.over || !q) return null;
+    const since = this.sideline();
+    const seed = mixSeed(this.ask.seed, `down:${this.snapNo}`);
+    let options: Pick[] = [];
+    let off: Lineup;
+    let def: Lineup;
+    let play: Play;
+    const look = this.look(q);
+    if (this.job === "def") {
+      [off, def] = [this.them, this.mine.inn];
+      play = pickOffPlay(q.down, q.togo, q.yl, makeRng(mixSeed(seed, "their-play")));
+    } else {
+      [off, def] = [this.mine.inn, this.them];
+      if (this.job === "qb") {
+        // Trust earns choices: one play sent in, then two, then three.
+        const n = this.ask.trust >= 65 ? 3 : this.ask.trust >= 35 ? 2 : 1;
+        const margin = this.score[0] - this.score[1];
+        // The coach's own call keeps the offense balanced; the other choices are what the sheet likes for this down.
+        const coach = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+        const sheet = suggestPlays({ down: q.down, togo: q.togo, yl: q.yl, history: this.called, off, def, margin, secs: q.q === 2 || q.q >= 4 ? q.clock : undefined }, makeRng(mixSeed(seed, "sheet")), n + 1).filter((x) => x.play.id !== coach.id);
+        options = [{ play: coach, why: "Coach's call." }, ...sheet].slice(0, n);
+        play = coach;
+      } else play = this.coachPlay(q);
+    }
+    const down = this.make(q, off, def, play, look, seed);
+    this.beat = { q, down, options, why: this.ask.mode === "moments" ? this.why : undefined, since };
+    return this.beat;
+  }
+
+  private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.ask.chem, fed: this.fed(), ease: (this.job === "def" ? -1 : 1) * TUNE.ease, seen: this.job === "def" ? undefined : this.called });
+  }
+
+  /**
+   * How well fed he is: his share of the team's throws so far against the share his quarterback's trust earns him
+   * (1 = right on it). Past that the quarterback spreads the ball around, so a receiver's day stays believable.
+   */
+  private fed(): number {
+    if (this.job !== "skill") return 0;
+    const thrown = this.reports.filter((r) => r.result.kind !== "run" && r.result.kind !== "sack").length;
+    const his = this.reports.reduce((t, r) => t + (r.extra["tgt"] ?? 0), 0);
+    const due = (this.pos === "RB" ? 0.1 : this.pos === "TE" ? 0.16 : 0.2) + this.ask.chem * 0.0012;
+    return thrown < 5 ? 0 : his / thrown / due;
+  }
+
+  /** A quarterback picks another of his options before the snap. */
+  choose(i: number) {
+    const b = this.beat;
+    const pick = b?.options[i];
+    if (!b || !pick || b.down.sim.phase !== "pre") return;
+    b.down = this.make(b.q, this.mine.inn, this.them, pick.play, b.down.sim.o.look, mixSeed(this.ask.seed, `down:${this.snapNo}`));
+  }
+
+  /** The down is over: book it with the league's engine and play on to his next snap. */
+  done(report: DownReport) {
+    const b = this.beat;
+    if (!b) return;
+    const r: PlayResult = report.result;
+    const s = b.down.sim;
+    this.reports.push(report);
+    if (this.job !== "def") this.called.unshift(s.o.play.id);
+    this.from = this.game.plays.length;
+    this.snapNo++;
+    this.beat = null;
+    this.game.answer(encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: s.o.play.id, ret: r.kind === "int" ? (r.defTd ? 100 : (r.ret ?? 0)) : undefined }));
+    this.game.advance();
+    this.from++;
+    // A played snap runs more clock than a simulated one (see TUNE.clock), except inside two minutes of a half.
+    if (!this.game.over && this.game.waiting && this.game.halfLeft > 150 && this.game.clock > TUNE.clock + 20) this.game.clock -= TUNE.clock;
+  }
+
+  /** What happened while he wasn't playing, one line a drive or a kick. */
+  private sideline(): string[] {
+    const plays = this.game.plays.slice(this.from);
+    const out: string[] = [];
+    let run: { o: 0 | 1; n: number; y: number } | null = null;
+    const flush = (end: string) => {
+      if (run && run.n > 0) out.push(`${run.o === this.side ? this.ask.us.ab : this.ask.them.ab}: ${run.n} ${run.n === 1 ? "play" : "plays"}, ${run.y} yards. ${end}`);
+      run = null;
+    };
+    for (const p of plays) {
+      if (SCRIM.has(p.k)) {
+        if (run && run.o !== p.o) flush("");
+        run ??= { o: p.o, n: 0, y: 0 };
+        run.n++;
+        run.y += p.k === "run" || p.k === "pass" || p.k === "sack" ? p.y : 0;
+        if (p.td) flush("Touchdown.");
+        else if (p.k === "int" || p.k === "fum") flush(p.k === "int" ? "Intercepted." : "Fumble.");
+      } else if (p.k === "punt") flush("Punt.");
+      else if (p.k === "fg") flush("Field goal.");
+      else if (p.k === "fgx") flush("Missed field goal.");
+      else if (p.k === "turnover") flush("Turned over on downs.");
+    }
+    flush("");
+    return out.map((x) => x.trim()).slice(-4);
+  }
+
+  /** Leave the rest to the coaches (used when the person quits a moment early, and by tests). */
+  finish() {
+    this.beat = null;
+    for (let i = 0; i < 400 && !this.game.over; i++) {
+      this.game.answer(null);
+      this.game.advance();
+    }
+  }
+
+  /** The game in the shape the career core takes. */
+  result(): GameResult {
+    const res = this.game.result();
+    const stats = statsOf(res.players[this.me.id]);
+    const extra: Record<string, number> = {};
+    for (const r of this.reports) for (const [k, v] of Object.entries(r.extra)) extra[k] = (extra[k] ?? 0) + v;
+    stats["snaps"] = (extra["snaps"] ?? 0) + this.simSnaps;
+    for (const k of ["drop", "prs", "allow"]) if (extra[k]) stats[k] = extra[k] as number;
+    // The grade: the snaps he played, plus the stat line for the ones he didn't.
+    const hand = this.reports.reduce((t, r) => t + r.score, 0);
+    const handStats: Record<string, number> = {};
+    const share = this.reports.length / Math.max(1, this.reports.length + this.simSnaps);
+    const sim = lineScore(this.job, this.pos, stats);
+    const simN = sim.n * (1 - share);
+    void handStats;
+    const mean = (hand + sim.sum * (1 - share) * 0.8) / Math.max(1, this.reports.length + simN);
+    const grade = Math.round(clamp(60 + 22 * mean, 0, 100));
+    // Growth: what he did by hand in full, what was simulated at the smaller rate.
+    const by: Record<string, number> = {};
+    for (const r of this.reports) for (const g of r.growth) by[g.group] = (by[g.group] ?? 0) + g.amount;
+    const simStats = Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, v * (1 - share)]));
+    for (const g of lineGrowth(this.job, simStats, this.simSnaps)) by[g.group] = (by[g.group] ?? 0) + g.amount * 0.7;
+    const growth = Object.entries(by).map(([group, amount]) => ({ group, amount: Math.round(amount * 100) / 100 })).filter((g) => g.amount > 0);
+    const feats: Record<string, number> = {};
+    for (const r of this.reports) for (const [k, v] of Object.entries(r.feats)) feats[k] = (feats[k] ?? 0) + v;
+    // Wear: every snap costs a little, every hit more.
+    const hits = this.reports.reduce((t, r) => t + r.hits, 0) + (1 - share) * ((stats["car"] ?? 0) + (stats["rec"] ?? 0) + (stats["sck"] ?? 0) + (stats["tkl"] ?? 0) * 0.5);
+    const wear = Math.round(clamp(hits * 0.07 + (stats["snaps"] ?? 0) * 0.008, 0, 10) * 10) / 10;
+    const [us, them] = this.score;
+    const out: GameResult = { mode: this.ask.mode, won: us > them, score: [us, them], stats, grade, plays: this.reports.length + this.simSnaps, growth, badgeXp: {}, fired: {}, wear, moments: this.momentsOf(res.plays ?? []) };
+    (out as GameResult & { feats?: Record<string, number> }).feats = feats;
+    // A real injury is rare and comes from the hits he took, never from the story.
+    const roll = makeRng(mixSeed(this.ask.seed, "career-hurt"));
+    if (roll.next() < clamp(hits * 0.0016 * (1 + this.ask.player.wear / 60), 0, 0.06)) {
+      const what = roll.pick(["Ankle sprain", "Hamstring strain", "Shoulder sprain", "Knee sprain", "Bruised ribs"]);
+      out.injury = { what, weeks: 1 + roll.int(4) };
+    }
+    if (this.ask.goals?.length) out.goals = this.ask.goals.map((g) => (stats[g.k] ?? 0) >= g.v);
+    return out;
+  }
+
+  /** Things worth a headline, biggest first. */
+  private momentsOf(plays: PlayLog[]): GameResult["moments"] {
+    const out: { k: string; text: string; w: number }[] = [];
+    const name = this.me.n;
+    for (const p of plays) {
+      if (p.w !== this.me.id && !p.txt.includes(name.split(" ").slice(-1)[0] as string)) continue;
+      const late = p.q >= 4 && p.t <= 180;
+      const when = p.t <= 60 ? ` with 0:${String(p.t).padStart(2, "0")} left` : late ? " late in the fourth" : "";
+      if (p.td && p.w === this.me.id) out.push({ k: late ? "game.big" : "td", text: `${p.y}-yard touchdown${when}`, w: (late ? 60 : 30) + p.y / 4 });
+      else if (p.w === this.me.id && (p.k === "run" || p.k === "pass") && p.y >= 30) out.push({ k: "long", text: `${p.y}-yard ${p.k === "run" ? "run" : "catch"}${when}`, w: 20 + p.y / 4 });
+    }
+    for (const r of this.reports) {
+      if (r.feats["def.int"]) out.push({ k: "game.big", text: "Interception", w: 45 });
+      if (r.feats["def.sack"]) out.push({ k: "sack", text: "Sack", w: 22 });
+      if (r.feats["def.ff"]) out.push({ k: "ff", text: "Forced fumble", w: 30 });
+    }
+    return out.sort((a, b) => b.w - a.w).slice(0, 5).map(({ k, text }) => ({ k, text }));
+  }
+}

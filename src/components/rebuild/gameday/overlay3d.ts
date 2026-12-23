@@ -63,6 +63,20 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
     } else if (sim.phase === "pre" && (sim.skill.includes(e) || e === sim.qb)) tag(e.id, 11, !!e.ab);
     else if (isT && sim.phase === "live") tag(e.id, 10, !!e.ab, "rgba(8,14,10,0.5)");
   }
+  // Career: a pointer over the one man the person is playing, on offense too.
+  if (o.me && !onD && sim.phase !== "done") {
+    const p = st.headOf(o.me);
+    if (p?.[3]) {
+      const y = p[1] - 14 - Math.sin(o.clock * 6) * 3;
+      c.fillStyle = "#ffffff";
+      c.beginPath();
+      c.moveTo(p[0], y + 9);
+      c.lineTo(p[0] - 8, y - 4);
+      c.lineTo(p[0] + 8, y - 4);
+      c.closePath();
+      c.fill();
+    }
+  }
   // You, on defense: a pointer over your man so he's never lost in the crowd.
   if (onD && sim.userDef && sim.phase !== "done" && sim.phase !== "pre") {
     const p = st.headOf(sim.userDef);
