@@ -1,0 +1,575 @@
+/**
+ * Career · Football world — Part 5: the pro career, on the real Rebuild football league.
+ *
+ * The world holds one Rebuild league save (src/lib/rebuild/) with him in it as a normal player (id "me-…").
+ * The league runs every other team as it always does: AI depth charts, trades, cuts, injuries, free agency,
+ * re-signings, the draft, the cut-down to 53. That is where his camp battles, benchings, trades and cuts
+ * come from. The world steps the league a week at a time, writes his own game's result into it, and reads
+ * what happened to him back out as facts.
+ *
+ * A career happens today (CONTRACT.md "When it happens"): the league is today's real one at its real date,
+ * never shifted. For a 2027 draft it plays out the rest of the real 2026 season and its offseason up to the
+ * draft; if he stayed in school longer, the same league plays those seasons on without him first.
+ *
+ * His ratings belong to the career (the core grows them), so before every step the league copy is set
+ * from the career player, and the league's own yearly progression never touches him.
+ */
+import { advanceOffseason, simOffseason } from "@/lib/rebuild/offseason";
+import { buildDeal, capScale, marketApy, minSalary, yearsLeft } from "@/lib/rebuild/contracts";
+import { autoDepth } from "@/lib/rebuild/depth";
+import { needAt } from "@/lib/rebuild/trade";
+import { DEPTH_SIZE, POS_ATTRS, STARTERS, ovrFrom } from "@/lib/rebuild/positions";
+import { SEASON_OVER, newSave, rosterOf, simWeek, type RebuildSave } from "@/lib/rebuild/season";
+import type { RebuildPack } from "@/lib/rebuild/pack";
+import type { Player, Pos, StatLine } from "@/lib/rebuild/types";
+import { AWARD_LABEL, defScore, offScore } from "@/lib/rebuild/awards";
+import type { CareerPlayer, Fact, GameAsk, GameMode, GameResult, SeasonLine, Todo } from "../../contract";
+import { asEnginePlayer, meId } from "./roster";
+import { contractStats } from "./sim";
+import type { NflWorld, ProState } from "./state";
+import { clamp, rngFor } from "./util";
+import { weekOptions } from "./run";
+
+/** Keep the league small enough to save often: box scores and play-by-play are dropped after each step. */
+export function trimLeague(save: RebuildSave) {
+  save.box = {};
+  save.plays = {};
+  if (save.news.length > 120) save.news = save.news.slice(-120);
+  if (save.tx.length > 300) save.tx = save.tx.slice(-300);
+  // Past seasons of players who have left the league, old award rows and the long retired list grow every year.
+  const here = new Set(save.players.map((x) => x.id));
+  for (const id of Object.keys(save.career)) if (!here.has(id)) delete save.career[id];
+  for (const id of Object.keys(save.pre ?? {})) if (!here.has(id)) delete save.pre[id];
+  if (save.retired.length > 400) save.retired = save.retired.slice(-400);
+  const keepFrom = save.season - 3;
+  save.awards = save.awards.filter((a) => a.s >= keepFrom || a.id.startsWith("me-") || a.k === "mvp");
+  save.updated = 0;
+  save.created = 0;
+}
+
+function playOutSeason(save: RebuildSave) {
+  let guard = 40;
+  while (save.week < SEASON_OVER && guard-- > 0) {
+    simWeek(save);
+    save.box = {};
+    save.plays = {};
+  }
+}
+
+/**
+ * Today's real league from the pack, played on to the draft of `draftYear` (the real class of that year is in it).
+ * Heavy (a season or more): called once, when he declares. A year he stayed in school is a season it plays without him.
+ */
+export function makeLeague(pack: RebuildPack, seed: number, draftYear: number): RebuildSave {
+  const save = newSave(pack, 0, 0, seed);
+  // No team is "the user's": every team runs itself.
+  save.team = -1;
+  playOutSeason(save);
+  simOffseason(save, { auto: true, stopAt: "draft" });
+  let guard = 12;
+  while ((save.draft?.y ?? save.season) < draftYear && guard-- > 0) {
+    // That year's draft goes on without him, then the season, then the next offseason.
+    simOffseason(save, { auto: true });
+    playOutSeason(save);
+    simOffseason(save, { auto: true, stopAt: "draft" });
+    trimLeague(save);
+  }
+  trimLeague(save);
+  return save;
+}
+
+/** The first draft today's league can hold (the pack's next one). */
+export const firstDraft = (pack: RebuildPack) => pack.season + 1;
+
+export const leagueMe = (save: RebuildSave, p: { id: string }) => save.players.find((x) => x.id === meId(p));
+
+/** Write his ratings, age and body into the league copy of him. */
+export function syncMe(save: RebuildSave, p: CareerPlayer) {
+  const me = leagueMe(save, p);
+  if (!me) return;
+  const fresh = asEnginePlayer(p, me.t);
+  me.a = fresh.a;
+  me.ovr = fresh.ovr;
+  me.pot = fresh.pot;
+  me.age = p.age;
+  me.ht = p.body.ht;
+  me.wt = p.body.wt;
+  me.arch = fresh.arch;
+  me.j = p.num;
+}
+
+/** The real season of the league (never shifted). */
+export const proYear = (pro: ProState) => pro.league.season;
+
+/** His team index, or -1 as a free agent. */
+export const proTeam = (pro: ProState, p: { id: string }) => leagueMe(pro.league, p)?.t ?? -1;
+
+/** Where he sits on his team's depth chart at his position (1 = first), or 0 when not on it. */
+export function proPlace(save: RebuildSave, p: { id: string; pos: string }): number {
+  const me = leagueMe(save, p);
+  if (!me || me.t < 0) return 0;
+  const list = save.depth[me.t]?.[p.pos as Pos] ?? [];
+  const i = list.indexOf(me.id);
+  return i < 0 ? 0 : i + 1;
+}
+
+const proGameOf = (save: RebuildSave, t: number) => save.schedule.find((g) => g.week === save.week && (g.h === t || g.a === t) && (g.hs == null || g.as == null));
+
+export const proGameId = (save: RebuildSave) => `p:${save.season}:${save.week}`;
+
+// ---------------------------------------------------------------- todos
+
+export function proTodos(w: NflWorld, p: CareerPlayer): Todo[] {
+  const pro = w.pro as ProState;
+  const save = pro.league;
+  if (pro.retired) return [];
+  if (pro.phase === "decide") return decideTodos(w, p);
+  if (save.week >= SEASON_OVER) return [{ id: "p:season-end", kind: "advance", title: "Season over", note: "Awards, then the offseason." }];
+  const me = leagueMe(save, p);
+  if (!me) return [{ id: "p:week", kind: "advance", title: "Waiting", note: "You're not in the league right now." }];
+  const wk = save.week;
+  if (me.t < 0) return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: free agent`, note: "Stay ready. A team can call any week." }];
+  if (me.st === "ps") return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: practice squad`, note: "You practice with the team and wait for a call-up." }];
+  if (me.inj && me.inj.w > 0) return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: out hurt`, note: `${me.inj.t}. ${me.inj.w >= 99 ? "Out for the season." : `${me.inj.w} more week${me.inj.w === 1 ? "" : "s"}.`}` }];
+  const g = proGameOf(save, me.t);
+  if (!g) return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: no game`, note: wk >= 19 ? "Your season is over. The playoffs go on." : "A week off." }];
+  const out: Todo[] = [];
+  const key = `${save.season}:${wk}`;
+  if (!pro.chose.includes(key)) out.push({ id: `p:choice:${key}`, kind: "choice", title: "This week, off the field", options: weekOptions("pro", w.followers) });
+  const home = g.h === me.t;
+  const opp = save.teams[home ? g.a : g.h];
+  const place = proPlace(save, p);
+  const starts = place > 0 && place <= (STARTERS[p.pos as Pos] ?? 1);
+  out.push({ id: proGameId(save), kind: "game", title: `${wk >= 19 ? playoffName(wk) : `Week ${wk}`}: ${home ? "vs" : "at"} ${opp?.n ?? ""}`, note: starts ? "You're starting." : place ? `You're ${place}${["th", "st", "nd", "rd"][place] ?? "th"} on the depth chart.` : "You're not on the depth chart this week." });
+  return out;
+}
+
+const wkLabel = (wk: number) => (wk >= 19 ? playoffName(wk) : String(wk));
+const playoffName = (wk: number) => ["Wild Card round", "Divisional round", "Conference championship", "Championship game"][wk - 19] ?? "Playoffs";
+
+// ---------------------------------------------------------------- a game
+
+export function proAsk(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): GameAsk {
+  const pro = w.pro as ProState;
+  const save = pro.league;
+  syncMe(save, p);
+  const me = leagueMe(save, p) as Player;
+  const g = proGameOf(save, me.t);
+  const home = !!g && g.h === me.t;
+  const oppT = g ? (home ? g.a : g.h) : 0;
+  const side = (t: number) => {
+    const tm = save.teams[t];
+    const roster = rosterOf(save, t).filter((x) => x.st === "act");
+    return { name: tm?.n ?? "", ab: tm?.ab ?? "", c: tm?.c ?? "#333333", c2: tm?.c2 ?? "#ffffff", ovr: Math.round(roster.slice().sort((a, b) => b.ovr - a.ovr).slice(0, 22).reduce((s, x) => s + x.ovr, 0) / 22), roster };
+  };
+  const place = proPlace(save, p);
+  const n = STARTERS[p.pos as Pos] ?? 1;
+  const starter = place > 0 && place <= n;
+  const share = starter ? 1 : place === n + 1 ? 0.2 : place ? 0.06 : 0;
+  return {
+    sport: "nfl",
+    mode,
+    level: "pro",
+    seed: rngFor(w.seed, "ask", todo).int(2 ** 31),
+    player: p,
+    us: side(me.t),
+    them: side(oppT),
+    home,
+    role: { starter, share },
+    trust: clamp(me.tr ?? 60, 0, 100),
+    chem: 60,
+    ...((g?.po ?? 0) > 0 ? { stakes: playoffName(save.week) } : {}),
+  };
+}
+
+/** The contract's stat keys back to the engine's season line. */
+function toStatLine(s: Record<string, number>): StatLine {
+  const m: [string, keyof StatLine][] = [["cmp", "pc"], ["att", "pa"], ["pyd", "py"], ["ptd", "ptd"], ["int", "int"], ["sck", "sk"], ["car", "ra"], ["ryd", "ry"], ["rtd", "rtd"], ["fum", "fum"], ["tgt", "tg"], ["rec", "rc"], ["recyd", "wy"], ["rectd", "wtd"], ["tkl", "tk"], ["tfl", "tfl"], ["sack", "sks"], ["pd", "pd"], ["dint", "dint"], ["ff", "ff"], ["dtd", "dtd"]];
+  const out: StatLine = {};
+  for (const [a, b] of m) if (s[a]) (out[b] as number) = s[a] as number;
+  return out;
+}
+
+function subLine(into: StatLine, line: StatLine) {
+  for (const [k, v] of Object.entries(line) as [keyof StatLine, number][]) {
+    if (k === "gp" || k === "rl" || k === "wl" || k === "fgl") continue;
+    const cur = (into[k] as number | undefined) ?? 0;
+    (into[k] as number) = Math.max(0, cur - v);
+  }
+}
+
+function addLine(into: StatLine, line: StatLine) {
+  for (const [k, v] of Object.entries(line) as [keyof StatLine, number][]) (into[k] as number) = ((into[k] as number | undefined) ?? 0) + v;
+}
+
+/** His game into the league: the league plays the whole week, then his game's score and his line become the ones he played. */
+export function proPlayed(w: NflWorld, p: CareerPlayer, r: GameResult, facts: Fact[], notes: string[], started = false) {
+  const pro = w.pro as ProState;
+  const save = pro.league;
+  // His own book for the season: exactly the games he played, as he played them.
+  const book = ((pro.lines ??= {})[String(save.season)] ??= { gp: 0, gs: 0, stats: {} });
+  if ((r.stats["snaps"] ?? r.plays) > 0) {
+    book.gp++;
+    if (started) book.gs++;
+    for (const [k, v] of Object.entries(r.stats)) book.stats[k] = (book.stats[k] ?? 0) + v;
+  }
+  syncMe(save, p);
+  const me = leagueMe(save, p) as Player;
+  const g = proGameOf(save, me.t);
+  const wk = save.week;
+  stepWeek(w, p, facts, notes);
+  if (!g) return;
+  const played = save.schedule.find((x) => x.id === g.id) ?? g;
+  const home = played.h === me.t;
+  played.hs = home ? r.score[0] : r.score[1];
+  played.as = home ? r.score[1] : r.score[0];
+  const into = played.po ? (save.post ??= {}) : save.stats;
+  const line = (into[me.id] ??= {});
+  const simmed = save.box[played.id]?.players[me.id];
+  if (simmed) subLine(line, simmed);
+  addLine(line, toStatLine(r.stats));
+  if (!simmed) line.gp = (line.gp ?? 0) + 1;
+  // A playoff loss in the real result ends the season the same way (the next round was built from the league's sim).
+  if (played.po) fixPlayoff(save, played, me.t, r.won);
+  if (r.injury) {
+    me.inj = { t: r.injury.what, w: r.injury.weeks, at: wk };
+    facts.push({ k: "injury", v: r.injury.what, t: `${r.injury.what}: out ${r.injury.weeks} week${r.injury.weeks === 1 ? "" : "s"}` });
+  }
+  const opp = save.teams[home ? played.a : played.h];
+  facts.push({ k: r.won ? "game.win" : "game.loss", v: opp?.ab ?? "", t: `${r.won ? "Beat" : "Lost to"} the ${opp?.n ?? ""} ${r.score[0]}-${r.score[1]}` });
+  for (const m of r.moments.slice(0, 2)) if (m.k !== "game.win" && m.k !== "game.loss") facts.push({ k: m.k, v: opp?.ab ?? "", t: m.text });
+  if (played.po === 4 && r.won) facts.push({ k: "title", v: "pro", t: "Won the championship" });
+  trimLeague(save);
+}
+
+/**
+ * The league built its next playoff round from its own sim of his game. If he played it the other way,
+ * swap his team in or out of the next round.
+ */
+function fixPlayoff(save: RebuildSave, g: { h: number; a: number; po?: number }, t: number, won: boolean) {
+  const opp = g.h === t ? g.a : g.h;
+  const next = save.schedule.filter((x) => (x.po ?? 0) === (g.po ?? 0) + 1);
+  for (const n of next) {
+    if (won && (n.h === opp || n.a === opp)) {
+      if (n.h === opp) n.h = t;
+      else n.a = t;
+    }
+    if (!won && (n.h === t || n.a === t)) {
+      if (n.h === t) n.h = opp;
+      else n.a = opp;
+    }
+  }
+  if (g.po === 4) save.champion = won ? t : opp;
+}
+
+/** One league week (his game included as the league plays it), then what changed for him. */
+export function stepWeek(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
+  const pro = w.pro as ProState;
+  const save = pro.league;
+  syncMe(save, p);
+  const before = snapshot(save, p);
+  simWeek(save);
+  syncMe(save, p);
+  readChanges(w, p, before, facts, notes);
+}
+
+interface Snap {
+  t: number;
+  st: string;
+  place: number;
+  years: number;
+}
+
+function snapshot(save: RebuildSave, p: CareerPlayer): Snap {
+  const me = leagueMe(save, p);
+  return { t: me?.t ?? -1, st: me?.st ?? "fa", place: proPlace(save, p), years: yearsLeft(me?.k, save.season) };
+}
+
+/** What happened to him in a league step, as facts: a trade, a cut, the practice squad, the depth chart. */
+function readChanges(w: NflWorld, p: CareerPlayer, b: Snap, facts: Fact[], notes: string[]) {
+  const pro = w.pro as ProState;
+  const save = pro.league;
+  const me = leagueMe(save, p);
+  if (!me) return;
+  const tm = save.teams[me.t];
+  if (b.t >= 0 && me.t >= 0 && me.t !== b.t) {
+    facts.push({ k: "trade", v: tm?.ab ?? "", t: `Traded to the ${tm?.n ?? ""}` });
+    notes.push(`You've been traded to the ${tm?.n}.`);
+  } else if (b.t >= 0 && me.t < 0) {
+    facts.push({ k: "cut", t: `Released by the ${save.teams[b.t]?.n ?? ""}` });
+    notes.push(`The ${save.teams[b.t]?.nick} let you go.`);
+  } else if (b.t < 0 && me.t >= 0) {
+    facts.push({ k: "team", v: tm?.ab ?? "", t: `Signed with the ${tm?.n ?? ""}` });
+    notes.push(`The ${tm?.nick} signed you.`);
+  }
+  if (b.st !== "ps" && me.st === "ps") {
+    facts.push({ k: "practice.squad", t: `Sent to the ${tm?.nick ?? ""} practice squad` });
+    notes.push("You're on the practice squad.");
+  } else if (b.st === "ps" && me.st === "act") {
+    facts.push({ k: "roster.made", t: "Called up to the active roster" });
+    notes.push("Called up to the active roster.");
+  }
+  // Starter or backup: news only once the change has held for a second week (injuries shuffle charts for a week).
+  const place = proPlace(save, p);
+  const n = STARTERS[p.pos as Pos] ?? 1;
+  if (me.t >= 0 && place) {
+    const role: "starter" | "backup" = place <= n ? "starter" : "backup";
+    const r = (pro.role ??= { now: role });
+    if (me.t !== b.t) pro.role = { now: role };
+    else if (role === r.now) delete r.pending;
+    else if (r.pending === role) {
+      pro.role = { now: role };
+      if (role === "starter") {
+        facts.push({ k: "starter", t: `Named a starter for the ${tm?.n ?? ""}` });
+        notes.push("You're a starter now.");
+      } else {
+        facts.push({ k: "benched", t: "Lost the starting job" });
+        notes.push("You've lost your starting spot.");
+      }
+    } else r.pending = role;
+  }
+  pro.t = me.t;
+}
+
+// ---------------------------------------------------------------- the offseason
+
+/** The end of a pro season: his line into the history book, awards, then the offseason up to the decisions. */
+export function endSeason(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]): { age: number } {
+  const pro = w.pro as ProState;
+  const save = pro.league;
+  syncMe(save, p);
+  const me = leagueMe(save, p);
+  const season = save.season;
+  // The recap stage gives out the season's awards.
+  if (!save.off) {
+    const before = snapshot(save, p);
+    advanceToStage(save, p, "retire");
+    readChanges(w, p, before, facts, notes);
+  }
+  const line = me ? seasonLineOf(w, p, season) : null;
+  if (line) w.hist.push(line);
+  for (const a of save.awards.filter((x) => x.s === season && x.id === meId(p) && x.k !== "opow" && x.k !== "dpow" && x.k !== "rpow")) {
+    const key = `${a.s}:${a.k}`;
+    if (pro.seen.includes(key)) continue;
+    pro.seen.push(key);
+    if (a.k === "ap1") facts.push({ k: "allpro", v: season, t: "First-team All-Pro" });
+    else if (a.k === "mvp") facts.push({ k: "mvp", v: season, t: "Named the league's Most Valuable Player" });
+    else facts.push({ k: "award", v: a.k, t: AWARD_LABEL[a.k] });
+  }
+  if (me && proBowl(save, me)) facts.push({ k: "allstar", v: season, t: "Named to the Pro Bowl" });
+  for (const [k, r] of Object.entries(save.records ?? {})) {
+    if (r.id !== meId(p)) continue;
+    const key = `rec:${k}:${r.v}`;
+    if (pro.seen.includes(key)) continue;
+    pro.seen.push(key);
+    facts.push({ k: "record", v: k, t: `Set the league record (${k}): ${r.v}` });
+  }
+  if (save.champion != null && me && save.champion === me.t && !facts.some((f) => f.k === "title")) facts.push({ k: "title", v: "pro", t: "Won the championship" });
+  pro.filed.push(season);
+  pro.unsigned = me && me.t >= 0 ? 0 : (pro.unsigned ?? 0) + 1;
+  pro.phase = "decide";
+  pro.decided = [];
+  return { age: p.age + 1 };
+}
+
+/** Top players at his position by the award formula: the Pro Bowl. */
+function proBowl(save: RebuildSave, me: Player): boolean {
+  const off = ["QB", "RB", "WR", "TE"].includes(me.p);
+  const sc = (x: Player) => (off ? offScore(save.stats[x.id] ?? {}) : defScore(save.stats[x.id] ?? {}));
+  const conf = save.teams[me.t]?.conf;
+  const peers = save.players.filter((x) => x.p === me.p && x.t >= 0 && save.teams[x.t]?.conf === conf).sort((a, b) => sc(b) - sc(a) || b.ovr - a.ovr);
+  const spots = Math.max(2, (STARTERS[me.p] ?? 1) + 1);
+  return peers.slice(0, spots).some((x) => x.id === me.id) && (save.stats[me.id]?.gp ?? 0) >= 8;
+}
+
+function seasonLineOf(w: NflWorld, p: CareerPlayer, season: number): SeasonLine {
+  const pro = w.pro as ProState;
+  const save = pro.league;
+  const me = leagueMe(save, p) as Player;
+  const reg = save.stats[me.id] ?? {};
+  const tm = save.teams[me.t];
+  const last = save.history[save.history.length - 1];
+  const row = last?.rows.find((x) => x.t === me.t);
+  const fin = last?.finish[me.t] ?? 0;
+  const finish = ["Missed the playoffs", "Lost in the Wild Card round", "Lost in the Divisional round", "Lost the conference championship", "Lost the championship game", "Champions"][fin] ?? "";
+  void reg;
+  const book = pro.lines?.[String(season)] ?? { gp: 0, gs: 0, stats: {} };
+  return { season, stage: "pro", team: tm?.n ?? "Free agent", ab: tm?.ab ?? "FA", gp: book.gp, gs: book.gs, stats: { ...book.stats }, record: row ? `${row.w}-${row.l}${row.ties ? `-${row.ties}` : ""}` : "", finish: me.t >= 0 ? finish : "Unsigned", awards: save.awards.filter((x) => x.s === season && x.id === me.id && x.k !== "opow" && x.k !== "dpow" && x.k !== "rpow").map((x) => AWARD_LABEL[x.k]), ovr: me.ovr };
+}
+
+/** Run the offseason until it reaches `stage`, keeping him in the league with his own ratings. */
+function advanceToStage(save: RebuildSave, p: CareerPlayer, stage: string) {
+  const keep = leagueMe(save, p);
+  const copy = keep ? { ...keep, a: { ...keep.a } } : null;
+  simOffseason(save, { auto: true, stopAt: stage as never });
+  // The league's yearly retirements and progression never touch him: he decides when he's done, the career grows him.
+  if (copy && !leagueMe(save, p)) {
+    save.players.push(copy);
+    if (copy.t >= 0) save.depth[copy.t] = autoDepth(rosterOf(save, copy.t));
+  }
+  syncMe(save, p);
+  trimLeague(save);
+}
+
+/** The offseason decisions, one at a time. */
+function decideTodos(w: NflWorld, p: CareerPlayer): Todo[] {
+  const pro = w.pro as ProState;
+  const save = pro.league;
+  const me = leagueMe(save, p);
+  const done = pro.decided ?? [];
+  if (!done.includes("retire") && (p.age >= 31 || !me || me.t < 0 || p.wear >= 85)) {
+    // Two seasons without a team, or 40: the call is made for him.
+    const done2 = (pro.unsigned ?? 0) >= 2 || p.age >= 40;
+    const opts = done2 ? [{ id: "retire", label: "Retire" }] : [{ id: "play", label: "Keep playing" }, { id: "retire", label: "Retire" }];
+    return [{ id: "p:retire", kind: "decision", title: done2 ? "Time to retire" : "Keep playing?", note: done2 ? "Nobody has called for two seasons." : retireNote(p, me), options: opts }];
+  }
+  if (!done.includes("contract") && me && me.t >= 0 && yearsLeft(me.k, save.season + 1) <= 0) {
+    const offer = resignOffer(save, me);
+    const tm = save.teams[me.t];
+    const opts = [{ id: "test", label: "Test free agency", note: "Hear what every team offers" }];
+    if (offer) opts.unshift({ id: "resign", label: `Re-sign with the ${tm?.nick}`, note: `${offer.years} years, ${money(offer.apy)} a year` });
+    return [{ id: "p:contract", kind: "contract", title: "Your contract is up", note: offer ? `The ${tm?.nick} want you back.` : `The ${tm?.nick} are moving on.`, options: opts }];
+  }
+  if (pro.offers) {
+    return [{ id: "p:fa", kind: "contract", title: "Free agency: pick your team", note: pro.offers.length ? "Offers on the table." : "No offers yet. You can wait for a call.", options: [...pro.offers.map((o) => ({ id: String(o.t), label: save.teams[o.t]?.n ?? "", note: `${o.years} year${o.years === 1 ? "" : "s"}, ${money(o.apy)} a year` })), { id: "wait", label: "Wait for a better call" }] }];
+  }
+  if (!done.includes("trade") && me && me.t >= 0) {
+    return [{ id: "p:camp", kind: "decision", title: "Next season", note: "Training camp opens soon.", options: [{ id: "camp", label: "Report to camp" }, { id: "trade", label: "Ask for a trade", note: "The team may move you, and some won't like it" }] }];
+  }
+  return [{ id: "p:camp-open", kind: "advance", title: "Training camp", note: "Camp battles, cut-downs, then the season." }];
+}
+
+function retireNote(p: CareerPlayer, me: Player | undefined): string {
+  if (!me || me.t < 0) return "No team has you under contract.";
+  if (p.wear >= 85) return "Your body is telling you something.";
+  return `You're ${p.age}. The body goes before the skill.`;
+}
+
+const money = (k: number) => (k >= 1000 ? `$${(k / 1000).toFixed(k >= 10000 ? 0 : 1)}M` : `$${k}K`);
+
+/** What his team offers to keep him, if it wants him at all. */
+export function resignOffer(save: RebuildSave, me: Player): { years: number; apy: number } | null {
+  const place = proPlace(save, { id: me.id, pos: me.p });
+  const wanted = place > 0 && place <= (DEPTH_SIZE[me.p] ?? 3) - 1 && me.ovr >= 60;
+  if (!wanted) return null;
+  const apy = Math.round(marketApy(me.p, me.ovr, me.age, me.exp, capScale(save.cap)) * 0.96);
+  const years = me.age <= 27 ? 4 : me.age <= 30 ? 3 : me.age <= 32 ? 2 : 1;
+  return { years, apy: Math.max(apy, minSalary(me.exp)) };
+}
+
+/** Offers in free agency: teams that need his position and can fit him. */
+export function faOffers(save: RebuildSave, me: Player, seed: number): { t: number; years: number; apy: number }[] {
+  const rng = rngFor(seed, "fa", save.season, me.id);
+  const base = marketApy(me.p, me.ovr, me.age, me.exp, capScale(save.cap));
+  const rows: { t: number; v: number }[] = [];
+  for (let t = 0; t < save.teams.length; t++) {
+    if (t === me.t) continue;
+    const v = needAt(save, t, me.p) + rng.normal() * 0.15;
+    rows.push({ t, v });
+  }
+  const n = me.ovr >= 80 ? 4 : me.ovr >= 70 ? 3 : me.ovr >= 62 ? 2 : me.ovr >= 56 ? 1 : 0;
+  return rows
+    .sort((a, b) => b.v - a.v)
+    .slice(0, n)
+    .map(({ t, v }) => ({ t, years: me.age <= 27 ? 3 + rng.int(2) : me.age <= 31 ? 2 : 1, apy: Math.max(minSalary(me.exp), Math.round(base * clamp(0.85 + v * 0.2, 0.8, 1.25))) }));
+}
+
+/** Sign him to a team: a new deal from next season. */
+export function signMe(save: RebuildSave, me: Player, t: number, years: number, apy: number) {
+  const season = save.season + (save.off ? 1 : 0);
+  me.k = buildDeal({ apy, years, guaranteed: Math.round(apy * years * 0.45), signedSeason: save.season, fromSeason: season, minBase: minSalary(me.exp) });
+  if (me.t !== t) {
+    if (me.t >= 0) save.depth[me.t] = autoDepth(rosterOf(save, me.t).filter((x) => x.id !== me.id));
+    me.t = t;
+  }
+  me.st = "act";
+  save.depth[t] = autoDepth(rosterOf(save, t));
+}
+
+/** He asks for a trade: the team that needs him most takes him for a player of about his value at the same spot. */
+export function tradeMe(save: RebuildSave, me: Player, seed: number): number | null {
+  const rng = rngFor(seed, "trade-ask", save.season);
+  let best = -1;
+  let bv = -Infinity;
+  for (let t = 0; t < save.teams.length; t++) {
+    if (t === me.t) continue;
+    const v = needAt(save, t, me.p) + rng.normal() * 0.2;
+    if (v > bv) {
+      bv = v;
+      best = t;
+    }
+  }
+  if (best < 0 || rng.next() < 0.3) return null;
+  const from = me.t;
+  const back = rosterOf(save, best).filter((x) => x.p === me.p && x.st === "act").sort((a, b) => Math.abs(a.ovr - me.ovr) - Math.abs(b.ovr - me.ovr))[0];
+  me.t = best;
+  if (back) back.t = from;
+  save.depth[from] = autoDepth(rosterOf(save, from));
+  save.depth[best] = autoDepth(rosterOf(save, best));
+  return best;
+}
+
+/** Finish the offseason: free agency, the draft of others, camp, the cut to 53, a new season. */
+export function finishOffseason(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
+  const pro = w.pro as ProState;
+  const save = pro.league;
+  const before = snapshot(save, p);
+  advanceToStage(save, p, "__none__");
+  // advanceToStage stops when the offseason is over (the new season has started).
+  if (save.off) {
+    let guard = 20;
+    while (save.off && guard-- > 0) {
+      const r = advanceOffseason(save, true);
+      if (!r.ok) break;
+    }
+  }
+  syncMe(save, p);
+  const me = leagueMe(save, p);
+  readChanges(w, p, before, facts, notes);
+  if (me && me.t >= 0 && me.st === "act" && before.st !== "act") facts.push({ k: "roster.made", t: `Made the ${save.teams[me.t]?.nick ?? ""} 53-man roster` });
+  pro.phase = "season";
+  pro.decided = [];
+  delete pro.offers;
+  trimLeague(save);
+}
+
+// ---------------------------------------------------------------- Hall of Fame
+
+export interface HofInput {
+  k: string;
+  t: string;
+  v: number;
+}
+
+/** The Hall of Fame vote: awards, All-Pro and Pro Bowl years, titles, records and career numbers for his position. */
+export function hofVote(hist: SeasonLine[], facts: { k: string; v?: number | string }[], pos: string): { score: number; inputs: HofInput[]; result: "in" | "out" } {
+  const pro = hist.filter((h) => h.stage === "pro");
+  const count = (k: string) => facts.filter((f) => f.k === k).length;
+  const tot = (k: string) => pro.reduce((s, h) => s + (h.stats[k] ?? 0), 0);
+  const seasons = pro.filter((h) => h.gp >= 8).length;
+  const inputs: HofInput[] = [
+    { k: "mvp", t: "MVP awards", v: count("mvp") * 22 },
+    { k: "allpro", t: "First-team All-Pro years", v: count("allpro") * 10 },
+    { k: "allstar", t: "Pro Bowl years", v: count("allstar") * 3.5 },
+    { k: "award", t: "Other league awards", v: count("award") * 5 },
+    { k: "title", t: "Championships", v: facts.filter((f) => f.k === "title" && f.v === "pro").length * 7 },
+    { k: "record", t: "League records", v: count("record") * 6 },
+    { k: "seasons", t: "Seasons as a regular", v: Math.max(0, seasons - 5) * 2 },
+  ];
+  const career: Record<string, [string, number, number]> = {
+    QB: ["pyd", 35000, 25],
+    RB: ["ryd", 9000, 25],
+    WR: ["recyd", 11000, 25],
+    TE: ["recyd", 7500, 25],
+    EDGE: ["sack", 95, 25],
+    LB: ["tkl", 1200, 25],
+    CB: ["dint", 40, 25],
+    S: ["dint", 35, 25],
+  };
+  const c = career[pos];
+  if (c) inputs.push({ k: "career", t: `Career ${c[0] === "pyd" ? "passing yards" : c[0] === "ryd" ? "rushing yards" : c[0] === "recyd" ? "receiving yards" : c[0] === "sack" ? "sacks" : c[0] === "tkl" ? "tackles" : "interceptions"}`, v: Math.round(clamp(tot(c[0]) / c[1], 0, 1.6) * c[2]) });
+  const score = Math.round(inputs.reduce((s, x) => s + x.v, 0));
+  return { score, inputs: inputs.map((x) => ({ ...x, v: Math.round(x.v * 10) / 10 })), result: score >= 60 ? "in" : "out" };
+}
+
+export { POS_ATTRS, ovrFrom };

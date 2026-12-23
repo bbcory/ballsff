@@ -174,9 +174,43 @@ export const SCHOOLS: School[] = RAW.split("\n").map((line) => {
   return { ab, name, nick, c, c2, conf, p: Number(p) };
 });
 
+/**
+ * Careers happen today, so his college falls are real years (2024, 2025, 2026 for a career made in December 2026).
+ * The list above is the 2026 lineup; before 2026 these schools sat elsewhere (or were not yet in FBS).
+ */
+const BEFORE_2026: Record<string, ConfId | null> = {
+  BOIS: "mw", CSU: "mw", FRES: "mw", SDSU: "mw", USU: "mw",
+  // The two schools left in the old Pac-12 played as a conference of two: scheduled like independents here.
+  ORST: "ind", WSU: "ind",
+  TXST: "sbc", UTEP: "cusa", NIU: "mac",
+  SAC: null,
+};
+/** Joined FBS in 2025. */
+const FROM_2025 = new Set(["DEL", "MOST"]);
+
+/** His conference that season (null = not an FBS school that year). */
+export function confAt(ab: string, year: number): ConfId | null {
+  const s = SCHOOL_BY_AB[ab];
+  if (!s) return null;
+  if (year >= 2026) return s.conf;
+  if (FROM_2025.has(ab) && year < 2025) return null;
+  if (ab in BEFORE_2026) return BEFORE_2026[ab] ?? null;
+  return s.conf;
+}
+
+/** The FBS that season, each school with that year's conference. */
+export function schoolsIn(year: number): School[] {
+  const out: School[] = [];
+  for (const s of SCHOOLS) {
+    const conf = confAt(s.ab, year);
+    if (conf) out.push(conf === s.conf ? s : { ...s, conf });
+  }
+  return out;
+}
+
 export const SCHOOL_BY_AB: Record<string, School> = Object.fromEntries(SCHOOLS.map((s) => [s.ab, s]));
 export const school = (ab: string): School => SCHOOL_BY_AB[ab] ?? (SCHOOLS[0] as School);
-export const confSchools = (conf: ConfId) => SCHOOLS.filter((s) => s.conf === conf);
+export const confSchools = (conf: ConfId, year = 2026) => schoolsIn(year).filter((s) => s.conf === conf);
 
 /** Rivalry games: the week the schedule saves for them and the name the game goes by (plain words, no trophy brands). */
 export const RIVALS: [string, string, string][] = [

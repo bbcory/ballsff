@@ -115,6 +115,8 @@ export interface ColState {
   /** Awards this season (ids). */
   awards: string[];
   transfers: number;
+  /** Where his old head coach went (the portal can follow him). */
+  coachLeftFor?: string;
 }
 
 export interface PreState {
@@ -129,9 +131,8 @@ export interface PreState {
 }
 
 export interface ProState {
+  /** Today's real Rebuild league at its real date (never shifted to fit him). */
   league: RebuildSave;
-  /** League year + offset = the career's year. */
-  offset: number;
   /** His team index last time we looked (to see moves). */
   t: number;
   /** Contract years left, last time we looked. */
@@ -147,6 +148,17 @@ export interface ProState {
   filed: number[];
   /** Awards and records the league gave him (ids already turned into facts). */
   seen: string[];
+  phase?: "season" | "decide";
+  /** Offseason decisions already made this year ("retire", "contract", "trade"). */
+  decided?: string[];
+  /** Games started by league season (the league keeps games played only). */
+  starts?: Record<string, number>;
+  /** His own totals by league season, from the games he played (regular season and playoffs). */
+  lines?: Record<string, { gp: number; gs: number; stats: Record<string, number> }>;
+  /** Seasons in a row he finished without a team. */
+  unsigned?: number;
+  /** Starter or backup as last reported, and a change waiting a second week before it's news. */
+  role?: { now: "starter" | "backup"; pending?: "starter" | "backup" };
 }
 
 export interface NflWorld {
@@ -161,6 +173,8 @@ export interface NflWorld {
   n: number;
   /** How many people follow him. */
   followers: number;
+  /** Injuries so far (the draft's health part). */
+  injuries?: number;
   hs?: HsState;
   col?: ColState;
   pre?: PreState;
@@ -168,9 +182,13 @@ export interface NflWorld {
   /** Every finished season. */
   hist: SeasonLine[];
   cast: Person[];
+  /** Each college season's score for the draft grade's production part. */
+  prod?: { year: number; sc: number; power: boolean; gs: number }[];
   /** The draft view's weekly graph. */
   mocks: { when: string; pick: number | null }[];
   night?: DraftPick[];
+  /** The facts the Hall of Fame vote counts (awards, titles, records), kept by the world as they happen. */
+  factLog?: { k: string; v?: number | string }[];
   /** Hall of Fame vote inputs, once he retires. */
   hof?: { score: number; inputs: { k: string; t: string; v: number }[]; result: "in" | "out" };
 }
