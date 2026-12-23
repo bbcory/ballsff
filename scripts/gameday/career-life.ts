@@ -36,6 +36,7 @@ for (let i = 0; i < 9000; i++) {
   while (s.story.queue[0]) { const q = s.story.queue[0]; scenes++; kinds[q.id] = (kinds[q.id] ?? 0) + 1; s = reply(k, s, q.id, q.choices?.[i % q.choices.length]?.id); }
   const todo = now.todos[0];
   if (!todo) break;
+  if (out && todo.kind === "contract" && s.player.age >= 25 && (todo.options ?? []).filter((x) => /year/.test(x.note ?? "")).length > 1) writeFileSync(out.replace(".json", "-deal.json"), JSON.stringify(s));
   const t0 = performance.now();
   if (todo.kind === "game") { const o = simGame(k, s, todo.id); grades.push(o.result.grade); s = o.save; }
   else {

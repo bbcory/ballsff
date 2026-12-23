@@ -12,6 +12,7 @@ import { BUILD_RANGE, FACE, HAIR, type FaceHair, type HairStyle, type LookPatch 
 import type { CareerExt, Fine } from "@/lib/rebuild/nba/play/career";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { animsOn } from "./anims";
+import { gearLook } from "../world/gear-look";
 import { FEEL, feelOf, tendOf, to14 } from "./attrs";
 
 const FINE: (keyof Fine)[] = ["cls", "lay", "dnk", "pst", "hnd", "swb", "pac", "vsn", "spd", "acc", "vrt", "str", "sta"];
@@ -39,8 +40,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 /**
  * His look for the 3D player. Skin, hair and beard carry over when their ids are ones the basketball model knows
  * (appearance.ts HAIR / FACE); anything else keeps the model's steady made-up choice for him. The body-shape
- * sliders map onto the model's build, kept inside its sensible range. Gear is added by `gear` (the world chat's
- * slots; see HANDOFF.md for the ids this understands).
+ * sliders map onto the model's build, kept inside its sensible range. Gear: the model keeps only the headband (the world's
+ * `gearLook`); the rest is drawn onto him by the world's `dress()` from `cx.gear`.
  */
 export function lookOf(look: CareerLook, hand: "left" | "right", gear?: GearPick): LookPatch {
   const out: LookPatch = { hand };
@@ -59,29 +60,9 @@ export function lookOf(look: CareerLook, hand: "left" | "right", gear?: GearPick
   const l = !!tat["armL"];
   const r = !!tat["armR"];
   if (l || r) out.tattoos = l && r ? "both" : l ? "left" : "right";
+  // His own face (the creator's sliders), so he looks the same in games as in the menus.
+  if (Object.keys(look.face).length) out.features = look.face;
   if (gear) Object.assign(out, gearLook(gear));
-  return out;
-}
-
-const SIDES = new Set(["none", "left", "right", "both"]);
-/** Gear the basketball model can already draw, by the slot keys it answers to. Unknown slots are ignored. */
-export function gearLook(g: GearPick): LookPatch {
-  const out: LookPatch = {};
-  const side = (k: string) => (SIDES.has(g[k] ?? "") ? (g[k] as "none" | "left" | "right" | "both") : undefined);
-  const color = (k: string) => (/^#[0-9a-f]{6}$/i.test(g[k] ?? "") ? g[k]! : undefined);
-  const band = g["headband"];
-  if (band === "wide" || band === "thin" || band === "none") out.band = { kind: band, ...(color("headbandColor") ? { color: color("headbandColor")! } : {}) };
-  const sleeve = side("armSleeve");
-  if (sleeve) out.sleeve = sleeve;
-  const wrist = side("wristband");
-  if (wrist) out.wristband = wrist;
-  const knee = side("kneePad");
-  if (knee) out.kneePad = knee;
-  const leg = side("legSleeve");
-  if (leg) out.legSleeve = leg;
-  if (g["goggles"] === "on" || g["goggles"] === "off") out.goggles = g["goggles"] === "on";
-  if (color("shoeColor")) out.shoe = color("shoeColor")!;
-  if (color("sockColor")) out.sock = color("sockColor")!;
   return out;
 }
 
@@ -89,6 +70,8 @@ export function gearLook(g: GearPick): LookPatch {
 export function toGame(p: CareerPlayer, outfit = "home"): PPlayer {
   const now: Ratings = { ...p.now, [FEEL]: feelOf(p.now, p.age) };
   const cx: CareerExt = { f: fineFrom(now), b: badgesOn(p) };
+  const gear = p.gear[outfit] ?? p.gear["home"];
+  if (gear) cx.gear = gear;
   if (p.sig) cx.sig = p.sig;
   cx.an = animsOn({ now, body: p.body, anims: p.anims });
   return {
@@ -98,7 +81,7 @@ export function toGame(p: CareerPlayer, outfit = "home"): PPlayer {
     p: p.pos as HoopsPos,
     ht: p.body.ht,
     wt: p.body.wt,
-    look: lookOf(p.look, p.body.hand, p.gear[outfit] ?? p.gear["home"]),
+    look: lookOf(p.look, p.body.hand, gear),
     a: to14(now),
     td: tendOf(now, p.pos as HoopsPos),
     cx,

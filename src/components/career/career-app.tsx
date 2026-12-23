@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
 import type { CareerSport, Fact, GameAsk, GameResult, Todo } from "@/lib/career/contract";
 import { act, askFor, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
+import { castOf } from "@/lib/career/story/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
 import { TabTour } from "@/components/rebuild/app/tour";
@@ -15,6 +16,7 @@ import { RebuildBar } from "@/components/rebuild/app/bar";
 import { haptic } from "@/lib/haptics";
 import { AfterGame } from "./after";
 import { teamVars } from "./bits";
+import { ContractTalks } from "./contract-talks";
 import { DraftNight } from "./draft-night";
 import { Farewell } from "./farewell";
 import { Figure } from "./figure";
@@ -25,6 +27,7 @@ import { SeasonTab } from "./season-tab";
 import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "./slots";
 import { Face, StoryView } from "./story-view";
 import { useCareer } from "./use-career";
+import { useFirsts } from "./use-firsts";
 
 /** The first career he opens gets a walk along the tabs. */
 const TOUR = "bb-career-toured";
@@ -48,6 +51,7 @@ export const isView = (v: unknown): v is CareerView => TABS.some(([k]) => k === 
 
 export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSport; slot: number; view: CareerView; go: (v: CareerView) => void; onExit: () => void }) {
   const { state, open, again } = useCareer(sport, slot);
+  useFirsts(open?.save);
   const [todo, setTodo] = useState<Todo | null>(null);
   const [after, setAfter] = useState<{ ask: GameAsk; result: GameResult; out: Out } | null>(null);
   const [game, setGame] = useState<{ ask: GameAsk; todo: string; Screen: ComponentType<GameScreenProps> } | null>(null);
@@ -270,7 +274,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           {todo.note && <p className="text-[17px] leading-snug">{todo.note}</p>}
         </Page>
       )}
-      {todo && ["choice", "decision", "contract"].includes(todo.kind) && (
+      {todo?.kind === "contract" && <ContractTalks todo={todo} me={p} agent={castOf(save.story, { people: kit.world.people(save.world) }).agent || null} team={team} onPick={(option) => doTodo(todo, { option })} onBack={() => setTodo(null)} />}
+      {todo && ["choice", "decision"].includes(todo.kind) && (
         <Page title={todo.title} onBack={() => setTodo(null)}>
           {todo.note && <p className="mb-4 text-[16px] leading-snug text-muted-foreground">{todo.note}</p>}
           <div className="grid gap-3">

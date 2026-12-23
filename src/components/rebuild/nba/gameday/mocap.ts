@@ -72,9 +72,15 @@ export function realReady(): boolean {
 }
 
 const KEY = "bb-hoop-players";
+/** A career game always uses the new players (his look and gear only show on them). On while its screen is up. */
+let forced = false;
+export function forceNewPlayers(on: boolean) {
+  forced = on;
+}
 /** The new players (recorded movement and the new bodies) are a choice on this phone until they are signed off. */
 let picked: boolean | null = null;
 export function newPlayers(): boolean {
+  if (forced) return true;
   if (picked !== null) return picked;
   try {
     return (picked = localStorage.getItem(KEY) === "new");

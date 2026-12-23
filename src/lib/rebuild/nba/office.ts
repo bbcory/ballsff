@@ -413,7 +413,8 @@ export function aiUpkeep(save: NbaSave, t: number) {
     if (!pool.length) pool = freeAgents(save).filter((p) => p.id !== save.hold && !isHurt(p) && p.ovr <= 72);
     if (!pool.length) break;
     const pick = pool.sort((a, b) => needScore(std, b) - needScore(std, a))[0]!;
-    if (std.length >= ROSTER_MIN - 1 && save.fo[t]!.hard && pay + minSalary(save.cap, 2) > (save.fo[t]!.hard === 1 ? lv.apron1 : lv.apron2)) break;
+    // A hard-capped team may sit at thirteen for a while during the season, never on opening night (day 0).
+    if (save.day > 0 && std.length >= ROSTER_MIN - 1 && save.fo[t]!.hard && pay + minSalary(save.cap, 2) > (save.fo[t]!.hard === 1 ? lv.apron1 : lv.apron2)) break;
     const r = signPlayer(save, t, pick.id, makeDeal(save, minSalary(save.cap, pick.exp), 1, 0), "min");
     if (!r.ok) break;
     if (pick.ovr >= 74) pushNews(save, { k: "sign", t: `${save.teams[t]!.n} sign ${pick.n}`, x: "Minimum deal.", tm: t, p: pick.id });

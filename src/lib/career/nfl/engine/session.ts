@@ -14,7 +14,7 @@
  */
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
-import { pickOffPlay, suggestPlays, type Pick } from "@/lib/rebuild/play/ai";
+import { pickOffPlay, quickChecks, suggestPlays, type Pick } from "@/lib/rebuild/play/ai";
 import { DEF_LOOKS, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import type { PlayResult } from "@/lib/rebuild/play/sim";
 import { encodePlayed, Game, type PlayLog, type Question } from "@/lib/rebuild/sim";
@@ -48,7 +48,7 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
  * near what the league's book would have given the same player, and records mean something.
  */
 export const TUNE = {
-  ease: 0,
+  ease: { qb: -1, skill: -1, def: 0 } as Record<Job, number>,
   /**
    * Extra seconds off the clock after each snap played by hand. A down in the game engine gains more than the
    * league's simulated snap does (open men catch the ball), so a played game is made shorter in snaps instead of
@@ -61,8 +61,11 @@ export const TUNE = {
  * The game grade from the average play score. An ordinary game by an ordinary thumb is a 70 at every position (the
  * engine is kinder to offense than to a defender, so each job has its own middle), about 0.6 a play better is an A.
  */
-const PAR: Record<Job, number> = { qb: 0.75, skill: 0.65, def: 0.12 };
+const PAR: Record<Job, number> = { qb: 0.55, skill: 0.6, def: 0.12 };
 export const gradeOf = (job: Job, mean: number) => Math.round(clamp(70 + 24 * (mean - PAR[job]), 0, 100));
+/** The trust that opens each change at the line: a play called in at first, the whole line of scrimmage in the end. */
+export type AtLine = "audible" | "flip" | "motion" | "hot" | "protect";
+export const TRUST_AT: Record<AtLine, number> = { flip: 35, audible: 45, motion: 55, hot: 65, protect: 75 };
 /** How much of the signature meter one point of play score fills: about five good plays to light it. */
 export const HEAT_PER_POINT = 0.2;
 const SCRIM = new Set(["run", "pass", "inc", "sack", "int", "fum"]);
@@ -296,7 +299,7 @@ export class CareerSession {
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.ask.chem, fed: this.fed(), perks: this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, ease: (this.job === "def" ? -1 : 1) * TUNE.ease, seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.ask.chem, fed: this.fed(), perks: this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, ease: (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -307,8 +310,24 @@ export class CareerSession {
     if (this.job !== "skill") return 0;
     const thrown = this.reports.filter((r) => r.result.kind !== "run" && r.result.kind !== "sack").length;
     const his = this.reports.reduce((t, r) => t + (r.extra["tgt"] ?? 0), 0);
-    const due = (this.pos === "RB" ? 0.1 : this.pos === "TE" ? 0.16 : 0.2) + this.ask.chem * 0.0012;
+    const due = (this.pos === "RB" ? 0.07 : this.pos === "TE" ? 0.11 : 0.15) + this.ask.chem * 0.001;
     return thrown < 5 ? 0 : his / thrown / due;
+  }
+
+  /** Every play his offense has called, newest first. */
+  get history(): readonly string[] {
+    return this.called;
+  }
+  /** What a quarterback may change at the line: the coach's trust opens it (TRUST_AT). Nobody else may change a thing. */
+  get tools(): AtLine[] {
+    return this.job === "qb" ? (Object.keys(TRUST_AT) as AtLine[]).filter((t) => this.ask.trust >= TRUST_AT[t]) : [];
+  }
+  /** Plays to check to, for the coverage in front of him and the play that's called now. */
+  checks(): Pick[] {
+    const b = this.beat;
+    if (!b || !this.tools.includes("audible")) return [];
+    const { q } = b;
+    return quickChecks({ down: q.down, togo: q.togo, yl: q.yl, history: this.called, look: b.down.sim.o.look, off: this.mine.inn, def: this.them, margin: this.score[0] - this.score[1], secs: q.q === 2 || q.q >= 4 ? q.clock : undefined }, b.down.sim.o.play, makeRng(mixSeed(this.ask.seed, `checks:${this.snapNo}`)));
   }
 
   /** A quarterback picks another of his options before the snap. */

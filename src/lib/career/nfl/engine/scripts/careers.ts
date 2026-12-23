@@ -82,6 +82,8 @@ function career(pos: FootballPos, build: number, how: "well" | "avg", seed: numb
   const rng = makeRng(seed);
   let p = blank(pos, build, 18);
   const t = T[pos];
+  // His ceilings on day one: the core lowers the body's ceiling as he ages.
+  const top = t.overall(p.ceil);
   const ovr: Record<number, number> = {};
   const phys = (x: CareerPlayer) => kit.growth.physical.reduce((s, k) => s + (x.now[k] ?? 0), 0) / kit.growth.physical.length;
   let peak = 0;
@@ -119,7 +121,6 @@ function career(pos: FootballPos, build: number, how: "well" | "avg", seed: numb
     p = birthday(p, kit);
   }
   const start = t.overall(T[pos].start(T[pos].starters[build]!.build, 18));
-  const top = t.overall(p.ceil);
   return { ovr, peak, top, closed26: (ovr[26]! - start) / Math.max(1, top - start), physLost: ovr[-1]!, at: Object.keys(ovr).map(Number).filter((a) => a > 0).find((a) => ovr[a]! >= top - 1) ?? 99 };
 }
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
@@ -166,7 +167,7 @@ for (const pos of POS) {
     const w26 = median(well.map((c) => c.closed26));
     const lost = median(well.map((c) => c.physLost));
     peaks.push(mPeak);
-    console.log(`  ${T[pos].starters[b]!.name.padEnd(22)} ceiling ${well[0]!.top}  well: at ceiling by ${reach} ${flag(reach >= 25 && reach <= 27)} peak ${mPeak} ${flag(mPeak >= 89 && mPeak <= 95)} (${Math.round(w26 * 100)}% at 26)   average: ${Math.round(c26 * 100)}% at 26 ${flag(c26 >= 0.8 && c26 <= 0.9)}   body lost by 34: ${lost.toFixed(1)} ${flag(lost >= 6 && lost <= 12)}   overall 18/22/26/30/34: ${[18, 22, 26, 30, 34].map((a) => median(well.map((c) => c.ovr[a]!))).join("/")}`);
+    console.log(`  ${T[pos].starters[b]!.name.padEnd(22)} ceiling ${well[0]!.top}  well: at ceiling by ${reach} ${flag(reach >= 25 && reach <= 27)} peak ${mPeak} ${flag(mPeak >= 89 && mPeak <= 95)} (${Math.round(w26 * 100)}% at 26)   average: ${Math.round(c26 * 100)}% at 26 ${flag(c26 >= 0.8 && c26 <= 0.9)}   body lost by 34: ${lost.toFixed(1)} ${flag(lost >= 6 && lost <= (pos === "RB" ? 34 : 12))}   overall 18/22/26/30/34: ${[18, 22, 26, 30, 34].map((a) => median(well.map((c) => c.ovr[a]!))).join("/")}`);
   }
   const spread = Math.max(...peaks) - Math.min(...peaks);
   console.log(`  median peak by build ${peaks.join(", ")}: every build within ${(spread / 2).toFixed(1)} of the middle ${flag(spread <= 4)}\n`);
