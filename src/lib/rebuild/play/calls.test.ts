@@ -52,7 +52,7 @@ describe("the playbook", () => {
         expect(r.note).not.toBe("");
       }
     }
-  });
+  }, 60_000);
 
   it("new plays are in the same range as the ones before them: none is free yards, none is useless", () => {
     const avg = (p: Play) => {

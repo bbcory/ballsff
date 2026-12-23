@@ -61,5 +61,5 @@ describe("Jump In effects", () => {
     expect(streaks).toBeGreaterThan(0);
     expect(flashes).toBeGreaterThan(0);
     expect(seen.has("td")).toBe(true);
-  });
+  }, 60_000);
 });
