@@ -1,0 +1,284 @@
+/**
+ * Career · Football · badges. About 40 skill badges in five rarities, plus the 13 signature abilities the game
+ * engine already had (rebuild/play/stars.ts) as heat-up badges. Character badges belong to the shared core.
+ *
+ * Every skill badge is ONE number in the game engine (a "perk", read by rebuild/play/sim.ts `pk`), and each rarity
+ * is one exact value of it. `PERKS` below says what each perk does and where. A badge is earned by doing its own job
+ * in games (`feats`, counted by down.ts), needs the ratings (and sometimes the body) for each rarity, and only works
+ * when it is in his loadout. Real players get theirs worked out from their ratings (`badgesOf`), best five.
+ */
+import { ABILITY, type Ability } from "@/lib/rebuild/play/stars";
+import type { Player } from "@/lib/rebuild/types";
+import type { BadgeDef, Body, CareerPlayer, CareerPos, FootballPos, Ratings, Tier } from "../../contract";
+
+type V5 = [number, number, number, number, number];
+type BodyNeed = NonNullable<BadgeDef["tiers"][number]["body"]>;
+
+/** What each perk is, in the engine's own terms. The numbers in a badge's five rarities are values of these. */
+export const PERKS: Record<string, string> = {
+  pressAcc: "share of the accuracy lost under pressure that he keeps",
+  moveAcc: "share of the accuracy lost throwing on the move that he keeps",
+  deepAcc: "less scatter on throws of 20 yards and more (share)",
+  shortAcc: "less scatter on throws under 10 yards (share)",
+  window: "added to the catch odds of his contested throws, at full tightness",
+  scramble: "faster as a quarterback who has taken off (share of top speed)",
+  juke: "added to the chance a tackler misses during his juke",
+  spin: "added to the chance a tackler misses during his spin",
+  truck: "added to the chance a tackler misses when he lowers the shoulder",
+  stiff: "taken off every tackler's chance to bring him down",
+  secure: "share of his fumbles that don't happen",
+  breakaway: "faster once he has run for more than a second (share of top speed)",
+  fallFwd: "yards added when he is tackled",
+  hands: "added to the catch odds of a ball nobody is contesting",
+  contest: "added to the catch odds of a contested ball, at full tightness",
+  possession: "added to the catch odds of a contested ball under 10 yards",
+  sideline: "added to the catch odds of a contested ball within 3.5 yards of the sideline",
+  route: "added to his side of the battle at each break in his route",
+  release: "added to his side of the battle with a pressing corner at the snap",
+  yac: "share of his speed kept through the catch",
+  pblock: "seconds longer his pass block holds",
+  rblock: "seconds longer his run block holds",
+  rushWin: "seconds sooner he beats his blocker",
+  shed: "seconds sooner he gets off any block",
+  tackle: "added to his chance to make the tackle",
+  bigHit: "more fumbles forced by his tackles (share)",
+  cover: "added to his side of the battle at each break by the man he is covering",
+  recover: "share of the time he would have been beaten that he gets back",
+  react: "quicker to break on a throw (share of his reaction time)",
+  press: "added to his side of the battle when he presses at the snap",
+  picks: "more of his chances at an interception come off (share)",
+  breakup: "taken off the catch odds of a ball he is contesting, at full tightness",
+  burst: "added to his acceleration (yards a second, each second)",
+};
+
+interface Spec {
+  id: string;
+  name: string;
+  group: string;
+  note: string;
+  earn: string;
+  positions: FootballPos[];
+  perk: string;
+  vals: V5;
+  /** How a rarity's number reads to a person. */
+  say: (v: number) => string;
+  /** The rating that gates it, then one that has to be within 10 of the same mark. */
+  attrs: [string, string?];
+  body?: (tier: number) => BodyNeed | undefined;
+  /** Things he does that fill it (down.ts feats) and what each is worth. */
+  feats: Record<string, number>;
+}
+
+const pct = (what: string) => (v: number) => `${v < 0.1 ? Math.round(v * 1000) / 10 : Math.round(v * 100)}% ${what}`;
+const pts = (what: string) => (v: number) => `+${Math.round(v * 1000) / 10} points ${what}`;
+const secs = (what: string) => (v: number) => `${v.toFixed(2)} seconds ${what}`;
+const OFF_BALL: FootballPos[] = ["RB", "WR", "TE"];
+const RUNNERS: FootballPos[] = ["QB", "RB", "WR", "TE"];
+const FRONT: FootballPos[] = ["EDGE", "LB"];
+const BACK: FootballPos[] = ["CB", "S", "LB"];
+const ALL_D: FootballPos[] = ["EDGE", "LB", "CB", "S"];
+
+const SPECS: Spec[] = [
+  // ---- Passing
+  { id: "poise", name: "Pocket Poise", group: "Passing", note: "Stays accurate with a rusher in his face.", earn: "Complete passes under pressure", positions: ["QB"], perk: "pressAcc", vals: [0.1, 0.18, 0.26, 0.34, 0.45], say: pct("of the accuracy lost under pressure kept"), attrs: ["tup", "awr"], feats: { "pass.pressure": 3 } },
+  { id: "deepball", name: "Deep Ball", group: "Passing", note: "Long throws land where he wants them.", earn: "Complete throws of 20 yards and more", positions: ["QB"], perk: "deepAcc", vals: [0.06, 0.1, 0.14, 0.19, 0.25], say: pct("less scatter on deep throws"), attrs: ["thd", "thp"], feats: { "pass.deep": 3 } },
+  { id: "dart", name: "Dart", group: "Passing", note: "Short throws on the numbers, every time.", earn: "Complete short throws", positions: ["QB"], perk: "shortAcc", vals: [0.06, 0.1, 0.14, 0.19, 0.25], say: pct("less scatter on short throws"), attrs: ["ths"], feats: { "pass.short": 1 } },
+  { id: "onthemove", name: "On the Move", group: "Passing", note: "Accurate rolling out and on the run.", earn: "Complete throws on the move", positions: ["QB"], perk: "moveAcc", vals: [0.12, 0.2, 0.3, 0.4, 0.55], say: pct("of the accuracy lost on the move kept"), attrs: ["tor", "agi"], feats: { "pass.move": 3 } },
+  { id: "window", name: "Tight Window", group: "Passing", note: "Fits the ball in where there isn't room.", earn: "Complete contested throws", positions: ["QB"], perk: "window", vals: [0.02, 0.035, 0.05, 0.065, 0.085], say: pts("on his contested throws"), attrs: ["thm", "ths"], feats: { "pass.tight": 2, "placed.2": 2 } },
+  { id: "houdini", name: "Houdini", group: "Passing", note: "A step faster once he tucks it and runs.", earn: "Scramble for 8 yards and more", positions: ["QB"], perk: "scramble", vals: [0.012, 0.02, 0.03, 0.04, 0.055], say: pct("faster scrambling"), attrs: ["spd", "elu"], feats: { "qb.scramble": 3 } },
+  // ---- Ball carrier
+  { id: "juke", name: "Juke Box", group: "Ball carrier", note: "His juke leaves more tacklers grabbing air.", earn: "Make tacklers miss with a juke", positions: RUNNERS, perk: "juke", vals: [0.02, 0.035, 0.05, 0.065, 0.085], say: pts("on a juke"), attrs: ["elu", "agi"], feats: { "move.juke": 0.5, "move.ankles": 2 } },
+  { id: "spin", name: "Spin Cycle", group: "Ball carrier", note: "Spins out of more tackles.", earn: "Spin out of tackles", positions: RUNNERS, perk: "spin", vals: [0.02, 0.035, 0.05, 0.065, 0.085], say: pts("on a spin"), attrs: ["agi", "elu"], feats: { "move.spin": 1 } },
+  { id: "truck", name: "Truck Stick", group: "Ball carrier", note: "Runs through more tacklers with the shoulder down.", earn: "Run through tacklers", positions: ["RB"], perk: "truck", vals: [0.02, 0.035, 0.05, 0.065, 0.085], say: pts("lowering the shoulder"), attrs: ["pow", "str"], body: (t) => (t >= 3 ? { minWt: 215 } : undefined), feats: { "move.truck": 1, "run.broken": 1 } },
+  { id: "stiff", name: "Stiff Arm", group: "Ball carrier", note: "Every tackler has a harder time getting him down.", earn: "Break tackles", positions: ["RB", "WR", "TE"], perk: "stiff", vals: [0.008, 0.014, 0.02, 0.027, 0.035], say: pts("off every tackle against him"), attrs: ["str"], feats: { "run.broken": 2 } },
+  { id: "vault", name: "The Vault", group: "Ball carrier", note: "Doesn't put the ball on the ground.", earn: "Carry and catch without fumbling", positions: RUNNERS, perk: "secure", vals: [0.12, 0.2, 0.3, 0.4, 0.55], say: pct("fewer fumbles"), attrs: ["bsc"], feats: { touch: 0.25 } },
+  { id: "breakaway", name: "Breakaway", group: "Ball carrier", note: "Pulls away once he's in the open field.", earn: "Runs and catches of 20 yards and more", positions: ["RB", "WR"], perk: "breakaway", vals: [0.006, 0.01, 0.015, 0.02, 0.028], say: pct("faster in the open field"), attrs: ["spd", "acc"], body: (t) => (t >= 4 ? { maxWt: 225 } : undefined), feats: { "run.breakaway": 4, "run.long": 1, "rec.yac": 1 } },
+  { id: "fallforward", name: "Fall Forward", group: "Ball carrier", note: "Always gets the extra yard.", earn: "Convert short yardage", positions: ["RB"], perk: "fallFwd", vals: [0.2, 0.35, 0.5, 0.7, 0.95], say: (v) => `+${v.toFixed(2)} yards when tackled`, attrs: ["pow", "str"], body: (t) => (t >= 3 ? { minWt: 210 } : undefined), feats: { "run.short": 3, touch: 0.1 } },
+  // ---- Receiving
+  { id: "hands", name: "Sure Hands", group: "Receiving", note: "Catches the ones he should.", earn: "Catch passes", positions: OFF_BALL, perk: "hands", vals: [0.003, 0.005, 0.008, 0.011, 0.015], say: pts("on an open catch"), attrs: ["cth"], feats: { "rec.catch": 1 } },
+  { id: "contested", name: "Mine", group: "Receiving", note: "Wins the ball with a defender on him.", earn: "Win contested catches", positions: ["WR", "TE"], perk: "contest", vals: [0.02, 0.035, 0.05, 0.065, 0.085], say: pts("on a contested catch"), attrs: ["cit", "cth"], body: (t) => (t >= 4 ? { minHt: 73 } : undefined), feats: { "rec.tough": 3 } },
+  { id: "chains", name: "Chain Mover", group: "Receiving", note: "Holds on over the middle and underneath.", earn: "Catch short passes in traffic", positions: OFF_BALL, perk: "possession", vals: [0.02, 0.03, 0.045, 0.06, 0.08], say: pts("on a short contested catch"), attrs: ["cth", "awr"], feats: { "catch.traffic": 3, "rec.catch": 0.3 } },
+  { id: "toes", name: "Toe Drag", group: "Receiving", note: "Finds a way to stay in bounds.", earn: "Make catches on the sideline", positions: ["WR", "TE"], perk: "sideline", vals: [0.03, 0.05, 0.07, 0.09, 0.12], say: pts("on a sideline catch"), attrs: ["agi", "cth"], feats: { "catch.toe": 4 } },
+  { id: "route", name: "Route Technician", group: "Receiving", note: "Sharper breaks, more room.", earn: "Hit your cuts and win your breaks", positions: OFF_BALL, perk: "route", vals: [0.08, 0.14, 0.2, 0.27, 0.36], say: (v) => `+${v.toFixed(2)} at every break`, attrs: ["rte", "agi"], feats: { "rec.cut": 1, "rec.shook": 3, "rec.open": 0.5 } },
+  { id: "release", name: "Off the Line", group: "Receiving", note: "Beats the jam at the snap.", earn: "Get open against man coverage", positions: ["WR"], perk: "release", vals: [0.1, 0.17, 0.25, 0.33, 0.45], say: (v) => `+${v.toFixed(2)} against press`, attrs: ["rel", "str"], feats: { "rec.open": 1, "rec.shook": 1 } },
+  { id: "yac", name: "Yards After", group: "Receiving", note: "Catches it running.", earn: "Gain 8 yards and more after the catch", positions: OFF_BALL, perk: "yac", vals: [0.03, 0.05, 0.08, 0.11, 0.15], say: pct("more speed kept through the catch"), attrs: ["yac", "acc"], feats: { "rec.yac": 3 } },
+  // ---- Blocking
+  { id: "passpro", name: "Bodyguard", group: "Blocking", note: "The rusher he picks up stays picked up.", earn: "Pick up rushers in pass protection", positions: ["RB", "TE"], perk: "pblock", vals: [0.08, 0.14, 0.2, 0.28, 0.38], say: secs("longer on a pass block"), attrs: ["pbk", "str"], feats: { "blk.pass": 3 } },
+  { id: "leadblock", name: "Road Grader", group: "Blocking", note: "His block on a run play holds.", earn: "Hold blocks on run plays", positions: ["TE"], perk: "rblock", vals: [0.08, 0.14, 0.2, 0.28, 0.38], say: secs("longer on a run block"), attrs: ["rbk", "str"], feats: { "blk.run": 2 } },
+  // ---- Pass rush
+  { id: "speedrush", name: "First Step", group: "Pass rush", note: "Around the blocker before he's set.", earn: "Beat your blocker with speed", positions: FRONT, perk: "rushWin", vals: [0.06, 0.1, 0.15, 0.2, 0.27], say: secs("sooner past his blocker"), attrs: ["prf", "acc"], body: (t) => (t >= 4 ? { maxWt: 270 } : undefined), feats: { "def.pressure": 1, "def.sack": 3 } },
+  { id: "bullrush", name: "Bull Rush", group: "Pass rush", note: "Drives the blocker into the quarterback's lap.", earn: "Beat your blocker with power", positions: ["EDGE"], perk: "rushWin", vals: [0.06, 0.1, 0.15, 0.2, 0.27], say: secs("sooner past his blocker"), attrs: ["prp", "str"], body: (t) => (t >= 3 ? { minWt: 250 } : undefined), feats: { "def.pressure": 1, "def.sack": 3 } },
+  { id: "blitzer", name: "Heat Seeker", group: "Pass rush", note: "Gets off the block when he's sent.", earn: "Get home on a blitz", positions: ["LB", "S", "CB"], perk: "shed", vals: [0.06, 0.1, 0.15, 0.2, 0.27], say: secs("sooner off a block"), attrs: ["bli", "acc"], feats: { "def.sack": 4, "def.pressure": 2 } },
+  // ---- Run defense
+  { id: "tackler", name: "Sure Tackler", group: "Run defense", note: "Wraps up and finishes.", earn: "Make tackles", positions: ALL_D, perk: "tackle", vals: [0.01, 0.018, 0.026, 0.035, 0.045], say: pts("on every tackle"), attrs: ["tak"], feats: { "def.tackle": 1 } },
+  { id: "shed", name: "Block Shedder", group: "Run defense", note: "Blockers can't hold him.", earn: "Tackles at or behind the line", positions: FRONT, perk: "shed", vals: [0.06, 0.1, 0.15, 0.2, 0.27], say: secs("sooner off a block"), attrs: ["rsh", "str"], feats: { "def.tfl": 3, "def.tackle": 0.4 } },
+  { id: "bighit", name: "Hit Stick", group: "Run defense", note: "The ball comes out when he arrives.", earn: "Force fumbles", positions: ["LB", "S", "EDGE"], perk: "bigHit", vals: [0.15, 0.25, 0.4, 0.55, 0.75], say: pct("more forced fumbles"), attrs: ["tak", "str"], body: (t) => (t >= 3 ? { minWt: 205 } : undefined), feats: { "def.ff": 8, "def.tackle": 0.3 } },
+  // ---- Coverage
+  { id: "lockdown", name: "Glue", group: "Coverage", note: "Stays in his man's pocket through the break.", earn: "Blanket your man", positions: BACK, perk: "cover", vals: [0.08, 0.14, 0.2, 0.27, 0.36], say: (v) => `+${v.toFixed(2)} at every break against him`, attrs: ["man", "agi"], feats: { "def.blanket": 2, "def.jumped": 2 } },
+  { id: "recover", name: "Recovery", group: "Coverage", note: "Beaten for a step, back in a step.", earn: "Break up passes", positions: ["CB", "S"], perk: "recover", vals: [0.08, 0.14, 0.2, 0.27, 0.36], say: pct("of the time he's beaten won back"), attrs: ["acc", "spd"], feats: { "def.pd": 2, "def.blanket": 0.5 } },
+  { id: "zonehawk", name: "Zone Eyes", group: "Coverage", note: "Breaks on the throw before it's gone.", earn: "Break on throws into your zone", positions: BACK, perk: "react", vals: [0.04, 0.07, 0.1, 0.14, 0.19], say: pct("quicker to break on a throw"), attrs: ["zon", "awr"], feats: { "def.pd": 2, "def.int": 3 } },
+  { id: "press", name: "Jam", group: "Coverage", note: "Wins at the line of scrimmage.", earn: "Jam receivers at the snap", positions: ["CB", "S"], perk: "press", vals: [0.1, 0.17, 0.25, 0.33, 0.45], say: (v) => `+${v.toFixed(2)} pressing`, attrs: ["prs", "str"], body: (t) => (t >= 4 ? { minArm: 31.5 } : undefined), feats: { "def.jam": 3 } },
+  { id: "ballhawk", name: "Thief", group: "Coverage", note: "A hand on it becomes two hands on it.", earn: "Intercept passes", positions: BACK, perk: "picks", vals: [0.08, 0.15, 0.22, 0.3, 0.42], say: pct("more interceptions from his chances"), attrs: ["bsk", "awr"], feats: { "def.int": 8, "def.pd": 1 } },
+  { id: "breakup", name: "Pass Breakup", group: "Coverage", note: "The catch is harder with him there.", earn: "Break up passes", positions: BACK, perk: "breakup", vals: [0.015, 0.025, 0.035, 0.047, 0.06], say: pts("off a catch he contests"), attrs: ["bsk", "man"], feats: { "def.pd": 3, "playball.perfect": 2 } },
+  // ---- Physical
+  { id: "burst", name: "Quick Twitch", group: "Physical", note: "Gets to top speed sooner.", earn: "Play snaps at full speed", positions: ["QB", "RB", "WR", "TE", "EDGE", "LB", "CB", "S"], perk: "burst", vals: [0.4, 0.7, 1, 1.4, 1.9], say: (v) => `+${v.toFixed(1)} acceleration`, attrs: ["acc", "agi"], feats: { snap: 0.06 } },
+];
+
+/** Rating needed at each rarity, and progress (cumulative) to reach it. */
+const NEED: V5 = [68, 76, 84, 90, 95];
+const XP: V5 = [15, 50, 120, 260, 500];
+const COST: V5 = [1, 2, 3, 4, 5];
+
+function def(s: Spec): BadgeDef {
+  return {
+    id: s.id, name: s.name, group: s.group, note: s.note, earn: s.earn, kind: "skill", positions: s.positions,
+    tiers: NEED.map((n, i) => {
+      const need: Ratings = { [s.attrs[0]]: n };
+      if (s.attrs[1]) need[s.attrs[1]] = n - 10;
+      const body = s.body?.(i + 1);
+      return { need, ...(body ? { body } : {}), text: s.say(s.vals[i] as number), xp: XP[i] as number };
+    }),
+    cost: COST,
+  };
+}
+
+// ---- signature abilities: one is picked, it charges from good plays and lasts a few downs
+
+const SIG: { ab: Ability; positions: FootballPos[]; attrs: [string, string?] }[] = [
+  { ab: "cannon", positions: ["QB"], attrs: ["thp", "thd"] },
+  { ab: "dime", positions: ["QB"], attrs: ["thm", "ths"] },
+  { ab: "escape", positions: ["QB"], attrs: ["tor", "spd"] },
+  { ab: "ankle", positions: ["RB"], attrs: ["elu", "agi"] },
+  { ab: "truck", positions: ["RB"], attrs: ["pow", "str"] },
+  { ab: "burner", positions: ["WR"], attrs: ["spd", "acc"] },
+  { ab: "jump", positions: ["WR", "TE"], attrs: ["cit", "cth"] },
+  { ab: "yac", positions: ["WR", "TE"], attrs: ["yac", "elu"] },
+  { ab: "route", positions: ["WR"], attrs: ["rte", "rel"] },
+  { ab: "wrecker", positions: ["EDGE"], attrs: ["prf", "prp"] },
+  { ab: "enforcer", positions: ["LB"], attrs: ["tak", "rsh"] },
+  { ab: "lockdown", positions: ["CB"], attrs: ["man", "prs"] },
+  { ab: "hawk", positions: ["S"], attrs: ["bsk", "zon"] },
+];
+/** Downs the heat lasts at each rarity. */
+export const HEAT_DOWNS: V5 = [2, 3, 4, 5, 6];
+const sigId = (ab: Ability) => `sig-${ab}`;
+
+function sigDef(x: (typeof SIG)[number]): BadgeDef {
+  return {
+    id: sigId(x.ab), name: ABILITY[x.ab].name, group: "Signature", note: ABILITY[x.ab].note, earn: "Play well. It charges from your good plays and switches on when it's full.", kind: "signature", positions: x.positions,
+    tiers: NEED.map((n, i) => ({ need: { [x.attrs[0]]: n + 2, ...(x.attrs[1] ? { [x.attrs[1]]: n - 8 } : {}) }, text: `Lasts ${HEAT_DOWNS[i]} snaps once it's hot`, xp: XP[i] as number })),
+    cost: [2, 3, 4, 5, 6],
+  };
+}
+
+export const BADGES: BadgeDef[] = [...SPECS.map(def), ...SIG.map(sigDef)];
+const SPEC_BY = new Map(SPECS.map((s) => [s.id, s]));
+const DEF_BY = new Map(BADGES.map((d) => [d.id, d]));
+/** Which badge a perk firing in the engine belongs to, for a position (two badges can share a perk). */
+const BY_PERK = new Map<string, Spec[]>();
+for (const s of SPECS) BY_PERK.set(s.perk, [...(BY_PERK.get(s.perk) ?? []), s]);
+
+const meets = (r: Ratings, body: Partial<Body> | undefined, t: BadgeDef["tiers"][number]) => {
+  const b = t.body ?? {};
+  return Object.entries(t.need).every(([k, v]) => (r[k] ?? 0) >= v) && (body?.ht ?? 99) >= (b.minHt ?? 0) && (body?.ht ?? 0) <= (b.maxHt ?? 999) && (body?.wt ?? 999) >= (b.minWt ?? 0) && (body?.wt ?? 0) <= (b.maxWt ?? 999) && (body?.arm ?? 99) >= (b.minArm ?? 0);
+};
+
+/** A real player's badges, worked out from his ratings: every badge his position can have, at the rarity his ratings reach. Legend is left to careers. */
+export function badgesOf(pos: CareerPos, r: Ratings, body?: Partial<Body>): Record<string, Tier> {
+  const out: Record<string, Tier> = {};
+  for (const d of BADGES) {
+    if (d.positions && !d.positions.includes(pos)) continue;
+    let t = 0;
+    for (let i = 0; i < 4 && meets(r, body, d.tiers[i] as BadgeDef["tiers"][number]); i++) t = i + 1;
+    if (t) out[d.id] = t as Tier;
+  }
+  return out;
+}
+
+type Perks = Partial<Record<string, number>>;
+const add = (into: Perks, s: Spec, tier: number) => {
+  const v = s.vals[tier - 1] as number;
+  // Two badges on one perk (First Step and Bull Rush) add up to the better one plus half the other.
+  into[s.perk] = into[s.perk] ? Math.max(into[s.perk] as number, v) + Math.min(into[s.perk] as number, v) * 0.5 : v;
+};
+
+/** What the career player's equipped badges are worth in the engine. */
+export function perksOf(p: CareerPlayer): Perks {
+  const out: Perks = {};
+  for (const id of p.loadouts[p.loadout] ?? []) {
+    const s = SPEC_BY.get(id);
+    const tier = p.badges[id]?.tier ?? 0;
+    if (s && tier > 0 && s.positions.includes(p.pos as FootballPos)) add(out, s, tier);
+  }
+  return out;
+}
+
+/** A real player's badges in the engine: his best five (a loadout's worth), so a star feels like one and nobody carries twenty. */
+export function perksOfReal(p: Player): Perks {
+  const pos = p.p as CareerPos;
+  const tiers = badgesOf(pos, p.a as Ratings, { ht: p.ht, wt: p.wt });
+  const best = SPECS.filter((s) => tiers[s.id]).sort((a, b) => (tiers[b.id] as number) - (tiers[a.id] as number)).slice(0, 5);
+  const out: Perks = {};
+  for (const s of best) add(out, s, tiers[s.id] as number);
+  return out;
+}
+
+/** The signature ability the career player has picked, if he has earned it, and how many snaps its heat lasts. */
+export function signatureOf(p: CareerPlayer): { ab: Ability; downs: number; id: string } | null {
+  const x = SIG.find((s) => sigId(s.ab) === p.sig);
+  const tier = p.sig ? (p.badges[p.sig]?.tier ?? 0) : 0;
+  if (!x || !tier || !x.positions.includes(p.pos as FootballPos)) return null;
+  return { ab: x.ab, downs: HEAT_DOWNS[tier - 1] as number, id: sigId(x.ab) };
+}
+
+/** The badge behind a perk that fired, for this player (his equipped one when two share it). */
+export function badgeOfPerk(perk: string, pos: FootballPos, equipped: readonly string[] = []): string | null {
+  const c = (BY_PERK.get(perk) ?? []).filter((s) => s.positions.includes(pos));
+  return (c.find((s) => equipped.includes(s.id)) ?? c[0])?.id ?? null;
+}
+export const badgeName = (id: string) => DEF_BY.get(id)?.name ?? id;
+
+/** Badge progress from what he did in a game (down.ts feats, summed). Signature badges fill from good and great plays. */
+export function xpFrom(pos: FootballPos, feats: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const s of SPECS) {
+    if (!s.positions.includes(pos)) continue;
+    let x = 0;
+    for (const [k, w] of Object.entries(s.feats)) x += (feats[k] ?? 0) * w;
+    if (x > 0) out[s.id] = Math.round(x * 10) / 10;
+  }
+  const heat = (feats["good"] ?? 0) * 0.5 + (feats["great"] ?? 0) * 1.5;
+  if (heat > 0) for (const x of SIG) if (x.positions.includes(pos)) out[sigId(x.ab)] = Math.round(heat * 10) / 10;
+  return out;
+}
+
+/** Roughly the same progress from a stat line, for games nobody played by hand (the world's Sim). */
+export function simBadgeXp(pos: CareerPos, s: Record<string, number>): Record<string, number> {
+  const g = (k: string) => s[k] ?? 0;
+  const cmp = g("cmp");
+  const touches = g("car") + g("rec");
+  const feats: Record<string, number> = {
+    "pass.short": cmp * 0.5, "pass.mid": cmp * 0.32, "pass.deep": cmp * 0.18, "pass.pressure": cmp * 0.12, "pass.tight": cmp * 0.2, "pass.move": cmp * 0.08, "qb.scramble": Math.max(0, g("ryd") / 12 - g("car") * 0.2) * (pos === "QB" ? 1 : 0),
+    touch: touches, "run.broken": g("car") * 0.12 + g("rec") * 0.08, "run.long": g("ryd") / 60, "run.breakaway": g("ryd") / 220, "run.short": g("car") * 0.08, "move.juke": g("car") * 0.3, "move.spin": g("car") * 0.08, "move.truck": g("car") * 0.1,
+    "rec.catch": g("rec"), "rec.tough": g("rec") * 0.22, "rec.yac": g("recyd") / 45, "rec.open": g("tgt") * 0.5, "rec.cut": g("tgt") * 0.4, "rec.shook": g("rec") * 0.1, "catch.traffic": g("rec") * 0.15, "catch.toe": g("rec") * 0.06,
+    "blk.pass": g("snaps") * (pos === "RB" ? 0.02 : 0.005), "blk.run": g("snaps") * (pos === "TE" ? 0.06 : 0.025),
+    "def.tackle": g("tkl"), "def.tfl": g("tfl"), "def.sack": g("sack"), "def.pressure": g("prs") + g("sack") * 2, "def.ff": g("ff"), "def.pd": g("pd"), "def.int": g("dint"), "def.blanket": g("snaps") * 0.04, "def.jam": g("snaps") * 0.01, "def.jumped": g("pd") * 0.3,
+    snap: g("snaps"), good: g("snaps") * 0.18, great: g("snaps") * 0.04,
+  };
+  const out = xpFrom(pos as FootballPos, feats);
+  for (const k of Object.keys(out)) out[k] = Math.round((out[k] as number) * 6) / 10;
+  return out;
+}
+
+/** Markers for the builder's sliders: which badge rarity opens at which rating. */
+export function badgeUnlocks(pos: FootballPos, k: string): { at: number; kind: "badge" | "ability"; label: string }[] {
+  const out: { at: number; kind: "badge" | "ability"; label: string }[] = [];
+  for (const d of BADGES) {
+    if (d.positions && !d.positions.includes(pos)) continue;
+    const first = Object.keys(d.tiers[0]?.need ?? {})[0];
+    if (first !== k) continue;
+    // Bronze, Gold and Legend are enough marks for one slider.
+    for (const i of [0, 2, 4]) out.push({ at: (d.tiers[i] as BadgeDef["tiers"][number]).need[k] as number, kind: d.kind === "signature" ? "ability" : "badge", label: `${["Bronze", "Silver", "Gold", "Elite", "Legend"][i]} ${d.name}` });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
