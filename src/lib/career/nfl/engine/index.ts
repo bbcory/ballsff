@@ -1,7 +1,18 @@
 /**
  * Career · Football engine side. Owned by the Football engine chat (docs/career/CONTRACT.md).
- * Export `engine`: the builder tables, badges, animation sets and growth numbers. null = not built yet.
+ * Export `engine`: the builder tables, badges, animation sets and growth numbers.
+ * What is done and what is not: HANDOFF.md in this folder.
  */
 import type { EngineKit } from "../../contract";
+import { growth } from "./growth";
+import { tables } from "./tables";
 
-export const engine: EngineKit | null = null;
+export const engine: EngineKit | null = {
+  sport: "nfl",
+  tables: tables(),
+  // Parts 4 and 5 (HANDOFF.md): the badge list and the animation sets land here.
+  badges: [],
+  anims: [],
+  growth,
+  badgesOf: () => ({}),
+};

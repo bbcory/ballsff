@@ -84,7 +84,7 @@ export function Settings({ replay }: { replay: () => void }) {
           <button type="button" onClick={() => setTesters(true)} className={`${ROW} rx-panel mt-2`}>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold">Beta testers</span>
-              <span className="block text-[13px] text-muted-foreground">Give people access to Rebuild, or take it away.</span>
+              <span className="block text-[13px] text-muted-foreground">Give people access to Gameday, or take it away.</span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>

@@ -42,8 +42,8 @@ export function TestingOnly() {
   return (
     <div className="mx-auto mt-16 max-w-sm rounded-2xl border border-border bg-surface p-6 text-center">
       <Lock className="mx-auto h-6 w-6 text-muted-foreground" />
-      <div className="mt-3 font-display text-xl">Rebuild is coming</div>
-      <p className="mt-2 text-sm text-muted-foreground">Take over a real team in football, basketball, baseball or hockey, and build it season after season. It's being tested now.</p>
+      <div className="mt-3 font-display text-xl">Gameday is coming</div>
+      <p className="mt-2 text-sm text-muted-foreground">Take over a real team in football, basketball, baseball or hockey, season after season, or play the games yourself. It's being tested now.</p>
       <Link to="/start" className="mt-4 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
         Back to the app
       </Link>

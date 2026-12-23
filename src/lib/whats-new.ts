@@ -6,8 +6,8 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
-  "Gameday: play football and basketball yourself, against the computer or a real person. Ranked has six tiers and a new season every month, and first place takes the champion title | /rebuild?at=gameday",
-  "Rebuild: take over a real team in football, basketball, baseball or hockey. Trade, sign, draft, answer to the owner and do it again next year. It has its own spot in the main tabs | /rebuild",
+  "Gameday: a whole new section in the main tabs. Play Now puts you on the field or the court against the computer or a real person, with ranked seasons every month and a champion title for first place | /rebuild?at=gameday",
+  "Rebuild: take over a real team in football, basketball, baseball or hockey. Trade, sign, draft, answer to the owner and do it again next year | /rebuild?at=franchise",
   "Daily games moved: today's games, unlimited play, streaks and leaderboards are in Levels now. Tap your BB Points at the top of any screen | /points?tab=games",
   "BB Points, rebuilt: 100 levels in 13 tiers with new rings, banners, names and packs all the way up, weekly quests, lifetime milestones you can collect now, streak savers for the day you miss, and a board for the week's top earners | /points",
   "Games: every daily now leads into the next one with a progress track for the day, answer streaks build with sound and sparks, and Higher or Lower puts the buttons at your thumb | /games",

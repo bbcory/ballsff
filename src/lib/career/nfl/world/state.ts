@@ -1,0 +1,176 @@
+/**
+ * Career · Football world — the shape of the world kept inside the career save (WorldKit's `W`).
+ * Plain JSON. Rosters of made-up teams are rebuilt from the seed when needed; only his own team's is kept.
+ */
+import type { Player } from "@/lib/rebuild/types";
+import type { RebuildSave } from "@/lib/rebuild/season";
+import type { DraftPick, Person, SeasonLine, Stage } from "../../contract";
+import type { Rec } from "./league";
+
+export const WORLD_VERSION = 1;
+
+/** A team as the screens show it. */
+export interface TeamTag {
+  name: string;
+  ab: string;
+  c: string;
+  c2: string;
+}
+
+/** One game on his schedule. */
+export interface SchedGame {
+  /** Todo id of the game ("g:2027:hs:3"). */
+  id: string;
+  /** Week label for the screens. */
+  when: string;
+  vs: TeamTag;
+  /** The opponent's strength (average starter). */
+  str: number;
+  home: boolean;
+  neutral?: boolean;
+  kind: "reg" | "conf" | "title" | "bowl" | "po" | "showcase";
+  /** Name of the game (a rivalry, a bowl, a playoff round). */
+  name?: string;
+  /** How many scouts / what is on the line, one line for the pre-game screen. */
+  stakes?: string;
+  res?: { us: number; them: number; won: boolean; grade: number; mode: string; line: string };
+}
+
+export interface SeasonRun {
+  year: number;
+  games: SchedGame[];
+  /** His totals this season by stat key. */
+  stats: Record<string, number>;
+  gp: number;
+  gs: number;
+  grades: number[];
+  /** Weeks out hurt still to go. */
+  hurt: number;
+  /** Did the weekly choice this week (index of the game it goes with). */
+  chose: number[];
+}
+
+export interface Coach {
+  name: string;
+  /** 0…100. */
+  trust: number;
+  /** Years at the school. */
+  yrs: number;
+  /** 0…100: how hot his seat is. */
+  seat?: number;
+}
+
+export interface HsState {
+  team: TeamTag;
+  str: number;
+  /** 2.0…5.0, moves with play. */
+  stars: number;
+  starsLine: number[];
+  /** School ab → interest 0…100. */
+  interest: Record<string, number>;
+  offers: string[];
+  visits: string[];
+  top3: string[] | null;
+  signed: string | null;
+  /** A coach's promise made in recruiting ("start as a freshman"). */
+  promise: Record<string, string>;
+  coach: Coach;
+  run: SeasonRun;
+}
+
+export interface ColState {
+  ab: string;
+  /** Seasons played (0 before the first). */
+  played: number;
+  /** Seasons since high school. */
+  years: number;
+  redshirt: boolean;
+  usedRedshirt: boolean;
+  str: number;
+  roster: Player[];
+  /** Ids at his position, first = starter (his own id "me-…" included). */
+  depth: string[];
+  /** The rival at his position: same class, same spot. */
+  rival: string;
+  coach: Coach;
+  pos: Coach;
+  /** A promise from recruiting or the portal and the week it has to come true by. */
+  promise?: { what: string; by: number; kept?: boolean };
+  run: SeasonRun;
+  /** Every school's strength and record this season. */
+  strength: Record<string, number>;
+  table: Record<string, Rec>;
+  /** Next week to play in the whole league (1-based). */
+  week: number;
+  /** The weekly top 25, newest last (his team's rank each week, null = unranked). */
+  ranks: (number | null)[];
+  champs: string[];
+  field?: string[];
+  /** Post-season games still alive: playoff bracket by round. */
+  bracket?: string[][];
+  champion?: string;
+  phase: "season" | "post" | "awards" | "offseason";
+  /** Choices waiting in the offseason. */
+  portal?: string[];
+  /** Awards this season (ids). */
+  awards: string[];
+  transfers: number;
+}
+
+export interface PreState {
+  /** Combine numbers once run. */
+  combine?: Record<string, number>;
+  combineGrade?: string;
+  interviews: Record<string, number>;
+  workouts: string[];
+  agent?: string;
+  showcase?: SchedGame;
+  done: string[];
+}
+
+export interface ProState {
+  league: RebuildSave;
+  /** League year + offset = the career's year. */
+  offset: number;
+  /** His team index last time we looked (to see moves). */
+  t: number;
+  /** Contract years left, last time we looked. */
+  seasons: number;
+  /** Chose this week (season:week). */
+  chose: string[];
+  /** Asked for a trade (season). */
+  ask?: number;
+  /** Offers when his deal ran out (team index → [years, apy $K]). */
+  offers?: { t: number; years: number; apy: number }[];
+  retired?: boolean;
+  /** Season-by-season pro lines already filed. */
+  filed: number[];
+  /** Awards and records the league gave him (ids already turned into facts). */
+  seen: string[];
+}
+
+export interface NflWorld {
+  v: number;
+  seed: number;
+  /** The year of his senior season of high school. */
+  start: number;
+  year: number;
+  stage: Stage;
+  origin: string;
+  /** Counts every action, so seeds never repeat. */
+  n: number;
+  /** How many people follow him. */
+  followers: number;
+  hs?: HsState;
+  col?: ColState;
+  pre?: PreState;
+  pro?: ProState;
+  /** Every finished season. */
+  hist: SeasonLine[];
+  cast: Person[];
+  /** The draft view's weekly graph. */
+  mocks: { when: string; pick: number | null }[];
+  night?: DraftPick[];
+  /** Hall of Fame vote inputs, once he retires. */
+  hof?: { score: number; inputs: { k: string; t: string; v: number }[]; result: "in" | "out" };
+}
