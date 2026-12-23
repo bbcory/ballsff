@@ -4,7 +4,6 @@
  */
 import { useCallback, useState } from "react";
 import type { Amount } from "@/lib/rebuild/nba/play/franchise";
-import { newPlayers, setNewPlayers } from "./mocap";
 
 export type CamAngle = "standard" | "zoom" | "wide" | "sky";
 export const CAMS: { v: CamAngle; label: string }[] = [
@@ -90,22 +89,11 @@ function Pick<T extends string | number>({ title, value, options, onPick }: { ti
 
 /** The settings, for the start screen and the pause button in a game. */
 export function HoopSettings({ prefs, update }: { prefs: HoopPrefs; update: (next: Partial<HoopPrefs>) => void }) {
-  const [real, setReal] = useState(newPlayers);
   return (
     <div>
       <Pick title="Difficulty (against the computer)" value={prefs.level} options={LEVELS} onPick={(level) => update({ level })} />
       <p className="mt-1 text-[11px] text-muted-foreground">{LEVELS.find((l) => l.v === prefs.level)?.note}</p>
       <Pick title="Camera" value={prefs.cam} options={CAMS} onPick={(c) => update({ cam: c })} />
-      <Pick
-        title="Players"
-        value={real ? "new" : "classic"}
-        options={[{ v: "classic", label: "Classic" }, { v: "new", label: "New (test)" }]}
-        onPick={(v) => {
-          setNewPlayers(v === "new");
-          setReal(v === "new");
-        }}
-      />
-      <p className="mt-1 text-[11px] text-muted-foreground">New players move from recordings of real basketball and have new bodies. Same game either way.</p>
       <Pick title="Sound" value={prefs.sound ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ sound: v === "on" })} />
       <Pick title="Vibration" value={prefs.buzz ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ buzz: v === "on" })} />
     </div>

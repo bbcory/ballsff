@@ -11,6 +11,7 @@
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
 import * as THREE from "three";
+import { Athlete, athletesReady, BI, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
@@ -21,7 +22,7 @@ import { FIELD_W } from "@/lib/rebuild/play/design";
 import { CATCH_LEAD, comingCatch, type CatchLook } from "@/lib/rebuild/play/catch-look";
 import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/rebuild/play/sim";
 
-import { bodyShapes, capGeometry, clothBump, fontOf, HEAD_Y, HIP, isShared, makeBones, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
+import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, TALL, HEAD_Y, HIP, isShared, makeBones, padBody, padBuild, paintAthlete, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
 import { lastOf } from "./calls";
 import { gearDresser } from "./gear3d";
 import type { Kit, Overlay } from "./draw";
@@ -307,7 +308,7 @@ interface TeamMats {
   cage: THREE.Material;
 }
 
-function teamMats(o: { jersey: string; trim: string; pants: string; helmet: string; stripe: string; mark: string }): TeamMats {
+export function teamMats(o: { jersey: string; trim: string; pants: string; helmet: string; stripe: string; mark: string }): TeamMats {
   const light = lum(o.jersey) > 0.6;
   const map = paintHelmet(o.helmet, o.stripe, o.mark, lum(o.helmet) > 0.55 ? "#14181f" : "#ffffff", lum(o.helmet) > 0.55 ? "rgba(255,255,255,0.5)" : lum(o.stripe) > 0.6 ? shade(o.helmet, 0.45) : o.stripe);
   return {
@@ -328,8 +329,15 @@ function teamMats(o: { jersey: string; trim: string; pants: string; helmet: stri
   };
 }
 
+const ABOUT_BACK = ABOUT.clone().invert();
+const _d1 = new THREE.Quaternion();
+const _d2 = new THREE.Quaternion();
+const _d3 = new THREE.Quaternion();
+const _eu = new THREE.Euler();
+const XA = new THREE.Vector3(1, 0, 0);
+
 /** One player: a skinned body on thirteen joints, posed every frame from what the sim says he's doing. */
-class Rig {
+export class Rig {
   root = new THREE.Group();
   private body = new THREE.Group();
   private bones: Bones = makeBones();
@@ -364,7 +372,15 @@ class Rig {
   private size: number;
   private map: THREE.Texture;
   private mat: THREE.MeshStandardMaterial;
-  private skeleton: THREE.Skeleton;
+  private skeleton: THREE.Skeleton | null = null;
+  /** The body he is drawn with; the thirteen joints above only say what he should be doing. */
+  private ath: Athlete | null = null;
+  private drive = new Drive();
+  private vx = 0;
+  private vy = 0;
+  private seed: number;
+  /** Where the head and each limb are for whoever hangs things on them, in the old model's directions. */
+  private hold: Record<string, THREE.Object3D> = {};
 
   /** Career gear's own clean-up, if a dresser put anything on him (gear3d.ts). */
   private undress: (() => void) | null = null;
@@ -373,34 +389,56 @@ class Rig {
     this.big = e.role.startsWith("OL") || e.role.startsWith("DL");
     this.stride = (strHash(e.id) % 628) / 100;
     const skin = SKIN[strHash(e.p.n) % SKIN.length] as number;
-    this.map = paintPlayer({ ...m.paint, skin: `#${skin.toString(16).padStart(6, "0")}` }, e.p.j ?? "", lastOf(e.p.n));
-    this.mat = new THREE.MeshStandardMaterial({ map: this.map, vertexColors: true, bumpMap: bump, bumpScale: 1.6, roughness: 0.74, metalness: 0, envMapIntensity: 0.55 });
-    this.root.add(this.body);
-    this.body.add(this.pelvis);
+    this.seed = strHash(e.id);
+    const paint = { ...m.paint, skin: `#${skin.toString(16).padStart(6, "0")}` };
     // His own build: weight picks the body, height scales it.
     const wt = e.p.wt || (this.big ? 305 : 210);
-    const mesh = new THREE.SkinnedMesh(wt > 268 ? g.big : wt > 222 ? g.mid : g.skill, this.mat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    this.root.add(mesh);
-    this.root.updateMatrixWorld(true);
-    this.skeleton = new THREE.Skeleton(this.bones.list);
-    mesh.bind(this.skeleton);
+    this.size = PS * clamp((e.p.ht || 73) / 73, 0.94, 1.07);
+    const real = athletesReady("nfl");
+    this.map = real ? paintAthlete(paint, e.p.j ?? "", lastOf(e.p.n), this.seed) : paintPlayer(paint, e.p.j ?? "", lastOf(e.p.n));
+    this.mat = new THREE.MeshStandardMaterial({ map: this.map, vertexColors: true, bumpMap: real ? null : bump, bumpScale: 1.6, roughness: 0.74, metalness: 0, envMapIntensity: 0.55, side: real ? THREE.DoubleSide : THREE.FrontSide });
+    this.root.add(this.body);
+    this.body.add(this.pelvis);
+    let headOn: THREE.Object3D = this.head;
+    if (real) {
+      const build = padBuild(Math.round(((wt - 190) / 130) * 8) / 8);
+      const H = TALL * this.size;
+      const ath = (this.ath = new Athlete(H, build));
+      // (Measured in the scene's own lengths, so it sits outside the scale the old figure is drawn at.)
+      ath.root.scale.setScalar(1 / this.size);
+      ath.root.rotation.y = Math.PI;
+      this.root.add(ath.root);
+      const mesh = new THREE.SkinnedMesh(padBody(build), this.mat);
+      // The shared body is one man high; its skeleton is his.
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      ath.bindHeights(mesh);
+      Object.assign(this.hold, hangers(ath, this.size));
+      headOn = this.hold["head"]!;
+    } else {
+      const mesh = new THREE.SkinnedMesh(wt > 268 ? g.big : wt > 222 ? g.mid : g.skill, this.mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      this.root.add(mesh);
+      this.root.updateMatrixWorld(true);
+      this.skeleton = new THREE.Skeleton(this.bones.list);
+      mesh.bind(this.skeleton);
+    }
     const onHead = (geo: THREE.BufferGeometry, mat: THREE.Material, cast = false) => {
       const k = new THREE.Mesh(geo, mat);
       k.castShadow = cast;
       k.frustumCulled = false;
-      this.head.add(k);
+      headOn.add(k);
       return k;
     };
-    onHead(g.face, this.mat);
+    if (!real) onHead(g.face, this.mat);
     onHead(g.shell, m.helmet, true);
     onHead(g.shellLow, dark).scale.setScalar(0.985);
     onHead(g.cage, m.cage);
     // Some players wear a tinted visor.
     if (strHash(`${e.id}v`) % 3 === 0) onHead(g.visor, visor);
-    this.size = PS * clamp((e.p.ht || 73) / 73, 0.94, 1.07);
     this.root.scale.setScalar(this.size);
     this.shadow = new THREE.Mesh(G().shadow, shadow);
     this.shadow.rotation.x = -Math.PI / 2;
@@ -417,7 +455,7 @@ class Rig {
       const b = this.bones.by;
       this.undress =
         dress(
-          { root: this.root, pelvis: b.pelvis, torso: b.spine, head: b.head, upperArm: [b.armL, b.armR], forearm: [b.elbowL, b.elbowR], hand: [end(b.elbowL, -0.33), end(b.elbowR, -0.33)], thigh: [b.legL, b.legR], shin: [b.kneeL, b.kneeR], foot: [b.footL, b.footR] },
+          this.ath ? hangParts(this.root, this.hold) : { root: this.root, pelvis: b.pelvis, torso: b.spine, head: b.head, upperArm: [b.armL, b.armR], forearm: [b.elbowL, b.elbowR], hand: [end(b.elbowL, -0.33), end(b.elbowR, -0.33)], thigh: [b.legL, b.legR], shin: [b.kneeL, b.kneeR], foot: [b.footL, b.footR] },
           { pick: gear, colors: { jersey: m.paint.jersey, trim: m.paint.trim, pants: m.paint.pants, sock: m.paint.sock, shoe: m.paint.shoe, glove: m.paint.glove, skin: `#${skin.toString(16).padStart(6, "0")}` }, big: this.big },
         ) ?? null;
     }
@@ -437,6 +475,8 @@ class Rig {
     this.act = null;
     this.grab = null;
     this.fall = 0;
+    this.freshBody = true;
+    this.ath?.stop();
   }
 
   /** `v` = which version of the move (Career's animation sets; "" = the plain one everybody has). */
@@ -1138,21 +1178,130 @@ class Rig {
     this.shadow.scale.set(sh, sh, 1);
     // Where the ball goes in his hands.
     this.root.updateMatrixWorld(true);
+    if (this.ath) return this.embody(this.ath, e, sim, { dt, clock, speed, moving, down, pre, beaten, hasBall, cele, mvx, mvy, a, up: lift });
     this.hand.set(0.02, -0.33, -0.05).applyMatrix4(this.elbow[1].matrixWorld);
     this.hands.set(0, -0.4, -0.06).applyMatrix4(this.elbow[1].matrixWorld);
     if (this.grab?.kind !== "onehand" && !(this.catchStyle === "show" && (this.grab?.kind === "hands" || this.grab?.kind === "stride"))) this.hands.add(this.other.set(0, -0.4, -0.06).applyMatrix4(this.elbow[0].matrixWorld)).multiplyScalar(0.5);
   }
 
+  /** Puts the real body in that pose: the recordings carry his feet and trunk, the pose above has his arms and anything special. */
+  private embody(ath: Athlete, e: Ent, sim: PlaySim, o: { dt: number; clock: number; speed: number; moving: boolean; down: boolean; pre: boolean; beaten: boolean; hasBall: boolean; cele: boolean; mvx: number; mvy: number; a: Rig["act"]; up: number }) {
+    const d = this.drive;
+    const face = (out: THREE.Quaternion, q: THREE.Quaternion) => out.copy(ABOUT).multiply(q).multiply(ABOUT_BACK);
+    // (Its front is −z and the athlete's is +z: the same pose, seen from the other side.)
+    _d1.setFromEuler(this.body.rotation).multiply(this.pelvis.quaternion);
+    face(d.hips, _d1);
+    _d2.copy(_d1).multiply(this.spine.quaternion);
+    face(d.chest, _d2);
+    face(d.head, _d3.copy(_d2).multiply(this.head.quaternion));
+    for (const i of [0, 1] as const) {
+      face(d.arm[i]!, _d3.copy(_d2).multiply(this.arm[i].quaternion));
+      face(d.fore[i]!, _d3.multiply(this.elbow[i].quaternion));
+      d.hand[i]!.copy(d.fore[i]!);
+      face(d.thigh[i]!, _d3.copy(_d1).multiply(this.leg[i].quaternion));
+      face(d.shin[i]!, _d3.multiply(this.knee[i].quaternion));
+      face(d.foot[i]!, _d3.multiply(this.foot[i].quaternion));
+    }
+    d.at.set(0, this.pelvis.position.y, 0).applyEuler(this.body.rotation);
+    d.at.y += this.body.position.y;
+    d.at.set(-d.at.x, d.at.y, -d.at.z).multiplyScalar(0.556 / HIP);
+
+    const { a, moving, down, pre, beaten } = o;
+    const g = this.grab;
+    const kind = a?.kind ?? "";
+    const wild = /^(dive|tackle|hurdle|stumble|swat|leap)$/.test(kind);
+    const passer = e.role === "QB" && e.side === "o" && o.hasBall && sim.phase === "live";
+    const fight = e.pose === "block" || e.pose === "rush";
+    const set = pre && e.pose === "set" && !moving;
+    let body = 0;
+    let legs = 0;
+    let arm = 0;
+    if (wild || o.cele) body = legs = arm = 1;
+    else if (kind) [body, legs, arm] = [moving ? 0.55 : 0.9, moving ? 0 : 0.7, 1];
+    else if (set) body = legs = arm = 1;
+    else if (fight) [body, arm] = [0.7, 1];
+    else if (e.pose === "throw" || passer) [body, arm] = [moving ? 0.45 : 0.7, 1];
+    else if (e.pose === "drop") arm = 1;
+    if (g) {
+      const off = g.kind === "jump" || g.kind === "dive" || g.kind === "toe";
+      const k = clamp((g.t + CATCH_LEAD) / 0.12, 0, 1) * (1 - this.gather * 0.75);
+      arm = Math.max(arm, k);
+      if (off) body = legs = Math.max(body, k);
+      else body = Math.max(body, k * 0.4);
+    }
+    const carry = o.hasBall && !down && !passer && e.pose !== "throw";
+    // Off his feet: the fall is a real one, back or forward, and he stays where it leaves him.
+    if (down && !g) {
+      if (ath.playing !== "fallB" && ath.playing !== "dive") {
+        const back = this.fallDir > 0 || o.speed < 2;
+        ath.play(back ? "fallB" : "dive", back ? 1.25 : 0.8, { from: back ? 0.16 : 0.1, to: back ? 0.98 : 0.94, hold: true, in: 0.1, mirror: (this.seed & 1) === 0 });
+      }
+      body = legs = arm = 0;
+    } else if (ath.playing) ath.release(0.3);
+    // Down in his stance: hips up, flat back, one hand in the grass.
+    const three = set && this.big;
+    if (three) {
+      d.at.set(0, 0.405, -0.1);
+      d.hips.setFromAxisAngle(XA, 0.75);
+      d.chest.setFromAxisAngle(XA, 1.28);
+      d.head.setFromAxisAngle(XA, 0.12);
+      for (const i of [0, 1] as const) {
+        const out = (i ? -1 : 1) * 0.16;
+        d.thigh[i]!.setFromEuler(_eu.set(-1.22 + (i ? 0.3 : 0), 0, out));
+        d.shin[i]!.setFromEuler(_eu.set(0.62 + (i ? 0.35 : 0), 0, out * 0.3));
+        d.foot[i]!.setFromEuler(_eu.set(i ? 0.5 : 0.12, (i ? -1 : 1) * 0.12, 0));
+      }
+      d.arm[0]!.setFromEuler(_eu.set(-0.05, 0, 0.2));
+      d.fore[0]!.setFromEuler(_eu.set(-1.2, 0, -0.3));
+      d.arm[1]!.setFromEuler(_eu.set(-0.12, 0, 0.05));
+      d.fore[1]!.copy(d.arm[1]!);
+      d.hand[1]!.copy(d.fore[1]!);
+      d.hand[0]!.copy(d.fore[0]!);
+      d.reach[1]!.set(-0.06, 0.075, 0.27);
+    }
+    d.reachK[1] = three ? 1 : 0;
+    const ek = 1 - Math.exp(-o.dt * 14);
+    d.body += (body - d.body) * ek;
+    d.legs += (legs - d.legs) * ek;
+    d.look = down ? Math.max(0, d.look - o.dt * 6) : Math.min(0.75, d.look + o.dt * 4);
+    d.arms[0] = d.arms[0]! + (arm - d.arms[0]!) * ek;
+    d.arms[1] = d.arms[1]! + ((carry ? Math.max(arm, 1) : arm) - d.arms[1]!) * ek;
+    const H = TALL * this.size;
+    // Speed as he feels it: forward, and to his left.
+    const s = Math.sin(this.face);
+    const c = Math.cos(this.face);
+    const vf = ((o.mvx * s + o.mvy * c) * 1) / H;
+    const vl = ((-o.mvx * c + o.mvy * s) * 1) / H;
+    const on = moving ? 1 : 0;
+    const af = clamp((vf * on - this.vx) / Math.max(o.dt, 1e-3), -12, 12);
+    const al = clamp((vl * on - this.vy) / Math.max(o.dt, 1e-3), -12, 12);
+    this.vx += (vf * on - this.vx) * Math.min(1, o.dt * 10);
+    this.vy += (vl * on - this.vy) * Math.min(1, o.dt * 10);
+    const low = fight || beaten || (e.side === "d" && !pre && o.speed < 4.5 && !down) || (set && e.side === "d");
+    ath.move({ dt: o.dt, vf: vf * on, vl: vl * on, af: af * 0.8, al: al * 0.8, low, ball: false, snap: this.freshBody, clock: o.clock, seed: (this.seed % 97) / 97 });
+    ath.finish(d, o.dt, this.freshBody);
+    this.freshBody = false;
+    // The ball: against his ribs when it's tucked, in his fingers when it isn't.
+    const palm = (i: 0 | 1, out: THREE.Vector3) => ath.bones[i ? BI.fingn : BI.fingp]!.getWorldPosition(out);
+    palm(1, this.hand);
+    ath.bones[BI.twistn]!.getWorldPosition(this.other);
+    if (carry) this.hand.lerp(this.other, 0.55);
+    palm(1, this.hands);
+    if (g?.kind !== "onehand" && !(this.catchStyle === "show" && (g?.kind === "hands" || g?.kind === "stride"))) this.hands.add(palm(0, this.other)).multiplyScalar(0.5);
+  }
+  private freshBody = true;
+
   /** Top of the helmet in world space (for name tags). */
   headTop(out: THREE.Vector3) {
-    return out.set(0, 0.2, 0).applyMatrix4(this.head.matrixWorld);
+    return out.set(0, 0.2, 0).applyMatrix4((this.hold["head"] ?? this.head).matrixWorld);
   }
 
   dispose() {
     this.undress?.();
     this.map.dispose();
     this.mat.dispose();
-    this.skeleton.dispose();
+    this.skeleton?.dispose();
+    (this.ath?.root.children.find((o) => (o as THREE.SkinnedMesh).isSkinnedMesh) as THREE.SkinnedMesh | undefined)?.skeleton.dispose();
   }
 }
 
@@ -1346,6 +1495,8 @@ export class Stage {
   private kitKey = "";
   private sim: PlaySim | null = null;
   private rigs = new Map<string, Rig>();
+  /** The players' real bodies had arrived when these were made. */
+  private real = false;
   private rigGroup = new THREE.Group();
   private mats: { a: TeamMats; b: TeamMats } | null = null;
   private shadowMat: THREE.MeshBasicMaterial;
@@ -1386,6 +1537,7 @@ export class Stage {
   ok = true;
 
   constructor(canvas: HTMLCanvasElement) {
+    void loadAthletes("nfl").catch(() => void setTimeout(() => void loadAthletes("nfl").catch(() => undefined), 4000));
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: !!(globalThis as { __KEEP?: boolean }).__KEEP, alpha: false, powerPreference: "high-performance" });
     this.renderer.setClearColor(0x05070d);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1627,6 +1779,7 @@ export class Stage {
       r.dispose();
     }
     this.rigs.clear();
+    this.real = athletesReady("nfl");
     if (!this.mats) return;
     for (const e of sim.ents) {
       const colors = kit.swap ? e.side === "d" : e.side === "o";
@@ -1812,14 +1965,14 @@ export class Stage {
 
   frame(sim: PlaySim, kit: Kit, o: Overlay, dt: number) {
     const kitChanged = this.applyKit(kit);
-    if (kitChanged || sim !== this.sim || this.rigs.size !== sim.ents.length) {
+    if (kitChanged || this.real !== athletesReady("nfl") || sim !== this.sim || this.rigs.size !== sim.ents.length) {
       this.sim = sim;
       this.laid.clear();
       this.wasFree.clear();
       this.loose = null;
       // The same twenty-two men on another down (or another play on this one) keep their bodies: making them again
       // on every tap of the call sheet was a stutter you could feel.
-      if (!kitChanged && this.rigs.size === sim.ents.length && sim.ents.every((e) => this.rigs.has(e.id))) for (const r of this.rigs.values()) r.reset();
+      if (!kitChanged && this.real === athletesReady("nfl") && this.rigs.size === sim.ents.length && sim.ents.every((e) => this.rigs.has(e.id))) for (const r of this.rigs.values()) r.reset();
       else this.rebuildRigs(sim, kit);
     }
     this.fieldGroup.position.z = sim.o.los;

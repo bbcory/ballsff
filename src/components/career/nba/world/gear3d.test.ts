@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { GEAR, GEAR_DEFAULT } from "@/lib/career/nba/world/gear";
 import { gearLook } from "@/lib/career/nba/world/gear-look";
+import { BI } from "@/components/rebuild/athlete/athlete";
 import { dress, slice } from "./gear3d";
 
 /** A stand-in body: a tube for each arm and leg, painted and weighted the way player3d.ts does it. */
@@ -28,16 +29,16 @@ function body(): THREE.BufferGeometry {
     });
   };
   const skin = spot(544, 416);
-  for (const [sd, arm, fore, hand, leg, shin, foot] of [[1, 7, 8, 9, 13, 14, 15], [-1, 4, 5, 6, 10, 11, 12]] as const) {
+  for (const [sd, arm, fore, hand, leg, shin, foot] of [[1, BI.armp, BI.forep, BI.handp, BI.thighp, BI.shinp, BI.footp], [-1, BI.armn, BI.foren, BI.handn, BI.thighn, BI.shinn, BI.footn]] as const) {
     tube(sd * 0.133, 0.025, [[0.84, arm], [0.74, arm], [0.64, fore], [0.56, fore], [0.49, hand], [0.43, hand], [0.38, hand]], skin);
     tube(sd * 0.05, 0.04, [[0.45, leg], [0.36, leg], [0.29, leg], [0.24, shin], [0.15, shin], [0.05, shin]], skin);
     tube(sd * 0.05, 0.03, [[0.13, shin], [0.05, shin]], spot(608, 416));
     tube(sd * 0.05, 0.035, [[0.05, foot], [0.0, foot]], (_f, t) => spot(960, 10 + t * 108));
-    tube(sd * 0.05, 0.06, [[0.48, 1], [0.4, leg], [0.325, leg]], (f, t) => spot(20 + f * 470, 320 + t * 180));
+    tube(sd * 0.05, 0.06, [[0.48, BI.hips], [0.4, leg], [0.325, leg]], (f, t) => spot(20 + f * 470, 320 + t * 180));
   }
-  tube(0, 0.1, [[0.6, 1], [0.52, 1], [0.47, 1]], (f, t) => spot(20 + f * 470, 310 + t * 60));
-  tube(0, 0.11, [[0.85, 2], [0.6, 2]], (f, t) => spot(20 + f * 470, 10 + t * 280));
-  tube(0, 0.05, [[0.99, 3], [0.95, 3], [0.92, 3], [0.88, 3]], (f, t) => spot(512 + 384 * ((f + 0.5) % 1), 4 + t * 376));
+  tube(0, 0.1, [[0.6, BI.hips], [0.52, BI.hips], [0.47, BI.hips]], (f, t) => spot(20 + f * 470, 310 + t * 60));
+  tube(0, 0.11, [[0.85, BI.chest], [0.6, BI.chest]], (f, t) => spot(20 + f * 470, 10 + t * 280));
+  tube(0, 0.05, [[0.99, BI.head], [0.95, BI.head], [0.92, BI.head], [0.88, BI.head]], (f, t) => spot(512 + 384 * ((f + 0.5) % 1), 4 + t * 376));
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3));

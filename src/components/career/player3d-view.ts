@@ -8,11 +8,11 @@ import type { CareerPlayer, CareerSport } from "@/lib/career/contract";
 import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import type { Ent, PPlayer } from "@/lib/rebuild/nba/play/sim";
-import { buildBody, clothBump, makeBones, paintPlayer, type Bones } from "@/components/rebuild/gameday/body3d";
+import { hangers, hangParts, padBody, paintAthlete, TALL } from "@/components/rebuild/gameday/body3d";
 import { gearDresser } from "@/components/rebuild/gameday/gear3d";
 import { gearLook } from "@/lib/career/nba/world/gear-look";
 import { dress } from "./nba/world/gear3d";
-import { asNewPlayer, loadBodies } from "@/components/rebuild/nba/gameday/mocap";
+import { Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { Rig, type TeamLook } from "@/components/rebuild/nba/gameday/player3d";
 
 export type Shot = "full" | "head" | "body" | "feet";
@@ -55,6 +55,7 @@ export function lookPatch(p: Pick<CareerPlayer, "look" | "body" | "sport">, gear
   };
 }
 
+const _eu = new THREE.Euler();
 const ink = (hex: string) => {
   const c = new THREE.Color(hex);
   return c.r * 0.3 + c.g * 0.59 + c.b * 0.11 > 0.45 ? "#101216" : "#f4f4f2";
@@ -87,10 +88,8 @@ export class PlayerView {
   private to: [number, number] = SHOTS.full;
   private seq = 0;
   private dead = false;
-  private bones: THREE.Bone[] = [];
   /** Football: the body in pads under his own head. */
-  private pads: { b: Bones; root: THREE.Group; own: { dispose(): void }[]; undress?: void | (() => void) } | null = null;
-  private hipY = 0;
+  private pads: { own: { dispose(): void }[]; undress?: void | (() => void) } | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
     const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" }));
@@ -123,26 +122,23 @@ export class PlayerView {
   /** Puts this man on (or changes what he wears). Quick calls while a slider moves only draw the last one. */
   async show(v: ViewOf): Promise<void> {
     const n = ++this.seq;
-    await loadBodies();
+    await Promise.all([loadAthletes("nba"), v.sport === "nfl" ? loadAthletes("nfl") : null]);
     if (this.dead || n !== this.seq) return;
     const team: TeamLook = { body: v.colors.c, edge: v.colors.c2, ink: ink(v.colors.c), word: v.colors.word };
     const ent = entOf(v);
-    const rig = asNewPlayer(() => new Rig(ent, team, this.shadow, this.blob, this.r.capabilities.getMaxAnisotropy()));
+    const rig = new Rig(ent, team, this.shadow, this.blob, this.r.capabilities.getMaxAnisotropy(), true);
     this.drop();
     this.rig = rig;
     this.ent = ent;
-    // He is posed here, not by the game: the skeleton starts out standing with his arms down.
-    this.bones = [];
-    rig.root.traverse((o) => (o as THREE.Bone).isBone && this.bones.push(o as THREE.Bone));
-    this.hipY = this.bones[1]?.position.y ?? 0;
     const holder = new THREE.Group();
     holder.add(rig.root);
     if (v.sport === "nfl") this.suitUp(v, rig);
-    else
-      rig.root.traverse((o) => {
-        // What he wears: cut from his own body, so it fits whatever build he has.
-        if ((o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.SkinnedMesh).geometry.getAttribute("color")) dress((o as THREE.SkinnedMesh).geometry, v.wear ?? {}, { H: rig.H, reach: v.look.build?.reach ?? 1, righty: v.look.hand !== "left" });
-      });
+    else {
+      // What he wears: cut from his own body, so it fits whatever build he has.
+      dress(rig.skin.geometry, v.wear ?? {}, { H: rig.H, reach: 1, righty: v.look.hand !== "left" });
+      rig.finishStanding();
+    }
+    this.fresh = true;
     rig.root.traverse((o) => ((o.castShadow = true), (o.frustumCulled = false)));
     this.scene.add(holder);
     this.sideA.color.set(v.colors.c).lerp(new THREE.Color("#ffffff"), 0.35);
@@ -157,27 +153,21 @@ export class PlayerView {
     this.rig.dispose();
     this.rig = null;
   }
-  /**
-   * The football body faces the other way and is measured in yards-ish units; his head (face, hair, beard) is kept from
-   * the other model, which happens to sit at the same height. Everything below the collar is swapped for pads.
-   */
+  /** Football: his own head (face, hair, beard) on the body in pads. */
   private suitUp(v: ViewOf, rig: Rig) {
-    const H = rig.H;
-    let head: THREE.SkinnedMesh | null = null;
-    rig.root.traverse((o) => ((o as THREE.SkinnedMesh).isSkinnedMesh ? (head = o as THREE.SkinnedMesh) : null));
-    if (!head) return;
-    const mesh = head as THREE.SkinnedMesh;
-    const pos = mesh.geometry.getAttribute("position");
-    const idx = mesh.geometry.getIndex();
+    const { H, body: ath, build } = rig;
+    if (!ath || !build) return;
+    const geo = rig.skin.geometry;
+    const pos = geo.getAttribute("position");
+    const idx = geo.getIndex()!;
     const keep: number[] = [];
-    const n = idx ? idx.count : pos.count;
-    const at = (i: number) => (idx ? idx.getX(i) : i);
-    for (let i = 0; i < n; i += 3) {
-      const t = [at(i), at(i + 1), at(i + 2)];
-      // The head, and a clean column of neck under it: the shoulders and shirt straps go.
-      if (t.every((k) => pos.getY(k) > H * 0.83 && (pos.getY(k) > H * 0.888 || (pos.getY(k) > H * 0.872 && Math.abs(pos.getX(k)) < H * 0.034) || Math.hypot(pos.getX(k), pos.getZ(k)) < H * 0.037))) keep.push(...t);
+    for (let i = 0; i < idx.count; i += 3) {
+      const t = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)];
+      // The head and the neck under it; the shoulders and shirt go.
+      if (t.every((k) => pos.getY(k) > H * 0.795 && (pos.getY(k) > H * 0.885 || Math.abs(pos.getX(k)) < H * 0.05))) keep.push(...t);
     }
-    mesh.geometry.setIndex(keep);
+    geo.setIndex(keep);
+    rig.finishStanding();
     const lum = (hex: string) => {
       const c = new THREE.Color(hex);
       return c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
@@ -185,83 +175,41 @@ export class PlayerView {
     const c = v.colors;
     const pants = lum(c.c2) > 0.3 ? c.c2 : lum(c.c) > 0.3 ? "#1b1c20" : "#d9d9d4";
     const paint = { jersey: c.c, trim: c.c2, ink: ink(c.c), outline: lum(c.c) > 0.45 ? "#ffffff" : lum(c.c2) > 0.5 ? "#101216" : c.c2, pants, stripe: c.c, sock: v.wear?.["sockC"] ?? v.look.sock ?? c.c, skin: v.look.skin ?? "#a87450", glove: v.wear?.["gloves"] === "none" ? (v.look.skin ?? "#a87450") : v.wear?.["gloveC"] ?? (lum(c.c) > 0.4 ? "#17181c" : "#f1f1ee"), shoe: v.wear?.["shoeC"] ?? v.look.shoe ?? "#17181c" };
-    const map = paintPlayer(paint, v.num, v.last);
-    const bump = clothBump();
-    // The build sliders thicken or slim him around what his weight says.
-    const sh = Object.values(v.look.build ?? {}).filter((x): x is number => typeof x === "number");
-    const more = sh.length ? (sh.reduce((n, x) => n + (x - 1), 0) / 6) * 3 : 0;
-    const geo = buildBody(Math.max(0, Math.min(1, (v.wt - 195) / 115 + more)));
-    const mat = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.6, vertexColors: true, roughness: 0.78, metalness: 0, envMapIntensity: 0.5 });
-    const b = makeBones();
-    const body = new THREE.SkinnedMesh(geo, mat);
-    const root = new THREE.Group();
-    root.add(b.by.pelvis, body);
-    root.updateMatrixWorld(true);
-    body.bind(new THREE.Skeleton(b.list));
-    // His chin has to meet the collar: 1.96 is the football man's height in his own units.
-    root.scale.setScalar(H / 1.96);
-    root.rotation.y = Math.PI;
-    rig.root.add(root);
-    const j = b.by;
-    const pair = (k: "arm" | "elbow" | "leg" | "knee" | "foot"): [THREE.Object3D, THREE.Object3D] => [j[`${k}L`], j[`${k}R`]];
-    // His hands sit at the end of the forearm; the joint itself is only needed to hang gloves and tape on.
-    const end = (bone: THREE.Object3D) => {
-      const o = new THREE.Object3D();
-      o.position.y = -0.33;
-      bone.add(o);
-      return o;
-    };
+    const map = paintAthlete(paint, v.num, v.last, 0);
+    const suit = padBody(build, false, false);
+    const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.74, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide });
+    const mesh = new THREE.SkinnedMesh(suit, mat);
+    ath.bindHeights(mesh);
+    const size = H / TALL;
+    const hold = hangers(ath, size);
     // He stands here without his helmet, so what hangs on it (visor, mask) goes nowhere.
-    const off = new THREE.Object3D();
-    const undress = gearDresser()?.(
-      { root, pelvis: j.pelvis, torso: j.spine, head: off, upperArm: pair("arm"), forearm: pair("elbow"), hand: [end(j.elbowL), end(j.elbowR)], thigh: pair("leg"), shin: pair("knee"), foot: pair("foot") },
-      { pick: v.wear ?? {}, colors: paint, big: v.wt > 268 },
-    );
-    this.pads = { b, root, own: [geo, mat, map, bump], undress };
+    hold["head"]!.removeFromParent();
+    const undress = gearDresser()?.(hangParts(rig.root, hold), { pick: v.wear ?? {}, colors: paint, big: v.wt > 268 });
+    this.pads = { own: [suit, mat, map], undress };
   }
-  /** At ease: weight on one leg, breathing, looking about a little. */
-  private stand() {
-    const b = this.bones;
-    const [root, hips, chest, head, armL, foreL, handL, armR, foreR, handR, legL, shinL, footL, legR, shinR, footR] = b;
-    if (!footR || !this.rig) return;
+  private fresh = true;
+  private pose = new Drive();
+  /** At ease: the recorded stand, breathing, looking about a little. */
+  private stand(dt: number) {
+    const ath = this.rig?.body;
+    if (!this.rig || !ath) return;
     const t = this.clock;
-    const breath = Math.sin(t * 1.5);
-    const sway = Math.sin(t * 0.55);
-    root!.rotation.y = 0;
     this.rig.root.rotation.y = this.turn;
-    hips!.position.y = this.hipY - this.rig.H * 0.0025;
-    hips!.rotation.set(0.01, 0.05, 0.028 + sway * 0.005);
-    chest!.rotation.set(-0.03 + breath * 0.01, -0.03, -0.04 - sway * 0.007);
-    head!.rotation.set(0.03 - breath * 0.005, 0.05 * Math.sin(t * 0.37) - 0.04, 0.012);
-    // Arms hang a little off his sides, elbows soft.
-    armL!.rotation.set(0.07, 0.12, -0.13 - breath * 0.006);
-    armR!.rotation.set(0.03, -0.12, 0.14 + breath * 0.006);
-    foreL!.rotation.set(-0.3, 0, 0.05);
-    foreR!.rotation.set(-0.24, 0, -0.05);
-    handL!.rotation.set(-0.08, 0.5, 0);
-    handR!.rotation.set(-0.08, -0.5, 0);
-    const p = this.pads?.b.by;
-    if (p) {
-      // Same stance in the other body's directions (its front is −z).
-      hips!.rotation.set(0, 0, 0);
-      chest!.rotation.set(0, 0, 0);
-      p.pelvis.rotation.set(0, 0, 0);
-      p.spine.rotation.set(-0.02 + breath * 0.008, 0, sway * 0.006);
-      for (const [s, L] of [[-1, "L"], [1, "R"]] as const) {
-        p[`arm${L}`].rotation.set(0.05 + (s > 0 ? 0.04 : 0), 0, s * (0.17 + breath * 0.006));
-        p[`elbow${L}`].rotation.set(0.36, 0, -s * 0.06);
-        p[`leg${L}`].rotation.set(s > 0 ? 0.05 : -0.01, s * -0.18, s * 0.09);
-        p[`knee${L}`].rotation.set(s > 0 ? -0.1 : -0.02, 0, 0);
-        p[`foot${L}`].rotation.set(s > 0 ? 0.05 : 0.03, 0, -s * 0.09);
-      }
-      return;
+    const d = this.pose;
+    d.look = 0.55;
+    d.head.setFromEuler(_eu.set(0.05 + Math.sin(t * 1.5) * 0.01, Math.sin(t * 0.37) * 0.12, 0));
+    // Arms a little off his sides, so sleeves and gloves show.
+    d.chest.setFromEuler(_eu.set(-0.02 + Math.sin(t * 1.5) * 0.012, 0, 0));
+    d.arms = [0.8, 0.8];
+    for (const i of [0, 1] as const) {
+      const s = i ? -1 : 1;
+      d.arm[i]!.setFromEuler(_eu.set(i ? 0.06 : 0.1, 0, s * (0.17 + Math.sin(t * 1.5) * 0.006)));
+      d.fore[i]!.setFromEuler(_eu.set(i ? -0.26 : -0.32, 0, s * 0.08));
+      d.hand[i]!.setFromEuler(_eu.set(-0.3, s * -0.35, s * 0.05));
     }
-    legL!.rotation.set(-0.03, -0.16, -0.085);
-    shinL!.rotation.set(0.05, 0, 0.0);
-    footL!.rotation.set(-0.02, -0.04, 0.057);
-    legR!.rotation.set(-0.09, 0.2, 0.05);
-    shinR!.rotation.set(0.14, 0, 0);
-    footR.rotation.set(-0.05, 0.05, -0.078);
+    ath.move({ dt, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: this.fresh, clock: t, seed: 0.3 });
+    ath.finish(d, dt, this.fresh);
+    this.fresh = false;
   }
   look(at: Shot) {
     this.to = SHOTS[at];
@@ -287,7 +235,7 @@ export class PlayerView {
     const k = 1 - Math.exp(-dt * 7);
     this.turn += (this.turnTo - this.turn) * k;
     this.at = [this.at[0] + (this.to[0] - this.at[0]) * k, this.at[1] + (this.to[1] - this.at[1]) * k];
-    this.stand();
+    this.stand(dt);
     const H = this.rig.H;
     // Tall and narrow screens need more room to fit his shoulders than his height.
     const wide = Math.max(1, 0.62 / this.cam.aspect);

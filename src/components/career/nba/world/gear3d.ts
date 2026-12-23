@@ -10,6 +10,8 @@
  * Lengths are in body heights, like the model. Colors are paint, so they are fixed values.
  */
 import * as THREE from "three";
+import { BI } from "@/components/rebuild/athlete/athlete";
+import { BONES } from "@/components/rebuild/athlete/athlete-data";
 import type { GearPick } from "@/lib/career/contract";
 import { GEAR_DEFAULT } from "@/lib/career/nba/world/gear";
 
@@ -39,7 +41,17 @@ const WHITE = swatch(7);
 const mid = (r: Rect): [number, number] => [(r[0] + r[2] / 2) / AW, 1 - (r[1] + r[3] / 2) / AH];
 const inside = (r: Rect, u: number, v: number) => u * AW >= r[0] && u * AW <= r[0] + r[2] && (1 - v) * AH >= r[1] && (1 - v) * AH <= r[1] + r[3];
 
+/** Parts of him, and which of the athlete's joints belong to each ("R" is his left side here, the mesh's +x). */
 const BONE = { hips: 1, chest: 2, head: 3, armL: 4, foreL: 5, handL: 6, armR: 7, foreR: 8, handR: 9, legL: 10, shinL: 11, footL: 12, legR: 13, shinR: 14, footR: 15 };
+const PART_OF: number[] = BONES.map((n) => {
+  const s = n.endsWith("p") ? "R" : "L";
+  const b = n.slice(0, -1);
+  if (n === "hips") return BONE.hips;
+  if (n === "head") return BONE.head;
+  if (n === "spine" || n === "chest" || n === "neck" || b === "clav") return BONE.chest;
+  const to = { arm: "arm", fore: "fore", twist: "fore", hand: "hand", fing: "hand", thigh: "leg", shin: "shin", foot: "foot", toe: "foot" }[b]!;
+  return BONE[`${to}${s}` as "armL"];
+});
 type Part = "skin" | "head" | "jersey" | "shorts" | "sock" | "shoe" | "other";
 
 /** One corner, with everything needed to cut and copy it. */
@@ -120,7 +132,7 @@ export function dress(geo: THREE.BufferGeometry, pick: GearPick, him: Him): void
       const x = sw.getComponent(i, q);
       if (x > 0) w.push([si.getComponent(i, q), x]);
     }
-    const bone = [...w].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+    const bone = PART_OF[[...w].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0]!;
     verts.push({ p: [pos.getX(i) / H, pos.getY(i) / H, pos.getZ(i) / H], n: [nor.getX(i), nor.getY(i), nor.getZ(i)], uv: [uvs.getX(i), uvs.getY(i)], w, k: col.getX(i), bone });
   }
   const partOf = (v: V): Part => {
@@ -390,7 +402,7 @@ function ribbon(out: { v: V; c: THREE.Color; uv: [number, number] }[], at: [numb
   const box: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   const row = (i: number) => box.map(([x, z]): [number, number, number] => [at[i]![0] + x * w, at[i]![1], at[i]![2] + z * t]);
   const quad = (a: [number, number, number], b: [number, number, number], d: [number, number, number], e: [number, number, number], n: [number, number, number]) => {
-    const v = (p: [number, number, number]): V => ({ p, n, uv, w: [[bone, 1]], k: 1, bone });
+    const v = (p: [number, number, number]): V => ({ p, n, uv, w: [[BI.head, 1]], k: 1, bone });
     const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
     const ad = [d[0] - a[0], d[1] - a[1], d[2] - a[2]] as const;
     const f = [ab[1] * ad[2] - ab[2] * ad[1], ab[2] * ad[0] - ab[0] * ad[2], ab[0] * ad[1] - ab[1] * ad[0]] as const;

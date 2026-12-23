@@ -9,6 +9,7 @@
  * Model units are yards at life size (about 2.0 tall); the model faces −Z. Colors are fixed paint from the Kit.
  */
 import * as THREE from "three";
+import { BI, bodyOf, PLAIN_BUILD, shaper, STRAIGHT, type Athlete, type Build } from "@/components/rebuild/athlete/athlete";
 
 export const HIP = 0.98;
 export const THIGH = 0.46;
@@ -519,6 +520,217 @@ function faceGeometry(w = 14, h = 12): THREE.BufferGeometry {
   return g;
 }
 
+// ---------------------------------------------------------------- the athlete in pads (athlete/)
+
+const PW = 512;
+const PH = 512;
+/** The picture: jersey on the top half (front left, back right), a face, then flat patches. */
+const FACE_R = [0, 256, 192, 192] as const;
+const PATCH = ["skin", "pants", "stripe", "sock", "shoe", "sole", "glove", "trim", "belt"] as const;
+const patchAt = (k: (typeof PATCH)[number]): [number, number] => {
+  const i = PATCH.indexOf(k);
+  return [(200 + (i % 4) * 76 + 36) / PW, 1 - (264 + Math.floor(i / 4) * 76 + 36) / PH];
+};
+
+/** One man in pads: jersey with number and name, his face behind the bars, and the flat colors of the rest. */
+export function paintAthlete(p: Paint, num: string, name: string, seed: number): THREE.CanvasTexture {
+  const cv = document.createElement("canvas");
+  cv.width = PW;
+  cv.height = PH;
+  const c = cv.getContext("2d") as CanvasRenderingContext2D;
+  const font = fontOf();
+  c.fillStyle = p.jersey;
+  c.fillRect(0, 0, PW, 256);
+  // Side panels in shade, a stripe over each shoulder in the trim color.
+  for (const x of [0, 256, 512]) {
+    const g = c.createLinearGradient(x - 46, 0, x + 46, 0);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(0.5, "rgba(0,0,0,0.24)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = g;
+    c.fillRect(x - 46, 0, 92, 256);
+  }
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.lineJoin = "round";
+  const word = (text: string, x: number, y: number, size: number, maxW: number, line: number) => {
+    c.save();
+    c.translate(x, y);
+    c.font = `800 ${size}px ${font}`;
+    const w = c.measureText(text).width;
+    c.scale(Math.min(1.12, maxW / Math.max(1, w)), 1);
+    if (line) {
+      c.lineWidth = line;
+      c.strokeStyle = p.outline;
+      c.strokeText(text, 0, 0);
+    }
+    c.fillStyle = p.ink;
+    c.fillText(text, 0, 0);
+    c.restore();
+  };
+  if (num) {
+    word(num, 128, 132, 112, 104, 8);
+    word(num, 384, 138, 136, 126, 9);
+  }
+  if (name.length > 1) word(name.toUpperCase(), 384, 56, 31, 130, 0);
+  // His face: enough of one to look back at you through the bars.
+  {
+    const [x0, y0, w, h] = FACE_R;
+    c.save();
+    c.translate(x0, y0);
+    c.beginPath();
+    c.rect(0, 0, w, h);
+    c.clip();
+    c.fillStyle = p.skin;
+    c.fillRect(0, 0, w, h);
+    const m = w / 2;
+    const ey = h * 0.44;
+    for (const sd of [-1, 1]) {
+      const g = c.createRadialGradient(m + sd * 19, ey, 1, m + sd * 19, ey, 15);
+      g.addColorStop(0, "rgba(20,10,6,0.5)");
+      g.addColorStop(1, "rgba(20,10,6,0)");
+      c.fillStyle = g;
+      c.fillRect(m + sd * 19 - 16, ey - 14, 32, 28);
+      c.fillStyle = "#e9e4dc";
+      c.beginPath();
+      c.ellipse(m + sd * 19, ey, 6.2, 2.7, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = "#1a100b";
+      c.beginPath();
+      c.arc(m + sd * 19, ey, 2.7, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = "rgba(18,10,7,0.9)";
+      c.lineWidth = 3.4;
+      c.beginPath();
+      c.moveTo(m + sd * 9, ey - 9);
+      c.quadraticCurveTo(m + sd * 20, ey - 14, m + sd * 30, ey - 8);
+      c.stroke();
+    }
+    c.fillStyle = "rgba(70,20,14,0.5)";
+    c.fillRect(m - 13, h * 0.64, 26, 4);
+    if (seed % 5 !== 0) {
+      // Beards: a shadow, a goatee, or a full one.
+      const full = seed % 5 > 2;
+      c.fillStyle = seed % 5 === 1 ? "rgba(18,12,9,0.35)" : "rgba(18,12,9,0.8)";
+      if (full) {
+        c.beginPath();
+        c.moveTo(m - 58, h * 0.5);
+        c.quadraticCurveTo(m - 40, h * 0.66, m - 18, h * 0.63);
+        c.lineTo(m - 18, h * 0.69);
+        c.lineTo(m + 18, h * 0.69);
+        c.lineTo(m + 18, h * 0.63);
+        c.quadraticCurveTo(m + 40, h * 0.66, m + 58, h * 0.5);
+        c.lineTo(m + 58, h * 0.86);
+        c.lineTo(m - 58, h * 0.86);
+        c.closePath();
+        c.fill();
+      } else c.fillRect(m - 15, h * 0.7, 30, h * 0.13);
+      c.fillRect(m - 17, h * 0.605, 34, 4.5);
+    }
+    c.restore();
+  }
+  const cols: Record<(typeof PATCH)[number], string> = { skin: p.skin, pants: p.pants, stripe: p.stripe, sock: p.sock, shoe: p.shoe, sole: "#e4e6ea", glove: p.glove, trim: p.trim, belt: "#15171c" };
+  PATCH.forEach((k, i) => {
+    c.fillStyle = cols[k];
+    c.fillRect(200 + (i % 4) * 76, 264 + Math.floor(i / 4) * 76, 72, 72);
+  });
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** A lineman, a linebacker, a corner: how his weight sits on him (0 = 190 pounds and lean, 1 = 320). */
+export function padBuild(bulk: number, more: Partial<Build> = {}): Build {
+  const b = Math.max(-0.2, Math.min(1.15, bulk));
+  const m = (k: keyof Build) => more[k] ?? 1;
+  return { shoulders: (0.99 + b * 0.09) * m("shoulders"), chest: (0.97 + b * 0.27) * m("chest"), waist: (0.97 + b * 0.44) * m("waist"), neck: (1 + b * 0.2) * m("neck"), arms: (0.98 + b * 0.24) * m("arms"), legs: (0.98 + b * 0.22) * m("legs"), reach: m("reach") };
+}
+
+/** How tall the old figure stands in its own units, helmet and all; everything hung on a player is measured in them. */
+export const TALL = 1.96;
+/** The old figure's front is −z, the athlete's +z. */
+export const ABOUT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+/** A place on each joint for helmets and gear, in the old figure's directions and units (`size` = scene lengths in one of them). */
+export function hangers(ath: Athlete, size: number): Record<string, THREE.Object3D> {
+  const hang = (bone: number) => {
+    const o = new THREE.Object3D();
+    o.quaternion.copy(STRAIGHT[bone]!).invert().multiply(ABOUT);
+    o.scale.setScalar(size);
+    ath.bones[bone]!.add(o);
+    return o;
+  };
+  const at: Record<string, THREE.Object3D> = { pelvis: hang(BI.hips), torso: hang(BI.chest), head: hang(BI.head) };
+  at["torso"]!.position.y = (HIP - 0.715 * TALL) * size;
+  at["head"]!.position.set(0, (0.936 - 0.892) * TALL * size, -0.004 * TALL * size);
+  for (const [s, L] of [["p", "L"], ["n", "R"]] as const) {
+    at[`arm${L}`] = hang(BI[`arm${s}`]);
+    at[`elbow${L}`] = hang(BI[`fore${s}`]);
+    at[`hand${L}`] = hang(BI[`hand${s}`]);
+    at[`leg${L}`] = hang(BI[`thigh${s}`]);
+    at[`knee${L}`] = hang(BI[`shin${s}`]);
+    at[`foot${L}`] = hang(BI[`foot${s}`]);
+  }
+  return at;
+}
+export function hangParts(root: THREE.Object3D, h: Record<string, THREE.Object3D>) {
+  const two = (k: string): [THREE.Object3D, THREE.Object3D] => [h[`${k}L`]!, h[`${k}R`]!];
+  return { root, pelvis: h["pelvis"]!, torso: h["torso"]!, head: h["head"]!, upperArm: two("arm"), forearm: two("elbow"), hand: two("hand"), thigh: two("leg"), shin: two("knee"), foot: two("foot") };
+}
+
+const pads = new Map<string, THREE.BufferGeometry>();
+/** The body in pads for a build, in heights, bound in the athlete's own pose. Kept and shared. */
+export function padBody(build: Build = PLAIN_BUILD, shared = true, head = true): THREE.BufferGeometry {
+  const key = Object.values(build).map((x: number) => x.toFixed(2)).join();
+  const had = shared ? pads.get(key) : undefined;
+  if (had) return had;
+  const d = bodyOf("nfl");
+  const put = shaper(build);
+  const pos = new Float32Array(d.v * 3);
+  const nor = new Float32Array(d.v * 3);
+  const uv = new Float32Array(d.v * 2);
+  const col = new Float32Array(d.v * 3);
+  const at = [0, 0, 0];
+  const flat = [patchAt("skin"), null, null, null, patchAt("sock"), patchAt("shoe"), patchAt("sole"), patchAt("glove"), null, patchAt("stripe")] as const;
+  for (let i = 0; i < d.v; i++) {
+    put(d.p[i * 3]! / 30000, d.p[i * 3 + 1]! / 30000, d.p[i * 3 + 2]! / 30000, d.bi, d.bw, i * 4, at);
+    pos.set(at, i * 3);
+    for (let k = 0; k < 3; k++) nor[i * 3 + k] = d.n[i * 3 + k]! / 127;
+    const [s, t, z] = [d.uv[i * 2]! / 20000, d.uv[i * 2 + 1]! / 20000, d.z[i]!];
+    let q: readonly [number, number] = flat[z] ?? patchAt("trim");
+    let shade = d.c[i]! / 200;
+    if (z === 1) q = [(FACE_R[0] + 3 + s * (FACE_R[2] - 6)) / PW, 1 - (FACE_R[1] + 3 + t * (FACE_R[3] - 6)) / PH];
+    else if (z === 2) q = [s, 1 - ((1 - Math.max(0, Math.min(1, t))) * 250 + 3) / PH];
+    else if (z === 3) {
+      q = patchAt("pants");
+      shade *= 1 - Math.max(0, s - 0.6) * 0.5;
+    } else if (z === 8 && d.p[i * 3 + 1]! / 30000 < 0.62) q = patchAt("belt");
+    uv[i * 2] = q[0];
+    uv[i * 2 + 1] = q[1];
+    col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = shade;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.setAttribute("skinIndex", new THREE.BufferAttribute(d.bi, 4));
+  g.setAttribute("skinWeight", new THREE.BufferAttribute(d.bw, 4, true));
+  if (head) g.setIndex(new THREE.BufferAttribute(d.ix, 1));
+  else {
+    // The menus put his own head on.
+    const keep: number[] = [];
+    for (let t = 0; t < d.t * 3; t += 3) {
+      const k = [d.ix[t]!, d.ix[t + 1]!, d.ix[t + 2]!];
+      if (k.every((i) => d.z[i] === 1 || (d.z[i] === 0 && d.p[i * 3 + 1]! > 0.845 * 30000 && Math.abs(d.p[i * 3]!) < 0.07 * 30000))) continue;
+      keep.push(...k);
+    }
+    g.setIndex(keep);
+  }
+  if (shared) pads.set(key, g);
+  return g;
+}
+
 /** Team paint for the helmet: the shell color, a stripe front to back, and the team's letters on both sides. */
 export function paintHelmet(shell: string, stripe: string, mark: string, ink: string, edge: string): THREE.CanvasTexture {
   const cv = document.createElement("canvas");
@@ -559,9 +771,9 @@ export function paintHelmet(shell: string, stripe: string, mark: string, ink: st
 
 /** Shapes every player shares, made once. */
 let shared: ReturnType<typeof make> | null = null;
-const make = () => ({ skill: buildBody(0), mid: buildBody(0.42), big: buildBody(1), shell: shellGeometry(), cage: cageGeometry(), face: faceGeometry(), visor: visorGeometry(), shellLow: shellGeometry(16, 5), faceLow: faceGeometry(8, 7) });
+const make = () => ({ skill: buildBody(0), mid: buildBody(0.42), big: buildBody(1), shell: shellGeometry(44, 14), cage: cageGeometry(), face: faceGeometry(), visor: visorGeometry(), shellLow: shellGeometry(16, 5), faceLow: faceGeometry(8, 7) });
 export const bodyShapes = () => (shared ??= make());
-export const isShared = (g: THREE.BufferGeometry) => !!shared && Object.values(shared).includes(g);
+export const isShared = (g: THREE.BufferGeometry) => (!!shared && Object.values(shared).includes(g)) || [...pads.values()].includes(g);
 
 function visorGeometry(): THREE.BufferGeometry {
   const pos: number[] = [];

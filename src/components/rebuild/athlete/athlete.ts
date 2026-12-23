@@ -1,0 +1,663 @@
+/**
+ * The players' bodies and how they move, shared by football and basketball. One modelled athlete per sport (skin, real
+ * loose clothes, shoes) on a 25-joint skeleton, moved by motion capture: whole-body recordings mixed by how fast and
+ * which way he is going, feet that stay where they land, and arms that bend to reach what the game puts in his hands.
+ *
+ * A sport's own rig still decides WHAT he does. It hands over a simple figure of the pose it wants (Drive) and how much
+ * of him should follow that instead of the recording; this file turns both into one body.
+ *
+ * His space: +z is the way he faces, +y up, +x his left. "p" bones are his left side, "n" his right. Lengths in heights.
+ */
+import * as THREE from "three";
+import { BODIES, BONES, CLIPS, FILES, JOINTS, PARENT, type Move } from "./athlete-data";
+
+export type { Move } from "./athlete-data";
+export type Sport = "nba" | "nfl";
+const NB = BONES.length;
+const SIZE = NB * 4 + 4;
+export const BI = Object.fromEntries(BONES.map((b, i) => [b, i])) as Record<(typeof BONES)[number], number>;
+const J = JOINTS.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+
+// ── the files ───────────────────────────────────────────────────────────────
+
+export interface BodyData {
+  v: number;
+  t: number;
+  /** Heights × 30000. */
+  p: Int16Array;
+  /** × 20000. */
+  uv: Int16Array;
+  ix: Uint16Array;
+  n: Int8Array;
+  bi: Uint8Array;
+  bw: Uint8Array;
+  /** Baked shade × 200. */
+  c: Uint8Array;
+  /** 0 skin, 1 head, 2 jersey, 3 shorts or pants, 4 sock, 5 shoe, 6 sole (and more for football). */
+  z: Uint8Array;
+}
+const bodies: Partial<Record<Sport, BodyData>> = {};
+let moves: Int16Array | null = null;
+const wait: Partial<Record<Sport, Promise<void>>> = {};
+
+async function file(name: string): Promise<ArrayBuffer> {
+  const r = await fetch(`/rebuild-data/athlete/${name}-${FILES.version}.bin`);
+  if (!r.ok) throw new Error(`athlete ${name} ${r.status}`);
+  return r.arrayBuffer();
+}
+function decode(b: ArrayBuffer, sport: Sport): BodyData {
+  const { v, t } = BODIES[sport];
+  let o = 0;
+  const cut = (n: number) => b.slice(o, (o += n));
+  return { v, t, p: new Int16Array(cut(v * 6)), uv: new Int16Array(cut(v * 4)), ix: new Uint16Array(cut(t * 6)), n: new Int8Array(cut(v * 3)), bi: new Uint8Array(cut(v * 4)), bw: new Uint8Array(cut(v * 4)), c: new Uint8Array(cut(v)), z: new Uint8Array(cut(v)) };
+}
+/** Downloads a sport's players. A failed try can be made again. */
+export function loadAthletes(sport: Sport): Promise<void> {
+  return (wait[sport] ??= (async () => {
+    try {
+      const [b, m] = await Promise.all([bodies[sport] ? null : file(sport), moves ? null : file("moves")]);
+      if (b) bodies[sport] = decode(b, sport);
+      if (m) moves = new Int16Array(m);
+    } catch (e) {
+      delete wait[sport];
+      throw e;
+    }
+  })());
+}
+export const athletesReady = (sport: Sport) => !!moves && !!bodies[sport];
+export const bodyOf = (sport: Sport) => bodies[sport]!;
+
+// ── his build ───────────────────────────────────────────────────────────────
+
+/** Everything against an ordinary man (1). */
+export interface Build {
+  shoulders: number;
+  chest: number;
+  waist: number;
+  neck: number;
+  arms: number;
+  legs: number;
+  /** Arm length. */
+  reach: number;
+}
+export const PLAIN_BUILD: Build = { shoulders: 1, chest: 1, waist: 1, neck: 1, arms: 1, legs: 1, reach: 1 };
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+const smooth = (t: number) => {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+};
+
+const isArm = (b: string) => /^(arm|fore|twist|hand|fing)/.test(b);
+/** Where his joints are, for his build. */
+export function jointsOf(b: Build): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [];
+  BONES.forEach((n, i) => {
+    const pa = PARENT[i]!;
+    if (pa < 0) return void out.push(J[i]!.clone());
+    const d = J[i]!.clone().sub(J[pa]!);
+    if (n.startsWith("arm")) d.x *= b.shoulders;
+    else if (isArm(n)) d.multiplyScalar(b.reach);
+    if (n.startsWith("thigh")) d.x *= mix(1, b.waist, 0.7);
+    out.push(out[pa]!.clone().add(d));
+  });
+  return out;
+}
+/** Each bone's own stretch: thicker across, longer along. */
+function stretches(b: Build): THREE.Matrix3[] {
+  return BONES.map((n, i) => {
+    const m = new THREE.Matrix3();
+    const child = BONES.findIndex((_, k) => PARENT[k] === i);
+    const around = (r: number, l: number) => {
+      const u = (n.startsWith("twist") ? J[i]!.clone().sub(J[PARENT[i]!]!) : J[child < 0 ? i : child]!.clone().sub(J[i]!)).normalize();
+      const k = l - r;
+      return m.set(r + k * u.x * u.x, k * u.x * u.y, k * u.x * u.z, k * u.y * u.x, r + k * u.y * u.y, k * u.y * u.z, k * u.z * u.x, k * u.z * u.y, r + k * u.z * u.z);
+    };
+    const wide = (x: number, z = x) => m.set(x, 0, 0, 0, 1, 0, 0, 0, z);
+    if (n === "hips") return wide(b.waist);
+    if (n === "spine") return wide(mix(b.waist, b.chest, 0.4));
+    if (n === "chest") return wide(mix(b.chest, b.shoulders, 0.4), b.chest);
+    if (n === "neck") return wide(b.neck);
+    if (n.startsWith("clav")) return wide(b.shoulders, mix(1, b.arms, 0.6));
+    if (/^(arm|fore|twist)/.test(n)) return around(b.arms, b.reach);
+    if (/^(hand|fing)/.test(n)) return wide(mix(1, b.arms, 0.35)).multiplyScalar(1);
+    if (/^(thigh|shin)/.test(n)) return around(b.legs, 1);
+    return m.identity();
+  });
+}
+/** Puts a corner of the ordinary body where this build has it. */
+export function shaper(b: Build): (x: number, y: number, z: number, bi: ArrayLike<number>, bw: ArrayLike<number>, at: number, out: number[]) => void {
+  const to = jointsOf(b);
+  const S = stretches(b);
+  const v = new THREE.Vector3();
+  return (x, y, z, bi, bw, at, out) => {
+    let [ox, oy, oz, sum] = [0, 0, 0, 0];
+    for (let k = 0; k < 4; k++) {
+      const w = bw[at + k]!;
+      if (!w) continue;
+      const i = bi[at + k]!;
+      v.set(x, y, z).sub(J[i]!).applyMatrix3(S[i]!).add(to[i]!);
+      ox += v.x * w;
+      oy += v.y * w;
+      oz += v.z * w;
+      sum += w;
+    }
+    out[0] = ox / sum;
+    out[1] = oy / sum;
+    out[2] = oz / sum;
+  };
+}
+
+// ── standing with his arms down ─────────────────────────────────────────────
+// Gear, faces and tattoos were made for a man standing straight with his arms at his sides. These take a corner of the
+// mesh (arms out, feet apart) to that pose and back.
+
+const DOWN = new THREE.Vector3(0, -1, 0);
+export const dirOf = (from: number, to: number) => J[to]!.clone().sub(J[from]!).normalize();
+/** Turns the mesh's limb to hang straight down (or the foot to point straight ahead). */
+export const STRAIGHT: THREE.Quaternion[] = BONES.map((n, i) => {
+  const q = new THREE.Quaternion();
+  const s = n.slice(-1);
+  const to = { arm: "fore", fore: "hand", twist: "hand", hand: "fing", thigh: "shin", shin: "foot" }[n.slice(0, -1)];
+  if (to) return q.setFromUnitVectors(dirOf(n.startsWith("twist") ? BI[`fore${s}` as "forep"] : i, BI[`${to}${s}` as "forep"]), DOWN);
+  if (n.startsWith("fing")) return q.setFromUnitVectors(dirOf(i - 1, i), DOWN);
+  if (/^(foot|toe)/.test(n)) {
+    const d = dirOf(BI[`foot${s}` as "footp"], BI[`toe${s}` as "toep"]).setY(0).normalize();
+    return q.setFromUnitVectors(d, new THREE.Vector3(0, 0, 1));
+  }
+  return q;
+});
+const HEAD_BIG = 1.07;
+const stand: THREE.Matrix4[] = (() => {
+  const at: THREE.Vector3[] = [];
+  return BONES.map((n, i) => {
+    const pa = PARENT[i]!;
+    const p = pa < 0 ? J[i]!.clone() : J[i]!.clone().sub(J[pa]!).applyQuaternion(STRAIGHT[pa]!).add(at[pa]!);
+    const sd = n.endsWith("p") ? 1 : -1;
+    if (/^arm/.test(n)) p.set(sd * 0.133, 0.808, 0);
+    if (/^thigh/.test(n)) p.x = sd * 0.05;
+    at.push(p);
+    const m = new THREE.Matrix4().makeRotationFromQuaternion(STRAIGHT[i]!);
+    if (n === "head") {
+      // (The head is a little bigger than the one the hats were fitted to.)
+      const k = 1 / HEAD_BIG;
+      return new THREE.Matrix4().makeScale(k, k, k).setPosition(0, 0.848 * (1 - k), 0);
+    }
+    return m.setPosition(p.sub(J[i]!.clone().applyQuaternion(STRAIGHT[i]!)));
+  });
+})();
+const _M = new THREE.Matrix4();
+const _v = new THREE.Vector3();
+function blend(bi: ArrayLike<number>, bw: ArrayLike<number>, at: number) {
+  const e = _M.elements.fill(0);
+  let sum = 0;
+  for (let k = 0; k < 4; k++) sum += bw[at + k]!;
+  for (let k = 0; k < 4; k++) {
+    const w = bw[at + k]! / (sum || 1);
+    if (!w) continue;
+    const s = stand[bi[at + k]!]!.elements;
+    for (let q = 0; q < 16; q++) e[q] = e[q]! + s[q]! * w;
+  }
+  return _M;
+}
+export function toStanding(x: number, y: number, z: number, bi: ArrayLike<number>, bw: ArrayLike<number>, at: number, out: number[], dir = false) {
+  const m = blend(bi, bw, at);
+  _v.set(x, y, z);
+  if (dir) _v.transformDirection(m);
+  else _v.applyMatrix4(m);
+  _v.toArray(out);
+}
+export function fromStanding(x: number, y: number, z: number, bi: ArrayLike<number>, bw: ArrayLike<number>, at: number, out: number[], dir = false) {
+  const m = blend(bi, bw, at).invert();
+  _v.set(x, y, z);
+  if (dir) _v.transformDirection(m);
+  else _v.applyMatrix4(m);
+  _v.toArray(out);
+}
+
+// ── the recordings ──────────────────────────────────────────────────────────
+
+/** For a mirrored man: which bone each bone is read from. */
+const SWAP = BONES.map((n, i) => (i < 5 ? i : BI[`${n.slice(0, -1)}${n.endsWith("p") ? "n" : "p"}` as "armp"]));
+/** Rotations (4 a bone), then hips x y z, then how planted each foot is (two numbers). */
+const POSE = NB * 4 + 5;
+
+/** Adds `w` of a move at `u` (0…1) into a pose. `ref` keeps rotations on the same side so they average. */
+function add(out: Float32Array, id: Move, u: number, w: number, mirror: boolean) {
+  const c = CLIPS[id];
+  const A = moves!;
+  let i: number;
+  let j: number;
+  let f: number;
+  if (c.loop) {
+    const p = ((((u + (mirror ? 0.5 : 0)) % 1) + 1) % 1) * c.n;
+    i = Math.min(c.n - 1, Math.floor(p));
+    f = p - i;
+    j = (i + 1) % c.n;
+  } else {
+    const p = clamp(u, 0, 1) * (c.n - 1);
+    i = Math.floor(p);
+    f = p - i;
+    j = Math.min(c.n - 1, i + 1);
+  }
+  const a = c.o + i * SIZE;
+  const b = c.o + j * SIZE;
+  const k0 = (w * (1 - f)) / 32767;
+  const k1 = (w * f) / 32767;
+  for (let n = 0; n < NB; n++) {
+    const s = (mirror ? SWAP[n]! : n) * 4;
+    const o = n * 4;
+    let dot = 0;
+    for (let q = 0; q < 4; q++) dot += A[a + s + q]! * A[b + s + q]!;
+    const t = dot < 0 ? -k1 : k1;
+    let x = A[a + s]! * k0 + A[b + s]! * t;
+    let y = A[a + s + 1]! * k0 + A[b + s + 1]! * t;
+    let z = A[a + s + 2]! * k0 + A[b + s + 2]! * t;
+    let r = A[a + s + 3]! * k0 + A[b + s + 3]! * t;
+    if (mirror) [y, z] = [-y, -z];
+    if (x * out[o]! + y * out[o + 1]! + z * out[o + 2]! + r * out[o + 3]! < 0) [x, y, z, r] = [-x, -y, -z, -r];
+    out[o] = out[o]! + x;
+    out[o + 1] = out[o + 1]! + y;
+    out[o + 2] = out[o + 2]! + z;
+    out[o + 3] = out[o + 3]! + r;
+  }
+  const h = NB * 4;
+  for (let q = 0; q < 3; q++) out[h + q] = out[h + q]! + ((mirror && q === 0 ? -1 : 1) * w * (A[a + h + q]! * (1 - f) + A[b + h + q]! * f)) / 10000;
+  const bits = A[(f < 0.5 ? a : b) + h + 3]!;
+  const [p1, n1] = [bits & 1, (bits >> 1) & 1];
+  out[h + 3] = out[h + 3]! + w * (mirror ? n1 : p1);
+  out[h + 4] = out[h + 4]! + w * (mirror ? p1 : n1);
+}
+/** Seconds a move lasts as recorded. */
+export const lengthOf = (id: Move) => (CLIPS[id].loop ? CLIPS[id].n : CLIPS[id].n - 1) / 30;
+/** Speed of a loop as recorded, heights a second. */
+const speedOf = (id: Move) => Math.hypot(CLIPS[id].v[0], CLIPS[id].v[1]);
+
+/** The loops his feet can be in. */
+const LOOPS: { id: Move; flip?: boolean }[] = [{ id: "stand" }, { id: "dset" }, { id: "hset" }, { id: "walk" }, { id: "hwalk" }, { id: "jog" }, { id: "run" }, { id: "sprint" }, { id: "back" }, { id: "slide" }, { id: "slide", flip: true }];
+const LI = { stand: 0, dset: 1, hset: 2, walk: 3, hwalk: 4, jog: 5, run: 6, sprint: 7, back: 8, slideN: 9, slideP: 10 } as const;
+
+export interface Going {
+  dt: number;
+  /** Speed forward and to his left, heights a second, and how hard he is speeding up either way. */
+  vf: number;
+  vl: number;
+  af: number;
+  al: number;
+  /** Low and square, like a defender. */
+  low: boolean;
+  /** Bouncing a ball. */
+  ball: boolean;
+  /** Start again from here (he was moved, not walked). */
+  snap: boolean;
+  clock: number;
+  seed: number;
+}
+
+// ── a figure of the pose a sport wants ──────────────────────────────────────
+
+/** Rotations of a plain figure standing straight with its arms down, in his space. */
+export class Drive {
+  hips = new THREE.Quaternion();
+  chest = new THREE.Quaternion();
+  head = new THREE.Quaternion();
+  /** His left, his right. */
+  arm = [new THREE.Quaternion(), new THREE.Quaternion()];
+  fore = [new THREE.Quaternion(), new THREE.Quaternion()];
+  hand = [new THREE.Quaternion(), new THREE.Quaternion()];
+  thigh = [new THREE.Quaternion(), new THREE.Quaternion()];
+  shin = [new THREE.Quaternion(), new THREE.Quaternion()];
+  foot = [new THREE.Quaternion(), new THREE.Quaternion()];
+  /** Where his hips are (heights). */
+  at = new THREE.Vector3(0, 0.556, 0);
+  /** How much of him follows this and not the recording: body and head, legs, each arm. */
+  body = 0;
+  look = 1;
+  legs = 0;
+  arms = [0, 0];
+  /** Where a hand has to be (heights, in his space), and how firmly. */
+  reach = [new THREE.Vector3(), new THREE.Vector3()];
+  reachK = [0, 0];
+}
+
+const _q = new THREE.Quaternion();
+const _q2 = new THREE.Quaternion();
+const _qa = new THREE.Quaternion();
+const _qb = new THREE.Quaternion();
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _c = new THREE.Vector3();
+const _t = new THREE.Vector3();
+const _x = new THREE.Vector3();
+const _y = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+export class Athlete {
+  readonly root = new THREE.Group();
+  readonly bones: THREE.Bone[] = [];
+  /** Hats and hair hang here, measured from the old neck joint. */
+  readonly headAnchor = new THREE.Object3D();
+  private pose = new Float32Array(POSE);
+  private w = new Float32Array(LOOPS.length);
+  private phase = 0;
+  private twist = 0;
+  private lean = [0, 0];
+  private one: { id: Move; t: number; T: number; from: number; to: number; mirror: boolean; k: number; in: number; out: number; hold: boolean; at: number } | null = null;
+  /** Each foot's place on the floor while it is planted (scene), and how far it is off the recording. */
+  private plant = [new THREE.Vector3(), new THREE.Vector3()];
+  private held = [false, false];
+  private off = [new THREE.Vector3(), new THREE.Vector3()];
+  private readonly at: THREE.Vector3[];
+  /** How high the ground is under his shoes, against the recording (cleats, thicker soles). */
+  lift = 0;
+
+  constructor(
+    readonly H: number,
+    build: Build = PLAIN_BUILD,
+  ) {
+    this.at = jointsOf(build);
+    this.phase = 0;
+    BONES.forEach((_, i) => {
+      const b = new THREE.Bone();
+      const pa = PARENT[i]!;
+      b.position.copy(this.at[i]!);
+      if (pa >= 0) b.position.sub(this.at[pa]!);
+      b.position.multiplyScalar(H);
+      (pa < 0 ? this.root : this.bones[pa]!).add(b);
+      this.bones.push(b);
+    });
+    this.headAnchor.position.set(0, 0.848 - this.at[BI.head]!.y, -this.at[BI.head]!.z).multiplyScalar(H);
+    this.headAnchor.scale.setScalar(HEAD_BIG);
+    this.bones[BI.head]!.add(this.headAnchor);
+  }
+
+  /** The body itself, in the mesh's own pose. Bind before the first pose. */
+  bind(mesh: THREE.SkinnedMesh) {
+    this.root.add(mesh);
+    this.root.updateMatrixWorld(true);
+    mesh.bind(new THREE.Skeleton(this.bones));
+  }
+
+  /** The same for a mesh measured in heights (shared by everyone of that build). */
+  bindHeights(mesh: THREE.SkinnedMesh) {
+    this.root.add(mesh);
+    const inverse = this.at.map((p) => new THREE.Matrix4().makeScale(this.H, this.H, this.H).setPosition(-p.x * this.H, -p.y * this.H, -p.z * this.H));
+    mesh.bind(new THREE.Skeleton(this.bones, inverse), new THREE.Matrix4());
+  }
+
+  /** Plays one move over his running. `from`…`to` = which part of it, in `T` seconds; `hold` = stay at its end. */
+  play(id: Move, T = lengthOf(id), o: { from?: number; to?: number; mirror?: boolean; in?: number; out?: number; hold?: boolean } = {}) {
+    this.one = { id, t: 0, T, from: o.from ?? 0, to: o.to ?? 1, mirror: o.mirror ?? false, k: 0, in: o.in ?? 0.1, out: o.out ?? 0.16, hold: o.hold ?? false, at: -1 };
+  }
+  stop() {
+    this.one = null;
+    this.square = this.grounded = false;
+  }
+  get playing(): Move | null {
+    return this.one?.id ?? null;
+  }
+  /** Ends a held move, easing back to running. */
+  release(out = 0.18) {
+    const o = this.one;
+    if (!o || !o.hold) return;
+    o.hold = false;
+    o.from = o.to = o.at >= 0 ? o.at : mix(o.from, o.to, clamp(o.t / o.T, 0, 1));
+    o.at = -1;
+    o.t = 1;
+    o.in = 0.01;
+    o.out = out;
+    o.T = 1 + out;
+  }
+  /** Square his chest to the front while a move plays (a shooter faces the rim however the recorded one stood). */
+  square = false;
+  /** The game lifts him off the floor itself: the recording's own jump is taken out. */
+  grounded = false;
+  /** Puts the running one-off move at a spot of its own (0…1) instead of letting it run. */
+  seek(u: number) {
+    if (this.one) this.one.at = u;
+  }
+  get stride() {
+    return this.phase;
+  }
+
+  /** Mix the recordings for how he is going. */
+  move(g: Going) {
+    const w = this.w;
+    const v = Math.hypot(g.vf, g.vl);
+    const ease = (r: number) => (g.snap ? 1 : 1 - Math.exp(-r * g.dt));
+    // How far off straight ahead he is going. Running, the hips turn that way and the chest stays where he looks.
+    let ang = v > 0.05 ? Math.atan2(g.vl, g.vf) : 0;
+    const side = Math.abs(ang);
+    const go = smooth((v - 0.06) / 0.4);
+    const still = 1 - go;
+    const tgt = _w.fill(0);
+    const backward = smooth((side - 1.75) / 0.45);
+    const across = g.low ? smooth((side - 0.6) / 0.4) * (1 - backward) : smooth((side - 1.0) / 0.35) * (1 - backward) * (1 - smooth((v - 1.5) / 0.6));
+    const ahead = 1 - across - backward;
+    tgt[g.ball ? LI.hset : g.low ? LI.dset : LI.stand] = still;
+    const a = smooth((v - 0.8) / 0.7);
+    const b = smooth((v - 1.65) / 0.5);
+    const c = smooth((v - 2.15) / 0.75);
+    tgt[g.ball ? LI.hwalk : LI.walk] = go * ahead * (1 - a);
+    tgt[LI.jog] = go * ahead * a * (1 - b);
+    tgt[LI.run] = go * ahead * a * b * (1 - c);
+    tgt[LI.sprint] = go * ahead * a * b * c;
+    tgt[LI.back] = go * backward;
+    tgt[g.vl < 0 ? LI.slideN : LI.slideP] = go * across;
+    let sum = 0;
+    const k = ease(11);
+    for (let i = 0; i < w.length; i++) sum += w[i] = w[i]! + (tgt[i]! - w[i]!) * k;
+    // One stride of the mix carries him this far; his feet turn over at the rate that keeps them where they land.
+    let far = 0;
+    let moving = 0;
+    for (let i = 0; i < w.length; i++) {
+      const id = LOOPS[i]!.id;
+      const s = speedOf(id);
+      if (s < 0.2) continue;
+      far += w[i]! * s * lengthOf(id);
+      moving += w[i]!;
+    }
+    if (moving > 0.01) this.phase += g.dt * clamp(v / Math.max(0.35, far / moving), 0, 2.7);
+    const P = this.pose.fill(0);
+    for (let i = 0; i < w.length; i++) {
+      if (w[i]! < 0.004) continue;
+      const l = LOOPS[i]!;
+      const s = speedOf(l.id);
+      add(P, l.id, s < 0.2 ? (l.id === "hset" ? this.ballBeat : g.clock * 0.5 + g.seed) / 1 : this.phase, w[i]! / sum, !!l.flip);
+    }
+    if (backward > 0.5) ang = ang > 0 ? ang - Math.PI : ang + Math.PI;
+    const want = go * clamp(ang, -1.05, 1.05) * (1 - across) * 0.9;
+    this.twist += (want - this.twist) * ease(12);
+    this.lean[0] = this.lean[0]! + (clamp(g.al * 0.028, -0.3, 0.3) - this.lean[0]!) * ease(10);
+    this.lean[1] = this.lean[1]! + (clamp(g.af * 0.02, -0.2, 0.22) - this.lean[1]!) * ease(10);
+
+    const o = this.one;
+    if (o) {
+      o.t += g.dt;
+      const u = o.t / o.T;
+      const kIn = smooth(o.t / o.in);
+      const kOut = o.hold ? 1 : 1 - smooth((o.t - (o.T - o.out)) / o.out);
+      o.k = Math.min(kIn, kOut);
+      if (u >= 1 && !o.hold) this.stop();
+      else {
+        for (let i = 0; i < POSE; i++) P[i] = P[i]! * (1 - o.k);
+        add(P, o.id, o.at >= 0 ? o.at : mix(o.from, o.to, clamp(u, 0, 1)), o.k, o.mirror);
+      }
+    }
+    for (let i = 0; i < NB; i++) {
+      const n = i * 4;
+      const l = Math.hypot(P[n]!, P[n + 1]!, P[n + 2]!, P[n + 3]!) || 1;
+      for (let q = 0; q < 4; q++) P[n + q] = P[n + q]! / l;
+    }
+  }
+  /** Where the ball is in its bounce (0…1), so his arm and it agree. */
+  ballBeat = 0;
+
+  /** Set his bones: the recording, with as much of the wanted pose over it as asked, hands and feet where they belong. */
+  finish(d: Drive, dt: number, snap: boolean, floorY = 0) {
+    const { bones, pose: P, H } = this;
+    const q = (i: number) => bones[i]!.quaternion;
+    const h = NB * 4;
+    for (let i = 0; i < NB; i++) q(i).fromArray(P, i * 4);
+    const hip = bones[0]!.position.set(P[h]!, (this.grounded ? Math.min(P[h + 1]!, 0.562) : P[h + 1]!) + this.lift, P[h + 2]!);
+    const free = 1 - (this.one?.k ?? 0);
+    // Hips turn the way he runs; the trunk turns back.
+    if (Math.abs(this.twist) > 0.01) {
+      const t = this.twist * free;
+      q(0).premultiply(_q.setFromAxisAngle(UP, t));
+      q(BI.spine).premultiply(_q.setFromAxisAngle(UP, -t * 0.42));
+      q(BI.chest).premultiply(_q.setFromAxisAngle(UP, -t * 0.42));
+      _q.setFromAxisAngle(UP, t);
+      hip.applyQuaternion(_q);
+    }
+    if (this.square && this.one) {
+      _a.set(0, 0, 1).applyQuaternion(q(BI.chest)).applyQuaternion(q(BI.spine)).applyQuaternion(q(0));
+      _q.setFromAxisAngle(UP, -Math.atan2(_a.x, _a.z) * this.one.k);
+      q(0).premultiply(_q);
+      hip.applyQuaternion(_q);
+    }
+    // He leans the way he is cutting, from the ground up.
+    if (d.body < 1) {
+      const k = (1 - d.body) * free;
+      _q.setFromAxisAngle(_x.set(0, 0, 1), -this.lean[0]! * k).multiply(_q2.setFromAxisAngle(_x.set(1, 0, 0), this.lean[1]! * k));
+      q(0).premultiply(_q);
+      hip.applyQuaternion(_q);
+    }
+
+    // The wanted pose, as this skeleton would hold it.
+    const go = (i: number, world: THREE.Quaternion, parent: THREE.Quaternion, w: number) => {
+      if (w > 0.001) q(i).slerp(_qb.copy(parent).invert().multiply(world), w);
+    };
+    if (d.body > 0.001) {
+      const w = d.body;
+      hip.lerp(d.at, w);
+      _qa.copy(d.hips).slerp(d.chest, 0.45);
+      go(BI.hips, d.hips, ONE, w);
+      go(BI.spine, _qa, d.hips, w);
+      go(BI.chest, d.chest, _qa, w);
+    }
+    hip.multiplyScalar(H);
+    // Who is where so far (his space).
+    const G = _G;
+    for (let i = 0; i < 5; i++) G[i]!.copy(PARENT[i]! < 0 ? ONE : G[PARENT[i]!]!).multiply(q(i));
+    if (d.look > 0.001) {
+      _qa.copy(G[BI.chest]!).slerp(d.head, 0.45);
+      go(BI.neck, _qa, G[BI.chest]!, d.look);
+      G[BI.neck]!.copy(G[BI.chest]!).multiply(q(BI.neck));
+      go(BI.head, d.head, G[BI.neck]!, d.look);
+    }
+    for (const s of [0, 1] as const) {
+      const a = s ? BI.clavn : BI.clavp;
+      const aw = d.arms[s]!;
+      if (aw > 0.001) {
+        // The whole shoulder comes up with a raised arm.
+        _a.set(0, -1, 0).applyQuaternion(d.arm[s]!).applyQuaternion(_qa.copy(d.chest).invert());
+        const up = clamp((_a.y + 0.25) * 0.42, 0, 0.45);
+        _q2.setFromAxisAngle(_x.set(0, 0, 1), s ? -up : up).multiply(_q.setFromAxisAngle(UP, (s ? 1 : -1) * clamp(_a.z, -0.4, 0.8) * 0.22));
+        q(a).slerp(_q2, aw);
+        G[a]!.copy(G[BI.chest]!).multiply(q(a));
+        // (Measured from his chest as it really is, so an arm the game moves still belongs to a body the recording moves.)
+        _q2.copy(G[BI.chest]!).multiply(_qa.copy(d.chest).invert());
+        const put = (i: number, w: THREE.Quaternion, pa: number) => {
+          _qa.copy(_q2).multiply(w).multiply(STRAIGHT[i]!);
+          q(i).slerp(_qb.copy(G[pa]!).invert().multiply(_qa), aw);
+          G[i]!.copy(G[pa]!).multiply(q(i));
+        };
+        put(a + 1, d.arm[s]!, a);
+        put(a + 2, d.fore[s]!, a + 1);
+        q(a + 3).slerp(ONE, aw);
+        put(a + 4, d.hand[s]!, a + 2);
+      }
+      const l = s ? BI.thighn : BI.thighp;
+      const lw = d.legs;
+      if (lw > 0.001) {
+        const put = (i: number, w: THREE.Quaternion, pa: number) => {
+          _qa.copy(w).multiply(STRAIGHT[i]!);
+          q(i).slerp(_qb.copy(G[pa]!).invert().multiply(_qa), lw);
+          G[i]!.copy(G[pa]!).multiply(q(i));
+        };
+        put(l, d.thigh[s]!, 0);
+        put(l + 1, d.shin[s]!, l);
+        put(l + 2, d.foot[s]!, l + 1);
+        q(l + 3).slerp(ONE, lw);
+      }
+    }
+    this.root.updateMatrixWorld(true);
+
+    // Feet: where one lands it stays until it leaves the ground.
+    const keep = Math.exp(-15 * dt);
+    const planted = d.legs < 0.5;
+    for (const s of [0, 1] as const) {
+      const l = s ? BI.thighn : BI.thighp;
+      const toe = bones[l + 3]!.getWorldPosition(_a);
+      const off = this.off[s]!;
+      const down = planted && P[h + 3 + s]! > 0.5;
+      if (snap) off.set(0, 0, 0);
+      if (down && !snap) {
+        if (!this.held[s]) this.plant[s]!.set(toe.x + off.x, 0, toe.z + off.z);
+        off.set(this.plant[s]!.x - toe.x, 0, this.plant[s]!.z - toe.z);
+        // Too far to hold: he steps.
+        const m = off.length();
+        const most = 0.11 * H;
+        if (m > most) {
+          off.multiplyScalar(most / m);
+          this.plant[s]!.set(toe.x + off.x, 0, toe.z + off.z);
+        }
+      } else off.multiplyScalar(keep);
+      this.held[s] = down && !snap;
+      const an = bones[l + 2]!.getWorldPosition(_t);
+      // Nothing goes through the floor either.
+      const low = Math.min(an.y - 0.036 * H, toe.y - 0.012 * H) - floorY;
+      const up = low < 0 ? -low : 0;
+      if (off.lengthSq() > 1e-6 || up > 0) this.bend(l, _t.copy(an).add(off).setY(an.y + up), true);
+    }
+    // Hands: on what they hold.
+    for (const s of [0, 1] as const) {
+      const k = d.reachK[s]!;
+      if (k < 0.002) continue;
+      const a = s ? BI.armn : BI.armp;
+      const at = bones[a + 3]!.getWorldPosition(_c);
+      this.bend(a, _t.copy(d.reach[s]!).multiplyScalar(H).applyMatrix4(this.root.matrixWorld).lerp(at, 1 - k), false);
+    }
+  }
+
+  /** Bends a leg or arm so its end is at `to` (scene), its knee or elbow staying on the side it is on. */
+  private bend(i: number, to: THREE.Vector3, foot: boolean) {
+    const { bones } = this;
+    const [u, l] = [bones[i]!, bones[i + 1]!];
+    const e = bones[foot ? i + 2 : i + 3]!;
+    u.getWorldPosition(_a);
+    l.getWorldPosition(_b);
+    e.getWorldPosition(_c);
+    e.getWorldQuaternion(_qa);
+    const L1 = _a.distanceTo(_b);
+    const L2 = _b.distanceTo(_c);
+    const D = clamp(_a.distanceTo(to), Math.abs(L1 - L2) * 1.05 + 1e-4, (L1 + L2) * 0.998);
+    // Straighten or fold in the plane the limb is already in.
+    _x.copy(_b).sub(_a).cross(_y.copy(_c).sub(_b));
+    if (_x.lengthSq() < 1e-8) _x.set(1, 0, 0).applyQuaternion(u.getWorldQuaternion(_q));
+    _x.normalize();
+    const cosB = clamp((L1 * L1 + L2 * L2 - D * D) / (2 * L1 * L2), -1, 1);
+    const nowB = Math.acos(clamp(_y.copy(_a).sub(_b).normalize().dot(_e.copy(_c).sub(_b).normalize()), -1, 1));
+    const turn = (o: THREE.Object3D, w: THREE.Quaternion) => {
+      o.parent!.getWorldQuaternion(_q2);
+      o.quaternion.premultiply(_q.copy(_q2).invert().multiply(w).multiply(_q2));
+    };
+    turn(l, _qw.setFromAxisAngle(_x, nowB - Math.acos(cosB)));
+    l.updateWorldMatrix(false, true);
+    e.getWorldPosition(_c);
+    turn(u, _qw.setFromUnitVectors(_y.copy(_c).sub(_a).normalize(), _e.copy(to).sub(_a).normalize()));
+    u.updateWorldMatrix(false, true);
+    if (foot) {
+      // The foot keeps the way it was pointing.
+      l.getWorldQuaternion(_q2);
+      e.quaternion.copy(_q2.invert().multiply(_qa));
+      e.updateWorldMatrix(false, true);
+    }
+  }
+}
+const ONE = new THREE.Quaternion();
+const _G = BONES.map(() => new THREE.Quaternion());
+const _w = new Float32Array(LOOPS.length);
+const _e = new THREE.Vector3();
+const _qw = new THREE.Quaternion();

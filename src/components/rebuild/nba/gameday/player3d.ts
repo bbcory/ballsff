@@ -16,7 +16,9 @@ import { shapeFace } from "@/lib/rebuild/nba/play/face-shape";
 import { dress } from "@/components/career/nba/world/gear3d";
 import { headwear } from "./hair";
 import { lookOf, PLAIN, type Look } from "./looks";
-import { addClip, bodyFile, M, MO_N, realReady, strideOf, type ClipId } from "./mocap";
+import { Athlete, BI, bodyOf, Drive, fromStanding, shaper, toStanding, type Build } from "@/components/rebuild/athlete/athlete";
+import { BONES } from "@/components/rebuild/athlete/athlete-data";
+import { addClip, M, MO_N, realReady, strideOf, type ClipId } from "./mocap";
 
 const TAU = Math.PI * 2;
 const X = (x: number) => x - CT.rimX;
@@ -436,11 +438,12 @@ function paintAtlas(cv: HTMLCanvasElement, team: TeamLook, st: Style, look: Look
       } else c.fill();
       c.stroke();
     };
-    for (const x of [0, w / 2, w]) {
+    if (!real) for (const x of [0, w / 2, w]) {
       c.beginPath();
       c.ellipse(x, h * (real ? 0.17 : 0.2), w * (real ? 0.095 : 0.062), h * (real ? 0.34 : 0.27), 0, 0, TAU);
       cut();
     }
+    if (!real) {
     c.beginPath();
     c.moveTo(w * 0.25 - 50, -4);
     c.quadraticCurveTo(w * 0.25 - 30, h * 0.12, w * 0.25, h * 0.2);
@@ -450,6 +453,7 @@ function paintAtlas(cv: HTMLCanvasElement, team: TeamLook, st: Style, look: Look
     c.beginPath();
     c.ellipse(w * 0.75, 0, 46, h * 0.1, 0, 0, TAU);
     cut();
+    }
     c.restore();
   }
 
@@ -869,120 +873,64 @@ function shotAt(k: number): Float32Array {
   return _sk;
 }
 
-let bodyRaw: { p: Int16Array; uv: Int16Array; t: Uint16Array; n: Int8Array; bi: Uint8Array; bw: Uint8Array; c: Uint8Array; z: Uint8Array } | null = null;
-function bodyData() {
-  if (bodyRaw) return bodyRaw;
-  const BODY = bodyFile()!;
-  const bin = atob(BODY.data);
-  const buf = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-  const v = BODY.v;
-  let o = 0;
-  const cut = (n: number) => buf.slice(o, (o += n));
-  bodyRaw = {
-    p: new Int16Array(cut(v * 6).buffer),
-    uv: new Int16Array(cut(v * 4).buffer),
-    t: new Uint16Array(cut(BODY.t * 6).buffer),
-    n: new Int8Array(cut(v * 3).buffer),
-    bi: cut(v * 4),
-    bw: cut(v * 4),
-    c: cut(v),
-    z: cut(v),
-  };
-  return bodyRaw;
-}
+/** His build as the athlete's joints take it (appearance.ts measures it against the old body). */
+const buildOf = (b: Appearance["build"]): Build => ({ shoulders: b.shoulders, chest: b.chest, waist: b.waist, neck: b.neck, arms: b.arms, legs: b.legs, reach: b.reach });
 
-/** Put the modelled body (skin, head, jersey, shorts) into a player's geometry. Returns each corner's baked shade. */
-/** Move a point of the ordinary body to where this man's build puts it (all in body heights). `w` = how much each part owns it. */
-function shaped(b: Appearance["build"], x: number, y: number, z: number, arm: number, hand: number, leg: number, head: number, out: number[]) {
-  const sd = x < 0 ? -1 : 1;
-  const hip = lerp(1, b.waist, 0.7);
-  const rest = Math.max(0, 1 - arm - hand - leg - head);
-  // Trunk: waist, chest, then out to the shoulders; the neck on top.
-  const k = lerp(b.waist * 0.94, b.chest * 0.985, smooth((y - 0.61) / 0.13));
-  const nk = smooth((y - 0.835) / 0.025) * (1 - smooth((Math.abs(x) - 0.03) / 0.03));
-  const tx = x * lerp(lerp(k, b.shoulders * 0.965, smooth((y - 0.74) / 0.06)), b.neck, nk);
-  const tz = z * lerp(k, b.neck, nk);
-  const am = b.arms * 0.9;
-  const hm = lerp(1, b.arms, 0.35);
-  const ay = 0.808 - (0.808 - y) * b.reach;
-  const ax = sd * 0.133 * b.shoulders * 0.965;
-  const dx = x - sd * 0.133;
-  const lx = sd * 0.05 * hip + (x - sd * 0.05) * b.legs;
-  out[0] = tx * rest + (ax + dx * am) * arm + (ax + dx * hm) * hand + lx * leg + x * head;
-  out[1] = y * (rest + leg + head) + ay * (arm + hand);
-  out[2] = tz * rest + z * am * arm + z * hm * hand + z * b.legs * leg + z * head;
-}
-
-function addBody(g: Geo, u: number, ap: Appearance): number[] {
-  const d = bodyData();
-  const BODY = bodyFile()!;
+/**
+ * Puts the modelled athlete (skin, head, clothes, shoes) into a player's geometry, standing with his arms down, which is
+ * the pose faces, tattoos and gear were made for. `settle` takes the finished geometry back to the mesh's own pose, in
+ * his build. Returns each corner's baked shade.
+ */
+function addBody(g: Geo, u: number, ap: Appearance, kneeSide: number): number[] {
+  const d = bodyOf("nba");
+  const BODY = d;
   const skin = uvIn(swRect(SW.skin), 0.5, 0.5);
   const tights = uvIn(swRect(SW.tights), 0.5, 0.5);
   const sleeve = uvIn(swRect(SW.sleeve), 0.5, 0.5);
   const palm = uvIn(swRect(SW.palm), 0.5, 0.5);
+  const sock = uvIn(swRect(SW.sock), 0.5, 0.5);
   const tint: number[] = [];
   const at = [0, 0, 0];
+  const nm = [0, 0, 0];
   for (let i = 0; i < BODY.v; i++) {
     const zone = d.z[i]!;
-    let x = d.p[i * 3]! / 30000;
-    let y = d.p[i * 3 + 1]! / 30000;
-    let z = d.p[i * 3 + 2]! / 30000;
-    if (zone === 1 && ap.features) {
-      shapeFace(ap.features, x, y, z, at);
-      [x, y, z] = at as [number, number, number];
-    }
-    let head = 0;
-    let arm = 0;
-    let hand = 0;
-    let leg = 0;
+    toStanding(d.p[i * 3]! / 30000, d.p[i * 3 + 1]! / 30000, d.p[i * 3 + 2]! / 30000, d.bi, d.bw, i * 4, at);
+    toStanding(d.n[i * 3]! / 127, d.n[i * 3 + 1]! / 127, d.n[i * 3 + 2]! / 127, d.bi, d.bw, i * 4, nm, true);
+    if (zone === 1 && ap.features) shapeFace(ap.features, at[0]!, at[1]!, at[2]!, at);
+    const [x, y, z] = at as [number, number, number];
     let bone = 0;
     let top = -1;
     for (let k = 0; k < 4; k++) {
       const w = d.bw[i * 4 + k]!;
-      const q = d.bi[i * 4 + k]!;
-      if (q === B.head) head += w / 255;
-      else if (q === B.handL || q === B.handR) hand += w / 255;
-      else if (q === B.armL || q === B.armR || q === B.foreL || q === B.foreR) arm += w / 255;
-      else if (q >= B.legL) leg += w / 255;
       if (w > top) [top, bone] = [w, d.bi[i * 4 + k]!];
       g.bi.push(d.bi[i * 4 + k]!);
       g.bw.push(w / 255);
     }
-    shaped(ap.build, x, y, z, arm, hand, leg, head, at);
-    g.p.push(at[0]! * u, at[1]! * u, at[2]! * u);
-    let nx = d.n[i * 3]! / 127;
-    let ny = d.n[i * 3 + 1]! / 127;
-    let nz = d.n[i * 3 + 2]! / 127;
-    if (zone === 1) {
-      // The face is small and coarse: light it half as the round thing it is, or every fold turns into a bruise.
-      const r = Math.hypot(x, (y - 0.93) * 0.8, z - 0.02) || 1;
-      nx = lerp(nx, x / r, 0.55);
-      ny = lerp(ny, ((y - 0.93) * 0.8) / r, 0.55);
-      nz = lerp(nz, (z - 0.02) / r, 0.55);
-      const l = Math.hypot(nx, ny, nz) || 1;
-      [nx, ny, nz] = [nx / l, ny / l, nz / l];
-    }
-    g.n.push(nx, ny, nz);
+    g.p.push(x * u, y * u, z * u);
+    g.n.push(nm[0]!, nm[1]!, nm[2]!);
     const s = d.uv[i * 2]! / 20000;
     const t = d.uv[i * 2 + 1]! / 20000;
     let uv: [number, number] = skin;
     if (zone === 1) uv = uvIn(R_HEAD, s, 1 - t, 5);
     else if (zone === 2) uv = uvIn(R_JERSEY, s, t);
     else if (zone === 3) uv = uvIn(R_SHORTS, s, t);
+    else if (zone === 4) uv = sock;
+    else if (zone === 5) uv = uvIn(R_SHOE, clamp(s, 0.05, 0.95), 0.3 + 0.62 * Math.sin(Math.PI * clamp(t, 0, 1)));
+    else if (zone === 6) uv = uvIn(R_SHOE, 0.5, 0.1);
     else {
       const sd = x < 0 ? -1 : 1;
-      const low = bone === B.legL || bone === B.legR || bone === B.shinL || bone === B.shinR;
-      const up = bone === B.armL || bone === B.armR;
-      const fore = bone === B.foreL || bone === B.foreR;
-      if (low && y < 0.45 && onSide(ap.legSleeve, sd)) uv = tights;
+      const b = BONES[bone]!.slice(0, -1);
+      const low = b === "thigh" || b === "shin";
+      const up = b === "arm";
+      const fore = b === "fore" || b === "twist";
+      if (low && y > 0.24 && y < 0.335 && kneeSide && (kneeSide === 2 || kneeSide === sd)) uv = sleeve;
+      else if (low && y < 0.45 && onSide(ap.legSleeve, sd)) uv = tights;
       else if ((fore || (up && y < 0.735)) && onSide(ap.sleeve, sd)) uv = sleeve;
       else if ((fore || up) && onSide(ap.tattoos, sd)) uv = uvIn(R_INK, Math.abs(Math.atan2(x - sd * 0.133, z)) / Math.PI, clamp((y - 0.488) / 0.33, 0, 1), 4);
-      else if ((bone === B.handL || bone === B.handR) && d.n[i * 3]! * Math.sign(x) < -40) uv = palm;
+      else if ((b === "hand" || b === "fing") && nm[0]! * Math.sign(x) < -0.32) uv = palm;
     }
     g.uv.push(uv[0], uv[1]);
-    // (The bake is harsh in the corners of the eyes.)
-    tint.push(zone === 1 ? Math.max(0.9, d.c[i]! / 200) : d.c[i]! / 200);
+    tint.push(d.c[i]! / 200);
   }
   const inInk = (i: number) => g.uv[i * 2]! > 896 / AW && g.uv[i * 2 + 1]! < 1 - 128 / AH && g.uv[i * 2 + 1]! > 1 - 384 / AH;
   // Skin, palm, sleeve and tights are flat swatches side by side in the atlas: a triangle between two of them would
@@ -990,7 +938,7 @@ function addBody(g: Geo, u: number, ap: Appearance): number[] {
   const same = (a: number, b: number) => g.uv[a * 2] === g.uv[b * 2] && g.uv[a * 2 + 1] === g.uv[b * 2 + 1];
   const own = new Map<string, number>();
   for (let t = 0; t < BODY.t; t++) {
-    const k = [d.t[t * 3]!, d.t[t * 3 + 1]!, d.t[t * 3 + 2]!];
+    const k = [d.ix[t * 3]!, d.ix[t * 3 + 1]!, d.ix[t * 3 + 2]!];
     if (d.z[k[0]!] === 0 && !(inInk(k[0]!) && inInk(k[1]!) && inInk(k[2]!)) && !(same(k[0]!, k[1]!) && same(k[1]!, k[2]!))) {
       // (Ink meeting plain skin: the inked corners win nothing, they go plain.)
       const plain = k.find((i) => !inInk(i));
@@ -1014,6 +962,23 @@ function addBody(g: Geo, u: number, ap: Appearance): number[] {
     g.ix.push(k[0]!, k[1]!, k[2]!);
   }
   return tint;
+}
+
+/** The finished figure, from standing with his arms down to the mesh's own pose, in his build. */
+function settle(geo: THREE.BufferGeometry, u: number, build: Build) {
+  const p = geo.getAttribute("position");
+  const n = geo.getAttribute("normal");
+  const bi = geo.getAttribute("skinIndex").array;
+  const bw = geo.getAttribute("skinWeight").array;
+  const put = shaper(build);
+  const at = [0, 0, 0];
+  for (let i = 0; i < p.count; i++) {
+    fromStanding(p.getX(i) / u, p.getY(i) / u, p.getZ(i) / u, bi, bw, i * 4, at);
+    put(at[0]!, at[1]!, at[2]!, bi, bw, i * 4, at);
+    p.setXYZ(i, at[0]! * u, at[1]! * u, at[2]! * u);
+    fromStanding(n.getX(i), n.getY(i), n.getZ(i), bi, bw, i * 4, at, true);
+    n.setXYZ(i, at[0]!, at[1]!, at[2]!);
+  }
 }
 
 /** The recorded loops a player's feet can be in, mixed by how fast and which way he is going. */
@@ -1048,6 +1013,10 @@ export class Rig {
   private over: { id: ClipId; t: number; T: number; mirror: boolean } | null = null;
   private wasMv = 0;
   private mesh: THREE.SkinnedMesh;
+  /** The body he is really drawn with; the small skeleton in here only says what he should be doing. */
+  private ath: Athlete | null = null;
+  private drive = new Drive();
+  private fit: Build | null = null;
   private own: { dispose(): void }[] = [];
   private gone = false;
   private L: { thigh: number; shin: number; upper: number; fore: number; hipY: number; hipX: number; shX: number; shY: number; chestY: number; ankle: number };
@@ -1091,7 +1060,7 @@ export class Rig {
   private cos = 1;
   private sin = 0;
 
-  constructor(e: Ent, team: TeamLook, shadowMat: THREE.Material, blobGeo: THREE.BufferGeometry, maxAniso: number) {
+  constructor(e: Ent, team: TeamLook, shadowMat: THREE.Material, blobGeo: THREE.BufferGeometry, maxAniso: number, standing = false) {
     const H = (this.H = e.pl.ht / 12);
     const h = (this.hsh = hash(e.pl.id));
     const ap = (this.ap = this.real ? appearanceOf(e.pl) : null);
@@ -1163,24 +1132,12 @@ export class Rig {
       );
     };
     if (ap) {
-      const col = addBody(g, u, ap);
-      const lg = ap.build.legs;
-      this.tint = col;
+      const [kl, kr] = [onSide(ap.kneePad, 1), onSide(ap.kneePad, -1)];
+      this.tint = addBody(g, u, ap, kl && kr ? 2 : kl ? 1 : kr ? -1 : 0);
       for (const sd of [-1, 1]) {
-        shoeFor(sd);
-        const shinB = sd < 0 ? B.shinL : B.shinR;
-        const legB = sd < 0 ? B.legL : B.legR;
-        const tube = (rows: [number, number, number, number, number][], uv: (f: number) => [number, number], bones: [number, number], x: number) =>
-          g.tube(rows.map(([y, rx, rz, z, t]): Ring => ({ c: [sd * u * (0.05 * hip + (x - 0.05) * lg), y * u, z * u * lg], rx: rx * u * lg, rz: rz * u * lg, w: [bones[0], bones[1], t], uv })), 14);
-        const tall = (h >>> 3) % 3 === 0;
-        // Socks, and a knee pad or a wristband for the ones who wear them, each a hair wider than he is.
-        tube(tall ? [[0.215, 0.0365, 0.0435, -0.012, 1], [0.17, 0.037, 0.0445, -0.013, 1], [0.12, 0.0295, 0.034, -0.008, 1], [0.08, 0.024, 0.027, -0.004, 1], [0.05, 0.026, 0.03, 0, 1]] : [[0.13, 0.0295, 0.0345, -0.009, 1], [0.1, 0.026, 0.0295, -0.006, 1], [0.075, 0.024, 0.027, -0.003, 1], [0.05, 0.026, 0.03, 0, 1]], flat(SW.sock), [legB, shinB], 0.054);
-        if (onSide(ap.kneePad, sd)) tube([[0.325, 0.038, 0.042, 0.006, 0.1], [0.3, 0.0375, 0.041, 0.005, 0.3], [0.275, 0.036, 0.039, 0.002, 0.7], [0.245, 0.0345, 0.038, -0.007, 1]], flat(SW.sleeve), [legB, shinB], 0.05);
-        if (onSide(ap.wristband, sd)) {
-          const am = ap.build.arms * 0.94;
-          const [foreB, handB] = sd < 0 ? [B.foreL, B.handL] : [B.foreR, B.handR];
-          g.tube(([0.29, 0.285, 0.268, 0.262] as const).map((dy, i): Ring => ({ c: [sd * 0.133 * 0.965 * ap.build.shoulders * u, (0.808 - dy * ap.build.reach) * u, 0.002 * u], rx: (i % 3 ? 0.0235 : 0.02) * u * am, rz: (i % 3 ? 0.027 : 0.022) * u * am, w: [foreB, handB, 0], uv: flat(SW.band) })), 12);
-        }
+        if (!onSide(ap.wristband, sd)) continue;
+        const [foreB, handB] = sd < 0 ? [BI.twistn, BI.handn] : [BI.twistp, BI.handp];
+        g.tube(([0.29, 0.285, 0.268, 0.262] as const).map((dy, i): Ring => ({ c: [sd * 0.133 * u, (0.808 - dy) * u, 0.002 * u], rx: (i % 3 ? 0.0235 : 0.02) * u, rz: (i % 3 ? 0.027 : 0.022) * u, w: [foreB, handB, 0], uv: flat(SW.band) })), 12);
       }
     } else {
     // Torso, waist to the base of the neck.
@@ -1320,7 +1277,10 @@ export class Rig {
       geo.setAttribute("color", new THREE.BufferAttribute(c, 3));
     }
     // Career only: what he wears, cut into the same geometry (no extra draw).
-    if (e.pl.cx?.gear) dress(geo, e.pl.cx.gear, { H, reach: ap?.build.reach ?? 1, righty: this.righty });
+    if (ap && e.pl.cx?.gear) dress(geo, e.pl.cx.gear, { H, reach: 1, righty: this.righty });
+    // (The menus dress him themselves, still standing: see `stand`.)
+    this.fit = ap ? buildOf(ap.build) : null;
+    if (this.fit && !standing) settle(geo, H, this.fit);
     const cv = document.createElement("canvas");
     cv.width = AW;
     cv.height = AH;
@@ -1330,20 +1290,24 @@ export class Rig {
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = Math.min(4, maxAniso);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0, envMapIntensity: 0.9, vertexColors: this.real, alphaTest: this.real ? 0.5 : 0 });
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0, envMapIntensity: 0.9, vertexColors: this.real, side: this.real ? THREE.DoubleSide : THREE.FrontSide });
     rimLit(mat);
     const mesh = (this.mesh = new THREE.SkinnedMesh(geo, mat));
     mesh.castShadow = true;
     mesh.frustumCulled = false;
     mesh.layers.enable(1);
-    this.root.add(mesh);
-    this.root.updateMatrixWorld(true);
-    mesh.bind(new THREE.Skeleton(this.bones));
+    if (this.fit) {
+      this.ath = new Athlete(H, this.fit);
+      this.root.add(this.ath.root);
+      if (!standing) this.ath.bind(mesh);
+    } else {
+      this.root.add(mesh);
+      this.root.updateMatrixWorld(true);
+      mesh.bind(new THREE.Skeleton(this.bones));
+    }
     this.own.push(geo, tex, mat);
 
     if (ap) {
-      // A heavier man has a wider face.
-      this.bones[B.head]!.scale.set(1.07 * clamp(1 + (ap.build.chest - 1) * 0.3, 0.95, 1.07), 1.07, 1.07);
       this.wear(ap, h, H);
       // Somebody nobody has looked at yet (a rookie): his photo corrects the made-up look.
       if (!knownLook(e.pl.id) && !e.pl.look)
@@ -1406,7 +1370,23 @@ export class Rig {
     rimLit(mat);
     this.hair = new THREE.Mesh(geo, mat);
     this.hair.castShadow = true;
-    this.bones[B.head]!.add(this.hair);
+    (this.ath?.headAnchor ?? this.bones[B.head]!).add(this.hair);
+  }
+
+  /** For the menus: a man made `standing` has been dressed, now put him on his skeleton. */
+  finishStanding() {
+    if (!this.fit || !this.ath) return;
+    settle(this.mesh.geometry, this.H, this.fit);
+    this.ath.bind(this.mesh);
+  }
+  get body() {
+    return this.ath;
+  }
+  get build() {
+    return this.fit;
+  }
+  get skin() {
+    return this.mesh;
   }
 
   /** A point in the scene, in player space. */
@@ -2517,6 +2497,7 @@ export class Rig {
       foot.quaternion.copy(_q).multiply(_q2).multiply(_qp.setFromAxisAngle(XA, pitch)).multiply(_qp.setFromAxisAngle(UP, toe));
     }
     this.root.updateMatrixWorld(true);
+    if (this.ath) this.embody(this.ath, e, dt, snap, vf, vr, guard && !has && !s, has && dribbling, s && s.rel < 0 ? s.t / s.ideal : s ? s.t / s.ideal : -1, clock);
 
     // A soft dark patch under him (the real shadow comes from the light).
     this.blob.position.set(wx, 0.025, wz);
@@ -2524,8 +2505,53 @@ export class Rig {
     this.blob.scale.set(H * 0.2 * k, H * 0.15 * k, 1);
   }
 
+  /** Puts the real body in the pose worked out above: recorded movement wherever the game doesn't need its own. */
+  private embody(ath: Athlete, e: Ent, dt: number, snap: boolean, vf: number, vl: number, low: boolean, ball: boolean, shot: number, clock: number) {
+    const { bones: b, drive: d, H } = this;
+    const q = (i: number) => b[i]!.quaternion;
+    d.hips.copy(q(B.hips));
+    d.chest.copy(d.hips).multiply(q(B.chest));
+    d.head.copy(d.chest).multiply(q(B.head));
+    ([[B.armR, B.legR], [B.armL, B.legL]] as const).forEach(([a, l], i) => {
+      d.arm[i]!.copy(d.chest).multiply(q(a));
+      d.fore[i]!.copy(d.arm[i]!).multiply(q(a + 1));
+      d.hand[i]!.copy(d.fore[i]!).multiply(q(a + 2));
+      d.thigh[i]!.copy(d.hips).multiply(q(l));
+      d.shin[i]!.copy(d.thigh[i]!).multiply(q(l + 1));
+      d.foot[i]!.copy(d.shin[i]!).multiply(q(l + 2));
+    });
+    d.at.copy(b[B.hips]!.position).divideScalar(H);
+    d.at.y -= 0.004;
+    const own = 1 - this.mw;
+    const s = e.shot;
+    // A jump shot or a free throw is the recorded one from the chest down; the hands stay on the ball.
+    const rec = !!s && (s.kind === "jumper" || s.kind === "ft") && shot >= 0 && s.st !== "hook";
+    if (rec) {
+      const id = s.kind === "ft" ? "ft" : "jumper";
+      if (ath.playing !== id) ath.play(id, 1, { hold: true, in: 0.09, mirror: !this.righty });
+      const up = s.lift / s.ideal;
+      ath.seek(shot < up ? lerp(0.06, 0.25, shot / up) : shot < 1 ? lerp(0.25, 0.41, (shot - up) / (1 - up)) : lerp(0.41, 0.6, clamp(shot - 1, 0, 1)));
+      ath.grounded = ath.square = true;
+    } else if (ath.playing === "jumper" || ath.playing === "ft") {
+      ath.release(0.22);
+    }
+    d.body = rec ? own * 0.25 : own;
+    d.legs = rec ? 0 : own;
+    d.look = 0.9;
+    d.arms[0] = 1 - this.armR * this.mw;
+    d.arms[1] = 1 - this.armL * this.mw;
+    d.reach[0]!.copy(_mR).divideScalar(H);
+    d.reach[1]!.copy(_mL).divideScalar(H);
+    d.reachK[0] = d.arms[0]!;
+    d.reachK[1] = d.arms[1]!;
+    ath.ballBeat = this.drib;
+    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low, ball, snap, clock, seed: (this.hsh % 97) / 97 });
+    ath.finish(d, dt, snap);
+  }
+
   /** Where one of his hands is right now (scene coordinates). */
   handAt(out: THREE.Vector3, right = true) {
+    if (this.ath) return this.ath.bones[right ? BI.handp : BI.handn]!.getWorldPosition(out);
     return this.bones[right ? B.handR : B.handL]!.getWorldPosition(out);
   }
 

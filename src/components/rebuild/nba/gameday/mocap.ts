@@ -4,6 +4,7 @@
  * file only looks them up and mixes them. Everything is in the rig's own player space, in heights, so the same
  * numbers fit a 6'0" guard and a 7'2" center.
  */
+import { athletesReady, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { MO_CLIPS, MO_LAYOUT } from "./mocap-data";
 
 export type ClipId = keyof typeof MO_CLIPS;
@@ -52,62 +53,13 @@ export function addClip(out: Float32Array, id: ClipId, u: number, w: number, mir
   }
 }
 
-type Body = (typeof import("./body-data"))["BODY"];
-let body: Body | null = null;
 let asked = false;
-export const bodyFile = () => body;
-/** The new players are wanted and their bodies have arrived (they are only downloaded by phones that ask for them). */
+/** The players' bodies and moves have arrived (athlete/). Until then, and with no signal, the plain ones play. */
 export function realReady(): boolean {
-  if (!newPlayers()) return false;
-  if (body) return true;
+  if (athletesReady("nba")) return true;
   if (!asked) {
     asked = true;
-    import("./body-data").then(
-      (m) => void (body = m.BODY),
-      // No signal: he plays with the classic ones, and it asks again shortly.
-      () => void setTimeout(() => (asked = false), 4000),
-    );
+    loadAthletes("nba").catch(() => void setTimeout(() => (asked = false), 4000));
   }
   return false;
-}
-
-const KEY = "bb-hoop-players";
-/** A career game always uses the new players (his look and gear only show on them). On while its screen is up. */
-let forced = false;
-export function forceNewPlayers(on: boolean) {
-  forced = on;
-}
-/** The new players (recorded movement and the new bodies) are a choice on this phone until they are signed off. */
-let picked: boolean | null = null;
-export function newPlayers(): boolean {
-  if (forced) return true;
-  if (picked !== null) return picked;
-  try {
-    return (picked = localStorage.getItem(KEY) === "new");
-  } catch {
-    return (picked = false);
-  }
-}
-export function setNewPlayers(on: boolean) {
-  picked = on;
-  try {
-    localStorage.setItem(KEY, on ? "new" : "classic");
-  } catch {
-    /* private mode */
-  }
-}
-
-/** The new bodies, downloaded (for a screen that shows one player, whatever the games are set to). */
-export async function loadBodies(): Promise<void> {
-  body ??= (await import("./body-data")).BODY;
-}
-/** Makes something as one of the new players without touching what this phone's games are set to. Call loadBodies first. */
-export function asNewPlayer<T>(make: () => T): T {
-  const was = picked;
-  picked = true;
-  try {
-    return make();
-  } finally {
-    picked = was;
-  }
 }

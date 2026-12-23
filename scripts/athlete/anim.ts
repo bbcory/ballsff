@@ -1,0 +1,25 @@
+import * as THREE from "three";
+const q = new URLSearchParams(location.search); const names = (q.get("c") ?? "run").split(","); const cols = Number(q.get("n") ?? 8); const a0 = Number(q.get("a") ?? 1.57); const sport = q.get("s") ?? "nba";
+const j = async (u: string) => (await fetch(`/@fs/tmp/ath/w/${u}`)).json();
+const [b, rig, cl] = [await j(`body_${sport}.json`), await j("rig.json"), await j(q.get("pick") ? "pclips.json" : "clips.json")]; const A = new Int16Array(await (await fetch(q.get("pick") ? "/@fs/tmp/ath/w/pclips.bin" : "/@fs/tmp/ath/w/clips.bin")).arrayBuffer());
+const bin = Uint8Array.from(atob(b.data), (c) => c.charCodeAt(0)); let o = 0; const cut = (n: number) => bin.slice(o, (o += n));
+const p = new Int16Array(cut(b.v * 6).buffer); cut(b.v * 4); const t = new Uint16Array(cut(b.t * 6).buffer); const n = new Int8Array(cut(b.v * 3).buffer); const bi = cut(b.v * 4), bw = cut(b.v * 4), c = cut(b.v), z = cut(b.v);
+const COL = ["#8d5a3c", "#8d5a3c", "#b01c48", "#7a1230", "#f2f2f0", "#d9dbe0", "#ffffff", "#222222", "#dddddd", "#111111"].map((x) => new THREE.Color(x));
+const g = new THREE.BufferGeometry(); const P = new Float32Array(b.v * 3), N = new Float32Array(b.v * 3), C = new Float32Array(b.v * 3);
+for (let i = 0; i < b.v; i++) for (let k = 0; k < 3; k++) { P[i * 3 + k] = p[i * 3 + k] / 30000; N[i * 3 + k] = n[i * 3 + k] / 127; C[i * 3 + k] = [COL[z[i]].r, COL[z[i]].g, COL[z[i]].b][k] * (c[i] / 200); }
+g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.BufferAttribute(N, 3)); g.setAttribute("color", new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(t, 1));
+g.setAttribute("skinIndex", new THREE.BufferAttribute(bi, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(bw, 4, true));
+const root = new THREE.Group(); const bones: THREE.Bone[] = [];
+rig.joints.forEach((J: number[], i: number) => { const B = new THREE.Bone(); const pa = rig.par[i]; const Q = pa < 0 ? [0, 0, 0] : rig.joints[pa]; B.position.set(J[0] - Q[0], J[1] - Q[1], J[2] - Q[2]); (pa < 0 ? root : bones[pa]).add(B); bones.push(B); });
+const mesh = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65 })); mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; root.add(mesh); root.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones));
+const W = Number(q.get("w") ?? 195), H = Number(q.get("h") ?? 330); const cv = document.getElementById("c") as HTMLCanvasElement; const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); r.setSize(W * cols, H * names.length); r.setScissorTest(true); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
+const s = new THREE.Scene(); s.background = new THREE.Color("#8b8f96"); s.add(new THREE.HemisphereLight(0xffffff, 0x445, 1.2)); const k = new THREE.DirectionalLight(0xffffff, 2.6); k.castShadow = true; k.position.set(1.5, 3, 2); k.shadow.camera.left = k.shadow.camera.bottom = -1.5; k.shadow.camera.right = k.shadow.camera.top = 1.5; s.add(k, root);
+const fl = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshStandardMaterial({ color: "#a98b62" })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; s.add(fl);
+const cam = new THREE.PerspectiveCamera(24, W / H, 0.01, 20); const S = rig.names.length * 4 + 4;
+names.forEach((nm, row) => { const [id, ang] = nm.split("@"); const m = cl.meta[id]; const a = ang ? Number(ang) : a0;
+  for (let i = 0; i < cols; i++) { const f = Math.floor((i / (m.loop ? cols : cols - 1)) * (m.loop ? m.n : m.n - 1)); const at = m.o + f * S;
+    bones.forEach((B, x) => B.quaternion.set(A[at + x * 4] / 32767, A[at + x * 4 + 1] / 32767, A[at + x * 4 + 2] / 32767, A[at + x * 4 + 3] / 32767).normalize());
+    bones[0].position.set(A[at + S - 4] / 10000, A[at + S - 3] / 10000, A[at + S - 2] / 10000);
+    const [hx, hz] = [bones[0].position.x, bones[0].position.z]; const D = Number(q.get("d") ?? 3.0);
+    cam.position.set(hx + Math.sin(a) * D, 0.75, hz + Math.cos(a) * D); cam.lookAt(hx, 0.5, hz); const y = (names.length - 1 - row) * H; r.setViewport(i * W, y, W, H); r.setScissor(i * W, y, W, H); r.render(s, cam); } });
+document.title = "done";
