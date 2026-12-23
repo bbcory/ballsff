@@ -13,12 +13,12 @@ type Preview = NonNullable<Lore["goatPreview"]>;
 const WHATS_NEW: [string, string][] = [
   ["The season in progress doesn't count yet", "No Sacko, playoff trip or season played until its title game is in."],
   ["Champions found through the bracket", "A 3rd-place or toilet-bowl game can't hide the champion or count as a playoff win."],
-  ["Tougher titles are worth more", "A ring in a big league with few playoff spots counts more than one where most teams get in."],
+  ["Every title counts in full", "A ring is always 15 and a finals loss 6. Only playoff trips count less when most of the league gets in."],
   ["Scoring vs that season", "Points are compared to each season's own average, so a rule change can't inflate one era."],
   ["Schedule luck taken out (half)", "Each team's record vs the whole league every week shows who got lucky."],
-  ["No made-up grades", "Drafting, lineups and trades only count where there's real data."],
+  ["Missing grades are average", "No trades, drafts or box scores to grade? You get this league's average, so it can't hurt or help you."],
   ["Longevity rewards good seasons", "1 point per finished season, +1.5 for each winning or playoff season."],
-  ["Tiers by place in this league", "Top 10% is Pantheon, so a young league isn't all Cellar Dwellers."],
+  ["Tiers by place in this league", "Top 10% is Pantheon. Pantheon, Immortal and Dynasty also need a title."],
 ];
 
 export function GoatPreview({ preview, name, oldNote }: { preview: Preview; name: (id: string) => string; oldNote?: string }) {

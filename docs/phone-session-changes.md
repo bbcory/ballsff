@@ -3262,3 +3262,11 @@ Full log: docs/speed-pass-log.md. Plan for a later move off Median: docs/capacit
 - Lineup save: re-sends by itself if the signal dropped; the server finishes it in fewer steps.
 - Waivers, Dynasty HQ, Cards, Games and My Day start loading on touch. Watchlist star flips at once.
 - Images load as they come into view.
+
+## GOAT Ladder new formula: three fixes, still a site-admin preview (Dec 22, 2026)
+Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladder-v2.ts` only, the live ladder is untouched:
+- Manager IQ: a missing draft / lineup / trade grade earns this league's average for that part (half credit when nobody has one), with the fixed 10 / 8 / 7 split. Before, no data = 0 of 25 and a single trade was scaled up to all 25.
+- Rings (15) and finals losses (6) are flat; only playoff trips scale with how many teams make it.
+- Pantheon, Immortal and Dynasty need a title; without one the ceiling is Playoff Threat.
+- Lore cache key not bumped (same shape, and the old copy keeps History opening at once): a saved copy shows the old preview once, then rebuilds behind it.
+- Plan: switch the league over after this season's title games.
