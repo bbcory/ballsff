@@ -82,7 +82,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const settle = (out: Out) => {
     set(out.save);
     setTodo(null);
-    if (out.notes.length) setNotes(out.notes);
+    // One short line goes by on its own. Anything longer waits to be read.
+    if (out.notes.length === 1 && out.notes[0]!.length < 90) toast(out.notes[0]);
+    else if (out.notes.length) setNotes(out.notes);
   };
   /** Some steps play out a whole league's week or summer. The waiting sign gets on screen before the work starts; it only fades in if the work is slow. */
   const work = (f: () => void) => {

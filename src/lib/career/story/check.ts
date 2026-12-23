@@ -6,6 +6,9 @@ const LAST_ONLY = /\{(opp|score|s:[a-z]+)\}/;
 const BANNED = /\b(bet on|betting|casino|gambl\w*|jackpot|parlay|odds|wager\w*|ESPN|Nike|Adidas|Jordan Brand|Under Armour|Gatorade|Instagram|Twitter|TikTok)\b/i;
 const STOCK = /\b(the grind|hard work pays off|believe in yourself|trust the process|leave it all on the (field|floor|court)|110 percent|next level|sky'?s the limit|dream come true|prove (them|everyone|the doubters) wrong|haters|built different|a testament to|not just .{1,40}, but)\b/i;
 
+/** Lines that are meant to come back, said by someone else years later. */
+const CALLBACK = /^(Leave him on read|Say nothing|Sit there till March\.)$/;
+
 const usesLast = (c: Cond): boolean => ("any" in c ? c.any.every(usesLast) : "last" in c);
 
 export function checkScenes(scenes: Scene[]): string[] {
@@ -36,7 +39,7 @@ export function checkScenes(scenes: Scene[]): string[] {
       if (STOCK.test(t)) say(`"${STOCK.exec(t)![0]}" is a stock line`);
       if (t.includes("—")) say("no long dashes in dialogue");
       if (t.length > 330) say(`a beat of ${t.length} characters won't fit a phone (330 at most)`);
-      if (t.length > 14 && t !== s.title && !/^(Leave him on read|Say nothing)$/.test(t)) {
+      if (t.length > 14 && t !== s.title && !CALLBACK.test(t)) {
         const had = lines.get(t);
         if (had && had !== s.id) say(`repeats a line from ${had}: "${t.slice(0, 50)}"`);
         lines.set(t, s.id);

@@ -91,6 +91,7 @@ export interface Scene {
   /** A headline's headline, a show's topic, a call's caller line. */
   title?: string;
   if: Cond[];
+  /** A feed with more than four posts is a pool: three come up each time it plays. */
   beats: Beat[];
   choices?: Choice[];
   /** Happens when it plays, whatever he picks. */
