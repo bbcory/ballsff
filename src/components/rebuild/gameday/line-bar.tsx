@@ -14,6 +14,8 @@ import { LOOK_NOTE, LOOK_SHORT } from "./call-sheet";
 import { defJob, lastOf } from "./calls";
 import { LookArt, PlayArt, RouteGlyph } from "./play-art";
 
+/** What can be changed at the line. */
+export type LineTool = "audible" | "flip" | "motion" | "hot" | "protect";
 export type Tray = "audible" | "hot" | "motion" | "protect" | null;
 
 function BarButton({ icon, label, on, disabled, dot, onClick }: { icon: ReactNode; label: string; on?: boolean; disabled?: boolean | undefined; dot?: boolean; onClick: () => void }) {
@@ -38,6 +40,7 @@ export function LineBar({
   onBook,
   onSnap,
   clock,
+  tools,
 }: {
   sim: PlaySim;
   /** Four plays to check to, for the look in front of you. */
@@ -50,12 +53,15 @@ export function LineBar({
   setPicked: (s: Slot | null) => void;
   /** Something changed at the line: draw it. */
   onChange: () => void;
-  /** Open the whole playbook. */
-  onBook: () => void;
+  /** Open the whole playbook. Left out (career), there is no book to open. */
+  onBook?: (() => void) | undefined;
   onSnap: () => void;
   /** Seconds left to snap it (online). */
   clock?: number | undefined;
+  /** Career: only these buttons are his to use (a coach's trust opens them). Left out, all of them. */
+  tools?: readonly LineTool[] | undefined;
 }) {
+  const can = (t: LineTool) => !tools || tools.includes(t);
   const call = sim.call;
   const { play } = call;
   const run = play.kind === "run";
@@ -94,10 +100,12 @@ export function LineBar({
                 <span className="jp-card-why">{c.why}</span>
               </button>
             ))}
-            <button type="button" className="jp-book" onClick={onBook}>
-              <BookOpen className="h-5 w-5" />
-              Whole playbook
-            </button>
+            {onBook && (
+              <button type="button" className="jp-book" onClick={onBook}>
+                <BookOpen className="h-5 w-5" />
+                Whole playbook
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -168,17 +176,17 @@ export function LineBar({
         </div>
       )}
       <div className="jp-bar">
-        <button type="button" className="jp-now" onClick={onBook} aria-label={`${play.name}. Change the play`}>
+        <button type="button" className="jp-now" onClick={onBook ?? (() => can("audible") && toggle("audible"))} aria-label={`${play.name}. Change the play`}>
           <span className="jp-now-name">{play.name}</span>
           <span className="jp-now-sub" data-k={key || undefined}>
             {key ? KEY_TEXT[key] : `${formOf(play).name}${play.flip ? ", flipped" : ""}`}
           </span>
         </button>
-        <BarButton icon={<Shuffle className="h-5 w-5" />} label="Audible" on={tray === "audible"} onClick={() => toggle("audible")} />
-        <BarButton icon={<RouteIcon className="h-5 w-5" />} label="Hot route" on={tray === "hot"} dot={hotOn} disabled={run} onClick={() => toggle("hot")} />
-        <BarButton icon={<ArrowRightLeft className="h-5 w-5" />} label="Motion" on={tray === "motion" || moving} dot={!!sim.tell} disabled={!motions.length} onClick={() => toggle("motion")} />
-        <BarButton icon={<Shield className="h-5 w-5" />} label="Protect" on={tray === "protect"} dot={call.protect !== "base"} disabled={run} onClick={() => toggle("protect")} />
-        <BarButton icon={<ArrowLeftRight className="h-5 w-5" />} label="Flip" dot={!!play.flip} onClick={() => put({ play: flipPlay(play), motion: "none" })} />
+        {can("audible") && <BarButton icon={<Shuffle className="h-5 w-5" />} label="Audible" on={tray === "audible"} onClick={() => toggle("audible")} />}
+        {can("hot") && <BarButton icon={<RouteIcon className="h-5 w-5" />} label="Hot route" on={tray === "hot"} dot={hotOn} disabled={run} onClick={() => toggle("hot")} />}
+        {can("motion") && <BarButton icon={<ArrowRightLeft className="h-5 w-5" />} label="Motion" on={tray === "motion" || moving} dot={!!sim.tell} disabled={!motions.length} onClick={() => toggle("motion")} />}
+        {can("protect") && <BarButton icon={<Shield className="h-5 w-5" />} label="Protect" on={tray === "protect"} dot={call.protect !== "base"} disabled={run} onClick={() => toggle("protect")} />}
+        {can("flip") && <BarButton icon={<ArrowLeftRight className="h-5 w-5" />} label="Flip" dot={!!play.flip} onClick={() => put({ play: flipPlay(play), motion: "none" })} />}
         <button type="button" className="jp-snap" onClick={onSnap}>
           SNAP
           {clock != null && <span>{clock}s</span>}

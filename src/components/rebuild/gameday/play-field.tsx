@@ -320,6 +320,12 @@ export function PlayField({
   cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career };
   /** Career: is the ball in the person's own hands? (Always true outside Career: every ball carrier is yours.) */
   const ballMine = (s: PlaySim) => !cb.current.career || (s.carrier()?.id === cb.current.career.me && s.ball.held === cb.current.career.me);
+  /** What the action button does. A career pass rusher is only offered SWAT / PICK on a ball that is coming down near him. */
+  const defAct = (s: PlaySim) => {
+    const [act, c, air] = [s.defAction, cb.current.career, s.ball.air];
+    const m = c && act === "swat" ? s.byId.get(c.me) : undefined;
+    return m && air && m.role.startsWith("DL") && Math.hypot(air.x1 - m.x, air.y1 - m.y) > 5 ? "hit" : act;
+  };
   /** Career, a back or receiver: his own stick is live (the ball is somebody else's, or nobody's yet). */
   const myFeet = (s: PlaySim) => cb.current.career?.job === "skill" && !ballMine(s);
   const [mineNow, setMineNow] = useState(true);
@@ -564,7 +570,8 @@ export function PlayField({
         if (s.result && tp.big && !canReplayRef.current) setCanReplay((canReplayRef.current = true));
       }
       if (onD) {
-        const act = s.phase === "ret" ? "ret" : s.defAction === "hit" && s.phase !== "run" ? "cover" : s.defAction;
+        const da = defAct(s);
+        const act = s.phase === "ret" ? "ret" : da === "hit" && s.phase !== "run" ? "cover" : da;
         if (act !== dActRef.current) setDAct((dActRef.current = act));
       }
       fx.current.shake *= 0.86;
@@ -690,8 +697,8 @@ export function PlayField({
         act.current = a;
         // Getting off a block or making the tackle can't wait for the finger to lift. With the ball in the air the
         // lift decides it: a tap swats, a swipe up goes for the interception.
-        if (s.phase !== "ret" && s.defAction !== "swat") {
-          if (s.defAction === "shed") s.shed();
+        if (s.phase !== "ret" && defAct(s) !== "swat") {
+          if (defAct(s) === "shed") s.shed();
           else s.lunge();
           a.fired = true;
         }
@@ -797,8 +804,8 @@ export function PlayField({
       if (!a.fired && !s.result && s.phase !== "pre" && s.phase !== "ret") {
         const [lx, ly] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
         const up = a.y - ly;
-        if (s.defAction === "swat") s.playBall(up > 34 && up > Math.abs(lx - a.x) ? 1 : 0);
-        else if (s.defAction === "shed") s.shed();
+        if (defAct(s) === "swat") s.playBall(up > 34 && up > Math.abs(lx - a.x) ? 1 : 0);
+        else if (defAct(s) === "shed") s.shed();
         else s.lunge();
       }
       return;
@@ -984,8 +991,8 @@ export function PlayField({
                   onPointerDown={() => {
                     const x = simRef.current;
                     if (!x) return;
-                    if (x.defAction === "shed") x.shed();
-                    else if (x.defAction === "swat") x.playBall(0);
+                    if (defAct(x) === "shed") x.shed();
+                    else if (defAct(x) === "swat") x.playBall(0);
                     else x.lunge();
                   }}
                   className={`${round} h-[76px] w-[76px] text-lg ${dAct === "swat" ? "bg-foreground text-background" : "bg-primary/95 text-primary-foreground"}`}

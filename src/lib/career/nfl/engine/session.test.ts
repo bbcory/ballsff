@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
-import { DEF_LOOKS, PASS_PLAYS } from "@/lib/rebuild/play/design";
+import { callCode, callFor, DEF_LOOKS, PASS_PLAYS } from "@/lib/rebuild/play/design";
 import { PlaySim, replayDown } from "@/lib/rebuild/play/sim";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { newSave, rosterOf } from "@/lib/rebuild/season";
@@ -92,6 +92,37 @@ describe("career football: one game as one player", () => {
       expect(groups, pos).toContain(pos === "TE" ? "rec" : "rund");
       expect(r.wear, pos).toBeGreaterThan(0);
     }
+  });
+
+  it("a coach's trust opens the line of scrimmage, for quarterbacks only", () => {
+    const at = (pos: FootballPos, trust: number) => new CareerSession(ask(pos, "full", 11, { trust }));
+    expect(at("QB", 20).tools).toEqual([]);
+    expect(at("QB", 50).tools.sort()).toEqual(["audible", "flip"]);
+    expect(at("QB", 90).tools).toHaveLength(5);
+    expect(at("WR", 90).tools).toEqual([]);
+    const s = at("QB", 90);
+    const b = s.next()!;
+    const was = b.down.sim.o.play.id;
+    const to = s.checks()[0]!.play;
+    expect(to.id).not.toBe(was);
+    expect(b.down.sim.audible(callCode(callFor(to)))).toBe(true);
+    s.done(autoDown(b.down, 0.7, makeRng(1)));
+    // The defense remembers the play that was run, not the one the coach sent in.
+    expect(s.history[0]).toBe(to.id);
+  });
+
+  it("a star's day looks like a star's day, not a cheat code", () => {
+    let [cmp, att, pyd] = [0, 0, 0];
+    const n = 6;
+    for (let i = 0; i < n; i++) {
+      const { r } = play(ask("QB", "full", 40 + i));
+      cmp += r.stats["cmp"] ?? 0;
+      att += r.stats["att"] ?? 0;
+      pyd += r.stats["pyd"] ?? 0;
+    }
+    expect(cmp / att).toBeLessThan(0.84);
+    expect(pyd / n).toBeLessThan(340);
+    expect(pyd / n).toBeGreaterThan(170);
   });
 
   it("a backup plays his share of the drives and no more", () => {
