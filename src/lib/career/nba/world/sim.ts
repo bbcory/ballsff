@@ -118,6 +118,7 @@ export function growthOf(s: Line, rate = 1): GrowthEvent[] {
     ["def", s.stl * 1.2 + s.blk * 1.2 + Math.max(0, s.min / 9 - s.pf * 0.5)],
     ["reb", s.reb * 0.7 + s.orb * 0.3],
     ["phy", s.min / 10],
+    ["feel", s.min / 8],
   ];
   return g.filter(([, v]) => v > 0).map(([group, v]) => ({ group, amount: Math.round(v * rate * 100) / 100 }));
 }
@@ -126,7 +127,7 @@ export function growthOf(s: Line, rate = 1): GrowthEvent[] {
  * How much one game counts. A pro plays 82 of them and a high school senior five, so each is weighed to make a season
  * of any kind worth about a season's growth. (The core takes a simmed game down to 70 percent; nothing is taken off here.)
  */
-export const GROWTH: Record<Level, number> = { hs: 1.9, college: 0.9, pro: 0.34 };
+export const GROWTH: Record<Level, number> = { hs: 1.3, college: 0.6, pro: 0.2 };
 
 /**
  * What was worth talking about, biggest first. Keys: triple, double, pts40, pts30, threes, boards, assists, blocks,

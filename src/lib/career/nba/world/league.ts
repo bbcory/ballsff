@@ -150,7 +150,7 @@ export function syncMe(save: NbaSave, p: CareerPlayer): NPlayer | undefined {
   if (!me) return undefined;
   const pos = p.pos as NPos;
   me.n = fullNameOf(p);
-  me.a = toN(p.now, pos);
+  me.a = toN(p.now);
   me.ovr = overall(p);
   me.td = tendOf(p.now, pos);
   me.pot = Math.max(me.ovr, Math.round(me.ovr + (ceiling(p) - me.ovr) * 0.6));

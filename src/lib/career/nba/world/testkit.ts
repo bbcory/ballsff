@@ -1,36 +1,28 @@
 /** Career · Basketball world — plays careers through the shared core for tests and checks. Not used by the app. */
 import { readFileSync } from "node:fs";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
-import { HOOPS_ATTRS, type CareerSave, type HoopsPos, type Ratings, type Todo } from "../../contract";
-import { act, finishGame, newCareer, simGame, type Kit } from "../../core";
+import { HOOPS_ATTRS, type CareerSave, type HoopsPos, type Todo } from "../../contract";
+import { act, newCareer, simGame, type Kit } from "../../core";
 import { place as train } from "../../math";
-import { mockEngine } from "../../mock";
+import { engine } from "../engine";
 import { world } from "./index";
 import { givePack } from "./league";
 
 export const readPack = () => JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
 
-/** Where each position is above or below its own average. */
-const SHAPE: Record<HoopsPos, Ratings> = {
-  PG: { hnd: 10, swb: 8, pac: 8, vsn: 8, tp: 3, orb: -18, drb: -8, idf: -14, blk: -20, str: -6, pst: -15 },
-  SG: { tp: 7, mid: 5, lay: 4, orb: -16, idf: -10, blk: -15, pst: -10 },
-  SF: { lay: 4, dnk: 4, pdf: 4, orb: -8 },
-  PF: { cls: 6, dnk: 5, orb: 5, drb: 8, idf: 6, hnd: -10, pac: -7, tp: -6 },
-  C: { cls: 9, dnk: 8, orb: 12, drb: 13, idf: 12, blk: 12, hnd: -18, pac: -9, vsn: -8, tp: -16, mid: -9, ft: -8 },
-};
-const TALL: Record<HoopsPos, number> = { PG: 75, SG: 77, SF: 79, PF: 81, C: 83 };
-export const shape = (pos: HoopsPos, base: number): Ratings => Object.fromEntries(HOOPS_ATTRS.map((k) => [k, Math.round(Math.max(25, Math.min(99, base + (SHAPE[pos][k] ?? 0))))]));
-
-export interface Start { seed?: number; pos?: HoopsPos; origin?: string; now?: number; ceil?: number; town?: string }
+/** `build`: which of the position's six starter builds. `up`: points added to everything he starts with. */
+export interface Start { seed?: number; pos?: HoopsPos; origin?: string; build?: number; up?: number; town?: string; year?: number }
 export const testKit = (): Kit => {
   givePack(readPack());
-  return { engine: mockEngine("nba"), world: world!, scenes: [] };
+  return { engine: engine!, world: world!, scenes: [] };
 };
 export function begin(k: Kit, o: Start = {}): CareerSave {
   const pos = o.pos ?? "SG";
-  const body = { ht: TALL[pos], wt: 205, arm: TALL[pos] + 4, hand: "right" as const };
-  const s = newCareer(k, "nba", 0, { first: "Test", last: "Player", num: "7", town: o.town ?? "Morristown, TN", origin: o.origin ?? "smalltown", build: { pos, body, ceil: shape(pos, o.ceil ?? 82) }, look: {} as CareerSave["player"]["look"], gear: {} }, 2026, o.seed ?? 11, 0);
-  return { ...s, player: { ...s.player, now: shape(pos, o.now ?? 48) }, storyMode: "off" };
+  const build = k.engine.tables[pos]!.starters[o.build ?? 0]!.build;
+  const s = newCareer(k, "nba", 0, { first: "Test", last: "Player", num: "7", town: o.town ?? "Morristown, TN", origin: o.origin ?? "smalltown", build, look: {} as CareerSave["player"]["look"], gear: {} }, o.year ?? 2025, o.seed ?? 11, 0);
+  const ceil = { ...s.player.ceil, iq: 99 };
+  const now = Object.fromEntries(Object.entries(s.player.now).map(([a, v]) => [a, Math.min(ceil[a as keyof typeof ceil] ?? 99, v + (o.up ?? 0))]));
+  return { ...s, player: { ...s.player, now, ceil }, storyMode: "off" };
 }
 
 /** What a person would pick: play every game by sim, do the first thing on the list, spend points as they come. */
@@ -72,5 +64,4 @@ export function run(k: Kit, s: CareerSave, stop: (s: CareerSave) => boolean, how
   }
   throw new Error("The career never got there");
 }
-export { finishGame };
 export const stageOf = (k: Kit, s: CareerSave) => k.world.now(s.world, s.player).stage;

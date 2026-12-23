@@ -105,7 +105,7 @@ export function logMock(w: HoopsWorld, p: CareerPlayer, when: string, log?: Log)
 /** How well his game fits what a coach runs, −1…1. */
 function fit(save: NbaSave, t: number, p: CareerPlayer): number {
   const fo = save.fo[t]!;
-  const a = toN(p.now, p.pos as NPos);
+  const a = toN(p.now);
   const o = overall(p);
   return clamp(((a.tp - o) / 14) * (fo.three > 0 ? 1 : fo.three < 0 ? -0.6 : 0.2) + ((a.ath - o) / 16) * (fo.pace > 0 ? 0.8 : 0) + ((Math.max(a.idf, a.pdf) - o) / 14) * (fo.coach.def >= 78 ? 0.8 : 0.2), -1, 1);
 }
@@ -190,7 +190,7 @@ export function startPre(w: HoopsWorld, p: CareerPlayer, log: Log) {
   // Into the class, as one more name in it.
   w.lg.hold = me;
   w.lg.players = w.lg.players.filter((x) => x.id !== me);
-  w.lg.players.push({ id: me, n: fullNameOf(p), p: pos, t: -2, j: p.num, bd: (w.season - draftAge(p)) * 10_000 + 615, age: draftAge(p), ht: p.body.ht, wt: p.body.wt, exp: 0, col: SCHOOLS[c.s]!.name, from: p.town, ovr: overall(p), pot: ceiling(p), a: toN(p.now, pos), td: tendOf(p.now, pos), s: zeroStat(), cs: zeroStat(), dev: 1, bird: 0, mo: 65, gen: 1, pr: { rk: 0, cl: ["", "Fr.", "So.", "Jr.", "Sr."][c.yr] ?? "Sr.", kn: 60, line: statOf(c.stats, c.gp, c.gs), y: w.season } });
+  w.lg.players.push({ id: me, n: fullNameOf(p), p: pos, t: -2, j: p.num, bd: (w.season - draftAge(p)) * 10_000 + 615, age: draftAge(p), ht: p.body.ht, wt: p.body.wt, exp: 0, col: SCHOOLS[c.s]!.name, from: p.town, ovr: overall(p), pot: ceiling(p), a: toN(p.now), td: tendOf(p.now, pos), s: zeroStat(), cs: zeroStat(), dev: 1, bird: 0, mo: 65, gen: 1, pr: { rk: 0, cl: ["", "Fr.", "So.", "Jr.", "Sr."][c.yr] ?? "Sr.", kn: 60, line: statOf(c.stats, c.gp, c.gs), y: w.season } });
   w.pre = {
     step: "agent",
     ev: {},

@@ -48,7 +48,7 @@ describe("lists the screens read", () => {
 
 describe("sim results", () => {
   const avg = (level: "hs" | "college" | "pro") => {
-    let s = begin(k, { seed: 5, now: level === "hs" ? 52 : level === "college" ? 64 : 80, ceil: 90 });
+    let s = begin(k, { seed: 5, up: level === "hs" ? 0 : level === "college" ? 6 : 18 });
     if (level !== "hs") s = run(k, s, (x) => stageOf(k, x) === "college");
     const todo = () => kit.now(W(s), s.player).todos.find((t) => t.kind === "game")!.id;
     s = run(k, s, (x) => kit.now(W(x), x.player).todos.some((t) => t.kind === "game"));
@@ -104,7 +104,7 @@ describe("careers take place today", () => {
     const names = new Set(pack.prospects.map((p) => p.n));
     const pros = new Set(pack.players.map((p) => p.n));
     let games = 0;
-    let s = begin(k, { seed: 3, pos: "C", now: 60, ceil: 90, origin: "bluechip" });
+    let s = begin(k, { seed: 3, pos: "C", up: 8, origin: "bluechip" });
     s = run(k, s, (x) => stageOf(k, x) === "pro", { stay: 1 }, (x) => {
       const w = W(x);
       if (w.stage !== "college" || !w.col) return;
@@ -163,7 +163,7 @@ describe("the rules every step keeps", () => {
   it("never puts a real player or coach in the cast", { timeout: 120_000 }, () => {
     const real = new Set([...pack.players, ...pack.prospects, ...pack.coaches].map((p) => p.n));
     const bad: string[] = [];
-    run(k, begin(k, { seed: 14, now: 62, ceil: 90 }), (x) => stageOf(k, x) === "pro" && (x.world as HoopsWorld).pro!.ph === "season", { stay: 1 }, (x) => {
+    run(k, begin(k, { seed: 14, up: 8 }), (x) => stageOf(k, x) === "pro" && (x.world as HoopsWorld).pro!.ph === "season", { stay: 1 }, (x) => {
       for (const p of kit.people(W(x))) if (real.has(p.name)) bad.push(`${p.role} ${p.name}`);
     });
     expect(bad).toEqual([]);
@@ -178,7 +178,7 @@ describe("the rules every step keeps", () => {
 describe("a whole career", () => {
   it("gets from high school to retirement", { timeout: 240_000 }, () => {
     let big = 0;
-    const s = run(k, begin(k, { seed: 9, pos: "PG", now: 60, ceil: 86 }), (x) => stageOf(k, x) === "retired", { stay: 1, skip: true }, (x) => {
+    const s = run(k, begin(k, { seed: 9, pos: "PG", up: 4 }), (x) => stageOf(k, x) === "retired", { stay: 1, skip: true }, (x) => {
       big = Math.max(big, JSON.stringify(x.world).length);
     });
     const h = kit.history(W(s));

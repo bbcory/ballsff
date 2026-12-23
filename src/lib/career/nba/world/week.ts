@@ -43,8 +43,11 @@ export function autoScore(w: HoopsWorld, p: CareerPlayer, key: string): number {
 }
 
 /** Work toward a training point: a full week of good work is worth most of one. */
+/** Work pays less every year after 26: by 34 it keeps a man where he is rather than making him new. */
+export const trainRate = (seasons: number) => clamp(1 - Math.max(0, seasons - 6) * 0.12, 0.1, 1);
 export function train(w: HoopsWorld, log: Log, v: number) {
-  w.tp = Math.round((w.tp + v) * 1000) / 1000;
+  // Seasons since high school stand in for his age, so nothing has to be handed the player to know it.
+  w.tp = Math.round((w.tp + v * trainRate(w.hist.length)) * 1000) / 1000;
   while (w.tp >= 1) {
     w.tp -= 1;
     log.points++;

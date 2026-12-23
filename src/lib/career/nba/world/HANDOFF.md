@@ -24,7 +24,7 @@ Not done: the log line the contract asks for at the end of `src/lib/AGENTS.md` (
 | `index.ts` | `world`, and `ready` (loads the league data file; loading this module in a browser waits for it) |
 | `kit.ts` | WorldKit assembled: `create`, `now`, `act`, `ask`, `played`, season view, people, card, coaching, nudge |
 | `state.ts` | The world's JSON shape and `Log`, which gathers what a step did |
-| `ratings.ts` | His 22 attributes to the league's 14, his overall, and him as a league player (id `me-…`) |
+| `ratings.ts` | Him as a league player (id `me-…`). The 22 to 14, tendencies and overall come from the engine's `attrs.ts` |
 | `sim.ts` | `WorldKit.sim`: the whole box score by the Rebuild NBA engine, tuned per level (`LEVELS`), grade, growth, moments, injuries |
 | `schools.ts` | 349 schools: name, letters, colors, conference, prestige, state, rival |
 | `people.ts` | Made-up names, rosters and coaches |
@@ -45,7 +45,8 @@ Not done: the log line the contract asks for at the end of `src/lib/AGENTS.md` (
   the prospects are made up too, so they are the stars.
 - The rival can't be in the 2027 class (that would mean renaming a real person or adding a second made-up one), so he
   turns pro the year after him.
-- Written from the owner's message: the "When it happens" section of CONTRACT.md was not on main yet.
+- `create` takes `year` as the fall of his senior year. A career made after the data file's draft has passed starts later,
+  and the league plays its own seasons on until he gets there.
 
 ## Calls made
 
@@ -57,7 +58,9 @@ Not done: the log line the contract asks for at the end of `src/lib/AGENTS.md` (
 - **Watch mode for the league** (`save.watch` in `src/lib/rebuild/nba/save.ts`): nobody runs a club, so no inbox and no
   "your team" news. `save.hold` keeps the league from signing, waiving or retiring him: those are his decisions. Both are
   only ever set by a career.
-- **Growth per game** (`GROWTH` in `sim.ts`) is weighed by level so any season is worth about a season.
+- **Growth per game** (`GROWTH` in `sim.ts`) is weighed by level. Measured with the engine's own tables and every game
+  simmed: about 58 leaving high school, 63 to 68 after a year of college, the low 80s at 24, a peak near 90 around 28.
+  Playing the games instead of simming them gets there sooner. Training points taper after the sixth season (`trainRate`).
 - **Clutch** in a sim: a win by three or fewer where he had the ball a lot has a seeded chance of being his.
 - **Skipping ahead** plays every game for real. The step hands back `results`, one per game (see REQUESTS.md).
 - **Undrafted** is a real path: two-way offers, camp invites, the G League.

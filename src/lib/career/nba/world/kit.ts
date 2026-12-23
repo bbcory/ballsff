@@ -61,9 +61,11 @@ export const kit: WorldKit<HoopsWorld> = {
   sport: "nba",
   origins: ORIGINS,
 
-  create({ player, seed }) {
+  create({ player, seed, year }) {
     const lg = startLeague(seed >>> 0);
-    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: lg.season - 1, stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [] };
+    // `year` is the fall of his senior year, so it ends in year + 1. A career made after the data file's own draft has
+    // gone by starts later, and the league plays its own seasons on until he gets there.
+    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: Math.max(year + 1, lg.season - 1), stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [] };
     startHs(w, player);
     return w;
   },
@@ -193,7 +195,9 @@ export const kit: WorldKit<HoopsWorld> = {
         out[g] = clamp(1 + ((me && me.t >= 0 ? w.lg.fo[me.t]!.coach.dev : 66) - 70) * 0.009, 0.82, 1.25);
       } else out[g] = 0.95;
     }
-    return out;
+    // The late bloomer is behind on skill and catches up fast while he's young.
+    if (w.origin === "latebloomer" && w.hist.length < 6) for (const g of ["fin", "sht", "ply", "def", "reb"]) out[g] = out[g]! * 1.12;
+    return { ...out, post: out["fin"]!, ft: out["sht"]! };
   },
   nudge(w0, who, by) {
     const w = copy(w0);
