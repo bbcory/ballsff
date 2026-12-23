@@ -1,0 +1,222 @@
+/**
+ * Career · Basketball world — senior year of high school: five games with scouts in the gym, a star rating that moves
+ * with how he plays, offers from real schools that need his position, visits, a top three and signing day.
+ */
+import { makeRng, mixSeed } from "@/lib/games/rng";
+import { clamp, NPOS, type NPos } from "@/lib/rebuild/nba/types";
+import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../contract";
+import { fullMate, makeMate, madeName, needAt, schoolRoster, STYLE_TEXT, makeCoach, type Mate } from "./people";
+import { ceiling, mePlayer, overall } from "./ratings";
+import { near, SCHOOLS } from "./schools";
+import { type HoopsWorld, type HsState, type Log, type Offer } from "./state";
+import { choiceTodo, doChoice, drillDone, drillTodo, fans, goalsFor, side, train, trust } from "./week";
+
+export const ORIGINS = [
+  { id: "chip", name: "Blue-chip kid", note: "Everyone has known your name since eighth grade. Big schools are already here, and they expect a lot." },
+  { id: "small", name: "Small-town unknown", note: "One gym, one stoplight, no scouts yet. Every good night counts double." },
+  { id: "late", name: "Late bloomer", note: "You grew late and came from another sport. Fresh legs and a long way to go up." },
+  { id: "coach", name: "Coach's kid", note: "You grew up in gyms. Coaches trust you from the first day." },
+];
+
+const MASCOT = ["Eastfield", "Northgate", "Harlan Ridge", "St. Brendan", "Oakmoor", "Westbury", "Millbrook", "Cedar Point", "Ridgeline", "Fairhaven", "Bishop Doyle", "Stonebrook", "Lakeview", "Carver Prep", "Summit Christian", "Kingsley", "Riverside Tech", "Granger", "Holloway Prep", "Trinity Heights"];
+const HUES: [string, string][] = [["#7f1d1d", "#f5f5f4"], ["#1e3a8a", "#fbbf24"], ["#14532d", "#f5f5f4"], ["#4c1d95", "#e5e7eb"], ["#c2410c", "#111827"], ["#0f766e", "#f5f5f4"], ["#111827", "#facc15"], ["#9d174d", "#e5e7eb"]];
+const NOTES = ["Home opener. A few coaches in the corner seats.", "Road game in a small, loud gym.", "The best team on the schedule. A row of folding chairs marked for scouts.", "Rivalry night. The line goes around the building.", "Regional final. Win and they hang a banner."];
+/** How strong each of the five opponents is, on the ratings scale of its best player. */
+const STR = [44, 47, 55, 50, 54];
+
+export function startHs(w: HoopsWorld, p: CareerPlayer) {
+  const rng = makeRng(mixSeed(w.seed, "hs"));
+  const town = p.town.split(",")[0]?.trim() || "Union";
+  const top = { chip: 55, small: 45, late: 48, coach: 50 }[w.origin] ?? 48;
+  const taken = new Set<string>([p.num]);
+  const spots = rng.shuffle([...NPOS, ...NPOS]).filter((x, i, a) => !(x === p.pos && a.indexOf(x) === i));
+  const mates = spots.map((x, i) => makeMate(rng, `h${i}`, x, top - i * 1.5 + rng.normal() * 1.2, i % 3 === 2 ? 3 : 4, taken, 1.6));
+  const names = rng.shuffle(MASCOT.filter((m) => !m.startsWith(town)));
+  const hue = rng.shuffle(HUES);
+  const ovr = overall(p);
+  const base = { chip: 62, small: 26, late: 34, coach: 42 }[w.origin] ?? 40;
+  const hs: HsState = {
+    school: `${town} High`,
+    c: hue[0]![0],
+    c2: hue[0]![1],
+    games: STR.map((str, i) => ({ opp: names[i]!, ab: names[i]!.replace(/[^A-Z]/gi, "").slice(0, 4).toUpperCase(), c: hue[1 + i]![0], c2: hue[1 + i]![1], str: str + Math.round(rng.normal() * 1.5), home: i !== 1 && i !== 4, note: NOTES[i]! })),
+    mates,
+    coach: madeName(rng),
+    trust: w.origin === "coach" ? 72 : 60,
+    rs: clamp(base + (ovr - 57) * 2.2 + (ceiling(p) - 85) * 0.6, 12, 82),
+    step: "games",
+    offers: [],
+    top3: [],
+    visits: 0,
+    weekDone: {},
+  };
+  w.hs = hs;
+  w.fans = { chip: 24_000, small: 600, late: 1_500, coach: 2_200 }[w.origin] ?? 1500;
+}
+
+/** 2 to 5 stars. */
+export const starsOf = (rs: number) => (rs >= 82 ? 5 : rs >= 60 ? 4 : rs >= 36 ? 3 : 2);
+/** About where he'd sit in a national list. */
+export const rankOf = (rs: number) => Math.max(1, Math.round(rs >= 82 ? 28 - (rs - 82) * 1.5 : rs >= 60 ? 28 + (82 - rs) * 5.5 : rs >= 36 ? 150 + (60 - rs) * 11 : 420 + (36 - rs) * 18));
+
+/** A school's coach this season, the same one every time it's asked. */
+export const coachAt = (seed: number, s: number, season: number) => makeCoach(makeRng(mixSeed(seed, `coach:${s}:${Math.floor(season / 4)}`)));
+
+/** Offers follow the stars, the hole at his spot, home, and a little of each coach's own taste. */
+function recruit(w: HoopsWorld, p: CareerPlayer, log: Log) {
+  const hs = w.hs!;
+  const pos = p.pos as NPos;
+  const level = 16 + hs.rs * 0.86;
+  const list: { s: number; v: number; need: number }[] = [];
+  for (const s of SCHOOLS) {
+    if (hs.offers.some((o) => o.s === s.i)) continue;
+    const taste = ((mixSeed(w.seed, `taste:${s.i}`) >>> 0) % 1000) / 1000;
+    const reach = s.pr - level;
+    if (reach > 13 || reach < -34) continue;
+    const need = needAt(schoolRoster(w.seed, s.i, w.season), pos);
+    const v = 0.42 * need + 0.3 * near(w.home, s.st) + 0.42 * taste - Math.max(0, reach) * 0.028 - Math.max(0, -reach - 14) * 0.02;
+    list.push({ s: s.i, v, need });
+  }
+  list.sort((a, b) => b.v - a.v);
+  const played = hs.games.filter((g) => g.res).length;
+  const goal = Math.min(14, Math.round((played + 1) * (0.8 + starsOf(hs.rs) * 0.42)));
+  const fresh: Offer[] = [];
+  for (const x of list) {
+    if (hs.offers.length + fresh.length >= goal || fresh.length >= 4 || x.v < 0.42) break;
+    const gap = SCHOOLS[x.s]!.pr - level;
+    fresh.push({ s: x.s, hot: clamp(x.v, 0, 1), need: x.need, role: gap < -8 && x.need > 0.45 ? "start" : gap < 4 && x.need > 0.3 ? "rotation" : "earn" });
+  }
+  // Nobody's career ends before it starts: by the last game somebody close to home has called.
+  if (played >= 4 && !hs.offers.length && !fresh.length) for (const s of [...SCHOOLS].filter((x) => x.pr < 46).sort((a, b) => near(w.home, b.st) - near(w.home, a.st)).slice(0, 3)) fresh.push({ s: s.i, hot: 0.5, need: 0.5, role: "rotation" });
+  for (const o of fresh) {
+    hs.offers.push(o);
+    log.fact("offer", SCHOOLS[o.s]!.name, `${SCHOOLS[o.s]!.name} offered a scholarship`);
+  }
+  if (fresh.length) log.note(fresh.length === 1 ? `New offer: ${SCHOOLS[fresh[0]!.s]!.name}` : `New offers: ${fresh.map((o) => SCHOOLS[o.s]!.name).join(", ")}`);
+}
+
+export function hsTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
+  const hs = w.hs!;
+  const i = hs.games.findIndex((g) => !g.res);
+  if (hs.step === "games" && i >= 0) {
+    const g = hs.games[i]!;
+    const out: Todo[] = [];
+    if (!hs.weekDone.drill) out.push(drillTodo(w, p, i));
+    if (!hs.weekDone.choice && i > 0) out.push(choiceTodo(w, p, i));
+    out.push({ id: `game:${i}`, kind: "game", title: `${g.home ? "vs" : "at"} ${g.opp}`, note: g.note });
+    return out;
+  }
+  if (hs.step === "visits") {
+    const left = 3 - hs.visits;
+    return [
+      {
+        id: "visit",
+        kind: "choice",
+        title: left === 3 ? "Take your visits" : `${left} visit${left === 1 ? "" : "s"} left`,
+        note: "See a campus, meet the coach, hear where you'd stand.",
+        options: [...sorted(hs).filter((o) => !o.visited).slice(0, 12).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, note: offerLine(w, o) })), { id: "done", label: "I've seen enough", note: "Go to your top three" }],
+      },
+    ];
+  }
+  if (hs.step === "top3") return [{ id: "top", kind: "decision", title: hs.top3.length ? `Your top three: pick ${3 - hs.top3.length} more` : "Name your top three", note: "The rest hear it from a post.", options: sorted(hs).filter((o) => !hs.top3.includes(o.s)).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, note: offerLine(w, o) })) }];
+  return [{ id: "sign", kind: "decision", title: "Signing day", note: "One hat on the table. Everybody's watching.", options: hs.top3.map((s) => hs.offers.find((o) => o.s === s)!).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, note: offerLine(w, o) })) }];
+}
+const sorted = (hs: HsState) => [...hs.offers].sort((a, b) => SCHOOLS[b.s]!.pr - SCHOOLS[a.s]!.pr);
+const SAY = { start: "promised you a starting spot", minutes: "promised you minutes from day one", develop: "promised to build your game before the wins" };
+export function offerLine(w: HoopsWorld, o: Offer): string {
+  const role = { start: "You'd start", rotation: "You'd be in the rotation", earn: "You'd have to win minutes" }[o.role];
+  const c = coachAt(w.seed, o.s, w.season + 1);
+  return `${role}. ${o.say ? `${c.n} ${SAY[o.say]}.` : STYLE_TEXT[c.style]}`;
+}
+
+export function hsAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode): GameAsk {
+  const hs = w.hs!;
+  const g = hs.games[i]!;
+  const rng = makeRng(mixSeed(w.seed, `hsopp:${i}`));
+  const taken = new Set<string>();
+  const them: Mate[] = rng.shuffle([...NPOS]).concat(rng.shuffle([...NPOS])).map((x, k) => makeMate(rng, `o${i}-${k}`, x, g.str - k * 1.6 + rng.normal(), 4, taken, 1.4));
+  const share = clamp(0.72 + (hs.trust - 50) * 0.003, 0.6, 0.88);
+  const us = side(hs.school, hs.school.slice(0, 4).toUpperCase(), hs.c, hs.c2, [mePlayer(p), ...hs.mates.map((m) => fullMate(w.seed, m))]);
+  const seed = mixSeed(w.seed, `hsg:${i}`);
+  return { sport: "nba", mode, level: "hs", seed, player: p, us, them: side(g.opp, g.ab, g.c, g.c2, them.map((m) => fullMate(w.seed, m))), home: g.home, role: { starter: true, share }, trust: hs.trust, chem: 55, stakes: g.note, goals: goalsFor(p, share, 32, seed) };
+}
+
+export function hsAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { option?: string; score?: number }, log: Log): boolean {
+  const hs = w.hs!;
+  if (todo.startsWith("drill:")) {
+    hs.weekDone.drill = 1;
+    trust(w, drillDone(w, log, input.score ?? 60));
+    return true;
+  }
+  if (todo === "choice:week") {
+    hs.weekDone.choice = 1;
+    doChoice(w, p, input.option, log);
+    return true;
+  }
+  const o = hs.offers.find((x) => String(x.s) === input.option);
+  if (todo === "visit") {
+    if (input.option === "done") {
+      hs.step = "top3";
+      if (hs.offers.length <= 3) {
+        hs.top3 = hs.offers.map((x) => x.s);
+        hs.step = "sign";
+      }
+      return true;
+    }
+    if (!o) return false;
+    o.visited = 1;
+    hs.visits++;
+    const c = coachAt(w.seed, o.s, w.season + 1);
+    const r = makeRng(mixSeed(w.seed, `visit:${o.s}`)).next();
+    if (o.role === "start" || r < o.need * 0.4) o.say = "start";
+    else if (r < 0.62) o.say = "minutes";
+    else o.say = "develop";
+    log.note(`${SCHOOLS[o.s]!.name}: ${c.n} ${SAY[o.say]}. ${STYLE_TEXT[c.style]}`);
+    if (hs.visits >= 3) hs.step = "top3";
+    if (hs.step === "top3" && hs.offers.length <= 3) {
+      hs.top3 = hs.offers.map((x) => x.s);
+      hs.step = "sign";
+    }
+    return true;
+  }
+  if (todo === "top" && o) {
+    hs.top3.push(o.s);
+    if (hs.top3.length >= Math.min(3, hs.offers.length)) hs.step = "sign";
+    return true;
+  }
+  if (todo === "sign" && o) {
+    hs.step = "done";
+    log.fact("commit", SCHOOLS[o.s]!.name, `Signed with ${SCHOOLS[o.s]!.name}`);
+    log.note(`You're going to ${SCHOOLS[o.s]!.name}.`);
+    fans(w, log, 1.1 + SCHOOLS[o.s]!.pr / 160);
+    return true;
+  }
+  return false;
+}
+
+export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResult, log: Log) {
+  const hs = w.hs!;
+  const g = hs.games[i]!;
+  g.res = r.score;
+  hs.weekDone = {};
+  const was = starsOf(hs.rs);
+  // A big night against the best team on the schedule moves scouts the most; a quiet one against anybody moves them down.
+  const stage = 0.75 + (g.str - 44) * 0.05;
+  const loud = w.origin === "small" ? 1.35 : w.origin === "chip" ? 0.85 : 1;
+  const scout = (r.grade - 58) * 0.2 + clamp((r.stats["pts"] ?? 0) - 16, -8, 22) * 0.24 + (r.won ? 1 : -0.5);
+  hs.rs = clamp(hs.rs + scout * (scout > 0 ? stage * loud : 1), 8, 99);
+  const now = starsOf(hs.rs);
+  if (now !== was) {
+    log.fact("stars", now, `Now a ${now}-star recruit`);
+    log.note(now > was ? `You're a ${now}-star now. About No. ${rankOf(hs.rs)} in the country.` : `You slipped to ${now} stars.`);
+  }
+  trust(w, (r.grade - 58) * 0.06);
+  fans(w, log, 1 + clamp((r.grade - 50) / 220, 0, 0.3));
+  train(w, log, 0.15);
+  recruit(w, p, log);
+  if (i === hs.games.length - 1) {
+    log.fact("game.big", "regional", r.won ? "Won the regional final" : "Lost the regional final");
+    hs.step = "visits";
+    log.note(`${hs.offers.length} offer${hs.offers.length === 1 ? "" : "s"} on the table. Visits next.`);
+  }
+}

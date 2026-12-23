@@ -408,9 +408,9 @@ export function aiUpkeep(save: NbaSave, t: number) {
   guard = 0;
   while (std.length < want && guard++ < 6) {
     const pay = payroll(save, t);
-    let pool = freeAgents(save).filter((p) => !isHurt(p) && takesMinimum(save, p));
+    let pool = freeAgents(save).filter((p) => p.id !== save.hold && !isHurt(p) && takesMinimum(save, p));
     // Somebody always takes a roster spot over sitting out.
-    if (!pool.length) pool = freeAgents(save).filter((p) => !isHurt(p) && p.ovr <= 72);
+    if (!pool.length) pool = freeAgents(save).filter((p) => p.id !== save.hold && !isHurt(p) && p.ovr <= 72);
     if (!pool.length) break;
     const pick = pool.sort((a, b) => needScore(std, b) - needScore(std, a))[0]!;
     if (std.length >= ROSTER_MIN - 1 && save.fo[t]!.hard && pay + minSalary(save.cap, 2) > (save.fo[t]!.hard === 1 ? lv.apron1 : lv.apron2)) break;
@@ -423,7 +423,7 @@ export function aiUpkeep(save: NbaSave, t: number) {
   const tw = roster.filter((p) => p.r === "tw").length;
   if (tw < TWO_WAY_SLOTS && save.phase !== "po" && save.phase !== "playin" && (save.phase === "off" || save.day < DAY.buyout)) {
     const pool = freeAgents(save)
-      .filter((p) => p.exp <= 3 && p.ovr <= 71 && !isHurt(p))
+      .filter((p) => p.id !== save.hold && p.exp <= 3 && p.ovr <= 71 && !isHurt(p))
       .sort((a, b) => b.pot + b.ovr * 0.5 - (a.pot + a.ovr * 0.5));
     for (let i = 0; i < TWO_WAY_SLOTS - tw && i < pool.length; i++) signPlayer(save, t, pool[i]!.id, { s: save.season, y: [0] }, "tw");
   }

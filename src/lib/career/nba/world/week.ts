@@ -1,0 +1,175 @@
+/**
+ * Career · Basketball world — the week between games: a practice drill, one choice off the floor, and how a coach
+ * decides who plays. Shared by high school, college and the pros.
+ */
+import { makeRng, mixSeed } from "@/lib/games/rng";
+import { autoPlan } from "@/lib/rebuild/nba/rotation";
+import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
+import { clamp, type NPos } from "@/lib/rebuild/nba/types";
+import type { CareerPlayer, GameAsk, Side, Stage, Todo } from "../../contract";
+import { asLeague, meId, mePlayer, overall } from "./ratings";
+import type { HoopsWorld, Log } from "./state";
+
+/** The ten practice drills. Each works one skill group; `pos` = spots it suits best. */
+export const DRILLS: { id: string; name: string; note: string; g: string; pos: NPos[] }[] = [
+  { id: "spot", name: "Spot-up shooting", note: "Five spots, a minute on the clock", g: "sht", pos: ["PG", "SG", "SF", "PF"] },
+  { id: "pull", name: "Off the dribble", note: "Pull up at the elbow before the big gets there", g: "sht", pos: ["PG", "SG", "SF"] },
+  { id: "ft", name: "Free throws, tired", note: "Ten in a row after sprints", g: "sht", pos: ["PF", "C", "SF", "PG", "SG"] },
+  { id: "finish", name: "Finish through contact", note: "Pads at the rim, both hands", g: "fin", pos: ["SG", "SF", "PF", "PG"] },
+  { id: "post", name: "Post moves", note: "Read the shoulder, go the other way", g: "fin", pos: ["PF", "C"] },
+  { id: "cones", name: "Handle through traffic", note: "Cones, then a real defender", g: "ply", pos: ["PG", "SG", "SF"] },
+  { id: "pnr", name: "Pick-and-roll reads", note: "Hit the open man before the help arrives", g: "ply", pos: ["PG", "SG", "C", "PF"] },
+  { id: "slide", name: "Stay in front", note: "Slide with him to the sideline and back", g: "def", pos: ["PG", "SG", "SF"] },
+  { id: "rim", name: "Protect the rim", note: "Straight up, no foul", g: "def", pos: ["C", "PF"] },
+  { id: "box", name: "Box out", note: "Find a body, then the ball", g: "reb", pos: ["C", "PF", "SF"] },
+];
+export const drillOf = (id: string) => DRILLS.find((d) => d.id === id);
+
+/** This week's drill: one that suits his spot, never the same one two weeks running. */
+export function weekDrill(w: HoopsWorld, p: CareerPlayer, wk: number) {
+  const fit = DRILLS.filter((d) => d.pos.includes(p.pos as NPos));
+  const off = mixSeed(w.seed, `drill:${w.season}`) >>> 0;
+  return fit[(off + wk) % fit.length]!;
+}
+export const drillTodo = (w: HoopsWorld, p: CareerPlayer, wk: number): Todo => {
+  const d = weekDrill(w, p, wk);
+  return { id: `drill:${d.id}`, kind: "drill", title: d.name, note: d.note };
+};
+
+/** A drill nobody played: what he'd usually score, from his ratings. */
+export function autoScore(w: HoopsWorld, p: CareerPlayer, key: string): number {
+  const rng = makeRng(mixSeed(w.seed, `auto:${w.n}:${key}`));
+  return clamp(Math.round(58 + (overall(p) - 62) * 0.6 + rng.normal() * 11), 15, 97);
+}
+
+/** Work toward a training point: a full week of good work is worth most of one. */
+export function train(w: HoopsWorld, log: Log, v: number) {
+  w.tp = Math.round((w.tp + v) * 1000) / 1000;
+  while (w.tp >= 1) {
+    w.tp -= 1;
+    log.points++;
+  }
+}
+export function drillDone(w: HoopsWorld, log: Log, score: number, who: "coach" | "trainer" = "coach"): number {
+  train(w, log, 0.1 + (clamp(score, 0, 100) / 100) * 0.4);
+  if (score >= 90) log.note(who === "coach" ? "The staff clipped that workout and sent it around." : "Best workout of the month.");
+  return (score - 52) * 0.045;
+}
+
+// ---------------------------------------------------------------- one choice a week
+
+export interface Choice {
+  id: string;
+  label: string;
+  note: string;
+  stages: Stage[];
+  when?: (w: HoopsWorld, p: CareerPlayer) => boolean;
+  run: (w: HoopsWorld, p: CareerPlayer, log: Log) => string;
+}
+const tired = (p: CareerPlayer) => p.wear >= 45;
+const wear = (p: CareerPlayer, log: Log, d: number) => (log.wear = clamp(Math.round(((log.wear ?? p.wear) + d) * 10) / 10, 0, 100));
+/** Trust, wherever he is: the head coach, or with `ac` the assistant who works with him. */
+export function trust(w: HoopsWorld, d: number, ac = d) {
+  if (w.stage === "hs" && w.hs) w.hs.trust = clamp(w.hs.trust + d, 0, 100);
+  else if (w.stage === "college" && w.col) {
+    w.col.tr.hc = clamp(w.col.tr.hc + d, 0, 100);
+    w.col.tr.ac = clamp(w.col.tr.ac + ac, 0, 100);
+  } else if (w.pro) w.pro.trust = clamp(w.pro.trust + d, 0, 100);
+}
+const chem = (w: HoopsWorld, d: number) => {
+  const x = w.stage === "pro" ? w.pro : w.col;
+  if (x) x.chem = clamp(x.chem + d, 0, 100);
+};
+export const fans = (w: HoopsWorld, log: Log, mult: number) => {
+  const before = w.fans;
+  w.fans = Math.round(w.fans * mult);
+  for (const m of [10_000, 100_000, 1_000_000, 5_000_000, 10_000_000]) if (before < m && w.fans >= m) log.fact("followers", m, `Passed ${m.toLocaleString("en-US")} followers`);
+};
+
+/** The next line on a list nobody has read lately. */
+const turn = (w: HoopsWorld, lines: string[]) => lines[(w.n + (w.seed % 7)) % lines.length]!;
+
+const CHOICES: Choice[] = [
+  { id: "class", label: "Catch up on classes", note: "Falling behind costs you games", stages: ["hs", "college"], run: (w) => ((w.col && (w.col.acad = clamp(w.col.acad + 26, 0, 100))), turn(w, ["Two papers in, one test moved. You're in good shape.", "The professor said your name right for the first time.", "You read the whole chapter on the bus. It wasn't bad.", "A tutor, a pot of coffee, a B-plus."])) },
+  { id: "film", label: "Film with the coaches", note: "They notice who shows up", stages: ["hs", "college", "pro"], run: (w, _p, log) => (trust(w, 1.8, 2.6), train(w, log, 0.18), turn(w, ["You called out two of their sets before the coach paused the tape.", "Forty clips of your own closeouts. Thirty of them late.", "You found a tell in how their guard sets his feet.", "The coach stopped the tape on a good one and let it sit there."])) },
+  { id: "lift", label: "Weight room", note: "Work toward a training point, heavier legs", stages: ["hs", "college", "pro"], run: (w, p, log) => (train(w, log, 0.45), wear(p, log, 3.5), turn(w, ["Heavy week. You'll feel it on the stairs.", "A new best on the squat rack, and a slow walk home.", "The strength coach finally ran out of things to add.", "Your jersey is a little tighter through the shoulders."])) },
+  { id: "rest", label: "Rest and treatment", note: "Fresher legs, fewer injuries", stages: ["hs", "college", "pro"], run: (w, p, log) => (wear(p, log, tired(p) ? -17 : -11), turn(w, ["Cold tub, sleep, nothing else. Your legs came back.", "Ten hours of sleep and a phone in a drawer.", "The trainer worked on your hips until you stopped complaining.", "You walked the dog. That was the workout."])) },
+  { id: "team", label: "Night out with the team", note: "They play for people they know", stages: ["college", "pro"], run: (w) => (chem(w, 5), turn(w, ["Nobody talked about basketball for three hours.", "Bowling. The big man broke a hundred and wouldn't let it go.", "Somebody's aunt cooked for all fifteen of you.", "Cards until one in the morning. You owe the equipment guy a car wash."])) },
+  { id: "extra", label: "Shots after midnight", note: "More work, less sleep", stages: ["hs", "college", "pro"], when: (_w, p) => !tired(p), run: (w, p, log) => (train(w, log, 0.4), trust(w, 0.6, 1.4), wear(p, log, 5), turn(w, ["The assistant found the gym lights on and stayed to rebound.", "Four hundred makes. The janitor counted the last fifty.", "You worked on the one shot you'd been avoiding.", "It was just you and the hum of the lights."])) },
+  { id: "media", label: "Sit down with a reporter", note: "More people learn your name", stages: ["hs", "college", "pro"], run: (w, _p, log) => (fans(w, log, 1.12), turn(w, ["The story ran with a good photo and the right spelling.", "She asked about your mother, and that became the headline.", "Twenty minutes became an hour. He put the notebook away halfway through.", "They used the quote about the bus rides."])) },
+  { id: "kids", label: "Run a clinic for kids", note: "The town and the locker room like it", stages: ["college", "pro"], run: (w, _p, log) => (chem(w, 2), fans(w, log, 1.05), turn(w, ["Forty kids. One of them beat you in a dribbling race.", "A nine-year-old asked why you go left so much.", "You signed a cast, two hats and somebody's homework.", "The line for free throws went out the door."])) },
+  { id: "shoot", label: "Sponsor shoot", note: "A bigger following, a tired day", stages: ["college", "pro"], when: (w) => w.fans >= 25_000, run: (w, p, log) => (fans(w, log, 1.16), wear(p, log, 3), trust(w, -0.7, -0.4), log.fact("sponsor", brandFor(w), `Shot an ad for ${brandFor(w)}`), `Nine hours, one usable jump shot. ${brandFor(w)} loved it.`) },
+];
+/** Made-up brands. He keeps the one he first signed with. */
+const BRANDS = ["Kettle & Rye", "Northpaw", "Halfcourt Coffee", "Brisk Athletics", "Tidewater Hydration", "Oddsock", "Marrow Shoes", "Longway Phones"];
+export const brandFor = (w: HoopsWorld) => BRANDS[(mixSeed(w.seed, "brand") >>> 0) % BRANDS.length]!;
+
+/** Four options for the week: whatever is urgent first, the rest turning over week to week. */
+export function weekOptions(w: HoopsWorld, p: CareerPlayer, wk: number): Choice[] {
+  const open = CHOICES.filter((c) => c.stages.includes(w.stage) && (!c.when || c.when(w, p)));
+  const must = open.filter((c) => (c.id === "class" && (w.col?.acad ?? 100) < 55) || (c.id === "rest" && tired(p)));
+  const rng = makeRng(mixSeed(w.seed, `choice:${w.season}:${wk}`));
+  const rest = rng.shuffle(open.filter((c) => !must.includes(c)));
+  return [...must, ...rest].slice(0, 4);
+}
+export const choiceTodo = (w: HoopsWorld, p: CareerPlayer, wk: number): Todo => ({
+  id: "choice:week",
+  kind: "choice",
+  title: "Your day off",
+  note: w.col && w.stage === "college" && w.col.acad < 40 ? "You're behind in class. Miss the mark and you sit." : tired(p) ? "Your legs are heavy." : "One thing before the next game.",
+  options: weekOptions(w, p, wk).map((c) => ({ id: c.id, label: c.label, note: c.note })),
+});
+export function doChoice(w: HoopsWorld, p: CareerPlayer, id: string | undefined, log: Log) {
+  const c = CHOICES.find((x) => x.id === id && x.stages.includes(w.stage));
+  if (c) log.note(c.run(w, p, log));
+}
+
+// ---------------------------------------------------------------- who plays
+
+export interface Role {
+  starter: boolean;
+  share: number;
+  /** Names at his spot in the order the coach has them. */
+  depth: { name: string; ovr: number; year: string; me?: boolean }[];
+  place: number;
+}
+
+/**
+ * The coach's rotation tonight with him in it. A veteran gets the benefit of the doubt, and so does a man he trusts:
+ * trust at 100 is worth about five rating points, trust at 0 costs the same.
+ */
+export function roleOn(p: CareerPlayer, mates: PPlayer[], o: { trust: number; edge?: number; years?: (id: string) => number; label?: (id: string) => string; floor?: number }): Role {
+  const bump = (pts: number) => 20 + pts / 0.22;
+  const id = meId(p);
+  const list = [asLeague(mePlayer(p), bump((o.trust - 50) * 0.1 + (o.edge ?? 0))), ...mates.filter((m) => m.id !== id).map((m) => asLeague(m, bump(o.years?.(m.id) ?? 0)))];
+  const plan = autoPlan(list);
+  const starter = plan.ids.slice(0, 5).includes(id);
+  const share = clamp((plan.min[id] ?? 0) / 48, o.floor ?? 0, 0.86);
+  const near = (x: { p: NPos }) => x.p === p.pos;
+  const order = [...list].filter(near).sort((a, b) => (plan.min[b.id] ?? 0) - (plan.min[a.id] ?? 0) || b.ovr - a.ovr);
+  const depth = order.map((x) => ({ name: x.n, ovr: Math.round(x.ovr), year: o.label?.(x.id) ?? "", ...(x.id === id ? { me: true } : {}) }));
+  return { starter, share: Math.round(share * 1000) / 1000, depth, place: order.findIndex((x) => x.id === id) + 1 };
+}
+
+/** A side for a game: starters first, the way both engines want it. */
+export function side(name: string, ab: string, c: string, c2: string, roster: PPlayer[]): Side {
+  const list = roster.map((x) => asLeague(x));
+  const top = [...list].sort((a, b) => b.ovr - a.ovr).slice(0, 8);
+  const order = new Map(autoPlan(list).ids.map((id, i) => [id, i]));
+  return { name, ab, c, c2, ovr: Math.round(top.reduce((s, x) => s + x.ovr, 0) / Math.max(1, top.length)), roster: [...roster].sort((a, b) => order.get(a.id)! - order.get(b.id)!) };
+}
+
+/** Targets the coach sets for a game, at his level: one he'd usually reach, one that asks for more. */
+export function goalsFor(p: CareerPlayer, share: number, mins: number, seed: number): NonNullable<GameAsk["goals"]> {
+  const m = share * mins;
+  if (m < 8) return [];
+  const rng = makeRng(mixSeed(seed, "goal"));
+  const o = overall(p);
+  const big = p.pos === "C" || p.pos === "PF";
+  const pts = Math.max(4, Math.round((m / 32) * (9 + (o - 60) * 0.55)));
+  const pool: [string, number, string][] = [
+    ["pts", pts + 2, `Score ${pts + 2}`],
+    big ? ["reb", Math.max(3, Math.round((m / 32) * 8)), `Grab ${Math.max(3, Math.round((m / 32) * 8))} rebounds`] : ["ast", Math.max(2, Math.round((m / 32) * 5)), `Hand out ${Math.max(2, Math.round((m / 32) * 5))} assists`],
+  ];
+  return rng.shuffle(pool).slice(0, 1 + rng.int(2)).map(([k, v, t]) => ({ k, v, t }));
+}
