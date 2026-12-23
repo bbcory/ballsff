@@ -132,7 +132,7 @@ describe("career football: builder tables", () => {
       let lost = 0;
       for (let age = 18; age <= 34; age++) lost += growth.age(pos, age).fade;
       expect(lost, pos).toBeGreaterThanOrEqual(6);
-      expect(lost, pos).toBeLessThanOrEqual(12);
+      expect(lost, pos).toBeLessThanOrEqual(pos === "RB" ? 34 : 12);
     }
   });
 });

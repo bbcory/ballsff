@@ -8,11 +8,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ScoreBug } from "@/components/rebuild/gameday/hud";
 import { ResultBanner } from "@/components/rebuild/gameday/banner";
 import { kitFor, kitForDefense, PERK_TAGS } from "@/components/rebuild/gameday/draw";
+import { LineBar, MotionTell, type Tray } from "@/components/rebuild/gameday/line-bar";
 import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-field";
 import { useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { GameScreen as Screen } from "@/components/rebuild/gameday/sideways";
 import { POS_LABEL } from "@/lib/rebuild/positions";
-import { LOOK_NAME } from "@/lib/rebuild/play/design";
+import { LOOK_NAME, type Slot } from "@/lib/rebuild/play/design";
 import type { PlayResult } from "@/lib/rebuild/play/sim";
 import type { Team } from "@/lib/rebuild/types";
 import type { FootballPos, GameResult, Side } from "@/lib/career/contract";
@@ -55,7 +56,10 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [stage, setStage] = useState<"intro" | "huddle" | "play" | "after" | "final">("intro");
   const [rep, setRep] = useState<DownReport | null>(null);
   const [ready, setReady] = useState(false);
-  const [, setPhase] = useState<FieldPhase>("pre");
+  const [phase, setPhase] = useState<FieldPhase>("pre");
+  // At the line (a quarterback his coach trusts): the open tray, and whose route is being changed.
+  const [tray, setTray] = useState<Tray>(null);
+  const [picked, setPicked] = useState<Slot | null>(null);
   const [, bump] = useState(0);
   const [prefs] = useJumpPrefs();
   const final = useRef<GameResult | null>(null);
@@ -82,6 +86,8 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     const b = sess.next();
     setRep(null);
     setReady(false);
+    setTray(null);
+    setPicked(null);
     if (!b) {
       final.current = sess.result();
       setBeat(null);
@@ -216,6 +222,9 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const sim = down.sim;
   const r = rep?.result ?? null;
   const play = sim.o.play;
+  const tools = sess.tools;
+  const atLine = job === "qb" && stage === "play" && !sim.result && (sim.phase === "pre" || sim.phase === "motion");
+  const redraw = () => bump((n) => n + 1);
   return (
     <Screen team={us} leaveNote={leaveNote} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       <PlayField
@@ -232,6 +241,19 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
         buzz={prefs.buzz}
         bug={header}
         career={career}
+        busy={atLine && !!tray}
+        onLine={redraw}
+        onPick={
+          atLine && tools.includes("hot")
+            ? (s) => {
+                if (!s) return setTray(null);
+                setPicked(s);
+                setTray("hot");
+              }
+            : atLine && tray
+              ? () => setTray(null)
+              : undefined
+        }
         top={
           stage === "after" && r && rep ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
@@ -256,7 +278,10 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             </div>
           ) : (
             <div className="mt-2 flex flex-col items-center gap-1">
-              <span className="jp-chip">{down.task}</span>
+              {atLine && <MotionTell sim={sim} />}
+              {!tray && <span className="jp-chip">{down.task}</span>}
+              {atLine && tools.length === 0 && <span className="jp-chip">Tap the field to snap</span>}
+              {atLine && !tray && tools.length > 0 && <span className="jp-chip">They&apos;re showing {LOOK_NAME[sim.o.look].toLowerCase()}</span>}
               {beat.hot && sess.sig && <span className="jp-first-down">{ABILITY[sess.sig.ab].name} is hot</span>}
             </div>
           )
@@ -297,6 +322,22 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 <span>{job === "qb" ? "then tap to snap" : "the ball is snapped for you"}</span>
               </button>
             </div>
+          ) : atLine && tools.length > 0 ? (
+            <LineBar
+              sim={sim}
+              checks={tray === "audible" ? sess.checks() : []}
+              history={sess.history}
+              tray={tray}
+              setTray={setTray}
+              picked={picked}
+              setPicked={setPicked}
+              onChange={redraw}
+              tools={tools}
+              onSnap={() => {
+                setTray(null);
+                sim.snap();
+              }}
+            />
           ) : null
         }
       />
