@@ -51,6 +51,7 @@ longer, the same league plays the extra seasons without him first. The league's 
 - **Growth.** Engine group keys. `GROWTH_SCALE = 4` so a starter's season is worth a few points against the core's
   `growFrom`. A full simulated career with points placed reaches its ceilings around 25–26.
 - **Badge progress from Sim** is empty: badge ids are the engine's. REQUESTS.md asks for a `simBadgeXp`.
+- **Calibration pass (Dec 23, 16 whole careers through the core).** Offers were far too many (50–97); interest now needs the school to want his position and only schools within a band below his level (wider for more stars) still offer: medians about 9 (two-star), 15 (three), 18 (four), 21 (five). Training points cut to at most 1 a week from the choice and 1 from a drill scoring 75+; backups get 1 a week for scout-team reps so a sitting five-star still grows. Scouts grade the room above him only as far as his production shows it, never more than 18 above his overall (Rebuild's real classes sit 5–18 above), so a career backup no longer goes in round one on ceiling alone. Pro standout share capped at 1.35x. College starters still reach 84–86 by their draft: that's the growth table's speed, reported to the engine chat.
 - **Training points** from weekly choices go to the core as a change (`Step.player.points` is added), wear as a level.
   The offseason heals half of a season's wear.
 - **Breakthroughs:** one `breaks` per feat fact (major award, first-team All-American, title, record, All-Pro, MVP).

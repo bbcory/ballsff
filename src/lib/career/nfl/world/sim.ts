@@ -173,7 +173,7 @@ export function growthFrom(pos: Pos, s: Line, grade: number, snaps: number, mode
     add("ball", (s.dint ?? 0) * 2);
     add("rush", (s.sack ?? 0) * 1.5);
   } else {
-    add("cov", (s.pd ?? 0) * q + snaps / 25);
+    add("cov", (s.pd ?? 0) * q + snaps / 34);
     add("ball", ((s.pd ?? 0) * 0.8 + (s.dint ?? 0) * 3) * q);
     add("rund", (s.tkl ?? 0) / 3);
   }
@@ -316,7 +316,7 @@ export function simCareerGame(ask: GameAsk): GameResult {
   const raw = contractStats(res.players[me.id] ?? {});
   const played = ask.role.starter || share >= 0.5 ? Math.max(share, 0.55) : share;
   const vol = LEVEL_VOLUME[ask.level] * (ask.role.starter || share >= 0.5 ? played : 1);
-  let stats = scaleLine(standout(raw, me.p, meLifted.ovr - teamOvr(us), ask.level === "pro" ? 1.45 : 1.7), vol, rng);
+  let stats = scaleLine(standout(raw, me.p, meLifted.ovr - teamOvr(us), ask.level === "pro" ? 1.35 : 1.7), vol, rng);
   // A backup's own snaps when the starter sits: a few series' worth, by share.
   if (!(ask.role.starter || share >= 0.5) && share > 0) stats = backupLine(me, share, ask.level, rng);
   const snaps = Math.round(UNIT_SNAPS[ask.level] * (OFFENSE.has(me.p) ? 1 : 1.02) * played * (0.92 + rng.next() * 0.16));

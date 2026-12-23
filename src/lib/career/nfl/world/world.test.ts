@@ -190,3 +190,32 @@ describe("football world: the draft and the pro league (today's real league)", (
     240_000,
   );
 });
+
+describe("football world: recruiting and draft realism", () => {
+  it("offers grow with stars and stay in real ranges (a two-star a handful, a five-star around twenty)", async () => {
+    const { interestOf, OFFER_AT } = await import("./hs");
+    const median = (stars: number) => {
+      const c = Array.from({ length: 15 }, (_, seed) => schoolsIn(2024).filter((s) => interestOf(seed + 1, s.ab, "WR", 2023, stars, 6) >= OFFER_AT).length).sort((a, b) => a - b);
+      return c[7] ?? 0;
+    };
+    const two = median(2);
+    const three = median(3);
+    const five = median(5);
+    expect(two).toBeGreaterThanOrEqual(2);
+    expect(two).toBeLessThanOrEqual(14);
+    expect(three).toBeGreaterThan(two);
+    expect(five).toBeGreaterThanOrEqual(three);
+    expect(five).toBeLessThanOrEqual(35);
+  });
+
+  it("scouts can't grade a ceiling he hasn't shown: a prospect is never seen more than about eighteen above what he is", async () => {
+    const { asProspect, gradeParts } = await import("./draft");
+    const w = fresh().w;
+    const p = testPlayer("RB", 62, { age: 21, ceil: 35 });
+    const none = asProspect(p, { ...gradeParts(w, p, 0), prod: 0 }, 2027, 50);
+    const lots = asProspect(p, { ...gradeParts(w, p, 0), prod: 90 }, 2027, 50);
+    expect(none.pot - none.ovr).toBeLessThanOrEqual(18);
+    expect(lots.pot - lots.ovr).toBeLessThanOrEqual(18);
+    expect(lots.pot).toBeGreaterThan(none.pot);
+  });
+});

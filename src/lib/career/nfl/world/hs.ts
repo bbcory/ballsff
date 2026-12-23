@@ -53,12 +53,19 @@ export function interestOf(seed: number, ab: string, pos: string, year: number, 
   const lvl = starLevel(stars);
   const need = needAt(seed, ab, pos, year);
   const gap = s.p - lvl;
-  const base = gap > 0 ? 66 - gap * 2.6 : 66 + Math.max(gap, -25) * 0.25;
+  // Above his level a program barely looks; at his level it's keen; far below, it doesn't waste an offer it can't land.
+  // The better he is, the further down the ladder schools still take their shot.
+  const band = 4 + (stars - 2) * 11;
+  const base = gap > 0 ? BASE - gap * 2.6 : gap >= -band ? BASE : BASE + (gap + band) * 3;
   const noise = (rngFor(seed, "int", ab, year).next() - 0.5) * 10;
-  return Math.round(clamp(base + (need - 0.5) * 34 + noise + bump, 0, 100));
+  return Math.round(clamp(base + (need - 0.5) * NEED_W + noise + bump, 0, 100));
 }
 
 export const OFFER_AT = 62;
+/** Interest at his own level, and how far below it schools still offer (program-pull points). */
+const BASE = 46;
+/** How much a school's need at his position moves its interest: most schools that offer need the spot. */
+const NEED_W = 40;
 
 export function createHs(w: NflWorld, p: CareerPlayer): HsState {
   const o = originOf(w.origin);

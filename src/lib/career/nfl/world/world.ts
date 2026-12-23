@@ -242,8 +242,8 @@ function actCollege(w: NflWorld, p: CareerPlayer, todo: string, opt: string | un
       collegeWithout(w, p, g, facts, notes);
     }
     if (col.phase !== "awards" && col.phase !== "offseason") col.phase = "awards";
-    player.points = 14;
-    notes.push("A year of practice: 14 training points.");
+    player.points = 8;
+    notes.push("A year of practice: 8 training points.");
     return;
   }
   if (todo.startsWith("c:hurt:")) {
@@ -582,8 +582,11 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
       hsCast(w, hs);
     }
   } else if (w.stage === "college" && w.col) {
+    const backup = !isStarter(w.col, p);
     collegePlayed(w, p, todo, r, facts, notes);
     collegeCast(w);
+    // A backup grows in practice: scout-team reps against the starters are worth a training point a week.
+    if (backup) player.points = (player.points ?? 0) + 1;
     const g = w.col.run.games.find((x) => x.id === todo);
     if (g && (g.kind === "reg" || g.kind === "conf") && w.col.years >= 1) collegeMock(w, p, g.when);
   } else if (w.stage === "predraft" && w.pre && w.pro) {
@@ -601,6 +604,7 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
       return place > 0 && place <= ((STARTERS_PRO as Record<string, number>)[p.pos] ?? 1);
     })();
     proPlayed(w, p, r, facts, notes, started);
+    if (!started) player.points = (player.points ?? 0) + 1;
   }
   logForHof(w, facts);
   const b = breaksIn(facts);

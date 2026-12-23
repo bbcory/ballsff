@@ -82,23 +82,23 @@ export interface ChoiceDef {
 /** The weekly choice off the field (PLAN.md: class, film, weights, media, rest, a sponsor shoot). */
 export const WEEK_CHOICES: Record<"hs" | "college" | "pro", ChoiceDef[]> = {
   hs: [
-    { id: "film", label: "Film with coach", note: "Coach trusts you more. A training point.", hc: 4, points: 1 },
-    { id: "reps", label: "Extra reps after practice", note: "Two training points. A little more wear.", points: 2, wear: 2 },
-    { id: "camp", label: "Weekend camp", note: "College coaches see you up close.", points: 1, wear: 1, fans: 120 },
+    { id: "film", label: "Film with coach", note: "Coach trusts you more.", hc: 5 },
+    { id: "reps", label: "Extra reps after practice", note: "A training point. A little more wear.", points: 1, wear: 2 },
+    { id: "camp", label: "Weekend camp", note: "College coaches see you up close.", wear: 1, fans: 120 },
     { id: "post", label: "Post a highlight", note: "More people find you.", fans: 300 },
     { id: "rest", label: "Rest", note: "Wear comes down.", wear: -6 },
   ],
   college: [
-    { id: "class", label: "Go to every class", note: "Coaches notice. A training point.", hc: 3, points: 1 },
+    { id: "class", label: "Go to every class", note: "The head coach notices.", hc: 4 },
     { id: "film", label: "Film with your position coach", note: "Position coach trusts you more. A training point.", pos: 5, points: 1 },
-    { id: "weights", label: "Extra lifting", note: "Two training points. More wear.", points: 2, wear: 3 },
+    { id: "weights", label: "Extra lifting", note: "A training point. More wear.", points: 1, wear: 3 },
     { id: "media", label: "Talk to the media", note: "More followers. Coaches like it less.", fans: 900, hc: -1, fact: "media" },
     { id: "rest", label: "Rest", note: "Wear comes down.", wear: -7 },
     { id: "shoot", label: "Sponsor shoot", note: "Followers go up. Takes a day of work.", fans: 2500, hc: -2, minFans: 8000, fact: "sponsor" },
   ],
   pro: [
     { id: "film", label: "Extra film study", note: "Coaches trust you more. A training point.", hc: 3, pos: 3, points: 1 },
-    { id: "weights", label: "Extra lifting", note: "Two training points. More wear.", points: 2, wear: 3 },
+    { id: "weights", label: "Extra lifting", note: "A training point. More wear.", points: 1, wear: 3 },
     { id: "community", label: "Community event", note: "More followers. The locker room notices.", fans: 4000, hc: 1 },
     { id: "media", label: "Go on a talk show", note: "A lot more followers. Coaches like it less.", fans: 12000, hc: -2, fact: "media" },
     { id: "rest", label: "Rest and treatment", note: "Wear comes down a lot.", wear: -9 },

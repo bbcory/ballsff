@@ -159,7 +159,7 @@ export const drillScore = (reps: number[]) => Math.round(clamp((reps.reduce((a, 
 
 /** What a drill is worth: training points and position-coach trust. */
 export function drillReward(score: number): { points: number; trust: number } {
-  return { points: score >= 85 ? 3 : score >= 60 ? 2 : score >= 30 ? 1 : 0, trust: Math.round((score - 55) / 9) };
+  return { points: score >= 75 ? 1 : 0, trust: Math.round((score - 55) / 9) };
 }
 
 // ---------------------------------------------------------------- the combine you play

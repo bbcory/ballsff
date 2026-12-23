@@ -187,13 +187,17 @@ export function scoutLean(parts: GradeParts): number {
 export function asProspect(p: CareerPlayer, parts: GradeParts, year: number, rk: number): Player {
   const me = asEnginePlayer(p, -1);
   const lean = scoutLean(parts);
-  const pot = ceilingOvr(p);
+  // Teams can't see a ceiling he hasn't shown: the room above him counts in full only with production behind it,
+  // and no prospect is graded more than about eighteen points above what he is (Rebuild's real classes sit 5 to 18 above).
+  const shown = 0.35 + 0.65 * Math.min(1, parts.prod / 70);
+  const room = Math.min(18, Math.max(0, ceilingOvr(p) - me.ovr)) * shown;
+  const pot = Math.round(me.ovr + room);
   return {
     ...me,
     t: -1,
     st: "fa",
     pot,
-    pr: { y: year, rk, kn: 30, seen: Math.round(me.ovr + lean), seenPot: Math.round(pot * 0.75 + me.ovr * 0.25 + lean), ...(parts.health < 45 ? { med: 1 as const } : {}) },
+    pr: { y: year, rk, kn: 30, seen: Math.round(me.ovr + lean), seenPot: Math.round(pot + lean), ...(parts.health < 45 ? { med: 1 as const } : {}) },
   };
 }
 
