@@ -13,7 +13,7 @@ export const attrsOf = (t: BuilderTable) => t.groups.flatMap((g) => g.attrs);
 /** The lowest each ceiling can be right now: the table's floor, lifted by anything linked to it. */
 export function floorOf(t: BuilderTable, body: Body, ceil: Ratings, k: string): number {
   let lo = t.floor(k, body);
-  for (const l of t.links) if (l.b === k) lo = Math.max(lo, Math.round(t.floor(k, body)) + Math.floor(Math.max(0, (ceil[l.a] ?? 0) - Math.round(t.floor(l.a, body))) * l.ratio + 1e-9));
+  for (const l of t.links) if (l.b === k) lo = Math.max(lo, Math.round(t.floor(k, body) + Math.max(0, (ceil[l.a] ?? t.floor(l.a, body)) - t.floor(l.a, body)) * l.ratio));
   return Math.min(Math.round(lo), Math.round(t.max(k, body)));
 }
 /** Points a build has used. What a link raised is free: that's what the link is. */
