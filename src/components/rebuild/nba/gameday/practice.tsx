@@ -119,6 +119,12 @@ export interface OnlineGame {
   note?: string | undefined;
 }
 
+/** A player's rating for the button it sits on: gold for the best, red for a weakness. */
+function RateTag({ v }: { v: number }) {
+  if (!v) return null;
+  return <span className={`mt-0.5 block text-[10px] font-bold leading-none ${v >= 85 ? "text-primary" : v >= 70 ? "text-foreground/80" : "text-destructive"}`}>{v}</span>;
+}
+
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 /** What the building sounds like. The crowd is the home team's. */
@@ -188,6 +194,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const [word, setWord] = useState<{ id: number; text: string; good: boolean } | null>(null);
   const [score, setScore] = useState({ pts: 0, trips: 0 });
   const [who2, setWho2] = useState("");
+  /** The ratings behind the two small buttons and the big one, for whoever you are right now. */
+  const [rate, setRate] = useState<[number, number, number]>([0, 0, 0]);
   const [loose, setLoose] = useState(false);
   const [no3d, setNo3d] = useState(false);
 
@@ -224,6 +232,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const meterGood = useRef<HTMLDivElement>(null);
   const meterBest = useRef<HTMLDivElement>(null);
   const meterHold = useRef(0);
+  const shootBtn = useRef<HTMLButtonElement>(null);
 
   // A new session whenever the shooter, the teams or the mode change.
   useEffect(() => {
@@ -414,17 +423,29 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const sh = me.shot;
         const live = !!sh && !sh.auto && sh.rel < 0 && me.side === 0;
         if (live && sh) {
-          const span = sh.ideal + sh.gw + 6;
+          // The gold band always sits at the same height on the bar, whatever the shot, so the thumb learns one spot.
+          const span = sh.ideal / 0.76;
           const at = (v: number) => `${clamp01(v / span) * 100}%`;
+          const off = Math.abs(sh.t - sh.ideal);
+          const zone = off <= Math.max(sh.pw, 1.2) ? "best" : off <= sh.gw ? "good" : sh.t > sh.ideal ? "late" : "";
           mt.style.opacity = "1";
           mt.dataset["grade"] = "";
+          if (mt.dataset["in"] !== zone) {
+            mt.dataset["in"] = zone;
+            if (shootBtn.current) shootBtn.current.dataset["in"] = zone;
+            // A tick in the thumb the moment the bar reaches gold.
+            if (zone === "best") buzz("light");
+          }
           meterFill.current!.style.height = at(sh.t);
           meterGood.current!.style.bottom = at(sh.ideal - sh.gw);
           meterGood.current!.style.height = at(sh.gw * 2);
-          meterBest.current!.style.bottom = at(sh.ideal - sh.pw);
-          meterBest.current!.style.height = at(Math.max(1.6, sh.pw * 2));
+          meterBest.current!.style.bottom = at(sh.ideal - Math.max(sh.pw, 1.2));
+          meterBest.current!.style.height = at(Math.max(sh.pw, 1.2) * 2);
           meterHold.current = now;
-        } else if (now - meterHold.current > 650) mt.style.opacity = "0";
+        } else {
+          if (shootBtn.current && shootBtn.current.dataset["in"]) shootBtn.current.dataset["in"] = "";
+          if (now - meterHold.current > 700) mt.style.opacity = "0";
+        }
       }
       if (now - readAt > 160) {
         readAt = now;
@@ -436,6 +457,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (s.game) setBoard({ h: s.score[0], a: s.score[1], q: s.q, t: clockText(s.gclock) });
         setClock(Math.max(0, Math.ceil(s.clock / HZ)));
         setWho2(surname(me.pl.n));
+        const a = me.pl.a;
+        const nr: [number, number, number] = me.side === 1 ? [a.stl, a.pdf, 0] : [a.pas, a.hnd, 0];
+        setRate((was) => (was[0] === nr[0] && was[1] === nr[1] ? was : nr));
       }
     };
     raf = requestAnimationFrame(tick);
@@ -564,7 +588,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 {GRADE_WORD[call.grade]}
               </div>
             )}
-            <div className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-semibold leading-none">{who2 || surname(who.pl.n)}</div>
+            <div className="nbp-you">{who2 || surname(who.pl.n)}</div>
             <div ref={meter} className="nbp-meter" style={{ opacity: 0 }} aria-hidden>
               <div ref={meterGood} className="nbp-meter-good" />
               <div ref={meterBest} className="nbp-meter-best" />
@@ -718,7 +742,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
 
         {tip && who && !no3d && mode === "shoot" && (
           <div className="pointer-events-none absolute inset-x-0 bottom-3 text-center">
-            <span className="inline-block rounded-lg bg-background/80 px-3 py-1.5 text-xs font-semibold">Left thumb moves. Hold SHOOT and let go when the bar beside him reaches the gold band.</span>
+            <span className="inline-block rounded-lg bg-background/80 px-3 py-1.5 text-xs font-semibold">Left thumb moves. Hold SHOOT. Let go when the bar beside him turns gold (the button turns gold too).</span>
           </div>
         )}
 
@@ -733,6 +757,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
             >
               {side ? "STEAL" : "PASS"}
+              <RateTag v={rate[0]} />
             </button>
             <button
               type="button"
@@ -742,6 +767,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 138px)", touchAction: "none" }}
             >
               {side ? "SWITCH" : "MOVE"}
+              {!side && <RateTag v={rate[1]} />}
             </button>
           </>
         )}
@@ -749,6 +775,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           <div className="rounded bg-background/70 px-2 py-0.5 text-[11px] font-semibold">{read}</div>
           <button
             type="button"
+            ref={shootBtn}
             aria-label={side ? "Contest" : "Shoot"}
             onPointerDown={(e) => {
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -758,7 +785,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             onPointerUp={() => pad.current.shootUp()}
             onPointerCancel={() => pad.current.shootUp()}
             onContextMenu={(e) => e.preventDefault()}
-            className="h-[92px] w-[92px] rounded-full border-2 border-foreground/70 bg-background/55 text-sm font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
+            className="nbp-shoot h-[92px] w-[92px] rounded-full border-2 border-foreground/70 bg-background/55 text-sm font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
             style={{ touchAction: "none" }}
           >
             {loose ? "JUMP" : side ? "CONTEST" : "SHOOT"}

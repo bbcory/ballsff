@@ -3432,14 +3432,27 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 @keyframes nbp-pop { 0% { transform: translateY(8px) scale(.5); opacity: 0; } 18% { transform: translateY(0) scale(1.12); opacity: 1; } 30% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
 .nbp-pop { animation: nbp-pop 1.5s cubic-bezier(.2, .9, .2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .nbp-pop { animation: none; } }
-/* Basketball shot meter: a bar beside the shooter. It fills while SHOOT is held; let go inside the gold band. */
-.nbp-meter { position: absolute; left: calc(50% + 30px); top: calc(100% + 6px); width: 13px; height: 84px; border-radius: 7px; overflow: hidden; background: color-mix(in oklab, var(--background) 82%, transparent); border: 2px solid var(--foreground); box-shadow: 0 2px 10px color-mix(in oklab, var(--background) 70%, transparent); transition: opacity .12s; }
-.nbp-meter-good { position: absolute; inset-inline: 0; background: color-mix(in oklab, var(--success) 55%, transparent); }
-.nbp-meter-best { position: absolute; inset-inline: 0; background: var(--primary); }
-.nbp-meter-fill { position: absolute; inset-inline: 0; bottom: 0; background: color-mix(in oklab, var(--foreground) 80%, transparent); border-top: 3px solid var(--foreground); mix-blend-mode: normal; opacity: .78; }
-.nbp-meter[data-grade="perfect"] { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 55%, transparent), 0 0 18px var(--primary); }
-.nbp-meter[data-grade="good"] { border-color: var(--success); box-shadow: 0 0 0 3px color-mix(in oklab, var(--success) 45%, transparent); }
+/* Basketball: who you are. A solid chip in the app's gold with a pointer down at his head. */
+.nbp-you { position: relative; padding: 3px 8px; border-radius: 6px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 800; line-height: 1; letter-spacing: .02em; box-shadow: 0 2px 8px color-mix(in oklab, var(--background) 65%, transparent); margin-bottom: 6px; }
+.nbp-you::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--primary); border-bottom: 0; }
+/* Basketball shot meter: a tall bar beside the shooter. It fills while SHOOT is held and turns green, then gold,
+   as it reaches the band; the SHOOT button does the same under the thumb. */
+.nbp-meter { position: absolute; left: calc(50% + 34px); top: calc(100% - 4px); width: 24px; height: 132px; border-radius: 8px; overflow: hidden; background: color-mix(in oklab, var(--background) 92%, transparent); border: 3px solid var(--foreground); box-shadow: 0 3px 14px color-mix(in oklab, var(--background) 80%, transparent); transition: opacity .12s; }
+.nbp-meter-good { position: absolute; inset-inline: 0; background: color-mix(in oklab, var(--success) 60%, transparent); }
+.nbp-meter-best { position: absolute; inset-inline: 0; background: var(--primary); box-shadow: 0 0 0 2px var(--background), 0 0 10px var(--primary); z-index: 1; }
+.nbp-meter-fill { position: absolute; inset-inline: 0; bottom: 0; z-index: 2; background: color-mix(in oklab, var(--foreground) 45%, transparent); border-top: 5px solid var(--foreground); }
+.nbp-meter[data-in="good"] { border-color: var(--success); }
+.nbp-meter[data-in="good"] .nbp-meter-fill { border-top-color: var(--success); }
+.nbp-meter[data-in="best"] { border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 60%, transparent), 0 0 22px var(--primary); }
+.nbp-meter[data-in="best"] .nbp-meter-fill { border-top-color: var(--primary); background: color-mix(in oklab, var(--primary) 55%, transparent); }
+.nbp-meter[data-in="late"] { border-color: var(--destructive); }
+.nbp-meter[data-in="late"] .nbp-meter-fill { border-top-color: var(--destructive); background: color-mix(in oklab, var(--destructive) 40%, transparent); }
+.nbp-meter[data-grade="perfect"] { border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 55%, transparent), 0 0 22px var(--primary); }
+.nbp-meter[data-grade="good"] { border-color: var(--success); box-shadow: 0 0 0 4px color-mix(in oklab, var(--success) 45%, transparent); }
 .nbp-meter[data-grade="early"], .nbp-meter[data-grade="late"], .nbp-meter[data-grade="bad"] { border-color: var(--destructive); }
+.nbp-shoot[data-in="good"] { background: var(--success); border-color: var(--success); color: var(--background); }
+.nbp-shoot[data-in="best"] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); transform: scale(1.1); box-shadow: 0 0 26px var(--primary); }
+.nbp-shoot[data-in="late"] { background: var(--destructive); border-color: var(--destructive); color: var(--background); }
 
 /* ---------------------------------------------------------------- Rebuild NHL
    "Ice level": you're at the glass. Boards and a kick plate, the blue-red-blue of the lines, a faceoff

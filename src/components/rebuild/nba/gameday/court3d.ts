@@ -379,6 +379,8 @@ export class Court3D {
   private mark: THREE.Mesh;
   private job: THREE.Mesh;
   private markMat: THREE.MeshBasicMaterial;
+  private jobMat: THREE.MeshBasicMaterial;
+  private wasMe = -1;
   private ringInMat: THREE.MeshBasicMaterial;
   private flashT = 9;
   private flashColor = 0xffffff;
@@ -542,14 +544,14 @@ export class Court3D {
       this.scene.add(m);
     }
     // Your player: a ring under his feet.
-    this.markMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
-    const markGeo = new THREE.RingGeometry(1.2, 1.52, 44);
+    this.markMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
+    const markGeo = new THREE.RingGeometry(1.25, 1.85, 48);
     this.mark = new THREE.Mesh(markGeo, this.markMat);
     this.mark.rotation.x = -Math.PI / 2;
     this.mark.renderOrder = 2;
     this.mark.visible = false;
     this.scene.add(this.mark);
-    const jobMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+    const jobMat = (this.jobMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }));
     const jobGeo = new THREE.RingGeometry(0.75, 0.95, 28);
     this.job = new THREE.Mesh(jobGeo, jobMat);
     this.job.rotation.x = -Math.PI / 2;
@@ -1164,7 +1166,8 @@ export class Court3D {
       const target = 2.1;
       const r = Math.max(0.5, target + left * 0.13);
       const inWin = Math.abs(left) <= s.pw;
-      this.ringOut.visible = this.ringIn.visible = true;
+      // The bar beside him is the cue now; two cues for one release was one too many.
+      this.ringOut.visible = this.ringIn.visible = false;
       this.ringOut.position.set(this.wx(me.x), 0.045, this.wz(me.y));
       this.ringIn.position.set(this.wx(me.x), 0.04, this.wz(me.y));
       this.ringOut.scale.set(r, r, 1);
@@ -1191,10 +1194,29 @@ export class Court3D {
     this.mark.visible = sim.mode === "half" && !!me && !(this.ringOut.visible && cueOn === me);
     // Your job on defense: a faint ring where the computer would stand.
     this.job.visible = guarding && !!me && Math.hypot(me.tx - me.x, me.ty - me.y) > 2.2;
-    if (me && this.job.visible) this.job.position.set(this.wx(me.tx), 0.03, this.wz(me.ty));
+    if (me && this.job.visible) {
+      this.job.position.set(this.wx(me.tx), 0.03, this.wz(me.ty));
+      this.job.scale.setScalar(1);
+      this.jobMat.opacity = 0.32;
+    }
+    // With the ball: a ring under the teammate PASS would go to right now.
+    if (me && !guarding && sim.mode === "half" && sim.phase === "live" && sim.ball.state === "held" && sim.ball.holder === me.i && me.act === "idle" && sim.human[0]) {
+      const to = sim.passTarget(me);
+      if (to) {
+        this.job.visible = true;
+        this.job.position.set(this.wx(to.x), 0.03, this.wz(to.y));
+        this.job.scale.setScalar(1.7 + Math.sin(this.clock * 6) * 0.08);
+        this.jobMat.opacity = 0.8;
+      }
+    }
+    // A new player under your thumb: a gold flash at his feet so the eye finds him.
+    if (me && me.i !== this.wasMe) {
+      if (this.wasMe >= 0 && sim.mode === "half") this.fx.spawn("ring", this.wx(me.x), 0.05, this.wz(me.y), 0xffc83a, 1.4, 6.5, 0.45, 0.9);
+      this.wasMe = me.i;
+    }
     if (me && this.mark.visible) {
       this.mark.position.set(this.wx(me.x), 0.035, this.wz(me.y));
-      this.markMat.opacity = 0.6 + Math.sin(this.clock * 5) * 0.2;
+      this.markMat.opacity = 0.82 + Math.sin(this.clock * 5) * 0.14;
     }
 
     // Camera: behind the play, backing off as he moves out, sliding a little with him. Five on five it stays wider
