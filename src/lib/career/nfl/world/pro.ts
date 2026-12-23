@@ -30,6 +30,7 @@ import type { NflWorld, ProState } from "./state";
 import { clamp, rngFor } from "./util";
 import { DRILLS_ON, drillsFor } from "./drills";
 import { weekOptions } from "./run";
+import { skipTodo } from "./college";
 
 /** Keep the league small enough to save often: box scores and play-by-play are dropped after each step. */
 export function trimLeague(save: RebuildSave) {
@@ -129,8 +130,8 @@ export function proTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   const me = leagueMe(save, p);
   if (!me) return [{ id: "p:week", kind: "advance", title: "Waiting", note: "You're not in the league right now." }];
   const wk = save.week;
-  if (me.t < 0) return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: free agent`, note: "Stay ready. A team can call any week." }];
-  if (me.st === "ps") return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: practice squad`, note: "You practice with the team and wait for a call-up." }];
+  if (me.t < 0) return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: free agent`, note: "Stay ready. A team can call any week." }, skipTodo(wk <= 18)];
+  if (me.st === "ps") return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: practice squad`, note: "You practice with the team and wait for a call-up." }, skipTodo(wk <= 18)];
   if (me.inj && me.inj.w > 0) return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: out hurt`, note: `${me.inj.t}. ${me.inj.w >= 99 ? "Out for the season." : `${me.inj.w} more week${me.inj.w === 1 ? "" : "s"}.`}` }];
   const g = proGameOf(save, me.t);
   if (!g) return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: no game`, note: wk >= 19 ? "Your season is over. The playoffs go on." : "A week off." }];
@@ -147,6 +148,7 @@ export function proTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   const place = proPlace(save, p);
   const starts = place > 0 && place <= (STARTERS[p.pos as Pos] ?? 1);
   out.push({ id: proGameId(save), kind: "game", title: `${wk >= 19 ? playoffName(wk) : `Week ${wk}`}: ${home ? "vs" : "at"} ${opp?.n ?? ""}`, note: starts ? "You're starting." : place ? `You're ${place}${["th", "st", "nd", "rd"][place] ?? "th"} on the depth chart.` : "You're not on the depth chart this week." });
+  out.push(skipTodo(wk <= 18));
   return out;
 }
 

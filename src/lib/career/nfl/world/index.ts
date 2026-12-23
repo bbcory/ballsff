@@ -9,6 +9,15 @@ import type { WorldKit } from "../../contract";
 import { loadPack } from "@/lib/rebuild/store";
 import { footballWorld, setPack } from "./world";
 
-void loadPack().then(setPack, () => setPack(null));
+/** The league data, which the pro years need: rejects when the download fails, and asking again tries again (registry.ts waits for it). */
+export const ready = (): Promise<unknown> =>
+  loadPack().then(
+    (p) => setPack(p),
+    (e) => {
+      setPack(null);
+      throw e;
+    },
+  );
+void ready().catch(() => {});
 
 export const world: WorldKit | null = footballWorld as WorldKit;

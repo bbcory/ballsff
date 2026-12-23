@@ -19,13 +19,20 @@ export const PO_WEEKS = [14, 15, 16, 17] as const;
 
 export type Pair = [string, string];
 
+/**
+ * How strong a school's average starter is, on the pro scale. A college starter at a good program is about where a
+ * mid-round pick is (60 to 66); only the best players on the best teams reach the 70s the first round is drafted from.
+ */
+export const COLLEGE_BASE = 49;
+export const COLLEGE_PER_PULL = 0.22;
+
 /** How strong each school is this year (average starter, 0–99), from its pull plus a seeded swing. */
 export function schoolStrengths(seed: number, year: number): Record<string, number> {
   const out: Record<string, number> = {};
   for (const s of SCHOOLS) {
     const rng = rngFor(seed, "str", s.ab, year);
-    // Pull 40 → about 58, pull 96 → about 76; a program can be up or down a few points in a given year.
-    out[s.ab] = Math.round((52 + s.p * 0.25 + rng.normal() * 2.6) * 10) / 10;
+    // Pull 40 → about 53, pull 96 → about 65; a program can be up or down a few points in a given year.
+    out[s.ab] = Math.round((COLLEGE_BASE + s.p * COLLEGE_PER_PULL + rng.normal() * 2.6) * 10) / 10;
   }
   return out;
 }
@@ -47,8 +54,11 @@ export function collegeSchedule(seed: number, year: number): Pair[][] {
     met.add(key(a, b));
     list.push(rng.next() < 0.5 ? [a, b] : [b, a]);
   };
-  /** Pair a list of teams with each other, closest pull first, avoiding rematches and same-conference teams when asked. */
-  const pairUp = (teams: string[], list: Pair[], crossConf: boolean) => {
+  /**
+   * Pair a list of teams with each other, avoiding rematches and same-conference teams when asked. `gap` is the
+   * difference in program pull the pairing aims for: 0 = an even game, ~24 = a big program hosting a smaller one.
+   */
+  const pairUp = (teams: string[], list: Pair[], crossConf: boolean, gap = 0) => {
     const pool = rng.shuffle(teams);
     while (pool.length > 1) {
       const a = pool.shift() as string;
@@ -58,7 +68,7 @@ export function collegeSchedule(seed: number, year: number): Pair[][] {
         const b = pool[i] as string;
         if (met.has(key(a, b))) continue;
         if (crossConf && conf(a) === conf(b) && conf(a) !== "ind") continue;
-        const v = Math.abs(school(a).p - school(b).p) * (0.6 + rng.next() * 0.8) + (rng.next() < 0.2 ? -30 : 0);
+        const v = Math.abs(Math.abs(school(a).p - school(b).p) - gap) * (0.6 + rng.next() * 0.8) + (gap === 0 && rng.next() < 0.2 ? -30 : 0);
         if (v < bv) {
           bv = v;
           best = i;
@@ -69,10 +79,11 @@ export function collegeSchedule(seed: number, year: number): Pair[][] {
       add(list, a, b);
     }
   };
-  // Non-conference weeks: rival games that cross conferences first (week 3), then a mix.
+  // Non-conference weeks: one even game at most (week one), then two against programs a level or two down,
+  // the way real schedules are built.
   for (let w = 0; w < 3; w++) {
     const list: Pair[] = [];
-    pairUp(all, list, true);
+    pairUp(all, list, true, w === 0 ? 0 : 30);
     weeks.push(list);
   }
   // Conference weeks: a round robin in each conference (circle method), 8 rounds.
@@ -108,7 +119,7 @@ export function collegeSchedule(seed: number, year: number): Pair[][] {
       }
     }
     // Teams with a bye (odd conferences, independents, saved rivalries) find a non-conference game.
-    pairUp(all.filter((t) => !busy.has(t)), list, true);
+    pairUp(all.filter((t) => !busy.has(t)), list, true, 18);
     weeks.push(list);
   }
   // Rivalry week: every rivalry that can be played, then everyone else.

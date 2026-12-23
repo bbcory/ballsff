@@ -7,6 +7,7 @@ import type { RebuildPack } from "@/lib/rebuild/pack";
 import type { Pos } from "@/lib/rebuild/types";
 import type { CareerPlayer, DraftPick, DraftView, Fact, GameAsk, GameMode, GameResult, Now, Person, SeasonLine, SeasonView, Step, Todo, WorldKit } from "../../contract";
 import { ORIGINS as CONTRACT_ORIGINS } from "../../contract";
+import { hofVote as sharedHofVote, legacyOf } from "../../math";
 import { COLLEGE_AWARDS, STARTERS_AT, canDeclare, confOf, closeSeason, collegeCast, collegePlayed, collegeTodos, collegeWithout, collegeYear, isStarter, mustLeave, placeOf, portalOffers, seasonScore, shareAt, tagOf } from "./college";
 import { drillById, drillReward } from "./drills";
 import { draftFacts, draftGrade, draftViewOf, enterClass, gradeParts, pickFromGrade, runDraft } from "./draft";
@@ -17,13 +18,16 @@ import { PRO_SCENES } from "./scenes-pro";
 import { HS_GAMES, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, refreshInterest, starsAfter, starsShown } from "./hs";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
-import { endSeason, faOffers, finishOffseason, firstDraft, hofVote, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
+import { endSeason, faOffers, finishOffseason, firstDraft, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
 import { makeRoster, meId, overallNow } from "./roster";
 import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson } from "./run";
 import { CONFERENCES, school } from "./schools";
 import { quickScore, simCareerGame } from "./sim";
 import { WORLD_VERSION, type ColState, type HsState, type NflWorld, type PreState, type ProState, type SchedGame } from "./state";
 import { clamp, ord, rngFor } from "./util";
+
+/** Training points every offseason (the engine's career check assumes six). */
+export const OFFSEASON_POINTS = 6;
 
 const STARTERS_PRO = { QB: 1, RB: 1, WR: 3, TE: 1, EDGE: 2, LB: 2, CB: 3, S: 2 };
 
@@ -106,6 +110,8 @@ export function actOn(w0: NflWorld, p: CareerPlayer, todo: string, input?: { opt
   const player: NonNullable<Step<NflWorld>["player"]> = {};
   const opt = input?.option;
 
+  if (todo === "skip") return skipAhead(w, p, opt ?? "week");
+
   // The weekly choice at every level.
   const weekly = /^(hs|c|p):choice:(.+)$/.exec(todo);
   if (weekly) {
@@ -181,11 +187,11 @@ export function actOn(w0: NflWorld, p: CareerPlayer, todo: string, input?: { opt
 
 /** The pro honors the Hall of Fame vote counts. College awards don't count. */
 function logForHof(w: NflWorld, facts: Fact[]) {
-  if (w.stage !== "pro" && w.stage !== "retired") return;
   (w.factLog ??= []).push(...facts.filter((f) => HOF_KEYS.has(f.k)).map((f) => (f.v == null ? { k: f.k } : { k: f.k, v: f.v })));
 }
 
-const HOF_KEYS = new Set(["mvp", "allpro", "allstar", "award", "title", "record"]);
+/** What the shared legacy score counts (math.ts legacyOf): pro honors, records, milestones and a little college. */
+const HOF_KEYS = new Set(["mvp", "allpro", "allstar", "award", "title", "record", "milestone", "allamerican"]);
 
 function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefined, facts: Fact[], notes: string[], player: NonNullable<Step<NflWorld>["player"]>) {
   const hs = w.hs as HsState;
@@ -215,9 +221,10 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     facts.push({ k: "depth", v: placeOf(col, p), t: `${ord(placeOf(col, p))} on the depth chart` });
     notes.push(isStarter(col, p) ? "You're starting from day one." : `You're ${ord(placeOf(col, p))} on the depth chart. Win the job.`);
     player.age = p.age + 1;
+    player.points = (player.points ?? 0) + OFFSEASON_POINTS;
     player.wear = Math.max(0, p.wear - 20);
     const extra = originOf(w.origin).points;
-    if (extra) player.points = extra;
+    if (extra) player.points = (player.points ?? 0) + extra;
   }
 }
 
@@ -242,8 +249,8 @@ function actCollege(w: NflWorld, p: CareerPlayer, todo: string, opt: string | un
       collegeWithout(w, p, g, facts, notes);
     }
     if (col.phase !== "awards" && col.phase !== "offseason") col.phase = "awards";
-    player.points = 14;
-    notes.push("A year of practice: 14 training points.");
+    player.points = 8;
+    notes.push("A year of practice: 8 training points.");
     return;
   }
   if (todo.startsWith("c:hurt:")) {
@@ -300,6 +307,7 @@ function nextCollegeYear(w: NflWorld, p: CareerPlayer, ab: string, facts: Fact[]
   facts.push({ k: "depth", v: placeOf(col, p), t: `${ord(placeOf(col, p))} on the depth chart going into the season` });
   notes.push(isStarter(col, p) ? "You start the season as a starter." : `Camp is over: you're ${ord(placeOf(col, p))} on the chart.`);
   player.age = p.age + 1;
+  player.points = (player.points ?? 0) + OFFSEASON_POINTS;
 }
 
 /** He declares: the league (and its real draft class) is set up now. */
@@ -379,6 +387,7 @@ function draftNight(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]
   if (tm) setPerson(w.cast, { role: "owner", name: castName(w.seed, "owner", tm.ab), note: `Owner, ${tm.n}` });
   if (now && now.t >= 0) mentorFor(w, p);
   player.age = p.age + 1;
+  player.points = (player.points ?? 0) + OFFSEASON_POINTS;
   player.wear = Math.max(0, p.wear - 20);
 }
 
@@ -404,6 +413,7 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
   if (todo === "p:season-end") {
     const r = endSeason(w, p, facts, notes);
     player.age = r.age;
+    player.points = OFFSEASON_POINTS;
     // The offseason heals about half of a season's wear; the rest stays with him.
     player.wear = Math.round(p.wear * 0.5);
     return;
@@ -472,10 +482,13 @@ function retire(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
   w.stage = "retired";
   facts.push({ k: "retire", t: `Retired after ${w.hist.filter((h) => h.stage === "pro").length} pro seasons` });
   facts.push({ k: "stage", v: "retired" });
-  const v = hofVote(w.hist, w.factLog ?? [], p.pos);
-  w.hof = v;
-  facts.push({ k: "hof", v: v.result, t: v.result === "in" ? "Voted into the Hall of Fame" : "Fell short in the Hall of Fame vote" });
-  notes.push(v.result === "in" ? "First ballot." : "The vote didn't go his way.");
+  // The shared legacy score and vote (math.ts), so the Legacy screen's "how close" and the vote agree.
+  const legacy = legacyOf((w.factLog ?? []).map((f) => ({ ...f, s: 0, at: 0 })), w.hist);
+  const vote = sharedHofVote(legacy.score, 1, rngFor(w.seed, "hof").next());
+  w.hof = { score: legacy.score, inputs: legacy.parts.map((x) => ({ k: x.t, t: x.t, v: x.v })), result: vote.inn ? "in" : "out", pct: vote.pct };
+  facts.push({ k: "hof", v: vote.inn ? "in" : "out", t: vote.inn ? `Voted into the Hall of Fame with ${vote.pct} percent of the vote` : `Fell short of the Hall of Fame with ${vote.pct} percent of the vote` });
+  notes.push(vote.inn ? "First ballot." : "The vote didn't go his way.");
+  void p;
 }
 
 // ---------------------------------------------------------------- games
@@ -553,6 +566,85 @@ function orderedRoster(col: ColState, p: CareerPlayer) {
   return [...col.roster.filter((x) => x.p !== p.pos), ...others];
 }
 
+/**
+ * Skip ahead: every game of his in the stretch is simmed from his ratings and handed back in `Step.results` so the
+ * core grows him from each. The weekly choice is left alone (a week skipped is a week of ordinary practice), drills are
+ * skipped, weeks out hurt pass as they would.
+ */
+function skipAhead(w: NflWorld, p0: CareerPlayer, span: string): Step<NflWorld> {
+  const facts: Fact[] = [];
+  const notes: string[] = [];
+  const results: GameResult[] = [];
+  let p = p0;
+  let points = 0;
+  const startStage = w.stage;
+  const startYear = w.stage === "pro" && w.pro ? w.pro.league.season : w.col?.run.year;
+  const startPhase = w.col?.phase;
+  const weeks = span === "week" ? 1 : span === "month" ? 4 : 99;
+  let done = 0;
+  for (let guard = 0; guard < 40 && done < weeks; guard++) {
+    if (w.stage !== startStage) break;
+    if (w.stage === "college" && w.col) {
+      const col = w.col;
+      if (col.phase !== "season" && col.phase !== "post") break;
+      if (span === "season" && startPhase === "season" && col.phase === "post") break;
+      const t = nowOf(w, p).todos.find((x) => x.kind === "game" || x.id.startsWith("c:hurt") || x.id === "c:post" || x.id === "c:rs-season");
+      if (!t) break;
+      if (t.kind !== "game") {
+        const s = actOn(w, p, t.id, {});
+        w = s.world;
+        facts.push(...s.facts);
+        if (s.player?.wear != null) p = { ...p, wear: s.player.wear };
+        done++;
+        continue;
+      }
+      const g = col.run.games.find((x) => x.id === t.id);
+      const wk = col.run.games.findIndex((x) => x.id === t.id);
+      // The week's drill and choice go by.
+      (col.run.drilled ??= []).push(wk);
+      col.run.chose.push(wk);
+      const r = simCareerGame(askOf(w, p, t.id, "sim"));
+      results.push(r);
+      const s = playedOn(w, p, t.id, r);
+      w = s.world;
+      facts.push(...s.facts);
+      p = { ...p, wear: Math.min(100, p.wear + r.wear) };
+      points += s.player?.points ?? 0;
+      done++;
+      if (g && g.kind !== "reg" && g.kind !== "conf" && span !== "season") break;
+    } else if (w.stage === "pro" && w.pro) {
+      const save = w.pro.league;
+      if (w.pro.phase === "decide" || save.week >= 23 || w.pro.league.season !== startYear) break;
+      if (span === "season" && save.week > 18) break;
+      const t = proTodos(w, p).find((x) => x.kind === "game" || x.id === "p:week");
+      if (!t) break;
+      const key = `${save.season}:${save.week}`;
+      (w.pro.drilled ??= []).push(key);
+      w.pro.chose.push(key);
+      if (t.kind !== "game") {
+        const s = actOn(w, p, t.id, {});
+        w = s.world;
+        facts.push(...s.facts);
+        done++;
+        continue;
+      }
+      const r = simCareerGame(askOf(w, p, t.id, "sim"));
+      results.push(r);
+      const s = playedOn(w, p, t.id, r);
+      w = s.world;
+      facts.push(...s.facts);
+      p = { ...p, wear: Math.min(100, p.wear + r.wear) };
+      done++;
+    } else break;
+  }
+  if (results.length) notes.push(`Simmed ${results.length} game${results.length === 1 ? "" : "s"}: ${results.filter((r) => r.won).length}-${results.filter((r) => !r.won).length}.`);
+  const player: NonNullable<Step<NflWorld>["player"]> = { wear: Math.round(p.wear * 10) / 10 };
+  if (points) player.points = points;
+  const b = breaksIn(facts);
+  if (b) player.breaks = b;
+  return { ...step(w, facts, notes, player), ...(results.length ? { results } : {}) };
+}
+
 export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameResult): Step<NflWorld> {
   const w = copy(w0);
   w.n++;
@@ -582,8 +674,10 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
       hsCast(w, hs);
     }
   } else if (w.stage === "college" && w.col) {
+    const backup = !isStarter(w.col, p);
     collegePlayed(w, p, todo, r, facts, notes);
     collegeCast(w);
+    void backup;
     const g = w.col.run.games.find((x) => x.id === todo);
     if (g && (g.kind === "reg" || g.kind === "conf") && w.col.years >= 1) collegeMock(w, p, g.when);
   } else if (w.stage === "predraft" && w.pre && w.pro) {

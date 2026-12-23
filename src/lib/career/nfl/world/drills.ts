@@ -159,7 +159,9 @@ export const drillScore = (reps: number[]) => Math.round(clamp((reps.reduce((a, 
 
 /** What a drill is worth: training points and position-coach trust. */
 export function drillReward(score: number): { points: number; trust: number } {
-  return { points: score >= 85 ? 3 : score >= 60 ? 2 : score >= 30 ? 1 : 0, trust: Math.round((score - 55) / 9) };
+  // Training points come about one a week from the choice off the field; a drill earns the position coach's trust, and a
+  // great one a point on top (the engine's career check assumes about one a week in season and six an offseason).
+  return { points: score >= 90 ? 1 : 0, trust: Math.round((score - 55) / 9) };
 }
 
 // ---------------------------------------------------------------- the combine you play
