@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { liveCountsQuery } from "@/lib/sports-scores-queries";
 import { useDesignMode } from "@/components/design-mode";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BarChart3, ChevronDown, FlaskConical, Gamepad2, Hammer, HeartPulse, Layers, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
+import { BarChart3, ChevronDown, FlaskConical, Gamepad2, HeartPulse, Layers, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
 import { packBadgeQuery } from "@/lib/packs-queries";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -66,7 +66,7 @@ const SECTION_TAGS: Array<{ key: SectionKey; label: string; icon: typeof Trophy;
 
 /** Takes the Games tag's place for whoever can open it (everyone after launch); the daily games are in Levels then. */
 const REBUILD_TAG: (typeof SECTION_TAGS)[number] = {
-  key: "rebuild", label: "Rebuild", icon: Hammer, go: { to: "/rebuild" },
+  key: "rebuild", label: "Gameday", icon: Gamepad2, go: { to: "/rebuild" },
   tone: "border-primary/50 bg-primary/10 text-primary", panel: "border-primary/30", dot: "bg-primary",
   blurb: "Take over a real team in football, basketball, baseball or hockey and run it season after season. Or play the games yourself in Gameday.",
   points: ["Franchise: trades, contracts, the draft and the owner to answer to", "Gameday: play the computer or a real person, casual or ranked, in football and basketball", "The daily games moved to Levels: tap your BB Points at the top"],

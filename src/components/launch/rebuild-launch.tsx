@@ -101,11 +101,11 @@ function Ranks() {
 }
 
 const SCREENS = [
-  { kicker: "New in BB Sports", title: "Rebuild", body: "Take over a real team in football, basketball, baseball or hockey. Fix what's broken and win it all.", art: "field" },
-  { kicker: "Franchise", title: "Build it your way", body: "Real rosters and real ratings. You make the trades, sign the players, run the draft and answer to the owner.", art: "office" },
-  { kicker: "Gameday", title: "Play the games yourself", body: "Football and basketball, against the computer or a real person with both phones live at once.", art: "vs" },
+  { kicker: "New in BB Sports", title: "Gameday", body: "Run a real team for years, or pick one and play the game yourself. It has its own place in the app.", art: "field" },
+  { kicker: "Rebuild", title: "Build it your way", body: "Football, basketball, baseball and hockey, with real rosters. You make the trades, sign the players, run the draft and answer to the owner.", art: "office" },
+  { kicker: "Play Now", title: "Play the games yourself", body: "Football and basketball, against the computer or a real person with both phones live at once.", art: "vs" },
   { kicker: "Ranked", title: "Climb the ranks", body: "Six ranks in each sport and a new season every month. First place takes the champion title.", art: "ranks" },
-  { kicker: "Where things went", title: "Your daily games moved", body: "Rebuild has their spot in the tabs. Tap your BB Points at the top of any screen, then Games.", art: "dailies" },
+  { kicker: "Where things went", title: "Your daily games moved", body: "Gameday has their spot in the tabs. Tap your BB Points at the top of any screen, then Games.", art: "dailies" },
 ] as const;
 
 export function RebuildLaunchPopup() {
@@ -154,7 +154,7 @@ export function RebuildLaunchPopup() {
   const last = at === SCREENS.length - 1;
 
   return createPortal(
-    <div className="games-arcade g-rl fixed inset-0 z-[118] flex flex-col animate-in fade-in duration-300" role="dialog" aria-modal="true" aria-label="Rebuild is here" data-no-pull data-no-tab-swipe>
+    <div className="games-arcade g-rl fixed inset-0 z-[118] flex flex-col animate-in fade-in duration-300" role="dialog" aria-modal="true" aria-label="Gameday is here" data-no-pull data-no-tab-swipe>
       <div className="relative flex-1 overflow-hidden">
         {s.art === "field" ? <FieldArt /> : <div className="g-rl-art" key={s.art}>{s.art === "dailies" ? <Tiles items={DAILIES} /> : s.art === "office" ? <Tiles items={OFFICE} /> : s.art === "ranks" ? <Ranks /> : <Versus />}</div>}
         <button type="button" aria-label="Close" onClick={close} className="absolute right-3 top-[calc(0.75rem+var(--safe-top,0px))] z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white">
@@ -176,7 +176,7 @@ export function RebuildLaunchPopup() {
             {at === 0 ? "Later" : "Back"}
           </button>
           <button type="button" onClick={() => (last ? play() : setAt(at + 1))} className="g-btn g-btn-xl">
-            {last ? "Play Rebuild" : "Next"}
+            {last ? "Open Gameday" : "Next"}
           </button>
         </div>
       </div>

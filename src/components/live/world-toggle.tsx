@@ -3,7 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { lastScoresSport } from "@/lib/scores-sport";
 import type { SportKey } from "@/lib/sports-config";
 import { useQuery } from "@tanstack/react-query";
-import { FlaskConical, Gamepad2, Hammer, HeartPulse, Layers, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
+import { FlaskConical, Gamepad2, HeartPulse, Layers, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
 import { gamesDotQuery } from "@/lib/games/dot";
 import { useAuth } from "@/lib/auth";
 import { packBadgeQuery } from "@/lib/packs-queries";
@@ -58,7 +58,7 @@ export function WorldToggle({ vertical = false }: { vertical?: boolean } = {}) {
         {packReady && !cards && <span aria-hidden className={`absolute ${dot} h-2 w-2 rounded-full bg-primary ring-2 ring-background animate-pulse`} />}
       </Link>
       {showRebuild ? (
-        <Link onClick={(e) => jump(e, inSection("rebuild"), "/rebuild")} to="/rebuild" aria-label="Rebuild" className={`${base} ${rebuild ? on : off}`}><Hammer className={ic} />Rebuild</Link>
+        <Link onClick={(e) => jump(e, inSection("rebuild"), "/rebuild")} to="/rebuild" aria-label="Gameday" className={`${base} ${rebuild ? on : off}`}><Gamepad2 className={ic} />Gameday</Link>
       ) : (
         <Link onClick={(e) => jump(e, inSection("games"), "/games")} to="/games" aria-label={gamesDot.data ? "Games — today's dailies are waiting" : "Games"} className={`${base} relative ${games ? "bg-games/15 text-games" : off}`}>
           <Gamepad2 className={ic} />Games

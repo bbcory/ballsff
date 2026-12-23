@@ -79,7 +79,7 @@ export const setRebuildTester = createServerFn({ method: "POST" })
       if (error) throw new Error(`Couldn't give access: ${String(error.message).slice(0, 140)}`);
       const names = await gs.namesFor(db, [context.userId]);
       const { notify } = await import("./notify.server");
-      await notify([data.user], "games", { title: "You're in the Rebuild beta", body: `${names.get(context.userId)?.name ?? "The admin"} gave you early access: playable football, online head to head and a franchise mode. Tap to open it.`, path: "/rebuild" }).catch(() => undefined);
+      await notify([data.user], "games", { title: "You're in the Gameday beta", body: `${names.get(context.userId)?.name ?? "The admin"} gave you early access: run a franchise, play the games yourself, and go head to head online. Tap to open it.`, path: "/rebuild" }).catch(() => undefined);
     }
     return { ok: true };
   });
