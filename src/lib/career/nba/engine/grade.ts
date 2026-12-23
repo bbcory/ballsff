@@ -9,7 +9,7 @@
  * Pure: it reads the game, never changes it.
  */
 import type { GrowthEvent } from "../../contract";
-import { rimDist } from "@/lib/rebuild/nba/play/court";
+import { CORNER_Y, rimDist } from "@/lib/rebuild/nba/play/court";
 import { CALLS, HZ, type Ent, type Ev, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 
 export interface Note {
@@ -78,10 +78,14 @@ export class Grader {
   /** A shot in the air that he answers for on defense: his man's (contested or not) or one he helped on. */
   private guard: { shooter: number; kind: "man" | "help"; contested: boolean } | null = null;
   /** His own shot in the air. */
-  private mine: { three: boolean; kind: string; post: boolean; chance: number } | null = null;
+  private mine: { three: boolean; kind: string; post: boolean; chance: number; tags: string[] } | null = null;
+  private breakUntil = -1;
+  private orbAt = -999;
+  private madeAt = -999;
   /** His last pass: to whom, and when. */
   private pass: { to: number; n: number } | null = null;
   private pickAt = -999;
+  private guardPost = false;
   private beaten = false;
   private cut = false;
 
@@ -136,6 +140,7 @@ export class Grader {
       case "trip":
         if (me) {
           this.plays++;
+          if (me.side === 1) this.count("defPlays");
           for (const [g, a] of Object.entries(PER_PLAY)) this.grow[g] = (this.grow[g] ?? 0) + a;
         }
         this.guard = this.mine = null;
@@ -166,7 +171,23 @@ export class Grader {
         if (ev.kind === "ft") break;
         if (ev.e === i && me) {
           const post = ev.kind !== "dunk" && ev.dist < 13 && sim.openness(me) < -0.25 && Math.hypot(me.vx, me.vy) < 3.5;
-          this.mine = { three: ev.three, kind: ev.kind, post, chance: ev.chance };
+          // What kind of shot it was, for badge progress (the same tests the badges themselves use).
+          const sp = me.shot?.sp ?? 0;
+          const open = sim.openness(me);
+          const tags: string[] = [];
+          if (ev.kind === "jumper" && !post) {
+            if (open < -0.1) tags.push("toughJ");
+            if (me.caught < 110 && sp < 4) tags.push("catchMake");
+            if (ev.three && me.y <= CORNER_Y) tags.push("cornerMake");
+            if (ev.three && ev.dist > 26.5) tags.push("deepMake");
+            if (sp >= 4) tags.push("pullMake");
+          }
+          if (ev.kind === "layup" && open < 0.1) tags.push("toughLay");
+          if (ev.kind !== "dunk" && ev.dist >= 5 && ev.dist <= 11 && sp > 4) tags.push("floater");
+          if (ev.dist < 6 && n < this.breakUntil) tags.push("breakMake");
+          if (ev.dist < 6 && n - this.orbAt < 170) tags.push("putback");
+          if (sim.game && sim.q >= 4 && sim.gclock < 120 * HZ && Math.abs(sim.score[0] - sim.score[1]) <= 5) tags.push("clutchMake");
+          this.mine = { three: ev.three, kind: ev.kind, post, chance: ev.chance, tags };
           const worth = ev.chance * (ev.three ? 3 : 2);
           if (!ev.auto) {
             if (worth >= 1.04) this.add(WORTH.goodShot, n);
@@ -191,6 +212,7 @@ export class Grader {
         // The other team's shot: is it his to answer for?
         const far = Math.hypot(sh.x - me.x, sh.y - me.y);
         const up = me.jump > 0 || me.hands > 0;
+        this.guardPost = ev.kind !== "dunk" && ev.dist < 13 && Math.hypot(sh.vx, sh.vy) < 3.5;
         if (sh.man === me.i && sim.cover !== "zone") this.guard = { shooter: sh.i, kind: "man", contested: far < 5.2 && (up || far < 3.6) };
         else if (far < 4.6 && up) this.guard = { shooter: sh.i, kind: "help", contested: true };
         break;
@@ -203,6 +225,8 @@ export class Grader {
           if (ev.over !== undefined) this.count("poster");
           if (ev.oop) this.count("oop");
           if (m && m.chance < 0.4) this.count("tough");
+          for (const t of m?.tags ?? []) this.count(t);
+          this.madeAt = n;
           this.count("pts", ev.pts);
         } else if (me && sim.ents[ev.e]!.side === me.side) {
           const sh = sim.ents[ev.e]!;
@@ -234,6 +258,7 @@ export class Grader {
         if (this.guard && this.guard.shooter === ev.e && this.guard.contested) {
           this.add(this.guard.kind === "man" ? WORTH.forcedMiss : WORTH.helpMiss, n);
           this.count(this.guard.kind === "man" ? "stop" : "help");
+          if (this.guardPost) this.count("postStop");
         }
         this.guard = this.mine = null;
         break;
@@ -268,6 +293,7 @@ export class Grader {
         if (ev.e === i) {
           this.add(ev.off ? WORTH.oReb : WORTH.dReb, n);
           this.count(ev.off ? "orb" : "drb");
+          if (ev.off) this.orbAt = n;
         }
         break;
       case "foul":
@@ -277,6 +303,7 @@ export class Grader {
         } else if (ev.on === i && ev.shots > 0) {
           this.add(WORTH.drewFoul, n);
           this.count("drew");
+          if (ev.shots === 1 && n - this.madeAt < 30) this.count("and1");
         }
         break;
       case "ft":
@@ -287,6 +314,9 @@ export class Grader {
         break;
       case "reach":
         if (ev.e === i && !ev.ok) this.add(WORTH.reach, n);
+        break;
+      case "flip":
+        if (ev.live) this.breakUntil = n + 300;
         break;
       case "hot":
         if (ev.e === i && ev.on) this.count("hot");

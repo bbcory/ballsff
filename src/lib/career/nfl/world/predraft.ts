@@ -6,6 +6,7 @@
 import type { RebuildSave } from "@/lib/rebuild/season";
 import type { CareerPlayer, Fact, Todo } from "../../contract";
 import { combineGrade, combineNumbers, combineZ, COMBINE_NAME, COMBINE_UNIT, enterClass, interested, runDraft, type CombineKey } from "./draft";
+import { COMBINE_EVENTS, combineShift } from "./drills";
 import { castName, setPerson } from "./run";
 import type { NflWorld, PreState, SchedGame } from "./state";
 import { rngFor } from "./util";
@@ -44,7 +45,11 @@ export function preTodos(w: NflWorld, p: CareerPlayer): Todo[] {
     return [{ id: g.id, kind: "game", title: "All-star showcase", note: g.stakes ?? "Every team is watching" }];
   }
   if (!has("combine")) {
-    return [{ id: "pre:combine", kind: "choice", title: "The combine", note: "Every number is measured against the players drafted at your position.", options: [{ id: "all", label: "Run every event" }, { id: "nobench", label: "Skip the bench press", note: "Sitting out reads as average" }, { id: "fast", label: "Run the 40 and the drills only" }] }];
+    // Each event is played (drills.ts). Quarterbacks don't bench.
+    const left = COMBINE_EVENTS.filter((e) => !(e.k === "bench" && p.pos === "QB") && pre.scores?.[e.k] == null);
+    const e = left[0];
+    if (e) return [{ id: `pre:combine:${e.k}`, kind: "combine", title: `Combine: ${e.name}`, note: e.how }];
+    return [{ id: "pre:combine", kind: "advance", title: "Combine results", note: "Every number against the players drafted at your position." }];
   }
   const teams = save ? interested(w, save, p).slice(0, 3) : [];
   for (const t of teams) {
@@ -62,12 +67,18 @@ export function preTodos(w: NflWorld, p: CareerPlayer): Todo[] {
 }
 
 /** A non-game predraft step. */
-export function preAct(w: NflWorld, p: CareerPlayer, todo: string, option: string | undefined, facts: Fact[], notes: string[]) {
+export function preAct(w: NflWorld, p: CareerPlayer, todo: string, option: string | undefined, facts: Fact[], notes: string[], score?: number) {
   const pre = w.pre as PreState;
   const save = w.pro?.league;
+  if (todo.startsWith("pre:combine:")) {
+    const k = todo.slice("pre:combine:".length);
+    (pre.scores ??= {})[k] = Math.round(Math.max(0, Math.min(100, score ?? 50)));
+    return;
+  }
   if (todo === "pre:combine") {
-    const skip: CombineKey[] = option === "nobench" ? ["bench"] : option === "fast" ? ["bench", "broad", "vert"] : [];
-    const nums = combineNumbers(p, w.seed, skip);
+    const skip: CombineKey[] = p.pos === "QB" ? ["bench"] : [];
+    const shift = Object.fromEntries(Object.entries(pre.scores ?? {}).map(([k, v]) => [k, combineShift(v)])) as Partial<Record<CombineKey, number>>;
+    const nums = combineNumbers(p, w.seed, skip, shift);
     pre.combine = nums as Record<string, number>;
     const g = combineGrade(combineZ(p.pos, nums));
     pre.combineGrade = g.letter;

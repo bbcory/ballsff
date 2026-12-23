@@ -181,7 +181,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   // The world files wins, losses and big moments; anything it left out is filed here so the story always has them.
   const extra: Fact[] = [];
   if (!has.has("game.win") && !has.has("game.loss")) extra.push({ k: r.won ? "game.win" : "game.loss", v: ask.them.ab });
-  if (!has.has("game.big")) for (const m of r.moments.slice(0, 2)) extra.push({ k: "game.big", v: m.k, t: m.text });
+  if (!has.has("game.big")) for (const m of r.moments.filter((x) => x.text.length > 14).slice(0, 2)) extra.push({ k: "game.big", v: m.k, t: m.text });
   const followers = followersAfter(s, now.stage, ovrOf(k, s.player), r.grade);
   const mid2: CareerSave = { ...take(k, mid, step, extra), story: { ...s.story, followers } };
   const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }));

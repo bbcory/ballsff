@@ -28,6 +28,8 @@ export function badgesOn(p: CareerPlayer): Record<string, number> {
     const t = p.badges[id]?.tier ?? 0;
     if (t > 0) out[id] = t;
   }
+  // His signature ability rides along (it costs no loadout points).
+  if (p.sig && (p.badges[p.sig]?.tier ?? 0) > 0) out[p.sig] = p.badges[p.sig]!.tier;
   return out;
 }
 

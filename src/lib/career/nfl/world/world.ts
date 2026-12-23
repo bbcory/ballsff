@@ -8,14 +8,18 @@ import type { Pos } from "@/lib/rebuild/types";
 import type { CareerPlayer, DraftPick, DraftView, Fact, GameAsk, GameMode, GameResult, Now, Person, SeasonLine, SeasonView, Step, Todo, WorldKit } from "../../contract";
 import { ORIGINS as CONTRACT_ORIGINS } from "../../contract";
 import { COLLEGE_AWARDS, STARTERS_AT, canDeclare, confOf, closeSeason, collegeCast, collegePlayed, collegeTodos, collegeWithout, collegeYear, isStarter, mustLeave, placeOf, portalOffers, seasonScore, shareAt, tagOf } from "./college";
+import { drillById, drillReward } from "./drills";
 import { draftFacts, draftGrade, draftViewOf, enterClass, gradeParts, pickFromGrade, runDraft } from "./draft";
 import { FOOTBALL_GEAR } from "./gear";
+import { COLLEGE_SCENES } from "./scenes-college";
+import { HS_SCENES } from "./scenes-hs";
+import { PRO_SCENES } from "./scenes-pro";
 import { HS_GAMES, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, refreshInterest, starsAfter, starsShown } from "./hs";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { endSeason, faOffers, finishOffseason, firstDraft, hofVote, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
 import { makeRoster, meId, overallNow } from "./roster";
-import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, parentName, personOf, record, seasonLine, setPerson } from "./run";
+import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson } from "./run";
 import { CONFERENCES, school } from "./schools";
 import { quickScore, simCareerGame } from "./sim";
 import { WORLD_VERSION, type ColState, type HsState, type NflWorld, type PreState, type ProState, type SchedGame } from "./state";
@@ -60,10 +64,8 @@ export function createWorld(input: { player: CareerPlayer; seed: number; year: n
   const o = originOf(p.origin);
   const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [] };
   w.hs = createHs(w, p);
-  setPerson(w.cast, { role: "parent", name: parentName(seed, p.last) });
-  setPerson(w.cast, { role: "friend", name: castName(seed, "friend") });
-  setPerson(w.cast, { role: "writer", name: castName(seed, "writer") });
-  setPerson(w.cast, { role: "voice", name: castName(seed, "voice") });
+  // The parent, the friend, the writer and the talk-show voice are the story's own cast; the world names the
+  // people it runs: coaches, the rival on his depth chart, the agent, the general manager and owner, a veteran.
   hsCast(w, w.hs);
   return w;
 }
@@ -135,6 +137,26 @@ export function actOn(w0: NflWorld, p: CareerPlayer, todo: string, input?: { opt
     return step(w, facts, notes, player);
   }
 
+  // The weekly practice drill (college and pro): training points and the position coach's trust.
+  const drill = /^(c|p):drill:(.+):([a-z-]+)$/.exec(todo);
+  if (drill) {
+    const score = clamp(Math.round(input?.score ?? 50), 0, 100);
+    const r = drillReward(score);
+    const def = drillById(drill[3] as string);
+    if (r.points) player.points = r.points;
+    if (drill[1] === "c" && w.col) {
+      w.col.pos.trust = clamp(w.col.pos.trust + r.trust, 0, 100);
+      (w.col.run.drilled ??= []).push(Number(drill[2]));
+    } else if (drill[1] === "p" && w.pro) {
+      (w.pro.drilled ??= []).push(drill[2] as string);
+      const me = leagueMe(w.pro.league, p);
+      if (me) me.tr = clamp((me.tr ?? 60) + r.trust, 0, 100);
+    }
+    notes.push(`${def?.name ?? "Practice"}: ${score}. ${r.points ? `${r.points} training point${r.points === 1 ? "" : "s"}.` : "Nothing earned this time."}`);
+    if (score >= 90) facts.push({ k: "drill.best", v: drill[3] as string, t: `Best rep of the day in ${def?.name ?? "practice"}` });
+    return step(w, facts, notes, player);
+  }
+
   switch (w.stage) {
     case "hs":
       actHs(w, p, todo, opt, facts, notes, player);
@@ -143,7 +165,7 @@ export function actOn(w0: NflWorld, p: CareerPlayer, todo: string, input?: { opt
       actCollege(w, p, todo, opt, facts, notes, player);
       break;
     case "predraft":
-      actPre(w, p, todo, opt, facts, notes, player);
+      actPre(w, p, todo, opt, facts, notes, player, input?.score);
       break;
     case "pro":
       actPro(w, p, todo, opt, facts, notes, player);
@@ -306,11 +328,11 @@ function buildLeague(w: NflWorld, p: CareerPlayer, notes: string[]) {
   void notes;
 }
 
-function actPre(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefined, facts: Fact[], notes: string[], player: NonNullable<Step<NflWorld>["player"]>) {
+function actPre(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefined, facts: Fact[], notes: string[], player: NonNullable<Step<NflWorld>["player"]>, score?: number) {
   if (todo === "pre:league") return buildLeague(w, p, notes);
   if (!w.pro) return;
   if (todo === "pre:draft") return draftNight(w, p, facts, notes, player);
-  preAct(w, p, todo, opt, facts, notes);
+  preAct(w, p, todo, opt, facts, notes, score);
 }
 
 /** The draft itself, then the undrafted market, then the rest of his first offseason. */
@@ -801,6 +823,7 @@ export const footballWorld: WorldKit<NflWorld> = {
   draft: draftOf,
   draftNight: (w): DraftPick[] | null => w.night ?? null,
   gear: FOOTBALL_GEAR,
+  scenes: [...HS_SCENES, ...COLLEGE_SCENES, ...PRO_SCENES],
   coaching: coachingOf,
   nudge: nudgeOf,
   card: cardOf,
