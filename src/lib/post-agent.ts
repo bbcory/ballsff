@@ -2,7 +2,7 @@
  * Post Agent (Dec 16, 2026) — pure rules, tested in tests/post-agent.test.ts.
  *
  * Replaces the content calendar's approve-every-post flow (content-calendar.server.ts). The agent
- * plans 4 X posts and 5 TikToks a day (2 of them informative), builds each from the app's own data, has Claude write it in
+ * plans 4 X posts and 5 TikToks a day (3 for fun, 1 informative, 1 showing off the app), builds each from the app's own data, has Claude write it in
  * the BB Sports voice, fact-checks every number against the data it was given, renders it in the
  * GitHub "Post render" job, and hands it to Buffer to publish at its time. No approvals: Cory gets
  * one summary push a day and a Pause switch (site_settings `post_agent`).
@@ -17,8 +17,8 @@ export type PostFormat = "image" | "video";
 export type StillTemplate = "take" | "list" | "trade" | "moment";
 export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket" | "guess-the-player" | "perfect-season"
   | "birthday-picks" | "stat-shock" | "sim-10000" | "perfect-lineup" | "stat-by-stat" | "points-replay" | "would-you-rather" | "power-12" | "go-nuclear" | "odd-one-out"
-  | InfoTemplate;
-/** The informative TikToks (Dec 18, 2026): two a day on top of the three above. */
+  | "app-spotlight" | InfoTemplate;
+/** The informative TikToks (Dec 18, 2026): one a day since Dec 23, 2026 (two before; they got half the views of the games). */
 export type InfoTemplate = "game-day" | "intel-report" | "start-sit" | "waiver-wire";
 export const INFO_TEMPLATES: readonly InfoTemplate[] = ["game-day", "intel-report", "start-sit", "waiver-wire"];
 export type PostTemplate = StillTemplate | VideoTemplate;
@@ -61,18 +61,18 @@ export const TIKTOK_WEEK: Record<number, [VideoTemplate, VideoTemplate, VideoTem
 };
 
 /**
- * The informative TikTok pair by weekday (Sun = 0): [early, late]. "game" = Game Day Breakdown, timed off that
- * day's last kickoff (gameDayTime); on a day with no game it becomes INFO_NO_GAME. Follows the fantasy week:
- * waivers Tuesday (deep adds Wednesday), start/sit before games, intel in between.
+ * The day's informative TikTok (Sun = 0). "game" = Game Day Breakdown, timed off that day's last kickoff
+ * (gameDayTime); on a day with no game the second one goes out instead. Follows the fantasy week: waivers
+ * Tuesday, intel Wednesday, start/sit before the games.
  */
-export const INFO_WEEK: Record<number, [InfoTemplate, InfoTemplate | "game"]> = {
-  0: ["start-sit", "game"],
-  1: ["intel-report", "game"],
-  2: ["waiver-wire", "intel-report"],
-  3: ["intel-report", "waiver-wire"],
-  4: ["start-sit", "game"],
-  5: ["intel-report", "start-sit"],
-  6: ["start-sit", "game"],
+export const INFO_WEEK: Record<number, [InfoTemplate] | ["game", InfoTemplate]> = {
+  0: ["start-sit"],
+  1: ["game", "intel-report"],
+  2: ["waiver-wire"],
+  3: ["intel-report"],
+  4: ["game", "start-sit"],
+  5: ["start-sit"],
+  6: ["game", "intel-report"],
 };
 
 /** Eastern HH:MM of an instant. */
@@ -98,7 +98,7 @@ export function gameDayTime(day: string, kickoffs: readonly string[]): string | 
 const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
 /**
- * One day's posts: 4 on X, 5 on TikTok (3 from TIKTOK_WEEK, 2 informative from INFO_WEEK). X: morning list, lunch take, afternoon trade, evening take
+ * One day's posts: 4 on X, 5 on TikTok (3 from TIKTOK_WEEK, 1 informative from INFO_WEEK, 1 app spotlight). X: morning list, lunch take, afternoon trade, evening take
  * (the evening take gives way to a Big Moment when one happens). TikTok: TIKTOK_WEEK; Sunday's
  * afternoon TikTok moves to just before the games (games own 1–7 PM).
  */
@@ -107,15 +107,14 @@ export function planDay(day: string, kickoffs: readonly string[] = []): PlannedP
   const list = LIST_TOPIC[dow]!;
   const sunday = dow === 0;
   const [a, b, c] = TIKTOK_WEEK[dow]!;
-  // Informative pair: the early one before Sunday's 1 PM games, else after lunch; the late one at the game's time or the evening.
-  const [early, late] = INFO_WEEK[dow]!;
-  const game = late === "game" ? gameDayTime(day, kickoffs) : null;
-  const lateTemplate: InfoTemplate = late !== "game" ? late : game ? "game-day" : early === "intel-report" ? "start-sit" : "intel-report";
-  // Sunday afternoons belong to the games; with no game that night the fill-in goes out after the late TikToks.
-  const lateTime = game ?? (sunday ? "22:24" : "18:48");
-  let earlyTime = sunday ? "09:48" : "13:24";
-  // Keep the two an hour apart (a 4:30 PM last kickoff puts the breakdown at 1:28).
-  if (Math.abs(minutes(earlyTime) - minutes(lateTime)) < 60) earlyTime = minutes(lateTime) >= 12 * 60 ? "10:24" : "15:24";
+  // Sunday's informative one goes out before the 1 PM games. A Game Day Breakdown goes out at the game's own time.
+  const [first, fallback] = INFO_WEEK[dow]!;
+  const game = first === "game" ? gameDayTime(day, kickoffs) : null;
+  const info: InfoTemplate = first !== "game" ? first : game ? "game-day" : fallback!;
+  const infoTime = game ?? (sunday ? "09:48" : "13:24");
+  // The app spotlight takes the evening, or lunch when the breakdown is within an hour of it. Sunday
+  // afternoons belong to the games, so it goes out after the late TikTok.
+  const spotTime = sunday ? "22:24" : Math.abs(minutes(infoTime) - minutes("18:48")) < 60 ? "13:24" : "18:48";
   return [
     { slot: 1, platform: "x", format: "image", template: "list", kind: list.kind, time: sunday ? "09:46" : "09:12" },
     { slot: 2, platform: "x", format: "image", template: "take", kind: "take", time: sunday ? "11:38" : "12:24" },
@@ -126,8 +125,8 @@ export function planDay(day: string, kickoffs: readonly string[] = []): PlannedP
     // nothing about current form or the rest of the season can be said truthfully (post-agent-timing.ts).
     { slot: 12, platform: "tiktok", format: "video", template: b, kind: b, time: sunday ? "12:10" : "16:12" },
     { slot: 13, platform: "tiktok", format: "video", template: c, kind: c, time: sunday ? "21:18" : "20:36" },
-    { slot: 14, platform: "tiktok", format: "video", template: early, kind: early, time: earlyTime },
-    { slot: 15, platform: "tiktok", format: "video", template: lateTemplate, kind: lateTemplate, time: lateTime },
+    { slot: 14, platform: "tiktok", format: "video", template: info, kind: info, time: infoTime },
+    { slot: 15, platform: "tiktok", format: "video", template: "app-spotlight", kind: "app-spotlight", time: spotTime },
   ];
 }
 
@@ -162,12 +161,31 @@ export function lateWindowMs(platform: PostPlatform) {
   return platform === "x" ? 45 * 60_000 : 2 * 3_600_000;
 }
 
+/** The window for one post: informative ones are about games about to start (20 minutes); the app spotlight never goes stale (4 hours). */
+export function lateWindowFor(platform: PostPlatform, template: string) {
+  if ((INFO_TEMPLATES as readonly string[]).includes(template)) return 20 * 60_000;
+  return template === "app-spotlight" ? 4 * 3_600_000 : lateWindowMs(platform);
+}
+
 /**
- * Posts are written this far ahead: close enough that the numbers are still true when they go out (a day
- * ahead, Monday's posts were written before Sunday's games; Dec 20, 2026), far enough that the render job
- * (every 20 min, GitHub's timers can run an hour or two late) has several tries.
+ * How far ahead posts are written. GitHub is told to run the render job every 20 minutes but starts it three
+ * to five times a day, five to nine hours apart (measured Dec 16-23, 2026). At six hours ahead, 4 posts out of 18 were
+ * written and then never made. Twelve hours always has a run in it. What may be said is checked against the
+ * post's own time (post-agent-timing.ts), so the longer lead leaves people out rather than going stale.
  */
-export const WRITE_AHEAD_MS = 6 * 3_600_000;
+export const WRITE_AHEAD_MS = 12 * 3_600_000;
+/** The mornings after a night game (Monday, Tuesday, Friday) wait for the night to finish: never before 1:30 AM Eastern that day. */
+const AFTER_NIGHT_GAME = new Set([1, 2, 5]);
+/** The moment a post may be written. */
+export function writeFrom(postAt: string): number {
+  const at = Date.parse(postAt), day = easternDay(at);
+  const lead = at - WRITE_AHEAD_MS;
+  return AFTER_NIGHT_GAME.has(new Date(`${day}T12:00:00Z`).getUTCDay()) ? Math.max(lead, Date.parse(easternToUtc(day, "01:30"))) : lead;
+}
+/** A post whose player got hurt is written again if this much time is left; otherwise it is dropped. */
+export const REWRITE_MS = 60 * 60_000;
+/** A post this close to its time and still not made gets the admin told. */
+export const LATE_ALERT_MS = 90 * 60_000;
 /** Rendered posts are handed to Buffer this far ahead, after one more check on the players in them. */
 export const QUEUE_AHEAD_MS = 2.5 * 3_600_000;
 export const BUFFER_QUEUE_CAP = 9;
@@ -256,6 +274,7 @@ export const LIMITS: Record<PostTemplate, TextLimits> = {
   "power-12": { caption: 300 },
   "go-nuclear": { caption: 300 },
   "odd-one-out": { caption: 300 },
+  "app-spotlight": { caption: 300 },
   "game-day": { caption: 300 },
   "intel-report": { caption: 300 },
   "start-sit": { caption: 300 },

@@ -38,10 +38,17 @@ function renderStill(post, out) {
   if (!existsSync(out) || statSync(out).size < 20_000) throw new Error("The screenshot came out empty.");
 }
 
-function renderVideo(post, out) {
+async function renderVideo(post, out) {
   const dir = mkdtempSync(join(tmpdir(), "ep-"));
   const ep = join(dir, "episode.json");
-  writeFileSync(ep, JSON.stringify(post.data));
+  let data = post.data;
+  // The app spotlight is the live app being used: record it now, next to the episode file.
+  if (post.template === "app-spotlight") {
+    const { captureFeature } = await import("./capture.mjs");
+    const shots = join(dir, "shots");
+    data = { ...data, ...(await captureFeature({ feature: data.feature, sport: data.sport }, shots)), dir: shots };
+  }
+  writeFileSync(ep, JSON.stringify(data));
   execFileSync("bash", [join(ROOT, "social/templates/render.sh"), post.template, ep, out], { stdio: "inherit", timeout: 15 * 60_000 });
   if (!existsSync(out) || statSync(out).size < 100_000) throw new Error("The video came out empty.");
 }
@@ -75,28 +82,38 @@ async function main() {
   if (process.argv[2] === "--local") {
     const post = JSON.parse(readFileSync(process.argv[3], "utf8"));
     const out = resolve(process.argv[4]);
-    (post.format === "video" ? renderVideo : renderStill)(post, out);
+    if (post.format === "video") await renderVideo(post, out); else renderStill(post, out);
     console.log(`rendered ${out}`);
     return;
   }
   if (!process.env.HQ_URL || !(process.env.HQ_JOB_TOKEN || canOidc())) { console.log("No HQ_URL, or no job token and no GitHub token; nothing to do."); return; }
-  const { jobs = [] } = await call({ action: "claim", limit: Number(process.env.RENDER_LIMIT || 4) });
-  console.log(`${jobs.length} post(s) to render`);
-  let failed = 0;
-  for (const job of jobs) {
-    const out = join(mkdtempSync(join(tmpdir(), "out-")), job.path.split("/").pop());
-    try {
-      (job.format === "video" ? renderVideo : renderStill)(job, out);
-      await upload(job.uploadUrl, out, job.format === "video" ? "video/mp4" : "image/png");
-      await call({ action: "done", id: job.id, ok: true, path: job.path });
-      console.log(`done ${job.platform} ${job.template} ${job.id}`);
-    } catch (e) {
-      failed++;
-      const msg = e instanceof Error ? e.message : String(e);
-      console.error(`failed ${job.id}: ${msg}`);
-      await call({ action: "done", id: job.id, ok: false, path: job.path, error: msg.slice(0, 1500) }).catch(() => {});
+  // Keep going until nothing is waiting: the next run may be hours away (GitHub starts this job three to five
+  // times a day whatever the timer says). A post that failed here is left for the next run.
+  const limit = Number(process.env.RENDER_LIMIT || 4), until = Date.now() + 45 * 60_000, bad = [];
+  let failed = 0, done = 0;
+  while (Date.now() < until) {
+    const { jobs = [] } = await call({ action: "claim", limit, skip: bad.slice(-40) });
+    console.log(`${jobs.length} post(s) to render`);
+    // (An app version that doesn't know `skip` hands the failed ones straight back: stop there.)
+    if (!jobs.some((j) => !bad.includes(j.id))) break;
+    for (const job of jobs) {
+      const out = join(mkdtempSync(join(tmpdir(), "out-")), job.path.split("/").pop());
+      try {
+        if (job.format === "video") await renderVideo(job, out); else renderStill(job, out);
+        await upload(job.uploadUrl, out, job.format === "video" ? "video/mp4" : "image/png");
+        await call({ action: "done", id: job.id, ok: true, path: job.path });
+        done++;
+        console.log(`done ${job.platform} ${job.template} ${job.id}`);
+      } catch (e) {
+        failed++;
+        bad.push(job.id);
+        const msg = e instanceof Error ? e.message : String(e);
+        console.error(`failed ${job.id}: ${msg}`);
+        await call({ action: "done", id: job.id, ok: false, path: job.path, error: msg.slice(0, 1500) }).catch(() => {});
+      }
     }
   }
+  console.log(`${done} made, ${failed} failed`);
   if (failed) process.exitCode = 1;
 }
 

@@ -2,6 +2,7 @@
  * Rebuild MLB — a franchise save on screen: the shell, the five tabs, and the sheets that open over them.
  * Mounted by routes/rebuild.$slot.tsx for baseball slots ("m0"…), so baseball needs no route file of its own.
  */
+import { Dock } from "@/components/rebuild/app/frame";
 import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { Briefcase, Home, Sprout, Trophy, Users } from "lucide-react";
@@ -62,18 +63,7 @@ export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSe
   };
   const close = (n: Partial<MlbSearch>) => () => go(n, true);
 
-  const bottom = (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[var(--safe-bottom,0px)] backdrop-blur-md">
-      <div className="mx-auto flex max-w-xl desk:max-w-4xl">
-        {([["hub", "Home", Home], ["team", "Team", Users], ["office", "Office", Briefcase], ["draft", "Farm", Sprout], ["league", "League", Trophy]] as const).map(([k, label, Icon]) => (
-          <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => (tab === k ? window.scrollTo({ top: 0, behavior: "smooth" }) : go({ tab: k, view: undefined, deal: undefined }, true))} className={`flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${tab === k ? "text-[var(--tm-ink)]" : "text-muted-foreground"}`}>
-            <Icon className="h-5 w-5" aria-hidden />
-            {label}
-          </button>
-        ))}
-      </div>
-    </nav>
-  );
+  const bottom = <Dock label="Franchise" value={tab} items={[["hub", "Home", Home], ["team", "Team", Users], ["office", "Office", Briefcase], ["draft", "Farm", Sprout], ["league", "League", Trophy]] as const} onPick={(k) => (go({ tab: k, view: undefined, deal: undefined }, true), window.scrollTo({ top: 0 }))} />;
 
   return (
     <RebuildShell title={team.n} subtitle={`${save.season} · ${whenOf(save)}`} team={{ c: team.c, c2: team.c2 } as never} bottom={bottom} focus>

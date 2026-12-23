@@ -35,7 +35,7 @@ export function WinterDesk(props: HomeProps) {
       </Section>
       <div className="mt-3">
         <Cta disabled={!!busy || !!stop} onClick={move} sub={stop ?? (fa ? `Week ${w.week + 1} of ${w.weeks}. Clubs bid, players choose.` : next ? undefined : "162 games start now")}>
-          {busy ?? (fa ? (left > 1 ? "Play out this week" : "Finish free agency") : next ? `On to ${STAGE_NAME[next].toLowerCase()}` : "Play ball: Opening Day")}
+          {busy ?? (fa ? (left > 1 ? "Play out this week" : "Finish free agency") : next ? `On to ${next === "rule5" ? "the Rule 5 draft" : STAGE_NAME[next].toLowerCase()}` : "Play ball: Opening Day")}
         </Cta>
       </div>
       <StageBody {...props} />

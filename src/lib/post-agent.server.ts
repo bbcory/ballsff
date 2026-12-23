@@ -22,8 +22,8 @@ import { isRelevant } from "./post-agent-sense";
 import type { LabPlayer, LabPool } from "./lab";
 import type { Forecast } from "./prediction-engine";
 import {
-  addDays, blindSlots, BUFFER_QUEUE_CAP, checkPost, daySeed, easternDay, easternToUtc, initials, LIST_TOPIC, lateWindowMs, LIMITS,
-  INFO_TEMPLATES, normalizeSettings, ordinal, planDay, playBracket, postCast, QUEUE_AHEAD_MS, round1, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, VOICE, WRITE_AHEAD_MS,
+  addDays, blindSlots, BUFFER_QUEUE_CAP, checkPost, daySeed, easternDay, easternToUtc, initials, LATE_ALERT_MS, LIST_TOPIC, lateWindowFor, LIMITS,
+  INFO_TEMPLATES, normalizeSettings, ordinal, planDay, playBracket, postCast, QUEUE_AHEAD_MS, REWRITE_MS, round1, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, VOICE, WRITE_AHEAD_MS, writeFrom,
   type PostAgentSettings, type PostPlatform, type PostTemplate, allowedNumbers, numbersIn,
 } from "./post-agent";
 import type { VideoExtra } from "./post-agent-videos/shared";
@@ -679,8 +679,8 @@ export async function writeDue(now = Date.now(), max = 4) {
   const conn = await db();
   const { data } = await conn.from("post_queue").select("*").eq("status", "planned")
     .gte("post_at", new Date(now).toISOString()).lte("post_at", new Date(now + WRITE_AHEAD_MS).toISOString())
-    .order("post_at").limit(max);
-  const rows = (data ?? []) as QueueRow[];
+    .order("post_at").limit(20);
+  const rows = ((data ?? []) as QueueRow[]).filter((r) => writeFrom(r.post_at) <= now).slice(0, max);
   if (!rows.length) return { written: 0, dropped: 0 };
   const full = await snapshot();
   if (!full) return { written: 0, dropped: 0, error: "no Lab snapshot" };
@@ -761,7 +761,7 @@ export async function writeDue(now = Date.now(), max = 4) {
     }
     await conn.from("post_queue").update({
       status: "ready", template: built.template, data: merge(built.template, built.data, w.out), facts: built.facts,
-      caption: String(w.out["caption"] ?? ""), checks: { writer: w.writer, attempts: w.attempts, passed: true, at: nowIso(), ...(w.writer === "no-ai" && w.note ? { why: w.note } : {}), ...(built.swap ? { swap: built.swap } : {}) }, error: null, updated_at: nowIso(),
+      caption: String(w.out["caption"] ?? ""), checks: { writer: w.writer, attempts: w.attempts, passed: true, at: nowIso(), ...(row.checks?.["rewrites"] ? { rewrites: row.checks["rewrites"] } : {}), ...(w.writer === "no-ai" && w.note ? { why: w.note } : {}), ...(built.swap ? { swap: built.swap } : {}) }, error: null, updated_at: nowIso(),
     }).eq("id", row.id).eq("status", "planned");
     written++;
   }
@@ -770,24 +770,30 @@ export async function writeDue(now = Date.now(), max = 4) {
 
 /* --------------------------------------------------------------- rendering (GitHub job) */
 
+/** Making one takes a few minutes: a post is only worth making if it can still go out after that. */
+const RENDER_MS = 6 * 60_000;
+const worthMaking = (r: Pick<QueueRow, "platform" | "template" | "post_at">, now: number) => now + RENDER_MS - Date.parse(r.post_at) < lateWindowFor(r.platform, r.template);
+/** Longest any post may still go out late (the app spotlight): how far back to look for one worth making. */
+const LATEST_MS = 4 * 3_600_000;
+
 /** How many posts the render job would find (ready, or stuck rendering). Cheap: the job skips its setup on 0. */
 export async function waitingRenders(now = Date.now()) {
   const conn = await db();
-  const { count } = await conn.from("post_queue").select("id", { count: "exact", head: true })
-    .in("status", ["ready", "rendering"]).gte("post_at", new Date(now).toISOString());
-  return { waiting: count ?? 0 };
+  const { data } = await conn.from("post_queue").select("platform, template, post_at")
+    .in("status", ["ready", "rendering"]).gte("post_at", new Date(now - LATEST_MS).toISOString());
+  return { waiting: ((data ?? []) as Array<Pick<QueueRow, "platform" | "template" | "post_at">>).filter((r) => worthMaking(r, now)).length };
 }
 
-/** Ready posts for the render job, each with a one-time upload link. Stuck claims (30 min) go back to ready, at most 3 tries. */
-export async function claimRenders(limit = 4, now = Date.now()) {
+/** Ready posts for the render job, each with a one-time upload link. Stuck claims (30 min) go back to ready, at most 3 tries. `skip`: posts this run already failed at. */
+export async function claimRenders(limit = 4, skip: readonly string[] = [], now = Date.now()) {
   const conn = await db();
   const { data: stuck } = await conn.from("post_queue").select("id, attempts").eq("status", "rendering").lt("claimed_at", new Date(now - 30 * 60_000).toISOString());
   for (const r of (stuck ?? []) as Array<{ id: string; attempts: number }>) {
     await conn.from("post_queue").update(r.attempts >= 3 ? { status: "failed", error: "The render job didn't finish it three times.", updated_at: nowIso() } : { status: "ready", updated_at: nowIso() }).eq("id", r.id).eq("status", "rendering");
   }
-  const { data } = await conn.from("post_queue").select("*").eq("status", "ready").gte("post_at", new Date(now).toISOString()).order("post_at").limit(limit);
+  const { data } = await conn.from("post_queue").select("*").eq("status", "ready").gte("post_at", new Date(now - LATEST_MS).toISOString()).order("post_at").limit(30);
   const jobs = [];
-  for (const row of (data ?? []) as QueueRow[]) {
+  for (const row of ((data ?? []) as QueueRow[]).filter((r) => worthMaking(r, now) && !skip.includes(r.id)).slice(0, limit)) {
     const { data: claimed } = await conn.from("post_queue").update({ status: "rendering", claimed_at: nowIso(), attempts: row.attempts + 1, updated_at: nowIso() })
       .eq("id", row.id).eq("status", "ready").select("id").maybeSingle();
     if (!claimed) continue;
@@ -826,6 +832,66 @@ export async function finishRender(id: string, ok: boolean, path: string, error?
 
 /* --------------------------------------------------------------- Buffer */
 
+/** Posts about this week's game need their players playing; recaps and season rankings stay true either way. */
+const mustPlay = (r: QueueRow) => (INFO_TEMPLATES as readonly string[]).includes(r.template) || r.template === "go-nuclear" || r.template === "sim-10000" || (r.template === "list" && r.kind !== "booms");
+const mustBeHealthy = (r: QueueRow) => mustPlay(r) || ["take", "trade", "fleece-or-fair", "would-you-rather"].includes(r.template);
+
+/**
+ * The posts whose players are all still healthy (news between writing and posting). One that isn't goes back to
+ * be written again around someone else when there's an hour or more left (twice at most), otherwise it's dropped.
+ */
+async function stillHealthy(rows: QueueRow[], now: number): Promise<QueueRow[]> {
+  if (!rows.some(mustBeHealthy)) return rows;
+  const snapNow = await snapshot();
+  if (!snapNow) return rows;
+  const conn = await db();
+  const { playingThisWeek } = await import("./post-agent-videos/info");
+  const { cleanTag } = await import("./post-agent-sense");
+  const byId = new Map((snapNow.pool.players as LabPlayer[]).map((p) => [p.id, p]));
+  const keep: QueueRow[] = [];
+  for (const r of rows) {
+    if (!mustBeHealthy(r)) { keep.push(r); continue; }
+    const ids = ((r.facts as { ids?: unknown } | null)?.ids as string[] | undefined) ?? [];
+    // Kickoff already passed is fine here (a Game Day star's own game is the one about to start); status is what changed.
+    const gone = ids.map((id) => byId.get(id)).filter((p): p is LabPlayer => Boolean(p) && (mustPlay(r) ? !playingThisWeek(p!) : !cleanTag(p!.injury)));
+    if (!gone.length) { keep.push(r); continue; }
+    const why = `${gone.map((p) => `${p.name} (${p.injury || "not expected to play"})`).join(", ")} ${mustPlay(r) ? "no longer playing" : "picked up an injury tag"}.`;
+    const rewrites = Number(r.checks?.["rewrites"] ?? 0);
+    const again = rewrites < 2 && Date.parse(r.post_at) - now >= REWRITE_MS;
+    await conn.from("post_queue").update(again
+      ? { status: "planned", template: r.kind in LIMITS ? (r.kind as PostTemplate) : r.template, checks: { rewrites: rewrites + 1 }, error: `Being written again: ${why}`, updated_at: nowIso() }
+      : { status: "dropped", error: `Dropped before posting: ${why}`, updated_at: nowIso() }).eq("id", r.id).eq("status", r.status);
+  }
+  return keep;
+}
+
+/** Every 30 minutes: posts written but not sent yet, checked against the latest injury news while there's still time to redo them. */
+export async function recheckWritten(now = Date.now()) {
+  const conn = await db();
+  const { data } = await conn.from("post_queue").select("*").in("status", ["ready", "rendered"]).gte("post_at", new Date(now + REWRITE_MS).toISOString()).order("post_at").limit(20);
+  const rows = (data ?? []) as QueueRow[];
+  return { rechecked: rows.length - (await stillHealthy(rows, now)).length };
+}
+
+/** Written, close to its time, and still not made: GitHub hasn't started the render job. The admin is told once per post. */
+export async function warnUnmade(now = Date.now()) {
+  const conn = await db();
+  const { data } = await conn.from("post_queue").select("id, platform, post_at").in("status", ["ready", "rendering"])
+    .gte("post_at", new Date(now).toISOString()).lte("post_at", new Date(now + LATE_ALERT_MS).toISOString());
+  const { once, notify } = await import("./notify.server");
+  const fresh = [];
+  for (const r of (data ?? []) as Array<{ id: string; platform: PostPlatform; post_at: string }>) if (await once(`post-unmade:${r.id}`)) fresh.push(r);
+  if (!fresh.length) return { warned: 0 };
+  const at = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(fresh[0]!.post_at));
+  const where = fresh[0]!.platform === "x" ? "X post" : "TikTok";
+  await notify(await adminIds(), "league_announcements", {
+    title: "Post Agent: running late",
+    body: `The ${at} ${where}${fresh.length > 1 ? ` and ${fresh.length - 1} more` : ""} is written but the picture or video isn't made yet. To hurry it: GitHub, Actions, Post render, Run workflow.`,
+    path: "/admin/posts",
+  }).catch(() => null);
+  return { warned: fresh.length };
+}
+
 /** Hand rendered posts to Buffer at their exact time (up to QUEUE_AHEAD_MS ahead). Late ones are dropped. */
 export async function queueDue(now = Date.now(), settings?: PostAgentSettings) {
   const s = settings ?? (await readSettings());
@@ -834,41 +900,13 @@ export async function queueDue(now = Date.now(), settings?: PostAgentSettings) {
   const { data: late } = await conn.from("post_queue").select("id, platform, template, post_at, status").in("status", ["planned", "ready", "rendering", "rendered"]).lt("post_at", new Date(now).toISOString());
   let missed = 0;
   for (const r of (late ?? []) as Array<{ id: string; platform: PostPlatform; template: string; post_at: string; status: string }>) {
-    // Informative posts are about games that are about to start: 20 minutes late at most.
-    const window = (INFO_TEMPLATES as readonly string[]).includes(r.template) ? 20 * 60_000 : lateWindowMs(r.platform);
-    if (now - Date.parse(r.post_at) <= window) continue;
+    if (now - Date.parse(r.post_at) <= lateWindowFor(r.platform, r.template)) continue;
     await conn.from("post_queue").update({ status: "dropped", error: `Missed its time (was ${r.status}).`, updated_at: nowIso() }).eq("id", r.id).eq("status", r.status);
     missed++;
   }
   if (!s.enabled) return { queued: 0, missed, off: true };
   const { data } = await conn.from("post_queue").select("*").eq("status", "rendered").lte("post_at", new Date(now + QUEUE_AHEAD_MS).toISOString()).order("post_at").limit(10);
-  const isInfo = (r: QueueRow) => (INFO_TEMPLATES as readonly string[]).includes(r.template);
-  let rows = ((data ?? []) as QueueRow[]).filter((r) => s.platforms.includes(r.platform));
-  // Last check before a post leaves: the players it is about are still healthy (news between writing and
-  // posting). Posts about this week's game need them still playing; recaps and season rankings stay true either way.
-  const mustPlay = (r: QueueRow) => isInfo(r) || r.template === "go-nuclear" || r.template === "sim-10000" || (r.template === "list" && r.kind !== "booms");
-  const mustBeHealthy = (r: QueueRow) => mustPlay(r) || ["take", "trade", "fleece-or-fair", "would-you-rather"].includes(r.template);
-  if (rows.some(mustBeHealthy)) {
-    const snapNow = await snapshot();
-    if (snapNow) {
-      const { playingThisWeek } = await import("./post-agent-videos/info");
-      const { cleanTag } = await import("./post-agent-sense");
-      const byId = new Map((snapNow.pool.players as LabPlayer[]).map((p) => [p.id, p]));
-      const keep: QueueRow[] = [];
-      for (const r of rows) {
-        if (!mustBeHealthy(r)) { keep.push(r); continue; }
-        const ids = ((r.facts as { ids?: unknown } | null)?.ids as string[] | undefined) ?? [];
-        // Kickoff already passed is fine here (a Game Day star's own game is the one about to start); status is what changed.
-        const gone = ids.map((id) => byId.get(id)).filter((p): p is LabPlayer => Boolean(p) && (mustPlay(r) ? !playingThisWeek(p!) : !cleanTag(p!.injury)));
-        if (gone.length) {
-          await conn.from("post_queue").update({ status: "dropped", error: `Dropped before posting: ${gone.map((p) => `${p.name} (${p.injury || "not expected to play"})`).join(", ")} ${mustPlay(r) ? "no longer playing" : "picked up an injury tag"}.`, updated_at: nowIso() }).eq("id", r.id).eq("status", "rendered");
-          continue;
-        }
-        keep.push(r);
-      }
-      rows = keep;
-    }
-  }
+  const rows = await stillHealthy(((data ?? []) as QueueRow[]).filter((r) => s.platforms.includes(r.platform)), now);
   if (!rows.length) return { queued: 0, missed };
   const { bufferChannels, pickChannel, bufferCreatePost } = await import("./buffer.server");
   const ch = await bufferChannels();
@@ -960,15 +998,18 @@ export async function dailySummary(now = Date.now()) {
 
 /* --------------------------------------------------------------- the two timers */
 
-/** Every 30 minutes (the old content-plan schedule): plan, write, hand off, check, summarize. */
+/** Every 30 minutes (the old content-plan schedule): plan, recheck, write, hand off, check, summarize. */
 export async function runPostAgent(now = Date.now()) {
   const s = await readSettings();
   const planned = await ensurePlan(now);
+  // Rechecked first, so a post sent back is rewritten in this same run.
+  const recheck = await recheckWritten(now).catch(() => ({ rechecked: 0 }));
   const written = await writeDue(now);
   const queue = await queueDue(now, s);
   const sync = await syncQueued(now);
+  const warn = s.enabled ? await warnUnmade(now).catch(() => ({ warned: 0 })) : { warned: 0 };
   const summary = await dailySummary(now).catch(() => ({ summary: 0 }));
-  return { enabled: s.enabled, planned, ...written, ...queue, ...sync, ...summary };
+  return { enabled: s.enabled, planned, ...recheck, ...warn, ...written, ...queue, ...sync, ...summary };
 }
 
 /** Every 2 minutes (the old social-publish schedule): only the cheap hand-off and check. */

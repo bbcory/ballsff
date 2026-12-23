@@ -11,7 +11,7 @@
  */
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { CORNER_Y, CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
+import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
 import { Arena } from "./arena3d";
 import { Fx } from "./fx3d";
 import { hash, Rig, type RigCtx, type TeamLook } from "./player3d";
@@ -379,6 +379,9 @@ export class Court3D {
   private mark: THREE.Mesh;
   private job: THREE.Mesh;
   private markMat: THREE.MeshBasicMaterial;
+  private jobMat: THREE.MeshBasicMaterial;
+  private wasMe = -1;
+  private hoops: THREE.Group[] = [];
   private ringInMat: THREE.MeshBasicMaterial;
   private flashT = 9;
   private flashColor = 0xffffff;
@@ -473,7 +476,7 @@ export class Court3D {
 
     if (away) {
       const { main, trim, mainCss, trimCss } = paints(kit);
-      this.arena = new Arena({ main, trim, mainCss, trimCss, name: kit.name, city: kit.city, ab: kit.ab, away: paints(away).main, awayName: away.name });
+      this.arena = new Arena({ main, trim, mainCss, trimCss, name: kit.name, city: kit.city, ab: kit.ab, away: paints(away).main, awayName: away.name, awayAb: away.ab, awayCss: paints(away).mainCss });
       this.scene.add(this.arena.group);
       this.disposables.push(this.arena);
     }
@@ -542,14 +545,14 @@ export class Court3D {
       this.scene.add(m);
     }
     // Your player: a ring under his feet.
-    this.markMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
-    const markGeo = new THREE.RingGeometry(1.2, 1.52, 44);
+    this.markMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
+    const markGeo = new THREE.RingGeometry(1.25, 1.85, 48);
     this.mark = new THREE.Mesh(markGeo, this.markMat);
     this.mark.rotation.x = -Math.PI / 2;
     this.mark.renderOrder = 2;
     this.mark.visible = false;
     this.scene.add(this.mark);
-    const jobMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+    const jobMat = (this.jobMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }));
     const jobGeo = new THREE.RingGeometry(0.75, 0.95, 28);
     this.job = new THREE.Mesh(jobGeo, jobMat);
     this.job.rotation.x = -Math.PI / 2;
@@ -640,6 +643,16 @@ export class Court3D {
     rack.position.set(X(-5.5), 0, 21);
     rack.rotation.y = Math.PI / 2;
     this.scene.add(rack);
+  }
+
+  /** How many dribbles hit the floor since last asked (for the sound). */
+  takeBounces(): number {
+    let n = 0;
+    for (const r of this.rigs) {
+      n += r.bounces;
+      r.bounces = 0;
+    }
+    return n;
   }
 
   /** Floor, walls, lights and the hoop. */
@@ -823,6 +836,7 @@ export class Court3D {
     }
     hoop.traverse((o) => o.layers.enable(1));
     this.scene.add(hoop);
+    this.hoops.push(hoop);
     }
   }
 
@@ -1164,7 +1178,8 @@ export class Court3D {
       const target = 2.1;
       const r = Math.max(0.5, target + left * 0.13);
       const inWin = Math.abs(left) <= s.pw;
-      this.ringOut.visible = this.ringIn.visible = true;
+      // The bar beside him is the cue now; two cues for one release was one too many.
+      this.ringOut.visible = this.ringIn.visible = false;
       this.ringOut.position.set(this.wx(me.x), 0.045, this.wz(me.y));
       this.ringIn.position.set(this.wx(me.x), 0.04, this.wz(me.y));
       this.ringOut.scale.set(r, r, 1);
@@ -1191,10 +1206,29 @@ export class Court3D {
     this.mark.visible = sim.mode === "half" && !!me && !(this.ringOut.visible && cueOn === me);
     // Your job on defense: a faint ring where the computer would stand.
     this.job.visible = guarding && !!me && Math.hypot(me.tx - me.x, me.ty - me.y) > 2.2;
-    if (me && this.job.visible) this.job.position.set(this.wx(me.tx), 0.03, this.wz(me.ty));
+    if (me && this.job.visible) {
+      this.job.position.set(this.wx(me.tx), 0.03, this.wz(me.ty));
+      this.job.scale.setScalar(1);
+      this.jobMat.opacity = 0.32;
+    }
+    // With the ball: a ring under the teammate PASS would go to right now.
+    if (me && !guarding && sim.mode === "half" && sim.phase === "live" && sim.ball.state === "held" && sim.ball.holder === me.i && me.act === "idle" && sim.human[0]) {
+      const to = sim.passTarget(me);
+      if (to) {
+        this.job.visible = true;
+        this.job.position.set(this.wx(to.x), 0.03, this.wz(to.y));
+        this.job.scale.setScalar(1.7 + Math.sin(this.clock * 6) * 0.08);
+        this.jobMat.opacity = 0.8;
+      }
+    }
+    // A new player under your thumb: a gold flash at his feet so the eye finds him.
+    if (me && me.i !== this.wasMe) {
+      if (this.wasMe >= 0 && sim.mode === "half") this.fx.spawn("ring", this.wx(me.x), 0.05, this.wz(me.y), 0xffc83a, 1.4, 6.5, 0.45, 0.9);
+      this.wasMe = me.i;
+    }
     if (me && this.mark.visible) {
       this.mark.position.set(this.wx(me.x), 0.035, this.wz(me.y));
-      this.markMat.opacity = 0.6 + Math.sin(this.clock * 5) * 0.2;
+      this.markMat.opacity = 0.82 + Math.sin(this.clock * 5) * 0.14;
     }
 
     // Camera: behind the play, backing off as he moves out, sliding a little with him. Five on five it stays wider
@@ -1210,13 +1244,20 @@ export class Court3D {
     // Bringing it up, the ball handler's feet stay in the picture.
     const back = clamp(Math.max(deep, b.y), 14, 80);
     const far = Math.max(0, back - 28);
-    const cz = (five ? Math.max(back + (wide ? 40 : 51) + far * 0.36, wide ? 72 : 86) : clamp(f.y + (wide ? 37 : 48), wide ? 52 : 64, 104)) + near * 1.25;
+    const cz = (five ? Math.max(back + (wide ? 40 : 51) + far * 0.16, wide ? 72 : 86) : clamp(f.y + (wide ? 37 : 48), wide ? 52 : 64, 104)) + near * 1.25;
     const cy = Math.min(40, (five ? (wide ? 21.5 : 27) + (cz - 72) * 0.3 : (wide ? 15.5 : 20) + (cz - 52) * 0.3) + rise);
-    const lookZ = (five ? deep * 0.62 + 4 - far * 0.02 : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
+    // In the backcourt it looks a few steps ahead of the ball, not at the far basket, so the man bringing it up is
+    // in the middle of the picture and not at its bottom edge.
+    const upK = five ? smooth((back - 44) / 26) : 0;
+    const lookZ = (five ? lerp(deep * 0.62 + 4 - far * 0.02, back - 15, upK) : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
     const k = this.snap ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
     this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, cy, cz), k);
     this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, 3.6, lookZ), k);
     this.snap = false;
+    // Bringing the ball up, the camera is behind the basket he just left: that basket and its stand come out of the
+    // picture so they don't sit on top of the man with the ball.
+    const behind = five && this.camPos.z > CT.len - 12;
+    this.hoops.forEach((h, i) => (h.visible = !(behind && i === 1 - this.end)));
     // Everything above is in the attacking team's view; turn it to face the right basket (about center court).
     this.yaw *= Math.exp(-dt * 5.2);
     if (Math.abs(this.yaw) < 0.002) this.yaw = 0;
@@ -1265,6 +1306,10 @@ export class Court3D {
 
     if (this.arena) {
       this.arena.tick(dt, this.clock);
+      if (sim.game) {
+        const left = Math.max(0, Math.ceil(sim.gclock / 60));
+        this.arena.setScore(sim.score[0], sim.score[1], sim.q, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`);
+      }
       const txt = sim.game ? `${Math.max(0, Math.ceil(sim.clock / 60))}` : `${Math.max(0, Math.ceil(sim.clock / 60))}`;
       if (this.clockTex && txt !== this.clockText) {
         this.clockText = txt;

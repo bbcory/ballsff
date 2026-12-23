@@ -1,6 +1,7 @@
 /**
  * Rebuild — a football franchise. Mounted by routes/rebuild.$slot.tsx for slots 0-2.
  */
+import { Dock } from "@/components/rebuild/app/frame";
 import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpInGame } from "@/components/rebuild/gameday/game";
 import { Link } from "@tanstack/react-router";
@@ -76,31 +77,7 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
   const officeView = OFFICE_VIEWS.includes(search.view as OfficeView) ? (search.view as OfficeView) : "cap";
   const leagueView = LEAGUE_VIEWS.includes(search.view as LeagueView) ? (search.view as LeagueView) : "schedule";
 
-  const bottom = (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[var(--safe-bottom,0px)] backdrop-blur-md">
-      <div className="mx-auto flex max-w-xl desk:max-w-4xl">
-        {(
-          [
-            ["hub", "Hub", Home],
-            ["team", "Team", Users],
-            ["office", "Office", Briefcase],
-            ["draft", "Draft", GraduationCap],
-            ["league", "League", Trophy],
-          ] as const
-        ).map(([k, label, Icon]) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => (search.tab === k ? window.scrollTo({ top: 0, behavior: "smooth" }) : go({ tab: k, view: undefined, deal: undefined }, true))}
-            className={`flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${search.tab === k ? "text-primary" : "text-muted-foreground"}`}
-          >
-            <Icon className="h-5 w-5" />
-            {label}
-          </button>
-        ))}
-      </div>
-    </nav>
-  );
+  const bottom = <Dock label="Franchise" value={search.tab} items={[ ["hub", "Hub", Home], ["team", "Team", Users], ["office", "Office", Briefcase], ["draft", "Draft", GraduationCap], ["league", "League", Trophy]] as const} onPick={(k) => (go({ tab: k, view: undefined, deal: undefined }, true), window.scrollTo({ top: 0 }))} />;
 
   return (
     <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={phaseOf(save).label} team={team} bottom={bottom} focus>

@@ -20,6 +20,8 @@ export interface ArenaPaint {
   /** The visitors: their color for the few who travelled, and their bench. */
   away: THREE.Color;
   awayName: string;
+  awayAb?: string | undefined;
+  awayCss?: string | undefined;
 }
 
 const MID = 47;
@@ -136,6 +138,11 @@ export class Arena {
   private falling = 0;
   private bits: { x: number; y: number; z: number; vx: number; vz: number; s: number }[] = [];
   private crowd: THREE.InstancedMesh[] = [];
+  private boardCv = document.createElement("canvas");
+  private board!: THREE.CanvasTexture;
+  private boardText = "";
+  private haze: THREE.MeshBasicMaterial | null = null;
+  private hazeBase = new THREE.Color(1, 1, 1);
 
   constructor(private readonly p: ArenaPaint) {
     const keep = <T extends { dispose(): void }>(o: T) => {
@@ -337,7 +344,7 @@ export class Arena {
       hg.addColorStop(1, "rgba(255,244,222,0)");
       h2.fillStyle = hg;
       h2.fillRect(0, 0, 4, 64);
-      const hazeMat = keep(new THREE.MeshBasicMaterial({ map: keep(new THREE.CanvasTexture(hz)), transparent: true, opacity: 0.04, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      const hazeMat = (this.haze = keep(new THREE.MeshBasicMaterial({ map: keep(new THREE.CanvasTexture(hz)), transparent: true, opacity: 0.05, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })));
       const cone = keep(new THREE.ConeGeometry(15, 43, 20, 1, true));
       for (const [x, z] of [[-18, 11.6], [18, 11.6], [-18, 82.4], [18, 82.4], [-6, 46.8], [6, 46.8]] as const) {
         const m = new THREE.Mesh(cone, hazeMat);
@@ -346,10 +353,69 @@ export class Arena {
         add(m);
       }
     }
-    const cube = new THREE.Mesh(keep(new THREE.BoxGeometry(20, 9, 20)), [ledMat, ledMat, dark, dark, ledMat, ledMat]);
-    cube.position.set(0, 37, MID);
-    cube.layers.enable(1);
+    // The board over center court: the score on all four sides, a ring of the ribbon board under it.
+    this.boardCv.width = 512;
+    this.boardCv.height = 256;
+    this.board = keep(new THREE.CanvasTexture(this.boardCv));
+    this.board.colorSpace = THREE.SRGBColorSpace;
+    this.setScore(0, 0, 1, "");
+    const boardFace = keep(new THREE.MeshBasicMaterial({ map: this.board, toneMapped: false }));
+    const cube = new THREE.Mesh(keep(new THREE.BoxGeometry(22, 11, 22)), [boardFace, boardFace, dark, dark, boardFace, boardFace]);
+    cube.position.set(0, 36.5, MID);
     add(cube);
+    const ring = new THREE.Mesh(keep(new THREE.CylinderGeometry(13.5, 13.5, 1.6, 40, 1, true)), keep(new THREE.MeshBasicMaterial({ map: this.led, toneMapped: false })));
+    ring.position.set(0, 29.6, MID);
+    add(ring);
+    for (const [x, z] of [[-9, -9], [9, -9], [-9, 9], [9, 9]] as const) {
+      const cable = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.12, 0.12, 6, 5)), truss);
+      cable.position.set(x, 44.5, MID + z);
+      add(cable);
+    }
+
+    // Banners in the rafters at both ends, in the home colors.
+    {
+      const bc = document.createElement("canvas");
+      bc.width = 512;
+      bc.height = 256;
+      const c = bc.getContext("2d")!;
+      const kinds: [string, string, string, string][] = [
+        [p.mainCss, p.trimCss, p.ab.toUpperCase(), p.city.toUpperCase()],
+        ["#f1f2f4", p.mainCss, p.name.toUpperCase(), "HOME COURT"],
+        [p.trimCss, p.mainCss, p.ab.toUpperCase(), p.name.toUpperCase()],
+        ["#0c0e13", p.trimCss, "BB", "SPORTS"],
+      ];
+      kinds.forEach(([bg, ink, big, small], i) => {
+        const x0 = i * 128;
+        c.fillStyle = bg;
+        c.fillRect(x0, 0, 128, 256);
+        c.strokeStyle = ink;
+        c.lineWidth = 6;
+        c.strokeRect(x0 + 9, 9, 110, 238);
+        c.fillStyle = ink;
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.font = "900 44px ui-sans-serif, system-ui, sans-serif";
+        c.fillText(big, x0 + 64, 104, 96);
+        c.font = "800 15px ui-sans-serif, system-ui, sans-serif";
+        c.fillText(small, x0 + 64, 160, 100);
+        c.fillRect(x0 + 34, 132, 60, 4);
+      });
+      const bt = keep(new THREE.CanvasTexture(bc));
+      bt.colorSpace = THREE.SRGBColorSpace;
+      const bm = keep(new THREE.MeshBasicMaterial({ map: bt, color: 0x9a9a9a, side: THREE.DoubleSide }));
+      for (const end of [-1, 1]) {
+        for (let k = 0; k < 8; k++) {
+          const g = keep(new THREE.PlaneGeometry(4.2, 8.4));
+          const uv = g.getAttribute("uv") as THREE.BufferAttribute;
+          const u0 = (k % 4) / 4;
+          for (let i = 0; i < uv.count; i++) uv.setX(i, u0 + uv.getX(i) / 4);
+          const m = new THREE.Mesh(g, bm);
+          m.position.set((k - 3.5) * 6.6, 39.4, MID + end * 42);
+          if (end > 0) m.rotation.y = Math.PI;
+          add(m);
+        }
+      }
+    }
 
     // Phone flashes in the stands on a big play.
     const fg = keep(new THREE.BufferGeometry());
@@ -404,7 +470,7 @@ export class Arena {
     g.setAttribute("aArm", new THREE.Float32BufferAttribute(arm, 1));
     const time = this.time;
     const loud = this.loud;
-    const mat = keep(new THREE.MeshLambertMaterial({ color: 0xb4b4b4 }));
+    const mat = keep(new THREE.MeshLambertMaterial({ color: 0x8e8e8e }));
     mat.onBeforeCompile = (sh) => {
       sh.uniforms["uT"] = time;
       sh.uniforms["uL"] = loud;
@@ -445,7 +511,8 @@ export class Arena {
       m4.compose(new THREE.Vector3(s.x, s.y + (s.stand ? 1.1 : 0), s.z), q, new THREE.Vector3(f, f, f));
       im.setMatrixAt(i, m4);
       // The light is on the floor: the rows fall away into the dark as they climb.
-      const dim = Math.max(0.42, 1 - Math.max(0, s.y - 0.4) / (ROWS * RISE) * 0.6);
+      // The house lights are down and the floor is lit, the way a big night looks.
+      const dim = Math.max(0.26, 0.78 - Math.max(0, s.y - 0.4) / (ROWS * RISE) * 0.62);
       im.setColorAt(i, col.copy(s.c).multiplyScalar(dim));
       col.copy(faces[Math.floor(rnd() * faces.length)]!).multiplyScalar(dim);
       skin.set([col.r, col.g, col.b], i * 3);
@@ -547,6 +614,39 @@ export class Arena {
     this.shoutT = 2.4;
     this.paintLed({ text, bg: mine ? this.p.mainCss : "#14171d", ink: mine ? this.p.trimCss : "#e9ecf2" });
   }
+  /** The board over center court. Repaints only when something on it changes. */
+  setScore(home: number, away: number, q: number, time: string) {
+    const text = `${home}|${away}|${q}|${time}`;
+    if (text === this.boardText) return;
+    this.boardText = text;
+    const c = this.boardCv.getContext("2d")!;
+    const { mainCss, trimCss, ab } = this.p;
+    c.fillStyle = "#06080c";
+    c.fillRect(0, 0, 512, 256);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    const side = (x: number, bg: string, ink: string, name: string, pts: number) => {
+      c.fillStyle = bg;
+      c.fillRect(x, 16, 190, 58);
+      c.fillStyle = ink;
+      c.font = "900 40px ui-sans-serif, system-ui, sans-serif";
+      c.fillText(name, x + 95, 47, 170);
+      c.fillStyle = "#f4f5f7";
+      c.font = "900 118px ui-sans-serif, system-ui, sans-serif";
+      c.fillText(String(pts), x + 95, 150, 180);
+    };
+    side(18, mainCss, trimCss, ab.toUpperCase(), home);
+    side(304, this.p.awayCss ?? "#1a1e26", "#f4f5f7", (this.p.awayAb ?? this.p.awayName.slice(0, 3)).toUpperCase(), away);
+    c.fillStyle = "#ffb347";
+    c.font = "900 34px ui-sans-serif, system-ui, sans-serif";
+    c.fillText(time ? `Q${q}` : "BB", 256, 96);
+    c.font = "900 40px ui-sans-serif, system-ui, sans-serif";
+    c.fillText(time || "SPORTS", 256, 142, 100);
+    c.fillStyle = trimCss;
+    c.fillRect(0, 228, 512, 10);
+    this.board.needsUpdate = true;
+  }
+
   /** The crowd gets louder (0–1). It dies down by itself. */
   cheer(v: number) {
     this.hype = Math.max(this.hype, v);
@@ -564,6 +664,11 @@ export class Arena {
     this.loud.value += (Math.min(1, this.hype * 1.3) - this.loud.value) * Math.min(1, dt * 6);
     this.led.offset.x = (this.led.offset.x + dt * (this.shoutT > 0 ? 0.03 : 0.012)) % 1;
     if (this.shoutT > 0 && (this.shoutT -= dt) <= 0) this.paintLed(null);
+    // The lights come up in the home color with the noise.
+    if (this.haze) {
+      this.haze.opacity = 0.05 + this.loud.value * 0.09;
+      this.haze.color.copy(this.hazeBase).lerp(this.p.main, Math.min(0.75, this.loud.value));
+    }
     this.flash.visible = this.hype > 0.55;
     if (this.flash.visible) {
       const at = this.flash.geometry.getAttribute("position") as THREE.BufferAttribute;

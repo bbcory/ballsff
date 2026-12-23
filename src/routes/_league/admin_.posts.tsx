@@ -42,6 +42,7 @@ const WHAT: Record<string, string> = {
   "game-day": "Informative: one game before kickoff. Top players each side, where the points are, a sneaky start, a fade, who's out.",
   "intel-report": "Informative: 3 things to know (a role on the rise, the next man up after an injury, a role slipping).",
   "start-sit": "Informative: 4-5 quick start/sit verdicts, each with the stat behind it.",
+  "app-spotlight": "App spotlight: one feature of the app being played for real, recorded from the live app, then where to get it.",
   "waiver-wire": "Informative: the week's best waiver adds (Wednesday: deep adds under 25% rostered).",
 };
 const STATUS: Record<string, { label: string; tone: string }> = {

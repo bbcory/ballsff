@@ -282,7 +282,13 @@ export interface SimOptions {
 }
 
 /** Top speed in feet a second, with and without the ball. */
-export const topSpeed = (a: NAttrs, ball: boolean) => (13.5 + (a.ath - 70) * 0.085) * (ball ? clamp(0.86 + (a.hnd - 70) * 0.0025, 0.78, 0.95) : 1);
+/**
+ * Feet a second flat out. Athleticism is the engine; with the ball, handle decides how much of it he keeps (a guard
+ * with a 92 handle gives up almost nothing, a center with a 50 runs like he is carrying a tray).
+ */
+export const topSpeed = (a: NAttrs, ball: boolean) => (13.4 + (a.ath - 70) * 0.11) * (ball ? clamp(0.85 + (a.hnd - 70) * 0.0045, 0.72, 0.96) : 1);
+/** How much a rating above or below 70 is worth as a multiplier: `per` a point, kept between lo and hi. */
+const scale = (rating: number, per: number, lo: number, hi: number) => clamp(1 + (rating - 70) * per, lo, hi);
 const ACCEL = 60;
 const BRAKE = 88;
 /** The player a person is steering answers the stick quicker than the computer bothers to. */
@@ -755,7 +761,7 @@ export class HoopSim {
       const lane = Math.hypot(e.x + dx * u - d.x, e.y + dy * u - d.y);
       const reach = 2.1 + (d.pl.a.stl - 60) * 0.035 + (d.pl.ht - 78) * 0.02;
       if (lane >= reach) continue;
-      const p = clamp((1 - lane / reach) * (0.2 + (d.pl.a.stl - e.pl.a.pas) * 0.005 + len * 0.004) * (this.cover === "press" ? 1.6 : 1), 0, 0.85);
+      const p = clamp((1 - lane / reach) * (0.2 + (d.pl.a.stl - e.pl.a.pas) * 0.0065 + len * 0.004) * (this.cover === "press" ? 1.6 : 1), 0, 0.85);
       if (p > best.p) best = { p, by: d.i, at: u };
     }
     return best;
@@ -763,26 +769,40 @@ export class HoopSim {
 
   // ── passing and dribble moves ─────────────────────────────────────────────
 
+  /**
+   * Who PASS would go to right now: the teammate the stick points at, or with no stick the best look. Pointing
+   * counts for most, but a man who is covered or miles away loses out to an open one a little off the line.
+   */
+  passTarget(e: Ent): Ent | null {
+    const sx = this.sx[e.side];
+    const sy = this.sy[e.side];
+    const sm = Math.hypot(sx, sy);
+    const aim = sm > 0.3 && this.human[e.side];
+    let top = -99;
+    let t: Ent | null = null;
+    for (const m of this.ents) {
+      if (m.side !== e.side || m === e) continue;
+      const d = Math.hypot(m.x - e.x, m.y - e.y) || 1;
+      let sc: number;
+      if (aim) {
+        const dot = ((m.x - e.x) * sx + (m.y - e.y) * sy) / d / sm;
+        // Outside a wide cone he isn't who the stick means.
+        sc = dot < 0.35 ? dot - 2 : dot * 1.6 + this.openness(m) * 0.12 - d * 0.004;
+      } else sc = this.openness(m) - d * 0.02 - this.passRisk(e, m).p * 1.5;
+      if (sc > top) {
+        top = sc;
+        t = m;
+      }
+    }
+    return t;
+  }
+
   /** Throw it. `to` < 0 picks the teammate the stick points at (or the most open one). */
   throwBall(e: Ent, to: number) {
     const b = this.ball;
     if (e.act !== "idle" || b.state !== "held" || b.holder !== e.i) return;
     let t = this.ents[to];
-    if (!t || t.side !== e.side || t === e) {
-      const sx = this.sx[e.side];
-      const sy = this.sy[e.side];
-      const aim = Math.hypot(sx, sy) > 0.3 && this.human[e.side];
-      let top = -99;
-      for (const m of this.ents) {
-        if (m.side !== e.side || m === e) continue;
-        const d = Math.hypot(m.x - e.x, m.y - e.y) || 1;
-        const sc = aim ? ((m.x - e.x) * sx + (m.y - e.y) * sy) / d / (Math.hypot(sx, sy) || 1) - d * 0.004 : this.openness(m) - d * 0.02;
-        if (sc > top) {
-          top = sc;
-          t = m;
-        }
-      }
-    }
+    if (!t || t.side !== e.side || t === e) t = this.passTarget(e) ?? undefined;
     if (!t) return;
     const risk = this.passRisk(e, t);
     const roll = this.rng.next();
@@ -793,7 +813,8 @@ export class HoopSim {
     b.px = e.x;
     b.py = e.y;
     b.pz = 4.6;
-    const speed = 40 + (e.pl.a.pas - 70) * 0.2;
+    // A passer's rating is how hard and how flat he throws it: a 90 gets it there half again as fast as a 50.
+    const speed = 42 + (e.pl.a.pas - 70) * 0.4;
     b.pT = Math.max(6, Math.round((Math.hypot(t.x - e.x, t.y - e.y) / speed) * HZ));
     b.pick = roll < risk.p ? risk.by : -1;
     b.pickAt = risk.at;
@@ -836,14 +857,23 @@ export class HoopSim {
     const rd = rimDist(e.x, e.y) || 1;
     const fwd = dir ? (sx * (CT.rimX - e.x) + sy * (CT.rimY - e.y)) / (m * rd) : 0;
     const kind: MoveKind = !dir ? "hesi" : fwd < -0.5 ? "back" : fwd > 0.72 ? "burst" : "cross";
-    const go = kind === "cross" ? 1.55 : kind === "burst" ? 1.42 : kind === "back" ? 1.3 : 0;
+    const hnd = e.pl.a.hnd;
+    // A bad handle with a man on him can simply lose it trying this.
+    if (this.human[e.side] && d && near < 5 && hnd < 64 && this.rng.next() < (64 - hnd) * 0.009) {
+      e.cd = 40;
+      this.events.push({ k: "move", n: this.n, e: e.i, timed: false, beat: 0, move: kind });
+      return this.turnover("steal", e, d, "strip");
+    }
+    // Handle is how far and how fast the move takes him: a 92 covers ground a 55 can't.
+    const go = (kind === "cross" ? 1.55 : kind === "burst" ? 1.42 : kind === "back" ? 1.3 : 0) * scale(hnd, 0.011, 0.72, 1.3);
     e.mvx = dir ? (sx / m) * top * go : 0;
     e.mvy = dir ? (sy / m) * top * go : 0;
     e.mv = kind === "hesi" ? 9 : kind === "back" ? 13 : 15;
     e.mk = MOVES.indexOf(kind);
     // The step out of it is quicker than he can otherwise go (a step back is for the shot, not the drive).
-    e.burst = kind === "back" ? 0 : 36;
-    e.cd = 46 - Math.round(clamp((e.pl.a.hnd - 70) * 0.5, -8, 12));
+    e.burst = kind === "back" ? 0 : Math.round(clamp(30 + (hnd - 70) * 0.7, 14, 48));
+    // And how soon he can go again: the best string moves together.
+    e.cd = Math.round(clamp(46 - (hnd - 70) * 0.75, 28, 64));
     const roll = this.rng.next();
     let timed = false;
     let beat = 0;
@@ -854,7 +884,7 @@ export class HoopSim {
       const lean = dir ? (d.vx * sx + d.vy * sy) / m : 0;
       timed = dir ? lean < -1.2 || (near < 3.8 && Math.abs((d.x - e.x) * sx + (d.y - e.y) * sy) / (near * m) < 0.55 && ds > 1.5) : ds > 3.2;
       const base = kind === "cross" ? 9 : kind === "burst" ? 7 : kind === "hesi" ? 6 : 4;
-      beat = Math.round(clamp(base + (e.pl.a.hnd - d.pl.a.pdf) * 0.38 + (timed ? 11 : 0) + roll * 5 - 2, 2, 30));
+      beat = Math.round(clamp(base + (hnd - 70) * 0.3 + (hnd - d.pl.a.pdf) * 0.42 + (timed ? 11 : 0) + roll * 5 - 2, 1, 34));
       d.stun = Math.max(d.stun, beat);
       d.hands = 0;
     }
@@ -1107,7 +1137,7 @@ export class HoopSim {
       if (this.phase === "final") {
         // Nothing more happens.
       } else if (this.phase === "dead") {
-        if (++this.deadT >= (this.game ? 110 : 105)) {
+        if (++this.deadT >= (this.game ? 80 : 105)) {
           if (this.sideOut && (!this.game || this.gclock > 0)) {
             // The whistle was a foul on the floor: same team, set up again with at least 14 on the shot clock.
             this.sideOut = false;
@@ -1232,11 +1262,21 @@ export class HoopSim {
   private inbound() {
     this.subs();
     this.lineUp();
-    // The point guard starts in the backcourt and walks it up.
-    const pg = this.side(0)[0]!;
-    pg.y = 60;
-    pg.tx = pg.x;
-    pg.ty = pg.y;
+    // The ball comes in under the far basket and has to be brought up: the point guard takes it there, his
+    // teammates are still getting up the floor, and the defense is back and waiting.
+    const o = this.side(0);
+    const pg = o[0]!;
+    pg.x = CT.rimX + (this.rng.next() - 0.5) * 8;
+    pg.y = CT.len - 9;
+    o.forEach((e, k) => {
+      if (k > 0) e.y = clamp(e.y + 26 + k * 3, e.y, CT.len - 22);
+      e.tx = e.x;
+      e.ty = e.y;
+      e.dir = -Math.PI / 2;
+    });
+    const b = this.ball;
+    b.x = pg.x;
+    b.y = pg.y;
     this.clock = SHOT_CLOCK;
     this.tripPts = 0;
     this.reb = false;
@@ -1395,7 +1435,7 @@ export class HoopSim {
       }
     } else {
       const legs = this.game ? 0.9 + 0.1 * (this.energy[e.team][e.ri] ?? 1) : 1;
-      const top = topSpeed(e.pl.a, has) * legs * (e.side === 1 && this.mode === "half" ? (mine && this.steering(1) ? DEF_SPEED_MINE : DEF_SPEED) : 1) * (e.stun > 0 ? 0.18 : 1) * (e.burst > 0 && has ? 1.1 : 1) * (e.hands > 0 ? 0.82 : 1);
+      const top = topSpeed(e.pl.a, has) * legs * (e.side === 1 && this.mode === "half" ? (mine && this.steering(1) ? DEF_SPEED_MINE : DEF_SPEED) * scale(e.pl.a.pdf, 0.004, 0.9, 1.09) : 1) * (e.stun > 0 ? 0.18 : 1) * (e.burst > 0 && has ? scale(e.pl.a.hnd, 0.003, 1.04, 1.17) : 1) * (e.hands > 0 ? 0.82 : 1);
       let thumb = false;
       let tx: number;
       let ty: number;
@@ -1495,19 +1535,23 @@ export class HoopSim {
       for (let j = i + 1; j < es.length; j++) {
         const a = es[i]!;
         const b = es[j]!;
-        if (a.z > 1.2 || b.z > 1.2) continue;
+        // In the air bodies still can't share a spot (three men inside each other at the rim), but they give a
+        // little more and nobody loses his speed for it.
+        const air = a.z > 1.2 || b.z > 1.2;
+        if (air && Math.abs(a.z - b.z) > 3.2) continue;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const d = Math.hypot(dx, dy);
         const mates = a.side === b.side;
-        const room = mates ? BODY * 0.7 : BODY;
+        const room = (mates ? BODY * 0.7 : BODY) * (air ? 0.55 : 1);
         // Brushing a teammate costs a little speed; running into the other team stops you.
-        const lose = mates ? 0.3 : 0.85;
+        const lose = air ? 0 : mates ? 0.3 : 0.85;
         if (d >= room || d < 0.001) continue;
         // Who gives way: the one moving gives more; a shooter going up to the rim gives nothing.
         const sa = Math.hypot(a.vx, a.vy) + (a.stun > 0 ? -3 : 0) + (a.act === "shoot" ? -6 : 0);
         const sb = Math.hypot(b.vx, b.vy) + (b.stun > 0 ? -3 : 0) + (b.act === "shoot" ? -6 : 0);
-        const wa = clamp(0.5 + (sa - sb) * 0.07, 0.12, 0.88);
+        // In the air the man shooting is never the one moved.
+        const wa = air && a.act === "shoot" ? 0 : air && b.act === "shoot" ? 1 : clamp(0.5 + (sa - sb) * 0.07, 0.12, 0.88);
         const push = room - d;
         const ux = dx / d;
         const uy = dy / d;
