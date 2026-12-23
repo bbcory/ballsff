@@ -3,10 +3,11 @@
  * he plays and his overall all come from the engine side (engine/attrs.ts), so a sim, a played game and every screen agree.
  */
 import { overallOf } from "@/lib/rebuild/nba/ratings";
-import { toPlayer, type PPlayer } from "@/lib/rebuild/nba/play/sim";
+import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { clamp, type NAttrs, type NPlayer, type NPos, type NTend, zeroStat } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer, Ratings } from "../../contract";
 import { overall22, tendOf as tendencies, to14 } from "../engine/attrs";
+import { toGame } from "../engine/player";
 
 export const toN = (r: Ratings): NAttrs => to14(r);
 /** His overall on the league's scale. */
@@ -22,10 +23,9 @@ export const fullNameOf = (p: Pick<CareerPlayer, "first" | "last">) => `${p.firs
 /** His id on every roster: letters first, so nothing looks for a headshot. */
 export const meId = (p: Pick<CareerPlayer, "id">) => (p.id.startsWith("me-") ? p.id : `me-${p.id}`);
 
-/** Him in the playable engine's shape. `lift` moves how much of the offense runs through him. */
+/** Him as the playable engine wants him, finer ratings, badges and look included. `lift` moves how much of the offense runs through him. */
 export function mePlayer(p: CareerPlayer, lift = 0): PPlayer {
-  const pos = p.pos as NPos;
-  return toPlayer({ id: meId(p), n: fullNameOf(p), j: p.num, p: pos, ht: p.body.ht, wt: p.body.wt, a: toN(p.now), td: tendOf(p.now, pos, lift) });
+  return { ...toGame(p), id: meId(p), td: tendOf(p.now, p.pos as NPos, lift) };
 }
 
 /** A roster player in the playable shape as the league engine wants him. */

@@ -19,7 +19,7 @@ export const testKit = (): Kit => {
 export function begin(k: Kit, o: Start = {}): CareerSave {
   const pos = o.pos ?? "SG";
   const build = k.engine.tables[pos]!.starters[o.build ?? 0]!.build;
-  const s = newCareer(k, "nba", 0, { first: "Test", last: "Player", num: "7", town: o.town ?? "Morristown, TN", origin: o.origin ?? "smalltown", build, look: {} as CareerSave["player"]["look"], gear: {} }, o.year ?? 2025, o.seed ?? 11, 0);
+  const s = newCareer(k, "nba", 0, { first: "Test", last: "Player", num: "7", town: o.town ?? "Morristown, TN", origin: o.origin ?? "smalltown", build, look: { skin: "#8d5524", head: "oval", face: {}, hair: { style: "short", color: "#111111" }, beard: { style: "none", color: "#111111" }, shape: {}, tattoos: {} }, gear: {} }, o.year ?? 2025, o.seed ?? 11, 0);
   const ceil = { ...s.player.ceil, iq: 99 };
   const now = Object.fromEntries(Object.entries(s.player.now).map(([a, v]) => [a, Math.min(ceil[a as keyof typeof ceil] ?? 99, v + (o.up ?? 0))]));
   return { ...s, player: { ...s.player, now, ceil }, storyMode: "off" };
