@@ -13,6 +13,8 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
   // What moved the furthest toward its next point tonight.
   const close = Object.entries(out.save.player.part).filter(([k, v]) => v > 0.25 && attrName[k] && !out.gains?.some((g) => g.k === k)).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const badge = (id: string) => kit.engine.badges.find((b) => b.id === id)?.name ?? id;
+  // "Won" is already on the scoreboard.
+  const moment = result.moments.find((m) => m.text.length > 14)?.text;
   return (
     <Page title={result.won ? "Win" : "Loss"} onBack={onDone} foot={<button type="button" onClick={onDone} className="rx-cta">Done</button>}>
       <div className="cr-score" style={{ "--cr-a": clean(ask.us.c), "--cr-b": clean(ask.them.c) } as React.CSSProperties}>
@@ -36,7 +38,7 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
           ))}
         </dl>
       </div>
-      {result.moments.length > 0 && <p className="mt-4 text-[15px] font-semibold leading-snug">{result.moments[0]!.text}</p>}
+      {moment && <p className="mt-4 text-[15px] font-semibold leading-snug">{moment}</p>}
       {(ask.goals?.length ?? 0) > 0 && (
         <ul className="rx-panel rx-rows mt-4">
           {ask.goals!.map((g, i) => (

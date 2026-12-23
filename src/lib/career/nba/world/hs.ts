@@ -115,12 +115,12 @@ export function hsTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
         kind: "choice",
         title: left === 3 ? "Take your visits" : `${left} visit${left === 1 ? "" : "s"} left`,
         note: "See a campus, meet the coach, hear where you'd stand.",
-        options: [...sorted(hs).filter((o) => !o.visited).slice(0, 12).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, note: offerLine(w, o) })), { id: "done", label: "I've seen enough", note: "Go to your top three" }],
+        options: [...sorted(hs).filter((o) => !o.visited).slice(0, 12).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })), { id: "done", label: "I've seen enough", note: "Go to your top three" }],
       },
     ];
   }
-  if (hs.step === "top3") return [{ id: "top", kind: "decision", title: hs.top3.length ? `Your top three: pick ${3 - hs.top3.length} more` : "Name your top three", note: "The rest hear it from a post.", options: sorted(hs).filter((o) => !hs.top3.includes(o.s)).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, note: offerLine(w, o) })) }];
-  return [{ id: "sign", kind: "decision", title: "Signing day", note: "One hat on the table. Everybody's watching.", options: hs.top3.map((s) => hs.offers.find((o) => o.s === s)!).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, note: offerLine(w, o) })) }];
+  if (hs.step === "top3") return [{ id: "top", kind: "decision", title: hs.top3.length ? `Your top three: pick ${3 - hs.top3.length} more` : "Name your top three", note: "The rest hear it from a post.", options: sorted(hs).filter((o) => !hs.top3.includes(o.s)).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
+  return [{ id: "sign", kind: "decision", title: "Signing day", note: "One hat on the table. Everybody's watching.", options: hs.top3.map((s) => hs.offers.find((o) => o.s === s)!).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
 }
 const sorted = (hs: HsState) => [...hs.offers].sort((a, b) => SCHOOLS[b.s]!.pr - SCHOOLS[a.s]!.pr);
 const SAY = { start: "promised you a starting spot", minutes: "promised you minutes from day one", develop: "promised to build your game before the wins" };

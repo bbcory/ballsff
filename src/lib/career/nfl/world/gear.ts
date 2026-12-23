@@ -42,7 +42,7 @@ export const FOOTBALL_GEAR: GearSlot[] = [
   { k: "bandColor", name: "Band color", group: "Arms", kind: "color" },
   // Hands
   { k: "gloves", name: "Gloves", group: "Hands", kind: "pick", options: opts([["none", "None"], ["receiver", "Receiver gloves"], ["lineman", "Padded gloves"], ["qb", "One quarterback glove"], ["ridgeline", "Ridgeline Athletic gloves", "Do a sponsor shoot"], ["gold", "Gold gloves", "Win a major award"]]) },
-  { k: "gloveColor", name: "Glove color", group: "Hands", kind: "color" },
+  { k: "gloveC", name: "Glove color", group: "Hands", kind: "color" },
   { k: "tapeHands", name: "Hand tape", group: "Hands", kind: "pick", options: opts([["none", "None"], ["fingers", "Taped fingers"], ["wrists", "Taped wrists"], ["both", "Both"]]) },
   // Legs
   { k: "pants", name: "Pants length", group: "Legs", kind: "pick", options: opts([["above", "Above the knee"], ["knee", "At the knee"], ["over", "Over the knee"]]) },
@@ -50,10 +50,10 @@ export const FOOTBALL_GEAR: GearSlot[] = [
   { k: "legSleeveR", name: "Right leg sleeve", group: "Legs", kind: "pick", options: opts([["none", "None"], ["calf", "Calf"], ["full", "Full leg"]]) },
   { k: "legColor", name: "Leg sleeve color", group: "Legs", kind: "color" },
   { k: "socks", name: "Sock height", group: "Legs", kind: "pick", options: opts([["low", "Low"], ["mid", "Mid-calf"], ["high", "High"], ["knee", "To the knee"]]) },
-  { k: "sockColor", name: "Sock color", group: "Legs", kind: "color" },
+  { k: "sockC", name: "Sock color", group: "Legs", kind: "color" },
   // Feet
   { k: "cleats", name: "Cleats", group: "Feet", kind: "pick", options: opts([["low", "Low cut"], ["mid", "Mid cut"], ["high", "High cut"], ["vantor", "Vantor speed cleats", "Do a sponsor shoot"], ["gold", "Gold cleats", "Win a title"]]) },
-  { k: "cleatColor", name: "Cleat color", group: "Feet", kind: "color" },
+  { k: "shoeC", name: "Cleat color", group: "Feet", kind: "color" },
   { k: "spats", name: "Tape and spats", group: "Feet", kind: "pick", options: opts([["none", "None"], ["tape", "Taped ankles"], ["spats", "Spats"], ["both", "Spats over tape"]]) },
   { k: "spatColor", name: "Spat color", group: "Feet", kind: "color" },
 ];
@@ -86,16 +86,16 @@ export const DEFAULT_GEAR: Record<string, string> = {
   wristR: "none",
   bandColor: "#ffffff",
   gloves: "receiver",
-  gloveColor: "#111111",
+  gloveC: "#111111",
   tapeHands: "none",
   pants: "knee",
   legSleeveL: "none",
   legSleeveR: "none",
   legColor: "#111111",
   socks: "mid",
-  sockColor: "#ffffff",
+  sockC: "#ffffff",
   cleats: "mid",
-  cleatColor: "#111111",
+  shoeC: "#111111",
   spats: "none",
   spatColor: "#ffffff",
 };

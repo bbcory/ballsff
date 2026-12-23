@@ -236,7 +236,7 @@ export function collegeTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
     return [{ id: "decide", kind: "decision", title: c.yr < 4 ? "Stay, move or go pro?" : "Four years done", note: "This one's yours.", options }];
   }
   if (c.ph === "portal") {
-    const options = (c.portal ?? []).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, note: `${{ start: "You'd start.", rotation: "You'd be in the rotation.", earn: "You'd have to win minutes." }[o.role]} ${CONFS[SCHOOLS[o.s]!.conf]!.short}. ${o.say ? `They ${{ start: "promised you a starting spot", minutes: "promised you minutes from day one", develop: "promised to build your game first" }[o.say]}.` : ""}`.trim() }));
+    const options = (c.portal ?? []).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: `${{ start: "You'd start.", rotation: "You'd be in the rotation.", earn: "You'd have to win minutes." }[o.role]} ${CONFS[SCHOOLS[o.s]!.conf]!.short}. ${o.say ? `They ${{ start: "promised you a starting spot", minutes: "promised you minutes from day one", develop: "promised to build your game first" }[o.say]}.` : ""}`.trim() }));
     return [{ id: "portal", kind: "decision", title: "Who wants you", note: `${options.length} schools called.`, options: [...options, { id: "back", label: `Go back to ${s.name}`, note: "They kept your spot, not your place in line." }] }];
   }
   const out: Todo[] = [];
@@ -602,6 +602,7 @@ export function reviewCollege(w: HoopsWorld, p: CareerPlayer, log: Log) {
   const place = confTable(c, s.conf).indexOf(c.s) + 1;
   const n = inConf(s.conf).length;
   w.hist.push({ season: w.season, stage: "college", team: s.name, ab: s.ab, gp: c.gp, gs: c.gs, stats: { ...c.stats }, record: recText(c, c.s), finish: c.finish ?? "Missed the national tournament", awards: c.awards, ovr: Math.round(overall(p)) });
+  log.fact("season.over", c.finish ?? "Missed the national tournament");
   // Judged against what a program like this expects.
   const rng = rngOf(w, "fate");
   const expect = n * (1 - clamp((s.pr - Math.min(...inConf(s.conf).map((x) => x.pr))) / Math.max(1, Math.max(...inConf(s.conf).map((x) => x.pr)) - Math.min(...inConf(s.conf).map((x) => x.pr))), 0.08, 0.95)) + 1.5;
