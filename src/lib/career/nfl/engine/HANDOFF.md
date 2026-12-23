@@ -8,8 +8,8 @@ Owner: the Football engine chat (Prompt 1). Branch `claude/career-nfl-engine`, m
 | --- | --- | --- |
 | 1 | Builder tables for QB, RB, WR, TE, EDGE, LB, CB, S | **Done** (Dec 23, 2026) |
 | 2 | Playing as one player: QB, RB, WR, CB | **First version done** (Dec 23, 2026). Audibles at the line for a trusted quarterback are not in yet. |
-| 3 | Full game and Moments, handing back a `GameResult` | **Done** (Dec 23, 2026). `badgeXp` and `fired` are empty until Part 4. |
-| 4 | Badges (about 40, five rarities) working in the engine | Not started (`engine.badges` is `[]`) |
+| 3 | Full game and Moments, handing back a `GameResult` | **Done** (Dec 23, 2026). |
+| 4 | Badges (about 40, five rarities) working in the engine | **Done** (Dec 23, 2026): 35 skill badges and 13 signature abilities. |
 | 5 | Animation unlocks and sets | Not started (`engine.anims` is `[]`) |
 | 6 | Playing as one player: TE, EDGE, LB, S | Not started |
 | 7 | Growth and wear numbers, checked by simulated careers | First numbers in `growth.ts`; the check script is not written |
@@ -108,7 +108,9 @@ always agree. His stat line is read from the league's book and renamed to the co
   drop only counts against him when he was open. Hit in the backfield before he could move scores 0.
 - Defender: his man or his zone. Thrown away from tight coverage is a plus; catches allowed cost more the longer
   they go; tackles, sacks, breakups and picks are his.
-- Game grade = 60 + 22 x the average score (0 = C, +1 = A−). Snaps that were simulated are graded from the stat line.
+- Game grade = 70 + 24 x (average score − the job's par). Par is what the scripted thumb averages: 0.75 for a
+  quarterback, 0.65 for a back or receiver, 0.12 for a defender. So an ordinary game is a 70 at every position and
+  about 0.6 a play better is an A. Snaps that were simulated are graded from the stat line.
 
 **Numbers and why**
 
@@ -128,8 +130,36 @@ always agree. His stat line is read from the league's book and renamed to the co
 - Wear per game: 0.07 a hit plus 0.008 a snap, capped at 10. A 20-carry back is about 2.3, a quarterback 0.5.
 - Injury: a roll from the hits he took, at most 6% a game, 1 to 4 weeks. Never from the story.
 - `GameResult.moments` uses `game.big` for a late score or a pick; `td`, `long`, `sack`, `ff` are extra keys.
-- `GameResult` also carries `feats` (things he did, counted: `rec.catch`, `run.broken`, `def.pd`…). Badges will be
-  earned from these in Part 4; the contract doesn't list the field, so read it as optional.
+- `GameResult` also carries `feats` (things he did, counted: `rec.catch`, `run.broken`, `def.pd`…). `badgeXp` is
+  worked out from them; the contract doesn't list `feats`, so read it as optional.
+
+## Part 4: badges (`badges.ts`)
+
+`engine.badges` = 35 skill badges + 13 signature abilities. Character badges are the core's.
+
+- **One badge, one number.** Each skill badge is a "perk": one number the game engine reads (`PlaySim.pk`). `PERKS`
+  in `badges.ts` says in a line what each one is; each rarity's `text` says the exact value ("+3.5 points on a
+  juke"). Values run from small (Bronze) to about four times that (Legend): a Legend juke is +8.5 points of missed
+  tackle, a Legend Pocket Poise keeps 45% of the accuracy pressure takes away.
+- **Requirements.** The gating rating at 68 / 76 / 84 / 90 / 95, a second rating 10 under that, and a body for a
+  few (Truck Stick Gold needs 215 lb, Mine Elite needs 6'1", Jam Elite needs 31.5" arms).
+- **Earned by doing it.** `xpFrom(pos, feats)`: every badge lists the things that fill it (a contested catch is 3
+  toward Mine, a forced fumble 8 toward Hit Stick). Rarities at 15 / 50 / 120 / 260 / 500. Loadout cost 1 to 5.
+- **Sim games.** `engine.simBadgeXp(pos, stats)` gives about 70% of the same progress from a stat line.
+- **In a game.** The career player's equipped badges (`perksOf`) and every real player's best five from his ratings
+  (`perksOfReal`, players 74 overall and up) go to the engine as `PlayOptions.perks`. When one of his own badges
+  decides something the engine says `perk:<key>:<id>`, the screen flashes the badge's name over him, and
+  `GameResult.fired` counts it for the list after the game.
+- **Signature abilities.** The 13 from `rebuild/play/stars.ts` that fit these positions, ids `sig-<ability>`. He picks
+  one (`player.sig`). It charges from his good plays (`HEAT_PER_POINT` = 0.2 a point of play score, about five good
+  plays), then it is on for 2 / 3 / 4 / 5 / 6 snaps by rarity and starts again from empty. Progress for every
+  signature badge at his position comes from good (0.5) and great (1.5) plays.
+- **Real players.** `badgesOf(pos, ratings, body)` gives every badge their ratings reach, up to Elite. Legend is
+  only for careers.
+- **Builder markers.** `table.unlocks(k)` now lists Bronze, Gold and Legend of each badge gated by that rating.
+
+Engine add-ons for this (inert without `perks` / `abilities`): `PlayOptions.perks`, `PlayOptions.abilities`,
+`pk`, `fire` in `rebuild/play/sim.ts`; `PERK_TAGS` in `rebuild/gameday/draw.ts`.
 
 ## Decisions worth knowing
 

@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScoreBug } from "@/components/rebuild/gameday/hud";
 import { ResultBanner } from "@/components/rebuild/gameday/banner";
-import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
+import { kitFor, kitForDefense, PERK_TAGS } from "@/components/rebuild/gameday/draw";
 import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-field";
 import { useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { GameScreen as Screen } from "@/components/rebuild/gameday/sideways";
@@ -16,8 +16,10 @@ import { LOOK_NAME } from "@/lib/rebuild/play/design";
 import type { PlayResult } from "@/lib/rebuild/play/sim";
 import type { Team } from "@/lib/rebuild/types";
 import type { FootballPos, GameResult, Side } from "@/lib/career/contract";
-import type { DownReport } from "@/lib/career/nfl/engine/down";
-import { CareerSession, type Beat } from "@/lib/career/nfl/engine/session";
+import { ABILITY } from "@/lib/rebuild/play/stars";
+import { badgeName, badgeOfPerk, PERKS } from "@/lib/career/nfl/engine/badges";
+import type { DownReport, Job } from "@/lib/career/nfl/engine/down";
+import { CareerSession, gradeOf, type Beat } from "@/lib/career/nfl/engine/session";
 import type { GameScreenProps } from "../../slots";
 
 const asTeam = (s: Side): Team => ({ name: s.name, nick: s.name, ab: s.ab, c: s.c, c2: s.c2 }) as unknown as Team;
@@ -25,7 +27,7 @@ const ord = (d: number) => (d === 1 ? "1st" : d === 2 ? "2nd" : d === 3 ? "3rd" 
 const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
 export const letter = (g: number) => (g >= 93 ? "A+" : g >= 87 ? "A" : g >= 82 ? "A-" : g >= 78 ? "B+" : g >= 73 ? "B" : g >= 69 ? "B-" : g >= 65 ? "C+" : g >= 60 ? "C" : g >= 55 ? "C-" : g >= 48 ? "D" : "F");
 /** The running grade from the downs played so far (the same sum session.ts finishes with). */
-const gradeSoFar = (reports: DownReport[]) => (reports.length ? Math.round(Math.max(0, Math.min(100, 60 + (22 * reports.reduce((t, r) => t + r.score, 0)) / reports.length))) : null);
+const gradeSoFar = (job: Job, reports: DownReport[]) => (reports.length >= 3 ? gradeOf(job, reports.reduce((t, r) => t + r.score, 0) / reports.length) : null);
 
 const HOW: Record<"qb" | "skill" | "def", string> = {
   qb: "Tap the field to snap. Pull back and let go to throw. The stick moves you in the pocket.",
@@ -64,6 +66,18 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const us = useMemo(() => asTeam(ask.us), [ask.us]);
   const kit = useMemo(() => (onD ? kitForDefense : kitFor)({ c: ask.us.c, c2: ask.us.c2, nick: ask.us.name, ab: ask.us.ab }, { c: ask.them.c, c2: ask.them.c2, nick: ask.them.name, ab: ask.them.ab }, { c: home.c, ab: home.ab }), [ask, onD, home]);
 
+  // The words that flash over him when one of his own badges fires.
+  useEffect(() => {
+    const worn = ask.player.loadouts[ask.player.loadout] ?? [];
+    for (const k of Object.keys(PERKS)) {
+      const id = badgeOfPerk(k, pos, worn);
+      if (id && worn.includes(id)) PERK_TAGS[`${k}:${sess.me.id}`] = badgeName(id).toUpperCase();
+    }
+    return () => {
+      for (const k of Object.keys(PERK_TAGS)) delete PERK_TAGS[k];
+    };
+  }, [ask, pos, sess]);
+
   const toNext = () => {
     const b = sess.next();
     setRep(null);
@@ -95,7 +109,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   };
   const g = sess.game;
   const q = beat?.q;
-  const grade = gradeSoFar(sess.reports);
+  const grade = gradeSoFar(job, sess.reports);
   const header = (
     <ScoreBug home={asTeam(home)} away={asTeam(away)} score={g.score} q={g.q} clock={g.clock} down={stage === "final" ? undefined : q?.down} togo={stage === "final" ? undefined : q?.togo} yl={stage === "final" ? undefined : q?.yl} note={stage === "final" ? "Final" : (ask.stakes ?? "")} onClose={onQuit} />
   );
@@ -170,6 +184,16 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                   ))}
                 </ul>
               )}
+              {Object.keys(r.fired).length > 0 && (
+                <div className="mt-2 text-[13px] leading-snug">
+                  <span className="text-muted-foreground">Badges that mattered: </span>
+                  {Object.entries(r.fired)
+                    .sort((x, y) => y[1] - x[1])
+                    .slice(0, 4)
+                    .map(([id, n]) => `${badgeName(id)}${n > 1 ? ` x${n}` : ""}`)
+                    .join(", ")}
+                </div>
+              )}
               {r.injury && <div className="mt-2 text-[13px] font-semibold text-destructive">{r.injury.what}. Out about {r.injury.weeks} {r.injury.weeks === 1 ? "week" : "weeks"}.</div>}
               <button type="button" onClick={() => onDone(r)} className="rb-cta mt-3 w-full">
                 Done
@@ -224,8 +248,9 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               )}
             </div>
           ) : (
-            <div className="mt-2 flex justify-center">
+            <div className="mt-2 flex flex-col items-center gap-1">
               <span className="jp-chip">{down.task}</span>
+              {beat.hot && sess.sig && <span className="jp-first-down">{ABILITY[sess.sig.ab].name} is hot</span>}
             </div>
           )
         }
@@ -240,6 +265,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
                   {ord(q.down)} &amp; {q.togo} on {spot(q.yl)} · {onD ? `Coach calls ${LOOK_NAME[sim.o.look].toLowerCase()}` : `Coach calls ${play.name}`}
                   {grade != null && <span className="ml-2 text-foreground">Grade {letter(grade)}</span>}
+                  {sess.sig && <span className="ml-2 text-[var(--tm-ink)]">{beat.hot ? `${ABILITY[sess.sig.ab].name} is hot` : `${ABILITY[sess.sig.ab].name} ${Math.round(beat.heat * 100)}%`}</span>}
                 </div>
                 <div className="mt-0.5 text-[15px] font-semibold leading-snug">{down.task}</div>
                 {beat.options.length > 1 && (

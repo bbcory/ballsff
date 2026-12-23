@@ -371,6 +371,9 @@ interface Bit {
  * a flash on a catch, confetti on a touchdown, the ball's trail. Purely for
  * show: it reads positions and never touches the play.
  */
+/** Career: the words to flash when a badge fires, by "perk:player id". Empty outside a career game. */
+export const PERK_TAGS: Record<string, string> = {};
+
 export class Fx {
   bits: Bit[] = [];
   /** Words that float up from a player (a star's ability showing up). */
@@ -430,6 +433,15 @@ export class Fx {
         if (kind === "dive") this.burst("turf", e.x, e.y, 12, turf, 6, 0.5);
         if (kind === "jump" || kind === "traffic") this.burst("spark", e.x, e.y, 8, ["#ffffff", "#ffe27a"], 6, 0.3, 0.14);
         if (kind === "toe") this.ring(e.x, e.y, "#ffffff", 0.6);
+      }
+    } else if (event.startsWith("perk:")) {
+      // Career: one of the person's own badges just mattered (the screen lists which ones are his in PERK_TAGS).
+      const [, k = "", id = ""] = event.split(":");
+      const text = PERK_TAGS[`${k}:${id}`];
+      const e = sim.byId.get(id);
+      if (text && e && !this.tags.some((t) => t.id === id && t.text === text)) {
+        this.tags.push({ id, text, life: 1.6 });
+        this.ring(e.x, e.y, "#ffd21f", 0.6);
       }
     } else if (event.startsWith("placed:")) {
       const [, how = "", id = ""] = event.split(":");

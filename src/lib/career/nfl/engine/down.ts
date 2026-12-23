@@ -12,6 +12,7 @@ import type { Rng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { DefLook, Play } from "@/lib/rebuild/play/design";
 import { botRun, botStep, PlaySim, type Ent, type PlayResult } from "@/lib/rebuild/play/sim";
+import type { Ability } from "@/lib/rebuild/play/stars";
 import type { FootballPos, GrowthEvent } from "../../contract";
 
 export type Job = "qb" | "skill" | "def";
@@ -35,6 +36,9 @@ export interface DownSetup {
   fed?: number | undefined;
   /** Plays his side has already called, newest first (the defense remembers). */
   seen?: readonly string[] | undefined;
+  /** Badge effects by player id (badges.ts), and the career player's signature ability while it's hot. */
+  perks?: Record<string, Partial<Record<string, number>>> | undefined;
+  hot?: Ability | null | undefined;
   /** The engine's difficulty lean for this down (+ helps the offense, − the defense). See session.ts TUNE.ease. */
   ease?: number | undefined;
 }
@@ -52,6 +56,8 @@ export interface DownReport {
   extra: Record<string, number>;
   /** Hits he took or gave: wear comes from these. */
   hits: number;
+  /** His badges that mattered on this down, by perk key (badges.ts turns them into badge ids). */
+  perks: string[];
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -82,11 +88,13 @@ export class CareerDown {
   private manAtSnap: string | null = null;
   private manRingAtThrow = -1;
   private tookBall = 0;
+  private movingAtThrow = false;
+  private perksFired: string[] = [];
 
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;
@@ -154,6 +162,7 @@ export class CareerDown {
     this.throwAt = sim.t;
     this.landing = [air.x1, air.y1];
     this.pressureAtThrow = sim.pressure;
+    this.movingAtThrow = Math.hypot(sim.qb.vx, sim.qb.vy) > 2;
     this.ringAtThrow = sim.rings[me.id] ?? 0;
     this.targetRingAtThrow = sim.rings[air.to] ?? 0;
     if (this.job === "def" && me.man) this.manRingAtThrow = sim.rings[me.man] ?? 0;
@@ -178,7 +187,10 @@ export class CareerDown {
       for (const d of sim.ents) if (d.side === "d" && d.free && !d.blk && d.stun <= 0 && Math.hypot(d.x - me.x, d.y - me.y) < 3 && Math.hypot(d.x - sim.qb.x, d.y - sim.qb.y) < 4) this.looseNear += dt;
     }
     for (const e of events) {
-      if (e.startsWith("cut:")) this.bump(e);
+      if (e.startsWith("perk:")) {
+        const [, k = "", id] = e.split(":");
+        if (id === me.id) this.perksFired.push(k);
+      } else if (e.startsWith("cut:")) this.bump(e);
       else if (e.startsWith("myblock:")) this.blocks++;
       else if (e === "broken" && this.mine) this.brokeFree++;
       else if ((e === "juke" || e === "spin" || e === "truck") && this.mine) this.bump(`move.${e}`);
@@ -251,6 +263,7 @@ export class CareerDown {
           if (ring === 2) grow("men", 0.4);
           this.bump(r.air >= 20 ? "pass.deep" : r.air >= 10 ? "pass.mid" : "pass.short");
           if (this.pressureAtThrow > 0.55) this.bump("pass.pressure");
+          if (this.movingAtThrow) this.bump("pass.move");
           if (ring <= 1) this.bump("pass.tight");
           if (r.td) this.bump("pass.td");
         }
@@ -421,8 +434,12 @@ export class CareerDown {
       if (this.feats["jumped.route"]) this.bump("def.jumped", this.feats["jumped.route"]);
       if (this.feats["jam"]) this.bump("def.jam", this.feats["jam"]);
     }
+    this.bump("snap");
+    if (extra["touch"] || (r.target === me.id && r.kind === "pass")) this.bump("touch");
+    if (score >= 2) this.bump("great");
+    else if (score >= 1) this.bump("good");
     if (!line) line = r.note || (r.kind === "run" || r.kind === "pass" ? `${r.yards} yards.` : "Play over.");
-    return { result: r, score: Math.round(clamp(score, -3, 3) * 100) / 100, line, growth, feats: this.feats, extra, hits };
+    return { result: r, score: Math.round(clamp(score, -3, 3) * 100) / 100, line, growth, feats: this.feats, extra, hits, perks: this.perksFired };
   }
 }
 

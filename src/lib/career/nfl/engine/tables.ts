@@ -15,6 +15,7 @@
 import { ATTR_LABEL, OVR_WEIGHTS, ovrFrom } from "@/lib/rebuild/positions";
 import type { AttrKey, Attrs } from "@/lib/rebuild/types";
 import type { Body, Build, BuilderTable, FootballPos, Ratings } from "../../contract";
+import { badgeUnlocks } from "./badges";
 import { LIKE } from "./like-data";
 
 /** Points everyone gets. Costs are scaled per position (`scale`) so the same pool buys the same quality of player everywhere. */
@@ -449,7 +450,7 @@ function makeTable(s: Spec): BuilderTable {
     pool: POOL,
     overall,
     archetype,
-    unlocks: (k) => UNLOCKS[s.pos]?.[k] ?? [],
+    unlocks: (k) => [...badgeUnlocks(s.pos, k), ...(UNLOCKS[s.pos]?.[k] ?? [])].sort((a, b) => a.at - b.at),
     like,
     starters: [],
     start,
@@ -458,7 +459,7 @@ function makeTable(s: Spec): BuilderTable {
   return table;
 }
 
-/** Markers beside each slider. Filled in by unlocks.ts once badges and animation sets exist (kept here so tables stay one import). */
+/** More markers beside a slider than the badges give (animation sets add theirs here). */
 export const UNLOCKS: Partial<Record<FootballPos, Record<string, { at: number; kind: "animation" | "badge" | "ability"; label: string }[]>>> = {};
 
 /** The attributes `like` compares on, per position (the order of the numbers in like-data.ts). */
