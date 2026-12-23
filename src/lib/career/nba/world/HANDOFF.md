@@ -11,8 +11,8 @@ Owned by the Basketball world chat. What is built, what is not, and every call m
 | 3 College | Done |
 | 4 The draft | Done |
 | 5 Pro career on the Rebuild NBA league | Done |
-| 6 Gear on the model | Option lists done (`gear.ts`), drawing not started |
-| 7 Drills and combine as mini-games | The world side is done (ten drills, five combine events, scores 0 to 100). Screens not started |
+| 6 Gear on the model | Done, waiting on one small hook from the Basketball engine chat (REQUESTS.md) before it shows |
+| 7 Drills and combine as mini-games | The world side is done (ten drills, five combine events, scores 0 to 100). Screens wait for the engine's one-player work |
 | 8 Scenes | Not started |
 
 Not done: the log line the contract asks for at the end of `src/lib/AGENTS.md` (this chat isn't allowed to edit that file; the owner has been told).
@@ -31,6 +31,8 @@ Not done: the log line the contract asks for at the end of `src/lib/AGENTS.md` (
 | `league.ts` | The NBA league behind the career, the draft class, made-up college stars |
 | `week.ts` | The ten drills, the weekly choice, training points, trust, his share of the game, goals |
 | `hs.ts` `college.ts` `draft.ts` `pro.ts` | The four stages |
+| `gear.ts` `gear-look.ts` | What he can wear, and the part of it the model draws by itself (the headband, because hair is pressed under it) |
+| `components/career/nba/world/gear3d.ts` | Draws the gear. Each piece is cut out of his own body mesh and lifted off it, so it fits any build and bends with him |
 | `testkit.ts` | Plays whole careers through the shared core, for tests |
 
 ## When it happens
