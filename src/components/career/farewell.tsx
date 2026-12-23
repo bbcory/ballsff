@@ -25,14 +25,22 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
   const [step, setStep] = useState<"career" | "vote">("career");
   const [n, setN] = useState(0);
   const done = step === "vote" && n >= pct;
+  const [skip, setSkip] = useState(false);
   useEffect(() => {
     if (step !== "vote") return;
-    if (n >= pct) return haptic(inn ? "success" : "light");
-    // Quick at first, then one at a time as it gets close to the line that matters.
-    const near = Math.min(Math.abs(80 - n), pct - n);
-    const t = window.setTimeout(() => setN((x) => x + 1), n > 60 && near < 7 ? 210 : 28);
-    return () => window.clearTimeout(t);
-  }, [step, n, pct, inn]);
+    if (skip) return setN(pct);
+    // About five seconds on any phone: quick at first, then slower and slower as it nears where it stops.
+    const from = performance.now();
+    let raf = requestAnimationFrame(function tick(t) {
+      const x = Math.min(1, Math.max(0, (t - from) / 5200));
+      setN(Math.round(pct * (1 - Math.pow(1 - x, 2.6))));
+      if (x < 1) raf = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [step, pct, skip]);
+  useEffect(() => {
+    if (done) haptic(inn ? "success" : "light");
+  }, [done, inn]);
   const gp = lines.reduce((a, l) => a + l.gp, 0);
   const sum = (k: string) => lines.reduce((a, l) => a + (l.stats[k] ?? 0), 0);
   const count = (k: string, v?: string) => save.facts.filter((f) => f.k === k && (v === undefined || f.v === v)).length;
@@ -84,7 +92,7 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
             See the Hall of Fame vote
           </button>
         ) : (
-          <button type="button" onClick={done ? onDone : () => setN(pct)} className={done ? "rx-cta" : "rx-alt"}>
+          <button type="button" onClick={done ? onDone : () => setSkip(true)} className={done ? "rx-cta" : "rx-alt"}>
             {done ? (inn ? "Take your place" : "Look back on it") : "Skip ahead"}
           </button>
         )}

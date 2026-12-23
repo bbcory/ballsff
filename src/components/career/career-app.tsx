@@ -167,7 +167,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               {p.first} {p.last}
             </span>
             <span className="mt-1 block truncate text-[12px] text-muted-foreground">
-              {team?.name ?? (now.stage === "retired" ? "Retired" : "Between teams")}, {now.when}
+              {now.stage === "retired" ? "Retired" : `${team?.name ?? "Between teams"}, ${now.when}`}
             </span>
           </span>
           <button type="button" onClick={() => setMenu(true)} aria-label="Career settings" className="rx-round">
