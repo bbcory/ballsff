@@ -18,11 +18,14 @@ const SAY: Record<string, string> = {
 
 export function FranchiseTour() {
   const [app, set] = useApp();
+  return app.toured ? null : <TabTour say={SAY} last="Get to work" onDone={() => set({ toured: true })} />;
+}
+
+/** The walk itself, for any screen with the bottom tabs. `say` = what each tab is for, by its name. */
+export function TabTour({ say, last: end, onDone: done }: { say: Record<string, string>; last: string; onDone: () => void }) {
   const [i, setI] = useState(0);
   const [tabs, setTabs] = useState<{ name: string; x: number; w: number; top: number }[]>([]);
-  const on = !app.toured;
   useEffect(() => {
-    if (!on) return;
     const measure = () => {
       const bar = document.querySelector<HTMLElement>(".rx-nav-bar");
       if (!bar) return;
@@ -39,11 +42,10 @@ export function FranchiseTour() {
       clearTimeout(t);
       window.removeEventListener("resize", measure);
     };
-  }, [on]);
-  const list = tabs.filter((t) => SAY[t.name]);
+  }, []);
+  const list = tabs.filter((t) => say[t.name]);
   const at = list[i];
-  if (!on || !at) return null;
-  const done = () => set({ toured: true });
+  if (!at) return null;
   const last = i === list.length - 1;
   return (
     <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Getting around">
@@ -58,7 +60,7 @@ export function FranchiseTour() {
             {i + 1} of {list.length}
           </span>
         </div>
-        <p className="mt-2 text-[15px] leading-snug">{SAY[at.name]}</p>
+        <p className="mt-2 text-[15px] leading-snug">{say[at.name]}</p>
         <div className="mt-4 flex gap-2">
           {!last && (
             <button type="button" onClick={done} className="rx-alt flex-1">
@@ -66,7 +68,7 @@ export function FranchiseTour() {
             </button>
           )}
           <button type="button" onClick={() => (last ? done() : setI(i + 1))} className="rx-cta !min-h-12 flex-[2]">
-            {last ? "Get to work" : "Next"}
+            {last ? end : "Next"}
           </button>
         </div>
       </div>

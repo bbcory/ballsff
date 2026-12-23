@@ -182,7 +182,7 @@ function Badges({ kit, save, put, onBack }: { kit: Kit; save: CareerSave; put: (
           const from = b.tier ? d.tiers[b.tier - 1]!.xp : 0;
           const part = next ? Math.min(1, (b.xp - from) / Math.max(1, next.xp - from)) : 1;
           return (
-            <button key={d.id} type="button" onClick={() => setLook(d)} data-on={worn.includes(d.id) ? "1" : undefined} data-tier={b.tier}>
+            <button key={d.id} type="button" onClick={() => setLook(d)} data-on={worn.includes(d.id) || p.sig === d.id ? "1" : undefined} data-tier={b.tier}>
               <i className="cr-gem cr-gem-lg" data-tier={b.tier} aria-hidden />
               <b>{d.name}</b>
               <small>{b.tier ? RARITIES[b.tier - 1] : "Not earned"}</small>
@@ -216,7 +216,15 @@ function Badges({ kit, save, put, onBack }: { kit: Kit; save: CareerSave; put: (
               ))}
             </ul>
             {held && <p className="mt-3 text-[14px]">You've done enough for {RARITIES[b.tier as 0 | 1 | 2 | 3 | 4]}. {b.tier === 4 ? "It takes the pros, and a night people remember." : "Your ratings have to catch up."}</p>}
-            {look.kind !== "character" && (
+            {look.kind === "signature" && (
+              <>
+                <p className="mt-3 text-[14px] text-muted-foreground">Your one signature ability. It costs no badge points and comes alive when you're hot.</p>
+                <button type="button" disabled={!b.tier} onClick={() => (haptic("light"), put(p.sig === look.id ? (({ sig: _, ...rest }) => rest)(p) as CareerPlayer : { ...p, sig: look.id }), setLook(null))} className={`${p.sig === look.id ? "rx-alt" : "rx-cta"} mt-4`}>
+                  {!b.tier ? "Not earned yet" : p.sig === look.id ? "Stop using it" : "Make it your signature"}
+                </button>
+              </>
+            )}
+            {look.kind === "skill" && (
               <button type="button" disabled={!b.tier || (!on && used + cost > max)} onClick={() => (haptic("light"), put(toggleBadge(p, look.id, kit.engine.badges, max)), setLook(null))} className={`${on ? "rx-alt" : "rx-cta"} mt-4 disabled:opacity-40`}>
                 {!b.tier ? "Not earned yet" : on ? "Take it off" : used + cost > max ? `Needs ${cost} points` : `Wear it (${cost} ${cost === 1 ? "point" : "points"})`}
               </button>

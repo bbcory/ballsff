@@ -4279,6 +4279,22 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-ticker { height: 10.4rem; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 34%); mask-image: linear-gradient(transparent, #000 34%); display: flex; flex-direction: column; justify-content: flex-end; }
 .cr-ticker li { display: flex; height: 2.05rem; flex: none; align-items: center; gap: .6rem; font-size: .9063rem; }
 .cr-ticker b { width: 1.7rem; text-align: right; font-variant-numeric: tabular-nums; } .cr-ticker i { width: .3rem; height: 1.15rem; border-radius: 9px; } .cr-ticker small { color: var(--muted-foreground); }
+/* The end of a career. */
+.cr-bye-fig { position: absolute !important; inset: 0 0 30%; opacity: .9; -webkit-mask-image: linear-gradient(#000 46%, transparent 90%); mask-image: linear-gradient(#000 46%, transparent 90%); }
+.cr-bye-text { position: relative; display: flex; flex: 1; min-height: 0; flex-direction: column; justify-content: flex-end; padding-bottom: 1.2rem; animation: cr-pick .5s cubic-bezier(.2, .9, .25, 1) backwards; }
+.cr-bye-text h1 { font-family: var(--font-display); font-size: clamp(3.6rem, 19vw, 5.8rem); line-height: .84; text-shadow: 0 4px 24px rgb(0 0 0 / .5); }
+.cr-bye-text h2 { margin-top: 1rem; font-family: var(--font-display); font-size: clamp(2.6rem, 13vw, 4rem); line-height: .9; }
+.cr-bye-text > p { margin-top: .7rem; font-size: 1.0625rem; font-weight: 600; line-height: 1.35; }
+.cr-bye-text dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; margin-top: 1.1rem; }
+.cr-bye-text dd { font-family: var(--font-display); font-size: 2.2rem; line-height: 1; } .cr-bye-text dt { min-height: 1.2rem; font-size: .8125rem; color: color-mix(in oklab, var(--foreground) 68%, transparent); }
+.cr-bye-won { color: var(--metal-light, var(--primary)); }
+.cr-bye-pct { font-family: var(--font-display); font-size: clamp(6rem, 34vw, 10rem); font-weight: 400; line-height: .86; font-variant-numeric: tabular-nums; text-shadow: 0 6px 30px rgb(0 0 0 / .5); }
+.cr-bye-bar { position: relative; display: block; height: .7rem; margin: .9rem 0 1.7rem; border-radius: 99px; background: color-mix(in oklab, var(--foreground) 14%, transparent); }
+.cr-bye-bar i { display: block; height: 100%; border-radius: inherit; background: var(--foreground); }
+.cr-bye-bar::after { content: ""; position: absolute; left: 80%; top: -.3rem; width: .16rem; height: 1.3rem; background: var(--primary); }
+.cr-bye-bar em { position: absolute; right: 20%; top: 1.25rem; transform: translateX(50%); font-size: .8125rem; font-style: normal; white-space: nowrap; color: color-mix(in oklab, var(--foreground) 70%, transparent); }
+.cr-bye[data-in] .cr-bye-pct, .cr-bye[data-in] h2 { color: var(--metal-light, var(--primary)); }
+.cr-bye[data-in] .cr-bye-bar i { background: linear-gradient(90deg, var(--primary), var(--metal-light, var(--primary))); }
 .cr-draft-foot { display: flex; min-height: 4.4rem; align-items: center; justify-content: center; font-size: .9375rem; color: color-mix(in oklab, var(--foreground) 68%, transparent); }
 
 /* Legacy. */
