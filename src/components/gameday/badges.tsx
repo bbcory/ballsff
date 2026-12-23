@@ -12,7 +12,7 @@ export function GamedayBadges({ userId, className = "" }: { userId: string; clas
   const { data } = useQuery({ queryKey: ["gameday", "badges", userId], queryFn: () => gamedayBadges({ data: { user: userId } }), enabled: allowed, staleTime: 60_000 });
   if (!data || (!data.ranks.length && !data.titles.length)) return null;
   return (
-    <Link to="/rebuild" search={{ at: "gameday", g: "ranked" }} aria-label="Gameday ranks" className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-border bg-surface-1 px-3 py-2.5 ${className}`}>
+    <Link to="/rebuild" search={{ at: "ranked" }} aria-label="Gameday ranks" className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-border bg-surface-1 px-3 py-2.5 ${className}`}>
       {data.ranks.map((r) => (
         <span key={r.sport} className="flex items-center gap-2">
           <RankMark rank={r.rank} size={44} className="-my-1.5 -ml-1" />

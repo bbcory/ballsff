@@ -14,7 +14,7 @@ import type { Player, Team } from "@/lib/rebuild/types";
 // ui.tsx and this file use each other's components (functions only, nothing at load).
 import { MomentHost, teamVars } from "./ui";
 
-export function RebuildShell({ title, subtitle, back = true, children, bottom, focus = false, team, invited = false, home = false }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode; /** The save's team: its colors become the screen's stripe and marks. */ team?: Team | undefined; /** Inside a franchise. */ focus?: boolean; /** Here on a friend's invite: the server decides what he can do, so the limited-access wall doesn't apply. */ invited?: boolean; /** Rebuild's own front page. */ home?: boolean }) {
+export function RebuildShell({ title, subtitle, back = true, children, bottom, focus = false, team, invited = false }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode; /** The save's team: its colors become the screen's stripe and marks. */ team?: Team | undefined; /** Inside a franchise. */ focus?: boolean; /** Here on a friend's invite: the server decides what he can do, so the limited-access wall doesn't apply. */ invited?: boolean; }) {
   const router = useRouter();
   const navigate = useNavigate();
   // Open to everyone once the launch switch is on; until then, the site admin and his beta testers.
@@ -26,9 +26,9 @@ export function RebuildShell({ title, subtitle, back = true, children, bottom, f
     <div className="rebuild flex min-h-[100dvh] flex-col" style={teamVars(team)}>
       <MomentHost />
       <div className="sticky top-0 z-40">
-        <RebuildBar title={title} subtitle={subtitle} home={home} onBack={back && !home ? goBack : undefined} />
+        <RebuildBar title={title} subtitle={subtitle} onBack={back ? goBack : undefined} />
       </div>
-      <main className="mx-auto box-border w-full max-w-xl flex-1 px-3 pb-[calc(5rem+var(--safe-bottom,0px))] pt-3 desk:max-w-4xl">
+      <main className="mx-auto box-border w-full max-w-xl flex-1 px-3 pb-[calc(6.6rem+var(--safe-bottom,0px))] pt-3 desk:max-w-4xl">
         {loading ? <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div> : allowed ? children : <TestingOnly />}
       </main>
       {allowed && bottom}
@@ -38,7 +38,7 @@ export function RebuildShell({ title, subtitle, back = true, children, bottom, f
   );
 }
 
-function TestingOnly() {
+export function TestingOnly() {
   return (
     <div className="mx-auto mt-16 max-w-sm rounded-2xl border border-border bg-surface p-6 text-center">
       <Lock className="mx-auto h-6 w-6 text-muted-foreground" />
