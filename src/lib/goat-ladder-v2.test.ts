@@ -56,16 +56,37 @@ describe("new GOAT formula", () => {
     const hw = a.categories.find((c) => c.key === "hardware")!;
     expect(hw.lines.find((l) => l.label === "Playoff wins")!.detail.startsWith("1 ×")).toBe(true);
   });
-  it("missing IQ data stays empty instead of a made-up average", () => {
-    const a = goatLadder2({ games: season(2024), rows: [], trades: [], picks: [] })[0]!;
-    expect(a.draft).toBeNull();
-    expect(a.coaching).toBeNull();
-    expect(a.categories.find((c) => c.key === "iq")!.pts).toBe(0);
+  it("missing IQ data shows as missing but gets the same average credit for everyone", () => {
+    const rows = goatLadder2({ games: season(2024), rows: [], trades: [], picks: [] });
+    expect(rows[0]!.draft).toBeNull();
+    expect(rows[0]!.coaching).toBeNull();
+    expect(new Set(rows.map((r) => r.categories.find((c) => c.key === "iq")!.pts))).toEqual(new Set([12.5]));
   });
-  it("tiers follow place in the league", () => {
-    expect(goat2Tier(1, 12)).toBe("Pantheon");
-    expect(goat2Tier(3, 12)).toBe("Immortal");
-    expect(goat2Tier(12, 12)).toBe("Cellar Dweller");
+  it("not trading neither costs nor gains: average credit, and one trade isn't the whole grade", () => {
+    const pl = (team: string, player: string, pts: number) => ({ season: 2024, week: 3, team, player, name: player, pos: "RB", slot: "RB", pts });
+    const trade = { id: "t", season: 2024, week: 2, teamA: "A", teamB: "B", aGets: [{ id: "p1", name: "p1" }], bGets: [{ id: "p2", name: "p2" }] };
+    const rows = goatLadder2({ games: season(2024), rows: [], tradeRows: [pl("A", "p1", 100), pl("B", "p2", 20)] as never, trades: [trade] as never, picks: [] });
+    const iq = (t: string) => rows.find((r) => r.team === t)!.categories.find((c) => c.key === "iq")!.pts;
+    expect(rows.find((r) => r.team === "A")!.tradeNet).toBe(80);
+    expect(rows.find((r) => r.team === "C")!.tradeNet).toBeNull();
+    expect(iq("A")).toBeGreaterThan(iq("C"));
+    expect(iq("C")).toBeGreaterThan(iq("B"));
+    expect(iq("A") - iq("B")).toBeLessThan(7);
+  });
+  it("a title is worth 15 even when most teams make the playoffs", () => {
+    const a = goatLadder2({ games: season(2024), rows: [], trades: [], picks: [] }).find((r) => r.team === "A")!;
+    // All four teams make it: ring 15 + #1 seed 5 + trip 2.5 × 0.75 + one bracket win 1.5.
+    const hw = a.categories.find((c) => c.key === "hardware")!;
+    expect(hw.lines.find((l) => l.label === "Championships")!.pts).toBe(15);
+    expect(hw.pts).toBeCloseTo(23.4, 1);
+  });
+  it("tiers follow place in the league, and the top three need a title", () => {
+    expect(goat2Tier(1, 12, 1)).toBe("Pantheon");
+    expect(goat2Tier(3, 12, 1)).toBe("Immortal");
+    expect(goat2Tier(5, 12, 2)).toBe("Dynasty");
+    expect(goat2Tier(1, 12, 0)).toBe("Playoff Threat");
+    expect(goat2Tier(5, 12, 0)).toBe("Playoff Threat");
+    expect(goat2Tier(12, 12, 1)).toBe("Cellar Dweller");
   });
   it("the comparison explains the removed Sacko", () => {
     const games = [...season(2024), ...season(2026, { app: true, finalPlayed: false })];

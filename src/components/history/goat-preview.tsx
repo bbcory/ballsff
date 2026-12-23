@@ -1,7 +1,7 @@
 /**
- * GOAT Ladder new-formula preview (site admin only, Nov 26, 2026). Same league, both
- * formulas: who moved and why in plain words, then the new breakdown. Nothing changes for
- * the league until the new formula is switched on.
+ * GOAT Ladder new-formula preview (site admin only). Same league, both
+ * formulas: who moved and why in plain words, then the new breakdown. Stays available
+ * after the new formula goes live, as "Compare to old".
  */
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, Crown, Medal, Minus, Skull, Star } from "lucide-react";
@@ -13,15 +13,15 @@ type Preview = NonNullable<Lore["goatPreview"]>;
 const WHATS_NEW: [string, string][] = [
   ["The season in progress doesn't count yet", "No Sacko, playoff trip or season played until its title game is in."],
   ["Champions found through the bracket", "A 3rd-place or toilet-bowl game can't hide the champion or count as a playoff win."],
-  ["Tougher titles are worth more", "A ring in a big league with few playoff spots counts more than one where most teams get in."],
+  ["Every title counts in full", "A ring is always 15 and a finals loss 6. Only playoff trips count less when most of the league gets in."],
   ["Scoring vs that season", "Points are compared to each season's own average, so a rule change can't inflate one era."],
   ["Schedule luck taken out (half)", "Each team's record vs the whole league every week shows who got lucky."],
-  ["No made-up grades", "Drafting, lineups and trades only count where there's real data."],
+  ["Missing grades are average", "No trades, drafts or box scores to grade? You get this league's average, so it can't hurt or help you."],
   ["Longevity rewards good seasons", "1 point per finished season, +1.5 for each winning or playoff season."],
-  ["Tiers by place in this league", "Top 10% is Pantheon, so a young league isn't all Cellar Dwellers."],
+  ["Tiers by place in this league", "Top 10% is Pantheon. Pantheon, Immortal and Dynasty also need a title."],
 ];
 
-export function GoatPreview({ preview, name, oldNote }: { preview: Preview; name: (id: string) => string; oldNote?: string }) {
+export function GoatPreview({ preview, name, live = false }: { preview: Preview; name: (id: string) => string; live?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
   const cmp = useMemo(() => new Map(preview.compare.map((c) => [c.team, c])), [preview]);
@@ -30,12 +30,11 @@ export function GoatPreview({ preview, name, oldNote }: { preview: Preview; name
   return (
     <div className="space-y-3">
       <section className="panel border-primary/40 bg-primary/5 p-3">
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Preview · only you can see this</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">{live ? "Old vs new" : "Preview"} · only you can see this</p>
         <p className="mt-1 text-sm">
           The new formula on this league's real history. <span className="font-semibold">{movers} of {preview.compare.length}</span> managers change places.
           Tap anyone to see why they moved.
         </p>
-        {oldNote ? <p className="mt-1 text-[11px] text-muted-foreground">{oldNote}</p> : null}
         <button type="button" onClick={() => setShowNew((v) => !v)} className="mt-2 text-xs font-semibold text-primary">
           {showNew ? "Hide what's different" : "What's different in the new formula?"}
         </button>

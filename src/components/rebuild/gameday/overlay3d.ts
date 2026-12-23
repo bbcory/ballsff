@@ -56,7 +56,7 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
     c.fillStyle = star ? GOLD : "#ffffff";
     c.fillText(text, x, y);
   };
-  for (const e of sim.ents) {
+  if (!o.plain) for (const e of sim.ents) {
     const isT = sim.targets.includes(e);
     if (onD) {
       if (sim.phase === "pre" && e.side === "d" && (!e.role.startsWith("DL") || e.role === "DL0" || e.role === "DL3" || e.id === sim.userDef)) tag(e.id, e.id === sim.userDef ? 12 : 10, !!e.ab);

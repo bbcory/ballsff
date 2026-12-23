@@ -1,25 +1,29 @@
 /**
- * GOAT Ladder, new formula (Nov 26, 2026). SITE ADMIN PREVIEW next to the current one
- * (goat-ladder.ts) until Cory approves it. Pure: built from the same lore shapes.
+ * GOAT Ladder, new formula (Nov 26, 2026). Every league sees it once the site admin turns it on
+ * (goat-formula.functions.ts); until then it's an admin preview next to goat-ladder.ts. Pure: built from the same lore shapes.
  *
  * What's different from the current formula:
  *  A. Only finished seasons count for longevity, Sacko, playoff trips and the regular-season #1
  *     (the season in progress no longer hands out a Sacko or a season played).
  *  B. The title is traced through the winners' bracket, so consolation / 3rd-place games can't
  *     hide a champion or count as playoff trips and wins.
- *  D. Missing data stays missing (null), never a fake "neutral" grade that sorts like a real one.
+ *  D. Missing draft / lineup / trade data shows as missing (null) but earns average credit: the
+ *     average of the managers who do have that grade (half credit when nobody does). Leaving a
+ *     part out must never cost or gain places (Dec 22, 2026: teams with no trades were getting 0
+ *     of 25, and one small trade was scaled up to the whole 25).
  *  E. Scoring is judged against each season's own league average, and a boom week is a top-5%
  *     week for that season (rule changes like PPR can't inflate one era).
  *  F. Winning blends real win % with the all-play record (vs every team each week): schedule luck
  *     is shown, and half of it is taken out.
- *  G. Rings, finals and playoff trips are worth more when they were harder (more teams per
- *     playoff spot), less in leagues where most teams make it.
+ *  G. Playoff trips are worth more when they were harder (more teams per playoff spot), less in
+ *     leagues where most teams make it. Rings and finals keep full value (Cory, Dec 22, 2026).
  *  H. The title-game win is part of the ring, not also a "playoff win".
  *  I. Longevity: 1 per finished season, +1.5 more for each winning or playoff season.
  *  J. Short careers are pulled toward the league's AVERAGE for each rate category (not a 35%
  *     floor), so a short bad run stays bad, just less certain.
  *  K. Tiers by place in this league (top 10% Pantheon …), so a young league isn't all Cellar
- *     and an old one isn't all Pantheon.
+ *     and an old one isn't all Pantheon. Pantheon, Immortal and Dynasty also need a title;
+ *     without one the ceiling is Playoff Threat.
  *  + Prime: best three straight finished seasons, shown next to the career score.
  */
 import {
@@ -27,11 +31,14 @@ import {
   type LoreGame, type LorePick, type LoreRosterRow, type LoreTrade,
 } from "./league-lore";
 
+/** Raise this when the scoring rules change: saved copies built with an older number aren't shown to leagues. */
+export const GOAT2_VERSION = 2;
+
 export const GOAT2 = {
   title: 15, runnerUp: 6, regCrown: 5, playoff: 2.5, sacko: 3,
   playoffWin: 1.5,
   perSeason: 1, goodSeason: 1.5,
-  /** Difficulty multiplier bounds for rings/finals/trips (teams per playoff spot ÷ 2). */
+  /** Difficulty multiplier bounds for playoff trips (teams per playoff spot ÷ 2). */
   hardMin: 0.75, hardMax: 1.5,
   /** Share of the win-% gap from all-play that counts as luck and is removed. */
   luckOff: 0.5,
@@ -114,12 +121,14 @@ export function seasonResult(games: LoreGame[], season: number, inProgress: bool
   return out;
 }
 
-/** Tier by place in the league (share of managers at or above). */
-export function goat2Tier(rank: number, count: number) {
+/** Tier by place in the league (share of managers at or above). The top three tiers need a title. */
+export function goat2Tier(rank: number, count: number, titles: number) {
   const top = count ? rank / count : 1;
-  if (rank === 1 || top <= 0.1) return "Pantheon";
-  if (top <= 0.25) return "Immortal";
-  if (top <= 0.45) return "Dynasty";
+  if (titles > 0) {
+    if (rank === 1 || top <= 0.1) return "Pantheon";
+    if (top <= 0.25) return "Immortal";
+    if (top <= 0.45) return "Dynasty";
+  }
   if (top <= 0.65) return "Playoff Threat";
   if (top <= 0.85) return "The Treadmill";
   return "Cellar Dweller";
@@ -235,25 +244,25 @@ export function goatLadder2(input: Goat2Input): Goat2Row[] {
     const n = x.played.length;
     let titles = 0, finals = 0, crowns = 0, trips = 0, sackos = 0, good = 0;
     const hwLines: Goat2Line[] = [];
-    let hwPts = 0;
+    let hwPts = 0, tripPts = 0;
     for (const s of fin) {
       const r = results.get(s)!;
       const spots = Math.max(2, r.bracket.length);
       const hard = clamp(r.teams / spots / 2, W.hardMin, W.hardMax);
-      if (r.champion === x.team) { titles++; hwPts += W.title * hard; }
-      if (r.runnerUp === x.team) { finals++; hwPts += W.runnerUp * hard; }
+      if (r.champion === x.team) { titles++; hwPts += W.title; }
+      if (r.runnerUp === x.team) { finals++; hwPts += W.runnerUp; }
       if (r.regTop === x.team) { crowns++; hwPts += W.regCrown; }
-      if (r.bracket.includes(x.team)) { trips++; hwPts += W.playoff * hard; }
+      if (r.bracket.includes(x.team)) { trips++; hwPts += W.playoff * hard; tripPts += W.playoff * hard; }
       if (r.last === x.team) sackos++;
       const row = standings(games, s).find((q) => q.team === x.team);
       if ((row && row.w > row.l) || r.bracket.includes(x.team)) good++;
     }
     const titleSeasons = fin.filter((s) => results.get(s)!.champion === x.team);
     hwLines.push(
-      { label: "Championships", detail: titles ? `${titles} (${titleSeasons.join(", ")}) · 15 each, more in tougher seasons` : "None yet", pts: null },
-      { label: "Finals losses", detail: finals ? `${finals} · 6 each, scaled the same way` : "None", pts: null },
+      { label: "Championships", detail: titles ? `${titles} (${titleSeasons.join(", ")}) × ${W.title}` : "None yet", pts: titles * W.title },
+      { label: "Finals losses", detail: `${finals} × ${W.runnerUp}`, pts: finals * W.runnerUp },
       { label: "Regular-season #1", detail: `${crowns} × ${W.regCrown}`, pts: crowns * W.regCrown },
-      { label: "Playoff trips", detail: `${trips} · 2.5 each, scaled`, pts: null },
+      { label: "Playoff trips", detail: `${trips} · ${W.playoff} each, less when most teams make it`, pts: r1(tripPts) },
     );
     const poPts = x.playoffWins * W.playoffWin;
     hwLines.push({ label: "Playoff wins", detail: `${x.playoffWins} × ${W.playoffWin} (title game is part of the ring)`, pts: poPts });
@@ -269,7 +278,7 @@ export function goatLadder2(input: Goat2Input): Goat2Row[] {
     // Scoring vs each season's average.
     const scPts = clamp(7.5 + x.rel / 3, 0, 12) + Math.min(3, x.booms * 0.25);
 
-    // Manager IQ: only what we have data for, scaled to the full 25.
+    // Manager IQ: graded parts here; missing ones get average credit below, once every team is graded.
     const d = draftSum.get(x.team);
     const dAvg = d && d.n ? d.v / d.n : null;
     const co = coach.get(x.team);
@@ -280,13 +289,10 @@ export function goatLadder2(input: Goat2Input): Goat2Row[] {
       { have: ratio != null, pts: ratio == null ? 0 : clamp((ratio - 0.8) / 0.2, 0, 1) * 8, max: 8 },
       { have: tn != null, pts: tn == null ? 0 : clamp(3.5 + tn / 50, 0, 7), max: 7 },
     ];
-    const haveMax = parts.filter((p) => p.have).reduce((s, p) => s + p.max, 0);
-    const iqRaw = haveMax ? (parts.filter((p) => p.have).reduce((s, p) => s + p.pts, 0) / haveMax) * W.iqMax : null;
-
     const longevity = fin.length * W.perSeason + good * W.goodSeason;
     return {
       x, n, fin, titles, finals, crowns, trips, sackos, good, hardware, hwLines,
-      winningRaw, wpPts, mPts, adjWp, margin, scPts, dAvg, ratio, tn, iqRaw, parts, longevity,
+      winningRaw, wpPts, mPts, adjWp, margin, scPts, dAvg, ratio, tn, parts, longevity,
     };
   });
 
@@ -294,7 +300,14 @@ export function goatLadder2(input: Goat2Input): Goat2Row[] {
   const avgOf = (vals: (number | null)[]) => { const v = vals.filter((n): n is number => n != null); return v.length ? v.reduce((s, n) => s + n, 0) / v.length : 0; };
   const avgWin = avgOf(rowsOut.map((r) => r.winningRaw));
   const avgSc = avgOf(rowsOut.map((r) => r.scPts));
-  const avgIq = avgOf(rowsOut.map((r) => r.iqRaw));
+  // Average credit for each part (drafting, lineups, trading): the graded managers' average, or half when nobody has one.
+  const partAvg = [0, 1, 2].map((i) => {
+    const graded = rowsOut.map((r) => r.parts[i]!).filter((p) => p.have);
+    return graded.length ? avgOf(graded.map((p) => p.pts)) : rowsOut[0] ? rowsOut[0].parts[i]!.max / 2 : 0;
+  });
+  const iqPart = (r: (typeof rowsOut)[number], i: number) => (r.parts[i]!.have ? r.parts[i]!.pts : partAvg[i]!);
+  const iqOf = (r: (typeof rowsOut)[number]) => iqPart(r, 0) + iqPart(r, 1) + iqPart(r, 2);
+  const avgIq = avgOf(rowsOut.map(iqOf));
   const shrink = (val: number, avg: number, n: number) => avg + (val - avg) * (n / (n + 1));
 
   const built = rowsOut.map((r): Omit<Goat2Row, "rank" | "tier"> => {
@@ -302,7 +315,8 @@ export function goatLadder2(input: Goat2Input): Goat2Row[] {
     const trustPct = Math.round((n / (n + 1)) * 100);
     const win = r1(shrink(r.winningRaw, avgWin, n));
     const sc = r1(shrink(r.scPts, avgSc, n));
-    const iq = r.iqRaw == null ? null : r1(shrink(r.iqRaw, avgIq, n));
+    const iqRaw = iqOf(r);
+    const iq = r1(shrink(iqRaw, avgIq, n));
     const sampleNote = `${n} season${n === 1 ? "" : "s"}: ${trustPct}% counts, the rest leans to the league average`;
     const categories: Goat2Category[] = [
       { key: "hardware", label: "Hardware", pts: r.hardware, lines: r.hwLines },
@@ -317,11 +331,11 @@ export function goatLadder2(input: Goat2Input): Goat2Row[] {
         { label: "Top-5% weeks", detail: `${r.x.booms} × 0.25 (max 3)`, pts: r1(Math.min(3, r.x.booms * 0.25)) },
         { label: "Sample size", detail: sampleNote, pts: r1(sc - r.scPts) },
       ] },
-      { key: "iq", label: "Manager IQ", pts: iq ?? 0, lines: [
-        { label: "Drafting", detail: r.dAvg == null ? "No draft data with box scores" : `${r.dAvg >= 0 ? "+" : ""}${r.dAvg.toFixed(1)} spots of value per pick`, pts: r.dAvg == null ? null : r1(r.parts[0]!.pts) },
-        { label: "Lineup IQ", detail: r.ratio == null ? "No box scores" : `${(r.ratio * 100).toFixed(1)}% of best possible lineup`, pts: r.ratio == null ? null : r1(r.parts[1]!.pts) },
-        { label: "Trading", detail: r.tn == null ? "No graded trades" : `${r.tn >= 0 ? "+" : ""}${r.tn.toFixed(0)} net starter pts`, pts: r.tn == null ? null : r1(r.parts[2]!.pts) },
-        ...(iq == null ? [{ label: "No data", detail: "Nothing to grade yet: counts as 0, not a made-up average", pts: null }] : [{ label: "Scaled", detail: "Only the parts with data, scaled to 25, then sample size", pts: null }]),
+      { key: "iq", label: "Manager IQ", pts: iq, lines: [
+        { label: "Drafting", detail: r.dAvg == null ? "No draft grade yet: average credit" : `${r.dAvg >= 0 ? "+" : ""}${r.dAvg.toFixed(1)} spots of value per pick`, pts: r1(iqPart(r, 0)) },
+        { label: "Lineup IQ", detail: r.ratio == null ? "No box scores: average credit" : `${(r.ratio * 100).toFixed(1)}% of best possible lineup`, pts: r1(iqPart(r, 1)) },
+        { label: "Trading", detail: r.tn == null ? "No graded trades: average credit" : `${r.tn >= 0 ? "+" : ""}${r.tn.toFixed(0)} net starter pts`, pts: r1(iqPart(r, 2)) },
+        { label: "Sample size", detail: sampleNote, pts: r1(iq - iqRaw) },
       ] },
       { key: "longevity", label: "Longevity", pts: r1(r.longevity), lines: [
         { label: "Finished seasons", detail: `${r.fin.length} × ${GOAT2.perSeason}`, pts: r.fin.length * GOAT2.perSeason },
@@ -361,7 +375,7 @@ export function goatLadder2(input: Goat2Input): Goat2Row[] {
   }
 
   const sorted = built.sort((a, b) => b.score - a.score || b.titles - a.titles || b.winPct - a.winPct);
-  return sorted.map((b, i) => ({ ...b, rank: i + 1, tier: goat2Tier(i + 1, sorted.length) }));
+  return sorted.map((b, i) => ({ ...b, rank: i + 1, tier: goat2Tier(i + 1, sorted.length, b.titles) }));
 }
 
 export interface GoatCompareRow {
@@ -380,10 +394,10 @@ export function goatCompare(oldRows: OldRow[], newRows: Goat2Row[]): GoatCompare
   const oldRank = new Map(oldRows.map((r, i) => [r.team, i + 1]));
   const LABEL: Record<string, string> = { hardware: "Hardware", winning: "Winning", scoring: "Scoring", iq: "Manager IQ", longevity: "Longevity" };
   const WHY: Record<string, string> = {
-    hardware: "rings and playoff trips now weigh how hard that season was, and the title-game win isn't counted twice",
+    hardware: "playoff wins moved here, trips count less when most teams make it, and the title-game win isn't counted twice",
     winning: "schedule luck is half taken out (all-play record)",
     scoring: "scoring is compared to each season's own average",
-    iq: "only parts with real data count; no more made-up neutral grades",
+    iq: "missing grades get this league's average, and short careers lean to it too",
     longevity: "only finished seasons count, with extra for winning or playoff seasons",
   };
   return newRows.map((n) => {

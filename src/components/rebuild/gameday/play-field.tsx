@@ -194,6 +194,7 @@ export function PlayField({
   top,
   panel,
   sheet,
+  calling = false,
   busy = false,
   shownN = 0,
   onLine,
@@ -231,6 +232,8 @@ export function PlayField({
   panel: ReactNode;
   /** The call sheet: covers the field, under the score. Nothing on the field can be touched while it's up. */
   sheet?: ReactNode;
+  /** Still choosing a play: the field is a view, with nothing drawn on it and nothing to touch. */
+  calling?: boolean | undefined;
   /** A tray is open at the line: a tap on the grass closes it (`onPick` with null) instead of snapping the ball. */
   busy?: boolean | undefined;
   /** Something changed before the snap (an audible, a man got set after motion, the coverage shifted). */
@@ -277,8 +280,8 @@ export function PlayField({
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
   void shownN;
   const covered = !!sheet;
-  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, onLine });
-  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, onLine };
+  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine });
+  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine };
   useEffect(() => setGameSound(sound), [sound]);
   // Leaving the field stops the crowd.
   useEffect(() => () => crowdBed(false), []);
@@ -548,6 +551,7 @@ export function PlayField({
         toGo,
         fx: bits.current,
         side: cb.current.side,
+        plain: cb.current.calling,
         flip: onD,
         aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: bullet.current ? ("bullet" as const) : ("lob" as const), settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] as [number, number, number, number] } : undefined,
       };
@@ -604,7 +608,7 @@ export function PlayField({
     return cb.current.side === "d" ? [w - lx, h - ly] : [lx, ly];
   };
   const onDown = (e: PEvent) => {
-    if (cb.current.locked || cb.current.covered) return;
+    if (cb.current.locked || cb.current.covered || cb.current.calling) return;
     const s = simRef.current;
     if (!s) return;
     e.currentTarget.setPointerCapture(e.pointerId);

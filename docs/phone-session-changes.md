@@ -3262,3 +3262,14 @@ Full log: docs/speed-pass-log.md. Plan for a later move off Median: docs/capacit
 - Lineup save: re-sends by itself if the signal dropped; the server finishes it in fewer steps.
 - Waivers, Dynasty HQ, Cards, Games and My Day start loading on touch. Watchlist star flips at once.
 - Images load as they come into view.
+
+## GOAT Ladder new formula: three fixes, still a site-admin preview (Dec 22, 2026)
+Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladder-v2.ts` only, the live ladder is untouched:
+- Manager IQ: a missing draft / lineup / trade grade earns this league's average for that part (half credit when nobody has one), with the fixed 10 / 8 / 7 split. Before, no data = 0 of 25 and a single trade was scaled up to all 25.
+- Rings (15) and finals losses (6) are flat; only playoff trips scale with how many teams make it.
+- Pantheon, Immortal and Dynasty need a title; without one the ceiling is Playoff Threat.
+- Lore cache key not bumped (same shape, and the old copy keeps History opening at once): a saved copy shows the old preview once, then rebuilds behind it.
+- Plan: switch the league over after this season's title games.
+
+## GOAT Ladder: switch to make the new formula public (Dec 22, 2026)
+`goat-formula.functions.ts`: site_settings `goat_formula_v2` ({ live }), site admin only to set, any signed-in member can read, off by default. The card with the button is at the top of History → GOAT Ladder (site admin only). On = every league sees goat-ladder-v2 in the normal ladder (sorts, full screen, how it's scored, career links); the admin keeps "Compare to old". `goatPreview.v` (GOAT2_VERSION) marks which rules built a saved copy: a copy from before the last rule change is never shown as the live ladder, the old one stays up until the rebuild lands. Raise GOAT2_VERSION whenever the v2 scoring changes. No launch note was added to What's New (that posts to Discord).

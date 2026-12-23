@@ -3522,7 +3522,6 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .jp-headbtn[data-strong] { background: var(--foreground); color: var(--background); border-color: transparent; }
 .jp-headbtn:disabled { opacity: .45; }
 .jp-body { flex: 1; min-height: 0; display: flex; gap: 8px; }
-.jp-body-d { flex-direction: column; gap: 7px; }
 
 /* The rail: index tabs down the side of a play sheet. */
 .jp-rail { flex: none; width: 92px; display: grid; grid-auto-rows: 1fr; border-left: 3px solid var(--tm-ink); }
@@ -3532,8 +3531,8 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 
 .jp-grid { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 7px; grid-template-rows: repeat(2, minmax(0, 1fr)); grid-template-columns: repeat(var(--c, 4), minmax(0, 1fr)); animation: jp-in .14s ease-out both; }
 .jp-grid[data-cols="3"] { --c: 3; }
-.jp-body-d .jp-grid { grid-template-rows: minmax(0, 1fr); }
-.jp-body-d .jp-grid-low { flex: .66; --c: 6; }
+.jp-grid[data-cols="5"] { --c: 5; }
+.jp-grid[data-cols="5"] .jp-card-why { min-height: 47px; }
 
 /* A play: the drawing, its name, and why it's there. */
 .jp-card { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; text-align: left; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden;
@@ -3549,6 +3548,14 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .jp-tag { position: absolute; left: 0; top: 0; padding: 3px 9px 3px 7px; font-size: 10px; font-weight: 750; line-height: 1; letter-spacing: .03em; color: #fff; background: rgb(6 12 9 / .74); clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
 .jp-seen { position: absolute; right: 0; bottom: 0; display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px 3px 6px; font-size: 10px; font-weight: 750; line-height: 1; color: #14100a; background: #f2b632; }
 .jp-seen[data-k="2"], .jp-seen[data-k="3"] { background: var(--destructive); color: var(--destructive-foreground); }
+
+/* The start of every down: a few suggested plays along the bottom, the field in view above. */
+.jp-strip { display: flex; gap: 7px; height: 150px; padding: 7px; background: color-mix(in oklch, var(--background) 82%, transparent); border-left: 4px solid var(--tm-ink); animation: jp-up .18s cubic-bezier(.2, .9, .3, 1) both; }
+.jp-strip-cards { flex: 1; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 7px; }
+.jp-strip-side { flex: none; width: 96px; display: flex; flex-direction: column; gap: 5px; }
+.jp-strip-side button { flex: 1; min-height: 0; padding: 0 6px; font-size: 12.5px; font-weight: 650; line-height: 1.1; color: var(--muted-foreground); background: var(--surface); }
+.jp-strip-side button:disabled { opacity: .4; }
+.jp-strip-side .jp-strip-more { flex: 1.9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 13.5px; font-weight: 700; color: var(--background); background: var(--foreground); }
 
 .jp-pager { flex: none; width: 34px; display: grid; grid-template-rows: 1fr auto 1fr; align-items: center; justify-items: center; font-size: 11px; font-weight: 700; color: var(--muted-foreground); }
 .jp-pager button { width: 100%; height: 100%; display: grid; place-items: center; background: var(--surface); color: var(--foreground); }
@@ -3633,8 +3640,10 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
   .jp-snap { flex-basis: 92px; font-size: 24px; }
   .jp-note { display: none; }
   .jp-looks .jp-card-name { font-size: 11px; }
+  .jp-strip { height: 158px; }
+  .jp-strip .jp-card-why { min-height: 48px; }
 }
-@media (prefers-reduced-motion: reduce) { .jp-sheet, .jp-grid, .jp-tray, .jp-tell { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .jp-sheet, .jp-strip, .jp-grid, .jp-tray, .jp-tell { animation: none; } }
 
 /* The score bug, result stamp and thumb controls on the field. */
 .jp-bug { pointer-events: auto; display: flex; height: 36px; align-items: stretch; background: color-mix(in oklch, var(--background) 86%, transparent); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 9px 100%); }

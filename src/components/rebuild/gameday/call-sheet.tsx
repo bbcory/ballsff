@@ -1,12 +1,13 @@
 /**
- * Jump In — the call sheet. It covers the field between downs and opens on the plays suggested for this down, each
- * with its reason. The rail on the left opens the whole playbook by type or by formation. One tap on a play calls it
- * and goes to the line. Pages instead of scrolling: the game is drawn turned sideways, where a scroll is unreliable
+ * Jump In — calling a play. PlayStrip is what every down starts with: four suggested plays along the bottom, each
+ * with its reason, and the field in view above them (Cory, Dec 22, 2026: "3-5 suggestions like madden with the option
+ * to pull up the entire catalog"). Its Playbook button opens CallSheet, the whole book by type or by formation, over
+ * the field. One tap on a play calls it and goes to the line. Pages instead of scrolling: the game is drawn turned sideways, where a scroll is unreliable
  * and a half-shown card is worse.
  *
- * DefenseSheet is the same idea for coverages: three suggested with reasons, the other six under them.
+ * LookStrip and DefenseSheet are the same two steps for coverages.
  */
-import { ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { keyOn, KEY_TEXT, type LookPick, type Pick } from "@/lib/rebuild/play/ai";
@@ -16,8 +17,7 @@ import { FormArt, LookArt, PlayArt } from "./play-art";
 import { localDelta } from "./sideways";
 
 const CAT_WORD: Record<Cat, string> = { short: "Short pass", medium: "Medium pass", deep: "Deep pass", screen: "Screen", inside: "Inside run", outside: "Outside run" };
-const RAIL: { k: "suggest" | "forms" | Cat; label: string }[] = [
-  { k: "suggest", label: "Suggested" },
+const RAIL: { k: "forms" | Cat; label: string }[] = [
   { k: "inside", label: "Inside run" },
   { k: "outside", label: "Outside run" },
   { k: "screen", label: "Screen" },
@@ -78,19 +78,17 @@ export function CallSheet({
   down,
   togo,
   yl,
-  suggested,
   history,
   look,
   current,
   onPick,
   onBack,
+  backLabel = "Back to the line",
   info,
-  actions,
 }: {
   down: number;
   togo: number;
   yl: number;
-  suggested: Pick[];
   /** What this offense has called, newest first. */
   history: readonly string[];
   /** The coverage they're showing, when you can see one. */
@@ -98,21 +96,20 @@ export function CallSheet({
   /** The play already called (when the sheet is opened again from the line). */
   current?: Play | undefined;
   onPick: (p: Play) => void;
-  onBack?: (() => void) | undefined;
+  onBack: () => void;
+  backLabel?: string | undefined;
   info?: ReactNode;
-  actions?: ReactNode;
 }) {
-  const [tab, setTab] = useState<(typeof RAIL)[number]["k"]>("suggest");
+  const [tab, setTab] = useState<(typeof RAIL)[number]["k"]>(current?.cat ?? "inside");
   const [form, setForm] = useState<FormId | null>(null);
   const [page, setPage] = useState(0);
   const go = (k: typeof tab) => (setTab(k), setForm(null), setPage(0));
   const list = useMemo(() => {
-    if (tab === "suggest") return suggested.map((s) => ({ play: s.play, why: s.why as string | undefined }));
     const plays = tab === "forms" ? ALL_PLAYS.filter((p) => formOf(p).id === form) : ALL_PLAYS.filter((p) => p.cat === tab);
     // Plays that make no sense from here (a goal line set at midfield, a go route from the 5) go to the back.
-    return [...plays].sort((a, b) => Number(fitsCat(b, togo, yl)) - Number(fitsCat(a, togo, yl))).map((play) => ({ play, why: undefined as string | undefined }));
-  }, [tab, form, suggested, togo, yl]);
-  const per = tab === "suggest" ? 6 : 8;
+    return [...plays].sort((a, b) => Number(fitsCat(b, togo, yl)) - Number(fitsCat(a, togo, yl)));
+  }, [tab, form, togo, yl]);
+  const per = 8;
   const pages = Math.max(1, Math.ceil(list.length / per));
   const at = Math.min(page, pages - 1);
   const shown = list.slice(at * per, at * per + per);
@@ -131,12 +128,9 @@ export function CallSheet({
       }}
     >
       <SheetHead down={down} togo={togo} yl={yl} info={info ?? (look ? `They're showing ${LOOK_NAME[look].toLowerCase()}` : null)}>
-        {actions}
-        {onBack && (
-          <HeadButton onClick={onBack} strong>
-            Back to the line
-          </HeadButton>
-        )}
+        <HeadButton onClick={onBack} strong>
+          {backLabel}
+        </HeadButton>
       </SheetHead>
       <div className="jp-body">
         <div className="jp-rail" role="tablist">
@@ -160,9 +154,9 @@ export function CallSheet({
             ))}
           </div>
         ) : (
-          <div className="jp-grid" data-cols={tab === "suggest" ? 3 : 4} key={`${tab}${form}${at}`}>
-            {shown.map(({ play, why }) => (
-              <PlayCard key={play.id} play={play} why={why} k={keyOn(history, play)} on={current?.id === play.id} onPick={() => onPick(play)} tag={tab === "suggest" || tab === "forms" ? CAT_WORD[play.cat] : formOf(play).name} />
+          <div className="jp-grid" data-cols="4" key={`${tab}${form}${at}`}>
+            {shown.map((play) => (
+              <PlayCard key={play.id} play={play} k={keyOn(history, play)} on={current?.id === play.id} onPick={() => onPick(play)} tag={tab === "forms" ? CAT_WORD[play.cat] : formOf(play).name} />
             ))}
           </div>
         )}
@@ -197,38 +191,24 @@ const LOOK_NOTE: Record<DefLook, string> = {
 };
 export const LOOK_SHORT: Record<DefLook, string> = { man: "Man", zone: "Zone", deep: "Deep zone", blitz: "Blitz", cover2: "Cover 2", twoman: "Two-man", zblitz: "Zone blitz", allout: "All-out blitz", box: "Stack the box" };
 
-export function DefenseSheet({ down, togo, yl, suggested, current, onPick, onBack, info, actions }: { down: number; togo: number; yl: number; suggested: LookPick[]; current?: DefLook | undefined; onPick: (l: DefLook) => void; onBack?: (() => void) | undefined; info?: ReactNode; actions?: ReactNode }) {
-  const rest = ALL_LOOKS.filter((l) => !suggested.some((s) => s.look === l));
+/** Every coverage, with what it does. */
+export function DefenseSheet({ down, togo, yl, current, onPick, onBack, backLabel, info }: { down: number; togo: number; yl: number; current?: DefLook | undefined; onPick: (l: DefLook) => void; onBack: () => void; backLabel: string; info?: ReactNode }) {
   return (
     <div className="jp-sheet">
-      <SheetHead down={down} togo={togo} yl={yl} info={info ?? "Your defense. Pick a coverage."}>
-        {actions}
-        {onBack && (
-          <HeadButton onClick={onBack} strong>
-            Back to the line
-          </HeadButton>
-        )}
+      <SheetHead down={down} togo={togo} yl={yl} info={info}>
+        <HeadButton onClick={onBack} strong>
+          {backLabel}
+        </HeadButton>
       </SheetHead>
-      <div className="jp-body jp-body-d">
-        <div className="jp-grid" data-cols="3">
-          {suggested.map((s) => (
-            <button key={s.look} type="button" className="jp-card" data-why data-on={current === s.look || undefined} onClick={() => onPick(s.look)}>
-              <span className="jp-card-art">
-                <LookArt look={s.look} className="h-full w-full" />
-                <span className="jp-tag">Suggested</span>
-              </span>
-              <span className="jp-card-name">{LOOK_SHORT[s.look]}</span>
-              <span className="jp-card-why">{s.why}</span>
-            </button>
-          ))}
-        </div>
-        <div className="jp-grid jp-grid-low" data-cols="6">
-          {rest.map((l) => (
-            <button key={l} type="button" className="jp-card" data-on={current === l || undefined} onClick={() => onPick(l)} aria-label={`${LOOK_SHORT[l]}. ${LOOK_NOTE[l]}`}>
+      <div className="jp-body">
+        <div className="jp-grid" data-cols="5">
+          {ALL_LOOKS.map((l) => (
+            <button key={l} type="button" className="jp-card" data-why data-on={current === l || undefined} onClick={() => onPick(l)}>
               <span className="jp-card-art">
                 <LookArt look={l} className="h-full w-full" />
               </span>
               <span className="jp-card-name">{LOOK_SHORT[l]}</span>
+              <span className="jp-card-why">{LOOK_NOTE[l]}</span>
             </button>
           ))}
         </div>
@@ -236,4 +216,45 @@ export function DefenseSheet({ down, togo, yl, suggested, current, onPick, onBac
     </div>
   );
 }
+
+/** The bottom of the screen at the start of a down: a few cards, then the way into everything else. */
+function Strip({ cards, more, onMore, side }: { cards: ReactNode; more: string; onMore: () => void; side?: ReactNode }) {
+  return (
+    <div className="jp-strip">
+      <div className="jp-strip-cards">{cards}</div>
+      <div className="jp-strip-side">
+        <button type="button" className="jp-strip-more" onClick={onMore}>
+          <BookOpen className="h-5 w-5" />
+          {more}
+        </button>
+        {side}
+      </div>
+    </div>
+  );
+}
+export function PlayStrip({ suggested, history, onPick, onBook, side }: { suggested: Pick[]; history: readonly string[]; onPick: (p: Play) => void; onBook: () => void; side?: ReactNode }) {
+  return <Strip more="All plays" onMore={onBook} side={side} cards={suggested.map(({ play, why }) => <PlayCard key={play.id} play={play} why={why} k={keyOn(history, play)} on={false} onPick={() => onPick(play)} tag={CAT_WORD[play.cat]} />)} />;
+}
+export function LookStrip({ suggested, onPick, onBook, side }: { suggested: LookPick[]; onPick: (l: DefLook) => void; onBook: () => void; side?: ReactNode }) {
+  return (
+    <Strip
+      more="All coverages"
+      onMore={onBook}
+      side={side}
+      cards={suggested.map((s) => (
+        <button key={s.look} type="button" className="jp-card" data-why onClick={() => onPick(s.look)}>
+          <span className="jp-card-art">
+            <LookArt look={s.look} className="h-full w-full" />
+          </span>
+          <span className="jp-card-name">{LOOK_SHORT[s.look]}</span>
+          <span className="jp-card-why">{s.why}</span>
+        </button>
+      ))}
+    />
+  );
+}
+/** How many plays a down opens on. */
+export const SUGGESTED = 4;
+/** Where the call is: picking from the strip, in the whole book, or made (null). */
+export type Calling = "strip" | "book" | null;
 export { LOOK_NOTE };

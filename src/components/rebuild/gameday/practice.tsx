@@ -18,7 +18,7 @@ import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
 import { easeFor, JumpSettings, starsIn, useJumpPrefs } from "./prefs";
 import { PracticeBar } from "./hud";
-import { CallSheet, DefenseSheet, HeadButton, LOOK_SHORT } from "./call-sheet";
+import { CallSheet, DefenseSheet, LOOK_SHORT, LookStrip, PlayStrip, SUGGESTED, type Calling } from "./call-sheet";
 import { nextDefRole, takeRole } from "./calls";
 import { DefenseBar, LineBar, MotionTell, type Tray } from "./line-bar";
 import { pickOffPlay, quickChecks, suggestLooks, suggestPlays } from "@/lib/rebuild/play/ai";
@@ -98,7 +98,9 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const [result, setResult] = useState<{ r: PlayResult; who?: string | undefined; mine?: boolean } | null>(null);
   const [tally, setTally] = useState<Tally>(ZERO);
   const [n, setN] = useState(0);
-  const [sheet, setSheet] = useState(true);
+  const [sheet, setSheet] = useState<Calling>("strip");
+  /** A play is already called on this rep (so the book goes back to the line, not the suggestions). */
+  const [made, setMade] = useState(false);
   const [prefs, setPrefs] = useJumpPrefs();
   /** Who you play on defense: starts as your saved choice, and what you pick here carries from down to down. */
   const dRole = useRef<string>(prefs.defRole);
@@ -119,18 +121,33 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [off, def, play, look, los, n, side, dLook]);
   useEffect(() => (setDReady(false), setTray(null), setPicked(null)), [sim]);
-  const flip = () => (setSide((x) => (x === "o" ? "d" : "o")), setResult(null), setTally(ZERO), setSheet(true));
+  const flip = () => (setSide((x) => (x === "o" ? "d" : "o")), setResult(null), setTally(ZERO), setMade(false), setSheet("strip"));
   // The practice field is always 1st and 10. In "Surprise me" they don't tell you what they're in.
   const sit = { down: 1, togo: 10, yl: los, history: called, look: look === "any" ? null : look, off, def };
-  const suggested = useMemo(() => suggestPlays(sit, makeRng(los * 31 + n * 7 + called.length)), [los, n, called, look, off, def]); // eslint-disable-line react-hooks/exhaustive-deps
+  const suggested = useMemo(() => suggestPlays(sit, makeRng(los * 31 + n * 7 + called.length), SUGGESTED), [los, n, called, look, off, def]); // eslint-disable-line react-hooks/exhaustive-deps
   const checks = useMemo(() => (sheet || onD ? [] : quickChecks(sit, sim.call.play, makeRng(los * 13 + n))), [sheet, onD, sim, lineN]); // eslint-disable-line react-hooks/exhaustive-deps
   const looks = useMemo(() => suggestLooks({ down: 1, togo: 10, yl: los, recent: [], off: def }), [los, def]);
   const setup = (
     <>
-      {!onD && <HeadButton onClick={() => setLook(LOOKS[(LOOKS.indexOf(look) + 1) % LOOKS.length] as DefLook | "any")}>Defense: {look === "any" ? "Surprise me" : LOOK_SHORT[look]}</HeadButton>}
-      <HeadButton onClick={flip}>{onD ? "Play offense" : "Play defense"}</HeadButton>
+      {!onD && (
+        <button type="button" onClick={() => setLook(LOOKS[(LOOKS.indexOf(look) + 1) % LOOKS.length] as DefLook | "any")}>
+          vs {look === "any" ? "any defense" : LOOK_SHORT[look].toLowerCase()}
+        </button>
+      )}
+      <button type="button" onClick={flip}>
+        {onD ? "Play offense" : "Play defense"}
+      </button>
     </>
   );
+  const calling = settings || result ? null : sheet;
+  const called1 = () => (setSheet(null), setMade(true), setTray(null), bump());
+  const callPlay = (p: Play) => {
+    if (p === play) sim.audible(p.id);
+    else setPlay(p);
+    called1();
+  };
+  const callLook = (l: DefLook) => (setDLook(l), called1());
+  const back = () => setSheet(made ? null : "strip");
 
   const finish = (r: PlayResult, s: PlaySim) => {
     if (s.userDef === null) setCalled((x) => [s.o.play.id, ...x].slice(0, 12));
@@ -149,7 +166,8 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const again = () => (setResult(null), setN((x) => x + 1));
   const nextPlay = () => {
     const r = result?.r;
-    setSheet(true);
+    setMade(false);
+    setSheet("strip");
     setResult(null);
     if (!r) return setN((x) => x + 1);
     const to = r.td || r.kind === "int" || r.kind === "fum" ? START : Math.max(1, Math.min(95, los + r.yards));
@@ -174,7 +192,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
         autoSwitch={prefs.autoSwitch}
         bug={
           <PracticeBar
-            bare={sheet && !settings && !result}
+            bare={calling === "book"}
             me={me}
             them={them}
             yl={los}
@@ -201,41 +219,17 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
               }
         }
         sheet={
-          !sheet || settings || result ? undefined : onD ? (
-            <DefenseSheet
-              down={1}
-              togo={10}
-              yl={los}
-              suggested={looks}
-              current={dLook}
-              onPick={(l) => (setDLook(l), setSheet(false))}
-              actions={setup}
-            />
+          calling !== "book" ? undefined : onD ? (
+            <DefenseSheet down={1} togo={10} yl={los} onPick={callLook} onBack={back} backLabel="Suggestions" />
           ) : (
-            <CallSheet
-              key={n}
-              down={1}
-              togo={10}
-              yl={los}
-              suggested={suggested}
-              history={called}
-              look={look === "any" ? null : look}
-              current={sim.call.play}
-              onPick={(p) => {
-                if (p === play) sim.audible(p.id);
-                else setPlay(p);
-                setSheet(false);
-                setTray(null);
-                bump();
-              }}
-              actions={setup}
-            />
+            <CallSheet down={1} togo={10} yl={los} history={called} look={look === "any" ? null : look} current={made ? sim.call.play : undefined} onPick={callPlay} onBack={back} backLabel={made ? undefined : "Suggestions"} />
           )
         }
+        calling={!!calling}
         top={
           settings ? (
             <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} stars={starsIn(sim, side)} />
-          ) : phase === "pre" && onD ? (
+          ) : phase === "pre" && onD ? calling ? null : (
             <div className="mt-2 flex flex-col items-center gap-1">
               <span className="jp-chip">Tap a defender to take him, drag to move him, then READY</span>
             </div>
@@ -269,6 +263,12 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
                 Back to the {START}, clear stats
               </button>
             </div>
+          ) : settings ? null : calling ? (
+            onD ? (
+              <LookStrip suggested={looks} onPick={callLook} onBook={() => setSheet("book")} side={setup} />
+            ) : (
+              <PlayStrip suggested={suggested} history={called} onPick={callPlay} onBook={() => setSheet("book")} side={setup} />
+            )
           ) : onD ? (
             <DefenseBar
               sim={sim}
@@ -293,7 +293,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
               picked={picked}
               setPicked={setPicked}
               onChange={bump}
-              onBook={() => setSheet(true)}
+              onBook={() => setSheet("book")}
               onSnap={() => {
                 setTray(null);
                 sim.snap();

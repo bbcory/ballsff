@@ -114,6 +114,8 @@
 
 ## Jump In screens and look (Dec 22, 2026)
 - **Call sheet** `rebuild/gameday/call-sheet.tsx` (`CallSheet`, `DefenseSheet`), **the bar at the line** `line-bar.tsx` (`LineBar`, `DefenseBar`, `MotionTell`), **drawings** `play-art.tsx` (drawn from design.ts, never by hand). Styles are the `.jp-*` block at the end of styles.css: team color is structure, SNAP / READY is the one main action, selected is white. The game is drawn sideways, so the screen is about 844×390 (check 667×375 too). Pages, never scrolling.
+- Every down starts on `PlayStrip` / `LookStrip`: four plays (three coverages) along the bottom with the field in view. The whole book is one tap away and is never what a down opens on (Cory, Dec 22, 2026).
+- Never call `askConfirm` from inside `GameScreen`: the app's dialog opens underneath the game and the button looks dead (it broke Leave game). Say it in the pause menu with `leaveNote`.
 - `GameScreen` is portaled to the page body, outside `.rebuild`: pass it `team` or the team colors are missing.
 - A tap near a player (46 px, measured on screen) opens his routes; with a tray open a tap on grass only closes it.
 - **Players** are `body3d.ts`: one skinned mesh swept from rings, thirteen joints, all clothing on one canvas per player, a real helmet shell and cage. `stage3d.ts` `Rig.update` only poses bones (outward is − for the left arm and leg). Bodies are kept between downs; don't rebuild them when only the play changes. Sideline people and officials use the same bodies through `standing()`.
