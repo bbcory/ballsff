@@ -3,16 +3,17 @@
  * a time, so by the time he's drafted the rosters, records and needs are the league's own and not made up on the night.
  */
 import "@/lib/rebuild/nba/wire";
-import { genClass, prospects } from "@/lib/rebuild/nba/draft";
+import { prospectOvr } from "@/lib/rebuild/nba/gen";
+import { prospects } from "@/lib/rebuild/nba/draft";
 import { newSave } from "@/lib/rebuild/nba/league";
 import { advanceOffseason } from "@/lib/rebuild/nba/offseason";
 import { nbaPackUrl, type NbaPack } from "@/lib/rebuild/nba/pack";
 import { byId, type NbaSave } from "@/lib/rebuild/nba/save";
 import { simDay } from "@/lib/rebuild/nba/season";
-import { clamp, type NPlayer, type NPos } from "@/lib/rebuild/nba/types";
+import { clamp, NPOS, type NPlayer, type NPos } from "@/lib/rebuild/nba/types";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { CareerPlayer } from "../../contract";
-import { madeName } from "./people";
+import { madeName, makeMate } from "./people";
 import { SCHOOLS } from "./schools";
 import { ceiling, fullNameOf, meId, overall, tendOf, toN } from "./ratings";
 
@@ -29,43 +30,82 @@ export const hasPack = () => pack !== null;
 
 const ALL = { rotation: true, roster: true, scout: true, resign: true, fa: true, draft: true, gleague: true };
 
+/**
+ * Careers take place today: the league is the one in the pack, on the day it was built, with its real players, records
+ * and its real draft class. Years are never moved. He finished high school last spring and is a college freshman this
+ * season, so the first draft he can enter is this season's.
+ */
 export function startLeague(seed: number): NbaSave {
   if (!pack) throw new Error("The league hasn't loaded yet. Try again in a moment.");
-  // The real draft board is left out: nobody in a career's school years is a real college player.
-  const save = newSave({ ...pack, prospects: [] }, { slot: 0, team: 0, seed, start: "today" });
+  const save = newSave(pack, { slot: 0, team: 0, seed, start: "today" });
   save.watch = 1;
+  // Coaches talk to him in this mode, so a career's coaches are made up. Their ratings and systems stay.
+  const r = makeRng(mixSeed(seed, "coaches"));
+  const had = new Set<string>();
+  const rename = (c: { n: string }) => {
+    let n = madeName(r);
+    while (had.has(n)) n = madeName(r);
+    had.add(n);
+    c.n = n;
+  };
+  save.fo.forEach((f) => rename(f.coach));
+  save.coaches?.forEach(rename);
   save.assist = { ...ALL };
   save.settings = { ...save.settings, fire: false, keyStop: false };
   save.created = save.updated = 0;
-  genClass(save, save.season);
-  place(save);
   return save;
 }
 
-/** Put this season's draft prospects at real schools: the better he is, the bigger the school tends to be. */
+/** Send a made-up class to its schools: the better he is, the bigger the school tends to be. The real class is left exactly as it is. */
 export function place(save: NbaSave) {
   const ranked = [...SCHOOLS].sort((a, b) => b.pr - a.pr);
   const used = new Map<string, number>();
   const taken = new Set(save.players.map((p) => p.n));
-  for (const p of prospects(save)) {
-    // Career classes get their names from the career's own lists, never mixed from real players' names.
+  for (const p of prospects(save).filter((x) => x.gen).sort((a, b) => a.pr!.rk - b.pr!.rk)) {
+    // Their names come from the career's own lists, never mixed from real players' names.
     const r = makeRng(mixSeed(save.seed, `name:${p.id}`));
     let n = madeName(r);
     while (taken.has(n)) n = madeName(r);
     taken.add(n);
     p.n = n;
-  }
-  for (const p of [...prospects(save)].sort((a, b) => a.pr!.rk - b.pr!.rk)) {
     if (p.pr!.intl) continue;
-    const h = (mixSeed(save.seed, `place:${p.id}`) >>> 0) / 2 ** 32;
-    let i = Math.floor(h ** 1.7 * (24 + p.pr!.rk * 1.6));
+    let i = Math.floor(r.next() ** 1.7 * (24 + p.pr!.rk * 1.6));
     while ((used.get(ranked[i]!.name) ?? 0) >= 3) i++;
     p.col = ranked[i]!.name;
     used.set(p.col, (used.get(p.col) ?? 0) + 1);
   }
 }
-/** The draft prospects playing at a school this season. */
-export const starsAt = (save: NbaSave, name: string) => prospects(save).filter((p) => p.col === name && !p.pr!.intl);
+
+/** One of the country's best college players this season. */
+export interface Star { id: string; n: string; p: NPos; ovr: number; ht: number; yr: number; school: string; x?: NPlayer }
+const CLS = ["", "Fr.", "So.", "Jr.", "Sr."];
+let memo: { key: string; list: Star[] } | null = null;
+/**
+ * Who the country is watching. In a made-up year they are the draft prospects themselves. While the draft class is the
+ * real one, real college players never take the floor in a career, so made-up standouts play in their place.
+ */
+export function stars(save: NbaSave): Star[] {
+  const made = prospects(save).filter((x) => x.gen && !x.id.startsWith("me-"));
+  if (made.length) return made.filter((x) => !x.pr!.intl).map((x) => ({ id: x.id, n: x.n, p: x.p, ovr: x.ovr, ht: x.ht, yr: Math.max(1, CLS.indexOf(x.pr!.cl)), school: x.col, x }));
+  const key = `${save.seed}:${save.season}`;
+  if (memo?.key === key) return memo.list;
+  const r = makeRng(mixSeed(save.seed, `stars:${save.season}`));
+  const ranked = [...SCHOOLS].sort((a, b) => b.pr - a.pr);
+  const used = new Map<string, number>();
+  const list = Array.from({ length: 46 }, (_, k): Star => {
+    const p = r.pick(NPOS);
+    const m = makeMate(r, `x${save.season}-${k}`, p, prospectOvr(k + 1) + r.normal() * 1.5, 1 + Math.floor(r.next() ** 1.5 * 4), new Set());
+    let i = Math.floor(r.next() ** 1.7 * (24 + k * 1.6));
+    while ((used.get(ranked[i]!.name) ?? 0) >= 2) i++;
+    used.set(ranked[i]!.name, (used.get(ranked[i]!.name) ?? 0) + 1);
+    return { id: m.id, n: m.n, p, ovr: m.ovr, ht: m.ht, yr: m.yr, school: ranked[i]!.name };
+  });
+  memo = { key, list };
+  return list;
+}
+export const starsAt = (save: NbaSave, name: string) => stars(save).filter((x) => x.school === name);
+/** Made-up standouts carry these letters in front of their ids. */
+export const isStar = (id: string) => /^[dx]\d/.test(id);
 
 /** Trim what a career never reads, so the save stays small. */
 function tidy(save: NbaSave) {

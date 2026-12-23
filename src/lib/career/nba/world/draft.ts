@@ -21,6 +21,8 @@ import { fans, goalsFor, side } from "./week";
 
 // ---------------------------------------------------------------- the grade
 
+/** The age teams go by: how old he turns in the draft's year. */
+const draftAge = (p: CareerPlayer) => p.age + 1;
 /** What a pro body looks like at each spot: height and wingspan, in inches. */
 const BODY: Record<NPos, [number, number]> = { PG: [74.5, 79], SG: [77, 81.5], SF: [79.5, 83.5], PF: [81, 85.5], C: [83.5, 88.5] };
 interface Part { k: string; v: number; good: string; bad: string }
@@ -48,7 +50,7 @@ export function parts(w: HoopsWorld, p: CareerPlayer): Part[] {
   const miss = makeRng(mixSeed(w.seed, `ceil:${w.season}`)).normal() * 2.4;
   // And they only believe in a ceiling they've watched him play toward.
   const watched = c ? clamp(0.3 + (c.stats["min"] ?? 0) / 900, 0.3, 1) : 0.3;
-  const seen = o + Math.max(0, ceiling(p) - o) * 0.62 * (0.55 + watched * 0.45) + miss + (21 - p.age) * 0.9;
+  const seen = o + Math.max(0, ceiling(p) - o) * 0.62 * (0.55 + watched * 0.45) + miss + (21 - draftAge(p)) * 0.9;
   out.push({ k: "ceil", v: clamp(50 + (seen - 76) * 3.4, 5, 100), good: "Scouts see a lot of room to grow", bad: "Scouts think he's close to what he'll be" });
   const [h, a] = BODY[pos];
   out.push({ k: "body", v: clamp(58 + (p.body.ht - h) * 5.5 + (p.body.arm - a) * 4, 10, 100), good: `${heightText(p.body.ht)} with a ${heightText(p.body.arm)} wingspan at his spot`, bad: "Undersized for his spot" });
@@ -86,7 +88,7 @@ export function mockPick(w: HoopsWorld, p: CareerPlayer, key: string): number | 
   const rng = makeRng(mixSeed(w.seed, `mock:${w.season}:${key}`));
   // A crowd changes its mind slowly: most of the error lasts about a month.
   const slow = makeRng(mixSeed(w.seed, `mood:${w.season}:${Math.floor(w.mock.length / 5)}`));
-  const v = boardValue(gradeNow(w, p)) - Math.max(0, p.age - 21) * 0.5 + slow.normal() * 0.8 + rng.normal() * 0.45 + (rng.next() < 0.06 ? rng.normal() * 2.4 : 0);
+  const v = boardValue(gradeNow(w, p)) - Math.max(0, draftAge(p) - 21) * 0.5 + slow.normal() * 0.8 + rng.normal() * 0.45 + (rng.next() < 0.06 ? rng.normal() * 2.4 : 0);
   const r = rankAt(w.lg, v, meId(p));
   return r > SPOTS ? null : r;
 }
@@ -133,7 +135,7 @@ export function suitors(w: HoopsWorld, p: CareerPlayer, n = 6): { t: number; why
 export function draftView(w: HoopsWorld, p: CareerPlayer): DraftView | null {
   if (w.stage === "pro" || w.stage === "retired" || w.stage === "hs") return null;
   const grade = gradeNow(w, p);
-  const v = boardValue(grade) - Math.max(0, p.age - 21) * 0.5;
+  const v = boardValue(grade) - Math.max(0, draftAge(p) - 21) * 0.5;
   const lo = rankAt(w.lg, v + 1.3, meId(p));
   const hi = rankAt(w.lg, v - 1.3, meId(p));
   const list = parts(w, p).sort((a, b) => b.v - a.v);
@@ -188,7 +190,7 @@ export function startPre(w: HoopsWorld, p: CareerPlayer, log: Log) {
   // Into the class, as one more name in it.
   w.lg.hold = me;
   w.lg.players = w.lg.players.filter((x) => x.id !== me);
-  w.lg.players.push({ id: me, n: fullNameOf(p), p: pos, t: -2, j: p.num, bd: (w.season - p.age) * 10_000 + 615, age: p.age, ht: p.body.ht, wt: p.body.wt, exp: 0, col: SCHOOLS[c.s]!.name, from: p.town, ovr: overall(p), pot: ceiling(p), a: toN(p.now, pos), td: tendOf(p.now, pos), s: zeroStat(), cs: zeroStat(), dev: 1, bird: 0, mo: 65, gen: 1, pr: { rk: 0, cl: ["", "Fr.", "So.", "Jr.", "Sr."][c.yr] ?? "Sr.", kn: 60, line: statOf(c.stats, c.gp, c.gs), y: w.season } });
+  w.lg.players.push({ id: me, n: fullNameOf(p), p: pos, t: -2, j: p.num, bd: (w.season - draftAge(p)) * 10_000 + 615, age: draftAge(p), ht: p.body.ht, wt: p.body.wt, exp: 0, col: SCHOOLS[c.s]!.name, from: p.town, ovr: overall(p), pot: ceiling(p), a: toN(p.now, pos), td: tendOf(p.now, pos), s: zeroStat(), cs: zeroStat(), dev: 1, bird: 0, mo: 65, gen: 1, pr: { rk: 0, cl: ["", "Fr.", "So.", "Jr.", "Sr."][c.yr] ?? "Sr.", kn: 60, line: statOf(c.stats, c.gp, c.gs), y: w.season } });
   w.pre = {
     step: "agent",
     ev: {},
@@ -266,6 +268,7 @@ export function showPlayed(w: HoopsWorld, p: CareerPlayer, r: GameResult, log: L
   const rng = makeRng(mixSeed(w.seed, `showtv:${w.season}`));
   w.lg.teams.forEach((_, t) => (e.tv[t] = Math.round(((e.tv[t] ?? 0) + (r.grade - 58) * 0.035 + rng.normal() * 0.35) * 100) / 100));
   log.note(r.grade >= 74 ? "You were the best player in the gym for stretches. Phones came out." : r.grade >= 55 ? "A solid night. Nobody left early, nobody left angry." : "It didn't go your way, and everybody saw it.");
+  log.fact(r.won ? "game.win" : "game.loss", "BLK");
   if (r.grade >= 80) log.fact("game.big", "showcase", "Took over the pre-draft showcase");
   fans(w, log, 1 + clamp((r.grade - 45) / 250, 0, 0.2));
   e.step = "combine";
@@ -417,6 +420,7 @@ export function runNight(w: HoopsWorld, p: CareerPlayer, log: Log) {
   const id = meId(p);
   syncMe(save, p);
   const me = byId(save, id)!;
+  me.age = draftAge(p);
   const agentLift = e.agent === "shark" ? 0.35 : 0;
   me.pr = { ...me.pr!, v: boardValue(gradeNow(w, p)) + (e.show !== undefined ? (e.show - 58) * 0.02 : 0) + agentLift };
   me.pr.tv = {};

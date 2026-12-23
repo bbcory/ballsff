@@ -191,6 +191,20 @@ export class Log {
   fact(k: string, v?: number | string, t?: string) {
     this.facts.push({ k, ...(v === undefined ? {} : { v }), ...(t ? { t } : {}) });
   }
+  /** Files a finished game: the result once, and up to `max` things he did in it. */
+  game(r: GameResult, vs: { name: string; ab: string }, max = 2, bar = 0) {
+    const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+    const tight = r.moments.find((m) => m.k === "ot" || m.k === "close");
+    this.fact(r.won ? "game.win" : "game.loss", vs.ab, tight ? `${cap(tight.text)} against ${vs.name}` : undefined);
+    let n = 0;
+    for (const m of r.moments) {
+      if (m.k === "ot" || m.k === "close" || m.k === "game.win" || m.k === "game.loss") continue;
+      if (n >= max || (r.grade < bar && m.k !== "clutch" && m.k !== "dud")) continue;
+      n++;
+      const dud = m.k === "dud" || m.k === "game.dud";
+      this.fact(dud ? "game.dud" : "game.big", m.k === "game.big" ? "big" : m.k, `${cap(m.text)} against ${vs.name}`);
+    }
+  }
   note(t: string) {
     if (!this.notes.includes(t)) this.notes.push(t);
   }

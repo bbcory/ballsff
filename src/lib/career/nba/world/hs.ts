@@ -11,11 +11,12 @@ import { near, SCHOOLS } from "./schools";
 import { type HoopsWorld, type HsState, type Log, type Offer } from "./state";
 import { choiceTodo, doChoice, drillDone, drillTodo, fans, goalsFor, side, train, trust } from "./week";
 
+/** The shared ids, in this sport's own words. */
 export const ORIGINS = [
-  { id: "chip", name: "Blue-chip kid", note: "Everyone has known your name since eighth grade. Big schools are already here, and they expect a lot." },
-  { id: "small", name: "Small-town unknown", note: "One gym, one stoplight, no scouts yet. Every good night counts double." },
-  { id: "late", name: "Late bloomer", note: "You grew late and came from another sport. Fresh legs and a long way to go up." },
-  { id: "coach", name: "Coach's kid", note: "You grew up in gyms. Coaches trust you from the first day." },
+  { id: "bluechip", name: "Blue-chip kid", note: "Everyone has known your name since eighth grade. Big schools are already here, and they expect a lot." },
+  { id: "smalltown", name: "Small-town unknown", note: "One gym, one stoplight, no scouts yet. Every good night counts double." },
+  { id: "latebloomer", name: "Late bloomer", note: "You grew late and came from another sport. Fresh legs and a long way to go up." },
+  { id: "coachkid", name: "Coach's kid", note: "You grew up in gyms. Coaches trust you from the first day." },
 ];
 
 const MASCOT = ["Eastfield", "Northgate", "Harlan Ridge", "St. Brendan", "Oakmoor", "Westbury", "Millbrook", "Cedar Point", "Ridgeline", "Fairhaven", "Bishop Doyle", "Stonebrook", "Lakeview", "Carver Prep", "Summit Christian", "Kingsley", "Riverside Tech", "Granger", "Holloway Prep", "Trinity Heights"];
@@ -27,14 +28,14 @@ const STR = [44, 47, 55, 50, 54];
 export function startHs(w: HoopsWorld, p: CareerPlayer) {
   const rng = makeRng(mixSeed(w.seed, "hs"));
   const town = p.town.split(",")[0]?.trim() || "Union";
-  const top = { chip: 55, small: 45, late: 48, coach: 50 }[w.origin] ?? 48;
+  const top = ({ bluechip: 55, smalltown: 45, latebloomer: 48, coachkid: 50 } as Record<string, number>)[w.origin] ?? 48;
   const taken = new Set<string>([p.num]);
   const spots = rng.shuffle([...NPOS, ...NPOS]).filter((x, i, a) => !(x === p.pos && a.indexOf(x) === i));
   const mates = spots.map((x, i) => makeMate(rng, `h${i}`, x, top - i * 1.5 + rng.normal() * 1.2, i % 3 === 2 ? 3 : 4, taken, 1.6));
   const names = rng.shuffle(MASCOT.filter((m) => !m.startsWith(town)));
   const hue = rng.shuffle(HUES);
   const ovr = overall(p);
-  const base = { chip: 62, small: 26, late: 34, coach: 42 }[w.origin] ?? 40;
+  const base = ({ bluechip: 62, smalltown: 26, latebloomer: 34, coachkid: 42 } as Record<string, number>)[w.origin] ?? 40;
   const hs: HsState = {
     school: `${town} High`,
     c: hue[0]![0],
@@ -42,7 +43,7 @@ export function startHs(w: HoopsWorld, p: CareerPlayer) {
     games: STR.map((str, i) => ({ opp: names[i]!, ab: names[i]!.replace(/[^A-Z]/gi, "").slice(0, 4).toUpperCase(), c: hue[1 + i]![0], c2: hue[1 + i]![1], str: str + Math.round(rng.normal() * 1.5), home: i !== 1 && i !== 4, note: NOTES[i]! })),
     mates,
     coach: madeName(rng),
-    trust: w.origin === "coach" ? 72 : 60,
+    trust: w.origin === "coachkid" ? 72 : 60,
     rs: clamp(base + (ovr - 57) * 2.2 + (ceiling(p) - 85) * 0.6, 12, 82),
     step: "games",
     offers: [],
@@ -51,7 +52,7 @@ export function startHs(w: HoopsWorld, p: CareerPlayer) {
     weekDone: {},
   };
   w.hs = hs;
-  w.fans = { chip: 24_000, small: 600, late: 1_500, coach: 2_200 }[w.origin] ?? 1500;
+  w.fans = ({ bluechip: 24_000, smalltown: 600, latebloomer: 1_500, coachkid: 2_200 } as Record<string, number>)[w.origin] ?? 1500;
 }
 
 /** 2 to 5 stars. */
@@ -198,11 +199,12 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
   const hs = w.hs!;
   const g = hs.games[i]!;
   g.res = r.score;
+  log.game(r, { name: g.opp, ab: g.ab });
   hs.weekDone = {};
   const was = starsOf(hs.rs);
   // A big night against the best team on the schedule moves scouts the most; a quiet one against anybody moves them down.
   const stage = 0.75 + (g.str - 44) * 0.05;
-  const loud = w.origin === "small" ? 1.35 : w.origin === "chip" ? 0.85 : 1;
+  const loud = w.origin === "smalltown" ? 1.35 : w.origin === "bluechip" ? 0.85 : 1;
   const scout = (r.grade - 58) * 0.2 + clamp((r.stats["pts"] ?? 0) - 16, -8, 22) * 0.24 + (r.won ? 1 : -0.5);
   hs.rs = clamp(hs.rs + scout * (scout > 0 ? stage * loud : 1), 8, 99);
   const now = starsOf(hs.rs);
@@ -215,7 +217,7 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
   train(w, log, 0.15);
   recruit(w, p, log);
   if (i === hs.games.length - 1) {
-    log.fact("game.big", "regional", r.won ? "Won the regional final" : "Lost the regional final");
+    log.fact("regional", r.won ? "win" : "loss", r.won ? "Won the regional final" : "Lost the regional final");
     hs.step = "visits";
     log.note(`${hs.offers.length} offer${hs.offers.length === 1 ? "" : "s"} on the table. Visits next.`);
   }

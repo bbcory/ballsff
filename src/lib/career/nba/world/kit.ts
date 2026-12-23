@@ -14,14 +14,14 @@ import { ballot, collegeAct, collegeAsk, collegePlayed, collegeRole, collegeTodo
 import { AGENTS, draftView, logMock, preAct, preTodos, showAsk, showPlayed, startPre } from "./draft";
 import { GEAR } from "./gear";
 import { hsAct, hsAsk, hsPlayed, hsTodos, ORIGINS, rankOf, startHs, starsOf } from "./hs";
-import { runLeague, startLeague, syncMe, teamView } from "./league";
+import { isStar, runLeague, startLeague, syncMe, teamView } from "./league";
 import { madeName, YEAR } from "./people";
 import { proAct, proAsk, proPlayed, proRole, proTodos, startPro } from "./pro";
 import { fullNameOf, meId, overall } from "./ratings";
 import { CONFS, SCHOOLS, stateOf } from "./schools";
 import { simGame } from "./sim";
 import { Log, type HoopsWorld, type HStep } from "./state";
-import { autoScore } from "./week";
+import { autoScore, trust } from "./week";
 
 const copy = (w: HoopsWorld): HoopsWorld => structuredClone(w);
 
@@ -37,17 +37,12 @@ function finish(w: HoopsWorld, log: Log): HStep {
 }
 
 /** Where in the league's calendar each part of his school year sits. */
-const HS_DAY = [84, 92, 100, 108, 118, 130];
 const weekDay = (wk: number) => 34 + wk * 7;
 
-/** Keep the pro league moving behind high school and college, never much at once. */
+/** Keep the pro league moving behind college, never much at once. */
 function behind(w: HoopsWorld) {
-  if (w.stage === "hs" && w.hs) {
-    // Nothing of his is at stake in that summer's draft, so the league can turn its page while he's on his visits.
-    if (w.hs.step === "games") runLeague(w.lg, w.season, HS_DAY[w.hs.games.filter((g) => g.res).length]!, 22);
-    else runLeague(w.lg, w.season + 1, 0, 55);
-  }
-  else if (w.stage === "college" && w.col) runLeague(w.lg, w.season, w.col.ph === "season" ? weekDay(w.col.wk) : w.col.ph === "review" ? 200 : 152 + (w.col.br?.rd ?? 0) * 5, 30);
+  // High school was last season: the pro league, on its real date, waits for him to get to college and catch up to it.
+  if (w.stage === "college" && w.col) runLeague(w.lg, w.season, w.col.ph === "season" ? weekDay(w.col.wk) : w.col.ph === "review" ? 200 : 152 + (w.col.br?.rd ?? 0) * 5, 30);
 }
 
 function nextYear(w: HoopsWorld, p: CareerPlayer, s: number, yr: number, log: Log, o: { stay?: boolean | undefined; promise?: "start" | "minutes" | "develop" | undefined } = {}): CareerPlayer {
@@ -68,7 +63,7 @@ export const kit: WorldKit<HoopsWorld> = {
 
   create({ player, seed }) {
     const lg = startLeague(seed >>> 0);
-    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: lg.season, stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: ORIGINS.some((o) => o.id === player.origin) ? player.origin : "small", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [] };
+    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: lg.season - 1, stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [] };
     startHs(w, player);
     return w;
   },
@@ -120,7 +115,6 @@ export const kit: WorldKit<HoopsWorld> = {
       const r = collegeAct(w, p, todo, inp, log);
       if (r === "no") ok = false;
       else if (r === "declare") {
-        bringRival(w, p.pos);
         startPre(w, p, log);
         log.fact("stage", "predraft");
       } else if (r !== "ok") nextYear(w, p, r.s, w.col!.yr + 1, log, r);
@@ -138,6 +132,7 @@ export const kit: WorldKit<HoopsWorld> = {
         nextYear(w, p, w.col!.s, w.col!.yr + 1, log, { stay: true });
       } else if (r === "pro") {
         startPro(w, p, log);
+        bringRival(w, p.pos);
         log.fact("stage", "pro");
       }
     } else if (w.stage === "pro") {
@@ -179,8 +174,6 @@ export const kit: WorldKit<HoopsWorld> = {
       syncMe(w.lg, p);
       proPlayed(w, p, id, result, log);
     }
-    if (result.won) log.fact("game.win");
-    else log.fact("game.loss");
     return finish(w, log);
   },
 
@@ -190,6 +183,25 @@ export const kit: WorldKit<HoopsWorld> = {
   draft: (w, p) => draftView(w, p),
   draftNight: (w) => w.night ?? null,
   gear: GEAR,
+
+  coaching(w) {
+    const out: Record<string, number> = {};
+    for (const g of ["fin", "sht", "ply", "def", "reb", "phy"]) {
+      if (w.stage === "college" || w.stage === "predraft") out[g] = w.col!.pos.g === g ? 1.08 + w.col!.pos.good * 0.2 : 0.94 + w.col!.pos.good * 0.08;
+      else if (w.stage === "pro") {
+        const me = byId(w.lg, w.id);
+        out[g] = clamp(1 + ((me && me.t >= 0 ? w.lg.fo[me.t]!.coach.dev : 66) - 70) * 0.009, 0.82, 1.25);
+      } else out[g] = 0.95;
+    }
+    return out;
+  },
+  nudge(w0, who, by) {
+    const w = copy(w0);
+    if (who === "coach") trust(w, by / 3, 0);
+    else if (w.stage === "college") trust(w, 0, by / 3);
+    else trust(w, by / 8, 0);
+    return w;
+  },
 
   card(w, p) {
     const n = this.now(w, p);
@@ -281,42 +293,39 @@ function seasonView(w: HoopsWorld, p: CareerPlayer): SeasonView {
 
 // ---------------------------------------------------------------- the people around him
 
+/**
+ * Only the people this world decides. Family, the friend from home, the writer, the talk show and the veteran belong to
+ * the story, which names them once per career. Nobody here is ever a real player or coach: scenes put words in their mouths.
+ */
 function people(w: HoopsWorld): Person[] {
-  const r = (k: string) => makeRng(mixSeed(w.seed, `cast:${k}`));
+  const named = (k: string) => madeName(makeRng(mixSeed(w.seed, `cast:${k}`)));
   const out: Person[] = [];
-  const last = (byId(w.lg, w.id)?.n ?? "").split(" ").slice(1).join(" ");
-  const parent = r("parent");
-  const first = parent.pick(["Renee", "Marcus", "Denise", "Calvin", "Yolanda", "Patrice", "Curtis", "Angela", "Leonard", "Tanya"]);
-  out.push({ role: "parent", name: last ? `${first} ${last}` : first, note: "Home" });
-  out.push({ role: "hsCoach", name: w.hs?.coach ?? madeName(r("hsCoach")), ...(w.stage === "hs" ? { trust: Math.round(w.hs!.trust) } : {}), note: w.hs?.school ?? "High school" });
+  if (w.hs) out.push({ role: "hsCoach", name: w.hs.coach, ...(w.stage === "hs" ? { trust: Math.round(w.hs.trust) } : {}), note: w.hs.school });
   const rival = rivalOf(w);
   out.push({ role: "rival", name: rival.name, note: rival.note });
-  if (w.col && w.stage !== "pro" && w.stage !== "retired") {
-    const s = SCHOOLS[w.col.s]!;
-    out.push({ role: "coach", name: w.col.coach.n, trust: Math.round(w.col.tr.hc), note: `${s.name}, year ${w.col.coach.yrs + 1}${w.col.coach.bad ? ". The seat is warm" : ""}` });
-    out.push({ role: "posCoach", name: w.col.pos.n, trust: Math.round(w.col.tr.ac), note: `Works with the ${posCoachWord(w.col.pos.g)}` });
+  if (w.stage === "hs") {
+    const m = w.hs!.mates[0];
+    if (m) out.push({ role: "teammate", name: m.n, note: `Teammate, ${m.p}` });
+  } else if (w.col && (w.stage === "college" || w.stage === "predraft")) {
+    const c = w.col;
+    const s = SCHOOLS[c.s]!;
+    out.push({ role: "coach", name: c.coach.n, trust: Math.round(c.tr.hc), note: `${s.name}, year ${c.coach.yrs + 1}${c.coach.bad ? ". The seat is warm" : ""}` });
+    out.push({ role: "posCoach", name: c.pos.n, trust: Math.round(c.tr.ac), note: `Works with the ${posCoachWord(c.pos.g)}` });
+    const m = c.squad.filter((x) => !isStar(x.id)).sort((a, b) => Math.abs(a.yr - c.yr) - Math.abs(b.yr - c.yr) || a.id.localeCompare(b.id))[0];
+    if (m) out.push({ role: "teammate", name: m.n, note: `Teammate, ${m.p}` });
   }
-  const friend = w.stage === "hs" ? w.hs!.mates[0] : w.stage === "pro" ? undefined : [...(w.col?.squad ?? [])].filter((m) => !m.id.startsWith("d")).sort((a, b) => Math.abs(a.yr - w.col!.yr) - Math.abs(b.yr - w.col!.yr) || a.id.localeCompare(b.id))[0];
-  if (friend) out.push({ role: "friend", name: friend.n, note: `Teammate, ${friend.p}` });
   const agent = AGENTS.find((a) => a.id === w.pre?.agent);
   if (agent) out.push({ role: "agent", name: agent.name, note: agent.label });
-  out.push({ role: "writer", name: madeName(r(`writer:${w.stage === "pro" ? w.pro!.t : (w.col?.s ?? "hs")}`)), note: "Covers the team" });
-  out.push({ role: "voice", name: "Buck Tolliver", note: "Morning show, loud" });
   if (w.stage === "pro") {
-    const save = w.lg;
-    const me = byId(save, w.id)!;
+    const me = byId(w.lg, w.id)!;
     if (me.t >= 0) {
-      const tm = save.teams[me.t]!;
-      out.push({ role: "coach", name: save.fo[me.t]!.coach.n, trust: Math.round(w.pro!.trust), note: tm.n });
-      const mates = save.players.filter((x) => x.t === me.t && x.id !== me.id);
-      const vet = [...mates].sort((a, b) => b.exp - a.exp)[0];
-      if (vet && vet.exp >= 6) out.push({ role: "mentor", name: vet.n, note: `${vet.exp + 1} seasons in the league` });
-      const pal = mates.filter((x) => x !== vet).sort((a, b) => Math.abs(a.age - me.age) - Math.abs(b.age - me.age) || b.ovr - a.ovr)[0];
-      if (pal) out.push({ role: "friend", name: pal.n, note: `Teammate, ${pal.p}` });
-      out.push({ role: "gm", name: madeName(r(`gm:${me.t}`)), note: `${tm.n} front office` });
-      out.push({ role: "owner", name: madeName(r(`owner:${me.t}`)), note: tm.n });
+      const tm = w.lg.teams[me.t]!;
+      out.push({ role: "coach", name: w.lg.fo[me.t]!.coach.n, trust: Math.round(w.pro!.trust), note: tm.n });
+      out.push({ role: "posCoach", name: named(`pos:${me.t}`), note: `${tm.n} assistant` });
+      out.push({ role: "gm", name: named(`gm:${me.t}`), note: `${tm.n} front office` });
+      out.push({ role: "owner", name: named(`owner:${me.t}`), note: tm.n });
     }
-  } else out.push({ role: "mentor", name: madeName(r("mentor")), note: "Eleven years overseas. Runs the gym back home" });
+  }
   return out;
 }
 /** The man at his spot in his class he's always measured against. */
@@ -332,7 +341,10 @@ export const rivalSchool = (w: HoopsWorld) => {
   const list = SCHOOLS.filter((s) => s.pr >= 78 && s.i !== w.col?.s);
   return list[(mixSeed(w.seed, "rivalS") >>> 0) % list.length]!;
 };
-/** When he enters a draft, the rival does too: the best prospect at his spot turns out to be him. */
+/**
+ * The rival comes out the year after him: the best prospect at his spot in the next class turns out to be him. (Never
+ * in the same draft: a career's first class is the real one, and only he is added to it.)
+ */
 export function bringRival(w: HoopsWorld, pos: string) {
   const r = rivalOf(w);
   if (r.id) return;

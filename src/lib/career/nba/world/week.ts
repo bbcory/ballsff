@@ -80,10 +80,9 @@ const chem = (w: HoopsWorld, d: number) => {
   const x = w.stage === "pro" ? w.pro : w.col;
   if (x) x.chem = clamp(x.chem + d, 0, 100);
 };
-export const fans = (w: HoopsWorld, log: Log, mult: number) => {
-  const before = w.fans;
+/** How well known he is in this world, for who calls with a sponsor. His following itself belongs to the shared core. */
+export const fans = (w: HoopsWorld, _log: Log, mult: number) => {
   w.fans = Math.round(w.fans * mult);
-  for (const m of [10_000, 100_000, 1_000_000, 5_000_000, 10_000_000]) if (before < m && w.fans >= m) log.fact("followers", m, `Passed ${m.toLocaleString("en-US")} followers`);
 };
 
 /** The next line on a list nobody has read lately. */

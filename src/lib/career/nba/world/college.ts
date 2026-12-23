@@ -5,7 +5,6 @@
  */
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import { prod } from "@/lib/rebuild/nba/awards";
-import { prospects } from "@/lib/rebuild/nba/draft";
 import { toPlayer, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { clamp, NPOS, type NPos, type NStat, zeroStat } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../contract";
@@ -14,7 +13,7 @@ import { bestAt, fullMate, madeName, makeCoach, makeMate, needAt, schoolRoster, 
 import { mePlayer, overall } from "./ratings";
 import { CONFS, inConf, near, schoolAb, SCHOOLS } from "./schools";
 import { coachAt } from "./hs";
-import { runToSummer, starsAt } from "./league";
+import { isStar, runToSummer, stars, starsAt, type Star } from "./league";
 import type { Bracket, CGame, CollegeState, HoopsWorld, Log, Offer } from "./state";
 import { choiceTodo, doChoice, drillDone, drillTodo, fans, goalsFor, roleOn, side, train, trust, type Role } from "./week";
 
@@ -84,12 +83,12 @@ export function weekPairs(w: HoopsWorld, wk: number, slot: number): [number, num
 export function rosterAt(w: HoopsWorld, s: number): PPlayer[] {
   const base = schoolRoster(w.seed, s, w.season, w.col?.pr[s] ?? SCHOOLS[s]!.pr).map((m) => fullMate(w.seed, m));
   for (const st of starsAt(w.lg, SCHOOLS[s]!.name)) {
-    const k = base.findIndex((x) => x.p === st.p && !x.id.startsWith("d"));
-    base.splice(k < 0 ? base.length - 1 : k, 1, toPlayer(st));
+    const k = base.findIndex((x) => x.p === st.p && !isStar(x.id));
+    base.splice(k < 0 ? base.length - 1 : k, 1, starPlayer(w, st));
   }
   return base;
 }
-const mateYear = (cl: string) => Math.max(1, ["", "Fr.", "So.", "Jr.", "Sr."].indexOf(cl));
+const starPlayer = (w: HoopsWorld, st: Star): PPlayer => (st.x ? toPlayer(st.x) : fullMate(w.seed, { ...st, j: String(1 + (st.ht + st.ovr) % 34) }));
 function squadPlayers(w: HoopsWorld): PPlayer[] {
   const by = new Map(w.lg.players.filter((x) => x.pr).map((x) => [x.id, x]));
   return w.col!.squad.map((m) => {
@@ -112,7 +111,7 @@ function newSquad(w: HoopsWorld, p: CareerPlayer, s: number, stay: boolean): Mat
   let list: Mate[];
   if (stay && w.col) {
     list = w.col.squad
-      .filter((m) => m.yr < 4 && !m.id.startsWith("d") && !(m.ovr >= 73 && rng.next() < 0.6) && rng.next() > 0.13)
+      .filter((m) => m.yr < 4 && !isStar(m.id) && !(m.ovr >= 73 && rng.next() < 0.6) && rng.next() > 0.13)
       .map((m) => ({ ...m, yr: m.yr + 1, ovr: clamp(Math.round(m.ovr + 1.6 + rng.normal() * 1.6), 40, 82) }));
     const taken = new Set([p.num, ...list.map((m) => m.j)]);
     // Recruits and transfers fill the holes, at the level the program pulls in.
@@ -130,8 +129,8 @@ function newSquad(w: HoopsWorld, p: CareerPlayer, s: number, stay: boolean): Mat
     list = fresh.filter((_, k) => k !== (i >= 5 ? i : fresh.length - 1));
   }
   for (const st of starsAt(w.lg, SCHOOLS[s]!.name).slice(0, 2)) {
-    const at = list.findIndex((m) => m.p === st.p && !m.id.startsWith("d"));
-    list.splice(at < 0 ? list.length - 1 : at, 1, { id: st.id, n: st.n, p: st.p, ovr: st.ovr, yr: mateYear(st.pr!.cl), ht: st.ht, j: String(1 + rng.int(35)) });
+    const at = list.findIndex((m) => m.p === st.p && !isStar(m.id));
+    list.splice(at < 0 ? list.length - 1 : at, 1, { id: st.id, n: st.n, p: st.p, ovr: st.ovr, yr: st.yr, ht: st.ht, j: String(1 + rng.int(35)) });
   }
   const seen = new Set([p.num]);
   for (const m of list) {
@@ -156,7 +155,7 @@ export function startCollege(w: HoopsWorld, p: CareerPlayer, s: number, yr: numb
     ph: "season",
     coach,
     pos: stay && !was.left ? was.pos : { n: madeName(rng), g: rng.pick(Object.keys(GROUP_WORD)), good: rng.next() },
-    tr: stay && !was.left ? { hc: clamp(was.tr.hc * 0.8 + 12, 20, 95), ac: clamp(was.tr.ac * 0.85 + 9, 20, 95) } : follow ? { hc: clamp(was.tr.hc, 45, 95), ac: 50 } : { hc: w.origin === "coach" ? 58 : 50, ac: 52 },
+    tr: stay && !was.left ? { hc: clamp(was.tr.hc * 0.8 + 12, 20, 95), ac: clamp(was.tr.ac * 0.85 + 9, 20, 95) } : follow ? { hc: clamp(was.tr.hc, 45, 95), ac: 50 } : { hc: w.origin === "coachkid" ? 58 : 50, ac: 52 },
     chem: stay ? was.chem * 0.6 + 22 : 48,
     acad: 82,
     squad,
@@ -351,7 +350,7 @@ export function collegePlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: Game
       delete c.promise;
     }
     if (g.rival) log.fact("game.rival", r.won ? "win" : "loss", `${r.won ? "Beat" : "Lost to"} ${SCHOOLS[g.opp]!.name}, ${us}-${them}`);
-    for (const m of r.moments.slice(0, 2)) log.fact(m.k, m.k === "game.big" ? m.text : undefined, `${cap(m.text)} against ${SCHOOLS[g.opp]!.name}`);
+    log.game(r, SCHOOLS[g.opp]!);
     if (r.injury && !c.hurt) {
       c.hurt = r.injury.weeks;
       c.hurtWhat = r.injury.what;
@@ -530,12 +529,19 @@ export function ballot(w: HoopsWorld, p: CareerPlayer): Vote[] {
   const c = w.col!;
   const out: Vote[] = [];
   const nameTo = new Map(SCHOOLS.map((s) => [s.name, s]));
+  const games = Math.max(...c.w.map((x, i) => x + c.l[i]!));
   const lift = (s: number) => 0.8 + (c.w[s]! / Math.max(1, c.w[s]! + c.l[s]!)) * 0.3 + (c.pr[s]! - 60) * 0.0025;
-  for (const x of prospects(w.lg)) {
-    const s = nameTo.get(x.col);
-    if (!s || x.pr!.intl || x.pr!.line.gp < 6) continue;
+  for (const st of stars(w.lg)) {
+    const s = nameTo.get(st.school);
+    if (!s || games < 6) continue;
+    const x = st.x;
+    if (!x || x.pr!.line.gp < 6) {
+      const r = makeRng(mixSeed(w.seed, `sv:${st.id}`));
+      out.push({ n: st.n, v: (13 + (st.ovr - 60) * 0.88 + r.normal() * 2.4) * lift(s.i), fr: st.yr === 1, conf: s.conf, def: (10.5 + (st.ovr - 60) * 0.3 + r.normal() * 2.2) * lift(s.i) });
+      continue;
+    }
     const l = x.pr!.line;
-    out.push({ n: x.n, v: prod(l) * lift(s.i), fr: x.pr!.cl === "Fr.", conf: s.conf, def: ((l.stl * 5 + l.blk * 4.4 + l.drb * 0.5) / l.gp + (x.a.idf + x.a.pdf) * 0.05) * lift(s.i) });
+    out.push({ n: x.n, v: prod(l) * lift(s.i), fr: st.yr === 1, conf: s.conf, def: ((l.stl * 5 + l.blk * 4.4 + l.drb * 0.5) / l.gp + (x.a.idf + x.a.pdf) * 0.05) * lift(s.i) });
   }
   const mine = SCHOOLS[c.s]!.conf;
   for (const s of inConf(mine)) {

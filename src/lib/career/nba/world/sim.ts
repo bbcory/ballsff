@@ -122,26 +122,33 @@ export function growthOf(s: Line, rate = 1): GrowthEvent[] {
   return g.filter(([, v]) => v > 0).map(([group, v]) => ({ group, amount: Math.round(v * rate * 100) / 100 }));
 }
 
-/** Share of a played game's growth that a simmed one gives. */
-export const SIM_GROWTH = 0.7;
+/**
+ * How much one game counts. A pro plays 82 of them and a high school senior five, so each is weighed to make a season
+ * of any kind worth about a season's growth. (The core takes a simmed game down to 70 percent; nothing is taken off here.)
+ */
+export const GROWTH: Record<Level, number> = { hs: 1.9, college: 0.9, pro: 0.34 };
 
+/**
+ * What was worth talking about, biggest first. Keys: triple, double, pts40, pts30, threes, boards, assists, blocks,
+ * steals, dud, ot, close, and clutch (he won it or saved it late, which the shared code reads).
+ */
 export function momentsOf(s: Line, won: boolean, score: [number, number], ot = 0): GameResult["moments"] {
   const out: { k: string; text: string; w: number }[] = [];
   const tens = [s.pts, s.reb, s.ast, s.stl, s.blk].filter((v) => v >= 10).length;
-  const say = (w: number, text: string) => out.push({ k: "game.big", text, w });
-  if (tens >= 3) say(9, `a triple-double: ${s.pts} points, ${s.reb} rebounds, ${s.ast} assists`);
-  else if (tens === 2 && s.pts >= 20) say(4, `a double-double with ${s.pts} points`);
-  if (s.pts >= 40) say(10, `${s.pts} points`);
-  else if (s.pts >= 30) say(6, `${s.pts} points`);
-  if (s.tpm >= 6) say(5 + s.tpm - 6, `${s.tpm} threes`);
-  if (s.reb >= 16) say(5, `${s.reb} rebounds`);
-  if (s.ast >= 12) say(5, `${s.ast} assists`);
-  if (s.blk >= 5) say(5, `${s.blk} blocks`);
-  if (s.stl >= 5) say(5, `${s.stl} steals`);
-  if (s.fga >= 12 && s.fgm / s.fga <= 0.2) out.push({ k: "game.dud", text: `${s.fgm} of ${s.fga} shooting`, w: 3 });
+  const say = (w: number, k: string, text: string) => out.push({ k, text, w });
+  if (tens >= 3) say(9, "triple", `a triple-double: ${s.pts} points, ${s.reb} rebounds, ${s.ast} assists`);
+  else if (tens === 2 && s.pts >= 20) say(4, "double", `a double-double with ${s.pts} points`);
+  if (s.pts >= 40) say(10, "pts40", `${s.pts} points`);
+  else if (s.pts >= 30) say(6, "pts30", `${s.pts} points`);
+  if (s.tpm >= 6) say(5 + s.tpm - 6, "threes", `${s.tpm} threes`);
+  if (s.reb >= 16) say(5, "boards", `${s.reb} rebounds`);
+  if (s.ast >= 12) say(5, "assists", `${s.ast} assists`);
+  if (s.blk >= 5) say(5, "blocks", `${s.blk} blocks`);
+  if (s.stl >= 5) say(5, "steals", `${s.stl} steals`);
+  if (s.fga >= 12 && s.fgm / s.fga <= 0.2) out.push({ k: "dud", text: `${s.fgm} of ${s.fga} shooting`, w: 3 });
   const by = Math.abs(score[0] - score[1]);
-  if (ot) out.push({ k: won ? "game.win" : "game.loss", text: `${ot > 1 ? `${ot} overtimes` : "overtime"}, ${score[0]}-${score[1]}`, w: 4 });
-  else if (by <= 3) out.push({ k: won ? "game.win" : "game.loss", text: `${won ? "won" : "lost"} by ${by}`, w: 2.5 });
+  if (ot) out.push({ k: "ot", text: `${ot > 1 ? `${ot} overtimes` : "overtime"}, ${score[0]}-${score[1]}`, w: 4 });
+  else if (by <= 3) out.push({ k: "close", text: `${won ? "won" : "lost"} by ${by}`, w: 2.5 });
   return out.sort((a, b) => b.w - a.w).map(({ k, text }) => ({ k, text }));
 }
 
@@ -153,6 +160,10 @@ export function simGame(ask: GameAsk): GameResult {
   const score: [number, number] = at === 0 ? [box.hs, box.as] : [box.as, box.hs];
   const won = score[0] > score[1];
   const rng = makeRng(mixSeed(ask.seed, "after"));
+  const moments = momentsOf(s, won, score, box.ot);
+  // Tight wins get decided by somebody. The more of the ball he has, the more often it's him.
+  if (won && score[0] - score[1] <= 3 && s.fgm > 0 && s.min >= LEVELS[ask.level].mins * 0.5 && rng.next() < clamp((s.fga + s.ast) * 0.018, 0.05, 0.5))
+    moments.unshift({ k: "clutch", text: rng.next() < 0.78 || !s.blk ? `the winning basket with ${rng.pick(["1.2", "2.8", "4.1", "6.5", "9.3"])} seconds left` : "the block that ended it" });
   const out: GameResult = {
     mode: "sim",
     won,
@@ -160,11 +171,11 @@ export function simGame(ask: GameAsk): GameResult {
     stats: s,
     grade: gradeOf(s, ask.level, ask.player.pos, won),
     plays: Math.round((box.poss * s.min) / LEVELS[ask.level].mins),
-    growth: growthOf(s, SIM_GROWTH),
+    growth: growthOf(s, GROWTH[ask.level]),
     badgeXp: {},
     fired: {},
     wear: Math.round(clamp((s.min / 36) * 4.2 + s.fta * 0.12 + s.reb * 0.05, 0, 10) * 10) / 10,
-    moments: momentsOf(s, won, score, box.ot),
+    moments,
   };
   if (s.min > 0 && rng.next() < (s.min / 36) * 0.014 * (1 + ask.player.wear / 70) * (ask.player.age >= 32 ? 1.4 : 1)) {
     const inj = rollInjury(rng);

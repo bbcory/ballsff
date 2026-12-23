@@ -353,7 +353,8 @@ export function proPlayed(w: HoopsWorld, p: CareerPlayer, todo: string, r: GameR
     pro.sl = { left: (pro.sl?.left ?? 1) - 1, won: (pro.sl?.won ?? 0) + (r.won ? 1 : 0) };
     trust(w, (r.grade - 58) * 0.12);
     fans(w, log, 1 + clamp((r.grade - 50) / 300, 0, 0.15));
-    for (const m of r.moments.slice(0, 1)) log.fact(m.k, m.text, `${cap(m.text)} in Summer League`);
+    const o = proAsk(w, p, todo, r.mode).them;
+    log.game(r, o, 1);
     return;
   }
   const at = where(w, p);
@@ -365,7 +366,7 @@ export function proPlayed(w: HoopsWorld, p: CareerPlayer, todo: string, r: GameR
     pro.glGp++;
     pro.glW[r.won ? 0 : 1]++;
     trust(w, (r.grade - 60) * 0.05);
-    for (const m of r.moments.slice(0, 1)) if (r.grade >= 82) log.fact(m.k, m.text, `${cap(m.text)} for the ${save.teams[me.t]!.gl}`);
+    log.game(r, ask.them, 1, 82);
   } else {
     const { box, ids } = bookBox(ask, r);
     const idx = new Map(save.players.map((x, i) => [x.id, i]));
@@ -393,7 +394,7 @@ export function proPlayed(w: HoopsWorld, p: CareerPlayer, todo: string, r: GameR
     bests(w, s, log);
     for (const [k, v, t] of MARKS) if ((pro.cs[k] ?? 0) >= v && (pro.cs[k] ?? 0) - (s[k] ?? 0) < v) log.fact("milestone", t, `Reached ${t}`);
     const opp = save.teams[g.h === me.t ? g.a : g.h]!;
-    for (const m of r.moments.slice(0, 2)) if (po || r.grade >= 78 || m.k === "game.dud") log.fact(m.k, m.text, `${cap(m.text)} against the ${opp.n}`);
+    log.game(r, { name: `the ${opp.n}`, ab: opp.ab }, 2, po ? 0 : 78);
   }
   pro.grades.push(r.grade);
   if (pro.grades.length > 82) pro.grades.shift();
