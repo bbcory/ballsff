@@ -62,8 +62,8 @@ export function strengthGuess(pl: Pick<PPlayer, "ht" | "wt" | "a">): number {
   return Math.max(35, Math.min(97, Math.round(58 + (pl.ht - 76) * 1.6 + (wt - (195 + (pl.ht - 75) * 6.5)) * 0.22 + (pl.a.ath - 70) * 0.2)));
 }
 
-/** A badge's rarity on this player (0 = he doesn't have it on). */
-export const badgeOf = (pl: PPlayer, id: string): number => pl.cx?.b?.[id] ?? 0;
+
+
 
 /** A game where a person plays one player (sim.ts `SimOptions.career`). */
 export interface CareerRules {
@@ -74,4 +74,142 @@ export interface CareerRules {
   chem: number;
   /** 0…100: how much the coach lets him do. Under 55 he runs what is called; from there he may call plays with the ball. */
   trust: number;
+  /** Points he has scored by hand and seconds he has played by hand earlier in this game (a defense remembers). */
+  hot?: [number, number];
+}
+
+// ---------------------------------------------------------------- badges
+
+/**
+ * What each badge changes in the game, by rarity (Bronze, Silver, Gold, Elite, Legend): ONE number each. The
+ * comment says what the number is; sim.ts and ai.ts read it at the one place it applies (search for the id).
+ * Names, requirements and how each is earned are in src/lib/career/nba/engine/badges.ts.
+ */
+export const FX = {
+  // Shooting
+  /** Share of the contest penalty a jump shot gets back. */
+  deadeye: [0.12, 0.2, 0.28, 0.36, 0.45],
+  /** Make chance added to a set jump shot straight off a pass. */
+  catch: [0.01, 0.016, 0.022, 0.028, 0.035],
+  /** Make chance added to a corner three. */
+  corner: [0.012, 0.02, 0.027, 0.034, 0.042],
+  /** Share of the deep-three drop-off he gets back. */
+  limitless: [0.25, 0.4, 0.55, 0.7, 0.85],
+  /** Share of the shooting-on-the-move penalty he gets back. */
+  pullup: [0.3, 0.45, 0.6, 0.75, 0.9],
+  /** Make chance added to any shot in the last two minutes of a game within five. */
+  clutch: [0.012, 0.02, 0.028, 0.036, 0.045],
+  /** Steps added to each side of his perfect release window. */
+  window: [0.25, 0.45, 0.65, 0.85, 1.1],
+  /** Make chance added to a free throw. */
+  ftace: [0.015, 0.025, 0.035, 0.045, 0.06],
+  /** Make chance added to a mid-range jump shot. */
+  middy: [0.01, 0.016, 0.022, 0.028, 0.035],
+  // Finishing
+  /** Share of the contest penalty a lay-up gets back. */
+  acrobat: [0.1, 0.17, 0.24, 0.31, 0.4],
+  /** Make chance added to a dunk with a defender in the way. */
+  posterizer: [0.015, 0.025, 0.035, 0.045, 0.06],
+  /** Chance a missed shot at the rim he was fouled on goes in anyway. */
+  contact: [0.03, 0.05, 0.07, 0.09, 0.12],
+  /** Make chance added to an alley-oop. */
+  lobfin: [0.02, 0.03, 0.04, 0.05, 0.065],
+  /** Make chance added to a shot at the rim right after his own offensive rebound. */
+  putback: [0.02, 0.035, 0.05, 0.065, 0.08],
+  /** Make chance added to a shot on the move from 5 to 11 feet. */
+  floater: [0.012, 0.02, 0.028, 0.036, 0.045],
+  /** Make chance added to a shot from the post with a man on him. */
+  hook: [0.012, 0.02, 0.028, 0.036, 0.045],
+  /** How much more often he is fouled on a shot (0.26 = 26% more). */
+  foulmagnet: [0.1, 0.18, 0.26, 0.34, 0.45],
+  /** Make chance added at the rim on the break. */
+  fastbreak: [0.015, 0.025, 0.035, 0.045, 0.06],
+  // Playmaking
+  /** Make chance added to a teammate's shot off his pass. */
+  dimer: [0.008, 0.013, 0.018, 0.024, 0.03],
+  /** Steps added to how long a dribble move freezes his defender. */
+  ankle: [1.5, 2.5, 3.5, 4.5, 6],
+  /** Share of strip chances taken away. */
+  tight: [0.1, 0.18, 0.26, 0.34, 0.45],
+  /** Share of his passes' pick-off chance taken away. */
+  needle: [0.1, 0.18, 0.26, 0.34, 0.45],
+  /** How much longer the quick first step out of a move lasts (0.24 = 24%). */
+  quick: [0.1, 0.17, 0.24, 0.31, 0.4],
+  /** Make chance added to every teammate's shot while he is on the floor. */
+  floor: [0.004, 0.006, 0.008, 0.01, 0.013],
+  /** Share of a lob's pick-off chance taken away. */
+  lobpass: [0.2, 0.35, 0.5, 0.65, 0.8],
+  // Defense
+  /** How much quicker his feet are guarding the ball (0.024 = 2.4%). */
+  clamps: [0.01, 0.017, 0.024, 0.031, 0.04],
+  /** Feet closer his contest counts as. */
+  challenger: [0.15, 0.25, 0.35, 0.45, 0.6],
+  /** Feet added to his reach into a passing lane. */
+  interceptor: [0.15, 0.25, 0.35, 0.45, 0.6],
+  /** Chance added to his reach for the ball. */
+  pickpocket: [0.01, 0.018, 0.026, 0.034, 0.045],
+  /** How much more often he blocks a shot at the rim (0.26 = 26% more). */
+  rimprot: [0.1, 0.18, 0.26, 0.34, 0.45],
+  /** How much more often he blocks a shot when he arrives running (0.35 = 35% more). */
+  chase: [0.15, 0.25, 0.35, 0.5, 0.7],
+  /** Make chance taken off a post shot he is guarding. */
+  postlock: [0.012, 0.02, 0.028, 0.036, 0.045],
+  /** Share of a dribble move's freeze he shakes off. */
+  braces: [0.1, 0.18, 0.26, 0.34, 0.45],
+  // Rebounding
+  /** Added to his pull on every rebound (a rating point is worth 0.45). */
+  rebchaser: [2, 3.5, 5, 6.5, 8.5],
+  /** Added to his pull on a defensive rebound. */
+  boxout: [2.5, 4, 5.5, 7, 9],
+  /** Added to his pull on an offensive rebound. */
+  worm: [3, 5, 7, 9, 12],
+  // Physical
+  /** Share of his tiring taken away. */
+  motor: [0.06, 0.1, 0.14, 0.18, 0.24],
+  /** Steps a defender is stopped for when he runs into his screen. */
+  brick: [3, 4.5, 6, 7.5, 10],
+  /** Strength points added when bodies meet. */
+  immovable: [4, 7, 10, 13, 17],
+  /** How much faster he runs without the ball (0.018 = 1.8%). */
+  sprinter: [0.008, 0.013, 0.018, 0.023, 0.03],
+  /** How much higher he jumps (0.07 = 7%). */
+  hops: [0.03, 0.05, 0.07, 0.09, 0.12],
+  // Signature abilities (only while lit)
+  /** Make chance added to his jump shots. */
+  "sig.zone": [0.04, 0.055, 0.07, 0.085, 0.1],
+  /** Make chance added at the rim, and that much more speed with the ball. */
+  "sig.downhill": [0.03, 0.04, 0.05, 0.06, 0.075],
+  /** Make chance taken off the shots of the man he guards. */
+  "sig.lockin": [0.04, 0.055, 0.07, 0.085, 0.1],
+  /** Make chance added to teammates' shots off his passes. */
+  "sig.maestro": [0.04, 0.055, 0.07, 0.085, 0.1],
+  /** Added to his pull on every rebound. */
+  "sig.glass": [10, 14, 18, 22, 28],
+} as const satisfies Record<string, readonly [number, number, number, number, number]>;
+export type BadgeId = keyof typeof FX;
+export const SIGS: BadgeId[] = ["sig.zone", "sig.downhill", "sig.lockin", "sig.maestro", "sig.glass"];
+
+/** How long a signature ability stays lit, in steps (25 seconds), and what charges it (points toward 100). */
+export const SIG_STEPS = 25 * 60;
+export const SIG_CHARGE = { make: 13, three: 17, dunk: 18, assist: 16, steal: 18, block: 18, stop: 9, reb: 6, oreb: 9, beat: 6, turnover: -12, forced: -8 } as const;
+
+/** Real players' badges are worked out from their ratings by Career (engine/badges.ts) and looked up here. */
+let auto: ((pl: PPlayer) => Record<string, number>) | null = null;
+const autoCache = new WeakMap<PPlayer, Record<string, number>>();
+export function setAutoBadges(fn: ((pl: PPlayer) => Record<string, number>) | null) {
+  auto = fn;
+}
+const NONE: Record<string, number> = {};
+/** The badges a player has on in a career game. */
+export function badgesFor(pl: PPlayer): Record<string, number> {
+  if (pl.cx) return pl.cx.b ?? NONE;
+  if (!auto) return NONE;
+  let b = autoCache.get(pl);
+  if (!b) autoCache.set(pl, (b = auto(pl)));
+  return b;
+}
+/** What a badge is worth to this player (0 = he doesn't have it on). */
+export function fxOf(pl: PPlayer, id: BadgeId): number {
+  const t = badgesFor(pl)[id];
+  return t ? FX[id][Math.min(5, t) - 1]! : 0;
 }

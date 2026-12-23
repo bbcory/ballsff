@@ -61,7 +61,7 @@ Not done: the log line the contract asks for at the end of `src/lib/AGENTS.md` (
 - **Watch mode for the league** (`save.watch` in `src/lib/rebuild/nba/save.ts`): nobody runs a club, so no inbox and no
   "your team" news. `save.hold` keeps the league from signing, waiving or retiring him: those are his decisions. Both are
   only ever set by a career.
-- **Growth and wear per game** come from the engine's `simGrowth` and `wearOf`, scaled to `PACE` in `sim.ts`. Measured
+- **Growth and wear per game** are `growthOf` × `GROWTH` in `sim.ts`; the engine chat counts played games from the same two. Measured
   over whole careers with every game simmed: about 58 leaving high school, mid 60s after a year of college, low 80s at
   24, a peak near 90. Playing the games gets there sooner. Training points taper after the sixth season (`trainRate`).
 - **Clutch** in a sim: a win by three or fewer where he had the ball a lot has a seeded chance of being his.

@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GameResult } from "@/lib/career/contract";
 import { CareerGame, LEVEL_MINUTES } from "@/lib/career/nba/engine/game";
+import { BADGE_BY_ID } from "@/lib/career/nba/engine/badges";
 import type { Note } from "@/lib/career/nba/engine/grade";
 import { CALLS, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { GameScreen, isPaused, usePause } from "@/components/rebuild/gameday/sideways";
@@ -29,6 +30,9 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [n, setN] = useState(0);
   const [note, setNote] = useState<Note | null>(null);
   const [offense, setOffense] = useState(false);
+  const [badge, setBadge] = useState<{ n: number; name: string; sig: boolean } | null>(null);
+  /** The signature ability's charge (0…100), whether it is lit, and whether the defense is keying on him. */
+  const [heat, setHeat] = useState({ v: 0, lit: false, keyed: false });
   const stretchN = useRef(0);
   const [result, setResult] = useState<GameResult | null>(null);
   const last = useRef<HoopSim | null>(null);
@@ -84,6 +88,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     let acc = 0;
     let after = -1;
     let seen = game.grader.notes.length;
+    let seenEv = sim.events.length;
+    const hasSig = !!ask.player.sig;
     return {
       sim,
       team,
@@ -123,6 +129,14 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         if (acc > STEP) acc = 0;
         const me = sim.me();
         setOffense(!!me && me.side === 0 && sim.phase === "live");
+        for (; seenEv < sim.events.length; seenEv++) {
+          const ev = sim.events[seenEv]!;
+          if (ev.k === "badge" && me && ev.e === me.i) setBadge({ n: ev.n, name: BADGE_BY_ID.get(ev.id)?.name ?? ev.id, sig: ev.id.startsWith("sig.") });
+        }
+        const lit = sim.n < sim.sigUntil;
+        const v = hasSig ? Math.round(lit ? ((sim.sigUntil - sim.n) / (25 * 60)) * 100 : sim.sigHeat) : 0;
+        const keyed = sim.attention() > 0.45;
+        setHeat((was) => (was.v === v && was.lit === lit && was.keyed === keyed ? was : { v, lit, keyed }));
         const notes = game.grader.notes;
         if (notes.length > seen) {
           seen = notes.length;
@@ -151,6 +165,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         go="Take the floor"
         onGo={() => {
           setNote(null);
+          setBadge(null);
           stretchN.current++;
           setStage("play");
         }}
@@ -171,6 +186,24 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
           <span className={`nbp-pop inline-block rounded-md bg-background/80 px-2.5 py-1 text-[12px] font-bold ${note.v > 0 ? "text-success" : "text-destructive"}`}>
             {note.v > 0 ? "+" : "−"} {note.t}
           </span>
+        </div>
+      )}
+      {badge && (
+        <div key={badge.n} className="pointer-events-none absolute inset-x-0 top-[88px] text-center">
+          <span className={`nbp-pop inline-block rounded-md px-2.5 py-1 text-[11px] font-extrabold tracking-wide ${badge.sig ? "bg-primary text-primary-foreground" : "border border-primary bg-background/85 text-primary"}`}>{badge.sig ? `${badge.name.toUpperCase()} IS LIT` : badge.name}</span>
+        </div>
+      )}
+      {(ask.player.sig || heat.keyed) && (
+        <div className="pointer-events-none absolute top-[58px] flex flex-col items-end gap-1" style={{ right: "calc(var(--side-r, 0px) + 8px)" }}>
+          {ask.player.sig && (
+            <div className="w-[92px] rounded-md border border-border bg-background/75 px-1.5 py-1 backdrop-blur">
+              <div className="text-[9px] font-bold leading-none text-muted-foreground">{heat.lit ? "LIT" : (BADGE_BY_ID.get(ask.player.sig)?.name ?? "Signature")}</div>
+              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div className={`h-full ${heat.lit ? "bg-primary" : "bg-foreground/60"}`} style={{ width: `${heat.v}%` }} />
+              </div>
+            </div>
+          )}
+          {heat.keyed && <div className="rounded-md bg-background/80 px-1.5 py-1 text-[10px] font-bold text-warning">They're keying on you. Find the open man.</div>}
         </div>
       )}
       <button
@@ -284,7 +317,17 @@ function Final({ result, us, them, level, goals, notes, sat, onDone }: { result:
             </div>
           </div>
         )}
-        {result.moments.length > 0 && <div className="mt-2 text-[12px] font-semibold">{result.moments.map((m) => m.text).join(" · ")}</div>}
+        {Object.keys(result.fired).length > 0 && (
+          <div className="mt-2 text-[12px] text-muted-foreground">
+            Badges that fired:{" "}
+            {Object.entries(result.fired)
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 6)
+              .map(([id, n]) => `${BADGE_BY_ID.get(id)?.name ?? id}${n > 1 ? ` ×${n}` : ""}`)
+              .join(" · ")}
+          </div>
+        )}
+        {result.moments.length > 0 && <div className="mt-2 text-[12px] font-semibold">{result.moments.slice(0, 3).map((m) => m.text).join(" · ")}</div>}
         {goals.length > 0 && (
           <div className="mt-2 text-[12px]">
             {goals.map((g, i) => (
