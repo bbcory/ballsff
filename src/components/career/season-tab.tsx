@@ -40,7 +40,7 @@ export function SeasonTab({ kit, save, onDraft }: { kit: Kit; save: CareerSave; 
               </span>
               {g.result ? (
                 <span className="tabular-nums">
-                  <b className={g.won ? "text-success" : "text-muted-foreground"}>{g.won ? "W" : "L"}</b> {g.result}
+                  <b className={g.won ? "text-success" : "text-muted-foreground"}>{g.won ? "W" : "L"}</b> {g.result.replace(/^[WLT] (?=\d)/, "")}
                 </span>
               ) : g.next ? (
                 <span className="text-[13px] font-semibold text-primary">Next</span>

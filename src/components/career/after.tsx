@@ -63,7 +63,7 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
             {out.gains!.map((g) => (
               <li key={g.k} className="flex min-h-12 items-center gap-3 px-4 text-[15px]">
                 <ArrowUp className="h-4 w-4 text-success" aria-hidden />
-                <span className="flex-1">{attrName[g.k] ?? g.k}</span>
+                <span className="flex-1">{attrName[g.k] ?? "Feel for the game"}</span>
                 <b className="tabular-nums">
                   {g.from} to {g.to}
                 </b>
@@ -78,7 +78,7 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
           <ul className="rx-panel rx-rows">
             {close.map(([k, v]) => (
               <li key={k} className="flex min-h-12 items-center gap-4 px-4 text-[15px]">
-                <span className="min-w-0 flex-1 truncate">{attrName[k]}</span>
+                <span className="min-w-0 flex-1 truncate">{attrName[k] ?? "Feel for the game"}</span>
                 <span className="cr-mini !m-0 !h-2 !w-[4.5rem]">
                   <i style={{ width: `${v * 100}%` }} />
                 </span>
