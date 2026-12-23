@@ -66,7 +66,8 @@ describe("the playbook", () => {
     for (const p of ALL_PLAYS.filter((x) => x.form)) {
       const y = avg(p);
       expect(y, p.id).toBeGreaterThan(0.8);
-      expect(y, p.id).toBeLessThan(16);
+      // (A deep shot against no deep help is a big play when it hits: 18, not 16, since open men catch the ball.)
+      expect(y, p.id).toBeLessThan(18);
     }
   }, 60_000);
 

@@ -434,7 +434,7 @@ export function playoffPlan(enabled: boolean, week: number, leagues: PlayoffSeat
 /* ------------------------------------------------------------------ Jump In Tester */
 
 /** The balance ranges Jump In is held to (same as src/lib/rebuild/play/play.test.ts, plus yards a carry). */
-export const BALANCE_RANGES = { cmp: [0.5, 0.75], ypa: [5.5, 13], int: [0, 0.06], sack: [0.01, 0.12], ypc: [3, 7.5] } as const;
+export const BALANCE_RANGES = { cmp: [0.5, 0.8], ypa: [5.5, 13], int: [0, 0.06], sack: [0.01, 0.12], ypc: [3, 7.5] } as const;
 
 /** Jump In Tester: a batch of bot downs measured against the balance ranges. */
 export function balanceReport(n: { cmp: number; ypa: number; int: number; sack: number; ypc: number; downs: number }, at: string): AgentReport {

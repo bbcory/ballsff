@@ -63,7 +63,7 @@ export interface Kit {
 
 export interface Overlay {
   /** Slingshot: where the throw is aimed (yards), its kind and how settled the aim is (0–1). */
-  aim?: { x: number; y: number; kind: "bullet" | "lob"; settle: number; pull: [number, number, number, number]; /** Receiver the throw is locked onto, if any. */ on?: string | null } | undefined;
+  aim?: { x: number; y: number; kind: "bullet" | "touch" | "lob"; settle: number; pull: [number, number, number, number]; /** Receiver the throw is locked onto, if any. */ on?: string | null } | undefined;
   /** Seconds since the screen opened (for small animations). */
   clock: number;
   /** Camera shake in pixels. */
@@ -1016,7 +1016,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
   if (o.aim && sim.phase === "live") {
     const [qx, qy] = toScreen(v, sim.qb.x, sim.qb.y);
     const [ax, ay] = toScreen(v, o.aim.x, o.aim.y);
-    const lob = o.aim.kind === "lob";
+    const lob = o.aim.kind !== "bullet";
     c.strokeStyle = "rgba(255,255,255,0.35)";
     c.lineWidth = 3;
     c.beginPath();
@@ -1042,7 +1042,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     c.arc(ax, ay, rr, 0, Math.PI * 2);
     c.fill();
     c.stroke();
-    label(c, lob ? "Lob" : "Bullet", ax, ay - rr - 10, 11);
+    label(c, o.aim.kind === "lob" ? "Lob" : o.aim.kind === "touch" ? "Touch" : "Bullet", ax, ay - rr - 10, 11);
     // Locked onto a receiver: light him up.
     const on = o.aim.on ? sim.byId.get(o.aim.on) : undefined;
     if (on) {

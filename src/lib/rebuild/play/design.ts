@@ -343,7 +343,7 @@ export const PASS_PLAYS: Play[] = [
   { id: "pashot", kind: "pass", cat: "deep", form: "ace", pa: true, name: "PA Shot", note: "It looks just like Duo. Then the slot runs right past everyone who came up for it.", read: "SLOT",
     routes: { SLOT: r("Seam", "go", [2, 10], [3, 40]), WR1: r("Comeback", "sit", [0, 15], [-1.5, 13]), WR2: r("Go", "go", [0, 40]), RB: r("Flat", "go", [4, 2], [11, 6]) } },
   { id: "switchverts", kind: "pass", cat: "deep", form: "trips", name: "Switch Verts", note: "The outside two trade lanes on the way up. Man defenders run into each other.", read: "SLOT",
-    routes: { WR2: r("Switch in", "go", [4.5, 7], [6, 40]), SLOT: r("Switch out", "go", [-3.4, 7], [-3.8, 40]), TE: r("Seam", "go", [3, 10], [4, 40]), WR1: r("Go", "go", [0, 40]), RB: r("Check", "sit", [-3, 3]) } },
+    routes: { WR2: r("Switch in", "go", [4.5, 7], [6, 40]), SLOT: r("Switch out", "go", [-3.4, 7], [-3.8, 40]), TE: r("Hook", "sit", [3, 10], [3.6, 9]), WR1: r("Go", "go", [0, 40]), RB: r("Check", "sit", [-3, 3]) } },
   { id: "sluggo", kind: "pass", cat: "deep", name: "Sluggo", note: "Slant, then go. If they've been sitting on your slants this is the answer.", read: "WR1",
     routes: { WR1: { ...r("Slant & go", "go", [0, 4], [2, 6.5], [1.2, 40]), double: "Slant" }, WR2: r("Post", "go", [0, 12], [8, 30]), SLOT: r("Dig", "go", [0, 12], [13, 12.5]), TE: r("Flat", "go", [-3, 2], [-8, 3]), RB: r("Check", "sit", [-3, 3]) } },
   { id: "outup", kind: "pass", cat: "deep", form: "trips", name: "Out & Up", note: "Sell the quick out, then turn it up the sideline past a corner who bites.", read: "SLOT",

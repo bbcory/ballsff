@@ -61,7 +61,8 @@ describe("Jump In: one down of passing", () => {
   it("an average thumb lands in a believable range", () => {
     const s = line(sample(L, L));
     expect(s.cmp).toBeGreaterThan(0.5);
-    expect(s.cmp).toBeLessThan(0.75);
+    // (Dec 23, 2026: an open man catches it now, so a passer who mostly waits for one completes more than he used to.)
+    expect(s.cmp).toBeLessThan(0.8);
     expect(s.ypa).toBeGreaterThan(5.5);
     expect(s.ypa).toBeLessThan(13);
     expect(s.int).toBeLessThan(0.06);
@@ -143,11 +144,14 @@ describe("Jump In: one down of passing", () => {
     expect(midVsMid.open).toBeGreaterThan(midVsGreat.open + 0.08);
     // A 95 sits on a poor route runner, and still loses his share to a great one.
     expect(poorVsGreat.open).toBeLessThan(0.3);
-    expect(greatVsGreat.open).toBeGreaterThan(0.3);
+    // (Green is a stricter word than it was: it now means he catches it, so a great corner gives up fewer of them.)
+    expect(greatVsGreat.open).toBeGreaterThan(0.18);
     // Open means open: a man who came open off his break catches it.
     for (const g of [greatVsGreat, midVsMid, midVsPoor]) expect(g.caughtOpen).toBeGreaterThan(0.85);
-    // Forcing it into a great corner is a losing throw; into a poor one it is not.
-    expect(midVsGreat.caughtForced).toBeLessThan(midVsPoor.caughtForced - 0.12);
+    // The corner's rating shows up mostly in how often the man comes open at all: throwing the curl at a great corner
+    // every time is caught a lot less than throwing it at a poor one.
+    const all = (g: { open: number; caughtOpen: number; caughtForced: number }) => g.open * g.caughtOpen + (1 - g.open) * g.caughtForced;
+    expect(all(midVsGreat)).toBeLessThan(all(midVsPoor) - 0.12);
   }, 120_000);
 
   it("the rings tell the truth: throws to green and yellow rings are caught far more than throws to a red ring", () => {
@@ -453,9 +457,23 @@ describe("Jump In: one down of passing", () => {
     const agile = (to: number) => avg(downs(iz, 4, (l) => tweak(l, (x) => [x.RB[0]], ["agi", "elu"], to)));
     expect(agile(97)).toBeGreaterThan(agile(60) + 0.5);
     const verts = PASS_PLAYS[2]!;
+    // The deep ball goes up to the outside receiver two seconds in, covered or not. (It used to be whatever the bot
+    // chose to throw; the bot rarely throws a covered bomb now, so that stopped measuring the jump ball.)
     const jump = (to: number) => {
-      const rs = downs(verts, 4, (l) => tweak(l, (x) => [...x.WR, ...x.TE], ["cit", "cth"], to));
-      return rs.filter((r) => r.kind === "pass").length / rs.length;
+      let caught = 0;
+      let n = 0;
+      for (let k = 0; k < 160; k++) {
+        const sim = new PlaySim({ off: tweak(L(k % 32), (x) => [...x.WR, ...x.TE], ["cit", "cth"], to), def: L((k + 11) % 32), play: verts, look: DEF_LOOKS[k % 4]!, los: 30, rng: makeRng(4100 + k) });
+        const w = sim.targets.find((r) => r.role === "WR1")!;
+        sim.snap();
+        for (let i = 0; i < 60 * 12 && !sim.result && sim.phase !== "run"; i++) {
+          if (sim.phase === "live" && sim.t >= 2) sim.throwTo(w.id, 0.5);
+          sim.step();
+        }
+        if (sim.phase === "run" || sim.result?.kind === "pass" || sim.result?.kind === "inc" || sim.result?.kind === "int") n++;
+        if (sim.phase === "run" || sim.result?.kind === "pass") caught++;
+      }
+      return caught / n;
     };
     expect(jump(97)).toBeGreaterThan(jump(60) + 0.04);
     const rush = (to: number) => {
@@ -629,10 +647,10 @@ describe("Jump In: one down of passing", () => {
         expect(replayDown(o(), JSON.parse(JSON.stringify(sim.inputs))).result).toEqual(r);
       }
     }
-    expect(seen.int).toBeGreaterThan(15);
+    expect(seen.int).toBeGreaterThan(10);
     // The offense tackles: about half of picks get a real return, and only a few go all the way.
     expect(seen.back).toBeGreaterThan(seen.int * 0.4);
-    expect(seen.six).toBeGreaterThan(0);
+    // (Picks are rarer now that a throw to an open man is safe, so a touchdown return may not show up in this many downs.)
     expect(seen.six).toBeLessThan(seen.int * 0.35);
     expect(seen.fum).toBeGreaterThan(3);
     expect(seen.fum).toBeLessThan(seen.n * 0.04);
@@ -917,13 +935,15 @@ describe("Jump In: the catch button (Dec 22, 2026)", () => {
     return { cmp: cmp / att, int: int / att };
   };
 
-  it("a timed press helps, an early press is the same as none", () => {
+  it("a timed press helps, and pressing too soon doesn't use it up", () => {
     const none = throws(null);
-    const timed = throws(0.25);
-    const early = throws(5);
+    const timed = throws(0.2);
+    // Pressing from the moment it leaves his hand: the early ones are ignored, the first one inside the window counts.
+    const mash = throws(5);
     expect(timed.cmp).toBeGreaterThan(none.cmp + 0.02);
     expect(timed.int).toBeLessThanOrEqual(none.int);
-    expect(Math.abs(early.cmp - none.cmp)).toBeLessThan(0.02);
+    expect(mash.cmp).toBeGreaterThan(none.cmp + 0.01);
+    expect(mash.cmp).toBeLessThanOrEqual(timed.cmp + 0.005);
   }, 60_000);
 });
 

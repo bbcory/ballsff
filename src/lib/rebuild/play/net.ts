@@ -35,7 +35,7 @@ export interface Snapshot {
   /** Ball: x×20, y×20, height×20, holder's index (−1 = nobody). */
   b: [number, number, number, number];
   /** A throw in flight. */
-  a?: [x0: number, y0: number, x1: number, y1: number, t: number, dur: number, peak: number, to: number, kind: string] | undefined;
+  a?: [x0: number, y0: number, x1: number, y1: number, t: number, dur: number, peak: number, to: number, kind: string, promise?: number] | undefined;
   /** Things that happened since the last snapshot (sounds, effects). */
   ev: string[];
   /** Controlled defender's index, pressure ×100, quarterback scrambling. */
@@ -79,7 +79,7 @@ export function snapshotOf(sim: PlaySim, to: "o" | "d", events: string[]): Snaps
     t: Math.round(sim.t * 100) / 100,
     e,
     b: [Math.round(sim.ball.x * 20), Math.round(sim.ball.y * 20), Math.round(sim.ball.z * 20), idx(sim.ball.held)],
-    a: air ? [air.x0, air.y0, air.x1, air.y1, air.t, air.dur, air.peak, idx(air.to), air.kind].map((v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v)) as Snapshot["a"] : undefined,
+    a: air ? [air.x0, air.y0, air.x1, air.y1, air.t, air.dur, air.peak, idx(air.to), air.kind, air.promise ?? 0].map((v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v)) as Snapshot["a"] : undefined,
     ev: events,
     u: idx(sim.userDef),
     pr: Math.round(sim.pressure * 100),
@@ -169,11 +169,11 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
   sim.ball.held = sim.ents[s.b[3]]?.id ?? null;
   sim.ball.z = s.b[2] / 20;
   if (s.a) {
-    const [x0, y0, x1, y1, t, dur, peak, to, kind] = s.a;
+    const [x0, y0, x1, y1, t, dur, peak, to, kind, promise] = s.a;
     // A throw already in flight on this phone keeps its own clock unless it has drifted: no stutter in the air.
     const cur = sim.ball.air;
     const keep = cur && cur.x1 === x1 && cur.y1 === y1 && Math.abs(cur.t - t) < 0.25 ? cur.t : t;
-    sim.ball.air = { x0, y0, x1, y1, t: keep, dur, peak, to: sim.ents[to]?.id ?? "", kind: kind as NonNullable<PlaySim["ball"]["air"]>["kind"] };
+    sim.ball.air = { x0, y0, x1, y1, t: keep, dur, peak, to: sim.ents[to]?.id ?? "", kind: kind as NonNullable<PlaySim["ball"]["air"]>["kind"], promise: promise ?? 0 };
     if (!cur) [sim.ball.x, sim.ball.y] = [s.b[0] / 20, s.b[1] / 20];
   } else {
     sim.ball.air = null;

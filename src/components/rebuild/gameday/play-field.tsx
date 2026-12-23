@@ -100,7 +100,9 @@ function camWide(s: PlaySim, onD: boolean, h: number, cover: number): CamWant {
   if (s.phase === "pre" || s.phase === "motion") w = { fx: FIELD_W / 2, fy: onD ? 9.5 : -5, back: 13.5, height: onD ? 11 : 8.6, ahead: onD ? 17 : 13, flip, lift: Math.max(0, cover - 66) * 0.72 + (onD ? 34 : 0), speed: 2.6 };
   else if (!onD) {
     if (s.phase === "live") w = { fx: s.qb.x, fy: s.qb.y, back: 13.5, height: 9.4, ahead: 9, flip, lift: 0, speed: 4 };
-    else if (s.phase === "air") w = { fx: b.x, fy: b.y - 2, back: 12.5, height: 8.6, ahead: 9, flip, lift: 0, speed: 5 };
+    // The ball is up: get to where it's coming down, ahead of the ball, so the catch (and who is around it) is on
+    // screen the whole flight. Following the ball itself left a fast throw off the top of the picture.
+    else if (s.phase === "air") w = { fx: b.x + ((b.air?.x1 ?? b.x) - b.x) * 0.5, fy: b.y + ((b.air?.y1 ?? b.y) - b.y) * 0.5 - 3, back: 12.5, height: 8.6, ahead: 9, flip, lift: 0, speed: 6 };
     else if (s.phase === "ret" || s.result?.kind === "int") w = { fx: b.x, fy: b.y - 8, back: 14, height: 10, ahead: 9, flip, lift: 0, speed: 4 };
     // A quarterback who rolls out and takes off keeps the view he was reading the field with: the camera follows him,
     // it does not drop to the running view the moment he crosses the line (Cory: "the camera angle switches up on you").
@@ -146,7 +148,7 @@ function camFor(s: PlaySim, onD: boolean, cover: number, h: number, wide: boolea
   if (s.phase === "pre" || s.phase === "motion") w = { fx: FIELD_W / 2, fy: side ? -2 : 3, back: 18, height: 27, ahead: 30, flip, lift: cover * 0.36 - 30, speed: 5 };
   else if (side) {
     if (s.phase === "live") w = { fx: s.qb.x, fy: s.qb.y + 1, back: 17, height: 27, ahead: 30, flip, lift: 44, speed: 4 };
-    else if (s.phase === "air") w = { fx: b.x, fy: b.y - 2, back: 16, height: 21, ahead: 24, flip, lift: 0, speed: 5 };
+    else if (s.phase === "air") w = { fx: b.x + ((b.air?.x1 ?? b.x) - b.x) * 0.5, fy: b.y + ((b.air?.y1 ?? b.y) - b.y) * 0.5 - 3, back: 16, height: 21, ahead: 24, flip, lift: 0, speed: 6 };
     else if (s.phase === "ret" || s.result?.kind === "int") w = { fx: b.x, fy: b.y - 9, back: 16, height: 20, ahead: 22, flip, lift: 0, speed: 4 };
     // A scramble keeps the passing view (same height, same look downfield, same lift) and just follows the quarterback.
     else if (s.phase === "run" && s.scramble) w = { fx: b.x, fy: b.y + 1, back: 17, height: 27, ahead: 30, flip, lift: 44, speed: 4 };
@@ -310,6 +312,8 @@ export function PlayField({
   const [isBullet, setIsBullet] = useState(false);
   /** Offense, ball in the air: the CATCH button is up. */
   const [airNow, setAirNow] = useState(false);
+  /** That throw went to a man who was open: the catch is his, a timed tap only adds a clean catch on the run. */
+  const [airOpen, setAirOpen] = useState(false);
   const airRef = useRef(false);
   const catchRing = useRef<HTMLSpanElement | null>(null);
   const [stick, setStick] = useState<[number, number]>([0, 0]);
@@ -406,8 +410,10 @@ export function PlayField({
     if (!sl) return null;
     const d = Math.max(3, sl.power * s.armRange);
     const [rawX, rawY] = [s.qb.x + sl.dx * d, s.qb.y + sl.dy * d];
-    // The line shows exactly where you're aiming (the quarterback's small nudge toward his man happens on release).
-    return { x: rawX, y: rawY, rawX, rawY };
+    // What's drawn is what gets thrown: the same question the throw itself asks (who is this pointing at, and where
+    // will the ball meet him), so the arc ends where the ball will land and the man it's going to is lit up.
+    const a = s.aimAt(rawX, rawY, bullet.current ? "bullet" : "lob");
+    return { x: a.x, y: a.y, rawX, rawY, on: a.on ? a.to.id : null, kind: a.kind };
   };
 
   // The loop: fixed 60 steps a second for the play, one drawing per frame.
@@ -490,10 +496,13 @@ export function PlayField({
       stage.current?.events(s, frameEvents);
       // The ball is up: show CATCH, with a ring that closes as it comes down (press as the ring meets the button).
       const up = !onD && s.phase === "air" && !!s.ball.air;
-      if (up !== airRef.current) setAirNow((airRef.current = up));
+      if (up !== airRef.current) {
+        setAirNow((airRef.current = up));
+        if (up) setAirOpen(s.catchIsOpen);
+      }
       if (up && s.ball.air && catchRing.current) {
         const left = Math.max(0, s.ball.air.dur - s.ball.air.t);
-        catchRing.current.style.transform = `scale(${1 + Math.min(1.6, left * 1.3)})`;
+        catchRing.current.style.transform = `scale(${1 + Math.min(0.7, left * 0.9)})`;
         catchRing.current.style.opacity = left <= 0.5 ? "1" : "0.45";
       }
       bits.current.step(dt, s);
@@ -553,7 +562,7 @@ export function PlayField({
         side: cb.current.side,
         plain: cb.current.calling,
         flip: onD,
-        aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: bullet.current ? ("bullet" as const) : ("lob" as const), settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] as [number, number, number, number] } : undefined,
+        aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: aim.kind, on: aim.on, settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] as [number, number, number, number] } : undefined,
       };
       if (o3 && over.current && tp && replayAt.current !== null) {
         // Instant replay: the tape at half speed from a low side angle that swings as the play develops.
@@ -914,7 +923,7 @@ export function PlayField({
             <button type="button" onPointerDown={() => simRef.current?.grab()} className={`${round} relative h-[92px] w-[92px] flex-col bg-primary text-primary-foreground`}>
               <span ref={catchRing} className="pointer-events-none absolute inset-0 rounded-full border-[3px] border-white" />
               <span className="text-xl">CATCH</span>
-              <span className="mt-1 font-sans text-[8px] font-bold uppercase tracking-wider opacity-80">or tap the field</span>
+              <span className="mt-1 font-sans text-[8px] font-bold uppercase tracking-wider opacity-80">{airOpen ? "tap late: in stride" : "tap late: win it"}</span>
             </button>
           </div>
         ) : phase === "live" ? (

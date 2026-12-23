@@ -1619,8 +1619,8 @@ export class Stage {
     if (sim.phase !== "done") for (const e of sim.ents) if (e.ab) this.ring(e.x, e.y, 1.22, 0xffd21f, 0.7);
     // The slingshot's landing spot.
     if (o.aim && sim.phase === "live") {
-      const lob = o.aim.kind === "lob";
-      const rr = 1.1 + (1 - o.aim.settle) * 1.6;
+      const lob = o.aim.kind !== "bullet";
+      const rr = (o.aim.on ? 0.9 : 1.1) + (1 - o.aim.settle) * (o.aim.on ? 0.7 : 1.6);
       this.ring(o.aim.x, o.aim.y, rr, lob ? 0xffffff : 0xffd640, 0.95);
       this.ring(o.aim.x, o.aim.y, rr * 0.92, lob ? 0xffffff : 0xffd640, 0.2, true);
       const on = o.aim.on ? sim.byId.get(o.aim.on) : undefined;

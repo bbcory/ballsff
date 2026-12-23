@@ -80,7 +80,7 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
 
   // The slingshot: the pull under your thumb and the ball's real arc through the air.
   if (o.aim && sim.phase === "live") {
-    const lob = o.aim.kind === "lob";
+    const lob = o.aim.kind !== "bullet";
     c.strokeStyle = "rgba(255,255,255,0.4)";
     c.lineWidth = 3;
     c.lineCap = "round";
@@ -89,21 +89,25 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
     c.lineTo(o.aim.pull[2], o.aim.pull[3]);
     c.stroke();
     const dist = Math.hypot(o.aim.x - sim.qb.x, o.aim.y - sim.qb.y);
-    const peak = lob ? Math.min(9, 2 + dist * 0.2) : Math.min(3, 0.6 + dist * 0.05);
+    // The same arc the ball will fly (sim.launch), so the line is the throw.
+    const peak = (o.aim.kind === "bullet" ? 0.9 + dist * 0.035 : o.aim.kind === "touch" ? 1.6 + dist * 0.09 : 2.6 + dist * 0.15) * 1.15;
     c.strokeStyle = lob ? "rgba(255,255,255,0.95)" : "rgba(255,214,64,0.98)";
     c.lineWidth = lob ? 3 : 4;
     c.setLineDash(lob ? [8, 7] : []);
     c.beginPath();
     for (let i = 0; i <= 20; i++) {
       const k = i / 20;
-      const [px, py] = st.project(sim.qb.x + (o.aim.x - sim.qb.x) * k, sim.qb.y + (o.aim.y - sim.qb.y) * k, 2.4 * (1 - k) + 4 * peak * k * (1 - k));
+      const [px, py] = st.project(sim.qb.x + (o.aim.x - sim.qb.x) * k, sim.qb.y + (o.aim.y - sim.qb.y) * k, 2.4 * (1 - k) + 1.2 * k + Math.sin(k * Math.PI) * peak);
       if (i === 0) c.moveTo(px, py);
       else c.lineTo(px, py);
     }
     c.stroke();
     c.setLineDash([]);
     const [ax, ay, ppy] = st.project(o.aim.x, o.aim.y, 0);
-    label(c, lob ? "Lob" : "Bullet", clampN(ax, 30, w - 30), ay - ppy * 2.2 - 10, 11);
+    const to = o.aim.on ? sim.byId.get(o.aim.on) : undefined;
+    const how = o.aim.kind === "lob" ? "Lob" : o.aim.kind === "touch" ? "Touch" : "Bullet";
+    // Locked on a man: say who. Pointing at grass: say so, it's a throw to a spot.
+    label(c, to ? `${how} to ${to.p.n.split(" ").slice(-1)[0]}` : `${how} to the spot`, clampN(ax, 60, w - 60), ay - ppy * 2.2 - 10, 11);
   }
 
   // The catch prompt, right where the ball is coming down.
@@ -111,7 +115,8 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
   if (up && !onD) {
     const left = up.dur - up.t;
     const [tx, ty, tp, ok] = st.project(up.x1, up.y1, 0);
-    if (ok) label(c, left <= 0.5 ? "TAP!" : "CATCH: tap when the ring closes", clampN(tx, 90, w - 90), ty - tp * 2.6 - 14, left <= 0.5 ? 18 : 11, left <= 0.5 ? "rgba(20,120,60,0.92)" : "rgba(8,14,10,0.7)");
+    // An open man just catches it. The prompt is only for a ball somebody is going to fight him for.
+    if (ok && !sim.catchIsOpen) label(c, left <= 0.5 ? "TAP!" : "CONTESTED: tap as it gets there", clampN(tx, 90, w - 90), ty - tp * 2.6 - 14, left <= 0.5 ? 18 : 11, left <= 0.5 ? "rgba(20,120,60,0.92)" : "rgba(8,14,10,0.7)");
   }
 
   // Effects: streaks behind a sprinter, turf, sparks, confetti, catch rings, camera flashes.
