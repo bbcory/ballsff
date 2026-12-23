@@ -7,6 +7,7 @@ import { CORNER_Y, CT, isThree, rimDist, spotOf } from "./court";
 import { judge, ratingChance, readShot, SHOT } from "./shot";
 import { rimDist as rd } from "./court";
 import { HoopSim, type Cover, type PPlayer } from "./sim";
+import { playTape, tapeOf } from "./tape";
 
 const attrs = (v: number, over: Partial<NAttrs> = {}): NAttrs => ({ ins: v, mid: v, tp: v, ft: v, hnd: v, pas: v, orb: v, drb: v, idf: v, pdf: v, stl: v, blk: v, ath: v, iq: v, ...over });
 const guy = (v: number, over: Partial<NAttrs> = {}, ht = 78): PPlayer => ({ id: `t${v}`, n: `Test ${v}`, j: "1", p: "SG", ht, a: attrs(v, over), td: { us: 50, t3: 50, rim: 50, fd: 50 } });
@@ -570,4 +571,25 @@ describe("a whole game", () => {
     }
     expect(seen).toBe(true);
   }, 120_000);
+});
+
+describe("a saved game", () => {
+  const bench = (v: number, k: string): PPlayer[] => Array.from({ length: 10 }, (_, i) => ({ ...guy(v, {}, 75 + (i % 5) * 2), id: `${k}${i}` }));
+  it("comes back from the file step for step, and says so when it can't", () => {
+    const sim = new HoopSim({ seed: 31, off: [], teams: [bench(78, "h"), bench(76, "a")], mode: "game", quarter: 1, human: [true, false] });
+    for (let k = 0; k < 60 * 50; k++) {
+      if (k % 45 === 0) sim.stick(0, Math.sin(k), -0.6);
+      if (k % 300 === 200) sim.shootDown(0);
+      if (k % 300 === 236) sim.shootUp(0);
+      if (k % 300 === 90) sim.pass(0, -1);
+      sim.step();
+    }
+    const tape = tapeOf(sim);
+    const again = playTape(JSON.stringify(tape));
+    expect(again.n).toBe(sim.n);
+    expect(again.score).toEqual(sim.score);
+    expect(again.ents.map((e) => [e.x, e.y])).toEqual(sim.ents.map((e) => [e.x, e.y]));
+    expect(() => playTape(JSON.stringify({ ...tape, score: [99, 0] }))).toThrow(/rules have changed/);
+    expect(() => playTape("{}")).toThrow(/Not a saved/);
+  });
 });

@@ -12,6 +12,7 @@ import * as THREE from "three";
 import { CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
 import { MOVES, type Ent } from "@/lib/rebuild/nba/play/sim";
 import { lookOf, PLAIN, type Look } from "./looks";
+import { addClip, bodyFile, M, MO_N, realReady, strideOf, type ClipId } from "./mocap";
 
 const TAU = Math.PI * 2;
 const X = (x: number) => x - CT.rimX;
@@ -111,7 +112,7 @@ function styleOf(h: number, look: TeamLook): Style {
   };
 }
 
-function paintAtlas(cv: HTMLCanvasElement, team: TeamLook, st: Style, look: Look, num: string, name: string) {
+function paintAtlas(cv: HTMLCanvasElement, team: TeamLook, st: Style, look: Look, num: string, name: string, real = false) {
   const c = cv.getContext("2d")!;
   c.clearRect(0, 0, AW, AH);
   const skin = look.skin;
@@ -168,23 +169,29 @@ function paintAtlas(cv: HTMLCanvasElement, team: TeamLook, st: Style, look: Look
     c.lineWidth = 9;
     c.strokeStyle = team.edge;
     c.fillStyle = skin;
+    // On the new bodies those are real holes: the cloth is cut away and he is underneath.
+    const cut = () => {
+      if (real) {
+        c.globalCompositeOperation = "destination-out";
+        c.fill();
+        c.globalCompositeOperation = "source-over";
+      } else c.fill();
+      c.stroke();
+    };
     for (const x of [0, w / 2, w]) {
       c.beginPath();
-      c.ellipse(x, h * 0.2, w * 0.062, h * 0.27, 0, 0, TAU);
-      c.fill();
-      c.stroke();
+      c.ellipse(x, h * (real ? 0.17 : 0.2), w * (real ? 0.095 : 0.062), h * (real ? 0.34 : 0.27), 0, 0, TAU);
+      cut();
     }
     c.beginPath();
     c.moveTo(w * 0.25 - 50, -4);
     c.quadraticCurveTo(w * 0.25 - 30, h * 0.12, w * 0.25, h * 0.2);
     c.quadraticCurveTo(w * 0.25 + 30, h * 0.12, w * 0.25 + 50, -4);
     c.closePath();
-    c.fill();
-    c.stroke();
+    cut();
     c.beginPath();
     c.ellipse(w * 0.75, 0, 46, h * 0.1, 0, 0, TAU);
-    c.fill();
-    c.stroke();
+    cut();
     c.restore();
   }
 
@@ -233,12 +240,13 @@ function paintAtlas(cv: HTMLCanvasElement, team: TeamLook, st: Style, look: Look
     lit.addColorStop(0, "rgba(255,235,215,0.16)");
     lit.addColorStop(1, "rgba(0,0,0,0.16)");
     c.fillStyle = lit;
-    c.fillRect(0, 0, w, h);
+    // (A modelled face catches its own light.)
+    if (!real) c.fillRect(0, 0, w, h);
     const under = c.createLinearGradient(0, h * 0.72, 0, h);
     under.addColorStop(0, "rgba(0,0,0,0)");
     under.addColorStop(1, "rgba(0,0,0,0.38)");
     c.fillStyle = under;
-    c.fillRect(0, 0, w, h);
+    if (!real) c.fillRect(0, 0, w, h);
     const hairCol = look.hair;
     /** Where the hair stops, down from the top, at a spot across the head. */
     const line = (x: number) => {
@@ -558,6 +566,102 @@ function reach(upper: THREE.Object3D, lower: THREE.Object3D, t: THREE.Vector3, p
 type Bit = "pass" | "cheer" | "three" | "slam" | "sad" | "clap" | "reach" | "swat" | "what";
 const BIT_T: Record<Bit, number> = { pass: 0.42, cheer: 1.5, three: 1.9, slam: 1.7, sad: 1.6, clap: 1.1, reach: 0.3, swat: 0.45, what: 1.5 };
 
+let bodyRaw: { p: Int16Array; uv: Int16Array; t: Uint16Array; n: Int8Array; bi: Uint8Array; bw: Uint8Array; c: Uint8Array; z: Uint8Array } | null = null;
+function bodyData() {
+  if (bodyRaw) return bodyRaw;
+  const BODY = bodyFile()!;
+  const bin = atob(BODY.data);
+  const buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  const v = BODY.v;
+  let o = 0;
+  const cut = (n: number) => buf.slice(o, (o += n));
+  bodyRaw = {
+    p: new Int16Array(cut(v * 6).buffer),
+    uv: new Int16Array(cut(v * 4).buffer),
+    t: new Uint16Array(cut(BODY.t * 6).buffer),
+    n: new Int8Array(cut(v * 3).buffer),
+    bi: cut(v * 4),
+    bw: cut(v * 4),
+    c: cut(v),
+    z: cut(v),
+  };
+  return bodyRaw;
+}
+
+/** Put the modelled body (skin, head, jersey, shorts) into a player's geometry. Returns each corner's baked shade. */
+function addBody(g: Geo, u: number, bulk: number, st: Style): number[] {
+  const d = bodyData();
+  const BODY = bodyFile()!;
+  const skin = uvIn(swRect(SW.skin), 0.5, 0.5);
+  const tights = uvIn(swRect(SW.tights), 0.5, 0.5);
+  const sleeve = uvIn(swRect(SW.sleeve), 0.5, 0.5);
+  const palm = uvIn(swRect(SW.palm), 0.5, 0.5);
+  const tint: number[] = [];
+  for (let i = 0; i < BODY.v; i++) {
+    const zone = d.z[i]!;
+    const x = d.p[i * 3]! / 30000;
+    const y = d.p[i * 3 + 1]! / 30000;
+    const z = d.p[i * 3 + 2]! / 30000;
+    let head = 0;
+    let bone = 0;
+    let top = -1;
+    for (let k = 0; k < 4; k++) {
+      const w = d.bw[i * 4 + k]!;
+      if (d.bi[i * 4 + k] === B.head) head += w / 255;
+      if (w > top) [top, bone] = [w, d.bi[i * 4 + k]!];
+      g.bi.push(d.bi[i * 4 + k]!);
+      g.bw.push(w / 255);
+    }
+    // A thick-set man is thicker, but his head isn't bigger.
+    const b = lerp(bulk, 1, head);
+    g.p.push(x * u * b, y * u, z * u * b);
+    g.n.push(d.n[i * 3]! / 127, d.n[i * 3 + 1]! / 127, d.n[i * 3 + 2]! / 127);
+    const s = d.uv[i * 2]! / 20000;
+    const t = d.uv[i * 2 + 1]! / 20000;
+    let uv: [number, number] = skin;
+    if (zone === 1) uv = uvIn(R_HEAD, s, 1 - t, 5);
+    else if (zone === 2) uv = uvIn(R_JERSEY, s, t);
+    else if (zone === 3) uv = uvIn(R_SHORTS, s, t);
+    else if (st.tights && y < 0.45 && (bone === B.legL || bone === B.legR || bone === B.shinL || bone === B.shinR)) uv = tights;
+    else if (st.sleeve && x > 0 && (bone === B.foreR || (bone === B.armR && y < 0.735))) uv = sleeve;
+    else if ((bone === B.handL || bone === B.handR) && d.n[i * 3]! * Math.sign(x) < -40) uv = palm;
+    g.uv.push(uv[0], uv[1]);
+    tint.push(d.c[i]! / 200);
+  }
+  // Skin, palm, sleeve and tights are flat swatches side by side in the atlas: a triangle between two of them would
+  // smear across the ones in the middle, so it takes one of them whole (with corners of its own).
+  const same = (a: number, b: number) => g.uv[a * 2] === g.uv[b * 2] && g.uv[a * 2 + 1] === g.uv[b * 2 + 1];
+  const own = new Map<string, number>();
+  for (let t = 0; t < BODY.t; t++) {
+    const k = [d.t[t * 3]!, d.t[t * 3 + 1]!, d.t[t * 3 + 2]!];
+    if (d.z[k[0]!] === 0 && !(same(k[0]!, k[1]!) && same(k[1]!, k[2]!))) {
+      const from = same(k[0]!, k[1]!) || same(k[0]!, k[2]!) ? k[0]! : k[1]!;
+      for (let c = 0; c < 3; c++) {
+        const i = k[c]!;
+        if (same(i, from)) continue;
+        const key = `${i}:${g.uv[from * 2]}`;
+        let n = own.get(key);
+        if (n === undefined) {
+          n = g.p.length / 3;
+          for (let q = 0; q < 3; q++) (g.p.push(g.p[i * 3 + q]!), g.n.push(g.n[i * 3 + q]!));
+          for (let q = 0; q < 4; q++) (g.bi.push(g.bi[i * 4 + q]!), g.bw.push(g.bw[i * 4 + q]!));
+          g.uv.push(g.uv[from * 2]!, g.uv[from * 2 + 1]!);
+          tint.push(tint[i]!);
+          own.set(key, n);
+        }
+        k[c] = n;
+      }
+    }
+    g.ix.push(k[0]!, k[1]!, k[2]!);
+  }
+  return tint;
+}
+
+/** The recorded loops a player's feet can be in, mixed by how fast and which way he is going. */
+const LOOPS: ClipId[] = ["ready", "walk", "jog", "run", "back", "side", "side", "dset", "dwalk", "drun", "gset", "slide", "slide"];
+const LOOP_FLIP = [6, 12];
+
 export class Rig {
   readonly root = new THREE.Group();
   readonly blob: THREE.Mesh;
@@ -566,6 +670,19 @@ export class Rig {
   /** Where the ball is when he has it (scene coordinates). */
   readonly ballPos = new THREE.Vector3();
   private bones: THREE.Bone[] = [];
+  /** Moves like the recordings (mocap.ts) instead of the drawn-by-hand steps. */
+  private real = realReady();
+  /** Most men shoot right-handed. (The hand-made shot is a lefty's: the rig's "R" side is his left.) */
+  private righty = true;
+  private tint: number[] | null = null;
+  private pose = new Float32Array(MO_N);
+  private mix = new Float32Array(LOOPS.length);
+  /** How much of the recorded pose shows, in the body and legs, and in each arm. */
+  private mw = 0;
+  private armR = 0;
+  private armL = 0;
+  private over: { id: ClipId; t: number; T: number; mirror: boolean } | null = null;
+  private wasMv = 0;
   private mesh: THREE.SkinnedMesh;
   private own: { dispose(): void }[] = [];
   private gone = false;
@@ -613,6 +730,7 @@ export class Rig {
   constructor(e: Ent, team: TeamLook, shadowMat: THREE.Material, blobGeo: THREE.BufferGeometry, maxAniso: number) {
     const H = (this.H = e.pl.ht / 12);
     const h = (this.hsh = hash(e.pl.id));
+    this.righty = (h >>> 27) % 10 !== 0;
     this.big = e.pl.p === "C" || e.pl.p === "PF";
     const bulk = 0.96 + ((h >>> 8) % 100) / 600 + (e.pl.p === "C" ? 0.13 : e.pl.p === "PF" ? 0.08 : e.pl.p === "SF" ? 0.03 : 0);
     const st = styleOf(h, team);
@@ -648,6 +766,45 @@ export class Rig {
     const seat = (v: number) => (f: number) => uvIn(R_SHORTS, f, lerp(0.66, 1, v));
     const legCloth = (v: number) => (f: number) => uvIn(R_SHORTS, f, lerp(0, 0.66, v));
     const skin = flat(SW.skin);
+    // Where the middle of his head is, and how big it is (the hair is fitted to it).
+    const hc = (this.real ? 0.931 : 0.928) * u;
+    const hk = this.real ? 0.9 : 0.95;
+    const shoeFor = (sd: number) => {
+      // Shoe: heel to toe, chunky.
+      const footB = sd < 0 ? B.footL : B.footR;
+      const shoeUv = (f: number, top: number) => uvIn(R_SHOE, 0.5, clamp(0.5 + Math.sin(f * TAU) * 0.5 * top + (1 - top) * 0.3, 0, 1));
+      const k = 1.03;
+      const shoe: [number, number, number, number][] = [
+        [-0.05, 0.02, 0.02, 0.03],
+        [-0.04, 0.032, 0.036, 0.04],
+        [-0.012, 0.036, 0.04, 0.042],
+        [0.02, 0.037, 0.036, 0.04],
+        [0.045, 0.04, 0.03, 0.032],
+        [0.08, 0.04, 0.026, 0.027],
+        [0.105, 0.034, 0.022, 0.023],
+        [0.122, 0.02, 0.015, 0.017],
+      ];
+      g.tube(
+        shoe.map(([z, rx, rz, cz]): Ring => ({ c: [sd * 0.05 * u * bulk, z * u * k, cz * u * k], rx: rx * u * k, rz: rz * u * k, w: [footB, footB, 0], uv: (f: number) => shoeUv(f, 1), floor: 0.004 * u })),
+        12,
+        true,
+      );
+    };
+    if (this.real) {
+      const col = addBody(g, u, bulk, st);
+      this.tint = col;
+      for (const sd of [-1, 1]) {
+        shoeFor(sd);
+        const shinB = sd < 0 ? B.shinL : B.shinR;
+        const legB = sd < 0 ? B.legL : B.legR;
+        const tube = (rows: [number, number, number, number, number][], uv: (f: number) => [number, number], bones: [number, number], x: number) =>
+          g.tube(rows.map(([y, rx, rz, z, t]): Ring => ({ c: [sd * x * u * bulk, y * u, z * u * bulk], rx: rx * u * bulk, rz: rz * u * bulk, w: [bones[0], bones[1], t], uv })), 14);
+        const tall = (h >>> 3) % 3 === 0;
+        // Socks, and a knee pad or a wristband for the ones who wear them, each a hair wider than he is.
+        tube(tall ? [[0.215, 0.0365, 0.0435, -0.012, 1], [0.17, 0.037, 0.0445, -0.013, 1], [0.12, 0.0295, 0.034, -0.008, 1], [0.08, 0.024, 0.027, -0.004, 1], [0.05, 0.026, 0.03, 0, 1]] : [[0.13, 0.0295, 0.0345, -0.009, 1], [0.1, 0.026, 0.0295, -0.006, 1], [0.075, 0.024, 0.027, -0.003, 1], [0.05, 0.026, 0.03, 0, 1]], flat(SW.sock), [legB, shinB], 0.054);
+        if (st.kneePad && sd > 0) tube([[0.325, 0.038, 0.042, 0.006, 0.1], [0.3, 0.0375, 0.041, 0.005, 0.3], [0.275, 0.036, 0.039, 0.002, 0.7], [0.245, 0.0345, 0.038, -0.007, 1]], flat(SW.sleeve), [legB, shinB], 0.05);
+      }
+    } else {
     // Torso, waist to the base of the neck.
     const torso: [number, number, number, number][] = [
       [0.585, 0.075, 0.058, 0],
@@ -707,25 +864,7 @@ export class Rig {
         legRings.map(([y, r, w, uv]): Ring => ({ c: [sd * 0.05 * u * bulk, y * u, y < 0.26 && y > 0.15 ? -0.006 * u : 0], rx: r * u * bulk, rz: r * u * bulk * 1.06, w, uv })),
         12,
       );
-      // Shoe: heel to toe, chunky.
-      const footB = sd < 0 ? B.footL : B.footR;
-      const shoeUv = (f: number, top: number) => uvIn(R_SHOE, 0.5, clamp(0.5 + Math.sin(f * TAU) * 0.5 * top + (1 - top) * 0.3, 0, 1));
-      const k = 1.03;
-      const shoe: [number, number, number, number][] = [
-        [-0.05, 0.02, 0.02, 0.03],
-        [-0.04, 0.032, 0.036, 0.04],
-        [-0.012, 0.036, 0.04, 0.042],
-        [0.02, 0.037, 0.036, 0.04],
-        [0.045, 0.04, 0.03, 0.032],
-        [0.08, 0.04, 0.026, 0.027],
-        [0.105, 0.034, 0.022, 0.023],
-        [0.122, 0.02, 0.015, 0.017],
-      ];
-      g.tube(
-        shoe.map(([z, rx, rz, cz]): Ring => ({ c: [sd * 0.05 * u * bulk, z * u * k, cz * u * k], rx: rx * u * k, rz: rz * u * k, w: [footB, footB, 0], uv: (f: number) => shoeUv(f, 1), floor: 0.004 * u })),
-        12,
-        true,
-      );
+      shoeFor(sd);
       // Arm: shoulder cap, biceps, elbow, forearm, wrist.
       const arm = sd < 0 ? B.armL : B.armR;
       const fore = sd < 0 ? B.foreL : B.foreR;
@@ -771,8 +910,6 @@ export class Rig {
     }
     // Head: a face painted on a shaped ball, plus ears.
     // A real head is about a seventh and a half of a man. It was a fifth, which is what made them look like toys.
-    const hc = 0.928 * u;
-    const hk = 0.95;
     g.ball(
       [0, hc, 0.004 * u],
       0.056 * u * hk,
@@ -795,17 +932,25 @@ export class Rig {
     );
     for (const sd of [-1, 1]) g.ball([sd * 0.06 * u * hk, hc - 0.004 * u, -0.004 * u], 0.009 * u, 0.021 * u, 0.014 * u, [B.head, B.head, 0], skin, 4, 6);
 
+    }
+
     const geo = g.build();
+    if (this.tint) {
+      // How deep in the shade each bit of him sits (baked), white for everything he puts on.
+      const c = new Float32Array(g.p.length).fill(1);
+      this.tint.forEach((v, i) => (c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v));
+      geo.setAttribute("color", new THREE.BufferAttribute(c, 3));
+    }
     const cv = document.createElement("canvas");
     cv.width = AW;
     cv.height = AH;
     const num = (e.pl.j || "0").slice(0, 2);
     const name = (e.pl.n.split(" ").slice(1).join(" ") || e.pl.n).replace(/ (Jr\.?|Sr\.?|II|III|IV)$/, "").toUpperCase();
-    paintAtlas(cv, team, st, PLAIN, num, name);
+    paintAtlas(cv, team, st, PLAIN, num, name, this.real);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = Math.min(4, maxAniso);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0, envMapIntensity: 0.9 });
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0, envMapIntensity: 0.9, vertexColors: this.real, alphaTest: this.real ? 0.5 : 0 });
     rimLit(mat);
     const mesh = (this.mesh = new THREE.SkinnedMesh(geo, mat));
     mesh.castShadow = true;
@@ -819,20 +964,20 @@ export class Rig {
     // His own skin, hair and beard once his photo has been read.
     lookOf(e.pl.id).then((k: Look) => {
       if (this.gone) return;
-      paintAtlas(cv, team, st, k, num, name);
+      paintAtlas(cv, team, st, k, num, name, this.real);
       tex.needsUpdate = true;
       if (k.top === 2) {
         const hm = new THREE.MeshStandardMaterial({ color: k.hair, roughness: 0.96 });
         rimLit(hm);
         const kind = (h >>> 25) % 3;
-        const hg = kind === 0 ? new THREE.SphereGeometry(1, 14, 10) : kind === 1 ? new THREE.CylinderGeometry(0.92, 1, 1, 14) : new THREE.IcosahedronGeometry(1, 1);
+        const hg = kind === 0 ? new THREE.SphereGeometry(1, 14, 10) : kind === 1 ? new THREE.CylinderGeometry(0.92, 1, 1, 14) : new THREE.IcosahedronGeometry(1, this.real ? 3 : 1);
         const hair = new THREE.Mesh(hg, hm);
         if (kind === 0) {
           hair.scale.set(0.072 * u * hk, 0.066 * u * hk, 0.076 * u * hk);
           hair.position.set(0, hc - H * 0.848 + 0.034 * u, -0.006 * u);
         } else if (kind === 1) {
-          hair.scale.set(0.056 * u * hk, 0.05 * u, 0.062 * u * hk);
-          hair.position.set(0, hc - H * 0.848 + 0.08 * u, -0.002 * u);
+          hair.scale.set((this.real ? 0.063 : 0.056) * u * hk, (this.real ? 0.062 : 0.05) * u, (this.real ? 0.075 : 0.062) * u * hk);
+          hair.position.set(0, hc - H * 0.848 + (this.real ? 0.05 : 0.08) * u, (this.real ? -0.004 : -0.002) * u);
         } else {
           hair.scale.set(0.066 * u * hk, 0.07 * u * hk, 0.074 * u * hk);
           hair.position.set(0, hc - H * 0.848 + 0.03 * u, -0.012 * u);
@@ -934,7 +1079,7 @@ export class Rig {
     // of the same thing, so a defender shuffles and backpedals.
     const duty = lerp(0.62, 0.4, run);
     const travel = H * (0.15 + 0.25 * run);
-    this.phase += dt * TAU * ((sp * duty) / travel);
+    this.phase += this.real ? 0 : dt * TAU * ((sp * duty) / travel);
     const amp = clamp(sp / 2.2, 0, 1);
     const mx = sp > 0.01 ? vr / sp : 0;
     const mz = sp > 0.01 ? vf / sp : 1;
@@ -1190,6 +1335,9 @@ export class Rig {
       }
     }
 
+    // A right-hander's shot is the same one in a mirror: aim it in the mirror, then flip it at the end.
+    const mir = this.real && this.righty && (!!s || follow);
+    const mx1 = mir ? -1 : 1;
     if (s) {
       legsFree = false;
       lookAt = cx.rim;
@@ -1220,6 +1368,7 @@ export class Rig {
         drop = 0.03 * H + dip * 0.07 * H;
         spinePitch = 0.16 - go * 0.1;
         const rim = this.toLocal(cx.rim, _a);
+        rim.x *= mx1;
         if (!gone) {
           if (s.kind === "dunk") {
             // Cocked back, then thrown down through it.
@@ -1277,6 +1426,7 @@ export class Rig {
     if (s && s.kind === "dunk" && s.rel >= 0 && air) {
       // Hanging on it.
       const rim = this.toLocal(cx.rim, _a);
+      rim.x *= mx1;
       hR.set(rim.x + 0.45, rim.y + 0.05, rim.z - 0.55);
       hL.set(rim.x - 0.45, rim.y + 0.05, rim.z - 0.55);
       rateR = rateL = 40;
@@ -1284,6 +1434,24 @@ export class Rig {
       fL.set(-0.08 * H, L.ankle + 0.14 * H, 0.22 * H);
       pR = pL = 0.3;
       spinePitch = -0.15;
+    }
+
+    if (mir) {
+      const swap = (a: THREE.Vector3, b: THREE.Vector3) => {
+        _b.copy(a);
+        a.set(-b.x, b.y, b.z);
+        b.set(-_b.x, _b.y, _b.z);
+      };
+      swap(hR, hL);
+      swap(poleR, poleL);
+      if (!legsFree) {
+        swap(fR, fL);
+        [pR, pL] = [pL, pR];
+      }
+      [glueR, glueL] = [glueL, glueR];
+      [wristR, wristL] = [wristL, wristR];
+      [rateR, rateL] = [rateL, rateR];
+      if (ballT) ballT.x = -ballT.x;
     }
 
     // A short acted moment over the top.
@@ -1363,6 +1531,104 @@ export class Rig {
     drop += this.land * 0.075 * H;
     spinePitch += this.land * 0.14;
 
+    // ── the recorded movement ─────────────────────────────────────────────
+    const mo = this.pose;
+    let mw = 0;
+    let toeR = 0.14;
+    let toeL = -0.14;
+    let freeR = false;
+    let freeL = false;
+    if (this.real) {
+      const v = sp / H;
+      const still = 1 - smooth((v - 0.05) / 0.4);
+      const go = 1 - still;
+      const ff = mz > 0 ? mz * mz : 0;
+      const bb = mz < 0 ? mz * mz : 0;
+      const ss = mx * mx;
+      const quick = smooth((v - 0.7) / 0.9);
+      const flat2 = smooth((v - 1.7) / 0.9);
+      const tgt = _mix.fill(0);
+      const dr = has && dribbling;
+      const gd = guard && !has;
+      tgt[dr ? 7 : gd ? 10 : 0] = still;
+      if (dr) {
+        tgt[8] = go * ff * (1 - quick);
+        tgt[9] = go * ff * quick;
+      } else {
+        tgt[1] = go * ff * (1 - quick);
+        tgt[2] = go * ff * quick * (1 - flat2);
+        tgt[3] = go * ff * quick * flat2;
+      }
+      tgt[4] = go * bb;
+      const lat = gd ? 11 : 5;
+      tgt[mx >= 0 ? lat : lat + 1] = go * ss;
+      let sum = 0;
+      const kw = K(9);
+      for (let i = 0; i < LOOPS.length; i++) sum += this.mix[i] = lerp(this.mix[i]!, tgt[i]!, kw);
+      // One stride of the mix carries him this far; the feet turn over at the rate that keeps them planted.
+      let far = 0;
+      let moveW = 0;
+      for (let i = 0; i < LOOPS.length; i++) {
+        const sd2 = strideOf(LOOPS[i]!);
+        if (sd2 < 0.01) continue;
+        far += sd2 * this.mix[i]!;
+        moveW += this.mix[i]!;
+      }
+      if (moveW > 0.01) this.phase += dt * TAU * Math.min(2.6, v / Math.max(0.3, far / moveW));
+      mo.fill(0);
+      const ph = this.phase / TAU;
+      for (let i = 0; i < LOOPS.length; i++) if (this.mix[i]! > 0.004) addClip(mo, LOOPS[i]!, ph, this.mix[i]! / (sum || 1), LOOP_FLIP.includes(i));
+
+      // Nobody stands like a photograph: he breathes, and his weight goes from one foot to the other.
+      {
+        const b = still * Math.sin(clock * 2.1 + (this.hsh % 9));
+        const q = still * Math.sin(clock * 0.9 + (this.hsh % 13));
+        mo[M.hy] = mo[M.hy]! + b * 0.0035 - (dr ? still * 0.006 * Math.cos(TAU * this.drib * 2) : 0);
+        mo[M.cp] = mo[M.cp]! + b * 0.018;
+        mo[M.hr] = mo[M.hr]! + q * 0.03;
+        mo[M.cr] = mo[M.cr]! - q * 0.035;
+        mo[M.cw] = mo[M.cw]! + q * 0.05;
+        for (const k of [M.hRy, M.hLy]) mo[k] = mo[k]! + b * 0.006;
+      }
+
+      // A dribble move plays the recorded one over the top.
+      if (has && e.mv > 0 && this.wasMv === 0) {
+        const kind = MOVES[e.mk] ?? "cross";
+        if (kind === "cross") this.over = { id: "cross", t: 0, T: 0.62, mirror: this.side < 0 };
+        else if (kind === "burst") this.over = { id: "cross2", t: 0, T: 0.6, mirror: this.side > 0 };
+      }
+      this.wasMv = e.mv;
+      if (this.over && !has) this.over = null;
+      if (this.over) {
+        const o = this.over;
+        o.t += dt;
+        const uu = o.t / o.T;
+        if (uu >= 1) this.over = null;
+        else {
+          const w = smooth(uu / 0.16) * (1 - smooth((uu - 0.68) / 0.32)) * 0.9;
+          for (let i = 0; i < MO_N; i++) mo[i] = mo[i]! * (1 - w);
+          addClip(mo, o.id, uu, w, o.mirror, false);
+        }
+      }
+      const jumper = !!s && (s.kind === "jumper" || s.kind === "ft");
+      if (jumper && s) {
+        // The recorded jump shot: his feet leave the floor at 0.40 of it, the ball his hand at 0.56, and he is down at 0.95.
+        const uu = s.kind === "ft" ? Math.min(0.4, (s.t / s.ideal) * 0.4) : s.t < s.lift ? (s.t / s.lift) * 0.4 : s.t < s.ideal ? 0.4 + ((s.t - s.lift) / (s.ideal - s.lift)) * 0.16 : 0.56 + ((s.t - s.ideal) / (s.ideal - s.lift)) * 0.39;
+        mo.fill(0);
+        addClip(mo, "jumper", uu, 1, !this.righty, false);
+      }
+      const acting = !!bit && (bit.k === "slam" || bit.k === "sad" || bit.k === "what");
+      mw = jumper ? 1 : legsFree && !s && !air && e.stun <= 0 && e.jump <= 0 && !acting ? 1 : 0;
+      // Which arms are his own to swing, and which the game is using.
+      const busy = !!bit || !!s || follow || cx.incoming >= 0 || e.hands > 0 || (has && !dribbling);
+      freeR = mw > 0 && !busy && !(dr && sd >= 0);
+      freeL = mw > 0 && !busy && !(dr && sd < 0);
+      if (!guard && !has && !moving && cx.ballState === "shot") freeR = freeL = false;
+    }
+    this.mw = snap ? mw : lerp(this.mw, mw, K(s ? 20 : 11));
+    this.armR = snap ? +freeR : lerp(this.armR, +freeR, K(12));
+    this.armL = snap ? +freeL : lerp(this.armL, +freeL, K(12));
+
     // ── ease the body there, and stand it up ──────────────────────────────
     const ch = this.ch;
     const kb = K(13);
@@ -1386,9 +1652,19 @@ export class Rig {
     const bn = this.bones;
     const hips = bn[B.hips]!;
     const chest = bn[B.chest]!;
-    hips.position.set(0, L.hipY - ch[0]! + bob, ch[12]!);
-    hips.rotation.set(ch[1]!, ch[3]!, ch[2]!, "YXZ");
-    chest.rotation.set(ch[4]!, ch[6]!, ch[5]!, "YXZ");
+    const W = this.mw;
+    // Leaning into a cut and coming down from a jump are the game's; the rest is the recording's.
+    const lean = clamp(-this.acr * 0.004, -0.16, 0.16);
+    const b0 = lerp(L.hipY - ch[0]! + bob, mo[M.hy]! * H - this.land * 0.06 * H, W);
+    const b1 = lerp(ch[1]!, mo[M.hp]! + clamp(this.acf * 0.003, -0.1, 0.12), W);
+    const b2 = lerp(ch[2]!, mo[M.hr]! + lean, W);
+    const b3 = lerp(ch[3]!, mo[M.hw]!, W);
+    const b4 = lerp(ch[4]!, mo[M.cp]! + this.land * 0.1, W);
+    const b5 = lerp(ch[5]!, mo[M.cr]! + lean * 0.5, W);
+    const b6 = lerp(ch[6]!, mo[M.cw]!, W);
+    hips.position.set(0, b0, ch[12]! * (1 - W));
+    hips.rotation.set(b1, b3, b2, "YXZ");
+    chest.rotation.set(b4, b6, b5, "YXZ");
     this.root.updateMatrixWorld(true);
 
     // Head: eyes on the ball (or the rim, or the man he threw it to).
@@ -1400,8 +1676,8 @@ export class Rig {
       hy = clamp(Math.atan2(t.x, Math.max(0.4, t.z)), -1.1, 1.1) * lookK;
       hp = clamp(-Math.atan2(t.y, Math.hypot(t.x, t.z)), -0.7, 0.5) * lookK;
     }
-    ch[7] = lerp(ch[7]!, hy - ch[6]! - ch[3]!, K(9));
-    ch[8] = lerp(ch[8]!, hp - ch[4]! - ch[1]!, K(9));
+    ch[7] = lerp(ch[7]!, hy - b6 - b3, K(9));
+    ch[8] = lerp(ch[8]!, hp - b4 - b1, K(9));
     bn[B.head]!.rotation.set(ch[8]!, ch[7]!, 0, "YXZ");
 
     // ── the ball in his hands ─────────────────────────────────────────────
@@ -1446,7 +1722,7 @@ export class Rig {
         else wristR = -0.4;
       } else if (ballT) {
         // Never further than he can reach.
-        const sh = _c.set(L.shX * 0.4, L.shY - ch[0]!, 0);
+        const sh = _c.set(L.shX * 0.4 * mx1, L.shY - ch[0]!, 0);
         _d.copy(ballT).sub(sh);
         const far = (L.upper + L.fore) * 0.97 + (s && s.kind !== "jumper" ? CT.ballR : 0);
         if (_d.length() > far) ballT = _bt.copy(sh).addScaledVector(_d.normalize(), far);
@@ -1454,8 +1730,12 @@ export class Rig {
       }
       if (!dribbling) {
         // Shooting hand under and behind it, the guide hand on its side.
-        if (glueR > 0) hR.lerp(_b.set(this.bl.x + 0.1, this.bl.y - CT.ballR * 0.75, this.bl.z - CT.ballR * 0.85), glueR);
-        if (glueL > 0) hL.lerp(_b.set(this.bl.x - CT.ballR - 0.12, this.bl.y - 0.05, this.bl.z - 0.1), glueL);
+        const under = mir ? hL : hR;
+        const guide = mir ? hR : hL;
+        const gu = mir ? glueL : glueR;
+        const gg = mir ? glueR : glueL;
+        if (gu > 0) under.lerp(_b.set(this.bl.x + 0.1 * mx1, this.bl.y - CT.ballR * 0.75, this.bl.z - CT.ballR * 0.85), gu);
+        if (gg > 0) guide.lerp(_b.set(this.bl.x - (CT.ballR + 0.12) * mx1, this.bl.y - 0.05, this.bl.z - 0.1), gg);
       }
       this.toScene(this.bl, this.ballPos);
     }
@@ -1471,34 +1751,64 @@ export class Rig {
     this.pitchR = lerp(this.pitchR, pR, K(22));
     this.pitchL = lerp(this.pitchL, pL, K(22));
 
+    // The recorded arms and feet are placed, not eased: easing is what turns a stride into a shuffle.
+    _mR.copy(this.handR);
+    _mL.copy(this.handL);
+    _nR.copy(this.footR);
+    _nL.copy(this.footL);
+    let tR = this.pitchR;
+    let tL = this.pitchL;
+    if (W > 0.001) {
+      if (this.armR > 0.001) {
+        _mR.lerp(_b.set(mo[M.hRx]! * H, mo[M.hRy]! * H, mo[M.hRz]! * H), this.armR);
+        poleR.normalize().lerp(_b.set(mo[M.eRx]!, mo[M.eRy]!, mo[M.eRz]!).normalize(), this.armR);
+      }
+      if (this.armL > 0.001) {
+        _mL.lerp(_b.set(mo[M.hLx]! * H, mo[M.hLy]! * H, mo[M.hLz]! * H), this.armL);
+        poleL.normalize().lerp(_b.set(mo[M.eLx]!, mo[M.eLy]!, mo[M.eLz]!).normalize(), this.armL);
+      }
+      _nR.lerp(_b.set(mo[M.fRx]! * H, mo[M.fRy]! * H, mo[M.fRz]! * H), W);
+      _nL.lerp(_b.set(mo[M.fLx]! * H, mo[M.fLy]! * H, mo[M.fLz]! * H), W);
+      tR = lerp(tR, mo[M.pR]!, W);
+      tL = lerp(tL, mo[M.pL]!, W);
+      toeR = lerp(toeR, clamp(mo[M.tR]!, -0.7, 0.9), W);
+      toeL = lerp(toeL, clamp(mo[M.tL]!, -0.9, 0.7), W);
+    }
+
     // ── solve the arms and legs ───────────────────────────────────────────
     for (const [arm, fore, hand, tgt, pole, sx, wr] of [
-      [bn[B.armR]!, bn[B.foreR]!, bn[B.handR]!, this.handR, poleR, L.shX, ch[9]!],
-      [bn[B.armL]!, bn[B.foreL]!, bn[B.handL]!, this.handL, poleL, -L.shX, ch[10]!],
+      [bn[B.armR]!, bn[B.foreR]!, bn[B.handR]!, _mR, poleR, L.shX, ch[9]!],
+      [bn[B.armL]!, bn[B.foreL]!, bn[B.handL]!, _mL, poleL, -L.shX, ch[10]!],
     ] as const) {
       chest.worldToLocal(this.toScene(tgt, _c));
       _c.x -= sx;
       _c.y -= L.shY - L.chestY;
       // The pole is a direction: turn it into the chest's space.
-      _e.set(-ch[4]! - ch[1]!, -ch[6]! - ch[3]!, 0, "XYZ");
+      _e.set(-b4 - b1, -b6 - b3, 0, "XYZ");
       _d.copy(pole).applyEuler(_e);
       reach(arm, fore, _c, _d, L.upper, L.fore, 1);
       hand.rotation.set(wr, 0, 0);
     }
     _q2.setFromAxisAngle(UP, this.yaw);
-    for (const [leg, shin, foot, tgt, sx, pitch] of [
-      [bn[B.legR]!, bn[B.shinR]!, bn[B.footR]!, this.footR, L.hipX, this.pitchR],
-      [bn[B.legL]!, bn[B.shinL]!, bn[B.footL]!, this.footL, -L.hipX, this.pitchL],
+    for (const [leg, shin, foot, tgt, sx, pitch, toe, kn] of [
+      [bn[B.legR]!, bn[B.shinR]!, bn[B.footR]!, _nR, L.hipX, tR, toeR, M.kRx],
+      [bn[B.legL]!, bn[B.shinL]!, bn[B.footL]!, _nL, -L.hipX, tL, toeL, M.kLx],
     ] as const) {
       hips.worldToLocal(this.toScene(tgt, _c));
       _c.x -= sx;
       _c.y -= H * 0.525 - L.hipY;
       _d.set(sx > 0 ? 0.16 : -0.16, 0.1, 1);
+      if (W > 0.001) {
+        _b.set(mo[kn]!, mo[kn + 1]!, mo[kn + 2]!);
+        // A nearly straight leg says nothing about which way its knee points.
+        const k = W * smooth(_b.length() / 0.04);
+        _d.normalize().lerp(_b.normalize().applyEuler(_e.set(-b1, -b3, 0, "XYZ")), k);
+      }
       reach(leg, shin, _c, _d, L.thigh, L.shin, -1);
       // The foot stays level with the floor (toe down by `pitch`), whatever the shin is doing.
       leg.updateWorldMatrix(true, true);
       shin.getWorldQuaternion(_q).invert();
-      foot.quaternion.copy(_q).multiply(_q2).multiply(_qp.setFromAxisAngle(XA, pitch)).multiply(_qp.setFromAxisAngle(UP, sx > 0 ? 0.14 : -0.14));
+      foot.quaternion.copy(_q).multiply(_q2).multiply(_qp.setFromAxisAngle(XA, pitch)).multiply(_qp.setFromAxisAngle(UP, toe));
     }
     this.root.updateMatrixWorld(true);
 
@@ -1528,6 +1838,11 @@ export class Rig {
     for (const o of this.own) o.dispose();
   }
 }
+const _mix = new Float32Array(LOOPS.length);
+const _mR = new THREE.Vector3();
+const _mL = new THREE.Vector3();
+const _nR = new THREE.Vector3();
+const _nL = new THREE.Vector3();
 const _fR = new THREE.Vector3();
 const _fL = new THREE.Vector3();
 const _hR = new THREE.Vector3();

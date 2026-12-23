@@ -12,6 +12,7 @@ import { Pause, RefreshCw, Settings2 } from "lucide-react";
 import { freshSeed } from "@/lib/games/rng";
 import { haptic } from "@/lib/haptics";
 import { spotName } from "@/lib/rebuild/nba/play/court";
+import { tapeOf } from "@/lib/rebuild/nba/play/tape";
 import { COVER_HINT, COVER_NAME, HoopSim, HZ, MOVE_NAME, PLAY_HINT, PLAY_NAME, toPlayer, type Cover, type Ent, type Ev, type Grade, type PlayId, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { loadNbaPack } from "@/lib/rebuild/nba/store";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
@@ -167,6 +168,58 @@ interface Call {
   grade: Grade;
   made: boolean | null;
   line: string;
+}
+
+/** Its own piece because the pause menu belongs to GameScreen: only something drawn inside it can open the menu. */
+function PauseButton({ onLeave }: { onLeave: () => void }) {
+  const pause = usePause(onLeave);
+  return (
+    <button type="button" onClick={pause} aria-label="Pause" className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/75 backdrop-blur">
+      <Pause className="h-4 w-4" />
+    </button>
+  );
+}
+
+/** In the pause menu: this game as a small file, every press in it, to send along when something felt off. */
+function SaveGame({ sim }: { sim: React.RefObject<HoopSim | null> }) {
+  const [said, setSaid] = useState("");
+  const save = async () => {
+    const s = sim.current;
+    if (!s) return;
+    const name = `bb-hoops-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-")}.json`;
+    const file = new File([JSON.stringify(tapeOf(s))], name, { type: "application/json" });
+    try {
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] });
+        return setSaid("Saved.");
+      }
+    } catch (e) {
+      if ((e as { name?: string } | null)?.name === "AbortError") return;
+    }
+    try {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      setSaid("Saved to your downloads.");
+    } catch {
+      setSaid("This phone wouldn't save it.");
+    }
+  };
+  // The guest's phone in an online game only draws what the host's sends: nothing of its own to save.
+  if (!sim.current?.inputs.length) return null;
+  return (
+    <>
+      <button type="button" onClick={() => void save()} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
+        Save this game
+      </button>
+      <p className="text-[13px] leading-snug text-muted-foreground">{said || "A small file of everything that happened, for looking at a play that felt off."}</p>
+    </>
+  );
 }
 
 export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onClose: () => void; online?: OnlineGame | undefined; /** Opens on this and stays there (a full game from the start screen). */ open?: Mode | undefined; team?: number | undefined; foe?: number | undefined }) {
@@ -577,11 +630,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     if (online?.won) court.current?.win();
   }, [online?.won]);
 
-  const pause = usePause(onClose);
   const pct = (m: number, a: number) => (a ? `${Math.round((m / a) * 100)}%` : "–");
 
   return (
-    <GameScreen className="select-none overflow-hidden bg-background text-foreground" style={{ touchAction: "none" }}>
+    <GameScreen className="select-none overflow-hidden bg-background text-foreground" style={{ touchAction: "none" }} extra={<SaveGame sim={sim} />}>
       <div ref={root} onPointerDownCapture={() => (unlockGameSound(), five && crowdBed(true))} className="absolute inset-0" style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
         {/* A fresh canvas for each floor: a WebGL context that has been let go can't be taken up again. */}
         <canvas key={kits ? `${mode === "shoot" ? "s" : "f"}:${kits[0].ab}:${kits[1].ab}` : "none"} ref={canvas} className="absolute inset-0 h-full w-full" />
@@ -618,9 +670,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {/* Top row. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2" style={{ paddingLeft: "calc(var(--side-l, 0px) + 8px)", paddingRight: "calc(var(--side-r, 0px) + 8px)" }}>
           <div className="flex gap-1.5">
-          <button type="button" onClick={pause} aria-label="Pause" className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/75 backdrop-blur">
-            <Pause className="h-4 w-4" />
-          </button>
+          <PauseButton onLeave={onClose} />
           <button type="button" onClick={() => setGear((g) => !g)} aria-label="Settings" className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/75 backdrop-blur">
             <Settings2 className="h-4 w-4" />
           </button>

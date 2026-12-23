@@ -15,6 +15,7 @@ import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court"
 import { Arena } from "./arena3d";
 import { Fx } from "./fx3d";
 import { hash, Rig, type RigCtx, type TeamLook } from "./player3d";
+import { realReady } from "./mocap";
 import type { Ent, Ev, HoopSim } from "@/lib/rebuild/nba/play/sim";
 
 export interface CourtKit {
@@ -931,15 +932,18 @@ export class Court3D {
 
   /** Make (or remake) the players when who is on the floor changes. */
   private sync(sim: HoopSim, kits: [CourtKit, CourtKit]) {
-    const key = sim.ents.map((e) => `${e.pl.id}:${e.team}`);
+    const real = realReady();
+    const key = sim.ents.map((e) => `${e.pl.id}:${e.team}:${real}`);
     if (key.length === this.rigFor.length && key.every((k, i) => k === this.rigFor[i])) return;
     if (!this.looks.length) {
       this.teamHex = [paints(kits[0]).main.getHex(), paints(kits[1]).main.getHex()];
       this.looks = kits.map((kit, side) => {
         const { main, trim } = paints(kit);
-        // Home wears the color, visitors wear white.
-        const body = side === 0 ? main : new THREE.Color("#f3f3f0");
-        const edge = side === 0 ? trim : main.clone();
+        // Home wears the color, visitors wear white. A home team whose color IS white (Brooklyn, San Antonio) wears
+        // its dark one, or both teams would be in white.
+        const pale = side === 0 && lumOf(main) > 0.5;
+        const body = side !== 0 ? new THREE.Color("#f3f3f0") : !pale ? main : lumOf(trim) < 0.02 ? new THREE.Color("#1d1f24") : trim;
+        const edge = side !== 0 ? main.clone() : pale ? main : trim;
         // White jerseys need a dark number: a pale team color is deepened until it reads.
         for (let k = 0; side === 1 && k < 6 && edge.r * 0.21 + edge.g * 0.72 + edge.b * 0.07 > 0.16; k++) edge.multiplyScalar(0.7);
         return { body: `#${body.getHexString()}`, edge: `#${edge.getHexString()}`, ink: `#${edge.getHexString()}`, word: kit.ab };

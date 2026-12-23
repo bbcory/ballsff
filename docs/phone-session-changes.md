@@ -3331,3 +3331,14 @@ Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladde
 - Speeds up about 7%, higher dunks, bigger camera hit and floor shockwave, callouts (ALLEY-OOP, POSTERIZED, ON FIRE, BROKE HIS ANKLES). Green rings mark open teammates (court3d `openRings`).
 - Online: the player flag number now also carries on-fire (512) and cutting (1024). Both phones need the same build.
 - Computer vs computer: about 115 a team per 48 minutes, dunks about 14% of shots (7 in a 12-minute game).
+
+## Basketball: new players behind a switch (Dec 23, 2026)
+- **Settings → Players: Classic / New (test)**, saved on the phone (`bb-hoop-players`, mocap.ts), default Classic. It changes looks only: the sim, results and online play are the same, and two phones can differ. Swaps mid-game (`court3d.sync` keys on `realReady()`); the body file (184 KB) downloads only when New is picked.
+- **Movement** (`mocap.ts`, `mocap-data.ts`): CMU recordings for walk, jog, run, dribble, backpedal, slide, stances, jump shot and crossover, driven by real stride length. 9 in 10 players shoot right-handed (Classic players are all left-handed). Dunks, lay-ups, blocks and rebounds are still the hand-made poses on the new bodies.
+- **Bodies** (`body-data.ts`): MakeHuman CC0 mesh; the jersey's arm and neck holes are cut out of the texture (`alphaTest`). About 7,600 triangles a player; the whole scene went from 562k to 694k triangles, draw calls about the same.
+- How both files are made, sources and terms: `scripts/rebuild-nba/mocap/README.md`.
+- **Pause fixed for everyone:** in basketball the pause button left the game with no menu, and Leave game did nothing after a back swipe. `usePause` only works inside `GameScreen`, so the button is its own component (`PauseButton`).
+- **Save this game** in the pause menu: a small JSON file (`play/tape.ts`); `playTape(text)` plays it back step for step. It stops matching when the sim's rules change, and says so.
+- **Home teams whose color is white** (Brooklyn, San Antonio) wear their dark color at home; both teams were in white.
+- Tried and put back: fewer long twos and slower close-outs for the computer. Scoring fell from 114 to 100 a team. Measured today: computer teams take 29% of shots from mid-range, and almost no threes with 4+ feet of room.
+- Not verified: a real phone's frame rate, two phones online, real headshots on the new heads (made-up test photos were used).
