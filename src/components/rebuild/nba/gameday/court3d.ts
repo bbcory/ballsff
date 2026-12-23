@@ -381,6 +381,8 @@ export class Court3D {
   private markMat: THREE.MeshBasicMaterial;
   private jobMat: THREE.MeshBasicMaterial;
   private wasMe = -1;
+  private openRings: THREE.Mesh[] = [];
+  private fireAt = 0;
   private hoops: THREE.Group[] = [];
   private ringInMat: THREE.MeshBasicMaterial;
   private flashT = 9;
@@ -518,6 +520,17 @@ export class Court3D {
     this.ballBlob.rotation.x = -Math.PI / 2;
     this.scene.add(this.ballBlob);
     this.disposables.push(ballTex, ballMat, ballGeo);
+
+    const openGeo = new THREE.RingGeometry(1.5, 2.05, 40);
+    const openMat = new THREE.MeshBasicMaterial({ color: 0x35e08a, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+    this.disposables.push(openGeo, openMat);
+    for (let i = 0; i < 4; i++) {
+      const o = new THREE.Mesh(openGeo, openMat);
+      o.rotation.x = -Math.PI / 2;
+      o.visible = false;
+      this.openRings.push(o);
+      this.scene.add(o);
+    }
 
     const tGeo = new THREE.SphereGeometry(1, 8, 6);
     this.disposables.push(tGeo);
@@ -971,6 +984,8 @@ export class Court3D {
         if (ev.kind === "dunk") {
           this.fx.spawn("star", rim.x, rim.y, rim.z, 0xfff2c8, 1.5, 8, 0.4, 1);
           this.fx.spawn("glow", rim.x, rim.y, rim.z, col, 3, 13, 0.6, 0.8);
+          // And one across the floor under him.
+          this.fx.spawn("ring", rim.x, 0.06, rim.z, col, 2, ev.oop || ev.over !== undefined ? 24 : 16, 0.7, 0.9);
         } else if (ev.swish) this.fx.spawn("glow", rim.x, rim.y - 0.8, rim.z, 0xffffff, 1, 4.5, 0.45, 0.7);
       } else if (ev.k === "miss" && !ev.air) {
         this.rimT = 0;
@@ -999,13 +1014,22 @@ export class Court3D {
       const to = sim.ents[ev.to];
       this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined);
     } else if (ev.k === "reach") this.rigs[ev.e]?.act("reach", this.lastBall);
-    else if (ev.k === "release") this.trailOn = ev.grade === "perfect" && ev.kind !== "ft" ? 1 : 0;
+    else if (ev.k === "release") {
+      const hot = !!sim.ents[ev.e]?.hot;
+      this.trailOn = (hot || ev.grade === "perfect") && ev.kind !== "ft" ? 1 : 0;
+      for (const t of this.trail) (t.material as THREE.MeshBasicMaterial).color.setHex(hot ? 0xff7a1a : 0x35e08a);
+    } else if (ev.k === "hot" && ev.on) {
+      const e = sim.ents[ev.e];
+      if (e) this.fx.spawn("ring", this.wx(e.x), 0.06, this.wz(e.y), 0xff7a1a, 1.5, 12, 0.8, 1);
+      a?.shout("ON FIRE", home(ev.e));
+      if (home(ev.e)) a?.cheer(1);
+    }
     else if (ev.k === "make") {
       const big = ev.kind === "dunk" || ev.pts === 3;
       this.rigs[ev.e]?.act(ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer");
       if (big) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 2 === 0) this.rigs[o.i]?.act("clap");
-      if (ev.kind === "dunk") this.punch = 1;
-      if (big) a?.shout(ev.kind === "dunk" ? "SLAM DUNK" : "THREE!", home(ev.e));
+      if (ev.kind === "dunk") this.punch = ev.oop || ev.over !== undefined ? 1.7 : 1.25;
+      if (big) a?.shout(ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : "THREE!", home(ev.e));
       if (home(ev.e)) a?.cheer(big ? 0.95 : 0.5);
     } else if (ev.k === "block") {
       this.punch = 0.7;
@@ -1219,6 +1243,31 @@ export class Court3D {
         this.job.position.set(this.wx(to.x), 0.03, this.wz(to.y));
         this.job.scale.setScalar(1.7 + Math.sin(this.clock * 6) * 0.08);
         this.jobMat.opacity = 0.8;
+      }
+    }
+    // Green rings under teammates who are open right now: a shooter with room, or a cutter with a step on his man.
+    const look = !!me && !guarding && sim.mode === "half" && sim.phase === "live" && sim.ball.state === "held" && sim.ball.holder === me.i && sim.human[0];
+    let used = 0;
+    if (look) {
+      for (const m of sim.ents) {
+        if (m.side !== 0 || m === me || used >= this.openRings.length) continue;
+        const far = Math.hypot(m.x - CT.rimX, m.y - CT.rimY);
+        const free = (m.cut > 0 && far < 20 && sim.beatHisMan(m)) || (far < 27 && sim.openness(m) > 0.45);
+        if (!free) continue;
+        const r = this.openRings[used++]!;
+        r.visible = true;
+        r.position.set(this.wx(m.x), 0.04, this.wz(m.y));
+        r.scale.setScalar(1.05 + Math.sin(this.clock * 9) * 0.1);
+      }
+    }
+    for (let i = used; i < this.openRings.length; i++) this.openRings[i]!.visible = false;
+    // On fire: he smokes and glows wherever he goes.
+    if (this.clock - this.fireAt > 0.07) {
+      this.fireAt = this.clock;
+      for (const m of sim.ents) {
+        if (!m.hot) continue;
+        const jx = Math.sin(this.clock * 31 + m.i) * 0.7;
+        this.fx.spawn("glow", this.wx(m.x) + jx, 0.5 + m.z + (Math.floor(this.clock * 14) % 3) * 0.9, this.wz(m.y), Math.floor(this.clock * 14) % 2 ? 0xff6a1a : 0xffb21a, 1.1, 2.4, 0.38, 0.55, 3.2);
       }
     }
     // A new player under your thumb: a gold flash at his feet so the eye finds him.

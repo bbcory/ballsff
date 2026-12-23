@@ -48,7 +48,7 @@ export const SHOT = {
   winMax: 4.6,
   goodPad: 4.5,
   /** A dunk needs no touch. */
-  dunk: 0.1,
+  dunk: 0.06,
 } as const;
 
 /** The rating that owns a shot from this far out. */
@@ -79,16 +79,27 @@ export interface ShotRead {
   base: number;
 }
 
+/** How far out he can take off from and still throw it down, in feet (0 = he doesn't dunk). Legs first, then height. */
+export function dunkReach(a: NAttrs, ht: number): number {
+  const p = a.ath - 60 + (ht - 74) * 2.2 + (a.ins - 70) * 0.2;
+  return p < 4 ? 0 : clamp(3 + p * 0.1, 0, 7.8);
+}
+
 /**
- * Read a shot before it goes up. `open` runs −1 (smothered) … 0 (ordinary defense) … 1 (nobody near), `speed` is
+ * Read a shot before it goes up. `lob` = he is catching it at the rim: it is a dunk whatever else is true.
+ * `open` runs −1 (smothered) … 0 (ordinary defense) … 1 (nobody near), `speed` is
  * the shooter's speed in feet a second when he gathered.
  */
-export function readShot(a: NAttrs, ht: number, x: number, y: number, open: number, speed: number, toward: number): ShotRead {
+export function readShot(a: NAttrs, ht: number, x: number, y: number, open: number, speed: number, toward: number, lob = false): ShotRead {
   const dist = rimDist(x, y);
-  const spot = spotOf(x, y);
   // Close in and going to the basket it is a lay-up; a big athlete throws it down.
-  const kind: ShotKind = dist <= 5.2 ? (toward > 0.35 && dist <= 4.6 && a.ath >= 78 && ht + (a.ath - 78) * 0.35 >= 77 && open > -0.6 ? "dunk" : "layup") : "jumper";
-  let base = ratingChance(a, x, y);
+  const reach = dunkReach(a, ht);
+  // On the move he takes off from further out; standing under it only a big man goes straight up.
+  const jam = lob || (dist <= reach && (toward > 0.3 ? open > -0.55 - reach * 0.05 && (dist <= 4.6 || speed > 7) : dist < 4 && ht >= 79 && open > 0.1));
+  const kind: ShotKind = jam ? "dunk" : dist <= 5.2 || (dist <= 7.5 && toward > 0.75 && speed > 9) ? "layup" : "jumper";
+  const spot = kind === "dunk" ? 0 : spotOf(x, y);
+  // A dunk is a dunk wherever he left the floor: it is worth what a shot at the rim is worth.
+  let base = kind === "dunk" ? ratingChance(a, CT.rimX, CT.rimY + 3) : ratingChance(a, x, y);
   // At the rim there is nearly always a body close by, so "ordinary" sits further in than it does for a jumper.
   const o = spot === 0 ? clamp(open + 0.42, -1, 1) : open;
   if (spot === 0) base += o >= 0 ? o * SHOT.openRim : o * SHOT.tightRim;

@@ -3318,3 +3318,16 @@ Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladde
 - Arena (arena3d.ts): the board over center court shows the live score, quarter and clock (`Arena.setScore`, called from court3d every frame, repaints only on change) with a ribbon ring under it; eight banners in the rafters at each end; the haze over the floor brightens and takes the home color as the crowd gets loud.
 - Sound: `hoopSfx.organ` (home team bringing it up, about one trip in five) and `hoopSfx.chant` (DE-FENSE, visitors' trips).
 - Looked at frame by frame and left alone: the jump shot (dip, set point, release, follow-through reads right). Not reworked: lay-up/dunk variety, defensive slides, celebrations, crowd figures.
+
+## Basketball round 4 (Dec 23, 2026, Cory: "the only way to really score is by iso… passing and ball movement needs to be better so you can actually get open… dunks more frequent… more arcade")
+- **Cause:** with no play called, teammates stood on their spots ("Spread"), so nobody ever got open. Scripted thumbs: going one on one scored 1.36 a trip, moving the ball 1.21. Now about 1.40 and 1.53.
+- **Off the ball** (ai.ts `offenseSpots`): about every second somebody may cut (`Ent.cut`, `sim.startCut`), a wing and corner trade places, and a passer often cuts after he throws it (`throwBall`). `iso` keeps everyone still. A cutter's man reacts late (`Ent.late`, shorter for high IQ / on-ball defense), and quick passes in a row (`sim.swing`) make each receiver's man later.
+- **Help defense:** a drive inside 15 ft always draws a helper, which is what leaves the kick-out open.
+- **Passing pays:** passes are faster, a person's passes are 30% less likely to be picked, a set catch-and-shoot has a 30% wider gold window and up to +7 points of chance after three quick passes (people only; the computer keeps the old 1.2).
+- **Alley-oops:** `sim.canLob` (moving at the rim, a step on his man, nobody home, legs to dunk) turns PASS into a lob (`Ball.lob`); he goes up to meet it and dunks by himself.
+- **Dunks:** `dunkReach(a, ht)` in shot.ts replaces "82 inches or a freak within 4.6 ft": take-off distance 0 to 7.8 ft from athleticism, height and finishing. Contested dunks answer to the rim protector (defTerm × 2.2) and can be blocked.
+- **On fire:** three makes in a row by one player until he misses: +4 points of chance, wider window, 6% quicker, fire on him and the ball (`Ent.hot`, `hot` event).
+- **Steal mashing:** each blind reach within 2.5 s of the last has half, a third… of the odds and leaves him off balance longer.
+- Speeds up about 7%, higher dunks, bigger camera hit and floor shockwave, callouts (ALLEY-OOP, POSTERIZED, ON FIRE, BROKE HIS ANKLES). Green rings mark open teammates (court3d `openRings`).
+- Online: the player flag number now also carries on-fire (512) and cutting (1024). Both phones need the same build.
+- Computer vs computer: about 115 a team per 48 minutes, dunks about 14% of shots (7 in a 12-minute game).

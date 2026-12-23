@@ -15,7 +15,9 @@ import type { Start } from "./play";
 
 const HOOP_HOW: [string, string][] = [
   ["Shoot", "Hold SHOOT. A bar fills beside your player: let go when it turns gold (the button turns gold too), green is good. Better shooters get a wider gold band and more out of a perfect release. Close to the rim it's a lay-up or a dunk."],
-  ["Pass", "PASS goes to the man with the white ring under him: point the stick at someone to pick him, or tap the man you want. You become whoever catches it."],
+  ["Pass", "PASS goes to the man with the white ring: point the stick at someone to pick him, or tap the man you want. A green ring means he's open. You become whoever catches it."],
+  ["Move the ball", "Teammates cut to the rim, the passer often cuts too, and quick passes leave the defense a step behind. An open catch-and-shoot after good passes is the best jumper in the game. Hit a cutter with a step on his man and it's an alley-oop."],
+  ["On fire", "Three makes in a row by one player and he's on fire until he misses: a little faster, a little better, easier timing."],
   ["Beat your man", "MOVE is a dribble move, picked by the stick: sideways is a crossover, at the rim is a blow-by, away from it is a step back, no stick is a hesitation. You get a burst of speed out of it. Go against the way he's leaning. The number on the button is his handle: high goes further and faster, low can lose it. Mash it and you lose the ball."],
   ["Defense", "Stay in front with the stick. CONTEST puts your hands up, and jumps when a shot is going up. STEAL when the ball is loose: mid-move or just caught. Mash it and you foul. SWITCH takes the man on the ball; tap any teammate to take him instead."],
   ["Calls", "The cards on the left run a play for you, or change your defense."],
