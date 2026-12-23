@@ -3,7 +3,7 @@
  * and the pictures that stand on it (public/gameday, made by scripts/gameday/portraits.py).
  * Franchise is lit from above, like a trophy case. Gameday is lit from the sides, like a stadium.
  */
-import type { ComponentType, CSSProperties, ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { SportKey } from "@/lib/rebuild/app";
 
 /** A team's helmet, ball or puck. With no team it's the black and gold one. Football helmets face right unless told otherwise. */
@@ -77,23 +77,5 @@ export function Pills<T extends string | number>({ label, value, options, onPick
         </button>
       ))}
     </div>
-  );
-}
-
-/** The bottom tabs, the same bar the rest of the app has. */
-export function SectionNav<T extends string>({ label, value, items, onPick }: { label: string; value: T; items: readonly (readonly [T, string, ComponentType<{ className?: string }>])[]; onPick: (k: T) => void }) {
-  return (
-    <nav data-app-nav aria-label={label} className="rx-nav">
-      <div className="mx-auto flex max-w-xl desk:max-w-4xl">
-        {items.map(([k, name, Icon]) => (
-          <button key={k} type="button" aria-current={value === k ? "page" : undefined} onClick={() => (value === k ? window.scrollTo({ top: 0, behavior: "smooth" }) : onPick(k))}>
-            <span className="relative">
-              <Icon className="h-[1.35rem] w-[1.35rem]" />
-            </span>
-            {name}
-          </button>
-        ))}
-      </div>
-    </nav>
   );
 }

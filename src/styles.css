@@ -3685,10 +3685,6 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
    (Dec 22, 2026.) The shell both halves of the section share: black, the theme's metal, light on real
    objects. The one difference is the light. Franchise is lit from above like a trophy case; Gameday is
    lit from both sides like a stadium, in the two teams' colors. Semantic tokens and team colors only. */
-.rx-half { display: flex; padding: 3px; border-radius: 999px; background: color-mix(in oklab, var(--background) 55%, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--border), inset 0 2px 5px rgb(0 0 0 / .45); }
-.rx-half a { display: flex; height: 2.1rem; align-items: center; padding: 0 .95rem; border-radius: 999px; font-size: .8125rem; font-weight: 700; color: var(--muted-foreground); }
-.rx-half a[data-on] { color: var(--foreground); background: linear-gradient(180deg, color-mix(in oklab, var(--foreground) 15%, var(--surface-2)), var(--surface-2)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--primary) 55%, transparent), 0 4px 12px -4px rgb(0 0 0 / .8), inset 0 1px 0 rgb(255 255 255 / .12); }
-
 /* The stage. */
 .rx-stage { --rx-a: var(--primary); --rx-b: var(--rx-a); position: relative; isolation: isolate; margin: -.75rem -.75rem 0; padding: .95rem .75rem 0; overflow: hidden; }
 .rx-stage::before, .rx-stage::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
@@ -3759,18 +3755,17 @@ html[data-design="premium"] .rx-mid:active { transform: translateX(-50%) scale(.
 .rx-solo-front { position: relative; z-index: 1; }
 
 /* The main button of a screen, and the quiet one. */
-.rx-cta { position: relative; display: flex; min-height: 3.6rem; width: 100%; align-items: center; justify-content: center; gap: .5rem; padding: .3rem 1.1rem .15rem; border-radius: 1.05rem; background: var(--metal, var(--primary)); color: var(--primary-foreground); font-family: var(--font-display); font-size: 1.6rem; line-height: 1; letter-spacing: .02em;
-  box-shadow: 0 16px 34px -16px var(--metal-glow, transparent), 0 10px 22px -12px rgb(0 0 0 / .8), inset 0 1px 0 rgb(255 255 255 / .55), inset 0 -2px 0 rgb(0 0 0 / .22); text-shadow: 0 1px 0 rgb(255 255 255 / .28); }
-.rx-cta:active:not(:disabled) { filter: brightness(.94); }
+.rx-cta { position: relative; display: flex; min-height: 3.5rem; width: 100%; align-items: center; justify-content: center; gap: .5rem; padding: 0 1.2rem; border-radius: 1.25rem; background: linear-gradient(180deg, color-mix(in oklab, var(--primary) 84%, white), var(--primary)); color: var(--primary-foreground); font-size: 1.0625rem; font-weight: 700; line-height: 1.1; letter-spacing: 0; box-shadow: inset 0 1px 0 rgb(255 255 255 / .4); transition: transform .15s, filter .15s; }
+.rx-cta:active:not(:disabled) { transform: scale(.975); filter: brightness(.95); }
 .rx-cta:disabled { filter: saturate(.35) brightness(.6); }
-.rx-alt { display: flex; min-height: 3rem; width: 100%; align-items: center; justify-content: center; gap: .4rem; border-radius: .95rem; background: linear-gradient(180deg, color-mix(in oklab, var(--foreground) 7%, var(--surface-2)), var(--surface-2)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 11%, transparent), inset 0 1px 0 rgb(255 255 255 / .06); color: var(--foreground); font-size: .95rem; font-weight: 650; }
-.rx-alt:active { filter: brightness(1.15); }
+.rx-alt { display: flex; min-height: 3.2rem; width: 100%; align-items: center; justify-content: center; gap: .5rem; border-radius: 1.25rem; background: color-mix(in oklab, var(--foreground) 9%, transparent); color: var(--foreground); font-size: 1rem; font-weight: 650; transition: transform .15s, background .15s; }
+.rx-alt:active { transform: scale(.975); background: color-mix(in oklab, var(--foreground) 15%, transparent); }
 .rx-alt:disabled { opacity: .5; }
 .rx-alt-sm { width: auto; min-height: 2.5rem; padding: 0 1.05rem; border-radius: 999px; font-size: .85rem; }
 
 /* Panels and rows. */
-.rx-panel { position: relative; overflow: hidden; border-radius: 1.15rem; background: linear-gradient(180deg, color-mix(in oklab, var(--foreground) 4%, var(--surface-2)), var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 8%, transparent), inset 0 1px 0 rgb(255 255 255 / .07), 0 18px 34px -26px rgb(0 0 0 / .9); }
-.rx-rows > * + * { border-top: 1px solid color-mix(in oklab, var(--foreground) 7%, transparent); }
+.rx-panel { position: relative; overflow: hidden; border-radius: 1.5rem; background: color-mix(in oklab, var(--foreground) 6%, var(--background)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .06); }
+.rx-rows > * + * { border-top: 1px solid color-mix(in oklab, var(--foreground) 6%, transparent); }
 .rx-row { display: flex; min-height: 3.6rem; width: 100%; align-items: center; gap: .8rem; padding: .55rem .9rem; text-align: left; }
 button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--foreground) 5%, transparent); }
 .rx-h { margin-top: 2rem; margin-bottom: .75rem; font-family: var(--font-display); font-size: 1.5rem; line-height: 1; }
@@ -3783,11 +3778,10 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .rx-tile > .rx-obj:not(.rx-flow) { position: absolute; z-index: -1; }
 
 /* Choices. */
-.rx-pills { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 3px; border-radius: 1rem; background: color-mix(in oklab, var(--background) 60%, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--border), inset 0 2px 6px rgb(0 0 0 / .5); }
-.rx-pills button { min-height: 2.5rem; padding: 0 .3rem; border-radius: .82rem; font-size: .875rem; font-weight: 650; line-height: 1.1; color: var(--muted-foreground); }
-.rx-pills button[aria-pressed="true"] { color: var(--foreground); background: linear-gradient(180deg, color-mix(in oklab, var(--foreground) 15%, var(--surface-2)), var(--surface-2)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 13%, transparent), 0 4px 12px -5px rgb(0 0 0 / .9), inset 0 1px 0 rgb(255 255 255 / .12); }
-.rx-pills[data-big] button { min-height: 3rem; font-family: var(--font-display); font-size: 1.3rem; font-weight: 400; padding-top: .12rem; }
-.rx-pills[data-big] button[aria-pressed="true"] { box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--primary) 78%, transparent), 0 6px 16px -6px rgb(0 0 0 / .9), inset 0 1px 0 rgb(255 255 255 / .14); }
+.rx-pills { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: .2rem; border-radius: 1.1rem; background: color-mix(in oklab, var(--foreground) 7%, transparent); }
+.rx-pills button { min-height: 2.5rem; padding: 0 .3rem; border-radius: .92rem; font-size: .875rem; font-weight: 650; line-height: 1.1; color: var(--muted-foreground); transition: background .18s, color .18s; }
+.rx-pills button[aria-pressed="true"] { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 16%, var(--background)); box-shadow: 0 3px 10px -4px rgb(0 0 0 / .8), inset 0 1px 0 rgb(255 255 255 / .1); }
+.rx-pills[data-big] button { min-height: 2.9rem; font-size: .9375rem; }
 .rx-pills-many button { padding: 0 .15rem; white-space: nowrap; font-size: clamp(.72rem, 3.3vw, .875rem); }
 /* The top of a franchise's own home: the team's object in the team's light. */
 .rx-hq { position: relative; margin: -.75rem -.75rem 0; overflow: hidden; border-bottom: 1px solid color-mix(in oklab, var(--primary) 24%, var(--border)); background: radial-gradient(70% 120% at 16% 46%, color-mix(in oklab, color-mix(in oklab, var(--tm) 88%, white) 58%, transparent), transparent 76%), radial-gradient(60% 40% at 62% 0%, color-mix(in oklab, var(--primary) 13%, transparent), transparent 100%), linear-gradient(180deg, var(--surface), var(--background)); }
@@ -3805,17 +3799,148 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .rx-team b { width: 100%; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; font-size: .7rem; font-weight: 650; }
 .rx-team i { font-family: var(--font-display); font-style: normal; font-size: 1.05rem; line-height: 1; margin-top: .15rem; }
 
-/* The bottom tabs, here and inside a franchise. */
-.rx-nav, .rebuild nav.fixed { position: fixed; inset: auto 0 0; z-index: 40; padding-bottom: var(--safe-bottom, 0px); background: color-mix(in oklab, var(--background) 94%, transparent) !important; backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); border-top: 1px solid color-mix(in oklab, var(--primary) 26%, var(--border)) !important; box-shadow: 0 -8px 30px rgb(0 0 0 / .35); }
-.rx-nav button { display: flex; height: 3.6rem; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: .22rem; font-size: .7rem; font-weight: 650; color: var(--muted-foreground); }
-.rx-nav button[aria-current] { color: var(--primary); }
-.rx-nav button[aria-current] > span:first-child::after { content: ""; position: absolute; left: 50%; top: -.62rem; height: 3px; width: 1.15rem; transform: translateX(-50%); border-radius: 2px; background: var(--metal, var(--primary)); }
+/* The tabs: a bar that floats, with one light that slides. The page fades out before it. */
+.rx-nav { position: fixed; inset: auto 0 0; z-index: 40; padding: 1.7rem .8rem calc(.7rem + var(--safe-bottom, 0px)); pointer-events: none; background: linear-gradient(transparent, color-mix(in oklab, var(--background) 88%, transparent) 42%, var(--background) 76%); }
+.rx-nav-bar { position: relative; display: flex; max-width: 27rem; margin: 0 auto; padding: .3rem; border-radius: 1.75rem; pointer-events: auto; background: color-mix(in oklab, var(--foreground) 9%, var(--background)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 9%, transparent), inset 0 1px 0 rgb(255 255 255 / .09), 0 14px 34px -8px rgb(0 0 0 / .9); }
+.rx-nav-bar > i { position: absolute; top: .3rem; bottom: .3rem; left: .3rem; width: calc((100% - .6rem) / var(--n)); border-radius: 1.45rem; background: color-mix(in oklab, var(--foreground) 13%, transparent); transform: translateX(calc(var(--at) * 100%)); transition: transform .38s cubic-bezier(.3, 1.25, .4, 1); }
+.rx-nav-bar button { position: relative; display: flex; height: 3.2rem; min-width: 0; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; border-radius: 1.45rem; font-size: .68rem; font-weight: 600; line-height: 1; color: color-mix(in oklab, var(--foreground) 58%, transparent); transition: color .2s; }
+.rx-nav-bar button svg { transition: transform .3s cubic-bezier(.3, 1.4, .4, 1); }
+.rx-nav-bar button[aria-current] { color: var(--foreground); }
+.rx-nav-bar button[aria-current] svg { color: var(--primary); }
+.rx-nav-bar button:active svg { transform: scale(.84); }
 
-/* A sheet from the bottom. */
-.rx-sheet-back { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; background: color-mix(in oklab, var(--background) 66%, transparent); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
-.rx-sheet { width: 100%; max-width: 36rem; max-height: 88dvh; margin: 0 auto; overflow-y: auto; overscroll-behavior: contain; padding: .55rem 1rem calc(1rem + var(--safe-bottom, 0px)); border-radius: 1.6rem 1.6rem 0 0; background: linear-gradient(180deg, var(--surface-2), var(--background) 9rem); box-shadow: inset 0 1px 0 color-mix(in oklab, var(--primary) 52%, transparent), 0 -24px 60px rgb(0 0 0 / .6); animation: rx-sheet .3s cubic-bezier(.2, .9, .25, 1) both; }
-.rx-sheet::before { content: ""; display: block; width: 2.4rem; height: .28rem; margin: 0 auto .8rem; border-radius: 9px; background: color-mix(in oklab, var(--foreground) 24%, transparent); }
-@keyframes rx-sheet { from { transform: translateY(40%); opacity: 0; } }
+/* The header: clear over the page, solid once you scroll. */
+.rx-head { position: sticky; top: 0; z-index: 40; padding-top: var(--safe-top, 0px); transition: background .2s, box-shadow .2s; }
+.rx-head > div { display: flex; height: 3.4rem; max-width: 36rem; margin: 0 auto; align-items: center; justify-content: space-between; gap: .6rem; padding: 0 .8rem; }
+.rx-head[data-down] { background: color-mix(in oklab, var(--background) 90%, transparent); box-shadow: 0 1px 0 color-mix(in oklab, var(--foreground) 8%, transparent); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+.rx-word.rx-word-sm { width: auto; margin: 0; gap: .055em; font-size: 1.62rem; justify-content: center; filter: none; }
+.rx-round { display: flex; height: 2.6rem; width: 2.6rem; flex: none; align-items: center; justify-content: center; border-radius: 999px; color: var(--foreground); background: color-mix(in oklab, var(--foreground) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 7%, transparent); transition: transform .15s, background .15s; }
+.rx-round:active { transform: scale(.9); background: color-mix(in oklab, var(--foreground) 18%, transparent); }
+/* Two sports in the header: the one that's on is lit. */
+.rx-flip { display: flex; padding: .16rem; border-radius: 999px; background: color-mix(in oklab, var(--foreground) 9%, transparent); }
+.rx-flip button { display: flex; height: 2.3rem; width: 2.5rem; align-items: center; justify-content: center; border-radius: 999px; transition: background .2s; }
+.rx-flip button .rx-obj { width: 2.05rem; height: 2.05rem; opacity: .4; filter: saturate(.4); transition: opacity .2s, transform .25s cubic-bezier(.3, 1.4, .4, 1); }
+.rx-flip button[aria-pressed="true"] { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
+.rx-flip button[aria-pressed="true"] .rx-obj { opacity: 1; filter: none; transform: scale(1.1); }
+
+/* A front screen. Home and Gameday fit the phone; the others scroll. */
+.rx-hub { overflow-x: clip; display: flex; min-height: 100dvh; flex-direction: column; background: var(--background); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.rx-main { position: relative; display: flex; width: 100%; max-width: 36rem; flex: 1; flex-direction: column; margin: 0 auto; padding: .2rem .9rem calc(6.6rem + var(--safe-bottom, 0px)); animation: rx-in .26s cubic-bezier(.2, .8, .3, 1) backwards; }
+@keyframes rx-in { from { opacity: 0; transform: translateY(10px); } }
+.rx-hub[data-at="franchise"] .rx-main::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: -4rem; height: 24rem; pointer-events: none; background: radial-gradient(70% 60% at 50% 40%, color-mix(in oklab, color-mix(in oklab, var(--tm, var(--primary)) 88%, white) 34%, transparent), transparent 76%); }
+.rx-hub[data-at="franchise"] .rx-main { isolation: isolate; }
+
+/* Home: one card at a time. */
+.rx-deck { display: flex; min-height: 21rem; flex: 1; gap: .7rem; margin: 0 -.9rem; padding: 0 1.3rem; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.rx-deck::-webkit-scrollbar { display: none; }
+.rx-card { --rx-b: var(--rx-a); position: relative; display: flex; flex: 0 0 100%; flex-direction: column; overflow: hidden; border-radius: 2rem; isolation: isolate; scroll-snap-align: center; scroll-snap-stop: always; background:
+  radial-gradient(95% 62% at 50% 34%, color-mix(in oklab, color-mix(in oklab, var(--rx-a) 90%, white) 72%, transparent), transparent 78%), linear-gradient(180deg, color-mix(in oklab, var(--rx-a) 30%, var(--surface)), var(--surface) 72%); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent), inset 0 1px 0 rgb(255 255 255 / .14); }
+.rx-card[data-duel] { background: radial-gradient(76% 56% at 8% 34%, color-mix(in oklab, color-mix(in oklab, var(--rx-a) 90%, white) 76%, transparent), transparent 78%), radial-gradient(76% 56% at 92% 34%, color-mix(in oklab, color-mix(in oklab, var(--rx-b) 90%, white) 76%, transparent), transparent 78%), var(--surface); }
+.rx-card-art { position: relative; display: flex; min-height: 0; flex: 1; align-items: center; justify-content: center; container-type: size; transform: translateX(calc(var(--p, 0) * 26%)); will-change: transform; }
+.rx-card-art .rx-obj { flex: none; filter: drop-shadow(0 26px 26px rgb(0 0 0 / .5)); }
+.rx-card-obj { width: min(112cqw, 118cqh); height: auto; aspect-ratio: 1; margin-top: 6cqh; }
+.rx-card-rank { width: min(84cqw, 88cqh) !important; height: auto !important; aspect-ratio: 1; }
+.rx-card-cup { position: absolute; width: min(86cqw, 88cqh); aspect-ratio: 1; margin-left: 24cqw; margin-top: -4cqh; }
+.rx-card-cup:only-child { margin-left: 0; }
+.rx-card-front { position: absolute; width: min(94cqw, 92cqh); aspect-ratio: 1; margin: 14cqh 26cqw 0 0; }
+.rx-card-duel { display: flex; width: 100%; align-items: center; justify-content: center; }
+.rx-card-duel .rx-obj { width: min(66cqw, 78cqh); aspect-ratio: 1; margin: 0 -4.5cqw; }
+.rx-card-duel .rx-obj:first-child { margin-top: -9cqh; }
+.rx-card-duel .rx-obj:last-child { margin-top: 9cqh; }
+.rx-card-four { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.rx-card-four .rx-obj { width: min(44cqw, 46cqh); aspect-ratio: 1; }
+.rx-card-text { position: relative; padding: 0 1.35rem 1.35rem; }
+.rx-card-text::before { content: ""; position: absolute; z-index: -1; inset: -5rem 0 0; background: linear-gradient(transparent, color-mix(in oklab, var(--surface) 86%, transparent) 46%, var(--surface)); }
+.rx-card-text h2 { font-family: var(--font-display); font-size: clamp(2.3rem, 11.6vw, 3.1rem); font-weight: 400; line-height: .9; text-wrap: balance; }
+.rx-card-text p { margin: .55rem 0 1.05rem; font-size: .9375rem; line-height: 1.35; color: color-mix(in oklab, var(--foreground) 72%, transparent); }
+.rx-card-text p b { margin-right: .35rem; font-weight: 700; color: var(--foreground); }
+.rx-dots { display: flex; height: 1.7rem; align-items: center; justify-content: center; gap: .38rem; margin-bottom: -.7rem; }
+.rx-dots i { height: .38rem; width: .38rem; border-radius: 9px; background: color-mix(in oklab, var(--foreground) 24%, transparent); transition: width .25s, background .25s; }
+.rx-dots i[data-on] { width: 1.15rem; background: var(--foreground); }
+
+/* Franchise: pick a sport by its object, then your shelf. */
+.rx-rail { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 -.3rem; }
+.rx-rail button { display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .35rem 0 .3rem; font-size: .75rem; font-weight: 600; color: var(--muted-foreground); transition: color .2s; }
+.rx-rail .rx-obj { width: 4.6rem; height: 4.6rem; opacity: .42; filter: saturate(.35); transform: scale(.8); transition: opacity .25s, transform .32s cubic-bezier(.3, 1.4, .4, 1), filter .25s; }
+.rx-rail button[aria-pressed="true"] { color: var(--foreground); }
+.rx-rail button[aria-pressed="true"] .rx-obj { opacity: 1; filter: drop-shadow(0 10px 12px rgb(0 0 0 / .55)); transform: scale(1.12); }
+.rx-bare { display: flex; flex-direction: column; align-items: center; padding-bottom: 1.4rem; font-size: .9375rem; color: color-mix(in oklab, var(--foreground) 72%, transparent); }
+.rx-bare .rx-obj { width: min(84vw, 40dvh); height: auto; aspect-ratio: 1; margin-bottom: .4rem; filter: drop-shadow(0 26px 26px rgb(0 0 0 / .55)); animation: rx-swap .34s cubic-bezier(.2, .9, .3, 1.1) backwards; }
+.rx-save { position: relative; height: 11rem; overflow: hidden; border-radius: 1.6rem; isolation: isolate; background: radial-gradient(64% 130% at 82% 40%, color-mix(in oklab, color-mix(in oklab, var(--rx-a, var(--surface-2)) 90%, white) 74%, transparent), transparent 80%), linear-gradient(100deg, var(--surface-2), color-mix(in oklab, var(--rx-a, var(--surface-2)) 34%, var(--surface))); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 9%, transparent), inset 0 1px 0 rgb(255 255 255 / .12); transition: transform .16s; }
+.rx-save:has(> button:first-child:active) { transform: scale(.98); }
+.rx-save > button:first-child { position: absolute; inset: 0; display: flex; width: 100%; flex-direction: column; align-items: flex-start; justify-content: flex-end; padding: 1.05rem 1.15rem; text-align: left; }
+.rx-save .rx-obj { position: absolute; z-index: -1; right: -.8rem; top: -.6rem; width: 12.6rem; height: 12.6rem; filter: drop-shadow(0 14px 16px rgb(0 0 0 / .5)); }
+.rx-save-name { max-width: 58%; font-family: var(--font-display); font-size: 2.1rem; line-height: .94; }
+.rx-save-when { margin-top: .4rem; font-size: .8125rem; color: color-mix(in oklab, var(--foreground) 72%, transparent); }
+.rx-save-record { position: absolute; left: 1.15rem; top: 1rem; font-size: .9375rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rx-save-more { position: absolute; right: .7rem; bottom: .7rem; background: color-mix(in oklab, var(--background) 56%, transparent); }
+
+/* Gameday: it all fits, and the two of them get whatever height is left. */
+.rx-hub[data-at="gameday"] { height: max(100dvh, 35.5rem); min-height: 0; overflow: hidden; }
+.rx-hub[data-at="gameday"] .rx-stage { display: flex; min-height: 0; flex: 1; flex-direction: column; justify-content: center; container-type: size; }
+.rx-hub .rx-stage { overflow: visible; margin: 0 -.9rem; padding-left: .9rem; padding-right: .9rem; }
+.rx-hub .rx-stage::before, .rx-hub .rx-stage::after { top: -4rem; }
+.rx-hub[data-at="gameday"] .rx-side .rx-obj { width: min(118%, 36dvh); }
+.rx-hub[data-at="gameday"] .rx-side-who { font-size: 2.1rem; }
+.rx-hub[data-at="gameday"] .rx-stage::before { background: radial-gradient(64% 46% at 18% 78%, color-mix(in oklab, color-mix(in oklab, var(--rx-a) 88%, white) 62%, transparent), transparent 76%), radial-gradient(64% 46% at 84% 38%, color-mix(in oklab, color-mix(in oklab, var(--rx-b) 88%, white) 62%, transparent), transparent 76%); -webkit-mask-image: linear-gradient(#000 74%, transparent); mask-image: linear-gradient(#000 74%, transparent); }
+@media (max-height: 700px) { .rx-swipe-hint { display: none; } .rx-play-foot { gap: .6rem; padding-top: .6rem; } }
+/* With the height for it they stand apart, corner to corner, each name beside its own. */
+@container (min-height: 340px) {
+  .rx-hub[data-at="gameday"] .rx-duel { display: block; height: 100cqh; margin: 0; }
+  .rx-hub[data-at="gameday"] .rx-side { position: absolute; left: 0; bottom: 0; width: auto; }
+  .rx-hub[data-at="gameday"] .rx-side[data-foe] { left: auto; right: 0; top: 0; bottom: auto; }
+  .rx-hub[data-at="gameday"] .rx-side .rx-obj { width: min(61cqw, 60cqh); max-width: none; margin: 0 0 0 -1.2rem; }
+  .rx-hub[data-at="gameday"] .rx-side[data-foe] .rx-obj { margin: 0 -1.2rem 0 0; }
+  .rx-hub[data-at="gameday"] .rx-side-text { position: absolute; left: calc(100% + .1rem); bottom: 10%; width: max-content; max-width: 38cqw; }
+  .rx-hub[data-at="gameday"] .rx-side-line { max-width: 8.4rem; }
+  .rx-hub[data-at="gameday"] .rx-side[data-foe] .rx-side-text { left: auto; right: calc(100% - .4rem); top: 24%; bottom: auto; text-align: left; }
+  .rx-hub[data-at="gameday"] .rx-side-who { font-size: clamp(1.9rem, 9.6cqw, 2.7rem); }
+  .rx-hub[data-at="gameday"] .rx-mid { left: .1rem; right: auto; top: 44cqh; bottom: auto; transform: none; }
+  html[data-design="premium"] .rx-hub[data-at="gameday"] .rx-mid:active { transform: scale(.92); }
+}
+.rx-swap { animation: rx-swap .3s cubic-bezier(.2, .9, .3, 1.1) backwards; }
+@keyframes rx-swap { from { opacity: 0; transform: translateX(22%) scale(.9); } }
+.rx-side[data-foe] .rx-swap { animation-name: rx-swap-foe; }
+@keyframes rx-swap-foe { from { opacity: 0; transform: translateX(-22%) scale(.9); } }
+.rx-play-foot { display: grid; gap: .75rem; padding-top: 1.1rem; }
+.rx-line { display: flex; min-height: 3.1rem; align-items: center; justify-content: center; text-align: center; padding: 0 .6rem; font-size: .875rem; line-height: 1.35; color: var(--muted-foreground); }
+.rx-setline { display: flex; min-height: 3.1rem; width: 100%; align-items: center; gap: .7rem; padding: 0 1rem; border-radius: 1.1rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); text-align: left; font-size: .9375rem; font-weight: 600; }
+.rx-setline:active { background: color-mix(in oklab, var(--foreground) 11%, transparent); }
+.rx-quiet { display: flex; justify-content: center; gap: .2rem; margin: -.2rem 0 -.5rem; }
+.rx-quiet button { display: flex; min-height: 2.6rem; flex: 1; align-items: center; justify-content: center; gap: .4rem; font-size: .8125rem; font-weight: 600; color: var(--muted-foreground); }
+.rx-quiet button:active { color: var(--foreground); }
+.rx-set-h { font-size: .8125rem; font-weight: 600; color: var(--muted-foreground); }
+
+/* A page over the page. */
+.rx-page { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--background); outline: none; animation: rx-push .34s cubic-bezier(.2, .85, .25, 1) backwards; }
+@keyframes rx-push { from { transform: translateX(100%); } }
+.rx-hub .nb-mark, .rx-hub .nb-lane { display: none; }
+.rx-hub .nb-sec-h h2 { font-size: 1.35rem; }
+.rx-page-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: calc(.4rem + var(--safe-top, 0px)) .8rem .4rem; }
+.rx-page-head h1, .rx-sheet-top h2, .rx-set-h { font-family: "Barlow", system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+.rx-page-head h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.0625rem; font-weight: 700; }
+.rx-page-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .8rem .9rem calc(1.6rem + var(--safe-bottom, 0px)); }
+.rx-choice { display: flex; width: 100%; align-items: center; gap: 1rem; padding: 1.25rem 1.1rem; border-radius: 1.5rem; text-align: left; background: color-mix(in oklab, var(--foreground) 7%, var(--background)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .08); transition: transform .16s, background .16s; }
+.rx-choice:active { transform: scale(.98); background: color-mix(in oklab, var(--foreground) 11%, var(--background)); }
+.rx-choice b { display: block; font-family: var(--font-display); font-size: 1.6rem; font-weight: 400; line-height: 1; }
+.rx-choice b + span { display: block; margin-top: .4rem; font-size: .875rem; line-height: 1.38; color: var(--muted-foreground); }
+.rx-choice-icon { display: flex; height: 3rem; width: 3rem; flex: none; align-items: center; justify-content: center; border-radius: 1rem; color: var(--primary); background: color-mix(in oklab, var(--primary) 14%, transparent); }
+
+/* A sheet from the bottom, pulled down to close. */
+.rx-sheet-back { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; background: color-mix(in oklab, black 62%, transparent); animation: rx-dim .22s backwards; }
+@keyframes rx-dim { from { opacity: 0; } }
+.rx-sheet { width: 100%; max-width: 36rem; max-height: 88dvh; margin: 0 auto; overflow-y: auto; overscroll-behavior: contain; padding: .55rem 1rem calc(1rem + var(--safe-bottom, 0px)); border-radius: 2rem 2rem 0 0; background: color-mix(in oklab, var(--foreground) 6%, var(--background)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .12); animation: rx-sheet .34s cubic-bezier(.2, .85, .25, 1) backwards; transition: transform .22s cubic-bezier(.3, .7, .3, 1); }
+.rx-sheet:not(:has(> .rx-sheet-top))::before, .rx-sheet-top::before { content: ""; display: block; width: 2.4rem; height: .3rem; margin: 0 auto .7rem; border-radius: 9px; background: color-mix(in oklab, var(--foreground) 26%, transparent); }
+.rx-sheet-top { position: sticky; z-index: 2; top: -.55rem; display: grid; grid-template-columns: 1fr auto; align-items: center; margin: -.55rem -1rem .3rem; padding: .55rem 1rem .6rem; background: inherit; background: color-mix(in oklab, var(--foreground) 6%, var(--background)); border-radius: 2rem 2rem 0 0; touch-action: none; }
+.rx-sheet-top::before { grid-column: 1 / -1; }
+.rx-sheet-top h2 { font-size: 1.1875rem; font-weight: 700; line-height: 1.2; }
+.rx-sheet-back[data-out] { opacity: 0; transition: opacity .19s; }
+.rx-sheet-back[data-out] .rx-sheet { transform: translateY(100%) !important; transition: transform .19s ease-in !important; }
+@keyframes rx-sheet { from { transform: translateY(100%); } }
+
+/* The four franchises' main buttons wear the same finish. */
+.rebuild .rb-cta.rb-cta, .rebuild .nb-cta.nb-cta, .rebuild .mb-cta.mb-cta, .rebuild .nh-cta.nh-cta { min-height: 3.5rem; padding: .5rem 1.2rem; border-radius: 1.25rem; background: linear-gradient(180deg, color-mix(in oklab, var(--primary) 84%, white), var(--primary)); color: var(--primary-foreground); font-family: "Barlow", system-ui, sans-serif; font-size: 1.0625rem; font-weight: 700; line-height: 1.15; letter-spacing: 0; text-shadow: none; box-shadow: inset 0 1px 0 rgb(255 255 255 / .4); transition: transform .15s, filter .15s; }
+.rebuild :is(.rb-cta, .nb-cta, .mb-cta, .nh-cta):active:not(:disabled) { transform: scale(.975); filter: brightness(.95); }
 
 /* How far into something you are. */
 .rx-meter { height: .62rem; overflow: hidden; border-radius: 9px; background: color-mix(in oklab, var(--background) 60%, var(--surface-2)); box-shadow: inset 0 1px 3px rgb(0 0 0 / .7), inset 0 0 0 1px color-mix(in oklab, var(--foreground) 7%, transparent); }
@@ -3842,7 +3967,7 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 [data-tier="elite"] { --gmd-tier: oklch(0.86 0.11 88); }
 .gmd-rules { display: grid; font-size: .9375rem; line-height: 1.4; }
 .gmd-rules li { padding: .8rem .95rem; }
-@media (prefers-reduced-motion: reduce) { .rx-word-build .rx-top, .rx-duel-in .rx-side, .rx-meter i[data-run], .rx-pop, .rx-sheet { animation: none; } .rx-wait { animation-duration: 3s; } .rx-spot { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .rx-word-build .rx-top, .rx-duel-in .rx-side, .rx-meter i[data-run], .rx-pop, .rx-sheet, .rx-sheet-back, .rx-page, .rx-main, .rx-swap { animation: none; } .rx-nav-bar > i, .rx-card-art { transition: none; } .rx-wait { animation-duration: 3s; } .rx-spot { transition: none; } }
 
 /* ---------------------------------------------------------------- BB Level and BB Points
    Thirteen tiers; each one's color lights its crest, bar and screen. The rest is the .rx finish. */

@@ -4,9 +4,8 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { askConfirm } from "@/components/confirm-host";
+import { Shelf } from "@/components/rebuild/app/frame";
 import { useAuth } from "@/lib/auth";
 import { stepDay } from "@/lib/rebuild/nhl/assistant";
 import { capSheet } from "@/lib/rebuild/nhl/office";
@@ -19,7 +18,6 @@ import { dayText, NHL_SLOT0, NHL_SLOTS, standings, type Difficulty, type HSave }
 import { deleteNhlSave, listNhlSaves, loadNhlPack, nhlSlotParam, shortDay, writeNhlSave, type NhlSaveMeta } from "@/lib/rebuild/nhl/store";
 import { money } from "@/lib/rebuild/nhl/types";
 import { dealText, ordinal } from "@/lib/rebuild/nhl/view";
-import { readableOn } from "../kit";
 import { Chips, Cta, Mark, Plate, PlayerRow, Rule, Section, Sheet, StatRow, Toggle } from "./nhl-ui";
 
 export function NhlDoor({ begin }: { begin?: { team?: number | undefined } | undefined }) {
@@ -46,36 +44,19 @@ export function NhlDoor({ begin }: { begin?: { team?: number | undefined } | und
   const open = (i: number) => void navigate({ to: "/rebuild/$slot", params: { slot: nhlSlotParam(i) }, search: { tab: "hub" } });
   return (
     <div className="nh">
-      <Section title="Hockey franchise">
-        <p className="text-sm text-muted-foreground">Run any team: four lines, a hard cap, waivers, trades, the draft and all 84 games. Real rosters, contracts and results so far.</p>
-        {err && <div className="mt-2 flex items-center gap-3"><p className="min-w-0 flex-1 text-sm text-destructive">{err}</p><button type="button" onClick={fetchPack} className="min-h-9 border border-border px-3 text-xs font-semibold">Try again</button></div>}
-      </Section>
-      <Section title="Your saves">
-        <div className="space-y-2">
-          {Array.from({ length: NHL_SLOTS }, (_, i) => {
-            const m = saves?.[i];
-            if (!saves) return <div key={i} className="h-16 animate-pulse bg-surface" />;
-            if (!m)
-              return (
-                <button key={i} type="button" disabled={!pack} onClick={() => setSlot(i)} className="flex min-h-14 w-full items-center gap-3 border border-dashed border-border px-3 text-left active:bg-surface disabled:opacity-60">
-                  <Plus className="h-5 w-5 shrink-0 text-primary" aria-hidden />
-                  <span><span className="block text-sm font-semibold">Start a new franchise</span><span className="block text-xs text-muted-foreground">{pack || err ? `Save slot ${i + 1} is empty` : "Loading the league…"}</span></span>
-                </button>
-              );
-            return (
-              <div key={i} className="nh-box flex items-stretch">
-                <button type="button" onClick={() => open(i)} className="flex min-w-0 flex-1 items-stretch text-left active:opacity-80">
-                  <span className="flex w-20 shrink-0 items-center justify-center font-display text-[1.9rem] leading-none" style={{ background: m.color, color: readableOn(m.color), boxShadow: `inset 0 -6px 0 ${m.color2}` }}>{m.teamAb}</span>
-                  <span className="min-w-0 flex-1 px-3 py-2.5"><span className="block truncate font-display text-lg leading-tight">{m.teamName}</span><span className="block text-xs text-muted-foreground">{m.when}</span><span className="nh-num mt-1.5 block text-xl">{m.record}</span></span>
-                  <ChevronRight className="mr-1 h-5 w-5 shrink-0 self-center text-muted-foreground" aria-hidden />
-                </button>
-                <button type="button" aria-label={`Delete the ${m.teamName} save`} onClick={() => void (async () => { if (await askConfirm({ title: `Delete the ${m.teamName} save?`, description: "This can't be undone.", confirmLabel: "Delete", destructive: true })) { await deleteNhlSave(i); reload(); } })()} className="flex w-11 shrink-0 items-center justify-center border-l border-border text-muted-foreground"><Trash2 className="h-4 w-4" /></button>
-              </div>
-            );
-          })}
-        </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">Saves live on this device.{pack ? ` ${pack.credit}` : ""}</p>
-      </Section>
+      {err && <div className="rx-note mb-3 flex items-center gap-3" data-tone="bad"><p className="min-w-0 flex-1">{err}</p><button type="button" onClick={fetchPack} className="rx-alt rx-alt-sm shrink-0">Try again</button></div>}
+      <Shelf
+        sport="nhl"
+        wait={!pack}
+        saves={saves && Array.from({ length: NHL_SLOTS }, (_, i) => { const m = saves[i]; return m ? { slot: i, ab: m.teamAb, name: m.teamName, c: m.color, record: m.record, when: m.when } : null; })}
+        onOpen={open}
+        onDelete={async (i) => {
+          await deleteNhlSave(i);
+          reload();
+        }}
+        onNew={setSlot}
+        note={pack && <p className="mt-1 text-center text-[12px] leading-snug text-muted-foreground">{pack.credit}</p>}
+      />
       {isSiteAdmin && pack && <Realism pack={pack} />}
       {pack && slot != null && <NewFranchise pack={pack} slot={slot} first={first} onClose={() => { setSlot(null); setFirst(undefined); }} onReady={() => open(slot)} />}
     </div>

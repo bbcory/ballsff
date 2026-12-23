@@ -1,9 +1,8 @@
 /** Rebuild MLB — the front door: your three saves, a new franchise, and the site admin's realism check. */
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { askConfirm } from "@/components/confirm-host";
+import { Shelf } from "@/components/rebuild/app/frame";
 import { useAuth } from "@/lib/auth";
 import { fmtMoney, payrollOf } from "@/lib/rebuild/mlb/money";
 import { ensureWinter, simWinter } from "@/lib/rebuild/mlb/offseason";
@@ -15,8 +14,7 @@ import { MLB_SLOT0, MLB_SLOTS, newSave, type MlbSave, type Settings } from "@/li
 import { deleteMlbSave, listMlbSaves, mlbSlotParam, writeMlbSave, type MlbSaveMeta } from "@/lib/rebuild/mlb/store";
 import { teamMode } from "@/lib/rebuild/mlb/trade";
 import { DIV_NAME, LG, ordinal } from "@/lib/rebuild/mlb/view";
-import { readableOn } from "../kit";
-import { Chips, Cta, Mark, Plate, PlayerRow, Rule, Section, Sheet, Slots, StatRow, Toggle } from "./mlb-ui";
+import { Chips, Cta, Mark, Plate, PlayerRow, Rule, Section, Sheet, StatRow, Toggle } from "./mlb-ui";
 
 /** `begin`: go straight into starting a franchise, with this club open (from the walkthrough). */
 export function MlbDoor({ begin }: { begin?: { team?: number | undefined } | undefined }) {
@@ -42,36 +40,19 @@ export function MlbDoor({ begin }: { begin?: { team?: number | undefined } | und
   const open = (i: number) => void navigate({ to: "/rebuild/$slot", params: { slot: mlbSlotParam(i) }, search: { tab: "hub" } });
   return (
     <div className="mb">
-      <Section title="Baseball franchise">
-        <p className="text-sm text-muted-foreground">Run any club: the 40-man, trades, free agency, the farm, the draft and all 162 games. Real rosters, contracts and schedule.</p>
-        {err && <p className="mt-2 text-sm text-destructive">{err}</p>}
-      </Section>
-      <Section title="Your saves">
-        <div className="space-y-2">
-          {Array.from({ length: MLB_SLOTS }, (_, i) => {
-            const m = saves?.[i];
-            if (!saves) return <div key={i} className="h-16 animate-pulse bg-surface" />;
-            if (!m)
-              return (
-                <button key={i} type="button" disabled={!pack} onClick={() => setSlot(i)} className="flex min-h-14 w-full items-center gap-3 border border-dashed border-border px-3 text-left active:bg-surface disabled:opacity-60">
-                  <Plus className="h-5 w-5 shrink-0 text-primary" aria-hidden />
-                  <span><span className="block text-sm font-semibold">Start a new franchise</span><span className="block text-xs text-muted-foreground">{pack || err ? `Save slot ${i + 1} is empty` : "Loading the league…"}</span></span>
-                </button>
-              );
-            return (
-              <div key={i} className="mb-box flex items-stretch">
-                <button type="button" onClick={() => open(i)} className="flex min-w-0 flex-1 items-stretch text-left active:opacity-80">
-                  <span className="flex w-20 shrink-0 items-center justify-center font-display text-[1.9rem] leading-none" style={{ background: m.color, color: readableOn(m.color), boxShadow: `inset -4px 0 0 ${m.color2}`, paddingTop: ".1em" }}>{m.teamAb}</span>
-                  <span className="min-w-0 flex-1 px-3 py-2.5"><span className="block truncate font-display text-lg leading-tight">{m.teamName}</span><span className="block text-xs text-muted-foreground">{m.season} · {m.when}</span><span className="mt-1 block"><Slots v={m.record} size="1.15rem" /></span></span>
-                  <ChevronRight className="mr-1 h-5 w-5 shrink-0 self-center text-muted-foreground" aria-hidden />
-                </button>
-                <button type="button" aria-label={`Delete the ${m.teamName} save`} onClick={async () => { if (await askConfirm({ title: `Delete the ${m.teamName} save?`, description: "This can't be undone.", confirmLabel: "Delete", destructive: true })) { await deleteMlbSave(i); reload(); } }} className="flex w-11 shrink-0 items-center justify-center border-l border-border text-muted-foreground"><Trash2 className="h-4 w-4" /></button>
-              </div>
-            );
-          })}
-        </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">Saves live on this device.{pack ? ` League data from ${pack.built}. ${pack.credit}` : ""}</p>
-      </Section>
+      {err && <p className="rx-note mb-3" data-tone="bad">{err}</p>}
+      <Shelf
+        sport="mlb"
+        wait={!pack}
+        saves={saves && Array.from({ length: MLB_SLOTS }, (_, i) => { const m = saves[i]; return m ? { slot: i, ab: m.teamAb, name: m.teamName, c: m.color, record: m.record, when: `${m.season}, ${m.when}` } : null; })}
+        onOpen={open}
+        onDelete={async (i) => {
+          await deleteMlbSave(i);
+          reload();
+        }}
+        onNew={setSlot}
+        note={pack && <p className="mt-1 text-center text-[12px] leading-snug text-muted-foreground">{pack.credit}</p>}
+      />
       {isSiteAdmin && pack && <Realism pack={pack} />}
       {pack && slot != null && <NewFranchise pack={pack} slot={slot} first={first} onClose={() => (setSlot(null), setFirst(undefined))} onReady={() => open(slot)} />}
     </div>

@@ -1,0 +1,69 @@
+{
+ "episode": 1,
+ "feature": "higher",
+ "sport": "nfl",
+ "name": "HIGHER OR LOWER",
+ "hook": "One miss ends it. How far do you get?",
+ "colors": [
+  "#6d28d9",
+  "#0f1f5c"
+ ],
+ "ask": "How long is your streak?",
+ "cta": "Free on the App Store",
+ "cta_sub": "Search BB Sports and Fantasy",
+ "shots": [
+  {
+   "src": "shot-0.png",
+   "w": 390,
+   "h": 441,
+   "think": true,
+   "say": "Higher or lower?",
+   "tap": {
+    "x": 0.74,
+    "y": 0.923
+   }
+  },
+  {
+   "src": "shot-1.png",
+   "w": 390,
+   "h": 441,
+   "reveal": true
+  },
+  {
+   "src": "shot-2.png",
+   "w": 390,
+   "h": 441,
+   "think": true,
+   "say": "Your call.",
+   "tap": {
+    "x": 0.26,
+    "y": 0.923
+   }
+  },
+  {
+   "src": "shot-3.png",
+   "w": 390,
+   "h": 441,
+   "reveal": true
+  },
+  {
+   "src": "shot-4.png",
+   "w": 390,
+   "h": 441,
+   "think": true,
+   "say": "Quick.",
+   "tap": {
+    "x": 0.26,
+    "y": 0.923
+   }
+  },
+  {
+   "src": "shot-5.png",
+   "w": 390,
+   "h": 441,
+   "reveal": true,
+   "end": true,
+   "say": "And that's the run."
+  }
+ ]
+}

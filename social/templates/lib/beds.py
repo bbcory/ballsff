@@ -121,6 +121,7 @@ POOLS = {
     "intel-report": ["newsdesk", "synthwave", "halftime"],
     "start-sit": ["newsdesk", "boombap", "house"],
     "waiver-wire": ["newsdesk", "house", "boombap"],
+    "app-spotlight": ["house", "trap", "synthwave"],
 }
 ALL = list(STYLES)
 # Loudness the bed is mixed in at (top half of 0.4 s windows, above 120 Hz, before mastering). This is what the

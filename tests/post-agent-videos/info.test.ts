@@ -153,18 +153,18 @@ describe("informative schedule", () => {
     expect(gameDayTime("2026-12-26", ["2026-12-27T05:00:00Z"])).toBeNull();
     expect(gameDayTime("2026-12-16", [])).toBeNull();
   });
-  it("swaps in another informative post when there's no game and keeps the two an hour apart", () => {
+  it("swaps in another informative post when there's no game and keeps it an hour from the app spotlight", () => {
     const sat = planDay("2026-12-26", []);
     const info = sat.filter((p) => p.slot >= 14);
-    expect(info.map((p) => p.template)).toEqual(["start-sit", "intel-report"]);
+    expect(info.map((p) => p.template)).toEqual(["intel-report", "app-spotlight"]);
     const early = planDay("2026-12-25", ["2026-12-25T21:30:00Z"]).filter((p) => p.slot >= 14);
     const mins = early.map((p) => Number(p.time.slice(0, 2)) * 60 + Number(p.time.slice(3)));
     expect(Math.abs(mins[0]! - mins[1]!)).toBeGreaterThanOrEqual(60);
   });
-  it("waivers on Tuesday, deep adds Wednesday, a breakdown on game nights", () => {
+  it("waivers on Tuesday, intel Wednesday, a breakdown on game nights", () => {
     expect(planDay("2026-12-15").find((p) => p.slot === 14)!.template).toBe("waiver-wire");
-    expect(planDay("2026-12-16").find((p) => p.slot === 15)!.template).toBe("waiver-wire");
-    expect(planDay("2026-12-21", ["2026-12-22T01:15:00Z"]).find((p) => p.slot === 15)!.template).toBe("game-day");
+    expect(planDay("2026-12-16").find((p) => p.slot === 14)!.template).toBe("intel-report");
+    expect(planDay("2026-12-21", ["2026-12-22T01:15:00Z"]).find((p) => p.slot === 14)!.template).toBe("game-day");
   });
 });
 

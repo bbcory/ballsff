@@ -1,17 +1,19 @@
 /** Gameday, Play: two sides, three ways to play, one button. */
-import { useEffect, useState } from "react";
-import { BookOpen, ChevronRight, Dumbbell, Settings2, Shuffle } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { BookOpen, Dumbbell, Settings2, Shuffle, SlidersHorizontal } from "lucide-react";
 import { LEVELS as BALL_LEVELS, SidesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { LEVELS as HOOP_LEVELS, useHoopPrefs } from "@/components/rebuild/nba/gameday/prefs";
 import { useApp } from "@/components/rebuild/app/use-app";
 import { powerOf, TEAM_POWER } from "@/lib/gameday/power";
 import { POINTS_PER, ratingMove, START, type RankedSport } from "@/lib/gameday/ranked";
 import type { HomeView } from "@/lib/gameday/core.server";
-import { Pills, Word } from "@/components/rebuild/app/stage";
-import { Duel, PointsBar, Sheet, SportSwitch, TeamPicker, teamOf } from "./parts";
+import { haptic } from "@/lib/haptics";
+import type { Gameday } from "./app";
+import { Pills } from "@/components/rebuild/app/stage";
+import { Duel, nextTeam, PointsBar, Sheet, TeamPicker, teamOf } from "./parts";
 import { RankMark } from "./rank-mark";
 
-export type PlayMode = "cpu" | "casual" | "ranked";
+export type PlayMode = "cpu" | "casual" | "ranked" | "friend";
 export type Start =
   | { kind: "cpu"; sport: RankedSport; team: number; foe: number }
   | { kind: "search"; sport: RankedSport; mode: "casual" | "ranked"; team: number }
@@ -23,26 +25,45 @@ const MODES: { v: PlayMode; label: string }[] = [
   { v: "cpu", label: "Computer" },
   { v: "casual", label: "Online" },
   { v: "ranked", label: "Ranked" },
+  { v: "friend", label: "Friend" },
 ];
-let built = false;
 const anyFoe = (sport: RankedSport, not: number | undefined) => {
   const all = TEAM_POWER[sport].map((_, i) => i).filter((i) => i !== not);
   return all[Math.floor(Math.random() * all.length)]!;
 };
 const average = (sport: RankedSport) => TEAM_POWER[sport].reduce((a, b) => a + b, 0) / TEAM_POWER[sport].length;
 
-export function PlayTab({ sport, setSport, mode, setMode, home, signedIn, onStart, onSignIn }: { sport: RankedSport; setSport: (s: RankedSport) => void; mode: PlayMode; setMode: (m: PlayMode) => void; home: HomeView | null; signedIn: boolean; onStart: (s: Start) => void; onSignIn: () => void }) {
+const SWIPED = "bb-gameday-swiped";
+
+/** Two sides, who you play, one button. Everything fits on the screen; the settings are a tap away. */
+export function PlayTab({ g, onFriend }: { g: Gameday; onFriend: () => void }) {
+  const { sport, mode, setMode, home, signedIn, begin: onStart, signIn: onSignIn } = g;
   const [app, setApp] = useApp();
   const team = app.teams[sport];
-  // The letters are set down once a visit.
-  const [build] = useState(() => !built);
-  useEffect(() => void (built = true), []);
   const [foes, setFoes] = useState<Partial<Record<RankedSport, number>>>({});
   const [roll] = useState(() => ({ nfl: anyFoe("nfl", app.teams.nfl), nba: anyFoe("nba", app.teams.nba) }));
   const foe = foes[sport] ?? roll[sport];
-  const [sheet, setSheet] = useState<"team" | "foe" | null>(null);
+  const [sheet, setSheet] = useState<"team" | "foe" | "set" | null>(null);
   /** What to do once a team is picked. */
   const [then, setThen] = useState<((team: number) => void) | null>(null);
+  // Said once, until the first swipe.
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    try {
+      setHint(!localStorage.getItem(SWIPED));
+    } catch {
+      /* private mode */
+    }
+  }, []);
+  const swiped = () => {
+    if (!hint) return;
+    setHint(false);
+    try {
+      localStorage.setItem(SWIPED, "1");
+    } catch {
+      /* private mode */
+    }
+  };
   const need = (go: (team: number) => void) => {
     if (team !== undefined) return go(team);
     setThen(() => go);
@@ -50,75 +71,86 @@ export function PlayTab({ sport, setSport, mode, setMode, home, signedIn, onStar
   };
   const rank = home?.ranks[sport];
   const start = () => {
+    if (mode === "friend") return onFriend();
     if (mode !== "cpu" && !signedIn) return onSignIn();
     need((t) => onStart(mode === "cpu" ? { kind: "cpu", sport, team: t, foe: foe === t ? anyFoe(sport, t) : foe } : { kind: "search", sport, mode, team: t }));
   };
-  const cta = mode === "cpu" ? (sport === "nba" ? "Tip off" : "Kick off") : !signedIn ? "Sign in to play" : mode === "casual" ? "Find a game" : rank?.rank ? "Find a ranked game" : "Play a placement game";
-  const blocked = mode !== "cpu" && signedIn && !home?.canMake;
+  const cta = mode === "friend" ? "Invite or join a friend" : mode === "cpu" ? (sport === "nba" ? "Tip off" : "Kick off") : !signedIn ? "Sign in to play" : mode === "casual" ? "Find a game" : rank?.rank ? "Find a ranked game" : "Play a placement game";
+  const blocked = (mode === "casual" || mode === "ranked") && signedIn && !home?.canMake;
 
   return (
     <>
+      <h1 className="sr-only">Gameday</h1>
       <Duel
         sport={sport}
-        head={
-          <h1>
-            <Word text="Gameday" build={build} />
-          </h1>
-        }
-        me={{ team, who: team === undefined ? "Pick your team" : undefined, line: team === undefined ? "Yours in every mode" : `You, ${powerOf(sport, team)} overall`, onClick: () => setSheet("team") }}
+        me={{
+          team,
+          who: team === undefined ? "Pick your team" : undefined,
+          line: team === undefined ? "Yours in every mode" : `You, ${powerOf(sport, team)} overall`,
+          onClick: () => setSheet("team"),
+          onSwipe: (by) => {
+            swiped();
+            setApp({ teams: { ...app.teams, [sport]: nextTeam(sport, team, by) } });
+          },
+        }}
         foe={
           mode === "cpu"
-            ? { team: foe, line: `Computer, ${powerOf(sport, foe)} overall`, onClick: () => setSheet("foe") }
-            : { team: null, who: "Opponent", line: mode === "ranked" && rank?.rank ? `Someone near ${rank.rank.name}` : mode === "ranked" ? "Someone near your level" : "Whoever is next" }
+            ? {
+                team: foe,
+                line: `Computer, ${powerOf(sport, foe)} overall`,
+                onClick: () => setSheet("foe"),
+                onSwipe: (by) => {
+                  swiped();
+                  setFoes({ ...foes, [sport]: nextTeam(sport, foe, by, team) });
+                },
+              }
+            : { team: null, who: mode === "friend" ? "Your friend" : "Opponent", line: mode === "friend" ? "They pick their team" : mode === "ranked" && rank?.rank ? `Someone near ${rank.rank.name}` : mode === "ranked" ? "Someone near your level" : "Whoever is next" }
         }
         mid={
           mode === "cpu" && (
-            <button type="button" aria-label="Random opponent" onClick={() => setFoes({ ...foes, [sport]: anyFoe(sport, team) })} className="rx-mid">
+            <button type="button" aria-label="Random opponent" onClick={() => (haptic("light"), setFoes({ ...foes, [sport]: anyFoe(sport, team) }))} className="rx-mid">
               <Shuffle className="h-5 w-5" />
             </button>
           )
         }
       />
 
-      <div className="mt-4 flex items-center justify-between gap-3">
-        <SportSwitch sport={sport} onPick={setSport} />
-        {mode === "ranked" && home?.season && <span className="text-[13px] font-semibold text-muted-foreground">{home.season.daysLeft} days left</span>}
-      </div>
-      <div className="mt-1.5">
-        <Pills label="Who you play" big value={mode} options={MODES} onPick={setMode} />
-      </div>
-
-      <div className="min-h-[7.4rem] py-3.5">
-        {mode === "cpu" && (sport === "nfl" ? <BallSetup /> : <HoopSetup />)}
-        {mode === "casual" && <p className="px-1 text-[15px] leading-snug text-muted-foreground"><span className="text-foreground">A real person, both phones at once.</span> {sport === "nfl" ? "Three drives each." : "Four 4-minute quarters."} It doesn't touch your rank.</p>}
+      <div className="rx-play-foot">
+        {hint && <p className="rx-swipe-hint -mt-1 text-center text-[12px] text-muted-foreground">Swipe a {sport === "nfl" ? "helmet" : "ball"} to change teams, or tap it for all of them.</p>}
+        <Pills label="Who you play" big value={mode} options={MODES} onPick={(m) => (haptic("light"), setMode(m))} />
+        {mode === "cpu" && (sport === "nfl" ? <BallLine onOpen={() => setSheet("set")} /> : <HoopLine onOpen={() => setSheet("set")} />)}
+        {mode === "casual" && <p className="rx-line">{sport === "nfl" ? "Three drives each" : "Four 4-minute quarters"}, both phones at once. It doesn't touch your rank.</p>}
+        {mode === "friend" && <p className="rx-line">Someone you know, both phones at once. Send an invite or use their code.</p>}
         {mode === "ranked" && <RankedNote sport={sport} team={team} home={home} />}
+        <button type="button" disabled={blocked} onClick={start} className="rx-cta">
+          {cta}
+        </button>
+        {blocked ? (
+          <p className="text-center text-[13px] text-muted-foreground">{home ? "Online play isn't open to everyone yet. You can still join a friend's game with their code." : "Connecting"}</p>
+        ) : (
+          <div className="rx-quiet">
+            {(
+              [
+                [Dumbbell, "Practice", () => need((t) => onStart({ kind: "practice", sport, team: t }))],
+                [BookOpen, "How to play", () => onStart({ kind: "how", sport })],
+                [Settings2, "Controls", () => onStart({ kind: "controls", sport })],
+              ] as const
+            ).map(([Icon, name, go]) => (
+              <button key={name} type="button" onClick={go}>
+                <Icon className="h-[1.05rem] w-[1.05rem]" aria-hidden />
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <button type="button" disabled={blocked} onClick={start} className="rx-cta">
-        {cta}
-      </button>
-      {blocked && <p className="mt-2 text-center text-[13px] text-muted-foreground">{home ? "Online play isn't open to everyone yet. You can still join a friend's game with their code." : "Connecting…"}</p>}
-
-      <ul className="rx-panel rx-rows mt-6">
-        {(
-          [
-            [Dumbbell, sport === "nfl" ? "Practice field" : "Practice court", "Nothing counts", () => need((t) => onStart({ kind: "practice", sport, team: t }))],
-            [BookOpen, "How to play", sport === "nfl" ? "Throwing, running, defense, kicks" : "Shooting, passing, defense", () => onStart({ kind: "how", sport })],
-            [Settings2, "Controls", "Camera, sound, difficulty", () => onStart({ kind: "controls", sport })],
-          ] as const
-        ).map(([Icon, name, note, go]) => (
-          <li key={name}>
-            <button type="button" onClick={go} className="rx-row">
-              <Icon className="h-5 w-5 shrink-0 text-primary" aria-hidden />
-              <span className="shrink-0 text-[15px] font-semibold">{name}</span>
-              <span className="min-w-0 flex-1 truncate text-right text-[13px] text-muted-foreground">{note}</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      {sheet && (
+      {sheet === "set" && (
+        <Sheet title="This game" onClose={() => setSheet(null)}>
+          {sport === "nfl" ? <BallSetup /> : <HoopSetup />}
+        </Sheet>
+      )}
+      {(sheet === "team" || sheet === "foe") && (
         <Sheet title={sheet === "team" ? "Your team" : "Play against"} onClose={() => (setSheet(null), setThen(null))}>
           <TeamPicker
             sport={sport}
@@ -139,11 +171,32 @@ export function PlayTab({ sport, setSport, mode, setMode, home, signedIn, onStar
   );
 }
 
+/** What the game is set to, in a line. Tap to change it. */
+function SetLine({ children, onOpen }: { children: ReactNode; onOpen: () => void }) {
+  return (
+    <button type="button" onClick={onOpen} className="rx-setline">
+      <SlidersHorizontal className="h-[1.1rem] w-[1.1rem] shrink-0 opacity-60" aria-hidden />
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      <span className="shrink-0 text-primary">Change</span>
+    </button>
+  );
+}
+function BallLine({ onOpen }: { onOpen: () => void }) {
+  const [p] = useJumpPrefs();
+  const level = BALL_LEVELS.find((l) => l.v === (p.level ?? "pro"))?.label ?? "Pro";
+  return <SetLine onOpen={onOpen}>{level}, {p.sides === "offense" ? "offense only" : p.sides === "defense" ? "defense only" : "offense and defense"}</SetLine>;
+}
+function HoopLine({ onOpen }: { onOpen: () => void }) {
+  const [p] = useHoopPrefs();
+  return <SetLine onOpen={onOpen}>{HOOP_LEVELS.find((l) => l.v === p.level)?.label ?? "Pro"}, {p.quarter}-minute quarters</SetLine>;
+}
 function BallSetup() {
   const [p, set] = useJumpPrefs();
   return (
     <div className="grid gap-2">
+      <h3 className="rx-set-h">Difficulty</h3>
       <Pills label="Difficulty" value={p.level ?? "pro"} options={BALL_LEVELS} onPick={(level) => set({ level })} />
+      <h3 className="rx-set-h mt-3">What you play</h3>
       <SidesPicker value={p.sides} onChange={(sides) => set({ sides })} />
     </div>
   );
@@ -152,8 +205,10 @@ function HoopSetup() {
   const [p, set] = useHoopPrefs();
   return (
     <div className="grid gap-2">
+      <h3 className="rx-set-h">Difficulty</h3>
       <Pills label="Difficulty" value={p.level} options={HOOP_LEVELS} onPick={(level) => set({ level })} />
-      <Pills label="Quarter length" value={p.quarter} options={([3, 4, 5] as const).map((v) => ({ v, label: `${v}-min quarters` }))} onPick={(quarter) => set({ quarter })} />
+      <h3 className="rx-set-h mt-3">Quarter length</h3>
+      <Pills label="Quarter length" value={p.quarter} options={([3, 4, 5] as const).map((v) => ({ v, label: `${v} minutes` }))} onPick={(quarter) => set({ quarter })} />
     </div>
   );
 }
@@ -166,13 +221,13 @@ function RankedNote({ sport, team, home }: { sport: RankedSport; team: number | 
   const them = { rating: me.rating, power: average(sport) };
   const [up, down] = [ratingMove(me, them, 1, false), ratingMove(me, them, 0, false)].map((n) => Math.abs(n) * POINTS_PER);
   return (
-    <div className="flex items-center gap-4">
-      <RankMark rank={r?.rank ?? null} size={84} className="-my-2 -ml-1" />
+    <div className="flex items-center gap-3">
+      <RankMark rank={r?.rank ?? null} size={66} />
       <div className="min-w-0 flex-1">
         {r?.rank ? (
           <>
             <div className="flex items-baseline justify-between">
-              <span className="font-display text-2xl leading-none">{r.rank.name}</span>
+              <span className="font-display text-[1.35rem] leading-none">{r.rank.name}</span>
               <span className="text-[13px] font-semibold tabular-nums text-muted-foreground">{r.rank.points}{r.rank.tier === "elite" ? " points" : " / 100"}</span>
             </div>
             <div className="mt-2">
@@ -183,7 +238,7 @@ function RankedNote({ sport, team, home }: { sport: RankedSport; team: number | 
             </p>
           </>
         ) : (
-          <p className="text-[15px] leading-snug">
+          <p className="text-[14px] leading-snug text-muted-foreground">
             {r ? `${r.left === r.need ? `Win or lose, ${r.need} placement games` : `${r.left} more placement ${r.left === 1 ? "game" : "games"}`} set your rank.` : "Five placement games set your rank."} Any team is allowed. Winning with a weaker one earns more.
           </p>
         )}

@@ -24,7 +24,7 @@ export function FranchiseTour() {
   useEffect(() => {
     if (!on) return;
     const measure = () => {
-      const bar = document.querySelector<HTMLElement>(".rebuild nav.fixed");
+      const bar = document.querySelector<HTMLElement>(".rx-nav-bar");
       if (!bar) return;
       setTabs(
         [...bar.querySelectorAll("button")].map((b) => {
@@ -65,7 +65,7 @@ export function FranchiseTour() {
               Skip
             </button>
           )}
-          <button type="button" onClick={() => (last ? done() : setI(i + 1))} className="rx-cta !min-h-12 flex-[2] !text-[1.3rem]">
+          <button type="button" onClick={() => (last ? done() : setI(i + 1))} className="rx-cta !min-h-12 flex-[2]">
             {last ? "Get to work" : "Next"}
           </button>
         </div>
