@@ -22,7 +22,7 @@ import { fullMate, makeMate } from "./people";
 import { meId, mePlayer, overall } from "./ratings";
 import { addLine, bookBox, simGame, zeroLine } from "./sim";
 import type { HoopsWorld, Log, ProState } from "./state";
-import { autoScore, choiceTodo, doChoice, drillDone, drillTodo, fans, goalsFor, side, train, trust } from "./week";
+import { autoScore, choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, side, train, trust } from "./week";
 
 const man = (w: HoopsWorld, p: Pick<CareerPlayer, "id">) => byId(w.lg, meId(p));
 const rng = (w: HoopsWorld, key: string) => makeRng(mixSeed(w.seed, `${key}:${w.season}:${w.lg.day}`));
@@ -224,12 +224,15 @@ function weekly(w: HoopsWorld, p: CareerPlayer, log: Log) {
   const wk = Math.floor(w.lg.day / 7);
   if (wk === pro.wk) return;
   const gone = pro.wk < 0 ? 0 : clamp(wk - pro.wk, 0, 6);
+  // Two weeks of the year everybody in the building notices. Not worth stopping for when he's skipping past them.
+  if (w.lg.phase === "reg" && !log.results.length) for (const [k, d] of [["deadline", DAY.deadline], ["break", DAY.asgFrom]] as const) if (pro.wk * 7 < d - 6 && wk * 7 >= d - 6) log.fact(k);
   pro.wk = wk;
   pro.weekDone = {};
   log.wear = clamp(Math.round(((log.wear ?? p.wear) - 9 * gone) * 10) / 10, 0, 100);
   pro.trust += (50 - pro.trust) * 0.012 * gone;
 }
 
+const atSpot = (n: number) => (n === 0 ? "Nobody else on the roster plays your spot." : n === 1 ? "One other man at your spot." : `${n} other men at your spot.`);
 export function proTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
   const save = w.lg;
   const pro = w.pro!;
@@ -239,7 +242,7 @@ export function proTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
   switch (pro.ph) {
     case "summer":
       if (pro.sl && pro.sl.left > 0) return [{ id: "game:sl", kind: "game", title: "Summer League", note: pro.sl.left === 3 ? "First time in the uniform. Half the crowd is scouts." : `${pro.sl.left} left. ${pro.sl.won ? `You've won ${pro.sl.won}.` : "Still looking for a win."}` }];
-      return [{ id: "camp", kind: "advance", title: "Training camp", note: tm ? `${rosterOf(save, me.t).filter((x) => x.p === me.p && x.id !== me.id).length} other men at your spot.` : "" }];
+      return [{ id: "camp", kind: "advance", title: "Training camp", note: tm ? atSpot(rosterOf(save, me.t).filter((x) => x.p === me.p && x.id !== me.id).length) : "" }];
     case "camp":
       return [{ id: "camp", kind: "advance", title: "Training camp", note: "Two weeks to show them where you belong." }];
     case "review":
@@ -408,6 +411,7 @@ export function proPlayed(w: HoopsWorld, p: CareerPlayer, todo: string, r: GameR
     const opp = save.teams[g.h === me.t ? g.a : g.h]!;
     log.game(r, { name: `the ${opp.n}`, ab: opp.ab }, 2, po ? 0 : 78);
   }
+  pro.form = form(log, pro.form, r, { every: 20, bench: 12, mins: at === "gl" ? 0 : 10 });
   pro.grades.push(r.grade);
   if (pro.grades.length > 82) pro.grades.shift();
   train(w, log, 0.018);
@@ -632,6 +636,7 @@ function openSeason(w: HoopsWorld, p: CareerPlayer, log: Log) {
     return;
   }
   const r = proRole(w, p);
+  if (me.exp >= 3) log.fact("opening", me.exp + 1);
   if (me.exp === 0) log.fact("roster.made", undefined, `Made the ${save.teams[me.t]!.n} out of camp`);
   log.note(r.starter ? "You're starting on opening night." : r.share >= 0.4 ? "You're one of the first off the bench." : r.share > 0 ? "You're in the rotation, near the end of it." : "You'll have to make them find minutes for you.");
   toNext(w, p, log);
@@ -650,7 +655,7 @@ export function retire(w: HoopsWorld, p: CareerPlayer, log: Log) {
   if (me.t >= 0) release(me);
   me.t = -3;
   log.fact("retire", p.age, `Retired at ${p.age} with ${total.pts.toLocaleString("en-US")} points in ${total.gp.toLocaleString("en-US")} games`);
-  log.fact("hof", yes ? "in" : "out", yes ? `Voted into the Hall of Fame with ${pct} percent` : `Fell short of the Hall of Fame with ${pct} percent of the vote`);
+  log.fact("hof", yes ? "in" : "out", yes ? `Voted into the Hall of Fame with ${pct} percent` : pct >= 5 ? `Fell short of the Hall of Fame with ${pct} percent of the vote` : "Never made it onto the Hall of Fame ballot");
   if (yes) save.hof.push({ id: me.id, n: me.n, s: w.season, pts: total.pts, hon: me.hon?.length ?? 0, t: w.pro?.t ?? -1 });
 }
 
@@ -722,6 +727,9 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
       proPlayed(w, him, String(g.id), r, log);
       him = { ...him, wear: log.wear ?? him.wear };
     }
+    // Weeks went by, so nothing that happened along the way was "tonight".
+    log.notes = log.notes.filter((n) => !/ tonight\.$/.test(n));
+    recap(log);
     return true;
   }
   if (todo === "camp") {

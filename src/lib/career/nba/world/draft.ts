@@ -180,6 +180,9 @@ const QUESTIONS: { q: string; a: { id: string; label: string; v: number; note: s
   { q: "What's the worst thing somebody on your team would say about you?", a: [{ id: "true", label: "I'm hard on people when we lose", v: 0.8, note: "Honest, and they could tell." }, { id: "none", label: "Nothing bad", v: -0.7, note: "Somebody crossed something out." }, { id: "snore", label: "I snore", v: 0.3, note: "It got a laugh, and then they asked again." }] },
   { q: "Two timeouts, down one, nine seconds. Draw it up.", a: [{ id: "self", label: "Clear out. My ball", v: 0.3, note: "\"What if they double?\" You had an answer. It took a second." }, { id: "read", label: "High screen, read the big", v: 1, note: "The assistant pulled his chair closer." }, { id: "coach", label: "That's the coach's call", v: -0.5, note: "\"We're asking you.\"" }] },
   { q: "Where do you want to be in five years?", a: [{ id: "here", label: "In this building, playing in June", v: 0.7, note: "The owner smiled at that one." }, { id: "best", label: "The best player in the league", v: 0.6, note: "Nobody told you to calm down." }, { id: "know", label: "Still in the league", v: -0.2, note: "Modest. Maybe too modest." }] },
+  { q: "Tell us about the last time somebody on your team was better than you.", a: [{ id: "name", label: "Say who, and what you took from him", v: 1, note: "They asked how to spell his name." }, { id: "week", label: "It lasted about a week", v: 0.4, note: "The scout in the corner laughed. The coach wanted the week." }, { id: "never", label: "It hasn't happened", v: -0.5, note: "They had the film. They didn't bring it up." }] },
+  { q: "It's March. You're out of the race and you're tired. What does a Tuesday look like?", a: [{ id: "same", label: "Same as a Tuesday in November", v: 0.8, note: "\"We'll check,\" the assistant said, and smiled." }, { id: "young", label: "I'd want the ball more, to learn", v: 0.6, note: "The general manager underlined something." }, { id: "honest", label: "Harder. I'd need somebody on me", v: 0.7, note: "The room liked that more than you expected." }] },
+  { q: "Who do you call after a bad game?", a: [{ id: "home", label: "Home", v: 0.6, note: "\"Everybody says that. You looked like you meant it.\"" }, { id: "coach", label: "My old coach. He says two words", v: 0.9, note: "They wanted to know the two words." }, { id: "nobody", label: "Nobody. I watch it again", v: 0.4, note: "\"How many times?\" You told them. They looked at each other." }] },
   { q: "Your phone. How many hours a day?", a: [{ id: "lot", label: "Too many. I'm working on it", v: 0.6, note: "They already knew." }, { id: "off", label: "It's off on game days", v: 0.8, note: "\"Good answer if it's true.\"" }, { id: "why", label: "Why does that matter?", v: -0.6, note: "The room got quiet." }] },
 ];
 
@@ -197,7 +200,7 @@ export function startPre(w: HoopsWorld, p: CareerPlayer, log: Log) {
     step: "agent",
     ev: {},
     meas: { ht: p.body.ht, arm: p.body.arm, wt: p.body.wt, reach: Math.round(p.body.ht * 1.03 + p.body.arm * 0.32) },
-    asked: rng.shuffle(QUESTIONS.map((_, i) => i)).slice(0, 3),
+    asked: rng.shuffle(QUESTIONS.map((_, i) => i)).sort((a, b) => Number(w.heard?.includes(a) ?? false) - Number(w.heard?.includes(b) ?? false)).slice(0, 3),
     says: 0,
     work: [],
     worked: 0,
@@ -206,6 +209,9 @@ export function startPre(w: HoopsWorld, p: CareerPlayer, log: Log) {
   w.stage = "predraft";
   logMock(w, p, "Declared", log);
 }
+
+/** Who he sits down with next: the most interested team that hasn't had him in yet. */
+const askingTeam = (w: HoopsWorld, p: CareerPlayer) => suitors(w, p, 8).find((x) => !w.pre!.met?.includes(x.t))?.t ?? 0;
 
 export function preTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
   const e = w.pre!;
@@ -219,7 +225,7 @@ export function preTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
       return EVENT_IDS.filter((id) => e.ev[id] === undefined).map((id) => ({ id: `combine:${id}`, kind: "combine" as const, title: EVENTS[id]!.name, note: EVENTS[id]!.note }));
     case "interview": {
       const q = QUESTIONS[e.asked[0]!]!;
-      const t = suitors(w, p, 3)[3 - e.asked.length]?.t ?? 0;
+      const t = askingTeam(w, p);
       return [{ id: "interview", kind: "choice", title: `Interview: ${name(t)}`, note: q.q, options: q.a.map((a) => ({ id: a.id, label: a.label })) }];
     }
     case "pick":
@@ -227,7 +233,7 @@ export function preTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
     case "workout": {
       const t = e.work[e.worked]!;
       const d = ["pull", "finish", "slide", "pnr", "post", "spot"][(t + e.worked) % 6]!;
-      return [{ id: `workout:${p.pos === "C" && d === "pull" ? "post" : d}`, kind: "combine", title: `Workout: ${name(t)}`, note: `Their coach runs it. ${starterAt(w.lg, t, p.pos as NPos)?.n ?? "Nobody"} plays your spot there now.` }];
+      return [{ id: `workout:${p.pos === "C" && d === "pull" ? "post" : d}`, kind: "combine", title: `Workout: ${name(t)}`, note: `Their coach runs it. ${starterAt(w.lg, t, p.pos as NPos) ? `${starterAt(w.lg, t, p.pos as NPos)!.n} plays your spot there now.` : "They have nobody at your spot."}` }];
     }
     case "stay": {
       const m = w.mock[w.mock.length - 1]?.pick;
@@ -305,14 +311,15 @@ export function preAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
     const q = QUESTIONS[e.asked[0]!]!;
     const a = q.a.find((x) => x.id === input.option);
     if (!a) return "no";
-    const t = suitors(w, p, 3)[3 - e.asked.length]?.t ?? 0;
+    const t = askingTeam(w, p);
     // The same answer lands differently in different rooms.
     const room = makeRng(mixSeed(w.seed, `room:${t}:${a.id}`)).normal() * 0.35;
     e.tv[t] = Math.round(((e.tv[t] ?? 0) + (a.v + room) * 1.1) * 100) / 100;
     e.says += a.v / 3;
     log.fact("interview", w.lg.teams[t]!.ab, `Interviewed with the ${w.lg.teams[t]!.n}`);
     log.note(a.note);
-    e.asked.shift();
+    (e.met ??= []).push(t);
+    (w.heard ??= []).push(e.asked.shift()!);
     if (!e.asked.length) e.step = "pick";
     return "ok";
   }
@@ -327,7 +334,8 @@ export function preAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
     const t = e.work[e.worked]!;
     const s = clamp(input.score ?? 58, 0, 100);
     e.tv[t] = Math.round(((e.tv[t] ?? 0) + (s - 54) * 0.06) * 100) / 100;
-    log.note(s >= 78 ? `The ${w.lg.teams[t]!.n} asked if you could stay another hour.` : s >= 52 ? `The ${w.lg.teams[t]!.n} thanked you and gave nothing away.` : `The ${w.lg.teams[t]!.n} cut it short.`);
+    const n = `The ${w.lg.teams[t]!.n}`;
+    log.note((s >= 78 ? [`${n} asked if you could stay another hour.`, `${n} sent somebody running for the owner halfway through.`, `${n} rebounded for you themselves by the end.`] : s >= 52 ? [`${n} thanked you and gave nothing away.`, `${n} shook your hand, wrote for a while, and shook it again.`, `${n} asked for one more trip. You couldn't tell if that was good.`] : [`${n} cut it short.`, `${n} said they'd seen what they needed. It had been twenty minutes.`, `${n} were very polite about it.`])[e.worked % 3]!);
     e.worked++;
     if (e.worked >= 3) {
       logMock(w, p, "Workouts", log);

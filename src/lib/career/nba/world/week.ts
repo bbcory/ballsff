@@ -6,9 +6,9 @@ import { makeRng, mixSeed } from "@/lib/games/rng";
 import { autoPlan } from "@/lib/rebuild/nba/rotation";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { clamp, type NPos } from "@/lib/rebuild/nba/types";
-import type { CareerPlayer, GameAsk, Side, Stage, Todo } from "../../contract";
+import type { CareerPlayer, GameAsk, GameResult, Side, Stage, Todo } from "../../contract";
 import { asLeague, meId, mePlayer, overall } from "./ratings";
-import type { HoopsWorld, Log } from "./state";
+import type { Form, HoopsWorld, Log } from "./state";
 
 /** The ten practice drills. Each works one skill group; `pos` = spots it suits best. */
 export const DRILLS: { id: string; name: string; note: string; g: string; pos: NPos[] }[] = [
@@ -88,19 +88,24 @@ export const fans = (w: HoopsWorld, _log: Log, mult: number) => {
   w.fans = Math.round(w.fans * mult);
 };
 
-/** The next line on a list nobody has read lately. */
-const turn = (w: HoopsWorld, lines: string[]) => lines[(w.n + (w.seed % 7)) % lines.length]!;
+/** The next line for a choice. Every line is heard once before any comes back. */
+function turn(w: HoopsWorld, id: string, lines: string[]) {
+  const said = (w.said ??= {});
+  const n = said[id] ?? w.seed % lines.length;
+  said[id] = n + 1;
+  return lines[n % lines.length]!;
+}
 
 const CHOICES: Choice[] = [
-  { id: "class", label: "Catch up on classes", note: "Falling behind costs you games", stages: ["hs", "college"], run: (w) => ((w.col && (w.col.acad = clamp(w.col.acad + 26, 0, 100))), turn(w, ["Two papers in, one test moved. You're in good shape.", "The professor said your name right for the first time.", "You read the whole chapter on the bus. It wasn't bad.", "A tutor, a pot of coffee, a B-plus."])) },
-  { id: "film", label: "Film with the coaches", note: "They notice who shows up", stages: ["hs", "college", "pro"], run: (w, _p, log) => (trust(w, 1.8, 2.6), train(w, log, 0.18), turn(w, ["You called out two of their sets before the coach paused the tape.", "Forty clips of your own closeouts. Thirty of them late.", "You found a tell in how their guard sets his feet.", "The coach stopped the tape on a good one and let it sit there."])) },
-  { id: "lift", label: "Weight room", note: "Work toward a training point, heavier legs", stages: ["hs", "college", "pro"], run: (w, p, log) => (train(w, log, 0.45), wear(p, log, 3.5), turn(w, ["Heavy week. You'll feel it on the stairs.", "A new best on the squat rack, and a slow walk home.", "The strength coach finally ran out of things to add.", "Your jersey is a little tighter through the shoulders."])) },
-  { id: "rest", label: "Rest and treatment", note: "Fresher legs, fewer injuries", stages: ["hs", "college", "pro"], run: (w, p, log) => (wear(p, log, tired(p) ? -17 : -11), turn(w, ["Cold tub, sleep, nothing else. Your legs came back.", "Ten hours of sleep and a phone in a drawer.", "The trainer worked on your hips until you stopped complaining.", "You walked the dog. That was the workout."])) },
-  { id: "team", label: "Night out with the team", note: "They play for people they know", stages: ["college", "pro"], run: (w) => (chem(w, 5), turn(w, ["Nobody talked about basketball for three hours.", "Bowling. The big man broke a hundred and wouldn't let it go.", "Somebody's aunt cooked for all fifteen of you.", "Cards until one in the morning. You owe the equipment guy a car wash."])) },
-  { id: "extra", label: "Shots after midnight", note: "More work, less sleep", stages: ["hs", "college", "pro"], when: (_w, p) => !tired(p), run: (w, p, log) => (train(w, log, 0.4), trust(w, 0.6, 1.4), wear(p, log, 5), turn(w, ["The assistant found the gym lights on and stayed to rebound.", "Four hundred makes. The janitor counted the last fifty.", "You worked on the one shot you'd been avoiding.", "It was just you and the hum of the lights."])) },
-  { id: "media", label: "Sit down with a reporter", note: "More people learn your name", stages: ["hs", "college", "pro"], run: (w, _p, log) => (fans(w, log, 1.12), turn(w, ["The story ran with a good photo and the right spelling.", "She asked about your mother, and that became the headline.", "Twenty minutes became an hour. He put the notebook away halfway through.", "They used the quote about the bus rides."])) },
-  { id: "kids", label: "Run a clinic for kids", note: "The town and the locker room like it", stages: ["college", "pro"], run: (w, _p, log) => (chem(w, 2), fans(w, log, 1.05), turn(w, ["Forty kids. One of them beat you in a dribbling race.", "A nine-year-old asked why you go left so much.", "You signed a cast, two hats and somebody's homework.", "The line for free throws went out the door."])) },
-  { id: "shoot", label: "Sponsor shoot", note: "A bigger following, a tired day", stages: ["college", "pro"], when: (w) => w.fans >= 25_000, run: (w, p, log) => (fans(w, log, 1.16), wear(p, log, 3), trust(w, -0.7, -0.4), log.fact("sponsor", brandFor(w), `Shot an ad for ${brandFor(w)}`), `Nine hours, one usable jump shot. ${brandFor(w)} loved it.`) },
+  { id: "class", label: "Catch up on classes", note: "Falling behind costs you games", stages: ["hs", "college"], run: (w) => ((w.col && (w.col.acad = clamp(w.col.acad + 26, 0, 100))), turn(w, "class", ["Two papers in, one test moved. You're in good shape.", "The professor said your name right for the first time.", "You read the whole chapter on the bus. It wasn't bad.", "A tutor, a pot of coffee, a B-plus.", "You sat in the front row. Two people asked if you were lost.", "The group project got done. You did your part and somebody else's.", "Your professor doesn't follow basketball. It was a nice hour.", "Statistics, for once, about something other than you."])) },
+  { id: "film", label: "Film with the coaches", note: "They notice who shows up", stages: ["hs", "college", "pro"], run: (w, _p, log) => (trust(w, 1.8, 2.6), train(w, log, 0.18), turn(w, "film", ["You called out two of their sets before the coach paused the tape.", "Forty clips of your own closeouts. Thirty of them late.", "You found a tell in how their guard sets his feet.", "The coach stopped the tape on a good one and let it sit there.", "You watched your own turnovers twice, without the sound.", "He asked what you saw. You'd seen it. He wrote that down.", "Two hours on one team's baseline plays. You know their hand signals now.", "You fell asleep for a minute. He let you, then rewound it."])) },
+  { id: "lift", label: "Weight room", note: "Work toward a training point, heavier legs", stages: ["hs", "college", "pro"], run: (w, p, log) => (train(w, log, 0.45), wear(p, log, 3.5), turn(w, "lift", ["Heavy week. You'll feel it on the stairs.", "A new best on the squat rack, and a slow walk home.", "The strength coach finally ran out of things to add.", "Your jersey is a little tighter through the shoulders.", "New calluses. The old ones had just healed.", "You and the strength coach didn't say ten words. Good session.", "Your legs shook on the way to the car.", "He added five pounds and didn't tell you until after."])) },
+  { id: "rest", label: "Rest and treatment", note: "Fresher legs, fewer injuries", stages: ["hs", "college", "pro"], run: (w, p, log) => (wear(p, log, tired(p) ? -17 : -11), turn(w, "rest", ["Cold tub, sleep, nothing else. Your legs came back.", "Ten hours of sleep and a phone in a drawer.", "The trainer worked on your hips until you stopped complaining.", "You walked the dog. That was the workout.", "Two naps and a sandwich.", "You turned down three invitations and slept through a fourth.", "The trainer found the knot. You both heard it.", "Stretching, a hot shower, bed by nine."])) },
+  { id: "team", label: "Night out with the team", note: "They play for people they know", stages: ["college", "pro"], run: (w) => (chem(w, 5), turn(w, "team", ["Nobody talked about basketball for three hours.", "Bowling. The big man broke a hundred and wouldn't let it go.", "Somebody's aunt cooked for all fifteen of you.", "Cards until one in the morning. You owe the equipment guy a car wash.", "Mini golf. There's a scorecard, and it's being disputed.", "Somebody brought a guitar. Somebody else hid it.", "You learned the center is afraid of birds.", "Dinner took four hours, and most of it was one story."])) },
+  { id: "extra", label: "Shots after midnight", note: "More work, less sleep", stages: ["hs", "college", "pro"], when: (_w, p) => !tired(p), run: (w, p, log) => (train(w, log, 0.4), trust(w, 0.6, 1.4), wear(p, log, 5), turn(w, "extra", ["The assistant found the gym lights on and stayed to rebound.", "Four hundred makes. The janitor counted the last fifty.", "You worked on the one shot you'd been avoiding.", "It was just you and the hum of the lights.", "The last one had to be a swish. That took twenty-six minutes.", "You left when the ball started to look like two balls.", "A security guard rebounded for a while. Good hands.", "Same spot, same shot, until your shirt was heavy."])) },
+  { id: "media", label: "Sit down with a reporter", note: "More people learn your name", stages: ["hs", "college", "pro"], run: (w, _p, log) => (fans(w, log, 1.12), turn(w, "media", ["The story ran with a good photo and the right spelling.", "She asked about your mother, and that became the headline.", "Twenty minutes became an hour. He put the notebook away halfway through.", "They used the quote about the bus rides.", "He asked what you're afraid of. You said geese. He printed it.", "The photo is good. You're looking at something off to the left. It was a dog.", "It ran on page four, next to the weather.", "You answered the question she asked and the one she didn't."])) },
+  { id: "kids", label: "Run a clinic for kids", note: "The town and the locker room like it", stages: ["college", "pro"], run: (w, _p, log) => (chem(w, 2), fans(w, log, 1.05), turn(w, "kids", ["Forty kids. One of them beat you in a dribbling race.", "A nine-year-old asked why you go left so much.", "You signed a cast, two hats and somebody's homework.", "The line for free throws went out the door.", "You taught twenty kids a jab step. Nineteen of them traveled.", "A dad asked for a photo of just your shoes.", "A girl in goggles made nine in a row and then asked what your problem was.", "You were it for forty minutes. Nobody told you the rules."])) },
+  { id: "shoot", label: "Sponsor shoot", note: "A bigger following, a tired day", stages: ["college", "pro"], when: (w) => w.fans >= 25_000, run: (w, p, log) => (fans(w, log, 1.16), wear(p, log, 3), trust(w, -0.7, -0.4), log.fact("sponsor", brandFor(w), `Shot an ad for ${brandFor(w)}`), turn(w, "shoot", [`Nine hours, one usable jump shot. ${brandFor(w)} loved it.`, "They sprayed water on you so you'd look like you'd been working. You had been.", `You said the name of the company forty-one times. It's ${brandFor(w)}. You'll never forget it.`, "The basket was eight feet high. Nobody's supposed to know that.", "Your line was one word. They needed it eleven different ways.", "There was a man whose whole job was your shoelaces."])) },
 ];
 /** Made-up brands. He keeps the one he first signed with. */
 const BRANDS = ["Kettle & Rye", "Northpaw", "Halfcourt Coffee", "Brisk Athletics", "Tidewater Hydration", "Oddsock", "Marrow Shoes", "Longway Phones"];
@@ -123,7 +128,10 @@ export const choiceTodo = (w: HoopsWorld, p: CareerPlayer, wk: number): Todo => 
 });
 export function doChoice(w: HoopsWorld, p: CareerPlayer, id: string | undefined, log: Log) {
   const c = CHOICES.find((x) => x.id === id && x.stages.includes(w.stage));
-  if (c) log.note(c.run(w, p, log));
+  if (!c) return;
+  log.note(c.run(w, p, log));
+  // What he does with a free day is something people around him can bring up.
+  log.fact("dayoff", c.id);
 }
 
 // ---------------------------------------------------------------- who plays
@@ -161,17 +169,68 @@ export function side(name: string, ab: string, c: string, c2: string, roster: PP
   return { name, ab, c, c2, ovr: Math.round(top.reduce((s, x) => s + x.ovr, 0) / Math.max(1, top.length)), roster: [...roster].sort((a, b) => order.get(a.id)! - order.get(b.id)!) };
 }
 
-/** Targets the coach sets for a game, at his level: one he'd usually reach, one that asks for more. */
+/**
+ * Targets the coach sets for a game, at his level: one he'd usually reach, one that asks for more. They come from what
+ * he's good at, so a shooter hears about threes and a big man about the glass.
+ */
 export function goalsFor(p: CareerPlayer, share: number, mins: number, seed: number): NonNullable<GameAsk["goals"]> {
   const m = share * mins;
   if (m < 8) return [];
   const rng = makeRng(mixSeed(seed, "goal"));
   const o = overall(p);
-  const big = p.pos === "C" || p.pos === "PF";
-  const pts = Math.max(4, Math.round((m / 32) * (9 + (o - 60) * 0.55)));
-  const pool: [string, number, string][] = [
-    ["pts", pts + 2, `Score ${pts + 2}`],
-    big ? ["reb", Math.max(3, Math.round((m / 32) * 8)), `Grab ${Math.max(3, Math.round((m / 32) * 8))} rebounds`] : ["ast", Math.max(2, Math.round((m / 32) * 5)), `Hand out ${Math.max(2, Math.round((m / 32) * 5))} assists`],
+  const at = (k: string) => (p.now[k] ?? 50) - o;
+  const per = m / 32;
+  const n = (v: number, min: number) => Math.max(min, Math.round(v * per));
+  const boards = { PG: 3.6, SG: 4, SF: 5.4, PF: 7.6, C: 8.8 }[p.pos as NPos] ?? 5;
+  const dimes = { PG: 6, SG: 3.4, SF: 2.8, PF: 2.2, C: 1.8 }[p.pos as NPos] ?? 3;
+  const pts = Math.max(4, Math.round(per * (9 + (o - 60) * 0.55))) + 2;
+  const reb = n(boards, 2);
+  const ast = n(dimes, 2);
+  const tpm = n(2.2 + at("tp") * 0.07, 1);
+  const pool: { k: string; v: number; t: string; w: number }[] = [
+    { k: "pts", v: pts, t: `Score ${pts}`, w: 3 },
+    { k: "reb", v: reb, t: `Grab ${reb} rebounds`, w: p.pos === "C" || p.pos === "PF" ? 3 : 1 },
+    { k: "ast", v: ast, t: `Hand out ${ast} assists`, w: p.pos === "PG" ? 3 : at("vsn") > 0 ? 2 : 1 },
+    { k: "tpm", v: tpm, t: tpm === 1 ? "Hit a three" : `Hit ${tpm} threes`, w: at("tp") > 0 ? 2.5 : at("tp") > -8 ? 1 : 0 },
+    { k: "stl", v: m >= 24 ? 2 : 1, t: m >= 24 ? "Get 2 steals" : "Get a steal", w: at("stl") > -4 ? 1.2 : 0.3 },
+    { k: "blk", v: m >= 24 && p.pos === "C" ? 2 : 1, t: m >= 24 && p.pos === "C" ? "Block 2 shots" : "Block a shot", w: p.pos === "C" ? 1.6 : p.pos === "PF" ? 1 : 0 },
   ];
-  return rng.shuffle(pool).slice(0, 1 + rng.int(2)).map(([k, v, t]) => ({ k, v, t }));
+  const out: { k: string; v: number; t: string }[] = [];
+  for (let i = 1 + rng.int(2); i > 0; i--) {
+    let r = rng.next() * pool.reduce((a, x) => a + x.w, 0);
+    const j = Math.max(0, pool.findIndex((x) => (r -= x.w) < 0));
+    const [{ k, v, t }] = pool.splice(j, 1) as [(typeof pool)[number]];
+    out.push({ k, v, t });
+  }
+  return out;
+}
+
+/**
+ * Keeps the run of form and says so when it turns into something: a streak of 5, 8 or 12 either way, a long stay at the
+ * end of the bench, and every `every` games whether he's been hot, cold or steady.
+ */
+export function form(log: Log, f: Form | undefined, r: GameResult, o: { every: number; bench: number; mins: number }): Form {
+  const x: Form = f ?? { run: 0, sat: 0, g: [] };
+  x.run = r.won ? Math.max(1, x.run + 1) : Math.min(-1, x.run - 1);
+  const n = Math.abs(x.run);
+  if (n === 5 || n === 8 || n === 12) log.fact("streak", x.run, `${r.won ? "Won" : "Lost"} ${n} in a row`);
+  x.sat = (r.stats["min"] ?? 0) < o.mins ? x.sat + 1 : 0;
+  if (x.sat && x.sat % o.bench === 0) log.fact("bench.long", x.sat, `${x.sat} straight nights at the end of the bench`);
+  if ((r.stats["min"] ?? 0) >= o.mins) x.g.push(r.grade);
+  if (x.g.length >= o.every) {
+    const avg = x.g.reduce((a, b) => a + b, 0) / x.g.length;
+    log.fact("form", avg >= 68 ? "hot" : avg <= 54 ? "cold" : "steady");
+    x.g = [];
+  }
+  return x;
+}
+
+/** One line for a stretch he skipped: how the team did, and what he put up. */
+export function recap(log: Log) {
+  const rs = log.results;
+  if (rs.length < 2) return;
+  const wins = rs.filter((r) => r.won).length;
+  const sum = (k: string) => rs.reduce((a, r) => a + (r.stats[k] ?? 0), 0);
+  const avg = (k: string) => (sum(k) / rs.length).toFixed(1);
+  log.notes.unshift(`The team went ${wins}-${rs.length - wins}. You gave them ${avg("pts")} points, ${avg("reb")} rebounds and ${avg("ast")} assists a night in ${Math.round(sum("min") / rs.length)} minutes.`);
 }

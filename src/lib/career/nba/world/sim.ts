@@ -154,7 +154,7 @@ export function momentsOf(s: Line, won: boolean, score: [number, number], ot = 0
   if (s.stl >= 5) say(5, "steals", `${s.stl} steals`);
   if (s.fga >= 12 && s.fgm / s.fga <= 0.2) out.push({ k: "dud", text: `${s.fgm} of ${s.fga} shooting`, w: 3 });
   const by = Math.abs(score[0] - score[1]);
-  if (ot) out.push({ k: "ot", text: `${ot > 1 ? `${ot} overtimes` : "overtime"}, ${score[0]}-${score[1]}`, w: 4 });
+  if (ot) out.push({ k: "ot", text: `${won ? "won" : "lost"} in ${ot > 1 ? `${ot} OTs` : "OT"}`, w: 4 });
   else if (by <= 3) out.push({ k: "close", text: `${won ? "won" : "lost"} by ${by}`, w: 2.5 });
   return out.sort((a, b) => b.w - a.w).map(({ k, text }) => ({ k, text }));
 }

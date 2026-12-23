@@ -29,13 +29,22 @@ export interface HsState {
   trust: number;
   /** Scouting score 0…100 behind the star rating, and the most stars he has had. */
   rs: number;
-  step: "games" | "visits" | "top3" | "sign" | "done";
+  step: "games" | "visits" | "top3" | "sign" | "signed" | "done";
+  /** The school he signed with. */
+  going?: number;
   offers: Offer[];
   top3: number[];
   visits: number;
   weekDone: { drill?: 1; choice?: 1 };
   gp?: number;
   stats?: Record<string, number>;
+}
+
+/** The last few weeks at a glance: his team's run (wins up, losses down), nights in a row at the end of the bench, recent grades. */
+export interface Form {
+  run: number;
+  sat: number;
+  g: number[];
 }
 
 export interface CGame {
@@ -95,6 +104,7 @@ export interface CollegeState {
   lastRole: "starter" | "bench" | null;
   bench: number;
   portal?: Offer[];
+  form?: Form;
   /** Coach gone this spring: where he went. */
   left?: { n: string; to?: number; fired?: 1 };
 }
@@ -106,6 +116,8 @@ export interface PreState {
   ev: Record<string, number>;
   meas?: { ht: number; arm: number; wt: number; reach: number };
   asked: number[];
+  /** Teams that have had him in. */
+  met?: number[];
   says: number;
   work: number[];
   worked: number;
@@ -141,6 +153,7 @@ export interface ProState {
   waits: number;
   retireAsk?: 1;
   captain?: 1;
+  form?: Form;
   cs: Record<string, number>;
   /** His club and its coach at the last step, to notice a firing. */
   cn?: [number, string];
@@ -170,6 +183,10 @@ export interface HoopsWorld {
   tp: number;
   /** Career bests in one game. */
   best: Record<string, number>;
+  /** Which line each day-off choice gave last, so none comes around early. */
+  said?: Record<string, number>;
+  /** Interview questions he has already been asked. */
+  heard?: number[];
   /** Weeks missed to injuries over the career, for the health read. */
   missed: number;
   fans: number;

@@ -13,7 +13,7 @@ import type { CareerPlayer, GameAsk, GameResult, Now, Person, SeasonView, WorldK
 import { ballot, collegeAct, collegeAsk, collegePlayed, collegeRole, collegeTodos, confStandings, NON_WEEKS, NT_ROUND, posCoachWord, roundName, startCollege, WEEKS } from "./college";
 import { AGENTS, draftView, logMock, preAct, preTodos, showAsk, showPlayed, startPre } from "./draft";
 import { GEAR } from "./gear";
-import { hsAct, hsAsk, hsPlayed, hsTodos, ORIGINS, rankOf, startHs, starsOf } from "./hs";
+import { goingTo, hsAct, hsAsk, hsPlayed, hsTodos, ORIGINS, rankOf, startHs, starsOf } from "./hs";
 import { isStar, runLeague, startLeague, syncMe, teamView } from "./league";
 import { madeName, YEAR } from "./people";
 import { proAct, proAsk, proPlayed, proRole, proTodos, startPro } from "./pro";
@@ -76,7 +76,7 @@ export const kit: WorldKit<HoopsWorld> = {
     if (w.stage === "hs") {
       const hs = w.hs!;
       const k = hs.games.filter((g) => g.res).length;
-      const when = hs.step === "games" ? `Game ${k + 1} of 5` : hs.step === "visits" ? "Visits" : hs.step === "top3" ? "Top three" : "Signing day";
+      const when = hs.step === "games" ? `Game ${k + 1} of 5` : hs.step === "visits" ? "Visits" : hs.step === "top3" ? "Top three" : hs.step === "signed" ? "Summer" : "Signing day";
       return { ...base, when, team: { name: hs.school, ab: hs.school.slice(0, 4).toUpperCase(), c: hs.c, c2: hs.c2 }, todos: hsTodos(w, p) };
     }
     if (w.stage === "college") {
@@ -108,8 +108,8 @@ export const kit: WorldKit<HoopsWorld> = {
     if (w.stage === "hs") {
       ok = hsAct(w, p, todo, inp, log);
       if (ok && w.hs!.step === "done") {
-        const s = Number(inp.option);
-        const o = w.hs!.offers.find((x) => x.s === s)!;
+        const o = goingTo(w.hs!);
+        const s = o.s;
         w.hist.push({ season: w.season, stage: "hs", team: w.hs!.school, ab: w.hs!.school.slice(0, 4).toUpperCase(), gp: w.hs!.gp ?? 0, gs: w.hs!.gp ?? 0, stats: { ...(w.hs!.stats ?? {}) }, record: `${w.hs!.games.filter((g) => g.res![0] > g.res![1]).length}-${w.hs!.games.filter((g) => g.res![0] < g.res![1]).length}`, finish: w.hs!.games[4]!.res![0] > w.hs!.games[4]!.res![1] ? "Regional champions" : "Lost the regional final", awards: [], ovr: Math.round(overall(p)) });
         nextYear(w, p, s, 1, log, o.say ? { promise: o.say } : {});
         log.fact("stage", "college", `First day at ${SCHOOLS[s]!.name}`);

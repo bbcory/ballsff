@@ -12,10 +12,10 @@ import { addLine, boxOf, quickGame, simGame, zeroLine } from "./sim";
 import { bestAt, fullMate, madeName, makeCoach, makeMate, needAt, schoolRoster, YEAR, type Mate } from "./people";
 import { mePlayer, overall } from "./ratings";
 import { CONFS, inConf, near, schoolAb, SCHOOLS } from "./schools";
-import { coachAt } from "./hs";
+import { coachAt, roleAt } from "./hs";
 import { isStar, runToSummer, stars, starsAt, type Star } from "./league";
 import type { Bracket, CGame, CollegeState, HoopsWorld, Log, Offer } from "./state";
-import { choiceTodo, doChoice, drillDone, drillTodo, fans, goalsFor, roleOn, side, train, trust, type Role } from "./week";
+import { choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, roleOn, side, train, trust, type Role } from "./week";
 
 export const NON_WEEKS = 6;
 export const WEEKS = 15;
@@ -40,7 +40,8 @@ function confRound(w: HoopsWorld, conf: number, r: number): [number, number][] {
   for (let i = 0; i < n / 2; i++) {
     const [a, b] = [row[i]!, row[n - 1 - i]!];
     if (a < 0 || b < 0) continue;
-    out.push(((i + turn + flip) % 2 ? [a, b] : [b, a]) as [number, number]);
+    // The first seat trades home and away every round; the rest trade by where they sit, which moves by one each round.
+    out.push((((i ? i : turn) + flip) % 2 ? [a, b] : [b, a]) as [number, number]);
   }
   return out;
 }
@@ -214,11 +215,13 @@ function gameNote(w: HoopsWorld, g: CGame): string {
   const c = w.col!;
   const bits: string[] = [];
   const rn = roundName(c, g);
-  if (rn) bits.push(g.k === "nt" && c.br?.seed ? `${rn}. A ${c.br.seed[c.s]} seed against a ${c.br.seed[g.opp]} seed.` : rn);
+  if (rn) bits.push(g.k === "nt" && c.br?.seed ? `${rn}. A ${c.br.seed[c.s]} seed against a ${c.br.seed[g.opp]} seed.` : `${rn}.`);
   if (g.rival) bits.push("Rivalry game.");
   const at = c.wk > 2 ? poll(w).indexOf(g.opp) + 1 : 0;
-  if (at && at <= 25) bits.push(`They're ranked No. ${at}.`);
-  bits.push(`${SCHOOLS[g.opp]!.name} ${c.w[g.opp]! + c.l[g.opp]! ? `(${recText(c, g.opp)})` : ""}`.trim());
+  if (at && at <= 25) bits.push(`Ranked No. ${at}.`);
+  if (c.w[g.opp]! + c.l[g.opp]!) bits.push(`They're ${recText(c, g.opp)}.`);
+  else if (!c.gp && !c.games.some((x) => x.res)) bits.push("Opening night.");
+  else bits.push(`Their first game of the season.`);
   return bits.join(" ");
 }
 
@@ -351,6 +354,7 @@ export function collegePlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: Game
     }
     if (g.rival) log.fact("game.rival", r.won ? "win" : "loss", `${r.won ? "Beat" : "Lost to"} ${SCHOOLS[g.opp]!.name}, ${us}-${them}`);
     log.game(r, SCHOOLS[g.opp]!);
+    c.form = form(log, c.form, r, { every: 11, bench: 7, mins: 11 });
     if (r.injury && !c.hurt) {
       c.hurt = r.injury.weeks;
       c.hurtWhat = r.injury.what;
@@ -641,7 +645,7 @@ function portalOffers(w: HoopsWorld, p: CareerPlayer) {
     .slice(0, 5);
   const offer = (s: number, need: number): Offer => {
     const gap = o - bestAt(SCHOOLS[s]!.pr);
-    const role = gap > -4.5 || (gap > -7 && need > 0.6) ? "start" : gap > -10 ? "rotation" : "earn";
+    const role = gap > -14 ? roleAt(w, p, s) : "earn";
     const r = rng.next();
     return { s, hot: 0.6, need, role, say: role === "start" ? "start" : r < 0.6 ? "minutes" : "develop" };
   };
@@ -692,6 +696,8 @@ export function collegeAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: 
       collegePlayed(w, man, next.i, r, log);
       man = { ...man, wear: log.wear ?? man.wear };
     }
+    log.notes = log.notes.filter((n) => !/ tonight\.$/.test(n));
+    recap(log);
     return "ok";
   }
   if (todo === "review") {
