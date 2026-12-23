@@ -1,0 +1,181 @@
+/**
+ * Career mode — the one place a career moves forward. The screens call these; each takes a save and gives back a new
+ * one plus what to show. The sport's world decides what happens around him, its engine says what growth and badges are
+ * worth, and the story reacts. Pure: saving is store.ts.
+ */
+import { makeRng, mixSeed } from "@/lib/games/rng";
+import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, GameAsk, GameMode, GameResult, Step, WorldKit } from "./contract";
+import { badgesAfter, birthday, blankBuild, budget, clamp, growFrom, labelsOf, loadCost, type BadgeUp, type Gain } from "./math";
+import { advance, answer, newStory, relOf } from "./story/engine";
+import type { Effect, Scene, StoryNow } from "./story/types";
+
+/** Everything loaded for one sport. */
+export interface Kit {
+  engine: EngineKit;
+  world: WorldKit;
+  scenes: Scene[];
+}
+/** What a move gives the screen to show. */
+export interface Out {
+  save: CareerSave;
+  gains?: Gain[];
+  badges?: BadgeUp[];
+  notes: string[];
+  facts: Fact[];
+}
+
+export const SLOTS = 3;
+export const tableOf = (k: Kit, p: Pick<CareerPlayer, "pos">) => k.engine.tables[p.pos];
+export const ovrOf = (k: Kit, p: CareerPlayer) => Math.round(tableOf(k, p)?.overall(p.now) ?? 0);
+
+export interface NewPlayer {
+  first: string;
+  last: string;
+  nick?: string;
+  num: string;
+  town: string;
+  origin: string;
+  build: Build;
+  look: CareerPlayer["look"];
+  gear: CareerPlayer["gear"];
+}
+/** `year`: startYear(sport, nextDraft(sport, today)). */
+export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer, year: number, seed: number, when: number): CareerSave {
+  const t = k.engine.tables[n.build.pos];
+  if (!t) throw new Error("That position isn't ready yet.");
+  const age = 17;
+  const player: CareerPlayer = {
+    id: `me-${seed.toString(36)}`,
+    first: n.first,
+    last: n.last,
+    ...(n.nick ? { nick: n.nick } : {}),
+    num: n.num,
+    town: n.town,
+    origin: n.origin,
+    sport,
+    pos: n.build.pos,
+    age,
+    body: n.build.body,
+    ceil: { ...blankBuild(t, n.build.body).ceil, ...n.build.ceil },
+    now: t.start(n.build, age),
+    part: {},
+    points: 0,
+    breaks: 0,
+    look: n.look,
+    gear: n.gear,
+    badges: {},
+    loadouts: [[], []],
+    loadout: 0,
+    anims: {},
+    persona: { me: 0, loud: 0, brand: 0 },
+    wear: 0,
+  };
+  for (const a of Object.keys(player.now)) player.now[a] = Math.min(player.now[a]!, player.ceil[a] ?? 99);
+  const save: CareerSave = { v: 1, sport, slot, seed, created: when, updated: when, player, world: k.world.create({ player, seed, year }), facts: [], story: newStory(seed, n.last), storyMode: "full" };
+  return tell(k, save);
+}
+
+export function storyNow(k: Kit, s: CareerSave, last?: StoryNow["last"]): StoryNow {
+  const now = k.world.now(s.world, s.player);
+  const ovr = ovrOf(k, s.player);
+  return { stage: now.stage, when: now.when, season: now.season, team: now.team, people: k.world.people(s.world), ovr, labels: labelsOf(s.facts, { stage: now.stage, season: now.season, ovr }), last };
+}
+/** Lets the story react to where things stand. */
+function tell(k: Kit, s: CareerSave, last?: StoryNow["last"]): CareerSave {
+  return { ...s, story: advance(k.scenes, s, storyNow(k, s, last)) };
+}
+
+function file(s: CareerSave, facts: Fact[], season: number): CareerSave {
+  return facts.length ? { ...s, facts: [...s.facts, ...facts.map((f) => ({ ...f, s: season, at: s.story.step + 1 }))] } : s;
+}
+/** Takes what the world gave back into the save. */
+function take(k: Kit, s: CareerSave, step: Step<unknown>, extra: Fact[] = []): CareerSave {
+  const c = step.player ?? {};
+  let p = s.player;
+  // Birthdays go one at a time, so a skipped year still fades the body.
+  if (c.age !== undefined) while (p.age < c.age) p = birthday(p, k.engine);
+  p = { ...p, wear: clamp(c.wear ?? p.wear, 0, 100), points: p.points + (c.points ?? 0), breaks: p.breaks + (c.breaks ?? 0), num: c.num ?? p.num };
+  const next: CareerSave = { ...s, player: p, world: step.world };
+  return file(next, [...extra, ...step.facts], k.world.now(step.world, p).season);
+}
+/** Badges have to keep fitting: a new season's budget, a badge that slipped. */
+export function badgeBudget(k: Kit, s: CareerSave): number {
+  const now = k.world.now(s.world, s.player);
+  return budget(now.stage, k.world.history(s.world).filter((l) => l.stage === "pro").length, ovrOf(k, s.player));
+}
+function fitLoadouts(k: Kit, s: CareerSave): CareerSave {
+  const max = badgeBudget(k, s);
+  const loadouts = s.player.loadouts.map((l) => {
+    let x = l.filter((id) => s.player.badges[id]?.tier);
+    while (loadCost(x, s.player, k.engine.badges) > max) x = x.slice(0, -1);
+    return x;
+  });
+  return { ...s, player: { ...s.player, loadouts } };
+}
+
+/** Badge ids he has done something special with: what Legend asks for. */
+export const featsOf = (s: CareerSave) => new Set(s.facts.filter((f) => f.k === "feat").map((f) => String(f.v)));
+
+/** A choice, a drill, or moving the calendar on. */
+export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: string; score?: number }): Out {
+  const step = k.world.act(s.world, s.player, todo, input);
+  const save = fitLoadouts(k, tell(k, take(k, s, step)));
+  return { save, notes: step.notes ?? [], facts: step.facts };
+}
+
+/** The game behind a todo, with how people feel about him worked in. */
+export function askFor(k: Kit, s: CareerSave, todo: string, mode: GameMode): GameAsk {
+  const a = k.world.ask(s.world, s.player, todo, mode);
+  const room = (relOf(s.story, "friend") + relOf(s.story, "teammate")) / 2;
+  const tier = (id: string) => s.player.badges[id]?.tier ?? 0;
+  return { ...a, trust: clamp(a.trust + relOf(s.story, "coach") * 0.08 + tier("ice") * 1.5, 0, 100), chem: clamp(a.chem + room * 0.12 + tier("leader") * 2 + tier("mentor"), 0, 100) };
+}
+
+export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r: GameResult): Out {
+  const now = k.world.now(s.world, s.player);
+  const iron = s.player.badges["iron"]?.tier ?? 0;
+  const film = s.player.badges["film"]?.tier ?? 0;
+  const coaching = Object.fromEntries(Object.keys(k.engine.growth.groups).map((g) => [g, (k.world.coaching?.(s.world)[g] ?? 1) * (1 + film * 0.02)]));
+  const grown = growFrom(s.player, { ...r, wear: r.wear * (1 - iron * 0.07) }, k.engine, coaching);
+  const b = badgesAfter(grown.player, r.badgeXp, k.engine, now.stage, featsOf(s));
+  const mid: CareerSave = { ...s, player: b.player };
+  const step = k.world.played(s.world, b.player, todo, r);
+  const has = new Set(step.facts.map((f) => f.k));
+  // The world files wins, losses and big moments; anything it left out is filed here so the story always has them.
+  const extra: Fact[] = [];
+  if (!has.has("game.win") && !has.has("game.loss")) extra.push({ k: r.won ? "game.win" : "game.loss", v: ask.them.ab });
+  if (!has.has("game.big")) for (const m of r.moments.slice(0, 2)) extra.push({ k: "game.big", v: m.k, t: m.text });
+  // People follow what he does. A bigger stage counts for more, and a showman gets more out of a good night.
+  const stage = { hs: 0.5, college: 0.8, predraft: 0.8, pro: 1, retired: 0 }[now.stage];
+  const show = 1 + (s.player.badges["showman"]?.tier ?? 0) * 0.15 + Math.max(0, s.player.persona.brand) / 200;
+  const followers = Math.round(s.story.followers * (1 + clamp((r.grade - 58) / 100, -0.02, 0.4) * stage * show * 0.5));
+  const mid2: CareerSave = { ...take(k, mid, step, extra), story: { ...s.story, followers } };
+  const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }));
+  return { save, gains: grown.gains, badges: b.ups, notes: step.notes ?? [], facts: [...extra, ...step.facts] };
+}
+export function simGame(k: Kit, s: CareerSave, todo: string): Out & { result: GameResult; ask: GameAsk } {
+  const ask = askFor(k, s, todo, "sim");
+  const result = k.world.sim(ask);
+  return { ...finishGame(k, s, todo, ask, result), result, ask };
+}
+
+/** He read a scene, and answered it if it asked something. */
+export function reply(k: Kit, s: CareerSave, id: string, pick?: string): CareerSave {
+  const a = answer(k.scenes, s.story, id, pick);
+  let p = s.player;
+  let world = s.world;
+  const badgeXp: Record<string, number> = {};
+  for (const e of a.effects as Effect[]) {
+    if ("persona" in e) p = { ...p, persona: { ...p.persona, [e.persona]: clamp(p.persona[e.persona] + e.by, -100, 100) } };
+    else if ("points" in e) p = { ...p, points: p.points + e.points };
+    else if ("wear" in e) p = { ...p, wear: clamp(p.wear + e.wear, 0, 100) };
+    else if ("badge" in e) badgeXp[e.badge] = (badgeXp[e.badge] ?? 0) + e.xp;
+    else if ("rel" in e && (e.rel === "coach" || e.rel === "posCoach")) world = k.world.nudge?.(world, e.rel, e.by) ?? world;
+  }
+  const now = k.world.now(world, p);
+  if (Object.keys(badgeXp).length) p = badgesAfter(p, badgeXp, k.engine, now.stage, featsOf(s)).player;
+  return file({ ...s, player: p, world, story: a.story }, a.facts, now.season);
+}
+
+export const newSeed = (r: number) => mixSeed(Math.floor(r * 2 ** 31), "career");
+export const rngFor = (s: CareerSave, k: string) => makeRng(mixSeed(s.seed, k));

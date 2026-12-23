@@ -1,0 +1,79 @@
+/** Career mode — saves on the phone (their own device store, "bb-career"), three spots a sport. Browser only. */
+import type { CareerSave, CareerSport } from "./contract";
+import { SLOTS, type Kit } from "./core";
+
+export interface CareerCard {
+  sport: CareerSport;
+  slot: number;
+  name: string;
+  num: string;
+  pos: string;
+  ovr: number;
+  team: string;
+  ab: string;
+  c: string;
+  c2: string;
+  when: string;
+  line: string;
+  /** Unread scenes waiting. */
+  waiting: number;
+  updated: number;
+}
+const DB = "bb-career";
+
+function open(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const q = indexedDB.open(DB, 1);
+    q.onupgradeneeded = () => {
+      for (const n of ["saves", "cards"]) if (!q.result.objectStoreNames.contains(n)) q.result.createObjectStore(n);
+    };
+    q.onsuccess = () => resolve(q.result);
+    q.onerror = () => resolve(null);
+  });
+}
+async function run<T>(mode: IDBTransactionMode, fn: (saves: IDBObjectStore, cards: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+  const db = await open();
+  if (!db) return undefined;
+  try {
+    return await new Promise<T | undefined>((resolve, reject) => {
+      const tx = db.transaction(["saves", "cards"], mode);
+      const q = fn(tx.objectStore("saves"), tx.objectStore("cards"));
+      const bad = () => reject(tx.error ?? new Error("Couldn't save on this phone. It may be out of space."));
+      tx.oncomplete = () => resolve(q ? q.result : undefined);
+      tx.onerror = bad;
+      tx.onabort = bad;
+    });
+  } finally {
+    db.close();
+  }
+}
+const key = (sport: CareerSport, slot: number) => `${sport}:${slot}`;
+
+export async function listCareers(sport: CareerSport): Promise<(CareerCard | null)[]> {
+  const out: (CareerCard | null)[] = [];
+  for (let i = 0; i < SLOTS; i++) out.push(((await run("readonly", (_, c) => c.get(key(sport, i) ) as IDBRequest<CareerCard | undefined>)) ?? null));
+  return out;
+}
+export async function loadCareer(sport: CareerSport, slot: number): Promise<CareerSave | null> {
+  const s = await run("readonly", (x) => x.get(key(sport, slot)) as IDBRequest<CareerSave | undefined>);
+  return s && s.v === 1 && s.sport === sport ? s : null;
+}
+export function cardOf(k: Kit, s: CareerSave, ovr: number): CareerCard {
+  const p = s.player;
+  const c = k.world.card(s.world, p);
+  return { sport: s.sport, slot: s.slot, name: `${p.first} ${p.last}`, num: p.num, pos: p.pos, ovr, ...c, waiting: s.story.queue.length, updated: s.updated };
+}
+/** The save and its card go in together or not at all. */
+export async function writeCareer(s: CareerSave, card: CareerCard): Promise<void> {
+  await run("readwrite", (saves, cards) => {
+    saves.put(s, key(s.sport, s.slot));
+    cards.put(card, key(s.sport, s.slot));
+  });
+}
+export async function deleteCareer(sport: CareerSport, slot: number): Promise<void> {
+  await run("readwrite", (saves, cards) => {
+    saves.delete(key(sport, slot));
+    cards.delete(key(sport, slot));
+  });
+}

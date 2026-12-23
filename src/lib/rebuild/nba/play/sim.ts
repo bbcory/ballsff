@@ -10,6 +10,7 @@
  * decides inside them. Tuning numbers that touch make chances live in shot.ts next to the engine's own.
  */
 import type { LookPatch } from "./appearance";
+import { fineOf, type CareerExt } from "./career";
 import { makeRng, type Rng } from "@/lib/games/rng";
 import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
@@ -35,8 +36,10 @@ export interface PPlayer {
   look?: LookPatch;
   a: NAttrs;
   td: NTend;
+  /** A Career player's finer ratings, badges and chosen moves (career.ts). Nobody else has this. */
+  cx?: CareerExt;
 }
-export const toPlayer = (p: { id: string; n: string; j: string; p: NPos; ht: number; wt?: number; look?: LookPatch; a: NAttrs; td: NTend }): PPlayer => ({ id: p.id, n: p.n, j: p.j, p: p.p, ht: p.ht, ...(p.wt ? { wt: p.wt } : {}), ...(p.look ? { look: p.look } : {}), a: p.a, td: p.td });
+export const toPlayer = (p: { id: string; n: string; j: string; p: NPos; ht: number; wt?: number; look?: LookPatch; a: NAttrs; td: NTend; cx?: CareerExt }): PPlayer => ({ id: p.id, n: p.n, j: p.j, p: p.p, ht: p.ht, ...(p.wt ? { wt: p.wt } : {}), ...(p.look ? { look: p.look } : {}), a: p.a, td: p.td, ...(p.cx ? { cx: p.cx } : {}) });
 
 export interface ShotState {
   kind: ShotKind;
@@ -299,6 +302,11 @@ export interface SimOptions {
  * with a 92 handle gives up almost nothing, a center with a 50 runs like he is carrying a tray).
  */
 export const topSpeed = (a: NAttrs, ball: boolean) => (14.3 + (a.ath - 70) * 0.12) * (ball ? clamp(0.85 + (a.hnd - 70) * 0.0045, 0.72, 0.96) : 1);
+/** The same for a player: a Career player's own speed and speed with the ball; for anyone else exactly `topSpeed`. */
+export const topOf = (pl: PPlayer, ball: boolean) => {
+  const f = fineOf(pl);
+  return (14.3 + (f.spd - 70) * 0.12) * (ball ? clamp(0.85 + (f.swb - 70) * 0.0045, 0.72, 0.96) : 1);
+};
 /** How much a rating above or below 70 is worth as a multiplier: `per` a point, kept between lo and hi. */
 const scale = (rating: number, per: number, lo: number, hi: number) => clamp(1 + (rating - 70) * per, lo, hi);
 const ACCEL = 60;
@@ -744,7 +752,7 @@ export class HoopSim {
 
   /** What a shot by this player would be worth, given how open he is and how fast he is moving. */
   readAt(e: Ent, open: number, speed: number, toward: number, lob = false): ShotRead {
-    const r = readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward, lob);
+    const r = readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward, lob, e.pl.cx?.f);
     // Going up over a real shot blocker is the hardest dunk there is; with nobody home it is the easiest.
     const dt = this.defTerm(e, r.spot);
     r.base = clamp(r.base + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt), 0.01, 0.985);
@@ -769,6 +777,7 @@ export class HoopSim {
     const dy = t.y - e.y;
     const len = Math.hypot(dx, dy) || 1;
     let best = { p: 0, by: -1, at: 0 };
+    const pas = fineOf(e.pl);
     for (const d of this.ents) {
       if (d.side === e.side || d.stun > 0) continue;
       const u = clamp(((d.x - e.x) * dx + (d.y - e.y) * dy) / (len * len), 0, 1);
@@ -777,7 +786,7 @@ export class HoopSim {
       const lane = Math.hypot(e.x + dx * u - d.x, e.y + dy * u - d.y);
       const reach = 2.1 + (d.pl.a.stl - 60) * 0.035 + (d.pl.ht - 78) * 0.02;
       if (lane >= reach) continue;
-      const p = clamp((1 - lane / reach) * (0.2 + (d.pl.a.stl - e.pl.a.pas) * 0.0065 + len * 0.004) * (this.cover === "press" ? 1.6 : 1), 0, 0.85);
+      const p = clamp((1 - lane / reach) * (0.2 + (d.pl.a.stl - (pas.pac + pas.vsn) / 2) * 0.0065 + len * 0.004) * (this.cover === "press" ? 1.6 : 1), 0, 0.85);
       if (p > best.p) best = { p, by: d.i, at: u };
     }
     return best;
@@ -826,7 +835,7 @@ export class HoopSim {
   canLob(e: Ent, t: Ent): boolean {
     if (this.mode !== "half") return false;
     const r = rimDist(t.x, t.y);
-    const reach = dunkReach(t.pl.a, t.pl.ht);
+    const reach = dunkReach(t.pl.a, t.pl.ht, t.pl.cx?.f);
     if (reach < 4.4 || r > 15 || rimDist(e.x, e.y) < 7) return false;
     // Moving at the rim with his man behind him. A big man parked under it with a body on him is not a lob.
     if (this.toward(t) < 0.55) return false;
@@ -865,7 +874,7 @@ export class HoopSim {
     b.py = e.y;
     b.pz = 4.6;
     // A passer's rating is how hard and how flat he throws it: a 90 gets it there half again as fast as a 50.
-    const speed = 50 + (e.pl.a.pas - 70) * 0.45;
+    const speed = 50 + (fineOf(e.pl).pac - 70) * 0.45;
     b.pT = Math.max(6, Math.round((Math.hypot(t.x - e.x, t.y - e.y) / speed) * HZ));
     b.lob = lob;
     // A lob hangs until he can get there.
@@ -911,18 +920,18 @@ export class HoopSim {
       // A touch early is just ignored. Mashing it with a defender on him can get the ball knocked loose.
       if (e.cd <= 12) return;
       const roll = this.rng.next();
-      if (d && near < 4.4 && roll < 0.06 + (d.pl.a.stl - e.pl.a.hnd) * 0.004) this.turnover("steal", e, d, "strip");
+      if (d && near < 4.4 && roll < 0.06 + (d.pl.a.stl - fineOf(e.pl).hnd) * 0.004) this.turnover("steal", e, d, "strip");
       e.cd = Math.max(e.cd, 24);
       return;
     }
     const m = Math.hypot(sx, sy);
     const dir = m > 0.25;
-    const top = topSpeed(e.pl.a, true);
+    const top = topOf(e.pl, true);
     // Which move: where the stick points against the way to the rim.
     const rd = rimDist(e.x, e.y) || 1;
     const fwd = dir ? (sx * (CT.rimX - e.x) + sy * (CT.rimY - e.y)) / (m * rd) : 0;
     const kind: MoveKind = !dir ? "hesi" : fwd < -0.5 ? "back" : fwd > 0.72 ? "burst" : "cross";
-    const hnd = e.pl.a.hnd;
+    const hnd = fineOf(e.pl).hnd;
     // A bad handle with a man on him can simply lose it trying this.
     if (this.human[e.side] && d && near < 5 && hnd < 64 && this.rng.next() < (64 - hnd) * 0.009) {
       e.cd = 40;
@@ -1015,7 +1024,7 @@ export class HoopSim {
     const timed = (h.mv > 0 && h.mv < 11) || h.caught < 14;
     const helpers = this.ents.filter((o) => o.side === d.side && o !== d && Math.hypot(o.x - h.x, o.y - h.y) < 3.6).length;
     const base = mine ? 0.04 : 0.011;
-    const p = clamp(base + (d.pl.a.stl - h.pl.a.hnd) * (mine ? 0.004 : 0.0011) + (timed ? (mine ? 0.27 : 0.02) : 0) + helpers * (mine || this.cover === "double" ? 0.06 : 0.012) + (this.cover === "press" ? 0.035 : 0), 0.003, 0.6) / (mine ? 1 + this.reaches : 1);
+    const p = clamp(base + (d.pl.a.stl - fineOf(h.pl).hnd) * (mine ? 0.004 : 0.0011) + (timed ? (mine ? 0.27 : 0.02) : 0) + helpers * (mine || this.cover === "double" ? 0.06 : 0.012) + (this.cover === "press" ? 0.035 : 0), 0.003, 0.6) / (mine ? 1 + this.reaches : 1);
     const ok = roll < p;
     this.events.push({ k: "reach", n: this.n, e: d.i, ok, timed });
     if (ok) this.turnover("steal", h, d, "strip");
@@ -1075,7 +1084,7 @@ export class HoopSim {
     const press = clamp(-open, 0, 1);
     // Set feet off a good pass, or a hot hand: more room for the thumb.
     const rhythm = !ftShot && !auto && read.kind === "jumper" && e.caught < 75 && open > -0.25 ? 1.3 : 1;
-    const pw = perfectHalf(shotRating(e.pl.a, read.spot), read.kind, press, this.easeFor(e.side)) * rhythm + (e.hot && !ftShot ? 0.8 : 0);
+    const pw = perfectHalf(shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), read.kind, press, this.easeFor(e.side)) * rhythm + (e.hot && !ftShot ? 0.8 : 0);
     this.oop = lob;
     e.act = "shoot";
     e.mv = 0;
@@ -1105,7 +1114,7 @@ export class HoopSim {
     const closed = open < s.open ? worth(open) - worth(s.open) : 0;
     const read = closed < 0 ? { ...s.read, base: clamp(s.read.base + closed, 0.01, 0.985) } : s.read;
     const press = clamp(-open, 0, 1);
-    const tm = s.auto ? { grade: "ok" as Grade, delta: 0, err: 0 } : judge(seen - s.ideal, shotRating(e.pl.a, read.spot), read, press, this.easeFor(e.side));
+    const tm = s.auto ? { grade: "ok" as Grade, delta: 0, err: 0 } : judge(seen - s.ideal, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), read, press, this.easeFor(e.side));
     // A pass that finds a shooter is worth a touch more, as it is in the simulated game.
     // A person who moved the ball to get it gets more of it: up to seven points of chance for an open man at the end
     // of three quick passes. That is what makes finding him worth it next to going one on one.
@@ -1287,7 +1296,7 @@ export class HoopSim {
         e.st.sec++;
         const en = this.energy[e.team];
         // Legs tire on the game's own scale: a four-minute quarter wears a player as a twelve-minute one would.
-        en[e.ri] = Math.max(0, en[e.ri]! - (12 / (this.opts.quarter ?? 4)) / (HZ * 60 * 13));
+        en[e.ri] = Math.max(0, en[e.ri]! - ((12 / (this.opts.quarter ?? 4)) / (HZ * 60 * 13)) * (e.pl.cx ? clamp(1 - (e.pl.cx.f.sta - 75) * 0.014, 0.6, 1.5) : 1));
       }
       // The horn: the period ends unless a shot is already in the air.
       if (--this.gclock <= 0 && this.ball.state !== "shot" && this.phase === "live") this.endPeriod();
@@ -1483,7 +1492,7 @@ export class HoopSim {
     if (e.jump > 0) {
       e.jump--;
       const u = 1 - e.jump / 28;
-      e.z = Math.max(0, (2.1 + (e.pl.a.ath - 70) * 0.02) * 4 * u * (1 - u));
+      e.z = Math.max(0, (2.1 + (fineOf(e.pl).vrt - 70) * 0.02) * 4 * u * (1 - u));
       if (e.jump === 0) {
         // Coming down takes a moment: a jump at nothing costs him his man.
         e.z = 0;
@@ -1521,7 +1530,8 @@ export class HoopSim {
       // Up from the lift to the top at `ideal`, and back down as long again.
       const air = s.ideal - s.lift;
       const u = (s.t - s.lift) / air;
-      const top = s.kind === "jumper" ? 1.9 + (e.pl.a.ath - 70) * 0.012 : s.kind === "dunk" ? 3.7 + (e.pl.a.ath - 70) * 0.035 : 2.5 + (e.pl.a.ath - 70) * 0.02;
+      const vrt = fineOf(e.pl).vrt;
+      const top = s.kind === "jumper" ? 1.9 + (vrt - 70) * 0.012 : s.kind === "dunk" ? 3.7 + (vrt - 70) * 0.035 : 2.5 + (vrt - 70) * 0.02;
       e.z = s.kind === "ft" || u <= 0 || u >= 2 ? 0 : top * (1 - (u - 1) * (u - 1));
       e.dir = Math.atan2(CT.rimY - e.y, CT.rimX - e.x);
       if (s.rel < 0 && (s.auto ? s.t >= s.ideal : s.plan !== undefined && s.t >= s.plan)) this.release(e);
@@ -1533,7 +1543,7 @@ export class HoopSim {
       }
     } else {
       const legs = this.game ? 0.9 + 0.1 * (this.energy[e.team][e.ri] ?? 1) : 1;
-      const top = topSpeed(e.pl.a, has) * legs * (e.side === 1 && this.mode === "half" ? (mine && this.steering(1) ? DEF_SPEED_MINE : DEF_SPEED) * scale(e.pl.a.pdf, 0.004, 0.9, 1.09) : 1) * (e.stun > 0 ? 0.18 : 1) * (e.burst > 0 && has ? scale(e.pl.a.hnd, 0.003, 1.04, 1.17) : 1) * (e.hands > 0 ? 0.82 : 1) * (e.hot || lobbed || e.cut > 0 ? 1.06 : 1);
+      const top = topOf(e.pl, has) * legs * (e.side === 1 && this.mode === "half" ? (mine && this.steering(1) ? DEF_SPEED_MINE : DEF_SPEED) * scale(e.pl.a.pdf, 0.004, 0.9, 1.09) : 1) * (e.stun > 0 ? 0.18 : 1) * (e.burst > 0 && has ? scale(e.pl.a.hnd, 0.003, 1.04, 1.17) : 1) * (e.hands > 0 ? 0.82 : 1) * (e.hot || lobbed || e.cut > 0 ? 1.06 : 1);
       let thumb = false;
       let tx: number;
       let ty: number;
@@ -1600,7 +1610,7 @@ export class HoopSim {
       const need = Math.hypot(dx, dy);
       // Stopping and cutting back are quicker than building speed.
       const cut = tx * e.vx + ty * e.vy < 0;
-      const rate = (e.mv > 0 ? ACCEL * 2.4 : (tx === 0 && ty === 0) || cut ? BRAKE * (thumb ? THUMB : 1) : ACCEL * (thumb ? THUMB : 1)) * (0.85 + (e.pl.a.ath - 70) * 0.006) * DT;
+      const rate = (e.mv > 0 ? ACCEL * 2.4 : (tx === 0 && ty === 0) || cut ? BRAKE * (thumb ? THUMB : 1) : ACCEL * (thumb ? THUMB : 1)) * (0.85 + (fineOf(e.pl).acc - 70) * 0.006) * DT;
       if (need <= rate) {
         e.vx = tx;
         e.vy = ty;
@@ -1655,7 +1665,9 @@ export class HoopSim {
         const sa = Math.hypot(a.vx, a.vy) + (a.stun > 0 ? -3 : 0) + (a.act === "shoot" ? -6 : 0);
         const sb = Math.hypot(b.vx, b.vy) + (b.stun > 0 ? -3 : 0) + (b.act === "shoot" ? -6 : 0);
         // In the air the man shooting is never the one moved.
-        const wa = air && a.act === "shoot" ? 0 : air && b.act === "shoot" ? 1 : clamp(0.5 + (sa - sb) * 0.07, 0.12, 0.88);
+        // In a Career game strength counts: the stronger man holds his ground.
+        const str = a.pl.cx || b.pl.cx ? (fineOf(b.pl).str - fineOf(a.pl).str) * 0.006 : 0;
+        const wa = air && a.act === "shoot" ? 0 : air && b.act === "shoot" ? 1 : clamp(0.5 + (sa - sb) * 0.07 + (mates ? 0 : str), 0.12, 0.88);
         const push = room - d;
         const ux = dx / d;
         const uy = dy / d;
