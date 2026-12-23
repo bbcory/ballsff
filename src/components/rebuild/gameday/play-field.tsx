@@ -213,7 +213,7 @@ export function PlayField({
    * his own feet and a CUT button, the ball is snapped for him once `ready` is true, and the run controls only
    * appear when the ball is his. Left out, nothing on this screen changes.
    */
-  career?: { me: string; job: "qb" | "skill" | "def"; step: () => void; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined } | undefined;
+  career?: { me: string; job: "qb" | "skill" | "def"; step: () => void; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined } | undefined;
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
   kit: Kit;
@@ -637,6 +637,7 @@ export function PlayField({
       } else if (o3 && over.current) {
         // 3D: the camera sits behind your team and follows the play; words and thin lines go on the canvas above.
         o3.anims = cb.current.career?.anims ?? NO_ANIMS;
+        o3.gear = cb.current.career?.gear ?? NO_ANIMS;
         const want = camFor(s, onD, cover, v.h, v.w > v.h);
         // Career, a back or receiver: the camera is on him until the ball is somebody's.
         const cm = cb.current.career?.job === "skill" ? s.byId.get(cb.current.career.me) : undefined;

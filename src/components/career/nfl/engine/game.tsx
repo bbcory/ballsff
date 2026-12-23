@@ -91,8 +91,15 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
       setStage("huddle");
     }
   };
+  // What he wears today, for the gear's owner to draw (rebuild/gameday/gear3d.ts). The world side registers its
+  // dresser when its own module loads, so load it before the first snap.
+  const gear = useMemo(() => {
+    const outfit = ask.player.gear?.[ask.home ? "home" : "away"] ?? ask.player.gear?.["home"];
+    return outfit ? { [sess.me.id]: outfit } : undefined;
+  }, [ask, sess]);
+  useEffect(() => void import("../world").catch(() => undefined), []);
   const down = beat?.down ?? null;
-  const career = useMemo(() => (down ? { me: sess.me.id, job, step: () => down.step(), anims: sess.anims } : undefined), [down, sess, job]);
+  const career = useMemo(() => (down ? { me: sess.me.id, job, step: () => down.step(), anims: sess.anims, gear } : undefined), [down, sess, job, gear]);
   // After a down, move on by itself if the person doesn't.
   useEffect(() => {
     if (stage !== "after" || !rep) return;
@@ -132,7 +139,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
               {ask.mode === "moments" ? "You play the snaps that decide it. The rest runs with you in the lineup." : ask.role.share >= 0.95 ? "You play every snap you're on the field for. The rest fast-forwards." : "You play the drives the coach gives you. The rest fast-forwards."}
             </p>
-            <p className="mt-2 text-[13px] leading-snug">{HOW[job]}</p>
+            <p className="mt-2 text-[13px] leading-snug">{pos === "EDGE" ? "You rush off the edge. When a blocker has you, tap SHED in rhythm to get free, then run the quarterback down. The stick moves you." : HOW[job]}</p>
             {!!ask.goals?.length && (
               <ul className="mt-2 text-[13px] leading-snug">
                 {ask.goals.map((x) => (

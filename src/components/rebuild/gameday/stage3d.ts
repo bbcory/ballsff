@@ -23,6 +23,7 @@ import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/r
 
 import { bodyShapes, capGeometry, clothBump, fontOf, HEAD_Y, HIP, isShared, makeBones, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
 import { lastOf } from "./calls";
+import { gearDresser } from "./gear3d";
 import type { Kit, Overlay } from "./draw";
 import { buildStadium, type Stadium } from "./stadium3d";
 
@@ -365,7 +366,9 @@ class Rig {
   private mat: THREE.MeshStandardMaterial;
   private skeleton: THREE.Skeleton;
 
-  constructor(e: Ent, m: TeamMats, shadow: THREE.Material, visor: THREE.Material, dark: THREE.Material, bump: THREE.Texture) {
+  /** Career gear's own clean-up, if a dresser put anything on him (gear3d.ts). */
+  private undress: (() => void) | null = null;
+  constructor(e: Ent, m: TeamMats, shadow: THREE.Material, visor: THREE.Material, dark: THREE.Material, bump: THREE.Texture, gear?: Record<string, string>) {
     const g = bodyShapes();
     this.big = e.role.startsWith("OL") || e.role.startsWith("DL");
     this.stride = (strHash(e.id) % 628) / 100;
@@ -402,6 +405,22 @@ class Rig {
     this.shadow = new THREE.Mesh(G().shadow, shadow);
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.renderOrder = 1;
+    // Career: whatever else he wears is drawn by the gear's owner, onto his joints.
+    const dress = gear ? gearDresser() : null;
+    if (dress && gear) {
+      const end = (bone: THREE.Object3D, y: number) => {
+        const o = new THREE.Object3D();
+        o.position.set(0, y, 0);
+        bone.add(o);
+        return o;
+      };
+      const b = this.bones.by;
+      this.undress =
+        dress(
+          { root: this.root, pelvis: b.pelvis, torso: b.spine, head: b.head, upperArm: [b.armL, b.armR], forearm: [b.elbowL, b.elbowR], hand: [end(b.elbowL, -0.33), end(b.elbowR, -0.33)], thigh: [b.legL, b.legR], shin: [b.kneeL, b.kneeR], foot: [b.footL, b.footR] },
+          { pick: gear, colors: { jersey: m.paint.jersey, trim: m.paint.trim, pants: m.paint.pants, sock: m.paint.sock, shoe: m.paint.shoe, glove: m.paint.glove, skin: `#${skin.toString(16).padStart(6, "0")}` }, big: this.big },
+        ) ?? null;
+    }
   }
 
   private nx = 0;
@@ -1130,6 +1149,7 @@ class Rig {
   }
 
   dispose() {
+    this.undress?.();
     this.map.dispose();
     this.mat.dispose();
     this.skeleton.dispose();
@@ -1610,7 +1630,7 @@ export class Stage {
     if (!this.mats) return;
     for (const e of sim.ents) {
       const colors = kit.swap ? e.side === "d" : e.side === "o";
-      const rig = new Rig(e, colors ? this.mats.a : this.mats.b, this.shadowMat, this.visor, this.lining, this.bump);
+      const rig = new Rig(e, colors ? this.mats.a : this.mats.b, this.shadowMat, this.visor, this.lining, this.bump, this.gear[e.id]);
       this.rigs.set(e.id, rig);
       this.rigGroup.add(rig.root);
       this.rigGroup.add(rig.shadow);
@@ -1736,6 +1756,8 @@ export class Stage {
    * "throw", "catch", "rush", "tackle", "cover", "td"). Empty = everybody uses the plain ones.
    */
   anims: Record<string, Partial<Record<string, string>>> = {};
+  /** Career: what a player wears beyond the kit, by player id (gear3d.ts). Set it before his first frame. */
+  gear: Record<string, Record<string, string>> = {};
   private style(id: string | undefined | null, slot: string): string {
     return (id && this.anims[id]?.[slot]) || "";
   }

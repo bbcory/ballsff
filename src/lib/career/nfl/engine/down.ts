@@ -89,6 +89,7 @@ export class CareerDown {
   private manRingAtThrow = -1;
   private tookBall = 0;
   private movingAtThrow = false;
+  private closeAtThrow = false;
   private perksFired: string[] = [];
 
   constructor(s: DownSetup) {
@@ -163,6 +164,7 @@ export class CareerDown {
     this.landing = [air.x1, air.y1];
     this.pressureAtThrow = sim.pressure;
     this.movingAtThrow = Math.hypot(sim.qb.vx, sim.qb.vy) > 2;
+    this.closeAtThrow = !!me.free && Math.hypot(me.x - sim.qb.x, me.y - sim.qb.y) < 4.5;
     this.ringAtThrow = sim.rings[me.id] ?? 0;
     this.targetRingAtThrow = sim.rings[air.to] ?? 0;
     if (this.job === "def" && me.man) this.manRingAtThrow = sim.rings[me.man] ?? 0;
@@ -417,11 +419,12 @@ export class CareerDown {
         line = "Incomplete your way.";
         grow("cov", 0.8);
       } else if (rusher && r.kind !== "run") {
-        const got = me.free ? 0.5 : 0;
+        // Free and in the quarterback's face when it left (or when he went down): that's a pressure.
+        const got = this.closeAtThrow || (r.kind === "sack" && !!me.free) ? 0.8 : me.free ? 0.3 : 0;
         score = got;
-        line = got ? "Beat your blocker." : "Stood up at the line.";
-        if (got) {
-          grow("rush", 0.6);
+        line = got >= 0.8 ? "In his face. You hurried the throw." : got ? "Beat your blocker, a step late." : "Stood up at the line.";
+        if (got) grow("rush", got);
+        if (got >= 0.8) {
           extra["prs"] = 1;
           this.bump("def.pressure");
         }
