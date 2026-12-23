@@ -84,7 +84,7 @@ export class HostLink {
         Math.round(p.dir * 100),
         Math.round(p.vx * 10),
         Math.round(p.vy * 10),
-        (p.jump > 0 ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (s ? 4 : 0) | (s && s.auto ? 8 : 0) | (p.side ? 16 : 0) | (p.hands > 0 ? 32 : 0) | (p.mv > 0 ? 64 : 0) | (p.mk << 7),
+        (p.jump > 0 ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (s ? 4 : 0) | (s && s.auto ? 8 : 0) | (p.side ? 16 : 0) | (p.hands > 0 ? 32 : 0) | (p.mv > 0 ? 64 : 0) | (p.mk << 7) | (p.hot ? 512 : 0) | (p.cut > 0 ? 1024 : 0),
         s ? s.t : 0,
         s ? s.rel : 0,
         s ? KINDS.indexOf(s.kind) * 100 + Math.round(s.pw * 10) : 0,
@@ -214,6 +214,8 @@ export class GuestLink {
       p.hands = f & 32 ? 1 : 0;
       p.mv = f & 64 ? Math.max(p.mv, 1) : 0;
       p.mk = (f >> 7) & 3;
+      p.hot = (f & 512) > 0;
+      p.cut = f & 1024 ? 1 : 0;
       p.since = s.e[o + 11]!;
       p.man = s.e[o + 12]!;
       p.tx = p.x;

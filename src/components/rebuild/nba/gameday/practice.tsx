@@ -341,7 +341,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const all = s.side(0).reduce((a, e) => ({ fga: a.fga + e.st.fga, fgm: a.fgm + e.st.fgm, tpa: a.tpa + e.st.tpa, tpm: a.tpm + e.st.tpm }), { fga: 0, fgm: 0, tpa: 0, tpm: 0 });
         setTally((t) => ({ ...all, run: made ? t.run + 1 : 0 }));
         setCall((c) => (c ? { ...c, made } : c));
-        if (s.mode === "half") setWord({ id: ev.n, text: made ? `${ev.pts} POINTS` : (sideRef.current === 1) ? "STOP" : "NO GOOD", good: made !== (sideRef.current === 1) });
+        if (s.mode === "half") setWord({ id: ev.n, text: made ? (ev.over !== undefined ? `POSTERIZED ${surname(s.ents[ev.over]!.pl.n).toUpperCase()}` : ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : ev.pts === 3 ? "FOR THREE" : `${ev.pts} POINTS`) : (sideRef.current === 1) ? "STOP" : "NO GOOD", good: made !== (sideRef.current === 1) });
+      } else if (ev.k === "hot") {
+        if (!ev.on) continue;
+        buzz("success");
+        setWord({ id: ev.n, text: `${surname(s.ents[ev.e]!.pl.n).toUpperCase()} IS ON FIRE`, good: sideRef.current === 0 });
       } else if (ev.k === "steal") {
         buzz("warning");
         setWord({ id: ev.n, text: `${ev.how === "pass" ? "PICKED OFF" : "STRIPPED"} · ${surname(s.ents[ev.by]!.pl.n)}`, good: (sideRef.current === 1) });
@@ -354,7 +358,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       } else if (ev.k === "move" && ev.e === s.ctrl[0] && sideRef.current === 0) {
         const won = ev.timed && ev.beat >= 12;
         buzz(won ? "medium" : "light");
-        setWord({ id: ev.n, text: won ? `${MOVE_NAME[ev.move].toUpperCase()} · BEAT HIM` : MOVE_NAME[ev.move].toUpperCase(), good: won });
+        setWord({ id: ev.n, text: won ? (ev.beat >= 24 ? "BROKE HIS ANKLES" : `${MOVE_NAME[ev.move].toUpperCase()} · BEAT HIM`) : MOVE_NAME[ev.move].toUpperCase(), good: won });
       } else if (ev.k === "reach" && !ev.ok && ev.e === s.ctrl[1] && (sideRef.current === 1)) {
         setWord({ id: ev.n, text: "REACHED", good: false });
       } else if (ev.k === "reb" && ev.off) {

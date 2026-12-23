@@ -36,7 +36,10 @@ export function offenseSpots(sim: HoopSim, side: 0 | 1) {
   const mates = sim.side(side).filter((e) => e !== h);
   if (!mates.length) return;
   const big = mates.reduce((a, b) => (b.pl.ht + b.pl.a.ins * 0.05 > a.pl.ht + a.pl.a.ins * 0.05 ? b : a));
-  const rest = mates.filter((e) => e !== big);
+  // A man on a cut keeps going until he gets there or it is plainly not coming; then he fills an empty spot.
+  for (const e of mates) if (e.cut > 62 || (e.cut > 0 && rimDist(e.x, e.y) < 3.6)) e.cut = 0;
+  const cutter = mates.find((e) => e.cut > 0) ?? null;
+  const rest = mates.filter((e) => e !== big && e !== cutter);
   const right = h.x >= CT.rimX;
   const play: PlayId = sim.play;
   const taken = new Set<number>();
@@ -71,6 +74,10 @@ export function offenseSpots(sim: HoopSim, side: 0 | 1) {
   const away = DUNKER[right ? 1 : 0]!;
   big.tx = away[0];
   big.ty = away[1];
+  if (cutter) {
+    cutter.tx = CT.rimX + (cutter.x < CT.rimX ? -1.5 : 1.5);
+    cutter.ty = CT.rimY + 2;
+  }
   if (play === "pnr") {
     const d = sim.ents[h.man];
     if (sim.screen < 0) {
@@ -117,6 +124,40 @@ export function offenseSpots(sim: HoopSim, side: 0 | 1) {
     return;
   }
   for (const e of rest) fill(e);
+
+  // Nobody stands and watches: every second or so somebody goes, most likely the man whose defender has lost him.
+  if (cutter || play === "iso" || sim.playT < 60 || sim.n % 40 !== 0 || rimDist(h.x, h.y) > 36 || sim.ball.state !== "held") return;
+  const roll = sim.rng.next();
+  let who: Ent | null = null;
+  let top = 0;
+  for (const e of rest) {
+    const d = sim.ents[e.man];
+    const r = rimDist(e.x, e.y);
+    if (!d || d.side === e.side || r < 14 || dist(e, e.tx, e.ty) > 6) continue;
+    // Overplayed (his man up on him or turned to the ball) is when a cutter goes; a shooter left alone stays put.
+    const gap = Math.hypot(d.x - e.x, d.y - e.y);
+    const sc = 12 - gap + (r - rimDist(d.x, d.y) < 3 ? 4 : 0) - (e.pl.a.tp - 72) * 0.08 + (e.pl.a.ath - 72) * 0.06;
+    if (sc > top) {
+      top = sc;
+      who = e;
+    }
+  }
+  if (who && roll < (sim.human[side] ? 0.34 : 0.2)) {
+    sim.startCut(who);
+    return;
+  }
+  // Otherwise a wing and the corner under him trade places, which makes two defenders turn their heads.
+  if (roll > 0.72) {
+    const w = rest.find((e) => e.slot === 1 || e.slot === 2);
+    const c = w && rest.find((e) => e.slot === w.slot + 2);
+    if (w && c) {
+      [w.slot, c.slot] = [c.slot, w.slot];
+      for (const e of [w, c]) {
+        const d = sim.ents[e.man];
+        if (d && d.side !== e.side) d.late = Math.max(d.late, 8);
+      }
+    }
+  }
 }
 
 /** What a shot by `e` standing still would be worth in points, if he had the ball. */
@@ -191,10 +232,11 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
     if (sigma !== null && h.shot) h.shot.plan = Math.max(2, h.shot.ideal + Math.round(rng.normal() * sigma));
   };
   if (left < 1.6) return shoot();
+  if (read.kind === "dunk") return shoot();
   if (read.spot === 0 && rim < 4.9) {
     if (open > -0.8 || left < 5 || rng.next() < 0.25) return shoot();
   } else if (read.three) {
-    if (ev >= cont + 0.1 - (h.pl.td.t3 - 50) * 0.004 && open >= -0.5) return shoot();
+    if (ev >= cont + 0.12 - (h.pl.td.t3 - 50) * 0.004 && open >= -0.5) return shoot();
   } else if (ev >= cont - 0.12 - (h.pl.a.mid - 75) * 0.006 - (rim < 10 ? 0.06 : 0) && open >= -0.45 && rng.next() < 0.3) return shoot();
   // Look for a better shot than his own.
   let best: Ent | null = null;
@@ -204,7 +246,7 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
     const risk = sim.passRisk(h, m).p;
     if (risk > 0.22) continue;
     // A pass into the paint is the hardest one to complete and the first one a defense takes away.
-    const w = worth(sim, m) * (rimDist(m.x, m.y) < 8 ? 0.9 : 1) - risk * 1.2 + (m.pl.td.us - 50) * 0.006;
+    const w = worth(sim, m) * (rimDist(m.x, m.y) < 8 ? 0.8 : 1) - risk * 1.2 + (m.pl.td.us - 50) * 0.006;
     if (w > top) {
       top = w;
       best = m;
@@ -226,7 +268,10 @@ export function defend(sim: HoopSim, side: 0 | 1) {
   const ds = sim.side(side);
   const on = sim.ents[h.man];
   const hr = rimDist(h.x, h.y);
-  const beaten = !!on && (on.stun > 4 || rimDist(on.x, on.y) > hr + 0.4) && hr < 22;
+  // Anybody driving gets a second body in his way before he is there, not after. It is also what leaves a teammate
+  // open: the answer to help is the pass.
+  const driving = hr < 15 && hr > 2 && (h.vx * (CT.rimX - h.x) + h.vy * (CT.rimY - h.y)) / hr > 6;
+  const beaten = !!on && (driving || on.stun > 4 || rimDist(on.x, on.y) > hr + 0.4) && hr < 22;
   // The helper: whoever is nearest the rim (bigger and smarter counts) when the ball gets by its man.
   let helper: Ent | null = null;
   if (beaten) {
@@ -288,6 +333,8 @@ export function defend(sim: HoopSim, side: 0 | 1) {
     // A person's defender is played for him until he steers; his buttons are always his own.
     const mine = sim.human[side] && sim.ctrl[side] === d.i;
     const auto = !mine || !sim.steering(side);
+    // Caught watching: he does what he was already doing for a beat.
+    if (d.late > 0 && auto && d !== helper && !(shooter && shooter.man === d.i)) continue;
     const m: Ent | null = cover === "zone" ? (d === zoneOn ? h : null) : (sim.ents[d.man] ?? null);
     if (cover === "zone" && d !== zoneOn) {
       const z = ZONE[k] ?? ZONE[4]!;

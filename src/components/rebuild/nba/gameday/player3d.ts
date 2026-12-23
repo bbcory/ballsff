@@ -1051,8 +1051,10 @@ export class Rig {
       } else if (e.stun > 0) {
         // Beaten by the move: he goes back on his heels, a hand down to catch himself.
         const w = Math.sin(clock * 19);
-        drop = 0.17 * H;
-        spinePitch = -0.26;
+        // A really bad one puts him on the seat of his shorts.
+        const sat = clamp((e.stun - 9) / 9, 0, 1);
+        drop = (0.17 + 0.17 * sat) * H;
+        spinePitch = -0.26 - 0.22 * sat;
         hipPitch = -0.12;
         hipZ = -0.06 * H;
         hipRoll += 0.16 * this.side;
@@ -1105,7 +1107,7 @@ export class Rig {
       lookK = 1;
     }
 
-    if (!has && !s && e.jump > 0 && cx.ballState === "loose") {
+    if (!has && !s && ((e.jump > 0 && cx.ballState === "loose") || (cx.ballState === "pass" && e.jump <= 0 && e.z > 0.1))) {
       // Up for the board: both hands go and get it, eyes on the ball, legs long under him.
       const b = this.toLocal(cx.ball, _a);
       const y = clamp(b.y, H * 1.02, H * 1.34);

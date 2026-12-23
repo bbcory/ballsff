@@ -194,7 +194,8 @@ describe("five on five, the computer playing both ends", () => {
 
   it("a thumb with good timing beats the computer's untimed shot, and a wild one is worse", () => {
     // Judged on shooting alone (free throws and second chances are the same for every thumb).
-    const fg = (thumb: number | null) => (trips(team(75), team(75, {}, "b"), 220, 21, thumb).fg + trips(team(75), team(75, {}, "b"), 220, 22, thumb).fg) / 2;
+    // (Dunks need no thumb, so it takes a longer run to tell two thumbs apart than it used to.)
+    const fg = (thumb: number | null) => [21, 22, 23, 24, 25, 26].reduce((t, seed) => t + trips(team(75), team(75, {}, "b"), 220, seed, thumb).fg, 0) / 6;
     const auto = fg(null);
     expect(fg(2)).toBeGreaterThan(auto + 0.03);
     expect(fg(16)).toBeLessThan(auto - 0.02);
@@ -235,6 +236,46 @@ describe("five on five with a person on offense", () => {
       expect(sim.ball.holder).toBe(right.i);
       expect(sim.ctrl[0]).toBe(right.i);
     }
+  });
+
+  it("teammates cut to the rim on their own, and leave a step on their man", () => {
+    const sim = setup(11);
+    let cuts = 0;
+    let free = 0;
+    let was = new Set<number>();
+    for (let k = 0; k < 60 * 90; k++) {
+      sim.step();
+      const now = new Set(sim.side(0).filter((e) => e.cut > 0).map((e) => e.i));
+      for (const i of now) if (!was.has(i)) cuts++;
+      if ([...now].some((i) => sim.beatHisMan(sim.ents[i]!))) free++;
+      was = now;
+    }
+    expect(cuts).toBeGreaterThan(5);
+    expect(free).toBeGreaterThan(30);
+  });
+
+  it("a pass to a man free at the rim is a lob, and he throws it down", () => {
+    const sim = setup(12);
+    for (let k = 0; k < 40; k++) sim.step();
+    const h = sim.handler()!;
+    const t = sim.side(0).find((e) => e !== h)!;
+    t.pl = { ...t.pl, a: { ...t.pl.a, ath: 90 } };
+    // Going to the rim with his man lost and the lane empty.
+    [t.x, t.y, t.vx, t.vy] = [25, 14, 0, -13];
+    for (const d of sim.side(1)) if (d.i !== h.man) [d.x, d.y] = [44, 30];
+    expect(sim.canLob(h, t)).toBe(true);
+    sim.pass(0, t.i);
+    if (sim.ball.pick >= 0) sim.ball.pick = -1;
+    for (let k = 0; k < 120 && !t.shot; k++) sim.step();
+    expect(t.shot?.kind).toBe("dunk");
+    expect(t.z).toBeGreaterThan(0.5);
+  });
+
+  it("three in a row sets a man on fire, and a miss puts it out", () => {
+    const r = trips(team(88), team(60, {}, "b"), 200, 5).sim;
+    const hot = r.events.filter((e) => e.k === "hot");
+    expect(hot.some((e) => e.k === "hot" && e.on)).toBe(true);
+    expect(hot.some((e) => e.k === "hot" && !e.on)).toBe(true);
   });
 
   it("standing still runs out the shot clock", () => {
