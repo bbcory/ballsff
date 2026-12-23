@@ -100,6 +100,26 @@ sentence to show.
 
 `game.big` values the shared code reads: `clutch` (won or saved it late). Use your own for the rest.
 
+## When it happens (owner, Dec 23: this changes earlier wording, read it)
+
+**A career takes place today.** "If I were to get drafted it would be 2027 and I'd play with the real players."
+
+- The earliest draft he can enter is **the next real one** (`nextDraft` in `contract.ts`; 2027 for a career made now).
+  High school and college are counted back from it: football 2023 senior year, college falls 2024, 2025, 2026, draft
+  2027. Basketball 2025-26 senior year, one college season 2026-27, draft 2027. The core passes `startYear(...)` to
+  `WorldKit.create` as `year`.
+- **The pro league is the real one, at its real date.** Never relabel or shift its years to fit him (no "league year +
+  offset"). For a 2027 draft: take today's Rebuild pack, sim out the rest of the 2026 season and that league's own
+  offseason up to the draft, then put him in it. His rookie year is the 2027 season, with the real rosters.
+- If he stays in school another year, the same league plays that season on without him, and his draft is 2028.
+  Everyone in it gets a year older the way Rebuild already does it.
+- **The draft is the real class plus him.** Use the pack's real prospects for that year, the same ones Rebuild's own
+  draft uses, with his name among them; generated players only fill the back. Real teams, real needs, real picks
+  (including traded ones).
+- During high school and college the real pro league can be mentioned as it is (which teams need his position), never
+  with invented results for seasons that really happened.
+- Still made up: his high school and college teammates, opponents and coaches.
+
 ## Added since the first version (Dec 23, all optional unless it says so)
 
 - `ORIGINS` in `contract.ts`: the four backgrounds. **Use these ids** (`bluechip`, `smalltown`, `latebloomer`,
@@ -120,7 +140,7 @@ sentence to show.
 
 - Real pro teams and players come from the Rebuild packs, with the app's own ratings. Real schools by name and
   colors (letters and colors only, never logos). **Teammates and opponents in high school and college are made
-  up.** No real college player's name anywhere.
+  up.** The one place real college players appear is the draft class from the Rebuild pack (see "When it happens").
 - Brands are made up. No real media people.
 - Nothing is paid for. BB Points are never spent on a career player.
 - No cash, betting or casino words. Never the owner's name in app text.

@@ -19,7 +19,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { CATCH_LEAD, comingCatch, type CatchLook } from "@/lib/rebuild/play/catch-look";
-import { freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/rebuild/play/sim";
+import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/rebuild/play/sim";
 
 import { bodyShapes, capGeometry, clothBump, fontOf, HEAD_Y, HIP, isShared, makeBones, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
 import { lastOf } from "./calls";
@@ -1732,6 +1732,8 @@ export class Stage {
     // Open / contested / covered under each receiver while the quarterback has it.
     if (sim.phase === "live" && !onD) {
       for (const r of sim.targets) {
+        // (Career, as a receiver: only his own ring. Whether the others are open is the quarterback's business.)
+        if (o.me && o.me !== sim.qb.id && r.id !== o.me) continue;
         const ring = sim.rings[r.id] ?? 1;
         const R = 1.9 + (ring === 2 ? Math.sin(o.clock * 7) * 0.12 : 0);
         if (ring === 2) this.ring(r.x, r.y, R * 0.95, RING_COL[ring], 0.28, true);
@@ -1763,7 +1765,15 @@ export class Stage {
       if (me) rb.path([[me.x, me.y], [bc.x, bc.y]], 0.2, 0xff5a4a, 0.8, 0.8);
     }
     // Who you're controlling.
-    const mine = onD ? (sim.phase === "done" ? undefined : me) : sim.phase === "live" ? sim.qb : sim.phase === "run" || sim.phase === "ret" ? sim.carrier() : undefined;
+    // Career: where to plant and cut. A gold mark on the grass and a ring that closes on it; green = press now.
+    if (o.cut && o.cut.eta < 1.6) {
+      const go = o.cut.eta <= CUT_GOOD;
+      this.ring(o.cut.x, o.cut.y, 0.9, go ? 0x3ddc84 : 0xffd21f, 1);
+      this.ring(o.cut.x, o.cut.y, 0.8, go ? 0x3ddc84 : 0xffd21f, 0.3, true);
+      this.ring(o.cut.x, o.cut.y, 0.9 + o.cut.eta * 3.2, 0xffffff, 0.9);
+    }
+    const own = o.me && sim.phase !== "done" ? sim.byId.get(o.me) : undefined;
+    const mine = own && own.side === "o" ? own : onD ? (sim.phase === "done" ? undefined : me) : sim.phase === "live" ? sim.qb : sim.phase === "run" || sim.phase === "ret" ? sim.carrier() : undefined;
     if (mine) {
       this.ring(mine.x, mine.y, 1.5, onD ? 0x5ad1ff : 0xffffff, 0.95);
       this.ring(mine.x, mine.y, 1.4, onD ? 0x5ad1ff : 0xffffff, 0.16, true);

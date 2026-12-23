@@ -62,6 +62,9 @@ export interface Kit {
 }
 
 export interface Overlay {
+  /** Career: the one man the person is playing (a ring and a pointer stay on him), and his next cut. */
+  me?: string | undefined;
+  cut?: { x: number; y: number; eta: number } | null | undefined;
   /** Slingshot: where the throw is aimed (yards), its kind and how settled the aim is (0–1). */
   aim?: { x: number; y: number; kind: "bullet" | "touch" | "lob"; settle: number; /** Free aim: nobody is locked on, the ball goes right here. */ free?: boolean; pull: [number, number, number, number]; /** Receiver the throw is locked onto, if any. */ on?: string | null } | undefined;
   /** Seconds since the screen opened (for small animations). */
