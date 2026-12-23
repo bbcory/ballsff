@@ -13,7 +13,7 @@ numbers and why, and what is left.
 | 3 | Playing as one player | **Done** (first balance pass; see "What is left") |
 | 4 | Full game and Moments, `GameResult` | **Done** (badge progress is filled in by Part 5) |
 | 5 | Badges | **Done** |
-| 6 | Animation sets | Not started |
+| 6 | Animation sets | **Done**: 32 sets, each looked at in recorded frames (see "What is left" for the ones not built) |
 | 7 | Growth and wear numbers, simulated careers | First numbers in `growth.ts`; not checked yet |
 
 ## Files
@@ -33,7 +33,8 @@ numbers and why, and what is left.
 | `result.ts` | `finish` (the `GameResult`), `wearOf` |
 | `badges.ts` | the 41 skill badges and 5 signature abilities: names, needs, how earned, loadout cost, `badgesOf` for real players, `badgeXp` / `simBadgeXp` |
 | `thumb.ts` | a scripted thumb for tests and scripts |
-| `tables.test.ts`, `player.test.ts`, `game.test.ts`, `badges.test.ts` | the rules below, as tests |
+| `anims.ts` | the animation sets: slots, requirements, `animsOn` (what is on for a game) |
+| `tables.test.ts`, `player.test.ts`, `game.test.ts`, `badges.test.ts`, `anims.test.ts` | the rules below, as tests |
 | `src/components/career/nba/engine/game-screen.tsx` | the game screen (`GameScreen` in `index.ts` loads it on demand) |
 | `src/lib/rebuild/nba/play/career.ts` | the add-on inside the game engine: `Fine` (the finer ratings), `CareerExt` (`PPlayer.cx`), `fineOf` |
 
@@ -235,6 +236,31 @@ signature abilities. `badges.ts` has every name, what it does, what it needs and
   turnover −12, a forced shot −8). At 100 it lights for 25 seconds and starts again from nothing. The meter is on
   the game screen.
 
+## Part 6: animation sets
+
+32 sets in eight slots. Ratings gate them, he picks one per slot (`CareerPlayer.anims`: slot → set id), and
+`animsOn` puts only the ones he qualifies for on the player (`cx.an`). A set he no longer qualifies for falls back
+to the plain one (dunks: to the best he can do).
+
+| Slot | Sets (what they need) | What changes |
+| --- | --- | --- |
+| Jump shot release | Set Shot, Textbook (free), Quick Release (mid 78), Lightning Release (mid 86, three 84) | **Release speed**: 42, 38, 34, 31 steps to the top of the jump (`RELEASE`). Faster is harder to get a hand on; the Set Shot has a wider perfect window. The drawn shot keeps time with it. |
+| Dunks | One-Hand Flush (dunk 60, vertical 60), Two-Hand Power (64, strength 62), Tomahawk (80, vertical 76), Windmill (90, 86) | How it is thrown down. The flashier ones hang a step or three longer (`DUNK_STEPS`), which a shot blocker also gets. |
+| Lay-ups | Off the Glass (free), Finger Roll (lay-up 72), Floater (74, close 68), Euro Step (80, acceleration 74), Reverse (86, vertical 68) | Finger roll: a low scoop off an outstretched hand. Floater: a high-arcing runner from 5 to 11 feet that is blocked 40% less. Euro step: a step to the side and back across on the way up, 12 points more open at the release. Reverse: from the side, under the rim to the far side, blocked 30% less. |
+| Dribble moves | Fundamental (free), Shifty (handle 78, speed with ball 74), Elite Handles (90, 86) | Each move takes 2 or 3 fewer steps and the next one is ready 4 or 8 steps sooner (`HANDLES`). Speed only: the moves are drawn the same. |
+| Post moves | Face Up (free), Fadeaway (post 76, mid 76) | With a man on him inside 17 feet he drifts back off him as he shoots and is 15 points more open. |
+| Passes | Two Hands (free), One-Hand Whip (pass accuracy 72), No-Look (78, vision 82), Behind the Back (86, handle 82) | How the pass is thrown. Looks only. |
+| Blocks | Straight Up (free), Chase-Down (block 76, speed 78, vertical 76) | He can block a shot from behind when he arrives at a run. Drawn as the usual block. |
+| Celebrations | Flex, Three to the Sky, Fist Pump, The Shrug, Quiet Now, Point to the Passer, Salute, Rock the Baby (all free) | What he does after a dunk or a three. |
+
+- The numbers are in `rebuild/nba/play/career.ts`, each read at one place in `sim.ts` (`styleOf` decides which
+  chosen move a shot is). The drawing reads the same ids: `ShotState.st` in `player3d.ts` (both the classic players
+  and the new recorded-movement ones), the pass style and the celebration in `court3d.ts`.
+- **Looked at before counting:** `scripts/career-nba/preview/lab.tsx` plays one set at a time, stepped by a script;
+  `clips.cjs` saves a frame every few steps from a close side camera and `sheet.py` / `group.py` tile them. Every
+  set above was looked at that way on the classic players, and the dunks, finger roll, reverse and fadeaway on the
+  new players too. Dropped for not looking different enough: a hook shot.
+
 ## Decisions the owner should know
 
 - Feel for the game is not in the builder at all (his instruction), so two players with the same build differ by
@@ -249,6 +275,10 @@ signature abilities. `badges.ts` has every name, what it does, what it needs and
 - A good thumb still scores about 70% more by hand than the same player simmed (25 a game against 15). The brake
   (Part 4) keeps it from being 38; it may want tightening once people have played.
 - Badge numbers are first-pass sizes. None has been tuned against real play.
+- Animation sets not built: a hook shot and other post moves (drop step, up-and-under), a 360 and a reverse dunk,
+  different-looking dribble packages (the three sets differ in speed only), a chase-down block of its own, entrances.
+  32 sets are in against the plan's "about 60".
+- The no-look pass and the salute are subtle from the game camera.
 - Nobody has played it on a real phone yet. Looked at in a desktop browser at 844x390 and 390x844 only
   (`scripts/career-nba/preview/`).
 

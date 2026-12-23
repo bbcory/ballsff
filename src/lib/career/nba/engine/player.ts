@@ -11,6 +11,7 @@ import type { CareerLook, CareerPlayer, GearPick, HoopsPos, Ratings } from "../.
 import { BUILD_RANGE, FACE, HAIR, type FaceHair, type HairStyle, type LookPatch } from "@/lib/rebuild/nba/play/appearance";
 import type { CareerExt, Fine } from "@/lib/rebuild/nba/play/career";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
+import { animsOn } from "./anims";
 import { FEEL, feelOf, tendOf, to14 } from "./attrs";
 
 const FINE: (keyof Fine)[] = ["cls", "lay", "dnk", "pst", "hnd", "swb", "pac", "vsn", "spd", "acc", "vrt", "str", "sta"];
@@ -89,7 +90,7 @@ export function toGame(p: CareerPlayer, outfit = "home"): PPlayer {
   const now: Ratings = { ...p.now, [FEEL]: feelOf(p.now, p.age) };
   const cx: CareerExt = { f: fineFrom(now), b: badgesOn(p) };
   if (p.sig) cx.sig = p.sig;
-  if (Object.keys(p.anims).length) cx.an = { ...p.anims };
+  cx.an = animsOn({ now, body: p.body, anims: p.anims });
   return {
     id: p.id,
     n: `${p.first} ${p.last}`.trim(),
