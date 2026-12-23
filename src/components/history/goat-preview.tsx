@@ -1,7 +1,7 @@
 /**
- * GOAT Ladder new-formula preview (site admin only, Nov 26, 2026). Same league, both
- * formulas: who moved and why in plain words, then the new breakdown. Nothing changes for
- * the league until the new formula is switched on.
+ * GOAT Ladder new-formula preview (site admin only). Same league, both
+ * formulas: who moved and why in plain words, then the new breakdown. Stays available
+ * after the new formula goes live, as "Compare to old".
  */
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, Crown, Medal, Minus, Skull, Star } from "lucide-react";
@@ -21,7 +21,7 @@ const WHATS_NEW: [string, string][] = [
   ["Tiers by place in this league", "Top 10% is Pantheon. Pantheon, Immortal and Dynasty also need a title."],
 ];
 
-export function GoatPreview({ preview, name, oldNote }: { preview: Preview; name: (id: string) => string; oldNote?: string }) {
+export function GoatPreview({ preview, name, live = false }: { preview: Preview; name: (id: string) => string; live?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
   const cmp = useMemo(() => new Map(preview.compare.map((c) => [c.team, c])), [preview]);
@@ -30,12 +30,11 @@ export function GoatPreview({ preview, name, oldNote }: { preview: Preview; name
   return (
     <div className="space-y-3">
       <section className="panel border-primary/40 bg-primary/5 p-3">
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Preview · only you can see this</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">{live ? "Old vs new" : "Preview"} · only you can see this</p>
         <p className="mt-1 text-sm">
           The new formula on this league's real history. <span className="font-semibold">{movers} of {preview.compare.length}</span> managers change places.
           Tap anyone to see why they moved.
         </p>
-        {oldNote ? <p className="mt-1 text-[11px] text-muted-foreground">{oldNote}</p> : null}
         <button type="button" onClick={() => setShowNew((v) => !v)} className="mt-2 text-xs font-semibold text-primary">
           {showNew ? "Hide what's different" : "What's different in the new formula?"}
         </button>

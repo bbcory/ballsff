@@ -1,6 +1,6 @@
 /**
- * GOAT Ladder, new formula (Nov 26, 2026). SITE ADMIN PREVIEW next to the current one
- * (goat-ladder.ts) until Cory approves it. Pure: built from the same lore shapes.
+ * GOAT Ladder, new formula (Nov 26, 2026). Every league sees it once the site admin turns it on
+ * (goat-formula.functions.ts); until then it's an admin preview next to goat-ladder.ts. Pure: built from the same lore shapes.
  *
  * What's different from the current formula:
  *  A. Only finished seasons count for longevity, Sacko, playoff trips and the regular-season #1
@@ -30,6 +30,9 @@ import {
   draftGrades, isStarter, optimalScore, standings, tradeValue,
   type LoreGame, type LorePick, type LoreRosterRow, type LoreTrade,
 } from "./league-lore";
+
+/** Raise this when the scoring rules change: saved copies built with an older number aren't shown to leagues. */
+export const GOAT2_VERSION = 2;
 
 export const GOAT2 = {
   title: 15, runnerUp: 6, regCrown: 5, playoff: 2.5, sacko: 3,

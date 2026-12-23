@@ -3270,3 +3270,6 @@ Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladde
 - Pantheon, Immortal and Dynasty need a title; without one the ceiling is Playoff Threat.
 - Lore cache key not bumped (same shape, and the old copy keeps History opening at once): a saved copy shows the old preview once, then rebuilds behind it.
 - Plan: switch the league over after this season's title games.
+
+## GOAT Ladder: switch to make the new formula public (Dec 22, 2026)
+`goat-formula.functions.ts`: site_settings `goat_formula_v2` ({ live }), site admin only to set, any signed-in member can read, off by default. The card with the button is at the top of History → GOAT Ladder (site admin only). On = every league sees goat-ladder-v2 in the normal ladder (sorts, full screen, how it's scored, career links); the admin keeps "Compare to old". `goatPreview.v` (GOAT2_VERSION) marks which rules built a saved copy: a copy from before the last rule change is never shown as the live ladder, the old one stays up until the rebuild lands. Raise GOAT2_VERSION whenever the v2 scoring changes. No launch note was added to What's New (that posts to Discord).
