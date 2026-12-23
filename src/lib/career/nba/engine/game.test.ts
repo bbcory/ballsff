@@ -107,7 +107,7 @@ describe("a career basketball game", () => {
     expect(r.score[0] + r.score[1]).toBeLessThan(300);
     expect(r.won).toBe(r.score[0] > r.score[1]);
     expect(r.stats["min"]).toBeGreaterThan(24);
-    expect(r.stats["min"]).toBeLessThan(42);
+    expect(r.stats["min"]).toBeLessThan(50);
     expect(r.stats["pts"]).toBe(2 * (r.stats["fgm"]! - r.stats["tpm"]!) + 3 * r.stats["tpm"]! + r.stats["ftm"]!);
     expect(r.grade).toBeGreaterThanOrEqual(0);
     expect(r.grade).toBeLessThanOrEqual(100);

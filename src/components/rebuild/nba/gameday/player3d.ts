@@ -823,8 +823,9 @@ function reach(upper: THREE.Object3D, lower: THREE.Object3D, t: THREE.Vector3, p
   lower.rotation.set(-sign * th, 0, 0);
 }
 
-type Bit = "pass" | "cheer" | "three" | "slam" | "sad" | "clap" | "reach" | "swat" | "what";
-const BIT_T: Record<Bit, number> = { pass: 0.42, cheer: 1.5, three: 1.9, slam: 1.7, sad: 1.6, clap: 1.1, reach: 0.3, swat: 0.45, what: 1.5 };
+/** (Career adds the chosen celebrations: shrug, quiet, point, salute, rock.) */
+export type Bit = "pass" | "cheer" | "three" | "slam" | "sad" | "clap" | "reach" | "swat" | "what" | "shrug" | "quiet" | "point" | "salute" | "rock";
+const BIT_T: Record<Bit, number> = { pass: 0.42, cheer: 1.5, three: 1.9, slam: 1.7, sad: 1.6, clap: 1.1, reach: 0.3, swat: 0.45, what: 1.5, shrug: 1.7, quiet: 1.9, point: 1.5, salute: 1.6, rock: 2 };
 
 /**
  * The jump shot, the way it is coached, for a man whose shooting side is +x (mirrored for the rest). Each row is a
@@ -1071,7 +1072,7 @@ export class Rig {
   private glueR = 0;
   private glueL = 0;
   private dribK = 0;
-  private bit: { k: Bit; t: number; T: number; at: THREE.Vector3 | null } | null = null;
+  private bit: { k: Bit; t: number; T: number; at: THREE.Vector3 | null; st?: string | undefined } | null = null;
   /** Smoothed pose: [hipDrop, hipPitch, hipRoll, hipYaw, spinePitch, spineRoll, spineYaw, headYaw, headPitch, wristR, wristL, stance, hipZ]. */
   private ch = new Float32Array(13);
   private handR = new THREE.Vector3();
@@ -1759,7 +1760,8 @@ export class Rig {
         shotK = gone ? 2 + (s.t - s.rel) / 26 : s.t < lift ? s.t / lift : Math.min(2, 1 + (s.t - lift) / Math.max(1, s.ideal - lift));
       } else if (s.kind === "jumper" || s.kind === "ft") {
         drop = 0.03 * H + dip * 0.085 * H;
-        spinePitch = 0.1 * dip - up * 0.09;
+        // (Career: a fadeaway leans back off his man; a floater leans into it.)
+        spinePitch = 0.1 * dip - up * (s.st === "fade" ? 0.3 : s.st === "floater" ? -0.04 : 0.09);
         stance = 0.065 * H;
         if (!gone) {
           // Ball from the hip pocket, up past his face to above the forehead, and out.
@@ -1778,7 +1780,8 @@ export class Rig {
         const go = s.t / s.ideal;
         const g1 = clamp(go, 0, 1);
         const dunk = s.kind === "dunk";
-        const two = dunk && (this.hsh >>> 4) % 2 === 0;
+        // (Career: his chosen dunk; everyone else is one- or two-handed by who he is.)
+        const two = dunk && (s.st ? s.st === "two" : (this.hsh >>> 4) % 2 === 0);
         const rim = this.toLocal(cx.rim, _a);
         rim.x *= mx1;
         // Coming down: the legs reach for the floor again.
@@ -1790,16 +1793,27 @@ export class Rig {
           const cock = smooth(g1 / 0.55) * (1 - smooth((g1 - 0.62) / 0.3));
           const slam = smooth((g1 - 0.62) / 0.38);
           hipPitch = -0.12 * cock + 0.1 * slam;
-          spinePitch = 0.12 - 0.34 * cock + 0.2 * slam;
+          spinePitch = 0.12 - (s.st === "tomahawk" ? 0.52 : 0.34) * cock + (s.st === "tomahawk" ? 0.3 : 0.2) * slam;
           spineRoll = two ? 0 : 0.14 * cock * mx1;
           spineYaw = two ? 0 : 0.3 * (cock - slam * 0.4) * mx1;
           if (!gone) {
             // Up from the hip, back behind his ear, then down through it.
             const lift = smooth(g1 / 0.5);
             _bt.set((two ? 0 : lerp(0.1, 0.19, lift)) * H, lerp(0.58, two ? 1.16 : 1.17, lift) * H, lerp(0.17, two ? -0.03 : -0.07, smooth((g1 - 0.15) / 0.42)) * H);
+            if (s.st === "tomahawk") {
+              // All the way back behind his head before it comes down.
+              _bt.z -= 0.13 * H * cock;
+              _bt.y += 0.04 * H * cock;
+            } else if (s.st === "windmill") {
+              // Down past his hip and around in a full circle on the way up.
+              const a = clamp(g1 / 0.62, 0, 1) * TAU;
+              _bt.y -= (1 - Math.cos(a)) * 0.24 * H;
+              _bt.z += Math.sin(a) * 0.2 * H;
+              _bt.x += 0.05 * H * Math.sin(a * 0.5);
+            }
             _b.set(rim.x, rim.y + 0.62 - slam * 0.35, rim.z - 0.1);
             ballT = _bt.lerp(_b, slam);
-            ballRate = 60;
+            ballRate = s.st === "windmill" ? 90 : 60;
             glueR = 1;
             glueL = two ? 1 : 1 - smooth(g1 / 0.3);
           }
@@ -1824,21 +1838,24 @@ export class Rig {
           }
         } else {
           hipPitch = 0;
-          spinePitch = lerp(0.2, -0.04, rise);
+          spinePitch = lerp(0.2, s.st === "reverse" ? -0.2 : -0.04, rise);
           spineRoll = 0.17 * rise * mx1;
-          spineYaw = -0.16 * rise * mx1;
+          // (Career: on a reverse he turns his back to the floor and lays it up over his head.)
+          spineYaw = (s.st === "reverse" ? 0.75 : -0.16) * rise * mx1;
           if (!gone) {
             // Two hands out of the dribble, then up on the fingertips of one, laid on the glass.
             const lift = smooth((g1 - 0.08) / 0.72);
-            _bt.set(lerp(0.08, 0.1, lift) * H, lerp(0.55, 1.1, lift) * H, lerp(0.18, 0.2, lift) * H);
-            _b.set(clamp(rim.x, -0.1 * H, 0.2 * H), Math.min(rim.y + 0.8, H * 1.3), clamp(rim.z * 0.6, 0.12 * H, 0.3 * H));
-            ballT = _bt.lerp(_b, smooth((g1 - 0.55) / 0.45));
+            const roll = s.st === "fingerroll";
+            _bt.set(lerp(0.08, 0.1, lift) * H, lerp(roll ? 0.42 : 0.55, roll ? 0.82 : 1.1, lift) * H, lerp(0.18, roll ? 0.3 : 0.2, lift) * H);
+            _b.set(clamp(rim.x, -0.1 * H, 0.2 * H), Math.min(rim.y + (roll ? 0.3 : 0.8), H * (roll ? 1.2 : 1.3)), clamp(rim.z * (roll ? 0.9 : 0.6), 0.12 * H, (roll ? 0.42 : 0.3) * H));
+            ballT = _bt.lerp(_b, smooth((g1 - (roll ? 0.7 : 0.55)) / (roll ? 0.3 : 0.45)));
             ballRate = 60;
             glueR = 1;
             glueL = 1 - smooth((g1 - 0.25) / 0.25);
           }
           palmR = 1;
-          bendR = lerp(0.6, 1.15, smooth(g1 / 0.4)) * (1 - smooth((go - 0.96) / 0.12) * 0.75);
+          // (Career: a finger roll stays underhand and rolls off the fingertips.)
+          bendR = s.st === "fingerroll" ? lerp(0.6, -0.35, smooth((g1 - 0.4) / 0.5)) : lerp(0.6, 1.15, smooth(g1 / 0.4)) * (1 - smooth((go - 0.96) / 0.12) * 0.75);
           palmL = 0.7;
           bendL = 0.1;
           // The other forearm keeps the shot blocker off.
@@ -1852,7 +1869,7 @@ export class Rig {
         }
       } else {
         // Driving: one knee comes up, the ball goes at the rim.
-        const two = s.kind === "dunk" && (this.hsh >>> 4) % 2 === 0;
+        const two = s.kind === "dunk" && (s.st ? s.st === "two" : (this.hsh >>> 4) % 2 === 0);
         const go = smooth(s.t / s.ideal);
         drop = 0.03 * H + dip * 0.07 * H;
         spinePitch = 0.16 - go * 0.1;
@@ -1863,22 +1880,34 @@ export class Rig {
             // Cocked back, then thrown down through it.
             const cock = Math.sin(clamp(go / 0.75, 0, 1) * Math.PI);
             const slam = smooth((go - 0.6) / 0.4);
-            _bt.set((two ? 0 : 0.14) * H, lerp(0.62, 1.2, smooth(go / 0.6)) * H, (0.12 - cock * (two ? 0.12 : 0.2)) * H);
+            _bt.set((two ? 0 : 0.14) * H, lerp(0.62, 1.2, smooth(go / 0.6)) * H, (0.12 - cock * (two ? 0.12 : s.st === "tomahawk" ? 0.36 : 0.2)) * H);
+            if (s.st === "windmill") {
+              // (Career) Down past his hip and around in a full circle on the way up.
+              const a = clamp(go / 0.62, 0, 1) * TAU;
+              _bt.y -= (1 - Math.cos(a)) * 0.24 * H;
+              _bt.z += Math.sin(a) * 0.2 * H;
+            }
             _b.set(rim.x, rim.y + 0.55 - slam * 0.3, rim.z - 0.15);
             ballT = _bt.lerp(_b, slam);
             glueR = 1;
             glueL = two ? 1 : 0;
-            spinePitch = 0.1 - cock * 0.3 + slam * 0.35;
+            spinePitch = 0.1 - cock * (s.st === "tomahawk" ? 0.5 : 0.3) + slam * 0.35;
             if (!two) hL.set(-L.shX - 0.14 * H, H * 0.62, 0.08 * H);
             poleR.set(0.7, -0.3, -0.6);
           } else {
-            _bt.set(0.13 * H, lerp(0.6, 0.86, go) * H, 0.16 * H);
-            _b.set(rim.x * 0.8, Math.min(rim.y + 0.9, H * 1.34), rim.z * 0.55);
-            ballT = _bt.lerp(_b, smooth((go - 0.25) / 0.75));
+            const roll = s.st === "fingerroll";
+            _bt.set(0.13 * H, lerp(roll ? 0.42 : 0.6, roll ? 0.7 : 0.86, go) * H, (roll ? 0.24 : 0.16) * H);
+            _b.set(rim.x * (roll ? 0.95 : 0.8), Math.min(rim.y + (roll ? 0.35 : 0.9), H * (roll ? 1.22 : 1.34)), rim.z * (roll ? 0.85 : 0.55));
+            ballT = _bt.lerp(_b, smooth((go - (roll ? 0.45 : 0.25)) / (roll ? 0.55 : 0.75)));
             glueR = 1;
             hL.set(-L.shX - 0.1 * H, H * 0.66, 0.12 * H);
-            poleR.set(0.5, -0.8, 0.2);
-            wristR = lerp(-0.8, 0.2, go);
+            poleR.set(roll ? 0.15 : 0.5, roll ? -1 : -0.8, roll ? 0.6 : 0.2);
+            // (Career: a finger roll stays underhand; a reverse turns his back to the floor.)
+            wristR = s.st === "fingerroll" ? lerp(-0.8, -1.3, go) : lerp(-0.8, 0.2, go);
+            if (s.st === "reverse") {
+              spineYaw = 0.75 * go * mx1;
+              spinePitch = 0.16 - go * 0.34;
+            }
           }
           ballRate = 34;
         }
@@ -1926,6 +1955,16 @@ export class Rig {
       drop = (q[14]! + (air || shotK < 2 ? 0 : 0.03)) * H + (air ? 0 : this.land * 0.075 * H);
       hipPitch = q[15]!;
       spinePitch = q[16]! + (air ? 0 : this.land * 0.12);
+      // (Career: a fadeaway leans back off his man; a hook turns side-on and sweeps the ball over his head.)
+      const lean = s && !gone ? smooth(clamp(shotK, 0, 2) / 1.2) : s ? 1 - smooth((shotK - 2) / 0.5) : 0;
+      if (s?.st === "fade" || s?.st === "floater") spinePitch -= (s.st === "fade" ? 0.24 : -0.1) * lean;
+      if (s?.st === "hook") {
+        spineRoll = 0;
+        hipYaw += 0.9 * mx1 * lean;
+        hR.x += 0.1 * H * lean;
+        hR.y += 0.08 * H * lean;
+        hL.set(-L.shX - 0.12 * H, H * 0.78, 0.16 * H);
+      }
       hipYaw = q[17]! * mx1 * keep;
       spineYaw = 0.04 * mx1;
       hipRoll = spineRoll = 0;
@@ -2033,13 +2072,34 @@ export class Rig {
           // Both hands through the ball toward the man it went to.
           at.y = 0;
           at.normalize();
-          hR.lerp(_b.set(at.x * 0.3 * H + 0.06 * H, H * 0.74, Math.max(0.1, at.z) * 0.3 * H + 0.04 * H), f);
-          hL.lerp(_b.set(at.x * 0.3 * H - 0.06 * H, H * 0.74, Math.max(0.1, at.z) * 0.3 * H + 0.04 * H), f);
-          spinePitch += 0.16 * f;
-          spineYaw += clamp(-at.x, -1, 1) * 0.35 * f;
-          wristR = wristL = 0.9 * f;
-          rateR = rateL = 34;
-          lookAt = bit.at;
+          if (bit.st === "behind") {
+            // Behind the back: the hand on the far side wraps it around his hips.
+            const side = at.x >= 0 ? -1 : 1;
+            (side > 0 ? hR : hL).lerp(_b.set(-side * 0.12 * H, H * 0.52, -0.13 * H), f);
+            (side > 0 ? hL : hR).lerp(_b.set(-side * (L.shX + 0.06 * H), H * 0.6, 0.1 * H), f * 0.6);
+            (side > 0 ? poleR : poleL).set(side, -0.2, -0.8);
+            spinePitch += 0.05 * f;
+            spineYaw += clamp(at.x, -1, 1) * 0.25 * f;
+            rateR = rateL = 38;
+          } else if (bit.st === "onehand" || bit.st === "nolook") {
+            // One hand, off the dribble side, wrist snapped at him.
+            const hand = at.x >= 0 ? hR : hL;
+            hand.lerp(_b.set(at.x * 0.42 * H, H * 0.7, Math.max(0.1, at.z) * 0.34 * H + 0.05 * H), f);
+            spinePitch += 0.1 * f;
+            spineYaw += clamp(-at.x, -1, 1) * 0.3 * f;
+            if (at.x >= 0) wristR = 1.1 * f;
+            else wristL = 1.1 * f;
+            rateR = rateL = 38;
+          } else {
+            hR.lerp(_b.set(at.x * 0.3 * H + 0.06 * H, H * 0.74, Math.max(0.1, at.z) * 0.3 * H + 0.04 * H), f);
+            hL.lerp(_b.set(at.x * 0.3 * H - 0.06 * H, H * 0.74, Math.max(0.1, at.z) * 0.3 * H + 0.04 * H), f);
+            spinePitch += 0.16 * f;
+            spineYaw += clamp(-at.x, -1, 1) * 0.35 * f;
+            wristR = wristL = 0.9 * f;
+            rateR = rateL = 34;
+          }
+          // No-look: his eyes stay on the rim while the ball goes the other way.
+          lookAt = bit.st === "nolook" ? cx.rim : bit.at;
         } else if (bit.k === "cheer") {
           const pump = Math.abs(Math.sin(bit.t * 9)) * 0.1 * H;
           hR.lerp(_b.set(L.shX + 0.03 * H, H * 0.9 + pump, 0.14 * H), f);
@@ -2070,6 +2130,40 @@ export class Rig {
           poleR.set(1, 0.1, 0.2);
           poleL.set(-1, 0.1, 0.2);
           spinePitch += 0.12 * f;
+        } else if (bit.k === "shrug") {
+          // Palms up, shoulders up: what did you expect.
+          hR.lerp(_b.set(L.shX + 0.16 * H, H * 0.7, 0.12 * H), f);
+          hL.lerp(_b.set(-L.shX - 0.16 * H, H * 0.7, 0.12 * H), f);
+          poleR.set(0.4, -1, 0.1);
+          poleL.set(-0.4, -1, 0.1);
+          wristR = wristL = -1.2 * f;
+          drop -= 0.012 * H * f;
+        } else if (bit.k === "quiet") {
+          // One finger to the lips, walking back.
+          hR.lerp(_b.set(0.012 * H, H * 0.905, 0.105 * H), f);
+          hL.lerp(_b.set(-L.shX - 0.05 * H, H * 0.52, 0.03 * H), f);
+          poleR.set(0.9, -0.5, 0.2);
+          rateR = 26;
+        } else if (bit.k === "point") {
+          // Points to the man who found him.
+          hR.lerp(_b.set(L.shX + 0.05 * H, H * 0.98, 0.36 * H), f);
+          hL.lerp(_b.set(-L.shX - 0.05 * H, H * 0.52, 0.03 * H), f);
+          poleR.set(0.5, -0.8, 0);
+          spinePitch -= 0.04 * f;
+        } else if (bit.k === "salute") {
+          hR.lerp(_b.set(0.085 * H, H * 0.965, 0.075 * H), f);
+          hL.lerp(_b.set(-L.shX - 0.03 * H, H * 0.5, 0), f);
+          poleR.set(1, 0.15, -0.1);
+          spinePitch -= 0.07 * f;
+          rateR = 30;
+        } else if (bit.k === "rock") {
+          // Rocks the baby.
+          const sw = Math.sin(bit.t * 7) * 0.06 * H;
+          hR.lerp(_b.set(0.05 * H + sw, H * 0.64, 0.17 * H), f);
+          hL.lerp(_b.set(-0.07 * H + sw, H * 0.61, 0.15 * H), f);
+          poleR.set(1, -0.5, 0);
+          poleL.set(-1, -0.5, 0);
+          spineRoll += (sw / H) * 1.6 * f;
         } else if (bit.k === "what") {
           hR.lerp(_b.set(L.shX + 0.2 * H, H * 0.62, 0.14 * H), f);
           hL.lerp(_b.set(-L.shX - 0.2 * H, H * 0.62, 0.14 * H), f);
@@ -2315,7 +2409,7 @@ export class Rig {
         const g1 = clamp(s.t / s.ideal, 0, 1);
         const sh = mir ? hL : hR;
         const of = mir ? hR : hL;
-        const two = s.kind === "dunk" && (this.hsh >>> 4) % 2 === 0;
+        const two = s.kind === "dunk" && (s.st ? s.st === "two" : (this.hsh >>> 4) % 2 === 0);
         const top = s.kind === "dunk" ? smooth((g1 - 0.66) / 0.3) : 0;
         const ox = two ? 0.058 * H : 0;
         sh.set(this.bl.x + ox * mx1, this.bl.y + lerp(two ? -0.045 : -0.088, 0.035, top) * H, this.bl.z + lerp(two ? -0.05 : 0.004, -0.085, top) * H);
@@ -2427,8 +2521,9 @@ export class Rig {
     return this.bones[right ? B.handR : B.handL]!.getWorldPosition(out);
   }
 
-  act(k: Bit, at?: THREE.Vector3) {
-    this.bit = { k, t: 0, T: BIT_T[k], at: at ? at.clone() : null };
+  /** `st`: Career's chosen way of doing it (a pass thrown one-handed, without looking, or behind the back). */
+  act(k: Bit, at?: THREE.Vector3, st?: string) {
+    this.bit = { k, t: 0, T: BIT_T[k], at: at ? at.clone() : null, st };
   }
 
   /** Something every player does a little differently. */

@@ -14,7 +14,10 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
 import { Arena } from "./arena3d";
 import { Fx } from "./fx3d";
-import { hash, Rig, type RigCtx, type TeamLook } from "./player3d";
+import { hash, Rig, type Bit, type RigCtx, type TeamLook } from "./player3d";
+
+/** Career: the celebration sets a created player can pick (lib/career/nba/engine/anims.ts), as the rig's moments. */
+const CELEBRATE: Record<string, Bit> = { flex: "slam", three: "three", pump: "cheer", shrug: "shrug", quiet: "quiet", point: "point", salute: "salute", rock: "rock" };
 import { realReady } from "./mocap";
 import type { Ent, Ev, HoopSim } from "@/lib/rebuild/nba/play/sim";
 
@@ -1016,7 +1019,7 @@ export class Court3D {
     const home = (i: number) => (sim.ents[i]?.team ?? 0) === 0;
     if (ev.k === "pass") {
       const to = sim.ents[ev.to];
-      this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined);
+      this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined, sim.ents[ev.e]?.pl.cx?.an?.["pass"]);
     } else if (ev.k === "reach") this.rigs[ev.e]?.act("reach", this.lastBall);
     else if (ev.k === "release") {
       const hot = !!sim.ents[ev.e]?.hot;
@@ -1030,7 +1033,9 @@ export class Court3D {
     }
     else if (ev.k === "make") {
       const big = ev.kind === "dunk" || ev.pts === 3;
-      this.rigs[ev.e]?.act(ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer");
+      // (Career: after a dunk or a three he does the celebration he picked.)
+      const own = big ? CELEBRATE[sim.ents[ev.e]?.pl.cx?.an?.["celebrate"] ?? ""] : undefined;
+      this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"));
       if (big) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 2 === 0) this.rigs[o.i]?.act("clap");
       if (ev.kind === "dunk") this.punch = ev.oop || ev.over !== undefined ? 1.7 : 1.25;
       if (big) a?.shout(ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : "THREE!", home(ev.e));

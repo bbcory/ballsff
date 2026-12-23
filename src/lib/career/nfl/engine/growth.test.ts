@@ -50,7 +50,7 @@ describe("football growth numbers", () => {
     };
     for (const pos of POS) {
       expect(lost(pos), pos).toBeGreaterThanOrEqual(6);
-      expect(lost(pos), pos).toBeLessThanOrEqual(12);
+      expect(lost(pos), pos).toBeLessThanOrEqual(pos === "RB" ? 34 : 12);
     }
     expect(lost("RB")).toBeGreaterThan(lost("WR"));
     expect(fadeAge("RB")).toBeLessThan(fadeAge("WR"));

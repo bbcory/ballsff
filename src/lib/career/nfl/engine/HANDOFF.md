@@ -215,12 +215,11 @@ What grows what:
   - `playQuality(grade)`: a grade of 85 or better keeps all of it, a 70 keeps 45%, a bad game 25%.
   - `GAIN[pos][group]`: the size of each group for the position, worked out by the script.
 - The core then applies age (`growth.age`): full speed through 23, sliding to 60% at 27, 45% at 30, 20% late.
-- **The body** (speed, acceleration, agility, strength) fades by the `FADE` table: a running back from 28 (2 a year,
-  10 down at 32, then 3 a year after 34), WR / CB / EDGE / LB / S from 31 (2, 2.5, 3, 3, then 3.5), tight end from 32,
-  quarterback from 32 (his legs; his arm and reads hold). From that age games stop paying `phy`.
-  **In a real career this only shows once two other files change** (REQUESTS.md, with the exact lines): the core's
-  `birthday` has to lower the ceiling with the rating, and the world's Sim has to use `simGrowth`. Without them
-  training buys the fade straight back and every position holds its peak to 35.
+- **The body** (speed, acceleration, agility, strength) fades by the `FADE` table: WR / CB / EDGE / LB / S from 31
+  (2, 2.5, 3, 3, then 3.5 a year), tight end and quarterback from 32 (a quarterback's legs only; his arm and reads
+  hold). A running back goes from 28 at 4 to 5 a year, which is past PLAN.md's 6 to 12: Main asked for about 5 overall
+  down at 30 and 10 at 33. From the fade age played games stop paying `phy`, and the core's `birthday` lowers the
+  ceiling with the rating, so training wins back about a third.
 - **Sim games**: `engine.simGrowth(pos, age, grade, share)` hands a simulated game the growth of a played one
   (`PER_GAME` in `growth.ts` × quality × `GAIN`). The world's Sim has to call it (asked in REQUESTS.md); until it
   does, simmed careers grow on the world's own scale, which is much faster than these numbers.
@@ -237,7 +236,7 @@ through the core's own `growFrom`, `place` and `birthday`. Result on Dec 23, 202
 | Average played is about 85% of the way at 26 | 80% to 90% by build, middle 85% |
 | Well-built, well-played peak 90–95 | 90 to 94 (99 needs breakthroughs) |
 | No build's median peak more than 2 from the others at its position | Biggest gap at a position: 1.5 from the middle |
-| Body 6–12 down by 34 | RB 12, WR / CB / EDGE / LB / S 11, TE 9, QB 6 |
+| Body 6–12 down by 34 | RB 33 (on purpose, see above), WR / CB / EDGE / LB / S 11, TE 9, QB 6 |
 
 What the script assumes, because it is not mine to decide:
 

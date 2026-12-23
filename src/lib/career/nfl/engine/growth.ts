@@ -35,11 +35,11 @@ export const PHYSICAL = ["spd", "acc", "agi", "str"];
 
 /**
  * When the body starts to go and how fast, by position: `years` is the points lost each birthday from age `from`,
- * `late` every year after that. A back loses a step at once and is 10 down at 32; most others hold to 31 and then
- * go quickly; a tight end and a quarterback last longest. Every position is 6 to 12 down at 34 (PLAN.md).
+ * `late` every year after that. A back goes first and fast: about 5 overall down at 30 and 10 at 33, past PLAN.md's
+ * range, as Main asked. Everyone else holds to 31 or 32 and is 6 to 12 down at 34 (PLAN.md).
  */
 const FADE: Partial<Record<CareerPos, { from: number; years: number[]; late: number }>> = {
-  RB: { from: 28, years: [2, 2, 2, 2, 2, 1, 1], late: 3 },
+  RB: { from: 28, years: [5, 5, 4, 4, 5, 5], late: 5 },
   TE: { from: 32, years: [2.5, 3, 3], late: 3.5 },
   QB: { from: 32, years: [2, 2, 2], late: 3 },
 };

@@ -10,7 +10,7 @@
  * decides inside them. Tuning numbers that touch make chances live in shot.ts next to the engine's own.
  */
 import type { LookPatch } from "./appearance";
-import { fineOf, fxOf, SIG_CHARGE, SIG_STEPS, type BadgeId, type CareerExt, type CareerRules } from "./career";
+import { anOf, DUNK_STEPS, EURO_OPEN, FADE_DRIFT, FADE_OPEN, fineOf, FLOATER_BLOCK, fxOf, HANDLES, HOOK_BLOCK, RELEASE, REVERSE_BLOCK, SIG_CHARGE, SIG_STEPS, type BadgeId, type CareerExt, type CareerRules } from "./career";
 import { makeRng, type Rng } from "@/lib/games/rng";
 import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
@@ -64,6 +64,8 @@ export interface ShotState {
   plan?: number;
   /** His speed when he gathered, feet a second (Career's badges read it). */
   sp?: number;
+  /** Career: the chosen move this shot is ("euro", "reverse", "floater", "fade", "hook", a dunk's id…), for the game and the drawing. */
+  st?: string;
 }
 
 export interface Ent {
@@ -1039,12 +1041,13 @@ export class HoopSim {
     const go = (kind === "cross" ? 1.55 : kind === "burst" ? 1.42 : kind === "back" ? 1.3 : 0) * scale(hnd, 0.011, 0.72, 1.3);
     e.mvx = dir ? (sx / m) * top * go : 0;
     e.mvy = dir ? (sy / m) * top * go : 0;
-    e.mv = kind === "hesi" ? 9 : kind === "back" ? 13 : 15;
+    const pack = HANDLES[anOf(e.pl, "handles") ?? ""] ?? HANDLES["basic"]!;
+    e.mv = (kind === "hesi" ? 9 : kind === "back" ? 13 : 15) - pack[0];
     e.mk = MOVES.indexOf(kind);
     // The step out of it is quicker than he can otherwise go (a step back is for the shot, not the drive).
     e.burst = kind === "back" ? 0 : Math.round(clamp(30 + (hnd - 70) * 0.7, 14, 48) * (1 + this.bx(e.pl, "quick")));
     // And how soon he can go again: the best string moves together.
-    e.cd = Math.round(clamp(46 - (hnd - 70) * 0.75, 28, 64));
+    e.cd = Math.round(clamp(46 - (hnd - 70) * 0.75, 28, 64)) - pack[1];
     const roll = this.rng.next();
     let timed = false;
     let beat = 0;
@@ -1203,13 +1206,45 @@ export class HoopSim {
     this.oop = lob;
     e.act = "shoot";
     e.mv = 0;
-    e.shot = { kind: read.kind, t: lob ? LIFT.dunk + 3 : 0, ideal: IDEAL[read.kind], lift: LIFT[read.kind], rel: -1, read, pw, gw: pw + SHOT.goodPad, auto, open, gx: e.x, gy: e.y, ...(this.career ? { sp: Math.hypot(e.vx, e.vy) } : {}) };
+    const style = this.career && !ftShot ? this.styleOf(e, read, open) : undefined;
+    const rel = style === undefined && read.kind === "jumper" ? RELEASE[anOf(e.pl, "jumper") ?? ""] : undefined;
+    e.shot = { kind: read.kind, t: lob ? LIFT.dunk + 3 : 0, ideal: rel ? rel[0] : style && DUNK_STEPS[style] && !lob ? DUNK_STEPS[style]! : IDEAL[read.kind], lift: rel ? rel[1] : LIFT[read.kind], rel: -1, read, pw: pw + (rel ? rel[2] : 0), gw: pw + (rel ? rel[2] : 0) + SHOT.goodPad, auto, open, gx: e.x, gy: e.y, ...(this.career ? { sp: Math.hypot(e.vx, e.vy) } : {}), ...(style ? { st: style } : {}) };
+    // A fadeaway drifts back off his man.
+    if (style === "fade") {
+      const d = rimDist(e.x, e.y) || 1;
+      e.vx = ((e.x - CT.rimX) / d) * FADE_DRIFT;
+      e.vy = ((e.y - CT.rimY) / d) * FADE_DRIFT;
+    }
     // Defenders close enough to matter see it go up a beat later (sooner for the smart ones).
     for (const d of this.ents) {
       if (ftShot || d.side === e.side || d.stun > 0 || d.jump > 0) continue;
       if (Math.hypot(d.x - e.x, d.y - e.y) < 9) d.react = d.hands > 0 ? 4 : Math.round(clamp(15 - (d.pl.a.iq - 60) * 0.2 - (d.pl.a.pdf - 60) * 0.08, 5, 17));
     }
     this.events.push({ k: "gather", n: this.n, e: e.i, kind: read.kind });
+  }
+
+  /**
+   * Career: which of his chosen moves this shot is, if any. A lay-up is his lay-up package when the floor allows
+   * it (a reverse needs to come from the side, a Euro step needs a defender to step around, a floater is a runner
+   * from outside lay-up range); a dunk is his dunk package; a jump shot with a man on him inside 17 feet is his
+   * post move.
+   */
+  private styleOf(e: Ent, read: ShotRead, open: number): string | undefined {
+    const pl = e.pl;
+    if (!pl.cx?.an) return undefined;
+    const sp = Math.hypot(e.vx, e.vy);
+    if (read.kind === "dunk") return anOf(pl, "dunk");
+    if (read.kind === "layup") {
+      const lay = anOf(pl, "layup");
+      if (lay === "reverse") return Math.abs(e.x - CT.rimX) > 3 && e.y < CT.rimY + 5 ? "reverse" : undefined;
+      if (lay === "euro") return sp > 6 && open < 0.5 ? "euro" : undefined;
+      return lay === "fingerroll" ? lay : undefined;
+    }
+    if (read.kind !== "jumper") return undefined;
+    if (anOf(pl, "layup") === "floater" && read.dist >= 5 && read.dist <= 11 && sp > 4) return "floater";
+    const post = anOf(pl, "post");
+    if (post && post !== "plain" && read.dist < 17 && open < -0.1 && sp < 4) return post === "hook" ? (read.dist < 11 ? "hook" : undefined) : post;
+    return undefined;
   }
 
   /** The ball leaves his hand. Everything about the shot is decided here. */
@@ -1221,7 +1256,7 @@ export class HoopSim {
     e.since = 0;
     // The read was taken at the gather; a defender who closed out since then still counts.
     const isFt = s.kind === "ft";
-    const open = isFt ? s.open : this.openness(e);
+    const open = isFt ? s.open : clamp(this.openness(e) + (s.st === "euro" ? EURO_OPEN : s.st === "fade" ? FADE_OPEN : 0), -1, 1);
     const worth = (o0: number) => {
       const o = s.read.spot === 0 ? clamp(o0 + 0.42, -1, 1) : o0;
       return s.read.spot === 0 ? (o >= 0 ? o * SHOT.openRim : o * SHOT.tightRim) : o >= 0 ? o * SHOT.open : o * SHOT.tight;
@@ -1272,11 +1307,13 @@ export class HoopSim {
         const dist = Math.hypot(d.x - e.x, d.y - e.y);
         const reach = 3 + (d.pl.ht - 78) * 0.06;
         const front = (d.x - e.x) * (CT.rimX - e.x) + (d.y - e.y) * (CT.rimY - e.y) > 0;
-        if (dist > reach || !front) continue;
+        // A chase-down block comes from behind, on the run.
+        const chase = !front && this.career !== null && anOf(d.pl, "block") === "chase" && Math.hypot(d.vx, d.vy) > 8;
+        if (dist > reach || (!front && !chase)) continue;
         const blkBase = [0.34, 0.13, 0.05][read.spot]!;
         const up = 1 - d.jump / 28;
         const running = Math.hypot(d.vx, d.vy) > 8;
-        const p = blkBase * Math.pow(d.pl.a.blk / 62, 1.6) * (1 - (dist / reach) * 0.5) * (up > 0.22 && up < 0.78 ? 1.35 : 0.6) * (1 + (read.spot === 0 ? this.bx(d.pl, "rimprot") : 0) + (running ? this.bx(d.pl, "chase") : 0));
+        const p = blkBase * Math.pow(d.pl.a.blk / 62, 1.6) * (1 - (dist / reach) * 0.5) * (up > 0.22 && up < 0.78 ? 1.35 : 0.6) * (1 + (read.spot === 0 ? this.bx(d.pl, "rimprot") : 0) + (running ? this.bx(d.pl, "chase") : 0)) * (s.st === "reverse" ? REVERSE_BLOCK : s.st === "floater" ? FLOATER_BLOCK : s.st === "hook" ? HOOK_BLOCK : 1);
         if (p > top) {
           top = p;
           blocker = d;
@@ -1302,7 +1339,7 @@ export class HoopSim {
       z1: air ? CT.rimH - 1.2 : CT.rimH + (make ? 0 : 0.25),
       t: 0,
       T: flightSteps(read.dist, s.kind),
-      peak: s.kind === "dunk" ? 0.2 : s.kind === "layup" ? 1.3 : 2.4 + read.dist * 0.17,
+      peak: s.kind === "dunk" ? 0.2 : s.kind === "layup" ? (s.st === "fingerroll" ? 1.8 : 1.3) : 2.4 + read.dist * 0.17 + (s.st === "floater" ? 1.6 : s.st === "hook" ? 0.8 : 0),
       make,
       swish: make && (tm.grade === "perfect" || r[1] < 0.5),
       air,
@@ -1806,14 +1843,17 @@ export class HoopSim {
       } else if (s.kind === "jumper") {
         // Plant and go straight up; what speed he had carries him a little (a fade or a lean).
         const sp = Math.hypot(e.vx, e.vy);
-        const cut = Math.max(0, sp - BRAKE * 0.55 * DT) / (sp || 1);
+        // (Career: a fadeaway keeps drifting back.)
+        const cut = s.st === "fade" ? 0.975 : Math.max(0, sp - BRAKE * 0.55 * DT) / (sp || 1);
         e.vx *= cut;
         e.vy *= cut;
       } else if (s.rel < 0) {
         // Glide to the front of the rim so the top of the jump is at the basket.
         const d = rimDist(e.x, e.y) || 1;
-        const tx = CT.rimX + ((e.x - CT.rimX) / d) * 1.5;
-        const ty = CT.rimY + ((e.y - CT.rimY) / d) * 1.5;
+        // (Career: a reverse lay-up goes under the rim and finishes on the far side.)
+        const far = s.st === "reverse" ? -1 : 1;
+        const tx = CT.rimX + ((e.x - CT.rimX) / d) * 1.5 * far;
+        const ty = s.st === "reverse" ? CT.rimY + 0.9 : CT.rimY + ((e.y - CT.rimY) / d) * 1.5;
         const left = Math.max(1, s.ideal - s.t) * DT;
         const vx = (tx - e.x) / left;
         const vy = (ty - e.y) / left;
@@ -1821,6 +1861,12 @@ export class HoopSim {
         const cap = Math.min(1, 20 / (sp || 1));
         e.vx = vx * cap;
         e.vy = vy * cap;
+        if (s.st === "euro") {
+          // A Euro step: one long step to the side, then back across, landing where a straight line would have.
+          const sway = Math.sin((s.t / s.ideal) * Math.PI * 2) * 10 * (e.i % 2 ? 1 : -1);
+          e.vx += (-(CT.rimY - e.y) / d) * sway;
+          e.vy += ((CT.rimX - e.x) / d) * sway;
+        }
       } else {
         e.vx *= 0.9;
         e.vy *= 0.9;
