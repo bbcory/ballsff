@@ -11,8 +11,8 @@ Owner: the Football engine chat (Prompt 1). Branch `claude/career-nfl-engine`, m
 | 3 | Full game and Moments, handing back a `GameResult` | **Done** (Dec 23, 2026). |
 | 4 | Badges (about 40, five rarities) working in the engine | **Done** (Dec 23, 2026): 35 skill badges and 13 signature abilities. |
 | 5 | Animation unlocks and sets | **Done** (Dec 23, 2026): 33 sets in 10 slots, each looked at as a strip of frames. No hurdle (the engine has none). |
-| 6 | Playing as one player: TE, EDGE, LB, S | Not started |
-| 7 | Growth and wear numbers, checked by simulated careers | First numbers in `growth.ts`; the check script is not written |
+| 6 | Playing as one player: TE, EDGE, LB, S | **Done** (Dec 23, 2026): all four checked on screen and in tests. |
+| 7 | Growth and wear numbers, checked by simulated careers | **Done** (Dec 23, 2026): 1,000 careers × 2 ways of playing × 48 starter builds, every check inside the PLAN.md targets. |
 
 `src/components/career/nfl/engine/index.ts` exports a working `GameScreen` (it loads the field only when a game opens).
 
@@ -190,6 +190,63 @@ Engine add-ons for this (inert without `perks` / `abilities`): `PlayOptions.perk
   and the press is decided in one instant with nothing to draw yet.
 - `table.unlocks(k)` now also lists the sets a rating opens.
 
+## Part 6: tight end, edge, linebacker, safety
+
+Same game screen and the same down wrapper as the first four. What each one does on a snap:
+
+- **TE**: a receiver's controls (his own stick, CUT on the break, CATCH) on pass plays he has a route on; on runs
+  and when kept in he blocks and is graded on the block (`blk` growth).
+- **EDGE**: lined up on the edge with "Beat your blocker": Jump In's own rusher controls. Pressures, sacks and
+  run stops are graded; `rush` and `rund` grow.
+- **LB / S**: Jump In's defender controls in his zone or on his man, SWAT and PICK on the throw. `cov`, `rund`,
+  `ball` grow, and `rush` when he is sent.
+- Checked on screen (two snaps each, screenshots looked at) and by `session.test.ts` (a Moments game each).
+- Known rough edge: an edge rusher also sees the SWAT / PICK buttons (they are Jump In's defender buttons). They
+  work (a batted ball at the line) but he rarely needs them.
+
+## Part 7: growth and wear (`growth.ts`, `scripts/careers.ts`)
+
+What grows what:
+
+- Every snap he plays pays a little into the groups of his job (`down.ts`), and what he does on it pays more:
+  completions pay `pass` (deep ones and throws on the move pay `arm`), carries `run`, catches and open routes
+  `rec`, held blocks `blk`, pressures and sacks `rush`, tackles and stops `rund`, tight coverage `cov`, hands on the
+  ball `ball`. Anything at full speed pays `phy`; the right read pays `men`.
+- The game's total is then multiplied by two things in `session.ts`:
+  - `playQuality(grade)`: a grade of 85 or better keeps all of it, a 70 keeps 45%, a bad game 25%.
+  - `GAIN[pos][group]`: the size of each group for the position, worked out by the script.
+- The core then applies age (`growth.age`): full speed through 23, sliding to 60% at 27, 45% at 30, 20% late.
+- **The body**: fades from 27 (RB), 28 (most) or 29 (QB): 1 point a year for three years, 1.5 for three, then 2.
+  From that age games stop paying `phy` (`gainOf(pos, "phy", age)` is 0), so the fade is real.
+- **Wear** per game = hits taken × 0.07 + snaps × 0.008, capped at 10. Measured per game: QB 0.5, RB 2.4, WR 1.1,
+  TE 1.0, EDGE 0.6, LB 0.9, CB 0.6, S 0.8. Injury chance per game = hits × 0.16% × (1 + his wear / 60), never over 6%.
+
+The check (`bun src/lib/career/nfl/engine/scripts/careers.ts check 1000`): for each of the 48 starter builds,
+1,000 careers played well (grade 85 ± 7) and 1,000 played average (70 ± 7), high school to 35, growth and birthdays
+through the core's own `growFrom`, `place` and `birthday`. Result on Dec 23, 2026, all 144 checks inside the targets:
+
+| Target in PLAN.md | Result |
+| --- | --- |
+| Well played reaches its ceilings around 26 | Within a point of ceiling overall at 26 for 42 builds, 25 for 2, 27 for 4 |
+| Average played is about 85% of the way at 26 | 80% to 90% by build, middle 85% |
+| Well-built, well-played peak 90–95 | 90 to 94 (99 needs breakthroughs) |
+| No build's median peak more than 2 from the others at its position | Biggest gap at a position: 1.5 from the middle |
+| Body 6–12 down by 34 | QB 8, RB 12, everyone else 10 |
+
+What the script assumes, because it is not mine to decide:
+
+- Training: one training point a week in season and six each offseason, put where he is furthest from his
+  ceiling, the same for a good and an average player. If the world hands out many more than that, careers finish
+  earlier: rerun `solve` (it prints a new `GAIN`) after changing the number at the top of `career()`.
+- Training points never go into speed, acceleration, agility or strength once the body has started to go. The
+  core's `place` does allow that today, and a player who spent every point there could hold most of the fade
+  off. Asked of Main in REQUESTS.md.
+- The scripted thumb plays about a 68 whatever skill it is given, so "well played" is modeled as the grade, not
+  by playing thousands of real games. `measure` (slow, real games) rewrites `scripts/measured.json`, which holds
+  what one real game hands out per position; `solve` and the check read it.
+- Rerun `measure` → `solve` → check after changing what a down pays (`down.ts`), the group shares, or the core's
+  cost of a point (`need` in `career/math.ts`).
+
 ## Decisions worth knowing
 
 - Receivers' route running (`rte`) is on the running back's table even though Rebuild's own running backs don't
@@ -204,5 +261,6 @@ Engine add-ons for this (inert without `perks` / `abilities`): `PlayOptions.perk
 ## Commands
 
 - Tests: `bunx vitest run src/lib/career`
+- Growth check: `bun src/lib/career/nfl/engine/scripts/careers.ts check 1000` (`measure`, then `solve`, to remake the numbers)
 - Tune the pool: `bun src/lib/career/nfl/engine/scripts/tune.ts`
 - Remake "plays like": `bun src/lib/career/nfl/engine/scripts/like.ts`

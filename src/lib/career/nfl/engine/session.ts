@@ -22,6 +22,7 @@ import type { Player, StatLine } from "@/lib/rebuild/types";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
 import { animsOf } from "./anims";
 import { badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
+import { gainOf, playQuality } from "./growth";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, toPlayer } from "./me";
 
@@ -401,7 +402,10 @@ export class CareerSession {
     for (const r of this.reports) for (const g of r.growth) by[g.group] = (by[g.group] ?? 0) + g.amount;
     const simStats = Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, v * (1 - share)]));
     for (const g of lineGrowth(this.job, simStats, this.simSnaps)) by[g.group] = (by[g.group] ?? 0) + g.amount * 0.7;
-    const growth = Object.entries(by).map(([group, amount]) => ({ group, amount: Math.round(amount * 100) / 100 })).filter((g) => g.amount > 0);
+    // How well he played scales what he takes from it (an A game the lot, an ordinary one 85%, a poor one 70%), then
+    // each group is brought to the size the simulated-careers check asks for (growth.ts GAIN).
+    const quality = playQuality(grade);
+    const growth = Object.entries(by).map(([group, amount]) => ({ group, amount: Math.round(amount * quality * gainOf(this.pos, group, this.ask.player.age) * 100) / 100 })).filter((g) => g.amount > 0);
     const feats: Record<string, number> = {};
     for (const r of this.reports) for (const [k, v] of Object.entries(r.feats)) feats[k] = (feats[k] ?? 0) + v;
     const fired: Record<string, number> = {};

@@ -225,6 +225,24 @@ export class CareerDown {
     // Everybody ran and thought on every snap.
     grow("phy", 0.12);
     grow("men", 0.08);
+    // And did his job's work whether or not the ball found him: reps count, plays count for more.
+    const passing = play.kind !== "run";
+    if (this.job === "qb") {
+      if (passing) (grow("pass", 0.08), grow("arm", 0.06), grow("run", 0.04));
+    } else if (this.job === "skill") {
+      const routed = !!(sim.routes as Record<string, unknown>)[me.role];
+      if (passing && routed) grow("rec", 0.08);
+      else grow("blk", 0.12);
+      if (s_pos(this.s) === "RB") grow("run", 0.05);
+    } else if (me.role.startsWith("DL") || sim.rushes(me)) {
+      grow(passing ? "rush" : "rund", 0.16);
+      grow("rund", 0.04);
+    } else {
+      grow(passing ? "cov" : "rund", 0.13);
+      grow("ball", 0.03);
+      grow("rund", 0.03);
+      if (s_pos(this.s) === "LB" || s_pos(this.s) === "S") grow("rush", 0.02);
+    }
 
     if (this.job === "qb") {
       const ring = this.targetRingAtThrow;
@@ -261,7 +279,8 @@ export class CareerDown {
         line = done ? (ring === 2 ? `Hit ${last(r.target)} open for ${r.yards}.` : `Fit it in to ${last(r.target)} for ${r.yards}.`) : ring === 0 ? `Forced it to ${last(r.target)} in coverage.` : `Incomplete to ${last(r.target)}.`;
         if (done) {
           grow("pass", 0.8 + (ring === 1 ? 0.3 : 0));
-          if (r.air >= 20) grow("arm", 1);
+          grow("arm", Math.min(1.2, Math.max(0, r.air) / 22) + (this.movingAtThrow ? 0.4 : 0));
+          if (this.pressureAtThrow > 0.5) grow("run", 0.4);
           if (ring === 2) grow("men", 0.4);
           this.bump(r.air >= 20 ? "pass.deep" : r.air >= 10 ? "pass.mid" : "pass.short");
           if (this.pressureAtThrow > 0.55) this.bump("pass.pressure");
@@ -447,6 +466,7 @@ export class CareerDown {
 }
 
 const s_short = (s: DownSetup) => s.togo <= 2;
+const s_pos = (s: DownSetup) => s.pos;
 
 /**
  * The computer's quarterback when the person is a receiver or a back. He reads one man at a time like the engine's
