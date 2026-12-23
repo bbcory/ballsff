@@ -1,6 +1,6 @@
 /** Gameday, Play: two sides, three ways to play, one button. */
 import { useEffect, useState, type ReactNode } from "react";
-import { BookOpen, Dumbbell, Settings2, Shuffle, SlidersHorizontal } from "lucide-react";
+import { BookOpen, ChevronRight, Dumbbell, Settings2, Shuffle, SlidersHorizontal } from "lucide-react";
 import { LEVELS as BALL_LEVELS, SidesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { LEVELS as HOOP_LEVELS, useHoopPrefs } from "@/components/rebuild/nba/gameday/prefs";
 import { useApp } from "@/components/rebuild/app/use-app";
@@ -36,7 +36,7 @@ const average = (sport: RankedSport) => TEAM_POWER[sport].reduce((a, b) => a + b
 const SWIPED = "bb-gameday-swiped";
 
 /** Two sides, who you play, one button. Everything fits on the screen; the settings are a tap away. */
-export function PlayTab({ g, onFriend }: { g: Gameday; onFriend: () => void }) {
+export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standings. */ onRank: () => void; g: Gameday; onFriend: () => void }) {
   const { sport, mode, setMode, home, signedIn, begin: onStart, signIn: onSignIn } = g;
   const [app, setApp] = useApp();
   const team = app.teams[sport];
@@ -121,7 +121,7 @@ export function PlayTab({ g, onFriend }: { g: Gameday; onFriend: () => void }) {
         {mode === "cpu" && (sport === "nfl" ? <BallLine onOpen={() => setSheet("set")} /> : <HoopLine onOpen={() => setSheet("set")} />)}
         {mode === "casual" && <p className="rx-line">{sport === "nfl" ? "Three drives each" : "Four 4-minute quarters"}, both phones at once. It doesn't touch your rank.</p>}
         {mode === "friend" && <p className="rx-line">Someone you know, both phones at once. Send an invite or use their code.</p>}
-        {mode === "ranked" && <RankedNote sport={sport} team={team} home={home} />}
+        {mode === "ranked" && <RankedNote sport={sport} team={team} home={home} onOpen={onRank} />}
         <button type="button" disabled={blocked} onClick={start} className="rx-cta">
           {cta}
         </button>
@@ -213,7 +213,7 @@ function HoopSetup() {
   );
 }
 
-function RankedNote({ sport, team, home }: { sport: RankedSport; team: number | undefined; home: HomeView | null }) {
+function RankedNote({ sport, team, home, onOpen }: { onOpen: () => void; sport: RankedSport; team: number | undefined; home: HomeView | null }) {
   const r = home?.ranks[sport];
   const nick = teamOf(sport, team)?.nick;
   // What this team is worth: against someone at your own rank with a middling team.
@@ -221,7 +221,7 @@ function RankedNote({ sport, team, home }: { sport: RankedSport; team: number | 
   const them = { rating: me.rating, power: average(sport) };
   const [up, down] = [ratingMove(me, them, 1, false), ratingMove(me, them, 0, false)].map((n) => Math.abs(n) * POINTS_PER);
   return (
-    <div className="flex items-center gap-3">
+    <button type="button" onClick={onOpen} aria-label="Your rank and the standings" className="flex w-full items-center gap-3 text-left">
       <RankMark rank={r?.rank ?? null} size={66} />
       <div className="min-w-0 flex-1">
         {r?.rank ? (
@@ -243,6 +243,7 @@ function RankedNote({ sport, team, home }: { sport: RankedSport; team: number | 
           </p>
         )}
       </div>
-    </div>
+      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+    </button>
   );
 }

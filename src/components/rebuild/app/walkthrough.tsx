@@ -46,7 +46,7 @@ export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey,
   const canPlay = info.jump;
 
   return (
-    <div className="rebuild fixed inset-0 z-[70] flex flex-col bg-background" style={varsOf(sport, team)} role="dialog" aria-modal="true" aria-label="Welcome to Rebuild">
+    <div className="rebuild fixed inset-0 z-[70] flex flex-col bg-background" style={varsOf(sport, team)} role="dialog" aria-modal="true" aria-label="Welcome to Gameday">
       <div className="flex h-14 shrink-0 items-center justify-between px-3 pt-[var(--safe-top)]" style={{ height: "calc(3.5rem + var(--safe-top, 0px))" }}>
         {step > 0 ? (
           <button type="button" aria-label="Back" onClick={() => setStep(step - 1)} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface-2">
@@ -72,13 +72,13 @@ export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey,
           {step === 0 && (
             <div className="flex min-h-[calc(100dvh-13rem)] flex-col justify-center">
               <Stage kind="franchise" className="!-mx-4 !px-4">
-                <Word text="Rebuild" build />
+                <Word text="Gameday" build />
                 <div className="rx-solo">
                   <img src="/gameday/trophy.webp" alt="" draggable={false} className="rx-obj" style={{ width: "min(19rem, 40dvh)", aspectRatio: 1 }} />
                 </div>
               </Stage>
-              <p className="mt-3 text-[19px] leading-snug">Take over a real team. Fix what's broken. Win it all, then do it again next year.</p>
-              <p className="mt-2.5 text-[15px] leading-snug text-muted-foreground">You make the trades, sign the players, run the draft and answer to the owner. In football and basketball you can play the games yourself too.</p>
+              <p className="mt-3 text-[19px] leading-snug">Take over a real team and win it all, or grab a team and play the game yourself.</p>
+              <p className="mt-2.5 text-[15px] leading-snug text-muted-foreground">Rebuild is where you run a franchise: trades, contracts, the draft, the owner. Play Now is one game, against the computer or a real person.</p>
             </div>
           )}
           {step === 1 && (
@@ -112,7 +112,7 @@ export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey,
           {step === 2 && (
             <>
               <h1 className="mt-2 font-display text-4xl leading-none">Who's your team?</h1>
-              <p className="mt-2 text-sm text-muted-foreground">Rebuild wears their colors. You can still take over anyone.</p>
+              <p className="mt-2 text-sm text-muted-foreground">Gameday wears their colors. You can still take over anyone.</p>
               <div className="mt-5">
                 <TeamPicker sport={sport} rated={false} value={team} onPick={setTeam} />
               </div>
