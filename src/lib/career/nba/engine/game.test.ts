@@ -18,7 +18,12 @@ export function squad(tag: string, lvl: number, n = 10): PPlayer[] {
   });
 }
 export function askFor(mode: GameMode, seed = 11, over: Partial<GameAsk> = {}): GameAsk {
-  return { sport: "nba", mode, level: "pro", seed, player: mePlayer(1, 1, 25), us: { name: "Us", ab: "US", c: "#112233", c2: "#ffffff", ovr: 78, roster: squad("u", 76) }, them: { name: "Them", ab: "TH", c: "#aa2233", c2: "#ffffff", ovr: 78, roster: squad("t", 76) }, home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60, ...over };
+  const player = over.player ?? mePlayer(1, 1, 25);
+  const side = (tag: string, name: string, lvl: number) => ({ name, ab: tag.toUpperCase(), c: "#112233", c2: "#ffffff", ovr: lvl + 2, roster: squad(tag, lvl) });
+  const ask: GameAsk = { sport: "nba", mode, level: "pro", seed, player, us: side("u", "Us", 76), them: side("t", "Them", 76), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60, ...over };
+  // The world hands him over already on his team's roster (in place of the teammate at his position).
+  const at = ["PG", "SG", "SF", "PF", "C"].indexOf(ask.player.pos);
+  return { ...ask, us: { ...ask.us, roster: (ask.us.roster as PPlayer[]).map((p, k) => (k === at ? toGame(ask.player) : p)) } };
 }
 /** Play a whole career game with a scripted thumb. */
 export function playOut(ask: GameAsk, skill = 0.7) {
@@ -119,8 +124,8 @@ describe("a career basketball game", () => {
     const a = playOut(askFor("moments", 21));
     expect(a.stretches).toBeGreaterThanOrEqual(4);
     expect(a.stretches).toBeLessThanOrEqual(6);
-    expect(a.steps / 3600).toBeGreaterThan(2);
-    expect(a.steps / 3600).toBeLessThan(6.5);
+    expect(a.steps / 3600).toBeGreaterThan(1.8);
+    expect(a.steps / 3600).toBeLessThan(6);
     expect(a.result.mode).toBe("moments");
     expect(a.result.stats["min"]).toBeGreaterThan(18);
   }, 60_000);
@@ -128,7 +133,7 @@ describe("a career basketball game", () => {
   it("gives a bench player his minutes and fewer stretches", () => {
     const a = playOut(askFor("full", 31, { role: { starter: false, share: 0.25 }, trust: 30 }));
     expect(a.result.stats["min"]).toBeGreaterThan(5);
-    expect(a.result.stats["min"]).toBeLessThan(20);
+    expect(a.result.stats["min"]).toBeLessThan(24);
     const grid = a.game.eng.sides[0].inp.grid;
     expect(runsFor(grid, a.game.idx).length).toBeGreaterThanOrEqual(1);
     expect(momentsFor(grid, a.game.idx, false).length).toBeGreaterThanOrEqual(2);
@@ -136,7 +141,7 @@ describe("a career basketball game", () => {
 
   it("scores lower below the pros and shows his minutes on that level's clock", () => {
     const pro = playOut(askFor("moments", 41)).result;
-    const hs = playOut(askFor("moments", 41, { level: "hs", us: { ...askFor("full").us, roster: squad("u", 58) }, them: { ...askFor("full").them, roster: squad("t", 58) }, player: mePlayer(1, 1, 17) })).result;
+    const hs = playOut(askFor("moments", 41, { level: "hs", us: { name: "Us", ab: "US", c: "#112233", c2: "#ffffff", ovr: 60, roster: squad("u", 58) }, them: { name: "Them", ab: "TH", c: "#aa2233", c2: "#ffffff", ovr: 60, roster: squad("t", 58) }, player: mePlayer(1, 1, 17) })).result;
     expect(hs.score[0] + hs.score[1]).toBeLessThan(pro.score[0] + pro.score[1] - 40);
     expect(hs.stats["min"]).toBeLessThanOrEqual(32);
   }, 60_000);

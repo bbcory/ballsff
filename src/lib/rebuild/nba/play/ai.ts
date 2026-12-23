@@ -363,7 +363,10 @@ export function defend(sim: HoopSim, side: 0 | 1) {
   }
   // Doubling: the next nearest defender goes at the ball too.
   let doubler: Ent | null = null;
-  if (cover === "double" && hr < 32) {
+  // Career: how hard this defense is keying on the person's player (0 when he isn't hurting it).
+  const person = sim.career ? sim.me() : null;
+  const keyed = person && person.side !== side ? sim.attention() : 0;
+  if ((cover === "double" || (keyed > 0.5 && h === person && hr < 27)) && hr < 32) {
     let best = 1e9;
     for (const d of ds) {
       const dd = Math.hypot(d.x - h.x, d.y - h.y);
@@ -408,7 +411,7 @@ export function defend(sim: HoopSim, side: 0 | 1) {
       const r = rimDist(px, py) || 1;
       const far = r > 24 && h.pl.a.tp < 70 ? 2.2 : 0;
       // In the backcourt he waits for the ball out past the arc (pressure picks up full court).
-      const gap = Math.max(clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1), 2.6, 6.5), press ? 0 : r - 28);
+      const gap = Math.max(clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1) * (h === person ? 1 - keyed * 0.2 : 1), 2.6, 6.5), press ? 0 : r - 28);
       d.tx = px + ((CT.rimX - px) / r) * gap;
       d.ty = py + ((CT.rimY - py) / r) * gap;
       // Reach for it now and then; good hands against a loose handle get there.
@@ -422,7 +425,7 @@ export function defend(sim: HoopSim, side: 0 | 1) {
       // Off the ball: on the line to the rim, pulled toward the ball; tighter on shooters, looser far from it.
       const r = rimDist(m.x, m.y) || 1;
       const ballDist = Math.hypot(m.x - h.x, m.y - h.y);
-      const sag = clamp((ballDist > 20 ? 0.3 : 0.17) - (m.pl.a.tp - 72) * 0.006, 0.07, 0.42) * (press ? 0.35 : 1);
+      const sag = clamp((ballDist > 20 ? 0.3 : 0.17) - (m.pl.a.tp - 72) * 0.006, 0.07, 0.42) * (press ? 0.35 : 1) * (m === person ? 1 - keyed * 0.7 : 1);
       d.tx = m.x + (CT.rimX - m.x) * sag + (h.x - m.x) * 0.14;
       d.ty = m.y + (CT.rimY - m.y) * sag + (h.y - m.y) * 0.14;
       if (r < 9) {

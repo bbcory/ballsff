@@ -1,63 +1,38 @@
 /**
  * Career · Basketball engine — turning a finished game into the `GameResult` every career game hands back
  * (contract.ts): his stat line, his grade, what he grew, badge progress, wear, and the moments worth a headline.
- * Also `lineGrowth`, the growth a stat line alone is worth, which the world's Sim uses so a simmed game and the
- * simmed part of a played one grow him the same way.
+ * Growth for the minutes the engine played, the moments list, wear and injuries use the world's own Sim rules
+ * (world/sim.ts), so a simmed game and a played one are counted the same way.
  * Pure.
  */
 import type { GameResult, GrowthEvent, Level } from "../../contract";
-import { BX } from "@/lib/rebuild/nba/types";
+import { makeRng, mixSeed } from "@/lib/games/rng";
+import { rollInjury } from "@/lib/rebuild/nba/league";
+import { BX, clamp } from "@/lib/rebuild/nba/types";
+import { GROWTH, growthOf, lineOf, momentsOf, type Line as SimLine } from "../world/sim";
+import { atLevel, badgeXp } from "./badges";
 import type { CareerGame } from "./game";
 import { LEVEL_MINUTES } from "./game";
 
 /**
- * How much a game is worth in growth at each level. There are far fewer games in a high school or college season
- * than in a pro one, and those are the years he grows fastest, so each one counts for more
- * (checked by scripts/career-nba/careers.ts).
+ * What the grader's growth for the minutes played by hand is multiplied by, so that a Full game comes out worth about
+ * 1.4 simmed games (the plan's "Sim gives about 70 percent") instead of several.
  */
-export const LEVEL_GROWTH: Record<Level, number> = { hs: 5, college: 2.6, pro: 1 };
-
-/** Stat keys of a career basketball line (docs/career/CONTRACT.md). */
-export type Line = Record<string, number>;
-
-/**
- * Growth from a stat line alone, before the level's scale: what he must have done to post it. `min` is on a 48-minute
- * scale. A played game uses the grader for the minutes played by hand and this for the rest.
- */
-export function lineGrowth(s: Line): Record<string, number> {
-  const g = (k: string) => s[k] ?? 0;
-  const two = g("fgm") - g("tpm");
-  const min = g("min");
-  return {
-    fin: two * 0.42 + (g("fga") - g("tpa") - two) * 0.1 + g("fta") * 0.08,
-    post: two * 0.1,
-    sht: g("tpm") * 0.9 + two * 0.28 + (g("tpa") - g("tpm")) * 0.14,
-    ft: g("ftm") * 0.3,
-    ply: g("ast") * 0.85 + Math.max(0, min * 0.03 - g("tov") * 0.25),
-    def: g("stl") * 1 + g("blk") * 1 + min * 0.045,
-    reb: g("orb") * 0.8 + g("drb") * 0.5,
-    phy: min * 0.05,
-    feel: min * 0.045 + g("ast") * 0.1,
-  };
-}
+export const HAND_GROWTH = 0.34;
 
 export const growthEvents = (by: Record<string, number>, scale: number): GrowthEvent[] =>
   Object.entries(by)
     .filter(([, a]) => a > 0.004)
     .map(([group, a]) => ({ group, amount: Math.round(a * scale * 100) / 100 }));
 
-/** Growth events for a line at a level (what the world's Sim should hand back; the core takes its 30 percent off). */
-export const simGrowth = (stats: Line, level: Level): GrowthEvent[] => growthEvents(lineGrowth({ ...stats, min: ((stats["min"] ?? 0) * 48) / LEVEL_MINUTES[level] }), LEVEL_GROWTH[level]);
-
 /**
- * Wear from one game, 0…10: mostly minutes, then the contact he took (drives finished at the rim, fouls drawn,
- * rebounds in traffic). A 36-minute night for a slasher is about 2; a quiet 15 minutes about 0.6.
+ * Wear from one game, 0…10, on the world's own scale (world/sim.ts): mostly minutes, then free throws and rebounds,
+ * plus the contact the grader saw him take by hand (fouls drawn, dunks in traffic).
  */
-export function wearOf(stats: Line, level: Level): number {
+export function wearOf(stats: Record<string, number>, level: Level, contact = 0): number {
   const g = (k: string) => stats[k] ?? 0;
   const min48 = (g("min") * 48) / LEVEL_MINUTES[level];
-  const contact = g("fta") * 0.07 + g("reb") * 0.035 + (g("fga") - g("tpa")) * 0.03 + g("pf") * 0.05;
-  return Math.round(Math.max(0, Math.min(10, min48 * 0.038 + contact)) * 100) / 100;
+  return Math.round(clamp((min48 / 36) * 4.2 + g("fta") * 0.12 + g("reb") * 0.05 + contact * 0.08, 0, 10) * 10) / 10;
 }
 
 export function finish(game: CareerGame): GameResult {
@@ -65,36 +40,40 @@ export function finish(game: CareerGame): GameResult {
   const ask = game.ask;
   const row = e.sides[game.side].st[game.idx]!;
   const level = ask.level;
-  const min48 = row[BX.min]! / 60;
-  const stats: Line = {
-    min: Math.round(((min48 * LEVEL_MINUTES[level]) / 48) * 10) / 10,
-    pts: row[BX.pts]!, reb: row[BX.orb]! + row[BX.drb]!, orb: row[BX.orb]!, ast: row[BX.ast]!, stl: row[BX.stl]!, blk: row[BX.blk]!, tov: row[BX.tov]!,
-    fgm: row[BX.fgm]!, fga: row[BX.fga]!, tpm: row[BX.tpm]!, tpa: row[BX.tpa]!, ftm: row[BX.ftm]!, fta: row[BX.fta]!, pf: row[BX.pf]!, pm: row[BX.pm]!,
-  };
+  const stats = lineOf(row.map((v, i) => (i === BX.min ? Math.round((v / 60) * 10) / 10 : v)));
   const [us, them] = game.score;
   const h = game.byHand;
-  // The minutes the engine played for him grow him by his line there, at the Sim's 70 percent.
-  const rest: Line = { min: Math.max(0, min48 - h.sec / 60), fgm: stats["fgm"]! - h.fgm, fga: stats["fga"]! - h.fga, tpm: stats["tpm"]! - h.tpm, tpa: stats["tpa"]! - h.tpa, ftm: stats["ftm"]! - h.ftm, fta: stats["fta"]! - h.fta, ast: stats["ast"]! - h.ast, stl: stats["stl"]! - h.stl, blk: stats["blk"]! - h.blk, tov: stats["tov"]! - h.tov, orb: stats["orb"]! - h.orb, drb: row[BX.drb]! - h.drb };
-  const by: Record<string, number> = { ...game.grader.grow };
-  for (const [k, v] of Object.entries(lineGrowth(rest))) by[k] = (by[k] ?? 0) + Math.max(0, v) * 0.7;
+  const won = us > them;
+  // Growth: what the grader saw him do by hand, and his line in the minutes the engine played for him exactly as a
+  // simmed game would count it, at the Sim's 70 percent. A game played all the way through is worth about 1.4 simmed
+  // ones; Moments sit in between.
+  const rest: SimLine = { ...stats, min: Math.max(0, stats.min - h.sec / 60), pts: stats.pts - h.pts, reb: stats.reb - h.orb - h.drb, orb: stats.orb - h.orb, ast: stats.ast - h.ast, stl: stats.stl - h.stl, blk: stats.blk - h.blk, tov: stats.tov - h.tov, fgm: stats.fgm - h.fgm, fga: stats.fga - h.fga, tpm: stats.tpm - h.tpm, tpa: stats.tpa - h.tpa, ftm: stats.ftm - h.ftm, fta: stats.fta - h.fta, pf: Math.max(0, stats.pf - h.pf) };
+  const by: Record<string, number> = {};
+  for (const [k, v] of Object.entries(game.grader.grow)) by[k] = v * HAND_GROWTH;
+  for (const ev of growthOf(rest, 0.7)) by[ev.group] = (by[ev.group] ?? 0) + ev.amount;
   const g = game.grader;
-  const moments = [...game.big];
-  const dd = [stats["pts"]!, stats["reb"]!, stats["ast"]!, stats["stl"]!, stats["blk"]!].filter((v) => v >= 10).length;
-  if (dd >= 3) moments.push({ k: "triple-double", text: `Triple-double: ${stats["pts"]} points, ${stats["reb"]} rebounds, ${stats["ast"]} assists` });
-  if (stats["pts"]! >= (level === "pro" ? 40 : level === "college" ? 32 : 28)) moments.push({ k: "big-night", text: `${stats["pts"]} points` });
+  const said = momentsOf(stats, won, [us, them], Math.max(0, e.per - 3 - (e.done ? 0 : 1)));
+  const moments = [...game.big, ...said.filter((m) => !game.big.some((b) => b.k === m.k))];
+  const min48 = (stats.min * 48) / LEVEL_MINUTES[level];
   const out: GameResult = {
     mode: ask.mode,
-    won: us > them,
+    won,
     score: [us, them],
     stats,
     grade: g.plays > 0 ? g.grade() : 60,
     plays: g.plays,
-    growth: growthEvents(by, LEVEL_GROWTH[level]),
-    badgeXp: {},
-    fired: {},
-    wear: wearOf(stats, level),
+    growth: growthEvents(by, GROWTH[level]),
+    badgeXp: atLevel(badgeXp(g.did, { ...stats, min48 }, won, ask.player.sig), level),
+    fired: Object.fromEntries(Object.entries(g.did).filter(([k]) => k.startsWith("badge:")).map(([k, v]) => [k.slice(6), v])),
+    wear: wearOf(stats, level, (g.did["drew"] ?? 0) + (g.did["dunk"] ?? 0) * 0.5),
     moments,
   };
-  if (ask.goals) out.goals = ask.goals.map((x) => (stats[x.k] ?? 0) >= x.v);
+  // The same odds of getting hurt as a simmed game: minutes, wear and age.
+  const rng = makeRng(mixSeed(ask.seed, "after"));
+  if (stats.min > 0 && rng.next() < (min48 / 36) * 0.014 * (1 + ask.player.wear / 70) * (ask.player.age >= 32 ? 1.4 : 1)) {
+    const inj = rollInjury(rng);
+    out.injury = { what: inj.t, weeks: Math.min(40, Math.max(1, Math.round(inj.d / 7))) };
+  }
+  if (ask.goals) out.goals = ask.goals.map((x) => (stats[x.k as keyof SimLine] ?? 0) >= x.v);
   return out;
 }

@@ -12,7 +12,7 @@ numbers and why, and what is left.
 | 2 | Engine reads all 22 in a career game; mapping to the league's 14 | **Done** |
 | 3 | Playing as one player | **Done** (first balance pass; see "What is left") |
 | 4 | Full game and Moments, `GameResult` | **Done** (badge progress is filled in by Part 5) |
-| 5 | Badges | Not started |
+| 5 | Badges | **Done** |
 | 6 | Animation sets | Not started |
 | 7 | Growth and wear numbers, simulated careers | First numbers in `growth.ts`; not checked yet |
 
@@ -30,9 +30,10 @@ numbers and why, and what is left.
 | `player.ts` | `toGame(player)`: the created player as the game engine's `PPlayer` (the 14, tendencies, `cx`, look) |
 | `game.ts` | `CareerGame`: one career game, Full or Moments (the engine carries it, he plays stretches) |
 | `grade.ts` | `Grader`: grades each possession on his own job; what each graded thing is worth (`WORTH`) |
-| `result.ts` | `finish` (the `GameResult`), `lineGrowth` / `simGrowth` (growth from a stat line), `wearOf` |
+| `result.ts` | `finish` (the `GameResult`), `wearOf` |
+| `badges.ts` | the 41 skill badges and 5 signature abilities: names, needs, how earned, loadout cost, `badgesOf` for real players, `badgeXp` / `simBadgeXp` |
 | `thumb.ts` | a scripted thumb for tests and scripts |
-| `tables.test.ts`, `player.test.ts`, `game.test.ts` | the rules below, as tests |
+| `tables.test.ts`, `player.test.ts`, `game.test.ts`, `badges.test.ts` | the rules below, as tests |
 | `src/components/career/nba/engine/game-screen.tsx` | the game screen (`GameScreen` in `index.ts` loads it on demand) |
 | `src/lib/rebuild/nba/play/career.ts` | the add-on inside the game engine: `Fine` (the finer ratings), `CareerExt` (`PPlayer.cx`), `fineOf` |
 
@@ -182,15 +183,57 @@ averages, awards and records mean something. It is the same idea as a played fra
   the remainder to the engine. Leaving counts for nothing (`onQuit`).
 - Below the pros the engine plays slower trips (`LEVEL_PACE`: high school 1.55, college 1.3), so scores are that
   level's; his minutes are shown on that level's clock (32, 40, 48).
+- **Same game as the Sim underneath.** The engine game is set up exactly the way the world's Sim sets one up
+  (`world/sim.ts` `boxOf`): same rosters at the same level (8, 10 or 12 minute quarters, that level's pace and
+  shooting), the same lift for a star among schoolboys, the same seed.
 - **What comes back** (`result.ts` `finish`): the stats by the contract's keys, the grade and plays from the
-  grader, growth (what the grader saw him do by hand, plus his line in the engine's minutes at the Sim's 70%, all
-  times `LEVEL_GROWTH`), wear (`wearOf`), moments (`clutch` late go-ahead or tying shot, `poster`, `triple-double`,
-  `big-night`), and `goals` checked against the line.
-- **For the world's Sim:** `simGrowth(stats, level)` in `result.ts` gives the growth events a stat line is worth,
-  so a simmed game grows him the same way. `wearOf(stats, level)` likewise.
+  grader, growth, badge progress, wear, moments and `goals` checked against the line.
+  - Growth = what the grader saw him do by hand × `HAND_GROWTH` (0.34) + his line in the engine's minutes counted
+    exactly as the world's Sim counts a line (`growthOf`) at the Sim's 70%, all × the world's weight for the level
+    (`GROWTH`: high school 1.3, college 0.6, pro 0.2). Measured: a Full game is worth about 1.4 to 1.5 simmed
+    games, Moments about 1.2 to 1.3.
+  - Wear and the chance of an injury use the world's own formulas, plus a little for contact the grader saw.
+  - Moments: the world's list (`triple`, `double`, `pts40`, `pts30`, `threes`, …) plus `clutch` (a go-ahead or
+    tying shot in the last 24 seconds, by hand) and `poster`.
+- **The brake on a hand-played scorer.** A defense notices who is hurting it (`sim.attention()`): once he is
+  scoring by hand faster than a star does (four points, then three for every four minutes played by hand tonight)
+  his man plays tighter, his own looks get harder (up to 14 points of make chance), a second defender comes at
+  him with the ball, and the teammate he finds out of it gets a better look (up to 4 points). The screen says
+  "They're keying on you". Measured with a good scripted thumb on a 23-year-old guard: about 25 points a game
+  played Full against 15 simmed (it was 38 before the brake).
 
 To start a game by hand (tests do this): `new CareerGame(ask)`, then loop `carry()` → `tick()` each step until it
 returns true → `settle()`; `result()` at the end. `Thumb` presses the buttons for a script.
+
+## Part 5: badges
+
+41 skill badges in six groups (Finishing 9, Shooting 9, Playmaking 7, Defense 8, Rebounding 3, Physical 5) and 5
+signature abilities. `badges.ts` has every name, what it does, what it needs and how it is earned.
+
+- **One number each.** `FX` in `src/lib/rebuild/nba/play/career.ts` is the whole table: badge id → five numbers
+  (Bronze … Legend), with a comment saying what the number is. Each is read at exactly one place in `sim.ts`
+  (search for the id): most in `shotBadges` (everything added to a shot's make chance as it leaves his hand), the
+  rest where they apply (`doMove`, `doReach`, `passRisk`, `openness`, `move`, `bodies`, `rebound`, the block and foul
+  rolls). The line shown under each rarity is written from that number, so text and game can't drift.
+- **Only in a career game** (`sim.bx` returns 0 otherwise), and for **everyone in it**: real players get the
+  badges their ratings earn (`badgesOf`: the highest rarity whose requirements they meet, never Legend, no more than
+  a loadout their overall would hold).
+- **Requirements.** Each rarity needs ratings: the Bronze level in `badges.ts`, then +8, +15, +21, +26. Some need a
+  body (Post Hook 6'5"+, Rim Protector 6'6"+, Post Lockdown 215 lb+, Brick Wall 220+, Immovable 235+, Own the
+  Glass 6'6"+). The builder's slider markers (`table.unlocks`) come from these.
+- **Earned by doing it.** `badgeXp(did, line, won, sig)`: the grader counts what he did by hand (contested makes,
+  corner threes, timed moves that beat his man, stops, picks, putbacks…) and each badge has its own sum; his whole
+  stat line adds a little, which is all a simmed game has (`simBadgeXp(pos, stats, level, won)`, exported from
+  `index.ts` for the world's Sim). Progress is weighted by level like growth (`XP_RATE`). Rarities need 15, 60, 160,
+  340, 600: a badge he uses most nights is Gold-ready in about two pro seasons, if his ratings are.
+- **Loadout cost** 1, 2, 3, 4, 6 (the strongest eleven: 1, 2, 4, 5, 7). Signature abilities cost nothing; he picks one.
+- **The flash.** When one of his badges changes something the game adds `{ k: "badge", e, id }` to its events (once a
+  trip per badge). The game screen pops the name; the final card lists the ones that fired; `GameResult.fired`
+  counts them.
+- **Signature abilities** (In the Zone, Downhill, Lock In, Maestro, Own the Glass): good plays charge a meter
+  (`SIG_CHARGE`: a basket 13, a three 17, a dunk or a steal or a block 18, an assist 16, a rebound 6 to 9; a
+  turnover −12, a forced shot −8). At 100 it lights for 25 seconds and starts again from nothing. The meter is on
+  the game screen.
 
 ## Decisions the owner should know
 
@@ -203,8 +246,9 @@ returns true → `settle()`; `result()` at the end. `Thumb` presses the buttons 
 
 ## What is left
 
-- Balance of a hand-played guard: a good thumb takes about two shots a minute and scores a lot in his stretches.
-  Grading punishes forced shots and teammates stop looking for him, but there is no hard brake.
+- A good thumb still scores about 70% more by hand than the same player simmed (25 a game against 15). The brake
+  (Part 4) keeps it from being 38; it may want tightening once people have played.
+- Badge numbers are first-pass sizes. None has been tuned against real play.
 - Nobody has played it on a real phone yet. Looked at in a desktop browser at 844x390 and 390x844 only
   (`scripts/career-nba/preview/`).
 
