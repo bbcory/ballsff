@@ -1,0 +1,211 @@
+/**
+ * Career · Basketball world — the world a career carries: plain JSON inside the career save. Everything that can be
+ * rebuilt from a seed (other schools' rosters, a made-up player's skills) is left out so it stays small.
+ */
+import type { NbaSave } from "@/lib/rebuild/nba/save";
+import type { DraftPick, Fact, GameResult, SeasonLine, Stage, Step } from "../../contract";
+import type { Coach, Mate } from "./people";
+
+export interface Offer {
+  s: number;
+  /** How much they want him, 0…1. */
+  hot: number;
+  /** Where the coach says he'd start out. */
+  role: "start" | "rotation" | "earn";
+  need: number;
+  visited?: 1;
+  /** What the coach promised on the visit. */
+  say?: "start" | "minutes" | "develop";
+}
+
+export interface HsState {
+  school: string;
+  c: string;
+  c2: string;
+  /** Games: opponent, result once played. */
+  games: { opp: string; ab: string; c: string; c2: string; str: number; home: boolean; res?: [number, number]; note: string }[];
+  mates: Mate[];
+  coach: string;
+  trust: number;
+  /** Scouting score 0…100 behind the star rating, and the most stars he has had. */
+  rs: number;
+  step: "games" | "visits" | "top3" | "sign" | "done";
+  offers: Offer[];
+  top3: number[];
+  visits: number;
+  weekDone: { drill?: 1; choice?: 1 };
+  gp?: number;
+  stats?: Record<string, number>;
+}
+
+export interface CGame {
+  wk: number;
+  opp: number;
+  home: boolean;
+  k: "non" | "conf" | "ct" | "nt";
+  /** Round in a tournament. */
+  rd?: number;
+  rival?: 1;
+  res?: [number, number];
+  ot?: 1;
+}
+
+export interface Bracket {
+  /** School ids still in, in bracket order; byes are −1. */
+  alive: number[];
+  rd: number;
+  /** National: seed by school. */
+  seed?: Record<number, number>;
+  champ?: number;
+}
+
+export interface CollegeState {
+  s: number;
+  /** Class year 1…4. */
+  yr: number;
+  wk: number;
+  ph: "season" | "ct" | "nt" | "review" | "decide" | "portal";
+  coach: Coach;
+  pos: { n: string; g: string; good: number };
+  tr: { hc: number; ac: number };
+  chem: number;
+  acad: number;
+  squad: Mate[];
+  /** Every school this season: wins, losses, league wins, league losses, and standing now. */
+  w: number[];
+  l: number[];
+  cw: number[];
+  cl: number[];
+  pr: number[];
+  games: CGame[];
+  stats: Record<string, number>;
+  gp: number;
+  gs: number;
+  grades: number[];
+  wins: { v: number; opp: number }[];
+  weekDone: { drill?: 1; choice?: 1 };
+  br?: Bracket;
+  ntSeed?: number;
+  finish?: string;
+  promise?: "start" | "minutes" | "develop";
+  /** Weeks left out with an injury. */
+  hurt: number;
+  hurtWhat?: string;
+  awards: string[];
+  lastRole: "starter" | "bench" | null;
+  bench: number;
+  portal?: Offer[];
+  /** Coach gone this spring: where he went. */
+  left?: { n: string; to?: number; fired?: 1 };
+}
+
+export interface PreState {
+  step: "agent" | "show" | "combine" | "interview" | "pick" | "workout" | "stay" | "lottery" | "night" | "undrafted" | "done";
+  agent?: string;
+  /** Drill id → score 0…100. */
+  ev: Record<string, number>;
+  meas?: { ht: number; arm: number; wt: number; reach: number };
+  asked: number[];
+  says: number;
+  work: number[];
+  worked: number;
+  tv: Record<number, number>;
+  show?: number;
+  chances?: { t: number; why: string }[];
+}
+
+export interface ProState {
+  /** Week of the season the drill and the choice belong to. */
+  wk: number;
+  /** Contract drafted on, for the story. */
+  drafted?: { pick: number; round: number; t: number };
+  trust: number;
+  chem: number;
+  weekDone: { drill?: 1; choice?: 1; ask?: 1 };
+  /** Where today's game is: with the club or its G League side. */
+  gl?: { opp: number; home: boolean; day: number; str: number };
+  glStats: Record<string, number>;
+  glGp: number;
+  glW: [number, number];
+  /** Where he was at the start of the last step, to notice trades and cuts. */
+  t: number;
+  r?: string;
+  ph: "summer" | "camp" | "season" | "review" | "deal" | "free" | "retire";
+  sl?: { left: number; won: number };
+  offers?: { t: number; first: number; years: number; way: string; opt?: "P" | "T"; min: number; why: string; k?: "ext" | "opt" | "tw" | "camp" }[];
+  want?: "loyal" | "win" | "role" | "pay";
+  honSeen: number;
+  grades: number[];
+  starter: boolean | null;
+  asked?: 1;
+  waits: number;
+  retireAsk?: 1;
+  captain?: 1;
+  cs: Record<string, number>;
+}
+
+export interface HoopsWorld {
+  v: 1;
+  seed: number;
+  /** The season's year (it ends in it), the same year the league is in. */
+  season: number;
+  stage: Stage;
+  /** Counts every step taken, so nothing random repeats. */
+  n: number;
+  id: string;
+  lg: NbaSave;
+  home: string | null;
+  origin: string;
+  hs?: HsState;
+  col?: CollegeState;
+  pre?: PreState;
+  pro?: ProState;
+  hist: SeasonLine[];
+  night?: DraftPick[];
+  /** The weekly line of where the draft world has him. */
+  mock: { when: string; pick: number | null }[];
+  /** Part of a training point earned so far. */
+  tp: number;
+  /** Career bests in one game. */
+  best: Record<string, number>;
+  /** Weeks missed to injuries over the career, for the health read. */
+  missed: number;
+  fans: number;
+  fac: string[];
+  hof?: { in: boolean; pct: number; pts: number };
+}
+
+/** A step, plus the games simmed on the way (skipping ahead): each one feeds growth like any simmed game. */
+export type HStep = Step<HoopsWorld> & { results?: GameResult[] };
+
+/** Everything a step gathers while it runs. */
+export class Log {
+  facts: Fact[] = [];
+  notes: string[] = [];
+  results: GameResult[] = [];
+  points = 0;
+  breaks = 0;
+  wear: number | undefined;
+  age: number | undefined;
+  num: string | undefined;
+  fact(k: string, v?: number | string, t?: string) {
+    this.facts.push({ k, ...(v === undefined ? {} : { v }), ...(t ? { t } : {}) });
+  }
+  /** Files a finished game: the result once, and up to `max` things he did in it. */
+  game(r: GameResult, vs: { name: string; ab: string }, max = 2, bar = 0) {
+    const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+    const tight = r.moments.find((m) => m.k === "ot" || m.k === "close");
+    this.fact(r.won ? "game.win" : "game.loss", vs.ab, tight ? `${cap(tight.text)} against ${vs.name}` : undefined);
+    let n = 0;
+    for (const m of r.moments) {
+      if (m.k === "ot" || m.k === "close" || m.k === "game.win" || m.k === "game.loss") continue;
+      if (n >= max || (r.grade < bar && m.k !== "clutch" && m.k !== "dud")) continue;
+      n++;
+      const dud = m.k === "dud" || m.k === "game.dud";
+      this.fact(dud ? "game.dud" : "game.big", m.k === "game.big" ? "big" : m.k, `${cap(m.text)} against ${vs.name}`);
+    }
+  }
+  note(t: string) {
+    if (!this.notes.includes(t)) this.notes.push(t);
+  }
+}

@@ -1,0 +1,75 @@
+# Career · Basketball world — handoff
+
+Owned by the Basketball world chat. What is built, what is not, and every call made along the way.
+
+## Status
+
+| Part | State |
+| --- | --- |
+| 1 Sim results | Done |
+| 2 High school | Done |
+| 3 College | Done |
+| 4 The draft | Done |
+| 5 Pro career on the Rebuild NBA league | Done |
+| 6 Gear on the model | Option lists done (`gear.ts`), drawing not started |
+| 7 Drills and combine as mini-games | The world side is done (ten drills, five combine events, scores 0 to 100). Screens not started |
+| 8 Scenes | Not started |
+
+Not done: the log line the contract asks for at the end of `src/lib/AGENTS.md` (this chat isn't allowed to edit that file; the owner has been told).
+
+## Files
+
+| File | What |
+| --- | --- |
+| `index.ts` | `world`, and `ready` (loads the league data file; loading this module in a browser waits for it) |
+| `kit.ts` | WorldKit assembled: `create`, `now`, `act`, `ask`, `played`, season view, people, card, coaching, nudge |
+| `state.ts` | The world's JSON shape and `Log`, which gathers what a step did |
+| `ratings.ts` | Him as a league player (id `me-…`). The 22 to 14, tendencies and overall come from the engine's `attrs.ts` |
+| `sim.ts` | `WorldKit.sim`: the whole box score by the Rebuild NBA engine, tuned per level (`LEVELS`), grade, growth, moments, injuries |
+| `schools.ts` | 349 schools: name, letters, colors, conference, prestige, state, rival |
+| `people.ts` | Made-up names, rosters and coaches |
+| `league.ts` | The NBA league behind the career, the draft class, made-up college stars |
+| `week.ts` | The ten drills, the weekly choice, training points, trust, his share of the game, goals |
+| `hs.ts` `college.ts` `draft.ts` `pro.ts` | The four stages |
+| `testkit.ts` | Plays whole careers through the shared core, for tests |
+
+## When it happens
+
+- A career made now: high school is last season (2025-26), his freshman year is the real 2026-27 season, and the first
+  draft he can enter is June 2027. His rookie year follows in the same league with its real clubs, players and contracts.
+- The league starts on the day the data file was built and waits there until his college season catches up to it. No
+  year is ever shifted or relabelled.
+- The 2027 class is the real one from the file plus him. Real prospects appear only there: mocks, the board and draft
+  night. They never play in his high school or college games and never speak.
+- While the class is real, college's national stars (award races, top opponents) are made up. From the next class on,
+  the prospects are made up too, so they are the stars.
+- The rival can't be in the 2027 class (that would mean renaming a real person or adding a second made-up one), so he
+  turns pro the year after him.
+- `create` takes `year` as the fall of his senior year. A career made after the data file's draft has passed starts later,
+  and the league plays its own seasons on until he gets there.
+
+## Calls made
+
+- **Coaches are made up in a career's league.** They talk to him, and the story guide says no real coaches. Their
+  ratings and systems stay.
+- **The cast** hands over only people this world decides: high school coach, coaches, a teammate, the rival, the agent he
+  signed with, the general manager and the owner. Family, the friend from home, the writer, the show and the veteran
+  are the story's. No real player is ever in the cast.
+- **Watch mode for the league** (`save.watch` in `src/lib/rebuild/nba/save.ts`): nobody runs a club, so no inbox and no
+  "your team" news. `save.hold` keeps the league from signing, waiving or retiring him: those are his decisions. Both are
+  only ever set by a career.
+- **Growth per game** (`GROWTH` in `sim.ts`) is weighed by level. Measured with the engine's own tables and every game
+  simmed: about 58 leaving high school, 63 to 68 after a year of college, the low 80s at 24, a peak near 90 around 28.
+  Playing the games instead of simming them gets there sooner. Training points taper after the sixth season (`trainRate`).
+- **Clutch** in a sim: a win by three or fewer where he had the ball a lot has a seeded chance of being his.
+- **Skipping ahead** plays every game for real. The step hands back `results`, one per game (see REQUESTS.md).
+- **Undrafted** is a real path: two-way offers, camp invites, the G League.
+
+## Size and speed
+
+A career's save is about 1.2 MB. Turning the page on a season takes about a second, because the whole league's summer runs.
+
+## Facts added
+
+`regional` (v: win/loss) the last high school game. `game.big` values: `triple`, `double`, `pts40`, `pts30`, `threes`,
+`boards`, `assists`, `blocks`, `steals`, `clutch`, `showcase`. `title` also uses `conf.season` and `regional`.

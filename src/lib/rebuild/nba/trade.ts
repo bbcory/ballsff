@@ -656,6 +656,7 @@ export function dailyTrades(save: NbaSave) {
 
 /** Computer teams calling the GM at the desk. */
 export function seatTrades(save: NbaSave) {
+  if (save.watch) return;
   save.offers = save.offers.filter((o) => o.until >= save.day);
   const toDeadline = DAY.deadline - save.day;
   if (toDeadline <= 0) {
