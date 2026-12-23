@@ -49,7 +49,7 @@ export function LaunchCard() {
         <button type="button" onClick={() => openRebuildLaunch()} className="rx-alt">
           See the launch pop-up
         </button>
-        <button type="button" disabled={busy} onClick={() => void flip(!live)} className={live ? "rx-alt" : "rx-cta !min-h-12 !text-[1.15rem]"}>
+        <button type="button" disabled={busy} onClick={() => void flip(!live)} className={live ? "rx-alt" : "rx-cta !min-h-12"}>
           {live ? "Hide it again" : "Go live for everyone"}
         </button>
       </div>

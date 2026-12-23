@@ -3299,3 +3299,15 @@ Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladde
 - **Smoothness:** court3d steps the picture down when frames run under about 45 a second (was 30) and remembers the level on the phone for two weeks (`bb-hoop-quality`).
 - Snap flag byte in net.ts now carries hands / in-a-move / move kind: both phones need the same build.
 - Not verified on a real phone or two real phones online.
+
+## Basketball round 2 (Dec 23, 2026; Cory: "smooth 3/10, I want a 7/10": meter hard to read, switching, who you are, rebounds reset at half court, passing, handle makes no difference, ratings don't matter, animations, player looks, arena)
+- **Shot meter** (`.nbp-meter`, practice.tsx): 24×132, gold band always at 76% of the bar, `data-in` = good / best / late colours the bar AND the SHOOT button (`.nbp-shoot`), a light buzz on entering gold. The closing ring on the floor is off (court3d) so there is one cue.
+- **You**: `.nbp-you` gold chip with a pointer, gold floor ring (`markMat`), a gold burst when the controlled player changes (`wasMe`).
+- **After a make** `inbound()` puts the ball under the far basket (y = len − 9) with teammates still coming up; defenders don't go past y 33 (41 on the ball) unless pressing (`ai.defend`). Dead-ball pause 80 steps. Rebounds and steals were already live.
+- **Camera**: in the backcourt it looks 15 ft ahead of the ball, and the basket behind the ball handler is hidden while the camera is behind it (`hoops[]`).
+- **Passing**: `sim.passTarget(e)` is the one rule for who PASS goes to (stick inside a wide cone, else best look minus pick-off risk); court3d rings him. Pass speed 42 + (pas − 70) × 0.4 ft/s.
+- **Ratings**: `topSpeed` slope 0.11 and handle keeps 72–96% of it with the ball; move distance, burst and cooldown scale with handle; a person with a handle under 64 can lose it on a move; defenders slide by `pdf`; shot.ts `judge` scales the timing bonus by the shooter's rating (`touch`) and windows are 1.2 + (r − 50)/14. PASS / MOVE / STEAL buttons print the rating.
+- **Bodies** (player3d.ts): head 0.95 scale (was 1.17), shoulders 0.133 H, slimmer waist, shorts end above the knee, shoes 1.03. Rebound pose (two hands to the ball, then chin it) via `grab`.
+- **Sound** (`hoopSfx` in rebuild/gameday/sound.ts): dribble on the rig's real bounce (`Rig.bounces` → `court.takeBounces()`), swish, net, rim, squeak, slam, horn, swell, ooh.
+- **House lights**: crowd material and per-row dim are darker so the floor stands out.
+- Still open: deeper animation work (lay-up/dunk variety, contact, celebrations), crowd figures, arena dressing. Not felt on a real phone.

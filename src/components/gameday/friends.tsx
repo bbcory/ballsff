@@ -4,16 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useApp } from "@/components/rebuild/app/use-app";
 import { listOpponents } from "@/lib/games-duel.functions";
 import { gamedayPeek } from "@/lib/gameday/gameday.functions";
-import type { RankedSport } from "@/lib/gameday/ranked";
+import { RANKED_SPORTS, type RankedSport } from "@/lib/gameday/ranked";
 import { SPORTS } from "@/lib/rebuild/app";
-import { Duel, Sheet, SportSwitch, TeamPicker, teamOf } from "./parts";
+import { SportRail } from "@/components/rebuild/app/frame";
+import { APP_TEAMS } from "@/lib/rebuild/app-teams";
+import { Sheet, TeamPicker } from "./parts";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
-
-/** Your team against the one nobody has picked yet. */
-function FriendsStage({ sport, team }: { sport: RankedSport; team: number | undefined }) {
-  return <Duel sport={sport} me={{ team, who: teamOf(sport, team)?.nick ?? "You" }} foe={{ team: null, who: "Them" }} />;
-}
 
 export function FriendsTab({ sport, setSport, signedIn, canMake, code, onMake, onJoin, onSignIn, busy, error }: { sport: RankedSport; setSport: (s: RankedSport) => void; signedIn: boolean; canMake: boolean; /** From an invite link. */ code?: string | undefined; onMake: (team: number, invite?: string) => void; onJoin: (code: string, team: number) => void; onSignIn: () => void; busy: boolean; error: string | null }) {
   const [app, setApp] = useApp();
@@ -40,8 +37,7 @@ export function FriendsTab({ sport, setSport, signedIn, canMake, code, onMake, o
   if (!signedIn)
     return (
       <section>
-        <FriendsStage sport={sport} team={app.teams[sport]} />
-        <h1 className="mt-4 font-display text-[2.6rem] leading-[0.92]">{code ? "Someone wants to play you" : "Play someone you know"}</h1>
+        {code && <h2 className="font-display text-[2.2rem] leading-[0.92]">Someone wants to play you</h2>}
         <p className="mt-2 text-[15px] leading-snug text-muted-foreground">Head to head on both phones at once. Sign in to {code ? "join their game" : "send an invite or type a code"}.</p>
         <button type="button" onClick={onSignIn} className="rx-cta mt-4">
           Sign in to play
@@ -51,9 +47,8 @@ export function FriendsTab({ sport, setSport, signedIn, canMake, code, onMake, o
   const shown = err ?? error;
   return (
     <>
-      <FriendsStage sport={sport} team={app.teams[sport]} />
-      <h1 className="mt-4 font-display text-[2.6rem] leading-[0.92]">{code ? "Someone wants to play you" : "Play someone you know"}</h1>
-      <p className="mt-2 text-[15px] leading-snug text-muted-foreground">These games never touch your rank.</p>
+      {code && <h2 className="font-display text-[2.2rem] leading-[0.92]">Someone wants to play you</h2>}
+      <p className="mt-2 text-[15px] leading-snug text-muted-foreground">Head to head on both phones at once. These games never touch your rank.</p>
       {shown && (
         <p role="alert" className="rx-note mt-3" data-tone="bad">
           {shown}
@@ -82,7 +77,7 @@ export function FriendsTab({ sport, setSport, signedIn, canMake, code, onMake, o
         <section className="mt-8">
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-display text-2xl leading-none">Or start one</h2>
-            <SportSwitch sport={sport} onPick={setSport} />
+            <SportRail small sport={sport} keys={RANKED_SPORTS} teams={(k) => (app.teams[k] === undefined ? undefined : APP_TEAMS[k][app.teams[k]!]?.ab)} onPick={(k) => setSport(k as RankedSport)} />
           </div>
           <button type="button" disabled={busy} onClick={() => withTeam(sport, "Your team", (t) => onMake(t))} className="rx-cta mt-3">
             Get a code

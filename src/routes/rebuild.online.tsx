@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
-import { GamedayApp, type GamedayTab } from "@/components/gameday/app";
+import { useGameday } from "@/components/gameday/app";
+import { FriendsTab } from "@/components/gameday/friends";
+import { Page } from "@/components/rebuild/app/frame";
 import { APP_NAME } from "@/lib/app-config";
 import { useRebuildAccess } from "@/lib/rebuild-flag";
 
@@ -24,6 +26,17 @@ function OnlinePage() {
   const { allowed } = useRebuildAccess();
   const navigate = useNavigate();
   const [k, setK] = useState<string | undefined>(sport);
-  const go = (g: GamedayTab) => void navigate({ to: "/rebuild", search: { at: "gameday", ...(g === "play" ? {} : { g }) } });
-  return <GamedayApp tab="friends" sport={k} code={code} guest={!allowed} onTab={(g) => (g === "friends" ? undefined : go(g))} onSport={setK} />;
+  const g = useGameday({ sport: k, onSport: setK, onTab: () => undefined });
+  // Someone here on an invite, before Rebuild is open to them, goes back to BB Sports.
+  const back = () => void (allowed ? navigate({ to: "/rebuild", search: { at: "gameday" } }) : navigate({ to: "/" }));
+  return (
+    <div className="rebuild gmd min-h-[100dvh]">
+      {g.here && (
+        <Page title="Play a friend" onBack={back}>
+          <FriendsTab key={code ?? ""} sport={g.sport} setSport={g.setSport} signedIn={g.signedIn} canMake={!!g.home?.canMake} code={code} busy={g.busy} error={g.error} onSignIn={g.signIn} onJoin={g.join} onMake={g.make} />
+        </Page>
+      )}
+      {g.overlays}
+    </div>
+  );
 }

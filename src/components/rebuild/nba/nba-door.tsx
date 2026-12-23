@@ -4,12 +4,12 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { askConfirm } from "@/components/confirm-host";
+import { BigChoice, Page, Shelf } from "@/components/rebuild/app/frame";
 import { Sheet } from "../kit";
-import { Flag, Ghost, Plate } from "../ui";
-import { NbBadge, NbCta, NbSection, nbVars } from "./nba-ui";
+import { Flag, Plate } from "../ui";
+import { NbBadge, NbCta, nbVars } from "./nba-ui";
 import { NbaExtras } from "./nba-extras";
 import { ordinal } from "@/lib/rebuild/nba/brief";
 import { levels, seasonText, ZONE_NAME, zoneOf } from "@/lib/rebuild/nba/cba";
@@ -80,33 +80,14 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
   const cards = useMemo(() => (pack ? teamCards(pack) : []), [pack]);
   const open = (slot: number) => void navigate({ to: "/rebuild/$slot", params: { slot: nbaSlotParam(slot) }, search: { tab: "hub" } });
 
-  if (step.k === "when") {
-    return (
-      <div className="nb">
-        <NbSection title="When do you take over?">
-          <div className="space-y-2">
-            <button type="button" onClick={() => setStep({ k: "team", slot: step.slot, start: "today" })} className="flex w-full items-center gap-3 rounded-lg border border-border bg-surface p-3.5 text-left">
-              <div className="min-w-0 flex-1">
-                <div className="font-display text-xl">Today</div>
-                <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">The real season so far: real records, real stats, real injuries, the real schedule from here. {pack ? `Data through ${pack.built}.` : ""}</p>
-              </div>
-              <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-            </button>
-            <button type="button" onClick={() => setStep({ k: "team", slot: step.slot, start: "opening" })} className="flex w-full items-center gap-3 rounded-lg border border-border bg-surface p-3.5 text-left">
-              <div className="min-w-0 flex-1">
-                <div className="font-display text-xl">Opening night</div>
-                <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">Today's rosters, but every team starts 0-0 and all 82 games are yours to play.</p>
-              </div>
-              <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-            </button>
-          </div>
-          <div className="mt-3">
-            <Ghost onClick={() => setStep({ k: "home" })}>Back</Ghost>
-          </div>
-        </NbSection>
+  const when = step.k === "when" && (
+    <Page title="When do you take over?" onBack={() => setStep({ k: "home" })}>
+      <div className="grid gap-3">
+        <BigChoice icon={<CalendarClock className="h-6 w-6" aria-hidden />} title="Today" note={`The real season so far: real records, real stats, real injuries, the real schedule from here.${pack ? ` Data through ${pack.built}.` : ""}`} onClick={() => setStep({ k: "team", slot: step.slot, start: "today" })} />
+        <BigChoice icon={<Sparkles className="h-6 w-6" aria-hidden />} title="Opening night" note="Today's rosters, but every team starts 0-0 and all 82 games are yours to play." onClick={() => setStep({ k: "team", slot: step.slot, start: "opening" })} />
       </div>
-    );
-  }
+    </Page>
+  );
 
   if (step.k === "team") {
     const start = step.start;
@@ -114,8 +95,9 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
     const chosen = pick !== null ? cards[pick] : undefined;
     const lv = pack ? levels(pack.cap) : null;
     return (
+      <Page title="Pick your team" onBack={() => setStep({ k: "when", slot: step.slot })}>
       <div className="nb">
-        <NbSection title="Pick your team" action={<span className="text-[11px] text-muted-foreground">Best roster first</span>}>
+        <p className="mb-1 text-[13px] text-muted-foreground">Best roster first.</p>
           {!pack ? (
             <div className="h-40 animate-pulse bg-surface" />
           ) : (
@@ -146,10 +128,6 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
               })}
             </ul>
           )}
-          <div className="mt-3">
-            <Ghost onClick={() => setStep({ k: "when", slot: step.slot })}>Back</Ghost>
-          </div>
-        </NbSection>
         {chosen && pack && lv && (
           <div style={nbVars(pack.teams[chosen.t])}>
             <Sheet title={fullName(pack.teams[chosen.t])} onClose={() => setPick(null)}>
@@ -197,59 +175,24 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
           </div>
         )}
       </div>
+      </Page>
     );
   }
 
   return (
     <div className="nb">
-      <NbSection title="Your franchises">
-        <div className="space-y-2">
-          {Array.from({ length: NBA_SLOTS }, (_, slot) => {
-            const m = saves?.[slot] ?? null;
-            if (saves == null) return <div key={slot} className="h-16 animate-pulse bg-surface" />;
-            if (!m)
-              return (
-                <button key={slot} type="button" onClick={() => setStep({ k: "when", slot })} className="flex h-16 w-full items-center gap-3 rounded-lg border border-dashed border-border px-3.5 text-left text-muted-foreground">
-                  <Plus className="h-5 w-5" />
-                  <span className="text-sm font-semibold">Start a franchise</span>
-                </button>
-              );
-            return (
-              <div key={slot} className="flex items-stretch overflow-hidden rounded-lg border border-border bg-surface" style={nbVars({ c: m.color, c2: m.color2 })}>
-                <button type="button" onClick={() => open(slot)} className="flex min-w-0 flex-1 items-center gap-3 border-l-4 border-[var(--tm)] p-3 text-left">
-                  <span className="nb-badge" style={{ width: 40, height: 40, background: m.color, color: "var(--tm-on)", fontSize: m.teamAb.length > 3 ? 11 : 14, boxShadow: `inset 0 0 0 3px ${m.color2}` }}>
-                    {m.teamAb}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{m.teamName}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground">
-                      {seasonText(m.season)} · {m.phase === "off" ? "Offseason" : m.record}
-                      {m.era ? ` · ${m.era}` : ""}
-                      {m.story ? " · Story" : ""}
-                    </span>
-                  </span>
-                  <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Delete this franchise"
-                  className="flex w-11 items-center justify-center border-l border-border text-muted-foreground"
-                  onClick={async () => {
-                    const ok = await askConfirm({ title: `Delete the ${m.teamName} franchise?`, description: "This can't be undone.", confirmLabel: "Delete", destructive: true });
-                    if (!ok) return;
-                    await deleteNbaSave(slot);
-                    reload();
-                  }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-        <p className="mt-2 text-[11px] leading-snug text-muted-foreground">Run any team: set the rotation, work the cap, trade, draft and coach the big games. Saves live on this device.</p>
-      </NbSection>
+      <Shelf
+        sport="nba"
+        saves={saves && Array.from({ length: NBA_SLOTS }, (_, i) => { const m = saves[i]; return m ? { slot: i, ab: m.teamAb, name: m.teamName, c: m.color, record: m.record, when: `${seasonText(m.season)}${m.phase === "off" ? ", offseason" : ""}${m.era ? `, ${m.era}` : ""}${m.story ? ", story" : ""}` } : null; })}
+        onOpen={open}
+        onDelete={async (slot) => {
+          await deleteNbaSave(slot);
+          reload();
+        }}
+        onNew={(slot) => setStep({ k: "when", slot })}
+      />
       <NbaExtras pack={pack} saves={saves} onStarted={(slot) => open(slot)} />
+      {when}
     </div>
   );
 }

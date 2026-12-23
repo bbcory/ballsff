@@ -15,16 +15,14 @@ import { SPORT_KEYS, SPORTS, type SportKey } from "@/lib/rebuild/app";
 
 const ROW = "rx-row";
 
-export function AppMore({ replay }: { replay: () => void }) {
+export function Settings({ replay }: { replay: () => void }) {
   const { user, profile, isSiteAdmin } = useAuth();
   const [app, set] = useApp();
   const [pick, setPick] = useState<SportKey | null>(null);
   const [testers, setTesters] = useState(false);
   return (
     <div>
-      <h1 className="font-display text-4xl leading-none">More</h1>
-
-      <h2 className="rx-h !mb-2 !mt-5">Your teams</h2>
+      <h2 className="rx-h !mb-2">Your teams</h2>
       <ul className="rx-panel rx-rows mt-2">
         {SPORT_KEYS.map((k) => {
           const i = app.teams[k];
@@ -34,8 +32,8 @@ export function AppMore({ replay }: { replay: () => void }) {
               <button type="button" onClick={() => setPick(k)} className={ROW}>
                 <TeamObject sport={k} ab={t?.ab} small size={50} className="-my-1.5 shrink-0" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{t ? t.n : "No team picked"}</span>
-                  <span className="block text-xs text-muted-foreground">{SPORTS[k].name}</span>
+                  <span className="block truncate text-[15px] font-semibold">{t ? t.n : "No team picked"}</span>
+                  <span className="block text-[13px] text-muted-foreground">{SPORTS[k].name}</span>
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
               </button>
@@ -48,15 +46,15 @@ export function AppMore({ replay }: { replay: () => void }) {
       <ul className="rx-panel rx-rows mt-2">
         <li>
           <button type="button" onClick={replay} className={ROW}>
-            <span className="min-w-0 flex-1 text-sm font-semibold">Watch the walkthrough again</span>
+            <span className="min-w-0 flex-1 text-[15px] font-semibold">Watch the walkthrough again</span>
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>
         </li>
         <li>
           <button type="button" onClick={() => set({ toured: false })} disabled={!app.toured} className={`${ROW} disabled:opacity-60`}>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold">Show me around a franchise</span>
-              <span className="block text-xs text-muted-foreground">{app.toured ? "The tabs get explained the next time you open one." : "On. Open any franchise to see it."}</span>
+              <span className="block text-[15px] font-semibold">Show me around a franchise</span>
+              <span className="block text-[13px] text-muted-foreground">{app.toured ? "The tabs get explained the next time you open one." : "On. Open any franchise to see it."}</span>
             </span>
           </button>
         </li>
@@ -85,8 +83,8 @@ export function AppMore({ replay }: { replay: () => void }) {
           <LaunchCard />
           <button type="button" onClick={() => setTesters(true)} className={`${ROW} rx-panel mt-2`}>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold">Beta testers</span>
-              <span className="block text-xs text-muted-foreground">Give people access to Rebuild, or take it away.</span>
+              <span className="block text-[15px] font-semibold">Beta testers</span>
+              <span className="block text-[13px] text-muted-foreground">Give people access to Rebuild, or take it away.</span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>

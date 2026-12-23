@@ -404,7 +404,7 @@ export class Arena {
     g.setAttribute("aArm", new THREE.Float32BufferAttribute(arm, 1));
     const time = this.time;
     const loud = this.loud;
-    const mat = keep(new THREE.MeshLambertMaterial({ color: 0xb4b4b4 }));
+    const mat = keep(new THREE.MeshLambertMaterial({ color: 0x8e8e8e }));
     mat.onBeforeCompile = (sh) => {
       sh.uniforms["uT"] = time;
       sh.uniforms["uL"] = loud;
@@ -445,7 +445,8 @@ export class Arena {
       m4.compose(new THREE.Vector3(s.x, s.y + (s.stand ? 1.1 : 0), s.z), q, new THREE.Vector3(f, f, f));
       im.setMatrixAt(i, m4);
       // The light is on the floor: the rows fall away into the dark as they climb.
-      const dim = Math.max(0.42, 1 - Math.max(0, s.y - 0.4) / (ROWS * RISE) * 0.6);
+      // The house lights are down and the floor is lit, the way a big night looks.
+      const dim = Math.max(0.26, 0.78 - Math.max(0, s.y - 0.4) / (ROWS * RISE) * 0.62);
       im.setColorAt(i, col.copy(s.c).multiplyScalar(dim));
       col.copy(faces[Math.floor(rnd() * faces.length)]!).multiplyScalar(dim);
       skin.set([col.r, col.g, col.b], i * 3);
