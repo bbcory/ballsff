@@ -32,6 +32,8 @@ for (let i = 0; i < 9000; i++) {
     grades = []; last = line;
   }
   if (out && now.stage === "pro" && s.player.age >= 36 && now.todos.some((x) => x.options?.some((o) => o.id === "retire" || o.id === "done"))) writeFileSync(out.replace(".json", "-end.json"), JSON.stringify(s));
+  // STOP=draft ends it on draft night, for looking at who gets picked where.
+  if (now.stage === "pro" && process.env["STOP"] === "draft") break;
   if (now.stage === "pro" && !saved && out) { writeFileSync(out, JSON.stringify(s)); saved = true; }
   while (s.story.queue[0]) { const q = s.story.queue[0]; scenes++; kinds[q.id] = (kinds[q.id] ?? 0) + 1; s = reply(k, s, q.id, q.choices?.[i % q.choices.length]?.id); }
   const todo = now.todos[0];
