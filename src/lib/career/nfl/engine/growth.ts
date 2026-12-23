@@ -40,10 +40,11 @@ export const PHYSICAL = ["spd", "acc", "agi", "str"];
  */
 const FADE: Partial<Record<CareerPos, { from: number; years: number[]; late: number }>> = {
   RB: { from: 28, years: [5, 5, 4, 4, 5, 5], late: 5 },
-  TE: { from: 32, years: [2.5, 3, 3], late: 3.5 },
+  TE: { from: 32, years: [3.5, 4.5, 5], late: 6 },
   QB: { from: 32, years: [2, 2, 2], late: 3 },
 };
-const FADE_ELSE = { from: 31, years: [2, 2.5, 3, 3], late: 3.5 };
+// Main, after joining: at 2 to 3.5 a year a receiver was still an 86 at 36, because skill kept covering for his legs.
+const FADE_ELSE = { from: 31, years: [3.5, 4.5, 5.5, 6], late: 7 };
 
 export const growth: GrowthTable = {
   groups: GROWTH_GROUPS,

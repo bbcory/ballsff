@@ -42,7 +42,7 @@ describe("football growth numbers", () => {
     }
   });
 
-  it("the body is 6 to 12 points down by 34, backs first and quarterbacks last", () => {
+  it("the body is clearly down by 34, backs first and quarterbacks last", () => {
     const lost = (pos: FootballPos) => {
       let s = 0;
       for (let a = 19; a <= 34; a++) s += growth.age(pos, a).fade;
