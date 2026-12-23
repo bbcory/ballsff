@@ -26,8 +26,12 @@ import { autoScore, trust } from "./week";
 
 const copy = (w: HoopsWorld): HoopsWorld => structuredClone(w);
 
+/** What the shared legacy score reads (career/math.ts `legacyOf`). */
+const COUNTS = new Set(["mvp", "allpro", "allstar", "title", "record", "milestone", "allamerican", "award"]);
 function finish(w: HoopsWorld, log: Log): HStep {
   w.n++;
+  const won = log.facts.filter((f) => COUNTS.has(f.k)).map((f) => ({ ...f, s: w.season, at: w.n }));
+  if (won.length) w.book = [...(w.book ?? []), ...won];
   const player: NonNullable<HStep["player"]> = {};
   if (log.points) player.points = log.points;
   if (log.breaks) player.breaks = log.breaks;

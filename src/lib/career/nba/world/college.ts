@@ -377,7 +377,7 @@ export function bests(w: HoopsWorld, s: Record<string, number>, log: Log) {
     const v = s[k] ?? 0;
     if (v <= (w.best[k] ?? 0)) continue;
     w.best[k] = v;
-    if (v >= min) log.fact("milestone", `${v} ${word}`, `A career-high ${v} ${word}`);
+    if (v >= min) log.fact("best", `${v} ${word}`, `A career-high ${v} ${word}`);
   }
 }
 
@@ -516,7 +516,7 @@ function selection(w: HoopsWorld, champ: number, log: Log): void {
     return finishBracket(w, log);
   }
   c.ntSeed = seed[c.s]!;
-  log.fact("milestone", `${c.ntSeed} seed`, `Made the national tournament as a ${c.ntSeed} seed`);
+  log.fact("nt.bid", `${c.ntSeed} seed`, `Made the national tournament as a ${c.ntSeed} seed`);
   log.note(`You're in. A ${c.ntSeed} seed.`);
   lineUp(w, log);
 }

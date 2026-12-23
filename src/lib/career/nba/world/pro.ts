@@ -4,7 +4,6 @@
  * league's own cap rules. What the one-player story does for a franchise save, this does for a whole career.
  */
 import { makeRng, mixSeed } from "@/lib/games/rng";
-import { HOF_BAR, legacy } from "@/lib/rebuild/nba/awards";
 import { DAY, dateText, minSalary, twoWaySalary } from "@/lib/rebuild/nba/cba";
 import { applyResult, available, standings } from "@/lib/rebuild/nba/league";
 import { applyOption, askScaleOn, contractOf, faDay, interest, optionCalls, priceFor, roleFor, talkState, teamBid, type Offer as Deal } from "@/lib/rebuild/nba/market";
@@ -16,12 +15,13 @@ import { playerValue } from "@/lib/rebuild/nba/value";
 import { addStat, clamp, money, NPOS, type NGame, type NPlayer } from "@/lib/rebuild/nba/types";
 import { toPlayer, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../contract";
+import { hofVote, legacyOf } from "../../math";
 import { bests, cap } from "./college";
 import { summerStep, syncMe, teamView } from "./league";
 import { fullMate, makeMate } from "./people";
 import { meId, mePlayer, overall } from "./ratings";
 import { addLine, bookBox, simGame, zeroLine } from "./sim";
-import type { HoopsWorld, Log, ProState } from "./state";
+import { Log, type HoopsWorld, type ProState } from "./state";
 import { autoScore, choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, side, train, trust } from "./week";
 
 const man = (w: HoopsWorld, p: Pick<CareerPlayer, "id">) => byId(w.lg, meId(p));
@@ -646,16 +646,21 @@ export function retire(w: HoopsWorld, p: CareerPlayer, log: Log) {
   const save = w.lg;
   const me = man(w, p)!;
   const total = addStat({ ...me.cs }, me.s);
-  const pts = Math.round(legacy(me, total));
-  const yes = pts >= HOF_BAR;
-  // The share of voters who said yes: the bar is 75 percent.
-  const pct = clamp(Math.round(yes ? 75 + (pts - HOF_BAR) * 0.7 : (pts / HOF_BAR) ** 2.2 * 74), 0, 100);
+  // The room votes on the same score the Legacy screen shows. A career saved before the book was kept is read off his honors.
+  if (!w.book) {
+    const old = new Log();
+    for (const h of me.hon ?? []) honor(h, old);
+    w.book = old.facts.map((f) => ({ ...f, s: w.season, at: w.n }));
+  }
+  const now = log.facts.map((f) => ({ ...f, s: w.season, at: w.n }));
+  const pts = legacyOf([...w.book, ...now], w.hist).score;
+  const { pct, inn: yes } = hofVote(pts, 1, makeRng(mixSeed(w.seed, "hof")).next());
   w.hof = { in: yes, pct, pts };
   w.stage = "retired";
   if (me.t >= 0) release(me);
   me.t = -3;
   log.fact("retire", p.age, `Retired at ${p.age} with ${total.pts.toLocaleString("en-US")} points in ${total.gp.toLocaleString("en-US")} games`);
-  log.fact("hof", yes ? "in" : "out", yes ? `Voted into the Hall of Fame with ${pct} percent` : pct >= 5 ? `Fell short of the Hall of Fame with ${pct} percent of the vote` : "Never made it onto the Hall of Fame ballot");
+  log.fact("hof", yes ? "in" : "out", `${yes ? "Voted into" : "Fell short of"} the Hall of Fame with ${pct} percent of the vote`);
   if (yes) save.hof.push({ id: me.id, n: me.n, s: w.season, pts: total.pts, hon: me.hon?.length ?? 0, t: w.pro?.t ?? -1 });
 }
 

@@ -3,7 +3,7 @@
  * rebuilt from a seed (other schools' rosters, a made-up player's skills) is left out so it stays small.
  */
 import type { NbaSave } from "@/lib/rebuild/nba/save";
-import type { DraftPick, Fact, GameResult, SeasonLine, Stage, Step } from "../../contract";
+import type { DraftPick, Fact, FiledFact, GameResult, SeasonLine, Stage, Step } from "../../contract";
 import type { Coach, Mate } from "./people";
 
 export interface Offer {
@@ -192,6 +192,8 @@ export interface HoopsWorld {
   fans: number;
   fac: string[];
   hof?: { in: boolean; pct: number; pts: number };
+  /** Everything he has won that a Hall of Fame voter counts, as it was filed. */
+  book?: FiledFact[];
 }
 
 /** A step, plus the games simmed on the way (skipping ahead): each one feeds growth like any simmed game. */
