@@ -9,6 +9,7 @@ const NflFranchise = lazy(() => import("@/components/rebuild/nfl-franchise").the
 const NbaFranchise = lazy(() => import("@/components/rebuild/nba/nba-franchise").then((m) => ({ default: m.NbaFranchise })));
 const NbaFriendsFranchise = lazy(() => import("@/components/rebuild/nba/nba-friends").then((m) => ({ default: m.NbaFriendsFranchise })));
 const MlbFranchise = lazy(() => import("@/components/rebuild/mlb/mlb-franchise").then((m) => ({ default: m.MlbFranchise })));
+const CareerRoute = lazy(() => import("@/components/career/route").then((m) => ({ default: m.CareerRoute })));
 const NhlFranchise = lazy(() => import("@/components/rebuild/nhl/nhl-franchise").then((m) => ({ default: m.NhlFranchise })));
 
 type Tab = "hub" | "team" | "office" | "draft" | "league";
@@ -53,6 +54,13 @@ function Franchise() {
   const navigate = useNavigate();
   const go = (next: Partial<Search>, replace = false) =>
     void navigate({ to: "/rebuild/$slot", params: { slot: param }, search: (prev): Search => ({ ...prev, ...next, tab: next.tab ?? (TABS.includes(prev.tab as Tab) ? (prev.tab as Tab) : "hub") }), replace });
+  // "cf0", "cb2": a player's career, not a franchise.
+  if (/^c[fb][0-2]$/.test(param))
+    return (
+      <Suspense fallback={<div className="min-h-dvh bg-background" />}>
+        <CareerRoute param={param} view={search.view} go={(view) => go({ view: view === "home" ? undefined : view }, true)} onExit={() => void navigate({ to: "/rebuild", search: { at: "career" } })} />
+      </Suspense>
+    );
   const at = readSlot(param);
   return (
     <Suspense

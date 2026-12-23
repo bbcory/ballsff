@@ -48,6 +48,8 @@ export interface SeasonRun {
   hurt: number;
   /** Did the weekly choice this week (index of the game it goes with). */
   chose: number[];
+  /** Did the weekly drill (index of the game it goes with). */
+  drilled?: number[];
 }
 
 export interface Coach {
@@ -123,6 +125,8 @@ export interface PreState {
   /** Combine numbers once run. */
   combine?: Record<string, number>;
   combineGrade?: string;
+  /** How each combine event went when he played it, 0…100. */
+  scores?: Record<string, number>;
   interviews: Record<string, number>;
   workouts: string[];
   agent?: string;
@@ -139,6 +143,8 @@ export interface ProState {
   seasons: number;
   /** Chose this week (season:week). */
   chose: string[];
+  /** Did the weekly drill (season:week). */
+  drilled?: string[];
   /** Asked for a trade (season). */
   ask?: number;
   /** Offers when his deal ran out (team index → [years, apy $K]). */

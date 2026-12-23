@@ -12,9 +12,9 @@ Owned by the Football world chat. What is built, what is not, and every call mad
 | 4. The draft | Done (`draft.ts`, `predraft.ts`) |
 | 5. The pro career | Done (`pro.ts`) |
 | 6. Gear | Option lists done (`gear.ts`); drawing on the model not started (needs the engine's hook, REQUESTS.md) |
-| 7. Drills and a playable combine | Not started: waits on the engine chat's playing-as-one-player work. Until then practice is folded into the weekly choice and the combine is a choice whose numbers come from his ratings. |
-| 8. Scenes | Not started |
-| 9. Tests | `sim.test.ts`, `world.test.ts` |
+| 7. Drills and a playable combine | Done as phone mini-games (`drills.ts`, `components/career/nfl/world/drill.tsx`). Not on the 3D field yet: the engine's one-down play (`CareerDown`) covers QB, RB, WR, CB only so far. |
+| 8. Scenes | Done: 150 football scenes (`scenes-hs.ts` 16, `scenes-college.ts` 66, `scenes-pro.ts` 68), all passing `story/check.ts`. A simulated career plays about 55–60 of them. |
+| 9. Tests | `sim.test.ts`, `world.test.ts`, `drills.test.ts`; the scenes run through `story/story.test.ts` |
 
 ## When it happens (CONTRACT.md, Dec 23)
 
@@ -41,6 +41,7 @@ longer, the same league plays the extra seasons without him first. The league's 
 | `draft.ts` | Combine numbers from ratings against real position norms, the grade (current, ceiling, production by level, combine, age, character, health, position value), the night on the real league (Rebuild's own team valuations plus each team's read on him from interviews and workouts, trade-ups), undrafted, facts. |
 | `predraft.ts` | Showcase game, combine, three interviews, a private workout, one of three agents; a mock draft (on a copy of the league, can be wrong) after each. |
 | `pro.ts` | The league wrapper: weekly steps, his game result written into the league, his own season book, trades/cuts/practice squad/depth changes read back as facts (starter/benched only after a change holds two weeks), season end with awards/Pro Bowl/records, offseason decisions (retire, contract or free agency with offers, ask for a trade), the Hall of Fame vote. |
+| `drills.ts` | Ten drills and six combine events: reps from his ratings, scoring, rewards. Drawn by `src/components/career/nfl/world/drill.tsx` (`DrillScreen`). |
 | `gear.ts` | `FOOTBALL_GEAR` (38 slots), `DEFAULT_GEAR`, `openedGear(facts)` for locked options. |
 | `run.ts` | Season runs, the weekly choice and its effects, made-up brands and cast names. |
 | `state.ts` | The world's JSON shape. |
@@ -53,8 +54,8 @@ longer, the same league plays the extra seasons without him first. The league's 
 - **Training points** from weekly choices go to the core as a change (`Step.player.points` is added), wear as a level.
   The offseason heals half of a season's wear.
 - **Breakthroughs:** one `breaks` per feat fact (major award, first-team All-American, title, record, All-Pro, MVP).
-- **Practice drills** are not separate todos yet (no DrillScreen): when part 7 lands, add `drill` todos.
-- **Combine** is a choice today (run everything / skip the bench / speed only). Numbers come from his ratings.
+- **Practice drills.** One a week in college and the pros (todo `c:drill:<week>:<drill>` / `p:drill:<season:week>:<drill>`, kind `drill`), before the choice off the field. Ten drills on four mechanics (timing window, reaction cue, pre-snap read, tap rhythm); his ratings widen the window and add time. Score → training points (0–3) and position-coach trust (about ±5). The drill screen is a plain phone screen, not the 3D field: the engine's one-down play is there only for QB, RB, WR and CB, and a field drill should wait until all eight positions work.
+- **Combine** is played event by event (kind `combine`, `pre:combine:<event>`), then `pre:combine` (advance) turns them into numbers: his ratings give the base, a played event moves it up to about half a standard deviation either way. Quarterbacks skip the bench.
 - **Pro season book.** The league's own stat lines for him get mixed with his played results, so the world keeps
   its own book (`pro.lines`) from the games he played. The league's stats still get his real line (for awards).
 - **Size.** The world with the league is about 2.6–3.2 MB (the league's 2,900 players are most of it). Box scores and
@@ -68,4 +69,29 @@ longer, the same league plays the extra seasons without him first. The league's 
 
 ## Fact keys added
 
-`visit` (v: school), `top3` (v: "AB,AB,AB"), `walkon` (v: school), `media`. Everything else is from CONTRACT.md.
+`visit` (v: school), `top3` (v: "AB,AB,AB"), `walkon` (v: school), `media`, `drill.best` (v: drill id), `poscoach.left` / `poscoach.new` (v: name; kept apart from the head coach's `coach.left` / `coach.new`). `coach.left` carries the school's name. Everything else is from CONTRACT.md.
+
+## Story flags these scenes set (for anyone writing a pay-off)
+
+| Flag | Set when |
+| --- | --- |
+| `calendar`, `september` | The new head coach leaves the old calendar up until a win; he kept the September page |
+| `stayed.loyal`, `coach.followed` | His old coach called from the airport and he answered |
+| `promise.called` | He told the coach he'd said "start", not "shot" |
+| `ball.named` | The fumble ball he carried to class has a name |
+| `tackle.horse` | The senior tackle with his daughter's horse drawing inside his helmet |
+| `shark.band` | The ball boy's cartoon shark wristband |
+| `recruit.tacos` | The recruit he took for tacos, who'll be a problem in two years |
+| `pos.said.go` | His position coach told him he'd go pro |
+| `walkon.bag`, `walkon.list`, `walkon.check` | The walk-on duffel; his high school coach's list of walk-ons; the check mark |
+| `confetti`, `rival.grass`, `parent.cap` | Things kept from title nights and rivalry wins |
+| `small.suit` | Wore the recruiting suit to the award dinner |
+| `draft.list` | Wrote down every team that passed on him |
+| `punt.lesson` | The veteran who got moved inside for covering a preseason punt |
+| `cactus` | Waters the veteran's cactus (it flowers years later) |
+| `fridays` | The last guy at his new locker brought cinnamon rolls on Fridays |
+| `voice.shovel` | Talked back to the talk show about the shovel |
+| `sign.kept` | His parent's folded sign from his first pro game (comes back at his last home game) |
+| `poster`, `good.chair` | The rookie with his poster; the veteran's chair |
+| `folder.paid` | Paid off the loan folder (the main chat's `folder` thread) |
+| `wet.socks` | Kept the wet socks for luck |
