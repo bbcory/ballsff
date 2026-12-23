@@ -1,0 +1,469 @@
+/**
+ * Career mode — the names every career chat shares. Read docs/career/CONTRACT.md first.
+ *
+ * Five chats build Career at once. This file is what lets them: a sport's ENGINE side (the game you
+ * play) and its WORLD side (everything around the games) are written against these shapes, and the
+ * shared screens are written against them too, so nobody waits for anybody.
+ *
+ * Owned by the main chat. To change anything here, ask in docs/career/REQUESTS.md.
+ * Pure: types and small constants only. No React, no storage, no drawing.
+ */
+import type { AttrKey, Pos } from "@/lib/rebuild/types";
+import type { NPos } from "@/lib/rebuild/nba/types";
+
+export type CareerSport = "nfl" | "nba";
+export const CAREER_SPORTS: CareerSport[] = ["nfl", "nba"];
+
+// ---------------------------------------------------------------- positions
+
+export type FootballPos = Extract<Pos, "QB" | "RB" | "WR" | "TE" | "EDGE" | "LB" | "CB" | "S">;
+export type HoopsPos = NPos;
+export type CareerPos = FootballPos | HoopsPos;
+export const CAREER_POSITIONS: { nfl: FootballPos[]; nba: HoopsPos[] } = {
+  nfl: ["QB", "RB", "WR", "TE", "EDGE", "LB", "CB", "S"],
+  nba: ["PG", "SG", "SF", "PF", "C"],
+};
+
+// ---------------------------------------------------------------- attributes
+
+/** Football uses the keys the engine already reads (src/lib/rebuild/types.ts). */
+export type FootballAttr = AttrKey;
+
+/** Basketball's 22. The engine's 14 (NAttr) are worked out from these by the basketball engine chat. */
+export type HoopsAttr =
+  | "cls" // close shot
+  | "lay" // driving lay-up
+  | "dnk" // driving dunk
+  | "pst" // post control
+  | "mid" // mid-range
+  | "tp" // three-point
+  | "ft" // free throw
+  | "hnd" // ball handle
+  | "swb" // speed with ball
+  | "pac" // pass accuracy
+  | "vsn" // vision
+  | "idf" // interior defense
+  | "pdf" // perimeter defense
+  | "stl" // steal
+  | "blk" // block
+  | "orb" // offensive rebound
+  | "drb" // defensive rebound
+  | "spd" // speed
+  | "acc" // acceleration
+  | "vrt" // vertical
+  | "str" // strength
+  | "sta"; // stamina
+
+export const HOOPS_ATTRS: HoopsAttr[] = ["cls", "lay", "dnk", "pst", "mid", "tp", "ft", "hnd", "swb", "pac", "vsn", "idf", "pdf", "stl", "blk", "orb", "drb", "spd", "acc", "vrt", "str", "sta"];
+export const HOOPS_GROUPS: { k: string; name: string; attrs: HoopsAttr[] }[] = [
+  { k: "fin", name: "Finishing", attrs: ["cls", "lay", "dnk", "pst"] },
+  { k: "sht", name: "Shooting", attrs: ["mid", "tp", "ft"] },
+  { k: "ply", name: "Playmaking", attrs: ["hnd", "swb", "pac", "vsn"] },
+  { k: "def", name: "Defense", attrs: ["idf", "pdf", "stl", "blk"] },
+  { k: "reb", name: "Rebounding", attrs: ["orb", "drb"] },
+  { k: "phy", name: "Physical", attrs: ["spd", "acc", "vrt", "str", "sta"] },
+];
+export const HOOPS_ATTR_NAME: Record<HoopsAttr, string> = {
+  cls: "Close shot", lay: "Driving lay-up", dnk: "Driving dunk", pst: "Post control", mid: "Mid-range", tp: "Three-point", ft: "Free throw",
+  hnd: "Ball handle", swb: "Speed with ball", pac: "Pass accuracy", vsn: "Vision", idf: "Interior defense", pdf: "Perimeter defense", stl: "Steal", blk: "Block",
+  orb: "Offensive rebound", drb: "Defensive rebound", spd: "Speed", acc: "Acceleration", vrt: "Vertical", str: "Strength", sta: "Stamina",
+};
+
+/** Ratings by attribute key, 25 to 99, on the same scale as real players in Rebuild. */
+export type Ratings = Record<string, number>;
+
+// ---------------------------------------------------------------- the player
+
+export interface Body {
+  /** Height in inches. */
+  ht: number;
+  /** Weight in pounds. */
+  wt: number;
+  /** Basketball: wingspan in inches. Football: arm length in inches. */
+  arm: number;
+  hand: "left" | "right";
+}
+
+/** What he looks like without clothes on: one record for both sports' models, the menus and the story scenes. Main chat owns the drawing. */
+export interface CareerLook {
+  /** #rrggbb */
+  skin: string;
+  /** Head shape preset, then sliders −1…1 around it (brow, eyes, nose, mouth, jaw, cheeks, ears). */
+  head: string;
+  face: Record<string, number>;
+  hair: { style: string; color: string };
+  beard: { style: string; color: string };
+  /** Looks only, multipliers around 1 (shoulders, chest, waist, arms, legs, neck). Never read by a game. */
+  shape: Record<string, number>;
+  /** Design id by place (armL, armR, legL, legR, neck, chest). */
+  tattoos: Record<string, string>;
+}
+
+/** What he wears: option id (or #rrggbb for a color slot) by gear slot key. Slots come from the sport's `gear` list. */
+export type GearPick = Record<string, string>;
+
+export interface Build {
+  pos: CareerPos;
+  body: Body;
+  /** The ceiling of each attribute. */
+  ceil: Ratings;
+}
+
+export const RARITIES = ["Bronze", "Silver", "Gold", "Elite", "Legend"] as const;
+/** 0 = not earned, 1 Bronze … 5 Legend. */
+export type Tier = 0 | 1 | 2 | 3 | 4 | 5;
+
+export interface CareerPlayer {
+  id: string;
+  first: string;
+  last: string;
+  nick?: string;
+  num: string;
+  town: string;
+  /** Which background he picked at creation (the story's opening and one small edge). */
+  origin: string;
+  sport: CareerSport;
+  pos: CareerPos;
+  age: number;
+  body: Body;
+  ceil: Ratings;
+  /** Where each attribute is today. Never above `ceil`. */
+  now: Ratings;
+  /** Progress toward the next point, by attribute, 0…1. */
+  part: Ratings;
+  /** Training points not placed yet. */
+  points: number;
+  /** Ceiling raises earned by feats and not placed yet. */
+  breaks: number;
+  look: CareerLook;
+  /** Saved outfits by name ("home", "away", "cold"). */
+  gear: Record<string, GearPick>;
+  badges: Record<string, { xp: number; tier: Tier }>;
+  /** Badge ids equipped, by saved loadout. */
+  loadouts: string[][];
+  loadout: number;
+  /** Chosen animation set id by slot ("dunk", "juke", "jumper", "td"…). */
+  anims: Record<string, string>;
+  /** The signature (heat-up) ability he picked, if any. */
+  sig?: string;
+  /** −100…100 each: team first ↔ me first, quiet ↔ loud, work ↔ brand. */
+  persona: { me: number; loud: number; brand: number };
+  /** 0…100. Built by hits and workload, brought down by rest. */
+  wear: number;
+}
+
+// ---------------------------------------------------------------- what the ENGINE side supplies
+
+/** Everything the builder screen needs for one position. Pure functions: the screen calls them on every slider move. */
+export interface BuilderTable {
+  pos: CareerPos;
+  name: string;
+  groups: { k: string; name: string; attrs: string[] }[];
+  attrName: Record<string, string>;
+  /** Plain words for what the attribute does in a game, one line. */
+  attrNote: Record<string, string>;
+  height: [number, number];
+  weight(ht: number): [number, number];
+  arm(ht: number): [number, number];
+  /** Where every attribute starts before any points are spent. */
+  floor(k: string, body: Body): number;
+  /** The highest this body can set this attribute. */
+  max(k: string, body: Body): number;
+  /** Points to raise the ceiling of `k` from `from` to `to`. Rises with the rating. */
+  cost(k: string, from: number, to: number, body: Body): number;
+  /** Attributes that move together: raising `a` by 1 raises `b`'s floor by `ratio`. */
+  links: { a: string; b: string; ratio: number }[];
+  /** Points everyone gets to spend. */
+  pool: number;
+  overall(r: Ratings): number;
+  /** The archetype's name comes from where the points went. */
+  archetype(b: Build): { name: string; note: string };
+  /** Markers beside a slider: what opens at which rating. */
+  unlocks(k: string): { at: number; kind: "animation" | "badge" | "ability"; label: string }[];
+  /** Up to three real players this build plays like (names only). */
+  like(b: Build): string[];
+  starters: { name: string; note: string; build: Build }[];
+  /** A brand-new player's ratings for this build at this age (a high school senior, or a pro for the test drive). */
+  start(b: Build, age: number): Ratings;
+}
+
+export interface BadgeDef {
+  id: string;
+  name: string;
+  group: string;
+  /** What it does, in plain words, without numbers. */
+  note: string;
+  /** How it is earned, in plain words ("Win contested catches"). */
+  earn: string;
+  kind: "skill" | "signature" | "character";
+  positions?: CareerPos[];
+  /** Index 0 = Bronze … 4 = Legend. */
+  tiers: { need: Ratings; body?: Partial<Record<"minHt" | "maxHt" | "minWt" | "maxWt" | "minArm", number>>; text: string; xp: number }[];
+  /** Loadout points it costs at each rarity. */
+  cost: [number, number, number, number, number];
+}
+
+export interface AnimSet {
+  id: string;
+  /** What it replaces: one set is equipped per slot. */
+  slot: string;
+  slotName: string;
+  name: string;
+  need: Ratings;
+  body?: BadgeDef["tiers"][number]["body"];
+  /** No rating needed (celebrations, entrances). */
+  free?: boolean;
+}
+
+/** How a game's events turn into growth. The shared core applies it. */
+export interface GrowthTable {
+  /** Growth group (the `group` on a GrowthEvent) → attribute → share. */
+  groups: Record<string, Record<string, number>>;
+  /** Multiplier on growth at this age, and points a year the physical attributes lose (0 until decline). */
+  age(pos: CareerPos, age: number): { gain: number; fade: number };
+  /** Which attributes are "the body" and fade first. */
+  physical: string[];
+}
+
+export interface EngineKit {
+  sport: CareerSport;
+  tables: Partial<Record<CareerPos, BuilderTable>>;
+  badges: BadgeDef[];
+  anims: AnimSet[];
+  growth: GrowthTable;
+  /** A real player's badges, worked out from his ratings (id → tier). */
+  badgesOf(pos: CareerPos, r: Ratings, body?: Partial<Body>): Record<string, Tier>;
+}
+
+// ---------------------------------------------------------------- a game
+
+export type Level = "hs" | "college" | "pro";
+export type GameMode = "full" | "moments" | "sim";
+
+/** One team in a game. `roster` is in the engine's own player type (football: Player[], basketball: PPlayer[]). */
+export interface Side {
+  name: string;
+  ab: string;
+  c: string;
+  c2: string;
+  ovr: number;
+  roster: unknown[];
+}
+
+/** What the world hands the engine to start a game. */
+export interface GameAsk {
+  sport: CareerSport;
+  mode: GameMode;
+  level: Level;
+  seed: number;
+  player: CareerPlayer;
+  us: Side;
+  them: Side;
+  home: boolean;
+  /** His role today: starter or not, and the share of his side's snaps or minutes he gets (0…1). */
+  role: { starter: boolean; share: number };
+  /** 0…100. More trust = more of the game plan, audibles, the ball. */
+  trust: number;
+  /** How much teammates look for him, 0…100. */
+  chem: number;
+  /** One line for the screen before kick-off ("Rivalry week", "Scouts from 9 teams here"). */
+  stakes?: string;
+  /** Per-game targets the story or the coach set ("Throw for 250"). Stat key → number. */
+  goals?: { k: string; v: number; t: string }[];
+}
+
+/** Something he did that grows a skill group. `amount` 1 = one ordinary good play. */
+export interface GrowthEvent {
+  group: string;
+  amount: number;
+}
+
+/** What comes back from a game, however it was played. */
+export interface GameResult {
+  mode: GameMode;
+  won: boolean;
+  score: [number, number];
+  /** His own stat line, by the sport's stat keys (docs/career/CONTRACT.md lists them). */
+  stats: Record<string, number>;
+  /** 0…100, on his own job. */
+  grade: number;
+  /** Plays or possessions he was in. */
+  plays: number;
+  growth: GrowthEvent[];
+  /** Badge id → progress earned this game. */
+  badgeXp: Record<string, number>;
+  /** Badge id → times it fired, for the list after the game. */
+  fired: Record<string, number>;
+  /** Wear added, 0…10. */
+  wear: number;
+  injury?: { what: string; weeks: number };
+  /** Things worth a headline or a scene, biggest first ("game-winning touchdown with 0:04 left"). `k` is a fact key. */
+  moments: { k: string; text: string }[];
+  /** Did he meet each of `ask.goals`, in order. */
+  goals?: boolean[];
+}
+
+// ---------------------------------------------------------------- what the WORLD side supplies
+
+export type Stage = "hs" | "college" | "predraft" | "pro" | "retired";
+
+/** Something that happened, for the story engine, the reputation labels and the Legacy screens. Keys are listed in CONTRACT.md. */
+export interface Fact {
+  k: string;
+  v?: number | string;
+  /** Plain words, ready to show ("Named first-team all-conference"). */
+  t?: string;
+}
+
+/** One thing waiting for the person. The Home screen shows the first as the next thing to do. */
+export interface Todo {
+  id: string;
+  kind: "game" | "drill" | "choice" | "decision" | "combine" | "draft" | "contract" | "advance";
+  title: string;
+  note?: string;
+  /** For choice/decision/contract: what he can pick. */
+  options?: { id: string; label: string; note?: string; locked?: string }[];
+}
+
+export interface Now {
+  stage: Stage;
+  /** The season's year, and a label for where in it he is ("Week 6", "Signing day", "Combine week"). */
+  season: number;
+  when: string;
+  team: { name: string; ab: string; c: string; c2: string } | null;
+  todos: Todo[];
+}
+
+export interface SeasonLine {
+  season: number;
+  stage: Stage;
+  team: string;
+  ab: string;
+  /** Games played and started, then his stat totals by stat key. */
+  gp: number;
+  gs: number;
+  stats: Record<string, number>;
+  record: string;
+  finish: string;
+  awards: string[];
+  ovr: number;
+}
+
+export interface Person {
+  /** Role key the story uses: parent, hsCoach, coach, posCoach, rival, friend, agent, writer, voice, mentor, gm, owner. */
+  role: string;
+  name: string;
+  /** 0…100 where it applies. */
+  trust?: number;
+  note?: string;
+}
+
+export interface DraftView {
+  /** 0…100. */
+  grade: number;
+  /** Where the draft world has him today: overall pick range, or null for undrafted. */
+  proj: [number, number] | null;
+  /** The weekly graph: projected pick by week. */
+  line: { when: string; pick: number | null }[];
+  /** What is helping and hurting, in plain words. */
+  up: string[];
+  down: string[];
+  /** Teams showing interest, most first. */
+  teams: { name: string; ab: string; c: string; why: string }[];
+}
+
+export interface DraftPick {
+  round: number;
+  pick: number;
+  team: string;
+  ab: string;
+  c: string;
+  name: string;
+  pos: string;
+  from: string;
+  /** This pick is him. */
+  me?: boolean;
+  /** One line from the broadcast. */
+  say?: string;
+  traded?: string;
+}
+
+export interface GearSlot {
+  k: string;
+  name: string;
+  group: string;
+  kind: "pick" | "color";
+  options?: { id: string; name: string; locked?: string }[];
+}
+
+/**
+ * Everything around the games for one sport. The world is the sport's own JSON (kept inside the career
+ * save untouched); the shared screens only ever go through these functions. All pure and seeded: the
+ * same world and the same action always give the same next world.
+ */
+export interface WorldKit<W = unknown> {
+  sport: CareerSport;
+  /** Backgrounds to pick at creation. */
+  origins: { id: string; name: string; note: string }[];
+  create(input: { player: CareerPlayer; seed: number; year: number }): W;
+  now(w: W, p: CareerPlayer): Now;
+  /** Do a todo that is not a game (a choice with its option, a drill with its score 0…100, "advance"). */
+  act(w: W, p: CareerPlayer, todo: string, input?: { option?: string; score?: number }): Step<W>;
+  /** The game a "game" todo stands for. */
+  ask(w: W, p: CareerPlayer, todo: string, mode: GameMode): GameAsk;
+  /** A game's result from ratings alone (mode "sim"). */
+  sim(ask: GameAsk): GameResult;
+  /** Take a finished game into the world. */
+  played(w: W, p: CareerPlayer, todo: string, result: GameResult): Step<W>;
+  season(w: W, p: CareerPlayer): SeasonView;
+  history(w: W): SeasonLine[];
+  people(w: W): Person[];
+  draft(w: W, p: CareerPlayer): DraftView | null;
+  /** Draft night, pick by pick, once it has happened. */
+  draftNight(w: W): DraftPick[] | null;
+  gear: GearSlot[];
+  /** What goes on the shelf card for this career. */
+  card(w: W, p: CareerPlayer): { team: string; ab: string; c: string; c2: string; when: string; line: string };
+}
+
+/** What comes back from anything that moves the world on. The core applies `player` changes and files the facts. */
+export interface Step<W> {
+  world: W;
+  facts: Fact[];
+  /** Changes to the player the world decides (age at a new season, wear from rest, training points, a ceiling raise). */
+  player?: { age?: number; wear?: number; points?: number; breaks?: number; num?: string };
+  /** Small lines to show right away ("Coach moved you up to second on the depth chart"). */
+  notes?: string[];
+}
+
+export interface SeasonView {
+  schedule: { when: string; vs: string; ab: string; home: boolean; result?: string; won?: boolean; next?: boolean }[];
+  /** His totals this season by stat key. */
+  stats: Record<string, number>;
+  /** Where the team stands, in a line, and a short table if there is one. */
+  standing: string;
+  table?: { name: string; ab: string; rec: string; me?: boolean }[];
+  /** The depth chart at his position, first to last. */
+  depth: { name: string; ovr: number; year: string; me?: boolean }[];
+  trust: { who: string; v: number }[];
+  awards: { name: string; odds: string }[];
+}
+
+// ---------------------------------------------------------------- the save
+
+export interface CareerSave<W = unknown> {
+  v: 1;
+  sport: CareerSport;
+  slot: number;
+  seed: number;
+  created: number;
+  updated: number;
+  player: CareerPlayer;
+  world: W;
+  /** Every fact so far, in order, with the season it happened in. The story, the labels and Legacy all read this. */
+  facts: (Fact & { s: number })[];
+  /** The story engine's own state (scenes seen, flags, relationships). Main chat owns it. */
+  story: Record<string, unknown>;
+  /** Full, Light or Off. */
+  storyMode: "full" | "light" | "off";
+}
