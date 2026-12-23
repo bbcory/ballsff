@@ -13,7 +13,7 @@ async def main():
             seen[k]=seen.get(k,0)+1
             if seen[k]<=most: n+=1; await g.wait_for_timeout(500); await g.screenshot(path=f"/tmp/gd/{T}_{n:02d}_{re.sub(r'[^a-z0-9]+','-',k.lower())[:28]}.png")
         u="http://127.0.0.1:5199"; await g.goto(u+"/privacy",wait_until="domcontentloaded",timeout=120000)
-        await g.evaluate(f"()=>{{localStorage.setItem('bb-rebuild-app',JSON.stringify({{seen:true,toured:true,sport:'nfl',teams:{{}}}}));localStorage.setItem('bb-career-sport','{SP}')}}")
+        await g.evaluate(f"()=>{{localStorage.setItem('bb-rebuild-app',JSON.stringify({{seen:true,toured:true,sport:'nfl',teams:{{}}}}));localStorage.setItem('bb-career-sport','{SP}');localStorage.setItem('bb-career-toured','1')}}")
         await g.goto(u+"/rebuild?at=career",wait_until="domcontentloaded",timeout=120000)
         cta=g.locator(".rx-cta").last
         await g.get_by_role("button",name="Create your player").click(timeout=60000)
@@ -36,7 +36,7 @@ async def main():
                     for _ in range(40):
                         if not await g.locator(".cr-story").count(): break
                         if await g.locator(".cr-answers button").count(): await shot("ask "+kind); await g.locator(".cr-answers button").first.click()
-                        elif await g.locator(".cr-story footer button").count(): await g.locator(".cr-story footer button").click()
+                        elif await g.locator(".cr-story footer button").count(): await g.locator(".cr-story footer button").first.click()
                         elif await g.locator(".cr-caption").count(): await g.locator(".cr-caption").click()
                         await g.wait_for_timeout(350)
                     continue
