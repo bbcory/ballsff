@@ -40,12 +40,12 @@ export const SHOT = {
   /** Release timing: what a perfect and a good release add, and how fast a miss-timed one falls off a step. */
   perfect: [0.1, 0.14, 0.14] as readonly number[],
   good: [0.04, 0.05, 0.05] as readonly number[],
-  off: 0.022,
+  off: 0.027,
   offMax: 0.26,
   /** Half-width of the perfect window in steps for a 50 and how it grows with the rating; good adds `goodPad`. */
-  win50: 1.5,
-  winPer: 1 / 20,
-  winMax: 4.2,
+  win50: 1.2,
+  winPer: 1 / 14,
+  winMax: 4.6,
   goodPad: 4.5,
   /** A dunk needs no touch. */
   dunk: 0.1,
@@ -120,9 +120,12 @@ export function judge(err: number, rating: number, read: ShotRead, press = 0, ea
   const e = Math.abs(err);
   // A free throw has less to gain: nobody is guarding it.
   const k = read.kind === "ft" ? 0.5 : 1;
-  if (e <= p) return { grade: "perfect", delta: SHOT.perfect[read.spot]! * k, err };
-  if (e <= g) return { grade: "good", delta: SHOT.good[read.spot]! * k, err };
-  return { grade: err < 0 ? "early" : "late", delta: -Math.min(SHOT.offMax, (e - g) * SHOT.off), err };
+  // Touch is the shooter's, not the thumb's: the same perfect release is worth twice as much from a 90 as from a
+  // 60, and a mistimed one costs a poor shooter more.
+  const touch = read.kind === "ft" ? 1 : clamp(0.35 + (rating - 50) * 0.022, 0.3, 1.3);
+  if (e <= p) return { grade: "perfect", delta: SHOT.perfect[read.spot]! * k * touch, err };
+  if (e <= g) return { grade: "good", delta: SHOT.good[read.spot]! * k * touch, err };
+  return { grade: err < 0 ? "early" : "late", delta: -Math.min(SHOT.offMax, (e - g) * SHOT.off * (1.5 - touch * 0.5)), err };
 }
 
 /** A free throw: the engine's own map from the rating, before the release is judged. */

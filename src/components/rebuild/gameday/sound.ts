@@ -113,6 +113,28 @@ export const sfx = {
   tick: () => tone("sine", 900, 700, 0.04, 0.08),
 };
 
+/** Basketball's own sounds: leather on hardwood, the net, the rim, sneakers, the horn. */
+export const hoopSfx = {
+  /** One dribble. */
+  dribble: () => (tone("sine", 150, 62, 0.085, 0.34), hiss("lowpass", 1100, 300, 0.05, 0.16, 0.002)),
+  /** Nothing but net. */
+  swish: () => (hiss("highpass", 2600, 5200, 0.2, 0.15, 0.01, 0.7), hiss("bandpass", 1500, 900, 0.26, 0.09, 0.05, 1.1, 0.05)),
+  /** Through, off the iron or the glass on the way. */
+  net: () => (tone("triangle", 430, 380, 0.09, 0.1), hiss("highpass", 2200, 3800, 0.22, 0.12, 0.02, 0.7, 0.04)),
+  /** Off the rim. */
+  rim: () => (tone("triangle", 540, 505, 0.22, 0.16), tone("square", 812, 790, 0.12, 0.035), thud(0.2, 140)),
+  /** A hard plant or cut. */
+  squeak: () => tone("sine", 2350 + Math.random() * 500, 3200 + Math.random() * 500, 0.07, 0.035),
+  /** A dunk: the rim takes it. */
+  slam: () => (thud(0.7, 70), tone("triangle", 320, 180, 0.35, 0.2), hiss("bandpass", 1300, 420, 0.3, 0.22, 0.004)),
+  /** End of a quarter, or the shot clock. */
+  horn: () => (tone("sawtooth", 233, 233, 0.95, 0.11), tone("sawtooth", 311, 311, 0.95, 0.07), tone("square", 466, 466, 0.95, 0.03)),
+  /** The building rising as a shot goes up or a break gets out. */
+  swell: () => hiss("bandpass", 500, 1100, 1.1, 0.12, 0.5, 0.5),
+  /** A near miss at home. */
+  ooh: () => hiss("bandpass", 420, 300, 0.9, 0.2, 0.08, 1.6),
+};
+
 /** A quiet stadium murmur under the play. */
 export function crowdBed(play: boolean) {
   try {

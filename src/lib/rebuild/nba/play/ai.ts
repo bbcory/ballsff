@@ -334,6 +334,9 @@ export function defend(sim: HoopSim, side: 0 | 1) {
       d.tx = CT.rimX + ((h.x - CT.rimX) / r) * Math.min(4, hr * 0.5);
       d.ty = CT.rimY + ((h.y - CT.rimY) / r) * Math.min(4, hr * 0.5);
     }
+    // Nobody guards a man seventy feet from the basket: the defense gets back and picks him up as he comes over
+    // half court (the ball a few steps sooner). A press is the one coverage that goes and gets him.
+    if (sim.game && !press) d.ty = Math.min(d.ty, d === on ? 41 : 33);
     // A shot is going up near him: close out, and leave the floor when he has read it.
     if (shooter && shooter.shot) {
       const near = Math.hypot(d.x - shooter.x, d.y - shooter.y);
