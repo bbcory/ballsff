@@ -365,7 +365,10 @@ export function dress(geo: THREE.BufferGeometry, pick: GearPick, him: Him): void
   const Wt = new Float32Array(list.length * 4);
   list.forEach(({ v, c, uv }, i) => {
     const l = Math.hypot(...v.n) || 1;
-    for (let q = 0; q < 3; q++) (P[i * 3 + q] = v.p[q]! * H), (N[i * 3 + q] = v.n[q]! / l);
+    for (let q = 0; q < 3; q++) {
+      P[i * 3 + q] = v.p[q]! * H;
+      N[i * 3 + q] = v.n[q]! / l;
+    }
     C[i * 3] = c.r * v.k;
     C[i * 3 + 1] = c.g * v.k;
     C[i * 3 + 2] = c.b * v.k;

@@ -88,7 +88,10 @@ describe("gear on the model", () => {
   it("cuts a clean edge", () => {
     const v = (y: number) => ({ p: [0, y, 0] as [number, number, number], n: [0, 0, 1] as [number, number, number], uv: [0, 0] as [number, number], w: [[1, 1]] as [number, number][], k: 1, bone: 1 });
     const out = slice([[v(0), v(1), v(0.5)]], (q) => q.p[1], 0.25, 0.75);
-    for (const t of out) for (const q of t) (expect(q.p[1]).toBeGreaterThanOrEqual(0.25 - 1e-9), expect(q.p[1]).toBeLessThanOrEqual(0.75 + 1e-9));
+    for (const q of out.flat()) {
+      expect(q.p[1]).toBeGreaterThanOrEqual(0.25 - 1e-9);
+      expect(q.p[1]).toBeLessThanOrEqual(0.75 + 1e-9);
+    }
     expect(out.length).toBeGreaterThan(0);
   });
   it("switches off what the model would add by itself", () => {
