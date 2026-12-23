@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FastForward } from "lucide-react";
-import type { DraftPick } from "@/lib/career/contract";
+import type { CareerPlayer, DraftPick } from "@/lib/career/contract";
 import { haptic } from "@/lib/haptics";
 import { clean } from "./bits";
+import { Figure } from "./figure";
 
-export function DraftNight({ picks, me, onDone }: { picks: DraftPick[]; me: { first: string; last: string; pos: string }; onDone: () => void }) {
+export function DraftNight({ picks, me, onDone }: { picks: DraftPick[]; me: CareerPlayer; onDone: () => void }) {
   const mine = picks.findIndex((p) => p.me);
   const end = mine < 0 ? picks.length - 1 : mine;
   const [at, setAt] = useState(0);
@@ -25,7 +26,7 @@ export function DraftNight({ picks, me, onDone }: { picks: DraftPick[]; me: { fi
     const t = window.setTimeout(() => setAt((n) => n + 1), ms);
     return () => window.clearTimeout(t);
   }, [at, end, fast, mine, over]);
-  useEffect(() => list.current?.lastElementChild?.scrollIntoView({ block: "nearest" }), [at]);
+  useEffect(() => void list.current?.lastElementChild?.scrollIntoView({ block: "nearest" }), [at]);
   if (!now) return null;
   const hit = over && mine >= 0;
   const undrafted = over && mine < 0;
@@ -40,6 +41,7 @@ export function DraftNight({ picks, me, onDone }: { picks: DraftPick[]; me: { fi
           </button>
         )}
       </div>
+      {hit && <Figure player={me} colors={{ c: clean(now.c), c2: "#f4f4f2", word: now.ab }} shot="body" className="cr-draft-fig" />}
       <div className="cr-draft-card" key={at}>
         <small>{undrafted ? "Your phone is on the table" : `${now.team} select`}</small>
         <h2>{undrafted ? "Nobody called" : now.name}</h2>

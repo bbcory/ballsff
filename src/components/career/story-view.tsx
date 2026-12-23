@@ -2,8 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, Heart, MessageCircle, Mic, Phone, PhoneOff, X } from "lucide-react";
+import type { CareerPlayer } from "@/lib/career/contract";
 import type { Played } from "@/lib/career/story/types";
 import { haptic } from "@/lib/haptics";
+import { Figure } from "./figure";
 
 const initials = (n: string) => n.replace(/^Coach /, "").split(" ").map((x) => x[0]).slice(0, 2).join("");
 /** A steady color for each person's circle. */
@@ -23,7 +25,11 @@ function linesOf(p: Played, pick: string | null): Line[] {
   return [...p.beats, ...(c ? [{ who: "me", name: "", t: c.t }, ...(c.then ?? [])] : [])];
 }
 
-export function StoryView({ scene, me, onDone, onSkipAll, more }: { scene: Played; me: { first: string; last: string; num: string }; onDone: (pick?: string) => void; /** Reads everything waiting without showing it. */ onSkipAll: () => void; /** How many are waiting after this one. */ more: number }) {
+/** Where he'd be in uniform, so he can stand in the picture. */
+const SUITED = new Set(["locker", "field", "gym", "tunnel", "training", "press"]);
+const HANDLES = ["benchwarmer", "sect104_", "keepitreal", "fridaynights", "thefilmguy", "rowzee", "bigmike", "lateshift"];
+
+export function StoryView({ scene, me, colors, onDone, onSkipAll, more }: { scene: Played; me: CareerPlayer; colors: { c: string; c2: string; word: string }; onDone: (pick?: string) => void; /** Reads everything waiting without showing it. */ onSkipAll: () => void; /** How many are waiting after this one. */ more: number }) {
   const [shown, setShown] = useState(1);
   const [pick, setPick] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -43,7 +49,7 @@ export function StoryView({ scene, me, onDone, onSkipAll, more }: { scene: Playe
     const t = window.setTimeout(() => (haptic("light"), setShown((n) => n + 1)), 420 + Math.min(1300, (lines[shown]?.t.length ?? 0) * 17));
     return () => window.clearTimeout(t);
   }, [phone, all, shown, lines]);
-  useEffect(() => end.current?.scrollIntoView({ block: "end", behavior: "smooth" }), [shown, pick]);
+  useEffect(() => void end.current?.scrollIntoView({ block: "end", behavior: "smooth" }), [shown, pick]);
 
   const tap = () => {
     if (!all) return paper ? setShown(lines.length) : setShown((n) => n + 1);
@@ -72,6 +78,8 @@ export function StoryView({ scene, me, onDone, onSkipAll, more }: { scene: Playe
     </button>
   );
 
+  // Each post from someone different, and the same someone every time it's opened.
+  const posts = scene.beats.map((b, i) => ({ b, at: `${HANDLES[(hue(scene.id) + i * 3) % HANDLES.length]}${(hue(b.t) % 89) + 10}` }));
   let body: React.ReactNode;
   if (phone)
     body = (
@@ -112,11 +120,11 @@ export function StoryView({ scene, me, onDone, onSkipAll, more }: { scene: Playe
           <b>About you</b>
           {skip}
         </header>
-        {scene.beats.map((b, i) => (
+        {posts.map(({ b, at }, i) => (
           <article key={i} style={{ animationDelay: `${i * 90}ms` }}>
-            <Face name={`${scene.id}${i}`} size={34} />
+            <Face name={at} size={34} />
             <div>
-              <small>@{["benchwarmer", "sect104", "hoopdad", "fridaynights", "filmguy", "rowzee", "bigmike", "lateshift"][(hue(scene.id + i) + i) % 8]}{(hue(b.t) % 89) + 10}</small>
+              <small>@{at}</small>
               <p>{b.t}</p>
               <span>
                 <Heart className="h-3.5 w-3.5" aria-hidden /> {((hue(b.t) * 7) % 900) + 12}
@@ -158,13 +166,22 @@ export function StoryView({ scene, me, onDone, onSkipAll, more }: { scene: Playe
     const show = scene.kind === "show";
     const call = scene.kind === "call";
     const mic = scene.kind === "press" || scene.kind === "interview";
+    const place = show ? "show" : call ? "call" : mic && !scene.place ? "press" : scene.place;
     body = (
-      <div className="cr-stage" data-place={show ? "show" : call ? "call" : mic && !scene.place ? "press" : scene.place} data-kind={scene.kind} onClick={tap}>
+      <div className="cr-stage" data-place={place} data-kind={scene.kind} onClick={tap}>
         <div className="cr-stage-bg" aria-hidden>
           <i />
           <i />
           <i />
         </div>
+        {place && SUITED.has(place) && <Figure player={me} colors={colors} className="cr-stage-fig" />}
+        {place === "press" && (
+          <div className="cr-stage-desk" aria-hidden style={{ "--tc": colors.c } as React.CSSProperties}>
+            <i />
+            <i />
+            <i />
+          </div>
+        )}
         <header>
           <span>
             {call && <Phone className="h-4 w-4" aria-hidden />}

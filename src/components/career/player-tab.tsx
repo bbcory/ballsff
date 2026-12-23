@@ -124,16 +124,16 @@ function Skills({ kit, p, put, onBack }: { kit: Kit; p: CareerPlayer; put: (p: C
       )}
       <Chips label="Group" value={g} options={t.groups.map((x) => ({ v: x.k, label: x.name }))} onPick={setG} />
       <ul className="rx-panel rx-rows mt-3">
-        {group.attrs.map((k) => {
+        {[...group.attrs, ...(g === t.groups[0]!.k ? Object.keys(p.now).filter((k) => !attrsOf(t).includes(k)) : [])].map((k) => {
           const now = p.now[k] ?? 0;
           const ceil = p.ceil[k] ?? 0;
-          const can = raise ? ceil < 99 : p.points > 0 && now < ceil;
+          const can = !t.attrName[k] ? false : raise ? ceil < 99 : p.points > 0 && now < ceil;
           return (
             <li key={k}>
               <button type="button" disabled={!can} onClick={() => (haptic("light"), put(raise ? breakthrough(p, k) : place(p, k)))} className="cr-skill">
                 <span>
-                  <b>{t.attrName[k]}</b>
-                  <small>{now >= ceil ? "At its ceiling" : raise ? `Ceiling ${ceil}, up ${breakWorth(ceil)}` : `Can reach ${ceil}`}</small>
+                  <b>{t.attrName[k] ?? "Feel for the game"}</b>
+                  <small>{!t.attrName[k] ? "Comes from playing and film" : now >= ceil ? "At its ceiling" : raise ? `Ceiling ${ceil}, up ${breakWorth(ceil)}` : `Can reach ${ceil}`}</small>
                 </span>
                 <Bar now={now} ceil={ceil} />
                 <strong>{now}</strong>
@@ -215,7 +215,7 @@ function Badges({ kit, save, put, onBack }: { kit: Kit; save: CareerSave; put: (
                 </li>
               ))}
             </ul>
-            {held && <p className="mt-3 text-[14px]">You've done enough for {RARITIES[b.tier]}. {b.tier === 4 ? "It takes the pros, and a night people remember." : "Your ratings have to catch up."}</p>}
+            {held && <p className="mt-3 text-[14px]">You've done enough for {RARITIES[b.tier as 0 | 1 | 2 | 3 | 4]}. {b.tier === 4 ? "It takes the pros, and a night people remember." : "Your ratings have to catch up."}</p>}
             {look.kind !== "character" && (
               <button type="button" disabled={!b.tier || (!on && used + cost > max)} onClick={() => (haptic("light"), put(toggleBadge(p, look.id, kit.engine.badges, max)), setLook(null))} className={`${on ? "rx-alt" : "rx-cta"} mt-4 disabled:opacity-40`}>
                 {!b.tier ? "Not earned yet" : on ? "Take it off" : used + cost > max ? `Needs ${cost} points` : `Wear it (${cost} ${cost === 1 ? "point" : "points"})`}

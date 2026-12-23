@@ -10,6 +10,8 @@ import { Page } from "@/components/rebuild/app/frame";
 export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { kit: Kit; sport: CareerSport; ask: GameAsk; result: GameResult; out: Out; attrName: Record<string, string>; onDone: () => void }) {
   const line = gameLine(sport, ask.player.pos, result.stats);
   const fired = Object.entries(result.fired).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  // What moved the furthest toward its next point tonight.
+  const close = Object.entries(out.save.player.part).filter(([k, v]) => v > 0.25 && attrName[k] && !out.gains?.some((g) => g.k === k)).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const badge = (id: string) => kit.engine.badges.find((b) => b.id === id)?.name ?? id;
   return (
     <Page title={result.won ? "Win" : "Loss"} onBack={onDone} foot={<button type="button" onClick={onDone} className="rx-cta">Done</button>}>
@@ -63,6 +65,22 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
                 <b className="tabular-nums">
                   {g.from} to {g.to}
                 </b>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {close.length > 0 && (
+        <>
+          <h2 className="rx-h !mb-2">Getting close</h2>
+          <ul className="rx-panel rx-rows">
+            {close.map(([k, v]) => (
+              <li key={k} className="flex min-h-12 items-center gap-4 px-4 text-[15px]">
+                <span className="min-w-0 flex-1 truncate">{attrName[k]}</span>
+                <span className="cr-mini !m-0 !h-2 !w-[4.5rem]">
+                  <i style={{ width: `${v * 100}%` }} />
+                </span>
+                <b className="w-7 text-right tabular-nums">{(out.save.player.now[k] ?? 0) + 1}</b>
               </li>
             ))}
           </ul>

@@ -1,9 +1,9 @@
 /** Career — making him: position, background, body, skills, looks, name. Each step is one screen. */
 import { useEffect, useMemo, useState } from "react";
 import type { Build, CareerPos, CareerSport, CareerSave } from "@/lib/career/contract";
-import { CAREER_POSITIONS } from "@/lib/career/contract";
+import { CAREER_POSITIONS, nextDraft, startYear } from "@/lib/career/contract";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
-import { blankBuild, left as pointsLeft } from "@/lib/career/math";
+import { blankBuild, settle, left as pointsLeft } from "@/lib/career/math";
 import { feet, POS_LONG } from "@/lib/career/stats";
 import { Page } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
@@ -45,7 +45,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
     setErr(null);
     if (step !== "name") return setStep(STEPS[at + 1]!);
     try {
-      onDone(newCareer(kit, sport, slot, { first: who.first.trim(), last: who.last.trim(), num: who.num, town: who.town.trim(), origin: origin!, build: build!, look, gear }, new Date().getFullYear(), newSeed(Math.random()), Date.now()));
+      onDone(newCareer(kit, sport, slot, { first: who.first.trim(), last: who.last.trim(), num: who.num, town: who.town.trim(), origin: origin!, build: build!, look, gear }, startYear(sport, nextDraft(sport, new Date())), newSeed(Math.random()), Date.now()));
     } catch (e) {
       setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
     }
@@ -61,7 +61,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
       foot={
         <>
           {err && <p className="mb-2 text-center text-[13px] text-muted-foreground">{err}</p>}
-          <button type="button" disabled={!can} onClick={next} className="rx-cta disabled:opacity-40">
+          <button type="button" disabled={!can} onClick={next} className="rx-cta">
             {label}
           </button>
         </>
@@ -81,7 +81,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
                 onClick={() => {
                   haptic("light");
                   setPos(p);
-                  if (tb && build?.pos !== p) setBuild(tb.starters[0] ? { ...tb.starters[0].build } : blankBuild(tb));
+                  if (tb && build?.pos !== p) setBuild(tb.starters[0] ? settle(tb, tb.starters[0].build) : blankBuild(tb));
                 }}
               >
                 <b>{p}</b>

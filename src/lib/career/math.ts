@@ -13,8 +13,8 @@ export const attrsOf = (t: BuilderTable) => t.groups.flatMap((g) => g.attrs);
 /** The lowest each ceiling can be right now: the table's floor, lifted by anything linked to it. */
 export function floorOf(t: BuilderTable, body: Body, ceil: Ratings, k: string): number {
   let lo = t.floor(k, body);
-  for (const l of t.links) if (l.b === k) lo = Math.max(lo, t.floor(k, body) + (Math.max(0, (ceil[l.a] ?? 0) - t.floor(l.a, body)) * l.ratio));
-  return Math.round(Math.min(lo, t.max(k, body)));
+  for (const l of t.links) if (l.b === k) lo = Math.max(lo, Math.round(t.floor(k, body)) + Math.floor(Math.max(0, (ceil[l.a] ?? 0) - Math.round(t.floor(l.a, body))) * l.ratio + 1e-9));
+  return Math.min(Math.round(lo), Math.round(t.max(k, body)));
 }
 /** Points a build has used. What a link raised is free: that's what the link is. */
 export function spent(t: BuilderTable, b: Build): number {
@@ -36,7 +36,8 @@ export function settle(t: BuilderTable, b: Build, keep?: string): Build {
   const body: Body = { ...b.body, ht, wt: clamp(b.body.wt, ...t.weight(ht)), arm: clamp(b.body.arm, ...t.arm(ht)) };
   const ceil: Ratings = {};
   for (const k of attrsOf(t)) ceil[k] = clamp(Math.round(b.ceil[k] ?? 0), Math.round(t.floor(k, body)), Math.round(t.max(k, body)));
-  for (let i = 0; i < 2; i++) for (const k of attrsOf(t)) ceil[k] = Math.max(ceil[k]!, floorOf(t, body, ceil, k));
+  // Ties chain (handle lifts speed with ball, which lifts speed), so it takes a few passes.
+  for (let i = 0; i < 5; i++) for (const k of attrsOf(t)) ceil[k] = Math.max(ceil[k]!, floorOf(t, body, ceil, k));
   const out: Build = { pos: t.pos, body, ceil };
   // A new body can cost more. Take points off the dearest ceilings first, and off the one he's holding last.
   let guard = 3000;
@@ -54,12 +55,10 @@ export function setCeil(t: BuilderTable, b: Build, k: string, to: number): Build
   const goal = clamp(Math.round(to), floorOf(t, b.body, b.ceil, k), Math.round(t.max(k, b.body)));
   const at = (v: number) => {
     const ceil = { ...b.ceil, [k]: v };
-    // Lowering one can let what it was holding up come back down.
-    for (const l of t.links) if (l.a === k) {
-      const before = floorOf(t, b.body, b.ceil, l.b);
-      const now = floorOf(t, b.body, ceil, l.b);
-      if ((b.ceil[l.b] ?? 0) === before || (ceil[l.b] ?? 0) < now) ceil[l.b] = now;
-    }
+    // Whatever was only being held up by a tie moves with it, up or down, all the way along the chain.
+    const held = new Set(t.links.map((l) => l.b).filter((x) => x !== k && (b.ceil[x] ?? 0) <= floorOf(t, b.body, b.ceil, x)));
+    for (const x of held) ceil[x] = Math.round(t.floor(x, b.body));
+    for (let i = 0; i < 6; i++) for (const l of t.links) if (l.b !== k) ceil[l.b] = Math.max(ceil[l.b] ?? 0, floorOf(t, b.body, ceil, l.b));
     return { ...b, ceil };
   };
   let v = goal;

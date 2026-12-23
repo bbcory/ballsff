@@ -13,8 +13,13 @@ import { Sheet } from "@/components/rebuild/app/sheet";
 import { SPORTS, type SportKey } from "@/lib/rebuild/app";
 import { teamVars } from "./bits";
 import { CreatePlayer } from "./create";
+import { Figure } from "./figure";
+import { PLAIN_LOOK } from "./look-editor";
 import { keep, slotParam } from "./use-career";
 
+/** Whoever stands in the light before you've made anyone. */
+const NOBODY = { id: "me-nobody", last: "You", num: "1", body: { ht: 77, wt: 212, arm: 82, hand: "right" as const }, look: { ...PLAIN_LOOK, skin: "#8f5f40", hair: { style: "twists", color: "#15110f" }, beard: { style: "circle", color: "#15110f" } }, gear: {} };
+const GOLD = { c: "#22201d", c2: "#d9b45b", word: "CAREER" };
 const LAST = "bb-career-sport";
 export function CareerTab() {
   const navigate = useNavigate();
@@ -56,6 +61,7 @@ export function CareerTab() {
       {cards && !mine.length && (
         <div className="cr-front-hero">
           <span className="cr-beam" aria-hidden />
+          <Figure player={{ ...NOBODY, sport }} colors={GOLD} className="cr-front-fig" />
           <h1>
             One player.
             <br />A whole career.

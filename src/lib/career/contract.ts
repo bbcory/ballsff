@@ -337,7 +337,7 @@ export interface Todo {
   title: string;
   note?: string;
   /** For choice/decision/contract: what he can pick. */
-  options?: { id: string; label: string; note?: string; locked?: string }[];
+  options?: { id: string; label: string; note?: string; locked?: string; /** A school or team's color, when the option is one. */ c?: string }[];
 }
 
 export interface Now {

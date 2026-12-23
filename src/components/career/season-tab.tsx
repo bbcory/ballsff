@@ -128,14 +128,14 @@ function Draft({ d }: { d: DraftView }) {
       <div className="cr-proj">
         <small>Where they have you</small>
         <b>{d.proj ? (d.proj[0] === 1 && d.proj[1] <= 3 ? "Top three" : `${d.proj[0]} to ${d.proj[1]}`) : "Undrafted"}</b>
-        {pts.length > 0 && (
+        {pts.length > 1 && (
           <svg viewBox="0 0 320 122" role="img" aria-label={`Projected pick by week, now ${cur?.pick}`}>
             <path d={`${path} L${X(pts.length - 1)} 122 L${X(0)} 122 Z`} className="cr-proj-fill" />
             <path d={path} className="cr-proj-line" />
             {cur && <circle cx={X(pts.length - 1)} cy={Y(cur.pick)} r="5" />}
           </svg>
         )}
-        <div className="flex justify-between text-[12px] text-muted-foreground">
+        <div className="flex justify-between text-[12px] text-muted-foreground" hidden={pts.length < 2}>
           <span>{pts[0]?.when}</span>
           <span>{pts.length > 1 ? cur?.when : ""}</span>
         </div>

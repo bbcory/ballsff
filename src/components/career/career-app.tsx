@@ -46,7 +46,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   useEffect(() => {
     void Promise.all([loadGameScreen(sport), loadDrillScreen(sport)]).then(([g, d]) => setCan({ game: !!g, drill: !!d }), () => undefined);
   }, [sport]);
-  useEffect(() => window.scrollTo({ top: 0 }), [view]);
+  useEffect(() => void window.scrollTo({ top: 0 }), [view]);
 
   if (!open)
     return (
@@ -204,7 +204,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                   const Screen = await loadDrillScreen(sport);
                   if (Screen) (setDrill({ todo, Screen }), setTodo(null));
                 }}
-                className="rx-cta disabled:opacity-40"
+                className="rx-cta"
               >
                 {can.drill ? "Start" : "Not ready to play yet"}
               </button>
@@ -222,7 +222,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           {todo.note && <p className="mb-4 text-[16px] leading-snug text-muted-foreground">{todo.note}</p>}
           <div className="grid gap-3">
             {(todo.options ?? []).map((o) => (
-              <button key={o.id} type="button" disabled={!!o.locked} onClick={() => (haptic("medium"), doTodo(todo, { option: o.id }))} className="rx-choice disabled:opacity-50">
+              <button key={o.id} type="button" disabled={!!o.locked} onClick={() => (haptic("medium"), doTodo(todo, { option: o.id }))} className="rx-choice disabled:opacity-50" style={o.c ? ({ "--cr-o": o.c } as React.CSSProperties) : undefined} data-team={o.c ? "1" : undefined}>
                 <span className="min-w-0 flex-1">
                   <b>{o.label}</b>
                   {(o.locked ?? o.note) && <span>{o.locked ?? o.note}</span>}
@@ -247,7 +247,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       )}
       {drill && <drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), doTodo(drill.todo, { score }))} />}
       {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(save.story.queue.length > 0))} />}
-      {night && <DraftNight picks={night} me={{ first: p.first, last: p.last, pos: p.pos }} onDone={() => setDraft(false)} />}
+      {night && <DraftNight picks={night} me={p} onDone={() => setDraft(false)} />}
       {notes.length > 0 && !after && !night && (
         <Sheet title={now.when} onClose={() => setNotes([])}>
           {notes.map((n) => (
@@ -265,6 +265,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           key={`${scene.id}${scene.at}`}
           scene={scene}
           me={p}
+          colors={colors}
           more={save.story.queue.length - 1}
           onSkipAll={readAll}
           onDone={(pick) => {
