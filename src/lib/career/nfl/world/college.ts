@@ -12,6 +12,8 @@ import { archetypeFor, ovrFrom } from "@/lib/rebuild/positions";
 import type { Player, Pos } from "@/lib/rebuild/types";
 import type { CareerPlayer, Fact, GameResult, Todo } from "../../contract";
 import {
+  COLLEGE_BASE,
+  COLLEGE_PER_PULL,
   BOWL_WEEK,
   CONF_TITLE_WEEK,
   PO_ROUND_NAME,
@@ -186,7 +188,19 @@ export function collegeTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   if (!run.chose.includes(i)) out.push({ id: `c:choice:${i}`, kind: "choice", title: "This week, off the field", options: weekOptions("college", w.followers) });
   const where = g.neutral ? "vs" : g.home ? "vs" : "at";
   out.push({ id: g.id, kind: "game", title: `${g.name && g.kind !== "conf" && g.kind !== "reg" ? g.name : g.when}: ${where} ${g.vs.name}`, note: stakesOf(col, g, p) });
+  out.push(skipTodo(g.kind === "reg" || g.kind === "conf"));
   return out;
+}
+
+/** Skip ahead: games simmed from his ratings (the core grows him from each one). */
+export function skipTodo(regular: boolean): Todo {
+  return {
+    id: "skip",
+    kind: "choice",
+    title: "Skip ahead",
+    note: "Games are simmed from your ratings.",
+    options: [{ id: "week", label: "This week" }, { id: "month", label: "Four weeks" }, ...(regular ? [{ id: "season", label: "To the end of the regular season" }] : [{ id: "season", label: "To the end of the season" }])],
+  };
 }
 
 function stakesOf(col: ColState, g: SchedGame, p: CareerPlayer): string {
@@ -596,7 +610,7 @@ export function portalOffers(w: NflWorld, p: CareerPlayer): string[] {
   const level = overallNow(p) + avgGrade(col.run) / 12 + col.awards.length * 1.5;
   const rng = rngFor(w.seed, "portal", col.run.year);
   const out = schoolsIn(col.run.year + 1).filter((s) => s.ab !== col.ab)
-    .map((s) => ({ ab: s.ab, v: level - (52 + s.p * 0.25) + rng.normal() * 3 + (s.ab === col.coachLeftFor ? 8 : 0) }))
+    .map((s) => ({ ab: s.ab, v: level - (COLLEGE_BASE + s.p * COLLEGE_PER_PULL) + rng.normal() * 3 + (s.ab === col.coachLeftFor ? 8 : 0) }))
     .filter((x) => x.v >= 2 && x.v <= 26)
     .sort((a, b) => school(b.ab).p - school(a.ab).p || a.ab.localeCompare(b.ab))
     .slice(0, 6)

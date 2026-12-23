@@ -28,10 +28,10 @@ export interface Origin {
 }
 
 export const ORIGINS: Origin[] = [
-  { id: "bluechip", name: "Blue-chip kid at a powerhouse", note: "Starts as a four-star on a stacked team. Everyone is watching, from the first snap.", stars: 3.9, team: 57, trust: 60, points: 0, fans: 6000 },
+  { id: "bluechip", name: "Blue-chip kid at a powerhouse", note: "Starts as a four-star on a stacked team. Everyone is watching, from the first snap.", stars: 3.6, team: 57, trust: 60, points: 0, fans: 6000 },
   { id: "smalltown", name: "Small-town unknown", note: "A two-star nobody has heard of, on a team that wins a few. Starts with an extra work edge.", stars: 2.3, team: 46, trust: 62, points: 4, fans: 300 },
   { id: "latebloomer", name: "Late bloomer from another sport", note: "Grew into football late. Raw, quick to grow, and the scouts are only starting to look.", stars: 2.6, team: 50, trust: 55, points: 3, fans: 900 },
-  { id: "coachkid", name: "Coach's kid", note: "Grew up in film rooms. Coaches trust you from day one.", stars: 3.0, team: 52, trust: 72, points: 1, fans: 1200 },
+  { id: "coachkid", name: "Coach's kid", note: "Grew up in film rooms. Coaches trust you from day one.", stars: 2.9, team: 52, trust: 72, points: 1, fans: 1200 },
 ];
 
 export const originOf = (id: string) => ORIGINS.find((o) => o.id === id) ?? (ORIGINS[1] as Origin);
@@ -78,7 +78,8 @@ export function createHs(w: NflWorld, p: CareerPlayer): HsState {
     const last = i === HS_GAMES - 1;
     games.push({ id: `g:${w.start}:hs:${i + 1}`, when: last ? "Rivalry night" : `Week ${i + 1}`, vs, str: Math.round(str - 5 + rng.next() * 10), home: i % 2 === 0, kind: "reg", ...(last ? { name: "Rivalry night" } : {}) });
   }
-  const stars = clamp(o.stars + (overallNow(p) - 55) / 12, 2, 5);
+  // Stars start from how good he is now (most seniors sit 57 to 63): a five-star has to be earned on the field.
+  const stars = clamp(o.stars + (overallNow(p) - 60) / 6, 2, 4.6);
   const hs: HsState = { team, str, stars, starsLine: [round1(stars)], interest: {}, offers: [], visits: [], top3: null, signed: null, promise: {}, coach: { name: castName(w.seed, "hsCoach"), trust: o.trust, yrs: 3 }, run: newRun(w.start, games) };
   refreshInterest(w, hs, p, []);
   return hs;

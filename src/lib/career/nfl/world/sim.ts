@@ -14,7 +14,9 @@ import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
 import { POS_ATTRS, ovrFrom } from "@/lib/rebuild/positions";
 import { simGame } from "@/lib/rebuild/sim";
 import type { Player, Pos, StatLine } from "@/lib/rebuild/types";
-import type { GameAsk, GameResult, GrowthEvent, Level } from "../../contract";
+import type { FootballPos, GameAsk, GameResult, GrowthEvent, Level } from "../../contract";
+import { simBadgeXp } from "../engine/badges";
+import { simGrowth } from "../engine/growth";
 import { asEnginePlayer, meId, teamOvr } from "./roster";
 import { clamp, makeRng, mixSeed, type Rng } from "./util";
 
@@ -33,7 +35,11 @@ export type GrowthGroup = (typeof GROWTH_GROUPS)[number];
  * Event size against the core's growFrom (one point costs about 3.2 worth at 60, about 8 in the 90s): a solid starter's
  * season grows his groups about 3 to 5 points, so a well-played career reaches its ceilings in its mid-twenties.
  */
-export const GROWTH_SCALE = 4;
+export let GROWTH_SCALE = 4;
+/** For the calibration scripts only (scripts/gameday): try another event size. */
+export const setGrowthScale = (x: number) => {
+  GROWTH_SCALE = x;
+};
 
 /** The contract's football stat keys (docs/career/CONTRACT.md). */
 export const STAT_KEYS = ["snaps", "cmp", "att", "pyd", "ptd", "int", "sck", "car", "ryd", "rtd", "fum", "tgt", "rec", "recyd", "rectd", "drop", "tkl", "tfl", "sack", "prs", "pd", "dint", "ff", "dtd", "allow"] as const;
@@ -143,7 +149,10 @@ export function gradeLine(pos: Pos, s: Line, share: number, won: boolean): numbe
   return Math.round(clamp(g, 5, 99));
 }
 
-/** What grew this game, by growth group. 1 = one ordinary good play's worth. */
+/**
+ * What grew this game by the world's own reading of the box score. No longer handed out (the engine's `simGrowth`
+ * sizes Sim growth since Dec 23); kept for the checks that compare the two.
+ */
 export function growthFrom(pos: Pos, s: Line, grade: number, snaps: number, mode: GameAsk["mode"]): GrowthEvent[] {
   const ev: Record<string, number> = {};
   const add = (g: GrowthGroup, x: number) => {
@@ -333,8 +342,9 @@ export function simCareerGame(ask: GameAsk): GameResult {
     stats: stats as Record<string, number>,
     grade,
     plays: snaps,
-    growth: growthFrom(me.p, stats, grade, snaps, "sim"),
-    badgeXp: {},
+    // The engine's own sizes, so a simmed career grows on the same clock as a played one (the core takes 30% off Sim).
+    growth: simGrowth(me.p as FootballPos, ask.player.age, grade, snaps / Math.max(1, UNIT_SNAPS[ask.level])),
+    badgeXp: simBadgeXp(me.p as FootballPos, stats as Record<string, number>),
     fired: {},
     wear,
     ...(injury ? { injury } : {}),

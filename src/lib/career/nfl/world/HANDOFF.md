@@ -11,7 +11,7 @@ Owned by the Football world chat. What is built, what is not, and every call mad
 | 3. College | Done (`college.ts`, `league.ts`, `schools.ts`) |
 | 4. The draft | Done (`draft.ts`, `predraft.ts`) |
 | 5. The pro career | Done (`pro.ts`) |
-| 6. Gear | Option lists done (`gear.ts`); drawing on the model not started (needs the engine's hook, REQUESTS.md) |
+| 6. Gear | Option lists (`gear.ts`) and drawing (`components/career/nfl/world/gear-draw.ts`, through the engine's `registerGearDresser` hook): visor, mouthpiece, eye black, neck roll, back plate, towel, hand warmer, arm sleeves, bicep and wrist bands, elbow pads, leg sleeves, ankle tape and spats. The model itself draws helmet, cage, jersey, pants, gloves, socks and shoes (`gloveC`, `sockC`, `shoeC`). Not yet looked at on a phone screen. |
 | 7. Drills and a playable combine | Done as phone mini-games (`drills.ts`, `components/career/nfl/world/drill.tsx`). Not on the 3D field yet: the engine's one-down play (`CareerDown`) covers QB, RB, WR, CB only so far. |
 | 8. Scenes | Done: 150 football scenes (`scenes-hs.ts` 16, `scenes-college.ts` 66, `scenes-pro.ts` 68), all passing `story/check.ts`. A simulated career plays about 55–60 of them. |
 | 9. Tests | `sim.test.ts`, `world.test.ts`, `drills.test.ts`; the scenes run through `story/story.test.ts` |
@@ -48,8 +48,9 @@ longer, the same league plays the extra seasons without him first. The league's 
 
 ## Calls made
 
-- **Growth.** Engine group keys. `GROWTH_SCALE = 4` so a starter's season is worth a few points against the core's
-  `growFrom`. A full simulated career with points placed reaches its ceilings around 25–26.
+- **Growth.** Sim takes its growth from the engine (`engine.simGrowth(pos, age, grade, share)`) and badge progress from `engine.simBadgeXp`, so Sim and a played game grow on one clock. Training points: one a week from the choice off the field, one for a drill of 90+, six each offseason.
+- **Skip ahead** (`skip` todo in college and the pros): this week, four weeks, or to the end of the season; every simmed game goes back in `Step.results`.
+- **Hall of Fame** is the shared `legacyOf` + `hofVote` (math.ts), and the fact says the share of the vote.
 - **Badge progress from Sim** is empty: badge ids are the engine's. REQUESTS.md asks for a `simBadgeXp`.
 - **Calibration pass (Dec 23, 16 whole careers through the core).** Offers were far too many (50–97); interest now needs the school to want his position and only schools within a band below his level (wider for more stars) still offer: medians about 9 (two-star), 15 (three), 18 (four), 21 (five). Training points cut to at most 1 a week from the choice and 1 from a drill scoring 75+; backups get 1 a week for scout-team reps so a sitting five-star still grows. Scouts grade the room above him only as far as his production shows it, never more than 18 above his overall (Rebuild's real classes sit 5–18 above), so a career backup no longer goes in round one on ceiling alone. Pro standout share capped at 1.35x. College starters still reach 84–86 by their draft: that's the growth table's speed, reported to the engine chat.
 - **Training points** from weekly choices go to the core as a change (`Step.player.points` is added), wear as a level.
@@ -96,3 +97,39 @@ longer, the same league plays the extra seasons without him first. The league's 
 | `poster`, `good.chair` | The rookie with his poster; the veteran's chair |
 | `folder.paid` | Paid off the loan folder (the main chat's `folder` thread) |
 | `wet.socks` | Kept the wet socks for luck |
+
+## Draft calibration (Dec 23, 2026)
+
+128 seeded careers through the shared core (16 at each position, all four backgrounds, the six starter builds in
+turn, every game simmed, drills at 65, every training point placed, declaring after three college years), each
+drafted into today's real league and its real 2027 class. "Ordinary good career" is that default play.
+
+| | Round 1 | Rounds 2–4 | Rounds 5–7 | Undrafted |
+| --- | --- | --- | --- | --- |
+| Target (main chat) | 10% | 35% | 35% | 20% |
+| All 128 | 4% | 35% | 44% | 15% |
+| QB | 0 | 5 | 10 | 1 |
+| RB | 1 | 5 | 9 | 1 |
+| WR | 0 | 5 | 8 | 3 |
+| TE | 1 | 4 | 6 | 5 |
+| EDGE | 4 | 10 | 2 | 0 |
+| LB | 0 | 5 | 8 | 3 |
+| CB | 0 | 8 | 7 | 1 |
+| S | 0 | 3 | 7 | 6 |
+
+Before this pass the same careers went 82% in round one (ordinary running backs at No. 1). What moved it:
+
+- Sim growth is the engine's `simGrowth` (same clock as a played game), training points one a week plus six an
+  offseason. An ordinary career is about 62 (QB) to 69 (EDGE) overall at the draft.
+- College rosters sit lower on the pro scale (`COLLEGE_BASE` 49 + 0.22 × pull: a top program's average starter is
+  about 70, a weak one about 58), so a good recruit plays and produces in his second year.
+- The scouts' lean (`LEAN` in draft.ts): production is the loudest part (none at all is about 14 under his tools,
+  great production up to 7 over), plus testing, interviews, health, and a seeded consensus read of ±9 that no stat
+  explains (the reason two similar players go two rounds apart).
+- Position on top of Rebuild's own valuation (`POS_DRAFT`): QB +2, EDGE +1.5, CB +0.5, WR −1, TE and LB −3, S −4,
+  RB −7. Team need from the real roster is Rebuild's own `needAt`.
+- Ceiling shown only as far as production backs it, never more than 18 above his overall.
+
+Great careers (an All-American, a big award) still go in round one; a backup who never started is usually a
+late-round pick or undrafted. Re-run with `scripts/draft-check.ts` in this folder (one position a process, four at once); `scripts/gameday/career-life.ts`
+runs one whole career.

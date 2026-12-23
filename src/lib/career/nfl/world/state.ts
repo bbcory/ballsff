@@ -196,5 +196,5 @@ export interface NflWorld {
   /** The facts the Hall of Fame vote counts (awards, titles, records), kept by the world as they happen. */
   factLog?: { k: string; v?: number | string }[];
   /** Hall of Fame vote inputs, once he retires. */
-  hof?: { score: number; inputs: { k: string; t: string; v: number }[]; result: "in" | "out" };
+  hof?: { score: number; inputs: { k: string; t: string; v: number }[]; result: "in" | "out"; pct?: number };
 }

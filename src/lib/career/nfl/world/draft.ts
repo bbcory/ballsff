@@ -13,6 +13,7 @@ import { POS_ATTRS, ovrFrom } from "@/lib/rebuild/positions";
 import type { RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
 import type { CareerPlayer, DraftPick, DraftView, Fact } from "../../contract";
+import { hashId } from "@/lib/rebuild/ratings";
 import { asEnginePlayer, meId, overallNow } from "./roster";
 import type { NflWorld } from "./state";
 import { clamp, rngFor } from "./util";
@@ -181,12 +182,24 @@ export function upDown(parts: GradeParts): { up: string[]; down: string[] } {
 
 /** How far the scouts' view sits above or below his true rating: production, testing, interviews. */
 export function scoutLean(parts: GradeParts): number {
-  return clamp((parts.prod - 50) / 14 + (parts.combine - 50) / 18 + (parts.character - 60) / 20 + (parts.health - 70) / 25, -6, 6);
+  // Production is the loudest voice in a draft room: a player who didn't produce is graded well under his tools.
+  return clamp((parts.prod - LEAN.prodAt) / LEAN.prod + (parts.combine - 50) / 14 + (parts.character - 60) / 15 + (parts.health - 75) / 15, LEAN.lo, LEAN.hi);
 }
+
+/** The scouts' lean (tuned on seeded whole careers: HANDOFF.md has the table). */
+export const LEAN = { prodAt: 70, prod: 5, lo: -14, hi: 7, doubt: 18 };
+
+/**
+ * What teams pay for a position on top of Rebuild's own valuation: running backs, safeties, linebackers and tight
+ * ends wait; quarterbacks and edge rushers don't (PLAN.md).
+ */
+export const POS_DRAFT: Record<string, number> = { QB: 2, EDGE: 1.5, CB: 0.5, WR: -1, TE: -3, LB: -3, S: -4, RB: -7 };
 
 export function asProspect(p: CareerPlayer, parts: GradeParts, year: number, rk: number): Player {
   const me = asEnginePlayer(p, -1);
-  const lean = scoutLean(parts);
+  // The consensus can be wrong about anyone: a seeded read of him, a few points either way, that no stat explains.
+  const doubt = (rngFor(hashId(p.id), "consensus").next() - 0.5) * LEAN.doubt;
+  const lean = scoutLean(parts) + doubt;
   // Teams can't see a ceiling he hasn't shown: the room above him counts in full only with production behind it,
   // and no prospect is graded more than about eighteen points above what he is (Rebuild's real classes sit 5 to 18 above).
   const shown = 0.35 + 0.65 * Math.min(1, parts.prod / 70);
@@ -209,7 +222,7 @@ export function boardRank(save: RebuildSave, me: Player): number {
 }
 
 /** What a team adds for him from its interview and private workout. */
-export const teamLean = (w: NflWorld, ab: string) => ((w.pre?.interviews[ab] ?? 60) - 60) / 8 + (w.pre?.workouts.includes(ab) ? 2 : 0);
+export const teamLean = (w: NflWorld, ab: string, pos = "") => ((w.pre?.interviews[ab] ?? 60) - 60) / 8 + (w.pre?.workouts.includes(ab) ? 2 : 0) + (POS_DRAFT[pos] ?? 0);
 
 /** Put him into the league's class (replacing an older copy of him). */
 export function enterClass(w: NflWorld, save: RebuildSave, p: CareerPlayer, injuries: number): Player {
@@ -254,7 +267,7 @@ export function runDraft(w: NflWorld, save: RebuildSave, p: CareerPlayer, seed: 
   const view = (t: number, pl: Player, r: number) => {
     let v = aiValue(save, t, pl, r);
     if (pl.id === id) {
-      v += teamLean(w, save.teams[t]?.ab ?? "");
+      v += teamLean(w, save.teams[t]?.ab ?? "", pl.p);
       if (opts.mock) v += (mockNoise[t] ??= rng.normal() * 2.2);
     }
     return v;
@@ -314,7 +327,7 @@ export function interested(w: NflWorld, save: RebuildSave, p: CareerPlayer): { n
   for (let t = 0; t < save.teams.length; t++) {
     const first = d.slots.find((s) => s.own === t && !s.id);
     if (!first) continue;
-    rows.push({ t, v: aiValue(save, t, me, first.r) + teamLean(w, save.teams[t]?.ab ?? "") });
+    rows.push({ t, v: aiValue(save, t, me, first.r) + teamLean(w, save.teams[t]?.ab ?? "", me.p) });
   }
   return rows
     .sort((a, b) => b.v - a.v)
