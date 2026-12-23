@@ -28,6 +28,7 @@ import { asEnginePlayer, meId } from "./roster";
 import { contractStats } from "./sim";
 import type { NflWorld, ProState } from "./state";
 import { clamp, rngFor } from "./util";
+import { DRILLS_ON, drillsFor } from "./drills";
 import { weekOptions } from "./run";
 
 /** Keep the league small enough to save often: box scores and play-by-play are dropped after each step. */
@@ -135,6 +136,11 @@ export function proTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   if (!g) return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: no game`, note: wk >= 19 ? "Your season is over. The playoffs go on." : "A week off." }];
   const out: Todo[] = [];
   const key = `${save.season}:${wk}`;
+  if (DRILLS_ON && !(pro.drilled ?? []).includes(key)) {
+    const list = drillsFor(p.pos);
+    const d = list[(wk + save.season) % Math.max(1, list.length)];
+    if (d) out.push({ id: `p:drill:${key}:${d.id}`, kind: "drill", title: `Practice: ${d.name}`, note: d.how });
+  }
   if (!pro.chose.includes(key)) out.push({ id: `p:choice:${key}`, kind: "choice", title: "This week, off the field", options: weekOptions("pro", w.followers) });
   const home = g.h === me.t;
   const opp = save.teams[home ? g.a : g.h];
