@@ -1,42 +1,25 @@
-/**
- * The top bar everywhere in Rebuild. It isn't BB Sports' bar: inside a franchise it's the team, on
- * the front page it's the way back out.
- */
+/** The top bar inside a franchise: the way back, the team, and home. */
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ChevronLeft } from "lucide-react";
-import { HalfSwitch } from "@/components/gameday/parts";
+import { ArrowLeft, House } from "lucide-react";
 
-const ICON = "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-foreground active:bg-surface-3";
-
-export function RebuildBar({ title, subtitle, onBack, home = false }: { title: string; subtitle?: string | undefined; onBack?: (() => void) | undefined; /** The front page: "BB Sports" on the left instead of a back arrow. */ home?: boolean }) {
+export function RebuildBar({ title, subtitle, onBack }: { title: string; subtitle?: string | undefined; onBack?: (() => void) | undefined }) {
   return (
-    <header data-app-bar className="border-b border-border bg-background/95 pt-[var(--safe-top)] backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-xl items-center gap-3 px-3 desk:max-w-4xl">
-        {home ? (
-          <Link to="/" className="-ml-1 flex h-10 items-center gap-0.5 pr-2 text-[13px] font-semibold text-muted-foreground active:text-foreground">
-            <ChevronLeft className="h-4 w-4" aria-hidden />
-            BB Sports
-          </Link>
+    <header className="rx-head" data-down="1">
+      <div>
+        {onBack ? (
+          <button type="button" onClick={onBack} aria-label="Back" className="rx-round">
+            <ArrowLeft className="h-5 w-5" aria-hidden />
+          </button>
         ) : (
-          onBack && (
-            <button type="button" onClick={onBack} aria-label="Back" className={ICON}>
-              <ArrowLeft className="h-4 w-4" />
-            </button>
-          )
+          <span className="w-[2.6rem]" />
         )}
-        <div className="min-w-0 flex-1 leading-none">
-          {!home && <span className="block truncate font-display text-xl leading-none">{title}</span>}
-          {!home && subtitle && <span className="mt-1 block truncate text-[11px] text-muted-foreground">{subtitle}</span>}
-        </div>
-        {home && <HalfSwitch on="franchise" />}
-        {!home && (
-          <Link to="/rebuild" aria-label="Rebuild home" className="rx-mini shrink-0">
-            <span aria-hidden className="rx-letter">
-              <span className="rx-low">R</span>
-              <span className="rx-top">R</span>
-            </span>
-          </Link>
-        )}
+        <span className="min-w-0 flex-1 text-center leading-none">
+          <span className="block truncate font-display text-[1.3rem] leading-none">{title}</span>
+          {subtitle && <span className="mt-1 block truncate text-[11px] text-muted-foreground">{subtitle}</span>}
+        </span>
+        <Link to="/rebuild" aria-label="Rebuild home" className="rx-round">
+          <House className="h-[1.15rem] w-[1.15rem]" aria-hidden />
+        </Link>
       </div>
     </header>
   );

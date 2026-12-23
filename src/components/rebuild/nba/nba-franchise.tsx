@@ -3,6 +3,7 @@
  * over them (player, box score, another team, the live game). Mounted by routes/rebuild.$slot.tsx
  * for basketball slots ("n0"…), so basketball needs no route file of its own.
  */
+import { Dock } from "@/components/rebuild/app/frame";
 import { lazy, Suspense, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { Binoculars, Briefcase, Home, Trophy, Users } from "lucide-react";
@@ -95,31 +96,7 @@ export function NbaShell({ store, search, go, invited = false }: { store: Return
   const teamSheet = search.player?.startsWith("team:") ? Number(search.player.slice(5)) : undefined;
   const goTrade = (deal?: string) => go({ tab: "office", view: "trade", deal, player: undefined });
 
-  const bottom = (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[var(--safe-bottom,0px)] backdrop-blur-md">
-      <div className="mx-auto flex max-w-xl desk:max-w-4xl">
-        {(
-          [
-            ["hub", "Home", Home],
-            ["team", "Team", Users],
-            ["office", "Office", Briefcase],
-            ["draft", "Scouting", Binoculars],
-            ["league", "League", Trophy],
-          ] as const
-        ).map(([k, label, Icon]) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => (search.tab === k ? window.scrollTo({ top: 0, behavior: "smooth" }) : go({ tab: k, view: undefined, deal: undefined }, true))}
-            className={`flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${search.tab === k ? "text-[var(--tm-ink)]" : "text-muted-foreground"}`}
-          >
-            <Icon className="h-5 w-5" />
-            {label}
-          </button>
-        ))}
-      </div>
-    </nav>
-  );
+  const bottom = <Dock label="Franchise" value={search.tab} items={[ ["hub", "Home", Home], ["team", "Team", Users], ["office", "Office", Briefcase], ["draft", "Scouting", Binoculars], ["league", "League", Trophy]] as const} onPick={(k) => (go({ tab: k, view: undefined, deal: undefined }, true), window.scrollTo({ top: 0 }))} />;
 
   return (
     <RebuildShell title={team.n} subtitle={phaseLabel(save)} team={{ c: team.c, c2: team.c2 } as never} bottom={liveMode ? undefined : bottom} focus invited={invited}>

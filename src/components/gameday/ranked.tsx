@@ -1,14 +1,21 @@
 /** Gameday, Ranked: where you are, the season, everyone else, and how it works. */
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CHAMPION_PAY, PLACE_BACK, PLACE_NEW, rankOf, SEASON_MIN, TIERS, type RankedSport } from "@/lib/gameday/ranked";
 import type { HomeView } from "@/lib/gameday/core.server";
-import { SPORTS } from "@/lib/rebuild/app";
 import { boardQuery } from "./data";
-import { Stage } from "@/components/rebuild/app/stage";
-import { PointsBar, SportSwitch } from "./parts";
+import { Pills, Stage } from "@/components/rebuild/app/stage";
+import { PointsBar } from "./parts";
 import { RankMark } from "./rank-mark";
 
-export function RankedTab({ sport, setSport, home, signedIn, onPlay, onSignIn }: { sport: RankedSport; setSport: (s: RankedSport) => void; home: HomeView | null; signedIn: boolean; onPlay: () => void; onSignIn: () => void }) {
+const PARTS = [
+  { v: "table", label: "Standings" },
+  { v: "ranks", label: "Ranks" },
+  { v: "how", label: "How it works" },
+] as const;
+
+export function RankedTab({ sport, home, signedIn, onPlay, onSignIn }: { sport: RankedSport; home: HomeView | null; signedIn: boolean; onPlay: () => void; onSignIn: () => void }) {
+  const [part, setPart] = useState<(typeof PARTS)[number]["v"]>("table");
   const board = useQuery({ ...boardQuery(sport), enabled: signedIn && !!home });
   const r = home?.ranks[sport];
   const s = home?.season;
@@ -17,12 +24,11 @@ export function RankedTab({ sport, setSport, home, signedIn, onPlay, onSignIn }:
   return (
     <>
       <div data-tier={r?.rank?.tier ?? "none"}>
-      <Stage kind="gameday" a="var(--gmd-tier)" className="!pt-1">
-        <SportSwitch sport={sport} onPick={setSport} />
-        <div className="rx-solo !-mt-3">
-          <RankMark rank={r?.rank ?? null} size={230} />
+      <Stage kind="gameday" a="var(--gmd-tier)" className="!pt-0">
+        <div className="rx-solo !mt-0">
+          <RankMark rank={r?.rank ?? null} size={220} />
         </div>
-        <h1 className="-mt-1 text-center font-display text-[3.4rem] leading-[0.9]">{r?.rank?.name ?? "Unranked"}</h1>
+        <h1 className="text-center font-display text-[3.2rem] leading-[0.9]">{r?.rank?.name ?? "Unranked"}</h1>
         {r?.rank ? (
           <div className="mt-3 w-full">
             <PointsBar rating={r.rating} />
@@ -56,8 +62,10 @@ export function RankedTab({ sport, setSport, home, signedIn, onPlay, onSignIn }:
         </p>
       )}
 
-      <h2 className="rx-h">{SPORTS[sport].name} standings</h2>
-      {!signedIn ? (
+      <div className="mb-3 mt-6">
+        <Pills label="Show" value={part} options={PARTS} onPick={setPart} />
+      </div>
+      {part === "table" && (!signedIn ? (
         <p className="px-1 text-[15px] text-muted-foreground">Sign in to see who is on top.</p>
       ) : !b ? (
         <div className="h-40 animate-pulse rounded-2xl bg-surface" />
@@ -84,10 +92,9 @@ export function RankedTab({ sport, setSport, home, signedIn, onPlay, onSignIn }:
             ))}
           </ol>
         </>
-      )}
+      ))}
 
-      <h2 className="rx-h">The ranks</h2>
-      <ul className="rx-panel rx-rows">
+      {part === "ranks" && <ul className="rx-panel rx-rows">
         {[...TIERS].reverse().map((t) => (
           <li key={t.key} className="flex h-16 items-center gap-3 px-3">
             <RankMark rank={rankOf(t.key === "elite" ? t.min : t.key === "bronze" ? 920 : t.min + 110)} size={52} />
@@ -95,17 +102,16 @@ export function RankedTab({ sport, setSport, home, signedIn, onPlay, onSignIn }:
             <span className="text-[13px] text-muted-foreground">{t.pay.toLocaleString("en-US")} BB Points a season</span>
           </li>
         ))}
-      </ul>
+      </ul>}
 
-      <h2 className="rx-h">How ranked works</h2>
-      <ul className="gmd-rules rx-panel rx-rows">
+      {part === "how" && <ul className="gmd-rules rx-panel rx-rows">
         <li>Each sport has its own rank. Your first season takes {PLACE_NEW} placement games; after that it's {PLACE_BACK}.</li>
         <li>You're matched with people near your rank. The longer you wait, the wider it looks.</li>
         <li>Play as any team. Winning with a weaker team earns more points, and losing with a stronger one costs more.</li>
         <li>Quitting is a loss. If your phone drops out, you have about half a minute to get back.</li>
         <li>If the two phones don't agree on the score, nobody's rank moves.</li>
         <li>A season is one month. Everyone who played {SEASON_MIN} ranked games is paid for where they finished, and first place gets the champion title and {CHAMPION_PAY.toLocaleString("en-US")} more. Then every rank moves halfway back to the middle.</li>
-      </ul>
+      </ul>}
     </>
   );
 }

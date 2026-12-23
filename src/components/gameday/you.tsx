@@ -18,8 +18,8 @@ export function YouTab({ home, signedIn, onRank, onSignIn }: { home: HomeView | 
         <div className="rx-solo !mt-0">
           <RankMark rank={null} size={210} />
         </div>
-        <h1 className="font-display text-[2.6rem] leading-[0.92]">Your record starts with a name</h1>
-        <p className="mt-2 text-[15px] leading-snug">Sign in to keep your rank, your results and what you win.</p>
+        <h1 className="text-center font-display text-[2.4rem] leading-[0.92]">Your record starts with a name</h1>
+        <p className="mt-2 text-center text-[15px] leading-snug text-muted-foreground">Sign in to keep your rank, your results and what you win.</p>
         <button type="button" onClick={onSignIn} className="rx-cta mt-4">
           Sign in
         </button>
