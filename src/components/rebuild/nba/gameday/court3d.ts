@@ -1095,6 +1095,20 @@ export class Court3D {
   }
   private kitsNow: [CourtKit, CourtKit] | null = null;
 
+  /**
+   * A thumb's direction on the screen, as the game's own direction. While the camera swings to the other basket the
+   * two differ by however far it still has to go; without this a man changing ends ran the opposite way to the thumb
+   * until the camera caught up.
+   */
+  steer(dx: number, dy: number): [number, number] {
+    const c = Math.cos(this.yaw);
+    const n = Math.sin(this.yaw);
+    return [dx * c + dy * n, dy * c - dx * n];
+  }
+  get swinging() {
+    return this.yaw !== 0;
+  }
+
   frame(sim: HoopSim, kits: [CourtKit, CourtKit], dt: number, focus: number, draw = true) {
     this.kitsNow = kits;
     this.sync(sim, kits);

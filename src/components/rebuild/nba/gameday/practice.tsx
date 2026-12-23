@@ -305,6 +305,16 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const buzzOn = useRef(true);
   const stickId = useRef<number | null>(null);
   const stickAt = useRef<[number, number]>([0, 0]);
+  /** Where the thumb points on the screen; what the game gets is this turned by the camera (court3d's steer). */
+  const thumb = useRef<[number, number]>([0, 0]);
+  const point = (dx: number, dy: number) => {
+    thumb.current = [dx, dy];
+    const [a, b] = court.current?.steer(dx, dy) ?? [dx, dy];
+    pad.current.stick(a, b);
+  };
+  const pointRef = useRef(point);
+  pointRef.current = point;
+  const swung = useRef(false);
   const meter = useRef<HTMLDivElement>(null);
   const meterFill = useRef<HTMLDivElement>(null);
   const meterGood = useRef<HTMLDivElement>(null);
@@ -497,7 +507,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         // Keyboard, for a desk.
         if (stickId.current === null && keys.current.size) {
           const k = keys.current;
-          pad.current.stick((k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0), (k.has("s") || k.has("arrowdown") ? 1 : 0) - (k.has("w") || k.has("arrowup") ? 1 : 0));
+          pointRef.current((k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0), (k.has("s") || k.has("arrowdown") ? 1 : 0) - (k.has("w") || k.has("arrowup") ? 1 : 0));
         }
         acc += dt;
         let n = 0;
@@ -517,6 +527,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (s.game && nowRole !== sideRef.current) setRole(nowRole);
       const me = s.ents[s.ctrl[nowRole]] ?? s.ents[0]!;
       c?.frame(s, kits, dt, me.i);
+      // The camera is on its way round: keep him going where the thumb points on the screen.
+      if (c && (c.swinging || swung.current)) {
+        if (thumb.current[0] || thumb.current[1]) pointRef.current(...thumb.current);
+        swung.current = c.swinging;
+      }
       if (c && c.takeBounces() > 0) hoopSfx.dribble();
       if (c && tag.current) {
         const p = c.headOf(me);
@@ -588,7 +603,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (k === " ") pad.current.shootUp();
       else {
         keys.current.delete(k);
-        if (!keys.current.size) pad.current.stick(0, 0);
+        if (!keys.current.size) pointRef.current(0, 0);
       }
     };
     window.addEventListener("keydown", down);
@@ -653,12 +668,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     if (knob.current) knob.current.style.transform = `translate(${dx}px, ${dy}px)`;
     // A small dead zone so a resting thumb doesn't creep; a full run by a little past half way out.
     const v = m < STICK_DEAD ? 0 : Math.min(1, (m - STICK_DEAD) / (R * STICK_FULL - STICK_DEAD));
-    pad.current.stick(m ? (dx / m) * v : 0, m ? (dy / m) * v : 0);
+    point(m ? (dx / m) * v : 0, m ? (dy / m) * v : 0);
   };
   const stickUp = (e: React.PointerEvent) => {
     if (stickId.current !== e.pointerId) return;
     stickId.current = null;
-    pad.current.stick(0, 0);
+    point(0, 0);
     if (base.current) base.current.style.opacity = "0";
   };
 

@@ -1923,13 +1923,15 @@ export class HoopSim {
         thumb = true;
         const h = this.handler();
         if (e.side === 1 && h && h.man === e.i && Math.hypot(h.x - e.x, h.y - e.y) < 9) {
-          // Guarding the ball by hand: his feet help. Part of the way to the spot the computer would take is
-          // added to the stick, so staying in front is a matter of reading the drive, not of pixel steering.
+          // Guarding the ball by hand: his feet help, but only the way the thumb is already going. (It used to pull him
+          // to the computer's spot whatever the thumb said, which felt like somebody else had the stick.)
           const px = e.tx - e.x;
           const py = e.ty - e.y;
           const pd = Math.hypot(px, py);
-          if (pd > 0.3) {
-            const pull = Math.min(top * 0.45, pd * 4);
+          const td = Math.hypot(tx, ty) || 1;
+          const agree = pd > 0.3 ? (px * tx + py * ty) / (pd * td) : 0;
+          if (agree > 0.35) {
+            const pull = Math.min(top * 0.3, pd * 3) * agree;
             tx += (px / pd) * pull;
             ty += (py / pd) * pull;
             const sp2 = Math.hypot(tx, ty);
