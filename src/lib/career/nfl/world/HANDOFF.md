@@ -13,8 +13,8 @@ Owned by the Football world chat. What is built, what is not, and every call mad
 | 5. The pro career | Done (`pro.ts`) |
 | 6. Gear | Option lists done (`gear.ts`); drawing on the model not started (needs the engine's hook, REQUESTS.md) |
 | 7. Drills and a playable combine | Done as phone mini-games (`drills.ts`, `components/career/nfl/world/drill.tsx`). Not on the 3D field yet: the engine's one-down play (`CareerDown`) covers QB, RB, WR, CB only so far. |
-| 8. Scenes | Not started |
-| 9. Tests | `sim.test.ts`, `world.test.ts` |
+| 8. Scenes | Done: 150 football scenes (`scenes-hs.ts` 16, `scenes-college.ts` 66, `scenes-pro.ts` 68), all passing `story/check.ts`. A simulated career plays about 55–60 of them. |
+| 9. Tests | `sim.test.ts`, `world.test.ts`, `drills.test.ts`; the scenes run through `story/story.test.ts` |
 
 ## When it happens (CONTRACT.md, Dec 23)
 
@@ -69,4 +69,29 @@ longer, the same league plays the extra seasons without him first. The league's 
 
 ## Fact keys added
 
-`visit` (v: school), `top3` (v: "AB,AB,AB"), `walkon` (v: school), `media`, `drill.best` (v: drill id). Everything else is from CONTRACT.md.
+`visit` (v: school), `top3` (v: "AB,AB,AB"), `walkon` (v: school), `media`, `drill.best` (v: drill id), `poscoach.left` / `poscoach.new` (v: name; kept apart from the head coach's `coach.left` / `coach.new`). `coach.left` carries the school's name. Everything else is from CONTRACT.md.
+
+## Story flags these scenes set (for anyone writing a pay-off)
+
+| Flag | Set when |
+| --- | --- |
+| `calendar`, `september` | The new head coach leaves the old calendar up until a win; he kept the September page |
+| `stayed.loyal`, `coach.followed` | His old coach called from the airport and he answered |
+| `promise.called` | He told the coach he'd said "start", not "shot" |
+| `ball.named` | The fumble ball he carried to class has a name |
+| `tackle.horse` | The senior tackle with his daughter's horse drawing inside his helmet |
+| `shark.band` | The ball boy's cartoon shark wristband |
+| `recruit.tacos` | The recruit he took for tacos, who'll be a problem in two years |
+| `pos.said.go` | His position coach told him he'd go pro |
+| `walkon.bag`, `walkon.list`, `walkon.check` | The walk-on duffel; his high school coach's list of walk-ons; the check mark |
+| `confetti`, `rival.grass`, `parent.cap` | Things kept from title nights and rivalry wins |
+| `small.suit` | Wore the recruiting suit to the award dinner |
+| `draft.list` | Wrote down every team that passed on him |
+| `punt.lesson` | The veteran who got moved inside for covering a preseason punt |
+| `cactus` | Waters the veteran's cactus (it flowers years later) |
+| `fridays` | The last guy at his new locker brought cinnamon rolls on Fridays |
+| `voice.shovel` | Talked back to the talk show about the shovel |
+| `sign.kept` | His parent's folded sign from his first pro game (comes back at his last home game) |
+| `poster`, `good.chair` | The rookie with his poster; the veteran's chair |
+| `folder.paid` | Paid off the loan folder (the main chat's `folder` thread) |
+| `wet.socks` | Kept the wet socks for luck |

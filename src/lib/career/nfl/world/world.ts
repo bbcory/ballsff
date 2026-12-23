@@ -11,12 +11,15 @@ import { COLLEGE_AWARDS, STARTERS_AT, canDeclare, confOf, closeSeason, collegeCa
 import { drillById, drillReward } from "./drills";
 import { draftFacts, draftGrade, draftViewOf, enterClass, gradeParts, pickFromGrade, runDraft } from "./draft";
 import { FOOTBALL_GEAR } from "./gear";
+import { COLLEGE_SCENES } from "./scenes-college";
+import { HS_SCENES } from "./scenes-hs";
+import { PRO_SCENES } from "./scenes-pro";
 import { HS_GAMES, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, refreshInterest, starsAfter, starsShown } from "./hs";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { endSeason, faOffers, finishOffseason, firstDraft, hofVote, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
 import { makeRoster, meId, overallNow } from "./roster";
-import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, parentName, personOf, record, seasonLine, setPerson } from "./run";
+import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson } from "./run";
 import { CONFERENCES, school } from "./schools";
 import { quickScore, simCareerGame } from "./sim";
 import { WORLD_VERSION, type ColState, type HsState, type NflWorld, type PreState, type ProState, type SchedGame } from "./state";
@@ -61,10 +64,8 @@ export function createWorld(input: { player: CareerPlayer; seed: number; year: n
   const o = originOf(p.origin);
   const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [] };
   w.hs = createHs(w, p);
-  setPerson(w.cast, { role: "parent", name: parentName(seed, p.last) });
-  setPerson(w.cast, { role: "friend", name: castName(seed, "friend") });
-  setPerson(w.cast, { role: "writer", name: castName(seed, "writer") });
-  setPerson(w.cast, { role: "voice", name: castName(seed, "voice") });
+  // The parent, the friend, the writer and the talk-show voice are the story's own cast; the world names the
+  // people it runs: coaches, the rival on his depth chart, the agent, the general manager and owner, a veteran.
   hsCast(w, w.hs);
   return w;
 }
@@ -822,6 +823,7 @@ export const footballWorld: WorldKit<NflWorld> = {
   draft: draftOf,
   draftNight: (w): DraftPick[] | null => w.night ?? null,
   gear: FOOTBALL_GEAR,
+  scenes: [...HS_SCENES, ...COLLEGE_SCENES, ...PRO_SCENES],
   coaching: coachingOf,
   nudge: nudgeOf,
   card: cardOf,

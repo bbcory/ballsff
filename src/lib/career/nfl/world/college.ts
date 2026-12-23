@@ -533,7 +533,7 @@ function coachMoves(w: NflWorld, facts: Fact[], notes: string[]) {
     const bigger = schoolsIn(col.run.year + 1).filter((x) => x.p > s.p + 6 && x.ab !== col.ab);
     const dest = bigger.length ? (bigger[rng.int(bigger.length)] as School) : null;
     if (dest) {
-      facts.push({ k: "coach.left", v: dest.ab, t: `${col.coach.name} left for ${dest.name}` });
+      facts.push({ k: "coach.left", v: dest.name, t: `${col.coach.name} left for ${dest.name}` });
       notes.push(`${col.coach.name} took the job at ${dest.name}.`);
       col.coachLeftFor = dest.ab;
       newHeadCoach(w, rng.next(), facts, notes);
@@ -541,9 +541,9 @@ function coachMoves(w: NflWorld, facts: Fact[], notes: string[]) {
   }
   if (rng.next() < 0.12) {
     const name = castName(w.seed, "posCoach", `${col.ab}:${col.run.year}`);
-    facts.push({ k: "coach.left", v: "pos", t: `Your position coach, ${col.pos.name}, moved on` });
+    facts.push({ k: "poscoach.left", v: col.pos.name, t: `Your position coach, ${col.pos.name}, moved on` });
     col.pos = { name, trust: 45, yrs: 0 };
-    facts.push({ k: "coach.new", v: name, t: `${name} is your new position coach` });
+    facts.push({ k: "poscoach.new", v: name, t: `${name} is your new position coach` });
   }
 }
 
