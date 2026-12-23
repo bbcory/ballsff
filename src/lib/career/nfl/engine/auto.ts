@@ -34,7 +34,7 @@ export function autoStep(d: CareerDown, skill: number, rng: Rng) {
 
 /** Play a whole down with the scripted thumb. */
 export function autoDown(d: CareerDown, skill: number, rng: Rng) {
-  for (let i = 0; i < 60 * 16 && !d.sim.result; i++) {
+  for (let i = 0; i < 60 * 40 && !d.sim.result; i++) {
     autoStep(d, skill, rng);
     d.step();
   }

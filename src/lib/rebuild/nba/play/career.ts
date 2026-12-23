@@ -40,6 +40,8 @@ export interface CareerExt {
   sig?: string;
   /** Chosen animation set by slot. Looks only, except where a set's notes say so (release speed). */
   an?: Record<string, string>;
+  /** What he wears this game (the Basketball world's gear slots → ids). Drawn by the world's `dress()`. */
+  gear?: Record<string, string>;
 }
 
 const cache = new WeakMap<PPlayer, Fine>();
@@ -213,3 +215,32 @@ export function fxOf(pl: PPlayer, id: BadgeId): number {
   const t = badgesFor(pl)[id];
   return t ? FX[id][Math.min(5, t) - 1]! : 0;
 }
+
+// ---------------------------------------------------------------- chosen moves
+
+/**
+ * The animation sets a Career player picks (PPlayer.cx.an: slot → set id). Most change how a move LOOKS
+ * (components/rebuild/nba/gameday/player3d.ts reads the same ids). The ones that also change the game are here, each
+ * one number or rule, read at one place in sim.ts. Requirements and names: src/lib/career/nba/engine/anims.ts.
+ */
+export const anOf = (pl: PPlayer, slot: string): string | undefined => pl.cx?.an?.[slot];
+
+/** Jump shot release: steps from pressing SHOOT to the top of the jump, steps before his feet leave, and steps added to the perfect window. */
+export const RELEASE: Record<string, readonly [number, number, number]> = {
+  set: [42, 14, 0.4],
+  standard: [38, 12, 0],
+  quick: [34, 10, 0],
+  lightning: [31, 9, 0],
+};
+/** Dunks: steps to the top (a flashier dunk hangs longer, which gives a shot blocker longer too). */
+export const DUNK_STEPS: Record<string, number> = { one: 22, two: 22, tomahawk: 23, windmill: 25 };
+/** Dribble move sets: steps taken off each move, and off the wait before the next one. */
+export const HANDLES: Record<string, readonly [number, number]> = { basic: [0, 0], shifty: [2, 4], elite: [3, 8] };
+/** Lay-ups: how much more open a Euro step leaves him at the release, and what a reverse or a floater does to a shot blocker's chance. */
+export const EURO_OPEN = 0.12;
+export const REVERSE_BLOCK = 0.7;
+export const FLOATER_BLOCK = 0.6;
+/** Post moves: how much more open a fadeaway is at the release and how fast he drifts back (feet a second); what a hook does to a shot blocker's chance. */
+export const FADE_OPEN = 0.15;
+export const FADE_DRIFT = 5;
+export const HOOK_BLOCK = 0.6;

@@ -325,7 +325,7 @@ export function simCareerGame(ask: GameAsk): GameResult {
   const raw = contractStats(res.players[me.id] ?? {});
   const played = ask.role.starter || share >= 0.5 ? Math.max(share, 0.55) : share;
   const vol = LEVEL_VOLUME[ask.level] * (ask.role.starter || share >= 0.5 ? played : 1);
-  let stats = scaleLine(standout(raw, me.p, meLifted.ovr - teamOvr(us), ask.level === "pro" ? 1.35 : 1.7), vol, rng);
+  let stats = scaleLine(standout(raw, me.p, meLifted.ovr - teamOvr(us), ask.level === "pro" ? 1.25 : 1.7), vol, rng);
   // A backup's own snaps when the starter sits: a few series' worth, by share.
   if (!(ask.role.starter || share >= 0.5) && share > 0) stats = backupLine(me, share, ask.level, rng);
   const snaps = Math.round(UNIT_SNAPS[ask.level] * (OFFENSE.has(me.p) ? 1 : 1.02) * played * (0.92 + rng.next() * 0.16));
@@ -343,7 +343,7 @@ export function simCareerGame(ask: GameAsk): GameResult {
     grade,
     plays: snaps,
     // The engine's own sizes, so a simmed career grows on the same clock as a played one (the core takes 30% off Sim).
-    growth: simGrowth(me.p as FootballPos, ask.player.age, grade, snaps / Math.max(1, UNIT_SNAPS[ask.level])),
+    growth: simGrowth(me.p as FootballPos, ask.player.age, grade, played),
     badgeXp: simBadgeXp(me.p as FootballPos, stats as Record<string, number>),
     fired: {},
     wear,

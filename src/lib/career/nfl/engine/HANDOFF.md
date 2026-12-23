@@ -7,7 +7,7 @@ Owner: the Football engine chat (Prompt 1). Branch `claude/career-nfl-engine`, m
 | Part | What | State |
 | --- | --- | --- |
 | 1 | Builder tables for QB, RB, WR, TE, EDGE, LB, CB, S | **Done** (Dec 23, 2026) |
-| 2 | Playing as one player: QB, RB, WR, CB | **First version done** (Dec 23, 2026). Audibles at the line for a trusted quarterback are not in yet. |
+| 2 | Playing as one player: QB, RB, WR, CB | **First version done** (Dec 23, 2026). Audibles for a trusted quarterback added the same day. |
 | 3 | Full game and Moments, handing back a `GameResult` | **Done** (Dec 23, 2026). |
 | 4 | Badges (about 40, five rarities) working in the engine | **Done** (Dec 23, 2026): 35 skill badges and 13 signature abilities. |
 | 5 | Animation unlocks and sets | **Done** (Dec 23, 2026): 33 sets in 10 slots, each looked at as a strip of frames. No hurdle (the engine has none). |
@@ -201,8 +201,7 @@ Same game screen and the same down wrapper as the first four. What each one does
 - **LB / S**: Jump In's defender controls in his zone or on his man, SWAT and PICK on the throw. `cov`, `rund`,
   `ball` grow, and `rush` when he is sent.
 - Checked on screen (two snaps each, screenshots looked at) and by `session.test.ts` (a Moments game each).
-- Known rough edge: an edge rusher also sees the SWAT / PICK buttons (they are Jump In's defender buttons). They
-  work (a batted ball at the line) but he rarely needs them.
+- An edge rusher is only offered SWAT / PICK when the pass is coming down within 5 yards of him.
 
 ## Part 7: growth and wear (`growth.ts`, `scripts/careers.ts`)
 
@@ -216,11 +215,11 @@ What grows what:
   - `playQuality(grade)`: a grade of 85 or better keeps all of it, a 70 keeps 45%, a bad game 25%.
   - `GAIN[pos][group]`: the size of each group for the position, worked out by the script.
 - The core then applies age (`growth.age`): full speed through 23, sliding to 60% at 27, 45% at 30, 20% late.
-- **The body** (speed, acceleration, agility, strength) fades from 28 for a running back, 31 for WR / CB / EDGE /
-  LB / S, 32 for a tight end and a quarterback (his legs; his arm and his reads are not in the list and hold).
-  It starts at 1 point a year (RB), 1.5 (most) or 2 (TE, QB) and climbs half a point every two years, never past 3.
-  From that age games stop paying `phy` (`gainOf(pos, "phy", age)` is 0), so the fade is real. Main asked for a
-  sharper old age than the first table had (REQUESTS.md); this is as far as PLAN.md's "6 to 12 down by 34" allows.
+- **The body** (speed, acceleration, agility, strength) fades by the `FADE` table: WR / CB / EDGE / LB / S from 31
+  (2, 2.5, 3, 3, then 3.5 a year), tight end and quarterback from 32 (a quarterback's legs only; his arm and reads
+  hold). A running back goes from 28 at 4 to 5 a year, which is past PLAN.md's 6 to 12: Main asked for about 5 overall
+  down at 30 and 10 at 33. From the fade age played games stop paying `phy`, and the core's `birthday` lowers the
+  ceiling with the rating, so training wins back about a third.
 - **Sim games**: `engine.simGrowth(pos, age, grade, share)` hands a simulated game the growth of a played one
   (`PER_GAME` in `growth.ts` × quality × `GAIN`). The world's Sim has to call it (asked in REQUESTS.md); until it
   does, simmed careers grow on the world's own scale, which is much faster than these numbers.
@@ -237,7 +236,7 @@ through the core's own `growFrom`, `place` and `birthday`. Result on Dec 23, 202
 | Average played is about 85% of the way at 26 | 80% to 90% by build, middle 85% |
 | Well-built, well-played peak 90–95 | 90 to 94 (99 needs breakthroughs) |
 | No build's median peak more than 2 from the others at its position | Biggest gap at a position: 1.5 from the middle |
-| Body 6–12 down by 34 | RB 12, everyone else 7 |
+| Body 6–12 down by 34 | RB 33 (on purpose, see above), WR / CB / EDGE / LB / S 11, TE 9, QB 6 |
 
 What the script assumes, because it is not mine to decide:
 
@@ -252,6 +251,18 @@ What the script assumes, because it is not mine to decide:
   what one real game hands out per position; `solve` and the check read it.
 - Rerun `measure` → `solve` → check after changing what a down pays (`down.ts`), the group shares, or the core's
   cost of a point (`need` in `career/math.ts`).
+
+## Fine-tuning, Dec 23, 2026
+
+- **Hand-played stat lines.** `TUNE.ease` is now −1 for a quarterback, back or receiver (0 for a defender) and
+  receivers' fair share of throws (`fed`) is smaller. Scripted thumb, starters rated 87 to 89, per game: QB 28/36 for
+  290 (was 31/36 for 333), RB 20 for 94 (was 21 for 115), WR 8 catches (was 9.5), TE 8 for 90 (was 10 for 108). Scores
+  went from about 33-18 to about 24-20. `PAR` was moved so an ordinary game is still about a 70, and `GAIN` was
+  measured and solved again.
+- **At the line.** A quarterback's coach trust opens the tools of Jump In's own bar (`TRUST_AT` in `session.ts`):
+  flip 35, audible 45, motion 55, hot routes 65, protection 75. Below 35 he runs what is sent in.
+- `autoDown` allows 40 seconds a down (an 89-yard interception return took 18 and tripped the old limit; only
+  scripts and tests used it).
 
 ## Decisions worth knowing
 

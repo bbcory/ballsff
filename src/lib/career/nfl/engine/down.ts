@@ -67,7 +67,12 @@ export class CareerDown {
   readonly me: Ent;
   readonly job: Job;
   /** What he is asked to do this down, in plain words, for the card before the snap. */
-  readonly task: string;
+  get task(): string {
+    // A quarterback's first read changes when he changes the play at the line.
+    if (this.job === "qb" && this.sim.phase === "pre") this.said = this.taskText();
+    return this.said;
+  }
+  private said = "";
   private s: DownSetup;
   private feats: Record<string, number> = {};
   // What was seen while the down ran.
@@ -101,7 +106,7 @@ export class CareerDown {
     this.me = me;
     if (this.job === "skill") this.sim.takeOff(me.id);
     else if (this.job === "def") this.sim.control(me.id);
-    this.task = this.taskText();
+    this.said = this.taskText();
   }
 
   /** Is the ball his to run with right now? */

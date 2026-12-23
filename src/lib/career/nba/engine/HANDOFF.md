@@ -13,8 +13,8 @@ numbers and why, and what is left.
 | 3 | Playing as one player | **Done** (first balance pass; see "What is left") |
 | 4 | Full game and Moments, `GameResult` | **Done** (badge progress is filled in by Part 5) |
 | 5 | Badges | **Done** |
-| 6 | Animation sets | Not started |
-| 7 | Growth and wear numbers, simulated careers | First numbers in `growth.ts`; not checked yet |
+| 6 | Animation sets | **Done**: 32 sets, each looked at in recorded frames (see "What is left" for the ones not built) |
+| 7 | Growth and wear numbers, simulated careers | **Done**: 1,000 careers per archetype, both ways of playing (numbers below) |
 
 ## Files
 
@@ -33,7 +33,8 @@ numbers and why, and what is left.
 | `result.ts` | `finish` (the `GameResult`), `wearOf` |
 | `badges.ts` | the 41 skill badges and 5 signature abilities: names, needs, how earned, loadout cost, `badgesOf` for real players, `badgeXp` / `simBadgeXp` |
 | `thumb.ts` | a scripted thumb for tests and scripts |
-| `tables.test.ts`, `player.test.ts`, `game.test.ts`, `badges.test.ts` | the rules below, as tests |
+| `anims.ts` | the animation sets: slots, requirements, `animsOn` (what is on for a game) |
+| `tables.test.ts`, `player.test.ts`, `game.test.ts`, `badges.test.ts`, `anims.test.ts` | the rules below, as tests |
 | `src/components/career/nba/engine/game-screen.tsx` | the game screen (`GameScreen` in `index.ts` loads it on demand) |
 | `src/lib/rebuild/nba/play/career.ts` | the add-on inside the game engine: `Fine` (the finer ratings), `CareerExt` (`PPlayer.cx`), `fineOf` |
 
@@ -129,9 +130,10 @@ The name on the player is `cx`, not `c`: league players already use `c` for thei
 
 Look: `lookOf` passes skin, hair, beard, body shape and arm tattoos to the model when their ids are ones the
 basketball model already knows (appearance.ts `HAIR`, `FACE`, `BUILD_RANGE`); anything else falls back to the
-model's own steady choice. Gear slots it understands today (`gearLook`): `headband` (wide/thin/none) +
-`headbandColor`, `armSleeve`, `wristband`, `kneePad`, `legSleeve` (none/left/right/both), `goggles` (on/off),
-`shoeColor`, `sockColor`.
+model's own steady choice. Gear: `toGame` puts the outfit's picks on him as `cx.gear`; the model itself keeps only
+the headband (the world's `gearLook`) and the world's `dress()` cuts the rest into his body in `player3d.ts`
+(one line, career players only). A career game always uses the new players (`forceNewPlayers` in
+`gameday/mocap.ts`, on while the career game screen is up), because looks and gear only show on them.
 
 ## Part 3: playing as one player
 
@@ -235,6 +237,68 @@ signature abilities. `badges.ts` has every name, what it does, what it needs and
   turnover −12, a forced shot −8). At 100 it lights for 25 seconds and starts again from nothing. The meter is on
   the game screen.
 
+## Part 6: animation sets
+
+32 sets in eight slots. Ratings gate them, he picks one per slot (`CareerPlayer.anims`: slot → set id), and
+`animsOn` puts only the ones he qualifies for on the player (`cx.an`). A set he no longer qualifies for falls back
+to the plain one (dunks: to the best he can do).
+
+| Slot | Sets (what they need) | What changes |
+| --- | --- | --- |
+| Jump shot release | Set Shot, Textbook (free), Quick Release (mid 78), Lightning Release (mid 86, three 84) | **Release speed**: 42, 38, 34, 31 steps to the top of the jump (`RELEASE`). Faster is harder to get a hand on; the Set Shot has a wider perfect window. The drawn shot keeps time with it. |
+| Dunks | One-Hand Flush (dunk 60, vertical 60), Two-Hand Power (64, strength 62), Tomahawk (80, vertical 76), Windmill (90, 86) | How it is thrown down. The flashier ones hang a step or three longer (`DUNK_STEPS`), which a shot blocker also gets. |
+| Lay-ups | Off the Glass (free), Finger Roll (lay-up 72), Floater (74, close 68), Euro Step (80, acceleration 74), Reverse (86, vertical 68) | Finger roll: a low scoop off an outstretched hand. Floater: a high-arcing runner from 5 to 11 feet that is blocked 40% less. Euro step: a step to the side and back across on the way up, 12 points more open at the release. Reverse: from the side, under the rim to the far side, blocked 30% less. |
+| Dribble moves | Fundamental (free), Shifty (handle 78, speed with ball 74), Elite Handles (90, 86) | Each move takes 2 or 3 fewer steps and the next one is ready 4 or 8 steps sooner (`HANDLES`). Speed only: the moves are drawn the same. |
+| Post moves | Face Up (free), Fadeaway (post 76, mid 76) | With a man on him inside 17 feet he drifts back off him as he shoots and is 15 points more open. |
+| Passes | Two Hands (free), One-Hand Whip (pass accuracy 72), No-Look (78, vision 82), Behind the Back (86, handle 82) | How the pass is thrown. Looks only. |
+| Blocks | Straight Up (free), Chase-Down (block 76, speed 78, vertical 76) | He can block a shot from behind when he arrives at a run. Drawn as the usual block. |
+| Celebrations | Flex, Three to the Sky, Fist Pump, The Shrug, Quiet Now, Point to the Passer, Salute, Rock the Baby (all free) | What he does after a dunk or a three. |
+
+- The numbers are in `rebuild/nba/play/career.ts`, each read at one place in `sim.ts` (`styleOf` decides which
+  chosen move a shot is). The drawing reads the same ids: `ShotState.st` in `player3d.ts` (both the classic players
+  and the new recorded-movement ones), the pass style and the celebration in `court3d.ts`.
+- **Looked at before counting:** `scripts/career-nba/preview/lab.tsx` plays one set at a time, stepped by a script;
+  `clips.cjs` saves a frame every few steps from a close side camera and `sheet.py` / `group.py` tile them. Every
+  set above was looked at that way on the classic players, and the dunks, finger roll, reverse and fadeaway on the
+  new players too. Dropped for not looking different enough: a hook shot.
+
+## Part 7: growth, age and wear
+
+`growth.ts` is the whole table: which ratings a growth group feeds (`GROWTH_GROUPS`), what age does (`ageCurve`)
+and what fades (`PHYSICAL`). `result.ts` has what a hand-played game is worth and the wear.
+
+- **Growth by age**: 1.25 up to 19, sliding to 0.97 at 23, 0.81 at 27, then down to 0.2 from 30 on.
+- **By position** (`POS_GAIN`): PG 1.34, SG 1.3, SF 1.17, PF/C 1.12. A big man's box score pays more growth than a
+  guard's for the same quality of night, so guards are evened up.
+- **Fade**: nothing through 30. Then 1.4 points the first year and 1 more each year after (2.4, 3.4 … up to 7 a
+  year), off everything in `PHYSICAL`: speed, acceleration, vertical, stamina, speed with the ball, dunk, lay-up,
+  close shot, perimeter and interior defense, steal, block, both rebounds. Shooting (mid, three, free throw),
+  handle, passing, post moves, strength and feel never fade. Heavy wear makes it faster (the shared core's rule).
+- **Hand-played games**: `HAND_GROWTH` 0.34 per graded good play on top of the stat line; a well-played Full game
+  comes to about 1.45 simmed ones.
+- **Wear**: the world's formula plus contact (drives, post-ups, charges taken) in `wearOf`.
+
+**The check**: `bun scripts/career-nba/careers.ts 1000` (add a position to run one; five side by side take about
+25 minutes). 1,000 careers for each of the 30 starter builds, once played well (every game Full and played well,
+good drill scores) and once average (every game simmed, ordinary drills). Results, Dec 23:
+
+| Target in PLAN.md | Result |
+| --- | --- |
+| Well played reaches his ceilings about 26 | 100 to 105% of the climb at 26 at every position (feel carries him a point or two past the builder ceiling); about 90% at 24 |
+| Average played, about 85% | 69 to 86% at 26 (most builds 75 to 82), and he tops out at 28 to 30 at 86 to 92 overall against ceilings of 91 to 93. Guards who live on the dribble are the slowest |
+| Well built and well played peaks 90 to 95 | Median peak 92 to 95 for all 30 builds |
+| 99 is rare | 0 in 60,000 careers without breakthroughs. It needs breakthroughs, as planned |
+| No build's median peak more than 2 from the others at its position | Well played: spread of 1 to 3 points across the six builds (C is 3: Stretch Rim Protector 95, Post Scorer 92). Average played: 2 to 4 |
+| Physical ratings 6 to 12 below peak by 34 | About 10 (7 from age alone, the rest wear) |
+
+By age, well played, overall (median): guards 94 at 30, 90 at 34, 86 at 36, 81 at 38. Wings 93, 88, 83, 76. Bigs
+93, 86, 79, 71. Bigs fall hardest because more of what they do is legs. A whole real career through the shared
+core (`bun scripts/gameday/career-life.ts nba SG 1 11`): 93 at 30, 91 at 32, 88 at 34, 85 at 35, 83 at 36, retired
+at 36 (it was a flat 90 to 36 before).
+
+Not perfect: the average-played player is a bit short of 85% at 26 at guard, and the Post Scorer center peaks 4
+below the best center when simmed (the league's stat lines don't reward a post game much).
+
 ## Decisions the owner should know
 
 - Feel for the game is not in the builder at all (his instruction), so two players with the same build differ by
@@ -246,9 +310,22 @@ signature abilities. `badges.ts` has every name, what it does, what it needs and
 
 ## What is left
 
+- `game.ts` still carries its own `atLevel` and `planWith`. The world now exports its own, but they have moved on
+  (its Sim gives a school star a bigger share of the offense, `sidesOf`), so a played school game and a simmed one
+  are no longer set up exactly alike. Switching `CareerGame` to `sidesOf(ask)` is the fix; it changes game balance,
+  so it wants a fresh look at scoring by hand afterwards.
+
+- Aging: training points can still buy back some of what age takes (the shared core's `place` doesn't know about
+  fading). Football engine asked Main to make that cost more; the same change would help here.
+- Average-played guards reach about 75% of their climb by 26, not 85% (they get there by 28 to 30).
+
 - A good thumb still scores about 70% more by hand than the same player simmed (25 a game against 15). The brake
   (Part 4) keeps it from being 38; it may want tightening once people have played.
 - Badge numbers are first-pass sizes. None has been tuned against real play.
+- Animation sets not built: a hook shot and other post moves (drop step, up-and-under), a 360 and a reverse dunk,
+  different-looking dribble packages (the three sets differ in speed only), a chase-down block of its own, entrances.
+  32 sets are in against the plan's "about 60".
+- The no-look pass and the salute are subtle from the game camera.
 - Nobody has played it on a real phone yet. Looked at in a desktop browser at 844x390 and 390x844 only
   (`scripts/career-nba/preview/`).
 

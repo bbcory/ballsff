@@ -3,10 +3,12 @@ import { useEffect, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
-import type { CareerSport, GameAsk, GameResult, Todo } from "@/lib/career/contract";
+import type { CareerSport, Fact, GameAsk, GameResult, Todo } from "@/lib/career/contract";
 import { act, askFor, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
+import { castOf } from "@/lib/career/story/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
+import { TabTour } from "@/components/rebuild/app/tour";
 import { Dock, Page } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { Pills } from "@/components/rebuild/app/stage";
@@ -14,7 +16,9 @@ import { RebuildBar } from "@/components/rebuild/app/bar";
 import { haptic } from "@/lib/haptics";
 import { AfterGame } from "./after";
 import { teamVars } from "./bits";
+import { ContractTalks } from "./contract-talks";
 import { DraftNight } from "./draft-night";
+import { Farewell } from "./farewell";
 import { Figure } from "./figure";
 import { LegacyTab } from "./legacy-tab";
 import { PhoneTab } from "./phone-tab";
@@ -23,6 +27,17 @@ import { SeasonTab } from "./season-tab";
 import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "./slots";
 import { Face, StoryView } from "./story-view";
 import { useCareer } from "./use-career";
+import { useFirsts } from "./use-firsts";
+
+/** The first career he opens gets a walk along the tabs. */
+const TOUR = "bb-career-toured";
+const SAY: Record<string, string> = {
+  Home: "What's next: a game, a practice, a choice, somebody who wants to talk to you. When you're not sure what to do, tap the gold button.",
+  Player: "Your skills, badges, moves and look. Training points get spent here. A gold dot means there's something to place.",
+  Phone: "Everyone who has your number, and what strangers say about you. What you answer changes how people treat you later.",
+  Season: "The schedule, your spot on the depth chart, what the coaches think of you, and where the draft has you.",
+  Legacy: "Every season, every big night, and how close you are to the Hall of Fame.",
+};
 
 export type CareerView = "home" | "player" | "phone" | "season" | "legacy";
 const TABS = [
@@ -36,6 +51,7 @@ export const isView = (v: unknown): v is CareerView => TABS.some(([k]) => k === 
 
 export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSport; slot: number; view: CareerView; go: (v: CareerView) => void; onExit: () => void }) {
   const { state, open, again } = useCareer(sport, slot);
+  useFirsts(open?.save);
   const [todo, setTodo] = useState<Todo | null>(null);
   const [after, setAfter] = useState<{ ask: GameAsk; result: GameResult; out: Out } | null>(null);
   const [game, setGame] = useState<{ ask: GameAsk; todo: string; Screen: ComponentType<GameScreenProps> } | null>(null);
@@ -45,6 +61,14 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const [notes, setNotes] = useState<string[]>([]);
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [bye, setBye] = useState<{ vote: Fact; colors: { c: string; c2: string; word: string } } | null>(null);
+  const [tour, setTour] = useState(() => {
+    try {
+      return !localStorage.getItem(TOUR);
+    } catch {
+      return false;
+    }
+  });
   const [can, setCan] = useState({ game: false, drill: false });
   useEffect(() => {
     void Promise.all([loadGameScreen(sport), loadDrillScreen(sport)]).then(([g, d]) => setCan({ game: !!g, drill: !!d }), () => undefined);
@@ -82,6 +106,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const settle = (out: Out) => {
     set(out.save);
     setTodo(null);
+    // His last team's colors: by now he has no team.
+    const vote = out.facts.find((f) => f.k === "hof");
+    if (vote) return setBye({ vote, colors });
     // One short line goes by on its own. Anything longer waits to be read.
     if (out.notes.length === 1 && out.notes[0]!.length < 90) toast(out.notes[0]);
     else if (out.notes.length) setNotes(out.notes);
@@ -144,7 +171,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               {p.first} {p.last}
             </span>
             <span className="mt-1 block truncate text-[12px] text-muted-foreground">
-              {team?.name ?? (now.stage === "retired" ? "Retired" : "Between teams")}, {now.when}
+              {now.stage === "retired" ? "Retired" : `${team?.name ?? "Between teams"}, ${now.when}`}
             </span>
           </span>
           <button type="button" onClick={() => setMenu(true)} aria-label="Career settings" className="rx-round">
@@ -247,7 +274,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           {todo.note && <p className="text-[17px] leading-snug">{todo.note}</p>}
         </Page>
       )}
-      {todo && ["choice", "decision", "contract"].includes(todo.kind) && (
+      {todo?.kind === "contract" && <ContractTalks todo={todo} me={p} agent={castOf(save.story, { people: kit.world.people(save.world) }).agent || null} team={team} onPick={(option) => doTodo(todo, { option })} onBack={() => setTodo(null)} />}
+      {todo && ["choice", "decision"].includes(todo.kind) && (
         <Page title={todo.title} onBack={() => setTodo(null)}>
           {todo.note && <p className="mb-4 text-[16px] leading-snug text-muted-foreground">{todo.note}</p>}
           <div className="grid gap-3">
@@ -277,6 +305,21 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       )}
       {drill && <drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), doTodo(drill.todo, { score }))} />}
       {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(save.story.queue.length > 0))} />}
+      {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
+      {tour && view === "home" && !reading && !todo && !after && !night && !game && !drill && (
+        <TabTour
+          say={SAY}
+          last="Got it"
+          onDone={() => {
+            setTour(false);
+            try {
+              localStorage.setItem(TOUR, "1");
+            } catch {
+              /* private mode: it shows again next time */
+            }
+          }}
+        />
+      )}
       {night && <DraftNight picks={night} me={p} onDone={() => setDraft(false)} />}
       {notes.length > 0 && !after && !night && (
         <Sheet title={now.when} onClose={() => setNotes([])}>
