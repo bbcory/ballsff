@@ -76,7 +76,7 @@ for sg in(-1,1):
     for c,f in enumerate(fs):
         a=ringp(f if sg<0 else .5-f); b=ringp(1-f if sg<0 else .5+f); ys=[]
         for k in range(SG+1):
-            t=k/SG; p=a*(1-t)+b*t; mx=sg*np.interp(c,[0,3],[.071,.045]); p[0]+=(mx-p[0])*min(1,np.sin(np.pi*t)*1.15); y=topy(p[0],p[2]); ys.append(y+.006 if 0<k<SG and y else ye); G[k,c]=p
+            t=k/SG; p=a*(1-t)+b*t; mx=sg*np.interp(c,[0,3],[.068,.045]); p[0]+=(mx-p[0])*min(1,np.sin(np.pi*t)*2.4); y=topy(p[0],p[2]); ys.append(y+.006 if 0<k<SG and y else ye); G[k,c]=p
         ys=np.array(ys); ys[1:-1]=np.maximum(gf(ys,1.2,mode='nearest')[1:-1],ys[1:-1]-.002); 
         # cloth is pulled tight: it never dips between two high points
         ys=np.array([max(ys[k],max(ys[i]+(ys[j]-ys[i])*(k-i)/(j-i) for i in range(k) for j in range(k+1,SG+1))) if 0<k<SG else ys[k] for k in range(SG+1)]); G[:,c,1]=ys

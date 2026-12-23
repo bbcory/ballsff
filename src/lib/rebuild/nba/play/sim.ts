@@ -9,6 +9,7 @@
  * Ratings set the limits (how fast he moves, what his shot is worth, how wide his timing window is); the thumb
  * decides inside them. Tuning numbers that touch make chances live in shot.ts next to the engine's own.
  */
+import type { LookPatch } from "./appearance";
 import { makeRng, type Rng } from "@/lib/games/rng";
 import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
@@ -29,10 +30,13 @@ export interface PPlayer {
   p: NPos;
   /** Height in inches. */
   ht: number;
+  /** Weight in pounds, and a created player's chosen look (appearance.ts). Looks only: the game never reads them. */
+  wt?: number;
+  look?: LookPatch;
   a: NAttrs;
   td: NTend;
 }
-export const toPlayer = (p: { id: string; n: string; j: string; p: NPos; ht: number; a: NAttrs; td: NTend }): PPlayer => ({ id: p.id, n: p.n, j: p.j, p: p.p, ht: p.ht, a: p.a, td: p.td });
+export const toPlayer = (p: { id: string; n: string; j: string; p: NPos; ht: number; wt?: number; look?: LookPatch; a: NAttrs; td: NTend }): PPlayer => ({ id: p.id, n: p.n, j: p.j, p: p.p, ht: p.ht, ...(p.wt ? { wt: p.wt } : {}), ...(p.look ? { look: p.look } : {}), a: p.a, td: p.td });
 
 export interface ShotState {
   kind: ShotKind;

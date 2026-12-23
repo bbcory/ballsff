@@ -3348,3 +3348,9 @@ Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladde
 - **Hands:** forearms turn the palm over (`palmR/L`) and wrists bend toward the palm (`bendR/L`). Before, wrists only nodded sideways and no palm ever faced the rim, floor or ball. Any pose that still sets `wristR/L` is converted.
 - **Lay-up:** the knee on the shooting side drives (it was the wrong one), ball up on the fingertips, off arm guards. **Dunk:** cocked behind the ear, slammed, one- or two-handed, then his weight hangs off the rim (`sag`). Defenders chop their feet and work their hands while they wait.
 - All of it only on New (test); Classic is unchanged.
+
+### New players, third pass: they look like themselves (Dec 23, 2026)
+- Headbands, sleeves and tights were handed out at random by player id. They now come from each player's line in `play/looks-data.ts` (574 players). See `docs/player-appearance.md`, which is also the handoff for My Career.
+- `gameday/hair.ts` builds hair (16 styles), 3D beards, headbands and goggles to fit the head: one extra mesh a player.
+- Builds come from real height and weight (`buildOf`), shaped part by part in `shaped()`; new face paint (`paintFace`).
+- Only on New (test). Classic unchanged.
