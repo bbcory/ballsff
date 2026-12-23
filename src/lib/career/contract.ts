@@ -10,6 +10,7 @@
  */
 import type { AttrKey, Pos } from "@/lib/rebuild/types";
 import type { NPos } from "@/lib/rebuild/nba/types";
+import type { Scene, StoryState } from "./story/types";
 
 export type CareerSport = "nfl" | "nba";
 export const CAREER_SPORTS: CareerSport[] = ["nfl", "nba"];
@@ -23,6 +24,17 @@ export const CAREER_POSITIONS: { nfl: FootballPos[]; nba: HoopsPos[] } = {
   nfl: ["QB", "RB", "WR", "TE", "EDGE", "LB", "CB", "S"],
   nba: ["PG", "SG", "SF", "PF", "C"],
 };
+
+/**
+ * The backgrounds, the same four in both sports: the story's opening scenes are written for these ids. A world may word
+ * the notes its own way and gives each its small edge (`WorldKit.origins`).
+ */
+export const ORIGINS = [
+  { id: "bluechip", name: "Blue-chip kid", note: "Everyone already knows your name. More offers early, and less room for a bad night." },
+  { id: "smalltown", name: "Small-town unknown", note: "Nobody has heard of you. Fewer eyes at first, and a town that shows up." },
+  { id: "latebloomer", name: "Late bloomer", note: "You came from another sport. A great athlete who is still learning this one, so skills start low and grow fast." },
+  { id: "coachkid", name: "Coach's kid", note: "You grew up on film. You see the game early and people expect you to." },
+] as const;
 
 // ---------------------------------------------------------------- attributes
 
@@ -315,6 +327,9 @@ export interface Fact {
   t?: string;
 }
 
+/** A fact with the season and the story step it happened in. The core adds these when it files one. */
+export type FiledFact = Fact & { s: number; at: number };
+
 /** One thing waiting for the person. The Home screen shows the first as the next thing to do. */
 export interface Todo {
   id: string;
@@ -422,6 +437,12 @@ export interface WorldKit<W = unknown> {
   /** Draft night, pick by pick, once it has happened. */
   draftNight(w: W): DraftPick[] | null;
   gear: GearSlot[];
+  /** The sport's own scenes (docs/career/STORY.md). Load them lazily if they're large. */
+  scenes?: Scene[];
+  /** How good his staff is with each growth group (the keys of `GrowthTable.groups`): 1 = ordinary, about 0.8 to 1.3. */
+  coaching?(w: W): Record<string, number>;
+  /** The story changed how a coach feels about him (−100…100 step, usually 3 to 8). Move that coach's trust by about a third of it. */
+  nudge?(w: W, who: "coach" | "posCoach", by: number): W;
   /** What goes on the shelf card for this career. */
   card(w: W, p: CareerPlayer): { team: string; ab: string; c: string; c2: string; when: string; line: string };
 }
@@ -461,9 +482,9 @@ export interface CareerSave<W = unknown> {
   player: CareerPlayer;
   world: W;
   /** Every fact so far, in order, with the season it happened in. The story, the labels and Legacy all read this. */
-  facts: (Fact & { s: number })[];
+  facts: FiledFact[];
   /** The story engine's own state (scenes seen, flags, relationships). Main chat owns it. */
-  story: Record<string, unknown>;
+  story: StoryState;
   /** Full, Light or Off. */
   storyMode: "full" | "light" | "off";
 }
