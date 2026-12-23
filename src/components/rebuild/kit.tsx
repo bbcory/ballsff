@@ -2,6 +2,7 @@
  * Rebuild — shared pieces: the section shell, overall badges, team marks and
  * player faces. Team colors come from the league data (they are data, not theme).
  */
+import { TeamBadge } from "@/components/rebuild/app/stage";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
@@ -64,12 +65,7 @@ export function Ovr({ v, size = "md", className = "" }: { v: number; size?: "sm"
 /** Team abbreviation on its primary color. */
 export function TeamMark({ team, size = 32, className = "" }: { team: Team | undefined; size?: number; className?: string }) {
   if (!team) return null;
-  const style: CSSProperties = { width: size, height: size, background: team.c, color: readableOn(team.c), fontSize: size * (team.ab.length > 2 ? 0.32 : 0.38), boxShadow: `inset 0 -${Math.max(2, Math.round(size * 0.09))}px 0 ${team.c2}`, paddingTop: "0.08em" };
-  return (
-    <span className={`inline-flex shrink-0 items-center justify-center rounded-[3px] font-display leading-none ${className}`} style={style}>
-      {team.ab}
-    </span>
-  );
+  return <TeamBadge sport="nfl" team={team} on={readableOn(team.c)} size={size} className={className} />;
 }
 
 /** Black or white text, whichever reads on a team color. */
@@ -110,15 +106,10 @@ export function Face({ p, team, size = 40, className = "" }: { p: Player; team?:
 
 export function Segmented<T extends string>({ value, options, onChange, className = "" }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void; className?: string }) {
   return (
-    <div className={`flex gap-px border border-border bg-border ${className}`}>
+    // Four or more fit one line on a phone: no wrapping, slightly smaller type.
+    <div className={`rx-pills ${options.length >= 4 ? "rx-pills-many" : ""} ${className}`}>
       {options.map((o) => (
-        <button
-          key={o.v}
-          type="button"
-          onClick={() => onChange(o.v)}
-          // Four or more fit one line on a phone: no wrapping, slightly smaller type.
-          className={`h-9 flex-1 whitespace-nowrap font-semibold transition-colors ${options.length >= 4 ? "px-1 text-[clamp(0.72rem,3.3vw,0.875rem)]" : "px-2 text-sm"} ${value === o.v ? "bg-foreground text-background" : "bg-background text-muted-foreground"}`}
-        >
+        <button key={o.v} type="button" aria-pressed={value === o.v} onClick={() => onChange(o.v)}>
           {o.label}
         </button>
       ))}
@@ -167,7 +158,7 @@ export function Chips<T extends string>({ value, options, onChange, className = 
           key={o.v}
           type="button"
           onClick={() => onChange(o.v)}
-          className={`h-8 shrink-0 border px-3 text-[13px] font-semibold ${value === o.v ? "border-foreground bg-foreground text-background" : "border-border bg-transparent text-muted-foreground"}`}
+          className={`h-9 shrink-0 rounded-full border px-3.5 text-[13px] font-semibold ${value === o.v ? "border-primary bg-surface-3 text-foreground" : "border-border bg-surface text-muted-foreground"}`}
         >
           {o.label}
         </button>
@@ -213,8 +204,8 @@ export function Toggle({ on, onChange, label, note }: { on: boolean; onChange: (
 /** Bottom sheet shell used by Rebuild pop-ups. */
 export function Sheet({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
-      <div className="max-h-[88dvh] w-full overflow-y-auto border-t-2 border-[var(--tm-ink)] bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
+    <div className="rx-sheet-back" onClick={onClose}>
+      <div className="rx-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="font-display text-xl">{title}</h2>
           <button type="button" onClick={onClose} className="rb-ghost !min-h-9">

@@ -1,6 +1,6 @@
 /**
  * Gameday: play the games yourself, against the computer or a real person, casual or ranked. It lives
- * next to Franchise inside Rebuild but shares nothing with it: its own look, tabs and record.
+ * next to Franchise inside Rebuild and shares its look (rebuild/app/stage.tsx), but has its own tabs and record.
  */
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import { RANKED_SPORTS, type RankedSport } from "@/lib/gameday/ranked";
 import { rememberHere } from "@/lib/growth";
 import { useHome } from "./data";
 import { FriendsTab } from "./friends";
+import { SectionNav } from "@/components/rebuild/app/stage";
 import { GamedayBar } from "./parts";
 import { PlayTab, type PlayMode, type Start } from "./play";
 import { RankedTab } from "./ranked";
@@ -108,18 +109,18 @@ export function GamedayApp({ tab, sport: want, code, guest = false, mode: first,
       </div>
       <main className="mx-auto box-border w-full max-w-xl flex-1 px-3 pb-[calc(6rem+var(--safe-bottom,0px))] pt-3">
         {live && (
-          <button type="button" onClick={() => setRoom({ room: live, resumed: live.status === "active" })} className="mb-4 flex w-full items-center justify-between gap-3 bg-primary p-3 text-left text-primary-foreground">
+          <button type="button" onClick={() => setRoom({ room: live, resumed: live.status === "active" })} className="rx-cta mb-4 !justify-between !px-4 !py-3 text-left">
             <span className="min-w-0">
               <span className="block font-display text-2xl leading-none">{live.status === "active" ? "Your game is still on" : "Your friend's code is still good"}</span>
-              <span className="mt-1 block truncate text-[13px] font-semibold">{live.status === "active" ? `Against ${live.names[1 - live.seat] ?? "Player"}. Get back in before it counts as a loss.` : `Code ${live.code}`}</span>
+              <span className="mt-1 block truncate font-sans text-[13px] font-semibold tracking-normal">{live.status === "active" ? `Against ${live.names[1 - live.seat] ?? "Player"}. Get back in before it counts as a loss.` : `Code ${live.code}`}</span>
             </span>
             <span className="shrink-0 font-display text-xl">Go back</span>
           </button>
         )}
-        {setup && signedIn && <p className="mb-4 border-l-4 border-primary bg-surface p-3 text-[15px] leading-snug">Online and ranked aren't switched on yet. They need the next Publish in Lovable. Playing the computer works now.</p>}
-        {failed && <p className="mb-4 border-l-4 border-destructive bg-surface p-3 text-[15px] leading-snug">Couldn't reach the server, so online is out for now. Playing the computer still works.</p>}
+        {setup && signedIn && <p className="rx-note mb-4">Online and ranked aren't switched on yet. They need the next Publish in Lovable. Playing the computer works now.</p>}
+        {failed && <p className="rx-note mb-4" data-tone="bad">Couldn't reach the server, so online is out for now. Playing the computer still works.</p>}
         {error && at !== "friends" && (
-          <p role="alert" className="mb-4 border-l-4 border-destructive bg-surface p-3 text-[15px] leading-snug">
+          <p role="alert" className="rx-note mb-4" data-tone="bad">
             {error}
           </p>
         )}
@@ -166,19 +167,10 @@ export function GamedayApp({ tab, sport: want, code, guest = false, mode: first,
       </main>
 
       {!onlyFriends && (
-        <nav aria-label="Gameday" className="gmd-tabs">
-          <div className="mx-auto flex max-w-xl">
-            {GAMEDAY_TABS.map(([k, label, Icon]) => (
-              <button key={k} type="button" aria-current={at === k ? "page" : undefined} onClick={() => (at === k ? window.scrollTo({ top: 0, behavior: "smooth" }) : (onTab(k), window.scrollTo({ top: 0 })))}>
-                <Icon className="h-5 w-5" aria-hidden />
-                {label}
-              </button>
-            ))}
-          </div>
-        </nav>
+<SectionNav label="Gameday" value={at} items={GAMEDAY_TABS} onPick={(k) => (onTab(k), window.scrollTo({ top: 0 }))} />
       )}
 
-      <Suspense fallback={start?.kind === "how" || start?.kind === "controls" ? null : <div className="gmd-full" />}>
+      <Suspense fallback={start?.kind === "how" || start?.kind === "controls" ? null : <div className="rx-full" />}>
         {start?.kind === "search" && !room && (
           <Search
             sport={start.sport}

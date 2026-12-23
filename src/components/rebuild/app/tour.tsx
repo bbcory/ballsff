@@ -48,10 +48,10 @@ export function FranchiseTour() {
   return (
     <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Getting around">
       <div className="absolute inset-0 bg-background/80" onClick={done} />
-      <span aria-hidden className="ra-spot" style={{ left: at.x + 4, top: at.top + 4, width: at.w - 8 }}>
+      <span aria-hidden className="rx-spot" style={{ left: at.x + 4, top: at.top + 4, width: at.w - 8 }}>
         {at.name}
       </span>
-      <div className="absolute inset-x-3 mx-auto max-w-md border-2 border-[var(--tm-ink)] bg-background p-4" style={{ bottom: `calc(100dvh - ${at.top - 14}px)` }}>
+      <div className="rx-panel !absolute inset-x-3 mx-auto max-w-md p-4" style={{ bottom: `calc(100dvh - ${at.top - 14}px)` }}>
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="font-display text-3xl leading-none">{at.name}</h2>
           <span className="text-xs text-muted-foreground">
@@ -61,11 +61,11 @@ export function FranchiseTour() {
         <p className="mt-2 text-[15px] leading-snug">{SAY[at.name]}</p>
         <div className="mt-4 flex gap-2">
           {!last && (
-            <button type="button" onClick={done} className="h-11 flex-1 border border-border text-sm font-semibold">
+            <button type="button" onClick={done} className="rx-alt flex-1">
               Skip
             </button>
           )}
-          <button type="button" onClick={() => (last ? done() : setI(i + 1))} className="h-11 flex-[2] bg-foreground text-sm font-semibold text-background">
+          <button type="button" onClick={() => (last ? done() : setI(i + 1))} className="rx-cta !min-h-12 flex-[2] !text-[1.3rem]">
             {last ? "Get to work" : "Next"}
           </button>
         </div>

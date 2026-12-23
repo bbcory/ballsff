@@ -3,6 +3,7 @@
  * Styles are the `.mb-*` rules at the end of styles.css. Shared with the other sports: team colors as
  * structure, scoreboard numbers, open sections, hairline lists, square plates, one main action a screen.
  */
+import { TeamBadge } from "@/components/rebuild/app/stage";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, X, type LucideIcon } from "lucide-react";
@@ -106,11 +107,7 @@ export function Plate({ v, size = "md", className = "" }: { v: number | string; 
 
 export function Mark({ team, size = 30 }: { team: MTeam | undefined; size?: number }) {
   if (!team) return null;
-  return (
-    <span className="inline-flex shrink-0 items-center justify-center font-display leading-none" style={{ width: size * 1.15, height: size, background: team.c, color: readableOn(team.c), fontSize: size * (team.ab.length > 2 ? 0.44 : 0.5), boxShadow: `inset 0 -${Math.max(2, Math.round(size * 0.1))}px 0 ${team.c2}`, paddingTop: "0.04em" }}>
-      {team.ab}
-    </span>
-  );
+  return <TeamBadge sport="mlb" team={team} on={readableOn(team.c)} size={size} />;
 }
 /** Headshot by MLB id. While MLB has its players locked out it serves a blue home plate for them, a hair shorter than a real
     photo (179 tall to 180), so those show initials too and the photos come back by themselves. A generated player shows his initials on the team color. */
@@ -119,7 +116,7 @@ export function Face({ p, team, size = 38 }: { p: MPlayer; team?: MTeam | undefi
   const real = /^\d+$/.test(p.id);
   const bg = team?.c ?? "#444444";
   return (
-    <span className="relative inline-flex shrink-0 items-center justify-center overflow-hidden font-display leading-none" style={{ width: size, height: size, background: bg, color: readableOn(bg), fontSize: size * 0.38 }}>
+    <span className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[26%] font-display leading-none" style={{ width: size, height: size, background: bg, color: readableOn(bg), fontSize: size * 0.38 }}>
       {real && !bad ? (
         <img src={`https://img.mlbstatic.com/mlb-photos/image/upload/w_${size > 60 ? 240 : 120},q_auto:good/v1/people/${p.id}/headshot/67/current`} alt="" loading="lazy" decoding="async" onError={() => setBad(true)} onLoad={(e) => { const i = e.currentTarget; if (i.naturalHeight / Math.max(1, i.naturalWidth) < 1.495) setBad(true); }} className="h-full w-full object-cover object-top" />
       ) : (

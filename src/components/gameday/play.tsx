@@ -1,5 +1,5 @@
 /** Gameday, Play: two sides, three ways to play, one button. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BookOpen, ChevronRight, Dumbbell, Settings2, Shuffle } from "lucide-react";
 import { LEVELS as BALL_LEVELS, SidesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { LEVELS as HOOP_LEVELS, useHoopPrefs } from "@/components/rebuild/nba/gameday/prefs";
@@ -7,8 +7,9 @@ import { useApp } from "@/components/rebuild/app/use-app";
 import { powerOf, TEAM_POWER } from "@/lib/gameday/power";
 import { POINTS_PER, ratingMove, START, type RankedSport } from "@/lib/gameday/ranked";
 import type { HomeView } from "@/lib/gameday/core.server";
-import { Pennant } from "./pennant";
-import { PointsBar, Sheet, Side, SportSwitch, TeamPicker, teamOf } from "./parts";
+import { Pills, Word } from "@/components/rebuild/app/stage";
+import { Duel, PointsBar, Sheet, SportSwitch, TeamPicker, teamOf } from "./parts";
+import { RankMark } from "./rank-mark";
 
 export type PlayMode = "cpu" | "casual" | "ranked";
 export type Start =
@@ -18,11 +19,12 @@ export type Start =
   | { kind: "how"; sport: RankedSport }
   | { kind: "controls"; sport: RankedSport };
 
-const MODES: [PlayMode, string][] = [
-  ["cpu", "Computer"],
-  ["casual", "Online"],
-  ["ranked", "Ranked"],
+const MODES: { v: PlayMode; label: string }[] = [
+  { v: "cpu", label: "Computer" },
+  { v: "casual", label: "Online" },
+  { v: "ranked", label: "Ranked" },
 ];
+let built = false;
 const anyFoe = (sport: RankedSport, not: number | undefined) => {
   const all = TEAM_POWER[sport].map((_, i) => i).filter((i) => i !== not);
   return all[Math.floor(Math.random() * all.length)]!;
@@ -32,6 +34,9 @@ const average = (sport: RankedSport) => TEAM_POWER[sport].reduce((a, b) => a + b
 export function PlayTab({ sport, setSport, mode, setMode, home, signedIn, onStart, onSignIn }: { sport: RankedSport; setSport: (s: RankedSport) => void; mode: PlayMode; setMode: (m: PlayMode) => void; home: HomeView | null; signedIn: boolean; onStart: (s: Start) => void; onSignIn: () => void }) {
   const [app, setApp] = useApp();
   const team = app.teams[sport];
+  // The letters are set down once a visit.
+  const [build] = useState(() => !built);
+  useEffect(() => void (built = true), []);
   const [foes, setFoes] = useState<Partial<Record<RankedSport, number>>>({});
   const [roll] = useState(() => ({ nfl: anyFoe("nfl", app.teams.nfl), nba: anyFoe("nba", app.teams.nba) }));
   const foe = foes[sport] ?? roll[sport];
@@ -53,43 +58,48 @@ export function PlayTab({ sport, setSport, mode, setMode, home, signedIn, onStar
 
   return (
     <>
-      <h1 className="gmd-word">Gameday</h1>
-      <SportSwitch sport={sport} onPick={setSport} />
+      <Duel
+        sport={sport}
+        head={
+          <h1>
+            <Word text="Gameday" build={build} />
+          </h1>
+        }
+        me={{ team, who: team === undefined ? "Pick your team" : undefined, line: team === undefined ? "Yours in every mode" : `You, ${powerOf(sport, team)} overall`, onClick: () => setSheet("team") }}
+        foe={
+          mode === "cpu"
+            ? { team: foe, line: `Computer, ${powerOf(sport, foe)} overall`, onClick: () => setSheet("foe") }
+            : { team: null, who: "Opponent", line: mode === "ranked" && rank?.rank ? `Someone near ${rank.rank.name}` : mode === "ranked" ? "Someone near your level" : "Whoever is next" }
+        }
+        mid={
+          mode === "cpu" && (
+            <button type="button" aria-label="Random opponent" onClick={() => setFoes({ ...foes, [sport]: anyFoe(sport, team) })} className="rx-mid">
+              <Shuffle className="h-5 w-5" />
+            </button>
+          )
+        }
+      />
 
-      <div className="gmd-face mt-3">
-        {mode === "cpu" ? (
-          <Side sport={sport} team={foe} top line={`Computer, ${powerOf(sport, foe)} overall`} onClick={() => setSheet("foe")} />
-        ) : (
-          <Side sport={sport} team={null} top line={mode === "ranked" && rank?.rank ? `Someone near ${rank.rank.name}` : "Whoever is next"} />
-        )}
-        <Side sport={sport} team={team} line={team === undefined ? "Used in every mode" : `You, ${powerOf(sport, team)} overall`} onClick={() => setSheet("team")} />
-        {mode === "cpu" && (
-          <button type="button" aria-label="Random opponent" onClick={() => setFoes({ ...foes, [sport]: anyFoe(sport, team) })} className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center bg-background/45 text-foreground">
-            <Shuffle className="h-5 w-5" />
-          </button>
-        )}
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <SportSwitch sport={sport} onPick={setSport} />
+        {mode === "ranked" && home?.season && <span className="text-[13px] font-semibold text-muted-foreground">{home.season.daysLeft} days left</span>}
+      </div>
+      <div className="mt-1.5">
+        <Pills label="Who you play" big value={mode} options={MODES} onPick={setMode} />
       </div>
 
-      <div role="group" aria-label="Who you play" className="mt-3 grid grid-cols-3 border-b-2 border-border">
-        {MODES.map(([k, label]) => (
-          <button key={k} type="button" aria-pressed={k === mode} onClick={() => setMode(k)} className={`-mb-0.5 h-12 border-b-4 font-display text-xl ${k === mode ? "border-primary text-foreground" : "border-transparent text-muted-foreground"}`}>
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <div className="min-h-[7.6rem] py-3">
+      <div className="min-h-[7.4rem] py-3.5">
         {mode === "cpu" && (sport === "nfl" ? <BallSetup /> : <HoopSetup />)}
-        {mode === "casual" && <p className="text-[15px] leading-snug">A real person, both phones at once. {sport === "nfl" ? "Three drives each." : "Four 4-minute quarters."} It doesn't touch your rank.</p>}
+        {mode === "casual" && <p className="px-1 text-[15px] leading-snug text-muted-foreground"><span className="text-foreground">A real person, both phones at once.</span> {sport === "nfl" ? "Three drives each." : "Four 4-minute quarters."} It doesn't touch your rank.</p>}
         {mode === "ranked" && <RankedNote sport={sport} team={team} home={home} />}
       </div>
 
-      <button type="button" disabled={blocked} onClick={start} className="gmd-cta">
+      <button type="button" disabled={blocked} onClick={start} className="rx-cta">
         {cta}
       </button>
       {blocked && <p className="mt-2 text-center text-[13px] text-muted-foreground">{home ? "Online play isn't open to everyone yet. You can still join a friend's game with their code." : "Connecting…"}</p>}
 
-      <ul className="mt-6 divide-y divide-border border-y border-border">
+      <ul className="rx-panel rx-rows mt-6">
         {(
           [
             [Dumbbell, sport === "nfl" ? "Practice field" : "Practice court", "Nothing counts", () => need((t) => onStart({ kind: "practice", sport, team: t }))],
@@ -98,8 +108,8 @@ export function PlayTab({ sport, setSport, mode, setMode, home, signedIn, onStar
           ] as const
         ).map(([Icon, name, note, go]) => (
           <li key={name}>
-            <button type="button" onClick={go} className="flex min-h-14 w-full items-center gap-3 text-left">
-              <Icon className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+            <button type="button" onClick={go} className="rx-row">
+              <Icon className="h-5 w-5 shrink-0 text-primary" aria-hidden />
               <span className="shrink-0 text-[15px] font-semibold">{name}</span>
               <span className="min-w-0 flex-1 truncate text-right text-[13px] text-muted-foreground">{note}</span>
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -129,22 +139,11 @@ export function PlayTab({ sport, setSport, mode, setMode, home, signedIn, onStar
   );
 }
 
-function Seg<T extends string | number>({ label, value, options, onPick }: { label: string; value: T; options: { v: T; label: string }[]; onPick: (v: T) => void }) {
-  return (
-    <div role="group" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1.5">
-      {options.map((o) => (
-        <button key={String(o.v)} type="button" aria-pressed={o.v === value} onClick={() => onPick(o.v)} className={`h-11 text-sm font-semibold ${o.v === value ? "bg-foreground text-background" : "bg-surface-2 text-foreground"}`}>
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 function BallSetup() {
   const [p, set] = useJumpPrefs();
   return (
     <div className="grid gap-2">
-      <Seg label="Difficulty" value={p.level ?? "pro"} options={BALL_LEVELS} onPick={(level) => set({ level })} />
+      <Pills label="Difficulty" value={p.level ?? "pro"} options={BALL_LEVELS} onPick={(level) => set({ level })} />
       <SidesPicker value={p.sides} onChange={(sides) => set({ sides })} />
     </div>
   );
@@ -153,8 +152,8 @@ function HoopSetup() {
   const [p, set] = useHoopPrefs();
   return (
     <div className="grid gap-2">
-      <Seg label="Difficulty" value={p.level} options={HOOP_LEVELS} onPick={(level) => set({ level })} />
-      <Seg label="Quarter length" value={p.quarter} options={([3, 4, 5] as const).map((v) => ({ v, label: `${v}-minute quarters` }))} onPick={(quarter) => set({ quarter })} />
+      <Pills label="Difficulty" value={p.level} options={HOOP_LEVELS} onPick={(level) => set({ level })} />
+      <Pills label="Quarter length" value={p.quarter} options={([3, 4, 5] as const).map((v) => ({ v, label: `${v}-min quarters` }))} onPick={(quarter) => set({ quarter })} />
     </div>
   );
 }
@@ -168,7 +167,7 @@ function RankedNote({ sport, team, home }: { sport: RankedSport; team: number | 
   const [up, down] = [ratingMove(me, them, 1, false), ratingMove(me, them, 0, false)].map((n) => Math.abs(n) * POINTS_PER);
   return (
     <div className="flex items-center gap-4">
-      <Pennant rank={r?.rank ?? null} size={54} className="shrink-0" />
+      <RankMark rank={r?.rank ?? null} size={84} className="-my-2 -ml-1" />
       <div className="min-w-0 flex-1">
         {r?.rank ? (
           <>

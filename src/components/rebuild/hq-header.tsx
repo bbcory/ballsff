@@ -4,6 +4,7 @@
  * is last season's (with how it ended) and a nine-step track shows where the offseason is.
  * All numbers come from lib/rebuild/hq.ts.
  */
+import { TeamObject } from "@/components/rebuild/app/stage";
 import { finishLine, hqView, priorSeason, record } from "@/lib/rebuild/hq";
 import { STAGE_LABEL, STAGES, type RebuildSave } from "@/lib/rebuild/season";
 import { Form, RankScale } from "./ui";
@@ -35,18 +36,10 @@ export function HqHeader({ save }: { save: RebuildSave }) {
   }
 
   return (
-    <header className="rb-hq">
-      <div className="relative isolate overflow-hidden">
-        <i className="rb-hq-lines" aria-hidden />
-        <i className="rb-hq-pin" aria-hidden />
-        <i className="rb-hq-band" aria-hidden />
-        <div className="flex items-stretch gap-2 px-3 pb-3 pt-3">
-          <div className="flex w-[40%] shrink-0 flex-col justify-end">
-            <div className="rb-hq-word text-[4.4rem]">{team?.ab}</div>
-            <div className="mt-1.5 max-w-[80%] truncate text-xs font-semibold" style={{ color: "var(--tm-on)", opacity: 0.9 }}>
-              {team?.n.replace(` ${team.nick}`, "")}
-            </div>
-          </div>
+    <header className="rx-hq">
+      <div className="relative">
+        <div className="flex items-center gap-1 px-3 pb-2 pt-2">
+          <TeamObject sport="nfl" ab={team?.ab} className="-ml-3 shrink-0" style={{ width: "46%", maxWidth: 210, aspectRatio: 1 }} />
           <div className="flex min-w-0 flex-1 flex-col items-end text-right">
             <div className="rb-num text-[4.1rem]">{big}</div>
             <div className="mt-1 text-sm font-semibold leading-snug">{line1}</div>
@@ -60,7 +53,7 @@ export function HqHeader({ save }: { save: RebuildSave }) {
           </div>
         </div>
       </div>
-      <div className="grid grid-cols-3 gap-4 border-t border-border/70 bg-background px-3 py-2.5">
+      <div className="grid grid-cols-3 gap-4 border-t border-border/70 px-3 py-2.5">
         <RankScale label="Offense" value={ranks.off} rank={ranks.offRank} of={save.teams.length} />
         <RankScale label="Defense" value={ranks.def} rank={ranks.defRank} of={save.teams.length} />
         <RankScale label="Overall" value={ranks.ovr} rank={ranks.ovrRank} of={save.teams.length} />
@@ -79,7 +72,7 @@ function StepTrack({ save }: { save: RebuildSave }) {
   const i = STAGES.indexOf(stage);
   const next = STAGES[i + 1];
   return (
-    <div className="border-t border-border/70 bg-background px-3 pb-2.5 pt-2">
+    <div className="border-t border-border/70 px-3 pb-2.5 pt-2">
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-display text-lg leading-none">{STAGE_LABEL[stage]}</span>
         <span className="shrink-0 text-[11px] text-muted-foreground">

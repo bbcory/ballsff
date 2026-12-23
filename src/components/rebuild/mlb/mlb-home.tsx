@@ -1,4 +1,5 @@
 /** Rebuild MLB — Home: the board, the one thing to do next, and what needs you. Changes with the time of year. */
+import { TeamObject } from "@/components/rebuild/app/stage";
 import { useState } from "react";
 import { ArrowRightLeft, CalendarDays, HeartPulse, Trophy, UserRound } from "lucide-react";
 import { toast } from "sonner";
@@ -48,9 +49,9 @@ function BoardHeader({ save }: { save: MlbSave }) {
   const place = order.indexOf(save.team) + 1;
   const last = winter ? [] : lastGames(save, save.team, 10);
   return (
-    <div className="mb-board">
-      <div className="flex items-stretch">
-        <div className="mb-board-team">{t.ab}</div>
+    <div className="rx-hq">
+      <div className="flex items-center">
+        <TeamObject sport="mlb" ab={t.ab} size={112} className="my-1 ml-2 shrink-0" />
         <div className="min-w-0 flex-1 px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
             <Slots v={winter ? `${t.w}-${t.l}` : `${r.w}-${r.l}`} size="2.1rem" />

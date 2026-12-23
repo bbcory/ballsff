@@ -2,6 +2,7 @@
  * Jump In — how you like to play, kept on this device (not in the save: it's
  * about your thumbs, not your franchise).
  */
+import { Pills } from "@/components/rebuild/app/stage";
 import { useCallback, useState } from "react";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { ABILITY, type Ability } from "@/lib/rebuild/play/stars";
@@ -77,13 +78,7 @@ export function SidesPicker({ value, onChange }: { value: Sides; onChange: (s: S
   const cur = SIDES.find((o) => o.v === value) ?? SIDES[0];
   return (
     <div>
-      <div className="grid grid-cols-3 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
-        {SIDES.map((o) => (
-          <button key={o.v} type="button" onClick={() => onChange(o.v)} className={`h-9 rounded-lg text-sm font-semibold ${value === o.v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
-            {o.label}
-          </button>
-        ))}
-      </div>
+      <Pills label="Which side you play" value={value} options={SIDES} onPick={onChange} />
       <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{cur?.note}</p>
     </div>
   );
