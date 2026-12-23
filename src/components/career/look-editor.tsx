@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Dices } from "lucide-react";
 import type { CareerLook, CareerPlayer, GearPick, GearSlot } from "@/lib/career/contract";
+import { FACE_SLIDERS } from "@/lib/rebuild/nba/play/face-shape";
 import { BUILD_RANGE, FACE, HAIR, HAIR_COLORS } from "@/lib/rebuild/nba/play/appearance";
 import { haptic } from "@/lib/haptics";
 import { Chips, Dots, Slide } from "./bits";
@@ -16,7 +17,8 @@ export const PLAIN_LOOK: CareerLook = { skin: SKIN[4], head: "a", face: {}, hair
 const any = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)]!;
 export function randomLook(): CareerLook {
   const dye = Math.random() < 0.88 ? any(Object.values(HAIR_COLORS).slice(0, 3)) : any(DYES);
-  return { ...PLAIN_LOOK, skin: any(SKIN), hair: { style: any(HAIR).v, color: dye }, beard: { style: any(FACE.slice(0, 6)).v, color: dye }, tattoos: Math.random() < 0.4 ? { armL: "a", ...(Math.random() < 0.5 ? { armR: "a" } : {}) } : {} };
+  const face = Object.fromEntries(FACE_SLIDERS.map(({ k }) => [k, Number(((Math.random() + Math.random() - 1) * 0.9).toFixed(2))]));
+  return { ...PLAIN_LOOK, face, skin: any(SKIN), hair: { style: any(HAIR).v, color: dye }, beard: { style: any(FACE.slice(0, 6)).v, color: dye }, tattoos: Math.random() < 0.4 ? { armL: "a", ...(Math.random() < 0.5 ? { armR: "a" } : {}) } : {} };
 }
 
 const SHAPES = [
@@ -32,7 +34,7 @@ export function LookEditor({ player, colors, gear, onLook, onGear }: { player: P
   const wear = player.gear[fit] ?? player.gear["home"] ?? {};
   const put = (k: string, v: string) => onGear({ ...player.gear, [fit]: { ...wear, [k]: v } });
   const isGear = part.startsWith("g:");
-  const shot: Shot = part === "hair" || part === "beard" || part === "skin" ? "head" : part === "shape" ? "full" : /feet|shoe|cleat|leg|sock/i.test(part) ? "feet" : /head|face|helmet/i.test(part) ? "head" : "body";
+  const shot: Shot = part === "hair" || part === "beard" || part === "face" || part === "skin" ? "head" : part === "shape" ? "full" : /feet|shoe|cleat|leg|sock/i.test(part) ? "feet" : /head|face|helmet/i.test(part) ? "head" : "body";
   return (
     <div className="cr-editor">
       <div className="relative min-h-0 flex-1">
@@ -44,7 +46,7 @@ export function LookEditor({ player, colors, gear, onLook, onGear }: { player: P
       <Chips
         label="Part"
         value={part}
-        options={[{ v: "hair", label: "Hair" }, { v: "beard", label: "Beard" }, { v: "skin", label: "Skin" }, { v: "shape", label: "Build" }, { v: "ink", label: "Tattoos" }, ...groups.map((g) => ({ v: `g:${g}`, label: g }))]}
+        options={[{ v: "hair", label: "Hair" }, { v: "beard", label: "Beard" }, { v: "face", label: "Face" }, { v: "skin", label: "Skin" }, { v: "shape", label: "Build" }, { v: "ink", label: "Tattoos" }, ...groups.map((g) => ({ v: `g:${g}`, label: g }))]}
         onPick={setPart}
       />
       <div className="cr-tray">
@@ -59,6 +61,21 @@ export function LookEditor({ player, colors, gear, onLook, onGear }: { player: P
             <Chips label="Beard" value={l.beard.style} options={FACE} onPick={(style) => onLook({ ...l, beard: { ...l.beard, style } })} />
             <Dots label="Beard color" value={l.beard.color} options={DYES} onPick={(color) => onLook({ ...l, beard: { ...l.beard, color } })} />
           </>
+        )}
+        {part === "face" && (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+            {FACE_SLIDERS.map(({ k, name, lo, hi }) => {
+              const at = Math.round((l.face[k] ?? 0) * 50) + 50;
+              return (
+                <Slide key={k} label={name} value={at} min={0} max={100} show={at === 50 ? "Middle" : at < 50 ? lo : hi} onChange={(n) => {
+                  const face = { ...l.face };
+                  if (Math.abs(n - 50) < 4) delete face[k];
+                  else face[k] = Number(((n - 50) / 50).toFixed(2));
+                  onLook({ ...l, face });
+                }} />
+              );
+            })}
+          </div>
         )}
         {part === "skin" && <Dots label="Skin" value={l.skin} options={SKIN} onPick={(skin) => onLook({ ...l, skin })} />}
         {part === "shape" && (

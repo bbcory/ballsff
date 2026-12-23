@@ -12,6 +12,7 @@ import * as THREE from "three";
 import { CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
 import { MOVES, type Ent } from "@/lib/rebuild/nba/play/sim";
 import { appearanceOf, knownLook, type Appearance, type Sides } from "@/lib/rebuild/nba/play/appearance";
+import { shapeFace } from "@/lib/rebuild/nba/play/face-shape";
 import { headwear } from "./hair";
 import { lookOf, PLAIN, type Look } from "./looks";
 import { addClip, bodyFile, M, MO_N, realReady, strideOf, type ClipId } from "./mocap";
@@ -923,9 +924,13 @@ function addBody(g: Geo, u: number, ap: Appearance): number[] {
   const at = [0, 0, 0];
   for (let i = 0; i < BODY.v; i++) {
     const zone = d.z[i]!;
-    const x = d.p[i * 3]! / 30000;
-    const y = d.p[i * 3 + 1]! / 30000;
-    const z = d.p[i * 3 + 2]! / 30000;
+    let x = d.p[i * 3]! / 30000;
+    let y = d.p[i * 3 + 1]! / 30000;
+    let z = d.p[i * 3 + 2]! / 30000;
+    if (zone === 1 && ap.features) {
+      shapeFace(ap.features, x, y, z, at);
+      [x, y, z] = at as [number, number, number];
+    }
     let head = 0;
     let arm = 0;
     let hand = 0;
