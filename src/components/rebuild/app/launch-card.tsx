@@ -19,15 +19,15 @@ export function LaunchCard() {
   const flip = async (enabled: boolean) => {
     const ok = await askConfirm(
       enabled
-        ? { title: "Open Rebuild to everyone?", description: "Rebuild takes the Games spot in the main tabs, the daily games move to Levels, online and ranked open to every member, and each one sees the launch pop-up once. The rest of this month is ranked preseason. You can hide it again from here.", confirmLabel: "Go live" }
-        : { title: "Hide Rebuild again?", description: "Only you and your beta testers will be able to open it. Franchise saves stay on people's phones.", confirmLabel: "Hide it" },
+        ? { title: "Open Gameday to everyone?", description: "Gameday takes the Games spot in the main tabs, the daily games move to Levels, online and ranked open to every member, and each one sees the launch pop-up once. The rest of this month is ranked preseason. You can hide it again from here.", confirmLabel: "Go live" }
+        : { title: "Hide Gameday again?", description: "Only you and your beta testers will be able to open it. Franchise saves stay on people's phones.", confirmLabel: "Hide it" },
     );
     if (!ok) return;
     setBusy(true);
     try {
       await save({ data: { enabled } });
       qc.setQueryData(rebuildPublicQuery.queryKey, enabled);
-      toast.success(enabled ? "Rebuild is live for everyone." : "Rebuild is hidden again.");
+      toast.success(enabled ? "Gameday is live for everyone." : "Gameday is hidden again.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't change it. Try again.");
     } finally {
@@ -41,7 +41,7 @@ export function LaunchCard() {
           <Megaphone className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold">{live ? "Rebuild is live for everyone" : "Launch: Rebuild is hidden"}</div>
+          <div className="text-sm font-semibold">{live ? "Gameday is live for everyone" : "Launch: Gameday is hidden"}</div>
           <div className="text-xs text-muted-foreground">{live ? "It has its own spot in the main tabs, and online and ranked are open." : "Only you and your beta testers can open it or see the new layout. Only you see this card."}</div>
         </div>
       </div>

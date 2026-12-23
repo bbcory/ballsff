@@ -56,7 +56,7 @@ export function HubHead({ right }: { right?: ReactNode }) {
         <Link to="/" aria-label="Back to BB Sports" className="rx-round">
           <ChevronLeft className="h-5 w-5" aria-hidden />
         </Link>
-        <Word text="Rebuild" className="rx-word-sm" />
+        <Word text="Gameday" className="rx-word-sm" />
         <span className="flex min-w-[2.6rem] justify-end">{right}</span>
       </div>
     </header>
@@ -78,7 +78,7 @@ export function SportRail({ sport, keys = SPORT_KEYS, teams, onPick, small = fal
 }
 
 /** A page over the page: slides in from the right, with its own way back. */
-export function Page({ title, onBack, children, foot, style }: { title: string; onBack: () => void; children: ReactNode; /** Stays at the bottom. */ foot?: ReactNode; style?: CSSProperties | undefined }) {
+export function Page({ title, onBack, children, foot, style, right }: { title: string; onBack: () => void; /** Beside the title, in place of nothing. */ right?: ReactNode; children: ReactNode; /** Stays at the bottom. */ foot?: ReactNode; style?: CSSProperties | undefined }) {
   const box = useRef<HTMLDivElement>(null);
   // A link can open straight onto a page, and the server has nowhere to put it.
   const [up, setUp] = useState(false);
@@ -99,7 +99,7 @@ export function Page({ title, onBack, children, foot, style }: { title: string; 
           <ArrowLeft className="h-5 w-5" aria-hidden />
         </button>
         <h1>{title}</h1>
-        <span className="w-[2.6rem]" />
+        {right ?? <span className="w-[2.6rem]" />}
       </header>
       <div className="rx-page-body">
         <div className="mx-auto w-full max-w-xl">{children}</div>

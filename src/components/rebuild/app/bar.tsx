@@ -17,7 +17,7 @@ export function RebuildBar({ title, subtitle, onBack }: { title: string; subtitl
           <span className="block truncate font-display text-[1.3rem] leading-none">{title}</span>
           {subtitle && <span className="mt-1 block truncate text-[11px] text-muted-foreground">{subtitle}</span>}
         </span>
-        <Link to="/rebuild" aria-label="Rebuild home" className="rx-round">
+        <Link to="/rebuild" aria-label="Gameday home" className="rx-round">
           <House className="h-[1.15rem] w-[1.15rem]" aria-hidden />
         </Link>
       </div>
