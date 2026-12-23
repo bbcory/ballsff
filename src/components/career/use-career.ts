@@ -15,18 +15,23 @@ export interface Open {
 export async function keep(kit: Kit, s: CareerSave): Promise<void> {
   await writeCareer(s, cardOf(kit, s, ovrOf(kit, s.player)));
 }
-export function useCareer(sport: CareerSport, slot: number): { state: "loading" | "missing" | "unready" | "open"; open: Open | null } {
+export function useCareer(sport: CareerSport, slot: number): { state: "loading" | "missing" | "unready" | "failed" | "open"; open: Open | null; again: () => void } {
   const [kit, setKit] = useState<Kit | null | undefined>();
   const [save, setSave] = useState<CareerSave | null | undefined>();
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   const line = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     let gone = false;
+    setFailed(false);
     void Promise.all([loadKit(sport), loadCareer(sport, slot)]).then(
       ([k, s]) => !gone && (setKit(k), setSave(s)),
-      () => !gone && (setKit(null), setSave(null)),
+      // The league data didn't download, or the phone's storage was busy. The save itself is untouched.
+      () => !gone && setFailed(true),
     );
     return () => void (gone = true);
-  }, [sport, slot]);
+  }, [sport, slot, tries]);
+  const again = useCallback(() => setTries((n) => n + 1), []);
   const set = useCallback(
     (s: CareerSave) => {
       const next = { ...s, updated: Date.now() };
@@ -36,10 +41,11 @@ export function useCareer(sport: CareerSport, slot: number): { state: "loading" 
     },
     [kit],
   );
-  if (kit === undefined || save === undefined) return { state: "loading", open: null };
-  if (!save) return { state: "missing", open: null };
-  if (!kit) return { state: "unready", open: null };
-  return { state: "open", open: { kit, save, set } };
+  if (failed) return { state: "failed", open: null, again };
+  if (kit === undefined || save === undefined) return { state: "loading", open: null, again };
+  if (!save) return { state: "missing", open: null, again };
+  if (!kit) return { state: "unready", open: null, again };
+  return { state: "open", open: { kit, save, set }, again };
 }
 export const slotParam = (sport: CareerSport, slot: number) => `c${sport === "nfl" ? "f" : "b"}${slot}`;
 export function readCareerSlot(p: string): { sport: CareerSport; slot: number } | null {

@@ -6,10 +6,10 @@
 import type { EngineKit } from "../../contract";
 import { ANIMS } from "./anims";
 import { BADGES, badgesOf, simBadgeXp } from "./badges";
-import { growth } from "./growth";
+import { growth, simGrowth } from "./growth";
 import { tables } from "./tables";
 
-export const engine: (EngineKit & { /** Badge progress from a stat line, for games that were simulated (the world's `sim` calls it). */ simBadgeXp: typeof simBadgeXp }) | null = {
+export const engine: (EngineKit & { /** Badge progress from a stat line, for games that were simulated (the world's `sim` calls it). */ simBadgeXp: typeof simBadgeXp; /** A simulated game's growth, sized like a played one (growth.ts). */ simGrowth: typeof simGrowth }) | null = {
   sport: "nfl",
   tables: tables(),
   badges: BADGES,
@@ -17,4 +17,5 @@ export const engine: (EngineKit & { /** Badge progress from a stat line, for gam
   growth,
   badgesOf,
   simBadgeXp,
+  simGrowth,
 };

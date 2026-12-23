@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bodyBuilds, fadeAge, GAIN, gainOf, growth, GROWTH_GROUPS, playQuality } from "./growth";
+import { bodyBuilds, fadeAge, GAIN, gainOf, growth, GROWTH_GROUPS, PER_GAME, playQuality, simGrowth } from "./growth";
 import { tables } from "./tables";
 import type { FootballPos } from "../../contract";
 
@@ -53,13 +53,25 @@ describe("football growth numbers", () => {
       expect(lost(pos), pos).toBeLessThanOrEqual(12);
     }
     expect(lost("RB")).toBeGreaterThan(lost("WR"));
-    expect(lost("WR")).toBeGreaterThan(lost("QB"));
+    expect(fadeAge("RB")).toBeLessThan(fadeAge("WR"));
+    expect(fadeAge("WR")).toBeLessThan(fadeAge("QB"));
   });
 
   it("growth slows with age but never stops", () => {
     for (let a = 18; a < 38; a++) {
       expect(growth.age("WR", a + 1).gain).toBeLessThanOrEqual(growth.age("WR", a).gain);
       expect(growth.age("WR", a).gain).toBeGreaterThan(0);
+    }
+  });
+
+  it("a simulated game grows the same groups a played one does, less for a worse game or fewer snaps", () => {
+    for (const pos of POS) {
+      const sum = (g: { amount: number }[]) => g.reduce((a, b) => a + b.amount, 0);
+      const full = simGrowth(pos, 22, 85);
+      expect(full.map((g) => g.group).sort(), pos).toEqual(Object.keys(PER_GAME[pos]!).sort());
+      expect(sum(simGrowth(pos, 22, 70))).toBeLessThan(sum(full));
+      expect(sum(simGrowth(pos, 22, 85, 0.5))).toBeCloseTo(sum(full) / 2, 0);
+      expect(simGrowth(pos, 34, 85).some((g) => g.group === "phy")).toBe(false);
     }
   });
 });

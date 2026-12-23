@@ -164,6 +164,18 @@ function notice(w: HoopsWorld, p: CareerPlayer, log: Log) {
   }
   if (me.r) pro.r = me.r;
   else delete pro.r;
+  // A coach let go on his own club (joining another club isn't a change of coach).
+  if (me.t >= 0) {
+    const name = save.fo[me.t]!.coach.n;
+    const [t, was] = pro.cn ?? [me.t, name];
+    if (t === me.t && was !== name) {
+      log.fact("coach.fired", was, `The ${save.teams[me.t]!.n} let ${was} go`);
+      log.fact("coach.new", name, `The ${save.teams[me.t]!.n} hired ${name}`);
+      log.note(`${was} is out. ${name} is the new coach.`);
+      pro.trust = clamp(50 + (pro.trust - 50) * 0.4, 0, 100);
+    }
+    pro.cn = [me.t, name];
+  }
   const hon = me.hon ?? [];
   for (const h of hon.slice(pro.honSeen)) honor(h, log);
   pro.honSeen = hon.length;
@@ -433,7 +445,7 @@ function dealNote(w: HoopsWorld, p: CareerPlayer): string {
 function dealOptions(w: HoopsWorld, p: CareerPlayer): NonNullable<Todo["options"]> {
   const pro = w.pro!;
   const save = w.lg;
-  const list = (pro.offers ?? []).map((o, i) => ({ id: String(i), label: o.k === "opt" ? `Stay: ${money(o.first)} next season` : `${save.teams[o.t]!.city} ${save.teams[o.t]!.n}`, note: o.k === "opt" ? o.why : dealLine(o) }));
+  const list = (pro.offers ?? []).map((o, i) => ({ id: String(i), c: save.teams[o.t]!.c, label: o.k === "opt" ? `Stay: ${money(o.first)} next season` : `${save.teams[o.t]!.city} ${save.teams[o.t]!.n}`, note: o.k === "opt" ? o.why : dealLine(o) }));
   if (pro.ph === "deal") return [...list, { id: "no", label: pro.offers?.[0]?.k === "opt" ? "Turn it down and be a free agent" : "Not now", note: pro.offers?.[0]?.k === "opt" ? "More teams, no safety net." : "You'll play out your deal first." }];
   const idle = save.phase === "off" ? { id: "wait", label: pro.waits < 3 ? "Wait it out" : "Go to camp without a deal", note: pro.waits < 3 ? "Better offers come to patient men, or no offers do." : "Somebody always gets hurt." } : { id: "wait", label: "Keep working", note: "Two weeks in an empty gym." };
   return [...list, idle, ...(p.age >= 28 || !list.length ? [{ id: "retire", label: "Walk away from the game", note: "It can't be undone." }] : [])];
@@ -575,6 +587,7 @@ function review(w: HoopsWorld, p: CareerPlayer, log: Log) {
     awards: mine,
     ovr: Math.round(overall(p)),
   });
+  log.fact("season.over", rec ? (FINISH[rec[2]] ?? "") : "Out of the league");
   // Records in this league's own book with his name on them.
   for (const [k, [v, n, , y]] of Object.entries(save.rec)) if (n === me.n && y === w.season) log.fact("record", k, `Set the league record: ${v} ${{ "g:pts": "points", "g:reb": "rebounds", "g:ast": "assists", "g:tpm": "threes", "g:blk": "blocks", "g:stl": "steals" }[k] ?? ""} in a game`);
   pro.glStats = zeroLine();

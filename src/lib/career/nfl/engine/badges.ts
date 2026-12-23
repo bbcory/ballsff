@@ -266,7 +266,7 @@ export function simBadgeXp(pos: CareerPos, s: Record<string, number>): Record<st
     snap: g("snaps"), good: g("snaps") * 0.18, great: g("snaps") * 0.04,
   };
   const out = xpFrom(pos as FootballPos, feats);
-  for (const k of Object.keys(out)) out[k] = Math.round((out[k] as number) * 7) / 10;
+  for (const k of Object.keys(out)) out[k] = Math.round((out[k] as number) * 6) / 10;
   return out;
 }
 

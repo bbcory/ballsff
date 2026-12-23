@@ -145,7 +145,7 @@ always agree. His stat line is read from the league's book and renamed to the co
   few (Truck Stick Gold needs 215 lb, Mine Elite needs 6'1", Jam Elite needs 31.5" arms).
 - **Earned by doing it.** `xpFrom(pos, feats)`: every badge lists the things that fill it (a contested catch is 3
   toward Mine, a forced fumble 8 toward Hit Stick). Rarities at 15 / 50 / 120 / 260 / 500. Loadout cost 1 to 5.
-- **Sim games.** `engine.simBadgeXp(pos, stats)` gives about 70% of the same progress from a stat line.
+- **Sim games.** `engine.simBadgeXp(pos, stats)` gives about 60% of the same progress from a stat line.
 - **In a game.** The career player's equipped badges (`perksOf`) and every real player's best five from his ratings
   (`perksOfReal`, players 74 overall and up) go to the engine as `PlayOptions.perks`. When one of his own badges
   decides something the engine says `perk:<key>:<id>`, the screen flashes the badge's name over him, and
@@ -216,8 +216,14 @@ What grows what:
   - `playQuality(grade)`: a grade of 85 or better keeps all of it, a 70 keeps 45%, a bad game 25%.
   - `GAIN[pos][group]`: the size of each group for the position, worked out by the script.
 - The core then applies age (`growth.age`): full speed through 23, sliding to 60% at 27, 45% at 30, 20% late.
-- **The body**: fades from 27 (RB), 28 (most) or 29 (QB): 1 point a year for three years, 1.5 for three, then 2.
-  From that age games stop paying `phy` (`gainOf(pos, "phy", age)` is 0), so the fade is real.
+- **The body** (speed, acceleration, agility, strength) fades from 28 for a running back, 31 for WR / CB / EDGE /
+  LB / S, 32 for a tight end and a quarterback (his legs; his arm and his reads are not in the list and hold).
+  It starts at 1 point a year (RB), 1.5 (most) or 2 (TE, QB) and climbs half a point every two years, never past 3.
+  From that age games stop paying `phy` (`gainOf(pos, "phy", age)` is 0), so the fade is real. Main asked for a
+  sharper old age than the first table had (REQUESTS.md); this is as far as PLAN.md's "6 to 12 down by 34" allows.
+- **Sim games**: `engine.simGrowth(pos, age, grade, share)` hands a simulated game the growth of a played one
+  (`PER_GAME` in `growth.ts` × quality × `GAIN`). The world's Sim has to call it (asked in REQUESTS.md); until it
+  does, simmed careers grow on the world's own scale, which is much faster than these numbers.
 - **Wear** per game = hits taken × 0.07 + snaps × 0.008, capped at 10. Measured per game: QB 0.5, RB 2.4, WR 1.1,
   TE 1.0, EDGE 0.6, LB 0.9, CB 0.6, S 0.8. Injury chance per game = hits × 0.16% × (1 + his wear / 60), never over 6%.
 
@@ -231,7 +237,7 @@ through the core's own `growFrom`, `place` and `birthday`. Result on Dec 23, 202
 | Average played is about 85% of the way at 26 | 80% to 90% by build, middle 85% |
 | Well-built, well-played peak 90–95 | 90 to 94 (99 needs breakthroughs) |
 | No build's median peak more than 2 from the others at its position | Biggest gap at a position: 1.5 from the middle |
-| Body 6–12 down by 34 | QB 8, RB 12, everyone else 10 |
+| Body 6–12 down by 34 | RB 12, everyone else 7 |
 
 What the script assumes, because it is not mine to decide:
 
