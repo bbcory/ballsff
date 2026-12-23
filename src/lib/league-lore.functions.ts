@@ -66,12 +66,13 @@ export const getLore = createServerFn({ method: "POST" })
         tradeStatsBySeason: Object.fromEntries([...new Set(raw.trades.map((t) => t.season))].map((yr) => { const { assets: _assets, ...rest } = L.tradeStats(raw.trades.filter((t) => t.season === yr), tradeRows); return [String(yr), rest]; })),
         allTime: L.superlatives(raw.games, raw.rows, raw.trades, raw.picks, "all"),
         goat: (await import("./goat-ladder")).goatLadder(raw.games, raw.rows, raw.trades, raw.picks),
-        // New formula, shown only to the site admin as a preview next to the current one.
+        // New formula: what every league sees once the site switch is on (goat-formula.functions.ts), and the admin's
+        // side-by-side before that. `v` = formula version, so a saved copy built with older rules is recognised.
         goatPreview: await (async () => {
           try {
             const [{ goatLadder }, v2] = await Promise.all([import("./goat-ladder"), import("./goat-ladder-v2")]);
             const rows = v2.goatLadder2({ games: raw.games, rows: raw.rows, trades: raw.trades, picks: raw.picks, tradeRows: raw.tradeRows });
-            return { rows, compare: v2.goatCompare(goatLadder(raw.games, raw.rows, raw.trades, raw.picks), rows) };
+            return { v: v2.GOAT2_VERSION as number, rows, compare: v2.goatCompare(goatLadder(raw.games, raw.rows, raw.trades, raw.picks), rows) };
           } catch {
             return null;
           }

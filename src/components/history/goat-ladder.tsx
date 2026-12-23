@@ -1,19 +1,33 @@
 import { Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { ChevronDown, Crown, Maximize2, Medal, Minimize2, Skull, Star } from "lucide-react";
 
 import { useLore, LoreState } from "./lore";
 import { GoatPreview } from "./goat-preview";
+import { askConfirm } from "@/components/confirm-host";
 import { useAuth } from "@/lib/auth";
+import { goatFormulaQuery, setGoatFormula } from "@/lib/goat-formula.functions";
 import { GOAT_WEIGHTS } from "@/lib/goat-ladder";
+import { GOAT2, GOAT2_VERSION } from "@/lib/goat-ladder-v2";
 import type { Lore } from "@/lib/league-lore.functions";
 
-type Row = Lore["goat"][number];
+/** One ladder row, whichever formula made it. */
+interface Row {
+  team: string; score: number; tier: string; penalty: number; seasons: number;
+  titles: number; finals: number; crowns: number; sackos: number;
+  winPct: number; ppg: number; draft: number | null;
+  categories: { key: string; label: string; pts: number; max: number; lines: { label: string; detail: string; pts: number | null }[] }[];
+}
+/** Bar lengths only: hardware and longevity have no ceiling. */
+const BAR: Record<string, number> = { hardware: GOAT_WEIGHTS.hardwareMax, winning: GOAT2.winningMax, scoring: GOAT2.scoringMax, iq: GOAT2.iqMax, longevity: GOAT_WEIGHTS.longevityMax };
+const newRows = (rows: NonNullable<Lore["goatPreview"]>["rows"]): Row[] => rows.map((r) => ({ ...r, categories: r.categories.map((c) => ({ ...c, max: BAR[c.key] ?? 25 })) }));
 const SORTS = [
   { key: "score", label: "GOAT", v: (r: Row) => r.score },
   { key: "rings", label: "Rings", v: (r: Row) => r.titles * 100 + r.finals * 10 + r.score / 100 },
   { key: "win", label: "Win %", v: (r: Row) => r.winPct },
-  { key: "draft", label: "Draft", v: (r: Row) => r.draft ?? 0 },
+  { key: "draft", label: "Draft", v: (r: Row) => r.draft ?? -999 },
   { key: "ppg", label: "Scoring", v: (r: Row) => r.ppg },
 ] as const;
 
@@ -32,15 +46,34 @@ export function GoatLadder() {
   const [open, setOpen] = useState<string | null>(null);
   const [how, setHow] = useState(false);
   const [full, setFull] = useState(false);
-  // Site admin: compare the current formula with the new one on this league.
+  // Which formula leagues see is a site switch; the site admin can also compare the two on this league.
   const { isSiteAdmin } = useAuth();
-  const [formula, setFormula] = useState<"current" | "new">("current");
-  const preview = isSiteAdmin ? q.data?.goatPreview ?? null : null;
+  const flag = useQuery(goatFormulaQuery);
+  const switchedOn = flag.data?.live === true;
+  const made = q.data?.goatPreview ?? null;
+  // A copy saved before the last rule change still has the old rules in it: leave the old ladder up until the rebuild lands.
+  const ready = made?.v === GOAT2_VERSION;
+  const isNew = switchedOn && ready;
+  const updating = switchedOn && Boolean(made) && !ready;
+  const [tab, setTab] = useState<"live" | "compare">("live");
+  const preview = isSiteAdmin ? made : null;
+  const { refetch } = q;
+  const stale = Boolean(q.data) && !ready && (switchedOn || isSiteAdmin);
+  useEffect(() => {
+    if (!stale) return;
+    let left = 6;
+    const id = setInterval(() => { if (left-- > 0) void refetch(); else clearInterval(id); }, 15_000);
+    return () => clearInterval(id);
+  }, [stale, refetch]);
   const list = useMemo(() => {
     const s = SORTS.find((x) => x.key === sort)!;
-    return [...(q.data?.goat ?? [])].sort((a, b) => s.v(b) - s.v(a));
-  }, [q.data, sort]);
+    const rows: Row[] = isNew && q.data?.goatPreview ? newRows(q.data.goatPreview.rows) : q.data?.goat ?? [];
+    return [...rows].sort((a, b) => s.v(b) - s.v(a));
+  }, [q.data, sort, isNew]);
   const W = GOAT_WEIGHTS;
+
+  // Wait for the switch before drawing, so the old order never flashes first.
+  if (flag.isLoading && !q.isLoading) return <p className="panel p-6 text-center text-sm text-muted-foreground">Digging through the archives…</p>;
 
   if (full && q.data) return (
     <div className="fixed inset-0 z-[90] overflow-y-auto bg-background px-3 pb-6 pt-[max(env(safe-area-inset-top),12px)]">
@@ -81,7 +114,18 @@ export function GoatLadder() {
           <button onClick={() => setFull(true)} className="mr-4 mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary"><Maximize2 className="h-3 w-3" />Full screen</button>
           <button onClick={() => setHow(!how)} className="mt-2 text-xs font-semibold text-primary underline-offset-2 hover:underline">{how ? "Hide the formula" : "How is this scored?"}</button>
         </div>
-        {how && (
+        {how && isNew && (
+          <div className="grid grid-cols-1 gap-2 border-t border-border p-4 text-xs sm:grid-cols-2">
+            <Formula title={"Hardware · no cap"} lines={[`Every ring +${GOAT2.title}`, `Finals loss +${GOAT2.runnerUp}`, `Regular-season #1 +${GOAT2.regCrown}`, `Playoff trip +${GOAT2.playoff}, less when most of the league gets in, more when few do`, `Playoff win +${GOAT2.playoffWin} (the title game is part of the ring)`]} />
+            <Formula title={`Winning · ${GOAT2.winningMax}`} lines={["Win rate: 30% = 0 → 70% = 17, with half of schedule luck taken out", "Avg margin: +20/game = 8"]} />
+            <Formula title={`Scoring · ${GOAT2.scoringMax}`} lines={["Points vs that season's average: 7.5, ±1 per 3 pts (max 12)", "Top-5% weeks +0.25 each (max 3)"]} />
+            <Formula title={`Manager IQ · ${GOAT2.iqMax}`} lines={["Drafting: value vs draft slot (10)", "Lineup IQ: % of best possible lineup (8)", "Trading: net starter points (7)", "Nothing to grade yet = the league's average"]} />
+            <Formula title={"Longevity · no cap"} lines={[`+${GOAT2.perSeason} per finished season`, `+${GOAT2.goodSeason} more for a winning or playoff season`]} />
+            <Formula title="Fine print" lines={["A season counts for rings, trips and Sackos once its title game is final", "Short careers lean toward the league average in Winning, Scoring and IQ", "Tiers go by place in your league; Pantheon, Immortal and Dynasty also need a title"]} />
+            <p className="sm:col-span-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-destructive">Sacko penalty: −{GOAT2.sacko} per dead-last finish. Shown in red on every résumé.</p>
+          </div>
+        )}
+        {how && !isNew && (
           <div className="grid grid-cols-1 gap-2 border-t border-border p-4 text-xs sm:grid-cols-2">
             <Formula title={"Hardware · no cap"} lines={[`Every ring +${W.title}`, `Finals loss +${W.runnerUp}`, `Regular-season #1 +${W.regCrown}`, `Playoff trip +${W.playoff}`]} />
             <Formula title={`Winning · ${W.winningMax}`} lines={["Win rate: 30% = 0 → 70% = 15", "Playoff wins +1.5 each (no cap)", "Avg margin: +20/game = 4"]} />
@@ -93,15 +137,17 @@ export function GoatLadder() {
         )}
       </section>
 
+      {isSiteAdmin && flag.data ? <FormulaSwitch live={switchedOn} /> : null}
+      {updating ? <p className="mb-3 text-xs text-muted-foreground">Updating this league to the new scoring. This ladder switches over by itself when it's ready.</p> : null}
       {preview ? (
         <div role="tablist" aria-label="Formula" className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface-2/50 p-1">
-          {([["current", "Current formula"], ["new", "New formula · preview"]] as const).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={formula === k} onClick={() => setFormula(k)}
-              className={`h-9 rounded-lg text-[12px] font-semibold ${formula === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{label}</button>
+          {((switchedOn ? [["live", "Live ladder"], ["compare", "Compare to old"]] : [["live", "Current formula"], ["compare", "New formula · preview"]]) as ["live" | "compare", string][]).map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+              className={`h-9 rounded-lg text-[12px] font-semibold ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{label}</button>
           ))}
         </div>
       ) : null}
-      {preview && formula === "new" ? <GoatPreview preview={preview} name={(id) => q.name(id)} /> : (<>
+      {preview && tab === "compare" ? <GoatPreview preview={preview} name={(id) => q.name(id)} live={switchedOn} /> : (<>
       <div className="-mx-1 no-scrollbar mb-3 flex gap-2 overflow-x-auto px-1">
         {SORTS.map((s) => (
           <button key={s.key} onClick={() => setSort(s.key)} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${sort === s.key ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`}>{s.label}</button>
@@ -143,7 +189,7 @@ export function GoatLadder() {
                       {c.lines.map((l) => (
                         <div key={l.label} className="flex justify-between gap-2 text-xs">
                           <span className="text-muted-foreground">{l.label} <span className="opacity-70">· {l.detail}</span></span>
-                          <span className="shrink-0 font-semibold">+{l.pts}</span>
+                          {l.pts != null ? <span className="shrink-0 font-semibold">{l.pts >= 0 ? "+" : "−"}{Math.abs(l.pts)}</span> : null}
                         </div>
                       ))}
                     </div>
@@ -158,6 +204,40 @@ export function GoatLadder() {
       </ol>
       </>)}
     </LoreState>
+  );
+}
+
+/** Site admin only: which formula every league sees. */
+function FormulaSwitch({ live }: { live: boolean }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const flip = async () => {
+    const ok = await askConfirm(live
+      ? { title: "Go back to the old formula?", description: "Every league's GOAT Ladder returns to the old scoring and tiers right away. You can switch again any time.", confirmLabel: "Use the old formula" }
+      : { title: "Make the new formula public?", description: "Every league's GOAT Ladder switches to the new scoring and tiers for all members. No notification goes out, and you can switch back any time.", confirmLabel: "Make it public" });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const res = await setGoatFormula({ data: { live: !live } });
+      qc.setQueryData(goatFormulaQuery.queryKey, res);
+      toast.success(res.live ? "The new formula is public in every league" : "Back on the old formula");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't switch the formula");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="panel mb-3 flex items-center gap-3 border-primary/40 p-3">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-bold">GOAT formula: {live ? "new, public" : "old"}</p>
+        <p className="text-[11px] text-muted-foreground">{live ? "Every league sees the new ladder." : "Leagues see the old ladder. Only you see the new one."}</p>
+      </div>
+      <button type="button" disabled={busy} onClick={() => void flip()}
+        className={`h-10 shrink-0 rounded-lg px-3 text-xs font-semibold disabled:opacity-50 ${live ? "border border-border" : "bg-primary text-primary-foreground"}`}>
+        {busy ? "Switching…" : live ? "Go back to old" : "Make new one public"}
+      </button>
+    </section>
   );
 }
 
