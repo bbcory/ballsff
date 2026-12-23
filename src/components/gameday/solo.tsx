@@ -36,7 +36,7 @@ export function Solo({ start, onClose, onPractice }: { start: Exclude<Start, { k
             </div>
           ))}
         </dl>
-        <button type="button" onClick={onPractice} className="gmd-cta mt-5">
+        <button type="button" onClick={onPractice} className="rx-cta mt-5">
           Try it on the practice court
         </button>
       </Sheet>
@@ -56,7 +56,7 @@ function Ball({ start, onClose }: { start: Extract<Start, { kind: "cpu" | "pract
 function BallControls({ onClose }: { onClose: () => void }) {
   const [p, set] = useJumpPrefs();
   return (
-    <div className="gmd-sheet-back" onClick={onClose}>
+    <div className="rx-sheet-back" onClick={onClose}>
       <div className="w-full pb-[calc(0.75rem+var(--safe-bottom,0px))]" onClick={(e) => e.stopPropagation()}>
         <JumpSettings prefs={p} update={set} onClose={onClose} />
       </div>

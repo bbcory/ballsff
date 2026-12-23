@@ -4,6 +4,7 @@
  * Generic parts (plates, flags, stat strips, sheets) come from football's kit so the two modes
  * feel like the same app.
  */
+import { TeamBadge } from "@/components/rebuild/app/stage";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { readableOn } from "../kit";
@@ -91,12 +92,7 @@ export function NbCta({ children, onClick, disabled, icon: Icon, sub, className 
 /** Round team badge: the abbreviation at center court. */
 export function NbBadge({ team, size = 32, className = "" }: { team: NTeam | undefined; size?: number; className?: string }) {
   if (!team) return null;
-  const style: CSSProperties = { width: size, height: size, background: team.c, color: readableOn(team.c), fontSize: size * (team.ab.length > 3 ? 0.27 : team.ab.length > 2 ? 0.33 : 0.4), boxShadow: `inset 0 0 0 ${Math.max(2, Math.round(size * 0.07))}px ${team.c2}` };
-  return (
-    <span className={`nb-badge ${className}`} style={style}>
-      {team.ab}
-    </span>
-  );
+  return <TeamBadge sport="nba" team={team} on={readableOn(team.c)} size={size} className={className} />;
 }
 
 export function faceUrl(p: Pick<NPlayer, "id">): string {

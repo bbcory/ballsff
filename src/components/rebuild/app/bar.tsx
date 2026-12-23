@@ -30,10 +30,10 @@ export function RebuildBar({ title, subtitle, onBack, home = false }: { title: s
         </div>
         {home && <HalfSwitch on="franchise" />}
         {!home && (
-          <Link to="/rebuild" aria-label="Rebuild home" className="ra-mini shrink-0">
-            <span aria-hidden className="ra-letter">
-              <span className="ra-low">R</span>
-              <span className="ra-top">R</span>
+          <Link to="/rebuild" aria-label="Rebuild home" className="rx-mini shrink-0">
+            <span aria-hidden className="rx-letter">
+              <span className="rx-low">R</span>
+              <span className="rx-top">R</span>
             </span>
           </Link>
         )}

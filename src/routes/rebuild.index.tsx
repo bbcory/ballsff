@@ -3,10 +3,10 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Ellipsis, Home, Trophy } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
 import { AppHome, type Go } from "@/components/rebuild/app/home";
-import { Surface } from "@/components/rebuild/app/art";
+import { Pills, SectionNav, Stage, TeamObject } from "@/components/rebuild/app/stage";
 import { useApp } from "@/components/rebuild/app/use-app";
 import { Walkthrough } from "@/components/rebuild/app/walkthrough";
-import { Chips, RebuildShell } from "@/components/rebuild/kit";
+import { RebuildShell } from "@/components/rebuild/kit";
 import { useRebuildAccess } from "@/lib/rebuild-flag";
 import { SPORT_KEYS, SPORTS, type SportKey } from "@/lib/rebuild/app";
 import { APP_TEAMS } from "@/lib/rebuild/app-teams";
@@ -31,7 +31,7 @@ interface Search {
   /** Straight into starting a franchise with your team. */
   begin?: boolean | undefined;
 }
-const TABS: [Exclude<At, "gameday">, string, typeof Home][] = [
+const TABS: [At, string, typeof Home][] = [
   ["home", "Home", Home],
   ["franchise", "Franchise", Trophy],
   ["more", "More", Ellipsis],
@@ -76,18 +76,7 @@ function RebuildApp() {
   };
   // Someone who came for Gameday isn't walked through running a franchise.
   const welcome = here && allowed && at !== "gameday" && (replay || !app.seen);
-  const nav = (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[var(--safe-bottom,0px)] backdrop-blur-md">
-      <div className="mx-auto flex max-w-xl desk:max-w-4xl">
-        {TABS.map(([k, label, Icon]) => (
-          <button key={k} type="button" aria-current={at === k ? "page" : undefined} onClick={() => (at === k ? window.scrollTo({ top: 0, behavior: "smooth" }) : go({ at: k }))} className={`flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${at === k ? "text-[var(--tm-ink)]" : "text-muted-foreground"}`}>
-            <Icon className="h-5 w-5" aria-hidden />
-            {label}
-          </button>
-        ))}
-      </div>
-    </nav>
-  );
+  const nav = <SectionNav label="Rebuild" value={at} items={TABS} onPick={(k) => go({ at: k })} />;
   if (at === "gameday" && allowed)
     return (
       <GamedayApp
@@ -101,7 +90,7 @@ function RebuildApp() {
     <>
       <RebuildShell title="Rebuild" home bottom={nav} team={team as unknown as Team | undefined}>
         {at === "home" && <AppHome go={go} />}
-        <Suspense fallback={<div className="mt-3 h-24 animate-pulse bg-surface" />}>
+        <Suspense fallback={<div className="mt-3 h-24 animate-pulse rounded-2xl bg-surface" />}>
         {at === "franchise" && <FranchiseTab sport={sport} go={go} begin={!!search.begin} />}
         {at === "more" && <AppMore replay={() => setReplay(true)} />}
         </Suspense>
@@ -120,24 +109,23 @@ function RebuildApp() {
   );
 }
 
-/** A sport's name over its playing surface: the top of the Franchise tab. */
-function SportHead({ sport, note }: { sport: SportKey; note: string }) {
-  return (
-    <div className="ra-tile mb-4 mt-3 flex h-24 flex-col justify-end p-3">
-      <Surface sport={sport} className="ra-surface" />
-      <h1 className="relative font-display text-4xl leading-none">{SPORTS[sport].name}</h1>
-      <p className="relative mt-1 text-[13px] text-muted-foreground">{note}</p>
-    </div>
-  );
-}
-
 function FranchiseTab({ sport, go, begin }: { sport: SportKey; go: Go; begin: boolean }) {
   const [app] = useApp();
   const Door = DOORS[sport];
+  const mine = app.teams[sport];
+  const team = mine === undefined ? undefined : APP_TEAMS[sport][mine];
   return (
     <>
-      <Chips value={sport} onChange={(k) => go({ at: "franchise", sport: k })} options={SPORT_KEYS.map((k) => ({ v: k, label: SPORTS[k].name }))} />
-      <SportHead sport={sport} note={SPORTS[sport].pitch} />
+      <Stage kind="franchise" a={team?.c} className="mb-4">
+        <Pills label="Sport" value={sport} options={SPORT_KEYS.map((k) => ({ v: k, label: SPORTS[k].name }))} onPick={(k) => go({ at: "franchise", sport: k })} />
+        <div className="relative mt-1 flex h-40 items-center">
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-[2.7rem] leading-[0.9]">{SPORTS[sport].name}</h1>
+            <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{SPORTS[sport].pitch}</p>
+          </div>
+          <TeamObject key={sport} sport={sport} ab={team?.ab} left size={176} className="-mr-3 shrink-0" />
+        </div>
+      </Stage>
       <Door key={`${sport}${begin}`} begin={begin ? { team: app.teams[sport] } : undefined} />
     </>
   );

@@ -1,14 +1,11 @@
 /** Rebuild's front page: the franchise you were in, the other ones, the four sports, and the way over to Gameday. */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Users } from "lucide-react";
-import { Surface, Wordmark } from "./art";
+import { Stage, TeamObject, Word } from "./stage";
 import { useApp } from "./use-app";
-import { teamVars } from "../ui";
-import { TeamMark } from "../kit";
 import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import { listEverySave, SPORT_KEYS, SPORTS, type AnySave, type SportKey } from "@/lib/rebuild/app";
-import type { Team } from "@/lib/rebuild/types";
 
 export type Go = (to: { at: "home" | "franchise" | "gameday" | "more"; sport?: SportKey; begin?: boolean }) => void;
 
@@ -28,88 +25,96 @@ export function AppHome({ go }: { go: Go }) {
   const rest = saves?.slice(1) ?? [];
   const mine = app.teams[app.sport];
   const fav = mine === undefined ? undefined : APP_TEAMS[app.sport][mine];
+  const teamIn = (k: SportKey) => {
+    const i = app.teams[k];
+    return i === undefined ? undefined : APP_TEAMS[k][i];
+  };
   const open = (s: AnySave) => void navigate({ to: "/rebuild/$slot", params: { slot: s.slot }, search: { tab: "hub" } });
+  const show = last ? { sport: last.sport, ab: last.ab, c: last.c } : fav ? { sport: app.sport, ab: fav.ab, c: fav.c } : null;
 
   const gameday = (
     <section key="gameday" className="mt-8">
-      <button type="button" onClick={() => go({ at: "gameday" })} className="gmd ra-gameday">
-        <span className="gmd-word !m-0">Gameday</span>
-        <span className="mt-2 flex items-end justify-between gap-3">
-          <span className="text-[15px] leading-snug">Play the games yourself, against the computer or a real person. Ranked, with a new season every month.</span>
-          <ChevronRight className="h-6 w-6 shrink-0" aria-hidden />
+      <button type="button" onClick={() => go({ at: "gameday" })} className="rx-tile h-[15.5rem] w-full flex-col justify-end p-4 active:brightness-110" style={{ "--rx-a": teamIn("nfl")?.c ?? "var(--primary)" } as CSSProperties}>
+        <TeamObject sport="nfl" ab={teamIn("nfl")?.ab} size={178} style={{ right: 96, top: -12 }} />
+        <TeamObject sport="nba" ab={teamIn("nba")?.ab} size={146} style={{ right: -14, top: 8 }} />
+        <span className="font-display text-[2.3rem] leading-none">Gameday</span>
+        <span className="mt-1.5 flex items-end justify-between gap-3">
+          <span className="text-[14px] leading-snug text-muted-foreground">Play the games yourself, against the computer or a real person. Ranked, with a new season every month.</span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-primary" aria-hidden />
         </span>
       </button>
     </section>
   );
-  const friends = (
-    <button key="friends" type="button" onClick={() => go({ at: "franchise", sport: "nba" })} className="mt-2 flex w-full items-center gap-3 border border-border bg-surface p-3 text-left">
-      <Users className="h-5 w-5 shrink-0 text-[var(--tm-ink)]" aria-hidden />
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold">Run a league with friends</span>
-        <span className="block text-xs text-muted-foreground">Basketball. Everyone takes a team in the same league.</span>
-      </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-    </button>
-  );
   const sports = (
-    <section key="sports" className="mt-8">
-      <h2 className="font-display text-2xl leading-none">Run a team</h2>
-      <div className="mt-3 grid grid-cols-2 gap-2">
+    <section key="sports">
+      <h2 className="rx-h">Run a team</h2>
+      <div className="grid grid-cols-2 gap-2.5">
         {SPORT_KEYS.map((k) => {
           const n = saves?.filter((s) => s.sport === k).length ?? 0;
+          const t = teamIn(k);
           return (
-            <button key={k} type="button" onClick={() => go({ at: "franchise", sport: k })} className="ra-tile flex h-36 flex-col justify-end p-3 text-left">
-              <Surface sport={k} className="ra-surface" />
-              <span className="relative font-display text-[1.7rem] leading-none">{SPORTS[k].name}</span>
-              <span className="relative mt-1 text-[12px] leading-tight text-muted-foreground">{n ? `${n} franchise${n === 1 ? "" : "s"}` : SPORTS[k].pitch}</span>
+            <button key={k} type="button" onClick={() => go({ at: "franchise", sport: k })} className="rx-tile h-44 flex-col justify-end p-3.5 active:brightness-110" style={(t ? { "--rx-a": t.c } : {}) as CSSProperties}>
+              <TeamObject sport={k} ab={t?.ab} size={138} style={{ right: -20, top: -16 }} />
+              <span className="font-display text-[1.7rem] leading-none">{SPORTS[k].name}</span>
+              <span className="mt-1 min-h-[2.1em] text-[12px] leading-tight text-muted-foreground">{n ? `${n} franchise${n === 1 ? "" : "s"}` : SPORTS[k].pitch}</span>
             </button>
           );
         })}
       </div>
+      <button type="button" onClick={() => go({ at: "franchise", sport: "nba" })} className="rx-panel rx-row mt-2.5">
+        <Users className="h-5 w-5 shrink-0 text-primary" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold">Run a league with friends</span>
+          <span className="block text-[13px] text-muted-foreground">Basketball. Everyone takes a team in the same league.</span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      </button>
     </section>
   );
 
   return (
-    <div style={teamVars((last ? { c: last.c, c2: last.c2 } : fav) as Team | undefined)}>
-      <Wordmark build={build} className="mb-5 mt-2" />
-
-      {saves === null ? (
-        <div className="h-52 animate-pulse bg-surface" />
-      ) : last ? (
-        <button type="button" onClick={() => open(last)} className="ra-now" aria-label={`Continue with the ${last.name}`}>
-          <Surface sport={last.sport} className="ra-now-surface" />
-          <span className="relative flex items-start justify-between gap-3">
-            <span className="text-[13px] font-semibold opacity-80">{SPORTS[last.sport].name}</span>
-            <span className="text-[13px] font-semibold opacity-80">{last.when}</span>
-          </span>
-          <span className="relative mt-auto block">
-            <span className="block font-display text-[2.6rem] leading-[0.92]">{last.name}</span>
-            <span className="mt-1 block font-display text-3xl leading-none opacity-85">{last.record}</span>
-          </span>
-          <span className="ra-now-go relative">
-            Continue <ChevronRight className="h-5 w-5" aria-hidden />
-          </span>
-        </button>
-      ) : (
-        <button type="button" onClick={() => go({ at: "franchise", sport: app.sport, begin: true })} className="ra-now">
-          <Surface sport={app.sport} className="ra-now-surface" />
-          <span className="relative text-[13px] font-semibold opacity-80">{SPORTS[app.sport].name}</span>
-          <span className="relative mt-auto block font-display text-[2.6rem] leading-[0.92]">{fav ? `The ${fav.nick} need a general manager` : "Somebody needs a general manager"}</span>
-          <span className="ra-now-go relative">
-            {fav ? "Take the job" : "Start a franchise"} <ChevronRight className="h-5 w-5" aria-hidden />
-          </span>
-        </button>
-      )}
+    <div>
+      <Stage kind="franchise" a={show?.c}>
+        <h1>
+          <Word text="Rebuild" build={build} />
+        </h1>
+        {/* Your team, with the thing it's all for behind it. */}
+        <div className="rx-solo h-[15.5rem]">
+          <img src="/gameday/trophy.webp" alt="" draggable={false} className="rx-obj absolute" style={show ? { width: 218, height: 218, left: "50%", top: 4, marginLeft: -4 } : { width: 248, height: 248 }} />
+          {show && <TeamObject key={`${show.sport}${show.ab}`} sport={show.sport} ab={show.ab} className="rx-solo-front" size={248} style={{ marginLeft: -112, marginTop: 6 }} />}
+        </div>
+        <div className="relative pt-1 text-center">
+          {saves === null ? (
+            <div className="mx-auto h-24 w-64" />
+          ) : last ? (
+            <>
+              <p className="font-display text-[2.5rem] leading-[0.92]">{last.name}</p>
+              <p className="mt-1.5 text-[15px] font-semibold text-muted-foreground">
+                <span className="font-display text-xl tracking-wide text-foreground">{last.record}</span>
+                <span className="ml-2.5">{last.when}</span>
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mx-auto max-w-[21rem] font-display text-[2.3rem] leading-[0.95]">{fav ? `The ${fav.nick} need a general manager` : "Somebody needs a general manager"}</p>
+              <p className="mt-1.5 text-[15px] text-muted-foreground">Fix what's broken. Win it all.</p>
+            </>
+          )}
+        </div>
+      </Stage>
+      <button type="button" disabled={saves === null} onClick={() => (last ? open(last) : go({ at: "franchise", sport: app.sport, begin: true }))} className="rx-cta mt-4">
+        {last ? "Continue" : fav ? "Take the job" : "Start a franchise"}
+      </button>
 
       {rest.length > 0 && (
-        <ul className="mt-2 divide-y divide-border border border-border bg-surface">
+        <ul className="rx-panel rx-rows mt-3">
           {rest.map((s) => (
             <li key={s.slot}>
-              <button type="button" onClick={() => open(s)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left active:bg-surface-2">
-                <TeamMark team={{ ab: s.ab, c: s.c, c2: s.c2 } as unknown as Team} size={36} />
+              <button type="button" onClick={() => open(s)} className="rx-row">
+                <TeamObject sport={s.sport} ab={s.ab} small size={48} className="-my-1 shrink-0" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{s.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
+                  <span className="block truncate text-[15px] font-semibold">{s.name}</span>
+                  <span className="block truncate text-[13px] text-muted-foreground">
                     {SPORTS[s.sport].name}, {s.when}
                   </span>
                 </span>
@@ -121,7 +126,7 @@ export function AppHome({ go }: { go: Go }) {
       )}
 
       {/* What he said he came for goes first. */}
-      {app.style === "field" ? [gameday, sports, friends] : [sports, friends, gameday]}
+      {app.style === "field" ? [gameday, sports] : [sports, gameday]}
     </div>
   );
 }

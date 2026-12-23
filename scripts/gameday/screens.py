@@ -37,7 +37,7 @@ async def main():
         await g.get_by_role("button",name="Get a code").click(); await g.wait_for_timeout(1500); await shot(g,"10-code")
         await go("/rebuild?at=gameday&sport=nfl"); await shot(g,"11-code-waiting")
         await g.get_by_role("button",name="Go back").click(); await g.wait_for_timeout(900); await g.get_by_role("button",name="Close this game").click(); await g.wait_for_timeout(600)
-        await g.locator(".gmd-side").last.click(position={"x":60,"y":250}); await shot(g,"12-team-sheet"); await g.get_by_role("button",name="Close",exact=True).click()
+        await g.locator(".rx-side").first.click(); await shot(g,"12-team-sheet"); await g.get_by_role("button",name="Close",exact=True).click()
         await g.get_by_role("button",name="Find a ranked game").click(); await g.wait_for_timeout(2600); await shot(g,"13-search"); await g.get_by_role("button",name="Stop looking").click(); await shot(g,"14-stopped")
         await g.get_by_role("button",name="How to play").click(); await g.wait_for_timeout(1200); await shot(g,"15-how-nfl")
         await go("/rebuild?at=gameday&sport=nba"); await g.get_by_role("button",name="How to play").click(); await g.wait_for_timeout(1200); await shot(g,"16-how-nba")

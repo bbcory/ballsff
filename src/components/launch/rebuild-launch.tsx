@@ -14,7 +14,8 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { ArrowLeftRight, CalendarCheck, ClipboardList, DollarSign, Flame, GraduationCap, Infinity as Endless, MessageCircleQuestion, Swords, Trophy, Users, X } from "lucide-react";
 
 import { FieldArt } from "./field-art";
-import { Pennant } from "@/components/gameday/pennant";
+import { TeamObject } from "@/components/rebuild/app/stage";
+import { RankMark } from "@/components/gameday/rank-mark";
 import { rankOf, TIERS } from "@/lib/gameday/ranked";
 import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptics";
@@ -78,16 +79,9 @@ function Tiles({ items }: { items: typeof OFFICE | typeof DAILIES }) {
 
 function Versus() {
   return (
-    <div className="g-rl-vs" aria-hidden>
-      <div className="g-rl-side g-rl-you">
-        <b>You</b>
-      </div>
-      <div className="g-rl-mark">
-        <Swords className="h-9 w-9" />
-      </div>
-      <div className="g-rl-side g-rl-them">
-        <b>Them</b>
-      </div>
+    <div className="relative h-[min(92vw,24rem)] w-full max-w-[26rem]" aria-hidden>
+      <TeamObject sport="nfl" className="g-rl-obj absolute left-[-9%] top-[6%] w-[68%]" />
+      <TeamObject sport="nba" className="g-rl-obj absolute bottom-0 right-[-4%] w-[58%]" style={{ animationDelay: ".12s" }} />
     </div>
   );
 }
@@ -98,7 +92,7 @@ function Ranks() {
     <div className="g-rl-ranks" aria-hidden>
       {TIERS.map((t, i) => (
         <div key={t.key} style={{ animationDelay: `${0.09 * i}s`, marginLeft: `${i * 7}%` }}>
-          <Pennant rank={rankOf(t.key === "elite" ? t.min : t.key === "bronze" ? 920 : t.min + 110)} size={40} />
+          <RankMark rank={rankOf(t.key === "elite" ? t.min : t.key === "bronze" ? 920 : t.min + 110)} size={64} />
           <span>{t.label}</span>
         </div>
       ))}

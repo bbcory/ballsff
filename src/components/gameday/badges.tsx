@@ -5,7 +5,7 @@ import { Trophy } from "lucide-react";
 import { gamedayBadges } from "@/lib/gameday/gameday.functions";
 import { useRebuildAccess } from "@/lib/rebuild-flag";
 import { SPORTS } from "@/lib/rebuild/app";
-import { Pennant } from "./pennant";
+import { RankMark } from "./rank-mark";
 
 export function GamedayBadges({ userId, className = "" }: { userId: string; className?: string }) {
   const { allowed } = useRebuildAccess();
@@ -15,7 +15,7 @@ export function GamedayBadges({ userId, className = "" }: { userId: string; clas
     <Link to="/rebuild" search={{ at: "gameday", g: "ranked" }} aria-label="Gameday ranks" className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-border bg-surface-1 px-3 py-2.5 ${className}`}>
       {data.ranks.map((r) => (
         <span key={r.sport} className="flex items-center gap-2">
-          <Pennant rank={r.rank} size={24} />
+          <RankMark rank={r.rank} size={44} className="-my-1.5 -ml-1" />
           <span className="leading-tight">
             <span className="block font-display text-lg leading-none">{r.rank.name}</span>
             <span className="block text-[11px] text-muted-foreground">
