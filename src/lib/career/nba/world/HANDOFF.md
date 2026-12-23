@@ -12,7 +12,7 @@ Owned by the Basketball world chat. What is built, what is not, and every call m
 | 4 The draft | Done |
 | 5 Pro career on the Rebuild NBA league | Done |
 | 6 Gear on the model | Done, waiting on one small hook from the Basketball engine chat (REQUESTS.md) before it shows |
-| 7 Drills and combine as mini-games | The world side is done (ten drills, five combine events, scores 0 to 100). Screens wait for the engine's one-player work |
+| 7 Drills and combine as mini-games | Done: ten drills, four combine events, and workouts (a private workout is one of the drills) |
 | 8 Scenes | Done: 170 (50 college life, 29 college games, 18 draft, 42 pro life, 31 pro nights and last years) |
 
 Not done: the log line the contract asks for at the end of `src/lib/AGENTS.md` (this chat isn't allowed to edit that file; the owner has been told).
@@ -34,6 +34,8 @@ Not done: the log line the contract asks for at the end of `src/lib/AGENTS.md` (
 | `gear.ts` `gear-look.ts` | What he can wear, and the part of it the model draws by itself (the headband, because hair is pressed under it) |
 | `components/career/nba/world/gear3d.ts` | Draws the gear. Each piece is cut out of his own body mesh and lifted off it, so it fits any build and bends with him |
 | `scenes*.ts` | The scenes, and `scenes-kit.ts`, the short way they're written |
+| `drills.ts` `drill-thumb.ts` | The drills as things he plays (pure), and a scripted thumb for tests |
+| `components/career/nba/world/drill-screen.tsx` | `DrillScreen`: draws a drill on the game's court with the game's buttons |
 | `testkit.ts` | Plays whole careers through the shared core, for tests |
 
 ## When it happens
@@ -91,3 +93,12 @@ Flags other chats can use: `pinnie` (washed/signed/brag), `napkin` (returned/kep
 `folder`), `truck.ad`, `plate`, `the.card`, `the.bus`, `last.note`, `water.heater`, `lamp`, `lamp.given`, `donuts`,
 `unpacked`, `rick`, `wrong.list`, `wrong.tape`, `boarding.pass`, `cantaloupe`, `fa.want` (win/paid/home),
 `friend.never.asks`, `plant.year`, `palm.tree`, `fish.book`, `first.ball`, `rival.pro`, `poster`, `ankles`, `one.more`, `tour`.
+
+## Drills
+
+`Drill` sets up small scenes in the game's own `HoopSim` and scores each rep 0 to 1: shooting (timing plus the make), one
+on one with the ball, a three-man pick and roll, one on one without it, a ball coming off the rim, and runs around
+standing men. Same seed and presses = same score. Average thumb, measured with `DrillThumb`: 58 to 75 on most, 45 to 55
+on box-outs, 75 to 90 on the clocked ones (a script steers straighter than a person). The sprint is run to half court
+(the practice floor ends there) and shown as a three-quarter time. In drills his handle never counts as less than 64, so
+nobody loses the ball just for trying a move.
