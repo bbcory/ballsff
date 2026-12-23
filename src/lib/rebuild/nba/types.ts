@@ -217,6 +217,9 @@ export interface NProspect {
   intl?: 1;
   /** Draft year. */
   y: number;
+  /** Career mode: what the league thinks he's worth (on the same scale as a rating), and what single teams add or take off. */
+  v?: number;
+  tv?: Record<number, number>;
 }
 
 export interface NTeam {

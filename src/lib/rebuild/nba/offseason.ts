@@ -60,7 +60,7 @@ function retirements(save: NbaSave) {
   const rng = makeRng(mixSeed(save.seed, `retire:${save.season}`));
   const out: NonNullable<OffState["ret"]> = [];
   for (const p of save.players) {
-    if (p.t <= -2) continue;
+    if (p.t <= -2 || p.id === save.hold) continue;
     let chance = 0;
     if (p.age >= 40) chance = 0.8;
     else if (p.age >= 38) chance = p.ovr >= 80 ? 0.3 : 0.65;
@@ -178,7 +178,7 @@ export function startSeason(save: NbaSave) {
   // Retired players and the far end of the free-agent pool leave the save (box scores from last season go too).
   save.box = {};
   const fa = save.players.filter((p) => p.t === -1).sort((a, b) => b.ovr + (b.pot - b.ovr) * 0.3 - (a.ovr + (a.pot - a.ovr) * 0.3));
-  const drop = new Set(fa.slice(150).map((p) => p.id));
+  const drop = new Set(fa.slice(150).filter((p) => p.id !== save.hold).map((p) => p.id));
   save.players = save.players.filter((p) => !(p.t === -3 && p.stash === undefined) && !drop.has(p.id));
   for (const fo of save.fo) {
     if (fo.plan) {

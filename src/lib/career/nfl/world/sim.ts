@@ -24,12 +24,16 @@ const ENGINE_STARTER = 79;
 /** His counting stats are scaled by level after the sim (plays per game and game length). */
 export const LEVEL_VOLUME: Record<Level, number> = { hs: 0.85, college: 1.15, pro: 1 };
 
-/** Sim mode keeps about 70% of the growth a played game gives (PLAN.md "Three ways through a game"). */
-export const SIM_GROWTH = 0.7;
 
 /** Growth groups the world reports: the Football engine's GrowthTable.groups keys (src/lib/career/nfl/engine/growth.ts). */
 export const GROWTH_GROUPS = ["phy", "men", "pass", "arm", "run", "rec", "blk", "rush", "rund", "cov", "ball"] as const;
 export type GrowthGroup = (typeof GROWTH_GROUPS)[number];
+
+/**
+ * Event size against the core's growFrom (one point costs about 3.2 worth at 60, about 8 in the 90s): a solid starter's
+ * season grows his groups about 3 to 5 points, so a well-played career reaches its ceilings in its mid-twenties.
+ */
+export const GROWTH_SCALE = 4;
 
 /** The contract's football stat keys (docs/career/CONTRACT.md). */
 export const STAT_KEYS = ["snaps", "cmp", "att", "pyd", "ptd", "int", "sck", "car", "ryd", "rtd", "fum", "tgt", "rec", "recyd", "rectd", "drop", "tkl", "tfl", "sack", "prs", "pd", "dint", "ff", "dtd", "allow"] as const;
@@ -173,9 +177,10 @@ export function growthFrom(pos: Pos, s: Line, grade: number, snaps: number, mode
     add("ball", ((s.pd ?? 0) * 0.8 + (s.dint ?? 0) * 3) * q);
     add("rund", (s.tkl ?? 0) / 3);
   }
-  const keep = mode === "sim" ? SIM_GROWTH : 1;
+  // Full worth: the core cuts Sim growth to 70 percent itself (CONTRACT.md).
+  void mode;
   return Object.entries(ev)
-    .map(([group, amount]) => ({ group, amount: Math.round(amount * keep * 10) / 10 }))
+    .map(([group, amount]) => ({ group, amount: Math.round(amount * GROWTH_SCALE * 10) / 10 }))
     .filter((e) => e.amount > 0);
 }
 
@@ -216,7 +221,6 @@ export function injuryRoll(rng: Rng, pos: Pos, wear: number, snaps: number): { w
 
 /** Scale counting stats for the level (rates stay as the engine made them). */
 function scaleLine(s: Line, f: number, rng: Rng): Line {
-  if (f === 1) return s;
   const out: Line = {};
   for (const [k, v] of Object.entries(s) as [StatK, number][]) {
     const x = v * f;
@@ -312,7 +316,7 @@ export function simCareerGame(ask: GameAsk): GameResult {
   const raw = contractStats(res.players[me.id] ?? {});
   const played = ask.role.starter || share >= 0.5 ? Math.max(share, 0.55) : share;
   const vol = LEVEL_VOLUME[ask.level] * (ask.role.starter || share >= 0.5 ? played : 1);
-  let stats = scaleLine(standout(raw, me.p, meLifted.ovr - teamOvr(us)), vol, rng);
+  let stats = scaleLine(standout(raw, me.p, meLifted.ovr - teamOvr(us), ask.level === "pro" ? 1.45 : 1.7), vol, rng);
   // A backup's own snaps when the starter sits: a few series' worth, by share.
   if (!(ask.role.starter || share >= 0.5) && share > 0) stats = backupLine(me, share, ask.level, rng);
   const snaps = Math.round(UNIT_SNAPS[ask.level] * (OFFENSE.has(me.p) ? 1 : 1.02) * played * (0.92 + rng.next() * 0.16));
@@ -352,10 +356,10 @@ const STANDOUT: Partial<Record<Pos, [StatK[], number]>> = {
   CB: [["pd", "dint"], 20],
   S: [["pd", "dint", "ff"], 22],
 };
-export function standout(s: Line, pos: Pos, rel: number): Line {
+export function standout(s: Line, pos: Pos, rel: number, cap = 1.7): Line {
   const rule = STANDOUT[pos];
   if (!rule) return s;
-  const f = clamp(1 + rel / rule[1], 0.45, 1.7);
+  const f = clamp(1 + rel / rule[1], 0.45, cap);
   const out = { ...s };
   for (const k of rule[0]) if (out[k] != null) out[k] = (out[k] as number) * f;
   if (pos === "LB" && out.tkl != null) out.tkl *= clamp(1 + rel / 50, 0.7, 1.4);

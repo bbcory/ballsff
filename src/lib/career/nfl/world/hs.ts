@@ -1,0 +1,176 @@
+/**
+ * Career · Football world — Part 2: senior year of high school.
+ *
+ * Five games, scouts watching. A star rating (2 to 5) moves with how he plays. Real schools offer from what
+ * they see (his stars against how strong the program is) and from what each school needs at his position
+ * this year. Two official visits, a top three, signing day. About an hour.
+ */
+import type { CareerPlayer, Fact, Todo } from "../../contract";
+import { overallNow } from "./roster";
+import { school, schoolsIn } from "./schools";
+import { newRun, otherHs, hsTeam, weekOptions, castName, setPerson } from "./run";
+import type { HsState, NflWorld, SchedGame } from "./state";
+import { clamp, rngFor } from "./util";
+
+export const HS_GAMES = 5;
+export const MAX_VISITS = 2;
+
+export interface Origin {
+  id: string;
+  name: string;
+  note: string;
+  stars: number;
+  team: number;
+  /** The small edge: coach trust to start, extra training points, followers. */
+  trust: number;
+  points: number;
+  fans: number;
+}
+
+export const ORIGINS: Origin[] = [
+  { id: "bluechip", name: "Blue-chip kid at a powerhouse", note: "Starts as a four-star on a stacked team. Everyone is watching, from the first snap.", stars: 3.9, team: 57, trust: 60, points: 0, fans: 6000 },
+  { id: "smalltown", name: "Small-town unknown", note: "A two-star nobody has heard of, on a team that wins a few. Starts with an extra work edge.", stars: 2.3, team: 46, trust: 62, points: 4, fans: 300 },
+  { id: "latebloomer", name: "Late bloomer from another sport", note: "Grew into football late. Raw, quick to grow, and the scouts are only starting to look.", stars: 2.6, team: 50, trust: 55, points: 3, fans: 900 },
+  { id: "coachkid", name: "Coach's kid", note: "Grew up in film rooms. Coaches trust you from day one.", stars: 3.0, team: 52, trust: 72, points: 1, fans: 1200 },
+];
+
+export const originOf = (id: string) => ORIGINS.find((o) => o.id === id) ?? (ORIGINS[1] as Origin);
+
+/** What each school needs at each position this cycle, 0…1. Seeded by school and year. */
+export function needAt(seed: number, ab: string, pos: string, year: number): number {
+  return Math.round(rngFor(seed, "need", ab, pos, year).next() * 100) / 100;
+}
+
+/** The program level his star rating plays at (a three-star fits a pull-60 school). */
+export const starLevel = (stars: number) => 45 + (stars - 2) * 16;
+
+/**
+ * How much a school wants him, 0…100. A program well above his level barely looks; one at his level
+ * or below wants him if it needs his position.
+ */
+export function interestOf(seed: number, ab: string, pos: string, year: number, stars: number, bump = 0): number {
+  const s = school(ab);
+  const lvl = starLevel(stars);
+  const need = needAt(seed, ab, pos, year);
+  const gap = s.p - lvl;
+  const base = gap > 0 ? 66 - gap * 2.6 : 66 + Math.max(gap, -25) * 0.25;
+  const noise = (rngFor(seed, "int", ab, year).next() - 0.5) * 10;
+  return Math.round(clamp(base + (need - 0.5) * 34 + noise + bump, 0, 100));
+}
+
+export const OFFER_AT = 62;
+
+export function createHs(w: NflWorld, p: CareerPlayer): HsState {
+  const o = originOf(w.origin);
+  const rng = rngFor(w.seed, "hs");
+  const team = hsTeam(rng, p.town || "Central");
+  const str = o.team;
+  const games: SchedGame[] = [];
+  for (let i = 0; i < HS_GAMES; i++) {
+    const vs = otherHs(rng, p.town);
+    const last = i === HS_GAMES - 1;
+    games.push({ id: `g:${w.start}:hs:${i + 1}`, when: last ? "Rivalry night" : `Week ${i + 1}`, vs, str: Math.round(str - 5 + rng.next() * 10), home: i % 2 === 0, kind: "reg", ...(last ? { name: "Rivalry night" } : {}) });
+  }
+  const stars = clamp(o.stars + (overallNow(p) - 55) / 12, 2, 5);
+  const hs: HsState = { team, str, stars, starsLine: [round1(stars)], interest: {}, offers: [], visits: [], top3: null, signed: null, promise: {}, coach: { name: castName(w.seed, "hsCoach"), trust: o.trust, yrs: 3 }, run: newRun(w.start, games) };
+  refreshInterest(w, hs, p, []);
+  return hs;
+}
+
+const round1 = (x: number) => Math.round(x * 10) / 10;
+
+/** Recompute every school's interest; new offers come out as facts. */
+export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts: Fact[], bump: Record<string, number> = {}): string[] {
+  const fresh: string[] = [];
+  // Schools that play FBS the fall he arrives.
+  for (const s of schoolsIn(w.start + 1)) {
+    const v = interestOf(w.seed, s.ab, p.pos, w.start, hs.stars, (bump[s.ab] ?? 0) + (hs.visits.includes(s.ab) ? 12 : 0) + hs.run.grades.length * 1.5);
+    hs.interest[s.ab] = v;
+    if (v >= OFFER_AT && !hs.offers.includes(s.ab)) {
+      hs.offers.push(s.ab);
+      fresh.push(s.ab);
+    }
+  }
+  // Best programs first.
+  hs.offers.sort((a, b) => school(b).p - school(a).p || a.localeCompare(b));
+  for (const ab of fresh.sort((a, b) => school(b).p - school(a).p)) facts.push({ k: "offer", v: ab, t: `${school(ab).name} offered` });
+  return fresh;
+}
+
+/** Stars after a game: a big night moves the needle, a bad one pulls it back. */
+export function starsAfter(stars: number, grade: number): number {
+  return clamp(stars + clamp((grade - 60) / 110, -0.14, 0.24), 2, 5);
+}
+
+export const starsShown = (stars: number) => clamp(Math.round(stars), 2, 5);
+
+/** The todos of high school, first = the next thing to do. */
+export function hsTodos(w: NflWorld): Todo[] {
+  const hs = w.hs as HsState;
+  const run = hs.run;
+  const i = run.games.findIndex((g) => !g.res);
+  if (i >= 0) {
+    const g = run.games[i] as SchedGame;
+    const out: Todo[] = [];
+    // Official visits sit between games 3 and 5.
+    if (i >= 3 && hs.visits.length < Math.min(MAX_VISITS, i - 2) && hs.offers.length) out.push(visitTodo(hs));
+    if (!run.chose.includes(i)) out.push({ id: `hs:choice:${i}`, kind: "choice", title: "This week, off the field", options: weekOptions("hs", w.followers) });
+    out.push({ id: g.id, kind: "game", title: `${g.when}: ${g.home ? "vs" : "at"} ${g.vs.name}`, note: scoutsLine(hs) });
+    return out;
+  }
+  if (!hs.top3 || hs.top3.length < 3) {
+    const left = hs.offers.filter((ab) => !(hs.top3 ?? []).includes(ab));
+    if (left.length && (hs.top3?.length ?? 0) < Math.min(3, hs.offers.length)) {
+      const n = (hs.top3?.length ?? 0) + 1;
+      return [{ id: "hs:top3", kind: "decision", title: `Your top three: pick number ${n}`, note: "Schools in your top three keep recruiting you hard.", options: left.slice(0, 12).map((ab) => ({ id: ab, label: school(ab).name, note: offerNote(w, hs, ab) })) }];
+    }
+  }
+  if (!hs.signed) {
+    const list = hs.top3?.length ? hs.top3 : hs.offers.slice(0, 3);
+    if (!list.length) return [{ id: "hs:walkon", kind: "decision", title: "Signing day", note: "No offers came. A program will take you as a walk-on.", options: walkOnOptions(w).map((ab) => ({ id: ab, label: `Walk on at ${school(ab).name}` })) }];
+    return [{ id: "hs:sign", kind: "decision", title: "Signing day", note: "Pick your school. This one is for good.", options: list.map((ab) => ({ id: ab, label: school(ab).name, note: offerNote(w, hs, ab) })) }];
+  }
+  return [{ id: "hs:campus", kind: "advance", title: `Head to ${school(hs.signed).name}`, note: "Summer camp starts. Freshman year." }];
+}
+
+function visitTodo(hs: HsState): Todo {
+  return {
+    id: "hs:visit",
+    kind: "choice",
+    title: "Take an official visit",
+    note: `${hs.visits.length} of ${MAX_VISITS} visits used.`,
+    options: hs.offers.filter((ab) => !hs.visits.includes(ab)).slice(0, 10).map((ab) => ({ id: ab, label: school(ab).name, note: `Interest ${hs.interest[ab] ?? 0}` })),
+  };
+}
+
+function offerNote(_w: NflWorld, hs: HsState, ab: string): string {
+  const s = school(ab);
+  return [s.nick, `Interest ${hs.interest[ab] ?? 0}`, hs.promise[ab] ?? ""].filter(Boolean).join(" · ");
+}
+
+function scoutsLine(hs: HsState): string {
+  const n = clamp(Math.round(hs.offers.length * 0.6 + hs.stars * 2), 1, 30);
+  return `Scouts from ${n} school${n === 1 ? "" : "s"} in the stands`;
+}
+
+/** The weakest programs that would always take a walk-on. */
+function walkOnOptions(w: NflWorld): string[] {
+  return [...schoolsIn(w.start + 1)].sort((a, b) => a.p - b.p || a.ab.localeCompare(b.ab)).slice(0, 3).map((s) => s.ab);
+}
+
+/** A visit: interest goes up, and a school short at his spot makes a promise. */
+export function doVisit(w: NflWorld, hs: HsState, p: CareerPlayer, ab: string, facts: Fact[]): string[] {
+  hs.visits.push(ab);
+  const notes: string[] = [`Visited ${school(ab).name}.`];
+  if (needAt(w.seed, ab, p.pos, w.start) >= 0.62) {
+    hs.promise[ab] = "Promised a real shot to start as a freshman";
+    notes.push(`${school(ab).name}'s coaches told you you'd compete to start right away.`);
+  }
+  facts.push({ k: "visit", v: ab, t: `Took an official visit to ${school(ab).name}` });
+  refreshInterest(w, hs, p, facts);
+  return notes;
+}
+
+export function hsCast(w: NflWorld, hs: HsState) {
+  setPerson(w.cast, { role: "hsCoach", name: hs.coach.name, trust: hs.coach.trust, note: `Head coach, ${hs.team.name}` });
+}

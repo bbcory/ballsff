@@ -1,0 +1,272 @@
+/**
+ * Career · Football · the game screen. One game as one player, Full or Moments (lib/career/nfl/engine/session.ts
+ * keeps the game; this draws it). It is the Jump In field (rebuild/gameday PlayField) with its `career` add-on
+ * switched on: the camera and the controls belong to one man, the coach calls the plays, and each down ends with a
+ * line about HIS job, not the team's. Snaps he isn't part of come back as one line each.
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ScoreBug } from "@/components/rebuild/gameday/hud";
+import { ResultBanner } from "@/components/rebuild/gameday/banner";
+import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
+import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-field";
+import { useJumpPrefs } from "@/components/rebuild/gameday/prefs";
+import { GameScreen as Screen } from "@/components/rebuild/gameday/sideways";
+import { POS_LABEL } from "@/lib/rebuild/positions";
+import { LOOK_NAME } from "@/lib/rebuild/play/design";
+import type { PlayResult } from "@/lib/rebuild/play/sim";
+import type { Team } from "@/lib/rebuild/types";
+import type { FootballPos, GameResult, Side } from "@/lib/career/contract";
+import type { DownReport } from "@/lib/career/nfl/engine/down";
+import { CareerSession, type Beat } from "@/lib/career/nfl/engine/session";
+import type { GameScreenProps } from "../../slots";
+
+const asTeam = (s: Side): Team => ({ name: s.name, nick: s.name, ab: s.ab, c: s.c, c2: s.c2 }) as unknown as Team;
+const ord = (d: number) => (d === 1 ? "1st" : d === 2 ? "2nd" : d === 3 ? "3rd" : "4th");
+const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
+export const letter = (g: number) => (g >= 93 ? "A+" : g >= 87 ? "A" : g >= 82 ? "A-" : g >= 78 ? "B+" : g >= 73 ? "B" : g >= 69 ? "B-" : g >= 65 ? "C+" : g >= 60 ? "C" : g >= 55 ? "C-" : g >= 48 ? "D" : "F");
+/** The running grade from the downs played so far (the same sum session.ts finishes with). */
+const gradeSoFar = (reports: DownReport[]) => (reports.length ? Math.round(Math.max(0, Math.min(100, 60 + (22 * reports.reduce((t, r) => t + r.score, 0)) / reports.length))) : null);
+
+const HOW: Record<"qb" | "skill" | "def", string> = {
+  qb: "Tap the field to snap. Pull back and let go to throw. The stick moves you in the pocket.",
+  skill: "The stick moves you; let go and he runs the play. Press CUT as you reach the gold mark. Tap CATCH as the ball arrives.",
+  def: "The stick moves you; let go and he does his job. Right side of the field: tap to tackle or swat, swipe up to go for the pick.",
+};
+
+/** The stat line a person reads after a game, from the contract's stat keys. */
+export function lineText(pos: FootballPos, s: Record<string, number>): string {
+  const g = (k: string) => s[k] ?? 0;
+  const parts: string[] = [];
+  if (g("att")) parts.push(`${g("cmp")}/${g("att")}, ${g("pyd")} yds${g("ptd") ? `, ${g("ptd")} TD` : ""}${g("int") ? `, ${g("int")} INT` : ""}`);
+  if (g("car")) parts.push(`${g("car")} car, ${g("ryd")} yds${g("rtd") ? `, ${g("rtd")} TD` : ""}`);
+  if (g("tgt")) parts.push(`${g("rec")} rec on ${g("tgt")} targets, ${g("recyd")} yds${g("rectd") ? `, ${g("rectd")} TD` : ""}`);
+  if (pos === "EDGE" || pos === "LB" || pos === "CB" || pos === "S") {
+    const d = [g("tkl") ? `${g("tkl")} tkl` : "", g("sack") ? `${g("sack")} sack` : "", g("dint") ? `${g("dint")} INT` : "", g("pd") ? `${g("pd")} PD` : "", g("ff") ? `${g("ff")} FF` : "", g("allow") ? `${g("allow")} catches allowed` : ""].filter(Boolean);
+    parts.push(d.length ? d.join(", ") : "No stats");
+  }
+  return parts.join(" · ") || `${g("snaps")} snaps`;
+}
+
+export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
+  const [sess] = useState(() => new CareerSession(ask));
+  const [beat, setBeat] = useState<Beat | null>(null);
+  const [stage, setStage] = useState<"intro" | "huddle" | "play" | "after" | "final">("intro");
+  const [rep, setRep] = useState<DownReport | null>(null);
+  const [ready, setReady] = useState(false);
+  const [, setPhase] = useState<FieldPhase>("pre");
+  const [, bump] = useState(0);
+  const [prefs] = useJumpPrefs();
+  const final = useRef<GameResult | null>(null);
+  const job = sess.job;
+  const pos = sess.pos;
+  const onD = job === "def";
+  const [home, away] = ask.home ? [ask.us, ask.them] : [ask.them, ask.us];
+  const us = useMemo(() => asTeam(ask.us), [ask.us]);
+  const kit = useMemo(() => (onD ? kitForDefense : kitFor)({ c: ask.us.c, c2: ask.us.c2, nick: ask.us.name, ab: ask.us.ab }, { c: ask.them.c, c2: ask.them.c2, nick: ask.them.name, ab: ask.them.ab }, { c: home.c, ab: home.ab }), [ask, onD, home]);
+
+  const toNext = () => {
+    const b = sess.next();
+    setRep(null);
+    setReady(false);
+    if (!b) {
+      final.current = sess.result();
+      setBeat(null);
+      setStage("final");
+    } else {
+      setBeat(b);
+      setStage("huddle");
+    }
+  };
+  const down = beat?.down ?? null;
+  const career = useMemo(() => (down ? { me: sess.me.id, job, step: () => down.step() } : undefined), [down, sess, job]);
+  // After a down, move on by itself if the person doesn't.
+  useEffect(() => {
+    if (stage !== "after" || !rep) return;
+    const big = rep.result.td || rep.result.kind === "int" || Math.abs(rep.score) >= 1.5;
+    const t = setTimeout(() => (sess.done(rep), toNext()), big ? 5200 : 3400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, rep]);
+
+  const onResult = (_r: PlayResult) => {
+    if (!down || stage === "after") return;
+    setRep(down.report());
+    setStage("after");
+  };
+  const g = sess.game;
+  const q = beat?.q;
+  const grade = gradeSoFar(sess.reports);
+  const header = (
+    <ScoreBug home={asTeam(home)} away={asTeam(away)} score={g.score} q={g.q} clock={g.clock} down={stage === "final" ? undefined : q?.down} togo={stage === "final" ? undefined : q?.togo} yl={stage === "final" ? undefined : q?.yl} note={stage === "final" ? "Final" : (ask.stakes ?? "")} onClose={onQuit} />
+  );
+  const leaveNote = "Leaving now throws this game away. Nothing from it counts.";
+
+  // ---- before kick-off
+  if (stage === "intro") {
+    return (
+      <Screen team={us} leaveNote={leaveNote} className="flex flex-col bg-background">
+        {header}
+        <div className="flex min-h-0 flex-1 items-center justify-center px-6">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-surface p-4">
+            <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
+              {ask.mode === "moments" ? "Moments" : "Full game"} · {POS_LABEL[pos]}
+            </div>
+            <div className="mt-1 font-display text-3xl leading-none">
+              {ask.home ? "vs" : "at"} {ask.them.name}
+            </div>
+            {ask.stakes && <div className="mt-1 text-sm font-semibold text-[var(--tm-ink)]">{ask.stakes}</div>}
+            <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
+              {ask.mode === "moments" ? "You play the snaps that decide it. The rest runs with you in the lineup." : ask.role.share >= 0.95 ? "You play every snap you're on the field for. The rest fast-forwards." : "You play the drives the coach gives you. The rest fast-forwards."}
+            </p>
+            <p className="mt-2 text-[13px] leading-snug">{HOW[job]}</p>
+            {!!ask.goals?.length && (
+              <ul className="mt-2 text-[13px] leading-snug">
+                {ask.goals.map((x) => (
+                  <li key={x.k + x.v}>Goal: {x.t}</li>
+                ))}
+              </ul>
+            )}
+            <button type="button" onClick={toNext} className="rb-cta mt-3 w-full">
+              Kick off
+            </button>
+          </div>
+        </div>
+      </Screen>
+    );
+  }
+
+  // ---- the final whistle
+  if (stage === "final" && final.current) {
+    const r = final.current;
+    return (
+      <Screen team={us} leaveNote={leaveNote} className="flex flex-col bg-background">
+        {header}
+        <div className="flex min-h-0 flex-1 items-center justify-center px-6">
+          <div className="flex w-full max-w-2xl items-stretch gap-3">
+            <div className="flex w-[150px] shrink-0 flex-col items-center justify-center rounded-2xl border border-border bg-surface p-3 text-center">
+              <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Your grade</div>
+              <div className="font-display text-6xl leading-none text-[var(--tm-ink)]">{letter(r.grade)}</div>
+              <div className="mt-1 text-xs tabular-nums text-muted-foreground">{r.grade} of 100</div>
+              <div className={`mt-2 rounded px-2 py-0.5 text-xs font-bold ${r.won ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>
+                {r.won ? "Won" : r.score[0] === r.score[1] ? "Tied" : "Lost"} {r.score[0]}-{r.score[1]}
+              </div>
+            </div>
+            <div className="min-w-0 flex-1 rounded-2xl border border-border bg-surface p-3">
+              <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Your line</div>
+              <div className="mt-0.5 text-sm font-semibold leading-snug">{lineText(pos, r.stats)}</div>
+              {r.moments.length > 0 && (
+                <ul className="mt-2 text-[13px] leading-snug">
+                  {r.moments.slice(0, 3).map((m, i) => (
+                    <li key={i}>{m.text}</li>
+                  ))}
+                </ul>
+              )}
+              {r.goals && ask.goals && (
+                <ul className="mt-2 text-[13px] leading-snug">
+                  {ask.goals.map((x, i) => (
+                    <li key={x.k + x.v} className={r.goals?.[i] ? "" : "text-muted-foreground"}>
+                      {r.goals?.[i] ? "Done" : "Missed"}: {x.t}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {r.injury && <div className="mt-2 text-[13px] font-semibold text-destructive">{r.injury.what}. Out about {r.injury.weeks} {r.injury.weeks === 1 ? "week" : "weeks"}.</div>}
+              <button type="button" onClick={() => onDone(r)} className="rb-cta mt-3 w-full">
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      </Screen>
+    );
+  }
+  if (!beat || !down || !q) return <Screen team={us} className="bg-background">{header}</Screen>;
+
+  const sim = down.sim;
+  const r = rep?.result ?? null;
+  const play = sim.o.play;
+  return (
+    <Screen team={us} leaveNote={leaveNote} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+      <PlayField
+        sim={sim}
+        kit={kit}
+        side={onD ? "d" : "o"}
+        locked={stage === "huddle" || (stage === "after" && !sim.result)}
+        ready={ready}
+        toGo={stage === "after" ? 0 : q.togo}
+        onPhase={setPhase}
+        onResult={onResult}
+        tap={prefs.tap}
+        sound={prefs.sound}
+        buzz={prefs.buzz}
+        bug={header}
+        career={career}
+        top={
+          stage === "after" && r && rep ? (
+            <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
+              <ResultBanner r={r} def={onD} />
+              <span className="jp-chip">{rep.line}</span>
+              {rep.score !== 0 && (
+                <span className={`rounded px-2 py-0.5 text-[11px] font-black uppercase tracking-wider ${rep.score > 0 ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground"}`}>
+                  Your grade {rep.score > 0 ? "up" : "down"}
+                </span>
+              )}
+            </div>
+          ) : stage === "huddle" ? (
+            <div className="mt-2 flex flex-col items-center gap-1">
+              {beat.why && <span className="jp-first-down">{beat.why}</span>}
+              {beat.since.length > 0 && (
+                <div className="max-w-md border-l-4 border-[var(--tm-ink)] bg-background/90 px-3 py-1.5 text-left text-xs leading-5">
+                  {beat.since.map((l, i) => (
+                    <div key={i}>{l}</div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="mt-2 flex justify-center">
+              <span className="jp-chip">{down.task}</span>
+            </div>
+          )
+        }
+        panel={
+          stage === "after" ? (
+            <button type="button" onClick={() => rep && (sess.done(rep), toNext())} className="rb-cta w-full">
+              {sess.over ? "Final whistle" : "Next snap"}
+            </button>
+          ) : stage === "huddle" ? (
+            <div className="flex items-stretch gap-2 rounded-xl border border-white/15 bg-background/85 p-2 backdrop-blur-md">
+              <div className="min-w-0 flex-1 px-1">
+                <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                  {ord(q.down)} &amp; {q.togo} on {spot(q.yl)} · {onD ? `Coach calls ${LOOK_NAME[sim.o.look].toLowerCase()}` : `Coach calls ${play.name}`}
+                  {grade != null && <span className="ml-2 text-foreground">Grade {letter(grade)}</span>}
+                </div>
+                <div className="mt-0.5 text-[15px] font-semibold leading-snug">{down.task}</div>
+                {beat.options.length > 1 && (
+                  <div className="mt-1.5 flex gap-1.5">
+                    {beat.options.map((o, i) => (
+                      <button
+                        key={o.play.id}
+                        type="button"
+                        aria-pressed={o.play.id === play.id}
+                        onClick={() => (sess.choose(i), bump((n) => n + 1))}
+                        className={`min-w-0 flex-1 rounded-lg px-2 py-1.5 text-left ${o.play.id === play.id ? "bg-primary text-primary-foreground" : "bg-secondary"}`}
+                      >
+                        <div className="truncate text-[13px] font-bold leading-tight">{o.play.name}</div>
+                        <div className="truncate text-[10px] leading-tight opacity-80">{i === 0 ? "Coach's call" : o.why}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <button type="button" onClick={() => (setStage("play"), job === "qb" ? undefined : setReady(true))} className="jp-snap !ml-0">
+                {job === "qb" ? "BREAK" : "READY"}
+                <span>{job === "qb" ? "then tap to snap" : "the ball is snapped for you"}</span>
+              </button>
+            </div>
+          ) : null
+        }
+      />
+    </Screen>
+  );
+}
