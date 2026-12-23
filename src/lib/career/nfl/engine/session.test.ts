@@ -1,0 +1,192 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { makeRng } from "@/lib/games/rng";
+import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
+import { DEF_LOOKS, PASS_PLAYS } from "@/lib/rebuild/play/design";
+import { PlaySim, replayDown } from "@/lib/rebuild/play/sim";
+import type { RebuildPack } from "@/lib/rebuild/pack";
+import { newSave, rosterOf } from "@/lib/rebuild/season";
+import type { CareerPlayer, FootballPos, GameAsk, GameMode } from "../../contract";
+import { autoDown } from "./auto";
+import { CareerDown } from "./down";
+import { CareerSession } from "./session";
+import { tables } from "./tables";
+
+const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as RebuildPack;
+const save = newSave(pack, 6, 0, 3);
+const T = tables();
+
+function player(pos: FootballPos, age = 24, starter = 0): CareerPlayer {
+  const b = T[pos].starters[starter]!.build;
+  return {
+    id: "me-1", first: "Test", last: "Player", num: "7", town: "", origin: "", sport: "nfl", pos, age, body: b.body, ceil: b.ceil, now: T[pos].start(b, age), part: {}, points: 0, breaks: 0,
+    look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "", color: "" }, beard: { style: "", color: "" }, shape: {}, tattoos: {} },
+    gear: {}, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 10,
+  };
+}
+function ask(pos: FootballPos, mode: GameMode, seed = 11, over: Partial<GameAsk> = {}): GameAsk {
+  const side = (t: number) => ({ name: save.teams[t]!.nick, ab: save.teams[t]!.ab, c: "#111111", c2: "#eeeeee", ovr: 80, roster: rosterOf(save, t) });
+  return { sport: "nfl", mode, level: "pro", seed, player: player(pos), us: side(6), them: side(20), home: true, role: { starter: true, share: 1 }, trust: 70, chem: 70, ...over };
+}
+/** Play a game with the scripted thumb. */
+function play(a: GameAsk, skill = 0.7) {
+  const s = new CareerSession(a);
+  const thumb = makeRng(a.seed + 99);
+  let n = 0;
+  for (let b = s.next(); b && n < 400; b = s.next(), n++) s.done(autoDown(b.down, skill, thumb));
+  return { s, r: s.result(), n };
+}
+
+describe("career football: one game as one player", () => {
+  it("a full game: every position plays its snaps, the score and his line come from the league's own book", () => {
+    for (const pos of ["QB", "RB", "WR", "CB"] as FootballPos[]) {
+      const { s, r, n } = play(ask(pos, "full"));
+      expect(s.over, pos).toBe(true);
+      // His unit's snaps in a game: a few dozen.
+      expect(n, pos).toBeGreaterThan(35);
+      expect(n, pos).toBeLessThan(110);
+      expect(r.mode).toBe("full");
+      expect(r.score).toEqual(s.score);
+      expect(r.won).toBe(r.score[0] > r.score[1]);
+      expect(r.plays, pos).toBe(n);
+      expect(r.stats["snaps"], pos).toBe(n);
+      expect(r.grade, pos).toBeGreaterThan(25);
+      expect(r.grade, pos).toBeLessThan(99);
+      expect(r.growth.length, pos).toBeGreaterThan(1);
+      expect(r.wear, pos).toBeGreaterThan(0);
+      expect(r.wear, pos).toBeLessThanOrEqual(10);
+      const book = s.game.result().players["me-1"];
+      if (pos === "QB") {
+        expect(r.stats["att"], pos).toBeGreaterThan(12);
+        expect(r.stats["pyd"]).toBe(book?.py);
+      }
+      if (pos === "RB") expect(r.stats["car"], pos).toBeGreaterThan(5);
+      if (pos === "WR") expect((r.stats["tgt"] ?? 0) + 0, pos).toBeGreaterThan(1);
+      if (pos === "CB") expect(r.growth.some((g) => g.group === "cov"), pos).toBe(true);
+    }
+  }, 120_000);
+
+  it("moments: four to six situations of up to three snaps, the rest simulated with him in the lineup", () => {
+    for (const pos of ["QB", "WR", "CB"] as FootballPos[])
+      for (const seed of [3, 8, 21]) {
+        const { s, r, n } = play(ask(pos, "moments", seed));
+        expect(s.over).toBe(true);
+        expect(n, `${pos} ${seed}`).toBeGreaterThanOrEqual(4);
+        expect(n, `${pos} ${seed}`).toBeLessThanOrEqual(18);
+        // He was still on the field for the rest of it.
+        expect(r.stats["snaps"], `${pos} ${seed}`).toBeGreaterThan(n + 15);
+        expect(r.mode).toBe("moments");
+      }
+  }, 120_000);
+
+  it("a backup plays his share of the drives and no more", () => {
+    const full = play(ask("RB", "full", 5)).n;
+    const part = play(ask("RB", "full", 5, { role: { starter: false, share: 0.3 } })).n;
+    expect(part).toBeLessThan(full * 0.7);
+    expect(part).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("the same game twice is the same game", () => {
+    const a = play(ask("WR", "full", 17)).r;
+    const b = play(ask("WR", "full", 17)).r;
+    expect(a).toEqual(b);
+  }, 60_000);
+
+  it("a trusted quarterback gets choices; an untrusted one gets the play sent in", () => {
+    expect(new CareerSession(ask("QB", "full", 4, { trust: 10 })).next()?.options.length).toBe(1);
+    expect(new CareerSession(ask("QB", "full", 4, { trust: 50 })).next()?.options.length).toBe(2);
+    const s = new CareerSession(ask("QB", "full", 4, { trust: 90 }));
+    const b = s.next()!;
+    expect(b.options.length).toBe(3);
+    s.choose(2);
+    expect(b.down.sim.o.play.id).toBe(b.options[2]!.play.id);
+  });
+
+  it("goals are checked against his own line", () => {
+    const r = play(ask("QB", "full", 9, { goals: [{ k: "att", v: 1, t: "Throw a pass" }, { k: "ptd", v: 30, t: "Thirty touchdowns" }] })).r;
+    expect(r.goals).toEqual([true, false]);
+  }, 60_000);
+});
+
+describe("career football: one down, graded on his own job", () => {
+  const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
+  const down = (pos: FootballPos, id: string, k: number, play = PASS_PLAYS[k % PASS_PLAYS.length]!, chem = 60) => new CareerDown({ off: L(6), def: L(20), play, look: DEF_LOOKS[k % 4]!, los: 30, togo: 10, rng: makeRng(700 + k), me: id, pos, chem });
+
+  it("the receiver's stick is his own, and letting go hands him back to the route", () => {
+    const wr = L(6).WR[0]!;
+    const d = down("WR", wr.id, 1, PASS_PLAYS.find((p) => p.id === "curls")!);
+    d.sim.snap();
+    expect(d.sim.userOff).toBe(wr.id);
+    const x0 = d.me.x;
+    d.sim.moveMe(1, 0);
+    for (let i = 0; i < 40; i++) d.sim.step();
+    expect(d.me.x).toBeGreaterThan(x0 + 3);
+    d.sim.moveMe(0, 0);
+    const y0 = d.me.y;
+    for (let i = 0; i < 40 && !d.sim.result; i++) d.sim.step();
+    expect(d.me.y).toBeGreaterThan(y0 + 2);
+    // Recorded like any other input: the down replays exactly.
+    const again = replayDown(d.sim.o, JSON.parse(JSON.stringify(d.sim.inputs)), d.sim.tick);
+    expect([again.byId.get(wr.id)!.x, again.byId.get(wr.id)!.y]).toEqual([d.me.x, d.me.y]);
+  });
+
+  it("a cut pressed on time wins more breaks than no cut at all", () => {
+    const wr = L(6).WR[0]!;
+    const run = (skill: number) => {
+      let open = 0;
+      for (let k = 0; k < 120; k++) {
+        const d = down("WR", wr.id, k, PASS_PLAYS.find((p) => p.id === (k % 2 ? "curls" : "slants"))!, 0);
+        const thumb = makeRng(k);
+        d.sim.snap();
+        // Seconds his ring is green once he has made his break.
+        for (let i = 0; i < 60 * 4 && !d.sim.result && d.sim.phase === "live"; i++) {
+          const nb = d.sim.nextBreak();
+          if (nb && nb.eta < 0.12 && nb.eta > 0.08 && thumb.next() < skill) d.sim.cut();
+          d.sim.step();
+          if (d.sim.t > 1 && d.sim.rings[wr.id] === 2) open += 1 / 60;
+        }
+      }
+      return open / 120;
+    };
+    expect(run(1)).toBeGreaterThan(run(0) * 1.15);
+  }, 60_000);
+
+  it("the quarterback looks for a receiver he trusts", () => {
+    const wr = L(6).WR[1]!;
+    const tgt = (chem: number) => {
+      let n = 0;
+      for (let k = 0; k < 160; k++) {
+        const d = down("WR", wr.id, k, PASS_PLAYS[k % PASS_PLAYS.length]!, chem);
+        const r = autoDown(d, 0.6, makeRng(k)).result;
+        if (r.target === wr.id && r.kind !== "run") n++;
+      }
+      return n;
+    };
+    expect(tgt(95)).toBeGreaterThan(tgt(10) * 1.3);
+  }, 60_000);
+
+  it("the grade is about him: a sack with no time is not on the quarterback, a throw into coverage is", () => {
+    const qb = L(6).QB;
+    let quick = 0;
+    let slow = 0;
+    let picks = 0;
+    for (let k = 0; k < 300 && (quick < 3 || picks < 3); k++) {
+      const d = down("QB", qb.id, k);
+      const rep = autoDown(d, 0.6, makeRng(k));
+      if (rep.result.kind === "sack") {
+        if (d.sim.t <= 3.6) (quick++, expect(rep.score).toBe(0));
+        else (slow++, expect(rep.score).toBeLessThan(0));
+      }
+      if (rep.result.kind === "int") (picks++, expect(rep.score).toBeLessThan(-1));
+      if (rep.result.kind === "pass") expect(rep.score).toBeGreaterThan(-0.5);
+      expect(rep.line.length).toBeGreaterThan(3);
+    }
+    expect(quick + slow).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("nothing changes for a game that isn't a career game", () => {
+    const o = () => ({ off: L(6), def: L(20), play: PASS_PLAYS[3]!, look: DEF_LOOKS[1]!, los: 30, rng: makeRng(5) });
+    const a = new PlaySim(o());
+    expect(a.userOff).toBeNull();
+  });
+});

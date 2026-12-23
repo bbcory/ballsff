@@ -204,7 +204,15 @@ export function PlayField({
   busy = false,
   shownN = 0,
   onLine,
+  career,
 }: {
+  /**
+   * Career mode only: the person plays ONE man (`me`, a player id). `step` takes the place of the down's own step
+   * and also moves everybody the person isn't (lib/career/nfl/engine/down.ts). A back or receiver gets a stick for
+   * his own feet and a CUT button, the ball is snapped for him once `ready` is true, and the run controls only
+   * appear when the ball is his. Left out, nothing on this screen changes.
+   */
+  career?: { me: string; job: "qb" | "skill" | "def"; step: () => void } | undefined;
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
   kit: Kit;
@@ -307,8 +315,14 @@ export function PlayField({
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
   void shownN;
   const covered = !!sheet;
-  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine });
-  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine };
+  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career });
+  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career };
+  /** Career: is the ball in the person's own hands? (Always true outside Career: every ball carrier is yours.) */
+  const ballMine = (s: PlaySim) => !cb.current.career || (s.carrier()?.id === cb.current.career.me && s.ball.held === cb.current.career.me);
+  /** Career, a back or receiver: his own stick is live (the ball is somebody else's, or nobody's yet). */
+  const myFeet = (s: PlaySim) => cb.current.career?.job === "skill" && !ballMine(s);
+  const [mineNow, setMineNow] = useState(true);
+  const mineRef = useRef(true);
   useEffect(() => setGameSound(sound), [sound]);
   // Leaving the field stops the crowd.
   useEffect(() => () => crowdBed(false), []);
@@ -463,7 +477,7 @@ export function PlayField({
       const held = isPaused() && !cb.current.human;
       acc += fx.current.freeze > 0 || held ? 0 : dt * (fx.current.slow > 0 ? 0.35 : 1);
       const onD = cb.current.side === "d";
-      if (onD && !cb.current.human && s.phase === "pre") {
+      if (((onD && !cb.current.human) || cb.current.career?.job === "skill") && s.phase === "pre") {
         // The offense breaks the huddle and snaps it a beat after you say you're ready.
         readyFor.current = cb.current.ready ? readyFor.current + dt : 0;
         // The offense is the one who snaps it in a real game, so there's no wait: Ready means go.
@@ -475,14 +489,17 @@ export function PlayField({
       }
       while (acc >= DT) {
         acc -= DT;
-        if (onD && !cb.current.human) botStep(s);
-        s.step(DT);
+        if (cb.current.career) cb.current.career.step();
+        else {
+          if (onD && !cb.current.human) botStep(s);
+          s.step(DT);
+        }
       }
       const frameEvents = s.events.splice(0);
       if (frameEvents.some((e) => e === "motion" || e === "set" || e === "audible" || e === "shift")) cb.current.onLine?.();
       for (const e of frameEvents) {
         // On defense the screen moves you to the play: the ball's in the air, or somebody just got it.
-        if (onD && cb.current.autoSwitch && (e.startsWith("throw:") || e === "catch" || e === "handoff" || e === "scramble")) {
+        if (onD && cb.current.autoSwitch && !cb.current.career && (e.startsWith("throw:") || e === "catch" || e === "handoff" || e === "scramble")) {
           if (s.switchDef(1)) touch.current = null;
         }
         // A beat of slow motion when the ball goes up, so there's time to find it (not online: both phones share one clock).
@@ -526,7 +543,9 @@ export function PlayField({
       }
       stage.current?.events(s, frameEvents);
       // The ball is up: show CATCH, with a ring that closes as it comes down (press as the ring meets the button).
-      const up = !onD && s.phase === "air" && !!s.ball.air;
+      const up = !onD && s.phase === "air" && !!s.ball.air && (!cb.current.career || s.ball.air.to === cb.current.career.me);
+      const mine = ballMine(s);
+      if (mine !== mineRef.current) setMineNow((mineRef.current = mine));
       if (up !== airRef.current) {
         setAirNow((airRef.current = up));
         if (up) setAirOpen(s.catchIsOpen);
@@ -593,6 +612,8 @@ export function PlayField({
         side: cb.current.side,
         plain: cb.current.calling,
         flip: onD,
+        me: cb.current.career?.me,
+        cut: cb.current.career?.job === "skill" && s.phase === "live" && !cb.current.calling ? s.nextBreak() : undefined,
         aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: aim.kind, on: aim.on, free: freeAim.current, settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] as [number, number, number, number] } : undefined,
       };
       if (o3 && over.current && tp && replayAt.current !== null) {
@@ -615,6 +636,10 @@ export function PlayField({
       } else if (o3 && over.current) {
         // 3D: the camera sits behind your team and follows the play; words and thin lines go on the canvas above.
         const want = camFor(s, onD, cover, v.h, v.w > v.h);
+        // Career, a back or receiver: the camera is on him until the ball is somebody's.
+        const cm = cb.current.career?.job === "skill" ? s.byId.get(cb.current.career.me) : undefined;
+        if (cm && (s.phase === "pre" || s.phase === "motion")) want.fx = (want.fx + cm.x) / 2;
+        else if (cm && s.phase === "live") Object.assign(want, { fx: cm.x, fy: Math.max(s.qb.y + 3, cm.y - 2), pan: 0.8 });
         // A new down opens on a high, wide shot off to one side and settles in behind your team.
         // (Not when the play on the same down changed: that flew the camera in from the stands on every tap of the sheet.)
         const was = camSim.current;
@@ -675,6 +700,19 @@ export function PlayField({
       // Before the snap: a tap on a defender takes him, a drag walks your man to where you want him.
       if (!s.result) touch.current = { kind: "steer", id: e.pointerId, at: performance.now(), x: px, y: py };
       return;
+    }
+    const cz = cb.current.career;
+    if (cz && cz.job !== "def") {
+      // Career: before the snap nothing on the grass is his to touch unless he's the quarterback.
+      if (cz.job === "skill" && (s.phase === "pre" || s.phase === "motion")) return;
+      if (myFeet(s)) {
+        // A back or receiver: a thumb on the grass is his stick; with the ball coming to him it is also the catch.
+        if (s.phase === "air" && s.ball.air?.to === cz.me) s.grab();
+        touch.current = { kind: "steer", id: e.pointerId, at: performance.now(), x: px, y: py };
+        return;
+      }
+      // The quarterback has handed it off or thrown it: the rest of the play isn't his.
+      if (cz.job === "qb" && (s.phase === "air" || (s.phase === "run" && !ballMine(s)))) return;
     }
     if (s.phase === "air") {
       // The ball's in the air: any touch on the field is the catch button.
@@ -745,6 +783,7 @@ export function PlayField({
       // Before the snap a small wobble is a tap, not a move.
       if (s.phase !== "pre" || Math.hypot(px - t.x, py - t.y) > 12) s.moveDef((px - t.x) / 45, -(py - t.y) / 45);
     }
+    else if (myFeet(s)) s.moveMe((px - t.x) / 45, -(py - t.y) / 45);
     else if (performance.now() - t.at > 120) s.steerDir((px - t.x) / 45, -(py - t.y) / 45);
   };
   const onUp = (e: PEvent) => {
@@ -789,13 +828,14 @@ export function PlayField({
     } else if (cb.current.side === "d") {
       s.moveDef(0, 0);
       // A quick tap on the left half during the play: take the defender nearest the ball.
-      if (s.phase !== "pre" && !s.result && now - t.at < 220 && Math.hypot(px - t.x, py - t.y) <= 12) s.switchDef();
-      if (s.phase === "pre" && Math.hypot(px - t.x, py - t.y) <= 12) {
+      if (!cb.current.career && s.phase !== "pre" && !s.result && now - t.at < 220 && Math.hypot(px - t.x, py - t.y) <= 12) s.switchDef();
+      if (!cb.current.career && s.phase === "pre" && Math.hypot(px - t.x, py - t.y) <= 12) {
         const [wx, wy] = worldAt(px, py);
         const near = s.ents.filter((x) => x.side === "d").sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
         if (near && Math.hypot(near.x - wx, near.y - wy) <= 2.6) s.control(near.id);
       }
-    } else {
+    } else if (myFeet(s)) s.moveMe(0, 0);
+    else {
       s.steerDir(0, 0);
       // Quick flicks: sideways = juke, up = lower the shoulder.
       if (now - t.at < 260) {
@@ -814,6 +854,7 @@ export function PlayField({
     touch.current = null;
     simRef.current?.moveQb(0, 0);
     simRef.current?.steerDir(0, 0);
+    if (cb.current.career?.job === "skill") simRef.current?.moveMe(0, 0);
   };
 
   // ---- the stick
@@ -827,6 +868,7 @@ export function PlayField({
     if (m > 1) [dx, dy] = [dx / m, dy / m];
     setStick([dx, dy]);
     if (cb.current.side === "d") s?.moveDef(-dx, dy);
+    else if (s && myFeet(s)) s.moveMe(dx, -dy);
     else if (s?.phase === "live") s.moveQb(dx, -dy);
     else if (s?.phase === "run") s.steerDir(dx, -dy);
   };
@@ -836,6 +878,7 @@ export function PlayField({
     else {
       simRef.current?.moveQb(0, 0);
       simRef.current?.steerDir(0, 0);
+      if (cb.current.career?.job === "skill") simRef.current?.moveMe(0, 0);
     }
   };
   // Leaving the pocket: carry the stick's direction over to the run.
@@ -876,7 +919,7 @@ export function PlayField({
         {!covered && top}
       </div>
       {covered && phase === "pre" && <div className="absolute inset-0 z-[15]">{sheet}</div>}
-      {coach && !locked && (phase === "live" || phase === "run") && (
+      {coach && !career && !locked && (phase === "live" || phase === "run") && (
         <div className="pointer-events-none absolute inset-x-0 top-[88px] z-10 flex justify-center px-6">
           <span className="animate-in fade-in zoom-in-95 rounded-2xl bg-background/85 px-4 py-2 text-center text-sm font-semibold leading-snug shadow-lg duration-200">
             {coach === "pass" ? (
@@ -920,7 +963,7 @@ export function PlayField({
             <div className="flex flex-col items-end gap-2">
               <span className="pointer-events-none jp-chip">{D_HINT[dAct]}</span>
               <div className="flex items-end gap-1.5 pr-1">
-                <button type="button" onPointerDown={() => simRef.current?.switchDef()} className={`${round} ${glass} h-[46px] w-[46px] text-[9px]`}>
+                <button type="button" onPointerDown={() => simRef.current?.switchDef()} className={`${round} ${glass} h-[46px] w-[46px] text-[9px] ${career ? "hidden" : ""}`}>
                   SWITCH
                 </button>
                 {dAct === "hit" && (
@@ -958,7 +1001,17 @@ export function PlayField({
               <span className="mt-1 font-sans text-[8px] font-bold uppercase tracking-wider opacity-80">{airOpen ? "tap late: in stride" : "tap late: win it"}</span>
             </button>
           </div>
-        ) : phase === "live" ? (
+        ) : career?.job === "skill" && (phase === "live" || phase === "run") && !mineNow ? (
+          <div className="flex items-end justify-between">
+            {pad}
+            {phase === "live" && (
+              <button type="button" onPointerDown={() => simRef.current?.cut()} className={`${round} h-[92px] w-[92px] flex-col bg-primary text-primary-foreground`}>
+                <span className="text-xl">CUT</span>
+                <span className="mt-1 font-sans text-[8px] font-bold uppercase tracking-wider opacity-80">as you hit the mark</span>
+              </button>
+            )}
+          </div>
+        ) : career?.job === "qb" && phase === "run" && !mineNow ? null : phase === "live" ? (
           <div className="flex items-end justify-between">
             {pad}
             <div className="flex items-end gap-2.5">
