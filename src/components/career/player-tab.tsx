@@ -237,7 +237,9 @@ function Badges({ kit, save, put, onBack }: { kit: Kit; save: CareerSave; put: (
   );
 }
 
-function Moves({ anims, p, names, put, onBack }: { anims: AnimSet[]; p: CareerPlayer; names: Record<string, string>; put: (p: CareerPlayer) => void; onBack: () => void }) {
+function Moves({ anims: every, p, names, put, onBack }: { anims: AnimSet[]; p: CareerPlayer; names: Record<string, string>; put: (p: CareerPlayer) => void; onBack: () => void }) {
+  // Football's sets say who they're for: a quarterback never sees a pass rusher's moves.
+  const anims = every.filter((a) => { const who = (a as AnimSet & { positions?: string[] }).positions; return !who || who.includes(p.pos); });
   const slots = [...new Map(anims.map((a) => [a.slot, a.slotName])).entries()];
   return (
     <Page title="Moves" onBack={onBack}>

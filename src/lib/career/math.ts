@@ -117,11 +117,12 @@ export function growFrom(p: CareerPlayer, r: GameResult, kit: EngineKit, coachin
   return out;
 }
 
-/** A year older: the body fades by the table's rate, faster with heavy wear. Skill never does. */
+/** A year older: the body fades by the table's rate, faster with heavy wear, and how far it can come back drops with it. Skill never fades. */
 export function birthday(p: CareerPlayer, kit: EngineKit): CareerPlayer {
   const { fade } = kit.growth.age(p.pos, p.age + 1);
   const now = { ...p.now };
   const part = { ...p.part };
+  const ceil = { ...p.ceil };
   if (fade > 0)
     for (const k of kit.growth.physical) {
       if (!(k in now)) continue;
@@ -129,8 +130,10 @@ export function birthday(p: CareerPlayer, kit: EngineKit): CareerPlayer {
       const drop = Math.ceil(-Math.min(0, f));
       now[k] = Math.max(25, now[k]! - drop);
       part[k] = f + drop;
+      // Training wins back about a third of what a year takes, never all of it.
+      if (ceil[k] !== undefined) ceil[k] = Math.max(now[k]!, Math.min(ceil[k]!, now[k]! + Math.max(1, Math.round(drop / 3))));
     }
-  return { ...p, age: p.age + 1, now, part };
+  return { ...p, age: p.age + 1, now, part, ceil };
 }
 
 /** One training point: a whole point where he's far from his ceiling, less where he's near. */
