@@ -264,7 +264,7 @@ export function showAsk(w: HoopsWorld, p: CareerPlayer, mode: GameMode): GameAsk
   }
   const seed = mixSeed(w.seed, `show:${w.season}`);
   return {
-    sport: "nba", mode, level: "college", seed, player: p, home: true,
+    sport: "nba", mode, level: "college", seed, player: p, home: false, // the visitors wear white
     us: side("Team White", "WHT", "#e5e7eb", "#111827", [mePlayer(p), ...teams[0]!.map(toPlayer)]),
     them: side("Team Black", "BLK", "#111827", "#e5e7eb", teams[1]!.map(toPlayer)),
     role: { starter: true, share: 0.62 }, trust: 50, chem: 45, stakes: "Thirty general managers in folding chairs.", goals: goalsFor(p, 0.62, 40, seed),
