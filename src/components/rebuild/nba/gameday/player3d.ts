@@ -588,7 +588,12 @@ export class Rig {
   private fresh = true;
   private side = 1;
   private sideK = 1;
+  /** Dribbles that hit the floor since the screen last asked. */
+  bounces = 0;
   private hadBall = false;
+  /** Seconds left of securing a rebound, and what the ball was doing a frame ago. */
+  private grab = 0;
+  private lastBall: RigCtx["ballState"] = "held";
   private glueR = 0;
   private glueL = 0;
   private dribK = 0;
@@ -1099,14 +1104,45 @@ export class Rig {
       lookK = 1;
     }
 
+    if (!has && !s && e.jump > 0 && cx.ballState === "loose") {
+      // Up for the board: both hands go and get it, eyes on the ball, legs long under him.
+      const b = this.toLocal(cx.ball, _a);
+      const y = clamp(b.y, H * 1.02, H * 1.34);
+      const bx = clamp(b.x, -0.22 * H, 0.22 * H);
+      const bz = clamp(b.z, 0.02 * H, 0.26 * H);
+      hR.set(bx + 0.055 * H, y, bz);
+      hL.set(bx - 0.055 * H, y, bz);
+      poleR.set(0.7, -0.5, 0.3);
+      poleL.set(-0.7, -0.5, 0.3);
+      rateR = rateL = 30;
+      wristR = wristL = -0.8;
+      drop = 0;
+      spinePitch = -0.06;
+      hipPitch = 0;
+      stance = 0.07 * H;
+      legsFree = false;
+      lookAt = cx.ball;
+      lookK = 1;
+    }
+    if (has && !this.hadBall && this.lastBall === "loose") this.grab = 0.55;
+    this.grab = Math.max(0, this.grab - dt);
+    this.lastBall = cx.ballState;
+
     if (has && !s) {
-      const held = e.caught < 13;
+      const held = e.caught < 13 || this.grab > 0;
       if (held) {
-        // Just caught it: both hands, ball on the hip away from his man.
-        ballT = _bt.set(this.side * 0.1 * H, H * 0.6, 0.16 * H);
+        // Just caught it: both hands, ball on the hip away from his man. Off the glass he brings it down to his
+        // chin with his elbows out and lands wide.
+        const g = clamp(this.grab / 0.55, 0, 1);
+        ballT = _bt.set(this.side * 0.1 * H * (1 - g), H * lerp(0.6, 0.82, g), lerp(0.16, 0.13, g) * H);
         glueR = glueL = 1;
-        drop = Math.max(drop, 0.05 * H);
-        spinePitch += 0.08;
+        drop = Math.max(drop, (0.05 + 0.07 * g) * H);
+        spinePitch += 0.08 + 0.1 * g;
+        if (g > 0) {
+          stance = 0.13 * H;
+          poleR.set(1, 0.1, -0.2);
+          poleL.set(-1, 0.1, -0.2);
+        }
       } else {
         dribbling = true;
         // Sizing his man up he sits low and wide, the ball out on his hip; on the run he comes up out of it.
@@ -1374,8 +1410,11 @@ export class Rig {
       this.dribK = lerp(this.dribK, dribbling ? 1 : 0, K(11));
       if (dribbling) {
         // Bounce: off the floor sharp, soft at the hand. Lower and quicker while he changes hands.
+        const was = this.drib % 1;
         this.drib += dt * (1.9 + run * 1.3 + crossing * 2.2 + (e.mv > 0 ? 1.2 : 0));
         const beat = this.drib % 1;
+        // The ball meets the floor half way through the beat: the screen plays the bounce.
+        if (was < 0.5 && beat >= 0.5) this.bounces++;
         const top = H * (0.44 - crossing * 0.14 - (e.mv > 0 ? 0.06 : 0));
         const y = CT.ballR + (top - CT.ballR) * Math.abs(Math.cos(Math.PI * beat)) ** 1.25;
         _bt.set(sd * 0.2 * H, y, 0.09 * H + clamp(vf, -4, 14) * 0.05 + crossing * 0.07 * H);

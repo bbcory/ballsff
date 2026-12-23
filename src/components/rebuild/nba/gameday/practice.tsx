@@ -18,7 +18,7 @@ import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { GameScreen, isPaused, localDelta, localXY, usePause } from "../../gameday/sideways";
 import type { Court3D, CourtKit } from "./court3d";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
-import { crowdBed, setGameSound, sfx, unlockGameSound } from "../../gameday/sound";
+import { crowdBed, hoopSfx, setGameSound, sfx, unlockGameSound } from "../../gameday/sound";
 
 const STEP = 1 / 60;
 const GRADE_WORD: Record<Grade, string> = { perfect: "PERFECT", good: "GOOD", ok: "", early: "EARLY", late: "LATE" };
@@ -130,23 +130,30 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 /** What the building sounds like. The crowd is the home team's. */
 function hear(s: HoopSim, ev: Ev, home: number) {
   const ours = (i: number) => (s.ents[i]?.team ?? 0) === home;
-  if (ev.k === "bounce") sfx.tick();
+  const five = s.mode === "half";
+  if (ev.k === "bounce") hoopSfx.dribble();
   else if (ev.k === "pass") sfx.throw(false);
   else if (ev.k === "catch") sfx.catch();
-  else if (ev.k === "move") sfx.juke();
+  else if (ev.k === "move") (sfx.juke(), hoopSfx.squeak());
+  else if (ev.k === "gather" && five && ev.kind === "jumper" && ours(ev.e)) hoopSfx.swell();
   else if (ev.k === "make") {
-    if (ev.kind === "dunk") sfx.bigHit();
-    else if (ev.swish) sfx.throw(true);
-    else sfx.catch();
-    if (s.mode === "half") (ours(ev.e) ? () => sfx.cheer(ev.pts === 3 || ev.kind === "dunk") : sfx.groan)();
-  } else if (ev.k === "miss" && !ev.air) sfx.hit();
-  else if (ev.k === "block") {
+    if (ev.kind === "dunk") hoopSfx.slam();
+    else if (ev.swish) hoopSfx.swish();
+    else hoopSfx.net();
+    if (five) (ours(ev.e) ? () => sfx.cheer(ev.pts === 3 || ev.kind === "dunk") : sfx.groan)();
+  } else if (ev.k === "miss") {
+    if (!ev.air) hoopSfx.rim();
+    if (five && ours(ev.e)) hoopSfx.ooh();
+  } else if (ev.k === "block") {
     sfx.bigHit();
     if (ours(ev.by)) sfx.cheer(true);
   } else if (ev.k === "steal") {
     sfx.snap();
+    hoopSfx.squeak();
     if (ours(ev.by)) sfx.cheer(false);
-  } else if (ev.k === "foul" || ev.k === "period" || ev.k === "clock") sfx.whistle();
+  } else if (ev.k === "flip" && ev.live) hoopSfx.squeak();
+  else if (ev.k === "foul" || ev.k === "clock") sfx.whistle();
+  else if (ev.k === "period" || ev.k === "final") hoopSfx.horn();
 }
 
 interface Call {
@@ -413,6 +420,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (s.game && nowRole !== sideRef.current) setRole(nowRole);
       const me = s.ents[s.ctrl[nowRole]] ?? s.ents[0]!;
       c?.frame(s, kits, dt, me.i);
+      if (c && c.takeBounces() > 0) hoopSfx.dribble();
       if (c && tag.current) {
         const p = c.headOf(me);
         tag.current.style.transform = p ? `translate(${Math.round(p[0])}px, ${Math.round(p[1])}px) translate(-50%, -100%)` : "translate(-999px,-999px)";

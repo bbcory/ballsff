@@ -11,7 +11,7 @@
  */
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { CORNER_Y, CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
+import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
 import { Arena } from "./arena3d";
 import { Fx } from "./fx3d";
 import { hash, Rig, type RigCtx, type TeamLook } from "./player3d";
@@ -381,6 +381,7 @@ export class Court3D {
   private markMat: THREE.MeshBasicMaterial;
   private jobMat: THREE.MeshBasicMaterial;
   private wasMe = -1;
+  private hoops: THREE.Group[] = [];
   private ringInMat: THREE.MeshBasicMaterial;
   private flashT = 9;
   private flashColor = 0xffffff;
@@ -644,6 +645,16 @@ export class Court3D {
     this.scene.add(rack);
   }
 
+  /** How many dribbles hit the floor since last asked (for the sound). */
+  takeBounces(): number {
+    let n = 0;
+    for (const r of this.rigs) {
+      n += r.bounces;
+      r.bounces = 0;
+    }
+    return n;
+  }
+
   /** Floor, walls, lights and the hoop. */
   private build(kit: CourtKit) {
     const { main } = paints(kit);
@@ -825,6 +836,7 @@ export class Court3D {
     }
     hoop.traverse((o) => o.layers.enable(1));
     this.scene.add(hoop);
+    this.hoops.push(hoop);
     }
   }
 
@@ -1232,13 +1244,20 @@ export class Court3D {
     // Bringing it up, the ball handler's feet stay in the picture.
     const back = clamp(Math.max(deep, b.y), 14, 80);
     const far = Math.max(0, back - 28);
-    const cz = (five ? Math.max(back + (wide ? 40 : 51) + far * 0.36, wide ? 72 : 86) : clamp(f.y + (wide ? 37 : 48), wide ? 52 : 64, 104)) + near * 1.25;
+    const cz = (five ? Math.max(back + (wide ? 40 : 51) + far * 0.16, wide ? 72 : 86) : clamp(f.y + (wide ? 37 : 48), wide ? 52 : 64, 104)) + near * 1.25;
     const cy = Math.min(40, (five ? (wide ? 21.5 : 27) + (cz - 72) * 0.3 : (wide ? 15.5 : 20) + (cz - 52) * 0.3) + rise);
-    const lookZ = (five ? deep * 0.62 + 4 - far * 0.02 : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
+    // In the backcourt it looks a few steps ahead of the ball, not at the far basket, so the man bringing it up is
+    // in the middle of the picture and not at its bottom edge.
+    const upK = five ? smooth((back - 44) / 26) : 0;
+    const lookZ = (five ? lerp(deep * 0.62 + 4 - far * 0.02, back - 15, upK) : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
     const k = this.snap ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
     this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, cy, cz), k);
     this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, 3.6, lookZ), k);
     this.snap = false;
+    // Bringing the ball up, the camera is behind the basket he just left: that basket and its stand come out of the
+    // picture so they don't sit on top of the man with the ball.
+    const behind = five && this.camPos.z > CT.len - 12;
+    this.hoops.forEach((h, i) => (h.visible = !(behind && i === 1 - this.end)));
     // Everything above is in the attacking team's view; turn it to face the right basket (about center court).
     this.yaw *= Math.exp(-dt * 5.2);
     if (Math.abs(this.yaw) < 0.002) this.yaw = 0;
