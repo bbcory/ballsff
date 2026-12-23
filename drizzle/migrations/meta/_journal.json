@@ -2115,6 +2115,13 @@
       "when": 1797413261564,
       "tag": "0299_gameday_ranked",
       "breakpoints": true
+    },
+    {
+      "idx": 300,
+      "version": "7",
+      "when": 1797413321564,
+      "tag": "0300_bb_levels_100",
+      "breakpoints": true
     }
   ]
 }

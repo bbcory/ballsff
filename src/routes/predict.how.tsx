@@ -56,7 +56,7 @@ function HowPage() {
         ))}
         <Block title="Levels">
           <p>
-            Everything you earn counts toward your BB Level — 30 levels, each with its own reward: points, bonus packs,
+            Everything you earn counts toward your BB Level — 100 levels, each with its own reward: points, bonus packs,
             guaranteed Vault packs, Set Points, level-only items and extra daily packs.{" "}
             <Link to="/points" search={{ tab: "levels" }} className="font-semibold text-primary">See the ladder</Link>
           </p>

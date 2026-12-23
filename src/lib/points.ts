@@ -31,6 +31,9 @@ export const EARN = {
   challengeSweep: 50,
   /** Clear all 3 challenges on this many days in a fantasy week (Tue–Mon) for the weekly bonus. */
   weeklyBonus: 150,
+  /** Weekly quests (points-goals.ts), and all 4 of them. */
+  quest: 75,
+  questSweep: 200,
   /** Stubs. */
   stub: 25,
   stubLive: 15,
@@ -78,10 +81,26 @@ export function nextStreakBonus(day: number): { at: number; amount: number } {
   return { at, amount: 600 };
 }
 
-/** The streak after checking in today, given the last check-in day (YYYY-MM-DD, Eastern) and its streak. */
-export function nextStreak(lastDay: string | null, streak: number, today: string): number | null {
+/** Streak savers you can hold. One covers one missed day, by itself. */
+export const MAX_SAVERS = 5;
+
+/** How many savers it takes to keep a streak alive today: 0 when nothing was missed, null when it can't be kept. */
+export function saversNeeded(lastDay: string | null, today: string): number | null {
+  if (!lastDay) return null;
+  if (lastDay === today || lastDay === dayBefore(today)) return 0;
+  let day = dayBefore(today);
+  for (let n = 1; n <= MAX_SAVERS; n++) {
+    day = dayBefore(day);
+    if (day === lastDay) return n;
+  }
+  return null;
+}
+
+/** The streak after checking in today, given the last check-in day (YYYY-MM-DD, Eastern), its streak and the savers held. */
+export function nextStreak(lastDay: string | null, streak: number, today: string, savers = 0): number | null {
   if (lastDay === today) return null; // already checked in
-  return lastDay && lastDay === dayBefore(today) ? streak + 1 : 1;
+  const need = saversNeeded(lastDay, today);
+  return need !== null && need <= savers ? streak + 1 : 1;
 }
 
 /** The streak as it stands today: it still counts if the last check-in was today or yesterday. */
@@ -160,7 +179,9 @@ export function dailyChallenges(userId: string, day: string, inLeague: boolean):
 
 /* ------------------------------------------------------------- level */
 
-export const MAX_LEVEL = 30;
+export const MAX_LEVEL = 100;
+/** The climb steepens up to here (the first ladder); from here on every level is a steady step. */
+export const FIRST_LADDER = 30;
 
 export const LEVEL_TIERS = [
   { from: 1, name: "Rookie" },
@@ -170,13 +191,27 @@ export const LEVEL_TIERS = [
   { from: 21, name: "MVP" },
   { from: 26, name: "Legend" },
   { from: 30, name: "Hall of Fame" },
+  { from: 40, name: "Icon" },
+  { from: 50, name: "Immortal" },
+  { from: 60, name: "Titan" },
+  { from: 75, name: "Mythic" },
+  { from: 90, name: "Eternal" },
+  { from: 100, name: "GOAT" },
 ] as const;
 
 /** Lifetime points earned needed to reach a level (level 1 = 0). Spending never lowers it. */
 export function levelThreshold(level: number): number {
   const n = Math.min(MAX_LEVEL, Math.max(1, Math.floor(level)));
   if (n === 1) return 0;
-  return Math.round((300 * Math.pow(n - 1, 1.5)) / 50) * 50;
+  const first = Math.min(n, FIRST_LADDER);
+  // Levels 1-30 are where they always were, so nobody's level moved when the ladder grew.
+  const base = Math.round((300 * Math.pow(first - 1, 1.5)) / 50) * 50;
+  return base + 2400 * Math.max(0, Math.min(n, 50) - 30) + 2700 * Math.max(0, Math.min(n, 75) - 50) + 3000 * Math.max(0, n - 75);
+}
+
+/** Every tier with the levels it covers. */
+export function tierSpans(): { name: string; from: number; to: number }[] {
+  return LEVEL_TIERS.map((t, i) => ({ name: t.name, from: t.from, to: (LEVEL_TIERS[i + 1]?.from ?? MAX_LEVEL + 1) - 1 }));
 }
 
 export function levelTier(level: number): string {
@@ -209,7 +244,8 @@ export type LevelReward =
   | { type: "vault"; floor: VaultFloor; count: number }
   | { type: "set_points"; amount: number }
   | { type: "item"; itemId: string; kind: LevelItemKind; name: string }
-  | { type: "perk"; perk: "free_pack" | "bought_pack"; text: string };
+  | { type: "savers"; count: number }
+  | { type: "perk"; perk: "free_pack" | "bought_pack" | "checkin"; text: string };
 
 /** Level-only items. Never sold; granted on reaching the level (shop_items rows with active = false). */
 export const LEVEL_ITEMS: Record<string, { kind: LevelItemKind; name: string; level: number; emoji?: string; line?: string }> = {
@@ -238,6 +274,37 @@ export const LEVEL_ITEMS: Record<string, { kind: LevelItemKind; name: string; le
   title_lv_hof: { kind: "title", name: "Title: Hall of Famer", level: 30 },
   banner_lv_hof: { kind: "banner", name: "Hall of Fame Banner", level: 30 },
   taunt_lv_hof: { kind: "taunt", name: "Taunt: Hall of Famer", level: 30, emoji: "🏛️", line: "Hall of Famer. Look it up." },
+  name_lv_hof: { kind: "title", name: "Marble Name", level: 33 },
+  banner_lv_vault: { kind: "banner", name: "The Vault", level: 35 },
+  bubble_lv_marble: { kind: "bubble", name: "Marble Bubble", level: 37 },
+  frame_lv_icon: { kind: "frame", name: "Icon Ring", level: 40 },
+  title_lv_icon: { kind: "title", name: "Title: Icon", level: 40 },
+  taunt_lv_icon: { kind: "taunt", name: "Taunt: Icon", level: 40, emoji: "🗿", line: "I'm on the poster." },
+  banner_lv_icon: { kind: "banner", name: "Icon Spotlight", level: 44 },
+  name_lv_icon: { kind: "title", name: "Ember Name", level: 47 },
+  frame_lv_immortal: { kind: "frame", name: "Immortal Ring", level: 50 },
+  title_lv_immortal: { kind: "title", name: "Title: Immortal", level: 50 },
+  taunt_lv_immortal: { kind: "taunt", name: "Taunt: Halfway", level: 50, emoji: "♾️", line: "Level 50. Still warming up." },
+  banner_lv_immortal: { kind: "banner", name: "Immortal Dawn", level: 55 },
+  bubble_lv_immortal: { kind: "bubble", name: "Dawn Bubble", level: 57 },
+  frame_lv_titan: { kind: "frame", name: "Titan Ring", level: 60 },
+  title_lv_titan: { kind: "title", name: "Title: Titan", level: 60 },
+  name_lv_titan: { kind: "title", name: "Titanium Name", level: 65 },
+  banner_lv_titan: { kind: "banner", name: "Titan Forge", level: 70 },
+  taunt_lv_titan: { kind: "taunt", name: "Taunt: Titan", level: 70, emoji: "🌋", line: "You brought a roster. I brought a volcano." },
+  frame_lv_mythic: { kind: "frame", name: "Mythic Ring", level: 75 },
+  title_lv_mythic: { kind: "title", name: "Title: Mythic", level: 75 },
+  bubble_lv_mythic: { kind: "bubble", name: "Mythic Bubble", level: 77 },
+  name_lv_mythic: { kind: "title", name: "Mythic Name", level: 80 },
+  banner_lv_mythic: { kind: "banner", name: "Mythic Tide", level: 85 },
+  frame_lv_eternal: { kind: "frame", name: "Eternal Ring", level: 90 },
+  title_lv_eternal: { kind: "title", name: "Title: Eternal", level: 90 },
+  bubble_lv_eternal: { kind: "bubble", name: "Eternal Bubble", level: 95 },
+  frame_lv_goat: { kind: "frame", name: "GOAT Ring", level: 100 },
+  title_lv_goat: { kind: "title", name: "Title: The GOAT", level: 100 },
+  name_lv_goat: { kind: "title", name: "GOAT Name", level: 100 },
+  banner_lv_goat: { kind: "banner", name: "GOAT Banner", level: 100 },
+  taunt_lv_goat: { kind: "taunt", name: "Taunt: The GOAT", level: 100, emoji: "🐐", line: "Level 100. There is no 101." },
 };
 
 const item = (itemId: string): LevelReward => ({ type: "item", itemId, kind: LEVEL_ITEMS[itemId]!.kind, name: LEVEL_ITEMS[itemId]!.name });
@@ -245,7 +312,8 @@ const pts = (amount: number): LevelReward => ({ type: "points", amount });
 const packs = (count: number): LevelReward => ({ type: "packs", count });
 const vault = (floor: VaultFloor, count = 1): LevelReward => ({ type: "vault", floor, count });
 const sp = (amount: number): LevelReward => ({ type: "set_points", amount });
-const perk = (p: "free_pack" | "bought_pack", text: string): LevelReward => ({ type: "perk", perk: p, text });
+const saver = (count: number): LevelReward => ({ type: "savers", count });
+const perk = (p: "free_pack" | "bought_pack" | "checkin", text: string): LevelReward => ({ type: "perk", perk: p, text });
 
 /** The headline rewards of each level (every level also pays its base points, below). */
 const LADDER: Record<number, LevelReward[]> = {
@@ -278,6 +346,76 @@ const LADDER: Record<number, LevelReward[]> = {
   28: [item("bubble_lv_legend"), packs(6)],
   29: [vault("super"), pts(7500)],
   30: [perk("free_pack", "+3 free packs every day"), item("frame_lv_hof"), item("title_lv_hof"), item("banner_lv_hof"), item("taunt_lv_hof"), vault("black"), pts(10000)],
+  31: [vault("molten"), packs(3)],
+  32: [saver(1), sp(300)],
+  33: [item("name_lv_hof"), packs(3)],
+  34: [vault("goldfoil", 2), pts(3000)],
+  35: [item("banner_lv_vault"), vault("molten", 2)],
+  36: [packs(5), sp(350)],
+  37: [item("bubble_lv_marble"), vault("molten")],
+  38: [vault("goldfoil", 3), pts(3500)],
+  39: [vault("super"), saver(1)],
+  40: [perk("checkin", "+10 on every daily check-in"), item("frame_lv_icon"), item("title_lv_icon"), item("taunt_lv_icon"), vault("super"), pts(6000)],
+  41: [packs(5), sp(400)],
+  42: [vault("molten", 2), pts(2500)],
+  43: [saver(1), packs(4)],
+  44: [item("banner_lv_icon"), vault("goldfoil", 2)],
+  45: [vault("super"), pts(5000)],
+  46: [packs(6), sp(450)],
+  47: [item("name_lv_icon"), vault("molten", 2)],
+  48: [vault("goldfoil", 4), pts(4000)],
+  49: [vault("super"), saver(2)],
+  50: [perk("free_pack", "+4 free packs every day"), item("frame_lv_immortal"), item("title_lv_immortal"), item("taunt_lv_immortal"), vault("black"), pts(12000)],
+  51: [packs(6), sp(500)],
+  52: [vault("molten", 3)],
+  53: [saver(1), pts(4000)],
+  54: [vault("super"), packs(4)],
+  55: [item("banner_lv_immortal"), pts(6000)],
+  56: [vault("goldfoil", 4), sp(500)],
+  57: [item("bubble_lv_immortal"), vault("molten", 2)],
+  58: [packs(8), pts(4000)],
+  59: [vault("super", 2), saver(1)],
+  60: [perk("bought_pack", "+2 packs you can buy every day"), item("frame_lv_titan"), item("title_lv_titan"), vault("super", 2), pts(8000)],
+  61: [packs(6), sp(600)],
+  62: [vault("molten", 3)],
+  63: [pts(6000), saver(1)],
+  64: [vault("super"), packs(5)],
+  65: [item("name_lv_titan"), vault("molten", 3)],
+  66: [packs(8), sp(600)],
+  67: [vault("goldfoil", 5), pts(4000)],
+  68: [vault("super"), saver(1)],
+  69: [packs(8), pts(5000)],
+  70: [perk("checkin", "+20 on every daily check-in"), item("banner_lv_titan"), item("taunt_lv_titan"), vault("super", 2), pts(8000)],
+  71: [packs(8), sp(700)],
+  72: [vault("molten", 4)],
+  73: [saver(2), pts(6000)],
+  74: [vault("super", 2)],
+  75: [item("frame_lv_mythic"), item("title_lv_mythic"), vault("black"), pts(15000)],
+  76: [packs(8), sp(800)],
+  77: [item("bubble_lv_mythic"), vault("molten", 3)],
+  78: [vault("super"), pts(6000)],
+  79: [packs(10), saver(1)],
+  80: [item("name_lv_mythic"), vault("super", 2), pts(8000)],
+  81: [packs(8), sp(800)],
+  82: [vault("molten", 4)],
+  83: [saver(2), pts(7000)],
+  84: [vault("super", 2)],
+  85: [item("banner_lv_mythic"), vault("super"), packs(8)],
+  86: [packs(10), sp(900)],
+  87: [vault("molten", 5)],
+  88: [pts(10000), saver(1)],
+  89: [vault("super", 2), packs(6)],
+  90: [perk("checkin", "+30 on every daily check-in"), item("frame_lv_eternal"), item("title_lv_eternal"), vault("black"), pts(15000)],
+  91: [packs(10), sp(1000)],
+  92: [vault("super", 2)],
+  93: [pts(10000), saver(2)],
+  94: [vault("molten", 6)],
+  95: [item("bubble_lv_eternal"), vault("super", 2)],
+  96: [packs(12), sp(1000)],
+  97: [vault("super", 3)],
+  98: [pts(12000), packs(8)],
+  99: [vault("super", 3), saver(3)],
+  100: [perk("free_pack", "+5 free packs every day"), item("frame_lv_goat"), item("title_lv_goat"), item("name_lv_goat"), item("banner_lv_goat"), item("taunt_lv_goat"), vault("black", 2), pts(50000)],
 };
 
 /** Base points every level pays on top of its headline rewards: 150 + 25 a level. */
@@ -303,17 +441,24 @@ export function levelPacks(level: number): number {
   return levelRewards(level).reduce((n, r) => n + (r.type === "packs" ? r.count : 0), 0);
 }
 
-/** Extra free packs a day from your level: +1 at 15, +2 at 25, +3 at Hall of Fame. */
+/** Added to every daily check-in from your level: 10 at 40, 20 at 70, 30 at 90. */
+export function levelCheckinBonus(level: number): number {
+  return level >= 90 ? 30 : level >= 70 ? 20 : level >= 40 ? 10 : 0;
+}
+
+/** Extra free packs a day from your level: +1 at 15, +2 at 25, +3 at 30, +4 at 50, +5 at 100. */
 export function levelFreePacks(level: number): number {
-  if (level >= MAX_LEVEL) return 3;
+  if (level >= 100) return 5;
+  if (level >= 50) return 4;
+  if (level >= 30) return 3;
   if (level >= 25) return 2;
   if (level >= 15) return 1;
   return 0;
 }
 
-/** Extra packs you can buy a day from your level: +1 at Level 20. */
+/** Extra packs you can buy a day from your level: +1 at Level 20, +2 at 60. */
 export function levelBoughtPacks(level: number): number {
-  return level >= 20 ? 1 : 0;
+  return level >= 60 ? 2 : level >= 20 ? 1 : 0;
 }
 
 /** Plain line for one reward. */
@@ -322,6 +467,7 @@ export function rewardLine(r: LevelReward): string {
   if (r.type === "packs") return r.count === 1 ? "1 bonus pack" : `${r.count} bonus packs`;
   if (r.type === "vault") return `${r.count > 1 ? `${r.count}× ` : ""}${vaultPackName(r.floor)}`;
   if (r.type === "set_points") return `+${r.amount} Set Points`;
+  if (r.type === "savers") return r.count === 1 ? "1 streak saver" : `${r.count} streak savers`;
   if (r.type === "item") return r.name.replace(/^Title: /, "Title · ").replace(/^Taunt: /, "Taunt · ");
   return r.text;
 }
@@ -358,9 +504,12 @@ export function levelItemsBetween(from: number, to: number): string[] {
 /**
  * Level progress counts points earned from playing, not from level rewards
  * themselves (otherwise big level payouts would chain into more levels).
+ * Points handed out by the site admin count up to Level 30 and no further:
+ * the levels after that have to be earned.
  */
-export function levelProgressPoints(lifetimeEarned: number, levelPointsPaid: number): number {
-  return Math.max(0, lifetimeEarned - Math.max(0, levelPointsPaid));
+export function levelProgressPoints(lifetimeEarned: number, levelPointsPaid: number, gifted = 0): number {
+  const over = Math.max(0, gifted - levelThreshold(FIRST_LADDER));
+  return Math.max(0, lifetimeEarned - Math.max(0, levelPointsPaid) - over);
 }
 
 export interface LevelInfo {
@@ -386,7 +535,7 @@ export function levelFor(lifetimeEarned: number): LevelInfo {
 }
 
 /** Something a sync paid, for toasts and the level-up screen. */
-export interface PointsEvent { kind: "streak" | "streak_bonus" | "challenge" | "sweep" | "weekly" | "level" | "relaunch"; amount: number; label: string; level?: number; rewards?: LevelReward[] }
+export interface PointsEvent { kind: "streak" | "streak_bonus" | "saver" | "challenge" | "sweep" | "weekly" | "quest" | "quest_sweep" | "milestone" | "level" | "relaunch"; amount: number; label: string; level?: number; rewards?: LevelReward[] }
 
 /* ------------------------------------------------------- weekly goals */
 
@@ -416,6 +565,14 @@ const LABELS: Record<string, string> = {
   playoff_league_third: "Playoff League 3rd place",
   playoff_league_most_points: "Playoff League most points",
   level_reward: "Level reward",
+  weekly_quest: "Weekly quest",
+  quest_sweep: "All 4 weekly quests",
+  milestone: "Milestone",
+  games_daily: "Daily game",
+  games_daily_good: "Strong daily game",
+  games_unlimited: "Unlimited game",
+  games_top10: "Top 10 in a daily game",
+  games_perfect: "Perfect game",
   relaunch_gift: "BB Points relaunch gift",
   first_play_of_day: "First pick of the day",
   free_pick_win: "Correct pick",
@@ -445,7 +602,7 @@ export function pointsReasonLabel(reason: string): string {
 /** Rough group for the history filter and icons. */
 export function pointsReasonGroup(reason: string): "fantasy" | "daily" | "cards" | "live" | "other" {
   if (reason.startsWith("fantasy_") || reason.startsWith("playoff_league_") || reason.startsWith("Superlative")) return "fantasy";
-  if (["daily_streak", "streak_bonus", "challenge", "challenge_sweep", "weekly_bonus", "scores_checkin", "level_reward", "relaunch_gift"].includes(reason)) return "daily";
+  if (["daily_streak", "streak_bonus", "challenge", "challenge_sweep", "weekly_bonus", "weekly_quest", "quest_sweep", "milestone", "scores_checkin", "level_reward", "relaunch_gift"].includes(reason)) return "daily";
   if (["card_buy", "moment_claim", "pack_open", "pack_box", "card_payback", "card_pay"].includes(reason)) return "cards";
   if (reason === "live_watch" || reason.startsWith("Live Pick")) return "live";
   return "other";
@@ -480,21 +637,22 @@ export const EARN_GUIDE: { group: string; rows: [string, string][] }[] = [
     group: "Every day",
     rows: [
       ["Daily check-in", "10 on day 1, +5 a day, 40 a day from day 7"],
-      ["Streak bonus", "+150 at 7 days · +600 every 30 days"],
-      ["3 daily challenges", `${EARN.challenge} each · +${EARN.challengeSweep} for all 3`],
+      ["Streak bonus", "+150 at 7 days, +600 and a streak saver every 30 days"],
+      ["3 daily challenges", `${EARN.challenge} each, +${EARN.challengeSweep} for all 3`],
       ["Follow live games", `${EARN.liveWatch} a game, up to ${LIVE_WATCH_PER_DAY} a day`],
-      ["Live Picks", "5–10 per correct call · +25 every 5 in a row (free, 25 calls a day)"],
+      ["Live Picks", "5 to 10 per correct call, +25 every 5 in a row (free, 25 calls a day)"],
     ],
   },
   {
     group: "Every week",
     rows: [
       ["Challenge bonus", `+${EARN.weeklyBonus} for clearing all 3 on ${WEEKLY_BONUS_DAYS} days (Tue–Mon)`],
+      ["4 weekly quests", `${EARN.quest} each, +${EARN.questSweep} and a Chrome or better pack for all 4`],
       ["League check-in", `${EARN.fantasyCheckin}`],
       ["Roster move", `${EARN.fantasyMoves}`],
       ["Trade completed", `${EARN.fantasyTrade}`],
       ["Beat your projection", `${EARN.fantasyBeatProj} (football)`],
-      ["Matchup win", `${EARN.fantasyWin} · playoff win ${EARN.fantasyPlayoffWin}`],
+      ["Matchup win", `${EARN.fantasyWin}, playoff win ${EARN.fantasyPlayoffWin}`],
       ["Top score in the league", `${EARN.fantasyTop}`],
       ["Weekly superlative", `${EARN.superlativeWeek}`],
     ],
@@ -504,9 +662,10 @@ export const EARN_GUIDE: { group: string; rows: [string, string][] }[] = [
     rows: [
       ["League champion", `${EARN.fantasyTitle.toLocaleString("en-US")} (football)`],
       ["Season superlative", `${EARN.superlativeSeason}`],
-      ["Your Player Cards' games", "Every card earns from each of its player's games (about 22 for a star NFL game, 5 for an NBA game), × its tier: Bronze 1x up to Eclipse 5x. Big games add 15/20/30 first. Up to 1,000 a day"],
-      ["Log a game in Stubs", `${EARN.stub} · +${EARN.stubLive} if you checked in at the game`],
-      ["Level up", "Points, bonus packs, guaranteed Vault packs, Set Points, level-only items and daily pack perks — see the Levels tab"],
+      ["Your Player Cards' games", "Every card earns from each of its player's games (about 22 for a star NFL game, 5 for an NBA game), times its tier: Bronze 1x up to Eclipse 5x. Big games add 15/20/30 first. Up to 1,000 a day"],
+      ["Log a game in Stubs", `${EARN.stub}, +${EARN.stubLive} if you checked in at the game`],
+      ["Milestones", "Lifetime goals with 4 to 5 steps each. Every step pays, up to 5,000"],
+      ["Level up", "Points, bonus packs, guaranteed Vault packs, Set Points, level-only items and daily perks. Levels has every one"],
     ],
   },
 ];

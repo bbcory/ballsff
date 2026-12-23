@@ -12,7 +12,7 @@ BB Sports (bbsports.app / ballsff.com) — native-feeling sports app (web + Medi
 - **Start** (`/start`): the two-card Fantasy / Live chooser with Set default / Ask me each time (`entry-preference.ts`). The Nov 2026 "smart hero + launcher" screen was tried and pulled; its data layer (`start-home.ts` pure, `start-home.functions.ts`) is kept for a future concept but no screen renders it.
 - **Ask the Big Baller** (`/baller`): Claude-powered fantasy helper over the app's own data (`baller.ts`, `baller.server.ts`, `baller-tools.server.ts`); daily limits + monthly spend cap.
 - **Player Cards** (`/cards`): Cards 2.x — packs with shown odds, Moments, sets, rotation switch (`cards.ts`, `packs.ts`, `card-gl.ts`).
-- **BB Points v2** (`/points`): earn guide, challenges, 30 levels (`points.ts`); Live Picks are free calls (`live-picks.ts`). Predict "plays" with stakes sit behind the `predict_enabled` switch.
+- **BB Points v2** (`/points`): 100 levels in 13 tiers, challenges, streak savers, earn guide (`points.ts`), weekly quests and milestones (`points-goals.ts`), weekly board; Live Picks are free calls (`live-picks.ts`). Predict "plays" with stakes sit behind the `predict_enabled` switch.
 - **Rebuild** (`/rebuild`, behind the launch switch `rebuild-flag.ts`): Franchise (run a team in four sports, saves on the phone) and **Gameday** (play the games yourself; online and ranked with monthly seasons: `src/lib/gameday/`, `src/components/gameday/`). Where it's open it has the Games spot in the main tabs and the daily games live in `/points?tab=games`.
 - **My Day / My Week**, Rivalries, Discord auto-posts, and the Creator Studio content calendar with X auto-posting.
 

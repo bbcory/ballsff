@@ -7,6 +7,10 @@ export const BUBBLE_BG: Record<string, string> = {
   bubble_lv_bronze: "bg-gradient-to-br from-orange-300 to-orange-700 text-background",
   bubble_lv_gold: "bg-gradient-to-br from-amber-200 via-amber-400 to-yellow-600 text-background",
   bubble_lv_legend: "bg-gradient-to-br from-fuchsia-300 via-indigo-400 to-cyan-300 text-background",
+  bubble_lv_marble: "bg-gradient-to-br from-white via-stone-300 to-stone-100 text-background",
+  bubble_lv_immortal: "bg-gradient-to-br from-rose-300 via-orange-400 to-amber-200 text-background",
+  bubble_lv_mythic: "bg-gradient-to-br from-emerald-200 via-teal-400 to-violet-300 text-background",
+  bubble_lv_eternal: "bg-gradient-to-br from-violet-300 via-fuchsia-300 to-cyan-200 text-background",
 };
 
 /** Visual treatments so you can see an item before spending points. */
@@ -16,6 +20,12 @@ export const NAME_STYLE: Record<string, string> = {
   name_flame: "bg-gradient-to-r from-orange-300 via-red-500 to-amber-300 bg-clip-text text-transparent",
   name_lv_pro: "bg-gradient-to-r from-slate-100 via-slate-400 to-slate-100 bg-clip-text text-transparent",
   name_lv_mvp: "bg-gradient-to-r from-yellow-200 via-amber-400 to-yellow-600 bg-clip-text text-transparent",
+  name_lv_hof: "bg-gradient-to-r from-white via-stone-300 to-white bg-clip-text text-transparent",
+  name_lv_icon: "bg-gradient-to-r from-orange-200 via-orange-500 to-rose-400 bg-clip-text text-transparent",
+  name_lv_titan: "bg-gradient-to-r from-sky-100 via-slate-400 to-sky-200 bg-clip-text text-transparent",
+  name_lv_mythic: "bg-gradient-to-r from-emerald-200 via-teal-300 to-violet-300 bg-clip-text text-transparent",
+  name_lv_goat: "bg-gradient-to-r from-amber-100 via-white to-amber-300 bg-clip-text text-transparent",
+  title_lv_goat: "bg-gradient-to-r from-amber-100 via-amber-300 to-white bg-clip-text text-transparent",
   title_lv_hof: "bg-gradient-to-r from-amber-100 via-amber-300 to-amber-500 bg-clip-text text-transparent",
 };
 export const BANNER_BG: Record<string, string> = {
@@ -29,6 +39,12 @@ export const BANNER_BG: Record<string, string> = {
   banner_lv_allstar: "bg-gradient-to-b from-indigo-950 via-blue-900 to-amber-500/50",
   banner_lv_legend: "bg-gradient-to-r from-emerald-900 via-fuchsia-800 to-indigo-950",
   banner_lv_hof: "bg-gradient-to-br from-black via-amber-600/70 to-black",
+  banner_lv_vault: "bg-gradient-to-r from-zinc-900 via-zinc-600 to-zinc-900",
+  banner_lv_icon: "bg-gradient-to-b from-black via-orange-900 to-orange-500/70",
+  banner_lv_immortal: "bg-gradient-to-t from-rose-950 via-rose-700 to-amber-400/70",
+  banner_lv_titan: "bg-gradient-to-br from-slate-950 via-sky-900 to-slate-500",
+  banner_lv_mythic: "bg-gradient-to-r from-teal-950 via-emerald-600 to-violet-800",
+  banner_lv_goat: "bg-gradient-to-br from-amber-950 via-amber-300 to-amber-900",
 };
 const TICKET_BG: Record<string, string> = {
   ticket_basic: "border-primary/40 bg-primary/10",

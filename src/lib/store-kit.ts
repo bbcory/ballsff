@@ -264,7 +264,7 @@ MY DAY, MY WEEK, LIVE PICKS
 My Day puts your teams' games, your matchups with live odds and today's challenges on one screen. My Week recaps your whole week across every league. Live Picks are free calls on live games for BB Points and streak bonuses.
 
 BB POINTS AND BB LEVEL
-Earn points for showing up, following games, winning matchups and your cards' big games. Climb 30 levels for bonus packs, Vault packs, frames, banners and titles.
+Earn points for showing up, following games, winning matchups and your cards' big games. Climb 100 levels for bonus packs, Vault packs, frames, banners and titles.
 
 ALSO IN THE APP
 League and direct chats where you can share scores, plays, trades and card pulls. Postseason brackets. Stubs, a passport for every game you've attended. Injury reports with a 3D body map. A black and gold look with premium themes.

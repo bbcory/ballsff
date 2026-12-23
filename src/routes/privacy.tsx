@@ -70,7 +70,9 @@ function PrivacyPage() {
           you send or receive (the cards, the note you add and the outcome), your trade block,
           wishlist and trade board listings, and each card's trade history. The person you trade
           with sees the offer and note; your trade block and listings are visible to other
-          signed-in people, and finished trades between two public binders can appear in the
+          signed-in people. The BB Points board shows other signed-in members your name, picture,
+          level and points earned this week, unless you've set your stats to friends only or private.
+          Finished trades between two public binders can appear in the
           app's recent-trades list.
         </li>
         <li>

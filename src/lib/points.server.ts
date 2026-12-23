@@ -6,11 +6,12 @@
  * with a one-time ref so nothing pays twice (unique index in 0192).
  */
 import {
-  CHALLENGES, EARN, LIVE_WATCH_PER_DAY, VAULT_FLOORS, WEEKLY_BONUS_DAYS, dailyChallenges, easternDay, easternWeekStart, levelFor,
-  levelProgressPoints, levelRewards, liveStreak, nextStreak, nextStreakBonus, periodStarts, streakBonus, streakPay, levelFreePacks, levelBoughtPacks,
+  CHALLENGES, EARN, FIRST_LADDER, LIVE_WATCH_PER_DAY, VAULT_FLOORS, WEEKLY_BONUS_DAYS, dailyChallenges, easternDay, easternWeekStart, levelFor,
+  levelProgressPoints, levelRewards, liveStreak, nextStreak, nextStreakBonus, periodStarts, streakBonus, streakPay, levelFreePacks, levelBoughtPacks, levelCheckinBonus, saversNeeded,
   type VaultFloor,
   type ChallengeKey, type PointsEvent,
 } from "./points";
+import { MILESTONES, milestoneRef, milestoneStatus, questStatus, type MilestoneKey, type PointsCounts } from "./points-goals";
 
 export type { PointsEvent };
 
@@ -46,6 +47,10 @@ export interface Progress {
   relaunch_paid: boolean;
   bonus_packs: number;
   vault_packs: Partial<Record<VaultFloor, number>>;
+  /** Missed days that won't end the streak (0300). */
+  streak_savers: number;
+  /** False until 0300 is in: levels past 30 wait, so none of their rewards get lost. */
+  grown: boolean;
 }
 
 /** Vault pack counts, cleaned. */
@@ -60,10 +65,16 @@ export async function levelPointsPaid(db: any, userId: string): Promise<number> 
   return ((data ?? []) as any[]).reduce((n, r) => n + Math.max(0, Number(r.amount ?? 0)), 0);
 }
 
+/** BB Points handed out by the site admin (they count toward levels only up to 30). */
+export async function giftedPoints(db: any, userId: string): Promise<number> {
+  const { data } = await db.from("predict_ledger").select("amount").eq("user_id", userId).eq("ref_type", "admin_adjust").gt("amount", 0).limit(500);
+  return ((data ?? []) as any[]).reduce((n, r) => n + Number(r.amount ?? 0), 0);
+}
+
 /** Your BB Level: lifetime earned minus level-reward points. */
 export async function levelInfoFor(db: any, userId: string, lifetime?: number) {
-  const [life, paid] = await Promise.all([lifetime ?? lifetimeEarned(db, userId).then((w) => w.lifetime), levelPointsPaid(db, userId)]);
-  return levelFor(levelProgressPoints(life, paid));
+  const [life, paid, gifted] = await Promise.all([lifetime ?? lifetimeEarned(db, userId).then((w) => w.lifetime), levelPointsPaid(db, userId), giftedPoints(db, userId)]);
+  return levelFor(levelProgressPoints(life, paid, gifted));
 }
 
 async function lifetimeEarned(db: any, userId: string): Promise<{ balance: number; lifetime: number; today: number }> {
@@ -80,7 +91,7 @@ export async function getProgress(db: any, userId: string, lifetime?: number): P
   };
   try {
     const row = await read();
-    const clean = (r: any): Progress => ({ ...r, bonus_packs: Number(r.bonus_packs ?? 0), vault_packs: vaultCounts(r.vault_packs) });
+    const clean = (r: any): Progress => ({ ...r, bonus_packs: Number(r.bonus_packs ?? 0), vault_packs: vaultCounts(r.vault_packs), streak_savers: Number(r.streak_savers ?? 0), grown: "streak_savers" in r });
     if (row) return clean(row);
     const level = (await levelInfoFor(db, userId, lifetime)).level;
     await db.from("points_progress").upsert({ user_id: userId, level_paid: level }, { onConflict: "user_id", ignoreDuplicates: true });
@@ -104,8 +115,9 @@ export async function myTeamIds(db: any, userId: string): Promise<string[]> {
 
 
 async function dailyCheckin(db: any, userId: string, p: Progress, today: string, events: PointsEvent[]) {
-  const next = nextStreak(p.last_day, p.streak, today);
+  const next = nextStreak(p.last_day, p.streak, today, p.streak_savers);
   if (next == null) return p;
+  const used = next > 1 ? (saversNeeded(p.last_day, today) ?? 0) : 0;
   // The conditional update is the gate: only one request a day gets past it.
   const { data: won } = await db.from("points_progress")
     .update({ streak: next, best_streak: Math.max(p.best_streak, next), last_day: today, updated_at: new Date().toISOString() })
@@ -113,7 +125,11 @@ async function dailyCheckin(db: any, userId: string, p: Progress, today: string,
     .or(`last_day.is.null,last_day.lt.${today}`)
     .select("user_id");
   if (!won?.length) return p;
-  const paid = await awardOnce(db, userId, streakPay(next), "daily_streak", "points_daily", today);
+  if (used) {
+    await db.rpc("points_savers", { _uid: userId, _delta: -used });
+    events.push({ kind: "saver", amount: 0, label: used === 1 ? "A streak saver covered the day you missed" : `${used} streak savers covered the days you missed` });
+  }
+  const paid = await awardOnce(db, userId, streakPay(next) + levelCheckinBonus(p.level_paid), "daily_streak", "points_daily", today);
   if (paid) events.push({ kind: "streak", amount: paid, label: `Day ${next} check-in` });
   // A friend's invite pays both people after the new person's third check-in.
   await import("./growth.server").then((g) => g.maybeRewardReferral(userId)).catch(() => null);
@@ -126,6 +142,7 @@ async function dailyCheckin(db: any, userId: string, p: Progress, today: string,
     const b = await awardOnce(db, userId, bonus, "streak_bonus", "points_streak", `${next}:${today}`, false);
     if (b) events.push({ kind: "streak_bonus", amount: b, label: `${next}-day streak` });
   }
+  if (next % 30 === 0) await db.rpc("points_savers", { _uid: userId, _delta: 1 });
   return { ...p, streak: next, best_streak: Math.max(p.best_streak, next), last_day: today };
 }
 
@@ -216,7 +233,8 @@ export async function syncLevel(db: any, userId: string, events: PointsEvent[] =
   for (let guard = 0; guard < 4; guard++) {
     const p = await getProgress(db, userId);
     if (!p) return events;
-    const now = (await levelInfoFor(db, userId)).level;
+    const reached = (await levelInfoFor(db, userId)).level;
+    const now = p.grown ? reached : Math.min(FIRST_LADDER, reached);
     if (now <= p.level_paid) return events;
     const { data: won } = await db.from("points_progress").update({ level_paid: now, updated_at: new Date().toISOString() }).eq("user_id", userId).eq("level_paid", p.level_paid).select("user_id");
     if (!won?.length) return events;
@@ -229,6 +247,7 @@ export async function syncLevel(db: any, userId: string, events: PointsEvent[] =
           else if (r.type === "packs") await db.rpc("points_bonus_packs", { _uid: userId, _delta: r.count });
           else if (r.type === "vault") await db.rpc("points_vault", { _uid: userId, _floor: r.floor, _delta: r.count });
           else if (r.type === "set_points") await db.rpc("points_add_set_points", { _uid: userId, _n: r.amount });
+          else if (r.type === "savers") await db.rpc("points_savers", { _uid: userId, _delta: r.count });
           else if (r.type === "item") await db.from("user_inventory").upsert({ user_id: userId, item_id: r.itemId, qty: 1 }, { onConflict: "user_id,item_id", ignoreDuplicates: true });
         } catch (e) {
           console.error("[points] level reward", n, r.type, e);
@@ -304,6 +323,73 @@ export async function startLiveWatchFor(db: any, userId: string, sport: string, 
   await db.from("live_watch_starts").upsert({ user_id: userId, game_id: `${sport}:${gameId}`, started_at: new Date().toISOString() }, { onConflict: "user_id,game_id", ignoreDuplicates: true });
 }
 
+/* ------------------------------------------------ quests, milestones */
+
+/** Everything they're checked against, or null before 0300 is applied. */
+async function pointsCounts(db: any, userId: string): Promise<PointsCounts | null> {
+  const { data, error } = await db.rpc("points_counts", { _uid: userId, _week: easternWeekStart(), _since: new Date(periodStarts().week).toISOString() });
+  return error || !data ? null : (data as PointsCounts);
+}
+
+/** This week's quests, paying any that are newly done and the one for all four. */
+async function questState(db: any, userId: string, events: PointsEvent[]) {
+  const c = await pointsCounts(db, userId);
+  if (!c) return null;
+  const week = easternWeekStart();
+  const { list, sweepPaid } = questStatus(c, week);
+  for (const q of list) {
+    if (!q.done || q.paid) continue;
+    const got = await awardOnce(db, userId, EARN.quest, "weekly_quest", "points_quest", `${week}:${q.key}`, false);
+    q.paid = true;
+    if (got) events.push({ kind: "quest", amount: got, label: q.label });
+  }
+  let sweep = sweepPaid;
+  if (!sweep && list.every((q) => q.done)) {
+    const got = await awardOnce(db, userId, EARN.questSweep, "quest_sweep", "points_quests", week, false);
+    sweep = true;
+    if (got) {
+      await import("./pack-rewards.server").then((r) => r.grantPackReward(db, userId, "questSweep", week)).catch(() => false);
+      events.push({ kind: "quest_sweep", amount: got, label: "All 4 weekly quests, and a pack" });
+    }
+  }
+  return { counts: c, list, sweepPaid: sweep };
+}
+
+/** Collects every milestone step reached: one milestone, or all of them. */
+export async function collectMilestones(db: any, userId: string, only?: MilestoneKey) {
+  const [c, p] = await Promise.all([pointsCounts(db, userId), getProgress(db, userId)]);
+  const events: PointsEvent[] = [];
+  let amount = 0;
+  if (c && p)
+    for (const s of milestoneStatus(c, p.best_streak)) {
+      if (only && s.key !== only) continue;
+      const m = MILESTONES.find((x) => x.key === s.key)!;
+      for (const i of s.waiting) amount += await awardOnce(db, userId, m.steps[i]![1], "milestone", "points_milestone", milestoneRef(s.key, i), false);
+    }
+  if (amount) await syncLevel(db, userId, events);
+  return { amount, events };
+}
+
+/** This week's top earners and the highest levels. Members only; anyone whose stats are private stays off it. */
+export async function pointsBoardFor(db: any, me: string) {
+  const { data, error } = await db.rpc("points_board", { _since: new Date(periodStarts().week).toISOString() });
+  if (error) return null;
+  const rows = ((data ?? []) as any[]).map((r) => ({ id: String(r.user_id), earned: Number(r.earned ?? 0), week: Number(r.week ?? 0) }));
+  const { data: profs } = await db.from("profiles").select("user_id, display_name, username, avatar_path, stats_visibility").in("user_id", rows.map((r) => r.id));
+  const by = new Map(((profs ?? []) as any[]).map((p) => [String(p.user_id), p]));
+  const open = rows.filter((r) => r.id === me || (by.has(r.id) && (by.get(r.id).stats_visibility ?? "public") === "public"));
+  const line = (r: (typeof rows)[number], place: number) => {
+    const p = by.get(r.id);
+    const lv = levelFor(r.earned);
+    return { place, name: String(p?.display_name || p?.username || "Member"), username: p?.username ? String(p.username) : null, avatar: p?.avatar_path ? String(p.avatar_path) : null, level: lv.level, tier: lv.tier, week: r.week, you: r.id === me };
+  };
+  const cut = (list: ReturnType<typeof line>[]) => ({ rows: list.slice(0, 25), you: list.find((x) => x.you && x.place > 25) ?? null });
+  return {
+    week: cut(open.filter((r) => r.week > 0).map((r, i) => line(r, i + 1))),
+    level: cut([...open].sort((a, b) => b.earned - a.earned).map((r, i) => line(r, i + 1))),
+  };
+}
+
 /* --------------------------------------------------------------- sync */
 
 /** Everything that pays on opening the app: check-in, relaunch gift, challenges, level rewards. */
@@ -313,12 +399,14 @@ export async function syncPoints(db: any, userId: string) {
   let p = await getProgress(db, userId);
   if (p) p = await dailyCheckin(db, userId, p, today, events);
   // The relaunch gift and the challenge checks don't depend on each other: run them together.
+  // Quests come after: finishing a challenge can finish one.
   const [, challenges] = await Promise.all([
     p ? relaunchGift(db, userId, p, events) : Promise.resolve(null),
     challengeState(db, userId, today, events),
   ]);
+  const quests = await questState(db, userId, events).catch(() => null);
   await syncLevel(db, userId, events);
-  return { events, challenges, progress: p ? await getProgress(db, userId) : null, today };
+  return { events, challenges, quests, progress: p ? await getProgress(db, userId) : null, today };
 }
 
 /** The whole BB Points screen. */
@@ -344,6 +432,11 @@ export async function pointsHub(db: any, userId: string) {
     challenges: sync.challenges.list,
     sweepPaid: sync.challenges.sweepPaid,
     weekly: sync.challenges.weekly,
+    savers: p?.streak_savers ?? 0,
+    checkinBonus: levelCheckinBonus(p?.level_paid ?? 1),
+    /** Null until migration 0300 is in. */
+    quests: sync.quests ? { list: sync.quests.list, sweepPaid: sync.quests.sweepPaid } : null,
+    milestones: sync.quests ? milestoneStatus(sync.quests.counts, p?.best_streak ?? 0) : null,
     events: sync.events,
     history,
     ready: Boolean(p),
