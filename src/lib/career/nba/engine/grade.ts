@@ -1,0 +1,325 @@
+/**
+ * Career · Basketball engine — grading a played stretch on HIS job, possession by possession.
+ *
+ * The Grader watches a HoopSim while a person plays one player in it. It only ever scores things that player did
+ * or was responsible for: his shots (by how good the look was, not only whether it fell), his passes, his ball
+ * security, the man he guards, his help, his rebounds and fouls. A teammate throwing it away or missing an open
+ * shot he created never costs him. Every scored thing is a `Note` (for the screen to flash) and most also carry
+ * growth for a skill group, so what he grows is what he actually did.
+ * Pure: it reads the game, never changes it.
+ */
+import type { GrowthEvent } from "../../contract";
+import { rimDist } from "@/lib/rebuild/nba/play/court";
+import { CALLS, HZ, type Ent, type Ev, type HoopSim } from "@/lib/rebuild/nba/play/sim";
+
+export interface Note {
+  /** Game step it happened on. */
+  n: number;
+  /** Grade points (about −3…3). */
+  v: number;
+  /** What to flash: "Assist", "Forced shot". */
+  t: string;
+}
+
+/** What one kind of play is worth to the grade, and what it grows (group → amount; 1 = one ordinary good play). */
+interface Worth {
+  v: number;
+  t: string;
+  grow?: Record<string, number>;
+}
+export const WORTH = {
+  goodShot: { v: 0.8, t: "Good shot", grow: { feel: 0.2 } },
+  forced: { v: -1.6, t: "Forced shot" },
+  perfect: { v: 0.3, t: "Perfect release", grow: { sht: 0.5 } },
+  rimMake: { v: 0.6, t: "Finished at the rim", grow: { fin: 1 } },
+  dunk: { v: 0.8, t: "Threw it down", grow: { fin: 1, phy: 0.2 } },
+  postMake: { v: 0.8, t: "Scored in the post", grow: { post: 1.2 } },
+  midMake: { v: 0.6, t: "Knocked it down", grow: { sht: 1 } },
+  threeMake: { v: 0.8, t: "Three", grow: { sht: 1.1 } },
+  rimTry: { v: 0, t: "", grow: { fin: 0.3 } },
+  jumperTry: { v: 0, t: "", grow: { sht: 0.25 } },
+  assist: { v: 2, t: "Assist", grow: { ply: 1.2, feel: 0.2 } },
+  created: { v: 0.7, t: "Good look for a teammate", grow: { ply: 0.5 } },
+  beatMan: { v: 0.7, t: "Beat your man", grow: { ply: 0.5, phy: 0.1 } },
+  turnover: { v: -2.4, t: "Turnover" },
+  shotClock: { v: -1.8, t: "Shot clock ran out on you" },
+  screenAssist: { v: 1.2, t: "Screen led to a basket", grow: { feel: 0.3, phy: 0.2 } },
+  cutCatch: { v: 0.6, t: "Good cut", grow: { feel: 0.2, fin: 0.2 } },
+  steal: { v: 2.4, t: "Steal", grow: { def: 1.2 } },
+  block: { v: 2.4, t: "Block", grow: { def: 1.2, phy: 0.2 } },
+  forcedMiss: { v: 1.4, t: "Good defense", grow: { def: 0.8 } },
+  helpMiss: { v: 1, t: "Good help", grow: { def: 0.6, feel: 0.2 } },
+  contestedMake: { v: -0.3, t: "Scored over you", grow: { def: 0.2 } },
+  openMake: { v: -1.6, t: "Your man scored, open" },
+  blownBy: { v: -0.9, t: "Beaten off the dribble" },
+  dReb: { v: 0.8, t: "Rebound", grow: { reb: 0.6 } },
+  oReb: { v: 1.4, t: "Offensive rebound", grow: { reb: 0.9, phy: 0.1 } },
+  foul: { v: -1.2, t: "Foul" },
+  shootingFoul: { v: -1.8, t: "Shooting foul" },
+  drewFoul: { v: 0.8, t: "Drew the foul", grow: { fin: 0.3, phy: 0.1 } },
+  ftMake: { v: 0.25, t: "", grow: { ft: 0.35 } },
+  ftMiss: { v: -0.3, t: "" },
+  reach: { v: -0.25, t: "" },
+} satisfies Record<string, Worth>;
+
+/** Growth just for being out there: legs and reads, per possession he plays. */
+const PER_PLAY = { phy: 0.07, feel: 0.06 };
+
+export class Grader {
+  readonly notes: Note[] = [];
+  readonly grow: Record<string, number> = {};
+  /** Possessions he was on the floor for, with a person at the controls. */
+  plays = 0;
+  total = 0;
+  /** Counts for the badge progress and the moments list. */
+  readonly did: Record<string, number> = {};
+  private seen = 0;
+  private sim: HoopSim | null = null;
+  /** A shot in the air that he answers for on defense: his man's (contested or not) or one he helped on. */
+  private guard: { shooter: number; kind: "man" | "help"; contested: boolean } | null = null;
+  /** His own shot in the air. */
+  private mine: { three: boolean; kind: string; post: boolean; chance: number } | null = null;
+  /** His last pass: to whom, and when. */
+  private pass: { to: number; n: number } | null = null;
+  private pickAt = -999;
+  private beaten = false;
+  private cut = false;
+
+  /** Start watching a stretch (a new HoopSim). */
+  attach(sim: HoopSim) {
+    this.sim = sim;
+    this.seen = sim.events.length;
+    this.guard = this.mine = this.pass = null;
+    this.beaten = false;
+  }
+
+  private add(w: Worth, n: number, scale = 1) {
+    this.total += w.v * scale;
+    if (w.t && w.v !== 0) this.notes.push({ n, v: w.v * scale, t: w.t });
+    for (const [g, a] of Object.entries(w.grow ?? {})) this.grow[g] = (this.grow[g] ?? 0) + a * scale;
+  }
+  private count(k: string, by = 1) {
+    this.did[k] = (this.did[k] ?? 0) + by;
+  }
+
+  /** Call after every game step while a person is playing him. */
+  step() {
+    const sim = this.sim;
+    if (!sim) return;
+    const me = sim.me();
+    if (sim.events.length > this.seen) {
+      for (let i = this.seen; i < sim.events.length; i++) this.read(sim, me, sim.events[i]!);
+      this.seen = sim.events.length;
+    }
+    if (!me || sim.phase !== "live") return;
+    // On defense, guarding the ball: has he let him get to the rim?
+    if (me.side === 1 && sim.n % 6 === 0 && !this.beaten) {
+      const h = sim.handler();
+      if (h && h.man === me.i && h.act === "idle") {
+        const hr = rimDist(h.x, h.y);
+        const toward = (h.vx * (25 - h.x) + h.vy * (5.25 - h.y)) / (hr || 1);
+        if (hr < 9 && hr > 2.5 && toward > 5 && rimDist(me.x, me.y) > hr + 2.2 && me.stun <= 0) {
+          this.beaten = true;
+          this.add(WORTH.blownBy, sim.n);
+          this.count("blownBy");
+        }
+      }
+    }
+    // A cut that ends with him catching it going to the rim.
+    if (me.side === 0 && me.cut > 0) this.cut = true;
+  }
+
+  private read(sim: HoopSim, me: Ent | null, ev: Ev) {
+    const n = ev.n;
+    const i = me ? me.i : -1;
+    switch (ev.k) {
+      case "trip":
+        if (me) {
+          this.plays++;
+          for (const [g, a] of Object.entries(PER_PLAY)) this.grow[g] = (this.grow[g] ?? 0) + a;
+        }
+        this.guard = this.mine = null;
+        this.beaten = false;
+        this.cut = false;
+        break;
+      case "call":
+        if (ev.e === i && ev.what === CALLS.pick) this.pickAt = n;
+        break;
+      case "pass":
+        if (ev.e === i) this.pass = { to: ev.to, n };
+        break;
+      case "catch":
+        if (ev.e === i && this.cut && me && rimDist(me.x, me.y) < 12) {
+          this.add(WORTH.cutCatch, n);
+          this.count("cut");
+        }
+        break;
+      case "move":
+        if (ev.e === i && ev.timed && ev.beat >= 12) {
+          this.add(WORTH.beatMan, n);
+          this.count("beat");
+          if (ev.beat >= 24) this.count("ankles");
+        }
+        break;
+      case "release": {
+        const sh = sim.ents[ev.e]!;
+        if (ev.kind === "ft") break;
+        if (ev.e === i && me) {
+          const post = ev.kind !== "dunk" && ev.dist < 13 && sim.openness(me) < -0.25 && Math.hypot(me.vx, me.vy) < 3.5;
+          this.mine = { three: ev.three, kind: ev.kind, post, chance: ev.chance };
+          const worth = ev.chance * (ev.three ? 3 : 2);
+          if (!ev.auto) {
+            if (worth >= 1.04) this.add(WORTH.goodShot, n);
+            else if (worth < 0.72 && sim.clock > 5 * HZ) {
+              this.add(WORTH.forced, n);
+              this.count("forced");
+            }
+            if (ev.grade === "perfect" && ev.kind === "jumper") {
+              this.add(WORTH.perfect, n);
+              this.count("perfect");
+            }
+          }
+          this.add(ev.kind === "jumper" && !post ? WORTH.jumperTry : WORTH.rimTry, n);
+          this.count(ev.three ? "tpa" : "fga2");
+          break;
+        }
+        if (!me || sh.side === me.side) {
+          // A teammate's shot off his pass.
+          if (this.pass && this.pass.to === ev.e && n - this.pass.n < 170 && ev.chance * (ev.three ? 3 : 2) >= 1) this.count("look");
+          break;
+        }
+        // The other team's shot: is it his to answer for?
+        const far = Math.hypot(sh.x - me.x, sh.y - me.y);
+        const up = me.jump > 0 || me.hands > 0;
+        if (sh.man === me.i && sim.cover !== "zone") this.guard = { shooter: sh.i, kind: "man", contested: far < 5.2 && (up || far < 3.6) };
+        else if (far < 4.6 && up) this.guard = { shooter: sh.i, kind: "help", contested: true };
+        break;
+      }
+      case "make": {
+        if (ev.e === i) {
+          const m = this.mine;
+          this.add(ev.kind === "dunk" ? WORTH.dunk : m?.post ? WORTH.postMake : ev.pts === 3 ? WORTH.threeMake : ev.kind === "jumper" ? WORTH.midMake : WORTH.rimMake, n);
+          this.count(ev.kind === "dunk" ? "dunk" : m?.post ? "post" : ev.pts === 3 ? "three" : ev.kind === "jumper" ? "mid" : "layup");
+          if (ev.over !== undefined) this.count("poster");
+          if (ev.oop) this.count("oop");
+          if (m && m.chance < 0.4) this.count("tough");
+          this.count("pts", ev.pts);
+        } else if (me && sim.ents[ev.e]!.side === me.side) {
+          const sh = sim.ents[ev.e]!;
+          if (sh.from === i && sh.caught < 125) {
+            this.add(WORTH.assist, n);
+            this.count("ast");
+            if (ev.oop) this.count("lob");
+          }
+          if (n - this.pickAt < 220) {
+            this.add(WORTH.screenAssist, n);
+            this.count("screen");
+            this.pickAt = -999;
+          }
+        } else if (this.guard && this.guard.shooter === ev.e) {
+          if (this.guard.kind === "man") {
+            this.add(this.guard.contested ? WORTH.contestedMake : WORTH.openMake, n);
+            this.count(this.guard.contested ? "scoredOn" : "lostMan");
+          }
+        }
+        this.guard = this.mine = null;
+        break;
+      }
+      case "miss": {
+        if (ev.e !== i && me && sim.ents[ev.e]!.side === me.side && this.pass && this.pass.to === ev.e && n - this.pass.n < 260 && (this.did["look"] ?? 0) > (this.did["lookPaid"] ?? 0)) {
+          // He made the right pass; the miss is the shooter's.
+          this.add(WORTH.created, n);
+          this.count("lookPaid");
+        }
+        if (this.guard && this.guard.shooter === ev.e && this.guard.contested) {
+          this.add(this.guard.kind === "man" ? WORTH.forcedMiss : WORTH.helpMiss, n);
+          this.count(this.guard.kind === "man" ? "stop" : "help");
+        }
+        this.guard = this.mine = null;
+        break;
+      }
+      case "block":
+        if (ev.by === i) {
+          this.add(WORTH.block, n);
+          this.count("blk");
+          if (me && rimDist(me.x, me.y) > 0 && Math.hypot(me.vx, me.vy) > 9) this.count("chase");
+        }
+        this.guard = this.mine = null;
+        break;
+      case "steal":
+        if (ev.by === i) {
+          this.add(WORTH.steal, n);
+          this.count("stl");
+          if (ev.how === "pass") this.count("pick");
+        } else if (ev.e === i) {
+          this.add(WORTH.turnover, n);
+          this.count("tov");
+        }
+        break;
+      case "clock": {
+        const h = sim.handler();
+        if (h && h.i === i) {
+          this.add(WORTH.shotClock, n);
+          this.count("tov");
+        }
+        break;
+      }
+      case "reb":
+        if (ev.e === i) {
+          this.add(ev.off ? WORTH.oReb : WORTH.dReb, n);
+          this.count(ev.off ? "orb" : "drb");
+        }
+        break;
+      case "foul":
+        if (ev.by === i) {
+          this.add(ev.shots > 0 ? WORTH.shootingFoul : WORTH.foul, n);
+          this.count("pf");
+        } else if (ev.on === i && ev.shots > 0) {
+          this.add(WORTH.drewFoul, n);
+          this.count("drew");
+        }
+        break;
+      case "ft":
+        if (ev.e === i) {
+          this.add(ev.made ? WORTH.ftMake : WORTH.ftMiss, n);
+          this.count(ev.made ? "ftm" : "ftx");
+        }
+        break;
+      case "reach":
+        if (ev.e === i && !ev.ok) this.add(WORTH.reach, n);
+        break;
+      case "hot":
+        if (ev.e === i && ev.on) this.count("hot");
+        break;
+      case "badge":
+        if (ev.e === i) this.count(`badge:${ev.id}`);
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** 0…100 on his own job. 62 is an ordinary night; it takes a lot of good with little bad to get past 90. */
+  grade(): number {
+    return gradeOf(this.total, this.plays, this.notes.length);
+  }
+
+  /** What he grew from what he did, as events for the shared core. */
+  growth(scale = 1): GrowthEvent[] {
+    return Object.entries(this.grow)
+      .filter(([, a]) => a > 0)
+      .map(([group, a]) => ({ group, amount: Math.round(a * scale * 100) / 100 }));
+  }
+}
+
+/**
+ * The grade is the average worth of the things he was graded on, not how many there were: a center who touches
+ * the ball six times and a guard who has it all night are both judged on what they did with their chances.
+ * A few plays count as if a handful of ordinary ones (+0.35 each) had been played beside them, so one good
+ * minute isn't a 100. 0.35 a play is a 62; 1.0 is about 90; below zero is under 45.
+ */
+export function gradeOf(total: number, plays: number, graded = plays): number {
+  if (plays <= 0) return 60;
+  const mean = (total + 5 * 0.35) / (graded + 5);
+  return Math.round(Math.max(0, Math.min(100, 62 + 38 * Math.tanh((mean - 0.35) * 1.25))));
+}

@@ -223,7 +223,7 @@ export function preTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
       return [{ id: "interview", kind: "choice", title: `Interview: ${name(t)}`, note: q.q, options: q.a.map((a) => ({ id: a.id, label: a.label })) }];
     }
     case "pick":
-      return [{ id: "pickwork", kind: "decision", title: e.work.length ? `Private workouts: pick ${3 - e.work.length} more` : "Pick three private workouts", note: "A good hour in an empty gym can move a team's board. So can a bad one.", options: suitors(w, p, 10).filter((x) => !e.work.includes(x.t)).map((x) => ({ id: String(x.t), label: name(x.t), note: x.why })) }];
+      return [{ id: "pickwork", kind: "decision", title: e.work.length ? `Private workouts: pick ${3 - e.work.length} more` : "Pick three private workouts", note: "A good hour in an empty gym can move a team's board. So can a bad one.", options: suitors(w, p, 10).filter((x) => !e.work.includes(x.t)).map((x) => ({ id: String(x.t), label: name(x.t), c: w.lg.teams[x.t]!.c, note: x.why })) }];
     case "workout": {
       const t = e.work[e.worked]!;
       const d = ["pull", "finish", "slide", "pnr", "post", "spot"][(t + e.worked) % 6]!;
@@ -238,7 +238,7 @@ export function preTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
     case "night":
       return [{ id: "draft", kind: "draft", title: "Draft night", note: "Wear something you won't hate in the pictures." }];
     case "undrafted":
-      return [{ id: "udfa", kind: "contract", title: "Your phone's ringing", note: "Nobody called your name, but these teams have a spot in camp.", options: (e.chances ?? []).map((x) => ({ id: String(x.t), label: name(x.t), note: x.why })) }];
+      return [{ id: "udfa", kind: "contract", title: "Your phone's ringing", note: "Nobody called your name, but these teams have a spot in camp.", options: (e.chances ?? []).map((x) => ({ id: String(x.t), label: name(x.t), c: w.lg.teams[x.t]!.c, note: x.why })) }];
     default:
       return [];
   }

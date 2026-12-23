@@ -445,7 +445,7 @@ function dealNote(w: HoopsWorld, p: CareerPlayer): string {
 function dealOptions(w: HoopsWorld, p: CareerPlayer): NonNullable<Todo["options"]> {
   const pro = w.pro!;
   const save = w.lg;
-  const list = (pro.offers ?? []).map((o, i) => ({ id: String(i), label: o.k === "opt" ? `Stay: ${money(o.first)} next season` : `${save.teams[o.t]!.city} ${save.teams[o.t]!.n}`, note: o.k === "opt" ? o.why : dealLine(o) }));
+  const list = (pro.offers ?? []).map((o, i) => ({ id: String(i), c: save.teams[o.t]!.c, label: o.k === "opt" ? `Stay: ${money(o.first)} next season` : `${save.teams[o.t]!.city} ${save.teams[o.t]!.n}`, note: o.k === "opt" ? o.why : dealLine(o) }));
   if (pro.ph === "deal") return [...list, { id: "no", label: pro.offers?.[0]?.k === "opt" ? "Turn it down and be a free agent" : "Not now", note: pro.offers?.[0]?.k === "opt" ? "More teams, no safety net." : "You'll play out your deal first." }];
   const idle = save.phase === "off" ? { id: "wait", label: pro.waits < 3 ? "Wait it out" : "Go to camp without a deal", note: pro.waits < 3 ? "Better offers come to patient men, or no offers do." : "Somebody always gets hurt." } : { id: "wait", label: "Keep working", note: "Two weeks in an empty gym." };
   return [...list, idle, ...(p.age >= 28 || !list.length ? [{ id: "retire", label: "Walk away from the game", note: "It can't be undone." }] : [])];

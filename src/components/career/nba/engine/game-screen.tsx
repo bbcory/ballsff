@@ -1,0 +1,304 @@
+/**
+ * Career · Basketball — playing one career game. The engine carries the game to each of his stretches
+ * (lib/career/nba/engine/game.ts), he plays them on the same 3D court as every other basketball game with the
+ * buttons belonging to his one player, and the finished game is handed back as a GameResult.
+ * Leaving before the end counts for nothing (the shared screen asks first).
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { GameResult } from "@/lib/career/contract";
+import { CareerGame, LEVEL_MINUTES } from "@/lib/career/nba/engine/game";
+import type { Note } from "@/lib/career/nba/engine/grade";
+import { CALLS, type HoopSim } from "@/lib/rebuild/nba/play/sim";
+import { GameScreen, isPaused, usePause } from "@/components/rebuild/gameday/sideways";
+import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
+import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
+import { LEVEL_EASE, readHoopPrefs } from "@/components/rebuild/nba/gameday/prefs";
+import type { GameScreenProps } from "../../slots";
+
+const STEP = 1 / 60;
+const Q = ["first", "second", "third", "fourth"];
+const qName = (per: number) => (per >= 4 ? (per > 4 ? `overtime ${per - 3}` : "overtime") : `the ${Q[per]}`);
+const clock = (s: number) => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, "0")}`;
+const letter = (g: number) => (g >= 93 ? "A+" : g >= 86 ? "A" : g >= 80 ? "A-" : g >= 75 ? "B+" : g >= 69 ? "B" : g >= 64 ? "B-" : g >= 59 ? "C+" : g >= 53 ? "C" : g >= 47 ? "C-" : g >= 38 ? "D" : "F");
+
+type Stage = "ready" | "play" | "final";
+
+export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
+  const ref = useRef<CareerGame | null>(null);
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [n, setN] = useState(0);
+  const [note, setNote] = useState<Note | null>(null);
+  const [offense, setOffense] = useState(false);
+  const stretchN = useRef(0);
+  const [result, setResult] = useState<GameResult | null>(null);
+  const last = useRef<HoopSim | null>(null);
+  const kits = useMemo<[CourtKit, CourtKit]>(() => {
+    const kit = (s: typeof ask.us): CourtKit => ({ c: s.c, c2: s.c2, ab: s.ab, city: s.name, name: s.name });
+    return ask.home ? [kit(ask.us), kit(ask.them)] : [kit(ask.them), kit(ask.us)];
+  }, [ask]);
+
+  useEffect(() => {
+    if (ref.current) return;
+    const lv = LEVEL_EASE[readHoopPrefs().level];
+    const game = new CareerGame(ask, { ease: lv.ease, cpu: lv.cpu });
+    ref.current = game;
+    const on = game.carry();
+    if (!on) setResult(game.result());
+    setStage(on ? "ready" : "final");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const game = ref.current;
+  if (game?.hoop) last.current = game.hoop;
+
+  const move = useCallback((on: boolean) => {
+    const g = ref.current;
+    if (!g) return;
+    if (!on) setResult(g.result());
+    setStage(on ? "ready" : "final");
+    setN((v) => v + 1);
+  }, []);
+
+  const shown = useMemo<OnlineGame | null>(() => {
+    const sim = last.current;
+    if (!game || !sim) return null;
+    const team = game.side;
+    const mine = () => {
+      const me = sim.me();
+      return { me, has: !!me && sim.ball.state === "held" && sim.ball.holder === me.i };
+    };
+    const pad: Pad = {
+      stick: (dx, dy) => sim.stick(team, dx, dy),
+      // Off the ball the big button sends him to set a screen; with it (or a loose ball) it shoots (or jumps).
+      shootDown: () => (mine().has || sim.loose() || sim.phase === "ft" ? sim.shootDown(team) : sim.call(team, CALLS.pick)),
+      shootUp: () => sim.shootUp(team),
+      pass: (to = -1) => (mine().has ? sim.pass(team, to) : sim.call(team, CALLS.ball)),
+      dribble: () => (mine().has ? sim.dribble(team) : sim.call(team, CALLS.cut)),
+      callPlay: (p) => sim.callPlay(team, p),
+      contest: () => sim.contest(team),
+      steal: () => sim.steal(team),
+      swap: () => undefined,
+      take: () => undefined,
+      callCover: () => undefined,
+    };
+    let acc = 0;
+    let after = -1;
+    let seen = game.grader.notes.length;
+    return {
+      sim,
+      team,
+      pad,
+      kits,
+      quiet: true,
+      note: ask.stakes ?? (ask.mode === "moments" ? "Moments" : "Career game"),
+      final: () => sim.final(),
+      career: () => {
+        const { me, has } = mine();
+        if (!me) return { big: "", top: "", low: "", cards: false };
+        if (me.side === 1) return { big: "CONTEST", top: "STEAL", low: "", cards: false };
+        if (sim.phase === "ft") return { big: "SHOOT", top: "", low: "", cards: false };
+        return has ? { big: "SHOOT", top: "PASS", low: "MOVE", cards: ask.trust >= 55 } : { big: "SCREEN", top: "CALL", low: "CUT", cards: false };
+      },
+      frame(dt) {
+        if (stage !== "play" || isPaused() || game.hoop !== sim) return;
+        if (after >= 0) {
+          // The stretch is over: let the last play breathe, then hand the game back to the engine.
+          after += dt;
+          if (after < 1.3) return;
+          after = -99;
+          game.settle();
+          move(game.carry());
+          return;
+        }
+        if (after < -1) return;
+        acc += dt;
+        let k = 0;
+        while (acc >= STEP && k++ < 6) {
+          acc -= STEP;
+          if (game.tick()) {
+            after = 0;
+            break;
+          }
+        }
+        if (acc > STEP) acc = 0;
+        const me = sim.me();
+        setOffense(!!me && me.side === 0 && sim.phase === "live");
+        const notes = game.grader.notes;
+        if (notes.length > seen) {
+          seen = notes.length;
+          setNote(notes[notes.length - 1]!);
+        }
+      },
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game, stage, n, kits]);
+
+  if (!game || !stage) return <div className="fixed inset-0 z-50 bg-background" />;
+  const [us, them] = game.score;
+  const line = game.lineSoFar();
+  const w = game.now;
+  const c = game.carried;
+  const benchPts = c ? `${c.to[game.side] - c.from[game.side]}–${c.to[1 - game.side]! - c.from[1 - game.side]!}` : "";
+  const card =
+    stage === "ready" && w ? (
+      <Card
+        title={w.title}
+        note={[game.sat, stretchN.current > 0 && c && c.to[0] + c.to[1] > c.from[0] + c.from[1] ? `Since you last had the controls: ${benchPts}.` : null, w.note].filter(Boolean).join(" ")}
+        us={ask.us.ab}
+        them={ask.them.ab}
+        score={[us, them]}
+        line={`${line.pts} pts · ${line.reb} reb · ${line.ast} ast · ${line.min} min${line.pf >= 3 ? ` · ${line.pf} fouls` : ""}`}
+        go="Take the floor"
+        onGo={() => {
+          setNote(null);
+          stretchN.current++;
+          setStage("play");
+        }}
+        alt="Sim the rest"
+        onAlt={() => {
+          game.simRest();
+          move(false);
+        }}
+        onLeave={onQuit}
+      />
+    ) : stage === "final" && result ? (
+      <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.sat} onDone={() => onDone(result)} />
+    ) : null;
+  const hud = stage === "play" && shown && (
+    <>
+      {note && (
+        <div key={note.n} className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
+          <span className={`nbp-pop inline-block rounded-md bg-background/80 px-2.5 py-1 text-[12px] font-bold ${note.v > 0 ? "text-success" : "text-destructive"}`}>
+            {note.v > 0 ? "+" : "−"} {note.t}
+          </span>
+        </div>
+      )}
+      <button
+        type="button"
+        hidden={!offense}
+        onPointerDown={() => shown.sim.call(game.side, CALLS.screen)}
+        className="absolute bottom-[196px] h-10 rounded-full border-2 border-foreground/60 bg-background/55 px-3 text-[11px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
+        style={{ right: "calc(var(--side-r, 0px) + 30px)", touchAction: "none" }}
+      >
+        GET A SCREEN
+      </button>
+    </>
+  );
+  if (!shown) return <GameScreen className="bg-background text-foreground">{card}</GameScreen>;
+  return <NbaPractice onClose={onQuit} online={{ ...shown, over: card ?? hud ?? undefined, won: stage === "final" && !!result?.won }} />;
+}
+
+function Card({ title, note, us, them, score, line, go, onGo, alt, onAlt, onLeave }: { title: string; note: string; us: string; them: string; score: [number, number]; line: string; go: string; onGo: () => void; alt: string; onAlt: () => void; onLeave: () => void }) {
+  const pause = usePause(onLeave);
+  return (
+    <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/70 p-3">
+      <div className="w-[min(520px,94%)] border border-border bg-background p-4">
+        <div className="text-center font-display text-2xl leading-none">{title}</div>
+        <div className="mt-3 flex items-center justify-center gap-6">
+          {[us, them].map((ab, t) => (
+            <div key={ab + t} className="text-center">
+              <div className="text-xs font-bold text-muted-foreground">{ab}</div>
+              <div className={`font-display text-5xl leading-none tabular-nums ${score[t]! >= score[1 - t]! ? "" : "text-muted-foreground"}`}>{score[t]}</div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 text-center text-[12px] font-semibold">{line}</div>
+        {note && <p className="mt-2 text-center text-xs text-muted-foreground">{note}</p>}
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={pause} className="h-11 border border-border px-3 text-sm font-semibold">
+            Leave
+          </button>
+          <button type="button" onClick={onAlt} className="h-11 border border-border px-3 text-sm font-semibold">
+            {alt}
+          </button>
+          <button type="button" onClick={onGo} className="h-11 flex-1 bg-primary text-sm font-semibold text-primary-foreground">
+            {go}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Final({ result, us, them, level, goals, notes, sat, onDone }: { result: GameResult; us: string; them: string; level: number; goals: string[]; notes: Note[]; sat: string | null; onDone: () => void }) {
+  const s = result.stats;
+  // The three best and the two worst things he did, by what they were worth.
+  const tally = new Map<string, { v: number; n: number }>();
+  for (const x of notes) {
+    const cur = tally.get(x.t) ?? { v: 0, n: 0 };
+    tally.set(x.t, { v: cur.v + x.v, n: cur.n + 1 });
+  }
+  const rows = [...tally].map(([t, x]) => ({ t, ...x })).sort((a, b) => b.v - a.v);
+  const good = rows.filter((r) => r.v > 0).slice(0, 3);
+  const bad = rows.filter((r) => r.v < 0).slice(-2);
+  return (
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/85 p-3 backdrop-blur-sm">
+      <div className="max-h-full w-[min(540px,96%)] overflow-y-auto border border-border bg-background p-4" style={{ touchAction: "pan-y" }}>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <div className="text-[11px] font-semibold text-muted-foreground">{result.won ? "Win" : "Loss"} · Final</div>
+            <div className="font-display text-4xl leading-none tabular-nums">
+              {us} {result.score[0]} <span className="text-muted-foreground">· {them} {result.score[1]}</span>
+            </div>
+          </div>
+          <div className="text-center">
+            <div className="text-[11px] font-semibold text-muted-foreground">Your grade</div>
+            <div className="font-display text-5xl leading-none text-primary">{result.plays ? letter(result.grade) : "–"}</div>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-6 gap-1 text-center">
+          {[
+            ["MIN", s["min"]],
+            ["PTS", s["pts"]],
+            ["REB", s["reb"]],
+            ["AST", s["ast"]],
+            ["STL", s["stl"]],
+            ["BLK", s["blk"]],
+          ].map(([k, v]) => (
+            <div key={k as string} className="border border-border py-1.5">
+              <div className="font-display text-2xl leading-none tabular-nums">{Math.round(Number(v ?? 0))}</div>
+              <div className="text-[10px] font-semibold text-muted-foreground">{k}</div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-1.5 text-center text-[11px] text-muted-foreground">
+          {s["fgm"]}/{s["fga"]} shots · {s["tpm"]}/{s["tpa"]} threes · {s["ftm"]}/{s["fta"]} free throws · {s["tov"]} {s["tov"] === 1 ? "turnover" : "turnovers"} · {s["pf"]} {s["pf"] === 1 ? "foul" : "fouls"} · of {level} minutes
+        </div>
+        {(good.length > 0 || bad.length > 0) && (
+          <div className="mt-3 grid grid-cols-2 gap-3 text-[12px] leading-snug">
+            <div>
+              {good.map((r) => (
+                <div key={r.t} className="truncate text-success">
+                  + {r.t}
+                  {r.n > 1 ? ` ×${r.n}` : ""}
+                </div>
+              ))}
+            </div>
+            <div>
+              {bad.map((r) => (
+                <div key={r.t} className="truncate text-destructive">
+                  − {r.t}
+                  {r.n > 1 ? ` ×${r.n}` : ""}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {result.moments.length > 0 && <div className="mt-2 text-[12px] font-semibold">{result.moments.map((m) => m.text).join(" · ")}</div>}
+        {goals.length > 0 && (
+          <div className="mt-2 text-[12px]">
+            {goals.map((g, i) => (
+              <div key={g} className={result.goals?.[i] ? "text-success" : "text-muted-foreground"}>
+                {result.goals?.[i] ? "Done" : "Missed"}: {g}
+              </div>
+            ))}
+          </div>
+        )}
+        {sat && <div className="mt-2 text-[12px] text-muted-foreground">{sat}</div>}
+        <button type="button" onClick={onDone} className="mt-4 h-11 w-full bg-primary text-sm font-semibold text-primary-foreground">
+          Continue
+        </button>
+      </div>
+    </div>
+  );
+}

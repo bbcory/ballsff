@@ -12,6 +12,7 @@ import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { BX, clamp, type NPlayer } from "@/lib/rebuild/nba/types";
 import type { GameAsk, GameResult, GrowthEvent, Level } from "../../contract";
 import { asLeague, meId, mePlayer, overall } from "./ratings";
+import { LEVEL_GROWTH, simGrowth, wearOf } from "../engine/result";
 
 /** Minutes, trip length against the pros, and the make-chance lift that puts each level's shooting where it really is. */
 export const LEVELS: Record<Level, { mins: number; slow: number; off: number; us: number; fd: number; t3: number; ft: number }> = {
@@ -109,25 +110,11 @@ export function gradeOf(s: Line, level: Level, pos: string, won: boolean): numbe
   return clamp(Math.round(62 + (per - need) * 1.75 * sure + clamp(s.pm, -18, 18) * 0.4 + (won ? 2 : -1)), 5, 99);
 }
 
-/** Good plays by group, from a stat line. One = one ordinary good play. */
-export function growthOf(s: Line, rate = 1): GrowthEvent[] {
-  const g: [string, number][] = [
-    ["fin", s.fgm - s.tpm],
-    ["sht", s.tpm + s.ftm * 0.3 + (s.fgm - s.tpm) * 0.25],
-    ["ply", s.ast + Math.max(0, s.min / 12 - s.tov) * 0.4],
-    ["def", s.stl * 1.2 + s.blk * 1.2 + Math.max(0, s.min / 9 - s.pf * 0.5)],
-    ["reb", s.reb * 0.7 + s.orb * 0.3],
-    ["phy", s.min / 10],
-    ["feel", s.min / 8],
-  ];
-  return g.filter(([, v]) => v > 0).map(([group, v]) => ({ group, amount: Math.round(v * rate * 100) / 100 }));
-}
-
 /**
- * How much one game counts. A pro plays 82 of them and a high school senior five, so each is weighed to make a season
- * of any kind worth about a season's growth. (The core takes a simmed game down to 70 percent; nothing is taken off here.)
+ * What one game is worth in growth at each level, on the engine's own scale (`LEVEL_GROWTH`), measured over whole
+ * careers: about 58 leaving high school, the mid 60s after a year of college, the low 80s at 24, a peak near 90.
  */
-export const GROWTH: Record<Level, number> = { hs: 1.3, college: 0.6, pro: 0.2 };
+export const PACE: Record<Level, number> = { hs: 1.8, college: 0.9, pro: 0.27 };
 
 /**
  * What was worth talking about, biggest first. Keys: triple, double, pts40, pts30, threes, boards, assists, blocks,
@@ -172,10 +159,10 @@ export function simGame(ask: GameAsk): GameResult {
     stats: s,
     grade: gradeOf(s, ask.level, ask.player.pos, won),
     plays: Math.round((box.poss * s.min) / LEVELS[ask.level].mins),
-    growth: growthOf(s, GROWTH[ask.level]),
+    growth: simGrowth(s, ask.level).map((g) => ({ ...g, amount: Math.round(((g.amount * PACE[ask.level]) / LEVEL_GROWTH[ask.level]) * 100) / 100 })),
     badgeXp: {},
     fired: {},
-    wear: Math.round(clamp((s.min / 36) * 4.2 + s.fta * 0.12 + s.reb * 0.05, 0, 10) * 10) / 10,
+    wear: wearOf(s, ask.level),
     moments,
   };
   if (s.min > 0 && rng.next() < (s.min / 36) * 0.014 * (1 + ask.player.wear / 70) * (ask.player.age >= 32 ? 1.4 : 1)) {

@@ -1,0 +1,70 @@
+/** Your player in 3D. Turn him with your thumb. Falls back to his number when the phone can't draw him. */
+import { useEffect, useRef, useState } from "react";
+import type { CareerPlayer } from "@/lib/career/contract";
+import type { PlayerView, Shot } from "./player3d-view";
+
+export function Figure({ player, colors, shot = "full", outfit = "home", className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; className?: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const view = useRef<PlayerView | null>(null);
+  const [state, setState] = useState<"wait" | "on" | "off">("wait");
+  const drag = useRef<number | null>(null);
+  const gear = player.gear[outfit] ?? {};
+  // Everything his looks depend on, so he's only rebuilt when one of them changes.
+  const key = JSON.stringify([player.id, player.sport, player.last, player.num, player.body, player.look, gear, colors]);
+
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    let gone = false;
+    let ro: ResizeObserver | undefined;
+    void import("./player3d-view")
+      .then(({ PlayerView }) => {
+        if (gone) return;
+        view.current = new PlayerView(el);
+        ro = new ResizeObserver(() => view.current?.size());
+        ro.observe(el);
+        setState("on");
+      })
+      .catch(() => !gone && setState("off"));
+    return () => {
+      gone = true;
+      ro?.disconnect();
+      view.current?.dispose();
+      view.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (state !== "on") return;
+    let gone = false;
+    void import("./player3d-view").then(({ lookPatch }) => {
+      if (!gone) void view.current?.show({ id: player.id, last: player.last || "", num: player.num || "", ht: player.body.ht, wt: player.body.wt, look: lookPatch(player, gear), colors, sport: player.sport, wear: gear }).catch(() => setState("off"));
+    });
+    return () => void (gone = true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, key]);
+  useEffect(() => view.current?.look(shot), [shot, state]);
+
+  if (state === "off") return <div className={`cr-figure cr-figure-off ${className}`} aria-hidden>{player.num}</div>;
+  return (
+    <div
+      className={`cr-figure ${className}`}
+      data-no-swipe-back
+      data-no-pull
+      role="img"
+      aria-label="Your player"
+      onPointerDown={(e) => {
+        drag.current = e.clientX;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        if (drag.current === null) return;
+        view.current?.spin((e.clientX - drag.current) * 0.012);
+        drag.current = e.clientX;
+      }}
+      onPointerUp={() => (drag.current = null)}
+      onPointerCancel={() => (drag.current = null)}
+    >
+      <canvas ref={canvas} />
+    </div>
+  );
+}

@@ -199,12 +199,14 @@ export class Log {
     const tight = r.moments.find((m) => m.k === "ot" || m.k === "close");
     this.fact(r.won ? "game.win" : "game.loss", vs.ab, tight ? `${cap(tight.text)} against ${vs.name}` : undefined);
     let n = 0;
+    // A game played by hand names two of them its own way.
+    const key = (k: string) => (k === "triple-double" ? "triple" : k === "big-night" ? ((r.stats["pts"] ?? 0) >= 40 ? "pts40" : "pts30") : k);
     for (const m of r.moments) {
       if (m.k === "ot" || m.k === "close" || m.k === "game.win" || m.k === "game.loss") continue;
       if (n >= max || (r.grade < bar && m.k !== "clutch" && m.k !== "dud")) continue;
       n++;
       const dud = m.k === "dud" || m.k === "game.dud";
-      this.fact(dud ? "game.dud" : "game.big", m.k === "game.big" ? "big" : m.k, `${cap(m.text)} against ${vs.name}`);
+      this.fact(dud ? "game.dud" : "game.big", m.k === "game.big" ? "big" : key(m.k), `${cap(m.text)} against ${vs.name}`);
     }
   }
   note(t: string) {

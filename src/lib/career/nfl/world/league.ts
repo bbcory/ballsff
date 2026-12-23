@@ -6,7 +6,7 @@
  * score from the two teams' strength (sim.ts quickScore). The schedule is rebuilt from the seed and the
  * year whenever it's needed, so the world keeps only results.
  */
-import { CONFERENCES, RIVALS, SCHOOLS, rivalOf, school, type ConfId } from "./schools";
+import { CONFERENCES, RIVALS, SCHOOLS, confAt, rivalOf, school, schoolsIn, type ConfId } from "./schools";
 import { quickScore } from "./sim";
 import { clamp, rngFor } from "./util";
 
@@ -37,7 +37,10 @@ export function schoolStrengths(seed: number, year: number): Record<string, numb
 export function collegeSchedule(seed: number, year: number): Pair[][] {
   const rng = rngFor(seed, "sched", year);
   const weeks: Pair[][] = [];
-  const all = SCHOOLS.map((s) => s.ab);
+  const fbs = schoolsIn(year);
+  const all = fbs.map((s) => s.ab);
+  const inFbs = new Set(all);
+  const conf = (ab: string) => confAt(ab, year) ?? "ind";
   const met = new Set<string>();
   const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
   const add = (list: Pair[], a: string, b: string) => {
@@ -54,7 +57,7 @@ export function collegeSchedule(seed: number, year: number): Pair[][] {
       for (let i = 0; i < pool.length; i++) {
         const b = pool[i] as string;
         if (met.has(key(a, b))) continue;
-        if (crossConf && school(a).conf === school(b).conf && school(a).conf !== "ind") continue;
+        if (crossConf && conf(a) === conf(b) && conf(a) !== "ind") continue;
         const v = Math.abs(school(a).p - school(b).p) * (0.6 + rng.next() * 0.8) + (rng.next() < 0.2 ? -30 : 0);
         if (v < bv) {
           bv = v;
@@ -74,9 +77,9 @@ export function collegeSchedule(seed: number, year: number): Pair[][] {
   }
   // Conference weeks: a round robin in each conference (circle method), 8 rounds.
   const confRounds: Record<string, Pair[][]> = {};
-  for (const conf of Object.keys(CONFERENCES) as ConfId[]) {
-    if (conf === "ind") continue;
-    const members = rng.shuffle(SCHOOLS.filter((s) => s.conf === conf).map((s) => s.ab));
+  for (const cid of Object.keys(CONFERENCES) as ConfId[]) {
+    if (cid === "ind") continue;
+    const members = rng.shuffle(fbs.filter((s) => s.conf === cid).map((s) => s.ab));
     if (members.length % 2) members.push("");
     const n = members.length;
     const rounds: Pair[][] = [];
@@ -90,7 +93,7 @@ export function collegeSchedule(seed: number, year: number): Pair[][] {
       rounds.push(round);
       members.splice(1, 0, members.pop() as string);
     }
-    confRounds[conf] = rounds;
+    confRounds[cid] = rounds;
   }
   for (let w = 0; w < 8; w++) {
     const list: Pair[] = [];
@@ -112,7 +115,7 @@ export function collegeSchedule(seed: number, year: number): Pair[][] {
   const last: Pair[] = [];
   const busy = new Set<string>();
   for (const [a, b] of rng.shuffle(RIVALS)) {
-    if (busy.has(a) || busy.has(b)) continue;
+    if (busy.has(a) || busy.has(b) || !inFbs.has(a) || !inFbs.has(b)) continue;
     add(last, a, b);
     busy.add(a);
     busy.add(b);
@@ -171,14 +174,17 @@ export function recordGame(table: Record<string, Rec>, str: Record<string, numbe
   }
 }
 
-export const sameConf = (a: string, b: string) => school(a).conf === school(b).conf && school(a).conf !== "ind";
+export const sameConf = (a: string, b: string, year: number) => {
+  const ca = confAt(a, year);
+  return !!ca && ca !== "ind" && ca === confAt(b, year);
+};
 
 /** Play every game of a week except the ones involving `skip` (his team, played for real). */
 export function playWeek(seed: number, year: number, week: number, pairs: Pair[], str: Record<string, number>, table: Record<string, Rec>, skip: string | null) {
   for (const [h, a] of pairs) {
     if (h === skip || a === skip) continue;
     const [hs, as] = quickScore(seed, `${year}:${week}:${h}:${a}`, str[h] ?? 60, str[a] ?? 60, "college");
-    recordGame(table, str, h, a, hs, as, sameConf(h, a));
+    recordGame(table, str, h, a, hs, as, sameConf(h, a, year));
   }
 }
 
@@ -192,15 +198,15 @@ export function rankScore(r: Rec, strength: number): number {
 }
 
 /** The top 25, best first. */
-export function top25(table: Record<string, Rec>, str: Record<string, number>): string[] {
-  return SCHOOLS.map((s) => s.ab)
+export function top25(table: Record<string, Rec>, str: Record<string, number>, year: number): string[] {
+  return schoolsIn(year).map((s) => s.ab)
     .sort((a, b) => rankScore(table[b] ?? emptyRec(), str[b] ?? 60) - rankScore(table[a] ?? emptyRec(), str[a] ?? 60) || a.localeCompare(b))
     .slice(0, 25);
 }
 
 /** A conference's table, best first: conference record, then overall, then the ranking score. */
-export function confTable(conf: ConfId, table: Record<string, Rec>, str: Record<string, number>): string[] {
-  return SCHOOLS.filter((s) => s.conf === conf)
+export function confTable(conf: ConfId, table: Record<string, Rec>, str: Record<string, number>, year: number): string[] {
+  return schoolsIn(year).filter((s) => s.conf === conf)
     .map((s) => s.ab)
     .sort((a, b) => {
       const ra = table[a] ?? emptyRec();
@@ -212,20 +218,20 @@ export function confTable(conf: ConfId, table: Record<string, Rec>, str: Record<
 }
 
 /** Conference title games: the top two of every conference (independents have none). */
-export function titleGames(table: Record<string, Rec>, str: Record<string, number>): { conf: ConfId; pair: Pair }[] {
+export function titleGames(table: Record<string, Rec>, str: Record<string, number>, year: number): { conf: ConfId; pair: Pair }[] {
   const out: { conf: ConfId; pair: Pair }[] = [];
   for (const conf of Object.keys(CONFERENCES) as ConfId[]) {
     if (conf === "ind") continue;
-    const t = confTable(conf, table, str);
+    const t = confTable(conf, table, str, year);
     if (t.length >= 2) out.push({ conf, pair: [t[0] as string, t[1] as string] });
   }
   return out;
 }
 
 /** The 12-team field: the five best-ranked conference champions get in, then the best at-large teams. Seeds 1–4 sit out round one. */
-export function playoffField(champs: string[], table: Record<string, Rec>, str: Record<string, number>): string[] {
+export function playoffField(champs: string[], table: Record<string, Rec>, str: Record<string, number>, year: number): string[] {
   const score = (t: string) => rankScore(table[t] ?? emptyRec(), str[t] ?? 60);
-  const byRank = SCHOOLS.map((s) => s.ab).sort((a, b) => score(b) - score(a) || a.localeCompare(b));
+  const byRank = schoolsIn(year).map((s) => s.ab).sort((a, b) => score(b) - score(a) || a.localeCompare(b));
   const autos = [...champs].sort((a, b) => score(b) - score(a)).slice(0, 5);
   const field = new Set(autos);
   for (const t of byRank) {

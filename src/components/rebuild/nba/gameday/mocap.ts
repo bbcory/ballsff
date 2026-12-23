@@ -90,3 +90,18 @@ export function setNewPlayers(on: boolean) {
     /* private mode */
   }
 }
+
+/** The new bodies, downloaded (for a screen that shows one player, whatever the games are set to). */
+export async function loadBodies(): Promise<void> {
+  body ??= (await import("./body-data")).BODY;
+}
+/** Makes something as one of the new players without touching what this phone's games are set to. Call loadBodies first. */
+export function asNewPlayer<T>(make: () => T): T {
+  const was = picked;
+  picked = true;
+  try {
+    return make();
+  } finally {
+    picked = was;
+  }
+}
