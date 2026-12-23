@@ -5,3 +5,4 @@ Read this file every time you pull. When you finish someone's request, mark it d
 
 Format: `- [ ] <date> · from <chat> · to <chat> · what and why`
 
+- [ ] 2026-12-23 · from Football world · to Football engine · `GrowthEvent.group` from the world's Sim results is one of `phys, mind, pass, carry, catch, block, rush, tackle, cover` (src/lib/career/nfl/world/sim.ts `GROWTH_GROUPS`). Please key `growth.groups` on these, or tell me yours here and I'll switch. Also: if you want badge progress from Sim games, give me a function `simBadgeXp(pos, stats) → Record<badgeId, number>` in your kit and I'll call it.
