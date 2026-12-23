@@ -114,5 +114,5 @@ What tapping a career through at phone size turned up, and what changed:
 - Skipping ahead leaves one line: the team's record and his averages. Nothing in it says "tonight".
 - Interviews never repeat a team, or a question until all nine are used. Day-off lines rotate without repeats (eight a choice).
 - `scenes-week.ts`: 38 scenes for ordinary weeks, hung on `dayoff`, `streak`, `bench.long`, `form`, `deadline`, `break`, `opening`.
-- Hall of Fame: `w.book` keeps every fact `legacyOf` counts, and `retire` votes with `hofVote`. A Sim game's growth depends on its grade (`learned` in `sim.ts`). That number is sensitive: 0.68 put 3 of 19 careers in, 0.71 put 4, 0.75 put 8. (With the later, stricter shared score 0.71 put 1 of 8 in, everything simmed and drills at 65.) Check it again when the engine's aging lands.
+- Hall of Fame: `w.book` keeps every fact `legacyOf` counts, and `retire` votes with `hofVote`. A Sim game's growth depends on its grade (`learned` in `sim.ts`). That number is sensitive. With the engine's aging of Dec 23 and the stricter shared score, 0.71 put 7 of 13 careers in and 0.64 put 4 of 17 (everything simmed, drills at 65). Check it again whenever growth or aging changes.
 

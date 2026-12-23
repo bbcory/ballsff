@@ -136,8 +136,8 @@ export function growthOf(s: Line, rate = 1): GrowthEvent[] {
  */
 export const GROWTH: Record<Level, number> = { hs: 1.3, college: 0.6, pro: 0.2 };
 
-/** A simmed night teaches by how it went: a poor one about half, an ordinary one about 70 percent, a great one all of it. */
-const learned = (grade: number) => clamp(0.71 + (grade - 60) * 0.014, 0.5, 1.1);
+/** A simmed night teaches by how it went: a poor one about half, an ordinary one about two thirds, a great one all of it. */
+const learned = (grade: number) => clamp(0.64 + (grade - 60) * 0.014, 0.45, 1.05);
 
 /**
  * What was worth talking about, biggest first. Keys: triple, double, pts40, pts30, threes, boards, assists, blocks,
