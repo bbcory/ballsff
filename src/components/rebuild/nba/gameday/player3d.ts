@@ -566,6 +566,46 @@ function reach(upper: THREE.Object3D, lower: THREE.Object3D, t: THREE.Vector3, p
 type Bit = "pass" | "cheer" | "three" | "slam" | "sad" | "clap" | "reach" | "swat" | "what";
 const BIT_T: Record<Bit, number> = { pass: 0.42, cheer: 1.5, three: 1.9, slam: 1.7, sad: 1.6, clap: 1.1, reach: 0.3, swat: 0.45, what: 1.5 };
 
+/**
+ * The jump shot, the way it is coached, for a man whose shooting side is +x (mirrored for the rest). Each row is a
+ * moment; everything is in body heights or radians.
+ *   k: 0 = SHOOT pressed, 1 = feet leave the floor, 2 = the top, ball gone; past 2 = after it is gone (2.35 ≈ 9 steps)
+ *   ball x y z · wrist from the ball x y z · bend of the shooting wrist (+ back, − snapped) · elbow points x y z ·
+ *   guide hand from the ball x y z · hips drop · hips lean · back lean · turn · heels up
+ */
+const SHOT_KEYS: number[][] = [
+  [0.0, 0.07, 0.53, 0.165, 0.035, -0.03, -0.075, 0.5, 0.5, -0.6, -0.6, -0.072, -0.005, -0.045, 0.05, 0.1, 0.14, -0.14, 0],
+  [0.55, 0.07, 0.485, 0.17, 0.028, -0.05, -0.066, 0.8, 0.45, -0.6, -0.6, -0.072, -0.005, -0.045, 0.105, 0.2, 0.18, -0.16, 0],
+  [1.0, 0.07, 0.74, 0.175, 0.012, -0.082, -0.03, 1.05, 0.35, -0.95, 0.05, -0.074, -0.01, -0.035, 0.012, 0.05, 0.03, -0.15, 0.55],
+  [1.4, 0.064, 0.985, 0.172, 0.004, -0.09, 0.006, 1.2, 0.16, -0.7, 0.7, -0.075, -0.02, -0.02, 0, 0, -0.03, -0.13, 0.85],
+  [1.74, 0.062, 1.035, 0.168, 0.002, -0.09, 0.012, 1.25, 0.12, -0.65, 0.75, -0.077, -0.025, -0.015, 0, -0.01, -0.045, -0.12, 0.9],
+  [2.0, 0.066, 1.15, 0.225, 0.004, -0.092, -0.03, 0.5, 0.12, -0.6, 0.75, -0.115, -0.085, -0.03, 0, -0.02, -0.035, -0.1, 0.9],
+  [2.2, 0.08, 1.2, 0.27, 0.004, -0.095, -0.06, -0.9, 0.12, -0.6, 0.75, -0.155, -0.185, -0.055, 0, -0.01, 0, -0.09, 0.85],
+  [2.6, 0.08, 1.195, 0.275, 0.004, -0.095, -0.06, -1.15, 0.12, -0.6, 0.75, -0.17, -0.235, -0.07, 0.005, 0.02, 0.03, -0.08, 0.7],
+];
+const _sk = new Float32Array(SHOT_KEYS[0]!.length);
+/** The jump shot at moment `k`, smooth through every row (Catmull-Rom on uneven times). */
+function shotAt(k: number): Float32Array {
+  const n = SHOT_KEYS.length;
+  k = clamp(k, SHOT_KEYS[0]![0]!, SHOT_KEYS[n - 1]![0]!);
+  let i = 0;
+  while (i < n - 2 && k > SHOT_KEYS[i + 1]![0]!) i++;
+  const a = SHOT_KEYS[Math.max(0, i - 1)]!;
+  const b = SHOT_KEYS[i]!;
+  const c = SHOT_KEYS[i + 1]!;
+  const d = SHOT_KEYS[Math.min(n - 1, i + 2)]!;
+  const h = c[0]! - b[0]!;
+  const u = (k - b[0]!) / h;
+  const u2 = u * u;
+  const u3 = u2 * u;
+  for (let q = 1; q < _sk.length; q++) {
+    const m0 = i > 0 ? ((c[q]! - a[q]!) / (c[0]! - a[0]!)) * h : 0;
+    const m1 = i < n - 2 ? ((d[q]! - b[q]!) / (d[0]! - b[0]!)) * h : 0;
+    _sk[q] = b[q]! * (2 * u3 - 3 * u2 + 1) + m0 * (u3 - 2 * u2 + u) + c[q]! * (3 * u2 - 2 * u3) + m1 * (u3 - u2);
+  }
+  return _sk;
+}
+
 let bodyRaw: { p: Int16Array; uv: Int16Array; t: Uint16Array; n: Int8Array; bi: Uint8Array; bw: Uint8Array; c: Uint8Array; z: Uint8Array } | null = null;
 function bodyData() {
   if (bodyRaw) return bodyRaw;
@@ -675,6 +715,9 @@ export class Rig {
   /** Most men shoot right-handed. (The hand-made shot is a lefty's: the rig's "R" side is his left.) */
   private righty = true;
   private tint: number[] | null = null;
+  private wasShot = false;
+  /** Palm turn and wrist bend, eased. */
+  private hd = [0.35, 0.35, 0, 0];
   private pose = new Float32Array(MO_N);
   private mix = new Float32Array(LOOPS.length);
   /** How much of the recorded pose shows, in the body and legs, and in each arm. */
@@ -1130,6 +1173,13 @@ export class Rig {
       hL.y += br;
       drop += br * 0.4 + 0.006 * H;
     }
+    // How far each palm is turned over (0 = facing in, 1 = facing down or away), and the wrist's bend toward the palm.
+    let palmR = 0.35;
+    let palmL = 0.35;
+    let bendR = 0;
+    let bendL = 0;
+    let shotK = -1;
+    let ownHands = false;
     let glueR = 0;
     let glueL = 0;
     let ballT: THREE.Vector3 | null = null;
@@ -1336,7 +1386,7 @@ export class Rig {
     }
 
     // A right-hander's shot is the same one in a mirror: aim it in the mirror, then flip it at the end.
-    const mir = this.real && this.righty && (!!s || follow);
+    const mir = this.real && this.righty && (!!s || (follow && !has));
     const mx1 = mir ? -1 : 1;
     if (s) {
       legsFree = false;
@@ -1345,7 +1395,10 @@ export class Rig {
       const up = smooth((s.t - s.lift * 0.35) / (s.ideal - s.lift * 0.35));
       const dip = Math.sin(clamp(s.t / s.lift, 0, 1) * Math.PI);
       const gone = s.rel >= 0;
-      if (s.kind === "jumper" || s.kind === "ft") {
+      if (this.real && (s.kind === "jumper" || s.kind === "ft")) {
+        const lift = s.kind === "ft" ? s.ideal * 0.42 : s.lift;
+        shotK = gone ? 2 + (s.t - s.rel) / 26 : s.t < lift ? s.t / lift : Math.min(2, 1 + (s.t - lift) / Math.max(1, s.ideal - lift));
+      } else if (s.kind === "jumper" || s.kind === "ft") {
         drop = 0.03 * H + dip * 0.085 * H;
         spinePitch = 0.1 * dip - up * 0.09;
         stance = 0.065 * H;
@@ -1360,6 +1413,83 @@ export class Rig {
           poleR.set(0.25, -1, 0.35);
           poleL.set(-0.9, -0.6, 0.1);
           wristR = lerp(-0.9, 0.5, out);
+        }
+      } else if (this.real) {
+        ownHands = true;
+        const go = s.t / s.ideal;
+        const g1 = clamp(go, 0, 1);
+        const dunk = s.kind === "dunk";
+        const two = dunk && (this.hsh >>> 4) % 2 === 0;
+        const rim = this.toLocal(cx.rim, _a);
+        rim.x *= mx1;
+        // Coming down: the legs reach for the floor again.
+        const down = smooth((go - 1.25) / 0.6);
+        const rise = smooth((g1 - 0.2) / 0.5) * (1 - down);
+        drop = (0.03 + 0.07 * Math.sin(clamp(g1 / 0.32, 0, 1) * Math.PI)) * H * (1 - rise);
+        lookAt = cx.rim;
+        if (dunk) {
+          const cock = smooth(g1 / 0.55) * (1 - smooth((g1 - 0.62) / 0.3));
+          const slam = smooth((g1 - 0.62) / 0.38);
+          hipPitch = -0.12 * cock + 0.1 * slam;
+          spinePitch = 0.12 - 0.34 * cock + 0.2 * slam;
+          spineRoll = two ? 0 : 0.14 * cock * mx1;
+          spineYaw = two ? 0 : 0.3 * (cock - slam * 0.4) * mx1;
+          if (!gone) {
+            // Up from the hip, back behind his ear, then down through it.
+            const lift = smooth(g1 / 0.5);
+            _bt.set((two ? 0 : lerp(0.1, 0.19, lift)) * H, lerp(0.58, two ? 1.16 : 1.17, lift) * H, lerp(0.17, two ? -0.03 : -0.07, smooth((g1 - 0.15) / 0.42)) * H);
+            _b.set(rim.x, rim.y + 0.62 - slam * 0.35, rim.z - 0.1);
+            ballT = _bt.lerp(_b, slam);
+            ballRate = 60;
+            glueR = 1;
+            glueL = two ? 1 : 1 - smooth(g1 / 0.3);
+          }
+          palmR = two ? 0.5 : 1;
+          bendR = 0.75 * cock - 0.7 * slam;
+          palmL = two ? 0.5 : 0.6;
+          bendL = two ? bendR : -0.1;
+          // The free arm goes out for balance.
+          if (!two) hL.set(-L.shX - 0.17 * H, H * lerp(0.62, 0.8, rise), 0.1 * H);
+          poleR.set(0.8, -0.1, -0.35);
+          poleL.set(-0.8, -0.3, -0.5);
+          // Off one leg: that one trails, the other knee is up. Off two: both heels come up behind him.
+          if (two) {
+            fR.set(0.075 * H, L.ankle + 0.17 * rise * H, -0.17 * rise * H);
+            fL.set(-0.075 * H, L.ankle + 0.2 * rise * H, -0.2 * rise * H);
+            pR = pL = 0.95 * rise;
+          } else {
+            fR.set(0.07 * H, L.ankle + 0.25 * rise * H, (0.02 + 0.13 * rise) * H);
+            fL.set(-0.07 * H, L.ankle + 0.1 * rise * H, (-0.02 - 0.24 * rise) * H);
+            pR = 0.45 * rise;
+            pL = 1.05 * rise;
+          }
+        } else {
+          hipPitch = 0;
+          spinePitch = lerp(0.2, -0.04, rise);
+          spineRoll = 0.17 * rise * mx1;
+          spineYaw = -0.16 * rise * mx1;
+          if (!gone) {
+            // Two hands out of the dribble, then up on the fingertips of one, laid on the glass.
+            const lift = smooth((g1 - 0.08) / 0.72);
+            _bt.set(lerp(0.08, 0.1, lift) * H, lerp(0.55, 1.1, lift) * H, lerp(0.18, 0.2, lift) * H);
+            _b.set(clamp(rim.x, -0.1 * H, 0.2 * H), Math.min(rim.y + 0.8, H * 1.3), clamp(rim.z * 0.6, 0.12 * H, 0.3 * H));
+            ballT = _bt.lerp(_b, smooth((g1 - 0.55) / 0.45));
+            ballRate = 60;
+            glueR = 1;
+            glueL = 1 - smooth((g1 - 0.25) / 0.25);
+          }
+          palmR = 1;
+          bendR = lerp(0.6, 1.15, smooth(g1 / 0.4)) * (1 - smooth((go - 0.96) / 0.12) * 0.75);
+          palmL = 0.7;
+          bendL = 0.1;
+          // The other forearm keeps the shot blocker off.
+          hL.set(-0.13 * H, H * lerp(0.62, 0.84, rise), 0.2 * H);
+          poleL.set(-0.9, -0.4, 0.1);
+          poleR.set(0.35, -0.7, 0.5);
+          fR.set(0.06 * H, L.ankle + 0.27 * rise * H, (0.02 + 0.17 * rise) * H);
+          fL.set(-0.055 * H, L.ankle + 0.02 * rise * H, (-0.02 - 0.09 * rise) * H);
+          pR = 0.35 * rise;
+          pL = 0.95 * rise;
         }
       } else {
         // Driving: one knee comes up, the ball goes at the rim.
@@ -1407,13 +1537,55 @@ export class Rig {
         pR = pL = hang * 0.7;
       }
     }
-    if (follow && (!s || s.kind !== "dunk") && !(has && !s)) {
+    if (this.real && shotK < 0 && follow && !s && !has && this.wasShot) shotK = 2 + e.since / 26;
+    if (shotK >= 0) {
+      this.wasShot = true;
+      legsFree = false;
+      lookAt = cx.rim;
+      lookK = 1;
+      const q = shotAt(shotK);
+      // After it's gone the arm stays up there until he has watched it a while.
+      const keep = 1 - smooth((shotK - 2.75) / 0.55);
+      const bx = q[1]! * H;
+      const by = q[2]! * H;
+      const bz = q[3]! * H;
+      const gone = !has;
+      if (!gone) {
+        ballT = _bt.set(bx, by, bz);
+        ballRate = shotK < 0.5 ? 26 : 90;
+      }
+      hR.lerp(_b.set(bx + q[4]! * H, by + q[5]! * H, bz + q[6]! * H), keep);
+      hL.lerp(_b.set(bx + q[11]! * H, by + q[12]! * H, bz + q[13]! * H), keep);
+      rateR = rateL = shotK < 0.5 ? 26 : 60;
+      poleR.set(q[8]!, q[9]!, q[10]!);
+      poleL.set(-0.75, -0.65, 0.15);
+      palmR = lerp(0.35, 1, keep);
+      palmL = lerp(0.35, 0.1, keep);
+      bendR = q[7]! * keep;
+      bendL = 0.12 * keep;
+      wristR = wristL = 0;
+      drop = (q[14]! + (air || shotK < 2 ? 0 : 0.03)) * H + (air ? 0 : this.land * 0.075 * H);
+      hipPitch = q[15]!;
+      spinePitch = q[16]! + (air ? 0 : this.land * 0.12);
+      hipYaw = q[17]! * mx1 * keep;
+      spineYaw = 0.04 * mx1;
+      hipRoll = spineRoll = 0;
+      // Shooting foot a little in front, both pointed at the rim; in the air they hang, toes down.
+      const up = air ? 1 : 0;
+      const heel = q[18]! * (shotK < 1 || air ? 1 : 0);
+      fR.set(0.062 * H, L.ankle + (up * 0.012 + (air ? 0 : heel * 0.03)) * H, (0.028 - up * 0.02) * H);
+      fL.set(-0.068 * H, L.ankle + (up * 0.022 + (air ? 0 : heel * 0.03)) * H, (-0.025 - up * 0.03) * H);
+      pR = heel * 0.85;
+      pL = heel * 0.95;
+    } else if (!follow) this.wasShot = false;
+    if (follow && shotK < 0 && (!s || s.kind !== "dunk") && !(has && !s)) {
       // Follow-through: the shooting arm stays up, wrist snapped, until the ball is nearly there.
       const f = 1 - smooth((e.since - 18) / 16);
       hR.lerp(_b.set(0.06 * H, H * 1.24, 0.2 * H), f);
       hL.lerp(_b.set(-0.1 * H, H * 0.94, 0.14 * H), f * 0.8);
       poleR.set(0.3, -0.8, 0.5);
       wristR = lerp(wristR, 1.25, f);
+      if (ownHands) ((palmR = 1), (bendR = -0.5 * f));
       rateR = 30;
       lookAt = cx.rim;
       if (air) {
@@ -1434,7 +1606,40 @@ export class Rig {
       fL.set(-0.08 * H, L.ankle + 0.14 * H, 0.22 * H);
       pR = pL = 0.3;
       spinePitch = -0.15;
+      if (this.real) {
+        // His weight is on the rim: the arm goes long and he swings under it.
+        const two = (this.hsh >>> 4) % 2 === 0;
+        const sag = clamp(L.shY + 0.275 * H - rim.y, 0, 0.26 * H);
+        const swing = smooth((s.t - s.rel) / 14);
+        drop = sag;
+        hR.set(rim.x + (two ? 0.42 : 0.1), rim.y + 0.02, rim.z - 0.72);
+        if (two) hL.set(rim.x - 0.42, rim.y + 0.02, rim.z - 0.72);
+        else hL.set(-L.shX - 0.12 * H, H * 0.6 - sag, 0.06 * H);
+        poleR.set(0.5, -0.8, 0.1);
+        poleL.set(-0.5, -0.8, 0.1);
+        palmR = 1;
+        palmL = two ? 1 : 0.4;
+        bendR = -0.9;
+        bendL = two ? -0.9 : -0.1;
+        spinePitch = -0.06;
+        hipPitch = -0.16 * swing;
+        spineYaw = 0;
+        const floor = L.ankle - e.z;
+        fR.set(0.07 * H, Math.max(floor, L.ankle + 0.07 * H - sag), 0.16 * swing * H);
+        fL.set(-0.07 * H, Math.max(floor, L.ankle + 0.13 * H - sag), 0.1 * swing * H);
+        pR = pL = 0.5;
+      }
     }
+
+    if (this.real && shotK < 0 && !ownHands) {
+      // The old wrists only nodded: a hand held up or out turns its palm to what it is for.
+      palmR = Math.abs(wristR) > 0.25 ? 0.9 : 0.35;
+      palmL = Math.abs(wristL) > 0.25 ? 0.9 : 0.35;
+      bendR = -wristR * 0.75;
+      bendL = -wristL * 0.75;
+      wristR = wristL = 0;
+    }
+    if (ownHands) wristR = wristL = 0;
 
     if (mir) {
       const swap = (a: THREE.Vector3, b: THREE.Vector3) => {
@@ -1450,6 +1655,8 @@ export class Rig {
       }
       [glueR, glueL] = [glueL, glueR];
       [wristR, wristL] = [wristL, wristR];
+      [palmR, palmL] = [palmL, palmR];
+      [bendR, bendL] = [bendL, bendR];
       [rateR, rateL] = [rateL, rateR];
       if (ballT) ballT.x = -ballT.x;
     }
@@ -1589,6 +1796,17 @@ export class Rig {
         mo[M.cr] = mo[M.cr]! - q * 0.035;
         mo[M.cw] = mo[M.cw]! + q * 0.05;
         for (const k of [M.hRy, M.hLy]) mo[k] = mo[k]! + b * 0.006;
+        if (guard && e.stun <= 0) {
+          // On defense he never settles: feet chopping, hands working.
+          const f = clock * 10.5 + (this.hsh % 11);
+          const c = Math.sin(f) * still;
+          mo[M.fRy] = mo[M.fRy]! + Math.max(0, c) * 0.017;
+          mo[M.fLy] = mo[M.fLy]! + Math.max(0, -c) * 0.017;
+          mo[M.hr] = mo[M.hr]! + c * 0.028;
+          mo[M.hy] = mo[M.hy]! - Math.abs(c) * 0.007;
+          mo[M.hRy] = mo[M.hRy]! + Math.sin(f * 0.43) * still * 0.022;
+          mo[M.hLy] = mo[M.hLy]! + Math.sin(f * 0.37 + 2) * still * 0.022;
+        }
       }
 
       // A dribble move plays the recorded one over the top.
@@ -1610,15 +1828,8 @@ export class Rig {
           addClip(mo, o.id, uu, w, o.mirror, false);
         }
       }
-      const jumper = !!s && (s.kind === "jumper" || s.kind === "ft");
-      if (jumper && s) {
-        // The recorded jump shot: his feet leave the floor at 0.40 of it, the ball his hand at 0.56, and he is down at 0.95.
-        const uu = s.kind === "ft" ? Math.min(0.4, (s.t / s.ideal) * 0.4) : s.t < s.lift ? (s.t / s.lift) * 0.4 : s.t < s.ideal ? 0.4 + ((s.t - s.lift) / (s.ideal - s.lift)) * 0.16 : 0.56 + ((s.t - s.ideal) / (s.ideal - s.lift)) * 0.39;
-        mo.fill(0);
-        addClip(mo, "jumper", uu, 1, !this.righty, false);
-      }
       const acting = !!bit && (bit.k === "slam" || bit.k === "sad" || bit.k === "what");
-      mw = jumper ? 1 : legsFree && !s && !air && e.stun <= 0 && e.jump <= 0 && !acting ? 1 : 0;
+      mw = legsFree && !s && !air && e.stun <= 0 && e.jump <= 0 && !acting ? 1 : 0;
       // Which arms are his own to swing, and which the game is using.
       const busy = !!bit || !!s || follow || cx.incoming >= 0 || e.hands > 0 || (has && !dribbling);
       freeR = mw > 0 && !busy && !(dr && sd >= 0);
@@ -1631,9 +1842,10 @@ export class Rig {
 
     // ── ease the body there, and stand it up ──────────────────────────────
     const ch = this.ch;
-    const kb = K(13);
+    const quick = (shotK >= 0 && shotK < 3) || ownHands;
+    const kb = K(quick ? 34 : 13);
     const kf = K(24);
-    ch[0] = lerp(ch[0]!, drop, K(s ? 26 : 13));
+    ch[0] = lerp(ch[0]!, drop, K(quick ? 40 : s ? 26 : 13));
     ch[1] = lerp(ch[1]!, hipPitch, kb);
     ch[2] = lerp(ch[2]!, hipRoll, kb);
     ch[3] = lerp(ch[3]!, hipYaw, kf);
@@ -1709,10 +1921,14 @@ export class Rig {
         (sd >= 0 ? poleR : poleL).set(hs * 0.4, -0.3, -0.9);
         if (sd >= 0) {
           glueR = this.dribK;
-          wristR = 0.9 - (this.bl.y / top) * 0.9;
+          wristR = this.real ? 0 : 0.9 - (this.bl.y / top) * 0.9;
+          palmR = 1;
+          bendR = 0.55 - (this.bl.y / top) * 0.75;
         } else {
           glueL = this.dribK;
-          wristL = 0.9 - (this.bl.y / top) * 0.9;
+          wristL = this.real ? 0 : 0.9 - (this.bl.y / top) * 0.9;
+          palmL = 1;
+          bendL = 0.55 - (this.bl.y / top) * 0.75;
         }
         // The other arm keeps his man off.
         // The other arm keeps his man off: forearm across in front of him, elbow down.
@@ -1724,11 +1940,29 @@ export class Rig {
         // Never further than he can reach.
         const sh = _c.set(L.shX * 0.4 * mx1, L.shY - ch[0]!, 0);
         _d.copy(ballT).sub(sh);
-        const far = (L.upper + L.fore) * 0.97 + (s && s.kind !== "jumper" ? CT.ballR : 0);
+        const far = (L.upper + L.fore) * 0.97 + (shotK >= 0 || ownHands ? 0.1 * H : 0) + (s && s.kind !== "jumper" ? CT.ballR : 0);
         if (_d.length() > far) ballT = _bt.copy(sh).addScaledVector(_d.normalize(), far);
         this.bl.lerp(ballT, K(ballRate));
       }
-      if (!dribbling) {
+      if (!dribbling && shotK >= 0) {
+        // The table places both hands on it; they move with the ball as it really is.
+        const q = shotAt(shotK);
+        const g = smooth(shotK / 0.4);
+        (mir ? hL : hR).lerp(_b.set(this.bl.x + q[4]! * H * mx1, this.bl.y + q[5]! * H, this.bl.z + q[6]! * H), 1);
+        (mir ? hR : hL).lerp(_b.set(this.bl.x + q[11]! * H * mx1, this.bl.y + q[12]! * H, this.bl.z + q[13]! * H), 1);
+        glueR = glueL = g;
+      } else if (!dribbling && ownHands && s) {
+        // Under it on the way up; on a dunk the hand gets on top of it as it goes through.
+        const g1 = clamp(s.t / s.ideal, 0, 1);
+        const sh = mir ? hL : hR;
+        const of = mir ? hR : hL;
+        const two = s.kind === "dunk" && (this.hsh >>> 4) % 2 === 0;
+        const top = s.kind === "dunk" ? smooth((g1 - 0.66) / 0.3) : 0;
+        const ox = two ? 0.058 * H : 0;
+        sh.set(this.bl.x + ox * mx1, this.bl.y + lerp(two ? -0.045 : -0.088, 0.035, top) * H, this.bl.z + lerp(two ? -0.05 : 0.004, -0.085, top) * H);
+        const go = mir ? glueR : glueL;
+        if (go > 0) of.lerp(_b.set(this.bl.x - (two ? 0.058 : 0.075) * H * mx1, this.bl.y + (two ? lerp(-0.045, 0.035, top) : -0.01) * H, this.bl.z - (two ? lerp(0.05, 0.085, top) : 0.03) * H), go);
+      } else if (!dribbling) {
         // Shooting hand under and behind it, the guide hand on its side.
         const under = mir ? hL : hR;
         const guide = mir ? hR : hL;
@@ -1776,9 +2010,15 @@ export class Rig {
     }
 
     // ── solve the arms and legs ───────────────────────────────────────────
-    for (const [arm, fore, hand, tgt, pole, sx, wr] of [
-      [bn[B.armR]!, bn[B.foreR]!, bn[B.handR]!, _mR, poleR, L.shX, ch[9]!],
-      [bn[B.armL]!, bn[B.foreL]!, bn[B.handL]!, _mL, poleL, -L.shX, ch[10]!],
+    const hd = this.hd;
+    const kh = K(quick ? 60 : 22);
+    hd[0] = lerp(hd[0]!, palmR, kh);
+    hd[1] = lerp(hd[1]!, palmL, kh);
+    hd[2] = lerp(hd[2]!, bendR, kh);
+    hd[3] = lerp(hd[3]!, bendL, kh);
+    for (const [arm, fore, hand, tgt, pole, sx, wr, palm, bend] of [
+      [bn[B.armR]!, bn[B.foreR]!, bn[B.handR]!, _mR, poleR, L.shX, ch[9]!, hd[0]!, hd[2]!],
+      [bn[B.armL]!, bn[B.foreL]!, bn[B.handL]!, _mL, poleL, -L.shX, ch[10]!, hd[1]!, hd[3]!],
     ] as const) {
       chest.worldToLocal(this.toScene(tgt, _c));
       _c.x -= sx;
@@ -1787,7 +2027,12 @@ export class Rig {
       _e.set(-b4 - b1, -b6 - b3, 0, "XYZ");
       _d.copy(pole).applyEuler(_e);
       reach(arm, fore, _c, _d, L.upper, L.fore, 1);
-      hand.rotation.set(wr, 0, 0);
+      if (this.real) {
+        // The forearm turns the palm over, half of it above the wrist so the skin doesn't wring; then the wrist bends.
+        const m = sx > 0 ? 1 : -1;
+        fore.quaternion.multiply(_qp.setFromAxisAngle(UP, -m * palm * 0.75));
+        hand.rotation.set(wr * (1 - palm), -m * palm * 0.82, m * bend, "YZX");
+      } else hand.rotation.set(wr, 0, 0);
     }
     _q2.setFromAxisAngle(UP, this.yaw);
     for (const [leg, shin, foot, tgt, sx, pitch, toe, kn] of [

@@ -3342,3 +3342,9 @@ Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladde
 - **Home teams whose color is white** (Brooklyn, San Antonio) wear their dark color at home; both teams were in white.
 - Tried and put back: fewer long twos and slower close-outs for the computer. Scoring fell from 114 to 100 a team. Measured today: computer teams take 29% of shots from mid-range, and almost no threes with 4+ feet of room.
 - Not verified: a real phone's frame rate, two phones online, real headshots on the new heads (made-up test photos were used).
+
+### New players, second pass (Dec 23, 2026, Cory: "that jumper looks terrible, the animations overall need work")
+- **Jump shot** is no longer the recording: `SHOT_KEYS` / `shotAt()` in player3d.ts, a table of coached form (dip, lift, set, release, snap, held follow-through) keyed to the sim's own lift and release, so the ball and both hands always agree. The recorded `jumper` clip is unused.
+- **Hands:** forearms turn the palm over (`palmR/L`) and wrists bend toward the palm (`bendR/L`). Before, wrists only nodded sideways and no palm ever faced the rim, floor or ball. Any pose that still sets `wristR/L` is converted.
+- **Lay-up:** the knee on the shooting side drives (it was the wrong one), ball up on the fingertips, off arm guards. **Dunk:** cocked behind the ear, slammed, one- or two-handed, then his weight hangs off the rim (`sag`). Defenders chop their feet and work their hands while they wait.
+- All of it only on New (test); Classic is unchanged.
