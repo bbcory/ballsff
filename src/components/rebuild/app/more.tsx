@@ -6,14 +6,14 @@ import { useApp } from "./use-app";
 import { BetaTesters } from "../beta-testers";
 import { LaunchCard } from "./launch-card";
 import { RealismCheck } from "../nfl-door";
-import { Sheet, TeamMark } from "../kit";
+import { Sheet, TeamPicker } from "@/components/gameday/parts";
+import { TeamObject } from "./stage";
 import { useAuth } from "@/lib/auth";
 import { rememberHere } from "@/lib/growth";
 import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import { SPORT_KEYS, SPORTS, type SportKey } from "@/lib/rebuild/app";
-import type { Team } from "@/lib/rebuild/types";
 
-const ROW = "flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left active:bg-surface-2";
+const ROW = "rx-row";
 
 export function AppMore({ replay }: { replay: () => void }) {
   const { user, profile, isSiteAdmin } = useAuth();
@@ -24,15 +24,15 @@ export function AppMore({ replay }: { replay: () => void }) {
     <div>
       <h1 className="font-display text-4xl leading-none">More</h1>
 
-      <h2 className="mt-6 text-sm font-semibold">Your teams</h2>
-      <ul className="mt-2 divide-y divide-border border border-border bg-surface">
+      <h2 className="rx-h !mb-2 !mt-5">Your teams</h2>
+      <ul className="rx-panel rx-rows mt-2">
         {SPORT_KEYS.map((k) => {
           const i = app.teams[k];
           const t = i === undefined ? undefined : APP_TEAMS[k][i];
           return (
             <li key={k}>
               <button type="button" onClick={() => setPick(k)} className={ROW}>
-                {t ? <TeamMark team={t as unknown as Team} size={34} /> : <span className="h-[34px] w-[34px] shrink-0 border border-dashed border-border" />}
+                <TeamObject sport={k} ab={t?.ab} small size={50} className="-my-1.5 shrink-0" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{t ? t.n : "No team picked"}</span>
                   <span className="block text-xs text-muted-foreground">{SPORTS[k].name}</span>
@@ -44,8 +44,8 @@ export function AppMore({ replay }: { replay: () => void }) {
         })}
       </ul>
 
-      <h2 className="mt-7 text-sm font-semibold">Getting around</h2>
-      <ul className="mt-2 divide-y divide-border border border-border bg-surface">
+      <h2 className="rx-h !mb-2">Getting around</h2>
+      <ul className="rx-panel rx-rows mt-2">
         <li>
           <button type="button" onClick={replay} className={ROW}>
             <span className="min-w-0 flex-1 text-sm font-semibold">Watch the walkthrough again</span>
@@ -62,8 +62,8 @@ export function AppMore({ replay }: { replay: () => void }) {
         </li>
       </ul>
 
-      <h2 className="mt-7 text-sm font-semibold">Account and saves</h2>
-      <div className="mt-2 border border-border bg-surface p-3 text-sm leading-snug">
+      <h2 className="rx-h !mb-2">Account and saves</h2>
+      <div className="rx-panel mt-2 p-4 text-[15px] leading-snug">
         {user ? (
           <p>
             Signed in as <b>{profile?.display_name || profile?.username || "you"}</b>. Online games and leagues with friends use this account.
@@ -81,9 +81,9 @@ export function AppMore({ replay }: { replay: () => void }) {
 
       {isSiteAdmin && (
         <>
-          <h2 className="mt-7 text-sm font-semibold">Only you see this</h2>
+          <h2 className="rx-h !mb-2">Only you see this</h2>
           <LaunchCard />
-          <button type="button" onClick={() => setTesters(true)} className={`${ROW} mt-2 border border-border bg-surface`}>
+          <button type="button" onClick={() => setTesters(true)} className={`${ROW} rx-panel mt-2`}>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold">Beta testers</span>
               <span className="block text-xs text-muted-foreground">Give people access to Rebuild, or take it away.</span>
@@ -96,31 +96,20 @@ export function AppMore({ replay }: { replay: () => void }) {
 
       {pick && (
         <Sheet title={`Your ${SPORTS[pick].name.toLowerCase()} team`} onClose={() => setPick(null)}>
-          <div className="grid grid-cols-4 gap-2">
-            {APP_TEAMS[pick]
-              .map((x, i) => ({ x, i }))
-              .sort((a, b) => a.x.n.localeCompare(b.x.n))
-              .map(({ x, i }) => (
-                <button
-                  key={x.ab}
-                  type="button"
-                  aria-pressed={app.teams[pick] === i}
-                  onClick={() => {
-                    set({ teams: { ...app.teams, [pick]: i } });
-                    setPick(null);
-                  }}
-                  className={`flex flex-col items-center gap-1.5 border px-1 pb-2 pt-2.5 ${app.teams[pick] === i ? "border-foreground bg-surface-2" : "border-border bg-surface"}`}
-                >
-                  <TeamMark team={x as unknown as Team} size={42} />
-                  <span className="w-full truncate text-center text-[11px] font-semibold">{x.nick}</span>
-                </button>
-              ))}
-          </div>
+          <TeamPicker
+            sport={pick}
+            rated={false}
+            value={app.teams[pick]}
+            onPick={(i) => {
+              set({ teams: { ...app.teams, [pick]: i } });
+              setPick(null);
+            }}
+          />
         </Sheet>
       )}
       {testers && (
         <div className="fixed inset-0 z-50 flex items-end bg-background/70" onClick={() => setTesters(false)}>
-          <div className="max-h-[92dvh] w-full overflow-y-auto border-t border-border bg-background p-3 pb-[calc(0.75rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border-t border-border bg-background p-4 pb-[calc(0.75rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
             <BetaTesters onClose={() => setTesters(false)} />
           </div>
         </div>

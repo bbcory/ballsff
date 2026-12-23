@@ -1,4 +1,5 @@
 /** Rebuild NHL — Home: where you stand, the one thing to do next, and what needs you. Changes with the time of year. */
+import { TeamObject } from "@/components/rebuild/app/stage";
 import { useState } from "react";
 import { ArrowRightLeft, CalendarDays, HeartPulse, UserRound } from "lucide-react";
 import { toast } from "sonner";
@@ -51,16 +52,16 @@ function Boards({ save }: { save: HSave }) {
   const last = lastGames(save, save.team, 10);
   const summer = save.phase === "offseason";
   return (
-    <div className="nh-boards">
-      <div className="flex items-stretch">
-        <div className="nh-boards-team">{t.ab}</div>
+    <div className="rx-hq">
+      <div className="flex items-center">
+        <TeamObject sport="nhl" ab={t.ab} size={112} className="my-1 ml-2 shrink-0" />
         <div className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 pb-2 pt-3">
           <div><div className="nh-num text-[2.1rem]">{r.w}-{r.l}-{r.otl}</div><div className="mt-1 text-[11px] text-muted-foreground">{summer ? `Last season, ${r.pts} points` : `${r.pts} points`}</div></div>
           <div className="min-w-0 text-right"><div className="font-display text-base leading-none">{r.gp ? `${ordinal(place)} · ` : ""}{t.div}</div><div className="mt-1 text-[11px] leading-tight text-muted-foreground">{r.gp ? `Goals ${r.gf}-${r.ga}${r.strk && !summer ? ` · ${r.strk}` : ""}` : "Season opens tonight"}</div></div>
         </div>
       </div>
       {last.length > 0 && !summer && (
-        <div className="flex gap-1 pb-2.5 pl-8 pr-3 pt-1" role="img" aria-label="Last ten games, newest on the right">
+        <div className="flex gap-1 px-3 pb-3 pt-1" role="img" aria-label="Last ten games, newest on the right">
           {last.map((g) => { const x = resultFor(g, save.team); return <span key={g.id} className="nh-res" data-r={x}>{x === "O" ? "OT" : x}</span>; })}
         </div>
       )}

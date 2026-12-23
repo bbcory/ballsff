@@ -15,8 +15,9 @@ import type { RoomView } from "@/lib/gameday/core.server";
 import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import { POINTS_PER, rankOf, type RankedSport } from "@/lib/gameday/ranked";
 import { SPORTS } from "@/lib/rebuild/app";
-import { Pennant } from "./pennant";
-import { PointsBar, Side, teamOf } from "./parts";
+import { objectSrc, Pills } from "@/components/rebuild/app/stage";
+import { Duel, PointsBar, teamOf } from "./parts";
+import { RankMark } from "./rank-mark";
 
 const BallMatch = lazy(() => import("./match-nfl").then((m) => ({ default: m.BallMatch })));
 const HoopMatch = lazy(() => import("./match-nba").then((m) => ({ default: m.HoopMatch })));
@@ -53,7 +54,7 @@ function Full({ children, label }: { children: React.ReactNode; label: string })
     return () => void (document.body.style.overflow = was);
   }, []);
   return createPortal(
-    <div className="rebuild gmd gmd-full" role="dialog" aria-modal="true" aria-label={label} data-no-swipe-back data-no-pull>
+    <div className="rebuild gmd rx-full" role="dialog" aria-modal="true" aria-label={label} data-no-swipe-back data-no-pull>
       {children}
     </div>,
     document.body,
@@ -64,7 +65,7 @@ function Full({ children, label }: { children: React.ReactNode; label: string })
 
 export function Search({ sport, mode, team, onRoom, onStop }: { sport: RankedSport; mode: "casual" | "ranked"; team: number; onRoom: (r: RoomView) => void; onStop: (error?: string) => void }) {
   const [secs, setSecs] = useState(0);
-  const [face, setFace] = useState(() => (team + 7) % APP_TEAMS[sport].length);
+  const [face, setFace] = useState<number | null>(null);
   const [mine, setMine] = useState<RoomView | null>(null);
   const cb = useRef({ onRoom, onStop });
   cb.current = { onRoom, onStop };
@@ -107,17 +108,23 @@ export function Search({ sport, mode, team, onRoom, onStop }: { sport: RankedSpo
   // Other teams going past until there's a real one.
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = window.setInterval(() => setFace((f) => (f + 5) % APP_TEAMS[sport].length), 420);
+    // Only teams whose picture has arrived, so nobody ever faces an empty space.
+    const ready: number[] = [];
+    APP_TEAMS[sport].forEach((x, i) => {
+      if (i % 3 || i === team) return;
+      const img = new Image();
+      img.onload = () => ready.push(i);
+      img.src = objectSrc(sport, x.ab, true);
+    });
+    let n = 0;
+    const t = window.setInterval(() => ready.length > 1 && setFace(ready[n++ % ready.length]!), 460);
     return () => window.clearInterval(t);
-  }, [sport]);
+  }, [sport, team]);
   const rank = mine?.ranks[0].rank ?? null;
   return (
     <Full label="Looking for an opponent">
-      <div className="gmd-face gmd-face-full">
-        <Side sport={sport} team={face} top spin />
-        <Side sport={sport} team={team} line="You" rank={mode === "ranked" ? rank : null} />
-      </div>
-      <div className="gmd-dock">
+      <Duel sport={sport} full me={{ team, line: mode === "ranked" && rank ? `You, ${rank.name}` : "You" }} foe={{ team: face, who: "", spin: true }} />
+      <div className="rx-dock">
         <div className="flex items-baseline justify-between">
           <p role="status" className="font-display text-3xl leading-none">
             {mode === "ranked" ? "Finding someone near your rank" : "Finding a game"}
@@ -125,7 +132,7 @@ export function Search({ sport, mode, team, onRoom, onStop }: { sport: RankedSpo
           <span className="font-display text-3xl leading-none tabular-nums text-primary">{`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`}</span>
         </div>
         <p className="mt-2 min-h-[2.6rem] text-[15px] leading-snug">{secs < 12 ? "Keep this screen open." : mode === "ranked" && secs < 45 ? "Nobody close yet. Looking a little wider." : secs < 90 ? "Taking anyone now. Keep this screen open." : "It's quiet right now. You can keep waiting, or stop and play the computer."}</p>
-        <button type="button" onClick={() => onStop()} className="gmd-alt mt-3">
+        <button type="button" onClick={() => onStop()} className="rx-alt mt-3">
           Stop looking
         </button>
       </div>
@@ -166,12 +173,12 @@ function Lobby({ room, setRoom, onLeave }: { room: RoomView; setRoom: (r: RoomVi
       <div className="mx-auto w-full max-w-xl flex-1 overflow-y-auto px-4 pb-[calc(1.5rem+var(--safe-bottom,0px))] pt-[calc(1rem+var(--safe-top,0px))]">
         <div className="flex items-start justify-between gap-3">
           <h1 className="font-display text-[2.6rem] leading-[0.92]">Send them this code</h1>
-          <button type="button" aria-label="Close this game" onClick={onLeave} className="flex h-11 w-11 shrink-0 items-center justify-center bg-surface-2">
+          <button type="button" aria-label="Close this game" onClick={onLeave} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2">
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="mt-4 bg-foreground py-3 text-center font-display text-[5rem] leading-none tracking-[0.12em] text-background">{room.code}</div>
-        <button type="button" onClick={() => void share()} className="gmd-cta mt-3">
+        <div className="rx-panel mt-4 py-4 text-center font-display text-[5rem] leading-none tracking-[0.12em] text-[color:var(--metal-light,var(--primary))]">{room.code}</div>
+        <button type="button" onClick={() => void share()} className="rx-cta mt-3">
           <Share2 className="mr-2 h-5 w-5" aria-hidden />
           {copied ? "Link copied" : "Share the link"}
         </button>
@@ -182,11 +189,11 @@ function Lobby({ room, setRoom, onLeave }: { room: RoomView; setRoom: (r: RoomVi
         {(people.data ?? []).length > 0 && (
           <>
             <h2 className="mt-7 text-[15px] font-semibold">Invite them in the app</h2>
-            <ul className="mt-2 max-h-64 divide-y divide-border overflow-y-auto border-y border-border">
+            <ul className="rx-panel rx-rows mt-2 max-h-64 !overflow-y-auto">
               {(people.data ?? []).map((o) => {
                 const s = sent[o.id];
                 return (
-                  <li key={o.id} className="flex h-14 items-center gap-3">
+                  <li key={o.id} className="flex h-16 items-center gap-3 px-3.5">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[15px] font-semibold">{o.name}</span>
                       <span className="block truncate text-[13px] text-muted-foreground">{s && s !== "Sent" && s !== "Sending" ? s : o.via}</span>
@@ -201,7 +208,7 @@ function Lobby({ room, setRoom, onLeave }: { room: RoomView; setRoom: (r: RoomVi
                           (e: unknown) => setSent((x) => ({ ...x, [o.id]: msg(e) })),
                         );
                       }}
-                      className="h-10 shrink-0 bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-50"
+                      className="rx-alt rx-alt-sm shrink-0"
                     >
                       {s === "Sent" || s === "Sending" ? s : "Invite"}
                     </button>
@@ -214,19 +221,15 @@ function Lobby({ room, setRoom, onLeave }: { room: RoomView; setRoom: (r: RoomVi
 
         <h2 className="mt-7 text-[15px] font-semibold">Game settings</h2>
         {err && (
-          <p role="alert" className="mt-2 border-l-4 border-destructive bg-surface p-3 text-[15px]">
+          <p role="alert" className="rx-note mt-2" data-tone="bad">
             {err}
           </p>
         )}
         {room.sport === "nfl" ? (
           <RulesEditor rules={room.rules} busy={busy} onChange={(r) => void change({ rules: r as unknown as Record<string, unknown> })} />
         ) : (
-          <div role="group" aria-label="Quarter length" className="mt-2 grid grid-cols-3 gap-1.5">
-            {[3, 4, 5].map((q) => (
-              <button key={q} type="button" disabled={busy} aria-pressed={q === room.quarter} onClick={() => void change({ quarter: q })} className={`h-11 text-sm font-semibold ${q === room.quarter ? "bg-foreground text-background" : "bg-surface-2"}`}>
-                {q}-minute quarters
-              </button>
-            ))}
+          <div className="mt-2">
+            <Pills label="Quarter length" value={room.quarter} disabled={busy} options={[3, 4, 5].map((v) => ({ v, label: `${v}-min quarters` }))} onPick={(quarter) => void change({ quarter })} />
           </div>
         )}
       </div>
@@ -355,10 +358,7 @@ function Intro({ room }: { room: RoomView }) {
   };
   return (
     <Full label="The matchup">
-      <div className="gmd-face gmd-face-full gmd-face-in">
-        <Side sport={room.sport} team={room.teams[them]} top line={<>{room.names[them] ?? "Player"}{line(them) ? `, ${line(them)}` : ""}</>} />
-        <Side sport={room.sport} team={room.teams[me]} line={<>You{line(me) ? `, ${line(me)}` : ""}</>} />
-      </div>
+      <Duel sport={room.sport} full enter me={{ team: room.teams[me], line: `You${line(me) ? `, ${line(me)}` : ""}` }} foe={{ team: room.teams[them], line: `${room.names[them] ?? "Player"}${line(them) ? `, ${line(them)}` : ""}` }} />
     </Full>
   );
 }
@@ -369,13 +369,13 @@ function LeaveAsk({ ranked, onStay, onLeave }: { ranked: boolean; onStay: () => 
   const turn: CSSProperties = h > w ? { top: 0, left: 0, width: h, height: w, transformOrigin: "top left", transform: `translateX(${w}px) rotate(90deg)` } : { inset: 0 };
   return createPortal(
     <div className="rebuild gmd fixed z-[1200] flex items-center justify-center" style={{ ...turn, background: "color-mix(in oklch, var(--background) 78%, transparent)" }} role="alertdialog" aria-modal="true" aria-label="Leave the game?">
-      <div className="w-[22rem] bg-surface p-5">
+      <div className="rx-panel w-[22rem] p-5">
         <h2 className="font-display text-3xl leading-none">Leave the game?</h2>
         <p className="mt-2 text-[15px] leading-snug">{ranked ? "It counts as a loss, whatever the score is." : "It ends for both of you, and they get the win."}</p>
-        <button type="button" onClick={onStay} className="gmd-cta mt-4">
+        <button type="button" onClick={onStay} className="rx-cta mt-4">
           Keep playing
         </button>
-        <button type="button" onClick={onLeave} className="gmd-alt mt-2">
+        <button type="button" onClick={onLeave} className="rx-alt mt-2">
           {ranked ? "Leave and take the loss" : "Leave"}
         </button>
       </div>
@@ -409,22 +409,21 @@ function After({ room, onDone, onAgain }: { room: RoomView; onDone: () => void; 
   const gain = mv ? Math.abs(mv.to - mv.from) * POINTS_PER : 0;
   return (
     <Full label={word}>
-      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col overflow-y-auto px-4 pb-[calc(1.25rem+var(--safe-bottom,0px))] pt-[calc(2.5rem+var(--safe-top,0px))]">
-        <h1 role="status" className="font-display text-[clamp(3.4rem,19vw,6rem)] leading-[0.86]" data-won={r?.winner === me ? "1" : undefined}>
-          {word}
-        </h1>
+      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col overflow-y-auto px-3 pb-[calc(1.25rem+var(--safe-bottom,0px))] pt-[calc(.75rem+var(--safe-top,0px))]">
         {score && !off && (
-          <div className="gmd-face mt-4 shrink-0">
-            <Side sport={room.sport} team={room.teams[them]} top line={foe} big={score[1]} />
-            <Side sport={room.sport} team={room.teams[me]} line="You" big={score[0]} />
+          <div className="shrink-0">
+            <Duel sport={room.sport} me={{ team: room.teams[me], line: "You", score: score[0], lost: !settling && r?.winner === them }} foe={{ team: room.teams[them], line: foe, score: score[1], lost: !settling && r?.winner === me }} />
           </div>
         )}
-        {note && <p className="mt-3 text-[17px] leading-snug">{note}</p>}
+        <h1 role="status" className="font-display mt-6 text-center text-[clamp(3.2rem,17vw,5.6rem)] leading-[0.86]" data-won={r?.winner === me ? "1" : undefined}>
+          {word}
+        </h1>
+        {note && <p className="mt-3 text-center text-[16px] leading-snug text-muted-foreground">{note}</p>}
 
-        {settling && <div className="mt-6 h-2 w-full overflow-hidden bg-surface-2"><i className="gmd-wait block h-full w-1/3 bg-primary" /></div>}
+        {settling && <div className="mt-6 h-2 w-full overflow-hidden rounded-full bg-surface-2"><i className="rx-wait block h-full w-1/3 bg-primary" /></div>}
 
         {mv && now && (
-          <section className="mt-4 bg-surface p-4" data-tier={mv.left ? "none" : now.tier}>
+          <section className="rx-panel mt-5 p-4" data-tier={mv.left ? "none" : now.tier}>
             {mv.left > 0 ? (
               <>
                 <h2 className="font-display text-2xl leading-none">
@@ -434,7 +433,7 @@ function After({ room, onDone, onAgain }: { room: RoomView; onDone: () => void; 
               </>
             ) : (
               <div className="flex items-center gap-4">
-                <Pennant rank={now} size={66} className={`shrink-0 ${mv.just || (r?.me?.up ?? false) ? "gmd-pop" : ""}`} />
+                <RankMark rank={now} size={104} className={`-my-2 ${mv.just || (r?.me?.up ?? false) ? "rx-pop" : ""}`} />
                 <div className="min-w-0 flex-1">
                   <h2 className="font-display text-2xl leading-none">{mv.just ? `You're ${now.name}` : r?.me?.up ? `Up to ${now.name}` : r?.me?.down ? `Down to ${now.name}` : now.name}</h2>
                   <div className="mt-2">
@@ -448,15 +447,15 @@ function After({ room, onDone, onAgain }: { room: RoomView; onDone: () => void; 
             )}
           </section>
         )}
-        {!!r?.paid && <p className="mt-3 text-[15px] font-semibold">+{r.paid} BB Points</p>}
+        {!!r?.paid && <p className="mt-3 text-center text-[15px] font-semibold text-primary">+{r.paid} BB Points</p>}
 
         <div className="mt-auto grid gap-2 pt-8">
           {!settling && (
-            <button type="button" onClick={onAgain} className="gmd-cta">
+            <button type="button" onClick={onAgain} className="rx-cta">
               {room.mode === "friend" ? "New game with a friend" : room.mode === "ranked" ? "Find another ranked game" : "Find another game"}
             </button>
           )}
-          <button type="button" onClick={onDone} className="gmd-alt">
+          <button type="button" onClick={onDone} className="rx-alt">
             Done
           </button>
         </div>

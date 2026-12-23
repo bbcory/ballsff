@@ -3,6 +3,7 @@
  * (tonight's game, the next stretch of the schedule, the offseason step), what needs you,
  * and what's going on around the league. Facts and sentences come from lib/rebuild/nba/brief.ts.
  */
+import { TeamObject } from "@/components/rebuild/app/stage";
 import { useState } from "react";
 import { CalendarDays, ChevronRight, FastForward, Play, Tv, ClipboardList } from "lucide-react";
 import { useHoopPrefs } from "./gameday/prefs";
@@ -64,12 +65,9 @@ export function NbaHome(props: HomeProps) {
   return (
     <div>
       {/* Center court: who you are and where you stand. */}
-      <div className="nb-hq">
-        <span className="nb-hq-wood" aria-hidden />
-        <span className="nb-hq-line" aria-hidden />
-        <span className="nb-hq-circle" aria-hidden />
+      <div className="rx-hq px-3 pb-3.5 pt-2">
         <div className="flex items-center gap-3">
-          <NbBadge team={team} size={52} />
+          <TeamObject sport="nba" ab={team.ab} size={112} className="-ml-1.5 shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               {team.city} · {seasonText(save.season)}
@@ -78,7 +76,7 @@ export function NbaHome(props: HomeProps) {
             <div className="nb-word truncate text-[2.1rem]">{team.n}</div>
           </div>
         </div>
-        <div className="mt-3 flex items-end gap-4">
+        <div className="mt-2 flex items-end gap-4">
           <div className="nb-num text-[3.4rem]">
             {row.w}
             <span className="mx-0.5 text-muted-foreground">-</span>

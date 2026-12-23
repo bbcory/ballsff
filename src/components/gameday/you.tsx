@@ -1,11 +1,12 @@
 /** Gameday, You: your ranks, the games you've played, and every season you've finished. */
-import { Trophy } from "lucide-react";
+import type { CSSProperties } from "react";
 import type { HomeView } from "@/lib/gameday/core.server";
 import { MATCH_PAY } from "@/lib/gameday/pay";
 import { POINTS_PER, RANKED_SPORTS, type RankedSport } from "@/lib/gameday/ranked";
 import { SPORTS } from "@/lib/rebuild/app";
-import { Pennant } from "./pennant";
+import { TeamObject } from "@/components/rebuild/app/stage";
 import { teamOf } from "./parts";
+import { RankMark } from "./rank-mark";
 
 const MODE = { ranked: "Ranked", casual: "Online", friend: "Friend" } as const;
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -13,15 +14,18 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month
 export function YouTab({ home, signedIn, onRank, onSignIn }: { home: HomeView | null; signedIn: boolean; onRank: (s: RankedSport) => void; onSignIn: () => void }) {
   if (!signedIn)
     return (
-      <section className="pt-4">
+      <section className="pt-2">
+        <div className="rx-solo !mt-0">
+          <RankMark rank={null} size={210} />
+        </div>
         <h1 className="font-display text-[2.6rem] leading-[0.92]">Your record starts with a name</h1>
         <p className="mt-2 text-[15px] leading-snug">Sign in to keep your rank, your results and what you win.</p>
-        <button type="button" onClick={onSignIn} className="gmd-cta mt-4">
+        <button type="button" onClick={onSignIn} className="rx-cta mt-4">
           Sign in
         </button>
       </section>
     );
-  if (!home) return <div className="h-64 animate-pulse bg-surface" />;
+  if (!home) return <div className="h-64 animate-pulse rounded-2xl bg-surface" />;
   const titles = home.past.filter((p) => p.champion);
   return (
     <>
@@ -29,9 +33,9 @@ export function YouTab({ home, signedIn, onRank, onSignIn }: { home: HomeView | 
         {RANKED_SPORTS.map((k) => {
           const r = home.ranks[k];
           return (
-            <button key={k} type="button" onClick={() => onRank(k)} className="gmd-hero !items-start !p-3 text-left" data-tier={r.rank?.tier ?? "none"}>
-              <Pennant rank={r.rank} size={46} />
-              <span className="mt-2 text-[13px] font-semibold">{SPORTS[k].name}</span>
+            <button key={k} type="button" onClick={() => onRank(k)} className="rx-tile flex-col items-center px-3 pb-4 pt-1 !text-center" data-tier={r.rank?.tier ?? "none"} style={{ "--rx-a": "var(--gmd-tier)" } as CSSProperties}>
+              <RankMark rank={r.rank} size={132} className="rx-flow" />
+              <span className="text-[13px] font-semibold text-muted-foreground">{SPORTS[k].name}</span>
               <span className="font-display text-[1.7rem] leading-none">{r.rank?.name ?? "Unranked"}</span>
               <span className="mt-1 text-[13px]">{r.rank ? `${r.wins} won, ${r.losses} lost` : `${r.left} placement ${r.left === 1 ? "game" : "games"} left`}</span>
             </button>
@@ -40,10 +44,10 @@ export function YouTab({ home, signedIn, onRank, onSignIn }: { home: HomeView | 
       </div>
 
       {titles.length > 0 && (
-        <ul className="mt-4 space-y-1.5">
+        <ul className="rx-panel rx-rows mt-4">
           {titles.map((t) => (
-            <li key={`${t.sport}${t.season}`} className="flex items-center gap-3 bg-primary p-3 text-primary-foreground">
-              <Trophy className="h-6 w-6 shrink-0" aria-hidden />
+            <li key={`${t.sport}${t.season}`} className="rx-row">
+              <img src="/gameday/trophy-s.webp" alt="" width={48} height={48} className="rx-obj h-12 w-12 shrink-0" />
               <span className="font-display text-xl leading-none">
                 {SPORTS[t.sport].name} champion, {t.label}
               </span>
@@ -52,18 +56,19 @@ export function YouTab({ home, signedIn, onRank, onSignIn }: { home: HomeView | 
         </ul>
       )}
 
-      <h2 className="mt-8 font-display text-2xl leading-none">Recent games</h2>
+      <h2 className="rx-h">Recent games</h2>
       {home.recent.length === 0 ? (
-        <p className="mt-2 text-[15px] text-muted-foreground">
+        <p className="px-1 text-[15px] text-muted-foreground">
           Nothing yet. Playing a real person pays {MATCH_PAY.play} BB Points and {MATCH_PAY.win} more for a win, for your first {MATCH_PAY.perDay} each day.
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-border border-y border-border">
+        <ul className="rx-panel rx-rows">
           {home.recent.map((g) => {
             const word = !g.score ? "No result" : g.won === null ? "Tied" : g.won ? "Won" : "Lost";
             return (
-              <li key={g.id} className="flex min-h-14 items-center gap-3 py-2">
-                <span className={`w-12 shrink-0 font-display text-xl leading-none ${g.won ? "text-primary" : g.won === false && g.score ? "text-foreground" : "text-muted-foreground"}`}>{g.score ? word : "None"}</span>
+              <li key={g.id} className="rx-row">
+                <TeamObject sport={g.sport} ab={teamOf(g.sport, g.teams[1])?.ab} left small size={44} className="-ml-1 shrink-0" />
+                <span className={`w-11 shrink-0 font-display text-xl leading-none ${g.won ? "text-primary" : g.won === false && g.score ? "text-foreground" : "text-muted-foreground"}`}>{g.score ? word : "None"}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-semibold">
                     {teamOf(g.sport, g.teams[0])?.ab} against {g.foe}, {teamOf(g.sport, g.teams[1])?.ab}
@@ -89,11 +94,11 @@ export function YouTab({ home, signedIn, onRank, onSignIn }: { home: HomeView | 
 
       {home.past.length > 0 && (
         <>
-          <h2 className="mt-8 font-display text-2xl leading-none">Past seasons</h2>
-          <ul className="mt-3 divide-y divide-border border-y border-border">
+          <h2 className="rx-h">Past seasons</h2>
+          <ul className="rx-panel rx-rows">
             {home.past.map((p) => (
-              <li key={`${p.sport}${p.season}`} className="flex min-h-14 items-center gap-3 py-2">
-                <Pennant rank={p.rank} size={28} className="shrink-0" />
+              <li key={`${p.sport}${p.season}`} className="rx-row">
+                <RankMark rank={p.rank} size={48} className="-mx-1" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-semibold">
                     {p.rank.name}, #{p.place}

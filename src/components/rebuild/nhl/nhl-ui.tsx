@@ -3,6 +3,7 @@
  * at the end of styles.css. Shared with the other sports: team colors as structure, scoreboard numbers,
  * open sections, hairline lists, square plates, one main action a screen.
  */
+import { TeamBadge } from "@/components/rebuild/app/stage";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, X, type LucideIcon } from "lucide-react";
@@ -119,18 +120,14 @@ export function Plate({ v, size = "md", className = "" }: { v: number | string; 
 }
 export function Mark({ team, size = 30 }: { team: HTeam | undefined; size?: number }) {
   if (!team) return null;
-  return (
-    <span className="inline-flex shrink-0 items-center justify-center font-display leading-none" style={{ width: size * 1.2, height: size, background: team.c, color: readableOn(team.c), fontSize: size * 0.44, boxShadow: `inset 0 -${Math.max(2, Math.round(size * 0.12))}px 0 ${team.c2}`, paddingTop: "0.02em" }}>
-      {team.ab}
-    </span>
-  );
+  return <TeamBadge sport="nhl" team={team} on={readableOn(team.c)} size={size} />;
 }
 /** His photo, or his number on the team color for a player the app made. */
 export function Face({ p, team, size = 38 }: { p: HPlayer; team?: HTeam | undefined; size?: number }) {
   const [bad, setBad] = useState(false);
   const bg = team?.c ?? "#444444";
   return (
-    <span className="relative inline-flex shrink-0 items-center justify-center overflow-hidden font-display leading-none" style={{ width: size, height: size, background: bg, color: readableOn(bg), fontSize: size * 0.38 }}>
+    <span className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[26%] font-display leading-none" style={{ width: size, height: size, background: bg, color: readableOn(bg), fontSize: size * 0.38 }}>
       {p.h && !bad ? <img src={p.h} alt="" loading="lazy" decoding="async" onError={() => setBad(true)} className="h-full w-full object-cover object-top" /> : p.j ? p.j : p.n.split(/\s+/).map((w) => w[0]).slice(0, 2).join("")}
     </span>
   );
