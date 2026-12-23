@@ -1,0 +1,1 @@
+-- Run the pending 0296_quiet_data_version, 0297_rebuild_friends_leagues, 0298_hoop_matches, 0299_gameday_ranked and 0300_bb_levels_100 migrations exactly as written.

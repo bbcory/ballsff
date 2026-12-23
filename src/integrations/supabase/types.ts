@@ -3712,6 +3712,214 @@ export type Database = {
         }
         Relationships: []
       }
+      gameday_matches: {
+        Row: {
+          code: string
+          created_at: string
+          guest: string | null
+          guest_beat: Json | null
+          guest_report: Json | null
+          guest_team: number | null
+          host: string
+          host_beat: Json | null
+          host_report: Json | null
+          host_team: number
+          id: string
+          mode: string
+          moves: Json | null
+          paid: Json | null
+          rated: boolean
+          score: number[] | null
+          season: string
+          seed: number
+          seek: number
+          settings: NonNullable<Json>
+          sport: string
+          started_at: string | null
+          status: string
+          updated_at: string
+          why: string | null
+          winner: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          guest?: string | null
+          guest_beat?: Json | null
+          guest_report?: Json | null
+          guest_team?: number | null
+          host: string
+          host_beat?: Json | null
+          host_report?: Json | null
+          host_team: number
+          id?: string
+          mode: string
+          moves?: Json | null
+          paid?: Json | null
+          rated?: boolean
+          score?: number[] | null
+          season: string
+          seed: number
+          seek?: number
+          settings?: NonNullable<Json>
+          sport: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          why?: string | null
+          winner?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          guest?: string | null
+          guest_beat?: Json | null
+          guest_report?: Json | null
+          guest_team?: number | null
+          host?: string
+          host_beat?: Json | null
+          host_report?: Json | null
+          host_team?: number
+          id?: string
+          mode?: string
+          moves?: Json | null
+          paid?: Json | null
+          rated?: boolean
+          score?: number[] | null
+          season?: string
+          seed?: number
+          seek?: number
+          settings?: NonNullable<Json>
+          sport?: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          why?: string | null
+          winner?: string | null
+        }
+        Relationships: []
+      }
+      gameday_ranks: {
+        Row: {
+          draws: number
+          games: number
+          losses: number
+          need: number
+          peak: number
+          placed: boolean
+          rating: number
+          season: string
+          sport: string
+          streak: number
+          updated_at: string
+          user_id: string
+          wins: number
+        }
+        ComputedFields: never
+        Insert: {
+          draws?: number
+          games?: number
+          losses?: number
+          need?: number
+          peak?: number
+          placed?: boolean
+          rating?: number
+          season: string
+          sport: string
+          streak?: number
+          updated_at?: string
+          user_id: string
+          wins?: number
+        }
+        Update: {
+          draws?: number
+          games?: number
+          losses?: number
+          need?: number
+          peak?: number
+          placed?: boolean
+          rating?: number
+          season?: string
+          sport?: string
+          streak?: number
+          updated_at?: string
+          user_id?: string
+          wins?: number
+        }
+        Relationships: []
+      }
+      gameday_results: {
+        Row: {
+          champion: boolean
+          losses: number
+          paid: boolean
+          place: number
+          points: number
+          rating: number
+          season: string
+          sport: string
+          user_id: string
+          wins: number
+        }
+        ComputedFields: never
+        Insert: {
+          champion?: boolean
+          losses?: number
+          paid?: boolean
+          place: number
+          points?: number
+          rating: number
+          season: string
+          sport: string
+          user_id: string
+          wins?: number
+        }
+        Update: {
+          champion?: boolean
+          losses?: number
+          paid?: boolean
+          place?: number
+          points?: number
+          rating?: number
+          season?: string
+          sport?: string
+          user_id?: string
+          wins?: number
+        }
+        Relationships: []
+      }
+      gameday_seasons: {
+        Row: {
+          champion: string | null
+          done: boolean
+          players: number
+          preseason: boolean
+          season: string
+          sport: string
+          started_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          champion?: string | null
+          done?: boolean
+          players?: number
+          preseason?: boolean
+          season: string
+          sport: string
+          started_at?: string
+        }
+        Update: {
+          champion?: string | null
+          done?: boolean
+          players?: number
+          preseason?: boolean
+          season?: string
+          sport?: string
+          started_at?: string
+        }
+        Relationships: []
+      }
       games_duels: {
         Row: {
           a_user: string
@@ -4117,6 +4325,95 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      hoop_ladder: {
+        Row: {
+          losses: number
+          rating: number
+          updated_at: string
+          user_id: string
+          wins: number
+        }
+        ComputedFields: never
+        Insert: {
+          losses?: number
+          rating?: number
+          updated_at?: string
+          user_id: string
+          wins?: number
+        }
+        Update: {
+          losses?: number
+          rating?: number
+          updated_at?: string
+          user_id?: string
+          wins?: number
+        }
+        Relationships: []
+      }
+      hoop_matches: {
+        Row: {
+          code: string
+          created_at: string
+          guest: string | null
+          guest_team: number | null
+          host: string
+          host_team: number
+          id: string
+          open_match: boolean
+          quarter: number
+          ranked: boolean
+          rated: boolean
+          reports: NonNullable<Json>
+          score: number[] | null
+          seed: number
+          started_at: string | null
+          status: string
+          updated_at: string
+          winner: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          guest?: string | null
+          guest_team?: number | null
+          host: string
+          host_team: number
+          id?: string
+          open_match?: boolean
+          quarter?: number
+          ranked?: boolean
+          rated?: boolean
+          reports?: NonNullable<Json>
+          score?: number[] | null
+          seed: number
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          winner?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          guest?: string | null
+          guest_team?: number | null
+          host?: string
+          host_team?: number
+          id?: string
+          open_match?: boolean
+          quarter?: number
+          ranked?: boolean
+          rated?: boolean
+          reports?: NonNullable<Json>
+          score?: number[] | null
+          seed?: number
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          winner?: string | null
+        }
+        Relationships: []
       }
       hoops_alert_log: {
         Row: {
@@ -9234,6 +9531,7 @@ export type Database = {
           level_points_paid: number
           relaunch_paid: boolean
           streak: number
+          streak_savers: number
           updated_at: string
           user_id: string
           vault_packs: NonNullable<Json>
@@ -9248,6 +9546,7 @@ export type Database = {
           level_points_paid?: number
           relaunch_paid?: boolean
           streak?: number
+          streak_savers?: number
           updated_at?: string
           user_id: string
           vault_packs?: NonNullable<Json>
@@ -9261,6 +9560,7 @@ export type Database = {
           level_points_paid?: number
           relaunch_paid?: boolean
           streak?: number
+          streak_savers?: number
           updated_at?: string
           user_id?: string
           vault_packs?: NonNullable<Json>
@@ -10693,6 +10993,121 @@ export type Database = {
         Update: {
           hit_at?: string
           key?: string
+        }
+        Relationships: []
+      }
+      rebuild_league_seats: {
+        Row: {
+          created_at: string
+          league_id: string
+          ready: boolean
+          state: NonNullable<Json>
+          team: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          league_id: string
+          ready?: boolean
+          state?: NonNullable<Json>
+          team: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          league_id?: string
+          ready?: boolean
+          state?: NonNullable<Json>
+          team?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rebuild_league_seats_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "rebuild_leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rebuild_league_trades: {
+        Row: {
+          created_at: string
+          deal: NonNullable<Json>
+          from_team: number
+          id: string
+          league_id: string
+          to_team: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          deal: NonNullable<Json>
+          from_team: number
+          id?: string
+          league_id: string
+          to_team: number
+        }
+        Update: {
+          created_at?: string
+          deal?: NonNullable<Json>
+          from_team?: number
+          id?: string
+          league_id?: string
+          to_team?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rebuild_league_trades_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "rebuild_leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rebuild_leagues: {
+        Row: {
+          code: string
+          created_at: string
+          host: string
+          host_team: number
+          id: string
+          info: NonNullable<Json>
+          name: string
+          rev: number
+          save: string
+          sport: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          host: string
+          host_team: number
+          id?: string
+          info?: NonNullable<Json>
+          name: string
+          rev?: number
+          save: string
+          sport?: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          host?: string
+          host_team?: number
+          id?: string
+          info?: NonNullable<Json>
+          name?: string
+          rev?: number
+          save?: string
+          sport?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -14169,11 +14584,24 @@ export type Database = {
         Args: { _n: number; _uid: string }
         Returns: number
       }
+      points_board: {
+        Args: { _since: string }
+        Returns: {
+          earned: number
+          user_id: string
+          week: number
+        }[]
+      }
       points_bonus_packs: {
         Args: { _delta: number; _uid: string }
         Returns: number
       }
+      points_counts: {
+        Args: { _since: string; _uid: string; _week: string }
+        Returns: Json
+      }
       points_level_paid: { Args: { _n: number; _uid: string }; Returns: number }
+      points_savers: { Args: { _delta: number; _uid: string }; Returns: number }
       points_vault: {
         Args: { _delta: number; _floor: string; _uid: string }
         Returns: number
@@ -14257,6 +14685,19 @@ export type Database = {
       rate_limit_take: {
         Args: { _key: string; _max: number; _window_seconds: number }
         Returns: boolean
+      }
+      rebuild_league_write: {
+        Args: {
+          p_drop?: number
+          p_id: string
+          p_info: Json
+          p_join?: Json
+          p_rev: number
+          p_save: string
+          p_seats: Json
+          p_unready: boolean
+        }
+        Returns: number
       }
       record_client_error: {
         Args: {

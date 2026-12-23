@@ -2122,6 +2122,13 @@
       "when": 1797413321564,
       "tag": "0300_bb_levels_100",
       "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1798003867098,
+      "tag": "0301_apply_pending_0296_to_0300",
+      "breakpoints": true
     }
   ]
 }
