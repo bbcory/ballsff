@@ -1,0 +1,179 @@
+/** Career — Season: where he stands, what's coming, and before the draft, where the draft world has him. */
+import { useState } from "react";
+import type { CareerSave, DraftView } from "@/lib/career/contract";
+import type { Kit } from "@/lib/career/core";
+import { mainStats, readStat, STAT_NAME } from "@/lib/career/stats";
+import { Pills } from "@/components/rebuild/app/stage";
+import { clean } from "./bits";
+
+export function SeasonTab({ kit, save, onDraft }: { kit: Kit; save: CareerSave; onDraft?: (() => void) | undefined }) {
+  const p = save.player;
+  const s = kit.world.season(save.world, p);
+  const now = kit.world.now(save.world, p);
+  const d = kit.world.draft(save.world, p);
+  const [part, setPart] = useState<"games" | "depth" | "draft">(d ? "draft" : "games");
+  const gp = s.schedule.filter((g) => g.result).length;
+  const options = [{ v: "games", label: "Games" }, { v: "depth", label: "Team" }, ...(d ? [{ v: "draft" as const, label: "Draft" }] : [])] as const;
+  return (
+    <>
+      <div className="mb-3 mt-1">
+        <h1 className="font-display text-[2.6rem] leading-[0.9]">{now.season}</h1>
+        <p className="mt-1.5 text-[14px] text-muted-foreground">{s.standing}</p>
+      </div>
+      <dl className="cr-stats">
+        {mainStats(save.sport, p.pos).map((k) => (
+          <div key={k}>
+            <dd>{readStat(save.sport, k, s.stats[k] ?? 0, gp)}</dd>
+            <dt>{STAT_NAME[k]}</dt>
+          </div>
+        ))}
+      </dl>
+      <Pills label="Show" value={part} options={options} onPick={setPart} />
+      {part === "games" && (
+        <ol className="rx-panel rx-rows mt-3">
+          {s.schedule.map((g, i) => (
+            <li key={i} className="flex min-h-[3.25rem] items-center gap-3 px-4 text-[15px]" data-next={g.next ? "1" : undefined}>
+              <span className="w-16 shrink-0 text-[13px] text-muted-foreground">{g.when}</span>
+              <span className={`min-w-0 flex-1 truncate ${g.next ? "font-bold" : ""}`}>
+                {g.home ? "" : "at "}
+                {g.vs}
+              </span>
+              {g.result ? (
+                <span className="tabular-nums">
+                  <b className={g.won ? "text-success" : "text-muted-foreground"}>{g.won ? "W" : "L"}</b> {g.result}
+                </span>
+              ) : g.next ? (
+                <span className="text-[13px] font-semibold text-primary">Next</span>
+              ) : null}
+            </li>
+          ))}
+          {!s.schedule.length && <li className="px-4 py-3 text-[15px] text-muted-foreground">No games on the calendar.</li>}
+        </ol>
+      )}
+      {part === "depth" && (
+        <>
+          <h2 className="rx-h !mb-2">Your spot</h2>
+          <ol className="rx-panel rx-rows">
+            {s.depth.map((x, i) => (
+              <li key={i} className={`flex min-h-[3.25rem] items-center gap-3 px-4 text-[15px] ${x.me ? "font-bold" : ""}`}>
+                <span className="w-5 font-display text-xl leading-none text-muted-foreground">{i + 1}</span>
+                <span className="min-w-0 flex-1 truncate">{x.me ? `${p.first} ${p.last}` : x.name}</span>
+                <span className="text-[13px] font-normal text-muted-foreground">{x.year}</span>
+                <b className="tabular-nums">{x.ovr}</b>
+              </li>
+            ))}
+          </ol>
+          <h2 className="rx-h !mb-2">Trust</h2>
+          <ul className="rx-panel grid gap-4 p-4">
+            {s.trust.map((x) => (
+              <li key={x.who}>
+                <div className="flex justify-between text-[15px]">
+                  <span className="font-semibold">{x.who}</span>
+                  <span className="text-muted-foreground">{x.v >= 80 ? "All in on you" : x.v >= 60 ? "Believes in you" : x.v >= 40 ? "Watching" : x.v >= 20 ? "Not sure" : "Looking at somebody else"}</span>
+                </div>
+                <div className="cr-wear !mt-2" data-good="1">
+                  <i style={{ width: `${Math.max(3, x.v)}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          {s.table && s.table.length > 0 && (
+            <>
+              <h2 className="rx-h !mb-2">Standings</h2>
+              <ol className="rx-panel rx-rows">
+                {s.table.map((x, i) => (
+                  <li key={i} className={`flex min-h-12 items-center gap-3 px-4 text-[15px] ${x.me ? "font-bold" : ""}`}>
+                    <span className="w-5 text-muted-foreground">{i + 1}</span>
+                    <span className="flex-1 truncate">{x.name}</span>
+                    <span className="tabular-nums">{x.rec}</span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+          {s.awards.length > 0 && (
+            <>
+              <h2 className="rx-h !mb-2">Awards</h2>
+              <ul className="rx-panel rx-rows">
+                {s.awards.map((a) => (
+                  <li key={a.name} className="flex min-h-12 items-center justify-between px-4 text-[15px]">
+                    <span>{a.name}</span>
+                    <b>{a.odds}</b>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+      {part === "draft" && d && <Draft d={d} />}
+      {onDraft && part === "games" && (
+        <button type="button" onClick={onDraft} className="rx-alt mt-4">
+          Watch draft night again
+        </button>
+      )}
+    </>
+  );
+}
+
+function Draft({ d }: { d: DraftView }) {
+  const pts = d.line.filter((x) => x.pick !== null) as { when: string; pick: number }[];
+  const worst = Math.max(60, ...pts.map((x) => x.pick));
+  const X = (i: number) => (pts.length > 1 ? 8 + (i / (pts.length - 1)) * 304 : 160);
+  const Y = (v: number) => 14 + ((v - 1) / (worst - 1)) * 96;
+  const path = pts.map((x, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(x.pick).toFixed(1)}`).join(" ");
+  const cur = pts.at(-1);
+  return (
+    <div className="mt-3">
+      <div className="cr-proj">
+        <small>Where they have you</small>
+        <b>{d.proj ? (d.proj[0] === 1 && d.proj[1] <= 3 ? "Top three" : `${d.proj[0]} to ${d.proj[1]}`) : "Undrafted"}</b>
+        {pts.length > 1 && (
+          <svg viewBox="0 0 320 122" role="img" aria-label={`Projected pick by week, now ${cur?.pick}`}>
+            <path d={`${path} L${X(pts.length - 1)} 122 L${X(0)} 122 Z`} className="cr-proj-fill" />
+            <path d={path} className="cr-proj-line" />
+            {cur && <circle cx={X(pts.length - 1)} cy={Y(cur.pick)} r="5" />}
+          </svg>
+        )}
+        <div className="flex justify-between text-[12px] text-muted-foreground" hidden={pts.length < 2}>
+          <span>{pts[0]?.when}</span>
+          <span>{pts.length > 1 ? cur?.when : ""}</span>
+        </div>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        {(
+          [
+            ["Helping", d.up],
+            ["Hurting", d.down],
+          ] as const
+        ).map(([t, xs]) => (
+          <section key={t} className="rx-panel p-4">
+            <h3 className="rx-set-h">{t}</h3>
+            {xs.map((x) => (
+              <p key={x} className="mt-2 text-[14px] leading-snug">
+                {x}
+              </p>
+            ))}
+            {!xs.length && <p className="mt-2 text-[14px] text-muted-foreground">Nothing yet</p>}
+          </section>
+        ))}
+      </div>
+      {d.teams.length > 0 && (
+        <>
+          <h2 className="rx-h !mb-2">Teams asking about you</h2>
+          <ul className="rx-panel rx-rows">
+            {d.teams.slice(0, 6).map((t) => (
+              <li key={t.ab} className="flex min-h-14 items-center gap-3 px-4 text-[15px]">
+                <i className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: clean(t.c) }} aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <b className="block truncate">{t.name}</b>
+                  <span className="block text-[13px] text-muted-foreground">{t.why}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}

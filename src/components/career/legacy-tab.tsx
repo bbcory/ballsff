@@ -1,0 +1,118 @@
+/** Career — Legacy: every season, everything won, and what it adds up to. */
+import { useMemo } from "react";
+import type { CareerSave, SeasonLine } from "@/lib/career/contract";
+import type { Kit } from "@/lib/career/core";
+import { legacyOf } from "@/lib/career/math";
+import { mainStats, readStat, STAT_SHORT } from "@/lib/career/stats";
+
+const BAR = 74;
+const STAGE: Record<string, string> = { hs: "High school", college: "College", pro: "Pro", predraft: "Before the draft", retired: "After" };
+
+export function LegacyTab({ kit, save }: { kit: Kit; save: CareerSave; colors: unknown }) {
+  const p = save.player;
+  const lines = kit.world.history(save.world);
+  const leg = useMemo(() => legacyOf(save.facts, lines), [save.facts, lines]);
+  const pick = save.facts.filter((f) => f.k === "draft.pick").at(-1);
+  const undrafted = save.facts.some((f) => f.k === "draft.undrafted");
+  const cols = mainStats(save.sport, p.pos);
+  const pct = Math.min(100, (leg.score / BAR) * 100);
+  const total = (stage: SeasonLine["stage"]) => {
+    const xs = lines.filter((l) => l.stage === stage);
+    return { gp: xs.reduce((n, l) => n + l.gp, 0), v: (k: string) => xs.reduce((n, l) => n + (l.stats[k] ?? 0), 0), n: xs.length };
+  };
+  const moments = save.facts.filter((f) => f.t && ["commit", "draft.pick", "draft.undrafted", "award", "title", "allpro", "allstar", "mvp", "record", "milestone", "transfer", "trade", "captain", "hof", "retire", "game.big"].includes(f.k)).reverse();
+  return (
+    <>
+      <h1 className="mb-3 mt-1 font-display text-[2.6rem] leading-[0.9]">Legacy</h1>
+      <section className="cr-legacy">
+        <div className="cr-legacy-ring" style={{ "--p": `${pct}%` } as React.CSSProperties}>
+          <b>{leg.score}</b>
+        </div>
+        <div className="min-w-0 flex-1">
+          <h2>{pct >= 100 ? "Hall of Fame career" : pct >= 70 ? "In the conversation" : pct >= 35 ? "A real career" : pct > 0 ? "A good start" : "Nothing in the book yet"}</h2>
+          <p>{pct >= 100 ? "The rest is about how high." : `${Math.max(0, BAR - leg.score)} more for a strong case for the Hall of Fame.`}</p>
+        </div>
+      </section>
+      {leg.parts.length > 0 && (
+        <ul className="rx-panel rx-rows mt-3">
+          {leg.parts.map((x) => (
+            <li key={x.t} className="flex min-h-12 items-center justify-between px-4 text-[15px]">
+              <span>{x.t}</span>
+              <b className="tabular-nums">{x.v}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(pick || undrafted) && (
+        <section className="cr-pickcard">
+          <small>{pick ? "Overall pick" : "The draft"}</small>
+          <b>{pick ? String(pick.v) : "Undrafted"}</b>
+          <span>
+            {p.first} {p.last}
+          </span>
+        </section>
+      )}
+      <h2 className="rx-h !mb-2">Season by season</h2>
+      {lines.length ? (
+        <div className="cr-table" data-no-swipe-back>
+          <table>
+            <thead>
+              <tr>
+                <th>Year</th>
+                <th>Team</th>
+                <th>G</th>
+                {cols.map((k) => (
+                  <th key={k}>{STAT_SHORT[k] ?? k}</th>
+                ))}
+                <th>OVR</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...lines].reverse().map((l) => (
+                <tr key={`${l.season}${l.stage}${l.ab}`}>
+                  <td>{l.season}</td>
+                  <td>{l.ab}</td>
+                  <td>{l.gp}</td>
+                  {cols.map((k) => (
+                    <td key={k}>{readStat(save.sport, k, l.stats[k] ?? 0, l.gp)}</td>
+                  ))}
+                  <td>{l.ovr}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              {(["pro", "college"] as const).map((s) => {
+                const t = total(s);
+                return t.n ? (
+                  <tr key={s}>
+                    <td colSpan={2}>{STAGE[s]}</td>
+                    <td>{t.gp}</td>
+                    {cols.map((k) => (
+                      <td key={k}>{readStat(save.sport, k, t.v(k), t.gp)}</td>
+                    ))}
+                    <td />
+                  </tr>
+                ) : null;
+              })}
+            </tfoot>
+          </table>
+        </div>
+      ) : (
+        <p className="cr-empty">Your first season goes here when it's over.</p>
+      )}
+      {moments.length > 0 && (
+        <>
+          <h2 className="rx-h !mb-2">Moments</h2>
+          <ol className="cr-time">
+            {moments.slice(0, 60).map((f, i) => (
+              <li key={i}>
+                <small>{f.s}</small>
+                <span>{f.t}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </>
+  );
+}

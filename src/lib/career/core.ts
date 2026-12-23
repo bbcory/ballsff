@@ -70,6 +70,8 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
     persona: { me: 0, loud: 0, brand: 0 },
     wear: 0,
   };
+  // A rating no builder point buys (basketball's feel for the game) has no limit but the scale: experience raises it.
+  for (const a of Object.keys(player.now)) player.ceil[a] ??= 99;
   for (const a of Object.keys(player.now)) player.now[a] = Math.min(player.now[a]!, player.ceil[a] ?? 99);
   const save: CareerSave = { v: 1, sport, slot, seed, created: when, updated: when, player, world: k.world.create({ player, seed, year }), facts: [], story: newStory(seed, n.last), storyMode: "full" };
   return tell(k, save);
