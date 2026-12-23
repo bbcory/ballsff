@@ -1,4 +1,4 @@
-/** Rebuild's front screen: one card at a time, swiped like a console's. Your franchises, a game to play, your rank. */
+/** Gameday's front screen: one card at a time, swiped like a console's. Your franchises, a game to play, your rank. */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { HomeView } from "@/lib/gameday/core.server";
@@ -10,8 +10,10 @@ import { RankMark } from "@/components/gameday/rank-mark";
 import { TeamObject } from "./stage";
 import { useApp } from "./use-app";
 
-export type At = "home" | "franchise" | "gameday" | "ranked" | "you";
-export type Go = (to: { at: At; sport?: SportKey; begin?: boolean }) => void;
+export type At = "home" | "franchise" | "career" | "gameday" | "you";
+/** Where a button can send you: a tab, or your rank (a page over Play Now). */
+export type Place = At | "ranked";
+export type Go = (to: { at: Place; sport?: SportKey; begin?: boolean }) => void;
 
 interface Card {
   key: string;
@@ -135,7 +137,7 @@ export function AppHome({ go, home, sport, onPlay }: { go: Go; home: HomeView | 
   if (!saves) return <div className="flex-1" />;
   return (
     <>
-      <h1 className="sr-only">Rebuild</h1>
+      <h1 className="sr-only">Gameday</h1>
       <div ref={deck} onScroll={drift} className="rx-deck" data-no-swipe-back data-no-pull>
         {all.map((c, i) => (
           <article key={c.key} className="rx-card" data-duel={c.b ? "1" : undefined} data-tier={c.tier} aria-label={c.title} style={{ "--rx-a": c.a, ...(c.b ? { "--rx-b": c.b } : {}) } as CSSProperties}>
