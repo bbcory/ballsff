@@ -46,6 +46,7 @@ export function lookPatch(p: Pick<CareerPlayer, "look" | "body">, gear: Record<s
     shoe: g("shoeColor") ?? null,
     sock: g("sockColor") ?? null,
     build: p.look.shape,
+    ...(Object.keys(p.look.face).length ? { features: p.look.face } : {}),
     hand: p.body.hand,
   };
 }

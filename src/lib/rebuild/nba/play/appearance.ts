@@ -41,6 +41,8 @@ export interface Appearance {
   shoe: string | null;
   sock: string | null;
   build: Build;
+  /** A created player's own face: sliders −1…1 (face-shape.ts). Nobody else has one. */
+  features?: Record<string, number>;
   hand: "left" | "right";
 }
 /** Any part of a look, for a created player: `{ hair: { style: "afro", color: "#17120f" }, build: { arms: 1.1 } }`. */
