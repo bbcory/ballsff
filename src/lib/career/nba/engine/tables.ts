@@ -13,7 +13,7 @@
  */
 import { HOOPS_ATTRS, HOOPS_ATTR_NAME, HOOPS_GROUPS, type Body, type Build, type BuilderTable, type HoopsAttr, type HoopsPos, type Ratings } from "../../contract";
 import { POS_NAME } from "@/lib/rebuild/nba/types";
-import { ATTR_NOTE, FEEL, FEEL_AT_PEAK, overall22, overallF, to14 } from "./attrs";
+import { ATTR_NOTE, FEEL, feelAt, overall22, overallF, to14 } from "./attrs";
 import { LIKE } from "./like-data";
 import { STARTERS } from "./starters-data";
 
@@ -121,8 +121,9 @@ export function floorsOf(b: Build): Ratings {
   for (const k of HOOPS_ATTRS) out[k] = floorOf(k, b.body, pos);
   for (const l of LINKS) {
     const base = floorOf(l.a, b.body, pos);
-    const lift = Math.floor(Math.max(0, (b.ceil[l.a] ?? base) - base) * l.ratio);
-    out[l.b] = Math.min(maxOf(l.b, b.body), Math.max(out[l.b]!, floorOf(l.b, b.body, pos) + lift));
+    // Rounded the way the shared builder math rounds it (src/lib/career/math.ts floorOf), so both agree to the point.
+    const lift = Math.max(0, (b.ceil[l.a] ?? base) - base) * l.ratio;
+    out[l.b] = Math.min(maxOf(l.b, b.body), Math.max(out[l.b]!, Math.round(floorOf(l.b, b.body, pos) + lift)));
   }
   return out;
 }
@@ -253,9 +254,6 @@ export function likeOf(b: Build): string[] {
 // ---------------------------------------------------------------- a new player's ratings
 
 const PHYS: HoopsAttr[] = ["spd", "acc", "vrt", "sta"];
-/** Feel by age for a player who has only played (nothing studied): 17 → 42, about 5 a year to 22, then slower. */
-export const feelAt = (age: number) => Math.round(clamp(age <= 22 ? 42 + (age - 17) * 5 : 67 + (age - 22) * 4.75, 38, FEEL_AT_PEAK));
-
 /**
  * Ratings for this build at this age. A high school senior is about a fifth of the way from raw to his ceiling
  * in skills and six tenths in his legs; by 26 he is his ceilings.
