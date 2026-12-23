@@ -140,3 +140,6 @@
   - `story-view.tsx`: one look for each kind of scene (texts, group chat, call, feed, headline, talk show, a place, interview). A place is drawn with CSS from `data-place`; he stands in it where he'd be in uniform (`SUITED`).
   - `cr-*` styles are at the end of `src/styles.css`. A ready-made build always goes through `settle` before it's shown, or the points left can go negative.
   - Look at every change with `scripts/gameday/career.py` (a whole career, one sport at a time) at 390x844 and 320x640.
+## Career · Basketball game screen (Dec 23, 2026)
+- `components/career/nba/engine/game-screen.tsx` plays one career game on the same 3D court as every other basketball game: it owns a `CareerGame` and hands `NbaPractice` an `OnlineGame` (the way `franchise-game.tsx` does), with its own pad so the three buttons only ever reach the person's one player. `OnlineGame.career` (in `rebuild/nba/gameday/practice.tsx`) is the one add-on there: it returns the three buttons' words for right now ("" hides one) and whether the play cards show. Nothing else in `practice.tsx` knows about Career.
+- To look at it without the shared Career screens: `scripts/career-nba/preview/` (a local-only mount; never commit the mount).

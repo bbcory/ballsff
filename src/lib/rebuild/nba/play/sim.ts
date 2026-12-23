@@ -10,7 +10,7 @@
  * decides inside them. Tuning numbers that touch make chances live in shot.ts next to the engine's own.
  */
 import type { LookPatch } from "./appearance";
-import { fineOf, type CareerExt } from "./career";
+import { fineOf, type CareerExt, type CareerRules } from "./career";
 import { makeRng, type Rng } from "@/lib/games/rng";
 import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
@@ -212,6 +212,9 @@ export type Ev =
   | { k: "sub"; n: number; team: 0 | 1; in: string; out: string }
   | { k: "cover"; n: number; cover: Cover }
   | { k: "feed"; n: number; e: number }
+  /** Career: he called for something off the ball (0 the ball, 1 a screen, 2 he sets one, 3 a cut), or a badge of his fired. */
+  | { k: "call"; n: number; e: number; what: number }
+  | { k: "badge"; n: number; e: number; id: string }
   | { k: "catch"; n: number; e: number };
 
 /**
@@ -221,7 +224,9 @@ export type Ev =
  * defender nearest the ball, 9 call a coverage (a = its place in COVERS).
  */
 export type Input = [number, 0 | 1, number, number, number];
-export const IN = { stick: 0, shootDown: 1, shootUp: 2, pass: 3, move: 4, play: 5, contest: 6, steal: 7, swap: 8, cover: 9, seat: 10, take: 11 } as const;
+export const IN = { stick: 0, shootDown: 1, shootUp: 2, pass: 3, move: 4, play: 5, contest: 6, steal: 7, swap: 8, cover: 9, seat: 10, take: 11, call: 12, coach: 13 } as const;
+/** Career, off the ball: what CALL asks for. */
+export const CALLS = { ball: 0, screen: 1, pick: 2, cut: 3 } as const;
 
 /** Dribble moves, picked by where the stick points: nowhere, across, at the rim, away from it. */
 export const MOVES = ["hesi", "cross", "burst", "back"] as const;
@@ -294,6 +299,11 @@ export interface SimOptions {
   thumb?: [number | null, number | null];
   /** The coverage the defense opens in (a person can change it; the computer keeps it). */
   cover?: Cover;
+  /**
+   * Career: a person plays ONE player on this team and nobody else. The computer plays his four teammates (and him
+   * while he sits), the buttons only ever reach him, and substitutions on him are the coach's (`coach()`).
+   */
+  career?: CareerRules;
 }
 
 /** Top speed in feet a second, with and without the ball. */
@@ -384,6 +394,12 @@ export class HoopSim {
   private ftIdle = 0;
   /** A shooting foul called on the shot in the air: [the shooter, the fouler, free throws if it misses]. */
   private fouled: [number, number, number] | null = null;
+  /** Career: the rules of a one-player game, the step of his last calls, and how much his teammates look for him right now (0…100). */
+  readonly career: CareerRules | null;
+  readonly asked = { ball: -999, screen: -999, pick: -999 };
+  cred = 50;
+  /** Career: what the coach wants done with him at the next dead ball (1 = put him in, 0 = sit him). */
+  private coachWant = -1;
 
   constructor(opts: SimOptions) {
     this.opts = opts;
@@ -393,6 +409,8 @@ export class HoopSim {
     this.humanTeam = opts.human ?? [true, false];
     this.human = [this.humanTeam[0], this.humanTeam[1]];
     this.cover = opts.cover ?? "man";
+    this.career = opts.career ?? null;
+    if (this.career) this.cred = this.career.chem;
     const spots = opts.spots ?? [[CT.rimX, CT.ftY]];
     const fives: [PPlayer[], PPlayer[]] = this.game && opts.teams ? [opts.teams[0].slice(0, 5), opts.teams[1].slice(0, 5)] : [opts.off, opts.def ?? []];
     fives[0].forEach((pl, k) => this.ents.push(this.make(pl, 0, spots[k]?.[0] ?? CT.rimX, spots[k]?.[1] ?? CT.ftY + 4 * k)));
@@ -436,6 +454,36 @@ export class HoopSim {
         this.inbound();
       } else this.newTrip();
     }
+    this.pin();
+  }
+
+  /** Career: the player a person is, if he is on the floor. */
+  me(): Ent | null {
+    const c = this.career;
+    if (!c) return null;
+    for (const e of this.ents) if (e.team === c.team && e.pl.id === c.id) return e;
+    return null;
+  }
+  /** Career: the buttons belong to one player. Whatever handed control to somebody else, hand it back (or to nobody while he sits). */
+  private pin() {
+    const c = this.career;
+    if (!c) return;
+    const role = this.game ? (c.team === this.offTeam ? 0 : 1) : c.team;
+    this.ctrl[role] = this.me()?.i ?? -1;
+  }
+  /** Career: a teammate has the ball (or he is on the bench), so the computer runs the offense. */
+  private matesBall(): boolean {
+    if (!this.career) return false;
+    const h = this.handler();
+    return !h || h !== this.me();
+  }
+  /** Career: the coach puts him in (true) or sits him (false) at the next dead ball. Recorded like any input. */
+  coach(team: 0 | 1, on: boolean) {
+    if (this.career) this.rec(team, IN.coach, on ? 1 : 0);
+  }
+  /** Career, off the ball: call for the ball, call for a screen, go set one, or cut. With the ball, "screen" brings his big up to set one. */
+  call(team: 0 | 1, what: number) {
+    if (this.career) this.rec(team, IN.call, what);
   }
 
   /** In a game the first argument of an input is the team; everywhere else it is already the role. */
@@ -621,6 +669,11 @@ export class HoopSim {
       this.sy[side] = clamp(b, -127, 127) / 127;
       return;
     }
+    if (code === IN.coach) {
+      if (this.career && who === this.career.team) this.coachWant = a === 1 ? 1 : 0;
+      return;
+    }
+    if (this.career) return this.applyMine(side, code, a);
     if (!this.human[side] || this.phase === "dead") return;
     if (code === IN.cover && side === 1 && COVERS[a]) {
       this.cover = COVERS[a]!;
@@ -667,6 +720,41 @@ export class HoopSim {
     } else if (code === IN.pass) this.throwBall(e, a);
     else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side]);
     else if (code === IN.play && PLAYS[a]) this.setPlay(PLAYS[a]!);
+  }
+
+  /** Career: one player's buttons. He can't switch defenders or change the coverage, and calls a play only if the coach trusts him with it. */
+  private applyMine(side: 0 | 1, code: number, a: number) {
+    this.pin();
+    if (!this.human[side] || this.phase === "dead") return;
+    const e = this.ents[this.ctrl[side]];
+    if (!e) return;
+    if (code === IN.contest && side === 1) return this.doContest(e);
+    if (code === IN.steal && side === 1) return this.doReach(e, true);
+    if (side !== 0) return;
+    if (code === IN.shootDown && this.loose()) return this.doContest(e);
+    if (this.phase === "ft" && code !== IN.shootDown && code !== IN.shootUp) return;
+    const has = this.ball.state === "held" && this.ball.holder === e.i;
+    if (code === IN.shootDown) this.gather(e, false);
+    else if (code === IN.shootUp) {
+      if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.release(e, a);
+    } else if (code === IN.pass) this.throwBall(e, a);
+    else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side]);
+    else if (code === IN.play && PLAYS[a]) {
+      if (has && this.career!.trust >= 55) this.setPlay(PLAYS[a]!);
+    } else if (code === IN.call) {
+      if (a === CALLS.screen && has) this.setPlay("pnr");
+      else if (has) return;
+      else if (a === CALLS.ball) this.asked.ball = this.n;
+      else if (a === CALLS.screen) this.asked.screen = this.n;
+      else if (a === CALLS.pick) this.asked.pick = this.n;
+      else if (a === CALLS.cut) {
+        if (e.cd > 0 || e.cut > 0) return;
+        this.startCut(e);
+        e.cd = 80;
+      } else return;
+      this.events.push({ k: "call", n: this.n, e: e.i, what: a });
+    }
+    this.pin();
   }
 
   setPlay(play: PlayId) {
@@ -1045,6 +1133,8 @@ export class HoopSim {
     if (k === "steal" && e && by) {
       e.st.tov++;
       by.st.stl++;
+      this.credit(e, -5);
+      this.credit(by, 2);
       b.state = "held";
       b.holder = by.i;
       this.events.push({ k: "steal", n: this.n, e: e.i, by: by.i, how });
@@ -1199,6 +1289,7 @@ export class HoopSim {
       e.st.fga++;
       if (read.three) e.st.tpa++;
     }
+    if (!isFt && !s.auto && chance < 0.3 && this.clock > 5 * HZ) this.credit(e, -3);
     this.lastGrade = tm.grade;
     this.events.push({ k: "release", n: this.n, e: e.i, grade: tm.grade, err: tm.err, delta: tm.delta, chance, base: read.base, kind: s.kind, three: read.three, dist: read.dist, auto: s.auto });
     if (blocker) {
@@ -1216,6 +1307,11 @@ export class HoopSim {
     } else this.blockBy = -1;
   }
   private oop = false;
+  /** Career: his teammates look for him more after a bucket or a dime, less after he gives it away or forces one. */
+  private credit(e: Ent, by: number) {
+    const c = this.career;
+    if (c && e.team === c.team && e.pl.id === c.id) this.cred = clamp(this.cred + by, 0, 100);
+  }
   /** Makes in a row by each man on each roster. */
   private streak: [number[], number[]] = [[], []];
   private heat(e: Ent, made: boolean) {
@@ -1233,6 +1329,7 @@ export class HoopSim {
 
   step() {
     this.n++;
+    this.pin();
     if (this.mode === "half") {
       if (this.phase === "final") {
         // Nothing more happens.
@@ -1263,7 +1360,7 @@ export class HoopSim {
           const sh = this.ents[ft.e]!;
           if (ft.wait === 0 && b.state === "held" && sh.act === "idle") {
             // The computer shoots when it gets the ball. A person gets eight seconds, then it goes up for him.
-            if (!this.human[sh.side]) this.gather(sh, true);
+            if (!this.human[sh.side] || (this.career && sh !== this.me())) this.gather(sh, true);
             else if (++this.ftIdle >= 8 * HZ) this.gather(sh, true);
           } else this.ftIdle = 0;
         }
@@ -1282,12 +1379,13 @@ export class HoopSim {
           if (this.trail.length > 64) this.trail.splice(0, 2);
         }
         offenseSpots(this, 0);
-        if (!this.human[0]) cpuOffense(this, 0);
+        if (!this.human[0] || this.matesBall()) cpuOffense(this, 0);
         defend(this, 1);
         if (this.ball.state === "held" && --this.clock <= 0) this.turnover("clock", null, null);
       }
     }
     if (this.phase === "final") return;
+    this.pin();
     for (const e of this.ents) this.move(e);
     if (this.mode === "half") this.bodies();
     this.moveBall();
@@ -1301,6 +1399,7 @@ export class HoopSim {
       // The horn: the period ends unless a shot is already in the air.
       if (--this.gclock <= 0 && this.ball.state !== "shot" && this.phase === "live") this.endPeriod();
     }
+    this.pin();
   }
 
   // ── a whole game ──────────────────────────────────────────────────────────
@@ -1416,8 +1515,10 @@ export class HoopSim {
       // The bench gets its legs back while it sits (worked out here, since the bench isn't on the floor).
       for (let k = 0; k < roster.length; k++) if (!on.has(k)) en[k] = Math.min(1, en[k]! + 0.07);
       const late = this.q >= 4 && this.gclock < 2 * 60 * HZ;
+      // Career: when he plays is the coach's call (coach()), never this rule's.
+      const mine = this.career && this.career.team === t ? this.career.id : null;
       for (const e of this.ents) {
-        if (e.team !== t) continue;
+        if (e.team !== t || e.pl.id === mine) continue;
         const pf = e.st.pf;
         const need = pf >= 6 || (!late && (en[e.ri]! < 0.35 || (pf >= 5 && this.q < 4)));
         // A starter who has his legs back (or closing time) sends the bench man back to his seat.
@@ -1427,7 +1528,7 @@ export class HoopSim {
         let pick = -1;
         let top = -1e9;
         for (let k = 0; k < roster.length; k++) {
-          if (on.has(k) || this.box[t][k]!.pf >= 6) continue;
+          if (on.has(k) || this.box[t][k]!.pf >= 6 || roster[k]!.id === mine) continue;
           if (back && k >= 5) continue;
           if (!back && en[k]! < 0.6 && pf < 6) continue;
           if (back && !late && en[k]! <= 0.8) continue;
@@ -1446,7 +1547,48 @@ export class HoopSim {
         e.hot = (this.streak[t][pick] ?? 0) >= 3;
         e.st = this.box[t][pick]!;
       }
+      if (mine !== null) this.coachSub(t, mine);
     }
+  }
+
+  /** Career: do what the coach asked with him. In: he takes the place of the teammate nearest his size. Out: the freshest man his size comes on. */
+  private coachSub(t: 0 | 1, id: string) {
+    const want = this.coachWant;
+    const roster = this.rosters[t];
+    const my = roster.findIndex((p) => p.id === id);
+    const me = this.me();
+    // Six fouls sits anybody.
+    const out = (want === 0 || (me !== null && me.st.pf >= 6)) && me !== null;
+    const inn = want === 1 && me === null && my >= 0 && this.box[t][my]!.pf < 6;
+    this.coachWant = -1;
+    if (!out && !inn) return;
+    const on = new Set(this.ents.filter((e) => e.team === t).map((e) => e.ri));
+    let e: Ent | null = null;
+    let pick = -1;
+    if (out) {
+      e = me;
+      let top = -1e9;
+      for (let k = 0; k < roster.length; k++) {
+        if (on.has(k) || this.box[t][k]!.pf >= 6) continue;
+        const sc = this.energy[t][k]! * 30 - Math.abs(roster[k]!.ht - me!.pl.ht) * 2;
+        if (sc > top) [top, pick] = [sc, k];
+      }
+    } else {
+      pick = my;
+      let top = -1e9;
+      for (const x of this.ents) {
+        if (x.team !== t) continue;
+        const sc = -Math.abs(x.pl.ht - roster[my]!.ht) * 2 - this.energy[t][x.ri]! * 10 + (x.ri >= 5 ? 6 : 0);
+        if (sc > top) [top, e] = [sc, x];
+      }
+    }
+    if (!e || pick < 0) return;
+    this.events.push({ k: "sub", n: this.n, team: t, in: roster[pick]!.n, out: e.pl.n });
+    e.pl = roster[pick]!;
+    e.ri = pick;
+    e.hot = (this.streak[t][pick] ?? 0) >= 3;
+    e.st = this.box[t][pick]!;
+    this.pin();
   }
 
   /** The finished game in the franchise engine's shape: score, overtimes, points by period, one line a player. */
@@ -1571,7 +1713,8 @@ export class HoopSim {
       } else if (this.phase === "ft") {
         tx = 0;
         ty = 0;
-      } else if (mine && ((e.side === 0 && !this.loose()) || this.steering(e.side))) {
+      } else if (mine && !(this.career && !has && e.side === 0 && this.n - this.asked.pick < 150 && !this.steering(0)) && ((e.side === 0 && !this.loose()) || this.steering(e.side))) {
+        // (Career: on his way to set a screen he is run there until the stick says otherwise.)
         tx = this.sx[e.side] * top;
         ty = this.sy[e.side] * top;
         thumb = true;
@@ -1774,6 +1917,8 @@ export class HoopSim {
       // The pass that set it up.
       const passer = e.caught < 115 ? this.ents[e.from] : undefined;
       if (passer && passer.side === e.side) passer.st.ast++;
+      this.credit(e, 3);
+      if (passer && passer.side === e.side) this.credit(passer, 4);
       // Somebody was in the way of that dunk.
       const over = f.kind === "dunk" ? this.ents.find((d) => d.side !== e.side && rimDist(d.x, d.y) < 6 && d.jump > 0 && Math.hypot(d.x - e.x, d.y - e.y) < 3.2)?.i : undefined;
       this.events.push({ k: "make", n: this.n, e: e.i, pts, swish: f.swish, kind: f.kind, grade: this.lastGrade, ...(f.kind === "dunk" && this.oop ? { oop: true } : {}), ...(over !== undefined ? { over } : {}) });

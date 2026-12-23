@@ -10,8 +10,8 @@ numbers and why, and what is left.
 | --- | --- | --- |
 | 1 | Builder tables, all five positions | **Done** |
 | 2 | Engine reads all 22 in a career game; mapping to the league's 14 | **Done** |
-| 3 | Playing as one player | Not started |
-| 4 | Full game and Moments, `GameResult` | Not started |
+| 3 | Playing as one player | **Done** (first balance pass; see "What is left") |
+| 4 | Full game and Moments, `GameResult` | **Done** (badge progress is filled in by Part 5) |
 | 5 | Badges | Not started |
 | 6 | Animation sets | Not started |
 | 7 | Growth and wear numbers, simulated careers | First numbers in `growth.ts`; not checked yet |
@@ -28,7 +28,12 @@ numbers and why, and what is left.
 | `like-data.ts` | 160 real players for "plays like", **written by** `scripts/career-nba/like-data.ts` from the Rebuild pack |
 | `growth.ts` | growth groups, age curve |
 | `player.ts` | `toGame(player)`: the created player as the game engine's `PPlayer` (the 14, tendencies, `cx`, look) |
-| `tables.test.ts`, `player.test.ts` | the rules below, as tests |
+| `game.ts` | `CareerGame`: one career game, Full or Moments (the engine carries it, he plays stretches) |
+| `grade.ts` | `Grader`: grades each possession on his own job; what each graded thing is worth (`WORTH`) |
+| `result.ts` | `finish` (the `GameResult`), `lineGrowth` / `simGrowth` (growth from a stat line), `wearOf` |
+| `thumb.ts` | a scripted thumb for tests and scripts |
+| `tables.test.ts`, `player.test.ts`, `game.test.ts` | the rules below, as tests |
+| `src/components/career/nba/engine/game-screen.tsx` | the game screen (`GameScreen` in `index.ts` loads it on demand) |
 | `src/lib/rebuild/nba/play/career.ts` | the add-on inside the game engine: `Fine` (the finer ratings), `CareerExt` (`PPlayer.cx`), `fineOf` |
 
 Scripts (`scripts/career-nba/`): `builder-check.ts` prints every starter and the best build per body (tune by it);
@@ -127,13 +132,81 @@ model's own steady choice. Gear slots it understands today (`gearLook`): `headba
 `headbandColor`, `armSleeve`, `wristband`, `kneePad`, `legSleeve` (none/left/right/both), `goggles` (on/off),
 `shoeColor`, `sockColor`.
 
+## Part 3: playing as one player
+
+Everything is an add-on inside the played game (`HoopSim`) that only switches on with `SimOptions.career`
+(`{ team, id, chem, trust }`). Without it nothing changes.
+
+- **The buttons only ever reach him.** `pin()` hands control back to his player (or to nobody while he sits)
+  whatever else tried to take it. The computer runs the offense whenever a teammate has the ball, and plays his
+  four teammates on defense. He can't switch defenders or change the coverage.
+- **On the ball:** the full controls (shoot with timing, pass, dribble moves). Play cards show only when the coach
+  trusts him (`trust` 55+).
+- **Off the ball:** the stick moves him. Three calls (`sim.call(team, CALLS.x)`): CALL for the ball, CUT (his
+  defender is a beat late, by the defender's feel), SCREEN (he goes and sets one on the ball handler's man; the ball
+  handler comes off it). GET A SCREEN brings a big man to screen for him (with the ball it is a pick and roll).
+- **On defense:** he guards his own man (hands off, the computer keeps him in front; the stick takes over), CONTEST
+  and STEAL are his.
+- **Teammates find him** (`ai.ts` `cpuOffense`): a pass to him is worth more the more they trust him right now
+  (`sim.cred`, which starts at `ask.chem` and moves during the game: +3 a basket, +4 an assist, +2 a steal,
+  −5 a turnover, −3 a forced shot), more again when he is calling for it open, and it comes at once instead of on
+  the next beat. A cutter with a step on his man gets it at the rim.
+- **The coach** (`CareerGame`): `ask.role.share` is his share of the minutes and `ask.role.starter` whether he
+  starts (`planWith` builds the rotation around that with the league's own rotation code). `ask.trust` 55+ puts him
+  in the closing five; under 30 takes him out of it. Inside a stretch the coach sits him for fouls (2 in the first
+  quarter, 3 in the second, 4 in the third, 5 until the last four minutes, 6 always), for dead legs, or (trust
+  under 45) for a bad night; he then stays sat for a while.
+- **Grading** (`grade.ts`): only his own job. His shots by how good the look was (a good shot that misses is still
+  a good shot; a forced one costs him even if it drops less), passes that led to baskets or good looks, turnovers,
+  beating his man, screens that led to a basket, cuts; on defense his own man's shots (contested or left open),
+  being beaten off the dribble, help, steals, blocks, rebounds, fouls. A teammate's miss or turnover never counts.
+  The grade is the average worth of what he was graded on (`gradeOf`): 62 is an ordinary night, 90 takes a lot of
+  good and little bad, and a center with six touches is judged on those six.
+
+## Part 4: Full game and Moments
+
+**One decision to know about.** A career game is always a whole, real-length game played by the league's own
+engine (`NGameSim`, the one that sims every other game), with him in the rotation. The person plays **stretches**
+of it by hand; the engine plays the rest, including his other minutes on the floor, at his ratings. Why: the
+playable game runs about a quarter faster than a real one and a hand-played star scores at will, so a game played
+start to finish by hand gives stat lines nothing else in the league can match (and would take 35 minutes, not 10).
+This way the final score and his line are a real game's, sims and played games sit on one scale, and season
+averages, awards and records mean something. It is the same idea as a played franchise game.
+
+- **Full** (`runsFor`): the end of each of his runs on the floor, 2:30 a quarter and 3:00 to finish the game,
+  about 10 minutes of basketball by hand. Overtime: the last 1:30.
+- **Moments** (`momentsFor`): four to six short ones picked from where the coach has him: his first minute, 0:45
+  before the half, a minute early in the third, 0:40 to end the third, and winning time (the last 2:00 if he
+  closes). About four minutes.
+- Between stretches a card shows the score, his line so far and what the next stretch is. "Sim the rest" hands
+  the remainder to the engine. Leaving counts for nothing (`onQuit`).
+- Below the pros the engine plays slower trips (`LEVEL_PACE`: high school 1.55, college 1.3), so scores are that
+  level's; his minutes are shown on that level's clock (32, 40, 48).
+- **What comes back** (`result.ts` `finish`): the stats by the contract's keys, the grade and plays from the
+  grader, growth (what the grader saw him do by hand, plus his line in the engine's minutes at the Sim's 70%, all
+  times `LEVEL_GROWTH`), wear (`wearOf`), moments (`clutch` late go-ahead or tying shot, `poster`, `triple-double`,
+  `big-night`), and `goals` checked against the line.
+- **For the world's Sim:** `simGrowth(stats, level)` in `result.ts` gives the growth events a stat line is worth,
+  so a simmed game grows him the same way. `wearOf(stats, level)` likewise.
+
+To start a game by hand (tests do this): `new CareerGame(ask)`, then loop `carry()` → `tick()` each step until it
+returns true → `settle()`; `result()` at the end. `Thumb` presses the buttons for a script.
+
 ## Decisions the owner should know
 
 - Feel for the game is not in the builder at all (his instruction), so two players with the same build differ by
   how much they have played and studied.
+- A career game is a real-length game the engine plays, and he plays stretches of it by hand (Part 4 above says why).
 - A slasher or post scorer can't out-rate a shooter on paper: the league's overall formula values shooting,
   handling and defense most. Starters are balanced to the same overall anyway; the athletic builds get their
   edge in the game itself (dunks, speed, badges).
+
+## What is left
+
+- Balance of a hand-played guard: a good thumb takes about two shots a minute and scores a lot in his stretches.
+  Grading punishes forced shots and teammates stop looking for him, but there is no hard brake.
+- Nobody has played it on a real phone yet. Looked at in a desktop browser at 844x390 and 390x844 only
+  (`scripts/career-nba/preview/`).
 
 ## Asked of other chats (see docs/career/REQUESTS.md)
 

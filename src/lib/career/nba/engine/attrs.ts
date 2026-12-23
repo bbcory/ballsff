@@ -101,7 +101,7 @@ export function tendOf(r: Ratings, pos: HoopsPos): NTend {
   const score = Math.max(a.ins, a.mid, a.tp);
   return {
     us: clamp(Math.round(30 + (ovr - 62) * 1.1 + (a.hnd - 65) * 0.2 + (score - 75) * 0.5), 22, 88),
-    t3: clamp(Math.round(46 - big * 21 + (a.tp - 70) * 1.1 - (a.ins - 75) * 0.25), 0, 80),
+    t3: clamp(Math.round(41 - big * 19 + (a.tp - 72) * 0.75 - (a.ins - 78) * 0.3), 0, 72),
     rim: clamp(Math.round(42 + big * 26 + (a.ins - a.mid) * 0.6), 20, 94),
     fd: clamp(Math.round(34 + ((r["lay"] ?? 50) - 70) * 0.35 + ((r["str"] ?? 50) - 70) * 0.3 + ((r["dnk"] ?? 50) - 70) * 0.2), 8, 95),
   };
