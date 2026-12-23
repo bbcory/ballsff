@@ -9,7 +9,8 @@ const ENGINES: Record<CareerSport, () => Promise<{ engine: EngineKit | null }>> 
   nfl: () => import("./nfl/engine"),
   nba: () => import("./nba/engine"),
 };
-const WORLDS: Record<CareerSport, () => Promise<{ world: WorldKit | null }>> = {
+/** `ready` = something the world has to download first (the real league). It throws when that fails, and asking again tries again. */
+const WORLDS: Record<CareerSport, () => Promise<{ world: WorldKit | null; ready?: () => Promise<unknown> }>> = {
   nfl: () => import("./nfl/world"),
   nba: () => import("./nba/world"),
 };
@@ -22,6 +23,7 @@ export async function loadEngine(sport: CareerSport): Promise<EngineKit | null> 
   return engine ?? (MOCK ? (await import("./mock")).mockEngine(sport) : null);
 }
 export async function loadWorld(sport: CareerSport): Promise<WorldKit | null> {
-  const { world } = await WORLDS[sport]();
+  const { world, ready } = await WORLDS[sport]();
+  if (world) await ready?.();
   return world ?? (MOCK ? ((await import("./mock")).mockWorld(sport) as WorldKit) : null);
 }

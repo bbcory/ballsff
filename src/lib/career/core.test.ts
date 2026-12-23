@@ -110,6 +110,17 @@ describe("a career", () => {
     const sum = (x: CareerSave) => Object.entries(x.player.now).reduce((n, [a, v]) => n + v + (x.player.part[a] ?? 0), 0);
     expect(sum(full.save)).toBeGreaterThan(sum(sim.save));
   });
+  it("games he skips past still teach him", async () => {
+    const k = await kit("nba");
+    const s = fresh(k, "nba");
+    const r = simGame(k, s, "g0").result;
+    const w = { ...k, world: { ...k.world, act: () => ({ world: s.world, facts: [], results: [r, r, r] }) } } as typeof k;
+    const out = act(w, s, "skip");
+    const sum = (x: CareerSave) => Object.entries(x.player.now).reduce((n, [a2, v]) => n + v + (x.player.part[a2] ?? 0), 0);
+    expect(sum(out.save)).toBeGreaterThan(sum(s));
+    expect(out.save.player.wear).toBe(s.player.wear);
+    expect(out.notes.at(-1)).toMatch(/^3 games went by/);
+  });
   it("the Hall of Fame wants a great career, and a close one waits", () => {
     expect(hofVote(110, 1, 0.5).inn).toBe(true);
     expect(hofVote(35, 1, 0.5).inn).toBe(false);

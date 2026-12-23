@@ -1,10 +1,12 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
 import { useEffect, useState, type ComponentType } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
 import type { CareerSport, GameAsk, GameResult, Todo } from "@/lib/career/contract";
 import { act, askFor, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
 import { followers } from "@/lib/career/stats";
+import { toast } from "sonner";
 import { Dock, Page } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { Pills } from "@/components/rebuild/app/stage";
@@ -33,7 +35,7 @@ const TABS = [
 export const isView = (v: unknown): v is CareerView => TABS.some(([k]) => k === v);
 
 export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSport; slot: number; view: CareerView; go: (v: CareerView) => void; onExit: () => void }) {
-  const { state, open } = useCareer(sport, slot);
+  const { state, open, again } = useCareer(sport, slot);
   const [todo, setTodo] = useState<Todo | null>(null);
   const [after, setAfter] = useState<{ ask: GameAsk; result: GameResult; out: Out } | null>(null);
   const [game, setGame] = useState<{ ask: GameAsk; todo: string; Screen: ComponentType<GameScreenProps> } | null>(null);
@@ -42,6 +44,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const [reading, setReading] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
   const [menu, setMenu] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [can, setCan] = useState({ game: false, drill: false });
   useEffect(() => {
     void Promise.all([loadGameScreen(sport), loadDrillScreen(sport)]).then(([g, d]) => setCan({ game: !!g, drill: !!d }), () => undefined);
@@ -53,7 +56,18 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       <div className="rebuild gmd rx-hub">
         <RebuildBar title="Career" onBack={onExit} />
         <main className="rx-main justify-center text-center">
-          {state === "loading" ? <div className="cr-wait" aria-label="Loading" /> : <p className="text-[15px] text-muted-foreground">{state === "missing" ? "There's no career in this spot." : "This sport isn't ready yet."}</p>}
+          {state === "loading" ? (
+            <div className="cr-wait" aria-label="Loading" />
+          ) : (
+            <>
+              <p className="text-[15px] text-muted-foreground">{state === "missing" ? "There's no career in this spot." : state === "failed" ? "The league didn't load. Your career is safe on this phone." : "This sport isn't ready yet."}</p>
+              {state === "failed" && (
+                <button type="button" onClick={again} className="rx-cta mx-auto mt-5 !w-auto !px-8">
+                  Try again
+                </button>
+              )}
+            </>
+          )}
         </main>
       </div>
     );
@@ -68,26 +82,42 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const settle = (out: Out) => {
     set(out.save);
     setTodo(null);
-    if (out.notes.length) setNotes(out.notes);
+    // One short line goes by on its own. Anything longer waits to be read.
+    if (out.notes.length === 1 && out.notes[0]!.length < 90) toast(out.notes[0]);
+    else if (out.notes.length) setNotes(out.notes);
   };
-  const doTodo = (t: Todo, input?: { option?: string; score?: number }) => settle(act(kit, save, t.id, input));
+  /** Some steps play out a whole league's week or summer. The waiting sign gets on screen before the work starts; it only fades in if the work is slow. */
+  const work = (f: () => void) => {
+    if (busy) return;
+    setBusy(true);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        try {
+          f();
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : "That didn't work. Try again.");
+        } finally {
+          setBusy(false);
+        }
+      }),
+    );
+  };
+  const doTodo = (t: Todo, input?: { option?: string; score?: number }) => work(() => settle(act(kit, save, t.id, input)));
   const start = (t: Todo) => {
     haptic("light");
     if (t.kind === "advance") return doTodo(t);
-    if (t.kind === "draft") {
-      settle(act(kit, save, t.id));
-      return setDraft(true);
-    }
+    if (t.kind === "draft") return work(() => (settle(act(kit, save, t.id)), setDraft(true)));
     setTodo(t);
   };
   const play = async (t: Todo, mode: "full" | "moments" | "sim") => {
     haptic("medium");
-    if (mode === "sim") {
-      const out = simGame(kit, save, t.id);
-      set(out.save);
-      setTodo(null);
-      return setAfter({ ask: out.ask, result: out.result, out });
-    }
+    if (mode === "sim")
+      return work(() => {
+        const out = simGame(kit, save, t.id);
+        set(out.save);
+        setTodo(null);
+        setAfter({ ask: out.ask, result: out.result, out });
+      });
     const Screen = await loadGameScreen(sport);
     if (!Screen) return;
     setTodo(null);
@@ -275,6 +305,14 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           }}
         />
       )}
+      {busy &&
+        createPortal(
+          <div className="rebuild gmd cr-busy" role="status">
+            <span className="cr-wait" />
+            <span>Playing it out</span>
+          </div>,
+          document.body,
+        )}
       {menu && (
         <Sheet title="Career settings" onClose={() => setMenu(false)}>
           <h3 className="rx-set-h mb-2">Story</h3>

@@ -456,6 +456,8 @@ export interface Step<W> {
   player?: { age?: number; wear?: number; points?: number; breaks?: number; num?: string };
   /** Small lines to show right away ("Coach moved you up to second on the depth chart"). */
   notes?: string[];
+  /** Games of his that were simmed inside this step (skipping ahead), in order. The core grows him and his badges from each; their wear is ignored because `player.wear` is already final. */
+  results?: GameResult[];
 }
 
 export interface SeasonView {

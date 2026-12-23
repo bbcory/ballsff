@@ -4,7 +4,7 @@
  * worth, and the story reacts. Pure: saving is store.ts.
  */
 import { makeRng, mixSeed } from "@/lib/games/rng";
-import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, GameAsk, GameMode, GameResult, Step, WorldKit } from "./contract";
+import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, GameAsk, GameMode, GameResult, Stage, Step, WorldKit } from "./contract";
 import { badgesAfter, birthday, blankBuild, budget, clamp, growFrom, labelsOf, loadCost, type BadgeUp, type Gain } from "./math";
 import { advance, answer, newStory, relOf } from "./story/engine";
 import type { Effect, Scene, StoryNow } from "./story/types";
@@ -121,8 +121,45 @@ export const featsOf = (s: CareerSave) => new Set(s.facts.filter((f) => f.k === 
 /** A choice, a drill, or moving the calendar on. */
 export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: string; score?: number }): Out {
   const step = k.world.act(s.world, s.player, todo, input);
-  const save = fitLoadouts(k, tell(k, take(k, s, step)));
-  return { save, notes: step.notes ?? [], facts: step.facts };
+  let from = s;
+  const badges: BadgeUp[] = [];
+  if (step.results?.length) {
+    // Games he skipped past still teach him: the same growth a simmed game gives, one after another.
+    const stage = k.world.now(s.world, s.player).stage;
+    for (const r of step.results) {
+      const grown = growFrom(from.player, { ...r, wear: 0 }, k.engine, coachingOf(k, from));
+      const b = badgesAfter(grown.player, r.badgeXp, k.engine, stage, featsOf(s));
+      badges.push(...b.ups);
+      from = { ...from, player: b.player };
+    }
+  }
+  const save = fitLoadouts(k, tell(k, take(k, from, step)));
+  const notes = [...(step.notes ?? [])];
+  const n = step.results?.length ?? 0;
+  if (n > 1) {
+    const [was, is] = [ovrOf(k, s.player), ovrOf(k, save.player)];
+    notes.push(`${n} games went by.${is > was ? ` You went from a ${was} to a ${is}.` : ` You're still a ${is}.`}`);
+  }
+  return { save, notes, facts: step.facts, ...(n ? { badges } : {}) };
+}
+
+/** How well he's taught: his staff, and how much film he watches. */
+function coachingOf(k: Kit, s: CareerSave): Record<string, number> {
+  const film = s.player.badges["film"]?.tier ?? 0;
+  return Object.fromEntries(Object.keys(k.engine.growth.groups).map((g) => [g, (k.world.coaching?.(s.world)[g] ?? 1) * (1 + film * 0.02)]));
+}
+
+/**
+ * How many people follow him after a game. Every stage and rating has a size it settles near (a good college player, a
+ * pro star), a bit bigger for a showman and for playing well; each game moves him part of the way there. Falling is slow.
+ */
+export function followersAfter(s: CareerSave, stage: Stage, ovr: number, grade: number): number {
+  const [lo, hi, from, to] = { hs: [600, 80_000, 45, 80], college: [3_000, 1_500_000, 52, 88], predraft: [6_000, 2_000_000, 55, 88], pro: [70_000, 38_000_000, 62, 96], retired: [70_000, 38_000_000, 62, 96] }[stage] as [number, number, number, number];
+  const show = 1 + (s.player.badges["showman"]?.tier ?? 0) * 0.12 + Math.max(0, s.player.persona.brand) / 160;
+  const near = lo * Math.pow(hi / lo, clamp((ovr - from) / (to - from), 0, 1)) * show * (0.45 + grade / 110);
+  const long = s.sport === "nba" && stage !== "hs" ? 0.35 : 1;
+  const f = s.story.followers;
+  return Math.round(f + (near - f) * (near > f ? 0.055 : 0.01) * long);
 }
 
 /** The game behind a todo, with how people feel about him worked in. */
@@ -136,9 +173,7 @@ export function askFor(k: Kit, s: CareerSave, todo: string, mode: GameMode): Gam
 export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r: GameResult): Out {
   const now = k.world.now(s.world, s.player);
   const iron = s.player.badges["iron"]?.tier ?? 0;
-  const film = s.player.badges["film"]?.tier ?? 0;
-  const coaching = Object.fromEntries(Object.keys(k.engine.growth.groups).map((g) => [g, (k.world.coaching?.(s.world)[g] ?? 1) * (1 + film * 0.02)]));
-  const grown = growFrom(s.player, { ...r, wear: r.wear * (1 - iron * 0.07) }, k.engine, coaching);
+  const grown = growFrom(s.player, { ...r, wear: r.wear * (1 - iron * 0.07) }, k.engine, coachingOf(k, s));
   const b = badgesAfter(grown.player, r.badgeXp, k.engine, now.stage, featsOf(s));
   const mid: CareerSave = { ...s, player: b.player };
   const step = k.world.played(s.world, b.player, todo, r);
@@ -146,11 +181,8 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   // The world files wins, losses and big moments; anything it left out is filed here so the story always has them.
   const extra: Fact[] = [];
   if (!has.has("game.win") && !has.has("game.loss")) extra.push({ k: r.won ? "game.win" : "game.loss", v: ask.them.ab });
-  if (!has.has("game.big")) for (const m of r.moments.slice(0, 2)) extra.push({ k: "game.big", v: m.k, t: m.text });
-  // People follow what he does. A bigger stage counts for more, and a showman gets more out of a good night.
-  const stage = { hs: 0.5, college: 0.8, predraft: 0.8, pro: 1, retired: 0 }[now.stage];
-  const show = 1 + (s.player.badges["showman"]?.tier ?? 0) * 0.15 + Math.max(0, s.player.persona.brand) / 200;
-  const followers = Math.round(s.story.followers * (1 + clamp((r.grade - 58) / 100, -0.02, 0.4) * stage * show * 0.5));
+  if (!has.has("game.big")) for (const m of r.moments.filter((x) => x.text.length > 14).slice(0, 2)) extra.push({ k: "game.big", v: m.k, t: m.text });
+  const followers = followersAfter(s, now.stage, ovrOf(k, s.player), r.grade);
   const mid2: CareerSave = { ...take(k, mid, step, extra), story: { ...s.story, followers } };
   const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }));
   return { save, gains: grown.gains, badges: b.ups, notes: step.notes ?? [], facts: [...extra, ...step.facts] };

@@ -142,7 +142,9 @@ function play(sc: Scene, s: StorySave, now: StoryNow): Played | null {
     return { who: b.who, name: nameOf(b.who), t: t ?? "" };
   };
   const title = sc.title === undefined ? undefined : fill(sc.title, s, now);
-  const beats = sc.beats.map(say);
+  // A feed scene can hold a whole pool of posts: three come up, different ones each time.
+  const said = sc.kind === "feed" && sc.beats.length > 4 ? makeRng(mixSeed(s.seed, `${sc.id}${s.story.step}`)).shuffle(sc.beats).filter((b) => fill(b.t, s, now) !== null).slice(0, 3) : sc.beats;
+  const beats = said.map(say);
   const choices = sc.choices
     ?.filter((c) => (c.if ?? []).every((x) => holds(x, s, now)))
     .map((c) => ({ id: c.id, t: say({ who: "me", t: c.t }).t, ...(c.then ? { then: c.then.map(say) } : {}) }));
