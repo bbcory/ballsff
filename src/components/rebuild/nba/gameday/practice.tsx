@@ -118,6 +118,11 @@ export interface OnlineGame {
   won?: boolean | undefined;
   /** A line under the scoreboard (who you are playing, or a connection problem). */
   note?: string | undefined;
+  /**
+   * Career: a person is one player, so the three buttons change with what he can do right now. Returns their words
+   * (big, top, bottom; "" hides one) and whether the play cards show, or null for the usual buttons.
+   */
+  career?: (() => { big: string; top: string; low: string; cards: boolean } | null) | undefined;
 }
 
 /** A player's rating for the button it sits on: gold for the best, red for a weakness. */
@@ -263,6 +268,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** The ratings behind the two small buttons and the big one, for whoever you are right now. */
   const [rate, setRate] = useState<[number, number, number]>([0, 0, 0]);
   const [loose, setLoose] = useState(false);
+  const [lab, setLab] = useState<{ big: string; top: string; low: string; cards: boolean } | null>(null);
   const [no3d, setNo3d] = useState(false);
 
   useEffect(() => {
@@ -525,6 +531,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setRead(me.side === 1 ? (man ? `Guarding ${surname(man.pl.n)}` : "") : `${spotName(me.x, me.y)} · ${Math.round(r.base * 100)}%`);
         if (s.phase === "ft" && me.side === 0) setRead(`Free throw · ${Math.round((0.474 + (me.pl.a.ft - 35) * 0.00746) * 100)}%`);
         setLoose(s.loose());
+        const cl = onlineRef.current?.career?.() ?? null;
+        setLab((was) => (was?.big === cl?.big && was?.top === cl?.top && was?.low === cl?.low && was?.cards === cl?.cards ? was : cl));
         if (s.game) setBoard({ h: s.score[0], a: s.score[1], q: s.q, t: clockText(s.gclock) });
         setClock(Math.max(0, Math.ceil(s.clock / HZ)));
         setWho2(surname(me.pl.n));
@@ -767,7 +775,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         )}
 
         {/* The hand of plays. */}
-        {five && side === 1 && kits && !final && (
+        {five && side === 1 && kits && !final && !online?.career && (
           <div className="absolute top-[58px] flex flex-col items-start gap-1.5" style={{ pointerEvents: "none", left: "calc(var(--side-l, 0px) + 8px)" }}>
             {COVER_CARDS.map((p) => (
               <button
@@ -782,7 +790,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             ))}
           </div>
         )}
-        {five && side === 0 && kits && !final && (
+        {five && side === 0 && kits && !final && (!online?.career || lab?.cards) && (
           <div className="absolute top-[58px] flex flex-col items-start gap-1.5" style={{ pointerEvents: "none", left: "calc(var(--side-l, 0px) + 8px)" }}>
             {CARDS.map((p) => (
               <button
@@ -821,20 +829,20 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               type="button"
               aria-label={side ? "Steal" : "Pass"}
               onPointerDown={() => (side ? pad.current.steal() : pad.current.pass())}
-              className="absolute bottom-[112px] h-[68px] w-[68px] rounded-full border-2 border-foreground/60 bg-background/55 text-[12px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
+              className={`absolute bottom-[112px] h-[68px] w-[68px] rounded-full border-2 border-foreground/60 bg-background/55 text-[12px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background ${lab && !lab.top ? "hidden" : ""}`}
               style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
             >
-              {side ? "STEAL" : "PASS"}
+              {lab ? lab.top : side ? "STEAL" : "PASS"}
               <RateTag v={rate[0]} />
             </button>
             <button
               type="button"
               aria-label={side ? "Switch player" : "Dribble move"}
               onPointerDown={() => (side ? pad.current.swap() : pad.current.dribble())}
-              className="absolute bottom-[26px] h-[68px] w-[68px] rounded-full border-2 border-foreground/60 bg-background/55 text-[12px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
+              className={`absolute bottom-[26px] h-[68px] w-[68px] rounded-full border-2 border-foreground/60 bg-background/55 text-[12px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background ${lab && !lab.low ? "hidden" : ""}`}
               style={{ right: "calc(var(--side-r, 0px) + 138px)", touchAction: "none" }}
             >
-              {side ? "SWITCH" : "MOVE"}
+              {lab ? lab.low : side ? "SWITCH" : "MOVE"}
               {!side && <RateTag v={rate[1]} />}
             </button>
           </>
@@ -856,7 +864,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             className="nbp-shoot h-[92px] w-[92px] rounded-full border-2 border-foreground/70 bg-background/55 text-sm font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
             style={{ touchAction: "none" }}
           >
-            {loose ? "JUMP" : side ? "CONTEST" : "SHOOT"}
+            {loose ? "JUMP" : lab ? lab.big : side ? "CONTEST" : "SHOOT"}
           </button>
         </div>
         {online?.over}

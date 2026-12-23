@@ -57,7 +57,7 @@ export const userOnClock = (save: RebuildSave) => onClock(save.draft)?.own === s
 export const draftOver = (save: RebuildSave) => !!save.draft && save.draft.on >= save.draft.slots.length;
 
 /** Value of a prospect to an AI team (its own scouting view). */
-function aiValue(save: RebuildSave, t: number, p: Player, round: number): number {
+export function aiValue(save: RebuildSave, t: number, p: Player, round: number): number {
   const noise = (((hashId(`${save.seed}:${t}:${p.id}`) % 1000) / 1000) * 2 - 1) * 2.5;
   const pr = p.pr;
   const view = 0.5 * (pr?.seen ?? p.ovr) + 0.5 * p.ovr + noise;
@@ -88,7 +88,7 @@ function aiValue(save: RebuildSave, t: number, p: Player, round: number): number
   return v;
 }
 
-function bestFor(save: RebuildSave, t: number, round: number): Player | undefined {
+export function bestFor(save: RebuildSave, t: number, round: number): Player | undefined {
   const pool = [...save.prospects].sort((a, b) => (a.pr?.rk ?? 999) - (b.pr?.rk ?? 999)).slice(0, 45);
   let best: Player | undefined;
   let bv = -Infinity;

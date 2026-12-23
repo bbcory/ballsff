@@ -64,3 +64,14 @@ export function strengthGuess(pl: Pick<PPlayer, "ht" | "wt" | "a">): number {
 
 /** A badge's rarity on this player (0 = he doesn't have it on). */
 export const badgeOf = (pl: PPlayer, id: string): number => pl.cx?.b?.[id] ?? 0;
+
+/** A game where a person plays one player (sim.ts `SimOptions.career`). */
+export interface CareerRules {
+  /** His team (0 home, 1 away) and his id on its roster. */
+  team: 0 | 1;
+  id: string;
+  /** 0…100: how much his teammates look for him when the game starts. Good plays raise it during the game, bad ones lower it. */
+  chem: number;
+  /** 0…100: how much the coach lets him do. Under 55 he runs what is called; from there he may call plays with the ball. */
+  trust: number;
+}
