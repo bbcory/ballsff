@@ -122,13 +122,13 @@ export function hsTodos(w: NflWorld): Todo[] {
     const left = hs.offers.filter((ab) => !(hs.top3 ?? []).includes(ab));
     if (left.length && (hs.top3?.length ?? 0) < Math.min(3, hs.offers.length)) {
       const n = (hs.top3?.length ?? 0) + 1;
-      return [{ id: "hs:top3", kind: "decision", title: `Your top three: pick number ${n}`, note: "Schools in your top three keep recruiting you hard.", options: left.slice(0, 12).map((ab) => ({ id: ab, label: school(ab).name, note: offerNote(w, hs, ab) })) }];
+      return [{ id: "hs:top3", kind: "decision", title: `Your top three: pick number ${n}`, note: "Schools in your top three keep recruiting you hard.", options: left.slice(0, 12).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: offerNote(w, hs, ab) })) }];
     }
   }
   if (!hs.signed) {
     const list = hs.top3?.length ? hs.top3 : hs.offers.slice(0, 3);
-    if (!list.length) return [{ id: "hs:walkon", kind: "decision", title: "Signing day", note: "No offers came. A program will take you as a walk-on.", options: walkOnOptions(w).map((ab) => ({ id: ab, label: `Walk on at ${school(ab).name}` })) }];
-    return [{ id: "hs:sign", kind: "decision", title: "Signing day", note: "Pick your school. This one is for good.", options: list.map((ab) => ({ id: ab, label: school(ab).name, note: offerNote(w, hs, ab) })) }];
+    if (!list.length) return [{ id: "hs:walkon", kind: "decision", title: "Signing day", note: "No offers came. A program will take you as a walk-on.", options: walkOnOptions(w).map((ab) => ({ id: ab, label: `Walk on at ${school(ab).name}`, c: school(ab).c })) }];
+    return [{ id: "hs:sign", kind: "decision", title: "Signing day", note: "Pick your school. This one is for good.", options: list.map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: offerNote(w, hs, ab) })) }];
   }
   return [{ id: "hs:campus", kind: "advance", title: `Head to ${school(hs.signed).name}`, note: "Summer camp starts. Freshman year." }];
 }
@@ -139,7 +139,7 @@ function visitTodo(hs: HsState): Todo {
     kind: "choice",
     title: "Take an official visit",
     note: `${hs.visits.length} of ${MAX_VISITS} visits used.`,
-    options: hs.offers.filter((ab) => !hs.visits.includes(ab)).slice(0, 10).map((ab) => ({ id: ab, label: school(ab).name, note: `Interest ${hs.interest[ab] ?? 0}` })),
+    options: hs.offers.filter((ab) => !hs.visits.includes(ab)).slice(0, 10).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: `Interest ${hs.interest[ab] ?? 0}` })),
   };
 }
 
