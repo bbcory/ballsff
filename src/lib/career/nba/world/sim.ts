@@ -13,6 +13,7 @@ import { BX, clamp, type NPlayer } from "@/lib/rebuild/nba/types";
 import type { GameAsk, GameResult, GrowthEvent, Level } from "../../contract";
 import { asLeague, meId, mePlayer, overall } from "./ratings";
 import { simBadgeXp } from "../engine/badges";
+import { ageCurve } from "../engine/growth";
 
 /** Minutes, trip length against the pros, and the make-chance lift that puts each level's shooting where it really is. */
 export const LEVELS: Record<Level, { mins: number; slow: number; off: number; us: number; fd: number; t3: number; ft: number }> = {
@@ -135,6 +136,9 @@ export function growthOf(s: Line, rate = 1): GrowthEvent[] {
  */
 export const GROWTH: Record<Level, number> = { hs: 1.3, college: 0.6, pro: 0.2 };
 
+/** A simmed night teaches by how it went: a poor one about half, an ordinary one about 70 percent, a great one all of it. */
+const learned = (grade: number) => clamp(0.71 + (grade - 60) * 0.014, 0.5, 1.1);
+
 /**
  * What was worth talking about, biggest first. Keys: triple, double, pts40, pts30, threes, boards, assists, blocks,
  * steals, dud, ot, close, and clutch (he won it or saved it late, which the shared code reads).
@@ -171,14 +175,16 @@ export function simGame(ask: GameAsk): GameResult {
   // Tight wins get decided by somebody. The more of the ball he has, the more often it's him.
   if (won && score[0] - score[1] <= 3 && s.fgm > 0 && s.min >= LEVELS[ask.level].mins * 0.5 && rng.next() < clamp((s.fga + s.ast) * 0.018, 0.05, 0.5))
     moments.unshift({ k: "clutch", text: rng.next() < 0.78 || !s.blk ? `the winning basket with ${rng.pick(["1.2", "2.8", "4.1", "6.5", "9.3"])} seconds left` : "the block that ended it" });
+  const grade = gradeOf(s, ask.level, ask.player.pos, won);
   const out: GameResult = {
     mode: "sim",
     won,
     score,
     stats: s,
-    grade: gradeOf(s, ask.level, ask.player.pos, won),
+    grade,
     plays: Math.round((box.poss * s.min) / LEVELS[ask.level].mins),
-    growth: growthOf(s, GROWTH[ask.level]),
+    // Once the legs start to go, games don't give them back.
+    growth: growthOf(s, GROWTH[ask.level] * learned(grade)).filter((e) => e.group !== "phy" || !ageCurve(ask.player.pos, ask.player.age).fade),
     badgeXp: simBadgeXp(ask.player.pos, s, ask.level, won),
     fired: {},
     wear: Math.round(clamp((((s.min * 48) / LEVELS[ask.level].mins / 36) * 4.2) + s.fta * 0.12 + s.reb * 0.05, 0, 10) * 10) / 10,

@@ -77,7 +77,7 @@ function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
     const reach = s.pr - level;
     if (reach > 13 || reach < -34) continue;
     const need = needAt(schoolRoster(w.seed, s.i, w.season), pos);
-    const v = 0.42 * need + 0.3 * near(w.home, s.st) + 0.42 * taste - Math.max(0, reach) * 0.028 - Math.max(0, -reach - 14) * 0.02 + (w.origin === "bluechip" ? 0.006 : 0.002) * (s.pr - level + 14);
+    const v = 0.42 * need + 0.3 * near(w.home, s.st) + 0.42 * taste - Math.max(0, reach) * 0.028 - Math.max(0, -reach - 14) * 0.02 + (w.origin === "bluechip" ? 0.004 : 0.002) * (s.pr - level + 14);
     list.push({ s: s.i, v, need });
   }
   list.sort((a, b) => b.v - a.v);
@@ -87,6 +87,17 @@ function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
   for (const x of list) {
     if (hs.offers.length + fresh.length >= goal || fresh.length >= 4 || x.v < 0.42) break;
     fresh.push({ s: x.s, hot: clamp(x.v, 0, 1), need: x.need, role: roleAt(w, p, x.s) });
+  }
+  // One call a week comes from a school where he'd play right away, so choosing is a real choice: the name or the minutes.
+  if (!early && fresh.length && fresh.every((o) => o.role === "earn") && hs.offers.filter((o) => o.role !== "earn").length < 5) {
+    const near = list.filter((y) => SCHOOLS[y.s]!.pr < level - 8 && !fresh.some((o) => o.s === y.s));
+    const small = [...near].sort((a, b) => SCHOOLS[a.s]!.pr - SCHOOLS[b.s]!.pr);
+    for (const x of [...near.slice(0, 10), ...small.slice(0, 6)]) {
+      const role = roleAt(w, p, x.s);
+      if (role === "earn") continue;
+      fresh[fresh.length - 1] = { s: x.s, hot: clamp(x.v, 0, 1), need: x.need, role };
+      break;
+    }
   }
   // Nobody's career ends before it starts: by the last game somebody close to home has called.
   if (played >= 4 && !hs.offers.length && !fresh.length) for (const s of [...SCHOOLS].filter((x) => x.pr < 46).sort((a, b) => near(w.home, b.st) - near(w.home, a.st)).slice(0, 3)) fresh.push({ s: s.i, hot: 0.5, need: 0.5, role: roleAt(w, p, s.i) });

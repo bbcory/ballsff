@@ -102,3 +102,17 @@ standing men. Same seed and presses = same score. Average thumb, measured with `
 on box-outs, 75 to 90 on the clocked ones (a script steers straighter than a person). The sprint is run to half court
 (the practice floor ends there) and shown as a three-quarter time. In drills his handle never counts as less than 64, so
 nobody loses the ball just for trying a move.
+
+## Played through the real screens (Dec 23)
+
+What tapping a career through at phone size turned up, and what changed:
+
+- What a coach says before signing is worked out from that school's real rotation (`roleAt`), so "you'd start" is true. A promise made on a visit can still be broken; that's a story.
+- Blue-chip kids start with three offers from bigger programs, and at least some calls come from schools where he'd play.
+- League games alternate home and away. They used to come nine in a row.
+- Game targets come from what he's good at (points, boards, assists, threes, steals, blocks).
+- Skipping ahead leaves one line: the team's record and his averages. Nothing in it says "tonight".
+- Interviews never repeat a team, or a question until all nine are used. Day-off lines rotate without repeats (eight a choice).
+- `scenes-week.ts`: 39 scenes for ordinary weeks, hung on `dayoff`, `streak`, `bench.long`, `form`, `deadline`, `break`, `opening`.
+- Hall of Fame: `w.book` keeps every fact `legacyOf` counts, and `retire` votes with `hofVote`. A Sim game's growth depends on its grade (`learned` in `sim.ts`). That number is sensitive: 0.68 put 3 of 19 careers in, 0.71 put 4, 0.75 put 8.
+

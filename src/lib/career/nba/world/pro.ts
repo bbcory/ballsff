@@ -189,7 +189,7 @@ function honor(h: string, log: Log) {
     log.fact("mvp", Number(h.slice(0, 4)), "Most Valuable Player");
     log.breaks += 2;
   } else if (name.includes("All-Star")) log.fact("allstar", Number(h.slice(0, 4)), "Named an All-Star");
-  else if (name.startsWith("All-League")) {
+  else if (/^All-League (First|Second)/.test(name)) {
     log.fact("allpro", name, name);
     if (name.includes("First")) log.breaks++;
   } else {
