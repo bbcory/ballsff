@@ -14,5 +14,14 @@ const WORLDS: Record<CareerSport, () => Promise<{ world: WorldKit | null }>> = {
   nba: () => import("./nba/world"),
 };
 
-export const loadEngine = async (sport: CareerSport): Promise<EngineKit | null> => (await ENGINES[sport]()).engine;
-export const loadWorld = async (sport: CareerSport): Promise<WorldKit | null> => (await WORLDS[sport]()).world;
+/** Local development only: fills in whichever half a sport doesn't have yet with a stand-in, so the shared screens can be worked on. */
+const MOCK = import.meta.env.DEV && import.meta.env["VITE_CAREER_MOCK"] === "1";
+
+export async function loadEngine(sport: CareerSport): Promise<EngineKit | null> {
+  const { engine } = await ENGINES[sport]();
+  return engine ?? (MOCK ? (await import("./mock")).mockEngine(sport) : null);
+}
+export async function loadWorld(sport: CareerSport): Promise<WorldKit | null> {
+  const { world } = await WORLDS[sport]();
+  return world ?? (MOCK ? ((await import("./mock")).mockWorld(sport) as WorldKit) : null);
+}
