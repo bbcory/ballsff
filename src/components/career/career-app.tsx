@@ -19,7 +19,8 @@ import { teamVars } from "./bits";
 import { ContractTalks } from "./contract-talks";
 import { DraftNight } from "./draft-night";
 import { Farewell } from "./farewell";
-import { Figure } from "./figure";
+import { Figure, FiguresOff } from "./figure";
+import { GameShell } from "./game-shell";
 import { LegacyTab } from "./legacy-tab";
 import { PhoneTab } from "./phone-tab";
 import { PlayerTab } from "./player-tab";
@@ -180,6 +181,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </div>
       </header>
 
+      <FiguresOff.Provider value={!!game || !!drill || todo?.kind === "drill" || todo?.kind === "combine"}>
       <main key={view} className="rx-main">
         {view === "home" && (
           <>
@@ -241,6 +243,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         {view === "season" && <SeasonTab kit={kit} save={save} onDraft={kit.world.draftNight(save.world) ? () => setDraft(true) : undefined} />}
         {view === "legacy" && <LegacyTab kit={kit} save={save} colors={colors} />}
       </main>
+      </FiguresOff.Provider>
       <Dock label="Career" value={view} items={TABS} onPick={go} />
 
       {todo?.kind === "game" && (
@@ -272,6 +275,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           }
         >
           {todo.note && <p className="text-[17px] leading-snug">{todo.note}</p>}
+          <Figure player={p} colors={colors} className="cr-drill-fig" />
         </Page>
       )}
       {todo?.kind === "contract" && <ContractTalks todo={todo} me={p} agent={castOf(save.story, { people: kit.world.people(save.world) }).agent || null} team={team} onPick={(option) => doTodo(todo, { option })} onBack={() => setTodo(null)} />}
@@ -292,6 +296,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </Page>
       )}
       {game && (
+        <GameShell what="game" onLeave={() => setGame(null)}>
         <game.Screen
           ask={game.ask}
           onQuit={() => setGame(null)}
@@ -302,8 +307,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             setGame(null);
           }}
         />
+        </GameShell>
       )}
-      {drill && <drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), doTodo(drill.todo, { score }))} />}
+      {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), doTodo(drill.todo, { score }))} /></GameShell>}
       {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(save.story.queue.length > 0))} />}
       {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
       {tour && view === "home" && !reading && !todo && !after && !night && !game && !drill && (

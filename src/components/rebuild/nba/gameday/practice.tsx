@@ -7,6 +7,7 @@
  * The screen only passes thumbs to the game (lib/rebuild/nba/play/sim.ts) and draws what it says. Nothing here
  * decides a make or a miss.
  */
+import { reportClientError } from "@/lib/client-error-report";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pause, RefreshCw, Settings2 } from "lucide-react";
 import { freshSeed } from "@/lib/games/rng";
@@ -270,6 +271,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const [loose, setLoose] = useState(false);
   const [lab, setLab] = useState<{ big: string; top: string; low: string; cards: boolean } | null>(null);
   const [no3d, setNo3d] = useState(false);
+  /** How many times the phone took the graphics away: the court comes back lighter twice, the third time the screen says so. */
+  const [lost, setLost] = useState(0);
+  const [up, setUp] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -288,7 +292,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const kits = useMemo<[CourtKit, CourtKit] | null>(() => (online ? online.kits : !pack || !who ? null : mode === "half" || mode === "game" ? [kitOf(pack, mine), kitOf(pack, theirs)] : mode === "def" ? [kitOf(pack, theirs), kitOf(pack, mine)] : [who.kit, who.kit]), [pack, who, mode, mine, theirs, online?.kits]);
 
   const root = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  /** The court's canvas is made with the court and goes with it (a context that was let go can't be taken up again). */
+  const host = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
   const tag = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLDivElement>(null);
   const base = useRef<HTMLDivElement>(null);
@@ -336,27 +342,47 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   // The 3D floor (three.js stays out of the main bundle).
   useEffect(() => {
     const floor = kits?.[0];
-    if (!floor || !canvas.current) return;
+    if (!floor || lost > 2) return;
+    setUp(false);
     let dead = false;
     let made: Court3D | null = null;
+    const cv = document.createElement("canvas");
+    cv.className = "absolute inset-0 h-full w-full";
+    canvas.current = cv;
+    host.current?.appendChild(cv);
+    const gone = (e: Event) => {
+      e.preventDefault();
+      if (dead) return;
+      reportClientError(new Error(`Basketball court: the phone took the graphics away (${lost + 1})`));
+      if (lost >= 2) setNo3d(true);
+      setLost((n) => n + 1);
+    };
+    cv.addEventListener("webglcontextlost", gone);
     import("./court3d").then((m) => {
-      if (dead || !canvas.current) return;
+      if (dead) return;
       if (!m.canCourt()) return setNo3d(true);
       try {
         // Game night is in the arena; a shootaround is in the gym.
-        made = new m.Court3D(canvas.current, floor, mode === "shoot" ? undefined : kits?.[1], camPref);
+        made = new m.Court3D(cv, floor, mode === "shoot" ? undefined : kits?.[1], camPref, lost > 0);
         court.current = made;
-      } catch {
+        setUp(true);
+      } catch (e) {
+        reportClientError(e, { boundary: "basketball court" });
         setNo3d(true);
       }
+    }, (e) => {
+      reportClientError(e, { boundary: "basketball court download" });
+      if (!dead) setFailed(true);
     });
     return () => {
       dead = true;
+      cv.removeEventListener("webglcontextlost", gone);
       made?.dispose();
       if (court.current === made) court.current = null;
-      if (canvas.current) delete canvas.current.dataset["w"];
+      cv.remove();
+      if (canvas.current === cv) canvas.current = null;
     };
-  }, [kits]);
+  }, [kits, lost]);
 
   const pad = useRef<Pad>(null as unknown as Pad);
   pad.current = online?.pad ?? {
@@ -459,6 +485,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       const c = court.current;
       const w = box.clientWidth;
       const h = box.clientHeight;
+      // Whatever moved the screen around, the court being drawn is the one on it.
+      if (canvas.current && host.current && canvas.current.parentNode !== host.current) host.current.appendChild(canvas.current);
       if (c && canvas.current && (canvas.current.dataset["w"] !== String(w) || canvas.current.dataset["h"] !== String(h))) {
         canvas.current.dataset["w"] = String(w);
         canvas.current.dataset["h"] = String(h);
@@ -643,12 +671,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   return (
     <GameScreen className="select-none overflow-hidden bg-background text-foreground" style={{ touchAction: "none" }} extra={<SaveGame sim={sim} />}>
       <div ref={root} onPointerDownCapture={() => (unlockGameSound(), five && crowdBed(true))} className="absolute inset-0" style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
-        {/* A fresh canvas for each floor: a WebGL context that has been let go can't be taken up again. */}
-        <canvas key={kits ? `${mode === "shoot" ? "s" : "f"}:${kits[0].ab}:${kits[1].ab}` : "none"} ref={canvas} className="absolute inset-0 h-full w-full" />
+        <div ref={host} className="absolute inset-0" />
 
-        {(!who || no3d) && (
+        {(!up || no3d) && (
           <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground">
-            {failed ? "Couldn't load the league. Check your connection and try again." : no3d ? "This phone's browser can't draw the 3D court." : "Loading the court…"}
+            {failed ? "Couldn't load the game. Check your connection and try again." : no3d ? lost ? "Your phone ran out of graphics memory. Close other apps, then come back and try again." : "This phone's browser can't draw the 3D court." : "Loading the court…"}
           </div>
         )}
 

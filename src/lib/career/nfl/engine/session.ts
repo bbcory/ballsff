@@ -24,7 +24,7 @@ import { animsOf } from "./anims";
 import { badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
 import { gainOf, playQuality } from "./growth";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
-import { lineupOf, lineups, toPlayer } from "./me";
+import { lineupOf, lineups, onScale } from "./me";
 
 /** A down waiting to be played by hand. */
 export interface Beat {
@@ -149,16 +149,17 @@ export class CareerSession {
   hotLeft = 0;
   private beat: Beat | null = null;
 
-  constructor(ask: GameAsk) {
+  constructor(raw: GameAsk) {
+    const { ask, me } = onScale(raw);
     this.ask = ask;
     this.pos = ask.player.pos as FootballPos;
     this.job = jobOf(this.pos);
-    this.me = toPlayer(ask.player);
+    this.me = me;
     this.side = ask.home ? 0 : 1;
     this.mine = lineups(ask.us, this.me);
     this.them = lineupOf(ask.them);
     this.rng = makeRng(mixSeed(ask.seed, "career-coach"));
-    for (const p of [...(ask.us.roster as Player[]), ...(ask.them.roster as Player[])]) if (p.id !== this.me.id && p.ovr >= 74) this.perks[p.id] = perksOfReal(p);
+    for (const p of [...(ask.us.roster as Player[]), ...(ask.them.roster as Player[])]) if (ask.level === "pro" && p.id !== this.me.id && p.ovr >= 74) this.perks[p.id] = perksOfReal(p);
     this.perks[this.me.id] = perksOf(ask.player);
     this.sig = signatureOf(ask.player);
     this.budget = 4 + (mixSeed(ask.seed, "moments") % 3);

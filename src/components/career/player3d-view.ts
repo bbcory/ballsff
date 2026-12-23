@@ -311,5 +311,7 @@ export class PlayerView {
     this.blob.dispose();
     this.shadow.dispose();
     this.r.dispose();
+    // Hand the graphics back now. Left to the browser, an iPhone runs out after a few visits and the next game draws black.
+    this.r.forceContextLoss();
   }
 }

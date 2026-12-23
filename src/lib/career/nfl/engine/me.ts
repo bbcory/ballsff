@@ -3,9 +3,9 @@
  * put into his team's lineup (or kept out of it for the drives he sits).
  */
 import { autoDepth, lineupFrom, type Lineup } from "@/lib/rebuild/depth";
-import { STARTERS, ovrFrom } from "@/lib/rebuild/positions";
+import { clampRating, STARTERS, ovrFrom } from "@/lib/rebuild/positions";
 import type { Attrs, Player, Pos } from "@/lib/rebuild/types";
-import type { CareerPlayer, FootballPos, Side } from "../../contract";
+import type { CareerPlayer, FootballPos, GameAsk, Side } from "../../contract";
 
 /** The career player as a Rebuild player, at today's ratings. */
 export function toPlayer(c: CareerPlayer): Player {
@@ -39,3 +39,33 @@ export function lineups(side: Side, me: Player): { inn: Lineup; out: Lineup } {
 }
 
 export const lineupOf = (side: Side): Lineup => lineupFrom(autoDepth(side.roster as Player[]), side.roster as Player[]);
+
+/** Where the game engine is tuned: an average pro starter. */
+const TUNED = 79;
+const LEGS = new Set(["spd", "acc", "agi", "elu"]);
+/** Everyone a few points better (or worse), the gaps between them untouched. */
+const shifted = (p: Player, by: number): Player => {
+  // Legs flatten out near the top: a fast high schooler is fast for the league he's in, not faster than any pro alive.
+  const soft = (k: string, v: number) => (LEGS.has(k) && v > 84 ? 84 + (v - 84) * 0.4 : v);
+  const a = Object.fromEntries(Object.entries(p.a).map(([k, v]) => [k, clampRating(Math.round(soft(k, (v ?? 50) + by)))])) as Attrs;
+  return { ...p, a, ovr: ovrFrom(p.p, a) };
+};
+/**
+ * High school and college on the engine's own scale. Its running speeds, throws and tackles are made for pros: a real
+ * 52-rated linebacker in it can hardly run, so a played high school game was a foot race nobody else could enter. Both
+ * teams and he are lifted by the same amount until the average starter on the field is a pro one, the same way the
+ * world's Sim does it. The pros are left alone.
+ */
+export function onScale(ask: GameAsk): { ask: GameAsk; me: Player } {
+  const me = toPlayer(ask.player);
+  if (ask.level === "pro") return { ask, me };
+  const best = (r: Player[]) => {
+    const l = lineupFrom(autoDepth(r), r);
+    const xs = Object.values(l).flat().filter((x): x is Player => !!x && typeof x === "object" && "ovr" in x && x.p !== "K" && x.p !== "P");
+    return xs.length ? xs.reduce((n, x) => n + x.ovr, 0) / xs.length : 60;
+  };
+  const us = (ask.us.roster as Player[]).filter((p) => p.id !== me.id);
+  const them = ask.them.roster as Player[];
+  const by = Math.round(TUNED - (best(us) + best(them)) / 2);
+  return { me: shifted(me, by), ask: { ...ask, us: { ...ask.us, roster: us.map((p) => shifted(p, by)) }, them: { ...ask.them, roster: them.map((p) => shifted(p, by)) } } };
+}

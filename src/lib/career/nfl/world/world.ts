@@ -499,16 +499,22 @@ export function askOf(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode
   if (w.stage === "hs" && w.hs) {
     const hs = w.hs;
     const g = hs.run.games.find((x) => x.id === todo) ?? (hs.run.games.find((x) => !x.res) as SchedGame);
-    const us = makeRoster(w.seed, `hs:${hs.team.ab}`, hs.str, "hs", w.start);
-    const them = makeRoster(w.seed, `hs:${g.vs.ab}:${g.id}`, g.str, "hs", w.start);
+    // High school is played around him: a recruit is the best player on most fields he walks onto, more so the more stars
+    // he has. His own team is a step closer to him than the other one, and how good either is still varies by school.
+    const mine = overallNow(p);
+    const gap = clamp(6 + (hs.stars - 3) * 2.2, 3, 10);
+    const usStr = Math.round(mine - gap + 3 + (hs.str - 52) * 0.35);
+    const themStr = Math.round(mine - gap + (g.str - hs.str) * 0.8);
+    const us = makeRoster(w.seed, `hs:${hs.team.ab}`, usStr, "hs", w.start);
+    const them = makeRoster(w.seed, `hs:${g.vs.ab}:${g.id}`, themStr, "hs", w.start);
     return {
       sport: "nfl",
       mode,
       level: "hs",
       seed,
       player: p,
-      us: { ...hs.team, ovr: hs.str, roster: us },
-      them: { ...g.vs, ovr: g.str, roster: them },
+      us: { ...hs.team, ovr: usStr, roster: us },
+      them: { ...g.vs, ovr: themStr, roster: them },
       home: g.home,
       role: { starter: true, share: 1 },
       trust: hs.coach.trust,

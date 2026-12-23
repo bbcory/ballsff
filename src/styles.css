@@ -4086,6 +4086,7 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 /* Player. */
 .cr-hero { position: relative; height: min(17.5rem, 40dvh); margin: -.2rem -.9rem 1rem; isolation: isolate; overflow: hidden; }
 .cr-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(64% 80% at 74% 50%, color-mix(in oklab, var(--cr-lit) 74%, transparent), transparent 78%); -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.cr-drill-fig { height: min(32rem, 58dvh); margin: .5rem -.9rem 0; background: radial-gradient(60% 56% at 50% 46%, color-mix(in oklab, var(--cr-lit) 62%, transparent), transparent 78%); -webkit-mask-image: linear-gradient(#000 84%, transparent); mask-image: linear-gradient(#000 84%, transparent); }
 .cr-hero-fig { position: absolute; inset: 0 -1.5rem 0 38%; -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
 .cr-hero-text { position: absolute; left: .9rem; bottom: .4rem; width: 52%; pointer-events: none; }
 .cr-hero-text > b { font-family: var(--font-display); font-size: 6rem; font-weight: 400; line-height: .74; }
@@ -4279,6 +4280,8 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-ticker { height: 10.4rem; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 34%); mask-image: linear-gradient(transparent, #000 34%); display: flex; flex-direction: column; justify-content: flex-end; }
 .cr-ticker li { display: flex; height: 2.05rem; flex: none; align-items: center; gap: .6rem; font-size: .9063rem; }
 .cr-ticker b { width: 1.7rem; text-align: right; font-variant-numeric: tabular-nums; } .cr-ticker i { width: .3rem; height: 1.15rem; border-radius: 9px; } .cr-ticker small { color: var(--muted-foreground); }
+.cr-shell { position: fixed !important; z-index: 1000; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .9rem; padding: 2rem; text-align: center; background: var(--background); } .cr-shell .cr-wait { margin: 0; } .cr-shell p { font-size: 1.0313rem; font-weight: 600; } .cr-shell small { max-width: 19rem; font-size: .875rem; line-height: 1.45; color: var(--muted-foreground); } .cr-shell button { max-width: 16rem; margin-top: .4rem; }
+
 /* The contract table. */
 .cr-agent { display: flex; gap: .85rem; margin: .2rem 0 1.1rem; } .cr-agent .cr-face { flex: none; }
 .cr-agent p { font-size: 1.0313rem; line-height: 1.4; } .cr-agent b { display: block; margin-bottom: .1rem; font-size: .875rem; color: var(--metal-light, var(--primary)); }

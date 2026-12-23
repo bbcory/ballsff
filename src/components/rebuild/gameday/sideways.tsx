@@ -7,7 +7,7 @@
  * Anything that reads a touch position must go through localXY, because the browser still reports touches in
  * upright screen coordinates.
  */
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useBlocker } from "@tanstack/react-router";
 
@@ -69,6 +69,10 @@ export function usePause(onLeave: () => void): () => void {
   return () => (p ? p.open(onLeave) : onLeave());
 }
 
+const never = () => () => undefined;
+const inBrowser = () => true;
+const onServer = () => false;
+
 /**
  * The full-screen box every in-game screen lives in. It is the whole screen and nothing else: drawn straight on
  * the page body above every bar, banner and button of the app, with page scrolling, pull-to-refresh and the app's
@@ -79,7 +83,9 @@ export function usePause(onLeave: () => void): () => void {
 export function GameScreen({ className = "", style: own, team, leaveNote, extra, children }: { className?: string; style?: CSSProperties; /** Your team: the game is drawn on the page body, so its colors have to come along. */ team?: Team | undefined; /** What leaving costs, said in the pause menu. (Never ask in the app's own confirm box from in here: it opens underneath the game, so the button looks dead.) */ leaveNote?: string | undefined; /** More buttons in the pause menu. */ extra?: ReactNode; children: ReactNode }) {
   const style = team ? { ...teamVars(team), ...own } : own;
   const side = useSideways();
-  const [mounted, setMounted] = useState(false);
+  // On the page body from the very first draw. It used to start in place and move there a moment later, which threw
+  // away every canvas inside: a court or field that was quick to load was then drawn on the one nobody could see.
+  const mounted = useSyncExternalStore(never, inBrowser, onServer);
   const [menu, setMenu] = useState(false);
   const leave = useRef<(() => void) | null>(null);
   const pause = useMemo<Pause>(
@@ -98,7 +104,6 @@ export function GameScreen({ className = "", style: own, team, leaveNote, extra,
     setMenu(false);
   };
   useEffect(() => {
-    setMounted(true);
     // Nothing behind the game scrolls or bounces while it's up.
     const html = document.documentElement;
     const was = [html.style.overflow, document.body.style.overflow, html.style.overscrollBehavior];

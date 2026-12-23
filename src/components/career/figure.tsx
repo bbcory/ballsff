@@ -1,9 +1,15 @@
 /** Your player in 3D. Turn him with your thumb. Falls back to his number when the phone can't draw him. */
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { CareerPlayer } from "@/lib/career/contract";
 import type { PlayerView, Shot } from "./player3d-view";
 
-export function Figure({ player, colors, shot = "full", outfit = "home", className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; className?: string }) {
+/** True while a game or a drill is up: the menus' player is taken down so the game has the phone's graphics to itself. */
+export const FiguresOff = createContext(false);
+export function Figure(p: FigureProps) {
+  return useContext(FiguresOff) ? <div className={`cr-figure ${p.className ?? ""}`} aria-hidden /> : <LiveFigure {...p} />;
+}
+type FigureProps = Parameters<typeof LiveFigure>[0];
+function LiveFigure({ player, colors, shot = "full", outfit = "home", className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<PlayerView | null>(null);
   const [state, setState] = useState<"wait" | "on" | "off">("wait");

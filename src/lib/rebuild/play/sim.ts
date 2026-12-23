@@ -277,6 +277,8 @@ export class PlaySim {
   private dirVec: [number, number] | null = null;
   /** The quarterback tucked it and ran. */
   scramble = false;
+  /** Seconds the quarterback has been out of the pocket (the defense comes up as it grows). */
+  private outT = 0;
   /** Career: the offensive player (not the quarterback) a person is playing, his stick, and when he last pressed CUT. */
   userOff: string | null = null;
   private meMove: [number, number] = [0, 0];
@@ -1733,6 +1735,24 @@ export class PlaySim {
 
     // --- defense
     const carrier = car;
+    // The quarterback is leaving the pocket with the ball: whoever can get there first comes up to meet him at the line
+    // (two of them, three once he turns upfield). It leaves their men or their grass open, so throwing on the run pays;
+    // tucking it and running doesn't get him a free field any more.
+    const hunt = new Set<Ent>();
+    if (this.phase === "live" && !this.ball.air && this.ball.held === qb.id && this.o.play.kind === "pass" && !screen && this.t > 0.7) {
+      const wide = Math.abs(qb.x - MID);
+      const up = qb.vy > 1.5 && qb.y > -5;
+      if (wide > 4.8 || (up && qb.y > -3.5)) {
+        this.outT += dt;
+        const side = Math.sign(qb.x - MID) || 1;
+        const near = this.ents
+          .filter((e) => e.side === "d" && e.id !== this.userDef && e.stun <= 0 && !e.blk && e.pose !== "rush" && e.y < 15 && e.role !== "S1")
+          // A linebacker's job before a corner's, and the man on that side before the one across the field.
+          .map((e) => ({ e, d: dist(e.x, e.y, qb.x + qb.vx * 0.6, 0.5) + (e.role.startsWith("LB") ? -3 : e.man ? 3 : 0) + (Math.sign(e.x - MID) === side ? 0 : 1.5) }))
+          .sort((a, b) => a.d - b.d);
+        for (const x of near.slice(0, up || this.outT > 0.7 ? 4 : 2)) if (this.outT > clamp(0.32 - (A(x.e.p, "awr", 65) - 70) * 0.008, 0.12, 0.5)) hunt.add(x.e);
+      } else this.outT = Math.max(0, this.outT - dt);
+    }
     for (const e of this.order) {
       if (e.side !== "d") continue;
       // Trail position wears off with time, but a ball already in the air for his man was thrown into the window.
@@ -1841,6 +1861,16 @@ export class PlaySim {
           // Engaged: the pocket slowly collapses.
           this.go(e, qb.x, qb.y, engaged ? 0.55 : e.top * 0.8, dt);
         }
+        continue;
+      }
+      if (hunt.has(e)) {
+        // Meet him where he'll cross the line, not where he is; once he's close, square up on him.
+        const sp = e.top * (1 + (A(e.p, "pur", 70) - 75) * 0.005);
+        let lead = dist(e.x, e.y, qb.x, qb.y) / sp;
+        for (let i = 0; i < 2; i++) lead = Math.min(1.4, dist(e.x, e.y, qb.x + qb.vx * lead, qb.y + Math.max(0, qb.vy) * lead) / sp);
+        const close = dist(e.x, e.y, qb.x, qb.y) < 4;
+        this.go(e, clamp(qb.x + qb.vx * lead, 0.8, FIELD_W - 0.8), close ? qb.y + qb.vy * lead : Math.max(0.6, qb.y + qb.vy * lead), sp, dt);
+        e.pose = "run";
         continue;
       }
       if (e.beat > 0) {
@@ -2089,8 +2119,9 @@ export class PlaySim {
         this.truckT -= dt;
         sp *= 0.84;
       }
-      // (Career badges: a step faster in the open field, and a quarterback who has taken off.)
-      sp *= 1 + (this.runT > 1.2 ? this.pk(carrier, "breakaway") : 0) + (this.scramble ? this.pk(carrier, "scramble") : 0);
+      // (Career badges: a step faster in the open field, and a quarterback who has taken off. A quarterback on the run is
+      // tucking the ball and looking around: he never quite gets to a back's top gear.)
+      sp *= 1 + (this.runT > 1.2 ? this.pk(carrier, "breakaway") : 0) + (this.scramble ? this.pk(carrier, "scramble") - 0.07 : 0);
       // Breaking a tackle costs a few steps: that's when the pursuit catches up.
       if (this.stumbleT > 0) {
         this.stumbleT -= dt;
@@ -2152,6 +2183,8 @@ export class PlaySim {
           if (this.jukeT > 0) p -= clamp(0.1 + (A(carrier.p, "agi", 70) - 75) * 0.01 + (carrier.ab === "ankle" ? 0.06 : 0), 0.05, 0.28) + this.pk(carrier, "juke");
           if (this.spinT > 0) p -= clamp(0.3 + (A(carrier.p, "agi", 70) - 75) * 0.01 + (A(carrier.p, "elu", 65) - 75) * 0.008, 0.15, 0.5) + this.pk(carrier, "spin");
           if (e.ab === "enforcer") p += 0.07;
+          // Quarterbacks go down easier than backs do.
+          if (this.scramble) p += 0.07;
           // The last man back doesn't gamble: he breaks down and makes the sure tackle.
           if (carrier.y > 6 && !this.ents.some((x) => x.side === "d" && x !== e && x.stun <= 0 && !x.blk && x.y > carrier.y + 1)) p += 0.09;
           p = clamp(p, 0.2, 0.97) * (held ? 0.3 : 1);

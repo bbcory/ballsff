@@ -430,14 +430,14 @@ export class Court3D {
   private clockFace: THREE.MeshBasicMaterial | null = null;
 
   /** With `away` it is game night in the arena; without, the practice gym. */
-  constructor(canvas: HTMLCanvasElement, kit: CourtKit, away?: CourtKit | undefined, private readonly angle: () => string = () => "standard") {
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" }));
+  constructor(canvas: HTMLCanvasElement, kit: CourtKit, away?: CourtKit | undefined, private readonly angle: () => string = () => "standard", /** For a phone that ran out of graphics memory: softer edges and shadows, a third of the memory. */ lite = false) {
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance" }));
     r.setClearColor(0x07090d);
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.08;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.pr = Math.min(2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
+    this.pr = Math.min(lite ? 1.25 : 2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
     r.setPixelRatio(this.pr);
     this.scene.fog = new THREE.Fog(0x07090d, away ? 130 : 90, away ? 260 : 190);
 
@@ -456,7 +456,7 @@ export class Court3D {
     sun.position.set(9, 46, 34);
     sun.target.position.set(0, 0, 20);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
     sun.shadow.radius = 3;
     const sc = sun.shadow.camera;
     sc.left = -34;
@@ -1445,7 +1445,10 @@ export class Court3D {
 export function canCourt(): boolean {
   try {
     const cv = document.createElement("canvas");
-    return !!(cv.getContext("webgl2") || cv.getContext("webgl"));
+    const gl = cv.getContext("webgl2") || cv.getContext("webgl");
+    // Only asking: give it straight back, phones allow just a few.
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return !!gl;
   } catch {
     return false;
   }
