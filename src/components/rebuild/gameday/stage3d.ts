@@ -1562,7 +1562,7 @@ export class Stage {
     tv(0, 0x4aa3ff);
     if (o.toGo > 0 && sim.o.los + o.toGo < 100) tv(o.toGo, 0xffd21f);
     const pre = sim.phase === "pre";
-    if (pre && !onD) this.routes(sim);
+    if (pre && !onD && !o.plain) this.routes(sim);
     const me = onD && sim.userDef ? sim.byId.get(sim.userDef) : undefined;
     if (me && (pre || sim.phase === "motion" || sim.phase === "live")) {
       // Your job on defense: the man you have, or the zone you own.

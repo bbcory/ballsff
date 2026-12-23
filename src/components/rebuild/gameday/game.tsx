@@ -13,7 +13,6 @@
 import { FourthBackdrop } from "./fourth-backdrop";
 import { GameScreen } from "./sideways";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { askConfirm } from "@/components/confirm-host";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { lineupFrom, type Lineup } from "@/lib/rebuild/depth";
 import { spotlightMoment, spotlit } from "@/lib/rebuild/spotlight";
@@ -30,7 +29,7 @@ import { PlayField, type FieldPhase } from "./play-field";
 import { easeFor, JumpSettings, sidesMode, starsIn, useJumpPrefs } from "./prefs";
 import { KickMeter } from "./kick-meter";
 import { ScoreBug } from "./hud";
-import { CallSheet, DefenseSheet, HeadButton } from "./call-sheet";
+import { CallSheet, DefenseSheet, LookStrip, PlayStrip, SUGGESTED, type Calling } from "./call-sheet";
 import { nextDefRole, takeRole } from "./calls";
 import { DefenseBar, LineBar, MotionTell, type Tray } from "./line-bar";
 import { ResultBanner } from "./banner";
@@ -93,8 +92,8 @@ export function JumpInGame({
   const [done, setDone] = useState(false);
   /** The play called for this down (changes at the line happen on the field itself, see line-bar.tsx). */
   const [play, setPlay] = useState<Play>(ALL_PLAYS[0] as Play);
-  /** The call sheet is up. Every down starts there. */
-  const [sheet, setSheet] = useState(true);
+  /** Every down starts on the strip of suggested plays; the whole book opens from it. */
+  const [sheet, setSheet] = useState<Calling>("strip");
   /** What's open above the bar at the line, and whose route is being changed. */
   const [tray, setTray] = useState<Tray>(null);
   const [picked, setPicked] = useState<Slot | null>(null);
@@ -159,7 +158,7 @@ export function JumpInGame({
   const shown = w?.look ? lookOf(w.look) : null;
   const sit: Situation | null = w ? { down: w.down, togo: w.togo, yl: w.yl, history: called, look: shown, off: off0, def: def0, margin, secs: halfSecs } : null;
   const downKey = sess && w ? `${sess.g.id}:${snapNo}:${w.kind}:${w.down}:${w.togo}:${w.yl}` : "";
-  const suggested = useMemo(() => (sit && w?.kind === "off" ? suggestPlays(sit, makeRng(mixSeed(save.seed, `${downKey}:sheet`))) : []), [downKey, save.seed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const suggested = useMemo(() => (sit && w?.kind === "off" ? suggestPlays(sit, makeRng(mixSeed(save.seed, `${downKey}:sheet`)), SUGGESTED) : []), [downKey, save.seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const looks = useMemo(() => (w?.kind === "def" ? suggestLooks({ down: w.down, togo: w.togo, yl: w.yl, recent: theirs, off: def0, margin, secs: halfSecs }) : []), [downKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const kit = useMemo(() => kitFor(save.teams[myTeam], save.teams[foe], sess ? save.teams[sess.g.h] : undefined), [save.teams, myTeam, foe, sess]);
 
@@ -188,10 +187,12 @@ export function JumpInGame({
   }, [sess, w?.kind, w?.yl, snapNo, play, dLook, after === null, off, def, real]);
   // Something else on the field: nobody's ready yet, and nothing is open at the line.
   useEffect(() => (setDReady(false), setTray(null), setPicked(null)), [sim]);
-  // A new down starts on the sheet.
-  useEffect(() => setSheet(true), [downKey, after === null]);
+  // A new down starts on the strip.
+  useEffect(() => setSheet("strip"), [downKey, after === null]);
   const checks = useMemo(() => (sit && sim && !sheet && w?.kind === "off" ? quickChecks(sit, sim.call.play, makeRng(mixSeed(save.seed, `${downKey}:checks`))) : []), [downKey, sheet, sim, lineN]); // eslint-disable-line react-hooks/exhaustive-deps
   const bump = () => setLineN((n) => n + 1);
+  /** The down a play was last called on. */
+  const [made, setMade] = useState("");
 
   if (!sess || !game) return <div className="fixed inset-0 z-50 bg-background" />;
   const g = sess.g;
@@ -227,18 +228,19 @@ export function JumpInGame({
     answer(a, { r, who: r.target ? s.byId.get(r.target)?.p.n : undefined, def: s.userDef !== null, mine: s.userDef !== null && r.by === s.userDef && !r.td });
   };
 
-  const leave = async () => {
-    if (done) return onClose();
-    const ok = await askConfirm({ title: "Leave the game?", description: exhibition ? "This game isn't saved. Leaving ends it." : "Your coordinators play the rest of it. The downs you played stand, so the game can't be replayed.", confirmLabel: "Leave" });
-    if (!ok) return;
-    finished.current = true;
-    update((s) => void finishCall(s));
+  /** From the pause menu, which has already said what leaving means. */
+  const leave = () => {
+    if (!done) {
+      finished.current = true;
+      update((s) => void finishCall(s));
+    }
     onClose();
   };
+  const leaveNote = exhibition ? "This game isn't saved. Leaving ends it." : "Your coordinators play the rest. The downs you played stand, so it can't be replayed.";
 
   const home = save.teams[g.h];
   const away = save.teams[g.a];
-  const header = <ScoreBug home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} bare={sheet && !after && !done && (w?.kind === "off" || w?.kind === "def")} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={() => void leave()} onSettings={() => setSettings((x) => !x)} />;
+  const header = <ScoreBug home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} bare={sheet === "book" && !after && !done && (w?.kind === "off" || w?.kind === "def")} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={leave} onSettings={() => setSettings((x) => !x)} />;
 
   // ---- the game is over
   if (done) {
@@ -268,7 +270,7 @@ export function JumpInGame({
   // ---- fourth down, or the sideline report with no field to show yet
   if (w?.kind === "kick" && !after) {
     return (
-      <GameScreen team={save.teams[myTeam]} className="flex flex-col bg-background">
+      <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
         {kicking === "onside" && (
           <KickMeter
             kind="onside"
@@ -306,7 +308,7 @@ export function JumpInGame({
     const fg = w ? 100 - w.yl + 17 : 0;
     const [kpw, kac] = kicking === "punt" ? [off.P?.a?.["kpw"] ?? 80, 80] : [off.K?.a?.["kpw"] ?? 80, off.K?.a?.["kac"] ?? 80];
     return (
-      <GameScreen team={save.teams[myTeam]} className="flex flex-col bg-background">
+      <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
         {kicking && w?.kind === "fourth" && (
           <KickMeter
             kind={kicking}
@@ -356,17 +358,33 @@ export function JumpInGame({
   const fieldDef = sim ? sim.userDef !== null : onDefense;
   const sims = (
     <>
-      <HeadButton onClick={() => answer(null, null)} disabled={dReady}>
+      <button type="button" onClick={() => answer(null, null)}>
         Sim play
-      </HeadButton>
-      <HeadButton onClick={() => answer(null, null, true)} disabled={dReady}>
+      </button>
+      <button type="button" onClick={() => answer(null, null, true)}>
         Sim drive
-      </HeadButton>
+      </button>
     </>
   );
-  const atSheet = !after && sheet && !settings && !!w;
+  const calling = !after && !settings && !!w ? sheet : null;
+  const callPlay = (p: Play) => {
+    if (p === play) sim?.audible(p.id);
+    else setPlay(p);
+    setSheet(null);
+    setMade(downKey);
+    setTray(null);
+    bump();
+  };
+  const callLook = (l: DefLook) => {
+    if (sim && l !== sim.o.look) setDLook(l);
+    setSheet(null);
+    setMade(downKey);
+  };
+  /** The book was opened from the line (a play is already called), so its way back is the line. */
+  const fromLine = made === downKey;
+  const back = () => setSheet(fromLine ? null : "strip");
   return (
-    <GameScreen team={save.teams[myTeam]} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+    <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       <PlayField
         sim={sim}
         // Which side you are comes from the play on the field, not the result card: after a simmed defensive down the
@@ -397,40 +415,13 @@ export function JumpInGame({
               }
         }
         sheet={
-          !atSheet || !w ? undefined : onDefense ? (
-            <DefenseSheet
-              key={downKey}
-              down={w.down}
-              togo={w.togo}
-              yl={w.yl}
-              suggested={looks}
-              onPick={(l) => {
-                if (sim && l !== sim.o.look) setDLook(l);
-                setSheet(false);
-              }}
-              actions={sims}
-            />
+          calling !== "book" || !w ? undefined : onDefense ? (
+            <DefenseSheet key={downKey} down={w.down} togo={w.togo} yl={w.yl} onPick={callLook} onBack={back} backLabel="Suggestions" />
           ) : (
-            <CallSheet
-              key={downKey}
-              down={w.down}
-              togo={w.togo}
-              yl={w.yl}
-              suggested={suggested}
-              history={called}
-              look={shown}
-              current={sim?.call.play}
-              onPick={(p) => {
-                if (p === play) sim?.audible(p.id);
-                else setPlay(p);
-                setSheet(false);
-                setTray(null);
-                bump();
-              }}
-              actions={sims}
-            />
+            <CallSheet key={downKey} down={w.down} togo={w.togo} yl={w.yl} history={called} look={shown} current={fromLine ? sim?.call.play : undefined} onPick={callPlay} onBack={back} backLabel={fromLine ? undefined : "Suggestions"} />
           )
         }
+        calling={!!calling}
         top={
           settings ? (
             <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} stars={starsIn(sim, (onDefense ? "d" : "o"))} />
@@ -452,7 +443,7 @@ export function JumpInGame({
                 </div>
               )}
             </div>
-          ) : phase === "pre" && onDefense ? (
+          ) : phase === "pre" && onDefense ? calling ? null : (
             <div className="mt-2 flex flex-col items-center gap-1">
               <span className="jp-chip">Tap a defender to take him, drag to move him, then READY</span>
             </div>
@@ -470,7 +461,13 @@ export function JumpInGame({
                 {w?.kind === "fourth" ? "4th down" : w?.kind === "kick" ? "Kickoff" : `Next: ${w ? `${ord(w.down)} & ${w.togo} on ${spot(w.yl)}` : "continue"}`}
               </button>
             </div>
-          ) : !sim ? null : onDefense ? (
+          ) : !sim || settings ? null : calling ? (
+            onDefense ? (
+              <LookStrip suggested={looks} onPick={callLook} onBook={() => setSheet("book")} side={sims} />
+            ) : (
+              <PlayStrip suggested={suggested} history={called} onPick={callPlay} onBook={() => setSheet("book")} side={sims} />
+            )
+          ) : onDefense ? (
             <DefenseBar
               sim={sim}
               tray={tray === "audible"}
@@ -494,7 +491,7 @@ export function JumpInGame({
               picked={picked}
               setPicked={setPicked}
               onChange={bump}
-              onBook={() => setSheet(true)}
+              onBook={() => setSheet("book")}
               onSnap={() => {
                 setTray(null);
                 sim.snap();

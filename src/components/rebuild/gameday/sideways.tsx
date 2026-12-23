@@ -76,7 +76,7 @@ export function usePause(onLeave: () => void): () => void {
  * should be a locked screen… you should have to manually hit the pause or whatever and leave"): it opens the pause
  * menu, and Leave game there is the only way out.
  */
-export function GameScreen({ className = "", style: own, team, children }: { className?: string; style?: CSSProperties; /** Your team: the game is drawn on the page body, so its colors have to come along. */ team?: Team | undefined; children: ReactNode }) {
+export function GameScreen({ className = "", style: own, team, leaveNote, children }: { className?: string; style?: CSSProperties; /** Your team: the game is drawn on the page body, so its colors have to come along. */ team?: Team | undefined; /** What leaving costs, said in the pause menu. (Never ask in the app's own confirm box from in here: it opens underneath the game, so the button looks dead.) */ leaveNote?: string | undefined; children: ReactNode }) {
   const style = team ? { ...teamVars(team), ...own } : own;
   const side = useSideways();
   const [mounted, setMounted] = useState(false);
@@ -144,7 +144,7 @@ export function GameScreen({ className = "", style: own, team, children }: { cla
       <div className={`rebuild fixed z-[1000] ${side ? "" : "inset-0"} ${className}`} style={turned} data-no-swipe-back data-no-pull>
         {children}
         {menu && (
-          <div className="absolute inset-0 z-[80] flex items-center justify-center bg-background/80 backdrop-blur-sm" style={{ touchAction: "none" }}>
+          <div className="absolute inset-0 z-[80] flex items-center justify-center bg-background/85" style={{ touchAction: "none" }}>
             <div className="w-[min(320px,80%)] rounded-2xl border border-border bg-background p-4 text-center">
               <div className="font-display text-3xl">Paused</div>
               <div className="mt-3 grid gap-2">
@@ -161,6 +161,7 @@ export function GameScreen({ className = "", style: own, team, children }: { cla
                 >
                   Leave game
                 </button>
+                {leaveNote && <p className="text-[13px] leading-snug text-muted-foreground">{leaveNote}</p>}
               </div>
             </div>
           </div>

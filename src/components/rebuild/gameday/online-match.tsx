@@ -29,7 +29,7 @@ import { kitFor, kitForDefense } from "./draw";
 import { ScoreBug } from "./hud";
 import { KickMeter } from "./kick-meter";
 import { PlayField, type FieldPhase } from "./play-field";
-import { CallSheet, DefenseSheet, HeadButton } from "./call-sheet";
+import { CallSheet, DefenseSheet, LookStrip, PlayStrip, SUGGESTED } from "./call-sheet";
 import { nextDefRole, takeRole } from "./calls";
 import { DefenseBar, LineBar, MotionTell, type Tray } from "./line-bar";
 import { ResultBanner } from "./banner";
@@ -167,7 +167,7 @@ export function OnlineMatch({
   const off = lineups[m.poss];
   const def = lineups[m.poss === 0 ? 1 : 0];
   const sitOf = (x: MatchState) => ({ down: x.down, togo: x.togo, yl: x.yl, history: x.recent[x.poss], off: lineups[x.poss], def: lineups[x.poss === 0 ? 1 : 0] });
-  const suggested = useMemo(() => suggestPlays(sitOf(m), makeRng(downSeed(m, "sheet"))), [m]); // eslint-disable-line react-hooks/exhaustive-deps
+  const suggested = useMemo(() => suggestPlays(sitOf(m), makeRng(downSeed(m, "sheet")), SUGGESTED), [m]); // eslint-disable-line react-hooks/exhaustive-deps
   const looks = useMemo(() => suggestLooks({ down: m.down, togo: m.togo, yl: m.yl, recent: m.recent[m.poss].map((id) => ({ run: ALL_PLAYS.find((p) => p.id === id)?.kind === "run", yards: 0 })), off: lineups[m.poss] }), [m]); // eslint-disable-line react-hooks/exhaustive-deps
   const mine: Play = pick ?? (suggested[0]?.play as Play);
 
@@ -204,7 +204,7 @@ export function OnlineMatch({
       return;
     }
     // Any real play is allowed now; if nothing usable came in, they get their first suggestion.
-    const call: Call = (oc?.play ? readCall(oc.play) : null) ?? callFor(suggestPlays(sitOf(cur), makeRng(downSeed(cur, "sheet")))[0]?.play as Play);
+    const call: Call = (oc?.play ? readCall(oc.play) : null) ?? callFor(suggestPlays(sitOf(cur), makeRng(downSeed(cur, "sheet")), SUGGESTED)[0]?.play as Play);
     const d: DownMsg = { n: cur.snap, play: callCode(call), look: dc?.look && ALL_LOOKS.includes(dc.look) ? dc.look : "zone", role: dc?.role ?? "S1" };
     downRef.current = d;
     transport.send("down", forGuest(d, cur.poss));
@@ -419,6 +419,23 @@ export function OnlineMatch({
   const fg = fieldGoal(m.yl);
   const playing = stage === "play";
   const iSnap = playing && onO && phase === "pre";
+  /** Both phones are choosing: the strip of suggestions is up (or the whole book over it). */
+  const calling = stage === "call" && !locked && !settings && peer === "here";
+  const callPlay = (p: Play) => {
+    setPick(p);
+    setFourth("go");
+    setBook(false);
+    lockIn(null, { play: p, fourth: "go" });
+  };
+  const callLook = (l: DefLook) => {
+    setLook(l);
+    setBook(false);
+    lockIn(null, { look: l });
+  };
+  const kick = (k: "fg" | "punt") => {
+    setFourth(k);
+    lockIn(undefined, { fourth: k });
+  };
 
   if (m.over) {
     const mine = m.score[seat];
@@ -468,78 +485,31 @@ export function OnlineMatch({
               }
             : undefined
         }
+        calling={calling}
         sheet={
-          stage !== "call" || locked || settings || peer === "gone" || peer === "wait" ? (book && playing && onO && phase === "pre" ? (
+          !book || !(calling || (playing && onO && phase === "pre")) ? undefined : onO ? (
             <CallSheet
               down={m.down}
               togo={m.togo}
               yl={m.yl}
-              suggested={suggested}
               history={m.recent[m.poss]}
-              current={sim.call.play}
-              info={`Snap clock: ${snapLeft}s`}
+              current={playing ? sim.call.play : undefined}
+              info={<b className="tabular-nums">{playing ? `Snap clock: ${snapLeft}s` : `${left}s to call it`}</b>}
               onBack={() => setBook(false)}
+              backLabel={playing ? undefined : "Suggestions"}
               onPick={(p) => {
+                if (!playing) return callPlay(p);
                 sim.audible(callCode(callFor(p)));
                 setBook(false);
                 setTray(null);
                 bump();
               }}
             />
-          ) : undefined) : onO ? (
-            <CallSheet
-              key={m.snap}
-              down={m.down}
-              togo={m.togo}
-              yl={m.yl}
-              suggested={suggested}
-              history={m.recent[m.poss]}
-              info={<b className="tabular-nums">{left}s to call it</b>}
-              onPick={(p) => {
-                setPick(p);
-                setFourth("go");
-                lockIn(null, { play: p, fourth: "go" });
-              }}
-              actions={
-                m.down === 4 && rules.fourth !== "go" ? (
-                  <>
-                    <HeadButton
-                      disabled={fg.dist > 62}
-                      onClick={() => {
-                        setFourth("fg");
-                        lockIn(undefined, { fourth: "fg" });
-                      }}
-                    >
-                      Kick the {fg.dist}-yarder
-                    </HeadButton>
-                    <HeadButton
-                      onClick={() => {
-                        setFourth("punt");
-                        lockIn(undefined, { fourth: "punt" });
-                      }}
-                    >
-                      Punt
-                    </HeadButton>
-                  </>
-                ) : undefined
-              }
-            />
           ) : (
-            <DefenseSheet
-              key={m.snap}
-              down={m.down}
-              togo={m.togo}
-              yl={m.yl}
-              suggested={looks}
-              info={<b className="tabular-nums">{left}s to call it</b>}
-              onPick={(l) => {
-                setLook(l);
-                lockIn(null, { look: l });
-              }}
-            />
+            <DefenseSheet down={m.down} togo={m.togo} yl={m.yl} info={<b className="tabular-nums">{left}s to call it</b>} onPick={callLook} onBack={() => setBook(false)} backLabel="Suggestions" />
           )
         }
-        bug={<ScoreBug bare={stage === "call" && !locked && peer === "here"} home={teams[0]} away={teams[1]} score={[m.score[0], m.score[1]]} q={1} clock={0} center={driveLabel(m)} down={m.down} togo={m.togo} yl={m.yl} onClose={onLeave} onSettings={() => setSettings((x) => !x)} />}
+        bug={<ScoreBug bare={book && calling} home={teams[0]} away={teams[1]} score={[m.score[0], m.score[1]]} q={1} clock={0} center={driveLabel(m)} down={m.down} togo={m.togo} yl={m.yl} onClose={onLeave} onSettings={() => setSettings((x) => !x)} />}
         top={
           settings ? (
             <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} stars={starsIn(sim, onO ? "o" : "d")} />
@@ -586,7 +556,30 @@ export function OnlineMatch({
           )
         }
         panel={
-          !playing || phase !== "pre" ? null : onO ? (
+          calling ? (
+            onO ? (
+              <PlayStrip
+                suggested={suggested}
+                history={m.recent[m.poss]}
+                onPick={callPlay}
+                onBook={() => setBook(true)}
+                side={
+                  m.down === 4 && rules.fourth !== "go" ? (
+                    <>
+                      <button type="button" disabled={fg.dist > 62} onClick={() => kick("fg")}>
+                        Kick, {fg.dist} yd
+                      </button>
+                      <button type="button" onClick={() => kick("punt")}>
+                        Punt
+                      </button>
+                    </>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <LookStrip suggested={looks} onPick={callLook} onBook={() => setBook(true)} />
+            )
+          ) : !playing || phase !== "pre" ? null : onO ? (
             <LineBar
               sim={sim}
               checks={checks}

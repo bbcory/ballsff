@@ -78,6 +78,8 @@ export interface Overlay {
   fx?: Fx | undefined;
   /** Whose eyes this is: on defense the routes and the open/covered rings are not shown (that's the offense's information). */
   side?: "o" | "d" | undefined;
+  /** No routes or names: the play hasn't been called yet. */
+  plain?: boolean | undefined;
   /** Turn the field around so the offense comes down the screen at you (the defense's view). */
   flip?: boolean | undefined;
 }
@@ -859,7 +861,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
   }
   field(c, v, sim, kit, o.toGo);
   const onD = o.side === "d";
-  if (sim.phase === "pre" && !onD) routes(c, v, sim);
+  if (sim.phase === "pre" && !onD && !o.plain) routes(c, v, sim);
   // On defense: your job this down. The man you have (a line to him) or the zone you own (a circle).
   const me = onD && sim.userDef ? sim.byId.get(sim.userDef) : undefined;
   if (me && (sim.phase === "pre" || sim.phase === "motion" || sim.phase === "live")) {
