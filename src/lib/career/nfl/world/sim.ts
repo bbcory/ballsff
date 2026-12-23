@@ -27,8 +27,8 @@ export const LEVEL_VOLUME: Record<Level, number> = { hs: 0.85, college: 1.15, pr
 /** Sim mode keeps about 70% of the growth a played game gives (PLAN.md "Three ways through a game"). */
 export const SIM_GROWTH = 0.7;
 
-/** Growth groups the world reports. The engine chat's GrowthTable.groups keys on these (docs/career/REQUESTS.md). */
-export const GROWTH_GROUPS = ["phys", "mind", "pass", "carry", "catch", "block", "rush", "tackle", "cover"] as const;
+/** Growth groups the world reports: the Football engine's GrowthTable.groups keys (src/lib/career/nfl/engine/growth.ts). */
+export const GROWTH_GROUPS = ["phy", "men", "pass", "arm", "run", "rec", "blk", "rush", "rund", "cov", "ball"] as const;
 export type GrowthGroup = (typeof GROWTH_GROUPS)[number];
 
 /** The contract's football stat keys (docs/career/CONTRACT.md). */
@@ -146,29 +146,32 @@ export function growthFrom(pos: Pos, s: Line, grade: number, snaps: number, mode
     if (x > 0) ev[g] = (ev[g] ?? 0) + x;
   };
   const q = clamp((grade - 35) / 40, 0.1, 1.6);
-  add("mind", (snaps / 30) * q);
-  add("phys", (snaps / 45) * q);
+  add("men", (snaps / 30) * q);
+  add("phy", (snaps / 45) * q);
   if (pos === "QB") {
     add("pass", ((s.cmp ?? 0) / 4 + (s.ptd ?? 0) * 1.5) * q);
-    add("carry", (s.car ?? 0) / 6);
+    add("arm", ((s.pyd ?? 0) / 120) * q);
+    add("run", (s.car ?? 0) / 6);
   } else if (pos === "RB") {
-    add("carry", ((s.car ?? 0) / 4 + (s.rtd ?? 0) * 1.5) * q);
-    add("catch", (s.rec ?? 0) / 2);
-    add("block", snaps / 40);
+    add("run", ((s.car ?? 0) / 4 + (s.rtd ?? 0) * 1.5) * q);
+    add("rec", (s.rec ?? 0) / 2);
+    add("blk", snaps / 40);
   } else if (pos === "WR" || pos === "TE") {
-    add("catch", ((s.rec ?? 0) / 1.5 + (s.rectd ?? 0) * 1.5) * q);
-    add("carry", (s.recyd ?? 0) / 60);
-    if (pos === "TE") add("block", snaps / 20);
+    add("rec", ((s.rec ?? 0) / 1.5 + (s.rectd ?? 0) * 1.5) * q);
+    add("run", (s.recyd ?? 0) / 60);
+    if (pos === "TE") add("blk", snaps / 20);
   } else if (pos === "EDGE") {
     add("rush", ((s.prs ?? 0) / 1.5 + (s.sack ?? 0) * 2) * q + snaps / 40);
-    add("tackle", (s.tkl ?? 0) / 2.5);
+    add("rund", (s.tkl ?? 0) / 2.5);
   } else if (pos === "LB") {
-    add("tackle", ((s.tkl ?? 0) / 2.5) * q);
-    add("cover", ((s.pd ?? 0) + (s.dint ?? 0) * 2) + snaps / 40);
+    add("rund", ((s.tkl ?? 0) / 2.5) * q);
+    add("cov", snaps / 40 + (s.pd ?? 0));
+    add("ball", (s.dint ?? 0) * 2);
     add("rush", (s.sack ?? 0) * 1.5);
   } else {
-    add("cover", ((s.pd ?? 0) * 1.5 + (s.dint ?? 0) * 3) * q + snaps / 25);
-    add("tackle", (s.tkl ?? 0) / 3);
+    add("cov", (s.pd ?? 0) * q + snaps / 25);
+    add("ball", ((s.pd ?? 0) * 0.8 + (s.dint ?? 0) * 3) * q);
+    add("rund", (s.tkl ?? 0) / 3);
   }
   const keep = mode === "sim" ? SIM_GROWTH : 1;
   return Object.entries(ev)

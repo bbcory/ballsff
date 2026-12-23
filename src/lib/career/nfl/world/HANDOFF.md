@@ -15,7 +15,7 @@ Owned by the Football world chat. What is built, what is not, and every call mad
 
 ## Calls made
 
-- **Growth groups.** The world reports `GrowthEvent.group` as one of `phys, mind, pass, carry, catch, block, rush, tackle, cover` (`GROWTH_GROUPS` in sim.ts). Asked the Football engine chat in REQUESTS.md to key `growth.groups` on these.
+- **Growth groups.** The world reports `GrowthEvent.group` with the engine's keys (`phy, men, pass, arm, run, rec, blk, rush, rund, cov, ball`, src/lib/career/nfl/engine/growth.ts).
 - **Badge progress from Sim** is empty (`badgeXp: {}`, `fired: {}`): badge ids belong to the engine chat and the sim has no snap-level events to judge them on.
 - **Standouts.** The engine spreads a unit's targets and sacks fairly evenly, so the sim pushes his share by how far he sits above his own team's starters (`standout`, capped at 1.7×).
 - **Estimated stats.** The engine doesn't count snaps, drops, pressures, catches allowed; they are estimated from his ratings and the rest of the line. Safeties get a few extra break-ups (the engine almost never credits them).
