@@ -20,6 +20,9 @@ import type { PlayResult } from "@/lib/rebuild/play/sim";
 import { encodePlayed, Game, type PlayLog, type Question } from "@/lib/rebuild/sim";
 import type { Player, StatLine } from "@/lib/rebuild/types";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
+import { animsOf } from "./anims";
+import { badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
+import { gainOf, playQuality } from "./growth";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, toPlayer } from "./me";
 
@@ -33,6 +36,9 @@ export interface Beat {
   why?: string | undefined;
   /** What happened since his last snap, one line each (the fast-forward). */
   since: string[];
+  /** His signature ability is hot for this snap; and how full the meter is, 0…1. */
+  hot: boolean;
+  heat: number;
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -51,6 +57,14 @@ export const TUNE = {
    */
   clock: 20,
 };
+/**
+ * The game grade from the average play score. An ordinary game by an ordinary thumb is a 70 at every position (the
+ * engine is kinder to offense than to a defender, so each job has its own middle), about 0.6 a play better is an A.
+ */
+const PAR: Record<Job, number> = { qb: 0.75, skill: 0.65, def: 0.12 };
+export const gradeOf = (job: Job, mean: number) => Math.round(clamp(70 + 24 * (mean - PAR[job]), 0, 100));
+/** How much of the signature meter one point of play score fills: about five good plays to light it. */
+export const HEAT_PER_POINT = 0.2;
 const SCRIM = new Set(["run", "pass", "inc", "sack", "int", "fum"]);
 
 /** The league's stat line in the contract's stat keys. */
@@ -124,6 +138,12 @@ export class CareerSession {
   private from = 0;
   private called: string[] = [];
   readonly reports: DownReport[] = [];
+  /** Badge effects for everyone who can be on the field: his own equipped badges, and real players' best five. */
+  private perks: Record<string, Partial<Record<string, number>>> = {};
+  /** His signature ability: how full the meter is (0…1) and how many snaps of heat are left. */
+  readonly sig: ReturnType<typeof signatureOf>;
+  heat = 0;
+  hotLeft = 0;
   private beat: Beat | null = null;
 
   constructor(ask: GameAsk) {
@@ -135,6 +155,9 @@ export class CareerSession {
     this.mine = lineups(ask.us, this.me);
     this.them = lineupOf(ask.them);
     this.rng = makeRng(mixSeed(ask.seed, "career-coach"));
+    for (const p of [...(ask.us.roster as Player[]), ...(ask.them.roster as Player[])]) if (p.id !== this.me.id && p.ovr >= 74) this.perks[p.id] = perksOfReal(p);
+    this.perks[this.me.id] = perksOf(ask.player);
+    this.sig = signatureOf(ask.player);
     this.budget = 4 + (mixSeed(ask.seed, "moments") % 3);
     const [home, away] = this.side === 0 ? [this.mine.inn, this.them] : [this.them, this.mine.inn];
     this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, ask: (q) => this.asked(q) });
@@ -234,6 +257,11 @@ export class CareerSession {
     return DEF_LOOKS[1] as DefLook;
   }
 
+  /** The version of each move he uses (animation sets), for the screen to hand to the field. */
+  get anims(): Record<string, Record<string, string>> {
+    return { [this.me.id]: animsOf(this.ask.player) };
+  }
+
   /** The down he plays next, or null when the game is over. */
   next(): Beat | null {
     if (this.beat) return this.beat;
@@ -263,12 +291,12 @@ export class CareerSession {
       } else play = this.coachPlay(q);
     }
     const down = this.make(q, off, def, play, look, seed);
-    this.beat = { q, down, options, why: this.ask.mode === "moments" ? this.why : undefined, since };
+    this.beat = { q, down, options, why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat };
     return this.beat;
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.ask.chem, fed: this.fed(), ease: (this.job === "def" ? -1 : 1) * TUNE.ease, seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.ask.chem, fed: this.fed(), perks: this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, ease: (this.job === "def" ? -1 : 1) * TUNE.ease, seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -298,6 +326,14 @@ export class CareerSession {
     const r: PlayResult = report.result;
     const s = b.down.sim;
     this.reports.push(report);
+    // The signature ability charges from his good plays, burns for a few snaps, then starts again from empty.
+    if (this.sig) {
+      if (this.hotLeft > 0) this.hotLeft--;
+      else {
+        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT - (report.score < -1 ? 0.1 : 0), 0, 1);
+        if (this.heat >= 1) [this.hotLeft, this.heat] = [this.sig.downs, 0];
+      }
+    }
     if (this.job !== "def") this.called.unshift(s.o.play.id);
     this.from = this.game.plays.length;
     this.snapNo++;
@@ -360,20 +396,29 @@ export class CareerSession {
     const simN = sim.n * (1 - share);
     void handStats;
     const mean = (hand + sim.sum * (1 - share) * 0.8) / Math.max(1, this.reports.length + simN);
-    const grade = Math.round(clamp(60 + 22 * mean, 0, 100));
+    const grade = gradeOf(this.job, mean);
     // Growth: what he did by hand in full, what was simulated at the smaller rate.
     const by: Record<string, number> = {};
     for (const r of this.reports) for (const g of r.growth) by[g.group] = (by[g.group] ?? 0) + g.amount;
     const simStats = Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, v * (1 - share)]));
     for (const g of lineGrowth(this.job, simStats, this.simSnaps)) by[g.group] = (by[g.group] ?? 0) + g.amount * 0.7;
-    const growth = Object.entries(by).map(([group, amount]) => ({ group, amount: Math.round(amount * 100) / 100 })).filter((g) => g.amount > 0);
+    // How well he played scales what he takes from it (an A game the lot, an ordinary one 85%, a poor one 70%), then
+    // each group is brought to the size the simulated-careers check asks for (growth.ts GAIN).
+    const quality = playQuality(grade);
+    const growth = Object.entries(by).map(([group, amount]) => ({ group, amount: Math.round(amount * quality * gainOf(this.pos, group, this.ask.player.age) * 100) / 100 })).filter((g) => g.amount > 0);
     const feats: Record<string, number> = {};
     for (const r of this.reports) for (const [k, v] of Object.entries(r.feats)) feats[k] = (feats[k] ?? 0) + v;
+    const fired: Record<string, number> = {};
+    const worn = this.ask.player.loadouts[this.ask.player.loadout] ?? [];
+    for (const r of this.reports) for (const k of r.perks) {
+      const id = badgeOfPerk(k, this.pos, worn);
+      if (id) fired[id] = (fired[id] ?? 0) + 1;
+    }
     // Wear: every snap costs a little, every hit more.
     const hits = this.reports.reduce((t, r) => t + r.hits, 0) + (1 - share) * ((stats["car"] ?? 0) + (stats["rec"] ?? 0) + (stats["sck"] ?? 0) + (stats["tkl"] ?? 0) * 0.5);
     const wear = Math.round(clamp(hits * 0.07 + (stats["snaps"] ?? 0) * 0.008, 0, 10) * 10) / 10;
     const [us, them] = this.score;
-    const out: GameResult = { mode: this.ask.mode, won: us > them, score: [us, them], stats, grade, plays: this.reports.length + this.simSnaps, growth, badgeXp: {}, fired: {}, wear, moments: this.momentsOf(res.plays ?? []) };
+    const out: GameResult = { mode: this.ask.mode, won: us > them, score: [us, them], stats, grade, plays: this.reports.length + this.simSnaps, growth, badgeXp: xpFrom(this.pos, feats), fired, wear, moments: this.momentsOf(res.plays ?? []) };
     (out as GameResult & { feats?: Record<string, number> }).feats = feats;
     // A real injury is rare and comes from the hits he took, never from the story.
     const roll = makeRng(mixSeed(this.ask.seed, "career-hurt"));

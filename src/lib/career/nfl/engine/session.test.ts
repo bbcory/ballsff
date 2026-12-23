@@ -79,6 +79,21 @@ describe("career football: one game as one player", () => {
       }
   }, 120_000);
 
+  it("the other four positions (tight end, edge, linebacker, safety) play a game the same way", () => {
+    for (const pos of ["TE", "EDGE", "LB", "S"] as FootballPos[]) {
+      const { s, r, n } = play(ask(pos, "moments", 23));
+      expect(s.over, pos).toBe(true);
+      expect(n, pos).toBeGreaterThanOrEqual(4);
+      expect(n, pos).toBeLessThanOrEqual(18);
+      expect(r.grade, pos).toBeGreaterThan(25);
+      expect(r.grade, pos).toBeLessThan(99);
+      expect(r.stats["snaps"], pos).toBeGreaterThan(20);
+      const groups = r.growth.map((g) => g.group);
+      expect(groups, pos).toContain(pos === "TE" ? "rec" : "rund");
+      expect(r.wear, pos).toBeGreaterThan(0);
+    }
+  });
+
   it("a backup plays his share of the drives and no more", () => {
     const full = play(ask("RB", "full", 5)).n;
     const part = play(ask("RB", "full", 5, { role: { starter: false, share: 0.3 } })).n;
