@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CHARACTER_BADGES } from "./character";
+import { nextDraft, startYear } from "./contract";
 import type { CareerSave, CareerSport, WorldKit } from "./contract";
 import { act, finishGame, newCareer, reply, simGame, type Kit } from "./core";
 import { blankBuild, left, retoolOk, setCeil, settle, spent, tableOfTest } from "./math-test-help";
@@ -61,6 +62,18 @@ describe("the builder", () => {
     let far = was;
     for (const a of ["ft", "stl", "blk", "pst", "orb", "str"]) far = setCeil(t, far, a, 50);
     expect(retoolOk(t, was, far)).toBe(false);
+  });
+});
+
+describe("the calendar", () => {
+  it("made today, he can be in the next real draft", () => {
+    const dec = new Date(2026, 11, 23);
+    expect(nextDraft("nfl", dec)).toBe(2027);
+    expect(nextDraft("nba", dec)).toBe(2027);
+    expect(nextDraft("nfl", new Date(2027, 4, 2))).toBe(2028);
+    expect(nextDraft("nba", new Date(2027, 4, 2))).toBe(2027);
+    expect(startYear("nfl", 2027)).toBe(2023);
+    expect(startYear("nba", 2027)).toBe(2025);
   });
 });
 

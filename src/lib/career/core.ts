@@ -39,6 +39,7 @@ export interface NewPlayer {
   look: CareerPlayer["look"];
   gear: CareerPlayer["gear"];
 }
+/** `year`: startYear(sport, nextDraft(sport, today)). */
 export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer, year: number, seed: number, when: number): CareerSave {
   const t = k.engine.tables[n.build.pos];
   if (!t) throw new Error("That position isn't ready yet.");

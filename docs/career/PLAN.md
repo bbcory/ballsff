@@ -26,6 +26,9 @@ save for that sport, so trades, contracts, the cap, news, awards and history are
 6. **It respects time.** Full game, Moments, or Sim.
 7. **A build is not a life sentence.** A limited re-tool each offseason.
 
+**It takes place today.** Made now, he can be drafted in 2027 and plays his rookie year with the real players on
+the real rosters. The dates and rules are in `CONTRACT.md`, "When it happens".
+
 ## The career, in stages
 
 1. **Create.** Name, hometown, look, position, build, a background (blue-chip kid at a powerhouse, small-town
@@ -193,5 +196,5 @@ screens that fit the phone, pages that slide in, sheets you pull down, gold for 
 ## Not in version one
 
 Voice acting and filmed cutscenes; online career play or co-op; full high school seasons; offensive line,
-interior defensive line and kicker; real college players' names; real brands; baseball and hockey careers; past
+interior defensive line and kicker; real names for college teammates and opponents; real brands; baseball and hockey careers; past
 eras; a women's league.
