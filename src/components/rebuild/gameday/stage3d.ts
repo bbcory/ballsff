@@ -18,7 +18,8 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 
 import { FIELD_W } from "@/lib/rebuild/play/design";
-import type { Ent, PlaySim, Ring } from "@/lib/rebuild/play/sim";
+import { CATCH_LEAD, comingCatch, type CatchLook } from "@/lib/rebuild/play/catch-look";
+import { freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/rebuild/play/sim";
 
 import { bodyShapes, capGeometry, clothBump, fontOf, HEAD_Y, HIP, isShared, makeBones, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
 import { lastOf } from "./calls";
@@ -53,6 +54,11 @@ const strHash = (s: string) => {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
 };
+/** 0 to 1 with a soft start and finish. */
+const smooth = (x: number) => {
+  const k = Math.max(0, Math.min(1, x));
+  return k * k * (3 - 2 * k);
+};
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const ease = (cur: number, want: number, k: number) => cur + (want - cur) * Math.min(1, k);
 /** Shortest way round from one angle to another. */
@@ -60,6 +66,8 @@ const turn = (from: number, to: number) => ((((to - from) % (Math.PI * 2)) + Mat
 
 /** Where the camera wants to be. PlayField decides this from the phase of the play; the stage eases to it. */
 export interface CamWant {
+  /** How far the camera slides across with the play (0 = stays in the middle, 1 = right behind it). 0.55 when not given. */
+  pan?: number;
   /** The point on the ground the camera follows (world yards). */
   fx: number;
   fy: number;
@@ -341,6 +349,13 @@ class Rig {
   private fallDir = 1;
   /** A one-off move: throw, juke, truck, dive, tackle, swat, stumble. */
   act: { kind: string; t: number; dur: number; dir: number } | null = null;
+  /** Going for a ball: which kind of catch, and the time since it arrived (below zero = still on its way). */
+  grab: { kind: CatchLook; t: number } | null = null;
+  /** 0 = the ball is out in both hands, 1 = it's tucked away. */
+  gather = 1;
+  /** The middle of his two hands (world space, updated each frame). */
+  hands = new THREE.Vector3();
+  private other = new THREE.Vector3();
   private px = 0;
   private py = 0;
   private seen = false;
@@ -401,6 +416,7 @@ class Rig {
   reset() {
     this.seen = false;
     this.act = null;
+    this.grab = null;
     this.fall = 0;
   }
 
@@ -409,7 +425,7 @@ class Rig {
   }
 
   /** Pose him for this frame. */
-  update(e: Ent, sim: PlaySim, dt: number, clock: number, hasBall: boolean, cele: boolean, laid: boolean, catchAct: { kind: string; life: number; max: number } | undefined) {
+  update(e: Ent, sim: PlaySim, dt: number, clock: number, hasBall: boolean, cele: boolean, laid: boolean) {
     // Smooth the position a touch (online snapshots arrive in steps) and work out real speed from it.
     if (!this.seen) {
       this.px = e.x;
@@ -618,37 +634,96 @@ class Rig {
       armZ[1] = -0.05;
     }
 
-    // Catches the engine named: reach, leap or lay out.
-    if (catchAct && !down) {
-      const ct = 1 - catchAct.life / catchAct.max;
-      const up = Math.sin(clamp(ct, 0, 1) * Math.PI);
-      if (catchAct.kind === "dive") {
-        pitch = -1.35 * Math.min(1, ct * 2.5);
-        lift = 0.25 * up;
-        armX[0] = armX[1] = 2.9;
-        elb[0] = elb[1] = 0.1;
-      } else if (catchAct.kind === "onehand") {
-        lift = 0.45 * up;
-        armX[1] = 3.0;
-        elb[1] = 0.1;
-        armZ[1] = -0.35;
-        roll = -0.2 * up;
-      } else if (catchAct.kind === "jump" || catchAct.kind === "traffic") {
-        lift = (catchAct.kind === "jump" ? 0.95 : 0.55) * up;
-        armX[0] = armX[1] = 2.9;
-        elb[0] = elb[1] = 0.15;
-        legX[0] = 0.3;
-        kneeX[0] = -0.9;
-        headX = 0.4;
-      } else if (catchAct.kind === "toe") {
-        armX[0] = armX[1] = 2.0;
-        elb[0] = elb[1] = 0.4;
-        roll = 0.3 * up;
-        crouch = 0.1;
-      } else {
-        armX[0] = armX[1] = 1.7;
-        elb[0] = elb[1] = 0.6;
+    // Going for the ball. It runs from a third of a second before the ball arrives (`t` below zero) to a beat after,
+    // so he is already up, or laid out, with his hands on the way when it gets there, and then brings it in.
+    const g = this.grab;
+    this.gather = 1;
+    if (g) {
+      if (g.t >= 0) g.t += dt;
+      const late = g.kind === "jump" || g.kind === "dive" ? 0.26 : 0.16;
+      const reach = smooth((g.t + CATCH_LEAD) / 0.24);
+      const tuck = smooth((g.t - late) / 0.24);
+      this.gather = tuck;
+      const k = reach * (1 - tuck);
+      const mix = (x: number, y: number) => x * (1 - k) + y * k;
+      /** Off the ground: up before it arrives, at the top as he takes it, down after. */
+      const hop = Math.max(0, 1 - (g.t / 0.36) ** 2);
+      if (!down) {
+        // Both arms by default: the up angle, the bend, and how close together the hands are.
+        let up = 1.65;
+        let bend = 0.35;
+        let near = 0.2;
+        if (g.kind === "jump") {
+          up = 2.85;
+          bend = 0.12;
+          near = 0.12;
+          lift = 0.95 * hop;
+          legX[0] = mix(legX[0], 0.55);
+          legX[1] = mix(legX[1], -0.25);
+          kneeX[0] = mix(kneeX[0], -1.3);
+          kneeX[1] = mix(kneeX[1], -0.7);
+          lean = mix(lean, -0.12);
+          headX = mix(headX, 0.5);
+        } else if (g.kind === "dive") {
+          // Laid out flat, and he stays down a moment before he gets up with it.
+          const flat = smooth((g.t + 0.22) / 0.22) * (1 - smooth((g.t - 0.5) / 0.25));
+          up = 2.75;
+          bend = 0.08;
+          pitch = -1.4 * flat;
+          lift = 0.45 * Math.max(0, 1 - ((g.t + 0.04) / 0.26) ** 2) + 0.16 * flat;
+          legX[0] = legX[0] * (1 - flat) - 0.25 * flat;
+          legX[1] = legX[1] * (1 - flat) + 0.1 * flat;
+          kneeX[0] = kneeX[0] * (1 - flat) - 0.3 * flat;
+          kneeX[1] = kneeX[1] * (1 - flat) - 0.5 * flat;
+          lean *= 1 - flat;
+          headX = mix(headX, 0.6);
+        } else if (g.kind === "onehand") {
+          lift = 0.5 * hop;
+          roll = mix(roll, -0.28);
+          headX = mix(headX, 0.4);
+        } else if (g.kind === "toe") {
+          // Leaning out over the sideline with his feet dragging behind him.
+          up = 2.2;
+          bend = 0.15;
+          roll = mix(roll, 0.42 * (Math.cos(this.face) >= 0 ? (e.x > HALF ? -1 : 1) : e.x > HALF ? 1 : -1));
+          legX[0] = mix(legX[0], -0.25);
+          legX[1] = mix(legX[1], -0.4);
+          kneeX[0] = mix(kneeX[0], -0.1);
+          kneeX[1] = mix(kneeX[1], -0.2);
+          headX = mix(headX, 0.3);
+        } else if (g.kind === "traffic") {
+          // Through contact: a short hop, then he folds up around it.
+          up = 1.9;
+          bend = 0.4;
+          lift = 0.4 * hop;
+          crouch = Math.max(crouch, 0.35 * smooth(g.t / 0.2) * (1 - tuck));
+          lean = mix(lean, 0.35);
+        } else if (g.kind === "stride") {
+          // Over the shoulder on the run: hands out in front, eyes up, legs still going.
+          up = 2.15;
+          bend = 0.3;
+          near = 0.28;
+          lean = mix(lean, 0.02);
+          headX = mix(headX, 0.55);
+        } else {
+          crouch = Math.max(crouch, 0.16 * k);
+          headX = mix(headX, 0.2);
+        }
+        if (g.kind === "onehand") {
+          armX[0] = mix(armX[0], 0.7);
+          armX[1] = mix(armX[1], 3.0);
+          elb[1] = mix(elb[1], 0.05);
+          armZ[1] = mix(armZ[1], 0.15);
+        } else {
+          armX[0] = mix(armX[0], up);
+          armX[1] = mix(armX[1], up);
+          elb[0] = mix(elb[0], bend);
+          elb[1] = mix(elb[1], bend);
+          armZ[0] = mix(armZ[0], near);
+          armZ[1] = mix(armZ[1], -near);
+        }
       }
+      if (g.t > 0.75 || (down && g.t >= 0 && this.fall > 0.6)) this.grab = null;
     }
 
     if (a) {
@@ -728,7 +803,7 @@ class Rig {
       }
     }
 
-    if (cele && !down && !a) {
+    if (cele && !down && !a && !this.grab) {
       // Touchdown: bouncing with both arms up.
       const hop = Math.abs(Math.sin(clock * 7 + this.stride));
       lift = hop * 0.45;
@@ -789,6 +864,8 @@ class Rig {
     // Where the ball goes in his hands.
     this.root.updateMatrixWorld(true);
     this.hand.set(0.02, -0.33, -0.05).applyMatrix4(this.elbow[1].matrixWorld);
+    this.hands.set(0, -0.4, -0.06).applyMatrix4(this.elbow[1].matrixWorld);
+    if (this.grab?.kind !== "onehand") this.hands.add(this.other.set(0, -0.4, -0.06).applyMatrix4(this.elbow[0].matrixWorld)).multiplyScalar(0.5);
   }
 
   /** Top of the helmet in world space (for name tags). */
@@ -1019,7 +1096,7 @@ export class Stage {
   private ringN = 0;
   private w = 390;
   private h = 700;
-  private cam = { fx: HALF, fy: 0, back: 26, height: 18, ahead: 12, lift: 0, side: 1, set: false, orbit: 0, lookUp: 0 };
+  private cam = { fx: HALF, fy: 0, back: 26, height: 18, ahead: 12, lift: 0, side: 1, set: false, orbit: 0, pan: 0.55, lookUp: 0 };
   private v = new THREE.Vector3();
   private v2 = new THREE.Vector3();
   private ray = new THREE.Raycaster();
@@ -1304,10 +1381,36 @@ export class Stage {
   }
 
   /** Tell the stage what just happened in the play, so bodies react. */
+  private judge = 27;
+  /** An incomplete pass on its way to the ground. */
+  private loose: { p: THREE.Vector3; v: THREE.Vector3 } | null = null;
+  /** How fast the ball was going (yards a second) on the last frame it was in the air. */
+  private lastBall = new THREE.Vector3();
   events(sim: PlaySim, events: string[]) {
     for (const ev of events) {
       const car = sim.carrier();
       const rig = (id: string | undefined | null) => (id ? this.rigs.get(id) : undefined);
+      if (ev === "catch" || ev === "pick") {
+        const r = rig(sim.ball.held);
+        if (r) r.grab = { kind: ev === "pick" ? "jump" : (r.grab?.kind ?? "hands"), t: 0.001 };
+      } else if (ev.startsWith("catch:")) {
+        const [, kind, id] = ev.split(":");
+        const r = rig(id);
+        if (r?.grab) r.grab.kind = kind as CatchLook;
+      } else if (ev === "inc") {
+        const res = sim.result;
+        const r = rig(res?.target);
+        if (r?.grab) r.grab.t = Math.max(r.grab.t, 0.001);
+        const p = this.ball.position.clone();
+        const d = res?.by ? sim.byId.get(res.by) : undefined;
+        const near = !!r && r.hands.distanceTo(p) < 1.6;
+        const v = this.lastBall.clone();
+        // Knocked away: off to the side, away from the man who got a hand on it. Dropped: straight down off his hands.
+        if (d && near) v.set(p.x >= d.x - HALF ? 5 : -5, 4.5, p.z >= -d.y ? 3 : -3);
+        else if (near) v.multiplyScalar(0.15).setY(2.2);
+        else v.multiplyScalar(0.6);
+        this.loose = { p, v };
+      }
       if (ev === "td") {
         const kit = this.lastKit;
         const mine = sim.result?.defTd ? (kit?.swap ? kit.oc : "#ffffff") : (kit?.swap ? "#ffffff" : (kit?.oc ?? "#ffffff"));
@@ -1381,6 +1484,7 @@ export class Stage {
     c.lift = ease(c.lift, want.lift, snap ? 1 : dt * 6);
     c.side = want.flip ? -1 : 1;
     c.orbit = ease(c.orbit, want.orbit ?? 0, snap ? 1 : dt * 2.2);
+    c.pan = ease(c.pan, want.pan ?? 0.55, snap ? 1 : dt * 3);
     c.lookUp = ease(c.lookUp, want.lookUp ?? 0, snap ? 1 : dt * 3);
   }
 
@@ -1418,6 +1522,7 @@ export class Stage {
     if (kitChanged || sim !== this.sim || this.rigs.size !== sim.ents.length) {
       this.sim = sim;
       this.laid.clear();
+      this.loose = null;
       // The same twenty-two men on another down (or another play on this one) keep their bodies: making them again
       // on every tap of the call sheet was a stutter you could feel.
       if (!kitChanged && this.rigs.size === sim.ents.length && sim.ents.every((e) => this.rigs.has(e.id))) for (const r of this.rigs.values()) r.reset();
@@ -1460,7 +1565,7 @@ export class Stage {
     this.camera.fov = vf * (1 - punch * 0.05) * (1 + this.rush * 0.03);
     this.camera.aspect = aspect;
     const swing = Math.abs(c.orbit) > 0.01;
-    const panX = swing ? c.fx - HALF : (c.fx - HALF) * 0.55;
+    const panX = swing ? c.fx - HALF : (c.fx - HALF) * c.pan;
     const sx = o.shake > 0.2 ? Math.sin(o.clock * 90) * o.shake * 0.03 : 0;
     const sy = o.shake > 0.2 ? Math.cos(o.clock * 70) * o.shake * 0.03 : 0;
     this.camera.position.set(panX + sx + Math.sin(c.orbit) * c.back, c.height + sy, -(c.fy - c.side * Math.cos(c.orbit) * c.back));
@@ -1478,16 +1583,29 @@ export class Stage {
     s1.position.set(-HALF - 2.6, 0, -o.toGo);
     const [r0, r1, r2] = this.refs as [THREE.Group, THREE.Group, THREE.Group];
     // The back judge stands deep, off to one side of the middle.
-    r0.position.set(11, 0, -Math.min(27, 108 - sim.o.los));
+    // (He backs up when the ball comes his way, so he's never standing in front of a catch.)
+    this.judge = ease(this.judge, Math.min(Math.max(27, (sim.ball.air?.y1 ?? (sim.phase === "pre" ? 0 : sim.ball.y)) + 10), 108 - sim.o.los), dt * 3);
+    r0.position.set(11, 0, -this.judge);
     r0.rotation.y = Math.PI;
     r1.position.set(-HALF - 1.4, 0, -0.2);
     r1.rotation.y = -Math.PI / 2;
     r2.position.set(HALF + 1.4, 0, -0.2);
     r2.rotation.y = Math.PI / 2;
 
+    // The ball is nearly there: the man it's for goes and gets it, and the defender on him goes up with him.
+    const coming = comingCatch(sim);
+    if (coming && coming.left <= CATCH_LEAD) {
+      const rig = this.rigs.get(coming.to.id);
+      // (He commits to one kind of catch about a fifth of a second out; the call made at the catch has the last word.)
+      if (rig) rig.grab = { kind: rig.grab && coming.left < 0.2 ? rig.grab.kind : coming.look, t: -coming.left };
+      const foe = coming.by && coming.by.id !== sim.userDef && coming.left < 0.28 ? this.rigs.get(coming.by.id) : undefined;
+      if (foe && !foe.act) foe.start("swat", Math.max(0.3, coming.left * 2));
+    }
+
     // Players.
     const party = !!sim.result?.td;
     const partySide = sim.result?.defTd ? "d" : "o";
+    const star = coming && coming.left <= CATCH_LEAD ? coming.to : sim.ents.find((e) => sim.ball.held === e.id && this.rigs.get(e.id)?.grab && e.pose === "catch");
     for (const e of sim.ents) {
       const rig = this.rigs.get(e.id);
       if (!rig) continue;
@@ -1509,13 +1627,26 @@ export class Stage {
           [ox, oy] = [dx * k, dy * k];
         }
       }
+      // Nobody stands on top of (or between the camera and) the man making a catch: it's the one thing to look at.
+      if (star && e !== star && e.pose !== "down" && !this.laid.has(e.id)) {
+        const [dx, dy] = [e.x - star.x, e.y - star.y];
+        const d = Math.hypot(dx, dy);
+        // In front of him from where the camera sits.
+        const front = (onD ? dy : -dy) > -0.3;
+        const room = front ? 2.3 : 1.7;
+        if (d < room) {
+          const side = Math.abs(dx) > 0.15 ? Math.sign(dx) : e.id > star.id ? 1 : -1;
+          if (front) ox = side * Math.max(0, 1.75 - Math.abs(dx));
+          else [ox, oy] = d > 0.05 ? [(dx / d) * (room - d), (dy / d) * (room - d)] : [side * room, 0];
+        }
+      }
       // A man in motion runs behind his line, and the defender with him stays off it.
       if (sim.phase === "motion" && sim.mover && Math.abs(e.x - HALF) < 6.5) {
         if (e === sim.mover) oy = -1.7;
         else if (e.man === sim.mover.id) oy = 2;
       }
       rig.nudge(ox, oy, dt);
-      rig.update(e, sim, dt, o.clock, has, party && e.side === partySide, this.laid.has(e.id), o.fx?.acts.get(e.id));
+      rig.update(e, sim, dt, o.clock, has, party && e.side === partySide, this.laid.has(e.id));
     }
 
     // Ball.
@@ -1523,13 +1654,19 @@ export class Stage {
     this.spin += dt * 26;
     const holder = b.held && !b.air ? this.rigs.get(b.held) : undefined;
     if (holder && sim.phase !== "pre" && sim.phase !== "motion") {
-      this.ball.position.copy(holder.hand);
+      // Caught in his hands first, then brought in.
+      this.ball.position.copy(holder.hands).lerp(holder.hand, holder.gather);
       this.ball.rotation.set(0.3, holder.root.rotation.y, 0);
       this.ballShadow.visible = false;
     } else if (b.air) {
       const a = b.air;
+      this.loose = null;
+      this.lastBall.set((a.x1 - a.x0) / a.dur, -3, -(a.y1 - a.y0) / a.dur);
       const zh = 1.6 * PS * 0.75 + b.z * 1.15;
       this.ball.position.set(b.x - HALF, zh, -b.y);
+      // The last few feet it comes into his hands, wherever he has got them to.
+      const mitts = coming && coming.left < 0.2 ? this.rigs.get(coming.to.id) : undefined;
+      if (mitts && mitts.hands.distanceTo(this.ball.position) < 5) this.ball.position.lerp(mitts.hands, smooth(1 - coming!.left / 0.2));
       const k = clamp(a.t / a.dur, 0, 1);
       // Nose along the flight path: up on the way out, down on the way in.
       const yaw = Math.atan2(a.x1 - a.x0, a.y1 - a.y0);
@@ -1540,6 +1677,22 @@ export class Stage {
       this.ballShadow.position.set(b.x - HALF, 0.04, -b.y);
       const s = 0.9 + Math.min(1.2, b.z * 0.08);
       this.ballShadow.scale.set(s, s, 1);
+    } else if (this.loose) {
+      // Not caught: it pops off his hands, or carries on past him, and bounces.
+      const l = this.loose;
+      l.v.y -= 20 * dt;
+      l.p.addScaledVector(l.v, dt);
+      if (l.p.y < 0.2) {
+        l.p.y = 0.2;
+        l.v.y = Math.abs(l.v.y) > 1.5 ? Math.abs(l.v.y) * 0.45 : 0;
+        l.v.x *= 0.6;
+        l.v.z *= 0.6;
+      }
+      this.ball.position.copy(l.p);
+      this.ball.rotation.set(this.spin * 0.5 * Math.min(1, l.v.length() / 6), this.ball.rotation.y, 0);
+      this.ballShadow.visible = true;
+      this.ballShadow.position.set(l.p.x, 0.04, l.p.z);
+      this.ballShadow.scale.set(0.8, 0.8, 1);
     } else {
       // On the ground: at the spot before the snap, or loose.
       this.ball.position.set(b.x - HALF, 0.17 * PS, -b.y);
@@ -1620,7 +1773,8 @@ export class Stage {
     // The slingshot's landing spot.
     if (o.aim && sim.phase === "live") {
       const lob = o.aim.kind !== "bullet";
-      const rr = (o.aim.on ? 0.9 : 1.1) + (1 - o.aim.settle) * (o.aim.on ? 0.7 : 1.6);
+      // Free aim: the ring is the size of a perfect throw. Put it where he will be.
+      const rr = o.aim.free ? freeWindow(o.aim.y) : (o.aim.on ? 0.9 : 1.1) + (1 - o.aim.settle) * (o.aim.on ? 0.7 : 1.6);
       this.ring(o.aim.x, o.aim.y, rr, lob ? 0xffffff : 0xffd640, 0.95);
       this.ring(o.aim.x, o.aim.y, rr * 0.92, lob ? 0xffffff : 0xffd640, 0.2, true);
       const on = o.aim.on ? sim.byId.get(o.aim.on) : undefined;
@@ -1637,7 +1791,7 @@ export class Stage {
     rb.end();
 
     // Effects in the air: the ball's glow, sparks, fireworks.
-    if (b.air) this.sparks.emit(b.x - HALF + (hash(Math.floor(o.clock * 240), 3) - 0.5) * 0.2, this.ball.position.y, -b.y, 0, 0, 0, b.air.kind === "bullet" ? 0xffc84a : 0xcfe4ff, 0.32, 0);
+    if (b.air) this.sparks.emit(b.x - HALF + (hash(Math.floor(o.clock * 240), 3) - 0.5) * 0.2, this.ball.position.y, -b.y, 0, 0, 0, b.air.place === 2 ? 0xffd21f : b.air.kind === "bullet" ? 0xffc84a : 0xcfe4ff, b.air.place === 2 ? 0.5 : 0.32, 0);
     const run = (sim.phase === "run" || sim.phase === "ret") && !sim.result ? sim.carrier() : undefined;
     if (run && Math.hypot(run.vx, run.vy) > 6.4 && hash(Math.floor(o.clock * 60), 9) > 0.45) this.sparks.emit(run.x - HALF, 0.4, -run.y, 0, 0.6, 0, 0xffffff, 0.3, 0);
     if (this.show) {

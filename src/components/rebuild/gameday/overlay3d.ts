@@ -107,7 +107,7 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
     const to = o.aim.on ? sim.byId.get(o.aim.on) : undefined;
     const how = o.aim.kind === "lob" ? "Lob" : o.aim.kind === "touch" ? "Touch" : "Bullet";
     // Locked on a man: say who. Pointing at grass: say so, it's a throw to a spot.
-    label(c, to ? `${how} to ${to.p.n.split(" ").slice(-1)[0]}` : `${how} to the spot`, clampN(ax, 60, w - 60), ay - ppy * 2.2 - 10, 11);
+    label(c, o.aim.free ? `Free ${how.toLowerCase()}` : to ? `${how} to ${to.p.n.split(" ").slice(-1)[0]}` : `${how} to the spot`, clampN(ax, 60, w - 60), ay - ppy * 2.2 - 10, 11);
   }
 
   // The catch prompt, right where the ball is coming down.

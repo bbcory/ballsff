@@ -90,6 +90,10 @@ function bumpCoach(kind: "pass" | "run") {
   }
 }
 
+const AIM_KEY = "bb-jumpin-aim";
+/** 0 while the ball is on its way up, 1 as it arrives: the camera closes in on the catch. */
+const landing = (s: PlaySim) => (s.ball.air ? Math.max(0, Math.min(1, (s.ball.air.t / s.ball.air.dur - 0.35) / 0.55)) : 0);
+
 /** The camera on a wide screen (the phone turned sideways): low and close behind your team, the way a console game frames it. */
 function camWide(s: PlaySim, onD: boolean, h: number, cover: number): CamWant {
   const b = s.ball;
@@ -102,13 +106,13 @@ function camWide(s: PlaySim, onD: boolean, h: number, cover: number): CamWant {
     if (s.phase === "live") w = { fx: s.qb.x, fy: s.qb.y, back: 13.5, height: 9.4, ahead: 9, flip, lift: 0, speed: 4 };
     // The ball is up: get to where it's coming down, ahead of the ball, so the catch (and who is around it) is on
     // screen the whole flight. Following the ball itself left a fast throw off the top of the picture.
-    else if (s.phase === "air") w = { fx: b.x + ((b.air?.x1 ?? b.x) - b.x) * 0.5, fy: b.y + ((b.air?.y1 ?? b.y) - b.y) * 0.5 - 3, back: 12.5, height: 8.6, ahead: 9, flip, lift: 0, speed: 6 };
+    else if (s.phase === "air") w = { fx: b.x + ((b.air?.x1 ?? b.x) - b.x) * 0.5, fy: b.y + ((b.air?.y1 ?? b.y) - b.y) * 0.5 - 3, back: 12.5 - 3.5 * landing(s), height: 8.6 - 2.8 * landing(s), ahead: 9 - 2 * landing(s), pan: 0.55 + 0.3 * landing(s), flip, lift: 0, speed: 6 };
     else if (s.phase === "ret" || s.result?.kind === "int") w = { fx: b.x, fy: b.y - 8, back: 14, height: 10, ahead: 9, flip, lift: 0, speed: 4 };
     // A quarterback who rolls out and takes off keeps the view he was reading the field with: the camera follows him,
     // it does not drop to the running view the moment he crosses the line (Cory: "the camera angle switches up on you").
     else if (s.phase === "run" && s.scramble) w = { fx: b.x, fy: b.y, back: 13.5, height: 9.4, ahead: 9, flip, lift: 0, speed: 4 };
-    else if (s.phase === "run") w = { fx: b.x, fy: b.y, back: 10, height: 6.4, ahead: 7, flip, lift: 0, speed: 6 };
-    else w = { fx: b.x, fy: b.y, back: 9.5, height: 4.8, ahead: 1, flip, lift: 0, speed: 3 };
+    else if (s.phase === "run") w = { fx: b.x, fy: b.y, back: 10, height: 6.4, ahead: 7, pan: s.o.play.kind === "pass" ? 0.8 : 0.55, flip, lift: 0, speed: 6 };
+    else w = { fx: b.x, fy: b.y, back: 9.5, height: 4.8, ahead: 1, pan: 0.8, flip, lift: 0, speed: 3 };
   } else {
     if (s.phase === "live") w = { fx: ((me?.x ?? b.x) + b.x) / 2, fy: Math.max((me?.y ?? 0) + 1, b.y + 6), back: 13.5, height: 9.4, ahead: 9, flip, lift: 0, speed: 4 };
     else if (s.phase === "air") w = { fx: (b.x + (me?.x ?? b.x)) / 2, fy: Math.max(b.y + 3, (b.air?.y1 ?? b.y) + 3), back: 14, height: 10, ahead: 9, flip, lift: 0, speed: 5 };
@@ -257,6 +261,27 @@ export function PlayField({
   /** Defense: a second thumb on the right half of the field is the action thumb (tap = the main move, swipe up = go for the pick). */
   const act = useRef<{ id: number; at: number; x: number; y: number; fired: boolean } | null>(null);
   const bullet = useRef(false);
+  /** Free aim: the ball goes exactly where it's pointed instead of locking onto a receiver. Remembered on this phone. */
+  const freeAim = useRef(false);
+  const [isFree, setIsFree] = useState(false);
+  const setFree = (f: boolean) => {
+    freeAim.current = f;
+    setIsFree(f);
+    try {
+      localStorage.setItem(AIM_KEY, f ? "free" : "lock");
+    } catch {
+      /* private mode: it holds until the screen closes */
+    }
+  };
+  useEffect(() => {
+    try {
+      const f = localStorage.getItem(AIM_KEY) === "free";
+      freeAim.current = f;
+      setIsFree(f);
+    } catch {
+      /* private mode: starts locked */
+    }
+  }, []);
   /** Camera feel: shake, a beat of slow motion, a held frame on a big hit, a zoom punch, and a color wash on a score or a turnover. */
   const fx = useRef({ shake: 0, clock: 0, slow: 0, freeze: 0, punch: 0, wash: 0, washColor: "#ffffff" });
   const bits = useRef(new Fx());
@@ -412,7 +437,7 @@ export function PlayField({
     const [rawX, rawY] = [s.qb.x + sl.dx * d, s.qb.y + sl.dy * d];
     // What's drawn is what gets thrown: the same question the throw itself asks (who is this pointing at, and where
     // will the ball meet him), so the arc ends where the ball will land and the man it's going to is lit up.
-    const a = s.aimAt(rawX, rawY, bullet.current ? "bullet" : "lob");
+    const a = s.aimAt(rawX, rawY, bullet.current ? "bullet" : "lob", freeAim.current);
     return { x: a.x, y: a.y, rawX, rawY, on: a.on ? a.to.id : null, kind: a.kind };
   };
 
@@ -467,7 +492,13 @@ export function PlayField({
         if (e === "pick") touch.current = null;
         if (e === "catch" || e === "ankles") fx.current.shake = 2.5;
         if (e === "td") fx.current.shake = 5;
-        if (e === "td" || e === "pick" || (e === "catch" && (s.ball.y > 18 || s.o.los + s.ball.y >= 100))) fx.current.slow = 0.45;
+        if (e === "td" || e === "pick" || (e === "catch" && !cb.current.human && (s.ball.y > 18 || s.o.los + s.ball.y >= 100))) fx.current.slow = 0.45;
+        // A catch he had to work for gets a beat of slow motion and a push in, so you see him bring it down.
+        if (/^catch:(dive|jump|onehand|toe|traffic):/.test(e) || e.startsWith("placed:2")) {
+          // (Not online: both phones share one clock.)
+          if (!cb.current.human) fx.current.slow = Math.max(fx.current.slow, 0.6);
+          fx.current.punch = Math.max(fx.current.punch, 0.8);
+        }
         // The hit lands: hold the frame (never online, where both phones share one clock) and punch the camera in.
         const solo = !cb.current.human;
         if (e === "sack" || e === "pick" || e === "fumble" || e === "truck" || e === "broken") {
@@ -562,7 +593,7 @@ export function PlayField({
         side: cb.current.side,
         plain: cb.current.calling,
         flip: onD,
-        aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: aim.kind, on: aim.on, settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] as [number, number, number, number] } : undefined,
+        aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: aim.kind, on: aim.on, free: freeAim.current, settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] as [number, number, number, number] } : undefined,
       };
       if (o3 && over.current && tp && replayAt.current !== null) {
         // Instant replay: the tape at half speed from a low side angle that swings as the play develops.
@@ -575,7 +606,7 @@ export function PlayField({
         o3.aim({ fx: shown.ball.x, fy: shown.ball.y, back: 11, height: 4.2, ahead: 0, flip: onD, lift: 0, speed: 5, orbit: 1.15 - k * 0.9 }, dt, camSim.current !== shown);
         camSim.current = shown;
         const ov = { clock: fx.current.clock, shake: 0, toGo, side: "d" as const };
-        o3.frame(shown, kit, ov, dt);
+        o3.frame(shown, kit, ov, dt * 0.5);
         over.current(c, o3, v.w, v.h, shown, kit, ov);
         if (at1 >= tp.frames.length + 20) {
           replayAt.current = null;
@@ -595,7 +626,8 @@ export function PlayField({
           o3.aim({ ...want, back: want.back * 1.45, height: want.height * 1.7, orbit: onD ? -0.22 : 0.22, speed: 9 }, dt, true);
         } else o3.aim(want, dt, was !== s && !sameDown);
         camSim.current = s;
-        o3.frame(s, kit, overlay, dt);
+        // (Bodies move at the speed the down does: slow motion used to slow the play and not the players' own moves.)
+        o3.frame(s, kit, overlay, fx.current.freeze > 0 ? dt * 0.1 : fx.current.slow > 0 ? dt * 0.35 : dt);
         over.current(c, o3, v.w, v.h, s, kit, overlay);
       } else drawFrame(c, v, s, kit, overlay);
     };
@@ -739,7 +771,7 @@ export function PlayField({
       if (s.phase !== "live") return;
       const aim = aimOf(s, { ...t, cx: px, cy: py });
       // Only a real pull throws. Never a tap, never a drag that ended in the dead zone or while he was running.
-      if (aim && !t.running) s.throwAt(aim.rawX, aim.rawY, bullet.current ? "bullet" : "lob", (now - t.dragAt) / 1000);
+      if (aim && !t.running) s.throwAt(aim.rawX, aim.rawY, bullet.current ? "bullet" : "lob", (now - t.dragAt) / 1000, freeAim.current ? 1 : 0);
       else if (!t.running && cb.current.tap !== "off" && now - t.at < 300 && Math.hypot(px - t.x, py - t.y) < 10) {
         // Tap to throw (a setting): a clean, quick tap right on a receiver. With "screens" only a man at or behind
         // the line counts, which is where a pull is clumsiest.
@@ -934,6 +966,10 @@ export function PlayField({
                 THROW
                 <br />
                 AWAY
+              </button>
+              <button type="button" aria-pressed={isFree} onClick={() => setFree(!isFree)} className={`${round} h-16 w-16 flex-col ${isFree ? "bg-foreground text-background" : `${glass} text-foreground/80`}`}>
+                <span className="text-sm">{isFree ? "FREE" : "LOCK"}</span>
+                <span className="font-sans text-[8px] font-bold uppercase tracking-wider opacity-70">aim</span>
               </button>
               <button type="button" onClick={() => setBullet(!isBullet)} className={`${round} h-[84px] w-[84px] flex-col ${isBullet ? "bg-primary text-primary-foreground" : `${glass} border-2 border-primary/80`}`}>
                 <span className="text-lg">{isBullet ? "BULLET" : "LOB"}</span>

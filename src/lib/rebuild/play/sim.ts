@@ -14,6 +14,7 @@ import type { Lineup } from "../depth";
 import type { AttrKey, Player } from "../types";
 import { ALIGN, ALL_LOOKS, ALL_PLAYS, callFor, FIELD_W, formOf, LOOKS, MID, motionTo, MOTIONS, OL_X, readCall, routesOf, spotsOf, ZONES, type Call, type DefLook, type Motion, type Play, type Route, type Slot } from "./design";
 import { keyOn, runThreat } from "./ai";
+import { catchLook, SECURE } from "./catch-look";
 import { abilityOf, type Ability } from "./stars";
 
 export const DT = 1 / 60;
@@ -47,6 +48,17 @@ const BALL: Record<ThrowKind, number> = { bullet: 1.12, touch: 0.96, lob: 0.76 }
 const PROMISE = [0, 0.45, 0.94] as const;
 /** Yards a receiver keeps running past the last cut of a route that doesn't go straight upfield, before he settles. */
 export const ROUTE_RUNOUT = 7;
+/**
+ * Free aim (Dec 23, 2026; Cory: "if you are able to perfect not using the target pass it should be quite a bit better
+ * and have way more upside"). The ball goes exactly where it's aimed and nobody fixes it for you. How close that is to
+ * where the receiver will be decides everything: inside `freeWindow` it's a perfect ball, inside twice that a good one,
+ * and anything else gets no help at all, not even the ring's promise.
+ */
+export const freeWindow = (depth: number) => 1.5 + Math.max(0, depth) * 0.03;
+/** How much of the usual scatter a free throw has: the skill is the aim, not the dice. */
+const FREE_SPRAY = 0.35;
+/** Least chance a perfect [2] or good [1] free throw is caught: with a man on him, and in the clear. */
+const PLACED = [[0, 0], [0.6, 0.93], [0.88, 0.99]] as const;
 const HELP_RANGE = 8;
 const helpRange = (flight: number) => Math.min(14, HELP_RANGE + Math.max(0, flight - 0.8) * 5);
 /** A defender arriving from behind the catch ends up this far (yards) off the ball, on the receiver's back. */
@@ -155,6 +167,8 @@ export interface Ball {
      * there and plays the ball can still take it away).
      */
     promise?: number;
+    /** Free aim only: how well it was placed (2 = perfect, 1 = good, 0 = not). */
+    place?: number;
   };
 }
 
@@ -246,6 +260,8 @@ export class PlaySim {
   private spinT = 0;
   /** When the offense pressed CATCH on this throw (−1 = not yet). Only the first press of a throw counts. */
   private grabAt = -1;
+  /** Coming down with a catch (seconds left): he can't be tackled, or run, until he has it. */
+  private secureT = 0;
   private moveCd = 0;
   private stumbleT = 0;
   private dirVec: [number, number] | null = null;
@@ -974,11 +990,13 @@ export class PlaySim {
    * (see aimAt). Pointed at nobody, it goes to the spot and the nearest man chases it. `settle` (seconds spent
    * aiming) tightens the throw a little.
    */
-  throwAt(x: number, y: number, kind: "bullet" | "lob", settle = 0.5) {
+  throwAt(x: number, y: number, kind: "bullet" | "lob", settle = 0.5, free = 0) {
     [x, y, settle] = [q2(x), q2(y), q2(settle)];
-    this.rec("o", "throwAt", x, y, kind, settle);
+    if (free) this.rec("o", "throwAt", x, y, kind, settle, 1);
+    else this.rec("o", "throwAt", x, y, kind, settle);
     if (this.phase !== "live" || !this.targets.length) return false;
-    const a = this.aimAt(x, y, kind);
+    const a = this.aimAt(x, y, kind, !!free);
+    if (free) return this.launch(a.to, a.x, a.y, a.kind, FREE_SPRAY, true);
     return this.launch(a.to, a.x, a.y, a.kind, 1.1 - 0.25 * clamp(settle / 0.3, 0, 1));
   }
 
@@ -1009,7 +1027,7 @@ export class PlaySim {
    * (Dec 23, 2026: before, the ball went nearly to the spot aimed at, and aiming at a receiver where he stood sent
    * one throw in four to somebody else.)
    */
-  aimAt(x: number, y: number, kind: "bullet" | "lob"): { x: number; y: number; to: Ent; kind: ThrowKind; on: boolean } {
+  aimAt(x: number, y: number, kind: "bullet" | "lob", free = false): { x: number; y: number; to: Ent; kind: ThrowKind; on: boolean } {
     const qb = this.qb;
     // He aims at the field: not behind himself, not past the back line, not into the stands.
     y = clamp(y, qb.y - 4, 109 - this.o.los);
@@ -1019,7 +1037,7 @@ export class PlaySim {
     let best: Ent | null = null;
     let bs = 1e9;
     let at: [number, number, ThrowKind] = [x, y, "touch"];
-    for (const r of this.targets) {
+    for (const r of free ? [] : this.targets) {
       const k = this.kindFor(kind, dist(qb.x, qb.y, r.x, r.y));
       const m = this.meet(r, k);
       // Judge the aim against where he is, where the ball would meet him, and halfway between.
@@ -1117,7 +1135,7 @@ export class PlaySim {
     return [x + (x - nd.e.x) * k, y + (y - nd.e.y) * k];
   }
 
-  private launch(r: Ent, ax: number, ay: number, kind: ThrowKind, spray: number) {
+  private launch(r: Ent, ax: number, ay: number, kind: ThrowKind, spray: number, free = false) {
     const qb = this.qb;
     const P = qb.p;
     const v = this.ballSpeed(kind);
@@ -1142,8 +1160,15 @@ export class PlaySim {
     // The ring he was showing is a promise (see Ball.air.promise); a fresh look counts too when he has only just come open.
     const shown = this.rings[r.id] ?? 0;
     const fresh = this.targets.includes(r) && !this.mirrorAct ? this.readCatch(r, kind).p : 0;
-    const promise = Math.max(shown === 2 ? PROMISE[2] : shown === 1 ? PROMISE[1] : 0, fresh >= RING_OPEN ? PROMISE[2] : fresh >= RING_TIGHT ? PROMISE[1] : 0);
-    this.ball.air = { x0: qb.x, y0: qb.y, x1: tx, y1: ty, t: 0, dur: Math.max(0.25, d2 / v), peak, to: r.id, kind, promise };
+    // Free aim: judged against where he'd be if he just ran his route.
+    let place = 0;
+    if (free) {
+      const [fx, fy] = this.future(r, d2 / v + 0.12);
+      const miss = dist(tx, ty, fx, fy) / freeWindow(ty);
+      place = miss <= 1 ? 2 : miss <= 2 ? 1 : 0;
+    }
+    const promise = free ? (place ? (PLACED[place] as readonly [number, number])[place === 2 ? 1 : 0] : 0) : Math.max(shown === 2 ? PROMISE[2] : shown === 1 ? PROMISE[1] : 0, fresh >= RING_OPEN ? PROMISE[2] : fresh >= RING_TIGHT ? PROMISE[1] : 0);
+    this.ball.air = { x0: qb.x, y0: qb.y, x1: tx, y1: ty, t: 0, dur: Math.max(0.25, d2 / v), peak, to: r.id, kind, promise, ...(free ? { place } : {}) };
     this.ball.held = null;
     this.phase = "air";
     qb.pose = "throw";
@@ -1594,7 +1619,11 @@ export class PlaySim {
       const air = this.ball.air;
       if (air && air.to === e.id) {
         // The ball's in the air for him: go get it.
-        this.go(e, air.x1, air.y1, e.top, dt);
+        // (Paced to get there with it, on the move, rather than sprinting to the spot and standing under it.)
+        const need = dist(e.x, e.y, air.x1, air.y1) / Math.max(0.05, air.dur - air.t);
+        // An open man glides under it; a covered one is fighting for the spot and goes flat out.
+        const easy = (air.place ?? 0) > 0 || (air.promise ?? 0) >= PROMISE[2];
+        this.go(e, air.x1, air.y1, easy ? clamp(need * 1.05, e.top * 0.5, e.top) : e.top, dt);
         e.pose = "run";
         continue;
       }
@@ -1958,6 +1987,16 @@ export class PlaySim {
         }
         return;
       }
+      if (this.secureT > 0) {
+        // Coming down with it. The hit he's about to take waits until his feet are under him, so a catch in a crowd is
+        // something you see: he goes up, he has it, then he's tackled.
+        this.secureT -= dt;
+        carrier.x = clamp(carrier.x + carrier.vx * dt, 0.7, FIELD_W - 0.7);
+        carrier.y = Math.min(carrier.y + carrier.vy * dt, 109.5 - this.o.los);
+        carrier.pose = "catch";
+        [this.ball.x, this.ball.y, this.ball.z] = [carrier.x, carrier.y, 0];
+        return;
+      }
       this.runT += dt;
       // Gathering the ball, then up to speed; a ball in his hands costs a little top speed.
       let sp = carrier.top * 0.97 * clamp((this.mover && this.mover === carrier ? 1 : run?.toss ? 0.7 : run || this.o.play.kind === "screen" ? 0.8 : 0.68) + this.runT * 0.9, 0.5, 1);
@@ -2295,6 +2334,7 @@ export class PlaySim {
     const help = air.y1 >= 18 ? this.ents.filter((x) => x.side === "d" && x !== d && x.stun <= 0 && dist(x.x, x.y, air.x1, air.y1) < 3).length : 0;
     const odds = this.catchOdds(r, d, dR, dD, air.y1, air.kind, help);
     let p = odds.p;
+    const place = dR <= 1.7 ? (air.place ?? 0) : 0;
     if (grabbed) p += perfect ? 0.08 : 0.05;
     let contested = false;
     if (d && odds.contested) {
@@ -2316,14 +2356,14 @@ export class PlaySim {
       } else if (air.y1 >= 18 && d.y >= r.y - 1 && rng.next() < clamp((0.045 + (A(d.p, "bsk", 62) - 70) * 0.005 + (d.ab === "hawk" ? 0.05 : 0) + help * 0.035) * (dD < dR + 0.6 ? 1 : 0.45) - ease * 0.03, 0.015, 0.3) * gk) {
         // Deep ball, and the defender is on top of the route, not chasing it: he plays it like a receiver.
         return this.pickedOff(d, base);
-      } else if (odds.pos > 0.55 && rng.next() < clamp((short ? 0.02 : 0.03) + (odds.pos - 0.55) * 0.3 + (A(d.p, "bsk", 62) - 70) * 0.004 - ease * 0.03, 0.015, 0.35) * (d.ab === "hawk" ? 1.5 : 1) * gk) {
+      } else if (odds.pos > 0.55 && rng.next() < clamp((short ? 0.02 : 0.03) + (odds.pos - 0.55) * 0.3 + (A(d.p, "bsk", 62) - 70) * 0.004 - ease * 0.03, 0.015, 0.35) * (d.ab === "hawk" ? 1.5 : 1) * gk * (place ? 0.5 : 1)) {
         // He had the spot (he jumped the route or the ball was thrown to his side): the more it was his, the more often he takes it.
         return this.pickedOff(d, base);
       }
     }
     // The ring's promise: a throw that's on him is worth at least what he was showing when it left.
     // (Only for a throw that gets there quickly. A ball that hangs for two seconds was let go on a guess.)
-    const promise = mine || dR > 1.6 ? 0 : (air.promise ?? 0) * clamp((2.3 - air.dur) / 0.4, 0, 1);
+    const promise = mine ? 0 : air.place !== undefined ? (PLACED[place] as readonly [number, number])[contested ? 0 : 1] : dR > 1.6 ? 0 : (air.promise ?? 0) * clamp((2.3 - air.dur) / 0.4, 0, 1);
     p = Math.max(p, promise);
     if (rng.next() >= clamp(p, 0.03, 0.995)) {
       if (d && dD < 1.7) return this.finish({ ...base, kind: "inc", by: d.id, note: `Broken up by ${d.p.n}` });
@@ -2339,7 +2379,7 @@ export class PlaySim {
     r.pose = "catch";
     // Securing the catch costs a step (more when it was contested or he had to reach).
     // A deep ball is caught looking back over the shoulder: he has to find his feet before he can run.
-    const keep = clamp(0.56 - (air.y1 > 16 ? 0.22 : 0) - (air.y1 > 26 ? 0.12 : 0) - (d && dD < 1.7 ? 0.25 : 0) - dR * 0.08 + (A(r.p, "yac", 65) - 70) * 0.004 + (r.ab === "yac" ? 0.1 : 0) + (perfect ? 0.3 : 0), 0.2, 0.95);
+    const keep = clamp(0.56 - (air.y1 > 16 ? 0.22 : 0) - (air.y1 > 26 ? 0.12 : 0) - (d && dD < 1.7 ? 0.25 : 0) - dR * 0.08 + (A(r.p, "yac", 65) - 70) * 0.004 + (r.ab === "yac" ? 0.1 : 0) + (perfect ? 0.3 : 0) + (place === 2 ? 0.6 : place ? 0.2 : 0), 0.2, 0.95);
     r.vx *= keep;
     r.vy *= keep;
     this.runT = 0;
@@ -2348,16 +2388,15 @@ export class PlaySim {
     if (this.o.play.kind === "screen") for (const e of this.ents) if (e.side === "d" && e.pose === "rush") e.readAt = this.t + 0.7 * (1 - this.keyed * 0.3);
     this.events.push("catch");
     // How he caught it, for the screen: laid out for it, up over a defender, one hand, toes in, or in stride.
-    const reachY = dR;
-    const style =
-      reachY > 1.7 ? "dive"
-      : contested && air.kind !== "bullet" ? "jump"
-      : reachY > 1.15 && A(r.p, "cth", 70) >= 86 ? "onehand"
-      : air.x1 < 3.2 || air.x1 > FIELD_W - 3.2 ? "toe"
-      : contested ? "traffic"
-      : air.y1 >= 20 ? "stride"
-      : "";
-    if (style) this.events.push(`catch:${style}:${r.id}`);
+    const style = catchLook({ dR, contested, kind: air.kind, x: air.x1, y: air.y1, hands: A(r.p, "cth", 70) });
+    this.secureT = SECURE[style] * (place === 2 && style !== "dive" ? 0.5 : 1);
+    if (place) this.events.push(`placed:${place}:${r.id}`);
+    if (place === 2) {
+      // The payoff: it hits him in stride, already at speed, and the man covering him has run past the play.
+      this.runT = 0.36;
+      for (const e of this.ents) if (e.side === "d" && e.id !== this.userDef && dist(e.x, e.y, r.x, r.y) < 2.8) e.stun = Math.max(e.stun, 0.5);
+    }
+    this.events.push(`catch:${style}:${r.id}`);
     // Laying out for it ends the run before it starts.
     if (style === "dive") { r.vx *= 0.3; r.vy *= 0.3; r.stun = Math.max(r.stun, 0.3); }
     if (contested && r.ab === "jump" && air.kind !== "bullet") this.star(r);
@@ -2448,7 +2487,7 @@ export function applyInput(sim: PlaySim, i: Input) {
   else if (a === "sendMotion") sim.sendMotion(String(x[0] ?? ""));
   else if (a === "throwAway") sim.throwAway();
   else if (a === "throwTo") sim.throwTo(String(x[0]), n(1), [n(2), n(3)], x[4] as ThrowKind | undefined);
-  else if (a === "throwAt") sim.throwAt(n(0), n(1), x[2] === "bullet" ? "bullet" : "lob", n(3));
+  else if (a === "throwAt") sim.throwAt(n(0), n(1), x[2] === "bullet" ? "bullet" : "lob", n(3), n(4));
 }
 
 /**
