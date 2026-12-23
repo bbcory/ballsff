@@ -9,7 +9,7 @@ numbers and why, and what is left.
 | Part | What | State |
 | --- | --- | --- |
 | 1 | Builder tables, all five positions | **Done** |
-| 2 | Engine reads all 22 in a career game; mapping to the league's 14 | Mapping done (`attrs.ts`); engine reading: next |
+| 2 | Engine reads all 22 in a career game; mapping to the league's 14 | **Done** |
 | 3 | Playing as one player | Not started |
 | 4 | Full game and Moments, `GameResult` | Not started |
 | 5 | Badges | Not started |
@@ -27,7 +27,9 @@ numbers and why, and what is left.
 | `starters-data.ts` | the 30 starter builds, **written by** `scripts/career-nba/starters.ts` |
 | `like-data.ts` | 160 real players for "plays like", **written by** `scripts/career-nba/like-data.ts` from the Rebuild pack |
 | `growth.ts` | growth groups, age curve |
-| `tables.test.ts` | the rules below, as tests |
+| `player.ts` | `toGame(player)`: the created player as the game engine's `PPlayer` (the 14, tendencies, `cx`, look) |
+| `tables.test.ts`, `player.test.ts` | the rules below, as tests |
+| `src/lib/rebuild/nba/play/career.ts` | the add-on inside the game engine: `Fine` (the finer ratings), `CareerExt` (`PPlayer.cx`), `fineOf` |
 
 Scripts (`scripts/career-nba/`): `builder-check.ts` prints every starter and the best build per body (tune by it);
 `starters.ts` re-saves the starters (run after changing a recipe, the pool, a cost or a body number; the test
@@ -87,6 +89,43 @@ more than 2 from the others").
 
 **A new player (`start`).** Skills a fifth of the way from raw to ceiling at 18, legs six tenths; all the way by
 26 (the test drive). High school seniors come out 56–61 overall.
+
+## Part 2: the game reads all 22
+
+A created player goes into a game through `toGame(player)`. He carries two things:
+
+- `a`, the league's 14 (from `to14`), so league sims, the box score, AI decisions and everything written for real
+  players work on him unchanged.
+- `cx.f`, thirteen finer ratings the played game (`HoopSim`) reads directly. `fineOf(pl)` gives them for anyone:
+  his own for a career player; for everyone else the league skill each came from, so **a game without a career
+  player plays exactly as before** (the existing replay tests pass untouched).
+
+| Rating | What the played game does with it |
+| --- | --- |
+| Close shot | make chance on shots at the rim from a standstill |
+| Driving lay-up | make chance on lay-ups on the move (blends with close shot by his speed) |
+| Driving dunk | make chance on dunks; with vertical and height, how far out he can take off (`dunkReach`); under about 60 with ordinary legs he doesn't dunk |
+| Post control | make chance close in with a man on his back and his feet set |
+| Mid-range, three, free throw | as for everyone (the league's own numbers) |
+| Ball handle | how far a dribble move goes, how long it freezes the defender, losing it on a move, strips |
+| Speed with ball | top speed while dribbling (speed × 72–96%) |
+| Pass accuracy | how hard and flat the pass is thrown; with vision, how often it is picked off |
+| Vision | with accuracy, picked-off chance (Part 3 adds which teammates are shown open) |
+| Interior D, perimeter D, steal, block, both boards | as for everyone |
+| Speed | top speed without the ball |
+| Acceleration | how quickly he gets to speed and stops |
+| Vertical | jump height on shots, contests, rebounds; dunk range |
+| Strength | who gives way when bodies meet (only in a game with a career player in it); finishing at the rim through a defender |
+| Stamina | how fast his legs drain (about ±1.4% a point around 75) |
+| Feel (`iq`) | the league's `iq`: reaction time on defense, fouling, help. `feelOf(now, age)` is never less than his years alone would give |
+
+The name on the player is `cx`, not `c`: league players already use `c` for their contract.
+
+Look: `lookOf` passes skin, hair, beard, body shape and arm tattoos to the model when their ids are ones the
+basketball model already knows (appearance.ts `HAIR`, `FACE`, `BUILD_RANGE`); anything else falls back to the
+model's own steady choice. Gear slots it understands today (`gearLook`): `headband` (wide/thin/none) +
+`headbandColor`, `armSleeve`, `wristband`, `kneePad`, `legSleeve` (none/left/right/both), `goggles` (on/off),
+`shoeColor`, `sockColor`.
 
 ## Decisions the owner should know
 

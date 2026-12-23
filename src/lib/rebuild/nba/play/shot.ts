@@ -11,6 +11,7 @@
  */
 import { TUNE } from "../engine";
 import type { NAttrs } from "../types";
+import type { Fine } from "./career";
 import { clamp, CT, isThree, lerp, rimDist, smooth, spotOf, type Spot } from "./court";
 
 export type ShotKind = "jumper" | "layup" | "dunk" | "ft";
@@ -52,14 +53,25 @@ export const SHOT = {
 } as const;
 
 /** The rating that owns a shot from this far out. */
-export function shotRating(a: NAttrs, spot: Spot): number {
-  return spot === 0 ? a.ins : spot === 1 ? a.mid : a.tp;
+export function shotRating(a: NAttrs, spot: Spot, kind?: ShotKind, f?: Fine): number {
+  return spot === 0 ? (f ? rimSkill(f, kind ?? "layup", 0) : a.ins) : spot === 1 ? a.mid : a.tp;
+}
+
+/**
+ * A Career player's finishing is four skills. Which one a shot at the rim is: a dunk is his dunk, a lay-up on
+ * the move his lay-up, and a shot from a standstill his close shot (his post control when he is working with a
+ * man on his back). `post` 0…1 is how much of a post-up it is, `drive` 0…1 how much he is on the move.
+ */
+export function rimSkill(f: Fine, kind: ShotKind, post: number, drive = 1): number {
+  if (kind === "dunk") return f.dnk;
+  const still = lerp(f.cls, f.pst, clamp(post, 0, 1));
+  return kind === "layup" ? lerp(still, f.lay, clamp(drive, 0, 1)) : still;
 }
 
 /** The engine's chance for this shooter from this spot against an ordinary defense, blended smoothly by distance. */
-export function ratingChance(a: NAttrs, x: number, y: number): number {
+export function ratingChance(a: NAttrs, x: number, y: number, ins = a.ins): number {
   const d = rimDist(x, y);
-  const rim = TUNE.rimBase + (a.ins - TUNE.rimCenter) * TUNE.rimSlope + (a.ath - 70) * TUNE.athO;
+  const rim = TUNE.rimBase + (ins - TUNE.rimCenter) * TUNE.rimSlope + (a.ath - 70) * TUNE.athO;
   const mid = TUNE.midBase + (a.mid - TUNE.midCenter) * TUNE.midSlope;
   if (isThree(x, y)) {
     const three = TUNE.threeBase + (a.tp - TUNE.threeCenter) * TUNE.threeSlope;
@@ -80,8 +92,9 @@ export interface ShotRead {
 }
 
 /** How far out he can take off from and still throw it down, in feet (0 = he doesn't dunk). Legs first, then height. */
-export function dunkReach(a: NAttrs, ht: number): number {
-  const p = a.ath - 60 + (ht - 74) * 2.2 + (a.ins - 70) * 0.2;
+export function dunkReach(a: NAttrs, ht: number, f?: Fine): number {
+  // A Career player's dunking is its own rating (with his vertical), so it counts for more than finishing did.
+  const p = f ? f.vrt - 60 + (ht - 74) * 2.2 + (f.dnk - 70) * 0.4 : a.ath - 60 + (ht - 74) * 2.2 + (a.ins - 70) * 0.2;
   return p < 4 ? 0 : clamp(3 + p * 0.1, 0, 7.8);
 }
 
@@ -90,16 +103,21 @@ export function dunkReach(a: NAttrs, ht: number): number {
  * `open` runs −1 (smothered) … 0 (ordinary defense) … 1 (nobody near), `speed` is
  * the shooter's speed in feet a second when he gathered.
  */
-export function readShot(a: NAttrs, ht: number, x: number, y: number, open: number, speed: number, toward: number, lob = false): ShotRead {
+export function readShot(a: NAttrs, ht: number, x: number, y: number, open: number, speed: number, toward: number, lob = false, f?: Fine): ShotRead {
   const dist = rimDist(x, y);
   // Close in and going to the basket it is a lay-up; a big athlete throws it down.
-  const reach = dunkReach(a, ht);
+  const reach = dunkReach(a, ht, f);
   // On the move he takes off from further out; standing under it only a big man goes straight up.
   const jam = lob || (dist <= reach && (toward > 0.3 ? open > -0.55 - reach * 0.05 && (dist <= 4.6 || speed > 7) : dist < 4 && ht >= 79 && open > 0.1));
   const kind: ShotKind = jam ? "dunk" : dist <= 5.2 || (dist <= 7.5 && toward > 0.75 && speed > 9) ? "layup" : "jumper";
   const spot = kind === "dunk" ? 0 : spotOf(x, y);
   // A dunk is a dunk wherever he left the floor: it is worth what a shot at the rim is worth.
-  let base = kind === "dunk" ? ratingChance(a, CT.rimX, CT.rimY + 3) : ratingChance(a, x, y);
+  // A man on his back, close in and not going anywhere: that is a post move.
+  const post = f && kind !== "dunk" && dist < 13 ? clamp(-open * 1.6, 0, 1) * clamp(1 - speed / 6, 0, 1) : 0;
+  const ins = f ? rimSkill(f, kind, post, speed / 7) : a.ins;
+  let base = kind === "dunk" ? ratingChance(a, CT.rimX, CT.rimY + 3, ins) : ratingChance(a, x, y, ins);
+  // Strength finishes through a body at the rim.
+  if (f && spot === 0 && open < 0) base += -open * (f.str - 70) * 0.0012;
   // At the rim there is nearly always a body close by, so "ordinary" sits further in than it does for a jumper.
   const o = spot === 0 ? clamp(open + 0.42, -1, 1) : open;
   if (spot === 0) base += o >= 0 ? o * SHOT.openRim : o * SHOT.tightRim;
