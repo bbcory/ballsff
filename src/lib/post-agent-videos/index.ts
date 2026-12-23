@@ -1,4 +1,5 @@
 /** The TikTok video builders the Post Agent can call, by template id (social/templates/<id>). */
+import * as appSpotlight from "./app-spotlight";
 import * as birthdayPicks from "./birthday-picks";
 import * as goNuclear from "./go-nuclear";
 import * as oddOneOut from "./odd-one-out";
@@ -16,5 +17,5 @@ import * as waiverWire from "./waiver-wire";
 
 export type { BuildInput, BuildResult, VideoExtra, ReplayPlay } from "./shared";
 
-export const VIDEO_BUILDERS = [birthdayPicks, statShock, sim10000, perfectLineup, statByStat, pointsReplay, wouldYouRather, power12, goNuclear, oddOneOut, gameDay, intelReport, startSit, waiverWire] as const;
+export const VIDEO_BUILDERS = [birthdayPicks, statShock, sim10000, perfectLineup, statByStat, pointsReplay, wouldYouRather, power12, goNuclear, oddOneOut, gameDay, intelReport, startSit, waiverWire, appSpotlight] as const;
 export const videoBuilder = (id: string) => VIDEO_BUILDERS.find((b) => b.id === id);

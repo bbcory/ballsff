@@ -74,6 +74,9 @@ export function build(input: BuildInput): BuildResult {
   // Alternate so it isn't three starts then the sits.
   const seq: Call[] = [];
   for (let i = 0; i < 3; i++) { if (starts[i]) seq.push(starts[i]!); if (sits[i]) seq.push(sits[i]!); }
+  // The video opens on the first call's name, so it's the one most people have started: the biggest argument first.
+  const known = seq.reduce((best, c, i) => ((startedOf(intel, c.p) ?? 0) > (startedOf(intel, seq[best]!.p) ?? 0) ? i : best), 0);
+  seq.unshift(...seq.splice(known, 1));
   const wk = pool.week;
   const num = (p: LabPlayer) => { const n = (extra?.jerseys?.[p.id] ?? "").replace(/\D/g, ""); return n ? { number: Number(n) } : {}; };
   const cards = seq.map((c) => ({

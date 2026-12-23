@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  allowedNumbers, blindSlots, gameDayTime, INFO_TEMPLATES, checkPost, easternToUtc, initials, lateWindowMs, normalizeSettings, ordinal, planDay, playBracket, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp,
+  allowedNumbers, blindSlots, gameDayTime, INFO_TEMPLATES, checkPost, easternToUtc, initials, lateWindowFor, lateWindowMs, normalizeSettings, ordinal, planDay, playBracket, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, writeFrom,
 } from "../src/lib/post-agent";
 
 describe("planDay", () => {
-  it("plans 4 X posts and 5 TikToks (2 informative) with unique slots", () => {
+  it("plans 4 X posts and 5 TikToks (1 informative, 1 app spotlight) with unique slots", () => {
     for (const day of ["2026-12-13", "2026-12-14", "2026-12-16", "2026-12-19"]) {
       const p = planDay(day);
       expect(p.filter((x) => x.platform === "x")).toHaveLength(4);
       expect(p.filter((x) => x.platform === "tiktok")).toHaveLength(5);
-      expect(p.filter((x) => x.slot >= 14).every((x) => (INFO_TEMPLATES as readonly string[]).includes(x.template))).toBe(true);
+      expect(p.filter((x) => (INFO_TEMPLATES as readonly string[]).includes(x.template)).map((x) => x.slot)).toEqual([14]);
+      expect(p.filter((x) => x.template === "app-spotlight").map((x) => x.slot)).toEqual([15]);
       expect(new Set(p.map((x) => x.slot)).size).toBe(9);
       for (const x of p) expect(x.format).toBe(x.platform === "x" ? "image" : "video");
       for (const x of p) expect(x.time.endsWith(":00")).toBe(false);
@@ -20,6 +21,17 @@ describe("planDay", () => {
     for (const x of planDay("2026-12-13").filter((p) => p.platform === "tiktok" && p.template !== "game-day")) {
       const h = Number(x.time.slice(0, 2));
       expect(h < 13 || h >= 19).toBe(true);
+    }
+  });
+  it("keeps the app spotlight an hour or more away from every other TikTok", () => {
+    const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+    // Mon night, Tue, Thu night, Sat with a 4:30 and an 8:15 kickoff, Sat with a 1:00, Sunday night, Christmas Friday.
+    const days: Array<[string, string[]]> = [["2026-12-21", ["2026-12-22T01:15:00Z"]], ["2026-12-22", []], ["2026-12-24", ["2026-12-25T01:15:00Z"]], ["2026-12-26", ["2026-12-26T21:30:00Z"]],
+      ["2026-12-19", ["2026-12-19T22:00:00Z", "2026-12-20T01:20:00Z"]], ["2026-12-27", ["2026-12-28T01:20:00Z"]], ["2026-12-25", ["2026-12-26T01:15:00Z"]]];
+    for (const [day, games] of days) {
+      const t = planDay(day, games).filter((p) => p.platform === "tiktok");
+      const spot = t.find((p) => p.template === "app-spotlight")!;
+      for (const o of t) if (o !== spot) expect(Math.abs(min(o.time) - min(spot.time)), `${day}: ${o.template} ${o.time} vs ${spot.time}`).toBeGreaterThanOrEqual(60);
     }
   });
   it("follows the fantasy week for the morning list", () => {
@@ -32,6 +44,19 @@ describe("time", () => {
   it("turns Eastern wall clock into UTC across daylight saving", () => {
     expect(easternToUtc("2026-12-16", "09:12")).toBe("2026-12-16T14:12:00.000Z");
     expect(easternToUtc("2026-07-01", "09:12")).toBe("2026-07-01T13:12:00.000Z");
+  });
+  it("writes posts early enough for GitHub's longest gap, but never before a night game is over", () => {
+    const hoursAhead = (day: string, time: string) => { const at = easternToUtc(day, time); return (Date.parse(at) - writeFrom(at)) / 3_600_000; };
+    expect(hoursAhead("2026-12-23", "09:12")).toBe(12); // Wednesday
+    expect(hoursAhead("2026-12-21", "20:36")).toBe(12); // Monday evening
+    // Monday 9:12 AM would be written at 9:12 PM Sunday, mid-game: it waits for 1:30 AM and still has 7.7 hours.
+    expect(hoursAhead("2026-12-21", "09:12")).toBeCloseTo(7.7, 1);
+    expect(hoursAhead("2026-12-25", "09:12")).toBeCloseTo(7.7, 1);
+  });
+  it("lets the app spotlight go out late, and never an informative post", () => {
+    expect(lateWindowFor("tiktok", "game-day")).toBe(20 * 60_000);
+    expect(lateWindowFor("tiktok", "app-spotlight")).toBeGreaterThan(lateWindowFor("tiktok", "blind-rank"));
+    expect(lateWindowFor("x", "take")).toBe(lateWindowMs("x"));
   });
   it("gives X a shorter late window than TikTok", () => {
     expect(lateWindowMs("x")).toBeLessThan(lateWindowMs("tiktok"));

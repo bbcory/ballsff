@@ -1,0 +1,24 @@
+{
+  "id": "app-spotlight",
+  "title": "App Spotlight",
+  "what": "One feature of the live app being played: the challenge on top, the real screens, a pause before each answer so viewers call it, then where to get the app.",
+  "formats": [
+    "story"
+  ],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": true,
+  "length_note": "Length comes from the recording; 12-22 seconds.",
+  "fields": {
+    "feature": "higher | rank | spin | prospects",
+    "sport": "nfl | nba",
+    "name": "feature name",
+    "hook": "line over the first screen",
+    "shots": "added by the render job (scripts/post-render/capture.mjs)"
+  },
+  "builder": "src/lib/post-agent-videos/app-spotlight.ts",
+  "rules": "Only features anyone can open signed out. Nothing behind a switch (Rebuild) and nothing invented: every screen is the live app.",
+  "claude_written_on_screen": [],
+  "gate": "npx hyperframes@0.10.45 check <dir> --safe-zone tiktok",
+  "example": "example.json"
+}

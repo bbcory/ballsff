@@ -19,3 +19,8 @@ class _Colors(dict):
 
 
 COL = _Colors(ACCENT)
+# Full-screen backgrounds: the near-black colors brightened and the pale ones deepened, so white text always reads.
+FULL = dict(NFL, **{
+    "HOU": "#a71930", "CHI": "#c83803", "NE": "#c60c30", "SEA": "#3f8f1a", "GB": "#2c7a45", "NYG": "#1d46b8", "LAR": "#1f50c8", "LA": "#1f50c8", "DAL": "#1f50b8",
+    "BAL": "#4a35b5", "IND": "#1a5cb0", "PHI": "#00747f", "WAS": "#8f2222", "WSH": "#8f2222", "PIT": "#b57c00", "NO": "#94794a", "LV": "#5f666b", "NYJ": "#1a7a56",
+})

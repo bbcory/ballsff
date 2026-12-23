@@ -59,9 +59,21 @@ The samples used ESPN headshots. They are NOT in the repo (copyright on a brand 
 - No still (4:5) export yet; these are video only.
 - No safe-zone or data checks are wired into a job yet. Manual checks used: `npx hyperframes check --json --safe-zone tiktok` and `npx hyperframes snapshot`.
 
-### Informative (Dec 18, 2026): two a day on top of the three above
+### App Spotlight (Dec 23, 2026): one a day
 
-Built from the app's own data with the checks in `src/lib/post-agent-videos/info.ts` (playing this week, game not started by post time, every reason a real number). Shared layout: `lib/info.py`. Schedule in `src/lib/post-agent.ts` INFO_WEEK: start/sit before games, Game Day Breakdown three hours before each game night's last kickoff, waivers Tuesday, deep adds Wednesday, intel in between.
+| id | series | length |
+| --- | --- | --- |
+| app-spotlight | One feature of the app being played (Higher or Lower, Blind Ladder, Spin Draft, Prospect Board) | ~12-22 s |
+
+The screens are the live app, recorded signed out by the render job right before the video is made: `scripts/post-render/capture.mjs` (Playwright, photos blocked so jersey tiles show). Words and the weekday rotation: `src/lib/post-agent-videos/app-spotlight.ts`. Only features anyone can open signed out. `example.json` + `sample/` is one saved recording, for tests and Video sample.
+
+### Openings (Dec 23, 2026)
+
+The informative videos used to open on a black title card and lost most viewers inside two seconds. Rule now: frame 0 is already the content. Full team color, one huge thing to read, one question, and the answer lands inside two seconds or so. Shared code: `opener`, `open_script` and `OPEN_CSS` in `lib/info.py`. Never add a title card back.
+
+### Informative (Dec 18, 2026; one a day since Dec 23)
+
+Built from the app's own data with the checks in `src/lib/post-agent-videos/info.ts` (playing this week, game not started by post time, every reason a real number). Shared layout: `lib/info.py`. Schedule in `src/lib/post-agent.ts` INFO_WEEK: Game Day Breakdown three hours before each game night's last kickoff, start/sit Friday and Sunday, waivers Tuesday, intel Wednesday.
 
 | id | series | length |
 | --- | --- | --- |
