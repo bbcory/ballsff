@@ -17,9 +17,9 @@ export type ShotKind = "jumper" | "layup" | "dunk" | "ft";
 export type Grade = "perfect" | "good" | "ok" | "early" | "late";
 
 /** Steps from pressing SHOOT to the top of the jump (the perfect release), by kind of shot. */
-export const IDEAL: Record<ShotKind, number> = { jumper: 34, layup: 24, dunk: 22, ft: 34 };
+export const IDEAL: Record<ShotKind, number> = { jumper: 38, layup: 25, dunk: 22, ft: 38 };
 /** Steps of gather before the feet leave the floor. */
-export const LIFT: Record<ShotKind, number> = { jumper: 10, layup: 8, dunk: 8, ft: 34 };
+export const LIFT: Record<ShotKind, number> = { jumper: 12, layup: 8, dunk: 8, ft: 38 };
 /** Held this long past the top, the ball goes anyway. */
 export const HOLD_MAX = 16;
 
@@ -43,10 +43,10 @@ export const SHOT = {
   off: 0.022,
   offMax: 0.26,
   /** Half-width of the perfect window in steps for a 50 and how it grows with the rating; good adds `goodPad`. */
-  win50: 1.1,
-  winPer: 1 / 21,
-  winMax: 3.4,
-  goodPad: 3.5,
+  win50: 1.5,
+  winPer: 1 / 20,
+  winMax: 4.2,
+  goodPad: 4.5,
   /** A dunk needs no touch. */
   dunk: 0.1,
 } as const;

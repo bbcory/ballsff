@@ -3273,3 +3273,14 @@ Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladde
 
 ## GOAT Ladder: switch to make the new formula public (Dec 22, 2026)
 `goat-formula.functions.ts`: site_settings `goat_formula_v2` ({ live }), site admin only to set, any signed-in member can read, off by default. The card with the button is at the top of History → GOAT Ladder (site admin only). On = every league sees goat-ladder-v2 in the normal ladder (sorts, full screen, how it's scored, career links); the admin keeps "Compare to old". `goatPreview.v` (GOAT2_VERSION) marks which rules built a saved copy: a copy from before the last rule change is never shown as the live ladder, the old one stays up until the rebuild lands. Raise GOAT2_VERSION whenever the v2 scoring changes. No launch note was added to What's New (that posts to Discord).
+
+## Basketball gameplay pass (Dec 22, 2026 night; Cory: "sticky… switching is really bad… defense clunky… shot meter hard to see… dribble move doesn't do much… free throw does a layup")
+- **Free throw bug:** `sim.move()` had no branch for a free throw, so it fell into the lay-up code and glided to the rim. A free throw now pins his feet. A person who doesn't touch SHOOT for 8 seconds at the line has it go up for him (`ftIdle`).
+- **Feel:** ACCEL 60 / BRAKE 88, extra for the steered player (`THUMB`); the stick reaches full speed at 58% of its travel and its base follows the thumb (practice.tsx `STICK_FULL`). Brushing a teammate costs 30% of your speed (it was 85%, same as running into the other team). `BODY` 2.2 ft and the on-ball gap never under 2.6 ft so bodies stop overlapping.
+- **Switching:** `IN.swap` = man on the ball first, then next nearest to the ball. `IN.take` (new, also over the wire) = take a named defender; the screen sends it on a tap. After a pass a defender who isn't steering follows the ball (`follow`).
+- **Defense:** CONTEST with no shot up sets `Ent.hands` (hands up: bothers the look, quicker jump, slower feet) and only leaves the floor when a shot is going up. A steered on-ball defender gets part of the computer's pull to the guard spot. Blind STEAL: low odds, long stun, 17% foul; timed STEAL unchanged in spirit.
+- **Shot meter:** `.nbp-meter` in styles.css, driven from the frame loop in practice.tsx off `shot.t / ideal / pw / gw`. Windows are wider (shot.ts `SHOT`), jumper 38 steps.
+- **Dribble moves:** `MOVES` (hesi, cross, burst, back) picked from the stick against the rim direction, `Ent.mk` + `Ent.burst`; player3d.ts poses each one and has a lower ball-handler stance with the off arm in front.
+- **Smoothness:** court3d steps the picture down when frames run under about 45 a second (was 30) and remembers the level on the phone for two weeks (`bb-hoop-quality`).
+- Snap flag byte in net.ts now carries hands / in-a-move / move kind: both phones need the same build.
+- Not verified on a real phone or two real phones online.

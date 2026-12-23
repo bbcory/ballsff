@@ -59,6 +59,8 @@ const FX1 = 60;
 const FY0 = -10;
 const FY1 = CT.half;
 const PX = 16;
+/** The picture level this phone settled on last time (kept two weeks). */
+const QUALITY_KEY = "bb-hoop-quality";
 
 function paintFloor(kit: CourtKit): HTMLCanvasElement {
   const cv = document.createElement("canvas");
@@ -391,6 +393,8 @@ export class Court3D {
   private pr = 1;
   private slow = 0;
   private quality = 0;
+  private warm = 0;
+  private restored = false;
   private spin = 0;
   private disposables: { dispose(): void }[] = [];
   private tmp = new THREE.Vector3();
@@ -835,6 +839,15 @@ export class Court3D {
     this.h = Math.max(2, h);
     this.renderer.setSize(this.w, this.h, false);
     this.sizeRefl();
+    if (!this.restored) {
+      this.restored = true;
+      try {
+        const was = JSON.parse(localStorage.getItem(QUALITY_KEY) ?? "null") as { q: number; at: number } | null;
+        if (was && Date.now() - was.at < 14 * 864e5) for (let k = 0; k < Math.min(3, was.q); k++) this.stepDown();
+      } catch {
+        /* nothing saved */
+      }
+    }
     this.cam.aspect = this.w / this.h;
     // Wide enough to see sideline to sideline whichever way the screen is turned.
     const hfov = this.cam.aspect >= 1.3 ? 50 : 38;
@@ -1276,10 +1289,23 @@ export class Court3D {
 
   /** Step the picture down when frames run long: fewer pixels first, then no shadow map. */
   private adapt(dt: number) {
-    if (dt > 0.034) this.slow += dt;
+    // The first seconds are spent building things; don't judge the phone on those.
+    if ((this.warm += dt) < 3) return;
+    // Under about 45 frames a second the stick starts to feel heavy, so that is the bar, not 30.
+    if (dt > 0.022) this.slow += dt;
     else this.slow = Math.max(0, this.slow - dt * 0.5);
-    if (this.slow < 2.5 || this.quality >= 3) return;
+    if (this.slow < 1.3 || this.quality >= 3) return;
     this.slow = 0;
+    this.stepDown();
+    // Remembered on the phone, so the next game starts smooth instead of finding out again.
+    try {
+      localStorage.setItem(QUALITY_KEY, JSON.stringify({ q: this.quality, at: Date.now() }));
+    } catch {
+      /* private mode */
+    }
+  }
+
+  private stepDown() {
     this.quality++;
     if (this.quality === 1) {
       this.renderer.setPixelRatio(Math.min(this.pr, 1.5));

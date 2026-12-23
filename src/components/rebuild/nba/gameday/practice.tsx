@@ -1,7 +1,7 @@
 /**
  * Rebuild NBA · Gameday — the practice court, no save. Two ways to use it: a shootaround (one shooter, the ball
  * comes back) and five on five in the half court against a computer defense, one trip after another. Left thumb
- * moves; SHOOT is held and let go as the ring closes; PASS throws where the stick points (or tap a teammate);
+ * moves; SHOOT is held and let go as the bar beside him reaches the gold band; PASS throws where the stick points (or tap a teammate);
  * MOVE is a dribble move; the cards call a play.
  *
  * The screen only passes thumbs to the game (lib/rebuild/nba/play/sim.ts) and draws what it says. Nothing here
@@ -12,7 +12,7 @@ import { Pause, RefreshCw, Settings2 } from "lucide-react";
 import { freshSeed } from "@/lib/games/rng";
 import { haptic } from "@/lib/haptics";
 import { spotName } from "@/lib/rebuild/nba/play/court";
-import { COVER_HINT, COVER_NAME, HoopSim, HZ, PLAY_HINT, PLAY_NAME, toPlayer, type Cover, type Ev, type Grade, type PlayId, type PPlayer } from "@/lib/rebuild/nba/play/sim";
+import { COVER_HINT, COVER_NAME, HoopSim, HZ, MOVE_NAME, PLAY_HINT, PLAY_NAME, toPlayer, type Cover, type Ent, type Ev, type Grade, type PlayId, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { loadNbaPack } from "@/lib/rebuild/nba/store";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { GameScreen, isPaused, localDelta, localXY, usePause } from "../../gameday/sideways";
@@ -95,6 +95,8 @@ export interface Pad {
   contest(): void;
   steal(): void;
   swap(): void;
+  /** Take over this defender. */
+  take(i: number): void;
   callCover(cover: Cover): void;
 }
 /** An online game handed to this screen: the game object to draw, whose thumbs these are, and what a frame does. */
@@ -116,6 +118,8 @@ export interface OnlineGame {
   /** A line under the scoreboard (who you are playing, or a connection problem). */
   note?: string | undefined;
 }
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 /** What the building sounds like. The crowd is the home team's. */
 function hear(s: HoopSim, ev: Ev, home: number) {
@@ -215,6 +219,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const buzzOn = useRef(true);
   const stickId = useRef<number | null>(null);
   const stickAt = useRef<[number, number]>([0, 0]);
+  const meter = useRef<HTMLDivElement>(null);
+  const meterFill = useRef<HTMLDivElement>(null);
+  const meterGood = useRef<HTMLDivElement>(null);
+  const meterBest = useRef<HTMLDivElement>(null);
+  const meterHold = useRef(0);
 
   // A new session whenever the shooter, the teams or the mode change.
   useEffect(() => {
@@ -279,6 +288,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     contest: () => sim.current?.contest(tmRef.current),
     steal: () => sim.current?.steal(tmRef.current),
     swap: () => sim.current?.swap(tmRef.current),
+    take: (i) => sim.current?.take(tmRef.current, i),
     callCover: (c) => sim.current?.callCover(tmRef.current, c),
   };
   const gearRef = useRef(false);
@@ -301,6 +311,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const e = s.ents[ev.e]!;
         buzz(ev.grade === "perfect" ? "medium" : "light");
         setTip(false);
+        if (meter.current && ev.e === s.ctrl[0]) meter.current.dataset["grade"] = ev.grade;
         setCall({ id: ev.n, grade: ev.grade, made: null, line: `${spotName(e.x, e.y)} · ${Math.round(ev.chance * 100)}% look` });
       } else if (ev.k === "make" || ev.k === "miss") {
         const made = ev.k === "make";
@@ -318,9 +329,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       } else if (ev.k === "clock") {
         buzz("warning");
         setWord({ id: ev.n, text: "SHOT CLOCK", good: (sideRef.current === 1) });
-      } else if (ev.k === "move" && ev.timed && ev.beat >= 12) {
-        buzz("medium");
-        setWord({ id: ev.n, text: "BEAT HIM", good: true });
+      } else if (ev.k === "move" && ev.e === s.ctrl[0] && sideRef.current === 0) {
+        const won = ev.timed && ev.beat >= 12;
+        buzz(won ? "medium" : "light");
+        setWord({ id: ev.n, text: won ? `${MOVE_NAME[ev.move].toUpperCase()} · BEAT HIM` : MOVE_NAME[ev.move].toUpperCase(), good: won });
       } else if (ev.k === "reach" && !ev.ok && ev.e === s.ctrl[1] && (sideRef.current === 1)) {
         setWord({ id: ev.n, text: "REACHED", good: false });
       } else if (ev.k === "reb" && ev.off) {
@@ -396,6 +408,24 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const p = c.headOf(me);
         tag.current.style.transform = p ? `translate(${Math.round(p[0])}px, ${Math.round(p[1])}px) translate(-50%, -100%)` : "translate(-999px,-999px)";
       }
+      // The shot meter beside him: fills while SHOOT is held, the bands are where to let go.
+      const mt = meter.current;
+      if (mt) {
+        const sh = me.shot;
+        const live = !!sh && !sh.auto && sh.rel < 0 && me.side === 0;
+        if (live && sh) {
+          const span = sh.ideal + sh.gw + 6;
+          const at = (v: number) => `${clamp01(v / span) * 100}%`;
+          mt.style.opacity = "1";
+          mt.dataset["grade"] = "";
+          meterFill.current!.style.height = at(sh.t);
+          meterGood.current!.style.bottom = at(sh.ideal - sh.gw);
+          meterGood.current!.style.height = at(sh.gw * 2);
+          meterBest.current!.style.bottom = at(sh.ideal - sh.pw);
+          meterBest.current!.style.height = at(Math.max(1.6, sh.pw * 2));
+          meterHold.current = now;
+        } else if (now - meterHold.current > 650) mt.style.opacity = "0";
+      }
       if (now - readAt > 160) {
         readAt = now;
         const r = s.peek(me);
@@ -440,17 +470,28 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
 
   // Left thumb: the stick appears where the thumb lands.
   const R = 52;
+  const STICK_DEAD = 5;
+  const STICK_FULL = 0.58;
   const stickDown = (e: React.PointerEvent) => {
     if (!root.current) return;
     const [x, y] = localXY(e.clientX, e.clientY, root.current.getBoundingClientRect());
     // A tap on a teammate throws it to him.
     const s = sim.current;
     const c = court.current;
-    if (s && c && s.mode === "half" && sideRef.current === 0) {
-      for (const m of s.side(0)) {
-        if (m.i === s.ctrl[0]) continue;
+    if (s && c && s.mode === "half" && stickId.current === null) {
+      // On defense a tap on one of your own takes him over.
+      const d = sideRef.current;
+      let best: Ent | null = null;
+      let near = 38;
+      for (const m of s.side(d)) {
+        if (m.i === s.ctrl[d]) continue;
         const p = c.project(m.x, m.y, m.pl.ht / 24);
-        if (p && Math.hypot(p[0] - x, p[1] - y) < 34) return pad.current.pass(m.i);
+        const far = p ? Math.hypot(p[0] - x, p[1] - y) : 99;
+        if (far < near) [best, near] = [m, far];
+      }
+      if (best) {
+        buzz("light");
+        return d === 0 ? pad.current.pass(best.i) : pad.current.take(best.i);
       }
     }
     if (stickId.current !== null) return;
@@ -465,12 +506,22 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   };
   const stickMove = (e: React.PointerEvent) => {
     if (stickId.current !== e.pointerId) return;
-    const [dx, dy] = localDelta(e.clientX - stickAt.current[0], e.clientY - stickAt.current[1]);
-    const m = Math.hypot(dx, dy);
-    const k = m > R ? R / m : 1;
-    if (knob.current) knob.current.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
-    // A small dead zone so a resting thumb doesn't creep.
-    const v = m < 7 ? 0 : Math.min(1, (m - 7) / (R - 7));
+    let [dx, dy] = localDelta(e.clientX - stickAt.current[0], e.clientY - stickAt.current[1]);
+    let m = Math.hypot(dx, dy);
+    // Past the rim of the stick its middle comes along with the thumb, so turning back answers at once
+    // instead of after the thumb has travelled all the way home.
+    if (m > R && root.current) {
+      const k = (m - R) / m;
+      stickAt.current = [stickAt.current[0] + (e.clientX - stickAt.current[0]) * k, stickAt.current[1] + (e.clientY - stickAt.current[1]) * k];
+      const [bx, by] = localXY(stickAt.current[0], stickAt.current[1], root.current.getBoundingClientRect());
+      if (base.current) base.current.style.transform = `translate(${bx - R}px, ${by - R}px)`;
+      dx *= R / m;
+      dy *= R / m;
+      m = R;
+    }
+    if (knob.current) knob.current.style.transform = `translate(${dx}px, ${dy}px)`;
+    // A small dead zone so a resting thumb doesn't creep; a full run by a little past half way out.
+    const v = m < STICK_DEAD ? 0 : Math.min(1, (m - STICK_DEAD) / (R * STICK_FULL - STICK_DEAD));
     pad.current.stick(m ? (dx / m) * v : 0, m ? (dy / m) * v : 0);
   };
   const stickUp = (e: React.PointerEvent) => {
@@ -514,6 +565,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               </div>
             )}
             <div className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-semibold leading-none">{who2 || surname(who.pl.n)}</div>
+            <div ref={meter} className="nbp-meter" style={{ opacity: 0 }} aria-hidden>
+              <div ref={meterGood} className="nbp-meter-good" />
+              <div ref={meterBest} className="nbp-meter-best" />
+              <div ref={meterFill} className="nbp-meter-fill" />
+            </div>
           </div>
         )}
 
@@ -662,7 +718,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
 
         {tip && who && !no3d && mode === "shoot" && (
           <div className="pointer-events-none absolute inset-x-0 bottom-3 text-center">
-            <span className="inline-block rounded-lg bg-background/80 px-3 py-1.5 text-xs font-semibold">Left thumb moves. Hold SHOOT, let go when the ring closes on the circle.</span>
+            <span className="inline-block rounded-lg bg-background/80 px-3 py-1.5 text-xs font-semibold">Left thumb moves. Hold SHOOT and let go when the bar beside him reaches the gold band.</span>
           </div>
         )}
 

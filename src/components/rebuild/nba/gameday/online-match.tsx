@@ -159,6 +159,7 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onScore, onClose
           contest: () => guestLink.contest(),
           steal: () => guestLink.steal(),
           swap: () => guestLink.swap(),
+          take: (i) => guestLink.take(i),
           callCover: (c) => guestLink.callCover(c),
         }
       : null;

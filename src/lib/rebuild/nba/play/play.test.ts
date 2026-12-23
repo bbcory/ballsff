@@ -239,7 +239,8 @@ describe("five on five with a person on offense", () => {
 
   it("standing still runs out the shot clock", () => {
     const sim = setup();
-    for (let k = 0; k < 24 * 60 + 5 && sim.results.length === 0; k++) sim.step();
+    // A foul on the floor stops the clock for a breath, so allow for a couple of whistles.
+    for (let k = 0; k < 60 * 60 && sim.results.length === 0; k++) sim.step();
     expect(sim.results[0]?.k === "clock" || sim.results[0]?.k === "steal").toBe(true);
   });
 
@@ -327,11 +328,54 @@ describe("defense you play", () => {
     expect(bad).toBeGreaterThan(off + 0.03);
   }, 120_000);
 
-  it("jumping at everything is worse than leaving it to the computer", () => {
+  it("mashing CONTEST buys nothing over leaving it to the computer", () => {
+    // With no shot going up the button is "hands up": slower feet, a quicker jump. Holding it all trip is a wash.
     const off = many((s) => guard(140, s, () => {}).ppt);
     const jumpy = many((s) => guard(140, s, (sim, k) => void (k % 5 === 0 && sim.contest(1))).ppt);
-    expect(jumpy).toBeGreaterThan(off + 0.03);
+    expect(jumpy).toBeGreaterThan(off - 0.03);
   }, 120_000);
+  it("CONTEST with no shot up keeps his feet on the floor; with one going up he leaves it", () => {
+    const sim = new HoopSim({ seed: 3, off: O, def: D, mode: "half", human: [false, true] });
+    for (let k = 0; k < 20; k++) sim.step();
+    const me = sim.ents[sim.ctrl[1]]!;
+    sim.contest(1);
+    expect(me.jump).toBe(0);
+    expect(me.hands).toBeGreaterThan(0);
+    const h = sim.handler()!;
+    me.x = h.x;
+    me.y = h.y - 3;
+    sim.gather(h, true);
+    sim.contest(1);
+    expect(me.jump).toBeGreaterThan(0);
+  });
+  it("SWITCH takes the man on the ball first, then the next nearest", () => {
+    const sim = new HoopSim({ seed: 3, off: O, def: D, mode: "half", human: [false, true] });
+    for (let k = 0; k < 30; k++) sim.step();
+    const on = sim.handler()!.man;
+    const far = sim.side(1).find((d) => d.i !== on)!;
+    sim.take(1, far.i);
+    expect(sim.ctrl[1]).toBe(far.i);
+    sim.swap(1);
+    expect(sim.ctrl[1]).toBe(on);
+    sim.swap(1);
+    expect(sim.ctrl[1]).not.toBe(on);
+  });
+  it("a free throw is shot from the line, and one left alone goes up by itself", () => {
+    const sim = new HoopSim({ seed: 8, off: O, def: D, mode: "half", human: [true, false] });
+    for (let k = 0; k < 30; k++) sim.step();
+    const h = sim.handler()!;
+    sim.whistle(h, sim.ents[h.man]!, 2);
+    expect(sim.phase).toBe("ft");
+    const y0 = h.y;
+    let far = 0;
+    for (let k = 0; k < 30 * 60 && sim.phase === "ft"; k++) {
+      sim.step();
+      far = Math.max(far, Math.abs(h.y - y0), h.z);
+    }
+    expect(sim.phase).not.toBe("ft");
+    expect(far).toBeLessThan(0.2);
+    expect(h.st.fta).toBe(2);
+  });
 
   it("coverages do what they say", () => {
     const man = guard(300, 41, () => {}, "man", false);
@@ -374,7 +418,7 @@ describe("misses, whistles and the line", () => {
 
   it("free throws follow the free-throw rating", () => {
     const good = tally(team(75, { ft: 92 }), team(75, {}, "b"), 400).ft;
-    const bad = tally(team(75, { ft: 50 }), team(75, {}, "b"), 400).ft;
+    const bad = tally(team(75, { ft: 50 }), team(75, {}, "b"), 1400).ft;
     expect(good).toBeGreaterThan(0.82);
     expect(bad).toBeLessThan(0.68);
   }, 60_000);

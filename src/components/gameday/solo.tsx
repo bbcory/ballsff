@@ -14,10 +14,10 @@ import { Sheet } from "./parts";
 import type { Start } from "./play";
 
 const HOOP_HOW: [string, string][] = [
-  ["Shoot", "Hold SHOOT and let go when the ring closes on the circle at your feet. Close to the rim it's a lay-up or a dunk."],
+  ["Shoot", "Hold SHOOT. A bar fills beside your player: let go in the gold band, green is good too. Close to the rim it's a lay-up or a dunk."],
   ["Pass", "PASS goes where the stick points, or tap the man you want. You become whoever catches it."],
-  ["Beat your man", "MOVE is a dribble move the way the stick points. Go against the way he's leaning. Mash it and you lose the ball."],
-  ["Defense", "Stay in front with the stick. CONTEST a shot at the top of his jump. STEAL when the ball is loose: mid-move or just caught."],
+  ["Beat your man", "MOVE is a dribble move, picked by the stick: sideways is a crossover, at the rim is a blow-by, away from it is a step back, no stick is a hesitation. You get a burst of speed out of it. Go against the way he's leaning. Mash it and you lose the ball."],
+  ["Defense", "Stay in front with the stick. CONTEST puts your hands up, and jumps when a shot is going up. STEAL when the ball is loose: mid-move or just caught. Mash it and you foul. SWITCH takes the man on the ball; tap any teammate to take him instead."],
   ["Calls", "The cards on the left run a play for you, or change your defense."],
   ["Leaving", "Hold the phone sideways. A back swipe pauses, and Leave game is the way out."],
 ];

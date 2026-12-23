@@ -302,7 +302,7 @@ export function defend(sim: HoopSim, side: 0 | 1) {
       const r = rimDist(px, py) || 1;
       const far = r > 24 && h.pl.a.tp < 70 ? 2.2 : 0;
       // In the backcourt he waits for the ball out past the arc (pressure picks up full court).
-      const gap = Math.max(clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1), 1.9, 6.5), press ? 0 : r - 28);
+      const gap = Math.max(clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1), 2.6, 6.5), press ? 0 : r - 28);
       d.tx = px + ((CT.rimX - px) / r) * gap;
       d.ty = py + ((CT.rimY - py) / r) * gap;
       // Reach for it now and then; good hands against a loose handle get there.
@@ -341,7 +341,7 @@ export function defend(sim: HoopSim, side: 0 | 1) {
         const r = rimDist(shooter.x, shooter.y) || 1;
         d.tx = shooter.x + ((CT.rimX - shooter.x) / r) * 2.7;
         d.ty = shooter.y + ((CT.rimY - shooter.y) / r) * 2.7;
-        if (auto && d.react === 0 && d.jump === 0 && d.stun <= 0 && near < 5.2) {
+        if ((auto || d.hands > 0) && d.react === 0 && d.jump === 0 && d.stun <= 0 && near < 5.2) {
           d.jump = 28;
           d.react = -1;
         }

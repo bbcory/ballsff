@@ -10,7 +10,7 @@
  */
 import * as THREE from "three";
 import { CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
-import type { Ent } from "@/lib/rebuild/nba/play/sim";
+import { MOVES, type Ent } from "@/lib/rebuild/nba/play/sim";
 import { lookOf, PLAIN, type Look } from "./looks";
 
 const TAU = Math.PI * 2;
@@ -1016,6 +1016,17 @@ export class Rig {
       poleR.set(0.8, -0.5, -0.3);
       poleL.set(-0.8, -0.5, -0.3);
       wristR = wristL = -0.5;
+      if (e.hands > 0 && e.jump <= 0 && e.stun <= 0) {
+        // Hands up, ready to go: taller, both arms high in the shooter's eyes.
+        drop = 0.05 * H;
+        spinePitch = 0.1;
+        hi.set(ballSide * (L.shX + 0.04 * H), H * 1.2, H * 0.17);
+        lo.set(-ballSide * (L.shX + 0.08 * H), H * 1.06, H * 0.15);
+        poleR.set(0.7, -0.6, 0.2);
+        poleL.set(-0.7, -0.6, 0.2);
+        wristR = wristL = -0.9;
+        rateR = rateL = 24;
+      }
       if (e.jump > 0) {
         // Up to contest: the near hand goes straight at the ball.
         _b.copy(b);
@@ -1097,13 +1108,44 @@ export class Rig {
         spinePitch += 0.08;
       } else {
         dribbling = true;
-        drop = Math.max(drop, 0.05 * H + (e.mv > 0 ? 0.08 * H : 0) + crossing * 0.03 * H);
-        spinePitch += 0.1 + (e.mv > 0 ? 0.18 : 0);
+        // Sizing his man up he sits low and wide, the ball out on his hip; on the run he comes up out of it.
+        const sit = 1 - run;
+        stance = lerp(stance, 0.105 * H, sit);
+        drop = Math.max(drop, (0.05 + 0.045 * sit) * H + (e.mv > 0 ? 0.07 * H : 0) + crossing * 0.03 * H);
+        spinePitch += 0.1 + 0.1 * sit + (e.mv > 0 ? 0.16 : 0);
+        hipPitch += 0.08 * sit;
+        if (e.burst > 0 && e.mv <= 0) {
+          // Out of the move: shoulder down, gone.
+          const k = clamp(e.burst / 36, 0, 1);
+          spinePitch += 0.2 * k;
+          drop += 0.03 * H * k;
+        }
         if (e.mv > 0) {
-          const k = Math.sin((e.mv / 13) * Math.PI);
-          hipRoll += -this.side * 0.2 * k;
-          spineRoll += -this.side * 0.24 * k;
-          spineYaw += this.side * 0.3 * k;
+          const kind = MOVES[e.mk] ?? "cross";
+          const k = Math.sin(clamp(e.mv / 14, 0, 1) * Math.PI);
+          if (kind === "hesi") {
+            // Rises up like the shot is coming, eyes on the rim, then sinks back into it.
+            drop -= 0.1 * H * k;
+            spinePitch -= 0.3 * k;
+            lookAt = cx.rim;
+            lookK = 1;
+          } else if (kind === "back") {
+            // Step back: hips sit behind him, chest stays over the ball.
+            hipZ = -0.09 * H * k;
+            drop += 0.04 * H * k;
+            spinePitch += 0.12 * k;
+            hipRoll += -this.side * 0.1 * k;
+          } else if (kind === "burst") {
+            spinePitch += 0.22 * k;
+            hipRoll += -this.side * 0.12 * k;
+            spineYaw += this.side * 0.2 * k;
+          } else {
+            // Crossover: the whole body throws one way and the ball goes the other.
+            hipRoll += -this.side * 0.26 * k;
+            spineRoll += -this.side * 0.3 * k;
+            spineYaw += this.side * 0.38 * k;
+            drop += 0.03 * H * k;
+          }
         }
       }
     }
@@ -1335,7 +1377,7 @@ export class Rig {
         const beat = this.drib % 1;
         const top = H * (0.44 - crossing * 0.14 - (e.mv > 0 ? 0.06 : 0));
         const y = CT.ballR + (top - CT.ballR) * Math.abs(Math.cos(Math.PI * beat)) ** 1.25;
-        _bt.set(sd * 0.19 * H, y, 0.13 * H + clamp(vf, -4, 14) * 0.045 + crossing * 0.05 * H);
+        _bt.set(sd * 0.2 * H, y, 0.09 * H + clamp(vf, -4, 14) * 0.05 + crossing * 0.07 * H);
         this.bl.x = lerp(this.bl.x, _bt.x, K(20));
         this.bl.z = lerp(this.bl.z, _bt.z, K(20));
         this.bl.y = lerp(lerp(this.bl.y, _bt.y, K(26)), y, this.dribK);
@@ -1345,7 +1387,7 @@ export class Rig {
         const off = sd >= 0 ? hL : hR;
         const hs = sd >= 0 ? 1 : -1;
         hand.set(this.bl.x + hs * 0.05, ride + CT.ballR * 0.9, this.bl.z - 0.22);
-        (sd >= 0 ? poleR : poleL).set(hs * 0.8, -0.2, -0.6);
+        (sd >= 0 ? poleR : poleL).set(hs * 0.4, -0.3, -0.9);
         if (sd >= 0) {
           glueR = this.dribK;
           wristR = 0.9 - (this.bl.y / top) * 0.9;
@@ -1354,8 +1396,11 @@ export class Rig {
           wristL = 0.9 - (this.bl.y / top) * 0.9;
         }
         // The other arm keeps his man off.
-        off.set(-hs * (L.shX + 0.12 * H), H * 0.6, 0.18 * H);
-        (sd >= 0 ? poleL : poleR).set(-hs * 0.9, -0.3, -0.2);
+        // The other arm keeps his man off: forearm across in front of him, elbow down.
+        off.set(-hs * (L.shX * 0.75), (L.shY - ch[0]!) - 0.2 * H, (0.2 + 0.03 * run) * H);
+        (sd >= 0 ? poleL : poleR).set(-hs * 0.55, -0.85, -0.25);
+        if (sd >= 0) wristL = -0.4;
+        else wristR = -0.4;
       } else if (ballT) {
         // Never further than he can reach.
         const sh = _c.set(L.shX * 0.4, L.shY - ch[0]!, 0);

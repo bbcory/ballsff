@@ -12,6 +12,7 @@
  * second, and only for the guest's own team.
  */
 import { CT } from "./court";
+import { IDEAL, LIFT, SHOT } from "./shot";
 import { COVERS, HZ, IN, PLAYS, type Ent, type Ev, type HoopSim, type ShotKind } from "./sim";
 
 const PHASES = ["live", "dead", "ft", "final"] as const;
@@ -83,7 +84,7 @@ export class HostLink {
         Math.round(p.dir * 100),
         Math.round(p.vx * 10),
         Math.round(p.vy * 10),
-        (p.jump > 0 ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (s ? 4 : 0) | (s && s.auto ? 8 : 0) | (p.side ? 16 : 0),
+        (p.jump > 0 ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (s ? 4 : 0) | (s && s.auto ? 8 : 0) | (p.side ? 16 : 0) | (p.hands > 0 ? 32 : 0) | (p.mv > 0 ? 64 : 0) | (p.mk << 7),
         s ? s.t : 0,
         s ? s.rel : 0,
         s ? KINDS.indexOf(s.kind) * 100 + Math.round(s.pw * 10) : 0,
@@ -136,6 +137,7 @@ export class HostLink {
     else if (code === IN.contest) sim.contest(g);
     else if (code === IN.steal) sim.steal(g);
     else if (code === IN.swap) sim.swap(g);
+    else if (code === IN.take) sim.take(g, Math.round(a));
     else if (code === IN.cover && COVERS[a]) sim.callCover(g, COVERS[a]!);
     // Only this phone decides who sits in a seat.
     else if (code === IN.seat) return false;
@@ -209,6 +211,9 @@ export class GuestLink {
       p.vy = s.e[o + 5]! / 10;
       p.jump = f & 1 ? Math.max(p.jump, 1) : 0;
       p.stun = f & 2 ? Math.max(p.stun, 1) : 0;
+      p.hands = f & 32 ? 1 : 0;
+      p.mv = f & 64 ? Math.max(p.mv, 1) : 0;
+      p.mk = (f >> 7) & 3;
       p.since = s.e[o + 11]!;
       p.man = s.e[o + 12]!;
       p.tx = p.x;
@@ -219,7 +224,7 @@ export class GuestLink {
         const t = s.e[o + 7]!;
         // Keep the shot's own clock running forward on this phone; never wind it back to an older snap.
         if (!p.shot || p.shot.kind !== kind || s.e[o + 8]! !== p.shot.rel) {
-          p.shot = { kind, t, ideal: IDEAL_OF[kind], lift: LIFT_OF[kind], rel: s.e[o + 8]!, read: { spot: 1, three: false, dist: 0, kind, base: 0 }, pw, gw: pw + 3.5, auto: (f & 8) > 0, open: 0, gx: p.x, gy: p.y };
+          p.shot = { kind, t, ideal: IDEAL[kind], lift: LIFT[kind], rel: s.e[o + 8]!, read: { spot: 1, three: false, dist: 0, kind, base: 0 }, pw, gw: pw + SHOT.goodPad, auto: (f & 8) > 0, open: 0, gx: p.x, gy: p.y };
         } else p.shot.t = Math.max(p.shot.t, t);
         p.act = "shoot";
       } else {
@@ -301,6 +306,9 @@ export class GuestLink {
   swap() {
     this.out.push([IN.swap, 0, 0]);
   }
+  take(i: number) {
+    this.out.push([IN.take, i, 0]);
+  }
   callCover(cover: (typeof COVERS)[number]) {
     this.out.push([IN.cover, COVERS.indexOf(cover), 0]);
   }
@@ -319,6 +327,3 @@ export class GuestLink {
     return this.out.splice(0);
   }
 }
-
-const IDEAL_OF: Record<ShotKind, number> = { jumper: 34, layup: 24, dunk: 22, ft: 34 };
-const LIFT_OF: Record<ShotKind, number> = { jumper: 10, layup: 8, dunk: 8, ft: 34 };
