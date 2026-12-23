@@ -8,6 +8,7 @@ import type { Pos } from "@/lib/rebuild/types";
 import type { CareerPlayer, DraftPick, DraftView, Fact, GameAsk, GameMode, GameResult, Now, Person, SeasonLine, SeasonView, Step, Todo, WorldKit } from "../../contract";
 import { ORIGINS as CONTRACT_ORIGINS } from "../../contract";
 import { COLLEGE_AWARDS, STARTERS_AT, canDeclare, confOf, closeSeason, collegeCast, collegePlayed, collegeTodos, collegeWithout, collegeYear, isStarter, mustLeave, placeOf, portalOffers, seasonScore, shareAt, tagOf } from "./college";
+import { drillById, drillReward } from "./drills";
 import { draftFacts, draftGrade, draftViewOf, enterClass, gradeParts, pickFromGrade, runDraft } from "./draft";
 import { FOOTBALL_GEAR } from "./gear";
 import { HS_GAMES, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, refreshInterest, starsAfter, starsShown } from "./hs";
@@ -135,6 +136,26 @@ export function actOn(w0: NflWorld, p: CareerPlayer, todo: string, input?: { opt
     return step(w, facts, notes, player);
   }
 
+  // The weekly practice drill (college and pro): training points and the position coach's trust.
+  const drill = /^(c|p):drill:(.+):([a-z-]+)$/.exec(todo);
+  if (drill) {
+    const score = clamp(Math.round(input?.score ?? 50), 0, 100);
+    const r = drillReward(score);
+    const def = drillById(drill[3] as string);
+    if (r.points) player.points = r.points;
+    if (drill[1] === "c" && w.col) {
+      w.col.pos.trust = clamp(w.col.pos.trust + r.trust, 0, 100);
+      (w.col.run.drilled ??= []).push(Number(drill[2]));
+    } else if (drill[1] === "p" && w.pro) {
+      (w.pro.drilled ??= []).push(drill[2] as string);
+      const me = leagueMe(w.pro.league, p);
+      if (me) me.tr = clamp((me.tr ?? 60) + r.trust, 0, 100);
+    }
+    notes.push(`${def?.name ?? "Practice"}: ${score}. ${r.points ? `${r.points} training point${r.points === 1 ? "" : "s"}.` : "Nothing earned this time."}`);
+    if (score >= 90) facts.push({ k: "drill.best", v: drill[3] as string, t: `Best rep of the day in ${def?.name ?? "practice"}` });
+    return step(w, facts, notes, player);
+  }
+
   switch (w.stage) {
     case "hs":
       actHs(w, p, todo, opt, facts, notes, player);
@@ -143,7 +164,7 @@ export function actOn(w0: NflWorld, p: CareerPlayer, todo: string, input?: { opt
       actCollege(w, p, todo, opt, facts, notes, player);
       break;
     case "predraft":
-      actPre(w, p, todo, opt, facts, notes, player);
+      actPre(w, p, todo, opt, facts, notes, player, input?.score);
       break;
     case "pro":
       actPro(w, p, todo, opt, facts, notes, player);
@@ -306,11 +327,11 @@ function buildLeague(w: NflWorld, p: CareerPlayer, notes: string[]) {
   void notes;
 }
 
-function actPre(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefined, facts: Fact[], notes: string[], player: NonNullable<Step<NflWorld>["player"]>) {
+function actPre(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefined, facts: Fact[], notes: string[], player: NonNullable<Step<NflWorld>["player"]>, score?: number) {
   if (todo === "pre:league") return buildLeague(w, p, notes);
   if (!w.pro) return;
   if (todo === "pre:draft") return draftNight(w, p, facts, notes, player);
-  preAct(w, p, todo, opt, facts, notes);
+  preAct(w, p, todo, opt, facts, notes, score);
 }
 
 /** The draft itself, then the undrafted market, then the rest of his first offseason. */

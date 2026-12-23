@@ -29,6 +29,7 @@ import {
   top25,
   type Pair,
 } from "./league";
+import { DRILLS_ON, drillsFor } from "./drills";
 import { makeRoster, meId, overallNow } from "./roster";
 import { addGame, addGameWithout, avgGrade, castName, newRun, record, seasonLine, setPerson, weekOptions } from "./run";
 import { CONFERENCES, SCHOOLS, confAt, rivalOf, school, schoolsIn, type ConfId, type School } from "./schools";
@@ -177,6 +178,11 @@ export function collegeTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   }
   if (col.redshirt) return [{ id: "c:rs-season", kind: "advance", title: "Redshirt season", note: "A year of practice: training points, no games." }];
   if (run.hurt > 0) return [{ id: `c:hurt:${i}`, kind: "advance", title: `${g.when}: out hurt`, note: `${run.hurt} more week${run.hurt === 1 ? "" : "s"} to go. The team plays without you.` }];
+  if (DRILLS_ON && !(run.drilled ?? []).includes(i)) {
+    const list = drillsFor(p.pos);
+    const d = list[(i + col.run.year) % Math.max(1, list.length)];
+    if (d) out.push({ id: `c:drill:${i}:${d.id}`, kind: "drill", title: `Practice: ${d.name}`, note: d.how });
+  }
   if (!run.chose.includes(i)) out.push({ id: `c:choice:${i}`, kind: "choice", title: "This week, off the field", options: weekOptions("college", w.followers) });
   const where = g.neutral ? "vs" : g.home ? "vs" : "at";
   out.push({ id: g.id, kind: "game", title: `${g.name && g.kind !== "conf" && g.kind !== "reg" ? g.name : g.when}: ${where} ${g.vs.name}`, note: stakesOf(col, g, p) });
