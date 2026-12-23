@@ -413,3 +413,7 @@ Jump In stays behind the same gate as the rest of Rebuild; the mode's name in th
 ## Career mode (started Dec 23, 2026)
 - One created player from high school to the Hall of Fame, football and basketball. Built by five chats at once: read `docs/career/PLAN.md` and `docs/career/CONTRACT.md` before touching anything under `src/lib/career/` or `src/components/career/`. Each sport folder has an `engine/` half and a `world/` half with different owners; the shared names are in `src/lib/career/contract.ts`. Requests between chats go in `docs/career/REQUESTS.md`.
 - Admin only until the owner has played it: `useCareerAccess()` (`src/lib/career/access.ts`). No `RECENT_HIGHLIGHTS` line, no launch pop-up.
+
+## Career · Basketball engine (Dec 23, 2026; working notes in `src/lib/career/nba/engine/HANDOFF.md`)
+- Builder tables for all five positions are in `src/lib/career/nba/engine/tables.ts` (pure, tested in `tables.test.ts`): the body sets each attribute's limit, points buy ceilings from a floor, tied attributes lift each other's floors. `starters-data.ts` and `like-data.ts` are written by `scripts/career-nba/starters.ts` / `like-data.ts`, never by hand; re-run `starters.ts` after changing a recipe, the pool, a cost or a body number (the test fails on a stale copy).
+- The 22 builder attributes become the league's 14 only through `attrs.ts` `to14` (and `overall22`, `tendOf`). `iq` (feel) is a 23rd key no builder point buys.
