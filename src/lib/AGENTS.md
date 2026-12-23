@@ -431,3 +431,7 @@ Jump In stays behind the same gate as the rest of Rebuild; the mode's name in th
 
 - **Career high school scaling and the scramble (Dec 23, 2026, Cory's first playtest).** Played football below the pros goes through `onScale` in `career/nfl/engine/me.ts`: both teams and he move up together so the average starter sits at the 79 the sim is tuned for (real gaps kept, legs above 84 squeezed). High school asks set teammates and opponents relative to him (`askOf` in `nfl/world/world.ts`): a star is better than nearly everyone and his teammates are a few points below him. In `rebuild/play/sim.ts` the defense now plays a quarterback who leaves the pocket (`hunt`: two men, four once he turns upfield). Measure with `scripts/gameday/scramble.ts` after touching either.
 - `career/nba/world/index.ts` must not use top-level `await` (some iPhones never finish such a module). The registry waits on `ready()`.
+
+### Career difficulty below the pros (Dec 23, 2026)
+- The playable basketball sim is tuned for pro ratings. Anything played below the pros goes through `onScale` (`career/nba/world/ratings.ts`), which lifts everyone on the floor by the same amount so the gaps stay and dribble moves work. Check with `bun scripts/gameday/blowby.ts`: a 4-star guard gets by his man about 7 times in 10.
+- High school football team gaps are set in `career/nfl/world/world.ts` `askOf`; the computer's running back is checked with `bun scripts/gameday/handoff.ts [up|right|smart]` (about 3 to 4 a carry in high school, 4 to 5 in the pros).

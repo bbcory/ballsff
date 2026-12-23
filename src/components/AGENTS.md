@@ -156,3 +156,9 @@
 
 - **The players are one shared athlete (Dec 23, 2026, Cory: "start from ground zero").** `components/rebuild/athlete/athlete.ts` owns the bodies (a modelled man per sport, real clothes, 25 joints) and the motion capture: it mixes whole-body recordings by speed and direction, plants feet, leans into cuts and bends arms to targets. The sports' rigs (`nba/gameday/player3d.ts`, `gameday/stage3d.ts`) still decide WHAT he does on their small old skeletons and hand it over as a `Drive`; `body`/`legs`/`arms` say how much follows that instead of the recording. Until the files arrive (or with no signal) the old plain players show. Files are named by contents; remake with `scripts/athlete` (README there), never by hand.
 - Basketball's thumb is in SCREEN directions: always go through `Court3D.steer`, or a change of ends runs him backwards while the camera swings.
+
+### Players' movement and the football in their hands (Dec 23, 2026)
+- `rebuild/athlete/match.ts` picks how a player moves: motion matching over `match-<hash>.bin` (4 minutes of recorded walks, runs, starts, stops, cuts, backpedals and slides). `Athlete.move` asks it about every 0.12 s; standing still uses the old loops. Don't go back to cross-fading speed loops: that is what made walking look wrong.
+- Going slower than anybody walks (`CREEP`) plays a real walk slower. A foot left behind takes a small catch-up step (`hop`) instead of sliding.
+- After touching either, run `bun scripts/athlete/steps.ts` (recording speed against wanted speed in every direction, and the cost for 22 players) and look at `scripts/athlete/hoops.html` strips.
+- Football hands go on the ball, not the other way round: `Athlete.hug` puts a palm on the ball's skin. Pocket hold and throw are the recorded `throw` clip (`top` = waist up only while he moves). The tuck is set in `Rig.embody`. The held ball is drawn at `HELD` of its flying size. `scripts/athlete/down.html` shows a whole real down up close.

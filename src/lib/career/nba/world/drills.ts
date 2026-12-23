@@ -13,7 +13,7 @@ import { HZ, HoopSim, topOf, type Ent, type Ev, type PPlayer } from "@/lib/rebui
 import type { NPos } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer } from "../../contract";
 import { fullMate, makeMate } from "./people";
-import { meId, mePlayer, overall } from "./ratings";
+import { liftBy, meId, mePlayer, overall, TUNED } from "./ratings";
 
 export type DrillId = "spot" | "pull" | "ft" | "finish" | "post" | "cones" | "pnr" | "slide" | "rim" | "box" | "lane" | "sprint" | "vert" | "shoot";
 export interface Words { big: string; top: string; low: string }
@@ -101,15 +101,18 @@ export class Drill {
     const lift = (mine: number): { lift: [number, number] } => ({ lift: this.def.side === 0 ? [mine, 0] : [-mine, 0] });
     const career = { team: this.def.side, id: this.id, chem: 90, trust: 60 };
     const bigs: NPos = "C";
+    // One on one before the pros is played on the same scale his games are (ratings.ts `onScale`), so a move that works
+    // in practice works on Friday.
+    const up = (x: PPlayer) => liftBy(x, Math.max(0, TUNED + 1 - lvl));
     const pos = p.pos as NPos;
     if (SHOTS.includes(kind)) this.sim = new HoopSim({ seed, off: [this.me], mode: "shoot", ...(kind === "ft" ? { ease: -1.2 } : {}) });
     else if (RUNS.includes(kind)) {
       const at = kind === "cones" ? WEAVE : kind === "lane" ? PAINT : [[25, 45] as XY];
       this.sim = new HoopSim({ seed, off: [this.me], def: kind === "vert" ? [] : at.map((_, k) => man(`c${k}`, pos, -4)), mode: "shoot" });
-    } else if (kind === "pnr") this.sim = new HoopSim({ seed, off: [this.me, pro("s", "SG"), pro("b", bigs)], def: [foe("d0", pos, -3), foe("d1", "SG", -3), foe("d2", bigs, -3)], mode: "half", human: [true, false], career });
+    } else if (kind === "pnr") this.sim = new HoopSim({ seed, off: [up(this.me), pro("s", "SG"), pro("b", bigs)], def: [up(foe("d0", pos, -3)), up(foe("d1", "SG", -3)), up(foe("d2", bigs, -3))], mode: "half", human: [true, false], career });
     else if (kind === "box") this.sim = new HoopSim({ seed, off: [man("s", "SG", -6), man("o", pos)], def: [man("d", "SG", -10), this.me], mode: "half", human: [false, true], career });
     else if (this.def.side === 1) this.sim = new HoopSim({ seed, off: [pro("o", kind === "rim" ? "SF" : pos)], def: [this.me], mode: "half", human: [false, true], career, ...lift(0.06 + Math.max(0, 76 - lvl) * 0.002) });
-    else this.sim = new HoopSim({ seed, off: [this.me], def: [foe("d", kind === "finish" || kind === "post" ? bigs : pos, -3)], mode: "half", human: [true, false], career, ...lift(kind === "finish" ? 0.2 : 0.12) });
+    else this.sim = new HoopSim({ seed, off: [up(this.me)], def: [up(foe("d", kind === "finish" || kind === "post" ? bigs : pos, -3))], mode: "half", human: [true, false], career, ...lift((kind === "finish" ? 0.2 : 0.12) * (lvl < 70 ? 0.6 : 1)) });
     this.setUp();
   }
 

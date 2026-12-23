@@ -23,7 +23,7 @@ import { autoPlan, buildSide, type RotationPlan } from "@/lib/rebuild/nba/rotati
 import { BX, type NPlayer } from "@/lib/rebuild/nba/types";
 import { clamp } from "@/lib/rebuild/nba/play/court";
 import { HoopSim, HZ, type PPlayer, type PStat } from "@/lib/rebuild/nba/play/sim";
-import { asLeague, meId, mePlayer, overall } from "../world/ratings";
+import { asLeague, meId, mePlayer, onScale, overall } from "../world/ratings";
 import { LEVELS } from "../world/sim";
 import { setAutoBadges } from "@/lib/rebuild/nba/play/career";
 import { badgesOfPlayer } from "./badges";
@@ -145,7 +145,9 @@ export class CareerGame {
     const me = mePlayer(ask.player, lift);
     const us = roster.some((p) => p.id === id) ? roster.map((p) => (p.id === id ? me : p)) : [me, ...roster];
     const them = ask.them.roster as PPlayer[];
-    for (const p of [...us, ...them]) this.players.set(p.id, atLevel(p, ask.level));
+    const five = (r: PPlayer[]) => [...r].sort((x, y) => asLeague(y).ovr - asLeague(x).ovr).slice(0, 5);
+    const start = [...five(us.filter((p) => p.id !== id)), ...five(them)];
+    for (const p of onScale([...us, ...them], start, ask.level)) this.players.set(p.id, ask.level === "pro" ? p : { ...p, td: atLevel(p, ask.level).td });
     const usL = us.map((p) => atLevel(asLeague(p), ask.level));
     const themL = them.map((p) => atLevel(asLeague(p), ask.level));
     const all = [...usL, ...themL];

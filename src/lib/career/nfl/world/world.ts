@@ -500,11 +500,12 @@ export function askOf(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode
     const hs = w.hs;
     const g = hs.run.games.find((x) => x.id === todo) ?? (hs.run.games.find((x) => !x.res) as SchedGame);
     // High school is played around him: a recruit is the best player on most fields he walks onto, more so the more stars
-    // he has. His own team is a step closer to him than the other one, and how good either is still varies by school.
+    // he has. His own team is a step closer to him than the other one, and how good either is still varies by school, but not by much: a few
+    // points across a whole line and the back behind it runs for ten a carry without him (Cory, Dec 23, 2026).
     const mine = overallNow(p);
     const gap = clamp(6 + (hs.stars - 3) * 2.2, 3, 10);
-    const usStr = Math.round(mine - gap + 3 + (hs.str - 52) * 0.35);
-    const themStr = Math.round(mine - gap + (g.str - hs.str) * 0.8);
+    const usStr = Math.round(mine - gap + 2.6 + (hs.str - 52) * 0.35);
+    const themStr = Math.round(mine - gap + 0.5 + (g.str - hs.str) * 0.45);
     const us = makeRoster(w.seed, `hs:${hs.team.ab}`, usStr, "hs", w.start);
     const them = makeRoster(w.seed, `hs:${g.vs.ab}:${g.id}`, themStr, "hs", w.start);
     return {

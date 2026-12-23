@@ -627,12 +627,12 @@ export class PlaySim {
         if (e.pose === "rush" && b && e.role.startsWith("DL")) {
           e.blk = b.id;
           b.eng = e.id;
-          e.shedAt = clamp((inside ? 2.05 : 1.9) + (A(b.p, "rbk") - A(e.p, "rsh")) * 0.055 + rng.normal() * 0.5 + ease * 0.4 + (b.ab === "anchor" ? 0.3 : 0) - (e.ab === "wrecker" ? 0.25 : 0), 0.6, 4.5) * (1 - key * 0.09);
+          e.shedAt = clamp((inside ? 2.35 : 1.95) + (A(b.p, "rbk") - A(e.p, "rsh")) * 0.055 + rng.normal() * 0.5 + ease * 0.4 + (b.ab === "anchor" ? 0.3 : 0) - (e.ab === "wrecker" ? 0.25 : 0), 0.6, 4.5) * (1 - key * 0.09);
         } else if (e.pose === "rush") {
           // A blitzer nobody picked up is charging at the quarterback: he has to find the ball before he can chase it.
           // Often he guesses the wrong gap and runs himself out of the play.
           e.readAt = clamp(0.62 - (A(e.p, "awr", 68) - 70) * 0.008 + misdirection * 0.5 + Math.abs(rng.normal()) * 0.15, 0.35, 1.1) + (rng.next() < 0.45 ? 1 : 0);
-        } else e.readAt = clamp((inside ? 0.46 : 0.42) - (A(e.p, "awr", 68) - 70) * 0.008 + misdirection + Math.abs(rng.normal()) * 0.15 + ease * 0.15 - wise, wise ? 0.12 : 0.2, 1.2);
+        } else e.readAt = clamp((inside ? 0.54 : 0.42) - (A(e.p, "awr", 68) - 70) * 0.008 + misdirection + Math.abs(rng.normal()) * 0.15 + ease * 0.15 - wise, wise ? 0.12 : 0.2, 1.2);
       }
     }
     const man = (d: string, o: string) => {
@@ -2740,7 +2740,7 @@ export function botRun(sim: PlaySim) {
   const away = c.x >= near.x ? 1 : -1;
   // Still getting to the hole: stay on the design unless someone is right there.
   if (nd < 4.5 && !onTrack) sim.steerRun(away * 0.7);
-  // He doesn't see every tackler coming: about half of them he tries to shake, the rest he runs into. (Dec 22, 2026:
+  // He doesn't see every tackler coming: half of them he tries to shake, the rest he runs into. (Dec 22, 2026:
   // he used to juke every one, on time, which made a defender's dive tackle whiff nearly every time it was tried.)
   const sees = (Math.round(near.sx * 7 + near.sy * 13 + c.sx * 3) + sim.ents.length) % 2 === 0;
   if (nd < 1.7 && sees) sim.juke(away);

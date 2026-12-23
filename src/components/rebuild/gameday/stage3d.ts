@@ -31,6 +31,17 @@ import { buildStadium, type Stadium } from "./stadium3d";
 const HALF = FIELD_W / 2;
 /** Players are drawn bigger than life so they read on a phone (the sim's distances are unchanged). */
 const PS = 1.5;
+/** The ball in somebody's hands: how much of its flying size, and how thick it is then. */
+const HELD = 0.62;
+const BALL_R = 0.158 * PS * 0.98 * HELD;
+const ZA = new THREE.Vector3(0, 0, 1);
+const _dn = new THREE.Vector3(0, -1, 0);
+const _to = new THREE.Vector3();
+const _b1 = new THREE.Vector3();
+const _b2 = new THREE.Vector3();
+const _b3 = new THREE.Vector3();
+const _b4 = new THREE.Vector3();
+const _bq = new THREE.Quaternion();
 const RING_COL: Record<Ring, number> = { 0: 0xf04a4a, 1: 0xf5c542, 2: 0x3ddc84 };
 const SKIN = [0x8d5a3b, 0x6b4226, 0xc68e6a, 0x4f2f1c, 0xe0ac86];
 
@@ -1210,17 +1221,22 @@ export class Rig {
     const g = this.grab;
     const kind = a?.kind ?? "";
     const wild = /^(dive|tackle|hurdle|stumble|swat|leap)$/.test(kind);
-    const passer = e.role === "QB" && e.side === "o" && o.hasBall && sim.phase === "live";
+    // A passer has it in both hands at his shoulder until he takes off with it.
+    const upField = o.mvy;
+    this.gone = e.role === "QB" && o.hasBall && sim.phase === "live" && (this.gone ? upField > 2 : upField > 4.6);
+    const passer = e.role === "QB" && e.side === "o" && o.hasBall && sim.phase === "live" && !this.gone && !pre;
+    const throwing = kind === "throw";
     const fight = e.pose === "block" || e.pose === "rush";
     const set = pre && e.pose === "set" && !moving;
     let body = 0;
     let legs = 0;
     let arm = 0;
-    if (wild || o.cele) body = legs = arm = 1;
+    if (throwing) body = legs = arm = 0;
+    else if (wild || o.cele) body = legs = arm = 1;
     else if (kind) [body, legs, arm] = [moving ? 0.55 : 0.9, moving ? 0 : 0.7, 1];
     else if (set) body = legs = arm = 1;
     else if (fight) [body, arm] = [0.7, 1];
-    else if (e.pose === "throw" || passer) [body, arm] = [moving ? 0.45 : 0.7, 1];
+    else if (e.pose === "throw" || passer) body = arm = 0;
     else if (e.pose === "drop") arm = 1;
     if (g) {
       const off = g.kind === "jump" || g.kind === "dive" || g.kind === "toe";
@@ -1229,7 +1245,7 @@ export class Rig {
       if (off) body = legs = Math.max(body, k);
       else body = Math.max(body, k * 0.4);
     }
-    const carry = o.hasBall && !down && !passer && e.pose !== "throw";
+    const carry = o.hasBall && !down && !passer && e.pose !== "throw" && !throwing;
     // Off his feet: the fall is a real one, back or forward, and he stays where it leaves him.
     if (down && !g) {
       if (ath.playing !== "fallB" && ath.playing !== "dive") {
@@ -1237,7 +1253,28 @@ export class Rig {
         ath.play(back ? "fallB" : "dive", back ? 1.25 : 0.8, { from: back ? 0.16 : 0.1, to: back ? 0.98 : 0.94, hold: true, in: 0.1, mirror: (this.seed & 1) === 0 });
       }
       body = legs = arm = 0;
-    } else if (ath.playing) ath.release(0.3);
+    } else if (throwing && a && !down) {
+      // The throw is a real one: from beside his ear, through, and across his body.
+      if (this.threw !== a) {
+        this.threw = a;
+        const from = a.v === "quick" ? 0.555 : a.v === "cannon" ? 0.49 : 0.525;
+        ath.play("throw", a.v === "quick" ? 0.44 : 0.52, { from, to: 0.88, in: 0.05, out: 0.2, top: true });
+      }
+    } else if (passer) {
+      // In the pocket: both hands on it, front shoulder down the field, the ball never quite still.
+      if (ath.playing !== "throw") ath.play("throw", 1, { in: 0.2, hold: true, top: true });
+      ath.seek(0.3 + 0.07 * Math.sin(o.clock * 2.6 + this.seed));
+    } else if (ath.playing && !(ath.playing === "throw" && !o.hasBall && this.threw)) ath.release(ath.playing === "throw" ? 0.16 : 0.3);
+    if (!throwing && ath.playing !== "throw") this.threw = null;
+    if (carry) {
+      // High and tight: elbow in, forearm under it, the hand over the point.
+      const run = Math.min(1, o.speed / 6);
+      const bob = Math.sin(this.stride * 2) * 0.05 * run;
+      const put = (out: THREE.Quaternion, x: number, y: number, z: number) => out.copy(d.chest).multiply(_d3.setFromUnitVectors(_dn, _to.set(x, y, z).normalize()));
+      put(d.arm[1]!, -0.42, -0.88, 0.02 + bob);
+      put(d.fore[1]!, 0.3, 0.42 + bob, 0.86);
+      put(d.hand[1]!, 0.62, 0.62, 0.48);
+    }
     // Down in his stance: hips up, flat back, one hand in the grass.
     const three = set && this.big;
     if (three) {
@@ -1278,18 +1315,62 @@ export class Rig {
     this.vx += (vf * on - this.vx) * Math.min(1, o.dt * 10);
     this.vy += (vl * on - this.vy) * Math.min(1, o.dt * 10);
     const low = fight || beaten || (e.side === "d" && !pre && o.speed < 4.5 && !down) || (set && e.side === "d");
-    ath.move({ dt: o.dt, vf: vf * on, vl: vl * on, af: af * 0.8, al: al * 0.8, low, ball: false, snap: this.freshBody, clock: o.clock, seed: (this.seed % 97) / 97 });
+    ath.move({ dt: o.dt, vf: vf * on, vl: vl * on, af: af * 0.8, al: al * 0.8, low, ball: false, snap: this.freshBody, clock: o.clock, seed: (this.seed % 97) / 97, turn: -turn(this.face, e.dir), rate: 12 });
     ath.finish(d, o.dt, this.freshBody);
     this.freshBody = false;
-    // The ball: against his ribs when it's tucked, in his fingers when it isn't.
-    const palm = (i: 0 | 1, out: THREE.Vector3) => ath.bones[i ? BI.fingn : BI.fingp]!.getWorldPosition(out);
-    palm(1, this.hand);
-    ath.bones[BI.twistn]!.getWorldPosition(this.other);
-    if (carry) this.hand.lerp(this.other, 0.55);
-    palm(1, this.hands);
-    if (g?.kind !== "onehand" && !(this.catchStyle === "show" && (g?.kind === "hands" || g?.kind === "stride"))) this.hands.add(palm(0, this.other)).multiplyScalar(0.5);
+    // The ball, and his hands on it. Tucked: along the inside of his forearm, against his ribs. Passing: between his
+    // palms, or on the throwing hand once it starts forward. Catching: between his hands, then both bring it in.
+    const R = BALL_R;
+    const both = !(g?.kind === "onehand" || (this.catchStyle === "show" && (g?.kind === "hands" || g?.kind === "stride")));
+    ath.bones[BI.chest]!.getWorldQuaternion(_bq);
+    ath.palm(1, _b1, _b2);
+    if (passer || throwing) {
+      const go = throwing ? 1 : 0;
+      ath.palm(0, _b3);
+      this.hand.copy(_b1).lerp(_b3, 0.5);
+      if (go) this.hand.copy(_b1).addScaledVector(_b2, R);
+      else {
+        ath.hug(1, this.hand, R, 1);
+        ath.hug(0, this.hand, R, 1);
+      }
+      // Point up and out over the front shoulder; level and down the field on the way through.
+      _b2.copy(_b3).sub(_b1);
+      _b3.set(go ? 0 : 0.35, go ? 0.25 : 0.8, go ? 1 : 0.5).applyQuaternion(go ? this.root.getWorldQuaternion(_d3).multiply(ABOUT) : _bq);
+      if (!go && _b2.lengthSq() > 1e-6) _b3.addScaledVector(_b2.normalize(), -_b3.dot(_b2));
+      this.ballTurn.setFromUnitVectors(ZA, _b3.normalize());
+    } else {
+      const elbow = ath.bones[BI.foren]!.getWorldPosition(_b3);
+      const wrist = ath.bones[BI.handn]!.getWorldPosition(this.other);
+      const along = _b2.copy(wrist).sub(elbow).normalize();
+      // In from the forearm, toward him.
+      const inn = _b4.set(0.75, 0.7, 0).applyQuaternion(_bq);
+      inn.addScaledVector(along, -inn.dot(along)).normalize();
+      this.hand.copy(elbow).lerp(wrist, 0.72).addScaledVector(inn, R + 0.02 * H);
+      this.ballTurn.setFromUnitVectors(ZA, along);
+    }
+    ath.palm(1, this.hands, _b2);
+    if (both) this.hands.add(ath.palm(0, this.other)).multiplyScalar(0.5);
+    else this.hands.addScaledVector(_b2, R);
+    let grab = 0;
+    if (g && !down) {
+      // Both hands on it from when it lands in them until it is put away.
+      const on = clamp((g.t + 0.1) / 0.1, 0, 1);
+      _b1.copy(this.hands).lerp(this.hand, this.gather);
+      const off = clamp((1 - this.gather) / 0.25, 0, 1);
+      if (both) ath.hug(0, _b1, R, on * (o.hasBall ? off : 1 - this.gather));
+      ath.hug(1, _b1, R, on * (1 - this.gather));
+      grab = on;
+    }
+    const e2 = 1 - Math.exp(-o.dt * 16);
+    ath.grip[1] = ath.grip[1]! + ((carry ? 0.75 : passer ? 0.55 : throwing ? 0.3 : grab * 0.6) - ath.grip[1]!) * e2;
+    ath.grip[0] = ath.grip[0]! + ((passer ? 0.5 : grab * 0.6 * (1 - this.gather)) - ath.grip[0]!) * e2;
   }
   private freshBody = true;
+  /** The quarterback has tucked it and gone; the throw he is in the middle of. */
+  private gone = false;
+  private threw: Rig["act"] = null;
+  /** How he has the ball turned, and how much of its flying size it is (it's drawn big in the air so it can be seen). */
+  readonly ballTurn = new THREE.Quaternion();
 
   /** Top of the helmet in world space (for name tags). */
   headTop(out: THREE.Vector3) {
@@ -2104,12 +2185,15 @@ export class Stage {
 
     // Ball.
     const b = sim.ball;
+    let size = 1;
     this.spin += dt * 26;
     const holder = b.held && !b.air ? this.rigs.get(b.held) : undefined;
     if (holder && sim.phase !== "pre" && sim.phase !== "motion") {
       // Caught in his hands first, then brought in.
       this.ball.position.copy(holder.hands).lerp(holder.hand, holder.gather);
-      this.ball.rotation.set(0.3, holder.root.rotation.y, 0);
+      if (this.real) this.ball.quaternion.slerp(holder.ballTurn, 1 - Math.exp(-dt * 22));
+      else this.ball.rotation.set(0.3, holder.root.rotation.y, 0);
+      size = this.real ? HELD : 1;
       this.ballShadow.visible = false;
     } else if (b.air) {
       const a = b.air;
@@ -2126,6 +2210,17 @@ export class Stage {
       const climb = (1 - 2 * k) * Math.min(0.9, (a.peak * 2.3) / Math.max(4, Math.hypot(a.x1 - a.x0, a.y1 - a.y0)));
       this.ball.rotation.order = "YXZ";
       this.ball.rotation.set(climb, -yaw, this.spin);
+      if (this.real) {
+        // It is still in his hand until his arm comes through, then away.
+        const arm = this.rigs.get(sim.qb.id);
+        const out = Math.min(0.12, a.dur * 0.3);
+        if (arm?.act?.kind === "throw" && a.t < out * 2.2) {
+          const u = smooth((a.t - out) / (out * 1.2));
+          this.ball.position.lerpVectors(arm.hand, _b1.copy(this.ball.position), u);
+          this.ball.quaternion.slerp(arm.ballTurn, 1 - u);
+          size = HELD + (1 - HELD) * u;
+        } else if (mitts) size = 1 - (1 - HELD) * smooth(1 - coming!.left / 0.2);
+      }
       this.ballShadow.visible = true;
       this.ballShadow.position.set(b.x - HALF, 0.04, -b.y);
       const s = 0.9 + Math.min(1.2, b.z * 0.08);
@@ -2154,6 +2249,8 @@ export class Stage {
       this.ballShadow.position.set(b.x - HALF, 0.04, -b.y);
       this.ballShadow.scale.set(0.8, 0.8, 1);
     }
+
+    this.ball.scale.setScalar(PS * 0.98 * size);
 
     // Paint on the grass.
     const rb = this.ribbons;

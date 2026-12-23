@@ -1027,6 +1027,8 @@ export class Rig {
   private phase = 0;
   private drib = 0;
   private yaw = 0;
+  /** How far round he still has to go. */
+  private toTurn = 0;
   private px = 0;
   private pz = 0;
   private pvf = 0;
@@ -1419,7 +1421,10 @@ export class Rig {
     let dy = (want - this.yaw) % TAU;
     if (dy > Math.PI) dy -= TAU;
     if (dy < -Math.PI) dy += TAU;
-    this.yaw += dy * K(16);
+    // (A whole turn takes a man a third of a second, not a tenth.)
+    const swing = this.real ? clamp(dy * K(11), -11 * dt - (snap ? 9 : 0), 11 * dt + (snap ? 9 : 0)) : dy * K(16);
+    this.yaw += swing;
+    this.toTurn = dy - swing;
     this.root.position.set(wx, e.z, wz);
     this.root.rotation.y = this.yaw;
     this.cos = Math.cos(this.yaw);
@@ -2545,7 +2550,7 @@ export class Rig {
     d.reachK[0] = d.arms[0]!;
     d.reachK[1] = d.arms[1]!;
     ath.ballBeat = this.drib;
-    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low, ball, snap, clock, seed: (this.hsh % 97) / 97 });
+    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low, ball, snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11 });
     ath.finish(d, dt, snap);
   }
 

@@ -5,7 +5,7 @@
 import { overallOf } from "@/lib/rebuild/nba/ratings";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { clamp, type NAttrs, type NPlayer, type NPos, type NTend, zeroStat } from "@/lib/rebuild/nba/types";
-import type { CareerPlayer, Ratings } from "../../contract";
+import type { CareerPlayer, Level, Ratings } from "../../contract";
 import { overall22, tendOf as tendencies, to14 } from "../engine/attrs";
 import { toGame } from "../engine/player";
 
@@ -31,4 +31,31 @@ export function mePlayer(p: CareerPlayer, lift = 0): PPlayer {
 /** A roster player in the playable shape as the league engine wants him. */
 export function asLeague(p: PPlayer, want = 20): NPlayer {
   return { id: p.id, n: p.n, p: p.p, t: 0, j: p.j, bd: 20050101, age: 21, ht: p.ht, wt: p.wt ?? 210, exp: 1, col: "", ovr: overallOf(p.a, p.p), pot: 0, a: p.a, td: p.td, s: zeroStat(), cs: zeroStat(), dev: 0, bird: 0, mo: 60, want };
+}
+
+/** Where the playable game is tuned: an ordinary pro starter's ratings. */
+export const TUNED = 75;
+/**
+ * High school and college on the playable game's own scale. Its dribble moves, speeds, shots and steals are made for
+ * pros: a raw 52 handle in it loses the ball on one move in nine and freezes nobody, so the best guard in the county
+ * couldn't get past anyone. Everyone on the floor is lifted by the same amount until the average starter is a pro one,
+ * so what's left is how much better he is than them. (The same as football's `onScale`, nfl/engine/me.ts.) Only the
+ * stretches played by hand use it: the simulated game underneath has its own levels.
+ */
+export function onScale(players: PPlayer[], starters: PPlayer[], level: Level): PPlayer[] {
+  if (level === "pro" || !starters.length) return players;
+  const by = TUNED - starters.reduce((n, p) => n + asLeague(p).ovr, 0) / starters.length;
+  return players.map((p) => liftBy(p, by));
+}
+/** One player, every rating up by the same amount. */
+export function liftBy(p: PPlayer, by: number): PPlayer {
+  if (by <= 0) return p;
+  // Legs flatten out near the top: quick for the league he's in, not quicker than any pro alive.
+  const up = (v: number, legs: boolean) => {
+    const x = v + by;
+    return Math.round(clamp(legs && x > 82 ? 82 + (x - 82) * 0.45 : x, 1, 99));
+  };
+  const LEGS = new Set(["ath", "spd", "acc", "vrt", "swb"]);
+  const lift = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" ? up(v, LEGS.has(k)) : v])) as T;
+  return { ...p, a: lift(p.a), ...(p.cx ? { cx: { ...p.cx, f: lift(p.cx.f) } } : {}) };
 }
