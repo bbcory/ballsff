@@ -420,6 +420,7 @@ export interface WorldKit<W = unknown> {
   sport: CareerSport;
   /** Backgrounds to pick at creation. */
   origins: { id: string; name: string; note: string }[];
+  /** `year` = the fall his senior year of high school starts (`startYear`). The real league's year is never shifted or relabeled to fit him. */
   create(input: { player: CareerPlayer; seed: number; year: number }): W;
   now(w: W, p: CareerPlayer): Now;
   /** Do a todo that is not a game (a choice with its option, a drill with its score 0…100, "advance"). */
@@ -469,6 +470,20 @@ export interface SeasonView {
   trust: { who: string; v: number }[];
   awards: { name: string; odds: string }[];
 }
+
+// ---------------------------------------------------------------- when it all happens
+
+/**
+ * A career happens today. The earliest he can be drafted is the next real draft (made in December 2026: 2027), so his
+ * first pro season is with the real players on the real rosters. High school and college are counted back from there.
+ * Football leaves school after three college seasons, basketball after one.
+ */
+export function nextDraft(sport: CareerSport, today: Date): number {
+  // The draft is in late April (football) and late June (basketball); after it, "next" is a year on.
+  return today.getFullYear() + (today.getMonth() >= (sport === "nfl" ? 4 : 6) ? 1 : 0);
+}
+/** The fall his senior year of high school starts, for a draft in `draft`: what the core passes to `WorldKit.create` as `year`. */
+export const startYear = (sport: CareerSport, draft: number): number => draft - (sport === "nfl" ? 4 : 2);
 
 // ---------------------------------------------------------------- the save
 
