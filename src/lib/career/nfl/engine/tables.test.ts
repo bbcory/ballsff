@@ -130,7 +130,7 @@ describe("career football: builder tables", () => {
       expect(growth.age(pos, 26).gain).toBeGreaterThan(growth.age(pos, 33).gain);
       expect(growth.age(pos, 24).fade).toBe(0);
       let lost = 0;
-      for (let age = 18; age < 34; age++) lost += growth.age(pos, age).fade;
+      for (let age = 18; age <= 34; age++) lost += growth.age(pos, age).fade;
       expect(lost, pos).toBeGreaterThanOrEqual(6);
       expect(lost, pos).toBeLessThanOrEqual(12);
     }
