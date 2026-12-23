@@ -566,7 +566,7 @@ export function mustLeave(col: ColState) {
 function offseasonTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   const col = w.col as ColState;
   if (col.portal) {
-    return [{ id: "c:portal-pick", kind: "decision", title: "Transfer portal: pick your school", note: col.portal.length ? "These schools want you." : "Nobody called. You can stay.", options: [...col.portal.map((ab) => ({ id: ab, label: school(ab).name, note: portalNote(w, p, ab) })), { id: "stay", label: `Stay at ${school(col.ab).name}` }] }];
+    return [{ id: "c:portal-pick", kind: "decision", title: "Transfer portal: pick your school", note: col.portal.length ? "These schools want you." : "Nobody called. You can stay.", options: [...col.portal.map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: portalNote(w, p, ab) })), { id: "stay", label: `Stay at ${school(col.ab).name}` }] }];
   }
   if (mustLeave(col)) return [{ id: "c:declare", kind: "decision", title: "Your college career is done", note: "No eligibility left. Next stop: the draft.", options: [{ id: "declare", label: "Enter the draft" }] }];
   const opts = [{ id: "stay", label: `Stay at ${school(col.ab).name}`, note: `Year ${col.years + 1}` }, { id: "portal", label: "Enter the transfer portal", note: col.coachLeftFor ? `${school(col.coachLeftFor).name} has your old coach` : undefined }];

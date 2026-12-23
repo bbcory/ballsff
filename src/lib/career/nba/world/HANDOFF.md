@@ -11,9 +11,9 @@ Owned by the Basketball world chat. What is built, what is not, and every call m
 | 3 College | Done |
 | 4 The draft | Done |
 | 5 Pro career on the Rebuild NBA league | Done |
-| 6 Gear on the model | Option lists done (`gear.ts`), drawing not started |
-| 7 Drills and combine as mini-games | The world side is done (ten drills, five combine events, scores 0 to 100). Screens not started |
-| 8 Scenes | Not started |
+| 6 Gear on the model | Done, waiting on one small hook from the Basketball engine chat (REQUESTS.md) before it shows |
+| 7 Drills and combine as mini-games | Done: ten drills, four combine events, and workouts (a private workout is one of the drills) |
+| 8 Scenes | Done: 170 (50 college life, 29 college games, 18 draft, 42 pro life, 31 pro nights and last years) |
 
 Not done: the log line the contract asks for at the end of `src/lib/AGENTS.md` (this chat isn't allowed to edit that file; the owner has been told).
 
@@ -31,6 +31,11 @@ Not done: the log line the contract asks for at the end of `src/lib/AGENTS.md` (
 | `league.ts` | The NBA league behind the career, the draft class, made-up college stars |
 | `week.ts` | The ten drills, the weekly choice, training points, trust, his share of the game, goals |
 | `hs.ts` `college.ts` `draft.ts` `pro.ts` | The four stages |
+| `gear.ts` `gear-look.ts` | What he can wear, and the part of it the model draws by itself (the headband, because hair is pressed under it) |
+| `components/career/nba/world/gear3d.ts` | Draws the gear. Each piece is cut out of his own body mesh and lifted off it, so it fits any build and bends with him |
+| `scenes*.ts` | The scenes, and `scenes-kit.ts`, the short way they're written |
+| `drills.ts` `drill-thumb.ts` | The drills as things he plays (pure), and a scripted thumb for tests |
+| `components/career/nba/world/drill-screen.tsx` | `DrillScreen`: draws a drill on the game's court with the game's buttons |
 | `testkit.ts` | Plays whole careers through the shared core, for tests |
 
 ## When it happens
@@ -58,9 +63,9 @@ Not done: the log line the contract asks for at the end of `src/lib/AGENTS.md` (
 - **Watch mode for the league** (`save.watch` in `src/lib/rebuild/nba/save.ts`): nobody runs a club, so no inbox and no
   "your team" news. `save.hold` keeps the league from signing, waiving or retiring him: those are his decisions. Both are
   only ever set by a career.
-- **Growth per game** (`GROWTH` in `sim.ts`) is weighed by level. Measured with the engine's own tables and every game
-  simmed: about 58 leaving high school, 63 to 68 after a year of college, the low 80s at 24, a peak near 90 around 28.
-  Playing the games instead of simming them gets there sooner. Training points taper after the sixth season (`trainRate`).
+- **Growth and wear per game** are `growthOf` × `GROWTH` in `sim.ts`; the engine chat counts played games from the same two. Measured
+  over whole careers with every game simmed: about 58 leaving high school, mid 60s after a year of college, low 80s at
+  24, a peak near 90. Playing the games gets there sooner. Training points taper after the sixth season (`trainRate`).
 - **Clutch** in a sim: a win by three or fewer where he had the ball a lot has a seeded chance of being his.
 - **Skipping ahead** plays every game for real. The step hands back `results`, one per game (see REQUESTS.md).
 - **Undrafted** is a real path: two-way offers, camp invites, the G League.
@@ -72,4 +77,28 @@ A career's save is about 1.2 MB. Turning the page on a season takes about a seco
 ## Facts added
 
 `regional` (v: win/loss) the last high school game. `game.big` values: `triple`, `double`, `pts40`, `pts30`, `threes`,
-`boards`, `assists`, `blocks`, `steals`, `clutch`, `showcase`. `title` also uses `conf.season` and `regional`.
+`boards`, `assists`, `blocks`, `steals`, `clutch`, `showcase`. `title` also uses `conf.season` and `regional`. `season.over` (v: how it ended) college and pro. In the pros
+`coach.fired` and `coach.new` are filed when his own club changes coach. `mock` is filed at every mock between declaring
+and draft night (v: 0 = not in it).
+
+## Scenes
+
+Every scene plays once in a career; only posts and headlines come back, years apart. `scenes.test.ts` builds a career for
+each one in which everything it asks for is true and checks that it plays, that every flag it waits for is set somewhere,
+and that no line repeats across all chapters. A whole simmed career shows him 70 to 100 scenes.
+
+Flags other chats can use: `pinnie` (washed/signed/brag), `napkin` (returned/kept/threat), `no-backup.asked`,
+`said.goodbye`, `boxes`, `trumpet`, `wasnt.ready`, `hosted`, `net.string`, `ampio`, `fish`, `bread.truck`, `bucket`,
+`accordion`, `asked.for.help`, `voice.halfway`, `voice.sorry` (pays off `voice.doubt`), `suit`, `ways` (pays off
+`folder`), `truck.ad`, `plate`, `the.card`, `the.bus`, `last.note`, `water.heater`, `lamp`, `lamp.given`, `donuts`,
+`unpacked`, `rick`, `wrong.list`, `wrong.tape`, `boarding.pass`, `cantaloupe`, `fa.want` (win/paid/home),
+`friend.never.asks`, `plant.year`, `palm.tree`, `fish.book`, `first.ball`, `rival.pro`, `poster`, `ankles`, `one.more`, `tour`.
+
+## Drills
+
+`Drill` sets up small scenes in the game's own `HoopSim` and scores each rep 0 to 1: shooting (timing plus the make), one
+on one with the ball, a three-man pick and roll, one on one without it, a ball coming off the rim, and runs around
+standing men. Same seed and presses = same score. Average thumb, measured with `DrillThumb`: 58 to 75 on most, 45 to 55
+on box-outs, 75 to 90 on the clocked ones (a script steers straighter than a person). The sprint is run to half court
+(the practice floor ends there) and shown as a three-quarter time. In drills his handle never counts as less than 64, so
+nobody loses the ball just for trying a move.

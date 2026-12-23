@@ -18,6 +18,7 @@ import { isStar, runLeague, startLeague, syncMe, teamView } from "./league";
 import { madeName, YEAR } from "./people";
 import { proAct, proAsk, proPlayed, proRole, proTodos, startPro } from "./pro";
 import { fullNameOf, meId, overall } from "./ratings";
+import { SCENES } from "./scenes";
 import { CONFS, SCHOOLS, stateOf } from "./schools";
 import { simGame } from "./sim";
 import { Log, type HoopsWorld, type HStep } from "./state";
@@ -182,6 +183,7 @@ export const kit: WorldKit<HoopsWorld> = {
   season: (w, p) => seasonView(w, p),
   history: (w) => w.hist,
   people: (w) => people(w),
+  scenes: SCENES,
   draft: (w, p) => draftView(w, p),
   draftNight: (w) => w.night ?? null,
   gear: GEAR,

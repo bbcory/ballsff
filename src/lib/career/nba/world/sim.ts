@@ -12,6 +12,7 @@ import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { BX, clamp, type NPlayer } from "@/lib/rebuild/nba/types";
 import type { GameAsk, GameResult, GrowthEvent, Level } from "../../contract";
 import { asLeague, meId, mePlayer, overall } from "./ratings";
+import { simBadgeXp } from "../engine/badges";
 
 /** Minutes, trip length against the pros, and the make-chance lift that puts each level's shooting where it really is. */
 export const LEVELS: Record<Level, { mins: number; slow: number; off: number; us: number; fd: number; t3: number; ft: number }> = {
@@ -23,7 +24,7 @@ export const LEVELS: Record<Level, { mins: number; slow: number; off: number; us
  * The engine's numbers are centered on pros. School rosters sit lower on the same scale, which left them with too few
  * free throws and nobody making his own shot, so everyone on both teams is moved together by the level.
  */
-function atLevel(p: NPlayer, level: Level): NPlayer {
+export function atLevel(p: NPlayer, level: Level): NPlayer {
   const lv = LEVELS[level];
   if (level === "pro") return p;
   return { ...p, a: { ...p.a, ft: clamp(p.a.ft + lv.ft, 25, 95) }, td: { ...p.td, us: clamp(p.td.us + lv.us, 15, 95), fd: clamp(p.td.fd + lv.fd, 8, 99), t3: clamp(p.td.t3 + (p.td.t3 > 12 ? lv.t3 : 0), 0, 82) } };
@@ -43,7 +44,7 @@ export function lineOf(ln: number[] | undefined): Line {
 }
 
 /** A coach's rotation with one man's minutes and place in it already decided. */
-function planWith(list: NPlayer[], id: string, share: number, starter: boolean): RotationPlan {
+export function planWith(list: NPlayer[], id: string, share: number, starter: boolean): RotationPlan {
   const plan = autoPlan(list);
   const me = list.find((p) => p.id === id);
   if (!me) return plan;
@@ -70,7 +71,8 @@ export interface FullBox {
   at: 0 | 1;
 }
 
-export function boxOf(ask: GameAsk): FullBox {
+/** Both teams ready for the engine (0 = home), the seed's two sides built the one way a sim and a played game share. */
+export function sidesOf(ask: GameAsk) {
   const id = meId(ask.player);
   const lv = LEVELS[ask.level];
   const us = ask.us.roster as PPlayer[];
@@ -84,16 +86,20 @@ export function boxOf(ask: GameAsk): FullBox {
   const theirs = them.map((p) => atLevel(asLeague(p), ask.level));
   const all = [...mine, ...theirs];
   const idx = (p: NPlayer) => all.indexOf(p);
-  // A locker room that likes him plays a touch better around him.
   // In school the better program is also deeper, older and better drilled than five names on a sheet can show.
   const edge = ask.level === "pro" ? 0 : clamp((ask.us.ovr - ask.them.ovr) * 0.0026, -0.045, 0.045);
+  // A locker room that likes him plays a touch better around him.
   const off = lv.off + (ask.chem - 50) * 0.00006 + edge;
   const a = buildSide(0, mine, idx, planWith(mine, id, ask.role.share, ask.role.starter), { offB: off });
   const b = buildSide(1, theirs, idx, null, { offB: lv.off - edge });
+  const at: 0 | 1 = ask.home ? 0 : 1;
   const [h, w] = ask.home ? [a, b] : [b, a];
   h.slow = lv.slow;
-  const box = new NGameSim(h, w, ask.seed, { mins: lv.mins }).runAll();
-  return { box, ids: all.map((p) => p.id), at: ask.home ? 0 : 1 };
+  return { h, w, all, at, mins: lv.mins };
+}
+export function boxOf(ask: GameAsk): FullBox {
+  const { h, w, all, at, mins } = sidesOf(ask);
+  return { box: new NGameSim(h, w, ask.seed, { mins }).runAll(), ids: all.map((p) => p.id), at };
 }
 
 /** What a player of his position usually puts up in 36 minutes (game score), by level: the bar his grade is read against. */
@@ -173,9 +179,9 @@ export function simGame(ask: GameAsk): GameResult {
     grade: gradeOf(s, ask.level, ask.player.pos, won),
     plays: Math.round((box.poss * s.min) / LEVELS[ask.level].mins),
     growth: growthOf(s, GROWTH[ask.level]),
-    badgeXp: {},
+    badgeXp: simBadgeXp(ask.player.pos, s, ask.level, won),
     fired: {},
-    wear: Math.round(clamp((s.min / 36) * 4.2 + s.fta * 0.12 + s.reb * 0.05, 0, 10) * 10) / 10,
+    wear: Math.round(clamp((((s.min * 48) / LEVELS[ask.level].mins / 36) * 4.2) + s.fta * 0.12 + s.reb * 0.05, 0, 10) * 10) / 10,
     moments,
   };
   if (s.min > 0 && rng.next() < (s.min / 36) * 0.014 * (1 + ask.player.wear / 70) * (ask.player.age >= 32 ? 1.4 : 1)) {

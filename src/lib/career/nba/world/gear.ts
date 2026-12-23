@@ -1,6 +1,6 @@
 /**
- * Career · Basketball world — what he can wear. The option lists the creator screen shows; src/lib/career/nba/world/gear-kit.ts
- * turns the picks into what the player model draws. Everything is open from the start except what a career opens up.
+ * Career · Basketball world — what he can wear. The option lists the creator screen shows; gear-look.ts and
+ * src/components/career/nba/world/gear3d.ts turn the picks into what the player model draws. Everything is open from the start except what a career opens up.
  */
 import type { GearSlot } from "../../contract";
 

@@ -437,7 +437,7 @@ function decideTodos(w: NflWorld, p: CareerPlayer): Todo[] {
     return [{ id: "p:contract", kind: "contract", title: "Your contract is up", note: offer ? `The ${tm?.nick} want you back.` : `The ${tm?.nick} are moving on.`, options: opts }];
   }
   if (pro.offers) {
-    return [{ id: "p:fa", kind: "contract", title: "Free agency: pick your team", note: pro.offers.length ? "Offers on the table." : "No offers yet. You can wait for a call.", options: [...pro.offers.map((o) => ({ id: String(o.t), label: save.teams[o.t]?.n ?? "", note: `${o.years} year${o.years === 1 ? "" : "s"}, ${money(o.apy)} a year` })), { id: "wait", label: "Wait for a better call" }] }];
+    return [{ id: "p:fa", kind: "contract", title: "Free agency: pick your team", note: pro.offers.length ? "Offers on the table." : "No offers yet. You can wait for a call.", options: [...pro.offers.map((o) => ({ id: String(o.t), label: save.teams[o.t]?.n ?? "", c: save.teams[o.t]?.c ?? "#374151", note: `${o.years} year${o.years === 1 ? "" : "s"}, ${money(o.apy)} a year` })), { id: "wait", label: "Wait for a better call" }] }];
   }
   if (!done.includes("trade") && me && me.t >= 0) {
     return [{ id: "p:camp", kind: "decision", title: "Next season", note: "Training camp opens soon.", options: [{ id: "camp", label: "Report to camp" }, { id: "trade", label: "Ask for a trade", note: "The team may move you, and some won't like it" }] }];
