@@ -46,3 +46,6 @@ Heads are nearly the same with small slider changes; hair reads as a cap; skin i
 - Merge only when type check, tests, build and CI pass, and Cory has seen pictures and said yes. Then tell him to hit Publish in Lovable.
 - Career stays admin only and Gameday's launch switch stays as it is. No betting or cash wording. Secrets never go in code, logs or chat.
 - Cory is not a developer: plain words, pictures, short check-ins when a part starts and finishes, no long silences. Say what wasn't tested.
+
+## Changed on main while you work (Dec 23, 2026)
+- The creator has a new step between body and skills: `pie` (`src/components/career/pie.tsx`), and `create.tsx` grew for it. It doesn't touch looks. Pull main before editing `create.tsx`, and keep both sides if it conflicts.

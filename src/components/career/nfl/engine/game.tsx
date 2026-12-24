@@ -17,8 +17,7 @@ import { LOOK_NAME, type Slot } from "@/lib/rebuild/play/design";
 import type { PlayResult } from "@/lib/rebuild/play/sim";
 import type { Team } from "@/lib/rebuild/types";
 import type { FootballPos, GameResult, Side } from "@/lib/career/contract";
-import { ABILITY } from "@/lib/rebuild/play/stars";
-import { badgeName, badgeOfPerk, PERKS } from "@/lib/career/nfl/engine/badges";
+import { alwaysOn, badgeName, badgeOfPerk, PERKS } from "@/lib/career/nfl/engine/badges";
 import type { DownReport, Job } from "@/lib/career/nfl/engine/down";
 import { CareerSession, gradeOf, type Beat } from "@/lib/career/nfl/engine/session";
 import type { GameScreenProps } from "../../slots";
@@ -73,9 +72,11 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   // The words that flash over him when one of his own badges fires.
   useEffect(() => {
     const worn = ask.player.loadouts[ask.player.loadout] ?? [];
+    const { from } = alwaysOn(ask.player);
     for (const k of Object.keys(PERKS)) {
       const id = badgeOfPerk(k, pos, worn);
-      if (id && worn.includes(id)) PERK_TAGS[`${k}:${sess.me.id}`] = badgeName(id).toUpperCase();
+      const name = id && worn.includes(id) ? badgeName(id) : (from[k] ?? (sess.sig?.hot?.[k] ? sess.sig.name : undefined));
+      if (name) PERK_TAGS[`${k}:${sess.me.id}`] = name.toUpperCase();
     }
     return () => {
       for (const k of Object.keys(PERK_TAGS)) delete PERK_TAGS[k];
@@ -200,7 +201,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               )}
               {Object.keys(r.fired).length > 0 && (
                 <div className="mt-2 text-[13px] leading-snug">
-                  <span className="text-muted-foreground">Badges that mattered: </span>
+                  <span className="text-muted-foreground">What made the difference: </span>
                   {Object.entries(r.fired)
                     .sort((x, y) => y[1] - x[1])
                     .slice(0, 4)
@@ -283,7 +284,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               {!tray && <span className="jp-chip">{down.task}</span>}
               {atLine && tools.length === 0 && <span className="jp-chip">Tap the field to snap</span>}
               {atLine && !tray && tools.length > 0 && <span className="jp-chip">They&apos;re showing {LOOK_NAME[sim.o.look].toLowerCase()}</span>}
-              {beat.hot && sess.sig && <span className="jp-first-down">{ABILITY[sess.sig.ab].name} is hot</span>}
+              {beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is hot</span>}
             </div>
           )
         }
@@ -298,7 +299,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
                   {ord(q.down)} &amp; {q.togo} on {spot(q.yl)} · {onD ? `Coach calls ${LOOK_NAME[sim.o.look].toLowerCase()}` : `Coach calls ${play.name}`}
                   {grade != null && <span className="ml-2 text-foreground">Grade {letter(grade)}</span>}
-                  {sess.sig && <span className="ml-2 text-[var(--tm-ink)]">{beat.hot ? `${ABILITY[sess.sig.ab].name} is hot` : `${ABILITY[sess.sig.ab].name} ${Math.round(beat.heat * 100)}%`}</span>}
+                  {sess.sig && <span className="ml-2 text-[var(--tm-ink)]">{beat.hot ? `${sess.sig.name} is hot` : `${sess.sig.name} ${Math.round(beat.heat * 100)}%`}</span>}
                 </div>
                 <div className="mt-0.5 text-[15px] font-semibold leading-snug">{down.task}</div>
                 {beat.options.length > 1 && (

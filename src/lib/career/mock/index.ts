@@ -4,7 +4,8 @@
  */
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { HOOPS_ATTR_NAME, HOOPS_GROUPS, ORIGINS, CAREER_POSITIONS } from "../contract";
-import type { BadgeDef, Body, Build, BuilderTable, CareerPlayer, CareerPos, CareerSport, DraftPick, EngineKit, Fact, GameResult, Ratings, SeasonLine, Stage, Step, Todo, WorldKit } from "../contract";
+import type { BadgeDef, Body, Build, BuilderTable, CareerPlayer, CareerPos, CareerSport, DraftPick, EngineKit, Fact, GameResult, Ratings, SeasonLine, Slice, Stage, Step, Todo, WorldKit } from "../contract";
+import { fill } from "../math";
 
 const GROUPS: Record<CareerSport, { k: string; name: string; attrs: string[] }[]> = {
   nba: HOOPS_GROUPS,
@@ -29,6 +30,7 @@ function table(sport: CareerSport, pos: CareerPos): BuilderTable {
   };
   const top = (b: Build) => [...groups].sort((x, y) => avg(b.ceil, y.attrs) - avg(b.ceil, x.attrs))[0]!;
   const avg = (r: Ratings, ks: string[]) => ks.reduce((n, k) => n + (r[k] ?? 0), 0) / ks.length;
+  const slice = (g: { k: string; name: string; attrs: string[] }): Slice => ({ k: g.k, name: g.name, attrs: g.attrs, main: { id: `m-${g.k}`, name: `${g.name} main`, note: "What it does." }, second: { id: `s-${g.k}`, name: `${g.name} second`, note: "What it does." } });
   const t: BuilderTable = {
     pos, name: pos, groups,
     attrName: sport === "nba" ? HOOPS_ATTR_NAME : NFL_NAME,
@@ -38,6 +40,10 @@ function table(sport: CareerSport, pos: CareerPos): BuilderTable {
     arm: (ht) => [ht, ht + 9],
     floor: () => 50, max, cost, pool: attrs.length * 34,
     links: sport === "nba" ? [{ a: "tp", b: "mid", ratio: 0.5 }] : [{ a: "thd", b: "thp", ratio: 0.4 }],
+    pies: { skill: groups.slice(0, -1).map(slice), body: groups.slice(-1).map(slice) },
+    fill(b) {
+      return fill(this, b);
+    },
     overall: (r) => avg(r, attrs) * 0.4 + [...groups].map((g) => avg(r, g.attrs)).sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0) * 0.3,
     archetype: (b) => ({ name: `${top(b).name} first`, note: "Named from where the points went." }),
     unlocks: (k) => [{ at: 75, kind: "animation", label: `${t.attrName[k]} moves` }, { at: 85, kind: "badge", label: "Gold badge" }],

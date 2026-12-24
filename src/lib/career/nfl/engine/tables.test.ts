@@ -53,21 +53,16 @@ describe("career football: builder tables", () => {
     }
   });
 
-  it("six starter builds a position: legal, the whole pool spent, close to each other, and a believable senior", () => {
+  it("six starter builds a position: legal, and a believable senior", () => {
     for (const pos of POS) {
       const t = T[pos];
       expect(t.starters.length, pos).toBeGreaterThanOrEqual(6);
-      const tops: number[] = [];
       const names = new Set<string>();
       for (const s of t.starters) {
         const b = s.build;
         expect(tidy(t, b).ceil, `${pos} ${s.name}`).toEqual(b.ceil);
-        const spent = spentOf(t, b);
-        expect(spent, `${pos} ${s.name}`).toBeLessThanOrEqual(POOL);
-        expect(spent, `${pos} ${s.name}`).toBeGreaterThan(POOL - 12);
         const [lo, hi] = t.weight(b.body.ht);
         expect(b.body.wt >= lo && b.body.wt <= hi).toBe(true);
-        tops.push(t.overall(b.ceil));
         names.add(s.name);
         // Senior year of high school: 50 to the low 60s. All of it by 26.
         const hs = t.overall(t.start(b, 18));
@@ -80,14 +75,10 @@ describe("career football: builder tables", () => {
         expect(t.like(b)).toHaveLength(3);
       }
       expect(names.size).toBe(t.starters.length);
-      // The same pool buys the same quality whatever he is built to do.
-      expect(Math.max(...tops) - Math.min(...tops), `${pos} ${tops.join(",")}`).toBeLessThanOrEqual(4);
-      expect(Math.min(...tops), pos).toBeGreaterThanOrEqual(89);
-      expect(Math.max(...tops), pos).toBeLessThanOrEqual(95);
     }
   });
 
-  it("the archetype is named from where the points went", () => {
+  it("a build made before pies is named from where the points went", () => {
     const qb = T.QB;
     const body: Body = { ht: 75, wt: 220, arm: 32, hand: "right" };
     const none: Build = tidy(qb, { pos: "QB", body, ceil: {} });

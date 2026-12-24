@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GameResult } from "@/lib/career/contract";
 import { CareerGame, LEVEL_MINUTES } from "@/lib/career/nba/engine/game";
+import { ABILITY_NAME } from "@/lib/career/nba/engine/slices";
 import { BADGE_BY_ID } from "@/lib/career/nba/engine/badges";
 import type { Note } from "@/lib/career/nba/engine/grade";
 import { CALLS, type HoopSim } from "@/lib/rebuild/nba/play/sim";
@@ -131,7 +132,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         setOffense(!!me && me.side === 0 && sim.phase === "live");
         for (; seenEv < sim.events.length; seenEv++) {
           const ev = sim.events[seenEv]!;
-          if (ev.k === "badge" && me && ev.e === me.i) setBadge({ n: ev.n, name: BADGE_BY_ID.get(ev.id)?.name ?? ev.id, sig: ev.id.startsWith("sig.") });
+          if (ev.k === "badge" && me && ev.e === me.i) setBadge({ n: ev.n, name: ABILITY_NAME.get(ev.id) ?? BADGE_BY_ID.get(ev.id)?.name ?? ev.id, sig: ev.id.startsWith("sig.") });
         }
         const lit = sim.n < sim.sigUntil;
         const v = hasSig ? Math.round(lit ? ((sim.sigUntil - sim.n) / (25 * 60)) * 100 : sim.sigHeat) : 0;

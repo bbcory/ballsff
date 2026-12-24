@@ -21,7 +21,7 @@ import { encodePlayed, Game, type PlayLog, type Question } from "@/lib/rebuild/s
 import type { Player, StatLine } from "@/lib/rebuild/types";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
 import { animsOf } from "./anims";
-import { badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
+import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
 import { gainOf, playQuality } from "./growth";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, onScale } from "./me";
@@ -68,6 +68,8 @@ export type AtLine = "audible" | "flip" | "motion" | "hot" | "protect";
 export const TRUST_AT: Record<AtLine, number> = { flip: 35, audible: 45, motion: 55, hot: 65, protect: 75 };
 /** How much of the signature meter one point of play score fills: about five good plays to light it. */
 export const HEAT_PER_POINT = 0.2;
+/** A defender has fewer plays that are his to make, so each good one charges it more: about three times a game, like everyone else's. */
+const HEAT_DEF = 2.6;
 const SCRIM = new Set(["run", "pass", "inc", "sack", "int", "fum"]);
 
 /** The league's stat line in the contract's stat keys. */
@@ -114,6 +116,8 @@ export function lineGrowth(job: Job, s: Record<string, number>, snaps: number): 
   }
   return out;
 }
+
+const sum = (a: Partial<Record<string, number>>, b: Partial<Record<string, number>>) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, (a[k] ?? 0) + (b[k] ?? 0)]));
 
 export class CareerSession {
   readonly ask: GameAsk;
@@ -300,7 +304,7 @@ export class CareerSession {
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.ask.chem, fed: this.fed(), perks: this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, ease: (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.ask.chem, fed: this.fed(), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, ease: (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -350,7 +354,7 @@ export class CareerSession {
     if (this.sig) {
       if (this.hotLeft > 0) this.hotLeft--;
       else {
-        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT - (report.score < -1 ? 0.1 : 0), 0, 1);
+        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT * (this.job === "def" ? HEAT_DEF : 1) - (report.score < -1 ? 0.1 : 0), 0, 1);
         if (this.heat >= 1) [this.hotLeft, this.heat] = [this.sig.downs, 0];
       }
     }
@@ -430,8 +434,11 @@ export class CareerSession {
     for (const r of this.reports) for (const [k, v] of Object.entries(r.feats)) feats[k] = (feats[k] ?? 0) + v;
     const fired: Record<string, number> = {};
     const worn = this.ask.player.loadouts[this.ask.player.loadout] ?? [];
+    const { from } = alwaysOn(this.ask.player);
     for (const r of this.reports) for (const k of r.perks) {
-      const id = badgeOfPerk(k, this.pos, worn);
+      // A badge he wears, or the always-on ability it came from (filed by its name).
+      const b = badgeOfPerk(k, this.pos, worn);
+      const id = b && worn.includes(b) ? b : (from[k] ?? (this.sig?.hot?.[k] ? this.sig.name : b));
       if (id) fired[id] = (fired[id] ?? 0) + 1;
     }
     // Wear: every snap costs a little, every hit more.

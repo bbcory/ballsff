@@ -78,14 +78,14 @@ export const bodyBuilds = (pos: CareerPos, age: number) => age < fadeAge(pos);
  * hands out (down.ts), the shares above, or the core's cost of a point (career/math.ts `need`).
  */
 export const GAIN: Partial<Record<CareerPos, Record<string, number>>> = {
-  QB: { phy: 0.46, men: 0.22, pass: 0.15, arm: 0.3, run: 1.85 },
-  RB: { phy: 0.39, men: 0.52, blk: 0.8, run: 0.19, rec: 0.24 },
-  WR: { phy: 0.49, men: 0.41, rec: 0.21, blk: 0.04, run: 2.13 },
-  TE: { phy: 0.61, men: 0.55, rec: 0.21, blk: 1.2, run: 1.54 },
-  EDGE: { phy: 0.57, men: 0.25, rund: 0.47, rush: 0.37, ball: 1.45, cov: 2.64 },
-  LB: { phy: 0.55, men: 0.23, rund: 0.39, ball: 0.44, rush: 2.43, cov: 0.23 },
-  CB: { phy: 0.53, men: 0.18, rund: 0.4, ball: 0.3, cov: 0.21 },
-  S: { phy: 0.56, men: 0.16, rund: 0.4, ball: 0.41, rush: 4.6, cov: 0.41 },
+  QB: { phy: 0.38, men: 0.18, pass: 0.12, arm: 0.25, run: 1.51 },
+  RB: { phy: 0.3, men: 0.4, blk: 0.62, run: 0.15, rec: 0.19 },
+  WR: { phy: 0.36, men: 0.3, rec: 0.15, blk: 0.03, run: 1.56 },
+  TE: { phy: 0.43, men: 0.39, rec: 0.15, blk: 0.85, run: 1.1 },
+  EDGE: { phy: 0.4, men: 0.18, rund: 0.33, rush: 0.26, ball: 1.02, cov: 1.87 },
+  LB: { phy: 0.37, men: 0.15, rund: 0.26, ball: 0.29, rush: 1.63, cov: 0.15 },
+  CB: { phy: 0.39, men: 0.13, rund: 0.29, ball: 0.22, cov: 0.15 },
+  S: { phy: 0.41, men: 0.12, rund: 0.29, ball: 0.3, rush: 3.35, cov: 0.3 },
 };
 /** `age` given: the body group pays nothing once he is at the age it starts to go. */
 export const gainOf = (pos: CareerPos, group: string, age?: number) => (group === "phy" && age !== undefined && !bodyBuilds(pos, age) ? 0 : (GAIN[pos]?.[group] ?? 1));

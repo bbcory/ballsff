@@ -119,6 +119,30 @@ export interface Build {
   body: Body;
   /** The ceiling of each attribute. */
   ceil: Ratings;
+  /** How he cut his pies. Missing on players made before pies existed. */
+  pie?: Pie;
+}
+
+/** Percent by slice, 100 in each (career/pie.ts). `lead` settles which of two even skill slices comes first. */
+export interface Pie {
+  skill: Record<string, number>;
+  body: Record<string, number>;
+  lead?: string;
+}
+export interface SliceAbility {
+  id: string;
+  name: string;
+  /** What it does, in plain words. */
+  note: string;
+}
+/** One slice of a pie: the attributes it limits and what cutting it big gives him. */
+export interface Slice {
+  k: string;
+  name: string;
+  attrs: string[];
+  /** Skill slices: as his biggest, and as his second biggest. A body slice has only `main`: the edge it gives. */
+  main: SliceAbility;
+  second?: SliceAbility;
 }
 
 export const RARITIES = ["Bronze", "Silver", "Gold", "Elite", "Legend"] as const;
@@ -139,6 +163,8 @@ export interface CareerPlayer {
   age: number;
   body: Body;
   ceil: Ratings;
+  /** How he cut his pies when he was made. Missing on careers from before pies. */
+  pie?: Pie;
   /** Where each attribute is today. Never above `ceil`. */
   now: Ratings;
   /** Progress toward the next point, by attribute, 0…1. */
@@ -188,12 +214,28 @@ export interface BuilderTable {
   /** Points everyone gets to spend. */
   pool: number;
   overall(r: Ratings): number;
-  /** The archetype's name comes from where the points went. */
+  /** The slices of his two pies. Together they hold every attribute once. */
+  pies: {
+    skill: Slice[];
+    body: Slice[];
+    /**
+     * How much of every limit is open whatever the slice, least and most (0…1), and the overall a build should reach with
+     * everything at its limit. A cut the position's overall is hard on (a playmaking center) gets a softer set of
+     * weaknesses, up to the most, so an unusual build is worth making (career/math.ts `softOf`).
+     */
+    soft?: { least: number; most: number; aim: number };
+    /** Share of the full cost he may spend (default career/math.ts POOL_SHARE). */
+    share?: number;
+  };
+  /** Spends the points for him, for this body and these pies. */
+  fill(b: Build): Build;
+  /** The archetype's name comes from how he cut his pies (before pies: from where the points went). */
   archetype(b: Build): { name: string; note: string };
   /** Markers beside a slider: what opens at which rating. */
   unlocks(k: string): { at: number; kind: "animation" | "badge" | "ability"; label: string }[];
   /** Up to three real players this build plays like (names only). */
   like(b: Build): string[];
+  /** Ready-made builds. `build` has a pie, and its points spent. */
   starters: { name: string; note: string; build: Build }[];
   /** A brand-new player's ratings for this build at this age (a high school senior, or a pro for the test drive). */
   start(b: Build, age: number): Ratings;

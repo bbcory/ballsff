@@ -1453,13 +1453,21 @@ export class HoopSim {
     return this.career ? fxOf(pl, id) : 0;
   }
   /** His badge did something: tell the screen (once a trip for each badge, and only for the person's own player). */
-  private fire(e: Ent, id: string) {
+  private fire(e: Ent, badge: string) {
     const c = this.career;
+    // A number that came from an always-on ability and not from a badge he wears is called out by the ability's name.
+    const id = e.pl.cx?.b?.[badge] ? badge : (e.pl.cx?.two?.from[badge] ?? badge);
     if (!c || e.team !== c.team || e.pl.id !== c.id || this.firedTrip.has(id)) return;
     this.firedTrip.add(id);
+    // An always-on ability works all the time, so it's only called out now and then.
+    if (id !== badge) {
+      if (this.n - this.calledOut < 40 * HZ) return;
+      this.calledOut = this.n;
+    }
     this.events.push({ k: "badge", n: this.n, e: e.i, id });
   }
   private firedTrip = new Set<string>();
+  private calledOut = -9999;
   /** The person's signature ability: how charged it is (0…100) and the step it stays lit until. */
   sigHeat = 0;
   sigUntil = -1;
