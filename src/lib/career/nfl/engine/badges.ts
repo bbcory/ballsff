@@ -8,6 +8,8 @@
  * when it is in his loadout. Real players get theirs worked out from their ratings (`badgesOf`), best five.
  */
 import { ABILITY, type Ability } from "@/lib/rebuild/play/stars";
+import { carried } from "../../pie";
+import { bodyOf, SKILL } from "./slices";
 import type { Player } from "@/lib/rebuild/types";
 import type { BadgeDef, Body, CareerPlayer, CareerPos, FootballPos, Ratings, Tier } from "../../contract";
 
@@ -202,7 +204,43 @@ const add = (into: Perks, s: Spec, tier: number) => {
   into[s.perk] = into[s.perk] ? Math.max(into[s.perk] as number, v) + Math.min(into[s.perk] as number, v) * 0.5 : v;
 };
 
-/** What the career player's equipped badges are worth in the engine. */
+const SECOND_WORTH = 0.8;
+const HOT_WORTH = 1.5;
+/** The perks a list of badges is worth at a rarity, times `by` (two badges on one perk count the better one). */
+const worth = (ids: string[], tier: number, by: number): Perks => {
+  const out: Perks = {};
+  for (const id of ids) {
+    const s = SPEC_BY.get(id)!;
+    out[s.perk] = Math.max(out[s.perk] ?? 0, (s.vals[tier - 1] as number) * by);
+  }
+  return out;
+};
+const plus = (a: Perks, b: Perks): Perks => {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) out[k] = (out[k] ?? 0) + (v ?? 0);
+  return out;
+};
+const pies = (p: Pick<CareerPlayer, "pos" | "pie" | "now">) => carried({ pies: { skill: SKILL[p.pos as FootballPos], body: bodyOf(p.pos as FootballPos) } }, p);
+
+/** What his second ability and his body edge add on every snap, and which of them each perk came from (its name). */
+export function alwaysOn(p: CareerPlayer): { perks: Perks; from: Record<string, string> } {
+  const c = pies(p);
+  if (!c) return { perks: {}, from: {} };
+  const rows = [
+    { name: c.second.slice.second!.name, on: SKILL[p.pos as FootballPos].find((r) => r.k === c.second.slice.k)!.on, tier: c.second.tier },
+    ...(c.edge ? [{ name: c.edge.slice.main.name, on: bodyOf(p.pos as FootballPos).find((r) => r.k === c.edge!.slice.k)!.on, tier: c.edge.tier }] : []),
+  ];
+  let perks: Perks = {};
+  const from: Record<string, string> = {};
+  for (const r of rows) {
+    const w = worth(r.on, r.tier, SECOND_WORTH);
+    perks = plus(perks, w);
+    for (const k of Object.keys(w)) from[k] ??= r.name;
+  }
+  return { perks, from };
+}
+
+/** What the career player's equipped badges are worth in the engine, his always-on abilities on top. */
 export function perksOf(p: CareerPlayer): Perks {
   const out: Perks = {};
   for (const id of p.loadouts[p.loadout] ?? []) {
@@ -210,7 +248,7 @@ export function perksOf(p: CareerPlayer): Perks {
     const tier = p.badges[id]?.tier ?? 0;
     if (s && tier > 0 && s.positions.includes(p.pos as FootballPos)) add(out, s, tier);
   }
-  return out;
+  return plus(out, alwaysOn(p).perks);
 }
 
 /** A real player's badges in the engine: his best five (a loadout's worth), so a star feels like one and nobody carries twenty. */
@@ -223,12 +261,26 @@ export function perksOfReal(p: Player): Perks {
   return out;
 }
 
-/** The signature ability the career player has picked, if he has earned it, and how many snaps its heat lasts. */
-export function signatureOf(p: CareerPlayer): { ab: Ability; downs: number; id: string } | null {
+export interface Signature {
+  id: string;
+  name: string;
+  /** Snaps its heat lasts. */
+  downs: number;
+  /** The engine's own edge he has while it's hot, or the perks added while it is. */
+  ab: Ability | null;
+  hot?: Perks;
+}
+/** His heat-up ability: the main one from his pie, or (a player made before pies) the signature he earned and picked. */
+export function signatureOf(p: CareerPlayer): Signature | null {
+  const c = pies(p);
+  if (c) {
+    const r = SKILL[p.pos as FootballPos].find((x) => x.k === c.main.slice.k)!;
+    return { id: r.main.id, name: r.main.name, downs: HEAT_DOWNS[c.main.tier - 1] as number, ab: r.ab ?? null, ...(r.hot ? { hot: worth(r.hot, c.main.tier, HOT_WORTH) } : {}) };
+  }
   const x = SIG.find((s) => sigId(s.ab) === p.sig);
   const tier = p.sig ? (p.badges[p.sig]?.tier ?? 0) : 0;
   if (!x || !tier || !x.positions.includes(p.pos as FootballPos)) return null;
-  return { ab: x.ab, downs: HEAT_DOWNS[tier - 1] as number, id: sigId(x.ab) };
+  return { id: sigId(x.ab), name: ABILITY[x.ab].name, downs: HEAT_DOWNS[tier - 1] as number, ab: x.ab };
 }
 
 /** The badge behind a perk that fired, for this player (his equipped one when two share it). */

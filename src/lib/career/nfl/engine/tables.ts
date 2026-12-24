@@ -7,19 +7,22 @@
  *   - Every attribute starts at a floor. One pool of points (POOL, the same for everybody) buys ceilings; each point
  *     costs more the higher the rating, and attributes that count for more of the position's overall cost more.
  *   - Linked attributes pull each other's floor up (a fast man is not slow off the line).
- *   - The archetype is named from where the points went, never picked.
+ *   - How he cuts his two pies (slices.ts, career/pie.ts) limits every attribute and sets how many points he has.
+ *     That part is shared by both sports and lives in career/math.ts.
  *
  * Ratings are on Rebuild's own 25 to 99 scale and `overall` is Rebuild's own formula (positions.ts `ovrFrom`), so a
  * created 85 is the same 85 a real player is. Pure and fast: the builder screen calls these on every slider move.
  */
 import { ATTR_LABEL, OVR_WEIGHTS, ovrFrom } from "@/lib/rebuild/positions";
 import type { AttrKey, Attrs } from "@/lib/rebuild/types";
-import type { Body, Build, BuilderTable, FootballPos, Ratings } from "../../contract";
+import type { Body, Build, BuilderTable, FootballPos, Pie, Ratings } from "../../contract";
+import { fill } from "../../math";
 import { animUnlocks } from "./anims";
 import { badgeUnlocks } from "./badges";
 import { LIKE } from "./like-data";
+import { bodyOf, nameOf, SKILL } from "./slices";
 
-/** Points everyone gets. Costs are scaled per position (`scale`) so the same pool buys the same quality of player everywhere. */
+/** Points a build without a pie gets (players made before pies; with one, career/math.ts `poolOf` decides). Costs are scaled per position (`scale`) so the same pool buys the same quality of player everywhere. */
 export const POOL = 1000;
 
 type K = AttrKey;
@@ -101,14 +104,15 @@ interface Facet {
   keys: K[];
 }
 interface Starter {
-  name: string;
   note: string;
   ht: number;
   /** Where in the allowed range for that height: 0 lightest … 1 heaviest; same for arm length. */
   wt: number;
   arm: number;
-  /** Facets to lean into, first one most. */
-  lean: string[];
+  /** The skill pie, percent by slice in slices.ts order. */
+  skill: number[];
+  /** The body pie: speed, burst, agility, strength. */
+  body: [number, number, number, number];
 }
 interface Spec {
   pos: FootballPos;
@@ -148,12 +152,12 @@ export const SPECS: Record<FootballPos, Spec> = {
     ],
     plain: "Balanced Quarterback",
     starters: [
-      { name: "Field General", note: "Smart, accurate, always on time.", ht: 75, wt: 0.5, arm: 0.5, lean: ["mind", "pocket"] },
-      { name: "Gunslinger", note: "Big frame, big arm, deep shots.", ht: 77, wt: 0.7, arm: 0.8, lean: ["arm", "pocket"] },
-      { name: "Scrambler", note: "Light and quick. Makes plays outside the pocket.", ht: 73, wt: 0.15, arm: 0.4, lean: ["run", "arm"] },
-      { name: "Pocket Surgeon", note: "Short and medium throws that never miss.", ht: 76, wt: 0.5, arm: 0.5, lean: ["pocket", "mind"] },
-      { name: "Dual Threat", note: "Runs like a back and still hits his throws.", ht: 75, wt: 0.3, arm: 0.5, lean: ["run", "pocket"] },
-      { name: "Cannon", note: "The strongest arm you can build.", ht: 78, wt: 0.9, arm: 1, lean: ["arm", "mind"] },
+      { note: "Smart, accurate, always on time. Not much of a runner.", ht: 75, wt: 0.5, arm: 0.5, skill: [35, 15, 40, 10], body: [20, 25, 20, 35] },
+      { note: "Big frame, big arm, deep shots.", ht: 77, wt: 0.7, arm: 0.8, skill: [30, 50, 15, 5], body: [15, 25, 20, 40] },
+      { note: "Light and quick. Makes plays outside the pocket.", ht: 73, wt: 0.15, arm: 0.4, skill: [15, 25, 10, 50], body: [40, 30, 25, 5] },
+      { note: "Short and medium throws that never miss.", ht: 76, wt: 0.5, arm: 0.5, skill: [55, 15, 20, 10], body: [20, 25, 25, 30] },
+      { note: "Runs like a back and still hits his throws.", ht: 75, wt: 0.3, arm: 0.5, skill: [40, 10, 10, 40], body: [35, 30, 25, 10] },
+      { note: "No holes. No superpower either.", ht: 75, wt: 0.5, arm: 0.5, skill: [25, 25, 25, 25], body: [25, 25, 25, 25] },
     ],
     scale: 0.83,
   },
@@ -173,12 +177,12 @@ export const SPECS: Record<FootballPos, Spec> = {
     ],
     plain: "All-Purpose Back",
     starters: [
-      { name: "Speed Back", note: "Light and fast. Built for the long one.", ht: 69, wt: 0.15, arm: 0.5, lean: ["speed", "shift"] },
-      { name: "Power Back", note: "Heavy and hard to bring down.", ht: 72, wt: 0.9, arm: 0.5, lean: ["power", "eyes"] },
-      { name: "Elusive Back", note: "Jukes and spins in a phone booth.", ht: 68, wt: 0.3, arm: 0.5, lean: ["shift", "eyes"] },
-      { name: "Third-Down Back", note: "Catches everything and picks up the blitz.", ht: 70, wt: 0.4, arm: 0.8, lean: ["catch", "shift"] },
-      { name: "Workhorse", note: "Vision and power for 25 carries a game.", ht: 71, wt: 0.65, arm: 0.5, lean: ["eyes", "power"] },
-      { name: "Slasher", note: "One cut and top speed.", ht: 71, wt: 0.35, arm: 0.5, lean: ["speed", "eyes"] },
+      { note: "Light and fast. Built for the long one.", ht: 69, wt: 0.15, arm: 0.5, skill: [35, 10, 35, 15, 5], body: [45, 30, 20, 5] },
+      { note: "Heavy and hard to bring down.", ht: 72, wt: 0.9, arm: 0.5, skill: [10, 45, 30, 5, 10], body: [20, 25, 10, 45] },
+      { note: "Jukes and spins in a phone booth.", ht: 68, wt: 0.3, arm: 0.5, skill: [45, 10, 30, 10, 5], body: [25, 30, 40, 5] },
+      { note: "Catches everything and picks up the blitz.", ht: 70, wt: 0.4, arm: 0.8, skill: [15, 5, 20, 40, 20], body: [30, 25, 30, 15] },
+      { note: "Vision and power for 25 carries a game.", ht: 71, wt: 0.65, arm: 0.5, skill: [10, 35, 40, 10, 5], body: [25, 30, 15, 30] },
+      { note: "Does a bit of every job a back has.", ht: 71, wt: 0.5, arm: 0.5, skill: [20, 20, 25, 20, 15], body: [30, 25, 25, 20] },
     ],
     scale: 0.8,
   },
@@ -198,12 +202,12 @@ export const SPECS: Record<FootballPos, Spec> = {
     ],
     plain: "Complete Receiver",
     starters: [
-      { name: "Deep Threat", note: "Light, fast, behind the defense.", ht: 71, wt: 0.1, arm: 0.5, lean: ["deep", "route"] },
-      { name: "Route Runner", note: "Wins every break.", ht: 72, wt: 0.3, arm: 0.5, lean: ["route", "hands"] },
-      { name: "Jump-Ball Winner", note: "Tall, long, strong at the catch.", ht: 77, wt: 0.75, arm: 0.9, lean: ["jump", "hands"] },
-      { name: "Slot Machine", note: "Short, quick and slippery after the catch.", ht: 69, wt: 0.3, arm: 0.4, lean: ["yac", "route"] },
-      { name: "Possession Receiver", note: "Reliable hands on third down.", ht: 74, wt: 0.55, arm: 0.7, lean: ["hands", "jump"] },
-      { name: "Speed Slasher", note: "Fast, then faster with the ball.", ht: 71, wt: 0.25, arm: 0.5, lean: ["deep", "yac"] },
+      { note: "Light, fast, behind the defense.", ht: 71, wt: 0.1, arm: 0.5, skill: [45, 30, 5, 20], body: [45, 30, 20, 5] },
+      { note: "Wins every break.", ht: 72, wt: 0.3, arm: 0.5, skill: [50, 30, 10, 10], body: [25, 30, 35, 10] },
+      { note: "Tall, long, strong at the catch.", ht: 77, wt: 0.75, arm: 0.9, skill: [10, 40, 45, 5], body: [30, 20, 15, 35] },
+      { note: "Short, quick and slippery after the catch.", ht: 69, wt: 0.3, arm: 0.4, skill: [35, 15, 5, 45], body: [25, 30, 40, 5] },
+      { note: "Reliable hands on third down.", ht: 74, wt: 0.55, arm: 0.7, skill: [30, 50, 15, 5], body: [25, 25, 25, 25] },
+      { note: "Good at all of it.", ht: 73, wt: 0.5, arm: 0.5, skill: [30, 30, 20, 20], body: [30, 25, 25, 20] },
     ],
     scale: 0.83,
   },
@@ -222,12 +226,12 @@ export const SPECS: Record<FootballPos, Spec> = {
     ],
     plain: "Complete Tight End",
     starters: [
-      { name: "Seam Stretcher", note: "Light and fast up the middle.", ht: 76, wt: 0.1, arm: 0.6, lean: ["seam", "hands"] },
-      { name: "Blocking Tight End", note: "Heavy, strong, moves people.", ht: 78, wt: 0.95, arm: 0.8, lean: ["block", "hands"] },
-      { name: "Safety Valve", note: "Big target with sure hands.", ht: 79, wt: 0.6, arm: 0.9, lean: ["hands", "block"] },
-      { name: "Move Tight End", note: "Lines up anywhere and runs after the catch.", ht: 75, wt: 0.25, arm: 0.5, lean: ["yac", "seam"] },
-      { name: "Complete Tight End", note: "Blocks and catches, every down.", ht: 77, wt: 0.6, arm: 0.6, lean: ["hands", "block", "seam"] },
-      { name: "Red-Zone Target", note: "Tallest man on the field at the goal line.", ht: 80, wt: 0.5, arm: 1, lean: ["hands", "seam"] },
+      { note: "Light and fast up the middle.", ht: 76, wt: 0.1, arm: 0.6, skill: [35, 15, 45, 5], body: [45, 30, 20, 5] },
+      { note: "Heavy, strong, moves people.", ht: 78, wt: 0.95, arm: 0.8, skill: [30, 10, 5, 55], body: [15, 25, 10, 50] },
+      { note: "Big target with sure hands.", ht: 79, wt: 0.6, arm: 0.9, skill: [50, 30, 10, 10], body: [25, 25, 20, 30] },
+      { note: "Lines up anywhere and runs after the catch.", ht: 75, wt: 0.25, arm: 0.5, skill: [30, 10, 50, 10], body: [30, 25, 35, 10] },
+      { note: "Tallest man on the field at the goal line.", ht: 80, wt: 0.5, arm: 1, skill: [30, 45, 10, 15], body: [25, 20, 15, 40] },
+      { note: "Blocks and catches, every down.", ht: 77, wt: 0.6, arm: 0.6, skill: [30, 20, 20, 30], body: [25, 25, 20, 30] },
     ],
     scale: 0.79,
   },
@@ -247,12 +251,12 @@ export const SPECS: Record<FootballPos, Spec> = {
     ],
     plain: "Complete Edge",
     starters: [
-      { name: "Bend Rusher", note: "Light and explosive off the edge.", ht: 75, wt: 0.1, arm: 0.9, lean: ["speed", "motor"] },
-      { name: "Bull Rusher", note: "Heavy hands and raw power.", ht: 77, wt: 0.9, arm: 0.6, lean: ["power", "run"] },
-      { name: "Run Stopper", note: "Sets the edge on every down.", ht: 76, wt: 0.8, arm: 0.8, lean: ["run", "power"] },
-      { name: "Hybrid Backer", note: "Stands up, rushes and drops.", ht: 74, wt: 0.15, arm: 0.6, lean: ["speed", "drop"] },
-      { name: "Complete Edge", note: "Speed to power, and stout against the run.", ht: 77, wt: 0.5, arm: 0.8, lean: ["speed", "power", "run"] },
-      { name: "Relentless", note: "Wins late with effort and angles.", ht: 76, wt: 0.4, arm: 0.6, lean: ["motor", "speed"] },
+      { note: "Light and explosive off the edge.", ht: 75, wt: 0.1, arm: 0.9, skill: [45, 10, 10, 30, 5], body: [25, 40, 30, 5] },
+      { note: "Heavy hands and raw power.", ht: 77, wt: 0.9, arm: 0.6, skill: [10, 45, 30, 10, 5], body: [15, 25, 10, 50] },
+      { note: "Sets the edge on every down.", ht: 76, wt: 0.8, arm: 0.8, skill: [10, 30, 45, 10, 5], body: [15, 25, 15, 45] },
+      { note: "Stands up, rushes and drops.", ht: 74, wt: 0.15, arm: 0.6, skill: [35, 5, 10, 15, 35], body: [35, 30, 25, 10] },
+      { note: "Speed to power. Two ways to get there.", ht: 77, wt: 0.5, arm: 0.8, skill: [40, 35, 10, 10, 5], body: [20, 35, 15, 30] },
+      { note: "Stout against the run and never out of a play.", ht: 76, wt: 0.5, arm: 0.6, skill: [25, 20, 25, 20, 10], body: [25, 25, 20, 30] },
     ],
     scale: 0.83,
   },
@@ -271,12 +275,12 @@ export const SPECS: Record<FootballPos, Spec> = {
     ],
     plain: "Three-Down Backer",
     starters: [
-      { name: "Thumper", note: "Heavy and downhill against the run.", ht: 74, wt: 0.9, arm: 0.6, lean: ["thump", "mind"] },
-      { name: "Coverage Backer", note: "Light and fast in space.", ht: 73, wt: 0.1, arm: 0.7, lean: ["cover", "mind"] },
-      { name: "Pressure Backer", note: "Lives in the backfield.", ht: 75, wt: 0.5, arm: 0.7, lean: ["blitz", "thump"] },
-      { name: "Field General", note: "Calls the defense and is never out of place.", ht: 74, wt: 0.5, arm: 0.5, lean: ["mind", "thump"] },
-      { name: "Sideline to Sideline", note: "Chases everything down.", ht: 73, wt: 0.25, arm: 0.5, lean: ["mind", "cover"] },
-      { name: "Three-Down Backer", note: "Stops the run, covers, blitzes.", ht: 75, wt: 0.5, arm: 0.6, lean: ["thump", "cover", "blitz"] },
+      { note: "Heavy and downhill against the run.", ht: 74, wt: 0.9, arm: 0.6, skill: [55, 5, 15, 25], body: [20, 25, 10, 45] },
+      { note: "Light and fast in space.", ht: 73, wt: 0.1, arm: 0.7, skill: [15, 50, 5, 30], body: [40, 25, 25, 10] },
+      { note: "Lives in the backfield.", ht: 75, wt: 0.5, arm: 0.7, skill: [30, 5, 50, 15], body: [25, 40, 15, 20] },
+      { note: "Calls the defense and is never out of place.", ht: 74, wt: 0.5, arm: 0.5, skill: [35, 10, 10, 45], body: [25, 25, 25, 25] },
+      { note: "Chases everything down and covers when he gets there.", ht: 73, wt: 0.25, arm: 0.5, skill: [15, 35, 10, 40], body: [40, 30, 20, 10] },
+      { note: "Stops the run, covers, blitzes.", ht: 75, wt: 0.5, arm: 0.6, skill: [30, 25, 20, 25], body: [25, 25, 20, 30] },
     ],
     scale: 0.74,
   },
@@ -296,12 +300,12 @@ export const SPECS: Record<FootballPos, Spec> = {
     ],
     plain: "Complete Corner",
     starters: [
-      { name: "Shadow Corner", note: "Quick feet in man coverage.", ht: 71, wt: 0.2, arm: 0.6, lean: ["man", "speed"] },
-      { name: "Zone Corner", note: "Eyes on the quarterback.", ht: 72, wt: 0.5, arm: 0.6, lean: ["zone", "ball"] },
-      { name: "Press Corner", note: "Tall and long. Jams them at the line.", ht: 74, wt: 0.8, arm: 1, lean: ["press", "man"] },
-      { name: "Ball Hawk", note: "Takes the ball away.", ht: 72, wt: 0.4, arm: 0.9, lean: ["ball", "zone"] },
-      { name: "Slot Corner", note: "Short, quick, tackles and blitzes.", ht: 69, wt: 0.4, arm: 0.4, lean: ["man", "press"] },
-      { name: "Burner", note: "The fastest man on the field.", ht: 71, wt: 0.05, arm: 0.5, lean: ["speed", "ball"] },
+      { note: "Quick feet in man coverage.", ht: 71, wt: 0.2, arm: 0.6, skill: [50, 20, 10, 20], body: [30, 30, 35, 5] },
+      { note: "Eyes on the quarterback.", ht: 72, wt: 0.5, arm: 0.6, skill: [10, 50, 10, 30], body: [30, 30, 25, 15] },
+      { note: "Tall and long. Jams them at the line.", ht: 74, wt: 0.8, arm: 1, skill: [40, 10, 45, 5], body: [25, 25, 15, 35] },
+      { note: "Takes the ball away.", ht: 72, wt: 0.4, arm: 0.9, skill: [10, 35, 5, 50], body: [30, 30, 30, 10] },
+      { note: "The fastest man on the field.", ht: 71, wt: 0.05, arm: 0.5, skill: [45, 25, 10, 20], body: [50, 25, 20, 5] },
+      { note: "Plays any coverage you call.", ht: 72, wt: 0.5, arm: 0.5, skill: [30, 25, 20, 25], body: [30, 25, 25, 20] },
     ],
     scale: 0.85,
   },
@@ -320,12 +324,12 @@ export const SPECS: Record<FootballPos, Spec> = {
     ],
     plain: "Complete Safety",
     starters: [
-      { name: "Center Fielder", note: "Light and rangy over the top.", ht: 72, wt: 0.15, arm: 0.8, lean: ["center", "mind"] },
-      { name: "Box Safety", note: "Heavy hitter near the line.", ht: 73, wt: 0.95, arm: 0.6, lean: ["box", "mind"] },
-      { name: "Matchup Safety", note: "Man coverage on anyone.", ht: 72, wt: 0.3, arm: 0.6, lean: ["match", "center"] },
-      { name: "Defensive Quarterback", note: "Reads it before the snap.", ht: 72, wt: 0.5, arm: 0.5, lean: ["mind", "center"] },
-      { name: "Enforcer", note: "Makes receivers think twice.", ht: 74, wt: 0.8, arm: 0.7, lean: ["box", "center"] },
-      { name: "Complete Safety", note: "Deep, in the box or in the slot.", ht: 73, wt: 0.5, arm: 0.6, lean: ["center", "box", "match"] },
+      { note: "Light and rangy over the top.", ht: 72, wt: 0.15, arm: 0.8, skill: [50, 10, 10, 30], body: [40, 30, 25, 5] },
+      { note: "Heavy hitter near the line.", ht: 73, wt: 0.95, arm: 0.6, skill: [15, 50, 5, 30], body: [20, 25, 10, 45] },
+      { note: "Man coverage on anyone.", ht: 72, wt: 0.3, arm: 0.6, skill: [35, 10, 45, 10], body: [30, 30, 30, 10] },
+      { note: "Reads it before the snap.", ht: 72, wt: 0.5, arm: 0.5, skill: [35, 15, 10, 40], body: [30, 25, 20, 25] },
+      { note: "Makes receivers think twice.", ht: 74, wt: 0.8, arm: 0.7, skill: [35, 45, 10, 10], body: [25, 25, 15, 35] },
+      { note: "Deep, in the box or in the slot.", ht: 73, wt: 0.5, arm: 0.6, skill: [30, 25, 20, 25], body: [30, 25, 20, 25] },
     ],
     scale: 0.785,
   },
@@ -387,6 +391,8 @@ function makeTable(s: Spec): BuilderTable {
       return { f, v: t / f.keys.length };
     });
   const archetype = (b: Build) => {
+    if (b.pie) return nameOf(b);
+    // A player made before pies: named from where his points went.
     const p = pushes(b).sort((x, y) => y.v - x.v);
     const [a, c] = [p[0], p[1]];
     if (!a || a.v < 0.25) return { name: s.plain, note: "Nothing stands out yet. Spend some points." };
@@ -435,6 +441,10 @@ function makeTable(s: Spec): BuilderTable {
     return out;
   };
 
+  // Points spent for him go a little further into what the position's overall is made of.
+  const heavy = Math.max(...attrs.map((k) => w[k] ?? 0));
+  const lean = Object.fromEntries(attrs.map((k) => [k, 0.9 + (0.18 * (w[k] ?? 0)) / heavy]));
+
   const table: BuilderTable = {
     pos: s.pos,
     name: s.name,
@@ -449,6 +459,10 @@ function makeTable(s: Spec): BuilderTable {
     cost,
     links: s.links,
     pool: POOL,
+    pies: { skill: SKILL[s.pos], body: bodyOf(s.pos), soft: { least: 0.3, most: 0.48, aim: 91 }, share: 0.84 },
+    fill(b) {
+      return fill(this, b, lean);
+    },
     overall,
     archetype,
     unlocks: (k) => [...badgeUnlocks(s.pos, k), ...animUnlocks(s.pos, k), ...(UNLOCKS[s.pos]?.[k] ?? [])].sort((a, b) => a.at - b.at),
@@ -456,7 +470,18 @@ function makeTable(s: Spec): BuilderTable {
     starters: [],
     start,
   };
-  table.starters = s.starters.map((st) => ({ name: st.name, note: st.note, build: solve(table, s, st) }));
+  let made: BuilderTable["starters"] | null = null;
+  Object.defineProperty(table, "starters", {
+    enumerable: true,
+    get: () =>
+      (made ??= s.starters.map((st) => {
+        const r = ranges(s, st.ht);
+        const body: Body = { ht: st.ht, wt: Math.round(lerp(r.wt[0], r.wt[1], st.wt)), arm: half(lerp(r.arm[0], r.arm[1], st.arm)), hand: "right" };
+        const pie: Pie = { skill: Object.fromEntries(table.pies.skill.map((x, i) => [x.k, st.skill[i]!])), body: Object.fromEntries(table.pies.body.map((x, i) => [x.k, st.body[i]!])) };
+        const build = table.fill({ pos: s.pos, body, ceil: {}, pie });
+        return { name: archetype(build).name, note: st.note, build };
+      })),
+  });
   return table;
 }
 
@@ -495,40 +520,6 @@ export function tidy(t: BuilderTable, b: Build): Build {
   const fl = floorsOf(t, { ...b, ceil });
   for (const k of Object.keys(ceil)) ceil[k] = Math.max(ceil[k] as number, fl[k] as number);
   return { pos: b.pos, body: b.body, ceil };
-}
-
-/**
- * Spend the whole pool the way a starter build describes: the facets it leans into get pushed hardest, the
- * attributes that make the overall come next, and the rest get what is left. Done by raising a water line until
- * the pool is gone, so every starter costs the same and is as good as its body allows.
- */
-function solve(t: BuilderTable, s: Spec, st: Starter): Build {
-  const r = ranges(s, st.ht);
-  const body: Body = { ht: st.ht, wt: Math.round(lerp(r.wt[0], r.wt[1], st.wt)), arm: half(lerp(r.arm[0], r.arm[1], st.arm)), hand: "right" };
-  const w = OVR_WEIGHTS[s.pos] as Partial<Record<string, number>>;
-  const attrs = s.groups.flatMap((g) => g.attrs);
-  const off: Record<string, number> = {};
-  for (const k of attrs) off[k] = (w[k] ?? 0) > 0 ? -3 : -16;
-  st.lean.forEach((id, i) => {
-    for (const k of s.facets.find((f) => f.k === id)?.keys ?? []) off[k] = Math.max(off[k] as number, i === 0 ? 6 : i === 1 ? 3 : 1);
-  });
-  const at = (line: number): Build => tidy(t, { pos: s.pos, body, ceil: Object.fromEntries(attrs.map((k) => [k, line + (off[k] as number)])) });
-  let [lo, hi] = [40, 130];
-  for (let i = 0; i < 40; i++) {
-    const mid = (lo + hi) / 2;
-    if (spentOf(t, at(mid)) > POOL) hi = mid;
-    else lo = mid;
-  }
-  // Whole ratings leave a few points over: put them where the build leans.
-  const b = at(Math.floor(lo * 4) / 4);
-  const order = [...attrs].sort((x, y) => (off[y] as number) - (off[x] as number));
-  for (let pass = 0; pass < 6; pass++)
-    for (const k of order) {
-      if ((b.ceil[k] as number) >= t.max(k, body)) continue;
-      const next = tidy(t, { ...b, ceil: { ...b.ceil, [k]: (b.ceil[k] as number) + 1 } });
-      if (spentOf(t, next) <= POOL) Object.assign(b.ceil, next.ceil);
-    }
-  return b;
 }
 
 let made: Record<FootballPos, BuilderTable> | null = null;

@@ -14,6 +14,9 @@ import type { CareerExt, Fine } from "@/lib/rebuild/nba/play/career";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { animsOn } from "./anims";
 import { gearLook } from "../world/gear-look";
+import { carried } from "../../pie";
+import { boostOf } from "./slices";
+import { TABLES } from "./tables";
 import { FEEL, feelOf, tendOf, to14 } from "./attrs";
 
 const FINE: (keyof Fine)[] = ["cls", "lay", "dnk", "pst", "hnd", "swb", "pac", "vsn", "spd", "acc", "vrt", "str", "sta"];
@@ -31,7 +34,12 @@ export function badgesOn(p: CareerPlayer): Record<string, number> {
     const t = p.badges[id]?.tier ?? 0;
     if (t > 0) out[id] = t;
   }
-  // His signature ability rides along (it costs no loadout points).
+  // His main ability rides along (it costs no loadout points): from his pie, or the signature he picked if he was made before pies.
+  const c = carried(TABLES[p.pos as HoopsPos], p);
+  if (c) {
+    out[c.main.slice.main.id] = c.main.tier;
+    return out;
+  }
   if (p.sig && (p.badges[p.sig]?.tier ?? 0) > 0) out[p.sig] = p.badges[p.sig]!.tier;
   return out;
 }
@@ -75,7 +83,11 @@ export function toGame(p: CareerPlayer, outfit = "home"): PPlayer {
   const cx: CareerExt = { f: fineFrom(now), b: badgesOn(p) };
   const gear = p.gear[outfit] ?? p.gear["home"];
   if (gear) cx.gear = gear;
-  if (p.sig) cx.sig = p.sig;
+  const c = carried(TABLES[p.pos as HoopsPos], p);
+  if (c) {
+    cx.sig = c.main.slice.main.id;
+    cx.two = boostOf([{ id: c.second.slice.second!.id, tier: c.second.tier }, ...(c.edge ? [{ id: c.edge.slice.main.id, tier: c.edge.tier }] : [])]);
+  } else if (p.sig) cx.sig = p.sig;
   cx.an = animsOn({ now, body: p.body, anims: p.anims });
   return {
     id: p.id,

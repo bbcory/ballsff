@@ -1,13 +1,15 @@
-/** Career — the builder. His body sets how far he can go; the points decide where. Every number says what it opens before you spend. */
+/** Career — the builder. His body and his pies set how far he can go; the points decide where inside that. Every number says what it opens before you spend. */
 import { useMemo, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { WandSparkles } from "lucide-react";
 import type { Build, BuilderTable } from "@/lib/career/contract";
-import { blankBuild, floorOf, left as pointsLeft, setCeil, settle } from "@/lib/career/math";
+import { floorOf, left as pointsLeft, maxOf, setCeil, settle } from "@/lib/career/math";
+import { sliceOf } from "@/lib/career/pie";
 import { feet } from "@/lib/career/stats";
 import { Pills } from "@/components/rebuild/app/stage";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
 import { Chips, Slide } from "./bits";
+import { MiniPie } from "./pie";
 
 export function BodySliders({ table: t, build: b, sport, onChange }: { table: BuilderTable; build: Build; sport: "nfl" | "nba"; onChange: (b: Build) => void }) {
   const [wl, wh] = t.weight(b.body.ht);
@@ -27,8 +29,12 @@ export function SkillSliders({ table: t, build: b, onChange, floor, budget }: { 
   const [g, setG] = useState(t.groups[0]!.k);
   const [help, setHelp] = useState<string | null>(null);
   const group = t.groups.find((x) => x.k === g) ?? t.groups[0]!;
+  // His abilities come from his pie, so the old signature marks only show for a player made before pies.
+  const marks = (k: string) => t.unlocks(k).filter((u) => !(b.pie && u.kind === "ability"));
   const arch = useMemo(() => t.archetype(b), [t, b]);
   const like = useMemo(() => t.like(b), [t, b]);
+  /** The slice that limits the skill he asked about. */
+  const why = help && b.pie ? sliceOf(t, help) : undefined;
   const left = budget?.left ?? Math.round(pointsLeft(t, b));
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -42,10 +48,16 @@ export function SkillSliders({ table: t, build: b, onChange, floor, budget }: { 
           <span>{budget?.label ?? "points left"}</span>
         </div>
       </div>
+      {!budget && b.pie && (
+        <button type="button" onClick={() => (haptic("light"), onChange(t.fill(b)))} className="cr-fill">
+          <WandSparkles aria-hidden />
+          Spend them for me
+        </button>
+      )}
       <Chips label="Skills" value={g} options={t.groups.map((x) => ({ v: x.k, label: x.name }))} onPick={setG} />
       <div className="cr-sliders">
         {group.attrs.map((k) => {
-          const max = Math.round(t.max(k, b.body));
+          const max = maxOf(t, b.body, k, b.pie);
           return (
             <div key={k} className="relative">
               <Slide
@@ -54,7 +66,7 @@ export function SkillSliders({ table: t, build: b, onChange, floor, budget }: { 
                 min={25}
                 max={99}
                 limit={max}
-                marks={t.unlocks(k)}
+                marks={marks(k)}
                 onChange={(v) => {
                   const next = setCeil(t, b, k, v);
                   if (!floor || floor(next)) onChange(next);
@@ -69,11 +81,11 @@ export function SkillSliders({ table: t, build: b, onChange, floor, budget }: { 
         <Sheet title={t.attrName[help] ?? help} onClose={() => setHelp(null)}>
           <p className="text-[15px] leading-snug">{t.attrNote[help]}</p>
           <p className="mt-2 text-[14px] text-muted-foreground">
-            At this height and weight it can reach {Math.round(t.max(help, b.body))}. It starts at {floorOf(t, b.body, b.ceil, help)}.
+            Your body could take it to {Math.round(t.max(help, b.body))}. {why && b.pie ? `Your ${b.pie[why.kind][why.slice.k]}% ${why.slice.name.toLowerCase()} slice lets it reach ${maxOf(t, b.body, help, b.pie)}. ` : ""}It starts at {floorOf(t, b.body, b.ceil, help, b.pie)}.
           </p>
-          {t.unlocks(help).length > 0 && (
+          {marks(help).length > 0 && (
             <ul className="rx-panel rx-rows mt-4">
-              {t.unlocks(help).map((u) => (
+              {marks(help).map((u) => (
                 <li key={`${u.at}${u.label}`} className="flex min-h-12 items-center justify-between gap-3 px-4 text-[15px]">
                   <span className={u.at <= (b.ceil[help] ?? 0) ? "font-semibold" : "text-muted-foreground"}>{u.label}</span>
                   <b className="tabular-nums">{u.at}</b>
@@ -87,14 +99,15 @@ export function SkillSliders({ table: t, build: b, onChange, floor, budget }: { 
   );
 }
 
-/** Ready-made builds, or a clean start. */
+/** Ready-made builds. */
 export function Starters({ table: t, build, onPick }: { table: BuilderTable; build: Build; onPick: (b: Build) => void }) {
   return (
     <div className="grid gap-2.5">
       {t.starters.map((s) => {
         const b = settle(t, s.build);
         return (
-          <button key={s.name} type="button" onClick={() => (haptic("light"), onPick({ ...b, body: { ...b.body, hand: build.body.hand } }))} className="rx-choice !py-3.5">
+          <button key={s.note} type="button" onClick={() => (haptic("light"), onPick({ ...b, body: { ...b.body, hand: build.body.hand } }))} className="rx-choice !py-3.5">
+            {b.pie && <MiniPie table={t} pie={b.pie} />}
             <span className="min-w-0 flex-1">
               <b>{s.name}</b>
               <span>{s.note}</span>
@@ -107,10 +120,6 @@ export function Starters({ table: t, build, onPick }: { table: BuilderTable; bui
           </button>
         );
       })}
-      <button type="button" onClick={() => (haptic("light"), onPick(blankBuild(t, build.body)))} className="rx-alt">
-        <RotateCcw className="h-[1.1rem] w-[1.1rem]" aria-hidden />
-        Start from nothing
-      </button>
     </div>
   );
 }
