@@ -5,11 +5,11 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from bodymath import *
-import hoops, rim, shots
+import hoops, rim, shots, acts
 
 want = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 C, _ = hoops.cleaned()
-new = {**hoops.make(C), **rim.make(C), **shots.make(C)}
+new = {**hoops.make(C), **rim.make(C), **shots.make(C), **acts.make(C)}
 w = os.path.join(REPO, "../source/work")
 os.makedirs(w, exist_ok=True)
 o = {}

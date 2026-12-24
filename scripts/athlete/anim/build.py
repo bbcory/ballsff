@@ -15,10 +15,10 @@ if not os.path.exists(FIRST):
     shutil.copytree(OUT, FIRST)
     shutil.copy(TS, FIRST)
 from clean import fix, score
-import hoops, rim, shots
+import hoops, rim, shots, acts, run_arms
 
 C, L = hoops.cleaned()
-new = {**hoops.make(C), **rim.make(C), **shots.make(C)}
+new = {**hoops.make(C), **rim.make(C), **shots.make(C), **acts.make(C)}
 # (The recorded layup is what rim.py's two-foot jumps are made from; nobody shows it.)
 clips = {k: c for k, c in C.items() if k not in ("layup", "jumper", "ft") and (k not in new or k in ("stand", "dset"))}
 for k, c in new.items():
@@ -45,12 +45,13 @@ for k, c in clips.items():
 moves = np.concatenate(buf).tobytes()
 
 raw = L["raw"].copy()
+arms = run_arms.library(L)
 K = L["keep"]
 before = after = np.zeros(3)
 for a, n, _ in L["segs"]:
     s = slice(a, a + n)
     arg = (L["c"][s], L["vel"][s], L["turn"][s])
-    q, h = fix(L["q"][s], L["h"][s], *arg)
+    q, h = fix(arms[s], L["h"][s], *arg)
     before, after = before + n * score(L["q"][s], L["h"][s], *arg), after + n * score(q, h, *arg)
     v = q[:, K]
     v = v * np.where(v[..., 3:] < 0, -1, 1)

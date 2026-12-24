@@ -72,7 +72,7 @@ class Reach(Move):
         d = at - A
         D = np.clip(np.linalg.norm(d, axis=1), 0.12, (l1 + l2) * 0.992)
         d = norm(d)
-        sd = pole
+        sd = norm(np.asarray(pole, float)) + np.array([x * 0.011, -0.017, -0.013])
         for w in (1.0, 0.8):
             sd = norm(sd - d * (sd * d).sum(1, keepdims=True))
             sd = smooth(sd, w)
@@ -149,7 +149,7 @@ class Reach(Move):
         at = self.ball - p * (BALL + 0.012) - f * 0.05
         self.grip[:, 0 if s == "p" else 1] = np.clip(1 - (np.arange(n) - until + 1) / 2, 0, 1)
         at = at * (1 - u[:, None]) + rot(body, curve(pl, n)) * u[:, None]
-        k = curve([(k[0], k[3]) for k in keys] + [(n - 1, keys[-1][3])], n)
+        k = curve([(k[0], k[3]) for k in keys] + ([(n - 1, keys[-1][3])] if keys[-1][0] < n - 1 else []), n)
         k = rot(body, k) if own else k
         v = np.clip((np.arange(n) - until + 1) / 5, 0, 1)[:, None]
         z = np.clip((np.arange(n) - n + 12) / 8, 0, 1)[:, None]
