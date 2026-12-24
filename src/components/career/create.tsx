@@ -47,7 +47,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
   const next = () => {
     haptic("light");
     if (step === "pie" && kind === "skill") return setKind("body");
-    if (step === "skills" && left >= Math.max(1, cheap) && !err) return setErr(`You still have ${left} points. Tap again to go on without them.`);
+    if (step === "skills" && left >= Math.max(10, cheap) && !err) return setErr(`You still have ${left} points. Tap again to go on without them.`);
     setErr(null);
     if (step !== "name") return setStep(STEPS[at + 1]!);
     try {

@@ -29,6 +29,8 @@ export function SkillSliders({ table: t, build: b, onChange, floor, budget }: { 
   const [g, setG] = useState(t.groups[0]!.k);
   const [help, setHelp] = useState<string | null>(null);
   const group = t.groups.find((x) => x.k === g) ?? t.groups[0]!;
+  // His abilities come from his pie, so the old signature marks only show for a player made before pies.
+  const marks = (k: string) => t.unlocks(k).filter((u) => !(b.pie && u.kind === "ability"));
   const arch = useMemo(() => t.archetype(b), [t, b]);
   const like = useMemo(() => t.like(b), [t, b]);
   /** The slice that limits the skill he asked about. */
@@ -64,7 +66,7 @@ export function SkillSliders({ table: t, build: b, onChange, floor, budget }: { 
                 min={25}
                 max={99}
                 limit={max}
-                marks={t.unlocks(k)}
+                marks={marks(k)}
                 onChange={(v) => {
                   const next = setCeil(t, b, k, v);
                   if (!floor || floor(next)) onChange(next);
@@ -81,9 +83,9 @@ export function SkillSliders({ table: t, build: b, onChange, floor, budget }: { 
           <p className="mt-2 text-[14px] text-muted-foreground">
             Your body could take it to {Math.round(t.max(help, b.body))}. {why && b.pie ? `Your ${b.pie[why.kind][why.slice.k]}% ${why.slice.name.toLowerCase()} slice lets it reach ${maxOf(t, b.body, help, b.pie)}. ` : ""}It starts at {floorOf(t, b.body, b.ceil, help, b.pie)}.
           </p>
-          {t.unlocks(help).length > 0 && (
+          {marks(help).length > 0 && (
             <ul className="rx-panel rx-rows mt-4">
-              {t.unlocks(help).map((u) => (
+              {marks(help).map((u) => (
                 <li key={`${u.at}${u.label}`} className="flex min-h-12 items-center justify-between gap-3 px-4 text-[15px]">
                   <span className={u.at <= (b.ceil[help] ?? 0) ? "font-semibold" : "text-muted-foreground"}>{u.label}</span>
                   <b className="tabular-nums">{u.at}</b>
