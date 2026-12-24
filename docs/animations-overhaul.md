@@ -1,0 +1,66 @@
+# Player movement: what is there and what is changing
+
+Branch `claude/animations-overhaul`, started Dec 23, 2026. The skeleton is in `docs/skeleton.md`.
+
+## What there was
+**Shared by both sports:** a library of 5 min 42 s of recordings (106 pieces) that picks the best next moment eight times a second
+(`match.ts`), and 17 single moves. All of it is Carnegie Mellon motion capture.
+
+| Move | Where it came from (recording) |
+|---|---|
+| Walk, jog, run, sprint | 35_01, 16_35, 09_01, 102_10 |
+| Back up, defensive stance, slide | 141_31, 102_24, 102_27 |
+| Starts, stops, cuts, turns | library: subjects 09, 16, 69, 102, 104, 127, 128, 141, 143 |
+| Dribbling, crossover, between the legs | library: subjects 06, 86, 102 |
+| Jump shot, free throw, layup, spin | 124_05, 124_04, 124_06, 102_11 (arms are then drawn over by hand) |
+| Throw, fall back, dive (football) | 33_01, 90_17, 127_23 |
+
+**Drawn by hand in code, no recording:** basketball dunks, passes, catches, contests, rebounds, blocks, behind the back,
+in-and-out, hesitation, celebrations. Football routes and runs come from the library; stances, blocks, tackles, catches, stiff
+arms and celebrations are drawn in `stage3d.ts`. There are no recorded tackles, blocks, kicks or getting up.
+
+## What looked wrong (basketball)
+1. **Feet on their edges.** In nearly every recording a planted foot is tipped 10 to 35 degrees onto its side. It came from
+   moving the recordings onto our skeleton. It makes them look knock-kneed and makes shoes hover.
+2. **Claw hands.** Fingers move as one stiff paddle, so nothing is ever gripped.
+3. **Shots don't belong to the body.** The recorded jump shot and layup are good, but the arms were replaced with drawn ones that
+   run on their own clock.
+4. **The dunk** straightens both arms overhead while he is still crouching on the floor, then floats.
+5. **Standing still is frozen:** a loop half a second long, feet together.
+6. **Backing up** on offense, his arms hang dead.
+
+## Licences checked (Dec 23, 2026)
+| Source | Can we use it? | Why |
+|---|---|---|
+| Carnegie Mellon motion capture | **Yes** | Their page: "free for all uses"; it "may be copied, modified, or redistributed". The recordings themselves may not be resold. Read in the Internet Archive copy, their site was down |
+| 100STYLE | **Yes, with credit** | CC BY 4.0 |
+| ACCAD, Ohio State | **Yes, with credit** | CC BY 3.0 |
+| Quaternius, KayKit, Mesh2Motion | **Yes** | CC0, but game-style moves, no basketball |
+| Moves we make ourselves | **Yes** | Ours |
+| Unreal's own animations (Lyra, mannequin, Game Animation Sample) | **No** | Treat as Unreal only. Epic's current terms page could not be opened |
+| Mixamo | **No** | Fine inside a game, not as files in a public repo |
+| Fab store, Rokoko, Xsens, Anderson Rohr basketball pack | **Not clear, so no** | Nothing clearly allows a public repo |
+| BONES-SEED, LAFAN1, Bandai Namco, SFU, AMASS, Motorica | **No** | Non-commercial, or no public files |
+
+Credit that must stay with the files: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created
+with funding from NSF EIA-0196217."
+No clearly licensed free American football recordings were found (no tackles or blocks), so those will mostly be made by hand.
+
+## Basketball core set: first version (waiting for Cory's OK)
+- **Every recording's feet repaired** (both sports use them). Planted feet, on average over the library: tipped 18.6 degrees ->
+  0.2, sliding 0.10 -> 0.01 heights a second, 1.5% of his height off the floor -> 0.4%.
+- **New, made whole in Blender's Python:** standing, defensive stance, jump shot, free throw, layup, one- and two-hand dunk, chest
+  pass, catch. The ball sits where his hands have it, and hands are fitted to it.
+- **Real fingers** on basketball bodies: relaxed, open, on the ball, fist.
+- **Kept, with repaired feet:** walk, run, sprint, start, stop, cut, turn, slide, dribble, crossover, between the legs, spin.
+- **Download:** 65 KB more (moves 112 -> 177 KB). Bodies unchanged.
+- **Unreal was not needed** and has not been opened. No new recordings were downloaded.
+
+### Still weak
+- Behind the back, in-and-out, hesitation, contests, rebounds, blocks and celebrations are still drawn by hand.
+- Career's special finishes (reverse, finger roll, tomahawk, windmill, fade, hook, floater) have the new legs, old arms.
+- Backing up on offense his arms still hang.
+- A pass has no wind-up: the game throws the ball the moment the button is pressed. Fixing that means the gameplay chat's files.
+- Football uses the repaired feet but has not been looked at yet.
+- The players session's new body has not been tried with these moves or the finger joints (it needs `fingerSkin`).
+- Not tested in a full game or on an iPhone.

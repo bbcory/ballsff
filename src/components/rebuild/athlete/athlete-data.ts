@@ -1,10 +1,13 @@
-// Written by scripts/athlete/pack.py (see README there). Which file holds what: the bodies, the skeleton and the recorded moves.
-export const FILES = { version: "c879a957" } as const;
+// Written by scripts/athlete/anim/build.py (see scripts/athlete/README.md). Which file holds what: the bodies, the skeleton and the recorded moves.
+/** Each file is named by what is in it: phones keep them for a year. */
+export const FILES = { nba: "c879a957", nfl: "c879a957", moves: "9f6dae16", match: "9cf6de71" } as const;
 export const BODIES: Record<"nba" | "nfl", { v: number; t: number }> = {"nba":{"v":8230,"t":14573},"nfl":{"v":6335,"t":10750}};
 export const BONES = ["hips","spine","chest","neck","head","clavp","armp","forep","twistp","handp","fingp","clavn","armn","foren","twistn","handn","fingn","thighp","shinp","footp","toep","thighn","shinn","footn","toen"] as const;
 export const PARENT: readonly number[] = [-1,0,1,2,3,2,5,6,7,7,9,2,11,12,13,13,15,0,17,18,19,0,21,22,23];
 /** Where each joint is in the standing mesh, in heights. */
 export const JOINTS: readonly (readonly [number, number, number])[] = [[0.0,0.556,-0.002],[0.0,0.625,-0.004],[0.0,0.715,-0.006],[0.0,0.842,0.002],[0.0,0.892,0.01],[0.02,0.822,0.012],[0.11455,0.81148,0.01148],[0.21678,0.69682,0.01332],[0.25514,0.65976,0.06887],[0.29351,0.62271,0.12442],[0.31987,0.58989,0.17704],[-0.02,0.822,0.012],[-0.11455,0.81148,0.01148],[-0.21678,0.69682,0.01332],[-0.25514,0.65976,0.06887],[-0.29351,0.62271,0.12442],[-0.31987,0.58989,0.17704],[0.0591,0.55233,-0.00096],[0.07993,0.30271,0.01679],[0.11054,0.04181,0.00539],[0.11292,0.014,0.086],[-0.0591,0.55233,-0.00096],[-0.07993,0.30271,0.01679],[-0.11054,0.04181,0.00539],[-0.11292,0.014,0.086]];
+/** `b`: where its ball is kept (x y z, then how much each hand has it). `marks`: the frames the game steers by (start, off the
+ *  floor, ball gone, landed, end). */
 export const CLIPS = {
   stand: { n: 15, o: 0, v: [0.005, 0.001], loop: true },
   walk: { n: 34, o: 1560, v: [-0.005, 0.763], loop: true },
@@ -16,13 +19,19 @@ export const CLIPS = {
   slide: { n: 15, o: 16016, v: [-1.66, 0.375], loop: true },
   hset: { n: 22, o: 17576, v: [0.047, -0.048], loop: true },
   hwalk: { n: 30, o: 19864, v: [-0.06, 0.852], loop: true },
-  jumper: { n: 49, o: 22984, v: [0.0, 0.0], loop: false },
-  ft: { n: 48, o: 28080, v: [0.0, 0.0], loop: false },
-  layup: { n: 45, o: 33072, v: [0.0, 0.0], loop: false },
-  spin: { n: 34, o: 37752, v: [0.0, 0.0], loop: false },
-  throw: { n: 51, o: 41288, v: [0.0, 0.0], loop: false },
-  fallB: { n: 64, o: 46592, v: [0.0, 0.0], loop: false },
-  dive: { n: 25, o: 53248, v: [0.0, 0.0], loop: false },
+  spin: { n: 34, o: 22984, v: [0.0, 0.0], loop: false },
+  throw: { n: 51, o: 26520, v: [0.0, 0.0], loop: false },
+  fallB: { n: 64, o: 31824, v: [0.0, 0.0], loop: false },
+  dive: { n: 25, o: 38480, v: [0.0, 0.0], loop: false },
+  idle: { n: 108, o: 41080, v: [0.0, 0.0], loop: true },
+  guard: { n: 72, o: 52312, v: [0.0, 0.0], loop: true },
+  jumper: { n: 44, o: 59800, v: [0.0, 0.0], loop: false, b: 64376, marks: [0, 8, 20, 31, 43] },
+  ft: { n: 48, o: 64596, v: [0.0, 0.0], loop: false, b: 69588, marks: [0, 9, 21, 33, 47] },
+  layup: { n: 42, o: 69828, v: [0.0, 0.0], loop: false, b: 74196, marks: [0, 10, 18, 30, 41] },
+  dunk1: { n: 42, o: 74406, v: [0.0, 0.0], loop: false, b: 78774, marks: [0, 10, 18, 30, 41] },
+  dunk2: { n: 42, o: 78984, v: [0.0, 0.0], loop: false, b: 83352, marks: [0, 10, 18, 30, 41] },
+  pass: { n: 24, o: 83562, v: [0.0, 0.0], loop: false, b: 86058, marks: [0, 6, 12, 17, 23] },
+  catch: { n: 22, o: 86178, v: [0.0, 0.0], loop: false, b: 88466, marks: [0, 8, 8, 14, 21] },
 } as const;
 /** The movement library (match.ts): frames, numbers in each, which bones it holds, and every recording's [first frame, length, has a ball]. */
 export const LIBRARY = { n: 10275, size: 71, keep: [0,1,2,3,4,5,6,7,9,11,12,13,15,17,18,19,20,21,22,23,24], segs: [[0,129,0],[129,107,0],[236,125,0],[361,98,0],[459,71,0],[530,67,0],[597,57,0],[654,66,0],[720,67,0],[787,83,0],[870,85,0],[955,36,0],[991,42,0],[1033,33,0],[1066,36,0],[1102,48,0],[1150,40,0],[1190,83,0],[1273,79,0],[1352,30,0],[1382,28,0],[1410,28,0],[1438,40,0],[1478,32,0],[1510,41,0],[1551,63,0],[1614,56,0],[1670,33,0],[1703,32,0],[1735,79,0],[1814,107,0],[1921,93,0],[2014,39,0],[2053,45,0],[2098,46,0],[2144,42,0],[2186,34,0],[2220,37,0],[2257,60,0],[2317,91,0],[2408,94,0],[2502,106,0],[2608,86,0],[2694,38,0],[2732,37,0],[2769,48,0],[2817,82,0],[2899,20,0],[2919,21,0],[2940,48,0],[2988,56,0],[3044,267,0],[3311,130,0],[3441,71,0],[3512,58,0],[3570,88,0],[3658,92,0],[3750,164,0],[3914,267,0],[4181,261,0],[4442,237,0],[4679,191,0],[4870,176,0],[5046,475,0],[5521,206,0],[5727,176,0],[5903,176,0],[6079,57,0],[6136,85,0],[6221,77,0],[6298,70,0],[6368,108,0],[6476,39,0],[6515,172,0],[6687,65,1],[6752,39,1],[6791,34,1],[6825,38,1],[6863,23,1],[6886,31,1],[6917,24,1],[6941,31,1],[6972,34,1],[7006,45,1],[7051,49,1],[7100,40,1],[7140,53,1],[7193,52,1],[7245,49,1],[7294,53,1],[7347,72,1],[7419,51,1],[7470,60,3],[7530,57,3],[7587,59,3],[7646,76,1],[7722,84,1],[7806,49,1],[7855,47,1],[7902,224,3],[8126,266,3],[8392,266,3],[8658,1152,1],[9810,101,3],[9911,59,3],[9970,305,3]], moves: [["cross",8825,25,1],["cross",8842,26,-1],["cross",8941,24,1],["cross",8957,26,-1],["cross",9110,23,1],["cross",9166,28,1],["cross",9685,28,1],["between",8786,27,1],["between",8880,30,1],["between",8994,27,1],["between",9453,27,1]] } as { n: number; size: number; keep: number[]; segs: [number, number, number][]; moves: [string, number, number, number][] };
