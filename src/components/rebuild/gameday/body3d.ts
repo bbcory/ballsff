@@ -869,10 +869,10 @@ export const HEAD_Y = HIP + 0.845;
 
 /** A cap or a full head of hair for people without helmets: a dome with a bill. */
 export function capGeometry(): THREE.BufferGeometry {
-  const dome = new THREE.SphereGeometry(0.124, 9, 4, 0, Math.PI * 2, 0, Math.PI * 0.5);
+  const dome = new THREE.SphereGeometry(0.124, 18, 7, 0, Math.PI * 2, 0, Math.PI * 0.5);
   dome.scale(1, 0.95, 1.22);
   dome.translate(0, 0.035, 0);
-  const bill = new THREE.CylinderGeometry(0.1, 0.1, 0.012, 12, 1, false, Math.PI * 0.5, Math.PI);
+  const bill = new THREE.CylinderGeometry(0.1, 0.1, 0.012, 18, 1, false, Math.PI * 0.5, Math.PI);
   bill.scale(1, 1, 1);
   bill.rotateY(0);
   bill.translate(0, 0.045, -0.135);

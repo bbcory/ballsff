@@ -171,3 +171,11 @@
 - Creator order: position, background, skill pie, body pie, size, attributes, abilities, look, name. `career/pie.tsx`: `PiePicker` (swipe through the set, chips jump to a slice), `BodyLimits` (what his size does to his limits), `AbilityPicker`, `PieView` (Player tab, Abilities; choosing again only between seasons). Slice colors are the `--pie-1…5` tokens in the slices' own order, ink is `--pie-ink`.
 - `career/badge-board.tsx` is the Badges page for a player with a pie; the old one in `player-tab.tsx` stays for players without.
 - Changing a pie always respends the points (`t.fill`). Changing the body does too, until he has moved a slider himself.
+
+### Football's picture (Dec 24, 2026)
+- `rebuild/gameday/look3d.ts` holds the surfaces, bevels, reflections and everything done after the drawing; `pace.ts` holds the four picture levels and the watch that steps down. Football only: basketball has its own.
+- Surfaces are physically based, with normal and roughness maps made in code (grass, leather, concrete, cloth, vinyl): nothing extra to download. Use `pbr(name, …)`, and `bevel(…)` for any box. `footballCloth` adds folds to the shared player's shader from outside; if hero.ts changes and its lines aren't found, he just goes without.
+- After the drawing (`Finish`): glow from lights only (threshold above white paint), blur on close-ups only (`near` in `Stage.frame`: the shot after a score, or a camera under 6.5 yards), then film curve and grading in one last step. The renderer itself does no tone mapping. A shader that can go below zero under edge smoothing must be clamped, or one bad pixel spreads through the glow.
+- Levels: 0 everything, 1 fewer pixels and a smaller shadow picture, 2 no blur and shadows every other picture, 3 no glow, shadows, blades or edge smoothing. Measured by the time between pictures, remembered two weeks (`bb-field-look`). Low Power Mode (30 a second whatever is drawn) is recognized and doesn't cost quality.
+- Big opaque ground is drawn nearest first (`renderOrder`); keep it that way, the turf shader is the most expensive thing on screen.
+- Before and after pictures: `scripts/athlete/football/look.ts` (seven fixed moments, `?tier=0..3`; an older copy with `OLD=`).

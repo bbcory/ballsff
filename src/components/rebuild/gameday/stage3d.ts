@@ -12,11 +12,6 @@
  */
 import * as THREE from "three";
 import { Athlete, athletesReady, BI, Drive, lengthOf, loadAthletes } from "@/components/rebuild/athlete/athlete";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { CATCH_LEAD, comingCatch, type CatchLook } from "@/lib/rebuild/play/catch-look";
@@ -31,9 +26,17 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { lastOf } from "./calls";
 import { gearDresser } from "./gear3d";
 import type { Kit, Overlay } from "./draw";
+import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, turfMaterial } from "./look3d";
+import { Pace, savedTier, saveTier, TIERS } from "./pace";
 import { buildStadium, type Stadium } from "./stadium3d";
 
 const HALF = FIELD_W / 2;
+/** Where the main floodlights stand from the play, and the two directions across their shadow picture. */
+const SUN_AT = new THREE.Vector3(-26, 62, 30);
+const SUN_AXES = (() => {
+  const m = new THREE.Matrix4().lookAt(SUN_AT, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
+  return [new THREE.Vector3().setFromMatrixColumn(m, 0), new THREE.Vector3().setFromMatrixColumn(m, 1)] as const;
+})();
 /** Players are drawn bigger than life so they read on a phone (the sim's distances are unchanged). */
 const PS = 1.5;
 /** The ball in somebody's hands: how much of its flying size, and how thick it is then. */
@@ -197,7 +200,7 @@ function paintField(kit: Kit): HTMLCanvasElement {
   // Midfield logo.
   if (kit.mid) {
     c.fillStyle = kit.mid.c;
-    c.globalAlpha = 0.6;
+    c.globalAlpha = 0.84;
     c.beginPath();
     c.arc(cv.width / 2, yOf(50), P * 5, 0, Math.PI * 2);
     c.fill();
@@ -253,57 +256,6 @@ function paintField(kit: Kit): HTMLCanvasElement {
   c.lineWidth = P * 0.7;
   c.strokeRect(0, 0, cv.width, cv.height);
   return cv;
-}
-
-/** Blades of grass, tileable: what the field shows up close. */
-function grassTex(): THREE.CanvasTexture {
-  const [cv, c] = canvasOf(256, 256);
-  c.fillStyle = "#808080";
-  c.fillRect(0, 0, 256, 256);
-  c.lineCap = "round";
-  const rnd = scatter(11);
-  for (let i = 0; i < 9000; i++) {
-    const [x, y] = [rnd() * 256, rnd() * 256];
-    const v = Math.round(30 + rnd() * 205);
-    c.strokeStyle = `rgba(${v},${v},${v},0.55)`;
-    c.lineWidth = 0.6 + rnd() * 0.9;
-    const [dx, dy] = [(rnd() - 0.5) * 6, -2 - rnd() * 6];
-    for (const ox of [0, 256, -256]) for (const oy of [0, 256]) {
-      if (x + ox < -10 || x + ox > 266 || y + oy > 270) continue;
-      c.beginPath();
-      c.moveTo(x + ox, y + oy);
-      c.lineTo(x + ox + dx, y + oy + dy);
-      c.stroke();
-    }
-  }
-  const t = new THREE.CanvasTexture(cv);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8;
-  return t;
-}
-
-/** Turf: the painted field with blades worked into it at two sizes, so it holds up from the stands and from field level. */
-function turfMaterial(map: THREE.Texture | null, color = 0xffffff): THREE.MeshLambertMaterial {
-  const m = new THREE.MeshLambertMaterial({ map, color });
-  const blades = grassTex();
-  m.userData["blades"] = blades;
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms["uBlades"] = { value: blades };
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vTurf;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvTurf = position.xy;");
-    sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vTurf;\nuniform sampler2D uBlades;")
-      .replace(
-        "#include <map_fragment>",
-        `#include <map_fragment>
-        float bl = texture2D(uBlades, vTurf * 0.42).r;
-        float bl2 = texture2D(uBlades, vTurf * 0.117 + 0.37).r;
-        float turf = (bl - 0.5) * 1.15 + (bl2 - 0.5) * 0.75;
-        // White paint sits on the tips of the blades: it breaks up less than the grass does.
-        float paint = smoothstep(0.45, 0.8, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
-        diffuseColor.rgb *= 1.0 + turf * mix(0.95, 0.4, paint);`,
-      );
-  };
-  return m;
 }
 
 function shadowTex(): THREE.CanvasTexture {
@@ -448,6 +400,7 @@ export class Rig {
         const tint = !look && this.seed % 3 === 0;
         this.man = makeHero(ath, { ap, build, gear: {}, level, seed: this.seed, kit: { body: c.jersey, edge: c.trim, ink: c.ink, word: "", num: e.p.j ?? "", name: last, shoe: c.shoe, accent: c.trim, sole: "#e4e6ea", sock: c.sock, side: strHash(c.jersey + c.trim) % 5 }, football: { pants: c.pants, stripe: c.stripe, sock: c.sock, glove: c.glove, bare: c.glove === paint.skin, helmet: m.helmet.map!.image as HTMLCanvasElement, cage: `#${(m.cage as THREE.MeshStandardMaterial).color.getHexString()}`, visor: tint ? "#0b0d12" : null, ink: c.ink, outline: c.outline } });
         this.modelled = true;
+        footballCloth(ath.root);
       } else {
         const mesh = new THREE.SkinnedMesh(padBody(build), this.mat);
         // The shared body is one man high; its skeleton is his.
@@ -1883,12 +1836,17 @@ export class Stage {
   private scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(60, 0.5, 0.5, 600);
   private fieldGroup = new THREE.Group();
-  private fieldMat: THREE.MeshLambertMaterial;
+  private fieldMat: THREE.MeshStandardMaterial;
   private stadium!: Stadium;
   private hype = 0;
   private sun: THREE.DirectionalLight;
-  private slow = 0;
-  private quality = 0;
+  /** How much of the picture this phone can carry (pace.ts), and what draws the last of it (look3d.ts). */
+  private pace: Pace;
+  private look: Finish;
+  private turfs: THREE.MeshStandardMaterial[] = [];
+  /** 0 to 1: how far into a close-up the lens is, and how far away the man in it stands. */
+  private near = 0;
+  private drawn = 0;
   private dpr = 2;
   private kitKey = "";
   private sim: PlaySim | null = null;
@@ -1902,8 +1860,6 @@ export class Stage {
   /** The padding inside a helmet. */
   private lining = new THREE.MeshLambertMaterial({ color: 0x0c0e12, side: THREE.BackSide });
   private bump = clothBump();
-  private composer: EffectComposer | null = null;
-  private bloom: UnrealBloomPass | null = null;
   private sparks: Sparks;
   private rimLight: THREE.DirectionalLight;
   private hemi: THREE.HemisphereLight;
@@ -1938,39 +1894,28 @@ export class Stage {
     void loadHero(2).catch(() => undefined);
     void loadHero(1).catch(() => undefined);
     void loadAthletes("nfl").catch(() => void setTimeout(() => void loadAthletes("nfl").catch(() => undefined), 4000));
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: !!(globalThis as { __KEEP?: boolean }).__KEEP, alpha: false, powerPreference: "high-performance" });
+    // (No smooth edges asked of the page itself: the picture is drawn off to one side first, where it has its own.)
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, preserveDrawingBuffer: !!(globalThis as { __KEEP?: boolean }).__KEEP, alpha: false, powerPreference: "high-performance" });
     this.renderer.setClearColor(0x05070d);
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.98;
+    this.renderer.info.autoReset = false;
+    // (For checking a level: scripts/athlete/football/look.ts.)
+    const set = (globalThis as { __LOOK?: number }).__LOOK;
+    this.pace = new Pace(set ?? savedTier());
+    this.look = new Finish(this.renderer, this.tier);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.fog = new THREE.Fog(0x0a1020, 150, 420);
     // Night game: cool light from the sky and the stands, warm white floodlights from two sides.
-    this.hemi = new THREE.HemisphereLight(0xc3d0f2, 0x33422c, 0.85);
+    this.hemi = new THREE.HemisphereLight(0xb9caf5, 0x3a4a2c, 0.62);
     this.scene.add(this.hemi);
     // A cold light from past the play, so helmets and shoulders get a bright edge against the grass.
     this.rimLight = new THREE.DirectionalLight(0x9fc4ff, 1.0);
     this.scene.add(this.rimLight);
     this.scene.add(this.rimLight.target);
     // Something for shiny helmets and visors to reflect.
-    const pm = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.3;
-    pm.dispose();
-    // Glow around anything bright: floodlights, LED boards, white paint under the lights.
-    try {
-      const comp = new EffectComposer(this.renderer);
-      comp.addPass(new RenderPass(this.scene, this.camera));
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.5, 5.6);
-      comp.addPass(this.bloom);
-      comp.addPass(new OutputPass());
-      this.composer = comp;
-    } catch {
-      this.composer = null;
-    }
-    const sun = new THREE.DirectionalLight(0xfff1d6, 2.9);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    this.scene.environment = nightRoom(this.renderer);
+    this.scene.environmentIntensity = 0.42;
+    const sun = new THREE.DirectionalLight(0xffefd2, 3.1);
     sun.shadow.camera.left = -30;
     sun.shadow.camera.right = 30;
     sun.shadow.camera.top = 30;
@@ -1980,14 +1925,16 @@ export class Stage {
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.04;
     sun.shadow.camera.updateProjectionMatrix();
+    this.renderer.shadowMap.autoUpdate = false;
     this.sun = sun;
+    this.shade();
     this.scene.add(sun);
     this.scene.add(sun.target);
-    const fill = new THREE.DirectionalLight(0xb7ccff, 0.95);
+    const fill = new THREE.DirectionalLight(0xb7ccff, 0.8);
     fill.position.set(60, 45, -40);
     this.scene.add(fill);
 
-    this.fieldMat = turfMaterial(null);
+    this.fieldMat = this.turf(null);
     this.shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex(), transparent: true, depthWrite: false });
     this.scene.add(this.fieldGroup);
     this.buildStadium();
@@ -1999,25 +1946,25 @@ export class Stage {
 
     // The ball: a brown spindle with white stripes.
     this.ball = new THREE.Group();
-    const profile = Array.from({ length: 15 }, (_, i) => {
-      const u = (i / 14) * 2 - 1;
+    const profile = Array.from({ length: 25 }, (_, i) => {
+      const u = (i / 24) * 2 - 1;
       return new THREE.Vector2(0.158 * Math.pow(Math.max(0, 1 - u * u), 0.72) + 0.001, u * 0.285);
     });
-    const leather = new THREE.LatheGeometry(profile, 18);
+    const leather = new THREE.LatheGeometry(profile, 32);
     leather.rotateX(Math.PI / 2);
-    this.ball.add(new THREE.Mesh(leather, new THREE.MeshStandardMaterial({ color: 0x7a3f1d, roughness: 0.5, envMapIntensity: 0.6 })));
+    this.ball.add(new THREE.Mesh(leather, pbr("leather", { color: 0x7d3c1a, roughness: 0.95, envMapIntensity: 1 }, [9, 7], 0.8)));
     for (const z of [-0.165, 0.165]) {
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.119, 0.124, 0.022, 18, 1, true), new THREE.MeshLambertMaterial({ color: 0xf2f2ee, side: THREE.DoubleSide }));
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.119, 0.124, 0.022, 32, 1, true), new THREE.MeshStandardMaterial({ color: 0xe9e8e2, roughness: 0.55, side: THREE.DoubleSide }));
       band.rotation.x = z > 0 ? Math.PI / 2 : -Math.PI / 2;
       band.position.z = z;
       this.ball.add(band);
     }
-    const white = new THREE.MeshLambertMaterial({ color: 0xf6f6f2 });
-    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.17), white);
+    const white = new THREE.MeshStandardMaterial({ color: 0xefeee8, roughness: 0.6 });
+    const seam = new THREE.Mesh(bevel(0.013, 0.014, 0.17, 0.005), white);
     seam.position.y = 0.157;
     this.ball.add(seam);
     for (let i = -3; i <= 3; i++) {
-      const lace = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.012, 0.011), white);
+      const lace = new THREE.Mesh(new THREE.CapsuleGeometry(0.0062, 0.044, 3, 8).rotateZ(Math.PI / 2), white);
       lace.position.set(0, 0.159, i * 0.025);
       this.ball.add(lace);
     }
@@ -2036,32 +1983,42 @@ export class Stage {
     turf.rotation.x = -Math.PI / 2;
     turf.position.set(0, 0, -50);
     turf.receiveShadow = true;
+    // (Nearest first: players, then the field, then what's round and under it, so nothing is worked out only to be covered.)
+    turf.renderOrder = 1;
     fg.add(turf);
     // The apron around the field, then the concrete out to the walls.
-    const apron = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_W + 20, 142), turfMaterial(null, 0x3a6431));
+    const apron = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_W + 20, 142), this.turf(null, 0x34552b));
     // The wide white border every stadium has outside the lines.
-    const border = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_W + 3.6, 123.6), turfMaterial(null, 0xe4e7e6));
+    const border = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_W + 3.6, 123.6), this.turf(null, 0xd9dcda));
     border.rotation.x = -Math.PI / 2;
     border.position.set(0, -0.01, -50);
     border.receiveShadow = true;
+    border.renderOrder = 2;
     fg.add(border);
     apron.receiveShadow = true;
+    apron.renderOrder = 3;
     apron.rotation.x = -Math.PI / 2;
     apron.position.set(0, -0.02, -50);
     fg.add(apron);
     // Goalposts.
-    const yellow = new THREE.MeshLambertMaterial({ color: 0xffd21f, emissive: 0x4a3a00 });
+    // Painted steel, with a padded base.
+    const yellow = new THREE.MeshStandardMaterial({ color: 0xf6c515, roughness: 0.32, metalness: 0.15, emissive: 0x2a2000, envMapIntensity: 1.2 });
+    const pad = pbr("vinyl", { color: 0x1a2744, roughness: 1 }, [3, 6], 0.7);
     for (const far of [true, false]) {
       const z = far ? -110 : 10;
       const post = new THREE.Group();
-      const cyl = (r: number, len: number) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), yellow);
+      const cyl = (r: number, len: number) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 20), yellow);
       const base = cyl(0.14, 3.4);
-      base.position.set(0, 1.7, far ? -1.2 : 1.2);
+      base.scale.y = 0.75;
+      base.position.set(0, 1.25, far ? -1.2 : 1.2);
       post.add(base);
-      const neck = cyl(0.12, 1.3);
-      neck.rotation.x = Math.PI / 2;
-      neck.position.set(0, 3.35, far ? -0.6 : 0.6);
-      post.add(neck);
+      const wrap = new THREE.Mesh(bevel(0.95, 2.1, 0.95, 0.2, 4), pad);
+      wrap.position.set(0, 1.05, far ? -1.2 : 1.2);
+      post.add(wrap);
+      // The neck bends over to the bar in one piece.
+      const end = far ? -1 : 1;
+      const bend = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 2.5, 1.2 * end), new THREE.Vector3(0, 3.05, 1.12 * end), new THREE.Vector3(0, 3.32, 0.7 * end), new THREE.Vector3(0, 3.35, 0)]);
+      post.add(new THREE.Mesh(new THREE.TubeGeometry(bend, 16, 0.13, 14), yellow));
       const bar = cyl(0.11, 6.2);
       bar.rotation.z = Math.PI / 2;
       bar.position.set(0, 3.35, 0);
@@ -2070,17 +2027,22 @@ export class Stage {
         const up = cyl(0.09, 10);
         up.position.set(sx, 8.35, 0);
         post.add(up);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), yellow);
+        cap.position.set(sx, 3.35, 0);
+        post.add(cap);
       }
       post.position.set(0, 0, z);
+      post.traverse((o) => (o.castShadow = true));
       fg.add(post);
     }
     // Pylons.
-    const orange = new THREE.MeshLambertMaterial({ color: 0xff7a1a, emissive: 0x401800 });
-    const pyl = new THREE.BoxGeometry(0.25, 0.8, 0.25);
+    const orange = pbr("vinyl", { color: 0xff6a12, roughness: 1.1, emissive: 0x2a0e00 }, 2, 0.6);
+    const pyl = bevel(0.27, 0.8, 0.27, 0.05, 3);
     for (const a of [0, 100, -10, 110])
       for (const sx of [-HALF, HALF]) {
         const p = new THREE.Mesh(pyl, orange);
         p.position.set(sx, 0.4, -a);
+        p.castShadow = true;
         fg.add(p);
       }
     this.stadium = buildStadium();
@@ -2089,7 +2051,7 @@ export class Stage {
 
   /** Down markers with the crew holding them, and three officials in stripes. */
   private buildCrew() {
-    const orange = new THREE.MeshLambertMaterial({ color: 0xff6a1a, emissive: 0x3a1400 });
+    const orange = pbr("vinyl", { color: 0xff6212, roughness: 1.1, emissive: 0x240c00 }, 3, 0.5);
     const skins = ["#c68e6a", "#8d5a3b", "#e0ac86", "#6b4226"];
     const ware = { trim: "#15171b", ink: "#15171b", outline: "rgba(0,0,0,0)", stripe: "#f1f2f4", sock: "#15171b", shoe: "#101114" };
     const hat = capGeometry();
@@ -2105,24 +2067,24 @@ export class Stage {
         for (let x = 0; x < cv.width; x += 32) c.fillRect(x, 13, 16, cv.height * 0.75 - 13);
         map.needsUpdate = true;
       }
-      const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.8 });
+      const mat = pbr("cloth", { map, vertexColors: true, roughness: 1 }, 26, 0.7);
       const add = (geo: THREE.BufferGeometry, m: THREE.Material, y = 0) => {
         const k = new THREE.Mesh(geo, m);
         k.position.y = y;
         k.castShadow = true;
         g.add(k);
       };
-      add(standing(0.3, o.pose), mat);
-      add(bodyShapes().faceLow, mat, HEAD_Y);
+      add(rounded(standing(0.3, o.pose)), mat);
+      add(bodyShapes().face, mat, HEAD_Y);
       add(hat, new THREE.MeshStandardMaterial({ color: o.cap, roughness: 0.9, side: THREE.DoubleSide }), HEAD_Y);
       g.scale.setScalar(PS * 0.95);
       return g;
     };
     for (let i = 0; i < 2; i++) {
       const g = new THREE.Group();
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.2, 6), orange);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.2, 12), orange);
       pole.position.y = 2.1;
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.12), orange);
+      const box = new THREE.Mesh(bevel(0.9, 0.9, 0.16, 0.06, 3), orange);
       box.position.y = 4.4;
       const holder = person({ jersey: "#e8641c", pants: "#22252c", cap: 0x22252c, pose: "stand", n: i });
       holder.position.set(-0.9, 0, 0.2);
@@ -2142,11 +2104,40 @@ export class Stage {
     this.w = w;
     this.h = h;
     this.dpr = dpr;
-    const pr = this.quality >= 1 ? Math.min(dpr, 1.5) : dpr;
+    const pr = Math.min(dpr, this.tier.pixels);
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
-    this.composer?.setPixelRatio(pr);
-    this.composer?.setSize(w, h);
+    const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.look.resize(px.x, px.y, this.tier);
+  }
+  private get tier() {
+    return TIERS[this.pace.level] ?? TIERS[0]!;
+  }
+  /** Grass for one patch of ground. */
+  private turf(paint: THREE.Texture | null, color?: number) {
+    const m = turfMaterial(paint, color);
+    this.turfs.push(m);
+    this.blades(m);
+    return m;
+  }
+  private blades(m: THREE.MeshStandardMaterial) {
+    const on = this.tier.grass;
+    if (on === !!m.defines?.["BLADES"]) return;
+    if (on) m.defines = { ...m.defines, BLADES: "1" };
+    else delete m.defines?.["BLADES"];
+    m.needsUpdate = true;
+  }
+  /** Shadows the way this level wants them. */
+  private shade() {
+    const [t, s] = [this.tier, this.sun.shadow];
+    this.sun.castShadow = t.shadow > 0;
+    s.radius = t.soft;
+    if (s.mapSize.x !== t.shadow && t.shadow) {
+      s.mapSize.set(t.shadow, t.shadow);
+      s.map?.dispose();
+      s.map = null;
+    }
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   private lastKit: Kit | null = null;
@@ -2767,6 +2758,8 @@ export class Stage {
     const c = this.cam;
     const k = snap || !c.set ? 1 : dt * want.speed;
     c.set = true;
+    // (A cut to another shot starts sharp.)
+    if (snap) this.near = 0;
     c.fx = ease(c.fx, want.fx, k);
     c.fy = ease(c.fy, want.fy, k);
     c.back = ease(c.back, want.back, snap ? 1 : dt * 2.6);
@@ -2830,20 +2823,18 @@ export class Stage {
     this.hype = Math.max(0, this.hype - dt * 0.35);
     this.stadium.tick(o.clock, this.hype);
     // The floodlight (and its shadows) follows the play.
-    this.sun.target.position.set(this.cam.fx - HALF, 0, -this.cam.fy);
-    this.sun.position.set(this.cam.fx - HALF - 26, 62, -this.cam.fy + 30);
-    // A phone that can't keep up gets a lighter picture: fewer pixels first, then no cast shadows.
-    this.slow = dt > 0.034 ? this.slow + dt : Math.max(0, this.slow - dt * 0.5);
-    if (this.slow > 2.5 && this.quality < 2) {
-      this.quality++;
-      this.slow = 0;
-      if (this.quality === 1) this.resize(this.w, this.h, this.dpr);
-      else {
-        // Last resort: no cast shadows and no glow pass.
-        this.sun.castShadow = false;
-        this.composer = null;
-        this.renderer.setPixelRatio(Math.min(this.dpr, 1.25));
-      }
+    // (In whole steps of the shadow picture, or its edges crawl as the camera moves.)
+    const cell = 60 / Math.max(512, this.tier.shadow);
+    const at = _b1.set(this.cam.fx - HALF, 0, -this.cam.fy);
+    for (const a of SUN_AXES) at.addScaledVector(a, Math.round(at.dot(a) / cell) * cell - at.dot(a));
+    this.sun.target.position.copy(at);
+    this.sun.position.copy(at).add(SUN_AT);
+    // A phone that can't keep up gets a lighter picture (pace.ts), and starts there next time.
+    if ((globalThis as { __LOOK?: number }).__LOOK === undefined && this.pace.tick(performance.now()) !== null) {
+      saveTier(this.pace.level);
+      this.shade();
+      for (const m of this.turfs) this.blades(m);
+      this.resize(this.w, this.h, this.dpr);
     }
 
     // Camera.
@@ -3226,14 +3217,18 @@ export class Stage {
     this.sparks.step(dt);
     // The lights jump on a score or a turnover, then settle.
     this.flash = Math.max(0, this.flash - dt * 1.1);
-    this.hemi.intensity = 0.85 + this.flash * 1.5;
+    this.hemi.intensity = 0.62 + this.flash * 1.4;
     this.hemi.color.setHex(0xcfdcff).lerp(this.flashColor, this.flash * 0.7);
-    if (this.bloom) this.bloom.strength = 0.32 + this.flash * 0.35 + this.hype * 0.1;
     this.rimLight.target.position.set(this.cam.fx - HALF, 1, -this.cam.fy);
     this.rimLight.position.set(this.cam.fx - HALF + 14, 26, -(this.cam.fy + this.cam.side * 46));
 
-    if (this.composer) this.composer.render(dt);
-    else this.renderer.render(this.scene, this.camera);
+    // Close-ups only (the shot after a score, or a camera right on top of a man): the lens settles on him.
+    const tight = (c.lookUp > 1 && c.height < 3.4) || c.back < 6.5;
+    this.near = ease(this.near, tight ? 1 : 0, dt * 3);
+    const man = b.held ? this.rigs.get(b.held)?.root.position : undefined;
+    const focus = { at: _b1.copy(man ?? this.ball.position).setY(1.8).sub(this.camera.position).dot(this.camera.getWorldDirection(_b2)), k: this.near };
+    if (this.tier.shadow && this.drawn++ % this.tier.every === 0) this.renderer.shadowMap.needsUpdate = true;
+    this.look.render(this.scene, this.camera, focus, 1.2, 0.6 + this.flash * 0.5 + this.hype * 0.15, o.clock);
   }
 
   /** Career: what the man he is playing needs to see on the grass. His route, his block, the quarterback's eyes, the end he reads. */
@@ -3314,6 +3309,9 @@ export class Stage {
     this.fieldMat.map?.dispose();
     this.bump.dispose();
     this.stadium.dispose();
+    this.look.dispose();
+    this.scene.environment?.dispose();
+    releaseMaps();
     this.renderer.dispose();
     // Give the graphics context back now: phones only allow a handful at once, and every down's field and every kick makes one.
     this.renderer.forceContextLoss();

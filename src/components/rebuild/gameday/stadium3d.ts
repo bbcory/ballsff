@@ -13,6 +13,7 @@ import { FIELD_W } from "@/lib/rebuild/play/design";
 
 import { bodyShapes, capGeometry, HEAD_Y, isShared, paintPlayer, standing, type Paint, type Stand } from "./body3d";
 import type { Kit } from "./draw";
+import { beamMaterial, bevel, pbr, rounded } from "./look3d";
 
 const HALF = FIELD_W / 2;
 const hash = (a: number, b: number) => (Math.imul(a * 7919 + b * 104729 + 13, 2654435761) >>> 0) / 4294967296;
@@ -238,6 +239,24 @@ function paintSky(): HTMLCanvasElement {
   return cv;
 }
 
+/** Eleven rows of empty seats and the steps between them. */
+function rowTex(): THREE.CanvasTexture {
+  const [cv, c] = canvasOf(64, 704);
+  c.fillStyle = "#15181f";
+  c.fillRect(0, 0, 64, 704);
+  for (let r = 0; r < 11; r++) {
+    const y = r * 64;
+    const g = c.createLinearGradient(0, y + 8, 0, y + 46);
+    g.addColorStop(0, "#6a7388");
+    g.addColorStop(1, "#262b36");
+    c.fillStyle = g;
+    for (const x of [3, 35]) (c.beginPath(), c.roundRect(x, y + 8, 26, 38, 6), c.fill());
+    c.fillStyle = "#07090d";
+    c.fillRect(0, y + 50, 64, 6);
+  }
+  return texOf(cv, true);
+}
+
 function glowTex(): THREE.CanvasTexture {
   const [cv, c] = canvasOf(128, 128);
   const g = c.createRadialGradient(64, 64, 2, 64, 64, 64);
@@ -298,6 +317,7 @@ function sweep(a: number, b: number, r: number, out0: number, y0: number, out1: 
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, mat);
   m.frustumCulled = false;
+  m.renderOrder = 4;
   return m;
 }
 
@@ -326,19 +346,26 @@ export function buildStadium(): Stadium {
   const crowdUp = new THREE.MeshBasicMaterial({ color: 0x9aa0b0, side: THREE.DoubleSide });
   const ribbon = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, fog: false });
   const ribbon2 = new THREE.MeshBasicMaterial({ color: 0xdddddd, side: THREE.DoubleSide, fog: false });
-  const concrete = new THREE.MeshLambertMaterial({ color: 0x20242d, side: THREE.DoubleSide });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x0d0f15, side: THREE.DoubleSide });
+  const concrete = pbr("concrete", { color: 0x2c313c, side: THREE.DoubleSide }, [90, 1], 0.8);
+  const dark = pbr("concrete", { color: 0x12151d, roughness: 0.9, side: THREE.DoubleSide }, [70, 2], 0.6);
   const board = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
 
   // Ground between the apron and the wall, the wall with its ribbon board, then the two decks.
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(420, 520), new THREE.MeshLambertMaterial({ color: 0x0b0d12 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(420, 520), new THREE.MeshStandardMaterial({ color: 0x0b0d12, roughness: 0.95 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, -0.06, -50);
+  floor.renderOrder = 5;
   group.add(floor);
-  ring.add(sweep(A, B, R, -6, 0.01, 0.2, 0.01, 1, new THREE.MeshLambertMaterial({ color: 0x3a3f4a, side: THREE.DoubleSide })));
+  ring.add(sweep(A, B, R, -6, 0.01, 0.2, 0.01, 1, pbr("concrete", { color: 0x474c58, side: THREE.DoubleSide }, [64, 1], 1)));
   ring.add(sweep(A, B, R, 0, 0, 0, 1.25, 10, ribbon));
-  ring.add(sweep(A, B, R, 0, 1.25, 0.4, 2.3, 1, concrete));
-  ring.add(sweep(A, B, R, 0.4, 2.3, 27, 19, 14, crowdLow));
+  // The wall's top edge is a rolled steel rail, so it catches the lights all the way round.
+  const steel = new THREE.MeshStandardMaterial({ color: 0x9aa3b2, roughness: 0.34, metalness: 0.75, side: THREE.DoubleSide, envMapIntensity: 1.3 });
+  for (const [a, b, c, d] of [[-0.05, 1.25, -0.1, 1.32], [-0.1, 1.32, -0.05, 1.4], [-0.05, 1.4, 0.08, 1.42]] as const) ring.add(sweep(A, B, R, a, b, c, d, 1, steel));
+  ring.add(sweep(A, B, R, 0.05, 1.38, 0.4, 2.3, 1, concrete));
+  // Behind the cut-out fans: rows of dark seats, stepped. (It was the painted crowd again, which showed through as slashes.)
+  const seats = new THREE.MeshBasicMaterial({ map: rowTex(), color: 0x4a4f5c, side: THREE.DoubleSide });
+  ring.add(sweep(A, B, R, 0.4, 2.3, 21, 15.23, 150, seats));
+  ring.add(sweep(A, B, R, 21, 15.23, 27, 19, 14, crowdLow));
   ring.add(sweep(A, B, R, 25.5, 19, 25.5, 22.2, 6, ribbon2));
   ring.add(sweep(A, B, R, 25.5, 22.2, 27.5, 22.4, 1, dark));
   ring.add(sweep(A, B, R, 27.5, 22.4, 56, 47, 12, crowdUp));
@@ -346,7 +373,7 @@ export function buildStadium(): Stadium {
   ring.add(sweep(A, B, R, 56, 53, 46, 55, 1, dark));
   // A strip of white light under the roof edge.
   const rim = new THREE.MeshBasicMaterial({ color: 0xfff6dc, side: THREE.DoubleSide, fog: false });
-  rim.color.multiplyScalar(9);
+  rim.color.multiplyScalar(4.5);
   ring.add(sweep(A, B, R, 46, 54.6, 46, 53.6, 1, rim));
 
   // Big screens behind both end zones, on top of the lower deck.
@@ -358,24 +385,35 @@ export function buildStadium(): Stadium {
     m.rotation.x = far ? 0.12 : -0.12;
     group.add(m);
     boards.push(m);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(57, 22.5, 1.2), dark);
+    const frame = new THREE.Mesh(bevel(57, 22.5, 1.8, 0.5, 3), dark);
     frame.position.copy(m.position);
-    frame.position.z += far ? -0.8 : 0.8;
+    frame.position.z += far ? -1.1 : 1.1;
     frame.rotation.copy(m.rotation);
     group.add(frame);
   }
 
   // Roof lights: banks at the four corners and along both sides, each with a glow and a faint beam to the grass.
   const glow = new THREE.SpriteMaterial({ map: glowTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0xdfe8ff, transparent: true, opacity: 0.028, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
-  const bankMat = new THREE.MeshBasicMaterial({ color: 0xfffbe8, fog: false });
-  bankMat.color.multiplyScalar(12);
+  const beamMat = beamMaterial();
+  // Each bank is a steel frame holding rows of lamps, and the lamps are the light.
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0x20242c, roughness: 0.2, emissive: 0xfff3d6, emissiveIntensity: 16, fog: false });
+  const lampGeo = new THREE.SphereGeometry(0.62, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  lampGeo.scale(1, 0.35, 1);
+  const lamps: THREE.Matrix4[] = [];
+  const lamp = new THREE.Object3D();
   for (const sx of [-1, 1])
     for (const abs of [-4, 28, 72, 104]) {
       const x = sx * (A + 47);
-      const bank = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.2, 16), bankMat);
+      const bank = new THREE.Mesh(bevel(1.1, 5.4, 17.4, 0.3, 3), steel);
       bank.position.set(x, 55.5, -abs);
       group.add(bank);
+      for (let r = 0; r < 3; r++)
+        for (let k = 0; k < 10; k++) {
+          lamp.position.set(x - sx * 0.6, 55.5 + (r - 1) * 1.65, -abs + (k - 4.5) * 1.65);
+          lamp.rotation.set(0, 0, sx * 1.95);
+          lamp.updateMatrix();
+          lamps.push(lamp.matrix.clone());
+        }
       const s = new THREE.Sprite(glow);
       s.position.set(x - sx * 1.5, 55.5, -abs);
       s.scale.set(50, 50, 1);
@@ -389,28 +427,35 @@ export function buildStadium(): Stadium {
       group.add(cone);
     }
 
+  const lit = new THREE.InstancedMesh(lampGeo, lampMat, lamps.length);
+  lamps.forEach((m, i) => lit.setMatrixAt(i, m));
+  lit.frustumCulled = false;
+  group.add(lit);
+
   // The night sky.
   const sky = new THREE.Mesh(new THREE.SphereGeometry(480, 24, 16), new THREE.MeshBasicMaterial({ map: texOf(paintSky()), side: THREE.BackSide, fog: false, depthWrite: false }));
   sky.position.set(0, -40, -50);
+  sky.renderOrder = 6;
   group.add(sky);
 
   // Benches and the people on the sidelines.
-  const benchMat = new THREE.MeshLambertMaterial({ color: 0xbfc5cf });
+  const benchMat = new THREE.MeshStandardMaterial({ color: 0xaab1bd, roughness: 0.38, metalness: 0.7 });
+  const tub = pbr("vinyl", { color: 0xf0701a, roughness: 0.9 }, 3, 0.5);
   for (const sx of [-1, 1]) {
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 30), benchMat);
+    const bench = new THREE.Mesh(bevel(0.7, 0.55, 30, 0.09, 3), benchMat);
     bench.position.set(sx * (HALF + 6.6), 0.3, -50);
     group.add(bench);
     for (const abs of [33, 67]) {
-      const cooler = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.9, 10), new THREE.MeshLambertMaterial({ color: 0xf07a1a }));
+      const cooler = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.45], [0.3, 0.45], [0.37, 0.41], [0.42, 0.33], [0.42, 0.24], [0.4, 0.2], [0.4, -0.38], [0.36, -0.45]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 20), tub);
       cooler.position.set(sx * (HALF + 5.4), 1.05, -abs);
       group.add(cooler);
-      const table = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 2), benchMat);
+      const table = new THREE.Mesh(bevel(1.2, 0.6, 2, 0.06, 2), benchMat);
       table.position.set(sx * (HALF + 5.4), 0.3, -abs);
       group.add(table);
     }
   }
   // The people on the sidelines wear the same bodies as the players, frozen in a stance and drawn by the dozen.
-  const stances: Record<Stand, THREE.BufferGeometry> = { stand: standing(0.35, "stand"), hips: standing(0.35, "hips"), folded: standing(0.6, "folded") };
+  const stances: Record<Stand, THREE.BufferGeometry> = { stand: rounded(standing(0.35, "stand")), hips: rounded(standing(0.35, "hips")), folded: rounded(standing(0.6, "folded")) };
   const cap = capGeometry();
   const crew = new THREE.Group();
   group.add(crew);
@@ -526,7 +571,7 @@ export function buildStadium(): Stadium {
     };
     for (const o of outfits.values()) {
       const map = paintPlayer(o.paint, o.num, "");
-      many(stances[o.stance], new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.8 }), o.at);
+      many(stances[o.stance], pbr("cloth", { map, vertexColors: true, roughness: 1 }, 26, 0.7), o.at);
       many(shapes.faceLow, new THREE.MeshStandardMaterial({ map: map.clone(), vertexColors: true, roughness: 0.7 }), o.at, HEAD_Y);
       if (o.top === "helmet") many(shapes.shellLow, new THREE.MeshStandardMaterial({ color: o.hat, roughness: 0.3, metalness: 0.1, side: THREE.DoubleSide }), o.at, HEAD_Y);
       else many(cap, new THREE.MeshStandardMaterial({ color: o.top === "cap" ? o.hat : "#17120e", roughness: 0.9, side: THREE.DoubleSide }), o.at, HEAD_Y);
@@ -575,9 +620,9 @@ export function buildStadium(): Stadium {
     // The boards pulse while the place is going off.
     const pulse = 1 + hype * (0.5 + 0.5 * Math.sin(clock * 18));
     // (Values over 1 are what the glow pass picks up: the boards are lights, not paint.)
-    ribbon.color.setScalar(3.4 * pulse);
-    ribbon2.color.setScalar(3 * pulse);
-    board.color.setScalar(partyUntil > 0 ? 5 + 1.5 * Math.sin(clock * 14) : 3.2);
+    ribbon.color.setScalar(2.5 * pulse);
+    ribbon2.color.setScalar(2.2 * pulse);
+    board.color.setScalar(partyUntil > 0 ? 2.3 + 0.5 * Math.sin(clock * 14) : 2);
     if (ribbonTex) ribbonTex.offset.x = clock * 0.012;
     if (ribbonTex2) ribbonTex2.offset.x = -clock * 0.02;
     // The crowd bounces a little all the time and a lot when something big happens.
@@ -588,9 +633,9 @@ export function buildStadium(): Stadium {
       // On their feet when something happens; shifting around the rest of the time.
       const beat = Math.sin(clock * (2.1 + (i % 5) * 0.35) + i * 1.7);
       m.position.y = hype > 0.05 ? Math.abs(Math.sin(clock * (6.5 + (i % 4) * 0.6) + i)) * 0.42 * Math.min(1, hype * 1.4) : beat * 0.025;
-      (m.material as THREE.MeshBasicMaterial).color.setScalar(0.62 + hype * 0.3);
+      (m.material as THREE.MeshBasicMaterial).color.setScalar(0.74 + hype * 0.3);
     });
-    const k = 0.62 + hype * 0.3;
+    const k = 0.72 + hype * 0.3;
     crowdLow.color.setRGB(k * 0.98, k, k * 1.06);
     crowdUp.color.setRGB(k * 0.74, k * 0.76, k * 0.84);
   };
