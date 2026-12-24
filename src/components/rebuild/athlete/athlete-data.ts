@@ -1,6 +1,6 @@
 // Written by scripts/athlete/anim/build.py (see scripts/athlete/README.md). Which file holds what: the bodies, the skeleton and the recorded moves.
 /** Each file is named by what is in it: phones keep them for a year. */
-export const FILES = { nba: "c879a957", nfl: "c879a957", moves: "b1d83dac", match: "9cf6de71" } as const;
+export const FILES = { nba: "c879a957", nfl: "c879a957", moves: "4867e013", match: "b9ae78e7" } as const;
 export const BODIES: Record<"nba" | "nfl", { v: number; t: number }> = {"nba":{"v":8230,"t":14573},"nfl":{"v":6335,"t":10750}};
 export const BONES = ["hips","spine","chest","neck","head","clavp","armp","forep","twistp","handp","fingp","clavn","armn","foren","twistn","handn","fingn","thighp","shinp","footp","toep","thighn","shinn","footn","toen"] as const;
 export const PARENT: readonly number[] = [-1,0,1,2,3,2,5,6,7,7,9,2,11,12,13,13,15,0,17,18,19,0,21,22,23];
@@ -70,6 +70,48 @@ export const CLIPS = {
   f_pure: { n: 48, o: 251095, v: [0.0, 0.0], loop: false, b: 256087, marks: [0, 9, 21, 33, 47] },
   f_deep: { n: 48, o: 256327, v: [0.0, 0.0], loop: false, b: 261319, marks: [0, 9, 21, 33, 47] },
   f_still: { n: 48, o: 261559, v: [0.0, 0.0], loop: false, b: 266551, marks: [0, 9, 21, 33, 47] },
+  g_high: { n: 25, o: 266791, v: [0.0, 0.0], loop: false, marks: [0, 2, 9, 17, 24] },
+  g_wall: { n: 25, o: 269391, v: [0.0, 0.0], loop: false, marks: [0, 2, 9, 17, 24] },
+  g_fly: { n: 25, o: 271991, v: [0.0, 0.0], loop: false, marks: [0, 2, 9, 17, 24] },
+  g_block: { n: 25, o: 274591, v: [0.0, 0.0], loop: false, marks: [0, 2, 9, 17, 24] },
+  r_two: { n: 25, o: 277191, v: [0.0, 0.0], loop: false, marks: [0, 2, 9, 17, 24] },
+  r_one: { n: 25, o: 279791, v: [0.0, 0.0], loop: false, marks: [0, 2, 9, 17, 24] },
+  h_up: { n: 40, o: 282391, v: [0.0, 0.0], loop: true },
+  h_box: { n: 40, o: 286551, v: [0.0, 0.0], loop: true },
+  x_back: { n: 27, o: 290711, v: [0.0, 0.0], loop: false, marks: [0, 6, 13, 20, 26] },
+  x_slip: { n: 33, o: 293519, v: [0.0, 0.0], loop: false, marks: [0, 7, 14, 26, 32] },
+  s_poke: { n: 13, o: 296951, v: [0.0, 0.0], loop: false, marks: [0, 4, 5, 8, 12] },
+  s_swipe: { n: 13, o: 298303, v: [0.0, 0.0], loop: false, marks: [0, 3, 5, 8, 12] },
+  p_over: { n: 22, o: 299655, v: [0.0, 0.0], loop: false, b: 301943, marks: [0, 5, 9, 14, 21] },
+  p_one: { n: 22, o: 302053, v: [0.0, 0.0], loop: false, b: 304341, marks: [0, 4, 8, 13, 21] },
+  p_side: { n: 22, o: 304451, v: [0.0, 0.0], loop: false, b: 306739, marks: [0, 3, 8, 13, 21] },
+  p_behind: { n: 24, o: 306849, v: [0.0, 0.0], loop: false, b: 309345, marks: [0, 5, 10, 15, 23] },
+  c_high: { n: 22, o: 309465, v: [0.0, 0.0], loop: false, b: 311753, marks: [0, 8, 8, 14, 21] },
+  c_side: { n: 22, o: 311863, v: [0.0, 0.0], loop: false, b: 314151, marks: [0, 8, 8, 14, 21] },
+  m_behind: { n: 22, o: 314261, v: [0.0, 0.0], loop: false, b: 316549, marks: [0, 7, 11, 16, 21] },
+  m_inout: { n: 20, o: 316659, v: [0.0, 0.0], loop: false, b: 318739, marks: [0, 10, 13, 16, 19] },
+  m_hesi: { n: 22, o: 318839, v: [0.0, 0.0], loop: false, b: 321127, marks: [0, 12, 15, 18, 21] },
+  m_cross: { n: 18, o: 321237, v: [0.0, 0.0], loop: false, b: 323109, marks: [0, 7, 9, 13, 17] },
+  m_back: { n: 20, o: 323199, v: [0.0, 0.0], loop: false, b: 325279, marks: [0, 4, 7, 10, 19] },
+  i_tall: { n: 96, o: 325379, v: [0.0, 0.0], loop: true },
+  i_hips: { n: 96, o: 335363, v: [0.0, 0.0], loop: true },
+  i_bent: { n: 72, o: 345347, v: [0.0, 0.0], loop: true },
+  i_ready: { n: 80, o: 352835, v: [0.0, 0.0], loop: true },
+  e_flex: { n: 46, o: 361155, v: [0.0, 0.0], loop: false },
+  e_roar: { n: 44, o: 365939, v: [0.0, 0.0], loop: false },
+  e_three: { n: 54, o: 370515, v: [0.0, 0.0], loop: false },
+  e_ice: { n: 46, o: 376131, v: [0.0, 0.0], loop: false },
+  e_pump: { n: 40, o: 380915, v: [0.0, 0.0], loop: false },
+  e_fist: { n: 40, o: 385075, v: [0.0, 0.0], loop: false },
+  e_chest: { n: 42, o: 389235, v: [0.0, 0.0], loop: false },
+  e_clap: { n: 36, o: 393603, v: [0.0, 0.0], loop: false },
+  e_sad: { n: 50, o: 397347, v: [0.0, 0.0], loop: false },
+  e_what: { n: 44, o: 402547, v: [0.0, 0.0], loop: false },
+  e_shrug: { n: 46, o: 407123, v: [0.0, 0.0], loop: false },
+  e_quiet: { n: 54, o: 411907, v: [0.0, 0.0], loop: false },
+  e_point: { n: 44, o: 417523, v: [0.0, 0.0], loop: false },
+  e_salute: { n: 46, o: 422099, v: [0.0, 0.0], loop: false },
+  e_rock: { n: 60, o: 426883, v: [0.0, 0.0], loop: false },
 } as const;
 /** The movement library (match.ts): frames, numbers in each, which bones it holds, and every recording's [first frame, length, has a ball]. */
 export const LIBRARY = { n: 10275, size: 71, keep: [0,1,2,3,4,5,6,7,9,11,12,13,15,17,18,19,20,21,22,23,24], segs: [[0,129,0],[129,107,0],[236,125,0],[361,98,0],[459,71,0],[530,67,0],[597,57,0],[654,66,0],[720,67,0],[787,83,0],[870,85,0],[955,36,0],[991,42,0],[1033,33,0],[1066,36,0],[1102,48,0],[1150,40,0],[1190,83,0],[1273,79,0],[1352,30,0],[1382,28,0],[1410,28,0],[1438,40,0],[1478,32,0],[1510,41,0],[1551,63,0],[1614,56,0],[1670,33,0],[1703,32,0],[1735,79,0],[1814,107,0],[1921,93,0],[2014,39,0],[2053,45,0],[2098,46,0],[2144,42,0],[2186,34,0],[2220,37,0],[2257,60,0],[2317,91,0],[2408,94,0],[2502,106,0],[2608,86,0],[2694,38,0],[2732,37,0],[2769,48,0],[2817,82,0],[2899,20,0],[2919,21,0],[2940,48,0],[2988,56,0],[3044,267,0],[3311,130,0],[3441,71,0],[3512,58,0],[3570,88,0],[3658,92,0],[3750,164,0],[3914,267,0],[4181,261,0],[4442,237,0],[4679,191,0],[4870,176,0],[5046,475,0],[5521,206,0],[5727,176,0],[5903,176,0],[6079,57,0],[6136,85,0],[6221,77,0],[6298,70,0],[6368,108,0],[6476,39,0],[6515,172,0],[6687,65,1],[6752,39,1],[6791,34,1],[6825,38,1],[6863,23,1],[6886,31,1],[6917,24,1],[6941,31,1],[6972,34,1],[7006,45,1],[7051,49,1],[7100,40,1],[7140,53,1],[7193,52,1],[7245,49,1],[7294,53,1],[7347,72,1],[7419,51,1],[7470,60,3],[7530,57,3],[7587,59,3],[7646,76,1],[7722,84,1],[7806,49,1],[7855,47,1],[7902,224,3],[8126,266,3],[8392,266,3],[8658,1152,1],[9810,101,3],[9911,59,3],[9970,305,3]], moves: [["cross",8825,25,1],["cross",8842,26,-1],["cross",8941,24,1],["cross",8957,26,-1],["cross",9110,23,1],["cross",9166,28,1],["cross",9685,28,1],["between",8786,27,1],["between",8880,30,1],["between",8994,27,1],["between",9453,27,1]] } as { n: number; size: number; keep: number[]; segs: [number, number, number][]; moves: [string, number, number, number][] };

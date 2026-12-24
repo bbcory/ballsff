@@ -1,6 +1,6 @@
 // A real down in the real game's drawing, filmed: film.html?r=1&p=3&s=7&to=new/run3 saves 30 pictures a second to
 // BB Players/animations/source/football/shots/<to>/. Without `to` it lays pictures out in one sheet (&sheet=name saves it).
-// &catch=1 only from just before the ball gets there.
+// &post=1 only from the whistle on. &catch=1 only from just before the ball gets there.
 // &who=qb|ball|<role>, &a= round him, &b= back, &y= height, &from=/&len= seconds after the snap, &g= frames between pictures.
 import { Stage } from "@/components/rebuild/gameday/stage3d";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -48,7 +48,7 @@ for (const [r, p, s] of plays) {
   if (from < 0) for (let i = 0; i < -from * 60; i++) { draw([]); if (to && i % 2) await post(cv, `${to}/${String(k++).padStart(5, "0")}`); }
   sim.snap();
   let end = 0;
-  for (let i = 0; i < len * 60 && end < N("after", 1.6) * 60; i++) { step(); if (sim.result) end++; if (i / 60 < from) continue; if (q.get("catch") && !(sim.result || (sim.ball.air ? sim.ball.air.dur - sim.ball.air.t < 0.75 : sim.phase === "run"))) continue; if (to ? i % 2 : i % N("g", 8) === 0) { if (to) await post(cv, `${to}/${String(k++).padStart(5, "0")}`); else pics.push(await createImageBitmap(cv)); } }
+  for (let i = 0; i < len * 60 && end < N("after", 1.6) * 60; i++) { step(); if (sim.result) end++; if (i / 60 < from || (q.get("post") && !sim.result)) continue; if (q.get("catch") && !(sim.result || (sim.ball.air ? sim.ball.air.dur - sim.ball.air.t < 0.75 : sim.phase === "run"))) continue; if (to ? i % 2 : i % N("g", 8) === 0) { if (to) await post(cv, `${to}/${String(k++).padStart(5, "0")}`); else pics.push(await createImageBitmap(cv)); } }
 }
 if (!to) { const c = N("c", 6), n = N("n", 24), o = document.createElement("canvas"); o.width = c * W; o.height = Math.ceil(Math.min(n, pics.length) / c) * H; const x = o.getContext("2d")!; pics.slice(0, n).forEach((m, i) => x.drawImage(m, (i % c) * W, Math.floor(i / c) * H)); cv.style.display = "none"; document.body.append(o); if (q.get("sheet")) await post(o, q.get("sheet")!); }
 document.title = `done ${k}`;

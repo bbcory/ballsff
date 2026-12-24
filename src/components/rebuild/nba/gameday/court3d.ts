@@ -11,6 +11,7 @@
  */
 import * as THREE from "three";
 import { Finishes } from "./finishes";
+import { celebrates } from "./acts";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
 import { Arena } from "./arena3d";
@@ -1027,8 +1028,8 @@ export class Court3D {
     const home = (i: number) => (sim.ents[i]?.team ?? 0) === 0;
     if (ev.k === "pass") {
       const to = sim.ents[ev.to];
-      this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined, sim.ents[ev.e]?.pl.cx?.an?.["pass"]);
-    } else if (ev.k === "reach") this.rigs[ev.e]?.act("reach", this.lastBall);
+      this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined, sim.ents[ev.e]?.pl.cx?.an?.["pass"], ev.n);
+    } else if (ev.k === "reach") this.rigs[ev.e]?.act("reach", this.lastBall, undefined, ev.n);
     else if (ev.k === "release") {
       const hot = !!sim.ents[ev.e]?.hot;
       this.trailOn = (hot || ev.grade === "perfect") && ev.kind !== "ft" ? 1 : 0;
@@ -1043,8 +1044,9 @@ export class Court3D {
       const big = ev.kind === "dunk" || ev.pts === 3;
       // (Career: after a dunk or a three he does the celebration he picked.)
       const own = big ? CELEBRATE[sim.ents[ev.e]?.pl.cx?.an?.["celebrate"] ?? ""] : undefined;
-      this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"));
-      if (big) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 2 === 0) this.rigs[o.i]?.act("clap");
+      const him = sim.ents[ev.e]?.pl.id ?? "";
+      if (own || celebrates(ev.kind, ev.pts, ev.n, him)) this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"), undefined, own ? "own" : undefined, ev.n);
+      if (big) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 3 === 0) this.rigs[o.i]?.act("clap");
       if (ev.kind === "dunk") this.rigs[ev.e]?.hangOn();
       if (ev.kind === "dunk") this.punch = ev.oop || ev.over !== undefined ? 1.7 : 1.25;
       if (big) a?.shout(ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : "THREE!", home(ev.e));
@@ -1148,6 +1150,9 @@ export class Court3D {
       const e = sim.ents[i]!;
       cx.has = holder === i;
       cx.guard = sim.mode === "half" && e.side === 1;
+      cx.dead = sim.phase === "dead" || sim.phase === "final" || (sim.phase === "ft" && holder !== i);
+      cx.stop = sim.phase === "live" ? sim.n : cx.stop;
+      cx.n = sim.n;
       cx.onBall = cx.guard && holder >= 0 && e.man === holder;
       cx.incoming = b.state === "pass" && b.to === i && b.pT > 0 ? clamp(b.pt / b.pT, 0, 1) : -1;
       cx.threat = null;

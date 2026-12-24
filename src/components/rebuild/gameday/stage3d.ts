@@ -593,6 +593,10 @@ export class Rig {
   carryArm(e: Ent) {
     return this.armFor(e);
   }
+  /** Out of whatever he is doing, on his way again. */
+  quit() {
+    this.ath?.quit(0.2);
+  }
   /** On the ground with it: he stays there. */
   stayDown() {
     this.ath?.stay();
@@ -2320,6 +2324,8 @@ export class Stage {
         if (this.over > 1.5 + (m.seed % 97) / 70 + (/^(sack|tkFront2|tkSide3)/.test(r.doing) ? 0.5 : 0)) r.rise(r.doing === "slide" || m.seed % 5 === 0, e);
         return;
       }
+      // Nobody runs along with his arms in a celebration.
+      if (r.going && /^(cl|fr|gs)/.test(r.doing)) r.quit();
       if (r.doing) return;
       if (r.mood && this.over > r.moodAt && !r.going) {
         const id = r.mood === "td" ? scoreMove(m, this.when(sim, r), r.last["td"], this.anims[e.id] ? (this.anims[e.id]!["td"] ?? "") : undefined) : cheer(m, this.when(sim, r), r.last["cheer"], r.mood);
@@ -2612,7 +2618,7 @@ export class Stage {
     if (res.td) {
       const who = res.defTd ? sim.ball.held : (res.target ?? sim.ball.held);
       const side = res.defTd ? "d" : "o";
-      for (const e of sim.ents) if (e.side === side) give(e.id, "score", 0.7 + (strHash(e.id) % 23) / 12);
+      for (const e of sim.ents) if (e.side === side && strHash(e.id) % 5 < 3) give(e.id, "score", 0.7 + (strHash(e.id) % 23) / 12);
       give(who, "td", 0.5);
       return;
     }

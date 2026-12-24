@@ -518,6 +518,8 @@ export interface Going {
   /** He is drawn on ground of his own (two men in a tackle share theirs): where the game has him from there (heights), and
    *  which way he faces. */
   from?: readonly [x: number, z: number, yaw: number] | null;
+  /** Basketball: which standing loop he settles into (or the ordinary one). */
+  stand?: Move;
 }
 
 // ── a figure of the pose a sport wants ──────────────────────────────────────
@@ -658,7 +660,7 @@ export class Athlete {
   play(id: Move, T = lengthOf(id), o: { from?: number; to?: number; mirror?: boolean; in?: number; out?: number; hold?: boolean; top?: boolean; far?: number } = {}) {
     if (!this.one) this.below = this.going < 0.4 ? 1 : 0;
     // One move cut off by another goes on from the shape he is in.
-    if (this.one && this.one.k > 0.25 && id in FOOTBALL) {
+    if (this.one && this.one.k > 0.25) {
       // (On ground of its own, a move stays where it was in the world, not where he is by now.)
       this.cut = { p: this.pose.slice(), t: 0, at: this.spot(), world: !!this.ground };
     }
@@ -683,6 +685,13 @@ export class Athlete {
     o.in = 0.01;
     o.out = out;
     o.T = 1 + out;
+  }
+  /** Ends whatever he is doing, held or not, easing back to running. */
+  quit(out = 0.2) {
+    const o = this.one;
+    if (!o || (!o.hold && o.T - o.t < out)) return;
+    o.hold = true;
+    this.release(out);
   }
   /** Lets a move the game was steering (`seek`) run on by itself from where it is. */
   runOut(out = 0.2, top = true) {
@@ -720,6 +729,17 @@ export class Athlete {
     const [p, n] = [moves[c.b + f * 5 + 3]! / 1000, moves[c.b + f * 5 + 4]! / 1000];
     return o.mirror ? [n, p] : [p, n];
   }
+  /** Where the ball is in the move he is playing (his space, heights), whoever has it. False if that move has no ball. */
+  ballIn(out: THREE.Vector3): boolean {
+    const o = this.one;
+    const c = o && (CLIPS[o.id] as { n: number; b?: number });
+    if (!o || !c || c.b === undefined || !moves) return false;
+    const p = (o.at >= 0 ? o.at : mix(o.from, o.to, clamp(o.t / o.T, 0, 1))) * (c.n - 1);
+    const i = Math.min(c.n - 2, Math.floor(p));
+    const at = (k: number) => mix(moves![c.b! + i * 5 + k]!, moves![c.b! + (i + 1) * 5 + k]!, p - i) / 1e4;
+    out.set(o.mirror ? -at(0) : at(0), at(1), at(2));
+    return true;
+  }
   /** Square his chest to the front while a move plays (a shooter faces the rim however the recorded one stood). */
   square = false;
   /** The game lifts him off the floor itself: the recording's own jump is taken out. */
@@ -753,6 +773,10 @@ export class Athlete {
   private walk: Matcher | null = null;
   /** 0 = moving, 1 = standing where he is. */
   private calm = 1;
+  private handsUp = 0;
+  private stood: Move | null = null;
+  private stoodWas: Move | null = null;
+  private stoodK = 1;
   private rest = 9;
 
   /** Work out his pose for how he is going. */
@@ -793,9 +817,33 @@ export class Athlete {
       const q = smooth((v - 0.8) / 1.2);
       for (const b of [BI.fingp, BI.fingn]) for (let n = 0; n < 4; n++) P[b * 4 + n] = mix(f[0]![b * 4 + n]!, f[1]![b * 4 + n]!, q) * (1 - k);
     }
+    // On defense his hands stay up and busy whatever his feet do, until it is a run.
+    const busy = g.low && g.hoops && !g.ball ? 0.85 * (1 - smooth((v - 1.3) / 0.7)) : 0;
+    this.handsUp += (busy - this.handsUp) * ease(7);
+    const hw = this.handsUp * (1 - k);
+    if (hw > 0.01) {
+      _one.fill(0);
+      add(_one, "guard", g.clock / lengthOf("guard") + g.seed, 1, g.seed > 0.5);
+      for (let i = BI.clavp * 4; i < BI.thighp * 4; i += 4) {
+        let dot = 0;
+        for (let q = 0; q < 4; q++) dot += P[i + q]! * _one[i + q]!;
+        const w = this.handsUp;
+        for (let q = 0; q < 4; q++) P[i + q] = P[i + q]! * (1 - w) + _one[i + q]! * (dot < 0 ? -w : w) * (1 - k);
+      }
+    }
     if (k > 0) {
-      const id = g.ball ? "hset" : g.hoops ? (g.low ? "guard" : "idle") : g.low ? "dset" : "stand";
-      add(P, id, g.ball ? this.ballBeat : (g.hoops ? g.clock / lengthOf(id) : g.clock * 0.5) + g.seed, k, false);
+      const id = g.ball ? "hset" : g.hoops ? (g.low ? "guard" : (g.stand ?? "idle")) : g.low ? "dset" : "stand";
+      // From one way of standing into another over half a second, not all at once.
+      if (id !== this.stood) {
+        this.stoodWas = this.stood && this.calm > 0.5 && !g.snap ? this.stood : null;
+        this.stood = id;
+        this.stoodK = this.stoodWas ? 0 : 1;
+      }
+      this.stoodK = Math.min(1, this.stoodK + g.dt * 2.2);
+      const m = smooth(this.stoodK);
+      const at = (x: Move) => (x === "hset" ? this.ballBeat : (g.hoops ? g.clock / lengthOf(x) : g.clock * 0.5) + g.seed);
+      add(P, id, at(id), k * m, false);
+      if (m < 1 && this.stoodWas) add(P, this.stoodWas, at(this.stoodWas), k * (1 - m), false);
     }
     this.lean[0] = this.lean[0]! + (clamp(g.al * 0.013, -0.15, 0.15) - this.lean[0]!) * ease(9);
     this.lean[1] = this.lean[1]! + (clamp(g.af * 0.008, -0.08, 0.1) - this.lean[1]!) * ease(9);
