@@ -1,4 +1,4 @@
-"""Pictures to a clip: blender -b --python video.py -- <folder under source/football/shots>[+<another beside it>] <out.mp4>
+"""Pictures to a clip: blender -b --python video.py -- <folder under source/football/shots>[+<another beside it>] <out.mp4> [loop]
 Everything stays in BB Players/animations/source/football."""
 import os, sys
 import bpy
@@ -8,10 +8,13 @@ root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 S = bpy.context.scene
 S.sequence_editor_create()
 E = S.sequence_editor
-strips = getattr(E, "strips", None) or E.sequences
+strips = E.strips if hasattr(E, "strips") else E.sequences
 dirs = a[0].split("+")
 files = [sorted(f for f in os.listdir(os.path.join(root, "shots", d)) if f.endswith(".png")) for d in dirs]
 n = min(map(len, files))
+if len(a) > 2:  # "loop": twice at real speed, then once at half speed
+    files = [f[:n] * 2 + [x for x in f[:n] for _ in (0, 1)] for f in files]
+    n = len(files[0])
 img = bpy.data.images.load(os.path.join(root, "shots", dirs[0], files[0][0]))
 w, h = img.size
 S.render.resolution_x, S.render.resolution_y, S.render.resolution_percentage = (w * len(dirs)) // 2 * 2, h // 2 * 2, 100

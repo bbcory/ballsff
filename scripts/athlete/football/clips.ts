@@ -45,6 +45,12 @@ const put = (c: Clip, f: number, a: number) => {
     for (let b = 0; b < 25; b++) A.bones[b].quaternion.fromArray(o.q, (f * 25 + b) * 4).normalize();
     A.bones[0].position.set(o.h[f * 3]! * T, o.h[f * 3 + 1]! * T, o.h[f * 3 + 2]! * T);
     if (i === 0) { const w = A.bones[0].getWorldPosition(new THREE.Vector3()); cx = w.x; cz = w.z; }
+    if (i === 0 && q.get("ball")) {
+      // Tucked, the way the game has it: along the inside of his right forearm.
+      A.root.updateMatrixWorld(true);
+      const e = A.bones[13].getWorldPosition(new THREE.Vector3()), w = A.bones[15].getWorldPosition(new THREE.Vector3()), al = w.clone().sub(e).normalize(), inn = new THREE.Vector3(0.75, 0.7, 0).applyQuaternion(A.bones[2].getWorldQuaternion(new THREE.Quaternion()));
+      inn.addScaledVector(al, -inn.dot(al)).normalize(); ball.visible = true; ball.position.copy(e.lerp(w, 0.72).addScaledVector(inn, 0.144 + 0.02 * T)); ball.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), al);
+    }
     if (o.ball && o.ball[f * 3 + 1]! > 0) { ball.visible = true; ball.position.fromArray(o.ball, f * 3).multiplyScalar(T).applyAxisAngle(up, p[2]!).add(new THREE.Vector3(p[0]! * T, 0, p[1]! * T)); const w = A.bones[13].getWorldPosition(new THREE.Vector3()).sub(A.bones[15].getWorldPosition(new THREE.Vector3())).normalize(); ball.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), w); }
   });
   const D = num("d", 11), y = num("y", 1.25);

@@ -2149,6 +2149,8 @@ export class Stage {
     const set = (id: string, slot: string) => (this.anims[id] ? (this.anims[id]![slot] ?? "") : undefined);
     if (ev === "juke" || ev === "spin" || ev === "truck" || ev === "dive") {
       if (!car || !run) return false;
+      // Laid out already: a button pressed on the way down changes nothing.
+      if (/^(dive|slide)/.test(run.doing)) return true;
       let [near, side] = [3, false];
       for (const f of sim.ents) {
         const d = Math.hypot(f.x - car.x, f.y - car.y);
@@ -2177,6 +2179,7 @@ export class Stage {
     if (ev === "ankles") return true;
     if (ev === "broken") {
       if (!car || !run) return false;
+      if (/^(dive|slide)/.test(run.doing)) return true;
       // Whoever just missed him, and how he was beaten.
       let foe: Ent | undefined;
       let near = 3;

@@ -1,0 +1,39 @@
+# Football movement (branch `claude/animations-football`, started Dec 23, 2026)
+
+Basketball's half and the licences are in `animations-overhaul.md`. Every football move here is made by us; nothing was downloaded.
+
+## How it was
+After the whistle everybody ran on the spot. A juke moved one arm. A tackle or dive was a stiff plank over the grass. There was
+one fall, legs in the air. There was one way to carry the ball, always the right arm.
+
+## How a move is made (`scripts/athlete/football/`)
+- `kit.py`: a move is drawn in the world: where he goes, which foot is down when and where, how he leans, where his hands are.
+- `phys.py`: weight. From the hit on, two or three men are bodies with mass that bump into each other and the grass while their
+  muscles hold a shape. Tackles, falls and dives go through it. A waist can only turn so far (`waist`).
+- `carry.py` ball-carrier moves, `tackle.py` tackles, dives, slide, missed tackles with getting up.
+- `sh run.sh tackle` works out what changed, in four parts (kept in `../source/football/cache`). Then
+  `blender -b --python build.py` writes `football-<hash>.bin` and `football-data.ts`. `verify.py` unpacks the file and compares,
+  `smooth.py` finds joints that jump.
+- Look at it: `bun x vite --config scripts/athlete/football/vite.config.ts` (5321). `clips.html` moves by themselves, `film.html` real
+  downs, `check.html` many downs with a report. `OLD=<older copy> PORT=5322` for the old game.
+
+## In the game
+- `gameday/football-moves.ts` picks the version (situation, size, ratings, a changing pick, never twice running, Career's own
+  choice first). `Stage.made` in `stage3d.ts` turns the sim's events into moves; `Rig.show` plays one.
+- A tackle is drawn on one piece of ground both men share (`Rig.own.ground`), so they stay lined up. `Going.from` in `athlete.ts`
+  carries over what he was doing.
+- The gameplay is unchanged: the same press does the same thing at the same moment.
+
+## Done
+| Group | Versions |
+|---|---|
+| With the ball | 6 jukes and 3 spins each way, 3 ways to lower the shoulder, 2 stiff arms, hurdle, 4 staggers, 3 dives, slide |
+| Tackles | 4 from the front, 4 from the side, 3 from behind, 1 by two men, 1 sack |
+| Missed tackles | 4, each getting back up |
+| After the whistle | everybody pulls up over a few steps |
+
+Football's file: 180 KB.
+
+## Still to do
+Stances, quarterback, catches and releases, blocking, rush moves, coverage, kicks, getting up after the play, celebrations,
+walks and runs by position. Not looked at: a full game on a phone, a real iPhone, an online game on two phones.
