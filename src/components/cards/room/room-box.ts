@@ -18,6 +18,9 @@ import { boom, charge, chime, rip } from "@/lib/card-sound";
 import { haptic } from "@/lib/haptics";
 import { paintPackFace } from "../break-table";
 import { radialGlow } from "../stage/glow-tex";
+import { closedPack, wrapperPrint } from "./foil-pack";
+import { BoxFilm, foldedBoard } from "./box-parts";
+import { Shade } from "./opening-parts";
 import { OPEN_FOV, OPEN_LOOK, OPEN_POS, type OpeningHost } from "./room-opening";
 
 const MAT = new THREE.Vector3(0, 0.783, 1.52);
@@ -53,6 +56,7 @@ export class RoomBox {
   private glow!: THREE.Mesh;
   private packs: THREE.Group[] = [];
   private packMat!: THREE.Material[];
+  private packGeo: THREE.BufferGeometry | null = null;
   private light = { v: 0 };
   private lidK = { v: 0 };
   private rise = { v: 0 };
@@ -62,9 +66,12 @@ export class RoomBox {
   private timers: Array<{ at: number; fn: () => void }> = [];
   private unhook: () => void = () => undefined;
   private dead = false;
+  private glowColor = new THREE.Color();
   private key!: THREE.SpotLight;
   private texs: THREE.Texture[] = [];
   private down: { x: number; y: number; t: number; id: number } | null = null;
+  private film: BoxFilm | null = null;
+  private extra: Array<{ dispose: () => void }> = [];
   private sparks: THREE.Points;
   private sparkV: Float32Array;
   private sparkLife = new Float32Array(120);
@@ -83,7 +90,7 @@ export class RoomBox {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(120 * 3), 3));
     this.sparkV = new Float32Array(120 * 3);
-    this.sparks = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.012, color: 0xe8f4ff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    this.sparks = new THREE.Points(g, new THREE.PointsMaterial({ map: this.dot(), size: host.art ? 0.009 : 0.012, color: 0xe8f4ff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     this.sparks.frustumCulled = false;
     this.root.add(this.sparks);
     if (opts.unsealed) { this.wrapK.v = 1; this.wrapL.visible = this.wrapR.visible = false; }
@@ -94,7 +101,11 @@ export class RoomBox {
 
   /* ------------------------------------------------------------ build */
 
+  /** A round, soft spark. */
+  private dot() { const t = radialGlow(32, 0.95, 1.6); this.texs.push(t); return t; }
+
   private face(face: BoxFace3, w: number, h: number): THREE.MeshStandardMaterial {
+    if (this.host.art) { w *= 2; h *= 2; }
     const c = document.createElement("canvas"); c.width = w; c.height = h;
     const g = c.getContext("2d");
     if (g) {
@@ -103,6 +114,11 @@ export class RoomBox {
       drawBoxFace3(g, { ...this.opts.spec, size: this.opts.spec.size, hitLabel: this.opts.spec.hitLabel ?? "" }, face);
     }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.texs.push(t);
+    if (this.host.art) {
+      // gloss board: deep ink under a clear laminate that catches the studio lamps
+      t.anisotropy = Math.min(8, this.host.anisotropy ?? 4);
+      return new THREE.MeshPhysicalMaterial({ map: t, color: 0x9a9a9a, roughness: 0.5, metalness: 0, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.42, clearcoat: 1, clearcoatRoughness: 0.09, envMap: this.host.env, envMapIntensity: 0.75 });
+    }
     return new THREE.MeshStandardMaterial({ map: t, roughness: 0.62, metalness: 0.02, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.015 });
   }
 
@@ -110,6 +126,7 @@ export class RoomBox {
     const fr = this.face("front", 600, 380), bk = this.face("back", 600, 380), sd = this.face("side", 420, 380), top = this.face("lid", 600, 420), inside = this.face("inside", 600, 420);
     this.box.position.copy(MAT);
     this.root.add(this.box);
+    if (this.host.art) { this.buildBox4(fr, bk, sd, top, inside); return; }
     // the tray: four walls and a floor, open at the top
     const bodyH = BH - LID_H;
     const wall = (w: number, h: number, d: number, x: number, z: number, mats: THREE.Material | THREE.Material[]) => {
@@ -144,7 +161,32 @@ export class RoomBox {
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.002; this.box.add(shadow);
   }
 
+  /** Cards 4: folded board with real thickness and rounded folds, a lid with a lip, and film that creases and crumples. */
+  private buildBox4(fr: THREE.Material, bk: THREE.Material, sd: THREE.Material, top: THREE.Material, inside: THREE.Material) {
+    const bodyH = BH - LID_H, edge = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(this.opts.spec.setColor).multiplyScalar(0.16).addScalar(0.012), roughness: 0.45, clearcoat: 0.8, clearcoatRoughness: 0.12, envMap: this.host.env, envMapIntensity: 0.8 });
+    const lining = new THREE.MeshStandardMaterial({ color: 0x0c0d11, roughness: 0.85, envMap: this.host.env, envMapIntensity: 0.25 });
+    const tray = foldedBoard(BW, bodyH, BD, 0.007, true), cap = foldedBoard(BW + 0.009, LID_H, BD + 0.009, 0.007, false);
+    this.box.add(new THREE.Mesh(tray, [fr, bk, sd, edge, lining, inside]));
+    this.lid.position.set(0, bodyH, -BD / 2); this.box.add(this.lid);
+    const l = new THREE.Mesh(cap, [fr, bk, sd, edge, inside, top]); l.position.set(0, 0, BD / 2); this.lid.add(l);
+    this.film = new BoxFilm(this.host.art!, this.host.env, BW + 0.016, BH + 0.008, BD + 0.016); this.box.add(this.film.group); this.extra.push(this.film);
+    this.wrapL = this.film.left; this.wrapR = this.film.right;
+    const gt = radialGlow(128, 0.95, 2.4); this.texs.push(gt);
+    this.glow = new THREE.Mesh(new THREE.PlaneGeometry(BW * 1.4, BW), new THREE.MeshBasicMaterial({ map: gt, color: new THREE.Color(this.opts.spec.setColor).lerp(new THREE.Color(1, 1, 1), 0.35), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    this.glow.position.set(0, BH * 0.9, 0); this.box.add(this.glow);
+    const s = new Shade(BW * 1.3, BD * 1.35, 0.003); s.mesh.rotation.x = -Math.PI / 2; s.mesh.material.opacity = 0.92; s.mesh.position.y = 0.003; this.box.add(s.mesh); this.extra.push(s, tray, cap);
+  }
+
   private buildPacks(n: number) {
+    if (this.host.art) {
+      const t = new THREE.CanvasTexture(wrapperPrint(this.opts.spec, 0.5)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      const f = new THREE.Texture(this.host.art.foil); f.flipY = false; f.needsUpdate = true; this.texs.push(t, f);
+      const v = new THREE.Vector2(0.7, 0.7);
+      this.packMat = [new THREE.MeshPhysicalMaterial({ map: t, metalness: 0.42, roughness: 0.3, normalMap: f, normalScale: v, clearcoat: 0.6, clearcoatRoughness: 0.12, envMap: this.host.env, envMapIntensity: 1 }), new THREE.MeshStandardMaterial({ color: 0xb9bec8, metalness: 1, roughness: 0.32, envMap: this.host.env, envMapIntensity: 0.8 })];
+      this.packGeo = closedPack(this.host.art, PW); this.extra.push(this.packGeo);
+      for (let i = 0; i < n; i += 1) this.addPack(i);
+      return;
+    }
     const c = document.createElement("canvas");
     const pw = 220, ph = 352;
     c.width = pw; c.height = ph;
@@ -158,7 +200,7 @@ export class RoomBox {
 
   private addPack(i: number) {
     const g = new THREE.Group();
-    const m = new THREE.Mesh(new THREE.BoxGeometry(PW, PH, 0.008), this.packMat);
+    const m = new THREE.Mesh(this.packGeo ?? new THREE.BoxGeometry(PW, PH, 0.008), this.packMat);
     m.castShadow = true;
     m.userData["pack"] = i;
     g.add(m);
@@ -216,8 +258,12 @@ export class RoomBox {
     (this.glow.material as THREE.MeshBasicMaterial).opacity = this.light.v * 0.35 * (0.8 + 0.2 * Math.sin(this.t * 6));
     this.glow.quaternion.copy(this.host.camera.quaternion);
     const w = this.wrapK.v;
+    if (this.film) this.film.pose(w, this.t);
+    else {
     this.wrapL.position.x = -(BW / 4 + 0.002) - w * 0.5; this.wrapL.position.y = (BH + 0.01) / 2 + w * 0.25; this.wrapL.rotation.z = w * 1.2;
     this.wrapR.position.x = BW / 4 + 0.002 + w * 0.5; this.wrapR.position.y = (BH + 0.01) / 2 + w * 0.3; this.wrapR.rotation.z = -w * 1.4;
+    }
+    this.host.tableGlow?.(MAT.clone().add(new THREE.Vector3(0, 0.3, 0)), this.glowColor.set(this.opts.spec.setColor), this.light.v * 0.9);
     // the box breathes a little in the light while it waits
     const idle = this.lidK.v < 0.01 ? 1 : 0;
     this.box.rotation.y = -0.32 + Math.sin(this.t * 0.6) * 0.03 * idle;
@@ -244,7 +290,7 @@ export class RoomBox {
       this.sparkV[i * 3] = (Math.random() - 0.5) * 1.2; this.sparkV[i * 3 + 1] = 0.4 + Math.random() * 0.9; this.sparkV[i * 3 + 2] = (Math.random() - 0.2) * 0.8;
       this.sparkLife[i] = 0.5 + Math.random() * 0.6;
     }
-    this.tween(0, 1, 0.7, (v) => { this.wrapK.v = v; }, (u) => u * u, () => { this.wrapL.visible = this.wrapR.visible = false; });
+    this.tween(0, 1, this.film ? 1.15 : 0.7, (v) => { this.wrapK.v = v; }, this.film ? (u) => u : (u) => u * u, () => { this.wrapL.visible = this.wrapR.visible = false; });
   }
 
   /** The lid swings back, light pours out, and the packs rise into rows. */
@@ -309,5 +355,6 @@ export class RoomBox {
     this.host.scene.remove(this.root);
     this.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh || (o as THREE.Points).isPoints) { m.geometry.dispose(); const mats = Array.isArray(m.material) ? m.material : [m.material]; for (const mm of mats) mm.dispose(); } });
     for (const t of this.texs) t.dispose();
+    for (const x of this.extra) x.dispose();
   }
 }

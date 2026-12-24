@@ -16,7 +16,7 @@ import { chime } from "@/lib/card-sound";
 import { hitLabel } from "@/lib/pack-boxes";
 import { markGiftBoxSeenFn } from "@/lib/packs.functions";
 import { giftBoxQuery } from "@/lib/gift-box-query";
-import { Box3D } from "./live-box";
+import { ShelfBox } from "./shelf-box";
 import { BoxOpening, JuicedBadge, boxSpec, type OpenBox } from "./box-opening";
 
 const QUIET = /^\/(draft|mock-room|dynasty-mock|mock-draft|login|onboarding|reset-password|start)/;
@@ -69,7 +69,7 @@ export function GiftBoxPopup() {
           {juiced && <div className="mt-2"><JuicedBadge luck={luck} large /></div>}
           <div className="mx-auto mt-4 flex h-[150px] items-center justify-center" style={{ perspective: 1200, "--tx": 0.3, "--ty": 0.15 } as CSSProperties}>
             <div className="animate-[packFloat_3.6s_ease-in-out_infinite]">
-              <Box3D spec={boxSpec(set, box.kind, box.size, box.hit, luck, juiced)} width={170} rx={-16} ry={-28} wrap={box.unsealed ? 0 : 1} />
+              <ShelfBox spec={boxSpec(set, box.kind, box.size, box.hit, luck, juiced)} width={170} sealed={!box.unsealed} />
             </div>
           </div>
           {box.gift?.note && (

@@ -7,6 +7,7 @@
  */
 import { CARD_H, CARD_W, drawMoment, MOMENT_H, MOMENT_W, type MomentArtSpec, type SetCardArtSpec } from "@/lib/card-art";
 import { drawExpansionLab, drawFoilLab, expansionMode, type LabFinish } from "@/lib/card-gl";
+import { drawFace, setCardFace } from "@/lib/card4";
 import { BULBS_UV, shiftHue, typeArt, withFinishNames } from "@/lib/card-print-types";
 import { drawSetPrint } from "@/lib/card-print";
 import { BOX3_H, BOX3_W, drawBoxFace3, drawPackPrint3, drawSetBack3, drawSetPrint3, LOOK_NAME, PACK3_H, PACK3_W, SET_PATTERN, setMasks3 } from "@/lib/card-print3";
@@ -66,6 +67,7 @@ export function stillCard(spec: SetCardArtSpec, finish: ExtraFinish, w: number, 
   const d = Math.min(2, window.devicePixelRatio || 1);
   const pw = Math.round(w * d), ph = Math.round(pw * 1.4);
   const c = document.createElement("canvas"); c.width = pw; c.height = ph;
+  if (drawFace(c, pw, ph, setCardFace(spec), { tilt, time: 1.2 }) === true) return c;
   const team = /^#[0-9a-f]{6}$/i.test(spec.teamColor ?? "") ? spec.teamColor! : "#2f6fd6";
   const insert = spec.cardType && spec.cardType !== "base" ? withFinishNames(LOOK_NAME, () => typeArt(spec)) : null;
   const old = finish === "black" && !insert;

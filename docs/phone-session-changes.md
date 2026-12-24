@@ -2,6 +2,19 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-23 — Nightly check: 12-23 changes not logged below
+
+- Already logged below: basketball rounds 2–4, the new basketball players behind a switch and their second and third passes.
+- Gameday is the section's name (`96062f9`): tabs Home, Rebuild, Career (site admin only), Play Now, You. Rebuild and Gameday menus share one tab bar, swipe home, and screens fit the phone (`2567751`).
+- Career mode, admin only while it's built (about 60 commits, `ce1dd3a` … `adea6c4`): shared foundation and contract (`docs/career/`), football and basketball engines (builders for every position, badges, animation sets, play a game as one player, Full game and Moments), worlds set in the real 2026–27 season (high school, college, draft, pro career, aging and growth checked over thousands of simulated careers, Hall of Fame vote), about 380 story scenes, drills and combine mini-games, contracts, gear, eleven face sliders, and skill/body pies in place of the point-buy builder. Saves stay on the phone. BB Points for seven career "firsts" (`938f58d`, 15–100 points each, once per account and sport) — only the site admin is paid for now; when Career opens to everyone these can't be checked by the server, and the Terms/Privacy pages should be looked at then.
+- Players rebuilt from scratch for football and basketball (`9ac7ff0`, `b7e4344`, `50280d8`): modelled athletes in real clothes, motion-captured movement, real dribbling and eight moves; handoff notes in `docs/players-overhaul.md` (`29b82b9`).
+- Jump In football (`79cfa2b`, `a05d713`): free aim, throws go to the man you point at, catches you can see. Basketball stick follows the screen when the camera swings ends; defense no longer steers for you (`a066f5a`, `37e708b`).
+- Rebuild basketball: a hard-capped computer team fills its 14th roster spot for opening night (`9740efb`).
+- Post Agent (Lovable, `478ea41`): posts written 12 hours ahead, retries for missed posts, admin alert through `notify()` when a post isn't made in time, new daily app-spotlight video.
+- Lovable recorded migrations 0296–0300 as applied (`af518cd`, migration 0301 is a note only, journal and snapshot added) and refreshed the generated database types — the generator's own output.
+- Review: no edits to `.env`, `src/routeTree.gen.ts` or the protected Supabase client files (types.ts refresh was Lovable's). No new tables. No secrets, no Node-only code in the app (`node:fs` only in tests and dev scripts), no auto sign-out, no name matching, notifications use `notify()`. One fixed `border-white/15` in the Career football game overlay. A few fictional fan posts and teammate lines use the slang "bet" — not about money.
+- Tests (461 files, 3,927 tests) and the type check pass.
+
 ## 2026-12-22 — Nightly check: 12-22 changes not logged below
 
 - Already logged below: GOAT Ladder new-formula fixes and its site-admin switch (`fb8a4ab`, `6725fcb`), and the basketball gameplay pass (`8979197`).

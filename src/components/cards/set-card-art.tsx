@@ -12,6 +12,8 @@ import type { CardSport } from "@/lib/cards";
 import type { SetCardView } from "@/lib/packs.server";
 import { useReducedMotion, useTilt } from "./card-art-view";
 import { LiveCard } from "./live-card";
+import { multiplierCardFace } from "@/lib/card4";
+import { FaceCanvas } from "./face-canvas";
 import { LivePack } from "./live-pack";
 
 export function specFromSetCard(c: SetCardView): SetCardArtSpec {
@@ -128,7 +130,7 @@ export function SetCardArt({ spec, width = 260, interactive = true, className = 
 
 export function MultiplierArt({ spec, width = 260, interactive = true, className = "" }: { spec: MultiplierArtSpec; width?: number; interactive?: boolean; className?: string }) {
   return (
-    <ArtCanvas
+    <FaceCanvas face={multiplierCardFace(spec)} width={width} interactive={interactive} className={className} label={`${spec.stat} multiplier card`} fallback={<ArtCanvas
       paintKey={JSON.stringify(spec)}
       paint={(c, w) => void paintMultiplierCard(c, spec, w)}
       width={width}
@@ -138,7 +140,7 @@ export function MultiplierArt({ spec, width = 260, interactive = true, className
       label={`${spec.stat} multiplier card`}
       shine={0.12}
       holo={spec.finish !== "base"}
-    />
+    />} />
   );
 }
 

@@ -19,7 +19,7 @@ import { useAuth } from "@/lib/auth";
 import { FINISH_LABEL, type CardSetInfo, type GiftFloor } from "@/lib/packs";
 import { giftOddsRows, hitLabel, oneIn } from "@/lib/pack-boxes";
 import { giftBoxSetupFn, sendGiftBoxesFn } from "@/lib/packs.functions";
-import { Box3D } from "./live-box";
+import { ShelfBox } from "./shelf-box";
 import { JuicedBadge, boxSpec } from "./box-opening";
 
 const SIZES = [5, 10, 20];
@@ -103,7 +103,7 @@ export function GiftBoxSheet({ open, onOpenChange, set }: { open: boolean; onOpe
           {/* the box */}
           {set && (
             <div className="flex h-[130px] items-center justify-center rounded-xl bg-[radial-gradient(circle_at_50%_45%,color-mix(in_oklab,var(--primary)_18%,transparent),transparent_70%)]" style={{ perspective: 1100, "--tx": 0.3, "--ty": 0.15 } as CSSProperties}>
-              <Box3D spec={boxSpec(set, null, size, hit, luck, juiced)} width={150} rx={-16} ry={-28} wrap={1} />
+              <ShelfBox spec={boxSpec(set, null, size, hit, luck, juiced)} width={150} />
             </div>
           )}
 
