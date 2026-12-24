@@ -15,11 +15,12 @@ if not os.path.exists(FIRST):
     shutil.copytree(OUT, FIRST)
     shutil.copy(TS, FIRST)
 from clean import fix, score
-import hoops
+import hoops, rim
 
 C, L = hoops.cleaned()
-new = hoops.make(C)
-clips = {k: c for k, c in C.items() if k not in new or k in ("stand", "dset")}
+new = {**hoops.make(C), **rim.make(C)}
+# (The recorded layup is what rim.py's two-foot jumps are made from; nobody shows it.)
+clips = {k: c for k, c in C.items() if k != "layup" and (k not in new or k in ("stand", "dset"))}
 for k, c in new.items():
     clips[{"stand": "idle", "dset": "guard"}.get(k, k)] = c
 

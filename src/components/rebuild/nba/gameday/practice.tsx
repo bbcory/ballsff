@@ -585,6 +585,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (s.events.length > seen.current) {
         const fresh = s.events.slice(seen.current);
         seen.current = s.events.length;
+        if (c) c.twoPhones = !!onlineRef.current && !onlineRef.current.career;
         c?.events(s, fresh);
         onEvents(s, fresh);
       }

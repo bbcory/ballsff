@@ -644,7 +644,7 @@ export class Athlete {
         _one.fill(0);
         add(_one, o.id, o.at >= 0 ? o.at : mix(o.from, o.to, clamp(u, 0, 1)), 1, o.mirror);
         // (The recorded spin travels; here the game moves him.)
-        if (o.id === "spin" || o.id === "layup") _one[NB * 4] = _one[NB * 4 + 2] = 0;
+        if (o.id === "spin") _one[NB * 4] = _one[NB * 4 + 2] = 0;
         for (let i = 0; i < NB; i++) {
           const w = i === 0 || i >= BI.thighp ? kb : o.k;
           const n = i * 4;
