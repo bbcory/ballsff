@@ -50,7 +50,9 @@ void main() {
   float lit = clamp((on * 1.25 - at) * 7.0, 0.0, 1.0);
   vec3 c = ring > 0.5 ? cRing : (grp < 2.5 ? cGateA : cGateB);
   float chase = 0.5 + 0.5 * sin(time * 16.0 - at * 26.0);
-  c = c * mix(0.9, 1.9, clamp(vLed.z / 200.0, 0.0, 1.0)) * lit + flashCol * flash * chase * 1.6;
+  c = (c * mix(1.5, 4.2, clamp(vLed.z / 200.0, 0.0, 1.0)) + dot(c, vec3(0.3, 0.5, 0.2)) * vec3(0.45)) * lit + flashCol * flash * chase * 1.6;
+  // the far end of the tunnel: light on the horizon, fading upwards into the dark
+  if (vW.z < -10.0) c *= 0.10 * exp(-vW.y * vW.y * 60.0 - vW.x * vW.x * 9.0);
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -97,10 +99,11 @@ export class ArtSet {
   update(s: SetLight) {
     const c = amber(this.led.copy(s.color));
     // pale colours (cyan, gold, silver) would flood the room at the strength a deep orange needs
-    c.multiplyScalar(Math.min(1, 0.30 / Math.max(0.01, 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b)));
+    // and a deep blue or purple needs more
+    c.multiplyScalar(Math.max(0.3, Math.min(2.2, 0.42 / Math.max(0.01, 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b))));
     const w = this.wall.uniforms, l = this.strips.uniforms;
     // the baked pictures were taken with every strip at full power; EXPOSE brings them to the strips' level here
-    const EXPOSE = 0.15;
+    const EXPOSE = 0.045;
     const spill = (k: string, amount: number, delay: number) => {
       const lit = Math.max(0, Math.min(1, (s.on * 1.25 - delay) * 1.6));
       (l[k]!.value as THREE.Color).copy(c).multiplyScalar(amount * 1.5);

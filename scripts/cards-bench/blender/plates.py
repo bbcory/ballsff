@@ -243,8 +243,6 @@ def multiplier():
     for k, (R, w, z, cl) in enumerate(((420, 40, 14, BODY), (366, 10, 26, TRIM), (330, 46, 18, BODY), (292, 6, 30, GLOW), (262, 34, 14, BODY), (226, 8, 24, TRIM))): ring(*c, R, w, 0, z, cl, 3)
     for k in range(48): a = 2*math.pi*k/48; bar(c[0]+400*math.cos(a), c[1]+400*math.sin(a), c[0]+438*math.cos(a), c[1]+438*math.sin(a), 9, 0, 22, TRIM if k % 4 == 0 else BODY, 2)
     for k in range(24): a = 2*math.pi*k/24; bar(c[0]+314*math.cos(a), c[1]+314*math.sin(a), c[0]+346*math.cos(a+.09), c[1]+346*math.sin(a+.09), 12, 0, 28, FRAME, 3)
-    for sx in (-1, 1):
-        for k in range(3): x = 500+sx*(400+k*28); poly([(x, 540), (x+sx*30, 590), (x, 640), (x+sx*16, 640), (x+sx*46, 590), (x+sx*16, 540)], 0, 40, GLOW, 3)
 def moment():
     c = (1140, 420); poly(rr(0, 0, 1400, 1000, 44), 0, TOP, FRAME, 1, (rr(46, 46, 1354, 640, 22),)); poly(rr(0, 0, 1400, 1000, 44), TOP-3, TOP+5, TRIM, 3, (rr(14, 14, 1386, 986, 34),)); poly(rr(36, 36, 1364, 650, 30), TOP-3, TOP+4, TRIM, 2.5, (rr(46, 46, 1354, 640, 22),)); back(); r = random.Random(6)
     for k in range(64): a = 2*math.pi*k/64+r.uniform(-.02, .02); ridge(c[0]+170*math.cos(a), c[1]+170*math.sin(a), c[0]+1400*math.cos(a), c[1]+1400*math.sin(a), 6, 150, 0, r.uniform(8, 34), BODY)
@@ -282,8 +280,8 @@ def publish():
     import glob, hashlib
     out = os.path.abspath(WORK + '../../ballsff/public/cards-art') + '/'; F = {}
     for f in glob.glob(out + 'plate-*'): os.remove(f)
-    for n in [*ALL, 'pack']: b = open(WORK + f'plate-{n}.webp', 'rb').read(); F[n] = f'plate-{n}-{hashlib.sha256(b).hexdigest()[:8]}.webp'; open(out + F[n], 'wb').write(b)
-    open(WORK + '../../ballsff/src/lib/card4/plate-files.ts', 'w', newline='\n').write("// Written by scripts/cards-bench/blender/plates.py (publish). Don't edit by hand.\nimport type { PlateName } from \"./looks\";\nexport const PLATE_FILES: Record<PlateName, string> = " + json.dumps(F, indent=2) + ';\n')
+    for n in ['pack']: b = open(WORK + f'plate-{n}.webp', 'rb').read(); F[n] = f'plate-{n}-{hashlib.sha256(b).hexdigest()[:8]}.webp'; open(out + F[n], 'wb').write(b)
+    open(WORK + '../../ballsff/src/lib/card4/plate-files.ts', 'w', newline='\n').write("// Written by scripts/cards-bench/blender/plates.py (publish). Don't edit by hand.\nexport const PLATE_FILES = { pack: \"%s\" };\n" % F['pack'])
     print('PUBLISHED', len(F), sum(os.path.getsize(out + f) for f in F.values())//1024, 'KB')
 if __name__ == '__main__' and A == ['publish']: publish()
 elif __name__ == '__main__':

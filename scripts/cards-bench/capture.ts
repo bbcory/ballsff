@@ -60,3 +60,14 @@ export async function saveSheet(name: string, stage: OpeningStage, thing: { pack
   await save(name, paint(cols * (w + 6), Math.ceil(shots.length / cols) * (h + 6), (g) => shots.forEach((s, i) => g.drawImage(s, (i % cols) * (w + 6), Math.floor(i / cols) * (h + 6)))));
   return shots.length;
 }
+
+/** An ordinary rip at phone sharpness: the pack, the burst, then every card tilted a little, as you'd hold it. Big frames, for judging. */
+export async function saveRip(name: string, stage: OpeningStage, pack: PackLike & { debugTilt(x: number, y: number): void }, W = 780) {
+  const cv = stage.openingHost().dom as HTMLCanvasElement, H = Math.round((W * cv.height) / cv.width), S: HTMLCanvasElement[] = [];
+  const snap = (s: number) => { stage.debugStep(s); S.push(paint(W, H, (g) => g.drawImage(cv, 0, 0, W, H))); };
+  snap(2.5); pack.debugTear(0.55); snap(0.1); pack.debugTear(1); snap(0.1); snap(0.3); stage.debugStep(3);
+  for (let i = 0; i < 4; i += 1) { pack.debugTap(); stage.debugStep(4); pack.debugTilt(0.3, -0.2); snap(0.05); }
+  const out = paint(3 * (W + 4), 2 * (H + 4), (g) => S.forEach((s, i) => g.drawImage(s, (i % 3) * (W + 4), Math.floor(i / 3) * (H + 4))));
+  const b = await new Promise<Blob | null>((r) => out.toBlob(r, "image/jpeg", 0.9)); if (b) await fetch(`/__save?name=${name}.jpg`, { method: "POST", body: b });
+  return S.length;
+}

@@ -82,7 +82,7 @@ export class SmokePlume {
       fragmentShader: `precision highp float; varying vec2 vUv; uniform sampler2D map; uniform float f, fade; uniform vec3 color;
         float at(float k) { k = min(k, ${SMOKE_GRID * SMOKE_GRID - 1}.0); vec2 c = vec2(mod(k, ${SMOKE_GRID}.0), floor(k / ${SMOKE_GRID}.0)); vec2 u = clamp(vec2(vUv.x, 1.0 - vUv.y), 0.01, 0.99); return texture2D(map, (u + c) / ${SMOKE_GRID}.0).r; }
         void main() { float d = pow(mix(at(floor(f)), at(floor(f) + 1.0), fract(f)), 1.7); float low = 1.0 - smoothstep(0.0, 0.75, vUv.y);
-          float a = d * fade; gl_FragColor = vec4(color * a * (0.12 + 0.6 * low), a * 0.3); }`,
+          float a = d * fade; gl_FragColor = vec4(color * a * (0.10 + 0.95 * low * low), a * 0.10); }`,
     }));
     this.mesh.visible = false; this.mesh.renderOrder = 4;
   }
@@ -100,4 +100,63 @@ export class SmokePlume {
     amber((m["color"]!.value as THREE.Color).copy(color));
   }
   dispose() { this.tex.dispose(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+}
+
+/** Shreds of the torn wrapper: thin foil that tumbles, flashes in the lamps and flutters down. One draw call. */
+export class Shards {
+  readonly mesh: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  private p: Float32Array; private v: Float32Array; private r: Float32Array; private w: Float32Array; private age: Float32Array; private life: Float32Array; private size: Float32Array;
+  private next = 0; private alive = false;
+  private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private at = new THREE.Vector3(); private sc = new THREE.Vector3();
+  constructor(readonly n: number, env: THREE.Texture | null) {
+    const g = new THREE.BufferGeometry();
+    // a torn scrap, bent along its middle so it never vanishes edge-on
+    g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -0.35, 0.18, 0.1, -0.55, -0.1, 1, -0.1, 0.2, 0.7, 0.5, 0.12, -0.1, 0.4, -0.12, -0.8, 0.45, 0.16], 3)); g.setIndex([0, 1, 4, 0, 4, 5, 1, 2, 3, 1, 3, 4]); g.computeVertexNormals();
+    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.22, envMap: env, envMapIntensity: 1.7, side: THREE.DoubleSide, flatShading: true, emissive: 0xffffff, emissiveIntensity: 0.03 }), n);
+    this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 2;
+    const f = () => new Float32Array(n), f3 = () => new Float32Array(n * 3);
+    this.p = f3(); this.v = f3(); this.r = f3(); this.w = f3(); this.age = f().fill(9); this.life = f().fill(1); this.size = f();
+    this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+  }
+  burst(at: THREE.Vector3, count: number, colors: THREE.ColorRepresentation[], dir: THREE.Vector3, speed: number, wide = 0.1) {
+    const c = new THREE.Color(), R = () => Math.random() - 0.5;
+    for (let k = 0; k < count; k += 1) {
+      const i = this.next; this.next = (this.next + 1) % this.n; const s = speed * (0.35 + Math.random() * 0.9);
+      for (let a = 0; a < 3; a += 1) { this.p[i * 3 + a] = at.getComponent(a) + R() * (a === 0 ? wide : 0.012); this.v[i * 3 + a] = (dir.getComponent(a) + R() * 1.25) * s; this.r[i * 3 + a] = Math.random() * 6.3; this.w[i * 3 + a] = R() * 22; }
+      this.age[i] = 0; this.life[i] = 1.1 + Math.random() * 1.1; this.size[i] = 0.0024 + Math.random() * Math.random() * 0.0085;
+      this.mesh.setColorAt(i, c.set(colors[k % colors.length]!));
+    }
+    this.mesh.instanceColor!.needsUpdate = true; this.alive = true; this.mesh.visible = true;
+  }
+  update(dt: number) {
+    if (!this.alive) return;
+    let any = false; const drag = Math.pow(0.16, dt);
+    for (let i = 0; i < this.n; i += 1) {
+      const u = (this.age[i]! += dt) / this.life[i]!;
+      if (u < 1) {
+        any = true;
+        for (let a = 0; a < 3; a += 1) { this.v[i * 3 + a]! *= drag; this.r[i * 3 + a]! += this.w[i * 3 + a]! * dt; }
+        this.v[i * 3 + 1]! -= 0.95 * dt; this.v[i * 3]! += Math.sin(this.age[i]! * 7 + i) * 0.35 * dt;
+        for (let a = 0; a < 3; a += 1) this.p[i * 3 + a]! += this.v[i * 3 + a]! * dt;
+      }
+      const k = u < 1 ? this.size[i]! * Math.min(1, (1 - u) * 4) : 0;
+      this.q.setFromEuler(this.e.set(this.r[i * 3]!, this.r[i * 3 + 1]!, this.r[i * 3 + 2]!));
+      this.mesh.setMatrixAt(i, this.m.compose(this.at.fromArray(this.p, i * 3), this.q, this.sc.setScalar(k)));
+    }
+    this.mesh.instanceMatrix.needsUpdate = true; this.alive = any; this.mesh.visible = any;
+  }
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.dispose(); }
+}
+
+/** Makes a material show its picture exactly as painted: the stage's film curve is undone first, so it isn't applied twice. */
+export function asPainted(m: THREE.MeshStandardMaterial) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+      vec3 unFilm(vec3 c) {
+        const mat3 I = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777), O = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+        vec3 y = clamp(inverse(O) * min(c, vec3(0.84)), 0.0, 0.96), a = 1.0 - 0.983729 * y, b = 0.0245786 - 0.432951 * y, k = -(0.000090537 + 0.238081 * y);
+        return max(inverse(I) * ((-b + sqrt(max(b * b - 4.0 * a * k, 0.0))) / (2.0 * a)), 0.0) * 0.6; }`)
+      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= unFilm(texture2D(emissiveMap, vEmissiveMapUv).rgb);");
+  };
+  m.customProgramCacheKey = () => "cards4-painted";
 }

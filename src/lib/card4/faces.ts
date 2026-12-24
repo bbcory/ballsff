@@ -26,6 +26,12 @@ export interface Face {
   look: Look;
   team: string; team2: string;
   w: number; h: number;
+  /** Middle of the number, as a share of the card's height. */
+  numY: number;
+  /** The number is small: cut its edge finer. */
+  fine?: boolean;
+  /** The second shape is raised words, not a skyline; "dark" when they sit on something white. */
+  words?: boolean | "dark";
   /** Height of the number and of the second shape (0 = none), and how deep the window looks. */
   geo: [num: number, sky: number, depth: number];
   /** Top of the two team-colour stripes across the number; 0 = none. */
@@ -70,13 +76,13 @@ function mark(g: Ctx, x: number, y: number, r = 34, t = "BB") {
 
 /* ------------------------------------------------------------- Set Cards */
 
-interface Type { al: "left" | "center"; name: (s: number) => string; ns: number; nls: string; small: (s: number) => string; sls: string; num: { y: number; s: number; max: number; sx?: number }; sky: { y: number; k: number; floor?: number }; geo: Face["geo"] }
+interface Type { al: "left" | "center"; name: (s: number) => string; ns: number; nls: string; small: (s: number) => string; sls: string; num: { y: number; s: number; max: number; sx?: number }; sky: { y: number; k: number; floor?: number }; geo: Face["geo"]; ny?: number }
 const TYPE: Record<SetDesign, Type> = {
   pinstripe: { al: "left", name: disp, ns: 138, nls: "0.01em", small: (s) => `700 ${s}px ${C}`, sls: "0.24em", num: { y: 560, s: 760, max: 740 }, sky: { y: 1012, k: 0.80 }, geo: [0.80, 0.42, 0.10] },
   rings: { al: "center", name: (s) => `700 ${s}px ${S}`, ns: 92, nls: "0.10em", small: (s) => `700 ${s}px ${S}`, sls: "0.26em", num: { y: 590, s: 700, max: 540, sx: 0.74 }, sky: { y: 1006, k: 0.62 }, geo: [0.82, 0.46, 0.10] },
   circuit: { al: "left", name: (s) => `700 ${s}px ${C}`, ns: 122, nls: "0.03em", small: (s) => `600 ${s}px ${M}`, sls: "0.04em", num: { y: 560, s: 690, max: 700 }, sky: { y: 1036, k: 0.62 }, geo: [0.80, 0.34, 0.12] },
   monolith: { al: "center", name: disp, ns: 128, nls: "0.12em", small: (s) => `700 ${s}px ${B}`, sls: "0.30em", num: { y: 580, s: 740, max: 720 }, sky: { y: 1010, k: 0.66 }, geo: [0.88, 0.52, 0.10] },
-  halo: { al: "center", name: (s) => `600 ${s}px ${B}`, ns: 74, nls: "0.24em", small: (s) => `600 ${s}px ${B}`, sls: "0.36em", num: { y: 560, s: 480, max: 500 }, sky: { y: 880, k: 0.50, floor: 1000 }, geo: [0.84, 0.40, 0.12] },
+  halo: { al: "center", name: (s) => `600 ${s}px ${B}`, ns: 74, nls: "0.24em", small: (s) => `600 ${s}px ${B}`, sls: "0.36em", ny: 1214, num: { y: 535, s: 600, max: 530 }, sky: { y: 880, k: 0.50, floor: 1000 }, geo: [0.84, 0.40, 0.12] },
   wave: { al: "left", name: disp, ns: 150, nls: "0em", small: (s) => `700 ${s}px ${B}`, sls: "0.20em", num: { y: 610, s: 780, max: 760 }, sky: { y: 770, k: 0.66 }, geo: [0.46, 0.12, 0.09] },
 };
 
@@ -84,9 +90,9 @@ function lower(g: Ctx, s: SetCardArtSpec, L: Pick<Type, "al" | "small" | "sls">)
   const [first] = split(s.name), cen = L.al === "center", st = statPairs(s.sport, s.statLine, 4), sm = L.small, where = `${s.position.toUpperCase()} · ${s.team.toUpperCase()}`;
   put(g, first, { x: 84, y: 1095, f: sm, s: 28, max: 480, c: STRUCK, ls: L.sls });
   put(g, where, { x: 916, y: 1095, f: sm, s: 25, max: 320, c: INK, al: "right", ls: "0.12em", a: 0.85 });
-  statRow(g, st.length ? st : [{ value: s.bbScore.toFixed(1), label: "BB SCORE" }], { x0: 84, x1: 916, y: 1306, vs: 56, center: cen });
+  statRow(g, st.length ? st : [{ value: s.bbScore.toFixed(1), label: "BB SCORE" }], { x0: 84, x1: 916, y: 1312, vs: 72, center: cen });
   const r = run(s), stamps = s.stamps.slice(0, 2).map((k) => `★ ${STAMPS[k].toUpperCase()}`).join("   ");
-  put(g, stamps || gameLine(s), { x: 84, y: 1355, f: sm, s: 20, max: r ? 620 : 832, c: stamps ? ACC : INK, a: stamps ? 1 : 0.78, ls: "0.10em" });
+  put(g, stamps || gameLine(s), { x: cen && !r ? 500 : 84, y: 1357, ...(cen && !r ? { al: "center" as const } : {}), f: sm, s: 23, max: r ? 640 : 832, c: stamps ? ACC : INK, a: stamps ? 1 : 0.78, ls: "0.10em" });
   if (r) put(g, r, { x: 916, y: 1355, f: (z) => `600 ${z}px ${M}`, s: 24, c: STRUCK, al: "right" });
 }
 function upper(g: Ctx, left: string, right: string, L: Pick<Type, "small" | "sls">, m = "BB") {
@@ -95,32 +101,32 @@ function upper(g: Ctx, left: string, right: string, L: Pick<Type, "small" | "sls
 
 export function setFace(s: SetCardArtSpec, shift: (hex: string) => string): Face {
   const team = teamHex(s.teamColor), team2 = shift(team), t = (s.cardType ?? "base") as InsertType | "base", [, last] = split(s.name), hero = heroText(s);
-  const look = setLook(s.design, t, s.finish, team, team2, teamHex(s.setColor, "#ff7a1a")), finishName = LOOK_NAME[s.finish];
-  const base = { key: JSON.stringify([t === "base" ? s.design : t, s.name, s.jersey, s.team, s.position, s.sport, s.finish, s.serial, s.printRun, s.statLine, s.finalScore, s.opponent, s.gameDate, s.stamps, s.setName, s.bigValue, s.bigLabel, s.headline, s.partnerName, s.partnerJersey, s.partnerStatLine]), look, team, team2, w: 1000, h: 1400, band: 0 };
+  const look = setLook(s.design, t, s.finish, team), finishName = LOOK_NAME[s.finish];
+  const base = { key: JSON.stringify([t === "base" ? s.design : t, s.name, s.jersey, s.team, s.position, s.sport, s.finish, s.serial, s.printRun, s.statLine, s.finalScore, s.opponent, s.gameDate, s.stamps, s.setName, s.bigValue, s.bigLabel, s.headline, s.partnerName, s.partnerJersey, s.partnerStatLine]), look, team, team2, w: 1000, h: 1400, band: 0, numY: 0.4 };
   const city = skylineFor(s.sport, s.team);
   if (t === "base") {
     const L = TYPE[s.design];
-    return { ...base, plate: s.design, geo: L.geo,
+    return { ...base, plate: s.design, geo: L.geo, numY: L.num.y / 1400,
       num: (g) => put(g, hero, { x: 500, y: L.num.y + L.num.s * 0.045, f: disp, s: L.num.s, max: L.num.max, al: "center", mid: true, ...(L.num.sx ? { sx: L.num.sx } : {}) }),
       sky: (g) => { drawSkyline(g, city, 0, L.sky.y, 1000, L.sky.k, "#fff"); if (L.sky.floor) g.fillRect(0, L.sky.y - 1, 1000, L.sky.floor - L.sky.y); },
-      name: (g) => put(g, last, { x: L.al === "center" ? 500 : 82, y: 1236, f: L.name, s: L.ns, max: 836, al: L.al, ls: L.nls }),
+      name: (g) => put(g, last, { x: L.al === "center" ? 500 : 82, y: L.ny ?? 1230, f: L.name, s: L.ns, max: 836, al: L.al, ls: L.nls }),
       ink: (g) => { upper(g, s.setName, finishName, L); lower(g, s, L); } };
   }
   const L = { al: "center" as const, small: (z: number) => `700 ${z}px ${C}`, sls: "0.22em" };
-  const std = (over: Partial<Face> & Pick<Face, "num" | "geo">, m = "BB"): Face => ({ ...base, plate: t, sky: null, name: (g) => put(g, last, { x: 500, y: 1236, f: disp, s: 136, max: 836, al: "center", ls: "0.03em" }), ink: (g) => { upper(g, CARD_TYPE_LABEL[t], finishName, L, m); lower(g, s, L); }, ...over });
+  const std = (over: Partial<Face> & Pick<Face, "num" | "geo">, m = "BB"): Face => ({ ...base, plate: t, words: true, sky: null, name: (g) => put(g, last, { x: 500, y: 1236, f: disp, s: 136, max: 836, al: "center", ls: "0.03em" }), ink: (g) => { upper(g, CARD_TYPE_LABEL[t], finishName, L, m); lower(g, s, L); }, ...over });
   const line = (txt: string, y: number, z: number, max = 760, f = disp, ls = "0.08em") => (g: Ctx) => { put(g, txt.toUpperCase(), { x: 500, y, f, s: z, max, al: "center", ls }); };
   const best = statPairs(s.sport, s.statLine, 1)[0], big = s.bigValue || best?.value || hero, bigLabel = s.bigLabel || (s.bigValue ? "" : best?.label ?? "");
   switch (t) {
-    case "city": return std({ geo: [0.86, 0.80, 0.12], num: (g) => put(g, hero, { x: 500, y: 470, f: disp, s: 520, max: 620, al: "center", mid: true }), sky: line(city.city, 812, 62, 500, (z) => `700 ${z}px ${B}`, "0.22em") });
-    case "boom": return std({ geo: [0.94, 0.90, 0.10], num: (g) => { put(g, big, { x: 500, y: 560, f: (z) => `${z}px ${K}`, s: 350, max: 430, al: "center", mid: true, rot: -0.08 }); if (bigLabel) put(g, bigLabel.toUpperCase(), { x: 512, y: 742, f: (z) => `${z}px ${K}`, s: 80, max: 330, al: "center", rot: -0.08, ls: "0.04em" }); },
-      sky: (g) => put(g, "BOOM!", { x: 262, y: 236, f: (z) => `${z}px ${K}`, s: 170, al: "center", rot: -0.2, ls: "0.03em" }), name: (g) => put(g, last, { x: 500, y: 1236, f: (z) => `${z}px ${K}`, s: 140, max: 830, al: "center", ls: "0.05em" }), ink: (g) => { lower(g, s, L); put(g, finishName.toUpperCase(), { x: 500, y: 1095, f: L.small, s: 24, c: ACC, al: "center", ls: "0.2em" }); } });
-    case "milestone": return std({ geo: [0.72, 0.60, 0.10], num: (g) => put(g, big, { x: 500, y: 560, f: disp, s: 300, max: 430, al: "center", mid: true }), sky: (g) => { line(bigLabel || "MILESTONE", 742, 66, 380)(g); if (s.headline) line(s.headline, 404, 42, 330, (z) => `700 ${z}px ${C}`, "0.12em")(g); } });
-    case "rookie": return std({ geo: [0.86, 0.72, 0.10], num: (g) => put(g, hero, { x: 500, y: 640, f: disp, s: 520, max: 540, al: "center", mid: true }), sky: line("ROOKIE", 396, 116, 520, disp, "0.10em") }, "RC");
+    case "city": return std({ numY: 0.335, geo: [0.86, 0.80, 0.12], num: (g) => put(g, hero, { x: 500, y: 470, f: disp, s: 520, max: 620, al: "center", mid: true }), sky: line(city.city, 812, 62, 500, (z) => `700 ${z}px ${B}`, "0.22em") });
+    case "boom": return std({ fine: true, geo: [0.94, 0.90, 0.10], num: (g) => { put(g, big, { x: 500, y: 560, f: (z) => `${z}px ${K}`, s: 350, max: 430, al: "center", mid: true, rot: -0.08 }); },
+      words: s.finish === "base" ? "dark" : true, sky: (g) => { if (bigLabel) put(g, bigLabel.toUpperCase(), { x: 512, y: 748, f: (z) => `${z}px ${K}`, s: 84, max: 330, al: "center", rot: -0.08, ls: "0.04em" }); put(g, "BOOM!", { x: 262, y: 236, f: (z) => `${z}px ${K}`, s: 170, al: "center", rot: -0.2, ls: "0.03em" }); }, name: (g) => put(g, last, { x: 500, y: 1236, f: (z) => `${z}px ${K}`, s: 140, max: 830, al: "center", ls: "0.05em" }), ink: (g) => { lower(g, s, L); put(g, finishName.toUpperCase(), { x: 500, y: 1095, f: L.small, s: 24, c: ACC, al: "center", ls: "0.2em" }); } });
+    case "milestone": return std({ fine: true, geo: [0.72, 0.60, 0.10], num: (g) => put(g, big, { x: 500, y: 560, f: disp, s: 300, max: 430, al: "center", mid: true }), sky: (g) => { line(bigLabel || "MILESTONE", 742, 66, 380)(g); if (s.headline) line(s.headline, 412, 60, 350, disp, "0.08em")(g); } });
+    case "rookie": return std({ numY: 0.457, geo: [0.86, 0.72, 0.10], num: (g) => put(g, hero, { x: 500, y: 660, f: disp, s: 520, max: 540, al: "center", mid: true }), sky: line("ROOKIE", 384, 112, 520, disp, "0.10em") }, "RC");
     case "duo": { const [f2, l2] = split(s.partnerName ?? ""), [f1] = split(s.name), st = (v: Record<string, number>) => statPairs(s.sport, v, 2).map((p) => `${p.value} ${p.label}`).join(" · ");
       return std({ geo: [0.86, 0, 0.10], num: (g) => { put(g, hero, { x: 285, y: 430, f: disp, s: 440, max: 380, al: "center", mid: true }); put(g, s.partnerJersey || "0", { x: 715, y: 780, f: disp, s: 440, max: 380, al: "center", mid: true }); },
         name: (g) => { put(g, last, { x: 84, y: 1226, f: disp, s: 104, max: 400 }); put(g, l2 || last, { x: 916, y: 1226, f: disp, s: 104, max: 400, al: "right" }); },
         ink: (g) => { upper(g, "Duo", finishName, L); put(g, f1, { x: 84, y: 1095, f: L.small, s: 28, max: 380, c: STRUCK, ls: "0.2em" }); put(g, f2, { x: 916, y: 1095, f: L.small, s: 28, max: 380, c: STRUCK, al: "right", ls: "0.2em" }); put(g, st(s.statLine), { x: 84, y: 1284, f: L.small, s: 34, max: 400, c: INK }); put(g, st(s.partnerStatLine ?? {}), { x: 916, y: 1284, f: L.small, s: 34, max: 400, c: INK, al: "right" }); const r = run(s); put(g, gameLine(s), { x: 84, y: 1348, f: L.small, s: 21, max: 620, c: INK, a: 0.78, ls: "0.1em" }); if (r) put(g, r, { x: 916, y: 1348, f: (z) => `600 ${z}px ${M}`, s: 24, c: STRUCK, al: "right" }); } }); }
-    case "holiday": return std({ geo: [0.84, s.headline ? 0.80 : 0, 0.10], num: (g) => put(g, hero, { x: 500, y: 560, f: disp, s: 620, max: 660, al: "center", mid: true }), sky: s.headline ? line(s.headline, 1008, 58, 800) : null });
+    case "holiday": return std({ words: s.finish === "base" ? "dark" : true, geo: [0.84, s.headline ? 0.80 : 0, 0.10], num: (g) => put(g, hero, { x: 500, y: 560, f: disp, s: 620, max: 660, al: "center", mid: true }), sky: s.headline ? line(s.headline, 1008, 58, 800) : null });
   }
 }
 
@@ -128,12 +134,12 @@ export function setFace(s: SetCardArtSpec, shift: (hex: string) => string): Face
 
 export function playerFace(s: CardArtSpec, tier = s.tier): Face {
   const { plate, look } = tierLook(tier), team = teamHex(s.teamColor, MATERIALS[tier].glow), [first, last] = split(s.name), hero = heroText(s), sm = (z: number) => `700 ${z}px ${C}`;
-  return { key: JSON.stringify([tier, s.name, s.jersey, s.position, s.team, s.mint, s.minted, s.season, s.games, s.bestScore, Math.floor(s.xp), Math.round(s.progress * 100), s.owner, s.setCards]), plate, look, team, team2: team, w: 1000, h: 1400, geo: [0.86, 0, 0.11], band: 604,
+  return { key: JSON.stringify([tier, s.name, s.jersey, s.position, s.team, s.mint, s.minted, s.season, s.games, s.bestScore, Math.floor(s.xp), Math.round(s.progress * 100), s.owner, s.setCards]), plate, look, team, team2: team, w: 1000, h: 1400, geo: [0.86, 0, 0.11], band: 604, numY: 0.407,
     num: (g) => put(g, hero, { x: 500, y: 570, f: disp, s: 640, max: 600, al: "center", mid: true }), sky: null,
     name: (g) => put(g, last, { x: 500, y: 1136, f: disp, s: 142, max: 800, al: "center", ls: "0.03em" }),
     ink: (g) => {
-      put(g, TIER_LABEL[tier].toUpperCase(), { x: 92, y: 112, f: disp, s: 54, c: STRUCK, ls: "0.08em", max: 340 }); put(g, `EARNS ${CARD_PAY_MULT[tier]}X`, { x: 94, y: 138, f: sm, s: 19, c: INK, ls: "0.2em", a: 0.85 });
-      const no = `Nº ${s.mint.toLocaleString("en-US")}`; put(g, no, { x: 908, y: 112, f: disp, s: 54, c: STRUCK, al: "right", ls: "0.03em", max: 340 }); put(g, `${s.minted > 1 ? `OF ${s.minted.toLocaleString("en-US")}` : ""}${s.owner ? `  ·  ${s.owner.toUpperCase()}` : ""}`.trim() || "BB SPORTS", { x: 908, y: 138, f: sm, s: 19, c: INK, al: "right", ls: "0.2em", a: 0.85, max: 400 }); mark(g, 500, 100, 32);
+      put(g, TIER_LABEL[tier].toUpperCase(), { x: 92, y: 98, f: disp, s: 54, c: STRUCK, ls: "0.08em", max: 340 }); put(g, `EARNS ${CARD_PAY_MULT[tier]}X`, { x: 94, y: 124, f: sm, s: 19, c: INK, ls: "0.2em", a: 0.85 });
+      const no = `Nº ${s.mint.toLocaleString("en-US")}`; put(g, no, { x: 908, y: 98, f: disp, s: 54, c: STRUCK, al: "right", ls: "0.03em", max: 340 }); put(g, `${s.minted > 1 ? `OF ${s.minted.toLocaleString("en-US")}` : ""}${s.owner ? `  ·  ${s.owner.toUpperCase()}` : ""}`.trim() || "BB SPORTS", { x: 908, y: 124, f: sm, s: 19, c: INK, al: "right", ls: "0.2em", a: 0.85, max: 400 }); mark(g, 500, 94, 32);
       put(g, first, { x: 500, y: 1010, f: sm, s: 32, c: STRUCK, al: "center", ls: "0.34em", max: 700 });
       const num = (s.jersey ?? "").replace(/[^0-9]/g, ""); put(g, [s.position.toUpperCase(), s.team.toUpperCase(), num ? `#${num}` : s.season].filter(Boolean).join("   ·   "), { x: 500, y: 1176, f: sm, s: 26, c: INK, al: "center", ls: "0.12em" });
       const st: Array<[string, string]> = [["BEST GAME", s.bestScore ? s.bestScore.toFixed(1) : "—"], ["CARD XP", Math.floor(s.xp).toLocaleString("en-US")], [s.setCards != null ? "SET CARDS" : "GAMES", String(s.setCards ?? s.games)]];
@@ -145,9 +151,9 @@ export function playerFace(s: CardArtSpec, tier = s.tier): Face {
 }
 
 export function multiplierFace(s: MultiplierArtSpec): Face {
-  const stat = MULTIPLIER_STATS[s.sport].find((x) => x.key === s.stat) ?? MULTIPLIER_STATS[s.sport][0]!, set = teamHex(s.setColor, "#ff7a1a"), look = multiplierLook(s.finish, set), sm = (z: number) => `700 ${z}px ${C}`;
-  return { key: JSON.stringify(["m", s.sport, s.stat, s.finish, s.strength, set]), plate: "multiplier", look, team: set, team2: set, w: 1000, h: 1400, geo: [0.90, 0, 0.11], band: 0,
-    num: (g) => { const t = multiplierText(s.strength); put(g, t, { x: 500, y: 612, f: disp, s: 460, max: 640, al: "center", mid: true }); }, sky: null,
+  const stat = MULTIPLIER_STATS[s.sport].find((x) => x.key === s.stat) ?? MULTIPLIER_STATS[s.sport][0]!, set = s.finish === "holo" ? "#8fa8c4" : teamHex(s.setColor, "#ff7a1a"), look = multiplierLook(s.finish, set), sm = (z: number) => `700 ${z}px ${C}`;
+  return { key: JSON.stringify(["m", s.sport, s.stat, s.finish, s.strength, set]), plate: "multiplier", look, team: set, team2: set, w: 1000, h: 1400, geo: [0.90, 0, 0.11], band: 0, numY: 0.437, fine: true,
+    num: (g) => { const t = multiplierText(s.strength); put(g, t, { x: 500, y: 612, f: disp, s: 400, max: 470, al: "center", mid: true }); }, sky: null,
     name: (g) => put(g, stat.short, { x: 500, y: 1140, f: disp, s: 170, max: 800, al: "center", ls: "0.02em" }),
     ink: (g) => { put(g, "MULTIPLIER", { x: 92, y: 124, f: disp, s: 58, c: STRUCK, ls: "0.06em" }); put(g, LOOK_NAME[s.finish].toUpperCase(), { x: 908, y: 124, f: disp, s: 58, c: ACC, al: "right", ls: "0.06em" }); put(g, `${s.sport.toUpperCase()}  ·  NEXT GAME ONLY`, { x: 94, y: 154, f: sm, s: 22, c: INK, ls: "0.16em", a: 0.85 });
       put(g, `${stat.label.toUpperCase()} MULTIPLIER`, { x: 500, y: 1196, f: sm, s: 34, c: STRUCK, al: "center", ls: "0.12em", max: 800 }); put(g, `Put it on a Player Card. His ${stat.label.toLowerCase()}`, { x: 500, y: 1256, f: (z) => `600 ${z}px ${B}`, s: 28, c: INK, al: "center", max: 800 }); put(g, `next game earn ${multiplierText(s.strength)} bonus XP.`, { x: 500, y: 1294, f: (z) => `600 ${z}px ${B}`, s: 28, c: INK, al: "center", max: 800 }); put(g, "BB SPORTS", { x: 500, y: 1354, f: sm, s: 19, c: INK, al: "center", ls: "0.34em", a: 0.6 }); } };
@@ -155,11 +161,11 @@ export function multiplierFace(s: MultiplierArtSpec): Face {
 
 export function momentFace(s: MomentArtSpec, label: string): Face {
   const look = momentLook(s.rarity), sm = (z: number) => `700 ${z}px ${C}`, st = statPairs(s.sport, s.statLine, 5);
-  return { key: JSON.stringify(["mo", s.rarity, s.name, s.position, s.team, s.opponent, s.gameDate, s.finalScore, s.bbScore, s.milestone, s.statLine, s.copyNo, s.copies]), plate: "moment", look, team: look.glow, team2: look.glow, w: 1400, h: 1000, geo: [0.80, 0.62, 0.09], band: 0,
+  return { key: JSON.stringify(["mo", s.rarity, s.name, s.position, s.team, s.opponent, s.gameDate, s.finalScore, s.bbScore, s.milestone, s.statLine, s.copyNo, s.copies]), plate: "moment", look, team: look.glow, team2: look.glow, w: 1400, h: 1000, geo: [0.80, 0.62, 0.09], band: 0, numY: 0.428, words: true, fine: true,
     num: (g) => put(g, s.bbScore.toFixed(1), { x: 1140, y: 428, f: disp, s: 150, max: 236, al: "center", mid: true }),
     sky: (g) => { const [f, l] = split(s.name); put(g, f, { x: 92, y: 262, f: disp, s: 92, max: 800, ls: "0.04em" }); put(g, l, { x: 88, y: 468, f: disp, s: 250, max: 840 }); if (s.milestone) put(g, s.milestone.toUpperCase(), { x: 92, y: 562, f: disp, s: 70, max: 830, ls: "0.03em" }); },
-    name: (g) => put(g, `${label.toUpperCase()} MOMENT`, { x: 72, y: 730, f: disp, s: 62, max: 760, ls: "0.05em" }),
-    ink: (g) => { put(g, s.copyNo ? `#${s.copyNo} OF ${s.copies}` : `${s.copies} COPIES`, { x: 1328, y: 730, f: disp, s: 62, c: STRUCK, al: "right" });
+    name: () => undefined,
+    ink: (g) => { put(g, `${label.toUpperCase()} MOMENT`, { x: 72, y: 730, f: disp, s: 62, max: 760, ls: "0.05em", c: ACC }); put(g, s.copyNo ? `#${s.copyNo} OF ${s.copies}` : `${s.copies} COPIES`, { x: 1328, y: 730, f: disp, s: 62, c: STRUCK, al: "right" });
       const w = 1256 / Math.max(1, st.length); st.forEach((p, i) => { const x = 72 + w * (i + 0.5); put(g, p.value, { x, y: 856, f: disp, s: 104, c: i ? INK : ACC, al: "center", max: w - 30 }); put(g, p.label, { x, y: 892, f: sm, s: 25, c: INK, al: "center", ls: "0.14em", a: 0.8 }); if (i) { g.fillStyle = "#060"; g.fillRect(72 + w * i, 776, 2, 112); } });
       put(g, [s.position, s.team, s.opponent ? `VS ${s.opponent}` : "", day(s.gameDate), s.finalScore].filter(Boolean).join("  ·  ").toUpperCase(), { x: 700, y: 948, f: sm, s: 25, c: INK, al: "center", ls: "0.1em", a: 0.85, max: 1200 }); } };
 }

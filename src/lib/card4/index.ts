@@ -10,8 +10,8 @@ import { cards4On } from "../cards4";
 import { shiftHue } from "../card-print-types";
 import { momentFace, multiplierFace, playerFace, setFace, type Face } from "./faces";
 import { distance } from "./distance";
-import { lin, lum, vivid, type Look, type Mat, type PlateName } from "./looks";
-import { loadPlate, plate, plateKey, pouch, release } from "./plates";
+import { BALLS, lin, lum, paint, type PlateName } from "./looks";
+import { bitmap, loadPic, picKey, pics, pouch, release, teamsIn } from "./plates";
 import { CARD4_FRAG, CARD4_UNIFORMS, PACK4_FRAG, PACK4_UNIFORMS } from "./shader";
 
 export interface Frame4 {
@@ -29,11 +29,11 @@ function blank(w: number, h: number) { const c = document.createElement("canvas"
 
 /** Number, second shape and name as distances to their outline: smooth at any size, from a small picture. */
 function fields(f: Face, k: number) {
-  const w = Math.round(f.w * k), h = Math.round(f.h * k), out = new Uint8Array(w * h * 4), c = blank(w, h), g = c.getContext("2d", { willReadFrequently: true })!;
+  const w = Math.round(f.w * k), h = Math.round(f.h * k), out = new Float32Array(w * h * 4), c = blank(w, h), g = c.getContext("2d", { willReadFrequently: true })!;
   [f.num, f.sky, f.name].forEach((fn, ch) => {
     if (!fn) return;
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(0, 0, w, h); g.setTransform(k, 0, 0, k, 0, 0); g.fillStyle = "#fff"; fn(g);
-    distance(g.getImageData(0, 0, w, h).data, w, h, k, 40, out, ch);
+    distance(g.getImageData(0, 0, w, h).data, w, h, k, 40, out, ch, ch === 1 && !f.words ? 0 : k < 0.5 ? 1 : 2);
   });
   c.width = 1; c.height = 1;
   return { width: w, height: h, data: out };
@@ -42,14 +42,6 @@ function print(f: Face, k: number) {
   const c = blank(Math.round(f.w * k), Math.round(f.h * k)), g = c.getContext("2d")!;
   g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height); g.setTransform(k, 0, 0, k, 0, 0); g.globalCompositeOperation = "lighter"; f.ink(g);
   return c;
-}
-
-const mats = new WeakMap<Look, [Float32Array, Float32Array]>();
-function materials(l: Look): [Float32Array, Float32Array] {
-  const hit = mats.get(l); if (hit) return hit;
-  const A = new Float32Array(32), B = new Float32Array(32);
-  ([l.back, l.alt, l.front, l.trim, l.num, l.side, l.sky, l.name] as Mat[]).forEach((m, i) => { A.set([...lin(m[0]), m[1]], i * 4); B.set([m[2], m[3] ?? 0, m[4] ?? 0, m[5] ?? 0], i * 4); });
-  const r: [Float32Array, Float32Array] = [A, B]; mats.set(l, r); return r;
 }
 
 /** The card's outline: a corner radius (share of the width) or a straight cut. */
@@ -68,40 +60,49 @@ function trim(target: HTMLCanvasElement, f: Face) {
   g.fill(); g.restore();
 }
 
+/** The pictures a face is made from: its scene, the shape of that scene, and the lettering's materials. */
+const parts = (f: Face) => [f.look.art, `geo-${f.plate}`, "balls"];
+/** How the scene's picture is laid out (beauty.py `layers`): the whole card, then the window from here to there. */
+const LAY: [number, number, number] = [1120 / 1870, 106 / 1120, 856 / 1120], LAY_WIDE: [number, number, number] = [800 / 1312, 24 / 800, 536 / 800];
+
 export function drawFace(target: HTMLCanvasElement, w: number, h: number, f: Face, o: Frame4): Drawn {
   if (!cards4On()) return false;
-  const small = isSmall(w), art = plate(f.plate, small);
-  if (art === "loading") return "wait";
-  if (art === "failed") return false;
-  const s = small ? ":s" : "", [A, B] = materials(f.look), l = f.look, lv = o.level;
+  const small = isSmall(w), l = f.look, need = parts(f), have = pics(need, small);
+  if (have === "loading") return "wait";
+  if (have === "failed") return false;
+  const s = small ? ":s" : "", lv = o.level, [art, geo] = need as [string, string, string], n = teamsIn(art), wide = f.w > f.h;
   const ok = drawWith(target, w, h, "card4", CARD4_FRAG, CARD4_UNIFORMS, [
-    { name: "uPlate", key: plateKey(f.plate, small), make: () => art as ImageBitmap, mip: true, grey: true },
+    { name: "uArt", key: picKey(art, small), make: () => bitmap(art, small), mip: true },
+    { name: "uGeom", key: picKey(geo, small), make: () => bitmap(geo, small), mip: true, grey: true },
+    { name: "uBalls", key: picKey("balls", small), make: () => bitmap("balls", small), mip: true },
     { name: "uField", key: `f4:${f.key}${s}`, make: () => fields(f, small ? 0.25 : 0.5) },
-    { name: "uInk", key: `i4:${f.key}${s}`, make: () => print(f, small ? 0.4 : 1), mip: small, once: true },
+    { name: "uInk", key: `i4:${f.key}${s}`, make: () => print(f, small ? 0.4 : 0.8), mip: true, once: true },
+    // a scene without team light still needs something in this place
+    n ? { name: "uTeamArt", key: picKey(art, small, "t"), make: () => bitmap(art, small, "t"), mip: true, grey: true } : { name: "uTeamArt", key: picKey(geo, small), make: () => bitmap(geo, small), mip: true, grey: true },
   ], (gl, u) => {
     gl.uniform2f(u("uRes"), w, h); gl.uniform2f(u("uCard"), f.w, f.h); gl.uniform2f(u("uTilt"), o.tilt[0], o.tilt[1]); gl.uniform1f(u("uTime"), o.time); gl.uniform1f(u("uSweep"), o.sweep ?? -1);
-    gl.uniform4fv(u("uMatA"), A); gl.uniform4fv(u("uMatB"), B);
-    gl.uniform3fv(u("uGlow"), lin(l.glow)); gl.uniform3fv(u("uStrip"), lin(l.strip ?? l.glow)); gl.uniform3fv(u("uInkC"), lin(l.ink)); gl.uniform3fv(u("uAccent"), lin(l.accent)); gl.uniform3fv(u("uTeam"), lin(vivid(f.team))); gl.uniform3fv(u("uTeam2"), lin(vivid(f.team2)));
-    gl.uniform4f(u("uGeo"), f.geo[0], f.geo[1], f.geo[2], l.glowK); gl.uniform1i(u("uFx"), l.fx); gl.uniform1i(u("uNum"), l.numMode); gl.uniform1i(u("uLite"), small ? 1 : 0);
+    gl.uniform3fv(u("uLay"), wide ? LAY_WIDE : LAY); gl.uniform1i(u("uTeams"), n); gl.uniform3f(u("uMade"), BALLS.indexOf(l.face), BALLS.indexOf(l.edge), BALLS.indexOf(l.name));
+    gl.uniform3fv(u("uGlow"), lin(l.glow)); gl.uniform3fv(u("uInkC"), lin(l.ink)); gl.uniform3fv(u("uAccent"), lin(l.accent)); gl.uniform3fv(u("uTeam"), lin(paint(f.team))); gl.uniform3fv(u("uTeam2"), lin(paint(f.team2)));
+    gl.uniform3f(u("uGeo"), f.geo[0], f.geo[1], f.geo[2]); gl.uniform1i(u("uFx"), l.fx); gl.uniform1i(u("uCut"), l.cut && !f.fine ? 1 : f.fine ? 2 : 0); gl.uniform1f(u("uSheen"), l.sheen);
     gl.uniform4f(u("uLv"), lv?.charge ?? 0, lv?.crack ?? 0, lv?.shatter ?? 0, lv?.burst ?? 0); gl.uniform2f(u("uLv2"), lv?.void ?? 0, lv?.grow ?? -1);
-    gl.uniform3f(u("uFlash"), o.flashUV?.[0] ?? 0.5, o.flashUV?.[1] ?? 0.5, o.flash ?? 0); gl.uniform3f(u("uBand"), f.band, 0, f.band > 0 ? 1 : 0);
+    gl.uniform3f(u("uFlash"), o.flashUV?.[0] ?? 0.5, o.flashUV?.[1] ?? 0.5, o.flash ?? 0); gl.uniform3f(u("uBand"), f.band, f.words === "dark" ? 2 : f.words ? 1 : 0, f.numY);
   });
-  if (ok === true) { release(f.plate, small); trim(target, f); }
+  if (ok === true) { release(need, small); trim(target, f); }
   return ok;
 }
 
 /** The sealed pack in its foil, cut to its own outline. */
 export function drawPack4(target: HTMLCanvasElement, w: number, h: number, spec: PackArtSpec, printKey: string, paint: () => HTMLCanvasElement, tilt: [number, number], time: number): Drawn {
   if (!cards4On()) return false;
-  const small = isSmall(w), art = plate("pack", small);
-  if (art === "loading") return "wait";
-  if (art === "failed") return false;
+  const small = isSmall(w), have = pics(["pack"], small);
+  if (have === "loading") return "wait";
+  if (have === "failed") return false;
   const ok = drawWith(target, w, h, "pack4", PACK4_FRAG, PACK4_UNIFORMS, [
-    { name: "uPlate", key: plateKey("pack", small), make: () => art as ImageBitmap, mip: true, grey: true },
+    { name: "uPlate", key: picKey("pack", small), make: () => bitmap("pack", small), mip: true, grey: true },
     { name: "uPrint", key: `${printKey}:4`, make: paint, mip: true, once: true },
   ], (gl, u) => { gl.uniform2f(u("uRes"), w, h); gl.uniform2f(u("uTilt"), tilt[0], tilt[1]); gl.uniform1f(u("uTime"), time); gl.uniform3fv(u("uGlow"), lin(spec.setColor)); });
   if (ok !== true) return ok;
-  release("pack", small);
+  release(["pack"], small);
   const g = target.getContext("2d"); if (g && pouch) { g.save(); g.globalCompositeOperation = "destination-in"; g.imageSmoothingQuality = "high"; g.drawImage(pouch, 0, 0, w, h); g.restore(); }
   return true;
 }
@@ -128,14 +129,24 @@ function built(id: string, frag: string, names: string[]): Promise<boolean> {
 /** Get the lighting programs ready ahead of the first card. Safe to call any time; never holds up the page. */
 export function warmCards(): Promise<boolean> { if (!cards4On()) return Promise.resolve(false); void built("pack4", PACK4_FRAG, PACK4_UNIFORMS); return built("card4", CARD4_FRAG, CARD4_UNIFORMS); }
 /** Resolves when this card can be drawn `w` pixels wide (true) or never will be (false). */
-export const ready = (f: Face, w = 640): Promise<boolean> => !cards4On() ? Promise.resolve(false) : Promise.all([loadPlate(f.plate, isSmall(w)), built("card4", CARD4_FRAG, CARD4_UNIFORMS)]).then((a) => a[0] && a[1]);
+export async function ready(f: Face, w = 640): Promise<boolean> {
+  if (!cards4On()) return false;
+  // a picture can be pushed out by another card's while this one's last piece arrives: check they're all still here
+  for (let i = 0; i < 6; i += 1) {
+    const got = await Promise.all([...parts(f).map((p) => loadPic(p, isSmall(w))), built("card4", CARD4_FRAG, CARD4_UNIFORMS)]);
+    if (!got.every(Boolean)) return false;
+    if (pics(parts(f), isSmall(w)) === "ready") return true;
+  }
+  return false;
+}
 /** The same for the sealed pack. */
-export const packReady = (w = 640): Promise<boolean> => !cards4On() ? Promise.resolve(false) : Promise.all([loadPlate("pack", isSmall(w)), built("pack4", PACK4_FRAG, PACK4_UNIFORMS)]).then((a) => a[0] && a[1]);
+export const packReady = (w = 640): Promise<boolean> => !cards4On() ? Promise.resolve(false) : Promise.all([loadPic("pack", isSmall(w)), built("pack4", PACK4_FRAG, PACK4_UNIFORMS)]).then((a) => a[0] && a[1]);
 
 /** A finished picture of a card, for saved images and anywhere that draws once. Null when it can't be made. */
 export async function still(f: Face, w: number, tilt: [number, number] = [0.22, -0.12]): Promise<HTMLCanvasElement | null> {
   if (!(await ready(f, w))) return null;
   const c = document.createElement("canvas"); return drawFace(c, w, Math.round((w * f.h) / f.w), f, { tilt, time: 1.5 }) === true ? c : null;
 }
-export { loadPlate };
+/** Fetch the scene most cards of a design use, before one is asked for. */
+export const warmDesign = (d: PlateName) => Promise.all([loadPic(`art-${d}-base`, true), loadPic(`geo-${d}`, true), loadPic("balls", true)]);
 export type { Face };

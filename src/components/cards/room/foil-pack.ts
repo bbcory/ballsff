@@ -34,7 +34,7 @@ interface Sheet { geo: THREE.BufferGeometry; base: Float32Array; u: Float32Array
 /** The wrapper's print, painted once. */
 export function wrapperPrint(spec: PackArtSpec, k = 1): HTMLCanvasElement {
   const c = document.createElement("canvas"); c.width = PACK3_W * k; c.height = PACK3_H * k;
-  const g = c.getContext("2d"); if (g) { g.scale(k, k); drawPackPrint3(g, spec); }
+  const g = c.getContext("2d"); if (g) { g.scale(k, k); drawPackPrint3(g, spec, true); }
   return c;
 }
 /** The closed pack at any size (`w` across), light enough to hang twenty of them in the air. Groups: 0 front, 1 back. */

@@ -1006,7 +1006,8 @@ function barcode(g: Ctx, x: number, y: number, w: number, h: number, ink: string
 }
 
 /** The pack wrapper: the set's own design, a fan of sample cards, what's inside and the odds. */
-export function drawPackPrint3(g: Ctx, spec: PackArtSpec) {
+/** `foil`: for the pack made of real foil, whose sides curve away: the name is kept clear of them, and small print clear of the stripes. */
+export function drawPackPrint3(g: Ctx, spec: PackArtSpec, foil = false) {
   const T = PACK_THEMES[spec.design] ?? PACK_THEMES.pinstripe;
   const set = validHex(spec.setColor) ?? T.accent;
   if (spec.design === "monolith") noiseCanvas("marble", 250, 350, (x, y, f) => { const n = f(x * 0.018, y * 0.018); const v = Math.abs(Math.sin((x * 0.03 + y * 0.012 + n * 6.5) * 1.6)); const vein = Math.pow(1 - v, 14); const base = 196 + (f(x * 0.07, y * 0.07) - 0.5) * 38; const c = base - vein * 120; return [c, c - 2, c - 6, 255]; });
@@ -1018,7 +1019,11 @@ export function drawPackPrint3(g: Ctx, spec: PackArtSpec) {
   g.fillStyle = T.base[0]!; g.font = `800 40px ${BODY}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("BB", 0, 2); g.restore();
   txt(g, "BB SPORTS", PACK3_W / 2, 310, `800 30px ${BODY}`, T.ink, "center", "0.5em", "middle");
   // title
-  T.title(g, spec.setName.toUpperCase(), 1170);
+  if (foil) {
+    if (spec.design === "pinstripe") { g.save(); g.fillStyle = T.base[T.base.length - 1]!; g.beginPath(); g.moveTo(0, 1020); g.lineTo(PACK3_W, 1020); g.lineTo(PACK3_W, PACK3_H); g.lineTo(0, PACK3_H); g.closePath(); g.fill(); g.fillStyle = set; g.fillRect(0, 1008, PACK3_W, 12); g.fillStyle = T.ink; g.fillRect(0, 996, PACK3_W, 6); g.restore(); }
+    const k = ({ rings: 0.76, halo: 0.70, monolith: 0.86, circuit: 0.92 } as Record<string, number>)[spec.design] ?? 0.94;
+    g.save(); g.translate(PACK3_W / 2, 1170); g.scale(k, k); g.translate(-PACK3_W / 2, -1170); T.title(g, spec.setName.toUpperCase(), 1170); g.restore();
+  } else T.title(g, spec.setName.toUpperCase(), 1170);
   txt(g, `SET ${String(spec.setNumber).padStart(2, "0")}   ·   SERIES ONE`, PACK3_W / 2, 1262, `700 26px ${BODY}`, T.ink, "center", "0.4em", "middle");
   // kind ribbon
   const kind = (spec.kind ? PACK_KIND_LABEL[spec.kind] : spec.sport.toUpperCase()).toUpperCase();

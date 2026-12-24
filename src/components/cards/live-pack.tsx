@@ -55,12 +55,13 @@ export function usePackFrames(spec: PackArtSpec, cssW: number, cssH: number, tar
     const print = v3
       ? () => { const c = document.createElement("canvas"); c.width = PACK3_W; c.height = PACK3_H; drawPackPrint3(c.getContext("2d")!, spec); return c; }
       : () => { const c = document.createElement("canvas"); c.width = PACK_PW; c.height = PACK_PH; drawPackPrint(c.getContext("2d")!, spec); return c; };
+    const foilPrint = () => { const c = document.createElement("canvas"); c.width = PACK3_W; c.height = PACK3_H; drawPackPrint3(c.getContext("2d")!, spec, true); return c; };
     const masks = v3 ? () => packMasks3(spec) : () => packMasks(spec);
     const state = { x: 0.15, y: -0.1, vx: 0, vy: 0 };
     const t0 = performance.now();
     let last = t0, raf = 0, stopped = false;
     const draw = (time: number) => {
-      const r = v3 ? drawPack4(first, pw, ph, spec, printKey, print as () => HTMLCanvasElement, [state.x, state.y], time) : false;
+      const r = v3 ? drawPack4(first, pw, ph, spec, printKey, foilPrint, [state.x, state.y], time) : false;
       if (r === "wait") return;
       setFoil(r);
       if (!r)
