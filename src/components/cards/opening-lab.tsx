@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 import { drawMultiplierCard, type PackArtSpec, type SetCardArtSpec } from "@/lib/card-art";
+import { multiplierCardFace } from "@/lib/card4";
 import { PRINT_RUN, finishRank, rollFinish, type CardSetInfo, type Finish } from "@/lib/packs";
 import { BreakTable, type TableCard, type TableFinish, type TableStage } from "./break-table";
 import { gyroOn, gyroTilt, requestGyro, useGyro } from "./card-motion";
@@ -69,6 +70,7 @@ export function testPack(set: CardSetInfo | null, best: Best): TableCard[] {
   if (!first) return cards;
   // The Multiplier comes out first, as in a real pack. It borrows the first card's details for its back.
   const multiplier: TableCard = { spec: first.spec, finish: "base", label: "Multiplier · Receiving Yards ×1.25", paint: (g) => drawMultiplierCard(g, { sport: "nfl", stat: "rec_yd", finish: "base", strength: 1.25, setColor, design }),
+    face: multiplierCardFace({ sport: "nfl", stat: "rec_yd", finish: "base", strength: 1.25, setColor, design }),
     back: { big: "×1.25", title: "Multiplier", sub: "Receiving yards · next game", lines: ["Put it on one of your Player Cards. In his next game, his receiving yards earn 1.25 times the Card XP.", "One game, then it's used. It doesn't change fantasy scoring."] } };
   return [multiplier, ...cards];
 }

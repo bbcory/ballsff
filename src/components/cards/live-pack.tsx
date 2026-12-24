@@ -8,11 +8,14 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { paintPack, type PackArtSpec } from "@/lib/card-art";
 import { drawFoil, drawPackLab, glSupported } from "@/lib/card-gl";
+import { drawPack4, packReady } from "@/lib/card4";
 import { drawPackPrint3, packMasks3, PACK3_H, PACK3_W } from "@/lib/card-print3";
 import { drawPackPrint, packClipPath, packMasks, PACK_PH, PACK_PW } from "@/lib/card-print";
 import { gyroOn, gyroTilt, useCardPrefs, useGyro } from "./card-motion";
 import { useReducedMotion } from "./card-art-view";
 import { useCards3 } from "./use-cards3";
+import { useCards4 } from "./use-cards4";
+import { cards4On } from "@/lib/cards4";
 
 export const PACK_CLIP = packClipPath();
 
@@ -31,6 +34,8 @@ function pixels(cssW: number, cssH: number): [number, number] {
  */
 export function usePackFrames(spec: PackArtSpec, cssW: number, cssH: number, targets: Array<RefObject<HTMLCanvasElement | null>>, tilt: RefObject<{ x: number; y: number } | null>, live: boolean) {
   const [gl] = useState(() => glSupported());
+  const on4 = useCards4();
+  const [foil, setFoil] = useState(() => gl && cards4On());
   // Cards 3.0: the same printed pack and foil shader as the 3D opening (break-table paintPackFace), so the store pack matches the one you rip.
   const v3 = useCards3();
   const key = JSON.stringify(spec);
@@ -55,12 +60,16 @@ export function usePackFrames(spec: PackArtSpec, cssW: number, cssH: number, tar
     const t0 = performance.now();
     let last = t0, raf = 0, stopped = false;
     const draw = (time: number) => {
+      const r = v3 ? drawPack4(first, pw, ph, spec, printKey, print as () => HTMLCanvasElement, [state.x, state.y], time) : false;
+      if (r === "wait") return;
+      setFoil(r);
+      if (!r)
       if (!(v3 && drawPackLab(first, pw, ph, { tilt: [state.x, state.y], time }, printKey, print, masksKey, masks))) {
         drawFoil(first, pw, ph, { finish: WRAPPER, tilt: [state.x, state.y], time, sweep: -1 }, printKey, print, masksKey, masks);
       }
       for (const t of targets.slice(1)) { const c = t.current; if (!c) continue; if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; } c.getContext("2d")?.drawImage(first, 0, 0); }
     };
-    if (!live) { draw(0); return; }
+    if (!live) { let gone = false; draw(0); void packReady(pw).then(() => { if (!gone) draw(0); }); return () => { gone = true; }; }
     const frame = (now: number) => {
       if (stopped) return;
       if (document.hidden) { last = now; raf = requestAnimationFrame(frame); return; }
@@ -75,8 +84,8 @@ export function usePackFrames(spec: PackArtSpec, cssW: number, cssH: number, tar
     };
     raf = requestAnimationFrame(frame);
     return () => { stopped = true; cancelAnimationFrame(raf); };
-  }, [key, cssW, cssH, live, gl, v3]); // eslint-disable-line react-hooks/exhaustive-deps
-  return gl;
+  }, [key, cssW, cssH, live, gl, v3, on4]); // eslint-disable-line react-hooks/exhaustive-deps
+  return foil;
 }
 
 /** Crinkled film: soft facets and fine creases, drawn once and shared by every pack. */
@@ -248,7 +257,8 @@ export function LivePack({ spec, width = 220, interactive = true, className = ""
   const reduced = useReducedMotion();
   const [prefs] = useCardPrefs();
   const live = interactive && !reduced && prefs.motion;
-  usePackFrames(spec, width, height, [canvasRef], tilt, live);
+  // the new foil carries its own outline, creases and light; the CSS film is only for the earlier pack
+  const foil = usePackFrames(spec, width, height, [canvasRef], tilt, live);
   // The body turns with the tilt; written straight to the style so React doesn't re-render every frame.
   useEffect(() => {
     if (!live) return;
@@ -270,8 +280,8 @@ export function LivePack({ spec, width = 220, interactive = true, className = ""
     <div ref={box} className={`relative isolate w-full select-none ${className}`} style={{ maxWidth: width, aspectRatio: `${PACK_PW} / ${PACK_PH}`, perspective: 1200, touchAction: live ? "none" : undefined }} onPointerMove={move} onPointerLeave={() => { tilt.current = null; }} onPointerUp={() => { tilt.current = null; }} onPointerCancel={() => { tilt.current = null; }}>
       <PackStage color={spec.setColor} floating={live} intensity={0.7} />
       <div ref={ref} className="relative h-full w-full transition-transform duration-150 ease-out" style={{ filter: "drop-shadow(0 24px 30px rgba(0,0,0,0.55))" }}>
-        <canvas ref={canvasRef} role="img" aria-label={`${spec.setName} ${spec.sport.toUpperCase()} pack`} className="block h-full w-full" style={{ clipPath: PACK_CLIP }} />
-        <PackGloss tilt={tilt} live={live} />
+        <canvas ref={canvasRef} role="img" aria-label={`${spec.setName} ${spec.sport.toUpperCase()} pack`} className="block h-full w-full" style={foil ? undefined : { clipPath: PACK_CLIP }} />
+        {!foil && <PackGloss tilt={tilt} live={live} />}
       </div>
     </div>
   );

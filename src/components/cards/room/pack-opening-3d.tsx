@@ -7,9 +7,11 @@
 import { useEffect, useRef, useState } from "react";
 
 import { drawMultiplierCard } from "@/lib/card-art";
+import { multiplierCardFace, ready } from "@/lib/card4";
 import { CARD_TYPE_LABEL } from "@/lib/card-types";
 import { finishRank, type CardSetInfo, type PackKind } from "@/lib/packs";
-import type { TableCard, TableStage } from "../break-table";
+import { faceOf, type TableCard, type TableStage } from "../break-table";
+import { loadOpeningArt } from "../stage/opening-art";
 import { gyroOn, gyroTilt, useGyro } from "../card-motion";
 import { LAB_SETS, labSpec } from "../look-extras";
 import { FROM_LIVE, NAME } from "../opening-lab";
@@ -58,11 +60,15 @@ export function tableCardsFor(result: PackResult, set: CardSetInfo): TableCard[]
       finish: "base",
       label: `Multiplier · ×${m.strength}`,
       paint: (g) => drawMultiplierCard(g, ms),
+      face: multiplierCardFace(ms),
       back: { big: `×${m.strength}`, title: "Multiplier", sub: "Next game only", lines: ["Put it on one of your Player Cards. In his next game, that stat earns more Card XP.", "One game, then it's used. It doesn't change fantasy scoring."] },
     });
   }
   return out;
 }
+
+/** The promise's answer, or `or` if it takes longer than `ms`. */
+function within<T, O>(p: Promise<T>, ms: number, or: O): Promise<T | O> { return Promise.race([p, new Promise<O>((r) => setTimeout(() => r(or), ms))]); }
 
 export interface Opening3DApi { skip: () => void }
 
@@ -88,9 +94,14 @@ export default function PackOpening3D({ set, sport, result, summary, onDone, api
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const stage = new OpeningStage(root, { setColor: set.color });
-    setHost(stage.openingHost());
-    return () => { setHost(null); stage.destroy(); };
+    let stage: OpeningStage | null = null, gone = false;
+    // the pack's art is usually here already (the shell fetches it in idle time); a slow phone gets the earlier look, never a wait
+    void within(loadOpeningArt(), 2500, null).then((art) => {
+      if (gone) return;
+      stage = new OpeningStage(root, { setColor: set.color, art });
+      setHost(stage.openingHost());
+    });
+    return () => { gone = true; setHost(null); stage?.destroy(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The pack drops as soon as the stage is up; its cards join when the server has opened it.
@@ -99,7 +110,7 @@ export default function PackOpening3D({ set, sport, result, summary, onDone, api
     if (!host) return;
     const o = new RoomOpening(host, {
       pack: packSpec(set, sport),
-      cards: result ? tableCardsFor(result, set) : [],
+      cards: reduced && result ? tableCardsFor(result, set) : [],
       setColor: set.color,
       reduced,
       holdDist: holdFor(rootRef.current ? rootRef.current.clientWidth / Math.max(1, rootRef.current.clientHeight) : 0.5),
@@ -114,7 +125,13 @@ export default function PackOpening3D({ set, sport, result, summary, onDone, api
     if (apiRef) apiRef.current = { skip: () => o.skip() };
     return () => { if (apiRef) apiRef.current = null; openingRef.current = null; o.destroy(); };
   }, [host]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (result) openingRef.current?.setCards(tableCardsFor(result, set)); }, [result, host]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!result || !host) return;
+    let gone = false;
+    const cards = tableCardsFor(result, set);
+    void within(Promise.all(cards.map((c) => ready(faceOf(c)))), 3000, null).then(() => { if (!gone) openingRef.current?.setCards(cards); });
+    return () => { gone = true; };
+  }, [result, host]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="absolute inset-0">

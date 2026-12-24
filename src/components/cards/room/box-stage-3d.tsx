@@ -11,6 +11,7 @@ import type { PackArtSpec } from "@/lib/card-art";
 import type { CardSetInfo } from "@/lib/packs";
 import { RoomBox } from "./room-box";
 import { OpeningStage } from "../stage/opening-stage";
+import { loadOpeningArt } from "../stage/opening-art";
 
 export interface BoxStageApi {
   tearWrap: () => void;
@@ -35,24 +36,34 @@ export default function BoxStage3D({ set, spec, count, unsealed, dim, apiRef, on
   const cb = useRef({ onTapBox, onTapPack, onSwipe });
   cb.current = { onTapBox, onTapPack, onSwipe };
   const visible = useRef(true);
+  const countRef = useRef(count);
+  countRef.current = count;
 
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const stage = new OpeningStage(root, { setColor: set.color });
-    const box = new RoomBox(stage.openingHost(), {
-      spec, count, unsealed,
-      onTapBox: () => cb.current.onTapBox(),
-      onTapPack: (i) => cb.current.onTapPack(i),
-      onSwipe: (dx, dy) => cb.current.onSwipe(dx, dy),
-    });
-    boxRef.current = box;
+    let stage: OpeningStage | null = null, box: RoomBox | null = null, gone = false, tore = false, opened = false;
+    // steps asked for before the stage is up are kept and played as soon as it is
     apiRef.current = {
-      tearWrap: () => box.tearWrap(),
-      openLid: () => box.openLid(),
-      setVisible: (on) => { visible.current = on; box.setVisible(on); stage.pause(!on); if (on) box.resume(); },
+      tearWrap: () => { if (box) box.tearWrap(); else tore = true; },
+      openLid: () => { if (box) box.openLid(); else opened = true; },
+      setVisible: (on) => { visible.current = on; box?.setVisible(on); stage?.pause(!on); if (on) box?.resume(); },
     };
-    return () => { apiRef.current = null; boxRef.current = null; box.destroy(); stage.destroy(); };
+    void Promise.race([loadOpeningArt(), new Promise<null>((r) => setTimeout(() => r(null), 2500))]).then((art) => {
+      if (gone) return;
+      stage = new OpeningStage(root, { setColor: set.color, art });
+      box = new RoomBox(stage.openingHost(), {
+        spec, count: countRef.current, unsealed,
+        onTapBox: () => cb.current.onTapBox(),
+        onTapPack: (i) => cb.current.onTapPack(i),
+        onSwipe: (dx, dy) => cb.current.onSwipe(dx, dy),
+      });
+      boxRef.current = box;
+      if (tore) box.tearWrap();
+      if (opened) box.openLid();
+      if (!visible.current) { box.setVisible(false); stage.pause(true); }
+    });
+    return () => { gone = true; apiRef.current = null; boxRef.current = null; box?.destroy(); stage?.destroy(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // packs opened leave the rows

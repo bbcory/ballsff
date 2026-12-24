@@ -11,8 +11,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { BOX_D, BOX_H, BOX_W, drawBoxFace, drawPackPrint, PACK_PH, PACK_PW, type BoxArtSpec, type BoxFace } from "@/lib/card-print";
 import { drawBoxFace3, drawPackPrint3, PACK3_H, PACK3_W } from "@/lib/card-print3";
+import { drawPack4, packReady } from "@/lib/card4";
 import { PACK_CLIP } from "./live-pack";
 import { useCards3 } from "./use-cards3";
+import { useCards4 } from "./use-cards4";
 
 const FACE_SIZE: Record<BoxFace, [number, number]> = {
   front: [BOX_W, BOX_H],
@@ -65,17 +67,25 @@ export function useBoxFaces(spec: BoxArtSpec, pxWidth: number) {
 }
 
 const packThumbCache = new Map<string, string>();
+/** Thumbnails that already carry their own outline and light. */
+const foilThumbs = new Set<string>();
 
 /** A sealed pack drawn once to an image (the pack's print, crimps and gloss) — cheap enough for a box of 20. */
 export function PackThumb({ spec, width, className = "", style }: { spec: BoxArtSpec; width: number; className?: string; style?: CSSProperties }) {
   const v3 = useCards3();
-  const key = `${v3 ? "v3:" : ""}${spec.design}:${spec.setName}:${spec.setNumber}:${spec.kind ?? spec.sport}`;
+  const on4 = useCards4();
+  const key = `${on4 ? "v4:" : v3 ? "v3:" : ""}${spec.design}:${spec.setName}:${spec.setNumber}:${spec.kind ?? spec.sport}`;
   const [url, setUrl] = useState(() => packThumbCache.get(key) ?? null);
   useEffect(() => {
-    if (url) return;
+    const hit = packThumbCache.get(key);
+    if (hit) { setUrl(hit); return; }
     let cancelled = false;
     (async () => {
       try { await document.fonts?.ready; } catch { /* draw anyway */ }
+      if (on4 && (await packReady(240))) {
+        const f = document.createElement("canvas"), print = () => { const p = document.createElement("canvas"); p.width = PACK3_W; p.height = PACK3_H; drawPackPrint3(p.getContext("2d")!, spec); return p; };
+        if (drawPack4(f, 240, 384, spec, `bt3:pack:${spec.design}:${spec.setName}:${spec.kind ?? spec.sport}:p`, print, [0.2, -0.1], 0) === true) { const u = f.toDataURL("image/png"); packThumbCache.set(key, u); foilThumbs.add(u); if (!cancelled) setUrl(u); return; }
+      }
       const c = document.createElement("canvas");
       const k = 0.36;
       c.width = Math.round((v3 ? PACK3_W : PACK_PW) * k); c.height = Math.round((v3 ? PACK3_H : PACK_PH) * k);
@@ -91,6 +101,7 @@ export function PackThumb({ spec, width, className = "", style }: { spec: BoxArt
     return () => { cancelled = true; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const height = Math.round((width * PACK_PH) / PACK_PW);
+  if (url && foilThumbs.has(url)) return <div className={`relative ${className}`} style={{ width, height, background: `url(${url}) center / 100% 100%`, filter: "drop-shadow(0 10px 14px rgba(0,0,0,.55))", ...style }} />;
   return (
     <div className={`relative ${className}`} style={{ width, height, filter: "drop-shadow(0 10px 14px rgba(0,0,0,.55))", ...style }}>
       <div className="absolute inset-0" style={{ clipPath: PACK_CLIP, WebkitClipPath: PACK_CLIP, background: url ? `url(${url}) center / 100% 100%` : spec.setColor }} />

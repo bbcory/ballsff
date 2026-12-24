@@ -6,29 +6,46 @@ Handoff written Dec 24, 2026 (UTC) by a cloud chat for the chat running on Cory'
 - "use unreal engine / blender and find a way to entirely overhaul/upgrade the cards side of the app. the animations and visuals and actual cards themselves and the background and boxes and literally every aspect can be vastly improved overall and the tools you have on my computer now allow you to do that without sacrificing in app speed"
 - When told the cloud chat had no Unreal: "well my other chat is using unreal engine so find it", then he chose to switch this work to a local chat.
 
-He has not seen or approved any of the design ideas below. They are the cloud chat's plan, not his decisions.
+Dec 23, 2026 (evening): Cory saw a before/after picture of the new look (diamond stage, foil pack, cards with solid numbers, box) and said **"Build the pack first"**. That is his yes to the look and to the pack opening, not to putting anything live.
 
-## Where it stands
-**Nothing in the app has changed.** Only this file and `scripts/cards-bench/` are new, on branch `claude/festive-pascal-a8hrm2`. Nothing is merged and there is no pull request. No finished art exists.
+After the pack opening he said **"just do it all"**: every set, finish, type and the Player Cards that level up.
 
-| Piece | State |
+## Where it stands (Cards 4)
+Everything is wired into the app, **site admin only** (`src/lib/cards4.ts`; Look Lab has the on/off button). Members get the earlier look and download none of the new art. To launch: set `EVERYONE` to true there and add a What's New line. **Not tried on an iPhone yet.**
+
+| Piece | Where |
 |---|---|
-| `scripts/cards-bench/` bench (`index.html`, `bench.ts`, `start-stub.ts`, `vite.config.ts`) | Works. Runs the real `OpeningStage`, `RoomOpening` and `RoomBox` with made-up cards. |
-| `shot.cjs`, `sheet.py` | Work. Step through an opening, take pictures, join them into a sheet. Picture runs took 23 s (pack) and 11 s (box). |
-| `blender/stage.py` | A first version rendered fine (5 px per degree, 24 samples, 7 s on 4 CPU cores). Then haze, a ribbed wall and stronger LEDs were added; **that version has never finished a render.** |
-| `blender/denoise.py` | Written, **never run.** |
-| `blender/pack.py` | Written, **stopped during its first run, so no result has been seen.** Numbers in it are guesses. Only the closed pack is simulated; its `opened` argument does nothing yet. |
+| Card engine: one program lights every Set Card, insert, Player Card, Multiplier and Moment | `src/lib/card4/` (`shader.ts` light, `looks.ts` materials, `faces.ts` lettering, `plates.ts` loading) |
+| 18 sculpted reliefs + the store pack, 45-190 KB each, fetched one by one as needed | `public/cards-art/plate-*`, names in `card4/plate-files.ts` |
+| Where cards use it | `live-card.tsx`, `face-canvas.tsx` (Multipliers, Moments), `break-table.ts` `paintTableFace` (openings), `card-art.ts` `face4` (saved images) |
+| Openings: stage, foil pack, box, film, smoke | `stage/art-set.ts`, `room/foil-pack.ts`, `room/room-box.ts`, `room/box-parts.ts`, `room/opening-parts.ts` |
+| Shelf boxes (a photo of the 3D box), screens' backdrop | `shelf-box.tsx`, `room/box-still.ts`, `gate-backdrop.tsx` |
 
-Tests, type check and a full app build were not run. The Cards screens (Home, Players, Packs, Binder, Trades) were read only in part and never looked at on screen; only the 3D pack and box openings were.
+Every piece falls back to the earlier look: no WebGL, a program that won't compile, or art that doesn't load.
 
-## What is wrong now (seen in the bench)
+How a card is lit: a relief is six grey tiles (slope x, slope y, height, glow, open sky, part). The phone adds the number, skyline and name as distance fields, so they get real edges, sides and shadows at any size, then picks each part's material from the finish. A new design = one function in `plates.py` plus one entry in `looks.ts` and `faces.ts`. A new finish = one entry in `looks.ts`.
+
+Memory: a relief unpacks to 14 MB, so it is handed to the GPU and freed at once (`plates.ts` `release`). Cards under 300 px wide use quarter-size pictures.
+
+Still the old art: card backs, the Card Room test, and the big explainer image.
+
+### Making the art
+In `scripts/cards-bench/blender`, run with `blender -b --python <file> -- <args>`. Working files live outside the repo in `BB Cards/source`.
+- `plates.py` (all designs, or names) then `plates.py publish`; `packface.py` for the store pack.
+- `bake.py stage key|ring|gateA|gateB`, `bake.py foil`, `smoke.py`, then `bake.py pack`.
+- Look at results on the bench: `gallery.html` (`G.all()` saves sheets of every card) and `app.html?what=mix|binder|level` (the app's own components).
+
+### Unreal
+Unreal 5.9 starts and runs Python without a window here. Its fluid templates (`Grid3D_Gas_DustExplosion`, `Grid3D_Gas_Explosion`) ran, and a test cube showed up in the pictures, but the smoke never drew. The smoke in use is from Blender.
+
+## What is wrong with the old look (seen in the bench)
 - **Pack:** a flat `BoxGeometry` slab with the foil shine painted on. Reflections nearly off (`envMapIntensity` 0.08). The tear lifts a stiff straight strip.
 - **Stage:** mostly empty. An LED point light makes a blown-out blob on the front of the table.
 - **Big moments:** the pack opening and the gold reveal wash the whole screen out in yellow-white fog.
 - **Cards in 3D:** milky and flat; the same face painted by `card-gl.ts` loses contrast under the stage's lighting.
 - **Box:** thin cuboid, tan lid under the wrap, the wrap flies off as two stiff grey boxes, the sparks are square dots.
 
-The bench pictures used a fallback font because the bench doesn't load Bebas Neue before painting. That is a bench fault, not an app fault: `document.fonts.load(...)` for the card fonts before building the stage should fix it.
+The bench now loads the card fonts before painting.
 
 ## How the code fits together
 - `src/components/cards/stage/opening-stage.ts`: renderer, table, LEDs, bloom. Gives an `OpeningHost` to the two below.
@@ -68,4 +85,4 @@ With Unreal and an RTX 5070 available, the render tool is open again. The app is
 ```bash
 bunx vite --config scripts/cards-bench/vite.config.ts --port 5210
 ```
-Open `http://127.0.0.1:5210/?kind=pack&set=0&best=gold` or `?kind=box&set=2`. `window.B` has the stage and the pack or box for stepping by hand.
+Open `http://127.0.0.1:5210/?kind=pack&set=0&best=gold` or `?kind=box&set=2`. Add `&look=old` for today's look and `&dpr=2` for phone sharpness. `window.B` has the stage and the pack or box for stepping by hand.

@@ -18,7 +18,7 @@ import type { BoxView } from "@/lib/pack-boxes.server";
 import type { CardSetInfo } from "@/lib/packs";
 import { haptic } from "@/lib/haptics";
 import { boxSpec } from "@/components/cards/box-opening";
-import { Box3D } from "@/components/cards/live-box";
+import { ShelfBox } from "@/components/cards/shelf-box";
 import { LabCard, sampleSpec } from "@/components/cards/look-lab";
 import { packSpec } from "@/components/cards/set-card-art";
 
@@ -191,7 +191,7 @@ export function LaunchShowcase(props: ShowcaseProps) {
           <div className="relative flex flex-col items-center">
             {hasBox && set ? (
               <div style={{ perspective: 1200, "--tx": 0.3, "--ty": 0.15 } as CSSProperties} className="animate-[packFloat_3.6s_ease-in-out_infinite]">
-                <Box3D spec={boxSpec(set, null, box?.size ?? boxSize, null)} width={freeCards > 0 ? 170 : 200} rx={-16} ry={-28} wrap={claimed ? 0 : 1} />
+                <ShelfBox spec={boxSpec(set, null, box?.size ?? boxSize, null)} width={freeCards > 0 ? 170 : 200} sealed={!claimed} />
               </div>
             ) : !hasBox ? null : <Gift className="h-20 w-20 text-primary" />}
             {freeCards > 0 && (
