@@ -22,7 +22,7 @@ export interface Part {
 export type V3 = [number, number, number];
 export type Put = ReturnType<typeof shaper>;
 /** What a corner is painted as. */
-export const KIND = { skin: 0, eye: 1, kit: 2, shoe: 3, gear: 4, band: 5, rubber: 6, kitTop: 7 } as const;
+export const KIND = { skin: 0, eye: 1, kit: 2, shoe: 3, gear: 4, band: 5, rubber: 6, kitTop: 7, pants: 8, shell: 9, glass: 10 } as const;
 
 /** How his head sits: how far down into his shoulders, how much bigger, how much thicker the neck. */
 export const HEAD_SET = { drop: 0.02, big: 1.09, wide: 1.17 };

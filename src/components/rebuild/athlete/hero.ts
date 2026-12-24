@@ -13,6 +13,7 @@ import { type Athlete, type Build, shaper } from "./athlete";
 import { BONES } from "./athlete-data";
 import { BROW_WINDOW, HERO_FILES, HERO_LEVELS, HERO_SHAPES } from "./hero-data";
 import { bandOf, sockTop, tailor, wearGear } from "./hero-gear";
+import { type FootballKit, helmet, letterJersey, skinUnder } from "./hero-football";
 import { growHair, HAIR_GLSL, hairMap, hairMaterial, mapUniforms, NOISE } from "./hero-hair";
 import { heroOf, weightsOf } from "./hero-look";
 import { clamp, KIND, type Part, Sheet, Skull } from "./hero-mesh";
@@ -198,6 +199,7 @@ interface Paint {
   marks: Record<string, number>;
   ink: Record<string, string>;
   kit: Kit;
+  football?: FootballKit | undefined;
 }
 function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
   const P = pics[level ? 1 : 0]!;
@@ -230,6 +232,9 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
     edgeC: { value: new THREE.Color(l.kit.edge) },
     bodyC: { value: new THREE.Color(l.kit.body) },
     sideK: { value: l.kit.side ?? 0 },
+    pantsC: { value: new THREE.Color(l.football?.pants ?? "#ffffff") },
+    stripeC: { value: new THREE.Color(l.football?.stripe ?? "#ffffff") },
+    padded: { value: l.football ? 1 : 0 },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -239,7 +244,7 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
         "#include <common>",
         `#include <common>
         varying vec4 vK; varying vec4 vR; flat varying int vKind; flat varying int vPlace; float isSkin = 0.0;
-        uniform sampler2D kitT, weaveT, browT, inkT; uniform vec4 inkOn[6]; uniform vec3 toneC, hairC, beardC, browC, irisC, edgeC, bodyC, browK; uniform vec4 browW, markK; uniform vec2 rootK; uniform float rootFull; uniform int sideK;
+        uniform sampler2D kitT, weaveT, browT, inkT; uniform vec4 inkOn[6]; uniform vec3 toneC, hairC, beardC, browC, irisC, edgeC, bodyC, browK; uniform vec4 browW, markK; uniform vec2 rootK; uniform float rootFull; uniform int sideK, padded; uniform vec3 pantsC, stripeC;
         ${NOISE}${HAIR_GLSL}
         float under( float x, float e, float w ) { return 1.0 - smoothstep( e - w, e + w, x ); }`,
       )
@@ -307,9 +312,18 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
           col *= mix( 0.16, 0.95, smoothstep( 0.05, 0.75, vK.x ) ) * mix( 1.0, 0.5, smoothstep( 0.53, 0.64, vMapUv.y ) );
           rough = 0.07;
         } else {
-          col = kind == 4 || kind == 6 ? vR.rgb : texture2D( kitT, vMapUv ).rgb;
+          col = kind == 4 || kind == 6 || kind == 10 ? vR.rgb : kind == 8 ? pantsC : texture2D( kitT, vMapUv ).rgb;
           float open = mix( 0.38, 1.0, vK.x );
-          if ( kind == 2 || kind == 7 ) {
+          if ( kind == 8 ) {
+            float s = abs( vK.z - 0.5 ) * 2.0; float fw = max( fwidth( s ) * 0.75, 0.002 );
+            col = mix( col, stripeC, sideK == 4 ? 0.0 : sideK == 0 || sideK == 3 ? under( s, 0.34, fw ) - under( s, 0.20, fw ) + under( s, 0.08, fw ) : under( s, 0.22, fw ) );
+            open *= 1.0 - 0.4 * exp( - pow( ( vK.y * 0.03 - 0.0035 ) * 1500.0, 2.0 ) );
+          } else if ( kind == 7 && padded == 1 ) {
+            // Sleeves and collar: two bands in the trim color.
+            float ed = vK.y * 0.03, ef = max( fwidth( ed ) * 0.75, 0.00005 );
+            float a = 1.0 - smoothstep( 0.0036 - ef, 0.0036 + ef, ed ); if ( sideK != 2 ) a += smoothstep( 0.0066 - ef, 0.0066 + ef, ed ) - smoothstep( 0.0106 - ef, 0.0106 + ef, ed );
+            col = mix( col, edgeC, clamp( a, 0.0, 1.0 ) * step( 0.0, 1.0 ) );
+          } else if ( kind == 2 || kind == 7 ) {
             // The stripe down his side, and the piping at every open edge.
             float s = kind == 7 ? 1.0 : abs( vK.z - 0.5 ) * 2.0; float fw = max( fwidth( s ) * 0.75, 0.002 );
             float a = sideK == 0 ? under( s, 0.44, fw ) - under( s, 0.30, fw ) : sideK == 1 ? under( s, 0.46, fw ) : sideK == 2 ? under( s, 0.16, fw ) : sideK == 3 ? under( s, 0.52, fw ) - under( s, 0.40, fw ) + under( s, 0.24, fw ) - under( s, 0.12, fw ) : 0.0;
@@ -320,8 +334,8 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
             open *= 1.0 - 0.35 * exp( - pow( ( ed - 0.0047 ) * 2200.0, 2.0 ) );
           }
           col *= open;
-          if ( kind != 3 && kind != 6 ) { mapNn = texture2D( weaveT, kind == 4 ? vMapUv * 520.0 : vMapUv * 150.0 ).xyz * 2.0 - 1.0; mapNn.xy *= kind == 4 ? 0.3 : 0.55; }
-          rough = kind == 3 ? 0.62 : kind == 6 ? 0.34 : 0.84;
+          if ( kind != 3 && kind != 6 && kind < 9 ) { mapNn = texture2D( weaveT, kind == 4 ? vMapUv * 520.0 : vMapUv * 150.0 ).xyz * 2.0 - 1.0; mapNn.xy *= kind == 4 ? 0.3 : 0.55; }
+          rough = kind == 3 ? 0.62 : kind == 6 ? 0.34 : kind == 9 ? 0.16 : kind == 10 ? 0.05 : kind == 8 ? 0.7 : 0.84;
           if ( ! gl_FrontFacing ) col *= 0.42;
         }
         diffuseColor.rgb = col;`,
@@ -367,7 +381,7 @@ const shade = (hex: string, k: number) => {
   else c.lerp(new THREE.Color("#ffffff"), k - 1);
   return `#${c.getHexString()}`;
 };
-export function paintKit(k: Kit, size: number): THREE.CanvasTexture {
+export function paintKit(k: Kit, size: number, fb?: FootballKit): THREE.CanvasTexture {
   const cv = document.createElement("canvas");
   cv.width = cv.height = size;
   const c = cv.getContext("2d")!;
@@ -418,6 +432,7 @@ export function paintKit(k: Kit, size: number): THREE.CanvasTexture {
   inside(JERSEY, (w, h) => {
     c.fillStyle = k.body;
     c.fillRect(0, 0, w, h);
+    if (fb) return letterJersey(c, w, h, k.num, k.name, '"Arial Narrow", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif', fb);
     const out = k.edge === k.ink ? shade(k.body, 0.55) : k.edge;
     sewn(k.word, w * 0.25, h * 0.35, 118, 560, k.ink, out);
     sewn(k.num, w * 0.25, h * 0.61, 330, 430, k.ink, out);
@@ -428,6 +443,7 @@ export function paintKit(k: Kit, size: number): THREE.CanvasTexture {
     c.fillStyle = k.body;
     c.fillRect(0, 0, w, h);
   });
+  if (fb?.helmet) c.drawImage(fb.helmet, SHORTS[0], SHORTS[1], SHORTS[2], SHORTS[3]);
   inside(BAND, (w, h) => {
     c.fillStyle = k.edge;
     c.fillRect(0, 0, w, h);
@@ -517,6 +533,31 @@ export function paintKit(k: Kit, size: number): THREE.CanvasTexture {
 // ── the man ─────────────────────────────────────────────────────────────────
 
 const PLACE_OF = BONES.map((n) => ({ armp: 1, forep: 1, twistp: 1, armn: 2, foren: 2, twistn: 2, thighp: 3, shinp: 3, thighn: 4, shinn: 4, neck: 5, chest: 6, clavp: 6, clavn: 6, spine: 6 })[n as "neck"] ?? 0);
+/** His skin where a football uniform shows it, painted as gloves and socks where it doesn't. */
+function padSkin(g: Sheet, p: Part, kit: FootballKit) {
+  const ids = [new Map<number, number>(), new Map<number, number>(), new Map<number, number>()];
+  const col = [kit.glove, kit.glove, kit.sock].map((h) => new THREE.Color(h));
+  for (let t = 0; t < p.ix.length; t += 3) {
+    const tri = [p.ix[t]!, p.ix[t + 1]!, p.ix[t + 2]!];
+    const y = (p.rest[tri[0]! * 3 + 1]! + p.rest[tri[1]! * 3 + 1]! + p.rest[tri[2]! * 3 + 1]!) / 3;
+    const k = skinUnder(y, p.bi[tri[0]! * 4]!, kit, !!kit.helmet);
+    if (k < 0) continue;
+    for (const i of tri) {
+      let n = ids[k]!.get(i);
+      if (n === undefined) {
+        const [x, yy, z] = [p.pos[i * 3]!, p.pos[i * 3 + 1]!, p.pos[i * 3 + 2]!];
+        const [nx, ny, nz] = [p.nor[i * 3]!, p.nor[i * 3 + 1]!, p.nor[i * 3 + 2]!];
+        // (Socks go up inside the pants.)
+        const o = k === 2 ? 0.0016 - 0.0075 * clamp((p.rest[i * 3 + 1]! - 0.236) / 0.03) : k ? 0.0016 : 0;
+        n = k
+          ? g.add(x + nx * o, yy + ny * o, z + nz * o, nx, ny, nz, p.uv[i * 2]!, p.uv[i * 2 + 1]!, p.bi, p.bw, i * 4, p.ao[i]!, 255, 255, KIND.gear, col[k]!.r, col[k]!.g, col[k]!.b, 0)
+          : g.add(x, yy, z, nx, ny, nz, p.uv[i * 2]!, p.uv[i * 2 + 1]!, p.bi, p.bw, i * 4, p.ao[i]!, p.a[i]!, p.b[i]!, KIND.skin, p.rest[i * 3]!, p.rest[i * 3 + 1]!, p.rest[i * 3 + 2]!, PLACE_OF[p.bi[i * 4]!]!);
+        ids[k]!.set(i, n);
+      }
+      g.ix.push(n);
+    }
+  }
+}
 export interface HeroSpec {
   ap: Appearance;
   kit: Kit;
@@ -526,6 +567,8 @@ export interface HeroSpec {
   seed: number;
   /** Football: only his head and neck, over the body in pads. */
   bust?: boolean;
+  /** In pads. */
+  football?: FootballKit;
 }
 /** Puts him on a skeleton. Returns his meshes (body, hair, lashes) and a way to throw him away. */
 export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh[]; dispose(): void } {
@@ -547,6 +590,13 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
     own.push(g, m);
     return mesh;
   };
+  const done = () => ({
+    meshes,
+    dispose() {
+      for (const m of meshes) m.removeFromParent();
+      for (const o of own) o.dispose();
+    },
+  });
   const skin = withFace(d["skin"]!, w, true);
   const skull = new Skull(skin);
   const map = hairMap(look.hair.style, look.hair.line, look.hair.fade, look.beard.style);
@@ -571,7 +621,8 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
   // One place in a triangle picks its paint, so places never blend into each other.
   // (The shin inside a sock is never seen.)
   const inSock = Math.min(0.118, sockTop(l.gear["sock"]) - 0.01);
-  part(skin, KIND.skin, same, {
+  if (l.football) padSkin(g, skin, l.football);
+  else part(skin, KIND.skin, same, {
     rest: true,
     keep: (i) => (l.bust ? skin.rest[i * 3 + 1]! > 0.8 && (skin.rest[i * 3 + 1]! > 0.872 || Math.abs(skin.rest[i * 3]!) < 0.05) : skin.rest[i * 3 + 1]! > inSock),
     at: (x, y, z, out) => {
@@ -585,7 +636,15 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
     },
   });
   part(withFace(d["eyes"]!, w, false), KIND.eye, same);
-  if (!l.bust) {
+  const fb = l.football;
+  if (fb) {
+    // Pads: the jersey and pants, his own arms, gloves and socks, and the helmet.
+    part(d["fjersey"]!, KIND.kitTop, into(JERSEY));
+    part(d["fpants"]!, KIND.pants, same);
+    const shoes = d["shoes"]!;
+    part(shoes, KIND.shoe, into(SHOE), { keep: (i) => shoes.rest[i * 3 + 1]! < 0.1 });
+    if (fb.helmet) helmet(g, into(SHORTS), fb, level);
+  } else if (!l.bust) {
   const cut = tailor(l.gear);
   const shorts = d["shorts"]!;
   // (No side stripe over the shoulders.)
@@ -597,9 +656,11 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
   part(shoes, KIND.shoe, into(SHOE), { keep: (i) => !(shoes.uv[i * 2]! > 0.74 && shoes.uv[i * 2 + 1]! < 0.18) || shoes.rest[i * 3 + 1]! < top });
   wearGear(g, skin, shorts, skull, l.gear, { righty: l.ap.hand !== "left", level, hair: map.h.len, jersey: into(JERSEY) });
   }
-  const kitPic = paintKit(l.kit, l.bust ? 64 : [2048, 1024, 512][level]!);
+  const kitPic = paintKit(l.kit, l.bust ? 64 : [2048, 1024, 512][level]!, fb);
   own.push(kitPic);
-  hang(g.build(), bodyMat(level, { skin: l.ap.skin, map, hair: look.hair.color, beard: look.beard.color, brow: look.brow, eye: look.eye, marks: look.marks, ink: look.ink, kit: l.kit }, kitPic), true);
+  hang(g.build(), bodyMat(level, { skin: l.ap.skin, map, hair: look.hair.color, beard: look.beard.color, brow: look.brow, eye: look.eye, marks: look.marks, ink: look.ink, kit: l.kit, football: fb }, kitPic), true);
+  // Under a helmet only long locks show.
+  if (fb?.helmet && !(level < 2 && /hang|ribbon|tails/.test(map.h.locks?.go ?? ""))) return done();
   const hair = growHair(skin, skull, put, { map, level, seed: l.seed, band: bandOf(l.gear), piece: map.h.card ? d[`h_${map.h.card}`] : undefined, plain: map.h.card ? new Skull(d["skin"]!) : undefined });
   if (hair) hang(hair, hairMaterial(map, look.hair.color, look.hair.tips, look.beard.color, pics[level ? 1 : 0]!.locks), (map.h.len > 0.02 || !!map.h.locks) && level < 2);
   if (level === 0 && d["cards"] && lashPic) {
@@ -609,11 +670,5 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
     c.ix.push(...p.ix);
     hang(c.build(), lashMat(), false).renderOrder = 2;
   }
-  return {
-    meshes,
-    dispose() {
-      for (const m of meshes) m.removeFromParent();
-      for (const o of own) o.dispose();
-    },
-  };
+  return done();
 }

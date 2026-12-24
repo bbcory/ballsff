@@ -23,6 +23,9 @@ import { CATCH_LEAD, comingCatch, type CatchLook } from "@/lib/rebuild/play/catc
 import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/rebuild/play/sim";
 
 import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, TALL, HEAD_Y, HIP, isShared, makeBones, padBody, padBuild, paintAthlete, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
+import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
+import type { HeroLook } from "@/components/rebuild/athlete/hero-look";
+import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { lastOf } from "./calls";
 import { gearDresser } from "./gear3d";
 import type { Kit, Overlay } from "./draw";
@@ -44,9 +47,15 @@ const _b4 = new THREE.Vector3();
 const _bq = new THREE.Quaternion();
 const RING_COL: Record<Ring, number> = { 0: 0xf04a4a, 1: 0xf5c542, 2: 0x3ddc84 };
 /** What shows of a man in a helmet. */
+/** Which bodies have arrived: none, the first ones, the modelled ones. They're swapped in as they come. */
+const bodiesNow = () => (athletesReady("nfl") ? (heroReady(2) && heroReady(1) ? 2 : 1) : 0);
 export interface HeadLook {
   skin: string;
   hair?: { style: string; color: string };
+  /** Everything else he picked, for the modelled player. */
+  hero?: HeroLook;
+  /** His arms' and legs' build (Career's looks-only sliders). */
+  shape?: Record<string, number>;
 }
 /** Which hair comes out from under a helmet: how many strands, how long, how thick. */
 const LOCKS: Record<string, readonly [number, number, number]> = { dreads: [15, 0.13, 0.015], longdreads: [17, 0.25, 0.015], updreads: [9, 0.07, 0.015], braids: [19, 0.2, 0.01], rowtails: [9, 0.12, 0.011], twists: [13, 0.07, 0.014], long: [23, 0.17, 0.016], wavy: [15, 0.06, 0.016] };
@@ -427,12 +436,23 @@ export class Rig {
       ath.root.scale.setScalar(1 / this.size);
       ath.root.rotation.y = Math.PI;
       this.root.add(ath.root);
-      const mesh = new THREE.SkinnedMesh(padBody(build), this.mat);
-      // The shared body is one man high; its skeleton is his.
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      ath.bindHeights(mesh);
+      const level = look ? 1 : 2;
+      if (heroReady(level)) {
+        // The modelled man, helmet and all, in one mesh.
+        const c = m.paint;
+        const ap = appearanceOf({ id: e.id, ht: e.p.ht || 73, wt, look: { skin: paint.skin, ...(look?.hair ? { hair: look.hair as never } : {}), ...(look?.hero ? { hero: look.hero } : {}) } });
+        const last = lastOf(e.p.n).toUpperCase();
+        const tint = !look && this.seed % 3 === 0;
+        this.man = makeHero(ath, { ap, build, gear: {}, level, seed: this.seed, kit: { body: c.jersey, edge: c.trim, ink: c.ink, word: "", num: e.p.j ?? "", name: last, shoe: c.shoe, accent: c.trim, sole: "#e4e6ea", sock: c.sock, side: strHash(c.jersey + c.trim) % 5 }, football: { pants: c.pants, stripe: c.stripe, sock: c.sock, glove: c.glove, bare: c.glove === paint.skin, helmet: m.helmet.map!.image as HTMLCanvasElement, cage: `#${(m.cage as THREE.MeshStandardMaterial).color.getHexString()}`, visor: tint ? "#0b0d12" : null, ink: c.ink, outline: c.outline } });
+        this.modelled = true;
+      } else {
+        const mesh = new THREE.SkinnedMesh(padBody(build), this.mat);
+        // The shared body is one man high; its skeleton is his.
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        ath.bindHeights(mesh);
+      }
       Object.assign(this.hold, hangers(ath, this.size));
       headOn = this.hold["head"]!;
     } else {
@@ -453,12 +473,14 @@ export class Rig {
       return k;
     };
     if (!real) onHead(g.face, this.mat);
-    onHead(g.shell, m.helmet, true);
-    onHead(g.shellLow, dark).scale.setScalar(0.985);
-    onHead(g.cage, m.cage);
-    if (look?.hair && LOCKS[look.hair.style]) this.locks(headOn, look.hair.color, LOCKS[look.hair.style]!);
+    if (!this.modelled) {
+      onHead(g.shell, m.helmet, true);
+      onHead(g.shellLow, dark).scale.setScalar(0.985);
+      onHead(g.cage, m.cage);
+      if (look?.hair && LOCKS[look.hair.style]) this.locks(headOn, look.hair.color, LOCKS[look.hair.style]!);
+    }
     // Some players wear a tinted visor.
-    if (!look && strHash(`${e.id}v`) % 3 === 0) onHead(g.visor, visor);
+    if (!this.modelled && !look && strHash(`${e.id}v`) % 3 === 0) onHead(g.visor, visor);
     this.root.scale.setScalar(this.size);
     this.shadow = new THREE.Mesh(G().shadow, shadow);
     this.shadow.rotation.x = -Math.PI / 2;
@@ -504,6 +526,8 @@ export class Rig {
     this.hairOwn = [geo, mat];
   }
   private hairOwn: { dispose(): void }[] = [];
+  private man: { dispose(): void } | null = null;
+  private modelled = false;
 
   private nx = 0;
   private ny = 0;
@@ -1436,6 +1460,7 @@ export class Rig {
   dispose() {
     this.undress?.();
     for (const o of this.hairOwn) o.dispose();
+    this.man?.dispose();
     this.map.dispose();
     this.mat.dispose();
     this.skeleton?.dispose();
@@ -1634,7 +1659,7 @@ export class Stage {
   private sim: PlaySim | null = null;
   private rigs = new Map<string, Rig>();
   /** The players' real bodies had arrived when these were made. */
-  private real = false;
+  private real = 0;
   private rigGroup = new THREE.Group();
   private mats: { a: TeamMats; b: TeamMats } | null = null;
   private shadowMat: THREE.MeshBasicMaterial;
@@ -1675,6 +1700,8 @@ export class Stage {
   ok = true;
 
   constructor(canvas: HTMLCanvasElement) {
+    void loadHero(2).catch(() => undefined);
+    void loadHero(1).catch(() => undefined);
     void loadAthletes("nfl").catch(() => void setTimeout(() => void loadAthletes("nfl").catch(() => undefined), 4000));
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: !!(globalThis as { __KEEP?: boolean }).__KEEP, alpha: false, powerPreference: "high-performance" });
     this.renderer.setClearColor(0x05070d);
@@ -1917,7 +1944,7 @@ export class Stage {
       r.dispose();
     }
     this.rigs.clear();
-    this.real = athletesReady("nfl");
+    this.real = bodiesNow();
     if (!this.mats) return;
     for (const e of sim.ents) {
       const colors = kit.swap ? e.side === "d" : e.side === "o";
@@ -2141,14 +2168,14 @@ export class Stage {
   frame(sim: PlaySim, kit: Kit, o: Overlay, dt: number) {
     this.toGo = o.toGo;
     const kitChanged = this.applyKit(kit);
-    if (kitChanged || this.real !== athletesReady("nfl") || sim !== this.sim || this.rigs.size !== sim.ents.length) {
+    if (kitChanged || this.real !== bodiesNow() || sim !== this.sim || this.rigs.size !== sim.ents.length) {
       this.sim = sim;
       this.laid.clear();
       this.wasFree.clear();
       this.loose = null;
       // The same twenty-two men on another down (or another play on this one) keep their bodies: making them again
       // on every tap of the call sheet was a stutter you could feel.
-      if (!kitChanged && this.real === athletesReady("nfl") && this.rigs.size === sim.ents.length && sim.ents.every((e) => this.rigs.has(e.id))) for (const r of this.rigs.values()) r.reset();
+      if (!kitChanged && this.real === bodiesNow() && this.rigs.size === sim.ents.length && sim.ents.every((e) => this.rigs.has(e.id))) for (const r of this.rigs.values()) r.reset();
       else this.rebuildRigs(sim, kit);
     }
     this.fieldGroup.position.z = sim.o.los;

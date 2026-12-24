@@ -4,6 +4,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { Athlete, Drive, loadAthletes, PLAIN_BUILD } from "@/components/rebuild/athlete/athlete";
 import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { BEARDS, BROWS, EYES, FACE_KEYS, FADES, LINES, HAIRS, HEADS, INKS, SKINS, type HeroLook } from "@/components/rebuild/athlete/hero-look";
+import { paintHelmet } from "@/components/rebuild/gameday/body3d";
 import { HEAD_SET } from "@/components/rebuild/athlete/hero-mesh";
 import { GEAR, GEAR_DEFAULT } from "@/lib/career/nba/world/gear";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
@@ -60,6 +61,12 @@ const grp = w0 === "gear" ? GEAR.find((g) => g.k === slot)?.group : undefined;
 const [ly, dist] = tile ? (grp ? near[grp]! : w0 === "ink" ? [0.66, 1.15] : w0 === "brow" ? [0.935, 0.2] : w0 === "line" ? [0.95, 0.34] : [0.918, w0 === "head" ? 0.44 : 0.5]) : shot === "full" ? [0.52, 2.65] : shot === "body" ? [0.82, 0.95] : [0.925, Number(q.get("d") ?? 0.52)];
 const HT = 6.5;
 let tri = 0, ms = 0;
+/** Football: ?fb=1 (helmets on) or fb=bare. */
+const fbKit = (i: number) => {
+  const [shell, stripe, jersey] = [["#e8b923", "#1d3f8f", "#1d3f8f"], ["#8a1538", "#f4f4f2", "#8a1538"], ["#15171c", "#c8102e", "#15171c"], ["#f4f4f2", "#007a33", "#007a33"]][i % 4]!;
+  void jersey;
+  return { pants: i % 2 ? "#f1f1ee" : "#c9ccd2", stripe: stripe!, sock: "#8a1538", glove: i % 3 ? "#f4f4f2" : "#17181c", helmet: q.get("fb") === "bare" ? null : (paintHelmet(shell!, stripe!, "BB", "#ffffff", "#101216").image as HTMLCanvasElement), cage: i % 2 ? "#d5d9df" : "#22252c", visor: i % 3 === 2 ? "#0b0d12" : null, ink: "#f4f4f2", outline: "#101216" };
+};
 list.forEach((o, i) => {
   const headK = q.get("set")?.split(",").map(Number);
   if (headK) Object.assign(HEAD_SET, { drop: headK[0], big: headK[1], wide: headK[2] });
@@ -67,7 +74,7 @@ list.forEach((o, i) => {
   const ap = { ...appearanceOf({ id, ht: 78, wt: 212, ...(Object.keys(o.hero).length ? { look: { skin: o.skin ?? (tile ? "#a9714d" : "#8d5a3c") } } : {}) }), ...(Object.keys(o.hero).length ? { hero: o.hero } : {}) };
   const ath = new Athlete(HT, Object.keys(o.hero).length ? PLAIN_BUILD : ap.build);
   const t0 = performance.now();
-  const man = makeHero(ath, { ap, build: Object.keys(o.hero).length ? PLAIN_BUILD : ap.build, gear: { ...(slot ? GEAR_DEFAULT : {}), ...o.gear }, level, seed: (i * 2654435761) >>> 0, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "MORRIS", num: String(4 + i), name: "HOLLOWAY", shoe: "#f4f4f2", accent: "#15171c", sole: "#f4f4f2", sock: "#f4f4f2", side: i % 5 } });
+  const man = makeHero(ath, { ap, build: Object.keys(o.hero).length ? PLAIN_BUILD : ap.build, gear: { ...(slot ? GEAR_DEFAULT : {}), ...o.gear }, level, seed: (i * 2654435761) >>> 0, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "MORRIS", num: String(4 + i), name: "HOLLOWAY", shoe: "#f4f4f2", accent: "#15171c", sole: "#f4f4f2", sock: "#f4f4f2", side: i % 5 }, ...(q.get("fb") ? { football: fbKit(i) } : {}) });
   ms += performance.now() - t0;
   scene.add(ath.root);
   const d = new Drive();

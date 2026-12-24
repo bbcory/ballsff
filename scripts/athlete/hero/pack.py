@@ -186,6 +186,25 @@ for name in('jersey','shorts'):
     # how far from the side seam: 0.5 = on it
     zc=np.interp(ys,[.33,.45,.55,.62,.75],[.012,.004,-.004,-.006,-.012]); side=np.clip(.5+(R[:,2]-zc)/.10,0,1); inner=np.abs(R[:,0])<np.interp(ys,[.33,.48,.56,.8],[.075,.055,.03,.03]); side=np.where(inner,np.where(R[:,2]>zc,1,0),side)
     fine(name,X,T,normals(X,T),L,Wc,edge,side,None,.88*sm((X[:,1]-.77)/.02) if name=='jersey' else .8*sm((.352-X[:,1])/.012))
+# ---- football: jersey and pants over pads (suit.py)
+if os.path.exists(B.SRC+'/work/suit.npz'):
+    F_=np.load(B.SRC+'/work/suit.npz')
+    for name in('fjersey','fpants'):
+        X,T,Wc,R=F_[name+'_X'],F_[name+'_T'],F_[name+'_W'].copy(),F_[name+'_R']; E_=np.unique(np.sort(np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]),1),axis=0); n=np.zeros(len(X)); np.add.at(n,E_[:,0],1); np.add.at(n,E_[:,1],1)
+        for _ in range(8):
+            a=np.zeros_like(Wc); np.add.at(a,E_[:,0],Wc[E_[:,1]]); np.add.at(a,E_[:,1],Wc[E_[:,0]]); Wc=.5*Wc+.5*a/np.maximum(n,1)[:,None]
+        Wc/=Wc.sum(1,keepdims=True); Y=X.copy()
+        for _ in range(3):   # the finest crumple smoothed out, the folds kept
+            a=np.zeros_like(Y); np.add.at(a,E_[:,0],Y[E_[:,1]]); np.add.at(a,E_[:,1],Y[E_[:,0]]); Y=.55*Y+.45*a/np.maximum(n,1)[:,None]
+        X=Y; q_,c_=np.unique(np.sort(np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]),1),axis=0,return_counts=True); rim=q_[c_==1]; rim=rim[R[rim][:,:,1].min(1)>.63] if name=='fjersey' else rim[R[rim][:,:,1].max(1)<.29]
+        kd=KDTree(len(rim)*5); q=0
+        for a_,b_ in rim:
+            for t_ in (0,.2,.4,.6,.8): kd.insert(Vector(X[a_]*(1-t_)+X[b_]*t_),q); q+=1
+        kd.balance(); edge=np.clip(np.array([kd.find(Vector(p))[2] for p in X])/.03,0,1); ys=R[:,1]; u=np.arctan2(R[:,2],-R[:,0])/TAU%1; v=(ys-.585)/.295 if name=='fjersey' else (ys-.26)/.345
+        L=np.stack([u[T],v[T]],2); wrap=np.ptp(L[:,:,0],axis=1)>.5; L[:,:,0]+=wrap[:,None]*(L[:,:,0]<.5)
+        if name=='fpants': zc=np.interp(ys,[.26,.45,.6],[.012,.004,-.002]); side=np.clip(.5+(R[:,2]-zc)/.10,0,1); inner=np.abs(R[:,0])<np.interp(ys,[.26,.48,.56],[.092,.075,.04]); side=np.where(inner,np.where(R[:,2]>zc,1,0),side)
+        else: side=np.ones(len(X))
+        fine(name,X,T,normals(X,T),L,Wc,edge,side,None,.8*(1-sm((edge*.03-.004)/.01)))
 # waistband
 ang=np.arange(49)/48*TAU; allc=np.concatenate([C['jersey_X'],C['shorts_X']]); ca=np.arctan2(allc[:,2],allc[:,0])%TAU; cr=np.hypot(allc[:,0],allc[:,2])
 yy=[.556,.558,.569,.582,.594,.596]; add=[-.002,.0036,.0050,.0054,.0050,-.004]; m=(allc[:,1]>.554)&(allc[:,1]<.596); rad=np.array([cr[m&(np.abs((ca-a+np.pi)%TAU-np.pi)<.10)].max() for a in ang]); r0=np.r_[rad[:-1]]
@@ -274,7 +293,7 @@ def hairpiece(i,n):
     N=normals(X,T); d=X-np.array([0,.93,.01]); N=unit(N*np.sign((N*d).sum(1,keepdims=True)+1e-9)*.6+unit(d)*.6)
     low=sm((.872-X[:,1])/.05)*.7; w=np.zeros((len(X),25)); w[:,ID['head']]=1-low; w[:,ID['chest']]=low; print(n,len(T)); fine('h_'+n,X,T,N,L,w); FINE['h_'+n]['ao']=np.clip(.45+.55*sm((np.linalg.norm(d,axis=1)-.045)/.02),0,1)
 for i,n in enumerate(CARDS): hairpiece(i,n)
-WANT={'skin':(1,6200,2500),'jersey':(9000,2100,820),'shorts':(9000,1700,700),'shoes':(1,1300,420)}   # triangles
+WANT={'fjersey':(9000,2100,900),'fpants':(6000,1500,640),'skin':(1,6200,2500),'jersey':(9000,2100,820),'shorts':(9000,1700,700),'shoes':(1,1300,420)}   # triangles
 OUT=B.HERE+'/../../../public/rebuild-data/hero/'; os.makedirs(OUT,exist_ok=True); META=[]
 [os.remove(f) for f in glob.glob(OUT+'*') if TEX or f.endswith('.bin')]
 KEYS=[n for n,_ in SHAPES]

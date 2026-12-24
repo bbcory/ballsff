@@ -203,9 +203,9 @@ export class PlayerView {
     }
     geo.setIndex(keep);
     rig.finishStanding();
-    // The new head, when it is here, in place of the old one.
-    const head = heroReady(0) ? makeHero(ath, { ap: appearanceOf({ id: v.id, ht: v.ht, wt: v.wt, look: v.look }), build, gear: {}, level: 0, seed: 1, bust: true, kit: { body: "#000000", edge: "#000000", ink: "#000000", word: "", num: "", name: "", shoe: "#000000", accent: "#000000", sole: "#000000", sock: "#000000" } }) : null;
-    if (head) {
+    // The modelled man, when he is here, in place of the old head and pads.
+    const modern = heroReady(0);
+    if (modern) {
       rig.skin.visible = false;
       rig.hideHair();
     }
@@ -216,17 +216,19 @@ export class PlayerView {
     const c = v.colors;
     const pants = lum(c.c2) > 0.3 ? c.c2 : lum(c.c) > 0.3 ? "#1b1c20" : "#d9d9d4";
     const paint = { jersey: c.c, trim: c.c2, ink: ink(c.c), outline: lum(c.c) > 0.45 ? "#ffffff" : lum(c.c2) > 0.5 ? "#101216" : c.c2, pants, stripe: c.c, sock: v.wear?.["sockC"] ?? v.look.sock ?? c.c, skin: v.look.skin ?? "#a87450", glove: v.wear?.["gloves"] === "none" ? (v.look.skin ?? "#a87450") : v.wear?.["gloveC"] ?? (lum(c.c) > 0.4 ? "#17181c" : "#f1f1ee"), shoe: v.wear?.["shoeC"] ?? v.look.shoe ?? "#17181c" };
+    const man = modern ? makeHero(ath, { ap: appearanceOf({ id: v.id, ht: v.ht, wt: v.wt, look: v.look }), build, gear: {}, level: 0, seed: 1, kit: { body: paint.jersey, edge: paint.trim, ink: paint.ink, word: "", num: v.num, name: v.last.toUpperCase(), shoe: paint.shoe, accent: paint.trim, sole: "#e4e6ea", sock: paint.sock, side: 1 }, football: { pants: paint.pants, stripe: paint.stripe, sock: paint.sock, glove: paint.glove, bare: v.wear?.["gloves"] === "none", helmet: null, cage: "#888888", ink: paint.ink, outline: paint.outline } }) : null;
     const map = paintAthlete(paint, v.num, v.last, 0);
     const suit = padBody(build, false, false);
     const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.74, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide });
     const mesh = new THREE.SkinnedMesh(suit, mat);
     ath.bindHeights(mesh);
+    mesh.visible = !man;
     const size = H / TALL;
     const hold = hangers(ath, size);
     // He stands here without his helmet, so what hangs on it (visor, mask) goes nowhere.
     hold["head"]!.removeFromParent();
     const undress = gearDresser()?.(hangParts(rig.root, hold), { pick: v.wear ?? {}, colors: paint, big: v.wt > 268 });
-    this.pads = { own: [suit, mat, map, ...(head ? [head] : [])], undress };
+    this.pads = { own: [suit, mat, map, ...(man ? [man] : [])], undress };
   }
   private fresh = true;
   private pose = new Drive();
