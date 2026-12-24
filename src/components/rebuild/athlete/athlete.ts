@@ -878,12 +878,14 @@ export class Athlete {
   private newborn = true;
   /** Off for a move that really does whip an arm round (behind the back). */
   soft = true;
+  /** On while his whole body really goes round (a spin, a reverse): the trunk isn't eased either. */
+  turning = false;
   /** Nobody's joint turns a quarter of the way round in a sixtieth of a second. When two poses that don't meet follow each
    *  other, he starts from the one he was in and the difference dies away. */
   private cushion(dt: number, snap: boolean, from: number, to: number) {
     const fresh = !this.asked || snap || this.newborn;
     // (A whip starts nothing new, but what is left of the way in still dies away.)
-    const whip = !this.soft && from > 0;
+    const whip = from > 0 ? !this.soft : this.turning;
     const A = (this.asked ??= new Float32Array(NB * 4));
     // (How far a joint may honestly turn in this frame: a shooter's wrist and a sprinter's shin are the quickest.)
     const most = 24 * Math.max(dt, 1 / 120);

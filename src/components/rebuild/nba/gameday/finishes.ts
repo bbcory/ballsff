@@ -8,7 +8,7 @@
  */
 import { CT } from "@/lib/rebuild/nba/play/court";
 import type { Ent, Ev, MoveKind, PPlayer } from "@/lib/rebuild/nba/play/sim";
-import type { ShotKind } from "@/lib/rebuild/nba/play/shot";
+import type { Foot, ShotKind } from "@/lib/rebuild/nba/play/shot";
 import type { Move } from "@/components/rebuild/athlete/athlete-data";
 
 /** What was going on when he went up. */
@@ -26,6 +26,8 @@ export interface Scene {
   fast: boolean;
   /** The dribble move he has just made, if any. */
   move: MoveKind | null;
+  /** The steps the game has him taking. */
+  foot?: Foot | undefined;
 }
 export interface Finish {
   id: Move;
@@ -81,9 +83,6 @@ export const LAYUPS: Row[] = [
   { id: "l_scoop", w: (p, s) => when(big(p), 0.5, 1.6) * when(s.fast, 1.5, 1) * when(s.quick, 0.4, 1) },
   { id: "l_roll", w: (p, s) => when(p.a.ins >= 62, 1.6, 0.6) * when(s.fast, 1.6, 1) },
   { id: "l_rev", w: (p, s) => when(s.wide > 34, 2.6, 0.5) * when(big(p), 0.5, 1) },
-  { id: "l_euro", w: (p, s) => when(big(p), 0.3, 1.5) * when(s.move !== null, 1.8, 1) * when(s.fast, 1.5, 1) * when(s.quick, 0.2, 1), left: true },
-  { id: "l_hop", w: (p, s) => 1.3 * when(s.move !== null, 1.6, 1) * when(s.fast, 0.4, 1) },
-  { id: "l_spin", w: (p, s) => when(s.move === "spin", 5, when(p.a.hnd >= 72, 0.9, 0.2)) * when(s.fast || s.quick, 0.2, 1), left: true },
   { id: "l_float", w: (p, s) => when(small(p), 1.8, when(big(p), 0.3, 1)) * when(s.fast, 0.3, 1) },
   { id: "l_under", w: (p, s) => 1.4 * when(s.quick, 1.5, 1) * when(s.fast, 0.3, 1) },
   { id: "l_power", w: (p, s) => when(big(p), 3, when(small(p), 0.4, 1)) * when(s.quick || s.put, 2, 1) * when(s.fast, 0.3, 1) },
@@ -92,6 +91,12 @@ export const LAYUPS: Row[] = [
   { id: "l_switch", w: (p, s) => when(p.a.hnd >= 66 && !big(p), 1.3, 0.2) * when(s.quick, 0.5, 1), left: true },
 ];
 
+/** The ones with steps in them: only when the game gives him the time on the floor for it (shot.ts FEET). */
+export const STEPS: Row[] = [
+  { id: "l_euro", w: () => 1, left: true },
+  { id: "l_hop", w: () => 1 },
+  { id: "l_spin", w: () => 1, left: true },
+];
 /** Career: the set he picked is what shows, every time. A set with room in it still varies inside itself. */
 const CHOSEN: Record<string, Move[]> = {
   one: ["d_one", "d_glide", "d_base"],
@@ -104,7 +109,7 @@ const CHOSEN: Record<string, Move[]> = {
 };
 /** Career, with nothing special on: the plain ones, never one he would have to unlock. */
 const PLAIN_LAY: Move[] = ["l_over", "l_power", "l_quick", "l_high", "l_scoop"];
-const ROW = new Map([...DUNKS, ...OOPS, ...PUTS, ...LAYUPS].reverse().map((r) => [r.id, r]));
+const ROW = new Map([...DUNKS, ...OOPS, ...PUTS, ...LAYUPS, ...STEPS].reverse().map((r) => [r.id, r]));
 
 /** A man has one jump shot, and one routine at the line, for as long as he plays. */
 const FORMS: { id: Move; w: (p: PPlayer) => number }[] = [
@@ -156,7 +161,7 @@ export function roll(...of: (string | number)[]): number {
 /** The pick. `not` = what he, and the game, did last (newest first): not again if there is anything else. */
 export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: readonly string[] = []): Finish {
   if (s.kind === "jumper" || s.kind === "ft") return pickShot(p, s, righty, st);
-  const set = CHOSEN[st];
+  const set = s.foot ? ([`l_${s.foot}`] as Move[]) : CHOSEN[st];
   const rows = set ? set.map((id) => ROW.get(id)!) : s.kind === "layup" ? (p.cx ? PLAIN_LAY.map((id) => ROW.get(id)!) : LAYUPS) : s.oop ? OOPS : s.put ? PUTS : DUNKS;
   // Everybody leans to a few of his own.
   const at = rows.map((r) => ({ r, w: (set ? 1 : r.w(p, s)) * (0.45 + 1.4 * roll(p.id, r.id)) }));
@@ -218,14 +223,15 @@ export class Finishes {
       quick: ago(this.got) < 50,
       fast: ev.n - this.stop < 330,
       move: mv && ev.n - mv.n < 75 ? mv.k : null,
+      foot: e.shot?.foot,
     };
     if (ev.kind === "jumper" || ev.kind === "ft") return pickFinish(e.pl, s, righty(ev.e), e.shot?.st);
     const mine = this.his.get(e.pl.id) ?? [];
-    const f = pickFinish(e.pl, s, righty(ev.e), e.shot?.st, [...mine.slice(0, 2), ...this.all.slice(0, 1), ...mine.slice(2)]);
+    const f = pickFinish(e.pl, s, righty(ev.e), e.shot?.st, [...mine.slice(0, 2), ...this.all.slice(0, 3), ...mine.slice(2)]);
     this.his.set(e.pl.id, [f.id, ...mine].slice(0, 4));
-    this.all = [f.id, ...this.all].slice(0, 2);
+    this.all = [f.id, ...this.all].slice(0, 3);
     return f;
   }
 }
 /** Nobody said which (the bench, a phone that joined in the middle of one). */
-export const plainFinish = (p: PPlayer, kind: ShotKind, righty: boolean, st = ""): Finish => pickFinish(p, { kind, n: 0, wide: 0, right: righty, oop: false, put: false, quick: false, fast: false, move: null }, righty, st);
+export const plainFinish = (p: PPlayer, kind: ShotKind, righty: boolean, st = "", foot?: Foot): Finish => pickFinish(p, { kind, n: 0, wide: 0, right: righty, oop: false, put: false, quick: false, fast: false, move: null, foot }, righty, st);

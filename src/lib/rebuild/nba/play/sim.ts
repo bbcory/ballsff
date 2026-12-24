@@ -16,7 +16,7 @@ import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
 import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { dunkReach, flightSteps, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Grade, type ShotKind, type ShotRead } from "./shot";
+import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
 export type { Grade, ShotKind, ShotRead } from "./shot";
 
@@ -66,6 +66,8 @@ export interface ShotState {
   sp?: number;
   /** Career: the chosen move this shot is ("euro", "reverse", "floater", "fade", "hook", a dunk's id…), for the game and the drawing. */
   st?: string;
+  /** A lay-up with steps in it: which one (shot.ts FEET). The drawing shows it, and he goes up `FOOT_STEPS` later. */
+  foot?: Foot;
 }
 
 export interface Ent {
@@ -1233,6 +1235,8 @@ export class HoopSim {
 
   // ── shooting ──────────────────────────────────────────────────────────────
 
+  /** The steps in the last lay-up anybody took. */
+  private lastFoot: Foot | undefined;
   /** SHOOT goes down: he gathers and goes up. */
   gather(e: Ent, auto: boolean, lob = false) {
     if (e.act !== "idle" || this.ball.state !== "held" || this.ball.holder !== e.i) return;
@@ -1253,7 +1257,14 @@ export class HoopSim {
     const rel = style === undefined && read.kind === "jumper" ? RELEASE[anOf(e.pl, "jumper") ?? ""] : undefined;
     // From further out he takes his two steps first.
     const run = !lob && !rel && !ftShot && read.kind !== "jumper" && e.pl.cx ? strideSteps(read.dist) : 0;
-    e.shot = { kind: read.kind, t: lob ? LIFT.dunk + 3 : 0, ideal: rel ? rel[0] : style && DUNK_STEPS[style] && !lob ? DUNK_STEPS[style]! + run : IDEAL[read.kind] + run, lift: rel ? rel[1] : LIFT[read.kind] + run, rel: -1, read, pw: pw + (rel ? rel[2] : 0), gw: pw + (rel ? rel[2] : 0) + SHOT.goodPad, auto, open, gx: e.x, gy: e.y, ...(this.career ? { sp: Math.hypot(e.vx, e.vy) } : {}), ...(style ? { st: style } : {}) };
+    // Straight out of a dribble move he steps into it. (Career: only the Euro step, and only for a man who picked it.)
+    const steps = lob || ftShot || read.kind !== "layup" ? undefined : e.pl.cx ? (style === "euro" ? ("euro" as const) : undefined) : e.since2 < FOOT_WINDOW && e.caught > e.since2 ? FOOT_AFTER[MOVES[e.mk] ?? ""] : undefined;
+    // (The computer's men don't all do the same one over and over; a person's thumb always gets what he asked for.)
+    const foot = auto && !e.pl.cx && steps === this.lastFoot ? undefined : steps;
+    if (read.kind === "layup") this.lastFoot = foot;
+    // (His strides from further out already give him the time.)
+    const more = foot ? Math.max(0, FOOT_STEPS - run) : 0;
+    e.shot = { kind: read.kind, t: lob ? LIFT.dunk + 3 : 0, ideal: rel ? rel[0] : style && DUNK_STEPS[style] && !lob ? DUNK_STEPS[style]! + run : IDEAL[read.kind] + run + more, lift: rel ? rel[1] : LIFT[read.kind] + run + more, rel: -1, read, pw: pw + (rel ? rel[2] : 0), gw: pw + (rel ? rel[2] : 0) + SHOT.goodPad, auto, open, gx: e.x, gy: e.y, ...(this.career ? { sp: Math.hypot(e.vx, e.vy) } : {}), ...(style ? { st: style } : {}), ...(foot ? { foot } : {}) };
     // A fadeaway drifts back off his man.
     if (style === "fade") {
       const d = rimDist(e.x, e.y) || 1;
@@ -1263,7 +1274,8 @@ export class HoopSim {
     // Defenders close enough to matter see it go up a beat later (sooner for the smart ones).
     for (const d of this.ents) {
       if (ftShot || d.side === e.side || d.stun > 0 || d.jump > 0) continue;
-      if (Math.hypot(d.x - e.x, d.y - e.y) < 9) d.react = d.hands > 0 ? 4 : Math.round(clamp(15 - (d.pl.a.iq - 60) * 0.2 - (d.pl.a.pdf - 60) * 0.08, 5, 17));
+      // (They go up with him, not with his first step.)
+      if (Math.hypot(d.x - e.x, d.y - e.y) < 9) d.react = d.hands > 0 ? 4 + more : Math.round(clamp(15 - (d.pl.a.iq - 60) * 0.2 - (d.pl.a.pdf - 60) * 0.08, 5, 17)) + more;
     }
     this.events.push({ k: "gather", n: this.n, e: e.i, kind: read.kind });
   }

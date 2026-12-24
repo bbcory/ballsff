@@ -3,7 +3,7 @@ import type { NAttrs } from "@/lib/rebuild/nba/types";
 import { GuestLink, HostLink } from "@/lib/rebuild/nba/play/net";
 import { HoopSim, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { CLIPS } from "@/components/rebuild/athlete/athlete-data";
-import { DUNKS, Finishes, formOf, LAYUPS, pickFinish, type Scene } from "./finishes";
+import { DUNKS, Finishes, formOf, LAYUPS, pickFinish, STEPS, type Scene } from "./finishes";
 
 const attrs = (v: number): NAttrs => ({ ins: v, mid: v, tp: v, ft: v, hnd: v, pas: v, orb: v, drb: v, idf: v, pdf: v, stl: v, blk: v, ath: v, iq: v });
 const POS = ["PG", "SG", "SF", "PF", "C"] as const;
@@ -27,7 +27,9 @@ describe("dunks and layups", () => {
           const f = fin.see(ev, sim.ents, right);
           if (!f || ev.k !== "gather" || !/^[dl]_/.test(f.id)) continue;
           const id = sim.ents[ev.e]!.pl.id;
-          expect(last.get(id)).not.toBe(f.id);
+          const foot = sim.ents[ev.e]!.shot?.foot;
+          expect(foot ? `l_${foot}` : f.id).toBe(f.id);
+          if (!foot) expect(last.get(id)).not.toBe(f.id);
           last.set(id, f.id);
           (f.id.startsWith("d_") ? seen.d : seen.l).push(f.id);
         }
@@ -96,7 +98,7 @@ describe("dunks and layups", () => {
   });
 
   it("every one of them has a clip with its marks and its ball", () => {
-    for (const r of [...DUNKS, ...LAYUPS]) {
+    for (const r of [...DUNKS, ...LAYUPS, ...STEPS]) {
       const c = CLIPS[r.id] as unknown as { n: number; b?: number; marks?: number[] };
       expect(c.marks?.length).toBe(5);
       expect(c.b).toBeGreaterThan(0);

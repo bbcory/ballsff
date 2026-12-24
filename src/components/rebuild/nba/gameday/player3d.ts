@@ -2586,13 +2586,14 @@ export class Rig {
       return true;
     }
     if (s) {
-      this.now ??= this.finish ?? plainFinish(e.pl, s.kind, this.righty, s.st);
+      this.now ??= this.finish ?? plainFinish(e.pl, s.kind, this.righty, s.st, s.foot);
       this.finish = null;
       const id = this.now.id;
       const [m0, m1, m2, m3] = marksOf(id);
       const lift = s.kind === "ft" ? s.ideal * 0.42 : s.lift;
       const rise = Math.max(1, s.ideal - lift);
-      const from = Math.max(m0, m1 - lift / 2);
+      // (Steps are taken a little quicker than they were made, so all of them are seen.)
+      const from = Math.max(m0, m1 - (s.foot ? lift * 0.78 : lift / 2));
       if (on !== id) {
         ath.play(id, 1, { hold: true, in: 0.1, mirror: this.now.mirror });
         this.shotF = from;
@@ -2735,6 +2736,7 @@ export class Rig {
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = this.trick?.k !== "behind" && this.inFinish < 0.1;
+    ath.turning = this.inFinish > (this.now?.id === "l_spin" ? 0 : 0.1);
     ath.finish(d, dt, snap);
     if (!cx.has) this.ballWas.copy(cx.ball);
     else if (ball || !whole) this.ballWas.copy(this.ballPos);

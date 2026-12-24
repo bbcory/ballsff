@@ -3,12 +3,12 @@
 // &sheet=10 lays out that many moments of each instead (one row each) and saves it as work/<to>. &ht= &wt= &lift= &a= as ever.
 import * as THREE from "three";
 import { Rig, type RigCtx } from "@/components/rebuild/nba/gameday/player3d";
-import { DUNKS, LAYUPS } from "@/components/rebuild/nba/gameday/finishes";
+import { DUNKS, LAYUPS, STEPS } from "@/components/rebuild/nba/gameday/finishes";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { BONES } from "@/components/rebuild/athlete/athlete-data";
 import { CT } from "@/lib/rebuild/nba/play/court";
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
-const ALL = q.get("c") === "dunks" ? [...DUNKS.map((r) => r.id as string), "d_oop", "d_put"] : q.get("c") === "shots" ? ["j_pure", "j_high", "j_sweep", "j_tuck", "j_push", "j_side", "j_kick", "j_catch", "j_pull", "j_step", "j_fade", "j_turn", "j_hook", "j_run", "f_pure", "f_deep", "f_still"] : q.get("c") === "layups" ? LAYUPS.map((r) => r.id as string) : (q.get("c") ?? "d_one").split(",");
+const ALL = q.get("c") === "dunks" ? [...DUNKS.map((r) => r.id as string), "d_oop", "d_put"] : q.get("c") === "shots" ? ["j_pure", "j_high", "j_sweep", "j_tuck", "j_push", "j_side", "j_kick", "j_catch", "j_pull", "j_step", "j_fade", "j_turn", "j_hook", "j_run", "f_pure", "f_deep", "f_still"] : q.get("c") === "layups" ? [...LAYUPS, ...STEPS].map((r) => r.id as string) : (q.get("c") ?? "d_one").split(",");
 const SAY: Record<string, string> = { d_one: "One hand", d_two: "Two-hand power", d_toma: "Tomahawk", d_wind: "Windmill", d_rev: "Reverse", d_cradle: "Rock the cradle", d_clutch: "Double clutch", d_base: "Baseline", d_stand: "Standing big man", d_round: "Roundhouse", d_glide: "Long glide", d_oop: "Alley-oop", d_put: "Putback", j_pure: "Textbook", j_high: "High release", j_sweep: "Feet swing out", j_tuck: "Heels up", j_push: "Big man", j_side: "Off the shoulder", j_kick: "Leg kick", j_catch: "Catch and shoot", j_pull: "Pull-up", j_step: "Step-back", j_fade: "Fadeaway", j_turn: "Turnaround", j_hook: "Hook", j_run: "Runner", f_pure: "Free throw 1", f_deep: "Free throw 2: deep knees", f_still: "Free throw 3: hardly moves", l_over: "Overhand", l_scoop: "Scoop", l_roll: "Finger roll", l_rev: "Reverse", l_euro: "Euro step", l_hop: "Hop step", l_spin: "Spin finish", l_float: "Floater", l_under: "Up and under", l_power: "Power, two feet", l_quick: "Quick, same foot", l_high: "High off the glass", l_switch: "Switches hands" };
 const sheet = num("sheet", 0), X = sheet || num("x", Math.min(4, ALL.length)), B = q.get("before") ? 1 : 0, Y = sheet ? ALL.length : Math.ceil((ALL.length + B) / X), W = num("w", sheet ? 200 : 320), H = num("h", sheet ? 230 : 300), slow = num("slow", 1);
 // (Jump shots are looked at from further back.)
@@ -32,11 +32,11 @@ const men = ALL.map((spec, i) => {
   const rig = new Rig(e, { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "MORR" }, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.3 }), new THREE.CircleGeometry(1, 20), 4);
   const ball = new THREE.Mesh(new THREE.SphereGeometry(CT.ballR, 24, 16), new THREE.MeshStandardMaterial({ color: "#d0632a", roughness: 0.75 })); ball.castShadow = true; scene.add(rig.root, ball);
   const cx: RigCtx = { dt: 1 / 60, clock: 0, flip: false, has: true, guard: false, ball: new THREE.Vector3(0, 4, 20), ballState: "held", incoming: -1, onBall: false, rim: RIM, threat: null };
-  const run = num("run", 0), lift = jump ? (line ? 38 : 12) : 8 + run, ideal = jump ? 38 : (dunk ? 22 : 25) + run, v = new THREE.Vector3(); let n = -20, thru = false;
+  const foot = /^l_(euro|hop|spin)$/.exec(id!)?.[1], run = num("run", foot ? 12 : 0), lift = jump ? (line ? 38 : 12) : 8 + run, ideal = jump ? 38 : (dunk ? 22 : 25) + run, v = new THREE.Vector3(); let n = -20, thru = false;
   const step = () => {
     const d = Math.hypot(e.x - CT.rimX, e.y - CT.rimY) || 1;
     if (!e.shot && n < 50) { const u = Math.min(1, (n + 20) / 20); e.vx = (-(e.x - CT.rimX) / d) * v0 * u; e.vy = (-(e.y - CT.rimY) / d) * v0 * u; if (n < 0) e.vx = e.vy = 0; e.dir = Math.atan2(CT.rimY - e.y, CT.rimX - e.x); }
-    if (n === 50) { e.act = "shoot"; e.vx = e.vy = 0; const f = DUNKS.concat(LAYUPS).find((x) => x.id === id); rig.finish = { id: id as never, mirror: m === "m", hang: dunk ? num("hang", (f?.hang ?? 0.4) * 0.9) : 0, both: !!f?.both }; e.shot = { kind: line ? "ft" : jump ? "jumper" : dunk ? "dunk" : "layup", t: id === "d_oop" ? 11 : 0, rel: -1, lift, ideal, pw: 1, gw: 3 }; }
+    if (n === 50) { e.act = "shoot"; e.vx = e.vy = 0; const f = DUNKS.concat(LAYUPS).find((x) => x.id === id); rig.finish = { id: id as never, mirror: m === "m", hang: dunk ? num("hang", (f?.hang ?? 0.4) * 0.9) : 0, both: !!f?.both }; e.shot = { kind: line ? "ft" : jump ? "jumper" : dunk ? "dunk" : "layup", t: id === "d_oop" ? 11 : 0, rel: -1, lift, ideal, pw: 1, gw: 3, foot }; }
     const s = e.shot;
     if (s) {
       s.t++;
