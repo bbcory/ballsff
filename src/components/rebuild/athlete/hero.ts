@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import type { GearPick } from "@/lib/career/contract";
 import type { Appearance } from "@/lib/rebuild/nba/play/appearance";
-import { type Athlete, type Build, shaper } from "./athlete";
+import { type Athlete, type Build, shaper, fingerSkin, hostOf } from "./athlete";
 import { BONES } from "./athlete-data";
 import { BROW_WINDOW, HERO_FILES, HERO_LEVELS, HERO_SHAPES } from "./hero-data";
 import { bandOf, sockTop, tailor, wearGear } from "./hero-gear";
@@ -22,6 +22,8 @@ export type Level = 0 | 1 | 2;
 interface Shaped extends Part {
   /** Each stored face shape: which corners, how far. */
   shapes: { at: Uint16Array; d: Int8Array; k: number }[];
+  /** The skin tied to finger joints too, for a skeleton that has them (docs/skeleton.md). */
+  hands?: { bi: Uint8Array; bw: Uint8Array };
 }
 type Parts = Record<string, Shaped>;
 const men: (Parts | undefined)[] = [];
@@ -86,6 +88,10 @@ function decode(bin: ArrayBuffer, level: Level): Parts {
         d.shapes.push({ at: ids, d: new Int8Array(cut(cnt! * 3)), k: s! / 127 });
         o += (4 - ((o - m) % 4)) % 4;
       }
+    }
+    if (name === "skin") {
+      d.hands = { bi: Uint8Array.from(d.bi), bw: Uint8Array.from(d.bw) };
+      fingerSkin(v, (i, k) => rest[i * 3 + k]!, d.hands.bi, d.hands.bw, "eased");
     }
     out[name] = d;
   }
@@ -550,7 +556,7 @@ function padSkin(g: Sheet, p: Part, kit: FootballKit) {
         const o = k === 2 ? 0.0016 - 0.0075 * clamp((p.rest[i * 3 + 1]! - 0.236) / 0.03) : k ? 0.0016 : 0;
         n = k
           ? g.add(x + nx * o, yy + ny * o, z + nz * o, nx, ny, nz, p.uv[i * 2]!, p.uv[i * 2 + 1]!, p.bi, p.bw, i * 4, p.ao[i]!, 255, 255, KIND.gear, col[k]!.r, col[k]!.g, col[k]!.b, 0)
-          : g.add(x, yy, z, nx, ny, nz, p.uv[i * 2]!, p.uv[i * 2 + 1]!, p.bi, p.bw, i * 4, p.ao[i]!, p.a[i]!, p.b[i]!, KIND.skin, p.rest[i * 3]!, p.rest[i * 3 + 1]!, p.rest[i * 3 + 2]!, PLACE_OF[p.bi[i * 4]!]!);
+          : g.add(x, yy, z, nx, ny, nz, p.uv[i * 2]!, p.uv[i * 2 + 1]!, p.bi, p.bw, i * 4, p.ao[i]!, p.a[i]!, p.b[i]!, KIND.skin, p.rest[i * 3]!, p.rest[i * 3 + 1]!, p.rest[i * 3 + 2]!, PLACE_OF[hostOf(p.bi[i * 4]!)]!);
         ids[k]!.set(i, n);
       }
       g.ix.push(n);
@@ -621,7 +627,7 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
       v[2] = p.pos[i * 3 + 2]!;
       o.at?.(v[0], v[1], v[2], v);
       const [a, b] = uv(p.uv[i * 2]!, p.uv[i * 2 + 1]!);
-      g.add(v[0]!, v[1]!, v[2]!, p.nor[i * 3]!, p.nor[i * 3 + 1]!, p.nor[i * 3 + 2]!, a, b, p.bi, p.bw, i * 4, p.ao[i]!, p.a[i]!, p.b[i]!, o.top && p.rest[i * 3 + 1]! > o.top ? KIND.kitTop : kind, ...(o.rest ? ([p.rest[i * 3]!, p.rest[i * 3 + 1]!, p.rest[i * 3 + 2]!, PLACE_OF[p.bi[i * 4]!]!] as const) : []));
+      g.add(v[0]!, v[1]!, v[2]!, p.nor[i * 3]!, p.nor[i * 3 + 1]!, p.nor[i * 3 + 2]!, a, b, p.bi, p.bw, i * 4, p.ao[i]!, p.a[i]!, p.b[i]!, o.top && p.rest[i * 3 + 1]! > o.top ? KIND.kitTop : kind, ...(o.rest ? ([p.rest[i * 3]!, p.rest[i * 3 + 1]!, p.rest[i * 3 + 2]!, PLACE_OF[hostOf(p.bi[i * 4]!)]!] as const) : []));
     }
     for (let t = 0; t < p.ix.length; t += 3) {
       const [a, b, c] = [p.ix[t]!, p.ix[t + 1]!, p.ix[t + 2]!];
@@ -633,7 +639,7 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
   // (The shin inside a sock is never seen.)
   const inSock = Math.min(0.118, sockTop(l.gear["sock"]) - 0.01);
   if (l.football) padSkin(g, skin, l.football);
-  else part(skin, KIND.skin, same, {
+  else part(ath.hasFingers ? { ...skin, ...d["skin"]!.hands } : skin, KIND.skin, same, {
     rest: true,
     keep: (i) => (l.bust ? skin.rest[i * 3 + 1]! > 0.8 && (skin.rest[i * 3 + 1]! > 0.872 || Math.abs(skin.rest[i * 3]!) < 0.05) : skin.rest[i * 3 + 1]! > inSock),
     at: (x, y, z, out) => {
