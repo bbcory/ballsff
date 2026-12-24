@@ -14,9 +14,14 @@ export function BodySliders({ table: t, build: b, sport, onChange }: { table: Bu
   const [wl, wh] = t.weight(b.body.ht);
   const [al, ah] = t.arm(b.body.ht);
   const set = (p: Partial<Build["body"]>) => onChange(settle(t, { ...b, body: { ...b.body, ...p } }));
+  /** A new height keeps him as heavy and as long as he was for his size. */
+  const grow = (ht: number) => {
+    const keep = (v: number, [lo, hi]: [number, number], [lo2, hi2]: [number, number], step: number) => Math.round((lo2 + ((v - lo) / Math.max(1, hi - lo)) * (hi2 - lo2)) / step) * step;
+    return { ht, wt: keep(b.body.wt, [wl, wh], t.weight(ht), 1), arm: keep(b.body.arm, [al, ah], t.arm(ht), sport === "nfl" ? 0.5 : 1) };
+  };
   return (
     <div className="grid gap-3">
-      <Slide label="Height" value={b.body.ht} min={t.height[0]} max={t.height[1]} show={feet(b.body.ht)} onChange={(ht) => set({ ht })} />
+      <Slide label="Height" value={b.body.ht} min={t.height[0]} max={t.height[1]} show={feet(b.body.ht)} onChange={(ht) => set(grow(ht))} />
       <Slide label="Weight" value={b.body.wt} min={wl} max={wh} show={`${b.body.wt} lb`} onChange={(wt) => set({ wt })} />
       <Slide label={sport === "nba" ? "Wingspan" : "Arm length"} value={b.body.arm} min={al} max={ah} show={sport === "nba" ? feet(b.body.arm) : `${b.body.arm}"`} onChange={(arm) => set({ arm })} />
       <Pills label="Hand" value={b.body.hand} options={[{ v: "right", label: "Right-handed" }, { v: "left", label: "Left-handed" }] as const} onPick={(hand) => set({ hand })} />
