@@ -37,3 +37,9 @@ Football's file: 180 KB.
 ## Still to do
 Stances, quarterback, catches and releases, blocking, rush moves, coverage, kicks, getting up after the play, celebrations,
 walks and runs by position. Not looked at: a full game on a phone, a real iPhone, an online game on two phones.
+
+## On the players session's new bodies (checked Dec 23, 2026, commit 112335f, in a throwaway merge)
+- Tackles, jukes, spins and carrying hold up: arms go round the bigger men, nobody passes through anybody.
+- Merging it: only import lines conflict in `stage3d.ts` and `player3d.ts` (keep both sides' lines). No joint had to move.
+- To look at at that merge: a blocker's or a side tackler's foot sometimes jumps for one frame (`check.html?new=1`), linemen's
+  stances and blocks (still the old drawn ones), and catches with the new hands.
