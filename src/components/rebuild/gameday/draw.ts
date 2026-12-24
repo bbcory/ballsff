@@ -1184,7 +1184,8 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
   }
 
   // Pressure: the edges close in red.
-  if (sim.phase === "live" && sim.pressure > 0.45) {
+  // (His pressure, not a receiver's: a career back or receiver keeps a clear view.)
+  if (sim.phase === "live" && sim.pressure > 0.45 && !sim.userOff) {
     const a = Math.min(0.5, (sim.pressure - 0.45) * 0.9);
     const g = c.createRadialGradient(v.w / 2, v.h * 0.6, v.h * 0.25, v.w / 2, v.h * 0.6, v.h * 0.75);
     g.addColorStop(0, "rgba(220,30,30,0)");

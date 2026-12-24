@@ -397,7 +397,7 @@ export class CareerDown {
         } else if (r.kind === "int") {
           // Was he open when it left? Then it was the throw.
           score = this.ringAtThrow === 0 ? -0.3 : 0;
-          line = "Picked off. Not your throw to make.";
+          line = this.badCalls > 0 ? "Picked off. You called for it with a man on you." : "Picked off. Not your throw to make.";
         } else if (r.note === "Dropped" && this.ringAtThrow === 2) {
           score = -1.6;
           extra["drop"] = 1;
@@ -599,7 +599,11 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
     const p = sim.open[me.id] ?? 0;
     // He had a step when the arm went up: the ball comes out, even if the gap is closing. Otherwise wait for one.
     const step = sim.callOdds >= RING_TIGHT && p > STEP;
-    if (heard && (step || p >= 0.62 || (p >= RING_TIGHT && since > 0.25) || (since > 0.55 && p > LATE - chem * 0.0015))) return void sim.throwTo(me.id, me.y > 16 ? 0.4 : me.y > 8 ? 0.2 : 0.05);
+    // Covered all the way: does he throw it up for him anyway? That's trust. (Off the moment of the call, not the dice,
+    // so a recorded down plays back the same.)
+    const roll = Math.abs(Math.sin(sim.callAt * 1234.5 + me.sx) * 43758.5) % 1;
+    const dare = roll < clamp(0.3 + chem * 0.006, 0.3, 0.9);
+    if (heard && (step || p >= 0.62 || (p >= RING_TIGHT && since > 0.25) || (since > 0.55 && (p > LATE - chem * 0.0015 || dare)))) return void sim.throwTo(me.id, me.y > 16 ? 0.4 : me.y > 8 ? 0.2 : 0.05);
     if (since < CALL_HOLD) return;
   }
   const hot = sim.pressure > 0.65;

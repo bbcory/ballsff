@@ -235,7 +235,7 @@ describe("career football: one down, graded on his own job", () => {
       if (called) (asked++, (came += d.report().extra["tgt"] ? 1 : 0));
     }
     expect(asked).toBeGreaterThan(40);
-    expect(came / asked).toBeGreaterThan(0.68);
+    expect(came / asked).toBeGreaterThan(0.8);
   }, 60_000);
 
   it("calling for it open gets him the ball; calling for it covered costs him", () => {
