@@ -2866,7 +2866,7 @@ export class Rig {
     ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
-    ath.soft = this.trick?.k !== "behind" && this.inFinish < 0.1;
+    ath.soft = this.trick?.clip !== "m_behind" && this.inFinish < 0.1;
     ath.turning = this.inFinish > (this.now?.id === "l_spin" ? 0 : 0.1);
     ath.finish(d, dt, snap);
     if (!cx.has) this.ballWas.copy(cx.ball);
@@ -2902,7 +2902,7 @@ export class Rig {
   private upS: 0 | 1 = 0;
   /** The small things nobody asks for: a hand poking at the dribble, a hand in the lane, a hand up for the ball. */
   private small(ath: Athlete, e: Ent, cx: RigCtx, dt: number, sp: number) {
-    const idle = !e.shot && e.stun <= 0 && e.jump <= 0 && this.up < 0.05 && !this.bit && cx.incoming < 0 && e.hands <= 0;
+    const idle = !ath.playing && !cx.dead && !e.shot && e.stun <= 0 && e.jump <= 0 && this.up < 0.05 && !this.bit && cx.incoming < 0 && e.hands <= 0;
     let dig = 0;
     let up = 0;
     const d = _bp1.copy(cx.ball).sub(this.root.position);
@@ -2929,23 +2929,29 @@ export class Rig {
   }
 
   // ── dribble moves, as the real body does them ───────────────────────────────
-  private trick: { k: string; t: number; T: number; hand: number; sent: boolean } | null = null;
+  private trick: { k: string; t: number; T: number; hand: number; sent: boolean; clip?: Move } | null = null;
+  /** How far the ball is off where the move he is playing has it (his body is never exactly the one it was made on). */
+  private readonly ballOff = new THREE.Vector3();
   private lastMv = 0;
   /** Starts and runs the move he is in; what it returns is how much lower he gets for it. */
   private moveOn(ath: Athlete, e: Ent, ball: boolean, dt: number): number {
-    const d = this.drive;
     const kind = MOVES[e.mk] ?? "cross";
     if (ball && e.mv > this.lastMv) {
       const T = e.mv / 60;
       this.trick = { k: kind, t: 0, T: Math.max(0.42, T + 0.18), hand: ath.hand, sent: false };
       // Which way he is going against the hand he has it in: a crossover needs the ball on the other side.
       const across = (ath.hand > 0 ? 1 : -1) * this.side > 0;
-      if (kind === "between") ath.dribbleMove("between", 0.5);
+      const own = kind === "behind" ? "m_behind" : kind === "inout" || (kind === "cross" && !across) ? "m_inout" : kind === "hesi" ? "m_hesi" : kind === "back" ? "m_back" : null;
+      if (own) {
+        // Made whole, ball and all (scripts/athlete/anim/acts.py), over whatever his feet are doing.
+        this.trick.clip = own;
+        this.trick.T = Math.max(0.5, Math.min(0.68, T + 0.24));
+        this.ballOff.set(0, 0, 0);
+        ath.play(own, this.trick.T, { in: 0.1, out: 0.14, top: true, mirror: ath.hand < 0 });
+      } else if (kind === "between") ath.dribbleMove("between", 0.5);
       else if (kind === "cross") {
-        if (across) ath.dribbleMove("cross", 0.42);
-        else this.trick.k = "inout";
-      } else if (kind === "back") ath.dribbleMove(across ? "cross" : "between", 0.46);
-      else if (kind === "spin") {
+        ath.dribbleMove("cross", 0.42);
+      } else if (kind === "spin") {
         ath.play("spin", 0.56, { in: 0.06, out: 0.14, mirror: ath.hand < 0 });
         this.trick.T = 0.56;
       }
@@ -2957,58 +2963,49 @@ export class Rig {
     const u = m.t / m.T;
     if (u >= 1 || !ball) {
       this.trick = null;
+      if (m.clip) {
+        ath.takeBall(m.clip === "m_behind" ? -m.hand : m.hand);
+        if (!ball && ath.playing === m.clip) ath.quit(0.12);
+      }
       ath.tip[0] = ath.tip[1] = 0;
       if (!ball && ath.playing === "spin") ath.stop();
       return 0;
     }
     const w = Math.sin(Math.PI * u);
-    // (Index 0 is his left arm, which is +x.)
-    const i = m.hand > 0 ? 1 : 0;
-    const x = m.hand > 0 ? -1 : 1;
-    const put = (a: 0 | 1, k: number, px: number, py: number, pz: number) => {
-      d.reachK[a] = k;
-      d.reach[a]!.set(px, py, pz);
-    };
-    const edge = smooth(u / 0.18) * (1 - smooth((u - 0.8) / 0.2));
     ath.tip[0] = ath.tip[1] = 0;
-    if (m.k === "hesi") {
-      // Up out of it like the shot is coming, then down again.
-      return -0.05 * w;
-    }
+    if (m.clip) return 0.012 * w;
     if (m.k === "burst") {
       ath.tip[1] = 0;
       return 0.05 * w;
     }
-    if (m.k === "inout") {
-      // Shown across his body and brought back out, the shoulders selling it.
-      const g = Math.sin(Math.PI * clamp(u / 0.62, 0, 1));
-      put(i, edge, x * (0.15 - 0.17 * g), 0.4 - 0.03 * g, 0.15 + 0.03 * g);
-      ath.tip[0] = -x * 0.24 * g;
-      ath.tip[1] = -x * 0.3 * g;
-      return 0.04 * w;
-    }
-    if (m.k === "behind") {
-      const q = smooth(u / 0.36);
-      if (u < 0.4) put(i, smooth(u / 0.14), x * (0.17 - 0.06 * q), 0.42 - 0.03 * q, 0.06 - 0.22 * q);
-      else put(i, 1 - smooth((u - 0.4) / 0.2), x * 0.1, 0.4, -0.16);
-      // The other hand is there to meet it, just behind his hip.
-      put(i ? 0 : 1, smooth((u - 0.25) / 0.25) * (1 - smooth((u - 0.85) / 0.15)), -x * 0.18, 0.4, -0.04);
-      ath.tip[1] = x * 0.32 * w;
-      return 0.03 * w;
-    }
     return 0.022 * w;
   }
-  private readonly via = new THREE.Vector3();
-  /** The ball off a real dribbler's hand (athlete.ts keeps track of it). */
+  /** The ball off a real dribbler's hand (athlete.ts keeps track of it), or where the move he is doing has it. */
   private realBall(ath: Athlete, dt: number) {
     const m = this.trick;
     const u = m ? m.t / m.T : 0;
-    const hold = !!m && (m.k === "spin" || m.k === "inout" ? u < 0.72 : m.k === "behind" ? !m.sent : false);
-    if (m && m.k === "behind" && !m.sent && u > 0.36) {
-      ath.palm(m.hand > 0 ? 1 : 0, _bp1);
-      m.sent = true;
-      ath.sendBall(this.via.set(0, 0, -0.13), 0.24, CT.ballR, _bp1);
+    if (m?.clip && ath.playing === m.clip && ath.ballIn(_bp1)) {
+      const at = this.root.localToWorld(_bp1.multiplyScalar(this.H));
+      const [, off, floor, land] = marksOf(m.clip);
+      const f = u * (CLIPS[m.clip].n - 1);
+      const palm = (h: 0 | 1) => ath.palm(h, _bp2, _bn).addScaledVector(_bn, CT.ballR).sub(at);
+      const first = m.hand > 0 ? 1 : 0;
+      const last = m.clip === "m_behind" ? (first ? 0 : 1) : first;
+      // On his palm while he has it; on its own way down and up between, ending at the palm that takes it.
+      if (f <= off || f >= land) this.ballOff.copy(palm(f <= off ? first : last));
+      else if (f < floor) this.ballOff.multiplyScalar(Math.max(0, 1 - (dt * (CLIPS[m.clip].n - 1)) / m.T / Math.max(0.5, floor - f)));
+      else this.ballOff.copy(palm(last)).multiplyScalar(((f - floor) / (land - floor)) ** 2);
+      if (!m.sent && f >= floor) {
+        m.sent = true;
+        this.bounces++;
+      }
+      at.add(this.ballOff);
+      at.y = Math.max(at.y, CT.ballR);
+      this.ballPos.lerp(at, Math.max(smooth(this.dribK), smooth(u / 0.15)));
+      this.toLocal(this.ballPos, this.bl);
+      return;
     }
+    const hold = !!m && m.k === "spin" && u < 0.72;
     if (ath.dribble(dt, CT.ballR, _bp1, hold && ath.flight < 0)) this.bounces++;
     // Straight out of a catch it finds his hand over a beat.
     this.ballPos.lerp(_bp1, smooth(this.dribK));

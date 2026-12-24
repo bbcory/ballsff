@@ -29,7 +29,7 @@ while (s.n <= end) {
   const x = rows[r]!, at = s.n - x.n, step = (to - from) / (cols - 1), col = Math.round((at - from) / step), who = q.has("who") ? num("who", 0) : x.e, rig = c3.rigs[who];
   const now = at >= from && col >= 0 && col < cols && Math.round(from + col * step) === at, film = q.get("film") && at >= from && at % 2 === 0;
   if (!now && !film) continue;
-  const a = num("turn", 2.3) + (q.has("turn") ? rig.yaw : 0), p = rig.root.position, D = num("d", 17); look.set(p.x, 3.3 + p.y * 0.75, p.z);
+  const p0 = rig.root.position, a = q.has("turn") ? num("turn", 0) + rig.yaw : p0.z < 47 ? 2.25 : Math.PI - 2.25, p = rig.root.position, D = num("d", 17); look.set(p.x, 3.3 + p.y * 0.75, p.z);
   cam.position.set(p.x + Math.sin(a) * D, look.y + 2.2, p.z + Math.cos(a) * D); cam.lookAt(look);
   c3.rigs.forEach((o: any) => { const v = o.root.position, t = ((v.x - p.x) * Math.sin(a) + (v.z - p.z) * Math.cos(a)); o.root.visible = o === rig || (!q.has("body") && !(t > 0.5 && Math.abs((v.x - p.x) * Math.cos(a) - (v.z - p.z) * Math.sin(a)) < 4.5)); });
   c3.renderer.render(c3.scene, cam);

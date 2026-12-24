@@ -1,6 +1,6 @@
 // Written by scripts/athlete/anim/build.py (see scripts/athlete/README.md). Which file holds what: the bodies, the skeleton and the recorded moves.
 /** Each file is named by what is in it: phones keep them for a year. */
-export const FILES = { nba: "c879a957", nfl: "c879a957", moves: "4867e013", match: "b9ae78e7" } as const;
+export const FILES = { nba: "c879a957", nfl: "c879a957", moves: "4867e013", match: "18f1254b" } as const;
 export const BODIES: Record<"nba" | "nfl", { v: number; t: number }> = {"nba":{"v":8230,"t":14573},"nfl":{"v":6335,"t":10750}};
 export const BONES = ["hips","spine","chest","neck","head","clavp","armp","forep","twistp","handp","fingp","clavn","armn","foren","twistn","handn","fingn","thighp","shinp","footp","toep","thighn","shinn","footn","toen"] as const;
 export const PARENT: readonly number[] = [-1,0,1,2,3,2,5,6,7,7,9,2,11,12,13,13,15,0,17,18,19,0,21,22,23];
