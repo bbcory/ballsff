@@ -2585,18 +2585,16 @@ export class Rig {
       ath.grounded = true;
       return true;
     }
-    if (s && (s.kind === "dunk" || s.kind === "layup" || !s.st)) {
-      if (s.kind === "dunk" || s.kind === "layup") {
-        this.now ??= this.finish ?? plainFinish(e.pl, s.kind, this.righty, s.st);
-        this.finish = null;
-      }
-      const id = s.kind === "dunk" || s.kind === "layup" ? this.now!.id : s.kind;
+    if (s) {
+      this.now ??= this.finish ?? plainFinish(e.pl, s.kind, this.righty, s.st);
+      this.finish = null;
+      const id = this.now.id;
       const [m0, m1, m2, m3] = marksOf(id);
       const lift = s.kind === "ft" ? s.ideal * 0.42 : s.lift;
       const rise = Math.max(1, s.ideal - lift);
       const from = Math.max(m0, m1 - lift / 2);
       if (on !== id) {
-        ath.play(id, 1, { hold: true, in: 0.1, mirror: s.kind === "dunk" || s.kind === "layup" ? this.now!.mirror : !this.righty });
+        ath.play(id, 1, { hold: true, in: 0.1, mirror: this.now.mirror });
         this.shotF = from;
       }
       // Through its marks at an even pace: no gear change as he leaves the floor or lets go.
@@ -2608,7 +2606,7 @@ export class Rig {
       ath.grounded = true;
       return true;
     }
-    if (on === "jumper" || on === "ft" || (on && f0 && on === f0.id)) {
+    if (on && f0 && on === f0.id) {
       ath.runOut(0.22);
       // A celebration takes over.
       return !(this.bit && this.bit.k !== "pass");
@@ -2702,22 +2700,8 @@ export class Rig {
     d.at.y -= 0.004;
     const own = 1 - this.mw;
     const s = e.shot;
-    // A jump shot or a free throw is the recorded one from the chest down; the hands stay on the ball.
     const whole = this.whole(ath, e, cx, dt);
-    const rec = !whole && !!s && (s.kind === "jumper" || s.kind === "ft") && shot >= 0 && s.st !== "hook";
-    if (rec) {
-      const id = s.kind === "ft" ? "ft" : "jumper";
-      if (ath.playing !== id) ath.play(id, 1, { hold: true, in: 0.09, mirror: !this.righty });
-      const up = s.lift / s.ideal;
-      ath.seek(shot < up ? lerp(0.06, 0.25, shot / up) : shot < 1 ? lerp(0.25, 0.41, (shot - up) / (1 - up)) : lerp(0.41, 0.6, clamp(shot - 1, 0, 1)));
-      ath.grounded = ath.square = true;
-    } else if (whole) {
-      // (Steered in `whole`.)
-    } else if (ath.playing === "jumper" || ath.playing === "ft") {
-      ath.release(0.22);
-    }
-    d.body = rec ? own * 0.25 : own;
-    d.legs = rec ? 0 : own;
+    d.body = d.legs = own;
     d.look = 0.9;
     d.arms[0] = 1 - this.armR * this.mw;
     d.arms[1] = 1 - this.armL * this.mw;

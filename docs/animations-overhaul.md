@@ -72,9 +72,15 @@ No clearly licensed free American football recordings were found (no tackles or 
   mostly over before they are seen. Showing them needs the gameplay chat to give those a longer takeoff.
 - **Cost:** 210 KB more to download. Ten players take about 1.5 ms a frame on this PC, drawing not counted.
 
+## Third set: jump shots and free throws (Dec 24, 2026, waiting for Cory's OK)
+- `anim/shots.py`. **Seven forms** a man keeps for life: textbook, high release, feet swing out, heels up, big man, off the
+  shoulder, leg kick. **Seven for what he is doing:** catch and shoot, pull-up, step-back, fadeaway, turnaround, hook, runner.
+  **Three routines** at the line, one a man. Picked in `finishes.ts` like the dunks, so both phones agree.
+- **Career:** fadeaway, hook and floater show when the game says so; his release set has its own form (set, quick, lightning).
+- **Limit:** the turn of a turnaround is mostly over before it is seen (0.2 s from the button to takeoff).
+
 ### Still weak
 - Behind the back, in-and-out, hesitation, contests, rebounds, blocks and celebrations are still drawn by hand.
-- Career's fade, hook and runner floater have the new legs, old arms.
 - Backing up on offense his arms still hang.
 - A pass has no wind-up: the game throws the ball the moment the button is pressed. Fixing that means the gameplay chat's files.
 - Football uses the repaired feet but has not been looked at yet.
