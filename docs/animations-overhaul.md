@@ -68,13 +68,23 @@ No clearly licensed free American football recordings were found (no tackles or 
 - **Smoothed (Dec 24):** poses that don't meet are joined over 0.2 s (`cushion` in `athlete.ts`), whole moves are read through a
   curve, and a hand lets go of the ball or the rim over a beat. Sudden jumps in a dunk or layup: about 7 each -> about 2.
   `scripts/athlete/meter.html` counts them in real play (`&deep=1&r=88&rim=95` move by move), `rims.html?...&trace` finds them.
-- **Limits:** outside Career the game gives 0.13 s between the button and takeoff, so the steps of the Euro, hop and spin are
-  mostly over before they are seen. Showing them needs the gameplay chat to give those a longer takeoff.
+- **Steps before the lay-up (Dec 24; Cory said yes to this one gameplay change):** the Euro step, hop step and spin finish take
+  off after 20 steps of the game's clock instead of 8 (`FOOT_STEPS` in `play/shot.ts`), with the perfect release as much later.
+  A lay-up within two seconds of a dribble move gets one: crossover, between and behind the back -> Euro; hesitation, in and
+  out and blow-by -> hop; spin -> spin. Always the same from the same move for a person; the computer's men don't repeat the last
+  one. `e.shot.foot` says which, and it goes to the other phone. Defenders jump that much later too. Career: only a chosen Euro step.
+  Same drives with and without it (`scripts/athlete/footwork.ts`): makes and blocks within about 2 points, fouls within 1.
 - **Cost:** 210 KB more to download. Ten players take about 1.5 ms a frame on this PC, drawing not counted.
+
+## Third set: jump shots and free throws (Dec 24, 2026, waiting for Cory's OK)
+- `anim/shots.py`. **Seven forms** a man keeps for life: textbook, high release, feet swing out, heels up, big man, off the
+  shoulder, leg kick. **Seven for what he is doing:** catch and shoot, pull-up, step-back, fadeaway, turnaround, hook, runner.
+  **Three routines** at the line, one a man. Picked in `finishes.ts` like the dunks, so both phones agree.
+- **Career:** fadeaway, hook and floater show when the game says so; his release set has its own form (set, quick, lightning).
+- **Limit:** the turn of a turnaround is mostly over before it is seen (0.2 s from the button to takeoff).
 
 ### Still weak
 - Behind the back, in-and-out, hesitation, contests, rebounds, blocks and celebrations are still drawn by hand.
-- Career's fade, hook and runner floater have the new legs, old arms.
 - Backing up on offense his arms still hang.
 - A pass has no wind-up: the game throws the ball the moment the button is pressed. Fixing that means the gameplay chat's files.
 - Football uses the repaired feet but has not been looked at yet.

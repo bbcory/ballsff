@@ -262,7 +262,7 @@ def step(m, s, at, pitch, w, turn, pole):
     fwd = JP[ID["toe" + s]] - JP[ID["foot" + s]]
     yaw0 = np.arctan2(fwd[0], fwd[2])
     pit = curve(pitch, m.n)[:, 0]
-    a, b = np.flatnonzero(m.up)[[0, -1]]
+    a, b = np.flatnonzero(m.up)[[0, -1]] if m.up.any() else (m.n, m.n)
     near = np.clip(np.maximum(a + 2 - np.arange(m.n), np.arange(m.n) - b + 2) / 2, 0, 1)
     at = at.copy()
     at[:, 1] = np.maximum(at[:, 1], (0.0418 + 0.088 * np.sin(np.clip(pit, 0, 1.2))) * near + (1 - near) * -1 * (near == 0) + (near > 0) * (1 - near) * 0.03)

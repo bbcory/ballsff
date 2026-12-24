@@ -1,5 +1,5 @@
 /**
- * Which dunk or layup a man does. Every one of them fits the game's own takeoff and release, so this only changes how
+ * Which dunk, layup or jump shot a man does. Every one of them fits the game's own takeoff and release, so this only changes how
  * it looks, never whether it goes in.
  *
  * Both phones in an online game have to show the same one, so the choice rests only on what both already have: what
@@ -8,11 +8,12 @@
  */
 import { CT } from "@/lib/rebuild/nba/play/court";
 import type { Ent, Ev, MoveKind, PPlayer } from "@/lib/rebuild/nba/play/sim";
+import type { Foot, ShotKind } from "@/lib/rebuild/nba/play/shot";
 import type { Move } from "@/components/rebuild/athlete/athlete-data";
 
 /** What was going on when he went up. */
 export interface Scene {
-  kind: "dunk" | "layup";
+  kind: ShotKind;
   /** The game step he went up on. */
   n: number;
   /** Degrees off straight down the middle (90 = along the baseline), and whether he came from his own right. */
@@ -25,6 +26,8 @@ export interface Scene {
   fast: boolean;
   /** The dribble move he has just made, if any. */
   move: MoveKind | null;
+  /** The steps the game has him taking. */
+  foot?: Foot | undefined;
 }
 export interface Finish {
   id: Move;
@@ -80,9 +83,6 @@ export const LAYUPS: Row[] = [
   { id: "l_scoop", w: (p, s) => when(big(p), 0.5, 1.6) * when(s.fast, 1.5, 1) * when(s.quick, 0.4, 1) },
   { id: "l_roll", w: (p, s) => when(p.a.ins >= 62, 1.6, 0.6) * when(s.fast, 1.6, 1) },
   { id: "l_rev", w: (p, s) => when(s.wide > 34, 2.6, 0.5) * when(big(p), 0.5, 1) },
-  { id: "l_euro", w: (p, s) => when(big(p), 0.3, 1.5) * when(s.move !== null, 1.8, 1) * when(s.fast, 1.5, 1) * when(s.quick, 0.2, 1), left: true },
-  { id: "l_hop", w: (p, s) => 1.3 * when(s.move !== null, 1.6, 1) * when(s.fast, 0.4, 1) },
-  { id: "l_spin", w: (p, s) => when(s.move === "spin", 5, when(p.a.hnd >= 72, 0.9, 0.2)) * when(s.fast || s.quick, 0.2, 1), left: true },
   { id: "l_float", w: (p, s) => when(small(p), 1.8, when(big(p), 0.3, 1)) * when(s.fast, 0.3, 1) },
   { id: "l_under", w: (p, s) => 1.4 * when(s.quick, 1.5, 1) * when(s.fast, 0.3, 1) },
   { id: "l_power", w: (p, s) => when(big(p), 3, when(small(p), 0.4, 1)) * when(s.quick || s.put, 2, 1) * when(s.fast, 0.3, 1) },
@@ -91,6 +91,12 @@ export const LAYUPS: Row[] = [
   { id: "l_switch", w: (p, s) => when(p.a.hnd >= 66 && !big(p), 1.3, 0.2) * when(s.quick, 0.5, 1), left: true },
 ];
 
+/** The ones with steps in them: only when the game gives him the time on the floor for it (shot.ts FEET). */
+export const STEPS: Row[] = [
+  { id: "l_euro", w: () => 1, left: true },
+  { id: "l_hop", w: () => 1 },
+  { id: "l_spin", w: () => 1, left: true },
+];
 /** Career: the set he picked is what shows, every time. A set with room in it still varies inside itself. */
 const CHOSEN: Record<string, Move[]> = {
   one: ["d_one", "d_glide", "d_base"],
@@ -103,7 +109,45 @@ const CHOSEN: Record<string, Move[]> = {
 };
 /** Career, with nothing special on: the plain ones, never one he would have to unlock. */
 const PLAIN_LAY: Move[] = ["l_over", "l_power", "l_quick", "l_high", "l_scoop"];
-const ROW = new Map([...DUNKS, ...OOPS, ...PUTS, ...LAYUPS].reverse().map((r) => [r.id, r]));
+const ROW = new Map([...DUNKS, ...OOPS, ...PUTS, ...LAYUPS, ...STEPS].reverse().map((r) => [r.id, r]));
+
+/** A man has one jump shot, and one routine at the line, for as long as he plays. */
+const FORMS: { id: Move; w: (p: PPlayer) => number }[] = [
+  { id: "j_pure", w: () => 1.2 },
+  { id: "j_high", w: (p) => when(p.ht >= 80, 1.6, 0.8) },
+  { id: "j_sweep", w: (p) => when(big(p), 0.4, 1.2) },
+  { id: "j_tuck", w: (p) => when(big(p), 0.4, 1) },
+  { id: "j_push", w: (p) => when(big(p), 2.2, 0.3) },
+  { id: "j_side", w: (p) => when(small(p), 1.3, 0.8) },
+  { id: "j_kick", w: (p) => when(big(p), 0.3, 1) },
+];
+const LINE: Move[] = ["f_pure", "f_deep", "f_still"];
+/** Career's special jump shots, and what his release does to his form. */
+const SHOTS: Record<string, Move> = { fade: "j_fade", hook: "j_hook", floater: "j_run" };
+const RELEASE: Record<string, Move> = { set: "j_push", quick: "j_catch", lightning: "j_high" };
+const HANG0 = { hang: 0, both: false };
+
+export function formOf(p: PPlayer): Move {
+  const all = FORMS.map((f) => ({ id: f.id, w: f.w(p) }));
+  let u = roll("form", p.id) * all.reduce((t, x) => t + x.w, 0);
+  return (all.find((x) => (u -= x.w) <= 0) ?? all[0]!).id;
+}
+/** His own form, unless what he is doing calls for something else. */
+function pickShot(p: PPlayer, s: Scene, righty: boolean, st: string): Finish {
+  const me = (id: Move): Finish => ({ id, mirror: !righty, ...HANG0 });
+  if (s.kind === "ft") return me(LINE[Math.floor(roll("line", p.id) * LINE.length)]!);
+  if (SHOTS[st]) return me(SHOTS[st]!);
+  const h = roll("shot", s.n, p.id);
+  if (s.move === "back") return me("j_step");
+  if (s.move === "spin") return me(h < 0.6 ? "j_turn" : "j_fade");
+  if (s.move) return me(h < 0.65 ? "j_pull" : formOf(p));
+  const own = p.cx?.an?.["jumper"];
+  if (own && RELEASE[own]) return me(RELEASE[own]!);
+  if (s.quick) return me(h < 0.55 ? "j_catch" : formOf(p));
+  // (Career: a fadeaway or a turnaround there is a post move he has to pick.)
+  if (big(p) && !p.cx && h < 0.2) return me(h < 0.08 ? "j_hook" : h < 0.14 ? "j_turn" : "j_fade");
+  return me(h > 0.86 ? "j_pull" : formOf(p));
+}
 
 /** 0…1 out of a few words and numbers, the same on every phone. */
 export function roll(...of: (string | number)[]): number {
@@ -116,7 +160,8 @@ export function roll(...of: (string | number)[]): number {
 
 /** The pick. `not` = what he, and the game, did last (newest first): not again if there is anything else. */
 export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: readonly string[] = []): Finish {
-  const set = CHOSEN[st];
+  if (s.kind === "jumper" || s.kind === "ft") return pickShot(p, s, righty, st);
+  const set = s.foot ? ([`l_${s.foot}`] as Move[]) : CHOSEN[st];
   const rows = set ? set.map((id) => ROW.get(id)!) : s.kind === "layup" ? (p.cx ? PLAIN_LAY.map((id) => ROW.get(id)!) : LAYUPS) : s.oop ? OOPS : s.put ? PUTS : DUNKS;
   // Everybody leans to a few of his own.
   const at = rows.map((r) => ({ r, w: (set ? 1 : r.w(p, s)) * (0.45 + 1.4 * roll(p.id, r.id)) }));
@@ -160,7 +205,7 @@ export class Finishes {
     }
     if (ev.k === "move") this.moved[ev.e] = { n: ev.n, k: ev.move };
     else if (ev.k === "flip") this.stop = ev.live ? ev.n : -9999;
-    if (ev.k !== "gather" || (ev.kind !== "dunk" && ev.kind !== "layup")) return null;
+    if (ev.k !== "gather") return null;
     const e = ents[ev.e];
     if (!e) return null;
     const ago = (l: (number | undefined)[]) => ev.n - (l[ev.e] ?? -9999);
@@ -178,13 +223,15 @@ export class Finishes {
       quick: ago(this.got) < 50,
       fast: ev.n - this.stop < 330,
       move: mv && ev.n - mv.n < 75 ? mv.k : null,
+      foot: e.shot?.foot,
     };
+    if (ev.kind === "jumper" || ev.kind === "ft") return pickFinish(e.pl, s, righty(ev.e), e.shot?.st);
     const mine = this.his.get(e.pl.id) ?? [];
-    const f = pickFinish(e.pl, s, righty(ev.e), e.shot?.st, [...mine.slice(0, 2), ...this.all.slice(0, 1), ...mine.slice(2)]);
+    const f = pickFinish(e.pl, s, righty(ev.e), e.shot?.st, [...mine.slice(0, 2), ...this.all.slice(0, 3), ...mine.slice(2)]);
     this.his.set(e.pl.id, [f.id, ...mine].slice(0, 4));
-    this.all = [f.id, ...this.all].slice(0, 2);
+    this.all = [f.id, ...this.all].slice(0, 3);
     return f;
   }
 }
 /** Nobody said which (the bench, a phone that joined in the middle of one). */
-export const plainFinish = (p: PPlayer, kind: "dunk" | "layup", righty: boolean, st = ""): Finish => pickFinish(p, { kind, n: 0, wide: 0, right: righty, oop: false, put: false, quick: false, fast: false, move: null }, righty, st);
+export const plainFinish = (p: PPlayer, kind: ShotKind, righty: boolean, st = "", foot?: Foot): Finish => pickFinish(p, { kind, n: 0, wide: 0, right: righty, oop: false, put: false, quick: false, fast: false, move: null, foot }, righty, st);

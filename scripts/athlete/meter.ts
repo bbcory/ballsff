@@ -42,7 +42,7 @@ for (const seed of seeds) {
       if (e.shot) had[i] = e.shot.kind; else if (e.since > 40) had[i] = "";
       was[i] = doing; time[doing] = (time[doing] ?? 0) + 1 / 3600;
       ath.root.updateMatrixWorld(true);
-      const H = rig.H, on = String(ath.playing ?? ""), fin = /^[dl]_/.test(on);
+      const H = rig.H, on = String(ath.playing ?? ""), fin = /^[dljf]_/.test(on);
       if (fin && lastOn[i] !== on) (each[on] ??= { n: 0, at: {} }).n++;
       lastOn[i] = on;
       WATCH.forEach(([part, b], k) => {

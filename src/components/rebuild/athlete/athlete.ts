@@ -163,13 +163,25 @@ const smooth = (t: number) => {
 
 /** Thumb first, then pointing to little finger: knuckle, middle joint and tip, from the wrist (along the fingers, away from
  *  the thumb, out of the palm; heights). */
-const FINGERS = [
-  [[0.0405, -0.0225, 0.0155], [0.0545, -0.0367, 0.0283], [0.069, -0.045, 0.036]],
-  [[0.067, -0.0165, 0.005], [0.0895, -0.018, 0.0112], [0.115, -0.016, 0.02]],
-  [[0.069, 0.002, 0.004], [0.0935, 0.0055, 0.01], [0.122, 0.006, 0.018]],
-  [[0.0655, 0.0155, 0.0045], [0.0865, 0.0235, 0.0085], [0.113, 0.027, 0.017]],
-  [[0.059, 0.0265, 0.005], [0.0725, 0.0335, 0.01], [0.089, 0.043, 0.016]],
-] as const;
+const FINGERS = {
+  /** The first bodies: fingers nearly straight and apart. */
+  flat: [
+    [[0.0405, -0.0225, 0.0155], [0.0545, -0.0367, 0.0283], [0.069, -0.045, 0.036]],
+    [[0.067, -0.0165, 0.005], [0.0895, -0.018, 0.0112], [0.115, -0.016, 0.02]],
+    [[0.069, 0.002, 0.004], [0.0935, 0.0055, 0.01], [0.122, 0.006, 0.018]],
+    [[0.0655, 0.0155, 0.0045], [0.0865, 0.0235, 0.0085], [0.113, 0.027, 0.017]],
+    [[0.059, 0.0265, 0.005], [0.0725, 0.0335, 0.01], [0.089, 0.043, 0.016]],
+  ],
+  /** The modelled man (hero.ts): already curled, closer together (`relax` in scripts/athlete/hero/base.py). */
+  eased: [
+    [[0.0385, -0.026, 0.0185], [0.044, -0.0312, 0.034], [0.057, -0.037, 0.052]],
+    [[0.067, -0.0165, 0.0055], [0.084, -0.0187, 0.013], [0.099, -0.021, 0.036]],
+    [[0.069, 0.002, 0.0065], [0.0885, 0.0036, 0.0155], [0.102, 0.006, 0.04]],
+    [[0.0655, 0.017, 0.0055], [0.0802, 0.0225, 0.013], [0.089, 0.026, 0.039]],
+    [[0.0595, 0.0265, 0.0055], [0.063, 0.032, 0.0095], [0.068, 0.035, 0.032]],
+  ],
+} as const;
+export type HandPose = keyof typeof FINGERS;
 /** Each hand's own directions in the standing mesh: along the fingers, away from the thumb, out of the palm. */
 const HANDS = ([["handp", "fingp"], ["handn", "fingn"]] as const).map(([h, f], s) => {
   const along = J[BI[f]]!.clone().sub(J[BI[h]]!).normalize();
@@ -188,23 +200,28 @@ interface Digit {
   /** What it bends about, and what it spreads about. */
   bend: THREE.Vector3;
   wide: THREE.Vector3;
+  /** How far it is bent already in the standing mesh, against the joint before it. */
+  bent: number;
 }
-const DIGITS: Digit[] = HANDS.flatMap((h, s) =>
-  FINGERS.flatMap((f, finger) => {
+const digitsOf = (pose: HandPose): Digit[] => HANDS.flatMap((h, s) =>
+  FINGERS[pose].flatMap((f, finger) => {
+    // Fingers close toward the palm; the thumb closes across it.
+    const to = finger ? h.out : h.wide.clone().multiplyScalar(0.8).addScaledVector(h.out, 0.6);
     const p = f.map(([a, w, o]) => J[h.hand]!.clone().addScaledVector(h.along, a).addScaledVector(h.wide, w).addScaledVector(h.out, o));
     return [0, 1].map((joint) => {
       const d = p[joint + 1]!.clone().sub(p[joint]!).normalize();
-      // Fingers close toward the palm; the thumb closes across it.
-      const to = finger ? h.out : h.wide.clone().multiplyScalar(0.8).addScaledVector(h.out, 0.6);
-      return { side: s as 0 | 1, finger, joint, on: joint ? NB + s * 10 + finger * 2 : finger ? h.fing : h.hand, at: p[joint]!, tip: p[joint + 1]!, bend: d.clone().cross(to).normalize(), wide: h.out.clone().multiplyScalar(s ? -1 : 1) };
+      const toward = (i: number) => Math.asin(clamp(p[i + 1]!.clone().sub(p[i]!).normalize().dot(to), -1, 1));
+      return { side: s as 0 | 1, finger, joint, on: joint ? NB + s * 10 + finger * 2 : finger ? h.fing : h.hand, at: p[joint]!, tip: p[joint + 1]!, bend: d.clone().cross(to).normalize(), wide: h.out.clone().multiplyScalar(s ? -1 : 1), bent: toward(joint) - (joint ? toward(0) : 0) };
     });
   }),
 );
+const DIGITS: Record<HandPose, Digit[]> = { flat: digitsOf("flat"), eased: digitsOf("eased") };
 /** Which of the 25 a joint belongs to (itself, or the hand a finger is on). */
-export const hostOf = (i: number) => (i < NB ? i : DIGITS[i - NB]!.finger ? HANDS[DIGITS[i - NB]!.side]!.fing : HANDS[DIGITS[i - NB]!.side]!.hand);
+export const hostOf = (i: number) => (i < NB ? i : HANDS[i - NB < 10 ? 0 : 1]![(i - NB) % 10 > 1 ? "fing" : "hand"]);
 /** Shares a hand's corners out to its fingers. `at(i, k)` = corner i in the standing mesh, in heights. Works on any body made
  *  from the same hand; one without fingers there is left as it was. */
-export function fingerSkin(v: number, at: (i: number, k: number) => number, bi: Uint8Array | Uint16Array, bw: Uint8Array) {
+export function fingerSkin(v: number, at: (i: number, k: number) => number, bi: Uint8Array | Uint16Array, bw: Uint8Array, pose: HandPose = "flat") {
+  const digits = DIGITS[pose];
   const q = new THREE.Vector3();
   const seg = (p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3) => {
     const l = a.distanceTo(b);
@@ -224,8 +241,8 @@ export function fingerSkin(v: number, at: (i: number, k: number) => number, bi: 
       let f = -1;
       let [t1, t2] = [0, 0];
       for (let n = 0; n < 5; n++) {
-        const a = DIGITS[s * 10 + n * 2]!;
-        const b = DIGITS[s * 10 + n * 2 + 1]!;
+        const a = digits[s * 10 + n * 2]!;
+        const b = digits[s * 10 + n * 2 + 1]!;
         const [x1, d1] = seg(q, a.at, a.tip);
         const [x2, d2] = seg(q, b.at, b.tip);
         if (Math.min(d1, d2) < near) [near, f, t1, t2] = [Math.min(d1, d2), n, d2 < d1 ? 1 : x1, x2];
@@ -593,7 +610,8 @@ export class Athlete {
   constructor(
     readonly H: number,
     build: Build = PLAIN_BUILD,
-    fingers = false,
+    /** Finger joints, for a body whose hands were made this way. */
+    private readonly hands: HandPose | null = null,
   ) {
     this.at = jointsOf(build);
     BONES.forEach((_, i) => {
@@ -605,10 +623,10 @@ export class Athlete {
       (pa < 0 ? this.root : this.bones[pa]!).add(b);
       this.bones.push(b);
     });
-    if (fingers)
-      for (const d of DIGITS) {
+    if (hands)
+      for (const d of DIGITS[hands]) {
         const b = new THREE.Bone();
-        b.position.copy(d.at).sub(d.on < NB ? J[d.on]! : DIGITS[d.on - NB]!.at).multiplyScalar(H);
+        b.position.copy(d.at).sub(d.on < NB ? J[d.on]! : DIGITS[hands][d.on - NB]!.at).multiplyScalar(H);
         (d.on < NB ? this.bones[d.on]! : this.digits[d.on - NB]!).add(b);
         this.digits.push(b);
       }
@@ -628,7 +646,7 @@ export class Athlete {
   bindHeights(mesh: THREE.SkinnedMesh) {
     this.root.add(mesh);
     const inverse = this.at.map((p) => new THREE.Matrix4().makeScale(this.H, this.H, this.H).setPosition(-p.x * this.H, -p.y * this.H, -p.z * this.H));
-    for (const d of this.digits.length ? DIGITS : []) {
+    for (const d of this.hands ? DIGITS[this.hands] : []) {
       const p = d.at.clone().sub(J[hostOf(d.on)]!).add(this.at[hostOf(d.on)]!);
       inverse.push(new THREE.Matrix4().makeScale(this.H, this.H, this.H).setPosition(-p.x * this.H, -p.y * this.H, -p.z * this.H));
     }
@@ -1073,8 +1091,8 @@ export class Athlete {
       this.bones[HANDS[s]!.fing]!.quaternion.slerp(ONE, 0.85);
       for (let i = 0; i < c.length; i++) c[i] = c[i]! + (to[i]! - c[i]!) * k;
       for (let i = 0; i < 10; i++) {
-        const d = DIGITS[s * 10 + i]!;
-        const q = this.digits[s * 10 + i]!.quaternion.setFromAxisAngle(d.bend, c[i]!);
+        const d = DIGITS[this.hands!][s * 10 + i]!;
+        const q = this.digits[s * 10 + i]!.quaternion.setFromAxisAngle(d.bend, c[i]! - (d.bent - DIGITS.flat[s * 10 + i]!.bent));
         if (!d.joint) q.premultiply(_q.setFromAxisAngle(d.wide, SPREAD[d.finger]! * c[10]!));
       }
     }

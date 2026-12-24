@@ -3,7 +3,7 @@ import type { NAttrs } from "@/lib/rebuild/nba/types";
 import { GuestLink, HostLink } from "@/lib/rebuild/nba/play/net";
 import { HoopSim, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { CLIPS } from "@/components/rebuild/athlete/athlete-data";
-import { DUNKS, Finishes, LAYUPS, pickFinish, type Scene } from "./finishes";
+import { DUNKS, Finishes, formOf, LAYUPS, pickFinish, STEPS, type Scene } from "./finishes";
 
 const attrs = (v: number): NAttrs => ({ ins: v, mid: v, tp: v, ft: v, hnd: v, pas: v, orb: v, drb: v, idf: v, pdf: v, stl: v, blk: v, ath: v, iq: v });
 const POS = ["PG", "SG", "SF", "PF", "C"] as const;
@@ -25,9 +25,11 @@ describe("dunks and layups", () => {
         for (; at < sim.events.length; at++) {
           const ev = sim.events[at]!;
           const f = fin.see(ev, sim.ents, right);
-          if (!f || ev.k !== "gather") continue;
+          if (!f || ev.k !== "gather" || !/^[dl]_/.test(f.id)) continue;
           const id = sim.ents[ev.e]!.pl.id;
-          expect(last.get(id)).not.toBe(f.id);
+          const foot = sim.ents[ev.e]!.shot?.foot;
+          expect(foot ? `l_${foot}` : f.id).toBe(f.id);
+          if (!foot) expect(last.get(id)).not.toBe(f.id);
           last.set(id, f.id);
           (f.id.startsWith("d_") ? seen.d : seen.l).push(f.id);
         }
@@ -69,6 +71,19 @@ describe("dunks and layups", () => {
     expect(same).toBe(ha.size);
   }, 60_000);
 
+  it("a man keeps his own jump shot, and the team has different ones", () => {
+    const men = Array.from({ length: 40 }, (_, i) => ({ ...roster(80, `m${i}`)[i % 5]! }));
+    for (const p of men) for (let n = 0; n < 30; n++) expect(pickFinish(p, scene({ n, kind: "ft" }), true).id).toBe(pickFinish(p, scene({ n: n + 99, kind: "ft" }), true).id);
+    expect(new Set(men.map(formOf)).size).toBeGreaterThanOrEqual(6);
+    const p = men[0]!;
+    const plain = Array.from({ length: 200 }, (_, n) => pickFinish(p, scene({ n, kind: "jumper" }), true).id);
+    expect(plain.filter((id) => id === formOf(p)).length).toBeGreaterThan(120);
+    expect(pickFinish(p, scene({ kind: "jumper", move: "back" }), true).id).toBe("j_step");
+    const c = { ...p, cx: {} as never };
+    expect(pickFinish(c, scene({ kind: "jumper" }), true, "fade").id).toBe("j_fade");
+    expect(pickFinish(c, scene({ kind: "jumper" }), true, "floater").id).toBe("j_run");
+  });
+
   it("Career shows the set he picked", () => {
     const p = { ...roster(90, "c")[0]!, cx: {} as never };
     for (let n = 0; n < 40; n++) {
@@ -83,7 +98,7 @@ describe("dunks and layups", () => {
   });
 
   it("every one of them has a clip with its marks and its ball", () => {
-    for (const r of [...DUNKS, ...LAYUPS]) {
+    for (const r of [...DUNKS, ...LAYUPS, ...STEPS]) {
       const c = CLIPS[r.id] as unknown as { n: number; b?: number; marks?: number[] };
       expect(c.marks?.length).toBe(5);
       expect(c.b).toBeGreaterThan(0);

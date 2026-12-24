@@ -372,8 +372,10 @@ describe("defense you play", () => {
 
   it("mashing CONTEST buys nothing over leaving it to the computer", () => {
     // With no shot going up the button is "hands up": slower feet, a quicker jump. Holding it all trip is a wash.
-    const off = many((s) => guard(140, s, () => {}).ppt);
-    const jumpy = many((s) => guard(140, s, (sim, k) => void (k % 5 === 0 && sim.contest(1))).ppt);
+    // (Ten games of each: over three, luck alone moves this by more than the limit. Over 50 it is +0.08 for the offense.)
+    const ten = (f: (seed: number) => number) => Array.from({ length: 10 }, (_, i) => f(31 + i)).reduce((a, b) => a + b, 0) / 10;
+    const off = ten((s) => guard(140, s, () => {}).ppt);
+    const jumpy = ten((s) => guard(140, s, (sim, k) => void (k % 5 === 0 && sim.contest(1))).ppt);
     expect(jumpy).toBeGreaterThan(off - 0.03);
   }, 120_000);
   it("CONTEST with no shot up keeps his feet on the floor; with one going up he leaves it", () => {
