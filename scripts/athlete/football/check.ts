@@ -41,9 +41,9 @@ for (let p = 0; p < n; p++) {
       was.set(e.id, now);
     }
   };
-  for (let i = 0; i < 6; i++) frame(false);
+  for (let i = 0; i < N("pre", 90); i++) frame(i > 5);
   sim.snap(); let end = 0, k = 0;
-  while (end < 75 && k++ < 700) {
+  while (end < N("after", 240) && k++ < 900) {
     if (!sim.result) { run || sim.phase !== "run" ? botStep(sim) : cpuCarry(sim); if (sim.phase === "run" && sim.runT > 0.3) { const x = rnd.next(); if (x < 0.012) sim.juke(rnd.next() < 0.5 ? -1 : 1); else if (x < 0.016) sim.spin(); else if (x < 0.024) sim.truck(); else if (x < 0.0265) sim.dive(); } } else end++;
     sim.step(); frame(true);
   }

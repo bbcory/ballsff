@@ -1,5 +1,5 @@
 """Makes football's own moves file (public/rebuild-data/athlete/football-<hash>.bin) and football-data.ts from carry.py,
-tackle.py and receive.py. Basketball's and the shared files are not touched. blender -b --python scripts/athlete/football/build.py
+tackle.py, receive.py, stand.py and line.py. Basketball's and the shared files are not touched. blender -b --python scripts/athlete/football/build.py
 In the file each move is: how many frames are kept, then for each how many frames on it is, its planted feet, and how far the
 turns of 23 joints and the hips have changed since the last one (a byte each, or 128 and two bytes). A frame that the ones
 round it already say is left out; the app fills it in again (athlete.ts footballMoves)."""
@@ -7,7 +7,7 @@ import hashlib, os, struct, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-import carry, receive, tackle
+import carry, line, receive, stand, tackle
 
 OUT = os.path.join(REPO, "public/rebuild-data/athlete")
 DATA = os.path.join(REPO, "src/components/rebuild/athlete/football-data.ts")
@@ -47,6 +47,8 @@ def thin(q, h, c, a=0.045, d=0.005):
 moves = {k: ([v], False) for k, v in carry.make().items() if k != "run"}
 moves.update({k: (v, True) for k, v in tackle.make().items()})
 moves.update({k: (v, k in receive.GROUND) for k, v in receive.make().items()})
+moves.update({k: (v, False) for k, v in stand.make().items()})
+moves.update({k: (v, k in line.GROUND) for k, v in line.make().items()})
 
 
 def write():
@@ -65,7 +67,7 @@ def write():
                 for e in x[j] - was:
                     a += struct.pack("b", e) if -128 < e < 128 else struct.pack("<bh", -128, e)
                 was = x[j]
-            rows.append(f"  {k}{'' if i == 0 else 'bc'[i - 1]}: [{len(q)}, {o}],")
+            rows.append(f"  {k}{'' if i == 0 else 'bc'[i - 1]}: [{len(q)}, {o}{', 1' if m.get('loop') else ''}],")
             kept += len(f)
             buf.append(a)
             o += len(a)
@@ -77,11 +79,11 @@ def write():
             os.remove(os.path.join(OUT, f))
     open(f"{OUT}/football-{name}.bin", "wb").write(data)
     open(DATA, "w", encoding="utf8", newline="\n").write(
-        "// Written by scripts/athlete/football/build.py. Football's own moves: [frames, where in the file].\n"
+        "// Written by scripts/athlete/football/build.py. Football's own moves: [frames, where in the file, 1 = goes round].\n"
         "// A two-man move is two of them on the same ground: the runner, then the tackler (b), then a second one (c).\n"
         f'export const FOOTBALL_FILE = "{name}";\n'
         f"/** Which joints the file holds. */\nexport const FOOTBALL_KEEP: readonly number[] = {KEEP};\n"
-        "export const FOOTBALL = {\n" + "\n".join(rows) + "\n} as const satisfies Record<string, readonly [number, number]>;\nexport type FootballMove = keyof typeof FOOTBALL;\n")
+        "export const FOOTBALL = {\n" + "\n".join(rows) + "\n} as const satisfies Record<string, readonly [number, number, 1?]>;\nexport type FootballMove = keyof typeof FOOTBALL;\n")
     print("moves", len(rows), "frames", full, "kept", kept, "bytes", len(data), name)
 
 

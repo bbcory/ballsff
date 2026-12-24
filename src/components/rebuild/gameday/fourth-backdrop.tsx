@@ -5,7 +5,7 @@
 import { useEffect, useRef } from "react";
 
 import type { Kit } from "./draw";
-import { kickUnit } from "./kick-meter";
+import { kickUnit } from "./kick-unit";
 import type { Stage } from "./stage3d";
 
 export function FourthBackdrop({ kit, yl }: { kit: Kit; yl: number }) {

@@ -151,4 +151,79 @@ export function breakMove(m: Man, when: number, last: string | undefined, turn: 
   return choose(Math.abs(turn) < 1.05 ? [["brSpeed", 1], ["brPlant", 0.6]] : [["brPlant", 1], ["brStutter", 0.7], ["brSpeed", 0.35]], m.seed, when, last);
 }
 
+// ── standing his ground ──────────────────────────────────────────────────────
+/** How he lines up. `wide` = yards from the ball, `deep` = yards off the line, `under` = the quarterback is under center. */
+export function stance(role: string, side: "o" | "d", m: Man, when: number, at: { wide: number; deep: number; under: boolean; left: boolean }): { id: string; flip: boolean } {
+  const pick = (of: readonly Choice[]) => choose(of, m.seed, when);
+  if (role === "K") return { id: "kkReady", flip: false };
+  if (side === "o") {
+    if (role === "QB") return { id: at.under ? "stQbUnder" : "stQbGun", flip: false };
+    // (The whole line does the same, and it goes by the spot of the ball, so it gives nothing away.)
+    if (role.startsWith("OL")) return { id: role === "OL2" || mixed(when, 41) < 0.6 ? "stOl3" : "stOl2", flip: at.left };
+    if (role === "TE" && at.wide < 7) return { id: "stOl3", flip: at.left };
+    if (role === "RB" && at.deep > 1.5) return { id: pick([["stRb1", 1], ["stRb2", 0.8]]), flip: false };
+    return { id: pick([["stWr1", 1], ["stWr2", 0.9], ["stWr3", 0.5]]), flip: at.left };
+  }
+  if (role.startsWith("DL")) return { id: pick(at.wide > 3.2 && m.wt < 285 ? [["stEdge", 1], ["stDl3", 1]] : [["stDl3", 1], ["stDl4", 0.8]]), flip: at.left };
+  if (role.startsWith("LB")) return { id: at.deep < 1.8 ? "stEdge" : pick([["stLb1", 1], ["stLb2", 0.9], ["stLb3", 0.8]]), flip: at.left };
+  if (at.deep < 3.4) return { id: "stDb1", flip: false };
+  return { id: pick(at.deep > 9 ? [["stSafety", 1], ["stDb2", 0.8], ["stLb2", 0.3]] : [["stDb2", 1], ["stDb1", 0.5]]), flip: at.left };
+}
+/** Something he does at the line, or null. */
+export function gesture(role: string, side: "o" | "d", m: Man, when: number): string | null {
+  if (role === "QB" && side === "o") return choose([["gsPoint", 1], ["gsCall", 1], ["gsLeg", 0.8], ["gsClap", 0.5]], m.seed, when);
+  if (side === "d" && /^LB1|^S1/.test(role)) return choose([["gsPoint", 1], ["gsCall", 0.6], ["gsSignal", 0.8]], m.seed, when);
+  return null;
+}
+/** Locked up with a man: how he fights him. */
+export function lockMove(blocker: boolean, run: boolean, m: Man, when: number, set?: string): string {
+  if (blocker) return choose(run ? [["blDrive", 1], ["blReach", 0.8], ["blAnchor", 0.2]] : [["blSet", 1], ["blAnchor", 0.8]], m.seed, when);
+  if (set === "bull") return "ruBull";
+  return choose([["ruBull", 0.4 + up(m.pow, 65, 90) * 0.8], ["ruFight", 1], ["ruEdge", 0.4 + up(m.agi, 65, 88) * 0.8]], m.seed, when);
+}
+const RUSH: Record<string, string> = { "": "rxRip", swim: "rxSwim", bull: "rxBull", spin: "rxSpin" };
+/** How he gets off a block. */
+export function rushMove(m: Man, when: number, last: string | undefined, set: string | undefined): string {
+  if (set !== undefined) return RUSH[set] ?? "rxRip";
+  const quick = up(m.agi, 62, 86);
+  const strong = up(m.pow, 62, 88);
+  return choose([["rxRip", 1], ["rxSwim", 0.5 + quick * 0.6], ["rxClub", 0.8], ["rxPull", 0.6], ["rxBull", 0.3 + strong * 0.8], ["rxSpin", 0.15 + quick * 0.6]], m.seed, when, last);
+}
+export const beatenMove = (m: Man, when: number, by: string) => (by === "rxBull" ? "bxBack" : choose([["bxTurned", 1], ["bxBack", 0.4]], m.seed, when));
+
+// ── throwing ────────────────────────────────────────────────────────────────
+const THROW: Record<string, string> = { "": "thOver", quick: "thQuick", sidearm: "thSide", cannon: "thDeep" };
+/** `across` = yards a second to his right (− left), `back` = yards a second away from the line, `heat` = nearest rusher in yards. */
+export function throwMove(m: Man, when: number, last: string | undefined, set: string | undefined, t: { kind: string; far: number; across: number; back: number; heat: number }): string {
+  if (Math.abs(t.across) > 3) return t.across > 0 ? "thRunR" : "thRunL";
+  if (set) return THROW[set] ?? "thOver";
+  if (t.heat < 2 && (t.back > 0.8 || mixed(m.seed, when + 3) < 0.45)) return "thBack";
+  if (set !== undefined) return "thOver";
+  if (t.kind === "lob" || t.kind === "touch") return t.far > 24 ? choose([["thDeep", 1], ["thTouch", 0.4]], m.seed, when) : choose([["thTouch", 1], ["thOver", 0.8]], m.seed, when, last);
+  if (t.far > 28) return "thDeep";
+  return choose([["thOver", 1], ["thQuick", t.far < 12 ? 1.2 : 0.4], ["thSide", t.heat < 3.5 ? 0.8 : 0.2]], m.seed, when, last);
+}
+
+// ── at the ball ─────────────────────────────────────────────────────────────
+/** A defender's hand on a pass. `behind` = he comes from behind the receiver, `far` = yards short of it. */
+export function swatMove(m: Man, when: number, last: string | undefined, set: string | undefined, at: { behind: boolean; far: number }): string {
+  if (set !== undefined) return set === "two" ? "swTwo" : "swOne";
+  if (at.far > 1.7) return "swDive";
+  return choose(at.behind ? [["swRake", 1.4], ["swOne", 0.6]] : [["swOne", 1], ["swTwo", 0.9], ["swRake", 0.3]], m.seed, when, last);
+}
+
+// ── after the whistle ───────────────────────────────────────────────────────
+const TD: Record<string, string> = { "": "clSpike", flex: "clFlex", dance: "clShimmy", point: "clSky", salute: "clSalute" };
+export function scoreMove(m: Man, when: number, last: string | undefined, set: string | undefined): string {
+  if (set !== undefined) return TD[set] ?? "clSpike";
+  return choose([["clSpike", 1.2], ["clFlex", 1], ["clShimmy", 0.8], ["clSky", 0.8], ["clSalute", 0.4], ["clBow", 0.5], ["clRoar", 0.8], ["clKnees", 0.6]], m.seed, when, last);
+}
+export function cheer(m: Man, when: number, last: string | undefined, what: "score" | "stop" | "first" | "miss"): string {
+  if (what === "first") return choose([["clFirst", 1.4], ["clPump", 0.8], ["clFlex", 0.4]], m.seed, when, last);
+  if (what === "miss") return choose([["frArms", 1], ["ctDrop2", 0.7]], m.seed, when, last);
+  if (what === "stop") return choose([["clRoar", 1], ["clFlex", 0.8], ["clPump", 1]], m.seed, when, last);
+  return choose([["clArms", 1.3], ["clPump", 1], ["clRoar", 0.7], ["clKnees", 0.3], ["gsClap", 0.7]], m.seed, when, last);
+}
+export const idle = (m: Man, when: number, tired: boolean) => choose([["idHips", 1], ["idStand", 1], ["idWalkOff", 0.6], ["idKnees", tired ? 1.2 : 0.3]], m.seed, when);
+
 export const isFootballMove = (m: string): m is FootballMove => m in FOOTBALL;

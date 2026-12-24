@@ -71,7 +71,7 @@ function footballMoves(b: ArrayBuffer) {
   let to = had.length;
   const K = FOOTBALL_KEEP;
   const now = new Int32Array(K.length * 3 + 3);
-  for (const [id, [n, from]] of Object.entries(FOOTBALL)) {
+  for (const [id, [n, from, round]] of Object.entries(FOOTBALL) as [string, readonly [number, number, 1?]][]) {
     let p: number = from;
     const kept = d.getUint8(p++);
     now.fill(0);
@@ -111,7 +111,7 @@ function footballMoves(b: ArrayBuffer) {
         all[m + NB * 4 + 3] = feet;
       }
     }
-    table[id] = { n, o: to, loop: false };
+    table[id] = { n, o: to, loop: !!round };
     to += n * SIZE;
   }
   moves = all;
@@ -436,6 +436,7 @@ function add(out: Float32Array, id: Move, u: number, w: number, mirror: boolean)
 /** Seconds a move lasts as recorded. */
 export const lengthOf = (id: Move) => (clipOf(id).loop ? clipOf(id).n : clipOf(id).n - 1) / 30;
 const _one = new Float32Array(POSE);
+const _cut = new Float32Array(POSE);
 /** Moves a whole pose to other ground (left, ahead, turn to his left), or back. */
 function shift(P: Float32Array, [x, z, yaw]: readonly [number, number, number], back: boolean) {
   const h = NB * 4;
@@ -445,13 +446,15 @@ function shift(P: Float32Array, [x, z, yaw]: readonly [number, number, number], 
   [P[h], P[h + 2]] = back ? [_a.x, _a.z] : [_a.x + x, _a.z + z];
 }
 /** `w` of pose b into pose a (a's turns need not add up to one yet). */
-function blendPose(a: Float32Array, b: Float32Array, w: number) {
+function blendPose(a: Float32Array, b: Float32Array, w: number, legs = w) {
   for (let i = 0; i < NB * 4; i += 4) {
+    const k = i === 0 || i >= BI.thighp * 4 ? legs : w;
+    if (k <= 0) continue;
     let dot = 0;
     for (let q = 0; q < 4; q++) dot += a[i + q]! * b[i + q]!;
-    for (let q = 0; q < 4; q++) a[i + q] = a[i + q]! * (1 - w) + b[i + q]! * (dot < 0 ? -w : w);
+    for (let q = 0; q < 4; q++) a[i + q] = a[i + q]! * (1 - k) + b[i + q]! * (dot < 0 ? -k : k);
   }
-  for (let i = NB * 4; i < POSE; i++) a[i] = mix(a[i]!, b[i]!, w);
+  for (let i = NB * 4; i < POSE; i++) a[i] = mix(a[i]!, b[i]!, legs);
 }
 /** The same for a move made whole: a smooth curve through four of its frames, so a fast arm goes round and not in straight lines. */
 function addSmooth(out: Float32Array, id: Move, u: number, mirror: boolean) {
@@ -548,7 +551,13 @@ export class Athlete {
   private lean = [0, 0];
   private one: { id: Move; t: number; T: number; from: number; to: number; mirror: boolean; k: number; in: number; out: number; hold: boolean; at: number; top: boolean; far: number } | null = null;
   /** The shape he was in when a new move cut the last one off, and how long ago. */
-  private cut: { p: Float32Array; t: number } | null = null;
+  private cut: { p: Float32Array; t: number; at: readonly [number, number, number]; world: boolean } | null = null;
+  /** Where he is drawn in the scene and which way that faces. */
+  private spot(): readonly [number, number, number] {
+    this.root.updateWorldMatrix(true, false);
+    const e = this.root.matrixWorld.elements;
+    return [e[12]!, e[14]!, Math.atan2(e[8]!, e[10]!)];
+  }
   /** The ground his move is on (Going.from), this frame. */
   private ground: readonly [number, number, number] | null = null;
   /** How much of a move his legs take part in (a passer on the run keeps running). */
@@ -632,8 +641,8 @@ export class Athlete {
     if (!this.one) this.below = this.going < 0.4 ? 1 : 0;
     // One move cut off by another goes on from the shape he is in.
     if (this.one && this.one.k > 0.25 && id in FOOTBALL) {
-      this.cut = { p: this.pose.slice(), t: 0 };
-      if (this.ground) shift(this.cut.p, this.ground, true);
+      // (On ground of its own, a move stays where it was in the world, not where he is by now.)
+      this.cut = { p: this.pose.slice(), t: 0, at: this.spot(), world: !!this.ground };
     }
     this.one = { id, t: 0, T, from: o.from ?? 0, to: o.to ?? 1, mirror: o.mirror ?? false, k: 0, in: o.in ?? 0.1, out: o.out ?? 0.16, hold: o.hold ?? false, at: -1, top: o.top ?? false, far: o.far ?? 1 };
   }
@@ -671,6 +680,11 @@ export class Athlete {
     o.out = out;
     o.top = top;
   }
+  /** He is at the end of a move that is held there (or was told to stay). */
+  get holdsOn() {
+    const o = this.one;
+    return !!o && o.hold && (o.at >= 0 || o.t >= o.T);
+  }
   /** Stays just as he is in the move he is playing. */
   stay() {
     const o = this.one;
@@ -703,6 +717,20 @@ export class Athlete {
   seek(u: number) {
     if (this.one) this.one.at = u;
   }
+
+  /** The way he holds himself when he isn't going anywhere, over the plain standing one: a stance, the pocket, locked up with a
+   *  man. The last is the one he is easing into. */
+  private bases: { id: Move; mirror: boolean; u: number; k: number; rate: number; out: boolean }[] = [];
+  base(id: Move | null, mirror = false, phase = 0, rate = 1) {
+    const now = this.bases[this.bases.length - 1];
+    if (!id) for (const b of this.bases) b.out = true;
+    else if (!now || now.out || now.id !== id || now.mirror !== mirror) {
+      if (this.bases.length > 2) this.bases.shift();
+      this.bases.push({ id, mirror, u: phase, k: 0, rate, out: false });
+    }
+  }
+  /** Bows him further forward when he runs (radians): a back runs lower than a lineman. */
+  bow = 0;
 
   private walk: Matcher | null = null;
   /** 0 = moving, 1 = standing where he is. */
@@ -754,16 +782,39 @@ export class Athlete {
     this.lean[0] = this.lean[0]! + (clamp(g.al * 0.013, -0.15, 0.15) - this.lean[0]!) * ease(9);
     this.lean[1] = this.lean[1]! + (clamp(g.af * 0.008, -0.08, 0.1) - this.lean[1]!) * ease(9);
 
+    if (this.bases.length) {
+      // Legs only while he is on the spot: moving, his feet are the recording's.
+      const feet = 1 - smooth((v - 0.3) / 0.5);
+      for (const b of this.bases) {
+        b.u += (g.dt * b.rate) / lengthOf(b.id);
+        b.k = g.snap && !b.out ? 1 : clamp(b.k + (b.out ? -g.dt / 0.22 : g.dt / 0.26), 0, 1);
+        _one.fill(0);
+        add(_one, b.id, b.u, 1, b.mirror);
+        blendPose(P, _one, smooth(b.k), smooth(b.k) * feet);
+      }
+      const last = this.bases[this.bases.length - 1]!;
+      this.bases = !last.out && last.k >= 1 ? [last] : this.bases.filter((b) => !b.out || b.k > 0);
+    }
+    // What he was doing, seen from the ground his move is drawn on.
+    this.ground = g.from ?? null;
+    if (g.from) shift(P, g.from, false);
     if (this.cut) {
       const c = this.cut;
       c.t += g.dt;
       const w = 1 - smooth(c.t / 0.22);
       if (w <= 0 || g.snap || !this.one) this.cut = null;
-      else blendPose(P, c.p, w);
+      else {
+        const p = _cut;
+        p.set(c.p);
+        if (c.world || g.from) {
+          const [x, z, yaw] = this.spot();
+          const [dx, dz] = [(c.at[0] - x) / this.H, (c.at[1] - z) / this.H];
+          const [cs, sn] = [Math.cos(yaw), Math.sin(yaw)];
+          shift(p, [dx * cs - dz * sn, dx * sn + dz * cs, c.at[2] - yaw], false);
+        }
+        blendPose(P, p, w);
+      }
     }
-    // What he was doing, seen from the ground his move is drawn on.
-    this.ground = g.from ?? null;
-    if (g.from) shift(P, g.from, false);
     const o = this.one;
     if (o) {
       o.t += g.dt;
@@ -829,7 +880,7 @@ export class Athlete {
     // He leans the way he is cutting, from the ground up.
     if (d.body < 1) {
       const k = (1 - d.body) * free;
-      _q.setFromAxisAngle(_x.set(0, 0, 1), -this.lean[0]! * k).multiply(_q2.setFromAxisAngle(_x.set(1, 0, 0), this.lean[1]! * k));
+      _q.setFromAxisAngle(_x.set(0, 0, 1), -this.lean[0]! * k).multiply(_q2.setFromAxisAngle(_x.set(1, 0, 0), this.lean[1]! * k + this.bow * k * smooth((this.going - 1.2) / 1)));
       q(0).premultiply(_q);
       hip.applyQuaternion(_q);
     }

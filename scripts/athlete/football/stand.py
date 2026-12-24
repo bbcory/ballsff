@@ -497,6 +497,27 @@ def kkReady():
     return arms(m, HANG, LOOSE, 0.006).look([(i, (0.3 + v, 0.6 + 0.3 * np.cos(i / 60 * 6.283), 4)) for i, v in wave(60, (0.3, 1, 0))]).out()
 
 
+@loop
+def kkPReady():
+    m = body(60, 0.515, 0.16, 0.12, 0.075, -0.06, 0.06, (0.1, 0.0), sway=0.006, dip=0.004)
+    return arms(m, ((0.06, 0.66, 0.24), (-0.1, 0.2, 0.97), (-0.75, 0.55, 0.1), (0.7, -0.6, -0.3)), None, 0.006).look(EYES(0.8)).out()
+
+
+@loop
+def kkHold():
+    # down on one knee, a finger on top of the ball to his left
+    m = Man(60, 0.0)
+    m.ank = {"p": np.tile([0.10, ANK, 0.17], (60, 1)), "n": np.tile([-0.08, 0.075, -0.24], (60, 1))}
+    m.pit = {"p": np.zeros(60), "n": np.full(60, 1.25)}
+    m.fyaw = {"p": np.full(60, 0.2), "n": np.zeros(60)}
+    m.c[:] = 3
+    m.h = np.tile([0.0, 0.315, -0.03], (60, 1))
+    m.lean("hips", X, [(0, 0.30)]).lean("spine", X, [(0, 0.22)]).lean("chest", X, [(0, 0.15)]).legs(0.12)
+    m.hand("p", [(0, (0.205, 0.205, 0.03))], [(0, (0.1, -0.95, 0.1))], [(0, (0, -0.1, 1))], [(0, (0.8, 0.3, -0.5))])
+    m.hand("n", [(0, (0.10, 0.19, 0.12))], [(0, (0.7, -0.6, 0))], [(0, (0.3, -0.5, -0.8))], [(0, (-0.8, 0.1, -0.3))])
+    return m.look([(0, (1.0, 0.05, 0.6))]).out()
+
+
 def make(part=0, of=1):
     r = cached(MOVES, __file__, part, of)
     for k in r:
