@@ -196,7 +196,8 @@ describe("five on five, the computer playing both ends", () => {
   it("a thumb with good timing beats the computer's untimed shot, and a wild one is worse", () => {
     // Judged on shooting alone (free throws and second chances are the same for every thumb).
     // (Dunks need no thumb, so it takes a longer run to tell two thumbs apart than it used to.)
-    const fg = (thumb: number | null) => [21, 22, 23, 24, 25, 26].reduce((t, seed) => t + trips(team(75), team(75, {}, "b"), 220, seed, thumb).fg, 0) / 6;
+    // (Eighteen games of each: over six, luck alone failed it about one time in 23. Over 138 the wild thumb is 5.8 points worse.)
+    const fg = (thumb: number | null) => Array.from({ length: 18 }, (_, i) => trips(team(75), team(75, {}, "b"), 220, 21 + i, thumb).fg).reduce((a, b) => a + b, 0) / 18;
     const auto = fg(null);
     expect(fg(2)).toBeGreaterThan(auto + 0.03);
     expect(fg(16)).toBeLessThan(auto - 0.02);
