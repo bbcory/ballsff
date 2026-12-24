@@ -38,6 +38,8 @@ export interface CareerExt {
   b?: Record<string, number>;
   /** The heat-up ability he carries, if any. */
   sig?: string;
+  /** His always-on abilities: what they add to each badge's number, and which ability that came from (for the call-out). */
+  two?: { add: Record<string, number>; from: Record<string, string> };
   /** Chosen animation set by slot. Looks only, except where a set's notes say so (release speed). */
   an?: Record<string, string>;
   /** What he wears this game (the Basketball world's gear slots → ids). Drawn by the world's `dress()`. */
@@ -210,10 +212,10 @@ export function badgesFor(pl: PPlayer): Record<string, number> {
   if (!b) autoCache.set(pl, (b = auto(pl)));
   return b;
 }
-/** What a badge is worth to this player (0 = he doesn't have it on). */
+/** What a badge is worth to this player (0 = he doesn't have it on), his always-on abilities included. */
 export function fxOf(pl: PPlayer, id: BadgeId): number {
   const t = badgesFor(pl)[id];
-  return t ? FX[id][Math.min(5, t) - 1]! : 0;
+  return (t ? FX[id][Math.min(5, t) - 1]! : 0) + (pl.cx?.two?.add[id] ?? 0);
 }
 
 // ---------------------------------------------------------------- chosen moves

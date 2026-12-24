@@ -165,3 +165,7 @@
 - **A created player must look like himself everywhere (Dec 23, 2026).** Football takes his skin and hair through `career.looks` (`Stage.looks`, `HeadLook`); it used to pick a skin tone from his name. Basketball waits for the bodies to load before the court starts, or everyone is drawn as somebody else.
 - **Dribbling** is recorded, body and ball: the library's last number says which hand has the ball or how far through the bounce it is (`match.ts` `ballCode`, `athlete.ts` `dribble`). `Athlete.force` plays a recorded crossover or between the legs. Check with `scripts/athlete/hoops.html?c=drib5,mcross,mbetween,mbehind,minout,mspin`.
 - Small animations: football `Stage.hands` (reach, wrap, stiff arm, waving for it, stretching the ball out), basketball `Rig.small`. `Athlete.sink` is the athletic crouch.
+
+## Career builder screens (Dec 23, 2026)
+- `career/pie.tsx`: `PieChart` (drag an edge; a slice at its smallest passes the push on), `PieEditor` (creator step "What you'll be", Skills then Body), `PieView` (Player tab, Abilities), `MiniPie`. Slice colors are the `--pie-1…5` tokens in the slices' own order, ink is `--pie-ink`.
+- Changing a pie always respends the points (`t.fill`). Changing the body does too, until he has moved a slider himself.

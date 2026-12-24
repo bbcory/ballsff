@@ -24,7 +24,7 @@ numbers and why, and what is left.
 | `kit.ts` | puts the kit together |
 | `attrs.ts` | the 22 notes, `to14` (22 → the league's 14), `overall22`, `tendOf`, feel (`iq`) |
 | `tables.ts` | body ranges, limits, floors, costs, ties, pool, archetype names, plays-like, starters, `start` |
-| `starters-data.ts` | the 30 starter builds, **written by** `scripts/career-nba/starters.ts` |
+| `slices.ts` | the two pies: slices, abilities, archetype names |
 | `like-data.ts` | 160 real players for "plays like", **written by** `scripts/career-nba/like-data.ts` from the Rebuild pack |
 | `growth.ts` | growth groups, age curve |
 | `player.ts` | `toGame(player)`: the created player as the game engine's `PPlayer` (the 14, tendencies, `cx`, look) |
@@ -39,8 +39,7 @@ numbers and why, and what is left.
 | `src/lib/rebuild/nba/play/career.ts` | the add-on inside the game engine: `Fine` (the finer ratings), `CareerExt` (`PPlayer.cx`), `fineOf` |
 
 Scripts (`scripts/career-nba/`): `builder-check.ts` prints every starter and the best build per body (tune by it);
-`starters.ts` re-saves the starters (run after changing a recipe, the pool, a cost or a body number; the test
-fails if the saved copy is stale); `like-data.ts` re-reads the pack.
+`like-data.ts` re-reads the pack.
 
 ## Part 1: the builder
 

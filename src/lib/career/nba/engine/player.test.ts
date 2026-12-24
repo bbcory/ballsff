@@ -3,10 +3,10 @@ import type { CareerPlayer, Ratings } from "../../contract";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
 import { dunkReach, readShot } from "@/lib/rebuild/nba/play/shot";
 import { HoopSim, topOf, topSpeed, type PPlayer } from "@/lib/rebuild/nba/play/sim";
-import { spent } from "../../math";
+import { poolOf, spent } from "../../math";
 import { FEEL, overall22 } from "./attrs";
 import { toGame } from "./player";
-import { POOL, TABLES } from "./tables";
+import { TABLES } from "./tables";
 
 const LOOK = { skin: "#8a5a3c", head: "a", face: {}, hair: { style: "twists", color: "#15110f" }, beard: { style: "goatee", color: "#15110f" }, shape: { arms: 1.1, waist: 9 }, tattoos: { armL: "x" } };
 export function mePlayer(posIdx = 0, starter = 0, age = 24, patch: Ratings = {}): CareerPlayer {
@@ -91,7 +91,7 @@ describe("career basketball player in the game engine", () => {
 
   it("agrees with the shared builder math about what a starter build costs", () => {
     for (const pos of ["PG", "SG", "SF", "PF", "C"] as const) {
-      for (const s of TABLES[pos].starters) expect(spent(TABLES[pos], s.build)).toBeLessThanOrEqual(POOL);
+      for (const s of TABLES[pos].starters) expect(spent(TABLES[pos], s.build)).toBeLessThanOrEqual(poolOf(TABLES[pos], s.build));
     }
   });
 });

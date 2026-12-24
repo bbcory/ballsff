@@ -1,9 +1,10 @@
 /** Career — Player: what he is now, what he can become, his badges, his moves, how he looks. */
 import { useState, type ReactNode } from "react";
 import { ChevronRight, Lock } from "lucide-react";
-import { RARITIES, type AnimSet, type BadgeDef, type Build, type CareerPlayer, type CareerSave } from "@/lib/career/contract";
+import { RARITIES, type AnimSet, type BadgeDef, type Build, type BuilderTable, type CareerPlayer, type CareerSave } from "@/lib/career/contract";
 import { badgeBudget, ovrOf, tableOf, type Kit } from "@/lib/career/core";
-import { animOpen, breakthrough, breakWorth, canHave, loadCost, place, retoolOk, retoolPoints, tierFor, toggleBadge, attrsOf } from "@/lib/career/math";
+import { animOpen, breakthrough, breakWorth, buildOf, raiseMax, canHave, loadCost, place, retoolOk, retoolPoints, tierFor, toggleBadge, attrsOf } from "@/lib/career/math";
+import { carried } from "@/lib/career/pie";
 import { feet, POS_LONG } from "@/lib/career/stats";
 import { Page } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
@@ -12,10 +13,11 @@ import { askConfirm } from "@/components/confirm-host";
 import { haptic } from "@/lib/haptics";
 import { Bar, Chips } from "./bits";
 import { SkillSliders } from "./builder";
+import { PieView } from "./pie";
 import { Figure } from "./figure";
 import { LookEditor } from "./look-editor";
 
-type Open = "skills" | "badges" | "moves" | "look" | "retool" | null;
+type Open = "skills" | "pie" | "badges" | "moves" | "look" | "retool" | null;
 export interface TabProps {
   kit: Kit;
   save: CareerSave;
@@ -31,7 +33,7 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
   const put = (n: CareerPlayer) => set({ ...save, player: n });
   const worn = (p.loadouts[p.loadout] ?? []).length;
   const earned = Object.values(p.badges).filter((b) => b.tier).length;
-  const arch = t.archetype({ pos: p.pos, body: p.body, ceil: p.ceil });
+  const arch = t.archetype(buildOf(p));
   // Once a year, before that season's first game.
   const canTool = save.story.flags["retool"] !== now.season && kit.world.history(save.world).length > 0 && !kit.world.season(save.world, p).schedule.some((g) => g.result);
   const row = (k: Open, title: string, note: ReactNode, dot = false) => (
@@ -62,6 +64,7 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
       </div>
       <ul className="rx-panel rx-rows">
         {row("skills", "Skills", p.points || p.breaks ? `${p.points ? `${p.points} training ${p.points === 1 ? "point" : "points"}` : ""}${p.points && p.breaks ? ", " : ""}${p.breaks ? `${p.breaks} ceiling ${p.breaks === 1 ? "raise" : "raises"}` : ""} to place` : "Where every rating is, and how far it can go", p.points + p.breaks > 0)}
+        {p.pie && row("pie", "Abilities", carriedNames(t, p))}
         {row("badges", "Badges", earned ? `${worn} worn, ${earned} earned` : "None yet. You earn them by doing the thing they're named for")}
         {row("moves", "Moves", "Which ones you use, and what opens the rest")}
         {row("look", "Look and gear", "Hair, build, tattoos, what you wear")}
@@ -69,6 +72,11 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
       </ul>
       <Wear v={p.wear} />
       {open === "skills" && <Skills kit={kit} p={p} put={put} onBack={() => setOpen(null)} />}
+      {open === "pie" && p.pie && (
+        <Page title="Abilities" onBack={() => setOpen(null)}>
+          <PieView table={t} player={{ ...p, pie: p.pie }} />
+        </Page>
+      )}
       {open === "badges" && <Badges kit={kit} save={save} put={put} onBack={() => setOpen(null)} />}
       {open === "moves" && <Moves anims={kit.engine.anims} p={p} names={t.attrName} put={put} onBack={() => setOpen(null)} />}
       {open === "look" && (
@@ -92,6 +100,11 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
     </>
   );
 }
+
+const carriedNames = (t: BuilderTable, p: CareerPlayer) => {
+  const c = carried(t, p);
+  return c ? `${c.main.slice.main.name} and ${c.second.slice.second!.name}` : "";
+};
 
 function Wear({ v }: { v: number }) {
   const word = v < 20 ? "Fresh" : v < 40 ? "Fine" : v < 60 ? "Sore" : v < 80 ? "Worn down" : "Running on fumes";
@@ -127,13 +140,13 @@ function Skills({ kit, p, put, onBack }: { kit: Kit; p: CareerPlayer; put: (p: C
         {[...group.attrs, ...(g === t.groups[0]!.k ? Object.keys(p.now).filter((k) => !attrsOf(t).includes(k)) : [])].map((k) => {
           const now = p.now[k] ?? 0;
           const ceil = p.ceil[k] ?? 0;
-          const can = !t.attrName[k] ? false : raise ? ceil < 99 : p.points > 0 && now < ceil;
+          const can = !t.attrName[k] ? false : raise ? ceil < raiseMax(t, p, k) : p.points > 0 && now < ceil;
           return (
             <li key={k}>
-              <button type="button" disabled={!can} onClick={() => (haptic("light"), put(raise ? breakthrough(p, k) : place(p, k)))} className="cr-skill">
+              <button type="button" disabled={!can} onClick={() => (haptic("light"), put(raise ? breakthrough(p, k, t) : place(p, k)))} className="cr-skill">
                 <span>
                   <b>{t.attrName[k] ?? "Feel for the game"}</b>
-                  <small>{!t.attrName[k] ? "Comes from playing and film" : now >= ceil ? "At its ceiling" : raise ? `Ceiling ${ceil}, up ${breakWorth(ceil)}` : `Can reach ${ceil}`}</small>
+                  <small>{!t.attrName[k] ? "Comes from playing and film" : raise ? (can ? `Ceiling ${ceil}, up ${Math.min(breakWorth(ceil), raiseMax(t, p, k) - ceil)}` : "As far as your build can go") : now >= ceil ? "At its ceiling" : `Can reach ${ceil}`}</small>
                 </span>
                 <Bar now={now} ceil={ceil} />
                 <strong>{now}</strong>
@@ -148,7 +161,7 @@ function Skills({ kit, p, put, onBack }: { kit: Kit; p: CareerPlayer; put: (p: C
 
 function Badges({ kit, save, put, onBack }: { kit: Kit; save: CareerSave; put: (p: CareerPlayer) => void; onBack: () => void }) {
   const p = save.player;
-  const defs = kit.engine.badges.filter((d) => canHave(d, p));
+  const defs = kit.engine.badges.filter((d) => canHave(d, p) && !(p.pie && d.kind === "signature"));
   const groups = [...new Set(defs.map((d) => d.group))];
   const [g, setG] = useState(groups[0] ?? "");
   const [look, setLook] = useState<BadgeDef | null>(null);
@@ -275,7 +288,7 @@ function Moves({ anims: every, p, names, put, onBack }: { anims: AnimSet[]; p: C
 
 function Retool({ kit, p, onBack, onSave }: { kit: Kit; p: CareerPlayer; onBack: () => void; onSave: (b: Build) => void }) {
   const t = tableOf(kit, p)!;
-  const was: Build = { pos: p.pos, body: p.body, ceil: p.ceil };
+  const was: Build = buildOf(p);
   const [b, setB] = useState<Build>(was);
   const moved = Math.round(attrsOf(t).reduce((n, k) => n + Math.max(0, t.cost(k, b.ceil[k] ?? 0, p.ceil[k] ?? 0, p.body)), 0));
   const same = attrsOf(t).every((k) => b.ceil[k] === p.ceil[k]);
@@ -297,8 +310,8 @@ function Retool({ kit, p, onBack, onSave }: { kit: Kit; p: CareerPlayer; onBack:
         </button>
       }
     >
-      <p className="mb-2 text-[14px] leading-snug text-muted-foreground">Take points out of one skill and put them in another. You can move {retoolPoints(t)} this year.</p>
-      <SkillSliders table={t} build={b} onChange={setB} floor={(n) => retoolOk(t, was, n)} budget={{ label: "points to move", left: retoolPoints(t) - moved }} />
+      <p className="mb-2 text-[14px] leading-snug text-muted-foreground">Take points out of one skill and put them in another. You can move {retoolPoints(t, was)} this year.</p>
+      <SkillSliders table={t} build={b} onChange={setB} floor={(n) => retoolOk(t, was, n)} budget={{ label: "points to move", left: retoolPoints(t, was) - moved }} />
     </Page>
   );
 }
