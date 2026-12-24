@@ -67,7 +67,9 @@ describe("a career basketball game", () => {
     }
     // His teammates had the ball for a good part of it and the game went on without the person touching them.
     expect(mates / off).toBeGreaterThan(0.3);
-    expect(sim.score[0]).toBeGreaterThan(8);
+    // One team can go cold for three minutes (3 to 17 points over 16 seeds), so this looks at both.
+    expect(sim.score[0]).toBeGreaterThan(2);
+    expect(sim.score[0] + sim.score[1]).toBeGreaterThan(9);
     const line = sim.final().hl.find((l) => l.id === me.id)!;
     expect(line.fga + line.ast).toBeGreaterThan(0);
   });

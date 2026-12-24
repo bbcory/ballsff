@@ -1,26 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { CAREER_POSITIONS, type Build, type BuilderTable, type CareerPlayer, type Pie } from "./contract";
-import { attrsOf, blankBuild, breakthrough, fill, left, maxOf, raiseMax, RAISE_PAST, retoolOk, setCeil, settle } from "./math";
+import { categories, fitBadges, maxPoints, setBadge, spendOf, usedIn, wornTier } from "./badge-points";
+import { animOpen, attrsOf, blankBuild, breakthrough, fill, left, maxOf, raiseMax, RAISE_PAST, retoolOk, setCeil, settle } from "./math";
 import { TABLES } from "./nba/engine/tables";
 import { badgesOn, toGame } from "./nba/engine/player";
 import { fxOf } from "@/lib/rebuild/nba/play/career";
 import { alwaysOn, HEAT_DOWNS, perksOf, signatureOf } from "./nfl/engine/badges";
 import { SKILL } from "./nfl/engine/slices";
 import { tables } from "./nfl/engine/tables";
-import { abilitiesOf, biggest, carried, evenPie, nextAt, nudge, pieOk, shift, tierNow } from "./pie";
+import { abilitiesOf, carried, choicesOf, evenPie, pieOf, pieOk, shapeOf, sliceOf, sliceOk, tierNow } from "./pie";
+import { ANIMS } from "./nba/engine/anims";
+import { BADGES } from "./nba/engine/badges";
+import { ANIMS as FANIMS } from "./nfl/engine/anims";
+import { BADGES as FBADGES } from "./nfl/engine/badges";
+import { hotOf } from "./nba/engine/slices";
 
 const ALL: BuilderTable[] = [...CAREER_POSITIONS.nba.map((p) => TABLES[p as keyof typeof TABLES]), ...Object.values(tables())];
-/** Ways to cut the skill pie: one in 23 of them all, which still reaches every corner. */
-function cuts(n: number): number[][] {
-  const out: number[][] = [];
-  const max = biggest(n) / 5;
-  const go = (a: number[], room: number) => {
-    if (a.length === n - 1) return void (room >= 1 && room <= max && out.push([...a, room]));
-    for (let i = 1; i <= Math.min(max, room); i++) go([...a, i], room - i);
-  };
-  go([], 20);
-  return out.filter((_, i) => i % 23 === 0).map((c) => c.map((x) => x * 5));
-}
+const nba = (t: BuilderTable) => (CAREER_POSITIONS.nba as string[]).includes(t.pos);
+const defsOf = (t: BuilderTable) => (nba(t) ? BADGES : FBADGES);
 const skillPie = (t: BuilderTable, c: number[], body = evenPie(t).body): Pie => ({ skill: Object.fromEntries(t.pies.skill.map((s, i) => [s.k, c[i]!])), body });
 const avg = (b: Build, ks: string[]) => ks.reduce((n, k) => n + b.ceil[k]!, 0) / ks.length;
 const player = (b: Build, now = b.ceil): CareerPlayer => ({ id: "me", first: "A", last: "B", num: "1", town: "", origin: "", sport: "nba", pos: b.pos, age: 22, body: b.body, ceil: b.ceil, ...(b.pie ? { pie: b.pie } : {}), now, part: {}, points: 0, breaks: 9, look: { skin: "#8d5b3e", head: "a", face: {}, hair: { style: "x", color: "#111111" }, beard: { style: "x", color: "#111111" }, shape: {}, tattoos: {} }, gear: {}, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 0 });
@@ -30,23 +27,23 @@ describe("the pies", () => {
     for (const t of ALL) {
       const got = [...t.pies.skill, ...t.pies.body].flatMap((s) => s.attrs);
       expect([...got].sort(), t.pos).toEqual([...attrsOf(t)].sort());
-      for (const s of t.pies.skill) expect(s.main.name && s.main.note && s.second?.name && s.second.note, `${t.pos} ${s.k}`).toBeTruthy();
+      for (const s of t.pies.skill) expect(s.main.name && s.main.note && s.second?.name && s.second.note && s.alt?.pure.note, `${t.pos} ${s.k}`).toBeTruthy();
       for (const s of t.pies.body) expect(s.main.note).toBeTruthy();
       expect(new Set(t.pies.skill.map((s) => s.main.id)).size).toBe(t.pies.skill.length);
     }
   });
 
-  it("cutting keeps 100 percent, whole steps and the limits, whatever is pressed", () => {
+  it("every set pie is legal, different, has its own archetype name, and each position has plenty", () => {
     for (const t of ALL) {
-      let p = evenPie(t);
-      expect(pieOk(t, p), t.pos).toBe(true);
-      for (let i = 0; i < 300; i++) {
-        const kind = i % 3 ? "skill" : "body";
-        const list = t.pies[kind];
-        const [a, b] = [list[(i * 7) % list.length]!.k, list[(i * 5 + 1) % list.length]!.k];
-        p = i % 2 ? nudge(t, p, kind, a, i % 5 ? 1 : -1) : shift(t, p, kind, a, b, (1 + (i % 4)) * 5);
-        expect(pieOk(t, p)).toBe(true);
-      }
+      const { skill, body } = t.pies.sets;
+      expect(skill.length, t.pos).toBeGreaterThanOrEqual(17);
+      expect(new Set(skill.map(String)).size).toBe(skill.length);
+      expect(new Set(body.map(String)).size).toBe(body.length);
+      for (const c of skill) for (const x of body) expect(pieOk(t, pieOf(t, c, x)), `${t.pos} ${c} ${x}`).toBe(true);
+      const names = skill.map((c) => t.archetype({ ...t.starters[0]!.build, pie: pieOf(t, c, [25, 25, 25, 25]) }).name);
+      expect(new Set(names).size, `${t.pos} ${names.filter((n, i) => names.indexOf(n) !== i).join()}`).toBe(names.length);
+      expect(skill.map((c) => shapeOf(t, pieOf(t, c, body[0]!))).filter((x) => x === "even").length).toBe(1);
+      expect(skill.some((c) => shapeOf(t, pieOf(t, c, body[0]!)) === "pure")).toBe(true);
     }
   });
 
@@ -55,7 +52,7 @@ describe("the pies", () => {
       const body = t.starters[5]!.build;
       const nfl = (CAREER_POSITIONS.nfl as string[]).includes(t.pos);
       let best = 0;
-      for (const c of cuts(t.pies.skill.length)) {
+      for (const c of t.pies.sets.skill) {
         const b = t.fill({ ...body, pie: skillPie(t, c) });
         const groups = t.pies.skill.map((s) => avg(b, s.attrs)).sort((x, y) => y - x);
         // Great means 90. Two slices can get there, never all. An edge rusher can cut three even ones and be poor at the other two.
@@ -72,7 +69,7 @@ describe("the pies", () => {
     for (const t of ALL) {
       const body = t.starters[5]!.build;
       const even = t.overall(t.fill({ ...body, pie: evenPie(t) }).ceil);
-      const top = Math.max(...cuts(t.pies.skill.length).map((c) => t.overall(t.fill({ ...body, pie: skillPie(t, c) }).ceil)), ...t.starters.map((s) => t.overall(s.build.ceil)));
+      const top = Math.max(...t.pies.sets.skill.map((c) => t.overall(t.fill({ ...body, pie: skillPie(t, c) }).ceil)), ...t.starters.map((s) => t.overall(s.build.ceil)));
       expect(top, t.pos).toBeGreaterThan(even);
     }
   }, 20_000);
@@ -126,19 +123,89 @@ describe("the pies", () => {
     expect(retoolOk(t, was, { ...was, ceil: { ...was.ceil, orb: 90 } })).toBe(false);
   });
 
-  it("a bigger slice means a stronger ability, and the shares it asks for really give it", () => {
+  it("the archetype decides what he can choose from: three real choices of each, a specialist's own among them", () => {
+    for (const t of ALL)
+      for (const c of t.pies.sets.skill) {
+        const pie = pieOf(t, c, t.pies.sets.body[0]!);
+        const { main, second } = choicesOf(t, pie);
+        const shape = shapeOf(t, pie);
+        const at = `${t.pos} ${c}`;
+        expect(main.length, at).toBe(shape === "even" ? t.pies.skill.length : 3);
+        expect(second.length, at).toBe(shape === "even" ? t.pies.skill.length : 3);
+        expect(new Set(main.map((h) => h.ability.name)).size, at).toBe(main.length);
+        expect(new Set(second.map((h) => h.ability.name)).size, at).toBe(second.length);
+        expect(main.some((h) => h.ability.id.startsWith("pure.")), at).toBe(shape === "pure");
+        expect(main[0]!.level).toBe(shape === "pure" ? 3 : shape === "pair" ? 2 : 1);
+        for (const h of main) expect(abilitiesOf(t, { ...pie, main: h.ability.id }).main.ability.id).toBe(h.ability.id);
+        for (const h of second) expect(abilitiesOf(t, { ...pie, second: h.ability.id }).second.ability.id).toBe(h.ability.id);
+        // One from another archetype isn't his to have.
+        expect(abilitiesOf(t, { ...pie, main: "nope" }).main.ability.id).toBe(main[0]!.ability.id);
+      }
+  });
+
+  it("badge points follow the slices", () => {
     for (const t of ALL) {
-      const n = t.pies.skill.length;
-      const [a, c, ...rest] = t.pies.skill.map((s) => s.k);
-      const even = abilitiesOf(t, evenPie(t));
-      expect(even.main.level).toBe(1);
-      const need = nextAt("main", { ...even.main, level: 2 }, n)!;
-      let p = evenPie(t);
-      for (let i = 0; i < 20 && p.skill[a!]! < need; i++) p = nudge(t, p, "skill", a!, 1);
-      expect(p.skill[a!], t.pos).toBe(need);
-      expect(abilitiesOf(t, p).main).toMatchObject({ level: 3, pct: need });
-      expect(rest.length + (c ? 2 : 0)).toBe(n);
+      const defs = defsOf(t);
+      for (const d of defs) if (d.kind === "skill" && (!d.positions || d.positions.includes(t.pos))) expect(t.pies.badges[d.id] === "body" || t.pies.skill.some((s) => s.k === t.pies.badges[d.id]), `${t.pos} ${d.id}`).toBe(true);
+      for (const c of t.pies.sets.skill) {
+        const p = { pos: t.pos, pie: pieOf(t, c, t.pies.sets.body[0]!) };
+        const max = maxPoints(t, p, defs);
+        for (const s of t.pies.skill) expect(max[s.k], `${t.pos} ${s.k} ${c}`).toBeGreaterThanOrEqual(1);
+        const all = t.pies.skill.reduce((n, s) => n + max[s.k]!, 0);
+        expect(all, `${t.pos} ${c}`).toBeGreaterThan(20);
+        expect(all, `${t.pos} ${c}`).toBeLessThan(36);
+      }
     }
+    // A defender gets a lot on defense and almost nothing for shooting.
+    const t = TABLES.SG;
+    const max = maxPoints(t, { pos: "SG", pie: pieOf(t, [10, 5, 30, 40, 15], [25, 25, 25, 25]) }, BADGES);
+    expect(max["def"]).toBeGreaterThan(max["sht"]! * 4);
+  });
+
+  it("badges: points unlock by playing, go on as high as the ratings allow, and never past what he has", () => {
+    const t = TABLES.SG;
+    const none = new Set<string>();
+    const base = player(t.fill({ ...t.starters[0]!.build, pie: pieOf(t, [50, 15, 15, 10, 10], [25, 25, 25, 25]) }));
+    const start = categories(t, base, BADGES);
+    expect(start[0]).toMatchObject({ k: "fin", have: 2 });
+    const d = BADGES.find((x) => x.id === "acrobat")!;
+    expect(setBadge(t, base, d, 3, BADGES, "pro", none)).toBe(base);
+    let p = { ...base, badges: Object.fromEntries(BADGES.filter((x) => x.group === "fin").map((x) => [x.id, { xp: 300, tier: 0 as const }])) };
+    const have = categories(t, p, BADGES)[0]!;
+    expect(have.have).toBeGreaterThan(8);
+    expect(have.have).toBeLessThanOrEqual(have.max);
+    p = setBadge(t, p, d, 2, BADGES, "pro", none) as typeof p;
+    expect(spendOf(p)).toEqual({ acrobat: 2 });
+    expect(wornTier(p, "acrobat")).toBe(2);
+    expect(badgesOn(p)["acrobat"]).toBe(2);
+    for (const x of BADGES) for (const v of [4, 3, 2, 1] as const) p = setBadge(t, p, x, v, BADGES, "pro", none) as typeof p;
+    for (const c of categories(t, p, BADGES)) expect(usedIn(t, c.k, spendOf(p), BADGES), c.k).toBeLessThanOrEqual(c.have);
+    // His lay-ups go: the badge comes down with them.
+    const old = fitBadges(t, { ...p, now: { ...p.now, lay: 40 } }, BADGES, "pro", none);
+    expect(spendOf(old)["acrobat"]).toBeUndefined();
+    // Off again.
+    expect(spendOf(setBadge(t, p, d, 0, BADGES, "pro", none))["acrobat"]).toBeUndefined();
+  });
+
+  it("the best moves belong to archetypes, every slice has some, and an old player only needs the ratings", () => {
+    const t = TABLES.SG;
+    const all99 = Object.fromEntries(attrsOf(t).map((k) => [k, 99]));
+    const slasher = { ...player(t.starters[0]!.build, all99), pie: pieOf(t, [50, 15, 15, 10, 10], [15, 55, 15, 15]) };
+    const windmill = ANIMS.find((a) => a.id === "dunk.windmill")!;
+    const elite = ANIMS.find((a) => a.id === "handles.elite")!;
+    expect(animOpen(windmill, slasher)).toBe(true);
+    expect(animOpen(elite, slasher)).toBe(false);
+    const { pie: _, ...old } = slasher;
+    expect(animOpen(elite, old)).toBe(true);
+    for (const x of ALL) {
+      const anims = nba(x) ? ANIMS : FANIMS.filter((a) => a.positions.includes(x.pos as never));
+      for (const a of anims) if (a.slice) expect(x.pies.sets.skill.some((c) => x.pies.sets.body.some((b) => sliceOk(a, pieOf(x, c, b)))), `${x.pos} ${a.id}`).toBe(true);
+    }
+  });
+
+  it("basketball: an ability made of badge numbers has every one of them", () => {
+    for (const s of TABLES.SG.pies.skill) for (const id of [s.alt!.main.id, s.alt!.pure.id]) expect(Object.values(hotOf(id, 1) ?? {}).every((v) => v > 0) && !!hotOf(id, 1), id).toBe(true);
+    expect(sliceOf(TABLES.SG, "tp")?.slice.k).toBe("sht");
   });
 
   it("two even slices: the one he put first leads", () => {
@@ -175,19 +242,22 @@ describe("the pies", () => {
     expect(fxOf(toGame(old), "hops")).toBe(0);
   });
 
-  it("football: every slice's main ability does something, and the second one is on every snap", () => {
+  it("football: every ability does something, and the second one is on every snap", () => {
     for (const t of Object.values(tables()))
-      for (const s of t.pies.skill) {
-        let pie = evenPie(t);
-        for (let i = 0; i < 6; i++) pie = nudge(t, pie, "skill", s.k, 1);
-        const p = { ...player(t.fill({ ...t.starters[0]!.build, pie })), sport: "nfl" as const };
-        const sig = signatureOf(p)!;
-        expect(sig.name, `${t.pos} ${s.k}`).toBe(s.main.name);
-        expect(HEAT_DOWNS).toContain(sig.downs);
-        expect(!!sig.ab || Object.values(sig.hot ?? {}).some((v) => (v ?? 0) > 0), `${t.pos} ${s.k}`).toBe(true);
-        const on = alwaysOn(p);
-        expect(Object.values(on.perks).every((v) => (v ?? 0) > 0) && Object.keys(on.perks).length > 0).toBe(true);
-        expect(perksOf(p)).toEqual(on.perks);
+      for (const c of t.pies.sets.skill) {
+        const pie = pieOf(t, c, [25, 25, 25, 25]);
+        const { main, second } = choicesOf(t, pie);
+        for (let i = 0; i < Math.max(main.length, second.length); i++) {
+          const m = main[i % main.length]!;
+          const p = { ...player(t.starters[0]!.build), pie: { ...pie, main: m.ability.id, second: second[i % second.length]!.ability.id }, sport: "nfl" as const };
+          const sig = signatureOf(p)!;
+          expect(sig.name).toBe(m.ability.name);
+          expect(HEAT_DOWNS).toContain(sig.downs);
+          expect(!!sig.ab || Object.values(sig.hot ?? {}).some((v) => (v ?? 0) > 0), `${t.pos} ${sig.name}`).toBe(true);
+          const on = alwaysOn(p);
+          expect(Object.values(on.perks).every((v) => (v ?? 0) > 0) && Object.keys(on.perks).length > 0, `${t.pos} ${p.pie.second}`).toBe(true);
+          expect(perksOf(p)).toEqual(on.perks);
+        }
       }
     expect(Object.values(SKILL).flat().length).toBe(34);
   });

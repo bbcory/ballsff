@@ -48,4 +48,4 @@ Heads are nearly the same with small slider changes; hair reads as a cap; skin i
 - Cory is not a developer: plain words, pictures, short check-ins when a part starts and finishes, no long silences. Say what wasn't tested.
 
 ## Changed on main while you work (Dec 23, 2026)
-- The creator has a new step between body and skills: `pie` (`src/components/career/pie.tsx`), and `create.tsx` grew for it. It doesn't touch looks. Pull main before editing `create.tsx`, and keep both sides if it conflicts.
+- The creator has new steps (skill pie, body pie, abilities) (`src/components/career/pie.tsx`), and `create.tsx` grew for it. It doesn't touch looks. Pull main before editing `create.tsx`, and keep both sides if it conflicts.

@@ -13,7 +13,8 @@ import { FX, SIGS, type BadgeId } from "@/lib/rebuild/nba/play/career";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { overallOf } from "@/lib/rebuild/nba/ratings";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
-import { addUnlocks } from "./tables";
+import { badgeSlice } from "./slices";
+import { addUnlocks, BADGE_SLICE } from "./tables";
 
 type BodyNeed = NonNullable<BadgeDef["tiers"][number]["body"]>;
 const RARITY = ["Bronze", "Silver", "Gold", "Elite", "Legend"];
@@ -132,6 +133,8 @@ export const BADGE_GROUPS: { k: string; name: string }[] = [
   { k: "phy", name: "Physical" },
   { k: "sig", name: "Signature" },
 ];
+
+for (const r of ROWS) BADGE_SLICE[r.id] = badgeSlice(r.group);
 
 // The builder's markers: which rating opens which rarity of which badge.
 for (const b of BADGES) b.tiers.forEach((t, i) => Object.entries(t.need).forEach(([k, at]) => addUnlocks(k, [{ at, kind: b.kind === "signature" ? "ability" : "badge", label: `${b.name} · ${RARITY[i]}` }])));

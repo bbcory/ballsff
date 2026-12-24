@@ -198,7 +198,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         <div className="pointer-events-none absolute top-[58px] flex flex-col items-end gap-1" style={{ right: "calc(var(--side-r, 0px) + 8px)" }}>
           {ask.player.sig && (
             <div className="w-[92px] rounded-md border border-border bg-background/75 px-1.5 py-1 backdrop-blur">
-              <div className="text-[9px] font-bold leading-none text-muted-foreground">{heat.lit ? "LIT" : (BADGE_BY_ID.get(ask.player.sig)?.name ?? "Signature")}</div>
+              <div className="text-[9px] font-bold leading-none text-muted-foreground">{heat.lit ? "LIT" : (ABILITY_NAME.get(ask.player.sig) ?? BADGE_BY_ID.get(ask.player.sig)?.name ?? "Signature")}</div>
               <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                 <div className={`h-full ${heat.lit ? "bg-primary" : "bg-foreground/60"}`} style={{ width: `${heat.v}%` }} />
               </div>

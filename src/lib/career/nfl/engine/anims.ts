@@ -8,6 +8,7 @@
  * Fewer that look right beat more that look stiff: hurdles are left out until the engine has a hurdle to go with them.
  */
 import type { AnimSet, CareerPlayer, FootballPos, Ratings } from "../../contract";
+import { sliceOk } from "../../pie";
 
 /** A set, plus who it is for and the engine's name for it ("" = the plain one). */
 export type FootballAnim = AnimSet & { positions: FootballPos[]; v: string };
@@ -25,35 +26,35 @@ export const ANIMS: FootballAnim[] = [
   // ---- with the ball
   set("juke", "Juke", "", "Side step", RUN),
   set("juke", "Juke", "jab", "Jab step", RUN, { elu: 72 }),
-  set("juke", "Juke", "dead", "Dead leg", RUN, { elu: 82, agi: 76 }),
-  set("juke", "Juke", "hesi", "Hesitation", RUN, { elu: 90, agi: 84 }),
+  set("juke", "Juke", "dead", "Dead leg", RUN, { elu: 82, agi: 76 }, { slice: { any: ["shift", "run", "yac", "move"], pct: 20 } }),
+  set("juke", "Juke", "hesi", "Hesitation", RUN, { elu: 90, agi: 84 }, { slice: { any: ["shift", "run", "yac", "move"], pct: 30 } }),
   set("spin", "Spin", "", "Spin", RUN),
-  set("spin", "Spin", "tight", "Tight spin", RUN, { agi: 80 }),
-  set("spin", "Spin", "jump", "Jump spin", BALL, { agi: 90, elu: 84 }, { body: { maxWt: 225 } }),
+  set("spin", "Spin", "tight", "Tight spin", RUN, { agi: 80 }, { slice: { any: ["shift", "run", "yac", "move", "agi"], pct: 20 } }),
+  set("spin", "Spin", "jump", "Jump spin", BALL, { agi: 90, elu: 84 }, { slice: { any: ["shift", "yac", "move"], pct: 30 }, body: { maxWt: 225 } }),
   set("power", "Power move", "", "Lower the shoulder", RUN),
-  set("power", "Power move", "stiff", "Stiff arm", BALL, { str: 78 }),
+  set("power", "Power move", "stiff", "Stiff arm", BALL, { str: 78 }, { slice: { any: ["power", "yac", "move", "str"], pct: 30 } }),
   set("dive", "Dive", "", "Dive", RUN),
-  set("dive", "Dive", "leap", "Over the top", RUN, { agi: 80, spd: 78 }),
+  set("dive", "Dive", "leap", "Over the top", RUN, { agi: 80, spd: 78 }, { slice: { any: ["shift", "power", "run", "yac", "spd", "agi"], pct: 30 } }),
   // ---- catching
   set("catch", "Catch", "", "Two hands", BALL),
-  set("catch", "Catch", "show", "One hand", BALL, { cth: 86 }),
-  set("catch", "Catch", "high", "High point", ["WR", "TE"], { cit: 84 }, { body: { minHt: 73 } }),
-  set("catch", "Catch", "toe", "Toe drag", ["WR", "TE"], { agi: 82, cth: 80 }),
+  set("catch", "Catch", "show", "One hand", BALL, { cth: 86 }, { slice: { any: ["hands", "jump", "catch"], pct: 30 } }),
+  set("catch", "Catch", "high", "High point", ["WR", "TE"], { cit: 84 }, { slice: { any: ["jump"], pct: 30 }, body: { minHt: 73 } }),
+  set("catch", "Catch", "toe", "Toe drag", ["WR", "TE"], { agi: 82, cth: 80 }, { slice: { any: ["hands", "jump", "route"], pct: 30 } }),
   // ---- throwing
   set("throw", "Throwing motion", "", "Over the top", ["QB"]),
-  set("throw", "Throwing motion", "quick", "Quick release", ["QB"], { ths: 80 }),
-  set("throw", "Throwing motion", "sidearm", "Sidearm", ["QB"], { tor: 84 }),
-  set("throw", "Throwing motion", "cannon", "Full windup", ["QB"], { thp: 90 }),
+  set("throw", "Throwing motion", "quick", "Quick release", ["QB"], { ths: 80 }, { slice: { any: ["acc", "mind"], pct: 30 } }),
+  set("throw", "Throwing motion", "sidearm", "Sidearm", ["QB"], { tor: 84 }, { slice: { any: ["run"], pct: 30 } }),
+  set("throw", "Throwing motion", "cannon", "Full windup", ["QB"], { thp: 90 }, { slice: { any: ["arm"], pct: 30 } }),
   // ---- defense
   set("rush", "Pass-rush move", "", "Rip", RUSH),
-  set("rush", "Pass-rush move", "swim", "Swim", RUSH, { prf: 78 }),
-  set("rush", "Pass-rush move", "bull", "Bull rush", ["EDGE"], { prp: 80, str: 78 }),
-  set("rush", "Pass-rush move", "spin", "Spin move", RUSH, { prf: 88, agi: 80 }),
+  set("rush", "Pass-rush move", "swim", "Swim", RUSH, { prf: 78 }, { slice: { any: ["fin", "blitz"], pct: 20 } }),
+  set("rush", "Pass-rush move", "bull", "Bull rush", ["EDGE"], { prp: 80, str: 78 }, { slice: { any: ["pow"], pct: 30 } }),
+  set("rush", "Pass-rush move", "spin", "Spin move", RUSH, { prf: 88, agi: 80 }, { slice: { any: ["fin", "blitz"], pct: 40 } }),
   set("tackle", "Tackle", "", "Diving tackle", DEF),
   set("tackle", "Tackle", "wrap", "Wrap up", DEF, { tak: 76 }),
-  set("tackle", "Tackle", "hit", "Big hit", DEF, { tak: 84, str: 78 }),
+  set("tackle", "Tackle", "hit", "Big hit", DEF, { tak: 84, str: 78 }, { slice: { any: ["run", "thump", "box", "press", "pow"], pct: 30 } }),
   set("cover", "Play on the ball", "", "One hand", COVER),
-  set("cover", "Play on the ball", "two", "Two hands", COVER, { bsk: 80 }),
+  set("cover", "Play on the ball", "two", "Two hands", COVER, { bsk: 80 }, { slice: { any: ["ball", "center", "cover", "zone", "mind"], pct: 30 } }),
   // ---- free
   set("td", "Touchdown", "", "Spike", ALL, {}, { free: true }),
   set("td", "Touchdown", "flex", "Flex", ALL, {}, { free: true }),
@@ -63,11 +64,11 @@ export const ANIMS: FootballAnim[] = [
 ];
 
 const BY = new Map(ANIMS.map((a) => [a.id, a]));
-const open = (a: FootballAnim, p: Pick<CareerPlayer, "now" | "body" | "pos">) =>
-  a.positions.includes(p.pos as FootballPos) && Object.entries(a.need).every(([k, v]) => (p.now[k] ?? 0) >= v) && p.body.ht >= (a.body?.minHt ?? 0) && p.body.wt <= (a.body?.maxWt ?? 999) && p.body.wt >= (a.body?.minWt ?? 0);
+const open = (a: FootballAnim, p: Pick<CareerPlayer, "now" | "body" | "pos" | "pie">) =>
+  sliceOk(a, p.pie) && a.positions.includes(p.pos as FootballPos) && Object.entries(a.need).every(([k, v]) => (p.now[k] ?? 0) >= v) && p.body.ht >= (a.body?.minHt ?? 0) && p.body.wt <= (a.body?.maxWt ?? 999) && p.body.wt >= (a.body?.minWt ?? 0);
 
 /** What the engine draws for him: slot → version. A pick he no longer has the ratings for falls back to the plain one. */
-export function animsOf(p: Pick<CareerPlayer, "now" | "body" | "pos" | "anims">): Record<string, string> {
+export function animsOf(p: Pick<CareerPlayer, "now" | "body" | "pos" | "anims" | "pie">): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [slot, id] of Object.entries(p.anims ?? {})) {
     const a = BY.get(id);
