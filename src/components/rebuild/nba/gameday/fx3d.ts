@@ -64,6 +64,8 @@ export class Fx {
   private tex: Record<FxKind, THREE.CanvasTexture>;
   private flat: Live[] = [];
   private bill: Live[] = [];
+  /** Over 1 = the light in a burst is brighter than white, so it glows (the New picture). */
+  bright = 1;
   private plane = new THREE.PlaneGeometry(1, 1);
 
   constructor() {
@@ -107,6 +109,7 @@ export class Fx {
     f.spin = kind === "star" ? (x * 7 + z * 3) % 3 : 0;
     f.m.map = this.tex[kind];
     f.m.color.setHex(color);
+    if (kind !== "puff") f.m.color.multiplyScalar(this.bright);
     f.m.blending = kind === "puff" ? THREE.NormalBlending : THREE.AdditiveBlending;
     f.m.needsUpdate = true;
     f.o.position.set(x, y, z);

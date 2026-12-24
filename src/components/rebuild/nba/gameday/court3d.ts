@@ -6,7 +6,7 @@
  * basket). The camera sits behind half court looking at the rim, so "up" on the screen is "toward the basket".
  *
  * Phone budget (the reason this is one file with shared geometry and materials): one shadow light, no
- * post-processing, textures painted once on a canvas, and the picture steps itself down when a phone can't keep up.
+ * post-processing (unless the New picture is picked: picture.ts), textures painted once on a canvas, and the picture steps itself down when a phone can't keep up.
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
 import * as THREE from "three";
@@ -16,6 +16,9 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
 import { Arena } from "./arena3d";
 import { Fx } from "./fx3d";
+import { newPicture } from "./look";
+import { arenaEnv, Flames, Picture, WOOD_HEAD, WOOD_VERT } from "./picture";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { hash, Rig, type Bit, type RigCtx, type TeamLook } from "./player3d";
 
 /** Career: the celebration sets a created player can pick (lib/career/nba/engine/anims.ts), as the rig's moments. */
@@ -331,6 +334,51 @@ function paintBall(): HTMLCanvasElement {
   return cv;
 }
 
+/** The ball's surface as heights: pebbles up, seams down. */
+function paintBallBump(): HTMLCanvasElement {
+  const cv = document.createElement("canvas");
+  cv.width = 512;
+  cv.height = 256;
+  const c = cv.getContext("2d")!;
+  c.fillStyle = "#808080";
+  c.fillRect(0, 0, 512, 256);
+  const rnd = paintRng(9);
+  for (let i = 0; i < 9000; i++) {
+    c.fillStyle = "rgba(255,255,255,0.4)";
+    c.beginPath();
+    c.arc(rnd() * 512, rnd() * 256, 1.5, 0, TAU);
+    c.fill();
+  }
+  // The seams, straight off the ball's own picture.
+  const src = paintBall().getContext("2d")!.getImageData(0, 0, 256, 128).data;
+  c.fillStyle = "#101010";
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 256; x++) if (src[(y * 256 + x) * 4]! < 90) c.fillRect(x * 2, y * 2, 2, 2);
+  return cv;
+}
+
+/** Padding: a fine vinyl weave with stitched seams. */
+function paintVinyl(): HTMLCanvasElement {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 256;
+  const c = cv.getContext("2d")!;
+  c.fillStyle = "#909090";
+  c.fillRect(0, 0, 256, 256);
+  const rnd = paintRng(21);
+  for (let i = 0; i < 7000; i++) {
+    c.fillStyle = rnd() < 0.5 ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.12)";
+    c.fillRect(rnd() * 256, rnd() * 256, 2, 2);
+  }
+  for (const x of [128]) {
+    const g = c.createLinearGradient(x - 7, 0, x + 7, 0);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(0.5, "rgba(0,0,0,0.85)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = g;
+    c.fillRect(x - 7, 0, 14, 256);
+  }
+  return cv;
+}
+
 function paintBoard(): HTMLCanvasElement {
   const cv = document.createElement("canvas");
   cv.width = 384;
@@ -429,6 +477,10 @@ export class Court3D {
   /** Seconds into the sweep down from the rafters that opens a game (−1 = not decided yet, 9 = done). */
   private intro = -1;
   private vig: THREE.Mesh | null = null;
+  /** The New picture (settings): glow, color, wood detail, better surfaces. Decided once, when the floor is built. */
+  private readonly rich: boolean;
+  private picture: Picture | null = null;
+  private flames: Flames | null = null;
   private trail: THREE.Mesh[] = [];
   private trailOn = 0;
   private punch = 0;
@@ -446,12 +498,14 @@ export class Court3D {
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.pr = Math.min(lite ? 1.25 : 2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
     r.setPixelRatio(this.pr);
+    this.rich = !!away && newPicture();
+    if (this.rich && Picture.can(r)) this.picture = new Picture(lite ? 0 : 4);
     this.scene.fog = new THREE.Fog(0x07090d, away ? 130 : 90, away ? 260 : 190);
 
     const pm = new THREE.PMREMGenerator(r);
-    const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    const env = this.rich ? arenaEnv(r, paints(kit).main) : pm.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environment = env;
-    this.scene.environmentIntensity = 0.32;
+    this.scene.environmentIntensity = this.rich ? 0.72 : 0.32;
     pm.dispose();
     this.disposables.push(env);
 
@@ -489,12 +543,17 @@ export class Court3D {
 
     if (away) {
       const { main, trim, mainCss, trimCss } = paints(kit);
-      this.arena = new Arena({ main, trim, mainCss, trimCss, name: kit.name, city: kit.city, ab: kit.ab, away: paints(away).main, awayName: away.name, awayAb: away.ab, awayCss: paints(away).mainCss });
+      this.arena = new Arena({ main, trim, mainCss, trimCss, name: kit.name, city: kit.city, ab: kit.ab, away: paints(away).main, awayName: away.name, awayAb: away.ab, awayCss: paints(away).mainCss, rich: this.rich });
       this.scene.add(this.arena.group);
       this.disposables.push(this.arena);
     }
     this.build(kit);
     this.scene.add(this.fx.group);
+    if (this.picture) this.fx.bright = 1.9;
+    if (this.rich) {
+      this.flames = new Flames();
+      this.scene.add(this.flames.group);
+    }
     // The corners of the picture fall off a little, like a lens.
     {
       const cv = document.createElement("canvas");
@@ -512,6 +571,7 @@ export class Court3D {
       this.vig.renderOrder = 50;
       this.vig.frustumCulled = false;
       this.vig.position.z = -1.2;
+      this.vig.visible = !this.picture;
       this.cam.add(this.vig);
       this.scene.add(this.cam);
       this.disposables.push(t, m, geo);
@@ -522,7 +582,14 @@ export class Court3D {
     const ballTex = new THREE.CanvasTexture(paintBall());
     ballTex.colorSpace = THREE.SRGBColorSpace;
     const ballMat = new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.7 });
-    const ballGeo = new THREE.SphereGeometry(CT.ballR, 20, 14);
+    if (this.rich) {
+      const bump = new THREE.CanvasTexture(paintBallBump());
+      ballMat.bumpMap = bump;
+      ballMat.bumpScale = 1.6;
+      ballMat.roughness = 0.52;
+      this.disposables.push(bump);
+    }
+    const ballGeo = this.rich ? new THREE.SphereGeometry(CT.ballR, 32, 22) : new THREE.SphereGeometry(CT.ballR, 20, 14);
     this.ball = new THREE.Mesh(ballGeo, ballMat);
     this.ball.castShadow = true;
     this.ball.layers.enable(1);
@@ -696,10 +763,38 @@ export class Court3D {
     // Floor.
     const floorGeo = keep(new THREE.PlaneGeometry(FX1 - FX0, FY1 - FY0));
     // The lamps' own glare is held right down: the shine comes from the mirror pass, which can't wash the paint out.
-    const floorMat = keep(new THREE.MeshPhysicalMaterial({ map: tex(paintFloor(kit)), roughness: 0.4, metalness: 0, envMapIntensity: 0.8, specularIntensity: 0.22 }));
+    const floorMat = keep(new THREE.MeshPhysicalMaterial({ map: tex(paintFloor(kit)), roughness: 0.4, metalness: 0, envMapIntensity: this.rich ? 0.2 : 0.8, specularIntensity: 0.22 }));
+    const rich = this.rich;
     const glossy = (m: THREE.MeshStandardMaterial) => {
       m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.refl);
+      if (rich) {
+        for (const [a, b] of WOOD_VERT) sh.vertexShader = sh.vertexShader.replace(a, b);
+        sh.fragmentShader = sh.fragmentShader
+          .replace("#include <common>", `#include <common>\nuniform sampler2D tRefl;\nuniform vec2 uRes;\nuniform float uReflK;${WOOD_HEAD}`)
+          .replace("#include <map_fragment>", "#include <map_fragment>\nvec4 wd = wood(vFl);\n// Deeper varnish and paint, so the players stand off the floor.\ndiffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.22, 1.28, 1.34)) * (0.98 + wd.w * 1.25);")
+          .replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness + (wd.z - 0.5) * 0.26 - wd.w * 0.5;")
+          .replace("#include <normal_fragment_maps>", "normal = normalize(normal + mat3(viewMatrix) * vec3(wd.x, 0.0, wd.y));")
+          .replace(
+            "#include <opaque_fragment>",
+            `if (uReflK > 0.0) {
+              vec2 suv = gl_FragCoord.xy / uRes;
+              suv.y = 1.0 - suv.y;
+              suv += wd.xy * vec2(0.12, 0.3);
+              // Worn varnish smears the picture further, mostly up and down, the way a gym floor does.
+              float sp = 0.004 + wd.z * 0.012;
+              vec3 rf = texture2D(tRefl, suv).rgb * 0.2;
+              for (int i = 1; i <= 4; i++) {
+                float o = float(i) * sp;
+                rf += (texture2D(tRefl, suv + vec2(o * 0.12, o)).rgb + texture2D(tRefl, suv - vec2(o * 0.12, o)).rgb) * (0.145 - float(i) * 0.018);
+              }
+              float fr = 0.13 + 0.85 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.4);
+              outgoingLight += min(rf, vec3(1.5)) * fr * uReflK * (1.1 - wd.z * 0.5);
+            }
+            #include <opaque_fragment>`,
+          );
+        return;
+      }
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D tRefl;\nuniform vec2 uRes;\nuniform float uReflK;").replace(
         "#include <opaque_fragment>",
         `if (uReflK > 0.0) {
@@ -716,7 +811,7 @@ export class Court3D {
         #include <opaque_fragment>`,
       );
       };
-      m.customProgramCacheKey = () => "nb-floor";
+      m.customProgramCacheKey = () => (rich ? "nb-floor-rich" : "nb-floor");
     };
     glossy(floorMat);
     // One painted half, laid down twice end to end.
@@ -761,7 +856,7 @@ export class Court3D {
       c.fillStyle = "rgba(255,255,255,0.85)";
       c.fillText(kit.city.toUpperCase(), 0, -118, 300);
       c.fillText(kit.name.toUpperCase(), 0, 138, 300);
-      const m = keep(new THREE.MeshPhysicalMaterial({ map: tex(cv), transparent: true, roughness: 0.4, envMapIntensity: 0.8, specularIntensity: 0.22, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const m = keep(new THREE.MeshPhysicalMaterial({ map: tex(cv), transparent: true, roughness: 0.4, envMapIntensity: rich ? 0.2 : 0.8, specularIntensity: 0.22, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       glossy(m);
       const logo = new THREE.Mesh(keep(new THREE.PlaneGeometry(13.2, 13.2)), m);
       logo.rotation.x = -Math.PI / 2;
@@ -776,10 +871,10 @@ export class Court3D {
     for (const far of [false, true]) {
     const hoop = new THREE.Group();
     const rimGroup = new THREE.Group();
-    const pad = keep(new THREE.MeshStandardMaterial({ color: main, roughness: 0.75 }));
-    const steel = keep(new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.45, metalness: 0.7 }));
+    const pad = keep(rich ? new THREE.MeshPhysicalMaterial({ color: main, roughness: 0.46, clearcoat: 0.25, clearcoatRoughness: 0.5, bumpMap: tex(paintVinyl()), bumpScale: 1.1 }) : new THREE.MeshStandardMaterial({ color: main, roughness: 0.75 }));
+    const steel = keep(new THREE.MeshStandardMaterial(rich ? { color: 0x3a3f47, roughness: 0.3, metalness: 0.95, envMapIntensity: 1.3 } : { color: 0x1a1d22, roughness: 0.45, metalness: 0.7 }));
     const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, rx = 0) => {
-      const g = keep(new THREE.BoxGeometry(w, h, d));
+      const g = keep(rich ? new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * (m === pad ? 0.07 : 0.12)) : new THREE.BoxGeometry(w, h, d));
       const o = new THREE.Mesh(g, m);
       o.position.set(x, y, z);
       o.rotation.x = rx;
@@ -794,10 +889,15 @@ export class Court3D {
     // Backboard: glass with the white outline, padding along the bottom edge.
     const glassGeo = keep(new THREE.PlaneGeometry(6, 3.5));
     const boardTex = tex(paintBoard());
-    const glass = new THREE.Mesh(glassGeo, keep(new THREE.MeshStandardMaterial({ map: boardTex, transparent: true, roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide, envMapIntensity: 2.2 })));
+    const glass = new THREE.Mesh(glassGeo, keep(new THREE.MeshStandardMaterial({ map: boardTex, transparent: true, roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide, envMapIntensity: rich ? 0.8 : 2.2 })));
     glass.position.set(0, 10.75, CT.boardY);
     hoop.add(glass);
     box(6.1, 0.22, 0.22, pad, 0, 8.98, CT.boardY);
+    if (rich) {
+      // The board's aluminium frame, and the light strip behind its edge.
+      const frame = keep(new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.28, metalness: 1, envMapIntensity: 1.2 }));
+      for (const [w, h, x, y] of [[6.12, 0.1, 0, 12.52], [0.1, 3.5, -3.03, 10.75], [0.1, 3.5, 3.03, 10.75]] as const) box(w, h, 0.16, frame, x, y, CT.boardY - 0.05);
+    }
     // Shot clock box on top (lit in games; dark in the gym).
     box(2.3, 1.25, 0.5, steel, 0, 13.3, CT.boardY - 0.3);
     if (this.arena) {
@@ -807,14 +907,15 @@ export class Court3D {
         cv.height = 72;
         this.clockTex = tex(cv);
         this.clockFace = keep(new THREE.MeshBasicMaterial({ map: this.clockTex, toneMapped: false }));
+        if (this.picture) this.clockFace.color.setScalar(2.4);
       }
       const f = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.1, 1.1)), this.clockFace!);
       f.position.set(0, 13.3, CT.boardY - 0.03);
       hoop.add(f);
     }
     // Rim, its neck, and the net.
-    const rimGeo = keep(new THREE.TorusGeometry(CT.rimR, 0.045, 8, 28));
-    const rimMat = keep(new THREE.MeshStandardMaterial({ color: 0xe8502a, roughness: 0.4, metalness: 0.35 }));
+    const rimGeo = keep(new THREE.TorusGeometry(CT.rimR, rich ? 0.052 : 0.045, rich ? 12 : 8, rich ? 48 : 28));
+    const rimMat = keep(rich ? new THREE.MeshPhysicalMaterial({ color: 0xf0491c, roughness: 0.34, metalness: 0.45, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.2 }) : new THREE.MeshStandardMaterial({ color: 0xe8502a, roughness: 0.4, metalness: 0.35 }));
     const rim = new THREE.Mesh(rimGeo, rimMat);
     rim.rotation.x = Math.PI / 2;
     rim.castShadow = true;
@@ -877,10 +978,11 @@ export class Court3D {
     this.h = Math.max(2, h);
     this.renderer.setSize(this.w, this.h, false);
     this.sizeRefl();
+    this.picture?.resize(this.renderer);
     if (!this.restored) {
       this.restored = true;
       try {
-        const was = JSON.parse(localStorage.getItem(QUALITY_KEY) ?? "null") as { q: number; at: number } | null;
+        const was = JSON.parse(localStorage.getItem(this.qKey()) ?? "null") as { q: number; at: number } | null;
         if (was && Date.now() - was.at < 14 * 864e5) for (let k = 0; k < Math.min(3, was.q); k++) this.stepDown();
       } catch {
         /* nothing saved */
@@ -898,12 +1000,17 @@ export class Court3D {
     }
   }
 
+  /** Each picture remembers what this phone could carry on its own. */
+  private qKey() {
+    return this.rich ? `${QUALITY_KEY}-new` : QUALITY_KEY;
+  }
+
   private sizeRefl() {
     const b = this.renderer.getDrawingBufferSize(this.refl.uRes.value);
     const w = Math.max(64, Math.round(b.x * 0.5));
     const h = Math.max(32, Math.round(b.y * 0.5));
     if (!this.reflRT) {
-      this.reflRT = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true });
+      this.reflRT = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, ...(this.picture ? { type: THREE.HalfFloatType } : {}) });
       this.reflRT.texture.minFilter = this.reflRT.texture.magFilter = THREE.LinearFilter;
       this.refl.tRefl.value = this.reflRT.texture;
       this.reflCam.layers.set(1);
@@ -1033,7 +1140,7 @@ export class Court3D {
     else if (ev.k === "release") {
       const hot = !!sim.ents[ev.e]?.hot;
       this.trailOn = (hot || ev.grade === "perfect") && ev.kind !== "ft" ? 1 : 0;
-      for (const t of this.trail) (t.material as THREE.MeshBasicMaterial).color.setHex(hot ? 0xff7a1a : 0x35e08a);
+      for (const t of this.trail) (t.material as THREE.MeshBasicMaterial).color.setHex(hot ? 0xff7a1a : 0x35e08a).multiplyScalar(this.picture ? (hot ? 3.2 : 1.9) : 1);
     } else if (ev.k === "hot" && ev.on) {
       const e = sim.ents[ev.e];
       if (e) this.fx.spawn("ring", this.wx(e.x), 0.06, this.wz(e.y), 0xff7a1a, 1.5, 12, 0.8, 1);
@@ -1300,7 +1407,8 @@ export class Court3D {
     }
     for (let i = used; i < this.openRings.length; i++) this.openRings[i]!.visible = false;
     // On fire: he smokes and glows wherever he goes.
-    if (this.clock - this.fireAt > 0.07) {
+    if (this.flames) this.flames.tick(dt, sim.ents.filter((m) => m.hot).map((m) => ({ x: this.wx(m.x), z: this.wz(m.y) })));
+    else if (this.clock - this.fireAt > 0.07) {
       this.fireAt = this.clock;
       for (const m of sim.ents) {
         if (!m.hot) continue;
@@ -1415,7 +1523,11 @@ export class Court3D {
     if (!draw) return;
     this.renderer.shadowMap.needsUpdate = true;
     this.mirror();
-    this.renderer.render(this.scene, this.cam);
+    if (this.picture) {
+      this.picture.loud = this.arena?.noise ?? 0;
+      this.picture.kick = this.punch;
+      this.picture.render(this.renderer, this.scene, this.cam);
+    } else this.renderer.render(this.scene, this.cam);
     this.adapt(dt);
   }
 
@@ -1431,7 +1543,7 @@ export class Court3D {
     this.stepDown();
     // Remembered on the phone, so the next game starts smooth instead of finding out again.
     try {
-      localStorage.setItem(QUALITY_KEY, JSON.stringify({ q: this.quality, at: Date.now() }));
+      localStorage.setItem(this.qKey(), JSON.stringify({ q: this.quality, at: Date.now() }));
     } catch {
       /* private mode */
     }
@@ -1446,6 +1558,15 @@ export class Court3D {
       this.sun.shadow.map = null;
     }
     else if (this.quality === 2) {
+      // The New picture lets its glow and color go here too: smooth play comes first.
+      if (this.picture) {
+        this.picture.dispose();
+        this.picture = null;
+        if (this.vig) this.vig.visible = true;
+        this.clockFace?.color.setScalar(1);
+        this.arena?.plain();
+        this.fx.bright = 1;
+      }
       this.renderer.setPixelRatio(1);
       this.reflOn = false;
     }
@@ -1460,11 +1581,14 @@ export class Court3D {
     }
     this.renderer.setSize(this.w, this.h, false);
     this.sizeRefl();
+    this.picture?.resize(this.renderer);
   }
 
   dispose() {
     for (const r of this.rigs) r.dispose();
     for (const d of this.disposables) d.dispose();
+    this.picture?.dispose();
+    this.flames?.dispose();
     this.blobGeo.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

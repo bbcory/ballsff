@@ -3367,3 +3367,10 @@ Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladde
 - `gameday/hair.ts` builds hair (16 styles), 3D beards, headbands and goggles to fit the head: one extra mesh a player.
 - Builds come from real height and weight (`buildOf`), shaped part by part in `shaped()`; new face paint (`paintFace`).
 - Only on New (test). Classic unchanged.
+
+### Basketball: the New picture (Dec 24, 2026)
+- `gameday/picture.ts` holds it all: a small glow pass and a color finish (`Picture`), the arena's own reflections (`arenaEnv`), and wood worked out in the floor's shader (`WOOD_HEAD`: boards, grain, gaps, worn varnish), and `Flames` (fire and sparks round a hot player's feet, one draw each). The switch itself is `gameday/look.ts`, so the settings screen never loads 3D code.
+- Picked in the game's settings, "Picture: Classic / New (test)" (`bb-hoop-look`). Default is Classic and nothing about Classic changed. Read when the court is built, so it starts with the next game. The practice gym always uses Classic.
+- New only: LED boards, ribbon, scoreboard, lamps, shot clock, fire and bursts are brighter than white so they glow; shaped seats, stitched padding with round edges, an aluminium board frame, a lacquered rim, a pebbled ball.
+- Slow phones: `stepDown` at quality 2 drops the glow and color and puts ordinary brightness back (`Arena3D.plain`). New remembers its own quality (`bb-hoop-quality-new`), so testing it never lowers Classic.
+- Color rule: the finish must not move skin tones. Checked against Classic on the same frame.

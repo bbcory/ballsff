@@ -22,6 +22,8 @@ export interface ArenaPaint {
   awayName: string;
   awayAb?: string | undefined;
   awayCss?: string | undefined;
+  /** The New picture: lit things are brighter than white (they glow), and surfaces are made properly. */
+  rich?: boolean | undefined;
 }
 
 const MID = 47;
@@ -142,6 +144,7 @@ export class Arena {
   private board!: THREE.CanvasTexture;
   private boardText = "";
   private haze: THREE.MeshBasicMaterial | null = null;
+  private lit: { m: THREE.MeshBasicMaterial; at: number }[] = [];
   private hazeBase = new THREE.Color(1, 1, 1);
 
   constructor(private readonly p: ArenaPaint) {
@@ -150,6 +153,14 @@ export class Arena {
       return o;
     };
     const add = (m: THREE.Object3D) => this.group.add(m);
+    const rich = p.rich === true;
+    /** A lit thing, and how bright it burns in the New picture. */
+    const glow = (m: THREE.MeshBasicMaterial, k: number) => {
+      if (!rich) return m;
+      this.lit.push({ m, at: m.color.r });
+      m.color.multiplyScalar(k);
+      return m;
+    };
     const rnd = rand(77);
 
     // The slab everything stands on.
@@ -203,7 +214,7 @@ export class Arena {
     adTex.wrapS = THREE.RepeatWrapping;
     adTex.anisotropy = 4;
     bandOf(-1.6, 0, -1.6, 0.35, 1, wall);
-    bandOf(-1.6, 0.35, -1.6, 2.3, 3, keep(new THREE.MeshBasicMaterial({ map: adTex, color: 0xb9b9b9 })));
+    bandOf(-1.6, 0.35, -1.6, 2.3, 3, glow(keep(new THREE.MeshBasicMaterial({ map: adTex, color: 0xb9b9b9 })), 1.9));
     bandOf(-1.6, 1.2, topO, topY, 1, steps);
     this.ledCv.width = 2048;
     this.ledCv.height = 64;
@@ -211,7 +222,7 @@ export class Arena {
     this.led.colorSpace = THREE.SRGBColorSpace;
     this.led.wrapS = THREE.RepeatWrapping;
     this.paintLed(null);
-    const ledMat = keep(new THREE.MeshBasicMaterial({ map: this.led, toneMapped: false }));
+    const ledMat = glow(keep(new THREE.MeshBasicMaterial({ map: this.led, toneMapped: false })), 1.9);
     bandOf(topO, topY, topO, topY + 0.7, 1, dark);
     bandOf(topO - 0.4, topY + 0.7, topO - 0.4, topY + 3.1, 6, ledMat);
     const upper = keep(new THREE.MeshStandardMaterial({ map: keep(this.farCrowdTex()), roughness: 1 }));
@@ -265,8 +276,8 @@ export class Arena {
     this.people(bowl.filter((b) => b.y >= low), rnd, keep, false);
     {
       // A seat back behind everyone (and the empty ones).
-      const g = keep(new THREE.BoxGeometry(1.75, 1.7, 0.22).translate(0, 1.55, -0.62));
-      const im = new THREE.InstancedMesh(g, keep(new THREE.MeshLambertMaterial({ color: p.main.clone().multiplyScalar(0.34) })), chairs.length);
+      const g = keep(rich ? this.chairShape() : new THREE.BoxGeometry(1.75, 1.7, 0.22).translate(0, 1.55, -0.62));
+      const im = new THREE.InstancedMesh(g, keep(rich ? new THREE.MeshStandardMaterial({ color: p.main.clone().multiplyScalar(0.42), roughness: 0.42, envMapIntensity: 0.9 }) : new THREE.MeshLambertMaterial({ color: p.main.clone().multiplyScalar(0.34) })), chairs.length);
       const m4 = new THREE.Matrix4();
       const q = new THREE.Quaternion();
       const up = new THREE.Vector3(0, 1, 0);
@@ -300,7 +311,7 @@ export class Arena {
 
     // The rig over the floor: trusses and lamps, and the big board over center court.
     const truss = keep(new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.8 }));
-    const lamp = keep(new THREE.MeshBasicMaterial({ color: 0xfff6e2 }));
+    const lamp = glow(keep(new THREE.MeshBasicMaterial({ color: 0xfff6e2 })), 6);
     const beam = keep(new THREE.BoxGeometry(76, 0.8, 0.8));
     const pane = keep(new THREE.PlaneGeometry(5, 1.6).rotateX(Math.PI / 2));
     const lamps = new THREE.InstancedMesh(pane, lamp, 42);
@@ -314,6 +325,8 @@ export class Arena {
     }
     lamps.count = li;
     lamps.frustumCulled = false;
+    // Their light lies along the varnish.
+    if (rich) lamps.layers.enable(1);
     this.trash.push(lamps);
     add(lamps);
     {
@@ -359,11 +372,11 @@ export class Arena {
     this.board = keep(new THREE.CanvasTexture(this.boardCv));
     this.board.colorSpace = THREE.SRGBColorSpace;
     this.setScore(0, 0, 1, "");
-    const boardFace = keep(new THREE.MeshBasicMaterial({ map: this.board, toneMapped: false }));
+    const boardFace = glow(keep(new THREE.MeshBasicMaterial({ map: this.board, toneMapped: false })), 1.7);
     const cube = new THREE.Mesh(keep(new THREE.BoxGeometry(22, 11, 22)), [boardFace, boardFace, dark, dark, boardFace, boardFace]);
     cube.position.set(0, 36.5, MID);
     add(cube);
-    const ring = new THREE.Mesh(keep(new THREE.CylinderGeometry(13.5, 13.5, 1.6, 40, 1, true)), keep(new THREE.MeshBasicMaterial({ map: this.led, toneMapped: false })));
+    const ring = new THREE.Mesh(keep(new THREE.CylinderGeometry(13.5, 13.5, 1.6, 40, 1, true)), ledMat);
     ring.position.set(0, 29.6, MID);
     add(ring);
     for (const [x, z] of [[-9, -9], [9, -9], [-9, 9], [9, 9]] as const) {
@@ -647,6 +660,30 @@ export class Arena {
     this.board.needsUpdate = true;
   }
 
+  /** How loud it is right now (0–1). */
+  get noise() {
+    return this.loud.value;
+  }
+  /** Back to ordinary brightness, for a phone that had to drop the glow. */
+  plain() {
+    for (const l of this.lit) l.m.color.multiplyScalar(l.at / Math.max(0.001, l.m.color.r));
+    this.lit = [];
+  }
+
+  /** An arena seat: a back with round shoulders and a tipped-down pan. */
+  private chairShape(): THREE.BufferGeometry {
+    const s = new THREE.Shape();
+    s.moveTo(-0.84, 0);
+    s.lineTo(-0.88, 1.2);
+    s.quadraticCurveTo(-0.86, 1.72, -0.4, 1.76);
+    s.lineTo(0.4, 1.76);
+    s.quadraticCurveTo(0.86, 1.72, 0.88, 1.2);
+    s.lineTo(0.84, 0);
+    const back = new THREE.ExtrudeGeometry(s, { depth: 0.12, curveSegments: 2, bevelEnabled: true, bevelSegments: 1, bevelSize: 0.04, bevelThickness: 0.05 }).rotateX(-0.12).translate(0, 0.72, -0.72);
+    const pan = new THREE.BoxGeometry(1.56, 0.16, 1.1).rotateX(0.07).translate(0, 0.86, -0.05);
+    return glue([back, pan]);
+  }
+
   /** The crowd gets louder (0–1). It dies down by itself. */
   cheer(v: number) {
     this.hype = Math.max(this.hype, v);
@@ -666,7 +703,7 @@ export class Arena {
     if (this.shoutT > 0 && (this.shoutT -= dt) <= 0) this.paintLed(null);
     // The lights come up in the home color with the noise.
     if (this.haze) {
-      this.haze.opacity = 0.05 + this.loud.value * 0.09;
+      this.haze.opacity = (0.05 + this.loud.value * 0.09) * (this.lit.length ? 0.3 : 1);
       this.haze.color.copy(this.hazeBase).lerp(this.p.main, Math.min(0.75, this.loud.value));
     }
     this.flash.visible = this.hype > 0.55;

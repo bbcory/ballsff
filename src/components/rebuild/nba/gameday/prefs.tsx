@@ -4,6 +4,7 @@
  */
 import { useCallback, useState } from "react";
 import type { Amount } from "@/lib/rebuild/nba/play/franchise";
+import { newPicture, setNewPicture } from "./look";
 
 export type CamAngle = "standard" | "zoom" | "wide" | "sky";
 export const CAMS: { v: CamAngle; label: string }[] = [
@@ -89,11 +90,22 @@ function Pick<T extends string | number>({ title, value, options, onPick }: { ti
 
 /** The settings, for the start screen and the pause button in a game. */
 export function HoopSettings({ prefs, update }: { prefs: HoopPrefs; update: (next: Partial<HoopPrefs>) => void }) {
+  const [pic, setPic] = useState(newPicture);
   return (
     <div>
       <Pick title="Difficulty (against the computer)" value={prefs.level} options={LEVELS} onPick={(level) => update({ level })} />
       <p className="mt-1 text-[11px] text-muted-foreground">{LEVELS.find((l) => l.v === prefs.level)?.note}</p>
       <Pick title="Camera" value={prefs.cam} options={CAMS} onPick={(c) => update({ cam: c })} />
+      <Pick
+        title="Picture"
+        value={pic ? "new" : "classic"}
+        options={[{ v: "classic", label: "Classic" }, { v: "new", label: "New (test)" }]}
+        onPick={(v) => {
+          setNewPicture(v === "new");
+          setPic(v === "new");
+        }}
+      />
+      <p className="mt-1 text-[11px] text-muted-foreground">New adds glowing lights, richer color and a real wood floor. Starts with your next game.</p>
       <Pick title="Sound" value={prefs.sound ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ sound: v === "on" })} />
       <Pick title="Vibration" value={prefs.buzz ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ buzz: v === "on" })} />
       <div className="mt-3 text-[11px] font-semibold text-muted-foreground">Dribble moves</div>
