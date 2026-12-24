@@ -14,7 +14,7 @@ import { gearDresser } from "@/components/rebuild/gameday/gear3d";
 import { gearLook } from "@/lib/career/nba/world/gear-look";
 import { dress } from "./nba/world/gear3d";
 import { Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
-import { loadHero } from "@/components/rebuild/athlete/hero";
+import { heroReady, loadHero } from "@/components/rebuild/athlete/hero";
 import { Rig, type TeamLook } from "@/components/rebuild/nba/gameday/player3d";
 
 export type Shot = "full" | "head" | "body" | "feet";
@@ -70,6 +70,14 @@ function entOf(v: ViewOf): Ent {
 /** Where the camera looks and how close, by what is being edited: height as a share of his, distance in heights. */
 const SHOTS: Record<Shot, [number, number]> = { full: [0.53, 2.75], head: [0.9, 0.7], body: [0.7, 1.5], feet: [0.2, 1.35] };
 
+function backdrop(el: HTMLElement): THREE.Color {
+  for (let e: HTMLElement | null = el; e; e = e.parentElement) {
+    const m = /rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[,/ ]+([\d.]+))?/.exec(getComputedStyle(e).backgroundColor);
+    if (m && Number(m[4] ?? 1) > 0.9) return new THREE.Color().setRGB(Number(m[1]) / 255, Number(m[2]) / 255, Number(m[3]) / 255, THREE.SRGBColorSpace);
+  }
+  return new THREE.Color("#101216");
+}
+
 export class PlayerView {
   private r: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -122,6 +130,8 @@ export class PlayerView {
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.scene.add(floor);
+    // The page's own color behind him: hair edges need something solid to blend with.
+    r.setClearColor(backdrop(canvas), 1);
     this.size();
     this.raf = requestAnimationFrame(this.frame);
   }
@@ -129,10 +139,12 @@ export class PlayerView {
   /** Puts this man on (or changes what he wears). Quick calls while a slider moves only draw the last one. */
   async show(v: ViewOf): Promise<void> {
     const n = ++this.seq;
-    await Promise.all([loadAthletes("nba"), v.sport === "nfl" ? loadAthletes("nfl") : loadHero().catch(() => undefined)]);
+    await Promise.all([loadAthletes("nba"), v.sport === "nfl" ? loadAthletes("nfl") : loadHero(0).catch(() => undefined)]);
     if (this.dead || n !== this.seq) return;
     const team: TeamLook = { body: v.colors.c, edge: v.colors.c2, ink: ink(v.colors.c), word: v.colors.word };
     const ent = entOf(v);
+    const modern = v.sport === "nba" && heroReady(0);
+    if (modern) ent.pl.cx = { ...ent.pl.cx, gear: v.wear ?? {} } as never;
     const rig = new Rig(ent, team, this.shadow, this.blob, this.r.capabilities.getMaxAnisotropy(), true, v.sport === "nba");
     this.drop();
     this.rig = rig;
@@ -142,7 +154,7 @@ export class PlayerView {
     if (v.sport === "nfl") this.suitUp(v, rig);
     else {
       // What he wears: cut from his own body, so it fits whatever build he has.
-      dress(rig.skin.geometry, v.wear ?? {}, { H: rig.H, reach: 1, righty: v.look.hand !== "left" });
+      if (!modern) dress(rig.skin.geometry, v.wear ?? {}, { H: rig.H, reach: 1, righty: v.look.hand !== "left" });
       rig.finishStanding();
     }
     this.fresh = true;

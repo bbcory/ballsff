@@ -7,7 +7,7 @@ import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 const q = new URLSearchParams(location.search);
 await loadAthletes("nba");
-if (q.get("new")) await loadHero();
+if (q.get("new")) await Promise.all([loadHero(1), loadHero(2)]);
 const names = ["Holloway", "Pruitt", "Lang", "Osei", "Tran", "Beck", "Dorsey", "Whit", "Amari", "Cole"];
 const man = (i: number): PPlayer => ({ id: "c" + i, n: "M " + names[i], j: String(4 + i * 3), p: "SG", ht: 76 + (i % 5) * 2, wt: 205 + (i % 5) * 12, a: new Proxy({}, { get: () => 75, has: () => true }), td: { us: 50, t3: 50, rim: 50, fd: 50 }, ...(i === 0 ? { look: { skin: "#8d5a3c", hair: { style: "short", color: "#15100d" }, face: { style: "stubble", color: "#15100d" }, shoe: "#f4f4f2" } } : {}) }) as unknown as PPlayer;
 const sim = new HoopSim({ seed: 5, off: [0, 1, 2, 3, 4].map(man), def: [5, 6, 7, 8, 9].map(man), mode: "half", human: [false, false] });

@@ -19,6 +19,7 @@ import { lookOf, PLAIN, type Look } from "./looks";
 import { Athlete, BI, bodyOf, Drive, fromStanding, shaper, toStanding, type Build } from "@/components/rebuild/athlete/athlete";
 import { BONES } from "@/components/rebuild/athlete/athlete-data";
 import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
+import { gearOf } from "@/components/rebuild/athlete/hero-look";
 import { addClip, M, MO_N, realReady, strideOf, type ClipId } from "./mocap";
 
 const TAU = Math.PI * 2;
@@ -988,6 +989,9 @@ const LOOP_FLIP = [6, 12];
 
 export class Rig {
   readonly root = new THREE.Group();
+  /** The new man: made again when his photo says more about him. */
+  private remake: ((a: Appearance) => void) | null = null;
+
   readonly blob: THREE.Mesh;
   /** Height in feet. */
   readonly H: number;
@@ -1280,7 +1284,9 @@ export class Rig {
       geo.setAttribute("color", new THREE.BufferAttribute(c, 3));
     }
     // Career only: what he wears, cut into the same geometry (no extra draw).
-    if (ap && e.pl.cx?.gear) dress(geo, e.pl.cx.gear, { H, reach: 1, righty: this.righty });
+    const level = standing ? 0 : e.pl.look ? 1 : 2;
+    const isNew = modelled && !!ap && heroReady(level);
+    if (ap && e.pl.cx?.gear && !isNew) dress(geo, e.pl.cx.gear, { H, reach: 1, righty: this.righty });
     // (The menus dress him themselves, still standing: see `stand`.)
     this.fit = ap ? buildOf(ap.build) : null;
     if (this.fit && !standing) settle(geo, H, this.fit);
@@ -1317,6 +1323,7 @@ export class Rig {
         lookOf(e.pl.id).then((k: Look) => {
           if (this.gone || k === PLAIN) return;
           const seen = (this.ap = { ...appearanceOf(e.pl, k), build: ap.build });
+          if (this.remake) return this.remake(seen);
           paintAtlas(cv, team, st, PLAIN, num, name, true, seen);
           tex.needsUpdate = true;
           this.wear(seen, h, H);
@@ -1354,9 +1361,17 @@ export class Rig {
     });
 
     // The new man, when his files are here: the old body stays only as something to measure by.
-    if (modelled && ap && this.ath && this.fit && e.pl.look && heroReady()) {
-      const man = makeHero(this.ath, { ap, build: this.fit, kit: { body: team.body, edge: team.edge, ink: team.ink, word: team.word, num, name, shoe: st.shoe, accent: st.accent, sole: st.sole, sock: st.sock } });
-      this.own.push(man);
+    if (isNew && ap && this.ath && this.fit) {
+      const gear = { ...gearOf(ap), ...e.pl.cx?.gear };
+      const build = this.fit;
+      const kit = { body: team.body, edge: team.edge, ink: team.ink, word: team.word, num, name, shoe: gear["shoeC"] ?? st.shoe, accent: gear["trimC"] ?? st.accent, sole: gear["soleC"] ?? st.sole, sock: gear["sockC"] ?? st.sock, side: [...team.word].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 5 };
+      const make = (a: Appearance) => makeHero(this.ath!, { ap: a, build, kit, gear, level, seed: h });
+      let man = make(ap);
+      this.own.push({ dispose: () => man.dispose() });
+      this.remake = (a) => {
+        man.dispose();
+        man = make(a);
+      };
       mesh.visible = false;
       if (this.hair) this.hair.visible = false;
     }

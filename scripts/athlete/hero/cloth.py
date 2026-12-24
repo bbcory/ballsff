@@ -57,7 +57,7 @@ for name,(ob,ids,W) in out.items():
     for i,p in enumerate(A):
         l,nn,_,d=bvh.find_nearest(Vector(p)); s=(Vector(p)-l).dot(nn)
         if s<.0022 and d<.03: A[i]=np.array(l+nn*.0022); bad+=1
-    print(name,'corners',n,'tris',len(tv),'pushed out',bad,'moved',np.abs(A-R).max().round(4),'y',A[:,1].min().round(3),A[:,1].max().round(3)); res.update({name+'_X':A,name+'_T':tv,name+'_L':uv[tl],name+'_W':w})
+    print(name,'corners',n,'tris',len(tv),'pushed out',bad,'moved',np.abs(A-R).max().round(4),'y',A[:,1].min().round(3),A[:,1].max().round(3)); res.update({name+'_X':A,name+'_R':R,name+'_T':tv,name+'_L':uv[tl],name+'_W':w})
 os.makedirs(B.SRC+'/work',exist_ok=True); np.savez(B.SRC+'/work/cloth.npz',**res)
 # a quick look
 for name in out:

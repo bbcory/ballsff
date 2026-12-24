@@ -431,7 +431,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     };
     cv.addEventListener("webglcontextlost", gone);
     // The players' bodies come first: a court that starts without them shows everybody as somebody else.
-    const bodies = Promise.all([loadAthletes("nba").catch(() => undefined), online?.sim.ents.some((e) => e.pl.look) ? loadHero().catch(() => undefined) : null]);
+    const bodies = Promise.all([loadAthletes("nba").catch(() => undefined), loadHero(2).catch(() => undefined), online?.sim.ents.some((e) => e.pl.look) ? loadHero(1).catch(() => undefined) : null]);
     const late = new Promise<void>((ok) => setTimeout(ok, 9000));
     import("./court3d").then(async (m) => {
       await Promise.race([bodies, late]);

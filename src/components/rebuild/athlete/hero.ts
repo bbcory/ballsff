@@ -1,182 +1,157 @@
 /**
- * The new player: one modelled man (skin with real relief, eyes, brows, lashes, grown hair, a simulated uniform, shoes) on
- * the same 25 joints as athlete.ts, so every recorded move works on him unchanged. Made by scripts/athlete/hero.
+ * The new player: one modelled man on the same 25 joints as athlete.ts, so every recorded move works on him unchanged. His
+ * face is blended from stored shapes, his skin, eyes, brows and tattoos are painted by one shader together with his
+ * uniform and gear (one draw), and his hair and beard are grown over it (one more). Made by scripts/athlete/hero.
  *
- * Colors in here are paint, not app theme, so they are fixed values. Lengths are heights.
+ * Three levels of detail: 0 the menus, 1 the man you play, 2 everybody else. Colors in here are paint, not app theme, so
+ * they are fixed values. Lengths are heights.
  */
 import * as THREE from "three";
+import type { GearPick } from "@/lib/career/contract";
 import type { Appearance } from "@/lib/rebuild/nba/play/appearance";
 import { type Athlete, type Build, shaper } from "./athlete";
-import { HERO, HERO_PARTS } from "./hero-data";
+import { BONES } from "./athlete-data";
+import { BROW_WINDOW, HERO_FILES, HERO_LEVELS, HERO_SHAPES } from "./hero-data";
+import { bandOf, sockTop, tailor, wearGear } from "./hero-gear";
+import { growHair, HAIR_GLSL, hairMap, hairMaterial, mapUniforms, NOISE } from "./hero-hair";
+import { heroOf, weightsOf } from "./hero-look";
+import { clamp, KIND, type Part, Sheet, Skull } from "./hero-mesh";
 
-type PartName = keyof typeof HERO_PARTS;
-interface Part {
-  v: number;
-  p: Int16Array;
-  uv: Int16Array;
-  ix: Uint16Array;
-  n: Int8Array;
-  bi: Uint8Array;
-  bw: Uint8Array;
-  /** How open to the light; where hair grows; where a beard grows (on the cards: 1 = a brow). */
-  ao: Uint8Array;
-  a: Uint8Array;
-  b: Uint8Array;
+export type Level = 0 | 1 | 2;
+interface Shaped extends Part {
+  /** Each stored face shape: which corners, how far. */
+  shapes: { at: Uint16Array; d: Int8Array; k: number }[];
 }
-let parts: Record<PartName, Part> | null = null;
-let pics: { skin: THREE.Texture; relief: THREE.Texture; cards: THREE.Texture; grow: THREE.Texture } | null = null;
-let wait: Promise<void> | null = null;
-const at = (n: string) => `/rebuild-data/hero/${n.replace(".", `-${HERO.version}.`)}`;
+type Parts = Record<string, Shaped>;
+const men: (Parts | undefined)[] = [];
+const waits: (Promise<void> | undefined)[] = [];
+interface Pics {
+  skin: THREE.Texture;
+  relief: THREE.Texture;
+  brows: THREE.Texture;
+  ink: THREE.Texture | null;
+  locks: THREE.Texture | null;
+}
+/** Big pictures for the menus, small ones for games. */
+const pics: (Pics | undefined)[] = [];
+const picWait: (Promise<void> | undefined)[] = [];
+let lashPic: THREE.Texture | null = null;
+const FILES = HERO_FILES as Record<string, string>;
+const url = (k: string) => `/rebuild-data/hero/${FILES[k]}`;
 
-export const heroReady = () => !!parts && !!pics;
-export function loadHero(): Promise<void> {
-  return (wait ??= (async () => {
-    try {
-      const tl = new THREE.TextureLoader();
-      const [bin, skin, relief, cards, grow] = await Promise.all([
-        fetch(at("man.bin")).then((r) => {
-          if (!r.ok) throw new Error(`hero ${r.status}`);
-          return r.arrayBuffer();
-        }),
-        tl.loadAsync(at("skin.webp")),
-        tl.loadAsync(at("relief.webp")),
-        tl.loadAsync(at("cards.webp")),
-        tl.loadAsync(at("grow.webp")),
-      ]);
-      skin.colorSpace = THREE.SRGBColorSpace;
-      for (const t of [skin, relief, cards, grow]) t.anisotropy = 4;
-      const out = {} as Record<PartName, Part>;
-      for (const k of Object.keys(HERO_PARTS) as PartName[]) {
-        const { v, t, at: from } = HERO_PARTS[k];
-        let o: number = from;
-        const cut = (n: number) => bin.slice(o, (o += n));
-        out[k] = { v, p: new Int16Array(cut(v * 6)), uv: new Int16Array(cut(v * 4)), ix: new Uint16Array(cut(t * 6)), n: new Int8Array(cut(v * 3)), bi: new Uint8Array(cut(v * 4)), bw: new Uint8Array(cut(v * 4)), ao: new Uint8Array(cut(v)), a: new Uint8Array(cut(v)), b: new Uint8Array(cut(v)) };
-      }
-      parts = out;
-      pics = { skin, relief, cards, grow };
-    } catch (e) {
-      wait = null;
+export const heroReady = (level: Level = 1) => !!men[level] && !!pics[level ? 1 : 0];
+export function loadHero(level: Level = 1): Promise<void> {
+  const big = level ? 1 : 0;
+  picWait[big] ??= (async () => {
+    const tl = new THREE.TextureLoader();
+    const [skin, relief, brows, ink, locks, lash] = await Promise.all([tl.loadAsync(url(big ? "skin1k" : "skin")), tl.loadAsync(url(big ? "relief1k" : "relief")), tl.loadAsync(url("brows")), FILES["ink"] ? tl.loadAsync(url("ink")) : null, FILES["locks"] ? tl.loadAsync(url("locks")) : null, big ? null : tl.loadAsync(url("cards"))]);
+    skin.colorSpace = THREE.SRGBColorSpace;
+    for (const t of [skin, relief, brows, ink, locks, lash]) if (t) t.anisotropy = 4;
+    lashPic ??= lash;
+    pics[big] = { skin, relief, brows, ink, locks };
+  })().catch((e) => {
+    picWait[big] = undefined;
+    throw e;
+  });
+  waits[level] ??= fetch(url(`man${level}`))
+    .then((r) => {
+      if (!r.ok) throw new Error(`hero ${r.status}`);
+      return r.arrayBuffer();
+    })
+    .then((b) => void (men[level] = decode(b, level)))
+    .catch((e) => {
+      waits[level] = undefined;
       throw e;
+    });
+  return Promise.all([picWait[big], waits[level]]).then(() => undefined);
+}
+function decode(bin: ArrayBuffer, level: Level): Parts {
+  const out: Parts = {};
+  for (const [name, { v, t, at, m }] of Object.entries(HERO_LEVELS[level]!)) {
+    let o = at;
+    const cut = (n: number) => bin.slice(o, (o += n));
+    const p = new Int16Array(cut(v * 6));
+    const uv = new Int16Array(cut(v * 4));
+    const ix = new Uint16Array(cut(t * 6));
+    const n = new Int8Array(cut(v * 3));
+    const rest = Float32Array.from(p, (x) => x / 30000);
+    const d: Shaped = { v, rest, pos: rest, nor: Float32Array.from(n, (x) => x / 127), uv: Float32Array.from(uv, (x) => x / 20000), ix, bi: new Uint8Array(cut(v * 4)), bw: new Uint8Array(cut(v * 4)), ao: new Uint8Array(cut(v)), a: new Uint8Array(cut(v)), b: new Uint8Array(cut(v)), shapes: [] };
+    if (m !== undefined) {
+      o = m;
+      for (let k = 0; k < HERO_SHAPES.length; k++) {
+        const [cnt] = new Uint32Array(cut(4));
+        const [s] = new Float32Array(cut(4));
+        const ids = new Uint16Array(cut(cnt! * 2));
+        d.shapes.push({ at: ids, d: new Int8Array(cut(cnt! * 3)), k: s! / 127 });
+        o += (4 - ((o - m) % 4)) % 4;
+      }
     }
-  })());
-}
-
-const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
-const smooth = (t: number) => {
-  const k = clamp(t);
-  return k * k * (3 - 2 * k);
-};
-
-// ── shapes ──────────────────────────────────────────────────────────────────
-
-class Shape {
-  p: number[] = [];
-  n: number[] = [];
-  uv: number[] = [];
-  bi: number[] = [];
-  bw: number[] = [];
-  /** openness, a, b */
-  k: number[] = [];
-  ix: number[] = [];
-  build(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute("skinIndex", new THREE.Uint8BufferAttribute(this.bi, 4));
-    g.setAttribute("skinWeight", new THREE.Uint8BufferAttribute(this.bw, 4, true));
-    g.setAttribute("kk", new THREE.Float32BufferAttribute(this.k, 3));
-    g.setIndex(this.ix);
-    return g;
+    out[name] = d;
   }
+  return out;
 }
-type Put = ReturnType<typeof shaper>;
-/** Adds a part in his build. `uv` places its picture in a shared one. */
-function add(g: Shape, d: Part, put: Put, uv: (s: number, t: number) => [number, number], kk?: (i: number) => [number, number, number]) {
-  const o = g.p.length / 3;
-  const v = [0, 0, 0];
+
+/** Corners that are the same place (a part is cut where its picture is), for smooth shading after his face changes. */
+const welds = new WeakMap<Part, Uint16Array>();
+function weld(d: Part): Uint16Array {
+  let w = welds.get(d);
+  if (!w) {
+    w = new Uint16Array(d.v);
+    const seen = new Map<string, number>();
+    for (let i = 0; i < d.v; i++) {
+      const k = `${Math.round(d.rest[i * 3]! * 3e4)},${Math.round(d.rest[i * 3 + 1]! * 3e4)},${Math.round(d.rest[i * 3 + 2]! * 3e4)}`;
+      if (!seen.has(k)) seen.set(k, i);
+      w[i] = seen.get(k)!;
+    }
+    welds.set(d, w);
+  }
+  return w;
+}
+/** The part with his own face. */
+function withFace(d: Shaped, w: Partial<Record<string, number>>, shade: boolean): Part {
+  const on = HERO_SHAPES.flatMap((k, i) => (w[k] ? [[d.shapes[i]!, w[k]!] as const] : []));
+  if (!on.length || !d.shapes.length) return d;
+  const pos = d.rest.slice();
+  for (const [s, k] of on) {
+    const f = s.k * k;
+    for (let j = 0; j < s.at.length; j++) {
+      const i = s.at[j]! * 3;
+      pos[i] = pos[i]! + s.d[j * 3]! * f;
+      pos[i + 1] = pos[i + 1]! + s.d[j * 3 + 1]! * f;
+      pos[i + 2] = pos[i + 2]! + s.d[j * 3 + 2]! * f;
+    }
+  }
+  if (!shade) return { ...d, pos };
+  // The fine shading he was made with, turned as much as the surface under it turned.
+  const to = weld(d);
+  const [n0, n1] = [new Float32Array(d.v * 3), new Float32Array(d.v * 3)];
+  const face = (p: Float32Array, n: Float32Array, a: number, b: number, c: number) => {
+    const [ux, uy, uz] = [p[b * 3]! - p[a * 3]!, p[b * 3 + 1]! - p[a * 3 + 1]!, p[b * 3 + 2]! - p[a * 3 + 2]!];
+    const [vx, vy, vz] = [p[c * 3]! - p[a * 3]!, p[c * 3 + 1]! - p[a * 3 + 1]!, p[c * 3 + 2]! - p[a * 3 + 2]!];
+    const q = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx] as const;
+    for (const i of [a, b, c]) for (let k = 0; k < 3; k++) n[to[i]! * 3 + k]! += q[k as 0]!;
+  };
+  for (let t = 0; t < d.ix.length; t += 3) {
+    const [a, b, c] = [d.ix[t]!, d.ix[t + 1]!, d.ix[t + 2]!];
+    if (Math.max(d.rest[a * 3 + 1]!, d.rest[b * 3 + 1]!) < 0.8) continue;
+    face(d.rest, n0, a, b, c);
+    face(pos, n1, a, b, c);
+  }
+  const nor = d.nor.slice();
   for (let i = 0; i < d.v; i++) {
-    put(d.p[i * 3]! / 30000, d.p[i * 3 + 1]! / 30000, d.p[i * 3 + 2]! / 30000, d.bi, d.bw, i * 4, v);
-    g.p.push(v[0]!, v[1]!, v[2]!);
-    g.n.push(d.n[i * 3]! / 127, d.n[i * 3 + 1]! / 127, d.n[i * 3 + 2]! / 127);
-    g.uv.push(...uv(d.uv[i * 2]! / 20000, d.uv[i * 2 + 1]! / 20000));
-    for (let q = 0; q < 4; q++) (g.bi.push(d.bi[i * 4 + q]!), g.bw.push(d.bw[i * 4 + q]!));
-    g.k.push(...(kk ? kk(i) : ([d.ao[i]! / 255, d.a[i]! / 255, d.b[i]! / 255] as const)));
+    const w0 = to[i]! * 3;
+    const l0 = Math.hypot(n0[w0]!, n0[w0 + 1]!, n0[w0 + 2]!);
+    const l1 = Math.hypot(n1[w0]!, n1[w0 + 1]!, n1[w0 + 2]!);
+    if (!l0 || !l1) continue;
+    const q = [0, 1, 2].map((k) => d.nor[i * 3 + k]! + n1[w0 + k]! / l1 - n0[w0 + k]! / l0) as [number, number, number];
+    const l = Math.hypot(...q) || 1;
+    for (let k = 0; k < 3; k++) nor[i * 3 + k] = q[k as 0]! / l;
   }
-  for (const i of d.ix) g.ix.push(i + o);
+  return { ...d, pos, nor };
 }
-const same = (s: number, t: number): [number, number] => [s, t];
 
-// ── materials ───────────────────────────────────────────────────────────────
+// ── the paint ───────────────────────────────────────────────────────────────
 
-const HEAD_VERT = ["#include <common>", "#include <common>\nattribute vec3 kk; varying vec3 vK;"] as const;
-const BODY_VERT = ["#include <begin_vertex>", "#include <begin_vertex>\nvK = kk;"] as const;
-const NOISE = `
-float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-vec2 h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n * 17.3)); }
-float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }`;
-
-/** Light goes a little way into skin: the edge of a shadow is soft and red. */
-const SOFT = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
-  "reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - F );",
-  `float nl = dot( geometryNormal, directLight.direction );
-   vec3 wrap = vec3( 0.20, 0.10, 0.07 );
-   vec3 soft = max( vec3( 0.0 ), ( vec3( nl ) + wrap ) / ( 1.0 + wrap ) );
-   reflectedLight.directDiffuse += soft * directLight.color * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - F );`,
-);
-
-function skinMat(tone: string, hair: string, scalpK: number, beardK: number) {
-  const c = new THREE.Color(tone);
-  c.multiplyScalar(1 / 0.42);
-  const m = new THREE.MeshStandardMaterial({ map: pics!.skin, normalMap: pics!.relief, normalScale: new THREE.Vector2(0.85, 0.85), color: c, roughness: 0.55, metalness: 0, envMapIntensity: 0.75 });
-  const u = { hairC: { value: new THREE.Color(hair) }, grow: { value: new THREE.Vector2(scalpK, beardK) }, growT: { value: pics!.grow } };
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace(...HEAD_VERT).replace(...BODY_VERT);
-    sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec3 vK; uniform vec3 hairC; uniform vec2 grow; uniform sampler2D growT; float oily;${NOISE}`)
-      .replace("#include <lights_physical_pars_fragment>", SOFT)
-      .replace(
-        "#include <map_fragment>",
-        `#include <map_fragment>
-         vec3 rel = texture2D( normalMap, vNormalMapUv ).xyz;
-         oily = rel.b;
-         // Hair roots seen through what's growing.
-         float gr = 0.72 + 0.5 * vn( vMapUv * 900.0 );
-         float root = clamp( max( texture2D( growT, vMapUv ).r * grow.x, texture2D( growT, vMapUv ).g * grow.y ) * gr, 0.0, 0.94 );
-         diffuseColor.rgb = mix( diffuseColor.rgb, hairC * 0.9, root );
-         float open = mix( 0.42, 1.0, vK.x );
-         diffuseColor.rgb *= mix( vec3( open, open * open, open * open ), vec3( open ), 0.55 );`,
-      )
-      .replace("#include <roughnessmap_fragment>", `float roughnessFactor = clamp( mix( 0.66, 0.36, smoothstep( 0.25, 0.62, oily ) ) + root * 0.3, 0.05, 1.0 );`)
-      .replace(
-        "#include <normal_fragment_maps>",
-        `vec3 mapN; mapN.xy = rel.xy * 2.0 - 1.0;
-         vec2 pq = vMapUv * 1500.0; float e0 = vn( pq ); mapN.xy += vec2( vn( pq + vec2( 0.7, 0.0 ) ) - e0, vn( pq + vec2( 0.0, 0.7 ) ) - e0 ) * 0.30 * smoothstep( 9.0, 2.0, length( vViewPosition ) );
-         mapN.xy *= normalScale; mapN.z = sqrt( max( 0.05, 1.0 - dot( mapN.xy, mapN.xy ) ) );
-         normal = normalize( tbn * mapN );`,
-      );
-  };
-  m.customProgramCacheKey = () => "hero-skin";
-  return m;
-}
-/** Things with a picture and baked shade. */
-function clothMat(map: THREE.Texture, trim: string) {
-  const m = new THREE.MeshStandardMaterial({ map, normalMap: weave(), roughness: 0.84, metalness: 0, envMapIntensity: 0.35, side: THREE.DoubleSide });
-  m.normalScale.set(0.55, 0.55);
-  const u = { trim: { value: new THREE.Color(trim) } };
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace(...HEAD_VERT).replace(...BODY_VERT);
-    sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vK; uniform vec3 trim;")
-      .replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb = mix( trim, diffuseColor.rgb, smoothstep( 0.20, 0.225, vK.y ) );\n diffuseColor.rgb *= mix( 0.38, 1.0, vK.x ) * ( 1.0 - 0.35 * exp( - pow( ( vK.y - 0.235 ) * 60.0, 2.0 ) ) );")
-      // The cut edge and the far side of loose cloth sit in shade.
-      .replace("#include <opaque_fragment>", "if ( ! gl_FrontFacing ) outgoingLight *= 0.45;\n float edge = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 ); outgoingLight += diffuseColor.rgb * edge * 0.22;\n#include <opaque_fragment>");
-  };
-  m.customProgramCacheKey = () => "hero-cloth";
-  return m;
-}
 let _weave: THREE.Texture | null = null;
 /** Knitted mesh, as bumps: one small tile everybody's cloth shares. */
 function weave(): THREE.Texture {
@@ -195,198 +170,170 @@ function weave(): THREE.Texture {
     }
   const t = (_weave = new THREE.DataTexture(d, S, S));
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(150, 150);
-  t.generateMipmaps = true;
+    t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
   t.anisotropy = 4;
   t.needsUpdate = true;
   return t;
 }
-const eyePics = new Map<string, THREE.Texture>();
-function eyePic(iris: string): THREE.Texture {
-  const had = eyePics.get(iris);
-  if (had) return had;
-  const S = 512;
-  const c = document.createElement("canvas");
-  c.width = c.height = S;
-  const x = c.getContext("2d")!;
-  const g0 = x.createRadialGradient(S / 2, S / 2, S * 0.12, S / 2, S / 2, S * 0.42);
-  g0.addColorStop(0, "#e9e2da");
-  g0.addColorStop(0.6, "#dccfc5");
-  g0.addColorStop(1, "#b98a7c");
-  x.fillStyle = g0;
-  x.fillRect(0, 0, S, S);
-  let s = 7;
-  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  x.lineWidth = 0.8;
-  for (let i = 0; i < 46; i++) {
-    let a = r() * 6.283;
-    let q = S * (0.44 - r() * 0.05);
-    x.strokeStyle = `rgba(150,50,40,${0.1 + r() * 0.18})`;
-    x.beginPath();
-    x.moveTo(S / 2 + Math.cos(a) * q, S / 2 + Math.sin(a) * q);
-    for (let k = 0; k < 9; k++) {
-      a += (r() - 0.5) * 0.09;
-      q -= S * 0.022 * r();
-      x.lineTo(S / 2 + Math.cos(a) * q, S / 2 + Math.sin(a) * q);
-    }
-    x.stroke();
-  }
-  const R = S * 0.128;
-  const base = new THREE.Color(iris);
-  const hex = (k: number) => `#${base.clone().multiplyScalar(k).getHexString()}`;
-  const g = x.createRadialGradient(S / 2, S / 2, R * 0.3, S / 2, S / 2, R * 1.08);
-  g.addColorStop(0, hex(0.7));
-  g.addColorStop(0.35, hex(1.5));
-  g.addColorStop(0.75, hex(0.95));
-  g.addColorStop(0.93, "#120a07");
-  g.addColorStop(1, "rgba(18,10,7,0)");
-  x.fillStyle = g;
-  x.beginPath();
-  x.arc(S / 2, S / 2, R * 1.08, 0, 7);
-  x.fill();
-  for (let i = 0; i < 150; i++) {
-    const a = r() * 6.283;
-    x.strokeStyle = r() > 0.5 ? `rgba(255,190,120,${r() * 0.16})` : `rgba(0,0,0,${r() * 0.3})`;
-    x.lineWidth = 0.7 + r();
-    x.beginPath();
-    x.moveTo(S / 2 + Math.cos(a) * R * 0.4, S / 2 + Math.sin(a) * R * 0.4);
-    x.lineTo(S / 2 + Math.cos(a + 0.04) * R * (0.7 + r() * 0.25), S / 2 + Math.sin(a + 0.04) * R * (0.7 + r() * 0.25));
-    x.stroke();
-  }
-  x.fillStyle = "#040303";
-  x.beginPath();
-  x.arc(S / 2, S / 2, R * 0.4, 0, 7);
-  x.fill();
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  eyePics.set(iris, t);
-  return t;
+
+/** Light goes a little way into skin: the edge of a shadow is soft and red. */
+const SOFT = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+  "reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - F );",
+  `float nl = dot( geometryNormal, directLight.direction );
+   vec3 wrap = vec3( 0.20, 0.10, 0.07 ) * isSkin;
+   vec3 soft = max( vec3( 0.0 ), ( vec3( nl ) + wrap ) / ( 1.0 + wrap ) );
+   reflectedLight.directDiffuse += soft * directLight.color * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - F );`,
+);
+const PLACES = ["armL", "armR", "legL", "legR", "neck", "chest"] as const;
+
+interface Paint {
+  skin: string;
+  map: ReturnType<typeof hairMap>;
+  hair: string;
+  beard: string;
+  brow: { style: number; color?: string; cut?: string };
+  eye: string;
+  marks: Record<string, number>;
+  ink: Record<string, string>;
+  kit: Kit;
 }
-function eyeMat(iris: string) {
-  const m = new THREE.MeshStandardMaterial({ map: eyePic(iris), roughness: 0.07, metalness: 0, envMapIntensity: 1.1 });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace(...HEAD_VERT).replace(...BODY_VERT);
-    // The lids shade the ball, more at the top.
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vK;").replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb *= mix( 0.16, 0.92, smoothstep( 0.05, 0.75, vK.x ) ) * mix( 1.0, 0.5, smoothstep( 0.53, 0.64, vMapUv.y ) );");
+function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
+  const P = pics[level ? 1 : 0]!;
+  const m = new THREE.MeshStandardMaterial({ map: P.skin, normalMap: P.relief, color: "#ffffff", roughness: 0.6, metalness: 0, envMapIntensity: 0.7, side: THREE.DoubleSide });
+  const picks = PLACES.map((p) => {
+    const i = "abcdef".indexOf(l.ink[p] ?? "-");
+    return new THREE.Vector4(i < 0 ? 0 : 1, i < 3 ? 0 : 1, i < 0 ? 0 : i % 3, 0);
+  });
+  // The palest skins would wash out under arena lights.
+  const tone = new THREE.Color(l.skin);
+  tone.multiplyScalar(Math.min(1, 0.7 / Math.max(tone.r, tone.g, tone.b)));
+  const natural = new THREE.Color(l.beard).getHSL({ h: 0, s: 0, l: 0 });
+  const u = {
+    ...mapUniforms(l.map),
+    kitT: { value: kit },
+    weaveT: { value: weave() },
+    browT: { value: P.brows },
+    inkT: { value: P.ink ?? P.brows },
+    inkOn: { value: P.ink ? picks : picks.map(() => new THREE.Vector4()) },
+    toneC: { value: tone.multiplyScalar(1 / 0.42) },
+    hairC: { value: new THREE.Color(l.hair) },
+    beardC: { value: new THREE.Color(l.beard) },
+    browC: { value: new THREE.Color(l.brow.color ?? (natural.s > 0.55 && natural.l > 0.2 ? "#241812" : l.beard)) },
+    browK: { value: new THREE.Vector3(clamp(l.brow.style, 0, 11), l.brow.cut === "two" ? 2 : l.brow.cut === "one" ? 1 : 0, 0) },
+    browW: { value: new THREE.Vector4(...BROW_WINDOW) },
+    irisC: { value: new THREE.Color(l.eye) },
+    markK: { value: new THREE.Vector4(l.marks["freckles"] ?? 0, l.marks["moles"] ?? 0, l.marks["blush"] ?? 0, l.marks["rough"] ?? 0.45) },
+    rootK: { value: new THREE.Vector2(l.map.h.len ? 0.97 : 0.07, l.map.b.root) },
+    edgeC: { value: new THREE.Color(l.kit.edge) },
+    bodyC: { value: new THREE.Color(l.kit.body) },
+    sideK: { value: l.kit.side ?? 0 },
   };
-  m.customProgramCacheKey = () => "hero-eye";
-  return m;
-}
-function cardMat(brow: string) {
-  const m = new THREE.MeshStandardMaterial({ alphaMap: pics!.cards, transparent: true, depthWrite: false, roughness: 0.8, envMapIntensity: 0.3, side: THREE.DoubleSide, color: "#ffffff" });
-  const u = { browC: { value: new THREE.Color(brow) } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace(...HEAD_VERT).replace(...BODY_VERT);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vK; uniform vec3 browC;").replace("#include <alphamap_fragment>", "#include <alphamap_fragment>\n diffuseColor.rgb = mix( vec3( 0.006, 0.004, 0.003 ), browC * 0.8, vK.y ); diffuseColor.a = clamp( diffuseColor.a * 1.25, 0.0, 1.0 );");
-  };
-  m.customProgramCacheKey = () => "hero-card";
-  return m;
-}
-
-// ── hair that grows: thin layers over the scalp, each a slice through the strands ───────────────────────────────
-
-interface Growth {
-  /** Longest strand, in heights (0.001 = about 2 mm). */
-  len: number;
-  layers: number;
-  /** Strands across the head's picture. */
-  many: number;
-  /** 0 straight up, 1 tightly curled. */
-  curl: number;
-  /** Shorter toward the ears and neck: 1 = a skin fade. */
-  fade: number;
-  thick: number;
-  /** How solid it looks from far away. */
-  dens?: number;
-}
-export const GROWTH: Record<string, Growth> = {
-  buzz: { len: 0.0016, layers: 5, many: 760, curl: 0.4, fade: 0.35, thick: 1 },
-  short: { len: 0.0054, layers: 14, many: 520, curl: 1, fade: 1, thick: 1 },
-  curly: { len: 0.0125, layers: 18, many: 300, curl: 1, fade: 0.95, thick: 1.1 },
-  afro: { len: 0.027, layers: 24, many: 330, curl: 1, fade: 0.1, thick: 1.1 },
-};
-const BEARD: Record<string, Growth & { cut: number }> = {
-  stubble: { len: 0.0008, layers: 3, many: 820, curl: 0.2, fade: 0, thick: 0.8, dens: 0.22, cut: 0.35 },
-  goatee: { len: 0.0022, layers: 6, many: 700, curl: 0.7, fade: 0, thick: 1, cut: 0.3 },
-  circle: { len: 0.0022, layers: 6, many: 700, curl: 0.7, fade: 0, thick: 1, cut: 0.3 },
-  beard: { len: 0.0030, layers: 8, many: 660, curl: 0.8, fade: 0, thick: 1, cut: 0.3 },
-  full: { len: 0.0062, layers: 12, many: 560, curl: 1, fade: 0, thick: 1.1, cut: 0.25 },
-  huge: { len: 0.0125, layers: 16, many: 460, curl: 1, fade: 0, thick: 1.1, cut: 0.25 },
-};
-function grown(put: Put, which: "a" | "b", w: Growth): THREE.BufferGeometry | null {
-  const d = parts!.skin;
-  const mask = d[which];
-  const ids = new Map<number, number>();
-  const tri: number[] = [];
-  for (let i = 0; i < d.ix.length; i += 3) {
-    const t = [d.ix[i]!, d.ix[i + 1]!, d.ix[i + 2]!];
-    if (Math.max(mask[t[0]!]!, mask[t[1]!]!, mask[t[2]!]!) < 12) continue;
-    for (const k of t) {
-      if (!ids.has(k)) ids.set(k, ids.size);
-      tri.push(ids.get(k)!);
-    }
-  }
-  if (!tri.length) return null;
-  const g = new Shape();
-  const v = [0, 0, 0];
-  const keys = [...ids.keys()];
-  for (let q = 1; q <= w.layers; q++) {
-    const t = q / w.layers;
-    const o = g.p.length / 3;
-    for (const i of keys) {
-      const [x, y, z] = [d.p[i * 3]! / 30000, d.p[i * 3 + 1]! / 30000, d.p[i * 3 + 2]! / 30000];
-      const [nx, ny, nz] = [d.n[i * 3]! / 127, d.n[i * 3 + 1]! / 127, d.n[i * 3 + 2]! / 127];
-      // A fade: nearly nothing by the ears and neck, full length on top.
-      const up = which === "a" ? 1 - w.fade * (1 - smooth((y - 0.938 + (z < -0.01 ? 0.008 : 0)) / 0.036)) * 0.93 : 1;
-      const L = w.len * up * (0.3 + 0.7 * (mask[i]! / 255));
-      put(x + nx * L * t, y + ny * L * t + (which === "a" ? 0 : -L * t * 0.35), z + nz * L * t, d.bi, d.bw, i * 4, v);
-      g.p.push(v[0]!, v[1]!, v[2]!);
-      g.n.push(nx, ny, nz);
-      g.uv.push(d.uv[i * 2]! / 20000, d.uv[i * 2 + 1]! / 20000);
-      for (let k = 0; k < 4; k++) (g.bi.push(d.bi[i * 4 + k]!), g.bw.push(d.bw[i * 4 + k]!));
-      g.k.push(t, mask[i]! / 255, up);
-    }
-    for (const k of tri) g.ix.push(k + o);
-  }
-  const geo = g.build();
-  if (g.p.length / 3 > 65535) geo.setIndex(new THREE.Uint32BufferAttribute(g.ix, 1));
-  return geo;
-}
-function hairMat(color: string, w: Growth, beard: boolean) {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0, envMapIntensity: 0.22, alphaToCoverage: true });
-  const u = { many: { value: w.many }, curl: { value: w.curl }, thick: { value: w.thick }, dens: { value: w.dens ?? 1 }, growT: { value: pics!.grow }, which: { value: beard ? 1 : 0 } };
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace(...HEAD_VERT).replace("#include <begin_vertex>", "#include <begin_vertex>\nvK = kk; vU = uv;").replace("varying vec3 vK;", "varying vec3 vK; varying vec2 vU;");
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aK; attribute vec4 aR; varying vec4 vK; varying vec4 vR; flat varying int vKind; flat varying int vPlace;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvK = aK; vR = aR; vKind = int( aK.w * 255.0 + 0.5 ); vPlace = int( aR.w + 0.5 );");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec3 vK; varying vec2 vU; uniform float many, curl, thick, dens, which; uniform sampler2D growT;${NOISE}`)
+      .replace(
+        "#include <common>",
+        `#include <common>
+        varying vec4 vK; varying vec4 vR; flat varying int vKind; flat varying int vPlace; float isSkin = 0.0;
+        uniform sampler2D kitT, weaveT, browT, inkT; uniform vec4 inkOn[6]; uniform vec3 toneC, hairC, beardC, browC, irisC, edgeC, bodyC, browK; uniform vec4 browW, markK; uniform vec2 rootK; uniform int sideK;
+        ${NOISE}${HAIR_GLSL}
+        float under( float x, float e, float w ) { return 1.0 - smoothstep( e - w, e + w, x ); }`,
+      )
+      .replace("#include <lights_physical_pars_fragment>", SOFT)
       .replace(
         "#include <map_fragment>",
-        `float t = vK.x;
-         vec2 q = vU * many;
-         // Strands wander as they rise: curls.
-         q += curl * 0.85 * t * ( vec2( vn( q * 0.55 + t * 2.3 ), vn( q * 0.55 + 31.0 - t * 2.1 ) ) - 0.5 ) * 2.2;
-         vec2 id = floor( q ); vec2 f = fract( q ) - 0.5; vec2 r = h22( id );
-         f -= ( r - 0.5 ) * 0.55;
-         float tall = 0.45 + 0.55 * r.y; float clump = 0.5 + 0.5 * vn( vU * many * 0.17 ); tall *= mix( 0.7, 1.25, clump );
-         vec2 gm = texture2D( growT, vU ).rg; float gk = mix( gm.x, gm.y, which ); float here = smoothstep( 0.30, 0.55, gk + ( r.x - 0.5 ) * 0.22 );
-         float wide = 0.62 * thick * ( 1.0 - 0.72 * t / max( tall, 0.05 ) );
-         float px = max( fwidth( vU.x ), fwidth( vU.y ) ) * many;
-         float dd = length( f ); float strand = t > tall ? 0.0 : 1.0 - smoothstep( wide - 0.10 - px * 0.5, wide + px * 0.5, dd );
-         float cover = ( 1.0 - smoothstep( clump - 0.16, clump + 0.16, t ) ) * dens;
-         strand = mix( strand, cover, smoothstep( 0.35, 1.1, px ) );
-         diffuseColor.a = strand * mix( here, smoothstep( 0.15, 0.7, gk ), smoothstep( 0.35, 1.1, px ) );
-         if ( diffuseColor.a < 0.04 ) discard;
-         // Deep between the strands is dark, tips catch light.
-         diffuseColor.rgb *= mix( 0.30, 1.0, t ) * ( 0.75 + 0.5 * r.x ) * ( 0.35 + 1.3 * vn( vU * many * 0.24 ) );`,
-      );
+        `int kind = vKind;
+        vec3 mapNn = vec3( 0.0, 0.0, 1.0 ); float rough = 0.8; vec3 col;
+        if ( kind == 0 ) {
+          isSkin = 1.0;
+          float lip = vK.y, ear = vK.z;
+          col = texture2D( map, vMapUv ).rgb;
+          vec3 rel = texture2D( normalMap, vNormalMapUv ).xyz;
+          float lum = dot( toneC, vec3( 0.13, 0.25, 0.04 ) );
+          // Lips: a little deeper on dark skin, rosier on light.
+          vec3 lipC = mix( vec3( 0.86, 0.70, 0.72 ), vec3( 0.92, 0.56, 0.55 ), smoothstep( 0.05, 0.4, lum ) );
+          col *= toneC * mix( vec3( 1.0 ), lipC, smoothstep( 0.25, 0.75, lip ) );
+          float az = azOf( vR.xyz ); float face = smoothstep( 0.872, 0.89, vR.y ) * ( 1.0 - smoothstep( 0.955, 0.97, vR.y ) ) * ( 1.0 - smoothstep( 52.0, 74.0, az ) );
+          if ( face > 0.0 ) {
+            vec2 cell = vMapUv * 330.0; vec2 h = h22( floor( cell ) ); vec2 d = fract( cell ) - 0.5 - ( h - 0.5 ) * 0.6;
+            float mid = exp( - pow( ( vR.y - 0.925 ) / 0.013, 2.0 ) );
+            float spots = ( 1.0 - smoothstep( 0.10, 0.10 + 0.24 * h.y, length( d ) ) ) * step( h.x, 0.6 * markK.x * ( 0.25 + mid ) ) + 0.5 * markK.x * mid * smoothstep( 0.55, 0.8, vn( vMapUv * 700.0 ) );
+            col *= mix( vec3( 1.0 ), vec3( 0.62, 0.44, 0.34 ), clamp( spots, 0.0, 1.0 ) * 0.62 * face );
+            vec2 c2 = vMapUv * 34.0; vec2 h2 = h22( floor( c2 ) + 7.0 );
+            col *= mix( vec3( 1.0 ), vec3( 0.22, 0.14, 0.11 ), ( 1.0 - smoothstep( 0.035, 0.06, length( fract( c2 ) - 0.5 - ( h2 - 0.5 ) * 0.7 ) ) ) * step( h2.x, markK.y * 0.34 ) * face );
+            float cheek = exp( - pow( ( vR.y - 0.918 ) / 0.011, 2.0 ) - pow( ( az - 34.0 ) / 15.0, 2.0 ) ) + 0.7 * exp( - pow( ( vR.y - 0.917 ) / 0.006, 2.0 ) - pow( az / 9.0, 2.0 ) );
+            col *= mix( vec3( 1.0 ), vec3( 1.10, 0.74, 0.70 ), clamp( cheek, 0.0, 1.0 ) * markK.z * 0.55 );
+          }
+          // Tattoos sit under the skin: its light still shows.
+          int pl = vPlace;
+          if ( pl > 0 ) { vec4 on = inkOn[ pl - 1 ]; if ( on.x > 0.0 ) { vec2 iu = vec2( vMapUv.x, vMapUv.y * 0.5 + 0.5 * on.y ); vec3 t = texture2D( inkT, iu ).rgb; float a = on.z < 0.5 ? t.r : on.z < 1.5 ? t.g : t.b; col = mix( col, col * vec3( 0.13, 0.15, 0.18 ) + vec3( 0.002, 0.003, 0.004 ), smoothstep( 0.12, 0.6, a ) * 0.9 ); } }
+          float gr = 0.72 + 0.5 * vn( vMapUv * 900.0 );
+          float hs = hairAt( vR.xyz, ear ); float fd = fadeAt( vR.xyz );
+          float hr = hs * mix( fadeK.z, 1.0, fd * fd ) * mix( fadeK.z * 0.5, 1.0, stripAt( vR.xyz ) );
+          if ( patK == 2 ) hr *= mix( 0.25, 1.0, smoothstep( 0.06, 0.2, rowAt( vR.xyz ) ) );
+          float br = beardAt( vR.xyz, lip, ear ) * rootK.y;
+          float root = clamp( hr * rootK.x * gr, 0.0, 0.95 );
+          col = mix( col, hairC * 0.85, root );
+          col = mix( col, beardC * 0.9, clamp( br * gr * ( 1.0 - root ), 0.0, 0.94 ) );
+          vec2 bw = ( vMapUv - browW.xy ) / browW.zw;
+          if ( bw.x > 0.01 && bw.x < 0.99 && bw.y > 0.0 && bw.y < 1.0 ) {
+            float id = browK.x; vec3 t = texture2D( browT, vec2( ( floor( id / 3.0 + 0.01 ) + bw.x ) * 0.25, bw.y ) ).rgb; float ch = mod( id + 0.01, 3.0 );
+            float a = ch < 1.0 ? t.r : ch < 2.0 ? t.g : t.b;
+            // A shaved line or two through his left brow.
+            if ( browK.y > 0.5 && vR.x > 0.0 ) { float s = abs( vR.x + ( vR.y - 0.952 ) * 0.35 - 0.0232 ); if ( browK.y > 1.5 ) s = min( s, abs( vR.x + ( vR.y - 0.952 ) * 0.35 - 0.0262 ) ); a *= smoothstep( 0.0004, 0.0008, s ); }
+            col = mix( col, browC * 0.8, clamp( a * 1.35, 0.0, 0.96 ) );
+          }
+          float open = mix( 0.42, 1.0, vK.x );
+          col *= mix( vec3( open, open * open, open * open ), vec3( open ), 0.55 );
+          rough = clamp( mix( 0.68, 0.38, smoothstep( 0.25, 0.62, rel.b ) ) + root * 0.3 - 0.1 * smoothstep( 0.4, 0.8, lip ), 0.05, 1.0 );
+          mapNn.xy = rel.xy * 2.0 - 1.0;
+          vec2 pq = vMapUv * 1500.0; float e0 = vn( pq );
+          mapNn.xy += vec2( vn( pq + vec2( 0.7, 0.0 ) ) - e0, vn( pq + vec2( 0.0, 0.7 ) ) - e0 ) * ( 0.15 + 0.35 * markK.w ) * smoothstep( 9.0, 2.0, length( vViewPosition ) );
+          mapNn.xy *= 0.6 + 0.6 * markK.w;
+        } else if ( kind == 1 ) {
+          // The eye: white with fine veins, iris, pupil, and the lids' shade.
+          vec2 e = vMapUv - 0.5; float r = length( e ), an = atan( e.y, e.x );
+          col = mix( vec3( 0.80, 0.75, 0.70 ), vec3( 0.48, 0.25, 0.20 ), smoothstep( 0.18, 0.42, r ) * ( 0.55 + 0.45 * smoothstep( 0.62, 0.72, vn( vec2( an * 9.0, r * 22.0 ) ) ) ) );
+          float ir = r / 0.128; float fib = 0.62 + 0.76 * vn( vec2( an * 17.0, ir * 2.0 ) );
+          vec3 ic = irisC * fib * mix( 3.4, 1.7, smoothstep( 0.35, 0.95, ir ) );
+          ic = mix( ic, vec3( 0.006, 0.004, 0.003 ), smoothstep( 0.80, 0.97, ir ) * 0.85 );
+          col = mix( ic, col, smoothstep( 0.96, 1.08, ir ) );
+          col = mix( vec3( 0.002 ), col, smoothstep( 0.36, 0.42, ir ) );
+          col *= mix( 0.16, 0.95, smoothstep( 0.05, 0.75, vK.x ) ) * mix( 1.0, 0.5, smoothstep( 0.53, 0.64, vMapUv.y ) );
+          rough = 0.07;
+        } else {
+          col = kind == 4 || kind == 6 ? vR.rgb : texture2D( kitT, vMapUv ).rgb;
+          float open = mix( 0.38, 1.0, vK.x );
+          if ( kind == 2 ) {
+            // The stripe down his side, and the piping at every open edge.
+            float s = abs( vK.z - 0.5 ) * 2.0; float fw = max( fwidth( s ) * 0.75, 0.002 );
+            float a = sideK == 0 ? under( s, 0.44, fw ) - under( s, 0.30, fw ) : sideK == 1 ? under( s, 0.46, fw ) : sideK == 2 ? under( s, 0.16, fw ) : sideK == 3 ? under( s, 0.52, fw ) - under( s, 0.40, fw ) + under( s, 0.24, fw ) - under( s, 0.12, fw ) : 0.0;
+            if ( sideK == 0 ) col = mix( col, bodyC * 0.84, under( s, 0.30, fw ) );
+            col = mix( col, edgeC, clamp( a, 0.0, 1.0 ) );
+            float ed = vK.y * 0.03, ef = max( fwidth( ed ) * 0.75, 0.00005 );
+            col = mix( edgeC, col, smoothstep( 0.0040 - ef, 0.0040 + ef, ed ) );
+            open *= 1.0 - 0.35 * exp( - pow( ( ed - 0.0047 ) * 2200.0, 2.0 ) );
+          }
+          col *= open;
+          if ( kind != 3 && kind != 6 ) { mapNn = texture2D( weaveT, kind == 4 ? vMapUv * 520.0 : vMapUv * 150.0 ).xyz * 2.0 - 1.0; mapNn.xy *= kind == 4 ? 0.3 : 0.55; }
+          rough = kind == 3 ? 0.62 : kind == 6 ? 0.34 : 0.84;
+          if ( ! gl_FrontFacing ) col *= 0.42;
+        }
+        diffuseColor.rgb = col;`,
+      )
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;")
+      .replace("#include <normal_fragment_maps>", "mapNn.z = sqrt( max( 0.05, 1.0 - dot( mapNn.xy, mapNn.xy ) ) );\n normal = normalize( tbn * mapNn );")
+      // Loose threads catch the light at the rim of cloth.
+      .replace("#include <opaque_fragment>", "if ( kind == 2 || kind == 4 || kind == 5 ) { float rim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 ); outgoingLight += diffuseColor.rgb * rim * 0.2; }\n#include <opaque_fragment>");
   };
-  m.customProgramCacheKey = () => "hero-hair";
+  m.customProgramCacheKey = () => "hero-body-2";
   return m;
+}
+function lashMat() {
+  return new THREE.MeshStandardMaterial({ alphaMap: lashPic!, color: "#050403", transparent: true, depthWrite: false, roughness: 0.8, envMapIntensity: 0.3, side: THREE.DoubleSide });
 }
 
 // ── the uniform's picture ───────────────────────────────────────────────────
@@ -409,6 +356,8 @@ export interface Kit {
   accent: string;
   sole: string;
   sock: string;
+  /** How the stripe down the side is cut (0 to 4). */
+  side?: number;
 }
 const shade = (hex: string, k: number) => {
   const c = new THREE.Color(hex);
@@ -416,10 +365,11 @@ const shade = (hex: string, k: number) => {
   else c.lerp(new THREE.Color("#ffffff"), k - 1);
   return `#${c.getHexString()}`;
 };
-export function paintKit(k: Kit): THREE.CanvasTexture {
+export function paintKit(k: Kit, size: number): THREE.CanvasTexture {
   const cv = document.createElement("canvas");
-  cv.width = cv.height = A;
+  cv.width = cv.height = size;
   const c = cv.getContext("2d")!;
+  c.scale(size / A, size / A);
   const inside = ([x, y, w, h]: Rect, f: (w: number, h: number) => void) => {
     c.save();
     c.beginPath();
@@ -466,14 +416,6 @@ export function paintKit(k: Kit): THREE.CanvasTexture {
   inside(JERSEY, (w, h) => {
     c.fillStyle = k.body;
     c.fillRect(0, 0, w, h);
-    // Side panels, set in with a seam.
-    for (const x of [0, w / 2, w]) {
-      c.fillStyle = k.edge;
-      c.fillRect(x - 66, 0, 132, h);
-      c.fillStyle = shade(k.body, 0.86);
-      c.fillRect(x - 48, 0, 96, h);
-      for (const s of [-1, 1]) stitch(() => (c.moveTo(x + s * 74, 0), c.lineTo(x + s * 74, h)), "rgba(0,0,0,0.3)");
-    }
     const out = k.edge === k.ink ? shade(k.body, 0.55) : k.edge;
     sewn(k.word, w * 0.25, h * 0.35, 118, 560, k.ink, out);
     sewn(k.num, w * 0.25, h * 0.61, 330, 430, k.ink, out);
@@ -483,15 +425,6 @@ export function paintKit(k: Kit): THREE.CanvasTexture {
   inside(SHORTS, (w, h) => {
     c.fillStyle = k.body;
     c.fillRect(0, 0, w, h);
-    for (const x of [0, w / 2, w]) {
-      c.fillStyle = k.edge;
-      c.fillRect(x - 58, 0, 116, h);
-      c.fillStyle = shade(k.body, 0.86);
-      c.fillRect(x - 40, 0, 80, h);
-    }
-    c.fillStyle = k.edge;
-    c.fillRect(0, h - 34, w, 34);
-    stitch(() => (c.moveTo(0, h - 40), c.lineTo(w, h - 40)), "rgba(0,0,0,0.35)");
   });
   inside(BAND, (w, h) => {
     c.fillStyle = k.edge;
@@ -578,21 +511,28 @@ export function paintKit(k: Kit): THREE.CanvasTexture {
   return t;
 }
 
+
 // ── the man ─────────────────────────────────────────────────────────────────
 
-export interface HeroLook {
+const PLACE_OF = BONES.map((n) => ({ armp: 1, forep: 1, twistp: 1, armn: 2, foren: 2, twistn: 2, thighp: 3, shinp: 3, thighn: 4, shinn: 4, neck: 5, chest: 6, clavp: 6, clavn: 6, spine: 6 })[n as "neck"] ?? 0);
+export interface HeroSpec {
   ap: Appearance;
   kit: Kit;
   build: Build;
-  iris?: string;
+  gear: GearPick;
+  level: Level;
+  seed: number;
 }
-/** Puts him on a skeleton. Returns his meshes and a way to throw him away. */
-export function makeHero(ath: Athlete, l: HeroLook): { meshes: THREE.SkinnedMesh[]; dispose(): void } {
-  const d = parts!;
+/** Puts him on a skeleton. Returns his meshes (body, hair, lashes) and a way to throw him away. */
+export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh[]; dispose(): void } {
+  const level = (men[l.level] ? l.level : men[1] ? 1 : men[0] ? 0 : 2) as Level;
+  const d = men[level]!;
   const put = shaper(l.build);
+  const look = heroOf(l.ap, l.seed);
+  const w = weightsOf(look.head, look.face);
   const own: { dispose(): void }[] = [];
   const meshes: THREE.SkinnedMesh[] = [];
-  const hang = (g: THREE.BufferGeometry, m: THREE.Material, shadow = true) => {
+  const hang = (g: THREE.BufferGeometry, m: THREE.Material, shadow: boolean) => {
     const mesh = new THREE.SkinnedMesh(g, m);
     mesh.castShadow = shadow;
     mesh.receiveShadow = true;
@@ -603,28 +543,64 @@ export function makeHero(ath: Athlete, l: HeroLook): { meshes: THREE.SkinnedMesh
     own.push(g, m);
     return mesh;
   };
-  const g0 = new Shape();
-  add(g0, d.skin, put, same);
-  const top = l.ap.hair.style === "bald" ? null : (GROWTH[l.ap.hair.style] ?? GROWTH["short"]!);
-  const low = l.ap.face.style === "none" ? null : (BEARD[l.ap.face.style] ?? BEARD["stubble"]!);
-  hang(g0.build(), skinMat(l.ap.skin, l.ap.hair.color, top ? 0.97 : 0.1, low ? (l.ap.face.style === "stubble" ? 0.26 : 0.72) : 0.05));
-  const g1 = new Shape();
-  add(g1, d.eyes, put, same);
-  hang(g1.build(), eyeMat(l.iris ?? "#4a2a16"), false);
-  const g2 = new Shape();
-  add(g2, d.cards, put, same);
-  hang(g2.build(), cardMat(l.ap.hair.color), false).renderOrder = 2;
-  const g3 = new Shape();
-  add(g3, d.jersey, put, into(JERSEY));
-  add(g3, d.shorts, put, into(SHORTS));
-  add(g3, d.band, put, into(BAND));
-  add(g3, d.shoes, put, into(SHOE));
-  const map = paintKit(l.kit);
-  own.push(map);
-  hang(g3.build(), clothMat(map, l.kit.edge));
-  for (const [w, which, color] of [[top, "a", l.ap.hair.color], [low, "b", l.ap.face.color]] as const) {
-    const g = w && grown(put, which, w);
-    if (g) hang(g, hairMat(color, w, which === "b"), false);
+  const skin = withFace(d["skin"]!, w, true);
+  const skull = new Skull(skin);
+  const map = hairMap(look.hair.style, look.hair.line, look.hair.fade, look.beard.style);
+  const g = new Sheet(put);
+  const part = (p: Part, kind: number, uv: (s: number, t: number) => [number, number], o: { at?: (x: number, y: number, z: number, out: number[]) => void; keep?: (i: number) => boolean; rest?: boolean } = {}) => {
+    const base = g.size;
+    const v = [0, 0, 0];
+    for (let i = 0; i < p.v; i++) {
+      v[0] = p.pos[i * 3]!;
+      v[1] = p.pos[i * 3 + 1]!;
+      v[2] = p.pos[i * 3 + 2]!;
+      o.at?.(v[0], v[1], v[2], v);
+      const [a, b] = uv(p.uv[i * 2]!, p.uv[i * 2 + 1]!);
+      g.add(v[0]!, v[1]!, v[2]!, p.nor[i * 3]!, p.nor[i * 3 + 1]!, p.nor[i * 3 + 2]!, a, b, p.bi, p.bw, i * 4, p.ao[i]!, p.a[i]!, p.b[i]!, kind, ...(o.rest ? ([p.rest[i * 3]!, p.rest[i * 3 + 1]!, p.rest[i * 3 + 2]!, PLACE_OF[p.bi[i * 4]!]!] as const) : []));
+    }
+    for (let t = 0; t < p.ix.length; t += 3) {
+      const [a, b, c] = [p.ix[t]!, p.ix[t + 1]!, p.ix[t + 2]!];
+      if (!o.keep || o.keep(a) || o.keep(b) || o.keep(c)) g.ix.push(a + base, b + base, c + base);
+    }
+  };
+  const same = (s: number, t: number): [number, number] => [s, t];
+  // One place in a triangle picks its paint, so places never blend into each other.
+  // (The shin inside a sock is never seen.)
+  const inSock = Math.min(0.118, sockTop(l.gear["sock"]) - 0.01);
+  part(skin, KIND.skin, same, {
+    rest: true,
+    keep: (i) => skin.rest[i * 3 + 1]! > inSock,
+    at: (x, y, z, out) => {
+      // A sock is loose round a leg a little slimmer than his.
+      const k = 0.78 + 0.22 * clamp((y - inSock - 0.004) / 0.016);
+      if (k >= 1 || y > 0.25) return;
+      const t = (y - 0.042) / 0.247;
+      const [cx, cz] = [Math.sign(x) * (0.111 - 0.032 * t), 0.005 + 0.012 * t - 0.012];
+      out[0] = cx + (x - cx) * k;
+      out[2] = cz + (z - cz) * k;
+    },
+  });
+  part(withFace(d["eyes"]!, w, false), KIND.eye, same);
+  const cut = tailor(l.gear);
+  const shorts = d["shorts"]!;
+  part(d["jersey"]!, KIND.kit, into(JERSEY));
+  part(shorts, KIND.kit, into(SHORTS), { at: cut });
+  if ((l.gear["jersey"] ?? "tuck") === "tuck" || l.gear["jersey"] === "half") part(d["band"]!, KIND.band, into(BAND));
+  const top = sockTop(l.gear["sock"]);
+  const shoes = d["shoes"]!;
+  part(shoes, KIND.shoe, into(SHOE), { keep: (i) => !(shoes.uv[i * 2]! > 0.74 && shoes.uv[i * 2 + 1]! < 0.18) || shoes.rest[i * 3 + 1]! < top });
+  wearGear(g, skin, shorts, skull, l.gear, { righty: l.ap.hand !== "left", level, hair: map.h.len, jersey: into(JERSEY) });
+  const kitPic = paintKit(l.kit, [2048, 1024, 512][level]!);
+  own.push(kitPic);
+  hang(g.build(), bodyMat(level, { skin: l.ap.skin, map, hair: look.hair.color, beard: look.beard.color, brow: look.brow, eye: look.eye, marks: look.marks, ink: look.ink, kit: l.kit }, kitPic), true);
+  const hair = growHair(skin, skull, put, { map, level, seed: l.seed, band: bandOf(l.gear), piece: map.h.card ? d[`h_${map.h.card}`] : undefined, plain: map.h.card ? new Skull(d["skin"]!) : undefined });
+  if (hair) hang(hair, hairMaterial(map, look.hair.color, look.hair.tips, look.beard.color, pics[level ? 1 : 0]!.locks), (map.h.len > 0.02 || !!map.h.locks) && level < 2);
+  if (level === 0 && d["cards"] && lashPic) {
+    const c = new Sheet(put);
+    const p = withFace(d["cards"], w, false);
+    for (let i = 0; i < p.v; i++) c.add(p.pos[i * 3]!, p.pos[i * 3 + 1]!, p.pos[i * 3 + 2]!, p.nor[i * 3]!, p.nor[i * 3 + 1]!, p.nor[i * 3 + 2]!, p.uv[i * 2]!, p.uv[i * 2 + 1]!, p.bi, p.bw, i * 4, 0, 0, 0, 0);
+    c.ix.push(...p.ix);
+    hang(c.build(), lashMat(), false).renderOrder = 2;
   }
   return {
     meshes,

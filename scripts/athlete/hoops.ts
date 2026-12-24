@@ -14,7 +14,7 @@ const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawing
 r.setSize(cols * W, rowsOf.length * HH); r.setScissorTest(true); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
 await loadAthletes("nba");
 const man = q.get("new") ? { skin: "#8d5a3c", hair: { style: "short", color: "#15100d" }, face: { style: "stubble", color: "#15100d" }, shoe: "#f4f4f2" } : undefined;
-if (man) await loadHero();
+if (q.get("new")) await Promise.all([loadHero(1), loadHero(2)]);
 rowsOf.forEach((spec, row) => {
   const [what, angS] = spec.split("@"); const m = /^([a-z]+)([\d.]*)$/.exec(what)!; const kind = m[1]!, sp = Number(m[2] || 0); const ang = Number(angS ?? q.get("a") ?? 1.2);
   const scene = new THREE.Scene(); scene.background = new THREE.Color("#8b8f96");

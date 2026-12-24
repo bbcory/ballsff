@@ -1,0 +1,87 @@
+// A sheet of heads (or whole men): /looks.html?what=hair|beard|head|brow|eye|skin|ink|gear:<slot>|mix&name=x[&shot=full][&turn=0.4][&level=0][&cols=8]
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { Athlete, Drive, loadAthletes, PLAIN_BUILD } from "@/components/rebuild/athlete/athlete";
+import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
+import { BEARDS, BROWS, EYES, FACE_KEYS, HAIRS, HEADS, INKS, SKINS, type HeroLook } from "@/components/rebuild/athlete/hero-look";
+import { GEAR, GEAR_DEFAULT } from "@/lib/career/nba/world/gear";
+import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
+const q = new URLSearchParams(location.search);
+const what = q.get("what") ?? "hair";
+const level = Number(q.get("level") ?? 0) as Level;
+const shot = q.get("shot") ?? (what.startsWith("gear") || what === "ink" ? "full" : "head");
+const turn = Number(q.get("turn") ?? 0.45);
+await Promise.all([loadAthletes("nba"), loadHero(level)]);
+type One = { hero: HeroLook; skin?: string; gear?: Record<string, string>; label: string };
+const base: HeroLook = { head: "a", face: {}, hair: { style: "short", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 11 }, eye: "#2a1509" };
+const [w0, slot] = what.split(":");
+const k = q.get("k");
+const list: One[] = w0 === "hair" ? HAIRS.map((h) => ({ label: h.label, hero: { ...base, hair: { style: h.v, color: q.get("hc") ? "#" + q.get("hc") : "#15110f", ...(q.get("line") ? { line: q.get("line")! } : {}) } } }))
+  : w0 === "beard" ? BEARDS.map((b) => ({ label: b.label, hero: { ...base, beard: { style: b.v, color: "#15110f" } } }))
+  : w0 === "head" ? HEADS.map((h, i) => ({ label: h.label, skin: SKINS[(h.w["euro"] ?? 0) > 0.7 ? i % 4 : (h.w["asia"] ?? 0) > 0.3 ? 3 + (i % 3) : 6 + (i % 9)]!, hero: { ...base, head: h.v, hair: { style: "buzz", color: "#1a120e" } } }))
+  : w0 === "brow" ? BROWS.map((b) => ({ label: b.label, hero: { ...base, brow: { style: b.v } } }))
+  : w0 === "eye" ? EYES.map((e) => ({ label: e.label, skin: "#c78d63", hero: { ...base, eye: e.v } }))
+  : w0 === "skin" ? SKINS.map((s) => ({ label: s, skin: s, hero: base }))
+  : w0 === "ink" ? INKS.map((s) => ({ label: s.label, skin: "#a87450", hero: { ...base, ink: { armL: s.v, armR: s.v, chest: s.v, neck: s.v, legL: s.v, legR: s.v } } }))
+  : w0 === "slide" ? (k ? [k] : FACE_KEYS).flatMap((f) => [-1, 1].map((v) => ({ label: f + v, hero: { ...base, face: { [f]: v } } })))
+  : w0 === "gear" ? GEAR.find((g) => g.k === slot)!.options!.map((o) => ({ label: o.name, hero: base, gear: { ...(slot === "kneeK" ? { knee: "both" } : slot === "wide" ? { wrist: "both" } : {}), [slot!]: o.id } }))
+  : Array.from({ length: Number(q.get("n") ?? 24) }, (_, i) => ({ label: "", hero: {}, id: "r" + i }) as never);
+const cols = Number(q.get("cols") ?? Math.min(8, list.length));
+const [W, H] = [Number(q.get("w") ?? 200), Number(q.get("h") ?? (shot === "full" ? 380 : 230))];
+const rows = Math.ceil(list.length / cols);
+const cv = document.getElementById("c") as HTMLCanvasElement;
+const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+r.setSize(cols * W, rows * H);
+r.setScissorTest(true);
+r.toneMapping = THREE.ACESFilmicToneMapping;
+r.toneMappingExposure = 1.02;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#2b2f37");
+scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.26;
+scene.add(new THREE.HemisphereLight(0xe9edf6, 0x2b221a, 0.4));
+const key = new THREE.DirectionalLight(0xfff2dc, 2.6);
+key.position.set(2.6, 9, 8);
+const a = new THREE.DirectionalLight(0xffffff, 1.4);
+a.position.set(-7, 6, -6);
+const b = new THREE.DirectionalLight(0xffffff, 1.1);
+b.position.set(7, 5, -6);
+const f = new THREE.DirectionalLight(0xfff6ea, 0.7);
+f.position.set(-3, 5, 9);
+scene.add(key, a, b, f);
+const cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 80);
+const [ly, dist] = shot === "full" ? [0.52, 2.65] : shot === "body" ? [0.7, 1.5] : [0.925, Number(q.get("d") ?? 0.52)];
+const HT = 6.5;
+let tri = 0, ms = 0;
+list.forEach((o, i) => {
+  const id = (o as unknown as { id?: string }).id ?? "lab" + i;
+  const ap = { ...appearanceOf({ id, ht: 78, wt: 212, ...(Object.keys(o.hero).length ? { look: { skin: o.skin ?? "#8d5a3c" } } : {}) }), ...(Object.keys(o.hero).length ? { hero: o.hero } : {}) };
+  const ath = new Athlete(HT, Object.keys(o.hero).length ? PLAIN_BUILD : ap.build);
+  const t0 = performance.now();
+  const man = makeHero(ath, { ap, build: Object.keys(o.hero).length ? PLAIN_BUILD : ap.build, gear: { ...(slot ? GEAR_DEFAULT : {}), ...o.gear }, level, seed: (i * 2654435761) >>> 0, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "MORRIS", num: String(4 + i), name: "HOLLOWAY", shoe: "#f4f4f2", accent: "#15171c", sole: "#f4f4f2", sock: "#f4f4f2", side: i % 5 } });
+  ms += performance.now() - t0;
+  scene.add(ath.root);
+  const d = new Drive();
+  ath.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: true, clock: 0, seed: 0.3 });
+  ath.finish(d, 1 / 60, true);
+  ath.root.rotation.y = turn;
+  ath.root.updateMatrixWorld(true);
+  const [x, y] = [(i % cols) * W, (rows - 1 - Math.floor(i / cols)) * H];
+  cam.position.set(0, ly * HT, dist * HT);
+  cam.lookAt(0, ly * HT, 0);
+  r.setViewport(x, y, W, H);
+  r.setScissor(x, y, W, H);
+  r.render(scene, cam);
+  tri += r.info.render.triangles;
+  scene.remove(ath.root);
+  man.dispose();
+});
+const out = document.createElement("canvas");
+[out.width, out.height] = [cv.width, cv.height];
+const x = out.getContext("2d")!;
+x.drawImage(cv, 0, 0);
+x.fillStyle = "#fff";
+x.font = "13px sans-serif";
+if (!q.get("bare")) list.forEach((o, i) => x.fillText(o.label, (i % cols) * W + 6, Math.floor(i / cols) * H + H - 7));
+console.log("each: triangles", Math.round(tri / list.length), "ms to make", (ms / list.length).toFixed(1));
+out.toBlob(async (bl) => (await fetch(`/shot?name=${q.get("name") ?? "looks"}`, { method: "POST", body: bl }), (document.title = "done")));
