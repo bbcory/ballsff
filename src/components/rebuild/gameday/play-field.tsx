@@ -22,6 +22,7 @@ import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
+import { CareerPad, padOf, type PadMode } from "./career-pad";
 import { camPref, type TapThrow } from "./prefs";
 import type { drawOverlay3d } from "./overlay3d";
 import { Tape } from "./replay";
@@ -55,6 +56,11 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
   else if (e === "snag:perfect" || e === "snag:good") (sfx.star(), b("success"));
   else if (e === "snag:early") (sfx.tick(), b("light"));
   else if (e === "juke" || e === "spin" || e === "dive" || e === "lunge" || e === "strip" || e === "swat" || e === "shed") (sfx.juke(), b("light"));
+  // Career: the presses a man without the ball makes.
+  else if (e === "cut:perfect" || e.startsWith("won:") || e === "fit:2" || e.startsWith("jumpgo:") || e === "read:right") (sfx.star(), b("success"));
+  else if (e === "cut:good" || e === "cut:none" || e === "cut:fake" || e.startsWith("drive:") || e === "fit:1") (sfx.juke(), b("light"));
+  else if (e.startsWith("pancake:") || e.startsWith("chop:")) (sfx.bigHit(), b("medium"));
+  else if (e === "whiff" || e.startsWith("stuffed:") || e.startsWith("burned:") || e.startsWith("call:")) (sfx.tick(), b("light"));
   else if (e === "switch") sfx.tick();
   else if (e === "perfect") (sfx.star(), b("success"));
   else if (e === "ankles" || e === "handoff") sfx.tick();
@@ -331,6 +337,11 @@ export function PlayField({
   const myFeet = (s: PlaySim) => cb.current.career?.job === "skill" && !ballMine(s);
   const [mineNow, setMineNow] = useState(true);
   const mineRef = useRef(true);
+  /** Career: which buttons he has right now (career-pad.tsx), and how the man blocking him is set. */
+  const [padMode, setPadMode] = useState<PadMode | null>(null);
+  const padRef = useRef<PadMode | null>(null);
+  const [tell, setTell] = useState<0 | 1 | 2>(0);
+  const tellRef = useRef<0 | 1 | 2>(0);
   useEffect(() => setGameSound(sound), [sound]);
   // Leaving the field stops the crowd.
   useEffect(() => () => crowdBed(false), []);
@@ -554,6 +565,12 @@ export function PlayField({
       const up = !onD && s.phase === "air" && !!s.ball.air && (!cb.current.career || s.ball.air.to === cb.current.career.me);
       const mine = ballMine(s);
       if (mine !== mineRef.current) setMineNow((mineRef.current = mine));
+      const cz0 = cb.current.career;
+      if (cz0) {
+        const m = mine && cz0.job !== "def" && s.phase === "run" && !s.canKeep ? null : padOf(s, cz0.me, cz0.job);
+        if (m !== padRef.current) setPadMode((padRef.current = m));
+        if (m === "rush" && s.tellNow !== tellRef.current) setTell((tellRef.current = s.tellNow));
+      }
       if (up !== airRef.current) {
         setAirNow((airRef.current = up));
         if (up) setAirOpen(s.catchIsOpen);
@@ -652,6 +669,8 @@ export function PlayField({
         const cm = cb.current.career?.job === "skill" ? s.byId.get(cb.current.career.me) : undefined;
         if (cm && (s.phase === "pre" || s.phase === "motion")) want.fx = (want.fx + cm.x) / 2;
         else if (cm && s.phase === "live") Object.assign(want, { fx: cm.x, fy: Math.max(s.qb.y + 3, cm.y - 2), pan: 0.8 });
+        // Somebody else has it: he has a block to throw, so keep him and the man he's after in the picture.
+        else if (cm && s.phase === "run" && !ballMine(s)) Object.assign(want, { fx: cm.x * 0.6 + s.ball.x * 0.4, fy: Math.min(cm.y - 1, s.ball.y + 6), back: want.back + 3, height: want.height + 5, pan: 0.8 });
         // A new down opens on a high, wide shot off to one side and settles in behind your team.
         // (Not when the play on the same down changed: that flew the camera in from the stands on every tap of the sheet.)
         const was = camSim.current;
@@ -700,7 +719,9 @@ export function PlayField({
         // Getting off a block or making the tackle can't wait for the finger to lift. With the ball in the air the
         // lift decides it: a tap swats, a swipe up goes for the interception.
         if (s.phase !== "ret" && defAct(s) !== "swat") {
-          if (defAct(s) === "shed") s.shed();
+          if (cb.current.career && padRef.current === "rush") void 0;
+          else if (cb.current.career && padRef.current === "cover") s.jump();
+          else if (defAct(s) === "shed") s.shed();
           else s.lunge();
           a.fired = true;
         }
@@ -969,7 +990,12 @@ export function PlayField({
       {replaying && <div className="pointer-events-none absolute right-3 top-[120px] z-20 rounded bg-destructive px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-destructive-foreground">Replay</div>}
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
-        {side === "d" && phase === "live" ? (
+        {career && padMode && (phase === "live" || phase === "run") ? (
+          <div className="flex items-end justify-between">
+            {pad}
+            <CareerPad mode={padMode} tell={tell} sim={() => simRef.current} ring={catchRing} />
+          </div>
+        ) : side === "d" && phase === "live" ? (
           <div className="flex items-end justify-between">
             {pad}
             <div className="flex flex-col items-end gap-2">
@@ -1016,12 +1042,7 @@ export function PlayField({
         ) : career?.job === "skill" && (phase === "live" || phase === "run") && !mineNow ? (
           <div className="flex items-end justify-between">
             {pad}
-            {phase === "live" && (
-              <button type="button" onPointerDown={() => simRef.current?.cut()} className={`${round} h-[92px] w-[92px] flex-col bg-primary text-primary-foreground`}>
-                <span className="text-xl">CUT</span>
-                <span className="mt-1 font-sans text-[8px] font-bold uppercase tracking-wider opacity-80">as you hit the mark</span>
-              </button>
-            )}
+            
           </div>
         ) : career?.job === "qb" && phase === "run" && !mineNow ? null : phase === "live" ? (
           <div className="flex items-end justify-between">

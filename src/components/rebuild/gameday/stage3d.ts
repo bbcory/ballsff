@@ -3106,6 +3106,7 @@ export class Stage {
         this.ring(zone[0], zone[1], zone[2] ? 5.2 : 4.2, 0x78c8ff, 0.12, true);
       }
     }
+    if (o.me && !sim.result) this.careerMarks(sim, o.me, o.clock);
     // Open / contested / covered under each receiver while the quarterback has it.
     if (sim.phase === "live" && !onD) {
       for (const r of sim.targets) {
@@ -3233,6 +3234,44 @@ export class Stage {
 
     if (this.composer) this.composer.render(dt);
     else this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Career: what the man he is playing needs to see on the grass. His route, his block, the quarterback's eyes, the end he reads. */
+  private careerMarks(sim: PlaySim, id: string, clock: number) {
+    const rb = this.ribbons;
+    const e = sim.byId.get(id);
+    if (!e) return;
+    const pulse = 0.12 * Math.sin(clock * 8);
+    if (sim.phase === "live" && sim.userOff === id && !sim.blocking) {
+      // The called route from here on: a guide, not a rail.
+      const path = sim.guide(e);
+      if (path.length > 1) {
+        rb.path(path, 0.2, 0xffffff, 0.5, 0.7);
+        const [a, b] = [path[path.length - 2] as [number, number], path[path.length - 1] as [number, number]];
+        rb.arrow(a[0], a[1], b[0], b[1], 0.8, 0xffffff, 0.55);
+      }
+    }
+    const man = sim.blockMan();
+    if (man) {
+      const near = Math.hypot(man.x - e.x, man.y - e.y);
+      const held = man.blk === id;
+      // Green when the block is there to be thrown.
+      const col = held || near <= 1.9 ? 0x3ddc84 : 0xffd21f;
+      this.ring(man.x, man.y, 1.35 + pulse, col, 1);
+      this.ring(man.x, man.y, 1.25, col, 0.25, true);
+      if (!held && near > 1.5) rb.path([[e.x, e.y], [man.x, man.y]], 0.2, col, 0.85, 0.7);
+    }
+    if (sim.solo === id && sim.userDef === id && sim.phase === "live" && !sim.rushes(e) && sim.eyes) {
+      const r = sim.byId.get(sim.eyes);
+      if (r) {
+        rb.path([[sim.qb.x, sim.qb.y], [r.x, r.y]], 0.16, 0xffd21f, 0.6, 0.6);
+        this.ring(r.x, r.y, 1.3 + pulse, 0xffd21f, 0.8);
+      }
+    }
+    if (sim.canKeep) {
+      const r = sim.byId.get(sim.readMan as string);
+      if (r) (this.ring(r.x, r.y, 1.5 + pulse, 0xffd21f, 1), this.ring(r.x, r.y, 1.4, 0xffd21f, 0.25, true));
+    }
   }
 
   /** The play art before the snap: routes, the run path, motion, who's blocking. */

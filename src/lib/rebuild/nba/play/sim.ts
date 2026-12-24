@@ -1528,8 +1528,10 @@ export class HoopSim {
     const r = RISE[this.career!.level ?? "pro"];
     // Open, he gets all of it. With a hand in his face, a good part.
     const room = 1 - 0.45 * clamp(-open, 0, 1);
-    if (s.kind === "dunk") return r.dunk;
-    if (s.kind === "layup") return (grade === "perfect" ? r.lay : grade === "good" ? r.lay * 0.7 : r.lay * 0.3) * room;
+    // His rating decides how much of it he gets, at the rim the same as from three.
+    const finish = clamp(0.6 + (rating - 60) * 0.018, 0.4, 1.2);
+    if (s.kind === "dunk") return r.dunk * finish;
+    if (s.kind === "layup") return (grade === "perfect" ? r.lay : grade === "good" ? r.lay * 0.7 : r.lay * 0.3) * room * finish;
     // (It is a shooter's touch: a big man who can't shoot doesn't get one from here.)
     return (grade === "perfect" ? r.perfect : grade === "good" ? r.good : 0) * room * clamp(0.4 + (rating - 55) * 0.024, 0.3, 1.1);
   }

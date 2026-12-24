@@ -39,6 +39,10 @@ export interface DownSetup {
   /** Badge effects by player id (badges.ts), and the career player's signature ability while it's hot. */
   perks?: Record<string, Partial<Record<string, number>>> | undefined;
   hot?: Ability | null | undefined;
+  /** Route help: let go of the stick and he runs the called route by himself. Off, his feet are all yours. */
+  help?: boolean | undefined;
+  /** The defense has had enough of him and doubles him this down. */
+  double?: boolean | undefined;
   /** The engine's difficulty lean for this down (+ helps the offense, − the defense). See session.ts TUNE.ease. */
   ease?: number | undefined;
 }
@@ -56,6 +60,8 @@ export interface DownReport {
   extra: Record<string, number>;
   /** Hits he took or gave: wear comes from these. */
   hits: number;
+  /** What this down did to his quarterback's trust in him (receivers and backs): catches build it, drops and calling for it covered wear it down. */
+  ear: number;
   /** His badges that mattered on this down, by perk key (badges.ts turns them into badge ids). */
   perks: string[];
 }
@@ -96,16 +102,33 @@ export class CareerDown {
   private movingAtThrow = false;
   private closeAtThrow = false;
   private perksFired: string[] = [];
+  // Calling for it: how often, and how often he was covered when he did.
+  private calls = 0;
+  private badCalls = 0;
+  private calledOpen = false;
+  private callSeen = -9;
+  private sold = false;
+  private fit = 0;
+  private flat = 0;
+  private freeBy = 0;
+  private wonRush = 0;
+  private read = 0;
+  private jumped = 0;
+  private burnt = false;
+  private zoneRing = -1;
 
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;
-    if (this.job === "skill") this.sim.takeOff(me.id);
-    else if (this.job === "def") this.sim.control(me.id);
+    if (this.job === "skill") this.sim.takeOff(me.id, s.help ? 0 : 1);
+    else {
+      if (this.job === "def") this.sim.control(me.id);
+      this.sim.own(me.id);
+    }
     this.said = this.taskText();
   }
 
@@ -121,10 +144,11 @@ export class CareerDown {
   private taskText(): string {
     const { sim, me } = this;
     const play = sim.o.play;
-    if (this.job === "qb") return play.kind === "run" ? "Hand it off." : play.read ? `First read: ${sim.ents.find((e) => e.role === play.read)?.p.n.split(" ").slice(-1)[0] ?? "your first man"}.` : "Find the open man.";
+    if (this.job === "qb") return play.kind === "run" ? (play.run?.carrier === "QB" ? "Your run. Follow your blocks." : "Run play. If the end crashes down, keep it.") : play.read ? `First read: ${sim.ents.find((e) => e.role === play.read)?.p.n.split(" ").slice(-1)[0] ?? "your first man"}.` : "Find the open man.";
     if (this.job === "skill") {
       const route = (sim.routes as Record<string, { name: string } | undefined>)[me.role];
-      if (play.kind === "run") return play.run?.carrier === me.role ? "The ball is yours. Follow your blocks." : "Run play. Block the man over you.";
+      if (play.kind === "run") return play.run?.carrier === me.role ? "The ball is yours. Follow your blocks." : "Run play. Get to your man and throw the block.";
+      if (route && this.s.double) return `${route.name}. They're doubling you. Pull them away or beat both.`;
       if (route) return play.read === me.role ? `${route.name}. You're the first read.` : `${route.name}. Get open.`;
       return "Stay in and pick up the rusher who comes free.";
     }
@@ -155,10 +179,11 @@ export class CareerDown {
       else botRun(sim);
     }
     const phase = sim.phase;
+    const pressed = sim.pressed.splice(0);
     const n0 = sim.events.length;
     if (phase === "live" && this.manAtSnap === null) this.manAtSnap = me.man ?? "";
     sim.step();
-    this.watch(phase, sim.events.slice(n0));
+    this.watch(phase, [...pressed, ...sim.events.slice(n0)]);
   }
 
   /** The ball has just left his hand (the person's throw lands between steps, the computer's inside one): note how things stood. */
@@ -175,6 +200,11 @@ export class CareerDown {
     this.ringAtThrow = sim.rings[me.id] ?? 0;
     this.targetRingAtThrow = sim.rings[air.to] ?? 0;
     if (this.job === "def" && me.man) this.manRingAtThrow = sim.rings[me.man] ?? 0;
+    const z = this.job === "def" && !me.man && !sim.rushes(me) ? sim.zoneOf(me) : undefined;
+    if (z) {
+      const mine = sim.targets.filter((r) => Math.abs(r.x - z[0]) < 8 && (z[2] ? r.y > 9 : r.y < 13 && r.y > 0));
+      this.zoneRing = mine.length ? Math.max(...mine.map((r) => sim.rings[r.id] ?? 0)) : 0;
+    }
   }
 
   private watch(was: string, events: string[]) {
@@ -184,7 +214,14 @@ export class CareerDown {
       const ring = sim.rings[me.id] ?? 0;
       this.bestRing = Math.max(this.bestRing, ring);
       if (ring === 2) this.greenFor += dt;
+      if (sim.callAt > this.callSeen) {
+        this.callSeen = sim.callAt;
+        this.calls++;
+        if (ring === 0) this.badCalls++;
+        else this.calledOpen = true;
+      }
     }
+    if (was === "live" && this.job === "def" && me.free && this.freeBy === 0) this.freeBy = sim.t;
     this.sawThrow();
     if (this.mine && !this.carried) {
       this.carried = true;
@@ -201,6 +238,13 @@ export class CareerDown {
         if (id === me.id) this.perksFired.push(k);
       } else if (e.startsWith("cut:")) this.bump(e);
       else if (e.startsWith("myblock:")) this.blocks++;
+      else if (e.startsWith("fit:")) this.fit = Math.max(this.fit, Number(e.slice(4)));
+      else if (e.startsWith("pancake:") || e.startsWith("chop:")) this.flat++;
+      else if (e.startsWith("sold:")) this.sold = true;
+      else if (e.startsWith("won:")) (this.wonRush++, this.bump("rush.move"));
+      else if (e.startsWith("read:")) this.read = e === "read:right" ? 1 : -1;
+      else if (e.startsWith("jumpgo:")) this.jumped++;
+      else if (e.startsWith("burned:")) this.burnt = true;
       else if (e === "broken" && this.mine) this.brokeFree++;
       else if ((e === "juke" || e === "spin" || e === "truck") && this.mine) this.bump(`move.${e}`);
       else if (e === "ankles" && this.mine) this.bump("move.ankles");
@@ -255,6 +299,11 @@ export class CareerDown {
       const ring = this.targetRingAtThrow;
       if (play.kind === "run" && !sim.scramble) {
         line = "Handed it off.";
+        if (this.read) {
+          score = this.read > 0 ? 0.6 + clamp(r.yards / 20, 0, 0.5) : -0.6;
+          line = this.read > 0 ? "Right read. He stayed home and you gave it." : "Wrong read. The end crashed: keep that one.";
+          if (this.read > 0) (grow("men", 0.5), this.bump("qb.read"));
+        }
       } else if (r.kind === "sack") {
         hits++;
         // Held it too long, or no time at all?
@@ -277,6 +326,11 @@ export class CareerDown {
         score = clamp((r.yards - 2) / 5, -0.5, 1.8) + (r.td ? 1 : 0);
         hits++;
         line = r.yards >= 5 ? `Took off for ${r.yards}.` : "Scrambled.";
+        if (this.read) {
+          score = clamp(score + this.read * 0.4, -1, 2.8);
+          line = this.read > 0 ? `Right read. You kept it for ${r.yards}.` : `The end was waiting for you. ${r.yards} yards.`;
+          if (this.read > 0) (grow("men", 0.5), this.bump("qb.read"));
+        }
         grow("run", clamp(r.yards / 8, 0, 1.2));
         if (r.yards >= 8) this.bump("qb.scramble");
       } else if (this.thrownTo) {
@@ -357,7 +411,15 @@ export class CareerDown {
         // The ball went somewhere else (or nowhere). Did he do his part?
         const open = this.greenFor >= 0.3 ? 0.5 : this.bestRing >= 1 ? 0.15 : -0.25;
         score = open + cuts;
-        line = this.greenFor >= 0.3 ? "You were open. The ball went elsewhere." : this.bestRing >= 1 ? "Covered close. Keep working." : "Blanketed. Sharper cut next time.";
+        line = this.greenFor >= 0.3 ? (this.calledOpen ? "You were open and calling. He missed you." : "You were open. Call for it.") : this.bestRing >= 1 ? "Covered close. Set him up before you cut." : "Blanketed. Sell one way, then cut the other.";
+        if (this.s.double) (score += 0.25, (line = "They doubled you. That's one less man on everybody else."));
+        if (this.badCalls >= 2) (score -= 0.2, (line = "You called for it covered. He'll stop looking."));
+        if (this.blocks > 0 && r.kind === "pass") {
+          score += 0.5 + this.flat * 0.4;
+          line = this.flat ? "Put your man on the ground for him." : "Threw a block downfield for him.";
+          grow("blk", 0.6);
+          this.bump("blk.run");
+        }
         if (open > 0) grow("rec", 0.35 + cuts);
         if (this.greenFor >= 0.3) this.bump("rec.open");
       } else if (play.kind !== "pass" || this.carried === false) {
@@ -373,12 +435,15 @@ export class CareerDown {
         } else {
           // Run blocking.
           const beat = r.by && sim.byId.get(r.by)?.man === me.id && r.yards < 4;
-          score = this.blocks > 0 ? 0.6 + clamp(this.blockTime / 3, 0, 0.5) + (r.yards >= 8 ? 0.3 : 0) : beat ? -0.9 : 0;
-          line = this.blocks > 0 ? (r.yards >= 8 ? "Your block sprung it." : "Held your block.") : beat ? "Your man made the tackle." : "No one to block.";
+          // (A block he ran into by accident isn't worth what one he threw is.)
+          const worth = this.fit === 2 ? 0.8 : this.fit === 1 ? 0.5 : 0.2;
+          score = this.blocks > 0 ? (beat ? -0.2 : worth + clamp(this.blockTime / 3, 0, 0.6)) + this.flat * 0.5 + (r.yards >= 8 ? 0.4 : 0) : this.sold ? (beat ? -0.3 : 0.4) : beat ? -0.9 : -0.15;
+          line = this.flat ? (r.yards >= 8 ? `Flattened him and sprung it for ${r.yards}.` : "Put your man on the ground.") : this.blocks > 0 ? (beat ? "Your man got off and made the tackle." : r.yards >= 8 ? `Your block sprung it for ${r.yards}.` : this.fit === 2 ? "Locked him up." : "Got in his way.") : beat ? "Your man made the tackle." : this.sold ? "Ran your man right out of the play." : "You never got to a block.";
           if (this.blocks > 0) {
-            grow("blk", 0.9);
+            grow("blk", 0.6 + worth * 0.5);
             this.bump("blk.run");
-          }
+            if (this.flat) this.bump("blk.flat", this.flat);
+          } else if (this.sold) grow("blk", 0.4);
         }
       }
       if ((this.feats["cut:perfect"] ?? 0) > 0) this.bump("rec.cut", this.feats["cut:perfect"]);
@@ -446,20 +511,31 @@ export class CareerDown {
         grow("cov", 0.8);
       } else if (rusher && r.kind !== "run") {
         // Free and in the quarterback's face when it left (or when he went down): that's a pressure.
-        const got = this.closeAtThrow || (r.kind === "sack" && !!me.free) ? 0.8 : me.free ? 0.3 : 0;
-        score = got;
-        line = got >= 0.8 ? "In his face. You hurried the throw." : got ? "Beat your blocker, a step late." : "Stood up at the line.";
+        const got = this.closeAtThrow || (r.kind === "sack" && !!me.free) ? 0.9 : me.free ? 0.35 : 0;
+        score = got || (this.wonRush ? 0.1 : -0.15);
+        line = got >= 0.8 ? "In his face. You hurried the throw." : got ? "Beat your blocker, a step late." : this.wonRush ? "You had him going. The ball came out quick." : "Stood up at the line. Read how he's set.";
         if (got) grow("rush", got);
         if (got >= 0.8) {
           extra["prs"] = 1;
           this.bump("def.pressure");
         }
+      } else if (passed && this.zoneRing >= 0) {
+        // A zone: was anybody open in his grass when it left?
+        score = this.zoneRing === 0 ? 0.45 : this.zoneRing === 1 ? 0.15 : -0.25;
+        line = this.zoneRing === 0 ? "Nothing open in your zone." : this.zoneRing === 1 ? "Tight windows in your zone." : "Somebody was loose in your zone. They missed him.";
+        if (score > 0) grow("cov", 0.3 + score);
+        if (this.zoneRing === 0) this.bump("def.blanket");
       } else {
-        score = r.kind === "run" && r.yards >= 12 ? -0.3 : 0.1;
-        line = r.kind === "run" ? (r.yards >= 12 ? "A long run. Get to the ball." : "In position.") : "Did your job.";
+        // Somebody else made the play. Was he on his way to it?
+        const away = Math.hypot(me.x - sim.ball.x, me.y - sim.ball.y);
+        const ran = r.kind === "run" || r.kind === "pass";
+        score = r.kind === "run" && r.yards >= 12 ? (away < 4 ? -0.1 : -0.4) : ran ? (away < 3 ? 0.35 : away < 7 ? 0.1 : -0.1) : 0.1;
+        line = r.kind === "run" && r.yards >= 12 ? "A long run. Get to the ball." : ran ? (away < 3 ? "Right there at the ball." : away < 7 ? "In position." : "Away from the play. Run to the ball.") : "Did your job.";
         if (score > 0) grow("men", 0.2);
       }
       void tgt;
+      if (this.burnt && passed && !onMe) (score = Math.min(score, -0.3), (line = "You jumped it and he ran by you. They didn't see him."));
+      if (this.jumped && r.target && (r.kind === "int" || r.kind === "inc") && by) (score = Math.min(3, score + 0.5), this.bump("def.jumped"));
       if (this.feats["jumped.route"]) this.bump("def.jumped", this.feats["jumped.route"]);
       if (this.feats["jam"]) this.bump("def.jam", this.feats["jam"]);
     }
@@ -468,7 +544,8 @@ export class CareerDown {
     if (score >= 2) this.bump("great");
     else if (score >= 1) this.bump("good");
     if (!line) line = r.note || (r.kind === "run" || r.kind === "pass" ? `${r.yards} yards.` : "Play over.");
-    return { result: r, score: Math.round(clamp(score, -3, 3) * 100) / 100, line, growth, feats: this.feats, extra, hits, perks: this.perksFired };
+    const ear = this.job !== "skill" ? 0 : (extra["tgt"] && r.kind === "pass" ? 3 + (r.td ? 3 : 0) : 0) - (extra["drop"] ? 6 : 0) - this.badCalls * 2.5 + (this.calledOpen && this.badCalls === 0 ? 1 : 0) + (this.flat ? 1.5 : 0);
+    return { ear, result: r, score: Math.round(clamp(score, -3, 3) * 100) / 100, line, growth, feats: this.feats, extra, hits, perks: this.perksFired };
   }
 }
 
@@ -476,34 +553,59 @@ const s_short = (s: DownSetup) => s.togo <= 2;
 const s_pos = (s: DownSetup) => s.pos;
 
 /**
- * The computer's quarterback when the person is a receiver or a back. He reads one man at a time like the engine's
- * own average passer, but where the career player sits in that order depends on how much the two of them have
- * built (chem): a quarterback who trusts him looks his way first and gives him a chance on a contested ball.
+ * The computer's quarterback when the person is a receiver or a back. He works through his reads, remembers the ones he
+ * has already seen, and throws to the best thing he has found: how sure the catch is, what it gains against what they
+ * need, and how much he trusts the man. The longer he holds it the less he asks for. Where the career player sits in
+ * that order depends on what the two of them have built (chem), and calling for the ball puts him in it right away:
+ * open and calling, he's getting it. Covered and calling, the quarterback looks, sees it, and moves on.
  * Never uses the down's dice.
  */
 export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   const play = sim.o.play;
   if (play.kind !== "pass") return botStep(sim);
   const quick = play.cat === "short";
-  const start = quick ? 1.0 : 1.5;
-  if (sim.phase !== "live" || sim.t < start) return;
+  const start = quick ? 0.95 : 1.35;
+  if (sim.phase !== "live") return;
+  const since = sim.t - sim.callAt;
+  // He sees the arm go up a beat after it does, sooner when they know each other.
+  const heard = since >= clamp(0.34 - chem * 0.002, 0.12, 0.34) && since < 1.1;
+  if (sim.t < (heard ? Math.min(start, 0.75) : start)) return;
   const order = [...sim.targets].sort((a, b) => (a.role === play.read ? -1 : b.role === play.read ? 1 : 0));
   const i = order.findIndex((e) => e.id === me.id);
   // He has had more than his share today: the quarterback goes through the others first.
-  if (i >= 0 && fed > 1.15) order.push(...order.splice(i, 1));
+  if (i >= 0 && fed > 1.3) order.push(...order.splice(i, 1));
   else if (i >= 0) {
-    // 85 and up: he's the first look. 55 to 85: second. Under 55: wherever the play has him.
-    const want = chem >= 85 ? 0 : chem >= 55 ? Math.min(i, 1) : i;
+    // 80 and up: he's the first look. 45 to 80: second. Under 45: wherever the play has him.
+    const want = chem >= 80 ? 0 : chem >= 45 ? Math.min(i, 1) : i;
     order.splice(want, 0, ...order.splice(i, 1));
   }
-  const look = order[Math.floor((sim.t - start) / (quick ? 0.4 : 0.55)) % order.length];
-  if (!look) return;
-  const ring = sim.rings[look.id];
-  const hot = sim.pressure > 0.7;
-  const trustsHim = look.id === me.id && chem >= 70 && fed <= 1.15;
-  if (ring === 2 || (ring === 1 && look.y < (trustsHim ? 30 : 18) && (sim.t > (quick ? 1.05 : trustsHim ? 1.3 : 1.55) || hot))) {
-    sim.throwTo(look.id, look.y > 16 ? 0.5 : look.y > 8 ? 0.25 : 0.05);
-  } else if (hot || sim.t > 3.2) {
+  const n = Math.max(0, Math.floor((sim.t - start) / (quick ? 0.36 : 0.45)) + 1);
+  const seen = order.slice(0, n);
+  sim.eyes = (order[Math.min(n, order.length) - 1] ?? me).id;
+  if (heard && i >= 0) {
+    if (!seen.includes(me)) seen.push(me);
+    sim.eyes = me.id;
+  }
+  const hot = sim.pressure > 0.65;
+  const late = clamp((sim.t - start) / 1.5, 0, 1);
+  // What he wants from a throw right now: plenty early, anything by the end.
+  const ask = hot ? 2.6 : 6.4 - late * 4.4;
+  let best: Ent | null = null;
+  let top = -99;
+  for (const r of seen) {
+    const ring = sim.rings[r.id] ?? 0;
+    const mine = r.id === me.id;
+    if (ring === 0 || (ring === 1 && r.y > (mine && chem >= 65 ? 30 : 18) && !hot && sim.t < 2.6)) continue;
+    const p = sim.open[r.id] ?? 0.5;
+    const need = play.cat === "deep" ? 22 : 13;
+    const gain = clamp(r.y + 2, 0, need) + Math.max(0, r.y + 2 - need) * 0.3;
+    let v = p * (5.5 + gain * 0.5) - (1 - p) * 9 - (r.y < 1 ? 1.6 : 0);
+    if (mine) v += (chem - 50) * 0.035 + (heard ? 3.2 : 0) + (sim.t - sim.onTimeAt < 0.7 ? 1.4 : 0) - Math.max(0, fed - (heard ? 1.25 : 1.1)) * (heard ? 6 : 7);
+    if (r.role === play.read) v += 0.8;
+    if (v > top) [best, top] = [r, v];
+  }
+  if (best && top >= ask) return void sim.throwTo(best.id, best.y > 16 ? 0.5 : best.y > 8 ? 0.25 : 0.05);
+  if (hot || sim.t > 3.3) {
     const safe = sim.targets.filter((r) => r.y < 12 && sim.rings[r.id] === 2).sort((a, b) => b.y - a.y)[0];
     if (safe) sim.throwTo(safe.id, safe.y > 8 ? 0.25 : 0.05);
     else if (sim.t > 5 || (sim.t > 3.6 && sim.pressure > 0.85)) sim.throwAway();

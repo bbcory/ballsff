@@ -19,7 +19,7 @@ import type { PlayResult } from "@/lib/rebuild/play/sim";
 import type { Team } from "@/lib/rebuild/types";
 import type { FootballPos, GameResult, Side } from "@/lib/career/contract";
 import { alwaysOn, badgeName, badgeOfPerk, PERKS } from "@/lib/career/nfl/engine/badges";
-import type { DownReport, Job } from "@/lib/career/nfl/engine/down";
+import type { DownReport } from "@/lib/career/nfl/engine/down";
 import { CareerSession, gradeOf, type Beat } from "@/lib/career/nfl/engine/session";
 import type { GameScreenProps } from "../../slots";
 
@@ -28,12 +28,18 @@ const ord = (d: number) => (d === 1 ? "1st" : d === 2 ? "2nd" : d === 3 ? "3rd" 
 const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
 export const letter = (g: number) => (g >= 93 ? "A+" : g >= 87 ? "A" : g >= 82 ? "A-" : g >= 78 ? "B+" : g >= 73 ? "B" : g >= 69 ? "B-" : g >= 65 ? "C+" : g >= 60 ? "C" : g >= 55 ? "C-" : g >= 48 ? "D" : "F");
 /** The running grade from the downs played so far (the same sum session.ts finishes with). */
-const gradeSoFar = (job: Job, reports: DownReport[]) => (reports.length >= 3 ? gradeOf(job, reports.reduce((t, r) => t + r.score, 0) / reports.length) : null);
+const gradeSoFar = (pos: FootballPos, reports: DownReport[]) => (reports.length >= 3 ? gradeOf(pos, reports.reduce((t, r) => t + r.score, 0) / reports.length) : null);
 
-const HOW: Record<"qb" | "skill" | "def", string> = {
-  qb: "Tap the field to snap. Pull back and let go to throw. The stick moves you in the pocket.",
-  skill: "The stick moves you; let go and he runs the play. Press CUT as you reach the gold mark. Tap CATCH as the ball arrives.",
-  def: "The stick moves you; let go and he does his job. Right side of the field: tap to tackle or swat, swipe up to go for the pick.",
+/** How to play each position: what you do, in the order it comes up. */
+const HOW: Record<FootballPos, string[]> = {
+  QB: ["Tap the field to snap. Pull back and let go to throw; the stick moves you in the pocket.", "On runs, watch the ringed end. If he crashes down on the back, tap KEEP and run. If he stays home, let it go."],
+  RB: ["With the ball, steer with the stick: JUKE before he's there, SPIN when he's on you, TRUCK through him.", "On passes, run your route and tap CALL when you're open. If you stay in, BLOCK the ringed man."],
+  WR: ["You run the route. Go one way long enough to sell it, then steer the other way and tap CUT. CUT straight ahead is a head fake.", "Tap CALL when your ring is green. When it's coming: CATCH to be safe, GO UP in a crowd, RUN if you're clear.", "On runs, get to the ringed man and tap BLOCK as he reaches you, then DRIVE."],
+  TE: ["On runs, get to the ringed man and tap BLOCK as he reaches you, then DRIVE. LOW takes his legs out, and you with him.", "On passes you run the route: sell it, steer, tap CUT, and CALL when your ring is green."],
+  EDGE: ["When a blocker has you, read how he's set. Back on his heels: BULL. Overset outside: INSIDE. Square and leaning: SPEED.", "Once you're free, steer to the ball and tap HIT."],
+  LB: ["The gold line is where the quarterback is looking. Tap JUMP to break on it before he throws. Guess wrong and you've left somebody open.", "If a blocker grabs you, beat him with the right move, then run to the ball and HIT."],
+  CB: ["Tap JUMP just as your man is about to break and you're sitting on the route. Too early and he runs right by you.", "Ball in the air: SWAT to be safe, PICK to go get it."],
+  S: ["The gold line is where the quarterback is looking. Tap JUMP to break on it before he throws. Guess wrong and nobody is behind you.", "On runs, take an angle to the ball and tap HIT when you get there."],
 };
 
 /** The stat line a person reads after a game, from the contract's stat keys. */
@@ -61,7 +67,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [tray, setTray] = useState<Tray>(null);
   const [picked, setPicked] = useState<Slot | null>(null);
   const [, bump] = useState(0);
-  const [prefs] = useJumpPrefs();
+  const [prefs, setPrefs] = useJumpPrefs();
   const final = useRef<GameResult | null>(null);
   const job = sess.job;
   const pos = sess.pos;
@@ -85,6 +91,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   }, [ask, pos, sess]);
 
   const toNext = () => {
+    sess.help = !!prefs.routeHelp;
     const b = sess.next();
     setRep(null);
     setReady(false);
@@ -125,7 +132,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   };
   const g = sess.game;
   const q = beat?.q;
-  const grade = gradeSoFar(job, sess.reports);
+  const grade = gradeSoFar(pos, sess.reports);
   const header = (
     <ScoreBug home={asTeam(home)} away={asTeam(away)} score={g.score} q={g.q} clock={g.clock} down={stage === "final" ? undefined : q?.down} togo={stage === "final" ? undefined : q?.togo} yl={stage === "final" ? undefined : q?.yl} note={stage === "final" ? "Final" : (ask.stakes ?? "")} onClose={onQuit} />
   );
@@ -137,7 +144,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
       <Screen team={us} leaveNote={leaveNote} className="flex flex-col bg-background">
         {header}
         <div className="flex min-h-0 flex-1 items-center justify-center px-6">
-          <div className="w-full max-w-lg rounded-2xl border border-border bg-surface p-4">
+          <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface p-4">
             <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
               {ask.mode === "moments" ? "Moments" : "Full game"} · {POS_LABEL[pos]}
             </div>
@@ -148,7 +155,20 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
               {ask.mode === "moments" ? "You play the snaps that decide it. The rest runs with you in the lineup." : ask.role.share >= 0.95 ? "You play every snap you're on the field for. The rest fast-forwards." : "You play the drives the coach gives you. The rest fast-forwards."}
             </p>
-            <p className="mt-2 text-[13px] leading-snug">{pos === "EDGE" ? "You rush off the edge. When a blocker has you, tap SHED in rhythm to get free, then run the quarterback down. The stick moves you." : HOW[job]}</p>
+            <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
+              {HOW[pos].map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+            {job === "skill" && (
+              <button type="button" role="switch" aria-checked={!!prefs.routeHelp} onClick={() => setPrefs({ routeHelp: !prefs.routeHelp })} className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg bg-secondary px-3 py-2 text-left">
+                <span>
+                  <span className="block text-[13px] font-bold">Route help</span>
+                  <span className="block text-[12px] leading-snug text-muted-foreground">{prefs.routeHelp ? "Let go of the stick and he runs the route himself." : "Every step is yours."}</span>
+                </span>
+                <span className={`shrink-0 rounded px-2 py-1 text-xs font-black ${prefs.routeHelp ? "bg-primary text-primary-foreground" : "bg-background"}`}>{prefs.routeHelp ? "On" : "Off"}</span>
+              </button>
+            )}
             {!!ask.goals?.length && (
               <ul className="mt-2 text-[13px] leading-snug">
                 {ask.goals.map((x) => (
@@ -300,6 +320,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
                   {ord(q.down)} &amp; {q.togo} on {spot(q.yl)} · {onD ? `Coach calls ${LOOK_NAME[sim.o.look].toLowerCase()}` : `Coach calls ${play.name}`}
                   {grade != null && <span className="ml-2 text-foreground">Grade {letter(grade)}</span>}
+                  {job === "skill" && <span className="ml-2 text-foreground">QB trust {Math.round(sess.trustNow)}</span>}
                   {sess.sig && <span className="ml-2 text-[var(--tm-ink)]">{beat.hot ? `${sess.sig.name} is hot` : `${sess.sig.name} ${Math.round(beat.heat * 100)}%`}</span>}
                 </div>
                 <div className="mt-0.5 text-[15px] font-semibold leading-snug">{down.task}</div>

@@ -373,6 +373,29 @@ interface Bit {
  */
 /** Career: the words to flash when a badge fires, by "perk:player id". Empty outside a career game. */
 export const PERK_TAGS: Record<string, string> = {};
+/** Career: what a press did, in a word or two. `at`: his own man, or the player id in the event's second or third part. */
+interface Callout {
+  text: string | Record<string, string>;
+  at: "me" | "x" | "y";
+  big?: boolean;
+}
+const CALLOUT: Record<string, Callout | undefined> = {
+  cut: { text: { perfect: "ON TIME", fake: "HEAD FAKE" }, at: "me" },
+  step: { text: "GOT A STEP", at: "x" },
+  stuck: { text: "HE STAYED ON YOU", at: "x" },
+  lean: { text: "HE BIT", at: "y" },
+  call: { text: "CALLING FOR IT", at: "x" },
+  fit: { text: { "2": "LOCKED UP", "1": "GOT A PIECE" }, at: "me" },
+  pancake: { text: "PANCAKE", at: "x", big: true },
+  chop: { text: "TOOK HIS LEGS", at: "x", big: true },
+  sold: { text: "HE'S CHASING YOU", at: "x" },
+  whiff: { text: "TOO EARLY", at: "me" },
+  won: { text: "BEAT HIM", at: "x", big: true },
+  stuffed: { text: "STUFFED", at: "x" },
+  jumpgo: { text: "JUMPED IT", at: "x" },
+  burned: { text: "HE KEPT GOING", at: "x" },
+  read: { text: { right: "RIGHT READ", wrong: "WRONG READ" }, at: "me" },
+};
 
 export class Fx {
   bits: Bit[] = [];
@@ -460,6 +483,19 @@ export class Fx {
         if (d) this.burst("turf", d.x, d.y, 8, turf, 5, 0.4);
       } else if (kind === "jumped" && d) this.tags.push({ id: cb, text: "SITTING ON IT", life: 1.1, plain: true });
       else if (kind === "jam") this.tags.push({ id: wr, text: "JAMMED", life: 0.9, plain: true });
+    } else if (CALLOUT[event.split(":")[0] as string] !== undefined && sim.userOff !== null || (sim.solo !== null && CALLOUT[event.split(":")[0] as string] !== undefined)) {
+      // Career: how the thing he just pressed went, over the man it happened to.
+      const [kind = "", x = "", y = ""] = event.split(":");
+      const mine = sim.userOff ?? sim.solo ?? "";
+      const words = CALLOUT[kind] as Callout;
+      const text = typeof words.text === "string" ? words.text : words.text[x];
+      const id = words.at === "me" ? mine : words.at === "x" ? x : y;
+      const e = sim.byId.get(id);
+      if (text && e) {
+        this.tags = this.tags.filter((t) => t.id !== id || !t.plain);
+        this.tags.push({ id, text, life: 1.1, plain: !words.big });
+        if (words.big) (this.ring(e.x, e.y, "#ffd21f", 0.5), this.burst("turf", e.x, e.y, 8, turf, 5, 0.4));
+      }
     } else if (event === "catch") {
       this.ring(b.x, b.y, "#ffffff");
       if (b.y > 15) this.flashes(b.y, 10);

@@ -68,6 +68,8 @@ export const CUT_GOOD = 0.32;
 export const CUT_PERFECT = 0.14;
 export const BREAK = { perPoint: 0.034, noise: 0.85, big: 1.35, win: 0.4, even: -0.5, jump: -1.45, trail: 1.3, trailBig: 1.8 };
 
+/** Career: seconds a quarterback rides the handoff on a run with a read. His window to pull it. */
+const READ_RIDE = 0.68;
 const A = (p: Player | undefined, k: AttrKey, d = 62) => p?.a[k] ?? d;
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 
@@ -228,6 +230,8 @@ export interface PlayOptions {
    */
   perks?: Record<string, Partial<Record<string, number>>> | undefined;
   abilities?: Record<string, Ability | null> | undefined;
+  /** Career: the defense has seen enough of the person's receiver and puts a second man on him. */
+  double?: boolean | undefined;
   /** Set how keyed-in the defense is (0–3) and how much a run fake is worth (0–1) by hand: tests and balance runs. */
   key?: number | undefined;
   runThreat?: number | undefined;
@@ -283,6 +287,54 @@ export class PlaySim {
   userOff: string | null = null;
   private meMove: [number, number] = [0, 0];
   private cutAt = -9;
+  /** Career: his feet are all his. Off = "route help": let go of the stick and he runs the called route himself. */
+  private ownFeet = false;
+  /** Has he touched the stick this down? Until he does he runs the first leg of the route, so he never stands at the line. */
+  private stickUsed = false;
+  /** The way he has been running and for how long: what a cut has to sell. */
+  private stem: [number, number] = [0, 1];
+  private stemT = 0;
+  private cutCd = 0;
+  /** Cuts in the last couple of seconds: nobody bites on the fourth one. */
+  private cutHeat = 0;
+  /** When he last made the break the quarterback was expecting, and when he last called for the ball. */
+  onTimeAt = -9;
+  callAt = -9;
+  /** How he goes for the ball in the air: 0 secure it, 1 go up and get it, 2 already running. */
+  private grabKind: 0 | 1 | 2 = 0;
+  /** His block: when the last press landed, how many, and how long he is on the ground after a cut block. */
+  private blockCd = 0;
+  private drives = 0;
+  private fitQ = 0;
+  private meDown = 0;
+  private soldT = 0;
+  /** A career player on defense or at quarterback: his own set of moves is on (never in any other game). */
+  solo: string | null = null;
+  private moveN = 0;
+  private moveAt = 0;
+  private jumpCd = 0;
+  /** Seconds left of a route he has jumped: his feet are committed. */
+  private jumpGo = 0;
+  private jumpTo: string | null = null;
+  /** The ball left for the man whose route he had already jumped. */
+  private jumpHit = false;
+  /** Things a press did between two steps, for whoever is grading the down (the screen empties `events` as it draws). */
+  pressed: string[] = [];
+  private stepping = false;
+  /** Who the quarterback is looking at (set by whoever is playing quarterback). */
+  eyes: string | null = null;
+  private eyesAt = 0;
+  private eyesOn: string | null = null;
+  /** The quarterback turns to a man. Against a career defender he has to look before he can throw: that's what you read. */
+  lookAt(id: string): boolean {
+    this.eyes = id;
+    if (this.eyesOn !== id) [this.eyesOn, this.eyesAt] = [id, this.t];
+    const me = this.solo && this.solo === this.userDef ? this.byId.get(this.solo) : undefined;
+    return !me || this.rushes(me) || this.t - this.eyesAt >= 0.3 || this.pressure > 0.7;
+  }
+  /** The end a career quarterback reads on a run, and whether he is crashing down on the back. */
+  readMan: string | null = null;
+  private crash = false;
   /** The defender a person is controlling (null = the whole defense plays itself). */
   userDef: string | null = null;
   private defMove: [number, number] = [0, 0];
@@ -681,6 +733,7 @@ export class PlaySim {
     this.phase = this.runner ? "run" : "live";
     this.ball.held = this.qb.id;
     this.events.push("snap");
+    if (this.runner && this.solo) this.setRead();
     if (!this.runner) this.release();
     if (this.o.play.pa) this.playFake();
   }
@@ -758,12 +811,16 @@ export class PlaySim {
 
   // ---- Career: a person playing one offensive player who isn't the quarterback (never on in any other game)
 
-  /** Take one back, receiver or tight end. His feet are yours while you hold the stick; let go and he does his job. */
-  takeOff(id: string) {
-    this.rec("o", "takeOff", id);
+  /**
+   * Take one back, receiver or tight end. `own` = 1: his feet are all yours (let go and he throttles down where he is);
+   * 0 = route help: let go and he runs the called route.
+   */
+  takeOff(id: string, own = 0) {
+    this.rec("o", "takeOff", id, own);
     const e = this.byId.get(id);
     if (!e || e.side !== "o" || e.role === "QB" || e.role.startsWith("OL")) return false;
     this.userOff = id;
+    this.ownFeet = own === 1;
     return true;
   }
   /** His stick: any direction, length 0 to 1. */
@@ -772,16 +829,183 @@ export class PlaySim {
     this.rec("o", "moveMe", dx, dy);
     const m = Math.hypot(dx, dy);
     this.meMove = m > 1 ? [dx / m, dy / m] : [dx, dy];
+    if (m >= 0.15) this.stickUsed = true;
   }
   /**
-   * Plant and cut. Pressed just before he reaches a break in his route (inside CUT_GOOD seconds; CUT_PERFECT for the
-   * best of it) the break is sharper and the man covering him loses more of it. Not pressed, the cut is a little
-   * rounded. A press too early counts for nothing and can be made again.
+   * Plant and cut, anywhere on the field, the way the stick is pointing. What it's worth is what you sold: a corner who
+   * has been running with you one way for half a second has to turn his hips, one you've been dancing in front of
+   * doesn't. On the mark where the route breaks, the way the route breaks, the quarterback is throwing it on time too.
+   * With the stick straight ahead (or let go) it's a head fake: he gives up a step to make the man lean, and the next
+   * cut is the one that gets him. With route help on, a press just before the mark sharpens the break he makes himself.
    */
   cut() {
     this.rec("o", "cut");
     this.cutAt = this.t;
+    const e = this.userOff ? this.byId.get(this.userOff) : undefined;
+    if (!e || !this.ownFeet || this.phase !== "live" || this.cutCd > 0 || this.meDown > 0) return false;
+    this.cutCd = 0.5;
+    const [dx, dy] = this.meMove;
+    const m = Math.hypot(dx, dy);
+    const [ux, uy] = m < 0.15 ? this.stem : [dx / m, dy / m];
+    const cos = ux * this.stem[0] + uy * this.stem[1];
+    const spam = this.cutHeat * 0.55;
+    this.cutHeat += 1;
+    if (cos > 0.88) {
+      // The head fake: does the man on him lean?
+      for (const d of this.ents) {
+        if (d.side !== "d" || d.stun > 0 || d.blk || dist(d.x, d.y, e.x, e.y) > 5 || (d.man !== e.id && dist(d.x, d.y, e.x, e.y) > 3.5)) continue;
+        if (this.o.rng.next() < clamp(0.42 + (A(e.p, "rte", 65) - A(d.p, "awr", 68)) * 0.012 - spam * 0.4 + (this.stemT > 0.4 ? 0.1 : -0.15), 0.05, 0.85)) {
+          [d.jumpT, d.jumpD] = [0.55, 0.4];
+          this.say(`lean:${e.id}:${d.id}`);
+        }
+      }
+      e.vx *= 0.62;
+      e.vy *= 0.62;
+      this.say("cut:fake");
+      return true;
+    }
+    // He plants: how much speed he carries through it is his agility and his feet.
+    const keep = clamp(0.5 + (A(e.p, "agi", 70) - 70) * 0.012 + (A(e.p, "rte", 65) - 65) * 0.006, 0.35, 0.92);
+    const sharp = clamp((1 - cos) / 1.2, 0, 1);
+    const v = Math.hypot(e.vx, e.vy) * (1 - sharp * (1 - keep));
+    [e.vx, e.vy] = [ux * v, uy * v];
+    this.breakNow(e, ux, uy, sharp, (this.stemT >= 0.5 ? 0.35 : this.stemT < 0.28 ? -0.5 : 0) - spam);
+    return true;
   }
+  /** The break itself, by his own feet: is it the one on the drawing, and what does it do to the man on him? */
+  private breakNow(e: Ent, ux: number, uy: number, sharp: number, extra: number) {
+    const route = this.routeOf(e);
+    let onTime = false;
+    if (route) {
+      for (let i = Math.max(0, e.wp - 1); i <= Math.min(e.wp, route.pts.length - 1); i++) {
+        const b = this.wpAt(e, route, i);
+        if (dist(e.x, e.y, b[0], b[1]) > 2) continue;
+        // Which way does the drawing go from here? (A route that sits turns back to the quarterback.)
+        const c = i + 1 < route.pts.length ? this.wpAt(e, route, i + 1) : ([this.qb.x, this.qb.y] as [number, number]);
+        const m = dist(b[0], b[1], c[0], c[1]) || 1;
+        if ((ux * (c[0] - b[0]) + uy * (c[1] - b[1])) / m > 0.6) {
+          onTime = true;
+          e.wp = Math.max(e.wp, i + 1);
+        }
+      }
+    }
+    if (onTime) this.onTimeAt = this.t;
+    this.say(onTime ? "cut:perfect" : extra > 0 ? "cut:good" : "cut:none");
+    for (const d of this.ents) {
+      if (d.side !== "d" || d.stun > 0 || d.blk || d.pose === "rush") continue;
+      const gap = dist(d.x, d.y, e.x, e.y);
+      if (d.man === e.id ? gap > 5.5 : gap > 3.2 || !!d.man) continue;
+      this.battle(e, d, sharp, this.stem[0], this.stem[1], extra + (onTime ? 0.45 : 0) - (d.man === e.id ? 0 : 0.35));
+    }
+    this.stem = [ux, uy];
+    this.stemT = 0;
+  }
+  /** Call for the ball. The quarterback looks your way next; whether he throws it is up to what he sees there. */
+  callBall() {
+    this.rec("o", "callBall");
+    if (!this.userOff || this.phase !== "live" || this.t - this.callAt < 1.1) return false;
+    this.callAt = this.t;
+    this.say(`call:${this.userOff}`);
+    // Everybody else hears it too: a zone defender in the area takes a step his way.
+    const e = this.byId.get(this.userOff) as Ent;
+    for (const d of this.ents) if (d.side === "d" && !d.man && d.pose !== "rush" && d.stun <= 0 && d.beat <= 0 && dist(d.x, d.y, e.x, e.y) < 7) this.go(d, e.x, e.y, d.top, 0.12);
+    return true;
+  }
+  /** Can he throw a block right now (a run, a teammate with the ball, or a pass he stayed in on)? */
+  get blocking(): boolean {
+    const e = this.userOff ? this.byId.get(this.userOff) : undefined;
+    if (!e || (this.phase !== "run" && this.phase !== "live") || this.ball.held === e.id || this.runner === e) return false;
+    return this.phase === "run" || (this.o.play.kind !== "run" && !this.routeOf(e));
+  }
+  /** The man he should block: whoever threatens the ball most from where he can get to him. */
+  blockMan(): Ent | null {
+    const e = this.userOff ? this.byId.get(this.userOff) : undefined;
+    if (!e || !this.blocking) return null;
+    const held = e.eng ? this.byId.get(e.eng) : undefined;
+    if (held && held.blk === e.id) return held;
+    const car = this.carrier();
+    const at = car ?? this.qb;
+    let best: Ent | null = null;
+    let bs = 99;
+    for (const x of this.ents) {
+      if (x.side !== "d" || x.blk || x.stun > 0 || x.immune > this.t || (!car && !this.rushes(x))) continue;
+      const de = dist(e.x, e.y, x.x, x.y);
+      if (de > 13 || x.y < at.y - 4) continue;
+      const score = de + 0.35 * dist(x.x, x.y, at.x, at.y) - (x.man === e.id ? 3 : 0) + (x.mark && !x.free ? 6 : 0);
+      if (score < bs) [best, bs] = [x, score];
+    }
+    return best;
+  }
+  /**
+   * BLOCK. Before contact: throw the block. Pressed as the man gets to you (about a yard and a half) it's locked on;
+   * pressed from too far you lunge at air. Once you have him each press in rhythm is a drive: it holds him longer and
+   * moves him, and a man you fitted cleanly can end up on his back.
+   */
+  block() {
+    this.rec("o", "block");
+    const e = this.userOff ? this.byId.get(this.userOff) : undefined;
+    if (!e || !this.blocking || this.blockCd > 0 || this.meDown > 0) return false;
+    const held = e.eng ? this.byId.get(e.eng) : undefined;
+    if (held && held.blk === e.id && this.t < held.shedAt) {
+      this.blockCd = 0.3;
+      const edge = A(e.p, "rbk", 58) - A(held.p, "rsh", 56);
+      held.shedAt += clamp(0.24 + edge * 0.004, 0.12, 0.4) * Math.pow(0.86, this.drives);
+      this.drives++;
+      this.say(`drive:${held.id}`);
+      if (this.drives >= 2 && this.fitQ === 2 && this.o.rng.next() < clamp(0.1 + (A(e.p, "str", 62) - A(held.p, "str", 65)) * 0.005 + edge * 0.004, 0.03, 0.35)) {
+        held.blk = undefined;
+        held.stun = 1.7;
+        e.eng = undefined;
+        this.say(`pancake:${held.id}`);
+      }
+      return true;
+    }
+    this.blockCd = 0.45;
+    const d = this.near(e, 2.6);
+    const gap = d ? dist(d.x, d.y, e.x, e.y) : 9;
+    if (!d || gap > 2.3) {
+      e.vx *= 0.4;
+      e.vy *= 0.4;
+      this.blockCd = 0.6;
+      this.say("whiff");
+      return false;
+    }
+    this.lockOn(e, d, gap <= 1.75 ? 2 : 1);
+    return true;
+  }
+  /** Go low: he's out of the play for a beat, and so are you. Miss and only you are. */
+  chop() {
+    this.rec("o", "chop");
+    const e = this.userOff ? this.byId.get(this.userOff) : undefined;
+    if (!e || !this.blocking || this.meDown > 0 || e.eng) return false;
+    const d = this.near(e, 2.2);
+    this.meDown = 1.1;
+    const hit = !!d && this.o.rng.next() < clamp(0.68 + (A(e.p, "rbk", 58) - A(d.p, "agi", 70)) * 0.01 - Math.max(0, dist(d.x, d.y, e.x, e.y) - 1.4) * 0.3, 0.25, 0.92);
+    if (d && hit) {
+      d.stun = 1.5;
+      this.say("block", `myblock:${d.id}`, `chop:${d.id}`);
+    } else this.say("whiff");
+    return hit;
+  }
+  /** The nearest man worth blocking inside `r` yards. */
+  private near(e: Ent, r: number): Ent | undefined {
+    return this.ents
+      .filter((d) => d.side === "d" && !d.blk && d.stun <= 0 && d.immune <= this.t && dist(e.x, e.y, d.x, d.y) <= r && (this.phase === "run" || this.rushes(d)))
+      .sort((a, b) => dist(e.x, e.y, a.x, a.y) - dist(e.x, e.y, b.x, b.y))[0];
+  }
+  /** Locked onto a man: 2 = fitted clean, 1 = got a piece, 0 = ran into him without throwing the block. */
+  private lockOn(e: Ent, d: Ent, q: number) {
+    const pass = this.phase === "live" && this.o.play.kind === "pass";
+    d.blk = e.id;
+    e.eng = d.id;
+    [this.drives, this.fitQ] = [0, q];
+    const [mine, his] = pass ? [A(e.p, "pbk", 55), Math.max(A(d.p, "bli", 60), A(d.p, "prf", 55), A(d.p, "prp", 55))] : [A(e.p, "rbk", 58), A(d.p, "rsh", 56)];
+    d.shedAt = this.t + clamp((pass ? 1.25 : 1.35) + [this.ownFeet ? -0.35 : 0, 0.15, 0.7][q]! + (mine - his) * (pass ? 0.02 : 0.03) + this.o.rng.normal() * 0.3 + this.ease * 0.3 + this.pk(e, pass ? "pblock" : "rblock") - this.pk(d, "shed"), 0.4, 3.6);
+    this.fire(e, pass ? "pblock" : "rblock");
+    e.pose = "block";
+    this.say("block", `myblock:${d.id}`, `fit:${q}`);
+  }
+
   /** His next break: where it is and how many seconds away at the speed he's going (null = no break left). */
   nextBreak(): { x: number; y: number; eta: number } | null {
     const e = this.userOff ? this.byId.get(this.userOff) : undefined;
@@ -801,6 +1025,154 @@ export class PlaySim {
     this.userDef = id;
     this.defMove = [0, 0];
     return true;
+  }
+
+  // ---- Career: the moves of one defender, or of a quarterback on a run
+
+  /** This man is a career player: his own moves are on. */
+  own(id: string) {
+    this.rec("d", "own", id);
+    this.solo = id;
+  }
+  /** Who has hold of him right now, in any of the three ways a man can be blocked here. */
+  get lockedBy(): Ent | undefined {
+    const e = this.solo && this.solo === this.userDef ? this.byId.get(this.solo) : undefined;
+    if (!e || e.stun > 0 || (this.phase !== "live" && this.phase !== "run")) return undefined;
+    if (e.blk && this.t < e.shedAt) return this.byId.get(e.blk);
+    if (this.t < this.stallT) return this.ents.filter((x) => x.side === "o" && x.role !== "QB").sort((a, b) => dist(a.x, a.y, e.x, e.y) - dist(b.x, b.y, e.x, e.y))[0];
+    const b = e.mark && !e.free && e.pose === "rush" && this.phase === "live" ? this.byId.get(e.mark) : undefined;
+    return b && dist(b.x, b.y, e.x, e.y) < 1.6 ? b : undefined;
+  }
+  /**
+   * How the man blocking him is set, which is the tell: 0 = back on his heels (run him over), 1 = overset to the outside
+   * (cross his face inside), 2 = square and leaning (run around him). It changes every beat and after every move.
+   */
+  get tellNow(): 0 | 1 | 2 {
+    const e = this.solo ? this.byId.get(this.solo) : undefined;
+    const beat = Math.floor((this.t - this.moveAt) / 0.95);
+    const h = Math.imul(Math.round((e?.sx ?? 0) * 31 + this.o.los * 7 + this.qb.p.ovr) + beat * 73 + this.moveN * 191 + 17, 2654435761) >>> 0;
+    return ((h >>> 9) % 3) as 0 | 1 | 2;
+  }
+  /** A move on the man blocking him: 0 bull, 1 inside, 2 speed. The right answer to how he's set gets off the block fast. */
+  rushMove(k: number) {
+    this.rec("d", "rushMove", k);
+    const e = this.solo ? this.byId.get(this.solo) : undefined;
+    const b = this.lockedBy;
+    if (!e || !b || this.shedCd > 0) return false;
+    const right = this.tellNow === k;
+    const run = this.phase === "run";
+    const mine = run ? A(e.p, "rsh", 62) : k === 0 ? A(e.p, "prp", 60) : k === 1 ? A(e.p, "prf", 60) * 0.6 + A(e.p, "agi", 70) * 0.4 : A(e.p, "prf", 60) * 0.7 + A(e.p, "acc", 70) * 0.3;
+    const gain = right ? clamp(0.6 + (mine - A(b.p, run ? "rbk" : "pbk", 70)) * 0.018 + this.pk(e, "rushWin") * 0.3 + (e.ab === "wrecker" ? 0.2 : 0), 0.3, 1.2) : -0.15;
+    this.shedCd = right ? 0.42 : 0.7;
+    this.moveN++;
+    this.moveAt = this.t;
+    if (e.blk) e.shedAt -= gain;
+    else if (this.t < this.stallT) this.stallT -= gain;
+    // (Hands off, he fights on the line's own clock, which runs longer.)
+    else e.winAt = (e.winAt ?? 3) - gain * 1.1;
+    this.say(right ? `won:${e.id}:${k}` : `stuffed:${e.id}`);
+    if (right) this.say("shed");
+    return right;
+  }
+  /** Seconds until this receiver's next real break (99 = he has none left), and how long since his last one. */
+  private toBreak(r: Ent): number {
+    const route = this.routeOf(r);
+    if (!route || r.done || r.wp >= route.pts.length) return 99;
+    const last = r.wp >= route.pts.length - 1;
+    if (last && route.end !== "sit") return 99;
+    const [x, y] = this.wpAt(r, route, r.wp);
+    return dist(r.x, r.y, x, y) / Math.max(2, r.top * 0.94);
+  }
+  /** What's left of the called route from where he is (for drawing). */
+  guide(e: Ent): [number, number][] {
+    const route = this.routeOf(e);
+    if (!route || e.wp >= route.pts.length) return [];
+    const out: [number, number][] = [[e.x, e.y]];
+    for (let i = e.wp; i < route.pts.length; i++) out.push(this.wpAt(e, route, i));
+    return out;
+  }
+  /** Is he about to break, or just breaking? (For the scripted thumb.) */
+  breaking(r: Ent): boolean {
+    return this.toBreak(r) < 0.36 && !(this.routeOf(r)?.double && r.wp === 0);
+  }
+  /** Where the drawing goes after his next mark (back at the quarterback when it sits there). */
+  legAfter(e: Ent): [number, number] {
+    const route = this.routeOf(e);
+    return route && e.wp + 1 < route.pts.length ? this.wpAt(e, route, e.wp + 1) : [this.qb.x, this.qb.y];
+  }
+  /**
+   * JUMP. In man: guess the break. Right (he's about to make it, or just did) and you're sitting on the route with
+   * the ball coming to you; wrong and he runs by you. In a zone: break on the man the quarterback is looking at. If the
+   * ball goes there you're on it as it leaves his hand; if it doesn't you've left your grass open.
+   */
+  jump() {
+    this.rec("d", "jump");
+    const e = this.solo && this.solo === this.userDef ? this.byId.get(this.solo) : undefined;
+    if (!e || this.phase !== "live" || this.jumpCd > 0 || this.rushes(e) || e.stun > 0) return false;
+    this.jumpCd = 1.8;
+    const r = e.man ? this.byId.get(e.man) : this.targets.filter((x) => dist(x.x, x.y, e.x, e.y) < (x.id === this.eyes ? 15 : 10)).sort((a, b) => dist(a.x, a.y, e.x, e.y) - (a.id === this.eyes ? 6 : 0) - (dist(b.x, b.y, e.x, e.y) - (b.id === this.eyes ? 6 : 0)))[0];
+    if (!r) return false;
+    if (e.man) {
+      const ok = this.toBreak(r) < 0.42 || (r.slow > 0 && r.wp > 0);
+      const double = !!this.routeOf(r)?.double && r.wp === 0;
+      if (!ok || double) {
+        // He guessed, and the man kept going.
+        e.beat = 0.55;
+        [e.bdx, e.bdy] = [0, -0.7];
+        [e.trailT, e.trailD] = [1.4, 1.8];
+        this.say(`burned:${e.id}`);
+        return false;
+      }
+    }
+    this.jumpGo = 0.95;
+    this.jumpTo = r.id;
+    [e.beat, e.trailT] = [0, 0];
+    this.say(`jumpgo:${e.id}`);
+    return true;
+  }
+  /** A quarterback on a run with a read: pull it out of the back's belly and go. Only until he has let it go. */
+  get canKeep(): boolean {
+    return !!this.readMan && this.phase === "run" && !!this.runner && this.runner !== this.qb && this.ball.held === this.qb.id;
+  }
+  keep() {
+    this.rec("o", "keep");
+    if (!this.canKeep) return false;
+    this.runner = undefined;
+    this.scramble = true;
+    this.steered = true;
+    this.runT = 0.5;
+    // Away from where the back was going, until he steers.
+    const side = (this.o.play.run?.aim[0] ?? MID) >= MID ? -1 : 1;
+    this.dirVec = [side * 0.78, 0.63];
+    this.say("scramble", this.crash ? "read:right" : "read:wrong");
+    // Whoever was chasing the back has to find the ball again. The end who stayed home doesn't.
+    if (this.crash) {
+      // The end has run himself out of it, and the line is still blocking for a run that isn't there.
+      const end = this.readMan ? this.byId.get(this.readMan) : undefined;
+      if (end) Object.assign(end, { pose: "cover" as Pose, beat: 1.1, bdx: -side, bdy: -0.35 });
+      for (const d of this.ents) if (d.side === "d" && d.blk) d.shedAt += 1;
+    }
+    for (const d of this.ents) if (d.side === "d" && !d.blk && !(d.id === this.readMan && !this.crash)) [d.readAt, d.free] = [Math.max(d.readAt, this.t + clamp((d.id === this.readMan ? 1.3 : this.crash ? 1.15 : 0.6) - (A(d.p, "awr", 68) - 70) * 0.012, 0.4, 1.6)), d.id === this.readMan ? false : (d.free ?? false)];
+    return true;
+  }
+  /** Set up the read: the end away from the run is left alone, and he has already made up his mind. */
+  private setRead() {
+    const run = this.o.play.run;
+    if (this.solo !== this.qb.id || !run || run.carrier === "QB" || run.toss || run.delay || this.o.play.form === "heavy" || this.mover) return;
+    const end = this.role("d", run.aim[0] >= MID ? "DL0" : "DL3");
+    const b = end?.mark ? this.byId.get(end.mark) : undefined;
+    if (!end) return;
+    this.readMan = end.id;
+    this.crash = this.o.rng.next() < 0.5;
+    if (b) b.eng = undefined;
+    end.blk = undefined;
+    delete end.mark;
+    end.free = true;
+    // Nobody blocks him: that's what makes him the read. The tackle goes up to the next level instead.
+    end.immune = this.t + 2.5;
+    // Everyone else is waiting to see who has it as well.
+    for (const d of this.ents) if (d.side === "d" && d !== end) d.blk ? (d.shedAt += 0.35) : (d.readAt += 0.35);
+    end.readAt = this.crash ? 0 : 99;
   }
 
   /** The defender's stick: any direction, length 0–1. */
@@ -885,11 +1257,13 @@ export class PlaySim {
    * one that counts, so mashing gets a good catch at best and a timed press gets the perfect one. Never pressing
    * costs nothing: the catch is rolled exactly as before.
    */
-  grab() {
-    this.rec("o", "grab");
+  grab(kind: 0 | 1 | 2 = 0) {
+    if (kind) this.rec("o", "grab", kind);
+    else this.rec("o", "grab");
     if (!this.ball.air || this.grabAt >= 0) return false;
     if (this.ball.air.dur - this.ball.air.t > 0.5) return false;
     this.grabAt = this.t;
+    this.grabKind = kind;
     this.events.push("grab");
     return true;
   }
@@ -918,7 +1292,7 @@ export class PlaySim {
   mirrorAct: "shed" | "swat" | "hit" | null = null;
   get defAction(): "shed" | "swat" | "hit" {
     if (this.mirrorAct) return this.mirrorAct;
-    return this.t < this.stallT ? "shed" : this.ball.air ? "swat" : "hit";
+    return this.t < this.stallT || this.lockedBy ? "shed" : this.ball.air ? "swat" : "hit";
   }
 
   /** The player with the ball in his hands on a run or after a catch (the designed runner before the handoff). */
@@ -1349,7 +1723,13 @@ export class PlaySim {
       this.events.push(`cut:${how}`);
     }
     for (const d of this.ents) {
-      if (d.side !== "d" || d.man !== e.id || d.id === this.userDef || d.stun > 0 || dist(d.x, d.y, e.x, e.y) > 5.5) continue;
+      if (d.side !== "d" || d.man !== e.id || (d.id === this.userDef && (d.id !== this.solo || Math.hypot(...this.defMove) >= 0.1)) || d.stun > 0 || dist(d.x, d.y, e.x, e.y) > 5.5) continue;
+      // (Career: he has jumped this one. It's his route now.)
+      if (d.id === this.solo && this.jumpGo > 0) {
+        [d.jumpT, d.jumpD] = [1.1, 0.9];
+        this.events.push(`jumped:${e.id}:${d.id}`);
+        continue;
+      }
       if (route.double) {
         // A double move: does he bite on the first cut? If he does, the second one leaves him. If he doesn't, he's
         // still on top of it and nothing was gained.
@@ -1364,30 +1744,35 @@ export class PlaySim {
         }
         continue;
       }
-      const edge = A(e.p, "rte", 65) * 0.6 + A(e.p, "agi", 70) * 0.25 + A(e.p, "acc", 70) * 0.15 - (A(d.p, "man", 65) * 0.65 + A(d.p, "agi", 70) * 0.2 + A(d.p, "awr", 68) * 0.15);
-      // A corner who jumped the last break is leaning the wrong way for the next one: that's the double move.
-      const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : 0) + cutUp + this.pk(e, "route") - this.pk(d, "cover");
-      d.jumpT = 0;
-      let beat = 0;
-      if (x > BREAK.big) beat = 0.55 + Math.min(0.25, (x - BREAK.big) * 0.25);
-      else if (x > BREAK.win) beat = 0.3 + ((x - BREAK.win) / (BREAK.big - BREAK.win)) * 0.2;
-      else if (x > BREAK.even) beat = 0.06 + ((x - BREAK.even) / (BREAK.win - BREAK.even)) * 0.1;
-      else if (x > BREAK.jump) [d.jumpT, d.jumpD] = [0.9, 0.35];
-      else [d.jumpT, d.jumpD] = [1.1, 0.9];
-      // Won the break: he's in trail for a while, even after his feet are back under him.
-      [d.trailT, d.trailD] = x > BREAK.big ? [BREAK.trailBig, 2.3] : x > BREAK.win ? [BREAK.trail, 1.4] : [0, 0];
-      beat *= (0.6 + 0.4 * turn) * (1 - this.pk(d, "recover"));
-      if (x > BREAK.win) this.fire(e, "route");
-      else if (x <= BREAK.even) this.fire(d, "cover");
-      if (beat > d.beat) {
-        d.beat = beat;
-        [d.bdx, d.bdy] = [sx, sy];
-      }
-      if (x > BREAK.big) this.events.push(`shook:${e.id}:${d.id}`);
-      else if (x <= BREAK.jump) this.events.push(`jumped:${e.id}:${d.id}`);
-      if (e.ab === "route" && x > BREAK.win) this.star(e);
-      if (d.ab === "lockdown" && x < BREAK.even) this.star(d);
+      this.battle(e, d, turn, sx, sy, cutUp);
     }
+  }
+  /** One cut against one defender: who won it, and by how much (the lines in BREAK). */
+  private battle(e: Ent, d: Ent, turn: number, sx: number, sy: number, cutUp: number) {
+    const edge = A(e.p, "rte", 65) * 0.6 + A(e.p, "agi", 70) * 0.25 + A(e.p, "acc", 70) * 0.15 - (A(d.p, "man", 65) * 0.65 + A(d.p, "agi", 70) * 0.2 + A(d.p, "awr", 68) * 0.15);
+    // A corner who jumped the last break is leaning the wrong way for the next one: that's the double move.
+    const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : 0) + cutUp + this.pk(e, "route") - this.pk(d, "cover");
+    d.jumpT = 0;
+    let beat = 0;
+    if (x > BREAK.big) beat = 0.55 + Math.min(0.25, (x - BREAK.big) * 0.25);
+    else if (x > BREAK.win) beat = 0.3 + ((x - BREAK.win) / (BREAK.big - BREAK.win)) * 0.2;
+    else if (x > BREAK.even) beat = 0.06 + ((x - BREAK.even) / (BREAK.win - BREAK.even)) * 0.1;
+    else if (x > BREAK.jump) [d.jumpT, d.jumpD] = [0.9, 0.35];
+    else [d.jumpT, d.jumpD] = [1.1, 0.9];
+    // Won the break: he's in trail for a while, even after his feet are back under him.
+    [d.trailT, d.trailD] = x > BREAK.big ? [BREAK.trailBig, 2.3] : x > BREAK.win ? [BREAK.trail, 1.4] : [0, 0];
+    beat *= (0.6 + 0.4 * turn) * (1 - this.pk(d, "recover"));
+    if (x > BREAK.win) this.fire(e, "route");
+    else if (x <= BREAK.even) this.fire(d, "cover");
+    if (beat > d.beat) {
+      d.beat = beat;
+      [d.bdx, d.bdy] = [sx, sy];
+    }
+    if (x > BREAK.big) this.say(`shook:${e.id}:${d.id}`);
+    else if (x <= BREAK.jump) this.say(`jumped:${e.id}:${d.id}`);
+    if (e.ab === "route" && x > BREAK.win) this.star(e);
+    if (d.ab === "lockdown" && x < BREAK.even) this.star(d);
+    if (e.id === this.userOff && this.ownFeet && x <= BREAK.big) this.say(`${x > BREAK.win ? "step" : x > BREAK.even ? "even" : "stuck"}:${e.id}`);
   }
 
   /**
@@ -1421,10 +1806,32 @@ export class PlaySim {
   /** Where a receiver will be `T` seconds from now if he keeps running his route. */
   future(e: Ent, T: number): [number, number] {
     const route = this.routeOf(e);
+    if (this.phase !== "pre" && e.id === this.userOff && this.ownFeet && this.stickUsed) return this.headed(e, route, T);
     if (!route || this.phase === "pre") return [e.x, e.y];
     const s = { x: e.x, y: e.y, sx: e.sx, sy: e.sy, wp: e.wp, slow: e.slow, done: e.done, top: e.top, p: e.p };
     for (let t = 0; t < T; t += 0.05) this.runRoute(s, route, 0.05);
     return [s.x, s.y];
+  }
+
+  /**
+   * Where a receiver a person is steering will be. While he's running at the next mark on his route the quarterback
+   * expects him to break there; anywhere else he throws to where he's actually going, not to the drawing.
+   */
+  private headed(e: Ent, route: Route | null, T: number): [number, number] {
+    const v = Math.hypot(e.vx, e.vy);
+    if (Math.hypot(...this.meMove) < 0.15 || v < 1) return [clamp(e.x + e.vx * 0.2, 1, FIELD_W - 1), e.y + e.vy * 0.2];
+    if (route && e.wp < route.pts.length) {
+      const [wx, wy] = this.wpAt(e, route, e.wp);
+      const m = dist(e.x, e.y, wx, wy);
+      if (m > 0.4 && (e.vx * (wx - e.x) + e.vy * (wy - e.y)) / (m * v) > 0.93) {
+        const s = { x: e.x, y: e.y, sx: e.sx, sy: e.sy, wp: e.wp, slow: 0, done: false, top: e.top, p: e.p };
+        for (let t = 0; t < T; t += 0.05) this.runRoute(s, route, 0.05);
+        return [s.x, s.y];
+      }
+    }
+    const k = Math.min(T, 1.2) + Math.max(0, T - 1.2) * 0.75;
+    const sp = Math.max(v, e.top * 0.9) / v;
+    return [clamp(e.x + e.vx * sp * k, 1.2, FIELD_W - 1.2), Math.min(e.y + e.vy * sp * k, 108 - this.o.los)];
   }
 
   private go(e: Ent, tx: number, ty: number, speed: number, dt: number) {
@@ -1572,8 +1979,19 @@ export class PlaySim {
 
   // ------------------------------------------------ the step
 
+  /** Report something a press did. */
+  private say(...e: string[]) {
+    this.events.push(...e);
+    if (!this.stepping) this.pressed.push(...e);
+  }
+
   /** One step: always 1/60 of a second (a fixed step is what makes a down replayable). */
   step(_dt: number = DT) {
+    this.stepping = true;
+    this.tickOnce();
+    this.stepping = false;
+  }
+  private tickOnce() {
     const dt = DT;
     if (this.phase === "done") return;
     if (this.phase === "pre") {
@@ -1784,6 +2202,25 @@ export class PlaySim {
         this.lungeCd = Math.max(0, this.lungeCd - dt);
         this.stripT = Math.max(0, this.stripT - dt);
         this.shedCd = Math.max(0, this.shedCd - dt);
+        this.jumpCd = Math.max(0, this.jumpCd - dt);
+      }
+      // Career: he has jumped a route. For a beat his feet are committed to it, inside the man and between him and the ball.
+      if (this.jumpGo > 0 && e.id === this.solo) {
+        this.jumpGo -= dt;
+        const r = this.jumpTo ? this.byId.get(this.jumpTo) : undefined;
+        if (r && this.phase === "live") {
+          const [fx, fy] = this.future(r, 0.4);
+          const m = Math.hypot(qb.x - fx, qb.y - fy) || 1;
+          this.go(e, fx + ((qb.x - fx) / m) * 1, fy + ((qb.y - fy) / m) * 1, e.top * 1.1, dt);
+          e.pose = "run";
+          continue;
+        }
+        if (r && this.ball.air?.to === r.id) {
+          // It's coming here, and he was gone before it was.
+          e.react = 0;
+          [e.jumpT, e.jumpD] = [1, 0.9];
+          this.jumpHit = true;
+        }
       }
       // A person has this one while he's steering, diving or tied up. Hands off the stick and the defender
       // plays his own job, so nobody is a liability for looking at the play.
@@ -1822,6 +2259,14 @@ export class PlaySim {
           else this.go(e, e.x + mx * 5, e.y + my * 5, sp * Math.min(1, Math.hypot(mx, my) * 1.25), dt);
           e.pose = Math.hypot(e.vx, e.vy) > 1 ? "run" : "cover";
         }
+        continue;
+      }
+      if (e.id === this.readMan && !this.crash && carrier && this.t < e.readAt) {
+        // The end who stayed home: he squares up on the quarterback until the ball is gone.
+        if (this.ball.held !== qb.id) e.readAt = this.t + 0.25;
+        else if (this.scramble) e.readAt = this.t;
+        this.go(e, qb.x + (e.sx < qb.x ? -3.2 : 3.2), 0.4, e.top * 0.55, dt);
+        e.pose = "cover";
         continue;
       }
       if (carrier && this.t >= e.readAt) {
@@ -1979,12 +2424,20 @@ export class PlaySim {
           if (close) {
             // Better zone defenders match the man in their area tighter instead of guarding grass.
             // (On a play they've seen over and over they stop guarding grass and go find the first read.)
-            const w = clamp(0.5 + (A(e.p, "zon", 65) - 78) * 0.009, 0.32, 0.66) + (close.role === this.o.play.read ? this.keyed * 0.13 : 0);
+            const w = clamp(0.5 + (A(e.p, "zon", 65) - 78) * 0.009, 0.32, 0.66) + (close.role === this.o.play.read ? this.keyed * 0.13 : 0) + (this.o.double && close.id === this.userOff ? 0.25 : 0);
             zx = zx * (1 - w) + close.x * w;
             zy = zy * (1 - w) + (close.y + 1) * w;
           }
         }
         this.go(e, zx, zy, e.top * (z[2] && zy - e.y > 1 ? 0.98 : 0.82), dt);
+        e.pose = "cover";
+        continue;
+      }
+      // Career: a second man on the receiver who has been killing them, under and inside while the corner has him over the top.
+      const star = this.o.double && this.userOff ? this.byId.get(this.userOff) : undefined;
+      if (star && e.role === "S2" && this.routeOf(star)) {
+        const m = Math.hypot(qb.x - star.x, qb.y - star.y) || 1;
+        this.go(e, star.x + ((qb.x - star.x) / m) * 2, star.y + ((qb.y - star.y) / m) * 2, e.top, dt);
         e.pose = "cover";
         continue;
       }
@@ -2104,12 +2557,14 @@ export class PlaySim {
           carrier.pose = "run";
           return;
         }
-        this.go(carrier, run.mesh[0], run.mesh[1], carrier.top * (this.mover === carrier ? 1 : 0.92), dt);
+        // (With a read on, he and the back ride it together for a beat.)
+        this.go(carrier, run.mesh[0], run.mesh[1], carrier.top * (this.readMan ? 0.62 : this.mover === carrier ? 1 : 0.92), dt);
         carrier.pose = "run";
-        if ((run.toss && this.t > 0.3) || dist(carrier.x, carrier.y, run.mesh[0], run.mesh[1]) < 0.8 || this.t > wait + 1.6) {
+        if ((run.toss && this.t > 0.3) || (dist(carrier.x, carrier.y, run.mesh[0], run.mesh[1]) < 0.8 && (!this.readMan || this.t > READ_RIDE)) || this.t > wait + 1.6) {
           this.ball.held = carrier.id;
           this.runT = 0;
           this.events.push("handoff");
+          if (this.readMan) this.events.push(this.crash ? "read:wrong" : "read:right");
         }
         return;
       }
@@ -2132,7 +2587,7 @@ export class PlaySim {
       }
       // (Career badges: a step faster in the open field, and a quarterback who has taken off. A quarterback on the run is
       // tucking the ball and looking around: he never quite gets to a back's top gear.)
-      sp *= 1 + (this.runT > 1.2 ? this.pk(carrier, "breakaway") : 0) + (this.scramble ? this.pk(carrier, "scramble") - 0.1 : 0);
+      sp *= 1 + (this.runT > 1.2 ? this.pk(carrier, "breakaway") : 0) + (this.scramble ? this.pk(carrier, "scramble") - (this.readMan ? 0.02 : 0.1) : 0);
       // Breaking a tackle costs a few steps: that's when the pursuit catches up.
       if (this.stumbleT > 0) {
         this.stumbleT -= dt;
@@ -2235,40 +2690,106 @@ export class PlaySim {
    * then he plays the down like anyone else (runs his route, finds a man to block, goes to the ball).
    */
   private steerMe(e: Ent, car: Ent | undefined, dt: number): boolean {
+    this.cutCd = Math.max(0, this.cutCd - dt);
+    this.blockCd = Math.max(0, this.blockCd - dt);
+    this.cutHeat = Math.max(0, this.cutHeat - dt * 0.6);
     const [dx, dy] = this.meMove;
+    const idle = Math.hypot(dx, dy) < 0.15;
+    if (this.meDown > 0) {
+      // On the ground after going low.
+      this.meDown -= dt;
+      this.go(e, e.x, e.y, 0, dt);
+      e.pose = "down";
+      return true;
+    }
     const held = e.eng ? this.byId.get(e.eng) : undefined;
-    if (Math.hypot(dx, dy) < 0.15 || (held && held.blk === e.id && this.t < held.shedAt && held.stun <= 0)) return false;
-    const [px, py] = [e.x, e.y];
-    this.go(e, clamp(e.x + dx * 6, 0.6, FIELD_W - 0.6), e.y + dy * 6, e.top * Math.min(1, Math.hypot(dx, dy)), dt);
-    e.pose = "run";
-    void [px, py];
-    // Running his route by hand: a break counts when he gets to it, wherever he came from.
+    if (held && held.blk === e.id && this.t < held.shedAt && held.stun <= 0) {
+      // He has his man: the stick walks him where you want him, as far as your strength allows.
+      if (!idle && this.ownFeet) {
+        const push = clamp(0.8 + (A(e.p, "rbk", 58) - A(held.p, "rsh", 56)) * 0.02 + this.fitQ * 0.3, 0.3, 2);
+        held.x = clamp(held.x + dx * push * dt, 0.6, FIELD_W - 0.6);
+        held.y += dy * push * dt;
+      }
+      return false;
+    }
     const route = this.routeOf(e);
+    const air = this.ball.air;
+    if (this.ownFeet && !car && route && (this.phase === "live" || this.phase === "air")) {
+      if (air && air.to === e.id) {
+        // His ball. Anything but steering away from it and he goes and gets it.
+        const m = dist(e.x, e.y, air.x1, air.y1) || 1;
+        if (idle || (dx * (air.x1 - e.x) + dy * (air.y1 - e.y)) / (m * Math.hypot(dx, dy)) > -0.25) return false;
+      } else if (idle) {
+        if (!this.stickUsed && e.wp === 0) return false;
+        // Let go: he throttles down and shows the quarterback his numbers.
+        this.go(e, e.x, e.y, 0, dt);
+        e.done = true;
+        e.pose = Math.hypot(e.vx, e.vy) > 0.8 ? "run" : "set";
+        if (e.pose === "set") e.dir = Math.atan2(this.qb.x - e.x, this.qb.y - e.y);
+        this.stemT = 0;
+        return true;
+      }
+    }
+    if (idle) return false;
+    if (e.slow > 0 && this.ownFeet) e.slow -= dt;
+    // Jammed at the line, his feet are the corner's for a moment.
+    const sp = e.top * Math.min(1, Math.hypot(dx, dy)) * (this.ownFeet && e.slow > 0 ? 0.45 : 1);
+    this.go(e, clamp(e.x + dx * 6, 0.6, FIELD_W - 0.6), Math.min(e.y + dy * 6, 109 - this.o.los), sp, dt);
+    e.pose = "run";
+    e.done = false;
+    if (this.ownFeet && !car) this.trackStem(e, dt);
+    // Running his route by hand: a break counts when he gets to it, wherever he came from.
     if (route && !e.done && e.wp < route.pts.length && !car) {
       const [wx, wy] = this.wpAt(e, route, e.wp);
-      if (dist(e.x, e.y, wx, wy) < 1.4) {
+      if (this.ownFeet) {
+        // (His own cuts are fought where he makes them. The drawing just moves on once he's there, or past it.)
+        if (dist(e.x, e.y, wx, wy) < 1 || (e.wp === 0 && e.y > wy + 1.6)) e.wp++;
+      } else if (dist(e.x, e.y, wx, wy) < 1.4) {
         const at = e.wp++;
         this.onBreak(e, route, at);
         if (e.wp >= route.pts.length && route.end === "sit") e.done = true;
+      }
+    }
+    // Selling the route on a run: the corner who has to run with him isn't making the tackle.
+    if (this.ownFeet && this.o.play.kind === "run" && car && this.t < 1.8 && e.vy > e.top * 0.6) {
+      const cb = this.ents.find((d) => d.side === "d" && d.man === e.id && !d.blk && d.stun <= 0 && dist(d.x, d.y, e.x, e.y) < 5.5 && d.y > e.y - 1);
+      if (cb) {
+        // (Only for so long: he finds the ball in the end.)
+        if (this.soldT < 0.8) cb.readAt = Math.max(cb.readAt, this.t + 0.12);
+        this.soldT += dt;
+        if (this.soldT > 0.6 && this.soldT - dt <= 0.6) this.events.push(`sold:${cb.id}`);
       }
     }
     // Run into a defender who matters and he's blocked: a rusher on a pass, anyone once a teammate has the ball.
     const pass = !car && this.o.play.kind === "pass";
     if (car || pass || this.o.play.kind !== "pass") {
       for (const d of this.ents) {
-        if (d.side !== "d" || d.blk || d.stun > 0 || d.immune > this.t || dist(e.x, e.y, d.x, d.y) > 1.3) continue;
+        if (d.side !== "d" || d.blk || d.stun > 0 || d.immune > this.t || dist(e.x, e.y, d.x, d.y) > (this.ownFeet ? 1.05 : 1.3)) continue;
         if (pass && !this.rushes(d)) continue;
-        d.blk = e.id;
-        e.eng = d.id;
-        const [mine, his] = pass ? [A(e.p, "pbk", 55), Math.max(A(d.p, "bli", 60), A(d.p, "prf", 55), A(d.p, "prp", 55))] : [A(e.p, "rbk", 58), A(d.p, "rsh", 56)];
-        d.shedAt = this.t + clamp((pass ? 1.25 : 1.35) + (mine - his) * (pass ? 0.02 : 0.04) + this.o.rng.normal() * 0.3 + this.ease * 0.3 + this.pk(e, pass ? "pblock" : "rblock") - this.pk(d, "shed"), 0.4, 3.2);
-        this.fire(e, pass ? "pblock" : "rblock");
-        e.pose = "block";
-        this.events.push("block", `myblock:${d.id}`);
+        this.lockOn(e, d, 0);
         break;
       }
     }
     return true;
+  }
+  /** Which way he has been running, and for how long. A turn made without pressing CUT is still a cut, just a soft one. */
+  private trackStem(e: Ent, dt: number) {
+    const v = Math.hypot(e.vx, e.vy);
+    if (v < 2) {
+      this.stemT = 0;
+      return;
+    }
+    const [ux, uy] = [e.vx / v, e.vy / v];
+    const cos = ux * this.stem[0] + uy * this.stem[1];
+    if (cos > 0.86) {
+      this.stemT += dt;
+      this.stem = [this.stem[0] * 0.94 + ux * 0.06, this.stem[1] * 0.94 + uy * 0.06];
+      const m = Math.hypot(...this.stem) || 1;
+      this.stem = [this.stem[0] / m, this.stem[1] / m];
+    } else if (cos < 0.6) {
+      if (this.stemT > 0.3 && this.cutCd <= 0) this.breakNow(e, ux, uy, clamp((1 - cos) / 1.2, 0, 1) * 0.8, -0.75);
+      else [this.stem, this.stemT] = [[ux, uy], 0];
+    }
   }
 
   /**
@@ -2318,6 +2839,7 @@ export class PlaySim {
       const rush = Math.max(A(best.p, "bli", 60), A(best.p, "prf", 55), A(best.p, "prp", 55));
       best.shedAt = this.t + clamp(1.25 + (A(e.p, "pbk", 55) - rush) * 0.02 + this.o.rng.normal() * 0.3 + this.ease * 0.3 + this.pk(e, "pblock") - this.pk(best, "shed"), 0.5, 2.6);
       this.events.push("block");
+      if (e.id === this.userOff) this.events.push(`myblock:${best.id}`);
     }
   }
 
@@ -2369,6 +2891,10 @@ export class PlaySim {
       best.shedAt = this.t + clamp((line ? (this.o.play.screen ? 1.7 : 1.2) : this.o.play.screen ? 1.8 : 1.35) + (A(e.p, "rbk", 58) - A(best.p, "rsh", 56)) * 0.04 + this.o.rng.normal() * 0.35 + this.ease * 0.3 + this.pk(e, "rblock") - this.pk(best, "shed"), 0.3, 3.5);
       e.pose = "block";
       this.events.push("block");
+      if (e.id === this.userOff) {
+        [this.drives, this.fitQ] = [0, 0];
+        this.events.push(`myblock:${best.id}`);
+      }
     }
   }
 
@@ -2429,6 +2955,8 @@ export class PlaySim {
     let near = 0;
     for (const e of this.ents) {
       if (e.side !== "d" || e.pose === "rush" || e.blk) continue;
+      // (Career: a defender who has just jumped the route. The quarterback hasn't seen him leave yet: he's the bait.)
+      if (e.id === this.solo && this.jumpGo > 0.4) continue;
       // Deep, a defender already over the top of the route keeps running with it while the ball is up: he will be there.
       const over = depth > 18 && e.y > r.y - 1 && Math.abs(e.x - spot[0]) < 12;
       if (!over && dist(e.x, e.y, spot[0], spot[1]) > (e.man === r.id ? 14 : helpRange(T))) continue;
@@ -2487,7 +3015,11 @@ export class PlaySim {
     const perfect = gap <= 0.22;
     if (this.grabAt >= 0) this.events.push(perfect ? "snag:perfect" : grabbed ? "snag:good" : "snag:early");
     this.grabAt = -1;
-    const gk = perfect ? 0.45 : grabbed ? 0.6 : 1;
+    // Career: how he went for it. Up over the man (surer in a crowd, down where he lands) or already running with it.
+    const way = grabbed ? this.grabKind : 0;
+    const gk = (perfect ? 0.45 : grabbed ? 0.6 : 1) * (way === 1 ? 0.6 : 1);
+    const sat = this.jumpHit && !!me && meD < 2.2;
+    if (sat && me) [d, dD] = [me, Math.min(meD, 1.1)];
     if (me && going && meD < 2.3 && meD < dD + 1.2) [d, dD] = [me, meD];
     // He's playing the ball and he's there. How it goes is mostly about who got to the spot first, not luck.
     const mine = going && d && d.id === this.userDef ? going : null;
@@ -2526,6 +3058,10 @@ export class PlaySim {
       } else if (mine === "swat") {
         // Hands on it to knock it down; once in a while it sticks.
         if (rng.next() < 0.04 * first) return this.pickedOff(d, base);
+      } else if (sat && d === me) {
+        // Career: he jumped the route before the ball left, and the quarterback never saw him.
+        if (rng.next() < clamp(0.3 + (A(d.p, "bsk", 62) - 70) * 0.009 + (dD < dR + 0.3 ? 0.12 : 0) + (d.ab === "hawk" ? 0.1 : 0), 0.12, 0.65) * gk * (1 + this.pk(d, "picks"))) return this.pickedOff(d, base);
+        p -= 0.25;
       } else if ((air.promise ?? 0) >= PROMISE[2]) {
         // He was open when it left: nobody takes this one away from him.
       } else if (air.y1 >= 18 && d.y >= r.y - 1 && rng.next() < clamp((0.045 + (A(d.p, "bsk", 62) - 70) * 0.005 + (d.ab === "hawk" ? 0.05 : 0) + help * 0.035) * (dD < dR + 0.6 ? 1 : 0.45) - ease * 0.03, 0.015, 0.3) * gk * (1 + this.pk(d, "picks"))) {
@@ -2538,8 +3074,10 @@ export class PlaySim {
     }
     // The ring's promise: a throw that's on him is worth at least what he was showing when it left.
     // (Only for a throw that gets there quickly. A ball that hangs for two seconds was let go on a guess.)
-    const promise = mine ? 0 : air.place !== undefined ? (PLACED[place] as readonly [number, number])[contested ? 0 : 1] : dR > 1.6 ? 0 : (air.promise ?? 0) * clamp((2.3 - air.dur) / 0.4, 0, 1);
+    const promise = mine || sat ? 0 : air.place !== undefined ? (PLACED[place] as readonly [number, number])[contested ? 0 : 1] : dR > 1.6 ? 0 : (air.promise ?? 0) * clamp((2.3 - air.dur) / 0.4, 0, 1);
     p = Math.max(p, promise);
+    if (way === 1 && contested) p += clamp(0.12 + (A(r.p, "cit", 68) - 75) * 0.005, 0.04, 0.24);
+    if (way === 2) p -= (contested ? 0.16 : 0.03) * (perfect ? 0.5 : 1);
     if (rng.next() >= clamp(p, 0.03, 0.995)) {
       if (d && dD < 1.7) {
         this.fire(d, "breakup");
@@ -2557,7 +3095,7 @@ export class PlaySim {
     r.pose = "catch";
     // Securing the catch costs a step (more when it was contested or he had to reach).
     // A deep ball is caught looking back over the shoulder: he has to find his feet before he can run.
-    const keep = clamp(0.56 - (air.y1 > 16 ? 0.22 : 0) - (air.y1 > 26 ? 0.12 : 0) - (d && dD < 1.7 ? 0.25 : 0) - dR * 0.08 + (A(r.p, "yac", 65) - 70) * 0.004 + (r.ab === "yac" ? 0.1 : 0) + (perfect ? 0.3 : 0) + (place === 2 ? 0.6 : place ? 0.2 : 0) + this.pk(r, "yac"), 0.2, 0.95);
+    const keep = clamp(0.56 - (air.y1 > 16 ? 0.22 : 0) - (air.y1 > 26 ? 0.12 : 0) - (d && dD < 1.7 ? 0.25 : 0) - dR * 0.08 + (A(r.p, "yac", 65) - 70) * 0.004 + (r.ab === "yac" ? 0.1 : 0) + (perfect ? 0.3 : 0) + (place === 2 ? 0.6 : place ? 0.2 : 0) + this.pk(r, "yac") + (way === 2 ? 0.35 : 0), 0.2, 0.95) * (way === 1 ? 0.35 : 1);
     this.fire(r, "yac");
     if (contested) (this.fire(r, "contest"), this.fire(this.qb, "window"), short && this.fire(r, "possession"));
     r.vx *= keep;
@@ -2569,7 +3107,7 @@ export class PlaySim {
     this.events.push("catch");
     // How he caught it, for the screen: laid out for it, up over a defender, one hand, toes in, or in stride.
     const style = catchLook({ dR, contested, kind: air.kind, x: air.x1, y: air.y1, hands: A(r.p, "cth", 70) });
-    this.secureT = SECURE[style] * (place === 2 && style !== "dive" ? 0.5 : 1);
+    this.secureT = SECURE[style] * ((place === 2 || way === 2) && style !== "dive" ? 0.5 : 1);
     if (place) this.events.push(`placed:${place}:${r.id}`);
     if (place === 2) {
       // The payoff: it hits him in stride, already at speed, and the man covering him has run past the play.
@@ -2652,7 +3190,7 @@ export function applyInput(sim: PlaySim, i: Input) {
   else if (a === "juke") sim.juke(n(0));
   else if (a === "truck") sim.truck();
   else if (a === "spin") sim.spin();
-  else if (a === "grab") sim.grab();
+  else if (a === "grab") sim.grab(n(0) as 0 | 1 | 2);
   else if (a === "dive") sim.dive();
   else if (a === "control") sim.control(String(x[0]));
   else if (a === "moveDef") sim.moveDef(n(0), n(1));
@@ -2665,7 +3203,14 @@ export function applyInput(sim: PlaySim, i: Input) {
   else if (a === "audible") sim.audible(String(x[0] ?? ""));
   else if (a === "coverage") sim.coverage(String(x[0] ?? ""));
   else if (a === "sendMotion") sim.sendMotion(String(x[0] ?? ""));
-  else if (a === "takeOff") sim.takeOff(String(x[0]));
+  else if (a === "takeOff") sim.takeOff(String(x[0]), n(1));
+  else if (a === "callBall") sim.callBall();
+  else if (a === "block") sim.block();
+  else if (a === "chop") sim.chop();
+  else if (a === "own") sim.own(String(x[0]));
+  else if (a === "rushMove") sim.rushMove(n(0));
+  else if (a === "jump") sim.jump();
+  else if (a === "keep") sim.keep();
   else if (a === "moveMe") sim.moveMe(n(0), n(1));
   else if (a === "cut") sim.cut();
   else if (a === "throwAway") sim.throwAway();
@@ -2714,6 +3259,7 @@ export function botStep(sim: PlaySim) {
   const order = [...sim.targets].sort((a, b) => (a.role === sim.o.play.read ? -1 : b.role === sim.o.play.read ? 1 : 0));
   const look = order[Math.floor((sim.t - start) / (quick ? 0.4 : 0.55)) % order.length];
   if (!look) return;
+  if (!sim.lookAt(look.id)) return;
   const ring = sim.rings[look.id];
   const hot = sim.pressure > 0.7;
   // A half-open man is worth a throw underneath, never a deep one: that's the ball that gets picked.

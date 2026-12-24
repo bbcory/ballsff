@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
-import { callCode, callFor, DEF_LOOKS, PASS_PLAYS } from "@/lib/rebuild/play/design";
+import { callCode, callFor, DEF_LOOKS, PASS_PLAYS, RUN_PLAYS } from "@/lib/rebuild/play/design";
 import { PlaySim, replayDown } from "@/lib/rebuild/play/sim";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { newSave, rosterOf } from "@/lib/rebuild/season";
 import type { CareerPlayer, FootballPos, GameAsk, GameMode } from "../../contract";
-import { autoDown } from "./auto";
+import { autoDown, autoStep } from "./auto";
 import { CareerDown } from "./down";
 import { CareerSession } from "./session";
 import { tables } from "./tables";
@@ -158,30 +158,142 @@ describe("career football: one down, graded on his own job", () => {
   const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
   const down = (pos: FootballPos, id: string, k: number, play = PASS_PLAYS[k % PASS_PLAYS.length]!, chem = 60) => new CareerDown({ off: L(6), def: L(20), play, look: DEF_LOOKS[k % 4]!, los: 30, togo: 10, rng: makeRng(700 + k), me: id, pos, chem });
 
-  it("the receiver's stick is his own, and letting go hands him back to the route", () => {
+  it("a receiver's feet are his own: let go and he settles, unless route help is on", () => {
     const wr = L(6).WR[0]!;
-    const d = down("WR", wr.id, 1, PASS_PLAYS.find((p) => p.id === "curls")!);
-    d.sim.snap();
-    expect(d.sim.userOff).toBe(wr.id);
-    const x0 = d.me.x;
-    d.sim.moveMe(1, 0);
-    for (let i = 0; i < 40; i++) d.sim.step();
-    expect(d.me.x).toBeGreaterThan(x0 + 3);
-    d.sim.moveMe(0, 0);
-    const y0 = d.me.y;
-    for (let i = 0; i < 40 && !d.sim.result; i++) d.sim.step();
-    expect(d.me.y).toBeGreaterThan(y0 + 2);
-    // Recorded like any other input: the down replays exactly.
-    const again = replayDown(d.sim.o, JSON.parse(JSON.stringify(d.sim.inputs)), d.sim.tick);
-    expect([again.byId.get(wr.id)!.x, again.byId.get(wr.id)!.y]).toEqual([d.me.x, d.me.y]);
+    const after = (help: boolean) => {
+      const d = new CareerDown({ off: L(6), def: L(20), play: PASS_PLAYS.find((p) => p.id === "curls")!, look: DEF_LOOKS[1]!, los: 30, togo: 10, rng: makeRng(701), me: wr.id, pos: "WR", chem: 60, help });
+      d.sim.snap();
+      const x0 = d.me.x;
+      d.sim.moveMe(1, 0);
+      for (let i = 0; i < 40; i++) d.sim.step();
+      expect(d.me.x).toBeGreaterThan(x0 + 3);
+      d.sim.moveMe(0, 0);
+      const y0 = d.me.y;
+      for (let i = 0; i < 40 && !d.sim.result; i++) d.sim.step();
+      // Recorded like any other input: the down replays exactly.
+      const again = replayDown(d.sim.o, JSON.parse(JSON.stringify(d.sim.inputs)), d.sim.tick);
+      expect([again.byId.get(wr.id)!.x, again.byId.get(wr.id)!.y]).toEqual([d.me.x, d.me.y]);
+      return d.me.y - y0;
+    };
+    expect(Math.abs(after(false))).toBeLessThan(1.5);
+    expect(after(true)).toBeGreaterThan(2);
   });
 
-  it("a cut pressed on time wins more breaks than no cut at all", () => {
+  it("a receiver who works his route gets open more than one who runs straight, and mashing CUT doesn't help", () => {
+    const wr = L(6).WR[0]!;
+    const open = (how: "work" | "mash") => {
+      let t = 0;
+      for (let k = 0; k < 160; k++) {
+        const d = down("WR", wr.id, k, PASS_PLAYS.find((p) => p.id === (k % 2 ? "curls" : "slants"))!, 0);
+        const thumb = makeRng(k);
+        for (let i = 0; i < 60 * 3 && !d.sim.result && (d.sim.phase === "live" || d.sim.phase === "pre"); i++) {
+          if (how === "work") autoStep(d, 1, thumb);
+          else if (d.sim.phase === "pre") (d.sim.moveMe(0, 1), d.sim.snap());
+          else if (i % 32 === 0) (d.sim.moveMe(i % 64 ? 0.7 : -0.7, 0.7), d.sim.cut());
+          d.sim.step();
+          if (d.sim.t > 0.9 && d.sim.rings[wr.id] === 2) t += 1 / 60;
+        }
+      }
+      return t;
+    };
+    expect(open("work")).toBeGreaterThan(open("mash") * 1.15);
+  }, 60_000);
+
+  it("calling for it open gets him the ball; calling for it covered costs him", () => {
+    const wr = L(6).WR[1]!;
+    const run = (call: boolean) => {
+      let [n, ear] = [0, 0];
+      for (let k = 0; k < 160; k++) {
+        const d = down("WR", wr.id, k, PASS_PLAYS[k % PASS_PLAYS.length]!, 40);
+        d.sim.moveMe(0, 1);
+        d.sim.snap();
+        for (let i = 0; i < 1200 && !d.sim.result; i++) {
+          if (call && d.sim.phase === "live" && d.sim.t > 0.8 && d.sim.rings[wr.id] === 2) d.sim.callBall();
+          d.step();
+        }
+        const r = d.report();
+        if (r.result.target === wr.id && r.result.kind !== "run") n++;
+        ear += r.ear;
+      }
+      return { n, ear };
+    };
+    expect(run(true).n).toBeGreaterThan(run(false).n * 1.25);
+    const d = down("WR", wr.id, 3, PASS_PLAYS[0]!, 40);
+    d.sim.snap();
+    for (let i = 0; i < 1200 && !d.sim.result; i++) {
+      if (d.sim.rings[wr.id] === 0) d.sim.callBall();
+      d.step();
+    }
+    if (d.sim.callAt > 0) expect(d.report().ear).toBeLessThan(3);
+  }, 60_000);
+
+  it("a block thrown on time beats standing there, and the run is better for it", () => {
+    const go = (skill: number) => {
+      let [score, yards] = [0, 0];
+      for (let k = 0; k < 240; k++) {
+        const play = RUN_PLAYS.filter((p) => p.run?.carrier === "RB")[k % 12]!;
+        const d = down("WR", L(6).WR[k % 2]!.id, k, play);
+        const thumb = makeRng(k);
+        d.sim.snap();
+        for (let i = 0; i < 1200 && !d.sim.result; i++) {
+          if (skill >= 0) autoStep(d, skill, thumb);
+          d.step();
+        }
+        score += d.report().score;
+        yards += d.sim.result!.yards;
+      }
+      return { score: score / 240, yards: yards / 240 };
+    };
+    const [idle, sharp] = [go(-1), go(0.95)];
+    expect(sharp.score).toBeGreaterThan(idle.score + 0.3);
+    expect(sharp.yards).toBeGreaterThan(idle.yards);
+  }, 60_000);
+
+  it("an edge rusher who reads his blocker gets home more than one who guesses, on runs too", () => {
+    const edge = L(20).EDGE[0]!;
+    const free = (right: boolean, run: boolean) => {
+      let t = 0;
+      const plays = run ? RUN_PLAYS : PASS_PLAYS;
+      for (let k = 0; k < 120; k++) {
+        const d = new CareerDown({ off: L(6), def: L(20), play: plays[k % plays.length]!, look: DEF_LOOKS[k % 3]!, los: 30, togo: 10, rng: makeRng(900 + k), me: edge.id, pos: "EDGE", chem: 60 });
+        d.sim.snap();
+        for (let i = 0; i < 150 && !d.sim.result; i++) {
+          if (d.sim.lockedBy && i % 20 === 0) d.sim.rushMove(right ? d.sim.tellNow : (d.sim.tellNow + 1) % 3);
+          d.step();
+          if (d.sim.lockedBy) t += 1 / 60;
+        }
+      }
+      return t;
+    };
+    expect(free(true, false)).toBeLessThan(free(false, false) * 0.8);
+    expect(free(true, true)).toBeLessThan(free(false, true) * 0.8);
+  }, 60_000);
+
+  it("a quarterback's read on a run: keeping it when the end crashes beats keeping it when he stays home", () => {
+    const qb = L(6).QB;
+    const got = { right: [0, 0], wrong: [0, 0] };
+    for (let k = 0; k < 500; k++) {
+      const d = down("QB", qb.id, k, RUN_PLAYS[k % RUN_PLAYS.length]!);
+      d.sim.snap();
+      let how: "right" | "wrong" | null = null;
+      for (let i = 0; i < 1200 && !d.sim.result; i++) {
+        if (d.sim.canKeep && d.sim.t > 0.5) d.sim.keep();
+        for (const e of d.sim.events.splice(0)) if (e.startsWith("read:")) how = e.slice(5) as "right" | "wrong";
+        d.step();
+      }
+      if (how) (got[how][0]!++, (got[how][1]! += d.sim.result!.yards));
+    }
+    expect(got.right[0]).toBeGreaterThan(20);
+    expect(got.wrong[0]).toBeGreaterThan(20);
+    expect(got.right[1]! / got.right[0]!).toBeGreaterThan(got.wrong[1]! / got.wrong[0]! + 1.5);
+  }, 60_000);
+
+  it("with route help on, a cut pressed on time wins more breaks than no cut at all", () => {
     const wr = L(6).WR[0]!;
     const run = (skill: number) => {
       let open = 0;
       for (let k = 0; k < 120; k++) {
-        const d = down("WR", wr.id, k, PASS_PLAYS.find((p) => p.id === (k % 2 ? "curls" : "slants"))!, 0);
+        const d = new CareerDown({ off: L(6), def: L(20), play: PASS_PLAYS.find((p) => p.id === (k % 2 ? "curls" : "slants"))!, look: DEF_LOOKS[k % 4]!, los: 30, togo: 10, rng: makeRng(700 + k), me: wr.id, pos: "WR", chem: 0, help: true });
         const thumb = makeRng(k);
         d.sim.snap();
         // Seconds his ring is green once he has made his break.

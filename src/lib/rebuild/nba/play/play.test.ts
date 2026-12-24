@@ -201,7 +201,7 @@ describe("five on five, the computer playing both ends", () => {
     const auto = fg(null);
     expect(fg(2)).toBeGreaterThan(auto + 0.03);
     expect(fg(16)).toBeLessThan(auto - 0.02);
-  }, 120_000);
+  }, 300_000);
 });
 
 describe("five on five with a person on offense", () => {

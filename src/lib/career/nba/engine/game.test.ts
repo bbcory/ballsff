@@ -115,6 +115,26 @@ describe("a career basketball game", () => {
     expect(college).toBeGreaterThan(pro + 0.04);
   }, 60_000);
 
+  it("his ratings decide it at every level: the better shooter makes more, and so does the better finisher", () => {
+    const at = (level: "hs" | "college" | "pro", up: number, kind: "jumper" | "rim") => {
+      let [n, sum] = [0, 0];
+      for (let seed = 1; seed <= 14; seed++) {
+        const base = toGame(mePlayer(1, 0, 25));
+        const me = { ...base, a: { ...base.a, tp: 72 + up, mid: 72 + up }, cx: { ...base.cx!, f: { ...base.cx!.f, dnk: 76 + up, lay: 76 + up } } };
+        const sim = new HoopSim({ seed, off: [...squad("u", 75, 1), me, ...squad("u", 75, 5).slice(2)], def: squad("t", 70, 5), mode: "half", human: [true, false], career: { team: 0, id: me.id, chem: 80, trust: 50, level } });
+        const thumb = new Thumb(sim, makeRng(seed), 1);
+        for (let k = 0; k < 60 * 90; k++) (thumb.press(), sim.step());
+        for (const e of sim.events) if (e.k === "release" && !e.auto && (kind === "jumper" ? e.kind === "jumper" && e.grade === "perfect" : e.kind === "dunk" || e.kind === "layup")) (n++, (sum += e.chance));
+      }
+      expect(n).toBeGreaterThan(3);
+      return sum / n;
+    };
+    for (const level of ["hs", "college", "pro"] as const) {
+      expect(at(level, 14, "jumper"), level).toBeGreaterThan(at(level, -14, "jumper") + 0.08);
+      expect(at(level, 14, "rim"), level).toBeGreaterThan(at(level, -14, "rim"));
+    }
+  }, 60_000);
+
   it("plays a full game: a real score, a real line, the same every time", () => {
     const a = playOut(askFor("full"));
     const r = a.result;

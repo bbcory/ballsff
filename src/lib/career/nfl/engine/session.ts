@@ -48,7 +48,7 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
  * near what the league's book would have given the same player, and records mean something.
  */
 export const TUNE = {
-  ease: { qb: -1, skill: -1, def: 0 } as Record<Job, number>,
+  ease: { qb: -1, skill: -1, def: 1 } as Record<Job, number>,
   /**
    * Extra seconds off the clock after each snap played by hand. A down in the game engine gains more than the
    * league's simulated snap does (open men catch the ball), so a played game is made shorter in snaps instead of
@@ -62,7 +62,13 @@ export const TUNE = {
  * engine is kinder to offense than to a defender, so each job has its own middle), about 0.6 a play better is an A.
  */
 const PAR: Record<Job, number> = { qb: 0.55, skill: 0.6, def: 0.12 };
-export const gradeOf = (job: Job, mean: number) => Math.round(clamp(70 + 24 * (mean - PAR[job]), 0, 100));
+/**
+ * What an ordinary thumb scores a play by hand at each position (scripts/career-nfl/audit.ts). It is higher than the
+ * old middle where a position now has more to do: a tight end with a block to throw every run earns more than one who
+ * used to stand there.
+ */
+const HAND: Record<FootballPos, number> = { QB: 0.6, RB: 0.88, WR: 0.76, TE: 0.95, EDGE: 0.2, LB: 0.17, CB: 0.18, S: 0.18 };
+export const gradeOf = (pos: FootballPos, mean: number) => Math.round(clamp(70 + 24 * (mean - HAND[pos]), 0, 100));
 /** The trust that opens each change at the line: a play called in at first, the whole line of scrimmage in the end. */
 export type AtLine = "audible" | "flip" | "motion" | "hot" | "protect";
 export const TRUST_AT: Record<AtLine, number> = { flip: 35, audible: 45, motion: 55, hot: 65, protect: 75 };
@@ -133,6 +139,8 @@ export class CareerSession {
   private lastOff: 0 | 1 | null = null;
   private drive = 0;
   private inDrive = true;
+  private unitDrives = 0;
+  private played = false;
   private snapNo = 0;
   /** Moments: how many he gets, how many are used, and how many snaps are left in the one he's in. */
   private budget: number;
@@ -152,6 +160,10 @@ export class CareerSession {
   heat = 0;
   hotLeft = 0;
   private beat: Beat | null = null;
+  /** Route help (the person's setting): let go of the stick and he runs the called route by himself. */
+  help = false;
+  /** What today's calls for the ball have done to the quarterback's trust, on top of the chemistry they came in with. */
+  private ear = 0;
 
   constructor(raw: GameAsk) {
     const { ask, me } = onScale(raw);
@@ -192,7 +204,10 @@ export class CareerSession {
       if (myUnit) {
         // Does he play this drive? A starter plays them all; a backup gets his share of them.
         const share = clamp(this.ask.role.share, 0, 1);
-        this.inDrive = share >= 0.95 || (mixSeed(this.ask.seed, `drive:${this.drive}`) % 1000) / 1000 < share;
+        // (Dressed is dressed: a man with any role at all gets a drive by his unit's second time out.)
+        this.unitDrives++;
+        this.inDrive = share >= 0.95 || (mixSeed(this.ask.seed, `drive:${this.drive}`) % 1000) / 1000 < share || (share > 0 && this.unitDrives === 2 && !this.played);
+        if (this.inDrive) this.played = true;
         this.game.L[this.side] = this.inDrive ? this.mine.inn : this.mine.out;
       }
     }
@@ -304,7 +319,7 @@ export class CareerSession {
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.ask.chem, fed: this.fed(), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, ease: (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.trustNow, fed: this.fed(), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -317,6 +332,20 @@ export class CareerSession {
     const his = this.reports.reduce((t, r) => t + (r.extra["tgt"] ?? 0), 0);
     const due = (this.pos === "RB" ? 0.07 : this.pos === "TE" ? 0.11 : 0.15) + this.ask.chem * 0.001;
     return thrown < 5 ? 0 : his / thrown / due;
+  }
+
+  /** How much the quarterback trusts him right now, 0…100: their chemistry, moved by what he does with his chances today. */
+  get trustNow(): number {
+    return clamp(this.ask.chem + this.ear, 0, 100);
+  }
+  /**
+   * Feeding one man has a price: once he has had more than his share the defense puts a second man on him, more
+   * often the hotter he is. That's when everybody else is open.
+   */
+  private doubled(seed: number): boolean {
+    if (this.job !== "skill" || this.pos === "RB") return false;
+    const got = this.reports.slice(-14).reduce((t, r) => t + (r.extra["tgt"] ? (r.result.kind === "pass" ? 1 + (r.result.yards >= 15 ? 0.6 : 0) + (r.result.td ? 0.8 : 0) : 0.3) : 0), 0);
+    return (mixSeed(seed, "double") % 1000) / 1000 < clamp((got - 1.6) * 0.17, 0, 0.6);
   }
 
   /** Every play his offense has called, newest first. */
@@ -350,6 +379,7 @@ export class CareerSession {
     const r: PlayResult = report.result;
     const s = b.down.sim;
     this.reports.push(report);
+    if (this.job === "skill") this.ear = clamp(this.ear * 0.97 + report.ear, -25, 25);
     // The signature ability charges from his good plays, burns for a few snaps, then starts again from empty.
     if (this.sig) {
       if (this.hotLeft > 0) this.hotLeft--;
@@ -419,8 +449,10 @@ export class CareerSession {
     const sim = lineScore(this.job, this.pos, stats);
     const simN = sim.n * (1 - share);
     void handStats;
-    const mean = (hand + sim.sum * (1 - share) * 0.8) / Math.max(1, this.reports.length + simN);
-    const grade = gradeOf(this.job, mean);
+    // (Snaps nobody played are scored on the old scale, so they are moved over to this one.)
+    const mean = (hand + sim.sum * (1 - share) * 0.8 + simN * (HAND[this.pos] - PAR[this.job])) / Math.max(1, this.reports.length + simN);
+    // (Dressed and never got in: nothing to grade him on, good or bad.)
+    const grade = this.reports.length + this.simSnaps > 0 ? gradeOf(this.pos, mean) : 62;
     // Growth: what he did by hand in full, what was simulated at the smaller rate.
     const by: Record<string, number> = {};
     for (const r of this.reports) for (const g of r.growth) by[g.group] = (by[g.group] ?? 0) + g.amount;
