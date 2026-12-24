@@ -103,8 +103,12 @@ export interface CareerLook {
   /** Head shape preset, then sliders −1…1 around it (brow, eyes, nose, mouth, jaw, cheeks, ears). */
   head: string;
   face: Record<string, number>;
-  hair: { style: string; color: string };
+  hair: { style: string; color: string; /** Dyed ends, hairline and fade; missing = the cut's own. */ tips?: string; line?: string; fade?: string };
   beard: { style: string; color: string };
+  /** Brows (style number, color, a shaved line), eye color, freckles and such (0…1). Older saves have none of these. */
+  brow?: { style: number; color?: string; cut?: string };
+  eye?: string;
+  marks?: Record<string, number>;
   /** Looks only, multipliers around 1 (shoulders, chest, waist, arms, legs, neck). Never read by a game. */
   shape: Record<string, number>;
   /** Design id by place (armL, armR, legL, legR, neck, chest). */

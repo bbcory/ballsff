@@ -524,6 +524,8 @@ export interface HeroSpec {
   gear: GearPick;
   level: Level;
   seed: number;
+  /** Football: only his head and neck, over the body in pads. */
+  bust?: boolean;
 }
 /** Puts him on a skeleton. Returns his meshes (body, hair, lashes) and a way to throw him away. */
 export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh[]; dispose(): void } {
@@ -571,7 +573,7 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
   const inSock = Math.min(0.118, sockTop(l.gear["sock"]) - 0.01);
   part(skin, KIND.skin, same, {
     rest: true,
-    keep: (i) => skin.rest[i * 3 + 1]! > inSock,
+    keep: (i) => (l.bust ? skin.rest[i * 3 + 1]! > 0.8 && (skin.rest[i * 3 + 1]! > 0.872 || Math.abs(skin.rest[i * 3]!) < 0.05) : skin.rest[i * 3 + 1]! > inSock),
     at: (x, y, z, out) => {
       // A sock is loose round a leg a little slimmer than his.
       const k = 0.78 + 0.22 * clamp((y - inSock - 0.004) / 0.016);
@@ -583,6 +585,7 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
     },
   });
   part(withFace(d["eyes"]!, w, false), KIND.eye, same);
+  if (!l.bust) {
   const cut = tailor(l.gear);
   const shorts = d["shorts"]!;
   // (No side stripe over the shoulders.)
@@ -593,7 +596,8 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
   const shoes = d["shoes"]!;
   part(shoes, KIND.shoe, into(SHOE), { keep: (i) => !(shoes.uv[i * 2]! > 0.74 && shoes.uv[i * 2 + 1]! < 0.18) || shoes.rest[i * 3 + 1]! < top });
   wearGear(g, skin, shorts, skull, l.gear, { righty: l.ap.hand !== "left", level, hair: map.h.len, jersey: into(JERSEY) });
-  const kitPic = paintKit(l.kit, [2048, 1024, 512][level]!);
+  }
+  const kitPic = paintKit(l.kit, l.bust ? 64 : [2048, 1024, 512][level]!);
   own.push(kitPic);
   hang(g.build(), bodyMat(level, { skin: l.ap.skin, map, hair: look.hair.color, beard: look.beard.color, brow: look.brow, eye: look.eye, marks: look.marks, ink: look.ink, kit: l.kit }, kitPic), true);
   const hair = growHair(skin, skull, put, { map, level, seed: l.seed, band: bandOf(l.gear), piece: map.h.card ? d[`h_${map.h.card}`] : undefined, plain: map.h.card ? new Skull(d["skin"]!) : undefined });

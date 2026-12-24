@@ -62,7 +62,7 @@ export const HEADS: { v: string; label: string; w: Weights }[] = [
 
 /** The sliders, by part of the face. `lo`/`hi` say what the ends are. */
 export const FACE_GROUPS: { g: string; list: { k: string; name: string; lo: string; hi: string }[] }[] = [
-  { g: "Head", list: [
+  { g: "Shape", list: [
     { k: "headw", name: "Width", lo: "Narrow", hi: "Wide" },
     { k: "headl", name: "Length", lo: "Short", hi: "Long" },
     { k: "heft", name: "Weight", lo: "Lean", hi: "Heavy" },

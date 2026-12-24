@@ -1,0 +1,28 @@
+// Written by scripts/athlete/tiles.ts: the creator's pictures, one sheet a list, in public/rebuild-data/look/.
+export const TILES: Record<string, string> = {
+  "beard": "beard-aab41fa1.webp",
+  "brow": "brow-7e7da4f9.webp",
+  "fade": "fade-9c969e55.webp",
+  "band": "band-108decc7.webp",
+  "calf": "calf-cc4346e1.webp",
+  "cut": "cut-5a086926.webp",
+  "elbow": "elbow-eb458eb1.webp",
+  "fit": "fit-92601f4c.webp",
+  "goggles": "goggles-a4714529.webp",
+  "guard": "guard-f4a6ddc5.webp",
+  "jersey": "jersey-c02418fd.webp",
+  "knee": "knee-a398d0e3.webp",
+  "kneeK": "kneeK-9fd25847.webp",
+  "shorts": "shorts-bc607b4c.webp",
+  "sleeveL": "sleeveL-670b7be5.webp",
+  "sock": "sock-e1ba76a6.webp",
+  "tape": "tape-ccc71b8d.webp",
+  "tights": "tights-b327e34c.webp",
+  "under": "under-3d79fbac.webp",
+  "wide": "wide-01acf159.webp",
+  "wrist": "wrist-de4a9d53.webp",
+  "hair": "hair-995befb5.webp",
+  "head": "head-fe415954.webp",
+  "ink": "ink-0ef33e95.webp",
+  "line": "line-64f0ec32.webp"
+};

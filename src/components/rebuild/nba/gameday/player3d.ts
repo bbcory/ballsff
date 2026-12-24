@@ -1402,6 +1402,9 @@ export class Rig {
     (this.ath?.headAnchor ?? this.bones[B.head]!).add(this.hair);
   }
 
+  hideHair() {
+    if (this.hair) this.hair.visible = false;
+  }
   /** For the menus: a man made `standing` has been dressed, now put him on his skeleton. */
   finishStanding() {
     if (!this.fit || !this.ath) return;

@@ -8,6 +8,7 @@
  * Pure.
  */
 import type { CareerLook, CareerPlayer, GearPick, HoopsPos, Ratings } from "../../contract";
+import { heroLook } from "@/lib/career/hero-look";
 import { BUILD_RANGE, FACE, HAIR, type FaceHair, type HairStyle, type LookPatch } from "@/lib/rebuild/nba/play/appearance";
 import type { CareerExt, Fine } from "@/lib/rebuild/nba/play/career";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -62,6 +63,8 @@ export function lookOf(look: CareerLook, hand: "left" | "right", gear?: GearPick
   if (l || r) out.tattoos = l && r ? "both" : l ? "left" : "right";
   // His own face (the creator's sliders), so he looks the same in games as in the menus.
   if (Object.keys(look.face).length) out.features = look.face;
+  // Everything else he picked, for the modelled player.
+  out.hero = heroLook(look);
   if (gear) Object.assign(out, gearLook(gear));
   return out;
 }
