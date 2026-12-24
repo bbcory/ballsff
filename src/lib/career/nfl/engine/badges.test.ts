@@ -63,7 +63,7 @@ describe("career football: badges", () => {
     const p = { pos: "RB", body: b.body, now: b.ceil, badges: { juke: { xp: 60, tier: 2 }, truck: { xp: 20, tier: 1 }, "sig-ankle": { xp: 200, tier: 3 } }, loadouts: [["juke"], ["truck"]], loadout: 0, sig: "sig-ankle" } as unknown as CareerPlayer;
     expect(perksOf(p)).toEqual({ juke: 0.035 });
     expect(perksOf({ ...p, loadout: 1 })).toEqual({ truck: 0.02 });
-    expect(signatureOf(p)).toEqual({ ab: "ankle", downs: HEAT_DOWNS[2], id: "sig-ankle" });
+    expect(signatureOf(p)).toEqual({ ab: "ankle", name: "Ankle breaker", downs: HEAT_DOWNS[2], id: "sig-ankle" });
     expect(signatureOf({ ...p, sig: "sig-cannon" })).toBeNull();
     expect(signatureOf({ ...p, badges: {} })).toBeNull();
   });

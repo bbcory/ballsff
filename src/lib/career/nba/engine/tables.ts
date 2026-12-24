@@ -7,15 +7,18 @@
  * 2. Points buy ceilings from a floor. A point costs more the higher the rating, and more again in the last few
  *    points before this body's limit (`cost`).
  * 3. Some attributes are tied (`links`): buying one lifts the floor of another, for nothing.
+ * On top of those, how he cuts his two pies (slices.ts, career/pie.ts) limits every attribute and sets how many points
+ * he has: that part is shared by both sports and lives in career/math.ts.
  *
  * Everyone gets the same pool. Position only decides which bodies are allowed and what overall is made of.
  * All pure and quick: the builder screen calls these on every slider move.
  */
-import { HOOPS_ATTRS, HOOPS_ATTR_NAME, HOOPS_GROUPS, type Body, type Build, type BuilderTable, type HoopsAttr, type HoopsPos, type Ratings } from "../../contract";
+import { HOOPS_ATTRS, HOOPS_ATTR_NAME, HOOPS_GROUPS, type Body, type Build, type BuilderTable, type HoopsAttr, type HoopsPos, type Pie, type Ratings } from "../../contract";
 import { POS_NAME } from "@/lib/rebuild/nba/types";
-import { ATTR_NOTE, FEEL, feelAt, overall22, overallF, to14 } from "./attrs";
+import { ATTR_NOTE, FEEL, feelAt, overall22, to14 } from "./attrs";
 import { LIKE } from "./like-data";
-import { STARTERS } from "./starters-data";
+import { fill } from "../../math";
+import { BODY as BODY_SLICES, nameOf, SKILL } from "./slices";
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -71,7 +74,7 @@ export function maxOf(k: string, body: Body): number {
  * little higher everywhere; tuned so the best build at each position reaches about the same overall
  * (scripts/career-nba/builder-check.ts).
  */
-export const FLOOR_LIFT: Record<HoopsPos, number> = { PG: 0, SG: 4, SF: 8, PF: 8, C: 4 };
+export const FLOOR_LIFT: Record<HoopsPos, number> = { PG: 0, SG: 4, SF: 8, PF: 11, C: 5 };
 
 /** Where an attribute starts: 44 under what this body can reach (less the position's lift), never under 25. */
 export function floorOf(k: string, body: Body, pos: HoopsPos = "PG"): number {
@@ -150,7 +153,7 @@ export function spentOf(b: Build): number {
   return c;
 }
 
-/** Points everyone gets. Set so the best a body can do tops out near a 95 overall at its ceilings (scripts/career-nba/builder-check.ts). */
+/** Points a build without a pie gets (players made before pies). With one, career/math.ts `poolOf` decides. */
 export const POOL = 700;
 
 // ---------------------------------------------------------------- archetypes
@@ -211,6 +214,8 @@ export function facetsOf(b: Build): Record<Facet, number> {
 }
 
 export function archetypeOf(b: Build): { name: string; note: string } {
+  if (b.pie) return nameOf(b);
+  // A player made before pies: named from where his points went.
   const f = facetsOf(b);
   const order = [...FACET_KEYS].sort((x, y) => f[y] - f[x]);
   const [a, c] = [order[0]!, order[1]!];
@@ -274,156 +279,69 @@ export function startOf(b: Build, age: number): Ratings {
 
 // ---------------------------------------------------------------- starter builds
 
-interface Recipe {
-  note: string;
-  /** Height in inches, pounds over (or under) normal for it, wingspan past height. */
-  ht: number;
-  wt: number;
-  arm: number;
-  /** His calling cards: how far toward the body's limit each goes (0…1) before anything else is bought. */
-  core: Partial<Record<HoopsAttr, number>>;
-  /** Attributes that are left near the floor whatever they would add. */
-  skip?: HoopsAttr[];
-  /** How far (0…1 of what the body allows) anything that isn't a calling card may go. */
-  cap?: number;
-}
-
-/**
- * Spend the pool on a recipe. First the calling cards, evenly, until each is where the recipe wants it; then
- * the rest of the pool goes wherever it adds the most to his overall for its cost. Every starter build is
- * therefore both what its name says and a sound player.
- */
-export function allocate(pos: HoopsPos, r: Recipe, pool = POOL, scale = 1): Build {
-  const body: Body = { ht: r.ht, wt: normalWeight(r.ht) + r.wt, arm: r.ht + r.arm, hand: "right" };
-  let b: Build = tidy({ pos, body, ceil: {} });
-  let used = spentOf(b);
-  const step = (k: HoopsAttr): boolean => {
-    const next = tidy({ ...b, ceil: { ...b.ceil, [k]: b.ceil[k]! + 1 } });
-    const c = spentOf(next);
-    if (c > pool) return false;
-    b = next;
-    used = c;
-    return true;
-  };
-  const core = Object.keys(r.core) as HoopsAttr[];
-  for (let guard = 0; guard < 2000; guard++) {
-    let pick: HoopsAttr | null = null;
-    let top = 0.001;
-    for (const k of core) {
-      const lo = floorOf(k, body, pos);
-      const hi = maxOf(k, body);
-      if (b.ceil[k]! >= hi) continue;
-      const behind = r.core[k]! * scale - (b.ceil[k]! - lo) / Math.max(1, hi - lo);
-      if (behind > top && costOf(k, b.ceil[k]!, b.ceil[k]! + 1, body) <= pool - used) {
-        top = behind;
-        pick = k;
-      }
-    }
-    if (!pick || !step(pick)) break;
-  }
-  const skip = new Set<string>(r.skip ?? []);
-  // Outside his calling cards nothing goes past this share of what the body allows, so the build keeps its shape.
-  let cap = r.cap ?? 0.7;
-  for (let guard = 0; guard < 2000; guard++) {
-    const base = overallF(b.ceil, pos);
-    let pick: HoopsAttr | null = null;
-    let top = 0;
-    for (const k of HOOPS_ATTRS) {
-      if (skip.has(k) || b.ceil[k]! >= maxOf(k, body)) continue;
-      if (r.core[k] === undefined && b.ceil[k]! >= floorOf(k, body, pos) + (maxOf(k, body) - floorOf(k, body, pos)) * cap) continue;
-      const c = costOf(k, b.ceil[k]!, b.ceil[k]! + 1, body);
-      if (c > pool - used) continue;
-      // Stamina adds nothing to overall and he still has to last a game: it is worth a little on its own.
-      const gain = (overallF({ ...b.ceil, [k]: b.ceil[k]! + 1 }, pos) - base + (k === "sta" && b.ceil[k]! < 82 ? 0.05 : 0.004)) / c;
-      if (gain > top) {
-        top = gain;
-        pick = k;
-      }
-    }
-    if (!pick) {
-      // Points left and everything at its cap: let the cap out a notch.
-      if (cap >= 1 || pool - used < 2) break;
-      cap += 0.05;
-      continue;
-    }
-    if (!step(pick)) break;
-  }
-  return b;
-}
-
+/** Percent by slice, in the slices' own order: finishing, shooting, playmaking, defense, rebounding / speed, vertical, strength, stamina. */
+type Cut5 = [number, number, number, number, number];
+type Cut4 = [number, number, number, number];
+/** [note, height, pounds over normal for it, wingspan past height, skill pie, body pie] */
+type Recipe = [string, number, number, number, Cut5, Cut4];
 const RECIPES: Record<HoopsPos, Recipe[]> = {
   PG: [
-    { note: "Runs the offense. Sees everything, gets the ball where it should go.", ht: 74, wt: -5, arm: 3, core: { hnd: 0.95, pac: 0.98, vsn: 1, swb: 0.85, tp: 0.7, mid: 0.62, lay: 0.7, pdf: 0.6, stl: 0.62, spd: 0.8, acc: 0.8, sta: 0.8 } },
-    { note: "Pulls up from anywhere. Handle good enough to get to his spot.", ht: 75, wt: -8, arm: 0, core: { tp: 1, mid: 0.95, ft: 0.95, hnd: 0.88, swb: 0.7, pac: 0.6, vsn: 0.55, lay: 0.6, spd: 0.7, acc: 0.75, sta: 0.8 } },
-    { note: "Lives in the paint. First step, body control, finishes over size.", ht: 75, wt: 5, arm: 4, core: { lay: 1, dnk: 0.88, cls: 0.7, hnd: 0.9, swb: 0.95, spd: 0.98, acc: 1, vrt: 0.9, pac: 0.62, vsn: 0.55, mid: 0.5, str: 0.6 } },
-    { note: "Takes the other team's best guard out of the game and hits the open three.", ht: 76, wt: 0, arm: 7, core: { pdf: 1, stl: 1, tp: 0.82, ft: 0.6, spd: 0.85, acc: 0.9, sta: 0.9, hnd: 0.68, pac: 0.6, vsn: 0.55, drb: 0.6, str: 0.6, lay: 0.55 } },
-    { note: "Scores at all three levels off the dribble.", ht: 76, wt: 0, arm: 2, core: { mid: 0.98, tp: 0.86, lay: 0.86, hnd: 0.95, swb: 0.85, ft: 0.8, acc: 0.85, spd: 0.8, dnk: 0.5, pac: 0.55, vsn: 0.5 } },
-    { note: "A bit of everything. Coaches trust him anywhere.", ht: 75, wt: 0, arm: 3, cap: 0.6, core: {} },
+    ["Runs the offense and sees everything. Won't scare anyone on defense.", 74, -5, 3, [15, 20, 45, 15, 5], [40, 15, 15, 30]],
+    ["Pulls up from anywhere, with a handle that gets him there.", 75, -8, 0, [10, 45, 30, 10, 5], [40, 20, 10, 30]],
+    ["Lives in the paint. First step, body control, finishes above people.", 76, 0, 5, [40, 10, 35, 10, 5], [40, 35, 10, 15]],
+    ["Takes the other team's best guard out of the game and hits the open three.", 76, 0, 7, [10, 35, 10, 40, 5], [40, 15, 20, 25]],
+    ["Fills up every column in the box score.", 77, 5, 5, [15, 10, 40, 10, 25], [35, 20, 20, 25]],
+    ["A bit of everything. Coaches trust him anywhere.", 75, 0, 3, [20, 20, 25, 20, 15], [35, 25, 20, 20]],
   ],
   SG: [
-    { note: "Off screens, in the corners, in transition: a shot nobody wants to leave.", ht: 77, wt: -8, arm: 1, cap: 0.5, core: { tp: 1, mid: 0.92, ft: 0.95, sta: 0.92, spd: 0.75, acc: 0.72, hnd: 0.6, pdf: 0.62, pac: 0.5, lay: 0.55 } },
-    { note: "Attacks the rim and finishes above it.", ht: 77, wt: 5, arm: 5, core: { lay: 0.98, dnk: 1, vrt: 1, spd: 0.92, acc: 0.95, hnd: 0.8, swb: 0.88, cls: 0.65, str: 0.65, mid: 0.52, tp: 0.45 } },
-    { note: "Guards the best scorer every night and makes the open three.", ht: 78, wt: 2, arm: 7, core: { pdf: 1, stl: 0.95, tp: 0.88, ft: 0.6, sta: 0.9, spd: 0.82, acc: 0.85, drb: 0.6, str: 0.62, blk: 0.5, lay: 0.5 } },
-    { note: "Gets a bucket from anywhere, with a hand in his face.", ht: 78, wt: 0, arm: 3, cap: 0.55, core: { mid: 1, tp: 0.9, lay: 1, dnk: 0.9, hnd: 0.8, swb: 0.7, ft: 0.8, acc: 0.8, spd: 0.75, vrt: 0.8 } },
-    { note: "A second point guard who can score.", ht: 77, wt: 0, arm: 3, core: { hnd: 0.92, pac: 0.9, vsn: 0.9, swb: 0.8, tp: 0.8, mid: 0.72, lay: 0.7, spd: 0.75, acc: 0.78 } },
-    { note: "Does every job on the floor well enough to start.", ht: 77, wt: 0, arm: 4, cap: 0.6, core: {} },
+    ["Off screens, in the corners, in transition: a shot nobody can leave.", 77, -8, 1, [15, 50, 15, 15, 5], [30, 15, 15, 40]],
+    ["Attacks the rim and finishes above it.", 77, 5, 5, [50, 10, 20, 15, 5], [35, 40, 15, 10]],
+    ["Guards the best scorer every night and makes the open three.", 78, 2, 7, [10, 35, 10, 40, 5], [40, 15, 20, 25]],
+    ["Gets a bucket from anywhere, with a hand in his face.", 78, 0, 3, [35, 40, 15, 5, 5], [35, 30, 15, 20]],
+    ["A second point guard who can score.", 77, 0, 3, [15, 35, 40, 5, 5], [40, 15, 15, 30]],
+    ["Does every job on the floor well enough to start.", 77, 0, 4, [20, 25, 20, 20, 15], [30, 25, 20, 25]],
   ],
   SF: [
-    { note: "Defends three positions and spaces the floor.", ht: 79, wt: 0, arm: 7, core: { pdf: 1, stl: 0.85, tp: 0.9, idf: 0.6, blk: 0.55, drb: 0.65, sta: 0.9, spd: 0.8, acc: 0.8, str: 0.65, ft: 0.6 } },
-    { note: "Downhill, above the rim, through contact.", ht: 79, wt: 8, arm: 6, core: { dnk: 1, lay: 0.95, vrt: 1, spd: 0.9, acc: 0.9, str: 0.8, cls: 0.75, hnd: 0.72, swb: 0.8, drb: 0.55, mid: 0.5 } },
-    { note: "A tall shooter who gets his shot off over anyone.", ht: 81, wt: -8, arm: 2, cap: 0.5, core: { tp: 1, mid: 0.98, ft: 0.92, hnd: 0.66, lay: 0.6, sta: 0.85, drb: 0.55, pdf: 0.55, acc: 0.65, spd: 0.65 } },
-    { note: "The offense runs through him from the wing.", ht: 80, wt: 5, arm: 4, core: { pac: 0.98, vsn: 1, hnd: 0.92, swb: 0.8, lay: 0.78, mid: 0.72, tp: 0.66, drb: 0.7, str: 0.62 } },
-    { note: "Scores from the post, the elbow and the arc.", ht: 80, wt: 5, arm: 4, core: { mid: 1, tp: 0.8, lay: 0.84, dnk: 0.72, cls: 0.76, pst: 0.6, hnd: 0.78, ft: 0.8, acc: 0.72, vrt: 0.72, str: 0.62 } },
-    { note: "No holes in his game.", ht: 79, wt: 0, arm: 4, cap: 0.6, core: {} },
+    ["Defends three positions and spaces the floor.", 79, 0, 7, [10, 40, 5, 35, 10], [35, 20, 20, 25]],
+    ["Downhill, above the rim, and a problem on defense too.", 79, 8, 6, [40, 10, 10, 30, 10], [30, 40, 20, 10]],
+    ["A tall shooter who gets his shot off over anyone.", 81, -8, 2, [15, 50, 15, 10, 10], [25, 20, 20, 35]],
+    ["The offense runs through him from the wing.", 80, 5, 4, [20, 10, 45, 15, 10], [35, 20, 25, 20]],
+    ["Scores at the rim, from the elbow and from the arc.", 80, 5, 4, [40, 35, 10, 10, 5], [30, 30, 25, 15]],
+    ["No holes in his game, and no superpower.", 79, 0, 4, [20, 20, 20, 20, 20], [25, 25, 25, 25]],
   ],
   PF: [
-    { note: "Pulls the other team's big man out to the arc.", ht: 82, wt: -5, arm: 3, cap: 0.5, core: { tp: 1, mid: 0.9, ft: 0.85, drb: 0.8, idf: 0.65, cls: 0.7, pac: 0.55, sta: 0.8, blk: 0.5, str: 0.55 } },
-    { note: "Screens, rolls, dunks and blocks. Runs the floor like a guard.", ht: 81, wt: 0, arm: 7, core: { dnk: 1, vrt: 1, cls: 0.86, blk: 0.86, idf: 0.8, orb: 0.84, drb: 0.8, spd: 0.9, acc: 0.88, str: 0.72, lay: 0.72, sta: 0.8 } },
-    { note: "Switches onto anyone and ends possessions with the rebound.", ht: 81, wt: 5, arm: 7, core: { idf: 0.95, pdf: 1, blk: 0.82, stl: 0.75, drb: 0.9, str: 0.82, spd: 0.78, acc: 0.78, sta: 0.9, cls: 0.6, orb: 0.6 } },
-    { note: "Back to the basket, face-up jumper, lives at the line.", ht: 82, wt: 15, arm: 5, cap: 0.64, core: { pst: 1, cls: 1, str: 0.95, mid: 0.6, ft: 0.6, pac: 0.5 } },
-    { note: "Grabs it and goes. A big man with a guard's handle.", ht: 81, wt: 0, arm: 5, core: { hnd: 0.98, pac: 0.95, vsn: 0.95, swb: 0.9, lay: 0.84, drb: 0.84, dnk: 0.74, mid: 0.62, spd: 0.8, tp: 0.5 } },
-    { note: "Fits next to any center.", ht: 81, wt: 0, arm: 5, cap: 0.6, core: {} },
+    ["Pulls the other team's big man out to the arc and still rebounds.", 82, -5, 3, [15, 40, 5, 10, 30], [20, 25, 30, 25]],
+    ["Screens, rolls, dunks and blocks. Runs the floor like a guard.", 81, 0, 7, [40, 5, 5, 35, 15], [30, 45, 15, 10]],
+    ["Switches onto anyone and ends the trip with the rebound.", 81, 5, 7, [15, 10, 5, 40, 30], [30, 25, 25, 20]],
+    ["Back to the basket, then the face-up jumper.", 82, 15, 5, [45, 30, 5, 5, 15], [15, 20, 45, 20]],
+    ["Grabs it and goes. A big man with a guard's handle.", 81, 0, 5, [15, 5, 40, 10, 30], [40, 25, 20, 15]],
+    ["Fits next to any center.", 81, 0, 5, [25, 20, 15, 20, 20], [25, 25, 25, 25]],
   ],
   C: [
-    { note: "Nothing easy at the rim while he is on the floor.", ht: 85, wt: 5, arm: 8, core: { blk: 1, idf: 1, drb: 0.95, orb: 0.8, vrt: 0.85, str: 0.85, cls: 0.72, dnk: 0.72, sta: 0.8, pdf: 0.55 } },
-    { note: "Catches lobs, finishes rolls, beats his man down the floor.", ht: 84, wt: -5, arm: 7, core: { dnk: 1, vrt: 1, cls: 0.9, orb: 0.9, blk: 0.84, idf: 0.76, drb: 0.8, spd: 0.92, acc: 0.9, sta: 0.85, str: 0.66 } },
-    { note: "Every missed shot is his.", ht: 84, wt: 20, arm: 7, core: { orb: 1, drb: 1, str: 1, cls: 0.86, idf: 0.84, pst: 0.76, blk: 0.6, sta: 0.85, dnk: 0.6, ft: 0.5 } },
-    { note: "Footwork, hooks and counters with his back to the basket.", ht: 84, wt: 25, arm: 5, cap: 0.64, core: { pst: 1, cls: 1, str: 0.98, mid: 0.72, ft: 0.72, pac: 0.62, vsn: 0.55 } },
-    { note: "Shoots it like a guard and still protects the paint.", ht: 84, wt: -5, arm: 4, core: { tp: 1, mid: 0.86, ft: 0.86, idf: 0.82, blk: 0.76, drb: 0.86, cls: 0.72, str: 0.6, sta: 0.76 } },
-    { note: "The offense runs through him at the elbow.", ht: 83, wt: 15, arm: 4, core: { pac: 1, vsn: 1, hnd: 0.84, cls: 0.92, pst: 0.82, drb: 0.92, mid: 0.72, str: 0.82, idf: 0.66, tp: 0.5 } },
+    ["Nothing easy at the rim while he is on the floor.", 85, 5, 8, [15, 5, 5, 45, 30], [15, 35, 35, 15]],
+    ["Catches lobs, finishes rolls, beats his man down the floor.", 84, -5, 7, [45, 5, 5, 30, 15], [30, 45, 15, 10]],
+    ["Every missed shot is his, and he puts it back in.", 84, 20, 7, [30, 5, 5, 15, 45], [10, 30, 45, 15]],
+    ["Footwork, hooks and counters, and strong enough to get to them.", 84, 25, 5, [45, 10, 5, 10, 30], [10, 15, 55, 20]],
+    ["Shoots it like a guard and still protects the paint.", 84, -5, 4, [10, 40, 5, 35, 10], [20, 30, 30, 20]],
+    ["The offense runs through him at the elbow.", 83, 15, 4, [30, 5, 35, 10, 20], [20, 15, 45, 20]],
   ],
 };
 
-/** What every starter build's ceilings add up to, overall. The calling cards are pushed as far as that allows. */
-export const STARTER_OVERALL = 92;
-
-/** The recipe with its calling cards as strong as they can be while the build still reaches the starter overall. */
-export function starterBuild(pos: HoopsPos, r: Recipe): Build {
-  let best: Build | null = null;
-  let top = 0;
-  for (let scale = 1; scale >= 0.4; scale -= 0.04) {
-    const b = allocate(pos, r, POOL, scale);
-    const o = overall22(b.ceil, pos);
-    if (o >= STARTER_OVERALL) return b;
-    if (o > top) {
-      top = o;
-      best = b;
-    }
-  }
-  return best!;
-}
-
-/** Every recipe worked out fresh (slow: about a second a position). The app reads the saved copy in starters-data.ts. */
-export const freshStarters = (pos: HoopsPos): Build[] => RECIPES[pos].map((r) => starterBuild(pos, r));
+/** How much further his position's own work is pushed when points are spent for him (career/math.ts `fill`). */
+export const LEAN: Record<HoopsPos, Partial<Record<HoopsAttr, number>>> = {
+  PG: { hnd: 1.08, pac: 1.05, pst: 0.4, blk: 0.6, cls: 0.8 },
+  SG: { tp: 1.05, pst: 0.4, blk: 0.7, cls: 0.8 },
+  SF: { pst: 0.5, tp: 1.03 },
+  PF: { swb: 0.8, stl: 0.9 },
+  C: { swb: 0.7, stl: 0.8, idf: 1.05, pdf: 0.8, tp: 0.9 },
+};
 
 let startersCache: Partial<Record<HoopsPos, BuilderTable["starters"]>> = {};
 function startersOf(pos: HoopsPos): BuilderTable["starters"] {
-  return (startersCache[pos] ??= RECIPES[pos].map((r, i) => {
-    const row = STARTERS[pos][i]!;
-    const ceil: Ratings = {};
-    HOOPS_ATTRS.forEach((k, j) => (ceil[k] = row[3 + j]!));
-    const build: Build = { pos, body: { ht: row[0]!, wt: row[1]!, arm: row[2]!, hand: "right" }, ceil };
-    return { name: archetypeOf(build).name, note: r.note, build };
+  return (startersCache[pos] ??= RECIPES[pos].map(([note, ht, wt, arm, skill, body]) => {
+    const pie: Pie = { skill: Object.fromEntries(SKILL.map((s, i) => [s.k, skill[i]!])), body: Object.fromEntries(BODY_SLICES.map((s, i) => [s.k, body[i]!])) };
+    const build = TABLES[pos].fill({ pos, body: { ht, wt: normalWeight(ht) + wt, arm: ht + arm, hand: "right" }, ceil: {}, pie });
+    return { name: archetypeOf(build).name, note, build };
   }));
 }
 
@@ -455,6 +373,10 @@ function table(pos: HoopsPos): BuilderTable {
     cost: costOf,
     links: LINKS,
     pool: POOL,
+    pies: { skill: SKILL, body: BODY_SLICES, soft: { least: 0, most: 0.3, aim: 93 } },
+    fill(b) {
+      return fill(this, b, LEAN[pos]);
+    },
     overall: (r) => overall22(r, pos),
     archetype: archetypeOf,
     unlocks: (k) => UNLOCKS[k] ?? [],

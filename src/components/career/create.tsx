@@ -1,20 +1,22 @@
-/** Career — making him: position, background, body, skills, looks, name. Each step is one screen. */
+/** Career — making him: position, background, body, the pies, skills, looks, name. Each step is one screen. */
 import { useEffect, useMemo, useState } from "react";
 import type { Build, CareerPos, CareerSport, CareerSave } from "@/lib/career/contract";
 import { CAREER_POSITIONS, nextDraft, startYear } from "@/lib/career/contract";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
-import { blankBuild, settle, left as pointsLeft } from "@/lib/career/math";
+import { blankBuild, maxOf, settle, left as pointsLeft } from "@/lib/career/math";
+import { evenPie, type PieKind } from "@/lib/career/pie";
 import { feet, POS_LONG } from "@/lib/career/stats";
 import { Page } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
 import { BodySliders, SkillSliders, Starters } from "./builder";
+import { PieEditor } from "./pie";
 import { Figure } from "./figure";
 import { LookEditor, randomLook } from "./look-editor";
 
-const STEPS = ["pos", "origin", "body", "skills", "look", "name"] as const;
+const STEPS = ["pos", "origin", "body", "pie", "skills", "look", "name"] as const;
 type Step = (typeof STEPS)[number];
-const TITLE: Record<Step, string> = { pos: "Your position", origin: "Where you come from", body: "Your body", skills: "What you'll be", look: "Your look", name: "Your name" };
+const TITLE: Record<Step, string> = { pos: "Your position", origin: "Where you come from", body: "Your body", pie: "What you'll be", skills: "Your skills", look: "Your look", name: "Your name" };
 const COLORS = { c: "#22201d", c2: "#d9b45b", word: "CAREER" };
 const JOB: Record<CareerPos, string> = {
   QB: "Every play starts in your hands", RB: "Run it, catch it, pick up the blitz", WR: "Get open and go get it", TE: "Half lineman, half receiver", EDGE: "Get to the quarterback", LB: "Read it first, hit it first", CB: "One on one, all day", S: "The last one back there",
@@ -30,18 +32,22 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
   const [gear, setGear] = useState<Record<string, Record<string, string>>>({ home: {} });
   const [who, setWho] = useState({ first: "", last: "", num: "", town: "" });
   const [starters, setStarters] = useState(false);
+  const [kind, setKind] = useState<PieKind>("skill");
+  /** He has moved a slider himself: a new body keeps what he chose instead of spending the points again. */
+  const [mine, setMine] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const t = pos ? kit.engine.tables[pos] : undefined;
   const at = STEPS.indexOf(step);
   // A new step starts at its top.
-  useEffect(() => void document.querySelector(".rx-page-body")?.scrollTo({ top: 0 }), [step]);
+  useEffect(() => void document.querySelector(".rx-page-body")?.scrollTo({ top: 0 }), [step, kind]);
   const preview = useMemo(() => ({ id: "me-new", last: who.last || "Player", num: who.num || "0", sport, body: build?.body ?? { ht: 77, wt: 210, arm: 80, hand: "right" as const }, look, gear }), [who.last, who.num, sport, build?.body, look, gear]);
   const left = t && build ? Math.round(pointsLeft(t, build)) : 0;
-  const cheap = t && build ? Math.min(...t.groups.flatMap((g) => g.attrs).filter((k) => (build.ceil[k] ?? 0) < Math.round(t.max(k, build.body))).map((k) => t.cost(k, build.ceil[k]!, build.ceil[k]! + 1, build.body))) : Infinity;
+  const cheap = t && build ? Math.min(...t.groups.flatMap((g) => g.attrs).filter((k) => (build.ceil[k] ?? 0) < maxOf(t, build.body, k, build.pie)).map((k) => t.cost(k, build.ceil[k]!, build.ceil[k]! + 1, build.body))) : Infinity;
   const named = who.first.trim() && who.last.trim() && who.num !== "" && who.town.trim();
   const next = () => {
     haptic("light");
-    if (step === "skills" && left >= Math.max(1, cheap) && !err) return setErr(`You still have ${left} points. Tap again to go on without them.`);
+    if (step === "pie" && kind === "skill") return setKind("body");
+    if (step === "skills" && left >= Math.max(10, cheap) && !err) return setErr(`You still have ${left} points. Tap again to go on without them.`);
     setErr(null);
     if (step !== "name") return setStep(STEPS[at + 1]!);
     try {
@@ -56,7 +62,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
   return (
     <Page
       title={TITLE[step]}
-      onBack={() => (setErr(null), at === 0 ? onBack() : setStep(STEPS[at - 1]!))}
+      onBack={() => (setErr(null), step === "pie" && kind === "body" ? setKind("skill") : at === 0 ? onBack() : setStep(STEPS[at - 1]!))}
       right={<span className="w-[2.6rem] text-right text-[13px] font-semibold tabular-nums text-muted-foreground">{at + 1}/{STEPS.length}</span>}
       foot={
         <>
@@ -81,7 +87,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
                 onClick={() => {
                   haptic("light");
                   setPos(p);
-                  if (tb && build?.pos !== p) setBuild(tb.starters[0] ? settle(tb, tb.starters[0].build) : blankBuild(tb));
+                  if (tb && build?.pos !== p) (setBuild(tb.starters[0]?.build ?? tb.fill(blankBuild(tb, undefined, evenPie(tb)))), setMine(false), setKind("skill"));
                 }}
               >
                 <b>{p}</b>
@@ -107,18 +113,19 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
       {step === "body" && t && build && (
         <div className="cr-editor">
           <Figure player={preview} colors={COLORS} className="min-h-0 flex-1" />
-          <BodySliders table={t} build={build} sport={sport} onChange={setBuild} />
+          <BodySliders table={t} build={build} sport={sport} onChange={(b) => setBuild(mine ? b : t.fill(b))} />
         </div>
       )}
-      {step === "skills" && t && build && (
+      {step === "pie" && t && build?.pie && (
         <>
-          <SkillSliders table={t} build={build} onChange={(b) => (setErr(null), setBuild(b))} />
-          {t.starters.length > 0 && (
-            <button type="button" onClick={() => setStarters(true)} className="mx-auto mt-1 block h-10 shrink-0 px-4 text-[14px] font-semibold text-muted-foreground">
-              Start from a ready-made build
-            </button>
-          )}
+          <PieEditor table={t} build={{ ...build, pie: build.pie }} kind={kind} onKind={setKind} onPie={(pie) => (setMine(false), setBuild(t.fill({ ...build, pie })))} />
+          <button type="button" onClick={() => setStarters(true)} className="mx-auto mt-3 block h-11 px-4 text-[14px] font-semibold text-muted-foreground">
+            Start from a ready-made build
+          </button>
         </>
+      )}
+      {step === "skills" && t && build && (
+        <SkillSliders table={t} build={build} onChange={(b) => (setErr(null), setMine(true), setBuild(b))} />
       )}
       {step === "look" && <LookEditor player={preview} colors={COLORS} gear={kit.world.gear} onLook={setLook} onGear={setGear} />}
       {step === "name" && t && build && (
@@ -148,7 +155,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
       )}
       {starters && t && build && (
         <Sheet title="Ready-made builds" onClose={() => setStarters(false)}>
-          <Starters table={t} build={build} onPick={(b) => (setBuild(b), setStarters(false), setErr(null))} />
+          <Starters table={t} build={build} onPick={(b) => (setBuild(b), setMine(false), setStarters(false), setErr(null))} />
         </Sheet>
       )}
     </Page>

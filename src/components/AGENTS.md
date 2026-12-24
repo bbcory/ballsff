@@ -166,3 +166,7 @@
 - **Dribbling** is recorded, body and ball: the library's last number says which hand has the ball or how far through the bounce it is (`match.ts` `ballCode`, `athlete.ts` `dribble`). `Athlete.force` plays a recorded crossover or between the legs. Check with `scripts/athlete/hoops.html?c=drib5,mcross,mbetween,mbehind,minout,mspin`.
 - Small animations: football `Stage.hands` (reach, wrap, stiff arm, waving for it, stretching the ball out), basketball `Rig.small`. `Athlete.sink` is the athletic crouch.
 - Cards 4 (Dec 2026, docs/cards-overhaul.md): every card face is drawn by lib/card4 (drawFace returns true, "wait" while art loads, or false = draw the earlier look). Never call it "drawn" on "wait": call ready(face, width) and draw again. Relief art in public/cards-art is written by scripts/cards-bench/blender and named by content; never edit card4/plate-files.ts or stage/art-files.ts by hand. New screens show boxes with ShelfBox and Multipliers/Moments through MultiplierArt/MomentArt.
+
+## Career builder screens (Dec 23, 2026)
+- `career/pie.tsx`: `PieChart` (drag an edge; a slice at its smallest passes the push on), `PieEditor` (creator step "What you'll be", Skills then Body), `PieView` (Player tab, Abilities), `MiniPie`. Slice colors are the `--pie-1…5` tokens in the slices' own order, ink is `--pie-ink`.
+- Changing a pie always respends the points (`t.fill`). Changing the body does too, until he has moved a slider himself.

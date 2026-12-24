@@ -63,7 +63,7 @@ The builder sets **ceilings**. He starts well below them and grows into them.
    and each point's cost. Position limits height, height limits weight.
 2. **Points.** Every attribute starts at a floor. One pool of points, the same for everyone, buys ceilings. Cost
    rises with the rating. Some attributes are linked.
-3. **Archetype.** Named from where the points went, live. Never picked from a menu. Two-part names for mixes.
+3. **Archetype.** Named live from how he cut his two pies, skills and body (Dec 23, 2026; it was "from where the points went"). The slices limit every rating, the biggest gives a main ability and the next a second one. Never picked from a menu. See `src/lib/career/pie.ts`.
 4. **Preview.** Markers on each slider for what unlocks where (animation sets, badge rarities), three real players
    the build plays like, and a test drive at full ceiling before locking in.
 
