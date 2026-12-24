@@ -599,7 +599,11 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
   const done = () => ({
     meshes,
     dispose() {
-      for (const m of meshes) m.removeFromParent();
+      for (const m of meshes) {
+        m.removeFromParent();
+        // (Its joints live in a small picture on the graphics chip.)
+        m.skeleton.dispose();
+      }
       for (const o of own) o.dispose();
     },
   });
