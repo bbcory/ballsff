@@ -14,6 +14,7 @@ import { useReducedMotion } from "../card-art-view";
 import { packSpec } from "../set-card-art";
 import { RoomBox } from "../room/room-box";
 import { holdFor, RoomOpening } from "../room/room-opening";
+import { loadOpeningArt, type OpeningArt } from "./opening-art";
 import { OpeningStage } from "./opening-stage";
 
 type Lab = { set: CardSetInfo; kind: "pack" | "box" };
@@ -28,10 +29,12 @@ export default function LabStage({ set, kind, onClose }: Lab & { onClose: () => 
   const [cap, setCap] = useState({ title: "", sub: "" });
   const skipRef = useRef<() => void>(() => undefined);
 
+  const [art, setArt] = useState<OpeningArt | null | undefined>(undefined);
+  useEffect(() => { void loadOpeningArt().then(setArt); }, []);
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
-    const st = new OpeningStage(root, { setColor: set.color });
+    if (!root || art === undefined) return;
+    const st = new OpeningStage(root, { setColor: set.color, art });
     const host = st.openingHost();
     const spec = packSpec(set, "nfl_off");
     let pack: RoomOpening | null = null;
@@ -72,7 +75,7 @@ export default function LabStage({ set, kind, onClose }: Lab & { onClose: () => 
       backRef.current = back;
     }
     return () => { pack?.destroy(); box?.destroy(); st.destroy(); };
-  }, [run, best]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [run, best, art]); // eslint-disable-line react-hooks/exhaustive-deps
   const backRef = useRef<() => void>(() => undefined);
 
   const chip = "pointer-events-auto h-8 shrink-0 rounded-full px-3 text-[11px] font-bold uppercase tracking-wide";

@@ -2,6 +2,10 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, typ
 import { Link } from "@tanstack/react-router";
 import { paintMoment, MOMENT_PALETTE, type CardArtSpec, type MomentArtSpec } from "@/lib/card-art";
 import { tierProgress, type CardSport, type CardTier } from "@/lib/cards";
+import { momentCardFace, outlineCss } from "@/lib/card4";
+import { MOMENT_LABEL } from "@/lib/cards";
+import { useFace } from "./face-canvas";
+import { useCards4 } from "./use-cards4";
 import { LiveCard } from "./live-card";
 import type { DropRow, LockerCard, OwnedMoment } from "@/lib/cards.functions";
 
@@ -118,6 +122,7 @@ export function PlayerCardArt({
   /** Play the level-up reveal from this tier up to the card's tier. */
   levelUp?: { from: CardTier; token: number; onDone?: () => void } | undefined;
 }) {
+  const on4 = useCards4();
   return (
     <LiveCard kind="player" spec={spec} width={width} interactive={interactive} reveal={reveal} className={className} levelUp={levelUp}>
       {bestGame && (
@@ -125,7 +130,7 @@ export function PlayerCardArt({
           game={bestGame}
           label="Open the box score from his best game"
           className="absolute z-10 rounded-md outline-none ring-primary focus-visible:ring-2 active:bg-primary/15"
-          style={{ left: "28%", top: "86%", width: "22%", height: "8%" }}
+          style={on4 ? { left: "11%", top: "85.5%", width: "25%", height: "8%" } : { left: "28%", top: "86%", width: "22%", height: "8%" }}
         />
       )}
     </LiveCard>
@@ -150,9 +155,12 @@ export function MomentArt({
   const reduced = useReducedMotion();
   const { state, onMove, reset } = useTilt(interactive && !reduced);
   const key = JSON.stringify(spec);
+  const face = momentCardFace(spec, MOMENT_LABEL[spec.rarity]);
+  // the light follows your finger; the earlier painting stands in when the new art can't load
+  const is4 = useFace(ref, face, width, interactive && !reduced ? { x: state.ry / 9, y: state.rx / 8 } : null);
   useEffect(() => {
-    if (ref.current) void paintMoment(ref.current, spec, width);
-  }, [key, width]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (is4 === false && ref.current) void paintMoment(ref.current, spec, width);
+  }, [key, width, is4]); // eslint-disable-line react-hooks/exhaustive-deps
   const pal = MOMENT_PALETTE[spec.rarity];
   return (
     <div
@@ -176,7 +184,8 @@ export function MomentArt({
         aria-hidden
         className="pointer-events-none absolute inset-0"
         style={{
-          borderRadius: width * 0.028,
+          borderRadius: is4 ? outlineCss(face, width).borderRadius : width * 0.028,
+          opacity: is4 ? 0.4 : 1,
           background: `radial-gradient(circle at ${state.x}% ${state.y}%, ${pal.accent}22, rgba(255,255,255,0) 50%)`,
           mixBlendMode: "screen",
         }}

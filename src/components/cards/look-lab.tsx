@@ -26,6 +26,8 @@ import { LiveCard } from "./live-card";
 
 /** Test openings run on the same 3D stage members get (three.js loads only then). */
 const LabStage = lazy(() => import("./stage/lab-stage"));
+import { cards4On, setCards4Preview } from "@/lib/cards4";
+import { useCards4 } from "./use-cards4";
 import { cardRoomTestOn, cards3PreviewOn, setCardRoomTest, setCards3Preview } from "@/lib/cards3";
 
 /** Three art finishes keep their scene and get new effects on top. Black 1/1 is rebuilt from scratch in the foil test shader. */
@@ -345,6 +347,7 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
               <span>New Cards section (only you)</span><span>{section ? "On" : "Off"}</span>
             </button>
             <EveryoneSwitch />
+            <Cards4Switch />
             <RoomTestSwitch />
             <div className="mt-4 space-y-1.5 rounded-2xl bg-white/5 p-3 text-[12px] leading-relaxed text-white/65">
               <p><span className="font-semibold text-white">Drag the card or tilt your phone.</span> Switch sets above: every set is its own design now (frame, number, type, skyline, back, pack and box), and every card prints its 3.0 finish name.</p>
@@ -462,6 +465,16 @@ function EveryoneSwitch() {
 }
 
 /** The Card Room as your Cards Home, on this device only (a test; members never see it). */
+/** Cards 4 on this device: the new look, or exactly what members see. */
+function Cards4Switch() {
+  const on = useCards4();
+  return (
+    <button type="button" onClick={() => setCards4Preview(!cards4On())} aria-pressed={on} className={`mt-2 flex h-11 items-center justify-between rounded-full px-4 text-[12px] font-bold uppercase tracking-wide ${on ? "bg-white text-black" : "bg-white/10 text-white/80"}`}>
+      <span>New cards look (only you see it)</span><span>{on ? "On" : "Off"}</span>
+    </button>
+  );
+}
+
 function RoomTestSwitch() {
   const [on, setOn] = useState(() => cardRoomTestOn());
   return (

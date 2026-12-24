@@ -20,6 +20,8 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 
 import { feltMat, walnut } from "../room/room-textures";
 import { barGlow } from "./glow-tex";
+import { ArtSet, studioEnv } from "./art-set";
+import type { OpeningArt } from "./opening-art";
 import { OPEN_FOV, OPEN_LOOK, OPEN_POS, type OpeningHost } from "../room/room-opening";
 
 const MAT = new THREE.Vector3(0, 0.783, 1.52);
@@ -37,6 +39,8 @@ function lowEnd(): boolean {
 
 export interface StageOptions {
   setColor: string;
+  /** The Cards 4 look (stage/opening-art.ts). Without it the stage is built from plain shapes and live lamps. */
+  art?: OpeningArt | null | undefined;
   /** Called once the first frame is on screen. */
   onReady?: (() => void) | undefined;
 }
@@ -68,6 +72,7 @@ export class OpeningStage {
   private mood = { on: 0, onGoal: 0, dim: 0.8, color: new THREE.Color(1, 0.6, 0.3), goalColor: new THREE.Color(1, 0.6, 0.3), flash: 0, flashColor: new THREE.Color(1, 1, 1) };
   private base = new THREE.Color();
   private textures: THREE.Texture[] = [];
+  private set: ArtSet | null = null;
 
   constructor(root: HTMLElement, opts: StageOptions) {
     this.root = root; this.opts = opts;
@@ -83,8 +88,10 @@ export class OpeningStage {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    if (!opts.art) {
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    }
     renderer.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity 220ms ease";
     root.appendChild(renderer.domElement);
 
@@ -92,22 +99,26 @@ export class OpeningStage {
     this.setCam(OPEN_POS, OPEN_LOOK, OPEN_FOV);
     this.scene.background = new THREE.Color(0x020203);
     this.scene.fog = new THREE.Fog(0x020203, 4.5, 9);
-    const pm = new THREE.PMREMGenerator(renderer);
-    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.05;
-    pm.dispose();
+    if (opts.art) {
+      this.scene.environment = studioEnv(renderer, new THREE.Color(opts.setColor));
+    } else {
+      const pm = new THREE.PMREMGenerator(renderer);
+      this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+      this.scene.environmentIntensity = 0.05;
+      pm.dispose();
+    }
 
     const target = new THREE.WebGLRenderTarget(this.w, this.h, { samples: low ? 2 : 4, type: THREE.HalfFloatType });
     this.composer = new EffectComposer(renderer, target);
     this.composer.setPixelRatio(pr);
     this.composer.setSize(this.w, this.h);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(this.w, this.h), 0.38, 0.4, 0.9));
+    this.composer.addPass(opts.art ? new UnrealBloomPass(new THREE.Vector2(this.w, this.h), 0.26, 0.45, 1.05) : new UnrealBloomPass(new THREE.Vector2(this.w, this.h), 0.38, 0.4, 0.9));
     this.composer.addPass(new OutputPass());
 
     this.base.set(opts.setColor);
     this.mood.color.copy(this.base); this.mood.goalColor.copy(this.base);
-    this.build();
+    if (opts.art) { this.camera.near = 0.08; this.set = new ArtSet(opts.art, this.base); this.scene.add(this.set.group); } else this.build();
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(root);
     this.last = performance.now();
@@ -241,6 +252,16 @@ export class OpeningStage {
     // a tell: the room is "fully dark" → LEDs breathe in the card's colour
     const tell = Math.max(0, (m.dim - 0.92) / 0.08);
     const breathe = tell > 0 ? 0.65 + 0.35 * Math.sin(this.t * (6 + tell * 8)) : 1;
+    if (this.set) {
+      // LEDs dip and breathe during a tell; a landing brightens them for a moment but never the whole screen
+      const idle = (k: number) => 0.92 + 0.08 * Math.sin(this.t * 0.9 + k);
+      this.set.update({
+        on: m.on, color: m.color, time: this.t, flash: m.flash, flashColor: m.flashColor,
+        ring: (0.95 + tell * 0.5) * breathe, gateA: idle(0) * (1 - tell * 0.45 * (1 - breathe)), gateB: idle(2) * breathe, key: 1.5 + m.on * 1.1 - tell * 1.1,
+      });
+      this.renderer.toneMappingExposure = 1.0;
+      return;
+    }
     const c = new THREE.Color();
     for (let i = 0; i < SEGS; i += 1) {
       const lit = Math.max(0, Math.min(1, (m.on * 1.15 - this.segOrder[i]!) * 8));
@@ -288,6 +309,9 @@ export class OpeningStage {
       camera: this.camera,
       dom: this.renderer.domElement,
       env: this.scene.environment,
+      art: this.opts.art ?? null,
+      tableGlow: this.set ? (at, color, strength) => this.set?.glow(at, color, strength) : undefined,
+      anisotropy: this.renderer.capabilities.getMaxAnisotropy(),
       size: () => ({ w: this.w, h: this.h }),
       setCam: (pos, look, fov) => this.setCam(pos, look, fov),
       setMood: (dim, color) => {
@@ -321,6 +345,7 @@ export class OpeningStage {
     this.hooks.clear();
     this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); const mats = Array.isArray(m.material) ? m.material : [m.material]; for (const mm of mats) mm.dispose(); } });
     for (const t of this.textures) t.dispose();
+    this.set?.dispose();
     this.scene.environment?.dispose();
     this.composer.dispose();
     this.renderer.dispose();

@@ -22,6 +22,7 @@
  */
 import { CARD_H, CARD_W, type PackArtSpec, type SetCardArtSpec } from "@/lib/card-art";
 import { drawExpansionLab, drawFoil, drawFoilLab, drawPackLab, expansionMode, type LabFinish } from "@/lib/card-gl";
+import { drawFace, setCardFace, type Face } from "@/lib/card4";
 import { BULBS_UV, shiftHue } from "@/lib/card-print-types";
 import { drawSetPrint } from "@/lib/card-print";
 import { drawPackPrint3, drawPlainBack3, drawSetBack3, type PlainBack, drawSetPrint3, packMasks3, PACK3_H, PACK3_W, SET_PATTERN, setMasks3 } from "@/lib/card-print3";
@@ -39,6 +40,8 @@ export interface TableCard {
   label: string;
   /** A card painted in 2D at CARD_W×CARD_H instead of drawn by the GPU look (the Multiplier). It gets a clear acrylic body. */
   paint?: ((g: CanvasRenderingContext2D) => void) | undefined;
+  /** The Cards 4 face of a card that isn't a Set Card (the Multiplier). */
+  face?: Face | undefined;
   /** Its own back (the Multiplier), instead of the player's game back. */
   back?: PlainBack | undefined;
 }
@@ -72,7 +75,11 @@ const ART = new Set<TableFinish>(["glass", "nebula", "molten"]);
  * Draw a card's face into a canvas at pw×ph: the GPU look for its finish at this tilt (−1…1) and time,
  * or its 2D paint (the Multiplier, drawn once). Shared by the Break Table and the Card Room opening.
  */
+/** The card's Cards 4 face. */
+export const faceOf = (card: TableCard): Face => card.face ?? setCardFace(card.spec);
+
 export function paintTableFace(face: HTMLCanvasElement, card: TableCard, pw: number, ph: number, tx: number, ty: number, time: number, sweep = -1) {
+  if ((!card.paint || card.face) && drawFace(face, pw, ph, faceOf(card), { tilt: [tx, ty], time, sweep }) === true) return;
   if (card.paint) {
     if (face.width === pw && face.height === ph) return;
     face.width = pw; face.height = ph;

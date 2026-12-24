@@ -11,9 +11,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CARD_H, CARD_W, paintCard, paintSetCard, type CardArtSpec, type SetCardArtSpec } from "@/lib/card-art";
 import { drawExpansion, drawExpansionLab, drawFoil, drawFoilLab, drawGem, expansionMode, glSupported, livePixels, STILL_TILT, type LabFinish } from "@/lib/card-gl";
+import { drawFace, outlineCss, playerCardFace, ready, setCardFace, type Frame4 } from "@/lib/card4";
 import { drawSetPrint3, SET_PATTERN, setMasks3 } from "@/lib/card-print3";
 import { ART3, FROM_LIVE3, STOCK3 } from "@/lib/finish3";
 import { useCards3 } from "./use-cards3";
+import { useCards4 } from "./use-cards4";
+import { cards4On } from "@/lib/cards4";
 import { BULBS_UV, shiftHue } from "@/lib/card-print-types";
 import { FLASH_SPOTS, FOILS, IDLE_SWEEP_EVERY, LEVEL_UP, levelUpFrame, MATERIAL_KIND_INDEX, MATERIALS, type Material } from "@/lib/card-materials";
 import { drawPlayerOverlay, drawSetBack, PLAYER_CUT, playerMask, setMasks, teamStripes, drawSetPrint } from "@/lib/card-print";
@@ -112,6 +115,10 @@ function LiveCardInner(props: LiveCardProps & Common) {
   const [wave, setWave] = useState(0);
   const [flashScreen, setFlashScreen] = useState(0);
   const lvToken = useRef(0);
+  const on4 = useCards4();
+  const [is4, setIs4] = useState(() => gl && cards4On());
+  const is4Ref = useRef(is4);
+  const setNew = (on: boolean) => { if (is4Ref.current !== on) { is4Ref.current = on; setIs4(on); } };
 
   // Static overlay for the Player Card (hallmarks, name, stats) and the Set Card back.
   // Drawn at the card's on-screen resolution (a full 1000×1400 canvas per thumbnail ran
@@ -154,14 +161,27 @@ function LiveCardInner(props: LiveCardProps & Common) {
       else void paintSetCard(target, props.spec, width);
       return;
     }
-    const [pw, ph] = livePixels(width);
+    let [pw, ph] = livePixels(width);
+    // a phone that can't keep up gets slightly softer live cards instead of a slow screen
+    let slow = 0, eased = 0;
+    const pace = (ms: number) => { if (!on4) return; slow = slow * 0.95 + (ms > 26 ? 0.05 : 0); if (slow > 0.6 && eased < 2 && pw > 300) { eased += 1; slow = 0; pw = Math.max(300, Math.round(pw * 0.78)); ph = Math.round(pw * 1.4); } };
     const state = { tilt: { x: 0, y: 0 }, vel: { x: 0, y: 0 }, target: { x: 0, y: 0 }, dragging: false, flash: 0, flashUV: [0.5, 0.5] as [number, number], lastFlash: -9, armed: FLASH_SPOTS.map(() => true), sweep: -1, nextSweep: 6 + Math.random() * 4, lv: null as null | { t0: number; from: Material; fired: Set<string> } };
     const t0 = performance.now();
     let last = t0;
     let raf = 0;
     let stopped = false;
+    // Cards 4: the sculpted look. Nothing is drawn while its art is on the way; the earlier look steps in only if it can't come.
+    const face4 = props.kind === "player" ? playerCardFace(props.spec) : setCardFace(props.spec);
+    const from4 = props.kind === "player" && props.levelUp ? playerCardFace(props.spec, props.levelUp.from) : null;
+    const draw4 = (f: typeof face4, time: number, level?: Frame4["level"]): boolean => {
+      const r = drawFace(target, pw, ph, f, { tilt: [state.tilt.x, state.tilt.y], time, sweep: state.sweep, flash: state.flash, flashUV: [state.flashUV[0], 1 - state.flashUV[1]], level });
+      if (uiRef.current) uiRef.current.style.display = r === false ? "" : "none";
+      setNew(r !== false);
+      return r !== false;
+    };
 
     const drawPlayer = (spec: CardArtSpec, mat: Material, time: number, lvF: ReturnType<typeof levelUpFrame> | null) => {
+      if (draw4(lvF && !lvF.nextMaterial && from4 ? from4 : face4, time, lvF ? { charge: lvF.charge, crack: lvF.crack, shatter: lvF.shatter, burst: lvF.burst, void: lvF.void, grow: lvF.grow } : undefined)) return;
       const [teamA, teamB] = teamStripes(spec);
       drawGem(target, pw, ph, {
         material: mat,
@@ -196,6 +216,7 @@ function LiveCardInner(props: LiveCardProps & Common) {
       return { width: w, height: h, data: out };
     };
     const drawSet = (spec: SetCardArtSpec, time: number) => {
+      if (draw4(face4, time)) return;
       if (v3) {
         const f3 = FROM_LIVE3[spec.finish];
         const team = /^#?[0-9a-f]{6}$/i.test(spec.teamColor ?? "") ? (spec.teamColor!.startsWith("#") ? spec.teamColor! : `#${spec.teamColor}`) : "#2f6fd6";
@@ -217,9 +238,10 @@ function LiveCardInner(props: LiveCardProps & Common) {
     // A level-up always gets its own animation, even when three other cards are already moving.
     if (!live || (liveCount >= MAX_LIVE && !(props.kind === "player" && props.levelUp))) {
       state.tilt = { x: STILL_TILT[0], y: STILL_TILT[1] };
-      if (props.kind === "player") drawPlayer(props.spec, MATERIALS[props.spec.tier], 0, null);
-      else drawSet(props.spec, 0);
-      return;
+      const once = () => { if (stopped) return; if (props.kind === "player") drawPlayer(props.spec, MATERIALS[props.spec.tier], on4 ? 1.5 : 0, null); else drawSet(props.spec, on4 ? 1.5 : 0); };
+      once();
+      if (on4) void ready(face4, pw).then(once);
+      return () => { stopped = true; };
     }
 
     liveCount += 1;
@@ -229,6 +251,7 @@ function LiveCardInner(props: LiveCardProps & Common) {
     const frame = (now: number) => {
       if (stopped) return;
       if (document.hidden) { last = now; raf = requestAnimationFrame(frame); return; }
+      pace(now - last);
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       const time = (now - t0) / 1000;
       // Where the card wants to point: finger, gyro, or the idle sway.
@@ -315,7 +338,7 @@ function LiveCardInner(props: LiveCardProps & Common) {
       stage?.removeEventListener("pointerup", up);
       stage?.removeEventListener("pointercancel", up);
     };
-  }, [specKey, width, live, gl, flipped, v3, props.kind === "player" ? props.levelUp?.token : 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [specKey, width, live, gl, flipped, v3, on4, props.kind === "player" ? props.levelUp?.token : 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Give the canvas memory back as soon as the card leaves (iOS holds it until the canvas is shrunk).
   useEffect(() => {
@@ -328,10 +351,12 @@ function LiveCardInner(props: LiveCardProps & Common) {
   const edgeMat = props.kind === "player" ? MATERIALS[props.spec.tier] : null;
   const glow = isPlayer ? MATERIALS[props.spec.tier].glow : FOILS[props.spec.finish].glow;
   const label = props.ariaLabel ?? (isPlayer ? `${props.spec.name} ${TIER_LABEL[props.spec.tier]} card` : `${props.spec.name} ${FOILS[props.spec.finish].name} ${props.spec.setName} card`);
-  const radius = isPlayer ? 0 : width * 0.056;
+  const cut = is4 ? outlineCss(props.kind === "player" ? playerCardFace(props.spec) : setCardFace(props.spec), width) : null;
+  const radius = cut ? cut.borderRadius : isPlayer ? 0 : width * 0.056;
+  const clip = cut ? cut.clipPath : isPlayer ? CLIP_OCTO : undefined;
   // The card's edge shows its stock (white, black or gold) like a real card; Player Cards keep their dark body.
   const stock = isPlayer ? null : STOCK3[props.spec.finish];
-  const edge = stock === "white" ? ["#ece7d9", "#cfc8b6"] : stock === "gold" ? ["#e9c86a", "#a67c1f"] : ["#1b1c22", "#2c2d35"];
+  const edge = is4 && props.kind === "set" ? [setCardFace(props.spec).look.trim[0], setCardFace(props.spec).look.front[0]] : stock === "white" ? ["#ece7d9", "#cfc8b6"] : stock === "gold" ? ["#e9c86a", "#a67c1f"] : ["#1b1c22", "#2c2d35"];
   const shadow = width >= 140
     ? `drop-shadow(0 ${(width * 0.018).toFixed(1)}px ${(width * 0.022).toFixed(1)}px rgba(0,0,0,0.55)) drop-shadow(0 ${(width * 0.07).toFixed(1)}px ${(width * 0.11).toFixed(1)}px rgba(0,0,0,0.45))`
     : `drop-shadow(0 ${(width * 0.03).toFixed(1)}px ${(width * 0.05).toFixed(1)}px rgba(0,0,0,0.55))`;
@@ -344,11 +369,11 @@ function LiveCardInner(props: LiveCardProps & Common) {
         <div ref={tiltRef} className="absolute inset-0" style={{ transformStyle: "preserve-3d", willChange: live ? "transform" : undefined, transform: flipped ? "rotateY(180deg)" : undefined, transition: live ? undefined : "transform 400ms ease" }}>
           {/* Thin body behind the face, so the card has an edge when tilted. */}
           {gl && live && (isPlayer ? [9, 6, 3] : [7.5, 6, 4.5, 3, 1.5]).map((z, i) => (
-            <div key={z} aria-hidden className="absolute inset-0" style={{ transform: `translateZ(-${z}px)`, background: edgeMat ? (i === 1 ? edgeMat.mid : edgeMat.dark) : edge[i % 2], borderRadius: radius, clipPath: isPlayer ? CLIP_OCTO : undefined, backfaceVisibility: "hidden" }} />
+            <div key={z} aria-hidden className="absolute inset-0" style={{ transform: `translateZ(-${z}px)`, background: edgeMat ? (i === 1 ? edgeMat.mid : edgeMat.dark) : edge[i % 2], borderRadius: radius, clipPath: clip, backfaceVisibility: "hidden" }} />
           ))}
-          <canvas ref={glRef} className="absolute inset-0 block h-full w-full" role="img" aria-label={label} style={{ borderRadius: radius, clipPath: isPlayer && gl ? CLIP_OCTO : undefined, backfaceVisibility: "hidden" }} />
+          <canvas ref={glRef} className="absolute inset-0 block h-full w-full" role="img" aria-label={label} style={{ borderRadius: radius, clipPath: isPlayer && gl ? clip : undefined, backfaceVisibility: "hidden" }} />
           {isPlayer && gl && <canvas ref={uiRef} aria-hidden className="pointer-events-none absolute inset-0 block h-full w-full" style={{ clipPath: CLIP_OCTO, backfaceVisibility: "hidden" }} />}
-          {!isPlayer && gl && live && !flipped && (
+          {!isPlayer && gl && live && !flipped && !is4 && (
             <div aria-hidden className="pointer-events-none absolute inset-0" style={{ borderRadius: radius, backfaceVisibility: "hidden", mixBlendMode: "screen", background: "linear-gradient(var(--ga, 110deg), rgba(255,255,255,0) calc(var(--gp, 50%) - 18%), rgba(255,255,255,0.16) var(--gp, 50%), rgba(255,255,255,0) calc(var(--gp, 50%) + 18%))" }} />
           )}
           {!isPlayer && gl && <canvas ref={backRef} aria-hidden className="absolute inset-0 block h-full w-full" style={{ borderRadius: radius, transform: "rotateY(180deg) translateZ(1px)", backfaceVisibility: "hidden" }} />}

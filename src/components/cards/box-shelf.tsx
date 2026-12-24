@@ -13,7 +13,7 @@ import { haptic } from "@/lib/haptics";
 import { BOX_SIZES, boxSavings, hitLabel, perPack, type BoxSize } from "@/lib/pack-boxes";
 import { PACK_KIND_LABEL, type CardSetInfo, type PackKind } from "@/lib/packs";
 import { buyBoxFn, getBoxes } from "@/lib/packs.functions";
-import { Box3D } from "./live-box";
+import { ShelfBox } from "./shelf-box";
 import { BoxOpening, JuicedBadge, boxSpec, type OpenBox } from "./box-opening";
 import { useConfirm } from "./confirm-sheet";
 
@@ -87,7 +87,7 @@ export function BoxShelf({ set, kind, balance, available }: { set: CardSetInfo; 
             return (
               <div key={size} className="flex flex-col items-center rounded-2xl bg-background/60 px-2 pb-2.5 pt-1 ring-1 ring-inset ring-border/70">
                 <div className="flex h-[118px] w-full items-center justify-center" style={{ perspective: 1100, "--tx": 0.35, "--ty": 0.15 } as CSSProperties}>
-                  <Box3D spec={boxSpec(set, kind, size, s.hit)} width={size === 20 ? 128 : 112} rx={-16} ry={-28} wrap={1} />
+                  <ShelfBox spec={boxSpec(set, kind, size, s.hit)} width={size === 20 ? 128 : 112} />
                 </div>
                 <p className="font-display text-lg uppercase leading-none">{size} packs</p>
                 {save > 0 && <span className="mt-1 rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-success">Save {save}%</span>}
