@@ -1,6 +1,7 @@
 // A real down, up close: down.html?p=<play number>&r=1 (a run)&who=qb|ball&n=20&g=6 (frames between pictures)&s=<seed>
 import { Stage } from "@/components/rebuild/gameday/stage3d";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { loadHero } from "@/components/rebuild/athlete/hero";
 import { makeRng } from "@/lib/games/rng";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
 import { newSave, rosterOf } from "@/lib/rebuild/season";
@@ -9,6 +10,7 @@ import { botStep, cpuCarry, PlaySim } from "@/lib/rebuild/play/sim";
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => Number(q.get(k) ?? d);
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
 await loadAthletes("nfl");
+if (q.get("new")) await Promise.all([loadHero(1), loadHero(2)]);
 const save = (newSave as any)(pack, 6, 0, 3);
 const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const sim = new PlaySim({ off: L(N("o", 6)), def: L(20), play: (N("r", 0) ? RUN_PLAYS : PASS_PLAYS)[N("p", 0)]!, look: "zone", los: 30, rng: makeRng(N("s", 7)) } as any) as any;
@@ -21,4 +23,6 @@ const draw = (ev: string[]) => { clock += 1 / 60; st.events(sim, ev); const f = 
 for (let i = 0; i < 40; i++) draw([]);
 sim.snap();
 for (let i = 0; i < n; i++) { for (let k = 0; k < N("g", 6); k++) { if (!sim.result) (sim.phase === "run" && !N("r", 0) ? cpuCarry(sim) : botStep(sim)); sim.step(); draw(sim.events.splice(0)); } g.drawImage(cv, (i % cols) * W, Math.floor(i / cols) * H, W, H); g.fillStyle = "#fff"; g.fillText(`${sim.phase} ${sim.t?.toFixed?.(2)} ${sim.result?.kind ?? ""}`, (i % cols) * W + 6, Math.floor(i / cols) * H + 14); }
-out.id = "c"; document.title = "done";
+out.id = "c"; if (q.get("name")) await new Promise<void>((ok) => out.toBlob((b) => void fetch(`/shot?name=${q.get("name")}`, { method: "POST", body: b }).then(() => ok())));
+console.log("draw", JSON.stringify((st as any).renderer.info.render));
+document.title = "done";

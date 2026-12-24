@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Rig, type RigCtx } from "@/components/rebuild/nba/gameday/player3d";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { loadHero } from "@/components/rebuild/athlete/hero";
 import { MOVES } from "@/lib/rebuild/nba/play/sim";
 import { CT } from "@/lib/rebuild/nba/play/court";
 const q = new URLSearchParams(location.search);
@@ -12,6 +13,8 @@ const cv = document.getElementById("c") as HTMLCanvasElement;
 const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
 r.setSize(cols * W, rowsOf.length * HH); r.setScissorTest(true); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
 await loadAthletes("nba");
+const man = q.get("new") ? { skin: "#8d5a3c", hair: { style: "short", color: "#15100d" }, face: { style: "stubble", color: "#15100d" }, shoe: "#f4f4f2" } : undefined;
+if (q.get("new")) await Promise.all([loadHero(1), loadHero(2)]);
 rowsOf.forEach((spec, row) => {
   const [what, angS] = spec.split("@"); const m = /^([a-z]+)([\d.]*)$/.exec(what)!; const kind = m[1]!, sp = Number(m[2] || 0); const ang = Number(angS ?? q.get("a") ?? 1.2);
   const scene = new THREE.Scene(); scene.background = new THREE.Color("#8b8f96");
@@ -21,7 +24,7 @@ rowsOf.forEach((spec, row) => {
   const guard = kind === "slide" || kind === "dset" || kind === "back"; const has = ["drib", "hset", "jumper", "dunk", "layup", "ft"].includes(kind) || kind.startsWith("m");
   const dir = kind === "slide" ? [1, 0] : kind === "back" || kind === "retreat" ? [0, 1] : [0, -1];
   const shoot = ["jumper", "dunk", "layup", "ft"].includes(kind); const v0 = shoot && kind !== "jumper" && kind !== "ft" ? 14 : sp;
-  const e: any = { i: 0, side: guard ? 1 : 0, team: 0, ri: 0, pl: { id: q.get("id") ?? "x1", n: "Marcus Holloway", j: "4", p: "SF", ht: 78, wt: 215, a: {}, td: {} }, x: CT.rimX, y: shoot && v0 ? 26 : 60, vx: dir[0] * v0, vy: dir[1] * v0, dir: -Math.PI / 2, z: 0, act: "idle", shot: null, man: -1, tx: 0, ty: 0, slot: -1, stun: 0, mv: 0, mvx: 0, mvy: 0, cd: 0, rcd: 0, jump: 0, react: 0, hands: 0, burst: 0, mk: 0, cut: 0, late: 0, hot: false, caught: 999, from: -1, since: 999, st: {} };
+  const e: any = { i: 0, side: guard ? 1 : 0, team: 0, ri: 0, pl: { id: q.get("id") ?? "x1", n: "Marcus Holloway", j: "4", p: "SF", ht: 78, wt: 215, look: man, a: {}, td: {} }, x: CT.rimX, y: shoot && v0 ? 26 : 60, vx: dir[0] * v0, vy: dir[1] * v0, dir: -Math.PI / 2, z: 0, act: "idle", shot: null, man: -1, tx: 0, ty: 0, slot: -1, stun: 0, mv: 0, mvx: 0, mvy: 0, cd: 0, rcd: 0, jump: 0, react: 0, hands: 0, burst: 0, mk: 0, cut: 0, late: 0, hot: false, caught: 999, from: -1, since: 999, st: {} };
   const rig = new Rig(e, { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "MORR" }, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.3 }), new THREE.CircleGeometry(1, 20), 4);
   scene.add(rig.root); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.39, 20, 14), new THREE.MeshStandardMaterial({ color: "#d0632a" })); ball.visible = has; ball.castShadow = true; scene.add(ball);
   const cx: RigCtx = { dt: 1 / 60, clock: 0, flip: false, has, guard, ball: new THREE.Vector3(0, 4, guard ? 40 : 5), ballState: "held", incoming: -1, onBall: guard, rim: new THREE.Vector3(0, 10, 5), threat: null };
@@ -42,4 +45,5 @@ rowsOf.forEach((spec, row) => {
     r.setViewport(c * W, (rowsOf.length - 1 - row) * HH, W, HH); r.setScissor(c * W, (rowsOf.length - 1 - row) * HH, W, HH); r.render(scene, cam);
   }
 });
+if (q.get("name")) await new Promise<void>((ok) => cv.toBlob((b) => void fetch(`/shot?name=${q.get("name")}`, { method: "POST", body: b }).then(() => ok())));
 document.title = "done";

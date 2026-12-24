@@ -1,0 +1,74 @@
+# Football movement (branch `claude/animations-football`, started Dec 23, 2026)
+
+Basketball's half and the licences are in `animations-overhaul.md`. Every football move here is made by us; nothing was downloaded.
+
+## How it was
+After the whistle everybody ran on the spot. A juke moved one arm. A tackle or dive was a stiff plank over the grass. There was
+one fall, legs in the air. There was one way to carry the ball, always the right arm.
+
+## How a move is made (`scripts/athlete/football/`)
+- `kit.py`: a move is drawn in the world: where he goes, which foot is down when and where, how he leans, where his hands are.
+- `phys.py`: weight. From the hit on, two or three men are bodies with mass that bump into each other and the grass while their
+  muscles hold a shape. Tackles, falls and dives go through it. A waist can only turn so far (`waist`).
+- `carry.py` ball-carrier moves, `tackle.py` tackles, dives, slide, missed tackles with getting up.
+- `sh run.sh tackle` works out what changed, in four parts (kept in `../source/football/cache`). Then
+  `blender -b --python build.py` writes `football-<hash>.bin` and `football-data.ts`. `verify.py` unpacks the file and compares,
+  `smooth.py` finds joints that jump.
+- Look at it: `bun x vite --config scripts/athlete/football/vite.config.ts` (5321). `clips.html` moves by themselves, `film.html` real
+  downs, `check.html` many downs with a report. `OLD=<older copy> PORT=5322` for the old game.
+
+## In the game
+- `gameday/football-moves.ts` picks the version (situation, size, ratings, a changing pick, never twice running, Career's own
+  choice first). `Stage.made` in `stage3d.ts` turns the sim's events into moves; `Rig.show` plays one.
+- A tackle is drawn on one piece of ground both men share (`Rig.own.ground`), so they stay lined up. `Going.from` in `athlete.ts`
+  carries over what he was doing.
+- The gameplay is unchanged: the same press does the same thing at the same moment.
+
+## Done
+| Group | Versions |
+|---|---|
+| With the ball | 6 jukes and 3 spins each way, 3 ways to lower the shoulder, 2 stiff arms, hurdle, 4 staggers, 3 dives, slide |
+| Tackles | 4 from the front, 4 from the side, 3 from behind, 1 by two men, 1 sack |
+| Missed tackles | 4, each getting back up |
+| After the whistle | everybody pulls up over a few steps |
+| Catches (`receive.py`) | 16: chest, high, low, snatched away, across him, over the head, over the shoulder, back shoulder, two leaps, one hand up and on the run, through contact, toe drag, diving, sliding; now and then one pops up and he gets it back; 2 drops |
+| Receivers | 4 releases off the line, 4 route breaks, each to either side |
+
+| Before the snap (`stand.py`) | 17 stances: quarterback under center and in the gun, 2 for backs, 3 for receivers, 2 for the line, 4 up front on defense, 3 linebacker, 3 in the secondary; pointing, calling out, signals, the leg lift, a clap |
+| Quarterback (`line.py`) | the snap flies back to him, 2 ways to hold it, 9 throws, handoff, play fake, pitch, throwaway; the back opens his arms for it |
+| Blocks and rush | 4 ways to block and 3 to rush while locked up, hands on the other man's pads; 6 moves to get off a block, 2 ways to lose one |
+| Coverage | 4 swats, the punch at the ball, losing his balance; press is the receivers' releases |
+| After the play | slow get-ups from front and back, a quick one, 4 ways to stand around, 9 celebrations (the spiked ball bounces), arms out in disbelief |
+| Between plays | everyone walks back: the offense stands in a huddle behind the ball, the defense loose on its side (`Stage.home`); after a score they go to the man who scored |
+| Kicks | 2 field goals, a punt dropped on to the foot, a holder on one knee |
+
+Football's file: 400 KB for 175 moves (each man of a tackle counted).
+
+A catch is held to the ball's own clock (`Rig.take`, `grab.t`): frame 11 of every catch is the ball in his hands, `TUCK` in
+`football-moves.ts` says when he puts it away. Route breaks go by the sim's route (`Stage.corners`), so in an online game the phone
+that only watches doesn't show them.
+
+`Athlete.base` holds a pose that goes round (stances, locked up, waiting); `play` puts one-off moves over it. `Stage.poise` decides
+who holds what. `Athlete.turning` must be on during a made move: the cushion in `athlete.ts` would take a fast turn of the hips for
+a glitch. The ball's trips between hands are `Stage.hop`.
+
+## Measured (24 plays with the 4 seconds after each, `check.html?n=24&after=240&pre=60`, the untouched old game beside it)
+| | Old | Now |
+|---|---|---|
+| Joints that jump, per 1,000 men and frames | 4.71 | 2.52 |
+| A foot on the grass moving anyway (heights a second) | 0.66 | 0.37 |
+| … faster than half a height a second | 32% | 21% |
+| Working out 22 players, a frame, on this PC (no drawing) | 1.6 ms | 2.1 ms |
+
+## Not made, or not done
+- Hurdling a standing man, cut blocks, chips and pancakes: the game has nothing they would belong to. `bxDown` (a blocker put on
+  his back) and `qbPump` (a pump fake) are made but not used: a fake throw would fool the person playing defense for nothing.
+- Helping someone up, a long snap, a kickoff (there is no kickoff scene).
+- Walking and running are still the shared recordings; backs lean further than linemen (`Athlete.bow`), that is all.
+- Not looked at: a real iPhone, a full game from start to finish on a phone, an online game on two phones.
+
+## On the players session's new bodies (checked Dec 23, 2026, commit 112335f, in a throwaway merge)
+- Tackles, jukes, spins and carrying hold up: arms go round the bigger men, nobody passes through anybody.
+- Merging it: only import lines conflict in `stage3d.ts` and `player3d.ts` (keep both sides' lines). No joint had to move.
+- To look at at that merge: a blocker's or a side tackler's foot sometimes jumps for one frame (`check.html?new=1`), linemen's
+  stances and blocks (still the old drawn ones), and catches with the new hands.

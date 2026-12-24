@@ -2,9 +2,10 @@
 import { useState, type ReactNode } from "react";
 import { ChevronRight, Lock } from "lucide-react";
 import { RARITIES, type AnimSet, type BadgeDef, type Build, type BuilderTable, type CareerPlayer, type CareerSave } from "@/lib/career/contract";
-import { badgeBudget, ovrOf, tableOf, type Kit } from "@/lib/career/core";
+import { badgeBudget, featsOf, ovrOf, tableOf, type Kit } from "@/lib/career/core";
+import { categories, spendOf, usedIn } from "@/lib/career/badge-points";
 import { animOpen, breakthrough, breakWorth, buildOf, raiseMax, canHave, loadCost, place, retoolOk, retoolPoints, tierFor, toggleBadge, attrsOf } from "@/lib/career/math";
-import { carried } from "@/lib/career/pie";
+import { abilitiesOf, carried, sliceOk } from "@/lib/career/pie";
 import { feet, POS_LONG } from "@/lib/career/stats";
 import { Page } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
@@ -13,11 +14,12 @@ import { askConfirm } from "@/components/confirm-host";
 import { haptic } from "@/lib/haptics";
 import { Bar, Chips } from "./bits";
 import { SkillSliders } from "./builder";
-import { PieView } from "./pie";
+import { AbilityPicker, PieView } from "./pie";
+import { BadgeBoard } from "./badge-board";
 import { Figure } from "./figure";
 import { LookEditor } from "./look-editor";
 
-type Open = "skills" | "pie" | "badges" | "moves" | "look" | "retool" | null;
+type Open = "skills" | "pie" | "abilities" | "badges" | "moves" | "look" | "retool" | null;
 export interface TabProps {
   kit: Kit;
   save: CareerSave;
@@ -35,7 +37,9 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
   const earned = Object.values(p.badges).filter((b) => b.tier).length;
   const arch = t.archetype(buildOf(p));
   // Once a year, before that season's first game.
-  const canTool = save.story.flags["retool"] !== now.season && kit.world.history(save.world).length > 0 && !kit.world.season(save.world, p).schedule.some((g) => g.result);
+  const between = !kit.world.season(save.world, p).schedule.some((g) => g.result);
+  const canTool = save.story.flags["retool"] !== now.season && kit.world.history(save.world).length > 0 && between;
+  const free = p.pie ? categories(t, p, kit.engine.badges).reduce((n, c) => n + c.have - usedIn(t, c.k, spendOf(p), kit.engine.badges), 0) : 0;
   const row = (k: Open, title: string, note: ReactNode, dot = false) => (
     <li>
       <button type="button" onClick={() => setOpen(k)} className="rx-row">
@@ -65,7 +69,7 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
       <ul className="rx-panel rx-rows">
         {row("skills", "Skills", p.points || p.breaks ? `${p.points ? `${p.points} training ${p.points === 1 ? "point" : "points"}` : ""}${p.points && p.breaks ? ", " : ""}${p.breaks ? `${p.breaks} ceiling ${p.breaks === 1 ? "raise" : "raises"}` : ""} to place` : "Where every rating is, and how far it can go", p.points + p.breaks > 0)}
         {p.pie && row("pie", "Abilities", carriedNames(t, p))}
-        {row("badges", "Badges", earned ? `${worn} worn, ${earned} earned` : "None yet. You earn them by doing the thing they're named for")}
+        {p.pie ? row("badges", "Badges", `${worn} on${free > 0 ? `, ${free} badge ${free === 1 ? "point" : "points"} to use` : ""}`, free > 0) : row("badges", "Badges", earned ? `${worn} worn, ${earned} earned` : "None yet. You earn them by doing the thing they're named for")}
         {row("moves", "Moves", "Which ones you use, and what opens the rest")}
         {row("look", "Look and gear", "Hair, build, tattoos, what you wear")}
         {canTool && row("retool", "Re-tool your build", "Once a year, before the first game", true)}
@@ -74,11 +78,17 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
       {open === "skills" && <Skills kit={kit} p={p} put={put} onBack={() => setOpen(null)} />}
       {open === "pie" && p.pie && (
         <Page title="Abilities" onBack={() => setOpen(null)}>
-          <PieView table={t} player={{ ...p, pie: p.pie }} />
+          <PieView table={t} player={{ ...p, pie: p.pie }} {...(between ? { onChange: () => setOpen("abilities") } : {})} />
         </Page>
       )}
-      {open === "badges" && <Badges kit={kit} save={save} put={put} onBack={() => setOpen(null)} />}
-      {open === "moves" && <Moves anims={kit.engine.anims} p={p} names={t.attrName} put={put} onBack={() => setOpen(null)} />}
+      {open === "abilities" && p.pie && (
+        <Page title="Choose your abilities" onBack={() => setOpen("pie")} foot={<button type="button" onClick={() => setOpen("pie")} className="rx-cta">Done</button>}>
+          <AbilityPicker table={t} pie={p.pie} onPie={(pie) => put({ ...p, pie, ...(p.sport === "nba" ? { sig: abilitiesOf(t, pie).main.ability.id } : {}) })} />
+        </Page>
+      )}
+      {open === "badges" && p.pie && <BadgeBoard table={t} defs={kit.engine.badges} p={p} stage={now.stage} feats={featsOf(save)} put={put} onBack={() => setOpen(null)} />}
+      {open === "badges" && !p.pie && <Badges kit={kit} save={save} put={put} onBack={() => setOpen(null)} />}
+      {open === "moves" && <Moves anims={kit.engine.anims} p={p} table={t} put={put} onBack={() => setOpen(null)} />}
       {open === "look" && (
         <Page title="Look and gear" onBack={() => setOpen(null)} fill foot={<button type="button" onClick={() => setOpen(null)} className="rx-cta">Done</button>}>
           <LookEditor player={p} colors={colors} gear={kit.world.gear} onLook={(look) => put({ ...p, look })} onGear={(gear) => put({ ...p, gear })} />
@@ -103,7 +113,7 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
 
 const carriedNames = (t: BuilderTable, p: CareerPlayer) => {
   const c = carried(t, p);
-  return c ? `${c.main.slice.main.name} and ${c.second.slice.second!.name}` : "";
+  return c ? `${c.main.ability.name} and ${c.second.ability.name}` : "";
 };
 
 function Wear({ v }: { v: number }) {
@@ -250,7 +260,14 @@ function Badges({ kit, save, put, onBack }: { kit: Kit; save: CareerSave; put: (
   );
 }
 
-function Moves({ anims: every, p, names, put, onBack }: { anims: AnimSet[]; p: CareerPlayer; names: Record<string, string>; put: (p: CareerPlayer) => void; onBack: () => void }) {
+/** Why a move is locked: his archetype never gets it, or what he still needs. */
+function lockedBy(a: AnimSet, p: CareerPlayer, t: BuilderTable): string {
+  if (!sliceOk(a, p.pie)) return `Not for your archetype. It takes a build with ${a.slice!.any.map((k) => [...t.pies.skill, ...t.pies.body].find((s) => s.k === k)?.name.toLowerCase()).filter(Boolean).join(" or ")} at ${a.slice!.pct}%`;
+  const size = [a.body?.minHt ? `${feet(a.body.minHt)} or taller` : "", a.body?.maxHt ? `${feet(a.body.maxHt)} or shorter` : "", a.body?.maxWt ? `${a.body.maxWt} lb or less` : ""].filter(Boolean);
+  return `Needs ${[...Object.entries(a.need).map(([k, v]) => `${t.attrName[k] ?? k} ${v}`), ...size].join(", ")}`;
+}
+
+function Moves({ anims: every, p, table: t, put, onBack }: { anims: AnimSet[]; p: CareerPlayer; table: BuilderTable; put: (p: CareerPlayer) => void; onBack: () => void }) {
   // Football's sets say who they're for: a quarterback never sees a pass rusher's moves.
   const anims = every.filter((a) => { const who = (a as AnimSet & { positions?: string[] }).positions; return !who || who.includes(p.pos); });
   const slots = [...new Map(anims.map((a) => [a.slot, a.slotName])).entries()];
@@ -271,7 +288,7 @@ function Moves({ anims: every, p, names, put, onBack }: { anims: AnimSet[]; p: C
                     <button type="button" disabled={!ok} onClick={() => (haptic("light"), put({ ...p, anims: { ...p.anims, [slot]: a.id } }))} className="rx-row disabled:opacity-55">
                       <span className="min-w-0 flex-1">
                         <span className="block text-[15px] font-semibold">{a.name}</span>
-                        {!ok && <span className="block text-[13px] text-muted-foreground">Needs {Object.entries(a.need).map(([k, v]) => `${names[k] ?? k} ${v}`).join(", ")}{a.body?.minHt ? ` and ${feet(a.body.minHt)}` : ""}</span>}
+                        {!ok && <span className="block text-[13px] text-muted-foreground">{lockedBy(a, p, t)}</span>}
                       </span>
                       {ok ? <i className="cr-check" data-on={cur === a.id ? "1" : undefined} aria-hidden /> : <Lock className="h-4 w-4 text-muted-foreground" aria-hidden />}
                     </button>

@@ -196,7 +196,8 @@ describe("five on five, the computer playing both ends", () => {
   it("a thumb with good timing beats the computer's untimed shot, and a wild one is worse", () => {
     // Judged on shooting alone (free throws and second chances are the same for every thumb).
     // (Dunks need no thumb, so it takes a longer run to tell two thumbs apart than it used to.)
-    const fg = (thumb: number | null) => [21, 22, 23, 24, 25, 26].reduce((t, seed) => t + trips(team(75), team(75, {}, "b"), 220, seed, thumb).fg, 0) / 6;
+    // (Eighteen games of each: over six, luck alone failed it about one time in 23. Over 138 the wild thumb is 5.8 points worse.)
+    const fg = (thumb: number | null) => Array.from({ length: 18 }, (_, i) => trips(team(75), team(75, {}, "b"), 220, 21 + i, thumb).fg).reduce((a, b) => a + b, 0) / 18;
     const auto = fg(null);
     expect(fg(2)).toBeGreaterThan(auto + 0.03);
     expect(fg(16)).toBeLessThan(auto - 0.02);
@@ -372,8 +373,10 @@ describe("defense you play", () => {
 
   it("mashing CONTEST buys nothing over leaving it to the computer", () => {
     // With no shot going up the button is "hands up": slower feet, a quicker jump. Holding it all trip is a wash.
-    const off = many((s) => guard(140, s, () => {}).ppt);
-    const jumpy = many((s) => guard(140, s, (sim, k) => void (k % 5 === 0 && sim.contest(1))).ppt);
+    // (Ten games of each: over three, luck alone moves this by more than the limit. Over 50 it is +0.08 for the offense.)
+    const ten = (f: (seed: number) => number) => Array.from({ length: 10 }, (_, i) => f(31 + i)).reduce((a, b) => a + b, 0) / 10;
+    const off = ten((s) => guard(140, s, () => {}).ppt);
+    const jumpy = ten((s) => guard(140, s, (sim, k) => void (k % 5 === 0 && sim.contest(1))).ppt);
     expect(jumpy).toBeGreaterThan(off - 0.03);
   }, 120_000);
   it("CONTEST with no shot up keeps his feet on the floor; with one going up he leaves it", () => {

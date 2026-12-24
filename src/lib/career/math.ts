@@ -3,7 +3,7 @@
  * Works for both sports from what each engine side supplies (EngineKit). Pure.
  */
 import type { AnimSet, BadgeDef, Body, Build, BuilderTable, CareerPlayer, EngineKit, FiledFact, GameResult, Level, Pie, Ratings, SeasonLine, Stage, Tier } from "./contract";
-import { evenPie, openOf, sliceOf } from "./pie";
+import { evenPie, openOf, sliceOf, sliceOk } from "./pie";
 
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -250,6 +250,18 @@ export function tierFor(d: BadgeDef, p: CareerPlayer, xp: number, stage: Stage, 
   }
   return t as Tier;
 }
+/** What a rarity asks for at his level: Bronze is easier to reach in high school and college, where everyone's ratings are lower. */
+export function needAt(d: BadgeDef, i: number, stage: Stage): Need {
+  const x = d.tiers[i]!;
+  const ease = i > 0 ? 0 : stage === "hs" ? 14 : stage === "college" || stage === "predraft" ? 7 : 0;
+  return ease ? { ...x, need: Object.fromEntries(Object.entries(x.need).map(([k, v]) => [k, v - ease])) } : x;
+}
+/** With a pie: the rarity his ratings and body allow, whatever he has done. Legend still takes the pros and a feat. */
+export function reach(d: BadgeDef, p: CareerPlayer, stage: Stage, feats: ReadonlySet<string>): Tier {
+  let t = 0;
+  while (t < 5 && meets(p, p.now, needAt(d, t, stage)) && (t < 4 || (stage === "pro" && feats.has(d.id)))) t++;
+  return t as Tier;
+}
 export interface BadgeUp {
   id: string;
   from: Tier;
@@ -260,6 +272,18 @@ export function badgesAfter(p: CareerPlayer, xp: Record<string, number>, kit: Pi
   const badges = { ...p.badges };
   const ups: BadgeUp[] = [];
   for (const d of kit.badges) {
+    // With a pie, playing fills his badge points (badge-points.ts); how high a badge can go is his ratings' business.
+    if (p.pie && d.kind === "skill") {
+      if (!canHave(d, p)) continue;
+      const was = badges[d.id];
+      const tier = reach(d, p, stage, feats);
+      const total = Math.min((was?.xp ?? 0) + (xp[d.id] ?? 0), d.tiers[4]!.xp);
+      if (total || tier || was) badges[d.id] = { xp: total, tier };
+      // One he's wearing can go higher now.
+      if (was && tier > was.tier && p.loadouts.some((l) => l.includes(d.id))) ups.push({ id: d.id, from: was.tier, to: tier });
+      continue;
+    }
+    if (p.pie && d.kind === "signature") continue;
     const had = badges[d.id] ?? { xp: 0, tier: 0 as Tier };
     const add = xp[d.id] ?? 0;
     if (!add && !had.xp) continue;
@@ -294,7 +318,7 @@ export function toggleBadge(p: CareerPlayer, id: string, defs: BadgeDef[], max: 
   return { ...p, loadouts: p.loadouts.map((l, i) => (i === p.loadout ? next : l)) };
 }
 
-export const animOpen = (a: AnimSet, p: CareerPlayer) => a.free || meets(p, p.now, a);
+export const animOpen = (a: AnimSet, p: CareerPlayer) => a.free || (sliceOk(a, p.pie) && meets(p, p.now, a));
 
 // ---------------------------------------------------------------- what people call him, and what it all adds up to
 

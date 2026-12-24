@@ -10,9 +10,12 @@
  */
 import * as THREE from "three";
 import { libraryReady, Matcher, setLibrary } from "./match";
-import { BODIES, BONES, CLIPS, FILES, JOINTS, PARENT, type Move } from "./athlete-data";
+import { BODIES, BONES, CLIPS, FILES, JOINTS, PARENT, type Move as SharedMove } from "./athlete-data";
+import { FOOTBALL, FOOTBALL_FILE, FOOTBALL_KEEP, type FootballMove } from "./football-data";
 
-export type { Move } from "./athlete-data";
+/** The shared moves. A sport's own come on top (AnyMove). */
+export type Move = SharedMove;
+export type AnyMove = SharedMove | FootballMove;
 export type Sport = "nba" | "nfl";
 const NB = BONES.length;
 const SIZE = NB * 4 + 4;
@@ -41,8 +44,8 @@ const bodies: Partial<Record<Sport, BodyData>> = {};
 let moves: Int16Array | null = null;
 const wait: Partial<Record<Sport, Promise<void>>> = {};
 
-async function file(name: string): Promise<ArrayBuffer> {
-  const r = await fetch(`/rebuild-data/athlete/${name}-${FILES.version}.bin`);
+async function file(name: keyof typeof FILES): Promise<ArrayBuffer> {
+  const r = await fetch(`/rebuild-data/athlete/${name}-${FILES[name]}.bin`);
   if (!r.ok) throw new Error(`athlete ${name} ${r.status}`);
   return r.arrayBuffer();
 }
@@ -50,15 +53,81 @@ function decode(b: ArrayBuffer, sport: Sport): BodyData {
   const { v, t } = BODIES[sport];
   let o = 0;
   const cut = (n: number) => b.slice(o, (o += n));
-  return { v, t, p: new Int16Array(cut(v * 6)), uv: new Int16Array(cut(v * 4)), ix: new Uint16Array(cut(t * 6)), n: new Int8Array(cut(v * 3)), bi: new Uint8Array(cut(v * 4)), bw: new Uint8Array(cut(v * 4)), c: new Uint8Array(cut(v)), z: new Uint8Array(cut(v)) };
+  const d = { v, t, p: new Int16Array(cut(v * 6)), uv: new Int16Array(cut(v * 4)), ix: new Uint16Array(cut(t * 6)), n: new Int8Array(cut(v * 3)), bi: new Uint8Array(cut(v * 4)), bw: new Uint8Array(cut(v * 4)), c: new Uint8Array(cut(v)), z: new Uint8Array(cut(v)) };
+  // (Football's hands are in gloves and there are 22 of them.)
+  if (sport === "nba") fingerSkin(d.v, (i, k) => d.p[i * 3 + k]! / 30000, d.bi, d.bw);
+  return d;
+}
+/** Where each move is: the shared ones, and a sport's own once its file is in. */
+const table: Record<string, { n: number; o: number; loop: boolean; b?: number }> = { ...CLIPS };
+const clipOf = (id: AnyMove) => table[id]!;
+let football = false;
+/** Football's own moves, put after the shared ones. They come as changes from frame to frame with the frames that can be
+ *  worked out left out (scripts/athlete/football/build.py). */
+function footballMoves(b: ArrayBuffer) {
+  const d = new DataView(b);
+  const total = Object.values(FOOTBALL).reduce((s, [n]) => s + n, 0);
+  const had = moves!;
+  const all = new Int16Array(had.length + total * SIZE);
+  all.set(had);
+  let to = had.length;
+  const K = FOOTBALL_KEEP;
+  const now = new Int32Array(K.length * 3 + 3);
+  for (const [id, [n, from, round]] of Object.entries(FOOTBALL) as [string, readonly [number, number, 1?]][]) {
+    let p: number = from;
+    const kept = d.getUint8(p++);
+    now.fill(0);
+    let f = 0;
+    for (let i = 0; i < kept; i++) {
+      const was = f;
+      f += d.getUint8(p++);
+      const feet = d.getUint8(p++);
+      for (let k = 0; k < now.length; k++) {
+        let e = d.getInt8(p++);
+        if (e === -128) [e, p] = [d.getInt16(p, true), p + 2];
+        now[k] = now[k]! + e;
+      }
+      const o = to + f * SIZE;
+      for (let j = 0; j < NB; j++) all[o + j * 4 + 3] = 32767;
+      K.forEach((bone, j) => {
+        const [x, y, z] = [now[j * 3]! / 2047, now[j * 3 + 1]! / 2047, now[j * 3 + 2]! / 2047];
+        all.set([x * 32767, y * 32767, z * 32767, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)) * 32767], o + bone * 4);
+      });
+      for (let k = 0; k < 3; k++) all[o + NB * 4 + k] = now[K.length * 3 + k]! * 5;
+      all[o + NB * 4 + 3] = feet;
+      // The frames between.
+      const a = to + was * SIZE;
+      for (let g = was + 1; g < f; g++) {
+        const u = (g - was) / (f - was);
+        const m = to + g * SIZE;
+        for (let j = 0; j < NB; j++) {
+          const q = j * 4;
+          let dot = 0;
+          for (let k = 0; k < 4; k++) dot += all[a + q + k]! * all[o + q + k]!;
+          const r = dot < 0 ? -u : u;
+          const v = [0, 1, 2, 3].map((k) => all[a + q + k]! * (1 - u) + all[o + q + k]! * r);
+          const l = 32767 / Math.hypot(...v);
+          for (let k = 0; k < 4; k++) all[m + q + k] = v[k]! * l;
+        }
+        for (let k = 0; k < 3; k++) all[m + NB * 4 + k] = all[a + NB * 4 + k]! * (1 - u) + all[o + NB * 4 + k]! * u;
+        all[m + NB * 4 + 3] = feet;
+      }
+    }
+    table[id] = { n, o: to, loop: !!round };
+    to += n * SIZE;
+  }
+  moves = all;
+  football = true;
 }
 /** Downloads a sport's players. A failed try can be made again. */
 export function loadAthletes(sport: Sport): Promise<void> {
   return (wait[sport] ??= (async () => {
     try {
-      const [b, m, l] = await Promise.all([bodies[sport] ? null : file(sport), moves ? null : file("moves"), libraryReady() ? null : file("match")]);
+      const own = sport === "nfl" && !football ? fetch(`/rebuild-data/athlete/football-${FOOTBALL_FILE}.bin`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`football moves ${r.status}`)))) : null;
+      const [b, m, l, f] = await Promise.all([bodies[sport] ? null : file(sport), moves ? null : file("moves"), libraryReady() ? null : file("match"), own]);
       if (b) bodies[sport] = decode(b, sport);
-      if (m) moves = new Int16Array(m);
+      if (m && !moves) moves = new Int16Array(m);
+      if (f && !football) footballMoves(f);
       if (l && !libraryReady()) setLibrary(new Int16Array(l));
     } catch (e) {
       delete wait[sport];
@@ -66,7 +135,7 @@ export function loadAthletes(sport: Sport): Promise<void> {
     }
   })());
 }
-export const athletesReady = (sport: Sport) => !!moves && libraryReady() && !!bodies[sport];
+export const athletesReady = (sport: Sport) => !!moves && libraryReady() && !!bodies[sport] && (sport !== "nfl" || football);
 export const bodyOf = (sport: Sport) => bodies[sport]!;
 
 // ── his build ───────────────────────────────────────────────────────────────
@@ -89,6 +158,119 @@ const smooth = (t: number) => {
   const x = clamp(t, 0, 1);
   return x * x * (3 - 2 * x);
 };
+
+// ── fingers ─────────────────────────────────────────────────────────────────
+// Two joints a finger, under the hand's own (docs/skeleton.md). They come after the 25 and are never in a recording: a hand
+// is given a shape, and eases to it.
+
+/** Thumb first, then pointing to little finger: knuckle, middle joint and tip, from the wrist (along the fingers, away from
+ *  the thumb, out of the palm; heights). */
+const FINGERS = {
+  /** The first bodies: fingers nearly straight and apart. */
+  flat: [
+    [[0.0405, -0.0225, 0.0155], [0.0545, -0.0367, 0.0283], [0.069, -0.045, 0.036]],
+    [[0.067, -0.0165, 0.005], [0.0895, -0.018, 0.0112], [0.115, -0.016, 0.02]],
+    [[0.069, 0.002, 0.004], [0.0935, 0.0055, 0.01], [0.122, 0.006, 0.018]],
+    [[0.0655, 0.0155, 0.0045], [0.0865, 0.0235, 0.0085], [0.113, 0.027, 0.017]],
+    [[0.059, 0.0265, 0.005], [0.0725, 0.0335, 0.01], [0.089, 0.043, 0.016]],
+  ],
+  /** The modelled man (hero.ts): already curled, closer together (`relax` in scripts/athlete/hero/base.py). */
+  eased: [
+    [[0.0385, -0.026, 0.0185], [0.044, -0.0312, 0.034], [0.057, -0.037, 0.052]],
+    [[0.067, -0.0165, 0.0055], [0.084, -0.0187, 0.013], [0.099, -0.021, 0.036]],
+    [[0.069, 0.002, 0.0065], [0.0885, 0.0036, 0.0155], [0.102, 0.006, 0.04]],
+    [[0.0655, 0.017, 0.0055], [0.0802, 0.0225, 0.013], [0.089, 0.026, 0.039]],
+    [[0.0595, 0.0265, 0.0055], [0.063, 0.032, 0.0095], [0.068, 0.035, 0.032]],
+  ],
+} as const;
+export type HandPose = keyof typeof FINGERS;
+/** Each hand's own directions in the standing mesh: along the fingers, away from the thumb, out of the palm. */
+const HANDS = ([["handp", "fingp"], ["handn", "fingn"]] as const).map(([h, f], s) => {
+  const along = J[BI[f]]!.clone().sub(J[BI[h]]!).normalize();
+  const out = new THREE.Vector3(0, 0, s ? 1 : -1).cross(along).normalize();
+  const wide = along.clone().cross(out).multiplyScalar(s ? -1 : 1);
+  return { hand: BI[h] as number, fing: BI[f] as number, along, out, wide };
+});
+interface Digit {
+  side: 0 | 1;
+  finger: number;
+  joint: number;
+  /** The joint it hangs from, and where it is in the standing mesh. */
+  on: number;
+  at: THREE.Vector3;
+  tip: THREE.Vector3;
+  /** What it bends about, and what it spreads about. */
+  bend: THREE.Vector3;
+  wide: THREE.Vector3;
+  /** How far it is bent already in the standing mesh, against the joint before it. */
+  bent: number;
+}
+const digitsOf = (pose: HandPose): Digit[] => HANDS.flatMap((h, s) =>
+  FINGERS[pose].flatMap((f, finger) => {
+    // Fingers close toward the palm; the thumb closes across it.
+    const to = finger ? h.out : h.wide.clone().multiplyScalar(0.8).addScaledVector(h.out, 0.6);
+    const p = f.map(([a, w, o]) => J[h.hand]!.clone().addScaledVector(h.along, a).addScaledVector(h.wide, w).addScaledVector(h.out, o));
+    return [0, 1].map((joint) => {
+      const d = p[joint + 1]!.clone().sub(p[joint]!).normalize();
+      const toward = (i: number) => Math.asin(clamp(p[i + 1]!.clone().sub(p[i]!).normalize().dot(to), -1, 1));
+      return { side: s as 0 | 1, finger, joint, on: joint ? NB + s * 10 + finger * 2 : finger ? h.fing : h.hand, at: p[joint]!, tip: p[joint + 1]!, bend: d.clone().cross(to).normalize(), wide: h.out.clone().multiplyScalar(s ? -1 : 1), bent: toward(joint) - (joint ? toward(0) : 0) };
+    });
+  }),
+);
+const DIGITS: Record<HandPose, Digit[]> = { flat: digitsOf("flat"), eased: digitsOf("eased") };
+/** Which of the 25 a joint belongs to (itself, or the hand a finger is on). */
+export const hostOf = (i: number) => (i < NB ? i : HANDS[i - NB < 10 ? 0 : 1]![(i - NB) % 10 > 1 ? "fing" : "hand"]);
+/** Shares a hand's corners out to its fingers. `at(i, k)` = corner i in the standing mesh, in heights. Works on any body made
+ *  from the same hand; one without fingers there is left as it was. */
+export function fingerSkin(v: number, at: (i: number, k: number) => number, bi: Uint8Array | Uint16Array, bw: Uint8Array, pose: HandPose = "flat") {
+  const digits = DIGITS[pose];
+  const q = new THREE.Vector3();
+  const seg = (p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3) => {
+    const l = a.distanceTo(b);
+    const t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y) + (p.z - a.z) * (b.z - a.z)) / l;
+    const c = clamp(t, 0, l) / l;
+    return [t, Math.hypot(p.x - mix(a.x, b.x, c), p.y - mix(a.y, b.y, c), p.z - mix(a.z, b.z, c))] as const;
+  };
+  for (let i = 0; i < v; i++) {
+    const o = i * 4;
+    for (const [s, h] of HANDS.entries()) {
+      let w = 0;
+      let top = -1;
+      for (let k = 0; k < 4; k++) if (bw[o + k]! && (bi[o + k] === h.hand || bi[o + k] === h.fing)) [w, top] = [w + bw[o + k]!, top < 0 || bw[o + k]! > bw[o + top]! ? k : top];
+      if (w < 40) continue;
+      q.set(at(i, 0), at(i, 1), at(i, 2));
+      let near = 0.016;
+      let f = -1;
+      let [t1, t2] = [0, 0];
+      for (let n = 0; n < 5; n++) {
+        const a = digits[s * 10 + n * 2]!;
+        const b = digits[s * 10 + n * 2 + 1]!;
+        const [x1, d1] = seg(q, a.at, a.tip);
+        const [x2, d2] = seg(q, b.at, b.tip);
+        if (Math.min(d1, d2) < near) [near, f, t1, t2] = [Math.min(d1, d2), n, d2 < d1 ? 1 : x1, x2];
+      }
+      if (f < 0) continue;
+      const k1 = smooth((t1 + 0.007) / 0.013);
+      const k2 = k1 * smooth((t2 + 0.005) / 0.01);
+      if (k1 < 0.02) continue;
+      const base = bi[o + top]!;
+      const rest: [number, number][] = [];
+      for (let k = 0; k < 4; k++) if (bw[o + k]! && bi[o + k] !== h.hand && bi[o + k] !== h.fing) rest.push([bi[o + k]!, bw[o + k]!]);
+      const all: [number, number][] = [[NB + s * 10 + f * 2, w * (k1 - k2)], [NB + s * 10 + f * 2 + 1, w * k2], [base, w * (1 - k1)], ...rest.sort((a, b) => b[1] - a[1])];
+      for (let k = 0; k < 4; k++) [bi[o + k], bw[o + k]] = all[k] && all[k]![1] >= 0.5 ? [all[k]![0], Math.round(all[k]![1])] : [0, 0];
+      break;
+    }
+  }
+}
+/** How a hand is held: bend of the knuckle and of the middle joint for thumb … little finger, then how far they spread. */
+const SHAPES = {
+  easy: [0.1, 0.15, 0.26, 0.36, 0.34, 0.44, 0.42, 0.5, 0.48, 0.55, 0],
+  fist: [0.45, 0.5, 0.75, 0.95, 0.85, 1.05, 0.95, 1.1, 1, 1.1, 0],
+  open: [-0.15, 0, 0.02, 0.08, 0.03, 0.08, 0.04, 0.1, 0.06, 0.12, 0.6],
+  ball: [-0.25, 0.1, 0.04, 0.2, 0.02, 0.2, 0.05, 0.2, 0.1, 0.2, 1],
+} as const;
+export type HandShape = keyof typeof SHAPES;
+const SPREAD = [-0.3, -0.13, -0.02, 0.09, 0.22] as const;
 
 const isArm = (b: string) => /^(arm|fore|twist|hand|fing)/.test(b);
 /** Where his joints are, for his build. */
@@ -137,7 +319,7 @@ export function shaper(b: Build): (x: number, y: number, z: number, bi: ArrayLik
     for (let k = 0; k < 4; k++) {
       const w = bw[at + k]!;
       if (!w) continue;
-      const i = bi[at + k]!;
+      const i = hostOf(bi[at + k]!);
       v.set(x, y, z).sub(J[i]!).applyMatrix3(S[i]!).add(to[i]!);
       ox += v.x * w;
       oy += v.y * w;
@@ -197,7 +379,7 @@ function blend(bi: ArrayLike<number>, bw: ArrayLike<number>, at: number) {
   for (let k = 0; k < 4; k++) {
     const w = bw[at + k]! / (sum || 1);
     if (!w) continue;
-    const s = stand[bi[at + k]!]!.elements;
+    const s = stand[hostOf(bi[at + k]!)]!.elements;
     for (let q = 0; q < 16; q++) e[q] = e[q]! + s[q]! * w;
   }
   return _M;
@@ -225,8 +407,8 @@ const SWAP = BONES.map((n, i) => (i < 5 ? i : BI[`${n.slice(0, -1)}${n.endsWith(
 const POSE = NB * 4 + 5;
 
 /** Adds `w` of a move at `u` (0…1) into a pose. `ref` keeps rotations on the same side so they average. */
-function add(out: Float32Array, id: Move, u: number, w: number, mirror: boolean) {
-  const c = CLIPS[id];
+function add(out: Float32Array, id: AnyMove, u: number, w: number, mirror: boolean) {
+  const c = clipOf(id);
   const A = moves!;
   let i: number;
   let j: number;
@@ -271,8 +453,40 @@ function add(out: Float32Array, id: Move, u: number, w: number, mirror: boolean)
   out[h + 4] = out[h + 4]! + w * (mirror ? p1 : n1);
 }
 /** Seconds a move lasts as recorded. */
-export const lengthOf = (id: Move) => (CLIPS[id].loop ? CLIPS[id].n : CLIPS[id].n - 1) / 30;
+export const lengthOf = (id: AnyMove) => (clipOf(id).loop ? clipOf(id).n : clipOf(id).n - 1) / 30;
 const _one = new Float32Array(POSE);
+const _cut = new Float32Array(POSE);
+/** Moves a whole pose to other ground (left, ahead, turn to his left), or back. */
+function shift(P: Float32Array, [x, z, yaw]: readonly [number, number, number], back: boolean) {
+  const h = NB * 4;
+  _q.setFromAxisAngle(UP, back ? -yaw : yaw);
+  _q2.set(P[0]!, P[1]!, P[2]!, P[3]!).premultiply(_q).toArray(P, 0);
+  _a.set(P[h]! - (back ? x : 0), 0, P[h + 2]! - (back ? z : 0)).applyQuaternion(_q);
+  [P[h], P[h + 2]] = back ? [_a.x, _a.z] : [_a.x + x, _a.z + z];
+}
+/** `w` of pose b into pose a (a's turns need not add up to one yet). */
+function blendPose(a: Float32Array, b: Float32Array, w: number, legs = w) {
+  for (let i = 0; i < NB * 4; i += 4) {
+    const k = i === 0 || i >= BI.thighp * 4 ? legs : w;
+    if (k <= 0) continue;
+    let dot = 0;
+    for (let q = 0; q < 4; q++) dot += a[i + q]! * b[i + q]!;
+    for (let q = 0; q < 4; q++) a[i + q] = a[i + q]! * (1 - k) + b[i + q]! * (dot < 0 ? -k : k);
+  }
+  for (let i = NB * 4; i < POSE; i++) a[i] = mix(a[i]!, b[i]!, legs);
+}
+/** The same for a move made whole: a smooth curve through four of its frames, so a fast arm goes round and not in straight lines. */
+function addSmooth(out: Float32Array, id: AnyMove, u: number, mirror: boolean) {
+  const last = clipOf(id).n - 1;
+  const p = clamp(u, 0, 1) * last;
+  const i = Math.min(last - 1, Math.floor(p));
+  const f = p - i;
+  const g = 1 - f;
+  add(out, id, i / last, (3 * f * f * f - 6 * f * f + 4) / 6, mirror);
+  add(out, id, (i + 1) / last, (3 * g * g * g - 6 * g * g + 4) / 6, mirror);
+  add(out, id, Math.max(0, i - 1) / last, (g * g * g) / 6, mirror);
+  add(out, id, Math.min(last, i + 2) / last, (f * f * f) / 6, mirror);
+}
 let fist: [Float32Array, Float32Array] | null = null;
 /** Hands at ease and hands closed (the library has no fingers). */
 const fists = () => (fist ??= ([["stand"], ["run"]] as const).map(([id]) => {
@@ -292,6 +506,8 @@ export interface Going {
   low: boolean;
   /** Bouncing a ball. */
   ball: boolean;
+  /** Basketball's own way of standing (hands ready, never quite still). */
+  hoops?: boolean;
   /** Start again from here (he was moved, not walked). */
   snap: boolean;
   clock: number;
@@ -301,6 +517,11 @@ export interface Going {
   rate?: number;
   /** Dribbling: the hand away from his man (1 right, −1 left). */
   safe?: number;
+  /** He is drawn on ground of his own (two men in a tackle share theirs): where the game has him from there (heights), and
+   *  which way he faces. */
+  from?: readonly [x: number, z: number, yaw: number] | null;
+  /** Basketball: which standing loop he settles into (or the ordinary one). */
+  stand?: Move;
 }
 
 // ── a figure of the pose a sport wants ──────────────────────────────────────
@@ -349,9 +570,28 @@ export class Athlete {
   private pose = new Float32Array(POSE);
   private twist = 0;
   private lean = [0, 0];
-  private one: { id: Move; t: number; T: number; from: number; to: number; mirror: boolean; k: number; in: number; out: number; hold: boolean; at: number; top: boolean } | null = null;
+  private one: { id: AnyMove; t: number; T: number; from: number; to: number; mirror: boolean; k: number; in: number; out: number; hold: boolean; at: number; top: boolean; far: number } | null = null;
+  /** The shape he was in when a new move cut the last one off, and how long ago. */
+  private cut: { p: Float32Array; t: number; at: readonly [number, number, number]; world: boolean } | null = null;
+  /** Where he is drawn in the scene and which way that faces. */
+  private spot(): readonly [number, number, number] {
+    this.root.updateWorldMatrix(true, false);
+    const e = this.root.matrixWorld.elements;
+    return [e[12]!, e[14]!, Math.atan2(e[8]!, e[10]!)];
+  }
+  /** The ground his move is on (Going.from), this frame. */
+  private ground: readonly [number, number, number] | null = null;
   /** How much of a move his legs take part in (a passer on the run keeps running). */
   private below = 1;
+  /** The finger joints, after the 25 (basketball bodies). */
+  private readonly digits: THREE.Bone[] = [];
+  /** Whether this skeleton has them: a body may only be tied to finger joints if it does. */
+  get hasFingers() {
+    return this.digits.length > 0;
+  }
+  private readonly curl = [new Float32Array(SHAPES.easy), new Float32Array(SHAPES.easy)] as const;
+  /** What each hand is doing (his left, his right). */
+  readonly shape: [HandShape, HandShape] = ["easy", "easy"];
   /** Fingers closed round something, each hand 0…1. */
   readonly grip = [0, 0];
   /** Each foot's place on the floor while it is planted (scene), and how far it is off the recording. */
@@ -374,6 +614,8 @@ export class Athlete {
   constructor(
     readonly H: number,
     build: Build = PLAIN_BUILD,
+    /** Finger joints, for a body whose hands were made this way. */
+    private readonly hands: HandPose | null = null,
   ) {
     this.at = jointsOf(build);
     BONES.forEach((_, i) => {
@@ -385,6 +627,13 @@ export class Athlete {
       (pa < 0 ? this.root : this.bones[pa]!).add(b);
       this.bones.push(b);
     });
+    if (hands)
+      for (const d of DIGITS[hands]) {
+        const b = new THREE.Bone();
+        b.position.copy(d.at).sub(d.on < NB ? J[d.on]! : DIGITS[hands][d.on - NB]!.at).multiplyScalar(H);
+        (d.on < NB ? this.bones[d.on]! : this.digits[d.on - NB]!).add(b);
+        this.digits.push(b);
+      }
     this.headAnchor.position.set(0, 0.848 - this.at[BI.head]!.y, -this.at[BI.head]!.z).multiplyScalar(H);
     this.headAnchor.scale.setScalar(HEAD_BIG);
     this.bones[BI.head]!.add(this.headAnchor);
@@ -394,28 +643,38 @@ export class Athlete {
   bind(mesh: THREE.SkinnedMesh) {
     this.root.add(mesh);
     this.root.updateMatrixWorld(true);
-    mesh.bind(new THREE.Skeleton(this.bones));
+    mesh.bind(new THREE.Skeleton([...this.bones, ...this.digits]));
   }
 
   /** The same for a mesh measured in heights (shared by everyone of that build). */
   bindHeights(mesh: THREE.SkinnedMesh) {
     this.root.add(mesh);
     const inverse = this.at.map((p) => new THREE.Matrix4().makeScale(this.H, this.H, this.H).setPosition(-p.x * this.H, -p.y * this.H, -p.z * this.H));
-    mesh.bind(new THREE.Skeleton(this.bones, inverse), new THREE.Matrix4());
+    for (const d of this.hands ? DIGITS[this.hands] : []) {
+      const p = d.at.clone().sub(J[hostOf(d.on)]!).add(this.at[hostOf(d.on)]!);
+      inverse.push(new THREE.Matrix4().makeScale(this.H, this.H, this.H).setPosition(-p.x * this.H, -p.y * this.H, -p.z * this.H));
+    }
+    mesh.bind(new THREE.Skeleton([...this.bones, ...this.digits], inverse), new THREE.Matrix4());
   }
 
   /** Plays one move over his running. `from`…`to` = which part of it, in `T` seconds; `hold` = stay at its end; `top` = only
-   *  from the waist up while he is moving. */
-  play(id: Move, T = lengthOf(id), o: { from?: number; to?: number; mirror?: boolean; in?: number; out?: number; hold?: boolean; top?: boolean } = {}) {
+   *  from the waist up while he is moving; `far` = stretches how far it carries him (two men of different heights on one ground). */
+  play(id: AnyMove, T = lengthOf(id), o: { from?: number; to?: number; mirror?: boolean; in?: number; out?: number; hold?: boolean; top?: boolean; far?: number } = {}) {
     if (!this.one) this.below = this.going < 0.4 ? 1 : 0;
-    this.one = { id, t: 0, T, from: o.from ?? 0, to: o.to ?? 1, mirror: o.mirror ?? false, k: 0, in: o.in ?? 0.1, out: o.out ?? 0.16, hold: o.hold ?? false, at: -1, top: o.top ?? false };
+    // One move cut off by another goes on from the shape he is in.
+    if (this.one && this.one.k > 0.25) {
+      // (On ground of its own, a move stays where it was in the world, not where he is by now.)
+      this.cut = { p: this.pose.slice(), t: 0, at: this.spot(), world: !!this.ground };
+    }
+    this.one = { id, t: 0, T, from: o.from ?? 0, to: o.to ?? 1, mirror: o.mirror ?? false, k: 0, in: o.in ?? 0.1, out: o.out ?? 0.16, hold: o.hold ?? false, at: -1, top: o.top ?? false, far: o.far ?? 1 };
   }
   stop() {
     this.one = null;
+    this.cut = null;
     this.square = this.grounded = false;
   }
   get playing(): Move | null {
-    return this.one?.id ?? null;
+    return (this.one?.id ?? null) as Move | null;
   }
   /** Ends a held move, easing back to running. */
   release(out = 0.18) {
@@ -429,18 +688,99 @@ export class Athlete {
     o.out = out;
     o.T = 1 + out;
   }
+  /** Ends whatever he is doing, held or not, easing back to running. */
+  quit(out = 0.2) {
+    const o = this.one;
+    if (!o || (!o.hold && o.T - o.t < out)) return;
+    o.hold = true;
+    this.release(out);
+  }
+  /** Lets a move the game was steering (`seek`) run on by itself from where it is. */
+  runOut(out = 0.2, top = true) {
+    const o = this.one;
+    if (!o || !o.hold) return;
+    if (o.at >= 0) o.from = o.at;
+    o.to = 1;
+    o.at = -1;
+    o.hold = false;
+    o.T = Math.max(out + 0.02, (1 - o.from) * lengthOf(o.id));
+    o.t = 0;
+    o.in = 1e-4;
+    o.out = out;
+    o.top = top;
+  }
+  /** He is at the end of a move that is held there (or was told to stay). */
+  get holdsOn() {
+    const o = this.one;
+    return !!o && o.hold && (o.at >= 0 || o.t >= o.T);
+  }
+  /** Stays just as he is in the move he is playing. */
+  stay() {
+    const o = this.one;
+    if (!o) return;
+    o.at = o.at >= 0 ? o.at : mix(o.from, o.to, clamp(o.t / o.T, 0, 1));
+    o.hold = true;
+  }
+  /** The ball in the move he is playing: how much each hand has it, or null once it is gone. */
+  holding(): [number, number] | null {
+    const o = this.one;
+    const c = o && clipOf(o.id);
+    if (!o || !c || c.b === undefined || !moves) return null;
+    const f = Math.round((o.at >= 0 ? o.at : mix(o.from, o.to, clamp(o.t / o.T, 0, 1))) * (c.n - 1));
+    if (moves[c.b + f * 5 + 1]! < 0) return null;
+    const [p, n] = [moves[c.b + f * 5 + 3]! / 1000, moves[c.b + f * 5 + 4]! / 1000];
+    return o.mirror ? [n, p] : [p, n];
+  }
+  /** Where the ball is in the move he is playing (his space, heights), whoever has it. False if that move has no ball. */
+  ballIn(out: THREE.Vector3): boolean {
+    const o = this.one;
+    const c = o && (CLIPS[o.id as Move] as { n: number; b?: number });
+    if (!o || !c || c.b === undefined || !moves) return false;
+    const p = (o.at >= 0 ? o.at : mix(o.from, o.to, clamp(o.t / o.T, 0, 1))) * (c.n - 1);
+    const i = Math.min(c.n - 2, Math.floor(p));
+    const at = (k: number) => mix(moves![c.b! + i * 5 + k]!, moves![c.b! + (i + 1) * 5 + k]!, p - i) / 1e4;
+    out.set(o.mirror ? -at(0) : at(0), at(1), at(2));
+    return true;
+  }
   /** Square his chest to the front while a move plays (a shooter faces the rim however the recorded one stood). */
   square = false;
   /** The game lifts him off the floor itself: the recording's own jump is taken out. */
   grounded = false;
+  /** How much of him the move he is playing has just now (0…1), and how far through it he is. */
+  get inMove(): number {
+    return this.one?.k ?? 0;
+  }
+  get through(): number {
+    return this.one ? clamp(this.one.t / this.one.T, 0, 1) : 1;
+  }
   /** Puts the running one-off move at a spot of its own (0…1) instead of letting it run. */
   seek(u: number) {
     if (this.one) this.one.at = u;
   }
 
+  /** The way he holds himself when he isn't going anywhere, over the plain standing one: a stance, the pocket, locked up with a
+   *  man. The last is the one he is easing into. */
+  private bases: { id: AnyMove; mirror: boolean; u: number; k: number; rate: number; out: boolean }[] = [];
+  base(id: AnyMove | null, mirror = false, phase = 0, rate = 1) {
+    const now = this.bases[this.bases.length - 1];
+    if (!id) for (const b of this.bases) b.out = true;
+    else if (!now || now.out || now.id !== id || now.mirror !== mirror) {
+      if (this.bases.length > 2) this.bases.shift();
+      this.bases.push({ id, mirror, u: phase, k: 0, rate, out: false });
+    }
+  }
+  /** How much his legs are walking and not standing in that pose. */
+  private afoot = 0;
+  /** Bows him further forward when he runs (radians): a back runs lower than a lineman. */
+  bow = 0;
+
   private walk: Matcher | null = null;
   /** 0 = moving, 1 = standing where he is. */
   private calm = 1;
+  private handsUp = 0;
+  private stood: Move | null = null;
+  private stoodWas: Move | null = null;
+  private stoodK = 1;
   private rest = 9;
 
   /** Work out his pose for how he is going. */
@@ -481,10 +821,72 @@ export class Athlete {
       const q = smooth((v - 0.8) / 1.2);
       for (const b of [BI.fingp, BI.fingn]) for (let n = 0; n < 4; n++) P[b * 4 + n] = mix(f[0]![b * 4 + n]!, f[1]![b * 4 + n]!, q) * (1 - k);
     }
-    if (k > 0) add(P, g.ball ? "hset" : g.low ? "dset" : "stand", g.ball ? this.ballBeat : g.clock * 0.5 + g.seed, k, false);
+    // On defense his hands stay up and busy whatever his feet do, until it is a run.
+    const busy = g.low && g.hoops && !g.ball ? 0.85 * (1 - smooth((v - 1.3) / 0.7)) : 0;
+    this.handsUp += (busy - this.handsUp) * ease(7);
+    const hw = this.handsUp * (1 - k);
+    if (hw > 0.01) {
+      _one.fill(0);
+      add(_one, "guard", g.clock / lengthOf("guard") + g.seed, 1, g.seed > 0.5);
+      for (let i = BI.clavp * 4; i < BI.thighp * 4; i += 4) {
+        let dot = 0;
+        for (let q = 0; q < 4; q++) dot += P[i + q]! * _one[i + q]!;
+        const w = this.handsUp;
+        for (let q = 0; q < 4; q++) P[i + q] = P[i + q]! * (1 - w) + _one[i + q]! * (dot < 0 ? -w : w) * (1 - k);
+      }
+    }
+    if (k > 0) {
+      const id = g.ball ? "hset" : g.hoops ? (g.low ? "guard" : (g.stand ?? "idle")) : g.low ? "dset" : "stand";
+      // From one way of standing into another over half a second, not all at once.
+      if (id !== this.stood) {
+        this.stoodWas = this.stood && this.calm > 0.5 && !g.snap ? this.stood : null;
+        this.stood = id;
+        this.stoodK = this.stoodWas ? 0 : 1;
+      }
+      this.stoodK = Math.min(1, this.stoodK + g.dt * 2.2);
+      const m = smooth(this.stoodK);
+      const at = (x: Move) => (x === "hset" ? this.ballBeat : (g.hoops ? g.clock / lengthOf(x) : g.clock * 0.5) + g.seed);
+      add(P, id, at(id), k * m, false);
+      if (m < 1 && this.stoodWas) add(P, this.stoodWas, at(this.stoodWas), k * (1 - m), false);
+    }
     this.lean[0] = this.lean[0]! + (clamp(g.al * 0.013, -0.15, 0.15) - this.lean[0]!) * ease(9);
     this.lean[1] = this.lean[1]! + (clamp(g.af * 0.008, -0.08, 0.1) - this.lean[1]!) * ease(9);
 
+    if (this.bases.length) {
+      // Legs only while he is on the spot: moving, his feet are the recording's.
+      // (Eased, or a man being pushed about would have two pairs of feet.)
+      this.afoot += (smooth((v - 0.14) / 0.34) - this.afoot) * ease(5);
+      const feet = 1 - this.afoot;
+      for (const b of this.bases) {
+        b.u += (g.dt * b.rate) / lengthOf(b.id);
+        b.k = g.snap && !b.out ? 1 : clamp(b.k + (b.out ? -g.dt / 0.22 : g.dt / 0.26), 0, 1);
+        _one.fill(0);
+        add(_one, b.id, b.u, 1, b.mirror);
+        blendPose(P, _one, smooth(b.k), smooth(b.k) * feet);
+      }
+      const last = this.bases[this.bases.length - 1]!;
+      this.bases = !last.out && last.k >= 1 ? [last] : this.bases.filter((b) => !b.out || b.k > 0);
+    }
+    // What he was doing, seen from the ground his move is drawn on.
+    this.ground = g.from ?? null;
+    if (g.from) shift(P, g.from, false);
+    if (this.cut) {
+      const c = this.cut;
+      c.t += g.dt;
+      const w = 1 - smooth(c.t / 0.22);
+      if (w <= 0 || g.snap || !this.one) this.cut = null;
+      else {
+        const p = _cut;
+        p.set(c.p);
+        if (c.world || g.from) {
+          const [x, z, yaw] = this.spot();
+          const [dx, dz] = [(c.at[0] - x) / this.H, (c.at[1] - z) / this.H];
+          const [cs, sn] = [Math.cos(yaw), Math.sin(yaw)];
+          shift(p, [dx * cs - dz * sn, dx * sn + dz * cs, c.at[2] - yaw], false);
+        }
+        blendPose(P, p, w);
+      }
+    }
     const o = this.one;
     if (o) {
       o.t += g.dt;
@@ -497,9 +899,12 @@ export class Athlete {
         this.below += ((o.top && v > 0.4 ? 0 : 1) - this.below) * ease(9);
         const kb = o.top ? o.k * this.below : o.k;
         _one.fill(0);
-        add(_one, o.id, o.at >= 0 ? o.at : mix(o.from, o.to, clamp(u, 0, 1)), 1, o.mirror);
+        const at = o.at >= 0 ? o.at : mix(o.from, o.to, clamp(u, 0, 1));
+        if (o.id in CLIPS && "marks" in CLIPS[o.id as Move]) addSmooth(_one, o.id, at, o.mirror);
+        else add(_one, o.id, at, 1, o.mirror);
         // (The recorded spin travels; here the game moves him.)
-        if (o.id === "spin" || o.id === "layup") _one[NB * 4] = _one[NB * 4 + 2] = 0;
+        if (o.id === "spin") _one[NB * 4] = _one[NB * 4 + 2] = 0;
+        if (o.far !== 1) [_one[NB * 4], _one[NB * 4 + 2]] = [_one[NB * 4]! * o.far, _one[NB * 4 + 2]! * o.far];
         for (let i = 0; i < NB; i++) {
           const w = i === 0 || i >= BI.thighp ? kb : o.k;
           const n = i * 4;
@@ -526,6 +931,7 @@ export class Athlete {
     const h = NB * 4;
     for (let i = 0; i < NB; i++) q(i).fromArray(P, i * 4);
     for (const s of [0, 1] as const) if (this.grip[s]! > 0.01) q(s ? BI.fingn : BI.fingp).slerp(_q.setFromAxisAngle(CURL[s], 0.85), this.grip[s]!);
+    if (this.digits.length) this.fingers(snap ? 1 : 1 - Math.exp(-16 * dt));
     const hip = bones[0]!.position.set(P[h]!, (this.grounded ? Math.min(P[h + 1]!, 0.562) : P[h + 1]!) + this.lift, P[h + 2]!);
     const free = 1 - (this.one?.k ?? 0) * (this.one?.top ? this.below : 1);
     // Hips turn the way he runs; the trunk turns back.
@@ -546,7 +952,7 @@ export class Athlete {
     // He leans the way he is cutting, from the ground up.
     if (d.body < 1) {
       const k = (1 - d.body) * free;
-      _q.setFromAxisAngle(_x.set(0, 0, 1), -this.lean[0]! * k).multiply(_q2.setFromAxisAngle(_x.set(1, 0, 0), this.lean[1]! * k));
+      _q.setFromAxisAngle(_x.set(0, 0, 1), -this.lean[0]! * k).multiply(_q2.setFromAxisAngle(_x.set(1, 0, 0), this.lean[1]! * k + this.bow * k * smooth((this.going - 1.2) / 1)));
       q(0).premultiply(_q);
       hip.applyQuaternion(_q);
     }
@@ -609,6 +1015,7 @@ export class Athlete {
         q(l + 3).slerp(ONE, lw);
       }
     }
+    this.cushion(dt, snap, 0, BI.clavp);
     this.root.updateMatrixWorld(true);
     // (A recording that is already low goes no lower.)
     const room = this.sink > 0 ? clamp((P[h + 1]! - 0.455) / 0.06, 0, 1) : 1;
@@ -680,6 +1087,68 @@ export class Athlete {
       const a = s ? BI.armn : BI.armp;
       const at = bones[a + 3]!.getWorldPosition(_c);
       this.bend(a, _t.copy(d.reach[s]!).multiplyScalar(H).applyMatrix4(this.root.matrixWorld).lerp(at, 1 - k), false);
+    }
+    // (Arms last: once they have been put where the game wants them.)
+    this.cushion(dt, snap, BI.clavp, BI.thighp);
+    this.newborn = false;
+    this.bones[BI.chest]!.updateWorldMatrix(false, true);
+  }
+
+  /** Every joint as it was asked for last frame, as it was shown, and what is still left of a jump between the two. */
+  private asked: Float32Array | null = null;
+  private shown = new Float32Array(NB * 4);
+  private left = new Float32Array(NB * 4);
+  private leftK = new Float32Array(NB);
+  private newborn = true;
+  /** Off for a move that really does whip an arm round (behind the back). */
+  soft = true;
+  /** He really is turning fast (a spin, a tackle), or his ground has changed under him: the hips and trunk are left as asked. */
+  turning = false;
+  /** Nobody's joint turns a quarter of the way round in a sixtieth of a second. When two poses that don't meet follow each
+   *  other, he starts from the one he was in and the difference dies away. */
+  private cushion(dt: number, snap: boolean, from: number, to: number) {
+    const fresh = !this.asked || snap || this.newborn;
+    // (A whip starts nothing new, but what is left of the way in still dies away.)
+    const whip = from > 0 ? !this.soft : this.turning;
+    const A = (this.asked ??= new Float32Array(NB * 4));
+    // (How far a joint may honestly turn in this frame: a shooter's wrist and a sprinter's shin are the quickest.)
+    const most = 24 * Math.max(dt, 1 / 120);
+    // (Not his legs: his feet have their own way of staying where they are.)
+    for (let i = from; i < to; i++) {
+      const q = this.bones[i]!.quaternion;
+      const o = i * 4;
+      if (fresh) this.leftK[i] = 0;
+      else if (!whip) {
+        _q.fromArray(A, o);
+        if (q.angleTo(_q) > most * (i < 5 ? 0.45 : 1)) {
+          _q2.copy(q).invert().premultiply(_qa.fromArray(this.shown, o));
+          if (_q2.w < 0) _q2.set(-_q2.x, -_q2.y, -_q2.z, -_q2.w);
+          _q2.toArray(this.left, o);
+          this.leftK[i] = 1;
+        }
+      }
+      q.toArray(A, o);
+      if (this.leftK[i]! > 0) {
+        const u = 1 - (this.leftK[i] = Math.max(0, this.leftK[i]! - dt / 0.2));
+        _q2.identity().slerp(_q.fromArray(this.left, o), (1 - u) ** 3 * (1 + 3 * u + 6 * u * u));
+        q.premultiply(_q2);
+      }
+      q.toArray(this.shown, o);
+    }
+  }
+  /** Each hand on its way to the shape asked of it. */
+  private fingers(k: number) {
+    for (const s of [0, 1] as const) {
+      const c = this.curl[s];
+      const to = SHAPES[this.shape[s]];
+      // (The fingers do the closing now, not the whole paddle.)
+      this.bones[HANDS[s]!.fing]!.quaternion.slerp(ONE, 0.85);
+      for (let i = 0; i < c.length; i++) c[i] = c[i]! + (to[i]! - c[i]!) * k;
+      for (let i = 0; i < 10; i++) {
+        const d = DIGITS[this.hands!][s * 10 + i]!;
+        const q = this.digits[s * 10 + i]!.quaternion.setFromAxisAngle(d.bend, c[i]! - (d.bent - DIGITS.flat[s * 10 + i]!.bent));
+        if (!d.joint) q.premultiply(_q.setFromAxisAngle(d.wide, SPREAD[d.finger]! * c[10]!));
+      }
     }
   }
 
@@ -786,7 +1255,12 @@ export class Athlete {
     // (A straight arm looks like a plank: a little short of all of it.)
     const far = 0.31 * this.H;
     if (_p3.length() > far) _p3.setLength(far);
-    this.bend(s ? BI.armn : BI.armp, _p3.add(sh).lerp(wrist, 1 - k), true, 3);
+    // On its way there it swings round in front of him: a straight line from his hip to over his head goes through his shoulder.
+    wrist.sub(sh);
+    const long = mix(wrist.length(), _p3.length(), k);
+    const apart = 1 - wrist.dot(_p3) / (wrist.length() * _p3.length() || 1);
+    _p3.lerp(wrist, 1 - k).add(_v3.set(s ? -0.35 : 0.35, 0, 1).applyQuaternion(this.root.quaternion).multiplyScalar(Math.sin(Math.PI * k) * 0.3 * this.H * clamp(apart - 0.3, 0, 1)));
+    this.bend(s ? BI.armn : BI.armp, _p3.setLength(long).add(sh), true, 3);
   }
   /** Puts a hand on a ball: the palm turned to its middle (`at`, scene) and lying on its skin, `r` away. */
   hug(s: 0 | 1, at: THREE.Vector3, r: number, k: number) {

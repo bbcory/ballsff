@@ -6,6 +6,7 @@
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, GameAsk, GameMode, GameResult, Stage, Step, WorldKit } from "./contract";
 import { badgesAfter, birthday, blankBuild, budget, clamp, growFrom, labelsOf, loadCost, type BadgeUp, type Gain } from "./math";
+import { categories, fitBadges } from "./badge-points";
 import { abilitiesOf } from "./pie";
 import { advance, answer, newStory, relOf } from "./story/engine";
 import type { Effect, Scene, StoryNow } from "./story/types";
@@ -21,6 +22,8 @@ export interface Out {
   save: CareerSave;
   gains?: Gain[];
   badges?: BadgeUp[];
+  /** Badge points he unlocked, by category. */
+  points?: { name: string; n: number }[];
   notes: string[];
   facts: Fact[];
 }
@@ -59,7 +62,7 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
     body: n.build.body,
     ceil: { ...blankBuild(t, n.build.body).ceil, ...n.build.ceil },
     // The pies stay with him: they are what his abilities come from and what feats can't push past.
-    ...(n.build.pie ? { pie: n.build.pie, ...(sport === "nba" ? { sig: abilitiesOf(t, n.build.pie).main.slice.main.id } : {}) } : {}),
+    ...(n.build.pie ? { pie: n.build.pie, ...(sport === "nba" ? { sig: abilitiesOf(t, n.build.pie).main.ability.id } : {}) } : {}),
     now: t.start(n.build, age),
     part: {},
     points: 0,
@@ -108,7 +111,16 @@ export function badgeBudget(k: Kit, s: CareerSave): number {
   const now = k.world.now(s.world, s.player);
   return budget(now.stage, k.world.history(s.world).filter((l) => l.stage === "pro").length, ovrOf(k, s.player));
 }
+/** Badge points unlocked between two versions of him. */
+function unlocked(k: Kit, was: CareerPlayer, now: CareerPlayer): { name: string; n: number }[] {
+  const t = tableOf(k, now);
+  if (!t || !now.pie) return [];
+  const before = new Map(categories(t, was, k.engine.badges).map((c) => [c.k, c.have]));
+  return categories(t, now, k.engine.badges).map((c) => ({ name: c.name, n: c.have - (before.get(c.k) ?? 0) })).filter((x) => x.n > 0);
+}
 function fitLoadouts(k: Kit, s: CareerSave): CareerSave {
+  const t = tableOf(k, s.player);
+  if (t && s.player.pie) return { ...s, player: fitBadges(t, s.player, k.engine.badges, k.world.now(s.world, s.player).stage, featsOf(s)) };
   const max = badgeBudget(k, s);
   const loadouts = s.player.loadouts.map((l) => {
     let x = l.filter((id) => s.player.badges[id]?.tier);
@@ -143,7 +155,7 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
     const [was, is] = [ovrOf(k, s.player), ovrOf(k, save.player)];
     notes.push(`${n} games went by.${is > was ? ` You went from a ${was} to a ${is}.` : ` You're still a ${is}.`}`);
   }
-  return { save, notes, facts: step.facts, ...(n ? { badges } : {}) };
+  return { save, notes, facts: step.facts, points: unlocked(k, s.player, save.player), ...(n ? { badges } : {}) };
 }
 
 /** How well he's taught: his staff, and how much film he watches. */
@@ -188,7 +200,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   const followers = followersAfter(s, now.stage, ovrOf(k, s.player), r.grade);
   const mid2: CareerSave = { ...take(k, mid, step, extra), story: { ...s.story, followers } };
   const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }));
-  return { save, gains: grown.gains, badges: b.ups, notes: step.notes ?? [], facts: [...extra, ...step.facts] };
+  return { save, gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes: step.notes ?? [], facts: [...extra, ...step.facts] };
 }
 export function simGame(k: Kit, s: CareerSave, todo: string): Out & { result: GameResult; ask: GameAsk } {
   const ask = askFor(k, s, todo, "sim");

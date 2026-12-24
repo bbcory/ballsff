@@ -1,0 +1,73 @@
+// How good the movement is in real five-on-five play, as numbers: meter.html?s=60&seeds=1,2,3
+// Nothing is drawn. For each seed the computer plays both teams; every joint is watched 60 times a second.
+//  slide  how fast a foot on the floor travels (feet a second)      tip   how far a planted shoe is off flat (degrees)
+//  (jerks are measured against where the game has put him: a player the game itself moves in one step is not counted)
+//  jerks  a hand, foot or head changing speed impossibly fast, for each player and minute, by what he was doing
+//  gap    from his nearest palm to the ball's skin while he holds it (inches)
+// The answer is in window.meter and on the page.
+import * as THREE from "three";
+import { Court3D } from "@/components/rebuild/nba/gameday/court3d";
+import { BI, loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { JOINTS } from "@/components/rebuild/athlete/athlete-data";
+import { HoopSim, MOVES } from "@/lib/rebuild/nba/play/sim";
+import { CT } from "@/lib/rebuild/nba/play/court";
+const q = new URLSearchParams(location.search), secs = Number(q.get("s") ?? 60), seeds = (q.get("seeds") ?? "1,2,3").split(",").map(Number);
+await loadAthletes("nba");
+if (q.get("new")) { const { loadHero } = await import("@/components/rebuild/athlete/hero"); await Promise.all([loadHero(1), loadHero(2)]); }
+const man = (i: number) => ({ id: "c" + i, n: "M Player", j: String(4 + i * 3), p: ["PG", "SG", "SF", "PF", "C"][i % 5], ht: 74 + (i % 5) * 3, wt: 190 + (i % 5) * 18, a: new Proxy({}, { get: () => Number(q.get("r") ?? 78), has: () => true }), td: { us: 50, t3: 40, rim: Number(q.get("rim") ?? 60), fd: 50 } });
+const kits = [{ c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morristown", name: "Morris" }, { c: "#1d4f91", c2: "#f4f4f2", ab: "HAR", city: "Harbor", name: "Harbor" }] as [never, never];
+const court = new Court3D(document.getElementById("c") as HTMLCanvasElement, kits[0], kits[1]);
+court.resize(320, 180);
+const WATCH = [["hand", BI.handp], ["hand", BI.handn], ["foot", BI.footp], ["foot", BI.footn], ["head", BI.head]] as const;
+const FEET = [[BI.footp, BI.toep], [BI.footn, BI.toen]] as const;
+const flatSide = FEET.map(([f, t]) => { const d = new THREE.Vector3(JOINTS[t]![0] - JOINTS[f]![0], 0, JOINTS[t]![2] - JOINTS[f]![2]).normalize(); return new THREE.Vector3(0, 1, 0).cross(d); });
+const v = new THREE.Vector3(), w = new THREE.Vector3(), Q = new THREE.Quaternion();
+const slide: number[] = [], tip: number[] = [], gap: Record<string, number[]> = {}, jerks: Record<string, Record<string, number>> = {}, time: Record<string, number> = {}, worst: { g: number; seed: number; t: number; who: number; part: string; doing: string; on: string }[] = [];
+// Dunks and layups one by one: how many of each, and which frame of the clip its jerks fall on (&r=88&rim=95&deep=1: many of them).
+const each: Record<string, { n: number; at: Record<string, number> }> = {}; const lastOn: string[] = [];
+const frameMs: number[] = [];
+let ms = 0, frames = 0; const shots: Record<string, number> = {};
+for (const seed of seeds) {
+  const sim = new HoopSim({ seed, off: [0, 1, 2, 3, 4].map(man), def: [5, 6, 7, 8, 9].map(man), mode: "half", human: [false, false] } as never) as any;
+  const past = sim.ents.map(() => WATCH.map(() => [] as THREE.Vector3[])), toes = sim.ents.map(() => FEET.map(() => new THREE.Vector3())), was: string[] = [], had: string[] = [];
+  let quiet = 30;
+  for (let f = 0; f < secs * 60; f++) {
+    sim.step(); court.events(sim, sim.events.splice(0));
+    const a = performance.now(); court.frame(sim, kits, 1 / 60, 0, false); const took = performance.now() - a; ms += took; frameMs.push(took); frames++;
+    const moved = sim.ents.some((e: any, i: number) => { const p = (court as any).rigs[i]; const x = p.root.position; const k = p.__x && Math.hypot(p.__x[0] - x.x, p.__x[1] - x.z) > 2; p.__x = [x.x, x.z]; return k; });
+    if (moved) quiet = 12; else quiet--;
+    sim.ents.forEach((e: any, i: number) => {
+      const rig = (court as any).rigs[i], ath = rig.ath; if (!ath) return;
+      const has = sim.ball.state === "held" && sim.ball.holder === i;
+      const doing = e.shot ? e.shot.kind : e.since < 40 && had[i] ? "after " + had[i] : has ? (e.mv > 0 ? "move " + MOVES[e.mk] : e.caught < 20 ? "catch" : "dribble") : e.stun > 0 ? "beaten" : e.jump > 0 || e.z > 0.05 ? "jump" : e.side === 1 ? "defense" : "off ball";
+      if (e.shot && !was[i]?.startsWith(e.shot.kind)) shots[e.shot.kind] = (shots[e.shot.kind] ?? 0) + 1;
+      if (e.shot) had[i] = e.shot.kind; else if (e.since > 40) had[i] = "";
+      was[i] = doing; time[doing] = (time[doing] ?? 0) + 1 / 3600;
+      ath.root.updateMatrixWorld(true);
+      const H = rig.H, on = String(ath.playing ?? ""), fin = /^[dljf]_/.test(on);
+      if (fin && lastOn[i] !== on) (each[on] ??= { n: 0, at: {} }).n++;
+      lastOn[i] = on;
+      WATCH.forEach(([part, b], k) => {
+        const h = past[i][k]; h.push(ath.bones[b].getWorldPosition(new THREE.Vector3()).sub(rig.root.position)); if (h.length > 4) h.shift();
+        if (h.length < 4 || quiet > 0) return;
+        // Change of speed from one frame to the next, against the frame before that.
+        const g = v.copy(h[3]).sub(h[2]).sub(w.copy(h[2]).sub(h[1])).length() * 3600;
+        if (g > 2200) { if (fin) { const k = part + " " + Math.round(rig.shotF) + (e.shot ? "" : " out") + (rig.rimHold ? " hang" : ""); each[on]!.at[k] = (each[on]!.at[k] ?? 0) + 1; }
+          (jerks[doing] ??= {})[part] = (jerks[doing]![part] ?? 0) + 1; worst.push({ g: Math.round(g), seed, t: +(f / 60).toFixed(2), who: i, part, doing, on: `${ath.playing ?? "-"}${e.stun > 0 ? " stun" + e.stun : ""} arms ${(rig.armR as number).toFixed(1)}/${(rig.armL as number).toFixed(1)} bit ${rig.bit?.k ?? "-"} inc ${(court as any).ctx.incoming >= 0} mw ${(rig.mw as number).toFixed(1)}` }); }
+      });
+      FEET.forEach(([ft, to], k) => {
+        const p = ath.bones[to].getWorldPosition(v), o = toes[i][k];
+        if (e.z < 0.02 && p.y < 0.024 * H && o.y < 0.024 * H && quiet <= 0) {
+          slide.push(Math.hypot(p.x - o.x, p.z - o.z) * 60);
+          tip.push(Math.abs(THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(w.copy(flatSide[k]!).applyQuaternion(ath.bones[ft].getWorldQuaternion(Q)).y, -1, 1)))));
+        }
+        o.copy(p);
+      });
+      if (has && quiet <= 0) { const r = [0, 1].map((s) => ath.palm(s, v).distanceTo(rig.ballPos) - CT.ballR); if (doing !== "dribble" && !doing.startsWith("move")) (gap[doing] ??= []).push(Math.min(...r) * 12); }
+    });
+  }
+}
+const mean = (a: number[]) => +(a.reduce((x, y) => x + y, 0) / Math.max(1, a.length)).toFixed(2), pct = (a: number[], p: number) => +([...a].sort((x, y) => x - y)[Math.floor(a.length * p)] ?? 0).toFixed(2);
+const perMove = Object.fromEntries(Object.entries(each).map(([k, o]) => [k, { n: o.n, jerksEach: +(Object.values(o.at).reduce((a, b) => a + b, 0) / o.n).toFixed(2), at: Object.entries(o.at).sort((a, b) => b[1] - a[1]).slice(0, 6).map((x) => x.join(" x")).join(", ") }]));
+const out = q.get("deep") ? { perMove, jerksAll: +(Object.values(jerks).flatMap((o) => Object.values(o)).reduce((a, b) => a + b, 0) / Object.values(time).reduce((a, b) => a + b, 0)).toFixed(1), shots } : { slide: [mean(slide), pct(slide, 0.95)], tip: [mean(tip), pct(tip, 0.95)], gap: Object.fromEntries(Object.entries(gap).map(([k, a]) => [k, [mean(a), pct(a, 0.95)]])), jerks: Object.fromEntries(Object.entries(jerks).map(([k, o]) => [k, Object.fromEntries(Object.entries(o).map(([p, n]) => [p, +(n / time[k]!).toFixed(1)]))])), jerksAll: +(Object.values(jerks).flatMap((o) => Object.values(o)).reduce((a, b) => a + b, 0) / Object.values(time).reduce((a, b) => a + b, 0)).toFixed(1), shots, msAFrame: +(ms / frames).toFixed(2), msUsual: pct(frameMs, 0.5), msSlow: pct(frameMs, 0.99), msWorst: [...frameMs].sort((x, y) => y - x).slice(0, 6).map(Math.round), worst: Object.values(worst.sort((a, b) => b.g - a.g).reduce((o: Record<string, typeof worst>, x) => { const k = x.doing + x.part; if ((o[k] ??= []).length < 3 && !o[k]!.some((y) => y.seed === x.seed && y.who === x.who && Math.abs(y.t - x.t) < 1)) o[k]!.push(x); return o; }, {})).flat().map((x) => `${x.doing} ${x.part} ${x.g} seed ${x.seed} t ${x.t} who ${x.who} on ${x.on}`) };
+(window as any).meter = out; document.body.append(Object.assign(document.createElement("pre"), { textContent: JSON.stringify(out, null, 1), style: "color:#fff" })); document.title = "done";

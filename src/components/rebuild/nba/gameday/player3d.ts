@@ -16,8 +16,12 @@ import { shapeFace } from "@/lib/rebuild/nba/play/face-shape";
 import { dress } from "@/components/career/nba/world/gear3d";
 import { headwear } from "./hair";
 import { lookOf, PLAIN, type Look } from "./looks";
-import { Athlete, BI, bodyOf, Drive, fromStanding, shaper, toStanding, type Build } from "@/components/rebuild/athlete/athlete";
-import { BONES } from "@/components/rebuild/athlete/athlete-data";
+import { Athlete, BI, bodyOf, Drive, fromStanding, hostOf, shaper, toStanding, type Build } from "@/components/rebuild/athlete/athlete";
+import { BONES, CLIPS, type Move } from "@/components/rebuild/athlete/athlete-data";
+import { plainFinish, type Finish } from "./finishes";
+import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
+import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
+import { gearOf } from "@/components/rebuild/athlete/hero-look";
 import { addClip, M, MO_N, realReady, strideOf, type ClipId } from "./mocap";
 
 const TAU = Math.PI * 2;
@@ -62,6 +66,10 @@ export interface RigCtx {
   rim: THREE.Vector3;
   /** The nearest opponent, for keeping the ball away from him (scene coordinates), or null. */
   threat: THREE.Vector3 | null;
+  /** The play is over (a basket, a whistle, somebody else at the line), the last step of play before that, and the step it is now. */
+  dead?: boolean;
+  stop?: number | undefined;
+  n?: number;
 }
 
 // ── the painted texture ─────────────────────────────────────────────────────
@@ -919,7 +927,7 @@ function addBody(g: Geo, u: number, ap: Appearance, kneeSide: number): number[] 
     else if (zone === 6) uv = uvIn(R_SHOE, 0.5, 0.1);
     else {
       const sd = x < 0 ? -1 : 1;
-      const b = BONES[bone]!.slice(0, -1);
+      const b = BONES[hostOf(bone)]!.slice(0, -1);
       const low = b === "thigh" || b === "shin";
       const up = b === "arm";
       const fore = b === "fore" || b === "twist";
@@ -987,6 +995,9 @@ const LOOP_FLIP = [6, 12];
 
 export class Rig {
   readonly root = new THREE.Group();
+  /** The new man: made again when his photo says more about him. */
+  private remake: ((a: Appearance) => void) | null = null;
+
   readonly blob: THREE.Mesh;
   /** Height in feet. */
   readonly H: number;
@@ -996,7 +1007,7 @@ export class Rig {
   /** Moves like the recordings (mocap.ts) instead of the drawn-by-hand steps. */
   private real = realReady();
   /** Most men shoot right-handed. (The hand-made shot is a lefty's: the rig's "R" side is his left.) */
-  private righty = true;
+  righty = true;
   private tint: number[] | null = null;
   private wasShot = false;
   /** Who he looks like (the new players only). */
@@ -1049,7 +1060,7 @@ export class Rig {
   private glueR = 0;
   private glueL = 0;
   private dribK = 0;
-  private bit: { k: Bit; t: number; T: number; at: THREE.Vector3 | null; st?: string | undefined } | null = null;
+  private bit: { k: Bit; t: number; T: number; at: THREE.Vector3 | null; st?: string | undefined; n: number; went?: boolean } | null = null;
   /** Smoothed pose: [hipDrop, hipPitch, hipRoll, hipYaw, spinePitch, spineRoll, spineYaw, headYaw, headPitch, wristR, wristL, stance, hipZ]. */
   private ch = new Float32Array(13);
   private handR = new THREE.Vector3();
@@ -1062,7 +1073,7 @@ export class Rig {
   private cos = 1;
   private sin = 0;
 
-  constructor(e: Ent, team: TeamLook, shadowMat: THREE.Material, blobGeo: THREE.BufferGeometry, maxAniso: number, standing = false) {
+  constructor(e: Ent, team: TeamLook, shadowMat: THREE.Material, blobGeo: THREE.BufferGeometry, maxAniso: number, standing = false, /** The new modelled man (hero.ts); football's menu player keeps the old head in his pads. */ modelled = true) {
     const H = (this.H = e.pl.ht / 12);
     const h = (this.hsh = hash(e.pl.id));
     const ap = (this.ap = this.real ? appearanceOf(e.pl) : null);
@@ -1279,7 +1290,9 @@ export class Rig {
       geo.setAttribute("color", new THREE.BufferAttribute(c, 3));
     }
     // Career only: what he wears, cut into the same geometry (no extra draw).
-    if (ap && e.pl.cx?.gear) dress(geo, e.pl.cx.gear, { H, reach: 1, righty: this.righty });
+    const level = standing ? 0 : e.pl.look ? 1 : 2;
+    const isNew = modelled && !!ap && heroReady(level);
+    if (ap && e.pl.cx?.gear && !isNew) dress(geo, e.pl.cx.gear, { H, reach: 1, righty: this.righty });
     // (The menus dress him themselves, still standing: see `stand`.)
     this.fit = ap ? buildOf(ap.build) : null;
     if (this.fit && !standing) settle(geo, H, this.fit);
@@ -1299,7 +1312,7 @@ export class Rig {
     mesh.frustumCulled = false;
     mesh.layers.enable(1);
     if (this.fit) {
-      this.ath = new Athlete(H, this.fit);
+      this.ath = new Athlete(H, this.fit, isNew ? "eased" : "flat");
       this.root.add(this.ath.root);
       if (!standing) this.ath.bind(mesh);
     } else {
@@ -1316,6 +1329,7 @@ export class Rig {
         lookOf(e.pl.id).then((k: Look) => {
           if (this.gone || k === PLAIN) return;
           const seen = (this.ap = { ...appearanceOf(e.pl, k), build: ap.build });
+          if (this.remake) return this.remake(seen);
           paintAtlas(cv, team, st, PLAIN, num, name, true, seen);
           tex.needsUpdate = true;
           this.wear(seen, h, H);
@@ -1352,6 +1366,22 @@ export class Rig {
       }
     });
 
+    // The new man, when his files are here: the old body stays only as something to measure by.
+    if (isNew && ap && this.ath && this.fit) {
+      const gear = { ...gearOf(ap), ...e.pl.cx?.gear };
+      const build = this.fit;
+      const kit = { body: team.body, edge: team.edge, ink: team.ink, word: team.word, num, name, shoe: gear["shoeC"] ?? st.shoe, accent: gear["trimC"] ?? st.accent, sole: gear["soleC"] ?? st.sole, sock: gear["sockC"] ?? st.sock, side: [...team.word].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 5 };
+      const make = (a: Appearance) => makeHero(this.ath!, { ap: a, build, kit, gear, level, seed: h });
+      let man = make(ap);
+      this.own.push({ dispose: () => man.dispose() });
+      this.remake = (a) => {
+        man.dispose();
+        man = make(a);
+      };
+      mesh.visible = false;
+      if (this.hair) this.hair.visible = false;
+    }
+
     this.blob = new THREE.Mesh(blobGeo, shadowMat);
     this.blob.rotation.x = -Math.PI / 2;
     this.blob.renderOrder = 1;
@@ -1378,6 +1408,9 @@ export class Rig {
     (this.ath?.headAnchor ?? this.bones[B.head]!).add(this.hair);
   }
 
+  hideHair() {
+    if (this.hair) this.hair.visible = false;
+  }
   /** For the menus: a man made `standing` has been dressed, now put him on his skeleton. */
   finishStanding() {
     if (!this.fit || !this.ath) return;
@@ -1417,10 +1450,17 @@ export class Rig {
     this.fresh = false;
     this.px = wx;
     this.pz = wz;
+    if (jumped) {
+      // (Moved to the other end: whatever he was in the middle of is over.)
+      this.ath?.stop();
+      this.bit = null;
+    }
+    this.hanging(e, wx, wz, dt, snap);
+    const high = this.up;
     const K = (rate: number) => (snap ? 1 : ease(rate, dt));
 
     // Facing turns quickly, never instantly.
-    const want = Math.PI / 2 - e.dir + (flip ? Math.PI : 0);
+    const want = this.rimHold ? this.rimHold.yaw : Math.PI / 2 - e.dir + (flip ? Math.PI : 0);
     let dy = (want - this.yaw) % TAU;
     if (dy > Math.PI) dy -= TAU;
     if (dy < -Math.PI) dy += TAU;
@@ -1428,7 +1468,7 @@ export class Rig {
     const swing = this.real ? clamp(dy * K(11), -11 * dt - (snap ? 9 : 0), 11 * dt + (snap ? 9 : 0)) : dy * K(16);
     this.yaw += swing;
     this.toTurn = dy - swing;
-    this.root.position.set(wx, e.z, wz);
+    this.root.position.set(wx + this.slipX, high, wz + this.slipZ);
     this.root.rotation.y = this.yaw;
     this.cos = Math.cos(this.yaw);
     this.sin = Math.sin(this.yaw);
@@ -1450,9 +1490,9 @@ export class Rig {
     }
     this.pvf = vf;
     this.pvr = vr;
-    const air = e.z > 0.05;
+    const air = high > 0.05;
     if (!air && this.lastZ > 0.05) this.land = clamp(this.lastZ * 6 + 0.35, 0, 1);
-    this.lastZ = e.z;
+    this.lastZ = high;
     this.land *= Math.exp(-dt * 6.5);
 
     const s = e.shot;
@@ -2060,7 +2100,8 @@ export class Rig {
     // A short acted moment over the top.
     const bit = this.bit;
     if (bit) {
-      bit.t += dt;
+      // (He does his dance when he is back on the floor.)
+      bit.t += this.rimHold ? 0 : dt;
       const uu = bit.t / bit.T;
       if (uu >= 1) this.bit = null;
       else {
@@ -2098,6 +2139,8 @@ export class Rig {
           }
           // No-look: his eyes stay on the rim while the ball goes the other way.
           lookAt = bit.st === "nolook" ? cx.rim : bit.at;
+        } else if (this.ath && bit.k in EMOTES) {
+          // (acts.ts: he has a real one.)
         } else if (bit.k === "cheer") {
           const pump = Math.abs(Math.sin(bit.t * 9)) * 0.1 * H;
           hR.lerp(_b.set(L.shX + 0.03 * H, H * 0.9 + pump, 0.14 * H), f);
@@ -2279,10 +2322,10 @@ export class Rig {
           addClip(mo, o.id, uu, w, o.mirror, false);
         }
       }
-      const acting = !!bit && (bit.k === "slam" || bit.k === "sad" || bit.k === "what");
+      const acting = !this.ath && !!bit && (bit.k === "slam" || bit.k === "sad" || bit.k === "what");
       mw = legsFree && !s && !air && e.stun <= 0 && e.jump <= 0 && !acting ? 1 : 0;
       // Which arms are his own to swing, and which the game is using.
-      const busy = !!bit || !!s || follow || cx.incoming >= 0 || e.hands > 0 || (has && !dribbling);
+      const busy = (!!bit && !(this.ath && bit.k in EMOTES)) || !!s || follow || cx.incoming >= 0 || e.hands > 0 || (has && !dribbling);
       // (A real dribbler's arms and hands are the recording's; the ball follows them.)
       const own2 = dr && this.real;
       freeR = mw > 0 && !busy && (own2 || !(dr && sd >= 0));
@@ -2510,18 +2553,294 @@ export class Rig {
       foot.quaternion.copy(_q).multiply(_q2).multiply(_qp.setFromAxisAngle(XA, pitch)).multiply(_qp.setFromAxisAngle(UP, toe));
     }
     this.root.updateMatrixWorld(true);
-    if (this.ath) this.embody(this.ath, e, dt, snap, vf, vr, guard && !has && !s, has && dribbling, s && s.rel < 0 ? s.t / s.ideal : s ? s.t / s.ideal : -1, clock, guard, cx.ballState === "held");
+    if (this.ath) this.embody(this.ath, e, cx, dt, snap, vf, vr, guard && !has && !s, has && dribbling, s && s.rel < 0 ? s.t / s.ideal : s ? s.t / s.ideal : -1, clock, guard, cx.ballState === "held");
 
     if (this.ath && !snap) this.small(this.ath, e, cx, dt, sp);
 
     // A soft dark patch under him (the real shadow comes from the light).
-    this.blob.position.set(wx, 0.025, wz);
-    const k = 1 / (1 + e.z * 0.5);
+    this.blob.position.set(wx + this.slipX, 0.025, wz + this.slipZ);
+    const k = 1 / (1 + high * 0.5);
     this.blob.scale.set(H * 0.2 * k, H * 0.15 * k, 1);
   }
 
+  /** Where he is in the shot, layup or dunk he is in (frames of it). */
+  private shotF = 0;
+  /** The dunk or layup he will do next (court3d.ts says, from the game's events), and the one he is in. */
+  finish: Finish | null = null;
+  private now: Finish | null = null;
+  /** How high he is, which is what the game says except while he hangs on the rim, and how far off his spot that has him. */
+  up = 0;
+  private slipX = 0;
+  private slipZ = 0;
+  private rimHold: { t: number; T: number; x: number; z: number; yaw: number; low: number; v: number; from: number } | null = null;
+  /** It went in: he keeps hold of the rim for a moment. Only how it looks; the game has him down already. */
+  hangOn() {
+    const f = this.now;
+    if (!f?.hang || !this.ath || this.ath.playing !== f.id || this.rimHold) return;
+    this.rimHold = { t: 0, T: f.hang, x: this.root.position.x, z: this.root.position.z, yaw: this.yaw, low: CT.rimH - 1.13 * this.H, v: 0, from: 1 };
+  }
+  private hanging(e: Ent, wx: number, wz: number, dt: number, snap: boolean) {
+    const g = this.rimHold;
+    if (snap || !g) {
+      this.up = e.z;
+      this.rimHold = null;
+      const k = snap ? 0 : Math.exp(-dt * 5);
+      this.slipX *= k;
+      this.slipZ *= k;
+      return;
+    }
+    g.t += dt;
+    const [dx, dz] = [g.x - wx, g.z - wz];
+    if (g.t < g.T && Math.hypot(dx, dz) < 4) {
+      this.up += (g.low - this.up) * (1 - Math.exp(-dt * 10));
+      this.slipX = dx;
+      this.slipZ = dz;
+      g.from = this.up;
+      return;
+    }
+    g.T = Math.min(g.T, g.t);
+    g.v -= 32 * dt;
+    this.up += g.v * dt;
+    this.slipX *= Math.exp(-dt * 5);
+    this.slipZ *= Math.exp(-dt * 5);
+    if (this.up <= e.z) {
+      this.up = e.z;
+      this.rimHold = null;
+    }
+  }
+  /** The moves made whole (scripts/athlete/anim/hoops.py, rim.py): body, hands and ball together, steered by the game's own
+   *  clock. Returns true while one of them has him. */
+  private whole(ath: Athlete, e: Ent, cx: RigCtx, dt: number): boolean {
+    const s = e.shot;
+    const on = ath.playing;
+    const g = this.rimHold;
+    const f0 = this.now;
+    if (g && f0 && on === f0.id) {
+      // Swinging under it, then down.
+      const [, , m2, m3] = marksOf(f0.id);
+      const f = g.t < g.T ? m2 + 5 - 2.5 * Math.cos(Math.min(g.t * 6, Math.PI * 1.5)) : lerp(m2 + 5, m3, 1 - clamp(this.up / Math.max(0.1, g.from), 0, 1));
+      this.shotF += clamp(f - this.shotF, -dt * 40, dt * 60);
+      ath.seek(this.shotF / (CLIPS[f0.id].n - 1));
+      ath.grounded = true;
+      return true;
+    }
+    if (s) {
+      this.now ??= this.finish ?? plainFinish(e.pl, s.kind, this.righty, s.st, s.foot);
+      this.finish = null;
+      const id = this.now.id;
+      const [m0, m1, m2, m3] = marksOf(id);
+      const lift = s.kind === "ft" ? s.ideal * 0.42 : s.lift;
+      const rise = Math.max(1, s.ideal - lift);
+      // (Steps are taken a little quicker than they were made, so all of them are seen.)
+      const from = Math.max(m0, m1 - (s.foot ? lift * 0.78 : lift / 2));
+      if (on !== id) {
+        ath.play(id, 1, { hold: true, in: 0.1, mirror: this.now.mirror });
+        this.shotF = from;
+      }
+      // Through its marks at an even pace: no gear change as he leaves the floor or lets go.
+      const [v1, v2, v3] = [(m1 - from) / lift, (m2 - m1) / rise, (m3 - m2) / rise];
+      const f = s.rel >= 0 ? through(m2, m3, both(v2, v3), v3, rise, s.t - s.rel) : s.t < lift ? through(from, m1, v1, both(v1, v2), lift, s.t) : through(m1, m2, both(v1, v2), both(v2, v3), rise, s.t - lift);
+      // (Let go early, he still gets there, quickly, instead of jumping to it.)
+      this.shotF = clamp(f, this.shotF, this.shotF + dt * 30 * 3.5);
+      ath.seek(this.shotF / (CLIPS[id].n - 1));
+      ath.grounded = true;
+      return true;
+    }
+    if (on && f0 && on === f0.id) {
+      ath.runOut(0.22);
+      return true;
+    }
+    if (!s) this.now = null;
+    return this.doing(ath, e, cx, dt);
+  }
+
+  /** The act he is in the middle of (acts.ts), how far through it, and where its hand is going. */
+  private actT = 0;
+  private wasUp = false;
+  private wasStun = 0;
+  private swat = false;
+  private swatU = 0;
+  /** The ball as his hands follow it: a beat behind, because an arm has weight. And how far each is on its way to it. */
+  private readonly seen = new THREE.Vector3();
+  private goK = [0, 0];
+  /** Everything that isn't a shot: in the air, beaten, reaching, passing, catching, celebrating. */
+  private doing(ath: Athlete, e: Ent, cx: RigCtx, dt: number): boolean {
+    const on = ath.playing;
+    const id = e.pl.id;
+    const n = cx.n ?? 0;
+    const way = (v: THREE.Vector3) => {
+      const t = this.toLocal(v, _bp1);
+      return Math.atan2(t.x, t.z);
+    };
+    const b = this.bit;
+    const swat = b?.k === "swat" && b.t < 0.1;
+
+    // Up for a shot or a board.
+    if (e.jump > 0 && !cx.has) {
+      const board = cx.ballState === "loose" || (!cx.guard && cx.ballState !== "held");
+      if (!this.wasUp) {
+        this.actT = 0;
+        this.swat = false;
+        const a = way(cx.ball);
+        ath.play(board ? boardOf(id, n) : contestOf(id, n, Math.abs(a) > 0.7), 1, { hold: true, in: 0.09, mirror: a > 0.1 || (Math.abs(a) <= 0.1 && !this.righty) });
+      } else if (swat && !this.swat) {
+        // (His arm is up there already: it comes down through the ball, it isn't wound up again.)
+        this.swat = true;
+        this.swatU = this.actT;
+        ath.play("g_block", 1, { hold: true, in: 0.1, mirror: way(cx.ball) > 0 });
+      }
+      this.wasUp = true;
+      this.actT = Math.min(1, this.actT + (dt * 60) / 28);
+      const [, m1, m2, m3] = marksOf(ath.playing!);
+      const u = this.actT;
+      ath.seek((this.swat ? lerp(9, m3, clamp((u - this.swatU) / Math.max(0.05, 1 - this.swatU), 0, 1)) : u < 0.5 ? lerp(m1, m2, u * 2) : lerp(m2, m3, u * 2 - 1)) / (CLIPS[ath.playing!].n - 1));
+      ath.grounded = true;
+      return true;
+    }
+    if (this.wasUp) {
+      this.wasUp = false;
+      if (!cx.has) {
+        ath.runOut(0.24);
+        return true;
+      }
+    }
+    if (on && /^[gr]_/.test(on) && !cx.has) return true;
+
+    // Beaten by the move.
+    if (e.stun > 7 && e.stun > this.wasStun && cx.guard && e.jump <= 0) {
+      const bad = e.stun >= 18;
+      const m = bad ? "x_slip" : "x_back";
+      ath.play(m, Math.max(0.55, e.stun / 60 + 0.35), { in: 0.12, out: 0.22, top: !bad, mirror: way(cx.ball) < 0 });
+    }
+    this.wasStun = e.stun;
+    if (ath.playing?.startsWith("x_")) return true;
+
+    // A hand at the ball.
+    if ((b?.k === "reach" || b?.k === "swat") && b.at && b.t < 0.05 && !on?.startsWith("s_")) ath.play(b.k === "swat" || (b.n & 1) === 1 ? "s_swipe" : "s_poke", 0.42, { in: 0.05, out: 0.14, top: true, mirror: way(b.at) > 0 });
+    if (ath.playing?.startsWith("s_")) return true;
+
+    // Throwing it.
+    if (b && b.k === "pass" && b.at) {
+      if (b.t < 0.05 && !on?.startsWith("p")) {
+        const p = passOf(id, b.n, way(b.at), b.at.distanceTo(this.root.position), e.pl.a.hnd, b.st);
+        if (p) {
+          const [, , out, , end] = marksOf(p.id);
+          ath.play(p.id, 0.45, { from: (out - 2) / end, in: 0.05, out: 0.18, top: true, mirror: p.mirror });
+        }
+      }
+      if (ath.playing === "pass" || ath.playing?.startsWith("p_")) return true;
+    }
+    if (on === "pass" || on?.startsWith("p_")) return true;
+
+    // Catching it, or bringing a rebound down.
+    const down = cx.has && this.grab > 0;
+    const got = cx.has && (e.caught < 13 || down);
+    const k = clamp((cx.incoming - 0.3) / 0.7, 0, 1);
+    if (!e.shot && e.mv <= 0 && ((cx.incoming > 0.3 && Math.abs(way(cx.ball)) < 2.2) || got)) {
+      if (on !== "catch" && !on?.startsWith("c_")) {
+        const a = way(cx.ball);
+        const m = down || (this.up > 0.1 && !got) ? "c_high" : Math.abs(a) < 0.6 || got ? "catch" : "c_side";
+        ath.play(m, 1, { hold: true, in: 0.16, top: true, mirror: m === "c_side" && a < 0 });
+      }
+      const m = ath.playing!;
+      const [, , c2, , c4] = marksOf(m);
+      ath.seek((got ? lerp(c2, c4, down ? 1 - this.grab / 0.55 : clamp(e.caught / 13, 0, 1)) : lerp(0, c2, k)) / (CLIPS[m].n - 1));
+      return true;
+    }
+    if (on === "catch" || on?.startsWith("c_")) ath.release(0.18);
+
+    // Making something of it (not while he runs: that is for standing there).
+    const mood = b && b.k in EMOTES ? (b.k as keyof typeof EMOTES) : null;
+    if (on?.startsWith("e_")) {
+      if (this.going > 7 || cx.has || (!cx.dead && cx.guard && cx.onBall)) ath.quit(0.25);
+      return true;
+    }
+    if (mood && !b!.went && !this.rimHold && b!.t < 0.7 && !cx.has && this.going < 7) {
+      b!.went = true;
+      const m = emoteOf(mood, b!.st === "own", b!.n, id);
+      ath.play(m, (CLIPS[m].n - 1) / 30 / 1.12, { in: 0.2, out: 0.3, top: true, mirror: !this.righty });
+      return true;
+    }
+
+    // Held stances: hands up in front of a shooter, and a body on somebody when a shot goes up.
+    const box = !cx.has && !cx.dead && cx.ballState === "shot" && e.stun <= 0 && this.toLocal(cx.rim, _bp1).length() < 17 && this.going < 6;
+    const hold = e.hands > 0 && !cx.has && !cx.dead ? "h_up" : box ? "h_box" : null;
+    if (hold) {
+      if (on !== hold) ath.play(hold, 1, { hold: true, in: 0.18, top: true });
+      ath.seek((cx.clock / (CLIPS[hold].n / 30)) % 1);
+      return true;
+    }
+    if (on === "h_up" || on === "h_box") ath.release(0.22);
+    return !!ath.playing && ath.playing !== "spin";
+  }
+  private going = 0;
+  /** In the air, and reaching: the clip has the shape of it, this puts the hand where the ball is. */
+  private toBall(ath: Athlete, e: Ent, cx: RigCtx, dt: number) {
+    const on = ath.playing ?? "";
+    const u = this.actT;
+    const want = [0, 0];
+    if (/^[gr]_/.test(on) && e.jump > 0 && !cx.has) {
+      const far = this.seen.distanceTo(_bp1.copy(this.root.position).setY(this.root.position.y + this.H * 1.05));
+      const k = Math.sin(Math.PI * clamp(u, 0, 1)) * (1 - smooth((far - 1.6) / 2.2)) * (on[0] === "r" ? 0.85 : 0.65);
+      const near = this.toLocal(this.seen, _bp1).x > 0 ? 0 : 1;
+      for (const i of [0, 1] as const) if (on === "r_two" || i === near) want[i] = k;
+    } else if (on.startsWith("s_") && this.bit?.at && !cx.has) want[this.toLocal(this.bit.at, _bp1).x > 0 ? 0 : 1] = Math.sin(Math.PI * clamp(this.bit.t / 0.3, 0, 1)) * 0.85;
+    for (const i of [0, 1] as const) {
+      this.goK[i] = lerp(this.goK[i]!, want[i]!, 1 - Math.exp(-dt * 14));
+      if (this.goK[i]! > 0.03) ath.stretch(i, _bp2.copy(on.startsWith("s_") && this.bit?.at ? this.bit.at : this.seen), this.goK[i]!);
+    }
+  }
+  /** How much each hand has come to the ball, and how far the ball has come to them. */
+  private onBallK = [0, 0];
+  private ballK = 0;
+  /** How far the ball had each hand from where the move has it, and how much of that is left now it has gone. */
+  private readonly pull = [new THREE.Vector3(), new THREE.Vector3()] as const;
+  private pullK = [0, 0];
+  /** 1 while a whole move has him, then fading: his other arms and legs take over from it over a beat. */
+  private wholeK = 0;
+  /** The ball as he last saw it before it was his (once it is, `cx.ball` is wherever the last man had it). */
+  private ballWas = new THREE.Vector3();
+  /** The ball where his hands have it, and his hands right on it. */
+  private holdBall(ath: Athlete, e: Ent, cx: RigCtx, dt: number) {
+    const g = ath.holding();
+    if (!g || g[0] + g[1] < 0.05) return;
+    const ek = 1 - Math.exp(-dt * 18);
+    for (const h of [0, 1] as const) this.onBallK[h] = lerp(this.onBallK[h]!, g[h], ek);
+    const r = CT.ballR;
+    const at = _bp2.set(0, 0, 0);
+    for (const s of [0, 1] as const) at.addScaledVector(ath.palm(s, _bp1, _bn).addScaledVector(_bn, r), g[s] / (g[0] + g[1]));
+    const s = e.shot;
+    if (s && (s.kind === "dunk" || s.kind === "layup")) {
+      // The last of it goes to where the rim really is, as far as his arm does.
+      const k = smooth((s.t / s.ideal - 0.55) / 0.45);
+      _bp1.copy(cx.rim);
+      if (s.kind === "dunk") _bp1.y += 0.62 - k * 0.35;
+      else _bp1.y += 0.7;
+      const d = _bp1.sub(at);
+      const l = d.length();
+      if (l > 0.9) d.multiplyScalar(0.9 / l);
+      at.addScaledVector(d, s.kind === "dunk" ? k : k * 0.4);
+    }
+    // (It comes to them over a beat from wherever it was, and they to it.)
+    this.ballK = Math.min(1, this.ballK + dt / 0.12);
+    // (Handed to him from across the floor, at the line: it is just there.)
+    if (this.ballK < 1 && this.ballWas.distanceTo(at) < 3) at.lerp(this.ballWas, 1 - smooth(this.ballK));
+    for (const h of [0, 1] as const)
+      if (this.onBallK[h]! > 0.02) {
+        const w = ath.bones[h ? BI.handn : BI.handp]!;
+        w.getWorldPosition(this.pull[h]).negate();
+        // (A hand still a long way off is on its way there by itself: pulled the rest of it in one go, the arm would snap.)
+        const far = Math.abs(ath.palm(h, _bp1).distanceTo(at) - r);
+        ath.hug(h, at, r, this.onBallK[h]! * (1 - smooth((far - 0.35) / 1.1)));
+        this.pull[h].add(w.getWorldPosition(_bn));
+        this.pullK[h] = 1;
+      }
+    this.ballPos.copy(at);
+    this.toLocal(this.ballPos, this.bl);
+  }
+
   /** Puts the real body in the pose worked out above: recorded movement wherever the game doesn't need its own. */
-  private embody(ath: Athlete, e: Ent, dt: number, snap: boolean, vf: number, vl: number, low: boolean, ball: boolean, shot: number, clock: number, guard: boolean, live: boolean) {
+  private embody(ath: Athlete, e: Ent, cx: RigCtx, dt: number, snap: boolean, vf: number, vl: number, low: boolean, ball: boolean, shot: number, clock: number, guard: boolean, live: boolean) {
     const { bones: b, drive: d, H } = this;
     const q = (i: number) => b[i]!.quaternion;
     d.hips.copy(q(B.hips));
@@ -2539,29 +2858,8 @@ export class Rig {
     d.at.y -= 0.004;
     const own = 1 - this.mw;
     const s = e.shot;
-    // A jump shot or a free throw is the recorded one from the chest down; the hands stay on the ball.
-    const rec = !!s && (s.kind === "jumper" || s.kind === "ft") && shot >= 0 && s.st !== "hook";
-    const rim = !!s && (s.kind === "dunk" || s.kind === "layup") && shot >= 0 && s.st !== "reverse";
-    if (rec) {
-      const id = s.kind === "ft" ? "ft" : "jumper";
-      if (ath.playing !== id) ath.play(id, 1, { hold: true, in: 0.09, mirror: !this.righty });
-      const up = s.lift / s.ideal;
-      ath.seek(shot < up ? lerp(0.06, 0.25, shot / up) : shot < 1 ? lerp(0.25, 0.41, (shot - up) / (1 - up)) : lerp(0.41, 0.6, clamp(shot - 1, 0, 1)));
-      ath.grounded = ath.square = true;
-    } else if (rim) {
-      // Going to the rim off the run: his last steps, both arms loading, and up. (The hands are the game's: they have the ball.)
-      if (ath.playing !== "layup") ath.play("layup", 1, { hold: true, in: 0.1, mirror: this.righty === ((this.hsh & 1) === 0) });
-      const up = s.lift / s.ideal;
-      const run = s.lift / 60 / 1.5;
-      ath.seek(shot < up ? lerp(0.35 - run, 0.35, shot / up) : shot < 1 ? lerp(0.35, 0.62, (shot - up) / (1 - up)) : lerp(0.62, 0.92, clamp((shot - 1) / (1 - up), 0, 1)));
-      ath.grounded = ath.square = true;
-    } else if (ath.playing === "jumper" || ath.playing === "ft" || ath.playing === "layup") {
-      ath.release(0.22);
-    }
-    // (A lay-up goes off one leg, the other knee driving: that part is the game's own.)
-    const knee = rim && s.kind === "layup" ? smooth((shot - s.lift / s.ideal) / 0.2) : 0;
-    d.body = rec ? own * 0.25 : rim ? own * 0.2 : own;
-    d.legs = rec ? 0 : rim ? own * knee : own;
+    const whole = this.whole(ath, e, cx, dt);
+    d.body = d.legs = own;
     d.look = 0.9;
     d.arms[0] = 1 - this.armR * this.mw;
     d.arms[1] = 1 - this.armL * this.mw;
@@ -2569,21 +2867,69 @@ export class Rig {
     d.reach[1]!.copy(_mL).divideScalar(H);
     d.reachK[0] = d.arms[0]!;
     d.reachK[1] = d.arms[1]!;
+    if (whole) {
+      d.body = d.legs = d.arms[0] = d.arms[1] = d.reachK[0] = d.reachK[1] = 0;
+      d.look = s ? 0.35 : ath.playing && /^[eg]_/.test(ath.playing) ? 0.25 : 0.9;
+    }
+    this.wholeK = whole ? 1 : snap ? 0 : Math.max(0, this.wholeK - dt / 0.4);
+    if (!whole && this.wholeK > 0) {
+      const k = 1 - smooth(this.wholeK);
+      d.body *= k;
+      d.legs *= k;
+      for (const i of [0, 1] as const) {
+        d.arms[i] = d.arms[i]! * k;
+        d.reachK[i] = d.reachK[i]! * k;
+      }
+    }
+    const busy = ball ? (ath.flight < 0 ? (ath.hand > 0 ? 1 : 0) : -1) : -1;
+    const g = whole ? ath.holding() : null;
+    for (const i of [0, 1] as const) ath.shape[i] = g ? (g[i] > 0.3 ? "ball" : "open") : whole && ath.playing && HANDS[ath.playing] ? HANDS[ath.playing]! : cx.dead && !cx.has ? "easy" : busy === i || (cx.has && !ball) ? "ball" : (low && vf < 7) || e.jump > 0 || e.hands > 0 || cx.incoming >= 0 ? "open" : vf > 11 && !ball ? "fist" : "easy";
     ath.ballBeat = this.drib;
     const mv = this.moveOn(ath, e, ball, dt);
     // Nobody on a basketball floor stands up straight while the ball is live.
     const v = Math.hypot(vf, vl);
-    ath.sink = s || e.z > 0.05 || e.stun > 0 ? 0 : ball ? 0.016 + mv + 0.012 * (1 - clamp(v / 14, 0, 1)) : guard ? 0.012 : live ? 0.028 * (1 - clamp(v / 15, 0, 1)) + 0.006 : 0.004;
-    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low, ball, snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
+    this.going = v;
+    ath.sink = s || this.up > 0.05 || e.stun > 0 ? 0 : ball ? 0.016 + mv + 0.012 * (1 - clamp(v / 14, 0, 1)) : guard && !cx.dead ? 0.012 : live && !cx.dead ? 0.022 * clamp(v / 4, 0, 1) * (1 - clamp(v / 15, 0, 1)) + 0.006 : 0.004;
+    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
+    // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
+    this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
+    ath.soft = this.trick?.clip !== "m_behind" && this.inFinish < 0.1;
+    ath.turning = this.inFinish > (this.now?.id === "l_spin" ? 0 : 0.1);
     ath.finish(d, dt, snap);
+    if (!cx.has) this.ballWas.copy(cx.ball);
+    else if (ball || !whole) this.ballWas.copy(this.ballPos);
+    if (!whole || !cx.has) this.onBallK[0] = this.onBallK[1] = this.ballK = 0;
+    if (snap || this.seen.distanceTo(cx.ball) > 14) this.seen.copy(cx.ball);
+    else this.seen.lerp(cx.ball, 1 - Math.exp(-dt * 13));
+    this.toBall(ath, e, cx, dt);
+    for (const h of [0, 1] as const)
+      if (!cx.has && this.pullK[h]! > 0) {
+        this.pullK[h] = snap ? 0 : Math.max(0, this.pullK[h]! - dt / 0.22);
+        if (this.pullK[h]! > 0) ath.stretch(h, ath.bones[h ? BI.handn : BI.handp]!.getWorldPosition(_bp2).addScaledVector(this.pull[h], smooth(this.pullK[h]!)), 1);
+      }
     if (ball) this.realBall(ath, dt);
+    else if (whole && cx.has) this.holdBall(ath, e, cx, dt);
+    else if (whole && this.now && this.up > 0.05 && (this.rimHold || (s?.kind === "dunk" && s.rel >= 0))) {
+      // His hand is on the rim for a moment before he lets go of it, or for as long as he hangs there.
+      const g = this.rimHold;
+      const f = this.now;
+      const k = g ? 1 - smooth((g.t - g.T) / 0.34) : smooth((s!.t - s!.rel) / 5) * (1 - smooth((s!.t - s!.rel - 6) / 8));
+      // (With his back to it his left hand is on the other side.)
+      const x = f.id === "d_rev" ? -0.4 : 0.4;
+      for (const i of [0, 1] as const) if (f.both || i === (f.mirror ? 0 : 1)) ath.stretch(i, _bp2.copy(cx.rim).addScaledVector(_bn.set(this.cos, 0, -this.sin), f.both ? (i ? -x : x) : 0), k);
+    }
   }
 
+  /** Seconds he has been in a dunk or layup. */
+  private inFinish = 0;
   private digK = 0;
   private upK = 0;
+  /** Which arm does it (0 his left). It never changes while the arm is out, or the hand would jump across him. */
+  private digS: 0 | 1 = 0;
+  private upS: 0 | 1 = 0;
   /** The small things nobody asks for: a hand poking at the dribble, a hand in the lane, a hand up for the ball. */
   private small(ath: Athlete, e: Ent, cx: RigCtx, dt: number, sp: number) {
-    const idle = !e.shot && e.stun <= 0 && e.jump <= 0 && e.z < 0.05 && !this.bit && cx.incoming < 0 && e.hands <= 0;
+    const idle = !ath.playing && !cx.dead && !e.shot && e.stun <= 0 && e.jump <= 0 && this.up < 0.05 && !this.bit && cx.incoming < 0 && e.hands <= 0;
     let dig = 0;
     let up = 0;
     const d = _bp1.copy(cx.ball).sub(this.root.position);
@@ -2598,30 +2944,41 @@ export class Rig {
       up = beat > 0.72 && beat < 0.93 && this.hsh % 3 !== 0 ? 1 : 0;
     }
     this.digK += (dig - this.digK) * (1 - Math.exp(-dt * 10));
-    this.upK += (up - this.upK) * (1 - Math.exp(-dt * 7));
+    // (Up and down at an even pace, eased at both ends: an arm has weight.)
+    this.upK = clamp(this.upK + clamp(up - this.upK, -dt / 0.4, dt / 0.4), 0, 1);
     const lx = d.x * this.cos - d.z * this.sin;
-    if (this.digK > 0.03) ath.stretch(lx > 0 ? 0 : 1, _bp2.copy(cx.ball).setY(Math.max(1.6, cx.ball.y)), this.digK * 0.9);
-    if (this.upK > 0.03) ath.stretch(lx > 0 ? 0 : 1, _bp2.set((lx > 0 ? 0.13 : -0.13) * this.H, 1.12 * this.H, 0.12 * this.H).applyMatrix4(this.root.matrixWorld), this.upK * 0.95);
+    if (this.digK < 0.04) this.digS = lx > 0 ? 0 : 1;
+    if (this.upK < 0.01) this.upS = lx > 0 ? 0 : 1;
+    // (Started again from the other side: the first arm goes down before the second comes up.)
+    if (this.digS !== (lx > 0 ? 0 : 1) && Math.abs(lx) > 0.8) this.digK *= Math.exp(-dt * 16);
+    if (this.digK > 0.03) ath.stretch(this.digS, _bp2.copy(this.seen).setY(Math.max(1.6, this.seen.y)), this.digK * 0.9);
+    if (this.upK > 0.01) ath.stretch(this.upS, _bp2.set((this.upS ? -1 : 1) * 0.15 * this.H, 1.12 * this.H, 0.12 * this.H).applyMatrix4(this.root.matrixWorld), smooth(this.upK) * 0.95);
   }
 
   // ── dribble moves, as the real body does them ───────────────────────────────
-  private trick: { k: string; t: number; T: number; hand: number; sent: boolean } | null = null;
+  private trick: { k: string; t: number; T: number; hand: number; sent: boolean; clip?: Move } | null = null;
+  /** How far the ball is off where the move he is playing has it (his body is never exactly the one it was made on). */
+  private readonly ballOff = new THREE.Vector3();
   private lastMv = 0;
   /** Starts and runs the move he is in; what it returns is how much lower he gets for it. */
   private moveOn(ath: Athlete, e: Ent, ball: boolean, dt: number): number {
-    const d = this.drive;
     const kind = MOVES[e.mk] ?? "cross";
     if (ball && e.mv > this.lastMv) {
       const T = e.mv / 60;
       this.trick = { k: kind, t: 0, T: Math.max(0.42, T + 0.18), hand: ath.hand, sent: false };
       // Which way he is going against the hand he has it in: a crossover needs the ball on the other side.
       const across = (ath.hand > 0 ? 1 : -1) * this.side > 0;
-      if (kind === "between") ath.dribbleMove("between", 0.5);
+      const own = kind === "behind" ? "m_behind" : kind === "inout" || (kind === "cross" && !across) ? "m_inout" : kind === "hesi" ? "m_hesi" : kind === "back" ? "m_back" : null;
+      if (own) {
+        // Made whole, ball and all (scripts/athlete/anim/acts.py), over whatever his feet are doing.
+        this.trick.clip = own;
+        this.trick.T = Math.max(0.5, Math.min(0.68, T + 0.24));
+        this.ballOff.set(0, 0, 0);
+        ath.play(own, this.trick.T, { in: 0.1, out: 0.14, top: true, mirror: ath.hand < 0 });
+      } else if (kind === "between") ath.dribbleMove("between", 0.5);
       else if (kind === "cross") {
-        if (across) ath.dribbleMove("cross", 0.42);
-        else this.trick.k = "inout";
-      } else if (kind === "back") ath.dribbleMove(across ? "cross" : "between", 0.46);
-      else if (kind === "spin") {
+        ath.dribbleMove("cross", 0.42);
+      } else if (kind === "spin") {
         ath.play("spin", 0.56, { in: 0.06, out: 0.14, mirror: ath.hand < 0 });
         this.trick.T = 0.56;
       }
@@ -2633,58 +2990,49 @@ export class Rig {
     const u = m.t / m.T;
     if (u >= 1 || !ball) {
       this.trick = null;
+      if (m.clip) {
+        ath.takeBall(m.clip === "m_behind" ? -m.hand : m.hand);
+        if (!ball && ath.playing === m.clip) ath.quit(0.12);
+      }
       ath.tip[0] = ath.tip[1] = 0;
       if (!ball && ath.playing === "spin") ath.stop();
       return 0;
     }
     const w = Math.sin(Math.PI * u);
-    // (Index 0 is his left arm, which is +x.)
-    const i = m.hand > 0 ? 1 : 0;
-    const x = m.hand > 0 ? -1 : 1;
-    const put = (a: 0 | 1, k: number, px: number, py: number, pz: number) => {
-      d.reachK[a] = k;
-      d.reach[a]!.set(px, py, pz);
-    };
-    const edge = smooth(u / 0.18) * (1 - smooth((u - 0.8) / 0.2));
     ath.tip[0] = ath.tip[1] = 0;
-    if (m.k === "hesi") {
-      // Up out of it like the shot is coming, then down again.
-      return -0.05 * w;
-    }
+    if (m.clip) return 0.012 * w;
     if (m.k === "burst") {
       ath.tip[1] = 0;
       return 0.05 * w;
     }
-    if (m.k === "inout") {
-      // Shown across his body and brought back out, the shoulders selling it.
-      const g = Math.sin(Math.PI * clamp(u / 0.62, 0, 1));
-      put(i, edge, x * (0.15 - 0.17 * g), 0.4 - 0.03 * g, 0.15 + 0.03 * g);
-      ath.tip[0] = -x * 0.24 * g;
-      ath.tip[1] = -x * 0.3 * g;
-      return 0.04 * w;
-    }
-    if (m.k === "behind") {
-      const q = smooth(u / 0.36);
-      if (u < 0.4) put(i, smooth(u / 0.14), x * (0.17 - 0.06 * q), 0.42 - 0.03 * q, 0.06 - 0.22 * q);
-      else put(i, 1 - smooth((u - 0.4) / 0.2), x * 0.1, 0.4, -0.16);
-      // The other hand is there to meet it, just behind his hip.
-      put(i ? 0 : 1, smooth((u - 0.25) / 0.25) * (1 - smooth((u - 0.85) / 0.15)), -x * 0.18, 0.4, -0.04);
-      ath.tip[1] = x * 0.32 * w;
-      return 0.03 * w;
-    }
     return 0.022 * w;
   }
-  private readonly via = new THREE.Vector3();
-  /** The ball off a real dribbler's hand (athlete.ts keeps track of it). */
+  /** The ball off a real dribbler's hand (athlete.ts keeps track of it), or where the move he is doing has it. */
   private realBall(ath: Athlete, dt: number) {
     const m = this.trick;
     const u = m ? m.t / m.T : 0;
-    const hold = !!m && (m.k === "spin" || m.k === "inout" ? u < 0.72 : m.k === "behind" ? !m.sent : false);
-    if (m && m.k === "behind" && !m.sent && u > 0.36) {
-      ath.palm(m.hand > 0 ? 1 : 0, _bp1);
-      m.sent = true;
-      ath.sendBall(this.via.set(0, 0, -0.13), 0.24, CT.ballR, _bp1);
+    if (m?.clip && ath.playing === m.clip && ath.ballIn(_bp1)) {
+      const at = this.root.localToWorld(_bp1.multiplyScalar(this.H));
+      const [, off, floor, land] = marksOf(m.clip);
+      const f = u * (CLIPS[m.clip].n - 1);
+      const palm = (h: 0 | 1) => ath.palm(h, _bp2, _bn).addScaledVector(_bn, CT.ballR).sub(at);
+      const first = m.hand > 0 ? 1 : 0;
+      const last = m.clip === "m_behind" ? (first ? 0 : 1) : first;
+      // On his palm while he has it; on its own way down and up between, ending at the palm that takes it.
+      if (f <= off || f >= land) this.ballOff.copy(palm(f <= off ? first : last));
+      else if (f < floor) this.ballOff.multiplyScalar(Math.max(0, 1 - (dt * (CLIPS[m.clip].n - 1)) / m.T / Math.max(0.5, floor - f)));
+      else this.ballOff.copy(palm(last)).multiplyScalar(((f - floor) / (land - floor)) ** 2);
+      if (!m.sent && f >= floor) {
+        m.sent = true;
+        this.bounces++;
+      }
+      at.add(this.ballOff);
+      at.y = Math.max(at.y, CT.ballR);
+      this.ballPos.lerp(at, Math.max(smooth(this.dribK), smooth(u / 0.15)));
+      this.toLocal(this.ballPos, this.bl);
+      return;
     }
+    const hold = !!m && m.k === "spin" && u < 0.72;
     if (ath.dribble(dt, CT.ballR, _bp1, hold && ath.flight < 0)) this.bounces++;
     // Straight out of a catch it finds his hand over a beat.
     this.ballPos.lerp(_bp1, smooth(this.dribK));
@@ -2698,8 +3046,8 @@ export class Rig {
   }
 
   /** `st`: Career's chosen way of doing it (a pass thrown one-handed, without looking, or behind the back). */
-  act(k: Bit, at?: THREE.Vector3, st?: string) {
-    this.bit = { k, t: 0, T: BIT_T[k], at: at ? at.clone() : null, st };
+  act(k: Bit, at?: THREE.Vector3, st?: string, n = 0) {
+    this.bit = { k, t: 0, T: BIT_T[k], at: at ? at.clone() : null, st, n };
   }
 
   /** Something every player does a little differently. */
@@ -2717,6 +3065,14 @@ export class Rig {
     }
   }
 }
+/** The frames a whole move is steered by: start, off the floor, ball gone, landed, end. */
+const both = (a: number, b: number) => (a + b > 0 ? (2 * a * b) / (a + b) : 0);
+/** From a to b in T, starting at speed v0 and ending at v1. */
+function through(a: number, b: number, v0: number, v1: number, T: number, t: number) {
+  const u = clamp(t / T, 0, 1);
+  return a + (b - a) * u * u * (3 - 2 * u) + T * u * (1 - u) * (v0 * (1 - u) - v1 * u);
+}
+const marksOf = (id: Move) => (CLIPS[id] as unknown as { marks: readonly [number, number, number, number, number] }).marks;
 const _mix = new Float32Array(LOOPS.length);
 const _mR = new THREE.Vector3();
 const _mL = new THREE.Vector3();
@@ -2731,6 +3087,7 @@ const _pL = new THREE.Vector3();
 const _bt = new THREE.Vector3();
 const _bp1 = new THREE.Vector3();
 const _bp2 = new THREE.Vector3();
+const _bn = new THREE.Vector3();
 const clock01 = (x: number) => x - Math.floor(x);
 const _qp = new THREE.Quaternion();
 const XA = new THREE.Vector3(1, 0, 0);

@@ -12,7 +12,7 @@
  * second, and only for the guest's own team.
  */
 import { CT } from "./court";
-import { IDEAL, LIFT, SHOT } from "./shot";
+import { FEET, FOOT_STEPS, IDEAL, LIFT, SHOT } from "./shot";
 import { COVERS, HZ, IN, MOVES, PLAYS, type MoveKind, type Ent, type Ev, type HoopSim, type ShotKind } from "./sim";
 
 const PHASES = ["live", "dead", "ft", "final"] as const;
@@ -84,7 +84,8 @@ export class HostLink {
         Math.round(p.dir * 100),
         Math.round(p.vx * 10),
         Math.round(p.vy * 10),
-        (p.jump > 0 ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (s ? 4 : 0) | (s && s.auto ? 8 : 0) | (p.side ? 16 : 0) | (p.hands > 0 ? 32 : 0) | (p.mv > 0 ? 64 : 0) | (p.mk << 7) | (p.hot ? 512 : 0) | (p.cut > 0 ? 1024 : 0),
+        // (Eight moves need three bits: two at 7, the third at 13, past the ones already spoken for.)
+        (p.jump > 0 ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (s ? 4 : 0) | (s && s.auto ? 8 : 0) | (p.side ? 16 : 0) | (p.hands > 0 ? 32 : 0) | (p.mv > 0 ? 64 : 0) | ((p.mk & 3) << 7) | ((p.mk & 4) << 11) | (p.hot ? 512 : 0) | (p.cut > 0 ? 1024 : 0) | ((s?.foot ? FEET.indexOf(s.foot) + 1 : 0) << 11),
         s ? s.t : 0,
         s ? s.rel : 0,
         s ? KINDS.indexOf(s.kind) * 100 + Math.round(s.pw * 10) : 0,
@@ -213,7 +214,7 @@ export class GuestLink {
       p.stun = f & 2 ? Math.max(p.stun, 1) : 0;
       p.hands = f & 32 ? 1 : 0;
       p.mv = f & 64 ? Math.max(p.mv, 1) : 0;
-      p.mk = (f >> 7) & 3;
+      p.mk = ((f >> 7) & 3) | ((f >> 11) & 4);
       p.hot = (f & 512) > 0;
       p.cut = f & 1024 ? 1 : 0;
       p.since = s.e[o + 11]!;
@@ -224,9 +225,11 @@ export class GuestLink {
         const kind = KINDS[Math.floor(s.e[o + 9]! / 100)] ?? "jumper";
         const pw = (s.e[o + 9]! % 100) / 10;
         const t = s.e[o + 7]!;
+        const foot = FEET[((f >> 11) & 3) - 1];
+        const more = foot ? FOOT_STEPS : 0;
         // Keep the shot's own clock running forward on this phone; never wind it back to an older snap.
         if (!p.shot || p.shot.kind !== kind || s.e[o + 8]! !== p.shot.rel) {
-          p.shot = { kind, t, ideal: IDEAL[kind], lift: LIFT[kind], rel: s.e[o + 8]!, read: { spot: 1, three: false, dist: 0, kind, base: 0 }, pw, gw: pw + SHOT.goodPad, auto: (f & 8) > 0, open: 0, gx: p.x, gy: p.y };
+          p.shot = { kind, t, ideal: IDEAL[kind] + more, lift: LIFT[kind] + more, rel: s.e[o + 8]!, read: { spot: 1, three: false, dist: 0, kind, base: 0 }, pw, gw: pw + SHOT.goodPad, auto: (f & 8) > 0, open: 0, gx: p.x, gy: p.y, ...(foot ? { foot } : {}) };
         } else p.shot.t = Math.max(p.shot.t, t);
         p.act = "shoot";
       } else {

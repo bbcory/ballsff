@@ -1,118 +1,255 @@
-/** Career — what he looks like and what he wears. Used when you make him and any time after. */
-import { useState } from "react";
-import { Dices } from "lucide-react";
+/** Career — what he looks like and what he wears. Used when you make him and any time after. Every choice is a picture. */
+import { type CSSProperties, useRef, useState } from "react";
+import { Dices, Undo2 } from "lucide-react";
 import type { CareerLook, CareerPlayer, GearPick, GearSlot } from "@/lib/career/contract";
-import { FACE_SLIDERS } from "@/lib/rebuild/nba/play/face-shape";
-import { BUILD_RANGE, FACE, HAIR, HAIR_COLORS } from "@/lib/rebuild/nba/play/appearance";
+import { BEARDS, BROW_CUTS, BROWS, DYES, EYES, FACE_GROUPS, FADES, FLESH, FRAMES, HAIRS, hairDef, HEADS, INK_PLACES, INKS, LINES, MARKS, SKINS } from "@/components/rebuild/athlete/hero-look";
+import { BUILD_RANGE } from "@/lib/rebuild/nba/play/appearance";
 import { haptic } from "@/lib/haptics";
 import { Chips, Dots, Slide } from "./bits";
 import { Figure } from "./figure";
+import { TILES } from "./look-tiles";
 import type { Shot } from "./player3d-view";
 
-export const SKIN = ["#f1cdb0", "#e3b594", "#d29b74", "#c08657", "#a87450", "#8f5f40", "#774b31", "#5f3a26", "#482b1d", "#352016"] as const;
-export const DYES = [...Object.values(HAIR_COLORS), "#7d2230", "#2d4f8f", "#2f6b4a", "#c96f9d", "#5a3b82"] as const;
-const PAINT = ["#f4f4f2", "#15171c", "#8f959e", "#c8102e", "#1d428a", "#007a33", "#fdb927", "#e56020", "#552583", "#35d0c0", "#ff6fa3", "#d4af37"] as const;
-export const PLAIN_LOOK: CareerLook = { skin: SKIN[4], head: "a", face: {}, hair: { style: "short", color: HAIR_COLORS.black }, beard: { style: "none", color: HAIR_COLORS.black }, shape: {}, tattoos: {} };
+const PAINT = ["#f4f4f2", "#15171c", "#8f959e", "#c8102e", "#1d428a", "#007a33", "#fdb927", "#e56020", "#552583", "#35d0c0", "#ff6fa3", "#d4af37", "#7a1f2b", "#0c2340", "#a7e8bd", "#5b3a21"] as const;
+export const PLAIN_LOOK: CareerLook = { skin: "#a87450", head: "a", face: {}, hair: { style: "short", color: DYES[0] }, beard: { style: "none", color: DYES[0] }, shape: {}, tattoos: {}, brow: { style: 11 }, eye: EYES[0]!.v, marks: {} };
 
 const any = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)]!;
+/** A whole new man who goes together: his head, skin, eyes and hair come from the same family. */
 export function randomLook(): CareerLook {
-  const dye = Math.random() < 0.88 ? any(Object.values(HAIR_COLORS).slice(0, 3)) : any(DYES);
-  const face = Object.fromEntries(FACE_SLIDERS.map(({ k }) => [k, Number(((Math.random() + Math.random() - 1) * 0.9).toFixed(2))]));
-  return { ...PLAIN_LOOK, face, skin: any(SKIN), hair: { style: any(HAIR).v, color: dye }, beard: { style: any(FACE.slice(0, 6)).v, color: dye }, tattoos: Math.random() < 0.4 ? { armL: "a", ...(Math.random() < 0.5 ? { armR: "a" } : {}) } : {} };
+  const head = any(HEADS);
+  const [euro, asia] = [head.w["euro"] ?? 0, head.w["asia"] ?? 0];
+  const skin = SKINS[euro > 0.7 ? Math.floor(Math.random() * 5) : asia > 0.6 ? 2 + Math.floor(Math.random() * 5) : euro > 0.3 ? 3 + Math.floor(Math.random() * 7) : 6 + Math.floor(Math.random() * 10)]!;
+  const light = euro > 0.7;
+  const color = Math.random() < 0.08 ? any(DYES) : light ? any(DYES.slice(0, 9)) : any(DYES.slice(0, 3));
+  const straight = light || asia > 0.6;
+  const styles = HAIRS.filter((h) => (straight ? h.group === "Long" || (h.group === "Short" && h.v !== "waves") || h.v === "curly" : h.group !== "Long" && !["straight", "slick", "sidepart", "spiky", "crew"].includes(h.v)));
+  const face = Object.fromEntries(FACE_GROUPS.flatMap((g) => g.list.filter(() => Math.random() < 0.6).map(({ k }) => [k, Number(((Math.random() + Math.random() - 1) * 0.6).toFixed(2))])));
+  const beard = Math.random() < 0.35 ? "none" : any(BEARDS.slice(1)).v;
+  return {
+    ...PLAIN_LOOK, head: head.v, skin, face, hair: { style: any(styles).v, color }, beard: { style: beard, color },
+    brow: { style: any([0, 1, 6, 7, 8, 9, 11]) }, eye: light ? any(EYES.slice(0, 9)).v : any(EYES.slice(0, 2)).v,
+    frame: any(FRAMES.slice(0, 12)).v,
+    marks: light && Math.random() < 0.3 ? { freckles: 0.6 } : {},
+    tattoos: Math.random() < 0.45 ? { armL: any(INKS).v, ...(Math.random() < 0.5 ? { armR: any(INKS).v } : {}) } : {},
+  };
 }
 
-const SHAPES = [
-  ["shoulders", "Shoulders"], ["chest", "Chest"], ["waist", "Waist"], ["arms", "Arms"], ["legs", "Legs"], ["neck", "Neck"],
-] as const;
+const SHAPES = [["shoulders", "Shoulders"], ["chest", "Chest"], ["waist", "Waist"], ["arms", "Arms"], ["legs", "Legs"], ["neck", "Neck"]] as const;
 const OUTFITS = [{ v: "home", label: "Home" }, { v: "away", label: "Away" }, { v: "cold", label: "Cold weather" }] as const;
+const HAIR_GROUPS = ["All", "Short", "Curls", "Braids and locs", "Long"] as const;
+
+/** A grid of pictures out of one sheet. */
+function Tiles<T extends string | number>({ label, sheet, cols = 6, all, options, value, onPick }: { label: string; sheet: string | undefined; cols?: number; /** Every id in the order of the sheet. */ all: readonly T[]; options: readonly { v: T; label: string; locked?: string | undefined }[]; value: T | undefined; onPick: (v: T) => void }) {
+  const rows = Math.ceil(all.length / cols);
+  return (
+    <div className="cr-tiles" role="group" aria-label={label}>
+      {options.map((o) => {
+        const i = all.indexOf(o.v);
+        const pos = sheet && i >= 0 ? { "--t": `url(/rebuild-data/look/${sheet})`, "--s": `${cols * 100}% ${rows * 100}%`, "--p": `${cols > 1 ? ((i % cols) / (cols - 1)) * 100 : 0}% ${rows > 1 ? (Math.floor(i / cols) / (rows - 1)) * 100 : 0}%` } : {};
+        return (
+          <button key={String(o.v)} type="button" aria-pressed={value === o.v} disabled={!!o.locked} title={o.locked} onClick={() => (haptic("light"), onPick(o.v))}>
+            <i style={pos as CSSProperties} aria-hidden />
+            <span>{o.label}</span>
+            {o.locked && <small>{o.locked}</small>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+const Part = ({ name, children }: { name: string; children: React.ReactNode }) => (
+  <section>
+    <h3 className="rx-set-h mb-1.5">{name}</h3>
+    {children}
+  </section>
+);
+const HEAD_PARTS = new Set(["face", "hair", "beard", "eyes", "skin"]);
 
 export function LookEditor({ player, colors, gear, onLook, onGear }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; gear: GearSlot[]; onLook: (l: CareerLook) => void; onGear: (g: Record<string, GearPick>) => void }) {
   const groups = [...new Set(gear.map((g) => g.group))];
-  const [part, setPart] = useState("hair");
+  const [part, setPart] = useState("face");
+  const [zone, setZone] = useState("Faces");
+  const [cut, setCut] = useState<(typeof HAIR_GROUPS)[number]>("All");
+  const [place, setPlace] = useState<string>("armL");
   const [fit, setFit] = useState<"home" | "away" | "cold">("home");
+  const [past, setPast] = useState<{ look: CareerLook; gear: Record<string, GearPick> }[]>([]);
+  const last = useRef({ k: "", t: 0 });
   const l = player.look;
+  /** Remembers how he was, once for each choice (a slider being dragged is one choice). */
+  const keep = (k: string) => {
+    const now = Date.now();
+    if (last.current.k !== k || now - last.current.t > 1500) setPast((p) => [...p.slice(-39), { look: l, gear: player.gear }]);
+    last.current = { k, t: now };
+  };
+  const set = (k: string, next: CareerLook) => (keep(k), onLook(next));
   const wear = player.gear[fit] ?? player.gear["home"] ?? {};
-  const put = (k: string, v: string) => onGear({ ...player.gear, [fit]: { ...wear, [k]: v } });
+  const put = (k: string, v: string) => (keep(`g${k}`), onGear({ ...player.gear, [fit]: { ...wear, [k]: v } }));
+  const undo = () => {
+    const was = past[past.length - 1];
+    if (!was) return;
+    haptic("light");
+    last.current = { k: "", t: 0 };
+    setPast(past.slice(0, -1));
+    onLook(was.look);
+    onGear(was.gear);
+  };
   const isGear = part.startsWith("g:");
-  const shot: Shot = part === "hair" || part === "beard" || part === "face" || part === "skin" ? "head" : part === "shape" ? "full" : /feet|shoe|cleat|leg|sock/i.test(part) ? "feet" : /head|face|helmet/i.test(part) ? "head" : "body";
+  const shot: Shot = part === "face" || part === "eyes" ? "face" : HEAD_PARTS.has(part) ? "head" : part === "shape" ? "full" : part === "ink" ? (place.startsWith("leg") ? "feet" : "body") : /feet|shoe|cleat|leg|sock/i.test(part) ? "feet" : /head|face|helmet/i.test(part) ? "head" : "body";
+  const slider = (k: string, name: string, lo: string, hi: string) => {
+    const at = Math.round((l.face[k] ?? 0) * 50) + 50;
+    return (
+      <Slide key={k} label={name} value={at} min={0} max={100} show={at === 50 ? "" : at < 50 ? lo : hi} onChange={(n) => {
+        const face = { ...l.face };
+        if (Math.abs(n - 50) < 4) delete face[k];
+        else face[k] = Number(((n - 50) / 50).toFixed(2));
+        set(`f${k}`, { ...l, face });
+      }} />
+    );
+  };
+  const hd = hairDef(l.hair.style);
   return (
     <div className="cr-editor">
-      <div className="relative min-h-0 flex-1">
+      <div className="cr-stage">
         <Figure player={player} colors={colors} shot={shot} outfit={fit} className="h-full" />
-        <button type="button" aria-label="Surprise me" onClick={() => (haptic("light"), onLook({ ...randomLook(), shape: l.shape }))} className="rx-round absolute bottom-2 right-1">
-          <Dices className="h-5 w-5" aria-hidden />
-        </button>
+        <div className="cr-stage-btns">
+          <button type="button" aria-label="Undo" disabled={!past.length} onClick={undo} className="rx-round">
+            <Undo2 className="h-5 w-5" aria-hidden />
+          </button>
+          <button type="button" aria-label="Surprise me" onClick={() => (haptic("light"), set("dice", { ...randomLook(), shape: l.shape }))} className="rx-round">
+            <Dices className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
       </div>
       <Chips
         label="Part"
         value={part}
-        options={[{ v: "hair", label: "Hair" }, { v: "beard", label: "Beard" }, { v: "face", label: "Face" }, { v: "skin", label: "Skin" }, { v: "shape", label: "Build" }, { v: "ink", label: "Tattoos" }, ...groups.map((g) => ({ v: `g:${g}`, label: g }))]}
+        options={[{ v: "face", label: "Face" }, { v: "hair", label: "Hair" }, { v: "beard", label: "Beard" }, { v: "eyes", label: "Eyes" }, { v: "skin", label: "Skin" }, { v: "shape", label: "Body" }, { v: "ink", label: "Tattoos" }, ...groups.map((g) => ({ v: `g:${g}`, label: g }))]}
         onPick={setPart}
       />
-      <div className="cr-tray">
+      <div className="cr-tray cr-tray-tall" key={part}>
+        {part === "face" && (
+          <>
+            <div className="cr-seg" role="group" aria-label="Part of the face">
+              {["Faces", ...FACE_GROUPS.map((g) => g.g)].map((g) => (
+                <button key={g} type="button" aria-pressed={zone === g} onClick={() => (haptic("light"), setZone(g))}>{g}</button>
+              ))}
+            </div>
+            {zone === "Faces" ? (
+              <Tiles label="Head" sheet={TILES["head"]} cols={8} all={HEADS.map((h) => h.v)} options={HEADS} value={HEADS.some((h) => h.v === l.head) ? l.head : "a"} onPick={(head) => set("head", { ...l, head })} />
+            ) : (
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2">{FACE_GROUPS.find((g) => g.g === zone)!.list.map((s) => slider(s.k, s.name, s.lo, s.hi))}</div>
+            )}
+          </>
+        )}
         {part === "hair" && (
           <>
-            <Chips label="Hair" value={l.hair.style} options={HAIR} onPick={(style) => onLook({ ...l, hair: { ...l.hair, style } })} />
-            <Dots label="Hair color" value={l.hair.color} options={DYES} onPick={(color) => onLook({ ...l, hair: { ...l.hair, color } })} />
+            <Dots label="Hair color" value={l.hair.color} options={DYES} onPick={(color) => set("hairC", { ...l, hair: { ...l.hair, color } })} />
+            <div className="cr-seg" role="group" aria-label="Kind of hair">
+              {HAIR_GROUPS.map((g) => (
+                <button key={g} type="button" aria-pressed={cut === g} onClick={() => (haptic("light"), setCut(g))}>{g}</button>
+              ))}
+            </div>
+            <Tiles label="Hair" sheet={TILES["hair"]} cols={8} all={HAIRS.map((h) => h.v)} options={cut === "All" ? HAIRS : HAIRS.filter((h) => h.group === cut)} value={hd.v} onPick={(style) => {
+              const hair = { ...l.hair, style };
+              delete hair.fade;
+              set("hair", { ...l, hair });
+            }} />
+            {hd.len > 0 && (
+              <>
+                {!hd.card && <Part name="Fade"><Tiles label="Fade" sheet={TILES["fade"]} all={FADES.map((h) => h.v)} options={FADES} value={l.hair.fade ?? hd.fade ?? "none"} onPick={(fade) => set("fade", { ...l, hair: { ...l.hair, fade } })} /></Part>}
+                <Part name="Hairline"><Tiles label="Hairline" sheet={TILES["line"]} all={LINES.map((h) => h.v)} options={LINES} value={l.hair.line ?? (hd.group === "Long" ? "natural" : "sharp")} onPick={(line) => set("line", { ...l, hair: { ...l.hair, line } })} /></Part>
+                {hd.len > 0.004 || hd.card ? <Part name="Dyed ends"><Dots label="Dyed ends" value={l.hair.tips ?? l.hair.color} options={DYES} onPick={(tips) => {
+                  const hair = { ...l.hair, tips };
+                  if (tips === l.hair.color) delete (hair as { tips?: string }).tips;
+                  set("tips", { ...l, hair });
+                }} /></Part> : null}
+              </>
+            )}
           </>
         )}
         {part === "beard" && (
           <>
-            <Chips label="Beard" value={l.beard.style} options={FACE} onPick={(style) => onLook({ ...l, beard: { ...l.beard, style } })} />
-            <Dots label="Beard color" value={l.beard.color} options={DYES} onPick={(color) => onLook({ ...l, beard: { ...l.beard, color } })} />
+            <Dots label="Beard color" value={l.beard.color} options={DYES} onPick={(color) => set("beardC", { ...l, beard: { ...l.beard, color } })} />
+            <Tiles label="Beard" sheet={TILES["beard"]} cols={8} all={BEARDS.map((h) => h.v)} options={BEARDS} value={l.beard.style || "none"} onPick={(style) => set("beard", { ...l, beard: { ...l.beard, style } })} />
           </>
         )}
-        {part === "face" && (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-            {FACE_SLIDERS.map(({ k, name, lo, hi }) => {
-              const at = Math.round((l.face[k] ?? 0) * 50) + 50;
-              return (
-                <Slide key={k} label={name} value={at} min={0} max={100} show={at === 50 ? "Middle" : at < 50 ? lo : hi} onChange={(n) => {
-                  const face = { ...l.face };
-                  if (Math.abs(n - 50) < 4) delete face[k];
-                  else face[k] = Number(((n - 50) / 50).toFixed(2));
-                  onLook({ ...l, face });
-                }} />
-              );
-            })}
-          </div>
+        {part === "eyes" && (
+          <>
+            <Part name="Eye color"><Dots label="Eye color" value={l.eye ?? EYES[0]!.v} options={EYES.map((e) => e.v)} onPick={(eye) => set("eye", { ...l, eye })} /></Part>
+            <Part name="Eyebrows"><Tiles label="Eyebrows" sheet={TILES["brow"]} all={BROWS.map((b) => b.v)} options={BROWS} value={l.brow?.style ?? 11} onPick={(style) => set("brow", { ...l, brow: { ...l.brow, style } })} /></Part>
+            <Part name="Eyebrow cut"><Chips label="Eyebrow cut" value={l.brow?.cut ?? "none"} options={BROW_CUTS} onPick={(c) => set("browcut", { ...l, brow: { style: l.brow?.style ?? 11, ...(l.brow?.color ? { color: l.brow.color } : {}), ...(c === "none" ? {} : { cut: c }) } })} /></Part>
+            <Part name="Eyebrow color"><Dots label="Eyebrow color" value={l.brow?.color ?? l.beard.color} options={DYES.slice(0, 13)} onPick={(color) => set("browC", { ...l, brow: { ...l.brow, style: l.brow?.style ?? 11, color } })} /></Part>
+          </>
         )}
-        {part === "skin" && <Dots label="Skin" value={l.skin} options={SKIN} onPick={(skin) => onLook({ ...l, skin })} />}
+        {part === "skin" && (
+          <>
+            <Dots label="Skin" value={l.skin} options={SKINS} onPick={(skin) => set("skin", { ...l, skin })} />
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+              {MARKS.map(({ k, name }) => {
+                const v = Math.round((l.marks?.[k] ?? (k === "rough" ? 0.45 : 0)) * 100);
+                return <Slide key={k} label={name} value={v} min={0} max={100} show="" onChange={(n) => set(`m${k}`, { ...l, marks: { ...l.marks, [k]: n / 100 } })} />;
+              })}
+            </div>
+          </>
+        )}
         {part === "shape" && (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-            {SHAPES.map(([k, name]) => {
-              const [lo, hi] = BUILD_RANGE[k];
-              // 50 is his natural shape for his height and weight; the ends are as far as a uniform fits.
-              const v = l.shape[k];
-              const at = v === undefined ? 50 : Math.round(v <= 1 ? 50 - ((1 - v) / (1 - lo)) * 50 : 50 + ((v - 1) / (hi - 1)) * 50);
-              return (
-                <Slide key={k} label={name} value={at} min={0} max={100} show={at === 50 ? "Natural" : at < 50 ? "Smaller" : "Bigger"} onChange={(n) => {
-                  const shape = { ...l.shape };
-                  if (Math.abs(n - 50) < 4) delete shape[k];
-                  else shape[k] = Number((n < 50 ? 1 - ((50 - n) / 50) * (1 - lo) : 1 + ((n - 50) / 50) * (hi - 1)).toFixed(3));
-                  onLook({ ...l, shape });
-                }} />
-              );
-            })}
-          </div>
+          <>
+            <Tiles label="Body type" sheet={TILES["frame"]} cols={7} all={FRAMES.map((b) => b.v)} options={FRAMES} value={l.frame ?? "natural"} onPick={(frame) => set("frame", { ...l, frame })} />
+            <h3 className="rx-set-h">Fine-tune</h3>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+              {FLESH.map(({ k, name }) => {
+                const at = Math.round((l.flesh?.[k] ?? 0) * 50) + 50;
+                return <Slide key={k} label={name} value={at} min={0} max={100} show={at === 50 ? "" : at < 50 ? "Less" : "More"} onChange={(n) => {
+                  const flesh = { ...l.flesh };
+                  if (Math.abs(n - 50) < 4) delete flesh[k];
+                  else flesh[k] = Number(((n - 50) / 50).toFixed(2));
+                  set(`b${k}`, { ...l, flesh });
+                }} />;
+              })}
+              {SHAPES.map(([k, name]) => {
+                const [lo, hi] = BUILD_RANGE[k];
+                // 50 is his natural shape for his height and weight; the ends are as far as a uniform fits.
+                const v = l.shape[k];
+                const at = v === undefined ? 50 : Math.round(v <= 1 ? 50 - ((1 - v) / (1 - lo)) * 50 : 50 + ((v - 1) / (hi - 1)) * 50);
+                return (
+                  <Slide key={k} label={name} value={at} min={0} max={100} show={at === 50 ? "" : at < 50 ? "Smaller" : "Bigger"} onChange={(n) => {
+                    const shape = { ...l.shape };
+                    if (Math.abs(n - 50) < 4) delete shape[k];
+                    else shape[k] = Number((n < 50 ? 1 - ((50 - n) / 50) * (1 - lo) : 1 + ((n - 50) / 50) * (hi - 1)).toFixed(3));
+                    set(`s${k}`, { ...l, shape });
+                  }} />
+                );
+              })}
+            </div>
+          </>
         )}
         {part === "ink" && (
-          <Chips
-            label="Tattoos"
-            value={(l.tattoos["armL"] ? 1 : 0) + (l.tattoos["armR"] ? 2 : 0) === 3 ? "both" : l.tattoos["armL"] ? "left" : l.tattoos["armR"] ? "right" : "none"}
-            options={[{ v: "none", label: "None" }, { v: "left", label: "Left arm" }, { v: "right", label: "Right arm" }, { v: "both", label: "Both arms" }]}
-            onPick={(v) => onLook({ ...l, tattoos: { ...(v === "left" || v === "both" ? { armL: "a" } : {}), ...(v === "right" || v === "both" ? { armR: "a" } : {}) } })}
-          />
+          <>
+            <div className="cr-seg" role="group" aria-label="Where">
+              {INK_PLACES.map((p) => (
+                <button key={p.v} type="button" aria-pressed={place === p.v} data-on={l.tattoos[p.v] ? "1" : undefined} onClick={() => (haptic("light"), setPlace(p.v))}>{p.label}</button>
+              ))}
+            </div>
+            <Tiles label="Design" sheet={TILES["ink"]} all={INKS.map((i) => i.v)} options={[{ v: "none", label: "None" }, ...INKS]} value={l.tattoos[place] ?? "none"} onPick={(v) => {
+              const tattoos = { ...l.tattoos };
+              if (v === "none") delete tattoos[place];
+              else tattoos[place] = v;
+              set(`i${place}`, { ...l, tattoos });
+            }} />
+          </>
         )}
         {isGear && (
           <>
             <Chips label="Outfit" value={fit} options={OUTFITS} onPick={setFit} />
-            {gear.filter((g) => `g:${g.group}` === part).map((g) => (
-              <div key={g.k}>
-                <h3 className="rx-set-h mb-1.5">{g.name}</h3>
-                {g.kind === "color" ? <Dots label={g.name} value={wear[g.k] ?? null} options={PAINT} onPick={(v) => put(g.k, v)} /> : <Chips label={g.name} value={wear[g.k]} options={(g.options ?? []).map((o) => ({ v: o.id, label: o.name, locked: o.locked }))} onPick={(v) => put(g.k, v)} />}
-              </div>
-            ))}
+            {gear.filter((g) => `g:${g.group}` === part).map((g) => {
+              const opts = (g.options ?? []).map((o) => ({ v: o.id, label: o.name, locked: o.locked }));
+              const sheet = player.sport === "nba" ? TILES[g.k === "sleeveR" ? "sleeveL" : g.k] : undefined;
+              return (
+                <Part key={g.k} name={g.name}>
+                  {g.kind === "color" ? <Dots label={g.name} value={wear[g.k] ?? null} options={PAINT} onPick={(v) => put(g.k, v)} /> : sheet ? <Tiles label={g.name} sheet={sheet} cols={6} all={opts.map((o) => o.v)} options={opts} value={wear[g.k] ?? opts[0]?.v} onPick={(v) => put(g.k, v)} /> : <Chips label={g.name} value={wear[g.k]} options={opts} onPick={(v) => put(g.k, v)} />}
+                </Part>
+              );
+            })}
           </>
         )}
       </div>

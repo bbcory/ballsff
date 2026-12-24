@@ -18,9 +18,10 @@ import type { AttrKey, Attrs } from "@/lib/rebuild/types";
 import type { Body, Build, BuilderTable, FootballPos, Pie, Ratings } from "../../contract";
 import { fill } from "../../math";
 import { animUnlocks } from "./anims";
-import { badgeUnlocks } from "./badges";
+import { badgeSlices, badgeUnlocks } from "./badges";
 import { LIKE } from "./like-data";
-import { bodyOf, nameOf, SKILL } from "./slices";
+import { BODY_SETS, skillSets } from "../../pie";
+import { bodyOf, nameOf, SETS, SKILL } from "./slices";
 
 /** Points a build without a pie gets (players made before pies; with one, career/math.ts `poolOf` decides). Costs are scaled per position (`scale`) so the same pool buys the same quality of player everywhere. */
 export const POOL = 1000;
@@ -459,7 +460,7 @@ function makeTable(s: Spec): BuilderTable {
     cost,
     links: s.links,
     pool: POOL,
-    pies: { skill: SKILL[s.pos], body: bodyOf(s.pos), soft: { least: 0.3, most: 0.48, aim: 91 }, share: 0.84 },
+    pies: { skill: SKILL[s.pos], body: bodyOf(s.pos), sets: { skill: skillSets(SKILL[s.pos].map((x) => x.k), SETS[s.pos].rest, SETS[s.pos].skip), body: BODY_SETS }, badges: badgeSlices(s.pos), soft: { least: 0.3, most: 0.48, aim: 91 }, share: 0.84 },
     fill(b) {
       return fill(this, b, lean);
     },

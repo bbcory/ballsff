@@ -18,7 +18,8 @@ import { POS_NAME } from "@/lib/rebuild/nba/types";
 import { ATTR_NOTE, FEEL, feelAt, overall22, to14 } from "./attrs";
 import { LIKE } from "./like-data";
 import { fill } from "../../math";
-import { BODY as BODY_SLICES, nameOf, SKILL } from "./slices";
+import { BODY_SETS, skillSets } from "../../pie";
+import { BODY as BODY_SLICES, nameOf, SETS, SKILL } from "./slices";
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -345,6 +346,9 @@ function startersOf(pos: HoopsPos): BuilderTable["starters"] {
   }));
 }
 
+/** Badge id → the slice whose points pay for it. Filled by badges.ts, which knows them. */
+export const BADGE_SLICE: Record<string, string> = {};
+
 // ---------------------------------------------------------------- unlock markers
 
 /** Filled by badges.ts and anims.ts as they load: what opens at which rating of which attribute. */
@@ -373,7 +377,7 @@ function table(pos: HoopsPos): BuilderTable {
     cost: costOf,
     links: LINKS,
     pool: POOL,
-    pies: { skill: SKILL, body: BODY_SLICES, soft: { least: 0, most: 0.3, aim: 93 } },
+    pies: { skill: SKILL, body: BODY_SLICES, sets: { skill: skillSets(SKILL.map((s) => s.k), SETS[pos].rest, SETS[pos].skip), body: BODY_SETS }, badges: BADGE_SLICE, soft: { least: 0, most: 0.2, aim: 91 } },
     fill(b) {
       return fill(this, b, LEAN[pos]);
     },

@@ -21,6 +21,17 @@ export type Grade = "perfect" | "good" | "ok" | "early" | "late";
 export const IDEAL: Record<ShotKind, number> = { jumper: 38, layup: 25, dunk: 22, ft: 38 };
 /** Steps of gather before the feet leave the floor. */
 export const LIFT: Record<ShotKind, number> = { jumper: 12, layup: 8, dunk: 8, ft: 38 };
+/**
+ * Lay-ups with steps in them: a Euro step, a hop step, a spin. He is on the floor `FOOT_STEPS` longer before he goes up,
+ * and the perfect release is that much later; everything after his feet leave the floor is an ordinary lay-up. They come
+ * straight out of a dribble move, always the same one from the same move, so a thumb can learn it.
+ */
+export type Foot = "euro" | "hop" | "spin";
+export const FEET: readonly Foot[] = ["euro", "hop", "spin"];
+export const FOOT_STEPS = 12;
+/** A lay-up within this many steps of the start of a dribble move has footwork: two seconds, a move that got him there. */
+export const FOOT_WINDOW = 120;
+export const FOOT_AFTER: Record<string, Foot | undefined> = { cross: "euro", between: "euro", behind: "euro", hesi: "hop", inout: "hop", burst: "hop", spin: "spin" };
 /** Held this long past the top, the ball goes anyway. */
 export const HOLD_MAX = 16;
 
