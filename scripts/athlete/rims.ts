@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { Rig, type RigCtx } from "@/components/rebuild/nba/gameday/player3d";
 import { DUNKS, LAYUPS } from "@/components/rebuild/nba/gameday/finishes";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { BONES } from "@/components/rebuild/athlete/athlete-data";
 import { CT } from "@/lib/rebuild/nba/play/court";
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
 const ALL = q.get("c") === "dunks" ? [...DUNKS.map((r) => r.id as string), "d_oop", "d_put"] : q.get("c") === "layups" ? LAYUPS.map((r) => r.id as string) : (q.get("c") ?? "d_one").split(",");
@@ -61,6 +62,12 @@ if (sheet) {
   men.forEach((m, y) => { for (let c = 0; c < sheet; c++) { const t = t0 + ((t1 - t0) * c) / (sheet - 1); while (m.at() < t) m.step(); view(y, c, y); } });
   await fetch(`/shot?name=work/${q.get("to") ?? "rims"}`, { method: "POST", body: await new Promise<Blob>((ok) => r.domElement.toBlob((x) => ok(x!))) });
   document.title = "done";
+} else if (q.has("trace")) {
+  // &trace: no picture; where each hand jumps, frame by frame (window.trace).
+  const rows: string[] = [];
+  for (const m of men) { const ath = (m.rig as any).ath, h: THREE.Vector3[][] = [[], []]; const B = BONES.map((b) => String(b)); let was: number[][] = [];
+    while (m.at() < LEN) { m.step(); const n = m.at(), now = B.map((_, i) => ath.bones[i].quaternion.toArray()); [0, 1].forEach((s) => { const l = h[s]!; l.push(ath.palm(s, new THREE.Vector3()).sub(m.rig.root.position)); if (l.length > 3) l.shift(); if (l.length === 3 && n > 0) { const g = l[2]!.clone().sub(l[1]!).sub(l[1]!.clone().sub(l[0]!)).length(); if (g > 0.4) { const turned = now.map((x, i) => [B[i], was[i] ? 2 * Math.acos(Math.min(1, Math.abs(x.reduce((a: number, y: number, k: number) => a + y * was[i]![k]!, 0)))) * 57.3 : 0] as const).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([b, d]) => `${b} ${d.toFixed(0)}`).join(" "); rows.push(`${m.id} n${n} f${(m.rig as any).shotF.toFixed(1)} ${s ? "right" : "left"} ${g.toFixed(2)}ft grip ${ath.holding()?.map((x: number) => x.toFixed(1)) ?? "-"} | ${turned}`); } } }); was = now; } }
+  (window as any).trace = rows; document.title = "done";
 } else {
   const out = document.createElement("canvas"); out.width = X * W; out.height = Y * H; const g = out.getContext("2d")!;
   const draw = () => men.forEach((_, i) => view(i, (i + B) % X, Math.floor((i + B) / X)));
