@@ -6,6 +6,7 @@ import { makeRng, mixSeed } from "@/lib/games/rng";
 import { HOOPS_ATTR_NAME, HOOPS_GROUPS, ORIGINS, CAREER_POSITIONS } from "../contract";
 import type { BadgeDef, Body, Build, BuilderTable, CareerPlayer, CareerPos, CareerSport, DraftPick, EngineKit, Fact, GameResult, Ratings, SeasonLine, Slice, Stage, Step, Todo, WorldKit } from "../contract";
 import { fill } from "../math";
+import { skillSets } from "../pie";
 
 const GROUPS: Record<CareerSport, { k: string; name: string; attrs: string[] }[]> = {
   nba: HOOPS_GROUPS,
@@ -40,7 +41,7 @@ function table(sport: CareerSport, pos: CareerPos): BuilderTable {
     arm: (ht) => [ht, ht + 9],
     floor: () => 50, max, cost, pool: attrs.length * 34,
     links: sport === "nba" ? [{ a: "tp", b: "mid", ratio: 0.5 }] : [{ a: "thd", b: "thp", ratio: 0.4 }],
-    pies: { skill: groups.slice(0, -1).map(slice), body: groups.slice(-1).map(slice) },
+    pies: { skill: groups.slice(0, -1).map(slice), body: groups.slice(-1).map(slice), sets: { skill: skillSets(groups.slice(0, -1).map((g) => g.k), groups.slice(0, -1).map((g) => g.k)), body: [[100]] }, badges: Object.fromEntries(groups.flatMap((g, i) => g.attrs.slice(0, 2).map((k) => [`b-${k}`, i === groups.length - 1 ? "body" : g.k]))) },
     fill(b) {
       return fill(this, b);
     },

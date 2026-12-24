@@ -128,6 +128,9 @@ export interface Pie {
   skill: Record<string, number>;
   body: Record<string, number>;
   lead?: string;
+  /** The abilities he chose from his archetype's list, by id. Missing = the first of each list. */
+  main?: string;
+  second?: string;
 }
 export interface SliceAbility {
   id: string;
@@ -143,6 +146,10 @@ export interface Slice {
   /** Skill slices: as his biggest, and as his second biggest. A body slice has only `main`: the edge it gives. */
   main: SliceAbility;
   second?: SliceAbility;
+  /** Another choice of each, and a main ability only a build that is all about this slice can have. */
+  alt?: { main: SliceAbility; second: SliceAbility; pure: SliceAbility };
+  /** A body slice: what a body built around it is called. */
+  title?: string;
 }
 
 export const RARITIES = ["Bronze", "Silver", "Gold", "Elite", "Legend"] as const;
@@ -179,6 +186,8 @@ export interface CareerPlayer {
   badges: Record<string, { xp: number; tier: Tier }>;
   /** Badge ids equipped, by saved loadout. */
   loadouts: string[][];
+  /** With a pie: the badge points he has put on each badge, by loadout (id → rarity). `loadouts` lists the same ids. */
+  spend?: Record<string, Tier>[];
   loadout: number;
   /** Chosen animation set id by slot ("dunk", "juke", "jumper", "td"…). */
   anims: Record<string, string>;
@@ -224,6 +233,10 @@ export interface BuilderTable {
      * weaknesses, up to the most, so an unusual build is worth making (career/math.ts `softOf`).
      */
     soft?: { least: number; most: number; aim: number };
+    /** The pies he picks from: percents in the slices' order. */
+    sets: { skill: number[][]; body: number[][] };
+    /** Badge id → the slice whose badge points pay for it (a skill slice's key, or "body"). */
+    badges: Record<string, string>;
     /** Share of the full cost he may spend (default career/math.ts POOL_SHARE). */
     share?: number;
   };
@@ -265,6 +278,8 @@ export interface AnimSet {
   name: string;
   need: Ratings;
   body?: BadgeDef["tiers"][number]["body"];
+  /** The archetypes that can have it: any of these slices at least this big. A player made before pies only needs the ratings. */
+  slice?: { any: string[]; pct: number };
   /** No rating needed (celebrations, entrances). */
   free?: boolean;
 }

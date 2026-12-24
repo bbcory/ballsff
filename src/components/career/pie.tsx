@@ -1,11 +1,12 @@
-/** Career — the pies. Drag an edge or tap plus and minus; the biggest slices give his abilities. */
-import { useId, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
-import { ArrowUpDown, Minus, Plus } from "lucide-react";
-import { RARITIES, type Build, type BuilderTable, type CareerPlayer, type Pie, type Slice } from "@/lib/career/contract";
+/** Career — the pies: picking one, what it opens, the abilities that come with it, and the badge points it's worth. */
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Lock } from "lucide-react";
+import { RARITIES, type Build, type BuilderTable, type CareerPlayer, type EngineKit, type Pie, type Slice } from "@/lib/career/contract";
+import { maxPoints } from "@/lib/career/badge-points";
 import { maxOf } from "@/lib/career/math";
-import { abilitiesOf, biggest, nextAt, nudge, ranked, shift, STEP, tierNow, topTier, type Held, type PieKind } from "@/lib/career/pie";
-import { Pills } from "@/components/rebuild/app/stage";
+import { abilitiesOf, bodyName, choicesOf, evenPie, pieOf, ranked, sliceOk, tierNow, topTier, type Held, type PieKind } from "@/lib/career/pie";
 import { haptic } from "@/lib/haptics";
+import { Chips } from "./bits";
 
 const color = (i: number) => `var(--pie-${i + 1})`;
 const pt = (pct: number, r: number): [number, number] => [50 + r * Math.sin((pct / 100) * 2 * Math.PI), 50 - r * Math.cos((pct / 100) * 2 * Math.PI)];
@@ -19,49 +20,15 @@ const edgesOf = (list: Slice[], cut: Record<string, number>) => {
   return list.map((s) => ({ s, from: at, to: (at += cut[s.k] ?? 0) }));
 };
 
-/** The pie itself. With `onCut`, its edges can be dragged. */
-export function PieChart({ slices, cut, lead, label, onCut, className }: { slices: Slice[]; cut: Record<string, number>; /** Slice keys that stand out, biggest first. */ lead?: string[]; label: string; onCut?: (from: string, to: string, by: number) => void; className?: string }) {
-  const svg = useRef<SVGSVGElement>(null);
-  const [held, setHeld] = useState<number | null>(null);
-  const clip = useId();
+/** The pie itself, its two biggest slices standing out. */
+export function PieChart({ slices, cut, lead, label, numbers, className }: { slices: Slice[]; cut: Record<string, number>; /** Slice keys that stand out, biggest first. */ lead?: string[]; label: string; /** Percents on the slices. */ numbers?: boolean; className?: string }) {
+  const shade = useId();
   const parts = edgesOf(slices, cut);
   const sizeOf = (s: Slice) => (lead?.[0] === s.k ? 48 : lead?.[1] === s.k ? 45 : 41);
-  const where = (e: PointerEvent) => {
-    const b = svg.current!.getBoundingClientRect();
-    const [x, y] = [e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2];
-    return { pct: ((Math.atan2(x, -y) / (2 * Math.PI)) * 100 + 100) % 100, r: Math.hypot(x, y) / (b.width / 2) };
-  };
-  const gap = (a: number, b: number) => ((a - b + 150) % 100) - 50;
-  const down = (e: PointerEvent) => {
-    if (!onCut) return;
-    const { pct, r } = where(e);
-    if (r < 0.2) return;
-    // The nearest edge, as long as the finger is near one.
-    const near = parts.map((p, i) => ({ i, d: Math.abs(gap(pct, p.to % 100)) })).sort((a, b) => a.d - b.d)[0]!;
-    if (near.d > 6) return;
-    e.preventDefault();
-    svg.current!.setPointerCapture(e.pointerId);
-    setHeld(near.i);
-    haptic("light");
-  };
-  const move = (e: PointerEvent) => {
-    if (held === null || !onCut) return;
-    const off = gap(where(e).pct, parts[held]!.to % 100);
-    const steps = Math.round(off / STEP);
-    if (!steps) return;
-    // The slice on the far side gives way. One that's already as small as it gets passes the push on to the next.
-    const n = slices.length;
-    const grow = steps > 0 ? held : (held + 1) % n;
-    for (let i = 1; i < n; i++) {
-      const give = steps > 0 ? (held + i) % n : (held + 1 - i + n) % n;
-      if (cut[slices[give]!.k]! > STEP) return onCut(slices[give]!.k, slices[grow]!.k, Math.abs(steps) * STEP);
-    }
-  };
-  const up = () => setHeld(null);
   return (
-    <svg ref={svg} viewBox="0 0 100 100" role="img" aria-label={`${label}: ${parts.map((p) => `${p.s.name} ${cut[p.s.k]} percent`).join(", ")}`} className={`cr-pie ${className ?? ""}`} data-live={onCut ? "1" : undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <svg viewBox="0 0 100 100" role="img" aria-label={`${label}: ${parts.map((p) => `${p.s.name} ${cut[p.s.k]} percent`).join(", ")}`} className={`cr-pie ${className ?? ""}`}>
       <defs>
-        <radialGradient id={clip} gradientUnits="userSpaceOnUse" cx="38" cy="30" r="70">
+        <radialGradient id={shade} gradientUnits="userSpaceOnUse" cx="38" cy="30" r="70">
           <stop offset="0" stopColor="white" stopOpacity=".22" />
           <stop offset=".6" stopColor="white" stopOpacity="0" />
           <stop offset="1" stopColor="black" stopOpacity=".2" />
@@ -70,25 +37,21 @@ export function PieChart({ slices, cut, lead, label, onCut, className }: { slice
       {parts.map(({ s, from, to }, i) => (
         <g key={s.k}>
           <path d={wedge(from, to, sizeOf(s))} fill={color(i)} />
-          <path d={wedge(from, to, sizeOf(s))} fill={`url(#${clip})`} />
+          <path d={wedge(from, to, sizeOf(s))} fill={`url(#${shade})`} />
         </g>
       ))}
       {parts.map(({ s, to }) => {
         const [x, y] = pt(to, 48);
         return <line key={s.k} x1="50" y1="50" x2={x} y2={y} className="cr-pie-cut" />;
       })}
-      {parts.map(({ s, from, to }) => {
-        const [x, y] = pt((from + to) / 2, to - from >= 15 ? 28 : 34);
-        return onCut ? (
-          <text key={s.k} x={x} y={y} dy=".36em" className="cr-pie-n" data-small={to - from < 15 ? "1" : undefined}>
-            {to - from}
-          </text>
-        ) : null;
-      })}
-      {onCut &&
-        parts.map(({ s, to }, i) => {
-          const [x, y] = pt(to, 41);
-          return <circle key={s.k} cx={x} cy={y} r={held === i ? 4.4 : 3} className="cr-pie-grip" />;
+      {numbers &&
+        parts.map(({ s, from, to }) => {
+          const [x, y] = pt((from + to) / 2, to - from >= 15 ? 28 : 34);
+          return (
+            <text key={s.k} x={x} y={y} dy=".36em" className="cr-pie-n" data-small={to - from < 15 ? "1" : undefined}>
+              {to - from}
+            </text>
+          );
         })}
     </svg>
   );
@@ -103,134 +66,185 @@ const Level = ({ n }: { n: number }) => (
   </span>
 );
 
-function Ability({ kind, held, i, children, action }: { kind: string; held: Held; i: number; children: ReactNode; action?: ReactNode }) {
-  const a = kind === "Second ability" ? held.slice.second! : held.slice.main;
-  return (
-    <div className="cr-ability" style={{ "--c": color(i) } as CSSProperties}>
-      <div className="flex items-center justify-between gap-3">
+function Ability({ kind, held, i, on, onPick, children }: { kind: string; held: Held; i: number; on?: boolean; onPick?: () => void; children?: ReactNode }) {
+  const body = (
+    <>
+      <span className="flex items-center justify-between gap-3">
         <span className="cr-ability-kind">
           {kind}, from {held.slice.name.toLowerCase()}
         </span>
         <Level n={held.level} />
-      </div>
-      <b>{a.name}</b>
-      <p>{a.note}</p>
-      <small>{children}</small>
-      {action}
+      </span>
+      <b>{held.ability.name}</b>
+      <span className="cr-ability-note">{held.ability.note}</span>
+      {children && <small>{children}</small>}
+    </>
+  );
+  const style = { "--c": color(i) } as CSSProperties;
+  return onPick ? (
+    <button type="button" aria-pressed={!!on} onClick={() => (haptic("light"), onPick())} className="cr-ability" style={style}>
+      {body}
+    </button>
+  ) : (
+    <div className="cr-ability" style={style}>
+      {body}
     </div>
   );
 }
 
-/** Cutting both pies, one at a time. */
-export function PieEditor({ table: t, build: b, kind, onKind, onPie }: { table: BuilderTable; build: Build & { pie: Pie }; kind: PieKind; onKind: (k: PieKind) => void; onPie: (p: Pie) => void }) {
+const same = (a: Record<string, number>, b: Record<string, number>) => Object.keys(a).every((k) => a[k] === b[k]);
+
+/** Picking one pie from the position's set: swipe through them, or jump to the ones built on one slice. */
+export function PiePicker({ table: t, build: b, kind, engine, onPie }: { table: BuilderTable; build: Build & { pie: Pie }; kind: PieKind; engine: EngineKit; onPie: (p: Pie) => void }) {
   const list = t.pies[kind];
-  const cut = b.pie[kind];
-  const order = ranked(t, b.pie, kind);
-  const has = abilitiesOf(t, b.pie);
-  const arch = t.archetype(b);
-  const at = (s: Slice) => list.indexOf(s);
-  const change = (p: Pie) => {
-    if (p === b.pie) return;
+  const all = useMemo(() => t.pies.sets[kind].map((c) => (kind === "skill" ? pieOf(t, c, t.pies.body.map((s) => b.pie.body[s.k]!)) : pieOf(t, t.pies.skill.map((s) => b.pie.skill[s.k]!), c))), [t, kind, kind === "skill" ? b.pie.body : b.pie.skill]);
+  const first = (p: Pie) => ranked(t, p, kind)[0]!.slice.k;
+  const now = Math.max(0, all.findIndex((p) => same(p[kind], b.pie[kind])));
+  const row = useRef<HTMLDivElement>(null);
+  const timer = useRef(0);
+  const pie = all[now]!;
+  /** The name his skills give him, before his body has a say. */
+  const plain = evenPie(t).body;
+  const name = (p: Pie) => (kind === "skill" ? t.archetype({ ...b, pie: { ...p, body: plain } }).name : bodyName(t, p));
+  const go = (i: number, smooth = true) => row.current?.scrollTo({ left: (row.current.children[i] as HTMLElement).offsetLeft - (row.current.clientWidth - (row.current.children[i] as HTMLElement).clientWidth) / 2, behavior: smooth ? "smooth" : "instant" });
+  useLayoutEffect(() => {
+    go(now, false);
+  }, [kind]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const settled = () => {
+    const el = row.current;
+    if (!el) return;
+    const mid = el.scrollLeft + el.clientWidth / 2;
+    const kids = [...el.children] as HTMLElement[];
+    const i = kids.reduce((best, k, j) => (Math.abs(k.offsetLeft + k.clientWidth / 2 - mid) < Math.abs(kids[best]!.offsetLeft + kids[best]!.clientWidth / 2 - mid) ? j : best), 0);
+    if (i === now) return;
     haptic("light");
-    onPie(p);
+    onPie(all[i]!);
   };
-  const next = (k: "main" | "second", h: Held) => {
-    const n = nextAt(k, h, t.pies.skill.length);
-    return n ? `A ${n}% slice makes it level ${h.level + 1}.` : "As strong as it gets.";
-  };
-  const tie = kind === "skill" && has.main.pct === has.second.pct;
+  const points = maxPoints(t, b, engine.badges);
+  const choices = choicesOf(t, pie);
+  const edge = abilitiesOf(t, pie).edge;
+  // The moves this pie opens that some other pie doesn't.
+  const moves = engine.anims.filter((a) => a.slice && a.slice.any.some((k) => list.some((s) => s.k === k)) && (!(a as { positions?: string[] }).positions || (a as { positions?: string[] }).positions!.includes(b.pos)));
+  const even = Math.max(...list.map((s) => pie[kind][s.k]!)) - Math.min(...list.map((s) => pie[kind][s.k]!)) <= 10;
   return (
-    <div className="cr-pie-page">
-      <div className="cr-arch !pb-2">
-        <div className="min-w-0 flex-1">
-          <h2>{arch.name}</h2>
-          <div className="cr-gives">
-            {(kind === "skill" ? [has.main, has.second] : [has.edge]).map((h, i) =>
-              h ? (
-                <span key={h.slice.k} style={{ "--c": color(at(h.slice)) } as CSSProperties}>
-                  {(i ? h.slice.second! : h.slice.main).name}
-                  <Level n={h.level} />
-                </span>
-              ) : (
-                <span key="none">No body edge yet</span>
-              ),
-            )}
-          </div>
-        </div>
+    <div className="cr-pick-page">
+      {kind === "skill" && <Chips label="Built on" value={even ? "even" : first(pie)} options={[...list.map((s) => ({ v: s.k, label: s.name })), { v: "even", label: "Balanced" }]} onPick={(k) => go(k === "even" ? all.length - 1 : all.findIndex((p) => first(p) === k))} />}
+      <div ref={row} className="cr-carousel" role="listbox" aria-label={kind === "skill" ? "Skill pies" : "Body pies"} data-no-swipe-back onScroll={() => (window.clearTimeout(timer.current), (timer.current = window.setTimeout(settled, 90)))}>
+        {all.map((p, i) => (
+          <button key={i} type="button" role="option" aria-selected={i === now} aria-label={name(p)} onClick={() => go(i)}>
+            <PieChart slices={list} cut={p[kind]} lead={ranked(t, p, kind).slice(0, kind === "skill" ? 2 : 1).map((x) => x.slice.k)} label={name(p)} numbers />
+          </button>
+        ))}
       </div>
-      <Pills label="Which pie" value={kind} options={[{ v: "skill", label: "Skills" }, { v: "body", label: "Body" }] as const} onPick={onKind} />
-      <PieChart slices={list} cut={cut} lead={order.slice(0, kind === "skill" ? 2 : 1).map((x) => x.slice.k)} label={kind === "skill" ? "Skill pie" : "Body pie"} onCut={(from, to, by) => change(shift(t, b.pie, kind, from, to, by))} />
+      <div className="cr-pick-name" aria-live="polite">
+        <h2>{name(pie)}</h2>
+        <p>
+          {now + 1} of {all.length}
+        </p>
+      </div>
       <ul className="cr-slices">
-        {list.map((s, i) => {
-          const top = Math.max(...s.attrs.map((k) => maxOf(t, b.body, k, b.pie)));
+        {ranked(t, pie, kind).map(({ slice: s }) => {
+          const top = Math.max(...s.attrs.map((k) => maxOf(t, b.body, k, pie)));
           return (
-            <li key={s.k} style={{ "--c": color(i) } as CSSProperties}>
-              <i aria-hidden />
-              <span className="min-w-0 flex-1">
+            <li key={s.k} style={{ "--c": color(list.indexOf(s)), "--v": `${((top - 25) / 74) * 100}%` } as CSSProperties}>
+              <span className="cr-slices-top">
                 <b>{s.name}</b>
-                <small>Can reach {top}</small>
+                <small>
+                  {kind === "skill" && points[s.k] ? `${points[s.k]} badge ${points[s.k] === 1 ? "point" : "points"}` : ""}
+                </small>
+                <strong>{top}</strong>
               </span>
-              <button type="button" aria-label={`Less ${s.name}`} disabled={cut[s.k]! <= STEP} onClick={() => change(nudge(t, b.pie, kind, s.k, -1))}>
-                <Minus aria-hidden />
-              </button>
-              <strong>{cut[s.k]}%</strong>
-              <button type="button" aria-label={`More ${s.name}`} disabled={cut[s.k]! >= biggest(list.length)} onClick={() => change(nudge(t, b.pie, kind, s.k, 1))}>
-                <Plus aria-hidden />
-              </button>
+              <i aria-hidden />
             </li>
           );
         })}
       </ul>
-      <div className="grid gap-2.5">
+      <p className="cr-fine">{kind === "skill" ? "The number is the highest you could take it. Your height, weight and wingspan move it too." : "The number is the highest you could take it at your size."}</p>
+      <dl className="cr-opens">
         {kind === "skill" ? (
           <>
-            <Ability
-              kind="Main ability"
-              held={has.main}
-              i={at(has.main.slice)}
-              action={
-                tie && (
-                  <button type="button" onClick={() => change({ ...b.pie, lead: has.second.slice.k })} className="cr-swap">
-                    <ArrowUpDown aria-hidden />
-                    Make {has.second.slice.name.toLowerCase()} the main one
-                  </button>
-                )
-              }
-            >
-              {next("main", has.main)}
-            </Ability>
-            <Ability kind="Second ability" held={has.second} i={at(has.second.slice)}>
-              {next("second", has.second)}
-            </Ability>
+            <dt>Main ability, pick one</dt>
+            <dd>{choices.main.map((h) => <span key={h.ability.id} style={{ "--c": color(list.indexOf(h.slice)) } as CSSProperties}>{h.ability.name}</span>)}</dd>
+            <dt>Second ability, pick one</dt>
+            <dd>{choices.second.map((h) => <span key={h.ability.id} style={{ "--c": color(list.indexOf(h.slice)) } as CSSProperties}>{h.ability.name}</span>)}</dd>
           </>
-        ) : has.edge ? (
-          <Ability kind="Body edge" held={has.edge} i={at(has.edge.slice)}>
-            {has.edge.level === 3 ? "As strong as it gets." : "A 45% slice makes it level 3."}
-          </Ability>
         ) : (
-          <div className="cr-ability">
-            <span className="cr-ability-kind">Body edge</span>
-            <b>None yet</b>
-            <p>Cut one slice to 35% and it gives you an edge that's always on.</p>
-          </div>
+          <>
+            <dt>Body edge</dt>
+            <dd>{edge ? <span style={{ "--c": color(list.indexOf(edge.slice)) } as CSSProperties}>{edge.ability.name}</span> : <span>None. That takes a body built around something</span>}</dd>
+            {edge && <dd className="cr-opens-note">{edge.ability.note}</dd>}
+          </>
         )}
-      </div>
+        {moves.length > 0 && (
+          <>
+            <dt>Moves</dt>
+            <dd>
+              {[...moves].sort((x, y) => Number(sliceOk(y, pie)) - Number(sliceOk(x, pie))).map((a) => (
+                <span key={a.id} data-off={sliceOk(a, pie) ? undefined : "1"}>
+                  {!sliceOk(a, pie) && <Lock aria-label="Not with this pie" />}
+                  {a.name}
+                </span>
+              ))}
+            </dd>
+          </>
+        )}
+      </dl>
     </div>
   );
 }
 
-/** A tiny pie for a list. */
-export const MiniPie = ({ table: t, pie }: { table: BuilderTable; pie: Pie }) => {
-  const cut = edgesOf(t.pies.skill, pie.skill);
-  return <span className="cr-mini-pie" aria-hidden style={{ background: `conic-gradient(${cut.map((c, i) => `${color(i)} ${c.from}% ${c.to}%`).join(", ")})` }} />;
-};
+/** Choosing his two abilities from what his archetype has. */
+export function AbilityPicker({ table: t, pie, onPie }: { table: BuilderTable; pie: Pie; onPie: (p: Pie) => void }) {
+  const has = abilitiesOf(t, pie);
+  const choices = choicesOf(t, pie);
+  const at = (h: Held) => t.pies.skill.indexOf(h.slice);
+  return (
+    <>
+      <h2 className="rx-h !mb-1 !mt-0">Main ability</h2>
+      <p className="cr-fine !mb-2.5 !mt-0">Good plays charge it, then it switches on for a while.</p>
+      <div className="grid gap-2.5">
+        {choices.main.map((h) => <Ability key={h.ability.id} kind={`Level ${h.level}`} held={h} i={at(h)} on={has.main.ability.id === h.ability.id} onPick={() => onPie({ ...pie, main: h.ability.id })} />)}
+      </div>
+      <h2 className="rx-h !mb-1">Second ability</h2>
+      <p className="cr-fine !mb-2.5 !mt-0">Smaller, and always on.</p>
+      <div className="grid gap-2.5">
+        {choices.second.map((h) => <Ability key={h.ability.id} kind={`Level ${h.level}`} held={h} i={at(h)} on={has.second.ability.id === h.ability.id} onPick={() => onPie({ ...pie, second: h.ability.id })} />)}
+      </div>
+    </>
+  );
+}
 
-/** On his Player tab: the pies he was built with, and how far each ability has come. */
-export function PieView({ table: t, player: p }: { table: BuilderTable; player: CareerPlayer & { pie: Pie } }) {
+/** How this body moves his limits next to an ordinary one at his position. */
+export function BodyLimits({ table: t, build: b, plain }: { table: BuilderTable; build: Build; plain: Build["body"] }) {
+  const rows = t.groups
+    .flatMap((g) => g.attrs)
+    .map((k) => ({ k, top: maxOf(t, b.body, k, b.pie), by: maxOf(t, b.body, k, b.pie) - maxOf(t, plain, k, b.pie) }))
+    .filter((x) => x.by)
+    .sort((x, y) => Math.abs(y.by) - Math.abs(x.by));
+  const [up, down] = [rows.filter((x) => x.by > 0).slice(0, 4), rows.filter((x) => x.by < 0).slice(0, 4)];
+  const pick = [0, 1, 2, 3].flatMap((i) => [up[i], down[i]].filter((x) => x !== undefined));
+  return (
+    <div className="cr-limits" aria-live="polite" data-no-swipe-back>
+      {pick.length ? (
+        pick.map((x) => (
+          <span key={x.k} data-up={x.by > 0 ? "1" : undefined}>
+            {t.attrName[x.k]} <b>{x.top}</b> <em>{x.by > 0 ? `+${x.by}` : `−${-x.by}`}</em>
+          </span>
+        ))
+      ) : (
+        <span>An ordinary size for the position. Move a slider to see what it changes.</span>
+      )}
+    </div>
+  );
+}
+
+/** On his Player tab: his abilities and how far each has come, and the pies he was built with. */
+export function PieView({ table: t, player: p, onChange }: { table: BuilderTable; player: CareerPlayer & { pie: Pie }; /** Only between seasons: choosing different abilities. */ onChange?: () => void }) {
   const has = abilitiesOf(t, p.pie);
   const grown = (h: Held) => {
     const [now, top] = [tierNow(h, p.now), topTier(h)];
-    return now >= top ? `${RARITIES[now - 1]}. That's as far as a ${h.pct}% slice takes it.` : `${RARITIES[now - 1]} now, up to ${RARITIES[top - 1]} as your ratings there go up.`;
+    return now >= top ? `${RARITIES[now - 1]}. That's as far as your archetype takes it.` : `${RARITIES[now - 1]} now, up to ${RARITIES[top - 1]} as your ratings there go up.`;
   };
   const pie = (kind: PieKind, title: string) => (
     <div>
@@ -250,23 +264,22 @@ export function PieView({ table: t, player: p }: { table: BuilderTable; player: 
   return (
     <>
       <div className="grid gap-2.5">
-        <Ability kind="Main ability" held={has.main} i={t.pies.skill.indexOf(has.main.slice)}>
-          {grown(has.main)}
-        </Ability>
-        <Ability kind="Second ability" held={has.second} i={t.pies.skill.indexOf(has.second.slice)}>
-          {grown(has.second)}
-        </Ability>
-        {has.edge && (
-          <Ability kind="Body edge" held={has.edge} i={t.pies.body.indexOf(has.edge.slice)}>
-            {grown(has.edge)}
-          </Ability>
-        )}
+        <Ability kind="Main ability" held={has.main} i={t.pies.skill.indexOf(has.main.slice)}>{grown(has.main)}</Ability>
+        <Ability kind="Second ability" held={has.second} i={t.pies.skill.indexOf(has.second.slice)}>{grown(has.second)}</Ability>
+        {has.edge && <Ability kind="Body edge" held={has.edge} i={t.pies.body.indexOf(has.edge.slice)}>{grown(has.edge)}</Ability>}
       </div>
+      {onChange ? (
+        <button type="button" onClick={onChange} className="rx-alt mt-3">
+          Choose different abilities
+        </button>
+      ) : (
+        <p className="cr-fine">You can choose different abilities between seasons.</p>
+      )}
       <div className="mt-6 grid grid-cols-2 gap-6">
         {pie("skill", "Skills")}
         {pie("body", "Body")}
       </div>
-      <p className="mt-5 text-[13px] leading-snug text-muted-foreground">Your slices are who you are, so they don't change. Ceiling raises can push a skill a few points past its slice.</p>
+      <p className="mt-5 text-[13px] leading-snug text-muted-foreground">Your pies are who you are, so they don't change. Ceiling raises can push a skill a few points past its slice.</p>
     </>
   );
 }

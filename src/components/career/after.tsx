@@ -49,15 +49,24 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
           ))}
         </ul>
       )}
-      {((out.gains?.length ?? 0) > 0 || (out.badges?.length ?? 0) > 0) && (
+      {((out.gains?.length ?? 0) > 0 || (out.badges?.length ?? 0) > 0 || (out.points?.length ?? 0) > 0) && (
         <>
           <h2 className="rx-h !mb-2">You got better</h2>
           <ul className="rx-panel rx-rows">
+            {out.points?.map((x) => (
+              <li key={x.name} className="flex min-h-12 items-center gap-3 px-4 text-[15px]">
+                <i className="cr-gem" data-tier={3} aria-hidden />
+                <span className="flex-1 font-semibold">{x.name} badges</span>
+                <b className="tabular-nums">
+                  +{x.n} {x.n === 1 ? "point" : "points"}
+                </b>
+              </li>
+            ))}
             {out.badges!.filter((b) => b.to > b.from).map((b) => (
               <li key={b.id} className="flex min-h-12 items-center gap-3 px-4 text-[15px]">
                 <i className="cr-gem" data-tier={b.to} aria-hidden />
                 <span className="flex-1 font-semibold">{badge(b.id)}</span>
-                <span className="text-muted-foreground">{RARITIES[b.to - 1]}</span>
+                <span className="text-muted-foreground">{out.save.player.pie ? `Can go ${RARITIES[b.to - 1]}` : RARITIES[b.to - 1]}</span>
               </li>
             ))}
             {out.gains!.map((g) => (

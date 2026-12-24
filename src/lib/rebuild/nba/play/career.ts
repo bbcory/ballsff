@@ -38,6 +38,8 @@ export interface CareerExt {
   b?: Record<string, number>;
   /** The heat-up ability he carries, if any. */
   sig?: string;
+  /** One without an effect of its own: what it adds to each badge's number while it's lit. */
+  hot?: Record<string, number>;
   /** His always-on abilities: what they add to each badge's number, and which ability that came from (for the call-out). */
   two?: { add: Record<string, number>; from: Record<string, string> };
   /** Chosen animation set by slot. Looks only, except where a set's notes say so (release speed). */
@@ -191,6 +193,8 @@ export const FX = {
   "sig.glass": [10, 14, 18, 22, 28],
 } as const satisfies Record<string, readonly [number, number, number, number, number]>;
 export type BadgeId = keyof typeof FX;
+/** Badge numbers that are a share of something: however many abilities stack on one, it never gets all of it. */
+export const SHARES: ReadonlySet<string> = new Set(["deadeye", "limitless", "pullup", "acrobat", "tight", "needle", "lobpass", "braces", "motor"]);
 export const SIGS: BadgeId[] = ["sig.zone", "sig.downhill", "sig.lockin", "sig.maestro", "sig.glass"];
 
 /** How long a signature ability stays lit, in steps (25 seconds), and what charges it (points toward 100). */

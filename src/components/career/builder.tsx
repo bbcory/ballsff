@@ -9,7 +9,6 @@ import { Pills } from "@/components/rebuild/app/stage";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
 import { Chips, Slide } from "./bits";
-import { MiniPie } from "./pie";
 
 export function BodySliders({ table: t, build: b, sport, onChange }: { table: BuilderTable; build: Build; sport: "nfl" | "nba"; onChange: (b: Build) => void }) {
   const [wl, wh] = t.weight(b.body.ht);
@@ -95,31 +94,6 @@ export function SkillSliders({ table: t, build: b, onChange, floor, budget }: { 
           )}
         </Sheet>
       )}
-    </div>
-  );
-}
-
-/** Ready-made builds. */
-export function Starters({ table: t, build, onPick }: { table: BuilderTable; build: Build; onPick: (b: Build) => void }) {
-  return (
-    <div className="grid gap-2.5">
-      {t.starters.map((s) => {
-        const b = settle(t, s.build);
-        return (
-          <button key={s.note} type="button" onClick={() => (haptic("light"), onPick({ ...b, body: { ...b.body, hand: build.body.hand } }))} className="rx-choice !py-3.5">
-            {b.pie && <MiniPie table={t} pie={b.pie} />}
-            <span className="min-w-0 flex-1">
-              <b>{s.name}</b>
-              <span>{s.note}</span>
-            </span>
-            <span className="text-right text-[13px] leading-tight text-muted-foreground">
-              {feet(b.body.ht)}
-              <br />
-              {b.body.wt} lb
-            </span>
-          </button>
-        );
-      })}
     </div>
   );
 }

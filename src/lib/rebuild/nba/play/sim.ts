@@ -10,7 +10,7 @@
  * decides inside them. Tuning numbers that touch make chances live in shot.ts next to the engine's own.
  */
 import type { LookPatch } from "./appearance";
-import { anOf, DUNK_STEPS, EURO_OPEN, FADE_DRIFT, FADE_OPEN, fineOf, FLOATER_BLOCK, fxOf, HANDLES, HOOK_BLOCK, RELEASE, REVERSE_BLOCK, SIG_CHARGE, SIG_STEPS, type BadgeId, type CareerExt, type CareerRules } from "./career";
+import { anOf, DUNK_STEPS, EURO_OPEN, FADE_DRIFT, FADE_OPEN, fineOf, FLOATER_BLOCK, fxOf, SHARES, HANDLES, HOOK_BLOCK, RELEASE, REVERSE_BLOCK, SIG_CHARGE, SIG_STEPS, type BadgeId, type CareerExt, type CareerRules } from "./career";
 import { makeRng, type Rng } from "@/lib/games/rng";
 import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
@@ -1450,7 +1450,10 @@ export class HoopSim {
 
   /** What this badge is worth to this player right now (0 outside a career game, or if he doesn't have it on). */
   bx(pl: PPlayer, id: BadgeId): number {
-    return this.career ? fxOf(pl, id) : 0;
+    const c = this.career;
+    if (!c) return 0;
+    const v = fxOf(pl, id) + (pl.id === c.id && this.n < this.sigUntil ? (pl.cx?.hot?.[id] ?? 0) : 0);
+    return SHARES.has(id) ? Math.min(0.92, v) : v;
   }
   /** His badge did something: tell the screen (once a trip for each badge, and only for the person's own player). */
   private fire(e: Ent, badge: string) {
@@ -1481,7 +1484,7 @@ export class HoopSim {
   private charge(e: Ent | null | undefined, what: keyof typeof SIG_CHARGE) {
     const c = this.career;
     if (!c || !e || e.team !== c.team || e.pl.id !== c.id || !e.pl.cx?.sig || this.n < this.sigUntil) return;
-    if (!fxOf(e.pl, e.pl.cx.sig as BadgeId)) return;
+    if (!e.pl.cx.hot && !fxOf(e.pl, e.pl.cx.sig as BadgeId)) return;
     this.sigHeat = clamp(this.sigHeat + SIG_CHARGE[what], 0, 100);
     if (this.sigHeat >= 100) {
       this.sigHeat = 0;

@@ -1,16 +1,19 @@
 /**
  * Career mode — the skill pie and the body pie. Both sports.
  *
- * Every build starts by cutting two pies: what kind of player he is, and what kind of body he has. A slice decides how
- * much of what his body allows he can ever reach in that part of the game, so a big slice somewhere is a small one
- * somewhere else and nobody is great at everything. Points (math.ts) are then spent inside those limits.
+ * Every build picks two pies from its position's sets: what kind of player he is, and what kind of body he has. Together
+ * with his position, height, weight and wingspan, a slice decides how high the attributes in it can ever go, so a big
+ * slice somewhere is a small one somewhere else and nobody is great at everything. Points (math.ts) are then spent
+ * inside those limits.
  *
- * The biggest skill slice gives his MAIN ability (it charges up and switches on), the next one his SECOND ability
- * (always on), and a body slice cut big enough gives a body edge. How big the slice is sets how strong each can get.
- * A build without a pie is one made before pies existed: it keeps the rules it was made under.
+ * The pies are also his archetype, and the archetype decides the rest: which abilities he can choose from (a MAIN one
+ * that charges up and lights, a SECOND one that is always on), how many badge points he can earn in each category
+ * (badge-points.ts), and which moves can ever open. A body slice cut big enough gives a body edge.
+ * A build without a pie is one made before pies existed: it keeps the rules it was made under. A pie cut by hand (Dec
+ * 23, 2026, for a day) works like any other.
  * Pure.
  */
-import type { BuilderTable, CareerPlayer, Pie, Ratings, Slice, Tier } from "./contract";
+import type { AnimSet, BuilderTable, CareerPlayer, Pie, Ratings, Slice, SliceAbility, Tier } from "./contract";
 
 /** All these functions need from a table: its two pies. */
 type Cut = Pick<BuilderTable, "pies">;
@@ -70,23 +73,6 @@ export function pieOk(t: Cut, pie: Pie): boolean {
   });
 }
 
-/** Moves `by` percent (one step or more) between two slices, as far as both allow. */
-export function shift(t: Cut, pie: Pie, kind: PieKind, from: string, to: string, by = STEP): Pie {
-  const cut = pie[kind];
-  const move = Math.min(by, cut[from]! - STEP, biggest(t.pies[kind].length) - cut[to]!);
-  return move <= 0 || from === to ? pie : { ...pie, [kind]: { ...cut, [from]: cut[from]! - move, [to]: cut[to]! + move } };
-}
-/** One step more or less for a slice. The other side of it is the slice that can best spare it (or has the least). */
-export function nudge(t: Cut, pie: Pie, kind: PieKind, k: string, dir: 1 | -1): Pie {
-  const cut = pie[kind];
-  const max = biggest(t.pies[kind].length);
-  // Taking from the middle keeps the two slices he cares about most where he put them.
-  const lead = kind === "skill" ? ranked(t, pie, "skill").slice(0, 2).map((x) => x.slice.k) : [];
-  const others = t.pies[kind].map((s) => s.k).filter((x) => x !== k && (dir > 0 ? cut[x]! > STEP : cut[x]! < max));
-  const pick = others.sort((a, b) => (dir > 0 ? Number(lead.includes(a)) - Number(lead.includes(b)) || cut[b]! - cut[a]! : cut[a]! - cut[b]!))[0];
-  return !pick ? pie : dir > 0 ? shift(t, pie, kind, pick, k) : shift(t, pie, kind, k, pick);
-}
-
 /** The slices, biggest first. Even ones: the one he put first, then the table's order. */
 export function ranked(t: Cut, pie: Pie, kind: PieKind): { slice: Slice; pct: number; x: number }[] {
   const list = t.pies[kind];
@@ -108,8 +94,31 @@ const TOP: Record<AbilityLevel, Tier> = { 0: 0, 1: 2, 2: 3, 3: 5 };
 
 export interface Held {
   slice: Slice;
+  ability: SliceAbility;
   pct: number;
   level: AbilityLevel;
+}
+export type Shape = "pure" | "pair" | "even";
+/** One slice far ahead (a specialist), two that lead, or close to an even cut. */
+export function shapeOf(t: Cut, pie: Pie): Shape {
+  const s = ranked(t, pie, "skill");
+  const n = s.length;
+  if (s[0]!.pct - s.at(-1)!.pct <= 10 && s[0]!.pct <= 125 / n) return "even";
+  return s[1]!.pct <= 100 / n && s[0]!.pct - s[1]!.pct >= 20 ? "pure" : "pair";
+}
+/**
+ * The abilities his archetype can choose from, the usual one first. Two slices: two from the one that counts and one
+ * from the other. A specialist: everything his slice has, one of them his alone. An even build: one from every slice.
+ */
+export function choicesOf(t: Cut, pie: Pie): { main: Held[]; second: Held[] } {
+  const s = ranked(t, pie, "skill");
+  const [a, c] = [s[0]!, s[1] ?? s[0]!];
+  const main = (x: typeof a, ability: SliceAbility | undefined): Held[] => (ability ? [{ slice: x.slice, ability, pct: x.pct, level: level(x.x, MAIN_AT) }] : []);
+  const second = (x: typeof a, ability: SliceAbility | undefined): Held[] => (ability ? [{ slice: x.slice, ability, pct: x.pct, level: level(x.x, SECOND_AT) }] : []);
+  const shape = shapeOf(t, pie);
+  if (shape === "even") return { main: s.flatMap((x) => main(x, x.slice.main)), second: [...s.slice(1), a].flatMap((x) => second(x, x.slice.second)) };
+  if (shape === "pure") return { main: [...main(a, a.slice.main), ...main(a, a.slice.alt?.main), ...main(a, a.slice.alt?.pure)], second: [...second(c, c.slice.second), ...second(a, a.slice.second), ...second(a, a.slice.alt?.second)] };
+  return { main: [...main(a, a.slice.main), ...main(a, a.slice.alt?.main), ...main(c, c.slice.main)], second: [...second(c, c.slice.second), ...second(c, c.slice.alt?.second), ...second(a, a.slice.second)] };
 }
 export interface PieAbilities {
   main: Held;
@@ -117,33 +126,71 @@ export interface PieAbilities {
   /** Null when the body pie is close to even. */
   edge: Held | null;
 }
+/** The ones he has: what he chose, or the usual one. */
 export function abilitiesOf(t: Cut, pie: Pie): PieAbilities {
-  const s = ranked(t, pie, "skill");
+  const c = choicesOf(t, pie);
   const b = ranked(t, pie, "body")[0]!;
   return {
-    main: { slice: s[0]!.slice, pct: s[0]!.pct, level: level(s[0]!.x, MAIN_AT) },
-    second: { slice: s[1]!.slice, pct: s[1]!.pct, level: level(s[1]!.x, SECOND_AT) },
-    edge: b.x >= EDGE_AT[0]! ? { slice: b.slice, pct: b.pct, level: level(b.x, EDGE_AT) } : null,
+    main: c.main.find((h) => h.ability.id === pie.main) ?? c.main[0]!,
+    second: c.second.find((h) => h.ability.id === pie.second) ?? c.second[0]!,
+    edge: b.x >= EDGE_AT[0]! ? { slice: b.slice, ability: b.slice.main, pct: b.pct, level: level(b.x, EDGE_AT) } : null,
   };
-}
-/** The percent a slice needs for the next level of what it gives, or null at the top. */
-export function nextAt(kind: "main" | "second", h: Held, n: number): number | null {
-  const at = (kind === "main" ? MAIN_AT : SECOND_AT)[h.level - 1];
-  return at === undefined ? null : Math.ceil((at * 100) / n / STEP - 1e-9) * STEP;
 }
 
 const GROWN = [64, 74, 82, 89];
 /** How far an ability has grown (1 Bronze … 5 Legend): with the ratings in its slice, up to what the slice's size allows. */
-export function tierNow(h: Held, now: Ratings): Tier {
+export function tierNow(h: Pick<Held, "slice" | "level">, now: Ratings): Tier {
   const avg = h.slice.attrs.reduce((n, k) => n + (now[k] ?? 40), 0) / h.slice.attrs.length;
   return Math.min(TOP[h.level], 1 + GROWN.filter((v) => avg >= v).length) as Tier;
 }
-export const topTier = (h: Held): Tier => TOP[h.level];
+export const topTier = (h: Pick<Held, "level">): Tier => TOP[h.level];
 
+type Carried = { slice: Slice; ability: SliceAbility; tier: Tier };
 /** What he carries into a game, or null for a player made before pies. */
-export function carried(t: Cut | undefined, p: Pick<CareerPlayer, "pie" | "now">): { main: { slice: Slice; tier: Tier }; second: { slice: Slice; tier: Tier }; edge: { slice: Slice; tier: Tier } | null } | null {
+export function carried(t: Cut | undefined, p: Pick<CareerPlayer, "pie" | "now">): { main: Carried; second: Carried; edge: Carried | null } | null {
   if (!t || !p.pie) return null;
   const a = abilitiesOf(t, p.pie);
-  const one = (h: Held) => ({ slice: h.slice, tier: tierNow(h, p.now) });
+  const one = (h: Held): Carried => ({ slice: h.slice, ability: h.ability, tier: tierNow(h, p.now) });
   return { main: one(a.main), second: one(a.second), edge: a.edge ? one(a.edge) : null };
 }
+
+// ---------------------------------------------------------------- the pies to pick from
+
+/** One of the set cuts as a pie. */
+export const pieOf = (t: Cut, skill: number[], body: number[]): Pie => ({
+  skill: Object.fromEntries(t.pies.skill.map((s, i) => [s.k, skill[i]!])),
+  body: Object.fromEntries(t.pies.body.map((s, i) => [s.k, body[i]!])),
+});
+/**
+ * Every skill pie for a position: for each slice, all about it, then with each other slice behind it; and one even cut.
+ * `rest` is the order the leftovers go in (what the position does anyway comes first), `skip` the cuts that make no
+ * sense there ("reb" alone, or "reb+ply" for a pair).
+ */
+export function skillSets(keys: string[], rest: string[], skip: string[] = []): number[][] {
+  const five = keys.length >= 5;
+  const cut = (lead: string[], sizes: number[]) => {
+    const order = [...lead, ...rest.filter((k) => !lead.includes(k))];
+    return keys.map((k) => sizes[order.indexOf(k)]!);
+  };
+  const out: number[][] = [];
+  for (const a of keys) {
+    if (!skip.includes(a)) out.push(cut([a], five ? [50, 15, 15, 10, 10] : [55, 15, 15, 15]));
+    for (const c of keys) if (c !== a && !skip.includes(`${a}+${c}`)) out.push(cut([a, c], five ? [40, 30, 15, 10, 5] : [45, 30, 15, 10]));
+  }
+  return [...out, keys.map(() => 100 / keys.length)];
+}
+/** The body pies: one thing above all, two things, or all of it. The same eleven everywhere. */
+export const BODY_SETS: number[][] = [
+  ...[0, 1, 2, 3].map((a) => [0, 1, 2, 3].map((i) => (i === a ? 55 : 15))),
+  ...[[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]].map(([a, c]) => [0, 1, 2, 3].map((i) => (i === a ? 40 : i === c ? 30 : 15))),
+  [25, 25, 25, 25],
+];
+/** What a body cut is called. */
+export function bodyName(t: Cut, pie: Pie): string {
+  const s = ranked(t, pie, "body");
+  if (s[0]!.pct - s.at(-1)!.pct <= 10) return "Balanced";
+  return s[0]!.pct - s[1]!.pct >= 25 ? (s[0]!.slice.title ?? s[0]!.slice.name) : `${s[0]!.slice.name} and ${s[1]!.slice.name.toLowerCase()}`;
+}
+
+/** Can a player with this pie have this move, ratings aside? */
+export const sliceOk = (a: Pick<AnimSet, "slice">, pie: Pie | undefined) => !pie || !a.slice || a.slice.any.some((k) => (pie.skill[k] ?? pie.body[k] ?? 0) >= a.slice!.pct);
