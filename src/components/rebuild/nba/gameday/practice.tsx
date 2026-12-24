@@ -395,6 +395,21 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     setRole(0);
   }, [who, pack, mode, mine, theirs, quarter, round, online?.sim]);
 
+  // The tip about dribble moves goes away by itself once he has had the ball a while.
+  const teaching = teach && five && !side && !!lab && lab.low === "MOVE";
+  useEffect(() => {
+    if (!teaching) return;
+    const t = setTimeout(() => {
+      setTeach(false);
+      try {
+        localStorage.setItem("bb-hoop-moves", "1");
+      } catch {
+        /* private mode */
+      }
+    }, 12000);
+    return () => clearTimeout(t);
+  }, [teaching]);
+
   // The 3D floor (three.js stays out of the main bundle).
   useEffect(() => {
     const floor = kits?.[0];
@@ -927,12 +942,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 /* private mode */
               }
             }}
-            className="absolute bottom-[196px] w-[236px] rounded-xl border border-border bg-background/90 p-3 text-left text-[12px] leading-snug"
-            style={{ right: "calc(var(--side-r, 0px) + 96px)" }}
+            className="absolute top-[52px] w-[210px] rounded-lg bg-background/80 px-2.5 py-2 text-left text-[11px] leading-snug"
+            style={{ left: "calc(var(--side-l, 0px) + 140px)" }}
           >
-            <span className="block font-semibold">Dribble moves</span>
-            Tap MOVE and the stick picks: across is a crossover, at the rim a blow-by, back a step back, still a hesitation. Flick it up for an in and out, sideways for behind the back, down for a spin. Tap again right away to string another on.
-            <span className="mt-1.5 block font-semibold text-primary">Got it</span>
+            Tap MOVE and the stick picks. Flick it up for an in and out, sideways for behind the back, down for a spin. Tap again to string them.
+            <span className="mt-1 block font-semibold text-primary">Got it</span>
           </button>
         )}
 
