@@ -551,8 +551,8 @@ export class RoomOpening {
     this.smoke?.update(dt, this.fxColor); this.shards?.update(dt);
     if (this.seam) {
       const q = this.pop, u = this.seam.material.uniforms, on = this.tear.p, half = 0.455;
-      // the line stays hot while you tear and cools if you stop
-      q.heat += ((this.tear.done ? this.packLight.v : on > 0.01 ? (this.t - this.tear.last < 0.25 ? 1 : 0.55) : 0) - q.heat) * (1 - Math.pow(0.001, dt));
+      // the line stays hot while you tear, cools if you stop, and is gone by the time the cards slide past it
+      q.heat += ((this.tear.done ? (this.stage === "stack" ? 0 : this.packLight.v) : on > 0.01 ? (this.t - this.tear.last < 0.25 ? 1 : 0.55) : 0) - q.heat) * (1 - Math.pow(0.001, dt));
       const a = -half, b = -half + on * half * 2; u["from"]!.value = this.tear.dir > 0 ? a : -b; u["to"]!.value = this.tear.dir > 0 ? b : -a;
       u["heat"]!.value = q.heat * (0.9 + 0.1 * Math.sin(this.t * 31)); u["pop"]!.value = q.v; u["time"]!.value = this.t; amber((u["color"]!.value as THREE.Color).copy(this.fxColor)); this.seam.visible = q.heat > 0.01 || q.v > 0.01;
     }
