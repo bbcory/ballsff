@@ -453,6 +453,18 @@ function blendPose(a: Float32Array, b: Float32Array, w: number) {
   }
   for (let i = NB * 4; i < POSE; i++) a[i] = mix(a[i]!, b[i]!, w);
 }
+/** The same for a move made whole: a smooth curve through four of its frames, so a fast arm goes round and not in straight lines. */
+function addSmooth(out: Float32Array, id: Move, u: number, mirror: boolean) {
+  const last = clipOf(id).n - 1;
+  const p = clamp(u, 0, 1) * last;
+  const i = Math.min(last - 1, Math.floor(p));
+  const f = p - i;
+  const g = 1 - f;
+  add(out, id, i / last, (3 * f * f * f - 6 * f * f + 4) / 6, mirror);
+  add(out, id, (i + 1) / last, (3 * g * g * g - 6 * g * g + 4) / 6, mirror);
+  add(out, id, Math.max(0, i - 1) / last, (g * g * g) / 6, mirror);
+  add(out, id, Math.min(last, i + 2) / last, (f * f * f) / 6, mirror);
+}
 let fist: [Float32Array, Float32Array] | null = null;
 /** Hands at ease and hands closed (the library has no fingers). */
 const fists = () => (fist ??= ([["stand"], ["run"]] as const).map(([id]) => {
@@ -543,6 +555,10 @@ export class Athlete {
   private below = 1;
   /** The finger joints, after the 25 (basketball bodies). */
   private readonly digits: THREE.Bone[] = [];
+  /** Whether this skeleton has them: a body may only be tied to finger joints if it does. */
+  get hasFingers() {
+    return this.digits.length > 0;
+  }
   private readonly curl = [new Float32Array(SHAPES.easy), new Float32Array(SHAPES.easy)] as const;
   /** What each hand is doing (his left, his right). */
   readonly shape: [HandShape, HandShape] = ["easy", "easy"];
@@ -753,9 +769,11 @@ export class Athlete {
         this.below += ((o.top && v > 0.4 ? 0 : 1) - this.below) * ease(9);
         const kb = o.top ? o.k * this.below : o.k;
         _one.fill(0);
-        add(_one, o.id, o.at >= 0 ? o.at : mix(o.from, o.to, clamp(u, 0, 1)), 1, o.mirror);
+        const at = o.at >= 0 ? o.at : mix(o.from, o.to, clamp(u, 0, 1));
+        if (o.id in CLIPS && "marks" in CLIPS[o.id as SharedMove]) addSmooth(_one, o.id, at, o.mirror);
+        else add(_one, o.id, at, 1, o.mirror);
         // (The recorded spin travels; here the game moves him.)
-        if (o.id === "spin" || o.id === "layup") _one[NB * 4] = _one[NB * 4 + 2] = 0;
+        if (o.id === "spin") _one[NB * 4] = _one[NB * 4 + 2] = 0;
         if (o.far !== 1) [_one[NB * 4], _one[NB * 4 + 2]] = [_one[NB * 4]! * o.far, _one[NB * 4 + 2]! * o.far];
         for (let i = 0; i < NB; i++) {
           const w = i === 0 || i >= BI.thighp ? kb : o.k;
@@ -867,6 +885,7 @@ export class Athlete {
         q(l + 3).slerp(ONE, lw);
       }
     }
+    this.cushion(dt, snap, 0, BI.clavp);
     this.root.updateMatrixWorld(true);
     // (A recording that is already low goes no lower.)
     const room = this.sink > 0 ? clamp((P[h + 1]! - 0.455) / 0.06, 0, 1) : 1;
@@ -939,8 +958,52 @@ export class Athlete {
       const at = bones[a + 3]!.getWorldPosition(_c);
       this.bend(a, _t.copy(d.reach[s]!).multiplyScalar(H).applyMatrix4(this.root.matrixWorld).lerp(at, 1 - k), false);
     }
+    // (Arms last: once they have been put where the game wants them.)
+    this.cushion(dt, snap, BI.clavp, BI.thighp);
+    this.newborn = false;
+    this.bones[BI.chest]!.updateWorldMatrix(false, true);
   }
 
+  /** Every joint as it was asked for last frame, as it was shown, and what is still left of a jump between the two. */
+  private asked: Float32Array | null = null;
+  private shown = new Float32Array(NB * 4);
+  private left = new Float32Array(NB * 4);
+  private leftK = new Float32Array(NB);
+  private newborn = true;
+  /** Off for a move that really does whip an arm round (behind the back). */
+  soft = true;
+  /** Nobody's joint turns a quarter of the way round in a sixtieth of a second. When two poses that don't meet follow each
+   *  other, he starts from the one he was in and the difference dies away. */
+  private cushion(dt: number, snap: boolean, from: number, to: number) {
+    const fresh = !this.asked || snap || this.newborn;
+    // (A whip starts nothing new, but what is left of the way in still dies away.)
+    const whip = !this.soft && from > 0;
+    const A = (this.asked ??= new Float32Array(NB * 4));
+    // (How far a joint may honestly turn in this frame: a shooter's wrist and a sprinter's shin are the quickest.)
+    const most = 24 * Math.max(dt, 1 / 120);
+    // (Not his legs: his feet have their own way of staying where they are.)
+    for (let i = from; i < to; i++) {
+      const q = this.bones[i]!.quaternion;
+      const o = i * 4;
+      if (fresh) this.leftK[i] = 0;
+      else if (!whip) {
+        _q.fromArray(A, o);
+        if (q.angleTo(_q) > most * (i < 5 ? 0.45 : 1)) {
+          _q2.copy(q).invert().premultiply(_qa.fromArray(this.shown, o));
+          if (_q2.w < 0) _q2.set(-_q2.x, -_q2.y, -_q2.z, -_q2.w);
+          _q2.toArray(this.left, o);
+          this.leftK[i] = 1;
+        }
+      }
+      q.toArray(A, o);
+      if (this.leftK[i]! > 0) {
+        const u = 1 - (this.leftK[i] = Math.max(0, this.leftK[i]! - dt / 0.2));
+        _q2.identity().slerp(_q.fromArray(this.left, o), (1 - u) ** 3 * (1 + 3 * u + 6 * u * u));
+        q.premultiply(_q2);
+      }
+      q.toArray(this.shown, o);
+    }
+  }
   /** Each hand on its way to the shape asked of it. */
   private fingers(k: number) {
     for (const s of [0, 1] as const) {
@@ -1060,7 +1123,12 @@ export class Athlete {
     // (A straight arm looks like a plank: a little short of all of it.)
     const far = 0.31 * this.H;
     if (_p3.length() > far) _p3.setLength(far);
-    this.bend(s ? BI.armn : BI.armp, _p3.add(sh).lerp(wrist, 1 - k), true, 3);
+    // On its way there it swings round in front of him: a straight line from his hip to over his head goes through his shoulder.
+    wrist.sub(sh);
+    const long = mix(wrist.length(), _p3.length(), k);
+    const apart = 1 - wrist.dot(_p3) / (wrist.length() * _p3.length() || 1);
+    _p3.lerp(wrist, 1 - k).add(_v3.set(s ? -0.35 : 0.35, 0, 1).applyQuaternion(this.root.quaternion).multiplyScalar(Math.sin(Math.PI * k) * 0.3 * this.H * clamp(apart - 0.3, 0, 1)));
+    this.bend(s ? BI.armn : BI.armp, _p3.setLength(long).add(sh), true, 3);
   }
   /** Puts a hand on a ball: the palm turned to its middle (`at`, scene) and lying on its skin, `r` away. */
   hug(s: 0 | 1, at: THREE.Vector3, r: number, k: number) {

@@ -21,5 +21,9 @@ loads the results; nothing here runs in it.
 - `anim/clean.py` puts the feet right (flat, planted, toes bending). `anim/hoops.py` is basketball's own moves: body, hands and
   ball made together, with `marks` the game steers by. `anim/bodymath.py` is the maths, `anim/audit.py` measures what's wrong.
 - **Look at it:** `bun x vite --config scripts/athlete/vite.anim.config.ts` (port 5311). `clip.html` one move by itself,
-  `film.html` one player doing one thing, `cut.html` old beside new.
+  `film.html` one player doing one thing, `cut.html` old beside new, `rims.html` many dunks or layups at once,
+  `game.html` the first ten dunks or layups of a real game.
+- **Dunks and layups:** `anim/rim.py`, one call each. `blender -b --python scripts/athlete/anim/preview.py` writes them for
+  `clip.html?c=new:d_wind` and says if a joint snaps, a hand is off the ball or a foot is under the floor; then `build.py`.
+  To add one: a call in `rim.py`, a row in `components/rebuild/nba/gameday/finishes.ts` (how often, who, when).
 - The skeleton and its finger joints: `docs/skeleton.md`. Licences and what changed: `docs/animations-overhaul.md`.

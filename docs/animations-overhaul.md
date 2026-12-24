@@ -54,11 +54,27 @@ No clearly licensed free American football recordings were found (no tackles or 
 - **Real fingers** on basketball bodies: relaxed, open, on the ball, fist.
 - **Kept, with repaired feet:** walk, run, sprint, start, stop, cut, turn, slide, dribble, crossover, between the legs, spin.
 - **Download:** 65 KB more (moves 112 -> 177 KB). Bodies unchanged.
-- **Unreal was not needed** and has not been opened. No new recordings were downloaded.
+- **Unreal was not needed** and has not been opened. 53 more Carnegie Mellon recordings are in `source/cmu` (Dec 24), not used yet.
+
+## Second set: dunks and layups (Dec 23, 2026, waiting for Cory's OK)
+- **13 dunks:** one hand, two-hand power, tomahawk, windmill, reverse, rock the cradle, double clutch, baseline, standing big
+  man, roundhouse, long glide, alley-oop, putback. **13 layups:** overhand, scoop, finger roll, reverse, Euro step, hop step,
+  spin, floater, up and under, power, quick, high off the glass, switching hands. All made by hand, so ours. Both hands.
+- **Which one** (`finishes.ts`): his height and ratings, his own leanings, what just happened (lob, offensive rebound, fast
+  break, a dribble move), the side he came from, and a roll from the game's step. Not one of his last four if he has others.
+  Online it leaves out where he is on the floor, because the two phones differ by a foot or two; then both show the same.
+- **Career** shows the set he picked. With nothing picked he gets plain layups only, never one he would have to unlock.
+- **Hanging on the rim** after some made dunks, up to about 0.8 seconds. The game has him down already; only the picture waits.
+- **Smoothed (Dec 24):** poses that don't meet are joined over 0.2 s (`cushion` in `athlete.ts`), whole moves are read through a
+  curve, and a hand lets go of the ball or the rim over a beat. Sudden jumps in a dunk or layup: about 7 each -> about 2.
+  `scripts/athlete/meter.html` counts them in real play (`&deep=1&r=88&rim=95` move by move), `rims.html?...&trace` finds them.
+- **Limits:** outside Career the game gives 0.13 s between the button and takeoff, so the steps of the Euro, hop and spin are
+  mostly over before they are seen. Showing them needs the gameplay chat to give those a longer takeoff.
+- **Cost:** 210 KB more to download. Ten players take about 1.5 ms a frame on this PC, drawing not counted.
 
 ### Still weak
 - Behind the back, in-and-out, hesitation, contests, rebounds, blocks and celebrations are still drawn by hand.
-- Career's special finishes (reverse, finger roll, tomahawk, windmill, fade, hook, floater) have the new legs, old arms.
+- Career's fade, hook and runner floater have the new legs, old arms.
 - Backing up on offense his arms still hang.
 - A pass has no wind-up: the game throws the ball the moment the button is pressed. Fixing that means the gameplay chat's files.
 - Football uses the repaired feet but has not been looked at yet.

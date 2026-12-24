@@ -10,6 +10,7 @@
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
 import * as THREE from "three";
+import { Finishes } from "./finishes";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
 import { Arena } from "./arena3d";
@@ -362,6 +363,11 @@ export class Court3D {
   private threat = new THREE.Vector3();
   private lastBall = new THREE.Vector3();
   private rigs: Rig[] = [];
+  private finishes = new Finishes();
+  /** Another phone is showing this same game: what the players do must match it. */
+  set twoPhones(on: boolean) {
+    this.finishes.twoPhones = on;
+  }
   private rigFor: string[] = [];
   private looks: TeamLook[] = [];
   private shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.26, depthWrite: false });
@@ -980,6 +986,8 @@ export class Court3D {
   events(sim: HoopSim, evs: readonly Ev[]) {
     for (const ev of evs) {
       this.react(sim, ev);
+      const f = this.finishes.see(ev, sim.ents, (i) => this.rigs[i]?.righty ?? true);
+      if (f && ev.k === "gather" && this.rigs[ev.e]) this.rigs[ev.e]!.finish = f;
       const rim = this.ctx.rim;
       if (ev.k === "make") {
         this.netT = 0;
@@ -1037,6 +1045,7 @@ export class Court3D {
       const own = big ? CELEBRATE[sim.ents[ev.e]?.pl.cx?.an?.["celebrate"] ?? ""] : undefined;
       this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"));
       if (big) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 2 === 0) this.rigs[o.i]?.act("clap");
+      if (ev.kind === "dunk") this.rigs[ev.e]?.hangOn();
       if (ev.kind === "dunk") this.punch = ev.oop || ev.over !== undefined ? 1.7 : 1.25;
       if (big) a?.shout(ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : "THREE!", home(ev.e));
       if (home(ev.e)) a?.cheer(big ? 0.95 : 0.5);
@@ -1188,11 +1197,12 @@ export class Court3D {
     for (let i = 0; i < sim.ents.length; i++) {
       const e = sim.ents[i]!;
       const up = this.wasUp[i] ?? 0;
-      if (e.z <= 0.02 && up > 1.2) {
+      const high = this.rigs[i]!.up;
+      if (high <= 0.02 && up > 1.2) {
         this.fx.spawn("puff", this.wx(e.x), 0.4, this.wz(e.y), 0xfff4e2, 1.4, 4.4 + up * 0.5, 0.55, 0.3, 0.9);
         this.fx.spawn("ring", this.wx(e.x), 0.04, this.wz(e.y), 0xffffff, 1.2, 4.6, 0.4, 0.3);
       }
-      this.wasUp[i] = e.z <= 0.02 ? 0 : Math.max(up, e.z);
+      this.wasUp[i] = high <= 0.02 ? 0 : Math.max(up, high);
     }
     this.fx.tick(dt);
 
