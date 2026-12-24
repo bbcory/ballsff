@@ -1,5 +1,6 @@
 // A real down in the real game's drawing, filmed: film.html?r=1&p=3&s=7&to=new/run3 saves 30 pictures a second to
 // BB Players/animations/source/football/shots/<to>/. Without `to` it lays pictures out in one sheet (&sheet=name saves it).
+// &catch=1 only from just before the ball gets there.
 // &who=qb|ball|<role>, &a= round him, &b= back, &y= height, &from=/&len= seconds after the snap, &g= frames between pictures.
 import { Stage } from "@/components/rebuild/gameday/stage3d";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -25,8 +26,12 @@ const g = 1 / 60;
 const draw = (ev: string[], snap = false) => {
   clock += g; st.events(sim, ev);
   const who = q.get("who") ?? "ball", h = sim.byId.get(sim.ball.held);
-  const f = who === "ball" ? (sim.ball.air ? sim.byId.get(sim.ball.air.to) ?? sim.qb : sim.phase === "live" || sim.phase === "pre" ? sim.qb : h ?? sim.carrier?.() ?? sim.qb) : who === "qb" ? sim.qb : sim.ents.find((e: any) => e.role === who) ?? sim.qb;
-  st.aim({ fx: f.x, fy: f.y, back: N("b", 8), height: N("y", 3), ahead: 2, flip: false, lift: 0, speed: 14, orbit: N("a", 0.9) } as any, g, snap);
+  const f = who === "ball" ? (sim.ball.air ? sim.byId.get(sim.ball.air.to) ?? sim.qb : sim.phase === "live" || sim.phase === "pre" ? sim.qb : q.get("catch") ? sim.byId.get(sim.result?.target) ?? h ?? sim.qb : h ?? sim.carrier?.() ?? sim.qb) : who === "qb" ? sim.qb : sim.ents.find((e: any) => e.role === who) ?? sim.qb;
+  st.aim({ fx: f.x, fy: f.y, back: N("b", 8), height: N("y", 3), ahead: 2, flip: false, lift: 0, speed: q.get("catch") ? 30 : 14, orbit: N("a", 0.9) } as any, g, snap);
+  if (q.get("clear")) {
+    // Nobody but the man being filmed (and whoever is on him) stands in the way of the lens.
+    const S = st as any, C = S.camera.position; for (const e of sim.ents) { const r = S.rigs.get(e.id); if (r) { const p = r.root.position, to = Math.hypot(C.x - (f.x - 26.65), C.z + f.y), d = Math.hypot(C.x - p.x, C.z - p.z), off = Math.hypot(p.x - (f.x - 26.65), p.z + f.y); r.root.visible = e === f || !(d < to * 0.86 && off > 1.6); } } for (const x of S.refs) x.visible = Math.hypot(C.x - x.position.x, C.z - x.position.z) > 9;
+  }
   st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: q.get("side") ?? "o", plain: true } as any, g);
 };
 const rnd = { x: makeRng(1) };
@@ -43,7 +48,7 @@ for (const [r, p, s] of plays) {
   if (from < 0) for (let i = 0; i < -from * 60; i++) { draw([]); if (to && i % 2) await post(cv, `${to}/${String(k++).padStart(5, "0")}`); }
   sim.snap();
   let end = 0;
-  for (let i = 0; i < len * 60 && end < N("after", 1.6) * 60; i++) { step(); if (sim.result) end++; if (i / 60 < from) continue; if (to ? i % 2 : i % N("g", 8) === 0) { if (to) await post(cv, `${to}/${String(k++).padStart(5, "0")}`); else pics.push(await createImageBitmap(cv)); } }
+  for (let i = 0; i < len * 60 && end < N("after", 1.6) * 60; i++) { step(); if (sim.result) end++; if (i / 60 < from) continue; if (q.get("catch") && !(sim.result || (sim.ball.air ? sim.ball.air.dur - sim.ball.air.t < 0.75 : sim.phase === "run"))) continue; if (to ? i % 2 : i % N("g", 8) === 0) { if (to) await post(cv, `${to}/${String(k++).padStart(5, "0")}`); else pics.push(await createImageBitmap(cv)); } }
 }
 if (!to) { const c = N("c", 6), n = N("n", 24), o = document.createElement("canvas"); o.width = c * W; o.height = Math.ceil(Math.min(n, pics.length) / c) * H; const x = o.getContext("2d")!; pics.slice(0, n).forEach((m, i) => x.drawImage(m, (i % c) * W, Math.floor(i / c) * H)); cv.style.display = "none"; document.body.append(o); if (q.get("sheet")) await post(o, q.get("sheet")!); }
 document.title = `done ${k}`;

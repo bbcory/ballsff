@@ -16,17 +16,19 @@ for (const m of Object.values(import.meta.glob("@/components/rebuild/athlete/her
 const save = (newSave as any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const st = new Stage(document.getElementById("g") as HTMLCanvasElement) as any; st.resize(96, 64, 1);
 const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "HOME" } as any;
-const seen: Record<string, number> = {}, pops: Record<string, number> = {}, worst: string[] = [], ends: Record<string, number> = {}; let twice = 0, cost = 0, frames = 0, clock = 0;
+const seen: Record<string, number> = {}, pops: Record<string, number> = {}, worst: string[] = [], ends: Record<string, number> = {}; const ballWorst: string[] = []; let twice = 0, cost = 0, frames = 0, clock = 0;
 const g = 1 / 60, v = new THREE.Vector3(), JOINTS = [0, 2, 4, 7, 9, 13, 15, 18, 19, 22, 23];
 const n = N("n", 60), rnd = makeRng(N("seed", 5));
 
 for (let p = 0; p < n; p++) {
-  const run = p % 3 !== 2, list = run ? RUN_PLAYS : PASS_PLAYS;
+  const run = q.get("pass") ? false : p % 3 !== 2, list = run ? RUN_PLAYS : PASS_PLAYS;
   const los = 20 + ((p * 7) % 60), sim = new PlaySim({ off: L(p % 32), def: L((p * 5 + 3) % 32), play: list[p % list.length]!, look: p % 2 ? "zone" : "man", los, rng: makeRng(100 + p) } as any) as any;
-  const was = new Map<string, Float32Array>(); const lastOf = new Map<string, string>();
+  const was = new Map<string, Float32Array>(); let bw: THREE.Vector3 | null = null; const lastOf = new Map<string, string>();
   const frame = (check: boolean) => {
     const ev = sim.events.splice(0); clock += g; st.events(sim, ev); st.aim({ fx: sim.ball.x, fy: sim.ball.y, back: 9, height: 4, ahead: 2, flip: false, lift: 0, speed: 20, orbit: 0 }, g, false);
     const t = performance.now(); const draw = st.renderer.render; const comp = st.composer; st.composer = null; st.renderer.render = () => {}; st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: true }, g); st.renderer.render = draw; st.composer = comp; cost += performance.now() - t; frames++;
+    // The ball may not jump either (yards in a frame).
+    if (bw && check) { const d = bw.distanceTo(st.ball.position); if (d > 0.75) { const k = `ball ${sim.ball.air ? "in the air" : sim.ball.held ? "held" : "loose"}`; pops[k] = (pops[k] ?? 0) + 1; ballWorst.push(`${k} ${d.toFixed(2)} play ${p} t ${sim.t.toFixed(2)} ${ev.join(",")}`); } } bw = st.ball.position.clone();
     for (const e of sim.ents) {
       const r = st.rigs.get(e.id), A = r.ath; r.root.updateMatrixWorld(true);
       const id = r.doing;
@@ -48,5 +50,5 @@ for (let p = 0; p < n; p++) {
   const res = sim.result; if (res) { const how = `${res.kind}${res.by ? "" : " (nobody)"}`; ends[how] = (ends[how] ?? 0) + 1; }
   document.title = `play ${p + 1} of ${n}`; await new Promise((ok) => setTimeout(ok));
 }
-document.getElementById("t")!.textContent = JSON.stringify({ seen: Object.fromEntries(Object.entries(seen).sort()), ends, pops, worst, twice, msPerFrame: +(cost / frames).toFixed(2), frames }, null, 1);
+document.getElementById("t")!.textContent = JSON.stringify({ seen: Object.fromEntries(Object.entries(seen).sort()), ends, pops, ballWorst: ballWorst.slice(0, 25), worst, twice, msPerFrame: +(cost / frames).toFixed(2), frames }, null, 1);
 document.title = "done";

@@ -97,4 +97,58 @@ export function tackleMove(h: Hit, m: Man, when: number, last: string | undefine
   return choose([["tkBack1", 1], ["tkBack2", fast * 1.1], ["tkBack3", 1.1 - fast], ["sack1", h.sack ? 1.6 : 0.2]], m.seed, when, last);
 }
 
+// ── catching ────────────────────────────────────────────────────────────────
+/** The frame the ball lands in his hands, in every catch. */
+export const CATCH_AT = 11;
+/** Between which frames he puts it away. */
+export const TUCK: Record<string, readonly [number, number]> = { ctChest: [16, 23], ctHigh: [17, 25], ctLow: [16, 23], ctAcross: [15, 22], ctOver: [17, 24], ctShoulder: [16, 24], ctBack: [18, 26], ctJump: [21, 28], ctClimb: [20, 27], ctOneUp: [19, 26], ctOneRun: [15, 21], ctToe: [16, 23], ctTraffic: [22, 28], ctSnatch: [14, 19], ctDive: [24, 32], ctSlide: [23, 31] };
+/** Taken in one hand; only from the waist up while he runs; laid out on ground of its own. */
+export const ONE_HAND = new Set(["ctOneUp", "ctOneRun"]);
+export const WAIST_UP = new Set(["ctChest", "ctHigh", "ctLow", "ctAcross", "ctOver", "ctShoulder", "ctOneRun", "ctSnatch", "ctDrop1", "ctDrop2"]);
+export const LAID_OUT = new Set(["ctDive", "ctSlide"]);
+/** Made for a ball (or a sideline) on his left. The one-handers are made with the right hand. */
+const LEFT = new Set(["ctAcross", "ctShoulder", "ctBack", "ctClimb"]);
+
+/** How he takes this one. `from` = where the ball comes from as he sees it (0 in front, + to his right, ±π from behind);
+ *  `line` = the near sideline, −1 on his left, 1 on his right. `flip` = null when either way will do. */
+export function catchMove(look: string, m: Man, when: number, last: string | undefined, set: string | undefined, at: { from: number; line: number; hands: number }): { id: string; flip: boolean | null } {
+  const a = Math.abs(at.from);
+  const soft = up(at.hands, 72, 94);
+  let id: string;
+  if (set !== undefined) {
+    // Career: his own way wherever it fits, the plain one of each otherwise.
+    const show = set === "show" && (look === "hands" || look === "stride" || look === "onehand");
+    id = show ? "ctOneRun" : (({ jump: set === "high" ? "ctJump" : "ctClimb", dive: "ctDive", toe: "ctToe", onehand: "ctOneUp", traffic: "ctTraffic", stride: "ctOver" } as Record<string, string>)[look] ?? (a < 1.1 ? "ctChest" : "ctAcross"));
+  } else {
+    const of: Record<string, Choice[]> = {
+      jump: [["ctJump", 1], ["ctClimb", 1], ["ctOneUp", soft * 0.5], ["ctBack", a > 1.4 ? 0.9 : 0]],
+      dive: [["ctDive", 1], ["ctSlide", 0.7]],
+      toe: [["ctToe", 1]],
+      onehand: [["ctOneUp", 1], ["ctOneRun", 1]],
+      traffic: [["ctTraffic", 1], ["ctSnatch", 0.8], ["ctBack", a > 1.4 ? 0.6 : 0]],
+      stride: [["ctOver", 1], ["ctShoulder", 1]],
+      hands: a < 1.1 ? [["ctChest", 1], ["ctHigh", 0.8], ["ctLow", 0.5], ["ctSnatch", 0.5]] : a > 2.2 ? [["ctShoulder", 1], ["ctAcross", 0.8], ["ctHigh", 0.4]] : [["ctAcross", 1], ["ctSnatch", 0.5], ["ctShoulder", 0.5], ["ctHigh", 0.3]],
+    };
+    id = choose(of[look] ?? of["hands"]!, m.seed, when, last);
+  }
+  if (id === "ctToe") return { id, flip: at.line > 0 };
+  if (LEFT.has(id)) return { id, flip: at.from > 0 };
+  if (ONE_HAND.has(id)) return { id, flip: a > 0.25 ? at.from < 0 : null };
+  return { id, flip: null };
+}
+/** It pops up off his hands and he gets it back: now and then, more with worse hands. */
+export const bobbles = (id: string, m: Man, when: number, hands: number) => (TUCK[id]?.[0] ?? 0) >= 16 && !ONE_HAND.has(id) && !LAID_OUT.has(id) && mixed(m.seed + 5, when + 11) < 0.05 + 0.14 * (1 - up(hands, 65, 92));
+export const dropMove = (m: Man, when: number, last: string | undefined) => choose([["ctDrop1", 1], ["ctDrop2", 1]], m.seed, when, last);
+
+/** Off the line. `won` = he beat the man in his face, `held` = he was slowed by him. */
+export function releaseMove(m: Man, when: number, last: string | undefined, how: "won" | "held" | "free"): string {
+  if (how === "held") return "rlFire";
+  return choose(how === "won" ? [["rlSwim", 1], ["rlRip", 1], ["rlJab", 0.9]] : [["rlFire", 1], ["rlJab", 0.8]], m.seed, when, last);
+}
+/** A break in his route, `turn` radians round. */
+export function breakMove(m: Man, when: number, last: string | undefined, turn: number): string {
+  if (Math.abs(turn) > 2.3) return "brBack";
+  return choose(Math.abs(turn) < 1.05 ? [["brSpeed", 1], ["brPlant", 0.6]] : [["brPlant", 1], ["brStutter", 0.7], ["brSpeed", 0.35]], m.seed, when, last);
+}
+
 export const isFootballMove = (m: string): m is FootballMove => m in FOOTBALL;

@@ -270,6 +270,7 @@ def save(clips, name="clips"):
     r = lambda a, k=4: np.round(a, k).ravel().tolist()
     o = {}
     for k, men in clips.items():
+        assert all(np.isfinite(m["q"]).all() and np.isfinite(m["h"]).all() for m in (men if isinstance(men, list) else [men])), k + " has two keys on one frame"
         men = men if isinstance(men, list) else [men]
         o[k] = dict(n=len(men[0]["q"]), loop=bool(men[0].get("loop")), men=[dict(q=r(m["q"]), h=r(m["h"]), path=r(m["path"]), **({"ball": r(m["ball"])} if "ball" in m else {}), **({"role": m["role"]} if "role" in m else {})) for m in men])
     json.dump(o, open(os.path.join(d, name + ".json"), "w"))

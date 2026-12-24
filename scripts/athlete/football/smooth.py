@@ -3,9 +3,9 @@ import os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-import carry, tackle
+import carry, receive, tackle
 
-for k, men in {**{k: [v] for k, v in carry.make().items()}, **tackle.make()}.items():
+for k, men in {**{k: [v] for k, v in carry.make().items()}, **tackle.make(), **receive.make()}.items():
     for i, m in enumerate(men):
         G, W = fk(m["q"], m["h"])
         W = rot(axis(Y, m["path"][:, 2])[:, None], W) + np.stack([m["path"][:, 0], 0 * m["path"][:, 0], m["path"][:, 1]], 1)[:, None]

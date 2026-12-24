@@ -34,6 +34,7 @@ const man = (role: string, i: number) => {
   }
   return m;
 };
+let nmNow = ""; const TK: Record<string, number[]> = { ctHigh: [17], ctOver: [17], ctBack: [18], ctJump: [21], ctClimb: [20], ctOneUp: [19], ctTraffic: [22], ctSnatch: [14], ctDive: [24], ctSlide: [23], ctOneRun: [15], ctAcross: [15] };
 const cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 300), up = new THREE.Vector3(0, 1, 0), [f0, f1] = (q.get("f") ?? "0-1").split("-").map(Number);
 const put = (c: Clip, f: number, a: number) => {
   for (const m of cache.values()) m.rig.root.visible = false;
@@ -52,6 +53,13 @@ const put = (c: Clip, f: number, a: number) => {
       A.root.updateMatrixWorld(true);
       const e = A.bones[13].getWorldPosition(new THREE.Vector3()), w = A.bones[15].getWorldPosition(new THREE.Vector3()), al = w.clone().sub(e).normalize(), inn = new THREE.Vector3(0.75, 0.7, 0).applyQuaternion(A.bones[2].getWorldQuaternion(new THREE.Quaternion()));
       inn.addScaledVector(al, -inn.dot(al)).normalize(); ball.visible = true; ball.position.copy(e.lerp(w, 0.72).addScaledVector(inn, 0.144 + 0.02 * T)); ball.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), al);
+      if (q.get("ball") === "catch") {
+        // In his hands from frame 11, then away.
+        const f0 = 11, one = /One/.test(nmNow), P = (s: 0 | 1) => { const o2 = new THREE.Vector3(), n2 = new THREE.Vector3(); A.palm(s, o2, n2); return o2.addScaledVector(n2, 0.144); };
+        const mid = one ? P(1) : P(0).add(P(1)).multiplyScalar(0.5), k2 = Math.max(0, Math.min(1, (f - (TK[nmNow]?.[0] ?? 16)) / 7));
+        ball.position.lerpVectors(mid, ball.position.clone(), k2);
+        if (f < f0) ball.position.add(new THREE.Vector3((f0 - f) * 0.05, (f0 - f) * 0.22, (f0 - f) * (/(Over|Shoulder|Back|Dive)/.test(nmNow) ? -0.3 : 0.45)));
+      }
     }
     if (o.ball && o.ball[f * 3 + 1]! > 0) { ball.visible = true; ball.position.fromArray(o.ball, f * 3).multiplyScalar(T).applyAxisAngle(up, p[2]!).add(new THREE.Vector3(p[0]! * T, 0, p[1]! * T)); const w = A.bones[13].getWorldPosition(new THREE.Vector3()).sub(A.bones[15].getWorldPosition(new THREE.Vector3())).normalize(); ball.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), w); }
   });
@@ -64,9 +72,9 @@ const cell = (i: number, row: number) => { const v = (rows - 1 - row) * H; r.set
 const angle = (nm: string) => Number(nm.split("@")[1] ?? q.get("a") ?? 1.2);
 if (to) {
   const T = num("len", Math.max(...names.map((n) => work[n.split("@")[0]!]!.n)) + 12);
-  for (let t = 0; t < T; t++) { names.forEach((nm, i) => { const c = work[nm.split("@")[0]!]!; put(c, c.loop ? t % c.n : Math.min(c.n - 1, t), angle(nm)); cell(i % cols, Math.floor(i / cols)); }); const b = await new Promise<Blob>((ok) => r.domElement.toBlob((x) => ok(x!), "image/png")); await fetch(`/shot?name=${to}/${String(t).padStart(4, "0")}`, { method: "POST", body: b }); }
+  for (let t = 0; t < T; t++) { names.forEach((nm, i) => { nmNow = nm.split("@")[0]!; const c = work[nmNow]!; put(c, c.loop ? t % c.n : Math.min(c.n - 1, t), angle(nm)); cell(i % cols, Math.floor(i / cols)); }); const b = await new Promise<Blob>((ok) => r.domElement.toBlob((x) => ok(x!), "image/png")); await fetch(`/shot?name=${to}/${String(t).padStart(4, "0")}`, { method: "POST", body: b }); }
 } else {
-  names.forEach((nm, row) => { const c = work[nm.split("@")[0]!]!; if (!c) return; for (let i = 0; i < cols; i++) { put(c, Math.round((f0! + (f1! - f0!) * (i / (c.loop ? cols : cols - 1))) * (c.n - 1)), angle(nm)); cell(i, row); } });
+  names.forEach((nm, row) => { nmNow = nm.split("@")[0]!; const c = work[nmNow]!; if (!c) return; for (let i = 0; i < cols; i++) { put(c, Math.round((f0! + (f1! - f0!) * (i / (c.loop ? cols : cols - 1))) * (c.n - 1)), angle(nm)); cell(i, row); } });
   if (q.get("save")) await fetch(`/shot?name=${q.get("save")}`, { method: "POST", body: await new Promise<Blob>((ok) => r.domElement.toBlob((x) => ok(x!))) });
 }
 void TALL; document.title = "done"; console.log(names.join(" "));

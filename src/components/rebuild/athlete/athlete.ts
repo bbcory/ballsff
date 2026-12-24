@@ -658,7 +658,7 @@ export class Athlete {
     o.T = 1 + out;
   }
   /** Lets a move the game was steering (`seek`) run on by itself from where it is. */
-  runOut(out = 0.2) {
+  runOut(out = 0.2, top = true) {
     const o = this.one;
     if (!o || !o.hold) return;
     if (o.at >= 0) o.from = o.at;
@@ -669,7 +669,14 @@ export class Athlete {
     o.t = 0;
     o.in = 1e-4;
     o.out = out;
-    o.top = true;
+    o.top = top;
+  }
+  /** Stays just as he is in the move he is playing. */
+  stay() {
+    const o = this.one;
+    if (!o) return;
+    o.at = o.at >= 0 ? o.at : mix(o.from, o.to, clamp(o.t / o.T, 0, 1));
+    o.hold = true;
   }
   /** The ball in the move he is playing: how much each hand has it, or null once it is gone. */
   holding(): [number, number] | null {
@@ -972,12 +979,14 @@ export class Athlete {
   private newborn = true;
   /** Off for a move that really does whip an arm round (behind the back). */
   soft = true;
+  /** He really is turning fast (a spin, a tackle), or his ground has changed under him: the hips and trunk are left as asked. */
+  turning = false;
   /** Nobody's joint turns a quarter of the way round in a sixtieth of a second. When two poses that don't meet follow each
    *  other, he starts from the one he was in and the difference dies away. */
   private cushion(dt: number, snap: boolean, from: number, to: number) {
     const fresh = !this.asked || snap || this.newborn;
     // (A whip starts nothing new, but what is left of the way in still dies away.)
-    const whip = !this.soft && from > 0;
+    const whip = from > 0 ? !this.soft : this.turning;
     const A = (this.asked ??= new Float32Array(NB * 4));
     // (How far a joint may honestly turn in this frame: a shooter's wrist and a sprinter's shin are the quickest.)
     const most = 24 * Math.max(dt, 1 / 120);

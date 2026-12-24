@@ -1,6 +1,6 @@
 // Written by scripts/athlete/football/build.py. Football's own moves: [frames, where in the file].
 // A two-man move is two of them on the same ground: the runner, then the tackler (b), then a second one (c).
-export const FOOTBALL_FILE = "fcae867f";
+export const FOOTBALL_FILE = "acac47a2";
 /** Which joints the file holds. */
 export const FOOTBALL_KEEP: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23, 24];
 export const FOOTBALL = {
@@ -67,5 +67,31 @@ export const FOOTBALL = {
   miss2: [33, 172428],
   miss3: [34, 175115],
   miss4: [35, 177638],
+  ctChest: [30, 180459],
+  ctHigh: [30, 182760],
+  ctLow: [30, 185111],
+  ctAcross: [30, 187638],
+  ctOver: [32, 190147],
+  ctShoulder: [32, 193046],
+  ctBack: [32, 195917],
+  ctJump: [34, 198530],
+  ctClimb: [34, 201523],
+  ctOneUp: [34, 204556],
+  ctOneRun: [30, 207527],
+  ctToe: [30, 210028],
+  ctTraffic: [32, 212545],
+  ctSnatch: [30, 214842],
+  ctDive: [39, 217419],
+  ctSlide: [39, 220354],
+  ctDrop1: [54, 223487],
+  ctDrop2: [46, 226638],
+  rlFire: [26, 229395],
+  rlSwim: [24, 231506],
+  rlRip: [24, 233909],
+  rlJab: [26, 236236],
+  brPlant: [22, 238529],
+  brSpeed: [22, 240524],
+  brStutter: [27, 242455],
+  brBack: [26, 244742],
 } as const satisfies Record<string, readonly [number, number]>;
 export type FootballMove = keyof typeof FOOTBALL;

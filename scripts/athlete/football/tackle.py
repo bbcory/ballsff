@@ -319,22 +319,29 @@ def miss4():
     return rises(fight([b], [OFF(1, 1)], [[(0, 0.3), (18, 0.2), (28, 0.06)]], shoves=[(0, 1, 6, (-17, -9, -13), ["top", "neck", "armp", "chest"])])[0], 15, True)
 
 
-def make(part=0, of=1):
+def cached(moves, file, part, of, wrap=lambda f: [f()]):
     """Only what changed since last time is worked out again (kept outside the repo)."""
     d = os.path.join(REPO, "../source/football/cache")
     os.makedirs(d, exist_ok=True)
-    src = open(__file__, encoding="utf8").read()
-    base = src[: src.index("N = 50")] + "".join(open(os.path.join(HERE_F, f), encoding="utf8").read() for f in ("kit.py", "phys.py")) + inspect.getsource(leap) + inspect.getsource(getup) + inspect.getsource(rises)
+    src = open(file, encoding="utf8").read()
+    # what a move leans on: the shared scripts, and everything in its file that isn't a move itself
+    base = "".join(open(os.path.join(HERE_F, f), encoding="utf8").read() for f in ("kit.py", "phys.py")) + re.sub(r"@move\ndef \w+\(\):\n(?:(?: .*)?\n)*", "", src)
+    if not file.endswith("tackle.py"):
+        base += "".join(inspect.getsource(f) for f in (pose, into, getup, rises))
     out = {}
-    for i, (k, f) in enumerate(ALL.items()):
+    for i, (k, f) in enumerate(moves.items()):
         if i % of != part:
             continue
         p = os.path.join(d, f"{k}-{hashlib.sha1((base + inspect.getsource(f)).encode()).hexdigest()[:12]}.pkl")
         if not os.path.exists(p):
             with open(p, "wb") as o:
-                pickle.dump(men(*f()), o)
+                pickle.dump(wrap(f), o)
         out[k] = pickle.load(open(p, "rb"))
     return out
+
+
+def make(part=0, of=1):
+    return cached(ALL, __file__, part, of, lambda f: men(*f()))
 
 
 if __name__ == "__main__":

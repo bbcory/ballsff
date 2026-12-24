@@ -1,5 +1,5 @@
-"""Makes football's own moves file (public/rebuild-data/athlete/football-<hash>.bin) and football-data.ts from carry.py and
-tackle.py. Basketball's and the shared files are not touched. blender -b --python scripts/athlete/football/build.py
+"""Makes football's own moves file (public/rebuild-data/athlete/football-<hash>.bin) and football-data.ts from carry.py,
+tackle.py and receive.py. Basketball's and the shared files are not touched. blender -b --python scripts/athlete/football/build.py
 In the file each move is: how many frames are kept, then for each how many frames on it is, its planted feet, and how far the
 turns of 23 joints and the hips have changed since the last one (a byte each, or 128 and two bytes). A frame that the ones
 round it already say is left out; the app fills it in again (athlete.ts footballMoves)."""
@@ -7,7 +7,7 @@ import hashlib, os, struct, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-import carry, tackle
+import carry, receive, tackle
 
 OUT = os.path.join(REPO, "public/rebuild-data/athlete")
 DATA = os.path.join(REPO, "src/components/rebuild/athlete/football-data.ts")
@@ -46,6 +46,7 @@ def thin(q, h, c, a=0.045, d=0.005):
 
 moves = {k: ([v], False) for k, v in carry.make().items() if k != "run"}
 moves.update({k: (v, True) for k, v in tackle.make().items()})
+moves.update({k: (v, k in receive.GROUND) for k, v in receive.make().items()})
 
 
 def write():
