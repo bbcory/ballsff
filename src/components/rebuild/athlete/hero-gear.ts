@@ -124,7 +124,7 @@ export function wearGear(g: Sheet, skin: Part, shorts: Part, skull: Skull, pick:
           v.w.forEach(([q, x], j) => ((bi[j] = q), (bw[j] = Math.round((x / sum) * 255))));
           bw[0] = bw[0]! + 255 - (bw[0]! + bw[1]! + bw[2]! + bw[3]!);
           const [a, b] = uv ? uv(v) : v.uv;
-          i = g.add(...v.p, ...v.n, a, b, bi, bw, 0, v.ao, 255, 128, kind, ...c, 0);
+          i = g.add(...v.p, ...v.n, a, b, bi, bw, 0, v.ao, 255, 255, kind, ...c, 0);
           ids.set(v, i);
         }
         g.ix.push(i);
@@ -165,7 +165,7 @@ export function wearGear(g: Sheet, skin: Part, shorts: Part, skull: Skull, pick:
     // A crew neck: round, a little lower in front.
     const neck: Scalar = (v) => v.p[1] - 0.2 * clamp(v.p[2], -0.05, 0.05);
     if (pick["under"] === "short") {
-      const f: Scalar = (v) => Math.max(neck(v) - 0.8375, (downArm(...v.p) - 0.1) * 0.6);
+      const f: Scalar = (v) => Math.max(Math.abs(v.p[0]) > 0.052 ? -1 : neck(v) - 0.8375 - 0.02 * smooth((Math.abs(v.p[0]) - 0.03) / 0.022), (downArm(...v.p) - 0.1) * 0.6);
       wrap(torso, f, [[-1, 0.0016], [-0.004, 0.0019], [0, 0.0004]], c);
     } else {
       const f: Scalar = (v) => Math.max(neck(v) - 0.826, (Math.abs(v.p[0]) - 0.103) * 0.8);
@@ -200,7 +200,7 @@ export function wearGear(g: Sheet, skin: Part, shorts: Part, skull: Skull, pick:
   {
     const t = pick["tights"] ?? "none";
     const who = t === "left" ? [1] : t === "right" ? [-1] : t === "none" ? [] : [1, -1];
-    for (const sd of who as (1 | -1)[]) wrap(leg(sd), y, t === "three" ? [[0.178, 0.0004], [0.183, 0.0017], [Math.max(hem, 0.37), 0.0017]] : [[0.08, 0.0012], [Math.max(hem, 0.37), 0.0017]], c3(pick["tightsC"], "#15171c"));
+    for (const sd of who as (1 | -1)[]) wrap(leg(sd), y, t === "three" ? [[0.178, 0.0004], [0.183, 0.0017], [Math.max(hem, 0.37), 0.0017]] : [[Math.max(0.082, sockTop(pick["sock"]) - 0.012), 0.0004], [Math.max(hem, 0.37), 0.0017]], c3(pick["tightsC"], "#15171c"));
   }
   const lc = c3(pick["legC"], "#15171c");
   for (const sd of SIDE(pick["calf"])) cloth(leg(sd), y, 0.095, 0.236, 0.0026, lc);
@@ -215,16 +215,16 @@ export function wearGear(g: Sheet, skin: Part, shorts: Part, skull: Skull, pick:
       cloth(leg(sd), y, 0.322, 0.336, 0.0056, dark, undefined, KIND.rubber);
       cloth(leg(sd), y, 0.246, 0.26, 0.0056, dark, undefined, KIND.rubber);
       const flank: Scalar = (v) => Math.abs(v.n[0]) / (Math.hypot(...v.n) || 1);
-      put(lift(slice(slice(leg(sd), y, 0.25, 0.332), flank, 0.86, 2), () => 0.0066), dark, KIND.rubber);
+      put(lift(slice(slice(leg(sd), y, 0.25, 0.332), flank, 0.955, 2), () => 0.0066), dark, KIND.rubber);
     }
   }
-  if (pick["sock"] === "high") for (const sd of [1, -1] as const) wrap(leg(sd), y, [[0.08, 0.0024], [0.231, 0.0026], [0.233, 0.0038], [0.242, 0.0038], [0.243, 0.0006]], c3(pick["sockC"], "#f4f4f2"));
+  if (pick["sock"] === "high") for (const sd of [1, -1] as const) wrap(leg(sd), y, [[0.116, 0.0024], [0.231, 0.0026], [0.233, 0.0038], [0.242, 0.0038], [0.243, 0.0006]], c3(pick["sockC"], "#f4f4f2"));
 
   // ── a jersey worn out: the shorts' own top, let hang over the band ─────────
   if ((pick["jersey"] ?? "tuck") !== "tuck") {
     let top = trisOf(shorts, () => true);
     if (pick["jersey"] === "half") top = slice(top, (v) => v.p[2], -1, 0.012);
-    const over = lift(slice(top, y, 0.526, 0.6), (v) => lerp(0.013, 0.0085, smooth((v.p[1] - 0.526) / 0.06)));
+    const over = lift(slice(top, y, 0.526, 0.61), (v) => lerp(0.0145, 0.0115, smooth((v.p[1] - 0.526) / 0.06)));
     put(over, [0, 0, 0], KIND.kit, (v) => o.jersey(v.uv[0], 0.02 + 0.12 * clamp((v.p[1] - 0.526) / 0.074)));
   }
 
@@ -240,11 +240,12 @@ export function wearGear(g: Sheet, skin: Part, shorts: Part, skull: Skull, pick:
     for (const [q, out] of prof)
       for (let j = 0; j <= n; j++) {
         const az = (j / n) * Math.PI * 2;
-        const h = band.y(az) + q * band.half;
-        const p = skull.spot(az, skull.down(az, h), out * (band.half < 0.005 ? 0.7 : 1) + Math.min(0.0032, o.hair * 0.3));
-        const d = [p[0] - HC[0], p[2] - HC[2]] as const;
-        const l = Math.hypot(...d) || 1;
-        g.add(...p, (d[0] / l) * 0.95, q * 0.3, (d[1] / l) * 0.95, (j / n) * 0.35, 0.5 + q * 0.02, HEAD, ONE, 0, 235, 255, 128, KIND.gear, ...c, 0);
+        const [h, mid] = [band.y(az) + q * band.half, band.y(az)];
+        // Straight up and down, but leaning with his forehead.
+        const [low, top] = [skull.clear(az, mid - band.half, mid), skull.clear(az, mid, mid + band.half)];
+        const r = lerp(Math.max(low, top * 0.99), Math.min(low, Math.max(top, low * 0.95)), (q + 1) / 2) + (pick["band"] === "low" ? 0.0026 : 0.0006) + out * (band.half < 0.005 ? 0.7 : 1) + Math.min(0.0032, o.hair * 0.3);
+        const [sx, cz] = [Math.sin(az), Math.cos(az)];
+        g.add(HC[0] + sx * r, h, HC[2] + cz * r, sx * 0.95, q * 0.3, cz * 0.95, (j / n) * 0.35, 0.5 + q * 0.02, HEAD, ONE, 0, 235, 255, 128, KIND.gear, ...c, 0);
       }
     for (let i = 0; i + 1 < prof.length; i++) for (let j = 0; j < n; j++) {
       const a = base + i * (n + 1) + j;
@@ -261,7 +262,10 @@ export function wearGear(g: Sheet, skin: Part, shorts: Part, skull: Skull, pick:
   if (has("goggles")) {
     const c = c3(pick["gogglesC"], "#15171c");
     const paint = [...c, 0] as [number, number, number, number];
-    const at = (az: number, h: number, off = 0.0062): V3 => skull.spot(az, skull.down(az, h), off);
+    const at = (az: number, h: number, off = 0.0062): V3 => {
+      const r = Math.max(skull.clear(az, 0.929, 0.951), Math.abs(az) < 0.75 ? 0.0635 : 0) + off * 0.55;
+      return [HC[0] + Math.sin(az) * r, h, HC[2] + Math.cos(az) * r];
+    };
     const sq = (v: number) => Math.sign(v) * Math.abs(v) ** 0.55;
     const K = o.level === 2 ? 10 : 20;
     for (const sd of [-1, 1]) {

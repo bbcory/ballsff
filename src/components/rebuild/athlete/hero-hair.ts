@@ -28,7 +28,7 @@ export function hairMap(style: string, line: string | undefined, fade: string | 
   const l = LINE[line ?? (h.group === "Long" ? "natural" : "sharp")] ?? LINE["sharp"]!;
   const f = FADE[fade ?? h.fade ?? "none"] ?? FADE["none"]!;
   const lines: THREE.Vector4[] = [];
-  const low: Curve = b.low ? b.low.map(([a, y]) => [a, LIP_Y + y / 1000]) : [[0, 0.862], [30, 0.862], [60, 0.868], [90, 0.885]];
+  const low: Curve = b.low ? b.low.map(([a, y]) => [a, LIP_Y + y / 1000]) : [[0, 0.8725], [22, 0.8715], [40, 0.868], [60, 0.871], [90, 0.888]];
   for (let i = 0; i <= 36; i++) {
     const az = i * 5;
     lines.push(new THREE.Vector4(h.len ? curveAt(l.c, az) : 2, LIP_Y + curveAt(b.up, az) / 1000, curveAt(low, az), 0));
@@ -316,7 +316,7 @@ export { NOISE };
 export const mapUniforms = (m: HairMap) => ({ lines: { value: m.lines }, fadeK: { value: m.fade }, edgeK: { value: m.soft }, musK: { value: m.mus }, stripK: { value: m.strip }, patK: { value: m.pat } });
 
 export function hairMaterial(m: HairMap, hair: string, tips: string | undefined, beard: string, locksT: THREE.Texture | null): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9, metalness: 0, envMapIntensity: 0.25, alphaToCoverage: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+  const mat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9, metalness: 0, envMapIntensity: 0.25, alphaToCoverage: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
   const { h, b } = m;
   const u = {
     ...mapUniforms(m),

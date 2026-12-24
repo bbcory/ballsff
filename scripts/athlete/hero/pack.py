@@ -173,8 +173,9 @@ for name in('jersey','shorts'):
     X,T,Wc,R=follow(name,C[name+'_X'],C[name+'_T'],C[name+'_W'],C[name+'_R'])
     if name=='jersey': T=T[X[T][:,:,1].max(1)>.578]
     E_=np.sort(np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]),1); u_,c_=np.unique(E_,axis=0,return_counts=True); rim=u_[c_==1]
-    rim=rim[X[rim][:,:,1].min(1)>.62] if name=='jersey' else rim[X[rim][:,:,1].max(1)<.42]
+    rim=rim[X[rim][:,:,1].min(1)>.62] if name=='jersey' else rim[R[rim][:,:,1].max(1)<R[:,1].min()+.012]
     X=even(X,T,rim,60 if name=='jersey' else 24,5)
+    if name=='jersey': X=X-normals(X,T)*(.0026*sm((.606-X[:,1])/.012))[:,None]   # tucked in: inside the waistband
     kd=KDTree(len(rim)*5); q=0
     for a_,b_ in rim:
         for t_ in (0,.2,.4,.6,.8): kd.insert(Vector(X[a_]*(1-t_)+X[b_]*t_),q); q+=1
@@ -184,10 +185,10 @@ for name in('jersey','shorts'):
     L=np.stack([u[T],v[T]],2); wrap=np.ptp(L[:,:,0],axis=1)>.5; L[:,:,0]+=wrap[:,None]*(L[:,:,0]<.5)
     # how far from the side seam: 0.5 = on it
     zc=np.interp(ys,[.33,.45,.55,.62,.75],[.012,.004,-.004,-.006,-.012]); side=np.clip(.5+(R[:,2]-zc)/.10,0,1); inner=np.abs(R[:,0])<np.interp(ys,[.33,.48,.56,.8],[.075,.055,.03,.03]); side=np.where(inner,np.where(R[:,2]>zc,1,0),side)
-    fine(name,X,T,normals(X,T),L,Wc,edge,side)
+    fine(name,X,T,normals(X,T),L,Wc,edge,side,None,.88*sm((X[:,1]-.77)/.02) if name=='jersey' else .8*sm((.352-X[:,1])/.012))
 # waistband
 ang=np.arange(49)/48*TAU; allc=np.concatenate([C['jersey_X'],C['shorts_X']]); ca=np.arctan2(allc[:,2],allc[:,0])%TAU; cr=np.hypot(allc[:,0],allc[:,2])
-yy=[.556,.558,.569,.582,.594,.596]; add=[-.002,.0034,.0046,.0046,.0034,-.004]; m=(allc[:,1]>.554)&(allc[:,1]<.596); rad=np.array([cr[m&(np.abs((ca-a+np.pi)%TAU-np.pi)<.10)].max() for a in ang]); r0=np.r_[rad[:-1]]
+yy=[.556,.558,.569,.582,.594,.596]; add=[-.002,.0036,.0050,.0054,.0050,-.004]; m=(allc[:,1]>.554)&(allc[:,1]<.596); rad=np.array([cr[m&(np.abs((ca-a+np.pi)%TAU-np.pi)<.10)].max() for a in ang]); r0=np.r_[rad[:-1]]
 for _ in range(3): r0=sum(np.roll(r0,s)*q for s,q in zip(range(-2,3),np.array([1,2,3,2,1])/9))
 r0=np.maximum(r0,rad[:-1]*.985); r0=np.r_[r0,r0[:1]]
 def band(st):

@@ -70,14 +70,6 @@ function entOf(v: ViewOf): Ent {
 /** Where the camera looks and how close, by what is being edited: height as a share of his, distance in heights. */
 const SHOTS: Record<Shot, [number, number]> = { full: [0.53, 2.75], head: [0.9, 0.7], body: [0.7, 1.5], feet: [0.2, 1.35] };
 
-function backdrop(el: HTMLElement): THREE.Color {
-  for (let e: HTMLElement | null = el; e; e = e.parentElement) {
-    const m = /rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[,/ ]+([\d.]+))?/.exec(getComputedStyle(e).backgroundColor);
-    if (m && Number(m[4] ?? 1) > 0.9) return new THREE.Color().setRGB(Number(m[1]) / 255, Number(m[2]) / 255, Number(m[3]) / 255, THREE.SRGBColorSpace);
-  }
-  return new THREE.Color("#101216");
-}
-
 export class PlayerView {
   private r: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -130,8 +122,6 @@ export class PlayerView {
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.scene.add(floor);
-    // The page's own color behind him: hair edges need something solid to blend with.
-    r.setClearColor(backdrop(canvas), 1);
     this.size();
     this.raf = requestAnimationFrame(this.frame);
   }

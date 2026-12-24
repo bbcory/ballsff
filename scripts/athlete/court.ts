@@ -26,9 +26,11 @@ for (const [k, stop] of at.entries()) {
     (sum += performance.now() - a, n++);
   }
   if (q.get("near")) {
-    const e = sim.ents[0]!;
-    const c = court.spot(0);
-    court.view([c[0] + 7 * Math.cos(e.dir + 0.5), 6.2, c[2] + 7 * Math.sin(e.dir + 0.5)], [c[0], 4.4, c[2]]);
+    const who = Number(q.get("who") ?? 0);
+    const e = sim.ents[who]!;
+    const c = court.spot(who);
+    const far = Number(q.get("far") ?? 9);
+    court.view([c[0] + far * Math.cos(e.dir + 0.35), 6, c[2] + far * Math.sin(e.dir + 0.35)], [c[0], 4.6, c[2]]);
     court.frame(sim, kits, 0.0001, 0);
     court.view();
   }

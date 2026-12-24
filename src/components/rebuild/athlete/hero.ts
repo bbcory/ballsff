@@ -208,7 +208,7 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
   });
   // The palest skins would wash out under arena lights.
   const tone = new THREE.Color(l.skin);
-  tone.multiplyScalar(Math.min(1, 0.7 / Math.max(tone.r, tone.g, tone.b)));
+  tone.multiplyScalar(Math.min(1, 0.62 / Math.max(tone.r, tone.g, tone.b)));
   const natural = new THREE.Color(l.beard).getHSL({ h: 0, s: 0, l: 0 });
   const u = {
     ...mapUniforms(l.map),
@@ -226,6 +226,7 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
     irisC: { value: new THREE.Color(l.eye) },
     markK: { value: new THREE.Vector4(l.marks["freckles"] ?? 0, l.marks["moles"] ?? 0, l.marks["blush"] ?? 0, l.marks["rough"] ?? 0.45) },
     rootK: { value: new THREE.Vector2(l.map.h.len ? 0.97 : 0.07, l.map.b.root) },
+    rootFull: { value: l.map.h.len > 0.003 ? 1 : 0.72 },
     edgeC: { value: new THREE.Color(l.kit.edge) },
     bodyC: { value: new THREE.Color(l.kit.body) },
     sideK: { value: l.kit.side ?? 0 },
@@ -238,7 +239,7 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
         "#include <common>",
         `#include <common>
         varying vec4 vK; varying vec4 vR; flat varying int vKind; flat varying int vPlace; float isSkin = 0.0;
-        uniform sampler2D kitT, weaveT, browT, inkT; uniform vec4 inkOn[6]; uniform vec3 toneC, hairC, beardC, browC, irisC, edgeC, bodyC, browK; uniform vec4 browW, markK; uniform vec2 rootK; uniform int sideK;
+        uniform sampler2D kitT, weaveT, browT, inkT; uniform vec4 inkOn[6]; uniform vec3 toneC, hairC, beardC, browC, irisC, edgeC, bodyC, browK; uniform vec4 browW, markK; uniform vec2 rootK; uniform float rootFull; uniform int sideK;
         ${NOISE}${HAIR_GLSL}
         float under( float x, float e, float w ) { return 1.0 - smoothstep( e - w, e + w, x ); }`,
       )
@@ -256,7 +257,8 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
           // Lips: a little deeper on dark skin, rosier on light.
           vec3 lipC = mix( vec3( 0.86, 0.70, 0.72 ), vec3( 0.92, 0.56, 0.55 ), smoothstep( 0.05, 0.4, lum ) );
           col *= toneC * mix( vec3( 1.0 ), lipC, smoothstep( 0.25, 0.75, lip ) );
-          float az = azOf( vR.xyz ); float face = smoothstep( 0.872, 0.89, vR.y ) * ( 1.0 - smoothstep( 0.955, 0.97, vR.y ) ) * ( 1.0 - smoothstep( 52.0, 74.0, az ) );
+          float az = azOf( vR.xyz ); col *= mix( 1.0, 0.93, smoothstep( 0.86, 0.885, vR.y ) * smoothstep( 0.25, 0.5, lum ) );
+          float face = smoothstep( 0.872, 0.89, vR.y ) * ( 1.0 - smoothstep( 0.955, 0.97, vR.y ) ) * ( 1.0 - smoothstep( 52.0, 74.0, az ) );
           if ( face > 0.0 ) {
             vec2 cell = vMapUv * 330.0; vec2 h = h22( floor( cell ) ); vec2 d = fract( cell ) - 0.5 - ( h - 0.5 ) * 0.6;
             float mid = exp( - pow( ( vR.y - 0.925 ) / 0.013, 2.0 ) );
@@ -275,7 +277,7 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
           float hr = hs * mix( fadeK.z, 1.0, fd * fd ) * mix( fadeK.z * 0.5, 1.0, stripAt( vR.xyz ) );
           if ( patK == 2 ) hr *= mix( 0.25, 1.0, smoothstep( 0.06, 0.2, rowAt( vR.xyz ) ) );
           float br = beardAt( vR.xyz, lip, ear ) * rootK.y;
-          float root = clamp( hr * rootK.x * gr, 0.0, 0.95 );
+          float root = clamp( hr * rootK.x * max( gr, rootFull ), 0.0, 0.96 );
           col = mix( col, hairC * 0.85, root );
           col = mix( col, beardC * 0.9, clamp( br * gr * ( 1.0 - root ), 0.0, 0.94 ) );
           vec2 bw = ( vMapUv - browW.xy ) / browW.zw;
@@ -298,7 +300,7 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
           vec2 e = vMapUv - 0.5; float r = length( e ), an = atan( e.y, e.x );
           col = mix( vec3( 0.80, 0.75, 0.70 ), vec3( 0.48, 0.25, 0.20 ), smoothstep( 0.18, 0.42, r ) * ( 0.55 + 0.45 * smoothstep( 0.62, 0.72, vn( vec2( an * 9.0, r * 22.0 ) ) ) ) );
           float ir = r / 0.128; float fib = 0.62 + 0.76 * vn( vec2( an * 17.0, ir * 2.0 ) );
-          vec3 ic = irisC * fib * mix( 3.4, 1.7, smoothstep( 0.35, 0.95, ir ) );
+          vec3 ic = irisC * fib * mix( 2.2, 1.0, smoothstep( 0.35, 0.95, ir ) );
           ic = mix( ic, vec3( 0.006, 0.004, 0.003 ), smoothstep( 0.80, 0.97, ir ) * 0.85 );
           col = mix( ic, col, smoothstep( 0.96, 1.08, ir ) );
           col = mix( vec3( 0.002 ), col, smoothstep( 0.36, 0.42, ir ) );
@@ -307,9 +309,9 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
         } else {
           col = kind == 4 || kind == 6 ? vR.rgb : texture2D( kitT, vMapUv ).rgb;
           float open = mix( 0.38, 1.0, vK.x );
-          if ( kind == 2 ) {
+          if ( kind == 2 || kind == 7 ) {
             // The stripe down his side, and the piping at every open edge.
-            float s = abs( vK.z - 0.5 ) * 2.0; float fw = max( fwidth( s ) * 0.75, 0.002 );
+            float s = kind == 7 ? 1.0 : abs( vK.z - 0.5 ) * 2.0; float fw = max( fwidth( s ) * 0.75, 0.002 );
             float a = sideK == 0 ? under( s, 0.44, fw ) - under( s, 0.30, fw ) : sideK == 1 ? under( s, 0.46, fw ) : sideK == 2 ? under( s, 0.16, fw ) : sideK == 3 ? under( s, 0.52, fw ) - under( s, 0.40, fw ) + under( s, 0.24, fw ) - under( s, 0.12, fw ) : 0.0;
             if ( sideK == 0 ) col = mix( col, bodyC * 0.84, under( s, 0.30, fw ) );
             col = mix( col, edgeC, clamp( a, 0.0, 1.0 ) );
@@ -327,7 +329,7 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;")
       .replace("#include <normal_fragment_maps>", "mapNn.z = sqrt( max( 0.05, 1.0 - dot( mapNn.xy, mapNn.xy ) ) );\n normal = normalize( tbn * mapNn );")
       // Loose threads catch the light at the rim of cloth.
-      .replace("#include <opaque_fragment>", "if ( kind == 2 || kind == 4 || kind == 5 ) { float rim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 ); outgoingLight += diffuseColor.rgb * rim * 0.2; }\n#include <opaque_fragment>");
+      .replace("#include <opaque_fragment>", "if ( kind == 2 || kind == 4 || kind == 5 || kind == 7 ) { float rim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 ); outgoingLight += diffuseColor.rgb * rim * 0.2; }\n#include <opaque_fragment>");
   };
   m.customProgramCacheKey = () => "hero-body-2";
   return m;
@@ -547,7 +549,7 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
   const skull = new Skull(skin);
   const map = hairMap(look.hair.style, look.hair.line, look.hair.fade, look.beard.style);
   const g = new Sheet(put);
-  const part = (p: Part, kind: number, uv: (s: number, t: number) => [number, number], o: { at?: (x: number, y: number, z: number, out: number[]) => void; keep?: (i: number) => boolean; rest?: boolean } = {}) => {
+  const part = (p: Part, kind: number, uv: (s: number, t: number) => [number, number], o: { at?: (x: number, y: number, z: number, out: number[]) => void; keep?: (i: number) => boolean; rest?: boolean; top?: number } = {}) => {
     const base = g.size;
     const v = [0, 0, 0];
     for (let i = 0; i < p.v; i++) {
@@ -556,7 +558,7 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
       v[2] = p.pos[i * 3 + 2]!;
       o.at?.(v[0], v[1], v[2], v);
       const [a, b] = uv(p.uv[i * 2]!, p.uv[i * 2 + 1]!);
-      g.add(v[0]!, v[1]!, v[2]!, p.nor[i * 3]!, p.nor[i * 3 + 1]!, p.nor[i * 3 + 2]!, a, b, p.bi, p.bw, i * 4, p.ao[i]!, p.a[i]!, p.b[i]!, kind, ...(o.rest ? ([p.rest[i * 3]!, p.rest[i * 3 + 1]!, p.rest[i * 3 + 2]!, PLACE_OF[p.bi[i * 4]!]!] as const) : []));
+      g.add(v[0]!, v[1]!, v[2]!, p.nor[i * 3]!, p.nor[i * 3 + 1]!, p.nor[i * 3 + 2]!, a, b, p.bi, p.bw, i * 4, p.ao[i]!, p.a[i]!, p.b[i]!, o.top && p.rest[i * 3 + 1]! > o.top ? KIND.kitTop : kind, ...(o.rest ? ([p.rest[i * 3]!, p.rest[i * 3 + 1]!, p.rest[i * 3 + 2]!, PLACE_OF[p.bi[i * 4]!]!] as const) : []));
     }
     for (let t = 0; t < p.ix.length; t += 3) {
       const [a, b, c] = [p.ix[t]!, p.ix[t + 1]!, p.ix[t + 2]!];
@@ -583,7 +585,8 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
   part(withFace(d["eyes"]!, w, false), KIND.eye, same);
   const cut = tailor(l.gear);
   const shorts = d["shorts"]!;
-  part(d["jersey"]!, KIND.kit, into(JERSEY));
+  // (No side stripe over the shoulders.)
+  part(d["jersey"]!, KIND.kit, into(JERSEY), { top: 0.738 });
   part(shorts, KIND.kit, into(SHORTS), { at: cut });
   if ((l.gear["jersey"] ?? "tuck") === "tuck" || l.gear["jersey"] === "half") part(d["band"]!, KIND.band, into(BAND));
   const top = sockTop(l.gear["sock"]);

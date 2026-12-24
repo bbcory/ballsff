@@ -4,6 +4,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { Athlete, Drive, loadAthletes, PLAIN_BUILD } from "@/components/rebuild/athlete/athlete";
 import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { BEARDS, BROWS, EYES, FACE_KEYS, HAIRS, HEADS, INKS, SKINS, type HeroLook } from "@/components/rebuild/athlete/hero-look";
+import { HEAD_SET } from "@/components/rebuild/athlete/hero-mesh";
 import { GEAR, GEAR_DEFAULT } from "@/lib/career/nba/world/gear";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 const q = new URLSearchParams(location.search);
@@ -50,10 +51,12 @@ const f = new THREE.DirectionalLight(0xfff6ea, 0.7);
 f.position.set(-3, 5, 9);
 scene.add(key, a, b, f);
 const cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 80);
-const [ly, dist] = shot === "full" ? [0.52, 2.65] : shot === "body" ? [0.7, 1.5] : [0.925, Number(q.get("d") ?? 0.52)];
+const [ly, dist] = shot === "full" ? [0.52, 2.65] : shot === "body" ? [0.82, 0.95] : [0.925, Number(q.get("d") ?? 0.52)];
 const HT = 6.5;
 let tri = 0, ms = 0;
 list.forEach((o, i) => {
+  const headK = q.get("set")?.split(",").map(Number);
+  if (headK) Object.assign(HEAD_SET, { drop: headK[0], big: headK[1], wide: headK[2] });
   const id = (o as unknown as { id?: string }).id ?? "lab" + i;
   const ap = { ...appearanceOf({ id, ht: 78, wt: 212, ...(Object.keys(o.hero).length ? { look: { skin: o.skin ?? "#8d5a3c" } } : {}) }), ...(Object.keys(o.hero).length ? { hero: o.hero } : {}) };
   const ath = new Athlete(HT, Object.keys(o.hero).length ? PLAIN_BUILD : ap.build);

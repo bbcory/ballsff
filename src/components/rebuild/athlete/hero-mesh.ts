@@ -22,7 +22,11 @@ export interface Part {
 export type V3 = [number, number, number];
 export type Put = ReturnType<typeof shaper>;
 /** What a corner is painted as. */
-export const KIND = { skin: 0, eye: 1, kit: 2, shoe: 3, gear: 4, band: 5, rubber: 6 } as const;
+export const KIND = { skin: 0, eye: 1, kit: 2, shoe: 3, gear: 4, band: 5, rubber: 6, kitTop: 7 } as const;
+
+/** How his head sits: how far down into his shoulders, how much bigger, how much thicker the neck. */
+export const HEAD_SET = { drop: 0.02, big: 1.09, wide: 1.17 };
+const NECK_BONES = new Set([BI.head, BI.neck]);
 
 export class Sheet {
   p: number[] = [];
@@ -40,6 +44,18 @@ export class Sheet {
   }
   /** `k` = four numbers 0…255, `r` = four free ones for the paint. */
   add(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, w: number, bi: ArrayLike<number>, bw: ArrayLike<number>, at: number, k0: number, k1: number, k2: number, k3: number, r0 = 0, r1 = 0, r2 = 0, r3 = 0): number {
+    let up = 0;
+    for (let q = 0; q < 4; q++) if (NECK_BONES.has(bi[at + q]! as never)) up += bw[at + q]! / 255;
+    if (up > 0 && y > 0.8) {
+      // The neck is shortened between the shoulders and the jaw; everything above rides down with it.
+      const k = up * smooth((y - 0.822) / 0.046);
+      const h = up * smooth((y - 0.85) / 0.025);
+      const w = 1 + (HEAD_SET.wide - 1) * up * smooth((y - 0.815) / 0.02) * (1 - smooth((y - 0.862) / 0.02));
+      const s = 1 + (HEAD_SET.big - 1) * h;
+      x *= s * w;
+      z = 0.008 + (z - 0.008) * s * w;
+      y = 0.866 + (y - 0.866) * (y > 0.866 ? s : 1) - HEAD_SET.drop * k;
+    }
     this.put(x, y, z, bi, bw, at, this.v);
     this.p.push(this.v[0]!, this.v[1]!, this.v[2]!);
     this.n.push(nx, ny, nz);
@@ -139,6 +155,15 @@ export class Skull {
     const r = this.at(az, el) + off;
     const s = Math.sin(el);
     return [HC[0] + Math.sin(az) * s * r, HC[1] + Math.cos(el) * r, HC[2] + Math.cos(az) * s * r];
+  }
+  /** How far out something straight must stand, going that way, to clear him between two heights. */
+  clear(az: number, y0: number, y1: number): number {
+    let m = 0;
+    for (let i = 0; i <= 5; i++) {
+      const p = this.spot(az, this.down(az, lerp(y0, y1, i / 5)));
+      m = Math.max(m, Math.hypot(p[0] - HC[0], p[2] - HC[2]));
+    }
+    return m;
   }
   /** How far down from the crown reaches that height, going that way. */
   down(az: number, y: number): number {
