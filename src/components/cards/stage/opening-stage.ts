@@ -71,6 +71,7 @@ export class OpeningStage {
   private lamp!: THREE.SpotLight;
   private mood = { on: 0, onGoal: 0, dim: 0.8, color: new THREE.Color(1, 0.6, 0.3), goalColor: new THREE.Color(1, 0.6, 0.3), flash: 0, flashColor: new THREE.Color(1, 1, 1) };
   private base = new THREE.Color();
+  private hush = 0;
   private textures: THREE.Texture[] = [];
   private set: ArtSet | null = null;
 
@@ -113,7 +114,7 @@ export class OpeningStage {
     this.composer.setPixelRatio(pr);
     this.composer.setSize(this.w, this.h);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.composer.addPass(opts.art ? new UnrealBloomPass(new THREE.Vector2(this.w, this.h), 0.26, 0.45, 1.05) : new UnrealBloomPass(new THREE.Vector2(this.w, this.h), 0.38, 0.4, 0.9));
+    this.composer.addPass(opts.art ? new UnrealBloomPass(new THREE.Vector2(this.w, this.h), 0.13, 0.34, 1.8) : new UnrealBloomPass(new THREE.Vector2(this.w, this.h), 0.38, 0.4, 0.9));
     this.composer.addPass(new OutputPass());
 
     this.base.set(opts.setColor);
@@ -254,10 +255,12 @@ export class OpeningStage {
     const breathe = tell > 0 ? 0.65 + 0.35 * Math.sin(this.t * (6 + tell * 8)) : 1;
     if (this.set) {
       // LEDs dip and breathe during a tell; a landing brightens them for a moment but never the whole screen
+      // a card held up is the star: the gates sink back while it's shown
+      this.hush += ((m.dim >= 0.89 ? 1 : 0) - this.hush) * (1 - Math.pow(0.03, dt)); const back = 1 - 0.34 * this.hush;
       const idle = (k: number) => 0.92 + 0.08 * Math.sin(this.t * 0.9 + k);
       this.set.update({
         on: m.on, color: m.color, time: this.t, flash: m.flash, flashColor: m.flashColor,
-        ring: (0.95 + tell * 0.5) * breathe, gateA: idle(0) * (1 - tell * 0.45 * (1 - breathe)), gateB: idle(2) * breathe, key: 1.5 + m.on * 1.1 - tell * 1.1,
+        ring: (0.95 + tell * 0.5) * breathe, gateA: back * idle(0) * (1 - tell * 0.45 * (1 - breathe)), gateB: back * idle(2) * breathe, key: 2.1 + m.on * 1.3 - tell * 1.9,
       });
       this.renderer.toneMappingExposure = 1.0;
       return;
@@ -319,7 +322,7 @@ export class OpeningStage {
         this.mood.dim = dim;
         this.mood.onGoal = 1;
         if (color) this.mood.goalColor.set(color);
-        if (dim < 0.9 && color) this.mood.goalColor.set(color).lerp(this.base, 0.35);
+        if (!this.set && dim < 0.9 && color) this.mood.goalColor.set(color).lerp(this.base, 0.35);
       },
       pulse: (color, strength) => { this.mood.flashColor.set(color); this.mood.flash = Math.min(1.4, 0.5 + strength * 0.3); },
       hook: (fn) => { this.hooks.add(fn); return () => { this.hooks.delete(fn); }; },

@@ -36,7 +36,7 @@ const old = {
     return [...m, ...LAB_SETS.map((s, i) => canvas(CARD_W, CARD_H, (g) => drawMultiplierCard(g, { sport: "nfl", stat: "rec_yd", finish: (["base", "holo", "goldfoil"] as const)[i % 3]!, strength: [1.25, 1.5, 2][i % 3]!, setColor: s.color, design: s.design })))];
   },
 };
-async function one(f: Face, w = 640, tilt: [number, number] = [0.22, -0.12], time = 1.5) { await ready(f); const c = document.createElement("canvas"); const r = drawFace(c, w, Math.round((w * f.h) / f.w), f, { tilt, time }); if (r !== true) throw new Error(`${f.plate}: ${r}`); return c; }
+async function one(f: Face, w = 640, tilt: [number, number] = [0.22, -0.12], time = 1.5) { const c = document.createElement("canvas"); let r: ReturnType<typeof drawFace> = "wait"; for (let k = 0; k < 40 && r === "wait"; k += 1) { if (!(await ready(f, w))) break; r = drawFace(c, w, Math.round((w * f.h) / f.w), f, { tilt, time }); } if (r !== true) throw new Error(`${f.plate}: ${r}`); return c; }
 const now = {
   one,
   players: (w = 640) => Promise.all(CARD_TIERS.map((_, i) => one(playerCardFace(playerSpec(i)), w))),
@@ -44,10 +44,12 @@ const now = {
   sets: (w = 400, only?: ExtraFinish[]) => Promise.all(LAB_SETS.flatMap((_, s) => (only ?? FINISHES).map((f, k) => one(setCardFace(labSpec(s, s * 3 + k, f)), w)))),
   others: (w = 640) => Promise.all([...(["highlight", "signature", "historic"] as const).map((r) => one(momentCardFace(momentSpec(r), r), w)), ...LAB_SETS.map((s, i) => one(multiplierCardFace({ sport: "nfl", stat: "rec_yd", finish: (["base", "holo", "goldfoil"] as const)[i % 3]!, strength: [1.25, 1.5, 2][i % 3]!, setColor: s.color, design: s.design }), w))]),
 };
+/** The cards people really pull, big: two teams of every design in one finish. */
+async function pulls(name: string, f: ExtraFinish[] = ["base"], sets = [0, 1, 2, 3, 4, 5], w = 560) { const c = await Promise.all(f.flatMap((k, j) => sets.map((s) => one(setCardFace(labSpec(s, s + j * 2, k)), w)))); return sheet(name, c, Math.min(4, c.length), w); }
 async function all(tag = "new", what = "sets,players,inserts,others") {
   const t0 = performance.now(), bad: string[] = [], G = window as unknown as { done?: unknown }; G.done = "working";
   const jobs: Record<string, () => Promise<unknown>> = { sets: async () => sheet(`${tag}-sets`, await now.sets(400), 10, 230), sets1: async () => sheet(`${tag}-sets1`, await now.sets(520, ["base", "chrome", "prism", "etch", "glass"]), 5, 380), sets2: async () => sheet(`${tag}-sets2`, await now.sets(520, ["nebula", "gold", "molten", "apex", "black"]), 5, 380), players: async () => sheet(`${tag}-players`, await now.players(), 4, 460), inserts: async () => sheet(`${tag}-inserts`, await now.inserts(), 3, 500), others: async () => sheet(`${tag}-others`, await now.others(), 3, 440) };
   for (const k of what.split(",")) try { await jobs[k]!(); } catch (e) { bad.push(`${k}: ${(e as Error).message}`); }
   G.done = { ms: Math.round(performance.now() - t0), bad };
 }
-(window as unknown as Record<string, unknown>)["G"] = { all, sheet, old, now, playerSpec, insertSpec, momentSpec, labSpec, playerCardFace, setCardFace };
+(window as unknown as Record<string, unknown>)["G"] = { all, pulls, sheet, old, now, playerSpec, insertSpec, momentSpec, labSpec, playerCardFace, setCardFace };

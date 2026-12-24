@@ -7,7 +7,7 @@ import { testPack, type Best } from "@/components/cards/opening-lab";
 import { packSpec } from "@/components/cards/set-card-art";
 import { RoomBox } from "@/components/cards/room/room-box";
 import { holdFor, RoomOpening } from "@/components/cards/room/room-opening";
-import { saveArt, saveSheet } from "./capture";
+import { saveArt, saveRip, saveSheet } from "./capture";
 import { saveLayers } from "./layers";
 import { loadOpeningArt } from "@/components/cards/stage/opening-art";
 import { OpeningStage } from "@/components/cards/stage/opening-stage";
@@ -33,4 +33,5 @@ if (q.get("kind") === "box") {
 B["saveArt"] = saveArt;
 B["saveLayers"] = saveLayers;
 B["saveSheet"] = (name: string) => saveSheet(name, stage, B as Parameters<typeof saveSheet>[2]);
+B["saveRip"] = (name: string) => saveRip(name, stage, B["pack"] as Parameters<typeof saveRip>[2]);
 w["B"] = B;

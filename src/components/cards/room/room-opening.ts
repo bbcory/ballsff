@@ -24,13 +24,14 @@ import * as THREE from "three";
 import type { PackArtSpec } from "@/lib/card-art";
 import { cardFlip, cardsSlide, cardTap, crinkle, facet, glints, heartbeat, packLand, riser, settle, sting, tearBit, tearDone } from "@/lib/card-sound3";
 import { haptic } from "@/lib/haptics";
-import { ready } from "@/lib/card4";
+import { drawFace, ready } from "@/lib/card4";
+import { teamHex, vivid } from "@/lib/card4/looks";
 import { CORE, CORE_COLORS, faceOf, FX_OF, GLOW, WEIGHT, paintPackFace, paintTableBack, paintTableFace, type TableCard, type TableStage } from "../break-table";
 import { BURST, FX_SEC, type FxKind } from "../table-fx";
 import { radialGlow } from "../stage/glow-tex";
 import type { OpeningArt } from "../stage/opening-art";
 import { FoilPack } from "./foil-pack";
-import { cardShape, Shade, SmokePlume } from "./opening-parts";
+import { amber, asPainted, cardShape, Shade, Shards, SmokePlume } from "./opening-parts";
 import { drawPackPrint3, PACK3_H, PACK3_W } from "@/lib/card-print3";
 
 /** Where the camera sits for an opening: leaning in over the mat (the hub glides here first). */
@@ -85,17 +86,8 @@ export interface RoomOpeningOptions {
 const CW = 0.2, CH = 0.28, CT = 0.005;
 const PW = 0.22, PH = 0.352, PT = 0.018, STRIP = 0.12;
 const FLAT_S = 0.62;
-/** Cards 4: how much of a card's print shows by itself, before any light falls on it. */
-const FACE_LIGHT = 0.66;
-
-/** Deepens a print's darks and lifts its colours, so a card held in the light doesn't look milky. */
-function punch(m: THREE.MeshStandardMaterial) {
-  m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-      { float l = dot(totalEmissiveRadiance, vec3(0.2126, 0.7152, 0.0722)); totalEmissiveRadiance = max(vec3(0.0), mix(vec3(l), totalEmissiveRadiance, 1.18)) * (0.72 + 0.5 * smoothstep(0.02, 0.5, l)); }`);
-  };
-  m.customProgramCacheKey = () => "cards4-punch";
-}
+/** Cards 4: a card at rest looks exactly as it was drawn (1); landing flares it for a moment. */
+const FACE_LIGHT = 1;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const easeOut = (u: number) => 1 - Math.pow(1 - u, 3);
@@ -233,6 +225,10 @@ export class RoomOpening {
   private stripFly: { v: THREE.Vector3; w: THREE.Vector3; pos: THREE.Vector3 } | null = null;
   private packLight = { v: 0 };
   private packShade: Shade | null = null;
+  private shards: Shards | null = null;
+  /** The hot line where the foil is coming apart, and the flash as it gives. */
+  private seam: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null;
+  private pop = { v: 0, heat: 0 };
   private packGlow!: THREE.Mesh;
   private packRays!: THREE.Group;
   // cards
@@ -353,6 +349,8 @@ export class RoomOpening {
       this.strip = this.foil.strip; this.strip.position.set(PW / 2, PH * STRIP / 2, 0); this.stripPivot.add(this.strip);
       this.packShade = this.shade(PW * 1.15, PH * 1.1);
       if (this.host.art.smoke) { this.smoke = new SmokePlume(this.host.art.smoke); this.root.add(this.smoke.mesh); this.disposables.push(this.smoke); }
+      this.shards = new Shards(150, this.host.env); this.root.add(this.shards.mesh); this.disposables.push(this.shards);
+      this.buildSeam(g);
       this.buildPackLight(g);
       return;
     }
@@ -398,6 +396,28 @@ export class RoomOpening {
     for (const m of this.packRays.children) ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0;
   }
 
+  /** Light escaping along the tear: white hot in the middle, the pack's colour around it. */
+  private buildSeam(g: THREE.Group) {
+    this.seam = new THREE.Mesh(new THREE.PlaneGeometry(PW * 1.5, PW * 1.5), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, toneMapped: false,
+      uniforms: { from: { value: 0 }, to: { value: 0 }, heat: { value: 0 }, pop: { value: 0 }, time: { value: 0 }, color: { value: new THREE.Color(1, 1, 1) } },
+      vertexShader: "varying vec2 p; void main() { p = (uv - 0.5) * 1.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: `precision highp float; varying vec2 p; uniform float from, to, heat, pop, time; uniform vec3 color;
+        void main() {
+          float dx = max(max(from - p.x, p.x - to), 0.0), y = p.y + sin(p.x * 90.0) * 0.0025 + sin(p.x * 37.0) * 0.003, d = length(vec2(dx, y));
+          float edge = smoothstep(0.75, 0.45, max(abs(p.x), abs(p.y)));
+          float line = exp(-d * 260.0) * 3.2 + exp(-d * 46.0) * 0.55;
+          float tip = exp(-length(vec2(p.x - (heat > 0.0 ? to : from), y)) * 70.0) * 2.4;
+          // shafts of light fanning up out of the opening
+          float a = atan(p.x, max(p.y + 0.10, 0.001)); float fan = pow(0.5 + 0.5 * sin(a * 19.0 + time * 1.3), 3.0) * 0.6 + pow(0.5 + 0.5 * sin(a * 43.0 - time * 2.1), 4.0) * 0.5;
+          float up = smoothstep(-0.01, 0.05, p.y) * exp(-max(p.y, 0.0) * 5.5) * smoothstep(1.15, 0.2, abs(a)) * fan;
+          vec3 c = color * (line * heat + tip * heat + up * pop * 2.6 + exp(-d * 16.0) * pop * 1.5) + vec3(1.0, 0.97, 0.92) * (exp(-d * 300.0) * 4.0 * heat + exp(-d * 60.0) * pop * 2.2);
+          gl_FragColor = vec4(c * edge, 1.0); }`,
+    }));
+    this.seam.position.set(0, PH / 2 - PH * STRIP, 0.012); this.seam.renderOrder = 6; this.seam.visible = false; g.add(this.seam);
+    this.disposables.push(this.seam.geometry, this.seam.material);
+  }
+
   /** The pack's cards, once the server has opened it. The tear waits for them if it gets there first. */
   setCards(cards: TableCard[]) {
     if (this.dead || this.cards.length || !cards.length) return;
@@ -426,9 +446,9 @@ export class RoomOpening {
       const art = Boolean(this.host.art);
       if (art) {
         // real rounded edges instead of a cut-out, a print that keeps its blacks, and a clear coat that catches the studio lamps
-        for (const m of [faceMat, backMat]) { m.alphaMap = null; m.alphaTest = 0; punch(m); }
-        faceMat.emissiveIntensity = FACE_LIGHT; faceMat.envMapIntensity = 0.5; faceMat.roughness = 0.6; faceMat.clearcoat = 0.55; faceMat.clearcoatRoughness = 0.12; faceMat.color.setScalar(0.3);
-        backMat.emissiveIntensity = FACE_LIGHT * 0.8; backMat.envMapIntensity = 0.45; backMat.color.setScalar(0.3);
+        for (const m of [faceMat, backMat]) { m.alphaMap = null; m.alphaTest = 0; m.map = null; m.color.setScalar(0.004); asPainted(m); }
+        faceMat.emissiveIntensity = FACE_LIGHT; faceMat.envMapIntensity = 0.22; faceMat.roughness = 0.7; faceMat.clearcoat = 0.35; faceMat.clearcoatRoughness = 0.10;
+        backMat.emissiveIntensity = FACE_LIGHT; backMat.envMapIntensity = 0.45;
         faceTex.anisotropy = backTex.anisotropy = Math.min(8, this.host.anisotropy ?? 4);
         sideMat.envMap = this.host.env; sideMat.envMapIntensity = 0.7;
       }
@@ -441,7 +461,13 @@ export class RoomOpening {
       if (art) this.cardShades.push(this.shade(CW * 1.12, CH * 1.1));
       const c: Card3 = { card, g, spin, pose, face, faceTex, faceMat, sideMat, wgt, glow, live: false, slot: i, sweep: -1, face4: false };
       // a face whose art arrives late is painted again as soon as it does
-      void ready(faceOf(card), face.width).then((ok) => { if (!ok || this.dead) return; c.face4 = true; paintTableFace(face, card, face.width, face.height, 0, 0, 0); faceTex.needsUpdate = true; });
+      const paintNow = () => void ready(faceOf(card), face.width).then((ok) => {
+        if (!ok || this.dead) return;
+        const r = drawFace(face, face.width, face.height, faceOf(card), { tilt: [0, 0], time: 0 });
+        if (r === "wait") { setTimeout(paintNow, 60); return; }
+        if (r) { c.face4 = true; faceTex.needsUpdate = true; }
+      });
+      paintNow();
       g.visible = false;
       this.cards.push(c);
       void n;
@@ -522,7 +548,14 @@ export class RoomOpening {
       this.stripPivot.rotation.set(-k * 1.3, 0, (this.tear.dir > 0 ? 1 : -1) * k * 0.25);
     }
     const pl = this.packLight.v;
-    this.smoke?.update(dt, this.fxColor);
+    this.smoke?.update(dt, this.fxColor); this.shards?.update(dt);
+    if (this.seam) {
+      const q = this.pop, u = this.seam.material.uniforms, on = this.tear.p, half = 0.455;
+      // the line stays hot while you tear, cools if you stop, and is gone by the time the cards slide past it
+      q.heat += ((this.tear.done ? (this.stage === "stack" ? 0 : this.packLight.v) : on > 0.01 ? (this.t - this.tear.last < 0.25 ? 1 : 0.55) : 0) - q.heat) * (1 - Math.pow(0.001, dt));
+      const a = -half, b = -half + on * half * 2; u["from"]!.value = this.tear.dir > 0 ? a : -b; u["to"]!.value = this.tear.dir > 0 ? b : -a;
+      u["heat"]!.value = q.heat * (0.9 + 0.1 * Math.sin(this.t * 31)); u["pop"]!.value = q.v; u["time"]!.value = this.t; amber((u["color"]!.value as THREE.Color).copy(this.fxColor)); this.seam.visible = q.heat > 0.01 || q.v > 0.01;
+    }
     // Cards 4 keeps the light in the pack's mouth: enough to see it glow, never enough to hide the pack
     const soft = this.foil ? 0.5 : 1;
     this.mouth.color.copy(this.fxColor); this.mouth.intensity = pl * (this.foil ? 0.35 : 2.2) * (0.85 + 0.15 * Math.sin(this.t * 9));
@@ -636,6 +669,8 @@ export class RoomOpening {
     const x = -PW / 2 + (tr.dir > 0 ? p : 1 - p) * PW;
     const at = new THREE.Vector3(x, PH / 2 - PH * STRIP, PT).applyMatrix4(this.pack.matrixWorld);
     this.sparks.emit(at, Math.ceil((p - before) * 90), ["#ffffff", "#dfe6f0", this.opts.setColor], { speed: 0.5, dir: this.u.clone().multiplyScalar(0.4).add(this.f.clone().multiplyScalar(-0.3)), life: 0.7, gravity: 1.4, jitter: 0.01 });
+    if (this.foil && !before) this.fxColor.set(this.bestGlow());
+    this.shards?.burst(at, Math.ceil((p - before) * 34), ["#ffffff", "#dfe6f0", this.opts.setColor], this.u.clone().multiplyScalar(0.7).addScaledVector(this.f, -0.4), 0.42, 0.01);
     if (this.t - tr.last > 0.05) { tearBit(p); haptic("light"); tr.last = this.t; }
     if (p >= 0.88) this.finishTear();
   }
@@ -658,18 +693,28 @@ export class RoomOpening {
     this.afterTear();
   }
 
+  /** The colour of the light in the pack: the best card's when it's a big one, else the set's. */
+  private bestGlow() { const best = this.cards.reduce<Card3 | null>((a, c) => (!a || c.wgt > a.wgt ? c : a), null); return best && best.wgt >= 2 ? best.glow : this.foil ? this.opts.setColor : "#fff3d6"; }
+
   /** Light pours out of the opened pack, then the cards come out. */
   private afterTear() {
     this.say("", "");
     // light pours out of the pack, in the colour of the best card inside
     const best = this.cards.reduce((a, c) => (c.wgt > a.wgt ? c : a), this.cards[0]!);
-    this.fxColor.set(best.wgt >= 2 ? best.glow : "#fff3d6");
+    const glow = this.bestGlow(); this.fxColor.set(glow);
     this.to(this.packLight, { v: 1 }, 0.25, { ease: easeOut });
     this.to(this.mouthOpen, { v: 1 }, 0.4, { ease: easeOutBack });
     const mouth = new THREE.Vector3(0, PH / 2 - PH * STRIP + 0.01, 0).applyMatrix4(this.pack.matrixWorld);
     this.sparks.emit(mouth, 140, ["#ffffff", this.opts.setColor, best.wgt >= 2 ? best.glow : "#fff3d6"], { speed: 0.9, dir: this.u.clone().multiplyScalar(0.9), spread: new THREE.Vector3(1, 0.6, 1), life: 1.1, gravity: 0.9 });
     this.smoke?.start(mouth, this.qHold);
-    this.host.pulse(best.wgt >= 2 ? best.glow : "#fff3d6", 1);
+    this.host.pulse(glow, best.wgt >= 2 ? 2 : 1);
+    if (this.foil) {
+      // it gives all at once: a white-hot pop in the mouth of the pack, foil everywhere, the camera knocked back
+      this.pop.v = best.wgt >= 2 ? 1.7 : 1.15; this.to(this.pop, { v: 0.5 }, 0.22, { ease: easeOut, done: () => this.to(this.pop, { v: 0 }, 0.75) });
+      this.shards?.burst(mouth, 110, ["#ffffff", "#e6ebf4", this.opts.setColor, glow], this.u.clone().multiplyScalar(1.15).addScaledVector(this.f, -0.55), 1.05, PW * 0.9);
+      this.fx.ring = 0.55; this.fx.ringS = 0; this.to(this.fx, { ringS: 1.2, ring: 0 }, 0.5, { ease: easeOut });
+      this.cam.shake = 0.8; this.cam.push = -0.035; this.to(this.cam, { push: 0 }, 0.55, { ease: easeOutBack });
+    }
     this.after(0.45, () => this.emerge());
   }
 
@@ -788,10 +833,13 @@ export class RoomOpening {
     c.live = true;
     const colors = kind ? BURST[kind] : ["#ffffff", "#e8eef6"];
     const at = c.g.position.clone();
+    // the room takes the card's colour: the team's for Base and Chrome, the finish's for a hit
+    if (this.host.art) this.host.setMood(0.9, wgt >= 1 || c.card.paint ? c.glow : vivid(teamHex(c.card.spec.teamColor)));
     if (wgt >= 1) {
       sting(Math.min(3, wgt) as 1 | 2 | 3);
       this.host.pulse(c.glow, wgt);
       this.sparks.emit(at, wgt >= 3 ? 240 : wgt === 2 ? 160 : 70, colors, { speed: wgt >= 2 ? 1.5 : 1.0, spread: new THREE.Vector3(1, 1, 0.5), dir: this.f.clone().multiplyScalar(-0.25), life: wgt >= 2 ? 1.7 : 1.1, gravity: 0.7, jitter: 0.05 });
+      if (wgt >= 2) this.shards?.burst(at, 90, ["#ffffff", c.glow, c.glow], this.f.clone().multiplyScalar(-0.5).addScaledVector(this.u, 0.35), 1.25, CW);
       this.fx.ring = 1; this.fx.ringS = 0;
       this.to(this.fx, { ringS: 1, ring: 0 }, wgt >= 2 ? 0.9 : 0.6, { ease: easeOut });
       this.to(this.fx, { halo: wgt >= 2 ? 1.1 : 0.6, rays: wgt >= 2 ? 1 : 0.55, tell: 0 }, 0.18, { ease: easeOut, done: () => this.to(this.fx, { halo: wgt >= 2 ? 0.55 : 0.3, rays: wgt >= 2 ? 0.75 : 0.35 }, 0.9) });
@@ -800,7 +848,7 @@ export class RoomOpening {
       haptic(wgt >= 2 ? "success" : "medium");
       if (wgt >= 2) this.after(0.18, () => haptic("success"));
       this.light(c, 0.45, wgt >= 2 ? 0.16 : 0.12, 0.1, 0.8);
-      this.after(0.5, () => this.host.setMood(0.88, c.glow));
+      this.after(0.5, () => this.host.setMood(this.host.art ? 0.9 : 0.88, c.glow));
     } else if (c.card.finish === "chrome") {
       // Chrome: no build-up, but it can't pass for Base. A bright glint runs across the mirror as it lands,
       // two glass tings, a silver sparkle and a quick silver flash behind it.
@@ -811,6 +859,13 @@ export class RoomOpening {
       this.to(c, { sweep: 1 }, 0.75, { ease: easeInOut, done: () => { c.sweep = -1; } });
       this.to(this.fx, { halo: 0.45, rays: 0.25, tell: 0 }, 0.12, { ease: easeOut, done: () => this.to(this.fx, { halo: 0.12, rays: 0 }, 0.7) });
       this.light(c, 0.3, 0.06, 0.08, 0.6);
+    } else if (this.host.art) {
+      // Base still lands like it means it: a snap of the team's colour, a glint, a scatter of foil
+      cardTap(0.7); haptic("light"); this.fxColor.set(vivid(teamHex(c.card.spec.teamColor)));
+      this.sparks.emit(at, 34, ["#ffffff", vivid(teamHex(c.card.spec.teamColor))], { speed: 0.8, spread: new THREE.Vector3(1, 1, 0.3), life: 0.7, gravity: 0.5, bright: 1.5 });
+      c.sweep = 0; this.to(c, { sweep: 1 }, 0.6, { ease: easeInOut, done: () => { c.sweep = -1; } });
+      this.to(this.fx, { rays: 0.55, halo: 0, tell: 0 }, 0.08, { ease: easeOut, done: () => this.to(this.fx, { rays: 0 }, 0.55) });
+      this.host.pulse(vivid(teamHex(c.card.spec.teamColor)), 0.2); this.light(c, 0.5, 0, 0.06, 0.4);
     } else {
       cardTap(0.6); haptic("light");
       this.sparks.emit(at, 24, colors, { speed: 0.5, spread: new THREE.Vector3(1, 1, 0.3), life: 0.6, gravity: 0.4, bright: 1.1 });

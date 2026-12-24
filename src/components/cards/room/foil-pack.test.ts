@@ -20,7 +20,7 @@ describe("the torn strip", () => {
 
 describe("the art files", () => {
   const names = Object.values(ART_FILES).filter(Boolean) as string[];
-  it("are all there, with nothing left over", () => { expect(readdirSync(DIR).filter((f) => !f.startsWith("plate-")).sort()).toEqual([...names].sort()); });
+  it("are all there, with nothing left over", () => { expect(readdirSync(DIR).filter((f) => !/^(plate|art|geo|balls)-/.test(f)).sort()).toEqual([...names].sort()); });
   it("stay small enough for a phone (under 600 KB together)", () => { expect(names.reduce((n, f) => n + readFileSync(DIR + f).length, 0)).toBeLessThan(600_000); });
   it("hold sound shapes", () => {
     const b = readFileSync(DIR + ART_FILES.shapes);

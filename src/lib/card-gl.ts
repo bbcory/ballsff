@@ -793,7 +793,7 @@ function get(): Shared | null {
 const MAX_TEXTURES = 28;
 let tick = 0;
 
-function texture(s: Shared, key: string, make: () => TexImageSource | { width: number; height: number; data: Uint8Array }, grey = false): WebGLTexture {
+function texture(s: Shared, key: string, make: () => TexImageSource | { width: number; height: number; data: Uint8Array | Float32Array }, grey = false): WebGLTexture {
   const hit = s.textures.get(key);
   if (hit) { hit.used = ++tick; return hit.tex; }
   const { gl } = s;
@@ -807,7 +807,8 @@ function texture(s: Shared, key: string, make: () => TexImageSource | { width: n
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   const src = make();
-  if ("data" in src) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, src.width, src.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, src.data);
+  if ("data" in src && src.data instanceof Float32Array) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, src.width, src.height, 0, gl.RGBA, gl.FLOAT, src.data);
+  else if ("data" in src) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, src.width, src.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, src.data);
   else if (grey) { gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, src); }
   else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -833,7 +834,7 @@ export function forgetTexture(key: string) {
   if (t) { s.gl.deleteTexture(t.tex); s.textures.delete(key); }
 }
 
-export type TextureSource = TexImageSource | { width: number; height: number; data: Uint8Array };
+export type TextureSource = TexImageSource | { width: number; height: number; data: Uint8Array | Float32Array };
 
 /* ------------------------------------------------------------------ draw */
 

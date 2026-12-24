@@ -83,7 +83,7 @@ export function PackThumb({ spec, width, className = "", style }: { spec: BoxArt
     (async () => {
       try { await document.fonts?.ready; } catch { /* draw anyway */ }
       if (on4 && (await packReady(240))) {
-        const f = document.createElement("canvas"), print = () => { const p = document.createElement("canvas"); p.width = PACK3_W; p.height = PACK3_H; drawPackPrint3(p.getContext("2d")!, spec); return p; };
+        const f = document.createElement("canvas"), print = () => { const p = document.createElement("canvas"); p.width = PACK3_W; p.height = PACK3_H; drawPackPrint3(p.getContext("2d")!, spec, true); return p; };
         if (drawPack4(f, 240, 384, spec, `bt3:pack:${spec.design}:${spec.setName}:${spec.kind ?? spec.sport}:p`, print, [0.2, -0.1], 0) === true) { const u = f.toDataURL("image/png"); packThumbCache.set(key, u); foilThumbs.add(u); if (!cancelled) setUrl(u); return; }
       }
       const c = document.createElement("canvas");

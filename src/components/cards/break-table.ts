@@ -23,6 +23,8 @@
 import { CARD_H, CARD_W, type PackArtSpec, type SetCardArtSpec } from "@/lib/card-art";
 import { drawExpansionLab, drawFoil, drawFoilLab, drawPackLab, expansionMode, type LabFinish } from "@/lib/card-gl";
 import { drawFace, setCardFace, type Face } from "@/lib/card4";
+import { drawBack4 } from "@/lib/card4/back";
+import { cards4On } from "@/lib/cards4";
 import { BULBS_UV, shiftHue } from "@/lib/card-print-types";
 import { drawSetPrint } from "@/lib/card-print";
 import { drawPackPrint3, drawPlainBack3, drawSetBack3, type PlainBack, drawSetPrint3, packMasks3, PACK3_H, PACK3_W, SET_PATTERN, setMasks3 } from "@/lib/card-print3";
@@ -79,9 +81,15 @@ const ART = new Set<TableFinish>(["glass", "nebula", "molten"]);
 export const faceOf = (card: TableCard): Face => card.face ?? setCardFace(card.spec);
 
 export function paintTableFace(face: HTMLCanvasElement, card: TableCard, pw: number, ph: number, tx: number, ty: number, time: number, sweep = -1) {
-  if ((!card.paint || card.face) && drawFace(face, pw, ph, faceOf(card), { tilt: [tx, ty], time, sweep }) === true) return;
+  if (!card.paint || card.face) {
+    const r = drawFace(face, pw, ph, faceOf(card), { tilt: [tx, ty], time, sweep });
+    if (r === true) return;
+    // its art is still on the way: keep what's there, or the card's back, never the earlier look
+    if (r === "wait") { if (face.width !== pw || face.height !== ph) { paintTableBack(face, card, pw, ph); face.dataset["back"] = "1"; } return; }
+  }
   if (card.paint) {
-    if (face.width === pw && face.height === ph) return;
+    if (face.width === pw && face.height === ph && !face.dataset["back"]) return;
+    delete face.dataset["back"];
     face.width = pw; face.height = ph;
     const g2 = face.getContext("2d");
     if (g2) { g2.setTransform(pw / CARD_W, 0, 0, ph / CARD_H, 0, 0); card.paint(g2); }
@@ -109,7 +117,7 @@ export function paintTableBack(back: HTMLCanvasElement, card: TableCard, pw: num
   const g = back.getContext("2d");
   if (!g) return;
   g.setTransform(pw / CARD_W, 0, 0, ph / CARD_H, 0, 0);
-  if (card.back) drawPlainBack3(g, card.spec, card.back); else drawSetBack3(g, card.spec);
+  if (cards4On()) drawBack4(g, card.spec.setName, card.spec.setColor); else if (card.back) drawPlainBack3(g, card.spec, card.back); else drawSetBack3(g, card.spec);
 }
 
 export const FX_OF = FX;

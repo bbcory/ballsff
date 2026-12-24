@@ -356,7 +356,7 @@ function LiveCardInner(props: LiveCardProps & Common) {
   const clip = cut ? cut.clipPath : isPlayer ? CLIP_OCTO : undefined;
   // The card's edge shows its stock (white, black or gold) like a real card; Player Cards keep their dark body.
   const stock = isPlayer ? null : STOCK3[props.spec.finish];
-  const edge = is4 && props.kind === "set" ? [setCardFace(props.spec).look.trim[0], setCardFace(props.spec).look.front[0]] : stock === "white" ? ["#ece7d9", "#cfc8b6"] : stock === "gold" ? ["#e9c86a", "#a67c1f"] : ["#1b1c22", "#2c2d35"];
+  const edge = is4 && props.kind === "set" ? ["#26262c", "#0c0c10"] : stock === "white" ? ["#ece7d9", "#cfc8b6"] : stock === "gold" ? ["#e9c86a", "#a67c1f"] : ["#1b1c22", "#2c2d35"];
   const shadow = width >= 140
     ? `drop-shadow(0 ${(width * 0.018).toFixed(1)}px ${(width * 0.022).toFixed(1)}px rgba(0,0,0,0.55)) drop-shadow(0 ${(width * 0.07).toFixed(1)}px ${(width * 0.11).toFixed(1)}px rgba(0,0,0,0.45))`
     : `drop-shadow(0 ${(width * 0.03).toFixed(1)}px ${(width * 0.05).toFixed(1)}px rgba(0,0,0,0.55))`;

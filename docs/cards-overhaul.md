@@ -10,30 +10,34 @@ Dec 23, 2026 (evening): Cory saw a before/after picture of the new look (diamond
 
 After the pack opening he said **"just do it all"**: every set, finish, type and the Player Cards that level up.
 
-## Where it stands (Cards 4)
-Everything is wired into the app, **site admin only** (`src/lib/cards4.ts`; Look Lab has the on/off button). Members get the earlier look and download none of the new art. To launch: set `EVERYONE` to true there and add a What's New line. **Not tried on an iPhone yet.**
+## Where it stands (Cards 4, second version)
+Cory tried the first version on his iPhone and said it was worse than the old look: "so bland and dry and fake". The cause: the phone was working out all the light itself, so metal looked like grey plastic, and it had only been judged on posed rare cards. **Judge this work on ordinary Base and Chrome pulls at 3x phone sharpness, next to the old look.**
+
+This version ships real renders instead. It is still **site admin only** (`src/lib/cards4.ts`; Look Lab has the on/off button). Members get the earlier look and download none of the new art. To launch: set `EVERYONE` to true there and add a What's New line. **Not tried on an iPhone by the chat that built it.**
 
 | Piece | Where |
 |---|---|
-| Card engine: one program lights every Set Card, insert, Player Card, Multiplier and Moment | `src/lib/card4/` (`shader.ts` light, `looks.ts` materials, `faces.ts` lettering, `plates.ts` loading) |
-| 18 sculpted reliefs + the store pack, 45-190 KB each, fetched one by one as needed | `public/cards-art/plate-*`, names in `card4/plate-files.ts` |
+| Card engine: puts the rendered scene, team colour, number, skyline, name and print together | `src/lib/card4/` (`shader.ts`, `looks.ts` which scene and lettering, `faces.ts` layouts, `plates.ts` loading, `back.ts` card backs) |
+| 134 path-traced scenes (every design x finish, levels, Moments, Multipliers), 18 shapes, 1 sheet of material balls | `public/cards-art/{art,geo,balls}-*`, names in `card4/art-files.ts`. About 20 MB in all; a card downloads only its own, about 130 KB plus its shape |
 | Where cards use it | `live-card.tsx`, `face-canvas.tsx` (Multipliers, Moments), `break-table.ts` `paintTableFace` (openings), `card-art.ts` `face4` (saved images) |
-| Openings: stage, foil pack, box, film, smoke | `stage/art-set.ts`, `room/foil-pack.ts`, `room/room-box.ts`, `room/box-parts.ts`, `room/opening-parts.ts` |
+| Openings: stage, foil pack, tear light, foil scraps, box, film, smoke | `stage/art-set.ts`, `room/foil-pack.ts`, `room/room-opening.ts`, `room/opening-parts.ts` (`Shards`, `asPainted`), `room/room-box.ts`, `room/box-parts.ts` |
 | Shelf boxes (a photo of the 3D box), screens' backdrop | `shelf-box.tsx`, `room/box-still.ts`, `gate-backdrop.tsx` |
 
-Every piece falls back to the earlier look: no WebGL, a program that won't compile, or art that doesn't load.
+Every piece falls back to the earlier look: no WebGL, a program that won't compile, or art that doesn't load. While art is only late, a card waits (or shows its back); it never swaps to the old look.
 
-How a card is lit: a relief is six grey tiles (slope x, slope y, height, glow, open sky, part). The phone adds the number, skyline and name as distance fields, so they get real edges, sides and shadows at any size, then picks each part's material from the finish. A new design = one function in `plates.py` plus one entry in `looks.ts` and `faces.ts`. A new finish = one entry in `looks.ts`.
+How a card is made: a scene is rendered twice, whole and without its front, so the window can slide behind the frame as the card tilts. Scenes that use team colours are also rendered lit by those colours alone; the phone adds that part in any team's colour, so 32 teams share one picture. `geo-*` says which way each part faces, so the light can move. The number and names are distance fields that reflect a photographed ball of their material.
 
-Memory: a relief unpacks to 14 MB, so it is handed to the GPU and freed at once (`plates.ts` `release`). Cards under 300 px wide use quarter-size pictures.
+In the opening, `asPainted` undoes the stage's film curve so a card looks exactly as it was drawn. The bloom threshold (1.8) sits above the brightest card on purpose: LEDs glow, cards don't.
 
-Still the old art: card backs, the Card Room test, and the big explainer image.
+Memory: pictures are handed to the GPU and freed at once (`plates.ts` `release`). Cards under 300 px wide use quarter-size ones. The GPU cache holds 28 textures, so art can be pushed out: always check `ready()` / "wait".
+
+Still the old art: the Card Room test, the big explainer image, and the pack wrappers' printed design.
 
 ### Making the art
 In `scripts/cards-bench/blender`, run with `blender -b --python <file> -- <args>`. Working files live outside the repo in `BB Cards/source`.
-- `plates.py` (all designs, or names) then `plates.py publish`; `packface.py` for the store pack.
-- `bake.py stage key|ring|gateA|gateB`, `bake.py foil`, `smoke.py`, then `bake.py pack`.
-- Look at results on the bench: `gallery.html` (`G.all()` saves sheets of every card) and `app.html?what=mix|binder|level` (the app's own components).
+- `beauty.py test <design> <finish> out.png [RRGGBB]` to judge a look; `beauty.py card <design> geometry <design> <finish> ...` for the layers (about 15 s each on an RTX 5070 Ti); `beauty.py balls`; then `beauty.py publish`. Shapes come from the design functions in `plates.py`.
+- `packface.py` then `plates.py publish` for the store pack. `bake.py stage key|ring|gateA|gateB`, `bake.py foil`, `smoke.py`, then `bake.py pack` for the opening.
+- Look at results on the bench: `gallery.html` (`G.pulls(name, ["base","chrome"])` for ordinary cards big, `G.all()` for everything), `app.html?what=mix|binder|level` (the app's own components), `B.saveRip(name)` on the opening.
 
 ### Unreal
 Unreal 5.9 starts and runs Python without a window here. Its fluid templates (`Grid3D_Gas_DustExplosion`, `Grid3D_Gas_Explosion`) ran, and a test cube showed up in the pictures, but the smoke never drew. The smoke in use is from Blender.
