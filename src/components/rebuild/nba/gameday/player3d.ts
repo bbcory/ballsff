@@ -1300,7 +1300,7 @@ export class Rig {
     mesh.frustumCulled = false;
     mesh.layers.enable(1);
     if (this.fit) {
-      this.ath = new Athlete(H, this.fit, true);
+      this.ath = new Athlete(H, this.fit, "flat");
       this.root.add(this.ath.root);
       if (!standing) this.ath.bind(mesh);
     } else {
