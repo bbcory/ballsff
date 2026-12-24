@@ -8,7 +8,7 @@ import { PASS_PLAYS, RUN_PLAYS } from "@/lib/rebuild/play/design";
 import { botStep, cpuCarry, PlaySim } from "@/lib/rebuild/play/sim";
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => Number(q.get(k) ?? d);
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
-await loadAthletes("nfl");
+await loadAthletes("nfl"); { const { loadHero } = await import("@/components/rebuild/athlete/hero"); await Promise.all([loadHero(1), loadHero(2)]); }
 const save = (newSave as any)(pack, 6, 0, 3);
 const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const sim = new PlaySim({ off: L(N("o", 6)), def: L(20), play: (N("r", 0) ? RUN_PLAYS : PASS_PLAYS)[N("p", 0)]!, look: "zone", los: 30, rng: makeRng(N("s", 7)) } as any) as any;
