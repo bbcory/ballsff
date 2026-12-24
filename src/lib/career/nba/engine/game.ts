@@ -283,7 +283,7 @@ export class CareerGame {
       ease: this.tune.ease ?? 0,
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
-      career: { team: this.side, id: this.id, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec] },
+      career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec] },
     });
     this.grader.attach(this.hoop);
     return true;

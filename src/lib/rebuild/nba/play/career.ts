@@ -82,6 +82,8 @@ export interface CareerRules {
   trust: number;
   /** Points he has scored by hand and seconds he has played by hand earlier in this game (a defense remembers). */
   hot?: [number, number];
+  /** The level of the game: how hard his own shots are (sim.ts RISE). Left out, the pros. */
+  level?: "hs" | "college" | "pro" | undefined;
 }
 
 // ---------------------------------------------------------------- badges

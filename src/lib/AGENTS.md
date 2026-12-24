@@ -447,3 +447,7 @@ Jump In stays behind the same gate as the rest of Rebuild; the mode's name in th
 - In a game, abilities only use numbers that already exist: basketball `cx.two` (always on) and `cx.hot` (while lit) add to badge numbers, football `alwaysOn` and `signatureOf().hot` add perks. Football badges marked `mine` are for created players only, so real players didn't change.
 - Ceiling raises stop 5 past the limit (`RAISE_PAST`), so feats never turn a weakness into a strength.
 - `pie.test.ts` holds the point of it: nobody is great at everything and an even cut is never the best one. Tune with `bun scripts/career-nba/builder-check.ts` (both sports).
+
+### Basketball shots get harder as he climbs (Dec 24, 2026)
+- `RISE` in `rebuild/nba/play/sim.ts`: what the level of a Career game (`career.level`) adds to the person's OWN timed shots, and how much a keyed-in defense takes off them. High school is the most generous, college less, the pros almost nothing. A perfect high school jumper is worth about 0.7 (it was 0.45, a coin flip on a perfect release). Computer players and every non-Career game are untouched.
+- High school scouts hold a game played by hand to a higher bar than a simulated one (`hsPlayed` in `career/nba/world/hs.ts`), so easier shots don't hand everybody five stars.

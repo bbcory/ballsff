@@ -347,6 +347,13 @@ const DEF_SPEED = 0.89;
 /** The defender a person steers gets a little of that back (a thumb reads the play later than the computer does). */
 const DEF_SPEED_MINE = 0.95;
 
+/** Career: by level, what his own perfect and good jumpers, lay-ups and dunks gain, and how much a keyed-in defense takes off him. */
+const RISE = {
+  hs: { perfect: 0.31, good: 0.13, lay: 0.2, dunk: 0.24, key: 0.05 },
+  college: { perfect: 0.2, good: 0.08, lay: 0.12, dunk: 0.15, key: 0.09 },
+  pro: { perfect: 0.08, good: 0.02, lay: 0.04, dunk: 0.08, key: 0.14 },
+} as const;
+
 export class HoopSim {
   readonly opts: SimOptions;
   readonly rng: Rng;
@@ -861,7 +868,7 @@ export class HoopSim {
     // Going up over a real shot blocker is the hardest dunk there is; with nobody home it is the easiest.
     const dt = this.defTerm(e, r.spot);
     // Career: a defense keyed on the person's player makes his looks harder.
-    const keyed = this.career && e.team === this.career.team && e.pl.id === this.career.id ? this.attention() * 0.14 : 0;
+    const keyed = this.career && e.team === this.career.team && e.pl.id === this.career.id ? this.attention() * RISE[this.career.level ?? "pro"].key : 0;
     r.base = clamp(r.base + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt) - keyed, 0.01, 0.985);
     return r;
   }
@@ -1328,7 +1335,8 @@ export class HoopSim {
     const fed = isFt || e.caught >= 150 ? 0 : s.auto || open < -0.15 ? 0.012 : 0.03 + Math.min(this.swing, 3) * 0.014;
     const hot = e.hot && !isFt ? 0.04 : 0;
     const badges = this.career ? this.shotBadges(e, s, read, open) : 0;
-    const chance = clamp(read.base + tm.delta + fed + hot + badges + (this.opts.lift?.[e.team] ?? 0), 0.005, 0.995);
+    const mine = this.career && !isFt && !s.auto && e.team === this.career.team && e.pl.id === this.career.id ? this.rise(s, tm.grade, open, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f)) : 0;
+    const chance = clamp(read.base + tm.delta + fed + hot + badges + mine + (this.opts.lift?.[e.team] ?? 0), 0.005, 0.995);
     // Always the same six draws a shot, so a replay never drifts.
     const r = [this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next()] as const;
     let make = r[0] < chance;
@@ -1511,6 +1519,20 @@ export class HoopSim {
    * comes at him when he has the ball, and the teammate he finds out of it has a better look for it (up to 4
    * points). 0…1. `career.hot` carries his points and seconds by hand from earlier stretches of the same game.
    */
+  /**
+   * Career: what the level of the game is worth on the person's own shots. High schoolers don't contest a jumper or
+   * meet a dunk the way pros do, and a perfect release there should feel like one. It shrinks every step up: the same
+   * release has to beat better defenders, and by the pros it is his rating that carries it.
+   */
+  private rise(s: ShotState, grade: Grade, open: number, rating: number): number {
+    const r = RISE[this.career!.level ?? "pro"];
+    // Open, he gets all of it. With a hand in his face, a good part.
+    const room = 1 - 0.45 * clamp(-open, 0, 1);
+    if (s.kind === "dunk") return r.dunk;
+    if (s.kind === "layup") return (grade === "perfect" ? r.lay : grade === "good" ? r.lay * 0.7 : r.lay * 0.3) * room;
+    // (It is a shooter's touch: a big man who can't shoot doesn't get one from here.)
+    return (grade === "perfect" ? r.perfect : grade === "good" ? r.good : 0) * room * clamp(0.4 + (rating - 55) * 0.024, 0.3, 1.1);
+  }
   handPts = 0;
   handSec = 0;
   attention(): number {

@@ -246,7 +246,9 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
   // A big night against the best team on the schedule moves scouts the most; a quiet one against anybody moves them down.
   const stage = 0.75 + (g.str - 44) * 0.05;
   const loud = w.origin === "smalltown" ? 1.35 : w.origin === "bluechip" ? 0.85 : 1;
-  const scout = (r.grade - 58) * 0.2 + clamp((r.stats["pts"] ?? 0) - 16, -8, 22) * 0.24 + (r.won ? 1 : -0.5);
+  // (Shots fall easier for a good thumb than they do in a simulated game, so a night played by hand is held to more.)
+  const par = r.mode === "sim" ? [58, 16] : [66, 27];
+  const scout = (r.grade - par[0]!) * 0.2 + clamp((r.stats["pts"] ?? 0) - par[1]!, -8, 22) * 0.24 + (r.won ? 1 : -0.5);
   hs.rs = clamp(hs.rs + scout * (scout > 0 ? stage * loud : 1), 8, 99);
   const now = starsOf(hs.rs);
   if (now !== was) {

@@ -96,6 +96,25 @@ describe("a career basketball game", () => {
     expect(hi).toBeGreaterThan(12);
   });
 
+  it("a perfect jumper is worth the most in high school and less every step up", () => {
+    const at = (level: "hs" | "college" | "pro") => {
+      let [n, sum] = [0, 0];
+      for (let seed = 1; seed <= 4; seed++) {
+        const me = toGame(mePlayer(1, 0, 25));
+        const sim = new HoopSim({ seed, off: [...squad("u", 75, 1), me, ...squad("u", 75, 5).slice(2)], def: squad("t", 70, 5), mode: "half", human: [true, false], career: { team: 0, id: me.id, chem: 80, trust: 50, level } });
+        const thumb = new Thumb(sim, makeRng(seed), 1);
+        for (let k = 0; k < 60 * 90; k++) (thumb.press(), sim.step());
+        for (const e of sim.events) if (e.k === "release" && e.kind === "jumper" && e.grade === "perfect" && !e.auto) (n++, (sum += e.chance));
+      }
+      expect(n).toBeGreaterThan(4);
+      return sum / n;
+    };
+    const [hs, college, pro] = [at("hs"), at("college"), at("pro")];
+    expect(hs).toBeGreaterThan(0.62);
+    expect(hs).toBeGreaterThan(college + 0.04);
+    expect(college).toBeGreaterThan(pro + 0.04);
+  }, 60_000);
+
   it("plays a full game: a real score, a real line, the same every time", () => {
     const a = playOut(askFor("full"));
     const r = a.result;
