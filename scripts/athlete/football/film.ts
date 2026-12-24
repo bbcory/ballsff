@@ -27,7 +27,7 @@ const draw = (ev: string[], snap = false) => {
   clock += g; st.events(sim, ev);
   const who = q.get("who") ?? "ball", h = sim.byId.get(sim.ball.held);
   const f = who === "ball" ? (sim.ball.air ? sim.byId.get(sim.ball.air.to) ?? sim.qb : sim.phase === "live" || sim.phase === "pre" ? sim.qb : q.get("catch") ? sim.byId.get(sim.result?.target) ?? h ?? sim.qb : h ?? sim.carrier?.() ?? sim.qb) : who === "qb" ? sim.qb : sim.ents.find((e: any) => e.role === who) ?? sim.qb;
-  st.aim({ fx: f.x, fy: f.y, back: N("b", 8), height: N("y", 3), ahead: 2, flip: false, lift: 0, speed: q.get("catch") ? 30 : 14, orbit: N("a", 0.9) } as any, g, snap);
+  st.aim({ fx: f.x, fy: f.y, back: N("b", 8), height: N("y", 3), ahead: 2, flip: false, lift: 0, lookUp: N("u", 1.6), speed: q.get("catch") ? 30 : 14, orbit: N("a", 0.9) } as any, g, snap);
   if (q.get("clear")) {
     // Nobody but the man being filmed (and whoever is on him) stands in the way of the lens.
     const S = st as any, C = S.camera.position; for (const e of sim.ents) { const r = S.rigs.get(e.id); if (r) { const p = r.root.position, to = Math.hypot(C.x - (f.x - 26.65), C.z + f.y), d = Math.hypot(C.x - p.x, C.z - p.z), off = Math.hypot(p.x - (f.x - 26.65), p.z + f.y); r.root.visible = e === f || !(d < to * 0.86 && off > 1.6); } } for (const x of S.refs) x.visible = Math.hypot(C.x - x.position.x, C.z - x.position.z) > 9;

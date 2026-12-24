@@ -34,17 +34,29 @@ one fall, legs in the air. There was one way to carry the ball, always the right
 | Catches (`receive.py`) | 16: chest, high, low, snatched away, across him, over the head, over the shoulder, back shoulder, two leaps, one hand up and on the run, through contact, toe drag, diving, sliding; now and then one pops up and he gets it back; 2 drops |
 | Receivers | 4 releases off the line, 4 route breaks, each to either side |
 
-Football's file: 247 KB.
+| Before the snap (`stand.py`) | 17 stances: quarterback under center and in the gun, 2 for backs, 3 for receivers, 2 for the line, 4 up front on defense, 3 linebacker, 3 in the secondary; pointing, calling out, signals, the leg lift, a clap |
+| Quarterback (`line.py`) | the snap flies back to him, 2 ways to hold it, 9 throws, handoff, play fake, pitch, throwaway; the back opens his arms for it |
+| Blocks and rush | 4 ways to block and 3 to rush while locked up, hands on the other man's pads; 6 moves to get off a block, 2 ways to lose one |
+| Coverage | 4 swats, the punch at the ball, losing his balance; press is the receivers' releases |
+| After the play | slow get-ups from front and back, a quick one, 4 ways to stand around, 9 celebrations (the spiked ball bounces), arms out in disbelief |
+| Kicks | 2 field goals, a punt dropped on to the foot, a holder on one knee |
+
+Football's file: 400 KB for 175 moves (each man of a tackle counted).
 
 A catch is held to the ball's own clock (`Rig.take`, `grab.t`): frame 11 of every catch is the ball in his hands, `TUCK` in
 `football-moves.ts` says when he puts it away. Route breaks go by the sim's route (`Stage.corners`), so in an online game the phone
 that only watches doesn't show them.
 
-`Athlete.turning` must be on during a made move: the cushion in `athlete.ts` would take a fast turn of the hips for a glitch.
+`Athlete.base` holds a pose that goes round (stances, locked up, waiting); `play` puts one-off moves over it. `Stage.poise` decides
+who holds what. `Athlete.turning` must be on during a made move: the cushion in `athlete.ts` would take a fast turn of the hips for
+a glitch. The ball's trips between hands are `Stage.hop`.
 
-## Still to do
-Stances, quarterback, blocking, rush moves, coverage, kicks, getting up after the play, celebrations,
-walks and runs by position. Not looked at: a full game on a phone, a real iPhone, an online game on two phones.
+## Not made, or not done
+- Hurdling a standing man, cut blocks, chips and pancakes: the game has nothing they would belong to. `bxDown` (a blocker put on
+  his back) and `qbPump` (a pump fake) are made but not used: a fake throw would fool the person playing defense for nothing.
+- Helping someone up, a huddle, a long snap, a kickoff (there is no kickoff scene).
+- Walking and running are still the shared recordings; backs lean further than linemen (`Athlete.bow`), that is all.
+- Not looked at: a real iPhone, a full game from start to finish on a phone, an online game on two phones.
 
 ## On the players session's new bodies (checked Dec 23, 2026, commit 112335f, in a throwaway merge)
 - Tackles, jukes, spins and carrying hold up: arms go round the bigger men, nobody passes through anybody.

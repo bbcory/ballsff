@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ANIMS } from "@/lib/career/nfl/engine/anims";
 import { FOOTBALL } from "../athlete/football-data";
+import * as M from "./football-moves";
 import { ballMove, breakMove, catchMove, dropMove, missMove, releaseMove, staggerMove, tackleMove, TUCK, type Man } from "./football-moves";
 
 const back: Man = { seed: 4711, wt: 208, agi: 88, pow: 74 };
@@ -67,5 +68,38 @@ describe("which version of a move he shows", () => {
   });
   it("releases, breaks and drops are all made", () => {
     for (let i = 0; i < 60; i++) for (const id of [releaseMove(back, i, undefined, "won"), releaseMove(back, i, undefined, "held"), releaseMove(back, i, undefined, "free"), breakMove(back, i, undefined, (i / 60) * 6 - 3), dropMove(back, i, undefined)]) expect(made(id)).toBe(true);
+  });
+  it("every stance, throw, rush, swat and celebration is made", () => {
+    const seen = new Set<string>();
+    const ok = (id: string | null) => id && (expect(id in FOOTBALL, id).toBe(true), seen.add(id));
+    for (let i = 0; i < 300; i++) {
+      const m = { ...back, seed: i * 97, wt: 180 + (i % 15) * 10, agi: 55 + (i % 40), pow: 55 + ((i * 7) % 40) };
+      for (const [role, side] of [["QB", "o"], ["RB", "o"], ["WR1", "o"], ["TE", "o"], ["OL2", "o"], ["OL4", "o"], ["DL0", "d"], ["LB1", "d"], ["CB1", "d"], ["S1", "d"]] as const) {
+        ok(M.stance(role, side, m, i, { wide: i % 20, deep: i % 13, under: i % 2 === 0, left: i % 3 === 0 }).id);
+        ok(M.gesture(role, side, m, i));
+      }
+      ok(M.lockMove(i % 2 === 0, i % 3 === 0, m, i));
+      const r = M.rushMove(m, i, undefined, undefined);
+      ok(r);
+      ok(M.beatenMove(m, i, r));
+      ok(M.throwMove(m, i, undefined, undefined, { kind: ["bullet", "touch", "lob"][i % 3]!, far: i % 50, across: (i % 11) - 5, back: i % 2, heat: (i % 9) / 1.5 }));
+      ok(M.swatMove(m, i, undefined, undefined, { behind: i % 2 === 0, far: (i % 30) / 10 }));
+      ok(M.scoreMove(m, i, undefined, undefined));
+      for (const w of ["score", "stop", "first", "miss"] as const) ok(M.cheer(m, i, undefined, w));
+      ok(M.idle(m, i, i % 2 === 0));
+    }
+    expect(seen.size).toBeGreaterThan(60);
+  });
+  it("Career's throw, rush, coverage and touchdown picks are kept", () => {
+    const one = (f: (i: number) => string) => new Set(Array.from({ length: 30 }, (_, i) => f(i))).size;
+    for (const a of ANIMS) {
+      if (a.slot === "throw") expect(one((i) => M.throwMove(back, i, undefined, a.v, { kind: "touch", far: i, across: 0, back: 0, heat: 6 })), a.id).toBe(1);
+      if (a.slot === "rush") expect(one((i) => M.rushMove(back, i, undefined, a.v)), a.id).toBe(1);
+      if (a.slot === "cover") expect(one((i) => M.swatMove(back, i, undefined, a.v, { behind: i % 2 === 0, far: 1 })), a.id).toBe(1);
+      if (a.slot === "td") expect(one((i) => M.scoreMove(back, i, undefined, a.v)), a.id).toBe(1);
+    }
+  });
+  it("the line never gives away a run or a pass", () => {
+    for (let i = 0; i < 50; i++) expect(new Set([0, 1, 3, 4].map((k) => M.stance(`OL${k}`, "o", { ...back, seed: k * 31 }, i, { wide: 2, deep: 1, under: false, left: false }).id)).size).toBe(1);
   });
 });
