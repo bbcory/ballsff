@@ -21,11 +21,11 @@ def flex(q, h):
     return np.stack(out, 1)
 
 
-def bend(q, h, speed, arms="pn", low=None, some=1.0):
+def bend(q, h, speed, arms="pn", low=None, some=1.0, least=0.0, back=0.30):
     """`low`: how much of a defender's crouch he is in (0…1): his arms are out for a reason. `some`: how much of it to do."""
     q = q.copy()
     n = len(q)
-    want = np.interp(smooth(speed, 3), WANT[:, 0], WANT[:, 1])
+    want = np.maximum(np.interp(smooth(speed, 3), WANT[:, 0], WANT[:, 1]), least)
     if low is not None:
         want = want * (1 - low)
     G, P = fk(q, h)
@@ -47,7 +47,7 @@ def bend(q, h, speed, arms="pn", low=None, some=1.0):
         q[:, f] = mul(axis(loc, np.radians(more)), q[:, f])
         # a bent arm carries its elbow a little back, or the hands would lead
         side = rot(inv(G[:, ID["clav" + s]]), rot(G[:, 0], np.repeat(np.array([[1.0, 0, 0]]), n, 0)))
-        q[:, a] = mul(axis(side, np.radians(more * 0.30)), q[:, a])
+        q[:, a] = mul(axis(side, np.radians(more * back)), q[:, a])
     return same_side(norm(q))
 
 
@@ -60,8 +60,13 @@ def library(L):
         low = np.clip((0.475 - smooth(L["h"][s][:, 1], 4)) / 0.03, 0, 1) * np.clip((1.9 - v) / 0.5, 0, 1)
         if b == 0:
             q[s] = bend(q[s], L["h"][s], v, "pn", low)
-        elif b == 1:
-            q[s] = bend(q[s], L["h"][s], v, "p", low, 0.8)
+        else:
+            # the arm that hasn't got the ball is up in front of him, keeping his man off; the other one is never touched
+            hand = np.sign(L["ball"][s])
+            for side, mine in (("p", 1), ("n", -1)):
+                k = np.clip(smooth((hand == mine).astype(float), 4) * 1.6 - 0.6, 0, 1)
+                if k.max() > 0.05:
+                    q[s] = bend(q[s], L["h"][s], v, side, None, 0.9 * k, 66, 0.12)
     return q
 
 

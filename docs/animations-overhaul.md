@@ -83,10 +83,22 @@ No clearly licensed free American football recordings were found (no tackles or 
 - **Career:** fadeaway, hook and floater show when the game says so; his release set has its own form (set, quick, lightning).
 - **Limit:** the turn of a turnaround is mostly over before it is seen (0.2 s from the button to takeoff).
 
+## Fourth set: everything between the shots (Dec 24, 2026)
+Cory: the movement still looked unrealistic, above all after a basket. Found by following one man up close (`follow.html`).
+- **Running:** the recorded joggers' arms hang nearly straight. `anim/run_arms.py` bends the elbows with speed and keeps their own
+  swing. It is in the library file, so football gets it too. A dribbler's free arm the same.
+- **When the play is over** (`cx.dead`) nobody stays in his crouch: tall, hands on hips or bent over breathing (`stanceOf`).
+- **`anim/acts.py`, chosen in `gameday/acts.ts`:** 4 contests and blocks, 2 rebounds, 2 ways of being beaten, 2 steals, hands up, box
+  out, 4 new passes, 2 catches, 4 dribble moves with the ball (behind the back, in and out, hesitation, step back), 4 ways of standing,
+  15 celebrations. An ordinary basket mostly gets none, and one ends when he runs.
+- **Joins:** a move cut off by another goes on from the shape he is in; hands follow a ball that is a beat behind.
+- **On defense** his hands stay up while he slides or backs up (`handsUp`).
+- **The 53 recordings downloaded** were nearly all in the library already. Not used; they can be deleted.
+- **Meter**, sudden jumps a player and minute: old game 71.8, after the jump shots about 20, now 7.7.
+
 ### Still weak
-- Behind the back, in-and-out, hesitation, contests, rebounds, blocks and celebrations are still drawn by hand.
-- Backing up on offense his arms still hang.
-- A pass has no wind-up: the game throws the ball the moment the button is pressed. Fixing that means the gameplay chat's files.
-- Football uses the repaired feet but has not been looked at yet.
-- The players session's new body has not been tried with these moves or the finger joints (it needs `fingerSkin`).
-- Not tested in a full game or on an iPhone.
+- Contests and layups are still the jumpiest moments, a dunker's feet as he takes off the next.
+- Crossover, between the legs and spin are the recordings. The turnaround's turn is too quick to see.
+- Everybody still stops dead for over a second after a basket: that is the game, not the drawing.
+- No bounce pass: the game throws every pass through the air. A pass has no wind-up, for the same reason.
+- Not tried on the players session's bodies, on an iPhone, by a person playing, or between two phones.
