@@ -18,6 +18,7 @@ import { COVER_HINT, COVER_NAME, FLICKS, HoopSim, HZ, MOVE_NAME, PLAY_HINT, PLAY
 import { loadNbaPack } from "@/lib/rebuild/nba/store";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { loadAthletes } from "../../athlete/athlete";
+import { loadHero } from "@/components/rebuild/athlete/hero";
 import { GameScreen, isPaused, localDelta, localXY, usePause } from "../../gameday/sideways";
 import type { Court3D, CourtKit } from "./court3d";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
@@ -430,7 +431,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     };
     cv.addEventListener("webglcontextlost", gone);
     // The players' bodies come first: a court that starts without them shows everybody as somebody else.
-    const bodies = loadAthletes("nba").catch(() => undefined);
+    const bodies = Promise.all([loadAthletes("nba").catch(() => undefined), loadHero(2).catch(() => undefined), online?.sim.ents.some((e) => e.pl.look) ? loadHero(1).catch(() => undefined) : null]);
     const late = new Promise<void>((ok) => setTimeout(ok, 9000));
     import("./court3d").then(async (m) => {
       await Promise.race([bodies, late]);

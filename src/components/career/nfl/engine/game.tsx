@@ -4,6 +4,7 @@
  * switched on: the camera and the controls belong to one man, the coach calls the plays, and each down ends with a
  * line about HIS job, not the team's. Snaps he isn't part of come back as one line each.
  */
+import { heroLook } from "@/lib/career/hero-look";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScoreBug } from "@/components/rebuild/gameday/hud";
 import { ResultBanner } from "@/components/rebuild/gameday/banner";
@@ -105,7 +106,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     return outfit ? { [sess.me.id]: outfit } : undefined;
   }, [ask, sess]);
   useEffect(() => void import("../world").catch(() => undefined), []);
-  const looks = useMemo(() => ({ [sess.me.id]: { skin: ask.player.look.skin, hair: ask.player.look.hair } }), [ask, sess]);
+  const looks = useMemo(() => ({ [sess.me.id]: { skin: ask.player.look.skin, hair: ask.player.look.hair, hero: heroLook(ask.player.look) } }), [ask, sess]);
   const down = beat?.down ?? null;
   const career = useMemo(() => (down ? { me: sess.me.id, job, step: () => down.step(), anims: sess.anims, gear, looks } : undefined), [down, sess, job, gear, looks]);
   // After a down, move on by itself if the person doesn't.

@@ -4,6 +4,7 @@
  * it's on screen, thrown away when it isn't.
  */
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CareerPlayer, CareerSport } from "@/lib/career/contract";
 import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
 import { CT } from "@/lib/rebuild/nba/play/court";
@@ -13,9 +14,13 @@ import { gearDresser } from "@/components/rebuild/gameday/gear3d";
 import { gearLook } from "@/lib/career/nba/world/gear-look";
 import { dress } from "./nba/world/gear3d";
 import { Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { heroLook } from "@/lib/career/hero-look";
+import { standTall } from "@/components/rebuild/athlete/hero-stand";
+import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
+import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { Rig, type TeamLook } from "@/components/rebuild/nba/gameday/player3d";
 
-export type Shot = "full" | "head" | "body" | "feet";
+export type Shot = "full" | "head" | "body" | "feet" | "face";
 export interface ViewOf {
   id: string;
   last: string;
@@ -51,6 +56,7 @@ export function lookPatch(p: Pick<CareerPlayer, "look" | "body" | "sport">, gear
     build: p.look.shape,
     ...(p.sport === "nba" ? gearLook(gear) : {}),
     ...(Object.keys(p.look.face).length ? { features: p.look.face } : {}),
+    hero: heroLook(p.look),
     hand: p.body.hand,
   };
 }
@@ -66,7 +72,9 @@ function entOf(v: ViewOf): Ent {
 }
 
 /** Where the camera looks and how close, by what is being edited: height as a share of his, distance in heights. */
-const SHOTS: Record<Shot, [number, number]> = { full: [0.53, 2.75], head: [0.9, 0.7], body: [0.7, 1.5], feet: [0.2, 1.35] };
+const SHOTS: Record<Shot, [number, number]> = { full: [0.53, 2.75], head: [0.905, 0.62], face: [0.915, 0.46], body: [0.7, 1.5], feet: [0.2, 1.35] };
+
+const _hd = new THREE.Vector3();
 
 export class PlayerView {
   private r: THREE.WebGLRenderer;
@@ -87,6 +95,7 @@ export class PlayerView {
   private at: [number, number] = [...SHOTS.full];
   private to: [number, number] = SHOTS.full;
   private seq = 0;
+  private midX = 0;
   private dead = false;
   /** Football: the body in pads under his own head. */
   private pads: { own: { dispose(): void }[]; undress?: void | (() => void) } | null = null;
@@ -99,7 +108,12 @@ export class PlayerView {
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     // One man under one light, with his team's color catching each shoulder from behind.
-    this.scene.add(new THREE.HemisphereLight(0xe9edf6, 0x2b221a, 0.55));
+    this.scene.add(new THREE.HemisphereLight(0xe9edf6, 0x2b221a, 0.4));
+    // A soft room round him, so eyes, skin and shoes have something to reflect.
+    const pm = new THREE.PMREMGenerator(r);
+    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.26;
+    pm.dispose();
     this.key.position.set(2.6, 15, 9);
     this.key.castShadow = true;
     this.key.shadow.mapSize.set(1024, 1024);
@@ -122,12 +136,16 @@ export class PlayerView {
   /** Puts this man on (or changes what he wears). Quick calls while a slider moves only draw the last one. */
   async show(v: ViewOf): Promise<void> {
     const n = ++this.seq;
-    await Promise.all([loadAthletes("nba"), v.sport === "nfl" ? loadAthletes("nfl") : null]);
+    if (this.rig) await new Promise((ok) => requestAnimationFrame(ok));
+    if (this.dead || n !== this.seq) return;
+    await Promise.all([loadAthletes("nba"), v.sport === "nfl" ? loadAthletes("nfl") : null, loadHero(0).catch(() => undefined)]);
     if (this.dead || n !== this.seq) return;
     const team: TeamLook = { body: v.colors.c, edge: v.colors.c2, ink: ink(v.colors.c), word: v.colors.word };
     const ent = entOf(v);
-    const rig = new Rig(ent, team, this.shadow, this.blob, this.r.capabilities.getMaxAnisotropy(), true);
-    this.drop();
+    const modern = v.sport === "nba" && heroReady(0);
+    if (modern) ent.pl.cx = { ...ent.pl.cx, gear: v.wear ?? {} } as never;
+    const rig = new Rig(ent, team, this.shadow, this.blob, this.r.capabilities.getMaxAnisotropy(), true, v.sport === "nba");
+    this.retire();
     this.rig = rig;
     this.ent = ent;
     const holder = new THREE.Group();
@@ -135,7 +153,7 @@ export class PlayerView {
     if (v.sport === "nfl") this.suitUp(v, rig);
     else {
       // What he wears: cut from his own body, so it fits whatever build he has.
-      dress(rig.skin.geometry, v.wear ?? {}, { H: rig.H, reach: 1, righty: v.look.hand !== "left" });
+      if (!modern) dress(rig.skin.geometry, v.wear ?? {}, { H: rig.H, reach: 1, righty: v.look.hand !== "left" });
       rig.finishStanding();
     }
     this.fresh = true;
@@ -144,7 +162,25 @@ export class PlayerView {
     this.sideA.color.set(v.colors.c).lerp(new THREE.Color("#ffffff"), 0.35);
     this.sideB.color.set(v.colors.c2).lerp(new THREE.Color("#ffffff"), 0.35);
   }
+  /** The last man, kept one more frame so his paint isn't thrown away and mixed again. */
+  private old: (() => void) | null = null;
+  private retire() {
+    this.old?.();
+    this.old = null;
+    const { rig, pads } = this;
+    if (!rig) return;
+    pads?.undress?.();
+    rig.root.parent?.removeFromParent();
+    this.pads = null;
+    this.rig = null;
+    this.old = () => {
+      for (const o of pads?.own ?? []) o.dispose();
+      rig.dispose();
+    };
+  }
   private drop() {
+    this.old?.();
+    this.old = null;
     if (!this.rig) return;
     this.pads?.undress?.();
     for (const o of this.pads?.own ?? []) o.dispose();
@@ -168,6 +204,12 @@ export class PlayerView {
     }
     geo.setIndex(keep);
     rig.finishStanding();
+    // The modelled man, when he is here, in place of the old head and pads.
+    const modern = heroReady(0);
+    if (modern) {
+      rig.skin.visible = false;
+      rig.hideHair();
+    }
     const lum = (hex: string) => {
       const c = new THREE.Color(hex);
       return c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
@@ -175,17 +217,19 @@ export class PlayerView {
     const c = v.colors;
     const pants = lum(c.c2) > 0.3 ? c.c2 : lum(c.c) > 0.3 ? "#1b1c20" : "#d9d9d4";
     const paint = { jersey: c.c, trim: c.c2, ink: ink(c.c), outline: lum(c.c) > 0.45 ? "#ffffff" : lum(c.c2) > 0.5 ? "#101216" : c.c2, pants, stripe: c.c, sock: v.wear?.["sockC"] ?? v.look.sock ?? c.c, skin: v.look.skin ?? "#a87450", glove: v.wear?.["gloves"] === "none" ? (v.look.skin ?? "#a87450") : v.wear?.["gloveC"] ?? (lum(c.c) > 0.4 ? "#17181c" : "#f1f1ee"), shoe: v.wear?.["shoeC"] ?? v.look.shoe ?? "#17181c" };
+    const man = modern ? makeHero(ath, { ap: appearanceOf({ id: v.id, ht: v.ht, wt: v.wt, look: v.look }), build, gear: {}, level: 0, seed: 1, kit: { body: paint.jersey, edge: paint.trim, ink: paint.ink, word: "", num: v.num, name: v.last.toUpperCase(), shoe: paint.shoe, accent: paint.trim, sole: "#e4e6ea", sock: paint.sock, side: 1 }, football: { pants: paint.pants, stripe: paint.stripe, sock: paint.sock, glove: paint.glove, bare: v.wear?.["gloves"] === "none", helmet: null, cage: "#888888", ink: paint.ink, outline: paint.outline } }) : null;
     const map = paintAthlete(paint, v.num, v.last, 0);
     const suit = padBody(build, false, false);
     const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.74, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide });
     const mesh = new THREE.SkinnedMesh(suit, mat);
     ath.bindHeights(mesh);
+    mesh.visible = !man;
     const size = H / TALL;
     const hold = hangers(ath, size);
     // He stands here without his helmet, so what hangs on it (visor, mask) goes nowhere.
     hold["head"]!.removeFromParent();
     const undress = gearDresser()?.(hangParts(rig.root, hold), { pick: v.wear ?? {}, colors: paint, big: v.wt > 268 });
-    this.pads = { own: [suit, mat, map], undress };
+    this.pads = { own: [suit, mat, map, ...(man ? [man] : [])], undress };
   }
   private fresh = true;
   private pose = new Drive();
@@ -209,11 +253,13 @@ export class PlayerView {
     }
     ath.move({ dt, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: this.fresh, clock: t, seed: 0.3 });
     ath.finish(d, dt, this.fresh);
+    standTall(ath);
     this.fresh = false;
   }
   look(at: Shot) {
     this.to = SHOTS[at];
-    if (at === "head") this.turnTo = 0.18;
+    if (at === "head") this.turnTo = 0.42;
+    if (at === "face") this.turnTo = 0.22;
   }
   spin(by: number) {
     this.turnTo += by;
@@ -240,9 +286,15 @@ export class PlayerView {
     // Tall and narrow screens need more room to fit his shoulders than his height.
     const wide = Math.max(1, 0.62 / this.cam.aspect);
     const d = this.at[1] * H * (this.at[1] > 2 ? Math.max(1, wide * 0.86) : wide);
-    this.cam.position.set(0, this.at[0] * H + (this.at[1] > 2 ? H * 0.06 : 0), d);
-    this.cam.lookAt(0, this.at[0] * H, 0);
+    // Close up, the camera stays on his face as he shifts about.
+    const near = Math.max(0, Math.min(1, (0.95 - this.at[1]) / 0.3));
+    const x = near && this.rig.body ? this.rig.body.headAnchor.getWorldPosition(_hd).x * near : 0;
+    this.midX += (x - this.midX) * Math.min(1, dt * 5);
+    this.cam.position.set(this.midX, this.at[0] * H + (this.at[1] > 2 ? H * 0.06 : 0), d);
+    this.cam.lookAt(this.midX, this.at[0] * H, 0);
     this.r.render(this.scene, this.cam);
+    this.old?.();
+    this.old = null;
   };
   /** Local testing: where the camera is. */
   get ready() {

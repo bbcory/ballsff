@@ -20,6 +20,8 @@ import { Athlete, BI, bodyOf, Drive, fromStanding, hostOf, shaper, toStanding, t
 import { BONES, CLIPS, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { plainFinish, type Finish } from "./finishes";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
+import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
+import { gearOf } from "@/components/rebuild/athlete/hero-look";
 import { addClip, M, MO_N, realReady, strideOf, type ClipId } from "./mocap";
 
 const TAU = Math.PI * 2;
@@ -993,6 +995,9 @@ const LOOP_FLIP = [6, 12];
 
 export class Rig {
   readonly root = new THREE.Group();
+  /** The new man: made again when his photo says more about him. */
+  private remake: ((a: Appearance) => void) | null = null;
+
   readonly blob: THREE.Mesh;
   /** Height in feet. */
   readonly H: number;
@@ -1068,7 +1073,7 @@ export class Rig {
   private cos = 1;
   private sin = 0;
 
-  constructor(e: Ent, team: TeamLook, shadowMat: THREE.Material, blobGeo: THREE.BufferGeometry, maxAniso: number, standing = false) {
+  constructor(e: Ent, team: TeamLook, shadowMat: THREE.Material, blobGeo: THREE.BufferGeometry, maxAniso: number, standing = false, /** The new modelled man (hero.ts); football's menu player keeps the old head in his pads. */ modelled = true) {
     const H = (this.H = e.pl.ht / 12);
     const h = (this.hsh = hash(e.pl.id));
     const ap = (this.ap = this.real ? appearanceOf(e.pl) : null);
@@ -1285,7 +1290,9 @@ export class Rig {
       geo.setAttribute("color", new THREE.BufferAttribute(c, 3));
     }
     // Career only: what he wears, cut into the same geometry (no extra draw).
-    if (ap && e.pl.cx?.gear) dress(geo, e.pl.cx.gear, { H, reach: 1, righty: this.righty });
+    const level = standing ? 0 : e.pl.look ? 1 : 2;
+    const isNew = modelled && !!ap && heroReady(level);
+    if (ap && e.pl.cx?.gear && !isNew) dress(geo, e.pl.cx.gear, { H, reach: 1, righty: this.righty });
     // (The menus dress him themselves, still standing: see `stand`.)
     this.fit = ap ? buildOf(ap.build) : null;
     if (this.fit && !standing) settle(geo, H, this.fit);
@@ -1305,7 +1312,7 @@ export class Rig {
     mesh.frustumCulled = false;
     mesh.layers.enable(1);
     if (this.fit) {
-      this.ath = new Athlete(H, this.fit, "flat");
+      this.ath = new Athlete(H, this.fit, isNew ? "eased" : "flat");
       this.root.add(this.ath.root);
       if (!standing) this.ath.bind(mesh);
     } else {
@@ -1322,6 +1329,7 @@ export class Rig {
         lookOf(e.pl.id).then((k: Look) => {
           if (this.gone || k === PLAIN) return;
           const seen = (this.ap = { ...appearanceOf(e.pl, k), build: ap.build });
+          if (this.remake) return this.remake(seen);
           paintAtlas(cv, team, st, PLAIN, num, name, true, seen);
           tex.needsUpdate = true;
           this.wear(seen, h, H);
@@ -1358,6 +1366,22 @@ export class Rig {
       }
     });
 
+    // The new man, when his files are here: the old body stays only as something to measure by.
+    if (isNew && ap && this.ath && this.fit) {
+      const gear = { ...gearOf(ap), ...e.pl.cx?.gear };
+      const build = this.fit;
+      const kit = { body: team.body, edge: team.edge, ink: team.ink, word: team.word, num, name, shoe: gear["shoeC"] ?? st.shoe, accent: gear["trimC"] ?? st.accent, sole: gear["soleC"] ?? st.sole, sock: gear["sockC"] ?? st.sock, side: [...team.word].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 5 };
+      const make = (a: Appearance) => makeHero(this.ath!, { ap: a, build, kit, gear, level, seed: h });
+      let man = make(ap);
+      this.own.push({ dispose: () => man.dispose() });
+      this.remake = (a) => {
+        man.dispose();
+        man = make(a);
+      };
+      mesh.visible = false;
+      if (this.hair) this.hair.visible = false;
+    }
+
     this.blob = new THREE.Mesh(blobGeo, shadowMat);
     this.blob.rotation.x = -Math.PI / 2;
     this.blob.renderOrder = 1;
@@ -1384,6 +1408,9 @@ export class Rig {
     (this.ath?.headAnchor ?? this.bones[B.head]!).add(this.hair);
   }
 
+  hideHair() {
+    if (this.hair) this.hair.visible = false;
+  }
   /** For the menus: a man made `standing` has been dressed, now put him on his skeleton. */
   finishStanding() {
     if (!this.fit || !this.ath) return;
