@@ -18,6 +18,7 @@ import { headwear } from "./hair";
 import { lookOf, PLAIN, type Look } from "./looks";
 import { Athlete, BI, bodyOf, Drive, fromStanding, shaper, toStanding, type Build } from "@/components/rebuild/athlete/athlete";
 import { BONES } from "@/components/rebuild/athlete/athlete-data";
+import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
 import { addClip, M, MO_N, realReady, strideOf, type ClipId } from "./mocap";
 
 const TAU = Math.PI * 2;
@@ -1062,7 +1063,7 @@ export class Rig {
   private cos = 1;
   private sin = 0;
 
-  constructor(e: Ent, team: TeamLook, shadowMat: THREE.Material, blobGeo: THREE.BufferGeometry, maxAniso: number, standing = false) {
+  constructor(e: Ent, team: TeamLook, shadowMat: THREE.Material, blobGeo: THREE.BufferGeometry, maxAniso: number, standing = false, /** The new modelled man (hero.ts); football's menu player keeps the old head in his pads. */ modelled = true) {
     const H = (this.H = e.pl.ht / 12);
     const h = (this.hsh = hash(e.pl.id));
     const ap = (this.ap = this.real ? appearanceOf(e.pl) : null);
@@ -1351,6 +1352,14 @@ export class Rig {
         this.own.push(hg, hm);
       }
     });
+
+    // The new man, when his files are here: the old body stays only as something to measure by.
+    if (modelled && ap && this.ath && this.fit && e.pl.look && heroReady()) {
+      const man = makeHero(this.ath, { ap, build: this.fit, kit: { body: team.body, edge: team.edge, ink: team.ink, word: team.word, num, name, shoe: st.shoe, accent: st.accent, sole: st.sole, sock: st.sock } });
+      this.own.push(man);
+      mesh.visible = false;
+      if (this.hair) this.hair.visible = false;
+    }
 
     this.blob = new THREE.Mesh(blobGeo, shadowMat);
     this.blob.rotation.x = -Math.PI / 2;

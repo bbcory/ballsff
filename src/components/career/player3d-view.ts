@@ -4,6 +4,7 @@
  * it's on screen, thrown away when it isn't.
  */
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CareerPlayer, CareerSport } from "@/lib/career/contract";
 import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
 import { CT } from "@/lib/rebuild/nba/play/court";
@@ -13,6 +14,7 @@ import { gearDresser } from "@/components/rebuild/gameday/gear3d";
 import { gearLook } from "@/lib/career/nba/world/gear-look";
 import { dress } from "./nba/world/gear3d";
 import { Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { loadHero } from "@/components/rebuild/athlete/hero";
 import { Rig, type TeamLook } from "@/components/rebuild/nba/gameday/player3d";
 
 export type Shot = "full" | "head" | "body" | "feet";
@@ -99,7 +101,12 @@ export class PlayerView {
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     // One man under one light, with his team's color catching each shoulder from behind.
-    this.scene.add(new THREE.HemisphereLight(0xe9edf6, 0x2b221a, 0.55));
+    this.scene.add(new THREE.HemisphereLight(0xe9edf6, 0x2b221a, 0.4));
+    // A soft room round him, so eyes, skin and shoes have something to reflect.
+    const pm = new THREE.PMREMGenerator(r);
+    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.26;
+    pm.dispose();
     this.key.position.set(2.6, 15, 9);
     this.key.castShadow = true;
     this.key.shadow.mapSize.set(1024, 1024);
@@ -122,11 +129,11 @@ export class PlayerView {
   /** Puts this man on (or changes what he wears). Quick calls while a slider moves only draw the last one. */
   async show(v: ViewOf): Promise<void> {
     const n = ++this.seq;
-    await Promise.all([loadAthletes("nba"), v.sport === "nfl" ? loadAthletes("nfl") : null]);
+    await Promise.all([loadAthletes("nba"), v.sport === "nfl" ? loadAthletes("nfl") : loadHero().catch(() => undefined)]);
     if (this.dead || n !== this.seq) return;
     const team: TeamLook = { body: v.colors.c, edge: v.colors.c2, ink: ink(v.colors.c), word: v.colors.word };
     const ent = entOf(v);
-    const rig = new Rig(ent, team, this.shadow, this.blob, this.r.capabilities.getMaxAnisotropy(), true);
+    const rig = new Rig(ent, team, this.shadow, this.blob, this.r.capabilities.getMaxAnisotropy(), true, v.sport === "nba");
     this.drop();
     this.rig = rig;
     this.ent = ent;
