@@ -1304,7 +1304,7 @@ export class Rig {
     return hash(this.seed % 9973, Math.round(e.sx * 3)) < 0.75 ? (right ? 1 : 0) : 1;
   }
   /** What there is to know about him when a move is picked. */
-  man(e: Ent): Man {
+  about(e: Ent): Man {
     const a = e.p.a as Partial<Record<string, number>>;
     return { seed: this.seed % 100003, wt: e.p.wt || 210, agi: Math.max(a["agi"] ?? 65, a["elu"] ?? 60), pow: a["pow"] ?? 65 };
   }
@@ -2160,7 +2160,7 @@ export class Stage {
         const a = turn(run.heading, Math.atan2(f.x - car.x, f.y - car.y));
         side = Math.abs(a) > 0.7 && a > 0 === (run.ballArm === 0);
       }
-      const id = ballMove(ev, run.man(car), when(run), run.last[ev], set(car.id, ev === "truck" ? "power" : ev), { side, goal: 100 - sim.o.los - car.y < 4 });
+      const id = ballMove(ev, run.about(car), when(run), run.last[ev], set(car.id, ev === "truck" ? "power" : ev), { side, goal: 100 - sim.o.los - car.y < 4 });
       run.last[ev] = id;
       const flip = run.ballArm === 0;
       if (ev === "truck") return run.show(id, { flip });
@@ -2191,13 +2191,13 @@ export class Stage {
       const low = !!r && r.doing === "miss1" && r.through < 0.5;
       const a = foe ? turn(run.heading, Math.atan2(foe.x - car.x, foe.y - car.y)) : 0;
       const busy = /^(juke|spin|truck|stiff)/.test(run.doing) && run.through < 0.7;
-      const id = busy ? run.doing : staggerMove(run.man(car), when(run), run.last["stagger"], { low, side: Math.abs(a) > 0.6 && a > 0 === (run.ballArm === 0) });
+      const id = busy ? run.doing : staggerMove(run.about(car), when(run), run.last["stagger"], { low, side: Math.abs(a) > 0.6 && a > 0 === (run.ballArm === 0) });
       if (!busy) {
         run.last["stagger"] = id;
         run.show(id, { flip: run.ballArm === 0 });
       }
       if (foe && r && !low) {
-        const m = missMove(id, r.man(foe), when(r), r.last["miss"]);
+        const m = missMove(id, r.about(foe), when(r), r.last["miss"]);
         r.last["miss"] = m;
         this.laid.add(foe.id);
         r.show(m, { flip: a > 0, speed: 1.1, out: 0.4, ground: { x: r.spot[0], y: r.spot[1], face: Math.atan2(run.spot[0] - r.spot[0], run.spot[1] - r.spot[1]) } });
@@ -2225,7 +2225,7 @@ export class Stage {
         if (f.side === it.side || f === by || f.blk || f.stun > 0 || d >= near) continue;
         if (turn(going, Math.atan2(f.x - it.x, f.y - it.y)) * (from || 1) < 0) [help, near] = [f, d];
       }
-      const id = tackleMove({ from, runner: Math.hypot(it.vx, it.vy), tackler: Math.hypot(by.vx, by.vy), sack: ev === "sack", help: !!help, heavier: (by.p.wt || 210) - (it.p.wt || 210) }, foe.man(by), when(foe) + when(him), him.last["down"], set(by.id, "tackle"));
+      const id = tackleMove({ from, runner: Math.hypot(it.vx, it.vy), tackler: Math.hypot(by.vx, by.vy), sack: ev === "sack", help: !!help, heavier: (by.p.wt || 210) - (it.p.wt || 210) }, foe.about(by), when(foe) + when(him), him.last["down"], set(by.id, "tackle"));
       him.last["down"] = foe.last["tackle"] = id;
       // Made with the tackler coming from the runner's left.
       const o = { flip: from > 0, hold: true, in: 0.1, ground: { x: cx, y: cy, face: going } };

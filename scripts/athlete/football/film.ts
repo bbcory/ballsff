@@ -11,6 +11,8 @@ import { botStep, cpuCarry, PlaySim } from "@/lib/rebuild/play/sim";
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => Number(q.get(k) ?? d);
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
 await loadAthletes("nfl");
+// (The players session's modelled men, where that code is in.)
+for (const m of Object.values(import.meta.glob("@/components/rebuild/athlete/hero.ts"))) if (q.get("new")) await Promise.all([((await m()) as any).loadHero(1), ((await m()) as any).loadHero(2)]);
 const save = (newSave as any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const cv = document.getElementById("g") as HTMLCanvasElement, W = N("w", 640), H = N("h", 400);
 (globalThis as any).__KEEP = true;
