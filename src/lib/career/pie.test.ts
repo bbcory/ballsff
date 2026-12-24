@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CAREER_POSITIONS, type Build, type BuilderTable, type CareerPlayer, type Pie } from "./contract";
 import { categories, fitBadges, maxPoints, setBadge, spendOf, usedIn, wornTier } from "./badge-points";
-import { animOpen, attrsOf, blankBuild, breakthrough, fill, left, maxOf, raiseMax, RAISE_PAST, retoolOk, setCeil, settle } from "./math";
+import { animOpen, attrsOf, bestOverall, blankBuild, breakthrough, fill, fillRest, left, maxOf, poolOf, raiseMax, RAISE_PAST, retoolOk, ROOM, setCeil, settle } from "./math";
 import { TABLES } from "./nba/engine/tables";
 import { badgesOn, toGame } from "./nba/engine/player";
 import { fxOf } from "@/lib/rebuild/nba/play/career";
@@ -268,5 +268,55 @@ describe("the pies", () => {
     const t0 = performance.now();
     for (let i = 0; i < 20; i++) fill(t, b);
     expect((performance.now() - t0) / 20).toBeLessThan(40);
+  });
+});
+
+describe("building it by hand", () => {
+  it("a new build starts at its minimums with every point still to spend", () => {
+    for (const t of ALL) {
+      const b = blankBuild(t, undefined, skillPie(t, t.pies.sets.skill[0]!));
+      expect(left(t, b), t.pos).toBe(poolOf(t, b));
+      for (const k of attrsOf(t)) expect(b.ceil[k], `${t.pos} ${k}`).toBe(Math.round(t.floor(k, b.body)));
+      expect(t.overall(b.ceil), t.pos).toBeLessThan(70);
+    }
+  }, 60_000);
+
+  it("there is room past what the game spends for him, and never the points to use it everywhere", () => {
+    for (const t of ALL)
+      for (const c of t.pies.sets.skill) {
+        const b = blankBuild(t, undefined, skillPie(t, c));
+        const auto = t.fill(b);
+        const all = { ...b, ceil: Object.fromEntries(attrsOf(t).map((k) => [k, maxOf(t, b.body, k, b.pie)])) };
+        // Somewhere he can go higher than the ready-made build does, by a few points at most.
+        expect(attrsOf(t).some((k) => maxOf(t, b.body, k, b.pie) > auto.ceil[k]!), `${t.pos} ${c}`).toBe(true);
+        for (const k of attrsOf(t)) expect(maxOf(t, b.body, k, b.pie), `${t.pos} ${k}`).toBeLessThanOrEqual(Math.round(t.max(k, b.body)));
+        expect(left(t, all), `${t.pos} ${c}`).toBeLessThan(0);
+        expect(ROOM.most).toBeLessThanOrEqual(8);
+      }
+  }, 60_000);
+
+  it("the best a build can be is close to the ready-made one: worth the work, never broken", () => {
+    for (const t of ALL)
+      for (const c of t.pies.sets.skill) {
+        const b = blankBuild(t, undefined, skillPie(t, c));
+        const [auto, best] = [t.overall(t.fill(b).ceil), bestOverall(t, b)];
+        expect(best, `${t.pos} ${c}`).toBeGreaterThanOrEqual(auto);
+        expect(best - auto, `${t.pos} ${c}`).toBeLessThanOrEqual(5);
+        expect(best, `${t.pos} ${c}`).toBeLessThanOrEqual(96);
+      }
+  }, 60_000);
+
+  it("one rating pushed to its limit is paid for, and the rest can be spent for him without touching it", () => {
+    for (const t of ALL) {
+      const blank = blankBuild(t, undefined, skillPie(t, t.pies.sets.skill[0]!));
+      const k = attrsOf(t).reduce((a, x) => (maxOf(t, blank.body, x, blank.pie) > maxOf(t, blank.body, a, blank.pie) ? x : a));
+      const mine = setCeil(t, blank, k, 99);
+      expect(mine.ceil[k], t.pos).toBe(maxOf(t, blank.body, k, blank.pie));
+      expect(left(t, mine), t.pos).toBeLessThan(poolOf(t, blank));
+      const done = fillRest(t, mine);
+      for (const x of attrsOf(t)) expect(done.ceil[x]!, `${t.pos} ${x}`).toBeGreaterThanOrEqual(mine.ceil[x]!);
+      expect(left(t, done), t.pos).toBeGreaterThanOrEqual(0);
+      expect(left(t, done), t.pos).toBeLessThan(poolOf(t, blank) * 0.05);
+    }
   });
 });

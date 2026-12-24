@@ -36,8 +36,20 @@ function limit(t: BuilderTable, body: Body, k: string, pie: Pie, base: number): 
   const lo = Math.round(t.floor(k, body));
   return Math.min(top, Math.round(lo + Math.max(0, top - lo) * openOf(at.kind, pie[at.kind][at.slice.k] ?? 0, at.n, base)));
 }
-/** The highest this build can set an attribute: his body's limit, and how big a slice of the pie it sits in. */
-export const maxOf = (t: BuilderTable, body: Body, k: string, pie?: Pie): number => (pie ? limit(t, body, k, pie, softOf(t, body, pie)) : Math.round(t.max(k, body)));
+/** What his slice alone opens. The points he gets are counted from this, so a build's strength is the same as it always was. */
+const sliceMax = (t: BuilderTable, body: Body, k: string, pie: Pie): number => limit(t, body, k, pie, softOf(t, body, pie));
+/** How far past his slice a rating can be pushed when he takes the points from somewhere else: a share of the room his body leaves, a few points at most. */
+export const ROOM = { share: 0.3, most: 6 };
+/**
+ * The highest this build can set an attribute: his body's limit, how big a slice of the pie it sits in, and a little
+ * room past that. The room is where a build becomes his own: there are never enough points to use it everywhere.
+ */
+export function maxOf(t: BuilderTable, body: Body, k: string, pie?: Pie): number {
+  const top = Math.round(t.max(k, body));
+  if (!pie) return top;
+  const cap = sliceMax(t, body, k, pie);
+  return Math.min(top, cap + Math.min(ROOM.most, Math.round((top - cap) * ROOM.share)));
+}
 /** The lowest each ceiling can be right now: the table's floor, lifted by anything linked to it. */
 export function floorOf(t: BuilderTable, body: Body, ceil: Ratings, k: string, pie?: Pie): number {
   let lo = t.floor(k, body);
@@ -53,7 +65,8 @@ export const POOL_SHARE = 0.76;
 /** Points this build has to spend. With a pie it follows how the pie is cut, so no cut is short of points and none has them to burn. */
 export function poolOf(t: BuilderTable, b: Pick<Build, "body" | "pie">): number {
   if (!b.pie) return t.pool;
-  return Math.round(attrsOf(t).reduce((n, k) => n + t.cost(k, Math.round(t.floor(k, b.body)), maxOf(t, b.body, k, b.pie), b.body), 0) * (t.pies.share ?? POOL_SHARE));
+  const pie = b.pie;
+  return Math.round(attrsOf(t).reduce((n, k) => n + t.cost(k, Math.round(t.floor(k, b.body)), sliceMax(t, b.body, k, pie), b.body), 0) * (t.pies.share ?? POOL_SHARE));
 }
 export const left = (t: BuilderTable, b: Build) => poolOf(t, b) - spent(t, b);
 
@@ -89,17 +102,20 @@ export function settle(t: BuilderTable, b: Build, keep?: string): Build {
  * Spends the points for him: every attribute goes the same share of the way to its limit, the ones in his bigger slices
  * and the ones his position lives on (`lean`) a little further, and what is left over tops those up.
  */
-export function fill(t: BuilderTable, b: Build, lean: Record<string, number> = {}): Build {
+export function fill(t: BuilderTable, b: Build, lean: Record<string, number> = {}, /** Keep what he has already raised and spend only what is left. */ keep = false): Build {
   const pie = b.pie ?? evenPie(t);
-  const base = blankBuild(t, b.body, b.pie);
+  const base = keep ? settle(t, b) : blankBuild(t, b.body, b.pie);
   const attrs = attrsOf(t);
   const push = (k: string) => {
     const at = sliceOf(t, k);
     return (at ? Math.min(1.15, 0.85 + ((pie[at.kind][at.slice.k] ?? 0) * at.n) / 100 * 0.15) : 1) * (lean[k] ?? 1);
   };
   const by = Object.fromEntries(attrs.map((k) => [k, push(k)]));
+  // Spent for him, a rating stops at what its slice opens: the room past that is his to use, and the builds the game
+  // makes for itself stay exactly as strong as they were.
+  const aim = Object.fromEntries(attrs.map((k) => [k, b.pie ? sliceMax(t, b.body, k, b.pie) : maxOf(t, b.body, k)]));
   const at = (u: number): Build => {
-    const ceil = Object.fromEntries(attrs.map((k) => [k, Math.round(base.ceil[k]! + (maxOf(t, b.body, k, b.pie) - base.ceil[k]!) * Math.min(1, u * by[k]!))]));
+    const ceil = Object.fromEntries(attrs.map((k) => [k, Math.round(base.ceil[k]! + Math.max(0, aim[k]! - base.ceil[k]!) * Math.min(1, u * by[k]!))]));
     for (let i = 0; i < 4; i++) for (const l of t.links) ceil[l.b] = Math.max(ceil[l.b]!, floorOf(t, b.body, ceil, l.b, b.pie));
     return { ...base, ceil };
   };
@@ -110,7 +126,46 @@ export function fill(t: BuilderTable, b: Build, lean: Record<string, number> = {
     else lo = mid;
   }
   let out = at(lo);
-  for (const k of [...attrs].sort((x, y) => by[y]! - by[x]!)) if (left(t, out) >= 1 && out.ceil[k]! < maxOf(t, b.body, k, b.pie)) out = setCeil(t, out, k, out.ceil[k]! + 2);
+  for (const k of [...attrs].sort((x, y) => by[y]! - by[x]!)) if (left(t, out) >= 1 && out.ceil[k]! < aim[k]!) out = setCeil(t, out, k, Math.min(aim[k]!, out.ceil[k]! + 2));
+  return out;
+}
+
+/** Spends what he has left for him and keeps everything he raised himself. */
+export const fillRest = (t: BuilderTable, b: Build): Build => fill(t, b, {}, true);
+
+/**
+ * The best overall these points can buy: every point goes where it lifts the overall most. Nobody builds exactly this,
+ * but it is the honest top of the scale for his pie and his body.
+ */
+const bests = new Map<string, number>();
+export function bestOverall(t: BuilderTable, b: Pick<Build, "body" | "pie">): number {
+  const key = `${t.pos}|${b.body.ht}|${b.body.wt}|${b.body.arm}|${b.pie ? `${Object.values(b.pie.skill).join()}|${Object.values(b.pie.body).join()}` : ""}`;
+  const had = bests.get(key);
+  if (had !== undefined) return had;
+  const attrs = attrsOf(t);
+  const blank = blankBuild(t, b.body, b.pie);
+  // What a point of each rating is worth to the overall, measured: everything at 70, then this one alone ten higher and ten lower.
+  const flat = (k?: string, by = 0) => t.overall(Object.fromEntries(attrs.map((x) => [x, 70 + (x === k ? by : 0)])));
+  const worth = Object.fromEntries(attrs.map((k) => [k, Math.max(0, flat(k, 12) - flat(k, -12)) + 0.01]));
+  const ceil = { ...blank.ceil };
+  let pool = poolOf(t, blank);
+  for (let guard = 0; guard < 4000; guard++) {
+    let pick = "";
+    let rate = 0;
+    let price = 0;
+    for (const k of attrs) {
+      if (ceil[k]! >= maxOf(t, b.body, k, b.pie)) continue;
+      const c = Math.max(0.01, t.cost(k, ceil[k]!, ceil[k]! + 1, b.body));
+      if (c <= pool && worth[k]! / c > rate) [rate, pick, price] = [worth[k]! / c, k, c];
+    }
+    if (!pick) break;
+    ceil[pick]!++;
+    pool -= price;
+  }
+  // Ties lift some ratings for nothing, and the position's own way of spending may still beat this one.
+  const out = Math.max(t.overall(settle(t, { ...blank, ceil }).ceil), t.overall(t.fill(blank).ceil));
+  if (bests.size > 400) bests.clear();
+  bests.set(key, out);
   return out;
 }
 

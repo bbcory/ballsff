@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSP
 import { Lock } from "lucide-react";
 import { RARITIES, type Build, type BuilderTable, type CareerPlayer, type EngineKit, type Pie, type Slice } from "@/lib/career/contract";
 import { maxPoints } from "@/lib/career/badge-points";
-import { maxOf } from "@/lib/career/math";
+import { bestOverall, blankBuild, maxOf } from "@/lib/career/math";
 import { abilitiesOf, bodyName, choicesOf, evenPie, pieOf, ranked, sliceOk, tierNow, topTier, type Held, type PieKind } from "@/lib/career/pie";
 import { haptic } from "@/lib/haptics";
 import { Chips } from "./bits";
@@ -122,6 +122,7 @@ export function PiePicker({ table: t, build: b, kind, engine, onPie }: { table: 
     onPie(all[i]!);
   };
   const points = maxPoints(t, b, engine.badges);
+  const [base, best] = useMemo(() => [t.overall(blankBuild(t, b.body, pie).ceil), bestOverall(t, { body: b.body, pie })], [t, b.body, pie]);
   const choices = choicesOf(t, pie);
   const edge = abilitiesOf(t, pie).edge;
   // The moves this pie opens that some other pie doesn't.
@@ -142,25 +143,31 @@ export function PiePicker({ table: t, build: b, kind, engine, onPie }: { table: 
         <p>
           {now + 1} of {all.length}
         </p>
+        <p className="cr-pick-range">
+          Starts at <b>{base}</b> overall. Your points can build it to about <b>{best}</b>.
+        </p>
       </div>
       <ul className="cr-slices">
         {ranked(t, pie, kind).map(({ slice: s }) => {
           const top = Math.max(...s.attrs.map((k) => maxOf(t, b.body, k, pie)));
+          const lo = Math.min(...s.attrs.map((k) => Math.round(t.floor(k, b.body))));
           return (
-            <li key={s.k} style={{ "--c": color(list.indexOf(s)), "--v": `${((top - 25) / 74) * 100}%` } as CSSProperties}>
+            <li key={s.k} style={{ "--c": color(list.indexOf(s)), "--lo": `${((lo - 25) / 74) * 100}%`, "--v": `${((top - 25) / 74) * 100}%` } as CSSProperties}>
               <span className="cr-slices-top">
                 <b>{s.name}</b>
                 <small>
                   {kind === "skill" && points[s.k] ? `${points[s.k]} badge ${points[s.k] === 1 ? "point" : "points"}` : ""}
                 </small>
-                <strong>{top}</strong>
+                <strong>
+                  <em>{lo} to</em> {top}
+                </strong>
               </span>
               <i aria-hidden />
             </li>
           );
         })}
       </ul>
-      <p className="cr-fine">{kind === "skill" ? "The number is the highest you could take it. Your height, weight and wingspan move it too." : "The number is the highest you could take it at your size."}</p>
+      <p className="cr-fine">{kind === "skill" ? "Where each one starts, and the highest you could take it. Your height, weight and wingspan move both." : "Where each one starts, and the highest you could take it at your size."} You spend the points yourself two steps from now.</p>
       <dl className="cr-opens">
         {kind === "skill" ? (
           <>

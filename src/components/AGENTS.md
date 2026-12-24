@@ -182,3 +182,7 @@
 
 ### The back swipe inside a game (Dec 24, 2026)
 - `sideways.tsx` `lockEdges`: a game drawn sideways has its bottom at the phone's left side, where iPhone's own back swipe starts. `data-no-swipe-back` only turns off the app's version. The phone's is stopped only by refusing the touch at `touchstart` near the sides, and taps there are then clicked by hand. Every game screen, all sports, gets it from `GameScreen`; a new full-screen game that doesn't use `GameScreen` has to call it.
+
+### The attribute board (Dec 24, 2026)
+- `career/builder.tsx` `SkillSliders`: the board on top (overall now, base and best for this pie and body, points left of the pool, spend the rest, back to minimums, where senior year starts) and one `Rating` card per attribute: slice color, minus and plus for single points, the bar for big moves, min and max under it, what the next point costs or opens, and a hatched end for what this build can't reach. Tapping the name opens the sheet with all four numbers. Both sports. Re-tooling between seasons (`budget`) keeps the old small header.
+- The pie pages show where each slice starts and tops out, and the overall the points can build.

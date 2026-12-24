@@ -33,8 +33,6 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
   const [look, setLook] = useState(randomLook);
   const [gear, setGear] = useState<Record<string, Record<string, string>>>({ home: {} });
   const [who, setWho] = useState({ first: "", last: "", num: "", town: "" });
-  /** He has moved a slider himself: a new body keeps what he chose instead of spending the points again. */
-  const [mine, setMine] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const t = pos ? kit.engine.tables[pos] : undefined;
   const at = STEPS.indexOf(step);
@@ -46,7 +44,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
   const named = who.first.trim() && who.last.trim() && who.num !== "" && who.town.trim();
   const next = () => {
     haptic("light");
-    if (step === "skills" && left >= Math.max(10, cheap) && !err) return setErr(`You still have ${left} points. Tap again to go on without them.`);
+    if (step === "skills" && left >= Math.max(10, cheap) && !err) return setErr(`You still have ${left} points to spend. Tap again to go on without them.`);
     setErr(null);
     if (step !== "name") return setStep(STEPS[at + 1]!);
     try {
@@ -86,7 +84,8 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
                 onClick={() => {
                   haptic("light");
                   setPos(p);
-                  if (tb && build?.pos !== p) (setBuild(tb.fill(blankBuild(tb, undefined, firstPie(tb)))), setMine(false));
+                  // Everything starts at its minimum: the points are his to spend.
+                  if (tb && build?.pos !== p) setBuild(blankBuild(tb, undefined, firstPie(tb)));
                 }}
               >
                 <b>{p}</b>
@@ -113,13 +112,13 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
         <div className="cr-editor">
           <Figure player={preview} colors={COLORS} className="min-h-0 flex-1" />
           <BodyLimits table={t} build={build} plain={blankBuild(t).body} />
-          <BodySliders table={t} build={build} sport={sport} onChange={(b) => setBuild(mine ? b : t.fill(b))} />
+          <BodySliders table={t} build={build} sport={sport} onChange={setBuild} />
         </div>
       )}
-      {(step === "pie" || step === "frame") && t && build?.pie && <PiePicker key={step} table={t} engine={kit.engine} build={{ ...build, pie: build.pie }} kind={step === "pie" ? "skill" : "body"} onPie={(pie) => (setMine(false), setBuild(t.fill({ ...build, pie })))} />}
+      {(step === "pie" || step === "frame") && t && build?.pie && <PiePicker key={step} table={t} engine={kit.engine} build={{ ...build, pie: build.pie }} kind={step === "pie" ? "skill" : "body"} onPie={(pie) => setBuild(settle(t, { ...build, pie }))} />}
       {step === "abilities" && t && build?.pie && <AbilityPicker table={t} pie={build.pie} onPie={(pie) => setBuild({ ...build, pie })} />}
       {step === "skills" && t && build && (
-        <SkillSliders table={t} build={build} onChange={(b) => (setErr(null), setMine(true), setBuild(b))} />
+        <SkillSliders table={t} build={build} onChange={(b) => (setErr(null), setBuild(b))} />
       )}
       {step === "look" && <LookEditor player={preview} colors={COLORS} gear={kit.world.gear} onLook={setLook} onGear={setGear} />}
       {step === "name" && t && build && (
