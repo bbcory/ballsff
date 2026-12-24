@@ -50,11 +50,28 @@ top=V[used][:,1].max(); bot=V[used][:,1].min(); H=top-bot      # measured before
 J={k[6:]:(V[list(v)].mean(0)-[0,bot,0])/H for k,v in Gv.items() if k.startswith('joint-')}
 for n,q in(('armp','l-shoulder'),('forep','l-elbow'),('handp','l-hand'),('thighp','l-upper-leg'),('shinp','l-knee'),('footp','l-ankle')):
     d=np.abs(J[q]-RIG['joints'][ID[n]]).max(); print('joint',n,'off by %.5f'%d,'OK' if d<.002 else 'BAD')
+def relax():
+    """hands at ease: the fingers closer together and a little curled, instead of a doll's"""
+    seg=json.load(open(MP+'rigs/standard/weights.default.json'))['weights']; jp=lambda n:V[list(Gv['joint-'+n])].mean(0)
+    def turn(ax,a): ax=ax/np.linalg.norm(ax); K=np.array([[0,-ax[2],ax[1]],[ax[2],0,-ax[0]],[-ax[1],ax[0],0]]); return np.eye(3)+np.sin(a)*K+(1-np.cos(a))*K@K
+    for sd,S_ in(('l','L'),('r','R')):
+        wr=jp(sd+'-hand'); i1,p1,m1=jp(sd+'-finger-2-1'),jp(sd+'-finger-5-1'),jp(sd+'-finger-3-1'); n=np.cross(i1-wr,p1-wr); n/=np.linalg.norm(n); tip=jp(sd+'-finger-3-4'); n*=np.sign((tip-m1)@n) or 1   # toward the palm (they already bend that way)
+        for k,(curl,close) in enumerate(((( 6,16,12),0),((10,20,16),-5.),((12,24,18),-0.5),((15,27,20),5.),((18,30,22),10.)),1):
+            js=[jp('%s-finger-%d-%d'%(sd,k,j)) for j in(1,2,3,4)]; d=js[3]-js[0]; d/=np.linalg.norm(d); ax=np.cross(d,n); M=np.eye(3); o=np.zeros(3); W_=np.zeros(len(V)); out=np.zeros_like(V); 
+            for j in range(3):
+                r=turn(ax,np.radians(curl[j])) if (np.cross(ax,d)@n)>0 else turn(-ax,np.radians(curl[j]))
+                if j==0 and k>1: r=r@turn(n,np.radians(close)*(1 if np.cross(n,p1-i1)@d<0 else -1))
+                c=js[j]; M2=M@r; o=(M@c+o)-M2@c; M=M2; w=np.zeros(len(V))
+                for i,q in seg.get('finger%d-%d.%s'%(k,j+1,S_),[]):
+                    if i<len(V): w[i]=q
+                out+=w[:,None]*(V@M.T+o); W_+=w
+            V[:]=V*(1-np.clip(W_,0,1))[:,None]+out/np.maximum(W_,1e-9)[:,None]*np.clip(W_,0,1)[:,None]
 W=np.zeros((len(V),25))
 for n,l in json.load(open(MP+'rigs/standard/weights.default.json'))['weights'].items():
     for i,w in l:
         if i<len(V): W[i,ID[mine(n)]]+=w
 W/=np.maximum(W.sum(1,keepdims=True),1e-9)
+relax()
 EY=[np.array(sorted(Gv['helper-%s-eye'%s])) for s in 'lr']
 for e in EY: W[e]=0; W[e,ID['head']]=1
 _hw=np.clip(W[:,ID['head']]+W[:,ID['neck']]*np.clip(((V[:,1]-bot)/H-.84)/.05,0,1),0,1)

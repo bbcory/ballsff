@@ -2,7 +2,7 @@
 import { type CSSProperties, useRef, useState } from "react";
 import { Dices, Undo2 } from "lucide-react";
 import type { CareerLook, CareerPlayer, GearPick, GearSlot } from "@/lib/career/contract";
-import { BEARDS, BROW_CUTS, BROWS, DYES, EYES, FACE_GROUPS, FADES, HAIRS, hairDef, HEADS, INK_PLACES, INKS, LINES, MARKS, SKINS } from "@/components/rebuild/athlete/hero-look";
+import { BEARDS, BROW_CUTS, BROWS, DYES, EYES, FACE_GROUPS, FADES, FLESH, FRAMES, HAIRS, hairDef, HEADS, INK_PLACES, INKS, LINES, MARKS, SKINS } from "@/components/rebuild/athlete/hero-look";
 import { BUILD_RANGE } from "@/lib/rebuild/nba/play/appearance";
 import { haptic } from "@/lib/haptics";
 import { Chips, Dots, Slide } from "./bits";
@@ -28,20 +28,13 @@ export function randomLook(): CareerLook {
   return {
     ...PLAIN_LOOK, head: head.v, skin, face, hair: { style: any(styles).v, color }, beard: { style: beard, color },
     brow: { style: any([0, 1, 6, 7, 8, 9, 11]) }, eye: light ? any(EYES.slice(0, 9)).v : any(EYES.slice(0, 2)).v,
+    frame: any(FRAMES.slice(0, 12)).v,
     marks: light && Math.random() < 0.3 ? { freckles: 0.6 } : {},
     tattoos: Math.random() < 0.45 ? { armL: any(INKS).v, ...(Math.random() < 0.5 ? { armR: any(INKS).v } : {}) } : {},
   };
 }
 
 const SHAPES = [["shoulders", "Shoulders"], ["chest", "Chest"], ["waist", "Waist"], ["arms", "Arms"], ["legs", "Legs"], ["neck", "Neck"]] as const;
-const BODIES = [
-  { v: "natural", label: "Natural", s: {} },
-  { v: "slim", label: "Slim", s: { shoulders: 0.94, chest: 0.9, waist: 0.9, arms: 0.88, legs: 0.92 } },
-  { v: "cut", label: "Cut", s: { shoulders: 1.05, chest: 1.04, waist: 0.92, arms: 1.12, legs: 1.02 } },
-  { v: "wide", label: "Wide shoulders", s: { shoulders: 1.14, chest: 1.06, waist: 0.94, arms: 1.06 } },
-  { v: "strong", label: "Strong", s: { shoulders: 1.1, chest: 1.16, waist: 1.02, arms: 1.26, legs: 1.12, neck: 1.12 } },
-  { v: "big", label: "Big", s: { shoulders: 1.08, chest: 1.2, waist: 1.24, arms: 1.14, legs: 1.16, neck: 1.14 } },
-] as const;
 const OUTFITS = [{ v: "home", label: "Home" }, { v: "away", label: "Away" }, { v: "cold", label: "Cold weather" }] as const;
 const HAIR_GROUPS = ["All", "Short", "Curls", "Braids and locs", "Long"] as const;
 
@@ -114,7 +107,6 @@ export function LookEditor({ player, colors, gear, onLook, onGear }: { player: P
     );
   };
   const hd = hairDef(l.hair.style);
-  const bodyNow = BODIES.find((b) => JSON.stringify(b.s) === JSON.stringify(l.shape))?.v;
   return (
     <div className="cr-editor">
       <div className="cr-stage">
@@ -202,8 +194,18 @@ export function LookEditor({ player, colors, gear, onLook, onGear }: { player: P
         )}
         {part === "shape" && (
           <>
-            <Chips label="Body type" value={bodyNow} options={BODIES} onPick={(v) => set("body", { ...l, shape: { ...BODIES.find((b) => b.v === v)!.s } })} />
+            <Tiles label="Body type" sheet={TILES["frame"]} cols={7} all={FRAMES.map((b) => b.v)} options={FRAMES} value={l.frame ?? "natural"} onPick={(frame) => set("frame", { ...l, frame })} />
+            <h3 className="rx-set-h">Fine-tune</h3>
             <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+              {FLESH.map(({ k, name }) => {
+                const at = Math.round((l.flesh?.[k] ?? 0) * 50) + 50;
+                return <Slide key={k} label={name} value={at} min={0} max={100} show={at === 50 ? "" : at < 50 ? "Less" : "More"} onChange={(n) => {
+                  const flesh = { ...l.flesh };
+                  if (Math.abs(n - 50) < 4) delete flesh[k];
+                  else flesh[k] = Number(((n - 50) / 50).toFixed(2));
+                  set(`b${k}`, { ...l, flesh });
+                }} />;
+              })}
               {SHAPES.map(([k, name]) => {
                 const [lo, hi] = BUILD_RANGE[k];
                 // 50 is his natural shape for his height and weight; the ends are as far as a uniform fits.

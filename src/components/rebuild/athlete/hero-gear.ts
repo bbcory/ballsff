@@ -83,7 +83,7 @@ const HAND = new Set(BONES.flatMap((n, i) => (/^(hand|fing)/.test(n) ? [i] : [])
 
 /** How high the sock on the shoe goes, and whether the leg above it is dressed. */
 export const sockTop = (k: string | undefined) => ({ no: 0.074, ankle: 0.092, crew: 0.128, high: 0.243 })[k ?? "crew"] ?? 0.128;
-export const shortsCut = (g: GearPick) => ({ long: { short: 0.72, mid: 1, long: 1.24 }[g["shorts"] ?? "mid"] ?? 1, wide: { slim: 0.93, reg: 1, baggy: 1.14 }[g["fit"] ?? "reg"] ?? 1 });
+export const shortsCut = (g: GearPick) => ({ long: { short: 0.7, mid: 0.9, long: 1.16 }[g["shorts"] ?? "mid"] ?? 1, wide: { slim: 0.96, reg: 1.07, baggy: 1.22 }[g["fit"] ?? "reg"] ?? 1 });
 /** Moves a corner of the shorts to the length and fit he likes. */
 export function tailor(g: GearPick): (x: number, y: number, z: number, out: number[]) => void {
   const { long, wide } = shortsCut(g);

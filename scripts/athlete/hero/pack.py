@@ -74,6 +74,20 @@ E='eyes/@-eye-'; BOTH={
 }
 ONE={'round':[('head/head-round',.8)],'square':[('head/head-square',.8)],'rect':[('head/head-rectangular',.8)],'diamond':[('head/head-diamond',.8)],'tri':[('head/head-triangular',.7)],'heart':[('head/head-invertedtriangular',.8)],'epi':[(E+'epicanthus-in',.9),(E+'eyefold-concave',.4)],
  'euro':[('macrodetails/caucasian-male-young',.55),('macrodetails/african-male-young',-.55)],'asia':[('macrodetails/asian-male-young',.8),('macrodetails/african-male-young',-.44),('macrodetails/caucasian-male-young',-.36)],'afro':[('macrodetails/african-male-young',.45),('macrodetails/caucasian-male-young',-.45)]}
+# ---- and the shapes a body can be: flesh round the same bones
+M_='macrodetails/universal-male-young-'; OFF=[(M_+'maxmuscle-averageweight',-.62),(M_+'maxmuscle-minweight',-.38)]; Q_='arms/@-upperarm-'; L_='legs/@-'
+FLESH={'thin':OFF+[(M_+'averagemuscle-minweight',1)],'heavy':OFF+[(M_+'maxmuscle-maxweight',1)],'fat':OFF+[(M_+'averagemuscle-maxweight',1)],'soft':OFF+[(M_+'minmuscle-averageweight',1)],
+ 'belly':[('stomach/stomach-pregnant-incr',.75),('stomach/stomach-tone-decr',.6),('torso/measure-waist-circ-incr',.3)],
+ 'barrel':[('torso/torso-scale-depth-incr',.8),('torso/measure-bust-circ-incr',.5),('torso/measure-underbust-circ-incr',.4)],
+ 'taper':[('torso/torso-vshape-incr',.8),('torso/measure-waist-circ-decr',.8),('hip/hip-scale-horiz-decr',.4)],
+ 'pecs':[('torso/torso-muscle-pectoral-incr',1)],'lats':[('torso/torso-muscle-dorsi-incr',1)],'delts':[(Q_+'shoulder-muscle-incr',1),('torso/measure-shoulder-dist-incr',.4)],
+ 'arms':[(Q_+'muscle-incr',1),('arms/@-lowerarm-muscle-incr',.8)],'sticks':[(Q_+'muscle-decr',1),('arms/@-lowerarm-muscle-decr',.8),(Q_+'fat-decr',.5)],
+ 'thighs':[(L_+'upperleg-muscle-incr',1),(L_+'upperleg-fat-incr',.5)],'calves':[(L_+'lowerleg-muscle-incr',1)],'chicken':[(L_+'lowerleg-muscle-decr',1),(L_+'lowerleg-scale-horiz-decr',.4),(L_+'lowerleg-scale-depth-decr',.4),(L_+'upperleg-muscle-decr',.5)],
+ 'seat':[('buttocks/buttocks-volume-incr',1),('hip/hip-scale-depth-incr',.4),('hip/hip-scale-horiz-incr',.5)]}
+JV={'hips':'pelvis','spine':'spine-4','chest':'spine-2','neck':'neck','head':'head'}
+for a_,b_ in(('p','l'),('n','r')): JV.update({'clav'+a_:b_+'-clavicle','arm'+a_:b_+'-shoulder','fore'+a_:b_+'-elbow','twist'+a_:b_+'-elbow','hand'+a_:b_+'-hand','fing'+a_:b_+'-finger-3-1','thigh'+a_:b_+'-upper-leg','shin'+a_:b_+'-knee','foot'+a_:b_+'-ankle','toe'+a_:b_+'-foot-1'})
+def flesh(tw):
+    d=move(*tw); jd=np.array([d[list(B.Gv['joint-'+JV[n]])].mean(0) for n in NAMES]); d=(d-W@jd)/B.H; d*=(1-np.clip(B._hw,0,1))[:,None]; f=np.isin(dom,[ID[k] for k in('handp','handn','fingp','fingn','footp','footn','toep','toen')]); d[f]*=.25; return d
 SHAPES=[]
 for k,(a,b) in BOTH.items(): SHAPES+=[(k+'-',a),(k+'+',b)]
 SHAPES+=[(k,v) for k,v in ONE.items()]
@@ -101,6 +115,17 @@ for n,tw in SHAPES:
     if n in('euro','asia','afro'): d-=d[base_].mean(0)   # those move the whole man: only the head's own shape is wanted
     d*=sm(B._hw[:,None]*1.4); V+=d; P2=B.place(V,B._hw); lx=lashes()[0]; MOVE.append((n,P2-P,lx-lashX,[balls(P2,*q)[0]-b[0] for q,b in zip(EYES,ball0)])); V[:]=keep
 say(len(MOVE),'face shapes')
+FL={k:flesh(v) for k,v in FLESH.items()}; say(len(FL),'body shapes',{k:round(float(np.abs(d).max()),3) for k,d in FL.items()})
+use_=np.array(sorted({i for k in B.bodyF for i in B.F[k]})); kb=KDTree(len(use_)); [kb.insert(Vector(P[i]),int(i)) for i in use_]; kb.balance()
+def ride(X,legs=False):
+    """what lies over him goes where the flesh under it goes"""
+    ix=[];wx=[]
+    for p in X:
+        near=[q for q in kb.find_n(Vector(p),24) if not(legs and p[1]<.47 and q[0][0]*p[0]<0)][:12]; w=np.array([1/(q[2]+.006)**2 for q in near]); ix.append([q[1] for q in near]+[near[0][1]]*(12-len(near))); wx.append(np.r_[w/w.sum(),np.zeros(12-len(near))])
+    ix=np.array(ix); wx=np.array(wx)[...,None]; return {k:(d[ix]*wx).sum(1) for k,d in FL.items()}
+def waist(X):
+    """an athlete's waist: in from the ribs, out again over the hips"""
+    k=np.interp(X[:,1],[.50,.545,.585,.64,.72],[1,.955,.895,.915,1]); return X*np.stack([k,np.ones(len(X)),.5+.5*k],1)
 # ---- skin that shows
 def showing(f):
     ys=P[f][:,1]; d=dom[f]; c=P[f].mean(0)
@@ -125,7 +150,7 @@ for k in ks:
     f,t=B.F[k],B.FT[k]
     for q in((0,1,2),(0,2,3)): Ts.append([to[f[j]] for j in q]); Ls.append([B.VT[t[j]] for j in q])
 earness=np.clip((1.45-ear(P[:,0],P[:,1],P[:,2]))/.9,0,1)*head
-fine('skin',P[use],Ts,Nb[use],Ls,W[use],np.clip(lip,0,1)[use],earness[use],{n:d[use] for n,d,_,_ in MOVE},np.clip(B._hw[use],0,1)*np.where(P[use][:,2]>.03,.9,.3))
+fine('skin',P[use],Ts,Nb[use],Ls,W[use],np.clip(lip,0,1)[use],earness[use],{**{n:d[use] for n,d,_,_ in MOVE},**{n:d[use] for n,d in FL.items()}},np.clip(B._hw[use],0,1)*np.where(P[use][:,2]>.03,.9,.3))
 hd=np.zeros((1,25)); hd[0,ID['head']]=1
 Lt=[];LL=[]
 for f,t in zip(lashF,lashFT):
@@ -180,12 +205,13 @@ for name in('jersey','shorts'):
     for a_,b_ in rim:
         for t_ in (0,.2,.4,.6,.8): kd.insert(Vector(X[a_]*(1-t_)+X[b_]*t_),q); q+=1
     kd.balance(); edge=np.clip(np.array([kd.find(Vector(p))[2] for p in X])/.03,0,1)
+    X=waist(X)
     # its place in the print: round him and up, from before the folds, so letters are straight and then fold with the cloth
     u=np.arctan2(R[:,2],-R[:,0])/TAU%1; ys=R[:,1]; old=C[name+'_L'].reshape(-1,2); oy=C[name+'_R'][C[name+'_T'].ravel()][:,1]; fitv=np.polyfit(oy,old[:,1],1); v=np.polyval(fitv,ys); print(name,'v =',fitv)
     L=np.stack([u[T],v[T]],2); wrap=np.ptp(L[:,:,0],axis=1)>.5; L[:,:,0]+=wrap[:,None]*(L[:,:,0]<.5)
     # how far from the side seam: 0.5 = on it
     zc=np.interp(ys,[.33,.45,.55,.62,.75],[.012,.004,-.004,-.006,-.012]); side=np.clip(.5+(R[:,2]-zc)/.10,0,1); inner=np.abs(R[:,0])<np.interp(ys,[.33,.48,.56,.8],[.075,.055,.03,.03]); side=np.where(inner,np.where(R[:,2]>zc,1,0),side)
-    fine(name,X,T,normals(X,T),L,Wc,edge,side,None,.88*sm((X[:,1]-.77)/.02) if name=='jersey' else .8*sm((.352-X[:,1])/.012))
+    fine(name,X,T,normals(X,T),L,Wc,edge,side,ride(X,name=='shorts'),.88*sm((X[:,1]-.77)/.02) if name=='jersey' else .8*sm((.352-X[:,1])/.012))
 # ---- football: jersey and pants over pads (suit.py)
 if os.path.exists(B.SRC+'/work/suit.npz'):
     F_=np.load(B.SRC+'/work/suit.npz')
@@ -204,7 +230,7 @@ if os.path.exists(B.SRC+'/work/suit.npz'):
         L=np.stack([u[T],v[T]],2); wrap=np.ptp(L[:,:,0],axis=1)>.5; L[:,:,0]+=wrap[:,None]*(L[:,:,0]<.5)
         if name=='fpants': zc=np.interp(ys,[.26,.45,.6],[.012,.004,-.002]); side=np.clip(.5+(R[:,2]-zc)/.10,0,1); inner=np.abs(R[:,0])<np.interp(ys,[.26,.48,.56],[.092,.075,.04]); side=np.where(inner,np.where(R[:,2]>zc,1,0),side)
         else: side=np.ones(len(X))
-        fine(name,X,T,normals(X,T),L,Wc,edge,side,None,.8*(1-sm((edge*.03-.004)/.01)))
+        fine(name,X,T,normals(X,T),L,Wc,edge,side,ride(X,name=='fpants'),.8*(1-sm((edge*.03-.004)/.01)))
 # waistband
 ang=np.arange(49)/48*TAU; allc=np.concatenate([C['jersey_X'],C['shorts_X']]); ca=np.arctan2(allc[:,2],allc[:,0])%TAU; cr=np.hypot(allc[:,0],allc[:,2])
 yy=[.556,.558,.569,.582,.594,.596]; add=[-.002,.0036,.0050,.0054,.0050,-.004]; m=(allc[:,1]>.554)&(allc[:,1]<.596); rad=np.array([cr[m&(np.abs((ca-a+np.pi)%TAU-np.pi)<.10)].max() for a in ang]); r0=np.r_[rad[:-1]]
@@ -215,12 +241,14 @@ def band(st):
     for i in range(len(yy)-1):
         for j in range(k-1): a_,b_,c_,d_=i*k+j,i*k+j+1,(i+1)*k+j+1,(i+1)*k+j; T+=[[a_,c_,b_],[a_,d_,c_]]
     N=unit(np.stack([np.tile(np.cos(a),len(yy)),np.repeat([-.8,-.3,0,0,.3,.8],k),np.tile(np.sin(a),len(yy))],1)); w=np.zeros((len(X),25)); w[:,ID['hips']]=.75; w[:,ID['spine']]=.25
+    X=waist(X)
     return X,np.array(T),N,np.stack([np.tile(a/TAU,len(yy)),np.repeat(np.linspace(0,1,len(yy)),k)],1),w
 # shoes and socks: MakeHuman's running shoe, shape only (its picture has brand marks: we paint our own)
 SX,sf,sft,svt,_=B.fit(A+'clothes/shoes05/shoes05.mhclo'); low=SX[:,1].min(); SX=SX-[0,low,0]*np.clip(1-SX[:,1:2]/.08,0,1); sT=np.array([[f[j] for j in q] for f in sf for q in((0,1,2),(0,2,3))[:len(f)-2]]); sL=np.array([[svt[t[j]] for j in q] for t in sft for q in((0,1,2),(0,2,3))[:len(t)-2]])
 for i in range(len(SX)):   # the sock goes round the leg, not through it
     if SX[i,1]>.078:
         l_,n_,k_,d_=bvh.find_nearest(Vector(SX[i])); g_=(SX[i]-np.array(l_))@np.array(n_); SX[i]+=np.array(n_)*max(0,.0026-g_)
+SX=np.stack([np.sign(SX[:,0])*.111+(SX[:,0]-np.sign(SX[:,0])*.111)*.95,SX[:,1],.012+(SX[:,2]-.012)*(1-.075*sm((.075-SX[:,1])/.03))],1)
 Ws=np.zeros((len(SX),25)); shin_=sm((SX[:,1]-.034-np.maximum(0,SX[:,2]-.02)*.8)/.062); toe_=sm((SX[:,2]-.066)/.034)*(1-shin_)
 for sg,q in((1,'p'),(-1,'n')):
     i=(SX[:,0]*sg)>0; Ws[i,ID['shin'+q]]=shin_[i]; Ws[i,ID['toe'+q]]=toe_[i]; Ws[i,ID['foot'+q]]=(1-shin_-toe_)[i]
@@ -296,11 +324,11 @@ for i,n in enumerate(CARDS): hairpiece(i,n)
 WANT={'fjersey':(9000,2100,900),'fpants':(6000,1500,640),'skin':(1,6200,2500),'jersey':(9000,2100,820),'shorts':(9000,1700,700),'shoes':(1,1300,420)}   # triangles
 OUT=B.HERE+'/../../../public/rebuild-data/hero/'; os.makedirs(OUT,exist_ok=True); META=[]
 [os.remove(f) for f in glob.glob(OUT+'*') if TEX or f.endswith('.bin')]
-KEYS=[n for n,_ in SHAPES]
+KEYS=[n for n,_ in SHAPES]+list(FLESH)
 for lod in range(3):
     parts={k:thin(FINE[k],1 if v[lod]==1 else v[lod]/len(FINE[k]['T']),(2.2,1.6,.35)[lod]) for k,v in WANT.items()}
     X,T,N,U=ball0[lod]; one=np.ones(len(X)); parts['eyes']=dict(X=X,T=T,N=N,UV=U,W=np.repeat(hd,len(X),0),ao=open_(X,N),a=one*0,b=one*0,D={n:d[lod] for n,_,_,d in MOVE})
-    X,T,N,U,w=band((1,2,3)[lod]); one=np.ones(len(X)); parts['band']=dict(X=X,T=T,N=N,UV=U,W=w,ao=open_(X,N),a=one,b=one*0,D={})
+    X,T,N,U,w=band((1,2,3)[lod]); one=np.ones(len(X)); parts['band']=dict(X=X,T=T,N=N,UV=U,W=w,ao=open_(X,N),a=one,b=one*0,D=ride(X))
     if lod<2: parts['cards']=thin(FINE['cards'],1)
     for n in CARDS: parts['h_'+n]=thin(FINE['h_'+n],(1,.6,.22)[lod])
     raw=b''; meta={}
@@ -311,7 +339,7 @@ for lod in range(3):
         if p['D']:   # face shapes: which corners go where, only those that do
             meta[k]['m']=len(raw)
             for key in KEYS:
-                d=p['D'][key]; s=np.abs(d).max()+1e-9; hit=np.nonzero(np.abs(d).max(1)>(2.5e-5,5e-5,1.2e-4)[lod])[0]; q=np.array([len(hit)],'<u4').tobytes()+np.array([s],'<f4').tobytes()+hit.astype('<u2').tobytes()+np.round(d[hit]/s*127).astype('i1').tobytes(); raw+=q+b'\0'*(-len(q)%4)
+                d=p['D'].get(key); d=np.zeros((n,3)) if d is None else d; s=np.abs(d).max()+1e-9; hit=np.nonzero(np.abs(d).max(1)>(2.5e-5,5e-5,1.2e-4)[lod])[0]; q=np.array([len(hit)],'<u4').tobytes()+np.array([s],'<f4').tobytes()+hit.astype('<u2').tobytes()+np.round(d[hit]/s*127).astype('i1').tobytes(); raw+=q+b'\0'*(-len(q)%4)
     open(OUT+'man%d.bin'%lod,'wb').write(raw); META.append(meta); say('level',lod,'KB',len(raw)//1024,'triangles',sum(m['t'] for m in meta.values()),{k:m['t'] for k,m in meta.items()})
 # ---- pictures
 def load(p):

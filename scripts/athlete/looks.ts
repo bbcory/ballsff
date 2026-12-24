@@ -3,15 +3,16 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Athlete, Drive, loadAthletes, PLAIN_BUILD } from "@/components/rebuild/athlete/athlete";
 import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
-import { BEARDS, BROWS, EYES, FACE_KEYS, FADES, LINES, HAIRS, HEADS, INKS, SKINS, type HeroLook } from "@/components/rebuild/athlete/hero-look";
-import { paintHelmet } from "@/components/rebuild/gameday/body3d";
+import { BEARDS, BROWS, EYES, FACE_KEYS, FADES, FRAMES, LINES, HAIRS, HEADS, INKS, SKINS, type HeroLook } from "@/components/rebuild/athlete/hero-look";
+import { padBuild, paintHelmet } from "@/components/rebuild/gameday/body3d";
+import { standTall } from "@/components/rebuild/athlete/hero-stand";
 import { HEAD_SET } from "@/components/rebuild/athlete/hero-mesh";
 import { GEAR, GEAR_DEFAULT } from "@/lib/career/nba/world/gear";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 const q = new URLSearchParams(location.search);
 const what = q.get("what") ?? "hair";
 const level = Number(q.get("level") ?? 0) as Level;
-const shot = q.get("shot") ?? (what.startsWith("gear") || what === "ink" ? "full" : "head");
+const shot = q.get("shot") ?? (what.startsWith("gear") || what === "ink" || what === "frame" ? "full" : "head");
 const turn = Number(q.get("turn") ?? 0.45);
 await Promise.all([loadAthletes("nba"), loadHero(level)]);
 type One = { hero: HeroLook; skin?: string; gear?: Record<string, string>; label: string };
@@ -21,6 +22,7 @@ const k = q.get("k");
 const list: One[] = w0 === "hair" ? HAIRS.map((h) => ({ label: h.label, hero: { ...base, hair: { style: h.v, color: q.get("hc") ? "#" + q.get("hc") : "#15110f", ...(q.get("line") ? { line: q.get("line")! } : {}) } } }))
   : w0 === "beard" ? BEARDS.map((b) => ({ label: b.label, hero: { ...base, beard: { style: b.v, color: "#15110f" } } }))
   : w0 === "head" ? HEADS.map((h, i) => ({ label: h.label, ...(q.get("tile") ? {} : { skin: SKINS[(h.w["euro"] ?? 0) > 0.7 ? i % 4 : (h.w["asia"] ?? 0) > 0.3 ? 3 + (i % 3) : 6 + (i % 9)]! }), hero: { ...base, head: h.v, hair: { style: "buzz", color: "#1a120e" } } }))
+  : w0 === "frame" ? FRAMES.map((l) => ({ label: l.label, hero: { ...base, frame: l.v } }))
   : w0 === "line" ? LINES.map((l) => ({ label: l.label, hero: { ...base, hair: { style: "buzz", color: "#15110f", line: l.v } } }))
   : w0 === "fade" ? FADES.map((l) => ({ label: l.label, hero: { ...base, hair: { style: "curly", color: "#15110f", fade: l.v } } }))
   : w0 === "brow" ? BROWS.map((b) => ({ label: b.label, hero: { ...base, brow: { style: b.v } } }))
@@ -58,7 +60,7 @@ scene.add(key, a, b, f);
 const cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 80);
 const near: Record<string, [number, number]> = { Head: [0.918, 0.46], Arms: [0.68, 1.0], Uniform: [0.55, 1.55], Legs: [0.26, 0.95], Feet: [0.1, 0.62] };
 const grp = w0 === "gear" ? GEAR.find((g) => g.k === slot)?.group : undefined;
-const [ly, dist] = tile ? (grp ? near[grp]! : w0 === "ink" ? [0.66, 1.15] : w0 === "brow" ? [0.935, 0.2] : w0 === "line" ? [0.95, 0.34] : [0.918, w0 === "head" ? 0.44 : 0.5]) : shot === "full" ? [0.52, 2.65] : shot === "body" ? [0.82, 0.95] : [0.925, Number(q.get("d") ?? 0.52)];
+const [ly, dist] = tile ? (grp ? near[grp]! : w0 === "frame" ? [0.53, 2.45] : w0 === "ink" ? [0.66, 1.15] : w0 === "brow" ? [0.935, 0.2] : w0 === "line" ? [0.95, 0.34] : [0.918, w0 === "head" ? 0.44 : 0.5]) : shot === "full" ? [0.52, 2.65] : shot === "body" ? [0.82, 0.95] : [0.925, Number(q.get("d") ?? 0.52)];
 const HT = 6.5;
 let tri = 0, ms = 0;
 /** Football: ?fb=1 (helmets on) or fb=bare. */
@@ -71,16 +73,20 @@ list.forEach((o, i) => {
   const headK = q.get("set")?.split(",").map(Number);
   if (headK) Object.assign(HEAD_SET, { drop: headK[0], big: headK[1], wide: headK[2] });
   const id = (o as unknown as { id?: string }).id ?? "lab" + i;
-  const ap = { ...appearanceOf({ id, ht: 78, wt: 212, ...(Object.keys(o.hero).length ? { look: { skin: o.skin ?? (tile ? "#a9714d" : "#8d5a3c") } } : {}) }), ...(Object.keys(o.hero).length ? { hero: o.hero } : {}) };
-  const ath = new Athlete(HT, Object.keys(o.hero).length ? PLAIN_BUILD : ap.build);
+  const wts = q.get("wts")?.split(",").map(Number);
+  const wt = wts ? wts[Math.floor(i / cols) % wts.length]! : undefined;
+  const ap = { ...appearanceOf({ id, ht: 78, wt: wt ?? Number(q.get("wt") ?? 212), ...(Object.keys(o.hero).length ? { look: { skin: o.skin ?? (tile ? "#a9714d" : "#8d5a3c") } } : {}) }), ...(Object.keys(o.hero).length ? { hero: o.hero } : {}) };
+  const fbB = q.get("fb") && wt ? padBuild((wt - 190) / 130) : null;
+  const ath = new Athlete(HT, fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build));
   const t0 = performance.now();
-  const man = makeHero(ath, { ap, build: Object.keys(o.hero).length ? PLAIN_BUILD : ap.build, gear: { ...(slot ? GEAR_DEFAULT : {}), ...o.gear }, level, seed: (i * 2654435761) >>> 0, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "MORRIS", num: String(4 + i), name: "HOLLOWAY", shoe: "#f4f4f2", accent: "#15171c", sole: "#f4f4f2", sock: "#f4f4f2", side: i % 5 }, ...(q.get("fb") ? { football: fbKit(i) } : {}) });
+  const man = makeHero(ath, { ap, build: fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build), gear: { ...(slot ? GEAR_DEFAULT : {}), ...o.gear }, level, seed: (i * 2654435761) >>> 0, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "MORRIS", num: String(4 + i), name: "HOLLOWAY", shoe: "#f4f4f2", accent: "#15171c", sole: "#f4f4f2", sock: "#f4f4f2", side: i % 5 }, ...(q.get("fb") ? { football: fbKit(i) } : {}) });
   ms += performance.now() - t0;
   scene.add(ath.root);
   const d = new Drive();
   ath.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: true, clock: 0, seed: 0.3 });
   ath.finish(d, 1 / 60, true);
-  ath.root.rotation.y = turn;
+  if (!q.get("raw")) standTall(ath);
+  ath.root.rotation.y = q.get("spin") ? (i / Math.max(1, list.length - 1)) * Math.PI : turn;
   ath.root.updateMatrixWorld(true);
   const [x, y] = [(i % cols) * W, (rows - 1 - Math.floor(i / cols)) * H];
   // Close pictures follow his head (he doesn't stand dead straight).

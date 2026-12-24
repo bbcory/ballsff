@@ -15,7 +15,7 @@ import { BROW_WINDOW, HERO_FILES, HERO_LEVELS, HERO_SHAPES } from "./hero-data";
 import { bandOf, sockTop, tailor, wearGear } from "./hero-gear";
 import { type FootballKit, helmet, letterJersey, skinUnder } from "./hero-football";
 import { growHair, HAIR_GLSL, hairMap, hairMaterial, mapUniforms, NOISE } from "./hero-hair";
-import { heroOf, weightsOf } from "./hero-look";
+import { fleshOf, heroOf, weightsOf } from "./hero-look";
 import { clamp, KIND, type Part, Sheet, Skull } from "./hero-mesh";
 
 export type Level = 0 | 1 | 2;
@@ -134,7 +134,6 @@ function withFace(d: Shaped, w: Partial<Record<string, number>>, shade: boolean)
   };
   for (let t = 0; t < d.ix.length; t += 3) {
     const [a, b, c] = [d.ix[t]!, d.ix[t + 1]!, d.ix[t + 2]!];
-    if (Math.max(d.rest[a * 3 + 1]!, d.rest[b * 3 + 1]!) < 0.8) continue;
     face(d.rest, n0, a, b, c);
     face(pos, n1, a, b, c);
   }
@@ -574,9 +573,16 @@ export interface HeroSpec {
 export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh[]; dispose(): void } {
   const level = (men[l.level] ? l.level : men[1] ? 1 : men[0] ? 0 : 2) as Level;
   const d = men[level]!;
-  const put = shaper(l.build);
+  // His weight: some of it is a bigger man all over, the rest is flesh where his body type carries it.
+  const size = l.football ? ((l.build.chest - 0.97) / 0.27) * 1.65 - 0.4 : (l.build.chest - 1) / 0.27;
+  const ease = (v: number) => 1 + (v - 1) * 0.55;
+  const { w: body, k: thick } = fleshOf(l.ap.hero ?? {}, size, l.seed, !!l.ap.hero);
+  // Pads and a tight jersey hide a waist and hold a belly in.
+  if (l.football) for (const [k, v] of [["taper", 0.3], ["thin", 0.45], ["belly", 0.55], ["fat", 0.7], ["soft", 0.6], ["barrel", 0.55], ["pecs", 0.1], ["lats", 0.3], ["thighs", 0.7], ["seat", 0.75], ["calves", 0.75]] as const) if (body[k]) body[k] = body[k]! * v;
+  const put = shaper({ ...l.build, chest: ease(l.build.chest) * thick[0], arms: ease(l.build.arms) * thick[1], legs: (l.football ? 1 + (l.build.legs - 1) * 0.3 : ease(l.build.legs)) * thick[2] });
   const look = heroOf(l.ap, l.seed);
-  const w = weightsOf(look.head, look.face);
+  const face = weightsOf(look.head, l.ap.hero || size < 0.5 ? look.face : { ...look.face, heft: (look.face["heft"] ?? 0) + Math.min(0.9, (size - 0.5) * 0.9), cheeks: (look.face["cheeks"] ?? 0) + Math.min(0.5, (size - 0.5) * 0.5) });
+  const w: Partial<Record<string, number>> = { ...face, ...body };
   const own: { dispose(): void }[] = [];
   const meshes: THREE.SkinnedMesh[] = [];
   const hang = (g: THREE.BufferGeometry, m: THREE.Material, shadow: boolean) => {
@@ -599,6 +605,7 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
   });
   const skin = withFace(d["skin"]!, w, true);
   const skull = new Skull(skin);
+  const fit = (k: string) => withFace(d[k]!, body, true);
   const map = hairMap(look.hair.style, look.hair.line, look.hair.fade, look.beard.style);
   const g = new Sheet(put);
   const part = (p: Part, kind: number, uv: (s: number, t: number) => [number, number], o: { at?: (x: number, y: number, z: number, out: number[]) => void; keep?: (i: number) => boolean; rest?: boolean; top?: number } = {}) => {
@@ -639,18 +646,18 @@ export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh
   const fb = l.football;
   if (fb) {
     // Pads: the jersey and pants, his own arms, gloves and socks, and the helmet.
-    part(d["fjersey"]!, KIND.kitTop, into(JERSEY));
-    part(d["fpants"]!, KIND.pants, same);
+    part(fit("fjersey"), KIND.kitTop, into(JERSEY));
+    part(fit("fpants"), KIND.pants, same);
     const shoes = d["shoes"]!;
     part(shoes, KIND.shoe, into(SHOE), { keep: (i) => shoes.rest[i * 3 + 1]! < 0.1 });
     if (fb.helmet) helmet(g, into(SHORTS), fb, level);
   } else if (!l.bust) {
   const cut = tailor(l.gear);
-  const shorts = d["shorts"]!;
+  const shorts = fit("shorts");
   // (No side stripe over the shoulders.)
-  part(d["jersey"]!, KIND.kit, into(JERSEY), { top: 0.738 });
+  part(fit("jersey"), KIND.kit, into(JERSEY), { top: 0.738 });
   part(shorts, KIND.kit, into(SHORTS), { at: cut });
-  if ((l.gear["jersey"] ?? "tuck") === "tuck" || l.gear["jersey"] === "half") part(d["band"]!, KIND.band, into(BAND));
+  if ((l.gear["jersey"] ?? "tuck") === "tuck" || l.gear["jersey"] === "half") part(fit("band"), KIND.band, into(BAND));
   const top = sockTop(l.gear["sock"]);
   const shoes = d["shoes"]!;
   part(shoes, KIND.shoe, into(SHOE), { keep: (i) => !(shoes.uv[i * 2]! > 0.74 && shoes.uv[i * 2 + 1]! < 0.18) || shoes.rest[i * 3 + 1]! < top });

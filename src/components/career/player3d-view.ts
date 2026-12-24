@@ -15,6 +15,7 @@ import { gearLook } from "@/lib/career/nba/world/gear-look";
 import { dress } from "./nba/world/gear3d";
 import { Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { heroLook } from "@/lib/career/hero-look";
+import { standTall } from "@/components/rebuild/athlete/hero-stand";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { Rig, type TeamLook } from "@/components/rebuild/nba/gameday/player3d";
@@ -252,6 +253,7 @@ export class PlayerView {
     }
     ath.move({ dt, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: this.fresh, clock: t, seed: 0.3 });
     ath.finish(d, dt, this.fresh);
+    standTall(ath);
     this.fresh = false;
   }
   look(at: Shot) {

@@ -109,6 +109,9 @@ export interface CareerLook {
   brow?: { style: number; color?: string; cut?: string };
   eye?: string;
   marks?: Record<string, number>;
+  /** Body type, and more or less of one part of him (−1…1). */
+  frame?: string;
+  flesh?: Record<string, number>;
   /** Looks only, multipliers around 1 (shoulders, chest, waist, arms, legs, neck). Never read by a game. */
   shape: Record<string, number>;
   /** Design id by place (armL, armR, legL, legR, neck, chest). */

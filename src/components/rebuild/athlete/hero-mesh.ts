@@ -25,7 +25,7 @@ export type Put = ReturnType<typeof shaper>;
 export const KIND = { skin: 0, eye: 1, kit: 2, shoe: 3, gear: 4, band: 5, rubber: 6, kitTop: 7, pants: 8, shell: 9, glass: 10 } as const;
 
 /** How his head sits: how far down into his shoulders, how much bigger, how much thicker the neck. */
-export const HEAD_SET = { drop: 0.02, big: 1.09, wide: 1.17 };
+export const HEAD_SET = { drop: 0.0165, big: 1.035, wide: 1.13 };
 const NECK_BONES = new Set([BI.head, BI.neck]);
 
 export class Sheet {

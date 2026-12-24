@@ -20,6 +20,9 @@ export interface HeroLook {
   eye?: string;
   /** Freckles, blush, moles, lines…: 0…1. */
   marks?: Record<string, number>;
+  /** Body type (FRAMES), and extra flesh here and there −1…1 (FLESH). */
+  frame?: string;
+  flesh?: Record<string, number>;
   /** Design by place: armL, armR, legL, legR, neck, chest. */
   ink?: Record<string, string>;
 }
@@ -137,6 +140,68 @@ export function weightsOf(head: string | undefined, face: Weights | undefined): 
 }
 const ONE_WAY = new Set(["round", "square", "rect", "diamond", "tri", "heart", "epi", "euro", "asia", "afro"]);
 
+// ── bodies ──────────────────────────────────────────────────────────────────
+
+/** Ways to be built, at any weight. `fat` = how much of his extra weight is soft rather than muscle. */
+export const FRAMES: { v: string; label: string; fat: number; w: Weights; /** Thickness of his chest, arms and legs. */ k: [number, number, number] }[] = [
+  { v: "natural", label: "Athletic", fat: 0.2, w: { taper: 0.45, delts: 0.35, pecs: 0.25, calves: 0.2 }, k: [1, 0.97, 0.97] },
+  { v: "lean", label: "Lean", fat: 0.1, w: { thin: 0.55, taper: 0.4, sticks: 0.25, chicken: 0.3 }, k: [0.93, 0.87, 0.89] },
+  { v: "wiry", label: "Wiry", fat: 0, w: { thin: 0.8, sticks: 0.5, chicken: 0.55, delts: 0.35, taper: 0.3 }, k: [0.9, 0.82, 0.84] },
+  { v: "slight", label: "Slight", fat: 0.2, w: { thin: 1, sticks: 0.9, chicken: 0.8 }, k: [0.86, 0.74, 0.79] },
+  { v: "cut", label: "Cut", fat: 0, w: { taper: 1, pecs: 0.6, lats: 0.6, delts: 0.75, arms: 0.65, thighs: 0.25, calves: 0.4 }, k: [1.01, 1.05, 0.97] },
+  { v: "vshape", label: "V shape", fat: 0, w: { taper: 1, delts: 1, lats: 1, pecs: 0.35, chicken: 0.3 }, k: [1.04, 1.03, 0.9] },
+  { v: "strong", label: "Powerful", fat: 0.1, w: { heavy: 0.45, pecs: 0.75, arms: 0.95, delts: 0.95, lats: 0.7, thighs: 0.6, calves: 0.5, taper: 0.4 }, k: [1.08, 1.17, 1.07] },
+  { v: "top", label: "Big up top", fat: 0.2, w: { barrel: 0.45, pecs: 0.95, arms: 1, delts: 0.8, chicken: 0.95, taper: 0.4 }, k: [1.12, 1.17, 0.86] },
+  { v: "legs", label: "Power legs", fat: 0.2, w: { thighs: 1, seat: 0.9, calves: 0.9, taper: 0.4, sticks: 0.15 }, k: [0.96, 0.92, 1.15] },
+  { v: "barrel", label: "Barrel chest", fat: 0.5, w: { barrel: 1, belly: 0.2, arms: 0.4, chicken: 0.3, lats: 0.4 }, k: [1.15, 1.04, 0.93] },
+  { v: "thick", label: "Thick", fat: 0.4, w: { heavy: 0.6, thighs: 0.5, seat: 0.45, barrel: 0.4, arms: 0.4 }, k: [1.1, 1.13, 1.13] },
+  { v: "soft", label: "Soft", fat: 0.9, w: { soft: 0.5, belly: 0.3, fat: 0.2, seat: 0.3 }, k: [1.04, 1.02, 1.03] },
+  { v: "belly", label: "Big belly", fat: 1, w: { belly: 0.95, fat: 0.55, barrel: 0.4, seat: 0.3, chicken: 0.2 }, k: [1.09, 1.05, 0.98] },
+  { v: "wide", label: "Wide body", fat: 0.7, w: { fat: 0.5, heavy: 0.45, seat: 0.75, thighs: 0.7, barrel: 0.5, belly: 0.35 }, k: [1.15, 1.13, 1.16] },
+];
+/** Extra sliders for the body: more or less of one thing. */
+export const FLESH: { k: string; name: string; more: string; less?: string }[] = [
+  { k: "belly", name: "Belly", more: "belly", less: "taper" },
+  { k: "pecs", name: "Chest muscle", more: "pecs" },
+  { k: "guns", name: "Arm muscle", more: "arms", less: "sticks" },
+  { k: "delts", name: "Shoulder muscle", more: "delts" },
+  { k: "thighs", name: "Thighs", more: "thighs", less: "chicken" },
+  { k: "calves", name: "Calves", more: "calves", less: "chicken" },
+  { k: "seat", name: "Glutes", more: "seat" },
+];
+/** Who tends to be built how, from slight (−1) through ordinary (0) to very heavy (1 and up). */
+const POOLS: [number, string][] = [[-0.45, "lean wiry slight lean natural"], [-0.1, "lean wiry natural cut vshape legs lean"], [0.3, "natural cut vshape legs top strong soft natural"], [0.75, "strong thick barrel legs top soft cut thick"], [9, "belly wide barrel thick strong belly wide soft"]];
+
+/** How much of each stored body shape he takes. `size`: how heavy he is for his height (0 ordinary, 1 very). */
+export function fleshOf(h: HeroLook, size: number, seed: number, made: boolean): { w: Weights; k: [number, number, number] } {
+  const pool = POOLS.find(([m]) => size < m)![1].split(" ");
+  const f = FRAMES.find((x) => x.v === h.frame) ?? (made ? FRAMES[0]! : FRAMES.find((x) => x.v === pool[(seed >>> 3) % pool.length])!);
+  const out: Weights = { ...f.w };
+  const add = (k: string, v: number) => (out[k] = (out[k] ?? 0) + v);
+  if (size < 0) add("thin", Math.min(0.8, -size));
+  else {
+    add("fat", Math.min(1.1, size) * f.fat * 0.75);
+    add("belly", Math.min(1.1, size) * f.fat * 0.5);
+    add("heavy", Math.min(1.1, size) * (1 - f.fat) * 0.7);
+  }
+  // Nobody is a type exactly: each part of him a little more or less.
+  if (!made) for (const [i, k] of ["pecs", "arms", "delts", "thighs", "calves", "seat", "belly", "barrel", "taper", "lats"].entries()) if (out[k]) out[k] = out[k]! * (0.55 + (((Math.imul(seed ^ (i * 0x9e3779b1), 2654435761) >>> 11) & 1023) / 1023) * 0.9);
+  for (const s of FLESH) {
+    const v = h.flesh?.[s.k] ?? 0;
+    if (v > 0) add(s.more, v);
+    else if (v < 0) (add(s.more, v * (out[s.more] ?? 0)), s.less && add(s.less, -v * 0.8));
+  }
+  // Opposites don't add up.
+  for (const [a, b] of [["arms", "sticks"], ["calves", "chicken"], ["belly", "taper"]] as const) {
+    const m = Math.min(out[a] ?? 0, out[b] ?? 0);
+    if (m > 0) ((out[a] = out[a]! - m), (out[b] = out[b]! - m));
+  }
+  const push: Record<string, number> = { thin: 1.5, sticks: 1.7, chicken: 1.6, belly: 1.25, fat: 1.35, taper: 1.35, soft: 1.2, seat: 1.2 };
+  for (const k of Object.keys(out)) out[k] = Math.max(0, Math.min(1.7, out[k]! * (push[k] ?? 1.15)));
+  const j = (n: number) => (made ? 1 : 0.95 + (((seed >>> n) & 31) / 31) * 0.1);
+  return { w: out, k: [f.k[0] * j(5), f.k[1] * j(12), f.k[2] * j(19)] };
+}
+
 // ── skin, eyes, brows ───────────────────────────────────────────────────────
 
 export const SKINS = ["#ecc9b0", "#e5bb9d", "#ddae8d", "#d5a27c", "#ce9770", "#c78d63", "#bd8157", "#a87450", "#9a6845", "#8d5a3c", "#7d4e34", "#6f442d", "#603a26", "#533121", "#46281b", "#3a2017"] as const;
@@ -248,16 +313,18 @@ export interface BeardDef extends Named {
   chin?: number;
 }
 const CHEEK: [number, number][] = [[0, -5], [9, -5], [12, 6], [22, 4], [32, 3], [45, 7], [60, 17], [72, 30], [82, 42], [90, 30]];
+/** A chin beard stops at the bottom of the chin. */
+const UNDER_CHIN: [number, number][] = [[0, -24], [25, -24], [50, -30], [90, -30]];
 export const BEARDS: BeardDef[] = [
   { v: "none", label: "Clean shaven", len: 0, root: 0, up: [[0, -90]] },
   { v: "shadow", label: "Shadow", len: 0, root: 0.16, up: CHEEK, mus: 18 },
   { v: "stubble", label: "Stubble", len: 0.0008, root: 0.27, up: CHEEK, mus: 18 },
   { v: "mustache", label: "Moustache", len: 0.0022, root: 0.6, up: [[0, -90]], mus: 18 },
   { v: "pencil", label: "Pencil moustache", len: 0.0011, root: 0.45, up: [[0, -90]], mus: 15 },
-  { v: "soul", label: "Soul patch", len: 0.0018, root: 0.55, up: [[0, -5], [6, -5], [7, -40]] },
-  { v: "goatee", label: "Chin beard", len: 0.0026, root: 0.62, up: [[0, -5], [7, -6], [14, -12], [22, -18], [25, -60]] },
-  { v: "circle", label: "Goatee", len: 0.0024, root: 0.62, up: [[0, -5], [9, -5], [12, 7], [20, 4], [24, -8], [27, -60]], mus: 18 },
-  { v: "vandyke", label: "Moustache and chin", len: 0.0032, root: 0.62, up: [[0, -5], [8, -7], [13, -14], [18, -60]], mus: 18, chin: 0.006 },
+  { v: "soul", label: "Soul patch", len: 0.0018, root: 0.55, up: [[0, -5], [7, -5], [10, -14], [12, -60]], low: [[0, -14], [90, -14]] },
+  { v: "goatee", label: "Chin beard", len: 0.0026, root: 0.62, up: [[0, -5], [7, -6], [14, -12], [22, -18], [25, -60]], low: UNDER_CHIN },
+  { v: "circle", label: "Goatee", len: 0.0024, root: 0.62, up: [[0, -5], [9, -5], [12, 7], [20, 4], [24, -8], [27, -60]], mus: 18, low: UNDER_CHIN },
+  { v: "vandyke", label: "Moustache and chin", len: 0.0032, root: 0.62, up: [[0, -5], [8, -7], [13, -14], [18, -60]], mus: 18, chin: 0.003, low: UNDER_CHIN },
   { v: "strap", label: "Chinstrap", len: 0.0018, root: 0.6, up: [[0, -20], [20, -20], [38, -17], [52, -10], [64, 2], [72, 24], [82, 42], [90, 30]] },
   { v: "strapmus", label: "Chinstrap and goatee", len: 0.002, root: 0.6, up: [[0, -5], [9, -5], [12, 6], [19, 3], [26, -16], [38, -17], [52, -10], [64, 2], [72, 24], [82, 42], [90, 30]], mus: 18 },
   { v: "chops", label: "Sideburns", len: 0.0024, root: 0.6, up: [[0, -90], [36, -90], [42, -4], [52, 8], [62, 18], [72, 30], [82, 42], [90, 30]], low: [[0, 0], [40, -14], [60, -16], [90, -10]] },
@@ -278,7 +345,7 @@ export const INK_PLACES = [{ v: "armL", label: "Left arm" }, { v: "armR", label:
 export const INKS: Named[] = [{ v: "a", label: "Mixed sleeve" }, { v: "b", label: "Tribal bands" }, { v: "c", label: "Script and stars" }, { v: "d", label: "Geometric" }, { v: "e", label: "Feathers" }, { v: "f", label: "Roses" }];
 
 /** The look the model draws, whoever he is. Old choices land on the nearest new one. */
-export function heroOf(a: Appearance, seed: number): Required<Omit<HeroLook, "beard" | "hair">> & { hair: NonNullable<HeroLook["hair"]>; beard: NonNullable<HeroLook["beard"]> } {
+export function heroOf(a: Appearance, seed: number): Required<Omit<HeroLook, "beard" | "hair" | "frame" | "flesh">> & { hair: NonNullable<HeroLook["hair"]>; beard: NonNullable<HeroLook["beard"]> } {
   const h = a.hero ?? {};
   // Nobody picked a face for him: a steady one that goes with his skin.
   const c = parseInt(a.skin.slice(1), 16);
