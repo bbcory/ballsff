@@ -39,6 +39,7 @@ one fall, legs in the air. There was one way to carry the ball, always the right
 | Blocks and rush | 4 ways to block and 3 to rush while locked up, hands on the other man's pads; 6 moves to get off a block, 2 ways to lose one |
 | Coverage | 4 swats, the punch at the ball, losing his balance; press is the receivers' releases |
 | After the play | slow get-ups from front and back, a quick one, 4 ways to stand around, 9 celebrations (the spiked ball bounces), arms out in disbelief |
+| Between plays | everyone walks back: the offense stands in a huddle behind the ball, the defense loose on its side (`Stage.home`); after a score they go to the man who scored |
 | Kicks | 2 field goals, a punt dropped on to the foot, a holder on one knee |
 
 Football's file: 400 KB for 175 moves (each man of a tackle counted).
@@ -51,10 +52,18 @@ that only watches doesn't show them.
 who holds what. `Athlete.turning` must be on during a made move: the cushion in `athlete.ts` would take a fast turn of the hips for
 a glitch. The ball's trips between hands are `Stage.hop`.
 
+## Measured (24 plays with the 4 seconds after each, `check.html?n=24&after=240&pre=60`, the untouched old game beside it)
+| | Old | Now |
+|---|---|---|
+| Joints that jump, per 1,000 men and frames | 4.71 | 2.52 |
+| A foot on the grass moving anyway (heights a second) | 0.66 | 0.37 |
+| … faster than half a height a second | 32% | 21% |
+| Working out 22 players, a frame, on this PC (no drawing) | 1.6 ms | 2.1 ms |
+
 ## Not made, or not done
 - Hurdling a standing man, cut blocks, chips and pancakes: the game has nothing they would belong to. `bxDown` (a blocker put on
   his back) and `qbPump` (a pump fake) are made but not used: a fake throw would fool the person playing defense for nothing.
-- Helping someone up, a huddle, a long snap, a kickoff (there is no kickoff scene).
+- Helping someone up, a long snap, a kickoff (there is no kickoff scene).
 - Walking and running are still the shared recordings; backs lean further than linemen (`Athlete.bow`), that is all.
 - Not looked at: a real iPhone, a full game from start to finish on a phone, an online game on two phones.
 
