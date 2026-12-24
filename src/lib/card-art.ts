@@ -1991,6 +1991,15 @@ export function paintCardBack(target: HTMLCanvasElement, spec: { setName: string
   return paintScaled(target, cssWidth, CARD_W, CARD_H, (g) => drawCardBack(g, spec));
 }
 
+/** The card as it looks in the app (Cards 4), or null when this device can't draw it. Loaded only when an image is made. */
+async function face4(kind: "set" | "player" | "moment", spec: SetCardArtSpec | CardArtSpec | MomentArtSpec, w: number): Promise<HTMLCanvasElement | null> {
+  try {
+    const m = await import("./card4");
+    const f = kind === "set" ? m.setCardFace(spec as SetCardArtSpec) : kind === "player" ? m.playerCardFace(spec as CardArtSpec) : m.momentCardFace(spec as MomentArtSpec, MOMENT_LABEL[(spec as MomentArtSpec).rarity]);
+    return await m.still(f, w);
+  } catch { return null; }
+}
+
 /** 1080×1350 image of one Set Card. */
 export async function setCardImage(spec: SetCardArtSpec): Promise<Blob | null> {
   await fontsReady();
@@ -1998,7 +2007,8 @@ export async function setCardImage(spec: SetCardArtSpec): Promise<Blob | null> {
   backdrop(g, 1080, 1350, alpha(vividColor(spec.setColor), 0.3));
   const scale = 0.86;
   g.setTransform(scale, 0, 0, scale, (1080 - CARD_W * scale) / 2, (1350 - CARD_H * scale) / 2);
-  drawSetCard(g, spec);
+  const f4 = await face4("set", spec, CARD_W);
+  if (f4) g.drawImage(f4, 0, 0, CARD_W, CARD_H); else drawSetCard(g, spec);
   return toBlob(c);
 }
 
@@ -2009,7 +2019,8 @@ export async function cardImage(spec: CardArtSpec): Promise<Blob | null> {
   backdrop(g, 1080, 1350, alpha(MATERIALS[spec.tier].glow, 0.35));
   const scale = 0.86;
   g.setTransform(scale, 0, 0, scale, (1080 - CARD_W * scale) / 2, (1350 - CARD_H * scale) / 2);
-  drawPlayerCardFace(g, spec);
+  const f4 = await face4("player", spec, CARD_W);
+  if (f4) g.drawImage(f4, 0, 0, CARD_W, CARD_H); else drawPlayerCardFace(g, spec);
   return toBlob(c);
 }
 
@@ -2028,7 +2039,8 @@ export async function momentImage(spec: MomentArtSpec): Promise<Blob | null> {
   g.fillText(spec.copyNo ? `Copy #${spec.copyNo} of ${spec.copies}  ·  only ${spec.copies} exist` : `Only ${spec.copies} copies exist`, 540, 300);
   const scale = 0.7;
   g.setTransform(scale, 0, 0, scale, (1080 - MOMENT_W * scale) / 2, 380);
-  drawMoment(g, spec);
+  const f4 = await face4("moment", spec, MOMENT_W);
+  if (f4) g.drawImage(f4, 0, 0, MOMENT_W, MOMENT_H); else drawMoment(g, spec);
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.textAlign = "center";
   g.fillStyle = "rgba(255,255,255,0.5)";
@@ -2058,11 +2070,14 @@ export async function lockerImage(owner: string, cards: CardArtSpec[], totals: {
   const cw = Math.min((areaW - gap * (cols - 1)) / cols, ((areaH - gap * (rows - 1)) / rows) * (CARD_W / CARD_H));
   const ch = (cw * CARD_H) / CARD_W;
   const startX = (1080 - (cw * cols + gap * (cols - 1))) / 2;
+  const shown4: Array<HTMLCanvasElement | null> = [];
+  for (const spec of shown) shown4.push(await face4("player", spec, Math.round(cw)));
   shown.forEach((spec, i) => {
     const col = i % cols, row = Math.floor(i / cols);
     const s = cw / CARD_W;
     g.setTransform(s, 0, 0, s, startX + col * (cw + gap), 250 + row * (ch + gap));
-    drawPlayerCardFace(g, spec);
+    const f4 = shown4[i];
+    if (f4) g.drawImage(f4, 0, 0, CARD_W, CARD_H); else drawPlayerCardFace(g, spec);
   });
   g.setTransform(1, 0, 0, 1, 0, 0);
   if (!shown.length) {

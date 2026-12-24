@@ -741,6 +741,7 @@ function program(gl: WebGL2RenderingContext, frag: string, names: string[]): Pro
   const prog = gl.createProgram()!;
   gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
   gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, frag));
+  gl.bindAttribLocation(prog, 0, "a");
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) ?? "link");
   const locs = new Map<string, WebGLUniformLocation | null>();
@@ -792,7 +793,7 @@ function get(): Shared | null {
 const MAX_TEXTURES = 28;
 let tick = 0;
 
-function texture(s: Shared, key: string, make: () => TexImageSource | { width: number; height: number; data: Uint8Array }): WebGLTexture {
+function texture(s: Shared, key: string, make: () => TexImageSource | { width: number; height: number; data: Uint8Array }, grey = false): WebGLTexture {
   const hit = s.textures.get(key);
   if (hit) { hit.used = ++tick; return hit.tex; }
   const { gl } = s;
@@ -807,6 +808,7 @@ function texture(s: Shared, key: string, make: () => TexImageSource | { width: n
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   const src = make();
   if ("data" in src) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, src.width, src.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, src.data);
+  else if (grey) { gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, src); }
   else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -814,6 +816,13 @@ function texture(s: Shared, key: string, make: () => TexImageSource | { width: n
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   s.textures.set(key, { tex, used: ++tick });
   return tex;
+}
+
+/** Whether the GPU already holds this texture (and counts as a use, so it stays). */
+export function hasTexture(key: string): boolean {
+  const t = shared && !lost ? shared.textures.get(key) : undefined;
+  if (t) t.used = ++tick;
+  return Boolean(t);
 }
 
 /** Drop a cached texture (when its source changed). */
@@ -977,6 +986,64 @@ export function drawExpansion(target: HTMLCanvasElement, w: number, h: number, f
   b.slice(0, 48).forEach((v, i) => arr.set(v as [number, number, number], i * 3));
   gl.uniform3fv(p.u("uBulb"), arr);
   gl.uniform1i(p.u("uBulbs"), Math.min(48, b.length));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  blit(s, target, w, h);
+  return true;
+}
+
+/* ---------------------------------------------- programs from elsewhere */
+
+export interface TextureSlot { name: string; key: string; make: () => TextureSource; /** Shrinks cleanly (thumbnails, soft glows). */ mip?: boolean | undefined; /** One channel is enough: a quarter of the memory. */ grey?: boolean | undefined; /** The picture was made just for this: free its memory once it's uploaded. */ once?: boolean | undefined }
+interface Extra { shared: Shared; prog: Program | null; built: WebGLProgram | null; names: string[] }
+const extra = new Map<string, Extra>();
+
+/**
+ * Builds a program without holding up the page: the driver works on it in the background
+ * where it can (a big one takes Windows seconds). "wait" until it's done, then true, or
+ * false when this device can't build it.
+ */
+export function buildProgram(id: string, frag: string, names: string[]): true | "wait" | false {
+  const s = get();
+  if (!s || lost) return false;
+  const { gl } = s;
+  let x = extra.get(id);
+  if (!x || x.shared !== s) {
+    const built = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, frag]] as const) { const sh = gl.createShader(type)!; gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(built!, sh); }
+    gl.bindAttribLocation(built!, 0, "a");
+    gl.linkProgram(built!);
+    x = { shared: s, prog: null, built, names }; extra.set(id, x);
+    if (gl.getExtension("KHR_parallel_shader_compile")) return "wait";
+  }
+  if (x.built) {
+    const ext = gl.getExtension("KHR_parallel_shader_compile") as { COMPLETION_STATUS_KHR: number } | null;
+    if (ext && !gl.getProgramParameter(x.built, ext.COMPLETION_STATUS_KHR)) return "wait";
+    if (gl.getProgramParameter(x.built, gl.LINK_STATUS)) {
+      const prog = x.built, locs = new Map(x.names.map((n) => [n, gl.getUniformLocation(prog, n)]));
+      x.prog = { prog, u: (n) => locs.get(n) ?? null };
+    } else if (import.meta.env.DEV) console.warn(id, gl.getProgramInfoLog(x.built), gl.getAttachedShaders(x.built)?.map((q) => gl.getShaderInfoLog(q)));
+    x.built = null;
+  }
+  return x.prog !== null;
+}
+
+/** Draw with another fragment program on the shared context (Cards 4). "wait" while it's being built. */
+export function drawWith(target: HTMLCanvasElement, w: number, h: number, id: string, frag: string, names: string[], slots: TextureSlot[], set: (gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null) => void): true | "wait" | false {
+  const state = buildProgram(id, frag, names), s = get();
+  if (state !== true || !s) return state === "wait" ? "wait" : false;
+  const { gl } = s, p = extra.get(id)!.prog!;
+  size(s, w, h);
+  gl.useProgram(p.prog);
+  // make everything first: a new texture is built on unit 0, which would unseat one already bound there
+  const bound = slots.map((t) => {
+    let made: TextureSource | null = null as TextureSource | null;
+    const fresh = !s.textures.has(t.key), tex = texture(s, t.key, t.once ? () => (made = t.make()) : t.make, t.grey);
+    if (made instanceof HTMLCanvasElement) { made.width = 1; made.height = 1; }
+    if (fresh && t.mip) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+    return tex;
+  });
+  slots.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, bound[i]!); gl.uniform1i(p.u(t.name), i); });
+  set(gl, p.u);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   blit(s, target, w, h);
   return true;

@@ -17,12 +17,16 @@ import { useAuth } from "@/lib/auth";
 import { dropsQuery } from "@/lib/cards-queries";
 import { tradeBadgeQuery } from "@/lib/card-trades-queries";
 import { packBadgeQuery } from "@/lib/packs-queries";
+import { loadPlate, warmCards } from "@/lib/card4";
 import { openCardsIntro } from "./cards-intro";
 import { roomSupported } from "./room/room-lazy";
 import { CardControls, type CardView } from "./cards-shell";
 import { RarityGuideHost } from "./rarity-guide";
 import { CardPayGuideHost } from "./player-hub";
 import { TopPullAlerts } from "./top-pulls";
+import { GateBackdrop } from "./gate-backdrop";
+import { loadOpeningArt } from "./stage/opening-art";
+import { useCards4 } from "./use-cards4";
 import { TradeBuilderHost } from "./trades/trade-builder";
 import { TradeDetailHost } from "./trades/trade-detail";
 
@@ -67,21 +71,25 @@ export function CardsShellV3({ view, title, children, tabs = true }: { view: Car
   const trades = useQuery({ ...tradeBadgeQuery(), enabled: on });
   const drops = useQuery(dropsQuery());
   const [settings, setSettings] = useState(false);
+  const on4 = useCards4();
   const set = badge.data?.set ?? null;
   const color = set?.color ?? "var(--primary)";
   const tab = tabFor(view);
   const incoming = trades.data?.incoming ?? 0;
   const liveDrops = drops.data?.live.length ?? 0;
 
+  // Build the card lighting in the background straight away: every screen here needs it.
+  useEffect(() => { if (on4) void warmCards(); }, [on4]);
+
   // Fetch the 3D opening's code while you look around, so a pack opens without a wait.
   useEffect(() => {
     if (!user || typeof window === "undefined") return;
-    const run = () => { if (roomSupported()) { void import("./room/pack-opening-3d").catch(() => null); } };
+    const run = () => { if (roomSupported()) { void import("./room/pack-opening-3d").catch(() => null); if (!on4) return; void loadOpeningArt(); void loadPlate("multiplier", true); if (set) void loadPlate(set.design, true); } };
     const w = window as Window & { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     if (w.requestIdleCallback) { const id = w.requestIdleCallback(run, { timeout: 3000 }); return () => w.cancelIdleCallback?.(id); }
     const id = window.setTimeout(run, 1200);
     return () => window.clearTimeout(id);
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.id, set?.design, on4]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Cards opens on Home in the preview, unless the link asked for a screen.
   useEffect(() => {
@@ -95,6 +103,7 @@ export function CardsShellV3({ view, title, children, tabs = true }: { view: Car
       {/* Backdrop: the same dim room as the break table, lit from above in the live set's color. */}
       <div aria-hidden className="pointer-events-none fixed inset-0 z-0">
         <div className="absolute inset-0" style={{ background: `radial-gradient(90% 42% at 50% -6%, color-mix(in oklab, ${color} 22%, transparent), transparent 70%)` }} />
+        {on4 && <GateBackdrop color={color} />}
         <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-background to-transparent" />
       </div>
 
