@@ -13,7 +13,9 @@ import { libraryReady, Matcher, setLibrary } from "./match";
 import { BODIES, BONES, CLIPS, FILES, JOINTS, PARENT, type Move as SharedMove } from "./athlete-data";
 import { FOOTBALL, FOOTBALL_FILE, FOOTBALL_KEEP, type FootballMove } from "./football-data";
 
-export type Move = SharedMove | FootballMove;
+/** The shared moves. A sport's own come on top (AnyMove). */
+export type Move = SharedMove;
+export type AnyMove = SharedMove | FootballMove;
 export type Sport = "nba" | "nfl";
 const NB = BONES.length;
 const SIZE = NB * 4 + 4;
@@ -58,7 +60,7 @@ function decode(b: ArrayBuffer, sport: Sport): BodyData {
 }
 /** Where each move is: the shared ones, and a sport's own once its file is in. */
 const table: Record<string, { n: number; o: number; loop: boolean; b?: number }> = { ...CLIPS };
-const clipOf = (id: Move) => table[id]!;
+const clipOf = (id: AnyMove) => table[id]!;
 let football = false;
 /** Football's own moves, put after the shared ones. They come as changes from frame to frame with the frames that can be
  *  worked out left out (scripts/athlete/football/build.py). */
@@ -405,7 +407,7 @@ const SWAP = BONES.map((n, i) => (i < 5 ? i : BI[`${n.slice(0, -1)}${n.endsWith(
 const POSE = NB * 4 + 5;
 
 /** Adds `w` of a move at `u` (0…1) into a pose. `ref` keeps rotations on the same side so they average. */
-function add(out: Float32Array, id: Move, u: number, w: number, mirror: boolean) {
+function add(out: Float32Array, id: AnyMove, u: number, w: number, mirror: boolean) {
   const c = clipOf(id);
   const A = moves!;
   let i: number;
@@ -451,7 +453,7 @@ function add(out: Float32Array, id: Move, u: number, w: number, mirror: boolean)
   out[h + 4] = out[h + 4]! + w * (mirror ? p1 : n1);
 }
 /** Seconds a move lasts as recorded. */
-export const lengthOf = (id: Move) => (clipOf(id).loop ? clipOf(id).n : clipOf(id).n - 1) / 30;
+export const lengthOf = (id: AnyMove) => (clipOf(id).loop ? clipOf(id).n : clipOf(id).n - 1) / 30;
 const _one = new Float32Array(POSE);
 const _cut = new Float32Array(POSE);
 /** Moves a whole pose to other ground (left, ahead, turn to his left), or back. */
@@ -474,7 +476,7 @@ function blendPose(a: Float32Array, b: Float32Array, w: number, legs = w) {
   for (let i = NB * 4; i < POSE; i++) a[i] = mix(a[i]!, b[i]!, legs);
 }
 /** The same for a move made whole: a smooth curve through four of its frames, so a fast arm goes round and not in straight lines. */
-function addSmooth(out: Float32Array, id: Move, u: number, mirror: boolean) {
+function addSmooth(out: Float32Array, id: AnyMove, u: number, mirror: boolean) {
   const last = clipOf(id).n - 1;
   const p = clamp(u, 0, 1) * last;
   const i = Math.min(last - 1, Math.floor(p));
@@ -568,7 +570,7 @@ export class Athlete {
   private pose = new Float32Array(POSE);
   private twist = 0;
   private lean = [0, 0];
-  private one: { id: Move; t: number; T: number; from: number; to: number; mirror: boolean; k: number; in: number; out: number; hold: boolean; at: number; top: boolean; far: number } | null = null;
+  private one: { id: AnyMove; t: number; T: number; from: number; to: number; mirror: boolean; k: number; in: number; out: number; hold: boolean; at: number; top: boolean; far: number } | null = null;
   /** The shape he was in when a new move cut the last one off, and how long ago. */
   private cut: { p: Float32Array; t: number; at: readonly [number, number, number]; world: boolean } | null = null;
   /** Where he is drawn in the scene and which way that faces. */
@@ -657,7 +659,7 @@ export class Athlete {
 
   /** Plays one move over his running. `from`…`to` = which part of it, in `T` seconds; `hold` = stay at its end; `top` = only
    *  from the waist up while he is moving; `far` = stretches how far it carries him (two men of different heights on one ground). */
-  play(id: Move, T = lengthOf(id), o: { from?: number; to?: number; mirror?: boolean; in?: number; out?: number; hold?: boolean; top?: boolean; far?: number } = {}) {
+  play(id: AnyMove, T = lengthOf(id), o: { from?: number; to?: number; mirror?: boolean; in?: number; out?: number; hold?: boolean; top?: boolean; far?: number } = {}) {
     if (!this.one) this.below = this.going < 0.4 ? 1 : 0;
     // One move cut off by another goes on from the shape he is in.
     if (this.one && this.one.k > 0.25) {
@@ -672,7 +674,7 @@ export class Athlete {
     this.square = this.grounded = false;
   }
   get playing(): Move | null {
-    return this.one?.id ?? null;
+    return (this.one?.id ?? null) as Move | null;
   }
   /** Ends a held move, easing back to running. */
   release(out = 0.18) {
@@ -732,7 +734,7 @@ export class Athlete {
   /** Where the ball is in the move he is playing (his space, heights), whoever has it. False if that move has no ball. */
   ballIn(out: THREE.Vector3): boolean {
     const o = this.one;
-    const c = o && (CLIPS[o.id] as { n: number; b?: number });
+    const c = o && (CLIPS[o.id as Move] as { n: number; b?: number });
     if (!o || !c || c.b === undefined || !moves) return false;
     const p = (o.at >= 0 ? o.at : mix(o.from, o.to, clamp(o.t / o.T, 0, 1))) * (c.n - 1);
     const i = Math.min(c.n - 2, Math.floor(p));
@@ -758,8 +760,8 @@ export class Athlete {
 
   /** The way he holds himself when he isn't going anywhere, over the plain standing one: a stance, the pocket, locked up with a
    *  man. The last is the one he is easing into. */
-  private bases: { id: Move; mirror: boolean; u: number; k: number; rate: number; out: boolean }[] = [];
-  base(id: Move | null, mirror = false, phase = 0, rate = 1) {
+  private bases: { id: AnyMove; mirror: boolean; u: number; k: number; rate: number; out: boolean }[] = [];
+  base(id: AnyMove | null, mirror = false, phase = 0, rate = 1) {
     const now = this.bases[this.bases.length - 1];
     if (!id) for (const b of this.bases) b.out = true;
     else if (!now || now.out || now.id !== id || now.mirror !== mirror) {
@@ -894,7 +896,7 @@ export class Athlete {
         const kb = o.top ? o.k * this.below : o.k;
         _one.fill(0);
         const at = o.at >= 0 ? o.at : mix(o.from, o.to, clamp(u, 0, 1));
-        if (o.id in CLIPS && "marks" in CLIPS[o.id as SharedMove]) addSmooth(_one, o.id, at, o.mirror);
+        if (o.id in CLIPS && "marks" in CLIPS[o.id as Move]) addSmooth(_one, o.id, at, o.mirror);
         else add(_one, o.id, at, 1, o.mirror);
         // (The recorded spin travels; here the game moves him.)
         if (o.id === "spin") _one[NB * 4] = _one[NB * 4 + 2] = 0;

@@ -525,6 +525,7 @@ export class Rig {
     this.freshBody = true;
     this.own = this.taking = this.held = this.lock = this.mood = null;
     this.lost = this.risen = this.set = false;
+    this.back = null;
     this.beat = -1;
     this.ath?.base(null);
     this.coast = null;
@@ -615,6 +616,8 @@ export class Rig {
   beat = -1;
   /** Up again after the play. */
   risen = false;
+  /** Where he is walking back to after the play (sim yards), and what he looks at when he gets there. */
+  back: { x: number; y: number; lx: number; ly: number } | null = null;
   /** Something to celebrate (or not) once he is on his feet. */
   mood: "td" | "score" | "stop" | "first" | "miss" | null = null;
   moodAt = 0;
@@ -667,10 +670,24 @@ export class Rig {
     // The whistle stops the sim dead; the men in it pull up over a few steps.
     if (sim.phase === "done" && this.ath) {
       const c = (this.coast ??= { x: 0, y: 0, vx: e.pose === "down" ? 0 : e.vx, vy: e.pose === "down" ? 0 : e.vy });
-      const pile = Math.hypot(e.x + c.x - sim.ball.x, e.y + c.y - sim.ball.y);
-      const slow = Math.exp(-dt * (pile < 2.6 ? 6.5 : 2.4));
+      const b = this.back;
+      if (b && !this.own) {
+        // Back to his side: a walk, quicker if it is a long way.
+        const [dx, dy] = [b.x - e.x - c.x, b.y - e.y - c.y];
+        const far = Math.hypot(dx, dy);
+        const v = far < 0.35 ? 0 : clamp(far * 0.5, 1.5, 4.6);
+        const k = 1 - Math.exp(-dt * 2.6);
+        [c.vx, c.vy] = [c.vx + ((dx / (far || 1)) * v - c.vx) * k, c.vy + ((dy / (far || 1)) * v - c.vy) * k];
+        const on = Math.hypot(c.vx, c.vy);
+        const want = far > 0.9 && on > 0.7 ? Math.atan2(c.vx, c.vy) : Math.atan2(b.lx - e.x - c.x, b.ly - e.y - c.y);
+        c.face ??= this.face;
+        c.face += turn(c.face, want) * Math.min(1, dt * 3.2);
+        if (far < 0.35 && on < 0.75) c.vx = c.vy = 0;
+      }
+      const pile = b && !this.own ? 99 : Math.hypot(e.x + c.x - sim.ball.x, e.y + c.y - sim.ball.y);
+      const slow = b && !this.own ? 1 : Math.exp(-dt * (pile < 2.6 ? 6.5 : 2.4));
       [c.vx, c.vy] = [c.vx * slow, c.vy * slow];
-      if (Math.hypot(c.vx, c.vy) < 0.7) c.vx = c.vy = 0;
+      if (!(b && !this.own) && Math.hypot(c.vx, c.vy) < 0.7) c.vx = c.vy = 0;
       [c.x, c.y] = [c.x + c.vx * dt, c.y + c.vy * dt];
       [mvx, mvy] = [c.vx, c.vy];
     } else if (this.coast) this.coast = null;
@@ -2337,7 +2354,8 @@ export class Stage {
         if (r.mood !== "score" || r.nth > 9) r.mood = null;
         return;
       }
-      if (!r.going && this.over > 0.35 && (e.pose !== "down" || r.risen)) r.held = { id: idle(m, n, /^(OL|DL)/.test(e.role)), flip: (m.seed & 2) === 0 };
+      if (!r.back && this.over > 1.1 + (m.seed % 31) / 22 && !r.mood && (e.pose !== "down" || r.risen)) r.back = this.home(sim, e);
+      if (!r.going && this.over > 0.35 && (e.pose !== "down" || r.risen)) r.held = { id: idle(m, n + Math.floor(this.over / 7 + (m.seed % 9) / 9) * 7, /^(OL|DL)/.test(e.role)), flip: (m.seed & 2) === 0 };
       return;
     }
     // Knocked off balance for a moment, but on his feet.
@@ -2365,6 +2383,22 @@ export class Stage {
     if (Math.hypot(e.vx, e.vy) > 1.3 || sim.ball.held === e.id) return;
     if (e.pose === "cover") r.held = { id: e.role.startsWith("LB") ? "stLb1" : "stDb2", flip: e.x < HALF };
     else if (e.pose === "set") r.held = { id: "stRb2", flip: false };
+  }
+
+  /** Where a man goes when the play is over: the offense to a huddle behind the ball, the defense to its side of it. After a
+   *  score, to the man who scored. */
+  private home(sim: PlaySim, e: Ent) {
+    const td = sim.result?.td;
+    const scored = td && (sim.result!.defTd ? "d" : "o") === e.side;
+    const who = td ? this.rigs.get(sim.result!.target ?? sim.ball.held ?? "") : undefined;
+    const [bx, by] = who ? who.spot : [clamp(sim.ball.x, 10, FIELD_W - 10), td ? sim.ball.y : Math.min(sim.result?.kind === "inc" ? 0 : sim.ball.y, 100 - sim.o.los)];
+    const i = sim.ents.filter((x) => x.side === e.side).indexOf(e);
+    const a = (i / 11) * Math.PI * 2 + 0.3;
+    if (scored) return { x: bx + Math.sin(a) * 2.6, y: by + Math.cos(a) * 2.6, lx: bx, ly: by };
+    if (e.side === "o") return { x: bx + Math.sin(a) * 2.5, y: by - 7.5 + Math.cos(a) * 2, lx: bx, ly: by - 7.5 };
+    // (Loose, everybody about where he plays.)
+    const deep = e.role.startsWith("DL") ? 2.4 : e.role.startsWith("LB") ? 4.6 : 7.5;
+    return { x: bx + (e.sx - HALF) * 0.42 + Math.sin(a) * 0.7, y: by + deep + Math.cos(a * 3) * 0.8, lx: bx, ly: by - 6 };
   }
 
   /** He is off his man: how he did it, and what it did to the man. */

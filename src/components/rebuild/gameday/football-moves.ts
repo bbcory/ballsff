@@ -224,6 +224,6 @@ export function cheer(m: Man, when: number, last: string | undefined, what: "sco
   if (what === "stop") return choose([["clRoar", 1], ["clFlex", 0.8], ["clPump", 1]], m.seed, when, last);
   return choose([["clArms", 1.3], ["clPump", 1], ["clRoar", 0.7], ["clKnees", 0.3], ["gsClap", 0.7]], m.seed, when, last);
 }
-export const idle = (m: Man, when: number, tired: boolean) => choose([["idHips", 1], ["idStand", 1], ["idWalkOff", 0.6], ["idKnees", tired ? 1.2 : 0.3]], m.seed, when);
+export const idle = (m: Man, when: number, tired: boolean) => choose([["idHips", 1.2], ["idStand", 1], ["idWalkOff", 0.6], ["idKnees", tired ? 0.45 : 0.12]], m.seed, when);
 
 export const isFootballMove = (m: string): m is FootballMove => m in FOOTBALL;
