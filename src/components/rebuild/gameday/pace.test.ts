@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { Pace, TIERS } from "./pace";
+
+/** Runs a made-up phone for `secs`: `ms(level)` is how long it takes to draw one picture at that level. */
+const run = (ms: (level: number) => number, secs: number, p = new Pace()) => {
+  let now = 0;
+  const seen: number[] = [];
+  while (now < secs * 1000) {
+    now += ms(p.level);
+    const c = p.tick(now);
+    if (c !== null) seen.push(c);
+  }
+  return { level: p.level, seen };
+};
+
+describe("the picture levels", () => {
+  it("a fast phone keeps everything", () => {
+    expect(run(() => 16.7, 60).seen).toEqual([]);
+    expect(run(() => 8.4, 30).seen).toEqual([]);
+  });
+  it("a slower phone comes down until it is smooth, and stops there", () => {
+    expect(run((l) => [30, 24, 16.7, 16.7][l]!, 60).level).toBe(2);
+    expect(run((l) => [26, 16.7, 16.7, 16.7][l]!, 60).level).toBe(1);
+  });
+  it("a very slow one ends on the lightest picture within ten seconds", () => {
+    expect(run(() => 55, 10).level).toBe(TIERS.length - 1);
+  });
+  it("a phone that can barely draw it at all still comes down", () => {
+    expect(run(() => 400, 60).level).toBe(TIERS.length - 1);
+  });
+  it("Low Power Mode (30 a second whatever is drawn) doesn't cost it the picture", () => {
+    const r = run(() => 33.3, 60);
+    expect(r.level).toBe(0);
+    expect(r.seen).toEqual([1, 0]);
+  });
+  it("one hitch, or a phone call, changes nothing", () => {
+    let k = 0;
+    expect(run(() => (++k % 200 === 0 ? 120 : k % 900 === 0 ? 4000 : 16.7), 60).seen).toEqual([]);
+  });
+  it("every level is lighter than the one before it", () => {
+    for (let i = 1; i < TIERS.length; i++) {
+      const [a, b] = [TIERS[i - 1]!, TIERS[i]!];
+      expect(b.pixels).toBeLessThan(a.pixels);
+      expect(b.edges).toBeLessThanOrEqual(a.edges);
+      expect(b.shadow).toBeLessThanOrEqual(a.shadow);
+      expect(b.glow).toBeLessThanOrEqual(a.glow);
+    }
+  });
+});

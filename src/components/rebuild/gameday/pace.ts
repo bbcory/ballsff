@@ -1,0 +1,103 @@
+/**
+ * Football's picture levels, and the watch that turns them down on a phone that can't keep up. Pure (no three.js), so
+ * it can be tested. 0 is everything; each step takes the most expensive thing nobody will miss next.
+ */
+export interface Tier {
+  /** Pixels per point, at most. */
+  pixels: number;
+  /** Smooth edges: samples a pixel. */
+  edges: number;
+  /** Shadow picture size (0 = just the soft spot under each man), how soft, and how often it is redrawn. */
+  shadow: number;
+  soft: number;
+  every: number;
+  /** Steps in the glow (0 = none). */
+  glow: number;
+  /** Blur behind (and in front of) a close-up. */
+  blur: boolean;
+  /** Blades of grass that catch the light. */
+  grass: boolean;
+}
+export const TIERS: readonly Tier[] = [
+  { pixels: 2, edges: 4, shadow: 2048, soft: 3.2, every: 1, glow: 4, blur: true, grass: true },
+  { pixels: 1.6, edges: 4, shadow: 1024, soft: 2, every: 1, glow: 4, blur: true, grass: true },
+  { pixels: 1.35, edges: 2, shadow: 1024, soft: 1.6, every: 2, glow: 3, blur: false, grass: true },
+  { pixels: 1.1, edges: 0, shadow: 0, soft: 1, every: 1, glow: 0, blur: false, grass: false },
+];
+
+const KEY = "bb-field-look";
+const KEEP = 14 * 86400_000;
+/** The level this phone settled on last time (kept two weeks), so it doesn't stutter its way down again every game. */
+export function savedTier(now = Date.now()): number {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as { q?: number; at?: number } | null;
+    return v && typeof v.q === "number" && now - (v.at ?? 0) < KEEP ? Math.max(0, Math.min(TIERS.length - 1, Math.round(v.q))) : 0;
+  } catch {
+    return 0;
+  }
+}
+export function saveTier(q: number, now = Date.now()) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ q, at: now }));
+  } catch {
+    // Private browsing: it finds its level again next time.
+  }
+}
+
+/** Slower than this (about 48 pictures a second) for a stretch and the picture gets lighter. */
+const SLOW = 21;
+/** How long it has to be slow, and how long a new level gets before it is judged. */
+const PATIENCE = 1100;
+const SETTLE = 900;
+
+/**
+ * Watches the time between pictures. `tick(now)` gives back the new level when it changes. A phone in Low Power Mode is
+ * held to 30 a second whatever it draws: if a lighter picture didn't make it any faster, the lighter picture is undone
+ * and 30 becomes the mark to beat.
+ */
+export class Pace {
+  private last = -1;
+  private avg = 16;
+  private slow = 0;
+  private wait = 1500;
+  private before = 0;
+  private from = -1;
+  private mark = SLOW;
+  private gap = false;
+  constructor(public level = 0) {}
+  tick(now: number): number | null {
+    let dt = now - this.last;
+    const first = this.last < 0;
+    this.last = now;
+    // (A pause, a phone call, the first picture: not a slow phone. One long gap after another is.)
+    const gap = dt > 250;
+    const again = gap && this.gap;
+    this.gap = gap;
+    if (first || dt <= 0 || (gap && !again)) return null;
+    dt = Math.min(dt, 250);
+    if (this.wait > 0) {
+      this.wait -= dt;
+      this.avg += (Math.min(dt, 60) - this.avg) * 0.08;
+      if (this.wait > 0) return null;
+      // Judged: did the last step help?
+      if (this.from >= 0 && this.before > 30 && this.before < 36.5 && this.avg > this.before * 0.93 && this.avg < 36.5) {
+        this.level = this.from;
+        this.from = -1;
+        this.mark = 39;
+        this.slow = 0;
+        return this.level;
+      }
+      this.from = -1;
+      return null;
+    }
+    this.avg += (Math.min(dt, 60) - this.avg) * 0.05;
+    this.slow = this.avg > this.mark ? this.slow + dt : Math.max(0, this.slow - dt * 2);
+    if (this.slow < PATIENCE || this.level >= TIERS.length - 1) return null;
+    this.before = this.avg;
+    this.from = this.level;
+    this.slow = 0;
+    this.wait = SETTLE;
+    this.level++;
+    return this.level;
+  }
+}
