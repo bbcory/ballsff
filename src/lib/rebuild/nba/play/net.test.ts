@@ -3,7 +3,7 @@ import { makeRng } from "@/lib/games/rng";
 import type { NAttrs } from "../types";
 import { GuestLink, HostLink, SNAP_EVERY, type NetInput } from "./net";
 import { IDEAL, LIFT } from "./shot";
-import { HoopSim, IN, type PPlayer } from "./sim";
+import { HoopSim, IN, MOVES, type PPlayer } from "./sim";
 
 const attrs = (v: number): NAttrs => ({ ins: v, mid: v, tp: v, ft: v, hnd: v, pas: v, orb: v, drb: v, idf: v, pdf: v, stl: v, blk: v, ath: v, iq: v });
 const POS = ["PG", "SG", "SF", "PF", "C"] as const;
@@ -48,6 +48,25 @@ describe("two phones", () => {
     // An old snap that turns up late is ignored.
     expect(guest.apply({ ...link.snap(), k: 5 })).toBe(false);
   }, 60_000);
+
+  it("every dribble move arrives as itself, and only a man on fire looks it", () => {
+    const host = new HoopSim(opts([false, false]));
+    const link = new HostLink(host);
+    const guest = new GuestLink(new HoopSim(opts([false, true])));
+    MOVES.forEach((_, mk) => {
+      for (const on of [false, true]) {
+        host.step();
+        const p = host.ents[3]!;
+        p.mk = mk;
+        p.mv = 9;
+        p.hot = on;
+        p.cut = 0;
+        guest.apply(JSON.parse(JSON.stringify(link.snap())));
+        const g = guest.sim.ents[3]!;
+        expect([g.mk, g.hot, g.cut, g.mv > 0]).toEqual([mk, on, 0, true]);
+      }
+    });
+  });
 
   it("the guest only ever moves its own team, and junk is dropped", () => {
     const host = new HoopSim(opts([true, true]));
