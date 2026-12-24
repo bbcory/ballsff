@@ -31,11 +31,19 @@ one fall, legs in the air. There was one way to carry the ball, always the right
 | Tackles | 4 from the front, 4 from the side, 3 from behind, 1 by two men, 1 sack |
 | Missed tackles | 4, each getting back up |
 | After the whistle | everybody pulls up over a few steps |
+| Catches (`receive.py`) | 16: chest, high, low, snatched away, across him, over the head, over the shoulder, back shoulder, two leaps, one hand up and on the run, through contact, toe drag, diving, sliding; now and then one pops up and he gets it back; 2 drops |
+| Receivers | 4 releases off the line, 4 route breaks, each to either side |
 
-Football's file: 180 KB.
+Football's file: 247 KB.
+
+A catch is held to the ball's own clock (`Rig.take`, `grab.t`): frame 11 of every catch is the ball in his hands, `TUCK` in
+`football-moves.ts` says when he puts it away. Route breaks go by the sim's route (`Stage.corners`), so in an online game the phone
+that only watches doesn't show them.
+
+`Athlete.turning` must be on during a made move: the cushion in `athlete.ts` would take a fast turn of the hips for a glitch.
 
 ## Still to do
-Stances, quarterback, catches and releases, blocking, rush moves, coverage, kicks, getting up after the play, celebrations,
+Stances, quarterback, blocking, rush moves, coverage, kicks, getting up after the play, celebrations,
 walks and runs by position. Not looked at: a full game on a phone, a real iPhone, an online game on two phones.
 
 ## On the players session's new bodies (checked Dec 23, 2026, commit 112335f, in a throwaway merge)
