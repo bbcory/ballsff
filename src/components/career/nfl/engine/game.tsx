@@ -34,8 +34,8 @@ const gradeSoFar = (pos: FootballPos, reports: DownReport[]) => (reports.length 
 const HOW: Record<FootballPos, string[]> = {
   QB: ["Tap the field to snap. Pull back and let go to throw; the stick moves you in the pocket.", "On runs, watch the ringed end. If he crashes down on the back, tap KEEP and run. If he stays home, let it go."],
   RB: ["With the ball, steer with the stick: JUKE before he's there, SPIN when he's on you, TRUCK through him.", "On passes, run your route and tap CALL when you're open. If you stay in, BLOCK the ringed man."],
-  WR: ["You run the route. Go one way long enough to sell it, then steer the other way and tap CUT. CUT straight ahead is a head fake.", "Tap CALL when your ring is green. When it's coming: CATCH to be safe, GO UP in a crowd, RUN if you're clear.", "On runs, get to the ringed man and tap BLOCK as he reaches you, then DRIVE."],
-  TE: ["On runs, get to the ringed man and tap BLOCK as he reaches you, then DRIVE. LOW takes his legs out, and you with him.", "On passes you run the route: sell it, steer, tap CUT, and CALL when your ring is green."],
+  WR: ["Run any route you want. The dotted line is what coach drew, not a rule. Turn the stick and he turns; tap CUT as you turn and he plants harder.", "Tap CALL when you have a step and it comes your way. Call it with a man all over you and it can get picked. When it's coming: CATCH to be safe, GO UP in a crowd, RUN if you're clear.", "On runs, get to the ringed man and tap BLOCK as he reaches you, then DRIVE."],
+  TE: ["On runs, get to the ringed man and tap BLOCK as he reaches you, then DRIVE. LOW takes his legs out, and you with him.", "On passes, run any route you want: turn the stick, tap CUT as you turn, and CALL when you have a step."],
   EDGE: ["When a blocker has you, read how he's set. Back on his heels: BULL. Overset outside: INSIDE. Square and leaning: SPEED.", "Once you're free, steer to the ball and tap HIT."],
   LB: ["The gold line is where the quarterback is looking. Tap JUMP to break on it before he throws. Guess wrong and you've left somebody open.", "If a blocker grabs you, beat him with the right move, then run to the ball and HIT."],
   CB: ["Tap JUMP just as your man is about to break and you're sitting on the route. Too early and he runs right by you.", "Ball in the air: SWAT to be safe, PICK to go get it."],
@@ -164,7 +164,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               <button type="button" role="switch" aria-checked={!!prefs.routeHelp} onClick={() => setPrefs({ routeHelp: !prefs.routeHelp })} className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg bg-secondary px-3 py-2 text-left">
                 <span>
                   <span className="block text-[13px] font-bold">Route help</span>
-                  <span className="block text-[12px] leading-snug text-muted-foreground">{prefs.routeHelp ? "Let go of the stick and he runs the route himself." : "Every step is yours."}</span>
+                  <span className="block text-[12px] leading-snug text-muted-foreground">{prefs.routeHelp ? "Let go of the stick and he runs the route himself." : "Every step is yours. The drawn route is only a suggestion."}</span>
                 </span>
                 <span className={`shrink-0 rounded px-2 py-1 text-xs font-black ${prefs.routeHelp ? "bg-primary text-primary-foreground" : "bg-background"}`}>{prefs.routeHelp ? "On" : "Off"}</span>
               </button>

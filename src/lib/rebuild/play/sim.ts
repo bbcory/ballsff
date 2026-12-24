@@ -66,6 +66,11 @@ const BEHIND = 0.6;
 /** Career: seconds before a break that a CUT press still counts, and the window for the best of it. */
 export const CUT_GOOD = 0.32;
 export const CUT_PERFECT = 0.14;
+/** Career: seconds he keeps running after the thumb comes up, and seconds CUT waits for the stick to turn. */
+export const LET_GO = 0.35;
+/** Career: seconds the quarterback keeps a call for the ball in mind. */
+export const CALL_LASTS = 2.2;
+const CUT_WAIT = 0.22;
 export const BREAK = { perPoint: 0.034, noise: 0.85, big: 1.35, win: 0.4, even: -0.5, jump: -1.45, trail: 1.3, trailBig: 1.8 };
 
 /** Career: seconds a quarterback rides the handoff on a run with a read. His window to pull it. */
@@ -286,6 +291,11 @@ export class PlaySim {
   /** Career: the offensive player (not the quarterback) a person is playing, his stick, and when he last pressed CUT. */
   userOff: string | null = null;
   private meMove: [number, number] = [0, 0];
+  /** Where the stick last pointed and when: a thumb crossing the middle on its way to the other side is not "stop". */
+  private lastMove: [number, number] = [0, 0];
+  private lastMoveAt = -9;
+  /** CUT was pressed with the stick still straight ahead: the turn may be a moment behind the button. */
+  private cutWait = 0;
   private cutAt = -9;
   /** Career: his feet are all his. Off = "route help": let go of the stick and he runs the called route himself. */
   private ownFeet = false;
@@ -300,6 +310,8 @@ export class PlaySim {
   /** When he last made the break the quarterback was expecting, and when he last called for the ball. */
   onTimeAt = -9;
   callAt = -9;
+  /** The odds of the throw as the quarterback saw them the moment he was called for. */
+  callOdds = 0;
   /** How he goes for the ball in the air: 0 secure it, 1 go up and get it, 2 already running. */
   private grabKind: 0 | 1 | 2 = 0;
   /** His block: when the last press landed, how many, and how long he is on the ground after a cut block. */
@@ -831,12 +843,16 @@ export class PlaySim {
     this.meMove = m > 1 ? [dx / m, dy / m] : [dx, dy];
     if (m >= 0.15) this.stickUsed = true;
   }
+  /** The way he is being told to go: the stick, or for a moment after the thumb comes up, the way it last pointed. */
+  private stickNow(): [number, number] {
+    return this.ownFeet && Math.hypot(...this.meMove) < 0.15 && this.t - this.lastMoveAt < LET_GO ? this.lastMove : this.meMove;
+  }
   /**
    * Plant and cut, anywhere on the field, the way the stick is pointing. What it's worth is what you sold: a corner who
    * has been running with you one way for half a second has to turn his hips, one you've been dancing in front of
    * doesn't. On the mark where the route breaks, the way the route breaks, the quarterback is throwing it on time too.
-   * With the stick straight ahead (or let go) it's a head fake: he gives up a step to make the man lean, and the next
-   * cut is the one that gets him. With route help on, a press just before the mark sharpens the break he makes himself.
+   * Pressed a beat before the stick turns, it waits for the turn. With the stick still straight ahead after that it's a
+   * head fake: the man may lean, he barely breaks stride, and the next cut is the one that gets him. With route help on, a press just before the mark sharpens the break he makes himself.
    */
   cut() {
     this.rec("o", "cut");
@@ -844,9 +860,17 @@ export class PlaySim {
     const e = this.userOff ? this.byId.get(this.userOff) : undefined;
     if (!e || !this.ownFeet || this.phase !== "live" || this.cutCd > 0 || this.meDown > 0) return false;
     this.cutCd = 0.5;
-    const [dx, dy] = this.meMove;
+    const [dx, dy] = this.stickNow();
     const m = Math.hypot(dx, dy);
-    const [ux, uy] = m < 0.15 ? this.stem : [dx / m, dy / m];
+    if (m < 0.15 || (dx * this.stem[0] + dy * this.stem[1]) / m > 0.88) {
+      this.cutWait = CUT_WAIT;
+      return true;
+    }
+    this.plant(e, dx / m, dy / m);
+    return true;
+  }
+  private plant(e: Ent, ux: number, uy: number) {
+    this.cutWait = 0;
     const cos = ux * this.stem[0] + uy * this.stem[1];
     const spam = this.cutHeat * 0.55;
     this.cutHeat += 1;
@@ -859,10 +883,10 @@ export class PlaySim {
           this.say(`lean:${e.id}:${d.id}`);
         }
       }
-      e.vx *= 0.62;
-      e.vy *= 0.62;
+      e.vx *= 0.92;
+      e.vy *= 0.92;
       this.say("cut:fake");
-      return true;
+      return;
     }
     // He plants: how much speed he carries through it is his agility and his feet.
     const keep = clamp(0.5 + (A(e.p, "agi", 70) - 70) * 0.012 + (A(e.p, "rte", 65) - 65) * 0.006, 0.35, 0.92);
@@ -870,7 +894,6 @@ export class PlaySim {
     const v = Math.hypot(e.vx, e.vy) * (1 - sharp * (1 - keep));
     [e.vx, e.vy] = [ux * v, uy * v];
     this.breakNow(e, ux, uy, sharp, (this.stemT >= 0.5 ? 0.35 : this.stemT < 0.28 ? -0.5 : 0) - spam);
-    return true;
   }
   /** The break itself, by his own feet: is it the one on the drawing, and what does it do to the man on him? */
   private breakNow(e: Ent, ux: number, uy: number, sharp: number, extra: number) {
@@ -905,6 +928,7 @@ export class PlaySim {
     this.rec("o", "callBall");
     if (!this.userOff || this.phase !== "live" || this.t - this.callAt < 1.1) return false;
     this.callAt = this.t;
+    this.callOdds = this.open[this.userOff] ?? 0;
     this.say(`call:${this.userOff}`);
     // Everybody else hears it too: a zone defender in the area takes a step his way.
     const e = this.byId.get(this.userOff) as Ent;
@@ -1819,11 +1843,12 @@ export class PlaySim {
    */
   private headed(e: Ent, route: Route | null, T: number): [number, number] {
     const v = Math.hypot(e.vx, e.vy);
-    if (Math.hypot(...this.meMove) < 0.15 || v < 1) return [clamp(e.x + e.vx * 0.2, 1, FIELD_W - 1), e.y + e.vy * 0.2];
+    if (Math.hypot(...this.stickNow()) < 0.15 || v < 1) return [clamp(e.x + e.vx * 0.2, 1, FIELD_W - 1), e.y + e.vy * 0.2];
     if (route && e.wp < route.pts.length) {
       const [wx, wy] = this.wpAt(e, route, e.wp);
       const m = dist(e.x, e.y, wx, wy);
-      if (m > 0.4 && (e.vx * (wx - e.x) + e.vy * (wy - e.y)) / (m * v) > 0.93) {
+      // (He called for it well short of the mark: throw it to where he is going, whatever the drawing says.)
+      if (m > 0.4 && (m < 4 || this.t - this.callAt > CALL_LASTS) && (e.vx * (wx - e.x) + e.vy * (wy - e.y)) / (m * v) > 0.93) {
         const s = { x: e.x, y: e.y, sx: e.sx, sy: e.sy, wp: e.wp, slow: 0, done: false, top: e.top, p: e.p };
         for (let t = 0; t < T; t += 0.05) this.runRoute(s, route, 0.05);
         return [s.x, s.y];
@@ -2693,8 +2718,18 @@ export class PlaySim {
     this.cutCd = Math.max(0, this.cutCd - dt);
     this.blockCd = Math.max(0, this.blockCd - dt);
     this.cutHeat = Math.max(0, this.cutHeat - dt * 0.6);
-    const [dx, dy] = this.meMove;
+    if (Math.hypot(...this.meMove) >= 0.15) [this.lastMove, this.lastMoveAt] = [this.meMove, this.t];
+    const [dx, dy] = this.stickNow();
     const idle = Math.hypot(dx, dy) < 0.15;
+    if (this.cutWait > 0) {
+      // CUT is down and the stick is catching up: go when it turns, or call it a fake when it doesn't.
+      const m = Math.hypot(dx, dy) || 1;
+      const turned = !idle && (dx * this.stem[0] + dy * this.stem[1]) / m <= 0.88;
+      this.cutWait -= dt;
+      if (this.phase !== "live" || this.meDown > 0) this.cutWait = 0;
+      else if (turned) this.plant(e, dx / m, dy / m);
+      else if (this.cutWait <= 0) this.plant(e, ...this.stem);
+    }
     if (this.meDown > 0) {
       // On the ground after going low.
       this.meDown -= dt;
@@ -2787,7 +2822,7 @@ export class PlaySim {
       const m = Math.hypot(...this.stem) || 1;
       this.stem = [this.stem[0] / m, this.stem[1] / m];
     } else if (cos < 0.6) {
-      if (this.stemT > 0.3 && this.cutCd <= 0) this.breakNow(e, ux, uy, clamp((1 - cos) / 1.2, 0, 1) * 0.8, -0.75);
+      if (this.stemT > 0.3 && this.cutCd <= 0) this.breakNow(e, ux, uy, clamp((1 - cos) / 1.2, 0, 1) * 0.9, -0.35);
       else [this.stem, this.stemT] = [[ux, uy], 0];
     }
   }

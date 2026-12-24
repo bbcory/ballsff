@@ -11,7 +11,7 @@
 import type { Rng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { DefLook, Play } from "@/lib/rebuild/play/design";
-import { botRun, botStep, cpuCarry, PlaySim, type Ent, type PlayResult } from "@/lib/rebuild/play/sim";
+import { CALL_LASTS, RING_TIGHT, botRun, botStep, cpuCarry, PlaySim, type Ent, type PlayResult } from "@/lib/rebuild/play/sim";
 import type { Ability } from "@/lib/rebuild/play/stars";
 import type { FootballPos, GrowthEvent } from "../../contract";
 
@@ -552,6 +552,11 @@ export class CareerDown {
 const s_short = (s: DownSetup) => s.togo <= 2;
 const s_pos = (s: DownSetup) => s.pos;
 
+/** Seconds after a call that the quarterback looks nowhere else. */
+const CALL_HOLD = 1.1;
+/** Worst odds he'll still throw on: when his man had a step as he called, and after waiting on one who was covered. */
+const STEP = 0.02;
+const LATE = 0.2;
 /**
  * The computer's quarterback when the person is a receiver or a back. He works through his reads, remembers the ones he
  * has already seen, and throws to the best thing he has found: how sure the catch is, what it gains against what they
@@ -568,7 +573,7 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   if (sim.phase !== "live") return;
   const since = sim.t - sim.callAt;
   // He sees the arm go up a beat after it does, sooner when they know each other.
-  const heard = since >= clamp(0.34 - chem * 0.002, 0.12, 0.34) && since < 1.1;
+  const heard = since >= clamp(0.22 - chem * 0.0014, 0.1, 0.22) && since < CALL_LASTS;
   if (sim.t < (heard ? Math.min(start, 0.75) : start)) return;
   const order = [...sim.targets].sort((a, b) => (a.role === play.read ? -1 : b.role === play.read ? 1 : 0));
   const i = order.findIndex((e) => e.id === me.id);
@@ -585,6 +590,17 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   if (heard && i >= 0) {
     if (!seen.includes(me)) seen.push(me);
     sim.eyes = me.id;
+  }
+  // He asked for it. With a window he gets it (a tight one gets a beat to open up first). Blanketed, the quarterback
+  // holds the ball for him a moment, and one who trusts him gives him a chance at it anyway.
+  // (A back or a tight end is open underneath on nearly every snap: once he has had plenty he waits his turn.)
+  const plenty = !/^(WR|SLOT)/.test(me.role) && fed > 1.5;
+  if (since < CALL_LASTS && i >= 0 && !plenty && sim.pressure < 0.8) {
+    const p = sim.open[me.id] ?? 0;
+    // He had a step when the arm went up: the ball comes out, even if the gap is closing. Otherwise wait for one.
+    const step = sim.callOdds >= RING_TIGHT && p > STEP;
+    if (heard && (step || p >= 0.62 || (p >= RING_TIGHT && since > 0.25) || (since > 0.55 && p > LATE - chem * 0.0015))) return void sim.throwTo(me.id, me.y > 16 ? 0.4 : me.y > 8 ? 0.2 : 0.05);
+    if (since < CALL_HOLD) return;
   }
   const hot = sim.pressure > 0.65;
   const late = clamp((sim.t - start) / 1.5, 0, 1);

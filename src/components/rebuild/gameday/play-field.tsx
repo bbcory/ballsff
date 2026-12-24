@@ -933,7 +933,8 @@ export function PlayField({
       }}
       onPointerMove={(e) => (e.buttons || e.pointerType === "touch") && padMove(e)}
       onPointerUp={padUp}
-      onPointerCancel={padUp}
+      // The phone took the touch away: he didn't let go, so a receiver keeps running the way he was.
+      onPointerCancel={() => (cb.current.career?.job === "skill" ? setStick([0, 0]) : padUp())}
       aria-label={phase === "run" ? "Run" : "Move"}
     >
       <div className="jp-stick-ring" />

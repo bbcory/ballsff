@@ -51,6 +51,52 @@ export function localDelta(dx: number, dy: number): [number, number] {
   return isSideways() ? [dy, -dx] : [dx, dy];
 }
 
+/** How close to a side of the real screen a touch has to start for iPhone to take it as its own back or forward swipe. */
+const EDGE = 48;
+/**
+ * iPhone's own back swipe starts at the phone's left side, and a game drawn sideways has its bottom there: every thumb
+ * coming up from the bottom was dragging the last page in, and the stick lost the finger. Nothing in CSS stops it; the
+ * one thing that does is refusing the touch as it starts (WebKit, iOS 13.4 on). That also swallows the tap, so a
+ * button pressed out there is clicked by hand when the finger comes up on it.
+ */
+const scrolls = (from: Element | null, box: Element) => {
+  for (let n = from; n && n !== box; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return true;
+  return false;
+};
+export function lockEdges(box: HTMLElement): () => void {
+  const taps = new Map<number, { el: HTMLElement; x: number; y: number }>();
+  const start = (e: TouchEvent) => {
+    const w = window.innerWidth;
+    for (const t of Array.from(e.changedTouches)) {
+      const at = t.target instanceof Element ? t.target : null;
+      // (A list that scrolls keeps all but the very edge, so it can still be pulled.)
+      const edge = scrolls(at, box) ? 28 : EDGE;
+      if (t.clientX > edge && t.clientX < w - edge) continue;
+      if (at?.closest("input, textarea, select")) continue;
+      // (Somebody else already refused it, like the field does: he is reading the touch himself.)
+      if (e.defaultPrevented) continue;
+      if (e.cancelable) e.preventDefault();
+      const el = at?.closest<HTMLElement>("button, a, [role='button'], [role='switch'], [role='tab'], label");
+      if (el) taps.set(t.identifier, { el, x: t.clientX, y: t.clientY });
+    }
+  };
+  const end = (e: TouchEvent) => {
+    for (const t of Array.from(e.changedTouches)) {
+      const tap = taps.get(t.identifier);
+      taps.delete(t.identifier);
+      if (tap && e.type === "touchend" && tap.el.isConnected && Math.hypot(t.clientX - tap.x, t.clientY - tap.y) < 24) tap.el.click();
+    }
+  };
+  box.addEventListener("touchstart", start, { passive: false });
+  box.addEventListener("touchend", end);
+  box.addEventListener("touchcancel", end);
+  return () => {
+    box.removeEventListener("touchstart", start);
+    box.removeEventListener("touchend", end);
+    box.removeEventListener("touchcancel", end);
+  };
+}
+
 /** The pause menu is up (solo games stop while it is). */
 let paused = false;
 export const isPaused = () => paused;
@@ -103,6 +149,8 @@ export function GameScreen({ className = "", style: own, team, leaveNote, extra,
     paused = false;
     setMenu(false);
   };
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => (root.current ? lockEdges(root.current) : undefined), [mounted]);
   useEffect(() => {
     // Nothing behind the game scrolls or bounces while it's up.
     const html = document.documentElement;
@@ -146,7 +194,7 @@ export function GameScreen({ className = "", style: own, team, leaveNote, extra,
     : style;
   const box = (
     <PauseCtx.Provider value={pause}>
-      <div className={`rebuild fixed z-[1000] ${side ? "" : "inset-0"} ${className}`} style={turned} data-no-swipe-back data-no-pull>
+      <div ref={root} className={`rebuild fixed z-[1000] ${side ? "" : "inset-0"} ${className}`} style={turned} data-no-swipe-back data-no-pull>
         {children}
         {menu && (
           <div className="absolute inset-0 z-[80] flex items-center justify-center bg-background/85" style={{ touchAction: "none" }}>

@@ -179,3 +179,6 @@
 - Levels: 0 everything, 1 fewer pixels and a smaller shadow picture, 2 no blur and shadows every other picture, 3 no glow, shadows, blades or edge smoothing. Measured by the time between pictures, remembered two weeks (`bb-field-look`). Low Power Mode (30 a second whatever is drawn) is recognized and doesn't cost quality.
 - Big opaque ground is drawn nearest first (`renderOrder`); keep it that way, the turf shader is the most expensive thing on screen.
 - Before and after pictures: `scripts/athlete/football/look.ts` (seven fixed moments, `?tier=0..3`; an older copy with `OLD=`).
+
+### The back swipe inside a game (Dec 24, 2026)
+- `sideways.tsx` `lockEdges`: a game drawn sideways has its bottom at the phone's left side, where iPhone's own back swipe starts. `data-no-swipe-back` only turns off the app's version. The phone's is stopped only by refusing the touch at `touchstart` near the sides, and taps there are then clicked by hand. Every game screen, all sports, gets it from `GameScreen`; a new full-screen game that doesn't use `GameScreen` has to call it.

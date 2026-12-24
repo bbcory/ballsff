@@ -199,6 +199,45 @@ describe("career football: one down, graded on his own job", () => {
     expect(open("work")).toBeGreaterThan(open("mash") * 1.15);
   }, 60_000);
 
+  it("nothing stops him at a cut: CUT pressed early, or a thumb crossing the middle, keeps his speed", () => {
+    const wr = L(6).WR[0]!;
+    for (const how of ["fake", "early", "cross", "turn"] as const) {
+      const d = down("WR", wr.id, 4, PASS_PLAYS.find((p) => p.id === "slants")!, 0);
+      d.sim.moveMe(0, 1);
+      d.sim.snap();
+      let slow = 1;
+      for (let i = 0; i < 110; i++) {
+        if (i === 60 && how !== "turn") d.sim.cut();
+        if (i === 60 && how === "cross") d.sim.moveMe(0, 0);
+        if (i === (how === "turn" ? 60 : 68) && how !== "fake") d.sim.moveMe(0.7, 0.7);
+        d.sim.step();
+        if (i >= 60 && d.sim.phase === "live") slow = Math.min(slow, Math.hypot(d.me.vx, d.me.vy) / d.me.top);
+      }
+      expect(slow, how).toBeGreaterThan(0.6);
+      if (how !== "fake") expect(d.me.vx, how).toBeGreaterThan(2);
+    }
+  });
+
+  it("he calls with a window and it comes his way most of the time", () => {
+    const wr = L(6).WR[0]!;
+    let [asked, came] = [0, 0];
+    for (let k = 0; k < 200; k++) {
+      const d = down("WR", wr.id, k, PASS_PLAYS[k % PASS_PLAYS.length]!, 50);
+      if (!(d.sim.routes as Record<string, unknown>)[d.me.role]) continue;
+      d.sim.moveMe(0, 1);
+      d.sim.snap();
+      let called = false;
+      for (let i = 0; i < 1200 && !d.sim.result; i++) {
+        if (d.sim.phase === "live" && d.sim.t > 1) d.sim.moveMe(d.me.x > 20 ? -0.8 : 0.8, 0.6);
+        if (!called && d.sim.phase === "live" && d.sim.t > 1.1 && d.sim.rings[wr.id]! >= 1) called = d.sim.callBall();
+        d.step();
+      }
+      if (called) (asked++, (came += d.report().extra["tgt"] ? 1 : 0));
+    }
+    expect(asked).toBeGreaterThan(40);
+    expect(came / asked).toBeGreaterThan(0.68);
+  }, 60_000);
+
   it("calling for it open gets him the ball; calling for it covered costs him", () => {
     const wr = L(6).WR[1]!;
     const run = (call: boolean) => {
