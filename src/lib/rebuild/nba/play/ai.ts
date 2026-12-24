@@ -226,7 +226,10 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
     const roll = rng.next();
     sim.setPlay(PLAYS[roll < 0.32 ? 0 : roll < 0.62 ? 1 : roll < 0.76 ? 2 : roll < 0.86 ? 3 : 4]!);
   }
-  const left = sim.clock / HZ;
+  // In a Career game the computer plays with some pace: it attacks as if the clock were already part way down, sooner
+  // with weaker shooters (who would wait all day for a look a pro would call good).
+  const real = sim.clock / HZ;
+  const left = sim.career && real > 5 ? Math.max(5, real - 7) : real;
   const d = sim.ents[h.man];
   const rim = rimDist(h.x, h.y);
   // Steer: at the rim, around his man on the side with more room.
@@ -252,8 +255,8 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
   const sn = Math.sin(bend * side2);
   // Attack in bursts (more for slashers, always when his man is beaten or the clock is low); otherwise hold and look.
   const beaten = !!d && (d.stun > 3 || rimDist(d.x, d.y) > rim + 0.3);
-  if (sim.n % 45 === 0) sim.drive = rng.next() < 0.14 + (h.pl.td.rim - 50) * 0.004 + (h.pl.a.ath - 70) * 0.003 + (h.pl.td.us - 50) * 0.004 ? sim.n + 90 : 0;
-  const settle = sim.playT < 55 && sim.play !== "motion";
+  if (sim.n % 45 === 0) sim.drive = rng.next() < 0.14 + (h.pl.td.rim - 50) * 0.004 + (h.pl.a.ath - 70) * 0.003 + (h.pl.td.us - 50) * 0.004 + (sim.career ? 0.24 : 0) ? sim.n + 90 : 0;
+  const settle = sim.playT < (sim.career ? 25 : 55) && sim.play !== "motion";
   // Bringing it up, or out on the break with nobody back: just go.
   const far = rim > 33;
   const go = far || (!settle && ((beaten && rim < 26) || left < 5 || sim.n < sim.drive || rim < 9));
@@ -268,7 +271,7 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
   if (sim.n % 5 !== 0) return;
   // The ball just gets away sometimes (a travel, a pass into the seats): the engine's share of turnovers that
   // nobody steals, more for a loose handle. Only the computer does this; a person's mistakes are his own.
-  if (rng.next() < 0.00042 * (1 + (72 - h.pl.a.hnd) * 0.025)) return sim.turnover("clock", null, null);
+  if (rng.next() < 0.00042 * (1 + (72 - h.pl.a.hnd) * 0.025)) return sim.turnover("clock", null, null, "strip", true);
   const now = sim.peek(h);
   const open = now.spot === 0 ? sim.openness(h) : Math.min(sim.openness(h), sim.openSoon(h) + 0.12);
   // A jumper is judged by how open he will be when it leaves his hand, not when he starts it.
@@ -278,13 +281,13 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
   // His share of the offense: a star takes looks a role player passes up, and the ball finds him.
   const use = (h.pl.td.us - 50) * 0.0045;
   // Early in a trip a team runs its stuff before settling for a jumper.
-  const cont = clamp(0.5 + (left - 2) * 0.04, 0.5, 1.2) - use + (sim.playT < 200 && now.spot !== 0 ? 0.14 : 0);
+  const cont = clamp(0.5 + (left - 2) * 0.04, 0.5, 1.2) - use + (sim.playT < (sim.career ? 90 : 200) && now.spot !== 0 ? 0.14 : 0);
   const shoot = () => {
     const sigma = sim.opts.thumb?.[side] ?? null;
     sim.gather(h, sigma === null);
     if (sigma !== null && h.shot) h.shot.plan = Math.max(2, h.shot.ideal + Math.round(rng.normal() * sigma));
   };
-  if (left < 1.6) return shoot();
+  if (real < 1.9) return shoot();
   if (read.kind === "dunk") return shoot();
   if (read.spot === 0 && rim < 4.9) {
     if (open > -0.8 || left < 5 || rng.next() < 0.25) return shoot();
@@ -311,7 +314,7 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
   }
   // He called for it and he is the best look: it comes now, not on the next beat.
   if (best && best === person && calling && sim.playT > 30 && h.caught > 20 && rng.next() < 0.3 + sim.cred * 0.004) return sim.throwBall(h, best.i);
-  if (best && sim.playT > 50 && h.caught > 45 && sim.n % 20 === 0 && rng.next() < 0.45) return sim.throwBall(h, best.i);
+  if (best && sim.playT > (sim.career ? 25 : 50) && h.caught > (sim.career ? 28 : 45) && sim.n % 20 === 0 && rng.next() < (sim.career ? 0.7 : 0.45)) return sim.throwBall(h, best.i);
   // Nothing there: put a move on his man now and then.
   if (d && blocked && h.cd === 0 && sim.playT > 40 && rng.next() < 0.16) {
     const lx = -uy * side2;

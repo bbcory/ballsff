@@ -13,7 +13,7 @@
  */
 import { CT } from "./court";
 import { IDEAL, LIFT, SHOT } from "./shot";
-import { COVERS, HZ, IN, PLAYS, type Ent, type Ev, type HoopSim, type ShotKind } from "./sim";
+import { COVERS, HZ, IN, MOVES, PLAYS, type MoveKind, type Ent, type Ev, type HoopSim, type ShotKind } from "./sim";
 
 const PHASES = ["live", "dead", "ft", "final"] as const;
 const BALL = ["held", "shot", "pass", "loose", "net"] as const;
@@ -132,7 +132,7 @@ export class HostLink {
       // He may only throw to his own teammates.
       const t = sim.ents[Math.round(a)];
       sim.pass(g, t && t.team === g ? t.i : -1);
-    } else if (code === IN.move) sim.dribble(g);
+    } else if (code === IN.move) sim.dribble(g, MOVES[Math.round(a) - 1], Math.sign(b));
     else if (code === IN.play && PLAYS[a]) sim.callPlay(g, PLAYS[a]!);
     else if (code === IN.contest) sim.contest(g);
     else if (code === IN.steal) sim.steal(g);
@@ -293,8 +293,8 @@ export class GuestLink {
   pass(to = -1) {
     this.out.push([IN.pass, to, 0]);
   }
-  dribble() {
-    this.out.push([IN.move, 0, 0]);
+  dribble(kind?: MoveKind, lr = 0) {
+    this.out.push([IN.move, kind ? MOVES.indexOf(kind) + 1 : 0, Math.sign(lr)]);
   }
   callPlay(play: (typeof PLAYS)[number]) {
     this.out.push([IN.play, PLAYS.indexOf(play), 0]);

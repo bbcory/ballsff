@@ -10,9 +10,10 @@
 import { BONES, JOINTS, LIBRARY, PARENT } from "./athlete-data";
 
 const NB = BONES.length;
-const { n: N, size: SIZE, keep: KEEP, segs: SEGS } = LIBRARY;
+const { n: N, size: SIZE, keep: KEEP, segs: SEGS, moves: MOVES } = LIBRARY;
 const K = KEEP.length;
-/** What a frame ends with: hips x y z, speed left and forward, turn, planted feet. */
+/** What a frame ends with: hips x y z, speed left and forward, turn, planted feet, and the ball he is dribbling (0 = none;
+ *  + the right hand, − the left: 2000 in it, 1…999 = loose and that far on its way to it). */
 const TAIL = K * 3;
 /** When the question looks ahead to. */
 const AHEAD = [0.17, 0.37, 0.67] as const;
@@ -40,7 +41,10 @@ interface Data {
   scale: Float32Array;
   /** Frames left in the recording from here, and whether he has a ball. */
   left: Int16Array;
+  /** 0 no ball, 1 a sharp dribble, 3 a lazy one (only if nothing else fits). */
   ball: Uint8Array;
+  /** While the ball is in his hand: how far through having it (0 just took it, 1 about to push it down). */
+  phase: Float32Array;
 }
 let data: Data | null = null;
 export const libraryReady = () => !!data;
@@ -107,6 +111,19 @@ export function setLibrary(raw: Int16Array) {
       feet.set(p, i * 6 + s * 3);
     }
   }
+  const phase = new Float32Array(N);
+  for (const [from, len] of SEGS)
+    for (let j = 0; j < len; ) {
+      const on = (k: number) => Math.abs(at(raw, from + k, TAIL + 7)) >= 2000;
+      if (!on(j)) {
+        j++;
+        continue;
+      }
+      let k = j;
+      while (k < len && on(k)) k++;
+      for (let q = j; q < k; q++) phase[from + q] = (q - j + 0.5) / (k - j);
+      j = k;
+    }
   for (const [from, len, b] of SEGS)
     for (let j = 0; j < len; j++) {
       const i = from + j;
@@ -180,7 +197,7 @@ export function setLibrary(raw: Int16Array) {
     for (const k of g) scale[k] = WEIGHT[k]! / sd / Math.sqrt(g.length);
   }
   for (let i = 0; i < N * 2; i++) for (let k = 0; k < F; k++) feat[i * F + k] = (feat[i * F + k]! - mean[k]!) * scale[k]!;
-  data = { raw, feat, mean, scale, left, ball };
+  data = { raw, feat, mean, scale, left, ball, phase };
 }
 
 const SWAP = BONES.map((n, i) => (i < 5 ? i : idx(`${n.slice(0, -1)}${n.endsWith("p") ? "n" : "p"}`)));
@@ -206,6 +223,10 @@ export interface Want {
   hip: number;
   ball: boolean;
   snap: boolean;
+  /** Dribbling: the hand it is in or going to (1 right, −1 left), how far through the bounce (−1 = in his hand), and the hand it is safer in. */
+  hand?: number;
+  loose?: number;
+  safe?: number;
 }
 
 export class Matcher {
@@ -222,6 +243,42 @@ export class Matcher {
   private gapT = 9;
   /** Rotations (4 a bone), then hips, then how planted each foot is. */
   readonly pose = new Float32Array(NB * 4 + 5);
+  /** The ball in the recording he is in, right now: same code as the library's. */
+  get ballCode() {
+    if (!data || this.i < 0) return 0;
+    const c = at(data.raw, this.f < 0.5 ? this.i : Math.min(this.i + 1, this.i + data.left[this.i]!), TAIL + 7);
+    return this.flip ? -c : c;
+  }
+  /** Steps left of a dribble move he is locked in, and how fast it plays. */
+  private lock = 0;
+  private lockPace = 1;
+  /** Plays a recorded dribble move: the one that starts in this hand and is closest to how he stands now. False if there is none. */
+  force(kind: string, hand: number, T: number): boolean {
+    const D = data;
+    if (!D) return false;
+    let best = 1e9;
+    let pick: [number, number, boolean] | null = null;
+    for (const [k, from, len, side] of MOVES) {
+      if (k !== kind) continue;
+      const flip = side !== hand;
+      let c = 0;
+      if (this.i >= 0) {
+        const a = ((this.flip ? N : 0) + this.i) * F;
+        const b = ((flip ? N : 0) + from) * F;
+        for (let g = FT; g < FT + 6; g++) c += (D.feat[a + g]! - D.feat[b + g]!) ** 2;
+      }
+      // (Not the same one every time.)
+      if (from === this.lastMove) c += 2;
+      if (c < best) [best, pick] = [c, [from, len, flip]];
+    }
+    if (!pick) return false;
+    this.lastMove = pick[0];
+    this.jump(pick[0], pick[2]);
+    this.lock = pick[1] - 3;
+    this.lockPace = pick[1] / 30 / T;
+    return true;
+  }
+  private lastMove = -1;
   private had = false;
   private old = { v: 0, l: 0 };
   /** The speed of the recording he is in, for whoever wants to know. */
@@ -286,14 +343,21 @@ export class Matcher {
       w = { ...w, vl: w.vl / creep, vf: w.vf / creep, al: 0, af: 0 };
       v /= creep;
     }
-    if (w.snap) this.i = -1;
+    if (w.snap) {
+      this.i = -1;
+      this.lock = 0;
+    }
     if (this.i >= 0) {
       // On through the recording, a little quicker or slower so its ground covers his.
       const rv = this.speed;
       const want = rv > 0.35 && v > 0.2 ? Math.max(0.78, Math.min(1.28, v / rv)) : 1;
       this.creep = creep;
       this.pace += (want - this.pace) * Math.min(1, w.dt * 10);
-      this.f += w.dt * 30 * this.pace * creep;
+      if (this.lock > 0) {
+        this.lock -= w.dt * 30 * this.lockPace;
+        this.f += w.dt * 30 * this.lockPace;
+        if (!w.ball) this.lock = 0;
+      } else this.f += w.dt * 30 * this.pace * creep;
       while (this.f >= 1 && D.left[this.i]! > 0) {
         this.f -= 1;
         this.i++;
@@ -303,7 +367,8 @@ export class Matcher {
     this.next -= w.dt;
     // Ask again at once when he is told to do something else (a stop, a cut), or the recording is running out.
     const jolt = Math.hypot(w.vf - this.old.v, w.vl - this.old.l) > 0.55 + v * 0.1;
-    if (this.i < 0 || this.next <= 0 || D.left[this.i]! < 3 || (jolt && this.next < 0.075)) {
+    if (this.lock > 0 && this.i >= 0 && D.left[this.i]! > 1) this.next = 0;
+    else if (this.i < 0 || this.next <= 0 || D.left[this.i]! < 3 || (jolt && this.next < 0.075)) {
       this.next = 0.12;
       this.old.v = w.vf;
       this.old.l = w.vl;
@@ -379,14 +444,29 @@ export class Matcher {
       for (let g = FT; g < F; g++) c += (D.feat[o + g]! - _w[g]!) ** 2;
       return c;
     };
+    const held = this.i >= 0 && Math.abs(this.ballCode) >= 2000 ? D.phase[this.i]! : 0;
     // Carrying on is worth something: he only jumps for a clearly better moment.
-    const here = this.i >= 0 && D.left[this.i]! > 6 ? cost((this.flip ? N : 0) + this.i, 1e9) * 0.72 - 0.06 : 1e9;
+    const here = this.i >= 0 && D.left[this.i]! > 6 && !!D.ball[this.i] === w.ball ? cost((this.flip ? N : 0) + this.i, 1e9) * 0.72 - 0.06 : 1e9;
     let best = -1;
     let low = here;
     for (let s = 0; s < 2; s++)
       for (let i = s; i < N; i += 2) {
         if (D.left[i]! < 9) continue;
-        const extra = D.ball[i] ? (w.ball ? 0 : 0.35) : w.ball ? 0.12 : 0;
+        let extra = D.ball[i] ? (w.ball ? 0 : 0.5) : w.ball ? 6 : 0;
+        if (w.ball && w.hand && D.ball[i]) {
+          // The ball is where it is: he can only join a dribble that has it in the same hand, about as far through.
+          const c0 = at(D.raw, i, TAIL + 7) * (s ? -1 : 1);
+          const h = c0 > 0 ? 1 : -1;
+          const u = Math.abs(c0) >= 2000 ? -1 : Math.abs(c0) / 1000;
+          if (h !== w.hand) extra += 2.5;
+          if (u < 0 !== (w.loose ?? -1) < 0) extra += 0.5;
+          else if (u >= 0) extra += Math.abs(u - w.loose!) * 0.6;
+          // (Never back to the start of holding it: that is how a dribble turns into standing there with it.)
+          else if (D.phase[i]! < held) extra += 0.25 + (held - D.phase[i]!) * 1.6;
+          else extra += (D.phase[i]! - held) * 0.25;
+          if (D.ball[i] === 3) extra += 0.45;
+          if (w.safe && h !== w.safe) extra += 0.12;
+        }
         if (extra >= low) continue;
         const c = cost(i + s * N, low - extra) + extra;
         if (c < low) [low, best] = [c, i + s * N];

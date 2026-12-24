@@ -96,6 +96,10 @@ export function HoopSettings({ prefs, update }: { prefs: HoopPrefs; update: (nex
       <Pick title="Camera" value={prefs.cam} options={CAMS} onPick={(c) => update({ cam: c })} />
       <Pick title="Sound" value={prefs.sound ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ sound: v === "on" })} />
       <Pick title="Vibration" value={prefs.buzz ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ buzz: v === "on" })} />
+      <div className="mt-3 text-[11px] font-semibold text-muted-foreground">Dribble moves</div>
+      <p className="mt-1 text-[12px] leading-snug">
+        Tap MOVE and the stick picks: across is a crossover, at the rim a blow-by, back a step back, still a hesitation. Flick MOVE up for an in and out, sideways for behind the back, down for a spin. Tap again right away to string another on, like between the legs.
+      </p>
     </div>
   );
 }

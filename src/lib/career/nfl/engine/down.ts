@@ -11,7 +11,7 @@
 import type { Rng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { DefLook, Play } from "@/lib/rebuild/play/design";
-import { botRun, botStep, PlaySim, type Ent, type PlayResult } from "@/lib/rebuild/play/sim";
+import { botRun, botStep, cpuCarry, PlaySim, type Ent, type PlayResult } from "@/lib/rebuild/play/sim";
 import type { Ability } from "@/lib/rebuild/play/stars";
 import type { FootballPos, GrowthEvent } from "../../contract";
 
@@ -146,7 +146,9 @@ export class CareerDown {
     if (sim.result) return;
     // The men the computer plays.
     this.sawThrow();
-    if (this.job === "def") botStep(sim);
+    const caught = sim.phase === "run" && sim.o.play.kind !== "run" && !sim.scramble && sim.ball.held !== sim.qb.id;
+    if (caught && !this.mine) cpuCarry(sim);
+    else if (this.job === "def") botStep(sim);
     else if (sim.phase === "live" && this.job === "skill") cpuQuarterback(sim, me, this.s.chem, this.s.fed ?? 0);
     else if (sim.phase === "run" && !this.mine) {
       if (sim.o.play.kind !== "pass") botStep(sim);

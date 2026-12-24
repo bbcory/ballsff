@@ -14,9 +14,10 @@ import { freshSeed } from "@/lib/games/rng";
 import { haptic } from "@/lib/haptics";
 import { spotName } from "@/lib/rebuild/nba/play/court";
 import { tapeOf } from "@/lib/rebuild/nba/play/tape";
-import { COVER_HINT, COVER_NAME, HoopSim, HZ, MOVE_NAME, PLAY_HINT, PLAY_NAME, toPlayer, type Cover, type Ent, type Ev, type Grade, type PlayId, type PPlayer } from "@/lib/rebuild/nba/play/sim";
+import { COVER_HINT, COVER_NAME, FLICKS, HoopSim, HZ, MOVE_NAME, PLAY_HINT, PLAY_NAME, toPlayer, type Cover, type Ent, type Ev, type Grade, type MoveKind, type PlayId, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { loadNbaPack } from "@/lib/rebuild/nba/store";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
+import { loadAthletes } from "../../athlete/athlete";
 import { GameScreen, isPaused, localDelta, localXY, usePause } from "../../gameday/sideways";
 import type { Court3D, CourtKit } from "./court3d";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
@@ -92,7 +93,8 @@ export interface Pad {
   shootDown(): void;
   shootUp(): void;
   pass(to?: number): void;
-  dribble(): void;
+  /** A dribble move: the stick picks, unless he asks for one (`lr` = which way he flicked, on the floor). */
+  dribble(kind?: MoveKind, lr?: number): void;
   callPlay(play: PlayId): void;
   contest(): void;
   steal(): void;
@@ -240,6 +242,13 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const [tally, setTally] = useState({ fga: 0, fgm: 0, tpa: 0, tpm: 0, run: 0 });
   const [read, setRead] = useState("");
   const [tip, setTip] = useState(true);
+  const [teach, setTeach] = useState(() => {
+    try {
+      return !localStorage.getItem("bb-hoop-moves");
+    } catch {
+      return false;
+    }
+  });
   const [mode, setMode] = useState<Mode>(online ? "game" : (open ?? "shoot"));
   const [cover, setCover] = useState<Cover>("man");
   const five = mode !== "shoot";
@@ -269,6 +278,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** The ratings behind the two small buttons and the big one, for whoever you are right now. */
   const [rate, setRate] = useState<[number, number, number]>([0, 0, 0]);
   const [loose, setLoose] = useState(false);
+  /** What SHOOT would be from here on the drive ("DUNK", "LAY-UP", or "" for a shot). */
+  const [fin, setFin] = useState("");
   const [lab, setLab] = useState<{ big: string; top: string; low: string; cards: boolean } | null>(null);
   const [no3d, setNo3d] = useState(false);
   /** How many times the phone took the graphics away: the court comes back lighter twice, the third time the screen says so. */
@@ -315,6 +326,41 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const pointRef = useRef(point);
   pointRef.current = point;
   const swung = useRef(false);
+  /** MOVE: a tap lets the stick pick the move, a flick asks for one. */
+  const flick = useRef<{ id: number; x: number; y: number; wait: ReturnType<typeof setTimeout> } | null>(null);
+  const flickDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const has = (() => {
+      const m = onlineRef.current?.sim ?? sim.current;
+      const b = m?.ball;
+      return !!m && !!b && b.state === "held" && m.ents[b.holder]?.side === 0 && m.ents[b.holder]?.i === m.ctrl[0];
+    })();
+    if (!has) return pad.current.dribble();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (flick.current) clearTimeout(flick.current.wait);
+    const fire = () => {
+      if (!flick.current) return;
+      flick.current = null;
+      pad.current.dribble();
+    };
+    flick.current = { id: e.pointerId, x: e.clientX, y: e.clientY, wait: setTimeout(fire, 110) };
+  };
+  const flickMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const f = flick.current;
+    if (!f || f.id !== e.pointerId) return;
+    const [dx, dy] = localDelta(e.clientX - f.x, e.clientY - f.y);
+    if (Math.hypot(dx, dy) < 14) return;
+    clearTimeout(f.wait);
+    flick.current = null;
+    if (Math.abs(dx) > Math.abs(dy)) pad.current.dribble(FLICKS.side, (court.current?.steer(dx, 0) ?? [dx])[0]);
+    else pad.current.dribble(dy < 0 ? FLICKS.up : FLICKS.down);
+  };
+  const flickUp = () => {
+    const f = flick.current;
+    if (!f) return;
+    clearTimeout(f.wait);
+    flick.current = null;
+    pad.current.dribble();
+  };
   const meter = useRef<HTMLDivElement>(null);
   const meterFill = useRef<HTMLDivElement>(null);
   const meterGood = useRef<HTMLDivElement>(null);
@@ -368,7 +414,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       setLost((n) => n + 1);
     };
     cv.addEventListener("webglcontextlost", gone);
-    import("./court3d").then((m) => {
+    // The players' bodies come first: a court that starts without them shows everybody as somebody else.
+    const bodies = loadAthletes("nba").catch(() => undefined);
+    const late = new Promise<void>((ok) => setTimeout(ok, 9000));
+    import("./court3d").then(async (m) => {
+      await Promise.race([bodies, late]);
       if (dead) return;
       if (!m.canCourt()) return setNo3d(true);
       try {
@@ -400,7 +450,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     shootDown: () => sim.current?.shootDown(tmRef.current),
     shootUp: () => sim.current?.shootUp(tmRef.current),
     pass: (to = -1) => sim.current?.pass(tmRef.current, to),
-    dribble: () => sim.current?.dribble(tmRef.current),
+    dribble: (kind, lr) => sim.current?.dribble(tmRef.current, kind, lr),
     callPlay: (p) => sim.current?.callPlay(tmRef.current, p),
     contest: () => sim.current?.contest(tmRef.current),
     steal: () => sim.current?.steal(tmRef.current),
@@ -449,7 +499,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setWord({ id: ev.n, text: `BLOCKED · ${surname(s.ents[ev.by]!.pl.n)}`, good: (sideRef.current === 1) });
       } else if (ev.k === "clock") {
         buzz("warning");
-        setWord({ id: ev.n, text: "SHOT CLOCK", good: (sideRef.current === 1) });
+        setWord({ id: ev.n, text: ev.lost ? "LOST IT OUT OF BOUNDS" : "SHOT CLOCK", good: (sideRef.current === 1) });
       } else if (ev.k === "move" && ev.e === s.ctrl[0] && sideRef.current === 0) {
         const won = ev.timed && ev.beat >= 12;
         buzz(won ? "medium" : "light");
@@ -571,6 +621,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         readAt = now;
         const r = s.peek(me);
         const man = s.ents[me.man];
+        const hasIt = me.side === 0 && s.ball.state === "held" && s.ball.holder === me.i && s.phase === "live";
+        setFin(hasIt && r.kind === "dunk" ? "DUNK" : hasIt && r.kind === "layup" ? "LAY-UP" : "");
         setRead(me.side === 1 ? (man ? `Guarding ${surname(man.pl.n)}` : "") : `${spotName(me.x, me.y)} · ${Math.round(r.base * 100)}%`);
         if (s.phase === "ft" && me.side === 0) setRead(`Free throw · ${Math.round((0.474 + (me.pl.a.ft - 35) * 0.00746) * 100)}%`);
         setLoose(s.loose());
@@ -864,6 +916,26 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </div>
         )}
 
+        {teach && five && !side && (lab ? lab.low === "MOVE" : true) && (
+          <button
+            type="button"
+            onClick={() => {
+              setTeach(false);
+              try {
+                localStorage.setItem("bb-hoop-moves", "1");
+              } catch {
+                /* private mode */
+              }
+            }}
+            className="absolute bottom-[196px] w-[236px] rounded-xl border border-border bg-background/90 p-3 text-left text-[12px] leading-snug"
+            style={{ right: "calc(var(--side-r, 0px) + 96px)" }}
+          >
+            <span className="block font-semibold">Dribble moves</span>
+            Tap MOVE and the stick picks: across is a crossover, at the rim a blow-by, back a step back, still a hesitation. Flick it up for an in and out, sideways for behind the back, down for a spin. Tap again right away to string another on.
+            <span className="mt-1.5 block font-semibold text-primary">Got it</span>
+          </button>
+        )}
+
         {/* Right thumb: SHOOT. */}
         {five && (
           <>
@@ -880,7 +952,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             <button
               type="button"
               aria-label={side ? "Switch player" : "Dribble move"}
-              onPointerDown={() => (side ? pad.current.swap() : pad.current.dribble())}
+              onPointerDown={(e) => (side ? pad.current.swap() : flickDown(e))}
+              onPointerMove={flickMove}
+              onPointerUp={flickUp}
+              onPointerCancel={flickUp}
               className={`absolute bottom-[26px] h-[68px] w-[68px] rounded-full border-2 border-foreground/60 bg-background/55 text-[12px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background ${lab && !lab.low ? "hidden" : ""}`}
               style={{ right: "calc(var(--side-r, 0px) + 138px)", touchAction: "none" }}
             >
@@ -906,7 +981,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             className="nbp-shoot h-[92px] w-[92px] rounded-full border-2 border-foreground/70 bg-background/55 text-sm font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
             style={{ touchAction: "none" }}
           >
-            {loose ? "JUMP" : lab ? lab.big : side ? "CONTEST" : "SHOOT"}
+            {loose ? "JUMP" : fin && !side ? fin : lab ? lab.big : side ? "CONTEST" : "SHOOT"}
           </button>
         </div>
         {online?.over}

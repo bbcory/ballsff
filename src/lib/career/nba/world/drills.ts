@@ -9,7 +9,7 @@
  */
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import { CT, rimDist } from "@/lib/rebuild/nba/play/court";
-import { HZ, HoopSim, topOf, type Ent, type Ev, type PPlayer } from "@/lib/rebuild/nba/play/sim";
+import { HZ, HoopSim, topOf, type Ent, type Ev, type MoveKind, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { NPos } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer } from "../../contract";
 import { fullMate, makeMate } from "./people";
@@ -35,7 +35,7 @@ export const DRILL_PLAY: Record<DrillId, Def> = {
   pull: { name: "Off the dribble", how: "Get your man leaning with MOVE, then pull up inside the three-point line. A clean look counts even when it misses.", reps: 6, limit: 8, side: 0 },
   finish: { name: "Finish through contact", how: "Drive at the big man and score at the rim. Drawing the foul counts too.", reps: 6, limit: 7, side: 0 },
   post: { name: "Post moves", how: "You catch it on the block with a man on your back. Use MOVE to turn him, then score close.", reps: 6, limit: 8, side: 0 },
-  cones: { name: "Handle through traffic", how: "Weave down the line of men, one side and then the other. Press MOVE as you reach each one, then lay it in.", reps: 3, limit: 14, side: 0 },
+  cones: { name: "Handle through traffic", how: "Weave down the line of men, one side and then the other. Press MOVE as you reach each one, then lay it in.", reps: 3, limit: 13, side: 0 },
   pnr: { name: "Pick-and-roll reads", how: "Come off the screen and make the right play. A basket off your pass is worth the most.", reps: 6, limit: 12, side: 0 },
   slide: { name: "Stay in front", how: "Keep him out of the paint. Slide with the stick, go up with CONTEST when he shoots.", reps: 6, limit: 14, side: 1 },
   rim: { name: "Protect the rim", how: "He's coming downhill. Meet him, stay down until he goes up, then CONTEST.", reps: 6, limit: 12, side: 1 },
@@ -163,9 +163,9 @@ export class Drill {
   pass(to = -1) {
     if (this.live() && this.kind === "pnr" && this.has()) this.sim.pass(0, to);
   }
-  move() {
+  move(kind?: MoveKind, lr = 0) {
     if (!this.live() || this.def.side === 1 || !this.words().low) return;
-    this.sim.dribble(0);
+    this.sim.dribble(0, kind, lr);
   }
   steal() {
     if (this.live() && this.kind === "slide") this.sim.steal(1);
@@ -344,6 +344,7 @@ export class Drill {
     const c = WEAVE[k];
     return c ? [c[0] + (k % 2 === this.done.length % 2 ? 4 : -4), c[1]] : [CT.rimX, CT.rimY + 3];
   }
+  private shook = -1;
   private run() {
     if (this.wait > 0) return;
     const me = this.mine();
@@ -417,7 +418,11 @@ export class Drill {
     }
     if (ev.k === "move" && ev.e === me.i && this.kind === "cones") {
       const c = WEAVE[this.gate];
-      if (c && Math.hypot(me.x - c[0], me.y - c[1]) < 7.5) this.moved += 0.5;
+      if (c && Math.hypot(me.x - c[0], me.y - c[1]) < 7.5 && this.shook !== this.gate) {
+        // One a man: stringing three together on the same cone is showing off, not work.
+        this.shook = this.gate;
+        this.moved += 0.5;
+      }
     }
     switch (this.kind) {
       case "spot":
@@ -430,7 +435,7 @@ export class Drill {
         return;
       case "cones":
         if (ev.k === "make" || ev.k === "miss") {
-          const par = 46 / topOf(me.pl, true) + 1.9;
+          const par = 46 / topOf(me.pl, true) + 1.35;
           const pace = clamp01(1 - (this.t / HZ / par - 1) / 0.5);
           const clean = clamp01(this.moved / 6);
           this.end(clean * 0.5 + pace * 0.3 + (ev.k === "make" ? 0.2 : 0), clean > 0.8 ? "Clean all the way down" : clean > 0.45 ? "Clipped one" : "Wrong side");

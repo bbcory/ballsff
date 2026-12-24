@@ -104,8 +104,9 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     return outfit ? { [sess.me.id]: outfit } : undefined;
   }, [ask, sess]);
   useEffect(() => void import("../world").catch(() => undefined), []);
+  const looks = useMemo(() => ({ [sess.me.id]: { skin: ask.player.look.skin, hair: ask.player.look.hair } }), [ask, sess]);
   const down = beat?.down ?? null;
-  const career = useMemo(() => (down ? { me: sess.me.id, job, step: () => down.step(), anims: sess.anims, gear } : undefined), [down, sess, job, gear]);
+  const career = useMemo(() => (down ? { me: sess.me.id, job, step: () => down.step(), anims: sess.anims, gear, looks } : undefined), [down, sess, job, gear, looks]);
   // After a down, move on by itself if the person doesn't.
   useEffect(() => {
     if (stage !== "after" || !rep) return;

@@ -91,6 +91,10 @@ export interface ShotRead {
   base: number;
 }
 
+/** How far out a drive becomes a finish, in feet, and the extra steps it takes him to get there from `dist`. */
+export const DRIVE = 12;
+export const strideSteps = (dist: number) => Math.round(clamp((dist - 6) * 2.4, 0, 15));
+
 /** How far out he can take off from and still throw it down, in feet (0 = he doesn't dunk). Legs first, then height. */
 export function dunkReach(a: NAttrs, ht: number, f?: Fine): number {
   // A Career player's dunking is its own rating (with his vertical), so it counts for more than finishing did.
@@ -108,14 +112,18 @@ export function readShot(a: NAttrs, ht: number, x: number, y: number, open: numb
   // Close in and going to the basket it is a lay-up; a big athlete throws it down.
   const reach = dunkReach(a, ht, f);
   // On the move he takes off from further out; standing under it only a big man goes straight up.
-  const jam = lob || (dist <= reach && (toward > 0.3 ? open > -0.55 - reach * 0.05 && (dist <= 4.6 || speed > 7) : dist < 4 && ht >= 79 && open > 0.1));
-  const kind: ShotKind = jam ? "dunk" : dist <= 5.2 || (dist <= 7.5 && toward > 0.75 && speed > 9) ? "layup" : "jumper";
-  const spot = kind === "dunk" ? 0 : spotOf(x, y);
+  // A Career player going downhill at the rim is finishing, not pulling up: two steps and he is there, so from anywhere
+  // inside `DRIVE` it is a lay-up, or a dunk if he has one. (Let off the stick first and it's a pull-up.)
+  const drive = !!f && dist <= DRIVE && toward > 0.72 && speed > 7.5;
+  const body = 0.55 + reach * 0.05 + (f ? clamp((f.dnk - 72) * 0.012, 0, 0.3) : 0);
+  const jam = lob || (drive && reach >= 5.3 && open > -body) || (dist <= reach && (toward > 0.3 ? open > -body && (dist <= 4.6 || speed > 7) : dist < 4 && ht >= 79 && open > 0.1));
+  const kind: ShotKind = jam ? "dunk" : drive || dist <= 5.2 || (dist <= 7.5 && toward > 0.75 && speed > 9) ? "layup" : "jumper";
+  const spot = kind === "dunk" || drive ? 0 : spotOf(x, y);
   // A dunk is a dunk wherever he left the floor: it is worth what a shot at the rim is worth.
   // A man on his back, close in and not going anywhere: that is a post move.
   const post = f && kind !== "dunk" && dist < 13 ? clamp(-open * 1.6, 0, 1) * clamp(1 - speed / 6, 0, 1) : 0;
   const ins = f ? rimSkill(f, kind, post, speed / 7) : a.ins;
-  let base = kind === "dunk" ? ratingChance(a, CT.rimX, CT.rimY + 3, ins) : ratingChance(a, x, y, ins);
+  let base = kind === "dunk" ? ratingChance(a, CT.rimX, CT.rimY + 3, ins) : ratingChance(a, drive ? CT.rimX : x, drive ? CT.rimY + 4.5 : y, ins);
   // Strength finishes through a body at the rim.
   if (f && spot === 0 && open < 0) base += -open * (f.str - 70) * 0.0012;
   // At the rim there is nearly always a body close by, so "ordinary" sits further in than it does for a jumper.

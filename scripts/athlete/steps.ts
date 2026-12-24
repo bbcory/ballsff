@@ -8,7 +8,7 @@ const f = readFileSync(dir + readdirSync(dir).find((n) => n.startsWith("match"))
 let t0 = performance.now();
 setLibrary(new Int16Array(f.buffer, f.byteOffset, f.byteLength / 2).slice());
 console.log("library ready in", Math.round(performance.now() - t0), "ms");
-for (const [name, hip, ball] of [["easy", 0.547, false], ["ball", 0.52, true], ["low", 0.435, false], ["low back", 0.475, false]] as const) {
+for (const [name, hip, ball] of [["easy", 0.547, false], ["ball", 0.49, true], ["low", 0.435, false], ["low back", 0.475, false]] as const) {
   console.log(`\n${name}: speed wanted -> forward/left speed of the recording (jumps a second)`);
   for (const deg of [0, 45, 90, 135, 180]) {
     let line = String(deg).padStart(4);
@@ -18,7 +18,7 @@ for (const [name, hip, ball] of [["easy", 0.547, false], ["ball", 0.52, true], [
       let [x, z, j, n] = [0, 0, 0, 0];
       let was = -1;
       for (let i = 0; i < 360; i++) {
-        m.step({ dt: 1 / 60, vl, vf, al: 0, af: 0, turn: 0, rate: 10, hip, ball, snap: i === 0 });
+        m.step({ dt: 1 / 60, vl, vf, al: 0, af: 0, turn: 0, rate: 10, hip, ball, snap: i === 0, ...(ball ? { hand: m.ballCode < 0 ? -1 : 1, loose: Math.abs(m.ballCode) >= 2000 ? -1 : Math.abs(m.ballCode) / 1000, safe: 1 } : {}) });
         if (was >= 0 && (m.i < was || m.i > was + 3)) j++;
         was = m.i;
         if (i < 60) continue;

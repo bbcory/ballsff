@@ -43,6 +43,13 @@ const _b3 = new THREE.Vector3();
 const _b4 = new THREE.Vector3();
 const _bq = new THREE.Quaternion();
 const RING_COL: Record<Ring, number> = { 0: 0xf04a4a, 1: 0xf5c542, 2: 0x3ddc84 };
+/** What shows of a man in a helmet. */
+export interface HeadLook {
+  skin: string;
+  hair?: { style: string; color: string };
+}
+/** Which hair comes out from under a helmet: how many strands, how long, how thick. */
+const LOCKS: Record<string, readonly [number, number, number]> = { dreads: [15, 0.13, 0.015], longdreads: [17, 0.25, 0.015], updreads: [9, 0.07, 0.015], braids: [19, 0.2, 0.01], rowtails: [9, 0.12, 0.011], twists: [13, 0.07, 0.014], long: [23, 0.17, 0.016], wavy: [15, 0.06, 0.016] };
 const SKIN = [0x8d5a3b, 0x6b4226, 0xc68e6a, 0x4f2f1c, 0xe0ac86];
 
 const lum = (hex: string) => {
@@ -395,11 +402,12 @@ export class Rig {
 
   /** Career gear's own clean-up, if a dresser put anything on him (gear3d.ts). */
   private undress: (() => void) | null = null;
-  constructor(e: Ent, m: TeamMats, shadow: THREE.Material, visor: THREE.Material, dark: THREE.Material, bump: THREE.Texture, gear?: Record<string, string>) {
+  constructor(e: Ent, m: TeamMats, shadow: THREE.Material, visor: THREE.Material, dark: THREE.Material, bump: THREE.Texture, gear?: Record<string, string>, look?: HeadLook) {
     const g = bodyShapes();
     this.big = e.role.startsWith("OL") || e.role.startsWith("DL");
     this.stride = (strHash(e.id) % 628) / 100;
-    const skin = SKIN[strHash(e.p.n) % SKIN.length] as number;
+    // A created player is himself; anybody else keeps a tone of his own.
+    const skin = look ? parseInt(look.skin.slice(1), 16) : (SKIN[strHash(e.p.n) % SKIN.length] as number);
     this.seed = strHash(e.id);
     const paint = { ...m.paint, skin: `#${skin.toString(16).padStart(6, "0")}` };
     // His own build: weight picks the body, height scales it.
@@ -448,8 +456,9 @@ export class Rig {
     onHead(g.shell, m.helmet, true);
     onHead(g.shellLow, dark).scale.setScalar(0.985);
     onHead(g.cage, m.cage);
+    if (look?.hair && LOCKS[look.hair.style]) this.locks(headOn, look.hair.color, LOCKS[look.hair.style]!);
     // Some players wear a tinted visor.
-    if (strHash(`${e.id}v`) % 3 === 0) onHead(g.visor, visor);
+    if (!look && strHash(`${e.id}v`) % 3 === 0) onHead(g.visor, visor);
     this.root.scale.setScalar(this.size);
     this.shadow = new THREE.Mesh(G().shadow, shadow);
     this.shadow.rotation.x = -Math.PI / 2;
@@ -471,6 +480,30 @@ export class Rig {
         ) ?? null;
     }
   }
+
+  /** Hair long enough to come out from under the helmet. */
+  private locks(on: THREE.Object3D, color: string, [n, len, r]: readonly [number, number, number]) {
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
+    const geo = new THREE.CapsuleGeometry(r, len, 3, 6);
+    geo.translate(0, -len / 2, 0);
+    const m = new THREE.InstancedMesh(geo, mat, n);
+    const at = new THREE.Object3D();
+    for (let i = 0; i < n; i++) {
+      // Round the back of the neck, ear to ear, each hanging a little its own way.
+      const a = ((i + 0.5) / n - 0.5) * 2.5;
+      const w = Math.sin(i * 12.9898) * 0.5;
+      at.position.set(Math.sin(a) * 0.135, -0.07 + w * 0.012, 0.012 + Math.cos(a) * 0.142);
+      at.rotation.set(-0.42 * Math.cos(a) + w * 0.1, 0, Math.sin(a) * 0.36 + w * 0.12);
+      at.scale.set(1, 0.85 + (w + 0.5) * 0.3, 1);
+      at.updateMatrix();
+      m.setMatrixAt(i, at.matrix);
+    }
+    m.castShadow = true;
+    m.frustumCulled = false;
+    on.add(m);
+    this.hairOwn = [geo, mat];
+  }
+  private hairOwn: { dispose(): void }[] = [];
 
   private nx = 0;
   private ny = 0;
@@ -1361,11 +1394,34 @@ export class Rig {
       ath.hug(1, _b1, R, on * (1 - this.gather));
       grab = on;
     }
+    // The small things: a hand on the man he is chasing, a stiff arm, the ball stretched out, a hand up for it.
+    const w = this.want;
+    this.wantK += ((w && !down && !fight && !(g && g.t > -0.2) ? w.k : 0) - this.wantK) * (1 - Math.exp(-o.dt * 11));
+    if (w && this.wantK > 0.02) {
+      const at = _b1.set(w.x, w.y, w.z);
+      if (w.kind === "wave") ath.stretch(w.arm, at.set(0, 0, 0).applyMatrix4(this.root.matrixWorld).add(_b2.set(0, 1.32 * H + Math.sin(o.clock * 9) * 0.05 * H, 0)).add(_b3.set(w.arm ? -0.1 : 0.1, 0, 0.08).multiplyScalar(-H).applyQuaternion(this.root.quaternion)), this.wantK);
+      else if (w.kind === "stiff") ath.stretch(0, at, this.wantK);
+      else for (const i of [0, 1] as const) if (i === w.arm || w.kind === "both") ath.stretch(i, at, this.wantK * (i === w.arm ? 1 : 0.8));
+    }
+    // Going down with it near the marker or the line: he puts the ball as far out in front of him as he can.
+    if (o.hasBall && this.lunge && (down || kind === "dive")) {
+      ath.root.getWorldQuaternion(_bq);
+      _b1.set(-0.06, 0, 0.5).multiplyScalar(H).applyQuaternion(_bq).add(ath.bones[BI.chest]!.getWorldPosition(_b2));
+      _b1.y = Math.max(0.12 * H, _b1.y * 0.8);
+      ath.stretch(1, _b1, 1);
+      ath.palm(1, this.hand);
+      this.ballTurn.setFromUnitVectors(ZA, _b3.set(0, 0, 1).applyQuaternion(_bq));
+    }
     const e2 = 1 - Math.exp(-o.dt * 16);
     ath.grip[1] = ath.grip[1]! + ((carry ? 0.75 : passer ? 0.55 : throwing ? 0.3 : grab * 0.6) - ath.grip[1]!) * e2;
     ath.grip[0] = ath.grip[0]! + ((passer ? 0.5 : grab * 0.6 * (1 - this.gather)) - ath.grip[0]!) * e2;
   }
   private freshBody = true;
+  /** What his hands are after this frame (scene), set by the stage: the runner he is chasing, the tackler he is holding off, a pass. */
+  want: { kind: "one" | "both" | "stiff" | "wave"; arm: 0 | 1; x: number; y: number; z: number; k: number } | null = null;
+  private wantK = 0;
+  /** A yard or two matters: he reaches the ball out as he goes down. */
+  lunge = false;
   /** The quarterback has tucked it and gone; the throw he is in the middle of. */
   private gone = false;
   private threw: Rig["act"] = null;
@@ -1379,6 +1435,7 @@ export class Rig {
 
   dispose() {
     this.undress?.();
+    for (const o of this.hairOwn) o.dispose();
     this.map.dispose();
     this.mat.dispose();
     this.skeleton?.dispose();
@@ -1864,7 +1921,7 @@ export class Stage {
     if (!this.mats) return;
     for (const e of sim.ents) {
       const colors = kit.swap ? e.side === "d" : e.side === "o";
-      const rig = new Rig(e, colors ? this.mats.a : this.mats.b, this.shadowMat, this.visor, this.lining, this.bump, this.gear[e.id]);
+      const rig = new Rig(e, colors ? this.mats.a : this.mats.b, this.shadowMat, this.visor, this.lining, this.bump, this.gear[e.id], this.looks[e.id]);
       this.rigs.set(e.id, rig);
       this.rigGroup.add(rig.root);
       this.rigGroup.add(rig.shadow);
@@ -1992,11 +2049,48 @@ export class Stage {
   anims: Record<string, Partial<Record<string, string>>> = {};
   /** Career: what a player wears beyond the kit, by player id (gear3d.ts). Set it before his first frame. */
   gear: Record<string, Record<string, string>> = {};
+  /** Career: a created player's own skin and hair, by player id. Set it before his first frame too. */
+  looks: Record<string, HeadLook> = {};
   private style(id: string | undefined | null, slot: string): string {
     return (id && this.anims[id]?.[slot]) || "";
   }
   /** Rushers who had already beaten their blockers on the last frame. */
   private wasFree = new Set<string>();
+
+  private toGo = 0;
+  /** What a man's hands are doing besides his job (Rig.want). */
+  private hands(sim: PlaySim, e: Ent, rig: Rig, has: boolean) {
+    rig.want = null;
+    if (e.pose === "down" || sim.phase === "pre" || sim.phase === "motion") return;
+    const c = sim.phase === "run" ? sim.carrier() : sim.phase === "live" && sim.ball.held === sim.qb.id && sim.o.play.kind !== "run" ? sim.qb : undefined;
+    // Which of his arms is nearer something: left if it is to his left.
+    const arm = (x: number, y: number): 0 | 1 => ((x - e.x) * Math.cos(e.dir) - (y - e.y) * Math.sin(e.dir) > 0 ? 1 : 0);
+    if (e.side === "d" && c && !e.blk && e.stun <= 0) {
+      const d = Math.hypot(c.x - e.x, c.y - e.y);
+      if (d < 2.7) {
+        // Chasing: one hand out for whatever he can get. On him: both arms.
+        rig.want = { kind: d < 1.5 ? "both" : "one", arm: arm(c.x, c.y), x: c.x - HALF, y: 1.75, z: -c.y, k: clamp((2.7 - d) / 0.9, 0, 1) };
+      }
+      return;
+    }
+    if (has && sim.phase === "run") {
+      const goal = 100 - sim.o.los - e.y;
+      rig.lunge = goal < 4 || (this.toGo > 0 && Math.abs(this.toGo - e.y) < 2);
+      let best = 2.1;
+      for (const f of sim.ents) {
+        if (f.side !== "d" || f.stun > 0 || f.blk || f.pose === "down") continue;
+        const d = Math.hypot(f.x - e.x, f.y - e.y);
+        // The free arm is his left: only for a man on that side or square in front.
+        if (d < best && (arm(f.x, f.y) === 0 || Math.abs(f.x - e.x) < 0.5) && f.y > e.y - 1) {
+          best = d;
+          rig.want = { kind: "stiff", arm: 0, x: f.x - HALF, y: 2.0, z: -f.y, k: clamp((2.1 - d) / 0.6, 0, 1) };
+        }
+      }
+      return;
+    }
+    // Open, looking back, and nobody has thrown it yet: he lets the quarterback know.
+    if (e.side === "o" && sim.phase === "live" && sim.t > 1.7 && sim.rings[e.id] === 2 && (strHash(e.id) + Math.floor(sim.t * 0.8)) % 3 === 0) rig.want = { kind: "wave", arm: e.x > sim.qb.x ? 0 : 1, x: 0, y: 0, z: 0, k: 1 };
+  }
 
   /** Move the camera toward where PlayField wants it. */
   aim(want: CamWant, dt: number, snap = false) {
@@ -2045,6 +2139,7 @@ export class Stage {
   }
 
   frame(sim: PlaySim, kit: Kit, o: Overlay, dt: number) {
+    this.toGo = o.toGo;
     const kitChanged = this.applyKit(kit);
     if (kitChanged || this.real !== athletesReady("nfl") || sim !== this.sim || this.rigs.size !== sim.ents.length) {
       this.sim = sim;
@@ -2179,6 +2274,7 @@ export class Stage {
         this.wasFree.add(e.id);
         if (sim.phase === "live" && !rig.act) rig.start("rush", 0.45, e.x >= sim.qb.x ? -1 : 1, this.style(e.id, "rush"));
       }
+      if (this.real) this.hands(sim, e, rig, has);
       rig.nudge(ox, oy, dt);
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide, this.laid.has(e.id));
     }

@@ -299,6 +299,8 @@ export interface Going {
   /** How far round he still has to turn to face where he wants to (radians, + = to his left), and how quickly he does. */
   turn?: number;
   rate?: number;
+  /** Dribbling: the hand away from his man (1 right, −1 left). */
+  safe?: number;
 }
 
 // ── a figure of the pose a sport wants ──────────────────────────────────────
@@ -361,6 +363,11 @@ export class Athlete {
   private going = 0;
   private off = [new THREE.Vector3(), new THREE.Vector3()];
   private readonly at: THREE.Vector3[];
+  /** Bends his knees and hips this much further than the recording (heights): an athlete ready to play, not a man waiting for a bus. */
+  sink = 0;
+  /** Shoulders thrown to one side and turned (radians), for selling a move. */
+  readonly tip = [0, 0];
+  private sunk = 0;
   /** How high the ground is under his shoes, against the recording (cleats, thicker soles). */
   lift = 0;
 
@@ -456,8 +463,8 @@ export class Athlete {
     const [c, s] = [Math.cos(this.twist), Math.sin(this.twist)];
 
     // Standing still for a moment: he settles. Anything else and he goes, from exactly the pose he is in.
-    this.rest = v < 0.13 && push < 1.6 && Math.abs(turn) < 0.6 ? this.rest + g.dt : 0;
-    if (g.snap) this.rest = v < 0.13 ? 9 : 0;
+    this.rest = !(g.ball && g.safe) && v < 0.13 && push < 1.6 && Math.abs(turn) < 0.6 ? this.rest + g.dt : 0;
+    if (g.snap) this.rest = v < 0.13 && !(g.ball && g.safe) ? 9 : 0;
     const still = this.rest > 0.16;
     if (!still && this.calm > 0) {
       if (!g.snap) walk.leave(P);
@@ -467,7 +474,7 @@ export class Athlete {
     const k = smooth(this.calm);
     P.fill(0);
     if (k < 1) {
-      const m = walk.step({ dt: g.dt, vl: g.vl * c - g.vf * s, vf: g.vl * s + g.vf * c, al: g.al * c - g.af * s, af: g.al * s + g.af * c, turn, rate: g.rate ?? 10, hip: g.low ? 0.435 + 0.09 * smooth((-g.vf / Math.max(v, 0.2) - 0.35) / 0.4) : g.ball ? 0.52 : v > 1.8 ? 0.53 : 0.547, ball: g.ball, snap: g.snap });
+      const m = walk.step({ dt: g.dt, vl: g.vl * c - g.vf * s, vf: g.vl * s + g.vf * c, al: g.al * c - g.af * s, af: g.al * s + g.af * c, turn, rate: g.rate ?? 10, hip: g.low ? 0.435 + 0.09 * smooth((-g.vf / Math.max(v, 0.2) - 0.35) / 0.4) : g.ball ? (v < 0.2 ? 0.485 : 0.505) : v > 1.8 ? 0.53 : 0.547, ball: g.ball, snap: g.snap, ...(g.ball && g.safe ? { hand: this.hand, loose: this.flight, safe: g.safe } : {}) });
       for (let i = 0; i < POSE; i++) P[i] = m[i]! * (1 - k);
       // Fingers: loose when he strolls, closed when he runs.
       const f = fists();
@@ -491,6 +498,8 @@ export class Athlete {
         const kb = o.top ? o.k * this.below : o.k;
         _one.fill(0);
         add(_one, o.id, o.at >= 0 ? o.at : mix(o.from, o.to, clamp(u, 0, 1)), 1, o.mirror);
+        // (The recorded spin travels; here the game moves him.)
+        if (o.id === "spin" || o.id === "layup") _one[NB * 4] = _one[NB * 4 + 2] = 0;
         for (let i = 0; i < NB; i++) {
           const w = i === 0 || i >= BI.thighp ? kb : o.k;
           const n = i * 4;
@@ -601,13 +610,36 @@ export class Athlete {
       }
     }
     this.root.updateMatrixWorld(true);
+    // (A recording that is already low goes no lower.)
+    const room = this.sink > 0 ? clamp((P[h + 1]! - 0.455) / 0.06, 0, 1) : 1;
+    this.sunk += (this.sink * room * (planted0(d) ? free : 0) - this.sunk) * (snap ? 1 : 1 - Math.exp(-14 * dt));
+    if (Math.abs(this.sunk) > 0.001) {
+      // Down (or up) from the hips with his feet left where they are, chest over his knees.
+      for (const s of [0, 1] as const) {
+        const l = s ? BI.thighn : BI.thighp;
+        bones[l + 3]!.getWorldPosition(_toe[s]);
+        bones[l + 2]!.getWorldPosition(_ank[s]);
+      }
+      hip.y -= this.sunk * H;
+      hip.z -= Math.max(0, this.sunk) * 0.35 * H;
+      const lean = this.sunk * 3.4;
+      q(BI.spine).multiply(_q.setFromAxisAngle(_x.set(1, 0, 0), lean * 0.6));
+      q(BI.chest).multiply(_q.setFromAxisAngle(_x, lean * 0.4));
+      q(BI.neck).multiply(_q.setFromAxisAngle(_x, -lean * 0.8));
+      this.root.updateMatrixWorld(true);
+    }
+    if (this.tip[0] || this.tip[1]) {
+      for (const [b, w] of [[BI.spine, 0.55], [BI.chest, 0.45]] as const) q(b).multiply(_q.setFromAxisAngle(_x.set(0, 0, 1), this.tip[0]! * w)).multiply(_q.setFromAxisAngle(_x.set(0, 1, 0), this.tip[1]! * w));
+      this.root.updateMatrixWorld(true);
+    }
+    const sank = Math.abs(this.sunk) > 0.001;
 
     // Feet: where one lands it stays until it leaves the ground.
     const keep = Math.exp(-15 * dt);
     const planted = d.legs < 0.5;
     for (const s of [0, 1] as const) {
       const l = s ? BI.thighn : BI.thighp;
-      const toe = bones[l + 3]!.getWorldPosition(_a);
+      const toe = sank ? _a.copy(_toe[s]) : bones[l + 3]!.getWorldPosition(_a);
       const off = this.off[s]!;
       const down = planted && P[h + 3 + s]! > 0.5;
       let rise = 0;
@@ -635,11 +667,11 @@ export class Athlete {
         }
       } else off.multiplyScalar(keep);
       this.held[s] = down && !snap;
-      const an = bones[l + 2]!.getWorldPosition(_t);
+      const an = sank ? _t.copy(_ank[s]) : bones[l + 2]!.getWorldPosition(_t);
       // Nothing goes through the floor either.
       const low = Math.min(an.y - 0.036 * H, toe.y - 0.012 * H) - floorY;
       const up = Math.max(rise, low < 0 ? -low : 0);
-      if (off.lengthSq() > 1e-6 || up > 0) this.bend(l, _t.copy(an).add(off).setY(an.y + up), true);
+      if (sank || off.lengthSq() > 1e-6 || up > 0) this.bend(l, _t.copy(an).add(off).setY(an.y + up), true);
     }
     // Hands: on what they hold.
     for (const s of [0, 1] as const) {
@@ -651,12 +683,110 @@ export class Athlete {
     }
   }
 
+  // ── the ball he is dribbling ──────────────────────────────────────────────
+  /** The hand it is in, or on its way up to (1 right, −1 left), and how far through the bounce (−1 = in his hand). */
+  hand = 1;
+  flight = -1;
+  private flightT = 0.45;
+  private from = new THREE.Vector3();
+  /** Where the bounce lands if it isn't straight between his hands (his space, heights): behind his back. */
+  private via: THREE.Vector3 | null = null;
+  private wait = 0;
+  /** He has just got it: it is in this hand. */
+  takeBall(hand: number) {
+    this.hand = hand;
+    this.flight = -1;
+    this.via = null;
+  }
+  /** A recorded dribble move ("cross", "between") that starts in the hand he has it in. */
+  dribbleMove(kind: string, T: number) {
+    return !!this.walk?.force(kind, this.hand, T);
+  }
+  /** Sends the ball to his other hand by way of a spot on the floor (his space, heights). */
+  sendBall(via: THREE.Vector3, T: number, r: number, at: THREE.Vector3) {
+    this.from.copy(this.root.worldToLocal(_bp.copy(at)));
+    this.via = via;
+    this.flight = 0;
+    this.flightT = T;
+    this.hand = -this.hand;
+    void r;
+  }
+  /**
+   * The ball, after `finish`: on his palm while the recorded dribbler has it, down to the floor and up to whichever hand
+   * takes it when he doesn't. `r` = its size. Returns true as it hits the floor.
+   */
+  dribble(dt: number, r: number, out: THREE.Vector3, keep = false): boolean {
+    const code = keep ? 2000 * this.hand : (this.walk?.ballCode ?? 0);
+    const h = code < 0 ? -1 : 1;
+    const inHand = Math.abs(code) >= 2000 || code === 0;
+    const palmAt = (k: number, o: THREE.Vector3) => {
+      this.palm(k > 0 ? 1 : 0, o, _bn);
+      // (Always on top of it or beside it, never holding it up from below.)
+      if (_bn.y > -0.25) _bn.setY(-0.25).normalize();
+      return o.addScaledVector(_bn, r);
+    };
+    this.wait += dt;
+    let hit = false;
+    if (this.flight < 0) {
+      if (this.via) this.via = null;
+      if (!keep && code !== 0 && (!inHand || h !== this.hand) && this.wait > 0.1) {
+        palmAt(this.hand, out);
+        this.from.copy(this.root.worldToLocal(_bp.copy(out)));
+        this.flight = 0;
+        this.flightT = 0.42;
+        this.hand = h;
+      }
+    }
+    if (this.flight >= 0) {
+      const was = this.flight;
+      const lib = !inHand && h === this.hand && !this.via ? Math.abs(code) / 1000 : -1;
+      // Keeps time with the recording: a little quicker or slower until they agree, home smartly once his hand is there.
+      const rate = lib >= 0 ? 1 / this.flightT + (lib + 0.04 - was) * 9 : this.via ? 1 / this.flightT : 1 / 0.2;
+      this.flight = Math.min(1, was + clamp(rate, 0.8, 6.5) * dt);
+      const u = this.flight;
+      const to = palmAt(this.hand, _t2);
+      const a = this.root.localToWorld(_bp.copy(this.from));
+      const B = 0.46;
+      if (this.via) {
+        const m = this.root.localToWorld(_p1.copy(this.via).multiplyScalar(this.H));
+        if (u < B) out.lerpVectors(a, m, u / B);
+        else out.lerpVectors(m, to, (u - B) / (1 - B));
+      } else out.lerpVectors(a, to, u);
+      const floor = r + this.root.position.y;
+      if (u < B) {
+        const k = u / B;
+        out.y = mix(a.y, floor, k * (0.72 + 0.28 * k));
+      } else {
+        const k = (u - B) / (1 - B);
+        out.y = mix(floor, to.y, k * (1.3 - 0.3 * k));
+      }
+      hit = was < B && u >= B;
+      if (u >= 1) {
+        this.flight = -1;
+        this.wait = 0;
+      }
+    } else palmAt(this.hand, out);
+    if (out.y < r) out.y = r;
+    return hit;
+  }
+
   /** The middle of a palm (scene), and which way it faces. */
   palm(s: 0 | 1, out: THREE.Vector3, faces?: THREE.Vector3) {
     const b = this.bones[s ? BI.handn : BI.handp]!;
     b.getWorldQuaternion(_qa);
     faces?.copy(PALM[s]).applyQuaternion(_qa);
     return b.getWorldPosition(out).add(_v3.copy(ALONG[s]).multiplyScalar(0.05 * this.H).addScaledVector(PALM[s], 0.012 * this.H).applyQuaternion(_qa));
+  }
+  /** Reaches an arm at something (scene): as far as it goes, `k` of the way there. */
+  stretch(s: 0 | 1, at: THREE.Vector3, k: number) {
+    if (k < 0.02) return;
+    const wrist = this.bones[s ? BI.handn : BI.handp]!.getWorldPosition(_p1);
+    const sh = this.bones[s ? BI.armn : BI.armp]!.getWorldPosition(_p2);
+    _p3.copy(at).sub(sh);
+    // (A straight arm looks like a plank: a little short of all of it.)
+    const far = 0.31 * this.H;
+    if (_p3.length() > far) _p3.setLength(far);
+    this.bend(s ? BI.armn : BI.armp, _p3.add(sh).lerp(wrist, 1 - k), true, 3);
   }
   /** Puts a hand on a ball: the palm turned to its middle (`at`, scene) and lying on its skin, `r` away. */
   hug(s: 0 | 1, at: THREE.Vector3, r: number, k: number) {
@@ -719,6 +849,12 @@ const _p3 = new THREE.Vector3();
 const ALONG = [dirOf(BI.handp, BI.fingp), dirOf(BI.handn, BI.fingn)] as const;
 const PALM = ALONG.map((a) => new THREE.Vector3(0, 0, a.x > 0 ? -1 : 1).cross(a).normalize()) as [THREE.Vector3, THREE.Vector3];
 const CURL = ALONG.map((a, i) => a.clone().cross(PALM[i as 0 | 1]).normalize()) as [THREE.Vector3, THREE.Vector3];
+const planted0 = (d: Drive) => d.legs < 0.5;
+const _toe = [new THREE.Vector3(), new THREE.Vector3()] as const;
+const _ank = [new THREE.Vector3(), new THREE.Vector3()] as const;
+const _t2 = new THREE.Vector3();
+const _bp = new THREE.Vector3();
+const _bn = new THREE.Vector3();
 const ONE = new THREE.Quaternion();
 const _G = BONES.map(() => new THREE.Quaternion());
 const _e = new THREE.Vector3();

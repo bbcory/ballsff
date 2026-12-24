@@ -154,7 +154,7 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onScore, onClose
           shootDown: () => guestLink.shootDown(),
           shootUp: () => guestLink.shootUp(),
           pass: (to = -1) => guestLink.pass(to),
-          dribble: () => guestLink.dribble(),
+          dribble: (kind, lr) => guestLink.dribble(kind, lr),
           callPlay: (p) => guestLink.callPlay(p),
           contest: () => guestLink.contest(),
           steal: () => guestLink.steal(),

@@ -36,7 +36,7 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
       shootDown: () => drill.down(),
       shootUp: () => drill.up(),
       pass: (to = -1) => drill.pass(to),
-      dribble: () => drill.move(),
+      dribble: (kind, lr) => drill.move(kind, lr),
       callPlay: () => undefined,
       contest: () => drill.down(),
       steal: () => drill.steal(),

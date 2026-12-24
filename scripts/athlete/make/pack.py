@@ -21,5 +21,5 @@ export const PARENT: readonly number[] = {j(rig['par'])};
 export const JOINTS: readonly (readonly [number, number, number])[] = {j([[round(x,5) for x in p] for p in rig['joints']])};
 export const CLIPS = {{
 '''+''.join(f"  {k}: {{ n: {c['n']}, o: {c['o']}, v: [{c['v'][0]}, {c['v'][1]}], loop: {'true' if c['loop'] else 'false'} }},\n" for k,c in cl['meta'].items())+'} as const;\n'+f'''/** The movement library (match.ts): frames, numbers in each, which bones it holds, and every recording's [first frame, length, has a ball]. */
-export const LIBRARY = {{ n: {M['n']}, size: {M['size']}, keep: {j(M['keep'])}, segs: {j(M['segs'])} }} as {{ n: number; size: number; keep: number[]; segs: [number, number, number][] }};
+export const LIBRARY = {{ n: {M['n']}, size: {M['size']}, keep: {j(M['keep'])}, segs: {j(M['segs'])}, moves: {j(M['moves'])} }} as {{ n: number; size: number; keep: number[]; segs: [number, number, number][]; moves: [string, number, number, number][] }};
 '''+'export type Move = keyof typeof CLIPS;\n')

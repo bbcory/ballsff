@@ -1735,10 +1735,12 @@ export class PlaySim {
 
     // --- defense
     const carrier = car;
-    // The quarterback is leaving the pocket with the ball: whoever can get there first comes up to meet him at the line
-    // (two of them, three once he turns upfield). It leaves their men or their grass open, so throwing on the run pays;
-    // tucking it and running doesn't get him a free field any more.
-    const hunt = new Set<Ent>();
+    // The quarterback is leaving the pocket with the ball. One man spies him: the linebacker nearest that side mirrors
+    // him from a few yards off and comes up when he turns it upfield. The rush breaks off its blocks and chases (below).
+    // Everybody else stays with his man or his grass until the quarterback is nearly at the line, when the next closest
+    // man comes up too. (Dec 23, 2026: it used to be up to four men coming up at once, which stopped him running by
+    // leaving receivers standing alone.)
+    const hunt = new Map<Ent, "spy" | "meet">();
     if (this.phase === "live" && !this.ball.air && this.ball.held === qb.id && this.o.play.kind === "pass" && !screen && this.t > 0.7) {
       const wide = Math.abs(qb.x - MID);
       const up = qb.vy > 1.5 && qb.y > -5;
@@ -1748,9 +1750,12 @@ export class PlaySim {
         const near = this.ents
           .filter((e) => e.side === "d" && e.id !== this.userDef && e.stun <= 0 && !e.blk && e.pose !== "rush" && e.y < 15 && e.role !== "S1")
           // A linebacker's job before a corner's, and the man on that side before the one across the field.
-          .map((e) => ({ e, d: dist(e.x, e.y, qb.x + qb.vx * 0.6, 0.5) + (e.role.startsWith("LB") ? -3 : e.man ? 3 : 0) + (Math.sign(e.x - MID) === side ? 0 : 1.5) }))
+          .map((e) => ({ e, d: dist(e.x, e.y, qb.x + qb.vx * 0.6, 0.5) + (e.role.startsWith("LB") ? -4 : e.man ? 5 : 0) + (Math.sign(e.x - MID) === side ? 0 : 1.5) }))
           .sort((a, b) => a.d - b.d);
-        for (const x of near.slice(0, up || this.outT > 0.7 ? 4 : 2)) if (this.outT > clamp(0.32 - (A(x.e.p, "awr", 65) - 70) * 0.008, 0.12, 0.5)) hunt.add(x.e);
+        const sees = (x: { e: Ent }) => this.outT > clamp(0.3 - (A(x.e.p, "awr", 65) - 70) * 0.008, 0.1, 0.45);
+        // How sure they are he's running: the closer to the line, and the longer he has been heading for it.
+        const sure = up && qb.y > -2.6;
+        near.slice(0, sure ? 3 : 1).forEach((x, k) => sees(x) && hunt.set(x.e, up || k > 0 ? "meet" : "spy"));
       } else this.outT = Math.max(0, this.outT - dt);
     }
     for (const e of this.order) {
@@ -1840,7 +1845,7 @@ export class PlaySim {
         // so every rusher comes free within a beat (better rushers a little sooner). Bailing out buys a moment, not the down.
         if (!e.free && !e.bailed && (Math.abs(qb.x - MID) > 4.5 || (qb.y > -1.5 && (!this.under || this.t > 1)))) {
           e.bailed = true;
-          e.winAt = Math.min(e.winAt ?? 3, this.t + clamp(0.95 - (Math.max(A(e.p, "prf"), A(e.p, "prp")) - 75) * 0.015 + (this.o.rng.next() - 0.5) * 0.4, 0.35, 1.5));
+          e.winAt = Math.min(e.winAt ?? 3, this.t + clamp(0.8 - (Math.max(A(e.p, "prf"), A(e.p, "prp")) - 75) * 0.015 + (this.o.rng.next() - 0.5) * 0.4, 0.3, 1.2));
         }
         if (!e.free && this.t >= (e.winAt ?? 3)) {
           this.fire(e, "rushWin");
@@ -1866,6 +1871,12 @@ export class PlaySim {
       if (hunt.has(e)) {
         // Meet him where he'll cross the line, not where he is; once he's close, square up on him.
         const sp = e.top * (1 + (A(e.p, "pur", 70) - 75) * 0.005);
+        if (hunt.get(e) === "spy") {
+          // Mirroring him, between him and the sticks, in the way of the short throw to that side as well.
+          this.go(e, clamp(qb.x + qb.vx * 0.55, 1, FIELD_W - 1), clamp(e.y * 0.6 + 1.6, 3.2, 7), sp, dt);
+          e.pose = "cover";
+          continue;
+        }
         let lead = dist(e.x, e.y, qb.x, qb.y) / sp;
         for (let i = 0; i < 2; i++) lead = Math.min(1.4, dist(e.x, e.y, qb.x + qb.vx * lead, qb.y + Math.max(0, qb.vy) * lead) / sp);
         const close = dist(e.x, e.y, qb.x, qb.y) < 4;
@@ -2121,7 +2132,7 @@ export class PlaySim {
       }
       // (Career badges: a step faster in the open field, and a quarterback who has taken off. A quarterback on the run is
       // tucking the ball and looking around: he never quite gets to a back's top gear.)
-      sp *= 1 + (this.runT > 1.2 ? this.pk(carrier, "breakaway") : 0) + (this.scramble ? this.pk(carrier, "scramble") - 0.07 : 0);
+      sp *= 1 + (this.runT > 1.2 ? this.pk(carrier, "breakaway") : 0) + (this.scramble ? this.pk(carrier, "scramble") - 0.1 : 0);
       // Breaking a tackle costs a few steps: that's when the pursuit catches up.
       if (this.stumbleT > 0) {
         this.stumbleT -= dt;
@@ -2184,7 +2195,7 @@ export class PlaySim {
           if (this.spinT > 0) p -= clamp(0.3 + (A(carrier.p, "agi", 70) - 75) * 0.01 + (A(carrier.p, "elu", 65) - 75) * 0.008, 0.15, 0.5) + this.pk(carrier, "spin");
           if (e.ab === "enforcer") p += 0.07;
           // Quarterbacks go down easier than backs do.
-          if (this.scramble) p += 0.07;
+          if (this.scramble) p += 0.1;
           // The last man back doesn't gamble: he breaks down and makes the sure tackle.
           if (carrier.y > 6 && !this.ents.some((x) => x.side === "d" && x !== e && x.stun <= 0 && !x.blk && x.y > carrier.y + 1)) p += 0.09;
           p = clamp(p, 0.2, 0.97) * (held ? 0.3 : 1);
@@ -2744,6 +2755,71 @@ export function botRun(sim: PlaySim) {
   // he used to juke every one, on time, which made a defender's dive tackle whiff nearly every time it was tried.)
   const sees = (Math.round(near.sx * 7 + near.sy * 13 + c.sx * 3) + sim.ents.length) % 2 === 0;
   if (nd < 1.7 && sees) sim.juke(away);
+}
+
+/**
+ * A computer player with the ball in the open field (after a catch, mostly): he looks for the lane that gains the most
+ * before somebody gets there, stays off the sideline until it's all he has, uses his blockers, shakes the man in front of
+ * him and reaches for the goal line or the marker. Not part of `botStep`: the passing numbers are measured without it.
+ */
+export function cpuCarry(sim: PlaySim) {
+  const c = sim.carrier();
+  if (!c || sim.phase !== "run" || sim.ball.held !== c.id || c.side !== "o" || sim.result) return;
+  const foes = sim.ents.filter((e) => e.side === "d" && e.stun <= 0 && e.pose !== "down");
+  const goal = 100 - sim.o.los - c.y;
+  let near: Ent | null = null;
+  let nd = 99;
+  for (const e of foes) {
+    const d = Math.hypot(e.x - c.x, e.y - c.y);
+    if (!e.blk && e.y > c.y - 0.6 && d < nd) [near, nd] = [e, d];
+  }
+  // He looks up a few times a second, the better runners more often.
+  const n = Math.round(sim.t * 60);
+  const every = Math.round(clamp(15 - (A(c.p, "yac", 65) - 65) * 0.2, 8, 18));
+  if (n % every === 0) {
+    const v = Math.max(6, c.top * 0.95);
+    let best = 0;
+    let top = -1e9;
+    for (let a = -80; a <= 80; a += 10) {
+      const [ux, uy] = [Math.sin((a * Math.PI) / 180), Math.cos((a * Math.PI) / 180)];
+      let sc = 0;
+      // Along that line: how far does he get before somebody can be there?
+      let free = 11;
+      for (const e of foes) {
+        const speed = e.blk ? 1.2 : e.top * 0.92;
+        for (let s = 1; s < free; s += 1) {
+          const gap = Math.hypot(e.x - (c.x + ux * s), e.y - (c.y + uy * s)) - 1.1;
+          if (gap <= (s / v) * speed) {
+            free = s;
+            break;
+          }
+        }
+      }
+      const px = c.x + ux * free;
+      sc = uy * free * 1.25 + free * 0.35;
+      // The sideline is one more tackler, and it never misses.
+      const room = Math.min(px, FIELD_W - px);
+      if (room < 1) sc -= 5;
+      else if (room < 4) sc -= (4 - room) * 0.7;
+      // Changing his mind costs him.
+      const [hx, hy] = [c.vx, c.vy];
+      const h = Math.hypot(hx, hy);
+      if (h > 2) sc += ((hx * ux + hy * uy) / h) * 1.1;
+      if (sc > top) [top, best] = [sc, a];
+    }
+    // Pinned: turn it up and take what's there.
+    if (Math.min(c.x, FIELD_W - c.x) < 2.2) best = clamp(best, c.x < 5 ? 5 : -30, c.x < 5 ? 30 : -5);
+    sim.steerDir(Math.sin((best * Math.PI) / 180), Math.cos((best * Math.PI) / 180));
+  }
+  if (!near) return;
+  // The man in front of him: some he sees, some he doesn't.
+  const sees = (Math.round(near.sx * 7 + near.sy * 13 + c.sx * 3) + sim.ents.length) % 5;
+  if (goal < 2.4 && nd < 2.6 && goal > 0.2) sim.dive();
+  else if (nd < 1.7 && sees < 2) {
+    if (A(c.p, "pow", 60) > A(c.p, "elu", 60) + 8) sim.truck();
+    else if (Math.abs(near.x - c.x) < 0.9) sim.juke(c.x >= near.x === c.x < FIELD_W - 4 ? 1 : -1);
+    else sim.spin();
+  }
 }
 
 /** Run a whole down with the bot (no drawing). */

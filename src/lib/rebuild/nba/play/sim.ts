@@ -16,7 +16,7 @@ import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
 import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { dunkReach, flightSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Grade, type ShotKind, type ShotRead } from "./shot";
+import { dunkReach, flightSteps, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Grade, type ShotKind, type ShotRead } from "./shot";
 
 export type { Grade, ShotKind, ShotRead } from "./shot";
 
@@ -105,6 +105,9 @@ export interface Ent {
   burst: number;
   /** The kind of his last dribble move (its place in MOVES), for the screen. */
   mk: number;
+  /** Moves strung together without a break, and steps since the last one began. */
+  combo: number;
+  since2: number;
   /** Steps into a cut to the rim (0 = not cutting), and steps until a defender off the ball reacts to one. */
   cut: number;
   late: number;
@@ -203,7 +206,7 @@ export type Ev =
   | { k: "move"; n: number; e: number; timed: boolean; beat: number; move: MoveKind }
   | { k: "block"; n: number; e: number; by: number }
   | { k: "steal"; n: number; e: number; by: number; how: "pass" | "strip" }
-  | { k: "clock"; n: number }
+  | { k: "clock"; n: number; /** Not the shot clock: he just lost it (a travel, a pass into the seats). */ lost?: boolean }
   | { k: "play"; n: number; play: PlayId }
   | { k: "trip"; n: number }
   | { k: "reach"; n: number; e: number; ok: boolean; timed: boolean }
@@ -233,9 +236,15 @@ export const IN = { stick: 0, shootDown: 1, shootUp: 2, pass: 3, move: 4, play: 
 export const CALLS = { ball: 0, screen: 1, pick: 2, cut: 3 } as const;
 
 /** Dribble moves, picked by where the stick points: nowhere, across, at the rim, away from it. */
-export const MOVES = ["hesi", "cross", "burst", "back"] as const;
+export const MOVES = ["hesi", "cross", "burst", "back", "between", "behind", "inout", "spin"] as const;
 export type MoveKind = (typeof MOVES)[number];
-export const MOVE_NAME: Record<MoveKind, string> = { hesi: "Hesitation", cross: "Crossover", burst: "Blow-by", back: "Step back" };
+export const MOVE_NAME: Record<MoveKind, string> = { hesi: "Hesitation", cross: "Crossover", burst: "Blow-by", back: "Step back", between: "Between the legs", behind: "Behind the back", inout: "In and out", spin: "Spin" };
+/** The whole menu on the MOVE button. Tapped, the stick picks; a flick asks for one of the others by name. */
+export const FLICKS: Record<"up" | "side" | "down", MoveKind> = { up: "inout", side: "behind", down: "spin" };
+
+/** How far each carries him against his top speed, and how long (steps, before ratings) it can freeze his man. */
+const GO: Record<MoveKind, number> = { hesi: 0, cross: 1.55, burst: 1.42, back: 1.3, between: 1.1, behind: 1.5, inout: 1.3, spin: 1.3 };
+const BEAT: Record<MoveKind, number> = { hesi: 6, cross: 9, burst: 7, back: 4, between: 7, behind: 9, inout: 8, spin: 9 };
 
 /** Defensive calls. Each has a strength and a weakness; the offense is never told which is on. */
 export const COVERS = ["man", "zone", "switch", "double", "press"] as const;
@@ -498,7 +507,7 @@ export class HoopSim {
   private make(pl: PPlayer, side: 0 | 1, x: number, y: number): Ent {
     return {
       i: this.ents.length, side, pl, x, y, vx: 0, vy: 0, dir: -Math.PI / 2, z: 0, act: "idle", shot: null, since: 999,
-      man: -1, tx: x, ty: y, slot: -1, stun: 0, mv: 0, mvx: 0, mvy: 0, cd: 0, rcd: 0, jump: 0, react: -1, hands: 0, burst: 0, mk: 0, cut: 0, late: 0, hot: false, caught: 999, from: -1,
+      man: -1, tx: x, ty: y, slot: -1, stun: 0, mv: 0, mvx: 0, mvy: 0, cd: 0, rcd: 0, jump: 0, react: -1, hands: 0, burst: 0, mk: 0, combo: 0, since2: 999, cut: 0, late: 0, hot: false, caught: 999, from: -1,
       st: zeroStat(), team: side, ri: this.ents.length % 5,
     };
   }
@@ -621,9 +630,9 @@ export class HoopSim {
   pass(side: 0 | 1, to = -1) {
     this.rec(side, IN.pass, to);
   }
-  /** MOVE: a dribble move the way the stick points (a hesitation if it points nowhere). */
-  dribble(side: 0 | 1) {
-    this.rec(side, IN.move);
+  /** MOVE: a dribble move the way the stick points (a hesitation if it points nowhere), or the one asked for by name. `lr` = the way he flicked (−1 left, 1 right on the floor), for when the stick is still. */
+  dribble(side: 0 | 1, kind?: MoveKind, lr = 0) {
+    this.rec(side, IN.move, kind ? MOVES.indexOf(kind) + 1 : 0, Math.sign(lr));
   }
   callPlay(side: 0 | 1, play: PlayId) {
     this.rec(side, IN.play, PLAYS.indexOf(play));
@@ -678,7 +687,7 @@ export class HoopSim {
       if (this.career && who === this.career.team) this.coachWant = a === 1 ? 1 : 0;
       return;
     }
-    if (this.career) return this.applyMine(side, code, a);
+    if (this.career) return this.applyMine(side, code, a, b);
     if (!this.human[side] || this.phase === "dead") return;
     if (code === IN.cover && side === 1 && COVERS[a]) {
       this.cover = COVERS[a]!;
@@ -723,12 +732,12 @@ export class HoopSim {
     else if (code === IN.shootUp) {
       if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.release(e, a);
     } else if (code === IN.pass) this.throwBall(e, a);
-    else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side]);
+    else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side], MOVES[a - 1], b);
     else if (code === IN.play && PLAYS[a]) this.setPlay(PLAYS[a]!);
   }
 
   /** Career: one player's buttons. He can't switch defenders or change the coverage, and calls a play only if the coach trusts him with it. */
-  private applyMine(side: 0 | 1, code: number, a: number) {
+  private applyMine(side: 0 | 1, code: number, a: number, b = 0) {
     this.pin();
     if (!this.human[side] || this.phase === "dead") return;
     const e = this.ents[this.ctrl[side]];
@@ -743,7 +752,7 @@ export class HoopSim {
     else if (code === IN.shootUp) {
       if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.release(e, a);
     } else if (code === IN.pass) this.throwBall(e, a);
-    else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side]);
+    else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side], MOVES[a - 1], b);
     else if (code === IN.play && PLAYS[a]) {
       if (has && this.career!.trust >= 55) this.setPlay(PLAYS[a]!);
     } else if (code === IN.call) {
@@ -1010,26 +1019,48 @@ export class HoopSim {
   }
 
   /** A dribble move. Timed against the way his defender is leaning it freezes him; mashed, it gets the ball lost. */
-  doMove(e: Ent, sx: number, sy: number) {
+  doMove(e: Ent, sx: number, sy: number, ask?: MoveKind, lr = 0) {
     const b = this.ball;
     if (e.act !== "idle" || b.state !== "held" || b.holder !== e.i || e.mv > 0) return;
     const d = this.ents[e.man];
     const near = d ? Math.hypot(d.x - e.x, d.y - e.y) : 99;
-    if (e.cd > 0) {
-      // A touch early is just ignored. Mashing it with a defender on him can get the ball knocked loose.
-      if (e.cd <= 12) return;
-      const roll = this.rng.next();
-      if (d && near < 4.4 && roll < (0.06 + (d.pl.a.stl - fineOf(e.pl).hnd) * 0.004) * (1 - this.bx(e.pl, "tight"))) this.turnover("steal", e, d, "strip");
-      e.cd = Math.max(e.cd, 24);
-      return;
+    const rd = rimDist(e.x, e.y) || 1;
+    const ux = (CT.rimX - e.x) / rd;
+    const uy = (CT.rimY - e.y) / rd;
+    // A named move with the stick still goes the way he flicked it.
+    if (ask && Math.hypot(sx, sy) <= 0.25 && lr) {
+      const s = lr * Math.sign(-uy || 1) * 0.9;
+      [sx, sy] = [-uy * s + ux * 0.3, ux * s + uy * 0.3];
     }
     const m = Math.hypot(sx, sy);
     const dir = m > 0.25;
     const top = topOf(e.pl, true);
-    // Which move: where the stick points against the way to the rim.
-    const rd = rimDist(e.x, e.y) || 1;
-    const fwd = dir ? (sx * (CT.rimX - e.x) + sy * (CT.rimY - e.y)) / (m * rd) : 0;
-    const kind: MoveKind = !dir ? "hesi" : fwd < -0.5 ? "back" : fwd > 0.72 ? "burst" : "cross";
+    // Which move: the one asked for, or where the stick points against the way to the rim, and what he just did (a
+    // second tap strings another move on; nobody throws the same one twice in a row).
+    const fwd = dir ? (sx * ux + sy * uy) / m : 0;
+    const last = e.since2 < 75 ? MOVES[e.mk] : undefined;
+    const sp0 = Math.hypot(e.vx, e.vy);
+    const kind: MoveKind =
+      ask ??
+      (!dir
+        ? last === "hesi" || last === "between" ? "between" : "hesi"
+        : fwd < -0.5
+          ? "back"
+          : fwd > 0.72
+            ? near < 4.2 && last !== "spin" && this.human[e.side] ? "spin" : last === "burst" || sp0 > 9 ? "inout" : "burst"
+            : last === "cross" ? "between" : last === "between" || sp0 > 8 ? "behind" : "cross");
+    // A good handle strings different moves together; the same one again has to wait.
+    const chain = this.human[e.side] && e.cd > 0 && e.cd <= 30 && kind !== last && e.combo < 3;
+    if (e.cd > 0 && !chain) {
+      // A touch early is just ignored. Mashing it with a defender on him can get the ball knocked loose.
+      if (e.cd <= 16) return;
+      const roll = this.rng.next();
+      if (d && near < 4.4 && roll < (0.06 + (d.pl.a.stl - fineOf(e.pl).hnd) * 0.004) * (1 - this.bx(e.pl, "tight"))) this.turnover("steal", e, d, "strip");
+      e.cd = Math.max(e.cd, 20);
+      return;
+    }
+    e.combo = e.since2 < 75 ? Math.min(3, e.combo + 1) : 0;
+    e.since2 = 0;
     const hnd = fineOf(e.pl).hnd;
     // A bad handle with a man on him can simply lose it trying this.
     if (this.human[e.side] && d && near < 5 && hnd < 64 && this.rng.next() < (64 - hnd) * 0.009) {
@@ -1038,11 +1069,21 @@ export class HoopSim {
       return this.turnover("steal", e, d, "strip");
     }
     // Handle is how far and how fast the move takes him: a 92 covers ground a 55 can't.
-    const go = (kind === "cross" ? 1.55 : kind === "burst" ? 1.42 : kind === "back" ? 1.3 : 0) * scale(hnd, 0.011, 0.72, 1.3);
+    const go = GO[kind] * scale(hnd, 0.011, 0.72, 1.3);
     e.mvx = dir ? (sx / m) * top * go : 0;
     e.mvy = dir ? (sy / m) * top * go : 0;
+    if (kind === "spin" && d && near < 7) {
+      // Round his man, not through him: across on the side with more room (or the side he asked for), then at the rim.
+      const over = (sx * -uy + sy * ux) / (m || 1);
+      const s = Math.abs(over) > 0.35 ? Math.sign(over) : (d.x - e.x) * -uy + (d.y - e.y) * ux > 0 ? -1 : 1;
+      e.mvx = (-uy * s * 0.72 + ux * 0.7) * top * go;
+      e.mvy = (ux * s * 0.72 + uy * 0.7) * top * go;
+    } else if (!dir && ask) {
+      e.mvx = ux * top * go * 0.8;
+      e.mvy = uy * top * go * 0.8;
+    }
     const pack = HANDLES[anOf(e.pl, "handles") ?? ""] ?? HANDLES["basic"]!;
-    e.mv = (kind === "hesi" ? 9 : kind === "back" ? 13 : 15) - pack[0];
+    e.mv = (kind === "hesi" ? 9 : kind === "back" ? 13 : kind === "spin" ? 22 : 15) - pack[0];
     e.mk = MOVES.indexOf(kind);
     // The step out of it is quicker than he can otherwise go (a step back is for the shot, not the drive).
     e.burst = kind === "back" ? 0 : Math.round(clamp(30 + (hnd - 70) * 0.7, 14, 48) * (1 + this.bx(e.pl, "quick")));
@@ -1057,7 +1098,9 @@ export class HoopSim {
       const ds = Math.hypot(d.vx, d.vy);
       const lean = dir ? (d.vx * sx + d.vy * sy) / m : 0;
       timed = dir ? lean < -1.2 || (near < 3.8 && Math.abs((d.x - e.x) * sx + (d.y - e.y) * sy) / (near * m) < 0.55 && ds > 1.5) : ds > 3.2;
-      const base = kind === "cross" ? 9 : kind === "burst" ? 7 : kind === "hesi" ? 6 : 4;
+      // Each has its moment: a spin wants him right up on you, behind the back wants him reaching or on the move, and
+      // between the legs is the safe one that sets up the next.
+      const base = BEAT[kind] + (kind === "spin" ? (near < 4.2 ? 3 : -5) : kind === "behind" ? (ds > 5 || d.hands > 0 ? 3 : -1) : 0) + e.combo * 2;
       beat = Math.round(clamp(base + (hnd - 70) * 0.3 + (hnd - d.pl.a.pdf) * 0.42 + (timed ? 11 : 0) + roll * 5 - 2, 1, 34));
       if (this.career) {
         // Ankle Breaker adds to the freeze; Ankle Braces on the defender shake some of it off.
@@ -1131,7 +1174,7 @@ export class HoopSim {
       return;
     }
     // Exposed = he is in the middle of a dribble move, or the pass only just got to him.
-    const timed = (h.mv > 0 && h.mv < 11) || h.caught < 14;
+    const timed = (h.mv > 0 && h.mv < (MOVES[h.mk] === "between" || MOVES[h.mk] === "spin" ? 5 : 11)) || h.caught < 14;
     const helpers = this.ents.filter((o) => o.side === d.side && o !== d && Math.hypot(o.x - h.x, o.y - h.y) < 3.6).length;
     const base = mine ? 0.04 : 0.011;
     const p = clamp(base + (d.pl.a.stl - fineOf(h.pl).hnd) * (mine ? 0.004 : 0.0011) + (timed ? (mine ? 0.27 : 0.02) : 0) + helpers * (mine || this.cover === "double" ? 0.06 : 0.012) + (this.cover === "press" ? 0.035 : 0) + this.bx(d.pl, "pickpocket") * (mine ? 1 : 0.3) + this.sig(d.pl, "sig.lockin") * 0.5, 0.003, 0.6) * (1 - this.bx(h.pl, "tight")) / (mine ? 1 + this.reaches : 1);
@@ -1151,7 +1194,7 @@ export class HoopSim {
   private reachAt = -999;
 
   /** The ball changes hands and the trip is over. */
-  turnover(k: "steal" | "clock", e: Ent | null, by: Ent | null, how: "pass" | "strip" = "strip") {
+  turnover(k: "steal" | "clock", e: Ent | null, by: Ent | null, how: "pass" | "strip" = "strip", lost = false) {
     if (this.phase !== "live") return;
     const b = this.ball;
     if (k === "steal" && e && by) {
@@ -1168,7 +1211,7 @@ export class HoopSim {
     } else {
       const h = this.handler();
       if (h) h.st.tov++;
-      this.events.push({ k: "clock", n: this.n });
+      this.events.push({ k: "clock", n: this.n, ...(lost ? { lost } : {}) });
       this.endTrip({ k: "clock", pts: 0, e: h ? h.i : -1, by: -1, three: false });
     }
   }
@@ -1208,7 +1251,9 @@ export class HoopSim {
     e.mv = 0;
     const style = this.career && !ftShot ? this.styleOf(e, read, open) : undefined;
     const rel = style === undefined && read.kind === "jumper" ? RELEASE[anOf(e.pl, "jumper") ?? ""] : undefined;
-    e.shot = { kind: read.kind, t: lob ? LIFT.dunk + 3 : 0, ideal: rel ? rel[0] : style && DUNK_STEPS[style] && !lob ? DUNK_STEPS[style]! : IDEAL[read.kind], lift: rel ? rel[1] : LIFT[read.kind], rel: -1, read, pw: pw + (rel ? rel[2] : 0), gw: pw + (rel ? rel[2] : 0) + SHOT.goodPad, auto, open, gx: e.x, gy: e.y, ...(this.career ? { sp: Math.hypot(e.vx, e.vy) } : {}), ...(style ? { st: style } : {}) };
+    // From further out he takes his two steps first.
+    const run = !lob && !rel && !ftShot && read.kind !== "jumper" && e.pl.cx ? strideSteps(read.dist) : 0;
+    e.shot = { kind: read.kind, t: lob ? LIFT.dunk + 3 : 0, ideal: rel ? rel[0] : style && DUNK_STEPS[style] && !lob ? DUNK_STEPS[style]! + run : IDEAL[read.kind] + run, lift: rel ? rel[1] : LIFT[read.kind] + run, rel: -1, read, pw: pw + (rel ? rel[2] : 0), gw: pw + (rel ? rel[2] : 0) + SHOT.goodPad, auto, open, gx: e.x, gy: e.y, ...(this.career ? { sp: Math.hypot(e.vx, e.vy) } : {}), ...(style ? { st: style } : {}) };
     // A fadeaway drifts back off his man.
     if (style === "fade") {
       const d = rimDist(e.x, e.y) || 1;
@@ -1658,9 +1703,10 @@ export class HoopSim {
     const o = this.side(0);
     const pg = o[0]!;
     pg.x = CT.rimX + (this.rng.next() - 0.5) * 8;
-    pg.y = CT.len - 9;
+    // (Career skips the walk up: it starts a few steps short of half court.)
+    pg.y = this.career ? CT.half + 11 : CT.len - 9;
     o.forEach((e, k) => {
-      if (k > 0) e.y = clamp(e.y + 26 + k * 3, e.y, CT.len - 22);
+      if (k > 0) e.y = clamp(e.y + (this.career ? 14 : 26) + k * 3, e.y, CT.len - 22);
       e.tx = e.x;
       e.ty = e.y;
       e.dir = -Math.PI / 2;
@@ -1813,6 +1859,7 @@ export class HoopSim {
     if (e.since < 999) e.since++;
     if (e.caught < 999) e.caught++;
     if (e.cd > 0) e.cd--;
+    if (e.since2 < 999) e.since2++;
     if (e.rcd > 0) e.rcd--;
     if (e.stun > 0) e.stun--;
     if (e.react > 0) e.react--;

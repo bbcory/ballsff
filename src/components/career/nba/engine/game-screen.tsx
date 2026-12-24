@@ -77,7 +77,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       shootDown: () => (mine().has || sim.loose() || sim.phase === "ft" ? sim.shootDown(team) : sim.call(team, CALLS.pick)),
       shootUp: () => sim.shootUp(team),
       pass: (to = -1) => (mine().has ? sim.pass(team, to) : sim.call(team, CALLS.ball)),
-      dribble: () => (mine().has ? sim.dribble(team) : sim.call(team, CALLS.cut)),
+      dribble: (kind, lr) => (mine().has ? sim.dribble(team, kind, lr) : sim.call(team, CALLS.cut)),
       callPlay: (p) => sim.callPlay(team, p),
       contest: () => sim.contest(team),
       steal: () => sim.steal(team),

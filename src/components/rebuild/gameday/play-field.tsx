@@ -19,14 +19,14 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/rebuild/play/design";
 import { haptic } from "@/lib/haptics";
 import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
-import { botStep, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
+import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
 import { camPref, type TapThrow } from "./prefs";
 import type { drawOverlay3d } from "./overlay3d";
 import { Tape } from "./replay";
 import { isPaused, isSideways, localDelta, localXY } from "./sideways";
-import type { CamWant, Stage } from "./stage3d";
+import type { CamWant, HeadLook, Stage } from "./stage3d";
 
 /** The parts of a pointer event the field uses. */
 type PEvent = { clientX: number; clientY: number; pointerId: number; currentTarget: Element };
@@ -92,6 +92,7 @@ function bumpCoach(kind: "pass" | "run") {
 
 const AIM_KEY = "bb-jumpin-aim";
 const NO_ANIMS = {};
+const NO_LOOKS: Record<string, HeadLook> = {};
 /** 0 while the ball is on its way up, 1 as it arrives: the camera closes in on the catch. */
 const landing = (s: PlaySim) => (s.ball.air ? Math.max(0, Math.min(1, (s.ball.air.t / s.ball.air.dur - 0.35) / 0.55)) : 0);
 
@@ -213,7 +214,7 @@ export function PlayField({
    * his own feet and a CUT button, the ball is snapped for him once `ready` is true, and the run controls only
    * appear when the ball is his. Left out, nothing on this screen changes.
    */
-  career?: { me: string; job: "qb" | "skill" | "def"; step: () => void; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined } | undefined;
+  career?: { me: string; job: "qb" | "skill" | "def"; step: () => void; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined } | undefined;
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
   kit: Kit;
@@ -498,7 +499,7 @@ export function PlayField({
         acc -= DT;
         if (cb.current.career) cb.current.career.step();
         else {
-          if (onD && !cb.current.human) botStep(s);
+          if (onD && !cb.current.human) (s.phase === "run" && s.o.play.kind !== "run" && !s.scramble && s.ball.held !== s.qb.id ? cpuCarry(s) : botStep(s));
           s.step(DT);
         }
       }
@@ -645,6 +646,7 @@ export function PlayField({
         // 3D: the camera sits behind your team and follows the play; words and thin lines go on the canvas above.
         o3.anims = cb.current.career?.anims ?? NO_ANIMS;
         o3.gear = cb.current.career?.gear ?? NO_ANIMS;
+        o3.looks = cb.current.career?.looks ?? NO_LOOKS;
         const want = camFor(s, onD, cover, v.h, v.w > v.h);
         // Career, a back or receiver: the camera is on him until the ball is somebody's.
         const cm = cb.current.career?.job === "skill" ? s.byId.get(cb.current.career.me) : undefined;
