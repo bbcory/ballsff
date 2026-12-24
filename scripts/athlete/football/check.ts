@@ -16,7 +16,7 @@ for (const m of Object.values(import.meta.glob("@/components/rebuild/athlete/her
 const save = (newSave as any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const st = new Stage(document.getElementById("g") as HTMLCanvasElement) as any; st.resize(96, 64, 1);
 const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "HOME" } as any;
-const seen: Record<string, number> = {}, pops: Record<string, number> = {}, worst: string[] = [], ends: Record<string, number> = {}; const ballWorst: string[] = []; let twice = 0, cost = 0, frames = 0, clock = 0;
+const seen: Record<string, number> = {}, pops: Record<string, number> = {}, worst: string[] = [], ends: Record<string, number> = {}; const ballWorst: string[] = [], joints: Record<string, number> = {}, slides: Record<string, number> = {}; let twice = 0, cost = 0, frames = 0, clock = 0;
 // A foot on the grass that moves anyway (heights a second), and men with a foot through or both feet off it.
 const slid = { sum: 0, n: 0, bad: 0 }; let sunk = 0, bodies = 0;
 const g = 1 / 60, v = new THREE.Vector3(), JOINTS = [0, 2, 4, 7, 9, 13, 15, 18, 19, 22, 23];
@@ -39,8 +39,8 @@ for (let p = 0; p < n; p++) {
       if (!id) lastOf.delete(e.id);
       const now = new Float32Array(33); JOINTS.forEach((b, i) => { A.bones[b].getWorldPosition(v).divideScalar(A.H).toArray(now, i * 3); });
       const w = was.get(e.id);
-      for (const b of [20, 24]) { A.bones[b].getWorldPosition(v).divideScalar(A.H); const key = e.id + b, o = toes.get(key); if (o && check && v.y < 0.02 && o[1]! < 0.02) { const d = Math.hypot(v.x - o[0]!, v.z - o[2]!) * 60; slid.sum += d; slid.n++; if (d > 0.5) slid.bad++; } if (v.y < -0.02) sunk++; bodies++; toes.set(key, [v.x, v.y, v.z]); }
-      if (w && check) { let m = 0, at = 0; for (let i = 0; i < 11; i++) { const d = Math.hypot(now[i * 3]! - w[i * 3]!, now[i * 3 + 1]! - w[i * 3 + 1]!, now[i * 3 + 2]! - w[i * 3 + 2]!); if (d > m) [m, at] = [d, i]; } if (m > 0.16) { const k = id || r.act?.kind || (r.grab ? "catch" : e.pose); pops[k] = (pops[k] ?? 0) + 1; if (worst.length < 40) worst.push(`${k} ${m.toFixed(2)} joint ${JOINTS[at]} through ${(r.through ?? 1).toFixed(2)} play ${p} t ${sim.t.toFixed(2)} ${e.role}`); } }
+      for (const b of [20, 24]) { A.bones[b].getWorldPosition(v).divideScalar(A.H); const key = e.id + b, o = toes.get(key); if (o && check && v.y < 0.02 && o[1]! < 0.02) { const d = Math.hypot(v.x - o[0]!, v.z - o[2]!) * 60; slid.sum += d; slid.n++; if (d > 0.5) { slid.bad++; const k = id || r.held?.id || e.pose; slides[k] = (slides[k] ?? 0) + 1; } } if (v.y < -0.02) sunk++; bodies++; toes.set(key, [v.x, v.y, v.z]); }
+      if (w && check) { let m = 0, at = 0; for (let i = 0; i < 11; i++) { const d = Math.hypot(now[i * 3]! - w[i * 3]!, now[i * 3 + 1]! - w[i * 3 + 1]!, now[i * 3 + 2]! - w[i * 3 + 2]!); if (d > m) [m, at] = [d, i]; } if (m > 0.16) { const k = id || r.act?.kind || (r.grab ? "catch" : e.pose); pops[k] = (pops[k] ?? 0) + 1; const j = `${k} ${JOINTS[at]} ${r.held?.id ?? "-"}`; joints[j] = (joints[j] ?? 0) + 1; if (worst.length < 40) worst.push(`${k} ${m.toFixed(2)} joint ${JOINTS[at]} through ${(r.through ?? 1).toFixed(2)} play ${p} t ${sim.t.toFixed(2)} ${e.role}`); } }
       if (q.get("trace") === `${p}.${e.role}`) ((globalThis as any).tr ??= []).push([sim.t.toFixed(2), id, (r.through ?? 1).toFixed(2), A.inMove.toFixed(2), r.ballArm, r.own?.flip, ...[0, 4, 4 + 3].map((x) => A.bones[x].getWorldPosition(v).divideScalar(A.H).toArray().map((y: number) => +y.toFixed(2)).join(" ")), r.drive.arms.map((y: number) => y.toFixed(2)).join(" "), r.drive.body.toFixed(2), "Q", ...[0, 1, 2, 3].map((x) => A.bones[x].quaternion.toArray().map((y: number) => y.toFixed(2)).join(" "))].join(" | "));
       was.set(e.id, now);
     }
@@ -54,5 +54,5 @@ for (let p = 0; p < n; p++) {
   const res = sim.result; if (res) { const how = `${res.kind}${res.by ? "" : " (nobody)"}`; ends[how] = (ends[how] ?? 0) + 1; }
   document.title = `play ${p + 1} of ${n}`; await new Promise((ok) => setTimeout(ok));
 }
-document.getElementById("t")!.textContent = JSON.stringify({ seen: Object.fromEntries(Object.entries(seen).sort()), ends, pops, ballWorst: ballWorst.slice(0, 25), worst, slide: +(slid.sum / slid.n).toFixed(3), slidingFast: +((slid.bad / slid.n) * 100).toFixed(1), footUnder: +((sunk / bodies) * 100).toFixed(2), jumpsPer1000: +((Object.entries(pops).filter(([k]) => !k.startsWith("ball")).reduce((a, [, x]) => a + x, 0) / (frames * 22)) * 1000).toFixed(2), twice, msPerFrame: +(cost / frames).toFixed(2), frames }, null, 1);
+document.getElementById("t")!.textContent = JSON.stringify({ seen: Object.fromEntries(Object.entries(seen).sort()), ends, pops, joints: Object.fromEntries(Object.entries(joints).sort((a, b) => b[1] - a[1]).slice(0, 25)), slides: Object.fromEntries(Object.entries(slides).sort((a, b) => b[1] - a[1]).slice(0, 20)), ballWorst: ballWorst.slice(0, 25), worst, slide: +(slid.sum / slid.n).toFixed(3), slidingFast: +((slid.bad / slid.n) * 100).toFixed(1), footUnder: +((sunk / bodies) * 100).toFixed(2), jumpsPer1000: +((Object.entries(pops).filter(([k]) => !k.startsWith("ball")).reduce((a, [, x]) => a + x, 0) / (frames * 22)) * 1000).toFixed(2), twice, msPerFrame: +(cost / frames).toFixed(2), frames }, null, 1);
 document.title = "done";

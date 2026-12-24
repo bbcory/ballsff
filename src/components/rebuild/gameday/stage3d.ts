@@ -1444,7 +1444,7 @@ export class Rig {
     else if (wild || o.cele) body = legs = arm = 1;
     else if (kind) [body, legs, arm] = [moving ? 0.55 : 0.9, moving ? 0 : 0.7, 1];
     else if (set) body = legs = arm = 1;
-    else if (fight) [body, arm] = [0.7, 1];
+    else if (fight) [body, arm] = [0.12, 0];
     else if (e.pose === "throw" || passer) body = arm = 0;
     else if (e.pose === "drop") arm = 1;
     if (g) {
@@ -1615,7 +1615,7 @@ export class Rig {
     if (this.want) this.wantWas = this.want;
     // (He lets go, his hands don't vanish off a man.)
     const w = this.want ?? (this.wantK > 0.02 ? this.wantWas : null);
-    this.wantK += ((w && !own && !down && (!fight || w.kind === "pads") && this.want && !(g && g.t > -0.2) ? w.k : 0) - this.wantK) * (1 - Math.exp(-o.dt * 11));
+    this.wantK += ((w && !own && !down && (!fight || w.kind === "pads") && this.want && !(g && g.t > -0.2) ? w.k : 0) - this.wantK) * (1 - Math.exp(-o.dt * (this.want ? 9 : 6)));
     if (w && this.wantK > 0.02) {
       const at = _b1.copy(this.wantK < 0.12 ? this.wantAt.set(w.x, w.y, w.z) : this.wantAt.lerp(_b2.set(w.x, w.y, w.z), 1 - Math.exp(-o.dt * 22)));
       if (w.kind === "wave") ath.stretch(w.arm, at.set(0, 0, 0).applyMatrix4(this.root.matrixWorld).add(_b2.set(0, 1.32 * H + Math.sin(o.clock * 9) * 0.05 * H, 0)).add(_b3.set(w.arm ? -0.1 : 0.1, 0, 0.08).multiplyScalar(-H).applyQuaternion(this.root.quaternion)), this.wantK);

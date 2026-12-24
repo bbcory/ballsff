@@ -769,6 +769,8 @@ export class Athlete {
       this.bases.push({ id, mirror, u: phase, k: 0, rate, out: false });
     }
   }
+  /** How much his legs are walking and not standing in that pose. */
+  private afoot = 0;
   /** Bows him further forward when he runs (radians): a back runs lower than a lineman. */
   bow = 0;
 
@@ -852,7 +854,9 @@ export class Athlete {
 
     if (this.bases.length) {
       // Legs only while he is on the spot: moving, his feet are the recording's.
-      const feet = 1 - smooth((v - 0.3) / 0.5);
+      // (Eased, or a man being pushed about would have two pairs of feet.)
+      this.afoot += (smooth((v - 0.14) / 0.34) - this.afoot) * ease(5);
+      const feet = 1 - this.afoot;
       for (const b of this.bases) {
         b.u += (g.dt * b.rate) / lengthOf(b.id);
         b.k = g.snap && !b.out ? 1 : clamp(b.k + (b.out ? -g.dt / 0.22 : g.dt / 0.26), 0, 1);
