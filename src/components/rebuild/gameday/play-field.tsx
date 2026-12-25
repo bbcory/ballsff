@@ -18,6 +18,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/rebuild/play/design";
 import { haptic } from "@/lib/haptics";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { FIELD_W } from "@/lib/rebuild/play/design";
@@ -406,12 +407,16 @@ export function PlayField({
 
   // The 3D field: three.js comes down only when it's wanted, and a phone that can't draw it keeps the flat field.
   const sizeRef = useRef<() => void>(() => {});
+  /** The arcade field is on its way down. */
+  const coming = useRef(false);
   useEffect(() => {
     if (!use3d) return;
     let dead = false;
     let made: Stage | null = null;
+    coming.current = arcadeOn();
     void Promise.all([import("./stage3d").then((m) => m.stageReady().then(() => m)), import("./overlay3d")])
       .then(([m, o]) => {
+        coming.current = false;
         if (dead || !glCanvas.current || !m.canStage()) return;
         made = new m.Stage(glCanvas.current);
         stage.current = made;
@@ -419,6 +424,7 @@ export function PlayField({
         sizeRef.current();
       })
       .catch(() => {
+        coming.current = false;
         stage.current = null;
       });
     return () => {
@@ -685,6 +691,10 @@ export function PlayField({
         // (Bodies move at the speed the down does: slow motion used to slow the play and not the players' own moves.)
         o3.frame(s, kit, overlay, fx.current.freeze > 0 ? dt * 0.1 : fx.current.slow > 0 ? dt * 0.35 : dt);
         over.current(c, o3, v.w, v.h, s, kit, overlay);
+      } else if (coming.current) {
+        // (Arcade look: evening dark for the moment before the field is there, never a flash of the plain flat one.)
+        c.fillStyle = "#0a0f2c";
+        c.fillRect(0, 0, v.w, v.h);
       } else drawFrame(c, v, s, kit, overlay);
     };
     raf = requestAnimationFrame(frame);
