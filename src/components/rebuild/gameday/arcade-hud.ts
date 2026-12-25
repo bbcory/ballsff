@@ -4,6 +4,7 @@
  * Words and shapes, never color alone. (docs/arcade-gameplay-football.md)
  */
 import { SHAPE } from "@/lib/rebuild/play/arcade";
+import { KO_WORDS, koText, type KoName } from "@/lib/rebuild/play/ko";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 import type { Stage } from "./stage3d";
 
@@ -133,6 +134,11 @@ export function arcadeWord(e: string): { id: string; text: string; big: boolean 
   if (k === "beat") return a === "dodge" ? { id: b, text: how === "2" ? "SLIPPED HIM!" : "GOT AWAY", big: how === "2" } : { id: c, text: how === "2" ? ({ juke: "BROKE HIS ANKLES!", spin: "SPUN HIM!", power: "GET OFF ME!", hurdle: "OVER HIM!" }[a] ?? "WHIFF!") : "GOT BY", big: how === "2" };
   if (k === "bighit") return { id: a, text: "BIG HIT!", big: true };
   return null;
+}
+/** A knockout's word (ko.ts), for the big letters across the top. */
+export function koSays(e: string): string | null {
+  const [k, name = "", by = "", on = ""] = e.split(":");
+  return k === "ko" && name in KO_WORDS ? koText(name as KoName, by, on) : null;
 }
 /** The same event as the player models know it, until they have a move of their own for it. */
 export const stageWord = (e: string): string => (e.startsWith("beat:") && !e.startsWith("beat:dodge") ? "ankles" : e);

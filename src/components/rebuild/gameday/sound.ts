@@ -103,6 +103,8 @@ export const sfx = {
   juke: () => hiss("bandpass", 2600, 1200, 0.13, 0.1, 0.01, 2),
   hit: () => thud(0.42),
   bigHit: () => (thud(0.6, 80), hiss("bandpass", 1500, 500, 0.2, 0.2, 0.004)),
+  /** Arcade, a knockout: a deep thud you feel, and the building going "ooooh". */
+  knockout: () => (thud(0.85, 62), tone("sine", 46, 30, 0.42, 0.4), hiss("bandpass", 1300, 380, 0.26, 0.22, 0.004), hiss("bandpass", 430, 300, 1.5, 0.34, 0.28, 3.2, 0.14), hiss("bandpass", 860, 620, 1.3, 0.09, 0.3, 4, 0.16)),
   whistle: () => (tone("square", 2850, 2850, 0.32, 0.05, 0.1, 34), tone("square", 3080, 3080, 0.32, 0.04, 0.1, 34)),
   /** The crowd likes it: bigger for touchdowns. */
   cheer: (big: boolean) => (hiss("bandpass", 700, 1500, big ? 2.4 : 1.2, big ? 0.3 : 0.18, big ? 0.35 : 0.2, 0.5), hiss("highpass", 2400, 3600, big ? 2 : 1, big ? 0.08 : 0.05, 0.4, 0.5)),

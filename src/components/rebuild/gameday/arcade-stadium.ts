@@ -1492,6 +1492,12 @@ export class Arena {
     ) {
       const big = ev === "sack" || ev === "truck";
       this.party.dust(this.now, x, z, big ? 13 : 9, big ? 1.6 : 1, big ? 14 : 9);
+    } else if (ev.startsWith("ko:")) {
+      // A knockout: a ring of dust and the grass coming up, where the man it happened to is.
+      const on = sim.byId.get(ev.split(":")[3] ?? "");
+      const [kx, kz] = on ? [on.x - HALF, -on.y] : [x, z];
+      this.party.dust(this.now, kx, kz, 20, 2.1, 26);
+      if (this.crowd) this.crowd.snap.value = 1;
     } else if (ev === "juke" || ev === "spin" || ev === "ankles" || ev.startsWith("cut"))
       this.party.dust(this.now, x, z, 6, 1.05, 5, [-way[0] * 2, -way[1] * 2]);
     else if (ev === "dive" || ev === "lunge" || ev.startsWith("catch:dive"))
