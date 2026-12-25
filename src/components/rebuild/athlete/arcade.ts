@@ -12,7 +12,18 @@ import type { HeroSpec, Kit } from "./hero";
 import { bandOf, sockTop, tailor, wearGear } from "./hero-gear";
 import { HAIR_GLSL, hairMap, type HairMap, LIP_Y, locks, mapUniforms } from "./hero-hair";
 import { fleshOf, type HairDef, heroOf, weightsOf } from "./hero-look";
-import { clamp, HC, KIND, lerp, type Part, type Put, Sheet, Skull, smooth, type V3 } from "./hero-mesh";
+import {
+  clamp,
+  HC,
+  KIND,
+  lerp,
+  type Part,
+  type Put,
+  Sheet,
+  Skull,
+  smooth,
+  type V3,
+} from "./hero-mesh";
 
 type Level = 0 | 1 | 2;
 interface Shaped extends Part {
@@ -23,14 +34,20 @@ const men: (Parts | undefined)[] = [];
 /** Football's own parts (pads, pants, helmet), three levels of them. */
 const pads: (Parts | undefined)[] = [];
 const waits: (Promise<void> | undefined)[] = [];
-export const arcadeReady = (level: Level = 1, football = false) => !!men[level] && (!football || !!pads[level]);
-export const loadArcade = (level: Level = 1, football = false): Promise<void> => Promise.all([load(level, false), football ? load(level, true) : null]).then(() => undefined);
+export const arcadeReady = (level: Level = 1, football = false) =>
+  !!men[level] && (!football || !!pads[level]);
+export const loadArcade = (level: Level = 1, football = false): Promise<void> =>
+  Promise.all([load(level, false), football ? load(level, true) : null]).then(() => undefined);
 function load(level: Level, football: boolean): Promise<void> {
   const n = level + (football ? 3 : 0);
   return (waits[n] ??= Promise.all([
-    fetch(`/rebuild-data/arcade/${ARCADE_FILES[n]}`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`arcade ${r.status}`)))),
+    fetch(`/rebuild-data/arcade/${ARCADE_FILES[n]}`).then((r) =>
+      r.ok ? r.arrayBuffer() : Promise.reject(new Error(`arcade ${r.status}`)),
+    ),
     // The letters on his shirt.
-    typeof document === "undefined" ? null : document.fonts?.load(`700 40px "Barlow Condensed"`).catch(() => null),
+    typeof document === "undefined"
+      ? null
+      : document.fonts?.load(`700 40px "Barlow Condensed"`).catch(() => null),
   ])
     .then(([b]) => void ((football ? pads : men)[level] = decode(b, n)))
     .catch((e) => {
@@ -47,7 +64,20 @@ function decode(bin: ArrayBuffer, level: number): Parts {
     const uv = Float32Array.from(new Int16Array(cut(v * 4)), (x) => x / 20000);
     const ix = new Uint16Array(cut(t * 6));
     const nor = Float32Array.from(new Int8Array(cut(v * 3)), (x) => x / 127);
-    const d: Shaped = { v, rest, pos: rest, nor, uv, ix, bi: new Uint8Array(cut(v * 4)), bw: new Uint8Array(cut(v * 4)), ao: new Uint8Array(cut(v)), a: new Uint8Array(cut(v)), b: new Uint8Array(cut(v)), shapes: [] };
+    const d: Shaped = {
+      v,
+      rest,
+      pos: rest,
+      nor,
+      uv,
+      ix,
+      bi: new Uint8Array(cut(v * 4)),
+      bw: new Uint8Array(cut(v * 4)),
+      ao: new Uint8Array(cut(v)),
+      a: new Uint8Array(cut(v)),
+      b: new Uint8Array(cut(v)),
+      shapes: [],
+    };
     if (m !== undefined) {
       o = m;
       for (let k = 0; k < ARCADE_SHAPES.length; k++) {
@@ -82,10 +112,20 @@ function shaped(d: Shaped, w: Partial<Record<string, number>>): Part {
   });
   if (!any) return d;
   const [n0, n1] = [new Float32Array(d.v * 3), new Float32Array(d.v * 3)];
-  for (const [p, n] of [[d.rest, n0], [pos, n1]] as const)
+  for (const [p, n] of [
+    [d.rest, n0],
+    [pos, n1],
+  ] as const)
     for (let t = 0; t < d.ix.length; t += 3) {
       const [a, b, c] = [d.ix[t]! * 3, d.ix[t + 1]! * 3, d.ix[t + 2]! * 3];
-      const [ux, uy, uz, vx, vy, vz] = [p[b]! - p[a]!, p[b + 1]! - p[a + 1]!, p[b + 2]! - p[a + 2]!, p[c]! - p[a]!, p[c + 1]! - p[a + 1]!, p[c + 2]! - p[a + 2]!];
+      const [ux, uy, uz, vx, vy, vz] = [
+        p[b]! - p[a]!,
+        p[b + 1]! - p[a + 1]!,
+        p[b + 2]! - p[a + 2]!,
+        p[c]! - p[a]!,
+        p[c + 1]! - p[a + 1]!,
+        p[c + 2]! - p[a + 2]!,
+      ];
       const q = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
       for (const i of [a, b, c]) for (let k = 0; k < 3; k++) n[i + k]! += q[k]!;
     }
@@ -103,12 +143,43 @@ function shaped(d: Shaped, w: Partial<Record<string, number>>): Part {
 }
 
 // ── what a corner is painted as (after hero-mesh's KIND) ────────────────────
-const K = { ...KIND, hair: 20, tie: 21, beard: 22, shorts: 23, sock: 24, fshirt: 25, fpants: 26, helmet: 27, cage: 28 } as const;
+const K = {
+  ...KIND,
+  hair: 20,
+  tie: 21,
+  beard: 22,
+  shorts: 23,
+  sock: 24,
+  fshirt: 25,
+  fpants: 26,
+  helmet: 27,
+  cage: 28,
+} as const;
 
 /** His parts, put together. Hair and what he wears on his head are made round the old head's place and ride up to his. */
 class Pile extends Sheet {
   mode: "raw" | "head" | "hair" = "raw";
-  override add(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, w: number, bi: ArrayLike<number>, bw: ArrayLike<number>, at: number, k0: number, k1: number, k2: number, k3: number, r0 = 0, r1 = 0, r2 = 0, r3 = 0): number {
+  override add(
+    x: number,
+    y: number,
+    z: number,
+    nx: number,
+    ny: number,
+    nz: number,
+    u: number,
+    w: number,
+    bi: ArrayLike<number>,
+    bw: ArrayLike<number>,
+    at: number,
+    k0: number,
+    k1: number,
+    k2: number,
+    k3: number,
+    r0 = 0,
+    r1 = 0,
+    r2 = 0,
+    r3 = 0,
+  ): number {
     if (this.mode !== "raw") {
       let h = 0;
       for (let q = 0; q < 4; q++) if (bi[at + q] === BI.head) h += bw[at + q]! / 255;
@@ -154,21 +225,46 @@ function bold(h: HairDef): HairDef {
       if (h.v === "messy") o.comb = 0;
     }
     delete o.card;
-  } else if (l) o.locks = { ...l, n: Math.round(l.n * (l.go === "stand" ? 0.5 : l.go === "hang" ? 0.55 : 0.75)), r: l.r * (l.go === "stand" ? 1.75 : 1.6) };
+  } else if (l)
+    o.locks = {
+      ...l,
+      n: Math.round(l.n * (l.go === "stand" ? 0.5 : l.go === "hang" ? 0.55 : 0.75)),
+      r: l.r * (l.go === "stand" ? 1.75 : 1.6),
+    };
   return o;
 }
-function mop(g: Pile, sk: Skull, rest: Skull, m: HairMap, h: HairDef, level: Level, seed: number, band: ReturnType<typeof bandOf>) {
-  const [A, E] = [[84, 40], [52, 24], [26, 13]][level]!;
-  const L0 = h.locks ? 0.0045 : h.len < 0.003 ? 0.0018 : h.len < 0.0075 ? 0.0052 : h.len * 0.92 + 0.0035;
+function mop(
+  g: Pile,
+  sk: Skull,
+  rest: Skull,
+  m: HairMap,
+  h: HairDef,
+  level: Level,
+  seed: number,
+  band: ReturnType<typeof bandOf>,
+) {
+  const [A, E] = [
+    [84, 40],
+    [52, 24],
+    [26, 13],
+  ][level]!;
+  const L0 = h.locks
+    ? 0.0045
+    : h.len < 0.003
+      ? 0.0018
+      : h.len < 0.0075
+        ? 0.0052
+        : h.len * 0.92 + 0.0035;
   const curly = (h.curl ?? 0) >= 0.8 && h.len > 0.0075 && !h.flat && !h.locks && !h.pat;
   // Curls are round lumps spread evenly over his head.
   const lumps: V3[] = [];
   const big = clamp(0.2 + L0 * 5, 0.22, 0.36) * (0.8 + 0.5 * (h.tuft ?? 0.4));
-  if (curly) for (let i = 0, n = Math.round(9 / (big * big)); i < n; i++) {
-    const y = 1 - (2 * (i + 0.5)) / n;
-    const r = Math.sqrt(1 - y * y);
-    lumps.push([Math.cos(i * 2.39996 + seed) * r, y, Math.sin(i * 2.39996 + seed) * r]);
-  }
+  if (curly)
+    for (let i = 0, n = Math.round(9 / (big * big)); i < n; i++) {
+      const y = 1 - (2 * (i + 0.5)) / n;
+      const r = Math.sqrt(1 - y * y);
+      lumps.push([Math.cos(i * 2.39996 + seed) * r, y, Math.sin(i * 2.39996 + seed) * r]);
+    }
   const P: (V3 | null)[] = [];
   const grown: number[] = [];
   const S0: V3[] = [];
@@ -176,8 +272,19 @@ function mop(g: Pile, sk: Skull, rest: Skull, m: HairMap, h: HairDef, level: Lev
   const ends: number[] = [];
   for (let a = 0; a <= A!; a++) {
     const az = (a / A!) * Math.PI * 2 - Math.PI;
-    ends.push(h.strip ? 2.2 : rest.down(az, lineAt(m, Math.abs(az) / rad, "x")));
+    ends.push(h.strip ? 2.2 : Math.min(1.98, rest.down(az, lineAt(m, Math.abs(az) / rad, "x"))));
   }
+  // (Behind the ears the neck starts: no column may drop far below its neighbours.)
+  if (!h.strip)
+    for (let round = 0; round < 3; round++) {
+      const was = ends.slice();
+      for (let a = 0; a <= A!; a++) {
+        const near = [-3, -2, -1, 1, 2, 3]
+          .map((k) => was[(a + k + A!) % A!]!)
+          .sort((x, y) => x - y);
+        ends[a] = Math.min(was[a]!, near[2]! + 0.09);
+      }
+    }
   for (let e = 0; e <= E!; e++)
     for (let a = 0; a <= A!; a++) {
       const az = (a / A!) * Math.PI * 2 - Math.PI;
@@ -190,7 +297,11 @@ function mop(g: Pile, sk: Skull, rest: Skull, m: HairMap, h: HairDef, level: Lev
       const dir: V3 = [Math.sin(az) * Math.sin(el), Math.cos(el), Math.cos(az) * Math.sin(el)];
       const yy = s[1] + 0.012 * smooth(-s[2] / 0.05);
       const high = smooth((s[1] - 0.942) / 0.036);
-      let L = L0 * (m.fade.x > 0 ? lerp(0.14, 1, smooth((yy - m.fade.x) / (m.fade.y - m.fade.x))) : lerp((h.side ?? 1) * 0.72, 1, high));
+      let L =
+        L0 *
+        (m.fade.x > 0
+          ? lerp(0.14, 1, smooth((yy - m.fade.x) / (m.fade.y - m.fade.x)))
+          : lerp((h.side ?? 1) * 0.72, 1, high));
       let deep = 1;
       if (curly) {
         let best = -1;
@@ -205,10 +316,13 @@ function mop(g: Pile, sk: Skull, rest: Skull, m: HairMap, h: HairDef, level: Lev
         const c = Math.abs(Math.cos(across)) ** 0.7;
         L *= 0.78 + 0.34 * c;
         deep = 0.45 + 0.55 * c;
-        if (h.way === "front") L *= 1 + 0.55 * smooth((Math.cos(az) - 0.35) / 0.5) * smooth((el - 0.5) / 0.5);
-        if (h.way === "back") L *= 1 + 0.3 * smooth((Math.cos(az) - 0.3) / 0.5) * smooth((1.3 - el) / 0.5);
+        if (h.way === "front")
+          L *= 1 + 0.55 * smooth((Math.cos(az) - 0.35) / 0.5) * smooth((el - 0.5) / 0.5);
+        if (h.way === "back")
+          L *= 1 + 0.3 * smooth((Math.cos(az) - 0.3) / 0.5) * smooth((1.3 - el) / 0.5);
         if (h.way === "side") L *= 1 + 0.55 * smooth((s[0] + 0.02) / 0.05) * high;
-      } else if ((h.tuft ?? 0) > 0.8) L *= 0.75 + 0.45 * Math.abs(Math.sin(az * 5 + el * 3)) * Math.abs(Math.cos(el * 6));
+      } else if ((h.tuft ?? 0) > 0.8)
+        L *= 0.75 + 0.45 * Math.abs(Math.sin(az * 5 + el * 3)) * Math.abs(Math.cos(el * 6));
       L = lerp(L0, L, smooth((el - 0.05) / 0.4));
       if (h.pat === "rows") {
         const c = Math.abs(Math.sin(Math.atan2(s[0], Math.max(0.004, s[1] - 0.915)) * 9));
@@ -229,7 +343,12 @@ function mop(g: Pile, sk: Skull, rest: Skull, m: HairMap, h: HairDef, level: Lev
       if (h.strip) L *= Math.sqrt(clamp(1 - (s1[0] / (h.strip * 1.35)) ** 2));
       // A thick round edge at the hairline, then straight down into the skin.
       const k = clamp(((ends[a]! - el) * 0.08) / Math.min(0.012, 0.004 + L * 0.35));
-      const out = e === E! || (h.strip && (L < 0.0012 || d < 0.004)) ? (h.strip ? -0.008 : -0.0025) : Math.max(0.0012, (L + 0.0006) * (0.5 + 0.5 * Math.sqrt(1 - (1 - k) * (1 - k))));
+      const out =
+        e === E! || (h.strip && (L < 0.0012 || d < 0.004))
+          ? h.strip
+            ? -0.008
+            : -0.0025
+          : Math.max(0.0012, (L + 0.0006) * (0.5 + 0.5 * Math.sqrt(1 - (1 - k) * (1 - k))));
       grown.push(out > 0 ? deep : e === E! && !h.strip ? 0.5 : 0);
       S0.push(s1);
       P.push([s[0] + dx * out, s[1] + dy * out, s[2] + dz * out]);
@@ -246,17 +365,46 @@ function mop(g: Pile, sk: Skull, rest: Skull, m: HairMap, h: HairDef, level: Lev
     }
   for (let t = 0; t < tri.length; t += 3) {
     const [p, q, r] = [P[tri[t]!]!, P[tri[t + 1]!]!, P[tri[t + 2]!]!];
-    const [u, v] = [[q[0] - p[0], q[1] - p[1], q[2] - p[2]], [r[0] - p[0], r[1] - p[1], r[2] - p[2]]] as const;
-    const c = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+    const [u, v] = [
+      [q[0] - p[0], q[1] - p[1], q[2] - p[2]],
+      [r[0] - p[0], r[1] - p[1], r[2] - p[2]],
+    ] as const;
+    const c = [
+      u[1]! * v[2]! - u[2]! * v[1]!,
+      u[2]! * v[0]! - u[0]! * v[2]!,
+      u[0]! * v[1]! - u[1]! * v[0]!,
+    ];
     for (let z = 0; z < 3; z++) for (let x = 0; x < 3; x++) N[tri[t + z]! * 3 + x]! += c[x]!;
   }
   // The seam at the back, and the crown.
-  for (let e = 0; e <= E!; e++) for (let x = 0; x < 3; x++) N[e * W * 3 + x] = N[(e * W + A!) * 3 + x] = N[e * W * 3 + x]! + N[(e * W + A!) * 3 + x]!;
+  for (let e = 0; e <= E!; e++)
+    for (let x = 0; x < 3; x++)
+      N[e * W * 3 + x] = N[(e * W + A!) * 3 + x] = N[e * W * 3 + x]! + N[(e * W + A!) * 3 + x]!;
   for (let a = 0; a < W; a++) N.set([0, 1, 0], a * 3);
   P.forEach((p, i) => {
     const l = Math.hypot(N[i * 3]!, N[i * 3 + 1]!, N[i * 3 + 2]!) || 1;
     const r = Math.hypot(p![0] - HC[0], p![1] - HC[1], p![2] - HC[2]);
-    g.add(p![0], p![1], p![2], N[i * 3]! / l, N[i * 3 + 1]! / l, N[i * 3 + 2]! / l, 0, 0, HEAD4, ONE4, 0, clamp(smooth((r - 0.078) / 0.03)) * 200, Math.round(grown[i]! * 255), 255, K.hair, S0[i]![0], S0[i]![1], S0[i]![2], 1);
+    g.add(
+      p![0],
+      p![1],
+      p![2],
+      N[i * 3]! / l,
+      N[i * 3 + 1]! / l,
+      N[i * 3 + 2]! / l,
+      0,
+      0,
+      HEAD4,
+      ONE4,
+      0,
+      clamp(smooth((r - 0.078) / 0.03)) * 200,
+      Math.round(grown[i]! * 255),
+      255,
+      K.hair,
+      S0[i]![0],
+      S0[i]![1],
+      S0[i]![2],
+      1,
+    );
   });
   for (const i of tri) g.ix.push(base + i);
 }
@@ -264,15 +412,30 @@ function mop(g: Pile, sk: Skull, rest: Skull, m: HairMap, h: HairDef, level: Lev
 function beardOn(m: HairMap, x: number, y: number, z: number, lip: number): number {
   if (z < 0) return 0;
   const az = Math.abs(Math.atan2(x, z - HC[2])) / rad;
-  const b = smooth((lineAt(m, az, "y") - y) / 0.004 + 0.3) * smooth((y - lineAt(m, az, "z")) / 0.006 + 0.4) * (1 - smooth((az - 78) / 8));
-  const u = m.mus ? (1 - smooth((az - m.mus - 3) / 5)) * smooth((y - LIP_Y - 0.001) / 0.003) * (1 - smooth((y - LIP_Y - 0.0085) / 0.0045)) : 0;
+  const b =
+    smooth((lineAt(m, az, "y") - y) / 0.004 + 0.3) *
+    smooth((y - lineAt(m, az, "z")) / 0.006 + 0.4) *
+    (1 - smooth((az - 78) / 8));
+  const u = m.mus
+    ? (1 - smooth((az - m.mus - 3) / 5)) *
+      smooth((y - LIP_Y - 0.001) / 0.003) *
+      (1 - smooth((y - LIP_Y - 0.0085) / 0.0045))
+    : 0;
   return Math.max(b, u) * clamp(1 - lip * 2.2);
 }
 function whiskers(g: Pile, skin: Part, m: HairMap) {
   const b = m.b;
   const L = 0.0022 + b.len * 0.95;
   const on = new Float32Array(skin.v);
-  for (let i = 0; i < skin.v; i++) if (skin.rest[i * 3 + 1]! > 0.86) on[i] = beardOn(m, skin.rest[i * 3]!, skin.rest[i * 3 + 1]! - UP, skin.rest[i * 3 + 2]!, skin.a[i]! / 255);
+  for (let i = 0; i < skin.v; i++)
+    if (skin.rest[i * 3 + 1]! > 0.86)
+      on[i] = beardOn(
+        m,
+        skin.rest[i * 3]!,
+        skin.rest[i * 3 + 1]! - UP,
+        skin.rest[i * 3 + 2]!,
+        skin.a[i]! / 255,
+      );
   const ids = new Map<number, number>();
   for (let t = 0; t < skin.ix.length; t += 3) {
     const tri = [skin.ix[t]!, skin.ix[t + 1]!, skin.ix[t + 2]!];
@@ -283,9 +446,33 @@ function whiskers(g: Pile, skin: Part, m: HairMap) {
         const [x, y, z] = [skin.pos[i * 3]!, skin.pos[i * 3 + 1]!, skin.pos[i * 3 + 2]!];
         const low = smooth((LIP_Y + UP - 0.006 - y) / 0.018) * smooth((z - 0.02) / 0.03);
         const k = on[i]!;
-        const o = (L * (0.75 + 0.5 * low)) * Math.sqrt(k) - 0.0016 * (1 - k);
-        const c = (b.chin ?? 0) * low * k * (b.v === "ducktail" ? 1 - 0.7 * smooth(Math.abs(x) / 0.022) : 1);
-        n = g.add(x + skin.nor[i * 3]! * o - (b.v === "ducktail" ? x * 0.4 * low * k : 0), y + skin.nor[i * 3 + 1]! * o - c * 1.3, z + skin.nor[i * 3 + 2]! * o + c * 0.35, skin.nor[i * 3]!, skin.nor[i * 3 + 1]!, skin.nor[i * 3 + 2]!, 0, 0, skin.bi, skin.bw, i * 4, 0, 255, 255, K.beard, skin.rest[i * 3]!, skin.rest[i * 3 + 1]! - UP, skin.rest[i * 3 + 2]!, 0);
+        const o = L * (0.75 + 0.5 * low) * Math.sqrt(k) - 0.0016 * (1 - k);
+        const c =
+          (b.chin ?? 0) *
+          low *
+          k *
+          (b.v === "ducktail" ? 1 - 0.7 * smooth(Math.abs(x) / 0.022) : 1);
+        n = g.add(
+          x + skin.nor[i * 3]! * o - (b.v === "ducktail" ? x * 0.4 * low * k : 0),
+          y + skin.nor[i * 3 + 1]! * o - c * 1.3,
+          z + skin.nor[i * 3 + 2]! * o + c * 0.35,
+          skin.nor[i * 3]!,
+          skin.nor[i * 3 + 1]!,
+          skin.nor[i * 3 + 2]!,
+          0,
+          0,
+          skin.bi,
+          skin.bw,
+          i * 4,
+          0,
+          255,
+          255,
+          K.beard,
+          skin.rest[i * 3]!,
+          skin.rest[i * 3 + 1]! - UP,
+          skin.rest[i * 3 + 2]!,
+          0,
+        );
         ids.set(i, n);
       }
       g.ix.push(n);
@@ -296,7 +483,20 @@ function whiskers(g: Pile, skin: Part, m: HairMap) {
 // ── the paint ───────────────────────────────────────────────────────────────
 
 /** Thickness, arch, half length, tilt of each pair of brows (BROWS in hero-look.ts), in thousandths. */
-const BROW: [number, number, number, number][] = [[5, 0.4, 19.5, 120], [5, 2.2, 19.5, 90], [4.8, 4, 19.5, 90], [4.6, 5.6, 19, 70], [2.9, 1.6, 18.5, 110], [2.9, 4, 19, 90], [6.2, 1.2, 20.5, 120], [5.4, 4.4, 17.5, -10], [7.6, 1.4, 21.5, 130], [5.6, 1.4, 20.5, 260], [2.4, 2.6, 17.5, 80], [5.3, 1.6, 20, 150]];
+const BROW: [number, number, number, number][] = [
+  [5, 0.4, 19.5, 120],
+  [5, 2.2, 19.5, 90],
+  [4.8, 4, 19.5, 90],
+  [4.6, 5.6, 19, 70],
+  [2.9, 1.6, 18.5, 110],
+  [2.9, 4, 19, 90],
+  [6.2, 1.2, 20.5, 120],
+  [5.4, 4.4, 17.5, -10],
+  [7.6, 1.4, 21.5, 130],
+  [5.6, 1.4, 20.5, 260],
+  [2.4, 2.6, 17.5, 80],
+  [5.3, 1.6, 20, 150],
+];
 const SOFT = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
   "reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - F );",
   // One clean step from light to shade, a little soft and red on skin.
@@ -327,7 +527,9 @@ float aa( float d ) { float w = max( fwidth( d ) * 0.75, 1e-5 ); return 1.0 - sm
 float h1( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
 // Bold flat tattoos, drawn from round (0..1) and along (heights).
 float tat( int k, float u, float v ) {
-  float w = u * 6.0; float r = v * 95.0;
+  // A mixed sleeve is a piece of each, one under the other.
+  if ( k == 0 ) { float p = v / 0.062; if ( abs( fract( p ) - 0.5 ) > 0.465 ) return 1.0; int i = int( mod( floor( p ), 4.0 ) ); k = i == 0 ? 5 : i == 1 ? 2 : i == 2 ? 1 : 3; }
+  float w = u * 4.0; float r = v * 44.0;
   if ( k == 1 ) { float z = abs( fract( w ) - 0.5 ); float b = fract( r * 0.5 ); return max( aa( abs( b - 0.5 ) - 0.10 - 0.18 * z ), aa( abs( fract( r * 0.5 + 0.5 ) - 0.5 ) - 0.05 ) ); }
   if ( k == 2 ) { vec2 c = vec2( w, r * 0.8 ); vec2 i = floor( c ); vec2 f = fract( c ) - 0.5; float a = atan( f.y, f.x ); return aa( length( f ) - ( 0.20 + 0.10 * cos( a * 5.0 ) ) * step( 0.35, h1( i ) ) ); }
   if ( k == 3 ) { vec2 c = vec2( w + 0.5 * mod( floor( r * 0.9 ), 2.0 ), r * 0.9 ); vec2 f = abs( fract( c ) - 0.5 ); float d = f.x + f.y; return max( aa( abs( d - 0.38 ) - 0.07 ), aa( d - 0.14 ) ); }
@@ -379,7 +581,7 @@ if ( kind == 0 ) {
   float b = aa( br ) * step( 0.03, q.z );
   if ( cutK > 0.5 && q.x > 0.0 ) { float s = abs( q.x + ( q.y - 0.972 ) * 0.35 - 0.0400 ); if ( cutK > 1.5 ) s = min( s, abs( q.x + ( q.y - 0.972 ) * 0.35 - 0.0352 ) ); b *= smoothstep( 0.0007, 0.0011, s ); }
   col = mix( col, browC, b );
-  rough = 0.52 - 0.14 * lip; col *= mix( vec3( open, open * mix( open, 1.0, 0.4 ), open * mix( open, 1.0, 0.4 ) ), vec3( open ), 0.4 );
+  rough = mix( 0.52 - 0.14 * lip, 0.95, max( b, max( hs * 0.8, beardAt( q, lip, ear ) * step( 0.4, rootK.y ) ) ) ); col *= mix( vec3( open, open * mix( open, 1.0, 0.4 ), open * mix( open, 1.0, 0.4 ) ), vec3( open ), 0.4 );
 } else if ( kind == 1 ) {
   vec2 e = ( vMapUv - 0.5 ) * 2.0; float r = length( e ); float w = max( fwidth( r ), 0.002 );
   col = vec3( 0.93, 0.93, 0.92 );
@@ -446,11 +648,26 @@ function skinTone(hex: string): THREE.Color {
   c.setHSL(h.h, Math.min(1, h.s * 1.1 + 0.03), Math.min(0.66, h.l * 1.12));
   return c;
 }
-function bodyMat(l: Paint, kitPic: THREE.Texture, shell: THREE.Texture | null): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ map: kitPic, color: "#ffffff", roughness: 0.6, metalness: 0, envMapIntensity: 0.55, shadowSide: THREE.BackSide });
+function bodyMat(
+  l: Paint,
+  kitPic: THREE.Texture,
+  shell: THREE.Texture | null,
+): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({
+    map: kitPic,
+    color: "#ffffff",
+    roughness: 0.6,
+    metalness: 0,
+    envMapIntensity: 0.55,
+    shadowSide: THREE.BackSide,
+  });
   const tone = skinTone(l.skin);
   const lum = tone.r * 0.3 + tone.g * 0.59 + tone.b * 0.11;
-  const lipC = tone.clone().multiply(new THREE.Color(1, 1, 1).lerp(new THREE.Color().setRGB(0.98, 0.5, 0.5), clamp(0.55 + lum)));
+  const lipC = tone
+    .clone()
+    .multiply(
+      new THREE.Color(1, 1, 1).lerp(new THREE.Color().setRGB(0.98, 0.5, 0.5), clamp(0.55 + lum)),
+    );
   const b = BROW[clamp(Math.round(l.brow.style), 0, 11)]!;
   const natural = tint(l.beard).getHSL({ h: 0, s: 0, l: 0 });
   const k = l.kit;
@@ -462,11 +679,24 @@ function bodyMat(l: Paint, kitPic: THREE.Texture, shell: THREE.Texture | null): 
     hairC: { value: tint(l.hair) },
     tipC: { value: tint(l.tips ?? l.hair) },
     beardC: { value: tint(l.beard) },
-    browC: { value: tint(l.brow.color ?? (natural.s > 0.55 && natural.l > 0.2 ? "#241812" : l.beard)).multiplyScalar(0.8) },
-    browK: { value: new THREE.Vector4(b[0] / 1000 + 0.0012, b[1] / 1000, b[2] / 1000, b[3] / 1000) },
+    browC: {
+      value: tint(
+        l.brow.color ?? (natural.s > 0.55 && natural.l > 0.2 ? "#241812" : l.beard),
+      ).multiplyScalar(0.8),
+    },
+    browK: {
+      value: new THREE.Vector4(b[0] / 1000 + 0.0012, b[1] / 1000, b[2] / 1000, b[3] / 1000),
+    },
     cutK: { value: l.brow.cut === "two" ? 2 : l.brow.cut === "one" ? 1 : 0 },
     irisC: { value: tint(l.eye) },
-    markK: { value: new THREE.Vector4(l.marks["freckles"] ?? 0, l.marks["moles"] ?? 0, l.marks["blush"] ?? 0, 0) },
+    markK: {
+      value: new THREE.Vector4(
+        l.marks["freckles"] ?? 0,
+        l.marks["moles"] ?? 0,
+        l.marks["blush"] ?? 0,
+        0,
+      ),
+    },
     rootK: { value: new THREE.Vector3(l.map.h.len ? 0.92 : 0.06, l.map.b.root, 0) },
     inkOn: { value: PLACES.map((p) => "abcdef".indexOf(l.ink[p] ?? "-")) },
     edgeC: { value: tint(k.edge) },
@@ -486,14 +716,25 @@ function bodyMat(l: Paint, kitPic: THREE.Texture, shell: THREE.Texture | null): 
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aK; attribute vec4 aR; varying vec4 vK; varying vec4 vR; flat varying int vKind;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvK = aK; vR = aR; vKind = int( aK.w * 255.0 + 0.5 );");
+    sh.vertexShader = sh.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nattribute vec4 aK; attribute vec4 aR; varying vec4 vK; varying vec4 vR; flat varying int vKind;",
+      )
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvK = aK; vR = aR; vKind = int( aK.w * 255.0 + 0.5 );",
+      );
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>\n${GLSL}`)
       .replace("#include <lights_physical_pars_fragment>", SOFT)
       .replace("#include <map_fragment>", PAINT)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;")
       // A bright edge from behind and above, so he stands out from anything.
-      .replace("#include <opaque_fragment>", "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n#include <opaque_fragment>");
+      .replace(
+        "#include <opaque_fragment>",
+        "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n#include <opaque_fragment>",
+      );
   };
   m.customProgramCacheKey = () => "arcade-1";
   return m;
@@ -511,7 +752,11 @@ function letters(k: Kit, size: number, fb?: FootballKit): THREE.CanvasTexture {
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.lineJoin = "round";
-  const out = fb ? fb.outline : k.edge === k.ink ? `#${tint(k.body).multiplyScalar(0.3).getHexString()}` : k.edge;
+  const out = fb
+    ? fb.outline
+    : k.edge === k.ink
+      ? `#${tint(k.body).multiplyScalar(0.3).getHexString()}`
+      : k.edge;
   const put = (t: string, x: number, y: number, px: number, max: number, line: number) => {
     c.font = `700 ${px}px "Barlow Condensed", "Arial Narrow", system-ui, sans-serif`;
     // Fattened, then outlined: heavy block letters.
@@ -561,8 +806,24 @@ function shellPic(art: CanvasImageSource): THREE.CanvasTexture {
 /** How much further apart the ready-made heads are than the old man's: at this size a small difference is none. */
 const PUSH = 1.7;
 /** Ones that add up to too much of a good thing. */
-const HELD: Record<string, number> = { "heft+": 0.55, "cheeks+": 0.55, "jaw+": 0.5, square: 0.5, tri: 0.55, "nose+": 0.75, "nlen+": 0.6, "chin+": 0.6, "headl+": 0.7, epi: 0.6, "lids+": 0.6, "age+": 0.7 };
-export function makeArcade(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh[]; dispose(): void } {
+const HELD: Record<string, number> = {
+  "heft+": 0.55,
+  "cheeks+": 0.55,
+  "jaw+": 0.5,
+  square: 0.5,
+  tri: 0.55,
+  "nose+": 0.75,
+  "nlen+": 0.6,
+  "chin+": 0.6,
+  "headl+": 0.7,
+  epi: 0.6,
+  "lids+": 0.6,
+  "age+": 0.7,
+};
+export function makeArcade(
+  ath: Athlete,
+  l: HeroSpec,
+): { meshes: THREE.SkinnedMesh[]; dispose(): void } {
   const level = (men[l.level] ? l.level : men[1] ? 1 : men[0] ? 0 : 2) as Level;
   const d = men[level]!;
   const fb = l.football && !l.bust && pads[level] ? l.football : undefined;
@@ -571,12 +832,27 @@ export function makeArcade(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMe
   const { w: body, k: thick } = fleshOf(l.ap.hero ?? {}, size, l.seed, !!l.ap.hero);
   // His joints stay where his build puts them; thickness comes from his body type.
   const ease = (v: number, k: number) => 1 + (v - 1) * k;
-  const put: Put = shaper({ ...l.build, neck: 1, chest: ease(l.build.chest, 0.4) * ease(thick[0], 0.6), arms: ease(l.build.arms, 0.4) * ease(thick[1], 0.6), legs: ease(l.build.legs, 0.4) * ease(thick[2], 0.6) });
+  const put: Put = shaper({
+    ...l.build,
+    neck: 1,
+    chest: ease(l.build.chest, 0.4) * ease(thick[0], 0.6),
+    arms: ease(l.build.arms, 0.4) * ease(thick[1], 0.6),
+    legs: ease(l.build.legs, 0.4) * ease(thick[2], 0.6),
+  });
   const look = heroOf(l.ap, l.seed);
-  const heavy = l.ap.hero || size < 0.5 ? look.face : { ...look.face, heft: (look.face["heft"] ?? 0) + Math.min(0.9, (size - 0.5) * 0.9) };
+  const heavy =
+    l.ap.hero || size < 0.5
+      ? look.face
+      : { ...look.face, heft: (look.face["heft"] ?? 0) + Math.min(0.9, (size - 0.5) * 0.9) };
   const w: Partial<Record<string, number>> = { ...body };
-  for (const [k, v] of Object.entries(weightsOf(look.head, undefined))) w[k] = Math.min(2, v! * PUSH) * (HELD[k] ?? 1);
-  for (const [k, v] of Object.entries(weightsOf(undefined, heavy))) w[k] = Math.min(2.3, (w[k] ?? 0) + v! * 1.15);
+  for (const [k, v] of Object.entries(weightsOf(look.head, undefined)))
+    w[k] = Math.min(2, v! * PUSH) * (HELD[k] ?? 1);
+  for (const [k, v] of Object.entries(weightsOf(undefined, heavy)))
+    w[k] = Math.min(2.3, (w[k] ?? 0) + v! * 1.15);
+  // A big jaw, heavy cheeks and a square head together stop at a big jaw.
+  const WIDE = { "heft+": 1, "jaw+": 0.8, "cheeks+": 0.7, square: 0.7, tri: 0.7, "headw+": 0.4 };
+  const wide = Object.entries(WIDE).reduce((t, [k, v]) => t + (w[k] ?? 0) * v, 0);
+  if (wide > 1.25) for (const k of Object.keys(WIDE)) if (w[k]) w[k] = w[k]! * (1.25 / wide);
   const map0 = hairMap(look.hair.style, look.hair.line, look.hair.fade, look.beard.style);
   const map: HairMap = { ...map0, h: bold(map0.h) };
   // Round the ear, not over it.
@@ -590,33 +866,73 @@ export function makeArcade(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMe
   const low: Part = { ...skin, pos: skin.pos.map((v, i) => (i % 3 === 1 ? v - UP : v)) };
   const skull = new Skull(low, true);
   // Where a place was before his own face: the paint's hairline is drawn there.
-  const plain = skin === d["skin"] ? skull : new Skull({ ...low, pos: skin.rest.map((v, i) => (i % 3 === 1 ? v - UP : v)) }, true);
+  const plain =
+    skin === d["skin"]
+      ? skull
+      : new Skull({ ...low, pos: skin.rest.map((v, i) => (i % 3 === 1 ? v - UP : v)) }, true);
   const g = new Pile(put);
-  const part = (p: Part, kind: number, o: { at?: (x: number, y: number, z: number, out: number[]) => void; keep?: (i: number) => boolean; k1?: number } = {}) => {
+  const part = (
+    p: Part,
+    kind: number,
+    o: {
+      at?: (x: number, y: number, z: number, out: number[]) => void;
+      keep?: (i: number) => boolean;
+      k1?: number;
+    } = {},
+  ) => {
     const base = g.size;
     const v = [0, 0, 0];
     for (let i = 0; i < p.v; i++) {
       [v[0], v[1], v[2]] = [p.pos[i * 3]!, p.pos[i * 3 + 1]!, p.pos[i * 3 + 2]!];
       o.at?.(v[0], v[1], v[2], v);
-      g.add(v[0], v[1], v[2], p.nor[i * 3]!, p.nor[i * 3 + 1]!, p.nor[i * 3 + 2]!, p.uv[i * 2]!, p.uv[i * 2 + 1]!, p.bi, p.bw, i * 4, p.ao[i]!, o.k1 ?? p.a[i]!, p.b[i]!, kind, p.rest[i * 3]!, p.rest[i * 3 + 1]!, p.rest[i * 3 + 2]!, 0);
+      g.add(
+        v[0],
+        v[1],
+        v[2],
+        p.nor[i * 3]!,
+        p.nor[i * 3 + 1]!,
+        p.nor[i * 3 + 2]!,
+        p.uv[i * 2]!,
+        p.uv[i * 2 + 1]!,
+        p.bi,
+        p.bw,
+        i * 4,
+        p.ao[i]!,
+        o.k1 ?? p.a[i]!,
+        p.b[i]!,
+        kind,
+        p.rest[i * 3]!,
+        p.rest[i * 3 + 1]!,
+        p.rest[i * 3 + 2]!,
+        0,
+      );
     }
     for (let t = 0; t < p.ix.length; t += 3) {
       const [a, b, c] = [p.ix[t]!, p.ix[t + 1]!, p.ix[t + 2]!];
       if (!o.keep || o.keep(a) || o.keep(b) || o.keep(c)) g.ix.push(a + base, b + base, c + base);
     }
   };
-  const top = Math.max(l.gear["cut"] === "high" ? 0.158 : 0.135, sockTop(l.gear["sock"]) + (l.gear["sock"] === "high" ? 0.012 : 0.022));
+  const top = Math.max(
+    l.gear["cut"] === "high" ? 0.158 : 0.135,
+    sockTop(l.gear["sock"]) + (l.gear["sock"] === "high" ? 0.012 : 0.022),
+  );
   // How high the shoe comes.
   const collar = { low: 0.5, high: 1.42 }[l.gear["cut"] ?? ""] ?? 1;
-  const boot = (_x: number, y: number, _z: number, out: number[]) => void (out[1] = y > 0.07 ? 0.07 + (y - 0.07) * collar : y);
+  const boot = (_x: number, y: number, _z: number, out: number[]) =>
+    void (out[1] = y > 0.07 ? 0.07 + (y - 0.07) * collar : y);
   // (A skeleton without finger joints keeps the whole hand.)
   const fing = (p: Part): Part => (ath.hasFingers ? p : { ...p, bi: p.bi.map((b) => hostOf(b)) });
   const lid = !!fb?.helmet;
   // Under pads and a helmet only his arms, neck and face are ever seen.
-  part(fing(skin), K.skin, { keep: (i) => {
-    const [y, z] = [skin.rest[i * 3 + 1]!, skin.rest[i * 3 + 2]!];
-    return fb ? (y > 0.62 || Math.abs(skin.rest[i * 3]!) > 0.17) && !(lid && y > 0.89 && (z < 0.012 || y > 1.012)) : y > top - 0.012;
-  } });
+  part(fing(skin), K.skin, {
+    keep: (i) => {
+      const [y, z] = [skin.rest[i * 3 + 1]!, skin.rest[i * 3 + 2]!];
+      return fb
+        ? (y > 0.62 || Math.abs(skin.rest[i * 3]!) > 0.17) &&
+            !(lid && y > 0.89 && (z < 0.012 || y > 1.012))
+        : y > top - 0.012;
+    },
+  });
   part(shaped(d["eyes"]!, w), K.eye);
   if (fb && pd) {
     part(shaped(pd["fjersey"]!, w), K.fshirt);
@@ -629,7 +945,28 @@ export function makeArcade(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMe
       const flat = (p: Part, kind: number, hex: string) => {
         const c = tint(hex);
         const base = g.size;
-        for (let i = 0; i < p.v; i++) g.add(p.pos[i * 3]!, p.pos[i * 3 + 1]!, p.pos[i * 3 + 2]!, p.nor[i * 3]!, p.nor[i * 3 + 1]!, p.nor[i * 3 + 2]!, 0, 0, p.bi, p.bw, i * 4, p.ao[i]!, 255, 255, kind, c.r, c.g, c.b, 0);
+        for (let i = 0; i < p.v; i++)
+          g.add(
+            p.pos[i * 3]!,
+            p.pos[i * 3 + 1]!,
+            p.pos[i * 3 + 2]!,
+            p.nor[i * 3]!,
+            p.nor[i * 3 + 1]!,
+            p.nor[i * 3 + 2]!,
+            0,
+            0,
+            p.bi,
+            p.bw,
+            i * 4,
+            p.ao[i]!,
+            255,
+            255,
+            kind,
+            c.r,
+            c.g,
+            c.b,
+            0,
+          );
         for (const i of p.ix) g.ix.push(i + base);
       };
       flat(pd["strap"]!, K.gear, "#ececea");
@@ -639,22 +976,44 @@ export function makeArcade(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMe
     const cut = tailor(l.gear);
     const shorts = shaped(d["shorts"]!, w);
     part(shaped(d["jersey"]!, w), K.kit);
-    part(shorts, K.shorts, { at: (x, y, z, out) => (cut(x, y, z, out), (out[1] = Math.max(out[1]!, 0.33))) });
+    part(shorts, K.shorts, {
+      at: (x, y, z, out) => (cut(x, y, z, out), (out[1] = Math.max(out[1]!, 0.33))),
+    });
     part(shaped(d["band"]!, w), K.band);
     part(d["shoes"]!, K.shoe, { at: boot });
     const sock = shaped(d["sock"]!, w);
     // The cuff comes down to where he wears it.
-    part(sock, K.sock, { k1: Math.round((top / 0.3) * 255), at: (x, y, z, out) => {
-      out[1] = 0.095 + ((y - 0.095) / 0.167) * (top - 0.095);
-      const t = clamp((out[1]! - 0.042) / 0.26);
-      const [cx, cz, c0] = [Math.sign(x) * lerp(0.1105, 0.0799, t), lerp(0.0054, 0.0168, t), clamp((y - 0.042) / 0.26)];
-      const k = lerp(0.8, 1, smooth((top - 0.12) / 0.14));
-      out[0] = cx + (x - Math.sign(x) * lerp(0.1105, 0.0799, c0)) * k;
-      out[2] = cz + (z - lerp(0.0054, 0.0168, c0)) * k;
-    } });
+    part(sock, K.sock, {
+      k1: Math.round((top / 0.3) * 255),
+      at: (x, y, z, out) => {
+        out[1] = 0.095 + ((y - 0.095) / 0.167) * (top - 0.095);
+        const t = clamp((out[1]! - 0.042) / 0.26);
+        const [cx, cz, c0] = [
+          Math.sign(x) * lerp(0.1105, 0.0799, t),
+          lerp(0.0054, 0.0168, t),
+          clamp((y - 0.042) / 0.26),
+        ];
+        const k = lerp(0.8, 1, smooth((top - 0.12) / 0.14));
+        out[0] = cx + (x - Math.sign(x) * lerp(0.1105, 0.0799, c0)) * k;
+        out[2] = cz + (z - lerp(0.0054, 0.0168, c0)) * k;
+      },
+    });
     g.mode = "head";
     const { sock: _s, ...gear } = l.gear;
-    wearGear(g, fing(skin), shorts, skull, { ...gear, sock: "no", jersey: "tuck" }, { righty: l.ap.hand !== "left", level, hair: map.h.len, jersey: (s, t) => [s, t], arcade: true });
+    wearGear(
+      g,
+      fing(skin),
+      shorts,
+      skull,
+      { ...gear, sock: "no", jersey: "tuck" },
+      {
+        righty: l.ap.hand !== "left",
+        level,
+        hair: map.h.len,
+        jersey: (s, t) => [s, t],
+        arcade: true,
+      },
+    );
   }
   // (The shortest cuts are paint.)
   if (map.h.len > 0.0026 && !lid) {
@@ -662,17 +1021,37 @@ export function makeArcade(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMe
     const band = l.bust ? null : bandOf(l.gear, 0.0245, 1.25);
     mop(g, skull, plain, map, map.h, level, l.seed % 97, band);
     if (map.h.locks) locks(g, skull, { map, level, seed: l.seed, band }, map.h);
-  }
-  else if (lid && level < 2 && /hang|ribbon|tails/.test(map.h.locks?.go ?? "")) {
+  } else if (lid && level < 2 && /hang|ribbon|tails/.test(map.h.locks?.go ?? "")) {
     // Long locks come out from under the helmet.
     g.mode = "hair";
-    locks(g, skull, { map, level, seed: l.seed, band: null }, { ...map.h, locks: { ...map.h.locks!, n: Math.round(map.h.locks!.n * 0.6) } });
+    locks(
+      g,
+      skull,
+      { map, level, seed: l.seed, band: null },
+      { ...map.h, locks: { ...map.h.locks!, n: Math.round(map.h.locks!.n * 0.6) } },
+    );
   }
   g.mode = "raw";
   if (map.b.len > 0.0016 && (level < 2 || map.b.len > 0.003)) whiskers(g, skin, map);
   const pic = letters(l.kit, l.bust ? 32 : [1024, 512, 256][level]!, fb);
   const shell = fb?.helmet ? shellPic(fb.helmet) : null;
-  const mat = bodyMat({ football: fb, skin: l.ap.skin, map, hair: look.hair.color, tips: look.hair.tips, beard: look.beard.color, brow: look.brow, eye: look.eye, marks: look.marks, ink: look.ink, kit: l.kit }, pic, shell);
+  const mat = bodyMat(
+    {
+      football: fb,
+      skin: l.ap.skin,
+      map,
+      hair: look.hair.color,
+      tips: look.hair.tips,
+      beard: look.beard.color,
+      brow: look.brow,
+      eye: look.eye,
+      marks: look.marks,
+      ink: look.ink,
+      kit: l.kit,
+    },
+    pic,
+    shell,
+  );
   const geo = g.build();
   const mesh = new THREE.SkinnedMesh(geo, mat);
   mesh.castShadow = mesh.receiveShadow = true;
