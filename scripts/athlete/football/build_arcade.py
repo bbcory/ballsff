@@ -14,7 +14,16 @@ import settle
 moves = {k: (v, False) for k, v in still.items()}
 moves.update({k: (v, k in arcade.GR) for k, v in arcade.make().items()})
 # (Every one of them made to stand up to the bar. The ways of getting about have their own exact feet.)
-moves = {k: (v if k.startswith("go") else [settle.settle(m) for m in v], g) for k, (v, g) in moves.items()}
+try:
+    moves = {k: (v if k.startswith("go") else [settle.kept(m) for m in v], g) for k, (v, g) in moves.items()}
+except settle.Later:
+    print("moves: more to do, run it again")
+    sys.exit(0)
+# (For clips.html, which shows moves by themselves: what is really in the file.)
+from kit import save
+
+save({k: v for k, (v, _) in moves.items() if k in still}, "astand")
+save({k: v for k, (v, _) in moves.items() if k not in still}, "arcade")
 # (In packs, not here: build_packs.py.)
 for k in ("tkGang3", "tkFlip"):
     moves.pop(k, None)
