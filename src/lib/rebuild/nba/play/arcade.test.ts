@@ -256,6 +256,27 @@ describe("the arcade game, person against person", () => {
     expect(fooled).toBeGreaterThan(30);
   });
 
+  it("a tap when a dunk is on is a real dunk: he goes up, and there is time to meet him", () => {
+    let n = 0;
+    for (let seed = 1; seed <= 40 && n < 8; seed++) {
+      const sim = new HoopSim({ seed, off: five(90, "o"), def: five(70, "d"), mode: "half", human: [true, true], arcade: {} });
+      for (let k = 0; k < 20; k++) sim.step();
+      const h = sim.handler()!;
+      const d = sim.ents[h.man]!;
+      [h.x, h.y, h.vx, h.vy] = [25, 13, 0, -12];
+      [d.x, d.y] = [28, 14];
+      if (sim.peek(h).kind !== "dunk") continue;
+      n++;
+      const from = sim.n;
+      sim.shootDown(0);
+      for (let k = 0; k < 4; k++) sim.step();
+      sim.shootUp(0);
+      while (!sim.events.some((e) => e.k === "release") && sim.n < from + 90) sim.step();
+      expect(sim.n - from).toBeGreaterThan(24);
+    }
+    expect(n).toBeGreaterThan(3);
+  });
+
   it("a tap on SHOOT is a pump fake: the ball stays in his hands and it is no shot", () => {
     const { sim, h } = face(2);
     sim.shootDown(0);

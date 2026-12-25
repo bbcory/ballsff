@@ -114,3 +114,24 @@ the screen shows and makes mistakes, "hands off" never touches it on defense, "m
 | Average against masher, good against masher | 10 of 10 each, on an earlier commit | 10 |
 
 Only people can say whether it is fun. Nobody has played it on an iPhone.
+
+## Moves this could use
+Until they exist an older move stands in, so nothing waits on them. Steps are sixtieths of a second. Most wanted first.
+| When (event or state) | Who | Name | Length | Must show |
+|---|---|---|---|---|
+| `sim.arc.tell`, k "move" | man with the ball | arcTell left, right, straight | about 37 steps (22 to 36 in a stretch), can stop at any moment | he gathers the other way and dips his shoulder where he will go. It has to match the arrow |
+| `sim.arc.tell`, k "pass" | man with the ball | arcTellPass | about 33 steps, 14 or 8 when it is quick | ball to the chest, eyes and shoulders at the man it is for |
+| `wall` | defender | arcWall left, right | 9 to get there, hold 20 | big low slide, chest up, arms wide |
+| `wall` | man with the ball | arcStopped | 34 | runs into him, rocks back, both hands on the ball |
+| `dash` toward a pass | defender | arcJumpLane left, right | 8 to 25 | long dive step, one arm all the way out |
+| `steal`, how "pass" | defender | arcPick | 20, straight into a run | takes it out of the air and goes |
+| `tip` | defender | arcTip | 9 | one finger on it, hand snaps back |
+| `block`, `big` 2 | blocker | arcSwat (two or three) | up 17, over by 28 | high, whole arm through the ball. The biggest moment on defense |
+| `show`, jumper | shooter | arcPump | 10 | ball to the forehead, heels stay down, back to a dribble |
+| `show`, lay-up | shooter | arcPumpDrive | 6 to 21 | the same on the move, one step |
+| `move` with a freeze of 24 or more | defender | arcAnkles left, right | 24 to 40 | falls over his own feet, one hand on the floor |
+| reach that misses (`reach`, not ok, not timed) | defender | arcLunge | 13 to 26 | swings through air and is off balance |
+| lay-ups and dunks | shooter | any from the pack | 8 steps longer in the air than today | hangs at the top |
+| `fire` | his whole team | arcFire | 40, only between plays | short burst, can be cut off at any time |
+
+A blocker who presses early in gold loads up first (`load`, up to 11 steps, hands up) and leaves the floor so that he is at the top on time.
