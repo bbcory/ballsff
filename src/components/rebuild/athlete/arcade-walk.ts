@@ -67,6 +67,10 @@ export const GAITS: Readonly<Record<string, readonly string[]>> = {
   loose: ["walk", "jog", "run"],
   prowl: ["jog", "run"],
   tired: ["walk", "jog"],
+  // For a reason: getting back with an eye on the ball over one shoulder, and up the sideline with a hand up for it.
+  // (Drawn to his left. "back-" is to his right: the same turned over.)
+  back: ["jog", "run", "sprint"],
+  lane: ["jog", "run", "sprint"],
 };
 /** A weight on a spring. */
 class Spring {
@@ -165,7 +169,8 @@ export class ArcadeWalk {
     const ahead = df < 0 ? 0 : 1 - side;
     const mix: [string, number, boolean][] = [];
     if ((g.gait ?? "") !== this.gait) [this.gaitWas, this.gait, this.gaitK] = [this.gait, g.gait ?? "", g.snap ? 1 : 0];
-    this.gaitK = Math.min(1, this.gaitK + dt * 1.5);
+    // (An arm going up for the ball, or a look back, is quicker than a change of stride.)
+    this.gaitK = Math.min(1, this.gaitK + dt * (/^(back|lane)/.test(this.gait + this.gaitWas) ? 2.8 : 1.5));
     const turned = smooth(this.gaitK);
     const put = (id: string, w: number, flip = false) => void (w > 0.004 && mix.push([id, w, flip]));
     const B = this.ball;
@@ -175,7 +180,13 @@ export class ArcadeWalk {
       put(right, w * (1 - this.over), true);
     };
     for (const [k, w] of [[AHEAD[i]!, 1 - f], [AHEAD[i + 1]!, f]] as const) {
-      const way = (gait: string, q: number) => put(GAITS[gait]?.includes(k) ? `r_${gait}_${k}` : `a_${k}`, ahead * w * (1 - B) * q);
+      const way = (gait: string, q: number) => {
+        const over = gait.endsWith("-");
+        const own = over ? gait.slice(0, -1) : gait;
+        const x = ahead * w * (1 - B) * q;
+        if (!GAITS[own]?.includes(k)) put(`a_${k}`, x);
+        else put(`r_${own}_${k}`, x, over);
+      };
       way(this.gait, turned);
       if (turned < 1) way(this.gaitWas, 1 - turned);
       hand(`b_${k}`, ahead * w * B);
@@ -210,7 +221,7 @@ export class ArcadeWalk {
     if (v < 0.03) beat = still;
     else if (B > 0) beat += (still - beat) * B * (1 - amp);
     // (Turning, he picks his feet up and puts them down again: nobody spins on the soles of his shoes.)
-    if (B < 0.5 || amp > 0.5) beat += (Math.max(beat, 3) - beat) * this.round * (1 - 0.6 * amp);
+    if (B < 0.5 || amp > 0.5) beat += (Math.max(beat, 3.4) - beat) * this.round * (1 - 0.6 * amp);
     const was = this.u;
     this.u = wrap(was + dt * beat);
     if (this.u < was) this.beats = (this.beats + 1) % 12;
@@ -244,8 +255,10 @@ export class ArcadeWalk {
     this.even(P);
     // (Feet are down when the stride has them down, however short it is.)
     if (amp > 0.35) [P[H + 3], P[H + 4]] = [pp / amp, pn / amp];
-    if (this.round > 0.3) {
-      const down = 0.5 - 0.22 * this.round;
+    // (Turning, cutting or pulling up, his body leaves a foot behind sooner: it is down for less of each step, but it is down.)
+    const hurry = Math.min(1, Math.max(this.round, 0.6 * Math.abs(this.cut.x), 0.6 * this.stop.x));
+    if (hurry > 0.3) {
+      const down = 0.5 - 0.28 * hurry;
       if (wrap(this.u - 0.02) > down) P[H + 4] = 0;
       if (wrap(this.u - 0.52) > down) P[H + 3] = 0;
     }
@@ -266,8 +279,8 @@ export class ArcadeWalk {
     // (Going fast, his feet have to keep up with him: less of it below the waist.)
     const legs = 1 - 0.5 * smooth((v - 0.8) / 1.4);
     this.lay("a_go", t * 0.8, this.goFlip, g, legs);
-    this.lay("a_stop", s * 0.9, this.stopFlip, g, legs * 0.4);
-    this.lay("a_cut", Math.abs(c) * 0.85, c < 0, g, legs * 0.6);
+    this.lay("a_stop", s * 0.9, this.stopFlip, g, legs * 0.1);
+    this.lay("a_cut", Math.abs(c) * 0.85, c < 0, g, legs * 0.25);
 
     this.bounce(g, was);
     return P;

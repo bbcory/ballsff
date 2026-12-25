@@ -132,6 +132,38 @@ describe("career football: one game as one player", () => {
     expect(part).toBeGreaterThan(0);
   }, 60_000);
 
+  it("with the rotation on, a man sharing the job plays about his share, is told why he sat, and the game still finishes and repeats", () => {
+    const go = (rotate: boolean, seed: number) => {
+      const s = new CareerSession(ask("RB", "full", seed, { role: { starter: false, share: 0.5 }, trust: 50 }), rotate ? { rotate } : {});
+      const r = makeRng(seed);
+      let [snaps, sat, told] = [0, 0, 0];
+      for (let b = s.next(), n = 0; b && n < 300; b = s.next(), n++) {
+        snaps++;
+        if (b.sat) {
+          sat += b.sat.snaps;
+          told += +(b.sat.why.length > 10);
+          // The lines are the engine's own plays, in order, and the score never runs backwards.
+          expect(b.sat.lines.length).toBeLessThanOrEqual(7);
+          b.sat.lines.forEach((l, i, all) => expect(l.text.length > 0 && l.us + l.them >= (all[i - 1]?.us ?? 0) + (all[i - 1]?.them ?? 0)).toBe(true));
+          expect(b.sat.relief?.name).toBeTruthy();
+        }
+        s.done(autoDown(b.down, 0.5, r));
+      }
+      return { snaps, sat, told, over: s.over, score: s.result().score };
+    };
+    let [on, out] = [0, 0];
+    for (let g = 0; g < 6; g++) {
+      const a = go(true, 40 + g);
+      expect(a.over).toBe(true);
+      expect(a.told).toBeGreaterThan(2);
+      [on, out] = [on + a.snaps, out + a.sat];
+    }
+    expect(on / (on + out)).toBeGreaterThan(0.4);
+    expect(on / (on + out)).toBeLessThan(0.62);
+    expect(go(true, 40)).toEqual(go(true, 40));
+    expect(go(false, 40).sat).toBe(0);
+  }, 60_000);
+
   it("the same game twice is the same game", () => {
     const a = play(ask("WR", "full", 17)).r;
     const b = play(ask("WR", "full", 17)).r;
@@ -286,6 +318,33 @@ describe("career football: one down, graded on his own job", () => {
     const [idle, sharp] = [go(-1), go(0.95)];
     expect(sharp.score).toBeGreaterThan(idle.score + 0.3);
     expect(sharp.yards).toBeGreaterThan(idle.yards);
+  }, 60_000);
+
+  it("a quarterback's thumb left on the stick doesn't steer the back he handed it to", () => {
+    const backs = RUN_PLAYS.filter((p) => p.run?.carrier === "RB");
+    const go = (dx: number, dy: number) => {
+      const yards: number[] = [];
+      let out = 0;
+      for (let k = 0; k < 90; k++) {
+        const d = down("QB", L(6).QB.id, k, backs[k % backs.length]!);
+        d.sim.snap();
+        for (let i = 0; i < 1500 && !d.sim.result; i++) {
+          // (What the screen used to pass on: the stick as it was when he took the snap, and again as it moved.)
+          if ((dx || dy) && d.sim.phase === "run" && i % 9 === 0) d.sim.steerDir(dx, dy);
+          d.step();
+        }
+        yards.push(d.sim.result!.yards);
+        out += +(d.sim.result!.note === "Out of bounds");
+      }
+      return { mean: yards.reduce((a, b) => a + b, 0) / yards.length, worst: Math.min(...yards), out };
+    };
+    const alone = go(0, 0);
+    for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0]] as const) {
+      const r = go(dx, dy);
+      expect(r.worst).toBeGreaterThan(-9);
+      expect(r.mean).toBeGreaterThan(alone.mean - 2);
+      expect(r.out).toBeLessThan(9);
+    }
   }, 60_000);
 
   it("an edge rusher who reads his blocker gets home more than one who guesses, on runs too", () => {

@@ -29,7 +29,7 @@ stays green and never turns gold.
 - Hands off, the computer still plays your man for you. It is an ordinary defender. It never reads him the way you can.
 
 ## Offense
-- 12 seconds to shoot, 8 after an offensive rebound. The computer attacks within about two seconds of having it.
+- The shot clock is a real 24, and 14 after an offensive rebound, counted at the speed of the game clock (in a franchise or career stretch that is twice the wall's). The computer still means to be done in about 12 seconds of play. The computer attacks within about two seconds of having it.
 - A steal leaves the man who lost it standing. You are quicker on the break and two teammates run with you.
 - Dunks from further out, lay-ups and dunks hang, and lobs are there more often.
 - A well-timed dribble move freezes your man longer.
@@ -51,8 +51,11 @@ move, a pass and a shot start the moment he presses. The answer is settled a lit
 | Holds SHOOT | BLOCK green, gold as his feet leave the floor | BLOCK on gold. He goes up on time for you if you were early in it | He taps SHOOT: a pump fake. Go on green and you are in the air while he drives |
 | A pass | STEAL green for a blink, then gold until it is past you | STEAL while it is on its way | Quick short passes are gone before anyone can react. Long lazy ones are not |
 
-- **Gold lasts longer than a person needs to react** (about a third of a second against a quarter). Winning is reading it and not
-  being fooled, not having the fastest thumb.
+- **Gold lasts about a third of a second against a person** (`gold-length.ts`: STEAL on a dribble move 317 ms at the most, after a wall 250,
+  BLOCK 317 in the middle case). A good player, 260 ms to react, can answer most of it by seeing it. An average one, 340 ms, mostly can't: he
+  has to read it early. Making gold longer did not make the game closer when it was tried; what a good play costs the shooter does.
+- **What a good play costs is a setting** (`ArcadeRules.soft`, 0 to 3, person against person only). Softer, a contest, a block or a tip comes as
+  often and looks the same, but takes less from the shooter: more of the blocks are on shots that were missing anyway.
 - Every extra move in a string leaves the ball showing more, so a string of fakes is a risk.
 - Reaching or jumping at nothing leaves the whole defense a step behind, not only you.
 - Nobody can wait it out: 12 seconds to shoot, and a pump fake or a dribble does not stop the clock.
@@ -60,9 +63,110 @@ move, a pass and a shot start the moment he presses. The answer is settled a lit
 - **Two phones:** the far phone sends which moment it was looking at with every STEAL, BLOCK and defensive stick, and the press is judged at
   that moment, up to a third of a second back, the way releases already are. The press and the moment are both in the recorded inputs, so a
   finished game still replays.
+- A shot over somebody on a slow line hangs until his BLOCK has had time to get there, half a second at the most.
 - HEAT works the same for both, with the help for the team that is behind.
 - **Off online.** `ARCADE_HOOPS_ONLINE` in `src/lib/gameday/core.server.ts` is the one switch, and Cory's. The option is written on the match when
   it is made, so two phones can never disagree about it.
+
+## It never stops (`ArcadeRules.flow`, flow.ts)
+Cory: "I'm not a fan of the game constantly stopping, like after a score or rebound." It did: after every basket all ten men froze for 0.8 seconds and were put in new places. Its own setting, on wherever the arcade game is a whole game; without it everything is as it was. A test page shows the old way with `?flow=0`.
+
+- **After a basket** the nearest man on the other team takes the ball out of the net and throws it in from behind the line, about 1.4 seconds after it went through. The other nine are already running. The game clock waits until somebody has it.
+- **With the ball coming in** you have the man bringing it up, and he runs by himself until you push the stick. PASS throws it in now, to whoever the stick points at. Leave it and it comes to you.
+- **Defending it** the pass in has a green and gold light like any other: jump it. Or run back. Whoever you had when the ball went in is still yours.
+- **After a rebound, a block or a steal** the man with it can go at once, even on his way down. Two teammates run wide, one runs through the middle, one trails.
+- **Getting back**: the first defender home protects the basket, the second stops the ball, the rest find a man. If the ball gets past its defender on the way up, whoever is ahead of it takes it, and that leaves somebody open. On about one shot in five a defender leaves early for a long pass, and the shooting team always keeps a man back.
+- **Whistles**: a bump on the floor is played on (he is behind the play and they get more time). A foul on a shot is one free throw worth all of them, and the box score counts it as two or three.
+- **Standing there with it** beyond the arc, the others stop running and play for you: every second and a half one comes to get it, then the big man screens your man, then somebody cuts. Nobody stands on top of you, and the defense goes with its own men.
+- **Subs** come in at the line, between quarters, or far from the ball while the camera turns.
+- **The camera** goes round the players in one swing of about a second, inside the building. A thumb always means what the picture shows, and a held stick never turns round by itself, on a slow phone either: each stick message says which way the floor was when it was sent.
+
+What still stops the game: free throws and the end of a quarter.
+
+## Breaking somebody down (`ArcadeRules.plays`, plays.ts)
+Cory: "I break someone and they just stay right on me." Measured, he was right: half a second after a break the man was 4.2 feet away and a shot was worth no more than any other. He was frozen for less than half a second, slid along beside the ball, blocked the way past, and the other four came at once.
+
+- **A stumble**: he is off balance for half a second and a step and a half away. Most moves that beat somebody do this.
+- **An ankle breaker**: he is on the floor for 1.2 to 1.8 seconds. Only when he went the wrong way or had just reached at nothing, and then by handle against defense. He bothers no shot from there, blocks nobody and isn't handed anybody. The others take most of a second to see it, and whoever then comes leaves his own man.
+- **What it is worth**: your shot reads as open straight away and is really better (about 1.2 points against 0.7), and the lane is there if you drive. When he is up again it is over.
+- **The same move** three times running is expected: it does far less, and he may simply take the ball. A move that broke somebody hardly does it again for 45 seconds.
+- **Posters**: decided as the two of them meet, a sixth of a second before the top of the jump; from there it is good. A dunk over a man who is late or badly placed puts him down for two thirds of a second to a second and a half: flat, carried under the rim, sat down or spun off. A man who has stood set in front of it can take the charge, and a block timed right still stops it.
+
+## Above the rim and on the floor (`ArcadeRules.stunts`, stunts.ts)
+The same buttons, each doing the obvious thing where you are.
+
+| Play | How | How it fails |
+|---|---|---|
+| Chase-down | BLOCK from behind on the run, in the last third of a second | too soon: he flies past. Too late: likely a foul |
+| Getting away from one | a red mark at his feet says he is coming. Tap SHOOT to fake, PASS to dump it off on the way up, or let go right on time | |
+| Lob | PASS to a man on his way to the rim, then SHOOT as it gets there (the button goes gold) | no press: he lays it in. Too soon: usually off his hands, anybody's ball |
+| Breaking one up | BLOCK beside him as it comes | |
+| Off the glass | MOVE when you are alone on your way in, 6 to 17 feet out; or PASS to a man trailing you. Then SHOOT | no press, or the wrong moment: a live rebound |
+| Pin | a lay-up blocked well stays on the glass, and he comes down with it: his team is off the other way | |
+| Dive | STEAL at a ball on the floor | nothing there: he lies there for two thirds of a second |
+
+All of them count what they always did. A ball off the glass is two points.
+
+**Numbers (Dec 25, 2026), a game of four 4-minute quarters, one person against the computer, both teams together:** 2 real ankle breakers, about 6 men put down by dunks, 2 chase-downs that work out of about 5 on time, 4 lobs finished, 1 off the glass, half a pin. Dives almost never: a ball hardly ever gets as far as the floor. Good against average 64% steering, 79% with feet left to the game; equal players 48%; doing only one of these over and over loses to a good player.
+
+**Two phones:** `flow` and `plays` are even with 150 ms each way. `stunts` is not (the near phone wins 67%), so an online match doesn't pass it yet.
+
+## Knowing what is coming (being built: `ArcadeRules.read`, person against person)
+**Why it is needed.** Measured on 6b2f91c (`why-notice.ts`): of 100 gold lights an average player presses on gold for 14 and after the light has
+gone for 38. A trip where he presses too late gives up 1.40 points, one where he lands on gold 0.95. Noticing more (92% instead of 50%) only makes
+him late more often: 58 of 100. So being quick decides it, and seeing more is worth nothing. It should be the other way round.
+
+**The rule.** A light is a question with one right answer, open to everybody for long enough. When in it you answer does not matter. What you answer does.
+| He starts | Shown at once | Right answer | Wrong answer |
+|---|---|---|---|
+| A drive: blow-by, in and out, spin | the arrow | the stick with the arrow | STEAL: he goes by you |
+| A crossover, between the legs, behind the back | the ball, low and showing | STEAL | the stick alone: the ratings settle it |
+| A step back or a hesitation | nothing to take | stay in front, or BLOCK if he goes up | STEAL or jumping: you are out of the play |
+| A shot | BLOCK | BLOCK, any time until it leaves his hand | going up at a pump fake |
+
+- **Open about 530 ms.** The last moment to answer is late enough for a 340 ms player who needs a beat to think.
+- **He can still lie, but early.** A move can turn into another only in its first sixth of a second, and a pump fake is over by then too. Going at
+  the first flicker is a guess. Looking for a blink longer is reading. Quick hands gain nothing by going first.
+- **Late is free.** A press just after the question closed does nothing at all, good or bad, if he isn't mashing.
+- **Wrong is what costs.** More than late, more than doing nothing.
+- **Habits show.** He has to choose drives or crossovers. A person who always crosses over is one to steal from.
+
+- **One glance.** His body says which question it is (the move itself against a person, the wind-up against the computer) and the light agrees
+  with it: an arrow for a drive, the ball lit for a crossover, BLOCK for a shot. No words to read.
+- **The computer has habits too.** Each player leans toward one or two of his moves and shows them often enough to learn, and breaks the habit now
+  and then. He breaks it more once you have punished it.
+
+**Done when** the referee's lines say so, all at the same time:
+- quicker reactions help an average player less than noticing more and misreading less do together
+- good beats average, and the referee's stricter "slower" player, 65 to 80% of the time
+- reading right but 83 ms late beats jumping on a fixed count (on 6b2f91c the late reader won 7% against a good player, the counter 27%)
+- faking does better than never faking
+- mashing is still last, defending clearly beats standing there, and delay holds up by itself
+
+## Who should win a trip (for the referee)
+Cory: "It shouldn't be happening every single play and good defense should be rewarded, but at the end of the day the best offense beats the best defense, but make it a skill thing." The lead's decision (Dec 25, 2026): **a good player beats an average one 65 to 80% of the time, and the points a trip follow from that.** (The gap first asked for, 1.35 against 0.85, would have him win 99 of 100: about 88 trips each, and one game swings by about 17 points by luck.)
+
+Two people, equal teams, `flow plays stunts read` on, `soft` 3 (the default with `read`), four 4-minute quarters, 60 to 160 games a line:
+
+| | Feet left to the game | Steering |
+|---|---|---|
+| Good against average, games won | 73% | 78% |
+| Points a trip, good against average | 1.30 and 1.17 | 1.29 and 1.15 |
+| Good against good | 47%, 1.22 a trip each | not run |
+| Never answering, against a good player | wins 22% | wins 25% |
+| The same without `read` (`soft` 2), good against average | 64% | 74% |
+
+The numbers below are from before that: twice as much rode on each answer.
+
+**What the rest of a trip is worth after each answer** (40 games): to a drive, right 0.90, none 1.38, wrong 1.52. To a crossover, right 1.03, none 1.37.
+
+**One trick all game, against a good player:** driving every time wins 15%, off the glass 5%, lobs 22%, dribble moves 0%, BLOCK at everything 0%, standing still 2%. (The last three were run before a dunk through men who are home became a risk.)
+
+**Big moments a game, two good players, both teams together** (aim in brackets): real ankle breakers 1.4 (2 to 4), stumbles 7.9 (5 to 8), men put down by a dunk 1.8 (1 to 3), lobs that score 5.9 (2 to 4), chase-downs that work 2.3 (1 to 3), off the glass 0.7 (0 or 1).
+
+**What made the difference:** a move is seen through before the ball is passed, the right answer to a crossover always gets a finger on it, a STEAL can be answered from where the crossover leaves you (9 feet), steering finds the spot as long as the thumb is roughly right, and a dunk through each man who is home is about 21 points of chance worse.
+
+**Against the computer with `read`,** points allowed a trip: careful 0.62, ordinary 0.76, hands off 1.00, mashing 1.15. (The last two were run just before the computer's side was softened.) `read` is still only on with `?read=1` on a test page.
 
 ## What keeps one trick from winning
 - Mashing STEAL or BLOCK leaves you leaning, he goes by you, and your teammates are late to help. Each extra press makes it worse.

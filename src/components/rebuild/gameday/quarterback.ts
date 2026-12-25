@@ -27,7 +27,7 @@ export interface Pass {
 /** How he throws it. `set` = a throwing motion he owns: that one stays. */
 export function passOf(m: Man, when: number, last: string | undefined, set: string | undefined, p: Pass): string | null {
   if (!arcadeFootball() || set !== undefined) return null;
-  const pick = (of: readonly Choice[]) => ready(choose(of, m.seed, when, last), "nfl");
+  const pick = (of: readonly Choice[]) => ready(choose(of, m, when, last), "nfl");
   if (p.kind === "away") return pick([["thAway", 0.6], ["thAwayHigh", 1]]);
   if (Math.abs(p.across) > 3) return p.across > 0 ? pick([["thRunR", 0.7], ["thRunFlick", p.far > 24 ? 0 : 1]]) : pick([["thRunL", 0.7], ["thRunWhip", 1]]);
   const soft = p.kind === "lob" || p.kind === "touch";
@@ -46,12 +46,12 @@ export const dodgeWay = (told: number | null, vx: number, fromMe: number | null,
   told ?? (Math.abs(vx) > 2 ? Math.sign(vx) : fromMe !== null && Math.abs(fromMe) > 0.3 ? -Math.sign(fromMe) : fromMiddle > 0 ? -1 : 1);
 /** Slipping a man, `left` as he sees it. He has a third of a second, so it is the one that reads at once; now and then he ducks as he goes. */
 export function dodgeOf(m: Man, when: number, last: string | undefined, left: boolean): { id: string; flip: boolean } {
-  const id = choose([[left ? "qbDodgeL" : "qbDodgeR", 1], ["qbDuck", 0.4], ["qbSpinOut", 0.15 + Math.max(0, m.agi - 78) * 0.03]], m.seed, when, last);
+  const id = choose([[left ? "qbDodgeL" : "qbDodgeR", 1], ["qbDuck", 0.4], ["qbSpinOut", 0.15 + Math.max(0, m.agi - 78) * 0.03]], m, when, last);
   // (Drawn going to his left, and to his right.)
   return { id: ready(id, "nfl"), flip: id === "qbDuck" ? !left : id === "qbSpinOut" && left };
 }
 /** The rusher he slipped. `clean` = pressed right as he came. */
-export const whiffOf = (m: Man, when: number, clean: boolean) => ready(clean ? choose([["whQb", 1], ["whQbLow", 1]], m.seed, when) : "whQb", "nfl");
+export const whiffOf = (m: Man, when: number, clean: boolean) => ready(clean ? choose([["whQb", 1], ["whQbLow", 1]], m, when) : "whQb", "nfl");
 
 /** How far off his real spot a beaten rusher is drawn, yards: from (dx, dy) off the quarterback out to his side and a step behind him, and home again. */
 export function pastHim(dx: number, dy: number, through: number, right: boolean): [number, number] {
@@ -74,11 +74,11 @@ export const stepOf = (at: Pocket, ahead: number): string | null => (!arcadeFoot
 export const pocketOf = (heat: number, was?: Pocket): Pocket => (heat < (was === "hot" ? 4 : 2.8) ? "hot" : "easy");
 /** How he stands in there with it. The same one all down long, unless they are on top of him. */
 export function holdOf(m: Man, when: number, at: Pocket): string {
-  return ready(at === "hot" ? "pkTight" : choose([["pkHold1", 0.8], ["pkHold2", 0.8], ["pkBounce", 1], ["pkCalm", 0.9]], m.seed, when), "nfl");
+  return ready(at === "hot" ? "pkTight" : choose([["pkHold1", 0.8], ["pkHold2", 0.8], ["pkBounce", 1], ["pkCalm", 0.9]], m, when), "nfl");
 }
 /** How he drops back, by the core stride it stands in for. */
-export const dropOf = (m: Man, when: number, at: Pocket): Readonly<Record<string, string>> => ({ goBack: ready(at === "hot" ? "dpQuick" : choose([["dpDeep", 1], ["dpQuick", 0.6]], m.seed, when), "nfl") });
+export const dropOf = (m: Man, when: number, at: Pocket): Readonly<Record<string, string>> => ({ goBack: ready(at === "hot" ? "dpQuick" : choose([["dpDeep", 1], ["dpQuick", 0.6]], m, when), "nfl") });
 
-export const snapOf = (m: Man, when: number) => (arcadeFootball() ? ready(choose([["qbSnap", 1], ["qbSnapHigh", 0.45]], m.seed, when), "nfl") : "qbSnap");
-export const fakeOf = (m: Man, when: number) => (arcadeFootball() ? ready(choose([["qbHand", 0.7], ["qbFakeHide", 1]], m.seed, when), "nfl") : "qbHand");
-export const slideOf = (m: Man, when: number, last?: string) => (arcadeFootball() ? ready(choose([["slide", 0.8], ["slideTuck", 1]], m.seed, when, last), "nfl") : "slide");
+export const snapOf = (m: Man, when: number) => (arcadeFootball() ? ready(choose([["qbSnap", 1], ["qbSnapHigh", 0.45]], m, when), "nfl") : "qbSnap");
+export const fakeOf = (m: Man, when: number) => (arcadeFootball() ? ready(choose([["qbHand", 0.7], ["qbFakeHide", 1]], m, when), "nfl") : "qbHand");
+export const slideOf = (m: Man, when: number, last?: string) => (arcadeFootball() ? ready(choose([["slide", 0.8], ["slideTuck", 1]], m, when, last), "nfl") : "slide");

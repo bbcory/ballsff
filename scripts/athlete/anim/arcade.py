@@ -211,8 +211,8 @@ def pump(fwd, back, w=1.0):
     ]
 
 
-def stride(T, v, duty, front, rear, kick, knee, hip, bob, lean, twist, fwd, back, wide=0.098, land=-0.12, push=0.95, roll=0.05, near=0.27):
-    """One stride of running. T seconds, v heights a second. front / rear: how far ahead a foot lands and leaves behind.
+def stride(T, v, duty, front, rear, kick, knee, hip, bob, lean, twist, fwd, back, wide=0.098, land=-0.12, push=0.95, roll=0.05, near=0.27, open=0.0, right=None, left=None, eye=(0, 1.0, 6)):
+    """One stride of running. T seconds, v heights a second. open: his shoulders turned to his left. right / left: what that arm does instead. front / rear: how far ahead a foot lands and leaves behind.
     kick: how high the heel comes up behind; knee: how high the foot is under the lifted knee."""
     n = int(round(T * 30))
     m = Arc(n)
@@ -226,15 +226,16 @@ def stride(T, v, duty, front, rear, kick, knee, hip, bob, lean, twist, fwd, back
           (d + s * 0.22, wide + 0.01, y + kick, -rear * 0.62, 1.25), (d + s * 0.55, wide, y + knee, -front * 0.2, 0.55), (d + s * 0.8, wide, y + knee * 0.55, front * 1.02, 0.0)]
     dn = d * 0.45
     up = d + s * 0.10
-    m.body([(dn, 0.012, hip - bob, 0, lean * 0.55, 0, 0), (dn + 0.5, -0.012, hip - bob, 0, lean * 0.55, 0, 0), (up, 0, hip + bob, 0, lean * 0.55, 0, 0), (up + 0.5, 0, hip + bob, 0, lean * 0.55, 0, 0)], [(0, lean * 0.3, 0, 0)], [(0, lean * 0.15, 0, 0)])
+    m.body([(dn, 0.012, hip - bob, 0, lean * 0.55, 0, 0), (dn + 0.5, -0.012, hip - bob, 0, lean * 0.55, 0, 0), (up, 0, hip + bob, 0, lean * 0.55, 0, 0), (up + 0.5, 0, hip + bob, 0, lean * 0.55, 0, 0)], [(0, lean * 0.3, 0.4 * open, 0)], [(0, lean * 0.15, 0.6 * open, 0)])
     t = np.arange(n) / n * 2 * np.pi
     # hips go with the leg that reaches, shoulders the other way and further
     m.q[:, 0] = mul(mul(axis(Y, 0.55 * twist * np.cos(t)), m.q[:, 0]), axis(Z, roll * np.sin(t)))
     m.q[:, ID["spine"]] = mul(axis(Y, -0.95 * twist * np.cos(t - 0.12)), m.q[:, ID["spine"]])
     m.q[:, ID["chest"]] = mul(axis(Y, -0.75 * twist * np.cos(t - 0.2)), m.q[:, ID["chest"]])
     m.feet(ft, near=near)
-    m.arms(pump(fwd, back), "same", True, 0.5)
-    m.look((0, 1.0, 6))
+    swing = pump(fwd, back)
+    m.arms(right or swing, left or ([((k[0] + 0.5) % 1.0, *k[1:]) for k in swing] if right else "same"), True, 0.5)
+    m.look(eye)
     return m.out(True, (0.0, v))
 
 
@@ -243,7 +244,7 @@ def loops():
     o["a_walk"] = stride(0.92, 0.80, 0.53, 0.23, 0.25, 0.10, 0.08, 0.505, 0.014, 0.20, 0.26, (-0.15, 0.62, 0.22), (-0.21, 0.55, -0.12), roll=0.07)
     o["a_jog"] = stride(0.70, 1.45, 0.48, 0.20, 0.27, 0.17, 0.13, 0.485, 0.024, 0.36, 0.36, (-0.15, 0.80, 0.21), (-0.26, 0.60, -0.15))
     o["a_run"] = stride(0.60, 2.3, 0.42, 0.21, 0.33, 0.27, 0.20, 0.475, 0.030, 0.54, 0.46, (-0.12, 0.90, 0.21), (-0.28, 0.62, -0.22))
-    o["a_sprint"] = stride(0.54, 3.2, 0.37, 0.25, 0.40, 0.36, 0.28, 0.465, 0.034, 0.74, 0.52, (-0.11, 0.92, 0.21), (-0.28, 0.58, -0.20))
+    o["a_sprint"] = stride(0.54, 3.2, 0.36, 0.25, 0.40, 0.36, 0.28, 0.465, 0.034, 0.74, 0.52, (-0.11, 0.92, 0.21), (-0.28, 0.58, -0.20))
     # backing up: on his toes, seat down, hands out in front
     n = 20
     m = Arc(n)
@@ -328,13 +329,13 @@ def leans():
     """One pose each, held (two frames the same)."""
     o = {}
 
-    def pose(hips, spine, chest, right, left, feet_, look=(0, 1.0, 5)):
+    def pose(hips, spine, chest, right, left, feet_, look=(0, 1.0, 5), down=3):
         m = Arc(2)
         m.body([(0, *hips)], [(0, *spine)], [(0, *chest)])
         m.feet({"n": [(0, *feet_[0])], "p": [(0, *feet_[1])]})
         m.arms([(0, *right)], [(0, *left)], True)
         m.look(look)
-        m.c[:] = 3
+        m.c[:] = down
         return m.out(True, floor=False)
 
     # digging in: seat way back and down, heels ahead of him, arms thrown out
@@ -342,7 +343,7 @@ def leans():
     # cutting to his left: right leg planted far out, everything else already going
     o["a_cut"] = pose((0.05, 0.415, -0.03, 0.22, 0.25, -0.40), (0.16, 0.18, 0.12), (0.06, 0.2, 0.14), ((-0.33, 0.62, -0.10), (-0.4, -0.5, 0.6), (0.7, -0.3, 0.2), (-0.5, 0.1, -0.9)), ((-0.24, 0.80, 0.28), (0.1, 0.75, 0.65), (0.85, 0, 0.3), (-0.7, -0.7, -0.2)), ((0.40, 0.0418, -0.02, 0.15), (0.03, 0.075, -0.05, 0.45)), (2.0, 0.95, 4))
     # exploding out: one long drive leg, chest over the front knee
-    o["a_go"] = pose((0, 0.425, 0.03, 0.42, 0.18, 0), (0.24, -0.25, 0), (0.12, -0.22, 0), ((-0.10, 0.88, 0.30), (0.25, 0.88, 0.4), (0.9, -0.2, 0.1), (-0.75, -0.75, -0.2)), ((-0.29, 0.66, -0.28), (0.1, -0.5, 0.85), (0.95, 0.1, 0.1), (-0.55, 0.35, -0.95)), ((0.09, 0.08, -0.38, 0.95), (0.09, 0.0418, 0.15, 0.0)))
+    o["a_go"] = pose((0, 0.425, 0.03, 0.42, 0.18, 0), (0.24, -0.25, 0), (0.12, -0.22, 0), ((-0.10, 0.88, 0.30), (0.25, 0.88, 0.4), (0.9, -0.2, 0.1), (-0.75, -0.75, -0.2)), ((-0.29, 0.66, -0.28), (0.1, -0.5, 0.85), (0.95, 0.1, 0.1), (-0.55, 0.35, -0.95)), ((0.09, 0.08, -0.38, 0.95), (0.09, 0.0418, 0.15, 0.0)), down=1)
     return o
 
 

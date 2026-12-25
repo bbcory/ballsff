@@ -38,6 +38,8 @@ export interface CareerExt {
   b?: Record<string, number>;
   /** The heat-up ability he carries, if any. */
   sig?: string;
+  /** The kind of player it belongs to (fin, sht, ply, def, reb): his own kind of play fills it faster. */
+  kind?: string;
   /** One without an effect of its own: what it adds to each badge's number while it's lit. */
   hot?: Record<string, number>;
   /** His always-on abilities: what they add to each badge's number, and which ability that came from (for the call-out). */
@@ -82,6 +84,11 @@ export interface CareerRules {
   trust: number;
   /** Points he has scored by hand and seconds he has played by hand earlier in this game (a defense remembers). */
   hot?: [number, number];
+  /** He only leaves and enters while the ball is dead, and timeouts can be called (stops.ts). */
+  stops?: boolean;
+  /** Points a minute he has to score by hand before a defense keys on him (0.75, a star's, when left out), and the make chance each look then costs him. */
+  par?: number;
+  key?: number;
   /** The level of the game: how hard his own shots are (sim.ts RISE). Left out, the pros. */
   level?: "hs" | "college" | "pro" | undefined;
 }
@@ -184,16 +191,17 @@ export const FX = {
   hops: [0.03, 0.05, 0.07, 0.09, 0.12],
   // Signature abilities (only while lit)
   /** Make chance added to his jump shots. */
-  "sig.zone": [0.04, 0.055, 0.07, 0.085, 0.1],
-  /** Make chance added at the rim, and that much more speed with the ball. */
-  "sig.downhill": [0.03, 0.04, 0.05, 0.06, 0.075],
+  "sig.zone": [0.07, 0.085, 0.1, 0.115, 0.13],
+  /** Make chance added at the rim, and (times DOWNHILL_SPEED) speed with the ball. */
+  "sig.downhill": [0.07, 0.085, 0.1, 0.115, 0.13],
   /** Make chance taken off the shots of the man he guards. */
-  "sig.lockin": [0.04, 0.055, 0.07, 0.085, 0.1],
+  "sig.lockin": [0.07, 0.085, 0.1, 0.115, 0.13],
   /** Make chance added to teammates' shots off his passes. */
-  "sig.maestro": [0.04, 0.055, 0.07, 0.085, 0.1],
+  "sig.maestro": [0.07, 0.085, 0.1, 0.115, 0.13],
   /** Added to his pull on every rebound. */
-  "sig.glass": [10, 14, 18, 22, 28],
+  "sig.glass": [14, 18, 22, 27, 33],
 } as const satisfies Record<string, readonly [number, number, number, number, number]>;
+export const DOWNHILL_SPEED = 0.6;
 export type BadgeId = keyof typeof FX;
 /** Badge numbers that are a share of something: however many abilities stack on one, it never gets all of it. */
 export const SHARES: ReadonlySet<string> = new Set(["deadeye", "limitless", "pullup", "acrobat", "tight", "needle", "lobpass", "braces", "motor"]);
@@ -201,7 +209,10 @@ export const SIGS: BadgeId[] = ["sig.zone", "sig.downhill", "sig.lockin", "sig.m
 
 /** How long a signature ability stays lit, in steps (25 seconds), and what charges it (points toward 100). */
 export const SIG_STEPS = 25 * 60;
-export const SIG_CHARGE = { make: 13, three: 17, dunk: 18, assist: 16, steal: 18, block: 18, stop: 9, reb: 6, oreb: 9, beat: 6, turnover: -12, forced: -8 } as const;
+export const SIG_CHARGE = { make: 13, rim: 13, three: 17, dunk: 18, assist: 16, steal: 18, block: 18, stop: 9, reb: 7, oreb: 11, beat: 6, turnover: -12, forced: -8 } as const;
+/** Which plays are an ability's own kind, and what they and all the others are worth to it. */
+export const CHARGE_OWN: Record<string, readonly (keyof typeof SIG_CHARGE)[]> = { fin: ["rim", "dunk"], sht: ["make", "three"], ply: ["assist", "beat"], def: ["steal", "block", "stop"], reb: ["reb", "oreb"] };
+export const CHARGE_BY = { own: 1.4, other: 0.8 } as const;
 
 /** Real players' badges are worked out from their ratings by Career (engine/badges.ts) and looked up here. */
 let auto: ((pl: PPlayer) => Record<string, number>) | null = null;

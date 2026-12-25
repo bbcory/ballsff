@@ -1,0 +1,41 @@
+# Players with tattoos anybody watching can see: only where and how much, never what. name = code, a line a group.
+# code: left arm, right arm (d full sleeve on a dark ground, s full sleeve, u upper, l lower, m a few, 0 none), then n neck, c top of the chest, L/R that leg.
+# (p) after a line = seen on the headshots the app shows (Dec 25, 2026): NBA shoulders and necks, NFL only necks and chests. A shoulder with ink is "u" or "m": what is further down the arm, and every NFL arm, is general knowledge. (A photo's left is his right.)
+# Both shoulders covered in the photo, or known for sleeves = s. Not sure = not here. Made into src/lib/rebuild/ink-data.ts by ink.ts.
+[nfl]
+ddnc: Maxx Crosby, Kendrick Bourne (p)
+ssnc: Calvin Ridley (p)
+ssn: Jack Jones, Jameson Williams, Stefon Diggs, Keisean Nixon, Trent Brown (p)
+ssc: CeeDee Lamb, Budda Baker (p)
+00nc: Xavier McKinney, Byron Murphy II, Carl Granderson (p)
+00n: Jawaan Taylor, Elijah Wilkinson, Rashee Rice (p)
+00c: Lamar Jackson, Derek Stingley Jr., Trent McDuffie, Calen Bullock, Harold Fannin Jr., Jaylen Watson, Jamel Dean, Saquon Barkley, Emmanuel Forbes, Deommodore Lenoir, Isaiah Rodgers, Isaac Seumalo, Jalen Pitre, Jarran Reed, Jaylen Warren, Caleb Douglas (p)
+0scR: Dak Prescott (p)
+l0: Aaron Rodgers
+ll: George Kittle
+mm: Davante Adams, Micah Parsons, Geno Smith, Jalen Ramsey, Kyren Williams, Tee Higgins, Ja'Marr Chase, George Pickens
+uu: Derrick Henry
+ss: Tyreek Hill, Josh Jacobs, Alvin Kamara, DeAndre Hopkins, Mike Evans, Keenan Allen, DK Metcalf, A.J. Brown, Deebo Samuel Sr., Trent Williams, Derwin James, Trevon Diggs, Marshon Lattimore, Rhamondre Stevenson, David Montgomery, Joe Mixon, Isiah Pacheco, Odell Beckham Jr., Taylor Decker, Tank Dell, C.J. Gardner-Johnson, Jamal Adams, Darren Waller, Zay Flowers
+[nba]
+ddnc: Kyle Kuzma (p)
+ssnc: LaMelo Ball, Brandon Ingram (p)
+dd: John Collins, Saddiq Bey (p)
+ssnLR: Jordan Clarkson (p)
+ssc: Damian Lillard (p)
+ss: LeBron James, Kyrie Irving, Ja Morant, Fred VanVleet, Dejounte Murray, Kelly Oubre Jr., DeMar DeRozan, Davion Mitchell, Devin Vassell, Mitchell Robinson, Kevin Porter Jr., Bones Hyland, Miles Bridges, Javon Small, Bradley Beal, Jamal Shead, Dennis Schroder, Anfernee Simons, DeAndre Jordan, Malik Monk, Jordan Miller, Marcus Smart, Taurean Prince, Cam Whitmore, Jose Alvarado, Tolu Smith, Alijah Martin, Jordan Hawkins, Jaden Hardy, Izaiyah Nelson (p)
+0sc: Steven Adams (p)
+ssn: Quenton Jackson (p)
+mmn: Robert Williams III (p)
+uu: Jayson Tatum, Desmond Bane, Wendell Carter Jr., Yaxel Lendeborg, GG Jackson, Josh Minott, Terance Mann, Jarred Vanderbilt (p)
+us: Aaron Gordon (p)
+mu: Caleb Love (p)
+s0: Michael Porter Jr. (p)
+u0: De'Anthony Melton, Darryn Peterson, Brice Sensabaugh, Julian Strawther, Keshad Johnson, Jabari Walker, RayJ Dennis, Kam Jones (p)
+0u: Will Richard (p)
+mm: Paolo Banchero, Nickeil Alexander-Walker, Obi Toppin, Dillon Brooks, Nic Claxton, Brandon Williams, Justin Champagnie, Bryce McGowens, Draymond Green, Tim Hardaway Jr., Royce O'Neale, Keon Ellis, Myron Gardner, Justin Edwards, Jalen Wilson (p)
+mmc: Jeremiah Fears (p)
+m0: Dylan Harper, Paul George, Sandro Mamukelashvili, De'Andre Hunter, Miles McBride, Meleek Thomas, Dominick Barlow, Jaylon Tyson, Kevon Looney, Devin Carter, Noah Penda (p)
+0m: Kawhi Leonard, Jalen Williams, Isaiah Hartenstein (p)
+mm: Devin Booker, Naz Reid, Jaden McDaniels
+ss: P.J. Washington
+00L: Kevin Durant

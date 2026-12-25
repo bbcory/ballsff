@@ -31,13 +31,17 @@ export class Tape {
     }
     const n = new Float32Array(s.ents.length * 5);
     s.ents.forEach((e, i) => n.set([e.x, e.y, e.vx, e.vy, e.dir], i * 5));
+    if (events.some((e) => e.startsWith("ko:"))) this.koAt = this.frames.length;
     this.frames.push({ n, pose: s.ents.map((e) => e.pose), ball: { ...s.ball, air: s.ball.air ? { ...s.ball.air } : null }, phase: s.phase, done: !!s.result, events: events.filter((e) => e !== "switch") });
   }
+
+  /** The picture the knockout is on (−1 = there wasn't one). */
+  koAt = -1;
 
   /** Worth a second look? */
   get big(): boolean {
     const r = this.sim.result;
-    return !!r && this.frames.length > 20 && (r.td || r.kind === "int" || r.kind === "fum" || r.kind === "sack" || Math.abs(r.yards) >= 12);
+    return !!r && this.frames.length > 20 && (this.koAt >= 0 || r.td || r.kind === "int" || r.kind === "fum" || r.kind === "sack" || Math.abs(r.yards) >= 12);
   }
 
   /** The down as it stood on frame `i`, in a shape the stage can draw. One object is reused, so the stage keeps its players. */

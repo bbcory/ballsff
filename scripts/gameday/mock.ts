@@ -48,7 +48,7 @@ export const useAuth = () => (typeof window !== "undefined" && localStorage.getI
 /**
  * The realtime channel, tab to tab. `fake-line` in storage makes it a rough one, for every message of the match, both ways:
  * {"ms":75,"lost":0.02} = 60 to 140% of 75 ms each way, one in twenty another 150 ms late, never out of order, one in fifty never
- * sent. What was lost is counted by kind in `window.__lost`, everything sent in `window.__sent`.
+ * sent. `match` = how many of the match's own messages (call, down, state, hello) are lost instead. What was lost is counted by kind in `window.__lost`, everything sent in `window.__sent`.
  */
 const count = (w: "__lost" | "__sent", k: string) => {
   const o = ((window as any)[w] ??= {}) as Record<string, number>;
@@ -57,13 +57,13 @@ const count = (w: "__lost" | "__sent", k: string) => {
 export const supabase = {
   channel: (name: string) => {
     const b = new BroadcastChannel(name);
-    const rough = JSON.parse(localStorage.getItem("fake-line") ?? "null") as { ms: number; lost: number } | null;
+    const rough = JSON.parse(localStorage.getItem("fake-line") ?? "null") as { ms: number; lost: number; match?: number } | null;
     let last = 0;
     const send = (m: any) => {
       const p = JSON.parse(JSON.stringify(m.payload));
       count("__sent", String(p?.t));
       if (!rough) b.postMessage(p);
-      else if (Math.random() < rough.lost) count("__lost", String(p?.t));
+      else if (Math.random() < (rough.match && /^(call|down|state|hello)$/.test(String(p?.t)) ? rough.match : rough.lost)) count("__lost", String(p?.t));
       else {
         last = Math.max(last, Date.now() + rough.ms * (0.6 + Math.random() * 0.8) + (Math.random() < 0.05 ? 150 : 0));
         setTimeout(() => b.postMessage(p), last - Date.now());

@@ -590,6 +590,9 @@ const _k5 = new THREE.Vector3();
 /** How quickly a hand is eased out of him (a second). */
 const OUT_FAST = 20;
 const _km = new THREE.Matrix4();
+const _m3 = new THREE.Matrix3();
+/** How high the arcade man's hips are when he lies on the grass and his back just touches it (heights). */
+const LYING = 0.113;
 const NO_HANDS = [false, false] as const;
 
 export interface Going {
@@ -778,6 +781,8 @@ export class Athlete {
 
   /** Plays one move over his running. `from`…`to` = which part of it, in `T` seconds; `hold` = stay at its end; `top` = only
    *  from the waist up while he is moving; `far` = stretches how far it carries him (two men of different heights on one ground). */
+  /** Seconds left in which whatever he starts comes in slowly: he was on his way to the floor and the game took it back. */
+  gentle = 0;
   play(id: AnyMove, T = lengthOf(id, this.arc), o: { from?: number; to?: number; mirror?: boolean; in?: number; out?: number; hold?: boolean; top?: boolean; far?: number } = {}) {
     if (!this.one) this.below = this.going < 0.4 ? 1 : 0;
     // One move cut off by another goes on from the shape he is in.
@@ -788,7 +793,7 @@ export class Athlete {
     }
     // (Arcade poses are further apart: a little longer from one into the next, or his hands snap across.)
     const slow = this.solid ? 1.6 : 1;
-    this.one = { id, t: 0, T, from: o.from ?? 0, to: o.to ?? 1, mirror: o.mirror ?? false, k: 0, in: (o.in ?? 0.1) * slow, out: (o.out ?? 0.16) * slow, hold: o.hold ?? false, at: -1, top: o.top ?? false, far: o.far ?? 1 };
+    this.one = { id, t: 0, T, from: o.from ?? 0, to: o.to ?? 1, mirror: o.mirror ?? false, k: 0, in: Math.max((o.in ?? 0.1) * slow, this.gentle > 0 ? 0.4 : 0), out: (o.out ?? 0.16) * slow, hold: o.hold ?? false, at: -1, top: o.top ?? false, far: o.far ?? 1 };
   }
   stop() {
     this.one = null;
@@ -944,6 +949,7 @@ export class Athlete {
     const v = Math.hypot(g.vf, g.vl);
     const ease = (r: number) => (g.snap ? 1 : 1 - Math.exp(-r * g.dt));
     this.going = v;
+    if (this.gentle > 0) this.gentle -= g.dt;
     const walk = this.arc ? null : (this.walk ??= new Matcher(g.seed));
     const P = this.pose;
     const push = Math.hypot(g.af, g.al);
@@ -1102,6 +1108,8 @@ export class Athlete {
     for (const s of [0, 1] as const) if (this.grip[s]! > 0.01) q(s ? BI.fingn : BI.fingp).slerp(_q.setFromAxisAngle(CURL[s], 0.85), this.grip[s]!);
     if (this.digits.length) this.fingers(snap ? 1 : 1 - Math.exp(-16 * dt));
     const hip = bones[0]!.position.set(P[h]!, (this.grounded ? Math.min(P[h + 1]!, 0.562) : P[h + 1]!) + this.lift, P[h + 2]!);
+    // (Falls are worked out on bare bones: the arcade man is thicker, and lying down he would be a hand deep in the grass.)
+    if (this.solid && this.ground) hip.y = Math.max(hip.y, LYING);
     const free = 1 - (this.one?.k ?? 0) * (this.one?.top ? this.below : 1);
     // Hips turn the way he runs; the trunk turns back.
     if (Math.abs(this.twist) > 0.01) {
@@ -1256,6 +1264,7 @@ export class Athlete {
       const up = Math.max(rise, low < 0 ? -low : 0, this.clear[s]! * 0.034 * H - (toe.y - floorY));
       if (sank || off.lengthSq() > 1e-6 || up > 0) this.bend(l, _t.copy(an).add(off).setY(an.y + up), true);
     }
+    this.regrounded();
     // (Feet have weight too, and stay above the floor.)
     if (this.solid && dt > 0) for (const s of [0, 1] as const) this.carryOn(2 + s, s ? BI.footn : BI.footp, s ? BI.thighn : BI.thighp, dt, snap, 28, 0.04);
     // Hands: on what they hold.
@@ -1543,6 +1552,24 @@ export class Athlete {
     this.carryOn(1, BI.handn, BI.armn, dt, snap, w);
     this.keepOut(NO_HANDS, dt, snap);
     this.wrists(ball);
+  }
+  private rootWas = new THREE.Matrix4();
+  private hadGround = false;
+  /** A move on ground of its own puts his middle somewhere else and turns it, while he himself has not moved. What `flows`
+   *  remembers is measured from there, so it is measured again: or every hand and foot would seem to have jumped, and be flung. */
+  private regrounded() {
+    if (!this.solid) return;
+    this.root.updateWorldMatrix(true, false);
+    if (this.ground || this.hadGround) {
+      const by = _km.copy(this.root.matrixWorld).invert().multiply(this.rootWas);
+      const turn = _m3.setFromMatrix4(by);
+      for (const h of this.flows) {
+        for (const v of [h.raw, h.shown]) v.multiplyScalar(this.H).applyMatrix4(by).divideScalar(this.H);
+        for (const v of [h.rv, h.v, h.off, h.offV]) v.applyMatrix3(turn);
+      }
+    }
+    this.hadGround = !!this.ground;
+    this.rootWas.copy(this.root.matrixWorld);
   }
   private watch(i: number, end: number, dt: number) {
     const h = this.flows[i]!;

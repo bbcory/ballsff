@@ -4,8 +4,10 @@
  * A real man without a line (no photo) gets one steady, plain look: nothing is guessed. A made-up player (a franchise's later
  * rookies) borrows a line by his id, always the same one, so a team of them isn't a team of twins.
  */
+import { inkFor } from "@/components/rebuild/athlete/arcade-ink";
 import type { HeroLook } from "@/components/rebuild/athlete/hero-look";
 import { arcadeSkin, HAIR_COLORS } from "../nba/play/appearance";
+import { inkOf, inkSeed } from "../ink";
 import type { Player } from "../types";
 import { LOOKS } from "./looks-data";
 
@@ -135,6 +137,7 @@ export function footballLook(man: Partial<Man>, spot = ""): FootballLook {
   const flags = [...t.slice(2)];
   const note = line?.[3] ?? "";
   const color = COLOR[flags.find((c) => COLOR[c]) ?? ""] ?? HAIR_COLORS.black;
+  const ink = inkOf(p.id);
   const tips = TIPS[flags.find((c) => TIPS[c]) ?? ""];
   return {
     skin: arcadeSkin(line ? `#${line[2]}` : PLAIN),
@@ -149,6 +152,8 @@ export function footballLook(man: Partial<Man>, spot = ""): FootballLook {
       frame: frameOf(p),
       // (A photo this size doesn't say what color his eyes are.)
       eye: "#2a1509",
+      // (Where and how much is his; what is drawn is made up.)
+      ...(ink ? { ink: inkFor(ink, inkSeed(p.id)) } : {}),
     },
     visor: note.includes("V"),
     // Quarterbacks and kickers go without gloves unless he is known for them.

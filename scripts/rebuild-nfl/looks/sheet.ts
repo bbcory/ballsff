@@ -6,20 +6,20 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 const [out, a = "0", n = "1", only] = process.argv.slice(2);
 type P = { id: string; n: string; p: string; t: number; ovr: number; h?: string; e?: string };
-// (SPORT=nba lays out basketball players instead.)
+// (SPORT=nba lays out basketball players instead. CROP=low shows necks and shoulders, to see who has ink there: only that he has, never what.)
 const nba = process.env["SPORT"] === "nba";
 const all = (JSON.parse(readFileSync(`public/rebuild-data/${nba ? "nba.v1" : "nfl.v7"}.json`, "utf8")) as { players: P[] }).players;
-export const order = (l: P[]) => l.filter((p) => p.h || p.e).sort((x, y) => Number(y.t >= 0) - Number(x.t >= 0) || y.ovr - x.ovr || (x.id < y.id ? -1 : 1));
+export const order = (l: P[]) => l.filter((p) => nba || p.h || p.e).sort((x, y) => Number(y.t >= 0) - Number(x.t >= 0) || y.ovr - x.ovr || (x.id < y.id ? -1 : 1));
 const want = only ? readFileSync(only, "utf8").trim().split(/\s+/) : null;
 const list = want ? want.map((id) => all.find((p) => p.id === id)!) : order(all);
 const [C, R] = [8, 5];
 mkdirSync(out!, { recursive: true });
 const page = `<canvas id=c></canvas><script type=module>
-const C=${C},R=${R},W=190,H=212,q=new URLSearchParams(location.search),k=+q.get('k');
+const C=${C},R=${R},W=${process.env["CROP"]==='low'?'230,H=138':'190,H=212'},q=new URLSearchParams(location.search),k=+q.get('k');
 const l=await(await fetch('/list?k='+k)).json();const cv=document.getElementById('c');cv.width=C*W;cv.height=R*H;const c=cv.getContext('2d');c.fillStyle='#7896aa';c.fillRect(0,0,cv.width,cv.height);
 const skins={};
 await Promise.all(l.map(async(p,j)=>{const x=(j%C)*W,y=(j/C|0)*H;try{const im=await createImageBitmap(await(await fetch('/img?id='+p.id)).blob());
- const s=im.width/im.height>1.15?{x:.2,y:0,w:.6}:{x:.12,y:.02,w:.76};const sw=im.width*s.w,sh=sw*(H-18)/W;c.drawImage(im,im.width*s.x,im.height*s.y,sw,sh,x,y,W,H-18);
+ const s=${process.env["CROP"]==='low'}?{x:.06,y:.42,w:.88}:im.width/im.height>1.15?{x:.2,y:0,w:.6}:{x:.12,y:.02,w:.76};const sw=im.width*s.w,sh=sw*(H-18)/W;c.drawImage(im,im.width*s.x,im.height*s.y,sw,sh,x,y,W,H-18);
  const o=new OffscreenCanvas(im.width,im.height).getContext('2d');o.drawImage(im,0,0);const wide=im.width/im.height>1.15;
  const [x0,x1,y0,y1]=wide?[.41,.59,.34,.66]:[.38,.62,.34,.62];const d=o.getImageData(im.width*x0|0,im.height*y0|0,im.width*(x1-x0)|0,im.height*(y1-y0)|0).data;
  let b=[];for(let i=0;i<d.length;i+=4){if(d[i+3]<220)continue;const v=[d[i],d[i+1],d[i+2]],M=Math.max(...v),m=Math.min(...v);if((M-m)/Math.max(M,1)>.14)b.push([v[0]*.299+v[1]*.587+v[2]*.114,...v])}

@@ -1,18 +1,33 @@
 {
- "tkGang3": [
-  "right fingers in body, big man mirrored frame 10: 1.5 in deep"
- ],
- "tkGang3b": [
-  "left fingers in thigh, big man mirrored frame 4: 2.2 in deep"
- ],
+ "tkWhLow": [],
+ "tkWhSquare": [],
+ "tkWhSide": [],
+ "tkWhQb": [],
+ "tkReady": [],
+ "tkLow": [],
+ "tkSquare": [],
+ "tkHit": [],
+ "tkHitb": [],
+ "tkHitSide": [],
+ "tkHitSideb": [],
+ "tkFlipOver": [],
+ "tkFlipOverb": [],
+ "tkGang3": [],
+ "tkGang3b": [],
  "tkGang3c": [
-  "left hand in thigh, big man mirrored frame 5: 3.2 in deep"
+  "right fingers in thigh, big man frame 13: 2.9 in deep",
+  "legs through each other (slight man frame 23)"
  ],
- "tkFlip": [
-  "right forearm in thigh, ordinary man frame 45: 3.4 in deep",
-  "legs through each other (ordinary man mirrored frame 47)"
- ],
- "tkFlipb": [
-  "a joint jumps 0.44 in a frame"
- ]
+ "tkDrive": [],
+ "tkDriveb": [],
+ "tkTrip": [],
+ "tkTripb": [],
+ "tkHaul": [],
+ "tkHaulb": [],
+ "tkToss": [],
+ "tkTossb": [],
+ "sack2": [],
+ "sack2b": [],
+ "sack3": [],
+ "sack3b": []
 }
