@@ -5,7 +5,7 @@
  */
 import * as THREE from "three";
 import type { GearPick } from "@/lib/career/contract";
-import { BI } from "./athlete";
+import { BI, hostOf } from "./athlete";
 import { BONES } from "./athlete-data";
 import { acrossHand, clamp, downArm, HC, KIND, lerp, type Part, type Sheet, type Skull, smooth, tube, type V3 } from "./hero-mesh";
 
@@ -95,16 +95,18 @@ export function tailor(g: GearPick): (x: number, y: number, z: number, out: numb
     out[2] = z * lerp(1, wide, k);
   };
 }
-export const bandOf = (g: GearPick) => {
+/** `up`, `fat`: higher and thicker, for the arcade man's brow. */
+export const bandOf = (g: GearPick, up = 0, fat = 1) => {
   const k = g["band"] ?? "none";
   if (k === "none") return null;
-  const half = k === "thin" || k === "tie" ? 0.0034 : 0.0092;
-  const y0 = k === "low" ? 0.9565 : 0.9655;
+  const half = (k === "thin" || k === "tie" ? 0.0034 : 0.0092) * fat;
+  const y0 = (k === "low" ? 0.9565 : 0.9655) + up;
   // Rides on the forehead and dips toward the back.
   return { half, y: (az: number) => y0 - 0.0105 * (1 - Math.cos(az)) * 0.5, color: k === "gold" ? "#d4af37" : (g["bandC"] ?? "#f4f4f2") };
 };
 
-export function wearGear(g: Sheet, skin: Part, shorts: Part, skull: Skull, pick: GearPick, o: { righty: boolean; level: 0 | 1 | 2; hair: number; jersey: (s: number, t: number) => [number, number] }) {
+export function wearGear(g: Sheet, skin: Part, shorts: Part, skull: Skull, pick: GearPick, o: { righty: boolean; level: 0 | 1 | 2; hair: number; jersey: (s: number, t: number) => [number, number]; arcade?: boolean }) {
+  const big = o.arcade ? 1.34 : 1;
   const has = (k: string) => pick[k] !== undefined && pick[k] !== "none";
   const c3 = (hex: string | undefined, plain: string): V3 => {
     const c = new THREE.Color(/^#[0-9a-f]{6}$/i.test(hex ?? "") ? hex : plain);
@@ -187,8 +189,8 @@ export function wearGear(g: Sheet, skin: Part, shorts: Part, skull: Skull, pick:
     const c = c3(pick["tapeC"], "#f4f4f2");
     const side: Scalar = (v) => acrossHand(...v.p);
     const ring = (sd: 1 | -1, lo: number, hi: number) => {
-      const hand = slice(arm(sd).filter((t) => HAND.has(t[0].bone)), side, lo, hi);
-      for (const a of [0.382, 0.402]) put(lift(slice(hand, down, a, a + 0.011), () => 0.0011), c, KIND.gear);
+      const hand = slice(arm(sd).filter((t) => HAND.has(o.arcade ? hostOf(t[0].bone) : t[0].bone)), side, lo * big, hi * big);
+      for (const a of [0.382, 0.402]) put(lift(slice(hand, down, 0.32 + (a - 0.32) * big, 0.32 + (a + 0.011 - 0.32) * big), () => 0.0011 * big * big), c, KIND.gear);
     };
     if (pick["tape"] === "two") ring(o.righty ? -1 : 1, -0.012, 0.011);
     if (pick["tape"] === "four") for (const sd of [1, -1] as const) ring(sd, -0.03, 0.022);
@@ -231,11 +233,11 @@ export function wearGear(g: Sheet, skin: Part, shorts: Part, skull: Skull, pick:
   // ── head ──────────────────────────────────────────────────────────────────
   const HEAD = new Uint8Array([BI.head, 0, 0, 0]);
   const ONE = new Uint8Array([255, 0, 0, 0]);
-  const band = bandOf(pick);
+  const band = o.arcade ? bandOf(pick, 0.0245, 1.25) : bandOf(pick);
   if (band) {
     const c = c3(band.color, "#f4f4f2");
     const n = [44, 30, 18][o.level]!;
-    const prof: [number, number][] = [[-1.04, 0], [-0.9, 0.0024], [0, 0.0032], [0.9, 0.0024], [1.04, 0]];
+    const prof: [number, number][] = [[-1.04, 0], [-0.9, 0.0024 * big ** 3], [0, 0.0032 * big ** 3], [0.9, 0.0024 * big ** 3], [1.04, 0]];
     const base = g.size;
     for (const [q, out] of prof)
       for (let j = 0; j <= n; j++) {
@@ -263,7 +265,7 @@ export function wearGear(g: Sheet, skin: Part, shorts: Part, skull: Skull, pick:
     const c = c3(pick["gogglesC"], "#15171c");
     const paint = [...c, 0] as [number, number, number, number];
     const at = (az: number, h: number, off = 0.0062): V3 => {
-      const r = Math.max(skull.clear(az, 0.929, 0.951), Math.abs(az) < 0.75 ? 0.0635 : 0) + off * 0.55;
+      const r = Math.max(skull.clear(az, 0.929, 0.951 + (o.arcade ? 0.012 : 0)), Math.abs(az) < 0.75 ? 0.0635 : 0) + off * 0.55;
       return [HC[0] + Math.sin(az) * r, h, HC[2] + Math.cos(az) * r];
     };
     const sq = (v: number) => Math.sign(v) * Math.abs(v) ** 0.55;
@@ -272,22 +274,22 @@ export function wearGear(g: Sheet, skin: Part, shorts: Part, skull: Skull, pick:
       const rim: V3[] = [];
       for (let k = 0; k <= K; k++) {
         const q = (k / K) * Math.PI * 2;
-        rim.push(at(sd * (0.37 + 0.25 * sq(Math.cos(q))), 0.9395 + 0.0112 * sq(Math.sin(q)), 0.0078));
+        rim.push(at(sd * (o.arcade ? 0.445 + 0.335 * sq(Math.cos(q)) : 0.37 + 0.25 * sq(Math.cos(q))), o.arcade ? 0.9435 + 0.0215 * sq(Math.sin(q)) : 0.9395 + 0.0112 * sq(Math.sin(q)), o.arcade ? 0.0105 : 0.0078));
       }
-      tube(g, rim, () => 0.0015, 6, [0, 255, 128, KIND.rubber], paint, { cap: false });
+      tube(g, rim, () => (o.arcade ? 0.0036 : 0.0015), 6, [0, 255, 128, KIND.rubber], paint, { cap: false });
       // The lens.
       const lens = pick["goggles"] === "tint" ? ([0.012, 0.014, 0.02, 0] as const) : null;
       if (lens) {
-        const mid = at(sd * 0.37, 0.9395, 0.0084);
+        const mid = at(sd * (o.arcade ? 0.445 : 0.37), o.arcade ? 0.9435 : 0.9395, o.arcade ? 0.0125 : 0.0084);
         const l0 = g.add(...mid, sd * 0.35, 0, 0.94, 0, 0, HEAD, ONE, 0, 255, 255, 128, KIND.rubber, ...lens);
         const ring = rim.map((p) => g.add(...p, sd * 0.35, 0, 0.94, 0, 0, HEAD, ONE, 0, 255, 255, 128, KIND.rubber, ...lens));
         for (let k = 0; k < K; k++) sd > 0 ? g.ix.push(l0, ring[k + 1]!, ring[k]!) : g.ix.push(l0, ring[k]!, ring[k + 1]!);
       }
       const strap: V3[] = [];
-      for (let k = 0; k <= 8; k++) strap.push(at(sd * lerp(0.62, Math.PI, k / 8), lerp(0.941, 0.946, k / 8), k < 2 ? 0.006 : 0.003 + Math.min(0.0065, o.hair * 0.5)));
-      tube(g, strap, () => 0.0021, 5, [0, 255, 128, KIND.gear], paint, { flat: 0.55 });
+      for (let k = 0; k <= 8; k++) strap.push(at(sd * lerp(o.arcade ? 0.76 : 0.62, Math.PI, k / 8), lerp(0.941, 0.946, k / 8), k < 2 ? 0.006 : 0.003 + Math.min(0.0065, o.hair * 0.5)));
+      tube(g, strap, () => (o.arcade ? 0.0042 : 0.0021), 5, [0, 255, 128, KIND.gear], paint, { flat: 0.55 });
     }
-    tube(g, [at(-0.13, 0.941, 0.0078), at(0, 0.942, 0.0052), at(0.13, 0.941, 0.0078)], () => 0.0014, 6, [0, 255, 128, KIND.rubber], paint);
+    tube(g, [at(-0.13, 0.941, 0.0078), at(0, 0.942, 0.0052), at(0.13, 0.941, 0.0078)], () => (o.arcade ? 0.0032 : 0.0014), 6, [0, 255, 128, KIND.rubber], paint);
   }
   if (has("guard")) {
     const paint = [...c3(pick["guardC"], "#f4f4f2"), 0] as [number, number, number, number];

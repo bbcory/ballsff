@@ -410,7 +410,7 @@ export function PlayField({
     if (!use3d) return;
     let dead = false;
     let made: Stage | null = null;
-    void Promise.all([import("./stage3d"), import("./overlay3d")])
+    void Promise.all([import("./stage3d").then((m) => m.stageReady().then(() => m)), import("./overlay3d")])
       .then(([m, o]) => {
         if (dead || !glCanvas.current || !m.canStage()) return;
         made = new m.Stage(glCanvas.current);

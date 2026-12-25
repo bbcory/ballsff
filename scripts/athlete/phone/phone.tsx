@@ -6,6 +6,8 @@ import { createRoot } from "react-dom/client";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
 
+// The arcade look is on here, and only here, until Cory says yes (`?arcade=0` shows the old one).
+if (!new URLSearchParams(location.search).get("arcade") && localStorage.getItem("bb-arcade") === null) localStorage.setItem("bb-arcade", "1");
 const go = new URLSearchParams(location.search).get("go");
 const log = (kind: string, more: Record<string, unknown> = {}) => void fetch("/report", { method: "POST", body: JSON.stringify({ go, kind, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, ...more }) }).catch(() => undefined);
 addEventListener("error", (e) => log("error", { msg: String(e.message).slice(0, 300) }));
@@ -85,12 +87,13 @@ function Live({ start }: { start: (cv: HTMLCanvasElement) => Promise<(dt: number
 
 const LOOK = { skin: "#8d5a3c", hair: { style: "short", color: "#15110f" }, face: { style: "stubble", color: "#15110f" } };
 const court = async (cv: HTMLCanvasElement) => {
-  const [{ Court3D }, { HoopSim }] = await Promise.all([import("@/components/rebuild/nba/gameday/court3d"), import("@/lib/rebuild/nba/play/sim"), loadAthletes("nba"), loadHero(1), loadHero(2)]);
+  const [{ Court3D, arcadeReady }, { HoopSim }] = await Promise.all([import("@/components/rebuild/nba/gameday/court3d"), import("@/lib/rebuild/nba/play/sim"), loadAthletes("nba"), loadHero(1), loadHero(2)]);
   const names = ["Holloway", "Pruitt", "Lang", "Osei", "Tran", "Beck", "Dorsey", "Whit", "Amari", "Cole"];
   const man = (i: number) => ({ id: `ph${i}`, n: `M ${names[i]}`, j: String(4 + i * 3), p: "SG", ht: 75 + ((i * 3) % 9), wt: 188 + ((i * 37) % 85), a: new Proxy({}, { get: () => 75, has: () => true }), td: { us: 50, t3: 50, rim: 50, fd: 50 }, ...(i === 0 ? { look: LOOK } : {}) }) as never;
   const kits = [{ c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morristown", name: "Morris" }, { c: "#1d4f91", c2: "#f4f4f2", ab: "HAR", city: "Harbor", name: "Harbor" }] as [never, never];
   const make = () => new HoopSim({ seed: (Math.random() * 1e9) | 0, off: [0, 1, 2, 3, 4].map(man), def: [5, 6, 7, 8, 9].map(man), mode: "half", human: [false, false] });
   let sim = make();
+  await arcadeReady();
   const c = new Court3D(cv, kits[0], kits[1]);
   const fit = () => c.resize(innerWidth, innerHeight);
   fit();
@@ -106,9 +109,10 @@ const court = async (cv: HTMLCanvasElement) => {
   };
 };
 const field = async (cv: HTMLCanvasElement) => {
-  const [{ Stage }, { makeRng }, { autoDepth, lineupFrom }, { newSave, rosterOf }, { PASS_PLAYS, RUN_PLAYS }, { botStep, cpuCarry, PlaySim }, pack] = await Promise.all([import("@/components/rebuild/gameday/stage3d"), import("@/lib/games/rng"), import("@/lib/rebuild/depth"), import("@/lib/rebuild/season"), import("@/lib/rebuild/play/design"), import("@/lib/rebuild/play/sim"), fetch("/rebuild-data/nfl.v7.json").then((r) => r.json()), loadAthletes("nfl"), loadHero(1, true), loadHero(2, true)]);
+  const [{ Stage, stageReady }, { makeRng }, { autoDepth, lineupFrom }, { newSave, rosterOf }, { PASS_PLAYS, RUN_PLAYS }, { botStep, cpuCarry, PlaySim }, pack] = await Promise.all([import("@/components/rebuild/gameday/stage3d"), import("@/lib/games/rng"), import("@/lib/rebuild/depth"), import("@/lib/rebuild/season"), import("@/lib/rebuild/play/design"), import("@/lib/rebuild/play/sim"), fetch("/rebuild-data/nfl.v7.json").then((r) => r.json()), loadAthletes("nfl"), loadHero(1, true), loadHero(2, true)]);
   const save = (newSave as unknown as (...a: unknown[]) => Parameters<typeof rosterOf>[0])(pack, 6, 0, 3);
   const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
+  await stageReady();
   const st = new Stage(cv);
   const fit = () => st.resize(innerWidth, innerHeight, Math.min(2, devicePixelRatio || 1));
   fit();
@@ -162,7 +166,7 @@ function Creator({ sport }: { sport: "nba" | "nfl" }) {
 }
 const Home = () => (
   <main style={{ minHeight: "100dvh", boxSizing: "border-box", display: "grid", alignContent: "center", gap: 14, padding: 24, font: "600 18px system-ui", color: "#fff" }}>
-    <h1 style={{ fontSize: 28, margin: "0 0 6px" }}>New players, on your phone</h1>
+    <h1 style={{ fontSize: 28, margin: "0 0 6px" }}>The arcade look, on your phone</h1>
     {[["creator", "Basketball creator"], ["court", "Live basketball"], ["creatorfb", "Football creator"], ["field", "Live football"]].map(([k, name]) => (
       <a key={k} href={`/?go=${k}`} style={{ padding: "20px 18px", borderRadius: 20, background: "#171c27", color: "#fff", textDecoration: "none" }}>{name}</a>
     ))}

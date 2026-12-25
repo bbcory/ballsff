@@ -94,7 +94,7 @@ export function KickMeter({
     const far = 110 - scene.yl; // yards from the line to the goalposts
     if (kind === "onside") return;
     const { fake, ball, sim } = kickUnit(kind, scene.yl);
-    void import("./stage3d").then((m) => {
+    void import("./stage3d").then((m) => m.stageReady().then(() => m)).then((m) => {
       if (dead || !m.canStage()) return;
       st = new m.Stage(cv);
       let prev = performance.now();

@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { Athlete, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { BEARDS, BROWS, FACE_KEYS, FADES, FLESH, FRAMES, HAIRS, HEADS, INKS, LINES, type HeroLook } from "@/components/rebuild/athlete/hero-look";
 import { padBuild } from "@/components/rebuild/gameday/body3d";
 import { PlayerView } from "@/components/career/player3d-view";
@@ -20,7 +21,7 @@ let off = false;
 window.requestAnimationFrame = (f) => (off || soon(() => f(performance.now())), 1);
 const bad: string[] = [];
 let made = 0;
-await Promise.all([loadAthletes("nba"), loadAthletes("nfl"), loadHero(0), loadHero(1), loadHero(2)]);
+await Promise.all([loadAthletes("nba"), loadAthletes("nfl"), loadHero(0, true), loadHero(1, true), loadHero(2, true)]);
 const kit = { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "TST", num: "7", name: "TEST", shoe: "#f4f4f2", accent: "#15171c", sole: "#f4f4f2", sock: "#f4f4f2", side: 1 };
 const fb = { pants: "#eee", stripe: "#123", sock: "#222", glove: "#fff", helmet: document.createElement("canvas"), cage: "#888", ink: "#fff", outline: "#000" };
 (fb.helmet.width = 8), (fb.helmet.height = 4);
@@ -30,7 +31,7 @@ function one(tag: string, hero: HeroLook | undefined, level: Level, gear: Record
   try {
     const ap = { ...appearanceOf({ id: tag, ht: 78, wt, ...(hero ? { look: { skin: "#8d5a3c" } } : {}) }), ...(hero ? { hero } : {}) };
     const build = football ? padBuild((wt - 190) / 130) : ap.build;
-    const ath = new Athlete(6.5, build);
+    const ath = new Athlete(6.5, build, arcadeOn() && !football ? "arcade" : null);
     const man = makeHero(ath, { ap, build, gear, level, seed: made * 7919, kit, ...(football ? { football: fb } : {}) });
     let tri = 0;
     for (const m of man.meshes) {

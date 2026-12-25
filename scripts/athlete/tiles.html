@@ -1,6 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>...</title><body></body><script type="module">
 // Takes every picture the creator shows (one after another in a frame): then run scripts/athlete/tiles.ts.
+const ar = new URLSearchParams(location.search).get("arcade") === "1", only = new URLSearchParams(location.search).get("only")?.split(",");
 const J = [["hair",8],["beard",8],["head",8],["brow",6],["line",6],["fade",6],["ink",6],["frame",7],...["band","goggles","guard","sleeveL","wrist","wide","elbow","tape","under","jersey","shorts","fit","tights","knee","kneeK","calf","sock","cut"].map((k)=>["gear:"+k,6])];
-for (const [w, cols] of J) { const f = document.createElement("iframe"); f.width = 1300; f.height = 900; f.src = `/looks.html?tile=1&what=${w}&cols=${cols}&w=144&h=144&name=t-${w.replace(":","-")}`; document.body.append(f); await new Promise((ok) => { const t = setInterval(() => { if (f.contentDocument?.title === "done") { clearInterval(t); ok(); } }, 150); }); f.remove(); }
+for (const [w, cols] of J) { if (only && !only.includes(w)) continue; const f = document.createElement("iframe"); f.width = 1300; f.height = 900; f.src = `/looks.html?${ar ? "arcade=1&" : ""}tile=1&what=${w}&cols=${cols}&w=144&h=144&name=t${ar ? "a" : ""}-${w.replace(":","-")}`; document.body.append(f); await new Promise((ok) => { const t = setInterval(() => { if (f.contentDocument?.title === "done") { clearInterval(t); ok(); } }, 150); }); f.remove(); }
 document.title = "done";
 </script>

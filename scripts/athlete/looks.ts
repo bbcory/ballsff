@@ -63,7 +63,7 @@ const cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 80);
 const near: Record<string, [number, number]> = { Head: [0.918, 0.46], Arms: [0.68, 1.0], Uniform: [0.55, 1.55], Legs: [0.26, 0.95], Feet: [0.1, 0.62] };
 const grp = w0 === "gear" ? GEAR.find((g) => g.k === slot)?.group : undefined;
 const [ly0, dist0] = tile ? (grp ? near[grp]! : w0 === "frame" ? [0.53, 2.45] : w0 === "ink" ? [0.66, 1.15] : w0 === "brow" ? [0.935, 0.2] : w0 === "line" ? [0.95, 0.34] : [0.918, w0 === "head" ? 0.44 : 0.5]) : shot === "full" ? [0.52, 2.65] : shot === "body" ? [0.82, 0.95] : [0.925, Number(q.get("d") ?? 0.52)];
-const [ly, dist] = AR ? (ly0 > 0.8 ? [ly0 + 0.028, dist0 * 1.42] : [ly0 + 0.015, dist0 * 1.04]) : [ly0, dist0];
+const [ly, dist] = AR ? (tile && w0 === "brow" ? [0.984, 0.36] : tile && w0 === "line" ? [0.99, 0.56] : ly0 > 0.8 ? [ly0 + 0.036, dist0 * 1.5] : ly0 < 0.15 ? [ly0, dist0 * 1.3] : [ly0 + 0.02, dist0 * 1.06]) : [ly0, dist0];
 const HT = 6.5;
 let tri = 0, ms = 0;
 /** Football: ?fb=1 (helmets on) or fb=bare. */
