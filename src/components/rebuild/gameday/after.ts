@@ -172,6 +172,44 @@ export function plans(men: readonly Fellow[], end: Ending, home: (id: string) =>
   return out;
 }
 
+/** Between downs, while a play is being picked: where he stands (yards from his own spot), which way he looks, and how far back he comes up from. */
+export interface Wait {
+  x: number;
+  y: number;
+  /** What he looks at: the ball, his quarterback, his own bench, or just over the field a little to one side. */
+  at: "ball" | "qb" | "bench" | "ahead";
+  turn: number;
+  back: number;
+  /** Changes when he does something else. */
+  step: number;
+  /** Something with his hands as he does ("" = nothing). */
+  say: string;
+}
+/**
+ * Nobody is down in his stance while his play is still being picked: he walks up, stands about near his spot, shifts, looks at whoever has
+ * something to say. Never more than a yard from where he lines up, so the snap never waits for him. The same on both phones.
+ */
+export function waits(m: { seed: number; side: Side; role: string }, n: number, now: number): Wait {
+  const beat = 4.5 + (m.seed % 7) * 0.6;
+  const step = Math.floor((now + (m.seed % 53) / 6) / beat);
+  const r = (k: number) => roll(m.seed, n + step * 97 + k);
+  const line = /^(OL|DL)/.test(m.role);
+  const own = m.side === "o" ? -1 : 1;
+  const look = r(3);
+  const at: Wait["at"] = m.role === "QB" ? (look < 0.4 ? "bench" : "ahead") : m.side === "o" ? (look < 0.45 ? "qb" : look < 0.65 ? "bench" : "ahead") : look < 0.5 ? "ball" : look < 0.75 ? "bench" : "ahead";
+  const say = r(4) < 0.6 ? "" : m.role === "QB" ? from([["gsSignal", 1], ["gsClap", 1], ["gsPoint", 0.7]], r(5)) : from([["gsClap", 1], ["gsPoint", line ? 0.4 : 1], ["gsCall", 0.6]], r(5));
+  return {
+    // (A lineman has a man at each elbow.)
+    x: (r(1) - 0.5) * (line ? 0.4 : 1.2),
+    y: own * (line ? 0.35 + 0.5 * r(2) : 0.7 * r(2)),
+    at,
+    turn: (r(6) - 0.5) * 1.1,
+    back: own * (2.6 + 2.6 * roll(m.seed, n + 9)),
+    step,
+    say,
+  };
+}
+
 /** Nobody walks through anybody: how fast each has to give way, and to which side (yards a second). `with` = the one he is meant to be close to. */
 export function giveWay(men: readonly { id: string; x: number; y: number; vx: number; vy: number; down: boolean; fixed: boolean; with?: string | undefined }[]): Map<string, [number, number]> {
   const out = new Map<string, [number, number]>();
