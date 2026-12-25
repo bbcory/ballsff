@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { RARITIES, type BuilderTable, type CareerPlayer, type Pie, type Ratings, type Slice } from "@/lib/career/contract";
 import { abilitiesOf, choicesOf, ranked, tierNow, topTier, type Held, type PieKind } from "@/lib/career/pie";
 import { haptic } from "@/lib/haptics";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Emblem } from "./takeover";
 
 const color = (i: number) => `var(--pie-${i + 1})`;
@@ -68,7 +69,9 @@ const Level = ({ n }: { n: number }) => (
 function Effects({ table: t, held, now }: { table: BuilderTable; held: Held; /** The rarity he has now; a new player starts at Bronze. */ now: number }) {
   const top = topTier(held);
   const [a, z] = [t.effects(held.ability.id, now), t.effects(held.ability.id, top)];
-  const grows = a.some((x, i) => x.v !== z[i]?.v);
+  // Everything it does at its best, with what he has of it today (a higher rarity can add something new).
+  const rows = z.map((x) => ({ label: x.label, top: x.v, v: a.find((y) => y.label === x.label)?.v ?? "Not yet" }));
+  const grows = rows.some((x) => x.v !== x.top);
   return (
     <span className="cr-fx">
       {grows && (
@@ -77,11 +80,11 @@ function Effects({ table: t, held, now }: { table: BuilderTable; held: Held; /**
           <span>{RARITIES[top - 1]}</span>
         </span>
       )}
-      {a.map((x, i) => (
+      {rows.map((x) => (
         <span key={x.label} className="cr-fx-row">
           <span>{x.label}</span>
           <b>{x.v}</b>
-          {grows && <b data-top="1">{z[i]?.v}</b>}
+          {grows && <b data-top="1">{x.top}</b>}
         </span>
       ))}
     </span>
@@ -151,10 +154,13 @@ function Ability({ table: t, held, kind, takeover, now, open, on, label, fresh, 
 /** How a takeover works, with his own one as the example. */
 function HowTakeovers({ table: t, held, now }: { table: BuilderTable; held: Held; now: number }) {
   const i = t.pies.skill.indexOf(held.slice);
-  const hoops = t.lasts(1).includes("second");
+  const hoops = !t.lasts(1).includes("snap");
+  const tap = arcadeOn();
   const steps: [string, string][] = [
     ["Fill it", `Good plays fill the meter, and plays from your category (${held.slice.name.toLowerCase()}) fill it fastest. ${hoops ? "Turnovers and forced shots" : "Bad mistakes"} drain it.`],
-    ["It turns on", "When it's full it switches on by itself. There's no button to press."],
+    tap
+      ? ["Turn it on", `When it's full your icon pulses. Tap it ${hoops ? "when you want it" : "between plays"}. It waits for you, and if you never use it, it comes on by itself late in the game.`]
+      : ["It turns on", "When it's full it switches on by itself. There's no button to press."],
     ["Use it", `Your icon glows under your player for ${t.lasts(now)}. Then the meter starts over from empty.`],
   ];
   return (

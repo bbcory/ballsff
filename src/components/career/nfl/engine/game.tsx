@@ -134,6 +134,14 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     if (show) starred.current = sess.reports.length;
     setStage(show ? "takeover" : "huddle");
   };
+  // He turns his takeover on, on the play card. The same down comes back with it on, after its moment.
+  const turnOn = () => {
+    if (!sess.takeOver()) return;
+    const b = sess.next();
+    if (!b) return;
+    setBeat(b);
+    toCard(b);
+  };
   // What he wears today, for the gear's owner to draw (rebuild/gameday/gear3d.ts). The world side registers its
   // dresser when its own module loads, so load it before the first snap.
   const gear = useMemo(() => {
@@ -330,7 +338,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             </div>
           ) : stage === "huddle" ? (
             <div className="mt-2 flex flex-col items-center gap-1">
-              {own && (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.sig!.downs : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />)}
+              {own && !beat.ready && (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.sig!.downs : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />)}
               {own?.note && starred.current === sess.reports.length && <span className="jp-chip">{own.note}</span>}
               {beat.why && <span className="jp-first-down">{beat.why}</span>}
               {beat.since.length > 0 && !beat.sat && (
@@ -383,6 +391,11 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                   </div>
                 )}
               </div>
+              {own && beat.ready && (
+                <div className="flex shrink-0 items-center">
+                  <TakeoverMeter {...own} fill={1} on={false} ready onTap={turnOn} />
+                </div>
+              )}
               <button type="button" onClick={() => (setStage("play"), job === "qb" ? undefined : setReady(true))} className="jp-snap !ml-0">
                 {job === "qb" ? "BREAK" : "READY"}
                 <span>{job === "qb" ? "then tap to snap" : "the ball is snapped for you"}</span>

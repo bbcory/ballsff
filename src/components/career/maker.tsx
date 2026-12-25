@@ -217,6 +217,7 @@ function TakeoverTab({ table: t, build: b, onPie }: { table: BuilderTable; build
   const at = Math.min(5, look) as Tier;
   const i = t.pies.skill.indexOf(has.main.slice);
   const [now, first] = [t.effects(has.main.ability.id, at), t.effects(has.main.ability.id, 1)];
+  const was = (label: string) => first.find((x) => x.label === label)?.v;
   const row = (h: Held, on: boolean, solid: boolean, pick: () => void) => (
     <button key={h.ability.id} type="button" role="radio" aria-checked={on} onClick={() => (haptic("light"), pick())} style={{ "--c": color(t.pies.skill.indexOf(h.slice)) } as CSSProperties}>
       <Emblem icon={h.ability.icon} i={t.pies.skill.indexOf(h.slice)} solid={solid} />
@@ -243,10 +244,10 @@ function TakeoverTab({ table: t, build: b, onPie }: { table: BuilderTable; build
         ))}
       </div>
       <ul className="cr-mk-fx">
-        {now.map((x, n) => (
+        {now.map((x) => (
           <li key={x.label}>
             {x.label} <b>{x.v}</b>
-            {at > 1 && first[n] && first[n].v !== x.v && <small>was {first[n].v}</small>}
+            {at > 1 && was(x.label) !== x.v && <small>{was(x.label) ? `was ${was(x.label)}` : "new"}</small>}
           </li>
         ))}
         <li>
