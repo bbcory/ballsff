@@ -59,7 +59,7 @@ const man = (slot: string, id: string, wt: number, x: number, y: number) => {
   ath.root.updateMatrixWorld(true);
   const cam = new THREE.PerspectiveCamera(24, W / HH, 0.1, 80);
   // Arms, hands and feet are looked at where they are.
-  const side = /^(wrist|elbow|sleeveL|sleeveR|bicep|gloves|tapeHands)/.test(slot) && q.get("shot") !== "full" ? (/^(gloves|tapeHands)/.test(slot) ? 0.24 : 0.17) * H * build.shoulders : 0;
+  const side = /^(wrist|elbow|sleeveL|sleeveR|bicep|gloves|tapeHands)/.test(slot) && q.get("shot") !== "full" ? (/^(gloves|tapeHands)/.test(slot) ? 0 : 0.09) * H * build.shoulders : 0;
   const cx = (slot.endsWith("R") ? -1 : 1) * side * Math.cos(ath.root.rotation.y);
   cam.position.set(cx, ly! * H, dist! * H * N("far", 1.45));
   cam.lookAt(cx, ly! * H, 0);

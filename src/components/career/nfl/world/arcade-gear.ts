@@ -12,7 +12,7 @@
 import * as THREE from "three";
 
 import { BI, hostOf } from "@/components/rebuild/athlete/athlete";
-import { downArm } from "@/components/rebuild/athlete/hero-mesh";
+import { acrossHand, downArm } from "@/components/rebuild/athlete/hero-mesh";
 import type { GearCtx, GearParts } from "@/components/rebuild/gameday/gear3d";
 import { bevel } from "@/components/rebuild/gameday/look3d";
 
@@ -975,7 +975,13 @@ export function dressArcadePlayer(parts: GearParts, ctx: GearCtx): () => void {
       const plate = (mid: number, half: number, wide: number, thick: number, c: Paint) =>
         g.pad(
           hand,
-          (v) => Math.max(Math.abs(down(v) - mid) / half, clamp((1 - back(v)) / wide, 0, 9)),
+          (v) =>
+            Math.max(
+              Math.abs(down(v) - mid) / half,
+              clamp((1 - back(v)) / wide, 0, 9),
+              // (Not over his thumb.)
+              Math.abs(acrossHand(...v.r) + 0.006) / 0.046,
+            ),
           thick,
           c,
         );
