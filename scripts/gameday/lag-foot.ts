@@ -133,7 +133,7 @@ for (let g = Number(from); Date.now() < end; g++) {
         if (i % 2 === 0) out.tick((clock * 1000) / 60, true);
         const k = `${real.phase}|${real.duel?.id}|${real.duel?.how}|${real.cue}|${real.eyes}|${real.lockedBy?.id}|${!!real.rusher}`;
         const gap = clock - sentAt;
-        if (over < 0 && (gap > (why < 3 ? 0.5 : 7.5) || (k !== key && gap > 3) || real.result)) { key = k; sentAt = clock; down.send(snapshotOf(real, off === 1 ? "o" : "d", pend.splice(0))); }
+        if (over < 0 && (gap > (why < 3 ? 0.5 : 7.5) || (k !== key && (gap > 3 || (real.phase === "air" && !key.startsWith("air|")))) || real.result)) { key = k; sentAt = clock; down.send(snapshotOf(real, off === 1 ? "o" : "d", pend.splice(0))); }
         if (far !== real) far.step(1 / 60);
         for (const s of [0, 1]) {
           const e = (s ? far : near).ents, w = was[s];
