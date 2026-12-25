@@ -3,12 +3,13 @@
  * a 64-team national tournament); his team's games run on the engine, the rest on the same margins the engine gives.
  * He has to win minutes from the men in front of him, and the coach who recruited him may not be there next year.
  */
+import { EARN, earnedOf, earning, roleFor, skipped } from "./minutes";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import { prod } from "@/lib/rebuild/nba/awards";
 import { toPlayer, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { clamp, NPOS, type NPos, type NStat, zeroStat } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../contract";
-import { addLine, boxOf, quickGame, simGame, zeroLine } from "./sim";
+import { addLine, boxOf, quickGame, zeroLine } from "./sim";
 import { bestAt, fullMate, madeName, makeCoach, makeMate, needAt, schoolRoster, YEAR, type Mate } from "./people";
 import { mePlayer, overall } from "./ratings";
 import { CONFS, inConf, near, schoolAb, SCHOOLS } from "./schools";
@@ -98,11 +99,11 @@ function squadPlayers(w: HoopsWorld): PPlayer[] {
   });
 }
 
-export function collegeRole(w: HoopsWorld, p: CareerPlayer): Role {
+export function collegeRole(w: HoopsWorld, p: CareerPlayer, earn = false): Role {
   const c = w.col!;
   const yr = new Map(c.squad.map((m) => [m.id, m.yr]));
   const edge = c.promise === "start" && c.wk <= 6 ? 3 : c.promise === "minutes" && c.wk <= 9 ? 2 : 0;
-  const r = roleOn(p, squadPlayers(w), { trust: c.tr.hc * 0.75 + c.tr.ac * 0.25, edge: edge + (c.yr - 1) * 0.9, years: (id) => ((yr.get(id) ?? 2) - 1) * 0.9, label: (id) => YEAR[yr.get(id) ?? c.yr] ?? "", floor: c.tr.hc < 25 ? 0.04 : 0.1 });
+  const r = roleOn(p, squadPlayers(w), { trust: c.tr.hc * 0.75 + c.tr.ac * 0.25, edge: edge + (c.yr - 1) * 0.9 + (earn ? earnedOf(w) * EARN.rating : 0), years: (id) => ((yr.get(id) ?? 2) - 1) * 0.9, label: (id) => YEAR[yr.get(id) ?? c.yr] ?? "", floor: c.tr.hc < 25 ? 0.04 : 0.1 });
   return { ...r, depth: r.depth.map((d) => (d.me ? { ...d, year: YEAR[c.yr] ?? "" } : d)) };
 }
 
@@ -263,15 +264,16 @@ export function collegeTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
   return out;
 }
 
-export function collegeAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode): GameAsk {
+export function collegeAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode, earn = false): GameAsk {
   const c = w.col!;
   const g = c.games[i]!;
   const [a, b] = [SCHOOLS[c.s]!, SCHOOLS[g.opp]!];
-  const role = collegeRole(w, p);
+  const base = collegeRole(w, p, earn);
+  const role = earn ? roleFor(w, p, "college", base, base.depth, 0.1) : { starter: base.starter, share: base.share };
   const us = side(a.name, a.ab, a.c, a.c2, [mePlayer(p), ...squadPlayers(w)]);
   const them = side(b.name, b.ab, b.c, b.c2, rosterAt(w, g.opp));
   const seed = mixSeed(w.seed, `cg:${w.season}:${i}`);
-  return { sport: "nba", mode, level: "college", seed, player: p, us, them, home: g.home, role: { starter: role.starter, share: role.share }, trust: Math.round(c.tr.hc), chem: Math.round(c.chem), stakes: gameNote(w, g), goals: goalsFor(p, role.share, 40, seed) };
+  return { sport: "nba", mode, level: "college", seed, player: p, us, them, home: g.home, role, trust: Math.round(c.tr.hc), chem: Math.round(c.chem), stakes: gameNote(w, g), goals: goalsFor(p, role.share, 40, seed) };
 }
 
 function record(c: CollegeState, home: number, away: number, res: [number, number], conf: boolean) {
@@ -317,7 +319,7 @@ function nextWeek(w: HoopsWorld, p: CareerPlayer, log: Log) {
 export function collegePlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResult, log: Log, o: { sat?: boolean } = {}) {
   const c = w.col!;
   const g = c.games[i]!;
-  const role = o.sat ? null : collegeRole(w, p);
+  const role = o.sat ? null : (r.role ?? collegeRole(w, p));
   g.res = r.score;
   const [us, them] = r.score;
   record(c, g.home ? c.s : g.opp, g.home ? g.opp : c.s, g.home ? [us, them] : [them, us], g.k === "conf");
@@ -690,7 +692,7 @@ export function collegeAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: 
         if (c.acad < 55) c.acad = clamp(c.acad + 26, 0, 100);
         else if (man.wear > 50) log.wear = clamp((log.wear ?? man.wear) - 14, 0, 100);
       }
-      const r = simGame(collegeAsk(w, man, next.i, "sim"));
+      const r = skipped(w, collegeAsk(w, man, next.i, "sim", earning(w)));
       log.results.push(r);
       log.wear = clamp(Math.round(((log.wear ?? man.wear) + r.wear) * 10) / 10, 0, 100);
       collegePlayed(w, man, next.i, r, log);

@@ -23,7 +23,8 @@ import { GameScreen, isPaused, localDelta, localXY, usePause } from "../../gamed
 import type { Court3D, CourtKit } from "./court3d";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ArcadeHud, type ArcadeHudHandle } from "./arcade-hud";
-import { basketballShow, MOVES, type ShowCam } from "./pregame/basketball-show";
+import { basketballShow, MOVES, type HoopShot, type ShowCam } from "./pregame/basketball-show";
+import { benchShow, type Aside } from "./bench-show";
 import { useOpening } from "../../gameday/pregame/opening";
 import { has } from "../../athlete/packs";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
@@ -125,6 +126,8 @@ export interface OnlineGame {
   quiet?: boolean | undefined;
   /** A drill, with nobody watching: the arcade look plays it in the empty building. */
   gym?: boolean | undefined;
+  /** Career: he is on the bench. The court shows him there in place of the game, where it can (bench-show.ts); `seen` says whether it does. */
+  aside?: (Aside & { seen: (on: boolean) => void }) | undefined;
   /** Drawn over the floor (the card between stretches). */
   over?: React.ReactNode;
   /** The home team won it for good (confetti). */
@@ -328,6 +331,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const base = useRef<HTMLDivElement>(null);
   const sim = useRef<HoopSim | null>(null);
   const court = useRef<Court3D | null>(null);
+  /** Career: the bench being shown, and how far along it was at the last picture. */
+  const bench = useRef<{ key: string; shot: HoopShot | null; t: number } | null>(null);
   const seen = useRef(0);
   const keys = useRef(new Set<string>());
   const buzzOn = useRef(true);
@@ -633,6 +638,27 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const on = introRef.current.frame(c, isPaused() ? 0 : dt, s.n > 0 || !!gearRef.current || !c.canStage, () => (s.game && MOVES.every((m) => has(m, "nba")) ? basketballShow(s, o?.opening?.quarter) : null), (shot, cam, cut) => c.before(shot, kits, isPaused() ? 0 : dt, cam!, cut));
         if (on) return;
         if (was) c.sceneOver();
+      }
+      // Career, on the bench.
+      const sat = c?.canStage ? o?.aside : undefined;
+      if (c && sat) {
+        let b = bench.current;
+        if (b?.key !== sat.key) bench.current = b = { key: sat.key, shot: benchShow(s, sat), t: -1 };
+        const shot = b.shot;
+        if (shot) {
+          const t = sat.u() * sat.T;
+          const cut = b.t < 0;
+          // (Skipped ahead: he is picked up at the table, not run there.)
+          shot.step(t);
+          c.before(shot, kits, isPaused() ? 0 : dt, shot.cam(t)!, cut);
+          if (!cut) for (const q of shot.cues) if (q.at > b.t && q.at <= t && (t - b.t < 0.5 || q === shot.cues.at(-1))) c.cue(q.id, q.move, q);
+          b.t = t;
+          if (cut) sat.seen(true);
+          return;
+        }
+      } else if (bench.current) {
+        if (bench.current.shot) c?.sceneOver();
+        bench.current = null;
       }
       if (onlineRef.current) onlineRef.current.frame(dt);
       // (Arcade: nothing is played behind the loading screen. The scene before a game needs a game that hasn't begun.)

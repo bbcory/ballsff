@@ -322,13 +322,69 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         await sleep(1500);
         const t = await g.text();
         if (/continue|back to|done/i.test(t.slice(-200)) && (await g.eval("!!document.querySelector('.cr-grade')"))) break;
-        (await g.css(".rb-cta")) || (await g.tap("Next")) || (await g.tap("Take the floor"));
+        (await g.css(".rb-cta")) || (await g.tap("Next")) || (await g.tap("Take the floor")) || (await g.tap("Check in")) || (await g.tap("Keep playing")) || (await g.tap("See your night"));
       }
       await g.eval("window.__fast=0");
       await g.shot(`${tag}-${kind}-c`);
       console.log("  ends with:", (await g.text()).replace(/\n+/g, " | ").slice(-200));
       await report(g, `career ${sport} ${pos} ${kind}, arcade ${arc}${old ? ", an old save" : ""}`);
     }
+  },
+
+  /**
+   * Career basketball's minutes: the card before a game, and every time he sits. bench [hs|college|pro] [pos=SG] [weak]: `weak` = a player
+   * with little to his name, so he comes off the bench. Pictures of each scene as it starts, half way, as he gets up and at the table.
+   */
+  async bench(b) {
+    const stage = more.find((m) => m === "hs" || m === "pro") ?? "college";
+    const pos = more.find((m) => m.startsWith("pos="))?.slice(4) ?? "SG";
+    const tag = `bench-${stage}-${pos}-${arc}${more.includes("weak") ? "-weak" : ""}`;
+    const g = await b.page("bench", 390, 844);
+    await start(g, { "bb-career-sport": "nba" });
+    const title = await g.eval<string>(`(async()=>{const K=await import('/src/lib/career/kit.ts'),C=await import('/src/lib/career/core.ts'),M=await import('/src/lib/career/math.ts'),P=await import('/src/lib/career/pie.ts'),S=await import('/src/lib/career/store.ts');
+      const kit=await K.loadKit('nba');const t=kit.engine.tables['${pos}'];const pie=P.pieOf(t,t.pies.sets.skill[0],t.pies.sets.body.at(-1));const build=M.settle(t,M.blankBuild(t,undefined,pie));
+      const look={skin:'#8d5a3c',head:'a',face:{},hair:{style:'short',color:'#15110f'},beard:{style:'goatee',color:'#15110f'},shape:{},tattoos:{}};
+      let s=C.newCareer(kit,'nba',0,{first:'Jay',last:'Rivers',num:'7',town:'Akron',origin:kit.world.origins[0].id,build,look,gear:{home:{}}},2026,7,1);
+      const earn={earn:${arc === "1"}};
+      for(let i=0;i<900;i++){while(s.story.queue[0])s=C.reply(kit,s,s.story.queue[0].id,s.story.queue[0].choices?.[0]?.id);const w=kit.world.now(s.world,s.player);const n=w.todos[0];if(!n)return 'nothing left';
+        if(w.stage==='${stage}'&&n.kind==='game')break;
+        s=n.kind==='game'?C.simGame(kit,s,n.id,earn).save:C.act(kit,s,n.id,{...(n.options?.[0]?{option:(n.options.find(o=>o.id==='declare')??n.options.find(o=>!o.locked)).id}:{}),...(n.kind==='drill'||n.kind==='combine'?{score:60}:{})}).save;
+        if(!${more.includes("weak")})for(let m=0;s.player.points>=1&&m<20;m++){const k=Object.keys(s.player.now)[m%Object.keys(s.player.now).length];s={...s,player:M.place(s.player,k)}}}
+      await S.writeCareer(s,S.cardOf(kit,s,70));return kit.world.now(s.world,s.player).todos[0].title})()`);
+    await g.go("/rebuild/cb0", 1800);
+    await g.eval("__spy()");
+    if (!(await press(g, title, "document.querySelector('.rx-page')"))) await press(g, "Play", "document.querySelector('.rx-page')");
+    await sleep(700);
+    await g.shot(`${tag}-card`);
+    console.log("before the game:", (await g.text()).replace(/\n+/g, " | ").slice(0, 700));
+    await g.size(844, 390);
+    await press(g, "Play the game", "!document.querySelector('.rx-page')");
+    if (!(await scene(g, "nba"))) return;
+    await g.eval(HOOP_BOT);
+    // Slow again the moment he sits, so the scene is seen as it is.
+    await g.eval(`window.__sat=false;setInterval(()=>{const on=!!document.querySelector('[aria-label="On the bench"]');if(on&&!window.__sat)window.__fast=0;window.__sat=on},30)`);
+    let sits = 0;
+    const t0 = Date.now();
+    while (Date.now() - t0 < 200e3) {
+      if (await g.eval("window.__sat")) {
+        sits++;
+        await sleep(1200);
+        const d = await g.eval("(()=>{const f=[];let n=0,l=performance.now();return new Promise(r=>{const t=x=>{f.push(x-l);l=x;++n<40?requestAnimationFrame(t):r(Math.round(f.reduce((a,b)=>a+b)/f.length))};requestAnimationFrame(t)})})()").catch(String);
+        await g.shot(`${tag}-${sits}a`);
+        for (const k of ["b", "c", "d", "e"]) await sleep(2300), await g.shot(`${tag}-${sits}${k}`);
+        await g.until("[...document.querySelectorAll('button')].some(b=>/^(Check in|See your night)/.test(b.innerText.trim()))", 9000);
+        await sleep(500);
+        console.log(`sat ${sits}, ${d} ms a picture:`, (await g.text()).replace(/\n+/g, " | ").slice(0, 620), await g.shot(`${tag}-${sits}z`));
+        if (sits >= (FULL ? 9 : 2)) break;
+      }
+      const went = (await g.tap("Check in")) || (await g.tap("Take the floor")) || (await g.tap("Keep playing")) || (await g.tap("See your night"));
+      if (went) (await sleep(1500), sits < 2 && (await g.shot(`${tag}-in${sits}`)), await g.eval("window.__fast=1"));
+      if (await g.eval("/Your grade/.test(document.body.innerText)")) break;
+      await sleep(700);
+    }
+    await g.eval("window.__fast=0");
+    await g.shot(`${tag}-end`);
+    await report(g, `career basketball from the bench, ${stage} ${pos}, arcade ${arc}, sat ${sits} times`);
   },
 
   /** Both computers play each other on the real court screen, so there are plenty of finishes: where the ball leaves the hand. */

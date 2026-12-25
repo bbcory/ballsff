@@ -2,6 +2,7 @@
  * Career · Basketball world — the one door the shared screens use (WorldKit). Every function takes the world and gives
  * back a new one: the world handed in is never changed, and the same step always leads to the same place.
  */
+import { minutesAfter } from "./minutes";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { dpoyRace, mvpRace, rookieRace, sixthRace } from "@/lib/rebuild/nba/awards";
 import { dateText } from "@/lib/rebuild/nba/cba";
@@ -151,14 +152,14 @@ export const kit: WorldKit<HoopsWorld> = {
     return finish(w, log);
   },
 
-  ask(w, p, todo, mode): GameAsk {
+  ask(w, p, todo, mode, o): GameAsk {
     const id = todo.replace(/^game:/, "");
-    if (w.stage === "hs") return hsAsk(w, p, Number(id), mode);
-    if (w.stage === "college") return collegeAsk(w, p, Number(id), mode);
+    if (w.stage === "hs") return hsAsk(w, p, Number(id), mode, o?.earn);
+    if (w.stage === "college") return collegeAsk(w, p, Number(id), mode, o?.earn);
     if (w.stage === "predraft") return showAsk(w, p, mode);
     const x = copy(w);
     syncMe(x.lg, p);
-    return proAsk(x, p, id, mode);
+    return proAsk(x, p, id, mode, o?.earn);
   },
 
   sim: simGame,
@@ -167,6 +168,7 @@ export const kit: WorldKit<HoopsWorld> = {
     const w = copy(w0);
     const log = new Log();
     const id = todo.replace(/^game:/, "");
+    minutesAfter(w, result, log);
     if (w.stage === "hs") {
       hsPlayed(w, p, Number(id), result, log);
       hsStats(w, result);

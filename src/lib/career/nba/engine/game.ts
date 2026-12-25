@@ -28,8 +28,9 @@ import { asLeague, meId, mePlayer, onScale, overall } from "../world/ratings";
 import { LEVELS } from "../world/sim";
 import { setAutoBadges } from "@/lib/rebuild/nba/play/career";
 import { badgesOfPlayer } from "./badges";
-import { Grader } from "./grade";
 import { finish } from "./result";
+import { benchOf, clockText, Coach, type Bench, type Out } from "./shifts";
+import { gradeOf, Grader } from "./grade";
 
 /** Minutes in a game at each level (the world's own table: quarters of 8, 10 and 12 minutes). */
 export const LEVEL_MINUTES: Record<Level, number> = { hs: LEVELS.hs.mins, college: LEVELS.college.mins, pro: LEVELS.pro.mins };
@@ -51,6 +52,10 @@ export interface GameTune {
   cpu?: number;
   /** The arcade game (rebuild/nba/play/arcade.ts). */
   arcade?: boolean;
+  /** Full means every shift the coach gives him, from check-in to the moment he is taken out (shifts.ts). Left out: the end of each run. */
+  shifts?: boolean;
+  /** How fast the game clock runs in the arcade game (STRETCH_CLOCK). */
+  clock?: number;
 }
 
 const ADD: [number, keyof PStat][] = [
@@ -116,6 +121,15 @@ export class CareerGame {
   now: Stretch | null = null;
   /** What the engine did since the last stretch. */
   carried: { per: number; left: number; from: [number, number]; to: [number, number] } | null = null;
+  /** Playing every shift: the coach's plan, and what went on since he last had the ball in his hands (null = he never sat). */
+  readonly coach: Coach | null = null;
+  bench: Bench | null = null;
+  /** The coach just left him in past his usual time (the screen says so). */
+  word: { n: number; text: string } | null = null;
+  private outWhy: Out | null = null;
+  private skip = false;
+  private rode = false;
+  private mark = { total: 0, plays: 0, notes: 0, left: 0, legs: 1 };
   /** Why the coach sat him in the stretch just played (shown on the next card), if he did. */
   sat: string | null = null;
   /** His own line in the stretches played by hand. */
@@ -176,8 +190,10 @@ export class CareerGame {
     const away = this.side === 0 ? themSide : usSide;
     home.slow = lv.slow;
     this.plen = (lv.mins / 4) * 60;
-    this.eng = new NGameSim(home, away, ask.seed, { mins: lv.mins });
-    this.stretches = ask.mode === "moments" ? momentsFor(usSide.grid, this.idx, closes || ask.trust >= 55, this.plen) : runsFor(usSide.grid, this.idx, this.plen);
+    const shifts = !!tune.shifts && ask.mode === "full";
+    this.eng = new NGameSim(home, away, ask.seed, { mins: lv.mins, ...(shifts ? { log: true } : {}) });
+    if (shifts) this.coach = new Coach(this.eng, this.side, this.idx, this.plen, ask.trust);
+    this.stretches = shifts ? [] : ask.mode === "moments" ? momentsFor(usSide.grid, this.idx, closes || ask.trust >= 55, this.plen) : runsFor(usSide.grid, this.idx, this.plen);
   }
 
   get over(): boolean {
@@ -195,6 +211,7 @@ export class CareerGame {
 
   /** Let the engine play up to his next stretch. False = the game ended on the way there. */
   carry(): boolean {
+    if (this.coach) return this.carryShift(this.coach);
     const e = this.eng;
     const was: [number, number] = [e.sides[0].score, e.sides[1].score];
     const perWas = e.per;
@@ -214,6 +231,76 @@ export class CareerGame {
     }
     this.carried = { per: perWas, left: leftWas, from: was, to: [e.sides[0].score, e.sides[1].score] };
     return false;
+  }
+
+  /** Every shift: the engine only ever plays the time he sits (or a shift he asked to have played for him). */
+  private carryShift(c: Coach): boolean {
+    const e = this.eng;
+    const s = e.sides[this.side];
+    const from = { per: e.per, left: e.left };
+    const was: [number, number] = [e.sides[0].score, e.sides[1].score];
+    const start = e.log!.length;
+    const five = [...s.on];
+    let relief: { i: number; was: number[] } | null = null;
+    let sat = false;
+    let opened = false;
+    let guard = 0;
+    while (!e.done && guard++ < 4000) {
+      e.sendOn();
+      const on = s.on.includes(this.idx);
+      if (!on) {
+        this.skip = false;
+        sat = true;
+        if (!relief) {
+          const me = s.inp.pl[this.idx]!;
+          const i = s.on.filter((x) => !five.includes(this.idx) || !five.includes(x)).sort((a, b) => Math.abs(s.inp.pl[a]!.ht - me.ht) - Math.abs(s.inp.pl[b]!.ht - me.ht) || a - b)[0];
+          if (i !== undefined) relief = { i, was: [...s.st[i]!] };
+        }
+      } else if (!this.skip && e.left > 4) {
+        const first = e.per === 0 && e.left === this.plen;
+        const ends = c.ends(e);
+        const [k, title] = first ? ["tip", "You're starting"] : e.per >= 4 ? ["ot", "Overtime"] : sat || this.rode ? ["in", "You're in"] : ["on", "You're staying in"];
+        const until = ends.left > 0 ? `Out there until about ${clockText(ends.left)}, if it goes to plan.` : e.per === 3 ? "You're closing this one." : "You have it to the horn.";
+        opened = this.open({ per: e.per, from: e.left, to: 0, k, title, note: until });
+        if (opened) break;
+      } else this.rode = true;
+      e.step();
+    }
+    this.carried = { per: from.per, left: from.left, from: was, to: [e.sides[0].score, e.sides[1].score] };
+    const mine = (x: [number, number]): [number, number] => [x[this.side], x[1 - this.side]!];
+    this.bench = sat || this.rode ? benchOf(e, e.log!.slice(start), this.side, this.idx, relief, { why: this.outWhy, from, to: opened ? { per: e.per, left: e.left } : null, before: mine(was) }) : null;
+    this.outWhy = null;
+    this.rode = false;
+    return opened;
+  }
+
+  /** Every shift: have the rest of this one played for him, up to the next time he checks in. */
+  simShift() {
+    if (!this.coach) return;
+    this.settle();
+    this.skip = true;
+  }
+
+  /** His shift so far: what it is graded, and on how many plays. */
+  private shiftGrade(): { shift: number; plays: number } {
+    const g = this.grader;
+    return { shift: gradeOf(g.total - this.mark.total, g.plays - this.mark.plays, g.notes.length - this.mark.notes), plays: g.plays - this.mark.plays };
+  }
+
+  /** Every shift: the coach makes up his mind before each trip. */
+  private coachLooks(c: Coach, h: HoopSim, pf: number, legs: number) {
+    this.mark.legs = legs;
+    const left = h.gclock / HZ;
+    const said = c.sit({ per: this.eng.per, left, lead: h.score[this.side] - h.score[1 - this.side]!, pf, legs, on: this.mark.left - left, ...this.shiftGrade() });
+    if (!said) return;
+    if (said.k === "more") {
+      this.word = { n: h.n, text: said.text };
+      return;
+    }
+    this.wantOut = true;
+    this.sat = said.text;
+    this.outWhy = said;
+    h.coach(this.side, false);
   }
 
   /** The next stretch, if the clock has reached it. Stretches the game has already gone past are dropped. */
@@ -275,8 +362,10 @@ export class CareerGame {
     this.from = { score, pf, left: e.left };
     this.now = w;
     this.sat = null;
+    this.word = null;
     this.wantOut = false;
     this.seenEv = 0;
+    this.mark = { total: this.grader.total, plays: this.grader.plays, notes: this.grader.notes.length, left: e.left, legs: 1 };
     const cpu = this.tune.cpu ?? 0;
     this.hoop = new HoopSim({
       seed: mixSeed(mixSeed(this.ask.seed, "career-stretch"), e.n),
@@ -288,7 +377,7 @@ export class CareerGame {
       ease: this.tune.ease ?? 0,
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
-      ...(this.tune.arcade ? { arcade: { clock: STRETCH_CLOCK, wary: this.wary } } : {}),
+      ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, wary: this.wary } } : {}),
       career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec] },
     });
     this.grader.attach(this.hoop);
@@ -311,6 +400,7 @@ export class CareerGame {
     }
     if (h.phase === "final") return true;
     if (!h.me()) return true;
+    if (this.coach) return false;
     return h.gclock <= w.to * HZ && h.phase === "dead";
   }
 
@@ -318,7 +408,8 @@ export class CareerGame {
   private watch(h: HoopSim, i: number) {
     const ev = h.events[i]!;
     const me = h.me();
-    if (ev.k === "trip" && me && !this.wantOut) {
+    if (ev.k === "trip" && me && !this.wantOut && this.coach) this.coachLooks(this.coach, h, me.st.pf, h.energy[this.side][me.ri] ?? 1);
+    else if (ev.k === "trip" && me && !this.wantOut) {
       const why = this.coachSits(h, me.st.pf, h.energy[this.side][me.ri] ?? 1);
       if (why) {
         this.wantOut = true;
@@ -385,10 +476,18 @@ export class CareerGame {
     e.left = Math.max(0, h.gclock / HZ);
     e.ball = (1 - h.offTeam) as 0 | 1;
     const benched = !h.me();
+    const shift = this.shiftGrade();
     this.hoop = null;
     this.from = null;
     this.now = null;
-    if (e.left <= 0.5) e.closePeriod();
+    if (e.left <= 0.5) {
+      e.closePeriod();
+      // (Already called for when the horn went: he sits for the reason he was given.)
+      if (this.coach && !benched && !this.wantOut && !e.done) {
+        if (this.coach.overBreak(e.per, shift.shift, shift.plays, this.mark.legs)) this.outWhy = null;
+        else this.outWhy = { k: "rest", text: "You rest to start the quarter, like most nights." };
+      }
+    } else if (this.coach) return;
     else if (benched && !e.done) {
       // The coach sat him: he stays sat for a while, then the rotation is the rotation again.
       const s = e.sides[this.side];
@@ -404,6 +503,7 @@ export class CareerGame {
   simRest() {
     this.settle();
     this.next = 999;
+    this.skip = true;
     let guard = 0;
     while (!this.eng.done && guard++ < 4000) this.eng.step();
   }
@@ -431,7 +531,6 @@ function runsIn(grid: number[][], idx: number, q: number, QUARTER: number): [num
 }
 
 const Q_NAME = ["first", "second", "third", "fourth"];
-const clockText = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
 
 /** Full game: the end of his last run in each quarter (150 seconds; 180 to finish the game). */
 export function runsFor(grid: number[][], idx: number, QUARTER = 720): Stretch[] {

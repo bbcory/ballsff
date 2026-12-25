@@ -3,6 +3,7 @@
  * rotation decides his minutes, his team can trade him, send him down or waive him, and his contract runs under the
  * league's own cap rules. What the one-player story does for a franchise save, this does for a whole career.
  */
+import { EARN, earnedOf, earning, roleFor, skipped } from "./minutes";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { DAY, dateText, minSalary, twoWaySalary } from "@/lib/rebuild/nba/cba";
 import { applyResult, available, standings } from "@/lib/rebuild/nba/league";
@@ -20,7 +21,7 @@ import { bests, cap } from "./college";
 import { summerStep, syncMe, teamView } from "./league";
 import { fullMate, makeMate } from "./people";
 import { meId, mePlayer, overall } from "./ratings";
-import { addLine, bookBox, simGame, zeroLine } from "./sim";
+import { addLine, bookBox, zeroLine } from "./sim";
 import { Log, type HoopsWorld, type ProState } from "./state";
 import { autoScore, choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, side, train, trust } from "./week";
 
@@ -101,11 +102,11 @@ function number(w: HoopsWorld, p: CareerPlayer, log: Log) {
 const gameOn = (save: NbaSave, t: number): NGame | undefined => save.games.find((g) => g.d === save.day && g.hs === undefined && (g.h === t || g.a === t));
 
 /** His place in tonight's rotation, on the club's real roster with everybody who's healthy. */
-export function proRole(w: HoopsWorld, p: CareerPlayer): { share: number; starter: boolean; list: NPlayer[]; mins: Record<string, number>; ids: string[] } {
+export function proRole(w: HoopsWorld, p: CareerPlayer, earn = false): { share: number; starter: boolean; list: NPlayer[]; mins: Record<string, number>; ids: string[] } {
   const save = w.lg;
   const me = man(w, p)!;
   const pro = w.pro!;
-  me.want = clamp(20 + ((pro.trust - 50) * 0.09) / 0.22, 0, 44);
+  me.want = clamp(20 + ((pro.trust - 50) * 0.09 + (earn ? earnedOf(w) * EARN.rating : 0)) / 0.22, 0, 44);
   const list = available(save, me.t);
   if (!list.includes(me)) list.push(me);
   const plan = autoPlan(list);
@@ -317,7 +318,7 @@ function glRoster(w: HoopsWorld, t: number, skip?: string): PPlayer[] {
   return list;
 }
 
-export function proAsk(w: HoopsWorld, p: CareerPlayer, todo: string, mode: GameMode): GameAsk {
+export function proAsk(w: HoopsWorld, p: CareerPlayer, todo: string, mode: GameMode, earn = false): GameAsk {
   const save = w.lg;
   const pro = w.pro!;
   const me = man(w, p)!;
@@ -349,12 +350,15 @@ export function proAsk(w: HoopsWorld, p: CareerPlayer, todo: string, mode: GameM
     const share = clamp(0.62 + (pro.trust - 50) * 0.002, 0.5, 0.75);
     return { ...base, seed, us: side(save.teams[me.t]!.gl, a.ab, a.c, a.c2, [mine, ...glRoster(w, me.t, me.id)]), them: side(save.teams[o]!.gl, b.ab, b.c, b.c2, glRoster(w, o)), home, role: { starter: true, share }, stakes: text.note, goals: goalsFor(p, share, 48, seed) };
   }
-  const role = proRole(w, p);
+  const role = proRole(w, p, earn);
   const opp = home ? g.a : g.h;
   const [a, b] = [teamView(save, me.t), teamView(save, opp)];
   // Even the last man on the bench gets in once it's decided.
-  const share = Math.max(role.share, 0.07);
-  return { ...base, seed, us: side(a.name, a.ab, a.c, a.c2, role.list.map((x) => (x.id === me.id ? mine : toPlayer(x)))), them: side(b.name, b.ab, b.c, b.c2, available(save, opp).map(toPlayer)), home, role: { starter: role.starter, share }, stakes: text.note, goals: goalsFor(p, share, 48, seed) };
+  const least = Math.max(role.share, 0.07);
+  const mates = role.list.filter((x) => x.p === me.p || x.id === me.id).sort((x, y) => (role.mins[y.id] ?? 0) - (role.mins[x.id] ?? 0) || y.ovr - x.ovr).map((x) => ({ name: x.n, ovr: x.ovr, ...(x.id === me.id ? { me: true } : {}) }));
+  const now = earn ? roleFor(w, p, "pro", { starter: role.starter, share: least }, mates, 0.07) : { starter: role.starter, share: least };
+  const share = now.share;
+  return { ...base, seed, us: side(a.name, a.ab, a.c, a.c2, role.list.map((x) => (x.id === me.id ? mine : toPlayer(x)))), them: side(b.name, b.ab, b.c, b.c2, available(save, opp).map(toPlayer)), home, role: now, stakes: text.note, goals: goalsFor(p, share, 48, seed) };
 }
 
 const MARKS: [string, number, string][] = [["pts", 1000, "1,000 points"], ["pts", 5000, "5,000 points"], ["pts", 10_000, "10,000 points"], ["pts", 15_000, "15,000 points"], ["pts", 20_000, "20,000 points"], ["pts", 25_000, "25,000 points"], ["pts", 30_000, "30,000 points"], ["reb", 5000, "5,000 rebounds"], ["reb", 10_000, "10,000 rebounds"], ["ast", 2500, "2,500 assists"], ["ast", 5000, "5,000 assists"], ["ast", 10_000, "10,000 assists"], ["tpm", 500, "500 threes"], ["tpm", 1000, "1,000 threes"], ["tpm", 2000, "2,000 threes"], ["tpm", 3000, "3,000 threes"]];
@@ -374,7 +378,7 @@ export function proPlayed(w: HoopsWorld, p: CareerPlayer, todo: string, r: GameR
   }
   const at = where(w, p);
   const g = save.games.find((x) => x.id === Number(todo))!;
-  const ask = proAsk(w, p, todo, r.mode);
+  const ask = { ...proAsk(w, p, todo, r.mode), ...(r.role ? { role: r.role } : {}) };
   const starter = ask.role.starter;
   if (at === "gl") {
     addLine(pro.glStats, s);
@@ -726,7 +730,7 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
         if (him.wear > 50) log.wear = clamp((log.wear ?? him.wear) - 14, 0, 100);
         else train(w, log, 0.12);
       }
-      const r = simGame(proAsk(w, him, String(g.id), "sim"));
+      const r = skipped(w, proAsk(w, him, String(g.id), "sim", earning(w)));
       log.results.push(r);
       log.wear = clamp(Math.round(((log.wear ?? him.wear) + r.wear) * 10) / 10, 0, 100);
       proPlayed(w, him, String(g.id), r, log);

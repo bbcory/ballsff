@@ -484,6 +484,32 @@ export class NGameSim {
     this.setLineup(s, five);
   }
 
+  /** Career: send on whoever the rotation has out there now, before the next trip (the same change `step` would make). */
+  sendOn() {
+    this.rotate();
+  }
+
+  /**
+   * Career: who the rotation would have on the floor at another moment (seconds left, own lead), and why, moving nobody.
+   * `pf` stands in for one player's fouls while a stretch is being played by hand.
+   */
+  planned(side: 0 | 1, left: number, lead: number, pf?: { i: number; n: number }): { on: number[]; why: "plan" | "closing" | "garbage" } {
+    const s = this.sides[side];
+    const was = this.left;
+    const row = pf ? s.st[pf.i]! : null;
+    const fouls = row ? row[S_PF]! : 0;
+    this.left = left;
+    if (row) row[S_PF] = pf!.n;
+    const garbage = this.per === 3 && ((left <= 480 && Math.abs(lead) >= TUNE.garbage8) || (left <= 240 && Math.abs(lead) >= TUNE.garbage4));
+    const closing = (this.per >= 3 && left <= 300 && Math.abs(lead) <= 9) || this.per >= 4;
+    const slot = this.per >= 4 ? 24 + this.per : this.per * 6 + Math.min(5, Math.floor((this.plen - left) / (this.plen / 6)));
+    const want = garbage ? s.inp.deep : closing ? s.inp.close : (s.inp.grid[Math.min(23, slot)] ?? s.inp.close);
+    const on = this.fill(s, want, !garbage && closing);
+    this.left = was;
+    if (row) row[S_PF] = fouls;
+    return { on, why: garbage ? "garbage" : closing ? "closing" : "plan" };
+  }
+
   // ------------------------------------------------------------ coaching
 
   /** A coaching move by one side (0 = home). Returns false if it can't be done. */
