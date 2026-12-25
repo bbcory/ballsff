@@ -75,7 +75,8 @@ describe("the arcade game", () => {
   }, 60_000);
 
   it("defense decides it: a thumb that answers beats hands off, and mashing is worse than answering", () => {
-    const seeds = [1, 2, 3, 4, 5, 6];
+    // (Enough of them that luck doesn't decide it.)
+    const seeds = Array.from({ length: 18 }, (_, k) => k + 1);
     const lazy = guard("lazy", seeds).ppt;
     const ordinary = guard("ordinary", seeds).ppt;
     const sharp = guard("sharp", seeds).ppt;
