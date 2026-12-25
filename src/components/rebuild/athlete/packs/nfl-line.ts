@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "896aa0d5",
-  bytes: 100642,
+  file: "bd2d4362",
+  bytes: 100628,
   like: {
     blHands: "blSet",
     blSink: "blAnchor",

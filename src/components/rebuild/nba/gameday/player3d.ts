@@ -1002,6 +1002,8 @@ function settle(geo: THREE.BufferGeometry, u: number, build: Build) {
 const LOOPS: ClipId[] = ["ready", "walk", "jog", "run", "back", "side", "side", "dset", "dwalk", "drun", "gset", "slide", "slide"];
 const LOOP_FLIP = [6, 12];
 
+/** How quickly a turn may get going (radians a second, a second). */
+const TURN_UP = 180;
 export class Rig {
   readonly root = new THREE.Group();
   /** The new man: made again when his photo says more about him. */
@@ -1049,6 +1051,8 @@ export class Rig {
   private yaw = 0;
   /** How far round he still has to go. */
   private toTurn = 0;
+  /** How fast he is turning (radians a second). */
+  private turnV = 0;
   private px = 0;
   private pz = 0;
   private pvf = 0;
@@ -1486,7 +1490,15 @@ export class Rig {
     this.turnT = off === this.wasOff ? this.turnT + dt : 0;
     this.wasOff = off;
     const most = arcadeMoves() && !has && !e.shot && high < 0.05 ? 6.5 : 11 - 8 * (1 - smooth(this.turnT / 0.16));
-    const swing = this.real ? clamp(dy * K(most), -most * dt - (snap ? 9 : 0), most * dt + (snap ? 9 : 0)) : dy * K(16);
+    let swing = this.real ? clamp(dy * K(most), -most * dt - (snap ? 9 : 0), most * dt + (snap ? 9 : 0)) : dy * K(16);
+    // (Arcade: as a shot starts he may turn faster, and gets up to that over three or four frames: all at once, it would whip his hands
+    // round with him.)
+    if (arcadeMoves() && dt > 0) {
+      const was = snap ? swing / dt : this.turnV;
+      const v = swing / dt;
+      if (e.shot && (Math.abs(v) > Math.abs(was) || v * was < 0)) swing = (was + clamp(v - was, -TURN_UP * dt, TURN_UP * dt)) * dt;
+      this.turnV = swing / dt;
+    }
     this.yaw += swing;
     this.toTurn = dy - swing;
     this.root.position.set(wx + this.slipX + this.aside.x, high, wz + this.slipZ + this.aside.z);
