@@ -1,0 +1,1049 @@
+/**
+ * Rebuild NBA · Gameday — the arcade building (arcade-scene.ts makes it instead of arena3d.ts when the arcade look is
+ * on). Chunky fans in sections with a life of their own, lit boards, two decks, big screens, beams through the haze.
+ *
+ * Scenery only: it never reads the game. The whole shell is one painted draw, every lamp another; the crowd is a few
+ * instanced draws that move on the graphics chip. Feet: X across (0 = middle), Y up, Z along the floor (0 to 94).
+ */
+import * as THREE from "three";
+import { BOARD_X, BOARD_Z } from "./arcade-floor";
+import { at, badge, canvas, css, INK, Mass, MID, mixed, NIGHT, roll, speed, star, TAU, word, type ArcadeKit, type Colors } from "./arcade-kit";
+
+const A0 = 37;
+const B0 = 61;
+const R0 = 10;
+const DEEP = 2.9;
+/** The lower bowl, then the second deck behind the first ribbon. */
+const LOW = { rows: 5, o: 0, y: 2.1, up: 1.65 };
+const TOP = { rows: 5, o: 17, y: 14.8, up: 1.95 };
+const AISLES = 26;
+
+type Along = [number, number, number];
+/** A point `d` feet along a rounded rectangle (half sizes a, b, corner r): x, z, and the way it faces (inward). */
+function along(d: number, a: number, b: number, r: number): Along {
+  const sx = 2 * (a - r);
+  const sz = 2 * (b - r);
+  const q = (Math.PI / 2) * r;
+  const total = 2 * sx + 2 * sz + 4 * q;
+  let t = ((d % total) + total) % total;
+  if (t < sx) return [-a + r + t, -b, 0];
+  t -= sx;
+  if (t < q) return [a - r + Math.sin(t / r) * r, -b + r - Math.cos(t / r) * r, -t / r];
+  t -= q;
+  if (t < sz) return [a, -b + r + t, -Math.PI / 2];
+  t -= sz;
+  if (t < q) return [a - r + Math.cos(t / r) * r, b - r + Math.sin(t / r) * r, -Math.PI / 2 - t / r];
+  t -= q;
+  if (t < sx) return [a - r - t, b, Math.PI];
+  t -= sx;
+  if (t < q) return [-a + r - Math.sin(t / r) * r, b - r + Math.cos(t / r) * r, Math.PI - t / r];
+  t -= q;
+  if (t < sz) return [-a, b - r - t, Math.PI / 2];
+  t -= sz;
+  return [-a + r - Math.cos(t / r) * r, -b + r - Math.sin(t / r) * r, Math.PI / 2 - t / r];
+}
+const lap = (a: number, b: number, r: number) => 4 * (a - r) + 4 * (b - r) + TAU * r;
+const ringAt = (u: number, o: number): Along => along(u * lap(A0 + o, B0 + o, R0 + o), A0 + o, B0 + o, R0 + o);
+
+const SKINS = ["#f0b98d", "#d99b6c", "#b57a4c", "#8f5a36", "#6b4027", "#f5c9a4"];
+const HAIRS = ["#1d1730", "#3a2130", "#5b2f22", "#14112a", "#c98a3a", "#8a4a26"];
+const SHIRTS = ["#eef0ff", "#5a63d8", "#2fb4c8", "#f2b63c", "#8a56d6", "#3a3f86", "#e8e4f8", "#4a7be0"];
+
+interface Fan {
+  x: number;
+  y: number;
+  z: number;
+  turn: number;
+  shirt: THREE.Color;
+  /** How lively he is, and whether he is on his feet. */
+  k: number;
+  up: number;
+  size: number;
+  /** Has the boards right in front of him: nothing in his hands. */
+  front?: boolean;
+}
+
+export interface ArcadeOpts {
+  away: Colors;
+  awayName: string;
+  awayAb: string;
+  /** No crowd, house lights: the empty building for a shootaround. */
+  quiet: boolean;
+  /** Bright things may be brighter than white (there is a glow pass). */
+  bright: boolean;
+}
+
+export class ArcadeArena {
+  readonly group = new THREE.Group();
+  private trash: { dispose(): void }[] = [];
+  private u = { t: { value: 0 }, loud: { value: 0 }, wave: { value: 9 }, night: { value: NIGHT }, haze: { value: new THREE.Color() }, warm: { value: new THREE.Color("#ffd9ae") }, rim: { value: new THREE.Color() } };
+  private hype = 0;
+  private shoutT = 0;
+  private sweep = 0;
+  private crowd: THREE.InstancedMesh[] = [];
+  private led: { cv: HTMLCanvasElement; t: THREE.CanvasTexture };
+  private low: { cv: HTMLCanvasElement; t: THREE.CanvasTexture };
+  private screen: { cv: HTMLCanvasElement; t: THREE.CanvasTexture };
+  private score = { home: 0, away: 0, q: 1, time: "" };
+  private scoreText = "";
+  private call: { text: string; mine: boolean } | null = null;
+  private lit: { m: THREE.MeshBasicMaterial; k: number }[] = [];
+  private neon!: THREE.MeshBasicMaterial;
+  private beams: THREE.Mesh | null = null;
+  private beamU = { targets: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()) }, k: { value: 0.2 } };
+  private paper: THREE.Mesh;
+  private paperU = { t0: { value: 99 }, rain: { value: 0 }, end: { value: 0 } };
+  private paperLeft = 0;
+  private winning = 0;
+  /** Where the roaming lights land (x, z, radius, strength): the floor paints them (arcade-floor.ts). */
+  readonly spots = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 47, 9, 0));
+  readonly spill = new THREE.Color();
+
+  constructor(private readonly kit: ArcadeKit, private readonly k: Colors, private readonly o: ArcadeOpts) {
+    this.u.haze.value.copy(k.haze);
+    this.u.rim.value.copy(mixed(k.glow, new THREE.Color("#8f9bff"), 0.55));
+    this.shell();
+    const text = (w: number, h: number) => {
+      const [cv] = canvas(w, h);
+      const t = this.keep(new THREE.CanvasTexture(cv));
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = THREE.RepeatWrapping;
+      t.anisotropy = 4;
+      return { cv, t };
+    };
+    this.led = text(2048, 64);
+    this.low = text(2048, 64);
+    this.screen = text(1024, 448);
+    this.boards();
+    this.screens();
+    this.people();
+    this.light();
+    this.paper = this.confetti();
+    this.paintAll();
+  }
+
+  private keep = <T extends { dispose(): void }>(o: T): T => {
+    this.trash.push(o);
+    return o;
+  };
+  private glow(m: THREE.MeshBasicMaterial, k: number) {
+    this.lit.push({ m, k });
+    m.color.setScalar(this.o.bright ? k : 1);
+    return m;
+  }
+
+  // ── the shell ─────────────────────────────────────────────────────────────
+
+  /** Stands, walls, roof and rig: one draw, its light painted in. Lamps and tubes: another. */
+  private shell() {
+    const { k } = this;
+    const solid = new Mass();
+    const lamp = new Mass();
+    const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    const N = 112;
+    const night = NIGHT;
+    // How the floor's light reaches a spot: warm down low, gone up high.
+    const reach = (c: THREE.Color, y: number) => {
+      const f = Math.max(0, 1 - y / 26);
+      return mixed(night, c, 0.16 + 0.5 * f * f);
+    };
+    const band = (m: Mass, o0: number, y0: number, o1: number, y1: number, c0: THREE.Color, c1: THREE.Color = c0, n = N) => {
+      for (let i = 0; i < n; i++) {
+        const [ax, az] = ringAt(i / n, o0);
+        const [bx, bz] = ringAt((i + 1) / n, o0);
+        const [cx, cz] = ringAt((i + 1) / n, o1);
+        const [dx, dz] = ringAt(i / n, o1);
+        m.quad(v(ax, y0, az + MID), v(bx, y0, bz + MID), v(cx, y1, cz + MID), v(dx, y1, dz + MID), c0, c1);
+      }
+    };
+    // The slab under everything, dark past the apron.
+    const slab = mixed(night, k.deep, 0.35);
+    solid.quad(v(-140, -0.08, 210), v(140, -0.08, 210), v(140, -0.08, -110), v(-140, -0.08, -110), slab);
+    // A walkway between the boards and the stands, then the padded wall.
+    band(solid, -1, 0, -1, 2.1, reach(k.deep, 0), reach(k.main, 0));
+    band(lamp, -1.02, 1.95, -1.02, 2.15, k.glow);
+    const step = new THREE.Color("#4b4aa8");
+    const seat = mixed(k.deep, new THREE.Color("#3a3a92"), 0.35);
+    for (const d of [LOW, TOP]) {
+      for (let r = 0; r < d.rows; r++) {
+        const o = d.o + r * DEEP - 1;
+        const y = d.y + r * d.up;
+        band(solid, o, y, o + DEEP, y, reach(step, y * 0.8), reach(step, y).multiplyScalar(0.55));
+        band(solid, o + DEEP, y, o + DEEP, y + d.up, reach(seat, y).multiplyScalar(0.6), reach(seat, y));
+        // A small warm lamp on every aisle step.
+        for (let i = 0; i < AISLES; i++) {
+          const [x, z, turn] = ringAt((i + 0.095) / AISLES, o + DEEP - 0.06);
+          const cx = Math.cos(turn) * 1.15;
+          const cz = -Math.sin(turn) * 1.15;
+          const warm = new THREE.Color("#ffb65c").multiplyScalar(d === LOW ? 0.42 : 0.26);
+          const [px, pz] = ringAt((i + 0.095) / AISLES, o + 0.4);
+          const tread = reach(new THREE.Color("#8f8ff0"), y);
+          solid.quad(v(px - cx, y + 0.02, pz - cz + MID), v(px + cx, y + 0.02, pz + cz + MID), v(x + cx, y + 0.02, z + cz + MID), v(x - cx, y + 0.02, z - cz + MID), tread);
+          lamp.quad(v(x - cx, y + 0.3, z - cz + MID), v(x + cx, y + 0.3, z + cz + MID), v(x + cx, y + 0.5, z + cz + MID), v(x - cx, y + 0.5, z - cz + MID), warm);
+        }
+      }
+    }
+    // Between the decks: a lip for the ribbon board, and a row of lit boxes behind it.
+    const lowTop = LOW.y + LOW.rows * LOW.up;
+    const lo = LOW.o + LOW.rows * DEEP - 1;
+    const black = mixed(night, k.deep, 0.2).multiplyScalar(0.6);
+    band(solid, lo, lowTop, lo, 15.6, black);
+    band(solid, lo, 15.6, TOP.o - 1, TOP.y, black);
+    const hi = TOP.o + TOP.rows * DEEP - 1;
+    const hiY = TOP.y + TOP.rows * TOP.up;
+    band(solid, hi, hiY, hi, hiY + 6.4, black, mixed(night, k.main, 0.2));
+    // Boxes: warm windows with somebody in them.
+    const L = 96;
+    for (let i = 0; i < L; i++) {
+      if (i % 4 === 3) continue;
+      const [ax, az] = ringAt((i + 0.1) / L, hi - 0.05);
+      const [bx, bz] = ringAt((i + 0.9) / L, hi - 0.05);
+      const c = (i * 7) % 5 === 0 ? k.glow.clone().multiplyScalar(0.6) : new THREE.Color("#ff9d4a").multiplyScalar(0.34 + ((i * 13) % 7) * 0.05);
+      lamp.quad(v(ax, hiY + 0.9, az + MID), v(bx, hiY + 0.9, bz + MID), v(bx, hiY + 2.9, bz + MID), v(ax, hiY + 2.9, az + MID), c.clone().multiplyScalar(0.5), c);
+    }
+    // The roof goes to haze.
+    const haze = k.haze.clone().multiplyScalar(0.8);
+    band(solid, hi + 30, hiY + 24, hi + 18, 66, mixed(night, haze, 0.6), night.clone().multiplyScalar(0.55), 48);
+    band(solid, hi + 18, 66, -30, 70, night.clone().multiplyScalar(0.55), night.clone().multiplyScalar(0.3), 48);
+
+    // The rig: chunky trusses with lamps in them, and a lit ring over center court.
+    const truss = night.clone().multiplyScalar(0.55);
+    const slim = (w: number, h: number, d: number, x: number, y: number, z: number, c: THREE.Color, m = solid, ry = 0) => m.add(new THREE.BoxGeometry(w, h, d), c, at(x, y, z, 0, ry));
+    for (const z of [-14, 8, 30, 64, 86, 108]) {
+      slim(84, 1.5, 1.5, 0, 55, z, truss);
+      for (let x = -36; x <= 36; x += 9) slim(3.4, 0.5, 2, x, 54, z, new THREE.Color("#fff0d4"), lamp);
+    }
+    for (const x of [-34, 34]) slim(1.5, 1.5, 130, x, 56.5, MID, truss);
+    // The board over center court.
+    const cube = new THREE.CylinderGeometry(13.6, 11.4, 1.3, 8).rotateY(Math.PI / 8);
+    solid.add(cube, night.clone().multiplyScalar(0.7), at(0, 41, MID));
+    solid.add(new THREE.CylinderGeometry(12.4, 13.4, 1.3, 8).rotateY(Math.PI / 8), night.clone().multiplyScalar(0.7), at(0, 52.6, MID));
+    lamp.add(new THREE.CylinderGeometry(13.8, 13.8, 0.35, 8, 1, true).rotateY(Math.PI / 8), k.glow, at(0, 41.9, MID));
+    lamp.add(new THREE.CylinderGeometry(13.6, 13.6, 0.35, 8, 1, true).rotateY(Math.PI / 8), k.glow, at(0, 51.8, MID));
+
+    // Benches either side of the scorer's table, and what the front row sits on.
+    for (const z of [19, 75]) {
+      slim(1.6, 0.5, 27, 32.4, 1.5, z, mixed(k.main, night, 0.25));
+      slim(0.5, 2, 27, 33.3, 2.3, z, mixed(k.main, night, 0.35));
+      slim(0.7, 0.3, 27.4, 33.3, 3.4, z, mixed(k.trim, night, 0.15));
+    }
+    const plat = mixed(night, k.deep, 0.4);
+    slim(4.2, 0.9, 112, -33.4, 0.45, MID, plat);
+    for (const z of [MID - 59.3 + 0.6, MID + 59.3 - 0.6]) slim(62, 0.9, 2, 0, 0.45, z, plat);
+
+    const g = this.keep(solid.build());
+    const m = new THREE.Mesh(g, this.keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })));
+    m.frustumCulled = false;
+    const g2 = this.keep(lamp.build());
+    this.neon = this.glow(this.keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })), 1.9);
+    const m2 = new THREE.Mesh(g2, this.neon);
+    m2.frustumCulled = false;
+    this.group.add(m, m2);
+  }
+
+  // ── boards ────────────────────────────────────────────────────────────────
+
+  private strip(paths: { a: Along[]; y0: number; y1: number; u0: number; u1: number; lean?: number }[], mat: THREE.Material) {
+    const pos: number[] = [];
+    const uv: number[] = [];
+    for (const s of paths) {
+      const n = s.a.length - 1;
+      let run = 0;
+      const total = s.a.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - s.a[i]![0], p[1] - s.a[i]![1]), 0);
+      for (let i = 0; i < n; i++) {
+        const [ax, az] = s.a[i]!;
+        const [bx, bz] = s.a[i + 1]!;
+        const d = Math.hypot(bx - ax, bz - az);
+        const p = s.u0 + ((s.u1 - s.u0) * run) / total;
+        const q = s.u0 + ((s.u1 - s.u0) * (run + d)) / total;
+        run += d;
+        for (const [x, z, y, uu, vv] of [[ax, az, s.y0, p, 0], [bx, bz, s.y0, q, 0], [bx, bz, s.y1, q, 1], [ax, az, s.y0, p, 0], [bx, bz, s.y1, q, 1], [ax, az, s.y1, p, 1]] as const) {
+          pos.push(x, y, z);
+          uv.push(uu, vv);
+        }
+      }
+    }
+    const g = this.keep(new THREE.BufferGeometry());
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    const m = new THREE.Mesh(g, mat);
+    m.frustumCulled = false;
+    this.group.add(m);
+    return m;
+  }
+
+  private boards() {
+    // Floor level: baselines, the left sideline and the scorer's table. The benches are left open.
+    const low = this.glow(this.keep(new THREE.MeshBasicMaterial({ map: this.low.t, fog: false, side: THREE.DoubleSide })), 1.05);
+    const z0 = -BOARD_Z;
+    const z1 = 2 * MID + BOARD_Z;
+    const line = (x0: number, za: number, x1: number, zb: number, n = 1): Along[] => Array.from({ length: n + 1 }, (_, i) => [x0 + ((x1 - x0) * i) / n, za + ((zb - za) * i) / n, 0]);
+    const c = 3;
+    const X = BOARD_X;
+    // Feet to a full turn of the words.
+    const T = 92;
+    const put = (a: Along[], u0: number) => {
+      const len = a.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - a[i]![0], p[1] - a[i]![1]), 0);
+      return { a, y0: 0.25, y1: 2.75, u0, u1: u0 + len / T };
+    };
+    const paths = [
+        put([[-X, z0 + c, 0], [-X + 0.9, z0 + 0.9, 0], [-X + c, z0, 0], ...line(-X + c, z0, X - c, z0).slice(1), [X - 0.9, z0 + 0.9, 0], [X, z0 + c, 0]], 0.16),
+        put([[X, z1 - c, 0], [X - 0.9, z1 - 0.9, 0], [X - c, z1, 0], ...line(X - c, z1, -X + c, z1).slice(1), [-X + 0.9, z1 - 0.9, 0], [-X, z1 - c, 0]], 0.16),
+        put(line(-X, z1 - c, -X, z0 + c), 0.05),
+        put(line(X, 35, X, 59), 0.24),
+      ];
+    this.strip(paths, low);
+    // Their cases: a lit line along the top edge, and a dark back so nobody reads them from behind.
+    const cap = new Mass();
+    const top = new Mass();
+    const ink = mixed(NIGHT, this.k.deep, 0.3).multiplyScalar(0.8);
+    const dark = ink.clone().multiplyScalar(0.6);
+    for (const p of paths) {
+      // Away from the floor: to the right of the way the words run is inside, so out is the other side.
+      const out = p.a.map(([x, z], i): [number, number] => {
+        const [ax, az] = p.a[Math.max(0, i - 1)]!;
+        const [bx, bz] = p.a[Math.min(p.a.length - 1, i + 1)]!;
+        const d = Math.hypot(bx - ax, bz - az);
+        return [x + ((bz - az) / d) * 0.55, z - ((bx - ax) / d) * 0.55];
+      });
+      for (let i = 0; i < p.a.length - 1; i++) {
+        const [ax, az] = p.a[i]!;
+        const [bx, bz] = p.a[i + 1]!;
+        const [cx, cz] = out[i + 1]!;
+        const [dx, dz] = out[i]!;
+        const v = (x: number, y: number, z: number) => ({ x, y, z });
+        top.quad(v(ax, 2.72, az), v(bx, 2.72, bz), v(bx, 3, bz), v(ax, 3, az), this.k.glow);
+        cap.quad(v(ax, 3, az), v(bx, 3, bz), v(cx, 3, cz), v(dx, 3, dz), ink);
+        cap.quad(v(dx, 0, dz), v(cx, 0, cz), v(cx, 3, cz), v(dx, 3, dz), dark);
+        cap.quad(v(ax, 0, az), v(bx, 0, bz), v(bx, 0.3, bz), v(ax, 0.3, az), dark);
+      }
+    }
+    this.group.add(new THREE.Mesh(this.keep(cap.build()), this.keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }))), new THREE.Mesh(this.keep(top.build()), this.neon));
+
+    // The ribbons: one on the lip between the decks, one at the top.
+    const rib = this.glow(this.keep(new THREE.MeshBasicMaterial({ map: this.led.t, fog: false, side: THREE.DoubleSide })), 1.35);
+    const ring = (o: number): Along[] => Array.from({ length: 97 }, (_, i) => {
+      const [x, z] = ringAt(i / 96, o);
+      return [x, z + MID, 0];
+    });
+    const hi = TOP.o + TOP.rows * DEEP - 1.1;
+    const hiY = TOP.y + TOP.rows * TOP.up;
+    this.strip([{ a: ring(LOW.rows * DEEP - 1.4), y0: 12.9, y1: 15.6, u0: 0, u1: 4 }, { a: ring(hi), y0: hiY + 3.6, y1: hiY + 6.2, u0: 0, u1: 5 }], rib);
+  }
+
+  /** The big screens over both ends, the four faces over center court, and the upper deck behind them. */
+  private screens() {
+    const m = this.glow(this.keep(new THREE.MeshBasicMaterial({ map: this.screen.t, fog: false, side: THREE.DoubleSide })), 1.15);
+    const face = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, u0 = 0, u1 = 1) => ({ a: [[x0, z0, 0], [x1, z1, 0]] as Along[], y0, y1, u0, u1 });
+    const zf = MID - B0 - 29;
+    const zn = MID + B0 + 29;
+    this.strip(
+      [
+        face(-21, zf, 21, zf, 31, 49.4),
+        face(21, zn, -21, zn, 31, 49.4),
+        face(-9.4, MID + 9.4, 9.4, MID + 9.4, 42.6, 50.8),
+        face(9.4, MID - 9.4, -9.4, MID - 9.4, 42.6, 50.8),
+        face(9.4, MID + 9.4, 9.4, MID - 9.4, 42.6, 50.8),
+        face(-9.4, MID - 9.4, -9.4, MID + 9.4, 42.6, 50.8),
+      ],
+      m,
+    );
+    const rim = new Mass();
+    for (const [z, d] of [[zf, -0.6], [zn, 0.6]] as const) {
+      rim.add(new THREE.BoxGeometry(43.6, 0.5, 0.8), this.k.glow, at(0, 49.8, z + d * 0.2));
+      rim.add(new THREE.BoxGeometry(43.6, 0.5, 0.8), this.k.glow, at(0, 30.6, z + d * 0.2));
+      for (const s of [-1, 1]) rim.add(new THREE.BoxGeometry(0.5, 19.6, 0.8), this.k.glow, at(s * 21.6, 40.2, z + d * 0.2));
+    }
+    this.group.add(new THREE.Mesh(this.keep(rim.build()), this.neon));
+
+    // The upper deck: far enough away to be a painting that sways.
+    const [cv, c] = canvas(1024, 512);
+    const rnd = roll(5);
+    const base = c.createLinearGradient(0, 512, 0, 0);
+    base.addColorStop(0, css(mixed(NIGHT, this.k.main, 0.3)));
+    base.addColorStop(1, css(this.k.haze.clone().multiplyScalar(0.8)));
+    c.fillStyle = base;
+    c.fillRect(0, 0, 1024, 512);
+    if (!this.o.quiet)
+      for (let r = 11; r >= 0; r--) {
+        const y = 512 - r * 42;
+        c.fillStyle = "rgba(10,8,34,0.4)";
+        c.fillRect(0, y - 8, 1024, 8);
+        for (let i = 0; i < 32; i++) {
+          if (i % 16 === 0 || rnd() < 0.06) continue;
+          const x = i * 32 + 16 + (rnd() - 0.5) * 8;
+          const f = 0.2 - r * 0.013;
+          const s = rnd() < 0.5 ? this.k.main : new THREE.Color(SHIRTS[Math.floor(rnd() * SHIRTS.length)]!);
+          c.fillStyle = css(mixed(NIGHT, s, f));
+          c.beginPath();
+          c.roundRect(x - 12, y - 26, 24, 30, 10);
+          c.fill();
+          c.fillStyle = css(mixed(NIGHT, new THREE.Color(SKINS[Math.floor(rnd() * SKINS.length)]!), f + 0.03));
+          c.beginPath();
+          c.arc(x, y - 32, 8.5, 0, TAU);
+          c.fill();
+        }
+      }
+    const t = this.keep(new THREE.CanvasTexture(cv));
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    const dm = this.keep(new THREE.MeshBasicMaterial({ map: t, fog: false, side: THREE.DoubleSide }));
+    dm.onBeforeCompile = (sh) => {
+      sh.uniforms["uT"] = this.u.t;
+      sh.uniforms["uL"] = this.u.loud;
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform float uT;\nuniform float uL;")
+        .replace("#include <map_fragment>", "vec2 q = vMapUv;\nq.y += (0.004 + uL * 0.022) * sin(uT * (2.0 + uL * 7.0) + floor(q.x * 32.0) * 1.7 + floor(q.y * 12.0) * 2.3);\ndiffuseColor *= texture2D(map, q);");
+    };
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const idx: number[] = [];
+    const o0 = TOP.o + TOP.rows * DEEP - 1;
+    const y0 = TOP.y + TOP.rows * TOP.up + 6.4;
+    for (let i = 0; i <= 96; i++) {
+      const [x, z] = ringAt(i / 96, o0);
+      const [x2, z2] = ringAt(i / 96, o0 + 30);
+      pos.push(x, y0, z + MID, x2, y0 + 18, z2 + MID);
+      uv.push((i / 96) * 9, 0, (i / 96) * 9, 1);
+      if (i < 96) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
+    }
+    const g = this.keep(new THREE.BufferGeometry());
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    const deck = new THREE.Mesh(g, dm);
+    deck.frustumCulled = false;
+    this.group.add(deck);
+  }
+
+  // ── people ────────────────────────────────────────────────────────────────
+
+  private people() {
+    const rnd = roll(77);
+    const { k, o } = this;
+    const chairs: { x: number; y: number; z: number; turn: number }[] = [];
+    const near: Fan[] = [];
+    const far: Fan[] = [];
+    // Every block of seats has its own crowd: all in the home color, all in white, a mix, the few who travelled.
+    const blocks = Array.from({ length: AISLES }, (_, i) => {
+      const r = (i * 7 + 3) % 10;
+      return { kind: r < 4 ? "home" : r < 6 ? "trim" : r === 6 ? "away" : "mix", k: 0.55 + rnd() * 0.6 };
+    });
+    const shirt = (b: (typeof blocks)[number]) => {
+      const r = rnd();
+      if (b.kind === "home" && r < 0.8) return k.main.clone().multiplyScalar(0.8 + rnd() * 0.4);
+      if (b.kind === "trim" && r < 0.72) return mixed(k.trim, new THREE.Color("#ffffff"), rnd() * 0.3);
+      if (b.kind === "away" && r < 0.45) return o.away.main.clone();
+      if (r < 0.3) return k.main.clone();
+      return new THREE.Color(SHIRTS[Math.floor(rnd() * SHIRTS.length)]!);
+    };
+    for (const [d, list] of [[LOW, near], [TOP, far]] as const) {
+      for (let r = 0; r < d.rows; r++) {
+        const off = d.o + r * DEEP + 0.5;
+        const y = d.y + r * d.up;
+        const n = Math.floor(lap(A0 + off, B0 + off, R0 + off) / 2.5);
+        for (let i = 0; i < n; i++) {
+          const u = i / n;
+          const s = (u * AISLES) % 1;
+          if (s < 0.19) continue;
+          const b = blocks[Math.floor(u * AISLES)]!;
+          const [x, z, turn] = ringAt(u, off);
+          chairs.push({ x, y, z: z + MID, turn });
+          if (o.quiet || rnd() < 0.05) continue;
+          const up = rnd() < (b.k > 0.95 ? 0.4 : 0.12) ? 1 : 0;
+          (d === LOW && r > 2 ? far : list).push({ x: x + (rnd() - 0.5) * 0.35, y, z: z + MID + (rnd() - 0.5) * 0.35, turn: turn + (rnd() - 0.5) * 0.5, shirt: shirt(b), k: b.k * (0.7 + rnd() * 0.6), up, size: 0.9 + rnd() * 0.22 });
+        }
+      }
+    }
+    if (!o.quiet) {
+      // The front row, behind the boards so every word shows; the benches in the two gaps.
+      const front = (x: number, z: number, turn: number) => near.push({ x, y: 0.7, z, turn: turn + (rnd() - 0.5) * 0.4, shirt: shirt(blocks[Math.floor(rnd() * AISLES)]!), k: 0.5 + rnd() * 0.5, up: 0, size: 0.95 + rnd() * 0.15, front: true });
+      for (let z = -4; z <= 98; z += 2.7) front(-33.2, z, Math.PI / 2);
+      for (const [z, turn] of [[-12.3, 0], [2 * MID + 12.3, Math.PI]] as const) for (let x = -26; x <= 26; x += 2.7) front(x, z, turn);
+      const suit = new THREE.Color("#4a4fb0");
+      for (const [z, c] of [[19, mixed(new THREE.Color("#ffffff"), o.away.main, 0.25)], [75, k.main]] as const) {
+        for (let i = 0; i < 9; i++) near.push({ x: 32.3, y: 0.45, z: z - 11.2 + i * 2.8, turn: -Math.PI / 2, shirt: i < 6 ? c : suit, k: 0.7, up: 0, size: 1.12 });
+        near.push({ x: 31.2, y: 0, z: z + 14.6, turn: -Math.PI / 2, shirt: suit, k: 0.15, up: 1, size: 1.1 });
+      }
+      for (let z = 38; z <= 56; z += 3.6) near.push({ x: 33.4, y: 0.7, z, turn: -Math.PI / 2, shirt: suit, k: 0.1, up: 0, size: 1 });
+    }
+
+    const mat = this.crowdMat();
+    // Three casts, so no two neighbors are cut from the same mold.
+    const deal = (all: Fan[], fine: boolean) => {
+      const hands: Fan[][] = [[], [], []];
+      for (const f of all) hands[f.front ? Math.floor(rnd() * 1.99) : Math.min(2, Math.floor(rnd() * 2.7))]!.push(f);
+      hands.forEach((h, i) => {
+        // Shuffled: a phone that must draw fewer loses a few from everywhere, not a whole side.
+        for (let j = h.length - 1; j > 0; j--) {
+          const q = Math.floor(rnd() * (j + 1));
+          [h[j], h[q]] = [h[q]!, h[j]!];
+        }
+        if (h.length) this.cast(this.fan(i, fine), mat, h, rnd);
+      });
+    };
+    deal(near, true);
+    deal(far, false);
+
+    // Seats: rounded backs in the building's blue.
+    const s = new THREE.Shape();
+    s.moveTo(-0.98, 0);
+    s.lineTo(-0.98, 1.3);
+    s.quadraticCurveTo(-0.98, 1.85, -0.45, 1.85);
+    s.lineTo(0.45, 1.85);
+    s.quadraticCurveTo(0.98, 1.85, 0.98, 1.3);
+    s.lineTo(0.98, 0);
+    const back = new THREE.ExtrudeGeometry(s, { depth: 0.24, curveSegments: 1, bevelEnabled: false }).translate(0, 0.5, -0.95);
+    const seatC = mixed(k.main, new THREE.Color("#4a46b8"), 0.45);
+    const g = this.keep(
+      new Mass()
+        .add(back, (_p, n, out) => out.copy(seatC).multiplyScalar(n.y > 0.4 ? 0.75 : n.z > 0.5 ? 0.42 : 0.2))
+        .build(),
+    );
+    const im = new THREE.InstancedMesh(g, this.keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), chairs.length);
+    const m4 = new THREE.Matrix4();
+    const c = new THREE.Color();
+    chairs.forEach((h, i) => {
+      im.setMatrixAt(i, m4.makeRotationY(h.turn).setPosition(h.x, h.y, h.z));
+      im.setColorAt(i, c.setScalar(o.quiet ? 1.2 - h.y * 0.03 : Math.max(0.35, 1 - h.y * 0.035)));
+    });
+    im.frustumCulled = false;
+    this.trash.push(im);
+    this.group.add(im);
+  }
+
+  /**
+   * One fan: big head, bean body, fat arms. Which part a corner belongs to rides along so each one gets his own paint:
+   * 0 shirt, 1 skin, 2 hair, 3 trousers, 4 the thing in his hand, 5 eyes.
+   */
+  private fan(cast: number, fine: boolean): THREE.BufferGeometry {
+    const pos: number[] = [];
+    const nor: number[] = [];
+    const part: number[] = [];
+    const arm: number[] = [];
+    const put = (g0: THREE.BufferGeometry, p: number, side = 0) => {
+      const g = g0.index ? g0.toNonIndexed() : g0;
+      pos.push(...(g.getAttribute("position").array as unknown as number[]));
+      nor.push(...(g.getAttribute("normal").array as unknown as number[]));
+      const n = g.getAttribute("position").count;
+      for (let i = 0; i < n; i++) {
+        part.push(p);
+        arm.push(side);
+      }
+      if (g !== g0) g.dispose();
+      g0.dispose();
+    };
+    const V = (x: number, y: number) => new THREE.Vector2(x, y);
+    const seg = fine ? 8 : 6;
+    // Body: narrow at the seat, round shoulders.
+    put(new THREE.LatheGeometry(fine ? [V(0.5, 0), V(0.64, 0.45), V(0.8, 1.15), V(0.66, 1.6), V(0.3, 1.8)] : [V(0.55, 0), V(0.8, 1.1), V(0.3, 1.8)], seg).scale(1.12, 1, 0.8).translate(0, 0.95, 0), 0);
+    const ball = (r: number, w = seg, h = fine ? 6 : 4) => new THREE.SphereGeometry(r, w, h);
+    put(ball(0.62).scale(0.95, 1.05, 0.95).translate(0, 3.2, 0.06), 1);
+    if (cast === 0) put(new THREE.SphereGeometry(0.67, seg, fine ? 3 : 2, 0, TAU, 0, Math.PI * 0.5).scale(1, 1.08, 1).rotateX(-0.35).translate(0, 3.27, 0), 2);
+    else if (cast === 1) {
+      // Big hair.
+      put(ball(0.8, seg, fine ? 6 : 4).scale(1.05, 1, 0.85).translate(0, 3.5, -0.24), 2);
+    } else {
+      // A cap in the team's color, bill forward.
+      put(new THREE.SphereGeometry(0.67, seg, fine ? 3 : 2, 0, TAU, 0, Math.PI * 0.5).translate(0, 3.32, 0.02), 4);
+      put(new THREE.BoxGeometry(0.86, 0.12, 0.6).translate(0, 3.42, 0.8), 4);
+    }
+    if (fine) for (const s of [-1, 1]) put(new THREE.CircleGeometry(0.095, 5).scale(1, 1.4, 1).translate(s * 0.22, 3.2, 0.665), 5);
+    for (const s of [-1, 1]) {
+      const sleeve = new THREE.CapsuleGeometry(0.24, 0.5, 1, fine ? 6 : 4).translate(0, -0.3, 0);
+      const fore = new THREE.CapsuleGeometry(0.19, 0.62, 1, fine ? 6 : 4).translate(0, -0.95, 0);
+      const pose = (g: THREE.BufferGeometry) => g.rotateX(-0.75).rotateZ(s * 0.16).translate(s * 0.86, 2.42, 0.08);
+      put(pose(sleeve), 0, s);
+      put(pose(fore), 1, s);
+      if (cast === 2 && s === 1) {
+        // The foam hand.
+        put(pose(new THREE.BoxGeometry(0.72, 0.85, 0.3).translate(0, -1.75, 0)), 4, s);
+        put(pose(new THREE.BoxGeometry(0.26, 0.8, 0.28).translate(0.1, -2.5, 0)), 4, s);
+      }
+    }
+    if (fine) put(new THREE.BoxGeometry(1.3, 0.55, 1.15).translate(0, 0.95, 0.55), 3);
+    const g = this.keep(new THREE.BufferGeometry());
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 1));
+    g.setAttribute("aArm", new THREE.Float32BufferAttribute(arm, 1));
+    return g;
+  }
+
+  private crowdMat() {
+    return this.keep(
+      new THREE.ShaderMaterial({
+        uniforms: { ...this.u, foam: { value: this.k.glow } },
+        vertexShader: `
+        uniform float t; uniform float loud; uniform float wave; uniform vec3 night; uniform vec3 haze; uniform vec3 warm; uniform vec3 rim; uniform vec3 foam;
+        attribute float aPart; attribute float aArm; attribute vec3 aSkin; attribute vec3 aHair; attribute vec3 aShirt; attribute vec4 aMood;
+        varying vec3 vC; varying vec3 vN; varying vec3 vL; varying float vF;
+        void main() {
+          vec3 p = position; vec3 n = normal;
+          vec3 seat = instanceMatrix[3].xyz;
+          float ph = aMood.y * 6.2832;
+          // Loud, or the wave coming round: up they go.
+          float turn = atan(seat.x, seat.z - 47.0);
+          float d = abs(mod(turn - wave + 9.4248, 6.2832) - 3.1416);
+          float jump = clamp(aMood.x * loud * 1.25 + exp(-d * d * 9.0) * step(wave, 8.0), 0.0, 1.25);
+          float beat = abs(sin(t * (2.6 + loud * 3.4) + aMood.w * 1.3 + aMood.y * (0.7 + loud)));
+          float up = clamp(max(jump, aMood.z * 0.35), 0.0, 1.0);
+          if (aArm != 0.0) {
+            // Arms swing up over the head, each a little differently.
+            float a = up * (0.75 + 0.25 * sin(t * 7.0 + ph)) * (aMood.y > 0.75 && aArm < 0.0 ? 0.35 : 1.0) * 2.1;
+            vec3 pv = vec3(aArm * 0.86, 2.42, 0.08);
+            float cs = cos(-a), sn = sin(-a);
+            p -= pv;
+            p.yz = vec2(p.y * cs - p.z * sn, p.y * sn + p.z * cs);
+            n.yz = vec2(n.y * cs - n.z * sn, n.y * sn + n.z * cs);
+            p += pv;
+          }
+          // Swaying in their seats; bouncing when it is good.
+          float lean = sin(t * 1.5 + ph) * 0.05 + sin(t * 4.0 + aMood.w) * 0.09 * up;
+          p.x += p.y * lean;
+          p.y += beat * (0.07 * aMood.x + jump * 0.95) + max(aMood.z, jump) * 0.85;
+          vec4 w = instanceMatrix * vec4(p, 1.0);
+          vN = normalize(mat3(instanceMatrix) * n);
+          // The floor is the lamp they are lit by.
+          vL = normalize(vec3(clamp(w.x, -14.0, 14.0), 16.0, clamp(w.z, 18.0, 76.0)) - w.xyz);
+          vC = aPart < 0.5 ? aShirt : aPart < 1.5 ? aSkin : aPart < 2.5 ? aHair : aPart < 3.5 ? vec3(0.03, 0.03, 0.1) : aPart < 4.5 ? foam : vec3(0.02, 0.01, 0.06);
+          vF = clamp((seat.y - 1.0) / 26.0, 0.0, 1.0);
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+        fragmentShader: `
+        uniform float loud; uniform vec3 night; uniform vec3 haze; uniform vec3 warm; uniform vec3 rim;
+        varying vec3 vC; varying vec3 vN; varying vec3 vL; varying float vF;
+        void main() {
+          vec3 n = normalize(vN);
+          float k = smoothstep(0.05, 0.4, dot(n, vL));
+          // Two steps: a cool shade, a warm face toward the floor. Darker and bluer than any player.
+          vec3 c = vC * mix(vec3(0.07, 0.07, 0.24), vec3(0.27, 0.225, 0.33), k);
+          c += rim * smoothstep(0.5, 0.95, n.y) * (0.05 + vC * 0.16) * (1.0 + loud);
+          c = mix(c, haze * 0.62, 0.26 + 0.5 * vF);
+          c *= 1.0 + loud * 0.18;
+          gl_FragColor = vec4(c, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      }),
+    );
+  }
+
+  private cast(g: THREE.BufferGeometry, mat: THREE.Material, fans: Fan[], rnd: () => number) {
+    const n = fans.length;
+    const im = new THREE.InstancedMesh(g, mat, n);
+    const m4 = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const shirt = new Float32Array(n * 3);
+    const skin = new Float32Array(n * 3);
+    const hair = new Float32Array(n * 3);
+    const mood = new Float32Array(n * 4);
+    const c = new THREE.Color();
+    fans.forEach((f, i) => {
+      const wide = f.size * (0.94 + rnd() * 0.2);
+      im.setMatrixAt(i, m4.compose(new THREE.Vector3(f.x, f.y, f.z), q.setFromAxisAngle(up, f.turn), new THREE.Vector3(wide, f.size, wide)));
+      f.shirt.toArray(shirt, i * 3);
+      c.set(SKINS[Math.floor(rnd() * SKINS.length)]!).toArray(skin, i * 3);
+      c.set(HAIRS[Math.floor(rnd() * HAIRS.length)]!).toArray(hair, i * 3);
+      mood.set([f.k, rnd(), f.up, Math.floor((Math.atan2(f.x, f.z - MID) / TAU) * AISLES)], i * 4);
+    });
+    g.setAttribute("aShirt", new THREE.InstancedBufferAttribute(shirt, 3));
+    g.setAttribute("aSkin", new THREE.InstancedBufferAttribute(skin, 3));
+    g.setAttribute("aHair", new THREE.InstancedBufferAttribute(hair, 3));
+    g.setAttribute("aMood", new THREE.InstancedBufferAttribute(mood, 4));
+    im.frustumCulled = false;
+    this.trash.push(im);
+    this.crowd.push(im);
+    this.group.add(im);
+  }
+
+  // ── light in the air ──────────────────────────────────────────────────────
+
+  private light() {
+    if (this.o.quiet) return;
+    // Beams: six cones from the rig to wherever their light is landing.
+    const cone = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, 0.5, 0);
+    const g = this.keep(new THREE.InstancedBufferGeometry());
+    g.setIndex(cone.getIndex());
+    g.setAttribute("position", cone.getAttribute("position"));
+    const from = [[-34, 54, -14], [34, 54, -14], [-34, 54, 108], [34, 54, 108], [-34, 54, 40], [34, 54, 54]];
+    g.setAttribute("aFrom", new THREE.InstancedBufferAttribute(new Float32Array(from.flat()), 3));
+    g.setAttribute("aI", new THREE.InstancedBufferAttribute(new Float32Array([0, 1, 2, 3, 4, 5]), 1));
+    const cs = [this.k.glow, mixed(this.k.glow, new THREE.Color("#ffffff"), 0.6)];
+    g.setAttribute("aC", new THREE.InstancedBufferAttribute(new Float32Array([0, 1, 1, 0, 1, 0].flatMap((i) => cs[i]!.toArray())), 3));
+    g.instanceCount = 6;
+    const m = this.keep(
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        uniforms: { ...this.beamU },
+        vertexShader: `uniform vec3 targets[6]; attribute vec3 aFrom; attribute float aI; attribute vec3 aC; varying float vY; varying vec3 vC; varying vec3 vN; varying vec3 vV;
+        void main() {
+          vec3 to = targets[int(aI + 0.5)];
+          vec3 ax = normalize(to - aFrom);
+          vec3 sx = normalize(cross(ax, vec3(0.0, 0.0, 1.0)));
+          vec3 sz = cross(sx, ax);
+          vY = position.y; vC = aC;
+          vec3 ring = sx * position.x + sz * position.z;
+          vec3 w = mix(aFrom, to, vY) + ring * mix(0.7, 7.5, vY);
+          vN = ring; vV = cameraPosition - w;
+          gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+        }`,
+        fragmentShader: `uniform float k; varying float vY; varying vec3 vC; varying vec3 vN; varying vec3 vV;
+        void main() {
+          float e = abs(dot(normalize(vN), normalize(vV)));
+          float a = e * e * (1.0 - smoothstep(0.35, 1.0, vY)) * (0.35 + 0.65 * smoothstep(0.0, 0.12, vY)) * k;
+          gl_FragColor = vec4(vC * a, a);
+          #include <colorspace_fragment>
+        }`,
+      }),
+    );
+    const o = new THREE.Mesh(g, m);
+    o.frustumCulled = false;
+    o.renderOrder = 6;
+    this.beams = o;
+    this.group.add(o);
+
+    // Lamps' halos, and phones winking in the stands.
+    const N = 230;
+    const pos = new Float32Array(N * 3);
+    const info = new Float32Array(N * 2);
+    const rnd = roll(31);
+    let i = 0;
+    for (const z of [-14, 8, 86, 108]) for (let x = -36; x <= 36; x += 9) {
+      pos.set([x, 53.6, z], i * 3);
+      info.set([9, -1], i * 2);
+      i++;
+    }
+    for (; i < N; i++) {
+      const high = rnd() < 0.6;
+      const d = high ? TOP : LOW;
+      const r = Math.floor(rnd() * d.rows);
+      const [x, z] = ringAt(rnd(), d.o + r * DEEP);
+      pos.set([x, d.y + r * d.up + 3.6 + rnd(), z + MID], i * 3);
+      info.set([1.5 + rnd() * 1.4, rnd()], i * 2);
+    }
+    const pg = this.keep(new THREE.BufferGeometry());
+    pg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    pg.setAttribute("aI", new THREE.BufferAttribute(info, 2));
+    const pm = this.keep(
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { t: this.u.t, loud: this.u.loud, h: { value: 600 } },
+        vertexShader: `attribute vec2 aI; uniform float t; uniform float loud; uniform float h; varying float vA;
+        void main() {
+          float w = floor(t * 7.0 + aI.y * 13.0);
+          float on = step(1.0 - 0.012 - loud * 0.3, fract(sin(w * 12.9898 + aI.y * 78.233) * 43758.5453));
+          vA = aI.y < 0.0 ? 0.42 : on;
+          vec4 p = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aI.x * h * projectionMatrix[1][1] / -p.z;
+          gl_Position = projectionMatrix * p;
+          if (vA < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        }`,
+        fragmentShader: `varying float vA;
+        void main() {
+          vec2 q = gl_PointCoord * 2.0 - 1.0;
+          float d = max(0.0, 1.0 - length(q));
+          float s = max(0.0, 1.0 - abs(q.x) * 9.0) * d + max(0.0, 1.0 - abs(q.y) * 9.0) * d;
+          float a = (d * d * d * 1.4 + s * 0.6) * vA;
+          gl_FragColor = vec4(vec3(1.0, 0.94, 0.86) * a * 1.5, a);
+          #include <colorspace_fragment>
+        }`,
+      }),
+    );
+    const pts = new THREE.Points(pg, pm);
+    pts.frustumCulled = false;
+    pts.renderOrder = 5;
+    const size = new THREE.Vector2();
+    pts.onBeforeRender = (r) => void ((pm.uniforms["h"] as THREE.IUniform).value = r.getDrawingBufferSize(size).y * 0.5);
+    this.group.add(pts);
+  }
+
+  /** Paper: shot from four cannons at the basket for a big one, raining from the roof for a win. Moved on the chip. */
+  private confetti() {
+    const N = 420;
+    const quad = new THREE.PlaneGeometry(0.5, 0.8);
+    const g = this.keep(new THREE.InstancedBufferGeometry());
+    g.setIndex(quad.getIndex());
+    g.setAttribute("position", quad.getAttribute("position"));
+    const rnd = roll(9);
+    const seed = new Float32Array(N * 4);
+    const col = new Float32Array(N * 3);
+    const cs = [this.k.main, this.k.trim, new THREE.Color("#ffffff"), new THREE.Color("#ffc531"), this.k.glow];
+    for (let i = 0; i < N; i++) {
+      seed.set([rnd(), rnd(), rnd(), rnd()], i * 4);
+      cs[i % cs.length]!.toArray(col, i * 3);
+    }
+    g.setAttribute("aS", new THREE.InstancedBufferAttribute(seed, 4));
+    g.setAttribute("aC", new THREE.InstancedBufferAttribute(col, 3));
+    g.instanceCount = N;
+    const m = this.keep(
+      new THREE.ShaderMaterial({
+        side: THREE.DoubleSide,
+        uniforms: { ...this.paperU, t: this.u.t },
+        vertexShader: `uniform float t0; uniform float rain; uniform float end; attribute vec4 aS; attribute vec3 aC; varying vec3 vC;
+        void main() {
+          vec3 c; float a;
+          if (rain > 0.5) {
+            a = t0 - aS.w * 3.5;
+            c = vec3((aS.x - 0.5) * 78.0, 52.0 - a * (7.5 + aS.z * 4.0), 47.0 + (aS.y - 0.5) * 130.0);
+            c.x += sin(a * 1.6 + aS.z * 20.0) * 1.8;
+          } else {
+            a = t0 - aS.w * 0.18;
+            // Four cannons, two each side of the basket.
+            float s = aS.x < 0.5 ? -1.0 : 1.0;
+            float o = fract(aS.x * 2.0) < 0.5 ? 13.0 : 27.0;
+            vec3 v = vec3(-s * (aS.y * 40.0 - 12.0), 20.0 + aS.z * 27.0, fract(aS.y * 7.3) * 26.0 - 3.0);
+            float dr = (1.0 - exp(-a * 1.5)) / 1.5;
+            c = vec3(s * o, 2.5, -9.5) + v * dr;
+            c.y -= 7.0 * a * a * 0.55;
+            c.x += sin(a * 4.0 + aS.z * 30.0) * 0.5 * a;
+            if (end > 0.5) c.z = 94.0 - c.z;
+          }
+          float lie = step(c.y, 0.06);
+          c.y = max(c.y, 0.06);
+          float f = mix(t0 * (5.0 + aS.z * 6.0) + aS.y * 20.0, 1.5708, lie);
+          float h = aS.x * 40.0 + t0 * 2.0 * (1.0 - lie);
+          vec3 p = vec3(position.x, position.y * cos(f), position.y * sin(f));
+          p = vec3(p.x * cos(h) + p.z * sin(h), p.y, p.z * cos(h) - p.x * sin(h));
+          vC = aC * (0.72 + 0.4 * abs(cos(f)));
+          float size = step(0.0, a) * (rain > 0.5 ? 1.0 : 1.0 - smoothstep(2.6, 3.4, a));
+          gl_Position = projectionMatrix * viewMatrix * vec4(c + p * size, 1.0);
+        }`,
+        fragmentShader: `varying vec3 vC;
+        void main() {
+          gl_FragColor = vec4(vC, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      }),
+    );
+    const o = new THREE.Mesh(g, m);
+    o.frustumCulled = false;
+    o.visible = false;
+    this.group.add(o);
+    return o;
+  }
+
+  // ── what the boards say ───────────────────────────────────────────────────
+
+  private paintAll() {
+    this.paintStrip(this.led, true);
+    this.paintStrip(this.low, false);
+    this.paintScreen();
+  }
+
+  private paintStrip(b: { cv: HTMLCanvasElement; t: THREE.CanvasTexture }, ribbon: boolean) {
+    const c = b.cv.getContext("2d")!;
+    const { k, kit } = this;
+    const W = 2048;
+    const H = 64;
+    const call = this.call;
+    const theirs = call && !call.mine;
+    const words: [string, string][] = call
+      ? [0, 1, 2, 3].map((i) => [call.text, i % 2 ? "b" : "a"])
+      : ribbon
+        ? [[kit.name.toUpperCase(), "a"], ["MAKE SOME NOISE", "b"], [kit.city.toUpperCase(), "a"], ["BB SPORTS", "b"]]
+        : [[kit.city.toUpperCase(), "a"], ["BB SPORTS", "b"], [kit.name.toUpperCase(), "a"], ["GAMEDAY", "b"]];
+    const w = W / words.length;
+    words.forEach(([t, kind], i) => {
+      const x = i * w;
+      const g = c.createLinearGradient(0, 0, 0, H);
+      const [a, z, ink] = theirs ? ["#3b3a86", INK, "#ffffff"] : kind === "a" ? [css(k.main), css(k.deep), css(k.trim)] : [css(mixed(NIGHT, k.deep, 0.35)), INK, "#ffffff"];
+      g.addColorStop(0, a);
+      g.addColorStop(1, z);
+      c.fillStyle = g;
+      c.fillRect(x, 0, w, H);
+      const bar = theirs ? "rgba(255,255,255,0.14)" : kind === "a" ? "rgba(255,255,255,0.2)" : css(k.main);
+      speed(c, x, 0, 78, H, bar, 26);
+      speed(c, x + w - 78, 0, 78, H, bar, 26);
+      word(c, t, x + w / 2, H / 2, 40, ink, { max: w - 190 });
+    });
+    b.t.needsUpdate = true;
+  }
+
+  private paintScreen() {
+    const c = this.screen.cv.getContext("2d")!;
+    const { k, kit, o } = this;
+    const W = 1024;
+    const H = 448;
+    const back = (a: string, b: string) => {
+      const g = c.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, 620);
+      g.addColorStop(0, a);
+      g.addColorStop(1, b);
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+    };
+    if (this.call) {
+      const mine = this.call.mine;
+      back(css(mine ? k.glow : new THREE.Color("#4a49a8")), css(mine ? k.deep : NIGHT));
+      c.save();
+      c.translate(W / 2, H / 2);
+      c.fillStyle = "rgba(255,255,255,0.16)";
+      for (let i = 0; i < 16; i++) {
+        c.rotate(TAU / 16);
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(900, -90);
+        c.lineTo(900, 90);
+        c.fill();
+      }
+      c.restore();
+      word(c, this.call.text, W / 2, H / 2, 190, mine ? css(k.trim) : "#ffffff", { max: W - 90, out: INK, outW: 0.24, drop: INK });
+    } else {
+      back(css(mixed(NIGHT, k.main, 0.55)), INK);
+      speed(c, 0, H - 40, W, 40, css(k.main), 34);
+      if (o.quiet) {
+        c.save();
+        c.translate(W / 2, H / 2 - 14);
+        badge(c, 190, kit, k);
+        c.restore();
+      } else {
+        const s = this.score;
+        const side = (x: number, col: Colors, ab: string, pts: number) => {
+          const g = c.createLinearGradient(0, 30, 0, 380);
+          g.addColorStop(0, css(col.main));
+          g.addColorStop(1, css(col.deep));
+          c.fillStyle = g;
+          c.beginPath();
+          c.roundRect(x - 175, 26, 350, 356, 30);
+          c.fill();
+          word(c, ab, x, 84, 74, css(col.trim), { max: 310 });
+          word(c, String(pts), x, 250, 190, "#ffffff", { max: 310, out: INK, outW: 0.14 });
+        };
+        side(205, k, kit.ab.toUpperCase(), s.home);
+        side(W - 205, o.away, o.awayAb.toUpperCase(), s.away);
+        word(c, s.time ? (s.q > 4 ? "OT" : `Q${s.q}`) : "BB", W / 2, 116, 84, "#ffc531", { max: 210 });
+        word(c, s.time || "SPORTS", W / 2, 236, 80, "#ffffff", { max: 215 });
+        star(c, W / 2, 338, 34, css(k.trim));
+      }
+    }
+    c.strokeStyle = "rgba(255,255,255,0.35)";
+    c.lineWidth = 8;
+    c.strokeRect(4, 4, W - 8, H - 8);
+    this.screen.t.needsUpdate = true;
+  }
+
+  // ── what the game tells it (the same calls arena3d.ts takes) ──────────────
+
+  /** Put a call on every board for a couple of seconds. The home team's come with lights and paper. */
+  shout(text: string, mine = true) {
+    this.shoutT = 2.4;
+    this.call = { text, mine };
+    this.paintAll();
+    if (!mine) return;
+    this.sweep = 2.6;
+    if (/DUNK|OOP|THREE/.test(text) && this.winning <= 0) {
+      this.paperU.t0.value = 0;
+      this.paperU.rain.value = 0;
+      this.paperLeft = 3.5;
+      this.paper.visible = true;
+    }
+  }
+
+  setScore(home: number, away: number, q: number, time: string) {
+    const text = `${home}|${away}|${q}|${time}`;
+    if (text === this.scoreText) return;
+    this.scoreText = text;
+    this.score = { home, away, q, time };
+    if (!this.call) this.paintScreen();
+  }
+
+  get noise() {
+    return this.loud;
+  }
+  private get loud() {
+    return this.u.loud.value;
+  }
+  cheer(v: number) {
+    if (v > 0.9 && this.u.wave.value > 8 && this.hype < 0.3) this.u.wave.value = -3.6;
+    this.hype = Math.max(this.hype, v);
+  }
+  win() {
+    this.winning = 14;
+    this.sweep = 14;
+    this.paperU.t0.value = 0;
+    this.paperU.rain.value = 1;
+    this.paperLeft = 14;
+    this.paper.visible = true;
+    this.cheer(1);
+  }
+
+  /** Which basket is being attacked and where the ball is: the paper and the lights follow it. */
+  follow(end: number, x: number, z: number) {
+    if (this.paperU.t0.value === 0) this.paperU.end.value = end;
+    this.ball.set(x, z);
+    this.end = end;
+  }
+  private ball = new THREE.Vector2(0, 20);
+  private end = 0;
+
+  tick(dt: number, clock: number) {
+    const u = this.u;
+    u.t.value = clock;
+    if (this.winning > 0) {
+      this.winning -= dt;
+      this.hype = Math.max(this.hype, 0.85);
+    }
+    this.hype = Math.max(0, this.hype - dt * 0.34);
+    u.loud.value += (Math.min(1, this.hype * 1.3) - u.loud.value) * Math.min(1, dt * 6);
+    if (u.wave.value < 8 && (u.wave.value += dt * 2.6) > 3.6) u.wave.value = 9;
+    const L = u.loud.value;
+    this.led.t.offset.x = (this.led.t.offset.x + dt * (this.shoutT > 0 ? 0.05 : 0.014)) % 1;
+    this.low.t.offset.x = this.shoutT > 0 ? (this.low.t.offset.x + dt * 0.09) % 1 : Math.max(0, this.low.t.offset.x - dt * 0.6);
+    if (this.shoutT > 0 && (this.shoutT -= dt) <= 0) {
+      this.call = null;
+      this.paintAll();
+    }
+    // Everything lit pulses with a big moment.
+    this.sweep = Math.max(0, this.sweep - dt);
+    const s = Math.min(1, this.sweep);
+    const pulse = s * (0.5 + 0.5 * Math.sin(clock * 15));
+    if (this.o.bright) for (const l of this.lit) l.m.color.setScalar(l.k * (1 + pulse * 0.35));
+    this.spill.copy(this.call && !this.call.mine ? NIGHT : this.k.glow).multiplyScalar(0.55 + pulse * 0.5);
+    // The roaming lights: slow figures when it is calm, on the basket and swinging when it is not.
+    const rim = this.end ? 88.75 : 5.25;
+    const dir = this.end ? -1 : 1;
+    for (let i = 0; i < 4; i++) {
+      const p = this.spots[i]!;
+      const a = clock * (0.35 + s * 2.2) + i * 1.57;
+      const calmX = Math.sin(a) * 19 * (i % 2 ? 1 : -1);
+      const calmZ = MID + (i < 2 ? -1 : 1) * 26 + Math.cos(a * 0.8) * 12;
+      p.x = calmX * (1 - s) + s * Math.sin(a * 1.6) * 17;
+      p.y = calmZ * (1 - s) + s * (rim + dir * (11 + Math.cos(a * 1.3) * 13));
+      p.z = 8;
+      p.w = this.beams?.visible ? 0.07 + s * 0.28 : 0;
+      this.beamU.targets.value[i]!.set(p.x, 0, p.y);
+    }
+    for (const i of [4, 5]) this.beamU.targets.value[i]!.set(this.ball.x * 0.4 + (i === 4 ? -10 : 10) + Math.sin(clock * 0.5 + i) * 6, 0, this.ball.y);
+    this.beamU.k.value = 0.13 + L * 0.1 + s * 0.24;
+    if (this.paperLeft > 0) {
+      this.paperLeft -= dt;
+      this.paperU.t0.value += dt;
+      if (this.paperLeft <= 0) this.paper.visible = false;
+    }
+  }
+
+  // ── for a phone that can't keep up ────────────────────────────────────────
+
+  noBeams() {
+    if (this.beams) this.beams.visible = false;
+  }
+  /** No glow pass any more: lit things go back to ordinary brightness. */
+  plain() {
+    this.o.bright = false;
+    for (const l of this.lit) l.m.color.setScalar(1);
+  }
+  thin(part: number) {
+    for (const m of this.crowd) m.count = Math.floor(m.instanceMatrix.count * part);
+  }
+
+  dispose() {
+    for (const o of this.trash) o.dispose();
+  }
+}
