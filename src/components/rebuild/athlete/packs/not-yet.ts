@@ -6,5 +6,5 @@ export default {
   "nfl-line": ["blRide"],
   "nfl-pregame": ["pgQuad", "pgCoin"],
   "nfl-routes": ["rlUnder", "rlSell"],
-  "nfl-tackles": ["tkGang3", "tkGang3b", "tkGang3c", "tkWhSquare", "tkWhSide", "tkHit", "tkHitb", "tkHitSide", "tkHitSideb"],
+  "nfl-tackles": ["tkGang3", "tkGang3b", "tkGang3c", "tkWhSquare"],
 } as Readonly<Record<string, readonly string[]>>;

@@ -8,22 +8,16 @@
  "tkWhSquare": [
   "right wrist in thigh, big man mirrored frame 7: 2.3 in deep"
  ],
- "tkWhSide": [
-  "a joint jumps 0.18 in a frame"
- ],
+ "tkWhSide": [],
  "tkWhQb": [],
  "tkReady": [],
  "tkLow": [],
  "tkSquare": [],
  "rbCueCut": [],
  "rbCuePower": [],
- "tkHit": [
-  "right elbow in body, big man mirrored frame 28: 2.3 in deep"
- ],
+ "tkHit": [],
  "tkHitb": [],
- "tkHitSide": [
-  "right elbow in body, big man frame 16: 1.4 in deep"
- ],
+ "tkHitSide": [],
  "tkHitSideb": [],
  "tkFlipOver": [],
  "tkFlipOverb": []
