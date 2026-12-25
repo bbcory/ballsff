@@ -4,6 +4,7 @@
  * same scale the league uses for everyone else in the class, then thirty teams each see it a little differently and
  * pick for what their own roster needs.
  */
+import { setRole } from "./minutes";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import { aiChoice, draftSlots, makePick, needs, prospects, slotNow, teamView } from "@/lib/rebuild/nba/draft";
 import { advanceOffseason } from "@/lib/rebuild/nba/offseason";
@@ -251,7 +252,7 @@ export function preTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
 }
 
 /** The showcase: the best of the class on both sides. */
-export function showAsk(w: HoopsWorld, p: CareerPlayer, mode: GameMode): GameAsk {
+export function showAsk(w: HoopsWorld, p: CareerPlayer, mode: GameMode, earn = false): GameAsk {
   const list = prospects(w.lg).filter((x) => x.id !== meId(p)).sort((a, b) => a.pr!.rk - b.pr!.rk);
   const teams: NPlayer[][] = [[], []];
   const mine = p.pos as NPos;
@@ -267,7 +268,7 @@ export function showAsk(w: HoopsWorld, p: CareerPlayer, mode: GameMode): GameAsk
     sport: "nba", mode, level: "college", seed, player: p, home: false, // the visitors wear white
     us: side("Team White", "WHT", "#e5e7eb", "#111827", [mePlayer(p), ...teams[0]!.map(toPlayer)]),
     them: side("Team Black", "BLK", "#111827", "#e5e7eb", teams[1]!.map(toPlayer)),
-    role: { starter: true, share: 0.62 }, trust: 50, chem: 45, stakes: "Thirty general managers in folding chairs.", goals: goalsFor(p, 0.62, 40, seed),
+    role: earn ? setRole("college", 0.62) : { starter: true, share: 0.62 }, trust: 50, chem: 45, stakes: "Thirty general managers in folding chairs.", goals: goalsFor(p, 0.62, 40, seed),
   };
 }
 export function showPlayed(w: HoopsWorld, p: CareerPlayer, r: GameResult, log: Log) {

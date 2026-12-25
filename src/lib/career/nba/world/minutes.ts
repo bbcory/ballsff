@@ -71,13 +71,20 @@ export function roleTonight(w: HoopsWorld, p: CareerPlayer, level: Level, base: 
   };
 }
 
+/** Where everybody is there to be looked at (the G League, Summer League, the showcase) the minutes are set: he is told how many, and none are earned. */
+export function setRole(level: Level, share: number): RoleNow {
+  const of = LEVELS[level].mins;
+  return { starter: true, share, mins: Math.round(share * of), of, more: Math.round(Math.min(share + EARN.tonight, 0.9) * of) };
+}
+
 /** After a game: what it did to his minutes, and a line about it when it is worth a minute. */
 export function minutesAfter(w: HoopsWorld, r: GameResult, log: Log) {
   const role = r.role;
-  if (role?.mins === undefined || role.of === undefined || role.base === undefined) {
+  if (role?.mins === undefined || role.of === undefined) {
     if (w.mins) w.mins = { ...w.mins, on: false };
     return;
   }
+  if (role.base === undefined) return;
   const was = earnedOf(w);
   const min = r.stats["min"] ?? 0;
   const seen = clamp((min * 48) / role.of / 20, 0, 1.1);

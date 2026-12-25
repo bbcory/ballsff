@@ -156,7 +156,7 @@ export const kit: WorldKit<HoopsWorld> = {
     const id = todo.replace(/^game:/, "");
     if (w.stage === "hs") return hsAsk(w, p, Number(id), mode, o?.earn);
     if (w.stage === "college") return collegeAsk(w, p, Number(id), mode, o?.earn);
-    if (w.stage === "predraft") return showAsk(w, p, mode);
+    if (w.stage === "predraft") return showAsk(w, p, mode, o?.earn);
     const x = copy(w);
     syncMe(x.lg, p);
     return proAsk(x, p, id, mode, o?.earn);
