@@ -1402,12 +1402,20 @@ export class Court3D {
       // (Which way he slides is on the game's floor: turned round for the away team, as a wind-up is. The falls drawn for it once they are here.)
       const [x, z] = this.flip ? [-(own.dx ?? 0), -(own.dy ?? 0)] : [own.dx ?? 0, own.dy ?? 0];
       if (ev.k === "down" && has("bk_sit", "nba")) this.rigs[ev.e]?.fall(ev.how, x, z, ev.T, ev.n);
+      // (Broken: the man with the ball has a moment to look at him.)
+      if (ev.k === "down" && ev.how === "ankles") this.rigs[ev.by]?.admires(this.rigs[ev.e]!.root.position, ev.n);
+      // (Dunked on: a knee goes into him.)
+      if (ev.k === "down" && ev.how !== "ankles" && ev.how !== "stumble") this.rigs[ev.by]?.hits(this.rigs[ev.e]?.root.position);
       else this.rigs[own.e]?.falls(own.T ?? 60, x, z);
     }
     else if (own.k === "dive") this.rigs[own.e]?.act("dive", undefined, own.ok ? "ok" : "lost", own.n);
     if (ev.k === "pass") {
       const to = sim.ents[ev.to];
       this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined, sim.ents[ev.e]?.pl.cx?.an?.["pass"] ?? (ev.lob && arcadeMoves() ? "lob" : undefined), ev.n);
+    } else if (ev.k === "glass") {
+      this.rigs[ev.e]?.act("pass", this.tmp.set(this.wx(ev.x), ev.z, this.wz(ev.y)), "glass", ev.n);
+    } else if (ev.k === "lob") {
+      if (ev.how === "blown" || ev.how === "tipped") this.rigs[ev.e]?.blows();
     } else if (ev.k === "reach") {
       // (Arcade rules: with a spot to throw himself at, it is the lane he goes for and not the ball in a hand.)
       const go = sim.arc ? sim.ents[ev.e]?.dash : null;
@@ -1693,6 +1701,7 @@ export class Court3D {
       cx.out = out && out.by === i ? { t: out.t, taken: out.taken } : null;
       cx.onBall = cx.guard && holder >= 0 && e.man === holder;
       cx.incoming = b.state === "pass" && b.to === i && b.pT > 0 ? clamp(b.pt / b.pT, 0, 1) : -1;
+      cx.lob = b.lob;
       // (A man who is going to pick it off has his hands out for it too, in the last of it.)
       if (arcadeMoves() && b.state === "pass" && b.pick === i && b.pT > 0) {
         const u = b.pt / b.pT / Math.max(0.05, b.pickAt);
