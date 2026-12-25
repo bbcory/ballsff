@@ -9,6 +9,7 @@ import { ArcadeHoops, layFloor, type FloorLight, type Shine } from "./arcade-flo
 import { colorsOf, letters, mixed, NIGHT, type ArcadeKit, type Colors } from "./arcade-kit";
 
 export const ready = letters;
+export { TallCamera, TILT } from "./arcade-camera";
 
 /** The last pass for the arcade picture: strong clean color, no film. Whites roll off, corners go to night blue. */
 export const ARCADE_FINISH = `varying vec2 vUv; uniform sampler2D t; uniform sampler2D a; uniform sampler2D b; uniform sampler2D c; uniform float k; uniform float e; uniform float n;
@@ -37,6 +38,7 @@ export class ArcadeSet {
   readonly arena: ArcadeArena;
   readonly hoops: ArcadeHoops;
   readonly k: Colors;
+  private badge: THREE.Mesh;
   private light: FloorLight;
   private key: THREE.DirectionalLight;
   private back: THREE.DirectionalLight[] = [];
@@ -77,7 +79,7 @@ export class ArcadeSet {
       uSpill: { value: this.arena.spill },
       uLoud: { value: 0 },
     };
-    layFloor(scene, kit, k, this.light, o.shine, this.keep, o.aniso);
+    this.badge = layFloor(scene, kit, k, this.light, o.shine, this.keep, o.aniso);
     this.hoops = new ArcadeHoops(
       kit,
       k,
@@ -127,6 +129,8 @@ export class ArcadeSet {
     clock: number,
     s: { x: number; z: number; end: number; turn: number; netT: number },
   ) {
+    // The badge at center court turns with the camera, so it reads the right way up at both ends.
+    this.badge.rotation.z = s.turn;
     const cs = Math.cos(s.turn);
     const sn = Math.sin(s.turn);
     const put = (l: THREE.DirectionalLight, x: number, y: number, z: number) => {
