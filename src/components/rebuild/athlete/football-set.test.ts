@@ -2,10 +2,10 @@ import { existsSync } from "node:fs";
 import { expect, it } from "vitest";
 import { ARCADE, ARCADE_FILE, STRIDE } from "./football-arcade-data";
 import { FOOTBALL } from "./football-data";
-import { arcadeMoves, footballFile, gaits, strideOf, strideRate } from "./football-set";
+import { arcadeFootball, footballFile, gaits, strideOf, strideRate } from "./football-set";
 
 it("plays the ordinary set until the arcade look is switched on", () => {
-  expect(arcadeMoves()).toBe(false);
+  expect(arcadeFootball()).toBe(false);
   expect(footballFile()).toMatch(/^football-/);
 });
 it("has every move of the ordinary set, and the ones only it uses", () => {

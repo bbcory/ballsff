@@ -11,7 +11,9 @@
  */
 import * as THREE from "three";
 import { Finishes } from "./finishes";
-import { celebrates } from "./acts";
+import { arcadeMoves } from "@/components/rebuild/athlete/athlete";
+import { packsSoon } from "@/components/rebuild/athlete/packs";
+import { celebrates, feel } from "./acts";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
 import { Arena } from "./arena3d";
@@ -511,6 +513,7 @@ export class Court3D {
 
   /** With `away` it is game night in the arena; without, the practice gym. */
   constructor(canvas: HTMLCanvasElement, kit: CourtKit, away?: CourtKit | undefined, private readonly angle: () => string = () => "standard", /** For a phone that ran out of graphics memory: softer edges and shadows, a third of the memory. */ lite = false) {
+    packsSoon("nba");
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance" }));
     r.setClearColor(0x07090d);
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1170,6 +1173,7 @@ export class Court3D {
   events(sim: HoopSim, evs: readonly Ev[]) {
     for (const ev of evs) {
       this.react(sim, ev);
+      if (arcadeMoves()) for (const f of feel(ev, sim.ents)) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
       const f = this.finishes.see(ev, sim.ents, (i) => this.rigs[i]?.righty ?? true);
       if (f && ev.k === "gather" && this.rigs[ev.e]) this.rigs[ev.e]!.finish = f;
       const rim = this.ctx.rim;
