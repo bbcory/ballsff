@@ -157,9 +157,9 @@ def arms(m, loop, sides="pn"):
                 for b, mid, size in LUMPS[:3]:
                     j = I(b)
                     v = rot(inv(G[:, j]), p - W[:, j]) - mid
-                    into = np.clip(1.04 - np.linalg.norm(v / size, axis=1), 0, None)
+                    into = np.clip(1.10 - np.linalg.norm(v / size, axis=1), 0, None)
                     d = norm(v / np.array(size) ** 2 + [x * 4.0, 0, 1e-3])
-                    out = rot(G[:, j], d) * (into * min(size) * 1.3)[:, None]
+                    out = rot(G[:, j], d) * (into * min(size) * 1.6)[:, None]
                     big = np.linalg.norm(out, axis=1) > np.linalg.norm(swing, axis=1)
                     swing[big] = out[big]
                 for l in "pn":

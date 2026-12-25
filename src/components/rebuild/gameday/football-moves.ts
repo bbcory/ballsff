@@ -70,6 +70,21 @@ export function missMove(beatBy: string, m: Man, when: number, last: string | un
   return choose([["miss1", 1], ["miss2", 0.8], ["miss4", 0.25]], m.seed, when, last);
 }
 
+/** Arcade's timed moves: a tackler cleanly beaten, by what beat him. He is left lying there (Stage gets him up). */
+export function beatMove(by: string, m: Man, when: number, last: string | undefined): string {
+  const of: [string, number][] =
+    by === "hurdle" ? [["tkWhLow", 1]] : by === "juke" ? [["tkWhSquare", 1], ["tkWhSide", 0.5]] : by === "spin" ? [["tkWhSide", 1], ["tkWhSquare", 0.5]] : [["miss4", 1], ["miss3", 0.7]];
+  return choose(of, m.seed, when, last);
+}
+/** The big hit: from in front, from the side, or the hurdle that went wrong. From behind there is no such thing: the hardest of the others. */
+export function bigHit(from: number, flipped: boolean): string {
+  const a = Math.abs(from);
+  return flipped ? "tkFlipOver" : a < 0.85 ? "tkHit" : a > 2.25 ? "sack1" : "tkHitSide";
+}
+/** Over a man at his legs, and an arm in the face of one beside him. */
+export const hurdleMove = (m: Man, when: number, last: string | undefined) => choose([["hurdle", 1], ["hurdle2", 0.9], ["hurdle3", 0.8]], m.seed, when, last);
+export const stiffMove = (m: Man, when: number, last: string | undefined) => choose([["stiff2", 1], ["stiff4", 0.9]], m.seed, when, last);
+
 export interface Hit {
   /** Where the tackler is from the runner's own point of view: 0 straight in front, ±π behind. */
   from: number;
