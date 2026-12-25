@@ -68,6 +68,7 @@ export const POOLS = {
   // Passes: straight ahead, a long way, to a man beside him (by how good his hands are), right beside him, behind him, and lobs.
   pass: ["pass", "p_bounce", "p_touch", "p_push", "p_one", "p_scoop", "p_over"],
   passFar: ["p_over", "p_outlet", "p_skip", "p_one"],
+  passRun: ["p_outlet"],
   passSide: ["p_wrap", "p_shovel", "p_bounce1", "p_hook"],
   passSlick: ["p_nolook", "p_wrap", "p_behind", "p_shovel", "p_bounce1", "p_hook"],
   passNear: ["p_hand", "p_shovel"],
@@ -102,11 +103,22 @@ export interface Aim {
   id: string;
   mirror: boolean;
 }
-export function moveTell(a: number, right: boolean): Aim {
-  if (Math.abs(a) < 0.5) return { id: "t_ahead", mirror: !right };
+/** What a move asks of the man guarding him, which is what its wind-up has to say: a drive wants a body in front of it, a crossover a
+ *  hand on the ball, and one that stays asks him not to bite. */
+const SAYS: Record<string, "drive" | "cross" | "stay"> = { burst: "drive", inout: "drive", spin: "drive", cross: "cross", between: "cross", behind: "cross", hesi: "stay", back: "stay" };
+/** `move`: which one the game has him winding up for, meant or not (none = only which way, as before). */
+export function moveTell(a: number, right: boolean, move = ""): Aim {
+  const says = SAYS[move], mirror = !right;
+  if (says === "stay") return { id: "t_stay", mirror };
+  if (Math.abs(a) < 0.5) return { id: says === "cross" ? "t_cahead" : "t_ahead", mirror };
   // (Drawn with the ball in his right hand: away from that hand, and toward it.)
-  return { id: a > 0 === right ? "t_left" : "t_right", mirror: !right };
+  const way = a > 0 === right ? "left" : "right";
+  return { id: says === "drive" ? `t_d${way}` : says === "cross" ? `t_c${way}` : `t_${way}`, mirror };
 }
+/** Thrown in after a basket: his feet stay behind the line. Off to one side of him it is an ordinary pass's wind-up. */
+export const throwIn = (a: number, over: boolean): Aim => (Math.abs(a) > 0.9 ? passTell(a) : { id: over ? "t_inover" : "t_in", mirror: a < 0 });
+/** How far into going for the ball in the net he is, 0…1: hands out as it drops, and closed on it by about the 24th step. */
+export const netAt = (t: number): number => Math.min(1, Math.max(0, (t - 4) / 20));
 export function passTell(a: number): Aim {
   const far = Math.abs(a);
   return { id: far < 0.45 ? "t_pass" : far < 1.7 ? "t_passside" : "t_passback", mirror: a < 0 };
@@ -161,12 +173,14 @@ export const endOf = (i: number, won: boolean, n: number): Move => {
 const TO_RIGHT = new Set(["p_bounce1", "p_drop"]);
 /** Which pass, from acts.ts's `passOf`: `side` = how far round from the way he faces (radians, + to his left), `far` in feet, `st` =
  *  a Career player's chosen way, or "lob". */
-export function passPool(side: number, far: number, hands: number, st?: string): Pool {
+export function passPool(side: number, far: number, hands: number, st?: string, going = 0): Pool {
   const a = Math.abs(side);
   if (st === "onehand" && a < 0.7) return "passOne";
   if (st === "nolook") return "passLook";
   if (a > 2.3) return "passBack";
   if (st === "lob") return "passLob";
+  // (Ahead to a man who has run out, on the move himself: one hand, like a baseball.)
+  if (a < 0.6 && far > 32 && going > 4) return "passRun";
   if (a < 0.6) return far > 24 ? "passFar" : "pass";
   return far < 7 ? "passNear" : hands >= 60 ? "passSlick" : "passSide";
 }
