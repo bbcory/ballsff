@@ -100,7 +100,7 @@ def fjersey(p):
 def fpants(p):
     q=mir(p); T,K=J['thighp'],J['shinp']; d=torso(q); _,l=limbs(q); d=add(d,l,.030)-.0095
     d=add(d,ell(q,K+[.001,.006,.040],(.0290,.0370,.0170)),.012); d=add(d,ell(q,(T+K)/2+[.012,.012,.052],(.0320,.0520,.0160)),.014)
-    d=both(d,q[:,1]-.590,.004); return both(d,.2560-q[:,1],.005)
+    d=d+.0060*np.clip((q[:,1]-.556)/.012,0,1); d=both(d,q[:,1]-.578,.004); return both(d,.2560-q[:,1],.005)   # (its top goes in under the shirt)
 HC=np.array([0,.9760,-.003],F); HR=np.array([.0985,.0960,.1080],F)
 def helmet(p):
     q=mir(p); o=ell(q,HC,HR); o=add(o,box(q,(.0660,.9080,.0180),(.0260,.0400,.0520),.022,turn(0,8,-6)),.034); o=both(o,.8740-q[:,1]-.30*np.maximum(-q[:,2],0),.012)
