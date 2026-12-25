@@ -90,6 +90,25 @@ describe("every shift the coach gives him", () => {
     }
   }, 90_000);
 
+  it("the man who comes on for him is the man the bench talks about", () => {
+    let [same, all] = [0, 0];
+    for (let seed = 40; seed < 52; seed++) {
+      const g = new CareerGame(seed % 2 ? starter(seed) : bench(seed), ON);
+      const rng = makeRng(seed);
+      let on = "";
+      while (g.carry()) {
+        if (on && g.bench?.relief) (all++, (same += +(g.bench.relief.name === on)));
+        const t = new WholeThumb(g.hoop!, g.side, rng, "ordinary", "ordinary");
+        do t.press();
+        while (!g.tick());
+        on = !g.hoop!.me() && g.leaving ? g.leaving.name : "";
+        g.settle();
+      }
+    }
+    expect(all).toBeGreaterThan(10);
+    expect(same).toBe(all);
+  }, 60_000);
+
   it("a shift he hands over is played by the engine, and only that one", () => {
     const { g, r, shifts } = play(starter(31), { skip: [1] });
     expect(shifts[1]!.k).toBe("sim");

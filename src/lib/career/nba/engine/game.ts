@@ -156,6 +156,8 @@ export class CareerGame {
   private board: [number, number] = [0, 0];
   private outWhy: Out | null = null;
   private skip = false;
+  /** Who came on for him (his place in the engine's list), or -1. */
+  private cameOn = -1;
   private rode = false;
   private mark = { total: 0, plays: 0, notes: 0, left: 0, legs: 1 };
   /** Why the coach sat him in the stretch just played (shown on the next card), if he did. */
@@ -304,7 +306,7 @@ export class CareerGame {
         sat = true;
         if (!relief) {
           const me = s.inp.pl[this.idx]!;
-          const i = s.on.filter((x) => !five.includes(this.idx) || !five.includes(x)).sort((a, b) => Math.abs(s.inp.pl[a]!.ht - me.ht) - Math.abs(s.inp.pl[b]!.ht - me.ht) || a - b)[0];
+          const i = this.cameOn >= 0 && s.on.includes(this.cameOn) ? this.cameOn : s.on.filter((x) => !five.includes(this.idx) || !five.includes(x)).sort((a, b) => Math.abs(s.inp.pl[a]!.ht - me.ht) - Math.abs(s.inp.pl[b]!.ht - me.ht) || a - b)[0];
           if (i !== undefined) relief = { i, was: [...s.st[i]!] };
         }
       } else if (!this.skip && e.left > 4) {
@@ -325,6 +327,7 @@ export class CareerGame {
     this.bench = sat || this.rode ? benchOf(e, e.log!.slice(start), this.side, this.idx, relief, { why: this.outWhy, from, to: opened ? { per: e.per, left: e.left } : null, before: mine(was) }) : null;
     this.outWhy = null;
     this.rode = false;
+    this.cameOn = -1;
     if (opened && sat && out >= 0) this.scene = { k: "in", id: s.inp.pl[out]!.id, name: s.inp.pl[out]!.n, text: `You're in for ${last(s.inp.pl[out]!.n)}` };
     return opened;
   }
@@ -378,6 +381,16 @@ export class CareerGame {
       const sc = h.energy[this.side][k]! * 30 - Math.abs(p.ht - me.ht) * 2;
       if (sc > top) [top, pick] = [sc, k];
     });
+    // The man the coach's plan sends on for him, if he is free to come: the same one the bench then talks about.
+    const e = this.eng;
+    const near = (i: number) => Math.abs(e.sides[this.side].inp.pl[i]!.ht - me.ht);
+    const sent = e
+      .planned(this.side, left, h.score[this.side] - h.score[1 - this.side]!, { i: this.idx, n: pf })
+      .on.filter((i) => i !== this.idx)
+      .sort((a, b) => near(a) - near(b) || a - b)
+      .map((i) => this.map[this.side].indexOf(i))
+      .find((k) => k >= 0 && !on.has(k) && h.box[this.side][k]!.pf < 6);
+    if (sent !== undefined) pick = sent;
     if (h.stops) [h.stops.since, h.stops.relief] = [h.n, pick];
     if (pick >= 0) {
       this.leaving = { why: said, name: roster[pick]!.n, id: roster[pick]!.id, since: left };
@@ -566,6 +579,8 @@ export class CareerGame {
       this.scene = { k: "timeout", ours: ev.team === this.side, text: this.toWhy, left: [this.eng.sides[this.side].to, this.eng.sides[1 - this.side]!.to] };
     }
     if (ev.k === "sub" && ev.team === this.side && !me && this.coach && this.leaving) {
+      const who = this.leaving.id;
+      this.cameOn = this.eng.sides[this.side].inp.pl.findIndex((p) => p.id === who);
       // (Out of a timeout he is on the bench already.)
       const from = h.events.slice(0, i).reverse().find((x) => x.k === "stop" || x.k === "foul");
       if (from?.k !== "stop" || from.why !== "timeout") this.scene = { k: "out", id: this.leaving.id, name: this.leaving.name, text: this.leaving.why.text };
