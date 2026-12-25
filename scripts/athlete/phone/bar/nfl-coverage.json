@@ -1,39 +1,25 @@
 {
- "swUp": [
-  "a joint jumps 0.17 in a frame"
- ],
+ "swUp": [],
  "swSpike": [],
  "swTip": [],
- "swHack": [
-  "a joint jumps 0.19 in a frame"
- ],
+ "swHack": [],
  "swHook": [],
- "swJab": [
-  "1 jerks, worst right hand 356 (ordinary man frame 2)",
-  "planted feet slide 0.27",
-  "right wrist in body, big man mirrored frame 7: 3.8 in deep"
- ],
+ "swJab": [],
  "swFly": [],
  "cvJam": [],
  "cvStab": [],
  "cvRide": [],
- "cvFlip": [
-  "a joint jumps 0.18 in a frame"
- ],
- "cvWhip": [
-  "a joint jumps 0.17 in a frame"
- ],
+ "cvFlip": [],
+ "cvWhip": [],
  "cvBreak": [],
  "cvPointBall": [],
  "ctPickSky": [],
  "ctPickCut": [],
  "ctPickLow": [
-  "planted feet slide 1.24",
-  "left wrist in thigh, big man frame 5: 2.9 in deep"
+  "planted feet slide 0.39",
+  "left wrist in thigh, big man frame 6: 2.9 in deep"
  ],
  "cvPunch": [],
  "cvClaw": [],
- "cvSpun": [
-  "planted feet slide 0.27"
- ]
+ "cvSpun": []
 }

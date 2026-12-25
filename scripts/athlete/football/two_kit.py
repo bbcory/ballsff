@@ -19,7 +19,7 @@ XD = dict(al=(1,), ar=(1,))
 XS = dict(al=(4.0, 0.9), ar=(4.0, 0.9))
 
 
-def draw(n, keys, vel=(2.4, 0.0), feet=None, tight=1.0, soft=1.0, knees=0.17, every=9.0, stance=5.4, wide=0.075, lift=None, push=0.8, yaw=0.0, start=(0, 0), swing=1.0, pump=1.0, loop=False, eyes=0.9, solid="big", touch=(), quick_=None):
+def draw(n, keys, vel=(2.4, 0.0), feet=None, tight=1.0, soft=1.0, knees=0.17, every=9.0, stance=5.4, wide=0.075, lift=None, push=0.8, yaw=0.0, start=(0, 0), swing=1.0, pump=1.0, loop=False, eyes=0.9, solid="wide", touch=(), quick_=None):
     """keys = [(frame, pose)...]. feet = None: the poses say where his feet are (as in act.py; he is standing); or a plan of steps
     (side, on, off, out, ahead, turn), and he runs before and after it."""
     m = Man(n, *vel, yaw, start)
@@ -96,8 +96,9 @@ def draw(n, keys, vel=(2.4, 0.0), feet=None, tight=1.0, soft=1.0, knees=0.17, ev
                 w = [(a - 4, 0), (a, 1), (b, 1), (b + 5, 0)] if a > 0 else ([(0, 1), (b, 1), (b + 5, 0)] if b < n else [(0, 1)])
                 m.hand(s, [(0, tuple(np.array(at_) * x))], [(0, tuple(np.array(fi, float) * x))], [(0, tuple(np.array(pa, float) * x))], [(0, tuple(np.array(el, float) * x))], w)
     m.head([(i, tuple(T["eye"][i])) for i in range(n)], eyes)
+    landed(m, loop)
     for j in range(6):
-        calm(m, loop, (quick_ or (0.122 if feet is None else 0.138)) - 0.003 * j, 0.062 - 0.002 * j)
+        calm(m, loop, (quick_ or (0.112 if feet is None else 0.126)) - 0.003 * j, 0.060 - 0.002 * j)
         if solid and j < 5:
             clear(m, solid, touch=touch)
     return m
@@ -145,6 +146,24 @@ def calm(m, loop=False, most=0.112, turn=0.058, tries=60):
             z = np.concatenate([q[1:], q[:1] if loop else q[-1:]])
             m.q[:, c] = slerp(q, slerp(p, z, 0.5), np.repeat((w * 0.6)[:, None], len(c), 1))
     return m
+
+
+def landed(m, loop=False):
+    """A foot counts as down from the frame after it gets there: the game pins it where it is when it is first said to be down,
+    and half a frame early that is still on its way."""
+    for b in (1, 2):
+        on = (m.c & b) > 0
+        was = np.concatenate([on[-1:] if loop else [True], on[:-1]])
+        m.c[on & ~was] &= ~b
+        # (For the first fifth of a second his feet are still half in the stride he comes from.)
+        if not loop and m.n > 14 and not (m.c[:6] & b).all():
+            m.c[:6] &= ~b
+    # ...and only while it really stands still on the grass.
+    w = m.world()
+    for b, s in ((1, "p"), (2, "n")):
+        d = np.linalg.norm(np.diff(w[:, I("toe" + s)][:, [0, 2]], axis=0), axis=1) * 30
+        go = np.maximum(np.concatenate([[0], d]), np.concatenate([d, [0]]))
+        m.c[go > 0.4] &= ~b
 
 
 def soft_step(m):

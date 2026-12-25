@@ -173,19 +173,19 @@ describe("what an arcade man feels like doing", () => {
       }
     }
   });
-  it("dunks a good many ways, every one of them here", () => {
+  it.each([["dunk", 20], ["layup", 19]])("has a good many of every %s, all of them here", (kind, least) => {
     const seen = new Set<string>();
     const p = (ath: number, ht: number) => ({ id: `d${ath}${ht}`, ht, a: { ath, hnd: 75 } }) as unknown as Parameters<typeof pickFinish>[0];
     for (const m of [p(92, 78), p(80, 83), p(74, 76)])
       for (let n = 0; n < 900; n += 3) {
-        const s = { kind: "dunk", n, wide: n % 60, right: true, oop: false, put: false, quick: n % 5 === 0, fast: n % 2 === 0, move: null } as unknown as Parameters<typeof pickFinish>[1];
+        const s = { kind, n, wide: n % 60, right: true, oop: false, put: false, quick: n % 5 === 0, fast: n % 2 === 0, move: null } as unknown as Parameters<typeof pickFinish>[1];
         const id = pickFinish(m, s, true, "", [], true).id;
         seen.add(id);
         expect(move(id).n, id).toBeGreaterThan(20);
         // With the switch off, only today's.
         expect(CLIPS[pickFinish(m, s, true).id]).toBeTruthy();
       }
-    expect(seen.size).toBeGreaterThanOrEqual(20);
+    expect(seen.size).toBeGreaterThanOrEqual(least);
   });
   it("has a jump shot for every man, and others for when he is on the move", () => {
     const seen = new Set<string>();

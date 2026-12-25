@@ -10,7 +10,11 @@ export interface Spot {
   w: number;
   /** He stays put: the others go round him. */
   fixed: boolean;
+  /** He is finishing at the rim: the one thing to look at, so nobody is drawn in front of him either. */
+  star?: boolean;
 }
+/** How far in front of him or behind (feet, the way the camera looks) a man still hides him. */
+const DEEP = 5;
 const MOST = 3;
 export class Room {
   private at: { x: number; z: number }[] = [];
@@ -40,6 +44,16 @@ export class Room {
           to[j]![0] += ux * gap * kb;
           to[j]![1] += uz * gap * kb;
         }
+    const star = men.findIndex((m) => m.star);
+    if (star >= 0) {
+      const s = men[star]!;
+      men.forEach((m, i) => {
+        if (i === star || m.fixed || Math.abs(m.z - s.z) > DEEP) return;
+        const dx = m.x + to[i]![0] - s.x;
+        const need = ((m.w + s.w) / 2) * 1.15;
+        if (Math.abs(dx) < need) to[i]![0] += (Math.abs(dx) > 0.15 ? Math.sign(dx) : i % 2 ? 1 : -1) * (need - Math.abs(dx));
+      });
+    }
     const k = snap ? 1 : 1 - Math.exp(-7 * dt);
     men.forEach((_, i) => {
       const l = Math.hypot(...to[i]!);

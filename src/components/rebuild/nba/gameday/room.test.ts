@@ -30,4 +30,9 @@ describe("room for wide men", () => {
       was = x;
     }
   });
+  it("clears the camera's view of a man finishing, and only his", () => {
+    const front = (star: boolean) => Math.abs(after([{ ...man(0, 0, true), star }, man(0.3, 4)])[1]!.x);
+    expect(front(true)).toBeGreaterThan(2.5);
+    expect(front(false)).toBeCloseTo(0.3, 5);
+  });
 });
