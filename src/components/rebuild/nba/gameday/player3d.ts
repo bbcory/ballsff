@@ -2953,7 +2953,7 @@ export class Rig {
       for (const i of [0, 1] as const) if (f.both || i === (f.mirror ? 0 : 1)) ath.stretch(i, _bp2.copy(cx.rim).addScaledVector(_bn.set(this.cos, 0, -this.sin), f.both ? (i ? -x : x) : 0), k);
     }
     // (Last of all: whatever has just been asked of his hands, they get there with some weight.)
-    if (!ball && whole && cx.has && this.onBallK[0]! + this.onBallK[1]! > 0.05) {
+    if (arcadeMoves() && !ball && whole && cx.has && this.onBallK[0]! + this.onBallK[1]! > 0.05) {
       // The ball goes with them.
       const by = _bs.set(0, 0, 0);
       for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), -this.ballW[h]!);
