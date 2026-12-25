@@ -544,7 +544,7 @@ function sweep(
 }
 const curlSize = (h: HairDef, level: Level) =>
   (isAfro(h) ? 0.0098 + h.len * 0.05 : h.strip ? 0.0105 : 0.0098 + h.len * 0.13) *
-  [1, 1.32, 1.5][level]!;
+  [1, 1.32, 1.75][level]!;
 /** Round curls packed over his head: a few big ones or a lot of small ones. */
 function curls(
   g: Pile,
@@ -559,11 +559,12 @@ function curls(
   const r0 = curlSize(h, level);
   const R = 0.095 + L;
   // As many as it takes to cover the hair with a little overlap.
-  const n = level === 2 ? 0 : Math.round((1.72 * 2 * R * R) / (r0 * r0 * 0.98));
+  const n = Math.round((1.72 * 2 * R * R) / (r0 * r0 * 0.98));
+  // (Across the floor a curl is a dozen faces: it is the bumpy outline that says curly.)
   const [U, V] = [
     [7, 3],
     [5, 2],
-    [5, 2],
+    [4, 2],
   ][level] as [number, number];
   const from = g.size;
   const rnd = (i: number, k: number) =>
@@ -582,7 +583,7 @@ function curls(
     if (h.strip || (here - down) / (0.06 * R) < steep) at.push([az, el]);
   }
   // Where it rolls in to his hairline it is steep: there curls are laid row over row up the slope.
-  if (!h.strip && level < 2) {
+  if (!h.strip) {
     const cols = Math.round((Math.PI * 2 * 0.1) / (r0 * 1.5));
     for (let c = 0; c < cols; c++) {
       const az = (c / cols) * Math.PI * 2;
@@ -688,7 +689,7 @@ function falls(
   const [steps, sides, over] = [
     [8, 6, 6],
     [5, 5, 4],
-    [3, 3, 2],
+    [3, 3, 4],
   ][level] as [number, number, number];
   const rnd = (i: number, k: number) =>
     (((Math.imul((i + 1) * 23 + k * 389 + seed, 2654435761) >>> 14) & 1023) / 1023) * 2 - 1;
@@ -1520,9 +1521,9 @@ export function makeArcade(
       h.len > 0.0068 &&
       !(h.locks && h.locks.go !== "bun" && h.locks.go !== "pony");
     // What shows between curls is lower and darker.
-    const under = curly && level < 2 ? curlSize(h, level) * 0.75 : 0;
+    const under = curly ? curlSize(h, level) * 0.75 : 0;
     mop(g, skull, plain, map, h, level, l.seed % 97, band, under);
-    if (level < 2 && curly) curls(g, skull, map, h, level, l.seed % 97, band);
+    if (curly) curls(g, skull, map, h, level, l.seed % 97, band);
     if (level < 2 && combed) sweep(g, skull, map, h, level, l.seed % 97, band);
     if (h.locks && /hang|ribbon|tails/.test(h.locks.go)) falls(g, skull, map, h, level, l.seed % 97, band);
     else if (h.locks) locks(g, skull, { map, level, seed: l.seed, band }, h.locks.twist ? h : { ...h, pat: "rows" });
