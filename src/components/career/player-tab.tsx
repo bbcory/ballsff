@@ -83,7 +83,7 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
       )}
       {open === "abilities" && p.pie && (
         <Page title="Choose your abilities" onBack={() => setOpen("pie")} foot={<button type="button" onClick={() => setOpen("pie")} className="rx-cta">Done</button>}>
-          <AbilityPicker table={t} pie={p.pie} onPie={(pie) => put({ ...p, pie, ...(p.sport === "nba" ? { sig: abilitiesOf(t, pie).main.ability.id } : {}) })} />
+          <AbilityPicker table={t} pie={p.pie} now={p.now} onPie={(pie) => put({ ...p, pie, ...(p.sport === "nba" ? { sig: abilitiesOf(t, pie).main.ability.id } : {}) })} />
         </Page>
       )}
       {open === "badges" && p.pie && <BadgeBoard table={t} defs={kit.engine.badges} p={p} stage={now.stage} feats={featsOf(save)} put={put} onBack={() => setOpen(null)} />}

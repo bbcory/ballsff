@@ -73,6 +73,8 @@ export const CALL_LASTS = 2.2;
 const CUT_WAIT = 0.22;
 export const BREAK = { perPoint: 0.034, noise: 0.85, big: 1.35, win: 0.4, even: -0.5, jump: -1.45, trail: 1.3, trailBig: 1.8 };
 
+/** Perks that take away a share of something: however many badges and abilities stack up, some of it is always left. */
+const PART: ReadonlySet<string> = new Set(["pressAcc", "moveAcc", "deepAcc", "shortAcc", "recover", "react", "secure"]);
 /** Career: seconds a quarterback rides the handoff on a run with a read. His window to pull it. */
 const READ_RIDE = 0.68;
 const A = (p: Player | undefined, k: AttrKey, d = 62) => p?.a[k] ?? d;
@@ -1639,7 +1641,8 @@ export class PlaySim {
 
   /** Career: what a badge is worth to this player (0 when he doesn't have it, and always 0 outside Career). */
   private pk(e: { id: string } | undefined | null, k: string): number {
-    return (e && this.o.perks?.[e.id]?.[k]) || 0;
+    const v = (e && this.o.perks?.[e.id]?.[k]) || 0;
+    return v > 0.85 && PART.has(k) ? 0.85 : v;
   }
   private fired = new Set<string>();
   /** Career: a badge just mattered. Said once a down per badge, for the flash on the field and the list after the game. */

@@ -64,6 +64,8 @@ export interface Kit {
 export interface Overlay {
   /** Career: the one man the person is playing (a ring and a pointer stay on him), and his next cut. */
   me?: string | undefined;
+  /** His takeover is on: its emblem, painted on the ground under him. */
+  under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined;
   cut?: { x: number; y: number; eta: number } | null | undefined;
   /** Slingshot: where the throw is aimed (yards), its kind and how settled the aim is (0–1). */
   aim?: { x: number; y: number; kind: "bullet" | "touch" | "lob"; settle: number; /** Free aim: nobody is locked on, the ball goes right here. */ free?: boolean; pull: [number, number, number, number]; /** Receiver the throw is locked onto, if any. */ on?: string | null } | undefined;
@@ -1057,6 +1059,16 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
       c.ellipse(sx, sy + v.s * 0.3, v.s * 1.3, v.s * 1.0, 0, 0, Math.PI * 2);
       c.stroke();
     }
+  }
+  const lit = o.under && o.me && sim.phase !== "done" ? sim.byId.get(o.me) : undefined;
+  if (lit && o.under) {
+    const [sx, sy] = toScreen(v, lit.x, lit.y);
+    const r = v.s * (2.7 + Math.sin(o.clock * 4) * 0.1);
+    c.save();
+    c.translate(sx, sy);
+    if (o.flip) c.rotate(Math.PI);
+    c.drawImage(o.under.canvas, -r, -r, r * 2, r * 2);
+    c.restore();
   }
   const party = !!sim.result?.td;
   for (const e of order) figure(c, v, e, kit, o.clock, sim.ball.held === e.id && !sim.ball.air, party && e.side === "o", o.fx?.acts.get(e.id));

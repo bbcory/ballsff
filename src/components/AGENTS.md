@@ -186,3 +186,7 @@
 ### The attribute board (Dec 24, 2026)
 - `career/builder.tsx` `SkillSliders`: the board on top (overall now, base and best for this pie and body, points left of the pool, spend the rest, back to minimums, where senior year starts) and one `Rating` card per attribute: slice color, minus and plus for single points, the bar for big moves, min and max under it, what the next point costs or opens, and a hatched end for what this build can't reach. Tapping the name opens the sheet with all four numbers. Both sports. Re-tooling between seasons (`budget`) keeps the old small header.
 - The pie pages show where each slice starts and tops out, and the overall the points can build.
+
+### Ability emblems (Dec 25, 2026)
+- `career/takeover.tsx` draws every ability: badge shape and color = the slice of the pie, icon = which one; solid = takeover, outlined = always on. The same drawing is the menu emblem, the in-game meter (`TakeoverMeter`), the call when it switches on (`TakeoverCall`) and the picture on the ground (`groundArt`, passed to the games as `under`; the games never import from career).
+- Icons are lucide outlines copied into `career/glyphs.ts` by `node scripts/career-glyphs.mjs`. New ability: add its icon name in `slices.ts`, run that, and `pie.test.ts` checks that nobody at the position has it already.
