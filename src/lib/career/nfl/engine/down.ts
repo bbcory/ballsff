@@ -185,6 +185,9 @@ export class CareerDown {
     // The men the computer plays.
     this.sawThrow();
     const caught = sim.phase === "run" && sim.o.play.kind !== "run" && !sim.scramble && sim.ball.held !== sim.qb.id;
+    // A handoff: the back runs it himself, and a thumb left on the stick must not steer him (it used to send him backwards).
+    // (After a catch the computer's man steers with that same stick: cpuCarry.)
+    if (this.job === "qb" && sim.o.play.kind === "run" && sim.phase === "run" && !this.mine && sim.steering) sim.steerDir(0, 0);
     if (caught && !this.mine) cpuCarry(sim);
     else if (this.job === "def") botStep(sim);
     else if (sim.phase === "live" && this.job === "skill") cpuQuarterback(sim, me, this.s.chem, this.s.fed ?? 0);

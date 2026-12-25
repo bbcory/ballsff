@@ -288,6 +288,33 @@ describe("career football: one down, graded on his own job", () => {
     expect(sharp.yards).toBeGreaterThan(idle.yards);
   }, 60_000);
 
+  it("a quarterback's thumb left on the stick doesn't steer the back he handed it to", () => {
+    const backs = RUN_PLAYS.filter((p) => p.run?.carrier === "RB");
+    const go = (dx: number, dy: number) => {
+      const yards: number[] = [];
+      let out = 0;
+      for (let k = 0; k < 90; k++) {
+        const d = down("QB", L(6).QB.id, k, backs[k % backs.length]!);
+        d.sim.snap();
+        for (let i = 0; i < 1500 && !d.sim.result; i++) {
+          // (What the screen used to pass on: the stick as it was when he took the snap, and again as it moved.)
+          if ((dx || dy) && d.sim.phase === "run" && i % 9 === 0) d.sim.steerDir(dx, dy);
+          d.step();
+        }
+        yards.push(d.sim.result!.yards);
+        out += +(d.sim.result!.note === "Out of bounds");
+      }
+      return { mean: yards.reduce((a, b) => a + b, 0) / yards.length, worst: Math.min(...yards), out };
+    };
+    const alone = go(0, 0);
+    for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0]] as const) {
+      const r = go(dx, dy);
+      expect(r.worst).toBeGreaterThan(-9);
+      expect(r.mean).toBeGreaterThan(alone.mean - 2);
+      expect(r.out).toBeLessThan(9);
+    }
+  }, 60_000);
+
   it("an edge rusher who reads his blocker gets home more than one who guesses, on runs too", () => {
     const edge = L(20).EDGE[0]!;
     const free = (right: boolean, run: boolean) => {

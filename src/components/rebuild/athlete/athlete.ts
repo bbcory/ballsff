@@ -590,6 +590,7 @@ const _k5 = new THREE.Vector3();
 /** How quickly a hand is eased out of him (a second). */
 const OUT_FAST = 20;
 const _km = new THREE.Matrix4();
+const _m3 = new THREE.Matrix3();
 const NO_HANDS = [false, false] as const;
 
 export interface Going {
@@ -1256,6 +1257,7 @@ export class Athlete {
       const up = Math.max(rise, low < 0 ? -low : 0, this.clear[s]! * 0.034 * H - (toe.y - floorY));
       if (sank || off.lengthSq() > 1e-6 || up > 0) this.bend(l, _t.copy(an).add(off).setY(an.y + up), true);
     }
+    this.regrounded();
     // (Feet have weight too, and stay above the floor.)
     if (this.solid && dt > 0) for (const s of [0, 1] as const) this.carryOn(2 + s, s ? BI.footn : BI.footp, s ? BI.thighn : BI.thighp, dt, snap, 28, 0.04);
     // Hands: on what they hold.
@@ -1543,6 +1545,24 @@ export class Athlete {
     this.carryOn(1, BI.handn, BI.armn, dt, snap, w);
     this.keepOut(NO_HANDS, dt, snap);
     this.wrists(ball);
+  }
+  private rootWas = new THREE.Matrix4();
+  private hadGround = false;
+  /** A move on ground of its own puts his middle somewhere else and turns it, while he himself has not moved. What `flows`
+   *  remembers is measured from there, so it is measured again: or every hand and foot would seem to have jumped, and be flung. */
+  private regrounded() {
+    if (!this.solid) return;
+    this.root.updateWorldMatrix(true, false);
+    if (this.ground || this.hadGround) {
+      const by = _km.copy(this.root.matrixWorld).invert().multiply(this.rootWas);
+      const turn = _m3.setFromMatrix4(by);
+      for (const h of this.flows) {
+        for (const v of [h.raw, h.shown]) v.multiplyScalar(this.H).applyMatrix4(by).divideScalar(this.H);
+        for (const v of [h.rv, h.v, h.off, h.offV]) v.applyMatrix3(turn);
+      }
+    }
+    this.hadGround = !!this.ground;
+    this.rootWas.copy(this.root.matrixWorld);
   }
   private watch(i: number, end: number, dt: number) {
     const h = this.flows[i]!;
