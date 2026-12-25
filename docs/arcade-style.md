@@ -33,6 +33,21 @@ triangles, texture or time on it. If a shape doesn't read there, make it bigger.
 60 frames a second on an iPhone with both teams on. Each area keeps to the draw calls and triangles it uses today, or fewer.
 Download for each sport grows by 1 MB at the most.
 
+## The switch
+Everything new sits behind `arcadeOn()` (`src/lib/rebuild/arcade.ts`), which starts **off**. Off must look and run exactly as
+it does today: put new drawing in new files and branch once, where a scene is made. Never both loaded at once.
+
+## Techniques to use (only where they clearly look better)
+- **Yes:** rounded, beveled edges; shapes built in code with variation; a different roughness and shine for hardwood, rubber,
+  cloth, leather, metal; glowing screens, signs and lamps; soft shadows with a dark contact shadow; dust and confetti; bloom,
+  then one color finish; crowds and anything repeated drawn in one go; light beams.
+- **Careful:** real glass only for the backboard and only if a phone can afford it. Blur only on close-ups nobody is
+  controlling. Small bumps only where they read from the game's camera.
+- **No:** water, and any fine photo texture.
+- If a phone struggles, effects turn themselves off, dearest first: glass and blur, then beams, bloom, crowd detail.
+- Looks only: nothing about how the game plays changes. Each player keeps his skin tone, hair, body type and face picks.
+- Before and after pictures from the same camera. If the new one isn't clearly better, fix it or drop it.
+
 ## Not allowed
 Real player likenesses, league or team logos, brands, betting or cash wording, anything bought, any source art in this public
 repository. Colors for app screens still come from the theme; 3D paint may be fixed values.
