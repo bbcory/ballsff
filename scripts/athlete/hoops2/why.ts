@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
 import { BI, loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { BONES, JOINTS, PARENT } from "@/components/rebuild/athlete/athlete-data";
 import { loadHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
@@ -12,6 +13,8 @@ await Promise.all([loadAthletes("nba"), arcadeReady(), loadHero(1), loadHero(2),
 const man = (i: number) => ({ id: "c" + i, n: "M Player", j: String(4 + i * 3), p: ["PG", "SG", "SF", "PF", "C"][i % 5], ht: 74 + (i % 5) * 3, wt: 190 + (i % 5) * 18, a: new Proxy({}, { get: () => 78, has: () => true }), td: { us: 50, t3: 40, rim: 60, fd: 50 } });
 const kits = [{ c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morristown", name: "Morris" }, { c: "#1d4f91", c2: "#f4f4f2", ab: "HAR", city: "Harbor", name: "Harbor" }] as [never, never];
 const court = new Court3D(document.getElementById("c") as HTMLCanvasElement, kits[0], kits[1]) as any; court.resize(320, 180);
+/** Where the mixed pose itself has his hands, before anything is laid over it. */
+const raw = (P: Float32Array) => { const Q: THREE.Quaternion[] = [], X: THREE.Vector3[] = []; BONES.forEach((_, i) => { const p = PARENT[i]!, q = new THREE.Quaternion().fromArray(P, i * 4); const j = new THREE.Vector3(...(JOINTS[i] as [number, number, number])); if (p < 0) { Q.push(q); X.push(new THREE.Vector3(P[100], P[101], P[102])); } else { Q.push(Q[p]!.clone().multiply(q)); X.push(X[p]!.clone().add(j.sub(new THREE.Vector3(...(JOINTS[p] as [number, number, number]))).applyQuaternion(Q[p]!))); } }); return [BI.handp, BI.handn].map((b) => X[b]!.toArray().map((x) => (x * 6.5).toFixed(2)).join(" ")); };
 const lines: string[] = [], by = new Map<number, [number, number][]>();
 for (const a of (q.get("at") ?? "3:19.8:8").split(",")) { const [s, t, w] = a.split(":").map(Number); (by.get(s!) ?? by.set(s!, []).get(s!)!).push([t!, w!]); }
 for (const [seed, list] of by) {
@@ -22,7 +25,7 @@ for (const [seed, list] of by) {
     for (const [t, w] of list) if (Math.abs(f - t * 60) <= 4) {
       const rig = court.rigs[w], ath = rig.ath, e = sim.ents[w], st = ath.strides; ath.root.updateMatrixWorld(true);
       const h = [BI.handp, BI.handn].map((b) => ath.root.worldToLocal(ath.bones[b].getWorldPosition(new THREE.Vector3())).toArray().map((x: number) => x.toFixed(2)).join(" "));
-      lines.push(`${seed}:${t}:${w} f${f} L ${h[0]} | R ${h[1]} | playing ${ath.playing} k ${ath.one?.k?.toFixed(2)} cut ${!!ath.cut} | stood ${st?.stood} was ${st?.stoodWas} k ${st?.stoodK?.toFixed(2)} | v ${ath.going.toFixed(2)} low ${st?.low?.toFixed(2)} up ${ath.handsUp.toFixed(2)} | want ${JSON.stringify(rig.stood)} stun ${e.stun} yaw ${rig.yaw.toFixed(2)} root ${ath.root.position.x.toFixed(2)} ${ath.root.position.z.toFixed(2)} snap ${rig.fresh}`);
+      lines.push(`${seed}:${t}:${w} f${f} L ${h[0]} | R ${h[1]} | raw L ${raw(ath.pose)[0]} R ${raw(ath.pose)[1]} arm ${Array.from(ath.pose.slice(BI.armp * 4, BI.armp * 4 + 4) as Float32Array).map((x) => x.toFixed(2)).join(" ")} | playing ${ath.playing} k ${ath.one?.k?.toFixed(2)} cut ${!!ath.cut} | stood ${st?.stood} was ${st?.stoodWas} k ${st?.stoodK?.toFixed(2)} | v ${ath.going.toFixed(2)} low ${st?.low?.toFixed(2)} up ${ath.handsUp.toFixed(2)} | want ${JSON.stringify(rig.stood)}`);
     }
   }
 }

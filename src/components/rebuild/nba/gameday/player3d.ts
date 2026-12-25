@@ -2559,7 +2559,8 @@ export class Rig {
     this.root.updateMatrixWorld(true);
     if (this.ath) this.embody(this.ath, e, cx, dt, snap, vf, vr, guard && !has && !s, has && dribbling, s && s.rel < 0 ? s.t / s.ideal : s ? s.t / s.ideal : -1, clock, guard, cx.ballState === "held");
 
-    if (this.ath && !snap) this.small(this.ath, e, cx, dt, sp);
+    // (The arcade ways of waiting and guarding have their own calls and jabs: a hand pulled out of one of them goes through him.)
+    if (this.ath && !snap && !arcadeMoves()) this.small(this.ath, e, cx, dt, sp);
 
     // A soft dark patch under him (the real shadow comes from the light).
     this.blob.position.set(wx + this.slipX, 0.025, wz + this.slipZ);
