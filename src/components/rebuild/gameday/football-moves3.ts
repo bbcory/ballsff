@@ -84,3 +84,13 @@ export function runOf(kind: RunKind, m: Man, heavy: boolean, when: number): Read
   for (const [k, of] of Object.entries(r)) if (heavy === (k === "goPound") || k === "goJog") out[k] = ready(choose(of, m.seed, when), "nfl");
   return out;
 }
+
+/** The kick (pack nfl-kicks). `yards` = how far a field goal is, null for a punt. Every one leaves his foot at the same moment. (Only asked with the arcade look on.) */
+export function kickOf(yards: number | null, m: Man, when: number): string {
+  if (yards === null) return ready(choose([["kkPuntHang", 1], ["kkPunt", 0.5]], m.seed, when), "nfl");
+  return ready(yards > 44 ? "kkLong" : yards < 30 ? "kkChip" : choose([["kkGoal", 0.7], ["kkGoal2", 0.5], ["kkLong", 0.6]], m.seed, when), "nfl");
+}
+/** How the kicker and his holder wait for it. */
+export const kickWait = (id: string, m: Man, when: number) => (arcadeFootball() && (id === "kkReady" || id === "kkHold") ? ready(choose(id === "kkReady" ? [["kkReady", 0.4], ["kkAim", 1]] : [["kkHold", 0.5], ["kkSpot", 1]], m.seed, when), "nfl") : id);
+/** Which of the seven up front go up for a field goal: two of the middle three, and never the same two all day. */
+export const blockers = (when: number): number[] => (arcadeFootball() ? [2, 3, 4].filter((i) => i !== 2 + (five(when, 29) % 3)) : []);
