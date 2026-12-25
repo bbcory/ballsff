@@ -34,7 +34,7 @@ const v = new THREE.Vector3(), M = new THREE.Matrix4(), W = (b: THREE.Bone) => b
 let bad = 0;
 for (const m of list) {
   if (only.length && !only.includes(m.id)) continue;
-  const w = { bend: [0, ""], side: [0, ""], elbow: [0, ""], hands: [99, ""], ball: [0, ""] } as Record<string, [number, string]>; let out = 0, all = 0;
+  const w = { bend: [0, ""], side: [0, ""], elbow: [0, ""], hands: [99, ""], ball: [0, ""] } as Record<string, [number, string]>; let out = 0, all = 0, face = 0;
   const say = (k: string, x: number, at: string, less = false) => { if (less ? x < w[k]![0] : x > w[k]![0]) w[k] = [x, at]; };
   for (const { name, ath, body, rest } of men) {
     ath.stop(); ath.root.position.set(0, 0, 0); ath.root.rotation.y = 0;
@@ -56,6 +56,7 @@ for (const m of list) {
         say("bend", Math.abs(deg(Math.atan2(fore.dot(palm), fore.dot(hand)))), `${side} ${at}`);
         P.push([el.clone().lerp(ha, 0.5), el.clone().lerp(ha, 0.8), ha, ha.clone().lerp(fi, 0.8)]);
         all++; if (el.clone().sub(sh).normalize().dot(fore) > Math.cos(0.3) && Math.abs(ha.y - sh.y) < 0.12 * H) out++;
+        { const head = W(ath.bones[BI.head]!); head.y += 0.03 * H; const q = ath.root.worldToLocal(ha.clone().lerp(fi, 0.6)).sub(ath.root.worldToLocal(head)); if (q.z > 0 && Math.abs(q.x) < 0.07 * H && Math.abs(q.y) < 0.09 * H) face++; }
         for (const [what, p] of [["elbow", el], ["forearm", el.clone().lerp(ha, 0.35)], ["forearm", el.clone().lerp(ha, 0.7)]] as const)
           for (const b of [BI.hips, BI.spine, BI.chest, BI.head, BI.thighp, BI.thighn]) {
             v.copy(p).applyMatrix4(M.copy(ath.bones[b]!.matrixWorld).invert()).divideScalar(H).add(rest[b]!);
@@ -70,6 +71,6 @@ for (const m of list) {
   }
   const why = [w["bend"]![0] > LIMIT.bend && `wrist bent ${w["bend"]![0].toFixed(0)} (${w["bend"]![1]})`, w["side"]![0] > LIMIT.side && `wrist sideways ${w["side"]![0].toFixed(0)} (${w["side"]![1]})`, w["elbow"]![0] > LIMIT.elbow && `${w["elbow"]![1]}: ${w["elbow"]![0].toFixed(1)} in`, w["hands"]![0] < LIMIT.hands && `hands ${w["hands"]![0].toFixed(1)} in apart (${w["hands"]![1]})`, w["ball"]![0] > LIMIT.ball && `ball ${w["ball"]![0].toFixed(1)} in off his palm (${w["ball"]![1]})`].filter(Boolean);
   if (why.length) bad++;
-  console.log(`${why.length ? "LOOK" : "ok  "} ${m.id.padEnd(10)} straight out ${(out / all * 100).toFixed(0).padStart(3)}%  ${why.join("; ")}`);
+  console.log(`${why.length ? "LOOK" : "ok  "} ${m.id.padEnd(10)} straight out ${(out / all * 100).toFixed(0).padStart(3)}%  face ${(face / all * 100).toFixed(0).padStart(3)}%  ${why.join("; ")}`);
 }
 console.log(`${pack}: ${bad} to look at`);
