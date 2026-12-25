@@ -50,8 +50,7 @@ def pound(beats, hip, out, free, wide=0.2, stag=0.08, lean=0.32, bob=0.034, dip=
         else:
             pit = heels * w * (0.45 + 0.55 * rise)
             at = np.stack([np.full(n, side * wide), np.full(n, FL), np.full(n, side * stag)], 1)
-        at = at.copy()
-        at[:, 1] = np.maximum(at[:, 1], FL + 0.085 * np.sin(np.clip(pit, 0, 1.2)))
+        at = m.pivot(s, at, pit, np.full(n, turn * 0.4))
         m.place(s, at, pit, np.full(n, turn * 0.4), 0.55)
     # the ball
     top = ring([((k + 0.92) / beats, p) for k, p in enumerate(out)], n)
@@ -87,12 +86,8 @@ def pound(beats, hip, out, free, wide=0.2, stag=0.08, lean=0.32, bob=0.034, dip=
     ks = [(k[0], *[flip(v) for v in k[1:]]) for k in free]
     m.arm("p", c + rot(g, ring([(k[0], k[1]) for k in ks], n) - JP[ID["chest"]]), mul(g, spin([(k[0], k[2], k[3]) for k in ks], n)), rot(g, ring([(k[0], k[4]) for k in ks], n)))
     m.head([(i, tuple(v)) for i, v in enumerate(ring(list(look), n))], 0.95)
-    m.c[:] = 3
-    G, P = fk(m.q, m.h)
-    F_ = feet(G, P)
-    for k, s in enumerate("pn"):
-        up = F_[s]["toe"] - 0.0135 > 0.02
-        m.c[up] &= ~(1 << k)
+    m.c = np.zeros(n, int)
+    m.footing()
     return dict(q=same_side(norm(m.q)), h=m.h, c=m.c, v=(0.0, 0.0), loop=True, ball=ball, grip=grip)
 
 

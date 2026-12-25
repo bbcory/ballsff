@@ -8,6 +8,7 @@
  */
 import { BONES } from "./athlete-data";
 import { ARCADE } from "./arcade-moves-data";
+import { packClip } from "./packs";
 
 const NB = BONES.length;
 const POSE = NB * 4 + 5;
@@ -46,7 +47,7 @@ export type Add = (out: Float32Array, id: string, u: number, w: number, mirror: 
 /** The strides forward, by speed. */
 const AHEAD = ["walk", "jog", "run", "sprint"] as const;
 const SPEED = AHEAD.map((k) => ARCADE[`a_${k}`]!.v[1]);
-const secs = (id: string) => ARCADE[id]!.n / 30;
+const secs = (id: string) => (ARCADE[id] ?? packClip(id, "nba") ?? ARCADE.hset!).n / 30;
 /** Seconds a bounce takes on the spot (arcade_handle.py). */
 const BOUNCE = 0.6;
 /** A weight on a spring. */
@@ -182,7 +183,7 @@ export class ArcadeWalk {
       const at = (x: string, w: number) => {
         if (w < 0.004) return;
         const beats = Math.round(secs(x) / BOUNCE);
-        if (ARCADE[x]!.b !== undefined) {
+        if (!ARCADE[x] || ARCADE[x]!.b !== undefined) {
           // (Loops of a few bounces, all in time with his stride. In his left hand it is half a bounce on.)
           this.add(P, x, (this.beats + this.u) / beats, w * this.over, false);
           this.add(P, x, (this.beats + this.u + 0.5) / beats - 0.5, w * (1 - this.over), true);

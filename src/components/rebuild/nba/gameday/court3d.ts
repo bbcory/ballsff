@@ -12,6 +12,7 @@
 import * as THREE from "three";
 import { Finishes } from "./finishes";
 import { arcadeMoves } from "@/components/rebuild/athlete/athlete";
+import { Room } from "./room";
 import { packsSoon } from "@/components/rebuild/athlete/packs";
 import { celebrates, feel } from "./acts";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -433,6 +434,7 @@ export class Court3D {
   private threat = new THREE.Vector3();
   private lastBall = new THREE.Vector3();
   private rigs: Rig[] = [];
+  private readonly room = new Room();
   private finishes = new Finishes();
   /** Another phone is showing this same game: what the players do must match it. */
   set twoPhones(on: boolean) {
@@ -1334,6 +1336,15 @@ export class Court3D {
     cx.rim.set(0, CT.rimH, flip ? CT.len - CT.rimY : CT.rimY);
     const holder = b.state === "held" ? b.holder : -1;
     if (holder >= 0) cx.ball.copy(this.lastBall);
+    if (arcadeMoves()) {
+      // (Whoever has it, is shooting it or is about to catch it stays where the game has him.)
+      const at = this.room.step(
+        sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), w: 2.3 + clamp((e.pl.wt - 180) / 100, 0, 1) * 0.4, fixed: holder === i || !!e.shot || (b.state === "pass" && b.to === i) || (this.rigs[i]!.up > 0.3 && e.jump <= 0) })),
+        dt,
+        this.snap || this.swing <= dt,
+      );
+      at.forEach((p, i) => ([this.rigs[i]!.aside.x, this.rigs[i]!.aside.z] = [p.x, p.z]));
+    }
     for (let i = 0; i < sim.ents.length; i++) {
       const e = sim.ents[i]!;
       cx.has = holder === i;
