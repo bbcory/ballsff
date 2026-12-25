@@ -5,6 +5,7 @@ import { ChevronRight, Heart, MessageCircle, Mic, Phone, PhoneOff, X } from "luc
 import type { CareerPlayer } from "@/lib/career/contract";
 import type { Played } from "@/lib/career/story/types";
 import { haptic } from "@/lib/haptics";
+import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 
 const initials = (n: string) => n.replace(/^Coach /, "").split(" ").map((x) => x[0]).slice(0, 2).join("");
@@ -32,6 +33,7 @@ const HANDLES = ["benchwarmer", "sect104_", "keepitreal", "fridaynights", "thefi
 export function StoryView({ scene, me, colors, onDone, onSkipAll, more }: { scene: Played; me: CareerPlayer; colors: { c: string; c2: string; word: string }; onDone: (pick?: string) => void; /** Reads everything waiting without showing it. */ onSkipAll: () => void; /** How many are waiting after this one. */ more: number }) {
   const [shown, setShown] = useState(1);
   const [pick, setPick] = useState<string | null>(null);
+  const arcade = useArcade();
   const end = useRef<HTMLDivElement>(null);
   const lines = linesOf(scene, pick);
   const all = shown >= lines.length;
@@ -168,12 +170,16 @@ export function StoryView({ scene, me, colors, onDone, onSkipAll, more }: { scen
     const mic = scene.kind === "press" || scene.kind === "interview";
     const place = show ? "show" : call ? "call" : mic && !scene.place ? "press" : scene.place;
     body = (
-      <div className="cr-stage" data-place={place} data-kind={scene.kind} onClick={tap}>
-        <div className="cr-stage-bg" aria-hidden>
-          <i />
-          <i />
-          <i />
-        </div>
+      <div className="cr-stage" data-place={place} data-kind={scene.kind} data-arcade={arcade} onClick={tap}>
+        {arcade ? (
+          <ArcadePlace place={place ?? "rays"} c={colors.c} c2={colors.c2} />
+        ) : (
+          <div className="cr-stage-bg" aria-hidden>
+            <i />
+            <i />
+            <i />
+          </div>
+        )}
         {place && SUITED.has(place) && <Figure player={me} colors={colors} className="cr-stage-fig" />}
         {place === "press" && (
           <div className="cr-stage-desk" aria-hidden style={{ "--tc": colors.c } as React.CSSProperties}>
