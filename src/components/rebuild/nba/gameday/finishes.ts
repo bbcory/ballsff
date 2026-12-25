@@ -67,6 +67,8 @@ export const DUNKS: Row[] = [
   { id: "d_round", w: (p, s) => when(p.a.ath >= 68, 1.5, 0.5) * when(s.quick, 0.5, 1), hang: 0.4 },
   { id: "d_glide", w: (p, s) => when(p.a.ath >= 74 && p.ht <= 82, 1.7, 0.2) * when(s.fast, 1.8, 1) * when(s.quick, 0, 1), hang: 0.2 },
 ];
+/** The ones he does with both hands. */
+const BOTH = new Set(["d_axe", "d_eagle", "d_cannon", "d_hammer", "d_split", "d_knees", "d_drop", "d_puttwo", "d_ooptwo"]);
 /** The arcade's own, from the pack nba-dunks (scripts/athlete/anim/arcade_dunks.py): only with that set in. */
 const SHOW = (
   [
@@ -81,14 +83,33 @@ const SHOW = (
     ["d_axe", (p) => when(big(p), 2.2, 1), 0.6],
     ["d_eagle", (p) => when(big(p), 1.8, 1.2), 0.6],
     ["d_cannon", (p) => when(big(p), 1.6, 1.2), 0.55],
+    ["d_hammer", (p, s) => when(big(p), 2, 1.2) * when(s.fast, 0.8, 1), 0.6],
+    ["d_side", (p, s) => when(s.wide > 30, 2.2, 0.5) * when(p.a.ath >= 70, 1, 0.4), 0.3],
+    ["d_scoop", (p, s) => when(p.a.ath >= 80, 1.4) * when(s.fast, 2, 0.6) * when(s.quick, 0, 1), 0.25],
+    ["d_split", (p) => when(p.a.ath >= 74 && !big(p), 1.5, 0.2), 0.45],
+    ["d_star", (p, s) => when(p.a.ath >= 72, 1.4, 0.3) * when(s.quick, 0.5, 1), 0.4],
+    ["d_knees", (p) => when(p.a.ath >= 70, 1.3, 0.4), 0.5],
+    ["d_lean", (p, s) => when(s.quick, 1.4, 1) * when(big(p), 0.4, 1.2), 0.3],
+    ["d_quick", (p, s) => when(s.quick, 2.4, 0.5) * when(big(p), 0.6, 1), 0.15],
+    ["d_drop", (p, s) => when(big(p), 2.4) * when(s.fast, 0, 1), 0.5],
   ] as [string, Row["w"], number][]
-).map(([id, w, hang]): Row => ({ id: id as Move, w, hang, ...(["d_axe", "d_eagle", "d_cannon"].includes(id) ? { both: true as const } : {}), ...(id === "d_switch" ? { left: true as const } : {}) }));
+).map(([id, w, hang]): Row => ({ id: id as Move, w, hang, ...(BOTH.has(id) ? { both: true as const } : {}), ...(id === "d_switch" ? { left: true as const } : {}) }));
 /** Caught in the air, and put straight back. */
 const OOPS: Row[] = [
   { id: "d_oop", w: () => 3, hang: 0.45 },
   { id: "d_two", w: (p) => when(big(p), 2, 1), both: true, hang: 0.6 },
   { id: "d_rev", w: (p) => when(p.a.ath >= 76, 1.4), both: true, hang: 0.4 },
   { id: "d_toma", w: (p) => when(p.a.ath >= 80, 1.2), hang: 0.4 },
+];
+/** The arcade's own of those. */
+const LOBS: Row[] = [
+  { id: "d_ooptwo" as Move, w: (p) => when(big(p), 3, 2), both: true, hang: 0.6 },
+  { id: "d_oopback" as Move, w: (p) => when(p.a.ath >= 74, 2.4, 0.4), hang: 0.4 },
+  { id: "d_oopside" as Move, w: (p, s) => when(s.wide > 25, 2.4, 1.2), hang: 0.4 },
+];
+const BACKS: Row[] = [
+  { id: "d_putone" as Move, w: (p) => when(big(p), 1.6, 2.4), hang: 0.3 },
+  { id: "d_puttwo" as Move, w: (p) => when(big(p), 3, 1.2), both: true, hang: 0.5 },
 ];
 const PUTS: Row[] = [
   { id: "d_put", w: () => 3, hang: 0.3 },
@@ -226,7 +247,7 @@ export function roll(...of: (string | number)[]): number {
 export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: readonly string[] = [], arcade = false): Finish {
   if (s.kind === "jumper" || s.kind === "ft") return pickShot(p, s, righty, st, not[0], arcade);
   const set = s.foot ? ([`l_${s.foot}`] as Move[]) : CHOSEN[st];
-  const rows = set ? set.map((id) => (arcade && STEPPED.get(id)) || ROW.get(id)!) : s.kind === "layup" ? (p.cx ? PLAIN_LAY.map((id) => ROW.get(id)!) : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? OOPS : s.put ? PUTS : arcade ? [...DUNKS, ...SHOW] : DUNKS;
+  const rows = set ? set.map((id) => (arcade && STEPPED.get(id)) || ROW.get(id)!) : s.kind === "layup" ? (p.cx ? PLAIN_LAY.map((id) => ROW.get(id)!) : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? (arcade ? [...OOPS, ...LOBS] : OOPS) : s.put ? (arcade ? [...PUTS, ...BACKS] : PUTS) : arcade ? [...DUNKS, ...SHOW] : DUNKS;
   // Everybody leans to a few of his own.
   const at = rows.map((r) => ({ r, w: (set ? 1 : r.w(p, s)) * (0.45 + 1.4 * roll(p.id, r.id)) }));
   let open = at.filter((x) => x.w > 0);

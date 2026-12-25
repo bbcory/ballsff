@@ -101,7 +101,7 @@ def shot(L=8, R=20, N=31, E=43, air="plain", lean=0.0, low=0.385, top=(-0.06, 1.
     # the hand stays up there, wrist over, till he has landed
     x, y, z = e
     held(m, "n", right or [(0, SIDE, HIP), (L * 0.6, LOAD, HIP), (L + 2, ((-0.25, -0.8, -0.55), (0.05, 0.95, 0.1)), (-0.7, -0.6, 0.3)), (S, WAITER, (-0.45, -0.3, 0.85)), (R, PUSH, (-0.4, -0.3, 0.85))], R,
-        [(0, (x, y - 0.03, z - 0.02), (0, -0.45, 0.9), (0, -0.9, -0.45)), (N, (x - 0.06, y - 0.05, z + 0.03), (0, -0.72, 0.7), (0, -0.7, -0.72)), (N + 5 + late, (x - 0.13, y - 0.2, z + 0.1), (0, -0.7, 0.7), (0, -0.7, -0.7)), (E, *READY[:3])], 2, t)
+        [(0, (x, y - 0.03, z - 0.02), (0, -0.45, 0.9), (0, -0.9, -0.45)), (N - 4, (x - 0.04, y - 0.05, z + 0.03), (0, -0.72, 0.7), (0, -0.7, -0.72)), (N + 4 + late, (-0.24, 0.60, 0.23), (0, -0.1, 1), (0.5, -0.8, 0.2)), (E, *READY[:3])], 2, t)
     g = (0.0, 0.75, 0.65)
     held(m, "p", left if left is not None else [(0, BOTH, HIP), (L, ((-0.95, -0.2, -0.1), g), (-0.9, -0.5, 0.1)), (S, ((-0.98, -0.05, 0.05), (0, 0.95, 0.2)), (-0.95, -0.3, 0.2))], R - off,
         guide or [(0, (-0.17, 1.04, 0.13), (0, 0.95, 0.3), (1, 0, 0)), (R + 5, (-0.25, 0.99, 0.14), (-0.3, 0.8, 0.5), (0.9, -0.2, 0.3)), (N + 3, (-0.36, 0.76, 0.05), (-0.8, 0.2, 0.55), (0.2, -0.9, 0.3)), (E, *READY[:3])], 4, t)
@@ -220,6 +220,14 @@ def handles():
         m.ball = curve(ball, n)
         t = np.arange(n)
         held(m, "n", right, give[0], [(0, *(off if left[0] else low)[:3])], 4)
+        if left[0]:
+            # (Where his guard is goes by his chest, and he is down in a crouch: kept at one height it would be a straight arm.)
+            on = m.q.copy()
+            free(m, "n", [(0, low), (give[0] + 3, low), (min(give[0] + 9, n - 1), off)])
+            w = np.clip((t - give[0]) / 8, 0, 1)
+            w = w * w * (3 - 2 * w)
+            for b in ("clav", "arm", "fore", "twist", "hand"):
+                m.q[:, ID[b + "n"]] = slerp(on[:, ID[b + "n"]], m.q[:, ID[b + "n"]], w)
         if left[0]:
             held(m, "p", left[0], 999, [(0, *off[:3])])
             keep = m.q.copy()

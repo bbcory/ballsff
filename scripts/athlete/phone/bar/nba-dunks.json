@@ -11,5 +11,21 @@
  "d_pike": [],
  "d_walk": [],
  "d_pump": [],
- "d_switch": []
+ "d_switch": [],
+ "d_hammer": [],
+ "d_side": [],
+ "d_scoop": [],
+ "d_split": [],
+ "d_star": [],
+ "d_knees": [],
+ "d_lean": [],
+ "d_putone": [],
+ "d_puttwo": [],
+ "d_ooptwo": [
+  "ball 19.5 in between a hand and the ball (big man frame 5)"
+ ],
+ "d_oopback": [],
+ "d_oopside": [],
+ "d_quick": [],
+ "d_drop": []
 }

@@ -619,6 +619,8 @@ export interface Going {
   from?: readonly [x: number, z: number, yaw: number] | null;
   /** Football's arcade set: he gets about by the drawn strides and not the recordings ("heavy" = a lineman's). */
   arcade?: "light" | "heavy" | null;
+  /** A football runner's own ways of running, by the core stride each stands in for. */
+  run?: Readonly<Record<string, string>> | null;
   /** Basketball: which standing loop he settles into (or the ordinary one). */
   stand?: Move;
   /** The arcade way: which standing dribble, and how he guards and slides. */
@@ -914,9 +916,10 @@ export class Athlete {
     // (From one way of going into another over a few frames: a man being pushed about changes his mind all the time.)
     const e = g.snap || this.calm >= 1 ? 1 : 1 - Math.exp(-9 * g.dt);
     for (const m of this.ways) m.k *= 1 - e;
-    for (const [id, k, mirror] of of) {
+    for (const [gait, k, mirror] of of) {
+      const id = g.run?.[gait] ?? gait;
       let m = this.ways.find((x) => x.id === id && x.mirror === mirror);
-      if (!m) this.ways.push((m = { id, mirror, k: 0 }));
+      if (!m) this.ways.push((m = { id: id as (typeof this.ways)[number]["id"], mirror, k: 0 }));
       m.k += k * e;
     }
     this.ways = this.ways.filter((m) => m.k > 0.004);
@@ -1272,7 +1275,8 @@ export class Athlete {
       was.copy(q);
     }
     this.root.updateMatrixWorld(true);
-    if (this.solid) for (const s of [0, 1] as const) if (!free[s]) this.carryOn(s, s ? BI.handn : BI.handp, s ? BI.armn : BI.armp, dt, false, 20);
+    // (A hand that has hold of something is only watched, so that it lets go from where it is and not from where it was before.)
+    if (this.solid) for (const s of [0, 1] as const) if (free[s]) this.watch(s, s ? BI.handn : BI.handp, dt); else this.carryOn(s, s ? BI.handn : BI.handp, s ? BI.armn : BI.armp, dt, false, 20);
     this.keepOut(free, dt, false);
     if (this.solid) this.wrists(free);
   }
@@ -1531,6 +1535,18 @@ export class Athlete {
     this.carryOn(1, BI.handn, BI.armn, dt, snap, 20);
     this.keepOut(NO_HANDS, dt, snap);
     this.wrists(ball);
+  }
+  private watch(i: number, end: number, dt: number) {
+    const h = this.flows[i]!;
+    const at = this.root.worldToLocal(this.bones[end]!.getWorldPosition(_p1)).divideScalar(this.H);
+    if (h.on && dt > 0) h.v.copy(at).sub(h.shown).divideScalar(dt);
+    else h.v.set(0, 0, 0);
+    h.rv.copy(h.v);
+    h.raw.copy(at);
+    h.shown.copy(at);
+    h.off.set(0, 0, 0);
+    h.offV.set(0, 0, 0);
+    h.on = true;
   }
   private carryOn(i: number, end: number, from: number, dt: number, snap: boolean, w: number, low = -9) {
     const h = this.flows[i]!;
