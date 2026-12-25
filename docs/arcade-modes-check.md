@@ -22,7 +22,7 @@ are steered through the same controls a thumb uses. `spy.js` watches the 3D scen
 | Practice: shoot, offense, defense | Basketball | `practice` | **Works** |
 | Practice: offense, defense | Football | `gameday/practice` → `play-field` | **Works** |
 | Franchise, played by hand | Basketball | `franchise-game` → `practice` | **Works.** Away game, all four stretches, 57 different moves, 102-104 booked in the save, box score opens |
-| Franchise, played by hand | Football | `game` → `play-field` | Leaving early works and is booked; whole game pending |
+| Franchise, played by hand | Football | `game` → `play-field` | **Works.** Whole game, 80 plays, 140 different moves, 63-27 booked in the save. Leaving early is booked too |
 | Franchise, watched or coached | Basketball | `nba-live` + `court-view` | No 3D men: a flat court with dots. The look doesn't apply |
 | Franchise, watched or called | Football | `WatchGame`, `CallGame` | No 3D men. The look doesn't apply |
 | Franchise with friends | Basketball | `nba-friends` | Never opens a 3D game. Needs the live server: not checked |

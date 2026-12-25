@@ -44,3 +44,24 @@ already fails half the time at 50 ms each way (100 round trip). If it is each wa
 1. Football: send how long the ball had left on his screen with the catch, and judge that, within a limit. The same for swat and pick.
 2. Basketball: send the step he saw (the far phone already knows it, `sim.n`) with steal and contest, and judge them there, within a limit.
 3. Basketball: a longer limit on the release than 20 steps. A longer limit is also more room to cheat, so it needs a number, not "any".
+
+## The new rules
+Target: nothing measurable up to 75 ms each way; at 150 each way still playable (far player wins at least 40%, no press ignored).
+
+**Football, `fd488b2`** (400 downs a line, 386 on the last; the hold set from the round trip as that branch does it). Far phone's catch:
+
+| Delay each way | Lost | Perfect | Did nothing | Caught | Yards a down |
+|---|---|---|---|---|---|
+| near phone | 0 | 98% | 0% | 94% | 12.8 |
+| 0 ms | 0 | 98% | 0% | 93% | 12.3 |
+| 50 ms | 0 | 97% | 1% | 93% | 12.9 |
+| 75 ms | 0 | 97% | 1% | 93% | 13.0 |
+| 120 ms | 0 | 96% | 2% | 95% | 13.3 |
+| 150 ms | 0 | 96% | 2% | 92% | 13.0 |
+| 250 ms | 0 | 18% | 82% | 83% | 12.0 |
+| 120 ms | 3% | 95% | 4% | 94% | 12.8 |
+
+The catch meets the target at 75. At 150 it is as good as with no delay but for 2 presses in 100. At 250 it fails, past what the hold allows.
+Only the catch and the passing game are measured here: not tackles, dodges or who wins a match.
+
+**Basketball, `9e8b24d`**: `lag-hoops.ts`, that branch's own "good" player on both phones. In the queue.
