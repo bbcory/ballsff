@@ -160,6 +160,15 @@ function camWide(s: PlaySim, onD: boolean, h: number, cover: number): CamWant {
  * Where the 3D camera wants to be for this moment of the down. Behind your own team, high and wide while the
  * quarterback reads the field, then down and in close behind whoever has the ball.
  */
+/** Close on one man from in front of him and a little outside, where nobody stands between; `on` = it has begun, and creeps in. */
+export function starShot(e: { x: number; y: number; role: string }, onD: boolean, on: boolean): CamWant {
+  // (A man in the line has another a yard in front of him: him from the side.)
+  const line = /^(OL|DL|TE)/.test(e.role);
+  const out = e.x < FIELD_W / 2 ? -1 : 1;
+  const turn = (line ? 1.75 : 2.6) * out;
+  return { fx: e.x, fy: e.y, back: on ? 4.6 : 5.6, height: 2.1, ahead: 0, flip: onD, lift: 0, speed: 3, orbit: turn, pan: 1, lookUp: 1.1 };
+}
+
 function camFor(s: PlaySim, onD: boolean, cover: number, h: number, wide: boolean): CamWant {
   if (wide) return camWide(s, onD, h, cover);
   const b = s.ball;
@@ -237,7 +246,7 @@ export function PlayField({
    * his own feet and a CUT button, the ball is snapped for him once `ready` is true, and the run controls only
    * appear when the ball is his. Left out, nothing on this screen changes.
    */
-  career?: { me: string; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; /** The move he makes of it, on the snap it comes on for (comes-on.ts). */ comes?: string | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined } | undefined;
+  career?: { me: string; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; /** The move he makes of it, on the snap it comes on for (comes-on.ts). */ comes?: string | undefined; /** That move on its own, the camera on him, before the play card comes up. */ star?: boolean | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined } | undefined;
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
   kit: Kit;
@@ -340,6 +349,8 @@ export function PlayField({
   const intro = useOpening(opening, "nfl", () => cb.current.sound && sfx.cheer(true));
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const camSim = useRef<PlaySim | null>(null);
+  /** The down whose first moments are his alone (career, a takeover coming on). */
+  const starOf = useRef<PlaySim | null>(null);
   /** The line of scrimmage of a down whose opening camera move is still to come (the call sheet is covering it). */
   const introFor = useRef<number | null>(null);
   /** The tape of this down, and where a replay of it has got to (null = not replaying). */
@@ -768,6 +779,7 @@ export function PlayField({
         me: cb.current.career?.me,
         under: cb.current.career?.under,
         comes: cb.current.career?.comes,
+        star: cb.current.career?.star,
         cut: cb.current.career?.job === "skill" && s.phase === "live" && !cb.current.calling ? s.nextBreak() : undefined,
         aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: aim.kind, on: aim.on, free: freeAim.current, settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] as [number, number, number, number] } : undefined,
       };
@@ -819,9 +831,15 @@ export function PlayField({
         // (Not when the play on the same down changed: that flew the camera in from the stands on every tap of the sheet.)
         const was = camSim.current;
         const sameDown = !!was && was !== s && !was.result && was.phase === "pre" && was.o.los === s.o.los;
+        // Career: his takeover has just come on. A cut to him from the front, a slow push in, and a cut back.
+        const star = cb.current.career?.star && !calm.current && s.phase === "pre" ? s.byId.get(cb.current.career.me) : undefined;
+        const starred = starOf.current;
+        starOf.current = star ? s : null;
         const hidden = cb.current.covered;
         if (hidden) introFor.current = s.o.los;
-        if (((was !== s && !sameDown) || (introFor.current !== null && !hidden)) && s.phase === "pre") {
+        if (star) o3.aim(starShot(star, onD, starred === s), dt, starred !== s);
+        else if (starred === s) o3.aim(want, dt, true);
+        else if (((was !== s && !sameDown) || (introFor.current !== null && !hidden)) && s.phase === "pre") {
           introFor.current = null;
           o3.aim({ ...want, back: want.back * 1.45, height: want.height * 1.7, orbit: onD ? -0.22 : 0.22, speed: 9 }, dt, true);
         } else o3.aim(want, dt, was !== s && !sameDown);
