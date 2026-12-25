@@ -9,6 +9,9 @@ import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpInGame } from "@/components/rebuild/gameday/game";
 import CareerGame from "@/components/career/nfl/engine/game";
 import { tables } from "@/lib/career/nfl/engine/tables";
+import { KickMeter } from "@/components/rebuild/gameday/kick-meter";
+import { kitFor } from "@/components/rebuild/gameday/draw";
+import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
 import { newSave, rosterOf } from "@/lib/rebuild/season";
 import { botStep, PlaySim } from "@/lib/rebuild/play/sim";
 // For scripts: the down on the field is `__sim`; `__go(when)` plays downs through the real buttons and stops the first one the
@@ -59,6 +62,10 @@ function Page() {
   (window as any).__save = save;
   if (over) return <pre id="over">{over}</pre>;
   const go = q.get("go") ?? "practice";
+  if (go === "kick") {
+    const L = (t: number) => lineupFrom(autoDepth(rosterOf(save0, t)), rosterOf(save0, t));
+    return <KickMeter kind={(q.get("kind") ?? "fg") as "fg"} dist={42} kpw={85} kac={85} seconds={600} scene={{ kit: kitFor(save0.teams[6], save0.teams[20], save0.teams[6]), yl: 75, who: { off: L(6), def: L(20) } }} onDone={() => setOver("kicked")} />;
+  }
   if (go === "career") return <CareerGame ask={ask} onDone={(r: unknown) => setOver(JSON.stringify(r).slice(0, 3000))} onQuit={() => setOver("left")} />;
   if (go === "franchise") return <JumpInGame save={save} update={(fn: any) => setSave((s: any) => { const n = { ...s }; fn(n); return n; })} openBox={() => setOver("box")} onClose={() => setOver("closed")} {...({} as any)} />;
   return <JumpInPractice save={save} onClose={() => setOver("closed")} />;
