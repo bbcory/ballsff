@@ -99,6 +99,26 @@ down runs at one and a half speed.
   them (`PlayResult.heat`), in arcade only.
 - Numbers: `scripts/gameday/arcade-bench.ts` (downs), `arcade-season.ts` (whole games), `arcade-play.html` (play it, no backend).
 
+**One or two after a touchdown (online matches with the option on).** A touchdown is 6. Then **Kick for 1**, which never misses, or call
+a play from the 5 for 2. The defense is dug in on that down, as if it had seen the play once, and changing the play at the line doesn't
+shake it. A defender who takes the ball all the way back gets the 2. If time runs out it's the kick. There is no try when the touchdown has
+already won the match, and with house rules "no kicking" it is always a play for 2. In practice, solo, franchise and career, and with the
+option off, a touchdown scores as it always has.
+
+Measured with the modeled people (300 matches a line, give or take 3 points):
+| | Won | Lead changes a match |
+|---|---|---|
+| good v masher | 97% | 0.21 |
+| average v masher | 93% | 0.26 |
+| good v average | 75% | 0.61 |
+| good v good | 46% | 0.89 (0.41 before tries, in an earlier run) |
+| average v average | 53% | 0.47 |
+
+A two-point play was good 54% of the time between good players and 52% between average ones when tried often, so neither choice is a
+gift. Average players still see few lead changes, because they rarely go for 2.
+These matches use a tidy delay model or none. A rougher line (pictures 8 times a second, uneven delay) is being measured separately, and
+its first results are worse for the far player.
+
 ## Moves this could use
 The stage gets these events. Hurdle and stiff arm already use moves in the pack; for the rest an older move stands in.
 Contact comes at the end of each press window, so a pose has to read within its first 0.12 s.
