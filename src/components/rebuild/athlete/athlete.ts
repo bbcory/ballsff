@@ -182,6 +182,14 @@ const FINGERS = {
     [[0.0655, 0.017, 0.0055], [0.0802, 0.0225, 0.013], [0.089, 0.026, 0.039]],
     [[0.0595, 0.0265, 0.0055], [0.063, 0.032, 0.0095], [0.068, 0.035, 0.032]],
   ],
+  /** The arcade man: big hands with fat fingers (scripts/athlete/arcade/man.py, `FING` times `HB`). */
+  arcade: ([
+    [[0.03, -0.025, 0.012], [0.048, -0.042, 0.025], [0.064, -0.049, 0.037]],
+    [[0.064, -0.0205, 0.003], [0.086, -0.0225, 0.009], [0.1, -0.023, 0.024]],
+    [[0.067, -0.001, 0.003], [0.0905, -0.0005, 0.0095], [0.105, 0, 0.0255]],
+    [[0.064, 0.018, 0.003], [0.085, 0.0205, 0.009], [0.0985, 0.0215, 0.0235]],
+    [[0.058, 0.0345, 0.004], [0.074, 0.039, 0.0095], [0.085, 0.041, 0.021]],
+  ] as [number, number, number][][]).map((f) => f.map((p) => p.map((v) => v * 1.34) as [number, number, number])),
 } as const;
 export type HandPose = keyof typeof FINGERS;
 /** Each hand's own directions in the standing mesh: along the fingers, away from the thumb, out of the palm. */
@@ -217,7 +225,7 @@ const digitsOf = (pose: HandPose): Digit[] => HANDS.flatMap((h, s) =>
     });
   }),
 );
-const DIGITS: Record<HandPose, Digit[]> = { flat: digitsOf("flat"), eased: digitsOf("eased") };
+const DIGITS: Record<HandPose, Digit[]> = { flat: digitsOf("flat"), eased: digitsOf("eased"), arcade: digitsOf("arcade") };
 /** Which of the 25 a joint belongs to (itself, or the hand a finger is on). */
 export const hostOf = (i: number) => (i < NB ? i : HANDS[i - NB < 10 ? 0 : 1]![(i - NB) % 10 > 1 ? "fing" : "hand"]);
 /** Shares a hand's corners out to its fingers. `at(i, k)` = corner i in the standing mesh, in heights. Works on any body made
@@ -239,7 +247,7 @@ export function fingerSkin(v: number, at: (i: number, k: number) => number, bi: 
       for (let k = 0; k < 4; k++) if (bw[o + k]! && (bi[o + k] === h.hand || bi[o + k] === h.fing)) [w, top] = [w + bw[o + k]!, top < 0 || bw[o + k]! > bw[o + top]! ? k : top];
       if (w < 40) continue;
       q.set(at(i, 0), at(i, 1), at(i, 2));
-      let near = 0.016;
+      let near = pose === "arcade" ? 0.022 : 0.016;
       let f = -1;
       let [t1, t2] = [0, 0];
       for (let n = 0; n < 5; n++) {

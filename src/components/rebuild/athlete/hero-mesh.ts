@@ -37,8 +37,8 @@ export class Sheet {
   k: number[] = [];
   r: number[] = [];
   ix: number[] = [];
-  private v = [0, 0, 0];
-  constructor(private put: Put) {}
+  protected v = [0, 0, 0];
+  constructor(protected put: Put) {}
   get size() {
     return this.p.length / 3;
   }
