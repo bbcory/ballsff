@@ -3,7 +3,7 @@
 // &who=3&crop=170&n=24&gap=3 cuts one man out of that (0-4 home, 5-9 away, -1 whoever has the ball, -2 his man) at three times the size.
 // &big=3 draws it three times as fine, to look closely. &new=0 leaves the modelled players out.
 // &ev=make|gather|move&k=2 starts at the k-th of those. &arcade=1 the arcade moves (0 turns them off again).
-import { Court3D } from "@/components/rebuild/nba/gameday/court3d";
+import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { Vector3 } from "three";
 import { loadHero } from "@/components/rebuild/athlete/hero";
@@ -15,7 +15,7 @@ const roster = (tag: string): PPlayer[] => [0, 1].flatMap((b) => POS.map((p, k) 
 const make = () => new HoopSim({ seed: num("seed", 3), off: [], teams: [roster("h"), roster("a")], mode: "game", quarter: 3, human: [false, false] });
 let from = num("from", 200);
 if (q.has("ev")) { const s = make(); let i = 0, k = num("k", 0); for (; s.phase !== "final" && k >= 0; s.step()) for (; i < s.events.length; i++) { const e = s.events[i]! as any; if (e.k === q.get("ev") && (!q.get("kind") || e.kind === q.get("kind") || e.move === q.get("kind")) && k-- === 0) { from = e.n + num("from", -20); break; } } }
-await Promise.all([loadAthletes("nba"), ...(q.get("new") === "0" ? [] : [loadHero(1), loadHero(2)])]);
+await Promise.all([loadAthletes("nba"), arcadeReady(), ...(q.get("new") === "0" ? [] : [loadHero(1), loadHero(2)])]);
 const cv = document.getElementById("c") as HTMLCanvasElement;
 const A = { c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morrow", name: "Rams" }, B = { c: "#1d4f91", c2: "#f4f4f2", ab: "BAY", city: "Bay", name: "Pilots" };
 const court = new Court3D(cv, A, B); court.resize(W, H);
