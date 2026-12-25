@@ -2928,7 +2928,7 @@ export class Rig {
     const v = Math.hypot(vf, vl);
     this.going = v;
     ath.sink = s || this.up > 0.05 || e.stun > 0 ? 0 : ball ? 0.016 + mv + 0.012 * (1 - clamp(v / 14, 0, 1)) : guard && !cx.dead ? 0.012 : live && !cx.dead ? 0.022 * clamp(v / 4, 0, 1) * (1 - clamp(v / 15, 0, 1)) + 0.006 : 0.004;
-    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0, arcadeMoves() ? { n: cx.n ?? 0, guard } : undefined), ...(ball && arcadeMoves() ? { handle: ready(handleOf(e.pl.id, cx.n ?? 0), "nba") } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
+    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0, arcadeMoves() ? { n: cx.n ?? 0, guard } : undefined), ...(ball && arcadeMoves() ? { handle: this.handleNow(handleOf(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;
@@ -3020,6 +3020,12 @@ export class Rig {
   /** How far the ball is off where the move he is playing has it (his body is never exactly the one it was made on). */
   private readonly ballOff = new THREE.Vector3();
   private lastMv = 0;
+  /** The standing dribble he is on, and what is shown for it: asked for once, so it doesn't change half way when its pack comes. */
+  private handle = ["", ""];
+  private handleNow(id: string) {
+    if (id !== this.handle[0]) this.handle = [id, ready(id, "nba")];
+    return this.handle[1]!;
+  }
   /** The step the game called his last dribble move on, which one it was, whose hand the ball is in during it, and if it is on the floor. */
   movedAt = 0;
   private lastMove = "";
