@@ -112,7 +112,10 @@ Nearly all the rest came after the ball was down. The near phone's catch drops a
 | And he is told who is down, blocked or on whom | 36% |
 
 - The stick every 140 ms costs about 8 points of winning. The picture every 125 ms costs nothing that shows.
-- Playing on the copy at all costs about 12. How much of that is the game and how much is how the modeled person reads the copy is not known.
+- Playing on the copy at all costs about 11 (±6, the same matches compared). **A large part is likely a fault in the game, found by the football
+  chat:** a defender's copy is never told that his man is about to meet the runner (`sim.duel` is only sent to the offense, `play/net.ts`). So
+  his CUT / POWER cue is never drawn, and the modeled defender never presses WRAP or HIT there. The host on defense loses it too while his
+  picture runs late. All win rates here for `a2667a7` carry that fault; measure again on the commit that fixes it.
 - The control is 56%, not 50%: this test leans a few points toward the far seat. Read the steps, not the single numbers.
 - On the rough line the far person wins 41% at 75 ms and 35% at 150 (40% and 33% with 2% lost), against 37% with no line trouble. So the
   delay itself costs 2 to 4 points at 150 ms; the rest is there before any delay.
