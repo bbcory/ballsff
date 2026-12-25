@@ -1,0 +1,78 @@
+{
+ "rlBlast": [
+  "planted feet slide 0.40",
+  "right hand in body, big man mirrored frame 9: 3.0 in deep"
+ ],
+ "rlHop": [
+  "planted feet slide 0.87"
+ ],
+ "rlSwipe": [
+  "planted feet slide 0.28"
+ ],
+ "rlOver": [
+  "planted feet slide 0.28"
+ ],
+ "rlUnder": [
+  "planted feet slide 0.28"
+ ],
+ "rlSell": [
+  "planted feet slide 0.45",
+  "right hand in thigh, big man mirrored frame 4: 3.8 in deep"
+ ],
+ "rlSkip": [
+  "planted feet slide 0.68"
+ ],
+ "rlStack": [
+  "a joint jumps 0.16 in a frame"
+ ],
+ "brSlant": [
+  "a joint jumps 0.16 in a frame"
+ ],
+ "brChop": [
+  "planted feet slide 0.32"
+ ],
+ "brOut": [
+  "2 jerks, worst right hand 351 (ordinary man mirrored frame 1)",
+  "planted feet slide 0.47"
+ ],
+ "brLean": [
+  "5 jerks, worst left hand 414 (big man frame 1)"
+ ],
+ "brShake": [],
+ "brClub": [
+  "a joint jumps 0.17 in a frame",
+  "planted feet slide 0.34",
+  "left wrist in body, big man frame 8: 3.6 in deep"
+ ],
+ "brCurl": [],
+ "brPivot": [],
+ "brBrake": [],
+ "brTurf": [
+  "planted feet slide 0.26"
+ ],
+ "brPost": [],
+ "brBound": [],
+ "brCorner": [],
+ "brCross": [],
+ "brGo": [],
+ "brIdle": [],
+ "brWhip": [
+  "12 jerks, worst left hand 478 (ordinary man mirrored frame 1)",
+  "a joint jumps 0.18 in a frame",
+  "planted feet slide 0.37"
+ ],
+ "brDuck": [
+  "3 jerks, worst left hand 359 (big man frame 1)",
+  "planted feet slide 0.29"
+ ],
+ "brRock": [],
+ "brHitch": [
+  "planted feet slide 0.46"
+ ],
+ "rcStalk": [],
+ "rcLock": [],
+ "rcCrack": [
+  "left wrist in thigh, ordinary man mirrored frame 10: 4.6 in deep"
+ ],
+ "rcShield": []
+}

@@ -32,8 +32,6 @@ export interface PackRow {
   marks?: number[];
   hands?: string;
   tags?: string[];
-  /** How the game is expected to carry him, every third frame (left, ahead): for scripts/athlete/bar.ts. */
-  go?: number[];
 }
 export interface PackFile {
   keep: number[];

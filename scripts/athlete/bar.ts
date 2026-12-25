@@ -4,7 +4,7 @@
 //   bun scripts/athlete/bar.ts core-nba | core-nfl    the core              bun scripts/athlete/bar.ts all                    every pack there is
 // One line a move, PASS or FAIL and why; ends with an error if any fails. Also writes phone/bar/<pack>.json for the catalogue page.
 // What it cannot see: whether a move reads, or looks good. Look at it in a real game too.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import * as THREE from "three";
 const ROOT = new URL("../../", import.meta.url).pathname.replace(/^\/(\w:)/, "$1").replace(/%20/g, " ");
 const store = new Map<string, string>();
@@ -122,6 +122,8 @@ interface Man {
   body: Lump[];
   rest: THREE.Vector3[];
 }
+/** How the game carries him, frame by frame: left, ahead, and how far it has turned him. */
+type Go = readonly (readonly number[])[];
 interface Seen {
   jerks: { part: string; g: number; at: string }[];
   jump: number;
@@ -136,19 +138,21 @@ const v = new THREE.Vector3();
 const w = new THREE.Vector3();
 const M = new THREE.Matrix4();
 /** Plays it and watches. `cut`: how far through he is told to stop, or to do `then` instead. */
-function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; go?: readonly number[] }): Seen {
+function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; go?: Go }): Seen {
   const { ath } = m;
   const s = nothing();
   const drive = new Drive();
   drive.look = 0;
   ath.stop();
   ath.root.position.set(0, 0, 0);
+  ath.root.rotation.y = 0;
   const arc = m.sport === "nba";
   const T = lengthOf(id as never, arc);
   const all = o.loop ? Math.max(1, Math.min(3, T * 1.5)) : T;
   const flip = o.mirror ? -1 : 1;
   const [vl, vf] = o.loop && o.vel ? [o.vel[0] * flip, o.vel[1]] : [0, 0];
   let turned = false;
+  const mine = [!o.go, !o.go];
   const past = WATCH.map(() => [] as THREE.Vector3[]);
   const was = Array.from({ length: NB }, () => new THREE.Vector3());
   const toe = [new THREE.Vector3(), new THREE.Vector3()];
@@ -171,18 +175,23 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     }
     let [ml, mf] = [vl, vf];
     if (o.go) {
-      // Carried along as the game would: he comes into it at the speed it starts with, and goes on at the speed he has when it ends.
-      const n = Math.round(T * 30);
-      const last = o.go.length / 2 - 1;
-      const pace = (x: number): [number, number] => {
-        const i = Math.max(0, Math.min(last - 1, Math.floor(x / 3)));
-        const l = Math.max(1, Math.min(n, i * 3 + 3) - i * 3) / 30;
-        return [((o.go![i * 2 + 2]! - o.go![i * 2]!) / l) * flip, (o.go![i * 2 + 3]! - o.go![i * 2 + 1]!) / l];
+      // Carried and turned as the game would: he comes into it at the speed it starts with, and goes on at the speed he has when it ends.
+      const G = o.go;
+      const last = G.length - 1;
+      const at = (x: number, k: number) => {
+        const i = Math.max(0, Math.min(last - 1, Math.floor(x)));
+        return G[i]![k]! + (G[i + 1]![k]! - G[i]![k]!) * (x - i) * (k === 2 ? Number(x > 0 && x < last) : 1);
       };
-      if (!gone) [goL, goF] = pace(Math.min(n - 0.01, t * 30));
-      [ml, mf] = [goL, goF];
-    }
-    ath.root.position.addScaledVector(v.set(ml, 0, mf), dt * H);
+      const x = t * 30;
+      const i = Math.max(0, Math.min(last - 1, Math.floor(x)));
+      if (!gone) {
+        [goL, goF] = [(G[i + 1]![0]! - G[i]![0]!) * 30 * flip, (G[i + 1]![1]! - G[i]![1]!) * 30];
+        ath.root.rotation.y = (x >= last ? G[last]![2]! : at(x, 2)) * flip;
+        ath.root.position.set(at(x, 0) * flip * H, 0, at(x, 1) * H);
+      } else ath.root.position.addScaledVector(v.set(goL, 0, goF), dt * H);
+      const y = ath.root.rotation.y;
+      [ml, mf] = [goL * Math.cos(y) - goF * Math.sin(y), goL * Math.sin(y) + goF * Math.cos(y)];
+    } else ath.root.position.addScaledVector(v.set(ml, 0, mf), dt * H);
     ath.root.updateMatrixWorld(true);
     ath.move({ dt, vf: mf, vl: ml, af: 0, al: 0, low: false, ball: false, snap: f === 0, clock: f * dt, seed: 0.3, ...(arc ? { hoops: true, stand: "idle" as never } : { arcade: "light" as const }) });
     // (The game does the same: a made move turns his hips as it was drawn.)
@@ -214,7 +223,10 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     }
     [BI.toep, BI.toen].forEach((b, i) => {
       ath.bones[b]!.getWorldPosition(v).divideScalar(H);
-      if (f > before && ath.held[i] && v.y < 0.03 && toe[i]!.y < 0.03) s.slide.push(Math.hypot(v.x - toe[i]!.x, v.z - toe[i]!.z) * 60);
+      // (Only in the move itself: how he runs before and after is not its doing.)
+      // (On the run, the foot he comes in on was put down by the stride before.)
+      if (f > before && !ath.held[i]) mine[i] = true;
+      if (inIt && mine[i] && ath.held[i] && v.y < 0.03 && toe[i]!.y < 0.03) s.slide.push(Math.hypot(v.x - toe[i]!.x, v.z - toe[i]!.z) * 60);
       toe[i]!.copy(v);
     });
     if (!o.look || !inIt) continue;
@@ -271,7 +283,7 @@ interface Move {
   vel?: readonly [number, number];
   like?: string;
   two: boolean;
-  go?: readonly number[];
+  go?: Go;
 }
 export interface Verdict {
   id: string;
@@ -292,6 +304,7 @@ function pictures(m: Man, id: string): Float32Array[] {
   d.look = 0;
   m.ath.stop();
   m.ath.root.position.set(0, 0, 0);
+  m.ath.root.rotation.y = 0;
   m.ath.play(id as never, 1, { hold: true, in: 1e-4 });
   for (let i = 0; i <= 14; i++) {
     m.ath.seek(i / 14);
@@ -389,7 +402,9 @@ export async function movesOf(pack: string): Promise<[Sport, Move[]]> {
   const b = readFileSync(`${ROOT}public/rebuild-data/athlete/pack-${pack}-${p.file}.bin`);
   const f = readPack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
   const sport = pack.slice(0, 3) as Sport;
-  return [sport, Object.entries(f.moves).map(([id, r]) => ({ id, name: r.name || id, loop: !!packClip(id, sport)!.loop, ...(r.v ? { vel: r.v } : {}), ...(r.go ? { go: r.go } : {}), like: p.like[id]!, two: !r.name || f.moves[`${id}b`] !== undefined }))];
+  const way = `${ROOT}scripts/athlete/go/${pack}.json`;
+  const go = (existsSync(way) ? JSON.parse(readFileSync(way, "utf8")) : {}) as Record<string, Go>;
+  return [sport, Object.entries(f.moves).map(([id, r]) => ({ id, name: r.name || id, loop: !!packClip(id, sport)!.loop, ...(r.v ? { vel: r.v } : {}), ...(go[id] ? { go: go[id]! } : {}), like: p.like[id]!, two: !r.name || f.moves[`${id}b`] !== undefined }))];
 }
 
 if (import.meta.main) {

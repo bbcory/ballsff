@@ -71,7 +71,7 @@ if __name__ == "__main__":
             src = importlib.import_module("two_" + g)
             out = {}
             for k, m in made(g).items():
-                men = [{y: x[y] for y in ("q", "h", "c", "path", "loop", "tags") if y in x} for x in (m if isinstance(m, list) else [m])]
+                men = [{y: x[y] for y in ("q", "h", "c", "path", "loop", "tags") if y in x} | ({"go": x["drawn"]} if "drawn" in x else {}) for x in (m if isinstance(m, list) else [m])]
                 men[0].update(like=src.INFO[k][0], name=src.INFO[k][1], ground=k in getattr(src, "GROUND", ()))
                 out[k] = men if len(men) > 1 else men[0]
             pack.write("nfl-" + g, out)
