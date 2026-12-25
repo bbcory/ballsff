@@ -21,7 +21,7 @@ import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { plainFinish, type Finish } from "./finishes";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
 import { ready } from "@/components/rebuild/athlete/packs";
-import { guardOf, HELD, oneOf, type Pool, slideOf, standOf, TWO_HANDS } from "./acts2";
+import { guardOf, HELD, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS } from "./acts2";
 import { dribbleOf, handleOf } from "./handle";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
@@ -2753,7 +2753,11 @@ export class Rig {
     // Throwing it.
     if (b && b.k === "pass" && b.at) {
       if (b.t < 0.05 && !on?.startsWith("p")) {
-        const p = passOf(id, b.n, way(b.at), b.at.distanceTo(this.root.position), e.pl.a.hnd, b.st, arcadeMoves());
+        const side = way(b.at);
+        const far = b.at.distanceTo(this.root.position);
+        // (A Career player who throws them behind his back always does.)
+        const own = arcadeMoves() && b.st !== "behind" ? this.pick(passPool(side, far, e.pl.a.hnd, b.st), id, b.n) : null;
+        const p = own ? { id: own, mirror: passFlip(own, side) } : passOf(id, b.n, side, far, e.pl.a.hnd, b.st, arcadeMoves());
         if (p) {
           const [, , out, , end] = marksOf(p.id);
           ath.play(p.id, 0.45, { from: (out - 2) / end, in: 0.05, out: 0.18, top: true, mirror: p.mirror });
@@ -2770,8 +2774,9 @@ export class Rig {
     if (!e.shot && e.mv <= 0 && ((cx.incoming > 0.3 && Math.abs(way(cx.ball)) < 2.2) || got)) {
       if (on !== "catch" && !on?.startsWith("c_")) {
         const a = way(cx.ball);
-        const m = down || (this.up > 0.1 && !got) ? "c_high" : Math.abs(a) < 0.6 || got ? "catch" : "c_side";
-        ath.play(m, 1, { hold: true, in: 0.16, top: true, mirror: m === "c_side" && a < 0 });
+        const high = down || (this.up > 0.1 && !got);
+        const m = arcadeMoves() ? this.pick(takePool(e, { up: high, got, side: a, going: this.going }), id, n) : high ? "c_high" : Math.abs(a) < 0.6 || got ? "catch" : "c_side";
+        ath.play(m, 1, { hold: true, in: 0.16, top: true, mirror: LEFTWARD.has(m) && a < 0 });
       }
       const m = ath.playing!;
       const [, , c2, , c4] = marksOf(m);

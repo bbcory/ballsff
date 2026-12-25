@@ -58,6 +58,23 @@ export const POOLS = {
   fallen: ["x_slip", "x_plant", "x_slip"],
   up: ["h_up", "h_tall", "h_wave"],
   box: ["h_box", "h_wedge", "h_seat"],
+  // Passes: straight ahead, a long way, to a man beside him (by how good his hands are), right beside him, behind him, and lobs.
+  pass: ["pass", "p_bounce", "p_touch", "p_push", "p_one", "p_scoop", "p_over"],
+  passFar: ["p_over", "p_outlet", "p_skip", "p_one"],
+  passSide: ["p_side", "p_wrap", "p_shovel", "p_bounce1", "p_hook"],
+  passSlick: ["p_nolook", "p_wrap", "p_behind", "p_shovel", "p_bounce1", "p_hook", "p_side"],
+  passNear: ["p_hand", "p_shovel", "p_side"],
+  passBack: ["p_back", "p_drop"],
+  passLob: ["p_lob", "p_over"],
+  passOne: ["p_one", "p_push", "p_scoop"],
+  passLook: ["p_nolook", "p_back"],
+  // Catches: standing, on the run, off to one side, up high, big men, and a ball that is simply there.
+  take: ["catch", "c_pop", "c_hop", "c_low", "c_shield", "c_dig"],
+  takeBig: ["c_body", "catch", "c_pop", "c_shield"],
+  takeRun: ["c_run", "catch", "c_shield"],
+  takeSide: ["c_side", "c_wide", "c_back"],
+  takeUp: ["c_high", "c_snag"],
+  got: ["catch", "c_shield", "c_pop"],
 } as const satisfies Record<string, readonly string[]>;
 export type Pool = keyof typeof POOLS;
 /** One of a pool, by the step it happened on, and never the one he did last. (Its own name, whether or not its pack is here yet: two
@@ -66,6 +83,24 @@ export function oneOf(pool: Pool, id: string, n: number, last = ""): string {
   const l = (POOLS[pool] as readonly string[]).filter((m) => m !== last);
   return l[Math.floor(roll(pool, n, id) * l.length)]!;
 }
+/** The ones made for a man on his right: all the rest that go sideways go to his left. */
+const TO_RIGHT = new Set(["p_bounce1", "p_drop"]);
+/** Which pass, from acts.ts's `passOf`: `side` = how far round from the way he faces (radians, + to his left), `far` in feet, `st` =
+ *  a Career player's chosen way, or "lob". */
+export function passPool(side: number, far: number, hands: number, st?: string): Pool {
+  const a = Math.abs(side);
+  if (st === "onehand" && a < 0.7) return "passOne";
+  if (st === "nolook") return "passLook";
+  if (a > 2.3) return "passBack";
+  if (st === "lob") return "passLob";
+  if (a < 0.6) return far > 24 ? "passFar" : "pass";
+  return far < 7 ? "passNear" : hands >= 60 ? "passSlick" : "passSide";
+}
+export const passFlip = (move: string, side: number) => (Math.abs(side) < 0.6 ? false : TO_RIGHT.has(move) ? side > 0 : side < 0);
+/** Which catch. `up`: he is off the floor for it, or bringing a rebound down. `side` as above. */
+export const takePool = (e: Ent, o: { up: boolean; got: boolean; side: number; going: number }): Pool => (o.up ? "takeUp" : o.got ? "got" : Math.abs(o.side) > 0.6 ? "takeSide" : o.going > 7 ? "takeRun" : big(e.pl) ? "takeBig" : "take");
+/** Drawn for a ball coming from his left. */
+export const LEFTWARD = new Set(["c_side", "c_wide", "c_back", "c_run"]);
 /** Both hands go to the ball. */
 export const TWO_HANDS = new Set<string>(["r_two", "r_snatch", "r_wide"]);
 /** Held stances, that the game's clock runs. */

@@ -1239,7 +1239,7 @@ export class Court3D {
     const home = (i: number) => (sim.ents[i]?.team ?? 0) === 0;
     if (ev.k === "pass") {
       const to = sim.ents[ev.to];
-      this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined, sim.ents[ev.e]?.pl.cx?.an?.["pass"], ev.n);
+      this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined, sim.ents[ev.e]?.pl.cx?.an?.["pass"] ?? (ev.lob && arcadeMoves() ? "lob" : undefined), ev.n);
     } else if (ev.k === "reach") this.rigs[ev.e]?.act("reach", this.lastBall, undefined, ev.n);
     else if (ev.k === "release") {
       const hot = !!sim.ents[ev.e]?.hot;
