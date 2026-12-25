@@ -2133,7 +2133,7 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.look.resize(px.x, px.y, this.tier);
-    this.arena?.level(this.pace.level, px.y);
+    this.arena?.level(this.pace.level, px.y, px.x);
   }
   private get tier() {
     return TIERS[this.pace.level] ?? TIERS[0]!;
@@ -2792,7 +2792,7 @@ export class Stage {
     c.fx = ease(c.fx, want.fx, k);
     c.fy = ease(c.fy, want.fy, k);
     c.back = ease(c.back, want.back, snap ? 1 : dt * 2.6);
-    c.height = ease(c.height, want.height, snap ? 1 : dt * 2.6);
+    c.height = ease(c.height, want.height + (want.orbit === undefined ? (this.arena?.pile ?? 0) : 0), snap ? 1 : dt * 2.6);
     c.ahead = ease(c.ahead, want.ahead, snap ? 1 : dt * 2.6);
     c.lift = ease(c.lift, want.lift, snap ? 1 : dt * 6);
     c.side = want.flip ? -1 : 1;
@@ -3256,6 +3256,14 @@ export class Stage {
     this.rimLight.target.position.set(this.cam.fx - HALF, 1, -this.cam.fy);
     this.rimLight.position.set(this.cam.fx - HALF + 14, 26, -(this.cam.fy + this.cam.side * 46));
 
+    if (this.arena) {
+      // Past the line (never while he is picking his hole), nobody hides the man with the ball.
+      const c = (sim.phase === "run" || sim.phase === "ret" || sim.phase === "done") && sim.ball.held ? this.rigs.get(sim.ball.held) : undefined;
+      const on = c && this.real && !sim.result?.td && (sim.phase !== "run" || (sim.byId.get(sim.ball.held!)?.y ?? 0) > 1.5);
+      this.arena.pile = on && sim.phase === "done" ? 2.6 : 0;
+      this.arena.seeThrough(this.rigGroup);
+      this.arena.watch(on ? c.root : null, on ? c.chest(_b1) : null, on ? c.headTop(_b2).y : 0, this.camera, dt);
+    }
     this.arena?.shine({ sun: this.sun, hemi: this.hemi, rim: this.rimLight }, this.scene, this.flash, this.flashColor);
 
     // Close-ups only (the shot after a score, or a camera right on top of a man): the lens settles on him.

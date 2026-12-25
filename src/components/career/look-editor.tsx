@@ -114,7 +114,7 @@ export function LookEditor({ player, colors, gear, onLook, onGear }: { player: P
   return (
     <div className="cr-editor" data-arcade={ARCADE || undefined} style={{ "--tc": colors.c, "--tc2": colors.c2 } as CSSProperties}>
       <div className="cr-stage">
-        <Figure player={player} colors={colors} shot={shot} outfit={fit} className="h-full" />
+        <Figure player={player} colors={colors} shot={shot} outfit={fit} helmet={ARCADE && part === "g:Head"} className="h-full" />
         <div className="cr-stage-btns">
           <button type="button" aria-label="Undo" disabled={!past.length} onClick={undo} className="rx-round">
             <Undo2 className="h-5 w-5" aria-hidden />
@@ -247,7 +247,9 @@ export function LookEditor({ player, colors, gear, onLook, onGear }: { player: P
             <Chips label="Outfit" value={fit} options={OUTFITS} onPick={setFit} />
             {gear.filter((g) => `g:${g.group}` === part).map((g) => {
               const opts = (g.options ?? []).map((o) => ({ v: o.id, label: o.name, locked: o.locked }));
-              const sheet = player.sport === "nba" ? TILES[g.k === "sleeveR" ? "sleeveL" : g.k] : undefined;
+              // (Left and right look the same, so they share a sheet. Football has pictures in the arcade look only.)
+              const pair = /^(sleeve|elbow|bicep|wrist|legSleeve)R$/.test(g.k) ? `${g.k.slice(0, -1)}L` : g.k;
+              const sheet = player.sport === "nba" ? TILES[g.k === "sleeveR" ? "sleeveL" : g.k] : TILES[`fb-${pair}`];
               return (
                 <Part key={g.k} name={g.name}>
                   {g.kind === "color" ? <Dots label={g.name} value={wear[g.k] ?? null} options={PAINT} onPick={(v) => put(g.k, v)} /> : sheet ? <Tiles label={g.name} sheet={sheet} cols={6} all={opts.map((o) => o.v)} options={opts} value={wear[g.k] ?? opts[0]?.v} onPick={(v) => put(g.k, v)} /> : <Chips label={g.name} value={wear[g.k]} options={opts} onPick={(v) => put(g.k, v)} />}
