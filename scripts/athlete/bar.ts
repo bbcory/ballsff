@@ -457,9 +457,10 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     // (Off his feet at the end: he stays there, and nobody cuts a fall short.)
     if (!down) for (const cut of [0.2, 0.5, 0.8]) {
       take(play(three[1]!, m.id, { ...o, mirror: false, cut }));
-      // (A fall is only taken back in its first moments, by a press that was late online; later only a whistle ends it, and then he just gets up.)
+      // (A fall from a dribble move, bk_, is taken back only in its first moments, by a press that was late online; one from a dunk, pf_, never is.
+      // Later only a whistle ends it, and then he just gets up.)
       const fell = /^(bk|pf)_/.test(m.id);
-      if (!m.two) take(play(three[1]!, m.id, { ...o, mirror: true, cut, ...(fell && cut > 0.2 ? {} : { then: other }) }));
+      if (!m.two) take(play(three[1]!, m.id, { ...o, mirror: true, cut, ...(fell && (cut > 0.2 || m.id.startsWith("pf_")) ? {} : { then: other }) }));
     }
     const slide = Math.max(...slides);
     // The moment that is most its own, and the nearest anybody else comes to it.
