@@ -152,6 +152,8 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
     c.lineCap = "butt";
     for (const p of fx.bits) {
       if (p.kind === "flash" && p.life > p.max) continue;
+      // (The arcade stage throws its own paper and turf, behind and in front of people as it should be.)
+      if (st.arcade && (p.kind === "confetti" || p.kind === "turf")) continue;
       const k = Math.max(0, p.life / p.max);
       // Bits fly up as well as out: height comes from how far through its life each one is.
       const up = p.kind === "confetti" ? 5 * k + 1 : p.kind === "turf" || p.kind === "spark" ? 1.6 * Math.sin((1 - k) * Math.PI) + 0.3 : 0;
@@ -229,7 +231,7 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
   vg.addColorStop(0, "rgba(0,0,0,0)");
   vg.addColorStop(1, "rgba(0,0,0,0.34)");
   c.fillStyle = vg;
-  c.fillRect(0, 0, w, h);
+  if (!st.arcade) c.fillRect(0, 0, w, h);
   if (o.wash && o.wash.a > 0.01) {
     const a = Math.min(1, o.wash.a);
     const g = c.createRadialGradient(w / 2, h * 0.5, h * 0.12, w / 2, h * 0.5, h * 0.8);

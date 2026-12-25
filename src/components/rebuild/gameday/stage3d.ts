@@ -29,6 +29,16 @@ import type { Kit, Overlay } from "./draw";
 import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, turfMaterial } from "./look3d";
 import { Pace, savedTier, saveTier, TIERS } from "./pace";
 import { buildStadium, type Stadium } from "./stadium3d";
+import type { Arena } from "./arcade-stadium";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+
+/** The arcade field and stadium (docs/arcade-style.md). It only comes down for somebody who has that look switched on. */
+let arcade: typeof import("./arcade-stadium") | null = null;
+/** Wait for this before making a stage: without it an arcade player's first field could be the plain one. */
+export const stageReady = async (): Promise<void> => {
+  if (arcadeOn() && !arcade) arcade = await import("./arcade-stadium").catch(() => null);
+};
+void stageReady();
 
 const HALF = FIELD_W / 2;
 /** Where the main floodlights stand from the play, and the two directions across their shadow picture. */
@@ -1860,7 +1870,13 @@ export class Stage {
   /** The padding inside a helmet. */
   private lining = new THREE.MeshLambertMaterial({ color: 0x0c0e12, side: THREE.BackSide });
   private bump = clothBump();
-  private sparks: Sparks;
+  private sparks: Pick<Sparks, "points" | "emit" | "burst" | "step">;
+  /** The arcade look's field, stands, rings and sparks, in place of the plain ones (null = the plain ones). */
+  private arena: Arena | null = null;
+  /** For overlay3d.ts: the stage throws its own dust and confetti. */
+  get arcade() {
+    return !!this.arena;
+  }
   private rimLight: THREE.DirectionalLight;
   private hemi: THREE.HemisphereLight;
   private flash = 0;
@@ -1872,7 +1888,7 @@ export class Stage {
   private show: { t: number; x: number; y: number; n: number } | null = null;
   private ball: THREE.Group;
   private ballShadow: THREE.Mesh;
-  private ribbons = new Ribbons();
+  private ribbons: Pick<Ribbons, "mesh" | "begin" | "seg" | "path" | "arrow" | "end" | "dispose">;
   private rings: THREE.Mesh[] = [];
   private ringN = 0;
   private w = 390;
@@ -1937,11 +1953,19 @@ export class Stage {
     this.fieldMat = this.turf(null);
     this.shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex(), transparent: true, depthWrite: false });
     this.scene.add(this.fieldGroup);
-    this.buildStadium();
+    if (arcade && arcadeOn()) {
+      this.arena = new arcade.Arena();
+      this.stadium = this.arena.stadium;
+      this.fieldGroup.add(this.stadium.group);
+      this.scene.add(this.arena.over);
+      this.look.regrade(arcade.ARCADE_GRADE);
+    } else this.buildStadium();
+    this.ribbons = this.arena?.ribbons ?? new Ribbons();
     this.scene.add(this.ribbons.mesh);
     this.scene.add(this.rigGroup);
-    this.buildCrew();
-    this.sparks = new Sparks();
+    if (this.arena) ({ sticks: this.sticks, refs: this.refs } = this.arena.crewOf());
+    else this.buildCrew();
+    this.sparks = this.arena?.sparks ?? new Sparks();
     this.scene.add(this.sparks.points);
 
     // The ball: a brown spindle with white stripes.
@@ -2109,6 +2133,7 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.look.resize(px.x, px.y, this.tier);
+    this.arena?.level(this.pace.level, px.y);
   }
   private get tier() {
     return TIERS[this.pace.level] ?? TIERS[0]!;
@@ -2146,9 +2171,11 @@ export class Stage {
     const key = JSON.stringify(kit);
     if (key === this.kitKey) return false;
     this.kitKey = key;
-    this.fieldMat.map?.dispose();
-    this.fieldMat.map = texOf(paintField(kit), Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
-    this.fieldMat.needsUpdate = true;
+    if (!this.arena) {
+      this.fieldMat.map?.dispose();
+      this.fieldMat.map = texOf(paintField(kit), Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
+      this.fieldMat.needsUpdate = true;
+    }
     this.stadium.setKit(kit);
     // Uniforms. "a" wears the colors, "b" wears white with a helmet that can't be mistaken for a's.
     const letters = (name: string | undefined, ab?: string) => ab ?? (name ?? "").slice(0, 3).toUpperCase();
@@ -2182,6 +2209,7 @@ export class Stage {
   }
 
   private ring(x: number, y: number, r: number, color: number, alpha: number, fill = false) {
+    if (this.arena) return this.arena.rings.add(x, y, r, color, alpha, fill ? 1 : 0);
     let m = this.rings[this.ringN];
     if (!m) {
       m = new THREE.Mesh(G().ring, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }));
@@ -2208,6 +2236,7 @@ export class Stage {
   private lastBall = new THREE.Vector3();
   events(sim: PlaySim, events: string[]) {
     for (const ev of events) {
+      this.arena?.event(ev, sim);
       const car = sim.carrier();
       const rig = (id: string | undefined | null) => (id ? this.rigs.get(id) : undefined);
       if (ev === "catch" || ev === "pick") {
@@ -2821,6 +2850,7 @@ export class Stage {
     this.fieldGroup.position.z = sim.o.los;
     const onD = o.side === "d";
     this.hype = Math.max(0, this.hype - dt * 0.35);
+    if (this.arena) this.arena.focus = this.cam.fy + this.cam.side * 6 + sim.o.los;
     this.stadium.tick(o.clock, this.hype);
     // The floodlight (and its shadows) follows the play.
     // (In whole steps of the shadow picture, or its edges crawl as the camera moves.)
@@ -3072,10 +3102,12 @@ export class Stage {
 
     // Paint on the grass.
     const rb = this.ribbons;
-    rb.begin();
+    if (this.arena) this.arena.begin(o.clock);
+    else rb.begin();
     this.ringN = 0;
     // The broadcast lines: a bright core with a soft glow either side.
     const tv = (y: number, col: number) => {
+      if (this.arena) return this.arena.ribbons.across(y, col);
       rb.seg(0, y, FIELD_W, y, 1.5, col, 0.1);
       rb.seg(0, y, FIELD_W, y, 0.8, col, 0.22);
       rb.seg(0, y, FIELD_W, y, 0.3, col, 0.95);
@@ -3167,12 +3199,14 @@ export class Stage {
       for (let x = 1.5 + ((o.clock * 2.2) % 4); x < FIELD_W - 1; x += 4) rb.arrow(x, o.toGo - 0.9, x, o.toGo + 0.2, 0.7, 0xffd21f, 0.5);
     }
     for (let i = this.ringN; i < this.rings.length; i++) (this.rings[i] as THREE.Mesh).visible = false;
-    rb.end();
+    if (this.arena) this.arena.end();
+    else rb.end();
 
     // Effects in the air: the ball's glow, sparks, fireworks.
     if (b.air) this.sparks.emit(b.x - HALF + (hash(Math.floor(o.clock * 240), 3) - 0.5) * 0.2, this.ball.position.y, -b.y, 0, 0, 0, b.air.place === 2 ? 0xffd21f : b.air.kind === "bullet" ? 0xffc84a : 0xcfe4ff, b.air.place === 2 ? 0.5 : 0.32, 0);
     const run = (sim.phase === "run" || sim.phase === "ret") && !sim.result ? sim.carrier() : undefined;
-    if (run && Math.hypot(run.vx, run.vy) > 6.4 && hash(Math.floor(o.clock * 60), 9) > 0.45) this.sparks.emit(run.x - HALF, 0.4, -run.y, 0, 0.6, 0, 0xffffff, 0.3, 0);
+    if (run && this.arena) this.arena.runner(run.x, run.y, Math.hypot(run.vx, run.vy), dt);
+    else if (run && Math.hypot(run.vx, run.vy) > 6.4 && hash(Math.floor(o.clock * 60), 9) > 0.45) this.sparks.emit(run.x - HALF, 0.4, -run.y, 0, 0.6, 0, 0xffffff, 0.3, 0);
     if (this.show) {
       const sh = this.show;
       sh.t += dt;
@@ -3221,6 +3255,8 @@ export class Stage {
     this.hemi.color.setHex(0xcfdcff).lerp(this.flashColor, this.flash * 0.7);
     this.rimLight.target.position.set(this.cam.fx - HALF, 1, -this.cam.fy);
     this.rimLight.position.set(this.cam.fx - HALF + 14, 26, -(this.cam.fy + this.cam.side * 46));
+
+    this.arena?.shine({ sun: this.sun, hemi: this.hemi, rim: this.rimLight }, this.scene, this.flash, this.flashColor);
 
     // Close-ups only (the shot after a score, or a camera right on top of a man): the lens settles on him.
     const tight = (c.lookUp > 1 && c.height < 3.4) || c.back < 6.5;

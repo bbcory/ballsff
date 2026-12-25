@@ -23,7 +23,9 @@ const shots = {
 export default defineConfig({
   plugins: [shots, react(), tailwindcss()],
   root: fileURLToPath(new URL(".", import.meta.url)),
+  // (Its own cache, so two copies of the app sharing one node_modules never rebuild each other's.)
+  cacheDir: fileURLToPath(new URL("../../.tanstack/vite-lab", import.meta.url)),
   publicDir: fileURLToPath(new URL("../../public", import.meta.url)),
   resolve: { alias: { "@": fileURLToPath(new URL("../../src", import.meta.url)) } },
-  server: { fs: { strict: false }, host: "127.0.0.1" },
+  server: { fs: { strict: false }, host: "127.0.0.1", watch: { ignored: ["**/node_modules/**", "**/public/**", "**/source/**", "**/.git/**"] } },
 });
