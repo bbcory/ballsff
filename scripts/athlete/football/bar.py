@@ -6,7 +6,7 @@ him stands dead still, and the move of the same group whose strongest pose is mo
 from solid import *
 
 GAME = [0, 2, 4, 7, 9, 13, 15, 18, 19, 22, 23]  # the joints the game's own check follows
-FAST, SLIDE, IN, LEGS, UNDER, ALIKE = 0.155, 0.25, 0.016, 0.050, -0.012, 0.060
+FAST, SLIDE, IN, LEGS, UNDER, ALIKE = 0.155, 0.25, 0.016, 0.050, -0.012, 0.045
 
 
 def measure(m, two_hands=True):

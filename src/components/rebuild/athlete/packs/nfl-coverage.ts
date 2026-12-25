@@ -1,6 +1,27 @@
-// Written by scripts/athlete/pack.py. Nothing in it yet.
+// Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "",
-  bytes: 0,
-  like: {},
+  file: "710ee42f",
+  bytes: 50457,
+  like: {
+    swUp: "swOne",
+    swSpike: "swTwo",
+    swTip: "swOne",
+    swHack: "swOne",
+    swHook: "swRake",
+    swJab: "swOne",
+    swFly: "swDive",
+    cvJam: "stPunch",
+    cvStab: "stPunch",
+    cvRide: "stPunch",
+    cvFlip: "stPunch",
+    cvWhip: "stPunch",
+    cvBreak: "stPunch",
+    cvPointBall: "gsPoint",
+    ctPickSky: "ctJump",
+    ctPickCut: "ctSnatch",
+    ctPickLow: "ctLow",
+    cvPunch: "stPunch",
+    cvClaw: "stPunch",
+    cvSpun: "dbLost",
+  },
 };
