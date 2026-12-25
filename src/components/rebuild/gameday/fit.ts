@@ -24,10 +24,10 @@ export function fit(takes: Takes | undefined, s: Skills | undefined): number {
 const table = (skill: string, shows: Record<string, number>): [string, Takes][] => Object.entries(shows).map(([id, x]) => [id, [skill, x]]);
 
 export const FOOTBALL: ReadonlyMap<string, Takes> = new Map([
-  ...table("juke", { juke1: -0.6, juke2: 0, juke3: 0.5, juke4: -0.2, juke5: 0.4, juke6: 0.5, juke7: 0.6, juke8: 0, juke9: 0.8, juke10: 0.7, juke11: 0.5 }),
-  ...table("spin", { spin1: -0.4, spin2: 0, spin3: 0.9, spin4: 0.5 }),
-  ...table("truck", { truck1: -0.4, truck2: 0.6, truck3: 0.6, truck4: 0.2 }),
-  ...table("stiff", { stiff1: 0.3, stiff2: 0.3, stiff3: 0.5, stiff4: 0.5 }),
+  ...table("juke", { juke1: -0.6, juke2: 0, juke3: 0.5, juke4: -0.2, juke5: 0.4, juke6: 0.5, juke7: 0.6, juke8: 0, juke9: 0.8, juke10: 0.7, juke11: 0.5, juke12: 0.6, juke13: 0.6 }),
+  ...table("spin", { spin1: -0.4, spin2: 0, spin3: 0.9, spin4: 0.5, spin5: 0.4 }),
+  ...table("truck", { truck1: -0.4, truck2: 0.6, truck3: 0.6, truck4: 0.2, truck5: -0.3 }),
+  ...table("stiff", { stiff1: 0.3, stiff2: 0.3, stiff3: 0.5, stiff4: 0.5, stiff5: 0.4 }),
   ...table("release", { rlBlast: -0.4, rlSkip: -0.2, rlSwipe: 0.2, rlHop: 0.3, rlUnder: 0.3, rlStack: 0.4, rlOver: 0.5, rlSell: 0.9 }),
   ...table("route", { brSlant: -0.2, brOut: -0.3, brCross: -0.3, brCurl: -0.3, brHitch: -0.3, brPost: -0.1, brCorner: 0, brChop: 0.1, brLean: 0.2, brClub: 0.3, brBrake: 0.3, brDuck: 0.4, brPivot: 0.5, brBound: 0.5, brWhip: 0.6, brTurf: 0.7, brShake: 0.9, brRock: 0.9 }),
   ...table("hands", { ctBelly: -0.8, ctTrap: -0.6, ctChest: -0.3, ctLace: -0.2, ctPunch: 0, ctStab: 0.4, ctOneRun: 0.5, ctScoop1: 0.7, ctPin: 0.8, ctRake: 0.8, ctOneUp: 0.8, ctLean1: 0.8, ctSpear: 0.9, ctDiveOne: 0.9 }),
@@ -80,7 +80,7 @@ export const BASKETBALL: ReadonlyMap<string, Takes> = new Map([
   ...table("handle", { m_cross: -0.5, m_xlow: 0, m_xwide: 0.2, m_xpull: 0.3, m_xaway: 0.3, m_xhesi: 0.5, m_xinout: 0.5, m_xskip: 0.5, m_xfloat: 0.6, m_shammy: 0.9, m_inout: -0.3, m_inoutlow: 0, m_half: 0.3, m_shoulder: 0.4, m_inoutwide: 0.4, m_inout2: 0.6, m_xtween: 0.7, m_xdouble: 0.8, m_between: -0.4, m_tweenlow: 0, m_tweentall: 0.2, m_tweencross: 0.7, m_tweentwo: 0.8, m_behind: -0.2, m_behindlow: 0.2, m_wrapwide: 0.6, m_behindslide: 0.6, m_btbcross: 0.8, m_behindtween: 0.9, m_hesi: -0.3, m_stutter: 0.2, m_hop: 0.3, m_lookoff: 0.4, m_rocker: 0.4, m_hang: 0.7, m_shimmy: 0.8, m_back: -0.4, m_retreat: -0.2, m_snatch: 0.4, m_hopback: 0.5, m_sidestep: 0.5, m_backtween: 0.8, m_push: -0.4, m_jab: 0, m_dip: 0.4, m_throwby: 0.6 }),
   ...table("shoot", { j_pull: -0.4, j_step: -0.3, j_turn: -0.2, j_catch: -0.2, j_left: 0, j_right: 0, j_lean: 0.2, j_fade: 0.3, j_sidestep: 0.3, j_apart: 0.4, j_away: 0.5, j_into: 0.5, j_under: 0.5, j_fadeup: 0.5, j_double: 0.6, j_hang: 0.6, j_spinaway: 0.6, j_snap: 0.6, j_oneleg: 0.8, j_onelegl: 0.8, j_onelegr: 0.8, j_heave2: -0.7, j_logo: 0.7 }),
   ...table("pass", { p_bounce1: -0.5, pass: -0.3, p_bounce: -0.2, p_push: -0.2, p_shovel: -0.2, p_over: 0, p_hand: 0, p_touch: 0.3, p_one: 0.3, p_hook: 0.3, p_outlet: 0.3, p_back: 0.3, p_drop: 0, p_scoop: 0.5, p_wrap: 0.5, p_skip: 0.6, p_behind: 0.8, p_nolook: 0.9 }),
-  ...table("block", { g_block: -0.4, g_swat: 0, g_sweep: 0.3, g_pin: 0.5, g_spike: 0.7, g_smash: 0.7 }),
+  ...table("block", { g_block: -0.4, g_swat: 0, g_sweep: 0.3, g_pin: 0.5, g_spike: 0.7, g_smash: 0.7, k_pin: 0.6, k_pin2: 0.6, k_reject: 0.7, k_slap: 0.1, k_seats: 0.8, k_tip: -0.3 }),
   ...table("guard", { g_late: -0.7, g_turn: -0.6, g_high: 0.2, g_wall: 0.2, g_fly: 0.1, g_long: 0.4, x_skate: -0.4, x_back: 0.3, x_grab: 0 }),
   ...table("steal", { s_lunge: -0.6, s_poke: 0, s_rip: 0.5, s_swipe: -0.2, s_two: 0.3, c_pick: 0, c_snag: 0.4 }),
   ...table("board", { r_two: -0.3, r_one: 0, r_wide: 0.2, r_tip: 0.3, r_snatch: 0.6, r_fly: 0.6 }),
