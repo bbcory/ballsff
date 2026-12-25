@@ -105,7 +105,6 @@ export function SkillSliders({ table: t, build: b, onChange, floor, budget }: { 
   // His abilities come from his pie, so the old signature marks only show for a player made before pies.
   const marks = (k: string) => t.unlocks(k).filter((u) => !(b.pie && u.kind === "ability"));
   const arch = useMemo(() => t.archetype(b), [t, b]);
-  const like = useMemo(() => t.like(b), [t, b]);
   /** The slice that limits the skill he asked about. */
   const why = help && b.pie ? sliceOf(t, help) : undefined;
   const left = budget?.left ?? Math.round(pointsLeft(t, b));
@@ -126,7 +125,7 @@ export function SkillSliders({ table: t, build: b, onChange, floor, budget }: { 
         <div className="cr-arch">
           <div className="min-w-0 flex-1">
             <h2>{arch.name}</h2>
-            <p>{like.length ? `Plays like ${like.slice(0, 3).join(", ")}` : arch.note}</p>
+            <p>{arch.note}</p>
           </div>
           <div className="cr-points" data-none={left <= 0 ? "1" : undefined}>
             <b>{left}</b>
@@ -137,7 +136,7 @@ export function SkillSliders({ table: t, build: b, onChange, floor, budget }: { 
         <div className="cr-board">
           <div className="cr-board-who">
             <h2>{arch.name}</h2>
-            <p>{like.length ? `Plays like ${like.slice(0, 3).join(", ")}` : arch.note}</p>
+            <p>{arch.note}</p>
           </div>
           <div className="cr-board-nums">
             <div className="cr-board-ovr" data-best={ovr >= best ? "1" : undefined}>
