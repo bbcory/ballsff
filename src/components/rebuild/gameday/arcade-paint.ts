@@ -690,25 +690,25 @@ export function paintMarks(
       c.translate((left ? 7.4 : FIELD_W - 7.4) * P, yOf(yd));
       c.rotate(left ? Math.PI / 2 : -Math.PI / 2);
       const digit = (ch: string, x: number) =>
-        blockText(c, ch, x * P, 0, { tall: 3.7 * P, heavy: 1.7 }, [
-          [TWO, 0.16 * P, 0.0, 0.12 * P],
+        blockText(c, ch, x * P, 0, { tall: 3.4 * P, heavy: 1.6 }, [
+          [TWO, 0.075 * P],
           [ONE, 0],
         ]);
-      digit(text[0] as string, -1.8);
-      digit(text[1] as string, 1.8);
+      digit(text[0] as string, -1.65);
+      digit(text[1] as string, 1.65);
       if (yd !== 50) {
         const s = (yd > 50 ? -1 : 1) * (left ? 1 : -1);
         for (const [col, o] of [
-          [TWO, 0.14],
+          [TWO, 0.07],
           [ONE, 0],
         ] as const) {
           c.fillStyle = c.strokeStyle = col;
           c.lineWidth = o * 2 * P;
           c.lineJoin = "bevel";
           c.beginPath();
-          c.moveTo(s * P * 4.9, 0);
-          c.lineTo(s * P * 3.8, -P * 0.75);
-          c.lineTo(s * P * 3.8, P * 0.75);
+          c.moveTo(s * P * 4.35, 0);
+          c.lineTo(s * P * 3.5, -P * 0.6);
+          c.lineTo(s * P * 3.5, P * 0.6);
           c.closePath();
           c.fill();
           if (o) c.stroke();
@@ -727,7 +727,7 @@ export function paintMarks(
       yOf(far ? 105 : -5),
       { tall: 6.9 * P, max: cv.width * 0.9, heavy: 1.75, gap: word.length > 9 ? 0.6 : 1 },
       [
-        [TWO, 0.42 * P, 0, 0.3 * P],
+        [TWO, 0.2 * P, 0, 0.08 * P],
         [ONE, 0],
       ],
     );
@@ -778,7 +778,7 @@ export function paintMarks(
   c.fill();
   c.globalCompositeOperation = "source-over";
   blockText(c, t.mark, mx, my - 0.35 * P, { tall: 5.6 * P, max: 9.6 * P, heavy: 1.8 }, [
-    [TWO, 0.42 * P, 0, 0.3 * P],
+    [TWO, 0.2 * P, 0, 0.08 * P],
     [ONE, 0],
   ]);
   return cv;
