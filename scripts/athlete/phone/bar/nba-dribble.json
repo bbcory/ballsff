@@ -4,15 +4,21 @@
  "m_shammy": [],
  "m_hop": [],
  "m_xdouble": [],
- "m_half": [],
+ "m_half": [
+  "right wrist, slight man frame 10: bent sideways 74 degrees"
+ ],
  "m_inoutlow": [],
  "m_tweenlow": [],
  "m_behindlow": [],
  "m_btbcross": [],
  "m_stutter": [],
- "m_lookoff": [],
+ "m_lookoff": [
+  "right wrist, slight man frame 7: bent sideways 76 degrees"
+ ],
  "m_snatch": [],
  "m_backtween": [],
- "m_jab": [],
+ "m_jab": [
+  "right wrist, slight man frame 6: bent sideways 73 degrees"
+ ],
  "m_push": []
 }

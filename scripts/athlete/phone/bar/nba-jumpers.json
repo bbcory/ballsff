@@ -1,22 +1,40 @@
 {
- "j_sling": [],
- "j_heave": [
-  "ball 2.4 in between a hand and the ball (big man mirrored frame 5)"
+ "j_sling": [
+  "right wrist, slight man frame 6: bent sideways 65 degrees"
  ],
+ "j_heave": [],
  "j_pin": [
-  "ball 2.4 in between a hand and the ball (slight man frame 10)"
+  "right wrist, slight man frame 5: bent sideways 74 degrees"
  ],
- "j_frog": [],
- "j_star": [],
- "j_heel": [],
- "j_onehand": [],
- "j_left": [],
- "j_right": [],
- "j_lean": [],
+ "j_frog": [
+  "right wrist, slight man frame 5: bent sideways 75 degrees"
+ ],
+ "j_star": [
+  "right wrist, slight man frame 5: bent sideways 75 degrees"
+ ],
+ "j_heel": [
+  "right wrist, slight man frame 5: bent sideways 75 degrees"
+ ],
+ "j_onehand": [
+  "right wrist, slight man frame 5: bent sideways 75 degrees"
+ ],
+ "j_left": [
+  "right wrist, slight man frame 5: bent sideways 75 degrees"
+ ],
+ "j_right": [
+  "right wrist, slight man frame 5: bent sideways 75 degrees"
+ ],
+ "j_lean": [
+  "right wrist, slight man frame 5: bent sideways 75 degrees"
+ ],
  "j_oneleg": [],
- "j_apart": [],
- "j_double": [
-  "ball 3.4 in between a hand and the ball (slight man mirrored frame 8)"
+ "j_apart": [
+  "right wrist, slight man frame 5: bent sideways 76 degrees"
  ],
- "j_logo": []
+ "j_double": [
+  "right wrist, slight man frame 5: bent sideways 74 degrees"
+ ],
+ "j_logo": [
+  "right wrist, slight man frame 5: bent sideways 68 degrees"
+ ]
 }
