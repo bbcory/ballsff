@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "3f0c702b",
-  bytes: 49884,
+  file: "7ae2e08c",
+  bytes: 49338,
   like: {
     p_bounce: "pass",
     p_bounce1: "p_one",

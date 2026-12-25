@@ -11,6 +11,7 @@
  * A snapshot carries only what that side is allowed to see: the open/covered
  * rings go to the offense and never to the defense.
  */
+import { makeRng } from "../../games/rng";
 import type { How } from "./arcade";
 import { callCode, readCall, type DefLook, type Slot } from "./design";
 import { applyInput, type Input, type PlayOptions, type PlayResult, type Phase, type Pose, PlaySim } from "./sim";
@@ -227,11 +228,12 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
  * version, which is hearing about the same stick a moment later. If the two
  * disagree by a lot (he got blocked, or tackled) the host wins quickly.
  */
-export function mirrorStep(sim: PlaySim, dt: number) {
+export function mirrorStep(sim: PlaySim, dt: number, exact?: Float64Array) {
   const tg = TARGET.get(sim);
   if (!tg) return;
   // Once the play is over nobody is running anywhere: stop guessing ahead.
-  tg.age = sim.result ? 0 : Math.min(0.25, tg.age + dt);
+  // (A picture that is exact is not guessed ahead of: it is as old as it says.)
+  tg.age = sim.result || exact ? 0 : Math.min(0.25, tg.age + dt);
   // Arcade: what is coming keeps coming between pictures.
   if (sim.arc && !sim.result) {
     if (sim.duel) sim.duel = { ...sim.duel, eta: Math.max(0, sim.duel.eta - dt) };
@@ -260,6 +262,9 @@ export function mirrorStep(sim: PlaySim, dt: number) {
       nx += (tx - nx) * pull;
       ny += (ty - ny) * pull;
       if (loc.kind !== "qb") x.dir = Math.atan2(x.vx, x.vy);
+    } else if (exact) {
+      // The host's own late picture (hostView): every man exactly where he was.
+      [nx, ny, x.vx, x.vy, x.dir] = [exact[i * 5]!, exact[i * 5 + 1]!, exact[i * 5 + 2]!, exact[i * 5 + 3]!, exact[i * 5 + 4]!];
     } else {
       nx = x.x + (tx - x.x) * k;
       ny = x.y + (ty - x.y) * k;
@@ -324,6 +329,55 @@ export function makeMirror(o: PlayOptions, send: (i: NetInput) => void): PlaySim
     },
     set(target, prop, value) {
       return Reflect.set(target, prop, value, target);
+    },
+  });
+}
+
+/**
+ * Arcade online: the down as the host's own phone shows it, `late` steps behind the one it is running (arcade.ts SHARE). It is
+ * the far phone's mirror fed from right here: his own man moves the moment he steers, his presses go in at once and are judged
+ * at the moment he was looking at. `late` is fixed for the whole down.
+ */
+export function hostView(real: PlaySim, side: "o" | "d", late: number, onStep: (events: string[]) => void): PlaySim {
+  const film: { s: Snapshot; at: Float64Array }[] = [];
+  const shoot = (events: string[]) => {
+    const at = new Float64Array(real.ents.length * 5);
+    real.ents.forEach((e, i) => at.set([e.x, e.y, e.vx, e.vy, e.dir], i * 5));
+    film.push({ s: snapshotOf(real, side, events), at });
+  };
+  // (Dice of its own: setting the picture up rolls some, and the real down must never notice it is being watched.)
+  const view = makeMirror({ ...real.o, rng: makeRng(1) }, (i) => {
+    acceptInput(real, side, i);
+    // (What the far phone's delay is measured from is the far phone's presses, not these.)
+    real.farLag = null;
+  });
+  shoot([]);
+  applySnapshot(view, film[0]!.s);
+  let own: PlaySim | null = null;
+  const step = (dt = 1 / 60) => {
+    if (!real.result) real.step();
+    const events = real.events.splice(0);
+    onStep(events);
+    shoot([...events]);
+    // Before the snap there is nothing to be late for, and a change at the line shows at once.
+    const behind = real.phase === "pre" && film.length <= late + 1 ? 0 : late;
+    while (film.length > behind + 1) {
+      // A picture that is skipped still hands on what happened in it.
+      const f = film.shift()!;
+      if (film.length > behind) film[0]!.s.ev.unshift(...f.s.ev);
+    }
+    const f = film[0]!;
+    applySnapshot(own!, f.s);
+    f.s.ev = [];
+    mirrorStep(own!, dt, f.at);
+  };
+  return new Proxy(view, {
+    get(target, prop, recv) {
+      if (prop === "step") {
+        own ??= target;
+        return step;
+      }
+      return Reflect.get(target, prop, recv) as unknown;
     },
   });
 }

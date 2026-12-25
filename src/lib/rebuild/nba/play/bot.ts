@@ -55,7 +55,7 @@ export const thumbErr = (rng: Rng, sigma: number) => rng.normal() * sigma;
  * only what the screen shows: a color and an arrow, from the moment they show. "wild" throws his thumbs at everything; the
  * others are one-trick thumbs that try to break the game: mashing a button, or always doing the same thing.
  */
-export type DefStyle = "lazy" | "ordinary" | "sharp" | "mashSteal" | "mashContest" | "mashBoth" | "sagRim" | "wild";
+export type DefStyle = "lazy" | "ordinary" | "sharp" | "mashSteal" | "mashContest" | "mashBoth" | "sagRim" | "wild" | "timer";
 /** How it attacks: "ordinary" / "sharp" pick a good look; the rest do one thing every trip. "still" holds the ball. */
 export type OffStyle = "ordinary" | "sharp" | "rim" | "threes" | "moves" | "lobs" | "still" | "wild";
 
@@ -103,6 +103,10 @@ export class WholeThumb {
   private ready(me: Ent) {
     return me.cd === 0 || this.act !== this.sim;
   }
+  private whom = -1;
+  /** Of his last few fakes, how many the man in front of him went up for; and the fake he is waiting on. */
+  private bites: number[] = [];
+  private faked = -99;
   /** Since when he has had the ball, by his own count. */
   private got = 0;
   private whose = -1;
@@ -131,6 +135,14 @@ export class WholeThumb {
     const k = this.def;
     if (k === "lazy" || s.phase !== "live") return;
     if (k === "wild") return this.flail(false);
+    if (k === "timer") {
+      // Never reads a color: up on the same beat after anybody near him goes to shoot.
+      const o = s.ents.find((x) => x.side === 0 && x.shot && x.shot.rel < 0 && Math.hypot(x.x - me.x, x.y - me.y) < 10);
+      if (o && this.whom !== o.i) (this.whom = o.i), (this.due = { what: "contest", at: this.now + 14 });
+      if (!o) this.whom = -1;
+      if (this.due && this.now >= this.due.at) (this.due = null), this.act.contest(t);
+      return this.act.stick(t, 0, 0);
+    }
     if (k === "mashSteal" || k === "mashBoth") if (this.now % 5 === 0) this.act.steal(t);
     if (k === "mashContest" || k === "mashBoth") if (this.now % 5 === 2) this.act.contest(t);
     if (k === "sagRim") {
@@ -259,7 +271,10 @@ export class WholeThumb {
     const read = s.peek(me);
     const worth = read.base * (read.three ? 3 : 2);
     const open = s.openness(me);
+    const jumpy = this.bites.reduce((x, y) => x + y, 0) >= 2;
     const shoot = () => {
+      if (o === "sharp" && s.arcade && jumpy && !this.pump && left > 3 && read.kind !== "dunk" && d && d.jump <= 0 && d.stun <= 0 && this.now - this.faked > 60) this.pump = true;
+      if (this.pump) this.faked = this.now;
       this.busy = this.now + 30;
       this.act.stick(t, 0, 0);
       this.act.shootDown(t);
@@ -276,6 +291,17 @@ export class WholeThumb {
       if (d && this.beat(d) && rim > 5 && rim < 26) {
         if (rim > 14 && read.three && open > 0) return shoot();
         return run(blocked ? 0.9 * side : 0);
+      }
+    }
+    if (s.arcade && o === "sharp" && this.faked > 0 && this.now - this.faked > 16) {
+      // Did he bite? A man who keeps doing it gets a fake before every shot, and the shot while he is on his way down.
+      const up = !!d && d.jump > 0;
+      if (this.now - this.faked < 34 && !up) {
+        /* still watching */
+      } else {
+        this.bites = [...this.bites, up ? 1 : 0].slice(-4);
+        this.faked = -99;
+        if (up && rim < 27 && (read.three || rim < 14)) return shoot();
       }
     }
     if (left < 1.3) return shoot();

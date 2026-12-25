@@ -6,10 +6,10 @@ import type { RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
 import { pickOffPlay } from "./ai";
-import { BEATS, bookHeat, cleanHeat, cpuFires, graceFor, heatAfter, SHAPE, startOf } from "./arcade";
+import { BEATS, bookHeat, cleanHeat, cpuFires, graceFor, heatAfter, nextLate, SHAPE, startOf } from "./arcade";
 import { DEF_LOOKS, PASS_PLAYS, RUN_PLAYS } from "./design";
 import { applyDown, cleanRules, DEFAULT_RULES, newMatch } from "./match";
-import { acceptInput, applySnapshot, makeMirror, snapshotOf, type NetInput } from "./net";
+import { acceptInput, applySnapshot, hostView, makeMirror, snapshotOf, type NetInput } from "./net";
 import { botStep, PlaySim, replayDown, type PlayOptions, type PlayResult } from "./sim";
 import { defenseThumb, offenseThumb, theirOffense, use, type Thumb } from "./thumbs";
 
@@ -427,4 +427,66 @@ describe("arcade football over a slow line, with the real messages", () => {
       expect(r.perfect, `${side} ${ms} perfect`).toBeGreaterThan(ms > 75 ? 0.75 : 0.88);
     }
   }, 120_000);
+});
+
+describe("arcade football online: the host sees it a little late too", () => {
+  it("how late: nothing on a good line, half the delay, 75 ms at most, and it never swings", () => {
+    let n = 0;
+    for (let i = 0; i < 9; i++) n = nextLate(n, 0.15);
+    expect(n).toBe(4); // 67 ms: it climbs two steps a down, and the last single step is left alone as a wobble
+    for (let i = 0; i < 9; i++) n = nextLate(n, 0.6);
+    expect(n).toBeLessThanOrEqual(5); // never more than 75 ms, however bad the line
+    // A line that jumps about between downs moves it by nothing at all.
+    for (const rt of [0.13, 0.16, 0.12, 0.17]) expect(nextLate(n, rt)).toBe(n);
+    expect(nextLate(n, 0.03)).toBe(2);
+    expect(nextLate(0, 0.035)).toBe(0);
+    expect(nextLate(3, NaN)).toBe(0);
+  });
+  it("the down itself is untouched, the picture is exactly that many steps old, and his own man moves at once", () => {
+    for (let k = 0; k < 24; k++) {
+      const side = k % 2 ? ("d" as const) : ("o" as const);
+      const make = () => {
+        const s = new PlaySim(spot(k, { o: 0, d: 0, grace: 0.18 }));
+        s.control(s.at("d", "LB1").id);
+        return s;
+      };
+      const [plain, real] = [make(), make()];
+      const seen: string[] = [];
+      const view = hostView(real, side, 4, (e) => seen.push(...e));
+      const film: number[][] = [];
+      plain.snap();
+      real.snap();
+      let shown = 0;
+      for (let i = 0; i < 1500 && !(real.result && view.result); i++) {
+        if (!plain.result) (botStep(plain), plain.step());
+        botStep(real);
+        view.step();
+        film.push(real.ents.map((e) => e.x));
+        if (i > 6 && i % 5 === 0 && !real.result) {
+          expect(view.ents.map((e) => e.x)).toEqual(film[film.length - 5]);
+          shown++;
+        }
+      }
+      expect(shown).toBeGreaterThan(3);
+      expect(real.result).toEqual(plain.result);
+      expect(view.result).toEqual(real.result);
+      // Everything that happened is told once to the wire and once to his own screen.
+      expect(view.events.filter((e) => e === "snap")).toHaveLength(1);
+      expect(view.events.length).toBe(seen.length);
+    }
+    const real = new PlaySim(spot(4, { o: 0, d: 0, grace: 0.18 }, { play: PASS_PLAYS[0]! }));
+    const view = hostView(real, "o", 4, () => {});
+    view.snap();
+    for (let i = 0; i < 80; i++) view.step();
+    const before = view.qb.x;
+    view.moveQb(1, 0);
+    view.step();
+    expect(view.qb.x).toBeGreaterThan(before);
+    expect(real.inputs.some((i) => i[2] === "moveQb")).toBe(true);
+    // A press goes in now, and says how old his picture was.
+    view.look(view.targets[0]!.id);
+    const said = real.inputs.filter((i) => i[2] === "seen").pop()!;
+    expect(Number(said[0]) - Number(said[3])).toBe(4);
+    expect(real.farLag).toBeNull();
+  });
 });

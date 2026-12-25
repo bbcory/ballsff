@@ -5,5 +5,14 @@
  "o_call": [],
  "o_shake": [],
  "o_jab": [],
- "o_wipe": []
+ "o_wipe": [],
+ "o_shield": [],
+ "o_rock": [],
+ "o_calm": [],
+ "o_clear": [],
+ "o_say": [],
+ "o_hitch": [],
+ "o_creep": [],
+ "o_tap": [],
+ "o_mine": []
 }

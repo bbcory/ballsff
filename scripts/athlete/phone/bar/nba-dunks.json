@@ -1,8 +1,6 @@
 {
  "d_360": [],
- "d_legs": [
-  "right forearm in thigh, ordinary man frame 13: 3.4 in deep"
- ],
+ "d_legs": [],
  "d_poster": [],
  "d_axe": [],
  "d_torch": [],
@@ -11,5 +9,28 @@
  "d_pike": [],
  "d_walk": [],
  "d_pump": [],
- "d_switch": []
+ "d_switch": [],
+ "d_hammer": [],
+ "d_side": [],
+ "d_scoop": [],
+ "d_split": [],
+ "d_star": [],
+ "d_knees": [],
+ "d_lean": [],
+ "d_putone": [],
+ "d_puttwo": [],
+ "d_ooptwo": [],
+ "d_oopback": [],
+ "d_oopside": [],
+ "d_quick": [],
+ "d_drop": [],
+ "d_revone": [],
+ "d_cuff": [],
+ "d_late": [],
+ "d_stretch": [],
+ "d_mule": [],
+ "d_swing": [],
+ "d_gallop": [],
+ "d_putleft": [],
+ "d_oopleft": []
 }

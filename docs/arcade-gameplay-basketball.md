@@ -24,7 +24,7 @@ stays green and never turns gold.
 | The ball coming off the rim, BLOCK (JUMP) turns gold | JUMP | You go up first in the crowd | Someone else does |
 
 - You can go for a shot from almost ten feet away and for a pass from over seven. Help is a button press, not a jog.
-- **Career, off the ball:** TAKE BALL. You leave your man, a teammate takes him, and you guard the ball. Whoever you guard,
+- **Career, off the ball:** TAKE. You leave your man, a teammate takes him, and you guard the ball. Whoever you guard,
   the computer goes to him more often early in a trip, so there is a pass to read or a man to stop.
 - Hands off, the computer still plays your man for you. It is an ordinary defender. It never reads him the way you can.
 
@@ -73,3 +73,65 @@ move, a pass and a shot start the moment he presses. The answer is settled a lit
 A trip now takes half as long, so in a played stretch of a longer game the game clock runs twice as fast as a real one (true
 again for the last 20 seconds of a period). A stretch holds as many trips as it did, so points, rebounds and minutes stay on
 the same scale.
+
+## The numbers (Dec 25, 2026, commit a1c544c)
+From `scripts/gameday/hoops-feel.ts` and `hoops-rivals.ts`. Scripted thumbs, not people: "careful" reacts in about 260 ms to what
+the screen shows and makes mistakes, "hands off" never touches it on defense, "mashing" hits STEAL and BLOCK all the time.
+
+### Waiting on defense, careful player
+| Game | Seconds a computer possession, today | Arcade | Slowest tenth, today | Arcade | Longest quiet spell in a trip, today | Arcade | Trips with nothing to do, today | Arcade |
+|---|---|---|---|---|---|---|---|---|
+| Solo | 11.4 | 8.2 | 17.9 | 12.2 | 5.7 | 3.0 | 4% | 4% |
+| Career, high school | 11.2 | 7.9 | 16.9 | 11.7 | 9.6 | 4.8 | 36% | 12% |
+| Career, pros | 9.3 | 8.3 | 13.8 | 12.3 | 7.3 | 4.8 | 26% | 9% |
+| Franchise | 10.3 | 7.2 | 18.1 | 11.3 | 5.2 | 2.9 | 6% | 6% |
+
+### Defense decides it: points the computer scores a trip
+| Game | Careful, today | Arcade | Hands off, today | Arcade | Mashing, today | Arcade |
+|---|---|---|---|---|---|---|
+| Solo | 0.70 | 0.80 | 0.91 | 1.10 | 1.09 | 1.19 |
+| Career, high school | 0.91 | 0.65 | 1.09 | 0.90 | 1.15 | 1.08 |
+| Career, pros | 1.01 | 0.86 | 1.21 | 1.04 | 1.16 | 1.23 |
+| Franchise | 0.79 | 0.69 | 1.08 | 1.05 | 1.28 | 1.18 |
+
+### Box scores: a played game against one the league's engine plays by itself
+| | Engine | Arcade, careful | Today, careful |
+|---|---|---|---|
+| Franchise: points | 112 to 109 | 117 to 106 | 122 to 113 |
+| Franchise: steals, blocks, turnovers | 9.6, 4.6, 14.0 | 11.9, 5.8, 13.7 | 16.5, 4.8, 15.5 |
+| Franchise: shooting | 46.5% | 46.5% | 45.5% |
+| Career, pros: team points | 118 to 108 | 118 to 106 | 138 to 124 |
+| Career, pros: his steals and blocks | 1.0, 1.1 | 3.4, 1.7 | 2.2, 1.3 |
+
+40 engine games, 12 to 15 played ones a line. Whole seasons have not been played through. A careful defender's 3.4 steals a night would lead any real league.
+
+### Person against person, same team on both sides
+| Pairing | Better one wins | Games |
+|---|---|---|
+| Good against average | 78% (plus or minus 8) | 100 |
+| Good against good, no link | 51% (7) | 200 |
+| Good against good through the link: none, 75, 150 ms each way | near phone 46%, 51%, 52% (7 to 8) | 200, 200, 150 |
+| Average against masher, good against masher | 10 of 10 each, on an earlier commit | 10 |
+
+Only people can say whether it is fun. Nobody has played it on an iPhone.
+
+## Moves this could use
+Until they exist an older move stands in, so nothing waits on them. Steps are sixtieths of a second. Most wanted first.
+| When (event or state) | Who | Name | Length | Must show |
+|---|---|---|---|---|
+| `sim.arc.tell`, k "move" | man with the ball | arcTell left, right, straight | about 37 steps (22 to 36 in a stretch), can stop at any moment | he gathers the other way and dips his shoulder where he will go. It has to match the arrow |
+| `sim.arc.tell`, k "pass" | man with the ball | arcTellPass | about 33 steps, 14 or 8 when it is quick | ball to the chest, eyes and shoulders at the man it is for |
+| `wall` | defender | arcWall left, right | 9 to get there, hold 20 | big low slide, chest up, arms wide |
+| `wall` | man with the ball | arcStopped | 34 | runs into him, rocks back, both hands on the ball |
+| `dash` toward a pass | defender | arcJumpLane left, right | 8 to 25 | long dive step, one arm all the way out |
+| `steal`, how "pass" | defender | arcPick | 20, straight into a run | takes it out of the air and goes |
+| `tip` | defender | arcTip | 9 | one finger on it, hand snaps back |
+| `block`, `big` 2 | blocker | arcSwat (two or three) | up 17, over by 28 | high, whole arm through the ball. The biggest moment on defense |
+| `show`, jumper | shooter | arcPump | 10 | ball to the forehead, heels stay down, back to a dribble |
+| `show`, lay-up | shooter | arcPumpDrive | 6 to 21 | the same on the move, one step |
+| `move` with a freeze of 24 or more | defender | arcAnkles left, right | 24 to 40 | falls over his own feet, one hand on the floor |
+| reach that misses (`reach`, not ok, not timed) | defender | arcLunge | 13 to 26 | swings through air and is off balance |
+| lay-ups and dunks | shooter | any from the pack | 8 steps longer in the air than today | hangs at the top |
+| `fire` | his whole team | arcFire | 40, only between plays | short burst, can be cut off at any time |
+
+A blocker who presses early in gold loads up first (`load`, up to 11 steps, hands up) and leaves the floor so that he is at the top on time.

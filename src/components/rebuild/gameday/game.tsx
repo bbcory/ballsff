@@ -300,7 +300,7 @@ export function JumpInGame({
             }}
           />
         )}
-        {!kicking && <FourthBackdrop kit={kit} yl={35} />}
+        {!kicking && <FourthBackdrop kit={kit} yl={35} who={arcade ? { off, def } : undefined} />}
         <div className="relative z-10">{header}</div>
         <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 text-center">
           <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border border-white/15 bg-background/80 p-4 backdrop-blur-md">
@@ -330,7 +330,7 @@ export function JumpInGame({
             dist={fg}
             kpw={Number(kpw)}
             kac={Number(kac)}
-            scene={{ kit, yl: w.yl }}
+            scene={{ kit, yl: w.yl, ...(arcade ? { who: { off, def } } : {}) }}
             onCancel={() => setKicking(null)}
             onDone={(k) => {
               const kind = kicking;
@@ -342,7 +342,7 @@ export function JumpInGame({
             }}
           />
         )}
-        {w?.kind === "fourth" && !kicking && <FourthBackdrop kit={kit} yl={w.yl} />}
+        {w?.kind === "fourth" && !kicking && <FourthBackdrop kit={kit} yl={w.yl} who={arcade ? { off, def } : undefined} />}
         <div className="relative z-10">{header}</div>
         <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
           {w?.kind === "fourth" ? (

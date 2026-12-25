@@ -49,11 +49,20 @@ for (const id of ids) for (const size of sizes) {
       const hands = packClip(id, sport)?.hands as HandShape | undefined, held = a.holding(); a.shape[0] = a.shape[1] = f >= pre ? (held ? "ball" : hands ?? "easy") : "easy";
       a.root.updateMatrixWorld(true);
       a.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: f === 0, clock: f / 60, seed: 0.3, ...(nfl ? { arcade: "light" as const } : { hoops: true, stand: "i_tall" as never }) });
+      if (nfl) a.turning = f >= pre;
       const d = new Drive(); d.look = 0; a.finish(d, 1 / 60, f === 0); if (nfl) a.steady(1 / 60, 17, [f < 2, f < 2]); else a.flow(1 / 60, f === 0); a.root.updateMatrixWorld(true);
     }
     for (let i = 0; i < N; i++) if (pics[i] === f) {
       const p = new THREE.Vector3(); ball.visible = !!men[0]!.holding() && men[0]!.ballIn(p); if (ball.visible) ball.position.copy(men[0]!.root.localToWorld(p.multiplyScalar(H)));
+      if (/quarterback/.test(pack)) {
+        // (His ball, as the stage puts it: between his palms; in his throwing hand until frame 8 of a throw.)
+        const m0 = men[0]!, one = /^th|qbPumpBig|qbFakeHide/.test(id), u = (f - pre) / 2, at = new THREE.Vector3(), v = new THREE.Vector3(), z = new THREE.Vector3();
+        m0.palm(1, at, v); m0.palm(0, z); ball.visible = !/^wh/.test(id) && !(/^th/.test(id) && u > 8);
+        if (one) at.addScaledVector(v, 0.3); else at.lerp(z, 0.5);
+        ball.scale.set(0.72, 0.72, 1.25); ball.position.copy(at); ball.lookAt(at.x, at.y + 4, at.z + 3); (ball.material as THREE.MeshStandardMaterial).color.set("#7a3f1d");
+      }
       const a = num("a", 0.5), D = num("d", 20), mid = gap / 2; cam.position.set(Math.sin(a) * D, 5.4, mid + Math.cos(a) * D); cam.lookAt(0, 3.5, mid);
+      if (q.has("follow")) { const b = men[0]!.bones[0]!.getWorldPosition(new THREE.Vector3()); cam.position.x += b.x; cam.position.z += b.z; }
       r.render(scene, cam); g.drawImage(cv, 0, 0, cv.width, cv.height, i * W, row * (HH + 16) + 16, W, HH);
     }
   }

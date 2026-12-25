@@ -70,6 +70,13 @@ export class Person {
   private switched = -9;
   private stick: [number, number] = [0, 1];
 
+  /** What the other side has done to him lately, newest first: what anybody would remember. He never knows the play's name. */
+  private film_: { run: boolean; air: number; yards: number; look: DefLook }[] = [];
+  remember(result: PlayResult, run: boolean, look: DefLook) {
+    const yards = ["run", "pass", "sack"].includes(result.kind) ? result.yards : 0;
+    this.film_ = [{ run, air: result.air, yards, look }, ...this.film_].slice(0, 12);
+  }
+
   /** `lag` = steps from his thumb to the host and as many back again, together. */
   constructor(readonly kind: Kind, private rng: Rng, private lag = 0) {
     this.T = PEOPLE[kind];
@@ -88,8 +95,26 @@ export class Person {
   }
   callLook(s: { down: number; togo: number; yl: number; off: Situation["off"] }): DefLook {
     const r = this.rng;
-    if (this.kind === "good" || this.kind === "average") return suggestLooks({ ...s, recent: [] })[this.kind === "good" ? 0 : r.int(3)]?.look ?? "zone";
-    return r.pick(ALL_LOOKS);
+    if (this.kind !== "good" && this.kind !== "average") return r.pick(ALL_LOOKS);
+    const good = this.kind === "good";
+    const mem = this.film_;
+    const ideas = suggestLooks({ ...s, recent: mem.map((x) => ({ run: x.run, yards: x.yards })) }).map((x) => x.look);
+    // The same kind of thing keeps hurting him: he answers it. A good one after two, an average one half the time after three.
+    const near = mem.slice(0, 5);
+    const hurt = (f: (x: (typeof mem)[number]) => boolean) => near.filter((x) => f(x) && x.yards >= 4).length >= (good ? 2 : 3) && r.next() < (good ? 0.85 : 0.45);
+    if (s.yl < 85) {
+      if (near.filter((x) => !x.run && x.air >= 16).length >= (good ? 2 : 3) && r.next() < (good ? 0.85 : 0.45)) ideas.unshift("deep", "cover2", "twoman");
+      else if (hurt((x) => !x.run && x.air < 9)) ideas.unshift("man", "twoman", "cover2");
+      else if (hurt((x) => !x.run)) ideas.unshift("cover2", "twoman", "zone");
+      else if (hurt((x) => x.run)) ideas.unshift("box", "man");
+    }
+    // Among those, not the one that keeps getting beaten.
+    const cost = (l: DefLook) => {
+      const t = mem.filter((x) => x.look === l);
+      return t.length ? t.reduce((a, x) => a + Math.min(25, x.yards), 0) / (t.length + 1) + 5.5 / (t.length + 1) : 5.5;
+    };
+    const top = [...new Set(ideas)].slice(0, 3);
+    return (good ? top.map((l, i) => ({ l, v: cost(l) + i * 0.8 })).sort((a, b) => a.v - b.v)[0]?.l : top[r.int(top.length)]) ?? "zone";
   }
   fires(down: number, yl: number) {
     return this.kind === "good" ? down >= 3 || yl >= 75 : this.kind !== "lazy";
@@ -362,12 +387,12 @@ export interface DownSeen {
  * One whole match, the online rules with the arcade option on. `n` picks the match: 2k and 2k+1 are the same match with the
  * seats swapped. `lag` = the first person's delay there and back, in seconds.
  */
-export function playMatch(a: Kind, b: Kind, n: number, teams: readonly [Lineup, Lineup], o: { lag?: number; salt?: string; onDown?: (d: DownSeen) => void; onFire?: () => void } = {}): { m: MatchState; seat: 0 | 1 } {
+export function playMatch(a: Kind, b: Kind, n: number, teams: readonly [Lineup, Lineup], o: { lag?: number; /** The delay the near player is given as well, there and back (seconds). */ share?: number; salt?: string; onDown?: (d: DownSeen) => void; onFire?: () => void } = {}): { m: MatchState; seat: 0 | 1 } {
   const salt = o.salt ?? "";
   const seat = (n & 1) as 0 | 1;
   const m = newMatch(mixSeed(5, `m${n >> 1}${salt}`), { ...DEFAULT_RULES, arcade: true });
   const lag = Math.round((o.lag ?? 0) * 60);
-  const who = [0, 1].map((s) => (s === seat ? new Person(a, makeRng(mixSeed(n, `a${salt}`)), lag) : new Person(b, makeRng(mixSeed(n, `b${salt}`))))) as [Person, Person];
+  const who = [0, 1].map((s) => (s === seat ? new Person(a, makeRng(mixSeed(n, `a${salt}`)), lag) : new Person(b, makeRng(mixSeed(n, `b${salt}`)), Math.round((o.share ?? 0) * 60)))) as [Person, Person];
   const team = (s: 0 | 1) => (s === seat ? teams[0] : teams[1]);
   while (!m.over) {
     const off = m.poss;
@@ -381,7 +406,7 @@ export function playMatch(a: Kind, b: Kind, n: number, teams: readonly [Lineup, 
     pd.newDown();
     const at = { down: m.down, togo: m.togo, yl: m.yl, off: team(off) };
     const play = po.callPlay({ ...at, history: m.recent[off], look: null, def: team(def) });
-    const sim = new PlaySim({ off: team(off), def: team(def), play, call: callFor(play), look: pd.callLook(at), los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[off], arcade: { ...startOf(m.heat ?? [0, 0], off, null, m.down, m.yl), ...(lag ? { grace: graceFor(o.lag ?? 0), far: off === seat ? ("o" as const) : ("d" as const) } : {}) } });
+    const sim = new PlaySim({ off: team(off), def: team(def), play, call: callFor(play), look: pd.callLook(at), los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[off], arcade: { ...startOf(m.heat ?? [0, 0], off, null, m.down, m.yl), ...(lag ? { grace: graceFor(o.lag ?? 0), ...(o.share ? {} : { far: off === seat ? ("o" as const) : ("d" as const) }) } : {}) } });
     sim.control(sim.at("d", "LB1").id);
     if (sim.heat.o >= 1 && po.fires(m.down, m.yl) && sim.igniteO()) o.onFire?.();
     if (sim.heat.d >= 1 && pd.fires(m.down, m.yl) && sim.igniteD()) o.onFire?.();
@@ -394,6 +419,7 @@ export function playMatch(a: Kind, b: Kind, n: number, teams: readonly [Lineup, 
     }
     const result: PlayResult = sim.result ?? { kind: "away", yards: 0, air: 0, td: false, note: "" };
     applyDown(m, result, play.id);
+    pd.remember(result, play.kind === "run", sim.o.look);
     o.onDown?.({ sim, result, play, mine: off === seat, m });
   }
   return { m, seat };

@@ -1467,7 +1467,10 @@ export class Rig {
     const K = (rate: number) => (snap ? 1 : ease(rate, dt));
 
     // Facing turns quickly, never instantly.
-    const want = this.rimHold ? this.rimHold.yaw : (this.facing ?? Math.PI / 2 - e.dir + (flip ? Math.PI : 0));
+    // (The game looks the way he goes. Arcade: a step back is made facing the rim and his man, going backwards, until it is over.)
+    const off = arcadeMoves() && has && !e.shot && this.trick?.k === "back" && !!this.trick.clip;
+    const dir = off ? Math.atan2(CT.rimY - e.y, CT.rimX - e.x) : e.dir;
+    const want = this.rimHold ? this.rimHold.yaw : (this.facing ?? Math.PI / 2 - dir + (flip ? Math.PI : 0));
     let dy = (want - this.yaw) % TAU;
     if (dy > Math.PI) dy -= TAU;
     if (dy < -Math.PI) dy += TAU;

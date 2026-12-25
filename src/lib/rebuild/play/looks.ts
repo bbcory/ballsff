@@ -110,9 +110,22 @@ function frameOf(p: Pick<Player, "id" | "p" | "wt" | "ht">): string {
       : pick("lean wiry");
 }
 
-export function footballLook(p: Pick<Player, "id" | "p" | "wt" | "ht">): FootballLook {
-  // (The men on a kick are only a name and a number: nobody in particular.)
-  if (!p.id) p = { ...p, id: "kick", p: p.p ?? "LB", ht: p.ht || 74, wt: p.wt || 225 };
+type Man = Pick<Player, "id" | "p" | "wt" | "ht">;
+/** The men on a kick (kick-unit.ts) are only a number and a spot on the field: nobody in particular, but not all the same man. */
+function standIn(p: Partial<Man>, spot: string): Man {
+  const at = /^OL/.test(spot) ? "IOL" : /^DL/.test(spot) ? "IDL" : /^(K|QB|CB)/.exec(spot)?.[0];
+  const big = at === "IOL" || at === "IDL";
+  return {
+    id: p.id || `spot-${spot}`,
+    p: p.p ?? ((at ?? "LB") as Player["p"]),
+    ht: p.ht || (big ? 76 : 73),
+    wt: p.wt || (big ? 305 : 210),
+  };
+}
+
+/** `spot`: his place on the field, for somebody who is nothing more than that. */
+export function footballLook(man: Partial<Man>, spot = ""): FootballLook {
+  const p = standIn(man, spot);
   let line = lineOf(p.id);
   if (!line && !/^00-/.test(p.id)) {
     const all = [...table!.values()];
