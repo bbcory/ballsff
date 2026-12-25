@@ -13,7 +13,7 @@ import { HoopSim, toPlayer, type PPlayer } from "../../src/lib/rebuild/nba/play/
 import type { NbaPack } from "../../src/lib/rebuild/nba/pack";
 
 const [A = "good", B = "masher", N = "60", MS = "0", EDGE = "0", FROM = "1"] = process.argv.slice(2);
-const KIND: Record<string, [OffStyle, DefStyle]> = { good: ["sharp", "sharp"], average: ["slower", "ordinary"], poor: ["ordinary", "ordinary"], masher: ["wild", "wild"], lazy: ["ordinary", "lazy"], standing: ["slower", "lazy"], late: ["sharp", "ordinary"], honest: ["honest", "sharp"], silent: ["sharp", "sharp"], goodO: ["sharp", "ordinary"], goodD: ["ordinary", "sharp"], timer: ["ordinary", "timer"] };
+const KIND: Record<string, [OffStyle, DefStyle]> = { chaser: ["slower", "chaser"], glasser: ["glass", "ordinary"], lobber: ["lobs", "ordinary"], mover: ["moves", "ordinary"], good: ["sharp", "sharp"], average: ["slower", "ordinary"], poor: ["ordinary", "ordinary"], masher: ["wild", "wild"], lazy: ["ordinary", "lazy"], standing: ["slower", "lazy"], late: ["sharp", "ordinary"], honest: ["honest", "sharp"], silent: ["sharp", "sharp"], goodO: ["sharp", "ordinary"], goodD: ["ordinary", "sharp"], timer: ["ordinary", "timer"] };
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
 const ORDER = ["PG", "SG", "SF", "PF", "C"];
 const roster = (t: number, edge = 0): PPlayer[] => {
@@ -40,7 +40,7 @@ for (let g = 0; g < games; g++) {
   const second: 0 | 1 = flip ? 0 : 1;
   const team = (seed * 7) % 30;
   const teams = [roster(team, first === 0 ? 0 : Number(EDGE)), roster(team, first === 1 ? 0 : Number(EDGE))] as [PPlayer[], PPlayer[]];
-  const opts = { seed, off: [], teams, mode: "game" as const, quarter: Number(process.env["QUARTER"] ?? 4), human: [true, true] as [boolean, boolean], arcade: { ...(process.env["SOFT"] ? { soft: Number(process.env["SOFT"]) as 0 } : {}), ...(process.env["READ"] ? { read: true } : {}), ...(process.env["FLOW"] ? { flow: true } : {}) } };
+  const opts = { seed, off: [], teams, mode: "game" as const, quarter: Number(process.env["QUARTER"] ?? 4), human: [true, true] as [boolean, boolean], arcade: { ...(process.env["SOFT"] ? { soft: Number(process.env["SOFT"]) as 0 } : {}), ...(process.env["READ"] ? { read: true } : {}), ...(process.env["FLOW"] ? { flow: true } : {}), ...(process.env["PLAYS"] ? { plays: true } : {}), ...(process.env["STUNTS"] ? { stunts: true } : {}) } };
   const sim = new HoopSim(opts);
   const a = new WholeThumb(sim, first, makeRng(seed * 31 + 1), ...KIND[A]!);
   let b: WholeThumb;

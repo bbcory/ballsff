@@ -7,6 +7,7 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { ARC, cueFor, onFire, type Light } from "@/lib/rebuild/nba/play/arcade";
 import { HZ, type Ent, type HoopSim } from "@/lib/rebuild/nba/play/sim";
+import { chaserOf, lobLight } from "@/lib/rebuild/nba/play/stunts";
 
 /** The one thing it needs from the court: where a spot on the floor is on the screen. */
 interface Floor {
@@ -24,6 +25,12 @@ export const readOn = () => import.meta.env.DEV && typeof window !== "undefined"
 
 /** The game never stops (`ArcadeRules.flow`). On wherever the arcade game is; `?flow=0` on a test page shows it without. */
 export const flowOn = () => !(import.meta.env.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("flow") === "0");
+
+/** Ankle breakers and posters that put a man down (`ArcadeRules.plays`). `?plays=0` on a test page shows it without. */
+export const playsOn = () => !(import.meta.env.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("plays") === "0");
+
+/** Chase-downs, lobs finished in the air, off the glass, dives (`ArcadeRules.stunts`). `?stunts=0` on a test page shows it without. */
+export const stuntsOn = () => !(import.meta.env.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("stunts") === "0");
 
 const TAUGHT = "bb-hoop-arcade";
 const taught = () => {
@@ -48,6 +55,7 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
   const arrow = useRef<SVGSVGElement>(null);
   const hint = useRef<HTMLDivElement>(null);
   const ball = useRef<HTMLDivElement>(null);
+  const chase = useRef<HTMLDivElement>(null);
   const was = useRef("");
   useImperativeHandle(ref, () => ({
     frame(sim, me, floor, page, tick) {
@@ -60,9 +68,22 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
         };
         put(page.big, c.big);
         put(page.small, c.steal);
-      } else if (page.small?.dataset["in"]) page.small.dataset["in"] = "";
+      } else {
+        if (page.small?.dataset["in"]) page.small.dataset["in"] = "";
+        // A lob on its way up to him: SHOOT lights when it is there to be thrown down.
+        const l = LIT[lobLight(sim, me)];
+        if (page.big && l) page.big.dataset["in"] = l;
+      }
+      // Somebody is running him down: a mark at that man's feet.
+      const k = chase.current;
+      if (k) {
+        const him = me.side === 0 && sim.phase === "live" && (sim.ball.holder === me.i || me.shot) ? chaserOf(sim, me) : null;
+        const p = him && floor ? floor.project(him.x, him.y, 0.1) : null;
+        if (p) k.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%)`;
+        k.style.opacity = p ? "1" : "0";
+      }
       // A tick in the thumb the moment it turns gold.
-      const gold = c.big === 2 || c.steal === 2 || c.lit === 2 ? c.id : "";
+      const gold = lobLight(sim, me) === 2 ? `lob${sim.n - Math.round(sim.ball.pt)}` : c.big === 2 || c.steal === 2 || c.lit === 2 ? c.id : "";
       if (gold && gold !== was.current) tick();
       was.current = gold;
       const el = arrow.current;
@@ -108,6 +129,7 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
         <path d="M4 16h28V4l28 20-28 20V32H4z" fill="currentColor" stroke="var(--background)" strokeWidth="4" strokeLinejoin="round" />
       </svg>
       <div ref={ball} className="pointer-events-none absolute left-0 top-0 h-11 w-11 rounded-full border-[5px] opacity-0" aria-hidden />
+      <div ref={chase} className="pointer-events-none absolute left-0 top-0 h-7 w-20 rounded-[50%] border-[5px] border-destructive opacity-0" aria-hidden />
       <div ref={hint} className="pointer-events-none absolute inset-x-0 top-[22%] text-center font-display text-3xl leading-none text-primary opacity-0 drop-shadow" />
       {teach && !knows && (
         <button type="button" onClick={learned} className="absolute top-[58px] w-[220px] rounded-lg bg-background/85 px-2.5 py-2 text-left text-[12px] leading-snug" style={{ left: "calc(var(--side-l, 0px) + 140px)" }}>

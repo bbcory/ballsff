@@ -13,6 +13,7 @@
  */
 import { ARC, cueFor, READ, type Cue } from "./arcade";
 import { flowing } from "./flow";
+import { lobLeft, stunting } from "./stunts";
 import { CT } from "./court";
 import { FEET, FOOT_STEPS, IDEAL, LIFT, SHOT } from "./shot";
 import { COVERS, HZ, IN, MOVES, PLAYS, type MoveKind, type Ent, type Ev, type HoopSim, type ShotKind } from "./sim";
@@ -48,7 +49,8 @@ export interface Snap {
   /** Ten players × PER numbers, in the game's own order. */
   e: number[];
   /** Ball: state, x, y, height (×20), holder, pass target, shooter of a shot in the air. */
-  b: [number, number, number, number, number, number, number];
+  /** (The last one only for a lob: how many steps it still has.) */
+  b: [number, number, number, number, number, number, number, number?];
   /** Each role's player, rebound up for grabs, free throws left. */
   c: [number, number];
   rb: 0 | 1;
@@ -104,7 +106,7 @@ export class HostLink {
         Math.round(p.vx * 10),
         Math.round(p.vy * 10),
         // (Eight moves need three bits: two at 7, the third at 13, past the ones already spoken for.)
-        (p.jump > 0 ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (s ? 4 : 0) | (s && s.auto ? 8 : 0) | (p.side ? 16 : 0) | (p.hands > 0 ? 32 : 0) | (p.mv > 0 ? 64 : 0) | ((p.mk & 3) << 7) | ((p.mk & 4) << 11) | (p.hot ? 512 : 0) | (p.cut > 0 ? 1024 : 0) | ((s?.foot ? FEET.indexOf(s.foot) + 1 : 0) << 11),
+        (p.jump > 0 ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (s ? 4 : 0) | (s && s.auto ? 8 : 0) | (p.side ? 16 : 0) | (p.hands > 0 ? 32 : 0) | (p.mv > 0 ? 64 : 0) | ((p.mk & 3) << 7) | ((p.mk & 4) << 11) | (p.hot ? 512 : 0) | (p.cut > 0 ? 1024 : 0) | ((s?.foot ? FEET.indexOf(s.foot) + 1 : 0) << 11) | (p.down ? 16384 : 0),
         s ? s.t : 0,
         s ? s.rel : 0,
         s ? KINDS.indexOf(s.kind) * 100 + Math.round(s.pw * 10) : 0,
@@ -132,7 +134,7 @@ export class HostLink {
       pl: PLAYS.indexOf(sim.play),
       cv: guestDefends ? COVERS.indexOf(sim.cover) : undefined,
       e,
-      b: [BALL.indexOf(b.state), Math.round(b.x * 20), Math.round(b.y * 20), Math.round(b.z * 20), b.holder, b.to, b.fl ? b.fl.shooter : -1],
+      b: [BALL.indexOf(b.state), Math.round(b.x * 20), Math.round(b.y * 20), Math.round(b.z * 20), b.holder, b.to, b.fl ? b.fl.shooter : -1, ...((stunting(sim) && b.state === "pass" && b.lob ? [lobLeft(sim)] : []) as [number?])],
       c: [sim.ctrl[0], sim.ctrl[1]],
       rb: sim.reb ? 1 : 0,
       ft: sim.ft ? sim.ft.left : 0,
@@ -277,6 +279,7 @@ export class GuestLink {
       p.vy = s.e[o + 5]! / 10;
       p.jump = f & 1 ? Math.max(p.jump, 1) : 0;
       p.stun = f & 2 ? Math.max(p.stun, 1) : 0;
+      if (sim.arc) p.down = f & 16384 ? 1 : 0;
       p.hands = f & 32 ? 1 : 0;
       p.mv = f & 64 ? Math.max(p.mv, 1) : 0;
       p.mk = ((f >> 7) & 3) | ((f >> 11) & 4);
@@ -309,6 +312,12 @@ export class GuestLink {
     b.z = s.b[3] / 20;
     b.holder = s.b[4];
     b.to = s.b[5];
+    if (stunting(sim)) {
+      // (A lob on its way: how many steps it still has, for the light on SHOOT.)
+      const left = s.b[7] ?? -1;
+      b.lob = s.b[7] !== undefined;
+      if (b.lob) (b.pt = 0), (b.pT = Math.max(0, left));
+    }
     // The screen only asks a shot in the air who shot it and how long ago.
     b.fl = s.b[6] >= 0 ? (b.fl && b.fl.shooter === s.b[6] ? b.fl : ({ shooter: s.b[6], t: 0 } as NonNullable<typeof b.fl>)) : null;
     for (const ev of s.ev) {
@@ -336,6 +345,7 @@ export class GuestLink {
       if (p.shot && p.shot.rel < 0) p.shot.t += dt * HZ;
     }
     if (sim.ball.fl) sim.ball.fl.t += dt * HZ;
+    if (stunting(sim) && sim.ball.state === "pass" && sim.ball.lob) sim.ball.pt = Math.min(sim.ball.pT, sim.ball.pt + dt * HZ);
   }
 
   // ── the guest's thumbs ──────────────────────────────────────────────────

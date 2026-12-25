@@ -82,6 +82,34 @@ Cory: "I'm not a fan of the game constantly stopping, like after a score or rebo
 
 What still stops the game: free throws and the end of a quarter.
 
+## Breaking somebody down (`ArcadeRules.plays`, plays.ts)
+Cory: "I break someone and they just stay right on me." Measured, he was right: half a second after a break the man was 4.2 feet away and a shot was worth no more than any other. He was frozen for less than half a second, slid along beside the ball, blocked the way past, and the other four came at once.
+
+- **A stumble**: he is off balance for half a second and a step and a half away. Most moves that beat somebody do this.
+- **An ankle breaker**: he is on the floor for 1.2 to 1.8 seconds. Only when he went the wrong way or had just reached at nothing, and then by handle against defense. He bothers no shot from there, blocks nobody and isn't handed anybody. The others take most of a second to see it, and whoever then comes leaves his own man.
+- **What it is worth**: your shot reads as open straight away and is really better (about 1.2 points against 0.7), and the lane is there if you drive. When he is up again it is over.
+- **The same move** three times running is expected: it does far less, and he may simply take the ball. A move that broke somebody hardly does it again for 45 seconds.
+- **Posters**: a dunk over a man who is late or badly placed puts him down for two thirds of a second to a second and a half: flat, carried under the rim, sat down or spun off. A man who has stood set in front of it can take the charge, and a block timed right still stops it.
+
+## Above the rim and on the floor (`ArcadeRules.stunts`, stunts.ts)
+The same buttons, each doing the obvious thing where you are.
+
+| Play | How | How it fails |
+|---|---|---|
+| Chase-down | BLOCK from behind on the run, in the last third of a second | too soon: he flies past. Too late: likely a foul |
+| Getting away from one | a red mark at his feet says he is coming. Tap SHOOT to fake, PASS to dump it off on the way up, or let go right on time | |
+| Lob | PASS to a man on his way to the rim, then SHOOT as it gets there (the button goes gold) | no press: he lays it in. Too soon: usually off his hands, anybody's ball |
+| Breaking one up | BLOCK beside him as it comes | |
+| Off the glass | MOVE when you are alone on your way in, 6 to 17 feet out; or PASS to a man trailing you. Then SHOOT | no press, or the wrong moment: a live rebound |
+| Pin | a lay-up blocked well stays on the glass, and he comes down with it: his team is off the other way | |
+| Dive | STEAL at a ball on the floor | nothing there: he lies there for two thirds of a second |
+
+All of them count what they always did. A ball off the glass is two points.
+
+**Numbers (Dec 25, 2026), a game of four 4-minute quarters, one person against the computer, both teams together:** 2 real ankle breakers, about 6 men put down by dunks, 2 chase-downs that work out of about 5 on time, 4 lobs finished, 1 off the glass, half a pin. Dives almost never: a ball hardly ever gets as far as the floor. Good against average 64% steering, 79% with feet left to the game; equal players 48%; doing only one of these over and over loses to a good player.
+
+**Two phones:** `flow` and `plays` are even with 150 ms each way. `stunts` is not (the near phone wins 67%), so an online match doesn't pass it yet.
+
 ## Knowing what is coming (being built: `ArcadeRules.read`, person against person)
 **Why it is needed.** Measured on 6b2f91c (`why-notice.ts`): of 100 gold lights an average player presses on gold for 14 and after the light has
 gone for 38. A trip where he presses too late gives up 1.40 points, one where he lands on gold 0.95. Noticing more (92% instead of 50%) only makes

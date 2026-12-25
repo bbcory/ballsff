@@ -3,6 +3,7 @@
  * person does, so what they measure is what a person gets.
  */
 import type { Rng } from "@/lib/games/rng";
+import { canGlass, lobLeft } from "./stunts";
 import { cueFor, type Cue } from "./arcade";
 import { CT, rimDist } from "./court";
 import type { Ent, HoopSim } from "./sim";
@@ -55,9 +56,9 @@ export const thumbErr = (rng: Rng, sigma: number) => rng.normal() * sigma;
  * only what the screen shows: a color and an arrow, from the moment they show. "wild" throws his thumbs at everything; the
  * others are one-trick thumbs that try to break the game: mashing a button, or always doing the same thing.
  */
-export type DefStyle = "lazy" | "ordinary" | "sharp" | "mashSteal" | "mashContest" | "mashBoth" | "sagRim" | "wild" | "timer";
+export type DefStyle = "chaser" | "lazy" | "ordinary" | "sharp" | "mashSteal" | "mashContest" | "mashBoth" | "sagRim" | "wild" | "timer";
 /** How it attacks: "ordinary" / "sharp" pick a good look ("slower" has the sharp one's habits and the ordinary one's release, "honest" is sharp and never fakes); the rest do one thing every trip. "still" holds the ball. */
-export type OffStyle = "ordinary" | "sharp" | "rim" | "threes" | "moves" | "lobs" | "still" | "wild" | "slower" | "honest";
+export type OffStyle = "glass" | "ordinary" | "sharp" | "rim" | "threes" | "moves" | "lobs" | "still" | "wild" | "slower" | "honest";
 
 /** What a person of each kind is like. Steps are sixtieths of a second. */
 export const PERSON = {
@@ -116,6 +117,8 @@ export class WholeThumb {
   private blind = -99;
   /** `read`: never answers a move, but still blocks and jumps passes. If he does as well as somebody who answers, the questions are worth nothing. */
   silent = false;
+  private up = false;
+  private lobAt = 0;
   /** The kind of move he is in. */
   private did = "";
   private aim: [number, number] = [0, 0];
@@ -143,6 +146,11 @@ export class WholeThumb {
     const k = this.def;
     if (k === "lazy" || s.phase !== "live") return;
     if (k === "wild") return this.flail(false);
+    if (k === "chaser") {
+      // BLOCK, over and over, at anybody on his way to the basket.
+      if (this.now % 7 === 0 && s.ents.some((x) => x.side === 0 && x.shot && x.shot.rel < 0 && Math.hypot(x.x - me.x, x.y - me.y) < 12)) this.act.contest(t);
+      return this.act.stick(t, 0, 0);
+    }
     if (k === "timer") {
       // Never reads a color: up on the same beat after anybody near him goes to shoot.
       const o = s.ents.find((x) => x.side === 0 && x.shot && x.shot.rel < 0 && Math.hypot(x.x - me.x, x.y - me.y) < 10);
@@ -312,6 +320,7 @@ export class WholeThumb {
       if (Math.hypot(s.ball.x - me.x, s.ball.y - me.y) < 3 && s.ball.z < 12 && me.jump === 0) this.act.shootDown(t);
       return;
     }
+    if (has && s.arc?.rules.stunts && (o === "glass" || o === "sharp") && this.now % 8 === 0 && canGlass(s, me) && this.rng.next() < (o === "glass" ? 1 : 0.06)) return this.act.dribble(t);
     if (this.now - this.last < 6) return;
     this.last = this.now;
     if (s.arcade && this.now < this.busy) return;
@@ -320,6 +329,15 @@ export class WholeThumb {
     const uy = (CT.rimY - me.y) / (rim || 1);
     // (It is being taken out: he runs up the floor by himself until he has it.)
     if (s.arc?.out) return this.act.stick(t, 0, 0);
+    if (!has && s.arc?.rules.stunts && s.ball.state === "pass" && s.ball.lob && s.ball.to === me.i) {
+      // It is on its way up to him: SHOOT as it gets there. (Somebody slower is off by more, or misses it altogether.)
+      const k = o === "sharp" && !slow ? 1 : 2;
+      // (The same lob, however often the far phone hears about it.)
+      const id = [...s.events].reverse().find((x) => (x.k === "pass" && x.lob) || x.k === "glass")?.n ?? 0;
+      if (this.whom !== id) (this.whom = id), (this.lobAt = Math.round(11 + this.rng.normal() * (k === 1 ? 4 : 8))), (this.up = this.rng.next() < (k === 1 ? 0.92 : 0.6));
+      if (this.up && lobLeft(s) <= this.lobAt) (this.up = false), this.act.shootDown(t);
+      return;
+    }
     if (!has) {
       if (!s.career) return;
       const d = Math.hypot(me.tx - me.x, me.ty - me.y);
@@ -353,6 +371,8 @@ export class WholeThumb {
         this.did = next;
         return this.act.dribble(t, next, this.rng.next() < 0.5 ? 1 : -1);
       }
+      // (His man is on the floor: take what is there before he is up again.)
+      if (d?.down && d.down < 90 && rim > 5 && rim < 27 && worth >= 1.02) return shoot();
       if (d && this.beat(d) && rim > 5 && rim < 26) {
         if (rim > 14 && read.three && open > 0) return shoot();
         return run(blocked ? 0.9 * side : 0);
@@ -374,7 +394,7 @@ export class WholeThumb {
       if (read.three && rim < 27 && (open > -0.3 || left < 5)) return shoot();
       return rim > 26 ? run(0) : void this.act.stick(t, 0, 0);
     }
-    if (o === "rim" || o === "moves" || o === "lobs") {
+    if (o === "rim" || o === "glass" || o === "moves" || o === "lobs") {
       if (o === "lobs") {
         const l = s.side(0).find((m) => m !== me && s.canLob(me, m));
         if (l) return this.throwIt(l.i);

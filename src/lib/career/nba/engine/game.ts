@@ -53,6 +53,10 @@ export interface GameTune {
   arcade?: boolean;
   /** With it: the game never stops (flow.ts). */
   flow?: boolean;
+  /** With it: ankle breakers and posters that put a man down (plays.ts). */
+  plays?: boolean;
+  /** With it: chase-downs, lobs finished in the air, off the glass, dives (stunts.ts). */
+  stunts?: boolean;
   /** With it: "knowing what is coming" (arcade.ts `read`). */
   read?: boolean;
 }
@@ -292,7 +296,7 @@ export class CareerGame {
       ease: this.tune.ease ?? 0,
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
-      ...(this.tune.arcade ? { arcade: { clock: STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}) } } : {}),
+      ...(this.tune.arcade ? { arcade: { clock: STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}) } } : {}),
       career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec] },
     });
     this.grader.attach(this.hoop);

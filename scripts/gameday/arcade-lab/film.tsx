@@ -23,12 +23,20 @@ const kit = (t: number) => ({ c: pack.teams[t].c, c2: pack.teams[t].c2, ab: pack
 const kits: any = [kit(H), kit(A)];
 const seed = num("seed", 3);
 const game = () => {
-  const sim = new HoopSim({ seed, off: [], teams: [ros(H), ros(A)] as any, mode: "game", quarter: 4, human: [true, false], ease: 0.3, arcade: q.get("flow") === "0" ? {} : { flow: true } });
+  const sim = new HoopSim({ seed, off: [], teams: [ros(H), ros(A)] as any, mode: "game", quarter: 4, human: [true, false], ease: 0.3, arcade: q.get("flow") === "0" ? {} : { flow: true, plays: true, stunts: true } });
   const th = new WholeThumb(sim, 0, makeRng(seed + 1), "ordinary", "ordinary");
   return { sim, go: () => (th.press(), sim.step()) };
 };
 const secs = num("s", 30);
 let from = num("from", -1);
+// ?find=ankles (or flat, sat, spun, carried, chase, glass, dive, pin): the first of those, from two seconds before it. (Not a time from a bun run: a browser's sines differ in the last digit, and a long game drifts.)
+const find = q.get("find");
+if (find) {
+  const { sim, go } = game();
+  const hit = () => (sim.events as any[]).find((e) => e.how === find || e.k === find || (find === "chased" && e.k === "block" && e.chase));
+  while (sim.phase !== "final" && !hit()) go();
+  from = (hit()?.n ?? 300) / 60 - 2;
+}
 if (from < 0) {
   const { sim, go } = game();
   const at: { n: number; k: string }[] = [];
@@ -76,7 +84,7 @@ const film = async () => {
     if (sim.n < (from - 3) * 60) continue;
     court.events(sim, fresh);
     court.frame(sim, kits, 1 / 60, sim.ctrl[sim.offTeam === 0 ? 0 : 1], sim.n % 3 === 0);
-    for (const e of fresh as any[]) if (["make", "reb", "flip", "steal", "block", "pass", "catch", "miss", "foul"].includes(e.k)) (log.push(`${(sim.n / 60 - from).toFixed(2)} ${e.k}${e.k === "flip" ? "" : ` ${sim.ents[e.e]?.pl.n ?? ""}`}`), (words["last"] = e.k));
+    for (const e of fresh as any[]) if (["make", "reb", "flip", "steal", "block", "pass", "catch", "miss", "foul", "down", "charge", "dive", "chase", "lob"].includes(e.k)) (log.push(`${(sim.n / 60 - from).toFixed(2)} ${e.k}${e.k === "flip" ? "" : ` ${sim.ents[e.e]?.pl.n ?? ""}`}`), (words["last"] = e.k));
     if (sim.n >= from * 60 && sim.n % every === 0) {
       court.frame(sim, kits, 0, sim.ctrl[sim.offTeam === 0 ? 0 : 1], true);
       g.drawImage(cv, 0, 0, w, h);

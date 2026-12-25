@@ -13,7 +13,7 @@ import type { Ent, HoopSim } from "./sim";
 
 export const FLOW = {
   /** Steps after a basket in which he takes it out of the net: not before the first, whatever happens by the second. */
-  grab: [22, 46],
+  grab: [22, 80],
   /** Steps from having it to throwing it in, the first time and when the first man was covered. */
   windup: 23,
   again: 24,
@@ -47,7 +47,7 @@ export function takeOut(sim: HoopSim) {
   const us = sim.side(1);
   const mine = sim.career ? sim.me() : null;
   const guard = us.reduce((x, y) => (handle(y) > handle(x) ? y : x));
-  const cost = (e: Ent) => rimDist(e.x, e.y) + (e === mine ? 60 : 0) + (e === guard ? 9 : 0) + e.stun * 0.2;
+  const cost = (e: Ent) => rimDist(e.x, e.y) + (e === mine ? 60 : 0) + (e === guard ? 9 : 0) + e.stun * 0.2 + (e.down ? 40 : 0);
   const by = us.reduce((x, y) => (cost(y) < cost(x) ? y : x));
   const to = by === guard ? us.filter((e) => e !== by).reduce((x, y) => (handle(y) > handle(x) ? y : x)) : guard;
   sim.arc!.out = { t: 0, taken: false, by: by.i, to: to.i, way: b.x + by.x > CT.w ? -1 : 1 };
@@ -73,7 +73,7 @@ export function outStep(sim: HoopSim) {
     // (The man who scored is slower to turn round than the others, and celebrates as he goes.)
     sim.side(0).forEach((e, k) => ([e.tx, e.ty] = [CT.rimX + (k - 2) * 6, back - 16 - (k % 3) * 6]));
     const near = Math.hypot(by.x - b.x, by.y - b.y);
-    if ((o.t < FLOW.grab[0] || near > 3.8 || b.z > 7) && o.t < FLOW.grab[1]) return;
+    if ((o.t < FLOW.grab[0] || near > 2.2 || b.z > 6.5) && o.t < FLOW.grab[1]) return;
     b.state = "held";
     b.holder = by.i;
     b.fl = null;
@@ -90,7 +90,7 @@ export function outStep(sim: HoopSim) {
   runOut(sim);
   const to = sim.ents[o.to]!;
   by.tx = CT.rimX + o.way * 5.5;
-  by.ty = CT.len - 1;
+  by.ty = CT.len + 1.4;
   // He comes to it on the run, already on his way up the floor.
   to.tx = CT.rimX - o.way * 6;
   to.ty = 50;
