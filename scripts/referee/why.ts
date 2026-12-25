@@ -14,11 +14,9 @@ for (let i = 0; i < Number(n); i++) {
   trips += g.by[0]!; pts += g.score[0];
 }
 console.log(`${a} v ${b}: ${(pts / trips).toFixed(2)} a trip`, Object.entries(t).sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => `${k} ${(v / Number(n)).toFixed(1)}`).join(" | "));
-// How his trips end, and what his shots are worth.
-const ends: Record<string, number> = {}, shots: Record<string, number[]> = {};
+// What his shots are, how good they looked and how good they were.
+const shots: Record<string, number[]> = {};
 for (let i = 0; i < Number(n); i++) game([a as Level, b as Level], [i % 30, i % 30], 15000000 + i, [0, 0], (s: any, e: any) => {
-  if (e.k === "trip") ends[`${e.r?.k ?? e.end?.k ?? JSON.stringify(e).slice(0, 90)}`] = (ends[`${e.r?.k ?? e.end?.k ?? JSON.stringify(e).slice(0, 90)}`] ?? 0) + 1;
-  if (e.k === "release" && s.offTeam === 0) { const z = (shots[`${e.kind} ${e.three ? 3 : 2}`] ??= [0, 0]); z[0]!++; z[1]! += e.chance ?? 0; }
+  if (e.k === "release" && s.ents[e.e]?.team === 0) { const z = (shots[`${e.kind} ${e.three ? 3 : 2}`] ??= [0, 0, 0, 0]); z[0]!++; z[1]! += e.chance ?? 0; z[2]! += e.base ?? 0; z[3]! += Math.abs(e.err ?? 0); }
 });
-console.log("  trips end:", Object.entries(ends).sort((x, y) => y[1] - x[1]).slice(0, 9).map(([k, v]) => `${k} ${(v / Number(n)).toFixed(1)}`).join(" | "));
-console.log("  his shots:", Object.entries(shots).map(([k, [c, p]]) => `${k}: ${(c! / Number(n)).toFixed(1)} at ${((100 * p!) / c!).toFixed(0)}%`).join(" | "));
+console.log("  his shots:", Object.entries(shots).map(([k, [c, p, q, r]]) => `${k}: ${(c! / Number(n)).toFixed(1)} a game, looked ${((100 * q!) / c!).toFixed(0)}%, was ${((100 * p!) / c!).toFixed(0)}%, off by ${(r! / c!).toFixed(1)}`).join(" | "));

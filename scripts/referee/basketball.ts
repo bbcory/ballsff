@@ -10,13 +10,14 @@ const from = (f: string) => import(/^[A-Z]:|^\//i.test(G) ? `${G}/${f}` : `${pro
 const [{ HoopSim, toPlayer, HZ }, { cueFor }, { CT }, { HostLink, GuestLink }] = await Promise.all(["sim", "arcade", "court", "net"].map(from));
 
 /**
- * Good in every way, but with one idea: `lobber` throws it up whenever the game lets him, `driver` puts his head down and goes to the rim,
+ * `plain`: good, and he never makes a dribble move. The others are good in every way, but with one idea: `lobber` throws it up whenever the game lets him, `driver` puts his head down and goes to the rim,
  * `crosser` does the same dribble move again and again before he goes, `chucker` lets it fly at once, `passer` never keeps it. `swatter` and
  * `grabber` play offense like the good one and on defense only ever press BLOCK or STEAL, at everything, as fast as is worth it.
  */
-type Trick = "lobber" | "driver" | "crosser" | "chucker" | "passer" | "swatter" | "grabber";
+type Trick = "plain" | "lobber" | "driver" | "crosser" | "chucker" | "passer" | "swatter" | "grabber";
 /** `average` is slower, misses half the cues and also has poorer habits. `slower` has the good player's habits. */
-export type Level = "good" | Trick | "blind" | "honest" | "silent" | "agreed" | "theirgood" | "theiraverage" | "late" | "slower" | "average" | "masher";
+/** `cpu`: nobody, the game's own computer plays that team. */
+export type Level = "good" | "cpu" | Trick | "blind" | "honest" | "silent" | "agreed" | "theirgood" | "theiraverage" | "late" | "slower" | "average" | "masher";
 const SKILL = {
   /**
    * react: seconds (middle, spread, least, most). miss: share of cues let go by. wrong: share misread. green: how often he goes
@@ -38,6 +39,7 @@ const SKILL = {
   /** The basketball chat's two people, as it described them (Dec 25, 2026): their numbers in this judge's players. */
   theirgood: { react: [0.26, 0.033, 0.2, 0.36], miss: 0.15, wrong: 0.05, green: 0.03, release: 2.4, taste: 1.08, pump: 0.05, pass: 0.5, move: 0.4 },
   theiraverage: { react: [0.34, 0.067, 0.24, 0.52], miss: 0.5, wrong: 0.2, green: 0.16, release: 4.5, taste: 0.98, pump: 0, pass: 0.35, move: 0.28 },
+  plain: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0.05, pass: 0.5, move: 0 },
   lobber: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0.05, pass: 0.5, move: 0.4 },
   driver: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0, pass: 0, move: 0 },
   crosser: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0, pass: 0.5, move: 1 },
@@ -47,7 +49,9 @@ const SKILL = {
   grabber: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0.05, pass: 0.5, move: 0.4 },
 } as const;
 /** MOVE=0.1 : how readily every good-handed player makes a dribble move (for finding out how somebody good would play it). */
-if (process.env["MOVE"]) for (const k of ["good", "agreed", "slower", "late", "silent"] as const) (SKILL[k] as any).move = Number(process.env["MOVE"]);
+// (With breakers and posters on, a move costs more than it wins against somebody good: he makes one now and then, not all the time.)
+const MOVE = process.env["MOVE"] ?? ((process.env["RULES"] ?? "").includes("plays") && !process.env["READ"] ? "0.04" : "");
+if (MOVE) for (const k of ["good", "agreed", "slower", "late", "silent", "lobber", "swatter", "grabber"] as const) (SKILL[k] as any).move = Number(MOVE);
 const hyp = Math.hypot;
 
 /** FEET=auto: on defense both let the computer play their man's feet, and take the stick only to answer an arrow. */
@@ -72,7 +76,7 @@ const READ = !!process.env["READ"];
 const RULES = (process.env["RULES"] ?? "").split(",").filter(Boolean);
 const STUNTS = RULES.includes("stunts") ? await from("stunts") : null;
 /** What he takes off a look for each man home at the rim, for a man on him, and from how far away a man counts (tuned so good attackers score best: tune.sh). */
-const EYE = (process.env["EYE"] ?? "0.14,0.16,5.5").split(",").map(Number);
+const EYE = (process.env["EYE"] ?? "0.05,0.16,8").split(",").map(Number);
 const NEWER = RULES.includes("plays");
 /** SOFT=0…3 : how little a contest, a block or a tip costs the shooter (SimOptions.arcade.soft). */
 const SOFT = Number(process.env["SOFT"] ?? 0);
@@ -94,7 +98,7 @@ class Person {
   pressed: Press[] = [];
   presses = 0;
   constructor(public level: Level, public team: 0 | 1, public sim: any, public rng: any) {
-    const s = level === "masher" ? SKILL.average : SKILL[level];
+    const s = level === "masher" || level === "cpu" ? SKILL.average : SKILL[level];
     this.delay = Math.round(Math.max(s.react[2], Math.min(s.react[3], s.react[0] + this.bell() * s.react[1])) * HZ);
   }
   bell() { return Math.sqrt(-2 * Math.log(1 - this.rng.next())) * Math.cos(6.2832 * this.rng.next()); }
@@ -125,7 +129,7 @@ class Person {
     if (this.done.has(key)) return null;
     this.done.add(key);
     this.asks++;
-    const s = SKILL[this.level as Exclude<Level, "masher">];
+    const s = SKILL[this.level as Exclude<Level, "masher" | "cpu">];
     if (this.rng.next() < s.miss) return null;
     return this.rng.next() < s.wrong ? "wrong" : "right";
   }
@@ -136,7 +140,7 @@ class Person {
     const s = this.sim, me = s.ents[s.ctrl[0]], sh = me?.shot;
     if (!this.off || !sh || sh.auto || sh.rel >= 0) return void (this.let = null);
     if (this.let === null) {
-      this.let = this.level === "masher" ? 3 + this.rng.next() * 40 : this.pump && sh.kind !== "ft" ? Math.max(3, sh.lift - 6) : sh.ideal + this.bell() * SKILL[this.level].release;
+      this.let = this.level === "masher" ? 3 + this.rng.next() * 40 : this.pump && sh.kind !== "ft" ? Math.max(3, sh.lift - 6) : sh.ideal + this.bell() * SKILL[this.level as Exclude<Level, "masher" | "cpu">].release;
       this.pump = false;
     }
     // (He goes by the bar on his own screen.)
@@ -146,6 +150,7 @@ class Person {
     this.say((s) => s.shootUp(this.team));
   }
   step() {
+    if (this.level === "cpu") return;
     this.look();
     const s = this.sim;
     for (const m of this.mail.filter((m) => m.at <= this.c)) m.go();
@@ -161,7 +166,7 @@ class Person {
     }
     if (this.off && v.lob === 2 && !this.done.has(`lob${this.since}`)) {
       this.done.add(`lob${this.since}`);
-      if (this.rng.next() >= SKILL[this.level].miss * 0.5) (this.presses++, this.say((s) => s.shootDown(this.team)));
+      if (this.rng.next() >= SKILL[this.level as Exclude<Level, "masher" | "cpu">].miss * 0.5) (this.presses++, this.say((s) => s.shootDown(this.team)));
     }
     const only = this.level === "late" ? ONLY : "";
     if (!only) return void (this.off ? this.attack(v) : this.defend(v));
@@ -212,7 +217,7 @@ class Person {
     if (!me) return;
     if (v.loose) {
       this.push(v.bx - me.x, v.by - me.y);
-      if (hyp(v.bx - me.x, v.by - me.y) < 5 && v.bz < 14 && this.answers(`reb${Math.floor(this.c / 90)}`)) this.say((s) => s.shootDown(this.team));
+      if (hyp(v.bx - me.x, v.by - me.y) < 5 && v.bz < 14 && (!NEWER || s.loose()) && this.answers(`reb${Math.floor(this.c / 90)}`)) this.say((s) => s.shootDown(this.team));
       return;
     }
     if (v.holder !== v.me || !v.read) return void (this.since = this.c);
@@ -226,16 +231,17 @@ class Person {
     const worth = Math.max(0, v.read.p - less) * (v.read.three ? 3 : 2);
     if (this.c < this.next) return;
     if (this.level === "lobber" && had > 0.2) {
-      const up = this.over(v, me);
+      // KNOWS=1 : he sees a lob the moment the game would allow it (as the gameplay chat's own thumbs do); otherwise with his own eyes.
+      const up = process.env["KNOWS"] ? s.ents.find((e: any) => e.side === 0 && e.i !== v.me && s.canLob(s.ents[v.me], e)) : this.over(v, me);
       if (up) return void ((this.next = this.c + 10), this.presses++, this.gave(), this.say((s) => s.pass(this.team, up.i)));
       if (had < 6) return void ((this.next = this.c + 6), this.push(CT.rimX - me.x, rim > 22 ? CT.rimY - me.y : 0));
     }
     if (this.level === "driver" && rim > 5 && had < 6) return void ((this.next = this.c + 6), this.push(CT.rimX - me.x, CT.rimY - me.y));
     this.next = this.c + (sharp ? 10 : 17);
-    const taste = SKILL[this.level as Exclude<Level, "masher">].taste - Math.max(0, had - 3.5) * 0.09 - (RULES.includes("flow") ? Math.max(0, 5.5 - v.clock) * 0.16 : 0);
+    const taste = SKILL[this.level as Exclude<Level, "masher" | "cpu">].taste - Math.max(0, had - 3.5) * 0.09 - (RULES.includes("flow") ? Math.max(0, 5.5 - v.clock) * 0.16 : 0);
     if (worth > taste + (sharp ? 0 : this.bell() * 0.22)) return void (this.presses++, this.gave(), this.say((s) => s.shootDown(this.team)));
     // Show him the ball: a man close enough to jump may jump.
-    if (gap < 6 && had > 0.6 && had < 6 && !this.done.has(`pump${this.since}`) && this.rng.next() < SKILL[this.level as Exclude<Level, "masher">].pump) {
+    if (gap < 6 && had > 0.6 && had < 6 && !this.done.has(`pump${this.since}`) && this.rng.next() < SKILL[this.level as Exclude<Level, "masher" | "cpu">].pump) {
       this.done.add(`pump${this.since}`);
       this.pump = true;
       this.gave();
@@ -248,7 +254,7 @@ class Person {
       if (up) return void (this.presses++, this.gave(), this.say((s) => s.pass(this.team, up.i)));
     }
     // A teammate with nobody on him, closer in or behind the line.
-    if (had > 0.9 && !(RULES.includes("flow") && (rim > 34 || v.clock < 1.6)) && this.rng.next() < SKILL[this.level as Exclude<Level, "masher">].pass) {
+    if (had > 0.9 && !(RULES.includes("flow") && (rim > 34 || v.clock < 1.6)) && this.rng.next() < SKILL[this.level as Exclude<Level, "masher" | "cpu">].pass) {
       const free = (e: any) => Math.min(...v.ents.filter((d: any) => d.side === 1).map((d: any) => hyp(d.x - e.x, d.y - e.y)));
       const lane = (e: any) => Math.min(...v.ents.filter((d: any) => d.side === 1).map((d: any) => { const [dx, dy] = [e.x - me.x, e.y - me.y], u = Math.max(0.1, Math.min(0.95, ((d.x - me.x) * dx + (d.y - me.y) * dy) / (dx * dx + dy * dy || 1))); return hyp(me.x + dx * u - d.x, me.y + dy * u - d.y); }));
       const to = v.ents.filter((e: any) => e.side === 0 && e.i !== v.me).map((e: any) => ({ e, f: free(e) + (sharp ? 0 : this.bell() * 2) })).filter((m: any) => m.f > 6 && (!sharp || lane(m.e) > 3.2)).sort((a: any, b: any) => b.f - a.f)[0];
@@ -258,12 +264,12 @@ class Person {
     const side = foe && foe.x > me.x ? -1 : 1, [tx, ty] = [CT.rimX - me.x, CT.rimY - me.y], l = rim || 1;
     const bend = gap < 7 && rim > 6 ? 0.75 * side : 0;
     this.push(tx / l + bend, ty / l);
-    if (gap < 5.5 && had > 0.35 && (!READ || this.level === "crosser" || this.c - this.moved > 84) && this.rng.next() < SKILL[this.level as Exclude<Level, "masher">].move) {
+    if (gap < 5.5 && had > 0.35 && (!(READ || NEWER) || this.level === "crosser" || this.c - this.moved > 84) && this.rng.next() < SKILL[this.level as Exclude<Level, "masher" | "cpu">].move) {
       // (With `read` a crossover shows the ball and a drive doesn't: he goes at his man more often than he crosses over, and not every second.)
-      const kinds = (READ ? (process.env["MOVES"] ?? "burst,inout,spin,hesi,cross,between,burst,inout").split(",") : ["cross", "hesi", "between", "behind", "burst"]) as any[], k = this.level === "crosser" ? kinds.indexOf("cross") : Math.floor(this.rng.next() * kinds.length);
+      const kinds = (READ || NEWER ? (process.env["MOVES"] ?? "burst,inout,spin,hesi,cross,between,burst,inout").split(",") : ["cross", "hesi", "between", "behind", "burst"]) as any[], k = this.level === "crosser" ? kinds.indexOf("cross") : Math.floor(this.rng.next() * kinds.length);
       // (With `read` a move is seen through, and can only be turned into another in its first moment.)
       this.moved = this.c;
-      if (READ) this.next = this.c + 36;
+      if (READ || NEWER) this.next = this.c + 36;
       this.presses++;
       this.say((s) => s.dribble(this.team, sharp ? kinds[k] : undefined, side));
       // Now and then the first one is a lie: it turns into another, the other way.
@@ -278,7 +284,7 @@ class Person {
   question(c: any, me: any, h: any): boolean {
     if (this.held && this.held.id !== c.id) this.held = null;
     if (!this.done.has(`q${c.id}`)) {
-      const k = SKILL[this.level as Exclude<Level, "masher">];
+      const k = SKILL[this.level as Exclude<Level, "masher" | "cpu">];
       let go = c.lit === 2;
       // He might still turn it into something else: only the impatient answer now.
       if (c.lit === 1 && !this.done.has(`g${c.id}`)) (this.done.add(`g${c.id}`), (go = this.rng.next() < k.green));
@@ -298,6 +304,8 @@ class Person {
     return !!this.held;
   }
   defend(v: any) {
+    // (The ball can be his the moment he takes it now: how long he has had it starts from there.)
+    this.since = this.c;
     const s = this.sim, sharp = this.level !== "average", me = v.ents[v.me], h = v.ents[v.holder];
     if (!me) return;
     if (v.loose) this.push(v.bx - me.x, v.by - me.y);
@@ -343,7 +351,7 @@ class Person {
     // Green: somebody jumpy goes now. Gold: go.
     if (light === 1 && !this.done.has(`g${c.id}`)) {
       this.done.add(`g${c.id}`);
-      if (this.rng.next() < SKILL[this.level as Exclude<Level, "masher">].green) (this.done.add(c.id), this.presses++, c.act === "steal" ? this.say((s) => s.steal(this.team)) : this.say((s) => s.contest(this.team)));
+      if (this.rng.next() < SKILL[this.level as Exclude<Level, "masher" | "cpu">].green) (this.done.add(c.id), this.presses++, c.act === "steal" ? this.say((s) => s.steal(this.team)) : this.say((s) => s.contest(this.team)));
     }
     if (light !== 2) return;
     const a = this.answers(c.id);
@@ -363,9 +371,14 @@ const roster = (t: number, tag: string) => pack.players.filter((p) => p.t === t)
 const LINK = !!process.env["LINK"];
 const EDGE = Number(process.env["EDGE"] ?? 0);
 const RANK = Array.from({ length: 30 }, (_, t) => ({ t, v: roster(t, "").slice(0, 8).reduce((q, p) => q + (pack.players.find((x) => x.id === p.id)?.ovr ?? 0), 0) })).sort((x, y) => y.v - x.v).map((x) => x.t);
+/** The big moments, by name: a man on the floor from a dribble move, one put down by a dunk, a lob that scores, a chase-down that works. */
+function big(e: any, what: Record<string, number>) {
+  const k = e.k === "down" ? (e.how === "ankles" ? "ANKLES" : e.how === "stumble" ? "STUMBLES" : "POSTERS") : e.k === "lob" && (e.how === "slam" || e.how === "lay") ? "LOBS" : e.k === "block" && e.chase ? "CHASEDOWNS" : e.k === "make" && e.glass ? "GLASS" : e.k === "make" && e.kind === "dunk" ? "DUNKS" : "";
+  if (k) what[k] = (what[k] ?? 0) + 1;
+}
 /** `lag`: delay there and back in seconds for the first and second team. Whoever has any plays on a far phone: the app's own far copy of the game. */
 export function game(levels: [Level, Level], teams: [number, number], seed: number, lag: [number, number] = [0, 0], tell?: (s: any, e: any) => void) {
-  const opts = () => ({ seed, off: [], teams: [roster(teams[0], "h"), roster(teams[1], "a")], mode: "game", quarter: Number(process.env["QUARTER"] ?? 4), human: [true, true], arcade: { ...(SOFT ? { soft: SOFT } : {}), ...(READ ? { read: true } : {}), ...Object.fromEntries(RULES.map((k) => [k, true])) } });
+  const opts = () => ({ seed, off: [], teams: [roster(teams[0], "h"), roster(teams[1], "a")], mode: "game", quarter: Number(process.env["QUARTER"] ?? 4), human: levels.map((l) => l !== "cpu"), arcade: { ...(SOFT ? { soft: SOFT } : {}), ...(READ ? { read: true } : {}), ...Object.fromEntries(RULES.map((k) => [k, true])) } });
   const s = new HoopSim(opts());
   if (!s.arcade) throw new Error("this copy has no arcade basketball");
   const far = LINK || lag[0] || lag[1] ? (lag[0] ? 0 : 1) : -1, there = Math.round(Math.max(...lag) * 30);
@@ -405,7 +418,7 @@ export function game(levels: [Level, Level], teams: [number, number], seed: numb
       if (host.due()) down.push({ at: n + there, x: host.snap() });
       if (phone.ready(((n - sentAt) / HZ) * 1000)) ((sentAt = n), up.push({ at: n + there, x: phone.flush() }));
     }
-    for (; heard < s.events.length; heard++) (tell?.(s, s.events[heard]), (what[s.events[heard].k] = (what[s.events[heard].k] ?? 0) + 1));
+    for (; heard < s.events.length; heard++) (tell?.(s, s.events[heard]), big(s.events[heard], what), (what[s.events[heard].k] = (what[s.events[heard].k] ?? 0) + 1));
     if (s.offTeam !== was) (trips++, by[s.offTeam]!++, (was = s.offTeam));
     const l = Math.sign(s.score[0] - s.score[1]);
     if (l && l !== lead) (lead && swaps++, (lead = l));
@@ -429,7 +442,7 @@ export function pairing(a: Level, b: Level, n: number, seed0: number, far = 0) {
     for (const k in g.what) what[k] = (what[k] ?? 0) + g.what[k]!;
   }
   const p = (w + t / 2) / n, e = 1.96 * Math.sqrt((p * (1 - p)) / n);
-  return `${RULES.length ? `[${RULES.join(" ")}] ` : ""}${READ ? "[read] " : ""}${SOFT ? `[soft ${SOFT}] ` : ""}${ONLY ? `[late only: ${ONLY}] ` : ""}${READY ? "[ready on green] " : ""}${LEND ? `[average borrows: ${LEND}] ` : ""}${FEET === "auto" ? "[feet left to the game] " : ""}${EDGE ? `[${EDGE} places worse] ` : ""}${a}${far || LINK ? ` (far phone, ${far * 1000} ms there and back)` : ""} v ${b}: ${(p * 100).toFixed(1)}% (±${(e * 100).toFixed(1)})  won ${w} lost ${l} tied ${t} | points ${(pts[0]! / n).toFixed(1)}-${(pts[1]! / n).toFixed(1)} | ${(secs / n / 60).toFixed(1)} min, ${(trips / n).toFixed(0)} trips | points a trip: ${(pts[0]! / had[0]!).toFixed(3)} attacking, ${(pts[1]! / had[1]!).toFixed(3)} given up | one game swings ±${Math.sqrt(Math.max(0, sq / n - ((pts[0]! - pts[1]!) / n) ** 2)).toFixed(0)} | lead changes ${(swaps / n).toFixed(1)}, within 5: ${((close / n) * 100).toFixed(0)}% | seconds between cues on defense ${(secs / asks[0]!).toFixed(1)} / ${(secs / asks[1]!).toFixed(1)}\n   per game: ${Object.entries(what).sort((x, y) => y[1] - x[1]).slice(0, Number(process.env["KINDS"] ?? 14)).map(([k, v]) => `${k} ${(v / n).toFixed(1)}`).join(", ")}`;
+  return `${RULES.length ? `[${RULES.join(" ")}] ` : ""}${READ ? "[read] " : ""}${SOFT ? `[soft ${SOFT}] ` : ""}${ONLY ? `[late only: ${ONLY}] ` : ""}${READY ? "[ready on green] " : ""}${LEND ? `[average borrows: ${LEND}] ` : ""}${FEET === "auto" ? "[feet left to the game] " : ""}${EDGE ? `[${EDGE} places worse] ` : ""}${a}${far || LINK ? ` (far phone, ${far * 1000} ms there and back)` : ""} v ${b}: ${(p * 100).toFixed(1)}% (±${(e * 100).toFixed(1)})  won ${w} lost ${l} tied ${t} | points ${(pts[0]! / n).toFixed(1)}-${(pts[1]! / n).toFixed(1)} | ${(secs / n / 60).toFixed(1)} min, ${(trips / n).toFixed(0)} trips | points a trip: ${(pts[0]! / had[0]!).toFixed(3)} attacking, ${(pts[1]! / had[1]!).toFixed(3)} given up | one game swings ±${Math.sqrt(Math.max(0, sq / n - ((pts[0]! - pts[1]!) / n) ** 2)).toFixed(0)} | lead changes ${(swaps / n).toFixed(1)}, within 5: ${((close / n) * 100).toFixed(0)}% | seconds between cues on defense ${(secs / asks[0]!).toFixed(1)} / ${(secs / asks[1]!).toFixed(1)}\n   big moments a game, both teams: ${["ANKLES", "STUMBLES", "POSTERS", "LOBS", "CHASEDOWNS", "GLASS", "DUNKS", "clock"].map((k) => `${k.toLowerCase()} ${((what[k] ?? 0) / n).toFixed(1)}`).join(", ")}\n   per game: ${Object.entries(what).sort((x, y) => y[1] - x[1]).slice(0, Number(process.env["KINDS"] ?? 14)).map(([k, v]) => `${k} ${(v / n).toFixed(1)}`).join(", ")}`;
 }
 if (import.meta.main) {
   const [a = "good", b = "masher", n = "200", s = "880000", far = "0"] = process.argv.slice(2);

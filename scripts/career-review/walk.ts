@@ -10,7 +10,7 @@ const [size = "390x844", sport = "nba"] = process.argv.slice(2);
 const [W, H] = size.split("x").map(Number) as [number, number];
 const port = 5293, out = "../source/shots";
 if (!existsSync(out)) mkdirSync(out, { recursive: true });
-const lab = await createServer({ configFile: "scripts/athlete/vite.lab.config.ts", server: { port, strictPort: true }, logLevel: "error", optimizeDeps: { entries: ["builder-walk.html"] } });
+const lab = await createServer({ configFile: "scripts/athlete/vite.career.config.ts", server: { port, strictPort: true }, logLevel: "error", optimizeDeps: { entries: ["builder-walk.html"] } });
 await lab.listen();
 const dbg = 9700 + Math.floor(Math.random() * 90), dir = `${tmpdir()}/bb-walk-${dbg}`;
 const chrome = Bun.spawn([process.env["BROWSER_EXE"] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", `--remote-debugging-port=${dbg}`, `--user-data-dir=${dir}`, "--no-first-run", "--mute-audio", "about:blank"], { stdout: "ignore", stderr: "ignore" });
@@ -44,6 +44,7 @@ async function open(query: string) {
   await call("Page.navigate", { url: `http://127.0.0.1:${port}/builder-walk.html?arcade=1&sport=${sport}${query}` });
   const js = async (expression: string) => (await call("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }))?.result?.value;
   for (let i = 0; i < 200 && (await js("document.title")) !== "up"; i++) await Bun.sleep(300);
+  if ((await js("document.title")) !== "up") await stop("the page never came up");
   await Bun.sleep(1800);
   let taps = 0;
   /** What is on this screen: is there more below, words to read, small things to tap, small print. */

@@ -18,9 +18,9 @@ const kits: Record<CareerSport, Kit> = {
 await (await import("../../src/lib/career/nfl/world")).ready().catch(() => {});
 (await import("../../src/lib/career/nfl/world/world")).setPack(pack("nfl.v7.json"));
 (await import("../../src/lib/career/nba/world/league")).givePack(pack("nba.v1.json"));
-const [list = "PG", count = "1"] = process.argv.slice(2);
+const [list = "PG", count = "1", first = "0"] = process.argv.slice(2);
 const NBA = ["PG", "SG", "SF", "PF", "C"];
-for (const pos of list.split(",") as CareerPos[]) for (let i = 0; i < Number(count); i++) {
+for (const pos of list.split(",") as CareerPos[]) for (let i = Number(first); i < Number(first) + Number(count); i++) {
   const sport: CareerSport = NBA.includes(pos) ? "nba" : "nfl", k = kits[sport], t = k.engine.tables[pos]!;
   const sets = t.pies.sets.skill, blank = blankBuild(t, undefined, pieOf(t, sets[(i * 5 + 1) % sets.length]!, t.pies.sets.body[4]!));
   // i even: spent for him; odd: spent point by point for overall.

@@ -96,7 +96,8 @@ for (pos of list.split(",")) {
       show(`${t.archetype(b).name} (${t.overall(b.ceil)})`, Array.from({ length: G }, (_, i) => run(man(pos, b), 1 + i, false)));
     }
   } else {
-    for (const c of cuts) {
+    // CUTS=2 : only the first two slices.
+    for (const c of cuts.slice(0, Number(process.env["CUTS"] ?? 9))) {
       const b = t.fill(blankBuild(t, mid, pieOf(t, c, body)));
       const p0 = man(pos, b), none = Array.from({ length: G }, (_, i) => run(p0, 1 + i, true));
       show(`${t.archetype(b).name}: no takeover`, none);
