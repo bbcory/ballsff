@@ -447,7 +447,7 @@ function skinTone(hex: string): THREE.Color {
   return c;
 }
 function bodyMat(l: Paint, kitPic: THREE.Texture, shell: THREE.Texture | null): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ map: kitPic, color: "#ffffff", roughness: 0.6, metalness: 0, envMapIntensity: 0.55 });
+  const m = new THREE.MeshStandardMaterial({ map: kitPic, color: "#ffffff", roughness: 0.6, metalness: 0, envMapIntensity: 0.55, shadowSide: THREE.BackSide });
   const tone = skinTone(l.skin);
   const lum = tone.r * 0.3 + tone.g * 0.59 + tone.b * 0.11;
   const lipC = tone.clone().multiply(new THREE.Color(1, 1, 1).lerp(new THREE.Color().setRGB(0.98, 0.5, 0.5), clamp(0.55 + lum)));

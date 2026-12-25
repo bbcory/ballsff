@@ -145,7 +145,8 @@ def moves(p,nr,W,part):
         for k in FL:
             d=flesh(k,q,nq,W); d=np.array(d); d[:,0]*=sm(q[:,0]/.030)
             if part=='skin': d=d*(1-sm((p[:,1:2]-.855)/.03))
-            if part=='fjersey': d=d*(.45 if k!='belly' else .8)
+            if part in('fjersey','fpants'):   # shirt and pants give the same at the waist; a sleeve gives as much as the arm in it
+                f=.60+.40*sm((q[:,0:1]-.125)/.03)*(q[:,1:2]>.64); d=d*(f if part=='fjersey' else 1-.40*sm((q[:,1:2]-.47)/.06))
             if part=='shorts' : d=d*np.where(q[:,1:2]<.50,.75,1)
             if part=='shorts': d=d*np.clip(nq[:,:1]*2+.6,0,1)
             out[k]=flip(d.astype(F),p)

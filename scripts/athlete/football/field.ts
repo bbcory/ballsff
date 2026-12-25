@@ -18,7 +18,7 @@ const tag = q.get("tag") ?? "x";
 (globalThis as any).__KEEP = true;
 (globalThis as any).__LOOK = Number(q.get("tier") ?? 0);
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
-await Promise.all([loadAthletes("nfl"), loadHero(1), loadHero(2)]);
+await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true)]);
 await Promise.all(["700 20px Barlow", "700 20px 'Barlow Condensed'", "400 20px Bangers"].map((f) => document.fonts.load(f).catch(() => 0)));
 const save = (newSave as any)(pack, 6, 0, 3);
 const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
