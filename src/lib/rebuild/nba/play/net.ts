@@ -11,6 +11,7 @@
  * slow connection never turns a perfect release into a late one. The host believes it only within a third of a
  * second, and only for the guest's own team.
  */
+import { cueFor, type Cue } from "./arcade";
 import { CT } from "./court";
 import { FEET, FOOT_STEPS, IDEAL, LIFT, SHOT } from "./shot";
 import { COVERS, HZ, IN, MOVES, PLAYS, type MoveKind, type Ent, type Ev, type HoopSim, type ShotKind } from "./sim";
@@ -51,6 +52,8 @@ export interface Snap {
   ft: number;
   /** What happened since the last snap (sounds, words on screen). */
   ev: Ev[];
+  /** Arcade: the guest's cue (it can't work one out from a picture), both HEAT bars, steps each fire has left, and how long each shot in his hands takes. */
+  a?: { q: Cue | null; h: [number, number]; f: [number, number]; i: number[] };
 }
 
 /** The host: turns the game into snaps and takes the guest's thumbs. */
@@ -116,6 +119,16 @@ export class HostLink {
       c: [sim.ctrl[0], sim.ctrl[1]],
       rb: sim.reb ? 1 : 0,
       ft: sim.ft ? sim.ft.left : 0,
+      ...(sim.arc
+        ? {
+            a: {
+              q: guestDefends && sim.ents[sim.ctrl[1]] ? cueFor(sim, sim.ents[sim.ctrl[1]]!) : null,
+              h: [Math.round(sim.arc.heat[0]), Math.round(sim.arc.heat[1])] as [number, number],
+              f: [Math.max(0, sim.arc.fire[0] - sim.n), Math.max(0, sim.arc.fire[1] - sim.n)] as [number, number],
+              i: sim.ents.map((p) => p.shot?.ideal ?? 0),
+            },
+          }
+        : {}),
       ev: guestDefends ? ev.filter((x) => x.k !== "play") : ev.filter((x) => x.k !== "cover"),
     };
   }
@@ -188,6 +201,14 @@ export class GuestLink {
     sim.reb = s.rb === 1;
     sim.ft = s.ft ? { e: s.c[0], left: s.ft, wait: 0 } : null;
     this.goal = s.e;
+    const arc = sim.arc;
+    if (arc && s.a) {
+      arc.remote = s.a.q;
+      for (const t of [0, 1] as const) {
+        arc.heat[t] = s.a.h[t];
+        arc.fire[t] = s.k + s.a.f[t];
+      }
+    }
     for (let i = 0; i < sim.ents.length; i++) {
       const p = sim.ents[i]!;
       const o = i * PER;
@@ -229,7 +250,7 @@ export class GuestLink {
         const more = foot ? FOOT_STEPS : 0;
         // Keep the shot's own clock running forward on this phone; never wind it back to an older snap.
         if (!p.shot || p.shot.kind !== kind || s.e[o + 8]! !== p.shot.rel) {
-          p.shot = { kind, t, ideal: IDEAL[kind] + more, lift: LIFT[kind] + more, rel: s.e[o + 8]!, read: { spot: 1, three: false, dist: 0, kind, base: 0 }, pw, gw: pw + SHOT.goodPad, auto: (f & 8) > 0, open: 0, gx: p.x, gy: p.y, ...(foot ? { foot } : {}) };
+          p.shot = { kind, t, ideal: s.a?.i[i] || IDEAL[kind] + more, lift: LIFT[kind] + more, rel: s.e[o + 8]!, read: { spot: 1, three: false, dist: 0, kind, base: 0 }, pw, gw: pw + SHOT.goodPad, auto: (f & 8) > 0, open: 0, gx: p.x, gy: p.y, ...(foot ? { foot } : {}) };
         } else p.shot.t = Math.max(p.shot.t, t);
         p.act = "shoot";
       } else {

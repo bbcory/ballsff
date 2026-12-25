@@ -6,6 +6,7 @@
  * does (cpuOffense), and team defense (defend). A person's own player is never moved from here, and the computer
  * shoots with no timing bonus or penalty, so hands-off is exactly the rating.
  */
+import { arcTime } from "./arcade";
 import { clamp, CT, rimDist } from "./court";
 import { HZ, PLAYS, type Ent, type HoopSim, type PlayId } from "./sim";
 
@@ -198,7 +199,7 @@ function careerSpots(sim: HoopSim, h: Ent, mates: Ent[]) {
 }
 
 /** Career: his own screen is set (he is standing beside the man on the ball). Which way the ball handler should go to use it: −1, 1, or 0 for no screen. */
-function pickSide(sim: HoopSim, h: Ent, ux: number, uy: number): number {
+export function pickSide(sim: HoopSim, h: Ent, ux: number, uy: number): number {
   if (!sim.career || sim.n - sim.asked.pick >= CALL_FOR) return 0;
   const me = sim.me();
   const hd = sim.ents[h.man];
@@ -207,7 +208,7 @@ function pickSide(sim: HoopSim, h: Ent, ux: number, uy: number): number {
 }
 
 /** What a shot by `e` standing still would be worth in points, if he had the ball. */
-function worth(sim: HoopSim, e: Ent): number {
+export function worth(sim: HoopSim, e: Ent): number {
   const r = sim.readAt(e, Math.min(sim.openness(e), sim.openSoon(e) + 0.25), 0, 0);
   return r.base * (r.three ? 3 : 2);
 }
@@ -398,6 +399,8 @@ export function defend(sim: HoopSim, side: 0 | 1) {
     // A person's defender is played for him until he steers; his buttons are always his own.
     const mine = sim.human[side] && sim.ctrl[side] === d.i;
     const auto = !mine || !sim.steering(side);
+    // Arcade: the computer moves his feet when the thumb is off the stick, but his hands are his own.
+    const hands = auto && !(mine && sim.arc);
     // Caught watching: he does what he was already doing for a beat.
     if (d.late > 0 && auto && d !== helper && !(shooter && shooter.man === d.i)) continue;
     const m: Ent | null = cover === "zone" ? (d === zoneOn ? h : null) : (sim.ents[d.man] ?? null);
@@ -418,7 +421,7 @@ export function defend(sim: HoopSim, side: 0 | 1) {
       d.tx = px + ((CT.rimX - px) / r) * gap;
       d.ty = py + ((CT.rimY - py) / r) * gap;
       // Reach for it now and then; good hands against a loose handle get there.
-      if (auto && d.cd === 0 && d.stun <= 0 && h.act === "idle" && sim.ball.state === "held") {
+      if (hands && d.cd === 0 && d.stun <= 0 && h.act === "idle" && sim.ball.state === "held") {
         if (sim.rng.next() < (press ? 0.75 : 0.5)) {
           sim.doReach(d, false);
           if (sim.phase !== "live") return;
@@ -456,9 +459,10 @@ export function defend(sim: HoopSim, side: 0 | 1) {
         const r = rimDist(shooter.x, shooter.y) || 1;
         d.tx = shooter.x + ((CT.rimX - shooter.x) / r) * 2.7;
         d.ty = shooter.y + ((CT.rimY - shooter.y) / r) * 2.7;
-        if ((auto || d.hands > 0) && d.react === 0 && d.jump === 0 && d.stun <= 0 && near < 5.2) {
+        if ((hands || (d.hands > 0 && !sim.arc)) && d.react === 0 && d.jump === 0 && d.stun <= 0 && near < 5.2) {
           d.jump = 28;
           d.react = -1;
+          if (sim.arc) d.big = arcTime(sim, d);
         }
       }
     }
