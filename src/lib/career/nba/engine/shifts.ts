@@ -57,6 +57,8 @@ export const BALL = {
   more: 0.08,
   /** Meanwhile they still find him when he calls on this share of trips. (Not by how open he is: away from the ball he nearly always is.) */
   anyway: 0.3,
+  /** In college, and for a center anywhere, he ended up with more of it than his rating is worth: they look elsewhere sooner and find him less. */
+  tight: { less: 0.04, anyway: 0.12 },
   /** What is left of how well they look for him meanwhile (sim.cred; 0 is a stranger). */
   cold: -45,
 } as const;
@@ -65,8 +67,11 @@ export class Ball {
   /** They are looking for somebody else. */
   off = false;
   readonly most: number;
-  constructor(ovr: number) {
-    this.most = Math.min(0.42, BALL.at60 + Math.max(0, ovr - 60) * BALL.point) + BALL.more;
+  /** The share of trips they still find him on when he calls, once they have had enough. */
+  readonly anyway: number;
+  constructor(ovr: number, tight = false) {
+    this.anyway = tight ? BALL.tight.anyway : BALL.anyway;
+    this.most = Math.min(0.42, BALL.at60 + Math.max(0, ovr - 60) * BALL.point) + BALL.more - (tight ? BALL.tight.less : 0);
   }
   /** A trip of his team's is over: did he finish it (a shot, the line, a turnover)? True = they have just had enough. */
   trip(his: boolean): boolean {
