@@ -20,7 +20,7 @@ import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/r
 import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, TALL, HEAD_Y, HIP, isShared, makeBones, padBody, padBuild, paintAthlete, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
 import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-set";
 import { catch2, cheer2, COVER_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2 } from "./football-moves2";
-import { likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
+import { has, likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
 import { ballMove, beatenMove, bobbles, breakMove, CATCH_AT, catchMove, cheer, dropMove, gesture, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, rushMove, scoreMove, staggerMove, stance, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
 import type { FootballMove } from "../athlete/football-data";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -2933,6 +2933,11 @@ export class Stage {
     if (ev === "sack" || res.kind === "int" || (res.kind === "inc" && res.by) || (res.by && res.yards <= 0)) give(res.by ?? sim.ball.held, "stop", ev === "inc" ? 0.6 : 0.8);
     else if (this.toGo > 0 && res.yards >= this.toGo && luck < 0.6) give(res.target, "first", 0.9);
     if (res.kind === "inc" && res.by && luck < 0.5) give(res.target, "miss", 0.9);
+  }
+
+  /** A man does one move of the catalogue, if it is here (the scene before a game: pregame/opening.tsx). */
+  cue(id: string, move: string, o: { flip: boolean; top: boolean; in: number }) {
+    if (has(move, "nfl")) this.rigs.get(id)?.show(move, { flip: o.flip, top: o.top, in: o.in, out: 0.3 });
   }
 
   /** Start a one-off move on one player (the kick scene uses this; plays use `events`). */
