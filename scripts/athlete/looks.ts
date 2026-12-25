@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Athlete, Drive, loadAthletes, PLAIN_BUILD } from "@/components/rebuild/athlete/athlete";
 import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
+import { loadInk } from "@/components/rebuild/athlete/arcade";
+import { inkFor, WORN } from "@/components/rebuild/athlete/arcade-ink";
 import { BEARDS, BROWS, EYES, FACE_KEYS, FADES, FRAMES, LINES, HAIRS, HEADS, INKS, SKINS, type HeroLook } from "@/components/rebuild/athlete/hero-look";
 import { padBuild, paintHelmet } from "@/components/rebuild/gameday/body3d";
 import { standTall } from "@/components/rebuild/athlete/hero-stand";
@@ -17,9 +19,9 @@ const AR = arcadeOn();
 (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = !q.get("alive");
 const what = q.get("what") ?? "hair";
 const level = Number(q.get("level") ?? 0) as Level;
-const shot = q.get("shot") ?? (what.startsWith("gear") || what === "ink" || what === "frame" ? "full" : "head");
+const shot = q.get("shot") ?? (what.startsWith("gear") || what === "ink" || what === "crowd" || what === "frame" ? "full" : "head");
 const turn = Number(q.get("turn") ?? 0.45);
-await Promise.all([loadAthletes("nba"), loadHero(level, !!q.get("fb"))]);
+await Promise.all([loadAthletes("nba"), loadHero(level, !!q.get("fb")), AR ? loadInk() : null]);
 type One = { hero: HeroLook; skin?: string; gear?: Record<string, string>; label: string };
 const base: HeroLook = { head: "a", face: {}, hair: { style: "short", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 11 }, eye: "#2a1509" };
 const [w0, slot] = what.split(":");
@@ -33,7 +35,8 @@ const list: One[] = w0 === "hair" ? HAIRS.map((h) => ({ label: h.label, hero: { 
   : w0 === "brow" ? BROWS.map((b) => ({ label: b.label, hero: { ...base, brow: { style: b.v } } }))
   : w0 === "eye" ? EYES.map((e) => ({ label: e.label, skin: "#c78d63", hero: { ...base, eye: e.v } }))
   : w0 === "skin" ? SKINS.map((s) => ({ label: s, skin: s, hero: base }))
-  : w0 === "ink" ? INKS.map((s) => ({ label: s.label, skin: "#a87450", hero: { ...base, ink: { armL: s.v, armR: s.v, chest: s.v, neck: s.v, legL: s.v, legR: s.v } } }))
+  : w0 === "crowd" ? Array.from({ length: Number(q.get("n") ?? 15) }, (_, i) => { const s = Number(q.get("seed") ?? 1) * 1000 + i * 7919; return { label: `player ${i + 1}`, skin: SKINS[(i * 5 + 3) % SKINS.length]!, hero: { ...base, head: HEADS[(i * 7) % HEADS.length]!.v, hair: { style: HAIRS[(i * 11 + 2) % HAIRS.length]!.v, color: "#15110f" }, ink: inkFor(["both", "both", "left", "both", "right"][i % 5] as "both", s) } }; })
+  : w0 === "ink" ? (q.get("arcade") ? (q.get("ids") ? q.get("ids")!.split(",").map((v) => ({ v, label: v })) : WORN) : INKS).map((s) => ({ label: s.label, skin: "#a87450", hero: { ...base, ink: { armL: s.v, armR: s.v, chest: s.v, neck: s.v, legL: s.v, legR: s.v } } }))
   : w0 === "slide" ? (k ? [k] : FACE_KEYS).flatMap((f) => [-1, 1].map((v) => ({ label: f + v, hero: { ...base, face: { [f]: v } } })))
   : w0 === "gear" ? GEAR.find((g) => g.k === slot)!.options!.map((o) => ({ label: o.name, hero: base, gear: { ...(slot === "kneeK" ? { knee: "both" } : slot === "wide" ? { wrist: "both" } : {}), [slot!]: o.id } }))
   : Array.from({ length: Number(q.get("n") ?? 24) }, (_, i) => ({ label: "", hero: {}, id: "r" + i }) as never);
@@ -65,7 +68,7 @@ scene.add(key, a, b, f);
 const cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 80);
 const near: Record<string, [number, number]> = { Head: [0.918, 0.46], Arms: [0.68, 1.0], Uniform: [0.55, 1.55], Legs: [0.26, 0.95], Feet: [0.1, 0.62] };
 const grp = w0 === "gear" ? GEAR.find((g) => g.k === slot)?.group : undefined;
-const [ly0, dist0] = tile ? (grp ? near[grp]! : w0 === "frame" ? [0.53, 2.45] : w0 === "ink" ? [0.66, 1.15] : w0 === "brow" ? [0.935, 0.2] : w0 === "line" ? [0.95, 0.34] : [0.918, w0 === "head" ? 0.44 : 0.5]) : shot === "full" ? [0.52, 2.65] : shot === "body" ? [0.82, 0.95] : [0.925, Number(q.get("d") ?? 0.52)];
+const [ly0, dist0] = tile ? (grp ? near[grp]! : w0 === "frame" ? [0.53, 2.45] : w0 === "ink" ? (AR ? [0.70, 0.74] : [0.66, 1.15]) : w0 === "brow" ? [0.935, 0.2] : w0 === "line" ? [0.95, 0.34] : [0.918, w0 === "head" ? 0.44 : 0.5]) : shot === "full" ? [0.52, 2.65] : shot === "body" ? [0.82, 0.95] : [0.925, Number(q.get("d") ?? 0.52)];
 const [ly, dist] = AR ? (tile && w0 === "brow" ? [0.984, 0.36] : tile && w0 === "line" ? [0.99, 0.56] : ly0 > 0.8 ? [ly0 + 0.036, dist0 * 1.5] : ly0 < 0.15 ? [ly0, dist0 * 1.3] : [ly0 + 0.02, dist0 * 1.06]) : [ly0, dist0];
 const HT = 6.5;
 let tri = 0, ms = 0;
@@ -99,12 +102,14 @@ list.forEach((o, i) => {
   const [x, y] = [(i % cols) * W, (rows - 1 - Math.floor(i / cols)) * H];
   // Close pictures follow his head (he doesn't stand dead straight).
   const h = ath.headAnchor.getWorldPosition(new THREE.Vector3());
-  const cx = dist < 1 && ly > 0.8 ? h.x + Math.sin(turn) * 0.018 * HT : tile ? h.x * 0.4 : 0;
+  const cx = dist < 1 && ly > 0.8 ? h.x + Math.sin(turn) * 0.018 * HT : tile ? h.x * 0.4 + (AR && w0 === "ink" ? 0.175 * HT : 0) : 0;
   cam.position.set(cx, ly * HT, dist * HT);
   cam.lookAt(cx, ly * HT, 0);
   r.setViewport(x, y, W, H);
   r.setScissor(x, y, W, H);
   r.render(scene, cam);
+  // bench=1: how long drawing him 200 times takes, waited for.
+  if (q.get("bench")) { const g = r.getContext(); const px = new Uint8Array(4); const go = (n: number) => { for (let j = 0; j < n; j++) r.render(scene, cam); g.readPixels(x + 2, y + 2, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); }; go(20); const t = performance.now(); go(200); ((globalThis as unknown as { BENCH: number[] }).BENCH ??= []).push((performance.now() - t) / 200); }
   tri += r.info.render.triangles;
   scene.remove(ath.root);
   man.dispose();

@@ -21,6 +21,7 @@ import {
   MARKS,
   SKINS,
 } from "@/components/rebuild/athlete/hero-look";
+import { ALL_INKS, FLASH, FLASH_COLS, HALVES, oldInk, PATTERNS, SINGLES, SLEEVES, SMALLS, WORN } from "@/components/rebuild/athlete/arcade-ink";
 import { BUILD_RANGE } from "@/lib/rebuild/nba/play/appearance";
 import { haptic } from "@/lib/haptics";
 import { Chips, Dots, Slide } from "./bits";
@@ -64,6 +65,15 @@ export const PLAIN_LOOK: CareerLook = {
 };
 
 const any = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)]!;
+function randomInk(): Record<string, string> {
+  const one = () => any(Math.random() < 0.6 ? [...SLEEVES, ...HALVES, ...SMALLS] : ALL_INKS).v;
+  return {
+    armL: one(),
+    ...(Math.random() < 0.6 ? { armR: one() } : {}),
+    ...(Math.random() < 0.2 ? { neck: any(SMALLS).v } : {}),
+    ...(Math.random() < 0.25 ? { [any(["legL", "legR"])]: one() } : {}),
+  };
+}
 /** A whole new man who goes together: his head, skin, eyes and hair come from the same family. */
 export function randomLook(): CareerLook {
   const head = any(HEADS);
@@ -108,7 +118,7 @@ export function randomLook(): CareerLook {
     marks: light && Math.random() < 0.3 ? { freckles: 0.6 } : {},
     tattoos:
       Math.random() < 0.45
-        ? { armL: any(INKS).v, ...(Math.random() < 0.5 ? { armR: any(INKS).v } : {}) }
+        ? ARCADE ? randomInk() : { armL: any(INKS).v, ...(Math.random() < 0.5 ? { armR: any(INKS).v } : {}) }
         : {},
   };
 }
@@ -126,6 +136,18 @@ const OUTFITS = [
   { v: "away", label: "Away" },
   { v: "cold", label: "Cold weather" },
 ] as const;
+/** The arcade look's tattoos, by kind. The old look keeps its six. */
+const INK_GROUPS = [
+  { v: "sleeves", label: "Sleeves", list: SLEEVES },
+  { v: "halves", label: "Half sleeves", list: HALVES },
+  { v: "smalls", label: "A few small ones", list: SMALLS },
+  { v: "patterns", label: "Patterns", list: PATTERNS },
+  ...SINGLES.map((g) => ({ v: g.k as string, label: g.label as string, list: g.list })),
+];
+const FLASH_IDS = FLASH.map((f) => `x-${f.v}`);
+const WORN_IDS = WORN.map((i) => i.v);
+const inkGroupOf = (id: string | undefined) =>
+  INK_GROUPS.find((g) => g.list.some((i) => i.v === id))?.v ?? "sleeves";
 const HAIR_GROUPS = ["All", "Short", "Curls", "Braids and locs", "Long"] as const;
 
 /** A grid of pictures out of one sheet. */
@@ -203,6 +225,9 @@ export function LookEditor({
   const [zone, setZone] = useState("Faces");
   const [cut, setCut] = useState<(typeof HAIR_GROUPS)[number]>("All");
   const [place, setPlace] = useState<string>("armL");
+  const [inkKind, setInkKind] = useState(() => inkGroupOf(player.look.tattoos["armL"]));
+  const inkList = ARCADE ? INK_GROUPS.find((g) => g.v === inkKind)!.list : INKS;
+  const inkFlat = ARCADE && SINGLES.some((g) => g.k === inkKind);
   const [fit, setFit] = useState<"home" | "away" | "cold">("home");
   const [past, setPast] = useState<{ look: CareerLook; gear: Record<string, GearPick> }[]>([]);
   const last = useRef({ k: "", t: 0 });
@@ -589,18 +614,27 @@ export function LookEditor({
                   type="button"
                   aria-pressed={place === p.v}
                   data-on={l.tattoos[p.v] ? "1" : undefined}
-                  onClick={() => (haptic("light"), setPlace(p.v))}
+                  onClick={() => (haptic("light"), setPlace(p.v), l.tattoos[p.v] && setInkKind(inkGroupOf(l.tattoos[p.v])))}
                 >
                   {p.label}
                 </button>
               ))}
             </div>
+            {ARCADE && (
+              <Chips
+                label="Kind of tattoo"
+                value={inkKind}
+                options={INK_GROUPS}
+                onPick={(v) => setInkKind(v)}
+              />
+            )}
             <Tiles
               label="Design"
-              sheet={TILES["ink"]}
-              all={INKS.map((i) => i.v)}
-              options={[{ v: "none", label: "None" }, ...INKS]}
-              value={l.tattoos[place] ?? "none"}
+              sheet={TILES[inkFlat ? "ink-flash" : "ink"]}
+              cols={inkFlat ? FLASH_COLS : 6}
+              all={ARCADE ? (inkFlat ? FLASH_IDS : WORN_IDS) : INKS.map((i) => i.v)}
+              options={[{ v: "none", label: "None" }, ...inkList]}
+              value={(ARCADE ? l.tattoos[place] : oldInk(l.tattoos[place])) ?? "none"}
               onPick={(v) => {
                 const tattoos = { ...l.tattoos };
                 if (v === "none") delete tattoos[place];
