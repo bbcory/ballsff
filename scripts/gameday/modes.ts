@@ -302,6 +302,8 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
       if (kind === "drill") await press(g, "Start", "!document.querySelector('.rx-page')", true);
       else await press(g, more.includes("full") ? "Play the game" : "moments", "!document.querySelector('.rx-page')");
       await sleep(2500);
+      // Football's game says how it is played first; its button is further down the card. (Its drills have no 3D men.)
+      if (sport === "nfl" && kind === "game") for (let i = 0; i < 8 && !(await g.eval("!!document.querySelector('canvas.block')||!!document.querySelector('.jp-snap')")); i++) await g.css(".rb-cta"), await sleep(700);
       const ok = sport === "nba" || kind === "game" ? await scene(g, sport) : true;
       console.log(kind, got, "scene", ok);
       await g.shot(`${tag}-${kind}-a`);
