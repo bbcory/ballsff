@@ -47,7 +47,7 @@ export type Add = (out: Float32Array, id: string, u: number, w: number, mirror: 
 /** The strides forward, by speed. */
 const AHEAD = ["walk", "jog", "run", "sprint"] as const;
 const SPEED = AHEAD.map((k) => ARCADE[`a_${k}`]!.v[1]);
-const secs = (id: string) => (ARCADE[id] ?? packClip(id, "nba") ?? ARCADE.hset!).n / 30;
+const secs = (id: string) => (ARCADE[id] ?? packClip(id, "nba") ?? ARCADE["hset"]!).n / 30;
 /** Seconds a bounce takes on the spot (arcade_handle.py). */
 const BOUNCE = 0.6;
 /** A weight on a spring. */

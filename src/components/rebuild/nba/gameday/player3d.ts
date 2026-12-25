@@ -2648,7 +2648,11 @@ export class Rig {
       return true;
     }
     if (s) {
-      this.now ??= this.finish ?? plainFinish(e.pl, s.kind, this.righty, s.st, s.foot);
+      if (!this.now) {
+        const f = this.finish ?? plainFinish(e.pl, s.kind, this.righty, s.st, s.foot);
+        // (One of the catalogue's, or what it is like until it has come.)
+        this.now = arcadeMoves() ? { ...f, id: ready<Move>(f.id, "nba") } : f;
+      }
       this.finish = null;
       const id = this.now.id;
       const [m0, m1, m2, m3] = marksOf(id);
