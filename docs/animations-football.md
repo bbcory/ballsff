@@ -76,7 +76,7 @@ a glitch. The ball's trips between hands are `Stage.hop`.
 # The arcade set (Dec 25, 2026)
 Same move names, drawn for `docs/arcade-style.md`: wide, low, wound up, hit hard and held. Behind `arcadeOn()`
 (`src/lib/rebuild/arcade.ts`), off for everybody; `?arcade=1` turns it on in one browser. `athlete/football-set.ts` picks the set
-once, and only that one is downloaded: 454 KB, against 400 KB for the ordinary one.
+once, and only that one is downloaded: 525 KB, against 400 KB for the ordinary one.
 
 | File (`scripts/athlete/football/`) | What |
 |---|---|
@@ -88,19 +88,36 @@ once, and only that one is downloaded: 454 KB, against 400 KB for the ordinary o
 | `phone.html` | Whole downs as a phone shows them (844x390); `arcade=0` or `1`, `moves=1`, `to=<folder>` to film |
 
 What differs in the game when it is on:
-- Running is drawn, not recorded: `gaits()` mixes the seven strides by speed and direction (`Athlete.strides`).
-- A throw leaves his hand at frame 8, not 4, up to 0.2 s after the game has thrown it (0.12 s in the ordinary set); the ball then
+- Running is drawn, not recorded: `gaits()` mixes the eight strides by speed and direction (`Athlete.strides`).
+- A throw leaves his hand at frame 8, not 4, up to 0.27 s after the game has thrown it (0.12 s in the ordinary set); the ball then
   catches up with its flight. Where and when it lands is the game's, unchanged. Lining up a throw winds him up (`pkAim`).
 - Linemen side by side never stand alike. It goes by the spot of the ball, never by the play, so it gives nothing away.
 - Two men of a side in one spot are drawn shoulder to shoulder.
 
-Drawn from nothing: stances, blocks, running, throws, handoffs, celebrations, signals. Made bolder from the ordinary set by rule:
-catches, jukes, spins, trucks, stiff-arms, dives, tackles, rushes, swats, getting up, kicks.
+Drawn from nothing: stances, blocks, running, throws, handoffs, jukes, spins, trucks, stiff-arms, celebrations, signals. Made bolder
+from the ordinary set by rule: catches, hurdle, dives, most tackles, rushes, swats, getting up, kicks.
 
-Measured with `check.html`: 40 plays, 5 seconds after each, arcade on: joints that jump 4.6 per 1,000 men and frames (ordinary
-set: 2.5 over 12 plays), mostly quick hands; a foot on the grass moving anyway 0.28 heights a second (0.30). With the switch off,
-those 12 plays gave exactly the same report as the code before it.
+## Round two
+| File | What |
+|---|---|
+| `amoves.py` | Jukes, spins, trucks and stiff-arms drawn from nothing, each with its own outline; the punch and the jolt as two linemen meet |
+| `atackle.py` | Hits by three and four men, a man turned over in the air, the pancake; `STOP` = how long a big hit hangs |
 
-Fitted to the sculpted arcade player (pads, helmet, cage): hands and ball stay clear of his helmet in the pocket, signals and celebrations.
+- Two locked linemen keep the same time (`Athlete.beat`): one surges as the other gives. They are drawn as close as their pads let
+  them. Down low they drive (`goDrive`); before, any step stood them up straight.
+- Pancakes (`Stage.finish`) come only after the whistle, so they change nothing that happened. At most two a play.
+- `gaits()`: a foot leaves and meets the grass going back as fast as the grass does, toes clear in between.
+- `Athlete.steady` and the turn in `Rig.update` limit how fast an arm swings and a man faces about.
+- After a score the beaten side walks off, out of the picture.
+- The ball stays in his throwing hand up to 0.27 s after the game has thrown it, so the wind-up shows. It lands when and where it did.
 
-Not looked at: an iPhone, an online game on two phones.
+Measured with `check.html?new=1&n=40&after=300`, both on the sculpted bodies, the same 40 plays with the same results:
+| | Ordinary | Arcade |
+|---|---|---|
+| Joints that jump, per 1,000 men and frames | 2.25 | 1.55 |
+| A foot on the grass moving anyway (heights a second) | 0.36 | 0.21 |
+
+(The arcade count is from just before the last change, which only moves where men walk after a touchdown.) File: 525 KB against 400 KB.
+With the switch off, 12 plays give exactly the same report as the code before any of the arcade work.
+
+Not looked at: an iPhone, an online game on two phones, a sack celebration in a whole down.

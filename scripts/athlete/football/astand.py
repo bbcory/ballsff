@@ -237,45 +237,52 @@ def pkAim():
 PAD = dict(l=(0.15, 0.78, 0.27), r=(0.15, 0.78, 0.27), lf=(0, 0.8, 0.55), rf=(0, 0.8, 0.55), lp=(-0.15, 0, 1), rp=(-0.15, 0, 1), le=(1, -0.25, 0.0), re=(1, -0.25, 0.0))
 
 
-def lock(n, k, high, bow, wide, lift, drive, sway, surge, tip=0.0, turn=0.0, heel=0.4, back=0.10, eye=0.85, ph=0.0):
-    f = lambda a: dict(PAD, h=(sway * s_(a), high + 0.03 * abs(s_(k * a)), 0.02 + surge * s_(a + ph)), t=(bow + 0.16 * s_(a + ph), tip + 0.14 * s_(a), turn + 0.12 * s_(a)), b=(back, -0.14 * s_(a), -0.22 * s_(a)),
-                       p=(wide, ANK + lift * up(a, k), drive * c_(k * a), heel + 0.5 * up(a, k), 0.25), n=(wide, ANK + lift * up(a, k, np.pi), -drive * c_(k * a), heel + 0.5 * up(a, k, np.pi), 0.25), eye=(0, eye, 2))
-    return loops(n, f, tight=2.0).out()
+BEAT = 28
+
+
+def lock(k, high, bow, wide, lift, drive, sway, surge, rusher=False, tip=0.0, turn=0.0, heel=0.4, back=0.10, eye=0.85):
+    """Every one of these goes round in the same time, and the two men of a pair are always in step: as one surges the other
+    gives. Each has his head outside the other's, to his own right, so they fit shoulder to shoulder."""
+    q = np.pi if rusher else 0.0
+    f = lambda a: dict({k_: v_ for k_, v_ in PAD.items() if k_ not in 'lr'}, h=(-0.055 + sway * s_(a), high + 0.026 * abs(s_(k * a)) - 0.02 * s_(a + q), 0.02 + surge * s_(a + q)), t=(bow + 0.20 * s_(a + q), tip + 0.13 * s_(a) * (-1 if rusher else 1), turn + 0.14 * s_(a)), b=(back - 0.10 * s_(a + q), -0.12 * s_(a), -0.24 * s_(a)),
+                       l=(0.15, 0.80 + 0.03 * s_(a + q), 0.255 + 0.045 * s_(a + q)), r=(0.15, 0.80 - 0.03 * s_(a + q), 0.255 + 0.045 * s_(a + q)),
+                       p=(wide, ANK + lift * up(a, k), drive * c_(k * a), heel + 0.5 * up(a, k), 0.25), n=(wide, ANK + lift * up(a, k, np.pi), -drive * c_(k * a), heel + 0.5 * up(a, k, np.pi), 0.25), eye=(0.35, eye, 2))
+    return loops(BEAT, f, tight=2.0).out()
 
 
 @loop
 def blSet():
-    return lock(28, 2, 0.375, 0.26, 0.245, 0.06, 0.02, 0.055, 0.02, heel=0.05, back=0.06)
+    return lock(2, 0.375, 0.32, 0.25, 0.06, 0.02, 0.05, 0.035, heel=0.05, back=0.06)
 
 
 @loop
 def blAnchor():
-    return lock(34, 1, 0.345, 0.44, 0.25, 0.05, 0.05, 0.03, 0.045, heel=0.1)
+    return lock(1, 0.345, 0.50, 0.26, 0.05, 0.05, 0.03, 0.055, heel=0.1)
 
 
 @loop
 def blDrive():
-    return lock(20, 1, 0.40, 0.88, 0.17, 0.12, 0.17, 0.03, 0.05, heel=0.6)
+    return lock(2, 0.385, 0.86, 0.18, 0.12, 0.13, 0.03, 0.06, heel=0.6)
 
 
 @loop
 def blReach():
-    return lock(26, 1, 0.39, 0.62, 0.25, 0.09, 0.08, 0.06, 0.03, tip=-0.12, turn=0.35, heel=0.3)
+    return lock(1, 0.39, 0.62, 0.25, 0.09, 0.08, 0.06, 0.04, tip=-0.12, turn=0.35, heel=0.3)
 
 
 @loop
 def ruBull():
-    return lock(18, 1, 0.40, 0.95, 0.16, 0.12, 0.19, 0.025, 0.055, heel=0.7, ph=1.2)
+    return lock(2, 0.385, 0.88, 0.17, 0.12, 0.14, 0.025, 0.06, True, heel=0.7)
 
 
 @loop
 def ruFight():
-    return lock(30, 1, 0.42, 0.50, 0.20, 0.09, 0.07, 0.09, 0.03, turn=0.0, heel=0.3, ph=0.8)
+    return lock(1, 0.40, 0.56, 0.21, 0.09, 0.07, 0.08, 0.04, True, heel=0.3)
 
 
 @loop
 def ruEdge():
-    return lock(24, 1, 0.375, 0.66, 0.19, 0.10, 0.12, 0.04, 0.03, tip=0.34, turn=0.45, heel=0.5)
+    return lock(1, 0.375, 0.66, 0.19, 0.10, 0.12, 0.04, 0.04, True, tip=0.30, turn=0.40, heel=0.5)
 
 
 # ── waiting around ──────────────────────────────────────────────────────────
@@ -308,10 +315,15 @@ STRIDE = {}
 
 
 # how high the knee drives and how far it folds on the way through (radians)
-SWING = dict(goWalk=(0.62, 1.15), goJog=(1.0, 1.75), goRun=(1.28, 2.0), goSprint=(1.45, 2.1), goPound=(1.1, 1.6), goBack=(0.75, 1.25))
+# … and how far his toes clear the grass (heights)
+SWING = dict(goWalk=(0.62, 1.15, 0.03), goJog=(1.0, 1.75, 0.06), goRun=(1.28, 2.0, 0.085), goSprint=(1.45, 2.1, 0.10), goPound=(1.1, 1.6, 0.06), goBack=(0.75, 1.25, 0.045), goDrive=(0.72, 1.2, 0.045))
 
 
-def swing(m, t, stance, knee_up, fold):
+# when in the swing the knee is highest and the leg most folded, and how sharply
+HUMP = [(0.55, 1.5), (0.55, 1.5)]
+
+
+def swing(m, t, stance, knee_up, fold, clear):
     """The leg in the air by its joints: it folds, the knee drives through high, and it reaches for the grass."""
     h0, q0 = m.h.copy(), m.q.copy()
     m.legs(0.1, 0.992)
@@ -333,14 +345,20 @@ def swing(m, t, stance, knee_up, fold):
 
         (A0, F0), (A1, F1) = bend(i0), bend(i1)
         k = len(air) + 1
+        # (It leaves the grass and comes down on it going back as fast as the grass does: it never skids.)
+        (a_, f_), (a__, f__) = bend((i0 - 1) % m.n), bend((i1 + 1) % m.n)
+        s0, s1 = ((A0 - a_) * k, (F0 - f_) * k), ((a__ - A1) * k, (f__ - F1) * k)
         for j, i in enumerate(air):
             w = (j + 1) / k
             e = w * w * (3 - 2 * w)
             hump = lambda c, p: np.sin(np.pi * w ** (np.log(0.5) / np.log(c))) ** p
-            A = A0 + (A1 - A0) * e + max(0, knee_up - (A0 + (A1 - A0) * 0.8)) * hump(0.66, 1.7)
-            F = F0 + (F1 - F0) * e + max(0, fold - (F0 + F1) / 2) * hump(0.42, 1.6)
+            h1, h2 = w * (1 - w) ** 2, w * w * (w - 1)
+            A = A0 + (A1 - A0) * e + s0[0] * h1 + s1[0] * h2 + max(0, knee_up - (A0 + (A1 - A0) * 0.8)) * hump(*HUMP[0])
+            F = F0 + (F1 - F0) * e + s1[1] * h2 + max(0, fold - (F0 + F1) / 2) * hump(*HUMP[1])
             L[i, 2] = hip[i, 2] + a * np.sin(A) + b * np.sin(A - F)
-            L[i, 1] = max(ANK, hip[i, 1] - a * np.cos(A) - b * np.cos(A - F))
+            y = hip[i, 1] - a * np.cos(A) - b * np.cos(A - F)
+            least = 0.014 - rot(axis(X, np.array(m.pit[s][i])), TOE)[1] + clear * np.sin(np.pi * w) ** 0.7
+            L[i, 1] = 0.5 * (y + least + np.hypot(y - least, 0.02 * np.sin(np.pi * w)))
         m.ank[s] = rot(axis(Y, m.yaw), L) + np.stack([m.P[:, 0], 0 * m.yaw, m.P[:, 1]], 1)
 
 
@@ -363,7 +381,7 @@ def gait(name, n, far, stance, high, bounce, bow, wide, lift, heel, tuck, arm, s
                 p = c + np.array([v[0], 0, v[1]]) * g
                 rise = ease((w - 0.45) / 0.55)
                 pit[i] = land * (1 - ease(w / 0.25)) + push * rise * (1 if far > 0 else 0.5)
-                a[i] = p + [0, ANK + 0.075 * np.sin(min(pit[i], 1.2)) * (1 if pit[i] > 0 else 0), 0.02 * rise]
+                a[i] = p + [0, ANK, 0] + (TOE - rot(axis(X, np.array(max(pit[i], 0.0))), TOE))
                 m.c[i] |= 1 << k
             else:
                 w = (u - stance) / (1 - stance)
@@ -419,18 +437,24 @@ def goJog():
 
 @loop
 def goRun():
-    return gait("goRun", 18, 1.28, 0.34, 0.470, 0.036, 0.42, 0.095, 0.16, 0.24, 1.15, 1.0, coil=0.56, tip=0.07, back=0.10, split=0.17)
+    return gait("goRun", 18, 1.28, 0.34, 0.470, 0.036, 0.42, 0.095, 0.16, 0.24, 1.15, 0.9, coil=0.56, tip=0.07, back=0.10, split=0.17)
 
 
 @loop
 def goSprint():
-    return gait("goSprint", 16, 1.52, 0.28, 0.468, 0.034, 0.56, 0.09, 0.21, 0.29, 1.25, 1.0, coil=0.64, tip=0.06, back=0.08, split=0.21)
+    return gait("goSprint", 16, 1.52, 0.28, 0.468, 0.034, 0.56, 0.09, 0.21, 0.29, 1.25, 0.88, coil=0.64, tip=0.06, back=0.08, split=0.21)
 
 
 @loop
 def goPound():
     # a big man: wide, heavy, the whole field shakes
     return gait("goPound", 20, 1.16, 0.42, 0.455, 0.040, 0.34, 0.155, 0.12, 0.15, 0.9, 0.85, coil=0.42, sway=0.045, tip=0.15, back=0.12, out=0.2, split=0.12)
+
+
+@loop
+def goDrive():
+    # driving a man: short hard steps, hips low, never standing up
+    return gait("goDrive", 20, 0.52, 0.58, 0.405, 0.016, 0.66, 0.17, 0.09, 0.05, 0.5, 0.6, coil=0.25, sway=0.03, tip=0.08, back=0.12, land=0.15, push=0.8, out=0.2, split=0.05)
 
 
 @loop

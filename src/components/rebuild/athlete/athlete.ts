@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { libraryReady, Matcher, setLibrary } from "./match";
 import { BODIES, BONES, CLIPS, FILES, JOINTS, PARENT, type Move as SharedMove } from "./athlete-data";
 import { FOOTBALL_KEEP } from "./football-data";
-import { arcadeMoves, footballFile, footballRows, gaits, type SetMove } from "./football-set";
+import { arcadeMoves, footballFile, footballRows, gaits, strideOf, strideRate, type SetMove } from "./football-set";
 
 /** The shared moves. A sport's own come on top (AnyMove). */
 export type Move = SharedMove;
@@ -781,6 +781,10 @@ export class Athlete {
       this.bases.push({ id, mirror, u: phase, k: 0, rate, out: false });
     }
   }
+  /** Puts the pose he holds at a spot of its own (0…1): two men locked together keep the same time. */
+  beat(u: number) {
+    for (const b of this.bases) b.u = u;
+  }
   /** How much his legs are walking and not standing in that pose. */
   private afoot = 0;
   /** Bows him further forward when he runs (radians): a back runs lower than a lineman. */
@@ -791,8 +795,7 @@ export class Athlete {
   private stride = 0;
   private ways: { id: AnyMove; mirror: boolean; k: number }[] = [];
   private strides(P: Float32Array, g: Going, vf: number, vl: number, w: number) {
-    const { of, rate } = gaits(vf, vl, g.arcade === "heavy", g.low);
-    this.stride = (this.stride + rate * g.dt) % 1;
+    const { of, v } = gaits(vf, vl, g.arcade === "heavy", g.low);
     // (From one way of going into another over a few frames: a man being pushed about changes his mind all the time.)
     const e = g.snap || this.calm >= 1 ? 1 : 1 - Math.exp(-9 * g.dt);
     for (const m of this.ways) m.k *= 1 - e;
@@ -803,6 +806,7 @@ export class Athlete {
     }
     this.ways = this.ways.filter((m) => m.k > 0.004);
     const sum = this.ways.reduce((s, m) => s + m.k, 0);
+    this.stride = (this.stride + strideRate(v, this.ways.reduce((s, m) => s + strideOf(m.id) * m.k, 0) / sum) * g.dt) % 1;
     for (const m of this.ways) add(P, m.id, this.stride, (w * m.k) / sum, m.mirror);
   }
   /** 0 = moving, 1 = standing where he is. */
@@ -828,8 +832,8 @@ export class Athlete {
     let ang = v > 0.05 ? Math.atan2(g.vl, g.vf) : 0;
     if (Math.abs(ang) > 1.95) ang = ang > 0 ? ang - Math.PI : ang + Math.PI;
     const open = g.low ? smooth((v - 1.7) / 0.5) : smooth((v - 0.55) / 0.5);
-    const want = clamp(ang, -1.15, 1.15) * 0.88 * open;
-    this.twist += (want - this.twist) * ease(10);
+    const want = clamp(ang, -1.15, 1.15) * (g.arcade ? 1 : 0.88) * open;
+    this.twist += (want - this.twist) * ease(g.arcade ? 15 : 10);
     const [c, s] = [Math.cos(this.twist), Math.sin(this.twist)];
 
     // Standing still for a moment: he settles. Anything else and he goes, from exactly the pose he is in.
@@ -891,11 +895,11 @@ export class Athlete {
     if (this.bases.length) {
       // Legs only while he is on the spot: moving, his feet are the recording's.
       // (Eased, or a man being pushed about would have two pairs of feet.)
-      this.afoot += (smooth((v - 0.14) / 0.34) - this.afoot) * ease(5);
+      this.afoot += (smooth(g.arcade ? (v - 0.06) / 0.16 : (v - 0.14) / 0.34) - this.afoot) * ease(g.arcade ? 9 : 5);
       const feet = 1 - this.afoot;
       for (const b of this.bases) {
         b.u += (g.dt * b.rate) / lengthOf(b.id);
-        b.k = g.snap && !b.out ? 1 : clamp(b.k + (b.out ? -g.dt / 0.22 : g.dt / 0.26), 0, 1);
+        b.k = g.snap && !b.out ? 1 : clamp(b.k + (b.out ? -g.dt / 0.22 : g.dt / (g.arcade ? 0.4 : 0.26)), 0, 1);
         _one.fill(0);
         add(_one, b.id, b.u, 1, b.mirror);
         blendPose(P, _one, smooth(b.k), smooth(b.k) * feet);
@@ -1130,6 +1134,17 @@ export class Athlete {
     this.bones[BI.chest]!.updateWorldMatrix(false, true);
   }
 
+  /** Arcade: no arm goes round faster than this (radians a second), whoever asked for it. Last thing in a
+   *  frame. `free` = his left, his right arm is left alone (it has the ball). */
+  private armWas: THREE.Quaternion[] = [];
+  steady(dt: number, most: number, free: readonly [boolean, boolean]) {
+    for (let i = BI.clavp as number; i < BI.thighp; i++) {
+      const q = this.bones[i]!.quaternion;
+      const was = (this.armWas[i] ??= q.clone());
+      if (!free[i < BI.clavn ? 0 : 1]) q.copy(was.rotateTowards(q, most * Math.max(dt, 1 / 120)));
+      was.copy(q);
+    }
+  }
   /** Every joint as it was asked for last frame, as it was shown, and what is still left of a jump between the two. */
   private asked: Float32Array | null = null;
   private shown = new Float32Array(NB * 4);
@@ -1138,6 +1153,8 @@ export class Athlete {
   private newborn = true;
   /** Off for a move that really does whip an arm round (behind the back). */
   soft = true;
+  /** How fast an arm may turn (radians a second) before it is eased. */
+  quick = 24;
   /** He really is turning fast (a spin, a tackle), or his ground has changed under him: the hips and trunk are left as asked. */
   turning = false;
   /** Nobody's joint turns a quarter of the way round in a sixtieth of a second. When two poses that don't meet follow each
@@ -1148,7 +1165,7 @@ export class Athlete {
     const whip = from > 0 ? !this.soft : this.turning;
     const A = (this.asked ??= new Float32Array(NB * 4));
     // (How far a joint may honestly turn in this frame: a shooter's wrist and a sprinter's shin are the quickest.)
-    const most = 24 * Math.max(dt, 1 / 120);
+    const most = (from > 0 ? this.quick : 24) * Math.max(dt, 1 / 120);
     // (Not his legs: his feet have their own way of staying where they are.)
     for (let i = from; i < to; i++) {
       const q = this.bones[i]!.quaternion;

@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { expect, it } from "vitest";
-import { ARCADE, ARCADE_FILE, STRIDE } from "./arcade-football-data";
+import { ARCADE, ARCADE_FILE, STRIDE } from "./football-arcade-data";
 import { FOOTBALL } from "./football-data";
-import { arcadeMoves, footballFile, gaits } from "./football-set";
+import { arcadeMoves, footballFile, gaits, strideOf, strideRate } from "./football-set";
 
 it("plays the ordinary set until the arcade look is switched on", () => {
   expect(arcadeMoves()).toBe(false);
@@ -15,9 +15,10 @@ it("has every move of the ordinary set, and the ones only it uses", () => {
 });
 it("always knows what his legs do", () => {
   for (const vf of [-2, -0.5, 0, 0.3, 1, 2, 3.5]) for (const vl of [-1.5, 0, 0.4]) for (const heavy of [true, false]) for (const low of [true, false]) {
-    const { of, rate } = gaits(vf, vl, heavy, low);
+    const { of, v } = gaits(vf, vl, heavy, low);
+    const rate = strideRate(v, of.reduce((s, [g, w]) => s + strideOf(g) * w, 0));
     expect(of.reduce((s, [, w]) => s + w, 0)).toBeCloseTo(1);
     expect(rate).toBeGreaterThan(0);
-    expect(rate).toBeLessThanOrEqual(2.2);
+    expect(rate).toBeLessThanOrEqual(2.3);
   }
 });

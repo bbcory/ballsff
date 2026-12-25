@@ -35,9 +35,9 @@ def spring(x, f, z, loop=False, r=8):
     return out
 
 
-def act(n, keys, vel=None, loop=False, soft=1.0, yaw=0.0, knees=0.16, tight=1.0, hold=None, start=(0, 0)):
+def act(n, keys, vel=None, loop=False, soft=1.0, yaw=0.0, knees=0.16, tight=1.0, hold=None, start=(0, 0), plan=None, every=9.0, lift=None, wide=0.09, feet=()):
     """keys = [(frame, pose)…]. vel = (forward, left) keys if he is on the move: feet are then places in the world as he stands
-    at that key, and stay there. soft < 1 = calmer springs. tight > 1 = stiffer."""
+    at that key, and stay there; or give a footfall plan as kit.py has it (and `feet`, set_foot by hand on top). soft < 1 = calmer springs. tight > 1 = stiffer."""
     m = Man(n, *(vel or (0.0, 0.0)), yaw, start)
     ch = {k: [] for k in DEF}
     cur = dict(DEF)
@@ -62,7 +62,9 @@ def act(n, keys, vel=None, loop=False, soft=1.0, yaw=0.0, knees=0.16, tight=1.0,
         T[k] = spring(T[k], f * tight, 1 - (1 - z) * soft, loop)
     # feet: from place to place, off the grass on the way
     m.c[:] = 0
-    for k, s in enumerate("pn"):
+    if plan is not None:
+        m.steps(plan, every=every, lift=lift, wide=wide)
+    for k, s in enumerate("pn" if plan is None else ""):
         ks = ch[s]
         x, a = SGN[s], np.zeros((n, 3))
         pit, yw = np.zeros(n), np.zeros(n)
@@ -86,12 +88,17 @@ def act(n, keys, vel=None, loop=False, soft=1.0, yaw=0.0, knees=0.16, tight=1.0,
                 on = far <= 0.02 and max(ks[j][1][1], c[1][1]) < ANK + 0.05
             if on:
                 m.c[i] |= 1 << k
+        # (A heel that comes up turns about the toes: they stay where they are.)
+        up_ = np.maximum(pit, 0)
+        a = a + rot(axis(Y, yw if not vel else m.yaw + yw), TOE - rot(axis(X, up_), np.tile(TOE, (n, 1)))) * np.where(a[:, 1:2] < ANK + 0.09, 1, np.clip((0.2 - a[:, 1:2]) / 0.11, 0, 1))
         m.ank[s] = a if vel else rot(axis(Y, m.yaw), a) + np.stack([m.P[:, 0], 0 * m.yaw, m.P[:, 1]], 1)
         m.pit[s], m.fyaw[s] = pit, m.yaw + yw
     m.h = T["h"].copy()
     m.q[:, 0] = mul(axis(Y, T["t"][:, 2]), mul(axis(Z, T["t"][:, 1]), axis(X, T["t"][:, 0])))
     for b, w in (("spine", 0.5), ("chest", 0.5)):
         m.q[:, I(b)] = mul(axis(Y, T["b"][:, 2] * w), mul(axis(Z, T["b"][:, 1] * w), axis(X, T["b"][:, 0] * w)))
+    for f_ in feet:
+        m.set_foot(*f_)
     m.legs(knees, 0.992)
     for s, a, f, q, o in (("p", "l", "lf", "lp", "le"), ("n", "r", "rf", "rp", "re")):
         x = np.array([SGN[s], 1, 1])
