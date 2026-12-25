@@ -1,17 +1,14 @@
 {
  "tkGang3": [
-  "right fingers in body, big man mirrored frame 10: 1.5 in deep"
+  "right fingers in body, big man mirrored frame 10: 1.4 in deep"
  ],
  "tkGang3b": [],
  "tkGang3c": [
-  "right fingers in thigh, big man frame 5: 3.2 in deep"
+  "right fingers in thigh, big man frame 5: 3.5 in deep"
  ],
- "tkWhLow": [
-  "a joint jumps 0.17 in a frame"
- ],
+ "tkWhLow": [],
  "tkWhSquare": [
-  "a joint jumps 0.18 in a frame",
-  "left wrist in thigh, big man frame 7: 3.2 in deep"
+  "right wrist in thigh, big man mirrored frame 7: 2.3 in deep"
  ],
  "tkWhSide": [
   "a joint jumps 0.18 in a frame"
@@ -23,11 +20,11 @@
  "rbCueCut": [],
  "rbCuePower": [],
  "tkHit": [
-  "right elbow in body, big man mirrored frame 28: 3.3 in deep"
+  "right elbow in body, big man mirrored frame 28: 2.3 in deep"
  ],
  "tkHitb": [],
  "tkHitSide": [
-  "right fingers in body, big man frame 38: 3.9 in deep"
+  "right fingers in body, big man frame 38: 3.8 in deep"
  ],
  "tkHitSideb": [],
  "tkFlipOver": [],

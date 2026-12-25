@@ -126,7 +126,7 @@ def arms(m, loop, sides="pn"):
             x, a = SGN[s], I("arm" + s)
             hand, fore = I("hand" + s), I("fore" + s)
             push = np.zeros((n, 3))
-            for p, share in ((W[:, hand], 1.0), (W[:, fore] * 0.45 + W[:, hand] * 0.55, 1.5), (W[:, hand] * 0.2 + W[:, I("fing" + s)] * 0.8, 1.0)):
+            for p, share in ((W[:, hand], 1.0), (W[:, fore] * 0.45 + W[:, hand] * 0.55, 1.5), (W[:, hand] * 0.2 + W[:, I("fing" + s)] * 0.8, 1.0), (W[:, hand] * -0.55 + W[:, I("fing" + s)] * 1.55, 1.0)):
                 for b, mid, size in LUMPS:
                     j = I(b)
                     v = rot(inv(G[:, j]), p - W[:, j]) - mid
