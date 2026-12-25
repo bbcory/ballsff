@@ -793,7 +793,7 @@ export class Athlete {
     }
     // (Arcade poses are further apart: a little longer from one into the next, or his hands snap across.)
     const slow = this.solid ? 1.6 : 1;
-    this.one = { id, t: 0, T, from: o.from ?? 0, to: o.to ?? 1, mirror: o.mirror ?? false, k: 0, in: Math.max((o.in ?? 0.1) * slow, this.gentle > 0 ? 0.3 : 0), out: (o.out ?? 0.16) * slow, hold: o.hold ?? false, at: -1, top: o.top ?? false, far: o.far ?? 1 };
+    this.one = { id, t: 0, T, from: o.from ?? 0, to: o.to ?? 1, mirror: o.mirror ?? false, k: 0, in: Math.max((o.in ?? 0.1) * slow, this.gentle > 0 ? 0.4 : 0), out: (o.out ?? 0.16) * slow, hold: o.hold ?? false, at: -1, top: o.top ?? false, far: o.far ?? 1 };
   }
   stop() {
     this.one = null;
