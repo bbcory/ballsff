@@ -1,0 +1,128 @@
+/** break-hoops: cheap tricks against their own "good" and "average" people. bun scripts/gameday/break.ts <foe> <games> <trick,trick...> */
+import { readFileSync } from "node:fs";
+import { makeRng } from "../../src/lib/games/rng";
+import { CT, rimDist } from "../../src/lib/rebuild/nba/play/court";
+import { WholeThumb } from "../../src/lib/rebuild/nba/play/bot";
+import { HoopSim, toPlayer } from "../../src/lib/rebuild/nba/play/sim";
+const [foe = "good", N = "20", list = ""] = process.argv.slice(2);
+const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8"));
+const ORDER = ["PG", "SG", "SF", "PF", "C"];
+const roster = (t: number) => { const ps = pack.players.filter((p: any) => p.t === t && p.r !== "tw" && !p.out).sort((a: any, b: any) => b.mpg - a.mpg); const five = ps.slice(0, 5).sort((a: any, b: any) => ORDER.indexOf(a.p) - ORDER.indexOf(b.p) || a.ht - b.ht); return [...five, ...ps.slice(5, 10)].map(toPlayer); };
+/** A trick: one habit on offense, one on defense. Nobody here reads a color or an arrow. */
+type Off = (w: any, me: any, s: any) => void;
+const go = (w: any, me: any, x: number, y: number) => { const d = Math.hypot(x - me.x, y - me.y) || 1; w.act.stick(w.team, d > 0.6 ? (x - me.x) / d : 0, d > 0.6 ? (y - me.y) / d : 0); };
+const rimward = (w: any, me: any, bend = 0) => { const r = rimDist(me.x, me.y) || 1; const [ux, uy] = [(CT.rimX - me.x) / r, (CT.rimY - me.y) / r]; w.act.stick(w.team, ux * Math.cos(bend) - uy * Math.sin(bend), ux * Math.sin(bend) + uy * Math.cos(bend)); };
+/** Letting go by the meter: an ordinary thumb, off by about 4 steps. */
+const release = (w: any, me: any, sd = 4) => { if (w.r0 == null) w.r0 = Math.max(2, me.shot.ideal + Math.round(w.rng.normal() * sd)); if (me.shot.t >= w.r0) (w.act.shootUp(w.team), (w.r0 = null)); };
+const shoot = (w: any) => (w.act.stick(w.team, 0, 0), w.act.shootDown(w.team));
+const OFF: Record<string, Off> = {
+  // Runs at the rim every time and shoots when he's close.
+  bull: (w, me) => (rimDist(me.x, me.y) < 5 ? shoot(w) : rimward(w, me, 0)),
+  // The same, always curling to one side.
+  curl: (w, me) => (rimDist(me.x, me.y) < 5 ? shoot(w) : rimward(w, me, 0.75)),
+  // Shoots the moment he has it, wherever it is inside the arc or near it.
+  quick: (w, me) => (rimDist(me.x, me.y) < 26 ? shoot(w) : rimward(w, me)),
+  // To one corner, every time, and up.
+  corner: (w, me) => (Math.abs(me.y - CT.rimY) < 2.5 && rimDist(me.x, me.y) > 21 && rimDist(me.x, me.y) < 25 ? shoot(w) : go(w, me, CT.rimX - 0 + (me.x < CT.rimX ? -22.5 : 22.5), CT.rimY + 0.5)),
+  // Pump, pump, then drives.
+  pump: (w, me) => { w.k = (w.k ?? 0) + 1; if (rimDist(me.x, me.y) < 5) return shoot(w); if (rimDist(me.x, me.y) < 25 && w.k % 45 < 2 && !w.pumped) return (w.pumped = 1), (w.r0 = 5), shoot(w); if (w.k % 45 === 40) w.pumped = 0; rimward(w, me, 0.4); },
+  // A dribble move whenever there is one to make, running at the rim.
+  chain: (w, me) => { w.k = (w.k ?? 0) + 1; if (rimDist(me.x, me.y) < 5) return shoot(w); rimward(w, me, w.k % 60 < 30 ? 0.6 : -0.6); if (w.k % 11 === 0) w.act.dribble(w.team); },
+  // One move at the top, then straight at the rim.
+  oneMove: (w, me) => { const r = rimDist(me.x, me.y); if (r < 5) return shoot(w); rimward(w, me, 0.5); if (r < 24 && w.moved !== w.trips && me.cd === 0) (w.moved = w.trips), w.act.dribble(w.team); },
+  // Hot potato: passes every third of a second, shoots with four seconds left or when the pass finds him near.
+  potato: (w, me, s) => { w.k = (w.k ?? 0) + 1; if (s.clock < 4 * 60 || rimDist(me.x, me.y) < 6) return shoot(w); w.act.stick(w.team, 0, 0); if (w.k % 20 === 0) w.act.pass(w.team); },
+  // One pass, then up.
+  passShoot: (w, me, s) => { if (w.had !== me.i) { if (w.trip !== w.trips) (w.trip = w.trips), (w.had = me.i), (w.p = 1); else (w.had = me.i), (w.p = 0); } if (w.p && s.clock < 10.8 * 60) return (w.p = 0), w.act.pass(w.team); if (!w.p) return rimDist(me.x, me.y) < 26 ? shoot(w) : rimward(w, me); w.act.stick(w.team, 0, 0); },
+  // Walks backwards until the clock is nearly out, then goes up from wherever.
+  milk: (w, me, s) => (s.clock < 1.6 * 60 ? shoot(w) : go(w, me, CT.rimX, CT.rimY + 24)),
+  // Milks it, then drives with four left.
+  milkDrive: (w, me, s) => (s.clock < 0.9 * 60 || rimDist(me.x, me.y) < 5 ? shoot(w) : s.clock > 4 * 60 ? go(w, me, CT.rimX, CT.rimY + 25) : rimward(w, me, 0.5)),
+};
+/** Pump-and-drive, taken apart: `every` steps between pumps (0 = one a trip), how he bends, and a jumper instead of a drive. */
+const pumpy = (every: number, bend: number, moveToo = false): Off => (w, me) => {
+  const r = rimDist(me.x, me.y);
+  if (r < 5) return shoot(w);
+  const due = every ? (w.pAt ?? -999) + every <= w.now : w.pTrip !== w.trips;
+  if (due && r < 25) return (w.pAt = w.now), (w.pTrip = w.trips), (w.r0 = 5), shoot(w);
+  rimward(w, me, bend);
+  if (moveToo && w.now - (w.pAt ?? 0) === 20) w.act.dribble(w.team);
+};
+OFF.pump1 = pumpy(0, 0.4);
+/** Goes up only when the game would make it a dunk; no fakes. `ask` = looks once every so many steps, like the faker does. */
+const dunkOnly = (every: number, last: number): Off => (w, me, s) => { const r = rimDist(me.x, me.y); if (r < last || s.clock < 90) return shoot(w); if ((w.pAt ?? -999) + every <= w.now && r < 25) { w.pAt = w.now; if (s.peek(me).kind === "dunk") return shoot(w); } rimward(w, me, 0.4); };
+OFF.dunk1 = dunkOnly(1, 5);
+OFF.dunk45 = dunkOnly(45, 5);
+OFF.dunkWait = dunkOnly(1, 3);
+for (const ft of [7, 9, 11, 13, 16]) OFF["up" + ft] = (w, me) => (rimDist(me.x, me.y) < ft ? shoot(w) : rimward(w, me, 0.4));
+OFF.upStraight = (w, me) => (rimDist(me.x, me.y) < 11 ? shoot(w) : rimward(w, me, 0));
+const within = (lo: number, hi: number): Off => (w, me) => { const r = rimDist(me.x, me.y); if (r < 5) return shoot(w); if ((w.pAt ?? -999) + 45 <= w.now && r >= lo && r < hi) return (w.pAt = w.now), (w.r0 = 5), shoot(w); rimward(w, me, 0.4); };
+OFF.pumpNear = within(5, 13);
+OFF.pumpFar = within(13, 25);
+/** Stops for five steps instead of faking: is it the fake, or the hesitation? */
+OFF.hesitate = (w, me) => { const r = rimDist(me.x, me.y); if (r < 5) return shoot(w); if ((w.pAt ?? -999) + 45 <= w.now && r < 25) w.pAt = w.now; if (w.now - (w.pAt ?? -999) < 6) return w.act.stick(w.team, 0, 0); rimward(w, me, 0.4); };
+OFF.pump30 = pumpy(30, 0.4);
+OFF.pump45 = pumpy(45, 0.4);
+OFF.pump90 = pumpy(90, 0.4);
+OFF.pumpStraight = pumpy(45, 0);
+OFF.drive04 = (w, me) => (rimDist(me.x, me.y) < 5 ? shoot(w) : rimward(w, me, 0.4));
+OFF.ord = (w, me) => w.attack(me);
+const DEF: Record<string, (w: any, me: any, s: any) => void> = {
+  // Never touches it.
+  none: (w) => w.act.stick(w.team, 0, 0),
+  // Always leans left; always leans right.
+  leanL: (w) => w.act.stick(w.team, -1, 0),
+  // One steal every two seconds, whatever is happening.
+  lazySteal: (w) => { w.act.stick(w.team, 0, 0); if (w.now % 120 === 0) w.act.steal(w.team); },
+  // One jump every two seconds.
+  lazyJump: (w) => { w.act.stick(w.team, 0, 0); if (w.now % 120 === 0) w.act.contest(w.team); },
+  // Switches to somebody else all the time.
+  swap: (w) => { w.act.stick(w.team, 0, 0); if (w.now % 24 === 0) w.act.swap(w.team); },
+  // Stands between the ball and the rim, three feet off it.
+  wallUp: (w, me, s) => { const h = s.handler(); if (h) go(w, me, h.x + (CT.rimX - h.x) * 0.25, h.y + (CT.rimY - h.y) * 0.25); },
+  // Hugs the ball.
+  hug: (w, me, s) => { const h = s.handler(); if (h) go(w, me, h.x + (CT.rimX - h.x) * 0.06, h.y + (CT.rimY - h.y) * 0.06); },
+  // Any shot at all: jumps the instant anybody goes up.
+  jumpAll: (w, me, s) => { w.act.stick(w.team, 0, 0); const o = s.ents.find((e: any) => e.side === 0 && e.shot && e.shot.rel < 0); if (o && w.sawShot !== o.shot) (w.sawShot = o.shot), (w.at = w.now + 14); if (w.at && w.now >= w.at) (w.at = 0), w.act.contest(w.team); },
+  // Swats at every dribble move without waiting for the color.
+  stealMove: (w, me, s) => { w.act.stick(w.team, 0, 0); const h = s.handler(); if (h && h.mv > 0 && !w.mvs) w.at = w.now + 14; w.mvs = h && h.mv > 0; if (w.at && w.now >= w.at) (w.at = 0), w.act.steal(w.team); },
+};
+class Trick extends (WholeThumb as any) {
+  constructor(sim: any, team: 0 | 1, rng: any, private o: string, private d: string) { super(sim, team, rng, "ordinary", "lazy"); }
+  press(this: any) {
+    this.now++;
+    const s = this.sim; const me = this.me();
+    if (!me || s.phase === "final" || s.phase === "dead") return;
+    if (this.offWas !== s.offTeam) (this.offWas = s.offTeam), (this.trips = (this.trips ?? 0) + 1);
+    if (me.side === 1) return s.phase === "live" ? DEF[this.d]!(this, me, s) : undefined;
+    if (this.o === "punish") {
+      // Ordinary, but every shot is faked first and taken while the jumper is still up.
+      const ago = this.now - (this.fakeAt ?? -999);
+      if (me.shot && me.shot.rel < 0 && !me.shot.auto && s.phase === "live") { if (ago > 70) { if (me.shot.t >= 5) (this.act.shootUp(this.team), (this.fakeAt = this.now)); return; } return release(this, me); }
+      if (ago >= 11 && ago < 22 && s.ball.state === "held" && s.ball.holder === me.i) return shoot(this);
+      if (ago < 11) return this.act.stick(this.team, 0, 0);
+      return this.attack(me);
+    }
+    if (this.o === "ord") return this.attack(me);
+    if (me.shot && me.shot.rel < 0 && !me.shot.auto) return release(this, me);
+    this.r0 = this.r0 && this.o.startsWith("pump") ? this.r0 : null;
+    if (s.phase === "ft" || s.loose() || !(s.ball.state === "held" && s.ball.holder === me.i)) return this.attack(me);
+    if (this.o !== "ord" && s.phase === "live") return OFF[this.o]!(this, me, s);
+    if (this.o === "ord") this.attack(me);
+  }
+}
+for (const t of list.split(",")) {
+  const [o, d] = t.split("+") as [string, string];
+  let [win, pts, opp, tr, to] = [0, 0, 0, 0, 0]; const how: Record<string, number> = {}; const t0 = performance.now(); let err = "";
+  for (let g = 0; g < +N; g++) {
+    const seat = (g & 1) as 0 | 1; const team = ((g + 1) * 7) % 30;
+    const sim: any = new HoopSim({ seed: 900 + (g >> 1), off: [], teams: [roster(team), roster(team)] as any, mode: "game", quarter: 4, human: [true, true], arcade: {} } as any);
+    const a: any = new Trick(sim, seat, makeRng(g * 31 + 1), o, d);
+    const kind = foe === "good" ? "sharp" : "ordinary";
+    const b: any = foe.includes("+") ? new Trick(sim, (1 - seat) as 0 | 1, makeRng(g * 31 + 2), foe.split("+")[0]!, foe.split("+")[1]!) : new WholeThumb(sim, (1 - seat) as 0 | 1, makeRng(g * 31 + 2), kind, kind);
+    while (sim.phase !== "final" && sim.n < 144000) { if (g & 1) (b.press(), a.press()); else (a.press(), b.press()); sim.step(); }
+    win += sim.score[seat] > sim.score[1 - seat] ? 1 : 0; pts += sim.score[seat]; opp += sim.score[1 - seat];
+    tr += (sim.events as any[]).filter((e) => e.k === "gather" || e.k === "show").length; for (const e of sim.events as any[]) if (e.k === "make" && sim.ents[e.e ?? e.by ?? e.i]?.team === seat) how[e.pts === 3 ? "three" : e.kind] = (how[e.pts === 3 ? "three" : e.kind] ?? 0) + 1; 
+  }
+  console.log(`${t.padEnd(20)} v ${foe}: wins ${((100 * win) / +N).toFixed(0)}%  ${(pts / +N).toFixed(1)}-${(opp / +N).toFixed(1)}  ${Object.entries(how).map(([k, v]) => `${k} ${(v / +N).toFixed(1)}`).join(" ")} [${((performance.now() - t0) / 1000).toFixed(1)}s] ${err}`);
+}
