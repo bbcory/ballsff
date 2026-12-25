@@ -1289,7 +1289,16 @@ export class Court3D {
       // (Thrown off the bottom of a dribble: up into his hand first, and away from there.)
       // (Out of his hand already: gone. Only a ball that was down at the floor waits the few steps it takes the two to meet.)
       const by_ = this.lastHeld >= 0 && b.pt < 9 ? palm(this.lastHeld, false) : null;
-      if (by_ && b.pt <= 1) this.lowPass = this.shown.distanceTo(by_) > 1.1 && b.pT > 17;
+      // (Not with anybody right in front of it there, himself first of all: it would go from his far hand through him.)
+      if (by_ && b.pt <= 1)
+        this.lowPass =
+          this.shown.distanceTo(by_) > 1.1 &&
+          b.pT > 17 &&
+          !this.rigs.some((r) => {
+            const [rx, rz] = [r.root.position.x - by_.x, r.root.position.z - by_.z];
+            const long = (rx * dx + rz * dz) / l;
+            return long > 0.2 && long < 4 && Math.abs(rx * dz - rz * dx) / l < 1.2;
+          });
       if (by_) at.lerp(by_, 1 - smooth(this.lowPass ? (b.pt - 2.5) / 5.5 : b.pt / 7));
     } else if (b.state === "shot" && b.fl && blockBy >= 0 && !(sim.arc?.rules as { stunts?: boolean } | undefined)?.stunts) {
       // Knocked away: it is his hand that does it, and the ball is there when it does.

@@ -3414,28 +3414,58 @@ export class Rig {
   private readonly handWas = [new THREE.Vector3(), new THREE.Vector3()] as const;
   private handSeen = false;
   private readonly handBall = new THREE.Vector3();
+  private readonly palmWas = [new THREE.Vector3(), new THREE.Vector3()] as const;
+  /** How far each went in the last frame. */
+  private readonly handV = [new THREE.Vector3(), new THREE.Vector3()] as const;
   /** Whatever is asked of a hand, it moves no faster than a hand can: a sixth of his height in a sixtieth of a second, a little more with the
    *  ball (a windmill is quick). The ball in it stays in it. */
   private steady(ath: Athlete, cx: RigCtx, dt: number, snap: boolean) {
-    const hips = ath.bones[BI.hips]!.getWorldPosition(_bs);
-    const most = (cx.has ? 0.185 : 0.165) * this.H * Math.max(0.5, dt * 60);
+    // (His wrist, from where he stands: a palm hides a wrist that is thrown round, and hips that drop hide a hand that is.)
+    const from = _bs.copy(this.root.position);
+    const wrist = (i: 0 | 1, out: THREE.Vector3) => ath.bones[i ? BI.handn : BI.handp]!.getWorldPosition(out).sub(from);
+    // (In frames of a sixtieth: how far in one, and how much that may change from one to the next.)
+    const f = Math.max(0.5, dt * 60);
+    const most = (cx.has ? 0.185 : 0.165) * this.H * f;
+    const gain = 0.066 * this.H * f * f;
     const mine = cx.has ? this.handBall.copy(this.ballPos) : null;
     let moved = false;
     for (const i of [0, 1] as const) {
-      const now = ath.palm(i, _bp1).sub(hips);
+      const now = wrist(i, _bp1);
       const was = this.handWas[i];
+      const v = this.handV[i];
       const d = _bp2.copy(now).sub(was);
       const l = d.length();
-      if (this.handSeen && !snap && dt > 0 && l > most && l < this.H) {
+      if (this.handSeen && !snap && dt > 0 && l < this.H * 1.2 && (l > most || _hv.copy(d).sub(v).length() > gain)) {
+        // Asked for more than that: he starts off for it, gets up to speed, and slows down as he comes to it.
+        const go = Math.min(l, most, Math.max(gain, Math.sqrt(2 * gain * l)));
+        const step = _hv.copy(d).multiplyScalar(go / (l || 1)).sub(v).clampLength(0, gain).add(v).clampLength(0, most);
+        const less = step.sub(d);
         // (Dribbling, the ball is on its own way; it goes with the hand only where the hand has it.)
-        if (mine && !moved && _bp1.copy(now).add(hips).distanceTo(mine) < 0.75) {
+        if (mine && !moved && ath.palm(i, _bn).distanceTo(mine) < 0.75) {
           moved = true;
-          this.ballPos.addScaledVector(d, most / l - 1);
+          this.ballPos.add(less);
         }
-        const wrist = ath.bones[i ? BI.handn : BI.handp]!.getWorldPosition(_bn).addScaledVector(d, most / l - 1);
-        ath.stretch(i, wrist, 1);
-        ath.palm(i, now).sub(hips);
+        ath.stretch(i, _bn.copy(now).add(from).add(less), 1);
+        wrist(i, now);
       }
+      // (And the palm from his hips, which is what the eye goes by when he is up in the air.)
+      const hips = ath.bones[BI.hips]!.getWorldPosition(_hh);
+      const pw = this.palmWas[i];
+      const over = ath.palm(i, _bn).sub(hips).sub(pw);
+      const far = over.length();
+      const cap = (cx.has ? 0.195 : 0.185) * this.H * f;
+      if (this.handSeen && !snap && dt > 0 && far > cap && far < this.H * 1.2) {
+        const back = over.multiplyScalar(cap / far - 1);
+        if (mine && !moved && ath.palm(i, _hv).distanceTo(mine) < 0.75) {
+          moved = true;
+          this.ballPos.add(back);
+        }
+        ath.stretch(i, _hv.copy(now).add(from).add(back), 1);
+        wrist(i, now);
+      }
+      ath.palm(i, pw).sub(hips);
+      if (this.handSeen && !snap) v.copy(now).sub(was);
+      else v.set(0, 0, 0);
       was.copy(now);
     }
     this.handSeen = true;
@@ -3448,10 +3478,13 @@ export class Rig {
       for (const i of [0, 1] as const) {
         const off = ath.palm(i, _bp1).sub(cx.shown);
         const d = off.length();
-        if (d >= 1 || d < 1e-3) continue;
+        // (From a foot and a half away on, and never nearer than one: the closer he comes, the more he is held off.)
+        const R = 1.6;
+        if (d >= R || d < 1e-3) continue;
+        const keep = 1 + ((R - 1) * d * d) / (R * R);
         // (Back toward himself more than straight off it: his arm bends, it doesn't fold round.)
         off.divideScalar(d).add(_bn.copy(this.root.position).setY(cx.shown.y).sub(cx.shown).normalize().multiplyScalar(0.8)).normalize();
-        ath.stretch(i, _bp2.copy(cx.shown).addScaledVector(off, 1), 1);
+        ath.stretch(i, _bp2.copy(cx.shown).addScaledVector(off, keep), 1);
       }
   }
   /** How much each hand has come to the ball, and how far the ball has come to them. */
@@ -3880,6 +3913,8 @@ function through(a: number, b: number, v0: number, v1: number, T: number, t: num
   return a + (b - a) * u * u * (3 - 2 * u) + T * u * (1 - u) * (v0 * (1 - u) - v1 * u);
 }
 const _bs = new THREE.Vector3();
+const _hv = new THREE.Vector3();
+const _hh = new THREE.Vector3();
 const _bs2 = new THREE.Vector3();
 /** What his hands are in a move: the pack's own word for it, or acts.ts. */
 const handsOf = (id: Move) => HANDS[id] ?? (infoOf(id).hands as HandShape | undefined);
