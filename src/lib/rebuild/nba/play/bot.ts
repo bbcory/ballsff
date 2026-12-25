@@ -448,11 +448,18 @@ export class WholeThumb {
     if (best >= 0 && this.now - this.got > 30 && this.rng.next() < (sharp ? 0.45 : 0.3)) return this.throwIt(best);
     if (rim > 24 || left < 8 || this.rng.next() < 0.6) run(blocked ? 0.9 * side : 0);
     else this.act.stick(t, 0, 0);
-    if (blocked && this.ready(me) && this.now - this.bounced > 48 && this.rng.next() < (sharp ? 0.35 : 0.2) * this.moves) {
+    // A good player picks his moment: his man has just reached for it, or is sliding hard one way (then he goes the other).
+    const picks = sharp && !slow && !!s.arc?.rules.plays && !!d;
+    const slide = d ? d.vx * -uy + d.vy * ux : 0;
+    const moment = picks && (d!.rcd > 14 || Math.abs(slide) > 5.5);
+    const often = (picks ? (moment ? 0.8 : 0.1) : sharp ? 0.35 : 0.2) * this.moves;
+    if (blocked && this.ready(me) && this.now - this.bounced > 48 && this.rng.next() < often) {
       this.bounced = this.now;
+      const way = moment && Math.abs(slide) > 5.5 ? -Math.sign(slide) : side;
       // (`read`: half the time he drives and half the time he crosses over, so that neither can be sat on.)
       this.did = s.arc?.rules.read && this.rng.next() < 0.5 ? (["burst", "inout", "spin"] as const)[Math.floor(this.rng.next() * 3)]! : "cross";
-      if (this.did !== "cross") this.act.dribble(t, this.did as "burst", side);
+      if (moment) this.act.stick(t, -uy * way * 0.9 + ux * 0.4, ux * way * 0.9 + uy * 0.4);
+      if (this.did !== "cross") this.act.dribble(t, this.did as "burst", way);
       else this.act.dribble(t);
     }
   }
