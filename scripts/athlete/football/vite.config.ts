@@ -1,5 +1,6 @@
 // Football's movement bench: bun x vite --config scripts/athlete/football/vite.config.ts (port 5321).
 // OLD=<path of an older copy of the app> PORT=5322 shows the same pages with that copy's code and files.
+// (It does not watch public/: start it again after a new moves file.)
 // Pictures (POST /shot?name=x) are saved outside the repo, in BB Players/animations/source/football/shots.
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";

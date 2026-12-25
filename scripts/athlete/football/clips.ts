@@ -14,7 +14,7 @@ const want = q.get("c") ?? "*", names = want.includes("*") ? Object.keys(work).f
 const to = q.get("to"), cols = to ? num("n", 5) : num("n", 12), W = num("w", 150), H = num("h", 170);
 await loadAthletes("nfl");
 // (The players session's modelled men, where that code is in.)
-for (const m of Object.values(import.meta.glob("@/components/rebuild/athlete/hero.ts"))) if (q.get("new")) await Promise.all([((await m()) as any).loadHero(1), ((await m()) as any).loadHero(2)]);
+for (const m of Object.values(import.meta.glob("@/components/rebuild/athlete/hero.ts"))) if (q.get("new")) await Promise.all([((await m()) as any).loadHero(1, true), ((await m()) as any).loadHero(2, true)]);
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: true });
 const rows = to ? Math.ceil(names.length / cols) : names.length;
 r.setSize(W * cols, H * rows); r.setScissorTest(true); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;

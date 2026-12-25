@@ -12,7 +12,7 @@ import { botStep, cpuCarry, PlaySim } from "@/lib/rebuild/play/sim";
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => Number(q.get(k) ?? d);
 (globalThis as any).__KEEP = true;
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
-await Promise.all([loadAthletes("nfl"), loadHero(1).catch(() => 0), loadHero(2).catch(() => 0)]); void heroReady;
+await Promise.all([loadAthletes("nfl"), loadHero(1, true).catch(() => 0), loadHero(2, true).catch(() => 0)]); void heroReady;
 const save = (newSave as any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const W = N("w", 844), H = N("h", 390), cv = document.getElementById("g") as HTMLCanvasElement, st = new Stage(cv) as any; st.resize(W, H, N("d", 1));
 const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "Los Angeles", own: { c: "#1d3f8f", name: "Los Angeles" }, mid: { c: "#1d3f8f", ab: "LA" }, abs: ["LA", "WAS"] } as any;

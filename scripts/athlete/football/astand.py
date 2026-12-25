@@ -54,7 +54,7 @@ def stOlC():
     # the center: both hands down over the ball, tail high
     m = loops(54, lambda a: dict(h=(0.008 * s_(a), 0.43 + 0.008 * s_(2 * a), -0.10), t=(1.12, 0, 0), b=(0.22, 0.03 * s_(a), 0), p=(0.225, ANK, 0.0, 0, 0.35), n=(0.225, ANK, 0.0, 0, 0.35), eye=(0.6 * s_(a), 0.45, 4)))
     for s, x in (("p", 1), ("n", -1)):
-        m.hand(s, [(0, (x * 0.045, 0.115, 0.27))], [(0, (0, -0.8, 0.5))], [(0, (-x * 0.9, 0, -0.1))], [(0, (x * 0.9, 0.2, -0.3))])
+        m.hand(s, [(0, (x * 0.075, 0.115, 0.29))], [(0, (0, -0.8, 0.5))], [(0, (-x * 0.9, 0, -0.1))], [(0, (x * 0.9, 0.2, -0.3))])
     return m.out()
 
 
@@ -183,7 +183,7 @@ def stWr3():
 @loop
 def stQbGun():
     # wide, knees bent, hands out calling for it, heels going
-    return loops(28, lambda a: dict(h=(0.028 * s_(a), 0.425 + 0.018 * s_(2 * a), -0.04), t=(0.34, 0.06 * s_(a), 0), b=(0.16, -0.06 * s_(a), 0), p=(0.205, ANK + 0.03 * up(a, 1), 0.05, 0.35 * up(a, 1), 0.3), n=(0.205, ANK + 0.03 * up(a, 1, np.pi), -0.03, 0.35 * up(a, 1, np.pi), 0.3), l=(0.085, 0.68, 0.29), r=(0.085, 0.68, 0.29), lf=(-0.05, 0.3, 0.95), rf=(-0.05, 0.3, 0.95), lp=(-0.6, 0.3, 0.7), rp=(-0.6, 0.3, 0.7), le=(1, -0.35, -0.1), re=(1, -0.35, -0.1), eye=(1.4 * s_(a), 0.85, 4))).out()
+    return loops(28, lambda a: dict(h=(0.028 * s_(a), 0.425 + 0.018 * s_(2 * a), -0.04), t=(0.34, 0.06 * s_(a), 0), b=(0.16, -0.06 * s_(a), 0), p=(0.205, ANK + 0.03 * up(a, 1), 0.05, 0.35 * up(a, 1), 0.3), n=(0.205, ANK + 0.03 * up(a, 1, np.pi), -0.03, 0.35 * up(a, 1, np.pi), 0.3), l=(0.13, 0.69, 0.31), r=(0.13, 0.69, 0.31), lf=(-0.05, 0.3, 0.95), rf=(-0.05, 0.3, 0.95), lp=(-0.6, 0.3, 0.7), rp=(-0.6, 0.3, 0.7), le=(1, -0.35, -0.1), re=(1, -0.35, -0.1), eye=(1.4 * s_(a), 0.85, 4))).out()
 
 
 @loop
@@ -211,7 +211,7 @@ def pocket(n, k, high, turn, wide, sway, by):
                        p=(wide, ANK + 0.055 * up(a, k), 0.07, 0.55 * up(a, k) + 0.1, 0.1), n=(wide, ANK + 0.055 * up(a, k, np.pi), -0.07, 0.55 * up(a, k, np.pi) + 0.1, 0.4), eye=(2.0 * s_(a), 0.95, 6))
     m = loops(n, f)
     t = np.arange(n) / n * 2 * np.pi
-    return two(m, np.stack([-0.10 + 0.012 * s_(t), by + 0.016 * s_(2 * k * t), np.full(n, 0.155)], 1)).out()
+    return two(m, np.stack([-0.10 + 0.012 * s_(t), by - 0.05 + 0.016 * s_(2 * k * t), np.full(n, 0.20)], 1)).out()
 
 
 @loop
@@ -230,7 +230,7 @@ def pkAim():
     n = 30
     m = loops(n, lambda a: dict(h=(-0.045 + 0.008 * s_(a), 0.415 + 0.010 * s_(2 * a), -0.075), t=(-0.03, 0.17, -0.98), b=(-0.06, 0.06, -0.16 + 0.04 * s_(a)), p=(0.16, ANK, 0.15, 0.25, 0.15), n=(0.18, ANK, -0.11, 0.05, 0.6), eye=(0.8 * s_(a), 0.95, 6)))
     t = np.arange(n) / n * 2 * np.pi
-    return two(m, np.stack([-0.165 + 0.006 * np.sin(t), 0.93 + 0.012 * np.sin(2 * t), np.full(n, 0.10)], 1)).out()
+    return two(m, np.stack([-0.205 + 0.006 * np.sin(t), 0.875 + 0.012 * np.sin(2 * t), np.full(n, 0.185)], 1)).out()
 
 
 # ── locked up: the whole man goes into it, and out of it, and into it again ─────────────────────────────────────────────

@@ -101,4 +101,6 @@ Measured with `check.html`: 40 plays, 5 seconds after each, arcade on: joints th
 set: 2.5 over 12 plays), mostly quick hands; a foot on the grass moving anyway 0.28 heights a second (0.30). With the switch off,
 those 12 plays gave exactly the same report as the code before it.
 
-Not looked at: an iPhone, an online game on two phones, the sculpted arcade player.
+Fitted to the sculpted arcade player (pads, helmet, cage): hands and ball stay clear of his helmet in the pocket, signals and celebrations.
+
+Not looked at: an iPhone, an online game on two phones.
