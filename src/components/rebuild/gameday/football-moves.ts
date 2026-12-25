@@ -4,7 +4,7 @@
  * pick only uses things both phones in an online game know (who he is, the spot of the ball, how many moves he has made
  * this down), never Math.random. A Career player's chosen set always wins.
  */
-import { FOOTBALL, type FootballMove } from "../athlete/football-data";
+import { arcadeMoves, footballRows, type SetMove } from "../athlete/football-set";
 
 export type Choice = readonly [move: string, weight: number];
 /** What matters about him here. */
@@ -159,10 +159,22 @@ export function stance(role: string, side: "o" | "d", m: Man, when: number, at: 
   if (side === "o") {
     if (role === "QB") return { id: at.under ? "stQbUnder" : "stQbGun", flip: false };
     // (The whole line does the same, and it goes by the spot of the ball, so it gives nothing away.)
+    // (Arcade: five men, five ways, dealt out again on every spot of the ball. Run or pass has no say in it.)
+    if (arcadeMoves() && role.startsWith("OL")) {
+      const i = Number(role[2]);
+      if (i === 2) return { id: "stOlC", flip: false };
+      const line = ["stOl3", "stOl2b", "stOl3b", "stOl2"];
+      return { id: line[((i > 2 ? i - 1 : i) + Math.floor(mixed(when, 41) * 4)) % 4]!, flip: at.left };
+    }
     if (role.startsWith("OL")) return { id: role === "OL2" || mixed(when, 41) < 0.6 ? "stOl3" : "stOl2", flip: at.left };
     if (role === "TE" && at.wide < 7) return { id: "stOl3", flip: at.left };
     if (role === "RB" && at.deep > 1.5) return { id: pick([["stRb1", 1], ["stRb2", 0.8]]), flip: false };
     return { id: pick([["stWr1", 1], ["stWr2", 0.9], ["stWr3", 0.5]]), flip: at.left };
+  }
+  if (arcadeMoves() && role.startsWith("DL")) {
+    // The same for the front: never two alike side by side.
+    if (at.wide > 3.2 && m.wt < 285) return { id: mixed(m.seed, when) < 0.65 ? "stEdge" : "stDl3b", flip: at.left };
+    return { id: ["stDl3", "stDl4", "stDl3b"][(Number(role[2] ?? 0) + Math.floor(mixed(when, 43) * 3)) % 3]!, flip: at.left };
   }
   if (role.startsWith("DL")) return { id: pick(at.wide > 3.2 && m.wt < 285 ? [["stEdge", 1], ["stDl3", 1]] : [["stDl3", 1], ["stDl4", 0.8]]), flip: at.left };
   if (role.startsWith("LB")) return { id: at.deep < 1.8 ? "stEdge" : pick([["stLb1", 1], ["stLb2", 0.9], ["stLb3", 0.8]]), flip: at.left };
@@ -224,6 +236,6 @@ export function cheer(m: Man, when: number, last: string | undefined, what: "sco
   if (what === "stop") return choose([["clRoar", 1], ["clFlex", 0.8], ["clPump", 1]], m.seed, when, last);
   return choose([["clArms", 1.3], ["clPump", 1], ["clRoar", 0.7], ["clKnees", 0.3], ["gsClap", 0.7]], m.seed, when, last);
 }
-export const idle = (m: Man, when: number, tired: boolean) => choose([["idHips", 1.2], ["idStand", 1], ["idWalkOff", 0.6], ["idKnees", tired ? 0.45 : 0.12]], m.seed, when);
+export const idle = (m: Man, when: number, tired: boolean) => choose([["idHips", arcadeMoves() ? 0.5 : 1.2], ["idStand", 1], ["idWalkOff", 0.6], ["idKnees", tired ? 0.45 : 0.12]], m.seed, when);
 
-export const isFootballMove = (m: string): m is FootballMove => m in FOOTBALL;
+export const isFootballMove = (m: string): m is SetMove => m in footballRows();

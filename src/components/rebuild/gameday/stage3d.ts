@@ -18,6 +18,7 @@ import { CATCH_LEAD, comingCatch, type CatchLook } from "@/lib/rebuild/play/catc
 import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/rebuild/play/sim";
 
 import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, TALL, HEAD_Y, HIP, isShared, makeBones, padBody, padBuild, paintAthlete, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
+import { arcadeMoves, RELEASE } from "@/components/rebuild/athlete/football-set";
 import { ballMove, beatenMove, bobbles, breakMove, CATCH_AT, catchMove, cheer, dropMove, gesture, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, rushMove, scoreMove, staggerMove, stance, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
 import type { FootballMove } from "../athlete/football-data";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -41,6 +42,8 @@ const SUN_AXES = (() => {
 const PS = 1.5;
 /** The ball in somebody's hands: how much of its flying size, and how thick it is then. */
 const HELD = 0.62;
+/** How long a throw is drawn in his hand after it has left him (seconds), for one that is in the air this long. */
+const letGo = (dur: number) => (arcadeMoves() ? Math.min(0.2, dur * 0.36) : Math.min(0.12, dur * 0.3));
 const BALL_R = 0.158 * PS * 0.98 * HELD;
 const ZA = new THREE.Vector3(0, 0, 1);
 const _dn = new THREE.Vector3(0, -1, 0);
@@ -386,7 +389,7 @@ export class Rig {
       const build = padBuild(Math.round(((wt - 190) / 130) * 8) / 8);
       const H = TALL * this.size;
       const ath = (this.ath = new Athlete(H, build));
-      ath.bow = this.big ? -0.03 : e.role === "RB" ? 0.08 : /^(WR|SLOT|CB)/.test(e.role) ? 0.02 : 0.04;
+      if (!arcadeMoves()) ath.bow = this.big ? -0.03 : e.role === "RB" ? 0.08 : /^(WR|SLOT|CB)/.test(e.role) ? 0.02 : 0.04;
       // (Measured in the scene's own lengths, so it sits outside the scale the old figure is drawn at.)
       ath.root.scale.setScalar(1 / this.size);
       ath.root.rotation.y = Math.PI;
@@ -581,6 +584,8 @@ export class Rig {
   }
   /** The way he is holding himself (a stance, locked up with a man, waiting), set by the stage every frame. */
   held: { id: string; flip: boolean } | null = null;
+  /** Whoever is playing him is lining up a throw: he winds up for it (arcade). */
+  aiming = false;
   /** The man he is locked up with, and how he fights him. */
   lock: { foe: string; id: string } | null = null;
   /** He has been shown losing his balance for this one already. */
@@ -1438,7 +1443,7 @@ export class Rig {
     const fling = !!own && own.id.startsWith("th");
     const giving = own?.id === "qbHand" || own?.id === "qbPitch" || own?.id === "qbSnap";
     const holds = !!own && o.hasBall && !giving && !fling && own.id !== "clSpike" && (!withBall || own.flip === (this.ballArm === 1));
-    const held = !own && !down ? (passer ? { id: this.seed & 1 ? "pkHold1" : "pkHold2", flip: false } : this.held) : null;
+    const held = !own && !down ? (passer ? { id: this.aiming && arcadeMoves() ? "pkAim" : this.seed & 1 ? "pkHold1" : "pkHold2", flip: false } : this.held) : null;
     ath.base(held && isFootballMove(held.id) ? held.id : null, held?.flip, (this.seed % 89) / 89, 0.94 + (this.seed % 13) / 100);
     const carry = (o.hasBall && !down && !passer && e.pose !== "throw" && !throwing && !own) || holds;
     // Off his feet: the fall is a real one, back or forward, and he stays where it leaves him.
@@ -1529,7 +1534,7 @@ export class Rig {
     this.vx += (vf * on - this.vx) * Math.min(1, o.dt * 10);
     this.vy += (vl * on - this.vy) * Math.min(1, o.dt * 10);
     const low = fight || beaten || (e.side === "d" && !pre && o.speed < 4.5 && !down) || (set && e.side === "d");
-    ath.move({ dt: o.dt, vf: vf * on, vl: vl * on, af: af * 0.8, al: al * 0.8, low, ball: false, snap: this.freshBody, clock: o.clock, seed: (this.seed % 97) / 97, turn: -turn(this.face, e.dir), rate: 12, from: this.from });
+    ath.move({ dt: o.dt, vf: vf * on, vl: vl * on, af: af * 0.8, al: al * 0.8, low, ball: false, snap: this.freshBody, clock: o.clock, seed: (this.seed % 97) / 97, turn: -turn(this.face, e.dir), rate: 12, from: this.from, arcade: arcadeMoves() ? (this.big ? "heavy" : "light") : null });
     // (Also the frame after: he steps back on to the game's own ground.)
     ath.turning = !!own || this.wasOwn;
     this.wasOwn = !!own;
@@ -2545,7 +2550,9 @@ export class Stage {
       const id = ev === "away" ? "thAway" : throwMove(m, when(r), r.last["throw"], this.anims[sim.qb.id] ? (this.anims[sim.qb.id]!["throw"] ?? "") : undefined, { kind: ev.slice(6), far, across: sim.qb.vx, back: -sim.qb.vy, heat });
       r.last["throw"] = id;
       if (ev === "away") this.away = 0;
-      return r.show(id, { in: 0.05, out: 0.25, top: /Run|Away/.test(id) || r.going });
+      // (Arcade: the wind-up and the whip both have to be seen, and the ball goes when his arm comes through.)
+      const speed = arcadeMoves() ? RELEASE / 30 / letGo(air?.dur ?? 1) : 1;
+      return r.show(id, { in: 0.05, out: 0.25, speed, top: /Run|Away/.test(id) || r.going });
     }
     if (ev === "swat") {
       this.userSwat = true;
@@ -2933,6 +2940,18 @@ export class Stage {
           [ox, oy] = [dx * k, dy * k];
         }
       }
+      // (Arcade: wide men need room. Two of a side in one spot are drawn shoulder to shoulder.)
+      if (arcadeMoves() && sim.phase !== "pre" && sim.phase !== "motion" && e.pose !== "down" && !has) {
+        for (const x of sim.ents) {
+          if (x === e || x.side !== e.side || x.pose === "down") continue;
+          const [dx, dy] = [e.x - x.x, e.y - x.y];
+          const d = Math.hypot(dx, dy);
+          if (d >= 1.5) continue;
+          const side = Math.abs(dx) > 0.1 ? Math.sign(dx) : e.id > x.id ? 1 : -1;
+          ox += side * (1.5 - d) * 0.45;
+        }
+        ox = clamp(ox, -1, 1);
+      }
       // Nobody stands on top of (or between the camera and) the man making a catch: it's the one thing to look at.
       if (star && e !== star && e.pose !== "down" && !this.laid.has(e.id)) {
         const [dx, dy] = [e.x - star.x, e.y - star.y];
@@ -2962,6 +2981,7 @@ export class Stage {
         // Off a block on a run: the same.
         if (e.side === "d" && rig.blocked && !e.blk && e.stun <= 0 && sim.phase === "run" && !rig.doing) this.shed(sim, e, rig);
         rig.blocked = !!e.blk;
+        rig.aiming = !!o.aim && sim.phase === "live" && e === sim.qb;
         this.poise(sim, e, rig);
         this.hands(sim, e, rig, has);
       }
@@ -3031,7 +3051,7 @@ export class Stage {
       if (this.real) {
         // It is still in his hand until his arm comes through, then away.
         const arm = this.rigs.get(sim.qb.id);
-        const out = Math.min(0.12, a.dur * 0.3);
+        const out = letGo(a.dur);
         if ((arm?.act?.kind === "throw" || arm?.doing.startsWith("th")) && a.t < out * 2.2) {
           const u = smooth((a.t - out) / (out * 1.2));
           this.ball.position.lerpVectors(arm.hand, _b1.copy(this.ball.position), u);
@@ -3170,7 +3190,7 @@ export class Stage {
     rb.end();
 
     // Effects in the air: the ball's glow, sparks, fireworks.
-    if (b.air) this.sparks.emit(b.x - HALF + (hash(Math.floor(o.clock * 240), 3) - 0.5) * 0.2, this.ball.position.y, -b.y, 0, 0, 0, b.air.place === 2 ? 0xffd21f : b.air.kind === "bullet" ? 0xffc84a : 0xcfe4ff, b.air.place === 2 ? 0.5 : 0.32, 0);
+    if (b.air && (!arcadeMoves() || b.air.t > letGo(b.air.dur) * 1.4)) this.sparks.emit(b.x - HALF + (hash(Math.floor(o.clock * 240), 3) - 0.5) * 0.2, this.ball.position.y, -b.y, 0, 0, 0, b.air.place === 2 ? 0xffd21f : b.air.kind === "bullet" ? 0xffc84a : 0xcfe4ff, b.air.place === 2 ? 0.5 : 0.32, 0);
     const run = (sim.phase === "run" || sim.phase === "ret") && !sim.result ? sim.carrier() : undefined;
     if (run && Math.hypot(run.vx, run.vy) > 6.4 && hash(Math.floor(o.clock * 60), 9) > 0.45) this.sparks.emit(run.x - HALF, 0.4, -run.y, 0, 0.6, 0, 0xffffff, 0.3, 0);
     if (this.show) {
