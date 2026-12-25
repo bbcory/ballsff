@@ -18,6 +18,7 @@ const [W, H, D] = [Number(q.get("w") ?? 844), Number(q.get("h") ?? 390), Number(
 const tall = H > W;
 const tag = q.get("tag") ?? "x";
 (globalThis as any).__KEEP = true;
+(globalThis as any).__HOUR = q.get("hour") ?? undefined;
 (globalThis as any).__LOOK = Number(q.get("tier") ?? 0);
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
 await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true)]);
@@ -36,6 +37,8 @@ const KITS: Record<string, any> = {
   blue: { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#7a1230", ezName: "Washington", own: { c: "#1d3f8f", name: "Los Angeles" }, mid: { c: "#1d3f8f", ab: "LA" }, abs: ["LA", "WAS"] },
   green: { oc: "#0b5c3b", oc2: "#ffffff", dc: "#e2661a", ez: "#e2661a", ezName: "Denver", own: { c: "#0b5c3b", name: "New York" }, mid: { c: "#0b5c3b", ab: "NY" }, abs: ["NY", "DEN"] },
   black: { oc: "#15171c", oc2: "#c9ced6", dc: "#0f7f8c", ez: "#15171c", ezName: "Las Vegas", own: { c: "#0f7f8c", name: "Miami" }, mid: { c: "#15171c", ab: "LV" }, abs: ["LV", "MIA"], swap: false },
+  sea: { oc: "#1c2b4a", oc2: "#69be28", dc: "#c8102e", ez: "#c8102e", ezName: "Kansas", own: { c: "#1c2b4a", name: "Seattle" }, mid: { c: "#1c2b4a", ab: "SEA" }, abs: ["SEA", "KAN"] },
+  red: { oc: "#c8102e", oc2: "#ffb612", dc: "#1d3f8f", ez: "#1d3f8f", ezName: "Buffalo", own: { c: "#c8102e", name: "Kansas" }, mid: { c: "#c8102e", ab: "KAN" }, abs: ["KAN", "BUF"] },
   bare: { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "HOME" },
 };
 const kit = KITS[q.get("kit") ?? "blue"];
