@@ -40,3 +40,20 @@ builds, left-handers and the two arm sleeves come from general knowledge, not th
 player's real ones. To fix a player, change his line (the letters are explained at the top of the file).
 Rookies and draft picks without a line get a made-up look corrected by their headshot (`looks.ts`).
 To redo it for a new season: `scripts/rebuild-nba/looks/` (`sheet.py` lays out the photos, `tags.py` holds the letters).
+
+# Real players in the arcade style (both sports)
+Broad things anybody can see, never a copied face: height, weight and build, skin tone, hair and its color, beard, number and
+name, and a few things he is known to wear. No tattoo is anybody's real one. Nobody's background is written down or guessed.
+These only draw: no rating, result or online game reads them. With arcade off both games draw what they did before.
+
+- **Basketball:** the lines above, plus `arcade-looks.ts` (his body type from his real size and the m/s notes, brown eyes).
+- **Football:** `src/lib/rebuild/play/looks-data.ts`, one line a man, spelled out by `looks.ts`; `stage3d.ts` asks for it where it
+  picks his skin. Read by eye off the headshots the app shows (Dec 25, 2026). To fix a man, change his code in
+  `scripts/rebuild-nfl/looks/read.txt` and run `make.ts` (or change his line, but the next `make.ts` writes over it).
+  Gloves follow his position (quarterbacks and kickers bare); dark visors (`gear.txt`) come from general knowledge, not photos.
+- **No line:** a real man gets one plain look. A made-up rookie borrows a line by his id, always the same one.
+- **Skin** is written as the photo shows it and made deeper for the arcade man by `arcadeSkin`, because his lights brighten it.
+- **New season:** `sheet.ts` lays out the photos 40 at a time (they are never saved in the repo), somebody writes the codes in
+  `read.txt`, `make.ts` writes the file. Sheets are ordered by rating, so a new league file needs all of them read again.
+- **Checking:** `bun scripts/athlete/roster-shots.ts "sport=nfl&team=KC" "sport=nba&team=DEN&shot=head"` draws real teams;
+  `bun scripts/athlete/roster-twins.ts` counts who has a look and lists teammates who could be mistaken for each other.

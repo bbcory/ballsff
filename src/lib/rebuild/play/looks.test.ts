@@ -37,7 +37,7 @@ describe("what a football player looks like", () => {
   it("is steady, plain for a man nobody has read, and varied for made-up ones", () => {
     const p = { id: "00-0099999", p: "WR" as const, ht: 73, wt: 200 };
     expect(footballLook(p)).toEqual(footballLook(p));
-    expect(footballLook(p)).toMatchObject({ skin: "#a87450", hero: { hair: { style: "short" }, beard: { style: "none" } } });
+    expect(footballLook(p)).toMatchObject({ skin: footballLook({ ...p, id: "00-0099998" }).skin, hero: { hair: { style: "short" }, beard: { style: "none" } } });
     const made = new Set(Array.from({ length: 40 }, (_, i) => JSON.stringify(footballLook({ ...p, id: `g-${i}` }).hero.hair)));
     expect(made.size).toBeGreaterThan(8);
   });

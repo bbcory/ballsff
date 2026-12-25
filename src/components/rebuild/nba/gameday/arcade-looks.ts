@@ -3,7 +3,7 @@
  * words, and plain brown eyes (nobody read those off a photo). Without this everybody of one weight gets a body type picked from his id, whatever he is really like.
  */
 import type { Appearance } from "@/lib/rebuild/nba/play/appearance";
-import { lineNote } from "@/lib/rebuild/nba/play/appearance";
+import { arcadeSkin, lineNote } from "@/lib/rebuild/nba/play/appearance";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -20,5 +20,5 @@ export function arcadeAppearance(a: Appearance, id: string): Appearance {
   const k = a.build.waist;
   const pick = (l: string) => l.split(" ")[hash(id) % l.split(" ").length]!;
   const frame = note.includes("s") ? "soft" : note.includes("m") ? (k > 1.1 ? "strong" : pick("cut vshape")) : k > 1.12 ? pick("thick barrel strong") : k > 1.04 ? pick("natural thick strong") : k > 0.95 ? pick("natural cut vshape") : k > 0.88 ? pick("lean natural") : pick("wiry slight");
-  return { ...a, hero: { frame, eye: "#2a1509" } };
+  return { ...a, skin: arcadeSkin(a.skin), hero: { frame, eye: "#2a1509" } };
 }

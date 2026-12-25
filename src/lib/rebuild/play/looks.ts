@@ -5,7 +5,7 @@
  * rookies) borrows a line by his id, always the same one, so a team of them isn't a team of twins.
  */
 import type { HeroLook } from "@/components/rebuild/athlete/hero-look";
-import { HAIR_COLORS } from "../nba/play/appearance";
+import { arcadeSkin, HAIR_COLORS } from "../nba/play/appearance";
 import type { Player } from "../types";
 import { LOOKS } from "./looks-data";
 
@@ -65,7 +65,7 @@ export function footballLook(p: Pick<Player, "id" | "p" | "wt" | "ht">): Footbal
   const color = COLOR[flags.find((c) => COLOR[c]) ?? ""] ?? HAIR_COLORS.black;
   const tips = TIPS[flags.find((c) => TIPS[c]) ?? ""];
   return {
-    skin: line ? `#${line[2]}` : PLAIN,
+    skin: arcadeSkin(line ? `#${line[2]}` : PLAIN),
     hero: {
       hair: { style: HAIR_CODE[t[0]!] ?? "short", color, ...(tips ? { tips } : {}) },
       // (A fair man's beard is darker than his hair.)

@@ -9,14 +9,14 @@
 8 nF m0L d1 dh w0 ihL zF mfN Dh m0N CfN hfN df zFR zf m1L D1e sg w1N dfy sf cF d1 f1 rh Sh sh i0L dh d1 lFN w1N sF s1 rF sF D1 Dh m0N s1
 9 T1 m0N cgN cf A1 wfL zfN sf sF l0Y rf s1 lfN b1 cg f1 cf fg lF af mfL sf sg mfL d1 mF ah m0N d1 rg sg k1 m0L cf sF D1 sF m0N pfy d1
 10 i0L w0L Th lf a1 ag lfL c1 sg ah w0N m0N wuN bfN cf m0N rh af sf sh kf b1R cF cF zFR df m1L mhN Cf rh dh kg D1 mfN mfR dh D1 hF s1 sf
-11 af rh hfN s0 wfL d1 rF D1 rh cg m1N ag af mfL s1 s1 s1 rh d1 Dg s1 mfN w0 Dfy dF k0 sh cF mfN lfN sf af lfN mfN sf hfN sF rf sF bF
-12 sf lu a1 af m0L dh d1 a1 sF lfR ag s1 T0 sF sg c1 D1 sh sF dh a0 cF r1 DF ch mfN hfL sf mfN zF wfN m0N ch sX sf muN Df Dg sF mfL
+11 af rh hfN s0 wfL d1 rF D1 rh cg m1N ag af mfL s1 s1 s1 rh d1 Dg sf mfN w0 Dfy dF k0 sh cF mfN lfN sf af lfN mfN sf hfN sF rf sF bF
+12 sf lu a1 af m0L dh d1 a1 sF lfR ag s1 T0 sF sg c1 D1 sh sF dh a0 cF r1 DF ch mfN hfL rf mfN zF wfN m0N ch sX sf muN Df Dg sF mfL
 13 sF D1 w0N sF sg df rg Df sf sf a1 hfN r1 h1N s1 Cf Dh ah lF mfN ch af af s1 muL wF dh mfN dh a1 df w0N mfN Df b1 mF cF af sf h1L
 14 lfN m0L kf hfL mfR dF rf rg af dfy cF sf d1 cf hfL cF kg D1 hfN s1 d1 sF r1 af Dh w0N m0N sh Cf m0N d1 pF dh dF s1 Ch c1 sh w1N sf
 15 sF wfL l0R cF Df s1 sF mFR mF kh mgN sf cg sf m0N dh dfN sF sF sg T1 w1L pF cF cF d1 s1 lfL ch cv rh sF r1 sh D1 D1 ch af ah ah
 16 Dfy dF m0N sf hfN sg dg hfN dh sF Ag sF hfN muN wfL sh Cf cf p1 sf s1 sh s1 sf a1 sf zFN ch sF mFN D1 cF T1 s1 sF hfL Dg ch ch s1
 17 w0L s1 nh C0 l1 ag cfN ch Dh sh cg sF hFN sf rf vF sg bg wfN ch dh sg w1N c0 sf hFL Df dg m1L lfN vg k1 sf ah h1N h1L vh Dg k1 sh
-18 s0 s1 Tg D1y sf w1N Af rg df wfL mfN m0N muL DF sf dF z1 bf mFN r1 sg Df wfL sF sF dh rf cF sf sF rg dg mfN ah Cu s1 cu Dhy sF DhN
+18 s0 s1 Tg D1y sf w1N Af rg df wfL mfN m0N muL DF sf dF z1 bf mFN r1 sg Df wfL sF kF dh rf cF sf sF rg dg mfN ah Cu s1 cu Dhy sF DhN
 19 k1 a1 sF T1 CgN AhN zg d1 dfy a1 D1 m0N D1 r1 ah hFR mfN zfN df mf hfN w1N sfP dF sF h0L sF sf hf sf dF D1 sF wfR rg CfL mF sf sg cf
 20 mfL cF dh m0N mFN hfN DF lfN dfy k1 ah rF d1 kf A1 mF ah sF a1 w1 m1 sf CF hFN s1 dhy h0N i0L Df sf k1 i1R v1 s1 T1 D1 s0 sf sF w1N
 21 sF sF bX sF pf z1 nfN aX m0 af sh vF p1 lfL c1 dF ch ch mfL rF rh mfN dF mfN CfN rF sF c1 cf i0L cf Df s1 cf s1 w1N d1 cfy Dg s1
@@ -49,7 +49,7 @@
 48 wf sF CfY hvL a1 dfN lfY nF s1 af cFy sF TF sF pf sF sF sF w0 m1N ch dF DF D1 Dh rh mf hfL Dh sF sF a1 m0L hFR a1 Ch ch kF wfN D1
 49 Dg cg pf zfN sF af SF z1L hFN sF ch lFL dF ch hFR cF m1N Dh b0 sg dF d1 a1 sg sF Dg ah aF df d1 Ah w0L s1 lh k1 c1N Af sF kF sF
 50 af d1 sF hgN AgN h1N s0 Dh s1 w0L v1 s1 muN ah D1 sF rf a1 D1y AhN sF sh m0L mfN hfR sh mfN hfL vh mFN vf cf dh sf mfN df sf bF l1N cf
-51 hfL kf sF sF sg s1 sg dh sF sg s1 A0N zF zF hgN ah w1 Df c0 m0L ch af h1 dF wfL cg cF hfN cf m1N s1 DF wf CfN cg a1 sh Ch wfN w1N
+51 hfL kf sF sF sg s1 sg dh sF sg s1 A0N zF zF hgN ah w1 D1 cg m0L ch af h1 dF wfL cg cF hfN cf m1N s1 DF wf CfN cg a1 sh Ch wfN w1N
 52 c1 mFN af m0N s1 s1 i1L lfN s1 l0N kF ch D1 zgN rh dh Dh mfN Dg mfN cf rh Ag mFN hgL sF cg a1 mFN sh ag cf DF zfN dF sg sF D1 sF sh
 53 lFN l0L sF DF kF cg a1 cF cF ch vF ah vF aF mhN cF df aF l1L r1 a1 sh aF s1 mfN ch m0N wfN sh zuN sf pg w1N ah sg a1 ah dh Dhy rh
 54 d1 s1 r1 s1 aF h1N dg luN w0L s1 h1L rf c0L cg i0N sh Dg D1 a1 sh m0N cg lfN s1 sF hfR mFN m0N cfN sh bf DF sf sF sF Ch sh c0L af bF

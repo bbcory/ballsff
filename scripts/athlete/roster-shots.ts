@@ -13,7 +13,7 @@ const chrome = Bun.spawn([process.env["BROWSER_EXE"] ?? "C:/Program Files/Google
 for (let i = 0; i < 60; i++) if (await fetch(`http://127.0.0.1:${dbg}/json/version`).then((r) => r.ok, () => false)) break; else await Bun.sleep(200);
 const one = async (args: string) => {
   const t0 = Date.now();
-  const page = (await (await fetch(`http://127.0.0.1:${dbg}/json/new?${encodeURIComponent(`http://127.0.0.1:${port}/roster.html?arcade=1&${args}`)}`, { method: "PUT" })).json()) as { id: string; webSocketDebuggerUrl: string };
+  const page = (await (await fetch(`http://127.0.0.1:${dbg}/json/new?${encodeURIComponent(`http://127.0.0.1:${port}/${args.includes("?") ? args : `roster.html?${args}`}&arcade=1`)}`, { method: "PUT" })).json()) as { id: string; webSocketDebuggerUrl: string };
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((ok) => (ws.onopen = ok));
   let id = 0;

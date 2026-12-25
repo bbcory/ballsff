@@ -6,7 +6,9 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 const [out, a = "0", n = "1", only] = process.argv.slice(2);
 type P = { id: string; n: string; p: string; t: number; ovr: number; h?: string; e?: string };
-const all = (JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as { players: P[] }).players;
+// (SPORT=nba lays out basketball players instead.)
+const nba = process.env["SPORT"] === "nba";
+const all = (JSON.parse(readFileSync(`public/rebuild-data/${nba ? "nba.v1" : "nfl.v7"}.json`, "utf8")) as { players: P[] }).players;
 export const order = (l: P[]) => l.filter((p) => p.h || p.e).sort((x, y) => Number(y.t >= 0) - Number(x.t >= 0) || y.ovr - x.ovr || (x.id < y.id ? -1 : 1));
 const want = only ? readFileSync(only, "utf8").trim().split(/\s+/) : null;
 const list = want ? want.map((id) => all.find((p) => p.id === id)!) : order(all);
@@ -40,7 +42,7 @@ const srv = Bun.serve({
     if (u.pathname === "/img") {
       const p = all.find((x) => x.id === u.searchParams.get("id"))!;
       // The same photo as kit.tsx faceSrc, only smaller.
-      for (const src of [p.e && `https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${p.e}.png&w=420&h=305`, p.h?.replace("f_auto,q_auto", "f_png,w_300")]) {
+      for (const src of [nba && `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${p.id}.png&w=420&h=305`, p.e && `https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${p.e}.png&w=420&h=305`, p.h?.replace("f_auto,q_auto", "f_png,w_300")]) {
         if (!src) continue;
         const r = await fetch(src).catch(() => null);
         if (r?.ok) return new Response(await r.arrayBuffer(), { headers: { "content-type": r.headers.get("content-type") ?? "image/png" } });
