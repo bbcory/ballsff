@@ -159,7 +159,7 @@ export interface RebuildSave {
   /** Each team's preseason strength rank this season (1 = best), for goals and Coach of the Year. */
   preRank?: number[];
   /** A play-called game in progress: its id, mode and every call made so far (leaving finishes it with the coordinators). */
-  call?: { g: string; answers: (string | null)[]; mode?: "moments" | "full" | "jump" | "jumpoff" | "jumpdef"; /** Started since kickoffs can be asked (live.ts asks): the answers may include a kickoff choice. */ k?: 1 };
+  call?: { g: string; answers: (string | null)[]; mode?: "moments" | "full" | "jump" | "jumpoff" | "jumpdef"; /** Started since kickoffs can be asked (live.ts asks): the answers may include a kickoff choice. */ k?: 1; /** Arcade football: how full both meters are, the user's team first (play/arcade.ts). */ heat?: [number, number] };
   /** Week whose pre-game work (waivers, AI moves) has run. */
   prepWeek?: string;
   /** Transaction log position already turned into headlines. */

@@ -12,6 +12,7 @@ import type { Rng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { DefLook, Play } from "@/lib/rebuild/play/design";
 import { CALL_LASTS, RING_TIGHT, botRun, botStep, cpuCarry, PlaySim, type Ent, type PlayResult } from "@/lib/rebuild/play/sim";
+import type { ArcadeStart } from "@/lib/rebuild/play/arcade";
 import type { Ability } from "@/lib/rebuild/play/stars";
 import type { FootballPos, GrowthEvent } from "../../contract";
 
@@ -45,6 +46,8 @@ export interface DownSetup {
   double?: boolean | undefined;
   /** The engine's difficulty lean for this down (+ helps the offense, − the defense). See session.ts TUNE.ease. */
   ease?: number | undefined;
+  /** The arcade way to play (rebuild/play/arcade.ts), with both meters as they stand. */
+  arcade?: ArcadeStart | undefined;
 }
 
 /** What one down was worth. `score` runs about −3 (a disaster that was his) to +3 (a great play that was his). */
@@ -120,7 +123,7 @@ export class CareerDown {
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade ? { arcade: s.arcade } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;
@@ -162,6 +165,17 @@ export class CareerDown {
 
   private bump(k: string, n = 1) {
     this.feats[k] = (this.feats[k] ?? 0) + n;
+  }
+
+  /** Arcade: nothing he does matters any more this down (the ball has left him and is going away), so it can be hurried along. */
+  get idle(): boolean {
+    const { sim, me } = this;
+    if (sim.result || sim.phase === "pre" || sim.phase === "motion") return false;
+    if (this.job === "qb") return (sim.phase === "run" && !this.mine && !sim.canKeep) || sim.phase === "air" || sim.phase === "ret";
+    const air = sim.ball.air;
+    if (air) return this.job === "skill" ? air.to !== me.id : Math.hypot(air.x1 - me.x, air.y1 - me.y) > 14;
+    const c = sim.carrier();
+    return !!c && !this.mine && Math.hypot(c.x - me.x, c.y - me.y) > 12;
   }
 
   /** One tick: move everybody who isn't him, step the down, watch. Call this in place of `sim.step()`. */
@@ -246,6 +260,8 @@ export class CareerDown {
       else if (e.startsWith("jumpgo:")) this.jumped++;
       else if (e.startsWith("burned:")) this.burnt = true;
       else if (e === "broken" && this.mine) this.brokeFree++;
+      else if (e.startsWith("beat:") && e.split(":")[2] === me.id) (e.startsWith("beat:dodge") || this.brokeFree++, this.bump(`move.${e.split(":")[1]}`));
+      else if (e.startsWith("bighit:") && e.split(":")[1] === me.id) this.bump("def.bighit");
       else if ((e === "juke" || e === "spin" || e === "truck") && this.mine) this.bump(`move.${e}`);
       else if (e === "ankles" && this.mine) this.bump("move.ankles");
       else if (e.startsWith("shook:") && e.split(":")[1] === me.id) this.bump("shook");

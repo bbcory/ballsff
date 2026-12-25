@@ -12,11 +12,13 @@ import { freshSeed, makeRng } from "@/lib/games/rng";
 import { lineupFrom } from "@/lib/rebuild/depth";
 import { userGameNow } from "@/lib/rebuild/live";
 import { ALL_PLAYS, callFor, DEF_LOOKS, LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { bookHeat, startOf, type Heat } from "@/lib/rebuild/play/arcade";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, type RebuildSave } from "@/lib/rebuild/season";
 import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
-import { easeFor, JumpSettings, starsIn, useJumpPrefs } from "./prefs";
+import { easeFor, JumpSettings, starsIn, startRole, useJumpPrefs } from "./prefs";
 import { PracticeBar } from "./hud";
 import { CallSheet, DefenseSheet, LOOK_SHORT, LookStrip, PlayStrip, SUGGESTED, type Calling } from "./call-sheet";
 import { nextDefRole, takeRole } from "./calls";
@@ -103,21 +105,25 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const [made, setMade] = useState(false);
   const [prefs, setPrefs] = useJumpPrefs();
   /** Who you play on defense: starts as your saved choice, and what you pick here carries from down to down. */
-  const dRole = useRef<string>(prefs.defRole);
+  const [arcade] = useState(arcadeOn);
+  /** Arcade: both meters, yours first. */
+  const heat = useRef<Heat>([0, 0]);
+  const dRole = useRef<string>(startRole(prefs.defRole, arcade));
   const [settings, setSettings] = useState(false);
 
   // A fresh down whenever the play, the defense, the spot or the rep changes.
   const { sim, shown } = useMemo(() => {
+    const arc = arcade ? { arcade: startOf(heat.current, side === "o" ? 0 : 1, 1, 1, los) } : {};
     if (side === "d") {
       // Their offense, any down and distance; you start as the free safety until you tap someone else.
       const rng = makeRng(freshSeed());
       const their = pickOffPlay(1 + Math.floor(rng.next() * 3), 3 + Math.floor(rng.next() * 9), los, rng);
-      const s = new PlaySim({ off: def, def: off, play: their, look: dLook, los, rng, ease: easeFor(prefs.level, false) });
+      const s = new PlaySim({ ...arc, off: def, def: off, play: their, look: dLook, los, rng, ease: easeFor(prefs.level, false) });
       takeRole(s, dRole.current);
       return { sim: s, shown: dLook };
     }
     const real: DefLook = look === "any" ? (DEF_LOOKS[Math.floor(Math.random() * DEF_LOOKS.length)] as DefLook) : look;
-    return { sim: new PlaySim({ off, def, play, call: callFor(play), look: real, los, rng: makeRng(freshSeed()), seen: called, ease: easeFor(prefs.level, true) }), shown: real };
+    return { sim: new PlaySim({ ...arc, off, def, play, call: callFor(play), look: real, los, rng: makeRng(freshSeed()), seen: called, ease: easeFor(prefs.level, true) }), shown: real };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [off, def, play, look, los, n, side, dLook]);
   useEffect(() => (setDReady(false), setTray(null), setPicked(null)), [sim]);
@@ -150,6 +156,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const back = () => setSheet(made ? null : "strip");
 
   const finish = (r: PlayResult, s: PlaySim) => {
+    heat.current = bookHeat(s.userDef === null ? 0 : 1, r.heat, heat.current);
     if (s.userDef === null) setCalled((x) => [s.o.play.id, ...x].slice(0, 12));
     setResult({ r, who: r.target ? s.byId.get(r.target)?.p.n : undefined, mine: s.userDef !== null && r.by === s.userDef && !r.td });
     setTally((t) => ({

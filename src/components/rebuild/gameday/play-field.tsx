@@ -23,6 +23,8 @@ import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
+import { arcadeNow, arcadeWord, drawArcade, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
+import { ArcadeMeter, ArcadePad, DodgeButton } from "./arcade-pad";
 import { CareerPad, padOf, type PadMode } from "./career-pad";
 import { camPref, type TapThrow } from "./prefs";
 import type { drawOverlay3d } from "./overlay3d";
@@ -51,7 +53,11 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
   const r = s.result;
   const offGood = e === "td" || ((e === "pass" || e === "run") && (r?.yards ?? 0) >= 15);
   const offBad = e === "int" || e === "sack" || e === "fum";
-  if (e === "snap") (sfx.snap(), crowdBed(true), b("light"));
+  if (e.startsWith("beat:")) (e.endsWith(":2") ? sfx.star() : sfx.juke(), b(e.endsWith(":2") ? "success" : "light"));
+  else if (e.startsWith("bighit:")) (sfx.bigHit(), b("medium"));
+  else if (e === "play:perfect" || e.startsWith("fire:")) (sfx.star(), b("success"));
+  else if (e === "hurdle" || e === "stiff" || e === "dodge" || e === "wrap") (sfx.juke(), b("light"));
+  else if (e === "snap") (sfx.snap(), crowdBed(true), b("light"));
   else if (e.startsWith("throw:")) (sfx.throw(e !== "throw:bullet"), b("light"));
   else if (e === "catch") (sfx.catch(), b("medium"));
   else if (e === "snag:perfect" || e === "snag:good") (sfx.star(), b("success"));
@@ -213,6 +219,7 @@ export function PlayField({
   busy = false,
   shownN = 0,
   onLine,
+  onReplay,
   career,
 }: {
   /**
@@ -221,7 +228,7 @@ export function PlayField({
    * his own feet and a CUT button, the ball is snapped for him once `ready` is true, and the run controls only
    * appear when the ball is his. Left out, nothing on this screen changes.
    */
-  career?: { me: string; job: "qb" | "skill" | "def"; step: () => void; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined } | undefined;
+  career?: { me: string; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined } | undefined;
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
   kit: Kit;
@@ -261,6 +268,8 @@ export function PlayField({
   busy?: boolean | undefined;
   /** Something changed before the snap (an audible, a man got set after motion, the coverage shifted). */
   onLine?: (() => void) | undefined;
+  /** The instant replay started (true) or ended: a screen that moves on by itself waits for it. */
+  onReplay?: ((on: boolean) => void) | undefined;
   /** Counts changes at the line, so the panel is drawn again. */
   shownN?: number | undefined;
 }) {
@@ -323,6 +332,9 @@ export function PlayField({
   const [replaying, setReplaying] = useState(false);
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
   void shownN;
+  const tellReplay = useRef(onReplay);
+  tellReplay.current = onReplay;
+  useEffect(() => tellReplay.current?.(replaying), [replaying]);
   const covered = !!sheet;
   const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career });
   cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career };
@@ -341,6 +353,10 @@ export function PlayField({
   /** Career: which buttons he has right now (career-pad.tsx), and how the man blocking him is set. */
   const [padMode, setPadMode] = useState<PadMode | null>(null);
   const padRef = useRef<PadMode | null>(null);
+  /** Arcade: which buttons are up and how full the meter is (arcade-hud.ts). */
+  const [arcNow, setArcNow] = useState<ArcadeNow>(NOTHING);
+  const arcKey = useRef("");
+  const arc = !!sim?.arc;
   const [tell, setTell] = useState<0 | 1 | 2>(0);
   const tellRef = useRef<0 | 1 | 2>(0);
   useEffect(() => setGameSound(sound), [sound]);
@@ -500,7 +516,7 @@ export function PlayField({
       fx.current.freeze = Math.max(0, fx.current.freeze - dt);
       // A solo game stops while the pause menu is up. (The catch is never slowed down: it has to play the same online.)
       const held = isPaused() && !cb.current.human;
-      acc += fx.current.freeze > 0 || held ? 0 : dt * (fx.current.slow > 0 ? 0.35 : 1);
+      acc += fx.current.freeze > 0 || held ? 0 : dt * (fx.current.slow > 0 ? 0.35 : s.arc && cb.current.career?.idle?.() ? 1.5 : 1);
       const onD = cb.current.side === "d";
       if (((onD && !cb.current.human) || cb.current.career?.job === "skill") && s.phase === "pre") {
         // The offense breaks the huddle and snaps it a beat after you say you're ready.
@@ -563,10 +579,27 @@ export function PlayField({
           const who = s.ball.held ?? s.result?.target ?? "";
           bits.current.tags.push({ id: who, text: e === "snag:perfect" ? "PERFECT TIMING" : e === "snag:good" ? "GOOD TIMING" : "TOO EARLY", life: 1.3, plain: true });
         }
+        if (s.arc) {
+          const word = arcadeWord(e);
+          if (word) {
+            bits.current.tags = bits.current.tags.filter((t) => t.id !== word.id);
+            bits.current.tags.push({ id: word.id, text: word.text, life: 1.1, plain: !word.big });
+          }
+          // A clean one stops the world for a blink, the way a big hit does.
+          if ((e.startsWith("beat:") && e.endsWith(":2")) || e.startsWith("bighit:")) {
+            if (!cb.current.human) fx.current.freeze = e.startsWith("bighit:") ? 0.12 : 0.06;
+            fx.current.punch = 1;
+            if (e.startsWith("bighit:")) fx.current.shake = 9;
+          }
+          if (e.startsWith("fire:")) {
+            fx.current.wash = 0.6;
+            fx.current.washColor = "#ffb02e";
+          }
+        }
         bits.current.on(e, s, kit);
         react(e, s, onD, cb.current.buzz);
       }
-      stage.current?.events(s, frameEvents);
+      stage.current?.events(s, s.arc ? frameEvents.map(stageWord) : frameEvents);
       // The ball is up: show CATCH, with a ring that closes as it comes down (press as the ring meets the button).
       const up = !onD && s.phase === "air" && !!s.ball.air && (!cb.current.career || s.ball.air.to === cb.current.career.me);
       const mine = ballMine(s);
@@ -577,11 +610,17 @@ export function PlayField({
         if (m !== padRef.current) setPadMode((padRef.current = m));
         if (m === "rush" && s.tellNow !== tellRef.current) setTell((tellRef.current = s.tellNow));
       }
+      if (s.arc) {
+        const side = cb.current.side ?? "o";
+        const n = arcadeNow(s, side, s.phase === "air" ? up : mine);
+        if (nowKey(n) !== arcKey.current) (arcKey.current = nowKey(n)), setArcNow(n);
+        if (n.mode === "rush" && s.tellNow !== tellRef.current) setTell((tellRef.current = s.tellNow));
+      }
       if (up !== airRef.current) {
         setAirNow((airRef.current = up));
         if (up) setAirOpen(s.catchIsOpen);
       }
-      if (up && s.ball.air && catchRing.current) {
+      if ((up || (s.arc && onD && s.phase === "air")) && s.ball.air && catchRing.current) {
         const left = Math.max(0, s.ball.air.dur - s.ball.air.t);
         catchRing.current.style.transform = `scale(${1 + Math.min(0.7, left * 0.9)})`;
         catchRing.current.style.opacity = left <= 0.5 ? "1" : "0.45";
@@ -691,6 +730,7 @@ export function PlayField({
         // (Bodies move at the speed the down does: slow motion used to slow the play and not the players' own moves.)
         o3.frame(s, kit, overlay, fx.current.freeze > 0 ? dt * 0.1 : fx.current.slow > 0 ? dt * 0.35 : dt);
         over.current(c, o3, v.w, v.h, s, kit, overlay);
+        if (s.arc && !cb.current.calling) drawArcade(c, o3, s, { side: cb.current.side ?? "o", mine, w: v.w, h: v.h, clock: fx.current.clock });
       } else if (coming.current) {
         // (Arcade look: evening dark for the moment before the field is there, never a flash of the plain flat one.)
         c.fillStyle = "#0a0f2c";
@@ -729,7 +769,10 @@ export function PlayField({
         // Getting off a block or making the tackle can't wait for the finger to lift. With the ball in the air the
         // lift decides it: a tap swats, a swipe up goes for the interception.
         if (s.phase !== "ret" && defAct(s) !== "swat") {
-          if (cb.current.career && padRef.current === "rush") void 0;
+          if (s.arc && s.lockedBy) void 0;
+          else if (s.arc && s.phase === "live" && s.canJump) s.jump();
+          else if (s.arc && s.phase === "live") void 0;
+          else if (cb.current.career && padRef.current === "rush") void 0;
           else if (cb.current.career && padRef.current === "cover") s.jump();
           else if (defAct(s) === "shed") s.shed();
           else s.lunge();
@@ -933,7 +976,8 @@ export function PlayField({
   // Turned sideways (or on a wide screen) the panels dock to the right so the field stays in view.
   const wideScreen = isSideways() || (typeof window !== "undefined" && window.innerWidth > window.innerHeight);
   const glass = "jp-glass";
-  const pad = (
+  const meter = arc && <ArcadeMeter now={arcNow} fire={() => (side === "d" ? simRef.current?.igniteD() : simRef.current?.igniteO())} />;
+  const stickPad = (
     <div
       className={`pointer-events-auto relative h-[118px] w-[118px] shrink-0 rounded-full ${glass}`}
       style={{ touchAction: "none" }}
@@ -951,6 +995,14 @@ export function PlayField({
       <div className="jp-stick-knob" style={{ transform: `translate(calc(-50% + ${stick[0] * 30}px), calc(-50% + ${stick[1] * 30}px))` }} />
     </div>
   );
+  const pad = meter ? (
+    <div className="shrink-0">
+      {meter}
+      {stickPad}
+    </div>
+  ) : (
+    stickPad
+  );
   const round = "pointer-events-auto flex items-center justify-center rounded-full font-display leading-none active:scale-95";
 
   return (
@@ -964,7 +1016,7 @@ export function PlayField({
       </div>
       {covered && phase === "pre" && <div className="absolute inset-0 z-[15]">{sheet}</div>}
       {coach && !career && !locked && (phase === "live" || phase === "run") && (
-        <div className="pointer-events-none absolute inset-x-0 top-[88px] z-10 flex justify-center px-6">
+        <div className={`pointer-events-none absolute inset-x-0 ${arc && coach === "run" ? "top-[44px]" : "top-[88px]"} z-10 flex justify-center px-6`}>
           <span className="animate-in fade-in zoom-in-95 rounded-2xl bg-background/85 px-4 py-2 text-center text-sm font-semibold leading-snug shadow-lg duration-200">
             {coach === "pass" ? (
               <>
@@ -974,7 +1026,7 @@ export function PlayField({
             ) : (
               <>
                 Steer with the stick.
-                <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">Juke just before a tackler gets there. Spin when he's on you. Truck to run through him.</span>
+                <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">{arc ? "Match the shape over the tackler: ▲ hurdle, ■ juke, ● power. Press just before he gets there." : "Juke just before a tackler gets there. Spin when he's on you. Truck to run through him."}</span>
               </>
             )}
           </span>
@@ -1001,7 +1053,13 @@ export function PlayField({
       {replaying && <div className="pointer-events-none absolute right-3 top-[120px] z-20 rounded bg-destructive px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-destructive-foreground">Replay</div>}
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
-        {career && padMode && (phase === "live" || phase === "run") ? (
+        {phase === "pre" && !calling && !covered && !locked && (arcNow.heat >= 10 || arcNow.lit) && meter}
+        {arc && !(career && padMode && arcNow.mode !== "tackle") && (phase === "live" || phase === "run") && arcNow.mode && arcNow.mode !== "pass" ? (
+          <div className="flex items-end justify-between">
+            {pad}
+            <ArcadePad one={!!career} now={arcNow} tell={tell} sim={() => simRef.current} ring={catchRing} />
+          </div>
+        ) : career && padMode && (phase === "live" || phase === "run") ? (
           <div className="flex items-end justify-between">
             {pad}
             <CareerPad mode={padMode} tell={tell} sim={() => simRef.current} ring={catchRing} />
@@ -1059,6 +1117,7 @@ export function PlayField({
           <div className="flex items-end justify-between">
             {pad}
             <div className="flex items-end gap-2.5">
+              {arc && arcNow.dodge && <DodgeButton sim={() => simRef.current} />}
               <button type="button" onClick={() => simRef.current?.throwAway()} className={`${round} ${glass} h-14 w-14 text-[10px] text-foreground/80`}>
                 THROW
                 <br />

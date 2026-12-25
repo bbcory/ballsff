@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { quickChecks, suggestLooks, suggestPlays } from "@/lib/rebuild/play/ai";
+import { startOf } from "@/lib/rebuild/play/arcade";
 import { ALL_LOOKS, ALL_PLAYS, callCode, callFor, readCall, type Call, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import type { KickInput } from "@/lib/rebuild/play/kick";
 import { applyDown, applyFourth, DEFAULT_RULES, downSeed, driveLabel, fieldGoal, MATCH_KICKER, rulesLine, styleEase, type FourthChoice, type MatchState } from "@/lib/rebuild/play/match";
@@ -348,7 +349,7 @@ export function OnlineMatch({
     if (stage === "play" && down) {
       // The defense's phone is never told the play: it lines up a plain formation and the first picture from the host puts everyone where they really are.
       const call = readCall(down.play) ?? callFor(ALL_PLAYS[0] as Play);
-      const o = { off, def, play: call.play, call, look: down.look, los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[m.poss], ...simExtras };
+      const o = { off, def, play: call.play, call, look: down.look, los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[m.poss], ...simExtras, ...(m.heat ? { arcade: startOf(m.heat, m.poss, null, m.down, m.yl) } : {}) };
       const s = host ? new PlaySim(o) : makeMirror(o, sendInput);
       if (host) takeRole(s, down.role);
       lastSnap.current = 0;
