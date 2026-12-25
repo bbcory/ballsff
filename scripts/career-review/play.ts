@@ -19,6 +19,7 @@ import { newSave, rosterOf } from "../../src/lib/rebuild/season";
 import { makeRng } from "../../src/lib/games/rng";
 
 const [what = "builds", list = "PG", games = "4", thumb = "0.6"] = process.argv.slice(2);
+const TAP = !!process.env["TAP"];
 const [G, SKILL] = [Number(games), Number(thumb)];
 const T = { ...TABLES, ...tables() } as unknown as Record<string, BuilderTable>;
 const NBA = ["PG", "SG", "SF", "PF", "C"];
@@ -35,13 +36,15 @@ const squad = (tag: string, lvl: number): any[] => Array.from({ length: 10 }, (_
 function hoops(p: CareerPlayer, seed: number, none: boolean): Line {
   const at = NBA.indexOf(p.pos), us = squad("u", 76).map((x, k) => (k === at ? toGame(p) : x));
   const side = (roster: any[], name: string) => ({ name, ab: name, c: "#112233", c2: "#ffffff", ovr: 78, roster });
-  const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player: p, us: side(us, "US"), them: side(squad("t", 76), "TH"), home: true, role: { starter: true, share: 0.75 }, trust: 60, chem: 60 } as any);
+  const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player: p, us: side(us, "US"), them: side(squad("t", 76), "TH"), home: true, role: { starter: true, share: 0.75 }, trust: 60, chem: 60 } as any, TAP ? { arcade: true } : {});
   const rng = makeRng(seed + 5);
   let [lit, on, was] = [0, 0, false];
   while (game.carry()) {
     const h: any = game.hoop!, t = new Thumb(h, rng, SKILL);
     for (let g = 0; g < 60 * 60 * 8; g++) {
-      if (none) h.sigUntil = -1;
+      if (none) (h.sigUntil = -1), (h.sigHeat = 0), (h.sigLeft = 0);
+      // TAP=1 : the arcade way, and he taps it as soon as it is full and the ball is live.
+      else if (TAP && h.sigReady && h.phase === "live") h.takeOver();
       t.press();
       const now = h.n < h.sigUntil;
       if (now) (on++, was || lit++);
@@ -57,9 +60,11 @@ const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", 
 const team = (t: number) => ({ name: "", ab: save.teams[t]!.ab, c: "", c2: "", ovr: 80, roster: rosterOf(save, t) });
 function football(p: CareerPlayer, seed: number, none: boolean): Line {
   const g: any = new CareerSession({ sport: "nfl", mode: "full", level: "pro", seed: 700 + seed, player: p, us: team(seed % 32), them: team((seed * 7 + 9) % 32), home: true, role: { starter: true, share: 1 }, trust: 60, chem: 60 } as any);
+  if (TAP) g.arcade = [0, 0];
   const rng = makeRng(seed + 1);
   let [lit, on, was] = [0, 0, false];
   for (let b = g.next(), n = 0; b && n < 400; b = g.next(), n++) {
+    if (TAP && !none && b.ready && g.takeOver()) b = g.next();
     const d = b.down, sim = d.sim, now = g.hotLeft > 0;
     if (now) (on++, was || lit++);
     was = now;

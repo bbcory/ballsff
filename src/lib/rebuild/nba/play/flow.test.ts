@@ -220,3 +220,23 @@ describe("standing there with the ball", () => {
     expect(mean("moved")).toBeGreaterThan(2.5);
   });
 });
+
+describe("from the tip, touching nothing at all", () => {
+  it("within a second and a half somebody is clearly on his way to him, and the screen is there by three", () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const sim = new HoopSim(opts(seed, { human: [true, false] }));
+      const h = sim.ents[sim.ball.holder]!;
+      const start = new Map(sim.side(0).map((e) => [e.i, Math.hypot(e.x - h.x, e.y - h.y)]));
+      let came = 0;
+      let screen = false;
+      for (let k = 0; k < 190; k++) {
+        sim.step();
+        if (k <= 90) for (const e of sim.side(0)) if (e !== h) came = Math.max(came, start.get(e.i)! - Math.hypot(e.x - h.x, e.y - h.y));
+        const d = sim.ents[h.man]!;
+        if (sim.side(0).some((e) => e !== h && Math.hypot(e.x - d.x, e.y - d.y) < 4)) screen = true;
+      }
+      expect(came, `seed ${seed}`).toBeGreaterThan(5);
+      expect(screen, `seed ${seed}`).toBe(true);
+    }
+  });
+});

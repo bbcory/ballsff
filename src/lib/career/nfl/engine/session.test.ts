@@ -445,4 +445,61 @@ describe("career football: one down, graded on his own job", () => {
     const a = new PlaySim(o());
     expect(a.userOff).toBeNull();
   });
+
+  it("a takeover waits for his tap with the arcade rules, comes on for the down that is up, and by itself late in the game", () => {
+    const b = T.WR.starters[0]!.build;
+    const p = { ...player("WR"), now: b.ceil, pie: b.pie, sig: T.WR.pies.skill[0]!.main.id } as CareerPlayer;
+    const s = new CareerSession(ask("WR", "full", 11, { player: p }));
+    s.arcade = [0, 0];
+    expect(s.takeOver()).toBe(false);
+    const first = s.next()!;
+    expect(first.ready).toBe(false);
+    expect(s.takeOver()).toBe(false);
+    s.heat = 1;
+    const thumb = makeRng(5);
+    s.done(autoDown(first.down, 0.7, thumb));
+    // Full: it stays his, down after down.
+    for (let k = 0; k < 5; k++) {
+      const w = s.next()!;
+      expect([w.ready, w.hot, w.heat], `down ${k}`).toEqual([true, false, 1]);
+      s.done(autoDown(w.down, 0.7, thumb));
+    }
+    const was = s.next()!;
+    expect(s.takeOver()).toBe(true);
+    const now = s.next()!;
+    expect([now.ready, now.hot, now.lit, now.hotLeft]).toEqual([false, true, true, s.sig!.downs]);
+    expect(now.down).not.toBe(was.down);
+    expect([now.down.sim.o.play.id, now.down.sim.o.look, now.q]).toEqual([was.down.sim.o.play.id, was.down.sim.o.look, was.q]);
+    expect(s.takeOver()).toBe(false);
+    s.done(autoDown(now.down, 0.7, thumb));
+    expect(s.hotLeft).toBe(s.sig!.downs - 1);
+    // Never tapped again: it comes on by itself in the last four minutes.
+    [s.heat, s.hotLeft] = [1, 0];
+    let on = 0;
+    for (let w = s.next(), n = 0; w && n < 200; w = s.next(), n++) {
+      if (w.lit) on = w.q.q >= 4 && w.q.clock <= 240 ? 1 : -1;
+      if (on) break;
+      s.done(autoDown(w.down, 0.7, thumb));
+    }
+    expect(on).toBe(1);
+  }, 60_000);
+
+  it("a quarterback who picked another play before he taps his takeover keeps the play he picked", () => {
+    const b = T.QB.starters[0]!.build;
+    const s = new CareerSession(ask("QB", "full", 11, { trust: 90, player: { ...player("QB"), now: b.ceil, pie: b.pie, sig: T.QB.pies.skill[0]!.main.id } as CareerPlayer }));
+    s.arcade = [0, 0];
+    s.heat = 1;
+    const was = s.next()!;
+    const at = was.options.findIndex((o) => o.play.id !== was.down.sim.o.play.id);
+    expect(at).toBeGreaterThan(0);
+    s.choose(at);
+    const [picked, list] = [was.options[at]!.play.id, was.options.map((o) => o.play.id)];
+    expect(s.takeOver()).toBe(true);
+    const now = s.next()!;
+    expect(now.down.sim.o.play.id).toBe(picked);
+    expect(now.options.map((o) => o.play.id)).toEqual(list);
+    // And he can still change his mind, with it on.
+    s.choose(0);
+    expect([s.next()!.down.sim.o.play.id, s.next()!.hot]).toEqual([list[0], true]);
+  });
 });

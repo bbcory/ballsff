@@ -174,6 +174,8 @@ export class CareerGame {
   private seenEv = 0;
   /** Arcade: how careful the other team has become around his hands. */
   private wary = 0;
+  /** Arcade: his takeover meter and what was left of a lit one when he last sat. It waits for him on the bench. */
+  private tap = { heat: 0, left: 0 };
 
   constructor(
     readonly ask: GameAsk,
@@ -292,7 +294,11 @@ export class CareerGame {
         if (v.k === "foul" || v.k === "per" || (v.k === "tov" && v.p2 === undefined)) whistle = true;
       }
       const was2 = [...s.on];
-      const due = !s.on.includes(this.idx) && c.wants(e);
+      let due = !s.on.includes(this.idx) && c.wants(e);
+      if (!due && waited >= e.left && !s.on.includes(this.idx) && !c.decided) {
+        c.keep(e);
+        due = c.wants(e);
+      }
       if (due && waited < 0) waited = e.left;
       if (due && !whistle && waited - e.left > 60 && s.to > 0) (s.to--, (whistle = true));
       c.hold = due && !whistle;
@@ -521,7 +527,7 @@ export class CareerGame {
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
       ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}) } } : {}),
-      career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec], ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
+      career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec], ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
     });
     this.grader.attach(this.hoop);
     return true;
@@ -624,6 +630,7 @@ export class CareerGame {
     const from = this.from;
     if (!h || !from) return;
     if (h.arc) this.wary = h.arc.wary[this.side === 0 ? 1 : 0] * 0.8;
+    this.tap = { heat: h.sigHeat, left: h.sigLeft };
     const e = this.eng;
     const played = Math.max(0, from.left - Math.max(0, h.gclock) / HZ);
     for (const t of [0, 1] as const) {

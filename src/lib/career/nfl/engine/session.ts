@@ -58,6 +58,8 @@ export interface Beat {
   /** Snaps of it left, this one included, and whether this is the first. */
   hotLeft: number;
   lit: boolean;
+  /** Full and waiting for his tap (`takeOver`). Only with the arcade rules: without them it comes on by itself. */
+  ready: boolean;
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -97,6 +99,8 @@ export const HEAT_PER_POINT = 0.12;
 export const HEAT_OWN = 1.25;
 export const HEAT_OTHER = 0.8;
 const HEAT_LOSS = 0.1;
+/** With the tap: this much of the last quarter left (seconds), and one he never used comes on by itself. */
+const HEAT_LATE = 240;
 /** A defender has fewer plays that are his to make, so each good one charges it more: about three times a game, like everyone else's. */
 const HEAT_DEF = 2.6;
 const SCRIM = new Set(["run", "pass", "inc", "sack", "int", "fum"]);
@@ -358,12 +362,36 @@ export class CareerSession {
         play = coach;
       } else play = this.coachPlay(q);
     }
+    // One he never used comes on by itself late in the game.
+    if (this.waiting && q.q >= 4 && q.clock <= HEAT_LATE) this.light();
     const down = this.make(q, off, def, play, look, seed);
     const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
     const sat = most ? this.satOut(this.out.n, WHY[most], this.out.first) : undefined;
     this.out = { n: 0, why: {} };
-    this.beat = { q, down, options, ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.sig?.downs };
+    this.beat = { q, down, options, ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.sig?.downs, ready: this.waiting };
     return this.beat;
+  }
+
+  /** Full, and waiting for his tap. */
+  private get waiting(): boolean {
+    return !!this.arcade && !!this.sig && this.heat >= 1 && this.hotLeft <= 0;
+  }
+  private light() {
+    if (this.sig) [this.hotLeft, this.heat] = [this.sig.downs, 0];
+  }
+
+  /**
+   * He taps his takeover: it is on for the down that is up and the ones after it. The down is set up again with it on, same play, same look, so
+   * read the beat again. False = nothing to turn on, or the ball is already live.
+   */
+  takeOver(): boolean {
+    const b = this.beat;
+    if (!b || !this.waiting || b.down.sim.phase !== "pre") return false;
+    this.light();
+    const { play, look } = b.down.sim.o;
+    const down = this.make(b.q, this.job === "def" ? this.them : this.mine.inn, this.job === "def" ? this.mine.inn : this.them, play, look, mixSeed(this.ask.seed, `down:${this.snapNo}`));
+    this.beat = { ...b, down, hot: true, heat: 1, hotLeft: this.hotLeft, lit: true, ready: false };
+    return true;
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
@@ -437,8 +465,8 @@ export class CareerSession {
       else {
         // A good play of his own kind (the slice the ability comes from) counts for more, any other for a little less.
         const mine = !this.sig.own || Object.keys(report.feats).some((k) => this.sig!.own!.has(k));
-        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT * (mine ? HEAT_OWN : HEAT_OTHER) * (this.job === "def" ? HEAT_DEF : 1) - (report.score < -1 ? HEAT_LOSS : 0), 0, 1);
-        if (this.heat >= 1) [this.hotLeft, this.heat] = [this.sig.downs, 0];
+        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT * (mine ? HEAT_OWN : HEAT_OTHER) * (this.job === "def" ? HEAT_DEF : 1) - (report.score < -1 && !this.waiting ? HEAT_LOSS : 0), 0, 1);
+        if (this.heat >= 1 && !this.arcade) this.light();
       }
     }
     if (this.job !== "def") this.called.unshift(s.o.play.id);

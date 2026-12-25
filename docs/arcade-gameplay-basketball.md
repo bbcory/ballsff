@@ -158,16 +158,16 @@ Two people, equal teams, `flow plays stunts read` on, `soft` 3 (the default with
 
 **A good player who also throws every lob the moment it is there** (the referee's test; good on good, no dribble moves, 60 games a line, points a trip): with `stunts`, as in the app, 1.30 against 1.27 without the habit. Without `stunts` every lob goes in by itself: he scored 1.51 and won nine in ten (10 games) until the rule that a man has to have cut for it held there too; now 1.38 against 1.30.
 
-**What a dribble move is worth** (the referee found that it cost points; 60 games a line, feet left to the game). The good attacker's points a trip:
+**What a dribble move is worth.** It is about the moment. A man who has just reached, or is sliding hard the other way as it begins, is there to be beaten; a man who is set and square loses almost nothing. Good attacker, points a trip:
 
-| | Never a move | His usual moves |
-|---|---|---|
-| Against a good defender, `read` | 1.34 | 1.24 |
-| Against an average defender, `read` | 1.36 | 1.35 |
-| Against a good defender, without `read` | 1.29 | 1.21 |
-| Against an average defender, without `read` | 1.32 | 1.31 |
+| | Never a move | His usual moves | Three times as many |
+|---|---|---|---|
+| Against the computer, as in the app (22 games) | 1.30 | 1.38 | 1.35 |
+| Two people, average defender (60 games, feet left to the game) | 1.32 | 1.29 | |
+| Two people, good defender | 1.29 | 1.19 | |
+| The same with `read`: average, good | 1.34, 1.33 | 1.33, 1.28 | |
 
-A move somebody never answers now mostly puts him off balance for 0.6 seconds, his shot reads as open and the others see it half a second late. With these rules: good beats average 72% with feet left to the game and 87% steering (too high), a silent defender wins 27%. Between two good players with `read` that makes 29 stumbles a game, far over the 5 to 8 asked for; the test attackers make a move whenever somebody is in front of them.
+The test attacker "picks his moment" from the defender's reach and speed. Counts a game, both teams: against the computer 4.7 real ankle breakers and 7.7 stumbles; two good people with `read` 4.6 and 12. Good beats average: without `read` 72%, steering 75%; with it 73% and 83% (still too high).
 
 The numbers below are from before all of that: twice as much rode on each answer.
 

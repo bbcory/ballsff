@@ -12,17 +12,27 @@ import { type Ent, type HoopSim, type MoveKind } from "./sim";
 
 export const PLAYS2 = {
   /** Off balance: steps, and how fast he slides away (feet a second). */
-  stumble: [38, 11],
+  stumble: [48, 12],
   /** On the floor: steps at least and at most, and how fast he slides. */
   broken: [74, 106],
   slide: 16,
   /** A freeze this long is a stumble even for a man who wasn't fooled. */
-  hard: 27,
-  /** The chance of one for a man who was asked and never answered. */
-  missed: 0.7,
+  hard: 34,
+  /** The chance of one for a man who was asked and never answered: when he was set, and of going all the way down when he wasn't. */
+  missed: 0.12,
+  caught: 0.1,
+  /** And of going down when he went the wrong way. */
+  wrong: 0.2,
+  /** How fast he has to be sliding the other way to count as leaning (feet a second). */
+  leans: 5.5,
+  /** After a move that caught his man: steps in which the ball is safe, and what is left of a reach for it. */
+  safe: 30,
+  reachAfter: 0.2,
+  /** How often one of the computer's men stumbles where a person would. */
+  cpu: 0.35,
   /** What a stumble adds to a shot taken while it lasts, and how long the others take to see it (steps). */
-  loose: 0.16,
-  seen: 28,
+  loose: 0.22,
+  seen: 36,
   /** How long the others take to see it (steps): until then nobody comes. */
   help: 44,
   /** What nobody being home for him adds to a shot, on top of being open. */
@@ -31,7 +41,7 @@ export const PLAYS2 = {
   again: 0.3,
   memory: 45 * 60,
   /** Nobody goes down twice in this many steps. */
-  rest: 10 * 60,
+  rest: 30 * 60,
   /** Poster: how near a man has to be, and how long he is down by how it went. */
   reach: 4.6,
   /** Steps before the top of his jump that they meet (the ball goes through six after it). */
@@ -85,7 +95,7 @@ function putDown(sim: HoopSim, d: Ent, by: Ent, how: Fell, T: number, ux: number
  * A move has beaten his man by `beat` steps. How far he is really gone: a stumble, or on the floor when he was going the wrong way (or
  * had just gone for a ball that wasn't there). Returns the steps he is out of it.
  */
-export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: boolean, move: MoveKind, dx: number, dy: number, /** `read`: it was asked of him and he never answered. */ missed = false): number {
+export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: boolean, move: MoveKind, dx: number, dy: number, /** `read`: it was asked of him and he never answered. */ missed = false, /** He was leaning, or had just reached, as the move began: the moment for it. */ caught = false): number {
   const a = sim.arc!;
   if ((beat < 17 && !missed) || d.down || (dx === 0 && dy === 0)) return beat;
   const was = a.lately.broke[h.team];
@@ -95,7 +105,9 @@ export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: bool
   // (Two of the computer's men: seldom. It is a person's moment.)
   const ours = sim.human[0] && (!sim.career || sim.me() === h);
   const his = sim.human[1] && sim.ctrl[1] === d.i;
-  const p = wrong && beat >= 20 && rested ? (ours || his ? 1 : 0.12) * clamp(0.75 + edge * 0.012 + h.combo * 0.06, 0.12, 0.85) * (same ? PLAYS2.again : 1) : 0;
+  // (The moment is what it takes: a man who is set and simply slow to answer loses very little.)
+  const how = wrong ? PLAYS2.wrong + (caught ? 0.15 : 0) : missed && caught ? PLAYS2.caught : 0;
+  const p = how > 0 && (beat >= 20 || missed || caught) && rested ? (his ? 1 : ours ? 0.6 : 0.12) * clamp(how + edge * 0.012 + h.combo * 0.05, 0.05, 0.85) * (same ? PLAYS2.again : 1) : 0;
   // He goes on the way he was going: away from where the ball went.
   const v = Math.hypot(d.vx, d.vy);
   const on = v > 2 && d.vx * dx + d.vy * dy < 0 ? [d.vx, d.vy] : [-dx, -dy];
@@ -112,7 +124,9 @@ export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: bool
   }
   // Beaten is beaten; it takes more than that to have him off balance.
   // (Asked and never answered, he mostly loses a step, the more often the better the handle is against him.)
-  if (!wrong && !(missed ? sim.rng.next() < clamp(PLAYS2.missed + edge * 0.012, 0.25, 0.95) : beat >= PLAYS2.hard)) return beat;
+  // (One of the computer's men caught leaning keeps his feet more often than not.)
+  if (!his && sim.rng.next() > PLAYS2.cpu) return beat;
+  if (!wrong && !(missed ? sim.rng.next() < (caught ? 0.45 : clamp(PLAYS2.missed + edge * 0.008, 0.02, 0.3)) : beat >= PLAYS2.hard)) return beat;
   const T = Math.max(beat, PLAYS2.stumble[0]);
   putDown(sim, d, h, "stumble", T, on[0]!, on[1]!, PLAYS2.stumble[1]);
   // A step and a half is worth something: a clean look, or the lane, if he takes it now.
@@ -137,9 +151,10 @@ export function leaning(sim: HoopSim, d: Ent, dx: number, dy: number): boolean {
   const l = Math.hypot(dx, dy) || 1;
   if (sim.human[1] && sim.ctrl[1] === d.i) {
     const m = Math.hypot(sim.sx[1], sim.sy[1]);
-    return m > 0.25 && (sim.sx[1] * dx + sim.sy[1] * dy) / (l * m) < -0.25;
+    // (With his thumb off the stick it is his feet that say it.)
+    if (m > 0.25) return (sim.sx[1] * dx + sim.sy[1] * dy) / (l * m) < -0.25;
   }
-  return (d.vx * dx + d.vy * dy) / l < -2.6;
+  return (d.vx * dx + d.vy * dy) / l < -PLAYS2.leans;
 }
 
 /** A dunk is going up: is somebody set in front of him? He takes the charge if he has stood there long enough, and doesn't jump. */
