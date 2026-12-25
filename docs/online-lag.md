@@ -123,3 +123,13 @@ Nearly all the rest came after the ball was down. The near phone's catch drops a
 **Sticking and jumping.** No down failed to end. A lost snap had to be pressed again on 1 down in 100. The end of a down never reached the far
 screen 7 to 12 times in 24,500 (the app's score message comes after it). Longest gap between pictures 0.58 s. The near phone's own man jumps
 over 0.9 yards about 40 times in 100 downs, mostly at the whistle (7 with no delay).
+
+## Two real pages, arcade football, `a5dae25`
+75 ms each way, uneven, 2% of every kind of message lost (`modes.ts online 1 nfl casual ms=75 lost=0.02`, `ARCADE_RULES=1`).
+
+- **With React's strict mode on** (it froze on the first down before): a whole match, 22 downs, 6-14, the same on both pages, no errors. The fix works.
+- **Without it, as players get it:** 26 downs in four minutes, both pages agree throughout, no errors. It ran out of time, not finished.
+- **A lost call or a lost "down" stops the match for 26 to 31 seconds.** Both phones say "Called. Waiting on them". Lost calls 1 and 3, lost downs 0 and 1:
+  exactly 1 and 4 such waits. The call is sent once; the host waits out the 20 second pick clock and four more. A lost "down" is waited out by the
+  snap clock, and that phone sits the down out. The match goes on by itself each time. Today's rules send them the same way.
+- The real line only loses messages when a phone drops off, so this is how a short drop would feel.
