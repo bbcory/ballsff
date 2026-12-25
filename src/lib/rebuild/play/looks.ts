@@ -22,15 +22,65 @@ export interface FootballLook {
 }
 
 /** Letters to the hair and beard ids in hero-look.ts. */
-export const HAIR_CODE: Record<string, string> = { b: "bald", z: "buzz", s: "short", h: "crew", m: "straight", q: "sidepart", i: "spiky", S: "swept", w: "messy", l: "long", n: "manbun", c: "curly", C: "bigcurl", f: "miniafro", a: "afro", A: "bigafro", H: "hightop", t: "sponge", T: "twists", k: "cornrows", r: "rowtails", v: "braids", d: "dreads", D: "longdreads", e: "locfade", p: "updreads" };
-export const FACE_CODE: Record<string, string> = { "0": "none", "1": "stubble", u: "mustache", g: "goatee", h: "circle", v: "vandyke", f: "beard", F: "full", X: "huge" };
-const COLOR: Record<string, string> = { N: HAIR_COLORS.brown, L: HAIR_COLORS.light, Y: HAIR_COLORS.blond, R: HAIR_COLORS.red, P: HAIR_COLORS.platinum, G: HAIR_COLORS.grey };
+export const HAIR_CODE: Record<string, string> = {
+  b: "bald",
+  z: "buzz",
+  s: "short",
+  h: "crew",
+  m: "straight",
+  q: "sidepart",
+  i: "spiky",
+  S: "swept",
+  w: "messy",
+  l: "long",
+  n: "manbun",
+  c: "curly",
+  C: "bigcurl",
+  f: "miniafro",
+  a: "afro",
+  A: "bigafro",
+  H: "hightop",
+  t: "sponge",
+  T: "twists",
+  k: "cornrows",
+  r: "rowtails",
+  v: "braids",
+  d: "dreads",
+  D: "longdreads",
+  e: "locfade",
+  p: "updreads",
+};
+export const FACE_CODE: Record<string, string> = {
+  "0": "none",
+  "1": "stubble",
+  u: "mustache",
+  g: "goatee",
+  h: "circle",
+  v: "vandyke",
+  f: "beard",
+  F: "full",
+  X: "huge",
+};
+const COLOR: Record<string, string> = {
+  N: HAIR_COLORS.brown,
+  L: HAIR_COLORS.light,
+  Y: HAIR_COLORS.blond,
+  R: HAIR_COLORS.red,
+  P: HAIR_COLORS.platinum,
+  G: HAIR_COLORS.grey,
+};
 const TIPS: Record<string, string> = { y: "#b48a55", r: "#a83a1c", e: "#2f6b4a" };
 const PLAIN = "#a87450";
 
 let table: Map<string, string[]> | null = null;
 function lineOf(id: string): string[] | undefined {
-  if (!table) table = new Map(LOOKS.trim().split("\n").map((l) => l.split(" ")).map((f) => [`00-00${f[0]}`, f]));
+  if (!table)
+    table = new Map(
+      LOOKS.trim()
+        .split("\n")
+        .map((l) => l.split(" "))
+        .map((f) => [`00-00${f[0]}`, f]),
+    );
   return table.get(id);
 }
 /** His look was read off his photo. */
@@ -46,11 +96,18 @@ function hash(s: string): number {
 function frameOf(p: Pick<Player, "id" | "p" | "wt" | "ht">): string {
   const heavy = p.wt / (p.ht * p.ht);
   const pick = (l: string) => l.split(" ")[hash(p.id) % l.split(" ").length]!;
-  if (p.p === "OT" || p.p === "IOL" || p.p === "IDL") return heavy > 0.0525 ? pick("thick barrel strong") : pick("thick strong");
-  if (p.p === "EDGE" || p.p === "TE") return heavy > 0.046 ? pick("thick strong barrel") : pick("strong cut vshape");
-  if (p.p === "LB" || p.p === "RB") return heavy > 0.0435 ? pick("strong legs thick") : pick("cut legs natural");
+  if (p.p === "OT" || p.p === "IOL" || p.p === "IDL")
+    return heavy > 0.0525 ? pick("thick barrel strong") : pick("thick strong");
+  if (p.p === "EDGE" || p.p === "TE")
+    return heavy > 0.046 ? pick("thick strong barrel") : pick("strong cut vshape");
+  if (p.p === "LB" || p.p === "RB")
+    return heavy > 0.0435 ? pick("strong legs thick") : pick("cut legs natural");
   if (p.p === "K" || p.p === "P") return heavy > 0.038 ? "natural" : "lean";
-  return heavy > 0.0415 ? "strong" : heavy > 0.0375 ? pick("cut natural vshape") : pick("lean wiry");
+  return heavy > 0.0415
+    ? "strong"
+    : heavy > 0.0375
+      ? pick("cut natural vshape")
+      : pick("lean wiry");
 }
 
 export function footballLook(p: Pick<Player, "id" | "p" | "wt" | "ht">): FootballLook {
@@ -69,7 +126,11 @@ export function footballLook(p: Pick<Player, "id" | "p" | "wt" | "ht">): Footbal
     hero: {
       hair: { style: HAIR_CODE[t[0]!] ?? "short", color, ...(tips ? { tips } : {}) },
       // (A fair man's beard is darker than his hair.)
-      beard: { style: FACE_CODE[t[1]!] ?? "none", color: color === HAIR_COLORS.blond || color === HAIR_COLORS.platinum ? HAIR_COLORS.light : color },
+      beard: {
+        style: FACE_CODE[t[1]!] ?? "none",
+        color:
+          color === HAIR_COLORS.blond || color === HAIR_COLORS.platinum ? HAIR_COLORS.light : color,
+      },
       frame: frameOf(p),
       // (A photo this size doesn't say what color his eyes are.)
       eye: "#2a1509",
@@ -77,6 +138,12 @@ export function footballLook(p: Pick<Player, "id" | "p" | "wt" | "ht">): Footbal
     visor: note.includes("V"),
     // Quarterbacks and kickers go without gloves unless he is known for them.
     bare: note.includes("b") || (/^(QB|K|P)$/.test(p.p) && !note.includes("g")),
-    sleeves: note.includes("B") ? "both" : note.includes("l") ? "left" : note.includes("r") ? "right" : "none",
+    sleeves: note.includes("B")
+      ? "both"
+      : note.includes("l")
+        ? "left"
+        : note.includes("r")
+          ? "right"
+          : "none",
   };
 }

@@ -19,6 +19,20 @@ export function arcadeAppearance(a: Appearance, id: string): Appearance {
   // How heavy he is for his height, from his own numbers (1 = ordinary).
   const k = a.build.waist;
   const pick = (l: string) => l.split(" ")[hash(id) % l.split(" ").length]!;
-  const frame = note.includes("s") ? "soft" : note.includes("m") ? (k > 1.1 ? "strong" : pick("cut vshape")) : k > 1.12 ? pick("thick barrel strong") : k > 1.04 ? pick("natural thick strong") : k > 0.95 ? pick("natural cut vshape") : k > 0.88 ? pick("lean natural") : pick("wiry slight");
+  const frame = note.includes("s")
+    ? "soft"
+    : note.includes("m")
+      ? k > 1.1
+        ? "strong"
+        : pick("cut vshape")
+      : k > 1.12
+        ? pick("thick barrel strong")
+        : k > 1.04
+          ? pick("natural thick strong")
+          : k > 0.95
+            ? pick("natural cut vshape")
+            : k > 0.88
+              ? pick("lean natural")
+              : pick("wiry slight");
   return { ...a, skin: arcadeSkin(a.skin), hero: { frame, eye: "#2a1509" } };
 }
