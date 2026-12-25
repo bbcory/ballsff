@@ -37,9 +37,13 @@ import { arcadeOn } from "@/lib/rebuild/arcade";
 
 /** The arcade field and stadium (docs/arcade-style.md). It only comes down for somebody who has that look switched on. */
 let arcade: typeof import("./arcade-stadium") | null = null;
-/** Wait for this before making a stage: without it an arcade player's first field could be the plain one. */
+/** Wait for this before making a stage: without it an arcade player's first field could be the plain one, with the old
+ *  figures on it until the men had come down. (Nobody waits longer than nine seconds for them, as in basketball.) */
 export const stageReady = async (): Promise<void> => {
-  if (arcadeOn() && !arcade) arcade = await import("./arcade-stadium").catch(() => null);
+  if (!arcadeOn()) return;
+  const men = Promise.all([loadAthletes("nfl"), loadHero(2, true), loadHero(1, true)]).catch(() => undefined);
+  arcade ??= await import("./arcade-stadium").catch(() => null);
+  await Promise.race([men, new Promise((ok) => setTimeout(ok, 9000))]);
 };
 void stageReady();
 
