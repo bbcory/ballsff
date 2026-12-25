@@ -1,5 +1,5 @@
 """Before the game: warming up, the lay-up line, the tunnel, introductions, the huddle, the jump ball. Short, and skippable. Nothing in
-the flow of a game asks for these yet. Loops, but for the two introductions, the jump ball and the hands in."""
+the flow of a game asks for these yet. Loops, but for the introductions, a hand held out, the jump ball and the hands in."""
 from kit import *
 import arcade
 
@@ -118,6 +118,17 @@ def _():
     return over(L, [(0, *o), (0.5, *b)], [(0, *b), (0.5, *o)])
 
 
+@P("pg_palm", "e_clap", "Holds a hand out for the man running past", tags=["tunnel"])
+def _():
+    # his hand is slapped on frame 24: it gives a little, and he claps him on
+    n = 58
+    o = arm(-0.13, 0.735, 0.335, (0.0, 0.42, 0.9), (0.15, -0.5, 0.85), (-0.85, -0.5, 0))
+    c = arm(-0.04, 0.78, 0.29, (0.15, 0.65, 0.75), (0.98, 0, 0.0), (-0.9, -0.4, -0.1))
+    w = at(c, -0.12, -0.02, 0.0)
+    return draw(n, [(0, dict(B=(0.505, 0.0, 0.14), s=(0.10, 0, 0), R=at(o, 0, -0.01, -0.02), L=LOOSE, e=(0.9, 0.95, 2.5))), (12, dict(B=(0.485, 0.02, 0.18), R=o, e=(0.7, 0.9, 2.5))), (23, dict(R=at(o, 0, 0.01, 0.01), e=(0, 0.9, 2.2))), (26, dict(B=(0.49, 0.0, 0.14, -0.12), R=at(o, 0.02, 0.05, -0.10), e=(-0.5, 0.95, 2.4))),
+        (35, dict(B=(0.51, -0.01, 0.06), s=(0.04, 0, 0), A=w, e=(-0.9, 1.0, 2.5))), (40, dict(A=c)), (45, dict(A=w)), (50, dict(A=c)), (56, dict(A=w))], start=dict(B=(0.51, 0.0, 0.12), s=(0.10, 0, 0), c=(0, 0, 0), R=at(o, 0, -0.03, -0.05), L=LOOSE, e=(0.9, 0.95, 2.5)), end=dict(B=(0.51, -0.01, 0.06), s=(0.04, 0, 0), c=(0, 0, 0), A=w, e=(-0.9, 1.0, 2.5)), wide=0.20, stag=0.05, turn=0.2)
+
+
 # ── introductions ───────────────────────────────────────────────────────────
 @P("pg_intro", "e_point", "Steps out, points to the sky", tags=["intro"], hands="point")
 def _():
@@ -163,6 +174,39 @@ def _():
     b = arm(-0.26, 0.90, 0.15, (-0.05, 0.92, 0.35), (0.2, -0.3, 0.93), (-0.75, -0.65, -0.1))
     f_ = arm(-0.25, 0.60, 0.19, (0.0, 0.0, 1.0), (0.5, -0.8, 0.2), (-0.8, -0.3, -0.5))
     return draw(n, [(0, dict(B=T(0.385, -0.08, 0.46), s=(0.12, 0, 0), c=(0.02, 0, 0), R=b, L=f_, e=(0, 2.0, 1.4))), (15, dict(B=T(0.40, -0.075, 0.42))), (30, dict(B=T(0.375, -0.085, 0.48), R=at(b, 0, -0.03, -0.02), L=at(f_, 0, 0.03))), (45, dict(B=T(0.395, -0.075, 0.43)))], loop=True, wide=0.165, stag=0.14, knees=0.35)
+
+
+@P("pg_set", "i_ready", "Round the circle: low, hands ready", tags=["tip"])
+def _():
+    n = 52
+    r, l = arm(-0.33, 0.56, 0.19, (-0.1, 0.1, 0.98), (0.45, -0.6, 0.55), (-0.8, -0.25, -0.45)), arm(-0.32, 0.60, 0.21, (-0.1, 0.3, 0.92), (0.45, -0.5, 0.6), (-0.8, -0.3, -0.4))
+    k = lambda x, h: dict(B=T(h, -0.075, 0.40, 0.04 * x, 0.02 * x, 0.022 * x), s=(0.08, 0.03 * x, 0), c=(0, 0, 0), R=at(r, 0, 0.012 * x), L=at(l, 0, -0.012 * x), e=(0.3 * x, 1.35, 2.4))
+    return draw(n, [(0, k(1, 0.365)), (13, k(0, 0.355)), (26, k(-1, 0.365)), (39, k(0, 0.355))], loop=True, wide=0.245, stag=0.05, knees=0.45)
+
+
+@P("pg_lean", "i_bent", "Round the circle: leaning in, weight on his front foot", tags=["tip"])
+def _():
+    n = 56
+    r, l = arm(-0.24, 0.50, 0.27, (0.0, -0.1, 0.99), (0.6, -0.6, 0.4), (-0.85, -0.1, -0.4)), arm(-0.30, 0.56, 0.06, (-0.1, -0.4, 0.9), (0.8, -0.3, 0.3), (-0.75, -0.1, -0.6))
+    k = lambda h, b: dict(B=T(h, 0.035, b, -0.10, 0.03, 0.0), s=(0.10, -0.04, 0), c=(0.02, 0, 0), R=r, L=l, e=(0.2, 1.5, 2.2))
+    return draw(n, [(0, k(0.445, 0.56)), (28, k(0.43, 0.61))], loop=True, wide=0.17, stag=0.20, knees=0.4)
+
+
+@P("pg_half", "i_ready", "Round the circle: half turned, ready to go either way", tags=["tip"])
+def _():
+    n = 60
+    r, l = arm(-0.31, 0.60, 0.08, (-0.25, 0.0, 0.95), (0.6, -0.6, 0.35), (-0.75, -0.2, -0.55)), arm(-0.24, 0.86, 0.23, (0.05, 0.85, 0.5), (0.3, -0.4, 0.85), (-0.8, -0.55, -0.1))
+    k = lambda x, h: dict(B=T(h, -0.05, 0.26, 0.38, 0.02 * x, 0.025 * x), s=(0.05, -0.10, 0), c=(0, -0.08, 0), R=r, L=at(l, 0, 0.014 * x), e=(-0.4, 1.4, 2.3))
+    return draw(n, [(0, k(1, 0.455)), (15, k(0, 0.445)), (30, k(-1, 0.455)), (45, k(0, 0.445))], loop=True, wide=0.20, stag=0.10, knees=0.5, turn=0.3)
+
+
+@P("pg_hold", "i_deny", "Round the circle: an arm out, holding off the man beside him", tags=["tip"])
+def _():
+    # (The man is on his right.)
+    n = 48
+    r, l = arm(-0.395, 0.68, 0.10, (-0.35, 0.85, 0.35), (-0.9, -0.2, 0.3), (-0.4, -0.75, -0.4)), arm(-0.24, 0.62, 0.23, (0.0, 0.5, 0.85), (0.45, -0.4, 0.7), (-0.8, -0.35, -0.3))
+    k = lambda x, h: dict(B=T(h, -0.07, 0.34, 0.05, 0.10, -0.045 - 0.012 * x), s=(0.06, 0.03, 0.04), c=(0, 0.02, 0), R=at(r, 0.014 * x, 0), L=l, e=(0.2 - 0.6 * (x > 0), 1.3, 2.4))
+    return draw(n, [(0, k(1, 0.425)), (12, k(0.2, 0.42)), (24, k(-1, 0.425)), (36, k(0.2, 0.42))], loop=True, wide=0.225, stag=0.04, knees=0.5)
 
 
 @P("pg_tip", "r_one", "Goes up for the tip", tags=["tip", "big"])

@@ -58,14 +58,26 @@ export const POOLS = {
   swat: ["s_swipe", "s_two"],
   beaten: ["x_back", "x_grab", "x_skate", "x_grab"],
   fallen: ["x_slip", "x_plant", "x_slip"],
+  // Arcade rules (pack nba-reads): beaten badly by a move, a wild miss at the ball, a pass picked off, a shot sent back on time.
+  ankles: ["x_trip", "x_spill", "x_plant"],
+  lunge: ["x_lunge", "x_overreach"],
+  // The same, when he is on the move again before a man could be down and up: he nearly goes, and doesn't.
+  nearly: ["x_skate", "x_overreach", "x_grab"],
+  pick: ["c_pick", "c_snag"],
+  swatBig: ["g_swat", "g_smash", "g_sweep"],
+  // From behind (pack nba-chase), by what the game says it was as his hand got there.
+  chase: ["k_slap", "k_tip", "k_seats", "k_slap"],
+  chasePin: ["k_pin", "k_pin2", "k_pin"],
+  after: ["e_stare", "e_no"],
   up: ["h_up", "h_tall", "h_wave"],
   box: ["h_box", "h_wedge", "h_seat"],
   // Passes: straight ahead, a long way, to a man beside him (by how good his hands are), right beside him, behind him, and lobs.
   pass: ["pass", "p_bounce", "p_touch", "p_push", "p_one", "p_scoop", "p_over"],
   passFar: ["p_over", "p_outlet", "p_skip", "p_one"],
-  passSide: ["p_side", "p_wrap", "p_shovel", "p_bounce1", "p_hook"],
-  passSlick: ["p_nolook", "p_wrap", "p_behind", "p_shovel", "p_bounce1", "p_hook", "p_side"],
-  passNear: ["p_hand", "p_shovel", "p_side"],
+  passRun: ["p_outlet"],
+  passSide: ["p_wrap", "p_shovel", "p_bounce1", "p_hook"],
+  passSlick: ["p_nolook", "p_wrap", "p_behind", "p_shovel", "p_bounce1", "p_hook"],
+  passNear: ["p_hand", "p_shovel"],
   passBack: ["p_back", "p_drop"],
   passLob: ["p_lob", "p_over"],
   passOne: ["p_one", "p_push", "p_scoop"],
@@ -88,9 +100,45 @@ export const KIN = (p: Pool) => (/^pass/.test(p) ? "pass" : /^(take|got)/.test(p
 /** One of a pool, by the step it happened on, and never the one he did last. (Its own name, whether or not its pack is here yet: two
  *  phones must agree on what came before. `ready` turns it into what can be shown.) */
 export function oneOf(pool: Pool, id: string, n: number, last = ""): string {
-  const l = (POOLS[pool] as readonly string[]).filter((m) => m !== last);
+  // (A list of one has nothing else to offer: the same again.)
+  const all = POOLS[pool] as readonly string[], l = all.length > 1 ? all.filter((m) => m !== last) : all;
   return l[Math.floor(roll(pool, n, id) * l.length)]!;
 }
+/** A wind-up, or a lunge, by which way it goes from him: `a` radians, + = to his left. `right` = the ball is in his right hand. */
+export interface Aim {
+  id: string;
+  mirror: boolean;
+}
+/** What a move asks of the man guarding him, which is what its wind-up has to say: a drive wants a body in front of it, a crossover a
+ *  hand on the ball, and one that stays asks him not to bite. */
+const SAYS: Record<string, "drive" | "cross" | "stay"> = { burst: "drive", inout: "drive", spin: "drive", cross: "cross", between: "cross", behind: "cross", hesi: "stay", back: "stay" };
+/** `move`: which one the game has him winding up for, meant or not (none = only which way, as before). */
+export function moveTell(a: number, right: boolean, move = ""): Aim {
+  const says = SAYS[move], mirror = !right;
+  if (says === "stay") return { id: "t_stay", mirror };
+  if (Math.abs(a) < 0.5) return { id: says === "cross" ? "t_cahead" : "t_ahead", mirror };
+  // (Drawn with the ball in his right hand: away from that hand, and toward it.)
+  const way = a > 0 === right ? "left" : "right";
+  return { id: says === "drive" ? `t_d${way}` : says === "cross" ? `t_c${way}` : `t_${way}`, mirror };
+}
+/** Thrown in after a basket: his feet stay behind the line. Off to one side of him it is an ordinary pass's wind-up. */
+export const throwIn = (a: number, over: boolean): Aim => (Math.abs(a) > 0.9 ? passTell(a) : { id: over ? "t_inover" : "t_in", mirror: a < 0 });
+/** How far into going for the ball in the net he is, 0…1: hands out as it drops, and closed on it by about the 24th step. */
+export const netAt = (t: number): number => Math.min(1, Math.max(0, (t - 4) / 20));
+export function passTell(a: number): Aim {
+  const far = Math.abs(a);
+  return { id: far < 0.45 ? "t_pass" : far < 1.7 ? "t_passside" : "t_passback", mirror: a < 0 };
+}
+export const laneOf = (a: number): Aim => ({ id: Math.abs(a) < 0.7 ? "x_laneup" : "x_lane", mirror: a < 0 });
+/** How far into a wind-up he is drawn, 0…1 of it: on him within ten steps however long the game winds up, then only deeper. It is told
+ *  the clock and nothing else: a fake is the same picture until he does not go. */
+export const TELL = { frames: 24, there: 8, last: 22, steps: 10 } as const;
+export function tellAt(t: number, T: number): number {
+  const quick = Math.min(TELL.steps, T * 0.7);
+  const f = t < quick ? (TELL.there * t) / quick : TELL.there + (TELL.last - TELL.there) * Math.min(1, (t - quick) / Math.max(1, T - quick));
+  return f / (TELL.frames - 1);
+}
+
 /** What everybody else makes of what has just happened: who, which move, and how long it takes him (seconds). As acts.ts's `feel`, with
  *  the catalogue's, and no two teammates doing the same. */
 export function feelOf(ev: Ev, ents: readonly Ent[]): { i: number; id: Move; wait: number }[] {
@@ -131,12 +179,15 @@ export const endOf = (i: number, won: boolean, n: number): Move => {
 const TO_RIGHT = new Set(["p_bounce1", "p_drop"]);
 /** Which pass, from acts.ts's `passOf`: `side` = how far round from the way he faces (radians, + to his left), `far` in feet, `st` =
  *  a Career player's chosen way, or "lob". */
-export function passPool(side: number, far: number, hands: number, st?: string): Pool {
+export function passPool(side: number, far: number, hands: number, st?: string, going = 0): Pool {
   const a = Math.abs(side);
   if (st === "onehand" && a < 0.7) return "passOne";
   if (st === "nolook") return "passLook";
-  if (a > 2.3) return "passBack";
+  // (Further round than he can throw it across himself.)
+  if (a > 1.85) return "passBack";
   if (st === "lob") return "passLob";
+  // (Ahead to a man who has run out, on the move himself: one hand, like a baseball.)
+  if (a < 0.6 && far > 32 && going > 4) return "passRun";
   if (a < 0.6) return far > 24 ? "passFar" : "pass";
   return far < 7 ? "passNear" : hands >= 60 ? "passSlick" : "passSide";
 }
@@ -146,6 +197,40 @@ export const takePool = (e: Ent, o: { up: boolean; got: boolean; side: number; g
 /** Drawn for a ball coming from his left. */
 export const LEFTWARD = new Set(["c_side", "c_wide", "c_back", "c_run"]);
 /** Both hands go to the ball. */
-export const TWO_HANDS = new Set<string>(["r_two", "r_snatch", "r_wide"]);
+export const TWO_HANDS = new Set<string>(["r_two", "r_snatch", "r_wide", "k_reject", "k_pin2"]);
+/** A jump at a shot, as the game tells it: from behind or not, and how many steps until his hand is where the ball will be. What came of
+ *  it is only known then. */
+export interface Rise {
+  chase: boolean;
+  /** Told only as the ball is on its way to being knocked away (rules without `stunts`). */
+  knock?: boolean;
+  hit: number;
+  t: number;
+  res: string | null;
+  shown: boolean;
+}
+/** Steps he is in the air, the frame his hand is on the ball, and how many steps a ball is held on the glass. */
+export const RISE = { steps: 28, hand: 9, pin: 10 } as const;
+/** Which frame of a jump he is drawn at, `t` steps after he left the floor: hand on ball at `hit`, whenever that is, and down at 28.
+ *  m1, m3: the frames he leaves the floor and lands at. */
+export function riseAt(t: number, hit: number, m1: number, m3: number, pin = false): number {
+  const h = Math.max(4, Math.min(RISE.steps - 4, hit));
+  // (On the glass his arm stays up as long as the ball does, and comes down with it after.)
+  if (pin && t >= h) return Math.min(m3 + 3, RISE.hand + Math.min(5, (t - h) / 2) + Math.max(0, t - h - RISE.pin) * 0.6);
+  return t < h ? m1 + ((RISE.hand - m1) * t) / h : RISE.hand + (m3 - RISE.hand) * Math.min(1, (t - h) / (RISE.steps - h));
+}
+/** What he does from there, by its result: a pool of moves, one move, or null = nothing came of it, and he goes on as he was. */
+export const riseTo = (r: Rise): Pool | "k_reject" | "k_by" | "k_foul" | null =>
+  r.res === "reject" ? "k_reject" : r.res === "pin" ? "chasePin" : r.res === "swat" ? (r.chase ? "chase" : "swatBig") : r.chase && r.res === "by" ? "k_by" : r.chase && r.res === "foul" ? "k_foul" : null;
+/** Steps a man has to be out of it for a fall to be a fall: any less, and he would be running before he was up. */
+export const DOWN = 46;
+/** Which frame of a fall he is drawn at, `t` steps into a time on the floor of `T`: down by the 14th step, and up in the last 24. `n` frames,
+ *  on the floor from frame `m`. */
+export function fallAt(t: number, T: number, n: number, m: number): number {
+  const up = Math.max(T * 0.55, T - 24), low = Math.min(14, T * 0.35), stay = m + (n - 1 - m) * 0.4;
+  return t < low ? (m * t) / low : t < up ? m + ((stay - m) * (t - low)) / Math.max(1, up - low) : stay + (n - 1 - stay) * Math.min(1, (t - up) / Math.max(1, T - up));
+}
+/** The man it was done to. */
+export const lostTo = (how: string): string => (how === "reject" ? "v_back" : how === "pin" ? "v_pinned" : "v_strip");
 /** Held stances, that the game's clock runs. */
 export const HELD = new Set<string>([...POOLS.up, ...POOLS.box]);

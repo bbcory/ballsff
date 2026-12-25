@@ -7,6 +7,7 @@ import acts, arcade_acts, rim
 from arcade import BALL
 from arcade_acts import LEGS, finish
 from arcade_dunks import held
+from arcade_lands import LAND_OF
 from arcade_moves import READY
 from rim import BOTH, BOTHUP, HIPR, LOAD, OUTR, PUSH, SIDE, TRAY, WAITER, flip
 
@@ -23,7 +24,7 @@ SOFT = (-0.4, -0.7, 0.5)
 
 def layups(C):
     o = {}
-    F = lambda **k: finish(C, None, **{"hold": 3, "ends": "up", "off": "shield", **k})
+    F = lambda **k: {"hold": 3, "ends": "up", "off": "shield", **k}  # (drawn in make(), once it has a name)
     # carried way out to the side and hooked up over everybody
     o["l_sweep"] = F(L=10, Rl=19, N=30, E=41, lead="n", ball=[(0, (-0.09, 0.55, 0.18)), (10, (-0.27, 0.72, 0.10)), (13, (-0.40, 0.92, 0.04)), (16, (-0.34, 1.12, 0.06)), (19, (-0.16, 1.18, 0.16))],
         right=([(0, SIDE, HIPR), (10, ((-0.4, -0.9, 0.0), (-0.4, 0.0, 0.9)), (-0.4, -0.8, -0.4)), (13, ((-0.2, -0.95, 0.1), (-0.9, 0.3, 0.2)), (-0.2, -0.8, -0.6)), (16, ((-0.3, -0.9, -0.2), (-0.5, 0.8, 0.1)), (-0.3, -0.7, -0.6)), (19, ((-0.1, -0.7, -0.7), (0.2, 0.8, -0.3)), (-0.6, -0.5, 0.3))], 19), left=GUIDE,
@@ -110,7 +111,7 @@ def make():
     rim.BALL = acts.BALL = BALL
     rim.rest = lambda x: tuple(flip(v) if x > 0 else v for v in READY[:3])
     try:
-        return {k: held(m, k in BOTHFEET, hop=8 if k == "l_hop2" else 0) for k, m in layups(None).items()}
+        return {k: held(finish(None, None, down=LAND_OF.get(k), **v), k in BOTHFEET, hop=8 if k == "l_hop2" else 0) for k, v in layups(None).items()}
     finally:
         rim.BALL, acts.BALL, rim.rest = was
 

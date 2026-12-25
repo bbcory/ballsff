@@ -31,11 +31,15 @@ football's three shots. A screen turns it on by giving `PlayField` an `opening` 
 one-off game and a career game do, and only before their first snap; online and practice give none, so it can't show there.
 It is left out without a word when the `nfl-pregame` file or the men aren't there 2.5 seconds after the field is, when the
 picture level has dropped below the second step, with reduced motion on, or once somebody has touched the screen.
-To drop it: take out the `opening` lines in the two game screens. For basketball: `useOpening(key, "nba", ...)` in its field and a
-show of its own, once `nba-pregame` passes.
+To drop it: take out the `opening` lines in the two game screens.
+
+Basketball has its own (`src/components/rebuild/nba/gameday/pregame/basketball-show.ts`): the home star through his teammates' hands, hands in,
+and the jump ball, just under six seconds, won by the team the game has already given the ball. Everybody then runs to the very spot the game begins from, and the camera to where its own opening does, so nothing jumps at the cut. Same rules, same tap. `practice.tsx` asks for it
+in a one-off game against the computer; a franchise or career game passes `opening` for its first stretch, so it comes before the card
+that says who has had it since the tip, with nothing on the boards yet. The court draws a stand-in (`court3d.ts` `before`), and the game
+opens afterwards exactly as it does without it. Every frame of it: `/hoops2/tip.html?arcade=1` on the bench.
 
 ## Not done
-- Basketball has no scene before its games yet (its moves come first).
 - The four downfield blocks (`rc...`) pass the bar but are not picked: tried on ten runs, hands jumped where a block starts straight after another
   move (3.22 jumps per 1,000 against 3.10 without). Worth another try once a move can be started from the end of the last one.
 - Below the bar on the joined branch, so the game never picks them (134 of 138 pass): `rlUnder` (0.17 jump), `ctAbove` (0.16 jump), both by a hair,

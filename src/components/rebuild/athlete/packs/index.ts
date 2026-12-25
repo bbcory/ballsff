@@ -8,12 +8,15 @@ import nba_dunks from "./nba-dunks";
 import nba_passes from "./nba-passes";
 import nba_defense from "./nba-defense";
 import nba_offball from "./nba-offball";
+import nba_chase from "./nba-chase";
+import nba_reads from "./nba-reads";
 import nba_cheer from "./nba-cheer";
 import nba_pregame from "./nba-pregame";
 import nfl_stances from "./nfl-stances";
 import nfl_quarterback from "./nfl-quarterback";
 import nfl_runs from "./nfl-runs";
 import nfl_jukes from "./nfl-jukes";
+import nfl_jukes2 from "./nfl-jukes2";
 import nfl_line from "./nfl-line";
 import nfl_tackles from "./nfl-tackles";
 import nfl_kicks from "./nfl-kicks";
@@ -38,12 +41,15 @@ export const PACKS = {
   "nba-passes": nba_passes as Pack,
   "nba-defense": nba_defense as Pack,
   "nba-offball": nba_offball as Pack,
+  "nba-chase": nba_chase as Pack,
+  "nba-reads": nba_reads as Pack,
   "nba-cheer": nba_cheer as Pack,
   "nba-pregame": nba_pregame as Pack,
   "nfl-stances": nfl_stances as Pack,
   "nfl-quarterback": nfl_quarterback as Pack,
   "nfl-runs": nfl_runs as Pack,
   "nfl-jukes": nfl_jukes as Pack,
+  "nfl-jukes2": nfl_jukes2 as Pack,
   "nfl-line": nfl_line as Pack,
   "nfl-tackles": nfl_tackles as Pack,
   "nfl-kicks": nfl_kicks as Pack,

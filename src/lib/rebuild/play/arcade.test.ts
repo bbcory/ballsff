@@ -6,10 +6,10 @@ import type { RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
 import { pickOffPlay } from "./ai";
-import { BEATS, bookHeat, cleanHeat, cpuFires, graceFor, heatAfter, nextLate, SHAPE, startOf } from "./arcade";
+import { BEATS, bookHeat, cleanHeat, cpuFires, graceFor, hearLag, HOST_LATE_MOST, heatAfter, newLag, nextLate, SHAPE, startOf } from "./arcade";
 import { DEF_LOOKS, PASS_PLAYS, RUN_PLAYS } from "./design";
-import { applyDown, cleanRules, DEFAULT_RULES, newMatch } from "./match";
-import { acceptInput, applySnapshot, hostView, makeMirror, snapshotOf, type NetInput } from "./net";
+import { applyDown, applyFourth, applyTryKick, cleanRules, DEFAULT_RULES, matchOutcome, newMatch, TRY_AT, tryOptions } from "./match";
+import { acceptInput, applySnapshot, hostView, makeMirror, pingFor, pingSnap, snapshotOf, STICK_EVERY, stickOut, type NetInput } from "./net";
 import { botStep, PlaySim, replayDown, type PlayOptions, type PlayResult } from "./sim";
 import { defenseThumb, offenseThumb, theirOffense, use, type Thumb } from "./thumbs";
 
@@ -245,7 +245,7 @@ describe("arcade football: the meter", () => {
 
 describe("arcade football online", () => {
   it("the watching phone is told what it has to read, and only its own side's", () => {
-    let [duels, cues, locks] = [0, 0, 0];
+    let [duels, cues, locks, meets] = [0, 0, 0, 0];
     for (let k = 0; k < 40; k++) {
       const host = new PlaySim(spot(k));
       host.control(host.at("d", k % 2 ? "LB1" : "DL3").id);
@@ -263,7 +263,9 @@ describe("arcade football online", () => {
         applySnapshot(def, JSON.parse(JSON.stringify(snapshotOf(host, "d", []))));
         expect(off.duel?.id).toBe(host.duel?.id);
         expect(off.cue).toBeNull();
-        expect(def.duel).toBeNull();
+        // The defense is told when its own man is next to meet the runner (his cue shows then), never how anybody else is coming.
+        expect(def.duel?.id).toBe(host.duel?.id === host.userDef ? host.userDef : undefined);
+        meets += +!!(def.duel && def.cue);
         expect(def.cue).toBe(host.cue);
         expect(def.lockedBy?.id).toBe(host.lockedBy?.id);
         expect(Math.abs(def.heat.d - host.heat.d)).toBeLessThan(0.006);
@@ -275,7 +277,7 @@ describe("arcade football online", () => {
       def.wrap();
       expect(sent.map((x) => x[0])).toEqual(["hurdle", "wrap"]);
     }
-    expect(Math.min(duels, cues, locks)).toBeGreaterThan(0);
+    expect(Math.min(duels, cues, locks, meets)).toBeGreaterThan(0);
   });
   it("both phones book the same meters from the same result", () => {
     const s = offense(11, 0.9);
@@ -284,6 +286,65 @@ describe("arcade football online", () => {
     applyDown(a, s.result!);
     applyDown(b, JSON.parse(JSON.stringify(s.result)) as PlayResult);
     expect(a).toEqual(b);
+  });
+});
+
+describe("arcade football online: one or two after a touchdown", () => {
+  const R = (kind: PlayResult["kind"], yards: number, extra: Partial<PlayResult> = {}): PlayResult => ({ kind, yards, air: 0, td: false, note: "", ...extra });
+  const scored = (arcade = true) => {
+    const m = newMatch(8, { ...DEFAULT_RULES, ...(arcade ? { arcade: true as const } : {}) });
+    applyDown(m, R("run", 75, { td: true }), "dive");
+    return m;
+  };
+  it("a touchdown is still 7, and no try, without the option", () => {
+    const m = scored(false);
+    expect([m.score, m.poss, m.tryFor, m.drive]).toEqual([[7, 0], 1, undefined, 1]);
+    expect(tryOptions(m)).toEqual({});
+    expect(applyTryKick(structuredClone(m))).toEqual(m);
+  });
+  it("6, then the kick makes 7 and the other side gets the ball", () => {
+    const m = scored();
+    expect([m.score, m.poss, m.tryFor, m.yl, m.togo, m.drive]).toEqual([[6, 0], 0, true, TRY_AT, 100 - TRY_AT, 0]);
+    applyTryKick(m);
+    expect([m.score, m.poss, m.yl, m.down, m.drive, "tryFor" in m]).toEqual([[7, 0], 1, 25, 1, 1, false]);
+  });
+  it("6, then one down: 2 for a score, nothing for a stop or a turnover, 2 to the defense if it goes all the way back", () => {
+    const after = (r: PlayResult) => applyDown(scored(), r, "slants");
+    for (const [r, score] of [
+      [R("pass", 5, { td: true }), [8, 0]],
+      [R("run", 4), [6, 0]],
+      [R("inc", 0), [6, 0]],
+      [R("sack", -7), [6, 0]],
+      [R("int", 0, { air: 5, ret: 20 }), [6, 0]],
+      [R("fum", 2), [6, 0]],
+      [R("int", 0, { air: 3, ret: 97, defTd: true }), [6, 2]],
+    ] as const) {
+      const m = after(r);
+      expect([m.score, m.poss, m.yl, m.drive, "tryFor" in m, m.snap]).toEqual([score, 1, 25, 1, false, 2]);
+      expect(after(JSON.parse(JSON.stringify(r)) as PlayResult)).toEqual(m);
+    }
+  });
+  it("no try when the touchdown already won it on the last drive; there is one when it only ties or trails", () => {
+    const last = (them: number) => {
+      const m = newMatch(8, { ...DEFAULT_RULES, drives: 1, arcade: true });
+      m.down = 4;
+      applyFourth(m, "punt");
+      m.score[0] = them;
+      applyDown(m, R("pass", 90, { td: true }));
+      return m;
+    };
+    expect([last(0).over, last(0).tryFor]).toEqual([true, undefined]);
+    expect(matchOutcome(last(0))).toBe(0);
+    for (const them of [6, 7]) expect([last(them).over, last(them).tryFor]).toEqual([false, true]);
+    expect(applyTryKick(last(6)).over).toBe(true);
+    expect(matchOutcome(applyDown(last(7), R("run", 5, { td: true })))).toBe(0);
+  });
+  it("the defense is dug in on a try, and changing the play at the line doesn't shake it", () => {
+    const s = new PlaySim(spot(3, undefined, tryOptions(scored())));
+    expect(s.keyed).toBe(1);
+    s.audible(PASS_PLAYS[4]!.id);
+    expect(s.keyed).toBe(1);
+    expect(new PlaySim(spot(3)).keyed).toBe(0);
   });
 });
 
@@ -334,6 +395,21 @@ describe("arcade football: person against person", () => {
       if (!s.result && s.duel) expect(s.cue).toBe("power");
       expect(s.juke(1)).toBe(false);
     }
+  });
+  it("the brakes (a juke to neither side) stop him where he is, count as a cut, and replay", () => {
+    const run = (dir: number | null) => {
+      const s = facing(0.5);
+      const from = s.carrier()!.y;
+      if (dir !== null) expect(s.juke(dir)).toBe(true);
+      s.step();
+      const cue = s.cue;
+      for (let i = 0; i < 13 && !s.result; i++) s.step();
+      return { gone: (s.carrier() ?? s.byId.get(s.result!.target!)!).y - from, cue, last: s.inputs.filter((i) => i[2] === "juke").pop() };
+    };
+    const [on, brakes] = [run(null), run(0)];
+    expect(brakes.gone).toBeLessThan(on.gone - 0.3);
+    expect(brakes.cue).toBe("cut");
+    expect(brakes.last?.[3]).toBe(0);
   });
   it("the passer's eyes are where he really pulls", () => {
     const s = new PlaySim(spot(2, { o: 0, d: 0 }, { play: PASS_PLAYS[0]! }));
@@ -430,15 +506,15 @@ describe("arcade football over a slow line, with the real messages", () => {
 });
 
 describe("arcade football online: the host sees it a little late too", () => {
-  it("how late: nothing on a good line, half the delay, 75 ms at most, and it never swings", () => {
+  it("how late: nothing on a good line, as late as the far phone, 150 ms at most, and it never swings", () => {
     let n = 0;
     for (let i = 0; i < 9; i++) n = nextLate(n, 0.15);
-    expect(n).toBe(4); // 67 ms: it climbs two steps a down, and the last single step is left alone as a wobble
+    expect(n).toBe(8); // 133 ms: it climbs two steps a down, and the last single step is left alone as a wobble
     for (let i = 0; i < 9; i++) n = nextLate(n, 0.6);
-    expect(n).toBeLessThanOrEqual(5); // never more than 75 ms, however bad the line
+    expect(n).toBeLessThanOrEqual(HOST_LATE_MOST * 60); // never more than the cap, however bad the line
     // A line that jumps about between downs moves it by nothing at all.
     for (const rt of [0.13, 0.16, 0.12, 0.17]) expect(nextLate(n, rt)).toBe(n);
-    expect(nextLate(n, 0.03)).toBe(2);
+    expect(nextLate(n, 0.03)).toBe(6);
     expect(nextLate(0, 0.035)).toBe(0);
     expect(nextLate(3, NaN)).toBe(0);
   });
@@ -488,5 +564,84 @@ describe("arcade football online: the host sees it a little late too", () => {
     const said = real.inputs.filter((i) => i[2] === "seen").pop()!;
     expect(Number(said[0]) - Number(said[3])).toBe(4);
     expect(real.farLag).toBeNull();
+  });
+  it("his own catch counts by his own late picture, whoever is on defense and wherever that man is", () => {
+    let [ok, all] = [0, 0];
+    for (let k = 0; k < 400 && all < 40; k++) {
+      const real = new PlaySim(spot(k, { o: 0, d: 0, grace: 0.18, near: 4 / 60, far: "d" }, { play: PASS_PLAYS[k % PASS_PLAYS.length]! }));
+      real.control(real.at("d", "DL1").id); // nowhere near the ball
+      const ev: string[] = [];
+      const view = hostView(real, "o", 4, (e) => ev.push(...e));
+      real.snap();
+      let pressed = false;
+      for (let i = 0; i < 1500 && !real.result && real.phase !== "run"; i++) {
+        botStep(real);
+        view.step();
+        const a = view.ball.air;
+        // The very end of the flight on his screen: on the real field the ball is already there.
+        if (a && !pressed && a.dur - a.t <= 0.03) (pressed = true), view.grab();
+      }
+      for (let i = 0; i < 3 && !real.result; i++) view.step();
+      if (!pressed) continue;
+      all++;
+      ok += +ev.some((e) => e === "snag:perfect");
+    }
+    expect(all).toBeGreaterThan(20);
+    expect(ok / all).toBeGreaterThan(0.95);
+  });
+  it("his man is eased back at the whistle, not moved in one jump", () => {
+    let whistles = 0;
+    for (let k = 0; k < 40; k++) {
+      const real = new PlaySim(spot(k, { o: 0, d: 0, grace: 0.18, near: 5 / 60, far: "o" }));
+      real.control(real.at("d", "LB1").id);
+      const view = hostView(real, "d", 5, () => {});
+      real.snap();
+      for (let i = 0; i < 1500 && !view.result; i++) {
+        botStep(real);
+        const c = view.carrier();
+        const me = view.byId.get(view.userDef!)!;
+        if (c) view.moveDef((c.x - me.x) / 6, (c.y - me.y) / 6);
+        view.step();
+      }
+      const me = view.byId.get(view.userDef!)!;
+      for (let i = 0; i < 60; i++) {
+        const [x, y] = [me.x, me.y];
+        view.step();
+        expect(Math.hypot(me.x - x, me.y - y)).toBeLessThan(0.6);
+      }
+      const at = real.byId.get(me.id)!;
+      expect(Math.hypot(me.x - at.x, me.y - at.y)).toBeLessThan(0.1);
+      whistles++;
+    }
+    expect(whistles).toBe(40);
+  });
+  it("the hold follows how uneven the line is, up to half a second", () => {
+    let [even, rough] = [newLag(), newLag()];
+    for (let i = 0; i < 40; i++) (even = hearLag(even, 0.15)), (rough = hearLag(rough, i % 2 ? 0.08 : 0.22));
+    expect(graceFor(even.avg, even.dev)).toBeCloseTo(0.185, 2);
+    expect(graceFor(rough.avg, rough.dev)).toBeGreaterThan(0.25);
+    expect(graceFor(0.9, 0.3)).toBe(0.5);
+    expect(hearLag(even, NaN)).toEqual(even);
+  });
+  it("a turn of the stick goes out at once, a held one no more often than before, a let-go one always", () => {
+    const run = (quick: boolean, at: (t: number) => NetInput) => {
+      const out: { t: number; i: NetInput }[] = [];
+      let now = 0;
+      const s = stickOut((i) => out.push({ t: now, i }));
+      for (; now < 1400; now += 10) (s.push(at(now), now, quick), s.tick(now, quick));
+      return out;
+    };
+    const held = run(true, () => ["steerDir", 0, 1]);
+    expect(held.length).toBeLessThanOrEqual(1400 / STICK_EVERY + 1);
+    const turn = run(true, (t) => (t < 750 ? ["steerDir", 0, 1] : ["steerDir", 1, 0]));
+    expect(turn.find((x) => x.i[1] === 1)!.t).toBeLessThanOrEqual(810);
+    // Wiggling it can't flood the line.
+    expect(run(true, (t) => ["steerDir", Math.sin(t / 30), Math.cos(t / 30)]).length).toBeLessThanOrEqual(1400 / 60 + 1);
+    const stop = run(true, (t) => (t < 700 ? ["steerDir", 0, 1] : ["steerDir", 0, 0]));
+    expect(stop.find((x) => x.i[2] === 0)!.t).toBe(700);
+  });
+  it("an older phone's bare ping says nothing: never behind, never ahead", () => {
+    for (const n of [0, 1, 40]) expect(pingSnap(pingFor(n))).toBe(n);
+    for (const x of [0, undefined, null, "3", NaN, -1, 2.5, {}]) expect(pingSnap(x)).toBeNull();
   });
 });

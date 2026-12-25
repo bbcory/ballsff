@@ -5,6 +5,7 @@ import { ARCADE, STRIDE } from "../athlete/football-arcade-data";
 import { strideOf } from "../athlete/football-set";
 import { likeOf } from "../athlete/packs";
 import { PACKS } from "../athlete/packs/index";
+import { beatenMove, lockMove, runBlock, rushMove } from "./football-moves";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 
 const man = (i: number) => ({ seed: 1000 + i * 7919, wt: 180 + (i % 8) * 20, agi: 60 + (i % 5) * 8, pow: 60 + (i % 6) * 6 });
@@ -64,5 +65,23 @@ describe("kicks", () => {
     expect([...seen].filter((x) => !known(x))).toEqual([]);
     expect(["kkPuntHang", "kkAim", "kkSpot"].every((x) => seen.has(x))).toBe(true);
     expect(kickWait("kkPReady", man(1), 1)).toBe("kkPReady");
+  });
+});
+
+describe("the fight up front", () => {
+  it("uses every one of the pack's, and knows a run block from a pass set", () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 1500; i++) {
+      const m = man(i % 41);
+      const [r, p, d] = [lockMove(true, true, m, i * 7), lockMove(true, false, m, i * 7), lockMove(false, false, m, i * 7)];
+      expect(runBlock(r), r).toBe(true);
+      expect(runBlock(p), p).toBe(false);
+      const by = rushMove(m, i * 7, undefined, undefined);
+      for (const id of [r, p, d, by, beatenMove(m, i * 7, by)]) {
+        expect(known(id), id).toBe(true);
+        seen.add(id);
+      }
+    }
+    expect(Object.keys(PACKS["nfl-line"].like).filter((x) => !seen.has(x))).toEqual([]);
   });
 });

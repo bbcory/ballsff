@@ -17,14 +17,13 @@ ground = lambda k: k in arcade.GR
 def kept(k, f, src):
     p = os.path.join(CACHE, f"pk-{k}-{hashlib.sha1(src.encode()).hexdigest()[:12]}.pkl")
     if not os.path.exists(p):
-        with open(p, "wb") as o:
-            pickle.dump(f(), o)
+        settle.store(p, f())
     return pickle.load(open(p, "rb"))
 
 
 def make(name):
     M = __import__(f"pk_{name}")
-    src = F(f"pk_{name}.py", "kit.py", "phys.py", "act.py", "amoves.py", "astand.py", "arcade.py", "atackle.py", "tackle.py")
+    src = F(f"pk_{name}.py", *[f"pk_{name}_more.py"] * os.path.exists(os.path.join(HERE_F, f"pk_{name}_more.py")), "kit.py", "phys.py", "act.py", "amoves.py", "astand.py", "arcade.py", "atackle.py", "tackle.py")
     out = {}
     for k, (f, like, title) in M.MOVES.items():
         if f is None or getattr(f, "hit", False):
@@ -35,7 +34,7 @@ def make(name):
             f.__name__ = k
             r = kept(k, lambda: arcade.raw(f)(), src)
             men, ground_ = r if isinstance(r, list) else [r], getattr(f, "ground", False)
-        men = [settle.settle(m) for m in men]
+        men = [settle.kept(m) for m in men]
         men[0].update(like=like, name=title, **({"ground": True} if ground_ else {}))
         for m in men[1:]:
             m["ground"] = ground_
@@ -48,4 +47,8 @@ def make(name):
 if __name__ == "__main__":
     a = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     for x in a or ["jukes", "line", "tackles"]:
-        make(x)
+        try:
+            make(x)
+        except settle.Later:
+            print(f"pack {x}: more to do, run it again")
+            break

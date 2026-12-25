@@ -15,6 +15,7 @@ import { fontUrl, PRELOAD_FONTS } from "@/lib/app-fonts";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { ArcadeGate } from "@/components/admin/arcade-switch";
 import { holdLateEvents } from "@/lib/late-events";
 import { speedOn } from "@/lib/speed-switches";
 import { ScreenCache } from "@/components/screen-cache";
@@ -163,6 +164,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
       <ActiveLeagueProvider>
+        <ArcadeGate />
         <ScreenCache />
         <FantasyPulse />
         <PerfNavStamp />

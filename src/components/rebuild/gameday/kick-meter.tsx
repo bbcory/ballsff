@@ -99,14 +99,16 @@ export function KickMeter({
     if (!scene || !gl.current) return;
     let dead = false;
     let st: Stage | null = null;
+    let back: (() => void) | undefined;
     let raf = 0;
-    const cv = gl.current;
+    let cv = gl.current;
     const far = 110 - scene.yl; // yards from the line to the goalposts
     if (kind === "onside") return;
     const { fake, ball, sim } = kickUnit(kind, scene.yl, scene.who);
     void import("./stage3d").then((m) => m.stageReady().then(() => m)).then((m) => {
       if (dead || !m.canStage()) return;
-      st = new m.Stage(cv);
+      const lent = m.borrowStage(cv);
+      [st, cv, back] = [lent.stage, lent.canvas, lent.back];
       let prev = performance.now();
       let clock = 0;
       let called = false;
@@ -155,7 +157,8 @@ export function KickMeter({
     return () => {
       dead = true;
       cancelAnimationFrame(raf);
-      st?.dispose();
+      st = null;
+      back?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

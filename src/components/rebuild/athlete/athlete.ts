@@ -80,7 +80,7 @@ interface Clip {
 /** (A pack's move that isn't here is the core move it is like. Whoever picks asks packs.ts `ready` first; this is the net under that.) */
 const clipOf = (id: AnyMove, arc = false): Clip => packClip(id, arc ? "nba" : "nfl") ?? (arc ? (ARCADE[id] ?? ARCADE[likeOf(id, "nba")]!) : (table[id] ?? table[likeOf(id, "nfl")]!));
 /** A basketball move's frames and marks, in whichever set is in use. */
-export const infoOf = (id: Move) => (arcade ? clipOf(id, true) : CLIPS[id]) as { n: number; marks?: readonly number[]; hands?: string };
+export const infoOf = (id: Move) => (arcade ? clipOf(id, true) : CLIPS[id]) as { n: number; loop?: boolean; marks?: readonly number[]; hands?: string };
 /** Whether basketball's players move the arcade way. */
 export const arcadeMoves = () => !!arcade;
 let football = false;
@@ -590,6 +590,7 @@ const _k5 = new THREE.Vector3();
 /** How quickly a hand is eased out of him (a second). */
 const OUT_FAST = 20;
 const _km = new THREE.Matrix4();
+const _m3 = new THREE.Matrix3();
 const NO_HANDS = [false, false] as const;
 
 export interface Going {
@@ -707,6 +708,8 @@ export class Athlete {
   /** A small step to catch his feet up (0 = none, else how far through it), and where it began. */
   private hop = [0, 0];
   private clear = [0, 0];
+  /** Where each foot was asked to be a frame ago (scene). */
+  private trod = [new THREE.Vector3(), new THREE.Vector3()];
   private hopOff = [new THREE.Vector3(), new THREE.Vector3()];
   private going = 0;
   private off = [new THREE.Vector3(), new THREE.Vector3()];
@@ -1245,11 +1248,16 @@ export class Athlete {
       // Nothing goes through the floor either.
       const low = Math.min(an.y - 0.036 * H, toe.y - 0.012 * H) - floorY;
       // (Arcade shoes are big: a foot on its way somewhere is picked up, not scuffed along.)
-      const swing = this.arc && !down && planted && this.going > 0.12 && !this.grounded ? 1 : 0;
+      // (Also when he only shuffles or turns on the spot: what counts is that the foot is going somewhere.)
+      const trod = this.trod[s]!;
+      const moves = !snap && dt > 0 && Math.hypot(toe.x - trod.x, toe.z - trod.z) > 0.3 * H * dt;
+      trod.copy(toe);
+      const swing = this.arc && !down && planted && (this.going > 0.12 || moves) && !this.grounded ? 1 : 0;
       this.clear[s] = snap ? 0 : this.clear[s]! + (swing - this.clear[s]!) * (1 - Math.exp(-(swing ? 34 : 26) * dt));
       const up = Math.max(rise, low < 0 ? -low : 0, this.clear[s]! * 0.034 * H - (toe.y - floorY));
       if (sank || off.lengthSq() > 1e-6 || up > 0) this.bend(l, _t.copy(an).add(off).setY(an.y + up), true);
     }
+    this.regrounded();
     // (Feet have weight too, and stay above the floor.)
     if (this.solid && dt > 0) for (const s of [0, 1] as const) this.carryOn(2 + s, s ? BI.footn : BI.footp, s ? BI.thighn : BI.thighp, dt, snap, 28, 0.04);
     // Hands: on what they hold.
@@ -1531,12 +1539,30 @@ export class Athlete {
   private flows = [0, 1, 2, 3].map(() => ({ raw: new THREE.Vector3(), rv: new THREE.Vector3(), shown: new THREE.Vector3(), v: new THREE.Vector3(), off: new THREE.Vector3(), offV: new THREE.Vector3(), on: false }));
   /** Hands have weight: when what is asked of one changes all at once (one move cutting into another), it keeps the speed it
    *  had and swings into the new one. Call it once his arms are where the game wants them. */
-  flow(dt: number, snap: boolean, /** Hands turned to a ball they hold, which stay as they are. */ ball: readonly [boolean, boolean] = NO_HANDS) {
+  flow(dt: number, snap: boolean, /** Hands turned to a ball they hold, which stay as they are. */ ball: readonly [boolean, boolean] = NO_HANDS, /** How quickly they are there. */ w = 20) {
     if (!this.solid || dt <= 0) return;
-    this.carryOn(0, BI.handp, BI.armp, dt, snap, 20);
-    this.carryOn(1, BI.handn, BI.armn, dt, snap, 20);
+    this.carryOn(0, BI.handp, BI.armp, dt, snap, w);
+    this.carryOn(1, BI.handn, BI.armn, dt, snap, w);
     this.keepOut(NO_HANDS, dt, snap);
     this.wrists(ball);
+  }
+  private rootWas = new THREE.Matrix4();
+  private hadGround = false;
+  /** A move on ground of its own puts his middle somewhere else and turns it, while he himself has not moved. What `flows`
+   *  remembers is measured from there, so it is measured again: or every hand and foot would seem to have jumped, and be flung. */
+  private regrounded() {
+    if (!this.solid) return;
+    this.root.updateWorldMatrix(true, false);
+    if (this.ground || this.hadGround) {
+      const by = _km.copy(this.root.matrixWorld).invert().multiply(this.rootWas);
+      const turn = _m3.setFromMatrix4(by);
+      for (const h of this.flows) {
+        for (const v of [h.raw, h.shown]) v.multiplyScalar(this.H).applyMatrix4(by).divideScalar(this.H);
+        for (const v of [h.rv, h.v, h.off, h.offV]) v.applyMatrix3(turn);
+      }
+    }
+    this.hadGround = !!this.ground;
+    this.rootWas.copy(this.root.matrixWorld);
   }
   private watch(i: number, end: number, dt: number) {
     const h = this.flows[i]!;

@@ -13,7 +13,17 @@ DATA = os.path.join(REPO, "src/components/rebuild/athlete/arcade-moves-data.ts")
 
 def everything():
     C, _ = hoops.cleaned()  # (Only for how long today's spin is and which way it goes.)
-    return {**arcade.make(), **arcade_moves.make(C)}
+    o = {**arcade.make(), **arcade_moves.make(C)}
+    # The game carries him while he takes his last steps, flies and lands: a foot is down only while the floor under it stands still.
+    # (The packs' own dunks, layups and jumpers go through the same.)
+    from arcade_dunks import held
+
+    for k, m in o.items():
+        if k[:2] in ("d_", "l_") and "two" in m:
+            o[k] = held(m, m["two"])
+        elif k[:2] == "j_":
+            o[k] = held(m, True, 0.0)
+    return o
 
 
 if __name__ == "__main__":
@@ -44,6 +54,11 @@ if __name__ == "__main__":
         "// Written by scripts/athlete/anim/arcade_build.py. The arcade moves (docs/arcade-style.md): today's names and marks, new shapes.\n"
         f'export const ARCADE_FILE = "{name}";\nexport interface ArcadeClip {{ n: number; o: number; v: readonly [number, number]; loop: boolean; b?: number; marks?: readonly number[] }}\n'
         "export const ARCADE: Readonly<Record<string, ArcadeClip>> = {\n" + rows + "};\n")
+    import json
+
+    # (How far that carries him, for the bar: phones don't get it.)
+    go = {k: np.round(np.c_[c["go"], 0 * c["go"][:, 0]], 4).tolist() for k, c in all_.items() if "go" in c and np.abs(c["go"]).max() > 0.02}
+    open(os.path.join(REPO, "scripts/athlete/go/core-nba.json"), "w", newline="\n").write("{\n" + ",\n".join(f'"{k}": {json.dumps(v, separators=(",", ":"))}' for k, v in go.items()) + "\n}\n")
     print("arcade", len(raw), "bytes", len(all_), "moves", name)
     if "--" in sys.argv:
         import json

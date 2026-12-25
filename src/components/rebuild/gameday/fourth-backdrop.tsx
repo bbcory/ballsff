@@ -12,15 +12,18 @@ import type { Stage } from "./stage3d";
 export function FourthBackdrop({ kit, yl, who }: { kit: Kit; yl: number; /** Arcade look: the real men (kick-unit.ts). */ who?: { off: Lineup; def: Lineup } | undefined }) {
   const gl = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
-    const cv = gl.current;
-    if (!cv) return;
+    const at = gl.current;
+    if (!at) return;
+    let cv: HTMLCanvasElement = at;
     let dead = false;
     let st: Stage | null = null;
+    let back: (() => void) | undefined;
     let raf = 0;
     const { sim } = kickUnit("punt", yl, who);
     void import("./stage3d").then((m) => m.stageReady().then(() => m)).then((m) => {
       if (dead || !m.canStage()) return;
-      st = new m.Stage(cv);
+      const lent = m.borrowStage(cv);
+      [st, cv, back] = [lent.stage, lent.canvas, lent.back];
       let prev = performance.now();
       let clock = 0;
       const loop = (now: number) => {
@@ -39,7 +42,8 @@ export function FourthBackdrop({ kit, yl, who }: { kit: Kit; yl: number; /** Arc
     return () => {
       dead = true;
       cancelAnimationFrame(raf);
-      st?.dispose();
+      st = null;
+      back?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [yl]);

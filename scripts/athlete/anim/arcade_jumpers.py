@@ -8,9 +8,12 @@ import numpy as np
 import acts, rim
 from arcade import BALL
 from arcade_dunks import held as settle
+from arcade_lands import LAND_OF
 from arcade_moves import AIR, HIP, OUT, READY, shot, swing
 from bodymath import *
 from rim import BOTH, BOTHUP, LOAD, OUTR, PUSH, SIDE, WAITER, flip
+
+from arcade_jumpers_more import MORE, more
 
 AIR.update({
     # (out, up, forward, toes down) right, left
@@ -33,25 +36,25 @@ BACK = [(0, (-0.30, 0.78, 0.18), (-0.4, 0.1, 0.9), (0.4, -0.85, 0.2)), (10, (-0.
 def make_raw():
     o = {}
     # ── a man's own form
-    o["j_sling"] = shot(low=0.40, dip=0.40, start=(-0.16, 0.48, 0.18), sett=(-0.26, 0.90, 0.16), top=(-0.21, 1.08, 0.29), air="pin", side=0.35, tilt=-0.12, off=14,
+    o["j_sling"] = dict(low=0.40, dip=0.40, start=(-0.16, 0.48, 0.18), sett=(-0.26, 0.90, 0.16), top=(-0.21, 1.08, 0.29), air="pin", side=0.35, tilt=-0.12, off=14,
         right=[(0, SIDE, HIP), (6, LOAD, HIP), (14, ((-0.55, -0.65, -0.5), (0.2, 0.55, 0.3)), (-0.5, -0.85, -0.1)), (20, ((-0.3, -0.55, -0.78), (0.1, 0.8, 0.2)), (-0.6, -0.7, 0.2))])
-    o["j_heave"] = shot(low=0.37, sett=(0, 1.16, -0.03), top=(0, 1.19, 0.17), start=(0, 0.50, 0.22), air="sit", right=TWO(-1), left=TWO(1), guide=UPBOTH, off=0)
-    o["j_pin"] = shot(low=0.46, dip=0.46, wide=0.085, stag=0.0, air="pin", sett=(-0.04, 1.17, 0.05), top=(-0.04, 1.21, 0.12), start=(-0.05, 0.54, 0.2))
-    o["j_frog"] = shot(low=0.355, dip=0.34, air="frog", wide=0.21)
-    o["j_star"] = shot(low=0.38, air="star", wide=0.20, guide=swing(20, 31, 43), off=6)
-    o["j_heel"] = shot(low=0.385, air="heel", lean=-0.05, sett=(-0.075, 1.11, 0.12))
-    o["j_onehand"] = shot(low=0.39, air="scissor", off=13, guide=BACK, sett=(-0.10, 1.10, 0.12), top=(-0.08, 1.18, 0.18))
+    o["j_heave"] = dict(low=0.37, sett=(0, 1.16, -0.03), top=(0, 1.19, 0.17), start=(0, 0.50, 0.22), air="sit", right=TWO(-1), left=TWO(1), guide=UPBOTH, off=0)
+    o["j_pin"] = dict(low=0.46, dip=0.46, wide=0.085, stag=0.0, air="pin", sett=(-0.04, 1.17, 0.05), top=(-0.04, 1.21, 0.12), start=(-0.05, 0.54, 0.2))
+    o["j_frog"] = dict(low=0.355, dip=0.34, air="frog", wide=0.21)
+    o["j_star"] = dict(low=0.38, air="star", wide=0.20, guide=swing(20, 31, 43), off=6)
+    o["j_heel"] = dict(low=0.385, air="heel", lean=-0.05, sett=(-0.075, 1.11, 0.12))
+    o["j_onehand"] = dict(low=0.39, air="scissor", off=13, guide=BACK, sett=(-0.10, 1.10, 0.12), top=(-0.08, 1.18, 0.18))
     # ── going somewhere, or away from somebody
-    o["j_left"] = shot(low=0.39, tilt=0.42, lean=0.12, air="outR", sett=(0.02, 1.08, 0.13), top=(0.06, 1.13, 0.19), guide=swing(20, 31, 43), off=8)
-    o["j_right"] = shot(low=0.39, tilt=-0.42, lean=0.12, air="outL", sett=(-0.24, 1.05, 0.13), top=(-0.25, 1.11, 0.19), off=12)
-    o["j_lean"] = shot(low=0.39, lean=-0.42, air="heel", land=0.08, sett=(-0.07, 1.04, 0.30), top=(-0.07, 1.09, 0.38), guide=swing(20, 31, 43), off=6)
-    o["j_oneleg"] = shot(low=0.40, lean=0.44, air="one", land=0.05, sett=(-0.07, 1.11, 0.02), top=(-0.07, 1.16, 0.06), start=(-0.05, 0.62, 0.2), dip=0.55, off=9)
-    o["j_apart"] = shot(L=9, R=21, N=32, E=44, low=0.37, lean=0.26, air="scissor", wide=0.19, stag=0.09, land=0.06, off=8)
+    o["j_left"] = dict(low=0.39, tilt=0.42, lean=0.12, air="outR", sett=(0.02, 1.08, 0.13), top=(0.06, 1.13, 0.19), guide=swing(20, 31, 43), off=8)
+    o["j_right"] = dict(low=0.39, tilt=-0.42, lean=0.12, air="outL", sett=(-0.24, 1.05, 0.13), top=(-0.25, 1.11, 0.19), off=12)
+    o["j_lean"] = dict(low=0.39, lean=-0.42, air="heel", land=0.08, sett=(-0.07, 1.04, 0.30), top=(-0.07, 1.09, 0.38), guide=swing(20, 31, 43), off=6)
+    o["j_oneleg"] = dict(low=0.40, lean=0.44, air="one", land=0.05, sett=(-0.07, 1.11, 0.02), top=(-0.07, 1.16, 0.06), start=(-0.05, 0.62, 0.2), dip=0.55, off=9)
+    o["j_apart"] = dict(L=9, R=21, N=32, E=44, low=0.37, lean=0.26, air="scissor", wide=0.19, stag=0.09, land=0.06, off=8)
     # shown, pulled down under a hand, and up again
-    o["j_double"] = shot(low=0.39, air="tuck", ball=[(0, (-0.07, 0.47, 0.22)), (4, (-0.10, 0.36, 0.21)), (8, (-0.07, 0.80, 0.24)), (11, (-0.07, 1.08, 0.18)), (14, (-0.04, 0.78, 0.27)), (17, (-0.07, 1.09, 0.15))],
+    o["j_double"] = dict(low=0.39, air="tuck", ball=[(0, (-0.07, 0.47, 0.22)), (4, (-0.10, 0.36, 0.21)), (8, (-0.07, 0.80, 0.24)), (11, (-0.07, 1.08, 0.18)), (14, (-0.04, 0.78, 0.27)), (17, (-0.07, 1.09, 0.15))],
         right=[(0, SIDE, HIP), (5, LOAD, HIP), (11, WAITER, (-0.5, -0.4, 0.75)), (14, BOTH, (-0.9, -0.4, 0.1)), (17, WAITER, (-0.45, -0.3, 0.85)), (20, PUSH, (-0.4, -0.3, 0.85))])
     # from the logo: all of him behind it, and he runs through the landing
-    o["j_logo"] = shot(low=0.335, dip=0.30, lean=-0.18, air="kick", land=0.14, sett=(-0.09, 1.02, 0.20), top=(-0.07, 1.15, 0.28), start=(-0.10, 0.42, 0.2), wide=0.19, stag=0.10)
+    o["j_logo"] = dict(low=0.335, dip=0.30, lean=-0.18, air="kick", land=0.14, sett=(-0.09, 1.02, 0.20), top=(-0.07, 1.15, 0.28), start=(-0.10, 0.42, 0.2), wide=0.19, stag=0.10)
     return o
 
 
@@ -78,7 +81,7 @@ def make():
     was = rim.BALL, acts.BALL
     rim.BALL = acts.BALL = BALL
     try:
-        return {k: settle(m, True, 0.0) for k, m in make_raw().items()}
+        return {k: settle(shot(down=LAND_OF.get(k), **v), True, 0.0) for k, v in {**make_raw(), **more()}.items()}
     finally:
         rim.BALL, acts.BALL = was
 
@@ -88,4 +91,4 @@ if __name__ == "__main__":
     import pack
 
     o = make()
-    pack.write("nba-jumpers", {k: dict(o[k], like=a, name=b) for k, (a, b) in NAMES.items()})
+    pack.write("nba-jumpers", {k: dict(o[k], like=a, name=b) for k, (a, b) in {**NAMES, **MORE}.items()})

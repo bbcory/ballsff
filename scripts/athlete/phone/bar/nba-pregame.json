@@ -9,10 +9,15 @@
  "pg_line": [],
  "pg_tunnel": [],
  "pg_fives": [],
+ "pg_palm": [],
  "pg_intro": [],
  "pg_pose": [],
  "pg_huddle": [],
  "pg_hands": [],
  "pg_tipwait": [],
+ "pg_set": [],
+ "pg_lean": [],
+ "pg_half": [],
+ "pg_hold": [],
  "pg_tip": []
 }

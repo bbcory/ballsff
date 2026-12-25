@@ -142,8 +142,15 @@ export interface Pie {
 export interface SliceAbility {
   id: string;
   name: string;
+  /** Its icon, by name (components/career/glyphs.ts). No two in a position share one. */
+  icon: string;
   /** What it does, in plain words. */
   note: string;
+}
+/** One thing an ability changes, as a person reads it: "Contested catches", "+8%". */
+export interface AbilityEffect {
+  label: string;
+  v: string;
 }
 /** One slice of a pie: the attributes it limits and what cutting it big gives him. */
 export interface Slice {
@@ -253,6 +260,12 @@ export interface BuilderTable {
   archetype(b: Build): { name: string; note: string };
   /** Markers beside a slider: what opens at which rating. */
   unlocks(k: string): { at: number; kind: "animation" | "badge" | "ability"; label: string }[];
+  /** What an ability is worth at a rarity, in the game's own numbers. */
+  effects(id: string, tier: number): AbilityEffect[];
+  /** What fills the takeover meter fastest for a main ability from this slice. */
+  fills(slice: string): string[];
+  /** How long a takeover lasts at a rarity. */
+  lasts(tier: number): string;
   /** Up to three real players this build plays like (names only). */
   like(b: Build): string[];
   /** Ready-made builds. `build` has a pie, and its points spent. */
