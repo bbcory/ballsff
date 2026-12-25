@@ -952,16 +952,6 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
   const ev = read.base * (read.three ? 3 : 2);
   if (real < 1.3) return shoot();
 
-  if (stunting(sim) && !a.tell && cpuGlass(sim, h)) return;
-  // Up the floor, or out on the break: just go.
-  if (rim > 25.8 && !a.tell && (rim > 29 || gap > 3.4)) {
-    run(front && gap < 5 && d ? 0.9 * roomier(h, d, ux, uy) : 0);
-    a.think = Math.max(a.think, sim.n + 4);
-    if (!sim.breaking() || sim.n % 12 !== 0) return;
-  }
-  // At the rim he finishes.
-  if (read.kind === "dunk" || (rim < 5 && (open > -0.85 || real < 5))) return shoot();
-
   const wanted = (m: Ent) => {
     const risk = sim.passRisk(h, m).p;
     if (risk > 0.3) return -9;
@@ -990,6 +980,32 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
     if (fake) a.faked = sim.n;
     a.tell = { k: "pass", e: h.i, to: m.i, dx: (m.x - h.x) / len, dy: (m.y - h.y) / len, move: "hesi", t: 0, T, fake, n: sim.n };
   };
+
+
+  // Career: he called for it. Whatever the man with the ball is doing (bringing it up, driving, waiting), an open man who asks
+  // gets it, at once. Covered, he has to get open first: he is heard for as long as the call lasts.
+  // (How well they know each other is how quickly he looks up, and how tight a pass he'll try. Never whether he listens.)
+  if (mate && calling && (!a.tell || a.tell.k === "move" || a.tell.to !== mate.i) && !(rim < 6 && open > -0.2)) {
+    const since = sim.n - sim.asked.ball;
+    const heard = Math.round(clamp(16 - sim.cred * 0.13, 3, 15));
+    const risk = sim.passRisk(h, mate).p;
+    const room = sim.openness(mate);
+    if (since >= heard && risk <= 0.24 + sim.cred * 0.0012 && room > -0.15 - sim.cred * 0.002) {
+      sim.asked.ball = -999;
+      sim.drive = 0;
+      return pass(mate, true);
+    }
+  }
+
+  if (stunting(sim) && !a.tell && cpuGlass(sim, h)) return;
+  // Up the floor, or out on the break: just go.
+  if (rim > 25.8 && !a.tell && (rim > 29 || gap > 3.4)) {
+    run(front && gap < 5 && d ? 0.9 * roomier(h, d, ux, uy) : 0);
+    a.think = Math.max(a.think, sim.n + 4);
+    if (!sim.breaking() || sim.n % 12 !== 0) return;
+  }
+  // At the rim he finishes.
+  if (read.kind === "dunk" || (rim < 5 && (open > -0.85 || real < 5))) return shoot();
 
   const tell = a.tell;
   if (tell) {

@@ -18,7 +18,7 @@ import type { AttrKey, Attrs } from "@/lib/rebuild/types";
 import type { Body, Build, BuilderTable, FootballPos, Pie, Ratings } from "../../contract";
 import { fill } from "../../math";
 import { animUnlocks } from "./anims";
-import { badgeSlices, badgeUnlocks } from "./badges";
+import { badgeSlices, badgeUnlocks, effectsOf, fillsFrom, HEAT_DOWNS } from "./badges";
 import { LIKE } from "./like-data";
 import { BODY_SETS, skillSets } from "../../pie";
 import { bodyOf, nameOf, SETS, SKILL } from "./slices";
@@ -466,6 +466,9 @@ function makeTable(s: Spec): BuilderTable {
     },
     overall,
     archetype,
+    effects: (id, tier) => effectsOf(s.pos, id, tier),
+    fills: (slice) => fillsFrom(s.pos, slice),
+    lasts: (tier) => `${HEAT_DOWNS[Math.max(1, tier) - 1]} snaps`,
     unlocks: (k) => [...badgeUnlocks(s.pos, k), ...animUnlocks(s.pos, k), ...(UNLOCKS[s.pos]?.[k] ?? [])].sort((a, b) => a.at - b.at),
     like,
     starters: [],

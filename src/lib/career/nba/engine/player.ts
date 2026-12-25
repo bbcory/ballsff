@@ -87,6 +87,7 @@ export function toGame(p: CareerPlayer, outfit = "home"): PPlayer {
   const c = carried(TABLES[p.pos as HoopsPos], p);
   if (c) {
     cx.sig = c.main.ability.id;
+    cx.kind = c.main.slice.k;
     const hot = hotOf(c.main.ability.id, c.main.tier);
     if (hot) cx.hot = hot;
     cx.two = boostOf([c.second, ...(c.edge ? [c.edge] : [])].map((x) => ({ id: x.ability.id, tier: x.tier })));

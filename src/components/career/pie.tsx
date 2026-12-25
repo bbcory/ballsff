@@ -1,12 +1,13 @@
 /** Career — the pies: picking one, what it opens, the abilities that come with it, and the badge points it's worth. */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Lock } from "lucide-react";
-import { RARITIES, type Build, type BuilderTable, type CareerPlayer, type EngineKit, type Pie, type Slice } from "@/lib/career/contract";
+import { Check, Lock } from "lucide-react";
+import { RARITIES, type Build, type BuilderTable, type CareerPlayer, type EngineKit, type Pie, type Ratings, type Slice } from "@/lib/career/contract";
 import { maxPoints } from "@/lib/career/badge-points";
 import { bestOverall, blankBuild, maxOf } from "@/lib/career/math";
 import { abilitiesOf, bodyName, choicesOf, evenPie, pieOf, ranked, sliceOk, tierNow, topTier, type Held, type PieKind } from "@/lib/career/pie";
 import { haptic } from "@/lib/haptics";
 import { Chips } from "./bits";
+import { Emblem } from "./takeover";
 
 const color = (i: number) => `var(--pie-${i + 1})`;
 const pt = (pct: number, r: number): [number, number] => [50 + r * Math.sin((pct / 100) * 2 * Math.PI), 50 - r * Math.cos((pct / 100) * 2 * Math.PI)];
@@ -66,18 +67,76 @@ const Level = ({ n }: { n: number }) => (
   </span>
 );
 
-function Ability({ kind, held, i, on, onPick, children }: { kind: string; held: Held; i: number; on?: boolean; onPick?: () => void; children?: ReactNode }) {
+/** What it changes, in the game's own numbers: at the rarity he has (or starts at), and at the best his pie allows. */
+function Effects({ table: t, held, now }: { table: BuilderTable; held: Held; /** The rarity he has now; a new player starts at Bronze. */ now: number }) {
+  const top = topTier(held);
+  const [a, z] = [t.effects(held.ability.id, now), t.effects(held.ability.id, top)];
+  const grows = a.some((x, i) => x.v !== z[i]?.v);
+  return (
+    <span className="cr-fx">
+      {grows && (
+        <span className="cr-fx-head">
+          <span>{RARITIES[now - 1]}</span>
+          <span>{RARITIES[top - 1]}</span>
+        </span>
+      )}
+      {a.map((x, i) => (
+        <span key={x.label} className="cr-fx-row">
+          <span>{x.label}</span>
+          <b>{x.v}</b>
+          {grows && <b data-top="1">{z[i]?.v}</b>}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** One ability. Closed: its emblem, name and what it does. Open (the one he has): the numbers, what fills it, how long it lasts. */
+function Ability({ table: t, held, kind, takeover, now, open, on, label, fresh, onPick }: { table: BuilderTable; held: Held; kind: PieKind; takeover?: boolean; now: number; open: boolean; on?: boolean; /** Say which category it's from (when it isn't under a heading). */ label?: boolean; /** Not made yet: it starts here. */ fresh?: boolean; onPick?: () => void }) {
+  const i = t.pies[kind].indexOf(held.slice);
+  const top = topTier(held);
+  const pure = held.ability.id.startsWith("pure.");
+  const [short, long] = [t.lasts(now), t.lasts(top)];
   const body = (
     <>
-      <span className="flex items-center justify-between gap-3">
-        <span className="cr-ability-kind">
-          {kind}, from {held.slice.name.toLowerCase()}
+      <span className="cr-ability-top">
+        <Emblem icon={held.ability.icon} i={i} kind={kind} {...(takeover ? { solid: true } : {})} />
+        <span className="min-w-0 flex-1">
+          {(label || pure) && (
+            <span className="cr-ability-kind">
+              {label && held.slice.name}
+              {label && pure && ", "}
+              {pure && (label ? "specialists only" : "Specialists only")}
+            </span>
+          )}
+          <b>{held.ability.name}</b>
         </span>
-        <Level n={held.level} />
+        {onPick && <span className="cr-ability-pick" data-on={on ? "1" : undefined}>{on && <Check aria-hidden />}</span>}
       </span>
-      <b>{held.ability.name}</b>
       <span className="cr-ability-note">{held.ability.note}</span>
-      {children && <small>{children}</small>}
+      {open && (
+        <span className="cr-ability-more">
+          <Effects table={t} held={held} now={now} />
+          {takeover && (
+            <span className="cr-ability-facts">
+              <span>
+                <small>Fills fastest when you</small>
+                {t.fills(held.slice.k).map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join(", ")}
+              </span>
+              <span>
+                <small>Stays on for</small>
+                {short === long ? short : `${short}, up to ${long} at ${RARITIES[top - 1]}`}
+              </span>
+            </span>
+          )}
+          <span className="cr-ability-grow">
+            <Level n={held.level} />
+            <span>
+              {now >= top ? `${RARITIES[top - 1]}, as far as your pie takes it.` : `${fresh ? "Starts at " : ""}${RARITIES[now - 1]}${fresh ? "" : " now"}. Your ${held.slice.name.toLowerCase()} ratings grow it to ${RARITIES[top - 1]}, the most a ${held.pct}% slice allows.`}
+            </span>
+          </span>
+        </span>
+      )}
     </>
   );
   const style = { "--c": color(i) } as CSSProperties;
@@ -89,6 +148,41 @@ function Ability({ kind, held, i, on, onPick, children }: { kind: string; held: 
     <div className="cr-ability" style={style}>
       {body}
     </div>
+  );
+}
+
+/** How a takeover works, with his own one as the example. */
+function HowTakeovers({ table: t, held, now }: { table: BuilderTable; held: Held; now: number }) {
+  const i = t.pies.skill.indexOf(held.slice);
+  const hoops = t.lasts(1).includes("second");
+  const steps: [string, string][] = [
+    ["Fill it", `Good plays fill the meter, and plays from your category (${held.slice.name.toLowerCase()}) fill it fastest. ${hoops ? "Turnovers and forced shots" : "Bad mistakes"} drain it.`],
+    ["It turns on", "When it's full it switches on by itself. There's no button to press."],
+    ["Use it", `Your icon glows under your player for ${t.lasts(now)}. Then the meter starts over from empty.`],
+  ];
+  return (
+    <section className="cr-how" style={{ "--c": color(i) } as CSSProperties}>
+      <div className="cr-how-stage" aria-hidden>
+        <span className="cr-how-floor">
+          <Emblem icon={held.ability.icon} i={i} solid />
+        </span>
+        <svg viewBox="0 0 40 78" className="cr-how-man">
+          <path d="M20 2a7 7 0 1 1 0 14a7 7 0 1 1 0-14zM12 19h16c3.5 0 6 2.3 6.700 5.5l3 14.5c.7 3.600-4.3 4.900-5.200 1.3L30 30.5V72c0 4.700-7 4.700-7.5.2L20.600 50h-1.200l-1.900 22.200C17 76.700 10 76.700 10 72V30.5L7.5 40.3C6.600 43.900 1.600 42.600 2.3 39l3-14.5C6 21.3 8.5 19 12 19z" />
+        </svg>
+      </div>
+      <h2>How takeovers work</h2>
+      <ol>
+        {steps.map(([title, text], n) => (
+          <li key={title}>
+            <i aria-hidden>{n + 1}</i>
+            <span>
+              <b>{title}</b>
+              {text}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -202,23 +296,45 @@ export function PiePicker({ table: t, build: b, kind, engine, onPie }: { table: 
 }
 
 /** Choosing his two abilities from what his archetype has. */
-export function AbilityPicker({ table: t, pie, onPie }: { table: BuilderTable; pie: Pie; onPie: (p: Pie) => void }) {
+/** Side by side by what they belong to: finishing, shooting, and so on. */
+const byslice = (list: Held[]) => {
+  const out = new Map<string, Held[]>();
+  for (const h of list) out.set(h.slice.k, [...(out.get(h.slice.k) ?? []), h]);
+  return [...out.values()];
+};
+export function AbilityPicker({ table: t, pie, now, onPie }: { table: BuilderTable; pie: Pie; /** A player who already exists: his ratings, for how far each has grown. */ now?: Ratings; onPie: (p: Pie) => void }) {
   const has = abilitiesOf(t, pie);
   const choices = choicesOf(t, pie);
-  const at = (h: Held) => t.pies.skill.indexOf(h.slice);
+  const at = (h: Held) => (now ? tierNow(h, now) : 1);
+  const group = (list: Held[], takeover: boolean, mine: string, pick: (id: string) => void) =>
+    byslice(list).map((hs) => (
+      <section key={hs[0]!.slice.k} className="cr-ability-group" style={{ "--c": color(t.pies.skill.indexOf(hs[0]!.slice)) } as CSSProperties}>
+        <h3>
+          <i aria-hidden />
+          {hs[0]!.slice.name}
+        </h3>
+        {hs.map((h) => (
+          <Ability key={h.ability.id} table={t} held={h} kind="skill" takeover={takeover} now={at(h)} fresh={!now} open={mine === h.ability.id} on={mine === h.ability.id} onPick={() => pick(h.ability.id)} />
+        ))}
+      </section>
+    ));
   return (
-    <>
-      <h2 className="rx-h !mb-1 !mt-0">Main ability</h2>
-      <p className="cr-fine !mb-2.5 !mt-0">Good plays charge it, then it switches on for a while.</p>
-      <div className="grid gap-2.5">
-        {choices.main.map((h) => <Ability key={h.ability.id} kind={`Level ${h.level}`} held={h} i={at(h)} on={has.main.ability.id === h.ability.id} onPick={() => onPie({ ...pie, main: h.ability.id })} />)}
-      </div>
-      <h2 className="rx-h !mb-1">Second ability</h2>
-      <p className="cr-fine !mb-2.5 !mt-0">Smaller, and always on.</p>
-      <div className="grid gap-2.5">
-        {choices.second.map((h) => <Ability key={h.ability.id} kind={`Level ${h.level}`} held={h} i={at(h)} on={has.second.ability.id === h.ability.id} onPick={() => onPie({ ...pie, second: h.ability.id })} />)}
-      </div>
-    </>
+    <div className="cr-abilities">
+      <HowTakeovers table={t} held={has.main} now={at(has.main)} />
+      <h2 className="rx-h !mb-1">Pick your takeover</h2>
+      <p className="cr-fine !mb-3 !mt-0">You carry one. Tap one to see its numbers.</p>
+      {group(choices.main, true, has.main.ability.id, (main) => onPie({ ...pie, main }))}
+      <h2 className="rx-h !mb-1">Pick your always-on ability</h2>
+      <p className="cr-fine !mb-3 !mt-0">Smaller than a takeover, but it works on every play. Nothing to fill.</p>
+      {group(choices.second, false, has.second.ability.id, (second) => onPie({ ...pie, second }))}
+      {has.edge && (
+        <>
+          <h2 className="rx-h !mb-1">Your body edge</h2>
+          <p className="cr-fine !mb-3 !mt-0">This one comes with your body pie, and it's always on.</p>
+          <Ability table={t} held={has.edge} kind="body" now={at(has.edge)} fresh={!now} label open />
+        </>
+      )}
+    </div>
   );
 }
 
@@ -249,10 +365,6 @@ export function BodyLimits({ table: t, build: b, plain }: { table: BuilderTable;
 /** On his Player tab: his abilities and how far each has come, and the pies he was built with. */
 export function PieView({ table: t, player: p, onChange }: { table: BuilderTable; player: CareerPlayer & { pie: Pie }; /** Only between seasons: choosing different abilities. */ onChange?: () => void }) {
   const has = abilitiesOf(t, p.pie);
-  const grown = (h: Held) => {
-    const [now, top] = [tierNow(h, p.now), topTier(h)];
-    return now >= top ? `${RARITIES[now - 1]}. That's as far as your archetype takes it.` : `${RARITIES[now - 1]} now, up to ${RARITIES[top - 1]} as your ratings there go up.`;
-  };
   const pie = (kind: PieKind, title: string) => (
     <div>
       <PieChart slices={t.pies[kind]} cut={p.pie[kind]} lead={ranked(t, p.pie, kind).slice(0, kind === "skill" ? 2 : 1).map((x) => x.slice.k)} label={title} className="!w-full" />
@@ -271,9 +383,11 @@ export function PieView({ table: t, player: p, onChange }: { table: BuilderTable
   return (
     <>
       <div className="grid gap-2.5">
-        <Ability kind="Main ability" held={has.main} i={t.pies.skill.indexOf(has.main.slice)}>{grown(has.main)}</Ability>
-        <Ability kind="Second ability" held={has.second} i={t.pies.skill.indexOf(has.second.slice)}>{grown(has.second)}</Ability>
-        {has.edge && <Ability kind="Body edge" held={has.edge} i={t.pies.body.indexOf(has.edge.slice)}>{grown(has.edge)}</Ability>}
+        <h3 className="cr-ability-label">Takeover</h3>
+        <Ability table={t} held={has.main} kind="skill" takeover now={tierNow(has.main, p.now)} label open />
+        <h3 className="cr-ability-label">Always on</h3>
+        <Ability table={t} held={has.second} kind="skill" now={tierNow(has.second, p.now)} label open />
+        {has.edge && <Ability table={t} held={has.edge} kind="body" now={tierNow(has.edge, p.now)} label open />}
       </div>
       {onChange ? (
         <button type="button" onClick={onChange} className="rx-alt mt-3">

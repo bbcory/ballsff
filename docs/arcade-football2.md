@@ -34,7 +34,7 @@ picture level has dropped below the second step, with reduced motion on, or once
 To drop it: take out the `opening` lines in the two game screens.
 
 Basketball has its own (`src/components/rebuild/nba/gameday/pregame/basketball-show.ts`): the home star through his teammates' hands, hands in,
-and the jump ball, 5.8 seconds, won by the team the game has already given the ball. Same rules, same tap. `practice.tsx` asks for it
+and the jump ball, just under six seconds, won by the team the game has already given the ball. Everybody then runs to the very spot the game begins from, and the camera to where its own opening does, so nothing jumps at the cut. Same rules, same tap. `practice.tsx` asks for it
 in a one-off game against the computer; a franchise or career game passes `opening` for its first stretch, so it comes before the card
 that says who has had it since the tip, with nothing on the boards yet. The court draws a stand-in (`court3d.ts` `before`), and the game
 opens afterwards exactly as it does without it. Every frame of it: `/hoops2/tip.html?arcade=1` on the bench.

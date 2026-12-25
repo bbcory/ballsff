@@ -10,7 +10,7 @@
  * decides inside them. Tuning numbers that touch make chances live in shot.ts next to the engine's own.
  */
 import type { LookPatch } from "./appearance";
-import { anOf, DUNK_STEPS, EURO_OPEN, FADE_DRIFT, FADE_OPEN, fineOf, FLOATER_BLOCK, fxOf, SHARES, HANDLES, HOOK_BLOCK, RELEASE, REVERSE_BLOCK, SIG_CHARGE, SIG_STEPS, type BadgeId, type CareerExt, type CareerRules } from "./career";
+import { anOf, DOWNHILL_SPEED, DUNK_STEPS, EURO_OPEN, FADE_DRIFT, FADE_OPEN, fineOf, FLOATER_BLOCK, fxOf, SHARES, HANDLES, HOOK_BLOCK, RELEASE, REVERSE_BLOCK, CHARGE_BY, CHARGE_OWN, SIG_CHARGE, SIG_STEPS, type BadgeId, type CareerExt, type CareerRules } from "./career";
 import { makeRng, type Rng } from "@/lib/games/rng";
 import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
@@ -1487,6 +1487,9 @@ export class HoopSim {
     return undefined;
   }
 
+  /** Whoever was on the shooter when the last shot went up, close enough for a miss to be his stop. */
+  private stopBy = -1;
+
   /** Arcade: he leaves the floor (`ahead` steps ago, for a press that was late getting here). */
   takeOff(d: Ent, ahead = 0) {
     d.jump = 28 - ahead;
@@ -1683,6 +1686,10 @@ export class HoopSim {
       this.charge(e, "forced");
     }
     this.lastGrade = tm.grade;
+    // Who was on him as it went up: a miss is that man's stop (by the time it lands he has gone to rebound).
+    const on = this.ents[e.man];
+    const gap = on && on.side !== e.side ? Math.hypot(on.x - e.x, on.y - e.y) : 99;
+    this.stopBy = !isFt && (gap < 3.6 || (gap < 5.2 && (on!.jump > 0 || on!.hands > 0))) ? on!.i : -1;
     this.events.push({ k: "release", n: this.n, e: e.i, grade: tm.grade, err: tm.err, delta: tm.delta, chance, base: read.base, kind: s.kind, three: read.three, dist: read.dist, auto: s.auto });
     if (blocker) {
       // Swatted: the ball is knocked away a few steps out of his hand.
@@ -1783,7 +1790,9 @@ export class HoopSim {
     const c = this.career;
     if (!c || !e || e.team !== c.team || e.pl.id !== c.id || !e.pl.cx?.sig || this.n < this.sigUntil) return;
     if (!e.pl.cx.hot && !fxOf(e.pl, e.pl.cx.sig as BadgeId)) return;
-    this.sigHeat = clamp(this.sigHeat + SIG_CHARGE[what], 0, 100);
+    const add = SIG_CHARGE[what];
+    const kind = e.pl.cx.kind;
+    this.sigHeat = clamp(this.sigHeat + (add > 0 && kind ? add * (CHARGE_OWN[kind]?.includes(what) ? CHARGE_BY.own : CHARGE_BY.other) : add), 0, 100);
     if (this.sigHeat >= 100) {
       this.sigHeat = 0;
       this.sigUntil = this.n + SIG_STEPS;
@@ -1957,7 +1966,12 @@ export class HoopSim {
         defend(this, 1);
         if (flowing(this)) getBack(this);
         if (this.arc) arcFeet(this);
-        if (this.ball.state === "held" && --this.clock <= 0) this.turnover("clock", null, null);
+        // (Arcade: it runs while a pass is on its way too, like a real one: it used to stand still for every pass. Only a shot stops
+        // it, and it goes off once somebody has the ball.)
+        if (this.arc) {
+          if (this.ball.state === "held" || this.ball.state === "pass") this.clock--;
+          if (this.clock <= 0 && this.ball.state === "held") this.turnover("clock", null, null);
+        } else if (this.ball.state === "held" && --this.clock <= 0) this.turnover("clock", null, null);
       }
     }
     if (this.phase === "final") return;
@@ -2345,7 +2359,7 @@ export class HoopSim {
     } else {
       const legs = this.game ? 0.9 + 0.1 * (this.energy[e.team][e.ri] ?? 1) : 1;
       const top0 = topOf(e.pl, has) * legs * (e.side === 1 && this.mode === "half" ? (hurrying(this, e) ? 1 : mine && this.steering(1) ? DEF_SPEED_MINE : DEF_SPEED) * scale(e.pl.a.pdf, 0.004, 0.9, 1.09) : 1) * (e.stun > 0 ? 0.18 : 1) * (e.burst > 0 && has ? scale(e.pl.a.hnd, 0.003, 1.04, 1.17) : 1) * (e.hands > 0 ? 0.82 : 1) * (e.hot || lobbed || e.cut > 0 ? 1.06 : 1) * (this.arc ? (e.side === 0 && (this.breaking() || (flowing(this) && this.ball.y > CT.half)) ? ARC.fly : ARC.speed) * (e.side === 1 && !mine ? ARC.slide : 1) * (onFire(this, e.team) ? ARC.fireSpeed : 1) : 1) * (e.lock && has ? 0.25 : 1);
-      const top = this.career ? top0 * (1 + (has ? this.sig(e.pl, "sig.downhill") : this.bx(e.pl, "sprinter")) + (e.side === 1 && this.handler()?.man === e.i ? this.bx(e.pl, "clamps") : 0)) : top0;
+      const top = this.career ? top0 * (1 + (has ? this.sig(e.pl, "sig.downhill") * DOWNHILL_SPEED : this.bx(e.pl, "sprinter")) + (e.side === 1 && this.handler()?.man === e.i ? this.bx(e.pl, "clamps") : 0)) : top0;
       let thumb = false;
       let tx: number;
       let ty: number;
@@ -2664,7 +2678,7 @@ export class HoopSim {
       if (passer && passer.side === e.side) passer.st.ast++;
       this.credit(e, 3);
       if (this.career && e.team === this.career.team && e.pl.id === this.career.id) this.handPts += pts;
-      this.charge(e, f.kind === "dunk" ? "dunk" : f.three ? "three" : "make");
+      this.charge(e, f.kind === "dunk" ? "dunk" : f.kind === "layup" ? "rim" : f.three ? "three" : "make");
       if (passer && passer.side === e.side) {
         this.credit(passer, 4);
         this.charge(passer, "assist");
@@ -2696,7 +2710,10 @@ export class HoopSim {
     if (this.blockBy >= 0) {
       if (!stunting(this) || !this.events.some((x) => x.k === "block" && x.by === this.blockBy && this.n - x.n < 60)) this.events.push({ k: "block", n: this.n, e: e.i, by: this.blockBy });
     }
-    else this.events.push({ k: "miss", n: this.n, e: e.i, air: f.air, kind: f.kind });
+    else {
+      this.events.push({ k: "miss", n: this.n, e: e.i, air: f.air, kind: f.kind });
+      if (!foul && this.stopBy >= 0) this.charge(this.ents[this.stopBy], "stop");
+    }
     if (this.mode !== "half") return;
     if (foul) return this.whistle(e, this.ents[foul[1]]!, foul[2]);
     // Up for grabs.

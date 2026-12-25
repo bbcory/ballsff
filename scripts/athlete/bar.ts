@@ -412,6 +412,8 @@ function lies(sport: Sport, id: string): boolean {
   ath.finish(new Drive(), dt, true);
   return ath.bones[0]!.position.y < 0.3 * H;
 }
+/** Moves that are meant to be hardly anything: a passer turning his head to look a man off. */
+const SLIGHT = new Set(["qbLookL", "qbLookR"]);
 const SWAP = [0, 1, 3, 2, 5, 4, 7, 6, 9, 8];
 const apart = (a: Float32Array, b: Float32Array, flip: boolean) => {
   let s = 0;
@@ -482,7 +484,7 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     if (w.side.d > BAR.wrist.side) why.push(`${w.side.at}: bent sideways ${Math.round(w.side.d)} degrees`);
     if (w.twist.d > BAR.wrist.twist) why.push(`${w.twist.at}: twisted ${Math.round(w.twist.d)} degrees`);
     if (!down && s.feet.d < BAR.feet) why.push(`shoes through each other (${s.feet.at})`);
-    if (own < BAR.alike && list.length > 1) why.push(`looks like ${near}`);
+    if (own < BAR.alike && list.length > 1 && !SLIGHT.has(m.id)) why.push(`looks like ${near}`);
     return { id: m.id, name: m.name, pass: !why.length, why, got: { jerks: s.jerks.length, worst: worst?.g ?? 0, jump: +s.jump.toFixed(3), slide: +slide.toFixed(2), deep: +s.deep.d.toFixed(3), legs: +s.legs.d.toFixed(3), ball: +s.ball.d.toFixed(3), still: +s.still.toFixed(2), wIn: Math.round(s.wrist.in.d), wBack: Math.round(s.wrist.back.d), wSide: Math.round(s.wrist.side.d), wTwist: Math.round(s.wrist.twist.d), plank: +s.plank.d.toFixed(2), cocked: +s.cocked.d.toFixed(2), feet: +s.feet.d.toFixed(3), own: +own.toFixed(3) } };
   });
 }

@@ -7,12 +7,13 @@
  * in games (`feats`, counted by down.ts), needs the ratings (and sometimes the body) for each rarity, and only works
  * when it is in his loadout. Real players get theirs worked out from their ratings (`badgesOf`), best five.
  */
+import { BREAK } from "@/lib/rebuild/play/sim";
 import { ABILITY, type Ability } from "@/lib/rebuild/play/stars";
 import { wornTier } from "../../badge-points";
 import { carried } from "../../pie";
 import { badgeSlice, bodyOf, SKILL } from "./slices";
 import type { Player } from "@/lib/rebuild/types";
-import type { BadgeDef, Body, CareerPlayer, CareerPos, FootballPos, Ratings, Tier } from "../../contract";
+import type { AbilityEffect, BadgeDef, Body, CareerPlayer, CareerPos, FootballPos, Ratings, Tier } from "../../contract";
 
 type V5 = [number, number, number, number, number];
 type BodyNeed = NonNullable<BadgeDef["tiers"][number]["body"]>;
@@ -195,7 +196,7 @@ const SIG: { ab: Ability; positions: FootballPos[]; attrs: [string, string?] }[]
   { ab: "hawk", positions: ["S"], attrs: ["bsk", "zon"] },
 ];
 /** Downs the heat lasts at each rarity. */
-export const HEAT_DOWNS: V5 = [2, 3, 4, 5, 6];
+export const HEAT_DOWNS: V5 = [4, 5, 6, 7, 8];
 const sigId = (ab: Ability) => `sig-${ab}`;
 
 function sigDef(x: (typeof SIG)[number]): BadgeDef {
@@ -237,8 +238,8 @@ const add = (into: Perks, s: Spec, tier: number) => {
   into[s.perk] = into[s.perk] ? Math.max(into[s.perk] as number, v) + Math.min(into[s.perk] as number, v) * 0.5 : v;
 };
 
-const SECOND_WORTH = 0.8;
-const HOT_WORTH = 1.5;
+const SECOND_WORTH = 1.1;
+const HOT_WORTH = 2;
 /** The perks a list of badges is worth at a rarity, times `by` (two badges on one perk count the better one). */
 const worth = (ids: string[], tier: number, by: number): Perks => {
   const out: Perks = {};
@@ -296,9 +297,91 @@ export function perksOfReal(p: Player): Perks {
   return out;
 }
 
+// ---- what an ability is worth, in words
+
+const up = (v: number) => `+${v < 0.0995 ? Math.round(v * 1000) / 10 : Math.round(v * 100)}%`;
+const down = (v: number) => up(v).replace("+", "−");
+const sec = (v: number) => `${v.toFixed(2)} sec`;
+/** A battle at a break or at the line, as the rating points it is worth (sim.ts BREAK). */
+const like = (v: number) => `+${Math.round(v / BREAK.perPoint)} rating`;
+const READS: Record<string, [label: string, v: (v: number) => string]> = {
+  pressAcc: ["Accuracy lost under pressure", down],
+  moveAcc: ["Accuracy lost on the move", down],
+  deepAcc: ["Misses on deep throws", down],
+  shortAcc: ["Misses on short throws", down],
+  window: ["Throws into tight coverage", up],
+  scramble: ["Speed once you take off", up],
+  juke: ["Jukes that work", up],
+  spin: ["Spins that work", up],
+  truck: ["Breaking tackles with your shoulder", up],
+  stiff: ["Breaking any tackle", up],
+  secure: ["Fumbles", down],
+  breakaway: ["Speed in the open field", up],
+  fallFwd: ["Falling forward", (v) => `+${v.toFixed(1)} yards`],
+  hands: ["Open catches", up],
+  contest: ["Contested catches", up],
+  possession: ["Short catches in traffic", up],
+  sideline: ["Sideline catches", up],
+  route: ["Winning your cuts", like],
+  release: ["Winning at the line", like],
+  yac: ["Speed kept through the catch", up],
+  pblock: ["Pass blocks hold longer", sec],
+  rblock: ["Run blocks hold longer", sec],
+  rushWin: ["Past your blocker sooner", sec],
+  shed: ["Off a block sooner", sec],
+  tackle: ["Tackles made", up],
+  bigHit: ["Fumbles forced", up],
+  cover: ["Staying with your man", like],
+  recover: ["Time you stay beaten", down],
+  react: ["Time to break on a throw", down],
+  press: ["Winning at the line", like],
+  picks: ["Interceptions from your chances", up],
+  breakup: ["Catches against you", down],
+  // (An ordinary player at these positions has about 23.)
+  burst: ["Acceleration", (v) => up(v / 23)],
+};
+/** The engine's own edges (sim.ts, search for `ab === "…"`): the same at every rarity, which only changes how long they last. */
+const EDGE_READS: Partial<Record<Ability, [string, string][]>> = {
+  dime: [["Misses on every throw", "−22%"]],
+  cannon: [["How far you can throw", "+5 yards"], ["Ball speed", "+7%"], ["Accuracy lost past 20 yards", "None"]],
+  escape: [["Speed in the pocket", "+8%"], ["Accuracy lost on the move", "None"]],
+  ankle: [["Tacklers fooled by a juke", "+12%"], ["Tackles broken during a juke", "+6%"], ["Wait between jukes", "−30%"]],
+  truck: [["Breaking tackles with your shoulder", "+10%"], ["Time off balance after contact", "−40%"]],
+  jump: [["Catches on balls thrown up to you", "+10%"]],
+  yac: [["Speed kept through the catch", "+10%"], ["Making tacklers miss", "+6 rating"]],
+  route: [["Winning your cuts", like(0.45)], ["Winning at the line", like(0.3)]],
+  wrecker: [["Past a pass blocker sooner", sec(0.45)], ["Off a run block sooner", sec(0.25)]],
+  enforcer: [["Tackles made", "+7%"], ["Being run over", "−50%"]],
+  lockdown: [["Staying with your man", like(0.45)], ["At the line", like(0.4)], ["At the catch", "+6 rating"]],
+  hawk: [["Time to break on a throw", "−25%"], ["Interceptions from your chances", "+50%"]],
+};
+/** Shares of something stop at 85% in a game (sim.ts PART), so they do here. */
+const readPerks = (p: Perks): AbilityEffect[] => Object.entries(p).map(([k, v]) => ({ label: READS[k]![0], v: READS[k]![1](READS[k]![1] === down ? Math.min(0.85, v!) : v!) }));
+/** What an ability or body edge gives at a rarity, by its id. */
+export function effectsOf(pos: FootballPos, id: string, tier: number): AbilityEffect[] {
+  const t = Math.max(1, tier);
+  const edge = bodyOf(pos).find((r) => r.main.id === id);
+  if (edge) return readPerks(worth(edge.on, t, SECOND_WORTH));
+  const d = SKILL[pos].find((r) => r.does[id])?.does[id];
+  if (!d) return [];
+  if (d.ab) return (EDGE_READS[d.ab] ?? []).map(([label, v]) => ({ label, v }));
+  return readPerks(worth(d.hot ?? d.on ?? [], t, d.hot ? HOT_WORTH : SECOND_WORTH));
+}
+const ofSlice = (pos: FootballPos, slice: string) => SPECS.filter((s) => s.positions.includes(pos) && badgeSlice(pos, s.id, s.attrs.filter((k): k is string => !!k)) === slice);
+/** The things he does that belong to a slice (down.ts feats): what its own badges are earned by. They fill his takeover faster. */
+export const featsOf = (pos: FootballPos, slice: string): ReadonlySet<string> => new Set(ofSlice(pos, slice).flatMap((s) => Object.keys(s.feats)));
+/** The same, in words. */
+export const fillsFrom = (pos: FootballPos, slice: string): string[] => [...new Set(ofSlice(pos, slice).map((s) => s.earn))].slice(0, 3);
+
 export interface Signature {
   id: string;
   name: string;
+  /** Its icon and the slice it comes from (which gives it its color), and what it does: for the screen. */
+  icon?: string;
+  slice?: string;
+  note?: string;
+  /** Feats that fill it faster. */
+  own?: ReadonlySet<string>;
   /** Snaps its heat lasts. */
   downs: number;
   /** The engine's own edge he has while it's hot, or the perks added while it is. */
@@ -310,7 +393,7 @@ export function signatureOf(p: CareerPlayer): Signature | null {
   const c = pies(p);
   if (c) {
     const r = does(p, c.main);
-    return { id: c.main.ability.id, name: c.main.ability.name, downs: HEAT_DOWNS[c.main.tier - 1] as number, ab: r.ab ?? null, ...(r.hot ? { hot: worth(r.hot, c.main.tier, HOT_WORTH) } : {}) };
+    return { id: c.main.ability.id, name: c.main.ability.name, icon: c.main.ability.icon, slice: c.main.slice.k, note: c.main.ability.note, own: featsOf(p.pos as FootballPos, c.main.slice.k), downs: HEAT_DOWNS[c.main.tier - 1] as number, ab: r.ab ?? null, ...(r.hot ? { hot: worth(r.hot, c.main.tier, HOT_WORTH) } : {}) };
   }
   const x = SIG.find((s) => sigId(s.ab) === p.sig);
   const tier = p.sig ? (p.badges[p.sig]?.tier ?? 0) : 0;

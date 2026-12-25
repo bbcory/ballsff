@@ -70,6 +70,21 @@ export function missMove(beatBy: string, m: Man, when: number, last: string | un
   return choose([["miss1", 1], ["miss2", 0.8], ["miss4", 0.25]], m.seed, when, last);
 }
 
+/** Arcade's timed moves: a tackler cleanly beaten, by what beat him. He is left lying there (Stage gets him up). */
+export function beatMove(by: string, m: Man, when: number, last: string | undefined): string {
+  const of: [string, number][] =
+    by === "hurdle" ? [["tkWhLow", 1]] : by === "juke" ? [["tkWhSquare", 1], ["tkWhSide", 0.5]] : by === "spin" ? [["tkWhSide", 1], ["tkWhSquare", 0.5]] : [["miss4", 1], ["miss3", 0.7]];
+  return choose(of, m.seed, when, last);
+}
+/** The big hit: from in front, from the side, or the hurdle that went wrong. From behind there is no such thing: the hardest of the others. */
+export function bigHit(from: number, flipped: boolean): string {
+  const a = Math.abs(from);
+  return flipped ? "tkFlipOver" : a < 0.85 ? "tkHit" : a > 2.25 ? "sack1" : "tkHitSide";
+}
+/** Over a man at his legs, and an arm in the face of one beside him. */
+export const hurdleMove = (m: Man, when: number, last: string | undefined) => choose([["hurdle", 1], ["hurdle2", 0.9], ["hurdle3", 0.8]], m.seed, when, last);
+export const stiffMove = (m: Man, when: number, last: string | undefined) => choose([["stiff2", 1], ["stiff4", 0.9]], m.seed, when, last);
+
 export interface Hit {
   /** Where the tackler is from the runner's own point of view: 0 straight in front, ±π behind. */
   from: number;
@@ -104,7 +119,9 @@ export function tackleMove(h: Hit, m: Man, when: number, last: string | undefine
     // Everybody who is there gets in on it.
     if (h.more && where !== "back") return "tkGang2";
     if (h.help && mixed(m.seed + 3, when) < 0.8) return where === "back" ? "tkGang3" : "tkGang1";
-    if (where === "side" && fast * charge > 0.25 && mixed(m.seed + 9, when) < 0.45) return "tkFlip";
+    // The big ones, when somebody is really moving.
+    if (where === "side" && fast * charge > 0.25 && last !== "tkHitSide" && mixed(m.seed + 9, when) < 0.4) return "tkHitSide";
+    if (where === "front" && charge > 0.45 && last !== "tkHit" && mixed(m.seed + 9, when) < 0.35) return "tkHit";
   }
   if (where === "front") return choose([["tkFront1", 1], ["tkFront2", 0.15 + charge * 0.9], ["tkFront3", 0.25 + fast * 0.6 + (1 - big) * 0.3], ["tkFront4", 0.9 * (1 - fast)], ["tkGang1", h.help ? 1.3 : 0]], m.seed, when, last);
   if (where === "side") return choose([["tkSide1", 1], ["tkSide2", 0.3 + fast * 0.8], ["tkSide3", 0.15 + charge * 0.7 + big * 0.3], ["tkSwing", 0.8 - fast * 0.3], ["tkGang1", h.help ? 0.6 : 0]], m.seed, when, last);

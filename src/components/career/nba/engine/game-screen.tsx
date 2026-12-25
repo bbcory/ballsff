@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GameResult } from "@/lib/career/contract";
 import { CareerGame, LEVEL_MINUTES } from "@/lib/career/nba/engine/game";
-import { ABILITY_NAME } from "@/lib/career/nba/engine/slices";
+import { ABILITY_NAME, SKILL as CAREER_SLICES } from "@/lib/career/nba/engine/slices";
+import { groundArt, TakeoverCall, TakeoverMeter } from "../../takeover";
 import { BADGE_BY_ID } from "@/lib/career/nba/engine/badges";
 import type { Note } from "@/lib/career/nba/engine/grade";
 import { CALLS, type HoopSim } from "@/lib/rebuild/nba/play/sim";
@@ -36,6 +37,13 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [badge, setBadge] = useState<{ n: number; name: string; sig: boolean } | null>(null);
   /** The signature ability's charge (0…100), whether it is lit, and whether the defense is keying on him. */
   const [heat, setHeat] = useState({ v: 0, lit: false, keyed: false });
+  /** His takeover as the screen draws it: its emblem, its name and what it does. */
+  const own = useMemo(() => {
+    const slices = CAREER_SLICES;
+    const s = slices.find((x) => [x.main, x.alt?.main, x.alt?.pure].some((a) => a && a.id === ask.player.sig));
+    const a = s && [s.main, s.alt?.main, s.alt?.pure].find((x) => x && x.id === ask.player.sig);
+    return s && a ? { ...a, i: slices.indexOf(s) } : null;
+  }, [ask]);
   const stretchN = useRef(0);
   const [result, setResult] = useState<GameResult | null>(null);
   const last = useRef<HoopSim | null>(null);
@@ -103,6 +111,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       opening: ask.mode !== "moments" && game.carried && game.carried.from[0] + game.carried.from[1] === 0 ? { key: `${ask.seed}:${ask.us.ab}:${ask.them.ab}`, quarter: game.plen } : undefined,
       note: ask.stakes ?? (ask.mode === "moments" ? "Moments" : "Career game"),
       final: () => sim.final(),
+      under: () => (own && sim.n < sim.sigUntil ? (groundArt(own.icon, own.i) ?? null) : null),
       career: () => {
         const { me, has } = mine();
         if (!me) return { big: "", top: "", low: "", cards: false };
@@ -136,7 +145,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         setOffense(!!me && me.side === 0 && sim.phase === "live");
         for (; seenEv < sim.events.length; seenEv++) {
           const ev = sim.events[seenEv]!;
-          if (ev.k === "badge" && me && ev.e === me.i) setBadge({ n: ev.n, name: ABILITY_NAME.get(ev.id) ?? BADGE_BY_ID.get(ev.id)?.name ?? ev.id, sig: ev.id.startsWith("sig.") });
+          if (ev.k === "badge" && me && ev.e === me.i) setBadge({ n: ev.n, name: ABILITY_NAME.get(ev.id) ?? BADGE_BY_ID.get(ev.id)?.name ?? ev.id, sig: ev.id === ask.player.sig });
         }
         const lit = sim.n < sim.sigUntil;
         const v = hasSig ? Math.round(lit ? ((sim.sigUntil - sim.n) / (25 * 60)) * 100 : sim.sigHeat) : 0;
@@ -194,20 +203,13 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         </div>
       )}
       {badge && (
-        <div key={badge.n} className="pointer-events-none absolute inset-x-0 top-[88px] text-center">
-          <span className={`nbp-pop inline-block rounded-md px-2.5 py-1 text-[11px] font-extrabold tracking-wide ${badge.sig ? "bg-primary text-primary-foreground" : "border border-primary bg-background/85 text-primary"}`}>{badge.sig ? `${badge.name.toUpperCase()} IS LIT` : badge.name}</span>
+        <div key={badge.n} className="pointer-events-none absolute inset-x-0 top-[88px] flex justify-center">
+          {badge.sig && own ? <TakeoverCall name={own.name} icon={own.icon} i={own.i} note={own.note} brief /> : <span className="nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-primary">{badge.name}</span>}
         </div>
       )}
-      {(ask.player.sig || heat.keyed) && (
+      {(own || heat.keyed) && (
         <div className="pointer-events-none absolute top-[58px] flex flex-col items-end gap-1" style={{ right: "calc(var(--side-r, 0px) + 8px)" }}>
-          {ask.player.sig && (
-            <div className="w-[92px] rounded-md border border-border bg-background/75 px-1.5 py-1 backdrop-blur">
-              <div className="text-[9px] font-bold leading-none text-muted-foreground">{heat.lit ? "LIT" : (ABILITY_NAME.get(ask.player.sig) ?? BADGE_BY_ID.get(ask.player.sig)?.name ?? "Signature")}</div>
-              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <div className={`h-full ${heat.lit ? "bg-primary" : "bg-foreground/60"}`} style={{ width: `${heat.v}%` }} />
-              </div>
-            </div>
-          )}
+          {own && <TakeoverMeter name={own.name} icon={own.icon} i={own.i} fill={heat.v / 100} on={heat.lit} left={`${Math.ceil((heat.v / 100) * 25)} sec`} />}
           {heat.keyed && <div className="rounded-md bg-background/80 px-1.5 py-1 text-[10px] font-bold text-warning">They're keying on you. Find the open man.</div>}
         </div>
       )}

@@ -47,7 +47,7 @@ describe("basketball's scene before a game", () => {
           const now = s.view.ents.map((e) => [e.x, e.y] as [number, number]);
           now.forEach(([x, y], i) => {
             expect(Number.isFinite(x + y + s.view.ents[i]!.dir)).toBe(true);
-            if (was) expect(Math.hypot(x - was[i]![0], y - was[i]![1]) / DT).toBeLessThan(16);
+            if (was) expect(Math.hypot(x - was[i]![0], y - was[i]![1]) / DT).toBeLessThan(30);
             for (let j = 0; j < i; j++) expect(Math.hypot(x - now[j]![0], y - now[j]![1])).toBeGreaterThan(2.8);
           });
           was = now;
@@ -65,5 +65,41 @@ describe("basketball's scene before a game", () => {
   it("has nothing on the boards yet, whenever the game is taken up", () => {
     const v = basketballShow(game(1), 720)[0]!.view;
     expect([v.score, v.q, v.gclock]).toEqual([[0, 0], 1, 720 * HZ]);
+  });
+  it("lines up a real jump ball", () => {
+    for (const sim of all) {
+      const v = basketballShow(sim)[2]!;
+      v.step(0);
+      const mine = (e: { team: number }) => e.team === sim.offTeam;
+      const at = v.view.ents.map((e) => ({ e, r: Math.hypot(e.x - 25, e.y - 47), a: Math.atan2(e.x - 25, e.y - 47) }));
+      // Two in the circle, one of each, on the sides of the baskets they defend, face to face.
+      const two = at.filter((m) => m.r < 6);
+      expect(two.map((m) => mine(m.e)).sort()).toEqual([false, true]);
+      for (const m of two) expect(Math.sign(m.e.y - 47)).toBe(mine(m.e) ? 1 : -1);
+      // Everybody else outside the line, facing the middle, with a man of each team back toward the basket he defends.
+      const rest = at.filter((m) => m.r >= 6);
+      for (const m of rest) {
+        expect(m.r).toBeGreaterThan(9);
+        expect(Math.cos(m.e.dir - Math.atan2(47 - m.e.y, 25 - m.e.x))).toBeGreaterThan(0.99);
+      }
+      expect(rest.some((m) => mine(m.e) && m.e.y > 60)).toBe(true);
+      expect(rest.some((m) => !mine(m.e) && m.e.y < 32)).toBe(true);
+      // All the way round: no gap of more than a third of it, and next to a man there is mostly one of the others.
+      const ring = [...rest].sort((p, q) => p.a - q.a);
+      ring.forEach((m, k) => expect(((ring[(k + 1) % ring.length]!.a - m.a + 4 * Math.PI) % (2 * Math.PI))).toBeLessThan((2 * Math.PI) / 3));
+      expect(ring.filter((m, k) => mine(m.e) !== mine(ring[(k + 1) % ring.length]!.e)).length).toBeGreaterThanOrEqual(6);
+      expect(new Set(v.cues.filter((c) => c.at === 0 && c.move !== "pg_tipwait").map((c) => c.move)).size).toBeGreaterThanOrEqual(4);
+    }
+  });
+  it("leaves every man where the game begins, looking the way it has him", () => {
+    for (const sim of all) {
+      const v = basketballShow(sim)[2]!;
+      v.step(v.T);
+      v.view.ents.forEach((e, i) => {
+        expect(Math.hypot(e.x - sim.ents[i]!.x, e.y - sim.ents[i]!.y)).toBeLessThan(0.05);
+        expect(e.dir).toBe(sim.ents[i]!.dir);
+      });
+      expect(v.view.ball.holder).toBe(sim.ball.holder);
+    }
   });
 });
