@@ -148,3 +148,27 @@ as they stand.
 - All of it together: −7.1 points (±4.5), about one point of score a match. On `a2667a7` it was −19 (±5), with a control that leaned.
 - The stick no longer costs anything that shows. Neither of the two other steps is sure by itself; together they are.
 - One difference left in the presses: the far person's swats are refused 7 to 8 times in 100 and his picks 3 to 10, the near one's once.
+
+## `9ffc31b`: the rough line, and the stall
+**Rough line.** 440 matches a line in mirrored pairs, about 16,500 downs each. The host's picture runs about 130 ms late.
+
+| Delay each way | Lost | Far person wins | Catch far / near | Swat | Pick |
+|---|---|---|---|---|---|
+| 0 | 0 | 41.7% ±4.3 | 100% / 99% | 100% / 99% | – / 100% |
+| 75 ms | 0 | 36.7% ±4.5 | 98% / 99% | 97% / 92% | 97% / 96% |
+| 75 ms | 2% | 38.8% ±4.6 | 96% / 99% | 92% / 90% | 91% / 94% |
+| 150 ms | 0 | 36.2% ±4.3 | 96% / 99% | 93% / 93% | 96% / 92% |
+| 150 ms | 2% | 33.2% ±4.6 | 94% / 99% | 90% / 92% | 89% / 93% |
+
+- **Neither target is met.** Presses are close to even now. What is left is mostly there before any delay: the delay itself takes 5 points (±6).
+- The football chat first had 51% at 75 ms. That came from a test that sent steering and buttons on separate lines, which the real one doesn't.
+- No down got stuck. The near phone's man jumps 4 times in 100 downs now (40 before).
+
+**The stall**, two real pages, 75 ms, 2% of every message lost: **passes.**
+
+| Rules | Lost calls, downs, states | Longest from snap to snap | |
+|---|---|---|---|
+| Arcade | 1, 1, 1 | 8 s | 21 downs, to the end, 12-0 on both |
+| Today's | 1, 0, 1 | 9 s | 39 downs, 0-0 in overtime when time ran out |
+
+No errors. One lost call used to cost 26 to 31 seconds. Not tested: a phone with this against one still on the version before.
