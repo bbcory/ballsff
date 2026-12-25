@@ -41,7 +41,7 @@ for (const [ki, kind] of ["fin", "sht", "ply", "def", "reb"].entries()) {
       t.press(); const over = game.tick(), fresh = sim.events.slice(seen); seen = sim.events.length;
       const lit = fresh.find((e: Any) => e.k === "badge" && e.id === "test-takeover");
       if (lit) { done(); now = { n: sim.n, why: fresh.filter((e: Any) => e.k !== "badge").map((e: Any) => (e.k === "make" ? `${e.kind} make` : e.k)).join("+") || "a play", from: 0, on: "", frames: 0, worst: 0, pics: [] }; }
-      court.events(sim, fresh); court.frame(sim, kits, 1 / 60, -1, false);
+      court.events(sim, fresh); court.frame(sim, kits, 1 / 60, -1, !!shoot && !!now);
       if (i >= 0) {
         const r = court.rigs[i], on = r.ath?.playing ?? "", hip = r.ath.bones[BI.hips].getWorldPosition(V()) as THREE.Vector3;
         const hands = [0, 1].map((h) => r.ath.palm(h, V()).sub(hip)) as THREE.Vector3[];

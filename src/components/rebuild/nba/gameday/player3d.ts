@@ -75,6 +75,8 @@ export interface RigCtx {
   incoming: number;
   /** He guards the man with the ball. */
   onBall: boolean;
+  /** What is on its way to him was thrown up for him to finish. */
+  lob?: boolean;
   /** The rim the offense is attacking. */
   rim: THREE.Vector3;
   /** The nearest opponent, for keeping the ball away from him (scene coordinates), or null. */
@@ -3141,6 +3143,22 @@ export class Rig {
     }
     if (on === "pass" || on?.startsWith("p_")) return true;
 
+    // A lob gone off his hands: until there is something else for him to do.
+    if (on === ("x_blown" as string)) {
+      if (cx.has || e.jump > 0 || e.stun > 10 || cx.incoming > 0.3 || (this.going > 9 && this.blew > 0.35)) ath.quit(0.15);
+      this.blew += dt;
+      return true;
+    }
+    if (this.blew === 0) {
+      this.blew = 0.001;
+      if (!cx.has && e.jump <= 0 && arcadeMoves()) {
+        const m = ready<Move>("x_blown", "nba");
+        if (m === ("x_blown" as string)) {
+          ath.play(m, (infoOf(m).n - 1) / 30, { in: 0.08, out: 0.2, top: this.going > 4 });
+          return true;
+        }
+      }
+    }
     // Catching it, or bringing a rebound down.
     const down = cx.has && this.grab > 0;
     // (Picked off: he has it already, and is going the other way with it.)
@@ -3150,11 +3168,11 @@ export class Rig {
     // (Where it will be from him once he has turned to it, not where it is now.)
     const from = way(cx.ball) - (arcadeMoves() && cx.incoming > 0 ? this.toTurn : 0);
     const at_ = Math.atan2(Math.sin(from), Math.cos(from));
-    if (!e.shot && e.mv <= 0 && ((cx.incoming > 0.3 && Math.abs(at_) < 2.2) || got)) {
+    if (!e.shot && e.mv <= 0 && ((cx.incoming > 0.3 && (Math.abs(at_) < 2.2 || (!!cx.lob && arcadeMoves()))) || got)) {
       if (on !== "catch" && !on?.startsWith("c_")) {
         const a = at_;
         const high = down || (this.up > 0.1 && !got);
-        const m = arcadeMoves() ? this.pick(picked ? "pick" : takePool(e, { up: high, got, side: a, going: this.going }), id, n) : high ? "c_high" : Math.abs(a) < 0.6 || got ? "catch" : "c_side";
+        const m = arcadeMoves() ? this.pick(picked ? "pick" : cx.lob && !down && !got ? "takeLob" : takePool(e, { up: high, got, side: a, going: this.going }), id, n) : high ? "c_high" : Math.abs(a) < 0.6 || got ? "catch" : "c_side";
         ath.play(m, 1, { hold: true, in: 0.16, top: true, mirror: (m as string) === "c_pick" ? a > 0 : LEFTWARD.has(m) && a < 0 });
       }
       const m = ath.playing!;
@@ -3776,6 +3794,11 @@ export class Rig {
   }
   private fell: (Fall & { mirror: boolean }) | null = null;
   private fellLast = "";
+  private blew = 1;
+  /** A lob got to him, and that was all. */
+  blows() {
+    this.blew = 0;
+  }
   private who = "";
   private dropY = 0;
   /** He is put down (arcade: `down`): how, which way he slides on the scene's floor, and for how many steps in all. */
