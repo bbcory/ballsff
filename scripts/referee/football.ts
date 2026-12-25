@@ -266,6 +266,8 @@ const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8"))
 const save = newSave(pack, 6, 0, 3);
 const lineup = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 
+/** SHARE=0.075: the near player watches through a picture this much late too (seconds); his presses still get there at once. */
+const SHARE = Number(process.env["SHARE"] ?? 0);
 const EDGE = Number(process.env["EDGE"] ?? 0);
 /** Teams from best to worst, by the men who start. */
 const RANK = Array.from({ length: 32 }, (_, t) => t).map((t) => { const l = rosterOf(save, t).map((p: any) => p.ovr).sort((x: number, y: number) => y - x).slice(0, 24); return { t, v: l.reduce((q: number, x: number) => q + x, 0) }; }).sort((x, y) => y.v - x.v).map((x) => x.t);
@@ -286,12 +288,13 @@ export function game(levels: [Level, Level], teams: [number, number], seed: numb
     let play = pick(run ? RUN_PLAYS : PASS_PLAYS);
     if (levels[o] !== "masher") for (let k = 0; k < 4 && m.recent[o].includes(play.id); k++) play = pick(run ? RUN_PLAYS : PASS_PLAYS);
     const look = levels[d] === "masher" ? pick(ALL_LOOKS) : m.togo <= 3 ? pick(["man", "box", "zone"]) : m.down >= 3 && m.togo >= 8 ? pick(["deep", "cover2", "zone", "twoman"]) : pick(["zone", "cover2", "man", "blitz"]);
-    const sim = new PlaySim({ off: L[o], def: L[d], play, look, los: m.yl, rng: makeRng(match.downSeed(m)), seen: m.recent[o], arcade: { ...startOf(m.heat, o, null, m.down, m.yl), grace: hold(Math.max(...lag)), ...(lag[o] ? { far: "o" } : lag[d] ? { far: "d" } : {}) } });
+    const sim = new PlaySim({ off: L[o], def: L[d], play, look, los: m.yl, rng: makeRng(match.downSeed(m)), seen: m.recent[o], arcade: { ...startOf(m.heat, o, null, m.down, m.yl), grace: hold(Math.max(...lag)), // (With the delay shared, both of them need the hold.)
+      ...(SHARE ? {} : lag[o] ? { far: "o" } : lag[d] ? { far: "d" } : {}) } });
     const lb = sim.ents.find((e: any) => e.side === "d" && e.role === "LB1");
     if (lb) sim.control(lb.id);
     const A = new Person(levels[o], "o", sim, rng), B = new Person(levels[d], "d", sim, rng);
     A.sit = B.sit = sit;
-    for (const [p, k] of [[A, o], [B, d]] as const) { const all = Math.round(lag[k]! * 60); p.out = all >> 1; p.lag = all - p.out; }
+    for (const [p, k] of [[A, o], [B, d]] as const) { const all = Math.round(lag[k]! * 60); p.out = all >> 1; p.lag = all - p.out; if (!all && Math.max(...lag) > 0) p.lag = Math.round(SHARE * 60); }
     for (let i = 0; i < 25; i++) (A.look(), B.look());
     sim.snap();
     let n = 0;
@@ -328,7 +331,7 @@ export function pairing(a: Level, b: Level, n: number, seed0: number, far = 0) {
     pts[0]! += me; pts[1]! += he; asks[0]! += g.asks[seat]!; asks[1]! += g.asks[1 - seat]!;
   }
   const p = (w + t / 2) / n, e = 1.96 * Math.sqrt((p * (1 - p)) / n);
-  return `${ONTIME ? `[on time: ${ONTIME}] ` : ""}${EDGE ? `[${EDGE} places worse] ` : ""}${a}${far > 0 ? ` (${far * 1000} ms there and back)` : ""} v ${b}${far < 0 ? ` (${-far * 1000} ms there and back)` : ""}: ${(p * 100).toFixed(1)}% (±${(e * 100).toFixed(1)})  won ${w} lost ${l} tied ${t} | points ${(pts[0]! / n).toFixed(1)}-${(pts[1]! / n).toFixed(1)} | ${(downs / n).toFixed(0)} downs of ${(time / downs).toFixed(1)} s | lead changes ${(swaps / n).toFixed(2)}, within 7: ${((close / n) * 100).toFixed(0)}% | seconds between cues answered or missed ${(time / asks[0]!).toFixed(1)} / ${(time / asks[1]!).toFixed(1)}`;
+  return `${SHARE ? `[near player ${SHARE * 1000} ms late too] ` : ""}${ONTIME ? `[on time: ${ONTIME}] ` : ""}${EDGE ? `[${EDGE} places worse] ` : ""}${a}${far > 0 ? ` (${far * 1000} ms there and back)` : ""} v ${b}${far < 0 ? ` (${-far * 1000} ms there and back)` : ""}: ${(p * 100).toFixed(1)}% (±${(e * 100).toFixed(1)})  won ${w} lost ${l} tied ${t} | points ${(pts[0]! / n).toFixed(1)}-${(pts[1]! / n).toFixed(1)} | ${(downs / n).toFixed(0)} downs of ${(time / downs).toFixed(1)} s | lead changes ${(swaps / n).toFixed(2)}, within 7: ${((close / n) * 100).toFixed(0)}% | seconds between cues answered or missed ${(time / asks[0]!).toFixed(1)} / ${(time / asks[1]!).toFixed(1)}`;
 }
 if (import.meta.main) {
   const [a = "good", b = "masher", n = "200", s = "880000", far = "0"] = process.argv.slice(2);
