@@ -1896,7 +1896,13 @@ export class HoopSim {
       if (this.phase === "final") {
         // Nothing more happens.
       } else if (this.phase === "dead") {
-        if (++this.deadT >= (this.arc ? ARC.dead : this.game ? 80 : 105)) {
+        if (this.lining) {
+          if (++this.deadT >= ARC.call) {
+            const c = this.lining;
+            this.lining = null;
+            this.toLine(this.ents[c.on]!, this.ents[c.by]!, c.n);
+          }
+        } else if (++this.deadT >= (this.arc ? ARC.dead : this.game ? 80 : 105)) {
           if (this.sideOut && (!this.game || this.gclock > 0)) {
             // The whistle was a foul on the floor: same team, set up again with at least 14 on the shot clock.
             this.sideOut = false;
@@ -2748,6 +2754,20 @@ export class HoopSim {
       return;
     }
     this.sideOut = false;
+    if (this.arc) {
+      // The ball is still on its way through or off the rim, and everybody sees who did it. Then they walk to the line.
+      this.phase = "dead";
+      this.deadT = 0;
+      this.lining = { on: on.i, by: by.i, n };
+      return;
+    }
+    this.toLine(on, by, n);
+  }
+  /** Arcade: free throws have been called and nobody has been moved yet. */
+  lining: { on: number; by: number; n: number } | null = null;
+
+  /** To the line, everybody in his place. */
+  private toLine(on: Ent, by: Ent, n: number) {
     this.phase = "ft";
     // (`flow`: one free throw, for all of them.)
     this.ft = flowing(this) ? { e: on.i, left: 1, wait: FLOW.line, worth: n } : { e: on.i, left: n, wait: this.arc ? ARC.line : 70 };
@@ -2821,12 +2841,14 @@ export class HoopSim {
     for (const e of this.ents) {
       if (e.stun > 0 || e.act === "shoot") continue;
       const d = Math.hypot(e.x - b.x, e.y - b.y);
-      if (d > 7) continue;
+      const reachy = flowing(this) ? 2.7 + clamp((b.dead - 45) * 0.12, 0, 4) : 2.7;
+      // (Arcade: only somebody it could really get to. It used to go to the best of them within seven feet.)
+      if (d > (this.arc ? Math.max(3.5, reachy) : 7)) continue;
       const rate = e.side === 0 ? e.pl.a.orb : e.pl.a.drb;
       const reach = (e.pl.ht / 12) * 1.3 + e.z + (rate - 70) * 0.012;
       // The fight starts when the first hand can get there; everyone around the ball is in it.
       // (`flow`: a ball that has got away from everybody is picked up from further off the longer it lies there.)
-      if (d <= (flowing(this) ? 2.7 + clamp((b.dead - 45) * 0.12, 0, 4) : 2.7) && b.z <= reach) ready = true;
+      if (d <= reachy && b.z <= reach) ready = true;
       const sc = rate * 0.45 + (e.side === 1 ? 14 : 0) + (e.z > 0.5 ? (e.big === 2 ? 34 : 12) : 0) + (reach - b.z) * 1 - d * 2 + this.rng.next() * 60 + (this.career ? this.bx(e.pl, "rebchaser") + this.bx(e.pl, e.side === 1 ? "boxout" : "worm") + this.sig(e.pl, "sig.glass") : 0);
       if (sc > top) {
         top = sc;

@@ -60,6 +60,46 @@ describe("the game that never stops", () => {
     expect(took.reduce((a, b) => a + b, 0) / took.length).toBeLessThan(3);
   });
 
+  it("a foul on a shot is seen before anybody is moved: the ball comes down first", () => {
+    let fouls = 0;
+    let seen = 0;
+    let at = -1;
+    for (const seed of [13, 14, 15]) {
+      seen = 0;
+      at = -1;
+      play(opts(seed, { human: [false, false] }), (s) => {
+        for (; seen < s.events.length; seen++) {
+          const e = s.events[seen]!;
+          if (e.k === "foul" && e.shots) at = s.n;
+        }
+        if (at >= 0 && s.phase === "ft") {
+          expect(s.n - at).toBeGreaterThanOrEqual(45);
+          fouls++;
+          at = -1;
+        }
+      });
+    }
+    expect(fouls).toBeGreaterThan(3);
+  });
+
+  it("a rebound goes to somebody the ball really got to", () => {
+    let far = 0;
+    let n = 0;
+    let seen = 0;
+    let ball: [number, number] = [0, 0];
+    let was: [number, number][] = [];
+    play(opts(16, { human: [false, false] }), (s) => {
+      for (; seen < s.events.length; seen++) {
+        const e = s.events[seen]!;
+        if (e.k === "reb" && was.length) (n++), (far = Math.max(far, Math.hypot(was[e.e]![0] - ball[0], was[e.e]![1] - ball[1])));
+      }
+      ball = [s.ball.x, s.ball.y];
+      was = s.ents.map((e) => [e.x, e.y]);
+    });
+    expect(n).toBeGreaterThan(20);
+    expect(far).toBeLessThan(7.2);
+  });
+
   it("is the same game again from its inputs", () => {
     const o = opts(6);
     const sim = play(o);

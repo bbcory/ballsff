@@ -320,7 +320,7 @@ export class CareerGame {
     if (h.phase === "final") return true;
     if (!h.me()) return true;
     // (`flow`: nothing stops after a basket, so it is over as the ball goes through.)
-    return h.gclock <= w.to * HZ && (h.phase === "dead" || (!!h.arc?.out && !h.arc.out.taken));
+    return h.gclock <= w.to * HZ && ((h.phase === "dead" && !h.lining) || (!!h.arc?.out && !h.arc.out.taken));
   }
 
   /** The coach, and the moments worth a headline. */

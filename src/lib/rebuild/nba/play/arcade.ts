@@ -49,6 +49,8 @@ export const ARC = {
   honest: 20,
   /** Steps between a whistle or a basket and the next trip (80 in the ordinary game), and at the line. */
   dead: 48,
+  /** Steps after a foul on a shot before anybody is moved to the line. */
+  call: 48,
   line: 36,
   /** How long a wind-up lasts before a dribble move and a pass, and how much of the end of it is gold (steps). */
   /** (Gold has to outlast a person's reaction, 13 to 18 steps, or nobody could answer it by seeing it.) */
