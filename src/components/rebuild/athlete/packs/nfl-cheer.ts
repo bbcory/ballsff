@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "0fd86682",
-  bytes: 136805,
+  file: "5150a472",
+  bytes: 137181,
   like: {
     clChop: "clFirst",
     clTurnPoint: "clFirst",

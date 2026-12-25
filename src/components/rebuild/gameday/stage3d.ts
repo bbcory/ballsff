@@ -2460,7 +2460,14 @@ export class Stage {
       if (r.mood && this.over > r.moodAt && !r.going) {
         const own = this.anims[e.id] ? (this.anims[e.id]!["td"] ?? "") : undefined;
         const [w, was] = [this.when(sim, r), r.last[r.mood === "td" ? "td" : "cheer"]];
-        const id = r.mood === "td" ? ((own === undefined ? score2(m, w, was) : null) ?? scoreMove(m, w, was, own)) : (cheer2(m, w, was, r.mood, sim.ball.held === e.id) ?? cheer(m, w, was, r.mood));
+        const mood = r.mood;
+        const pick = (at: number, not: string | undefined) => (mood === "td" ? ((own === undefined ? score2(m, at, not) : null) ?? scoreMove(m, at, not, own)) : (cheer2(m, at, not, mood, sim.ball.held === e.id) ?? cheer(m, at, not, mood)));
+        let id = pick(w, was);
+        // (Never what the man beside him is doing.)
+        if (arcadeFootball() && own === undefined) {
+          const near = new Set(sim.ents.flatMap((x) => { const o = x !== e && x.side === e.side ? this.rigs.get(x.id) : undefined; return o?.doing && Math.hypot(o.spot[0] - r.spot[0], o.spot[1] - r.spot[1]) < 7 ? [o.doing] : []; }));
+          for (let k = 1; k < 5 && near.has(id); k++) id = pick(w + k * 389, id);
+        }
         r.last[r.mood === "td" ? "td" : "cheer"] = id;
         r.show(id, { in: 0.2, out: 0.35 });
         // (A score is worth more than one.)
@@ -2642,7 +2649,7 @@ export class Stage {
       if (id && mate) {
         this.paired = true;
         const o = this.rigs.get(mate.id)!;
-        const [gap, side] = DUO[id]!;
+        const [near0, side] = DUO[id]!; const wide = (x: Ent) => clamp((r.about(x).wt - 240) / 90, 0, 1) * 0.07; const gap = near0 + 0.04 + wide(e) + wide(mate); // (room for big men)
         const T = (r.tall + o.tall) / 2;
         const [[ax, ay], [bx, by]] = [r.spot, o.spot];
         const a = Math.atan2(bx - ax, by - ay);

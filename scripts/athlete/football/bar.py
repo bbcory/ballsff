@@ -29,7 +29,7 @@ def measure(m, two_hands=True):
         d = np.linalg.norm(np.diff(t, axis=0)[:, [0, 2]], axis=1) * 30
         s += list(d[on])
     r["slide"] = float(np.mean(s)) if s else 0.0
-    for b in BODY:
+    for b in ("slight", "big", "line"):
         deep, where = 0, ""
         for sd in "pn":
             for a, (p, rad) in enumerate(limb_points(G, W, sd)):

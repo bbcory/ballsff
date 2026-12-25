@@ -750,7 +750,8 @@ export class Athlete {
   play(id: AnyMove, T = lengthOf(id, this.arc), o: { from?: number; to?: number; mirror?: boolean; in?: number; out?: number; hold?: boolean; top?: boolean; far?: number } = {}) {
     if (!this.one) this.below = this.going < 0.4 ? 1 : 0;
     // One move cut off by another goes on from the shape he is in.
-    if (this.one && this.one.k > 0.25) {
+    // (Arcade: even one that had only just begun. Two starting within a frame or two of each other would pop.)
+    if (this.one && this.one.k > (this.solid ? 0.02 : 0.25)) {
       // (On ground of its own, a move stays where it was in the world, not where he is by now.)
       this.cut = { p: this.pose.slice(), t: 0, at: this.spot(), world: !!this.ground };
     }
@@ -794,8 +795,14 @@ export class Athlete {
     o.at = -1;
     o.hold = false;
     o.T = Math.max(out + 0.02, (1 - o.from) * lengthOf(o.id, this.arc));
-    o.t = 0;
-    o.in = 1e-4;
+    if (this.solid && o.k < 0.98) {
+      // (Arcade. Asked for before he was all the way into it: he goes on coming in from where he is, while it runs on.)
+      o.from -= ((1 - o.from) / o.T) * o.t;
+      o.T += o.t;
+    } else {
+      o.t = 0;
+      o.in = 1e-4;
+    }
     o.out = out;
     o.top = top;
   }
