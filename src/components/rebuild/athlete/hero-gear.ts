@@ -189,7 +189,7 @@ export function wearGear(g: Sheet, skin: Part, shorts: Part, skull: Skull, pick:
     const c = c3(pick["tapeC"], "#f4f4f2");
     const side: Scalar = (v) => acrossHand(...v.p);
     const ring = (sd: 1 | -1, lo: number, hi: number) => {
-      const hand = slice(arm(sd).filter((t) => HAND.has(hostOf(t[0].bone))), side, lo * big, hi * big);
+      const hand = slice(arm(sd).filter((t) => HAND.has(o.arcade ? hostOf(t[0].bone) : t[0].bone)), side, lo * big, hi * big);
       for (const a of [0.382, 0.402]) put(lift(slice(hand, down, 0.32 + (a - 0.32) * big, 0.32 + (a + 0.011 - 0.32) * big), () => 0.0011 * big * big), c, KIND.gear);
     };
     if (pick["tape"] === "two") ring(o.righty ? -1 : 1, -0.012, 0.011);
