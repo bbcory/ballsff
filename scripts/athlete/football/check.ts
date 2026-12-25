@@ -13,6 +13,7 @@ const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
 await loadAthletes("nfl");
 // (The players session's modelled men, where that code is in.)
 for (const m of Object.values(import.meta.glob("@/components/rebuild/athlete/hero.ts"))) if (q.get("new")) await Promise.all([((await m()) as any).loadHero(1, true), ((await m()) as any).loadHero(2, true)]);
+{ const { want } = await import("@/components/rebuild/athlete/packs"); if (!q.get("nopacks")) for (const p of ["nfl-stances", "nfl-quarterback", "nfl-runs", "nfl-jukes", "nfl-line", "nfl-tackles", "nfl-kicks"] as const) await want(p); }
 const save = (newSave as any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const st = new Stage(document.getElementById("g") as HTMLCanvasElement) as any; st.resize(96, 64, 1);
 const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "HOME" } as any;
@@ -31,7 +32,7 @@ for (let p = 0; p < n; p++) {
     const ev = sim.events.splice(0); clock += g; st.events(sim, ev); st.aim({ fx: sim.ball.x, fy: sim.ball.y, back: 9, height: 4, ahead: 2, flip: false, lift: 0, speed: 20, orbit: 0 }, g, false);
     const t = performance.now(); const draw = st.renderer.render; const comp = st.composer; st.composer = null; st.renderer.render = () => {}; st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: true }, g); st.renderer.render = draw; st.composer = comp; cost += performance.now() - t; frames++;
     // The ball may not jump either (yards in a frame).
-    if (bw && check) { const d = bw.distanceTo(st.ball.position); if (d > 0.75) { const k = `ball ${sim.ball.air ? "in the air" : sim.ball.held ? "held" : "loose"}`; pops[k] = (pops[k] ?? 0) + 1; ballWorst.push(`${k} ${d.toFixed(2)} play ${p} t ${sim.t.toFixed(2)} ${ev.join(",")}`); } } bw = st.ball.position.clone();
+    if (bw && check) { const d = bw.distanceTo(st.ball.position); if (d > 0.75) { const k = `ball ${sim.ball.air ? "in the air" : sim.ball.held ? "held" : "loose"}`; pops[k] = (pops[k] ?? 0) + 1; ballWorst.push(`${k} ${d.toFixed(2)} play ${p} t ${sim.t.toFixed(2)} ${ev.join(",")}${sim.ball.held ? ` ${sim.byId.get(sim.ball.held)?.role} ${st.rigs.get(sim.ball.held)?.doing} ${st.rigs.get(sim.ball.held)?.through?.toFixed(2)} ${sim.phase} at ${st.ball.position.toArray().map((x: number) => x.toFixed(1))} was ${bw.toArray().map((x: number) => x.toFixed(1))}` : ""}`); } } bw = st.ball.position.clone();
     for (const e of sim.ents) {
       const r = st.rigs.get(e.id), A = r.ath; r.root.updateMatrixWorld(true);
       const id = r.doing ?? "";
@@ -39,7 +40,7 @@ for (let p = 0; p < n; p++) {
       if (!id) lastOf.delete(e.id);
       const now = new Float32Array(33); JOINTS.forEach((b, i) => { A.bones[b].getWorldPosition(v).divideScalar(A.H).toArray(now, i * 3); });
       const w = was.get(e.id);
-      for (const b of [20, 24]) { A.bones[b].getWorldPosition(v).divideScalar(A.H); const key = e.id + b, o = toes.get(key); if (o && check && v.y < 0.02 && o[1]! < 0.02) { const d = Math.hypot(v.x - o[0]!, v.z - o[2]!) * 60; slid.sum += d; slid.n++; if (d > 0.5) { slid.bad++; const k = id || r.held?.id || e.pose; slides[k] = (slides[k] ?? 0) + 1; } } if (v.y < -0.02) sunk++; bodies++; toes.set(key, [v.x, v.y, v.z]); }
+      for (const b of [20, 24]) { A.bones[b].getWorldPosition(v).divideScalar(A.H); const key = e.id + b, o = toes.get(key); if (o && check && v.y < 0.02 && o[1]! < 0.02) { const d = Math.hypot(v.x - o[0]!, v.z - o[2]!) * 60; slid.sum += d; slid.n++; if (d > 0.5) { slid.bad++; const vv = Math.hypot(r.vx ?? 0, r.vy ?? 0); const k = q.get("w") && !id && !r.held ? `${sim.phase} ${e.pose} v${vv < 0.15 ? 0 : vv < 0.5 ? 0.3 : vv < 1.2 ? 1 : 2} ${r.back ? "back" : ""}` : id || r.held?.id || e.pose; slides[k] = (slides[k] ?? 0) + 1; } } if (v.y < -0.02) sunk++; bodies++; toes.set(key, [v.x, v.y, v.z]); }
       if (w && check) { let m = 0, at = 0; for (let i = 0; i < 11; i++) { const d = Math.hypot(now[i * 3]! - w[i * 3]!, now[i * 3 + 1]! - w[i * 3 + 1]!, now[i * 3 + 2]! - w[i * 3 + 2]!); if (d > m) [m, at] = [d, i]; } if (m > 0.16) { const k = id || r.act?.kind || (r.grab ? "catch" : e.pose); pops[k] = (pops[k] ?? 0) + 1; const j = `${k} ${JOINTS[at]} ${r.held?.id ?? "-"}`; joints[j] = (joints[j] ?? 0) + 1; if (worst.length < N("w", 40)) worst.push(`${k} ${m.toFixed(2)} joint ${JOINTS[at]} through ${(r.through ?? 1).toFixed(2)}${q.get("w") ? ` want ${r.want?.kind ?? "-"} v ${Math.hypot(e.vx, e.vy).toFixed(1)}` : ""} play ${p} t ${sim.t.toFixed(2)} ${e.role}`); } }
       if (q.get("trace") === `${p}.${e.role}`) ((globalThis as any).tr ??= []).push([sim.t.toFixed(2), id, (r.through ?? 1).toFixed(2), A.inMove.toFixed(2), r.ballArm, r.own?.flip, ...[0, 4, 4 + 3].map((x) => A.bones[x].getWorldPosition(v).divideScalar(A.H).toArray().map((y: number) => +y.toFixed(2)).join(" ")), r.drive.arms.map((y: number) => y.toFixed(2)).join(" "), r.drive.body.toFixed(2), "Q", ...[0, 1, 2, 3].map((x) => A.bones[x].quaternion.toArray().map((y: number) => y.toFixed(2)).join(" "))].join(" | "));
       was.set(e.id, now);
@@ -48,11 +49,11 @@ for (let p = 0; p < n; p++) {
   for (let i = 0; i < N("pre", 90); i++) frame(i > 5);
   sim.snap(); let end = 0, k = 0;
   while (end < N("after", 240) && k++ < 900) {
-    if (!sim.result) { run || sim.phase !== "run" ? botStep(sim) : cpuCarry(sim); if (sim.phase === "run" && sim.runT > 0.3) { const x = rnd.next(); if (x < 0.012) sim.juke(rnd.next() < 0.5 ? -1 : 1); else if (x < 0.016) sim.spin(); else if (x < 0.024) sim.truck(); else if (x < 0.0265) sim.dive(); } } else end++;
+    if (!sim.result) { run || sim.phase !== "run" ? botStep(sim) : cpuCarry(sim); if (sim.phase === "run" && sim.runT > 0.3) { const x = rnd.next(); const m = N("moves", 1); if (x < 0.012 * m) sim.juke(rnd.next() < 0.5 ? -1 : 1); else if (x < 0.016 * m) sim.spin(); else if (x < 0.024 * m) sim.truck(); else if (x < 0.0265 * m) sim.dive(); } } else end++;
     sim.step(); frame(true);
   }
   const res = sim.result; if (res) { const how = `${res.kind}${res.by ? "" : " (nobody)"}`; ends[how] = (ends[how] ?? 0) + 1; }
   document.title = `play ${p + 1} of ${n}`; await new Promise((ok) => setTimeout(ok));
 }
-document.getElementById("t")!.textContent = JSON.stringify({ seen: Object.fromEntries(Object.entries(seen).sort()), ends, pops, joints: Object.fromEntries(Object.entries(joints).sort((a, b) => b[1] - a[1]).slice(0, 25)), slides: Object.fromEntries(Object.entries(slides).sort((a, b) => b[1] - a[1]).slice(0, 20)), ballWorst: ballWorst.slice(0, 25), worst, slide: +(slid.sum / slid.n).toFixed(3), slidingFast: +((slid.bad / slid.n) * 100).toFixed(1), footUnder: +((sunk / bodies) * 100).toFixed(2), jumpsPer1000: +((Object.entries(pops).filter(([k]) => !k.startsWith("ball")).reduce((a, [, x]) => a + x, 0) / (frames * 22)) * 1000).toFixed(2), twice, msPerFrame: +(cost / frames).toFixed(2), frames }, null, 1);
+document.getElementById("t")!.textContent = JSON.stringify({ seen: Object.fromEntries(Object.entries(seen).sort()), ends, pops, joints: Object.fromEntries(Object.entries(joints).sort((a, b) => b[1] - a[1]).slice(0, 25)), slides: Object.fromEntries(Object.entries(slides).sort((a, b) => b[1] - a[1]).slice(0, 20)), ballWorst: ballWorst.sort((a, b) => +b.includes("held") - +a.includes("held")).slice(0, 25), worst, slide: +(slid.sum / slid.n).toFixed(3), slidingFast: +((slid.bad / slid.n) * 100).toFixed(1), footUnder: +((sunk / bodies) * 100).toFixed(2), jumpsPer1000: +((Object.entries(pops).filter(([k]) => !k.startsWith("ball")).reduce((a, [, x]) => a + x, 0) / (frames * 22)) * 1000).toFixed(2), twice, msPerFrame: +(cost / frames).toFixed(2), frames }, null, 1);
 document.title = "done";
