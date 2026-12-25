@@ -181,12 +181,12 @@ describe("what an arcade man feels like doing", () => {
     expect(move(`l_${foot}2`).n).toBeGreaterThan(40);
     expect(pickFinish(m, s, true).id).toBe(`l_${foot}`);
   });
-  it.each([["dunk", 20], ["layup", 19]])("has a good many of every %s, all of them here", (kind, least) => {
+  it.each([["dunk", 28, ""], ["dunk", 7, "oop"], ["dunk", 5, "put"], ["layup", 19, ""]])("has a good many of every %s, all of them here (%i%s)", (kind, least, how) => {
     const seen = new Set<string>();
     const p = (ath: number, ht: number) => ({ id: `d${ath}${ht}`, ht, a: { ath, hnd: 75 } }) as unknown as Parameters<typeof pickFinish>[0];
     for (const m of [p(92, 78), p(80, 83), p(74, 76)])
       for (let n = 0; n < 900; n += 3) {
-        const s = { kind, n, wide: n % 60, right: true, oop: false, put: false, quick: n % 5 === 0, fast: n % 2 === 0, move: null } as unknown as Parameters<typeof pickFinish>[1];
+        const s = { kind, n, wide: n % 60, right: true, oop: how === "oop", put: how === "put", quick: n % 5 === 0, fast: n % 2 === 0, move: null } as unknown as Parameters<typeof pickFinish>[1];
         const id = pickFinish(m, s, true, "", [], true).id;
         seen.add(id);
         expect(move(id).n, id).toBeGreaterThan(20);

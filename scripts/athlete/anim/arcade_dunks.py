@@ -8,6 +8,7 @@ import numpy as np
 import acts, arcade_acts, rim
 from arcade import BALL
 from arcade_acts import LEGS, finish
+from arcade_dunks_more import MORE, MOREFEET, more
 from arcade_moves import READY
 from bodymath import *
 from hoops import ALONG, PALM, R as HOOP
@@ -123,7 +124,7 @@ NAMES = {
 }
 
 
-BOTHFEET = {"d_axe", "d_eagle", "d_cannon", "d_pike"}
+BOTHFEET = {"d_axe", "d_eagle", "d_cannon", "d_pike"} | MOREFEET
 
 
 def make():
@@ -132,7 +133,7 @@ def make():
     rim.rest = lambda x: tuple(flip(v) if x > 0 else v for v in READY[:3])
     arcade_acts.SLAM[0] = True
     try:
-        return {k: held(m, k in BOTHFEET) for k, m in dunks(None).items()}
+        return {k: held(m, k in BOTHFEET) for k, m in {**dunks(None), **more(None)}.items()}
     finally:
         rim.BALL, acts.BALL, rim.rest, arcade_acts.SLAM[0] = was
 
@@ -142,4 +143,4 @@ if __name__ == "__main__":
     import pack
 
     o = make()
-    pack.write("nba-dunks", {k: dict(o[k], like=a, name=b) for k, (a, b) in NAMES.items()})
+    pack.write("nba-dunks", {k: dict(o[k], like=a, name=b) for k, (a, b) in {**NAMES, **MORE}.items()})
