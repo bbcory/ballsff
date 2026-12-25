@@ -1,5 +1,5 @@
 """Before the game: warming up, the lay-up line, the tunnel, introductions, the huddle, the jump ball. Short, and skippable. Nothing in
-the flow of a game asks for these yet. Loops, but for the two introductions, the jump ball and the hands in."""
+the flow of a game asks for these yet. Loops, but for the introductions, a hand held out, the jump ball and the hands in."""
 from kit import *
 import arcade
 
@@ -116,6 +116,17 @@ def _():
     o = arm(-0.41, 0.78, 0.12, (-0.75, 0.25, 0.6), (0.5, 0.1, 0.85), (-0.35, -0.85, -0.4))
     b = arm(-0.40, 0.72, 0.0, (-0.9, -0.05, 0.35), (0.35, 0.1, 0.93), (-0.35, -0.8, -0.5))
     return over(L, [(0, *o), (0.5, *b)], [(0, *b), (0.5, *o)])
+
+
+@P("pg_palm", "e_clap", "Holds a hand out for the man running past", tags=["tunnel"])
+def _():
+    # his hand is slapped on frame 24: it gives a little, and he claps him on
+    n = 58
+    o = arm(-0.13, 0.735, 0.335, (0.0, 0.42, 0.9), (0.15, -0.5, 0.85), (-0.85, -0.5, 0))
+    c = arm(-0.04, 0.78, 0.29, (0.15, 0.65, 0.75), (0.98, 0, 0.0), (-0.9, -0.4, -0.1))
+    w = at(c, -0.12, -0.02, 0.0)
+    return draw(n, [(0, dict(B=(0.505, 0.0, 0.14), s=(0.10, 0, 0), R=at(o, 0, -0.01, -0.02), L=LOOSE, e=(0.9, 0.95, 2.5))), (12, dict(B=(0.485, 0.02, 0.18), R=o, e=(0.7, 0.9, 2.5))), (23, dict(R=at(o, 0, 0.01, 0.01), e=(0, 0.9, 2.2))), (26, dict(B=(0.49, 0.0, 0.14, -0.12), R=at(o, 0.02, 0.05, -0.10), e=(-0.5, 0.95, 2.4))),
+        (35, dict(B=(0.51, -0.01, 0.06), s=(0.04, 0, 0), A=w, e=(-0.9, 1.0, 2.5))), (40, dict(A=c)), (45, dict(A=w)), (50, dict(A=c)), (56, dict(A=w))], start=dict(B=(0.51, 0.0, 0.12), s=(0.10, 0, 0), c=(0, 0, 0), R=at(o, 0, -0.03, -0.05), L=LOOSE, e=(0.9, 0.95, 2.5)), end=dict(B=(0.51, -0.01, 0.06), s=(0.04, 0, 0), c=(0, 0, 0), A=w, e=(-0.9, 1.0, 2.5)), wide=0.20, stag=0.05, turn=0.2)
 
 
 # ── introductions ───────────────────────────────────────────────────────────

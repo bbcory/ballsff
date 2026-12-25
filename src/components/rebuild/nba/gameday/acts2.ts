@@ -58,14 +58,19 @@ export const POOLS = {
   swat: ["s_swipe", "s_two"],
   beaten: ["x_back", "x_grab", "x_skate", "x_grab"],
   fallen: ["x_slip", "x_plant", "x_slip"],
+  // Arcade rules (pack nba-reads): beaten badly by a move, a wild miss at the ball, a pass picked off, a shot sent back on time.
+  ankles: ["x_trip", "x_spill", "x_plant"],
+  lunge: ["x_lunge", "x_overreach"],
+  pick: ["c_pick", "c_snag"],
+  swatBig: ["g_swat", "g_smash", "g_sweep"],
   up: ["h_up", "h_tall", "h_wave"],
   box: ["h_box", "h_wedge", "h_seat"],
   // Passes: straight ahead, a long way, to a man beside him (by how good his hands are), right beside him, behind him, and lobs.
   pass: ["pass", "p_bounce", "p_touch", "p_push", "p_one", "p_scoop", "p_over"],
   passFar: ["p_over", "p_outlet", "p_skip", "p_one"],
-  passSide: ["p_side", "p_wrap", "p_shovel", "p_bounce1", "p_hook"],
-  passSlick: ["p_nolook", "p_wrap", "p_behind", "p_shovel", "p_bounce1", "p_hook", "p_side"],
-  passNear: ["p_hand", "p_shovel", "p_side"],
+  passSide: ["p_wrap", "p_shovel", "p_bounce1", "p_hook"],
+  passSlick: ["p_nolook", "p_wrap", "p_behind", "p_shovel", "p_bounce1", "p_hook"],
+  passNear: ["p_hand", "p_shovel"],
   passBack: ["p_back", "p_drop"],
   passLob: ["p_lob", "p_over"],
   passOne: ["p_one", "p_push", "p_scoop"],
@@ -88,9 +93,34 @@ export const KIN = (p: Pool) => (/^pass/.test(p) ? "pass" : /^(take|got)/.test(p
 /** One of a pool, by the step it happened on, and never the one he did last. (Its own name, whether or not its pack is here yet: two
  *  phones must agree on what came before. `ready` turns it into what can be shown.) */
 export function oneOf(pool: Pool, id: string, n: number, last = ""): string {
-  const l = (POOLS[pool] as readonly string[]).filter((m) => m !== last);
+  // (A list of one has nothing else to offer: the same again.)
+  const all = POOLS[pool] as readonly string[], l = all.length > 1 ? all.filter((m) => m !== last) : all;
   return l[Math.floor(roll(pool, n, id) * l.length)]!;
 }
+/** A wind-up, or a lunge, by which way it goes from him: `a` radians, + = to his left. `right` = the ball is in his right hand. */
+export interface Aim {
+  id: string;
+  mirror: boolean;
+}
+export function moveTell(a: number, right: boolean): Aim {
+  if (Math.abs(a) < 0.5) return { id: "t_ahead", mirror: !right };
+  // (Drawn with the ball in his right hand: away from that hand, and toward it.)
+  return { id: a > 0 === right ? "t_left" : "t_right", mirror: !right };
+}
+export function passTell(a: number): Aim {
+  const far = Math.abs(a);
+  return { id: far < 0.45 ? "t_pass" : far < 1.7 ? "t_passside" : "t_passback", mirror: a < 0 };
+}
+export const laneOf = (a: number): Aim => ({ id: Math.abs(a) < 0.7 ? "x_laneup" : "x_lane", mirror: a < 0 });
+/** How far into a wind-up he is drawn, 0…1 of it: on him within ten steps however long the game winds up, then only deeper. It is told
+ *  the clock and nothing else: a fake is the same picture until he does not go. */
+export const TELL = { frames: 24, there: 8, last: 22, steps: 10 } as const;
+export function tellAt(t: number, T: number): number {
+  const quick = Math.min(TELL.steps, T * 0.7);
+  const f = t < quick ? (TELL.there * t) / quick : TELL.there + (TELL.last - TELL.there) * Math.min(1, (t - quick) / Math.max(1, T - quick));
+  return f / (TELL.frames - 1);
+}
+
 /** What everybody else makes of what has just happened: who, which move, and how long it takes him (seconds). As acts.ts's `feel`, with
  *  the catalogue's, and no two teammates doing the same. */
 export function feelOf(ev: Ev, ents: readonly Ent[]): { i: number; id: Move; wait: number }[] {

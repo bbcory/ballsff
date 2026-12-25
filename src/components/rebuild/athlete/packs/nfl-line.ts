@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "df69443c",
-  bytes: 49615,
+  file: "896aa0d5",
+  bytes: 100642,
   like: {
     blHands: "blSet",
     blSink: "blAnchor",
@@ -17,5 +17,21 @@ export default {
     rxGhost: "rxRip",
     bxKnee: "bxBack",
     bxLunge: "bxTurned",
+    blMirror: "blSet",
+    blPost: "blSet",
+    blHug: "blAnchor",
+    blSeal: "blReach",
+    blShovel: "blDrive",
+    ruSkinny: "ruFight",
+    ruLift: "ruBull",
+    ruStutter: "ruEdge",
+    ruClimb: "ruFight",
+    rxSlap: "rxClub",
+    rxDip: "rxRip",
+    rxOver: "rxSwim",
+    rxYank: "rxPull",
+    bxReel: "bxBack",
+    bxSpun: "bxTurned",
+    bxGrab: "bxTurned",
   },
 };

@@ -492,7 +492,11 @@ const paired = (id: string, all: object) => {
   return `${first}b` in all;
 };
 export async function movesOf(pack: string): Promise<[Sport, Move[]]> {
-  if (pack === "core-nba") return ["nba", Object.entries(HOOPS).map(([id, c]) => ({ id, name: id, loop: c.loop, ...(Math.hypot(...c.v) > 0.05 ? { vel: c.v } : {}), two: false }))];
+  if (pack === "core-nba") {
+    // (Its dunks and layups are carried by the game as the packs' are: arcade_build.py says how far.)
+    const go = JSON.parse(readFileSync(`${ROOT}scripts/athlete/go/core-nba.json`, "utf8")) as Record<string, Go>;
+    return ["nba", Object.entries(HOOPS).map(([id, c]) => ({ id, name: id, loop: c.loop, ...(Math.hypot(...c.v) > 0.05 ? { vel: c.v } : {}), ...(go[id] ? { go: go[id]! } : {}), two: false }))];
+  }
   if (pack === "core-nfl") return ["nfl", Object.entries(footballRows()).filter(([id]) => !id.startsWith("go")).map(([id, r]) => ({ id, name: id, loop: !!r[2], two: paired(id, footballRows()) }))];
   const p = PACKS[pack as keyof typeof PACKS];
   if (!p) throw new Error(`no such pack: ${pack}. There are: ${Object.keys(PACKS).join(", ")}`);

@@ -23,7 +23,7 @@ def kept(k, f, src):
 
 def make(name):
     M = __import__(f"pk_{name}")
-    src = F(f"pk_{name}.py", "kit.py", "phys.py", "act.py", "amoves.py", "astand.py", "arcade.py", "atackle.py", "tackle.py")
+    src = F(f"pk_{name}.py", *[f"pk_{name}_more.py"] * os.path.exists(os.path.join(HERE_F, f"pk_{name}_more.py")), "kit.py", "phys.py", "act.py", "amoves.py", "astand.py", "arcade.py", "atackle.py", "tackle.py")
     out = {}
     for k, (f, like, title) in M.MOVES.items():
         if f is None or getattr(f, "hit", False):

@@ -1,9 +1,7 @@
 {
  "blHands": [],
  "blSink": [],
- "blRide": [
-  "a joint jumps 0.16 in a frame"
- ],
+ "blRide": [],
  "blSnatch": [],
  "blDown": [],
  "blClimb": [],
@@ -14,5 +12,21 @@
  "rxHump": [],
  "rxGhost": [],
  "bxKnee": [],
- "bxLunge": []
+ "bxLunge": [],
+ "blMirror": [],
+ "blPost": [],
+ "blHug": [],
+ "blSeal": [],
+ "blShovel": [],
+ "ruSkinny": [],
+ "ruLift": [],
+ "ruStutter": [],
+ "ruClimb": [],
+ "rxSlap": [],
+ "rxDip": [],
+ "rxOver": [],
+ "rxYank": [],
+ "bxReel": [],
+ "bxSpun": [],
+ "bxGrab": []
 }

@@ -12,6 +12,8 @@ from arcade_moves import AIR, HIP, OUT, READY, shot, swing
 from bodymath import *
 from rim import BOTH, BOTHUP, LOAD, OUTR, PUSH, SIDE, WAITER, flip
 
+from arcade_jumpers_more import MORE, more
+
 AIR.update({
     # (out, up, forward, toes down) right, left
     "frog": ((0.27, 0.30, -0.02, 0.9), (0.27, 0.30, -0.02, 0.9)),
@@ -78,7 +80,7 @@ def make():
     was = rim.BALL, acts.BALL
     rim.BALL = acts.BALL = BALL
     try:
-        return {k: settle(m, True, 0.0) for k, m in make_raw().items()}
+        return {k: settle(m, True, 0.0) for k, m in {**make_raw(), **more()}.items()}
     finally:
         rim.BALL, acts.BALL = was
 
@@ -88,4 +90,4 @@ if __name__ == "__main__":
     import pack
 
     o = make()
-    pack.write("nba-jumpers", {k: dict(o[k], like=a, name=b) for k, (a, b) in NAMES.items()})
+    pack.write("nba-jumpers", {k: dict(o[k], like=a, name=b) for k, (a, b) in {**NAMES, **MORE}.items()})

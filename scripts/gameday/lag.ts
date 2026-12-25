@@ -1,6 +1,7 @@
 /**
  * Is a timed button fair on the far phone? The real engines and the real messages of both sports, over a pretend line:
- *   bun scripts/gameday/lag.ts nba|nfl [games or downs] [seconds at most]
+ *   bun scripts/gameday/lag.ts nba|nfl [games or downs] [seconds at most] [arcade]
+ * (`arcade` = football's new rules, on a branch that has them.)
  * The same bot plays on both phones and sees only its own phone's picture: about 270 ms to react, a thumb that is off by a few
  * hundredths. "near" runs the game (seat 0), "far" is the other phone. Delay is one way, added to every message, a fifth of it
  * uneven, never out of order (as the real line). Lost = messages that never come (the real line only loses them when it drops).
@@ -8,10 +9,10 @@
 import { readFileSync } from "node:fs";
 import { makeRng } from "../../src/lib/games/rng";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const [sport = "nba", count = "24", most = "200"] = process.argv.slice(2);
+const [sport = "nba", count = "24", most = "200", rules = "today"] = process.argv.slice(2);
 const N = Number(count);
 const end = Date.now() + Number(most) * 1000;
-const LINES: [ms: number, lost: number][] = [[0, 0], [50, 0], [120, 0], [250, 0], [120, 0.03]];
+const LINES: [ms: number, lost: number][] = [[0, 0], [50, 0], [75, 0], [120, 0], [150, 0], [250, 0], [120, 0.03]];
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-");
 
 /** One direction of the line, counted in game steps. */
@@ -132,6 +133,8 @@ async function nfl() {
   const { DEF_LOOKS, PASS_PLAYS } = await import("../../src/lib/rebuild/play/design");
   const { acceptInput, applySnapshot, EventTap, makeMirror, snapshotOf } = await import("../../src/lib/rebuild/play/net");
   const { botStep, PlaySim } = await import("../../src/lib/rebuild/play/sim");
+  // (The hold the match gives a line, as online-match.tsx asks for it: the delay there and back.)
+  const grace = rules === "arcade" ? ((await import("../../src/lib/rebuild/play/arcade" as string)) as any).graceFor : null;
   const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3);
   const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
   const [off, def] = [L(6), L(6)];
@@ -141,7 +144,7 @@ async function nfl() {
     const c = { downs: 0, throws: 0, pressed: 0, perfect: 0, good: 0, none: 0, caught: 0, yards: 0, picks: 0, sacks: 0 };
     for (let d = 0; d < N && Date.now() < end; d++) {
       const pick = makeRng(9 + d);
-      const opt = (): any => ({ off, def, play: PASS_PLAYS[Math.floor(pick.next() * PASS_PLAYS.length)], look: DEF_LOOKS[d % DEF_LOOKS.length], los: 30, rng: makeRng(500 + d) });
+      const opt = (): any => ({ off, def, play: PASS_PLAYS[Math.floor(pick.next() * PASS_PLAYS.length)], look: DEF_LOOKS[d % DEF_LOOKS.length], los: 30, rng: makeRng(500 + d), ...(grace ? { arcade: { o: 0, d: 0, grace: grace((ms * 2) / 1000), far: phone === "far" ? "o" : "d" } } : {}) });
       const o = opt();
       const host = new PlaySim({ ...o, rng: makeRng(500 + d) }) as any;
       const r = makeRng(31 + d);
