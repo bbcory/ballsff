@@ -133,3 +133,18 @@ over 0.9 yards about 40 times in 100 downs, mostly at the whistle (7 with no del
   exactly 1 and 4 such waits. The call is sent once; the host waits out the 20 second pick clock and four more. A lost "down" is waited out by the
   snap clock, and that phone sits the down out. The match goes on by itself each time. Today's rules send them the same way.
 - The real line only loses messages when a phone drops off, so this is how a short drop would feel.
+
+## What being the far phone costs with no delay, `a5dae25`
+841 matches a line in mirrored pairs (seats and dice swapped), the presses on the game's own clock. The control is even now, so these can be read
+as they stand.
+
+| | Far person wins | Step from the line above |
+|---|---|---|
+| Both on the down itself, no line | 50.5% ±2.7 | |
+| He plays on the copy, a picture and his stick every step | 46.2% ±3.4 | −4.2 ±4.6 |
+| And his stick as the app now sends it | 46.0% ±3.2 | −0.3 ±3.9 |
+| And a picture every 125 ms, as it is | 43.4% ±3.4 | −2.6 ±4.6 |
+
+- All of it together: −7.1 points (±4.5), about one point of score a match. On `a2667a7` it was −19 (±5), with a control that leaned.
+- The stick no longer costs anything that shows. Neither of the two other steps is sure by itself; together they are.
+- One difference left in the presses: the far person's swats are refused 7 to 8 times in 100 and his picks 3 to 10, the near one's once.
