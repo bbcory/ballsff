@@ -45,8 +45,8 @@ export const whenText = (w: When) => (w.per >= 4 ? `${clockText(w.left)} of over
 
 /**
  * How much of the ball he gets. Teammates answer when he calls for it, as they always do, until he has finished more of the
- * team's trips lately than a man of his rating does and a good deal on top. From there they look for somebody else unless he
- * is standing open, until it has evened out: nobody feeds a role player who shoots every time down.
+ * team's trips lately than a man of his rating does and a good deal on top. From there they look for somebody else most times down,
+ * until it has evened out: nobody feeds a role player who shoots every time down.
  */
 export const BALL = {
   /** Trips it looks back over. */
@@ -55,8 +55,10 @@ export const BALL = {
   at60: 0.12,
   point: 0.0075,
   more: 0.08,
-  /** How open he has to be to get it anyway. */
-  open: 0.55,
+  /** Meanwhile they still find him when he calls on this share of trips. (Not by how open he is: away from the ball he nearly always is.) */
+  anyway: 0.3,
+  /** What is left of how well they look for him meanwhile (sim.cred; 0 is a stranger). */
+  cold: -45,
 } as const;
 export class Ball {
   private trips: boolean[] = [];

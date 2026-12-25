@@ -364,7 +364,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     if (!(await scene(g, "nba"))) return;
     await g.eval(HOOP_BOT);
     // Slow again the moment he sits, so the scene is seen as it is.
-    await g.eval(`window.__sat=false;setInterval(()=>{const on=!!document.querySelector('[aria-label="On the bench"]');const cut=!!document.querySelector('[aria-label$="Tap to go on."]');if((on||cut)&&!window.__sat){window.__fast=0;__court.quality=0;if(cut)window.__cut=(window.__cut||0)+1}window.__sat=on;window.__isCut=cut},30)`);
+    await g.eval(`window.__sat=false;setInterval(()=>{const on=!!document.querySelector('[aria-label="On the bench"]');const cut=!!document.querySelector('[aria-label$="Tap to go on."]');if((on||cut)&&!window.__sat){window.__fast=0;__court.quality=0;if(cut)window.__cut=(window.__cut||0)+(window.__isCut?0:1)}window.__sat=on;window.__isCut=cut},30)`);
     let sits = 0;
     const t0 = Date.now();
     while (Date.now() - t0 < 200e3) {

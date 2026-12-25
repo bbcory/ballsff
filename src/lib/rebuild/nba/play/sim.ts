@@ -2819,14 +2819,17 @@ export class HoopSim {
   }
   /** Career: play starts again after a stop, with whoever is in now. */
   private startAgain(s: Stops) {
-    const ball = s.now!.ball;
+    const { ball, why } = s.now!;
     s.now = null;
     s.open = true;
     if (ball === this.offTeam) {
       this.subs();
       this.lineUp();
       this.phase = "live";
-      this.clock = Math.max(this.clock, this.shotClock(true));
+      // A called foul gives them at least 14. After a timeout, or a ball out of bounds, the shot clock stands where it stood (and a
+      // computer still gets a moment to do something with what is left).
+      if (why === "foul") this.clock = Math.max(this.clock, this.shotClock(true));
+      else if (this.arc) this.arc.pace = Math.max(this.arc.pace, Math.min(8 * HZ, this.clock / this.clockRate()));
       this.events.push({ k: "trip", n: this.n });
     } else {
       this.flip(false);

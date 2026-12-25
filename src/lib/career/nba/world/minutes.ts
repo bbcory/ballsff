@@ -78,10 +78,12 @@ export function minutesAfter(w: HoopsWorld, r: GameResult, log: Log) {
   const min = r.stats["min"] ?? 0;
   const seen = clamp((min * 48) / role.of / 20, 0, 1.1);
   const how = r.mode === "sim" ? "sim" : "hand";
-  const usual = w.mins?.[how] ?? r.grade * 0.7 + EARN.par * 0.3;
+  // (What he was usually graded somewhere else says nothing here: school grades are not pro ones.)
+  const here = !w.mins || w.mins.k === "" || w.mins.k === keyOf(w) ? w.mins : undefined;
+  const usual = here?.[how] ?? r.grade * 0.7 + EARN.par * 0.3;
   const by = clamp((r.grade - (usual * EARN.own + EARN.par * (1 - EARN.own))) * EARN.per, -EARN.night, EARN.night) * seen;
   const v = Math.round(clamp(was * EARN.fade + by, -EARN.most, EARN.most) * 100) / 100;
-  w.mins = { ...w.mins, k: keyOf(w), v, on: true, [how]: Math.round((usual + (r.grade - usual) * EARN.follow) * 10) / 10 };
+  w.mins = { ...here, k: keyOf(w), v, on: true, [how]: Math.round((usual + (r.grade - usual) * EARN.follow) * 10) / 10 };
   const next = Math.max(1, Math.round(clamp(role.base + v / 48, 0, Math.max(role.base, EARN.top)) * role.of));
   if (next > role.mins) log.note(`Coach liked that. About ${next} minutes next game, up from ${role.mins}.`);
   else if (next < role.mins) log.note(r.grade < 55 ? `Coach is cutting you back. About ${next} minutes next game, down from ${role.mins}.` : `About ${next} minutes next game, down from ${role.mins}.`);

@@ -423,6 +423,8 @@ export class CareerGame {
   /** (Said once a shift.) */
   private toldBall = false;
   private lastOff = false;
+  /** How well they looked for him before they had enough (it comes back). */
+  private warm: number | null = null;
   private readonly par: number;
 
   /** The next stretch, if the clock has reached it. Stretches the game has already gone past are dropped. */
@@ -486,6 +488,7 @@ export class CareerGame {
     this.sat = null;
     this.word = null;
     this.toldBall = false;
+    this.warm = null;
     this.scene = null;
     this.leaving = null;
     this.runs = [0, 0];
@@ -519,11 +522,15 @@ export class CareerGame {
     const h = this.hoop;
     const w = this.now;
     if (!h || !w) return true;
-    // They have been feeding him all night: from here he has to be open.
+    // They have been feeding him all night: from here they find him now and then.
     if (this.coach && this.ball.off) {
       const me = h.me();
-      if (me && me.side === 0 && h.openness(me) < BALL.open) [h.asked.ball, h.cred] = [-999, Math.min(h.cred, 5)];
-    }
+      if (me && me.side === 0) {
+        if (this.warm === null) this.warm = h.cred;
+        h.cred = BALL.cold;
+        if ((mixSeed(this.ask.seed, `ball:${this.eng.n}:${h.trips}`) >>> 0) % 100 >= BALL.anyway * 100) h.asked.ball = -999;
+      }
+    } else if (this.warm !== null) [h.cred, this.warm] = [this.warm, null];
     h.step();
     this.grader.step();
     if (h.events.length > this.seenEv) {

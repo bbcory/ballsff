@@ -1206,7 +1206,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             {loose ? "JUMP" : fin && !side ? fin : lab ? lab.big : side ? (arcade ? "BLOCK" : "CONTEST") : "SHOOT"}
           </button>
         </div>
-        {apart ? <div data-opening-layer="" className="contents">{online?.over}</div> : online?.over}
+        {apart && !intro.on ? <div data-opening-layer="" className="contents">{online?.over}</div> : online?.over}
         {gear && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 p-3" onClick={() => setGear(false)}>
             <div className="max-h-full w-[min(460px,94%)] overflow-y-auto border border-border bg-background p-4" style={{ touchAction: "pan-y" }} onClick={(e) => e.stopPropagation()}>

@@ -63,15 +63,21 @@ describe("where play stops in a career game", () => {
       const team = (seed % 2) as 0 | 1;
       let asked = false;
       let back = -1;
+      let [stood, after, had] = [-1, -1, -1];
       run(sim, seed, (s) => {
         if (!asked && s.gclock < 500 * HZ) (asked = true), (s.stops!.asked = team);
         const stop = s.events.find((e) => e.k === "stop");
-        if (stop && back < 0 && s.phase === "live") back = s.offTeam;
+        // The shot clock stands where it stood.
+        if (stop && s.phase === "dead" && stood < 0) [stood, had] = [s.clock, s.offTeam];
+        if (stop && back < 0 && s.phase === "live") (back = s.offTeam), (after = s.clock);
       });
       const stops = sim.events.filter((e) => e.k === "stop");
       expect(stops).toHaveLength(1);
       expect(stops[0]).toMatchObject({ why: "timeout", team });
       expect(back).toBe(team);
+      // (Called after a basket, it is their ball now, with a new clock.)
+      if (had === team) expect(Math.abs(after - stood)).toBeLessThan(6);
+      else expect(after).toBeGreaterThan(20 * HZ);
     }
   }, 60_000);
 });
