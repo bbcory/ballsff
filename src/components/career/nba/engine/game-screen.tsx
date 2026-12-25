@@ -271,7 +271,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const hud = stage === "play" && shown && (
     <>
       {note && (
-        <div key={note.n} className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
+        <div key={`note${note.n}`} className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
           <span className={`nbp-pop inline-block rounded-md bg-background/80 px-2.5 py-1 text-[12px] font-bold ${note.v > 0 ? "text-success" : "text-destructive"}`}>
             {note.v > 0 ? "+" : "−"} {note.t}
           </span>
@@ -283,12 +283,12 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         </div>
       )}
       {word && game.leaving === null && (
-        <div key={word.n} className="pointer-events-none absolute inset-x-0 top-[118px] text-center">
+        <div key={`word${word.n}`} className="pointer-events-none absolute inset-x-0 top-[118px] text-center">
           <span className="nbp-pop inline-block rounded-md bg-primary px-3 py-1.5 text-[13px] font-extrabold text-primary-foreground">{word.text}</span>
         </div>
       )}
       {badge && (
-        <div key={badge.n} className="pointer-events-none absolute inset-x-0 top-[88px] flex justify-center">
+        <div key={`badge${badge.n}`} className="pointer-events-none absolute inset-x-0 top-[88px] flex justify-center">
           {badge.sig && own ? <TakeoverCall name={own.name} icon={own.icon} i={own.i} note={own.note} brief /> : <span className="nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-primary">{badge.name}</span>}
         </div>
       )}

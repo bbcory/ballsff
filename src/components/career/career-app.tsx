@@ -175,7 +175,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             <span className="block truncate font-display text-[1.3rem] leading-none">
               {p.first} {p.last}
             </span>
-            <span className="mt-1 block truncate text-[12px] text-muted-foreground">
+            {/* (Room under the line for its tails: cut to its own height it lost the bottom of every g and p.) */}
+            <span className="mt-0.5 block truncate text-[12px] leading-snug text-muted-foreground">
               {now.stage === "retired" ? "Retired" : `${team?.name ?? "Between teams"}, ${now.when}`}
             </span>
           </span>
