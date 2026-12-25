@@ -27,7 +27,7 @@ LEGS.update({
 GUIDE = ([(0, SIDE, (-0.8, -0.5, -0.3))], 8)
 
 
-def held(m, two, air=1.5):
+def held(m, two, air=1.5, hop=0):
     """The ball lies on the palm that has it, and how far the game carries him while he does it."""
     G, P = fk(m["q"], m["h"])
     n = len(m["q"])
@@ -45,7 +45,7 @@ def held(m, two, air=1.5):
     ball = np.where((far < 9)[:, None], m["ball"] + soft, m["ball"])
     L, _, N, E = m["marks"][1:]
     # (Off both feet he has stopped to jump; off one he is still running.)
-    v = np.where(np.arange(n) < L, 0 if two else 2.45, np.where(np.arange(n) < N, air, 0))
+    v = np.where(np.arange(n) < L, np.where(np.arange(n) < hop, 2.2, 0) if two else 2.45, np.where(np.arange(n) < N, air, 0))
     go = np.cumsum(v) / 30 - v[0] / 30
     # A foot is down while its toes are on the floor and the floor isn't going by under them.
     c = np.zeros(n, int)

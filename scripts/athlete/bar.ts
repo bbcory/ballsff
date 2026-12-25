@@ -201,7 +201,7 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     else {
       // (player3d.ts: a finish turns him as drawn from a tenth of a second in, and a dribble move whips his arms as drawn.)
       const own = !gone && t > 0 && !!ath.playing;
-      ath.turning = own && /^[dl]_/.test(id) && t > (id === "l_spin" ? 0 : 0.1);
+      ath.turning = own && /^[dl]_/.test(id) && t > (id.startsWith("l_spin") ? 0 : 0.1);
       ath.soft = !(own && (/^m_/.test(id) || (/^[dl]_/.test(id) && t > 0.1)));
     }
     turned = !!ath.playing;

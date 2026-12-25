@@ -6,7 +6,7 @@ him stands dead still, and the move of the same group whose strongest pose is mo
 from solid import *
 
 GAME = [0, 2, 4, 7, 9, 13, 15, 18, 19, 22, 23]  # the joints the game's own check follows
-FAST, SLIDE, IN, LEGS, UNDER, ALIKE = 0.155, 0.25, 0.016, 0.050, -0.012, 0.060
+FAST, SLIDE, IN, LEGS, UNDER, ALIKE = 0.155, 0.25, 0.016, 0.050, -0.012, 0.045
 
 
 def measure(m, two_hands=True):
@@ -29,7 +29,7 @@ def measure(m, two_hands=True):
         d = np.linalg.norm(np.diff(t, axis=0)[:, [0, 2]], axis=1) * 30
         s += list(d[on])
     r["slide"] = float(np.mean(s)) if s else 0.0
-    for b in BODY:
+    for b in ("slight", "big", "line"):
         deep, where = 0, ""
         for sd in "pn":
             for a, (p, rad) in enumerate(limb_points(G, W, sd)):
