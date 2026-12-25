@@ -1,0 +1,172 @@
+/**
+ * Arcade football, the ground: grass that turns light and dark with the way it was mown as the camera moves, paint that sits
+ * on it, a pool of lamp light that falls away to the walls, color thrown by the screens, and rain on it when there is rain.
+ * One shape, one draw. Used by arcade-stadium.ts.
+ */
+import * as THREE from "three";
+
+import { HALF } from "./arcade-paint";
+import { HAZE } from "./arcade-people";
+
+export const GROUND_VERT = `varying vec2 vP; varying vec3 vW; varying float vFar;
+#include <common>
+#include <shadowmap_pars_vertex>
+void main() {
+  #include <beginnormal_vertex>
+  #include <defaultnormal_vertex>
+  #include <begin_vertex>
+  #include <project_vertex>
+  #include <worldpos_vertex>
+  #include <shadowmap_vertex>
+  vP = vec2( position.x, - position.z ); vW = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vFar = - mvPosition.z;
+}`;
+
+export const GROUND_FRAG = `varying vec2 vP; varying vec3 vW; varying float vFar;
+uniform sampler2D uMarks;
+uniform vec3 uWalk, uHome, uHome2, uAway, uNear, uFarC, uGrassA, uGrassB, uFlash, uShade, uPartyCol, uLampCol, uSunCol;
+uniform float uTime, uHype, uTufts, uQuiet, uParty, uMow, uZone, uWet, uSnow;
+uniform vec2 uPool, uPlay; uniform vec4 uSpots[ 3 ]; uniform vec3 uTowers[ 8 ];
+#include <common>
+#include <packing>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+#include <shadowmask_pars_fragment>
+${HAZE}
+// How much of this dot a line covers: d = distance from its middle, w = its width, f = the dot's size on the grass.
+float ln( float d, float w, float f ) { return clamp( ( w * 0.5 + f * 0.5 - abs( d ) ) / f, 0.0, 1.0 ) * min( 1.0, w / f ); }
+float over( float d, float f ) { return clamp( d / f + 0.5, 0.0, 1.0 ); }
+float bands( float t, float f ) { return clamp( ( 0.25 - abs( fract( t * 0.5 ) - 0.5 ) ) / max( f, 1e-4 ) + 0.5, 0.0, 1.0 ); }
+float ink( float a ) { return clamp( ( a - 0.5 ) / max( fwidth( a ), 0.02 ) + 0.5, 0.0, 1.0 ); }
+float hash2( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1130 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.y * 17.0 ); }
+float soft2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash2( i ), hash2( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash2( i + vec2( 0.0, 1.0 ) ), hash2( i + 1.0 ), f.x ), f.y ); }
+float blade( vec2 p, vec2 b, float w ) { float h = clamp( dot( p, b ) / dot( b, b ), 0.0, 1.0 ); return length( p - b * h ) - w * ( 1.0 - h ); }
+void main() {
+  vec2 p = vP, f = max( fwidth( vP ), vec2( 1e-4 ) );
+  vec3 V = normalize( cameraPosition - vW );
+  float ax = abs( p.x ), W = ${HALF.toFixed(4)}, end = max( - p.y, p.y - 100.0 ), out_ = max( ax - W, end - 10.0 ), fo = max( f.x, f.y * step( ax - W, end - 10.0 ) );
+  float inside = step( out_, 0.0 ), calm = clamp( 1.0 - f.y * 0.5, 0.0, 1.0 ), zone = over( end, f.y );
+  // ---- grass. Which way each strip lies: light when it leans away from you, dark when it leans at you, so the field turns as you move.
+  float t = p.y / ( uMow > 0.5 && uMow < 1.5 ? 10.0 : 5.0 ) + 40.0, s = bands( t, f.y / 10.0 );
+  if ( uMow > 1.5 && uMow < 2.5 ) { float c2 = bands( p.x / 5.33 + 40.5, f.x / 10.6 ); s = s * c2 + ( 1.0 - s ) * ( 1.0 - c2 ); }
+  if ( uMow > 2.5 ) s = bands( ( p.y + p.x * 0.42 ) / 5.0 + 40.0, ( f.y + f.x * 0.42 ) / 10.0 );
+  float lean = s * 2.0 - 1.0;
+  vec3 grass = mix( uGrassB, uGrassA, s * 0.42 + 0.29 ) * ( 1.0 + lean * V.z * 0.3 );
+  // Clumps, a yard or two across: the light catches them one way and misses them the other.
+  float cl = soft2( p * vec2( 0.62, 0.4 ) + 7.0 ), cl2 = soft2( p * vec2( 0.62, 0.4 ) + 7.0 + vec2( 0.22, 0.3 ) );
+  grass *= 1.0 + ( cl - cl2 ) * 0.42 * calm;
+  // Shine: a wide soft glare where the grass lies toward the lamps, strongest at a low angle.
+  float graze = pow( 1.0 - max( 0.0, V.y ), 3.0 );
+  grass += uLampCol * vec3( 0.36, 0.5, 0.3 ) * graze * ( 0.1 + 0.1 * lean * V.z ) * smoothstep( 40.0, 4.0, ax );
+  // Short grass near the camera: small tufts of three blades, all one shape.
+  float near = uTufts * smoothstep( 0.075, 0.02, f.y ) * inside;
+  if ( near > 0.0 ) {
+    for ( int k = 0; k < 2; k ++ ) {
+      vec2 g = p / vec2( 1.05, 1.5 ) + float( k ) * vec2( 0.5, 0.37 ) + 60.0, id = floor( g ); float h = hash2( id + float( k ) * 91.0 );
+      if ( h > 0.62 ) continue;
+      vec2 q = ( fract( g ) - vec2( 0.3 + 0.4 * fract( h * 57.0 ), 0.22 + 0.2 * fract( h * 91.0 ) ) ) * vec2( 1.05, 1.5 );
+      float d = min( blade( q, vec2( 0.02, 0.62 ), 0.05 ), min( blade( q, vec2( -0.17, 0.42 ), 0.045 ), blade( q, vec2( 0.18, 0.46 ), 0.045 ) ) );
+      grass = mix( grass, grass * ( k == 0 ? vec3( 1.5, 1.32, 1.3 ) : vec3( 0.58, 0.74, 0.78 ) ), clamp( 0.5 - d / max( f.x, f.y * 0.6 ), 0.0, 1.0 ) * near * 0.75 );
+    }
+  }
+  vec3 c = grass;
+  // ---- end zones, each place its own pattern in the team's two tones, over the same clumps.
+  vec3 team = p.y > 50.0 ? uFarC : uNear;
+  float pat = uZone < 0.5 ? bands( ( p.x + p.y * 0.8 ) / 2.6 + 60.0, ( f.x + f.y * 0.8 ) / 5.2 )
+    : uZone < 1.5 ? abs( bands( p.x / 2.665 + 60.0, f.x / 5.3 ) - bands( p.y / 2.5 + 60.0, f.y / 5.0 ) )
+    : uZone < 2.5 ? bands( ( p.y + ax * 0.55 ) / 2.2 + 60.0, ( f.y + f.x * 0.55 ) / 4.4 )
+    : over( min( min( end, 10.0 - end ), W - ax ) - 1.1, max( f.x, f.y ) );
+  c = mix( c, team * mix( 0.56, 0.92, pat ) * ( 1.0 + ( cl - cl2 ) * 0.4 * calm ), zone );
+  // ---- paint. Numbers, names and the mark at midfield: a dark edge, white, the home color.
+  vec2 uv = vec2( p.x / ( W * 2.0 ) + 0.5, ( p.y + 10.0 ) / 120.0 );
+  vec3 m = texture2D( uMarks, uv ).rgb * inside;
+  float my = p.y - 50.0, crest = step( ax, 5.4 - max( 0.0, - my - 2.6 ) * 0.55 ) * step( abs( my ), 3.7 );
+  c = mix( c, uHome * 0.8, crest );
+  c = mix( c, mix( c * vec3( 0.1, 0.16, 0.24 ), vec3( 0.0, 0.008, 0.04 ), zone ), ink( m.g ) * 0.92 );
+  float white = ink( m.r ), blue = ink( m.b );
+  c = mix( c, mix( vec3( 0.86, 0.9, 0.92 ), grass * 1.25 + 0.17, uQuiet * ( 1.0 - zone ) ), white );
+  c = mix( c, uHome * mix( 1.0, 0.72, step( 0.0, p.x + ( p.y - 50.0 ) * 0.35 ) ), blue );
+  // Lines: every five yards, hashes every yard, fat goal lines. The same numbers a hand's width over throw a shadow: the paint is thick.
+  float play = over( - end + 0.05, f.y ), hx = min( abs( ax - W * 0.24 ), abs( ax - W + 1.0 ) ), under[ 2 ];
+  for ( int i = 0; i < 2; i ++ ) {
+    float oy = float( i ) * 0.075, d5 = ( fract( ( p.y + oy ) / 5.0 + 0.5 ) - 0.5 ) * 5.0, d1 = fract( p.y + oy + 0.5 ) - 0.5;
+    float l = max( ln( d5, 0.3, f.y ) * play, ln( d1, 0.2, f.y ) * over( 0.44 - hx, f.x ) * play * calm );
+    under[ i ] = max( l, ln( end + oy, 0.62, f.y ) );
+  }
+  float taken = ( 1.0 - crest ) * ( 1.0 - max( blue, ink( m.g ) * 0.85 ) ), line = under[ 0 ] * taken * inside;
+  vec3 mo = texture2D( uMarks, uv + vec2( -0.05 / ( W * 2.0 ), 0.075 / 120.0 ) ).rgb * inside;
+  float lip = clamp( max( under[ 1 ] * taken * inside, ink( mo.r ) * ( 1.0 - ink( mo.b ) ) ) - max( line, white ), 0.0, 1.0 ) * calm;
+  c *= 1.0 - 0.55 * lip;
+  c = mix( c, vec3( 0.88, 0.92, 0.95 ), line );
+  // Paint soaks up the light the blades would throw back: a trace of the grass shows through it, no shine.
+  c *= 1.0 - max( line, white ) * ( 0.07 - ( cl - cl2 ) * 0.25 ) * calm;
+  // ---- outside: a fat white border, a stripe of the second color, then the walk round the field.
+  float o = over( out_, fo );
+  vec3 walk = mix( uWalk, vec3( 0.03, 0.035, 0.13 ), over( out_ - 4.4, fo ) );
+  walk *= 1.0 + 0.16 * bands( ( out_ > 4.4 ? ( p.x + p.y ) : p.y * 1.0 ) / 3.0 + 60.0, ( f.x + f.y ) / 6.0 );
+  walk = mix( walk, uHome2 * 0.85, ln( out_ - 4.4, 0.34, fo ) );
+  vec3 rim = mix( vec3( 0.66, 0.72, 0.84 ), uHome2 * 0.8, over( out_ - 1.35, fo ) );
+  rim = mix( rim, walk, over( out_ - 1.85, fo ) );
+  c = mix( c, rim, o );
+  if ( uSnow > 0.0 ) { float drift = soft2( p * 0.33 ) * 0.6 + soft2( p * 0.9 + 3.0 ) * 0.4; c = mix( c, vec3( 0.8, 0.86, 1.0 ), smoothstep( 0.42, 0.62, drift + min( out_ - 2.0, 9.0 ) * 0.05 ) * smoothstep( 1.0, 3.5, out_ ) * 0.9 ); }
+  // ---- light. The towers all point at the middle; past the border it drops away fast.
+  float mid = exp( - pow( ax / 20.0, 2.6 ) * 0.62 ) * exp( - pow( abs( p.y - 50.0 ) / 60.0, 4.0 ) * 0.55 );
+  float each = 0.5 + 0.5 * cos( p.y * 0.2094 ) * cos( p.x * 0.09 );
+  float pool = mix( uPool.y, uPool.x * ( 0.9 + 0.16 * each ), mid ) * mix( 1.0, 0.52, smoothstep( 0.5, 7.5, out_ ) );
+  // The brightest of it is where the game is, like a camera set for the ball.
+  pool *= 0.84 + 0.34 * exp( - dot( ( p - uPlay ) * vec2( 0.05, 0.042 ), ( p - uPlay ) * vec2( 0.05, 0.042 ) ) );
+  vec3 light = vec3( pool );
+  float shadow = getShadowMask();
+  if ( uSunCol.r > 0.6 ) {
+    // Low sun: the west stand's own long shadow lies across one side, its edge stepped like the rim.
+    float edge = p.x + 13.0 + 2.2 * floor( 2.0 * sin( p.y * 0.11 ) ) + p.y * 0.05; float sunny = smoothstep( -0.9, 0.9, edge );
+    light *= mix( vec3( 0.66, 0.7, 0.95 ), vec3( 1.12, 0.98, 0.78 ), sunny );
+  }
+  c *= light * mix( uShade, vec3( 1.0 ), shadow );
+  // Screens and signs color what is in front of them.
+  float wall = 10.0 - out_, hum = 0.88 + 0.12 * sin( uTime * 1.7 + p.y * 0.15 );
+  vec3 glow = uHome * exp( - max( wall, 0.0 ) / 2.6 ) * 0.75 * hum;
+  vec2 e1 = vec2( ( ax - 16.4 ) / 7.5, ( 11.0 - max( - p.y, p.y - 100.0 ) ) / 9.0 );
+  glow += ( p.x * ( p.y > 50.0 ? 1.0 : -1.0 ) > 0.0 ? uAway : uHome ) * exp( - dot( e1, e1 ) ) * 0.5;
+  glow = mix( glow, uPartyCol * ( exp( - max( wall, 0.0 ) / 5.0 ) + exp( - dot( e1, e1 ) * 0.4 ) ) * ( 0.9 + 0.5 * sin( uTime * 14.0 ) ), uParty );
+  c += glow * ( 0.16 + c * 1.1 );
+  // Rain: darker, and every tower stands in it as a long broken streak.
+  if ( uWet > 0.0 ) {
+    c *= vec3( 0.8, 0.84, 0.88 );
+    float rp = soft2( p * vec2( 3.1, 1.3 ) + vec2( 0.0, uTime * 0.6 ) ) - 0.5;
+    vec3 Rv = reflect( - V, normalize( vec3( rp * 0.075, 1.0, ( soft2( p * 2.3 + 9.0 ) - 0.5 ) * 0.06 ) ) );
+    float st = 0.0;
+    for ( int i = 0; i < 8; i ++ ) { vec3 L = normalize( uTowers[ i ] - vec3( p.x, 0.0, - p.y ) ); vec2 h1 = normalize( Rv.xz ), h2 = normalize( L.xz ); float side = h1.x * h2.y - h1.y * h2.x; st += exp( - side * side * 420.0 ) * step( 0.0, dot( h1, h2 ) ) * exp( - pow( ( Rv.y - L.y ) * 2.6, 2.0 ) ); }
+    float puddle = mix( 0.45, 1.0, smoothstep( 0.4, 0.7, soft2( p * vec2( 0.21, 0.13 ) + 5.0 ) ) );
+    c += uLampCol * st * 0.42 * smoothstep( 0.92, 0.45, V.y ) * puddle * ( 1.0 - 0.6 * max( line, white ) ) * mix( 0.4, 1.0, shadow );
+    c += uHome * exp( - max( wall, 0.0 ) / 7.0 ) * 0.12 * puddle;
+    vec2 g = p * 0.9; vec2 id = floor( g ); float h = hash2( id ), ph = fract( uTime * 1.6 + h * 7.0 ); float d = length( fract( g ) - vec2( 0.3 + 0.4 * h, 0.3 + 0.4 * fract( h * 9.0 ) ) );
+    c += 0.2 * smoothstep( 0.03, 0.0, abs( d - ph * 0.3 ) ) * ( 1.0 - ph ) * calm * step( 0.35, h ) * smoothstep( 0.09, 0.03, f.y );
+  }
+  // Colored lights sweeping the grass on a big play.
+  for ( int i = 0; i < 3; i ++ ) { float r = length( ( p - uSpots[ i ].xy ) * vec2( 1.0, 0.8 ) ); c += ( c * 0.8 + 0.03 ) * uSpots[ i ].w * smoothstep( uSpots[ i ].z, uSpots[ i ].z - 1.4, r ) * ( i == 1 ? uHome2 : vec3( 1.0 ) ); }
+  c += c * uFlash * 0.4;
+  gl_FragColor = vec4( mix( c, haze( c, vFar + 8.0 ), mix( 0.55, 1.0, o ) ), 1.0 );
+}`;
+
+const c = (h: string) => ({ value: new THREE.Color(h) });
+export const groundUniforms = () => ({
+  uMarks: { value: null as THREE.Texture | null },
+  uWalk: c("#fff"),
+  uHome: c("#fff"),
+  uHome2: c("#fff"),
+  uAway: c("#fff"),
+  uNear: c("#fff"),
+  uFarC: c("#fff"),
+  uGrassA: c("#46903f"),
+  uGrassB: c("#2a7139"),
+  uShade: { value: new THREE.Color(0.3, 0.42, 0.66) },
+  uSnow: { value: 0 },
+  uWet: { value: 0 },
+  uMow: { value: 0 },
+  uZone: { value: 0 },
+  uPool: { value: new THREE.Vector2(1.1, 0.5) },
+  uPlay: { value: new THREE.Vector2(0, 50) },
+  uTufts: { value: 1 },
+  uQuiet: { value: 0 },
+  uTowers: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) },
+});

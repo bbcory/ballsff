@@ -5,11 +5,25 @@
  * (gear-draw.ts, through the engine's hook): the game screen imports it before the first snap.
  */
 import { createElement, lazy, type ComponentType } from "react";
-import { registerGearDresser } from "@/components/rebuild/gameday/gear3d";
+import { type GearDresser, registerGearDresser } from "@/components/rebuild/gameday/gear3d";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { DrillScreenProps } from "../../slots";
 import { dressCareerPlayer } from "./gear-draw";
 
-registerGearDresser(dressCareerPlayer);
+/** The arcade man's gear comes down only for somebody with that look on; a player made before it lands is dressed when it does. */
+const arcade: GearDresser = (parts, ctx) => {
+  let off: void | (() => void);
+  let gone = false;
+  void import("./arcade-gear").then(
+    (m) => void (gone || (off = m.dressArcadePlayer(parts, ctx))),
+    () => void (gone || (off = dressCareerPlayer(parts, ctx))),
+  );
+  return () => {
+    gone = true;
+    off?.();
+  };
+};
+registerGearDresser(arcadeOn() ? arcade : dressCareerPlayer);
 
 const Drill = lazy(() => import("./drill"));
 

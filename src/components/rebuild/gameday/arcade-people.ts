@@ -23,7 +23,25 @@ const SKIN = ["#8d5a3b", "#c68e6a", "#e6b48e", "#5f3a22", "#a9714a", "#f0c6a2"].
   (h) => new THREE.Color(h),
 );
 const HAZE =
-  "uniform vec3 uHaze; vec3 haze( vec3 c, float d ) { return mix( c, uHaze, 0.62 * ( 1.0 - exp( - max( d - 30.0, 0.0 ) / 130.0 ) ) ); }";
+  "uniform vec3 uHaze; uniform float uThick; vec3 haze( vec3 c, float d ) { return mix( c, uHaze, uThick * ( 1.0 - exp( - max( d - 34.0, 0.0 ) / 120.0 ) ) ); }";
+/**
+ * How anything solid in the place is lit: a little colored dark from the sky, the lamps (which all point at the field, so
+ * they fade quickly behind the wall), light coming back up off the grass, color from the nearest screen, and low sun up high.
+ * `w` is where it is in the stadium (absolute yards), `n` which way it faces, `gloss` 0 (cloth) to 1 (enamel).
+ */
+export const LIGHT = `uniform vec3 uSky2, uLamp2, uBounce, uSign, uSunCol, uSunDir, uRimCol;
+float outside( vec2 p ) { return length( max( abs( p - vec2( 0.0, -50.0 ) ) - vec2( 26.65, 60.0 ), 0.0 ) ); }
+vec3 lit( vec3 c, vec3 n, vec3 v, vec3 w, float gloss ) {
+  const vec3 K = vec3( - 0.353, 0.843, 0.408 );
+  float o = outside( w.xz ), near = exp( - max( o - 2.0, 0.0 ) / 12.0 ) * exp( - max( w.y - 6.0, 0.0 ) / 16.0 );
+  vec3 back = normalize( vec3( - w.x, -14.0, ( - 50.0 - w.z ) * 0.5 ) );
+  float key = smoothstep( 0.0, 0.26, dot( n, K ) ), rim = pow( 1.0 - max( 0.0, dot( n, v ) ), 3.0 );
+  vec3 L = uSky2 * ( 0.8 + 0.6 * n.y ) + uLamp2 * key * mix( 0.1, 1.0, near ) + uBounce * ( 0.4 + max( 0.0, dot( n, back ) ) * 2.4 ) * near
+    + uSign * exp( - abs( o - 9.0 ) / 4.5 ) * exp( - max( w.y - 3.0, 0.0 ) / 3.5 ) * 0.42 + uSunCol * max( 0.0, dot( n, uSunDir ) ) * smoothstep( 13.0, 22.0, w.y );
+  L *= mix( 0.42, 1.0, smoothstep( 0.0, 1.0, w.y ) );
+  float sp = pow( max( 0.0, dot( n, normalize( K + v ) ) ), mix( 10.0, 80.0, gloss ) ) * gloss * ( 0.25 + 0.9 * near );
+  return c * L + ( uLamp2 * sp + uSunCol * pow( max( 0.0, dot( n, normalize( uSunDir + v ) ) ), 24.0 ) * gloss * 0.6 * smoothstep( 13.0, 22.0, w.y ) ) + uRimCol * rim * ( 0.12 + 0.88 * max( 0.0, n.y ) ) * ( 0.06 + 0.3 * near );
+}`;
 export { HAZE };
 
 // ---------------------------------------------------------------- the crowd
@@ -47,6 +65,11 @@ export class Crowd {
   mesh: THREE.Mesh;
   private g = new THREE.InstancedBufferGeometry();
   private wave = { value: -1 };
+  /** How many hold up a phone light (0 to 1), and cameras going off all round (fades by itself). */
+  readonly phones = { value: 0 };
+  readonly snap = { value: 0 };
+  /** 0 to 1: more of them on their feet (close to the goal). */
+  readonly stir = { value: 0 };
   private far: number;
   constructor(
     private seats: Seat[],
@@ -80,15 +103,18 @@ export class Crowd {
         ...shared,
         uMap: { value: map },
         uWave: this.wave,
-        uLight: { value: new THREE.Color(0.34, 0.4, 0.72) },
+        uStir: this.stir,
+        uPhones: this.phones,
+        uSnap: this.snap,
       },
-      vertexShader: `attribute vec3 iAt; attribute vec4 iOwn, iShirt, iExtra, iSkin; uniform float uTime, uHype, uWave;
-        varying vec2 vUv; varying vec3 vA, vB, vC; varying float vLit, vFar;
+      vertexShader: `attribute vec3 iAt; attribute vec4 iOwn, iShirt, iExtra, iSkin; uniform float uTime, uHype, uWave, uStir;
+        ${LIGHT}
+        varying vec2 vUv, vQ; varying vec3 vA, vB, vC, vL; varying float vFar, vR;
         void main() {
           float r = iOwn.z, d = abs( fract( iOwn.y - uWave + 0.5 ) - 0.5 );
           float wave = uWave < 0.0 ? 0.0 : smoothstep( 0.05, 0.015, d );
           float mad = step( r * 0.62 + 0.05, uHype );
-          float idle = step( 0.93, fract( r * 7.31 + uTime * 0.05 * ( 0.7 + r ) ) );
+          float idle = step( 0.93 - uStir * 0.35, fract( r * 7.31 + uTime * 0.05 * ( 0.7 + r ) ) );
           float up = max( mad, max( step( 0.5, wave ), idle ) );
           float beat = uTime * ( 7.0 + r * 3.0 ) + r * 40.0;
           float hop = max( mad * abs( sin( beat ) ) * 0.62, max( wave * 0.4, idle * abs( sin( beat * 0.8 ) ) * 0.22 ) ) + sin( uTime * ( 1.2 + r ) + r * 50.0 ) * 0.035;
@@ -98,16 +124,30 @@ export class Crowd {
           vec4 v = viewMatrix * w; vFar = - v.z; gl_Position = projectionMatrix * v;
           vUv = vec2( ( iOwn.x + position.x + 0.5 ) / ${FAN_KINDS}.0, ( ( 1.0 - up ) + position.y ) * 0.5 );
           vA = pow( iShirt.rgb, vec3( 2.2 ) ); vB = pow( iSkin.rgb, vec3( 2.2 ) ); vC = pow( iExtra.rgb, vec3( 2.2 ) );
-          // A little darker toward the lap, so each row stands off the one behind it.
-          vLit = iOwn.w * mix( 0.5, 1.12, position.y );
+          // Light: colored dark from the sky; the lamps and the glow of the signs reach the first rows and no further; the last sun up high.
+          float o = outside( iAt.xz ), y = iAt.y, upper = step( 19.0, y );
+          float front = mix( exp( - max( o - 11.0, 0.0 ) / 5.5 ), 0.42 * exp( - max( y - 21.0, 0.0 ) / 5.0 ), upper );
+          vec3 in_ = normalize( vec3( - iAt.x, 0.0, ( - 50.0 - iAt.z ) * 0.7 ) );
+          vL = uSky2 * 0.62 + uLamp2 * ( 0.008 + 0.15 * front ) + uBounce * front * 0.6 + uSign * ( exp( - max( y - 2.0, 0.0 ) / 2.2 ) * 0.34 + upper * 0.2 * exp( - max( y - 21.0, 0.0 ) / 2.6 ) );
+          vL += uSunCol * 0.62 * max( 0.0, dot( in_, uSunDir ) + 0.12 ) * smoothstep( 13.0, 24.0, y );
+          // Each row a little darker toward the lap, so it stands off the one behind it.
+          vL *= iOwn.w * mix( 0.42, 1.14, position.y ); vQ = position.xy; vR = r;
         }`,
-      fragmentShader: `uniform sampler2D uMap; uniform vec3 uLight; uniform float uHype; uniform vec3 uFlash; varying vec2 vUv; varying vec3 vA, vB, vC; varying float vLit, vFar;
+      fragmentShader: `uniform sampler2D uMap; uniform float uHype, uPhones, uSnap, uTime; uniform vec3 uFlash; varying vec2 vUv, vQ; varying vec3 vA, vB, vC, vL; varying float vFar, vR;
         ${HAZE}
         void main() {
-          vec4 t = texture2D( uMap, vUv ); float a = clamp( ( t.a - 0.45 ) / max( fwidth( t.a ), 0.001 ) + 0.5, 0.0, 1.0 ); if ( a < 0.3 ) discard;
-          vec3 c = vA * t.r + vB * t.g + vC * t.b + vec3( 0.03, 0.036, 0.15 ) * max( 0.0, 1.0 - t.r - t.g - t.b );
-          c *= uLight * vLit * ( 1.0 + uHype * 0.55 ) + uFlash * 0.22;
-          gl_FragColor = vec4( haze( c, vFar ), a );
+          vec4 t = texture2D( uMap, vUv ); float a = clamp( ( t.a - 0.45 ) / max( fwidth( t.a ), 0.001 ) + 0.5, 0.0, 1.0 );
+          // Phone lights, held up and swaying; and on a kick or a deep ball, cameras.
+          float lamp = step( fract( vR * 77.0 ), uPhones ) + step( 0.985, fract( vR * 53.0 + floor( uTime * 9.0 + vR * 40.0 ) * 0.377 ) ) * uSnap;
+          float dot_ = lamp > 0.0 ? smoothstep( 1.0, 0.2, length( ( vQ - vec2( 0.27, 0.86 ) ) * vec2( 1.0, 1.5 ) ) / ( 0.055 + vFar * 0.0011 ) ) * min( lamp, 1.0 ) : 0.0;
+          if ( max( a, dot_ ) < 0.3 ) discard;
+          vec3 c = vA * t.r + vB * t.g + vC * t.b + vec3( 0.03, 0.036, 0.12 ) * max( 0.0, 1.0 - t.r - t.g - t.b );
+          // The nearest rows are the biggest thing on the screen, so they sit back: closer to one color, and darker.
+          float close = smoothstep( 58.0, 16.0, vFar );
+          c = mix( c, vec3( dot( c, vec3( 0.3, 0.59, 0.11 ) ) ) * vec3( 0.85, 0.9, 1.2 ), close * 0.4 ) * ( 1.0 - 0.45 * close );
+          c *= vL * ( 1.0 + uHype * 0.6 ) + uFlash * 0.3;
+          c = haze( c, vFar ) + vec3( 1.5, 1.75, 2.3 ) * dot_ * ( 0.8 + 0.2 * sin( uTime * 3.0 + vR * 60.0 ) );
+          gl_FragColor = vec4( c, max( a, dot_ ) );
         }`,
       alphaToCoverage: true,
     });
@@ -182,7 +222,9 @@ const PART = {
 type Part = keyof typeof PART;
 
 /** One person about two yards tall, facing −Z: five and a half heads, thick arms and legs, big shoes. Arms are bent by the shader. */
-function body(): THREE.InstancedBufferGeometry {
+function body(fine: boolean): THREE.InstancedBufferGeometry {
+  /** Corners round a shape: enough for someone across the field, or nearly twice that for someone right in front of you. */
+  const q = (n: number) => (fine ? Math.round(n * 1.42) : n);
   const pos: number[] = [];
   const nor: number[] = [];
   const own: number[] = [];
@@ -205,9 +247,9 @@ function body(): THREE.InstancedBufferGeometry {
     g0.dispose();
     g.dispose();
   };
-  const ball = (r: number, a = 7, b = 5) => new THREE.SphereGeometry(r, a, b);
+  const ball = (r: number, a = 7, b = 5) => new THREE.SphereGeometry(r, q(a), q(b));
   const tube = (r1: number, r2: number, h: number, n = 6) =>
-    new THREE.CylinderGeometry(r1, r2, h, n, 1, true);
+    new THREE.CylinderGeometry(r1, r2, h, q(n), 1, true);
   // Legs and shoes.
   for (const s of [-1, 1]) {
     add(tube(0.17, 0.12, 0.5), "pants", s * 0.15, 0.72, 0);
@@ -216,8 +258,8 @@ function body(): THREE.InstancedBufferGeometry {
   }
   add(ball(0.25, 7, 4), "pants", 0, 0.95, 0, 0, [1.05, 0.62, 0.78]);
   // Chest: narrow at the waist, wide at the shoulders.
-  add(tube(0.36, 0.23, 0.5, 11), "shirt", 0, 1.19, 0, 0, [1, 1, 0.68]);
-  add(ball(0.36, 11, 5), "shirt", 0, 1.42, 0, 0, [1.04, 0.42, 0.7]);
+  add(tube(0.36, 0.23, 0.5, 8), "shirt", 0, 1.19, 0, 0, [1, 1, 0.68]);
+  add(ball(0.36, 8, 4), "shirt", 0, 1.42, 0, 0, [1.04, 0.42, 0.7]);
   add(new THREE.BoxGeometry(0.3, 0.09, 0.02), "trim", 0, 1.33, -0.245);
   add(new THREE.BoxGeometry(0.2, 0.26, 0.02), "trim", 0, 1.25, 0.24);
   // Arms, hanging straight down.
@@ -230,12 +272,12 @@ function body(): THREE.InstancedBufferGeometry {
   }
   // Head.
   add(tube(0.1, 0.12, 0.14), "skin", 0, 1.55, 0);
-  add(ball(0.2, 12, 8), "skin", 0, 1.77, 0, 0, [0.95, 1.08, 1]);
+  add(ball(0.2, 10, 7), "skin", 0, 1.77, 0, 0, [0.95, 1.08, 1]);
   for (const s of [-1, 1]) add(ball(0.034, 5, 3), "eye", s * 0.075, 1.78, -0.185, 0, [1, 1.5, 0.6]);
   add(ball(0.045, 4, 3), "skin", 0, 1.725, -0.2);
   // On top of it: his hair, a cap, or a helmet. The shader shows one of them.
   add(
-    new THREE.SphereGeometry(0.213, 12, 4, 0, Math.PI * 2, 0, Math.PI * 0.47),
+    new THREE.SphereGeometry(0.213, q(9), q(3), 0, Math.PI * 2, 0, Math.PI * 0.47),
     "hair",
     0,
     1.79,
@@ -244,7 +286,7 @@ function body(): THREE.InstancedBufferGeometry {
     [0.98, 1.12, 1.02],
   );
   add(
-    new THREE.SphereGeometry(0.222, 12, 4, 0, Math.PI * 2, 0, Math.PI * 0.45),
+    new THREE.SphereGeometry(0.222, q(9), q(3), 0, Math.PI * 2, 0, Math.PI * 0.45),
     "cap",
     0,
     1.8,
@@ -252,11 +294,11 @@ function body(): THREE.InstancedBufferGeometry {
     0,
     [0.98, 1.05, 1.02],
   );
-  add(ball(0.17, 10, 4), "cap", 0, 1.83, -0.2, 0, [1, 0.12, 0.95]);
+  add(ball(0.17, 7, 3), "cap", 0, 1.83, -0.2, 0, [1, 0.12, 0.95]);
   const shell = new THREE.SphereGeometry(
     0.262,
-    11,
-    7,
+    q(9),
+    q(6),
     Math.PI * 0.32,
     Math.PI * 1.36,
     0,
@@ -306,7 +348,7 @@ export interface Person {
 }
 
 const PERSON_VERT = `attribute vec2 aOwn; attribute vec4 iPlace, iKind, iShirt, iPants, iHat, iTrim, iSkin; attribute float iSize;
-  uniform float uTime, uHype; varying vec3 vCol, vN, vV; varying vec2 vChest; varying float vRef;
+  uniform float uTime, uHype; varying vec3 vCol, vN, vV, vW; varying vec2 vChest; varying float vRef, vGloss;
   vec2 rot( vec2 v, float a ) { float s = sin( a ), c = cos( a ); return vec2( v.x * c - v.y * s, v.x * s + v.y * c ); }
   void main() {
     vec3 p = position, n = normal; float part = aOwn.x, j = aOwn.y, s = sign( j ), r = iKind.z;
@@ -329,26 +371,28 @@ const PERSON_VERT = `attribute vec2 aOwn; attribute vec4 iPlace, iKind, iShirt, 
     vec3 c = part < 0.5 ? iSkin.rgb : part < 1.5 ? iShirt.rgb : part < 2.5 ? iPants.rgb : part < 3.5 ? pow( shoe, vec3( 0.45 ) ) : part < 5.5 ? iHat.rgb : part < 6.5 ? pow( dark, vec3( 0.45 ) ) : part < 7.5 ? vec3( 0.75 ) : part < 8.5 ? iTrim.rgb : part < 9.5 ? iTrim.rgb : vec3( 0.08 );
     vCol = pow( c, vec3( 2.2 ) ); vRef = iShirt.a < 0.5 && part > 0.5 && part < 1.5 ? 1.0 : 0.0; vChest = position.xy;
     p *= iSize; p.xz = rot( p.xz, - iPlace.w ); n.xz = rot( n.xz, - iPlace.w );
-    vec4 w = modelMatrix * vec4( p + iPlace.xyz, 1.0 ); vN = n; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-/** Two steps of light and a bright edge from behind: the rule for every solid thing in the place. */
-export const TOON = `vec3 toon( vec3 c, vec3 n, vec3 v ) {
-    float key = smoothstep( 0.02, 0.2, dot( n, vec3( - 0.353, 0.843, 0.408 ) ) ), rim = pow( 1.0 - max( 0.0, dot( n, v ) ), 3.0 );
-    return c * mix( vec3( 0.34, 0.4, 0.74 ), vec3( 1.06, 1.0, 0.9 ), key ) + rim * vec3( 0.3, 0.42, 0.8 ) * ( 0.25 + 0.75 * max( 0.0, n.y ) ); }`;
-const PERSON_FRAG = `varying vec3 vCol, vN, vV; varying vec2 vChest; varying float vRef; uniform vec3 uFlash; uniform float uDim; ${HAZE} ${TOON}
+    vGloss = part > 4.5 && part < 5.5 ? 1.0 : part > 2.5 && part < 3.5 || part > 6.5 && part < 7.5 ? 0.5 : part > 9.5 ? 0.9 : 0.06; vW = p + iPlace.xyz; vec4 w = modelMatrix * vec4( p + iPlace.xyz, 1.0 ); vN = n; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const PERSON_FRAG = `varying vec3 vCol, vN, vV, vW; varying vec2 vChest; varying float vRef, vGloss; uniform vec3 uFlash; uniform float uDim; ${HAZE} ${LIGHT}
   void main() { vec3 c = vCol; if ( vRef > 0.5 ) c = mix( vec3( 0.86 ), vec3( 0.02, 0.02, 0.04 ), smoothstep( - 0.1, 0.1, sin( vChest.x * 38.0 + 1.57 ) ) );
-    c = toon( c, normalize( vN ), normalize( vV ) ) * uDim + c * uFlash * 0.15; gl_FragColor = vec4( haze( c, length( vV ) ), 1.0 ); }`;
+    #ifdef ON_FIELD
+    vec3 w = vec3( 0.0, vW.y, -50.0 );
+    #else
+    vec3 w = vW;
+    #endif
+    c = lit( c, normalize( vN ), normalize( vV ), w, vGloss ) * uDim + c * uFlash * 0.15; gl_FragColor = vec4( haze( c, length( vV ) ), 1.0 ); }`;
 
 export class Folk {
   mesh: THREE.Mesh;
   private g: THREE.InstancedBufferGeometry;
   /** `dim`: scenery stays a step darker than the men on the field. */
-  constructor(shared: Shared, dim: number) {
-    this.g = body();
+  constructor(shared: Shared, dim: number, fine = false, onField = false) {
+    this.g = body(fine);
     this.mesh = new THREE.Mesh(
       this.g,
       new THREE.ShaderMaterial({
         vertexShader: PERSON_VERT,
         fragmentShader: PERSON_FRAG,
+        defines: onField ? { ON_FIELD: "1" } : {},
         uniforms: { ...shared, uDim: { value: dim } },
         side: THREE.DoubleSide,
       }),
