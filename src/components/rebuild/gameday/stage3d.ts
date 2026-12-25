@@ -19,7 +19,8 @@ import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/r
 
 import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, TALL, HEAD_Y, HIP, isShared, makeBones, padBody, padBuild, paintAthlete, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
 import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-set";
-import { packsSoon } from "@/components/rebuild/athlete/packs";
+import { cut2, release2 } from "./football-moves2";
+import { likeOf, packsSoon } from "@/components/rebuild/athlete/packs";
 import { ballMove, beatenMove, bobbles, breakMove, CATCH_AT, catchMove, cheer, dropMove, gesture, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, rushMove, scoreMove, staggerMove, stance, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
 import type { FootballMove } from "../athlete/football-data";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -2548,10 +2549,11 @@ export class Stage {
     if (!to || Math.hypot(to[0] - e.x, to[1] - e.y) < 0.5) return;
     const a = turn(Math.atan2(e.vx, e.vy), Math.atan2(to[0] - e.x, to[1] - e.y));
     if (Math.abs(a) < 0.45) return;
-    const id = breakMove(r.about(e), this.when(sim, r), r.last["break"], a);
+    const sits = !path[e.wp + 2] && sim.routes[e.role as keyof typeof sim.routes]?.end === "sit";
+    const id = cut2(r.about(e), this.when(sim, r), r.last["break"], { turn: a, deep: e.y, sits, again: e.wp > 1 }) ?? breakMove(r.about(e), this.when(sim, r), r.last["break"], a);
     r.last["break"] = id;
     // (Made going to his left.)
-    r.show(id, { flip: a > 0, out: 0.22 });
+    r.show(id, { flip: a > 0, out: 0.22, ...(likeOf(id, "nfl") === id ? {} : { in: 0.17 }) });
   }
 
   /** The moves made whole (football-moves.ts picks which). True if this event has been drawn. */
@@ -2648,9 +2650,10 @@ export class Stage {
         if (!one && (!sim.targets.includes(e) || !sim.ents.some((d) => d.side === "d" && !d.role.startsWith("DL") && Math.hypot(d.x - e.x, d.y - e.y) < 5))) continue;
         const r = this.rigs.get(e.id);
         if (!r) continue;
-        const id = releaseMove(r.about(e), when(r), r.last["release"], !one ? "free" : ev.startsWith("jam") ? "held" : "won");
+        const how = !one ? "free" : ev.startsWith("jam") ? "held" : "won";
+        const id = release2(r.about(e), when(r), r.last["release"], how) ?? releaseMove(r.about(e), when(r), r.last["release"], how);
         r.last["release"] = id;
-        r.show(id, { flip: hash(strHash(e.id) % 977, sim.o.los) < 0.5, in: 0.1, out: 0.25 });
+        r.show(id, { flip: hash(strHash(e.id) % 977, sim.o.los) < 0.5, in: likeOf(id, "nfl") === id ? 0.1 : 0.2, out: 0.25 });
       }
       return false;
     }
