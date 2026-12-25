@@ -769,7 +769,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const w = o?.waiting?.() ?? null;
         const pl = w ? s.rosters[w.team].find((p) => p.id === w.id) : undefined;
         if (!w || !pl) c.guest = null;
-        else if (c.guest?.pl !== pl) c.guest = atTable(w.team, pl);
+        else {
+          const g = atTable(w.team, pl, s.offTeam === 1);
+          if (c.guest?.pl !== pl || c.guest.z !== g.z) c.guest = g;
+        }
       }
       // (The sitting moves may still be on their way: the plain bench is shown until they are here, or for good if they are late.)
       if (sat && !("k" in sat) && bench.current?.key !== sat.key && !canSit() && (benchWait.current += dt) < 3) {
