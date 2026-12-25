@@ -1482,7 +1482,10 @@ export class Rig {
     if (dy < -Math.PI) dy += TAU;
     // (A whole turn takes a man a third of a second, not a tenth.)
     // (Arcade: half a second, unless he has the ball or is after it, so his feet can go round with him.)
-    const most = arcadeMoves() && !has && !e.shot && high < 0.05 ? 6.5 : 11;
+    // (Turning to his man for a wind-up, or away again as he goes, he gets up to that speed over a few frames.)
+    this.turnT = off === this.wasOff ? this.turnT + dt : 0;
+    this.wasOff = off;
+    const most = arcadeMoves() && !has && !e.shot && high < 0.05 ? 6.5 : 11 - 8 * (1 - smooth(this.turnT / 0.16));
     const swing = this.real ? clamp(dy * K(most), -most * dt - (snap ? 9 : 0), most * dt + (snap ? 9 : 0)) : dy * K(16);
     this.yaw += swing;
     this.toTurn = dy - swing;
@@ -2645,6 +2648,20 @@ export class Rig {
   private whole(ath: Athlete, e: Ent, cx: RigCtx, dt: number): boolean {
     const s = e.shot;
     const on = ath.playing;
+    // The scene before a game has him (pregame/basketball-show.ts).
+    // (Told which catch to make: he makes it by the ball's own clock, like any other.)
+    if (this.part?.id === "catch") this.part = null;
+    if (this.part) {
+      // (The ball is on its way to him: he is his own again.)
+      if (on === this.part.id && (cx.has || cx.incoming > 0.3)) ath.quit(0.15);
+      else if (on === this.part.id) {
+        this.part.t += dt;
+        if (this.part.loop) ath.seek((this.part.t / this.part.loop) % 1);
+        ath.grounded = this.up > 0;
+        return true;
+      }
+      this.part = null;
+    }
     const g = this.rimHold;
     const f0 = this.now;
     const rim = (f0?.both ? "h_rim" : "h_rim1") as Move;
@@ -2887,6 +2904,7 @@ export class Rig {
         const a = Math.atan2(t.x * Math.cos(y) - t.z * Math.sin(y), t.x * Math.sin(y) + t.z * Math.cos(y));
         const m = t.k === "move" ? moveTell(a, right) : passTell(a);
         this.telling = { n: t.n, id: ready<Move>(m.id, "nba") };
+        this.softT = 0.24;
         // (All of him says it, his feet too, unless he is really on the run.)
         ath.play(this.telling.id, 1, { hold: true, in: on ? 0.17 : 0.11, out: 0.12, top: this.going > 6, mirror: m.mirror });
       }
@@ -2897,6 +2915,7 @@ export class Rig {
       // He goes: straight into it. Or he only meant to be looked at, and it lets go of him.
       const his = ath.playing === this.telling.id;
       this.telling = null;
+      this.softT = 0.24;
       const shut = b?.k === "stop" && b.t < 0.05;
       if (his && e.mv <= 0 && !shut) ath.release(0.18);
       if (e.mv > 0 && !shut) return false;
@@ -2912,6 +2931,10 @@ export class Rig {
   }
   private going = 0;
   private toldK = 0;
+  private wasOff = false;
+  private turnT = 9;
+  /** Seconds left of a start his arms take more gently. */
+  private softT = 0;
   /** Where the ball last was in his hands, and how far that is from where the move he goes into has it. */
   private readonly heldAt = new THREE.Vector3();
   private readonly heldGap = new THREE.Vector3();
@@ -3083,8 +3106,11 @@ export class Rig {
         this.pullK[h] = snap ? 0 : Math.max(0, this.pullK[h]! - dt / 0.22);
         if (this.pullK[h]! > 0) ath.stretch(h, ath.bones[h ? BI.handn : BI.handp]!.getWorldPosition(_bp2).addScaledVector(this.pull[h], smooth(this.pullK[h]!)), 1);
       }
+    // (Into a wind-up from a hand down at the floor, or out of one into the move: the arm swings there, it doesn't snap.)
+    this.softT = Math.max(0, this.softT - dt);
+    const w = 20 - 9 * smooth(this.softT / 0.12);
     if (ball) {
-      ath.flow(dt, snap);
+      ath.flow(dt, snap, undefined, w);
       this.realBall(ath, dt);
     } else if (whole && cx.has) this.holdBall(ath, e, cx, dt);
     else if (whole && this.now && this.up > 0.05 && (this.rimHold || (s?.kind === "dunk" && s.rel >= 0))) {
@@ -3101,7 +3127,7 @@ export class Rig {
       // The ball goes with them.
       const by = _bs.set(0, 0, 0);
       for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), -this.ballW[h]!);
-      ath.flow(dt, snap, [this.onBallK[0]! > 0.3, this.onBallK[1]! > 0.3]);
+      ath.flow(dt, snap, [this.onBallK[0]! > 0.3, this.onBallK[1]! > 0.3], w);
       for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), this.ballW[h]!);
       this.ballPos.add(by);
       // And lies on the nearer palm, whatever is still between them.
@@ -3295,6 +3321,26 @@ export class Rig {
   }
   act(k: Bit, at?: THREE.Vector3, st?: string, n = 0) {
     this.bit = { k, t: 0, T: BIT_T[k], at: at ? at.clone() : null, st, n };
+  }
+
+  /** The scene before a game: one move of the catalogue, by name. A loop goes round until he is given another. */
+  private part: { id: string; t: number; loop: number } | null = null;
+  scene(id: Move, o: { flip: boolean; top: boolean; in: number; from?: number }) {
+    const { n, loop } = infoOf(id);
+    // (Asked for as the shot was cut to, and again by its first moment.)
+    if (this.part?.id === id && this.part.t < 0.12) return;
+    this.part = { id, t: 0, loop: loop ? n / 30 : 0 };
+    this.ath?.play(id, loop ? 1 : ((n - 1) / 30) * (1 - (o.from ?? 0)), { in: o.in, out: 0.25, top: o.top, mirror: o.flip, from: o.from ?? 0, hold: !!loop || id === "catch" });
+  }
+  /** His arms are where they belong at once, not on their way there. */
+  settle() {
+    this.fresh = true;
+  }
+  /** Somewhere else altogether from one picture to the next: no sliding there, and nothing he was in the middle of. */
+  cut() {
+    this.fresh = true;
+    this.part = this.bit = null;
+    this.ath?.stop();
   }
 
   /** Arcade rules: the shot he was on his way up for was only for show. */

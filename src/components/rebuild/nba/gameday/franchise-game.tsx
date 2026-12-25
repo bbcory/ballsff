@@ -88,6 +88,8 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
       pad: null,
       kits: kits.current,
       quiet: true,
+      // (The engine has only carried it to his first stretch: nobody has seen its tip.)
+      opening: game.carried && game.carried.from[0] + game.carried.from[1] === 0 && booked.current === null ? { key: `${save.seed}:${game.g.id}`, quarter: 720 } : undefined,
       note: "Franchise game",
       final: () => sim.final(),
       frame(dt) {
