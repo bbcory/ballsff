@@ -399,4 +399,22 @@ describe("the arcade game on two phones", () => {
     }
     expect(lit).toBeGreaterThan(20);
   }, 60_000);
+
+  it("the shot clock runs while a pass is on its way, and only goes off once somebody has the ball", () => {
+    let passes = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const sim = new HoopSim({ seed, off: [], teams: [[...five(78, "a"), ...five(74, "a2")], [...five(78, "b"), ...five(74, "b2")]], mode: "game", quarter: 2, human: [false, false], arcade: {} } as never);
+      for (let n = 0; n < 60 * 90 && sim.phase !== "final"; n++) {
+        const [was, state, off] = [sim.clock, sim.ball.state, sim.offTeam];
+        const seen = sim.events.length;
+        sim.step();
+        if (state === "pass" && sim.ball.state === "pass" && sim.offTeam === off && sim.phase === "live") {
+          passes++;
+          expect(sim.clock).toBe(was - 1);
+        }
+        if (sim.events.slice(seen).some((e) => e.k === "clock" && !("lost" in e && e.lost))) expect(state).toBe("held");
+      }
+    }
+    expect(passes).toBeGreaterThan(50);
+  });
 });

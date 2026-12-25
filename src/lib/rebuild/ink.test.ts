@@ -37,10 +37,10 @@ describe("who has tattoos", () => {
       expect(ink).toEqual(inkFor(inkOf(id)!, inkSeed(id)));
     }
   });
-  it("never gives a real man the solid dark sleeve, which looks like a black arm", () => {
+  it("keeps the dark sleeve for the men marked for it", () => {
     for (const id of inkIds())
-      for (const v of Object.values(inkFor(inkOf(id)!, inkSeed(id))))
-        expect(v, id).not.toMatch(/-4(#|$)/);
+      for (const [at, v] of Object.entries(inkFor(inkOf(id)!, inkSeed(id))))
+        expect(/-4#/.test(v), id).toBe(inkOf(id)![at as "armL"] === "dark");
   });
   it("leaves everybody else bare in the arcade look", () => {
     for (const [id, p] of nba)

@@ -6,6 +6,7 @@ import { Pills } from "@/components/rebuild/app/stage";
 import { useCallback, useState } from "react";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { ABILITY, type Ability } from "@/lib/rebuild/play/stars";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 
 /** Tap a receiver to throw to him: never, only when he's at or behind the line (screens, swings, flats), or always. */
 /** Camera angle, like the camera menu in a console football game. */
@@ -25,6 +26,19 @@ export function camPref(): CamAngle {
     return "standard";
   }
 }
+
+/** Arcade: how the ball carrier is played with the right thumb. */
+export type Moves = "swipe" | "buttons";
+/** Read straight from storage, like the camera: every screen with the field on it has it. */
+export function movesPref(): Moves {
+  try {
+    return (JSON.parse(localStorage.getItem("bb-jumpin-prefs") ?? "{}") as { moves?: unknown }).moves === "buttons" ? "buttons" : "swipe";
+  } catch {
+    return "swipe";
+  }
+}
+/** Aiming: free (it goes exactly where you pull) or locked onto the nearest man. The field reads it at every snap. */
+export const AIM_KEY = "bb-jumpin-aim";
 
 /** How hard solo games are. Online is always the same for both players. */
 export type Level = "rookie" | "pro" | "allpro";
@@ -70,6 +84,8 @@ export interface JumpPrefs {
   level?: Level | undefined;
   /** Career receivers and backs: let go of the stick and he runs the called route by himself. */
   routeHelp?: boolean | undefined;
+  /** Arcade: swipes for the ball carrier, or the old buttons. */
+  moves?: Moves | undefined;
 }
 export type Sides = "both" | "offense" | "defense";
 export const SIDES: { v: Sides; label: string; note: string }[] = [
@@ -80,6 +96,20 @@ export const SIDES: { v: Sides; label: string; note: string }[] = [
 /** The Jump In game mode a franchise game starts in for a sides choice. */
 export const sidesMode = (s: Sides) => (s === "offense" ? ("jumpoff" as const) : s === "defense" ? ("jumpdef" as const) : ("jump" as const));
 
+const MOVES: { v: Moves; label: string; note: string }[] = [
+  { v: "swipe", label: "Swipes", note: "Right thumb, anywhere on the right half: swipe left or right to juke, up to hurdle, down to hit the brakes, circle to spin, tap for power." },
+  { v: "buttons", label: "Buttons", note: "A button for each move." },
+];
+/** Arcade: swipes or buttons for the man with the ball. */
+export function MovesPicker({ value, onChange }: { value: Moves; onChange: (m: Moves) => void }) {
+  return (
+    <div className="mt-2">
+      <div className="mb-1 text-xs font-semibold text-muted-foreground">With the ball</div>
+      <Pills label="With the ball" value={value} options={MOVES} onPick={onChange} />
+      <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{MOVES.find((o) => o.v === value)?.note}</p>
+    </div>
+  );
+}
 /** Three-way switch: which side you play in franchise games. */
 export function SidesPicker({ value, onChange }: { value: Sides; onChange: (s: Sides) => void }) {
   const cur = SIDES.find((o) => o.v === value) ?? SIDES[0];
@@ -96,7 +126,7 @@ const DEFAULTS: JumpPrefs = { tap: "screens", sound: true, buzz: true, autoSwitc
 function read(): JumpPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<JumpPrefs>;
-    return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap, sound: raw.sound !== false, buzz: raw.buzz !== false, autoSwitch: raw.autoSwitch === true, team: typeof raw.team === "number" && raw.team >= 0 && raw.team < 32 ? Math.floor(raw.team) : null, defRole: typeof raw.defRole === "string" && /^(S1|DL3|LB1|CB1)$/.test(raw.defRole) ? raw.defRole : "S1", guide: raw.guide === true, sides: raw.sides === "offense" || raw.sides === "defense" ? raw.sides : "both", cam: CAM_OPTIONS.some((o) => o.v === raw.cam) ? raw.cam : "standard", level: raw.level === "rookie" || raw.level === "allpro" ? raw.level : "pro", routeHelp: raw.routeHelp === true };
+    return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap, sound: raw.sound !== false, buzz: raw.buzz !== false, autoSwitch: raw.autoSwitch === true, team: typeof raw.team === "number" && raw.team >= 0 && raw.team < 32 ? Math.floor(raw.team) : null, defRole: typeof raw.defRole === "string" && /^(S1|DL3|LB1|CB1)$/.test(raw.defRole) ? raw.defRole : "S1", guide: raw.guide === true, sides: raw.sides === "offense" || raw.sides === "defense" ? raw.sides : "both", cam: CAM_OPTIONS.some((o) => o.v === raw.cam) ? raw.cam : "standard", level: raw.level === "rookie" || raw.level === "allpro" ? raw.level : "pro", routeHelp: raw.routeHelp === true, moves: raw.moves === "buttons" ? "buttons" : "swipe" };
   } catch {
     return DEFAULTS;
   }
@@ -136,6 +166,14 @@ export interface StarLine {
 export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: JumpPrefs; update: (next: Partial<JumpPrefs>) => void; onClose: () => void; stars?: StarLine[] }) {
   const cur = TAP_OPTIONS.find((o) => o.v === prefs.tap) ?? TAP_OPTIONS[1];
   const [star, setStar] = useState<string | null>(null);
+  const [arcade] = useState(arcadeOn);
+  const [free, setFree] = useState(() => {
+    try {
+      return localStorage.getItem(AIM_KEY) === "free";
+    } catch {
+      return false;
+    }
+  });
   const shown = stars.find((x) => x.id === star) ?? stars[0];
   const toggle = (label: string, value: boolean, set: (v: boolean) => void) => (
     <button type="button" onClick={() => set(!value)} className="flex h-10 items-center justify-between rounded-xl border border-border bg-surface px-3 text-sm font-semibold">
@@ -169,6 +207,12 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
         ))}
       </div>
       <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{CAM_OPTIONS.find((o) => o.v === (prefs.cam ?? "standard"))?.note}</p>
+      {arcade && (
+        <>
+          <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => update({ moves })} />
+          <div className="mt-2 grid">{toggle("Free aim (goes exactly where you pull)", free, (v) => (setFree(v), localStorage.setItem(AIM_KEY, v ? "free" : "lock")))}</div>
+        </>
+      )}
       <div className="mt-2 text-xs font-semibold text-muted-foreground">Tap to throw</div>
       <div className="mt-1 grid grid-cols-3 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
         {TAP_OPTIONS.map((o) => (

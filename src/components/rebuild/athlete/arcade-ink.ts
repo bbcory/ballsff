@@ -86,7 +86,7 @@ export function inkFor(where: "none" | "left" | "right" | "both" | InkWhere, see
   if (where === "none") return {};
   const r = (k: number) => (hash(`${seed}/${k}`) % 1000) / 1000;
   const of = (k: number) => (r(k) < 0.45 ? "mix" : KINDS[1 + Math.floor(r(k + 40) * (KINDS.length - 1))]!.k);
-  // (Mostly shaded behind the drawings. Never the dark one, 4: at game distance it is a black arm, not a tattooed one.)
+  // (Mostly shaded behind the drawings. The dark one, 4, only for men marked for it: it covers the arm.)
   const fill = r(1) < 0.7 ? 0 : r(1) < 0.83 ? 3 : r(1) < 0.94 ? 2 : 1;
   const own = (k: number) => `#${hash(`${seed}:${k}`) % 997}`;
   const arm = (k: number) => {
@@ -99,10 +99,10 @@ export function inkFor(where: "none" | "left" | "right" | "both" | InkWhere, see
   };
   const out: Record<string, string> = {};
   if (typeof where !== "string") {
-    const kinds = { full: "s", upper: "u", lower: "l", few: "m" } as const;
+    const kinds = { dark: "s", full: "s", upper: "u", lower: "l", few: "m" } as const;
     INK_AT.forEach((at, i) => {
       const much = where[at as keyof InkWhere];
-      if (much) out[at] = `${kinds[much]}-${of(50 + i)}-${much === "few" ? 5 : fill}${own(50 + i)}`;
+      if (much) out[at] = `${kinds[much]}-${of(50 + i)}-${much === "few" ? 5 : much === "dark" ? 4 : fill}${own(50 + i)}`;
     });
     return out;
   }

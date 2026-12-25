@@ -23,10 +23,11 @@ import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
-import { arcadeNow, arcadeWord, drawArcade, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
+import { arcadeNow, arcadeWord, drawArcade, koSays, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
 import { ArcadeMeter, ArcadePad, DodgeButton } from "./arcade-pad";
 import { CareerPad, padOf, type PadMode } from "./career-pad";
-import { camPref, type TapThrow } from "./prefs";
+import { AIM_KEY, camPref, movesPref, type TapThrow } from "./prefs";
+import { SwipeReader, type Swipe } from "./swipe";
 import type { drawOverlay3d } from "./overlay3d";
 import { Tape } from "./replay";
 import { isPaused, isSideways, localDelta, localXY } from "./sideways";
@@ -57,7 +58,9 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
   const offGood = e === "td" || ((e === "pass" || e === "run") && (r?.yards ?? 0) >= 15);
   const offBad = e === "int" || e === "sack" || e === "fum";
   if (e.startsWith("beat:")) (e.endsWith(":2") ? sfx.star() : sfx.juke(), b(e.endsWith(":2") ? "success" : "light"));
-  else if (e.startsWith("bighit:")) (sfx.bigHit(), b("medium"));
+  // (A big hit is a knockout too: that one makes the noise.)
+  else if (e.startsWith("bighit:")) b("medium");
+  else if (e.startsWith("ko:")) (sfx.knockout(), b("warning"));
   else if (e === "play:perfect" || e.startsWith("fire:")) (sfx.star(), b("success"));
   else if (e === "hurdle" || e === "stiff" || e === "dodge" || e === "wrap") (sfx.juke(), b("light"));
   else if (e === "snap") (sfx.snap(), crowdBed(true), b("light"));
@@ -89,7 +92,8 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
 /** How many times each first-snaps reminder shows on this device. */
 const COACH_TIMES = 3;
 const COACH_KEY = "bb-jumpin-coach";
-function coachCount(kind: "pass" | "run"): number {
+type Coach = "pass" | "run" | "swipe";
+function coachCount(kind: Coach): number {
   try {
     const v = JSON.parse(localStorage.getItem(COACH_KEY) ?? "{}") as Record<string, unknown>;
     return typeof v[kind] === "number" ? (v[kind] as number) : 0;
@@ -97,7 +101,7 @@ function coachCount(kind: "pass" | "run"): number {
     return COACH_TIMES;
   }
 }
-function bumpCoach(kind: "pass" | "run") {
+function bumpCoach(kind: Coach) {
   try {
     const v = JSON.parse(localStorage.getItem(COACH_KEY) ?? "{}") as Record<string, number>;
     localStorage.setItem(COACH_KEY, JSON.stringify({ ...v, [kind]: (v[kind] ?? 0) + 1 }));
@@ -106,7 +110,6 @@ function bumpCoach(kind: "pass" | "run") {
   }
 }
 
-const AIM_KEY = "bb-jumpin-aim";
 const NO_ANIMS = {};
 const NO_LOOKS: Record<string, HeadLook> = {};
 /** 0 while the ball is on its way up, 1 as it arrives: the camera closes in on the catch. */
@@ -318,6 +321,13 @@ export function PlayField({
   const fx = useRef({ shake: 0, clock: 0, slow: 0, freeze: 0, punch: 0, wash: 0, washColor: "#ffffff" });
   const bits = useRef(new Fx());
   const calm = useRef(false);
+  /** A knockout's word, up for just under a second and gone with its down. */
+  const [ko, setKo] = useState<{ text: string; of: PlaySim } | null>(null);
+  useEffect(() => {
+    if (!ko) return;
+    const t = setTimeout(() => setKo(null), 850);
+    return () => clearTimeout(t);
+  }, [ko]);
   useEffect(() => {
     const q = typeof window !== "undefined" ? window.matchMedia?.("(prefers-reduced-motion: reduce)") : undefined;
     if (!q) return;
@@ -391,6 +401,44 @@ export function PlayField({
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, sim, side]);
+  /** Arcade: the ball carrier is played with swipes on the right half (swipe.ts), unless the old buttons are picked in settings. */
+  const [swipes, setSwipes] = useState(true);
+  const swipesRef = useRef(true);
+  const flick = useRef<{ id: number; read: SwipeReader } | null>(null);
+  /** What to do with that thumb, for the first few runs only. */
+  const [hint, setHint] = useState(false);
+  const hinted = useRef<PlaySim | null>(null);
+  useEffect(() => {
+    if (!arc) return;
+    // (Settings can change while the field is up: both are read again as each down starts.)
+    if (phase === "pre" || phase === "live") {
+      setSwipes((swipesRef.current = movesPref() === "swipe"));
+      try {
+        setFree(localStorage.getItem(AIM_KEY) === "free");
+      } catch {
+        /* private mode: locked */
+      }
+    }
+    if (phase !== "run" || arcNow.mode !== "run" || !swipesRef.current || !sim || hinted.current === sim) return void (phase !== "run" && setHint(false));
+    hinted.current = sim;
+    if (coachCount("swipe") >= COACH_TIMES) return;
+    bumpCoach("swipe");
+    setHint(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, sim, arcNow.mode]);
+  /** The swipe, as the runner's move. */
+  const doSwipe = (w: Swipe | null) => {
+    const s = simRef.current;
+    if (!w || !s || s.result || s.phase !== "run") return;
+    const n = arcadeNow(s, "o", ballMine(s));
+    if (n.mode !== "run") return;
+    if (w === "left" || w === "right") s.juke(w === "left" ? -1 : 1);
+    else if (w === "spin") s.spin();
+    else if (w === "tap") s.truck();
+    else if (w === "up") n.down === "dive" ? s.dive() : s.hurdle();
+    // (A quarterback who has taken off gives himself up instead.)
+    else n.down === "slide" ? s.dive() : s.juke(0);
+  };
   const [isBullet, setIsBullet] = useState(false);
   /** Offense, ball in the air: the CATCH button is up. */
   const [airNow, setAirNow] = useState(false);
@@ -435,14 +483,14 @@ export function PlayField({
   useEffect(() => {
     if (!use3d) return;
     let dead = false;
-    let made: Stage | null = null;
+    let lent: { stage: Stage; back: () => void } | null = null;
     coming.current = arcadeOn();
     void Promise.all([import("./stage3d").then((m) => m.stageReady().then(() => m)), import("./overlay3d")])
       .then(([m, o]) => {
         coming.current = false;
         if (dead || !glCanvas.current || !m.canStage()) return;
-        made = new m.Stage(glCanvas.current);
-        stage.current = made;
+        lent = m.borrowStage(glCanvas.current);
+        stage.current = lent.stage;
         over.current = o.drawOverlay3d;
         sizeRef.current();
       })
@@ -453,7 +501,7 @@ export function PlayField({
     return () => {
       dead = true;
       stage.current = null;
-      made?.dispose();
+      lent?.back();
     };
   }, [use3d]);
 
@@ -594,9 +642,19 @@ export function PlayField({
           }
           // A clean one stops the world for a blink, the way a big hit does.
           if ((e.startsWith("beat:") && e.endsWith(":2")) || e.startsWith("bighit:")) {
-            if (!cb.current.human) fx.current.freeze = e.startsWith("bighit:") ? 0.12 : 0.06;
+            if (!cb.current.human) fx.current.freeze = 0.06;
             fx.current.punch = 1;
-            if (e.startsWith("bighit:")) fx.current.shake = 9;
+          }
+          if (e.startsWith("ko:")) {
+            // (Never held online, where both phones share one clock, or with motion turned down.)
+            if (!cb.current.human && !calm.current) fx.current.freeze = 0.1;
+            fx.current.punch = 1;
+            fx.current.shake = 12;
+            // One big word, in place of the small ones over the two men.
+            const [, , by, on] = e.split(":");
+            bits.current.tags = bits.current.tags.filter((t) => t.id !== by && t.id !== on);
+            const says = koSays(e);
+            if (says) setKo({ text: says, of: s });
           }
           if (e.startsWith("fire:")) {
             fx.current.wash = 0.6;
@@ -703,7 +761,8 @@ export function PlayField({
         const shown = tp.view(at1);
         for (let i = Math.floor(at0) + 1; i <= Math.floor(at1) && i < tp.frames.length; i++) o3.events(shown, tp.frames[i]?.events ?? []);
         const k = at1 / tp.frames.length;
-        o3.aim({ fx: shown.ball.x, fy: shown.ball.y, back: 11, height: 4.2, ahead: 0, flip: onD, lift: 0, speed: 5, orbit: 1.15 - k * 0.9 }, dt, camSim.current !== shown);
+        const low = tp.koAt >= 0;
+        o3.aim({ fx: shown.ball.x, fy: shown.ball.y, back: low ? 6.5 : 11, height: low ? 1.7 : 4.2, ahead: 0, flip: onD, lift: 0, speed: 5, orbit: 1.15 - k * 0.9 }, dt, camSim.current !== shown);
         camSim.current = shown;
         const ov = { clock: fx.current.clock, shake: 0, toGo, side: "d" as const };
         o3.frame(shown, kit, ov, dt * 0.5);
@@ -749,7 +808,7 @@ export function PlayField({
         // (Bodies move at the speed the down does: slow motion used to slow the play and not the players' own moves.)
         o3.frame(s, kit, overlay, fx.current.freeze > 0 ? dt * 0.1 : fx.current.slow > 0 ? dt * 0.35 : dt);
         over.current(c, o3, v.w, v.h, s, kit, overlay);
-        if (s.arc && !cb.current.calling) drawArcade(c, o3, s, { side: cb.current.side ?? "o", mine, w: v.w, h: v.h, clock: fx.current.clock });
+        if (s.arc && !cb.current.calling) drawArcade(c, o3, s, { swipe: swipesRef.current, side: cb.current.side ?? "o", mine, w: v.w, h: v.h, clock: fx.current.clock });
       } else if (coming.current) {
         // (Arcade look: evening dark for the moment before the field is there, never a flash of the plain flat one.)
         c.fillStyle = "#0a0f2c";
@@ -774,6 +833,12 @@ export function PlayField({
     return cb.current.side === "d" ? [w - lx, h - ly] : [lx, ly];
   };
   const onDown = (e: PEvent) => {
+    // Arcade: a tap anywhere ends the replay.
+    if (replayAt.current !== null && simRef.current?.arc) {
+      replayAt.current = null;
+      setReplaying(false);
+      return;
+    }
     if (cb.current.locked || cb.current.covered || cb.current.calling) return;
     const s = simRef.current;
     if (!s) return;
@@ -805,6 +870,14 @@ export function PlayField({
       // Before the snap: a tap on a defender takes him, a drag walks your man to where you want him.
       if (!s.result) touch.current = { kind: "steer", id: e.pointerId, at: performance.now(), x: px, y: py };
       return;
+    }
+    if (s.arc && swipesRef.current && s.phase === "run" && ballMine(s) && !flick.current) {
+      // The ball is his: anywhere on the right half is the moves, anywhere on the left half steers.
+      const [lx, ly, lw] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+      if (lx > lw * 0.5) {
+        flick.current = { id: e.pointerId, read: new SwipeReader(performance.now(), lx, ly) };
+        return;
+      }
     }
     const cz = cb.current.career;
     if (cz && cz.job !== "def") {
@@ -864,6 +937,10 @@ export function PlayField({
   const onMove = (e: PEvent) => {
     const s = simRef.current;
     const t = touch.current;
+    if (flick.current?.id === e.pointerId) {
+      const [lx, ly] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+      return doSwipe(flick.current.read.move(lx, ly));
+    }
     if (!s || !t || t.id !== e.pointerId) return;
     const [px, py] = at(e);
     if (t.kind === "aim") {
@@ -894,11 +971,17 @@ export function PlayField({
       if (s.phase !== "pre" || Math.hypot(px - t.x, py - t.y) > 12) s.moveDef((px - t.x) / 45, -(py - t.y) / 45);
     }
     else if (myFeet(s)) s.moveMe((px - t.x) / 45, -(py - t.y) / 45);
-    else if (performance.now() - t.at > 120) s.steerDir((px - t.x) / 45, -(py - t.y) / 45);
+    else if (performance.now() - t.at > 120 && ballMine(s)) s.steerDir((px - t.x) / 45, -(py - t.y) / 45);
   };
   const onUp = (e: PEvent) => {
     const s = simRef.current;
     const a = act.current;
+    if (flick.current?.id === e.pointerId) {
+      const [lx, ly] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+      const w = flick.current.read.up(performance.now(), lx, ly);
+      flick.current = null;
+      return doSwipe(w);
+    }
     if (s && a && a.id === e.pointerId) {
       act.current = null;
       if (!a.fired && !s.result && s.phase !== "pre" && s.phase !== "ret") {
@@ -947,8 +1030,8 @@ export function PlayField({
     } else if (myFeet(s)) s.moveMe(0, 0);
     else {
       s.steerDir(0, 0);
-      // Quick flicks: sideways = juke, up = lower the shoulder.
-      if (now - t.at < 260) {
+      // Quick flicks: sideways = juke, up = lower the shoulder. (With swipes on, the left thumb only steers.)
+      if (now - t.at < 260 && !(s.arc && swipesRef.current)) {
         if (Math.abs(px - t.x) > 30 && Math.abs(px - t.x) > Math.abs(py - t.y)) s.juke(px - t.x);
         else if (t.y - py > 38) s.truck();
         else if (py - t.y > 38) s.dive();
@@ -959,6 +1042,7 @@ export function PlayField({
   /** The system took the touch away (a call, a gesture, a second finger on some phones): drop it, throw nothing. */
   const onCancel = (e: PEvent) => {
     if (act.current?.id === e.pointerId) act.current = null;
+    if (flick.current?.id === e.pointerId) flick.current = null;
     const t = touch.current;
     if (!t || t.id !== e.pointerId) return;
     touch.current = null;
@@ -980,7 +1064,8 @@ export function PlayField({
     if (cb.current.side === "d") s?.moveDef(-dx, dy);
     else if (s && myFeet(s)) s.moveMe(dx, -dy);
     else if (s?.phase === "live") s.moveQb(dx, -dy);
-    else if (s?.phase === "run") s.steerDir(dx, -dy);
+    // (Career: once he has handed it off the runner is not his. A thumb still pulled back from the drop used to send him the wrong way.)
+    else if (s?.phase === "run" && ballMine(s)) s.steerDir(dx, -dy);
   };
   const padUp = () => {
     setStick([0, 0]);
@@ -991,11 +1076,12 @@ export function PlayField({
       if (cb.current.career?.job === "skill") simRef.current?.moveMe(0, 0);
     }
   };
-  // Leaving the pocket: carry the stick's direction over to the run.
+  // Leaving the pocket, or keeping it: carry the stick's direction over to the run. Only for a man who is his to run with.
   useEffect(() => {
-    if (phase === "run" && (stick[0] || stick[1])) simRef.current?.steerDir(stick[0], -stick[1]);
+    const s = simRef.current;
+    if (s && phase === "run" && (stick[0] || stick[1]) && ballMine(s)) s.steerDir(stick[0], -stick[1]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase]);
+  }, [phase, mineNow]);
 
   // Turned sideways (or on a wide screen) the panels dock to the right so the field stays in view.
   const wideScreen = isSideways() || (typeof window !== "undefined" && window.innerWidth > window.innerHeight);
@@ -1040,7 +1126,7 @@ export function PlayField({
         {!covered && top}
       </div>
       {covered && phase === "pre" && <div className="absolute inset-0 z-[15]">{sheet}</div>}
-      {coach && !career && !locked && (phase === "live" || phase === "run") && (
+      {coach && !career && !(arc && swipes && coach === "run") && !locked && (phase === "live" || phase === "run") && (
         <div className={`pointer-events-none absolute inset-x-0 ${arc && coach === "run" ? "top-[44px]" : "top-[88px]"} z-10 flex justify-center px-6`}>
           <span className="animate-in fade-in zoom-in-95 rounded-2xl bg-background/85 px-4 py-2 text-center text-sm font-semibold leading-snug shadow-lg duration-200">
             {coach === "pass" ? (
@@ -1057,6 +1143,11 @@ export function PlayField({
           </span>
         </div>
       )}
+      {ko && ko.of === sim && (
+        <div className="pointer-events-none absolute inset-x-0 top-[46px] z-30 flex justify-center">
+          <span className="jump-slam jp-result bg-foreground font-display text-[3.2rem] uppercase leading-none text-background">{ko.text}</span>
+        </div>
+      )}
       {canReplay && phase === "done" && !locked && (
         <button
           type="button"
@@ -1065,7 +1156,8 @@ export function PlayField({
               replayAt.current = null;
               setReplaying(false);
             } else {
-              replayAt.current = 0;
+              // A knockout is watched from just before the hit, not from the snap.
+              replayAt.current = Math.max(0, (tape.current?.koAt ?? 0) - 55);
               setReplaying(true);
             }
           }}
@@ -1082,7 +1174,7 @@ export function PlayField({
         {arc && !(career && padMode && arcNow.mode !== "tackle") && (phase === "live" || phase === "run") && arcNow.mode && arcNow.mode !== "pass" ? (
           <div className="flex items-end justify-between">
             {pad}
-            <ArcadePad one={!!career} now={arcNow} tell={tell} sim={() => simRef.current} ring={catchRing} />
+            <ArcadePad swipes={swipes} hint={hint} air={airOpen} one={!!career} now={arcNow} tell={tell} sim={() => simRef.current} ring={catchRing} />
           </div>
         ) : career && padMode && (phase === "live" || phase === "run") ? (
           <div className="flex items-end justify-between">
@@ -1143,15 +1235,16 @@ export function PlayField({
             {pad}
             <div className="flex items-end gap-2.5">
               {arc && arcNow.dodge && <DodgeButton sim={() => simRef.current} />}
-              <button type="button" onClick={() => simRef.current?.throwAway()} className={`${round} ${glass} h-14 w-14 text-[10px] text-foreground/80`}>
+              {/* (Arcade: never more than two things under this thumb. LOCK aim is in the settings, THROW AWAY comes when it's time.) */}
+              {(!arc || (arcNow.away && !arcNow.dodge)) && <button type="button" onClick={() => simRef.current?.throwAway()} className={`${round} ${glass} h-14 w-14 text-[10px] text-foreground/80`}>
                 THROW
                 <br />
                 AWAY
-              </button>
-              <button type="button" aria-pressed={isFree} onClick={() => setFree(!isFree)} className={`${round} h-16 w-16 flex-col ${isFree ? "bg-foreground text-background" : `${glass} text-foreground/80`}`}>
+              </button>}
+              {!arc && <button type="button" aria-pressed={isFree} onClick={() => setFree(!isFree)} className={`${round} h-16 w-16 flex-col ${isFree ? "bg-foreground text-background" : `${glass} text-foreground/80`}`}>
                 <span className="text-sm">{isFree ? "FREE" : "LOCK"}</span>
                 <span className="font-sans text-[8px] font-bold uppercase tracking-wider opacity-70">aim</span>
-              </button>
+              </button>}
               <button type="button" onClick={() => setBullet(!isBullet)} className={`${round} h-[84px] w-[84px] flex-col ${isBullet ? "bg-primary text-primary-foreground" : `${glass} border-2 border-primary/80`}`}>
                 <span className="text-lg">{isBullet ? "BULLET" : "LOB"}</span>
                 <span className="mt-1 font-sans text-[8px] font-bold uppercase tracking-wider opacity-70">tap to switch</span>

@@ -15,7 +15,8 @@ import type { AttrKey, Player } from "../types";
 import { ALIGN, ALL_LOOKS, ALL_PLAYS, callFor, FIELD_W, formOf, LOOKS, MID, motionTo, MOTIONS, OL_X, readCall, routesOf, spotsOf, ZONES, type Call, type DefLook, type Motion, type Play, type Route, type Slot } from "./design";
 import { keyOn, runThreat } from "./ai";
 import { catchLook, SECURE } from "./catch-look";
-import { ARC, BEATS, EARN, FIRE, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
+import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
+import { koOf, koWord, trucked, type KoMan } from "./ko";
 import { abilityOf, type Ability } from "./stars";
 
 export const DT = 1 / 60;
@@ -257,6 +258,8 @@ export interface PlayOptions {
   arcade?: ArcadeStart | undefined;
 }
 
+const koMan = (x: Ent): KoMan => ({ id: x.id, x: x.x, y: x.y, vx: x.vx, vy: x.vy, wt: x.p.wt || 210 });
+
 export class PlaySim {
   ents: Ent[] = [];
   byId = new Map<string, Ent>();
@@ -422,6 +425,9 @@ export class PlaySim {
   /** Online: steps the down is holding still so a press can arrive, what it is holding for, and the clock at each recent step. */
   private hang = 0;
   private hangAt = -1;
+  /** The hold may end early once this many steps are left, and it is for a ball landing. */
+  private hangLeast = 0;
+  private hangBall = false;
   private hung = new Set<string>();
   private clock: number[] = [];
   /** And what the passer's rings were showing, so a throw keeps the ring he let go on. */
@@ -432,6 +438,8 @@ export class PlaySim {
   farLag: number | null = null;
   private wrapT = 0;
   private ballAt = -1;
+  /** When a catch was in his hands with his feet under him (−1: no catch). */
+  private caughtAt = -1;
   private dodgeT = 0;
   private dodgeAt = -9;
   private dodgeCd = 0;
@@ -450,9 +458,10 @@ export class PlaySim {
     k = Math.round(k);
     this.farLag = clamp((this.tick - k) / 60, 0, 1);
     // Something he pressed after he saw the contact is too late, whoever he is.
-    if (this.hangAt >= 0 && k >= this.hangAt) return;
+    // (The very step it landed on still counts: his ball flies on rounded numbers, and can be that one step off.)
+    if (this.hangAt >= 0 && k > this.hangAt) return;
     // Older than the limit: judged at the limit, never thrown away.
-    const at = clamp(k, this.tick - g - 6, this.hangAt >= 0 ? this.hangAt - 1 : this.tick);
+    const at = clamp(k, this.tick - g - 6 - Math.round(BALL_MORE * 60), this.hangAt >= 0 ? this.hangAt - 1 : this.tick);
     this.seenT = this.clock[at] ?? this.t;
   }
   clearSeen() {
@@ -463,13 +472,25 @@ export class PlaySim {
     return this.seenT ?? (this.hang > 0 ? null : this.t);
   }
   /** Hold the down still once for this moment. True = still holding. */
-  private holdFor(key: string): boolean {
-    const g = Math.round((this.o.arcade?.grace ?? 0) * 60);
-    if (!g || this.hung.has(key)) return false;
+  private holdFor(key: string, farSay = true): boolean {
+    const a = this.o.arcade;
+    if (!a?.grace || this.hung.has(key)) return false;
+    // The far player's press needs the whole trip. The host's own picture is a little late too: his needs that much.
+    const near = a.near ? Math.round(a.near * 60) + 2 : 0;
+    const far = Math.round((key === "ball" ? Math.min(GRACE_MAX, a.grace + BALL_MORE) : Math.min(a.grace, HIT_MAX)) * 60);
+    const g = farSay && !(key === "ball" && this.ballSettled()) ? Math.max(far, near) : near;
+    if (!g) return false;
     this.hung.add(key);
     this.hang = g;
+    this.hangLeast = g - near;
+    this.hangBall = key === "ball";
     this.hangAt = this.tick;
     return true;
+  }
+  /** Everyone whose press the landing waits for has made it (or used it up): nothing left to wait for. */
+  private ballSettled(): boolean {
+    const far = this.o.arcade?.far;
+    return (far === "d" || this.grabAt >= 0) && (far === "o" || !this.userDef || this.ballAt >= 0 || this.early.d > 1);
   }
   /** Who the passer is really pulling toward. The defense sees it, so it can be a lie. */
   look(id: string) {
@@ -985,6 +1006,8 @@ export class PlaySim {
         this.fire(c, mv.kind === "power" ? "truck" : mv.kind === "hurdle" ? "juke" : mv.kind);
         this.earn("o", EARN.beat[clean ? 1 : 0] * (this.userDef ? 0.6 : 1));
         this.say(`beat:${mv.kind}:${c.id}:${e.id}:${clean ? 2 : 1}`);
+        // (Picture only: ko.ts.)
+        if (clean && mv.kind === "power" && trucked(koMan(c), koMan(e))) this.say(koWord("koTruck", c.id, e.id, undefined, false));
         if (c.ab === "truck" || c.ab === "ankle") this.star(c);
       } else {
         e.stun = 0.9;
@@ -1059,7 +1082,7 @@ export class PlaySim {
   }
   /** A rusher has got to the quarterback: does he slip him? */
   private slips(e: Ent): boolean {
-    if (this.o.arcade?.far !== "d" && this.holdFor(`s${e.id}`)) return true;
+    if (this.holdFor(`s${e.id}`, this.o.arcade?.far !== "d")) return true;
     if (this.dodgeT <= 0 && this.t - this.dodgeAt > ARC.dodge) return false;
     const q = this.qb.p;
     const timed = this.t - this.dodgeAt <= ARC.perfect;
@@ -1185,6 +1208,11 @@ export class PlaySim {
     const m = Math.hypot(dx, dy);
     this.dirVec = m < 0.15 ? null : [dx / Math.max(1, m), dy / Math.max(1, m)];
     if (this.dirVec) this.steered = true;
+  }
+
+  /** Somebody is steering the man with the ball. */
+  get steering(): boolean {
+    return !!this.dirVec;
   }
 
   // ---- Career: a person playing one offensive player who isn't the quarterback (never on in any other game)
@@ -1739,7 +1767,8 @@ export class PlaySim {
 
   /** Juke: a hard step left (−1) or right (1). Makes a tackler in front miss more often; agility and elusiveness decide how much. */
   juke(dir: number) {
-    dir = dir < 0 ? -1 : 1;
+    // (Arcade: 0 = he hits the brakes and lets the man run by.)
+    dir = this.arc && dir === 0 ? 0 : dir < 0 ? -1 : 1;
     this.rec("o", "juke", dir);
     if (this.arc) return this.makeMove("juke", dir);
     if (!this.hasBall() || this.moveCd > 0) return false;
@@ -2319,6 +2348,7 @@ export class PlaySim {
       r = { ...r, heat: heatAfter(this.heat, r) };
       this.duel = null;
     }
+    if (this.arc) this.knock(r);
     this.result = r;
     this.phase = "done";
     this.ball.air = null;
@@ -2328,6 +2358,22 @@ export class PlaySim {
     const tg = r.target ? this.byId.get(r.target) : undefined;
     if (by && ((r.kind === "sack" && by.ab === "wrecker") || (r.kind === "int" && (by.ab === "hawk" || by.ab === "lockdown")) || (r.kind === "inc" && by.ab === "lockdown") || ((r.kind === "run" || r.kind === "pass") && !r.td && by.ab === "enforcer" && r.yards <= 3) || (r.kind === "run" && by.ab === "wrecker" && r.yards <= 0))) this.star(by);
     if (tg && r.kind === "pass" && ((tg.ab === "burner" && r.air >= 18) || (tg.ab === "route" && r.air >= 8) || (tg.ab === "yac" && r.yards - r.air >= 8))) this.star(tg);
+  }
+
+  /** The down is over and its result is set: was the hit that ended it hard enough to be a knockout? Picture only (ko.ts), no dice. */
+  private knock(r: PlayResult) {
+    const e = r.by ? this.byId.get(r.by) : undefined;
+    const sack = r.kind === "sack" || (r.kind === "fum" && r.target === this.qb.id && !this.scramble && this.o.play.kind !== "run");
+    const c = sack ? this.qb : r.target ? this.byId.get(r.target) : undefined;
+    if (!e || !c || r.td || !["run", "pass", "sack", "fum"].includes(r.kind)) return;
+    const low = e.id === this.userDef ? this.lungeT > 0 : e.how === "low";
+    const at = this.events.indexOf(`bighit:${e.id}:${c.id}`);
+    const second = this.ents.find((x) => x.side === "d" && x !== e && x.stun <= 0 && !x.blk && dist(x.x, x.y, c.x, c.y) < 2);
+    const name = koOf({ by: koMan(e), on: koMan(c), second: second && koMan(second), low, big: at >= 0, sack, caught: r.kind !== "run" && !sack && this.caughtAt >= 0 ? this.t - this.caughtAt : undefined });
+    if (!name) return;
+    // A ball that comes loose is told right after the hit that did it.
+    const loose = this.events.lastIndexOf("fumble");
+    this.events.splice(loose >= 0 ? loose : this.events.length, 0, koWord(name, e.id, c.id, name === "koPinch" ? second?.id : undefined, low));
   }
 
   private ret: { id: string; y0: number; t: number; base: { yards: number; air: number; target?: string | undefined; td: boolean } } | null = null;
@@ -2444,7 +2490,8 @@ export class PlaySim {
       // Online: the picture holds at contact while the far player's press gets here.
       this.tick++;
       this.clock[this.tick] = this.t;
-      if (--this.hang > 0) return;
+      if (--this.hang > 0 && !(this.hangBall && this.hang <= this.hangLeast && this.ballSettled())) return;
+      this.hang = 0;
       this.hangAt = -1;
       this.tick--;
     }
@@ -3018,7 +3065,7 @@ export class PlaySim {
       }
       if (u >= 1) {
         const mine = this.userDef ? this.byId.get(this.userDef) : undefined;
-        if ((this.o.arcade?.far !== "d" || (mine && dist(mine.x, mine.y, air.x1, air.y1) < 4)) && this.holdFor("ball")) return;
+        if (this.holdFor("ball", this.o.arcade?.far !== "d" || (!!mine && dist(mine.x, mine.y, air.x1, air.y1) < 5))) return;
         return this.arrive();
       }
     }
@@ -3085,7 +3132,7 @@ export class PlaySim {
         sp *= 0.55;
       }
       // A juke isn't free: he gives up a little speed coming out of it.
-      if (this.jukeT > 0 && this.truckT <= 0) sp *= 0.86;
+      if (this.jukeT > 0 && this.truckT <= 0) sp *= this.arc && this.jukeDir === 0 ? 0.35 : 0.86;
       if (this.spinT > 0) {
         this.spinT -= dt;
         sp *= 0.8;
@@ -3134,7 +3181,7 @@ export class PlaySim {
           const me = e.id === this.userDef;
           if (dist(e.x, e.y, carrier.x, carrier.y) < (e.blk ? 0.8 : me && this.lungeT > 0 ? 1.5 : me && this.wrapT > 0 ? 1.15 : 0.95)) {
             // (Only a contact the far player has a say in: any tackle when he's the runner, his own man's when he's defending.)
-            if ((this.o.arcade?.far !== "d" || me) && this.holdFor(`t${e.id}`)) return;
+            if (this.holdFor(`t${e.id}`, this.o.arcade?.far !== "d" || me)) return;
             this.hung.delete(`t${e.id}`);
             if (this.collide(e, carrier, { kind, air, gain })) return;
           }
@@ -3655,6 +3702,7 @@ export class PlaySim {
     // How he caught it, for the screen: laid out for it, up over a defender, one hand, toes in, or in stride.
     const style = catchLook({ dR, contested, kind: air.kind, x: air.x1, y: air.y1, hands: A(r.p, "cth", 70) });
     this.secureT = SECURE[style] * ((place === 2 || way === 2) && style !== "dive" ? 0.5 : 1);
+    this.caughtAt = this.t + this.secureT;
     if (place) this.events.push(`placed:${place}:${r.id}`);
     if (place === 2) {
       // The payoff: it hits him in stride, already at speed, and the man covering him has run past the play.

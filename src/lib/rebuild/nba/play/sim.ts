@@ -1832,7 +1832,12 @@ export class HoopSim {
         if (!this.human[0] || this.matesBall()) (this.arc ? cpuArcade : cpuOffense)(this, 0);
         defend(this, 1);
         if (this.arc) arcFeet(this);
-        if (this.ball.state === "held" && --this.clock <= 0) this.turnover("clock", null, null);
+        // (Arcade: it runs while a pass is on its way too, like a real one: it used to stand still for every pass. Only a shot stops
+        // it, and it goes off once somebody has the ball.)
+        if (this.arc) {
+          if (this.ball.state === "held" || this.ball.state === "pass") this.clock--;
+          if (this.clock <= 0 && this.ball.state === "held") this.turnover("clock", null, null);
+        } else if (this.ball.state === "held" && --this.clock <= 0) this.turnover("clock", null, null);
       }
     }
     if (this.phase === "final") return;

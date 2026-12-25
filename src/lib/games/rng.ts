@@ -35,6 +35,8 @@ export interface Rng {
   normal(): number;
   /** Shuffled copy. */
   shuffle<T>(items: readonly T[]): T[];
+  /** Another one that goes on exactly as this one would from here, without using any of it up. */
+  copy?(): Rng;
 }
 
 /** Small fast PRNG (mulberry32). Plenty for game spins, not for security. */
@@ -49,6 +51,7 @@ export function makeRng(seed: number): Rng {
   };
   const int = (n: number) => Math.floor(next() * Math.max(1, n));
   return {
+    copy: () => makeRng(s),
     next,
     int,
     pick: <T,>(items: readonly T[]) => items[int(items.length)] as T,
