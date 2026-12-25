@@ -4,7 +4,7 @@ import { ARCADE } from "@/components/rebuild/athlete/arcade-moves-data";
 import { likeOf } from "@/components/rebuild/athlete/packs";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
 import * as A from "./acts2";
-import { laneOf, moveTell, passTell, TELL, tellAt } from "./acts2";
+import { laneOf, moveTell, netAt, passPool, passTell, TELL, tellAt, throwIn } from "./acts2";
 
 const known = new Set([...Object.keys(ARCADE), ...Object.entries(PACKS).flatMap(([p, x]) => (p.startsWith("nba-") ? Object.keys(x.like) : []))]);
 const lists = { WAITS: A.WAITS, OFF_GUARD: A.OFF_GUARD, DEAD: A.DEAD, GUARDS: A.GUARDS } as const;
@@ -32,6 +32,8 @@ describe("the catalogue's other moves", () => {
   it("aren't done twice running, and are the same on both phones", () => {
     for (const p of Object.keys(A.POOLS) as A.Pool[]) {
       let last = "";
+      // (A list of one is always that one.)
+      if (A.POOLS[p].length < 2) continue;
       for (let n = 0; n < 400; n++) {
         const m = A.oneOf(p, "him", n * 37, last);
         expect(m).not.toBe(last);
@@ -53,6 +55,18 @@ describe("winding up", () => {
     }
     expect([passTell(at(10)), passTell(at(70)), passTell(at(-70)), passTell(at(170))]).toEqual([{ id: "t_pass", mirror: false }, { id: "t_passside", mirror: false }, { id: "t_passside", mirror: true }, { id: "t_passback", mirror: false }]);
     expect([laneOf(at(80)), laneOf(at(-80)), laneOf(at(10)).id]).toEqual([{ id: "x_lane", mirror: false }, { id: "x_lane", mirror: true }, "x_laneup"]);
+  });
+  it("says what is coming: a drive, a crossover, or staying where he is", () => {
+    const id = (deg: number, move: string, right = true) => moveTell(at(deg), right, move).id;
+    for (const m of ["burst", "inout", "spin"]) expect([id(60, m), id(-60, m), id(0, m), id(60, m, false)]).toEqual(["t_dleft", "t_dright", "t_ahead", "t_dright"]);
+    for (const m of ["cross", "between", "behind"]) expect([id(60, m), id(-60, m), id(0, m), id(60, m, false)]).toEqual(["t_cleft", "t_cright", "t_cahead", "t_cright"]);
+    for (const m of ["hesi", "back"]) expect([id(60, m), id(-120, m), id(0, m)]).toEqual(["t_stay", "t_stay", "t_stay"]);
+    expect(moveTell(at(60), false, "cross").mirror).toBe(true);
+  });
+  it("throws it in from behind the line, and a long one ahead on the run one-handed", () => {
+    expect([throwIn(at(10), false).id, throwIn(at(-20), true), throwIn(at(80), true).id]).toEqual(["t_in", { id: "t_inover", mirror: true }, "t_passside"]);
+    expect([netAt(0), netAt(24), netAt(60)]).toEqual([0, 1, 1]);
+    expect([passPool(0.1, 40, 80, undefined, 9), passPool(0.1, 40, 80, undefined, 0), passPool(0.1, 28, 80, undefined, 9), passPool(0.1, 40, 80, "lob", 9)]).toEqual(["passRun", "passFar", "passFar", "passLob"]);
   });
   it("is on him long before gold, and never goes back", () => {
     const there = TELL.there / (TELL.frames - 1);

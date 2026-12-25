@@ -6,7 +6,7 @@ at any moment, and shows the same one whether he means it or not. The ball is in
   python scripts/athlete/hoops2/reads.py"""
 from kit import *
 from defense import BAL, KICK, LOW, OPEN, RISE, STUN, TALL, TUCK, leap, swipe
-from passes import CS, DN, READY, SIDE2, BOTH
+from passes import CS, DN, READY, SIDE2, BOTH, take
 import arcade_dribble as D
 
 P = Pack("nba-reads")
@@ -54,6 +54,60 @@ def _():
         ((8, (0, 0.95, 4)),), wide=0.2, right=D.plant(F0(-0.08), (4, 0.19, 0.08, -0.14, 0.4), (8, 0.18, FL, -0.20, 0.6), (N - 1, 0.18, FL, -0.20, 0.65)), left=D.plant(F0(0.08), (N - 1, 0.2, FL, 0.10, 0)))
 
 
+# ── what is coming, as well as where. A drive: low, a shoulder down, the ball put away on the far side of him. A crossover: up taller, the
+#    ball held out where a hand can get at it. Staying: back on his heels ─────────
+LOOSE_L = arm(-0.36, 0.64, 0.10, (-0.5, 0.0, 0.85), (0.3, -0.9, 0.2), (-0.6, -0.4, -0.6))
+GUARD_L = arm(-0.17, 0.66, 0.35, (0.1, 0.25, 0.95), (0.3, -0.85, 0.35), (-0.85, -0.45, 0.0))
+
+
+@P("t_dleft", "m_hesi", "Winds up: a drive to his left", tags=["tell"])
+def _():
+    # left shoulder down past his knee, the ball back behind his right hip
+    return windup([(0, D.R0), (7, (-0.375, 0.41, -0.06)), (N - 1, (-0.39, 0.375, -0.10))], [(8, -0.05, 0.36, -0.10, 0.60, 0.16, -0.24), (N - 2, -0.065, 0.335, -0.11, 0.68, 0.20, -0.30)],
+        [(8, D.CUP, (-0.7, 0.4, -0.7))], [(8, GUARD_L), (N - 1, at(GUARD_L, 0.0, -0.03, 0.01))],
+        ((8, (2.2, 0.8, 4)),), wide=0.22, right=D.plant(F0(-0.08), (4, 0.23, 0.08, -0.14, 0.4), (8, 0.24, FL, -0.20, 0.5), (N - 1, 0.24, FL, -0.20, 0.55)), left=D.plant(F0(0.08), (N - 1, 0.22, FL, 0.10, 0)))
+
+
+@P("t_dright", "m_hesi", "Winds up: a drive to his right", tags=["tell"])
+def _():
+    # right shoulder down, the ball carried low across to his left knee
+    return windup([(0, D.R0), (7, (0.03, 0.37, 0.29)), (N - 1, (0.05, 0.33, 0.29))], [(8, 0.075, 0.365, -0.10, 0.50, -0.16, 0.28), (N - 2, 0.09, 0.34, -0.11, 0.56, -0.21, 0.33)],
+        [(8, ((-0.35, 0.90, -0.1), (0.45, -0.25, 0.85)), (-0.8, 0.0, -0.6))], [(8, at(LOOSE_L, -0.03, 0.03, -0.06)), (N - 1, at(LOOSE_L, -0.04, 0.05, -0.09))],
+        ((8, (-2.2, 0.8, 4)),), left=D.plant(F0(0.08), (4, 0.24, 0.08, -0.02, 0.3), (8, 0.26, FL, -0.12, 0.45), (N - 1, 0.26, FL, -0.12, 0.5)), right=D.plant(F0(-0.08), (N - 1, 0.23, FL, -0.02, 0)))
+
+
+@P("t_cleft", "m_hesi", "Winds up: a crossover to his left", tags=["tell"])
+def _():
+    # stood up, the ball hung out wide on the right for anybody to see
+    return windup([(0, D.R0), (6, (-0.43, 0.63, 0.27)), (N - 1, (-0.46, 0.60, 0.27))], [(8, -0.055, 0.475, -0.02, 0.12, 0.12, -0.16), (N - 2, -0.07, 0.465, -0.02, 0.10, 0.16, -0.21)],
+        [(8, ((-0.55, 0.45, 0.65), (0.05, -0.75, 0.6)), (-0.7, -0.3, -0.5))], [(8, LOOSE_L), (N - 1, LOOSE_L)],
+        ((8, (2.0, 1.1, 4)),), wide=0.21, right=D.plant(F0(-0.05), (N - 1, 0.2, FL, -0.05, 0)), left=D.plant(F0(0.05), (4, 0.22, 0.08, 0.06, 0.1), (8, 0.25, FL, 0.06, 0.35), (N - 1, 0.25, FL, 0.06, 0.4)))
+
+
+@P("t_cright", "m_hesi", "Winds up: a crossover to his right", tags=["tell"])
+def _():
+    # stood up, the ball held away from him in front of his left side
+    return windup([(0, D.R0), (7, (0.03, 0.60, 0.40)), (N - 1, (0.06, 0.575, 0.41))], [(8, 0.055, 0.475, -0.05, 0.14, -0.10, 0.15), (N - 2, 0.07, 0.465, -0.05, 0.12, -0.15, 0.20)],
+        [(8, ((0.1, 0.5, 0.85), (0.25, -0.8, 0.5)), (-0.8, -0.3, -0.3))], [(8, LOOSE_L), (N - 1, LOOSE_L)],
+        ((8, (-2.0, 1.1, 4)),), wide=0.21, left=D.plant(F0(0.05), (N - 1, 0.2, FL, 0.05, 0)), right=D.plant(F0(-0.05), (4, 0.22, 0.08, -0.05, 0.1), (8, 0.25, FL, -0.04, 0.35), (N - 1, 0.25, FL, -0.04, 0.4)))
+
+
+@P("t_cahead", "m_hesi", "Winds up: a crossover straight at you", tags=["tell"])
+def _():
+    # stood up, the ball dangled right out in front
+    return windup([(0, D.R0), (7, (-0.17, 0.62, 0.45)), (N - 1, (-0.16, 0.60, 0.475))], [(8, 0.0, 0.48, -0.06, 0.12, -0.10, 0.04), (N - 2, 0.0, 0.47, -0.07, 0.10, -0.14, 0.04)],
+        [(8, ((0.05, 0.45, 0.88), (0.1, -0.8, 0.55)), (-0.8, -0.3, -0.3))], [(8, LOOSE_L), (N - 1, LOOSE_L)],
+        ((8, (0, 1.1, 4)),), wide=0.2, right=D.plant(F0(-0.06), (N - 1, 0.2, FL, -0.06, 0)), left=D.plant(F0(0.06), (4, 0.2, 0.08, 0.10, 0.0), (8, 0.2, FL, 0.13, 0.25), (N - 1, 0.2, FL, 0.13, 0.3)))
+
+
+@P("t_stay", "m_hesi", "Winds up: staying where he is", tags=["tell"])
+def _():
+    # rocked right back on his heels, chest up, front toes off the floor
+    return windup([(0, D.R0), (7, (-0.35, 0.57, 0.10)), (N - 1, (-0.36, 0.55, 0.07))], [(8, -0.02, 0.445, -0.17, -0.10, -0.12, -0.03), (N - 2, -0.02, 0.435, -0.20, -0.16, -0.16, -0.03)],
+        [(8, ((0.2, 0.6, 0.75), (0.2, -0.9, 0.3)), (-0.75, -0.2, -0.6))], [(8, at(LOOSE_L, -0.03, 0.05, 0.04)), (N - 1, at(LOOSE_L, -0.04, 0.07, 0.05))],
+        ((8, (0, 1.2, 4)),), wide=0.2, right=D.plant(F0(-0.08), (4, 0.2, 0.08, -0.16, 0.1), (8, 0.2, FL, -0.24, 0), (N - 1, 0.2, FL, -0.24, 0)), left=D.plant(F0(0.08), (8, 0.2, FL, 0.10, -0.25), (N - 1, 0.2, FL, 0.10, -0.32)))
+
+
 CHEST = ((-0.9, 0.05, -0.4), (0.1, 0.45, 0.85))
 HARD = ((-0.86, -0.1, -0.5), (0.05, 0.55, 0.8))
 
@@ -85,6 +139,29 @@ def _():
     # all the way round to look for him, the ball on his back hip
     return twohands(N, [(0, dict(B=(0.44, -0.05, 0.26), s=(0.12, 0, 0), e=(0, 1.05, 5))), (8, dict(B=(0.45, -0.03, 0.12, 0.85, 0, -0.02), s=(0.02, 0.50, 0), c=(0, 0.38, 0), e=(3, 1.05, -1.6))), (N - 1, dict(B=(0.44, -0.03, 0.10, 0.95, 0, -0.03), s=(0.0, 0.54, 0), c=(0, 0.40, 0), e=(3, 1.05, -2.0)))],
         [(0, (-0.10, 0.60, 0.22)), (8, (0.12, 0.665, 0.17)), (N - 1, (0.13, 0.665, 0.16))], right=[(0, 0.17, FL, -0.05, 0), (8, 0.16, FL, -0.03, 0.6), (N - 1, 0.16, FL, -0.03, 0.7)], left=[(0, 0.17, FL, 0.04, 0), (N - 1, 0.17, FL, 0.03, 0)], turn=0.55)
+
+
+# ── after a basket: out of the net, and thrown in from behind the line ───────
+@P("n_get", "catch", "Takes the ball out of the net", tags=["inbound"])
+def _():
+    # eyes up at the rim, both hands out under it, then it is in them and pulled in to his belt
+    a = ((-0.80, -0.45, -0.25), (0.15, 0.25, 0.95))
+    return take([(0, dict(B=(0.47, 0.0, 0.10), s=(-0.02, 0, 0), c=(-0.04, 0, 0), e=(0, 2.1, 1.4))), (8, dict(B=(0.40, -0.02, 0.36, 0.10), s=(0.10, 0.06, 0), e=(0, 0.9, 0.9))), (14, dict(B=(0.375, -0.06, 0.44, 0.22), s=(0.16, 0.14, 0), c=(0.02, 0.06, 0), e=(0.6, 0.9, 2.5))), (18, dict(B=(0.40, -0.05, 0.34, 0.26), s=(0.10, 0.16, 0), e=(1.0, 1.05, 4)))],
+        (0, 0.76, 0.40), (0.09, 0.56, 0.22), a, wide=0.20, stag=0.14)
+
+
+# (His feet stay where they are, behind the line: only the front one comes up on its toes.)
+@P("t_in", "m_hesi", "Winds up: throws it in, from his chest", tags=["tell", "inbound"])
+def _():
+    return twohands(N, [(0, dict(B=(0.43, -0.05, 0.30), s=(0.14, 0, 0), e=(0, 0.95, 3))), (8, dict(B=(0.45, -0.15, -0.04, -0.16), s=(-0.10, -0.16, 0), c=(-0.07, -0.10, 0), e=(0, 1.1, 6))), (N - 1, dict(B=(0.435, -0.19, -0.10, -0.22), s=(-0.15, -0.20, 0), c=(-0.08, -0.12, 0)))],
+        [(0, (0, 0.585, 0.24)), (7, (-0.05, 0.685, 0.175)), (N - 1, (-0.065, 0.70, 0.155))], hold=HARD, right=[(0, 0.17, FL, -0.06, 0), (4, 0.17, 0.08, -0.16, 0), (8, 0.17, FL, -0.23, 0), (N - 1, 0.17, FL, -0.23, 0)], left=[(0, 0.16, FL, 0.0, 0), (8, 0.16, FL, 0.0, 0.35), (N - 1, 0.16, FL, 0.0, 0.5)])
+
+
+@P("t_inover", "m_hesi", "Winds up: throws it in, over his head", tags=["tell", "inbound"])
+def _():
+    OVER2 = ((-0.55, 0.75, -0.3), (0.35, -0.1, 0.93))
+    return twohands(N, [(0, dict(B=(0.43, -0.05, 0.30), s=(0.14, 0, 0), e=(0, 0.95, 3))), (8, dict(B=(0.48, -0.10, -0.08), s=(-0.14, 0, 0), c=(-0.10, 0, 0), e=(0, 1.15, 7))), (N - 1, dict(B=(0.475, -0.12, -0.14), s=(-0.18, 0, 0), c=(-0.13, 0, 0)))],
+        [(0, (0, 0.585, 0.24)), (4, (0, 0.80, 0.27)), (8, (0, 1.09, 0.11)), (N - 1, (0, 1.105, 0.04))], hold=OVER2, right=[(0, 0.17, FL, -0.06, 0), (4, 0.17, 0.08, -0.14, 0), (8, 0.17, FL, -0.20, 0), (N - 1, 0.17, FL, -0.20, 0)], left=[(0, 0.16, FL, 0.0, 0), (8, 0.16, FL, 0.0, 0.3), (N - 1, 0.16, FL, 0.0, 0.45)])
 
 
 # ── a wall ──────────────────────────────────────────────────────────────────
