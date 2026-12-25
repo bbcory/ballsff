@@ -111,6 +111,8 @@ function frameOf(p: Pick<Player, "id" | "p" | "wt" | "ht">): string {
 }
 
 export function footballLook(p: Pick<Player, "id" | "p" | "wt" | "ht">): FootballLook {
+  // (The men on a kick are only a name and a number: nobody in particular.)
+  if (!p.id) p = { ...p, id: "kick", p: p.p ?? "LB", ht: p.ht || 74, wt: p.wt || 225 };
   let line = lineOf(p.id);
   if (!line && !/^00-/.test(p.id)) {
     const all = [...table!.values()];
