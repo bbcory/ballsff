@@ -66,8 +66,9 @@ def body(p):
 FT,TO=J['footp'],J['toep']
 def trunk(q):
     d=torso(q); d=add(d,neck(q),.045); d=add(d,ell(q,S+[.004,-.004,-.001],(.047,.049,.046)),.030); return d
+def jersey_out(q): return trunk(q)-.0085-.004*np.clip((.70-q[:,1])/.08,0,1)
 def jersey(p):
-    q=mir(p); d=trunk(q)-.0085; loose=.004*np.clip((.70-q[:,1])/.08,0,1); d=d-loose
+    q=mir(p); d=jersey_out(q)
     d=both(d,.560-q[:,1],.004); d=both(d,q[:,1]-.872,.006)
     d=cut(d,ell(q,(0,.880,.030),(.0600,.0700,.0750)),.006); d=cut(d,ell(q,(0,.892,-.020),(.0600,.0550,.0700)),.006)
     return cut(d,ell(q,S+[.040,-.006,0],(.0600,.0830,.1200)),.006)
@@ -90,11 +91,14 @@ def shoe(p):
 def sock(p):
     q=mir(p); K,A=J['shinp'],J['footp']; _,l=limbs(q); d=l-.0050; roll=np.abs(q[:,1]-.255)-.007; d=np.minimum(both(d,q[:,1]-.262,.003),both(d-.0022,roll,.003)); return both(d,.095-q[:,1],.004)
 # ---- football
-def fjersey(p):
-    q=mir(p); ua=unit(E-S); d=trunk(q)-.0145
+def fjersey_out(q):
+    ua=unit(E-S); d=trunk(q)-.0145
     d=add(d,ell(q,(.050,.768,.034),(.066,.050,.046)),.030)                                     # chest plate
     cap=ell(q,(.1240,.8300,-.002),(.0790,.0540,.0730),turn(0,0,-22)); d=add(d,cap,.022); d=add(d,box(q,(.062,.848,-.008),(.060,.020,.052),.018,turn(0,0,-14)),.024)
     sl=cone(q,S+ua*.005,S+ua*.098,.0610,.0600); sl=both(sl,((q-S)@ua)-.092,.006); d=add(d,sl,.014)
+    return d
+def fjersey(p):
+    q=mir(p); ua=unit(E-S); d=fjersey_out(q)
     arm=np.maximum(np.maximum(cone(q,S+ua*.04,E+ua*.05,.0480,.0480),((S+ua*.066)-q)@ua),-9); d=cut(d,arm,.004)
     d=both(d,.560-q[:,1],.004); d=cut(d,ell(q,(0,.892,.026),(.0590,.0560,.0700)),.007); return cut(d,ell(q,(0,.900,-.016),(.0590,.0500,.0680)),.007)
 def fpants(p):

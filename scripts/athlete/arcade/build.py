@@ -21,7 +21,8 @@ def weights(p,part):
     # arms
     ts,ds=seg(q,S,E); tf,df=seg(q,E,W_); th,dh=seg(q,W_,G); arm=np.minimum(np.minimum(ds,df),dh); outx=(q-S)@unit(E-S)
     a=sm((outx+.030)/.070)*(y<.90)*(arm<.13); a=np.where((q[:,0]<.10)&(y<.70)&(ds>.075),0,a)
-    if part in('jersey','fjersey'): a=a*sm((q[:,0]-.100-.045*np.clip((.79-y)/.06,0,1))/.030)   # (his side is not his sleeve)
+    if part=='skin': a=a*np.where(y<.80,sm((q[:,0]-.088-.050*np.clip((.79-y)/.07,0,1))/.046),1)
+    if part in('jersey','fjersey'): a=a*sm((q[:,0]-.100-(.058 if part=='fjersey' else .045)*np.clip((.79-y)/.06,0,1))/.030)   # (his side is not his sleeve)
     if part=='jersey': a=a*.30
     if part=='fjersey': a=a*(.30+.70*sm(outx/.055))
     elb=sm((((q-E)@unit(unit(E-S)+unit(W_-E)))+.022)/.044); wr=sm((((q-W_)@AL)+.010)/.026); fi=sm((((q-W_)@AL)-.050)/.030); tw=sm((tf-.35)/.5)
@@ -183,7 +184,7 @@ RAW={}
 for k,f in {**PARTS,**PADS}.items():
     lo,hi,h=LO[k]; V,Q=skin(f,lo,hi,h); V=seat(f,V,2)
     if k=='skin':
-        out=np.minimum(np.minimum(jersey(V),shorts(V)),np.minimum(band(V),np.where(V[:,1]<.105,shoe(V),9))); keep=(out[Q]>-.0045).any(1); Q=Q[keep]; u=np.unique(Q); m=np.zeros(len(V),int); m[u]=np.arange(len(u)); V=V[u]; Q=m[Q]
+        out=np.minimum(np.minimum(jersey(V),shorts(V)),np.minimum(band(V),np.where(V[:,1]<.105,shoe(V),9))); pit=ell(mir(V),S+[.030,-.030,0],(.0850,.1050,.1200))<0; keep=(out[Q]>-.0045).any(1)|pit[Q].all(1); Q=Q[keep]; u=np.unique(Q); m=np.zeros(len(V),int); m[u]=np.arange(len(u)); V=V[u]; Q=m[Q]
     RAW[k]=(V,Q); say(k,len(V))
 META=[]
 for lod,pads in[(l,False) for l in range(3)]+[(l,True) for l in range(3)]:
@@ -209,6 +210,7 @@ for lod,pads in[(l,False) for l in range(3)]+[(l,True) for l in range(3)]:
             q=mir(X); a=np.clip(np.minimum(np.minimum(np.abs(ell(q,(0,.880,.030),(.0600,.0700,.0750))),np.abs(ell(q,(0,.892,-.020),(.0600,.0550,.0700)))),np.abs(ell(q,S+[.040,-.006,0],(.0600,.0830,.1200))))/.03,0,1)
         if k=='fjersey':
             q=mir(X); ua=unit(E-S); a=np.clip(np.minimum(np.minimum(np.abs(ell(q,(0,.892,.026),(.0590,.0560,.0700))),np.abs(ell(q,(0,.900,-.016),(.0590,.0500,.0680)))),np.where(q[:,0]>.12,np.abs(((q-S)@ua)-.092),1))/.03,0,1)
+        if k in('jersey','fjersey'): q=mir(X); b=sm((-(jersey_out(q) if k=='jersey' else fjersey_out(q))-.0035)/.0030)   # 1 = in a hole, not on the outside
         if k=='helmet': q=mir(X); a=(np.linalg.norm((q-HC)/(HR-.0055),axis=1)<1).astype(float)   # 1 = the lining
         D=moves(X,N,W,k); n=len(X); assert n<65536
         i=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,i,1); w/=w.sum(1,keepdims=True); wi=np.round(w*255).astype(int); wi[:,0]+=255-wi.sum(1); by=lambda v:np.round(np.clip(v,0,1)*255).astype('u1').tobytes()

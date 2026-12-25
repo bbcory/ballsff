@@ -2975,7 +2975,7 @@ export class Rig {
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;
-    ath.turning = this.inFinish > (this.now?.id === "l_spin" ? 0 : 0.1);
+    ath.turning = this.inFinish > (this.now?.id.startsWith("l_spin") ? 0 : 0.1);
     ath.finish(d, dt, snap);
     if (!cx.has) this.ballWas.copy(cx.ball);
     else if (ball || !whole) this.ballWas.copy(this.ballPos);

@@ -131,6 +131,8 @@ export const STEPS: Row[] = [
   { id: "l_hop", w: () => 1 },
   { id: "l_spin", w: () => 1, left: true },
 ];
+/** The arcade's own of those: the ball stays in the hand he dribbled it with. */
+const STEPPED = new Map((["l_euro", "l_hop", "l_spin"] as Move[]).map((id) => [id, { id: `${id}2` as Move, w: () => 1 } as Row]));
 /** Career: the set he picked is what shows, every time. A set with room in it still varies inside itself. */
 const CHOSEN: Record<string, Move[]> = {
   one: ["d_one", "d_glide", "d_base"],
@@ -224,7 +226,7 @@ export function roll(...of: (string | number)[]): number {
 export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: readonly string[] = [], arcade = false): Finish {
   if (s.kind === "jumper" || s.kind === "ft") return pickShot(p, s, righty, st, not[0], arcade);
   const set = s.foot ? ([`l_${s.foot}`] as Move[]) : CHOSEN[st];
-  const rows = set ? set.map((id) => ROW.get(id)!) : s.kind === "layup" ? (p.cx ? PLAIN_LAY.map((id) => ROW.get(id)!) : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? OOPS : s.put ? PUTS : arcade ? [...DUNKS, ...SHOW] : DUNKS;
+  const rows = set ? set.map((id) => (arcade && STEPPED.get(id)) || ROW.get(id)!) : s.kind === "layup" ? (p.cx ? PLAIN_LAY.map((id) => ROW.get(id)!) : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? OOPS : s.put ? PUTS : arcade ? [...DUNKS, ...SHOW] : DUNKS;
   // Everybody leans to a few of his own.
   const at = rows.map((r) => ({ r, w: (set ? 1 : r.w(p, s)) * (0.45 + 1.4 * roll(p.id, r.id)) }));
   let open = at.filter((x) => x.w > 0);
