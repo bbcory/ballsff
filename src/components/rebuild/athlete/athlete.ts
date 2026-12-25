@@ -793,8 +793,14 @@ export class Athlete {
     o.at = -1;
     o.hold = false;
     o.T = Math.max(out + 0.02, (1 - o.from) * lengthOf(o.id, this.arc));
-    o.t = 0;
-    o.in = 1e-4;
+    if (this.solid && o.k < 0.98) {
+      // (Arcade. Asked for before he was all the way into it: he goes on coming in from where he is, while it runs on.)
+      o.from -= ((1 - o.from) / o.T) * o.t;
+      o.T += o.t;
+    } else {
+      o.t = 0;
+      o.in = 1e-4;
+    }
     o.out = out;
     o.top = top;
   }

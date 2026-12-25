@@ -18,7 +18,7 @@ Two halves, both binding: **a lot of them**, and **none of them weird**. A move 
 8. **Same move is not seen twice running** by the same man; teammates standing near each other never match.
 Marks (release, contact, catch, landing) and game results don't move. Moves are pictures of what the game already decided.
 
-## Basketball: about 250
+## Basketball: about 296
 | Group | How many | What |
 |---|---|---|
 | Handle, standing | 16 | rhythm, low and wide, side to side, slow pound, point and call, wipe the shoe, ball on hip… |
@@ -33,7 +33,7 @@ Marks (release, contact, catch, landing) and game results don't move. Moves are 
 | Celebrations | 30 | by size of moment: small, big, winner; alone and two together |
 | Before the game | 16 | lay-up line, stretch, tunnel run, handshakes, introductions, jump ball, huddle |
 
-## Football: about 270
+## Football: about 322
 | Group | How many | What |
 |---|---|---|
 | Stances | 24 | every spot, several each; shifts, points, calls |

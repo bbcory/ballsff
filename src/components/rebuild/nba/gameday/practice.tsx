@@ -21,6 +21,7 @@ import { loadAthletes } from "../../athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
 import { GameScreen, isPaused, localDelta, localXY, usePause } from "../../gameday/sideways";
 import type { Court3D, CourtKit } from "./court3d";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
 import { crowdBed, hoopSfx, setGameSound, sfx, unlockGameSound } from "../../gameday/sound";
 
@@ -116,6 +117,8 @@ export interface OnlineGame {
   final(): ReturnType<HoopSim["final"]>;
   /** Part of a longer game: the wrapper shows its own final and between-stretch cards. */
   quiet?: boolean | undefined;
+  /** A drill, with nobody watching: the arcade look plays it in the empty building. */
+  gym?: boolean | undefined;
   /** Drawn over the floor (the card between stretches). */
   over?: React.ReactNode;
   /** The home team won it for good (confetti). */
@@ -439,7 +442,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (!m.canCourt()) return setNo3d(true);
       try {
         // Game night is in the arena; a shootaround is in the gym.
-        made = new m.Court3D(cv, floor, mode === "shoot" ? undefined : kits?.[1], camPref, lost > 0);
+        made = new m.Court3D(cv, floor, mode === "shoot" || (online?.gym && arcadeOn()) ? undefined : kits?.[1], camPref, lost > 0);
         court.current = made;
         setUp(true);
       } catch (e) {
