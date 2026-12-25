@@ -29,6 +29,9 @@ import type { drawOverlay3d } from "./overlay3d";
 import { Tape } from "./replay";
 import { isPaused, isSideways, localDelta, localXY } from "./sideways";
 import type { CamWant, HeadLook, Stage } from "./stage3d";
+import { footballShow, MOVES } from "./pregame/football-show";
+import { useOpening } from "./pregame/opening";
+import { has } from "../athlete/packs";
 
 /** The parts of a pointer event the field uses. */
 type PEvent = { clientX: number; clientY: number; pointerId: number; currentTarget: Element };
@@ -214,7 +217,10 @@ export function PlayField({
   shownN = 0,
   onLine,
   career,
+  opening,
 }: {
+  /** A game about to start (its own key): the short scene before the first snap may play (pregame/opening.tsx). Never given online or in practice. */
+  opening?: string | undefined;
   /**
    * Career mode only: the person plays ONE man (`me`, a player id). `step` takes the place of the down's own step
    * and also moves everybody the person isn't (lib/career/nfl/engine/down.ts). A back or receiver gets a stick for
@@ -311,6 +317,7 @@ export function PlayField({
     q.addEventListener?.("change", set);
     return () => q.removeEventListener?.("change", set);
   }, []);
+  const intro = useOpening(opening, "nfl", () => cb.current.sound && sfx.cheer(true));
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const camSim = useRef<PlaySim | null>(null);
   /** The line of scrimmage of a down whose opening camera move is still to come (the call sheet is covering it). */
@@ -324,8 +331,8 @@ export function PlayField({
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
   void shownN;
   const covered = !!sheet;
-  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career });
-  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career };
+  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound });
+  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound };
   /** Career: is the ball in the person's own hands? (Always true outside Career: every ball carrier is yours.) */
   const ballMine = (s: PlaySim) => !cb.current.career || (s.carrier()?.id === cb.current.career.me && s.ball.held === cb.current.career.me);
   /** What the action button does. A career pass rusher is only offered SWAT / PICK on a ball that is coming down near him. */
@@ -665,7 +672,18 @@ export function PlayField({
           replayAt.current = null;
           setReplaying(false);
         }
+      } else if (o3 && intro.frame(o3, isPaused() ? 0 : dt, s.phase !== "pre" || !!s.result || covered, () => (MOVES.every((m) => has(m, "nfl")) ? footballShow(s, onD ? "d" : "o") : null), (shot, cam, cut) => {
+        // Before the first snap: the scene's own men and camera, or the game's camera for its last shot. Nothing of the game on top.
+        const game = camFor(s, onD, 0, v.h, v.w > v.h);
+        if (!cam && cut) o3.aim({ ...game, back: game.back * 1.45, height: game.height * 1.7, orbit: onD ? -0.22 : 0.22, speed: 9 }, dt, true);
+        else o3.aim(cam ?? game, dt, cut || !!cam);
+        o3.frame(shot.view, kit, { ...overlay, plain: true, toGo: 0, shake: 0, side: "o" }, dt);
+        c.clearRect(0, 0, v.w, v.h);
+      })) {
+        camSim.current = null;
       } else if (o3 && over.current) {
+        // (The scene ended on this very line-up: the camera is already where a down opens.)
+        if (camSim.current === null && intro.landed()) camSim.current = s;
         // 3D: the camera sits behind your team and follows the play; words and thin lines go on the canvas above.
         o3.anims = cb.current.career?.anims ?? NO_ANIMS;
         o3.gear = cb.current.career?.gear ?? NO_ANIMS;
@@ -954,7 +972,8 @@ export function PlayField({
   const round = "pointer-events-auto flex items-center justify-center rounded-full font-display leading-none active:scale-95";
 
   return (
-    <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden" onPointerDownCapture={unlockGameSound}>
+    <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden" data-opening={intro.on || undefined} onPointerDownCapture={() => (unlockGameSound(), intro.touched())}>
+      {intro.layer}
       {use3d && <canvas ref={glCanvas} className="absolute inset-0 block h-full w-full" />}
       <canvas ref={canvas} className="relative block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
       {/* Heads-up display: everything below floats on the field and lets touches through wherever there's no button. */}
