@@ -33,6 +33,9 @@ def rbDrag():
     a = into(a, ("long", [(0, 0), (25, 0), (34, 0.9)]))
     a.arm("p", [(0, (0.34, 0.92, 0.16))], [(0, (0.4, 0.8, 0.4))], [(0, (0, -0.5, 0.8))], [(0, (0.8, -0.4, -0.4))], [(0, 0), (27, 0), (36, 1), (n - 1, 1)])
     b = into(tackler(n, 1.4, (0.10, 0.42), PI2 * 0.96, 0.74, 0.34, "low", up=0.21), ("low", [(0, 0.1), (15, 1)]))
+    # (Reaching for the leg from the start, elbows up and out: bent this low they would be in his own knees.)
+    for sd, x in (("p", 1), ("n", -1)):
+        b.arm(sd, [(0, (x * 0.20, 0.98, 0.30)), (8, (x * 0.12, 1.00, 0.26))], [(0, (-x * 0.3, 0.7, 0.6))], [(0, (-x * 0.7, -0.4, 0.4))], [(0, (x * 0.95, 0.35, 0.1))], [(0, 1), (12, 1), (18, 0), (n - 1, 0)])
     return fight([a, b], [[(0, 1), (22, 1), (27, 0), (n - 1, 0)], OFF(1, 2)], [[(0, 0.3), (28, 0.14), (42, 0.04), (52, 0.006)], [(0, 0.35), (28, 0.14), (42, 0.03), (52, 0.006)]],
                  grips=[(1, "handp", 0, "shinp", 0.09, 3, 40), (1, "handn", 0, "shinp", 0.09, 3, 40)], shoves=[(0, 24, 30, (0, -2, 5), ["chest", "neck", "top"])], size=[1.2, 0.9])
 
@@ -84,7 +87,7 @@ def ctPickOne():
 @one("thDeep", "The rocket: a huge step, all of him behind it, and he follows it down the field")
 def thRocket():
     # (Let go at frame 8, as every throw. After it he is carried on over his front foot, back leg right round, and lands facing where it went.)
-    m = arcade.throw(42, 1.30, 1.55, 0.98, 0.09, 0.66, 1.7, -0.02, 1.0, hold=0.30, vel=([(0, 0.1), (6, 0.9), (12, 0.8), (22, 0.3), (41, 0)], 0.0))
+    m = arcade.throw(42, 1.08, 1.55, 0.90, 0.09, 0.54, 1.7, -0.02, 1.0, hold=0.46, vel=([(0, 0.1), (6, 0.9), (12, 0.8), (22, 0.3), (41, 0)], 0.0))
     return m.out()
 
 

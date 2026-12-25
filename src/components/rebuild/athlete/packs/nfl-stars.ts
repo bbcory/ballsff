@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "57ecf339",
-  bytes: 56464,
+  file: "aaca3f82",
+  bytes: 56628,
   like: {
     rbDrag: "tkFront3",
     rbDragb: "tkFront3b",
