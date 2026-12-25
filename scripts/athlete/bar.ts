@@ -302,9 +302,12 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     for (const A of ARMS) {
       wristOf(A.s as 0 | 1, ath.bones[A.a + 3]!.quaternion, wristNow);
       const [tw, bend, side] = wristNow.map(deg) as [number, number, number];
-      more(s.wrist.twist, Math.abs(tw), `${A.side} wrist, ${where}`);
-      more(s.wrist[bend > 0 ? "in" : "back"], Math.abs(bend), `${A.side} wrist, ${where}`);
-      more(s.wrist.side, Math.abs(side), `${A.side} wrist, ${where}`);
+      // (A hand on the ball is turned to it by the game (hug): what is drawn there is not what is seen.)
+      if (!gripNow || gripNow[A.s]! < 0.3) {
+        more(s.wrist.twist, Math.abs(tw), `${A.side} wrist, ${where}`);
+        more(s.wrist[bend > 0 ? "in" : "back"], Math.abs(bend), `${A.side} wrist, ${where}`);
+        more(s.wrist.side, Math.abs(side), `${A.side} wrist, ${where}`);
+      }
       const [sh, el, wr] = [A.a, A.a + 1, A.a + 3].map((b) => ath.bones[b]!.getWorldPosition(new THREE.Vector3())) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
       const up = el.clone().sub(sh).normalize();
       const fo = wr.clone().sub(el).normalize();

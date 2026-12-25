@@ -1,9 +1,15 @@
 {
- "o_low": [],
+ "o_low": [
+  "right wrist, slight man frame 35: bent sideways 67 degrees"
+ ],
  "o_tall": [],
  "o_point": [],
  "o_call": [],
- "o_shake": [],
- "o_jab": [],
+ "o_shake": [
+  "right wrist, slight man frame 35: bent sideways 63 degrees"
+ ],
+ "o_jab": [
+  "right wrist, slight man frame 16: bent sideways 64 degrees"
+ ],
  "o_wipe": []
 }
