@@ -11,7 +11,7 @@ const up = (v: number, from: number, to: number) => Math.max(0, Math.min(1, (v -
 const pick = (of: readonly Choice[], m: Man, when: number, last: string | undefined) => {
   if (!arcadeFootball()) return null;
   const got = of.filter(([id, w]) => w > 0 && has(id, "nfl"));
-  return got.length > 1 ? choose(got, m.seed, when, last) : null;
+  return got.length > 1 ? choose(got, m, when, last) : null;
 };
 
 /** Off the line. `won` = he beat the man in his face, `held` = he was slowed by him, `free` = nobody touched him. */

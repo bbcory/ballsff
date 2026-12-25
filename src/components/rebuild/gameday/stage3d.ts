@@ -24,6 +24,7 @@ import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } fro
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { has, likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
 import { giveWay, type Leg, plans, roll, toneOf } from "./after";
+import { footballSkills, type Skills } from "./fit";
 import { ballMove, beatenMove, beatMove, bigHit, bobbles, breakMove, CATCH_AT, catchMove, cheer, dropMove, gesture, hurdleMove, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, runBlock, rushMove, scoreMove, staggerMove, stance, stiffMove, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
 import type { FootballMove } from "../athlete/football-data";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -1480,10 +1481,18 @@ export class Rig {
     if (was && (was.kind === kind || now - was.at < 0.7)) return;
     this.runs = { kind, at: now, from, ways: runOf(kind, this.about(e), this.big, when) };
   }
+  /** Career: what his badges and what is hot add, for this down (sim.ts `perks`). */
+  perks: Partial<Record<string, number>> | undefined;
+  private knows: { p: object; perks: object | undefined; ab: string | null; s: Skills } | null = null;
+  /** How good he is at everything (fit.ts). */
+  private skills(e: Ent): Skills {
+    if (this.knows?.p !== e.p || this.knows.perks !== this.perks || this.knows.ab !== e.ab) this.knows = { p: e.p, perks: this.perks, ab: e.ab, s: footballSkills((e.p.a ?? {}) as Partial<Record<string, number>>, this.perks, e.ab) };
+    return this.knows.s;
+  }
   /** What there is to know about him when a move is picked. */
   about(e: Ent): Man {
     const a = (e.p.a ?? {}) as Partial<Record<string, number>>;
-    return { seed: this.seed % 100003, wt: e.p.wt || 210, agi: Math.max(a["agi"] ?? 65, a["elu"] ?? 60), pow: a["pow"] ?? 65 };
+    return { seed: this.seed % 100003, wt: e.p.wt || 210, agi: Math.max(a["agi"] ?? 65, a["elu"] ?? 60), pow: a["pow"] ?? 65, ...(arcadeFootball() ? { sk: this.skills(e) } : {}) };
   }
 
   /** Puts the real body in that pose: the recordings carry his feet and trunk, the pose above has his arms and anything special. */
@@ -3505,6 +3514,7 @@ export class Stage {
     for (const e of sim.ents) {
       const rig = this.rigs.get(e.id);
       if (!rig) continue;
+      rig.perks = sim.o.perks?.[e.id];
       const has = sim.ball.held === e.id && !sim.ball.air;
       // Two men locked up stand chest to chest, not inside each other: the sim's distances are life size and the
       // bodies are drawn bigger, so each is drawn a little back from the man he's on.
